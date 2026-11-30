@@ -60,6 +60,9 @@ export const ORDER_STATE = record({
   pace: num(),
   /** The building it was ordered to attack, or -1. */
   assaultId: int(),
+  /** Ticks in a row a standing enemy has held its walk off
+   * (separation.ts). */
+  heldTicks: int(0),
   /** Ticks until it can strike again. */
   cooldown: int(0),
   /** No search for a way to a walled-off target before this tick. */
@@ -90,6 +93,7 @@ export function orderState(world: World, unit: Unit): OrderState {
       engageIdx: 0,
       pace: 0,
       assaultId: NO_ID,
+      heldTicks: 0,
       cooldown: 0,
       repathAt: 0,
     };

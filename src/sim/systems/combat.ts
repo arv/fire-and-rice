@@ -44,6 +44,7 @@ import {
 import {isAttackable} from './combatRules.ts';
 import {isWalking, stopWalking, walkTo} from './movement.ts';
 import {orderState, type OrderState} from './ordersState.ts';
+import {separate} from './separation.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
 
 /** A chase keeps its path while the target is this near its end. */
@@ -327,10 +328,28 @@ function resume(world: World, unit: Unit, state: OrderState): void {
   }
 }
 
+/**
+ * A soldier held off by a standing enemy line turns on the one holding it
+ * off, instead of pressing at a wall it will not get through while being
+ * struck by it. True if it was held and took that one on.
+ */
+function fightTheLine(
+  world: World,
+  held: ReadonlyMap<number, number>,
+  unit: Unit,
+): boolean {
+  const holder = world.units.get(held.get(unit.id) ?? NO_ID);
+  if (!holder || isDead(holder)) return false;
+  unit.targetId = holder.id;
+  stopWalking(unit);
+  return true;
+}
+
 function fight(
   world: World,
   grid: UnitGrid,
   walls: readonly Building[],
+  held: ReadonlyMap<number, number>,
   unit: Unit,
 ): void {
   const state = orderState(world, unit);
@@ -403,7 +422,7 @@ function fight(
     } else if (dist > radius * CHASE_LEASH) {
       dropTarget(unit);
       stopWalking(unit);
-    } else {
+    } else if (!fightTheLine(world, held, unit)) {
       chase(world, unit, state, foe);
     }
     return;
@@ -414,7 +433,7 @@ function fight(
     engage(world, unit, state, footprintCentre(footprintOf(wall)), () =>
       strikeBuilding(world, unit, wall),
     );
-  } else {
+  } else if (!fightTheLine(world, held, unit)) {
     approach(world, unit, state, wall);
   }
 }
@@ -428,12 +447,14 @@ function tickCombat(world: World): void {
     if (unitDef(u.kind).soldier) soldiers.push(u);
   }
   if (soldiers.length === 0) return;
+  // Room first: everything after reads where everybody now stands.
+  const held = separate(world);
   const grid = unitGrid(world, onMap);
   const walls = [...world.buildings.values()].filter(
     b => !b.dead && isAttackable(b),
   );
   for (const soldier of soldiers) {
-    if (!isDead(soldier)) fight(world, grid, walls, soldier);
+    if (!isDead(soldier)) fight(world, grid, walls, held, soldier);
   }
 }
 
