@@ -1,0 +1,466 @@
+/**
+ * The matcher: what free carriers are sent to do. Every pass it works out
+ * from scratch what is wanted and what there is to give, puts every move that
+ * could be made in one order, and gives them out until the free carriers run
+ * out. A move that nobody takes leaves no trace, so the order is always about
+ * how things stand now.
+ *
+ * The order:
+ *  1. whoever has nothing to work with: an empty post, a building without
+ *     one cycle's inputs, a site with no material at all;
+ *  2. topping up to what each building likes to have on hand, and clearing
+ *     a stack so full that its producer has stopped;
+ *  3. clearing other goods nobody asked for into a store.
+ * Within a step the player's distribution order for the good decides, then
+ * the shortest walk from where the good is to where it is wanted.
+ */
+import {buildingDef} from '../defs/buildings.ts';
+import {goodDef, goodEntries, NO_GOOD, totalGoods} from '../defs/goods.ts';
+import {
+  CLEAR_AFTER_TICKS,
+  CLEAR_STACK_AT,
+  CONSUMER_OF,
+  MIN_CARRIERS,
+  STORE_SOURCE_BIAS,
+} from '../defs/logistics.ts';
+import {professionDef} from '../defs/professions.ts';
+import * as State from '../ids/buildingStateEnum.ts';
+import * as Consumer from '../ids/consumerIdEnum.ts';
+import * as Profession from '../ids/professionIdEnum.ts';
+import {NO_ID} from '../ids/types.ts';
+import type {ConsumerId, GoodId, Owner} from '../ids/types.ts';
+import {travelCost, UNREACHABLE} from '../routing.ts';
+import {dict, int} from '../schema.ts';
+import {isDead, type Building, type Unit, type World} from '../world.ts';
+import {
+  addBooking,
+  bookings,
+  carriersOf,
+  ENLIST,
+  HAUL,
+  inbound,
+  isFree,
+  isStore,
+  jobsSlice,
+  TO_DEST,
+  TO_SOURCE,
+  unreserved,
+  type Bookings,
+  type Job,
+} from './logisticsJobs.ts';
+import {
+  accepts,
+  doorIdx,
+  nearestStore,
+  reachableFromStore,
+  storesOf,
+} from './logisticsPlaces.ts';
+import {consumerRank} from './logisticsPriorities.ts';
+import {tileOf, walkRoute} from './movement.ts';
+import {isVacant, postOf} from './staffing.ts';
+import {defineSlice, getSlice} from './system.ts';
+
+/** By building: the tick its door stack stopped being empty. */
+export const stackSinceSlice = defineSlice(
+  'logistics.stackSince',
+  dict(int(0)),
+  () => new Map<number, number>(),
+);
+
+/** The shortage classes, most urgent first. */
+const URGENT = 0;
+const TOP_UP = 1;
+const CLEAR = 2;
+
+/** Ranks within a class. Consumers rank from 0 in steps of RANK_STEP. */
+const RANK_WORKER = -30;
+const RANK_BUILDER = -20;
+const RANK_STEP = 10;
+const RANK_CLEAR = 10_000;
+
+/** Somewhere a number of one good is wanted. */
+interface Want {
+  to: Building;
+  good: GoodId;
+  n: number;
+  cls: number;
+  rank: number;
+}
+
+/** Somewhere a number of one good can be had. */
+interface Source {
+  at: Building;
+  n: number;
+}
+
+/** One move that could be made. `want` is absent for an enlistment. */
+interface Move {
+  cls: number;
+  rank: number;
+  cost: number;
+  to: Building;
+  good: GoodId | typeof NO_GOOD;
+  want: {n: number};
+  source: Source | undefined;
+  enlist: boolean;
+}
+
+function byOrder(a: Move, b: Move): number {
+  return (
+    a.cls - b.cls ||
+    a.rank - b.rank ||
+    a.cost - b.cost ||
+    a.to.id - b.to.id ||
+    (a.source?.at.id ?? 0) - (b.source?.at.id ?? 0) ||
+    a.good - b.good
+  );
+}
+
+/** The recipe whose inputs a building asks for. (Choosing among several is
+ * the smithy's business, task 2B.) */
+function inputsWanted(b: Building) {
+  return buildingDef(b.type).recipes.find(
+    r => goodEntries(r.inputs).length > 0,
+  );
+}
+
+function consumerOf(b: Building): ConsumerId {
+  return b.state === State.site
+    ? Consumer.construction
+    : (CONSUMER_OF[b.type] ?? Consumer.construction);
+}
+
+function rankFor(world: World, b: Building, good: GoodId): number {
+  const rank = consumerRank(world, b.owner, good, consumerOf(b)) * RANK_STEP;
+  // "Supply this site first" puts it ahead of other construction.
+  return b.state === State.site && b.priority ? rank - RANK_STEP / 2 : rank;
+}
+
+/** What one building asks for, split by how badly. */
+function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
+  const out: Want[] = [];
+  const ask = (good: GoodId, n: number, cls: number): void => {
+    if (n > 0) {
+      out.push({to: b, good, n, cls, rank: rankFor(world, b, good)});
+    }
+  };
+  if (b.state === State.site) {
+    if (!reachableFromStore(world, b)) return out;
+    let empty = totalGoods(b.inputs) === 0;
+    for (const [good] of goodEntries(b.needs)) {
+      if (inbound(booked, b.id, good) > 0) empty = false;
+    }
+    for (const [good, n] of goodEntries(b.needs)) {
+      let left = n - inbound(booked, b.id, good);
+      if (empty && left > 0) {
+        ask(good, 1, URGENT);
+        left--;
+        empty = false;
+      }
+      ask(good, left, TOP_UP);
+    }
+    return out;
+  }
+  const recipe = inputsWanted(b);
+  if (!recipe) return out;
+  const cap = buildingDef(b.type).inputCap;
+  for (const [good, perCycle] of goodEntries(recipe.inputs)) {
+    const have = (b.inputs[good] ?? 0) + inbound(booked, b.id, good);
+    ask(good, perCycle - have, URGENT);
+    ask(good, cap - Math.max(have, perCycle), TOP_UP);
+  }
+  return out;
+}
+
+/** Whether goods nobody asked for should leave this stack for a store. */
+function clearable(
+  world: World,
+  b: Building,
+  good: GoodId,
+  since: number,
+): boolean {
+  return (
+    totalGoods(b.outputs) >= CLEAR_STACK_AT ||
+    world.tick - since >= CLEAR_AFTER_TICKS ||
+    goodDef(good).food
+  );
+}
+
+/** Keep each door stack's age. */
+function ageStacks(world: World, owned: readonly Building[]): void {
+  const since = getSlice(world, stackSinceSlice);
+  for (const b of owned) {
+    if (totalGoods(b.outputs) === 0) since.delete(b.id);
+    else if (!since.has(b.id)) since.set(b.id, world.tick);
+  }
+}
+
+/** A site's claim on a builder: those with everything delivered first, then
+ * those with something to work with. */
+function builderRank(b: Building): number {
+  const ready =
+    totalGoods(b.needs) === 0 ? 0 : totalGoods(b.inputs) > 0 ? 1 : 2;
+  return RANK_BUILDER + ready * 2 - (b.priority ? 1 : 0);
+}
+
+/** Whether a seat has a builder with no site. */
+function hasSpareBuilder(world: World, owner: Owner): boolean {
+  for (const u of world.units.values()) {
+    if (
+      u.owner === owner &&
+      !isDead(u) &&
+      u.profession === Profession.builder &&
+      u.homeId === NO_ID
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function enlistingOf(world: World, owner: Owner): number {
+  let n = 0;
+  for (const [id, j] of getSlice(world, jobsSlice)) {
+    if (j.kind === ENLIST && world.units.get(id)?.owner === owner) n++;
+  }
+  return n;
+}
+
+/** The free carrier nearest on foot to a tile, taken out of the list. */
+function takeNearest(
+  world: World,
+  free: Unit[],
+  target: number,
+): Unit | undefined {
+  let best = -1;
+  let bestCost = UNREACHABLE;
+  for (let i = 0; i < free.length; i++) {
+    const cost = travelCost(world, tileOf(world, free[i]!), target);
+    if (cost < bestCost) {
+      best = i;
+      bestCost = cost;
+    }
+  }
+  if (best < 0) return undefined;
+  const [unit] = free.splice(best, 1);
+  return unit;
+}
+
+/** Put a unit on a job and set it walking to the first end of it. False if
+ * it cannot walk there. */
+function start(
+  world: World,
+  unit: Unit,
+  job: Job,
+  to: Building,
+  from: Building | undefined,
+  booked: Bookings,
+): boolean {
+  if (!walkRoute(world, unit, doorIdx(world, from ?? to))) return false;
+  getSlice(world, jobsSlice).set(unit.id, job);
+  addBooking(booked, job);
+  return true;
+}
+
+function job(
+  kind: Job['kind'],
+  good: Job['good'],
+  from: Building | undefined,
+  to: Building,
+): Job {
+  return {
+    kind,
+    good,
+    count: good === NO_GOOD ? 0 : 1,
+    from: from?.id ?? NO_ID,
+    to: to.id,
+    phase: from ? TO_SOURCE : TO_DEST,
+    timer: -1,
+    queuedAt: 0,
+  };
+}
+
+/** Send on whoever stands free with a good in hand (a job fell through, or
+ * a trade was given up): to whoever wants it most, else to a store. */
+function placeCarried(
+  world: World,
+  unit: Unit,
+  wants: readonly Want[],
+  stores: readonly Building[],
+  booked: Bookings,
+): void {
+  const good = unit.carryGood as GoodId;
+  const here = tileOf(world, unit);
+  let best: Want | undefined;
+  let bestCost = UNREACHABLE;
+  for (const want of wants) {
+    if (want.good !== good || want.n <= 0) continue;
+    const cost = travelCost(world, here, doorIdx(world, want.to));
+    if (cost === UNREACHABLE) continue;
+    if (
+      !best ||
+      want.cls < best.cls ||
+      (want.cls === best.cls &&
+        (want.rank < best.rank || (want.rank === best.rank && cost < bestCost)))
+    ) {
+      best = want;
+      bestCost = cost;
+    }
+  }
+  const to = best?.to ?? nearestStore(world, stores, here, good);
+  if (!to) return;
+  const next = {...job(HAUL, good, undefined, to), count: unit.carryCount};
+  if (start(world, unit, next, to, undefined, booked) && best) best.n--;
+}
+
+/** Hand out work to one seat's free carriers. */
+export function matchSeat(world: World, owner: Owner): void {
+  const owned: Building[] = [];
+  for (const b of world.buildings.values()) {
+    if (b.owner === owner && !b.dead) owned.push(b);
+  }
+  ageStacks(world, owned);
+
+  let free: Unit[] = [];
+  for (const u of world.units.values()) {
+    if (u.owner === owner && isFree(world, u)) free.push(u);
+  }
+  if (free.length === 0) return;
+
+  const booked = bookings(world);
+  const stores = storesOf(world, owner);
+  const wants: Want[] = [];
+  for (const b of owned) {
+    if (!b.paused && !(isStore(b) && b.state === State.built)) {
+      wants.push(...wantsOf(world, b, booked));
+    }
+  }
+
+  for (const unit of free) {
+    if (unit.carryGood !== NO_GOOD) {
+      placeCarried(world, unit, wants, stores, booked);
+    }
+  }
+  free = free.filter(u => u.carryGood === NO_GOOD && isFree(world, u));
+  if (free.length === 0) return;
+
+  // What there is of each good, on doorsteps and on shelves.
+  const sources = new Map<GoodId, Source[]>();
+  const supply = (b: Building, good: GoodId): void => {
+    const n = unreserved(booked, b, good);
+    if (n <= 0) return;
+    let list = sources.get(good);
+    if (!list) sources.set(good, (list = []));
+    list.push({at: b, n});
+  };
+  for (const b of owned) {
+    if (isStore(b)) {
+      if (b.state !== State.built) continue;
+      for (const [good] of goodEntries(b.stock)) supply(b, good);
+    } else {
+      for (const [good] of goodEntries(b.outputs)) supply(b, good);
+    }
+  }
+
+  const moves: Move[] = [];
+  const walk = (from: Building, to: Building): number =>
+    travelCost(world, doorIdx(world, from), doorIdx(world, to));
+
+  for (const want of wants) {
+    for (const source of sources.get(want.good) ?? []) {
+      if (source.at === want.to) continue;
+      let cost = walk(source.at, want.to);
+      if (cost === UNREACHABLE) continue;
+      if (isStore(source.at)) cost += STORE_SOURCE_BIAS;
+      moves.push({
+        cls: want.cls,
+        rank: want.rank,
+        cost,
+        to: want.to,
+        good: want.good,
+        want,
+        source,
+        enlist: false,
+      });
+    }
+  }
+
+  // Empty posts: fetch the trade's tool from a store, or walk straight there.
+  const spareBuilder = hasSpareBuilder(world, owner);
+  for (const b of owned) {
+    if (!isVacant(b, booked)) continue;
+    const trade = postOf(b);
+    const builder = trade === Profession.builder;
+    // A builder already holding a hammer takes it (construction.ts).
+    if (builder && (spareBuilder || !reachableFromStore(world, b))) continue;
+    const {tool} = professionDef(trade);
+    const post = {n: 1};
+    const base = {
+      cls: URGENT,
+      rank: builder ? builderRank(b) : RANK_WORKER,
+      to: b,
+      good: tool,
+      want: post,
+      enlist: true,
+    };
+    if (tool === NO_GOOD) {
+      moves.push({...base, cost: 0, source: undefined});
+      continue;
+    }
+    for (const source of sources.get(tool) ?? []) {
+      if (!isStore(source.at)) continue;
+      const cost = walk(source.at, b);
+      if (cost !== UNREACHABLE) moves.push({...base, cost, source});
+    }
+  }
+
+  // Goods nobody asked for, off the doorsteps.
+  const since = getSlice(world, stackSinceSlice);
+  for (const b of owned) {
+    if (isStore(b) || totalGoods(b.outputs) === 0) continue;
+    const full = totalGoods(b.outputs) >= buildingDef(b.type).outputCap;
+    for (const [good] of goodEntries(b.outputs)) {
+      const source = sources.get(good)?.find(s => s.at === b);
+      if (!source) continue;
+      if (!clearable(world, b, good, since.get(b.id) ?? world.tick)) continue;
+      const store = nearestStore(world, stores, doorIdx(world, b), good);
+      if (!store || !accepts(store, good)) continue;
+      moves.push({
+        cls: full ? TOP_UP : CLEAR,
+        rank: RANK_CLEAR,
+        cost: walk(b, store),
+        to: store,
+        good,
+        want: {n: source.n},
+        source,
+        enlist: false,
+      });
+    }
+  }
+
+  moves.sort(byOrder);
+
+  // Those already on their way to a post are as good as gone.
+  let carriers = carriersOf(world, owner) - enlistingOf(world, owner);
+  for (const move of moves) {
+    if (free.length === 0) return;
+    while (free.length > 0 && move.want.n > 0) {
+      if (move.source && move.source.n <= 0) break;
+      // Taking up a trade must leave somebody to haul.
+      if (move.enlist && carriers <= MIN_CARRIERS) break;
+      const first = move.source?.at ?? move.to;
+      const unit = takeNearest(world, free, doorIdx(world, first));
+      if (!unit) break;
+      const next = job(
+        move.enlist ? ENLIST : HAUL,
+        move.good,
+        move.source?.at,
+        move.to,
+      );
+      if (!start(world, unit, next, move.to, move.source?.at, booked)) break;
+      move.want.n--;
+      if (move.source) move.source.n--;
+      if (move.enlist) carriers--;
+    }
+  }
+}
