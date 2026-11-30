@@ -25,7 +25,8 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
 - **Zoom:** people and goods are drawn at true scale, and zooming out to see
   the whole map is not expected or supported. This replaces the design's
   "playable mostly zoomed out" (section 13). An overview of the whole map is
-  a minimap's job.
+  a minimap's job. The map editor is the one exception: it may zoom out until
+  the whole map is in view.
 
 ## Conventions (every task)
 
