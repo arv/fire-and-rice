@@ -38,6 +38,8 @@ const samurai: UnitRecipe = {
     upperarm_r: [-0.35, -0.93, 0.05],
     lowerarm_r: [-0.5, 0.2, 0.84],
   },
+  // The pose already turns each hand to the sword and the reins.
+  hands: {hand_l: 'bar', hand_r: 'bar'},
   banner: true,
   mounted: true,
   items: [

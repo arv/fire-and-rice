@@ -276,9 +276,14 @@ function worker(
   name: string,
   pose: Pose,
   items: readonly Item[],
+  hands?: UnitRecipe['hands'],
 ): UnitRecipe {
-  return {key, name, body: BODY, pose, items};
+  return {key, name, body: BODY, pose, items, ...(hands && {hands})};
 }
+
+/** A load between the two hands, or lying across them. */
+const CLASPING = {hand_l: 'clasp', hand_r: 'clasp'} as const;
+const BEARING = {hand_l: 'under', hand_r: 'under'} as const;
 
 // Tools in hands.
 
@@ -351,14 +356,14 @@ const NET: readonly Item[] = (() => {
 
 /** The priest's purification wand: white paper zigzags on a stick. */
 const WAND: readonly Item[] = [
-  rod('cutwood', 'hand_r', [0, -0.14, 0.03], [0, 0.36, 0.11], 0.025),
+  rod('cutwood', 'hand_r', [0.008, -0.14, 0.065], [0.008, 0.36, 0.145], 0.025),
   ...[-1, 1].flatMap(side =>
     [0, 1, 2].map(i =>
       block(
         'box',
         'cloth',
         'hand_r',
-        [side * (0.03 + (i % 2) * 0.035), 0.27 - i * 0.075, 0.11],
+        [0.008 + side * (0.03 + (i % 2) * 0.035), 0.27 - i * 0.075, 0.145],
         [0.055, 0.09, 0.012],
         [0, 0, side * (i % 2 === 0 ? 20 : -20)],
       ),
@@ -521,42 +526,60 @@ const WORKERS: readonly UnitRecipe[] = [
     }),
   ]),
   // Red headband, leather apron, a basket of black iron sand.
-  worker('smelter', 'Smelter', CRADLE, [
-    hair('SM_Chr_Attach_Hair_09'),
-    headband('vermilion'),
-    clothTail('vermilion'),
-    apron('wood'),
-    piece('SM_Prop_Basket_02', 'hand_r', [0.16, -0.09, 0.12], {scale: 0.62}),
-    block('dome', 'charred', 'hand_r', [0.16, -0.03, 0.12], [0.3, 0.17, 0.3]),
-  ]),
+  worker(
+    'smelter',
+    'Smelter',
+    CRADLE,
+    [
+      hair('SM_Chr_Attach_Hair_09'),
+      headband('vermilion'),
+      clothTail('vermilion'),
+      apron('wood'),
+      piece('SM_Prop_Basket_02', 'hand_r', [0.16, -0.09, 0.12], {scale: 0.62}),
+      block('dome', 'charred', 'hand_r', [0.16, -0.03, 0.12], [0.3, 0.17, 0.3]),
+    ],
+    CLASPING,
+  ),
   // White headband, apron, hammer, and hot iron in the tongs.
-  worker('smith', 'Smith', BOTH, [
-    hair('SM_Chr_Attach_Hair_05'),
-    headband('cloth'),
-    apron('wood'),
-    SMITHS_HAMMER,
-    piece('SM_Prop_Tool_Tongs_01', 'hand_l', [-0.06, -0.04, 0.24], {
-      rotate: [0, -14, 0],
-      scale: 0.8,
-    }),
-    block(
-      'box',
-      'vermilion',
-      'hand_l',
-      [-0.11, -0.06, 0.45],
-      [0.045, 0.045, 0.19],
-      [0, -14, 0],
-    ),
-  ]),
+  worker(
+    'smith',
+    'Smith',
+    BOTH,
+    [
+      hair('SM_Chr_Attach_Hair_05'),
+      headband('cloth'),
+      apron('wood'),
+      SMITHS_HAMMER,
+      piece('SM_Prop_Tool_Tongs_01', 'hand_l', [-0.103, -0.04, 0.23], {
+        rotate: [0, -14, 0],
+        scale: 0.8,
+      }),
+      block(
+        'box',
+        'vermilion',
+        'hand_l',
+        [-0.153, -0.06, 0.44],
+        [0.045, 0.045, 0.19],
+        [0, -14, 0],
+      ),
+    ],
+    {hand_l: 'bar'},
+  ),
   // White headband, white apron, a jar of sake.
-  worker('brewer', 'Sake brewer', CRADLE, [
-    headband('cloth'),
-    clothTail('cloth'),
-    apron('cloth'),
-    piece('SM_Prop_Sake_Bottle_01', 'hand_r', [0.16, -0.14, 0.09], {
-      scale: 1.25,
-    }),
-  ]),
+  worker(
+    'brewer',
+    'Sake brewer',
+    CRADLE,
+    [
+      headband('cloth'),
+      clothTail('cloth'),
+      apron('cloth'),
+      piece('SM_Prop_Sake_Bottle_01', 'hand_r', [0.16, -0.14, 0.09], {
+        scale: 1.25,
+      }),
+    ],
+    CLASPING,
+  ),
   // Tied-back hair, a bucket and a sheaf of straw.
   worker('groom', 'Groom', BOTH, [
     hair('SM_Chr_Attach_Hair_05'),
@@ -565,35 +588,53 @@ const WORKERS: readonly UnitRecipe[] = [
     ...STRAW_SHEAF,
   ]),
   // Flat black cap and an open survey record.
-  worker('scribe', 'Scribe', CRADLE, [
-    hair('SM_Chr_Attach_Hair_09'),
-    block(
-      'box',
-      'charred',
-      'head',
-      [0, 0.2, -0.01],
-      [0.2, 0.075, 0.19],
-      [-8, 0, 0],
-    ),
-    piece('SM_Prop_Scroll_02', 'hand_r', [0, 0.04, 0.12], {
-      rotate: [30, 0, 0],
-      scale: 0.58,
-    }),
-  ]),
+  worker(
+    'scribe',
+    'Scribe',
+    CRADLE,
+    [
+      hair('SM_Chr_Attach_Hair_09'),
+      block(
+        'box',
+        'charred',
+        'head',
+        [0, 0.2, -0.01],
+        [0.2, 0.075, 0.19],
+        [-8, 0, 0],
+      ),
+      piece('SM_Prop_Scroll_02', 'hand_r', [0, 0.04, 0.12], {
+        rotate: [30, 0, 0],
+        scale: 0.58,
+      }),
+    ],
+    BEARING,
+  ),
   // Shaved head, prayer beads, ringed staff and begging bowl.
-  worker('monk', 'Monk', UPRIGHT_BOTH, [
-    ...MONK_STAFF,
-    ...BEADS,
-    piece('SM_Prop_Bowl_01', 'hand_l', [-0.02, -0.04, 0.08], {scale: 0.65}),
-  ]),
+  worker(
+    'monk',
+    'Monk',
+    UPRIGHT_BOTH,
+    [
+      ...MONK_STAFF,
+      ...BEADS,
+      piece('SM_Prop_Bowl_01', 'hand_l', [-0.02, -0.04, 0.08], {scale: 0.65}),
+    ],
+    {hand_l: 'under'},
+  ),
   // Short black cap, hammer and a new blade held edge down.
-  worker('swordsmith', 'Swordsmith', BOTH, [
-    ...eboshi(0.1),
-    SMITHS_HAMMER,
-    piece('SM_Wep_Sword_02', 'hand_l', [-0.08, -0.02, 0.09], {
-      rotate: [84, -11, 60],
-    }),
-  ]),
+  worker(
+    'swordsmith',
+    'Swordsmith',
+    BOTH,
+    [
+      ...eboshi(0.1),
+      SMITHS_HAMMER,
+      piece('SM_Wep_Sword_02', 'hand_l', [-0.08, -0.02, 0.09], {
+        rotate: [84, -11, 60],
+      }),
+    ],
+    {hand_l: 'bar'},
+  ),
   // Head and mouth wrapped against the powder; a two-headed pestle.
   worker('miller', 'Powder miller', UPRIGHT, [
     ...kerchief('stone'),
@@ -618,31 +659,37 @@ const WORKERS: readonly UnitRecipe[] = [
     ...straps('wood'),
   ]),
   // The tea master's soft black cap, a grey moustache and a tea tray.
-  worker('teaMaster', 'Tea master', CRADLE, [
-    block(
-      'drum',
-      'charred',
-      'head',
-      [0, 0.145, 0.006],
-      [0.24, 0.085, 0.265],
-      [-8, 0, 0],
-    ),
-    block(
-      'box',
-      'charred',
-      'head',
-      [0, 0.215, -0.03],
-      [0.2, 0.065, 0.22],
-      [-18, 0, 0],
-    ),
-    piece('SM_Chr_Attach_Facial_Hair_02', 'head', [0, 0.05, 0.01], {
-      surface: 'stone',
-    }),
-    piece('SM_Prop_Tea_Set_01', 'hand_r', [0.16, -0.05, 0.1], {
-      rotate: [0, 90, 0],
-      scale: 0.48,
-    }),
-  ]),
+  worker(
+    'teaMaster',
+    'Tea master',
+    CRADLE,
+    [
+      block(
+        'drum',
+        'charred',
+        'head',
+        [0, 0.145, 0.006],
+        [0.24, 0.085, 0.265],
+        [-8, 0, 0],
+      ),
+      block(
+        'box',
+        'charred',
+        'head',
+        [0, 0.215, -0.03],
+        [0.2, 0.065, 0.22],
+        [-18, 0, 0],
+      ),
+      piece('SM_Chr_Attach_Facial_Hair_02', 'head', [0, 0.05, 0.01], {
+        surface: 'stone',
+      }),
+      piece('SM_Prop_Tea_Set_01', 'hand_r', [0.16, -0.05, 0.1], {
+        rotate: [0, 90, 0],
+        scale: 0.48,
+      }),
+    ],
+    BEARING,
+  ),
 ];
 
 export default WORKERS;

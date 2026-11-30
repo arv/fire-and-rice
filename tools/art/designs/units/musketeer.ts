@@ -20,6 +20,9 @@ const musketeer: UnitRecipe = {
     upperarm_l: [-0.26, -0.22, 0.94],
     lowerarm_l: [-0.45, 0.42, 0.79],
   },
+  // The pose already fits the right hand to the grip; the left goes under
+  // the fore-end, palm up.
+  hands: {hand_l: 'under', hand_r: 'bar'},
   banner: true,
   items: [
     // Smaller, higher, further forward and a little tipped, so the brim

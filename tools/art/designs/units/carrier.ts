@@ -26,6 +26,8 @@ const recipe: UnitRecipe = {
   name: 'Carrier',
   body: WORKER,
   pose: YOKE,
+  // Both close over the bar, which hangs from the spine, not from them.
+  hands: {hand_l: 'bar', hand_r: 'bar'},
   items: [
     // Bar, cords and both buckets are one piece. At full size it is 1.93 m
     // across; at 0.85 it is 1.64 m, and the buckets start at knee height. The
