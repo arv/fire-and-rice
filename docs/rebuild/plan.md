@@ -52,6 +52,19 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
 - **Building time:** 5 s per unit of material, not the design's 20 s. At the
   milestone 1 playtest Erik said "building is too slow" and "fort takes
   minutes!". The 5 is a first guess.
+- **Rice and horses:** 2A asked about the next three bullets, offering its
+  pick for each; Erik answered "Keep all three". The times in them are first
+  guesses.
+- **Harvest:** the farmer reaps a paddy's 12 rice and 12 straw over about the
+  first minute of autumn, onto the door stack, which grows past the output cap
+  of 8. Rice not fetched in time spoils.
+- **Planting:** all of spring is the planting window, so a paddy built and
+  manned in time is harvested that autumn. This replaces section 9's "a paddy
+  built after spring has started waits until next spring", under which the
+  first harvest would come no sooner than minute 24.
+- **Pack horses:** each stable's first 2 horses walk out as pack horses; later
+  ones are goods, for samurai. As built, a stable's next horse replaces a pack
+  horse it has lost.
 
 - **Population cap:** soldiers count against it, so the army and the economy
   compete for room.
