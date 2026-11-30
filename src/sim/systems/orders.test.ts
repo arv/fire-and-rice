@@ -279,6 +279,16 @@ describe('attack-move', () => {
     expect(peekOrders(world, horse)!.pace).toBe(0);
   });
 
+  it('leaves the squad’s pace behind when the march is over', () => {
+    const world = bareWorld();
+    const horse = man(world, 10, 10, samurai);
+    const foot = man(world, 10, 11, ashigaru);
+    order(world, move([horse, foot], 16, 10));
+    expect(peekOrders(world, horse)!.pace).toBe(1);
+    until(world, () => stands(horse) && stands(foot));
+    expect(peekOrders(world, horse)!.pace).toBe(0);
+  });
+
   it('arrives with the spears in front and the guns behind', () => {
     const world = bareWorld();
     const squad = [

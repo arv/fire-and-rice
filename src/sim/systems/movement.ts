@@ -134,6 +134,12 @@ function tickMovement(world: World): void {
     if (isWalking(unit)) {
       unit.action = Action.walk;
       step(world, unit);
+      // The march a squad's pace was set for ends with the walk. Left on, it
+      // would hold back whatever walk comes next.
+      if (!isWalking(unit)) {
+        const state = peekOrders(world, unit);
+        if (state) state.pace = 0;
+      }
     }
     // A plain move ends on arrival, also one that began on its own spot.
     if (unit.order === Order.move && !isWalking(unit)) unit.order = Order.none;
