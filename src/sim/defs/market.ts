@@ -2,6 +2,9 @@
 import {minutes, seconds} from './time.ts';
 
 export const SALE_TICKS = seconds(30);
+/** A market asks for this many of each good it sells, to have on hand; the
+ * building's inputCap limits them all together (guess). */
+export const MARKET_STOCK_PER_GOOD = 2;
 /** Each sale of a good lowers its price by this share... */
 export const PRICE_DROP_PER_SALE = 0.02;
 /** ...and the price recovers by this share every interval. */

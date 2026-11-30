@@ -1,12 +1,10 @@
 /**
  * Whether a building or an upgrade is open to a seat, and if not, the words
- * that say what would open it (hand-off sections 5, 6 and 8). The sim does
- * not enforce tiers yet (task 2C); the menu greys by the same rules.
+ * that say what would open it (hand-off sections 5, 6 and 8).
  */
 import type {BuildingDef} from '../sim/defs/buildings';
 import type {UpgradeDef} from '../sim/defs/upgrades';
 import type {PlacementProblem} from '../sim/footprint';
-import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Policy from '../sim/ids/policyIdEnum.ts';
 import * as Site from '../sim/ids/siteRuleEnum.ts';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
@@ -16,6 +14,7 @@ import type {
   SiteRule,
   TierId,
 } from '../sim/ids/types';
+import {tierOpenedBy} from '../sim/tiers';
 
 /** What a seat has, as far as unlocking goes. */
 export interface Standing {
@@ -39,17 +38,12 @@ export const POLICY_NAMES: Readonly<Record<PolicyId, string>> = {
   [Policy.warriorClass]: 'Warrior class',
 };
 
-/** The building that opens a tier. A castle also does a fort's work, since
- * a fort is upgraded into one. */
+/** Why the seat cannot place or order something of this tier now: the
+ * rule the sim enforces (sim/tiers.ts), in words. */
 function tierLock(tier: TierId, standing: Standing): string | null {
-  if (tier === Tier.village) return null;
-  const castle = standing.owned.has(BuildingTypeId.castle);
-  if (tier === Tier.province) {
-    if (castle) return null;
-    return standing.tier >= tier ? 'Needs a castle again' : 'Needs a castle';
-  }
-  if (castle || standing.owned.has(BuildingTypeId.fort)) return null;
-  return standing.tier >= tier ? 'Needs a fort again' : 'Needs a fort';
+  if (tier <= tierOpenedBy(standing.owned)) return null;
+  const needs = tier === Tier.province ? 'castle' : 'fort';
+  return standing.tier >= tier ? `Needs a ${needs} again` : `Needs a ${needs}`;
 }
 
 function policyLock(policy: PolicyId, standing: Standing): string | null {

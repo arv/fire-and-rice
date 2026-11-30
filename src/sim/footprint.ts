@@ -7,11 +7,16 @@
 import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from './defs/buildings.ts';
 import {MAX_SPREAD, ROCK_REACH, terrainDef} from './defs/terrain.ts';
+import {upgradeDef} from './defs/upgrades.ts';
 import * as BuildingTypeId from './ids/buildingTypeIdEnum.ts';
 import * as Node from './ids/nodeIdEnum.ts';
 import * as SiteRule from './ids/siteRuleEnum.ts';
 import * as Terrain from './ids/terrainIdEnum.ts';
-import type {BuildingTypeId as BuildingType, Owner} from './ids/types.ts';
+import type {
+  BuildingTypeId as BuildingType,
+  Owner,
+  UpgradeId,
+} from './ids/types.ts';
 import {inPlayArea, isCoast, type MapView} from './map.ts';
 
 export interface Tile {
@@ -85,6 +90,48 @@ export function doorTile(f: Footprint, facing: Facing): Tile {
   }
 }
 
+/** A building as these checks read it. */
+export interface PlacedBuilding {
+  type: BuildingType;
+  owner: Owner;
+  x: number;
+  y: number;
+  facing: Facing;
+  /** The upgrade going in, which may reserve ground to grow into. */
+  upgrade?: UpgradeId | 0;
+}
+
+/**
+ * Where a building would stand once it has become a bigger one: its door
+ * stays where it is, so it grows backwards and to the side, and the old
+ * footprint is part of the new one.
+ */
+export function grownFootprint(
+  b: {type: BuildingType; x: number; y: number; facing: Facing},
+  becomes: BuildingType,
+): Footprint {
+  const door = doorTile(footprintOf(b), b.facing);
+  const side = buildingDef(becomes).size;
+  const offset = doorTile({x: 0, y: 0, side}, b.facing);
+  return {x: door.x - offset.x, y: door.y - offset.y, side};
+}
+
+/** The bigger footprint an upgrade going in has reserved, or null. */
+export function reservedFootprint(b: PlacedBuilding): Footprint | null {
+  if (!b.upgrade) return null;
+  const {becomes} = upgradeDef(b.upgrade);
+  return becomes === undefined ? null : grownFootprint(b, becomes);
+}
+
+function overlaps(a: Footprint, b: Footprint): boolean {
+  return (
+    a.x < b.x + b.side &&
+    b.x < a.x + a.side &&
+    a.y < b.y + b.side &&
+    b.y < a.y + a.side
+  );
+}
+
 export type PlacementProblem =
   | 'outOfBounds'
   | 'occupied'
@@ -103,13 +150,7 @@ export type PlacementProblem =
 /** What a placement check may read: the world, or the client's mirror. */
 export interface PlacementView {
   map: MapView;
-  buildings: Iterable<{
-    type: BuildingType;
-    owner: Owner;
-    x: number;
-    y: number;
-    facing: Facing;
-  }>;
+  buildings: Iterable<PlacedBuilding>;
 }
 
 function anyAround(
@@ -130,7 +171,7 @@ function anyAround(
 
 /**
  * Why `type` cannot be built with its top-left tile at (x, y), or null if it
- * can. Ground and siting rules only: territory and tier arrive with task 2C.
+ * can. Ground and siting rules only: what a seat's tier allows is tiers.ts.
  */
 export function placementProblem(
   view: PlacementView,
@@ -176,12 +217,17 @@ export function placementProblem(
   if (high - low > MAX_SPREAD[def.size]!) return 'tooSteep';
   // Nobody's door may be walled in.
   const buildings = [...view.buildings];
+  const door = doorTile(f, facing);
   for (const b of buildings) {
     const other = doorTile(footprintOf(b), b.facing);
     if (footprintContains(f, other.x, other.y)) return 'coversDoor';
+    // Ground an upgrade is about to grow into is as good as taken.
+    const reserved = reservedFootprint(b);
+    if (!reserved) continue;
+    if (overlaps(f, reserved)) return 'occupied';
+    if (footprintContains(reserved, door.x, door.y)) return 'doorBlocked';
   }
 
-  const door = doorTile(f, facing);
   if (!inPlayArea(map, door.x, door.y)) return 'doorBlocked';
   if (map.blocked[tileIdx(door.x, door.y, map.size)]) return 'doorBlocked';
 
@@ -211,6 +257,49 @@ export function placementProblem(
       if (Math.max(gapX, gapY) <= 1) beside = true;
     }
     if (!beside) return 'needsCastle';
+  }
+  return null;
+}
+
+/**
+ * Why the building cannot grow into `becomes` where it stands, or null if it
+ * can: the tiles it would add must be free, buildable ground, and the whole
+ * as level as a new one of that size needs.
+ */
+export function growthProblem(
+  view: PlacementView,
+  b: PlacedBuilding,
+  becomes: BuildingType,
+): PlacementProblem | null {
+  const {map} = view;
+  const old = footprintOf(b);
+  const f = grownFootprint(b, becomes);
+  let low = Infinity;
+  let high = -Infinity;
+  let problem: PlacementProblem | null = null;
+  forEachFootprintTile(f, (tx, ty) => {
+    if (problem !== null) return;
+    if (!inPlayArea(map, tx, ty)) {
+      problem = 'outOfBounds';
+      return;
+    }
+    const i = tileIdx(tx, ty, map.size);
+    low = Math.min(low, map.height[i]!);
+    high = Math.max(high, map.height[i]!);
+    if (footprintContains(old, tx, ty)) return;
+    if (map.buildingAt[i] !== -1) problem = 'occupied';
+    else if (!terrainDef(map.terrain[i]!).buildable) problem = 'badGround';
+    else if (map.node[i] !== Node.none) problem = 'occupied';
+  });
+  if (problem !== null) return problem;
+  if (high - low > MAX_SPREAD[f.side]!) return 'tooSteep';
+  for (const other of view.buildings) {
+    // Itself, as the world has it or as a snapshot of it.
+    if (other.x === b.x && other.y === b.y) continue;
+    const door = doorTile(footprintOf(other), other.facing);
+    if (footprintContains(f, door.x, door.y)) return 'coversDoor';
+    const reserved = reservedFootprint(other);
+    if (reserved && overlaps(f, reserved)) return 'occupied';
   }
   return null;
 }

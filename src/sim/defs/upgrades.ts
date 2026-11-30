@@ -1,4 +1,8 @@
-/** In-place upgrades (hand-off section 6). */
+/**
+ * In-place upgrades (hand-off section 6). A watchtower or fort that becomes
+ * the next size up grows into the ground behind it and may only be upgraded
+ * where that ground is free (footprint.ts, grownFootprint).
+ */
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
