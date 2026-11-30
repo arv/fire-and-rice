@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "node --watch src/index.ts",
     "start": "node src/index.ts",
-    "smoke": "node src/smoke.ts"
+    "smoke": "node src/smoke.ts",
+    "bench": "node --expose-gc src/bench.ts"
   },
   "dependencies": {
     "geoip-lite": "^2.0.3",
