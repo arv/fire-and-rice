@@ -18,7 +18,7 @@ import type {
   PlayerSnap,
   TroopSnap,
 } from './messages.ts';
-import type {UnitRow} from './sabLayout.ts';
+import {FLAG_ABILITY, FLAG_COOLING, type UnitRow} from './sabLayout.ts';
 
 function byte(v: number): number {
   return Math.max(0, Math.min(255, Math.round(v)));
@@ -55,7 +55,9 @@ export function unitRow(u: Unit): UnitRow {
     ammo: byte(u.ammo),
     facing,
     targetDist,
-    flags: 0,
+    flags:
+      (u.abilityOn ? FLAG_ABILITY : 0) |
+      (u.abilityCooldown > 0 ? FLAG_COOLING : 0),
   };
 }
 

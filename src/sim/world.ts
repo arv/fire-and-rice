@@ -114,6 +114,10 @@ export const UNIT = record({
   rank: int(0),
   /** Gunpowder a musketeer carries. */
   ammo: int(0),
+  /** Its ability is running: a spear wall is set, or a charge is on. */
+  abilityOn: bool(),
+  /** Ticks until its ability can be used again; 0 = ready. */
+  abilityCooldown: int(0),
   /** The tick it died, or -1 while alive. The body lingers CORPSE_TICKS. */
   deadTick: int(),
 });
@@ -326,6 +330,8 @@ export function spawnUnit(
     carryCount: 0,
     rank: 0,
     ammo: 0,
+    abilityOn: false,
+    abilityCooldown: 0,
     deadTick: NO_ID,
   };
   world.units.set(unit.id, unit);
