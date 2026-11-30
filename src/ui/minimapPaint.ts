@@ -31,27 +31,33 @@ function rgb(colour: number): Rgb {
   return [(colour >> 16) & 255, (colour >> 8) & 255, colour & 255];
 }
 
-// The ground, in the world view's placeholder colours (render/palette.ts,
-// which the shell may not import). Retune them together.
+// The ground as the world view shows it on screen, sampled from it by eye.
+// These are not render/palette.ts's values: those are what goes into the
+// view's light and tone mapping, which brighten them. Retune these when the
+// view's ground or light changes.
 const GROUND: Readonly<Record<number, Rgb>> = {
-  [Terrain.flat]: rgb(0x7d9c4e),
-  [Terrain.wetFlat]: rgb(0x6f9a74),
-  [Terrain.hillside]: rgb(0xa39a5a),
-  [Terrain.mountain]: rgb(0x7d7872),
-  [Terrain.forest]: rgb(0x4f7140),
-  [Terrain.water]: rgb(0x3e6f94),
+  [Terrain.flat]: rgb(0x72922c),
+  [Terrain.wetFlat]: rgb(0x528232),
+  [Terrain.hillside]: rgb(0xa39640),
+  [Terrain.mountain]: rgb(0x9b9064),
+  [Terrain.forest]: rgb(0x3d640f),
+  [Terrain.water]: rgb(0x33746a),
 };
+/** Salt water (map.sea), a deeper blue than rivers and lakes. */
+const SEA: Rgb = rgb(0x043744);
 const NODES: Readonly<Record<number, Rgb>> = {
-  [Node.tree]: rgb(0x2f4f2c),
-  [Node.sapling]: rgb(0x6c8a45),
-  [Node.rock]: rgb(0xb4b0a8),
+  [Node.tree]: rgb(0x295009),
+  [Node.sapling]: rgb(0x4e7a1e),
+  [Node.rock]: rgb(0xbdb8a6),
   [Node.sulfurVent]: rgb(0xd6c441),
-  [Node.ironSand]: rgb(0x8a4b3a),
+  [Node.ironSand]: rgb(0x6e3a28),
   [Node.fish]: rgb(0x8fc3d6),
 };
+// Paler than on screen would be exact: a road a pixel or two wide has to be
+// picked out.
 const PATHS: Readonly<Record<number, Rgb>> = {
-  [PathLevel.trail]: rgb(0xa68a5c),
-  [PathLevel.road]: rgb(0xd9cdb0),
+  [PathLevel.trail]: rgb(0x96703f),
+  [PathLevel.road]: rgb(0xb5a37c),
 };
 
 /** Buildings take their owner's colour, and people a paler one, so that a
@@ -63,7 +69,7 @@ const PEOPLE = ROOFS.map(
 );
 
 /** Ground nobody has seen. */
-export const UNKNOWN: Rgb = rgb(0x0b0d10);
+export const UNKNOWN: Rgb = rgb(0x090b0e);
 
 export interface MinimapScene {
   map: MapSnapshot;
@@ -125,10 +131,11 @@ export function paintMinimap(
         fillTile(x, y, UNKNOWN);
         continue;
       }
+      const terrain = map.terrain[i]!;
       const colour =
         PATHS[map.pathLevel[i]!] ??
         NODES[map.node[i]!] ??
-        GROUND[map.terrain[i]!] ??
+        (terrain === Terrain.water && map.sea[i] ? SEA : GROUND[terrain]) ??
         UNKNOWN;
       fillTile(x, y, fog && !fog.visible[i] ? remembered(colour) : colour);
     }
