@@ -18,6 +18,7 @@ import {hashWorld} from './hash.ts';
 import * as BuildingTypeId from './ids/buildingTypeIdEnum.ts';
 import * as K from './ids/commandKindEnum.ts';
 import * as Consumer from './ids/consumerIdEnum.ts';
+import * as Crop from './ids/cropStageEnum.ts';
 import * as GoodId from './ids/goodIdEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
 import type {BuildingTypeId as BuildingType} from './ids/types.ts';
@@ -34,8 +35,10 @@ import {
   SchemaError,
   type Type,
 } from './schema.ts';
+import {raisePackHorse} from './systems/productionStable.ts';
 import {takeUpPost} from './systems/staffing.ts';
 import {defineSlice, getSlice, type System} from './systems/system.ts';
+import {weatherSlice} from './systems/weather.ts';
 import {run} from './testUtils.ts';
 import type {PlayerCommand} from './tick.ts';
 import {
@@ -158,8 +161,17 @@ function busyWorld(): World {
     },
     {playerId: 0, cmd: {kind: K.moveUnits, ...march, queue: true}},
   );
+  // A planted paddy, food going stale at a door, and a stable that has
+  // raised a pack horse.
+  const paddy = place(BuildingTypeId.ricePaddy, -9, 7);
+  paddy.crop = Crop.growing;
+  paddy.cropLoads = 6;
+  place(BuildingTypeId.fishery, 10, 5).outputs = {[GoodId.fish]: 3};
+  raisePackHorse(world, place(BuildingTypeId.stable, 9, -4));
   run(world, 45, orders);
   world.objectivesDone = [false];
+  // Weather is summer's, which this world has not reached.
+  getSlice(world, weatherSlice).typhoons = [{x: 3, y: 4, atTick: 9000}];
   return world;
 }
 

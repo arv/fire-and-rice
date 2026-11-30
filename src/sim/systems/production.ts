@@ -11,7 +11,9 @@ import {isWinter} from '../defs/seasons.ts';
 import {footprintCentre, footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
+import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as Event from '../ids/eventKindEnum.ts';
+import * as Good from '../ids/goodIdEnum.ts';
 import type {BuildingStatus, GoodId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import {bool, dict, int, record, type Infer} from '../schema.ts';
@@ -21,6 +23,8 @@ import {consume, produce} from './logisticsLedger.ts';
 import {doorIdx, reachableFromStore, storesOf} from './logisticsPlaces.ts';
 import {isWalking, tileOf, walkRoute} from './movement.ts';
 import {gather, tripsSlice} from './productionGather.ts';
+import {farm} from './productionPaddy.ts';
+import {raisePackHorse, stableSlice} from './productionStable.ts';
 import {leaveTrade, postOf, workerOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
 
@@ -116,6 +120,7 @@ function convert(
   b.progress++;
   if (b.progress >= b.cycleTicks) {
     for (const [good, n] of goodEntries(recipe.outputs)) {
+      if (good === Good.horse && raisePackHorse(world, b)) continue;
       addGoods(b.outputs, good, n);
       produce(world, good, n);
     }
@@ -135,6 +140,11 @@ function work(world: World, b: Building, pass: Pass): Work | null {
   const worker = workerOf(world, b);
   if (!worker) return vacancy(world, b, pass);
   const def = buildingDef(b.type);
+  // A paddy has no cycle of its own: it works to the year.
+  if (b.type === BuildingTypeId.ricePaddy) {
+    if (!atPost(world, b, worker)) return standing(Status.ok);
+    return farm(world, b, worker) ? WORKING : standing(Status.ok);
+  }
   // The first recipe it can work. (A smithy's choice is task 2B's.)
   let blocked: Work | null = null;
   for (let i = 0; i < def.recipes.length; i++) {
@@ -204,11 +214,12 @@ function tickProduction(world: World): void {
 export function productionSystem(): System {
   return {
     name: 'production',
-    slices: [tripsSlice, stuckSlice],
+    slices: [tripsSlice, stuckSlice, stableSlice],
     tick: tickProduction,
     buildingRemoved(world, building) {
       getSlice(world, tripsSlice).delete(building.id);
       getSlice(world, stuckSlice).delete(building.id);
+      getSlice(world, stableSlice).delete(building.id);
     },
   };
 }

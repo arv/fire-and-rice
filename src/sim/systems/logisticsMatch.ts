@@ -12,7 +12,11 @@
  *     a stack so full that its producer has stopped;
  *  3. clearing other goods nobody asked for into a store.
  * Within a step the player's distribution order for the good decides, then
- * the shortest walk from where the good is to where it is wanted.
+ * the shortest walk from where the good is to where it is wanted. Food close
+ * to spoiling at a door is cleared in step 2, ahead of the topping up.
+ *
+ * Before the carriers, the pack horses take their pick of all those moves:
+ * the longest hauls first, up to three goods at a time.
  */
 import {buildingDef} from '../defs/buildings.ts';
 import {goodDef, goodEntries, NO_GOOD, totalGoods} from '../defs/goods.ts';
@@ -21,6 +25,7 @@ import {
   CLEAR_STACK_AT,
   CONSUMER_OF,
   MIN_CARRIERS,
+  RESCUE_FOOD_TICKS,
   STORE_SOURCE_BIAS,
 } from '../defs/logistics.ts';
 import {professionDef} from '../defs/professions.ts';
@@ -30,6 +35,7 @@ import * as Consumer from '../ids/consumerIdEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {ConsumerId, GoodId, Owner} from '../ids/types.ts';
+import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {travelCost, UNREACHABLE} from '../routing.ts';
 import {dict, int} from '../schema.ts';
 import {isDead, type Building, type Unit, type World} from '../world.ts';
@@ -37,10 +43,11 @@ import {
   addBooking,
   bookings,
   carriersOf,
+  carryOf,
   ENLIST,
   HAUL,
   inbound,
-  isFree,
+  isFreeHauler,
   isStore,
   jobsSlice,
   TO_DEST,
@@ -77,6 +84,7 @@ const CLEAR = 2;
 /** Ranks within a class. Consumers rank from 0 in steps of RANK_STEP. */
 const RANK_WORKER = -30;
 const RANK_BUILDER = -20;
+const RANK_RESCUE = -5;
 const RANK_STEP = 10;
 const RANK_CLEAR = 10_000;
 
@@ -113,12 +121,17 @@ interface Move {
   enlist: boolean;
 }
 
-function room(limits: readonly Limit[]): boolean {
-  return limits.every(l => l.n > 0);
+/** How many more moves of one good all of these allow. */
+function roomIn(limits: readonly Limit[]): number {
+  return limits.reduce((least, l) => Math.min(least, l.n), Infinity);
 }
 
-function take(limits: readonly Limit[]): void {
-  for (const l of limits) l.n--;
+function room(limits: readonly Limit[]): boolean {
+  return roomIn(limits) > 0;
+}
+
+function take(limits: readonly Limit[], count: number): void {
+  for (const l of limits) l.n -= count;
 }
 
 function byOrder(a: Move, b: Move): number {
@@ -284,11 +297,12 @@ function job(
   good: Job['good'],
   from: Building | undefined,
   to: Building,
+  count = good === NO_GOOD ? 0 : 1,
 ): Job {
   return {
     kind,
     good,
-    count: good === NO_GOOD ? 0 : 1,
+    count,
     from: from?.id ?? NO_ID,
     to: to.id,
     phase: from ? TO_SOURCE : TO_DEST,
@@ -309,7 +323,8 @@ function placeCarried(
   let best: Want | undefined;
   let bestCost = UNREACHABLE;
   for (const want of wants) {
-    if (want.good !== good || !room(want.limits)) continue;
+    // The whole load or none of it: a pack horse does not split one.
+    if (want.good !== good || roomIn(want.limits) < unit.carryCount) continue;
     const cost = travelCost(world, here, doorIdx(world, want.to));
     if (cost === UNREACHABLE) continue;
     if (
@@ -324,9 +339,50 @@ function placeCarried(
   }
   const to = best?.to ?? nearestStore(world, stores, here, good);
   if (!to) return;
-  const next = {...job(HAUL, good, undefined, to), count: unit.carryCount};
+  const next = job(HAUL, good, undefined, to, unit.carryCount);
   if (start(world, unit, next, to, undefined, booked) && best) {
-    take(best.limits);
+    take(best.limits, unit.carryCount);
+  }
+}
+
+/**
+ * Pack horses take the longest hauls first, and of two as long the one that
+ * fills more of the load: what takes the most walking off the carriers.
+ */
+function loadHorses(
+  world: World,
+  horses: Unit[],
+  moves: readonly Move[],
+  booked: Bookings,
+): void {
+  const load = (move: Move, horse: Unit): number =>
+    Math.min(carryOf(horse), move.source!.n, roomIn(move.limits));
+  /** The walk itself, without the lean toward goods at a door. */
+  const length = (move: Move): number =>
+    move.cost - (isStore(move.source!.at) ? STORE_SOURCE_BIAS : 0);
+  const hauls = moves.filter(m => !m.enlist && m.source);
+  while (horses.length > 0) {
+    let best: Move | undefined;
+    let bestWork = 0;
+    for (const move of hauls) {
+      const work = length(move) * Math.max(0, load(move, horses[0]!));
+      if (work > bestWork) {
+        best = move;
+        bestWork = work;
+      }
+    }
+    if (!best) return;
+    const source = best.source!;
+    const horse = takeNearest(world, horses, doorIdx(world, source.at));
+    const count = horse ? load(best, horse) : 0;
+    const next = job(HAUL, best.good, source.at, best.to, count);
+    if (!horse || !start(world, horse, next, best.to, source.at, booked)) {
+      // No horse can walk it: leave it to the carriers.
+      hauls.splice(hauls.indexOf(best), 1);
+      continue;
+    }
+    take(best.limits, count);
+    source.n -= count;
   }
 }
 
@@ -340,7 +396,7 @@ export function matchSeat(world: World, owner: Owner): void {
 
   let free: Unit[] = [];
   for (const u of world.units.values()) {
-    if (u.owner === owner && isFree(world, u)) free.push(u);
+    if (u.owner === owner && isFreeHauler(world, u)) free.push(u);
   }
   if (free.length === 0) return;
 
@@ -358,7 +414,7 @@ export function matchSeat(world: World, owner: Owner): void {
       placeCarried(world, unit, wants, stores, booked);
     }
   }
-  free = free.filter(u => u.carryGood === NO_GOOD && isFree(world, u));
+  free = free.filter(u => u.carryGood === NO_GOOD && isFreeHauler(world, u));
   if (free.length === 0) return;
 
   // What there is of each good, on doorsteps and on shelves.
@@ -444,9 +500,13 @@ export function matchSeat(world: World, owner: Owner): void {
       if (!clearable(world, b, good, since.get(b.id) ?? world.tick)) continue;
       const store = nearestStore(world, stores, doorIdx(world, b), good);
       if (!store || !accepts(store, good)) continue;
+      const spoiling =
+        goodDef(good).food &&
+        b.spoilTick >= 0 &&
+        b.spoilTick - world.tick <= RESCUE_FOOD_TICKS;
       moves.push({
-        cls: full ? TOP_UP : CLEAR,
-        rank: RANK_CLEAR,
+        cls: full || spoiling ? TOP_UP : CLEAR,
+        rank: spoiling ? RANK_RESCUE : RANK_CLEAR,
         cost: walk(b, store),
         to: store,
         good,
@@ -458,6 +518,10 @@ export function matchSeat(world: World, owner: Owner): void {
   }
 
   moves.sort(byOrder);
+
+  const horses = free.filter(u => u.kind === UnitTypeId.packHorse);
+  free = free.filter(u => u.kind !== UnitTypeId.packHorse);
+  loadHorses(world, horses, moves, booked);
 
   // Those already on their way to a post are as good as gone.
   let carriers = carriersOf(world, owner) - enlistingOf(world, owner);
@@ -477,7 +541,7 @@ export function matchSeat(world: World, owner: Owner): void {
         move.to,
       );
       if (!start(world, unit, next, move.to, move.source?.at, booked)) break;
-      take(move.limits);
+      take(move.limits, 1);
       if (move.source) move.source.n--;
       if (move.enlist) carriers--;
     }
