@@ -1,3 +1,4 @@
+import {withDesigns} from './designs.ts';
 import type {Surface, Vec3} from './types.ts';
 /**
  * Tier I people. Every worker is the same body, told apart by hat and tool;
@@ -5,11 +6,11 @@ import type {Surface, Vec3} from './types.ts';
  */
 import type {Item, Pose, UnitRecipe} from './unitTypes.ts';
 
-const WORKER = 'SK_Chr_Generic_Male_01';
-const SOLDIER = 'SK_Chr_Soldier_Male_01';
-const SAMURAI = 'SK_Chr_Samurai_Male_01';
+export const WORKER = 'SK_Chr_Generic_Male_01';
+export const SOLDIER = 'SK_Chr_Soldier_Male_01';
+export const SAMURAI = 'SK_Chr_Samurai_Male_01';
 
-const STAND: Pose = {
+export const STAND: Pose = {
   upperarm_l: [0.28, -1, 0],
   lowerarm_l: [0.12, -1, 0.15],
   upperarm_r: [-0.28, -1, 0],
@@ -17,34 +18,34 @@ const STAND: Pose = {
 };
 
 /** A tool held out in the right hand. */
-const WORK: Pose = {
+export const WORK: Pose = {
   ...STAND,
   upperarm_r: [-0.35, -1, 0.15],
   lowerarm_r: [-0.15, -0.25, 1],
 };
 
 /** Both hands up, steadying a yoke on the shoulders. */
-const YOKE: Pose = {
+export const YOKE: Pose = {
   upperarm_l: [0.55, -0.8, 0.15],
   lowerarm_l: [0.35, 0.75, 0.45],
   upperarm_r: [-0.55, -0.8, 0.15],
   lowerarm_r: [-0.35, 0.75, 0.45],
 };
 
-const SPEAR: Pose = {
+export const SPEAR: Pose = {
   ...STAND,
   upperarm_r: [-0.4, -1, 0.1],
   lowerarm_r: [-0.1, -0.1, 1],
 };
 
-const AIM: Pose = {
+export const AIM: Pose = {
   upperarm_r: [-0.5, -0.75, 0.2],
   lowerarm_r: [0.5, 0.25, 0.85],
   upperarm_l: [0.05, -0.55, 0.85],
   lowerarm_l: [-0.45, 0.3, 0.85],
 };
 
-const RIDE: Pose = {
+export const RIDE: Pose = {
   thigh_l: [0.55, -0.55, 0.65],
   calf_l: [0.05, -1, -0.2],
   thigh_r: [-0.55, -0.55, 0.65],
@@ -61,7 +62,7 @@ const RIDE: Pose = {
  * it, so every one is set by its own shape: the crown must come down over
  * the skull.
  */
-function hat(
+export function hat(
   piece: string,
   surface: Surface | undefined,
   y: number,
@@ -76,7 +77,7 @@ function hat(
   };
 }
 
-function held(
+export function held(
   piece: string,
   rotate: Vec3 = [0, 0, 0],
   scale = 1,
@@ -86,7 +87,7 @@ function held(
   return {piece, on, at, rotate, scale};
 }
 
-function worker(
+export function worker(
   key: string,
   name: string,
   pose: Pose,
@@ -95,7 +96,7 @@ function worker(
   return {key, name, body: WORKER, pose, items};
 }
 
-export const WORKER_RECIPES: readonly UnitRecipe[] = [
+const BASE_WORKERS: readonly UnitRecipe[] = [
   worker('carrier', 'Carrier', YOKE, [
     {piece: 'SM_Prop_Bucket_Carrying_01', on: 'spine_03', at: [0, -0.95, -0.1]},
     hat('SM_Prop_Hat_03', 'straw', 0.12),
@@ -154,7 +155,7 @@ export const WORKER_RECIPES: readonly UnitRecipe[] = [
   ]),
 ];
 
-export const SOLDIER_RECIPES: readonly UnitRecipe[] = [
+const BASE_SOLDIERS: readonly UnitRecipe[] = [
   {
     key: 'ashigaru',
     name: 'Ashigaru',
@@ -190,6 +191,17 @@ export const SOLDIER_RECIPES: readonly UnitRecipe[] = [
     ],
   },
 ];
+
+const DESIGNS = import.meta.glob('../designs/units/*.ts', {eager: true});
+const ALL = withDesigns([...BASE_WORKERS, ...BASE_SOLDIERS], DESIGNS);
+const SOLDIER_KEYS = new Set(BASE_SOLDIERS.map(r => r.key));
+
+export const SOLDIER_RECIPES: readonly UnitRecipe[] = ALL.filter(r =>
+  SOLDIER_KEYS.has(r.key),
+);
+export const WORKER_RECIPES: readonly UnitRecipe[] = ALL.filter(
+  r => !SOLDIER_KEYS.has(r.key),
+);
 
 export const UNIT_RECIPES: readonly UnitRecipe[] = [
   ...WORKER_RECIPES,

@@ -3,6 +3,7 @@
  * one shared kit, and one prop that tells each building apart. A footprint
  * tile is METRES_PER_TILE across, so S is 4 m, M 8 m and L 12 m.
  */
+import {withDesigns} from './designs.ts';
 import {block, flag, house, logStack, palisade, piece, post} from './kit.ts';
 import type {BuildingRecipe, Part} from './types.ts';
 
@@ -399,7 +400,7 @@ const fort: BuildingRecipe = {
 };
 
 /** In the order the build menu and the preview show them. */
-export const BUILDING_RECIPES: readonly BuildingRecipe[] = [
+const BASE_RECIPES: readonly BuildingRecipe[] = [
   headquarters,
   woodcutter,
   charcoalKiln,
@@ -411,3 +412,8 @@ export const BUILDING_RECIPES: readonly BuildingRecipe[] = [
   watchtower,
   fort,
 ];
+
+export const BUILDING_RECIPES: readonly BuildingRecipe[] = withDesigns(
+  BASE_RECIPES,
+  import.meta.glob('../designs/buildings/*.ts', {eager: true}),
+);
