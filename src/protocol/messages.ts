@@ -15,6 +15,7 @@ import type {
   BuildingState,
   BuildingStatus,
   BuildingTypeId,
+  CropStage,
   DifficultyId,
   EntityId,
   GoodId,
@@ -27,6 +28,7 @@ import type {
   UpgradeId,
 } from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
+import type {Weather} from '../sim/systems/weather.ts';
 import type {PlayerCommand} from '../sim/tick.ts';
 import type {MapDelta} from '../sim/world.ts';
 import * as MainToWorkerKindNs from './mainToWorkerKindEnum.ts';
@@ -82,6 +84,11 @@ export interface BuildingSnap {
   /** Soldiers ordered here and not yet armed. */
   training: UnitTypeId[];
   keepGarrisons: boolean;
+  /** A paddy's field, and the loads of rice in it. */
+  crop: CropStage;
+  cropLoads: number;
+  /** The tick the oldest food waiting outside spoils, or -1. */
+  spoilTick: number;
 }
 
 /** One soldier inside a building, where no unit row shows him. */
@@ -174,6 +181,9 @@ export interface StructuralUpdate {
   /** The seat's ever-seen grid, riding the same resync. */
   explored?: Uint8Array;
   admin: {enabled: boolean; instantBuild: boolean};
+  /** Rain and the typhoon announced or raging. The same for every seat.
+   * Absent = unchanged. */
+  weather?: Weather;
   events: GameEvent[];
   outcome: OutcomeSnap;
   /** The campaign mission this world is, with its objectives' latches. */
