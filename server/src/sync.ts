@@ -17,6 +17,8 @@
  * per seat would hand seat 0 the map deltas and leave everyone else stale.
  */
 
+import {BuildingFeed} from '../../src/protocol/buildingFeed.ts';
+import {HotEncoder} from '../../src/protocol/hotCodec.ts';
 import type {
   BuildingSnap,
   MapSnapshot,
@@ -30,11 +32,7 @@ import {
   snapPlayers,
   unitRows,
 } from '../../src/protocol/snapshot.ts';
-import {
-  encodeHot,
-  encodeInit,
-  encodeStructBody,
-} from '../../src/protocol/state.ts';
+import {encodeInit, encodeStructBody} from '../../src/protocol/state.ts';
 import {tileCount} from '../../src/shared/grid.ts';
 import {debugOverlay} from '../../src/sim/debug/overlay.ts';
 import {EVERYONE, type GameEvent} from '../../src/sim/events.ts';
@@ -64,6 +62,9 @@ const STALLED_BUFFERED = 1024 * 1024;
 /** Per-seat filtering state, sized to the room's world. */
 export class SeatView {
   readonly vision: SeatVision;
+  /** What the seat has been told about units, which the next hot frame is
+   * a delta from. Replaced by sendInit: a new socket knows nothing. */
+  hot = new HotEncoder();
   /** Enemy buildings as this seat last saw them, by id. */
   readonly lastSeen = new Map<EntityId, BuildingSnap>();
   /** Map news owed to this seat, held until the next structural frame. */
@@ -73,10 +74,11 @@ export class SeatView {
    * or the raid warning is simply lost. */
   readonly owedEvents: GameEvent[] = [];
   lastStructTick = -1;
-  /** The rosters as last sent, stringified — how an unchanged section is
+  /** Which buildings the seat is up to date on. Replaced by sendInit. */
+  buildings = new BuildingFeed();
+  /** The other sections as last sent, stringified — how an unchanged one is
    * recognized and left out of the frame (and an entirely news-less frame
    * skipped). Reset by sendInit: the init frame re-baselines the client. */
-  lastBuildingsBody = '';
   lastPlayersBody = '';
   lastMiscBody = '';
   /** When each tile's contents were last sent to this seat, stored as
@@ -96,7 +98,12 @@ export class SeatView {
   }
 }
 
-function send(seat: Seat, frame: Uint8Array, droppable = false): void {
+/** Whether the seat is too far behind to be sent a hot frame this time. */
+function backedUp(seat: Seat): boolean {
+  return (seat.ws?.bufferedAmount ?? 0) >= HOT_DROP_BUFFERED;
+}
+
+function send(seat: Seat, frame: Uint8Array): void {
   const ws = seat.ws;
   if (!seat.connected || !ws) return;
   if (ws.bufferedAmount >= STALLED_BUFFERED) {
@@ -107,7 +114,6 @@ function send(seat: Seat, frame: Uint8Array, droppable = false): void {
     ws.terminate();
     return;
   }
-  if (droppable && ws.bufferedAmount >= HOT_DROP_BUFFERED) return;
   ws.send(frame);
 }
 
@@ -291,6 +297,7 @@ export function sendInit(room: Room, seat: Seat): void {
   // never been sent and owes its first reveal. For a seat that sees
   // everything, the permitted map is all of it.
   const all = seesAll(world, seat.playerId);
+  view.hot = new HotEncoder();
   view.owedTiles.clear();
   view.backlogSent = all;
   for (let i = 0; i < tileCount(world.map.size); i++) {
@@ -298,7 +305,7 @@ export function sendInit(room: Room, seat: Seat): void {
   }
   // The rosters ride the init frame itself, so the next struct frame must
   // compare against nothing and resend whatever has news.
-  view.lastBuildingsBody = '';
+  view.buildings = new BuildingFeed();
   view.lastPlayersBody = '';
   view.lastMiscBody = '';
   send(
@@ -394,7 +401,11 @@ export function sendHot(room: Room): void {
           : u,
       );
     }
-    send(seat, encodeHot(world.tick, mine), true);
+    // A dropped frame must not be encoded: the next one is a delta from
+    // the last one encoded. A stalled socket still goes through send, which
+    // is what cuts it.
+    if (backedUp(seat) && seat.ws.bufferedAmount < STALLED_BUFFERED) continue;
+    send(seat, view.hot.encode(world.tick, mine));
   }
 }
 
@@ -449,12 +460,11 @@ export function sendStruct(
     // building list and every player block along at 4 Hz, which was most
     // of the room's bandwidth. The frame is assembled from the compared
     // strings directly, so nothing is stringified twice.
-    const buildingsBody = JSON.stringify(
+    const buildings = view.buildings.next(
       buildingsFor(world, seat.playerId, view, snaps),
     );
     const playersBody = JSON.stringify(redactPlayers(players, seat.playerId));
     const miscBody = JSON.stringify([world.admin, world.outcome]);
-    const buildingsChanged = buildingsBody !== view.lastBuildingsBody;
     const playersChanged = playersBody !== view.lastPlayersBody;
     const miscChanged = miscBody !== view.lastMiscBody;
     // The debug overlay only while this seat's is open (the {t:'debug'}
@@ -465,14 +475,13 @@ export function sendStruct(
     if (
       mapDeltas.length === 0 &&
       owedEvents.length === 0 &&
-      !buildingsChanged &&
+      !buildings &&
       !playersChanged &&
       !miscChanged &&
       debug === undefined
     ) {
       continue; // a quiet interval — the seat already knows all of this
     }
-    view.lastBuildingsBody = buildingsBody;
     view.lastPlayersBody = playersBody;
     view.lastMiscBody = miscBody;
     let body =
@@ -481,7 +490,7 @@ export function sendStruct(
       `,"events":${JSON.stringify(owedEvents)}` +
       `,"outcome":${JSON.stringify(world.outcome)}` +
       `,"invariantViolations":[]`;
-    if (buildingsChanged) body += `,"buildings":${buildingsBody}`;
+    if (buildings) body += `,"buildings":${JSON.stringify(buildings)}`;
     if (playersChanged) body += `,"players":${playersBody}`;
     if (debug) body += `,"debug":${JSON.stringify(debug)}`;
     body += '}';

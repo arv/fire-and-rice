@@ -72,8 +72,10 @@ export function garrisons(world: World): Map<number, number> {
   return out;
 }
 
+/** A bar's fill, in fortieths: fine enough to watch, and coarse enough
+ * that a bar is not news at every update. */
 function fraction(done: number, of: number): number {
-  return of > 0 ? Math.min(1, done / of) : 0;
+  return of > 0 ? Math.min(1, Math.floor((done / of) * 40) / 40) : 0;
 }
 
 export function snapBuilding(b: Building, garrison: number): BuildingSnap {

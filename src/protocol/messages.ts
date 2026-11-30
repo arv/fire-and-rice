@@ -93,6 +93,16 @@ export interface PlayerSnap {
   populationCap: number;
 }
 
+/** What changed in the buildings a seat knows (buildingFeed.ts). */
+export interface BuildingsUpdate {
+  /** These are all there are: drop what you held. */
+  all: boolean;
+  changed: BuildingSnap[];
+  /** Buildings where only a bar moved: [id, build01, progress01]. */
+  bars: [EntityId, number, number][];
+  removed: EntityId[];
+}
+
 export interface OutcomeSnap {
   state: MatchState;
   /** -1 until somebody has won. */
@@ -140,7 +150,7 @@ export interface StructuralUpdate {
   type: WorkerToMainKindNs.structural;
   tick: number;
   /** Absent = unchanged since the last frame. */
-  buildings?: BuildingSnap[];
+  buildings?: BuildingsUpdate;
   players?: PlayerSnap[];
   mapDeltas: MapDelta[];
   /** The whole map's changing grids, for a client that reconnected and

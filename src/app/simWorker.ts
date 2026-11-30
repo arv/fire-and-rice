@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 
+import {BuildingFeed} from '../protocol/buildingFeed';
 import * as MainToWorkerKind from '../protocol/mainToWorkerKindEnum.ts';
 import type {
   MainToWorker,
@@ -404,7 +405,7 @@ function replayCommandsFor(tick: number): PlayerCommand[] {
 
 /** Each roster as last posted, stringified — how an unchanged section is
  * recognized and left out of the frame (see postStructural). */
-let lastBuildingsBody = '';
+const buildingFeed = new BuildingFeed();
 let lastPlayersBody = '';
 let lastMiscBody = '';
 
@@ -435,13 +436,12 @@ function postStructuralOrThrow(): void {
   // and events are one-shot news and always do, and an entirely news-less
   // frame is not posted at all. (Stringifying to compare costs this worker
   // about what the structured clone would have.)
-  const buildings = snapBuildings(world);
+  const buildings = buildingFeed.next(snapBuildings(world));
   const players = snapPlayers(world);
   const mapDeltas = world.pendingDeltas.splice(0);
   const events = world.pendingEvents.splice(0);
   // While the debug overlay is open it counts as news every interval.
   const debug = debugEnabled ? debugOverlay(world) : undefined;
-  const buildingsBody = JSON.stringify(buildings);
   const playersBody = JSON.stringify(players);
   const mission =
     world.missionId >= 0
@@ -453,20 +453,18 @@ function postStructuralOrThrow(): void {
     lastInvariantViolations,
     mission,
   ]);
-  const buildingsChanged = buildingsBody !== lastBuildingsBody;
   const playersChanged = playersBody !== lastPlayersBody;
   const miscChanged = miscBody !== lastMiscBody;
   if (
     mapDeltas.length === 0 &&
     events.length === 0 &&
-    !buildingsChanged &&
+    !buildings &&
     !playersChanged &&
     !miscChanged &&
     debug === undefined
   ) {
     return;
   }
-  lastBuildingsBody = buildingsBody;
   lastPlayersBody = playersBody;
   lastMiscBody = miscBody;
   const msg: StructuralUpdate = {
@@ -477,7 +475,7 @@ function postStructuralOrThrow(): void {
     events,
     outcome: world.outcome,
     invariantViolations: lastInvariantViolations,
-    ...(buildingsChanged ? {buildings} : {}),
+    ...(buildings ? {buildings} : {}),
     ...(playersChanged ? {players} : {}),
     ...(debug ? {debug} : {}),
     ...(mission ? {mission} : {}),

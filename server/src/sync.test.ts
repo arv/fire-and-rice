@@ -1,6 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import type {WebSocket} from 'ws';
-import type {BuildingSnap} from '../../src/protocol/messages.ts';
+import {HotDecoder} from '../../src/protocol/hotCodec.ts';
+import type {
+  BuildingSnap,
+  BuildingsUpdate,
+} from '../../src/protocol/messages.ts';
 import type {UnitRow} from '../../src/protocol/sabLayout.ts';
 import {decodeState} from '../../src/protocol/state.ts';
 import {DEFAULT_MAP_SIZE, tileIdx} from '../../src/shared/grid.ts';
@@ -37,16 +41,22 @@ function rig(): {room: Room; seat: Seat; frames: Uint8Array[]} {
   return {room, seat, frames};
 }
 
-/** The newest hot frame's row for a unit. */
+/** A unit's row as the seat now has it. */
 function rowOf(frames: Uint8Array[], id: number): UnitRow | undefined {
-  const hot = decodeState(frames.at(-1)!);
-  return hot?.kind === 'hot' ? hot.units.find(u => u.id === id) : undefined;
+  // Each frame is a delta from the one before, so replay them all.
+  const decoder = new HotDecoder();
+  let units: UnitRow[] = [];
+  for (const f of frames) {
+    const frame = decodeState(f);
+    if (frame?.kind === 'hot') units = decoder.decode(frame.data)!.units;
+  }
+  return units.find(u => u.id === id);
 }
 
 /** Every structural body sent so far. */
 function structs(frames: Uint8Array[]): {
   mapDeltas: MapDelta[];
-  buildings?: BuildingSnap[];
+  buildings?: BuildingsUpdate;
 }[] {
   return frames.flatMap(f => {
     const s = decodeState(f);
@@ -137,7 +147,9 @@ describe('what a seat is told of a rival', () => {
       tileIdx(keep.x + 1, keep.y + 1, room.world!.map.size)
     ] = 1;
     sendStruct(room, [], []);
-    const seen = structs(frames)[0]!.buildings!.find(b => b.id === keep.id);
+    const seen = structs(frames)[0]!.buildings!.changed.find(
+      b => b.id === keep.id,
+    );
     expect(seen).toMatchObject({type: BuildingTypeId.headquarters, stock: {}});
     expect(Object.keys(keep.stock).length).toBeGreaterThan(0);
   });

@@ -1,3 +1,4 @@
+import {applyBuildings} from '../protocol/buildingFeed';
 import type {
   BuildingSnap,
   MapSnapshot,
@@ -32,10 +33,7 @@ export class WorldMirror implements ViewWorld {
       tiles.push(d.idx);
     }
     // Absent = unchanged.
-    if (msg.buildings) {
-      this.buildings.clear();
-      for (const b of msg.buildings) this.buildings.set(b.id, b);
-    }
+    if (msg.buildings) applyBuildings(this.buildings, msg.buildings);
     return {
       tiles,
       allTiles: msg.fullMap !== undefined,
