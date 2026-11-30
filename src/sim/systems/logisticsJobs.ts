@@ -24,12 +24,8 @@ export const ENLIST = 1;
 
 /** Walking to where the good is. */
 export const TO_SOURCE = 0;
-/** At the source's door: waiting a turn, or picking up. */
-export const LOADING = 1;
 /** Walking to the destination. */
 export const TO_DEST = 2;
-/** At the destination's door: waiting a turn, or handing over. */
-export const UNLOADING = 3;
 
 const JOB = record({
   kind: oneOf([HAUL, ENLIST]),
@@ -41,11 +37,7 @@ const JOB = record({
    * needs none). */
   from: int(),
   to: int(),
-  phase: oneOf([TO_SOURCE, LOADING, TO_DEST, UNLOADING]),
-  /** Ticks left of the handover in progress, or -1 while queueing. */
-  timer: int(-1),
-  /** The tick it joined the queue it is in: first come, first served. */
-  queuedAt: int(0),
+  phase: oneOf([TO_SOURCE, TO_DEST]),
 });
 export type Job = Infer<typeof JOB>;
 
@@ -79,7 +71,7 @@ function bump(map: Map<number, number>, key: number, n: number): void {
 
 /** Whether a job still has its good to pick up at `from`. */
 export function stillToLoad(job: Job): boolean {
-  return job.from >= 0 && (job.phase === TO_SOURCE || job.phase === LOADING);
+  return job.from >= 0 && job.phase === TO_SOURCE;
 }
 
 export function addBooking(bookings: Bookings, job: Job): void {

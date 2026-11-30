@@ -292,8 +292,6 @@ function job(
     from: from?.id ?? NO_ID,
     to: to.id,
     phase: from ? TO_SOURCE : TO_DEST,
-    timer: -1,
-    queuedAt: 0,
   };
 }
 

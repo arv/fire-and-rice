@@ -28,7 +28,6 @@ import {
   stillToLoad,
   supplyPile,
   TO_DEST,
-  UNLOADING,
 } from '../systems/logisticsJobs.ts';
 import {postOf} from '../systems/staffing.ts';
 import {getSlice} from '../systems/system.ts';
@@ -118,7 +117,7 @@ function checkHauling(world: World, violations: string[]): void {
     if (!findBuilding(world, job.to)) {
       violations.push(`${name}: to a building that is gone`);
     }
-    const loaded = job.phase === TO_DEST || job.phase === UNLOADING;
+    const loaded = job.phase === TO_DEST;
     const expected = loaded ? job.good : NO_GOOD;
     if (unit.carryGood !== expected) {
       violations.push(`${name}: carries ${unit.carryGood}, not ${expected}`);

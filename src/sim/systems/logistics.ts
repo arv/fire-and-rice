@@ -1,7 +1,7 @@
 /**
  * Demand, reservations, stores, priorities and hauling (task 1B). Larger
  * parts are in files named logistics*.ts beside this one: jobs (what is
- * booked), match (who is sent where), doors (queues), ledger (nothing
+ * booked), match (who is sent where), ledger (nothing
  * appears or vanishes unrecorded).
  *
  * A good is physical all the way: on a shelf or in a stack, then in a
@@ -32,18 +32,15 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
-import {serveDoors, type Caller} from './logisticsDoors.ts';
 import {
   ENLIST,
   isFree,
   isStore,
   jobsSlice,
-  LOADING,
   stillToLoad,
   supplyPile,
   TO_DEST,
   TO_SOURCE,
-  UNLOADING,
   type Job,
 } from './logisticsJobs.ts';
 import {
@@ -107,7 +104,7 @@ function dropBadJobs(world: World): void {
   }
 }
 
-/** Walkers who have arrived join the queue, or take up their post; those
+/** Walkers who have arrived hand over at once, or take up their post; those
  * whose way was cut find another or give up. */
 function arrive(world: World): void {
   const jobs = getSlice(world, jobsSlice);
@@ -127,9 +124,7 @@ function arrive(world: World): void {
       jobs.delete(unitId);
       continue;
     }
-    job.phase = loading ? LOADING : UNLOADING;
-    job.timer = -1;
-    job.queuedAt = world.tick;
+    handOver(world, unit, job, b);
   }
 }
 
@@ -157,10 +152,10 @@ function deliver(world: World, unit: Unit, b: Building): boolean {
   return true;
 }
 
-/** A handover at a door is over: the good changes hands. */
-function handOver(world: World, {unit, job}: Caller, b: Building): void {
+/** A carrier is at a door: the good changes hands. */
+function handOver(world: World, unit: Unit, job: Job, b: Building): void {
   const jobs = getSlice(world, jobsSlice);
-  if (job.phase === UNLOADING) {
+  if (job.phase === TO_DEST) {
     deliver(world, unit, b);
     jobs.delete(unit.id);
     return;
@@ -175,7 +170,6 @@ function handOver(world: World, {unit, job}: Caller, b: Building): void {
   unit.carryGood = good;
   unit.carryCount = job.count;
   job.phase = TO_DEST;
-  job.timer = -1;
   const to = findBuilding(world, job.to)!;
   if (!walkRoute(world, unit, doorIdx(world, to))) jobs.delete(unit.id);
 }
@@ -266,7 +260,6 @@ function tickLogistics(world: World): void {
   writeOffTheDead(world);
   dropBadJobs(world);
   arrive(world);
-  serveDoors(world, (caller, b) => handOver(world, caller, b));
   // Seats take turns, so their matching does not all land on one tick.
   for (const player of world.players) {
     if (

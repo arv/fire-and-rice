@@ -4,7 +4,6 @@
  * adding to what is shown needs no change outside this directory. Plain
  * JSON: the server sends it too.
  */
-import {buildingDef} from '../defs/buildings.ts';
 import {totalGoods} from '../defs/goods.ts';
 import {TRAIL_AT} from '../defs/roads.ts';
 import * as State from '../ids/buildingStateEnum.ts';
@@ -12,7 +11,6 @@ import * as Status from '../ids/buildingStatusEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import type {BuildingStatus, Owner} from '../ids/types.ts';
 import {costToTicks, fieldCounts, travelCost, UNREACHABLE} from '../routing.ts';
-import {queues} from '../systems/logisticsDoors.ts';
 import {
   isCarrier,
   jobsSlice,
@@ -34,9 +32,6 @@ export interface DebugOverlay {
 
 /** Most arrows drawn: enough to read the flow by. */
 const MOST_ARROWS = 400;
-/** A queue this long tints its door at full strength. */
-const LONG_QUEUE = 6;
-
 const STUCK: readonly [BuildingStatus, string][] = [
   [Status.noWorker, 'no worker'],
   [Status.noTool, 'no tool'],
@@ -108,24 +103,6 @@ export function debugOverlay(world: World, viewer?: Owner): DebugOverlay {
     }
   }
 
-  // Doors with people waiting at them.
-  let queued = 0;
-  let longest = 0;
-  let longestAt = '';
-  for (const [id, queue] of queues(world)) {
-    const b = findBuilding(world, id);
-    if (!b || !mine(b.owner)) continue;
-    const waiting = queue.filter(c => c.job.timer < 0).length;
-    queued += waiting;
-    if (waiting > longest) {
-      longest = waiting;
-      longestAt = buildingDef(b.type).name;
-    }
-    if (waiting > 0) {
-      heat.set(doorIdx(world, b), Math.min(1, waiting / LONG_QUEUE));
-    }
-  }
-
   let waitingAtDoors = 0;
   let sites = 0;
   const stuck = new Map<BuildingStatus, number>();
@@ -148,8 +125,6 @@ export function debugOverlay(world: World, viewer?: Owner): DebugOverlay {
       `carriers ${carriers} (${carriers - jobs > 0 ? carriers - jobs : 0} spare), builders ${builders}, workers ${workers}`,
       `jobs ${jobs}: ${hauling} with goods in hand` +
         (walks > 0 ? `, walks left average ${seconds(walk / walks)} s` : ''),
-      `waiting at doors: ${queued}` +
-        (longest > 0 ? `, longest ${longest} at ${longestAt}` : ''),
       `goods stacked outside ${waitingAtDoors}, sites ${sites}`,
       `stopped: ${why.join(', ') || 'none'}`,
       `travel fields held ${fieldCounts(world).held}`,

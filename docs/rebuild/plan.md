@@ -34,6 +34,9 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   a minimap's job. The map editor is the one exception: it may zoom out until
   the whole map is in view.
 - **Minimap:** milestone 1 includes a simple one.
+- **No lines at doors:** goods change hands the moment a carrier arrives. This
+  drops the door queues of the carrier model ("I don't like how they line up to
+  drop off things"). Goods still pile up at doors.
 - **Building time:** 5 s per unit of material, not the design's 20 s. At the
   milestone 1 playtest Erik said "building is too slow" and "fort takes
   minutes!". The 5 is a first guess.

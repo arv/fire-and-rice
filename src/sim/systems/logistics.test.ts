@@ -11,12 +11,7 @@ import {
 } from '../debug/scenario.ts';
 import {BUILD_TICKS_PER_MATERIAL} from '../defs/economy.ts';
 import {goodCount, totalGoods, type GoodAmounts} from '../defs/goods.ts';
-import {
-  CLEAR_AFTER_TICKS,
-  DOOR_SLOTS,
-  MIN_CARRIERS,
-  STORE_DOOR_SLOTS,
-} from '../defs/logistics.ts';
+import {CLEAR_AFTER_TICKS, MIN_CARRIERS} from '../defs/logistics.ts';
 import {doorTile, footprintOf} from '../footprint.ts';
 import * as BuildingState from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
@@ -40,15 +35,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
-import {queues} from './logisticsDoors.ts';
-import {
-  ENLIST,
-  isCarrier,
-  jobsSlice,
-  LOADING,
-  TO_SOURCE,
-  UNLOADING,
-} from './logisticsJobs.ts';
+import {ENLIST, isCarrier, jobsSlice, TO_SOURCE} from './logisticsJobs.ts';
 import {checkLedger, countGoods, markLedger} from './logisticsLedger.ts';
 import {doorIdx} from './logisticsPlaces.ts';
 import {isWalking, tileOf} from './movement.ts';
@@ -345,33 +332,6 @@ describe('goods nobody asks for', () => {
   });
 });
 
-describe('doors', () => {
-  it('serve one at a time, a store three, and queue the rest', () => {
-    const v = village(30);
-    const {world, hq} = v;
-    hq.stock = {[GoodId.log]: 40};
-    for (let i = 0; i < 8; i++) {
-      built(v, BuildingTypeId.charcoalKiln, -14, -8 + i * 2);
-    }
-    let longest = 0;
-    for (let t = 0; t < MINUTE; t++) {
-      tickWorld(world, []);
-      for (const [at, queue] of queues(world)) {
-        const slots = at === hq.id ? STORE_DOOR_SLOTS : DOOR_SLOTS;
-        const served = queue.filter(c => c.job.timer >= 0).length;
-        expect(served).toBeLessThanOrEqual(slots);
-        longest = Math.max(longest, queue.length);
-        expect(
-          queue.every(
-            c => c.job.phase === LOADING || c.job.phase === UNLOADING,
-          ),
-        ).toBe(true);
-      }
-    }
-    expect(longest).toBeGreaterThan(STORE_DOOR_SLOTS + 2);
-  });
-});
-
 describe('a building that is blocked', () => {
   it('stops with a full stack when nobody can collect it', () => {
     const v = village(0);
@@ -454,8 +414,6 @@ describe('what a review found', () => {
       from: v.hq.id,
       to: site.id,
       phase: TO_SOURCE,
-      timer: -1,
-      queuedAt: 0,
     });
     // Now somebody stands spare with a hammer.
     hut.workerId = -1;

@@ -10,20 +10,6 @@ import {seconds} from './time.ts';
 /** Work is handed to free carriers this often; seats take turns. */
 export const MATCH_INTERVAL = 5;
 
-/** A door serves one carrier at a time, and each good takes this long to
- * pick up or put down: busy doors grow queues. */
-export const HANDOVER_TICKS = seconds(1);
-export const DOOR_SLOTS = 1;
-/** Storehouses serve several at once. */
-export const STORE_DOOR_SLOTS = 3;
-/** How waiting carriers stand, in tiles: far enough apart to be told from
- * one another, in a line out from the door that starts a new one beside it
- * after QUEUE_ROW people, so a long queue stays at its door. */
-export const QUEUE_SPACING = 0.62;
-export const QUEUE_ROW = 6;
-/** How far apart those being served stand, side by side. */
-export const QUEUE_ABREAST = 0.45;
-
 /** A good nobody asks for waits at its door until the stack is this high,
  * or it has stood this long, then goes to a store. Food goes at once. */
 export const CLEAR_STACK_AT = 4;

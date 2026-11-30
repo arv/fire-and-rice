@@ -65,37 +65,6 @@ export function isWalking(unit: Unit): boolean {
   return unit.pathIdx < unit.path.length;
 }
 
-/**
- * One tick's shuffle straight toward a point a step or two off, for what a
- * path of tile centres cannot say: a place in a queue. Does nothing into a
- * blocked tile.
- */
-export function shuffleToward(
-  world: World,
-  unit: Unit,
-  x: number,
-  y: number,
-): void {
-  const dx = x - unit.x;
-  const dy = y - unit.y;
-  const dist = Math.sqrt(dx * dx + dy * dy);
-  if (dist < 0.01) {
-    unit.action = Action.idle;
-    return;
-  }
-  const reach = Math.min(
-    dist,
-    (WALK_SPEED * unitDef(unit.kind).speed) / TICKS_PER_SECOND,
-  );
-  const nx = unit.x + (dx / dist) * reach;
-  const ny = unit.y + (dy / dist) * reach;
-  const to = tileIdx(Math.floor(nx), Math.floor(ny), world.map.size);
-  if (world.map.blocked[to]) return;
-  unit.x = nx;
-  unit.y = ny;
-  unit.action = Action.walk;
-}
-
 export function stopWalking(unit: Unit): void {
   unit.path = [];
   unit.pathIdx = 0;
