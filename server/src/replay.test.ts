@@ -162,6 +162,7 @@ describe('server replay recording', () => {
       unitIds: [7, 8],
       x: 20,
       y: 20,
+      queue: false,
     });
     order(room, seat, {
       kind: CommandKind.build,
@@ -222,6 +223,7 @@ describe('server replay recording', () => {
       unitIds: [3],
       x: 10,
       y: 12,
+      queue: false,
     });
     advance(revived, 100);
 

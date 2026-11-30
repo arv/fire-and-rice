@@ -614,3 +614,49 @@
   background: rgb(255 226 122 / 0.12);
   pointer-events: none;
 }
+
+/* The ring where an order was given (input/pulse.ts). Its colour and its
+ * line both say which: gold sends or stands, red fights. */
+.order-pulse {
+  position: fixed;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  border: 2px solid #e5c469;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 10;
+  animation: order-pulse 0.45s ease-out forwards;
+
+  &.attack,
+  &.half,
+  &.patrol {
+    border-color: #bf4342;
+  }
+
+  &.move {
+    border-style: dashed;
+  }
+
+  &.half {
+    border-style: dotted;
+  }
+
+  &.patrol,
+  &.stop {
+    border-width: 4px;
+    border-style: double;
+  }
+}
+
+@keyframes order-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+
+  to {
+    transform: scale(0.25);
+    opacity: 0;
+  }
+}

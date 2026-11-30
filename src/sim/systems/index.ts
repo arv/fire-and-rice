@@ -4,8 +4,9 @@
  * list alone. (A system nobody foresaw adds one line.)
  *
  * Order is behaviour: news of the season first, then who may work, then
- * work and hauling, then walking, then judging the result. Logistics runs
- * before construction so a load delivered this tick counts this tick.
+ * work and hauling, then fighting and walking, then the next queued order,
+ * then judging the result. Logistics runs before construction so a load
+ * delivered this tick counts this tick.
  */
 import {adminSystem} from './admin.ts';
 import {combatSystem} from './combat.ts';
@@ -14,6 +15,7 @@ import {logisticsSystem} from './logistics.ts';
 import {marketSystem} from './market.ts';
 import {movementSystem} from './movement.ts';
 import {natureSystem} from './nature.ts';
+import {ordersSystem} from './orders.ts';
 import {populationSystem} from './population.ts';
 import {productionSystem} from './production.ts';
 import {seasonSystem} from './season.ts';
@@ -39,5 +41,6 @@ export const SYSTEMS: readonly System[] = [
   marketSystem(),
   combatSystem(),
   movementSystem(),
+  ordersSystem(),
   victorySystem(),
 ];

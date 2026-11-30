@@ -29,9 +29,16 @@ runs once per process and every world shares the result.
 | Events | `src/sim/events.ts` | A drained outbox, addressed by `playerId` (`EVERYONE` = all). The server filters on that alone. |
 | Id enums | `src/sim/ids/` | One module per enum; types in `ids/types.ts`. Command values are replay format: append only. |
 
-Handled today: `moveUnits`, `stopUnits` (movement), `build`, `demolish`
-(construction, a stub that makes sites nobody builds), `admin`. Every other
-command is accepted and ignored.
+Handled today: `moveUnits`, `attackMove`, `attackTarget`, `patrol`,
+`holdPosition`, `stopUnits` (orders.ts), `build`, `demolish` (construction),
+`admin`. Other commands nobody lists in a system's `commands` are accepted and
+ignored.
+
+The orders carry `queue` (Shift: wait behind the route being walked), and
+`attackMove` carries `half`. `unit.order` is the order being walked; the route
+behind it, an attack-move's destination, the squad's pace and the arm's
+cooldown are in the `unitOrders` slice (systems/ordersState.ts). A system that
+takes a unit over (assembly, garrisoning) should clear its order and route.
 
 ## The grid
 

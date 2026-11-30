@@ -29,6 +29,11 @@ export interface UnitDef {
   /** Melee damage and the time between blows; 0 = cannot fight. */
   damage: number;
   attackTicks: number;
+  /** How near, in tiles, an enemy must be for a soldier under no order, or
+   * on an attack-move, to go for it (guess). */
+  acquireRadius: number;
+  /** Battle order in a squad's move: lower stands nearer the front. */
+  formationRank: number;
   /** Highest veterancy rank. */
   maxRank: number;
   ability?: AbilityId;
@@ -53,6 +58,8 @@ function unit(
     mounted: false,
     damage: 0,
     attackTicks: 0,
+    acquireRadius: 0,
+    formationRank: 3, // civilians file in behind every soldier
     maxRank: 0,
     stipendTicks: 0,
     stipendOnlyWarriorClass: false,
@@ -88,6 +95,8 @@ export const UNIT_DEFS: readonly UnitDef[] = [
     soldier: true,
     damage: 10,
     attackTicks: seconds(1.2),
+    acquireRadius: 6,
+    formationRank: 0,
     maxRank: 3,
     ability: Ability.spearWall,
     equipment: {[Good.spear]: 1},
@@ -104,6 +113,10 @@ export const UNIT_DEFS: readonly UnitDef[] = [
     soldier: true,
     damage: 6,
     attackTicks: seconds(1.5),
+    // Shorter than the rest: its blows are weak and its strength is the
+    // volley, so it should not run off to brawl.
+    acquireRadius: 4,
+    formationRank: 2,
     maxRank: 3,
     ability: Ability.volley,
     equipment: {[Good.matchlock]: 1},
@@ -121,6 +134,8 @@ export const UNIT_DEFS: readonly UnitDef[] = [
     mounted: true,
     damage: 25,
     attackTicks: seconds(1.3),
+    acquireRadius: 6,
+    formationRank: 1,
     maxRank: 4,
     ability: Ability.charge,
     equipment: {[Good.sword]: 1, [Good.armour]: 1, [Good.horse]: 1},

@@ -3,20 +3,21 @@
  * selected, the control groups and the lines of news.
  */
 import {For, Show, type JSX} from 'solid-js';
+import {HOLD_KEY, ORDER_KEYS, STOP_KEY, type OrderMode} from '../input/orders';
 import {buildingDef} from '../sim/defs/buildings';
 import {unitDef} from '../sim/defs/units';
-import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import {BuildingPanel} from './BuildingPanel';
 import {PLACEMENT_WORDS, sizeLetter, siteWords} from './buildLock';
 import {BuildMenu} from './BuildMenu';
 import type {HudHooks} from './hooks';
-import {Glyph} from './icons';
+import {Glyph, type GlyphName} from './icons';
 import {Minimap} from './Minimap';
 import {
   debugLines,
   groupChips,
   netStatus,
   notice,
+  orderMode,
   placing,
   placingProblem,
   selectedUnits,
@@ -24,6 +25,87 @@ import {
   violations,
 } from './store';
 import {TopBar} from './TopBar';
+
+/** The orders that wait for a click, as the card offers them. */
+const ARMED: readonly {
+  mode: OrderMode;
+  name: string;
+  glyph: GlyphName;
+  /** What the next click does while it is armed. */
+  hint: string;
+}[] = [
+  {
+    mode: 'attack',
+    name: 'Attack move',
+    glyph: 'soldier',
+    hint: 'Click a spot to attack-move there, or an enemy to attack it.',
+  },
+  {
+    mode: 'move',
+    name: 'Move',
+    glyph: 'move',
+    hint: 'Click a spot to walk there past everything.',
+  },
+  {
+    mode: 'patrol',
+    name: 'Patrol',
+    glyph: 'patrol',
+    hint: 'Click the far end of the patrol.',
+  },
+];
+
+function CommandCard(props: {
+  orders: NonNullable<HudHooks['orders']>;
+}): JSX.Element {
+  const soldiers = (): boolean =>
+    unitSummary().some(row => unitDef(row.kind).soldier);
+  return (
+    <>
+      <div class="actions">
+        <For each={ARMED}>
+          {order => (
+            <button
+              aria-pressed={orderMode() === order.mode}
+              onClick={() =>
+                props.orders.arm(orderMode() === order.mode ? null : order.mode)
+              }
+            >
+              <Glyph name={order.glyph} />
+              {order.name} <kbd>{ORDER_KEYS[order.mode]}</kbd>
+            </button>
+          )}
+        </For>
+        <Show when={soldiers()}>
+          <button onClick={() => props.orders.hold()}>
+            <Glyph name="hold" />
+            Hold <kbd>{HOLD_KEY}</kbd>
+          </button>
+        </Show>
+        <button onClick={() => props.orders.stop()}>
+          <Glyph name="stop" />
+          Stop <kbd>{STOP_KEY}</kbd>
+        </button>
+      </div>
+      <div class="faint">
+        <Show
+          when={ARMED.find(order => order.mode === orderMode())}
+          fallback={
+            <>
+              Right-click to send. <kbd>Shift</kbd> queues. <kbd>Ctrl</kbd>+
+              <kbd>1</kbd>…<kbd>9</kbd> makes a group.
+            </>
+          }
+        >
+          {order => (
+            <>
+              {order().hint} <kbd>Shift</kbd> queues. <kbd>Esc</kbd> cancels.
+            </>
+          )}
+        </Show>
+      </div>
+    </>
+  );
+}
 
 function UnitPanel(props: {hooks: HudHooks}): JSX.Element {
   return (
@@ -44,25 +126,9 @@ function UnitPanel(props: {hooks: HudHooks}): JSX.Element {
             )}
           </For>
         </ul>
-        <Show when={props.hooks.onCommand}>
-          <div class="actions">
-            <button
-              onClick={() =>
-                props.hooks.onCommand?.({
-                  kind: CommandKind.stopUnits,
-                  unitIds: [...selectedUnits()],
-                })
-              }
-            >
-              <Glyph name="stop" />
-              Stop <kbd>S</kbd>
-            </button>
-          </div>
+        <Show when={props.hooks.orders}>
+          {orders => <CommandCard orders={orders()} />}
         </Show>
-        <div class="faint">
-          Right-click to send. <kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>9</kbd> makes a
-          group.
-        </div>
       </aside>
     </Show>
   );

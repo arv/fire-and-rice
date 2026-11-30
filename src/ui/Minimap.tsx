@@ -1,6 +1,8 @@
 /**
  * The minimap: the whole map from above (minimapPaint.ts), with the camera's
- * outline over it. A click or a drag takes the camera there.
+ * outline over it. A click or a drag takes the camera there. It also takes
+ * orders as the map does: the right button, or any click while an order is
+ * armed.
  */
 import {onCleanup, onMount, type JSX} from 'solid-js';
 import type {SabReader} from '../protocol/sabLayout';
@@ -19,6 +21,17 @@ export interface MinimapSource {
   fog: MatchView['fog'];
   viewCorners: MatchView['viewCorners'];
   focusOn: MatchView['focusOn'];
+  /** Whether a plain click is an order just now. */
+  orderArmed(): boolean;
+  /** An order at a tile, given by the pointer at (px, py). */
+  order(
+    x: number,
+    y: number,
+    secondary: boolean,
+    px: number,
+    py: number,
+    queue: boolean,
+  ): void;
 }
 
 /** How often the picture is painted again. The outline follows every
@@ -65,13 +78,16 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
     onCleanup(() => cancelAnimationFrame(frame));
   });
 
-  const go = (e: PointerEvent): void => {
+  const pointed = (e: PointerEvent): {x: number; y: number} => {
     const rect = canvas.getBoundingClientRect();
-    const {x, y} = tileAt(
+    return tileAt(
       map(),
       (e.clientX - rect.left) / rect.width,
       (e.clientY - rect.top) / rect.height,
     );
+  };
+  const go = (e: PointerEvent): void => {
+    const {x, y} = pointed(e);
     props.source.focusOn(x, y);
   };
 
@@ -83,7 +99,21 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
         height={minimapSide(map())}
         aria-label="Minimap: click or drag to move the camera"
         onPointerDown={e => {
-          if (e.button !== 0) return;
+          const secondary = e.button === 2;
+          if (!secondary && e.button !== 0) return;
+          if (secondary || props.source.orderArmed()) {
+            // Not a camera gesture: no capture, so a drag moves nothing.
+            const {x, y} = pointed(e);
+            props.source.order(
+              x,
+              y,
+              secondary,
+              e.clientX,
+              e.clientY,
+              e.shiftKey,
+            );
+            return;
+          }
           e.currentTarget.setPointerCapture(e.pointerId);
           go(e);
         }}

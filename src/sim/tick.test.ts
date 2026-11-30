@@ -61,7 +61,16 @@ describe('orders', () => {
     const world = bareWorld();
     const unit = spawnUnit(world, UnitTypeId.settler, 0, 30.5, 30.5);
     run(world, 200, [
-      {playerId: 0, cmd: {kind: K.moveUnits, unitIds: [unit.id], x: 36, y: 33}},
+      {
+        playerId: 0,
+        cmd: {
+          kind: K.moveUnits,
+          unitIds: [unit.id],
+          x: 36,
+          y: 33,
+          queue: false,
+        },
+      },
     ]);
     expect([unit.x, unit.y]).toEqual([36.5, 33.5]);
     expect(unit.path.length).toBe(unit.pathIdx);
@@ -73,7 +82,10 @@ describe('orders', () => {
       i => spawnUnit(world, UnitTypeId.settler, 0, 30.5 + i, 30.5).id,
     );
     run(world, 400, [
-      {playerId: 0, cmd: {kind: K.moveUnits, unitIds: ids, x: 40, y: 40}},
+      {
+        playerId: 0,
+        cmd: {kind: K.moveUnits, unitIds: ids, x: 40, y: 40, queue: false},
+      },
     ]);
     const tiles = ids.map(id => {
       const u = world.units.get(id)!;
@@ -86,7 +98,16 @@ describe('orders', () => {
     const world = bareWorld(2);
     const unit = spawnUnit(world, UnitTypeId.settler, 0, 30.5, 30.5);
     run(world, 40, [
-      {playerId: 1, cmd: {kind: K.moveUnits, unitIds: [unit.id], x: 36, y: 33}},
+      {
+        playerId: 1,
+        cmd: {
+          kind: K.moveUnits,
+          unitIds: [unit.id],
+          x: 36,
+          y: 33,
+          queue: false,
+        },
+      },
     ]);
     expect([unit.x, unit.y]).toEqual([30.5, 30.5]);
   });

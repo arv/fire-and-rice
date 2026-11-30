@@ -1,0 +1,494 @@
+/**
+ * Orders from the mouse, the keys, a finger and the minimap, as the old game
+ * took them. The page and the 3D view are stand-ins: a tile is drawn ten
+ * pixels wide, and a unit at its own spot.
+ */
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import type {WorldMirror} from '../app/mirror';
+import {SAB_BYTES, SabReader, SabWriter} from '../protocol/sabLayout';
+import {previewBuilding, unitRow} from '../protocol/snapshot';
+import type {MatchView} from '../render/viewApi';
+import type {SimCommand} from '../sim/commands';
+import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
+import * as K from '../sim/ids/commandKindEnum.ts';
+import type {EntityId, UnitTypeId as Kind} from '../sim/ids/types';
+import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
+import {blankMap, playMin} from '../sim/map';
+import {bareWorld} from '../sim/testUtils';
+import {spawnUnit} from '../sim/world';
+import {orderMode, resetMatchState, selectedUnits} from '../ui/store';
+import {Controls} from './controls';
+import {keyLetter} from './orders';
+
+const PX = 10;
+const O = playMin(blankMap(64));
+const ME = 0;
+const THEM = 1;
+const {ashigaru, settler} = UnitTypeId;
+
+/** The screen point of the middle of a tile. */
+function at(x: number, y: number): {clientX: number; clientY: number} {
+  return {clientX: (O + x + 0.5) * PX, clientY: (O + y + 0.5) * PX};
+}
+
+function harness(canOrder = true) {
+  const canvas = Object.assign(new EventTarget(), {
+    style: {cursor: ''},
+    setPointerCapture: () => {},
+  });
+  const page = Object.assign(new EventTarget(), {
+    innerWidth: 4000,
+    innerHeight: 4000,
+  });
+  const element = () => ({style: {}, remove: () => {}});
+  vi.stubGlobal('window', page);
+  vi.stubGlobal('document', {createElement: element, body: {append() {}}});
+  vi.stubGlobal('HTMLButtonElement', class {});
+
+  const world = bareWorld(2);
+  const buffer = new ArrayBuffer(SAB_BYTES);
+  const writer = new SabWriter(buffer);
+  const reader = new SabReader(buffer);
+  const publish = (): void => {
+    writer.publish([...world.units.values()].map(unitRow), 1);
+    reader.poll(0);
+  };
+  const buildings = new Map<EntityId, ReturnType<typeof previewBuilding>>();
+  const map = world.map;
+
+  const spot = (id: EntityId): {x: number; y: number} | null => {
+    const u = world.units.get(id);
+    return u ? {x: u.x * PX, y: u.y * PX} : null;
+  };
+  const unitsInRect = (x0: number, y0: number, x1: number, y1: number) =>
+    [...world.units.keys()].filter(id => {
+      const s = spot(id)!;
+      return (
+        s.x >= Math.min(x0, x1) &&
+        s.x <= Math.max(x0, x1) &&
+        s.y >= Math.min(y0, y1) &&
+        s.y <= Math.max(y0, y1)
+      );
+    });
+  const view: Partial<MatchView> = {
+    pick(px, py) {
+      const x = px / PX;
+      const y = py / PX;
+      const tileX = Math.floor(x);
+      const tileY = Math.floor(y);
+      const near = unitsInRect(px - 6, py - 6, px + 6, py + 6)[0] ?? -1;
+      return {
+        x,
+        y,
+        tileX,
+        tileY,
+        unitId: near,
+        buildingId: map.buildingAt[tileY * map.size + tileX]!,
+      };
+    },
+    unitsInRect,
+    screenOf: spot,
+    setSelection: () => {},
+    setGhost: () => {},
+    focusOn: () => {},
+    fog: () => null,
+  };
+
+  const sent: SimCommand[] = [];
+  const controls = new Controls({
+    canvas: canvas as unknown as HTMLCanvasElement,
+    view: view as MatchView,
+    mirror: {map, buildings} as unknown as WorldMirror,
+    units: reader,
+    send: commands => sent.push(...commands),
+    togglePause: () => {},
+    canOrder,
+  });
+
+  const fire = (type: string, props: object): void => {
+    const event = Object.assign(new Event(type), {
+      button: 0,
+      pointerId: 1,
+      pointerType: 'mouse',
+      isPrimary: true,
+      shiftKey: false,
+      ...props,
+    });
+    canvas.dispatchEvent(event);
+  };
+  const key = (letter: string, props: object = {}): void => {
+    page.dispatchEvent(
+      Object.assign(new Event('keydown'), {
+        key: letter,
+        code: letter.length === 1 ? `Key${letter.toUpperCase()}` : letter,
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        shiftKey: false,
+        repeat: false,
+        ...props,
+      }),
+    );
+  };
+  return {
+    controls,
+    sent,
+    key,
+    fire,
+    man(x: number, y: number, kind: Kind = ashigaru, owner = ME): EntityId {
+      const u = spawnUnit(world, kind, owner, O + x + 0.5, O + y + 0.5);
+      publish();
+      return u.id;
+    },
+    building(id: EntityId, x: number, y: number, owner: number): void {
+      const b = previewBuilding(
+        id,
+        BuildingTypeId.watchtower,
+        owner,
+        O + x,
+        O + y,
+      );
+      buildings.set(id, b);
+      map.buildingAt[(O + y) * map.size + O + x] = id;
+    },
+    click(x: number, y: number, props: object = {}): void {
+      fire('pointerdown', {...at(x, y), ...props});
+      fire('pointerup', {...at(x, y), ...props});
+    },
+    right(x: number, y: number, props: object = {}): void {
+      fire('pointerdown', {...at(x, y), button: 2, ...props});
+    },
+    tap(x: number, y: number): void {
+      fire('pointerdown', {...at(x, y), pointerType: 'touch'});
+      fire('pointerup', {...at(x, y), pointerType: 'touch'});
+    },
+    /** Select every one of mine in the top left. */
+    selectAll(): void {
+      fire('pointerdown', at(0, 0));
+      fire('pointerup', at(12, 12));
+    },
+  };
+}
+
+const tile = (x: number, y: number) => ({x: O + x, y: O + y});
+
+let live: Controls | undefined;
+let now = 1000;
+beforeEach(() => {
+  resetMatchState();
+  now = 1000;
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+});
+afterEach(() => {
+  live?.dispose();
+  live = undefined;
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function setup(canOrder = true) {
+  const h = harness(canOrder);
+  live = h.controls;
+  return h;
+}
+
+/** A spearman and a carrier of mine, both selected. */
+function mixed() {
+  const h = setup();
+  const soldier = h.man(5, 5);
+  const carrier = h.man(7, 5, settler);
+  h.selectAll();
+  expect(selectedUnits()).toEqual([soldier, carrier]);
+  return {...h, soldier, carrier, both: [soldier, carrier]};
+}
+
+describe('the right button', () => {
+  it('walks everybody there, and queues with Shift', () => {
+    const h = mixed();
+    h.right(30, 40);
+    h.right(31, 41, {shiftKey: true});
+    expect(h.sent).toEqual([
+      {kind: K.moveUnits, unitIds: h.both, ...tile(30, 40), queue: false},
+      {kind: K.moveUnits, unitIds: h.both, ...tile(31, 41), queue: true},
+    ]);
+  });
+
+  it('sends only the soldiers at an enemy', () => {
+    const h = mixed();
+    const foe = h.man(20, 20, ashigaru, THEM);
+    h.right(20, 20);
+    expect(h.sent).toEqual([
+      {kind: K.attackTarget, unitIds: [h.soldier], targetId: foe},
+    ]);
+  });
+
+  it('queues an attack-move onto an enemy rather than pinning it now', () => {
+    const h = mixed();
+    h.man(20, 20, ashigaru, THEM);
+    h.right(20, 20, {shiftKey: true});
+    expect(h.sent).toEqual([
+      {
+        kind: K.attackMove,
+        unitIds: [h.soldier],
+        ...tile(20, 20),
+        queue: true,
+        half: false,
+      },
+    ]);
+  });
+
+  it('attacks an enemy building', () => {
+    const h = mixed();
+    h.building(900, 20, 20, THEM);
+    h.right(20, 20);
+    expect(h.sent).toEqual([
+      {kind: K.attackTarget, unitIds: [h.soldier], targetId: 900},
+    ]);
+  });
+
+  it('never sends carriers alone at anybody', () => {
+    const h = setup();
+    const carrier = h.man(7, 5, settler);
+    h.selectAll();
+    h.man(20, 20, ashigaru, THEM);
+    h.right(20, 20);
+    expect(h.sent).toEqual([
+      {kind: K.moveUnits, unitIds: [carrier], ...tile(20, 20), queue: false},
+    ]);
+  });
+
+  it('orders nothing with nobody selected', () => {
+    const h = setup();
+    h.right(20, 20);
+    expect(h.sent).toEqual([]);
+  });
+});
+
+describe('armed orders', () => {
+  it('A, then a click, attack-moves everybody once', () => {
+    const h = mixed();
+    h.key('a');
+    expect(orderMode()).toBe('attack');
+    h.click(30, 40);
+    expect(h.sent).toEqual([
+      {
+        kind: K.attackMove,
+        unitIds: h.both,
+        ...tile(30, 40),
+        queue: false,
+        half: false,
+      },
+    ]);
+    expect(orderMode()).toBeNull();
+    expect(selectedUnits()).toEqual(h.both);
+  });
+
+  it('queues when the click that spends it holds Shift', () => {
+    const h = mixed();
+    h.key('a');
+    h.click(30, 40, {shiftKey: true});
+    expect(h.sent[0]).toMatchObject({kind: K.attackMove, queue: true});
+    expect(orderMode()).toBeNull();
+  });
+
+  it('A on an enemy attacks that one', () => {
+    const h = mixed();
+    const foe = h.man(20, 20, ashigaru, THEM);
+    h.key('a');
+    h.click(20, 20);
+    expect(h.sent).toEqual([
+      {kind: K.attackTarget, unitIds: [h.soldier], targetId: foe},
+    ]);
+  });
+
+  it('M walks and P patrols, even onto an enemy’s spot', () => {
+    const h = mixed();
+    h.man(20, 20, ashigaru, THEM);
+    h.key('m');
+    h.click(20, 20);
+    h.key('p');
+    h.click(21, 21, {shiftKey: true});
+    expect(h.sent.map(c => c.kind)).toEqual([K.moveUnits, K.patrol]);
+    expect(h.sent[1]).toMatchObject({queue: true});
+  });
+
+  it('the right button and Escape disarm without an order', () => {
+    const h = mixed();
+    h.key('a');
+    h.right(30, 40);
+    expect(orderMode()).toBeNull();
+    h.key('p');
+    h.key('Escape');
+    expect(orderMode()).toBeNull();
+    // That Escape did no more than disarm.
+    expect(selectedUnits()).toEqual(h.both);
+    expect(h.sent).toEqual([]);
+  });
+
+  it('cannot be armed with nobody selected, and lapses with them', () => {
+    const h = setup();
+    h.key('a');
+    expect(orderMode()).toBeNull();
+    h.man(5, 5);
+    h.selectAll();
+    h.key('a');
+    h.controls.recall(3); // no such group: nothing changes
+    expect(orderMode()).toBe('attack');
+    h.key('Escape');
+    h.key('a');
+    h.key('Escape');
+    h.key('Escape');
+    expect(selectedUnits()).toEqual([]);
+    expect(orderMode()).toBeNull();
+  });
+});
+
+describe('hold and stop', () => {
+  it('H goes at once to the soldiers alone, and disarms', () => {
+    const h = mixed();
+    h.key('a');
+    h.key('h');
+    expect(h.sent).toEqual([{kind: K.holdPosition, unitIds: [h.soldier]}]);
+    expect(orderMode()).toBeNull();
+  });
+
+  it('S goes to everybody selected', () => {
+    const h = mixed();
+    h.key('s');
+    expect(h.sent).toEqual([{kind: K.stopUnits, unitIds: h.both}]);
+  });
+
+  it('H does nothing with no soldier in hand', () => {
+    const h = setup();
+    h.man(7, 5, settler);
+    h.selectAll();
+    h.key('h');
+    expect(h.sent).toEqual([]);
+  });
+
+  it('reads the letter on the keycap, whatever the layout', () => {
+    // Dvorak: the key where QWERTY has A types a; where it has S, o.
+    expect(keyLetter({key: 'a', code: 'KeyA'})).toBe('A');
+    expect(keyLetter({key: 's', code: 'Semicolon'})).toBe('S');
+    expect(keyLetter({key: 'Dead', code: 'KeyP'})).toBe('P');
+  });
+});
+
+describe('taps', () => {
+  function tapped() {
+    const h = setup();
+    const soldier = h.man(5, 5);
+    h.tap(5, 5);
+    expect(selectedUnits()).toEqual([soldier]);
+    return {...h, soldier};
+  }
+  const half = {kind: K.attackMove, queue: false, half: true};
+
+  it('a tap on the ground is a half attack-move', () => {
+    const h = tapped();
+    h.tap(30, 40);
+    expect(h.sent).toEqual([{...half, unitIds: [h.soldier], ...tile(30, 40)}]);
+    expect(selectedUnits()).toEqual([h.soldier]);
+  });
+
+  it('a second tap there is a full one, at the first tap’s tile', () => {
+    const h = tapped();
+    h.tap(30, 40);
+    now += 200;
+    // Two tiles are 20 px apart: near enough to be the same spot.
+    h.tap(32, 40);
+    expect(h.sent[1]).toEqual({
+      ...half,
+      unitIds: [h.soldier],
+      ...tile(30, 40),
+      half: false,
+    });
+  });
+
+  it('a later tap, or one further off, is a new half order', () => {
+    const h = tapped();
+    h.tap(30, 40);
+    now += 400;
+    h.tap(30, 40);
+    now += 100;
+    h.tap(34, 40);
+    expect(h.sent).toHaveLength(3);
+    expect(h.sent.every(c => c.kind === K.attackMove && c.half)).toBe(true);
+  });
+
+  it('opens your own building instead of marching onto it', () => {
+    const h = tapped();
+    h.building(900, 30, 40, ME);
+    h.tap(30, 40);
+    expect(h.sent).toEqual([]);
+    expect(selectedUnits()).toEqual([]);
+  });
+
+  it('a dragging finger orders nothing', () => {
+    const h = tapped();
+    const touch = {pointerType: 'touch'};
+    h.fire('pointerdown', {...at(30, 40), ...touch});
+    h.fire('pointermove', {...at(36, 40), ...touch});
+    h.fire('pointerup', {...at(36, 40), ...touch});
+    expect(h.sent).toEqual([]);
+    expect(selectedUnits()).toEqual([h.soldier]);
+  });
+
+  it('an armed order takes a finger’s spot only when it lifts still', () => {
+    const h = tapped();
+    const touch = {pointerType: 'touch'};
+    h.key('a');
+    h.fire('pointerdown', {...at(30, 40), ...touch});
+    expect(h.sent).toEqual([]);
+    h.fire('pointerup', {...at(30, 40), ...touch});
+    expect(h.sent[0]).toMatchObject({kind: K.attackMove, half: false});
+  });
+});
+
+describe('minimap orders', () => {
+  const spot = {x: O + 30.7, y: O + 42.2};
+  const click = (h: ReturnType<typeof setup>, secondary: boolean, q = false) =>
+    h.controls.orderAtMapPoint(spot.x, spot.y, secondary, 5, 5, q);
+
+  it('the right button sends a plain move, queued with Shift', () => {
+    const h = mixed();
+    click(h, true);
+    click(h, true, true);
+    expect(h.sent).toEqual([
+      {kind: K.moveUnits, unitIds: h.both, ...tile(30, 42), queue: false},
+      {kind: K.moveUnits, unitIds: h.both, ...tile(30, 42), queue: true},
+    ]);
+  });
+
+  it('a click spends an armed order; the right button cancels it', () => {
+    const h = mixed();
+    h.key('p');
+    expect(h.controls.orderArmed()).toBe(true);
+    click(h, false);
+    expect(h.sent[0]).toMatchObject({kind: K.patrol, ...tile(30, 42)});
+    expect(orderMode()).toBeNull();
+    h.key('a');
+    click(h, true);
+    expect(orderMode()).toBeNull();
+    expect(h.sent).toHaveLength(1);
+  });
+
+  it('keeps an order inside the play square', () => {
+    const h = mixed();
+    h.controls.orderAtMapPoint(O + 64, 0, true, 5, 5, false);
+    expect(h.sent[0]).toMatchObject({x: O + 63, y: O});
+  });
+});
+
+describe('playback', () => {
+  it('takes no orders and arms none', () => {
+    const h = setup(false);
+    h.man(5, 5);
+    h.selectAll();
+    h.key('a');
+    h.key('s');
+    h.right(30, 40);
+    expect(orderMode()).toBeNull();
+    expect(h.sent).toEqual([]);
+  });
+});

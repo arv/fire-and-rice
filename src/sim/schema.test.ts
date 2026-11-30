@@ -127,6 +127,7 @@ function busyWorld(): World {
         unitIds: walkers,
         x: start.x - 12,
         y: start.y + 9,
+        queue: false,
       },
     },
     {
@@ -138,6 +139,25 @@ function busyWorld(): World {
       },
     },
   ];
+  // Soldiers at blows, one of them with more of its route to walk.
+  const soldier = (owner: number, dx: number) =>
+    spawnUnit(
+      world,
+      UnitTypeId.ashigaru,
+      owner,
+      start.x + dx + 0.5,
+      start.y + 13.5,
+    );
+  const fighter = soldier(0, 8);
+  soldier(1, 9);
+  const march = {unitIds: [fighter.id], x: start.x + 8, y: start.y + 13};
+  orders.push(
+    {
+      playerId: 0,
+      cmd: {kind: K.attackMove, ...march, queue: false, half: false},
+    },
+    {playerId: 0, cmd: {kind: K.moveUnits, ...march, queue: true}},
+  );
   run(world, 45, orders);
   world.objectivesDone = [false];
   return world;

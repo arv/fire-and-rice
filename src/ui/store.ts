@@ -4,6 +4,7 @@
  * (selection, the building being placed).
  */
 import {createSignal} from 'solid-js';
+import type {OrderMode} from '../input/orders';
 import type {
   BuildingSnap,
   NetStatus,
@@ -26,6 +27,8 @@ export const [selectedUnits, setSelectedUnits] = createSignal<
 >([]);
 export const [selectedBuilding, setSelectedBuilding] =
   createSignal<BuildingSnap | null>(null);
+/** The order waiting for the click that names its spot, or null. */
+export const [orderMode, setOrderMode] = createSignal<OrderMode | null>(null);
 /** The building the player is aiming, or null. */
 export const [placing, setPlacing] = createSignal<BuildingTypeId | null>(null);
 /** Why it cannot go under the pointer; null if it can, or the pointer is off
@@ -80,6 +83,7 @@ export function resetMatchState(): void {
   setSelectedUnits([]);
   setSelectedBuilding(null);
   setPlacing(null);
+  setOrderMode(null);
   setPlacingProblem(null);
   setOwnedTypes(new Set<BuildingTypeId>());
   setUnitSummary([]);
