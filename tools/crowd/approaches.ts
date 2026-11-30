@@ -11,10 +11,14 @@
  *   shader. No clips at all; the floor for what animation can cost.
  */
 import * as THREE from 'three';
+import {
+  boneMatrixAt,
+  frameAt,
+  type BoneBake,
+} from '../../src/render/walker/bakeBones.ts';
+import type {PoseShader} from '../../src/render/walker/instancedAnimation.ts';
+import {WalkerCrowd} from '../../src/render/walker/walkerCrowd.ts';
 import type {Rig} from './rig.ts';
-import {boneMatrixAt, frameAt, type BoneBake} from './walker/bakeBones.ts';
-import type {PoseShader} from './walker/instancedAnimation.ts';
-import {WalkerCrowd} from './walker/walkerCrowd.ts';
 import {
   CLIP_CARRY,
   CLIP_IDLE,

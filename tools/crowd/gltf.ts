@@ -12,8 +12,11 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {bakeBones, frameAt} from './walker/bakeBones.ts';
-import {bindSpaceGeometry, WalkerCrowd} from './walker/walkerCrowd.ts';
+import {bakeBones, frameAt} from '../../src/render/walker/bakeBones.ts';
+import {
+  bindSpaceGeometry,
+  WalkerCrowd,
+} from '../../src/render/walker/walkerCrowd.ts';
 
 const frozen = new URLSearchParams(location.search).get('t');
 const loader = new GLTFLoader();
