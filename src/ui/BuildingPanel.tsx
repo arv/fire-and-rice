@@ -23,6 +23,7 @@ import {
 import {Goods} from './Cost';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph} from './icons';
+import {PeopleSections} from './PeoplePanel';
 import {useStanding} from './standing';
 import {myPlayerId, selectedBuilding} from './store';
 
@@ -188,15 +189,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           </Show>
         </Show>
 
-        <Show when={def().garrison > 0 && !isSite()}>
-          <section>
-            <h3>Garrison</h3>
-            <div class="worker">
-              <Glyph name="soldier" />
-              {b().garrison} / {def().garrison}
-            </div>
-          </section>
-        </Show>
+        <PeopleSections building={b()} hooks={props.hooks} />
 
         <Show when={produces(b())}>
           <section>
