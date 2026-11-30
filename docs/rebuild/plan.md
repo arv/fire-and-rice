@@ -200,11 +200,11 @@ debug overlay passes through as data). Still shared in practice:
 - A new command or event is a contract commit (`commands.ts`, `events.ts`).
   Roads (`layRoad`, `removeRoad`) have placeholder payloads for 1B to revise.
 
-**Progress:** 1A, 1C and 1D are done and merged (2026-11-30). Checked in the
-game: the minimap's fog agrees with the 3D view, and a save keeps explored
-ground. Left: 1B; the dev-only stand-ins in `app/fakeEconomy.ts` (fog and
-numbers) go once 1B's real numbers exist; the minimap's ground colours need
-retuning to the new ground (1D).
+**Progress:** all of wave 1 is merged (2026-11-30). Milestone 1 is waiting
+for Erik to play it. For that playtest: tier I has no forester, and 1B says a
+woodcutter uses up the trees in reach in about 8 minutes; paving works only as
+a speed value, and what unlocks it without research is open; the carrying,
+production and trail numbers are guesses.
 
 **Gate:** Erik plays it. The hand-off: if watching the chain is not
 satisfying, stop and fix it before anything else.
