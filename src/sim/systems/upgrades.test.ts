@@ -1,19 +1,18 @@
 /** Tiers and upgrades, ordered as a player would and carried out by the
  * village's own people. */
 import {describe, expect, it} from 'vitest';
-import {tileIdx} from '../../shared/grid.ts';
 import type {SimCommand} from '../commands.ts';
 import {checkInvariants} from '../debug/invariants.ts';
 import {buildCommand, village, type Village} from '../debug/scenario.ts';
 import {buildingDef} from '../defs/buildings.ts';
 import {goodCount} from '../defs/goods.ts';
-import {doorTile, footprintOf, growthProblem} from '../footprint.ts';
+import {UPGRADE_DEFS} from '../defs/upgrades.ts';
+import {doorTile, footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Event from '../ids/eventKindEnum.ts';
 import * as GoodId from '../ids/goodIdEnum.ts';
-import * as Node from '../ids/nodeIdEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
 import type {
   BuildingTypeId as BuildingType,
@@ -25,7 +24,6 @@ import {tickWorld} from '../tick.ts';
 import {
   destroyBuilding,
   placeBuilding,
-  tileChanged,
   type Building,
   type World,
 } from '../world.ts';
@@ -125,22 +123,19 @@ describe('tiers', () => {
   });
 });
 
-describe('upgrading into a bigger building', () => {
-  it('turns a watchtower into a fort that grows behind its door', () => {
+describe('upgrading into another type', () => {
+  it('turns a watchtower into a fort on the same ground', () => {
     const v = village();
     const tower = built(v, BuildingTypeId.watchtower, 8, 0);
-    const door = doorTile(footprintOf(tower), tower.facing);
+    const ground = footprintOf(tower);
+    const door = doorTile(ground, tower.facing);
     const mark = markLedger(v.world);
     const cap = populationCapOf(v.world, 0);
     upgrade(v.world, tower, UpgradeId.fort);
     expect(tower.needs).toEqual({[GoodId.log]: 2, [GoodId.stone]: 3});
     until(v.world, 4 * MINUTE, () => tower.type === BuildingTypeId.fort);
 
-    expect(footprintOf(tower)).toEqual({
-      x: v.at.x + 7,
-      y: v.at.y - 1,
-      side: 2,
-    });
+    expect(footprintOf(tower)).toEqual(ground);
     expect(doorTile(footprintOf(tower), tower.facing)).toEqual(door);
     expect(tower.upgrade).toBe(0);
     expect(tower.upgrades).toEqual([]);
@@ -154,33 +149,21 @@ describe('upgrading into a bigger building', () => {
     expect(checkLedger(v.world, mark)).toEqual([]);
   });
 
-  it('is refused where something stands on the ground it needs', () => {
-    const v = village();
-    const tower = built(v, BuildingTypeId.watchtower, 8, 0);
-    const idx = tileIdx(tower.x - 1, tower.y, v.world.map.size);
-    v.world.map.node[idx] = Node.tree;
-    v.world.map.nodeAmt[idx] = 1;
-    tileChanged(v.world, idx);
-    expect(
-      growthProblem(
-        {map: v.world.map, buildings: v.world.buildings.values()},
-        tower,
-        BuildingTypeId.fort,
-      ),
-    ).toBe('occupied');
-    upgrade(v.world, tower, UpgradeId.fort);
-    expect(tower.upgrade).toBe(0);
+  it('only ever becomes a type of its own size', () => {
+    // What lets an upgrade happen where the building stands.
+    for (const {on, becomes} of UPGRADE_DEFS) {
+      if (becomes === undefined) continue;
+      expect(buildingDef(becomes).size).toBe(buildingDef(on).size);
+    }
   });
 
-  it('reserves that ground while the upgrade goes in', () => {
+  it('keeps the share of its hit points it had', () => {
     const v = village();
     const tower = built(v, BuildingTypeId.watchtower, 8, 0);
+    tower.hp = tower.maxHp / 2;
     upgrade(v.world, tower, UpgradeId.fort);
-    order(
-      v.world,
-      buildCommand(BuildingTypeId.woodcutter, tower.x - 1, tower.y - 1),
-    );
-    expect(of(v.world, BuildingTypeId.woodcutter)).toHaveLength(0);
+    until(v.world, 4 * MINUTE, () => tower.type === BuildingTypeId.fort);
+    expect(tower.hp).toBe(tower.maxHp / 2);
   });
 
   it('needs a fort held before a fort may become a castle', () => {
@@ -200,7 +183,7 @@ describe('upgrading into a bigger building', () => {
     upgrade(v.world, fort, UpgradeId.castle);
     until(v.world, 6 * MINUTE, () => fort.type === BuildingTypeId.castle);
     expect(goodCount(v.hq.stock, GoodId.pigIron)).toBe(0);
-    expect(footprintOf(fort).side).toBe(3);
+    expect(footprintOf(fort).side).toBe(2);
     expect(checkInvariants(v.world).violations).toEqual([]);
   });
 });

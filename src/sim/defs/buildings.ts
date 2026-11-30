@@ -267,7 +267,9 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     id: B.watchtower,
     key: 'watchtower',
     name: 'Watchtower',
-    size: Size.S,
+    // The three military buildings share a footprint, so that one can be
+    // upgraded into the next where it stands (Erik, 2026-11-30).
+    size: Size.M,
     tier: Tier.village,
     tab: Tab.military,
     cost: logs(2, 1),
@@ -415,7 +417,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     id: B.castle,
     key: 'castle',
     name: 'Castle',
-    size: Size.L,
+    size: Size.M,
     tier: Tier.domain,
     tab: Tab.military,
     recruits: true,

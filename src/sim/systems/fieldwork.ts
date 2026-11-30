@@ -16,10 +16,8 @@ import {
 import {PRODUCTIVITY_WINDOW_TICKS} from '../defs/economy.ts';
 import {
   footprintCentre,
-  footprintContains,
   footprintDistance,
   footprintOf,
-  reservedFootprint,
   type Footprint,
 } from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
@@ -129,13 +127,8 @@ function tilesInReach(world: World, f: Footprint, radius: number): number[] {
 }
 
 /** Whether a planted tree here would crowd nobody: off the lanes that keep
- * a wood passable, clear of every wall, and off ground an upgrade is to
- * grow onto. */
-function roomForTree(
-  world: World,
-  idx: number,
-  reserved: readonly Footprint[],
-): boolean {
+ * a wood passable, and clear of every wall. */
+function roomForTree(world: World, idx: number): boolean {
   const {map} = world;
   const x = idx % map.size;
   const y = (idx / map.size) | 0;
@@ -148,18 +141,13 @@ function roomForTree(
       }
     }
   }
-  return !reserved.some(f => footprintContains(f, x, y));
+  return true;
 }
 
 const FORESTER: Job = {
   choose(world, b, worker) {
     const def = buildingDef(b.type);
     const home = doorIdx(world, b);
-    const reserved: Footprint[] = [];
-    for (const other of world.buildings.values()) {
-      const f = other.dead ? null : reservedFootprint(other);
-      if (f) reserved.push(f);
-    }
     const taken = new Set<number>();
     for (const errand of getSlice(world, errandSlice).values()) {
       taken.add(errand.target);
@@ -167,7 +155,7 @@ const FORESTER: Job = {
     for (const idx of tilesInReach(world, footprintOf(b), def.radius)) {
       if (
         !taken.has(idx) &&
-        roomForTree(world, idx, reserved) &&
+        roomForTree(world, idx) &&
         canPlantTree(world, idx) &&
         connected(world, home, idx) &&
         walkBeside(world, worker, idx)

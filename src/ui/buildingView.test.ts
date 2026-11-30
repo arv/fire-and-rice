@@ -5,11 +5,9 @@ import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
-import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
 import type {BuildingTypeId} from '../sim/ids/types';
 import * as U from '../sim/ids/upgradeIdEnum.ts';
-import {blankMap} from '../sim/map';
 import {
   auraBonus,
   auraReach,
@@ -76,18 +74,6 @@ describe('building panel lines', () => {
     ).toBeNull();
   });
 
-  it('says what stands in the way of growing', () => {
-    const tower = make(B.watchtower, {x: 30, y: 30});
-    const ground = {map: blankMap(32), buildings: [tower]};
-    const open = {...standing, warriorPolicy: 0 as const};
-    expect(upgradeOffers(tower, open, ground)[0]!.lock).toBeNull();
-    // A tree on the tile behind and beside it.
-    ground.map.node[29 * ground.map.size + 29] = Node.tree;
-    expect(upgradeOffers(tower, open, ground)[0]!.lock).toBe(
-      'No room to grow. Something is in the way',
-    );
-  });
-
   it('does not offer what is installed, and offers a drill once a game', () => {
     const weir = make(B.ricePaddy, {upgrades: [U.irrigationWeir]});
     const open = {...standing, warriorPolicy: 0 as const};
@@ -99,7 +85,7 @@ describe('building panel lines', () => {
     const drill = upgradeOffers(
       other,
       {...open, tier: Tier.province, owned: new Set([B.castle])},
-      {map: blankMap(32), buildings: [drilled, other]},
+      [drilled, other],
     ).find(o => o.def.id === U.volleyDrill);
     expect(drill!.lock).toBe('Only once a game, and you have it');
   });

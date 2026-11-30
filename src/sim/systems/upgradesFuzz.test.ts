@@ -16,11 +16,7 @@ import {
   village,
 } from '../debug/scenario.ts';
 import {UPGRADE_DEFS} from '../defs/upgrades.ts';
-import {
-  footprintOf,
-  forEachFootprintTile,
-  reservedFootprint,
-} from '../footprint.ts';
+import {footprintOf, forEachFootprintTile} from '../footprint.ts';
 import {hashWorld} from '../hash.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
@@ -66,7 +62,7 @@ function checkUpgrades(world: World): string[] {
     if (b.upgrade === 0 && Object.keys(b.needs).length > 0 && b.state === 1) {
       out.push(`building ${b.id}: needs goods for nothing`);
     }
-    forEachFootprintTile(reservedFootprint(b) ?? footprintOf(b), (x, y) => {
+    forEachFootprintTile(footprintOf(b), (x, y) => {
       const other = claimed.get(`${x},${y}`);
       if (other !== undefined) out.push(`${x},${y}: ${other} and ${b.id}`);
       claimed.set(`${x},${y}`, b.id);

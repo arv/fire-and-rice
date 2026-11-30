@@ -14,13 +14,12 @@ import {
 } from '../sim/defs/goods';
 import {professionDef} from '../sim/defs/professions';
 import {UPGRADE_DEFS, upgradeDef, type UpgradeDef} from '../sim/defs/upgrades';
-import {growthProblem, type PlacementView} from '../sim/footprint';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import type {BuildingStatus, GoodId, PolicyId} from '../sim/ids/types';
 import {salePrice, SELLABLE_GOODS} from '../sim/market';
-import {PLACEMENT_WORDS, upgradeLock, type Standing} from './buildLock';
+import {upgradeLock, type Standing} from './buildLock';
 
 export interface InputLine {
   /** A good, or 0 for "any food". */
@@ -145,38 +144,34 @@ export interface UpgradeOffer {
   lock: string | null;
 }
 
-/** Why this building cannot take an upgrade it is otherwise open to. */
-function groundLock(
+/** Whether the seat has, or is installing, an upgrade it may have only
+ * one of. */
+function usedUp(
   b: BuildingSnap,
   upgrade: UpgradeDef,
-  ground: PlacementView,
-): string | null {
-  if (upgrade.oncePerPlayer) {
-    for (const other of ground.buildings as Iterable<BuildingSnap>) {
-      if (
-        other.owner === b.owner &&
-        (other.upgrade === upgrade.id || other.upgrades.includes(upgrade.id))
-      ) {
-        return 'Only once a game, and you have it';
-      }
+  buildings: Iterable<BuildingSnap>,
+): boolean {
+  if (!upgrade.oncePerPlayer) return false;
+  for (const other of buildings) {
+    if (
+      other.owner === b.owner &&
+      (other.upgrade === upgrade.id || other.upgrades.includes(upgrade.id))
+    ) {
+      return true;
     }
   }
-  if (upgrade.becomes === undefined) return null;
-  const problem = growthProblem(ground, b, upgrade.becomes);
-  return problem === null
-    ? null
-    : `No room to grow. ${PLACEMENT_WORDS[problem]}`;
+  return false;
 }
 
 /**
  * The upgrades on offer: none while a site, or while one is going in, and
- * not those it has. With the ground at hand, one that would not fit, or that
- * is already had, says so.
+ * not those it has. Given the seat's buildings, a once-a-game one it already
+ * has elsewhere says so.
  */
 export function upgradeOffers(
   b: BuildingSnap,
   standing: Standing,
-  ground?: PlacementView,
+  buildings: readonly BuildingSnap[] = [],
 ): UpgradeOffer[] {
   if (b.state !== BuildingState.built || b.upgrade !== 0) return [];
   return UPGRADE_DEFS.filter(
@@ -185,7 +180,7 @@ export function upgradeOffers(
     def,
     lock:
       upgradeLock(def, standing) ??
-      (ground ? groundLock(b, def, ground) : null),
+      (usedUp(b, def, buildings) ? 'Only once a game, and you have it' : null),
   }));
 }
 

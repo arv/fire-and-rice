@@ -8,8 +8,8 @@
  *
  * An upgrade is built the same way into a standing building: materials come
  * to it, a builder installs them, and meanwhile its worker works at half
- * speed. One that makes it a bigger type grows into the ground behind it,
- * which is reserved from the moment it is ordered.
+ * speed. A watchtower or fort that becomes the next type stays on its own
+ * tiles, which are the same size.
  *
  * A builder with no job keeps the hammer a while, then returns it.
  */
@@ -30,15 +30,10 @@ import {
 } from '../defs/logistics.ts';
 import {upgradeDef} from '../defs/upgrades.ts';
 import {
-  doorTile,
   footprintCentre,
   footprintOf,
   forEachFootprintTile,
-  growthProblem,
-  grownFootprint,
   placementProblem,
-  reservedFootprint,
-  type Footprint,
 } from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
@@ -94,18 +89,12 @@ const spareSlice = defineSlice(
   () => new Map<number, number>(),
 );
 
-/** The ground a job covers: an upgrade into a bigger type covers what that
- * type will. */
-function groundOf(b: Building): Footprint {
-  return reservedFootprint(b) ?? footprintOf(b);
-}
-
-/** The tiles of a job's ground that must be levelled, and the height to
- * bring them to (their average). */
+/** The footprint tiles that must be levelled, and the height to bring them
+ * to (their average). */
 function unevenness(world: World, b: Building): {tiles: number[]; to: number} {
   const {map} = world;
   const tiles: number[] = [];
-  forEachFootprintTile(groundOf(b), (x, y) =>
+  forEachFootprintTile(footprintOf(b), (x, y) =>
     tiles.push(tileIdx(x, y, map.size)),
   );
   let sum = 0;
@@ -202,12 +191,7 @@ function applyUpgrade(
   const def = upgradeDef(cmd.upgrade);
   if (def.on !== b.type || b.upgrades.includes(def.id)) return;
   if (def.oncePerPlayer && hasAnywhere(world, playerId, def.id)) return;
-  const standing = standingBuildings(world);
-  if (def.tier > tierHeld(standing, playerId)) return;
-  if (def.becomes !== undefined) {
-    const view = {map: world.map, buildings: standing};
-    if (growthProblem(view, b, def.becomes) !== null) return;
-  }
+  if (def.tier > tierHeld(standingBuildings(world), playerId)) return;
   b.upgrade = def.id;
   b.needs = {...def.cost};
   b.buildTicks = 0;
@@ -349,54 +333,26 @@ function complete(world: World, b: Building): void {
   announceCompleted(world, b);
 }
 
-/** Make a building the bigger type, taking the ground it grows onto. Its
- * door, and so every way to it, stays where it was. */
-function grow(world: World, b: Building, type: Building['type']): void {
-  const f = grownFootprint(b, type);
+/** Make a building another type on the same tiles, with the same share of
+ * its hit points. */
+function becomeType(b: Building, type: Building['type']): void {
   const {hp} = buildingDef(type);
   b.hp = (hp * b.hp) / b.maxHp;
   b.maxHp = hp;
   b.type = type;
-  b.x = f.x;
-  b.y = f.y;
-  const {map} = world;
-  forEachFootprintTile(f, (x, y) => {
-    const idx = tileIdx(x, y, map.size);
-    if (map.buildingAt[idx] === b.id) return;
-    map.buildingAt[idx] = b.id;
-    tileChanged(world, idx);
-  });
-  const door = doorTile(f, b.facing);
-  for (const unit of world.units.values()) {
-    const idx = tileIdx(Math.floor(unit.x), Math.floor(unit.y), map.size);
-    if (!unit.inside && map.buildingAt[idx] === b.id) {
-      unit.x = door.x + 0.5;
-      unit.y = door.y + 0.5;
-      unit.path = [];
-      unit.pathIdx = 0;
-    }
-  }
 }
 
-/** Install the upgrade whose work is done. One that grows the building waits
- * if its ground has been taken since it was ordered. */
+/** Install the upgrade whose work is done. */
 function finishUpgrade(world: World, b: Building): void {
   if (b.upgrade === 0) return;
   const def = upgradeDef(b.upgrade);
-  const view = {map: world.map, buildings: standingBuildings(world)};
-  if (
-    def.becomes !== undefined &&
-    growthProblem(view, b, def.becomes) !== null
-  ) {
-    return;
-  }
   releaseBuilder(world, b);
   b.upgrade = 0;
   b.buildTicks = 0;
   b.buildTotal = 0;
   b.priority = false;
   if (def.becomes === undefined) b.upgrades.push(def.id);
-  else grow(world, b, def.becomes);
+  else becomeType(b, def.becomes);
   if (postOf(b) === Profession.none) {
     b.status = Status.ok;
     b.missing = NO_GOOD;
@@ -425,7 +381,7 @@ function level(world: World, b: Building): boolean {
 
 /** Put one tick of building into a job whose materials are all in. */
 function raise(world: World, b: Building): void {
-  b.buildTicks = Math.min(b.buildTicks + 1, b.buildTotal);
+  b.buildTicks++;
   if (b.buildTicks < b.buildTotal) return;
   if (b.state === State.site) complete(world, b);
   else finishUpgrade(world, b);
@@ -482,7 +438,7 @@ function tickWorks(
     return say(Status.ok);
   }
   if (isWalking(builder)) return say(Status.ok);
-  const centre = footprintCentre(groundOf(b));
+  const centre = footprintCentre(footprintOf(b));
   builder.lookX = centre.x;
   builder.lookY = centre.y;
   if (!level(world, b)) {

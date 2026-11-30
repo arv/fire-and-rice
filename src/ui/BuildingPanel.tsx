@@ -187,11 +187,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
     return [...props.hooks.minimap.world.buildings.values()];
   });
   const offers = createMemo(
-    () =>
-      upgradeOffers(b(), standing(), {
-        map: props.hooks.minimap.world.map,
-        buildings: around(),
-      }),
+    () => upgradeOffers(b(), standing(), around()),
     undefined,
     {equals: sameOffers},
   );
