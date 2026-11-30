@@ -30,3 +30,11 @@ runs/
 
 # aiLab scratch: one-off seed searches and probes, never committed.
 tools/aiLab/scratch/
+
+# Synty pack exports: licensed art that must never be committed to this
+# public repo (docs/rebuild/plan.md, docs/rebuild/asset-licence.md).
+/fbx/
+/glb/
+/synty/
+*.fbx
+*.uasset
