@@ -21,10 +21,12 @@ import {
   type InputLine,
 } from './buildingView';
 import {Goods} from './Cost';
+import {FieldStatus} from './FieldStatus';
+import {fieldLine} from './fieldView';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph} from './icons';
 import {useStanding} from './standing';
-import {myPlayerId, selectedBuilding} from './store';
+import {myPlayerId, selectedBuilding, simTick} from './store';
 
 function Bar(props: {label: string; value: number}): JSX.Element {
   const percent = (): number => Math.round(props.value * 100);
@@ -105,7 +107,14 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           </>
         }
       >
-        <Show when={isSite() || def().workers > 0 || status().tone !== 'good'}>
+        {/* A paddy's field says more than "Working" would. */}
+        <Show
+          when={
+            isSite() ||
+            status().tone !== 'good' ||
+            (def().workers > 0 && fieldLine(b(), simTick()) === null)
+          }
+        >
           <div class={`status ${status().tone}`}>
             <Show
               when={status().good}
@@ -130,6 +139,8 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             </Show>
           </section>
         </Show>
+
+        <FieldStatus building={b()} />
 
         <Show when={worker()}>
           {w => (
