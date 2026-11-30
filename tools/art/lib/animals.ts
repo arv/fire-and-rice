@@ -58,7 +58,7 @@ export interface Animal {
   /** In the model's own units, a few to a metre. */
   model: THREE.Object3D;
   /** Hold one moment of one clip. */
-  pose(moment: Moment): void;
+  pose: (moment: Moment) => void;
 }
 
 export async function loadAnimal(name: AnimalName): Promise<Animal> {
