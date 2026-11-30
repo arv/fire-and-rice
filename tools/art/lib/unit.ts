@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type {BoneName, Item, Pose, UnitRecipe} from '../recipes/unitTypes.ts';
 import type {ArtLibrary} from './artLibrary.ts';
 import {buildBlock, buildFlag} from './assemble.ts';
+import {buildFish} from './fish.ts';
 import {buildHorse, SADDLE_HEIGHT} from './horse.ts';
 import {surfaceMaterial} from './surfaces.ts';
 
@@ -67,12 +68,14 @@ async function give(
 ): Promise<void> {
   const object = item.piece
     ? await library.piece(item.piece)
-    : buildBlock({
-        block: item.block!,
-        surface: item.surface!,
-        at: [0, 0, 0],
-        size: item.size!,
-      });
+    : item.fish
+      ? buildFish(item.fish)
+      : buildBlock({
+          block: item.block!,
+          surface: item.surface!,
+          at: [0, 0, 0],
+          size: item.size!,
+        });
   if (item.piece && item.surface) {
     const material = surfaceMaterial(item.surface);
     object.traverse(child => {

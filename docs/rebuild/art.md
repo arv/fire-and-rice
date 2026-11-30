@@ -156,8 +156,7 @@ In all: 50 pieces, 5.4 MB of GLB and eight textures, 13.2 MB as PNG.
 
 **Pivots.** Pack pieces do not share one: the market counter's is at a corner,
 its produce is modelled already at counter height on that same pivot, and
-`SM_Prop_Food_Fish_01` is a skewer that stands in the ground
-(`SM_Prop_Food_Fish_02`, the split fish, is the one to hang). Check a new
+`SM_Prop_Food_Fish_01` is a skewer that stands in the ground. Check a new
 piece in `?view=pieces` before placing it.
 
 ## Missing from the pack
@@ -169,6 +168,7 @@ piece in `?view=pieces` before placing it.
 | Charcoal kiln | code-built dome and chimney (`SM_Prop_Furnace_01` is there for the tatara later) |
 | Fishing net | the fisher holds a fish; the fishery has a rack |
 | Priest's cap | a code-built drum |
+| A fish that reads as one | `lib/fish.ts` (the pack's two are a skewer and a split dried fish) |
 | Solid timber palisade | code-built stakes (the pack's bamboo fence reads as a ranch fence) |
 | Paddy water and banks, quarry blocks, stall awnings, team banners | code-built blocks |
 | Water, glass and other Unreal-only materials | flat colours |
@@ -238,7 +238,7 @@ merged by material.
 | Charcoal kiln | 2,278 | 17 | 6 |
 | Quarry | 5,524 | 18 | 5 |
 | Rice paddy | 1,990 | 83 | 6 |
-| Fishery | 3,322 | 36 | 9 |
+| Fishery | 3,530 | 42 | 11 |
 | Market | 20,616 | 52 | 8 |
 | Shrine | 6,422 | 9 | 5 |
 | Watchtower | 3,300 | 25 | 5 |

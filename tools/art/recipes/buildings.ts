@@ -217,16 +217,19 @@ const fishery: BuildingRecipe = {
     post(0.55, -0.2, 1.8, 0, 0.3),
     post(1.97, -0.2, 1.8, 0, 0.3),
     block('box', 'wood', [1.26, 1.7, -0.2], [1.65, 0.12, 0.12]),
-    // Split fish, hung by their tails: tipped up on end, so the tail's
-    // tip reaches into the beam.
-    ...[0.83, 1.12, 1.41, 1.7].map((x, i) => ({
-      piece: 'SM_Prop_Food_Fish_02',
-      at: [x, 1.2, -0.2] as const,
-      turn: i % 2 ? 192 : 170,
-      tilt: [-90, 0] as const,
-      scale: 1.4,
-    })),
+    // Hung by short cords, so each forked tail shows under the beam.
+    ...[0.86, 1.17, 1.48, 1.79].flatMap((x, i): Part[] => [
+      block('box', 'straw', [x, 1.58, -0.14], [0.025, 0.14, 0.025]),
+      {
+        fish: i % 2 ? 0.74 : 0.84,
+        at: [x, 1.62, -0.14],
+        turn: i % 2 ? 8 : -8,
+      },
+    ]),
     piece('SM_Prop_Basket_02', [0.5, 0, 0.15], 0, 1.2),
+    // The rest of the catch, laid on its side in the tray.
+    {fish: 0.52, at: [0.26, 0.17, 0.05], turn: 100, tilt: [-90, 0]},
+    {fish: 0.48, at: [0.74, 0.2, 0.26], turn: -75, tilt: [-90, 0]},
     piece('SM_Prop_Barrel_02', [1.6, 0, -1.4], 0, 0.8),
   ],
 };

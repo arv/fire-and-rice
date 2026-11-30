@@ -78,7 +78,20 @@ export interface FlagPart {
   height: number;
 }
 
-export type Part = PiecePart | RoofPart | BlockPart | FlagPart;
+/**
+ * A fish, built by code. `at` is the top of its tail; it hangs head down
+ * with its side to the south. `tilt` lays it down.
+ */
+export interface FishPart {
+  /** Nose to tail. */
+  fish: number;
+  at: Vec3;
+  turn?: number;
+  /** Degrees about its own x and z axes, after the turn. */
+  tilt?: readonly [number, number];
+}
+
+export type Part = PiecePart | RoofPart | BlockPart | FlagPart | FishPart;
 
 export interface BuildingRecipe {
   key: string;

@@ -9,6 +9,7 @@ import type {
   RoofKind,
 } from '../recipes/types.ts';
 import type {ArtLibrary} from './artLibrary.ts';
+import {buildFish} from './fish.ts';
 import {paintOver} from './paintOver.ts';
 import {buildRoof} from './roof.ts';
 import {surfaceMaterial} from './surfaces.ts';
@@ -116,6 +117,17 @@ async function build(
   }
   if ('block' in part) return buildBlock(part, options.painted);
   if ('flag' in part) return buildFlag(part, options.team);
+  if ('fish' in part) {
+    const fish = buildFish(part.fish);
+    fish.position.set(...part.at);
+    fish.rotation.order = 'YXZ';
+    fish.rotation.set(
+      (part.tilt?.[0] ?? 0) * RADIANS,
+      (part.turn ?? 0) * RADIANS,
+      (part.tilt?.[1] ?? 0) * RADIANS,
+    );
+    return fish;
+  }
   const covered = {...part, roof: options.roof ?? part.roof};
   const roof = covered.swept
     ? buildSweptRoof(covered)

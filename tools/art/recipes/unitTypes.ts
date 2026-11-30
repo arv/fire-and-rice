@@ -24,7 +24,9 @@ export type BoneName =
 export type Pose = Partial<Record<BoneName, Vec3>>;
 
 export interface Item {
-  /** A piece of the pack, or one of the code-built blocks with its size. */
+  /** A piece of the pack, a code-built block with its size, or a fish of
+   * this length held by the tail. */
+  fish?: number;
   piece?: string;
   block?: 'box' | 'drum' | 'dome' | 'point';
   size?: Vec3;
