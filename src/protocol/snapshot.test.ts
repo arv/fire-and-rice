@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {createWorld} from '../sim/create.ts';
 import {BASE_POPULATION_CAP, START_STOCK} from '../sim/defs/economy.ts';
+import {unitDef} from '../sim/defs/units.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
@@ -31,7 +32,7 @@ describe('unit rows from a world', () => {
     const u = spawnUnit(world, UnitTypeId.samurai, 0, 30, 30);
     u.hp = 0.1;
     expect(unitRow(u).hpPct).toBe(1);
-    expect(unitRow(u).maxHp).toBe(300);
+    expect(unitRow(u).maxHp).toBe(unitDef(UnitTypeId.samurai).hp);
     killUnit(world, u);
     expect(unitRow(u).hpPct).toBe(0);
   });
