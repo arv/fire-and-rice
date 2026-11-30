@@ -11,6 +11,7 @@ import {PLACEMENT_WORDS, sizeLetter, siteWords} from './buildLock';
 import {BuildMenu} from './BuildMenu';
 import type {HudHooks} from './hooks';
 import {Glyph} from './icons';
+import {Minimap} from './Minimap';
 import {
   debugLines,
   groupChips,
@@ -157,6 +158,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
       <div class="side">
         <BuildingPanel hooks={props.hooks} />
         <UnitPanel hooks={props.hooks} />
+        <Minimap source={props.hooks.minimap} />
       </div>
       <div class="bottom">
         <Show when={props.hooks.onCommand}>

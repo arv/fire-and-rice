@@ -6,6 +6,8 @@
  * Delete it once the real figures flow.
  */
 import type {BuildingSnap} from '../protocol/messages';
+import {readRow, type SabReader} from '../protocol/sabLayout';
+import type {ViewFog, ViewWorld} from '../render/viewApi';
 import type {SimCommand} from '../sim/commands';
 import {buildingDef} from '../sim/defs/buildings';
 import {goodEntries} from '../sim/defs/goods';
@@ -24,6 +26,8 @@ import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import type {BuildingTypeId, Owner} from '../sim/ids/types';
+import {SeatVision} from '../sim/visibility';
+import type {World} from '../sim/world';
 
 const VILLAGE: readonly BuildingTypeId[] = [
   B.woodcutter,
@@ -139,5 +143,37 @@ export function dressBuilding(b: BuildingSnap, tick: number): BuildingSnap {
         ? Math.floor((((tick + b.id * 97) % cycle) / cycle) * 40) / 40
         : 0,
     productivity01: [0.92, 0.35, 0.58, 0.81][mood]!,
+  };
+}
+
+/**
+ * Stand-in fog for the minimap while the placeholder view draws none: the
+ * sim's own sight rule, asked about what the mirror and the units hold.
+ */
+export function fakeFog(
+  world: ViewWorld,
+  units: SabReader,
+  viewer: Owner,
+): () => ViewFog {
+  const vision = new SeatVision(world.map.size);
+  let revision = 0;
+  let seq = -1;
+  return () => {
+    const {latest} = units;
+    if (latest.publishSeq !== seq) {
+      seq = latest.publishSeq;
+      const people = new Map(
+        Array.from({length: latest.count}, (_, i) => {
+          const row = readRow(latest, i);
+          return [row.id, {...row, deadTick: row.hpPct > 0 ? -1 : 0}];
+        }),
+      );
+      const buildings = new Map(
+        [...world.buildings].map(([id, b]) => [id, {...b, dead: false}]),
+      );
+      vision.recompute({units: people, buildings} as unknown as World, viewer);
+      revision++;
+    }
+    return {visible: vision.visible, explored: vision.explored, revision};
   };
 }

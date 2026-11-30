@@ -39,7 +39,7 @@ import {WorldMirror} from './mirror';
 import type {ReplayData} from './replay';
 import {saveReplayFile} from './replayStore';
 import {goto} from './router';
-import {envelopeSave, unpackExplored} from './saveEnvelope';
+import {envelopeSave, packExplored, unpackExplored} from './saveEnvelope';
 import {saveGameNow} from './saveStore';
 import type {Screen} from './screen';
 import {holdServiceWorkerUpdates} from './serviceWorker';
@@ -131,6 +131,8 @@ export async function runMatch(
       );
     }
 
+    const standInFog = fake?.fakeFog(mirror, init.reader, config.myPlayerId);
+
     let resumeSpeed = 1;
     const changeSpeed = (next: number): void => {
       if (next > 0) resumeSpeed = next;
@@ -190,7 +192,9 @@ export async function runMatch(
                     saveGameNow(
                       envelopeSave(
                         world,
-                        explored ?? new Uint8Array(tileCount(init.map.size)),
+                        view.fog()?.explored ??
+                          explored ??
+                          new Uint8Array(tileCount(init.map.size)),
                         {opponents: opponents()},
                       ),
                     ),
@@ -204,7 +208,9 @@ export async function runMatch(
           ? {}
           : {
               onSaveReplay: () => {
-                void host.requestReplay().then(async data => {
+                // A replay that starts from a save starts with its fog.
+                const seed = explored ? packExplored(explored) : undefined;
+                void host.requestReplay(seed).then(async data => {
                   const name = data
                     ? await saveReplayFile(stampName(new Date()), data)
                     : null;
@@ -217,6 +223,14 @@ export async function runMatch(
         ...(replay ? {} : {onCommand: command => host.sendCommands([command])}),
         onGroup: digit => controls.recall(digit),
         onMenu: () => goto('/', {force: true}),
+        minimap: {
+          world: mirror,
+          viewer: config.myPlayerId,
+          units: init.reader,
+          fog: () => view.fog() ?? standInFog?.() ?? null,
+          viewCorners: () => view.viewCorners(),
+          focusOn: (x, y) => view.focusOn(x, y),
+        },
       }),
     );
 
