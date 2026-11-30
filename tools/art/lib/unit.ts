@@ -210,9 +210,67 @@ function holdPoint(
 }
 
 /**
- * Rolls the forearm until the thumb or the palm is on top, then swings it
- * from the elbow so that the hand holds the same spot as before. Things are
- * placed before this, so they stay exactly where their recipe puts them.
+ * Where recipes put what a fist holds: against the middle of the pack's flat
+ * palm, this far from the wrist along the hand and out of the palm.
+ */
+const HANDLE = {along: 0.055, out: 0.012};
+
+/**
+ * Bends the elbow and swings the arm until what `point` finds on the hand is
+ * at `spot`. The elbow stays out on the side it was.
+ */
+function reach(
+  body: THREE.Object3D,
+  side: Side,
+  point: () => THREE.Vector3,
+  spot: THREE.Vector3,
+): void {
+  const upper = bone(body, `upperarm_${side}`);
+  const fore = bone(body, `lowerarm_${side}`);
+  const swing = (
+    joint: THREE.Object3D,
+    from: THREE.Vector3,
+    to: THREE.Vector3,
+  ): void =>
+    turn(
+      joint,
+      new THREE.Quaternion().setFromUnitVectors(
+        from.normalize(),
+        to.normalize(),
+      ),
+    );
+  // The hand turns a little with the arm, so the aim is taken again.
+  for (let pass = 0; pass < 4; pass++) {
+    const shoulder = jointAt(body, side, 'upperarm');
+    const elbow = jointAt(body, side, 'lowerarm');
+    const wrist = jointAt(body, side, 'hand');
+    const goal = wrist.clone().add(spot).sub(point());
+    const a = elbow.distanceTo(shoulder);
+    const b = wrist.distanceTo(elbow);
+    const line = goal.clone().sub(shoulder);
+    const d = Math.min(line.length(), (a + b) * 0.999);
+    line.normalize();
+    const bend = elbow.clone().sub(shoulder);
+    bend.addScaledVector(line, -bend.dot(line)).normalize();
+    const cos = (a * a + d * d - b * b) / (2 * a * d);
+    const turned = line
+      .clone()
+      .multiplyScalar(cos)
+      .addScaledVector(bend, Math.sqrt(Math.max(0, 1 - cos * cos)));
+    swing(upper, elbow.sub(shoulder), turned);
+    swing(
+      fore,
+      jointAt(body, side, 'hand').sub(jointAt(body, side, 'lowerarm')),
+      goal.sub(jointAt(body, side, 'lowerarm')),
+    );
+  }
+}
+
+/**
+ * Rolls the forearm until the thumb or the palm is on top, then moves the arm
+ * so that the closed hand is round the place its recipe put the handle, and a
+ * cupped one under the same spot as before. Things are placed before this, so
+ * they stay exactly where their recipe puts them.
  */
 function turnWrist(
   body: THREE.Object3D,
@@ -223,11 +281,18 @@ function turnWrist(
   body.updateWorldMatrix(true, true);
   const forearm = bone(body, `lowerarm_${side}`);
   const elbow = jointAt(body, side, 'lowerarm');
-  const held = holdPoint(body, side, shape);
-  const axis = jointAt(body, side, 'hand').sub(elbow).normalize();
+  const wrist = jointAt(body, side, 'hand');
+  const axes = handAxes(body, side);
+  const spot =
+    shape === CUPPED
+      ? holdPoint(body, side, shape)
+      : wrist
+          .clone()
+          .addScaledVector(axes.along, HANDLE.along)
+          .addScaledVector(axes.out, HANDLE.out);
+  const axis = wrist.sub(elbow).normalize();
   const flat = (v: THREE.Vector3): THREE.Vector3 =>
     v.addScaledVector(axis, -v.dot(axis)).normalize();
-  const axes = handAxes(body, side);
   const from = flat(way === 'thumbUp' ? axes.across : axes.out);
   const to = flat(new THREE.Vector3(0, 1, 0));
   const angle = Math.atan2(
@@ -238,11 +303,7 @@ function turnWrist(
   const half = new THREE.Quaternion().setFromAxisAngle(axis, angle / 2);
   turn(forearm, half);
   turn(bone(body, `hand_${side}`), half);
-  const now = holdPoint(body, side, shape).sub(elbow).normalize();
-  turn(
-    forearm,
-    new THREE.Quaternion().setFromUnitVectors(now, held.sub(elbow).normalize()),
-  );
+  reach(body, side, () => holdPoint(body, side, shape), spot);
 }
 
 /** Closes each hand as far as what it holds calls for. */

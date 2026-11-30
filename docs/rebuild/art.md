@@ -198,8 +198,10 @@ Things the export lost, and what `artLibrary.ts` does about them:
 
 The characters have none. Poses are static: `applyPose` turns each limb to
 point where the recipe says. A hand with something on it then closes into a
-`fist`, its thumb on top. The wrist turns after everything is placed, and the
-forearm swings so the hand holds the same spot, so no recipe's offsets move.
+`fist`, its thumb on top. The wrist turns after everything is placed, so no
+recipe's things move: the elbow bends to bring the closed hand round the
+handle. Put a handle about 5.5 cm along the flat hand from the wrist and
+1 cm out from the palm (`HANDLE` in `lib/unit.ts`).
 A recipe's `hands` can ask instead for `bar` (closed, wrist as posed: the
 carrier's yoke, poses made to fit), `clasp` or `under` (cupped beside or below
 a load) or `open`, also for a hand on something that hangs from another bone.
