@@ -18,6 +18,7 @@ import {
   FLATTEN_TICKS_PER_TILE,
   LEVEL_WITHIN,
 } from '../defs/logistics.ts';
+import {worksThisTick} from '../defs/seasons.ts';
 import {
   footprintCentre,
   footprintOf,
@@ -271,6 +272,7 @@ function complete(world: World, b: Building): void {
 function level(world: World, b: Building): boolean {
   const {tiles, to} = unevenness(world, b);
   if (tiles.length === 0) return true;
+  if (!worksThisTick(world.tick)) return false;
   const done = getSlice(world, levellingSlice);
   const ticks = (done.get(b.id) ?? 0) + 1;
   if (ticks < tiles.length * FLATTEN_TICKS_PER_TILE) {
@@ -287,6 +289,7 @@ function level(world: World, b: Building): boolean {
 
 /** Put one tick of building into a site whose materials are all in. */
 function raise(world: World, b: Building): void {
+  if (!worksThisTick(world.tick)) return;
   b.buildTicks++;
   if (b.buildTicks >= b.buildTotal) complete(world, b);
 }
