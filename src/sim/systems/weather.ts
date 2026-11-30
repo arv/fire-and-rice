@@ -28,8 +28,20 @@ import {defineSlice, getSlice, type System} from './system.ts';
 export interface Weather {
   /** A rain day: musket volleys mostly miss (task 2D). */
   rain: boolean;
-  /** The typhoon announced or raging, or null. It arrives at `atTick`. */
-  typhoon: {x: number; y: number; radius: number; atTick: number} | null;
+  /** The typhoon announced or raging, or null. */
+  typhoon: Typhoon | null;
+}
+
+export interface Typhoon {
+  /** The tile at its middle. */
+  x: number;
+  y: number;
+  radius: number;
+  /** When it arrives. */
+  atTick: number;
+  /** It has arrived. (Said outright, so that its arrival is news to a
+   * screen even where nothing else changes.) */
+  raging: boolean;
 }
 
 const TYPHOON = record({
@@ -80,7 +92,9 @@ export function weatherOf(world: World): Weather {
   const announced = next && world.tick >= next.atTick - TYPHOON_WARNING_TICKS;
   return {
     rain,
-    typhoon: announced ? {...next, radius: TYPHOON_RADIUS} : null,
+    typhoon: announced
+      ? {...next, radius: TYPHOON_RADIUS, raging: world.tick >= next.atTick}
+      : null,
   };
 }
 
