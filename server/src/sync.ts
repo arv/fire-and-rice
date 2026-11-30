@@ -198,8 +198,9 @@ function redactPlayers(players: PlayerSnap[], seatId: number): PlayerSnap[] {
   );
 }
 
-/** A rival's building as a seat may see it: the walls, and the goods stacked
- * outside. What is behind the walls stays there. */
+/** A rival's building as a seat may see it: the walls, the goods stacked
+ * outside and, for a paddy, what stands in the field. What is behind the
+ * walls stays there. */
 function redactBuilding(b: BuildingSnap): BuildingSnap {
   return {
     ...b,
@@ -215,6 +216,7 @@ function redactBuilding(b: BuildingSnap): BuildingSnap {
     missing: 0,
     staffed: false,
     garrison: 0,
+    spoilTick: -1,
   };
 }
 

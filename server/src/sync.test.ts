@@ -358,6 +358,7 @@ describe('a seat knows only what it has seen', () => {
     const keep = rivalKeep(room, seat);
     keep.status = BuildingStatus.noInput;
     keep.paused = true;
+    keep.spoilTick = 900;
     const guard = spawnUnit(
       room.world!,
       UnitTypeId.ashigaru,
@@ -382,6 +383,7 @@ describe('a seat knows only what it has seen', () => {
       garrison: 0,
       status: BuildingStatus.ok,
       paused: false,
+      spoilTick: -1,
     });
   });
 

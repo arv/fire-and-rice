@@ -217,6 +217,7 @@ function stress(room: Room): void {
         unitIds,
         x: at.x + 10 + orders.int(QUARTER - 20),
         y: at.y + 10 + orders.int(QUARTER - 20),
+        queue: false,
       },
     ]);
   }
