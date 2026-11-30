@@ -37,7 +37,9 @@ export const GATHER_RADIUS = 5;
 export const MIN_CARRIERS = 2;
 /** A builder with no site keeps the hammer this long before returning it. */
 export const BUILDER_LINGER_TICKS = seconds(20);
-/** Levelling one uneven footprint tile. */
+/** A footprint tile this close to the footprint's mean height is level;
+ * levelling one that is not takes this long. */
+export const LEVEL_WITHIN = 0.02;
 export const FLATTEN_TICKS_PER_TILE = seconds(4);
 
 /** Which distribution priority a building's inputs compete as. A site

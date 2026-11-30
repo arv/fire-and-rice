@@ -17,6 +17,7 @@ import {goodEntries, addGoods, NO_GOOD, totalGoods} from '../defs/goods.ts';
 import {
   BUILDER_LINGER_TICKS,
   FLATTEN_TICKS_PER_TILE,
+  LEVEL_WITHIN,
 } from '../defs/logistics.ts';
 import {
   footprintCentre,
@@ -69,9 +70,6 @@ const spareSlice = defineSlice(
   () => new Map<number, number>(),
 );
 
-/** Heights closer than this are level. */
-const LEVEL = 0.01;
-
 /** The footprint tiles that must be levelled, and the height to bring them
  * to (their average). */
 function unevenness(world: World, b: Building): {tiles: number[]; to: number} {
@@ -83,7 +81,10 @@ function unevenness(world: World, b: Building): {tiles: number[]; to: number} {
   let sum = 0;
   for (const i of tiles) sum += map.height[i]!;
   const to = Math.fround(sum / tiles.length);
-  return {tiles: tiles.filter(i => Math.abs(map.height[i]! - to) > LEVEL), to};
+  return {
+    tiles: tiles.filter(i => Math.abs(map.height[i]! - to) > LEVEL_WITHIN),
+    to,
+  };
 }
 
 /** The materials a building costs in all. */
