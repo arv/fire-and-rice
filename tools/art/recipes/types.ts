@@ -20,6 +20,9 @@ export interface PiecePart {
   scale?: number | Vec3;
   /** Cover the piece in a plain surface in place of its own materials. */
   surface?: Surface;
+  /** Cover the tiled roof of a ready-made structure in this instead, to
+   * suit a lower tier. */
+  roofing?: RoofKind;
 }
 
 /** Tier I is thatch, II wooden shingles, III ceramic tile. */

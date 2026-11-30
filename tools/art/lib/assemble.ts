@@ -11,7 +11,7 @@ import type {
 import type {ArtLibrary} from './artLibrary.ts';
 import {buildFish} from './fish.ts';
 import {paintOver} from './paintOver.ts';
-import {buildRoof} from './roof.ts';
+import {buildRoof, recover} from './roof.ts';
 import {surfaceMaterial} from './surfaces.ts';
 import {buildSweptRoof} from './sweptRoof.ts';
 
@@ -38,6 +38,7 @@ const blocks = {
 async function piece(
   library: ArtLibrary,
   part: PiecePart,
+  roof?: RoofKind,
 ): Promise<THREE.Object3D> {
   const object = await library.piece(part.piece);
   if (part.surface) {
@@ -56,6 +57,9 @@ async function piece(
   const scale = part.scale ?? 1;
   if (typeof scale === 'number') holder.scale.setScalar(scale);
   else holder.scale.set(...scale);
+  // A preview of another tier covers a ready-made roof too.
+  const covering = part.roofing && (roof ?? part.roofing);
+  if (covering && covering !== 'tile') recover(library, holder, covering);
   return holder;
 }
 
@@ -111,7 +115,7 @@ async function build(
   options: BuildOptions,
 ): Promise<THREE.Object3D> {
   if ('piece' in part) {
-    const object = await piece(library, part);
+    const object = await piece(library, part, options.roof);
     if (options.painted && !part.surface) paintOver(object);
     return object;
   }

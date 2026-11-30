@@ -4,7 +4,7 @@
  * ridge; shingle and tile are thin and straight.
  */
 import * as THREE from 'three';
-import type {RoofPart} from '../recipes/types.ts';
+import type {RoofKind, RoofPart} from '../recipes/types.ts';
 import type {ArtLibrary} from './artLibrary.ts';
 import {gableMaterial, roofMaterial, surfaceMaterial} from './surfaces.ts';
 
@@ -261,6 +261,54 @@ function mesh(
   result.castShadow = true;
   result.receiveShadow = true;
   return result;
+}
+
+/**
+ * Re-covers the tiled roof of a ready-made structure in one of our drawn
+ * coverings. Its own UVs wander over the tile atlas, and its tiles are
+ * modelled one by one, so each of the roof's four slopes is covered as one
+ * sheet seen from above, courses level, to the same scale as our roofs. The
+ * piece must already stand where it will, at its final size.
+ */
+export function recover(
+  library: ArtLibrary,
+  object: THREE.Object3D,
+  kind: Exclude<RoofKind, 'tile'>,
+): void {
+  const tiles = library.material('MI_Roof_01');
+  const covering = roofMaterial(library, kind);
+  object.updateWorldMatrix(true, true);
+  object.traverse(child => {
+    if (!(child instanceof THREE.Mesh) || child.material !== tiles) return;
+    // A copy: other buildings share the piece's geometry.
+    const shared = child.geometry as THREE.BufferGeometry;
+    const geometry = shared.index ? shared.toNonIndexed() : shared.clone();
+    const position = geometry.getAttribute('position');
+    const uvs = new Float32Array(position.count * 2);
+    const roof = new THREE.Box3().setFromObject(child, true);
+    const middle = roof.getCenter(new THREE.Vector3());
+    const half = roof.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+    const corners = [0, 1, 2].map(() => new THREE.Vector3());
+    for (let i = 0; i + 2 < position.count; i += 3) {
+      for (const [k, corner] of corners.entries()) {
+        corner
+          .fromBufferAttribute(position, i + k)
+          .applyMatrix4(child.matrixWorld);
+      }
+      const x = corners.reduce((sum, c) => sum + c.x, 0) / 3 - middle.x;
+      const z = corners.reduce((sum, c) => sum + c.z, 0) / 3 - middle.z;
+      // Whether the face lies on the east or west slope.
+      const side = Math.abs(x) / half.x > Math.abs(z) / half.z;
+      for (const [k, corner] of corners.entries()) {
+        const [u, v] = side ? [corner.z, corner.x] : [corner.x, corner.z];
+        uvs[(i + k) * 2] = u / TEXTURE_METRES;
+        uvs[(i + k) * 2 + 1] = v / TEXTURE_METRES;
+      }
+    }
+    geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+    child.geometry = geometry;
+    child.material = covering;
+  });
 }
 
 export function buildRoof(library: ArtLibrary, part: RoofPart): THREE.Group {

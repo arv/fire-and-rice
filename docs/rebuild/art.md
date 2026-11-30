@@ -68,7 +68,9 @@ dark box behind it so it does not show the grass beyond.
 plain tiles of the pack's `MI_Roof_01` texture on our roof shape (the rest of
 that image is planks and trim); thatch and shingle textures are
 drawn by code on a canvas. Changing that one word changes a building's tier.
-The shrine uses the pack's ready-made shrine, which is tiled at every tier.
+The shrine uses the pack's ready-made shrine, which is tiled at every tier. A
+piece with `roofing` has its tiled roof covered in ours instead: the temple's
+bell tower is shingled this way.
 
 ## The look: Synty's own, for now
 
