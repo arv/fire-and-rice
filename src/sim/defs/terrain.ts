@@ -5,7 +5,7 @@
 import * as NodeIdNs from '../ids/nodeIdEnum.ts';
 import * as TerrainIdNs from '../ids/terrainIdEnum.ts';
 import type {NodeId, TerrainId} from '../ids/types.ts';
-import {seconds} from './time.ts';
+import {minutes, seconds} from './time.ts';
 
 export interface TerrainDef {
   id: TerrainId;
@@ -74,7 +74,8 @@ function node(
 export const NODE_DEFS: readonly NodeDef[] = [
   node(NodeIdNs.none, 'none', 'Nothing', false, 0),
   node(NodeIdNs.tree, 'tree', 'Mature tree', true, 1),
-  node(NodeIdNs.sapling, 'sapling', 'Sapling', false, 1),
+  // A sapling holds no loads: its nodeAmt counts its growth instead.
+  node(NodeIdNs.sapling, 'sapling', 'Sapling', false, 0),
   node(NodeIdNs.rock, 'rock', 'Rock', true, 40),
   node(NodeIdNs.sulfurVent, 'sulfurVent', 'Sulfur vent', false, 40),
   node(NodeIdNs.ironSand, 'ironSand', 'Iron sand', false, 60),
@@ -86,6 +87,60 @@ export const NODE_IDS: readonly NodeId[] = NODE_DEFS.map(d => d.id);
 export function nodeDef(id: number): NodeDef {
   return NODE_DEFS[id]!;
 }
+
+/** The grounds each node may lie on. */
+const NODE_GROUND: Readonly<Record<number, readonly TerrainId[]>> = {
+  [NodeIdNs.tree]: [TerrainIdNs.forest, TerrainIdNs.flat, TerrainIdNs.hillside],
+  [NodeIdNs.sapling]: [
+    TerrainIdNs.forest,
+    TerrainIdNs.flat,
+    TerrainIdNs.hillside,
+  ],
+  [NodeIdNs.rock]: [
+    TerrainIdNs.flat,
+    TerrainIdNs.hillside,
+    TerrainIdNs.mountain,
+  ],
+  [NodeIdNs.sulfurVent]: [
+    TerrainIdNs.flat,
+    TerrainIdNs.hillside,
+    TerrainIdNs.mountain,
+  ],
+  // River banks and some mountains.
+  [NodeIdNs.ironSand]: [
+    TerrainIdNs.flat,
+    TerrainIdNs.wetFlat,
+    TerrainIdNs.mountain,
+  ],
+  [NodeIdNs.fish]: [TerrainIdNs.water],
+};
+
+/** Whether `node` may lie on `terrain`. "Nothing" fits anywhere. */
+export function nodeFits(node: number, terrain: number): boolean {
+  return (
+    node === NodeIdNs.none ||
+    (NODE_GROUND[node]?.includes(terrain as TerrainId) ?? false)
+  );
+}
+
+/** A planted tree matures in this long (hand-off section 6). Growth is
+ * counted in GROWTH_STEPS steps, which must fit a byte of `nodeAmt`. */
+export const TREE_GROW_TICKS = minutes(6);
+export const GROWTH_STEPS = 180;
+export const GROWTH_STEP_TICKS = TREE_GROW_TICKS / GROWTH_STEPS;
+
+/**
+ * The heights the generator and the editor's brushes build with, in world
+ * units (all guesses). A footprint may span only MAX_SPREAD of them.
+ */
+export const LAND_HEIGHT = 0.1;
+export const MIN_LAND_HEIGHT = 0;
+export const MAX_HEIGHT = 4;
+export const MOUNTAIN_HEIGHT = 1.8;
+/** Water's surface is WATER_LEVEL (map.ts); beds lie between these. */
+export const WATER_BED_HEIGHT = -0.7;
+export const WATER_BED_MIN = -1.6;
+export const WATER_BED_MAX = -0.4;
 
 /** The largest height difference a footprint may span, by its side: larger
  * buildings need flatter ground (guess). */

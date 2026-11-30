@@ -1,9 +1,10 @@
 import {describe, expect, it} from 'vitest';
 import {tileIdx, tileX, tileY} from '../shared/grid.ts';
+import {LAND_HEIGHT, MAX_HEIGHT, nodeDef} from '../sim/defs/terrain.ts';
 import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {WATER_LEVEL, inPlayArea} from '../sim/map.ts';
-import {HEIGHT_STEP, NODE_AMOUNTS, applyBrush, applyStroke} from './brush.ts';
+import {HEIGHT_STEP, applyBrush, applyStroke} from './brush.ts';
 import {createBlankMap} from './editorMap.ts';
 
 /** Rotate a full tile array a quarter turn about the center (fold-4 map). */
@@ -181,7 +182,7 @@ describe('resource brush', () => {
     expect(onGrass.length).toBeGreaterThan(0);
     for (const i of onGrass) {
       expect(state.map.node[i]).toBe(Node.sulfurVent);
-      expect(state.map.nodeAmt[i]).toBe(NODE_AMOUNTS[Node.sulfurVent]);
+      expect(state.map.nodeAmt[i]).toBe(nodeDef(Node.sulfurVent).amount);
       expect(state.map.blocked[i]).toBe(0); // deposits are walkable rocky ground
     }
     const onWater = applyBrush(state, {kind: 'node', node: Node.tree}, 72, 72, {
@@ -210,6 +211,29 @@ describe('resource brush', () => {
         inPlayArea(state.map, tileX(i, size), tileY(i, size)) ? 0 : 1,
       );
     }
+  });
+});
+
+describe('sea and fresh water', () => {
+  it('are told apart, and repainting turns one into the other', () => {
+    const state = createBlankMap({size: 64, players: 1});
+    const i = tileIdx(52, 52, state.map.size);
+    const brush = {radius: 2, folds: 1};
+    const water = {kind: 'terrain', terrain: Terrain.water} as const;
+    applyBrush(state, {...water, sea: true}, 52.5, 52.5, brush);
+    expect(state.map.sea[i]).toBe(1);
+    const dirty = applyBrush(state, water, 52.5, 52.5, brush);
+    expect(dirty).toContain(i);
+    expect(state.map.sea[i]).toBe(0);
+    applyBrush(state, {...water, sea: true}, 52.5, 52.5, brush);
+    applyBrush(
+      state,
+      {kind: 'terrain', terrain: Terrain.flat},
+      52.5,
+      52.5,
+      brush,
+    );
+    expect(state.map.sea[i]).toBe(0);
   });
 });
 
@@ -311,7 +335,7 @@ describe('organic edges and scatter', () => {
       if (state.map.terrain[i] === Terrain.water) {
         expect(state.map.height[i]!).toBeLessThanOrEqual(-0.4);
       } else {
-        expect(state.map.height[i]!).toBeGreaterThanOrEqual(0.05);
+        expect(state.map.height[i]!).toBeGreaterThanOrEqual(0);
       }
     }
     // It actually moved ground both ways.
@@ -319,8 +343,8 @@ describe('organic edges and scatter', () => {
     let down = 0;
     for (let i = 0; i < size * size; i++) {
       if (state.map.terrain[i] !== Terrain.flat) continue;
-      if (state.map.height[i]! > 0.36) up++;
-      if (state.map.height[i]! < 0.34) down++;
+      if (state.map.height[i]! > LAND_HEIGHT + 0.01) up++;
+      if (state.map.height[i]! < LAND_HEIGHT - 0.01) down++;
     }
     expect(up).toBeGreaterThan(0);
     expect(down).toBeGreaterThan(0);
@@ -375,6 +399,6 @@ describe('applyStroke', () => {
     }
     const h = state.map.height[tileIdx(52, 52, state.map.size)]!;
     expect(h).toBeGreaterThan(2); // it really accumulated
-    expect(h).toBeLessThanOrEqual(2.55); // and hit the land ceiling
+    expect(h).toBeLessThanOrEqual(MAX_HEIGHT); // and hit the land ceiling
   });
 });

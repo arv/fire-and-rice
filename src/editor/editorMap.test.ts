@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {gridFor, tileCount, tileIdx} from '../shared/grid.ts';
+import {gridFor, tileCount, tileIdx, MAX_MAP_SIZE} from '../shared/grid.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {inPlayArea} from '../sim/map.ts';
 import {createBlankMap, defaultStarts, validateForPlay} from './editorMap.ts';
@@ -30,7 +30,7 @@ describe('createBlankMap', () => {
   it('clamps the playable side to the even legal range', () => {
     expect(createBlankMap({size: 63, players: 1}).map.play).toBe(64);
     expect(createBlankMap({size: 97, players: 1}).map.play).toBe(96);
-    expect(createBlankMap({size: 999, players: 1}).map.play).toBe(128);
+    expect(createBlankMap({size: 999, players: 1}).map.play).toBe(MAX_MAP_SIZE);
     expect(createBlankMap({size: 64, players: 1}).map.size).toBe(gridFor(64));
   });
 });
@@ -49,8 +49,10 @@ describe('defaultStarts', () => {
         const area = {size: gridFor(play), play};
         const starts = defaultStarts(area, players);
         expect(starts).toHaveLength(players);
+        // Every turn of the first start is some seat's (four seats go
+        // corner, opposite corner, then the other two).
         for (let k = 1; k < players; k++) {
-          expect(starts[k]).toEqual(
+          expect(starts).toContainEqual(
             rotateStart(starts[0]!, area.size, k, players),
           );
         }

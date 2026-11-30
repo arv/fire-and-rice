@@ -1,6 +1,9 @@
 import {tileCount, tileIdx} from '../shared/grid.ts';
+import {Rng} from '../shared/rng.ts';
 import {resolveMapSize} from '../sim/create.ts';
-import {terrainDef} from '../sim/defs/terrain.ts';
+import {LAND_HEIGHT, terrainDef} from '../sim/defs/terrain.ts';
+import {placementProblem} from '../sim/footprint.ts';
+import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import {
   blankMap,
   inPlayArea,
@@ -8,7 +11,7 @@ import {
   type PlayArea,
   type StartSpot,
 } from '../sim/map.ts';
-import {rotateStart} from './symmetry.ts';
+import {generateMap, startLayout} from '../sim/mapGen.ts';
 
 /**
  * The editor's working state: a real GameMap (so every render class and the
@@ -23,9 +26,6 @@ export interface EditorMapState {
   name: string;
 }
 
-/** Height a fresh meadow tile starts at — inside worldgen's gentle band. */
-export const BLANK_LAND_HEIGHT = 0.35;
-
 /**
  * An all-grass flat map ready to paint, starts on the default ring. `size`
  * asks for the PLAYABLE side; the grid carries the canonical scenery
@@ -37,36 +37,41 @@ export function createBlankMap(opts: {
   players: number;
 }): EditorMapState {
   const map = blankMap(resolveMapSize(opts.size));
-  map.height.fill(BLANK_LAND_HEIGHT);
+  map.height.fill(LAND_HEIGHT);
   const players = Math.max(1, Math.min(4, opts.players | 0));
   return {map, players, starts: defaultStarts(map, players), name: 'Untitled'};
 }
 
-/**
- * Default start ring: seat 0 due north of the middle, the rest its exact
- * rotation images (rotations about the grid center, which is the play
- * center — the margin is symmetric). Deliberately NOT startLayout
- * (world.ts): that layout is the worldgen/server contract and its
- * 3-player triangle is mirror- but not rotation-symmetric, which would
- * put kaleidoscope copies of a stroke on ground no seat owns. Solo keeps
- * the classic center start.
- */
+/** A generated map to start editing from. */
+export function createGeneratedMap(opts: {
+  size: number;
+  players: number;
+  seed: number;
+}): EditorMapState {
+  const players = Math.max(1, Math.min(4, opts.players | 0));
+  const generated = generateMap(
+    new Rng(opts.seed | 0),
+    resolveMapSize(opts.size),
+    players,
+  );
+  return {...generated, players, name: 'Untitled'};
+}
+
+/** Where a fresh map's headquarters stand: where the generator would put
+ * them. */
 export function defaultStarts(area: PlayArea, players: number): StartSpot[] {
-  const size = area.size;
-  if (players <= 1) return [{x: size / 2 - 2, y: size / 2 - 2}];
-  const ring = Math.round(area.play * 0.28);
-  const first: StartSpot = {x: size / 2 - 2, y: size / 2 - 2 - ring};
-  const out: StartSpot[] = [first];
-  for (let k = 1; k < players; k++)
-    out.push(rotateStart(first, size, k, players));
-  return out;
+  if (players <= 1) {
+    const mid = area.size / 2;
+    return [{x: mid - 2, y: mid - 2}];
+  }
+  return startLayout(area.play, players);
 }
 
 /** Headquarters footprint side (a start is its 3×3 origin). */
 const START_W = 3;
 
 /**
- * Can a headquarters stand here? The whole 3×3 on buildable ground with a
+ * Can a headquarters stand here? By the game's own placement rules, with a
  * one-tile ring inside the playable area. The editor's start marker and
  * validateForPlay both ask here.
  */
@@ -77,13 +82,15 @@ export function startSpotLegal(map: GameMap, s: StartSpot): boolean {
   ) {
     return false;
   }
-  for (let dy = 0; dy < START_W; dy++) {
-    for (let dx = 0; dx < START_W; dx++) {
-      const i = tileIdx(s.x + dx, s.y + dy, map.size);
-      if (!terrainDef(map.terrain[i]!).buildable) return false;
-    }
-  }
-  return true;
+  return (
+    placementProblem(
+      {map, buildings: []},
+      0,
+      BuildingTypeId.headquarters,
+      s.x,
+      s.y,
+    ) === null
+  );
 }
 
 /** Blocking problems that must be fixed before Play. */
@@ -98,7 +105,7 @@ export function validateForPlay(state: EditorMapState): string[] {
   starts.forEach((s, p) => {
     if (!startSpotLegal(map, s)) {
       problems.push(
-        `player ${p + 1}'s start needs a full 3×3 of open land inside the playable area`,
+        `player ${p + 1}'s start needs a level, empty 3×3 with a free door inside the playable area`,
       );
     }
   });

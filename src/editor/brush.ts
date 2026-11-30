@@ -1,5 +1,17 @@
 import {inBounds, tileIdx} from '../shared/grid.ts';
 import {clamp, hash2} from '../shared/math.ts';
+import {WILD_WOOD_DENSITY} from '../sim/defs/mapGen.ts';
+import {
+  LAND_HEIGHT,
+  MAX_HEIGHT,
+  MIN_LAND_HEIGHT,
+  MOUNTAIN_HEIGHT,
+  nodeDef,
+  nodeFits,
+  WATER_BED_HEIGHT,
+  WATER_BED_MAX,
+  WATER_BED_MIN,
+} from '../sim/defs/terrain.ts';
 import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import type {NodeId, TerrainId} from '../sim/ids/types.ts';
@@ -9,7 +21,8 @@ import {foldBasis, rotatePoint} from './symmetry.ts';
 
 /** What a click paints. The start-move tool lives in the controls, not here. */
 export type Tool =
-  | {kind: 'terrain'; terrain: TerrainId}
+  // `sea` makes painted water salt, where harbours may stand.
+  | {kind: 'terrain'; terrain: TerrainId; sea?: boolean}
   | {kind: 'node'; node: NodeId} // Node.none = eraser
   | {kind: 'height'; dir: 1 | -1}
   | {kind: 'noise'};
@@ -30,38 +43,6 @@ export interface BrushOptions {
   anchor?: {x: number; y: number};
 }
 
-/** What a painted node holds. */
-export const NODE_AMOUNTS: Record<number, number> = {
-  [Node.tree]: 1,
-  [Node.sapling]: 1,
-  [Node.rock]: 40,
-  [Node.sulfurVent]: 40,
-  [Node.ironSand]: 40,
-  [Node.fish]: 20,
-};
-
-/** Which ground a node may stand on: fish in water, the rest on land. Task
- * 1A refines this. */
-export function nodeFits(node: NodeId, terrain: number): boolean {
-  return node === Node.fish
-    ? terrain === Terrain.water
-    : terrain !== Terrain.water;
-}
-
-/**
- * Height bands the brush keeps terrain honest against (worldgen's own, see
- * computeTerrain): water beds run -0.34..-1.5 and must stay below the
- * water plane or the shader discards into a hole; land runs 0.04..2.55 and
- * the vertex painter reads bare rock above ~0.9.
- */
-const WATER_PAINT_DEPTH = -0.75;
-const WATER_BED_MIN = -1.6;
-const WATER_BED_MAX = -0.4;
-const LAND_MIN = 0.05;
-const LAND_MAX = 2.55;
-const GRASS_FLOOR = 0.3;
-const ROCK_FLOOR = 1.1;
-
 /** Default height change per stamp for the raise/lower tool. */
 export const HEIGHT_STEP = 0.18;
 
@@ -79,11 +60,13 @@ export const HEIGHT_STEP = 0.18;
  */
 const FRAY_MIN = 0.78;
 const FRAY_SPAN = 0.4;
-/** Groves and outcrops scatter; seams and vents paint solid. */
+/** Resources scatter inside the disc rather than filling it. */
 const PAINT_DENSITY: Record<number, number> = {
-  [Node.tree]: 0.75,
-  [Node.sapling]: 0.75,
-  [Node.rock]: 0.85,
+  [Node.tree]: WILD_WOOD_DENSITY,
+  [Node.sapling]: WILD_WOOD_DENSITY,
+  [Node.rock]: 0.35,
+  [Node.sulfurVent]: 0.15,
+  [Node.ironSand]: 0.2,
   [Node.fish]: 0.1,
 };
 
@@ -222,6 +205,25 @@ function falloff(t: number): number {
   return inv * inv * (3 - 2 * inv);
 }
 
+/**
+ * The height a freshly painted tile takes: water sinks below its surface,
+ * level ground is levelled (so that it can be built on), mountains rise, and
+ * hills and forests keep the lie of the land.
+ */
+function paintedHeight(terrain: TerrainId, before: number): number {
+  switch (terrain) {
+    case Terrain.water:
+      return Math.min(before, WATER_BED_HEIGHT);
+    case Terrain.flat:
+    case Terrain.wetFlat:
+      return LAND_HEIGHT;
+    case Terrain.mountain:
+      return Math.max(before, MOUNTAIN_HEIGHT / 2);
+    default:
+      return Math.max(before, LAND_HEIGHT);
+  }
+}
+
 /** Apply one tool to one tile; returns whether anything changed.
  * `qx`/`qy` are the tile's stroke-local coords (the roughen field). */
 function applyToTile(
@@ -237,30 +239,26 @@ function applyToTile(
   switch (tool.kind) {
     case 'terrain': {
       const before = map.terrain[i]!;
+      const beforeSea = map.sea[i]!;
       const beforeH = map.height[i]!;
       map.terrain[i] = tool.terrain;
-      const node = map.node[i]! as NodeId;
-      if (node !== Node.none && !nodeFits(node, tool.terrain)) {
+      map.sea[i] = tool.terrain === Terrain.water && tool.sea ? 1 : 0;
+      if (!nodeFits(map.node[i]!, tool.terrain)) {
         map.node[i] = Node.none;
         map.nodeAmt[i] = 0;
       }
-      if (tool.terrain === Terrain.water) {
-        // A water bed sits below the water plane.
-        map.height[i] = Math.min(beforeH, WATER_PAINT_DEPTH);
-      } else if (tool.terrain === Terrain.mountain) {
-        map.height[i] = Math.max(beforeH, ROCK_FLOOR);
-      } else if (beforeH < LAND_MIN) {
-        map.height[i] = GRASS_FLOOR; // lift a former bed out of the water
-      }
-      return before !== tool.terrain || map.height[i] !== beforeH;
+      map.height[i] = paintedHeight(tool.terrain, beforeH);
+      return (
+        before !== tool.terrain ||
+        beforeSea !== map.sea[i] ||
+        map.height[i] !== beforeH
+      );
     }
     case 'node': {
       if (map.node[i] === tool.node) return false;
-      if (tool.node !== Node.none && !nodeFits(tool.node, map.terrain[i]!)) {
-        return false;
-      }
+      if (!nodeFits(tool.node, map.terrain[i]!)) return false;
       map.node[i] = tool.node;
-      map.nodeAmt[i] = NODE_AMOUNTS[tool.node] ?? 0;
+      map.nodeAmt[i] = nodeDef(tool.node).amount;
       return true;
     }
     case 'height':
@@ -277,7 +275,7 @@ function applyToTile(
       const after =
         map.terrain[i] === Terrain.water
           ? clamp(before + step, WATER_BED_MIN, WATER_BED_MAX)
-          : clamp(before + step, LAND_MIN, LAND_MAX);
+          : clamp(before + step, MIN_LAND_HEIGHT, MAX_HEIGHT);
       if (after === before) return false;
       map.height[i] = after;
       return true;
@@ -320,7 +318,7 @@ export function toolApplies(
 ): boolean {
   if (!inBounds(x, y, state.map.size)) return false;
   const i = tileIdx(Math.floor(x), Math.floor(y), state.map.size);
-  if (tool.kind === 'node' && tool.node !== Node.none) {
+  if (tool.kind === 'node') {
     return nodeFits(tool.node, state.map.terrain[i]!);
   }
   return true;

@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {tileIdx, tileX, tileY} from '../shared/grid.ts';
-import {foldBasis, rotateStart, tileImages} from './symmetry.ts';
+import {startLayout} from '../sim/mapGen.ts';
+import {foldBasis, moveStart, rotateStart, tileImages} from './symmetry.ts';
 
 /** The k=1 image of a tile under `folds`, as x/y (assumes it's in bounds). */
 function image(
@@ -151,5 +152,29 @@ describe('foldBasis', () => {
     for (const {cos, sin} of foldBasis(3)) {
       expect(cos * cos + sin * sin).toBeCloseTo(1, 12);
     }
+  });
+});
+
+describe('moveStart', () => {
+  const size = 176;
+  const starts = startLayout(112, 4);
+
+  it('carries the other starts round with the one dragged', () => {
+    const to = {x: starts[0]!.x + 5, y: starts[0]!.y + 2};
+    const moved = moveStart(starts, 0, to, size, 4);
+    expect(moved[0]).toEqual(to);
+    // Seat 1 faces seat 0 across the middle; 2 and 3 sit a quarter turn on.
+    expect(moved[1]).toEqual(rotateStart(to, size, 2, 4));
+    expect(moved[2]).toEqual(rotateStart(to, size, 1, 4));
+    expect(moved[3]).toEqual(rotateStart(to, size, 3, 4));
+  });
+
+  it('moves one alone without matching symmetry', () => {
+    const to = {x: 60, y: 60};
+    const moved = moveStart(starts, 2, to, size, 2);
+    expect(moved[2]).toEqual(to);
+    expect(moved.filter((_, j) => j !== 2)).toEqual(
+      starts.filter((_, j) => j !== 2),
+    );
   });
 });
