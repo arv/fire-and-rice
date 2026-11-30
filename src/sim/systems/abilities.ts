@@ -21,6 +21,7 @@ import {
   VOLLEY_HIT_CHANCE,
   VOLLEY_HIT_CHANCE_RAIN,
   VOLLEY_RANGE,
+  VOLLEY_RELOAD_DRILLED_TICKS,
   VOLLEY_RELOAD_TICKS,
   VOLLEY_SCATTER,
 } from '../defs/combat.ts';
@@ -32,6 +33,7 @@ import {NO_ID} from '../ids/types.ts';
 import type {Owner} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
+import * as Upgrade from '../ids/upgradeIdEnum.ts';
 import {
   findBuilding,
   isDead,
@@ -185,10 +187,21 @@ export function volleyHitChance(world: World): number {
   return weatherOf(world).rain ? VOLLEY_HIT_CHANCE_RAIN : VOLLEY_HIT_CHANCE;
 }
 
-/** Ticks between volleys. The volley drill (task 2C's upgrade) shortens it
- * to VOLLEY_RELOAD_DRILLED_TICKS once a finished upgrade is recorded. */
-export function volleyReload(): number {
-  return VOLLEY_RELOAD_TICKS;
+/** Whether a seat has a castle with the volley drill installed. A seat may
+ * have only one, and it trains all its musketeers. */
+function drilled(world: World, owner: Owner): boolean {
+  for (const b of world.buildings.values()) {
+    if (b.owner !== owner || b.dead) continue;
+    if (b.upgrades.some(u => u === Upgrade.volleyDrill)) return true;
+  }
+  return false;
+}
+
+/** Ticks between a seat's volleys. */
+export function volleyReload(world: World, owner: Owner): number {
+  return drilled(world, owner)
+    ? VOLLEY_RELOAD_DRILLED_TICKS
+    : VOLLEY_RELOAD_TICKS;
 }
 
 /** Fire one shot, spending its powder and starting the reload. */
@@ -199,7 +212,7 @@ export function fireShot(
   at: {x: number; y: number},
 ): boolean {
   unit.ammo--;
-  unit.abilityCooldown = volleyReload();
+  unit.abilityCooldown = volleyReload(world, unit.owner);
   unit.action = Action.fight;
   unit.lookX = at.x;
   unit.lookY = at.y;

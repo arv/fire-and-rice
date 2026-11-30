@@ -5,6 +5,8 @@ import {
   CHARGE_COOLDOWN_TICKS,
   CHARGE_TICKS,
   VOLLEY_DAMAGE,
+  VOLLEY_RELOAD_DRILLED_TICKS,
+  VOLLEY_RELOAD_TICKS,
 } from '../defs/combat.ts';
 import {SEASON_TICKS} from '../defs/seasons.ts';
 import {unitDef} from '../defs/units.ts';
@@ -15,10 +17,12 @@ import * as GoodId from '../ids/goodIdEnum.ts';
 import type {AbilityId, UnitTypeId as Kind} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
+import * as UpgradeId from '../ids/upgradeIdEnum.ts';
 import {blankMap, playMin} from '../map.ts';
 import {bareWorld, run} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
 import {placeBuilding, spawnUnit, type Unit, type World} from '../world.ts';
+import {volleyReload} from './abilities.ts';
 import {getSlice} from './system.ts';
 import {weatherSlice} from './weather.ts';
 
@@ -212,6 +216,23 @@ describe('volley', () => {
     const hits = (1e9 - target.hp) / VOLLEY_DAMAGE;
     expect(hits / fired).toBeGreaterThan(0.2);
     expect(hits / fired).toBeLessThan(0.4);
+  });
+
+  it('reloads sooner for a seat with the volley drill', () => {
+    const world = bareWorld(2);
+    const gunner = man(world, 10, 10, musketeer);
+    const other = man(world, 10, 20, musketeer, 1);
+    const castle = placeBuilding(
+      world,
+      BuildingTypeId.castle,
+      0,
+      O + 30,
+      O + 30,
+      {built: true},
+    );
+    castle.upgrades = [UpgradeId.volleyDrill];
+    expect(volleyReload(world, gunner.owner)).toBe(VOLLEY_RELOAD_DRILLED_TICKS);
+    expect(volleyReload(world, other.owner)).toBe(VOLLEY_RELOAD_TICKS);
   });
 
   it('walks a musketeer into range before it fires', () => {
