@@ -16,7 +16,9 @@ import {
   PADDY_REAP_TICKS,
   seasonAt,
   TYPHOON_LOSS,
+  TYPHOON_LOSS_IRRIGATED,
 } from '../defs/seasons.ts';
+import {IRRIGATION_YIELD, SURVEY_YIELD} from '../defs/upgrades.ts';
 import {footprintCentre, footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
@@ -24,6 +26,7 @@ import * as Crop from '../ids/cropStageEnum.ts';
 import * as Season from '../ids/seasonIdEnum.ts';
 import type {CropStage, SeasonId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
+import * as Upgrade from '../ids/upgradeIdEnum.ts';
 import type {Building, Unit, World} from '../world.ts';
 import {produce} from './logisticsLedger.ts';
 
@@ -51,9 +54,21 @@ export function turnFields(world: World, season: SeasonId): void {
   }
 }
 
-/** A typhoon arrives over (x, y). What stands under it loses a share. (An
- * irrigated field is to lose less, TYPHOON_LOSS_IRRIGATED: upgrades are not
- * installed yet, task 2C.) */
+function irrigated(b: Building): boolean {
+  return b.upgrades.some(u => u === Upgrade.irrigationWeir);
+}
+
+/** What a field sown now will give: the scribe's survey and an irrigation
+ * weir each add to it, and their bonuses multiply. Fertilising adds nothing
+ * until something brings it its ash. */
+function loadsSown(b: Building): number {
+  const survey = b.surveyed ? SURVEY_YIELD : 1;
+  const weir = irrigated(b) ? IRRIGATION_YIELD : 1;
+  return Math.round(PADDY_LOADS * survey * weir);
+}
+
+/** A typhoon arrives over (x, y). What stands under it loses a share, less
+ * of it where a weir holds the water. */
 export function strikeFields(
   world: World,
   x: number,
@@ -64,7 +79,8 @@ export function strikeFields(
     if (b.crop !== Crop.growing) continue;
     const c = footprintCentre(footprintOf(b));
     if ((c.x - x) ** 2 + (c.y - y) ** 2 > radius ** 2) continue;
-    const loads = Math.round(b.cropLoads * (1 - TYPHOON_LOSS));
+    const loss = irrigated(b) ? TYPHOON_LOSS_IRRIGATED : TYPHOON_LOSS;
+    const loads = Math.round(b.cropLoads * (1 - loss));
     b.cropLoads = loads;
     if (loads === 0) b.crop = Crop.fallow;
   }
@@ -91,7 +107,7 @@ export function farm(world: World, b: Building, farmer: Unit): boolean {
   b.progress++;
   if (b.progress < b.cycleTicks) return true;
   if (planting) {
-    sow(b, Crop.growing, PADDY_LOADS);
+    sow(b, Crop.growing, loadsSown(b));
     return true;
   }
   for (const [good, n] of goodEntries(PADDY_LOAD)) {

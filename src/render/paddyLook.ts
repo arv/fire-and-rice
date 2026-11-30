@@ -24,7 +24,8 @@ export function paddyLook(
   tick: number,
 ): PaddyLook {
   const season = seasonAt(tick);
-  const standing = b.cropLoads / PADDY_LOADS;
+  // A surveyed or irrigated field gives more loads than a plain full one.
+  const standing = Math.min(1, b.cropLoads / PADDY_LOADS);
   if (season === Season.winter) {
     return {field: 'frozen', grown: 0, standing: 1};
   }

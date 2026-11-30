@@ -9,6 +9,7 @@ import {
   PADDY_PLANT_TICKS,
   PADDY_REAP_TICKS,
   SEASON_TICKS,
+  TYPHOON_LOSS_IRRIGATED,
   TYPHOON_RADIUS,
   TYPHOON_WARNING_TICKS,
   YEAR_TICKS,
@@ -21,6 +22,7 @@ import * as Event from '../ids/eventKindEnum.ts';
 import * as GoodId from '../ids/goodIdEnum.ts';
 import type {BuildingTypeId as BuildingType} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
+import * as UpgradeId from '../ids/upgradeIdEnum.ts';
 import {run} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
 import {
@@ -218,6 +220,44 @@ describe('weather', () => {
     strikeFields(v.world, near.x + 1, near.y + 1, TYPHOON_RADIUS);
     expect(near.cropLoads).toBe(PADDY_LOADS / 2);
     expect(far.cropLoads).toBe(PADDY_LOADS);
+  });
+});
+
+describe('a bettered paddy', () => {
+  function sown(better: (paddy: Building) => void): Building {
+    const v = village(0);
+    const paddy = mannedPaddy(v);
+    better(paddy);
+    run(v.world, PADDY_PLANT_TICKS + 2);
+    return paddy;
+  }
+
+  it('gives a quarter more once surveyed, and half more with a weir', () => {
+    expect(sown(p => (p.surveyed = true)).cropLoads).toBe(PADDY_LOADS * 1.25);
+    expect(sown(p => (p.upgrades = [UpgradeId.irrigationWeir])).cropLoads).toBe(
+      PADDY_LOADS * 1.5,
+    );
+    const both = sown(p => {
+      p.surveyed = true;
+      p.upgrades = [UpgradeId.irrigationWeir];
+    });
+    expect(both.cropLoads).toBe(Math.round(PADDY_LOADS * 1.25 * 1.5));
+  });
+
+  it('gets nothing for fertilising, which has no ash yet', () => {
+    expect(sown(p => (p.upgrades = [UpgradeId.fertilising])).cropLoads).toBe(
+      PADDY_LOADS,
+    );
+  });
+
+  it('loses less to a typhoon with a weir', () => {
+    const v = village(0);
+    const paddy = built(v, BuildingTypeId.ricePaddy, 8, 6);
+    paddy.crop = Crop.growing;
+    paddy.cropLoads = 20;
+    paddy.upgrades = [UpgradeId.irrigationWeir];
+    strikeFields(v.world, paddy.x + 1, paddy.y + 1, TYPHOON_RADIUS);
+    expect(paddy.cropLoads).toBe(Math.round(20 * (1 - TYPHOON_LOSS_IRRIGATED)));
   });
 });
 
