@@ -2,6 +2,7 @@
 import {DEFAULT_MAP_SIZE, MAX_MAP_SIZE, MIN_MAP_SIZE} from '../shared/grid.ts';
 import {Rng} from '../shared/rng.ts';
 import {START_ASHIGARU, START_SETTLERS, START_STOCK} from './defs/economy.ts';
+import {MAP_SIZE_BY_SEATS} from './defs/mapGen.ts';
 import {missionDef} from './defs/missions.ts';
 import {doorTile, FACE_SOUTH} from './footprint.ts';
 import * as BuildingTypeId from './ids/buildingTypeIdEnum.ts';
@@ -15,8 +16,9 @@ import type {
   UnitTypeId as UnitType,
 } from './ids/types.ts';
 import * as UnitTypeId from './ids/unitTypeIdEnum.ts';
-import {generateMap, type StartSpot, type GameMap} from './map.ts';
+import type {StartSpot, GameMap} from './map.ts';
 import {parseMapData, type MapFile} from './mapFile.ts';
+import {generateMap} from './mapGen.ts';
 import {SYSTEMS} from './systems/index.ts';
 import {
   placeBuilding,
@@ -163,7 +165,9 @@ export function createWorld(
   } else {
     ({map, starts} = generateMap(
       rng,
-      resolveMapSize(config.mapSize),
+      resolveMapSize(
+        config.mapSize ?? MAP_SIZE_BY_SEATS[config.players.length],
+      ),
       config.players.length,
     ));
   }
