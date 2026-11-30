@@ -301,14 +301,14 @@ const BEARING = {hand_l: 'under', hand_r: 'under'} as const;
 const AXE_ON_SHOULDER = piece(
   'SM_Gen_Wep_Axe_01',
   'hand_r',
-  [0.036, 0.108, -0.019],
+  [0.013, 0.078, -0.047],
   {rotate: [171, -85, -128]},
 );
 
 const SPADE_ON_SHOULDER = piece(
   'SM_Gen_Wep_Spade_01',
   'hand_r',
-  [0.033, 0.287, -0.476],
+  [0.009, 0.253, -0.492],
   {rotate: [113.9, -1.6, 0.3], scale: 0.9},
 );
 
@@ -347,8 +347,8 @@ const SAPLING: readonly Item[] = [
 /** A long-handled dip net, standing upright beside the fisher. */
 const NET: readonly Item[] = (() => {
   // Measured from the right hand's joint in the UPRIGHT pose.
-  const foot: Vec3 = [0.084, -0.72, 0.096];
-  const neck: Vec3 = [-0.036, 0.52, 0.096];
+  const foot: Vec3 = [0.064, -0.72, 0.048];
+  const neck: Vec3 = [-0.056, 0.52, 0.048];
   const radius = 0.22;
   const lean = 20;
   // The hoop stands on the pole's tip: its lowest point is the neck itself.
@@ -387,14 +387,14 @@ const NET: readonly Item[] = (() => {
 
 /** The priest's purification wand: white paper zigzags on a stick. */
 const WAND: readonly Item[] = [
-  rod('cutwood', 'hand_r', [0.008, -0.14, 0.065], [0.008, 0.36, 0.145], 0.025),
+  rod('cutwood', 'hand_r', [0, -0.14, 0.03], [0, 0.36, 0.11], 0.025),
   ...[-1, 1].flatMap(side =>
     [0, 1, 2].map(i =>
       block(
         'box',
         'cloth',
         'hand_r',
-        [0.008 + side * (0.03 + (i % 2) * 0.035), 0.27 - i * 0.075, 0.145],
+        [side * (0.03 + (i % 2) * 0.035), 0.27 - i * 0.075, 0.11],
         [0.055, 0.09, 0.012],
         [0, 0, side * (i % 2 === 0 ? 20 : -20)],
       ),

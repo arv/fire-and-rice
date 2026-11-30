@@ -28,7 +28,11 @@ const SPEAR_BUTT = 0.994;
 const SPEAR: Item = {
   piece: 'SM_Wep_Spear_02',
   on: 'hand_r',
-  at: [-0.35 - WRIST[0], SPEAR_BUTT * SPEAR_SCALE - WRIST[1], 0.33 - WRIST[2]],
+  at: [
+    -0.348 - WRIST[0],
+    SPEAR_BUTT * SPEAR_SCALE - WRIST[1],
+    0.299 - WRIST[2],
+  ],
   // The flat of the blade shows from the front and from the side.
   rotate: [0, 45, 0],
   scale: SPEAR_SCALE,
