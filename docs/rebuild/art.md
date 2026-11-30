@@ -24,7 +24,7 @@ listings, and only while developing. Nothing here is part of a build.
 | `/` | every building on its footprint, at the game's 55° pitch |
 | `/?focus=fort,market` | some of them up close (`&roof=tile` or `shingle` tries another tier) |
 | `/?view=units` | the workers and soldiers (`&focus=`, `&turn=`) |
-| `/?view=town&zoom=34&people=1.6` | a small town through the game camera (`zoom` is the distance in tiles; `&pitch=90` looks straight down) |
+| `/?view=town&zoom=34&people=1` | a small town through the game camera (`zoom` is the distance in tiles; `&pitch=90` looks straight down) |
 | `/?view=pieces&match=^SM_Bld_Roof` | raw pieces with their pivots, for writing recipes |
 
 Drag to orbit, right-drag to pan, wheel to zoom.
@@ -154,6 +154,20 @@ Mixamo's clip names, which have not been searched.
 
 Mixamo files must be kept with the private art, not in the repository.
 
+## Horse options
+
+Looked up on 2026-11-30 from search results and product pages. **Nothing was
+bought or downloaded,** and no choice is made.
+
+| Option | Cost, licence | What is known, and what is not |
+|---|---|---|
+| [Quaternius, Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimateanimatedanimals.html) | free, CC0, glTF | 12 animals with walk, gallop, attack, death and more. The official page does not name them; third parties say a horse is among them. CC0 means it could live in the public repo. A different artist, so the look needs checking next to Synty |
+| Synty's POLYGON Horse | trackers show USD 4.99 | Synty's store refused the fetch (rate limit), so price and sale status are **unconfirmed**; one listing calls it no longer sold. Trackers say its animation relies on a separate Unity riding system |
+| [A static horse on Fab](https://www.fab.com/listings/1a971c92-6d1c-4eef-8425-9c64eb265f77) | about EUR 5 | no rig or animation named: not suitable |
+
+Suggested next step: with Erik's OK, download the Quaternius pack, check the
+horse and its clips, and show it beside the samurai.
+
 ## Triangle counts
 
 As the preview counts them, without ground or shadows. "Draws now" is one per
@@ -221,9 +235,15 @@ rate was **not** measured.
 about 26 px tall in an 800 px high view. At 80 tiles it is about 7 px at life
 size and 15 px at 2.2×. Buildings stay readable at every zoom, though the
 small thatched huts look alike far out and their props carry the difference.
-People need to grow as the camera pulls back. Far out, ashigaru and musketeers
-look the same and the owner's colour is only a small banner: the renderer
-should add a marker or put team colour on clothes.
+
+**Erik's decision (2026-11-30): draw people at life size**, knowing they are
+about 7 px tall fully zoomed out. So do not scale them up. That leaves 1C to
+keep them readable by other means, if the playtest needs it. Far out, ashigaru
+and musketeers also look the same and the owner's colour is only a small
+banner; a marker or team colour on clothes would help (not decided).
+
+Also decided that day: **keep the code-drawn thatch** for tier I, and **look
+for a rigged horse** (the stand-in stays until one is chosen).
 
 **Shipping.** The licence asks that players cannot easily extract the art.
 Do not copy this preview's way of serving loose files. A build step reading the

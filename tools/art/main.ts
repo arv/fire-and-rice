@@ -5,7 +5,7 @@
  *
  *   ?view=buildings  &focus=fort,market  &roof=thatch|shingle|tile
  *   ?view=units      &focus=ashigaru     &turn=35
- *   ?view=town       &zoom=34            &people=1.6   &pitch=90
+ *   ?view=town       &zoom=34            &people=1     &pitch=90
  *   ?view=pieces     &match=^SM_Bld_Roof     raw pieces, for writing recipes
  *   all views        &pitch= &yaw= &distance=
  */
@@ -40,7 +40,7 @@ function menu(view: string): void {
     ['Town', 'view=town'],
   ]);
   if (view === 'town') {
-    const people = query.get('people') ?? '1.6';
+    const people = query.get('people') ?? '1';
     links(
       [14, 34, 80].map(zoom => [
         `Zoom ${zoom}`,

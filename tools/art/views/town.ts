@@ -46,7 +46,7 @@ export async function showTown(
   library: ArtLibrary,
   query: URLSearchParams,
 ): Promise<string> {
-  const people = Number(query.get('people') ?? 1.6);
+  const people = Number(query.get('people') ?? 1);
   const zoom = Number(query.get('zoom') ?? 34);
   const pitch = Number(query.get('pitch') ?? GAME_PITCH);
   for (const [key, x, z] of TOWN) {
