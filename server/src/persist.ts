@@ -28,7 +28,7 @@ import type {BuildingSnap} from '../../src/protocol/messages.ts';
 import {tileCount} from '../../src/shared/grid.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
 import {AiSeats} from '../../src/sim/aiSeats.ts';
-import type {EntityId} from '../../src/sim/entities.ts';
+import type {EntityId} from '../../src/sim/ids/types.ts';
 import {deserializeWorld, serializeWorld} from '../../src/sim/save.ts';
 import {
   TICK_MS,

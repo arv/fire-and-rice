@@ -1,35 +1,42 @@
 import {describe, expect, it} from 'vitest';
-import {ACTION, type UnitSnapshot} from '../protocol/sabLayout';
+import type {UnitRow} from '../protocol/sabLayout';
 import {DEFAULT_MAP_SIZE, tileCount, tileIdx} from '../shared/grid';
-import {UNIT_DEFS} from '../sim/defs/units';
-import * as UnitTypeId from '../sim/defs/unitTypeIdEnum.ts';
+import {unitDef, WALK_SPEED} from '../sim/defs/units';
+import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {MovePredictor} from './predict';
 
 const openMap = () => ({
   size: DEFAULT_MAP_SIZE,
   play: DEFAULT_MAP_SIZE,
   blocked: new Uint8Array(tileCount(DEFAULT_MAP_SIZE)),
+  terrain: new Uint8Array(tileCount(DEFAULT_MAP_SIZE)),
   pathLevel: new Uint8Array(tileCount(DEFAULT_MAP_SIZE)),
 });
 
-function unit(id: number, x: number, y: number, owner = 0): UnitSnapshot {
+function unit(id: number, x: number, y: number, owner = 0): UnitRow {
   return {
     id,
     x,
     y,
-    kind: UnitTypeId.serf,
+    kind: UnitTypeId.settler,
     owner,
     hpPct: 255,
-    maxHp: 25,
-    carrying: 0,
-    action: ACTION.idle,
-    workKind: 0,
+    maxHp: 40,
+    action: 0,
+    order: 0,
     profession: 0,
+    carryGood: 0,
+    carryCount: 0,
+    rank: 0,
+    ammo: 0,
+    facing: 0,
+    targetDist: 0,
+    flags: 0,
   };
 }
 
 /** One server frame where nothing has moved — the dead window. */
-const stillFrame = (u: UnitSnapshot): UnitSnapshot[] => [{...u}];
+const stillFrame = (u: UnitRow): UnitRow[] => [{...u}];
 
 describe('move prediction', () => {
   it('starts the unit moving before the server has answered', () => {
@@ -50,7 +57,7 @@ describe('move prediction', () => {
     const u = unit(1, 10.5, 10.5);
     p.order([1], 30, 10, new Map([[1, u]]));
 
-    const perTick = UNIT_DEFS[UnitTypeId.serf].speed / 20;
+    const perTick = (unitDef(UnitTypeId.settler).speed * WALK_SPEED) / 20;
     const frame = stillFrame(u);
     p.apply(frame, 0);
     expect(frame[0]!.x - 10.5).toBeCloseTo(perTick, 4);
@@ -68,7 +75,7 @@ describe('move prediction', () => {
     let serverX = 10.5;
     let last = 0;
     for (let i = 0; i < 40; i++) {
-      serverX += UNIT_DEFS[UnitTypeId.serf].speed / 20;
+      serverX += (unitDef(UnitTypeId.settler).speed * WALK_SPEED) / 20;
       const frame = [{...u, x: serverX}];
       p.apply(frame, 0);
       last = frame[0]!.x;
@@ -85,7 +92,8 @@ describe('move prediction', () => {
 
     // The server finally moves it one tick's worth: our prediction is well
     // ahead. Rendered position must not jump back to the server's.
-    const serverX = 10.5 + UNIT_DEFS[UnitTypeId.serf].speed / 20;
+    const serverX =
+      10.5 + (unitDef(UnitTypeId.settler).speed * WALK_SPEED) / 20;
     const frame = [{...u, x: serverX}];
     p.apply(frame, 0);
     expect(frame[0]!.x).toBeGreaterThan(serverX);
@@ -151,40 +159,5 @@ describe('move prediction', () => {
     p.apply(frame, 0);
     // findPath found no route, so nothing was predicted at all.
     expect(frame[0]!.x).toBeCloseTo(10.5, 5);
-  });
-
-  it('walks a frozen lake the way the server does', () => {
-    // A lake across the whole map, rows 20 to 24, bearing.
-    const map = {
-      ...openMap(),
-      ice: new Uint8Array(tileCount(DEFAULT_MAP_SIZE)),
-    };
-    for (let y = 20; y < 25; y++) {
-      for (let x = 0; x < DEFAULT_MAP_SIZE; x++) {
-        const i = tileIdx(x, y, DEFAULT_MAP_SIZE);
-        map.blocked[i] = 1;
-        map.ice[i] = 1;
-      }
-    }
-    const p = new MovePredictor(map);
-    // On the bank, his next step the ice. A guess only runs a few ticks
-    // ahead of the server, so this is where it has to be seen stepping out.
-    const u = unit(1, 10.5, 19.5);
-    p.order([1], 10, 30, new Map([[1, u]]));
-
-    let y = u.y;
-    for (let tick = 0; tick < 8; tick++) {
-      const frame = stillFrame(u);
-      p.apply(frame, 0);
-      y = frame[0]!.y;
-    }
-    // Out past the waterline, not held at it.
-    expect(y).toBeGreaterThan(20);
-
-    // And the same order over open water is no order at all.
-    map.ice.fill(0);
-    const q = new MovePredictor(map);
-    q.order([1], 10, 30, new Map([[1, u]]));
-    expect(q.size).toBe(0);
   });
 });

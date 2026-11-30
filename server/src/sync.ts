@@ -22,12 +22,13 @@ import type {
   MapSnapshot,
   PlayerSnap,
 } from '../../src/protocol/messages.ts';
-import type {UnitSnapshot} from '../../src/protocol/sabLayout.ts';
+import type {UnitRow} from '../../src/protocol/sabLayout.ts';
 import {
+  garrisons,
   snapBuilding,
-  snapJobs,
+  snapMap,
   snapPlayers,
-  unitSnapshots,
+  unitRows,
 } from '../../src/protocol/snapshot.ts';
 import {
   encodeHot,
@@ -35,12 +36,14 @@ import {
   encodeStructBody,
 } from '../../src/protocol/state.ts';
 import {tileCount} from '../../src/shared/grid.ts';
-import type {EntityId} from '../../src/sim/entities.ts';
-import * as GameEventKind from '../../src/sim/gameEventKindEnum.ts';
-import {tileBlocks} from '../../src/sim/map.ts';
-import * as MatchState from '../../src/sim/matchStateEnum.ts';
+import {debugOverlay} from '../../src/sim/debug/overlay.ts';
+import {EVERYONE, type GameEvent} from '../../src/sim/events.ts';
+import {footprintCentre, footprintOf} from '../../src/sim/footprint.ts';
+import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
+import type {EntityId} from '../../src/sim/ids/types.ts';
+import {inPlayArea, tileBlocks} from '../../src/sim/map.ts';
 import {SeatVision} from '../../src/sim/visibility.ts';
-import type {GameEvent, MapDelta, World} from '../../src/sim/world.ts';
+import {tileDelta, type MapDelta, type World} from '../../src/sim/world.ts';
 import type {Room, Seat} from './rooms.ts';
 
 /** Ticks between structural-frame *checks* — a cadence cap, not a schedule:
@@ -108,16 +111,6 @@ function send(seat: Seat, frame: Uint8Array, droppable = false): void {
   ws.send(frame);
 }
 
-function tileDelta(world: World, idx: number): MapDelta {
-  return {
-    idx,
-    resource: world.map.resource[idx]!,
-    blocked: world.map.blocked[idx]!,
-    pathLevel: world.map.pathLevel[idx]!,
-    buildingAt: world.map.buildingAt[idx]!,
-  };
-}
-
 /** Refresh every seat's vision and note what each one newly observed. */
 export function recomputeVision(room: Room): void {
   const world = room.world;
@@ -141,110 +134,71 @@ export function recomputeVision(room: Room): void {
 /**
  * The map as this seat is allowed to know it at match start.
  *
- * Terrain, height and the natural resource layout go out whole: that is the
- * shape of the world, hiding it would mean streaming terrain geometry, and
- * the map reads as an empty void without it. The start SPOTS come with it:
- * they are a fixed function of the map size and seat count anyone can read
- * in the source (startLayout in world.ts), and the plateaus they sit on
- * are visible in the terrain regardless. Which seat drew which is not part
- * of that — the deal is rolled from the seed (seatStarts) — and nothing
- * here ships it.
+ * The landscape goes out whole: terrain, height and what grows or lies on
+ * it are the shape of the world, and the map reads as a void without them.
+ * (Task 2E: as the sim starts flattening and felling, those carry news of a
+ * rival and want withholding too.)
  *
- * What is withheld is the part that carries ongoing intelligence:
- * `buildingAt` and `pathLevel` — what a rival has built, and where they
- * walk. Those arrive tile by tile as ground is observed.
- *
- * `blocked` has to be rebuilt rather than merely copied, because it is
- * derived from both. A tile that is blocked while being grass with nothing
- * growing on it is a building footprint by elimination, so shipping the
- * grid whole handed over every rival structure on the map — and sendInit
- * runs again on every rejoin, which made disconnecting and reconnecting a
- * repeatable full-map scan. Unexplored ground gets only the landscape's
- * share of it (water and standing resources, exactly what recomputeBlocked
- * derives from the arrays already sent); the building share arrives with
- * the map deltas, as ground is explored.
+ * Withheld is what a rival has built and where they walk: `buildingAt` and
+ * `pathLevel` arrive tile by tile as ground is observed. `blocked` has to be
+ * rebuilt rather than copied, because it is derived from both: a tile
+ * blocked on open ground is a building by elimination, and the init frame is
+ * resent on every rejoin. Unexplored ground gets only the landscape's share.
  */
 function initialMap(world: World, view: SeatView, all = false): MapSnapshot {
-  const tiles = tileCount(world.map.size);
-  const buildingAt = new Int16Array(tiles).fill(-1);
-  const pathLevel = new Uint8Array(tiles);
-  const blocked = new Uint8Array(tiles);
-  for (let i = 0; i < tiles; i++) {
-    // A seat that sees everything (seesAll) has nothing left to be kept
-    // from, so its map goes out whole.
-    if (all || view.vision.explored[i]) {
-      buildingAt[i] = world.map.buildingAt[i]!;
-      pathLevel[i] = world.map.pathLevel[i]!;
-      blocked[i] = world.map.blocked[i]!;
-    } else {
-      blocked[i] = tileBlocks(world.map.terrain[i]!, world.map.resource[i]!)
+  const map = snapMap(world);
+  // A seat that sees everything has nothing left to be kept from.
+  if (all) return map;
+  for (let i = 0; i < tileCount(map.size); i++) {
+    if (view.vision.explored[i]) continue;
+    map.buildingAt[i] = -1;
+    map.pathLevel[i] = 0;
+    const x = i % map.size;
+    const y = (i / map.size) | 0;
+    map.blocked[i] =
+      !inPlayArea(map, x, y) || tileBlocks(map.terrain[i]!, map.node[i]!)
         ? 1
         : 0;
-    }
   }
+  return map;
+}
+
+/** Every seat's block, but only our own carries stores and head counts:
+ * rival economies are what scouting is meant to cost. Policies and prestige
+ * are public (hand-off sections 8 and 11). */
+function redactPlayers(players: PlayerSnap[], seatId: number): PlayerSnap[] {
+  return players.map(p =>
+    p.id === seatId ? p : {...p, stock: {}, population: 0, populationCap: 0},
+  );
+}
+
+/** A rival's building as a seat may see it: the walls, and the goods stacked
+ * outside. What is behind the walls stays there. */
+function redactBuilding(b: BuildingSnap): BuildingSnap {
   return {
-    size: world.map.size,
-    play: world.map.play,
-    terrain: world.map.terrain,
-    resource: world.map.resource,
-    blocked,
-    pathLevel,
-    buildingAt,
-    height: world.map.height,
+    ...b,
+    needs: {},
+    inputs: {},
+    stock: {},
+    recipe: -1,
+    progress01: 0,
+    productivity01: 0,
+    missing: 0,
+    staffed: false,
+    priority: false,
   };
 }
 
-/** Every seat's block, but only our own carries stock and tech. Rival
- * economies are exactly the thing scouting is supposed to cost. */
-function redactPlayers(players: PlayerSnap[], seatId: number): PlayerSnap[] {
-  return players.map(p =>
-    p.id === seatId
-      ? p
-      : {
-          id: p.id,
-          kind: p.kind,
-          alive: p.alive,
-          // The playbook is public knowledge — the lobby shows the deal —
-          // and the herald toast names its lord by it (messages.ts).
-          ...(p.strategy !== undefined ? {strategy: p.strategy} : {}),
-          stock: {},
-          // Open posts are a build plan read the same way the head count is.
-          toolWants: {},
-          // A rival's head count is their army size and their build plan in
-          // one number — exactly what scouting is meant to cost.
-          pop: 0,
-          popCap: 0,
-          techs: {
-            researched: [],
-            festivalTicksLeft: 0,
-            pavingUnlocked: false,
-            hasAbbey: false,
-          },
-        },
-  );
-}
-
-/** Raid warnings, heralds and damage are addressed; eliminations and the
- * result are public. Damage stays private so fights don't leak through
- * rivals' fog; a herald is a taunt with an address, and eavesdropping on a
- * rival's would leak who is marching on whom. */
 function eventsFor(events: GameEvent[], seatId: number): GameEvent[] {
-  return events.filter(e =>
-    e.kind === GameEventKind.raidIncoming ||
-    e.kind === GameEventKind.damage ||
-    e.kind === GameEventKind.heraldIncoming
-      ? e.player === seatId
-      : true,
-  );
+  return events.filter(e => e.playerId === EVERYONE || e.playerId === seatId);
 }
 
-/** Every live building snapped once, shared by all seats in a pump — the
- * frames serialize the snaps immediately and nothing mutates them, so per
- * seat there is nothing left to build. */
+/** Every live building snapped once, shared by all seats in a pump. */
 function snapLiveBuildings(world: World): Map<EntityId, BuildingSnap> {
+  const inside = garrisons(world);
   const out = new Map<EntityId, BuildingSnap>();
   for (const b of world.buildings.values()) {
-    if (!b.dead) out.set(b.id, snapBuilding(world, b));
+    if (!b.dead) out.set(b.id, snapBuilding(b, inside.get(b.id) ?? 0));
   }
   return out;
 }
@@ -303,8 +257,10 @@ function buildingsFor(
   for (const b of world.buildings.values()) {
     if (b.dead) continue;
     const own = b.owner === seatId;
-    if (own || spectator || view.vision.canSee(b.x + b.w / 2, b.y + b.h / 2)) {
-      const snap = snaps.get(b.id)!;
+    const centre = footprintCentre(footprintOf(b));
+    if (own || spectator || view.vision.canSee(centre.x, centre.y)) {
+      let snap = snaps.get(b.id)!;
+      if (!own && !spectator) snap = redactBuilding(snap);
       if (!own) view.lastSeen.set(b.id, snap);
       out.push(snap);
       shown.add(b.id);
@@ -315,14 +271,13 @@ function buildingsFor(
   for (const [id, snap] of view.lastSeen) {
     if (shown.has(id)) continue;
     const live = world.buildings.get(id);
-    const centerX = snap.x + snap.w / 2;
-    const centerY = snap.y + snap.h / 2;
-    if (view.vision.canSee(centerX, centerY)) {
+    const centre = footprintCentre(footprintOf(snap));
+    if (view.vision.canSee(centre.x, centre.y)) {
       // We are looking right at it and the world says it is gone.
       if (!live || live.dead) view.lastSeen.delete(id);
       continue;
     }
-    if (view.vision.hasExplored(centerX, centerY)) out.push(snap);
+    if (view.vision.hasExplored(centre.x, centre.y)) out.push(snap);
   }
   return out;
 }
@@ -380,12 +335,10 @@ export function sendInit(room: Room, seat: Seat): void {
  * is the point: the pair IS that location, to an eighth of a tile, and
  * whoever holds the pair holds the location.
  */
-export function facedPoint(
-  u: UnitSnapshot,
-): {x: number; y: number} | undefined {
-  const dist = (u.targetDist ?? 0) / 8;
+export function facedPoint(u: UnitRow): {x: number; y: number} | undefined {
+  const dist = u.targetDist / 8;
   if (dist <= 0) return undefined;
-  const yaw = ((u.facing ?? 0) / 256) * Math.PI * 2;
+  const yaw = (u.facing / 256) * Math.PI * 2;
   return {
     x: onGrid(u.x + Math.sin(yaw) * dist),
     y: onGrid(u.y + Math.cos(yaw) * dist),
@@ -416,12 +369,12 @@ export function sendHot(room: Room): void {
   // seats count as off the line too: a backgrounded phone told us not to
   // spend its radio on frames nobody is watching.
   if (!room.seats.some(s => s.view && s.connected && s.ws && !s.hidden)) return;
-  const all: UnitSnapshot[] = [...unitSnapshots(world)];
+  const all: UnitRow[] = [...unitRows(world)];
   for (const seat of room.seats) {
     const view = seat.view;
     if (!view || !seat.connected || !seat.ws || seat.hidden) continue;
     const spectator = seesAll(world, seat.playerId);
-    const mine: UnitSnapshot[] = [];
+    const mine: UnitRow[] = [];
     for (const u of all) {
       const own = spectator || u.owner === seat.playerId;
       if (!own && !view.vision.canSee(u.x, u.y)) continue;
@@ -486,7 +439,7 @@ export function sendStruct(
     view.lastStructTick = world.tick;
     const mapDeltas: MapDelta[] = [];
     for (const idx of view.owedTiles) {
-      mapDeltas.push(tileDelta(world, idx));
+      mapDeltas.push(tileDelta(world.map, idx));
       view.tileSentTick[idx] = world.tick + 1;
     }
     view.owedTiles.clear();
@@ -504,18 +457,18 @@ export function sendStruct(
     const buildingsChanged = buildingsBody !== view.lastBuildingsBody;
     const playersChanged = playersBody !== view.lastPlayersBody;
     const miscChanged = miscBody !== view.lastMiscBody;
-    // Debug-overlay rows only while this seat's overlay is open (the
-    // {t:'debug'} lobby message) — every job at 4 Hz for an overlay nobody
-    // has open was the heaviest line in the frame. Open, it counts as news
-    // every interval: watching the ages tick is the point of the overlay.
-    const jobs = seat.wantsJobs ? snapJobs(world, seat.playerId) : undefined;
+    // The debug overlay only while this seat's is open (the {t:'debug'}
+    // lobby message), and then it counts as news every interval.
+    const debug = seat.wantsDebug
+      ? debugOverlay(world, seat.playerId)
+      : undefined;
     if (
       mapDeltas.length === 0 &&
       owedEvents.length === 0 &&
       !buildingsChanged &&
       !playersChanged &&
       !miscChanged &&
-      jobs === undefined
+      debug === undefined
     ) {
       continue; // a quiet interval — the seat already knows all of this
     }
@@ -530,7 +483,7 @@ export function sendStruct(
       `,"invariantViolations":[]`;
     if (buildingsChanged) body += `,"buildings":${buildingsBody}`;
     if (playersChanged) body += `,"players":${playersBody}`;
-    if (jobs) body += `,"jobs":${JSON.stringify(jobs)}`;
+    if (debug) body += `,"debug":${JSON.stringify(debug)}`;
     body += '}';
     send(seat, encodeStructBody(world.tick, body));
   }

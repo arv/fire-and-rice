@@ -12,16 +12,14 @@ describe('sanitizeLobbyConfig', () => {
   it('applies a legal patch field by field', () => {
     const out = sanitizeLobbyConfig(base, {
       ai: 2,
-      bandits: false,
       seed: 123456,
       size: 128,
+      cheats: true,
     });
     expect(out).toEqual({
       ai: 2,
-      bandits: false,
       seed: 123456,
       size: 128,
-      bots: [],
       difficulty: 'normal',
     });
   });
@@ -30,8 +28,8 @@ describe('sanitizeLobbyConfig', () => {
     expect(sanitizeLobbyConfig(base, {difficulty: 'hard'}).difficulty).toBe(
       'hard',
     );
-    // Shape only, like `bots`: a word no tier answers to is not an error
-    // here, it just names nothing when the world is built.
+    // Shape only: a word no tier answers to just names nothing when the
+    // world is built.
     expect(sanitizeLobbyConfig(base, {difficulty: 'nonesuch'}).difficulty).toBe(
       'nonesuch',
     );
@@ -44,16 +42,13 @@ describe('sanitizeLobbyConfig', () => {
   });
 
   it('keeps the base where the patch is silent', () => {
-    expect(sanitizeLobbyConfig(base, {bandits: false})).toEqual({
-      ...base,
-      bandits: false,
-    });
+    expect(sanitizeLobbyConfig(base, {ai: 1})).toEqual({...base, ai: 1});
     expect(sanitizeLobbyConfig(base, {})).toEqual(base);
   });
 
   it('never mutates the base', () => {
     const before = {...base};
-    sanitizeLobbyConfig(base, {ai: 3, bandits: false, seed: 9});
+    sanitizeLobbyConfig(base, {ai: 3, seed: 9});
     expect(base).toEqual(before);
   });
 
@@ -64,7 +59,7 @@ describe('sanitizeLobbyConfig', () => {
   });
 
   it('ignores wrong-typed fields instead of failing the whole patch', () => {
-    const out = sanitizeLobbyConfig(base, {ai: '3', bandits: 'yes', seed: NaN});
+    const out = sanitizeLobbyConfig(base, {ai: '3', size: 'big', seed: NaN});
     expect(out).toEqual(base);
   });
 

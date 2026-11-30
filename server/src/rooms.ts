@@ -9,27 +9,17 @@ import {tileCount} from '../../src/shared/grid.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
 import {AiSeats} from '../../src/sim/aiSeats.ts';
 import type {SimCommand} from '../../src/sim/commands.ts';
+import {createWorld, type WorldConfig} from '../../src/sim/create.ts';
 import {
-  AI_STRATEGY_KEYS,
-  parseStrategyId,
-} from '../../src/sim/defs/aiStrategies.ts';
-import {TICK_MS} from '../../src/sim/defs/balance.ts';
-import {
-  DIFFICULTY_KEYS,
+  difficultyDef,
   parseDifficultyId,
 } from '../../src/sim/defs/difficulty.ts';
-import * as DifficultyId from '../../src/sim/defs/difficultyEnum.ts';
-import * as MatchState from '../../src/sim/matchStateEnum.ts';
-import {playerKindFromKey} from '../../src/sim/player.ts';
-import * as PlayerKind from '../../src/sim/playerKindEnum.ts';
+import {TICK_MS} from '../../src/sim/defs/time.ts';
+import type {GameEvent} from '../../src/sim/events.ts';
+import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
+import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
 import {tickWorld, type PlayerCommand} from '../../src/sim/tick.ts';
-import {
-  createWorld,
-  type World,
-  type WorldConfig,
-  type GameEvent,
-  type MapDelta,
-} from '../../src/sim/world.ts';
+import type {MapDelta, World} from '../../src/sim/world.ts';
 import {SeatView, recomputeVision, sendHot, sendStruct} from './sync.ts';
 
 export {TICK_MS};
@@ -68,8 +58,8 @@ export interface Seat {
    * would only be recomputed for nobody. */
   view?: SeatView;
   /** Debug overlay open on this seat's client ({t:'debug'} message) — only
-   * then do its struct frames carry the jobs table. */
-  wantsJobs?: boolean;
+   * then do its struct frames carry the overlay. */
+  wantsDebug?: boolean;
 }
 
 /** Matches begun since this process booted. Resets with every deploy, so
@@ -277,30 +267,20 @@ export function removeSeat(room: Room, seat: Seat): void {
  * players array).
  */
 export function matchWorldConfig(room: Room): WorldConfig {
-  // The council's picks, in the order the computer seats filled up. A seat
-  // the host left on Random names nothing and the seed deals it one. The
-  // fallback is for a room restored from a snapshot written before the
-  // field existed: no picks recorded means every seat is dealt.
-  const bots = room.config.bots ?? [];
-  let picked = 0;
   return {
     seed: room.config.seed,
     // A running (or restored) world already knows its size; before the
     // match starts, the sanitized lobby setting is the promise.
-    mapSize: room.world?.map.size ?? room.config.size,
+    mapSize: room.world?.map.play ?? room.config.size,
     players: room.seats.map(s => ({
       // The lobby speaks in words on the wire (a room message is meant to
       // be readable in a log); the sim takes the number.
-      kind: playerKindFromKey(s.kind) ?? PlayerKind.human,
-      strategy: s.kind === 'ai' ? parseStrategyId(bots[picked++]) : undefined,
+      kind: s.kind === 'ai' ? PlayerKind.ai : PlayerKind.human,
     })),
-    // One tier for the table. A room restored from a snapshot written
-    // before the field existed names nothing, which is `normal` — the
-    // printed game, and the setting every such match was played at.
+    // One tier for the table; an unknown word is the sim's normal.
     difficulty: parseDifficultyId(room.config.difficulty),
     // Cheats are a single-player affair; a networked world never honors them.
     adminEnabled: false,
-    banditsEnabled: room.config.bandits,
   };
 }
 
@@ -518,27 +498,17 @@ export function serverStats(): {
 }
 
 /**
- * What the match actually plays at, for the log — read back off the built
- * world rather than off the lobby's config. The two are not the same
- * string: `sanitizeLobbyConfig` screens shape only, so a client may name a
- * tier or a playbook that does not exist, and the world builder resolves
- * the unknown name to `normal` (or, for a seat, to the seed's deal). Logged
- * from the config, a `match_start` line would report a match nobody played.
+ * What the match actually plays at, for the log. The lobby screens the
+ * difficulty's shape only, so a word no tier answers to reads as what the
+ * sim does with it: normal.
  */
-export function matchSummary(room: Room): {
-  difficulty: string;
-  bots: string[];
-} {
-  const players = room.world?.players ?? [];
+export function matchSummary(room: Room): {difficulty: string; ai: number} {
+  const tier = room.world
+    ? parseDifficultyId(room.config.difficulty)
+    : undefined;
   return {
-    // One tier for the table, so seat 0's is the match's.
-    difficulty:
-      DIFFICULTY_KEYS[players[0]?.difficulty ?? DifficultyId.normal] ??
-      'normal',
-    // The playbook each computer seat is actually running, in seat order.
-    bots: players
-      .filter(p => p.strategy !== undefined)
-      .map(p => AI_STRATEGY_KEYS[p.strategy!] ?? 'unknown'),
+    difficulty: tier ? difficultyDef(tier).key : 'normal',
+    ai: room.world?.players.filter(p => p.kind === PlayerKind.ai).length ?? 0,
   };
 }
 

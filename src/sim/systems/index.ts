@@ -1,0 +1,43 @@
+/**
+ * The tick, in order. Every system the design calls for already has its
+ * file and its place here, so a task fills in its own file and leaves this
+ * list alone. (A system nobody foresaw adds one line.)
+ *
+ * Order is behaviour: news of the season first, then who may work, then
+ * work and hauling, then walking, then judging the result. Logistics runs
+ * before construction so a load delivered this tick counts this tick.
+ */
+import {adminSystem} from './admin.ts';
+import {combatSystem} from './combat.ts';
+import {constructionSystem} from './construction.ts';
+import {logisticsSystem} from './logistics.ts';
+import {marketSystem} from './market.ts';
+import {movementSystem} from './movement.ts';
+import {natureSystem} from './nature.ts';
+import {populationSystem} from './population.ts';
+import {productionSystem} from './production.ts';
+import {seasonSystem} from './season.ts';
+import {spoilageSystem} from './spoilage.ts';
+import {staffingSystem} from './staffing.ts';
+import type {System} from './system.ts';
+import {territorySystem} from './territory.ts';
+import {victorySystem} from './victory.ts';
+import {weatherSystem} from './weather.ts';
+
+export const SYSTEMS: readonly System[] = [
+  adminSystem(),
+  seasonSystem(),
+  weatherSystem(),
+  natureSystem(),
+  territorySystem(),
+  populationSystem(),
+  staffingSystem(),
+  productionSystem(),
+  logisticsSystem(),
+  constructionSystem(),
+  spoilageSystem(),
+  marketSystem(),
+  combatSystem(),
+  movementSystem(),
+  victorySystem(),
+];

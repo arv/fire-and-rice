@@ -19,8 +19,9 @@ import {
   tileCount,
 } from '../shared/grid.ts';
 import type {SimCommand} from '../sim/commands.ts';
+import {emptyGrid, MIRRORED_GRIDS} from '../sim/map.ts';
 import type {MapSnapshot} from './messages.ts';
-import {AUX_STRIDE, type UnitSnapshot} from './sabLayout.ts';
+import {AUX_FIELDS, AUX_STRIDE, type UnitRow} from './sabLayout.ts';
 
 /** Clock probe, kept from the lockstep protocol that this replaces — it is
  * the one frame that was never about relaying inputs. */
@@ -32,20 +33,15 @@ export const STATE_HOT = 0x11;
 export const STATE_STRUCT = 0x12;
 export const CMD_SUBMIT = 0x13;
 
-/** id (i32) + x (f32) + y (f32) + aux. */
-const UNIT_BYTES = 12 + AUX_STRIDE;
+/** id (i32) + x (f32) + y (f32) + maxHp (u16) + the byte columns. */
+const UNIT_BYTES = 14 + AUX_STRIDE;
 
-/** Byte size of the map arrays in a STATE_INIT frame, in wire order. */
+/** Byte size of the map arrays in a STATE_INIT frame: the mirrored grids in
+ * order, then the seat's explored grid. */
 function mapBytes(tiles: number): number {
-  return (
-    tiles + // terrain    u8
-    tiles + // resource   u8
-    tiles + // blocked    u8
-    tiles + // pathLevel  u8
-    tiles * 2 + // buildingAt i16
-    tiles * 4 + // height     f32
-    tiles // explored   u8
-  );
+  let bytes = tiles;
+  for (const grid of MIRRORED_GRIDS) bytes += emptyGrid(grid, tiles).byteLength;
+  return bytes;
 }
 
 const enc = new TextEncoder();
@@ -84,14 +80,11 @@ export function encodeInit(
   view.setUint16(10, map.size, true);
   view.setUint16(12, map.play, true);
   let off = 14;
-  for (const arr of [map.terrain, map.resource, map.blocked, map.pathLevel]) {
-    out.set(arr, off);
-    off += tiles;
+  for (const grid of MIRRORED_GRIDS) {
+    const bytes = rawBytes(map[grid]);
+    out.set(bytes, off);
+    off += bytes.length;
   }
-  out.set(rawBytes(map.buildingAt), off);
-  off += tiles * 2;
-  out.set(rawBytes(map.height), off);
-  off += tiles * 4;
   out.set(explored, off);
   off += tiles;
   out.set(body, off);
@@ -134,24 +127,17 @@ function decodeInit(data: Uint8Array): InitFrame {
     throw new Error('corrupt init frame: truncated');
   }
   let off = 14;
-  const u8 = (): Uint8Array => {
-    // Copy, never view: the frame's byte offset has no alignment guarantee,
+  const map = {size, play} as Record<string, unknown>;
+  for (const grid of MIRRORED_GRIDS) {
+    // Copied, never viewed: the frame's offset has no alignment guarantee,
     // and the mirror owns these arrays for the rest of the match.
-    const a = data.slice(off, off + tiles);
-    off += tiles;
-    return a;
-  };
-  const terrain = u8();
-  const resource = u8();
-  const blocked = u8();
-  const pathLevel = u8();
-  const buildingAt = new Int16Array(tiles);
-  rawBytes(buildingAt).set(data.subarray(off, off + tiles * 2));
-  off += tiles * 2;
-  const height = new Float32Array(tiles);
-  rawBytes(height).set(data.subarray(off, off + tiles * 4));
-  off += tiles * 4;
-  const explored = u8();
+    const array = emptyGrid(grid, tiles);
+    rawBytes(array).set(data.subarray(off, off + array.byteLength));
+    off += array.byteLength;
+    map[grid] = array;
+  }
+  const explored = data.slice(off, off + tiles);
+  off += tiles;
   const json =
     jsonLen > 0
       ? JSON.parse(dec.decode(data.subarray(off, off + jsonLen)))
@@ -160,61 +146,32 @@ function decodeInit(data: Uint8Array): InitFrame {
     kind: 'init',
     tick,
     playerId,
-    map: {
-      size,
-      play,
-      terrain,
-      resource,
-      blocked,
-      pathLevel,
-      buildingAt,
-      height,
-    },
+    map: map as unknown as MapSnapshot,
     explored,
     json,
   };
 }
 
-/** The 20 Hz frame: every unit this client may see, packed. */
+/** The 20 Hz frame: every unit this seat may see, packed. Task 1D owns the
+ * wire size; today it is one fixed-width row a unit. */
 export function encodeHot(
   tick: number,
-  units: Iterable<UnitSnapshot>,
+  units: Iterable<UnitRow>,
 ): Uint8Array<ArrayBuffer> {
-  const rows: readonly UnitSnapshot[] = Array.isArray(units)
-    ? units
-    : [...units];
+  const rows: readonly UnitRow[] = Array.isArray(units) ? units : [...units];
   const out = new Uint8Array(7 + rows.length * UNIT_BYTES);
   const view = new DataView(out.buffer);
   out[0] = STATE_HOT;
   view.setUint32(1, tick, true);
   view.setUint16(5, rows.length, true);
   let off = 7;
-  for (const u of rows) {
-    view.setInt32(off, u.id, true);
-    view.setFloat32(off + 4, u.x, true);
-    view.setFloat32(off + 8, u.y, true);
-    out[off + 12] = u.kind;
-    out[off + 13] = u.owner;
-    out[off + 14] = u.hpPct;
-    out[off + 15] = u.carrying;
-    out[off + 16] = u.action;
-    out[off + 17] = u.workKind ?? 0;
-    out[off + 18] = u.profession ?? 0;
-    // The combat-pose pair. facing sat unwritten in the row for a while
-    // (UNIT_BYTES always reserved it), so multiplayer fighters stood
-    // swinging whichever way they had last walked; it rides now, with the
-    // range byte that turns its bearing into a target point for arrows.
-    out[off + 19] = u.facing ?? 0;
-    out[off + 20] = u.targetDist ?? 0;
-    // What full health means for this man (armour research moves it off his
-    // kind's number), so the client can read hpPct as his own fraction and
-    // print the pair. Stored raw like every byte above it — the row arrives
-    // already in range (UnitSnapshot).
-    out[off + 21] = u.maxHp;
-    // The festival mark and whatever joins it (BUFF). A rival's research is
-    // redacted from the struct channel, so this byte is the only way a
-    // seat learns that the column at its gate has been drinking.
-    out[off + 22] = u.buffs ?? 0;
+  for (const row of rows) {
+    view.setInt32(off, row.id, true);
+    view.setFloat32(off + 4, row.x, true);
+    view.setFloat32(off + 8, row.y, true);
+    view.setUint16(off + 12, row.maxHp, true);
+    let a = off + 14;
+    for (const field of AUX_FIELDS) out[a++] = row[field];
     off += UNIT_BYTES;
   }
   return out;
@@ -223,32 +180,26 @@ export function encodeHot(
 export interface HotFrame {
   kind: 'hot';
   tick: number;
-  units: UnitSnapshot[];
+  units: UnitRow[];
 }
 
-function decodeHot(data: Uint8Array): HotFrame {
+function decodeHot(data: Uint8Array): HotFrame | null {
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const tick = view.getUint32(1, true);
   const count = view.getUint16(5, true);
-  const units: UnitSnapshot[] = [];
+  if (data.byteLength < 7 + count * UNIT_BYTES) return null;
+  const units: UnitRow[] = [];
   let off = 7;
   for (let i = 0; i < count; i++) {
-    units.push({
+    const row = {
       id: view.getInt32(off, true),
       x: view.getFloat32(off + 4, true),
       y: view.getFloat32(off + 8, true),
-      kind: data[off + 12]!,
-      owner: data[off + 13]!,
-      hpPct: data[off + 14]!,
-      carrying: data[off + 15]!,
-      action: data[off + 16]!,
-      workKind: data[off + 17]!,
-      profession: data[off + 18]!,
-      facing: data[off + 19]!,
-      targetDist: data[off + 20]!,
-      maxHp: data[off + 21]!,
-      buffs: data[off + 22]!,
-    });
+      maxHp: view.getUint16(off + 12, true),
+    } as UnitRow;
+    let a = off + 14;
+    for (const field of AUX_FIELDS) row[field] = data[a++]!;
+    units.push(row);
     off += UNIT_BYTES;
   }
   return {kind: 'hot', tick, units};

@@ -25,7 +25,7 @@
  */
 
 import {relayUrl} from '../net/lobbyClient';
-import {TICK_MS} from '../sim/defs/balance';
+import {TICK_MS} from '../sim/defs/time';
 
 /** What the client calls a recording's origin when it files one. Solo and
  * networked matches produce identical documents — a one-human room looks

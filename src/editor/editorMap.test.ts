@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {gridFor, tileCount, tileIdx} from '../shared/grid.ts';
+import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {inPlayArea} from '../sim/map.ts';
-import * as Terrain from '../sim/terrainEnum.ts';
 import {createBlankMap, defaultStarts, validateForPlay} from './editorMap.ts';
 import {rotateStart} from './symmetry.ts';
 
@@ -14,7 +14,7 @@ describe('createBlankMap', () => {
     expect(state.starts).toHaveLength(2);
     const size = state.map.size;
     expect(state.map.terrain.length).toBe(tileCount(size));
-    expect(state.map.terrain.every(t => t === Terrain.Grass)).toBe(true);
+    expect(state.map.terrain.every(t => t === Terrain.flat)).toBe(true);
     // Playable ground is open; the scenery ring is blocked by rule.
     for (let y = 0; y < size; y += 7) {
       for (let x = 0; x < size; x += 7) {
@@ -71,7 +71,7 @@ describe('validateForPlay', () => {
     const state = createBlankMap({size: 64, players: 2});
     const s = state.starts[1]!;
     state.map.terrain[tileIdx(s.x + 1, s.y + 1, state.map.size)] =
-      Terrain.Water;
+      Terrain.water;
     const problems = validateForPlay(state);
     expect(problems.some(p => p.includes('player 2'))).toBe(true);
   });
@@ -81,12 +81,12 @@ describe('validateForPlay', () => {
     const size = state.map.size;
     // A full water wall across the play area between the two starts.
     for (let x = 0; x < size; x++) {
-      state.map.terrain[tileIdx(x, size / 2, size)] = Terrain.Water;
+      state.map.terrain[tileIdx(x, size / 2, size)] = Terrain.water;
     }
     const problems = validateForPlay(state);
     expect(problems.some(p => p.includes('cut off'))).toBe(true);
     // A one-tile causeway reconnects them.
-    state.map.terrain[tileIdx(size / 2, size / 2, size)] = Terrain.Grass;
+    state.map.terrain[tileIdx(size / 2, size / 2, size)] = Terrain.flat;
     expect(validateForPlay(state)).toEqual([]);
   });
 

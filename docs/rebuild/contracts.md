@@ -1,0 +1,107 @@
+# Contracts
+
+What the wave 1 tasks build against, and where each piece lives. Changing a
+contract is a small commit of its own, reported so the others can pick it up.
+Who owns which file is the table in [plan.md](plan.md#who-owns-what).
+
+## The world and its state
+
+| Contract | Where | What to know |
+|---|---|---|
+| Value schema | `src/sim/schema.ts` | `int`, `record`, `list`, `dict`, `counts`, typed arrays. One description gives clone, hash, save and load. Numbers are finite; no optional fields (use -1, 0 or an empty list). |
+| World and records | `src/sim/world.ts` | `UNIT`, `BUILDING`, `PLAYER`, `WORLD_CORE`. These are what a seat can observe: the snapshot and the screen read them. Also the shared operations: `spawnUnit`, `placeBuilding`, `destroyBuilding`, `killUnit`, `tileChanged`, `emit`. |
+| A system's private state | `src/sim/systems/system.ts` | `defineSlice(name, type, init)`, listed in the system's `slices`. That is the whole registration: save, clone and hash pick it up. Jobs, reservations and timers go here, not in the records. |
+| Rebuildable state | `derived()` in `world.ts` | For travel-time fields and indexes. Not saved. What you read must equal what a fresh build from saved state would give, or a loaded world ticks differently. `world.mapRevision` says when the map changed. |
+| Save, clone, hash | `src/sim/worldType.ts` | `save.ts`, `clone.ts`, `hash.ts` are thin over it. A save carries a fingerprint of the world's shape, so changing a field refuses older saves with no version bump. |
+| The three-way test | `src/sim/schema.test.ts` | Disturbs every leaf of a busy world and checks hash and clone; also that nothing is on a record outside its schema, and that a loaded world ticks like the original. **When you add state, make `busyWorld()` exercise it.** |
+| Determinism lint | `src/sim/determinism.lint.test.ts` | No approximated maths, clocks or `Math.random` in `src/sim`. |
+
+A system holds no state in its own closure or at module level: its factory
+runs once per process and every world shares the result.
+
+## The tick, commands and events
+
+| Contract | Where | What to know |
+|---|---|---|
+| System registry | `src/sim/systems/index.ts` | The order of the tick. Every system the design calls for already has a file there, so a task fills in its own file and leaves the list alone. |
+| A system | `systems/system.ts` | `{name, slices?, commands?, tick?, unitRemoved?, buildingRemoved?}`, returned by a function. |
+| Commands | `src/sim/commands.ts` | All payloads, as schemas: the type and the screen for untrusted input are one thing. A system claims a kind by listing a handler; two claims throw. Handlers re-check ownership and legality, and get the tick's `rng`. |
+| Events | `src/sim/events.ts` | A drained outbox, addressed by `playerId` (`EVERYONE` = all). The server filters on that alone. |
+| Id enums | `src/sim/ids/` | One module per enum; types in `ids/types.ts`. Command values are replay format: append only. |
+
+Handled today: `moveUnits`, `stopUnits` (movement), `build`, `demolish`
+(construction, a stub that makes sites nobody builds), `admin`. Every other
+command is accepted and ignored.
+
+## The grid
+
+`src/sim/footprint.ts`: sizes S, M and L are squares of 1, 2 and 3 tiles
+(the enum's value is the side), named by the top-left tile.
+`forEachFootprintTile`, `footprintDistance`, `footprintCentre`, `doorTile`
+(outside the walls; carriers arrive and goods stack there) and
+`placementProblem`, which the sim and the build ghost both call. It knows
+ground, siting, steepness and doors. Territory and tiers are task 2C's.
+
+Tile (x, y) covers [x, x+1) × [y, y+1); index `y * size + x`; unit positions
+are in the same units; in three.js tile y is world z. The map is a play
+square inside a larger grid (`shared/grid.ts`).
+
+`src/sim/map.ts` holds `GameMap`. The grids a client is sent are listed once,
+in `MIRRORED_GRIDS`; tile deltas, snapshots, the binary init frame and the
+shell's mirror derive from it. A new grid the client does not need stays out
+of the list. One it does need goes in the list and `emptyGrid`.
+
+Building ids are 32-bit (`buildingAt` is an `Int32Array`) and share one
+counter with unit ids.
+
+## Numbers
+
+`src/sim/defs/` holds the hand-off's tables as data, durations in ticks via
+`seconds()` and `minutes()`. A comment says "guess" where the hand-off gives
+no number (HQ territory, walking speed, node amounts, rain frequency, siege
+wear, output and input caps, slope limits, among others).
+
+## The wire and the screen
+
+| Contract | Where | What to know |
+|---|---|---|
+| Unit rows, version 2 | `src/protocol/sabLayout.ts` | `UnitRow`, `MAX_UNITS` 4096, `SabReader` (`poll`, `prev`, `latest`, `auxByte`, `readRow`). Task 1D may change the bytes; the reading side is used by render and the editor. |
+| Snapshots and messages | `src/protocol/messages.ts`, `snapshot.ts` | `BuildingSnap`, `PlayerSnap`, `StructuralUpdate`. `previewBuilding()` makes a snapshot that belongs to no world. |
+| World view | `src/render/viewApi.ts` | `createMatchView` and `MatchView`. The shell and the editor use nothing else in `render/` (but `frameMeter.ts`). The view owns the camera's gestures (wheel, arrows, middle drag); every letter key and the left and right buttons are input's. |
+| Debug overlay | `src/sim/debug/overlay.ts` | `DebugOverlay`: lines, tile tints, arrows. Task 1B fills it, the view draws it, and nothing between needs to change. It takes a viewer, and then may hold only what that seat knows. The editor can draw its brush cursor and symmetry guides with it. |
+| Computer seats | `src/sim/aiSeats.ts` | `AiBrain`: world in, commands out. The brain is idle until wave 3. |
+
+Paths another task calls, so keep their signatures or say so: `findPath`,
+`nearestWalkable`, `tileSpeed` and `PathMap` in `path.ts` (the client's
+movement prediction in `net/predict.ts` uses them), and `populationOf` /
+`populationCapOf` in `systems/population.ts` (the snapshot uses them).
+
+## Left for later, on purpose
+
+- **No fog is drawn** by the placeholder view. The server still filters what
+  it sends, and `explored` reaches the view in `MatchViewInit`. A solo save
+  carries the explored grid it was handed, which today is empty.
+- **No lobby screen.** `net/lobbyClient.ts`, `app/netWorker.ts` and the server
+  build and type-check; nothing starts a networked match until task 2E. No
+  networked match has been tried.
+- **Replay uploads are off.** `app/replayUpload.ts` and the server's shelf
+  are intact, but the shell no longer calls `uploadReplay`: the page that told
+  players matches are uploaded, kept and possibly used as training data went
+  with the old field guide. Put that disclosure back before calling it again.
+- **The replay surface pin is off** (`shared/replayVersion.ts` says why and
+  how to restore it). Restore it before shipping replays.
+- Privacy gap for task 2E: `terrain`, `node` and `height` are sent whole at
+  match start and on rejoin. Once the sim fells trees and flattens sites,
+  they tell a rival's story through the fog.
+- The panel's build and productivity bars read `buildTotal` and
+  `productivity`, which nothing writes until task 1B does.
+
+## Recovering old code
+
+The tree before the rebuild is `047fc869`:
+`git show 047fc869:<path>`. Likely wanted: the hauling fuzz harness and
+invariants (`src/sim/logistics.test.ts`, `src/sim/debug/invariants.ts`), the
+camera rig with its clamps (`src/render/cameraRig.ts`), control groups, edge
+scroll and pointer capture (`src/input/`), the fog's look
+(`src/render/fogOfWar.ts`), the editor's brush cursor and start dragging
+(`src/editor/`), and the audio mixer (`src/audio/`).

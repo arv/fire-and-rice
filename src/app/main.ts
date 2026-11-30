@@ -1,27 +1,16 @@
-import {initAudio} from '../audio/audio';
-import {volumeToGain} from '../audio/settings';
-import type {LobbyResult} from '../net/lobbyClient';
-import {
-  defaultLobbyConfig,
-  sanitizeLobbyConfig,
-  type LobbyConfig,
-} from '../protocol/lobby';
-import type {NetInfo} from '../protocol/messages';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {WORLD_SAVE_VERSION, canReadSave} from '../shared/saveVersion';
-import {playerKindFromKey} from '../sim/player';
-import * as PlayerKind from '../sim/playerKindEnum.ts';
-import {armFullscreen} from '../ui/fullscreen';
 import {mountMenu, unmountMenu} from '../ui/MenuApp';
-import {muted, resetMatchState, volume} from '../ui/store';
-import {clearFatal, fatal, fatalFrom, showFatal} from './fatalScreen';
+import {resetMatchState} from '../ui/store';
+import {clearFatal, fatal, showFatal} from './fatalScreen';
 import {configFromUrl, type GameConfig} from './gameConfig';
-import {parseReplay, type ReplayData} from './replay';
+import type {MatchOptions} from './matchScreen';
+import {parseReplay} from './replay';
 import {readReplayFile, readStagedReplay} from './replayStore';
 import {fetchUploadedReplay} from './replayUpload';
 import {startRouter} from './router';
 import {readSaveWorldVersion, splitSave} from './saveEnvelope';
-import {migrateLegacySave, readSaveFile} from './saveStore';
+import {readSaveFile} from './saveStore';
 import type {Screen} from './screen';
 import {
   registerServiceWorker,
@@ -33,11 +22,10 @@ import {stashGet, stashSet} from './stash';
  * The app's entry point: the boot handshake, and the router that decides
  * which screen a URL names.
  *
- * What it deliberately does NOT carry is any one screen's weight. Every
- * screen arrives as its own chunk — the match (matchScreen.ts, and with it
- * three.js, the render stack and the HUD), the map editor, the field guide,
- * the wardrobe — so what a cold visit must fetch before the start menu is
- * on the glass is this file, the menu, and little else.
+ * What it deliberately does NOT carry is any one screen's weight. The match
+ * (matchScreen.ts, and with it three.js), the map editor and the replay
+ * shelf each arrive as their own chunk. Networked matches have no screen
+ * to start from until the lobby is rebuilt (task 2E).
  */
 
 // The sim<->render hot path runs over SharedArrayBuffer, which requires
@@ -52,39 +40,19 @@ if (!crossOriginIsolated) {
 
 /**
  * Launch parameters. Any of these means the player has already chosen a
- * game — anything else (a bare '/') gets the menu. ?mp is the exception
- * that proves it: a room is chosen, but the choosing happens in the
- * council, which is a menu screen.
+ * game — anything else (a bare '/') gets the menu.
  */
 const LAUNCH_PARAMS = [
-  'mp',
   'ai',
   'players',
   'seed',
   'size',
-  'skipMenu',
   'mission',
   'replay',
   'rewatch',
   'uploaded',
   'load',
 ];
-
-/**
- * A room's opening settings, from the URL a link or a reload arrived on.
- * Only ever a starting point: the host tunes them in the council, and the
- * server builds the world from its own sanitized copy.
- */
-function lobbyInitFromUrl(params: URLSearchParams): LobbyConfig {
-  return sanitizeLobbyConfig(defaultLobbyConfig(), {
-    ai: Number(params.get('ai') ?? '0') || 0,
-    bandits: params.get('bandits') !== '0',
-    seed: configFromUrl(location.search).seed,
-    // Nobody named an opponent on the way in; the council is where a host
-    // picks one, and until then the seed deals them.
-    bots: [],
-  });
-}
 
 /**
  * Has a game been chosen? A pending load counts: the GPU-loss rescue
@@ -101,84 +69,28 @@ function gameChosen(params: URLSearchParams): boolean {
 
 /**
  * What screen a URL names. Two URLs with the same key are the same screen,
- * and routing between them does nothing — which is what lets the menu edit
- * its own address bar freely. It does that a lot: the council writes the
- * room code in as soon as the relay says it, and both pushState and
- * replaceState announce themselves as navigations.
- *
- * A match's key carries its whole query string, so one match never
- * silently stands in for another: Play again on the same seed and Continue
- * into the next mission are both real screen changes.
+ * and routing between them does nothing. A match's key carries its whole
+ * query, so one match never silently stands in for another.
  */
 function screenKey(): string {
-  // The field guide is the one screen named by its path rather than its
-  // query string — /docs is a place a link can point at. Checked ahead of
-  // everything else so a stale launch param riding along in the query
-  // cannot turn a docs link into a match. One constant key for the whole
-  // wiki: page turns inside it are same-key navigations (onRouteChange),
-  // which is what lets it keep one preview renderer and its loaded model
-  // caches across twenty clicks instead of rebuilding per page.
-  if (location.pathname === '/docs' || location.pathname.startsWith('/docs/'))
-    return 'docs';
-  // The uploaded-replay shelf, likewise named by its path — and likewise
-  // ahead of everything else, so a ?key= (or anything else left in the
-  // query) cannot turn it into a match. Nothing in the game links here;
-  // it is a place the author types in. See areas/replays.
-  //
-  // The query is part of the key, unlike the field guide's: ?key= decides
-  // which shelf may be read at all and ?relay= decides whose shelf it is,
-  // and the page reads both once when it mounts. Keyed on the path alone,
-  // a back gesture between two of those URLs would be a same-key
-  // navigation — nothing would remount, and the rows on screen would
-  // belong to the address the player just left.
-  if (location.pathname === '/all-replays')
+  // The uploaded-replay shelf is named by its path, ahead of everything
+  // else, so a stray parameter cannot turn it into a match. Its query is
+  // part of the key: ?key= and ?relay= say whose shelf may be read.
+  if (location.pathname === '/all-replays') {
     return `all-replays:${location.search}`;
+  }
   const params = new URLSearchParams(location.search);
-  // The map editor is its own screen kind — and the check comes before
-  // gameChosen, because a stale load-pending handoff (or a ?seed left in
-  // the URL) must not turn ?editor into a match.
   if (params.has('editor')) return 'editor';
-  // The wardrobe likewise — and likewise before gameChosen, so a stray
-  // launch param cannot turn the fitting room into a match. Without a key
-  // of its own it read as 'menu', and routing menu <-> wardrobe in one
-  // document either did nothing or stacked one screen on the other.
-  if (params.has('wardrobe')) return 'wardrobe';
-  const chosen = gameChosen(params);
-  // A room is chosen, but the choosing happens in the council — a menu
-  // screen, and the one whose URL moves under it.
-  if (!chosen || params.get('mp') !== null) return 'menu';
-  return `match:${location.search}`;
+  return gameChosen(params) ? `match:${location.search}` : 'menu';
 }
-
-/** The key a match handed over by the council wears. Its URL says 'menu'
- * (?mp=CODE is the council's own address), so it needs one of its own or
- * the next navigation would think the room was already on the glass. */
-const NET_MATCH_KEY = 'match:net';
 
 /** What is on the page right now; see app/screen.ts. */
 let current: Screen | null = null;
 
-/**
- * Build the playing screen.
- *
- * Its module is fetched here rather than imported at the top, because it is
- * everything the menu is not: three.js, the whole render stack, the HUD and
- * the input layer. Nothing on the way to the start menu needs a byte of it,
- * and a launch URL that does need it asks one navigation later — where the
- * editor, the field guide and the wardrobe already ask for theirs.
- *
- * The signature is spelled out rather than forwarded so a drift between the
- * two halves is a type error here, at the seam, rather than a runtime
- * surprise in a screen that only some URLs build.
- */
+/** Build the playing screen, fetching its chunk first. */
 async function runMatch(
   config: GameConfig,
-  opts: {
-    loadData?: string;
-    fogSeed?: string;
-    net?: NetInfo;
-    replay?: ReplayData;
-  },
+  opts: MatchOptions,
   key: string,
 ): Promise<Screen> {
   const {runMatch: build} = await import('./matchScreen');
@@ -227,23 +139,7 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
   resetMatchState();
 
   const launchParams = new URLSearchParams(location.search);
-  if (key === 'wardrobe') {
-    // The costume fitting room: every unit of every faction, labeled,
-    // under the real camera and sun. Render-only — no sim, no HUD.
-    // Keyed off `key`, not launchParams: screenKey() gives ?editor
-    // precedence, and a branch that read the params directly would mount
-    // the wardrobe while recording the screen as 'editor' — breaking the
-    // same-key-same-screen invariant the router leans on.
-    const {mountWardrobe} = await import('../ui/wardrobe');
-    const wardrobe = await mountWardrobe(
-      document.getElementById('canvas') as HTMLCanvasElement,
-    );
-    present({key, dispose: () => wardrobe.dispose()});
-    return;
-  }
   if (key === 'editor') {
-    // The map editor: the game's render stack over an authored map, no
-    // sim worker. Its chunk loads on demand — most sessions never edit.
     const {mountEditor} = await import('../editor/editorScreen');
     present(
       await mountEditor(document.getElementById('canvas') as HTMLCanvasElement),
@@ -251,77 +147,19 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
     return;
   }
   if (key.startsWith('all-replays:')) {
-    // Every match clients have uploaded, listed. Its own chunk, like the
-    // other screens off the main path: nobody reaches the shelf by
-    // playing, so nothing on the way to a match should carry it.
     const {mountUploadedReplays} =
       await import('../areas/replays/replaysScreen');
     const shelf = mountUploadedReplays();
     present({key, dispose: () => shelf.dispose()});
     return;
   }
-  if (key === 'docs') {
-    // The field guide: every def in the game, cross-linked and read from
-    // the same tables the sim plays by. Its chunk (and the three.js preview
-    // code it carries) loads on demand — reading is rarer than playing.
-    const {mountDocs} = await import('../areas/docs/docsScreen');
-    const docs = mountDocs();
-    present({
-      key,
-      dispose: () => docs.dispose(),
-      onRouteChange: () => docs.onRouteChange(),
-    });
-    return;
-  }
-  const mp = launchParams.get('mp');
   if (key === 'menu') {
-    // The pre-boot screens are one page. A bare '/' opens on the start
-    // screen; ?mp=CODE (an invite link, or a reload) opens straight into
-    // that room, and ?open=0 hosts an unlisted one — joinable by code,
-    // absent from the start screen's browser. Either way the shell runs
-    // the lobby and hands the match over in place, so the only reload
-    // between the menu and a multiplayer match is the one nobody asked
-    // for.
-    // The menu is safe ground: nothing is at stake, so a service worker
-    // that finished installing behind a match may take over now.
+    // The menu is safe ground: a service worker that finished installing
+    // behind a match may take over now.
     releaseServiceWorkerUpdates();
-    mountMenu(
-      mp === null
-        ? null
-        : {
-            mp,
-            open: launchParams.get('open') !== '0',
-            init: lobbyInitFromUrl(launchParams),
-          },
-      {
-        onBegin: lobby => {
-          // The shell has already torn itself down (the match needs the
-          // canvas and the pointer events it was holding), so the menu
-          // screen is gone whether or not this succeeds.
-          current = null;
-          void startNetMatch(lobby)
-            .then(match => {
-              // Building a match takes a moment (assets, the world, a
-              // socket), and the player can leave inside it — Back out of
-              // the room, say. Whoever took the page in the meantime keeps
-              // it; this one was born too late.
-              if (current === null) current = match;
-              else match.dispose();
-            })
-            .catch(fatalFrom);
-        },
-        // The relay refused or could not be reached. Offer the reload: it
-        // lands back on this same URL, which is the room if one was named
-        // and the start screen if the trouble came before that.
-        onError: message => showFatal(message, {retry: true}),
-      },
-    );
+    mountMenu();
     present({key, dispose: unmountMenu});
-    // The menu is a waiting room, and what the player is about to press is
-    // known: fetch the match's chunk behind it, so Play does not start a
-    // download. Unawaited and swallowed — this is a head start, not a
-    // dependency, and the button's own import (runMatch above) is the one
-    // that has to succeed.
+    // Fetch the match's chunk behind the menu, so Play starts no download.
     void import('./matchScreen').catch(() => undefined);
     return;
   }
@@ -418,8 +256,6 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
   // ordinary reload of this URL carry, is the older intent.
   const pending = stashGet('session', 'serf-load-pending');
   stashSet('session', 'serf-load-pending', null);
-  // Migrate away any stale handoff left by the old localStorage flow.
-  stashSet('local', 'serf-load-pending', null);
   let raw: string | null = null;
   /** What to call the village in a message about it. */
   let loadName: string | null = null;
@@ -496,12 +332,8 @@ async function routeSafely(opts: {force?: boolean} = {}): Promise<void> {
   }
 }
 
-/**
- * Is this something the player types into? The context menu (and text
- * selection, handled in index.html's stylesheet) is suppressed everywhere
- * else. An <input> with no type attribute reports type 'text', so the
- * bare seed and room-code fields land in the list.
- */
+/** Something the player types into, which keeps its context menu: copy and
+ * paste are how room codes travel. */
 function isTextEntry(target: EventTarget | null): boolean {
   if (target instanceof HTMLTextAreaElement) return true;
   if (target instanceof HTMLInputElement) {
@@ -519,73 +351,17 @@ function isTextEntry(target: EventTarget | null): boolean {
 }
 
 async function boot(): Promise<void> {
-  // The context menu is the browser talking over the game: right-click
-  // gives orders in a match (the canvas has its own guard in
-  // input/controls.ts, but the HUD, the menu and the end card are just as
-  // much game surface) and long-press is a command gesture on phones.
-  // Text fields keep theirs — copy and paste are how room codes travel.
-  //
-  // So does the field guide, which is a document rather than game surface:
-  // it hands text selection back deliberately and its links are real
-  // anchors, and neither is worth much if right-click cannot copy them.
+  // Right-click gives orders, and long-press will be a command gesture.
   document.addEventListener('contextmenu', e => {
-    if (isTextEntry(e.target)) return;
-    if (e.target instanceof Element && e.target.closest('#docs')) return;
-    e.preventDefault();
+    if (!isTextEntry(e.target)) e.preventDefault();
   });
-  // Before anything else takes a click: a player who asked for fullscreen
-  // gets it back on their first gesture (see ui/fullscreen.ts). It survives
-  // a screen change on its own now — nothing unloads — but a real reload
-  // still lands here, and so does a cold start.
-  armFullscreen();
-  // Same posture for sound: autoplay policy keys the AudioContext to a
-  // user gesture, and a launch URL can boot a match without one, so the
-  // audio layer arms capture-phase listeners now and unlocks on whatever
-  // the first real click turns out to be. The store's signals carry the
-  // persisted (or ?mute=1/?vol=) starting point.
-  initAudio({gain: volumeToGain(volume()), muted: muted()});
-  // Single player is a local sim, so with the shell and the models on disk
-  // it plays with the network off entirely. A pending update only takes
-  // over on the menu — never behind a live match — and route() hands the
-  // hold back every time the menu comes up again.
-  //
-  // Not screenKey() here, close as it looks: ?mp=CODE is a menu screen by
-  // that reckoning, but arriving on one may be a match reloading itself
-  // back into its seat (see MenuApp's silent rejoin), and a worker swap
-  // under that is exactly what this handshake exists to prevent.
+  // A pending update only takes over on the menu, never behind a match;
+  // route() hands the hold back every time the menu comes up again.
   registerServiceWorker({
     applyUpdates: !gameChosen(new URLSearchParams(location.search)),
   });
-  // The village from before saves were files, if this device has one:
-  // filed on the shelf, once, ahead of the first screen that could list
-  // it. A no-op — one localStorage read — on every launch after that.
-  await migrateLegacySave();
   startRouter(routeSafely);
   await routeSafely();
-}
-
-/**
- * Take over from the council. The lobby resolved seats and our seat token,
- * and that is all that crossed. No world blob — the server holds the world
- * and sends this seat only what it may see.
- *
- * The menu is already gone by here (the shell tears itself down before
- * calling), so the canvas, the pointer events and a WebGL context are all
- * free to take.
- */
-async function startNetMatch(lobby: LobbyResult): Promise<Screen> {
-  return runMatch(
-    {
-      ...configFromUrl(location.search),
-      players: lobby.seats.map(s => ({
-        kind: playerKindFromKey(s.kind) ?? PlayerKind.human,
-      })),
-      myPlayerId: lobby.myPlayerId,
-      adminEnabled: false,
-    },
-    {net: lobby.net},
-    NET_MATCH_KEY,
-  );
 }
 
 void boot().catch((err: unknown) =>

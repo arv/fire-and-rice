@@ -1,97 +1,94 @@
-import type {Enum} from '../../shared/enum.ts';
-import * as GoodIdNs from './goodIdEnum.ts';
+/** Goods (hand-off section 7). */
+import * as GoodIdNs from '../ids/goodIdEnum.ts';
+import type {GoodId} from '../ids/types.ts';
 
-export type GoodId = Enum<typeof GoodIdNs>;
+/** "No good": empty hands, nothing missing. Not a member of GoodId. */
+export const NO_GOOD = 0;
 
-const G = GoodIdNs;
+export interface GoodDef {
+  id: GoodId;
+  /** Stable word for logs, URLs and debugging. */
+  key: string;
+  name: string;
+  /** Base market price in coin; 0 = the market does not buy it. */
+  marketValue: number;
+  /** Feeds heavy workers, spoils outdoors, may be kept in a granary. */
+  food: boolean;
+  tool: boolean;
+  /** Takes the guilds policy's sale bonus (defs/policies.ts). */
+  crafted: boolean;
+}
 
-/**
- * Every good, in id order — the iteration order the sim reads shelves in,
- * and the order a GoodAmounts enumerates (integer keys enumerate ascending,
- * so the two cannot drift).
- */
-export const GOODS: readonly GoodId[] = [
-  G.water,
-  G.wheat,
-  G.wood,
-  G.stone,
-  G.iron,
-  G.silver,
-  G.gold,
-  G.sword,
-  G.spear,
-  G.bow,
-  G.ale,
-  G.flour,
-  G.food,
-  G.axe,
-  G.pickaxe,
-  G.scythe,
-  G.hammer,
-  G.cauldron,
-  G.rod,
-  G.sled,
-  G.wheelbarrow,
+function good(
+  id: GoodId,
+  key: string,
+  name: string,
+  marketValue: number,
+  flags: {food?: boolean; tool?: boolean; crafted?: boolean} = {},
+): GoodDef {
+  const {food = false, tool = false, crafted = false} = flags;
+  return {id, key, name, marketValue, food, tool, crafted};
+}
+
+/** In id order. */
+export const GOOD_DEFS: readonly GoodDef[] = [
+  good(GoodIdNs.log, 'log', 'Log', 1),
+  good(GoodIdNs.stone, 'stone', 'Stone', 1),
+  good(GoodIdNs.charcoal, 'charcoal', 'Charcoal', 2),
+  good(GoodIdNs.ash, 'ash', 'Ash', 0),
+  good(GoodIdNs.rice, 'rice', 'Rice', 2, {food: true}),
+  good(GoodIdNs.straw, 'straw', 'Straw', 0),
+  good(GoodIdNs.fish, 'fish', 'Fish', 1, {food: true}),
+  good(GoodIdNs.ironSand, 'ironSand', 'Iron sand', 2),
+  good(GoodIdNs.sulfur, 'sulfur', 'Sulfur', 2),
+  good(GoodIdNs.pigIron, 'pigIron', 'Pig iron', 4),
+  good(GoodIdNs.steel, 'steel', 'Steel', 8),
+  good(GoodIdNs.axe, 'axe', 'Axe', 3, {tool: true}),
+  good(GoodIdNs.shovel, 'shovel', 'Shovel', 3, {tool: true}),
+  good(GoodIdNs.pick, 'pick', 'Pick', 3, {tool: true}),
+  good(GoodIdNs.sickle, 'sickle', 'Sickle', 3, {tool: true}),
+  good(GoodIdNs.net, 'net', 'Net', 3, {tool: true}),
+  good(GoodIdNs.hammer, 'hammer', 'Hammer', 3, {tool: true}),
+  good(GoodIdNs.spear, 'spear', 'Spear', 3),
+  good(GoodIdNs.armour, 'armour', 'Armour', 4),
+  good(GoodIdNs.matchlock, 'matchlock', 'Matchlock', 8),
+  good(GoodIdNs.sword, 'sword', 'Sword', 15, {crafted: true}),
+  good(GoodIdNs.horse, 'horse', 'Horse', 12),
+  good(GoodIdNs.sake, 'sake', 'Sake', 6, {crafted: true}),
+  good(GoodIdNs.saltpetre, 'saltpetre', 'Saltpetre', 0),
+  good(GoodIdNs.gunpowder, 'gunpowder', 'Gunpowder', 5),
+  good(GoodIdNs.tea, 'tea', 'Tea', 8, {crafted: true}),
+  good(GoodIdNs.coin, 'coin', 'Coin', 0),
 ];
 
-/**
- * The spelling of each id, for the boundaries that still speak in words: a
- * save file, a docs anchor, the summary the strategist model is shown. The
- * sim itself never reads these — inside the tick a good is its number.
- */
-export const GOOD_KEYS: Readonly<Record<GoodId, string>> = {
-  [G.water]: 'water',
-  [G.wheat]: 'wheat',
-  [G.wood]: 'wood',
-  [G.stone]: 'stone',
-  [G.iron]: 'iron',
-  [G.silver]: 'silver',
-  [G.gold]: 'gold',
-  [G.sword]: 'sword',
-  [G.spear]: 'spear',
-  [G.bow]: 'bow',
-  [G.ale]: 'ale',
-  [G.flour]: 'flour',
-  [G.food]: 'food',
-  [G.axe]: 'axe',
-  [G.pickaxe]: 'pickaxe',
-  [G.scythe]: 'scythe',
-  [G.hammer]: 'hammer',
-  [G.cauldron]: 'cauldron',
-  [G.rod]: 'rod',
-  [G.sled]: 'sled',
-  [G.wheelbarrow]: 'wheelbarrow',
-};
+export const GOOD_IDS: readonly GoodId[] = GOOD_DEFS.map(d => d.id);
 
-const GOOD_BY_KEY = new Map<string, GoodId>(GOODS.map(g => [GOOD_KEYS[g], g]));
-
-/** The id a spelling names, or undefined — the read side of GOOD_KEYS. */
-export function goodFromKey(key: string): GoodId | undefined {
-  return GOOD_BY_KEY.get(key);
+export function goodDef(id: GoodId): GoodDef {
+  return GOOD_DEFS[id - 1]!;
 }
 
+/** A pile of goods: counts by id. An absent good is zero. */
 export type GoodAmounts = Partial<Record<GoodId, number>>;
 
-/**
- * The goods a shelf actually holds, in id order.
- *
- * `Object.keys` cannot be used directly any more and the difference is not
- * cosmetic: it hands back the ids spelled as strings ('3', not 3), which
- * still index the record and never again equal a member. Everything that
- * walks a GoodAmounts goes through here or through goodEntries.
- */
-export function goodKeys(amounts: GoodAmounts): GoodId[] {
-  const out: GoodId[] = [];
-  for (const good of GOODS) if (amounts[good] !== undefined) out.push(good);
-  return out;
+export function goodCount(pile: GoodAmounts, id: GoodId): number {
+  return pile[id] ?? 0;
 }
 
-/** The shelf as id/amount pairs, in id order. */
-export function goodEntries(amounts: GoodAmounts): [GoodId, number][] {
-  const out: [GoodId, number][] = [];
-  for (const good of GOODS) {
-    const n = amounts[good];
-    if (n !== undefined) out.push([good, n]);
-  }
-  return out;
+/** Add (or with a negative n, take) goods, dropping a key that hits zero so
+ * that equal piles hash equal. */
+export function addGoods(pile: GoodAmounts, id: GoodId, n: number): void {
+  const next = (pile[id] ?? 0) + n;
+  if (next === 0) delete pile[id];
+  else pile[id] = next;
+}
+
+/** The pile's entries in id order. */
+export function goodEntries(pile: GoodAmounts): [GoodId, number][] {
+  return Object.entries(pile).map(([k, n]) => [Number(k) as GoodId, n!]);
+}
+
+export function totalGoods(pile: GoodAmounts): number {
+  let total = 0;
+  for (const [, n] of goodEntries(pile)) total += n;
+  return total;
 }

@@ -1,8 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {DEFAULT_MAP_SIZE, tileCount} from '../shared/grid';
-import * as CommandKind from '../sim/commandKindEnum.ts';
+import * as CommandKind from '../sim/ids/commandKindEnum.ts';
+import {MIRRORED_GRIDS} from '../sim/map';
 import type {MapSnapshot} from './messages';
-import type {UnitSnapshot} from './sabLayout';
+import type {UnitRow} from './sabLayout';
 import {
   decodeState,
   encodeCmd,
@@ -15,24 +16,48 @@ import {
 
 const TILES = tileCount(DEFAULT_MAP_SIZE);
 
+function row(id: number, patch: Partial<UnitRow> = {}): UnitRow {
+  return {
+    id,
+    x: 1,
+    y: 2,
+    maxHp: 480,
+    kind: 7,
+    owner: 3,
+    hpPct: 200,
+    action: 1,
+    order: 4,
+    profession: 2,
+    carryGood: 27,
+    carryCount: 10,
+    rank: 4,
+    ammo: 3,
+    facing: 255,
+    targetDist: 12,
+    flags: 1,
+    ...patch,
+  };
+}
+
 function fakeMap(): MapSnapshot {
   const map: MapSnapshot = {
     size: DEFAULT_MAP_SIZE,
     play: DEFAULT_MAP_SIZE,
     terrain: new Uint8Array(TILES),
-    resource: new Uint8Array(TILES),
+    node: new Uint8Array(TILES),
     blocked: new Uint8Array(TILES),
     pathLevel: new Uint8Array(TILES),
-    buildingAt: new Int16Array(TILES),
+    buildingAt: new Int32Array(TILES),
     height: new Float32Array(TILES),
   };
   for (let i = 0; i < TILES; i++) {
     map.terrain[i] = i % 7;
-    map.resource[i] = i % 5;
+    map.node[i] = i % 5;
     map.blocked[i] = i % 2;
     map.pathLevel[i] = i % 3;
     // Negative values prove the signedness survives (-1 = no building).
-    map.buildingAt[i] = i % 11 === 0 ? -1 : i % 3000;
+    // ...and ids past 16 bits that they are carried whole.
+    map.buildingAt[i] = i % 11 === 0 ? -1 : i * 7;
     map.height[i] = i * 0.015625; // exact in binary32
   }
   return map;
@@ -50,12 +75,9 @@ describe('state frames', () => {
     expect(frame.tick).toBe(42);
     expect(frame.playerId).toBe(3);
     expect(frame.json).toEqual({buildings: [{id: 1}]});
-    expect(frame.map.terrain).toEqual(map.terrain);
-    expect(frame.map.resource).toEqual(map.resource);
-    expect(frame.map.blocked).toEqual(map.blocked);
-    expect(frame.map.pathLevel).toEqual(map.pathLevel);
-    expect(frame.map.buildingAt).toEqual(map.buildingAt);
-    expect(frame.map.height).toEqual(map.height);
+    for (const grid of MIRRORED_GRIDS) {
+      expect(frame.map[grid], grid).toEqual(map[grid]);
+    }
     expect(frame.explored).toEqual(explored);
   });
 
@@ -73,46 +95,21 @@ describe('state frames', () => {
     expect(frame.map.height).toEqual(map.height);
   });
 
-  it('round-trips the hot frame', () => {
-    const units: UnitSnapshot[] = [
-      {
-        id: 1,
-        x: 12.5,
-        y: 0.25,
-        kind: 2,
-        owner: 0,
-        hpPct: 255,
-        maxHp: 120, // armoured: above the kind's number
-        carrying: 3,
-        action: 1,
-        workKind: 4,
-        profession: 2,
-        facing: 64,
-        targetDist: 40,
-        buffs: 1,
-      },
-      {
-        id: 9999,
-        x: 63.75,
-        y: 31.5,
-        kind: 6,
-        owner: 255, // BANDIT rides the byte raw
-        hpPct: 0,
-        maxHp: 45,
-        carrying: 0,
-        action: 3,
-        workKind: 0,
-        profession: 0,
-        facing: 0,
-        targetDist: 0,
-        buffs: 0,
-      },
+  it('round-trips the hot frame, 32-bit ids and 16-bit hit points', () => {
+    const units: UnitRow[] = [
+      row(1, {x: 12.5, y: 0.25}),
+      row(100_000, {x: 63.75, y: 31.5, maxHp: 65535, owner: 0, flags: 0}),
     ];
     const frame = decodeState(encodeHot(7, units));
     expect(frame?.kind).toBe('hot');
     if (frame?.kind !== 'hot') return;
     expect(frame.tick).toBe(7);
     expect(frame.units).toEqual(units);
+  });
+
+  it('drops a hot frame shorter than the rows it claims', () => {
+    const whole = encodeHot(7, [row(1), row(2)]);
+    expect(decodeState(whole.subarray(0, whole.length - 3))).toBeNull();
   });
 
   it('round-trips an empty hot frame', () => {
@@ -130,11 +127,11 @@ describe('state frames', () => {
       json: {buildings: [], jobs: []},
     });
 
-    const cmd = decodeState(encodeCmd(5, [{kind: CommandKind.hireSerf}]));
+    const cmd = decodeState(encodeCmd(5, [{kind: CommandKind.surrender}]));
     expect(cmd).toEqual({
       kind: 'cmd',
       seq: 5,
-      commands: [{kind: CommandKind.hireSerf}],
+      commands: [{kind: CommandKind.surrender}],
     });
   });
 

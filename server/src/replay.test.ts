@@ -2,13 +2,14 @@ import {describe, expect, it} from 'vitest';
 import {parseReplay, type ReplayData} from '../../src/app/replay.ts';
 import {DEFAULT_MAP_SIZE} from '../../src/shared/grid.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
-import * as CommandKind from '../../src/sim/commandKindEnum.ts';
+import {AiSeats} from '../../src/sim/aiSeats.ts';
 import type {SimCommand} from '../../src/sim/commands.ts';
-import * as BuildingTypeId from '../../src/sim/defs/buildingTypeIdEnum.ts';
-import * as MatchState from '../../src/sim/matchStateEnum.ts';
+import {createWorld} from '../../src/sim/create.ts';
+import * as BuildingTypeId from '../../src/sim/ids/buildingTypeIdEnum.ts';
+import * as CommandKind from '../../src/sim/ids/commandKindEnum.ts';
+import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
 import {deserializeWorld, serializeWorld} from '../../src/sim/save.ts';
 import {tickWorld, type PlayerCommand} from '../../src/sim/tick.ts';
-import {createWorld} from '../../src/sim/world.ts';
 import {roomFromRecord, roomToRecord} from './persist.ts';
 import {
   TICK_MS,
@@ -62,10 +63,9 @@ describe('server replay recording', () => {
   it('is withheld while the match is undecided', () => {
     const room = createRoom('closed', {
       ai: 1,
-      bandits: false,
       seed: 555,
       size: DEFAULT_MAP_SIZE,
-      bots: [],
+      difficulty: 'normal',
     });
     const seat = addSeat(room, 'human', null);
     startMatch(room);
@@ -80,10 +80,9 @@ describe('server replay recording', () => {
     // over is not the game being over.
     const room = createRoom('closed', {
       ai: 0,
-      bandits: false,
       seed: 21,
       size: DEFAULT_MAP_SIZE,
-      bots: [],
+      difficulty: 'normal',
     });
     const winner = addSeat(room, 'human', null);
     addSeat(room, 'human', null);
@@ -105,10 +104,9 @@ describe('server replay recording', () => {
   it('records what the table said under the tick it was said on', () => {
     const room = createRoom('closed', {
       ai: 0,
-      bandits: false,
       seed: 77,
       size: DEFAULT_MAP_SIZE,
-      bots: [],
+      difficulty: 'normal',
     });
     const host = addSeat(room, 'human', null);
     const ally = addSeat(room, 'human', null);
@@ -138,16 +136,26 @@ describe('server replay recording', () => {
   it('reproduces the pumped match without re-running the AI', () => {
     const room = createRoom('closed', {
       ai: 1,
-      bandits: false,
       seed: 900,
       size: DEFAULT_MAP_SIZE,
-      bots: [],
+      difficulty: 'normal',
     });
     const seat = addSeat(room, 'human', null);
     startMatch(room);
+    // A brain that gives an order now and then, standing in for wave 3's.
+    room.ai = new AiSeats(room.world!, player => ({
+      playerId: player.id,
+      decide: world =>
+        world.tick % 90 === 10
+          ? [{kind: CommandKind.stopUnits, unitIds: [40]}]
+          : [],
+    }));
 
     advance(room, 50);
-    order(room, seat, {kind: CommandKind.hireSerf});
+    order(room, seat, {
+      kind: CommandKind.layRoad,
+      tiles: [4000, 4001],
+    });
     advance(room, 100);
     order(room, seat, {
       kind: CommandKind.moveUnits,
@@ -156,10 +164,11 @@ describe('server replay recording', () => {
       y: 20,
     });
     order(room, seat, {
-      kind: CommandKind.placeBuilding,
-      building: BuildingTypeId.well,
-      x: 30,
-      y: 30,
+      kind: CommandKind.build,
+      building: BuildingTypeId.woodcutter,
+      x: 45,
+      y: 45,
+      facing: 0,
     });
     advance(room, 250);
 
@@ -186,15 +195,14 @@ describe('server replay recording', () => {
   it('carries the log across a same-version restore, whole match intact', () => {
     const room = createRoom('closed', {
       ai: 1,
-      bandits: false,
       seed: 4141,
       size: DEFAULT_MAP_SIZE,
-      bots: [],
+      difficulty: 'normal',
     });
     const seat = addSeat(room, 'human', null);
     startMatch(room);
     advance(room, 60);
-    order(room, seat, {kind: CommandKind.hireSerf});
+    order(room, seat, {kind: CommandKind.surrender});
     advance(room, 60);
 
     // Deploy under the same version: the log rides the snapshot and keeps
@@ -231,15 +239,14 @@ describe('server replay recording', () => {
   it('rebases onto the snapshot when the version changed across the deploy', () => {
     const room = createRoom('closed', {
       ai: 1,
-      bandits: false,
       seed: 660,
       size: DEFAULT_MAP_SIZE,
-      bots: [],
+      difficulty: 'normal',
     });
     const seat = addSeat(room, 'human', null);
     startMatch(room);
     advance(room, 80);
-    order(room, seat, {kind: CommandKind.hireSerf});
+    order(room, seat, {kind: CommandKind.surrender});
     advance(room, 40);
 
     const record = roomToRecord(room)!;

@@ -12,12 +12,11 @@ import type {
   WorkerToMain,
 } from '../protocol/messages';
 import * as NetState from '../protocol/netStateEnum.ts';
-import {SAB_BYTES, SabWriter, type UnitSnapshot} from '../protocol/sabLayout';
+import {SAB_BYTES, SabWriter, type UnitRow} from '../protocol/sabLayout';
 import {decodeState, encodeCmd, encodePing} from '../protocol/state';
 import * as WorkerToMainKind from '../protocol/workerToMainKindEnum.ts';
-import * as CommandKind from '../sim/commandKindEnum.ts';
 import type {SimCommand} from '../sim/commands';
-import {layIce, type IceMap} from '../sim/ice';
+import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 
 /**
  * The multiplayer client's end of the wire. It holds the socket, decodes the
@@ -43,8 +42,8 @@ let myPlayerId = 0;
 let predictor: MovePredictor | null = null;
 /** The latest server frame — where an order starts from. Indexed lazily:
  * frames arrive at 20 Hz but the index is only needed on a user command. */
-let lastUnitRows: readonly UnitSnapshot[] = [];
-let lastUnitsIndex: Map<number, UnitSnapshot> | null = null;
+let lastUnitRows: readonly UnitRow[] = [];
+let lastUnitsIndex: Map<number, UnitRow> | null = null;
 
 function post(msg: WorkerToMain, transfer: Transferable[] = []): void {
   (self as unknown as Worker).postMessage(msg, transfer);
@@ -81,13 +80,9 @@ function rosterUpdate(
     admin: payload.admin,
     events: [],
     outcome: payload.outcome,
-    jobs: [],
     invariantViolations: [],
   };
 }
-
-/** The map the predictor paths on, kept to lay the season's ice over. */
-let iceMap: (MapSnapshot & IceMap) | null = null;
 
 function onInit(
   tick: number,
@@ -98,8 +93,6 @@ function onInit(
   // Prediction paths on the map we were given, with the same pathfinder the
   // server moves with. A resend means the world moved on without us, so any
   // guess in flight is stale.
-  iceMap = map;
-  layIce(map, tick);
   predictor = new MovePredictor(map);
   if (!started) {
     started = true;
@@ -119,12 +112,7 @@ function onInit(
   }
   // Reconnect: the server's world moved on without us, so replace the
   // mirror's mutable map wholesale rather than trusting missed deltas.
-  const update = rosterUpdate(tick, payload, {
-    resource: map.resource,
-    blocked: map.blocked,
-    pathLevel: map.pathLevel,
-    buildingAt: map.buildingAt,
-  });
+  const update = rosterUpdate(tick, payload, map);
   update.explored = explored;
   post(update);
 }
@@ -137,9 +125,6 @@ function onFrame(data: Uint8Array): void {
       onInit(frame.tick, frame.map, frame.explored, frame.json as InitPayload);
       return;
     case 'hot': {
-      // The lakes freeze and open on the tick; the predictor paths on
-      // this map, and has to see the ice the server walks on.
-      if (iceMap) layIce(iceMap, frame.tick);
       lastUnitRows = frame.units;
       lastUnitsIndex = null;
       predictor?.apply(frame.units, myPlayerId);
@@ -293,11 +278,8 @@ function sendCommands(commands: SimCommand[]): void {
   if (socket?.readyState !== WebSocket.OPEN) return;
   // Start moving before the server has heard the order — the dead window
   // between click and answer is the whole of what a player feels as lag.
-  // Not for a queued order: the men it names are mostly still walking the
-  // one before it, and a guess that turns them toward the new tile now is
-  // a twitch the server's answer then has to undo.
   for (const cmd of commands) {
-    if (cmd.kind === CommandKind.moveUnits && !cmd.queue) {
+    if (cmd.kind === CommandKind.moveUnits) {
       lastUnitsIndex ??= new Map(lastUnitRows.map(u => [u.id, u]));
       predictor?.order(cmd.unitIds, cmd.x, cmd.y, lastUnitsIndex);
     }

@@ -1,0 +1,46 @@
+/** Combat (hand-off sections 4 and 10). */
+import {seconds} from './time.ts';
+
+/** Each rank adds this share of base HP and damage. */
+export const RANK_BONUS = 0.15;
+/** Ashigaru deal this multiple against mounted units. */
+export const SPEAR_VS_MOUNTED = 2;
+
+export const SPEAR_WALL_ARMOUR = 0.5;
+/** First hit of a spear wall on a charging enemy. */
+export const SPEAR_WALL_COUNTER = 3;
+
+export const VOLLEY_RANGE = 6;
+export const VOLLEY_DAMAGE = 60;
+export const VOLLEY_RELOAD_TICKS = seconds(8);
+export const VOLLEY_RELOAD_DRILLED_TICKS = seconds(5);
+export const VOLLEY_HIT_CHANCE = 0.7;
+export const VOLLEY_HIT_CHANCE_RAIN = 0.3;
+/** Gunpowder a musketeer carries; one shot uses one. */
+export const MUSKET_AMMO = 3;
+
+export const CHARGE_SPEED = 2;
+export const CHARGE_TICKS = seconds(3);
+export const CHARGE_DAMAGE_BONUS = 1;
+export const CHARGE_COOLDOWN_TICKS = seconds(20);
+
+export const MUSKET_VS_BUILDING = 0.5;
+export const GARRISON_MUSKET_RANGE_BONUS = 2;
+export const GARRISON_HEAL_PER_SECOND = 2;
+
+/** Promotion (section 4). A military building given one sake raises a
+ * soldier from rank 0 to 1, or from 1 to 2. */
+export const SAKE_MAX_RANK = 2;
+/** With a castle held, a second sake takes ashigaru and musketeers to 3. */
+export const SAKE_MAX_RANK_WITH_CASTLE = 3;
+/** A tea ceremony raises a samurai in the nearest military building from 2
+ * to 3, or from 3 to 4. */
+export const CEREMONY_MIN_RANK = 2;
+export const CEREMONY_MAX_RANK = 4;
+/** Samurai armed with folded-steel swords start at this rank. */
+export const FOLDED_STEEL_START_RANK = 1;
+
+/** Siege (section 10): an unfed castle neither heals nor repairs. How fast
+ * it wears and what it eats are not given: guesses, for task 2D. */
+export const SIEGE_WEAR_PER_SECOND = 2;
+export const CASTLE_RICE_TICKS = seconds(60);

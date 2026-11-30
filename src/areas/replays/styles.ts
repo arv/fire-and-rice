@@ -1,4 +1,5 @@
-import {GOLD} from '../../ui/gold';
+/** The shelf's one accent. */
+const GOLD = '#e5c469';
 
 /**
  * The shelf's one sheet, in the HUD's glass-and-gold language. Two rules

@@ -1,8 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {DEFAULT_MAP_SIZE, tileCount} from '../shared/grid';
 import {WORLD_SAVE_VERSION} from '../shared/saveVersion';
-import * as MissionId from '../sim/defs/missionIdEnum.ts';
-import {MISSION_KEYS} from '../sim/defs/missions';
 import {
   envelopeSave,
   looksLikeSave,
@@ -72,13 +70,13 @@ describe('the metadata head', () => {
       JSON.stringify({big: 'x'.repeat(4000)}),
       explored,
       {
-        mission: MISSION_KEYS[MissionId.clearing],
+        mission: 'first-mission',
         opponents: 2,
       },
     );
     expect(readSaveMeta(raw.slice(0, 512))).toEqual({
       world: WORLD_SAVE_VERSION,
-      mission: MISSION_KEYS[MissionId.clearing],
+      mission: 'first-mission',
       opponents: 2,
     });
   });

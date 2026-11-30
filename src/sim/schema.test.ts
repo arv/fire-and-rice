@@ -1,0 +1,264 @@
+/**
+ * Save, clone and hash come from one registration (worldType.ts). These
+ * tests hold the three together:
+ *  - nothing is on a world that the schema does not declare;
+ *  - every field the schema declares changes the hash, survives a save and
+ *    is not shared by a clone — found by walking the world, so a field added
+ *    later is covered without editing this file;
+ *  - a saved or cloned world ticks on exactly like the original, which is
+ *    what catches state hidden outside the world.
+ */
+import {describe, expect, it} from 'vitest';
+import {cloneWorld} from './clone.ts';
+import {createWorld} from './create.ts';
+import {hashWorld} from './hash.ts';
+import * as BuildingTypeId from './ids/buildingTypeIdEnum.ts';
+import * as K from './ids/commandKindEnum.ts';
+import * as GoodId from './ids/goodIdEnum.ts';
+import * as PlayerKind from './ids/playerKindEnum.ts';
+import {MAP_SHAPE} from './map.ts';
+import {deserializeWorld, serializeWorld} from './save.ts';
+import {
+  counts,
+  dict,
+  Hasher,
+  int,
+  list,
+  record,
+  SchemaError,
+  type Type,
+} from './schema.ts';
+import {defineSlice, getSlice, type System} from './systems/system.ts';
+import {run} from './testUtils.ts';
+import type {PlayerCommand} from './tick.ts';
+import {BUILDING, PLAYER, UNIT, WORLD_CORE, placeBuilding} from './world.ts';
+import type {World} from './world.ts';
+import {slicesOf, worldType} from './worldType.ts';
+
+const TRANSIENT = [
+  'slices',
+  'pendingDeltas',
+  'pendingEvents',
+  'cache',
+  'mapRevision',
+];
+/** Not state: nothing to keep in step. Slices are state, and are walked. */
+const OUTSIDE_STATE = TRANSIENT.filter(k => k !== 'slices');
+
+/** A world with a unit on the march, a site with goods and a body, so that
+ * every collection has something in it. */
+function busyWorld(): World {
+  const world = createWorld({
+    seed: 7,
+    players: [{kind: PlayerKind.human}, {kind: PlayerKind.ai}],
+  });
+  const site = placeBuilding(
+    world,
+    BuildingTypeId.woodcutter,
+    0,
+    world.starts[0]!.x + 5,
+    world.starts[0]!.y,
+  );
+  site.inputs = {[GoodId.log]: 2};
+  site.outputs = {[GoodId.stone]: 1};
+  site.stock = {[GoodId.rice]: 3};
+  const walkers = [...world.units.values()]
+    .filter(u => u.owner === 0)
+    .slice(0, 4)
+    .map(u => u.id);
+  const move: PlayerCommand = {
+    playerId: 0,
+    cmd: {
+      kind: K.moveUnits,
+      unitIds: walkers,
+      x: world.starts[0]!.x - 12,
+      y: world.starts[0]!.y + 9,
+    },
+  };
+  run(world, 10, [move]);
+  world.objectivesDone = [false];
+  return world;
+}
+
+type Path = (string | number)[];
+
+/**
+ * Every leaf of a world's state: the places a copy could go wrong. In the
+ * core, the first element of each collection speaks for the rest, which
+ * share its record type. In the slices every element is walked (`all`), as
+ * their types are whatever a system wrote.
+ */
+function leaves(value: unknown, path: Path = [], all = false): Path[] {
+  if (ArrayBuffer.isView(value)) return [[...path, 0]];
+  const walkAll = all || path[0] === 'slices';
+  if (value instanceof Map) {
+    const keys = [...value.keys()] as (number | string)[];
+    return keys.length === 0
+      ? [path]
+      : (walkAll ? keys : keys.slice(0, 1)).flatMap(k =>
+          leaves(value.get(k), [...path, k], walkAll),
+        );
+  }
+  if (Array.isArray(value)) {
+    return value.length === 0
+      ? [path]
+      : (walkAll ? value : value.slice(0, 1)).flatMap((v, i) =>
+          leaves(v, [...path, i], walkAll),
+        );
+  }
+  if (typeof value === 'object' && value !== null) {
+    const entries = Object.entries(value);
+    if (entries.length === 0) return [path];
+    return entries.flatMap(([k, v]) => leaves(v, [...path, k], walkAll));
+  }
+  return [path];
+}
+
+function step(target: unknown, key: string | number): unknown {
+  return target instanceof Map
+    ? target.get(key)
+    : (target as Record<string | number, unknown>)[key];
+}
+
+/** Change the leaf at `path` in place. */
+function disturb(world: World, path: Path): void {
+  let target: unknown = world;
+  for (const key of path.slice(0, -1)) target = step(target, key);
+  const key = path.at(-1)!;
+  const value = step(target, key);
+  const set = (v: unknown): void => {
+    if (target instanceof Map) target.set(key, v);
+    else (target as Record<string | number, unknown>)[key] = v;
+  };
+  if (typeof value === 'number') set(value + 1);
+  else if (typeof value === 'boolean') set(!value);
+  else if (Array.isArray(value)) value.push(1);
+  else if (value instanceof Map) value.set(1, 1);
+  else if (typeof value === 'object' && value !== null) {
+    (value as Record<number, number>)[GoodId.log] = 9;
+  } else throw new Error(`cannot disturb ${path.join('.')}`);
+}
+
+function declared(shape: {fields: object}, value: object): void {
+  expect(Object.keys(value).sort()).toEqual(Object.keys(shape.fields).sort());
+}
+
+describe('the world schema', () => {
+  it('declares every property a world and its records have', () => {
+    const world = busyWorld();
+    expect(
+      Object.keys(world)
+        .filter(k => !TRANSIENT.includes(k))
+        .sort(),
+    ).toEqual(Object.keys(WORLD_CORE.fields).sort());
+    for (const u of world.units.values()) declared(UNIT, u);
+    for (const b of world.buildings.values()) declared(BUILDING, b);
+    for (const p of world.players) declared(PLAYER, p);
+    declared(MAP_SHAPE, world.map);
+  });
+
+  it('keeps hash, save and clone in step for every field', () => {
+    const world = busyWorld();
+    const hash = hashWorld(world);
+    // An empty slices map is one "leaf" with nothing to disturb.
+    const paths = leaves(world).filter(
+      p =>
+        !OUTSIDE_STATE.includes(p[0] as string) &&
+        !(p[0] === 'slices' && p.length === 1),
+    );
+    expect(paths.length).toBeGreaterThan(60);
+    for (const path of paths) {
+      const name = path.join('.');
+      const changed = cloneWorld(world);
+      expect(hashWorld(changed), `clone: ${name}`).toBe(hash);
+      disturb(changed, path);
+      expect(hashWorld(changed), `hash misses ${name}`).not.toBe(hash);
+      // The clone shared nothing with the original.
+      expect(hashWorld(world), `clone shares ${name}`).toBe(hash);
+    }
+  });
+
+  it('round-trips a save to the same world', () => {
+    const world = busyWorld();
+    const loaded = deserializeWorld(serializeWorld(world));
+    expect(hashWorld(loaded)).toBe(hashWorld(world));
+    expect(loaded.units).toEqual(world.units);
+    expect(loaded.buildings).toEqual(world.buildings);
+    expect(loaded.map).toEqual(world.map);
+    expect(loaded.slices).toEqual(world.slices);
+  });
+
+  it('ticks a loaded and a cloned world exactly like the original', () => {
+    const world = busyWorld();
+    const loaded = deserializeWorld(serializeWorld(world));
+    const cloned = cloneWorld(world);
+    run(world, 300);
+    run(loaded, 300);
+    run(cloned, 300);
+    expect(hashWorld(loaded)).toBe(hashWorld(world));
+    expect(hashWorld(cloned)).toBe(hashWorld(world));
+  });
+
+  it('refuses a save from another version or another shape', () => {
+    const file = JSON.parse(serializeWorld(busyWorld())) as Record<
+      string,
+      unknown
+    >;
+    expect(() =>
+      deserializeWorld(JSON.stringify({...file, version: 10})),
+    ).toThrow(/another version/);
+    expect(() =>
+      deserializeWorld(JSON.stringify({...file, schema: 'deadbeef'})),
+    ).toThrow(/shaped differently/);
+  });
+});
+
+describe('a system slice', () => {
+  const JOB = record({from: int(), loads: counts()});
+  const jobs = defineSlice('test.jobs', dict(JOB), () => new Map());
+  const queue = defineSlice('test.queue', list(int()), () => [] as number[]);
+  const system: System = {name: 'test', slices: [queue, jobs]};
+
+  function worldWithSlices(): {world: World; type: Type<World>} {
+    const world = busyWorld();
+    for (const s of system.slices!) world.slices.set(s.name, s.init());
+    getSlice(world, jobs).set(1, {from: 2, loads: {[GoodId.log]: 1}});
+    getSlice(world, queue).push(4);
+    const type = worldType(slicesOf([system]));
+    return {world, type};
+  }
+
+  const digest = (type: Type<World>, world: World): number => {
+    const h = new Hasher();
+    type.hash(h, world);
+    return h.digest();
+  };
+
+  it('is saved, cloned and hashed by being listed', () => {
+    const {world, type} = worldWithSlices();
+    const loaded = type.decode(
+      JSON.parse(JSON.stringify(type.encode(world))) as unknown,
+    );
+    expect(digest(type, loaded)).toBe(digest(type, world));
+    expect(getSlice(loaded, jobs)).toEqual(getSlice(world, jobs));
+    const cloned = type.clone(world);
+    getSlice(cloned, jobs).get(1)!.loads[GoodId.log] = 5;
+    expect(getSlice(world, jobs).get(1)!.loads[GoodId.log]).toBe(1);
+    expect(digest(type, cloned)).not.toBe(digest(type, world));
+  });
+
+  it('is ordered by name, and two may not share one', () => {
+    expect(slicesOf([system]).map(s => s.name)).toEqual([
+      'test.jobs',
+      'test.queue',
+    ]);
+    expect(() => slicesOf([system, system])).toThrow(/two slices/);
+  });
+
+  it('refuses a save missing it', () => {
+    const {world, type} = worldWithSlices();
+    const raw = type.encode(world) as {slices: Record<string, unknown>};
+    delete raw.slices['test.queue'];
+    expect(() => type.decode(raw)).toThrow(SchemaError);
+  });
+});

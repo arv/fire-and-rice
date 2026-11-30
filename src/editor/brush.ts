@@ -1,21 +1,16 @@
-import {inBounds, tileIdx, tileX, tileY} from '../shared/grid.ts';
+import {inBounds, tileIdx} from '../shared/grid.ts';
 import {clamp, hash2} from '../shared/math.ts';
-import {WOOD_MAX_AMT} from '../sim/defs/balance.ts';
-import {
-  inPlayArea,
-  tileBlocks,
-  type TerrainKind,
-  type TileResourceKind,
-} from '../sim/map.ts';
-import * as Terrain from '../sim/terrainEnum.ts';
-import * as TileResource from '../sim/tileResourceEnum.ts';
+import * as Node from '../sim/ids/nodeIdEnum.ts';
+import * as Terrain from '../sim/ids/terrainIdEnum.ts';
+import type {NodeId, TerrainId} from '../sim/ids/types.ts';
+import {recomputeTileBlocked} from '../sim/map.ts';
 import type {EditorMapState} from './editorMap.ts';
 import {foldBasis, rotatePoint} from './symmetry.ts';
 
 /** What a click paints. The start-move tool lives in the controls, not here. */
 export type Tool =
-  | {kind: 'terrain'; terrain: TerrainKind}
-  | {kind: 'resource'; res: TileResourceKind} // TileResource.None = eraser
+  | {kind: 'terrain'; terrain: TerrainId}
+  | {kind: 'node'; node: NodeId} // Node.none = eraser
   | {kind: 'height'; dir: 1 | -1}
   | {kind: 'noise'};
 
@@ -35,17 +30,23 @@ export interface BrushOptions {
   anchor?: {x: number; y: number};
 }
 
-/**
- * Per-resource starting amounts — worldgen's own cluster values, so an
- * editor grove or seam behaves exactly like a generated one.
- */
-export const RESOURCE_AMOUNTS: Record<number, number> = {
-  [TileResource.Wood]: WOOD_MAX_AMT,
-  [TileResource.Rock]: 10,
-  [TileResource.IronDep]: 24,
-  [TileResource.SilverDep]: 20,
-  [TileResource.GoldDep]: 12,
+/** What a painted node holds. */
+export const NODE_AMOUNTS: Record<number, number> = {
+  [Node.tree]: 1,
+  [Node.sapling]: 1,
+  [Node.rock]: 40,
+  [Node.sulfurVent]: 40,
+  [Node.ironSand]: 40,
+  [Node.fish]: 20,
 };
+
+/** Which ground a node may stand on: fish in water, the rest on land. Task
+ * 1A refines this. */
+export function nodeFits(node: NodeId, terrain: number): boolean {
+  return node === Node.fish
+    ? terrain === Terrain.water
+    : terrain !== Terrain.water;
+}
 
 /**
  * Height bands the brush keeps terrain honest against (worldgen's own, see
@@ -78,13 +79,12 @@ export const HEIGHT_STEP = 0.18;
  */
 const FRAY_MIN = 0.78;
 const FRAY_SPAN = 0.4;
-/** placeCluster's densities (map.ts): groves 0.75, outcrops 0.85, seams 1. */
+/** Groves and outcrops scatter; seams and vents paint solid. */
 const PAINT_DENSITY: Record<number, number> = {
-  [TileResource.Wood]: 0.75,
-  [TileResource.Rock]: 0.85,
-  [TileResource.IronDep]: 1,
-  [TileResource.SilverDep]: 1,
-  [TileResource.GoldDep]: 1,
+  [Node.tree]: 0.75,
+  [Node.sapling]: 0.75,
+  [Node.rock]: 0.85,
+  [Node.fish]: 0.1,
 };
 
 /** Jitter in [0,1) from stamp-local coords, quantized to half tiles. */
@@ -152,8 +152,8 @@ export function applyBrush(
   // smooth falloff. Everything painted frays.
   const frayed =
     tool.kind === 'terrain' ||
-    (tool.kind === 'resource' && tool.res !== TileResource.None);
-  const density = tool.kind === 'resource' ? (PAINT_DENSITY[tool.res] ?? 1) : 1;
+    (tool.kind === 'node' && tool.node !== Node.none);
+  const density = tool.kind === 'node' ? (PAINT_DENSITY[tool.node] ?? 1) : 1;
   const needsLocal = frayed || density < 1 || tool.kind === 'noise';
   const reach = frayed ? r * (FRAY_MIN + FRAY_SPAN) : r;
 
@@ -211,17 +211,8 @@ export function applyBrush(
       dirty.push(i);
   }
 
-  // Walkability follows immediately: no buildings exist while editing, so
-  // the landscape rule plus the play-area gate is the whole answer — the
-  // scenery margin is paintable but never walkable, exactly as
-  // recomputeBlocked enforces on load.
-  for (const i of dirty) {
-    map.blocked[i] =
-      tileBlocks(map.terrain[i]!, map.resource[i]!) ||
-      !inPlayArea(map, tileX(i, size), tileY(i, size))
-        ? 1
-        : 0;
-  }
+  // Walkability follows at once; the scenery margin stays unwalkable.
+  for (const i of dirty) recomputeTileBlocked(map, i);
   return dirty;
 }
 
@@ -248,38 +239,28 @@ function applyToTile(
       const before = map.terrain[i]!;
       const beforeH = map.height[i]!;
       map.terrain[i] = tool.terrain;
-      switch (tool.terrain) {
-        case Terrain.Water:
-          // Water carries no standing resources, and its bed must sit
-          // below the plane or the shader discards into a hole.
-          map.resource[i] = TileResource.None;
-          map.resourceAmt[i] = 0;
-          map.height[i] = Math.min(beforeH, WATER_PAINT_DEPTH);
-          break;
-        case Terrain.Rock:
-          map.resource[i] = TileResource.None;
-          map.resourceAmt[i] = 0;
-          map.height[i] = Math.max(beforeH, ROCK_FLOOR);
-          break;
-        default:
-          // Grass: lift a former bed back above the waterline.
-          if (beforeH < LAND_MIN) map.height[i] = GRASS_FLOOR;
-          break;
+      const node = map.node[i]! as NodeId;
+      if (node !== Node.none && !nodeFits(node, tool.terrain)) {
+        map.node[i] = Node.none;
+        map.nodeAmt[i] = 0;
+      }
+      if (tool.terrain === Terrain.water) {
+        // A water bed sits below the water plane.
+        map.height[i] = Math.min(beforeH, WATER_PAINT_DEPTH);
+      } else if (tool.terrain === Terrain.mountain) {
+        map.height[i] = Math.max(beforeH, ROCK_FLOOR);
+      } else if (beforeH < LAND_MIN) {
+        map.height[i] = GRASS_FLOOR; // lift a former bed out of the water
       }
       return before !== tool.terrain || map.height[i] !== beforeH;
     }
-    case 'resource': {
-      if (tool.res !== TileResource.None) {
-        // Standing resources and deposits live on grass only, like worldgen.
-        if (map.terrain[i] !== Terrain.Grass) return false;
-        if (map.resource[i] === tool.res) return false;
-        map.resource[i] = tool.res;
-        map.resourceAmt[i] = RESOURCE_AMOUNTS[tool.res]!;
-        return true;
+    case 'node': {
+      if (map.node[i] === tool.node) return false;
+      if (tool.node !== Node.none && !nodeFits(tool.node, map.terrain[i]!)) {
+        return false;
       }
-      if (map.resource[i] === TileResource.None) return false;
-      map.resource[i] = TileResource.None;
-      map.resourceAmt[i] = 0;
+      map.node[i] = tool.node;
+      map.nodeAmt[i] = NODE_AMOUNTS[tool.node] ?? 0;
       return true;
     }
     case 'height':
@@ -294,7 +275,7 @@ function applyToTile(
       // bed but never lifts it into land, and never digs a meadow under
       // the waterline — that's the water brush's job.
       const after =
-        map.terrain[i] === Terrain.Water
+        map.terrain[i] === Terrain.water
           ? clamp(before + step, WATER_BED_MIN, WATER_BED_MAX)
           : clamp(before + step, LAND_MIN, LAND_MAX);
       if (after === before) return false;
@@ -339,8 +320,8 @@ export function toolApplies(
 ): boolean {
   if (!inBounds(x, y, state.map.size)) return false;
   const i = tileIdx(Math.floor(x), Math.floor(y), state.map.size);
-  if (tool.kind === 'resource' && tool.res !== TileResource.None) {
-    return state.map.terrain[i] === Terrain.Grass;
+  if (tool.kind === 'node' && tool.node !== Node.none) {
+    return nodeFits(tool.node, state.map.terrain[i]!);
   }
   return true;
 }

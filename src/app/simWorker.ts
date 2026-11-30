@@ -9,24 +9,23 @@ import type {
 import {SAB_BYTES, SabWriter} from '../protocol/sabLayout';
 import {
   snapBuildings,
-  snapJobs,
+  snapMap,
   snapPlayers,
-  unitSnapshots,
+  unitRows,
 } from '../protocol/snapshot';
 import * as WorkerToMainKind from '../protocol/workerToMainKindEnum.ts';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {AiSeats} from '../sim/aiSeats';
-import {
-  checkInvariants,
-  checkLedger,
-  countGoods,
-} from '../sim/debug/invariants';
-import {MATCHER_INTERVAL, TICK_MS} from '../sim/defs/balance';
-import type {GoodAmounts} from '../sim/defs/goods';
+import {createWorldAsync, type WorldConfig} from '../sim/create';
+import {checkInvariants} from '../sim/debug/invariants';
+import {debugOverlay} from '../sim/debug/overlay';
 import {deserializeWorld, serializeWorld} from '../sim/save';
-import {tickWorld, type PlayerCommand} from '../sim/tick';
-import {createWorldAsync, type World} from '../sim/world';
+import {TICK_MS, tickWorld, type PlayerCommand} from '../sim/tick';
+import type {World} from '../sim/world';
 import {REPLAY_FORMAT, serializeReplay, type ReplayData} from './replay';
+
+/** Ticks between structural frames when nothing on the map changed. */
+const STRUCT_INTERVAL = 5;
 
 /**
  * Single player: owns the World and the fixed-timestep loop, publishes unit
@@ -41,10 +40,9 @@ let world: World | null = null;
 let writer: SabWriter | null = null;
 let speed = 1; // ticks per interval; 0 = paused
 let pendingCommands: PlayerCommand[] = [];
-let initialGoods: GoodAmounts = {};
 let lastInvariantViolations: string[] = [];
 let ai: AiSeats | null = null;
-/** Debug overlay open on the main thread — only then serialize jobs. */
+/** Debug overlay open on the main thread — only then send debug lines. */
 let debugEnabled = false;
 
 /**
@@ -165,7 +163,7 @@ self.onmessage = (e: MessageEvent<MainToWorker>) => {
 };
 
 async function init(
-  config: import('../sim/world').WorldConfig,
+  config: WorldConfig,
   loadData?: string,
   replayData?: ReplayData,
 ): Promise<void> {
@@ -186,23 +184,13 @@ async function init(
   // every move they made, which is exactly what lets their algorithm
   // change under an old replay's feet.
   ai = replay ? null : new AiSeats(world);
-  initialGoods = countGoods(world);
   const sab = new SharedArrayBuffer(SAB_BYTES);
   writer = new SabWriter(sab);
 
   post({
     type: WorkerToMainKind.ready,
     sab,
-    map: {
-      size: world.map.size,
-      play: world.map.play,
-      terrain: world.map.terrain.slice(),
-      resource: world.map.resource.slice(),
-      blocked: world.map.blocked.slice(),
-      buildingAt: world.map.buildingAt.slice(),
-      pathLevel: world.map.pathLevel.slice(),
-      height: world.map.height.slice(),
-    },
+    map: snapMap(world),
     buildings: snapBuildings(world),
   });
 
@@ -307,9 +295,7 @@ function pump(): void {
       // the SAB their final positions.
       ran = true;
       if (import.meta.env.DEV && world.tick % 20 === 0) {
-        const report = checkInvariants(world);
-        const ledger = checkLedger(world, initialGoods);
-        lastInvariantViolations = [...report.violations, ...ledger];
+        lastInvariantViolations = checkInvariants(world).violations;
         for (const v of lastInvariantViolations)
           console.warn(`[invariant] t${world.tick} ${v}`);
       }
@@ -338,7 +324,7 @@ function pump(): void {
       reportFatal(err);
     }
     // Guards itself — see postStructural.
-    if (world.tick % MATCHER_INTERVAL === 0 || world.pendingDeltas.length > 0) {
+    if (world.tick % STRUCT_INTERVAL === 0 || world.pendingDeltas.length > 0) {
       postStructural();
     }
   }
@@ -453,16 +439,13 @@ function postStructuralOrThrow(): void {
   const players = snapPlayers(world);
   const mapDeltas = world.pendingDeltas.splice(0);
   const events = world.pendingEvents.splice(0);
-  // Every job while the debug overlay is open: there is nobody here to
-  // hide the AI's logistics from, and watching them (ages ticking) is the
-  // point — so an open overlay counts as news every interval. Closed (the
-  // normal case), serializing them at 4 Hz is waste.
-  const jobs = debugEnabled ? snapJobs(world) : undefined;
+  // While the debug overlay is open it counts as news every interval.
+  const debug = debugEnabled ? debugOverlay(world) : undefined;
   const buildingsBody = JSON.stringify(buildings);
   const playersBody = JSON.stringify(players);
   const mission =
-    world.missionId !== undefined
-      ? {id: world.missionId, done: [...(world.objectivesDone ?? [])]}
+    world.missionId >= 0
+      ? {id: world.missionId, done: [...world.objectivesDone]}
       : undefined;
   const miscBody = JSON.stringify([
     world.admin,
@@ -479,7 +462,7 @@ function postStructuralOrThrow(): void {
     !buildingsChanged &&
     !playersChanged &&
     !miscChanged &&
-    jobs === undefined
+    debug === undefined
   ) {
     return;
   }
@@ -496,7 +479,7 @@ function postStructuralOrThrow(): void {
     invariantViolations: lastInvariantViolations,
     ...(buildingsChanged ? {buildings} : {}),
     ...(playersChanged ? {players} : {}),
-    ...(jobs ? {jobs} : {}),
+    ...(debug ? {debug} : {}),
     ...(mission ? {mission} : {}),
   };
   post(msg);
@@ -504,5 +487,5 @@ function postStructuralOrThrow(): void {
 
 function publish(): void {
   if (!world || !writer) return;
-  writer.publish(unitSnapshots(world), world.tick);
+  writer.publish(unitRows(world), world.tick);
 }

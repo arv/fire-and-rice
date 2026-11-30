@@ -1,0 +1,30 @@
+/** News the sim reports for alerts and effects (sim/events.ts). */
+export const underAttack = 1 as const;
+export const buildingCompleted = 2 as const;
+export const buildingDestroyed = 3 as const;
+export const buildingIdle = 4 as const;
+export const goodsNotCollected = 5 as const;
+export const famine = 6 as const;
+export const typhoonWarning = 7 as const;
+export const seasonChanged = 8 as const;
+export const tierUnlocked = 9 as const;
+export const policyAvailable = 10 as const;
+export const prestigeCountdown = 11 as const;
+export const submissionOffered = 12 as const;
+export const playerDefeated = 13 as const;
+export const matchOver = 14 as const;
+
+export type underAttack = typeof underAttack;
+export type buildingCompleted = typeof buildingCompleted;
+export type buildingDestroyed = typeof buildingDestroyed;
+export type buildingIdle = typeof buildingIdle;
+export type goodsNotCollected = typeof goodsNotCollected;
+export type famine = typeof famine;
+export type typhoonWarning = typeof typhoonWarning;
+export type seasonChanged = typeof seasonChanged;
+export type tierUnlocked = typeof tierUnlocked;
+export type policyAvailable = typeof policyAvailable;
+export type prestigeCountdown = typeof prestigeCountdown;
+export type submissionOffered = typeof submissionOffered;
+export type playerDefeated = typeof playerDefeated;
+export type matchOver = typeof matchOver;

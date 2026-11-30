@@ -1,14 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import {tileIdx, tileX, tileY} from '../shared/grid.ts';
+import * as Node from '../sim/ids/nodeIdEnum.ts';
+import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {WATER_LEVEL, inPlayArea} from '../sim/map.ts';
-import * as Terrain from '../sim/terrainEnum.ts';
-import * as TileResource from '../sim/tileResourceEnum.ts';
-import {
-  HEIGHT_STEP,
-  RESOURCE_AMOUNTS,
-  applyBrush,
-  applyStroke,
-} from './brush.ts';
+import {HEIGHT_STEP, NODE_AMOUNTS, applyBrush, applyStroke} from './brush.ts';
 import {createBlankMap} from './editorMap.ts';
 
 /** Rotate a full tile array a quarter turn about the center (fold-4 map). */
@@ -28,15 +23,21 @@ describe('kaleidoscope symmetry of painting', () => {
   it('fold-4 water painting leaves the map rot-90 invariant', () => {
     const state = createBlankMap({size: 64, players: 4});
     const size = state.map.size;
-    applyBrush(state, {kind: 'terrain', terrain: Terrain.Water}, 52.3, 46.7, {
+    applyBrush(state, {kind: 'terrain', terrain: Terrain.water}, 52.3, 46.7, {
       radius: 4,
       folds: 4,
     });
-    applyBrush(state, {kind: 'terrain', terrain: Terrain.Rock}, 72.1, 72.9, {
-      radius: 2.5,
-      folds: 4,
-    });
-    for (const key of ['terrain', 'resource', 'blocked'] as const) {
+    applyBrush(
+      state,
+      {kind: 'terrain', terrain: Terrain.mountain},
+      72.1,
+      72.9,
+      {
+        radius: 2.5,
+        folds: 4,
+      },
+    );
+    for (const key of ['terrain', 'node', 'blocked'] as const) {
       expect(rot90(state.map[key], size)).toEqual(state.map[key]);
     }
     const rotH = rot90(state.map.height, size);
@@ -79,13 +80,13 @@ describe('kaleidoscope symmetry of painting', () => {
 describe('terrain brush invariants', () => {
   it('water tiles end below the waterline, cleared and blocked', () => {
     const state = createBlankMap({size: 64, players: 1});
-    applyBrush(state, {kind: 'resource', res: TileResource.Wood}, 52, 52, {
+    applyBrush(state, {kind: 'node', node: Node.tree}, 52, 52, {
       radius: 3,
       folds: 1,
     });
     const dirty = applyBrush(
       state,
-      {kind: 'terrain', terrain: Terrain.Water},
+      {kind: 'terrain', terrain: Terrain.water},
       52,
       52,
       {
@@ -95,22 +96,22 @@ describe('terrain brush invariants', () => {
     );
     expect(dirty.length).toBeGreaterThan(0);
     for (const i of dirty) {
-      expect(state.map.terrain[i]).toBe(Terrain.Water);
+      expect(state.map.terrain[i]).toBe(Terrain.water);
       expect(state.map.height[i]!).toBeLessThan(WATER_LEVEL);
-      expect(state.map.resource[i]).toBe(TileResource.None);
+      expect(state.map.node[i]).toBe(Node.none);
       expect(state.map.blocked[i]).toBe(1);
     }
   });
 
   it('grass repaint lifts drowned ground and unblocks it (in the play area)', () => {
     const state = createBlankMap({size: 64, players: 1});
-    applyBrush(state, {kind: 'terrain', terrain: Terrain.Water}, 52, 52, {
+    applyBrush(state, {kind: 'terrain', terrain: Terrain.water}, 52, 52, {
       radius: 3,
       folds: 1,
     });
     const dirty = applyBrush(
       state,
-      {kind: 'terrain', terrain: Terrain.Grass},
+      {kind: 'terrain', terrain: Terrain.flat},
       52,
       52,
       {
@@ -119,7 +120,7 @@ describe('terrain brush invariants', () => {
       },
     );
     for (const i of dirty) {
-      expect(state.map.terrain[i]).toBe(Terrain.Grass);
+      expect(state.map.terrain[i]).toBe(Terrain.flat);
       expect(state.map.height[i]!).toBeGreaterThan(WATER_LEVEL);
       expect(state.map.blocked[i]).toBe(0);
     }
@@ -130,7 +131,7 @@ describe('terrain brush invariants', () => {
     // (10, 52) is deep in the margin ring.
     const dirty = applyBrush(
       state,
-      {kind: 'terrain', terrain: Terrain.Grass},
+      {kind: 'terrain', terrain: Terrain.flat},
       10,
       52,
       {
@@ -141,13 +142,13 @@ describe('terrain brush invariants', () => {
     // Blank margin is already grass; repaint changes nothing — but water
     // then grass round-trips and must stay blocked throughout.
     expect(dirty).toEqual([]);
-    applyBrush(state, {kind: 'terrain', terrain: Terrain.Water}, 10, 52, {
+    applyBrush(state, {kind: 'terrain', terrain: Terrain.water}, 10, 52, {
       radius: 2,
       folds: 1,
     });
     const back = applyBrush(
       state,
-      {kind: 'terrain', terrain: Terrain.Grass},
+      {kind: 'terrain', terrain: Terrain.flat},
       10,
       52,
       {
@@ -163,13 +164,13 @@ describe('terrain brush invariants', () => {
 describe('resource brush', () => {
   it('places worldgen amounts on grass and refuses water', () => {
     const state = createBlankMap({size: 64, players: 1});
-    applyBrush(state, {kind: 'terrain', terrain: Terrain.Water}, 72, 72, {
+    applyBrush(state, {kind: 'terrain', terrain: Terrain.water}, 72, 72, {
       radius: 3,
       folds: 1,
     });
     const onGrass = applyBrush(
       state,
-      {kind: 'resource', res: TileResource.GoldDep},
+      {kind: 'node', node: Node.sulfurVent},
       52,
       52,
       {
@@ -179,46 +180,32 @@ describe('resource brush', () => {
     );
     expect(onGrass.length).toBeGreaterThan(0);
     for (const i of onGrass) {
-      expect(state.map.resource[i]).toBe(TileResource.GoldDep);
-      expect(state.map.resourceAmt[i]).toBe(
-        RESOURCE_AMOUNTS[TileResource.GoldDep],
-      );
+      expect(state.map.node[i]).toBe(Node.sulfurVent);
+      expect(state.map.nodeAmt[i]).toBe(NODE_AMOUNTS[Node.sulfurVent]);
       expect(state.map.blocked[i]).toBe(0); // deposits are walkable rocky ground
     }
-    const onWater = applyBrush(
-      state,
-      {kind: 'resource', res: TileResource.Wood},
-      72,
-      72,
-      {
-        radius: 1,
-        folds: 1,
-      },
-    );
+    const onWater = applyBrush(state, {kind: 'node', node: Node.tree}, 72, 72, {
+      radius: 1,
+      folds: 1,
+    });
     expect(onWater).toEqual([]);
   });
 
   it('the eraser clears code and amount', () => {
     const state = createBlankMap({size: 64, players: 1});
     const size = state.map.size;
-    applyBrush(state, {kind: 'resource', res: TileResource.Wood}, 52, 52, {
+    applyBrush(state, {kind: 'node', node: Node.tree}, 52, 52, {
       radius: 2,
       folds: 1,
     });
-    const dirty = applyBrush(
-      state,
-      {kind: 'resource', res: TileResource.None},
-      52,
-      52,
-      {
-        radius: 3,
-        folds: 1,
-      },
-    );
+    const dirty = applyBrush(state, {kind: 'node', node: Node.none}, 52, 52, {
+      radius: 3,
+      folds: 1,
+    });
     expect(dirty.length).toBeGreaterThan(0);
-    for (let i = 0; i < state.map.resource.length; i++) {
-      expect(state.map.resource[i]).toBe(TileResource.None);
-      expect(state.map.resourceAmt[i]).toBe(0);
+    for (let i = 0; i < state.map.node.length; i++) {
+      expect(state.map.node[i]).toBe(Node.none);
+      expect(state.map.nodeAmt[i]).toBe(0);
       expect(state.map.blocked[i]).toBe(
         inPlayArea(state.map, tileX(i, size), tileY(i, size)) ? 0 : 1,
       );
@@ -232,7 +219,7 @@ describe('organic edges and scatter', () => {
     const size = state.map.size;
     const dirty = applyBrush(
       state,
-      {kind: 'terrain', terrain: Terrain.Water},
+      {kind: 'terrain', terrain: Terrain.water},
       64,
       64,
       {
@@ -254,7 +241,7 @@ describe('organic edges and scatter', () => {
     for (let y = 58; y < 70; y++) {
       for (let x = 58; x < 70; x++) {
         const d = Math.hypot(x + 0.5 - 64, y + 0.5 - 64);
-        if (d <= 5 && state.map.terrain[tileIdx(x, y, size)] !== Terrain.Water)
+        if (d <= 5 && state.map.terrain[tileIdx(x, y, size)] !== Terrain.water)
           inside++;
       }
     }
@@ -265,21 +252,15 @@ describe('organic edges and scatter', () => {
   it('scatters trees at worldgen grove density and keeps folds congruent', () => {
     const state = createBlankMap({size: 64, players: 4});
     const size = state.map.size;
-    const dirty = applyBrush(
-      state,
-      {kind: 'resource', res: TileResource.Wood},
-      52,
-      46,
-      {
-        radius: 5,
-        folds: 4,
-      },
-    );
+    const dirty = applyBrush(state, {kind: 'node', node: Node.tree}, 52, 46, {
+      radius: 5,
+      folds: 4,
+    });
     // Well under 4 solid discs (~4 * 80 tiles): the grove is patchy.
     expect(dirty.length).toBeGreaterThan(40);
     expect(dirty.length).toBeLessThan(280);
     // And the gaps land in the same places in every fold copy.
-    expect(rot90(state.map.resource, size)).toEqual(state.map.resource);
+    expect(rot90(state.map.node, size)).toEqual(state.map.node);
   });
 
   it('anchored jitter: overlapping stamps share one gap field', () => {
@@ -290,24 +271,15 @@ describe('organic edges and scatter', () => {
     // under several overlapping discs. Were the density rolled per stamp,
     // those rolls would compound and the band would come out solid; one
     // anchored field keeps the grove patchy however many stamps cross it.
-    applyStroke(
-      state,
-      {kind: 'resource', res: TileResource.Wood},
-      50,
-      64,
-      78,
-      64,
-      {
-        radius: 4,
-        folds: 1,
-        anchor,
-      },
-    );
+    applyStroke(state, {kind: 'node', node: Node.tree}, 50, 64, 78, 64, {
+      radius: 4,
+      folds: 1,
+      anchor,
+    });
     let empty = 0;
     for (let x = 54; x <= 74; x++) {
       for (let y = 62; y <= 66; y++) {
-        if (state.map.resource[tileIdx(x, y, size)] === TileResource.None)
-          empty++;
+        if (state.map.node[tileIdx(x, y, size)] === Node.none) empty++;
       }
     }
     expect(empty).toBeGreaterThanOrEqual(10); // ~25% of a 105-tile band
@@ -326,7 +298,7 @@ describe('organic edges and scatter', () => {
     // question is well posed.
     const bx = size / 2 - 12;
     const by = size / 2 - 18;
-    applyBrush(state, {kind: 'terrain', terrain: Terrain.Water}, bx, by, {
+    applyBrush(state, {kind: 'terrain', terrain: Terrain.water}, bx, by, {
       radius: 4,
       folds: 4,
     });
@@ -336,7 +308,7 @@ describe('organic edges and scatter', () => {
     const rotH = rot90(state.map.height, size);
     for (let i = 0; i < rotH.length; i++) {
       expect(Math.abs(rotH[i]! - state.map.height[i]!)).toBeLessThan(1e-6);
-      if (state.map.terrain[i] === Terrain.Water) {
+      if (state.map.terrain[i] === Terrain.water) {
         expect(state.map.height[i]!).toBeLessThanOrEqual(-0.4);
       } else {
         expect(state.map.height[i]!).toBeGreaterThanOrEqual(0.05);
@@ -346,7 +318,7 @@ describe('organic edges and scatter', () => {
     let up = 0;
     let down = 0;
     for (let i = 0; i < size * size; i++) {
-      if (state.map.terrain[i] !== Terrain.Grass) continue;
+      if (state.map.terrain[i] !== Terrain.flat) continue;
       if (state.map.height[i]! > 0.36) up++;
       if (state.map.height[i]! < 0.34) down++;
     }
@@ -356,15 +328,15 @@ describe('organic edges and scatter', () => {
 
   it('the eraser stays a clean full disc', () => {
     const state = createBlankMap({size: 64, players: 1});
-    applyBrush(state, {kind: 'resource', res: TileResource.Wood}, 64, 64, {
+    applyBrush(state, {kind: 'node', node: Node.tree}, 64, 64, {
       radius: 5,
       folds: 1,
     });
-    applyBrush(state, {kind: 'resource', res: TileResource.None}, 64, 64, {
+    applyBrush(state, {kind: 'node', node: Node.none}, 64, 64, {
       radius: 7,
       folds: 1,
     });
-    expect(state.map.resource.every(r => r === TileResource.None)).toBe(true);
+    expect(state.map.node.every(r => r === Node.none)).toBe(true);
   });
 });
 
@@ -374,7 +346,7 @@ describe('applyStroke', () => {
     const size = state.map.size;
     applyStroke(
       state,
-      {kind: 'terrain', terrain: Terrain.Water},
+      {kind: 'terrain', terrain: Terrain.water},
       60,
       60,
       110,
@@ -389,7 +361,7 @@ describe('applyStroke', () => {
     for (let t = 0; t <= 1; t += 0.01) {
       const x = Math.floor(60 + 50 * t);
       const y = Math.floor(60 + 45 * t);
-      expect(state.map.terrain[tileIdx(x, y, size)]).toBe(Terrain.Water);
+      expect(state.map.terrain[tileIdx(x, y, size)]).toBe(Terrain.water);
     }
   });
 

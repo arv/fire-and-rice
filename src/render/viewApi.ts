@@ -1,0 +1,98 @@
+/**
+ * The seam between the world view (render/, task 1C) and the shell that
+ * hosts it (app/, ui/, input/, task 1D). The shell owns the match loop, the
+ * mirror and every order; the view draws, owns the camera, and answers what
+ * is under the pointer. The shell uses nothing else in render/ but
+ * createMatchView (matchView.ts) and frameMeter.ts, so the two tasks can
+ * change their insides freely. A change here is a contract change.
+ *
+ * The camera's own gestures are the view's: wheel to zoom, middle-drag and
+ * the arrow keys to pan, and later rotate, edge scroll and touch. The left
+ * and right buttons and every other key belong to input/ — letter keys are
+ * the orders' hotkeys (attack-move, stop, hold).
+ */
+import type {
+  BuildingSnap,
+  MapSnapshot,
+  StructuralUpdate,
+} from '../protocol/messages.ts';
+import type {SabReader} from '../protocol/sabLayout.ts';
+import type {DebugOverlay} from '../sim/debug/overlay.ts';
+import type {Facing} from '../sim/footprint.ts';
+import type {BuildingTypeId, EntityId, Owner} from '../sim/ids/types.ts';
+
+/** The shell's mirror of the slow state; the view reads it and never
+ * changes it. */
+export interface ViewWorld {
+  readonly map: MapSnapshot;
+  readonly buildings: ReadonlyMap<EntityId, BuildingSnap>;
+}
+
+export interface MatchViewInit {
+  canvas: HTMLCanvasElement;
+  world: ViewWorld;
+  /** The view polls this itself, once a frame. */
+  units: SabReader;
+  /** The seat watching: fog and colours. */
+  viewer: Owner;
+  /** Multiplayer or a loaded save: the ground this seat has already seen. */
+  explored?: Uint8Array;
+}
+
+/** What changed in `world` with the structural frame just applied. */
+export interface ViewChanges {
+  /** Tile indices whose grids changed. */
+  tiles: readonly number[];
+  /** The whole map was replaced. */
+  allTiles: boolean;
+  buildings: boolean;
+}
+
+export interface Picked {
+  /** Where the pointer meets the ground, in tiles. */
+  x: number;
+  y: number;
+  tileX: number;
+  tileY: number;
+  /** The nearest unit under the pointer, or -1. */
+  unitId: EntityId;
+  /** The building under the pointer, or -1. */
+  buildingId: EntityId;
+}
+
+export interface ViewSelection {
+  unitIds: readonly EntityId[];
+  buildingId: EntityId;
+}
+
+/** A building being placed. `ok` is the shell's placementProblem() answer. */
+export interface Ghost {
+  building: BuildingTypeId;
+  x: number;
+  y: number;
+  facing: Facing;
+  ok: boolean;
+}
+
+export interface MatchView {
+  /** The world changed: the shell has applied a frame to its mirror (and
+   * passes it, for its events), or the editor has painted. */
+  update(changes: ViewChanges, msg?: StructuralUpdate): void;
+  /** Draw if there is something to draw and the GPU is ready; true if a
+   * frame was drawn. Called once per animation frame with its time. */
+  frame(nowMs: number): boolean;
+  /** Under a pointer at client coordinates; null off the map. */
+  pick(clientX: number, clientY: number): Picked | null;
+  /** Units drawn inside a client-coordinate rectangle, for band select. */
+  unitsInRect(x0: number, y0: number, x1: number, y1: number): EntityId[];
+  setSelection(selection: ViewSelection): void;
+  setGhost(ghost: Ghost | null): void;
+  /** Draw the debug overlay's tints and arrows; null clears them. */
+  setDebugOverlay(overlay: DebugOverlay | null): void;
+  /** Centre the camera on a tile. */
+  focusOn(x: number, y: number): void;
+  /** The ground under the view's four corners, in tiles, for the minimap. */
+  viewCorners(): {x: number; y: number}[];
+  resize(): void;
+  dispose(): void;
+}

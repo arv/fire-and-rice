@@ -7,7 +7,7 @@ import {
 } from '../../app/replayUpload';
 import {routeClick} from '../../app/router';
 import {REPLAY_VERSION} from '../../shared/replayVersion';
-import {TICK_MS} from '../../sim/defs/balance';
+import {TICK_MS} from '../../sim/defs/time';
 import {SHELF_STYLE} from './styles';
 
 /**

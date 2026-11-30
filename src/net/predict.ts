@@ -1,8 +1,8 @@
-import type {UnitSnapshot} from '../protocol/sabLayout';
+import type {UnitRow} from '../protocol/sabLayout';
 import {tileIdx, tileX, tileY} from '../shared/grid';
-import {TICKS_PER_SECOND} from '../sim/defs/balance';
-import {UNIT_DEFS} from '../sim/defs/units';
-import {findPath, shut, tileSpeedMult, type PathMap} from '../sim/path';
+import {TICKS_PER_SECOND} from '../sim/defs/time';
+import {UNIT_DEFS, WALK_SPEED} from '../sim/defs/units';
+import {findPath, tileSpeed, type PathMap} from '../sim/path';
 
 /**
  * Client-side prediction for your own units' movement.
@@ -24,10 +24,8 @@ import {findPath, shut, tileSpeedMult, type PathMap} from '../sim/path';
  * round trip; dropping straight to truth would twitch the unit backwards.
  * The difference is kept as an offset and decayed away over a few frames.
  *
- * Speed here omits the serfSpeed tech modifier, which would need player
- * state this worker does not carry. The error is small and, importantly,
- * in the safe direction: prediction runs slightly slow, so it under-moves
- * rather than overshooting into a correction.
+ * Speed here is the unit type's alone; whatever slows or hurries it (snow,
+ * a charge) is the server's to say, and the handover smooths the error.
  */
 
 /** Server movement beyond this means it has taken the order. Units cross
@@ -59,7 +57,7 @@ interface Prediction {
 }
 
 const SPEED_BY_KIND_CODE = new Map<number, number>(
-  Object.values(UNIT_DEFS).map(d => [d.id, d.speed]),
+  UNIT_DEFS.map(d => [d.id, d.speed * WALK_SPEED]),
 );
 
 export class MovePredictor {
@@ -87,7 +85,7 @@ export class MovePredictor {
     unitIds: readonly number[],
     tx: number,
     ty: number,
-    known: Map<number, UnitSnapshot>,
+    known: Map<number, UnitRow>,
   ): void {
     for (const id of unitIds) {
       const u = known.get(id);
@@ -123,7 +121,7 @@ export class MovePredictor {
    * the snapshots in place — everything else in the frame is server truth
    * and is left exactly as it arrived.
    */
-  apply(units: UnitSnapshot[], owner: number): void {
+  apply(units: UnitRow[], owner: number): void {
     if (this.#preds.size === 0) return;
     for (const u of units) {
       if (u.owner !== owner) continue;
@@ -164,12 +162,10 @@ export class MovePredictor {
     if (!path) return;
     const size = this.#map.size;
     const here = tileIdx(Math.floor(p.x), Math.floor(p.y), size);
-    let budget = p.baseSpeed * tileSpeedMult(this.#map, here);
+    let budget = p.baseSpeed * tileSpeed(this.#map, here);
     while (budget > 0 && p.pathIdx < path.length) {
       const next = path[p.pathIdx]!;
-      // The sim's own test, ice and all: a guess that stopped at the
-      // bank would stall where the server walks on.
-      if (shut(this.#map, next)) {
+      if (this.#map.blocked[next]) {
         p.path = null;
         return;
       }

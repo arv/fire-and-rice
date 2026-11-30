@@ -1,109 +1,77 @@
 import {describe, expect, it} from 'vitest';
 import {
-  AUX_STRIDE,
+  auxByte,
+  MAX_UNITS,
+  readRow,
   SAB_BYTES,
   SabReader,
   SabWriter,
-  type UnitSnapshot,
-} from './sabLayout';
+  type UnitRow,
+} from './sabLayout.ts';
 
-function unit(id: number, x: number, y: number): UnitSnapshot {
+export function row(id: number, patch: Partial<UnitRow> = {}): UnitRow {
   return {
     id,
-    x,
-    y,
-    kind: 1,
-    owner: 0,
-    hpPct: 255,
-    maxHp: 80,
-    carrying: 0,
-    action: 0,
+    x: id + 0.25,
+    y: id + 0.5,
+    maxHp: 480,
+    kind: 7,
+    owner: 3,
+    hpPct: 200,
+    action: 1,
+    order: 4,
+    profession: 2,
+    carryGood: 27,
+    carryCount: 10,
+    rank: 4,
+    ammo: 3,
+    facing: 255,
+    targetDist: 12,
+    flags: 1,
+    ...patch,
   };
 }
 
-describe('SAB slot protocol', () => {
-  it('round-trips unit state through a publish', () => {
-    const sab = new SharedArrayBuffer(SAB_BYTES);
-    const writer = new SabWriter(sab);
-    const reader = new SabReader(sab);
+const channel = () => {
+  const buffer = new ArrayBuffer(SAB_BYTES);
+  return {writer: new SabWriter(buffer), reader: new SabReader(buffer)};
+};
 
-    writer.publish([unit(1, 1.5, 2.5), unit(2, 10.25, 20.75)], 0);
+describe('unit rows', () => {
+  it('carry every field through a publish', () => {
+    const {writer, reader} = channel();
+    writer.publish([row(1), row(100_000, {owner: 0})], 42);
     expect(reader.poll(1000)).toBe(true);
+    expect(reader.tick).toBe(42);
     expect(reader.latest.count).toBe(2);
-    const i1 = reader.latest.index.get(1)!;
-    expect(reader.latest.xs[i1]).toBeCloseTo(1.5);
-    expect(reader.latest.ys[i1]).toBeCloseTo(2.5);
-    expect(reader.latest.aux[i1 * AUX_STRIDE]).toBe(1); // kind
-    // The health pair: the fraction, and the maximum it is a fraction of.
-    // They ride adjacent-but-apart, so an offset that slips takes one of
-    // them silently — a bar at full over a man on his last legs.
-    expect(reader.latest.aux[i1 * AUX_STRIDE + 2]).toBe(255); // hpPct
-    expect(reader.latest.aux[i1 * AUX_STRIDE + 9]).toBe(80); // maxHp
+    expect(readRow(reader.latest, 0)).toEqual(row(1));
+    expect(readRow(reader.latest, 1)).toEqual(row(100_000, {owner: 0}));
+    expect(auxByte(reader.latest, 1, 'carryGood')).toBe(27);
+    expect(reader.latest.index.get(100_000)).toBe(1);
   });
 
-  it('carries the sim tick of each publish, readable without a poll', () => {
-    const sab = new SharedArrayBuffer(SAB_BYTES);
-    const writer = new SabWriter(sab);
-    const reader = new SabReader(sab);
-    expect(reader.tick).toBe(0);
-    writer.publish([unit(1, 0, 0)], 1234);
-    expect(reader.tick).toBe(1234);
-    // A publish with nobody on the field still says where the sim is.
-    writer.publish([], 1240);
-    expect(reader.tick).toBe(1240);
-  });
-
-  it('keeps the previous publish for interpolation', () => {
-    const sab = new SharedArrayBuffer(SAB_BYTES);
-    const writer = new SabWriter(sab);
-    const reader = new SabReader(sab);
-
-    writer.publish([unit(1, 0, 0)], 0);
+  it('keep the publish before for interpolation, even past skips', () => {
+    const {writer, reader} = channel();
+    writer.publish([row(1, {x: 1})], 1);
     reader.poll(0);
-    writer.publish([unit(1, 1, 1)], 0);
+    writer.publish([row(1, {x: 2})], 2);
     reader.poll(50);
-
-    const pi = reader.prev.index.get(1)!;
-    const li = reader.latest.index.get(1)!;
-    expect(reader.prev.xs[pi]).toBe(0);
-    expect(reader.latest.xs[li]).toBe(1);
-    expect(reader.latestObservedAt).toBe(50);
+    expect([reader.prev.xs[0], reader.latest.xs[0]]).toEqual([1, 2]);
+    for (const x of [3, 4, 5]) writer.publish([row(1, {x})], x);
+    reader.poll(200);
+    expect([reader.prev.xs[0], reader.latest.xs[0]]).toEqual([4, 5]);
+    expect(reader.poll(250)).toBe(false);
   });
 
-  it('recovers prev from the ring when publishes were skipped', () => {
-    const sab = new SharedArrayBuffer(SAB_BYTES);
-    const writer = new SabWriter(sab);
-    const reader = new SabReader(sab);
-
-    writer.publish([unit(1, 0, 0)], 0);
-    writer.publish([unit(1, 1, 0)], 0);
-    writer.publish([unit(1, 2, 0)], 0);
-    reader.poll(0); // sees publish 3; prev must be publish 2, not garbage
-    const pi = reader.prev.index.get(1)!;
-    const li = reader.latest.index.get(1)!;
-    expect(reader.prev.xs[pi]).toBe(1);
-    expect(reader.latest.xs[li]).toBe(2);
-  });
-
-  it('poll is a no-op when nothing new was published', () => {
-    const sab = new SharedArrayBuffer(SAB_BYTES);
-    const writer = new SabWriter(sab);
-    const reader = new SabReader(sab);
-    writer.publish([unit(1, 0, 0)], 0);
-    expect(reader.poll(0)).toBe(true);
-    expect(reader.poll(16)).toBe(false);
-    expect(reader.latestObservedAt).toBe(0);
-  });
-
-  it('units that vanish are absent from the next publish', () => {
-    const sab = new SharedArrayBuffer(SAB_BYTES);
-    const writer = new SabWriter(sab);
-    const reader = new SabReader(sab);
-    writer.publish([unit(1, 0, 0), unit(2, 5, 5)], 0);
+  it('hold four towns, and drop what does not fit', () => {
+    expect(MAX_UNITS).toBeGreaterThanOrEqual(4096);
+    const {writer, reader} = channel();
+    writer.publish(
+      Array.from({length: MAX_UNITS + 5}, (_, i) => row(i)),
+      1,
+    );
     reader.poll(0);
-    writer.publish([unit(2, 5, 5)], 0);
-    reader.poll(50);
-    expect(reader.latest.index.has(1)).toBe(false);
-    expect(reader.latest.index.has(2)).toBe(true);
+    expect(reader.latest.count).toBe(MAX_UNITS);
+    expect(readRow(reader.latest, MAX_UNITS - 1).id).toBe(MAX_UNITS - 1);
   });
 });

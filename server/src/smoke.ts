@@ -11,14 +11,11 @@
  *   pnpm --dir server smoke
  */
 
-import {
-  checkInvariants,
-  checkLedger,
-  countGoods,
-} from '../../src/sim/debug/invariants.ts';
-import * as PlayerKind from '../../src/sim/playerKindEnum.ts';
+import {createWorld} from '../../src/sim/create.ts';
+import {checkInvariants} from '../../src/sim/debug/invariants.ts';
+import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
+import {deserializeWorld, serializeWorld} from '../../src/sim/save.ts';
 import {tickWorld} from '../../src/sim/tick.ts';
-import {createWorld} from '../../src/sim/world.ts';
 
 const TICKS = 1000;
 
@@ -26,23 +23,22 @@ const world = createWorld({
   seed: 7,
   players: [{kind: PlayerKind.human}, {kind: PlayerKind.ai}],
   adminEnabled: false,
-  banditsEnabled: true,
 });
-const initialGoods = countGoods(world);
 
 const startedAt = process.hrtime.bigint();
 for (let i = 0; i < TICKS; i++) tickWorld(world, []);
 const elapsedMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
 
-const failures = [
-  ...checkInvariants(world).violations,
-  ...checkLedger(world, initialGoods),
-];
+const failures = [...checkInvariants(world).violations];
 
 if (world.tick !== TICKS)
   failures.push(`tick is ${world.tick}, expected ${TICKS}`);
 if (world.units.size === 0) failures.push('no units survived');
 if (world.buildings.size === 0) failures.push('no buildings survived');
+// Node's own save path: what a deploy leans on.
+if (deserializeWorld(serializeWorld(world)).tick !== TICKS) {
+  failures.push('the save did not round-trip');
+}
 
 const perTick = (elapsedMs / TICKS).toFixed(3);
 console.log(

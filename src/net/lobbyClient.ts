@@ -5,9 +5,9 @@ import {
   type LobbyConfig,
 } from '../protocol/lobby';
 import type {NetInfo} from '../protocol/messages';
-import * as PlayerKind from '../sim/playerKindEnum.ts';
-import * as CouncilPhase from '../ui/councilPhaseEnum.ts';
-import type {ChatLine, CouncilHooks, CouncilView} from '../ui/councilTypes';
+import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
+import * as CouncilPhase from './councilPhaseEnum.ts';
+import type {ChatLine, CouncilHooks, CouncilView} from './councilTypes';
 
 /**
  * Main-thread lobby flow: a short-lived JSON WebSocket for room setup. On

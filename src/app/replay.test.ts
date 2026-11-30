@@ -1,13 +1,14 @@
 import {describe, expect, it} from 'vitest';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {AiSeats} from '../sim/aiSeats';
-import * as CommandKind from '../sim/commandKindEnum.ts';
 import type {SimCommand} from '../sim/commands';
-import {TICKS_PER_SECOND} from '../sim/defs/balance';
-import * as BuildingTypeId from '../sim/defs/buildingTypeIdEnum.ts';
-import * as PlayerKind from '../sim/playerKindEnum.ts';
+import {createWorld, type WorldConfig} from '../sim/create';
+import {TICKS_PER_SECOND} from '../sim/defs/time';
+import {hashWorld} from '../sim/hash';
+import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
+import * as CommandKind from '../sim/ids/commandKindEnum.ts';
+import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
 import {tickWorld, type PlayerCommand} from '../sim/tick';
-import {createWorld, type World, type WorldConfig} from '../sim/world';
 import {
   MAX_REPLAY_TICKS,
   parseReplay,
@@ -28,21 +29,22 @@ function sample(): ReplayData {
       myPlayerId: 0,
     },
     commands: [
-      {tick: 10, commands: [{playerId: 0, cmd: {kind: CommandKind.hireSerf}}]},
+      {tick: 10, commands: [{playerId: 0, cmd: {kind: CommandKind.surrender}}]},
       {
         tick: 25,
         commands: [
           {
             playerId: 0,
             cmd: {
-              kind: CommandKind.placeBuilding,
-              building: BuildingTypeId.well,
+              kind: CommandKind.build,
+              building: BuildingTypeId.woodcutter,
               x: 3,
               y: 4,
+              facing: 0,
             },
           },
           // An AI seat's move rides the same log — playback never runs brains.
-          {playerId: 1, cmd: {kind: CommandKind.hireSerf}},
+          {playerId: 1, cmd: {kind: CommandKind.surrender}},
         ],
       },
     ],
@@ -110,15 +112,15 @@ describe('replay format', () => {
     doc.commands[0]!.commands.push(
       {
         playerId: 0,
-        cmd: {kind: CommandKind.placeBuilding, building: 'bogus', x: 1, y: 1},
+        cmd: {kind: CommandKind.build, building: 'bogus', x: 1, y: 1},
       },
-      {playerId: 'zero', cmd: {kind: CommandKind.hireSerf}},
+      {playerId: 'zero', cmd: {kind: CommandKind.surrender}},
       'garbage',
     );
     const parsed = parseReplay(JSON.stringify(doc));
     expect(parsed).not.toBeNull();
     expect(parsed!.commands[0]!.commands).toEqual([
-      {playerId: 0, cmd: {kind: CommandKind.hireSerf}},
+      {playerId: 0, cmd: {kind: CommandKind.surrender}},
     ]);
   });
 
@@ -193,33 +195,27 @@ describe('replay format', () => {
   });
 });
 
-/** Deep-comparable digest of sim state (see determinism.test.ts). */
-function digest(world: World) {
-  return {
-    tick: world.tick,
-    rngState: world.rngState,
-    nextId: world.nextId,
-    units: [...world.units.values()].map(u => ({
-      ...u,
-      path: u.path ? [...u.path] : null,
-    })),
-    buildings: [...world.buildings.values()],
-    blocked: [...world.map.blocked],
-    wear: [...world.map.wear],
-  };
-}
-
 const CONFIG: WorldConfig = {
   seed: 77,
   players: [{kind: PlayerKind.human}, {kind: PlayerKind.ai}],
 };
 
 function playerScript(tick: number): SimCommand[] {
-  if (tick === 50) return [{kind: CommandKind.hireSerf}];
+  if (tick === 50) {
+    return [
+      {
+        kind: CommandKind.build,
+        building: BuildingTypeId.woodcutter,
+        x: 45,
+        y: 45,
+        facing: 0,
+      },
+    ];
+  }
   if (tick === 120)
-    return [{kind: CommandKind.moveUnits, unitIds: [7, 8], x: 20, y: 20}];
+    return [{kind: CommandKind.moveUnits, unitIds: [7, 8], x: 50, y: 50}];
   if (tick === 121)
-    return [{kind: CommandKind.moveUnits, unitIds: [7], x: 30, y: 12}];
+    return [{kind: CommandKind.moveUnits, unitIds: [7], x: 60, y: 42}];
   return [];
 }
 
@@ -228,9 +224,16 @@ describe('replay determinism', () => {
     // Live: the worker's loop — brains decide beside the world, and the
     // log captures everything each tick executed, their moves included.
     const live = createWorld(CONFIG);
-    const liveAi = new AiSeats(live);
+    // A brain that gives an order now and then, standing in for wave 3's.
+    const liveAi = new AiSeats(live, player => ({
+      playerId: player.id,
+      decide: world =>
+        world.tick % 400 === 100
+          ? [{kind: CommandKind.stopUnits, unitIds: [40]}]
+          : [],
+    }));
     const log: ReplayData['commands'] = [];
-    for (let t = 0; t < 1500; t++) {
+    for (let t = 0; t < 600; t++) {
       const executed: PlayerCommand[] = playerScript(live.tick).map(cmd => ({
         playerId: 0,
         cmd,
@@ -240,22 +243,22 @@ describe('replay determinism', () => {
         log.push({tick: live.tick, commands: executed.slice()});
       tickWorld(live, executed);
     }
+    expect(log.length).toBeGreaterThan(3);
 
     // Playback through the wire format: same config, logged commands at
-    // their ticks, and no AiSeats anywhere — the brains could have been
-    // rewritten since and this must not care.
+    // their ticks, and no AiSeats anywhere.
     const parsed = parseReplay(
       serializeReplay({
         format: REPLAY_FORMAT,
         replayVersion: REPLAY_VERSION,
         config: CONFIG,
         commands: log,
-        endTick: 1500,
+        endTick: 600,
       }),
     )!;
     const replayed = createWorld(parsed.config);
     let cursor = 0;
-    for (let t = 0; t < 1500; t++) {
+    for (let t = 0; t < 600; t++) {
       const executed: PlayerCommand[] = [];
       while (
         cursor < parsed.commands.length &&
@@ -267,6 +270,6 @@ describe('replay determinism', () => {
       tickWorld(replayed, executed);
     }
 
-    expect(digest(replayed)).toEqual(digest(live));
+    expect(hashWorld(replayed)).toBe(hashWorld(live));
   });
 });

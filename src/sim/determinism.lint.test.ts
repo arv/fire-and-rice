@@ -9,14 +9,12 @@ import {describe, expect, it} from 'vitest';
  * and one ulp of disagreement desynced the match. One machine simulates now,
  * so it is no longer load-bearing for multiplayer — it is kept because it is
  * free and it still buys same-build reproducibility, which save/load
- * (save.test.ts resumes a run and expects the same world) and the AI
- * regression tests both lean on. Relax it if it ever blocks something real.
+ * (schema.test.ts resumes a saved run and expects the same world) and replays
+ * both lean on. Relax it if it ever blocks something real.
  *
- * Worldgen (map.ts) is exempt: it runs once, before any of that matters.
  */
 const BANNED =
-  /Math\.(hypot|pow|sin|cos|tan|atan2?|asin|acos|exp|log2?|log10|log1p|cbrt|sinh|cosh|tanh|random)\b|Date\.now|performance\.now/;
-const EXEMPT = ['/map.ts'];
+  /Math\.(hypot|pow|sin|cos|tan|atan2?|asin|acos|exp|log2?|log10|log1p|cbrt|sinh|cosh|tanh|random)\b|Date\.now|new Date\b|performance\.now|\bcrypto\./;
 
 const SOURCES = import.meta.glob('./**/*.ts', {
   query: '?raw',
@@ -28,8 +26,7 @@ describe('determinism lint', () => {
   it('the runtime sim contains no engine-approximated math', () => {
     const offenders: string[] = [];
     for (const [path, raw] of Object.entries(SOURCES)) {
-      if (path.endsWith('.test.ts') || EXEMPT.some(e => path.endsWith(e)))
-        continue;
+      if (path.endsWith('.test.ts')) continue;
       (raw as string).split('\n').forEach((line, i) => {
         const t = line.trimStart();
         if (BANNED.test(line) && !t.startsWith('*') && !t.startsWith('//')) {

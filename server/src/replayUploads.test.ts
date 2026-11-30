@@ -10,8 +10,8 @@ import {
   type ReplayData,
 } from '../../src/app/replay.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
-import * as CommandKind from '../../src/sim/commandKindEnum.ts';
-import * as PlayerKind from '../../src/sim/playerKindEnum.ts';
+import * as CommandKind from '../../src/sim/ids/commandKindEnum.ts';
+import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
 import {
   DEBRIS_GRACE_MS,
   MAX_UPLOADS_PER_HOUR,
@@ -63,8 +63,8 @@ function sampleReplay(over: Partial<ReplayData> = {}): ReplayData {
       myPlayerId: 0,
     },
     commands: [
-      {tick: 5, commands: [{playerId: 0, cmd: {kind: CommandKind.hireSerf}}]},
-      {tick: 9, commands: [{playerId: 1, cmd: {kind: CommandKind.hireSerf}}]},
+      {tick: 5, commands: [{playerId: 0, cmd: {kind: CommandKind.surrender}}]},
+      {tick: 9, commands: [{playerId: 1, cmd: {kind: CommandKind.surrender}}]},
     ],
     endTick: 1200,
     ...over,
@@ -157,7 +157,7 @@ describe('filing an uploaded replay', () => {
         {tick: 3, commands: [{playerId: 0, cmd: {kind: 'nonsense'}}]},
         {
           tick: 4,
-          commands: [{playerId: 0, cmd: {kind: CommandKind.hireSerf}}],
+          commands: [{playerId: 0, cmd: {kind: CommandKind.surrender}}],
         },
       ] as ReplayData['commands'],
     });

@@ -1,5 +1,11 @@
 # Architecture: one pure world, two owners, one wire
 
+> **This describes the game before the Sengoku rebuild.** The shape (one
+> pure world, two owners, one wire) still holds, but the sim's content, the
+> renderer and the UI described here are gone. For the code as it is now,
+> read [rebuild/contracts.md](rebuild/contracts.md). The old tree is at
+> commit `047fc869`.
+>
 > **Status: description, not plan.** This is the shape of the code as of
 > v0.16 (September 2026), drawn in one piece. The `README.md` Architecture
 > section and the file-header comments quoted here are the primary record;

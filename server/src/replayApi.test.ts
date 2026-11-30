@@ -10,8 +10,8 @@ import {
   type ReplayData,
 } from '../../src/app/replay.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
-import * as CommandKind from '../../src/sim/commandKindEnum.ts';
-import * as PlayerKind from '../../src/sim/playerKindEnum.ts';
+import * as CommandKind from '../../src/sim/ids/commandKindEnum.ts';
+import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
 import {setGeoLookup} from './geo.ts';
 import {setLogSink} from './log.ts';
 import {REPLAY_API_PREFIX, handleReplayApi} from './replayApi.ts';
@@ -86,7 +86,7 @@ function sampleReplay(over: Partial<ReplayData> = {}): string {
       myPlayerId: 0,
     },
     commands: [
-      {tick: 2, commands: [{playerId: 0, cmd: {kind: CommandKind.hireSerf}}]},
+      {tick: 2, commands: [{playerId: 0, cmd: {kind: CommandKind.surrender}}]},
     ],
     endTick: 400,
     ...over,

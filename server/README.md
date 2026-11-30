@@ -149,7 +149,7 @@ Every field each event carries, in full:
 | `room_create` | a room was made | `conn`, `ip`, `room`, `visibility`, `ai` |
 | `room_join` | a human took a seat | `conn`, `ip`, `room`, `playerId`, `humans` |
 | `rejoin` | a token came back | `conn`, `ip`, `found`, `room`, `playerId` |
-| `match_start` | the host started a match | `conn`, `ip`, `room`, `visibility`, `humans`, `ai`, `seats`, `seed`, `size`, `bandits`, `difficulty`, `bots`, `matchesStarted`, `runningRooms` |
+| `match_start` | the host started a match | `conn`, `ip`, `room`, `visibility`, `humans`, `ai`, `seats`, `seed`, `size`, `difficulty`, `matchesStarted`, `runningRooms` |
 | `replay_upload` | a client handed up a match's recording | `ip`, `ok`, and on success `id`, `source`, `ending`, `replayVersion`, `endTick`, `bytes`, `commands`, `seats`, `mission`, `difficulty`, `country`, `region`, `city` — on a refusal `reason` and `bytes` |
 
 `page_view` and `connect` also carry `forwardedFor` whenever it says
@@ -178,7 +178,7 @@ and `ip` is the socket peer. Which case this is is decided by
 unset, a Railway deployment is credited by its own `RAILWAY_*` variables
 and anything else is not. It is not only a logging question: the upload
 budget is per address, so a forwarded header taken on trust from a
-directly exposed server is a fresh budget for the asking. `difficulty` and `bots` are read back off the world the match
+directly exposed server is a fresh budget for the asking. `difficulty` is read as the sim reads it when the match
 was actually built from, not off the lobby's config: the config screens
 shape only, so a client may name a tier or a playbook that does not
 exist, and the line says what is being played. `matchesStarted` counts

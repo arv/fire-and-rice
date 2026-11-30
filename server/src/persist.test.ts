@@ -28,10 +28,9 @@ import {recomputeVision} from './sync.ts';
 function runningRoom(seed: number) {
   const room = createRoom('closed', {
     ai: 1,
-    bandits: false,
     seed,
     size: DEFAULT_MAP_SIZE,
-    bots: [],
+    difficulty: 'normal',
   });
   const seat = addSeat(room, 'human', null);
   startMatch(room);
@@ -78,10 +77,9 @@ describe('room persistence', () => {
   it('lobby rooms have no record — their tokens were never dealt', () => {
     const lobby = createRoom('open', {
       ai: 0,
-      bandits: true,
       seed: 1,
       size: DEFAULT_MAP_SIZE,
-      bots: [],
+      difficulty: 'normal',
     });
     addSeat(lobby, 'human', null);
     expect(roomToRecord(lobby)).toBeUndefined();

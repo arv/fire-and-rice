@@ -10,8 +10,8 @@ import {
   type ReplayData,
 } from '../../src/app/replay.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
-import * as CommandKind from '../../src/sim/commandKindEnum.ts';
-import * as PlayerKind from '../../src/sim/playerKindEnum.ts';
+import * as CommandKind from '../../src/sim/ids/commandKindEnum.ts';
+import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
 
 /**
  * What a half-finished store leaves on the volume.
@@ -104,7 +104,7 @@ function sampleReplay(over: Partial<ReplayData> = {}): ReplayData {
       myPlayerId: 0,
     },
     commands: [
-      {tick: 4, commands: [{playerId: 0, cmd: {kind: CommandKind.hireSerf}}]},
+      {tick: 4, commands: [{playerId: 0, cmd: {kind: CommandKind.surrender}}]},
     ],
     endTick: 900,
     ...over,

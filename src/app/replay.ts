@@ -3,13 +3,13 @@
 // way the rest of the shared sim tree already does.
 import {sanitizeChatText} from '../protocol/chat.ts';
 import {sanitizeCommand} from '../sim/commands.ts';
-import {parseStrategyId} from '../sim/defs/aiStrategies.ts';
-import {TICKS_PER_SECOND} from '../sim/defs/balance.ts';
-import {parseDifficultyId} from '../sim/defs/difficulty.ts';
-import {parseMissionId} from '../sim/defs/missions.ts';
-import {playerKindFromKey} from '../sim/player.ts';
+import type {WorldConfig} from '../sim/create.ts';
+import {DIFFICULTY_IDS} from '../sim/defs/difficulty.ts';
+import {missionDef} from '../sim/defs/missions.ts';
+import {TICKS_PER_SECOND} from '../sim/defs/time.ts';
+import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
+import type {DifficultyId} from '../sim/ids/types.ts';
 import type {PlayerCommand} from '../sim/tick.ts';
-import type {WorldConfig} from '../sim/world.ts';
 
 /**
  * A replay is the sim's whole diet, written down: the world recipe (and the
@@ -35,7 +35,7 @@ import type {WorldConfig} from '../sim/world.ts';
 
 /** What kind of document this is. Unversioned on purpose: compatibility —
  * structural and behavioral alike — is REPLAY_VERSION's whole job. */
-export const REPLAY_FORMAT = 'serf-replay';
+export const REPLAY_FORMAT = 'sengoku-replay';
 
 /** Every command applied on one tick, the AI seats' included. */
 export interface ReplayCommandEntry {
@@ -144,39 +144,28 @@ function sanitizeConfig(raw: unknown): ReplayData['config'] | null {
   const players: WorldConfig['players'] = [];
   for (const entry of c.players as unknown[]) {
     if (typeof entry !== 'object' || entry === null) return null;
-    const kind = (entry as {kind?: unknown}).kind;
-    const seat = playerKindFromKey(kind);
-    if (seat === undefined) return null;
-    // Strategy is decorative on playback (the brains never run — their
-    // moves are in the log), so an unknown one degrades to "dealt" rather
-    // than sinking the file.
-    const strategy = parseStrategyId((entry as {strategy?: unknown}).strategy);
-    // The tier is NOT decorative on playback: on a commission it scales
-    // the human seat's opening larder, the hands in the yard and the raid
-    // clock, so a file that names one has to rebuild the world it was
-    // recorded in. An unknown one degrades to `normal`, the printed game.
-    const difficulty = parseDifficultyId(
-      (entry as {difficulty?: unknown}).difficulty,
-    );
-    players.push({
-      kind: seat,
-      ...(strategy ? {strategy} : {}),
-      ...(difficulty ? {difficulty} : {}),
-    });
+    const {kind, difficulty} = entry as {kind?: unknown; difficulty?: unknown};
+    if (kind !== PlayerKind.human && kind !== PlayerKind.ai) return null;
+    const tier = knownDifficulty(difficulty);
+    players.push({kind, ...(tier ? {difficulty: tier} : {})});
   }
-  const mission = parseMissionId(c.mission);
-  const difficulty = parseDifficultyId(c.difficulty);
+  const mission =
+    typeof c.mission === 'number' && missionDef(c.mission)
+      ? c.mission
+      : undefined;
+  const difficulty = knownDifficulty(c.difficulty);
   const myPlayerId = c.myPlayerId;
+  const mapSize = c.mapSize;
   return {
     seed: c.seed,
     players,
+    ...(typeof mapSize === 'number' && Number.isFinite(mapSize)
+      ? {mapSize}
+      : {}),
     ...(typeof c.adminEnabled === 'boolean'
       ? {adminEnabled: c.adminEnabled}
       : {}),
-    ...(typeof c.banditsEnabled === 'boolean'
-      ? {banditsEnabled: c.banditsEnabled}
-      : {}),
-    ...(mission ? {mission} : {}),
+    ...(mission !== undefined ? {mission} : {}),
     ...(difficulty ? {difficulty} : {}),
     ...(typeof myPlayerId === 'number' &&
     Number.isInteger(myPlayerId) &&
@@ -185,6 +174,10 @@ function sanitizeConfig(raw: unknown): ReplayData['config'] | null {
       ? {myPlayerId}
       : {}),
   };
+}
+
+function knownDifficulty(raw: unknown): DifficultyId | undefined {
+  return DIFFICULTY_IDS.find(id => id === raw);
 }
 
 /**

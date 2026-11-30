@@ -11,10 +11,5 @@
     "partitionByNewline": true
   },
   "sortPackageJson": true,
-  "ignorePatterns": [
-    "**/*.md",
-    "public/models/**",
-    "src/sim/defs/maps/*.json",
-    "tools/modelLab/baked.json"
-  ]
+  "ignorePatterns": ["**/*.md"]
 }

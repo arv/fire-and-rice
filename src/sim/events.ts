@@ -1,0 +1,40 @@
+/**
+ * News the sim reports: alerts, sounds and effects hang off these. They are
+ * an outbox drained once per publish, not world state — never read back by
+ * a system, not saved, not hashed.
+ */
+import type * as E from './ids/eventKindEnum.ts';
+import type {
+  BuildingTypeId,
+  GoodId,
+  Owner,
+  SeasonId,
+  TierId,
+} from './ids/types.ts';
+
+/** Who the news is for: a seat, or EVERYONE. The server filters on this
+ * alone. */
+export const EVERYONE = -1;
+
+interface At {
+  x: number;
+  y: number;
+}
+
+export type GameEvent = {playerId: Owner} & (
+  | ({kind: E.underAttack} & At)
+  | ({kind: E.buildingCompleted; buildingId: number} & At)
+  | ({kind: E.buildingDestroyed; building: BuildingTypeId} & At)
+  | ({kind: E.buildingIdle; buildingId: number; missing: GoodId | 0} & At)
+  | ({kind: E.goodsNotCollected; buildingId: number} & At)
+  | {kind: E.famine}
+  | ({kind: E.typhoonWarning; radius: number; atTick: number} & At)
+  | {kind: E.seasonChanged; season: SeasonId}
+  | {kind: E.tierUnlocked; tier: TierId}
+  | {kind: E.policyAvailable}
+  | {kind: E.prestigeCountdown; leader: Owner; endTick: number}
+  | {kind: E.submissionOffered; from: Owner}
+  | {kind: E.playerDefeated; loser: Owner}
+  /** `winner` is -1 when nobody won. */
+  | {kind: E.matchOver; winner: Owner}
+);

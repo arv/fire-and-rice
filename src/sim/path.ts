@@ -7,55 +7,43 @@ import {
   tileX,
   tileY,
 } from '../shared/grid.ts';
-import {SNOW_SPEED} from './defs/balance.ts';
+import {PATH_SPEED} from './defs/roads.ts';
+import {terrainDef} from './defs/terrain.ts';
+import * as PathLevel from './ids/pathLevelEnum.ts';
 import type {GameMap} from './map.ts';
-import * as PathLevel from './pathLevelEnum.ts';
 
 /**
- * All the pathfinder actually reads: where it cannot go, what a step
- * costs, and the grid side length. Narrower than GameMap on purpose — the
- * multiplayer client holds only a map snapshot, and this is what lets it
- * predict its own movement with the very same pathfinder the server moves
- * with, rather than an approximation that would drift.
+ * All the pathfinder reads: narrower than GameMap on purpose, so that a
+ * client holding only a map snapshot can run the same pathfinder.
  */
 export type PathMap = Pick<
   GameMap,
-  'blocked' | 'ice' | 'winter' | 'pathLevel' | 'size' | 'play'
+  'blocked' | 'terrain' | 'pathLevel' | 'size' | 'play'
 >;
 
 /**
- * A* over the tile grid: 8-directional, corner cutting forbidden, path-aware
- * step costs so units prefer trails and roads. Flat typed arrays with a
- * generation stamp avoid per-call clearing; a binary heap orders the open set.
+ * A* over the tile grid: 8-directional, no corner cutting, with step costs
+ * from the ground and its paving, so units prefer trails and roads. Task 1B
+ * owns this file and adds travel-time fields.
  */
 
 const SQRT2 = Math.SQRT2;
 
-/** Movement cost multiplier per path level: grass, dirt trail, stone road. */
-const LEVEL_COST = [1.0, 0.85, 0.72] as const;
-
-/** Whether a walker is kept off tile `idx`: blocked, and not ice that
- * will bear him. */
-export function shut(map: PathMap, idx: number): boolean {
-  return map.blocked[idx] !== 0 && !map.ice?.[idx];
+/** Speed multiplier for walking over a tile. Pack horses ignore slopes. */
+export function tileSpeed(
+  map: PathMap,
+  idx: number,
+  ignoresSlope = false,
+): number {
+  const ground = ignoresSlope ? 1 : terrainDef(map.terrain[idx]!).speed;
+  // A unit standing on ground it could not walk to (spawned, or the map
+  // changed under it) still gets off it.
+  const paved = PATH_SPEED[map.pathLevel[idx] ?? PathLevel.none] ?? 1;
+  return (ground > 0 ? ground : 1) * paved;
 }
 
 export function tileStepCost(map: PathMap, idx: number): number {
-  // Under snow there is no road: the paving is buried with the trails, every
-  // tile costs what the slower walk costs, and the shortest way is the way.
-  if (map.winter) return 1 / SNOW_SPEED;
-  return LEVEL_COST[map.pathLevel[idx]!] ?? 1.0;
-}
-
-/** Movement speed multiplier for a tile (inverse of its cost advantage). */
-export function tileSpeedMult(map: PathMap, idx: number): number {
-  if (map.winter) return SNOW_SPEED;
-  const level = map.pathLevel[idx]!;
-  return level === PathLevel.Road
-    ? 1.35
-    : level === PathLevel.Trail
-      ? 1.15
-      : 1.0;
+  return 1 / tileSpeed(map, idx);
 }
 
 /**
@@ -199,8 +187,6 @@ function search(
     return octile(x, y, cx, cy);
   };
 
-  // Hard ice is ground for as long as it lasts (GameMap.ice).
-  const ice = map.ice;
   const generation = nextGeneration();
   heapSize = 0;
   gScore[start] = 0;
@@ -244,12 +230,12 @@ function search(
         const ny = cy + dy;
         if (!inBounds(nx, ny, size)) continue;
         const n = tileIdx(nx, ny, size);
-        if (map.blocked[n] && !ice?.[n]) continue;
+        if (map.blocked[n]) continue;
         // No corner cutting: a diagonal needs both orthogonal neighbors open.
         if (dx !== 0 && dy !== 0) {
           if (
-            shut(map, tileIdx(cx + dx, cy, size)) ||
-            shut(map, tileIdx(cx, cy + dy, size))
+            map.blocked[tileIdx(cx + dx, cy, size)] ||
+            map.blocked[tileIdx(cx, cy + dy, size)]
           )
             continue;
         }
@@ -268,7 +254,7 @@ function search(
 
 /**
  * Shortest path from (sx,sy) to (tx,ty), excluding the start tile, or null
- * if unreachable. Target must be walkable — ground, or ice that bears.
+ * if unreachable. The target must be walkable.
  */
 export function findPath(
   map: PathMap,
@@ -278,10 +264,9 @@ export function findPath(
   ty: number,
 ): number[] | null {
   const size = map.size;
-  // Bearing ice is somewhere to be as well as somewhere to cross: a man
-  // chasing a raider over the lake has to be able to reach him. An order
-  // to stand there is turned away earlier, by nearestWalkable.
-  if (!inBounds(tx, ty, size) || shut(map, tileIdx(tx, ty, size))) return null;
+  if (!inBounds(tx, ty, size) || map.blocked[tileIdx(tx, ty, size)]) {
+    return null;
+  }
   const goal = tileIdx(tx, ty, size);
   return search(map, sx, sy, i => i === goal, tx, ty, tx, ty);
 }

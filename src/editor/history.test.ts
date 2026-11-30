@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {tileIdx} from '../shared/grid.ts';
-import * as Terrain from '../sim/terrainEnum.ts';
-import * as TileResource from '../sim/tileResourceEnum.ts';
+import * as Node from '../sim/ids/nodeIdEnum.ts';
+import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {applyBrush} from './brush.ts';
 import {createBlankMap} from './editorMap.ts';
 import {EditorHistory} from './history.ts';
@@ -11,7 +11,7 @@ function paintSomething(
   x: number,
   y: number,
 ) {
-  return applyBrush(state, {kind: 'terrain', terrain: Terrain.Water}, x, y, {
+  return applyBrush(state, {kind: 'terrain', terrain: Terrain.water}, x, y, {
     radius: 3,
     folds: 2,
   });
@@ -53,7 +53,7 @@ describe('EditorHistory', () => {
 
     history.undo(state);
     history.record(state); // a fresh stroke begins
-    applyBrush(state, {kind: 'resource', res: TileResource.Rock}, 60, 60, {
+    applyBrush(state, {kind: 'node', node: Node.rock}, 60, 60, {
       radius: 2,
       folds: 1,
     });
@@ -87,12 +87,12 @@ describe('EditorHistory', () => {
     const size = state.map.size;
     const history = new EditorHistory();
     history.record(state);
-    applyBrush(state, {kind: 'terrain', terrain: Terrain.Water}, 52, 46, {
+    applyBrush(state, {kind: 'terrain', terrain: Terrain.water}, 52, 46, {
       radius: 4,
       folds: 4,
     });
     history.record(state);
-    applyBrush(state, {kind: 'terrain', terrain: Terrain.Rock}, 70, 70, {
+    applyBrush(state, {kind: 'terrain', terrain: Terrain.mountain}, 70, 70, {
       radius: 3,
       folds: 4,
     });
@@ -100,8 +100,8 @@ describe('EditorHistory', () => {
     const t = state.map.terrain;
     let water = 0;
     for (let i = 0; i < t.length; i++) {
-      if (t[i] === Terrain.Rock) throw new Error('rock survived its undo');
-      if (t[i] === Terrain.Water) water++;
+      if (t[i] === Terrain.mountain) throw new Error('rock survived its undo');
+      if (t[i] === Terrain.water) water++;
     }
     expect(water).toBeGreaterThan(0);
     // Still rot-90 invariant after a partial rewind.

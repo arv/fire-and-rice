@@ -29,9 +29,6 @@ import {
 
 const store = createFileStore('saves');
 
-/** The localStorage key the single save slot used to live under. */
-const LEGACY_KEY = 'serf-save';
-
 export interface SaveFileInfo extends StoredFileInfo {
   /** What the file's head says about the village; undefined for a save
    * from before the metadata head (or a truncated file). */
@@ -116,32 +113,4 @@ export async function importSaveFile(file: File): Promise<ImportResult> {
   return saved !== null
     ? {ok: true, name: saved}
     : {ok: false, reason: 'storage'};
-}
-
-/**
- * Move the old single-slot save into the shelf, once. The village a player
- * left in localStorage before this build is the one they mean to come back
- * to, so it is filed as a file like any other — under the datetime of the
- * move, since the slot never recorded when it was written.
- *
- * The key is cleared only after the file is safely written: a failed
- * migration (no OPFS here) must leave the old slot exactly where it was,
- * and the next launch can try again.
- */
-export async function migrateLegacySave(): Promise<void> {
-  let raw: string | null = null;
-  try {
-    raw = localStorage.getItem(LEGACY_KEY);
-  } catch {
-    return; // no storage at all (private mode): nothing to migrate
-  }
-  if (raw === null) return;
-  const name = await saveGameFile(stampName(new Date()), raw);
-  if (name === null) return;
-  try {
-    localStorage.removeItem(LEGACY_KEY);
-  } catch {
-    // Left behind: the next launch files a duplicate rather than losing
-    // the village, which is the better of the two failures.
-  }
 }

@@ -503,9 +503,7 @@ function handleLobby(ws: WebSocket, conn: Conn, msg: LobbyMsg): void {
           seats: room.seats.length,
           seed: room.config.seed,
           size: room.config.size,
-          bandits: room.config.bandits,
           difficulty: played.difficulty,
-          bots: played.bots,
           // Since this process booted — the log is the durable count.
           matchesStarted: stats.matchesStarted,
           runningRooms: stats.running,
@@ -576,7 +574,7 @@ function handleLobby(ws: WebSocket, conn: Conn, msg: LobbyMsg): void {
       // The debug overlay opened (or closed) on this seat's client: jobs
       // ride its struct frames only while someone is actually watching.
       const {seat} = conn;
-      if (seat) seat.wantsJobs = msg.enabled === true;
+      if (seat) seat.wantsDebug = msg.enabled === true;
       break;
     }
     case 'replay': {

@@ -1,5 +1,5 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {TICK_MS} from '../sim/defs/balance';
+import {TICK_MS} from '../sim/defs/time';
 import {
   MIN_ABANDONED_TICKS,
   apiOrigin,

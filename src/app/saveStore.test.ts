@@ -1,8 +1,6 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {DEFAULT_MAP_SIZE, tileCount} from '../shared/grid';
 import {WORLD_SAVE_VERSION} from '../shared/saveVersion';
-import * as MissionId from '../sim/defs/missionIdEnum.ts';
-import {MISSION_KEYS} from '../sim/defs/missions';
 import {installOpfs} from './opfsMock';
 import {envelopeSave, type SaveMeta} from './saveEnvelope';
 import {
@@ -10,7 +8,6 @@ import {
   importSaveFile,
   latestSaveName,
   listSaveFiles,
-  migrateLegacySave,
   readSaveFile,
   saveGameFile,
 } from './saveStore';
@@ -24,19 +21,6 @@ function save(about: Omit<SaveMeta, 'world'> = {}): string {
     new Uint8Array(TILES),
     about,
   );
-}
-
-/** A localStorage that only these tests can see. */
-function stubLocalStorage(
-  seed: Record<string, string> = {},
-): Map<string, string> {
-  const store = new Map(Object.entries(seed));
-  vi.stubGlobal('localStorage', {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => void store.set(k, v),
-    removeItem: (k: string) => void store.delete(k),
-  });
-  return store;
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -62,15 +46,12 @@ describe('the saves shelf', () => {
 
   it('reads each row’s badge out of the file head', async () => {
     installOpfs();
-    await saveGameFile(
-      'mission',
-      save({mission: MISSION_KEYS[MissionId.clearing]}),
-    );
+    await saveGameFile('mission', save({mission: 'first-mission'}));
     await saveGameFile('skirmish', save({opponents: 3}));
     const byName = new Map((await listSaveFiles()).map(f => [f.name, f.meta]));
     expect(byName.get('mission')).toEqual({
       world: WORLD_SAVE_VERSION,
-      mission: MISSION_KEYS[MissionId.clearing],
+      mission: 'first-mission',
     });
     expect(byName.get('skirmish')).toEqual({
       world: WORLD_SAVE_VERSION,
@@ -155,34 +136,5 @@ describe('the saves shelf', () => {
     expect(result.ok).toBe(true);
     // Not the dropped name — the stamp minted in its place.
     expect(result.ok && /^\d{4}-\d{2}-\d{2} /.test(result.name)).toBe(true);
-  });
-});
-
-describe('the village left in the old single save slot', () => {
-  it('is filed on the shelf, once, and the slot is cleared', async () => {
-    installOpfs();
-    const local = stubLocalStorage({'serf-save': save()});
-    await migrateLegacySave();
-    const found = await listSaveFiles();
-    expect(found).toHaveLength(1);
-    expect(await readSaveFile(found[0]!.name)).toBe(save());
-    expect(local.get('serf-save')).toBeUndefined();
-    // A second launch has nothing left to move.
-    await migrateLegacySave();
-    expect(await listSaveFiles()).toHaveLength(1);
-  });
-
-  it('stays put when there is nowhere to file it', async () => {
-    vi.stubGlobal('navigator', {});
-    const local = stubLocalStorage({'serf-save': save()});
-    await migrateLegacySave();
-    expect(local.get('serf-save')).toBe(save());
-  });
-
-  it('does nothing when there is no old save', async () => {
-    installOpfs();
-    stubLocalStorage();
-    await migrateLegacySave();
-    expect(await listSaveFiles()).toEqual([]);
   });
 });

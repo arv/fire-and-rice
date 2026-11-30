@@ -1,13 +1,13 @@
-import {gridFor, tileCount, tileIdx} from '../shared/grid.ts';
+import {tileCount, tileIdx} from '../shared/grid.ts';
+import {resolveMapSize} from '../sim/create.ts';
+import {terrainDef} from '../sim/defs/terrain.ts';
 import {
+  blankMap,
   inPlayArea,
-  recomputeBlocked,
   type GameMap,
   type PlayArea,
   type StartSpot,
 } from '../sim/map.ts';
-import * as Terrain from '../sim/terrainEnum.ts';
-import {resolveMapSize} from '../sim/world.ts';
 import {rotateStart} from './symmetry.ts';
 
 /**
@@ -36,23 +36,9 @@ export function createBlankMap(opts: {
   size: number;
   players: number;
 }): EditorMapState {
-  const play = resolveMapSize(opts.size);
-  const size = gridFor(play);
+  const map = blankMap(resolveMapSize(opts.size));
+  map.height.fill(BLANK_LAND_HEIGHT);
   const players = Math.max(1, Math.min(4, opts.players | 0));
-  const tiles = tileCount(size);
-  const map: GameMap = {
-    size,
-    play,
-    terrain: new Uint8Array(tiles),
-    resource: new Uint8Array(tiles),
-    resourceAmt: new Uint8Array(tiles),
-    blocked: new Uint8Array(tiles),
-    buildingAt: new Int16Array(tiles).fill(-1),
-    wear: new Float32Array(tiles),
-    pathLevel: new Uint8Array(tiles),
-    height: new Float32Array(tiles).fill(BLANK_LAND_HEIGHT),
-  };
-  recomputeBlocked(map);
   return {map, players, starts: defaultStarts(map, players), name: 'Untitled'};
 }
 
@@ -76,15 +62,13 @@ export function defaultStarts(area: PlayArea, players: number): StartSpot[] {
   return out;
 }
 
-/** Storehouse footprint side (a start is its 3x3 origin). */
+/** Headquarters footprint side (a start is its 3×3 origin). */
 const START_W = 3;
 
 /**
- * Can a storehouse legally stand here? The whole 3x3 footprint on grass,
- * with a one-tile ring inside the PLAYABLE area (the play path clears
- * resources 5x5 around it, so standing wood is fine — but scenery margin
- * is not buildable ground). The drag tool's green/red and validateForPlay
- * agree by construction — this is the one rule.
+ * Can a headquarters stand here? The whole 3×3 on buildable ground with a
+ * one-tile ring inside the playable area. The editor's start marker and
+ * validateForPlay both ask here.
  */
 export function startSpotLegal(map: GameMap, s: StartSpot): boolean {
   if (
@@ -95,8 +79,8 @@ export function startSpotLegal(map: GameMap, s: StartSpot): boolean {
   }
   for (let dy = 0; dy < START_W; dy++) {
     for (let dx = 0; dx < START_W; dx++) {
-      if (map.terrain[tileIdx(s.x + dx, s.y + dy, map.size)] !== Terrain.Grass)
-        return false;
+      const i = tileIdx(s.x + dx, s.y + dy, map.size);
+      if (!terrainDef(map.terrain[i]!).buildable) return false;
     }
   }
   return true;
@@ -114,7 +98,7 @@ export function validateForPlay(state: EditorMapState): string[] {
   starts.forEach((s, p) => {
     if (!startSpotLegal(map, s)) {
       problems.push(
-        `player ${p + 1}'s start needs a full 3×3 of grass inside the playable area`,
+        `player ${p + 1}'s start needs a full 3×3 of open land inside the playable area`,
       );
     }
   });
@@ -130,11 +114,8 @@ export function validateForPlay(state: EditorMapState): string[] {
     }
   }
 
-  // Rivals must share a landmass, or an elimination match can never end.
-  // Worldgen audits and repairs exactly this (its land bridges); an
-  // authored lake owes no such promise, so the audit lives here too.
-  // Terrain-only, like the sim's own connectivity check: standing timber
-  // is choppable ground, not a wall.
+  // Rivals must share a landmass, or a conquest match can never end.
+  // Terrain only: standing timber can be felled.
   if (problems.length === 0 && starts.length > 1) {
     const size = map.size;
     const seen = new Uint8Array(tileCount(size));
@@ -153,7 +134,7 @@ export function validateForPlay(state: EditorMapState): string[] {
       ] as const) {
         if (!inPlayArea(map, nx, ny)) continue;
         const n = tileIdx(nx, ny, size);
-        if (seen[n] || map.terrain[n] !== Terrain.Grass) continue;
+        if (seen[n] || !terrainDef(map.terrain[n]!).walkable) continue;
         seen[n] = 1;
         queue.push(n);
       }

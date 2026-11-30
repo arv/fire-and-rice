@@ -130,12 +130,46 @@ the contracts). T2 runs on Sonnet at low effort.
 
 ### Wave 1 — milestone 1: carriers you want to watch (after T0)
 
-| Task | Scope | Owns |
-|---|---|---|
-| 1A Map | Terrain types, resource nodes, generator, map file, editor brushes | `sim/map*`, `editor/` |
-| 1B Carriers | Travel-time fields, roads, demand and reservations, stores, priorities, woodcutter and charcoal kiln, jams, invariants and fuzz | `sim/routing*`, `sim/path*`, `sim/systems/logistics*` |
-| 1C World view | Placeholder shapes, goods on carriers and beside doors, camera, picking, idle markers; uses T1 | `render/` |
-| 1D Shell | Snapshot v2, unit rows, wire size, top bar, build menu, building panel, solo save and load | `protocol/`, `app/`, `ui/`, `input/` |
+| Task | Scope |
+|---|---|
+| 1A Map | Terrain types, resource nodes, generator, map file, editor brushes |
+| 1B Carriers | Travel-time fields, roads, demand and reservations, stores, priorities, construction, staffing, woodcutter and charcoal kiln, jams, invariants and fuzz |
+| 1C World view | Placeholder shapes, fog, goods on carriers and beside doors, camera, picking, idle markers, debug overlay; uses T1 |
+| 1D Shell | Snapshot v2, unit rows, wire size, top bar, build menu, building panel, control groups, solo save and load |
+
+#### Who owns what
+
+What each file's contracts are is in [contracts.md](contracts.md). Paths are
+under `src/` unless they start elsewhere.
+
+| Task | Owns |
+|---|---|
+| 1A | `sim/map.ts`, `sim/mapFile.ts`, `sim/defs/terrain.ts`, `sim/systems/nature.ts`, `shared/grid.ts` and its test, `editor/` |
+| 1B | `sim/path.ts`, new `sim/routing*.ts`, `sim/systems/{logistics,production,construction,staffing,movement}*.ts`, `sim/debug/`, `sim/defs/{buildings,economy,goods,professions,roads,units}.ts` and new defs of its own, `sim/tick.test.ts`, `busyWorld()` in `sim/schema.test.ts` |
+| 1C | `render/` (`viewApi.ts` is a contract; keep `frameMeter.ts` and `framesInFlight.ts`) |
+| 1D | `protocol/`, `app/`, `ui/`, `input/`, `net/`, `areas/`, `index.html`; and in `server/` whatever a wire change needs to keep it building and passing (its rebuild is 2E) |
+
+Contract files belong to nobody: `sim/{schema,worldType,save,clone,hash,world,create,footprint,commands,events,tick,testUtils,aiSeats,visibility}.ts`
+(other than the tests listed above), `sim/ids/`, `sim/systems/{system,index}.ts`,
+the other `sim/defs/` files, `render/viewApi.ts`, and `shared/` apart from
+`grid.ts`. The shape of `DebugOverlay` and the signatures named in
+contracts.md count as contracts too. The other system stubs (`season`,
+`weather`, `territory`, `population`, `spoilage`, `market`, `combat`,
+`victory`, `admin`) wait for wave 2.
+
+Checked when T0 wrote this: no file is in two rows, and the places where one
+task's change used to force an edit in another's files are closed (map grids
+are listed once; the editor's building markers come from the protocol; the
+debug overlay passes through as data). Still shared in practice:
+
+- 1B and 1D both depend on the `BUILDING` record. Wave 1's building panel
+  fields are already in it and in `BuildingSnap`. If 1B needs another
+  observable field, that is a contract commit.
+- 1A raising the 128-tile cap changes `shared/grid.ts`, which sizes the
+  command screen's coordinates, the path scratch and the wire's size check.
+  All read it from there; 1C's camera limits should too.
+- A new command or event is a contract commit (`commands.ts`, `events.ts`).
+  Roads (`layRoad`, `removeRoad`) have placeholder payloads for 1B to revise.
 
 **Gate:** Erik plays it. The hand-off: if watching the chain is not
 satisfying, stop and fix it before anything else.

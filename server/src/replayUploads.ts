@@ -45,10 +45,9 @@ import {
   serializeReplay,
   type ReplayData,
 } from '../../src/app/replay.ts';
-import {AI_STRATEGY_KEYS} from '../../src/sim/defs/aiStrategies.ts';
-import {DIFFICULTY_KEYS} from '../../src/sim/defs/difficulty.ts';
-import {MISSION_KEYS} from '../../src/sim/defs/missions.ts';
-import {PLAYER_KIND_KEYS} from '../../src/sim/player.ts';
+import {difficultyDef} from '../../src/sim/defs/difficulty.ts';
+import {missionDef} from '../../src/sim/defs/missions.ts';
+import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
 import type {GeoLocation} from './geo.ts';
 import {stateDir} from './persist.ts';
 
@@ -123,7 +122,7 @@ export interface ReplaySummary {
   seat?: number;
   mission?: string;
   difficulty?: string;
-  seats: {kind: string; strategy?: string; difficulty?: string}[];
+  seats: {kind: string; difficulty?: string}[];
   /** Orders logged, all seats together — a rough measure of how busy the
    * match was, and the one number that separates a game played from a
    * game left running. */
@@ -199,18 +198,15 @@ function summarize(
     seed: config.seed,
     ...(config.myPlayerId !== undefined ? {seat: config.myPlayerId} : {}),
     ...(config.mission !== undefined
-      ? {mission: MISSION_KEYS[config.mission]}
+      ? {mission: missionDef(config.mission)?.key}
       : {}),
     ...(config.difficulty !== undefined
-      ? {difficulty: DIFFICULTY_KEYS[config.difficulty]}
+      ? {difficulty: difficultyDef(config.difficulty).key}
       : {}),
     seats: config.players.map(p => ({
-      kind: PLAYER_KIND_KEYS[p.kind],
-      ...(p.strategy !== undefined
-        ? {strategy: AI_STRATEGY_KEYS[p.strategy]}
-        : {}),
+      kind: p.kind === PlayerKind.ai ? 'ai' : 'human',
       ...(p.difficulty !== undefined
-        ? {difficulty: DIFFICULTY_KEYS[p.difficulty]}
+        ? {difficulty: difficultyDef(p.difficulty).key}
         : {}),
     })),
     commands,
