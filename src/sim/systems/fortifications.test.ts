@@ -2,7 +2,11 @@
  * the walls, and sieges. */
 import {describe, expect, it} from 'vitest';
 import type {SimCommand} from '../commands.ts';
-import {CASTLE_RICE_TICKS, SIEGE_WEAR_PER_SECOND} from '../defs/combat.ts';
+import {
+  CASTLE_RICE_TICKS,
+  GARRISON_POWDER_STOCK,
+  SIEGE_WEAR_PER_SECOND,
+} from '../defs/combat.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as GoodId from '../ids/goodIdEnum.ts';
@@ -227,5 +231,17 @@ describe('a castle', () => {
     expect(c.hp).toBe(c.maxHp);
     run(world, (c.maxHp / SIEGE_WEAR_PER_SECOND) * 20 + 100);
     expect(world.buildings.has(c.id)).toBe(false);
+  });
+});
+
+describe('supplies', () => {
+  it('carries powder from the stores to a garrison building', () => {
+    const world = bareWorld();
+    const hq = house(world, BuildingTypeId.headquarters, 8, 20);
+    hq.stock = {[GoodId.gunpowder]: 10};
+    const fort = house(world, BuildingTypeId.fort, 18, 20);
+    for (let i = 0; i < 4; i++) man(world, 12, 25 + i, settler);
+    run(world, 20 * 120);
+    expect(fort.inputs[GoodId.gunpowder]).toBe(GARRISON_POWDER_STOCK);
   });
 });

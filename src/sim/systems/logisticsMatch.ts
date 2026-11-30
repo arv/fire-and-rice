@@ -33,6 +33,7 @@ import type {ConsumerId, GoodId, Owner} from '../ids/types.ts';
 import {travelCost, UNREACHABLE} from '../routing.ts';
 import {dict, int} from '../schema.ts';
 import {isDead, type Building, type Unit, type World} from '../world.ts';
+import {militarySupplies} from './fortifications.ts';
 import {
   addBooking,
   bookings,
@@ -201,6 +202,12 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
       askAs(need.consumer, good, URGENT, left, urgent);
       askAs(need.consumer, good, TOP_UP, left);
     }
+  }
+  // A military building's powder (fortifications.ts).
+  for (const [good, n] of militarySupplies(b)) {
+    ask(good, TOP_UP, {
+      n: n - (b.inputs[good] ?? 0) - inbound(booked, b.id, good),
+    });
   }
   const recipe = inputsWanted(b);
   if (!recipe) return out;
