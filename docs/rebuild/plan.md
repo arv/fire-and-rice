@@ -25,6 +25,9 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
 - **Art, for now:** asked in the art task what to change on a painted
   restyle, Erik answered: "Let's use Synty's default look for now... there is
   room for improvements later".
+- **Ground and light:** keep the warm light, darker greens and painted ground
+  brought over from `japan` ("Keep it, stop there"). Japanese trees, water and
+  grass tufts wait until after milestone 1.
 - **Zoom:** people and goods are drawn at true scale, and zooming out to see
   the whole map is not expected or supported. This replaces the design's
   "playable mostly zoomed out" (section 13). An overview of the whole map is
