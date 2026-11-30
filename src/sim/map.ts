@@ -11,10 +11,8 @@
  * The grid is larger than the playable square centred in it; the ring
  * around is scenery nothing may walk or build on (shared/grid.ts).
  */
-import {gridFor, marginFor, tileCount, tileIdx} from '../shared/grid.ts';
-import type {Rng} from '../shared/rng.ts';
+import {gridFor, tileCount} from '../shared/grid.ts';
 import {nodeDef, terrainDef} from './defs/terrain.ts';
-import * as Node from './ids/nodeIdEnum.ts';
 import * as Terrain from './ids/terrainIdEnum.ts';
 import {
   f32Array,
@@ -181,108 +179,4 @@ export function blankMap(play: number): GameMap {
 export interface StartSpot {
   x: number;
   y: number;
-}
-
-/**
- * Where the seats' headquarters go on a generated map: symmetric about the
- * middle. Public knowledge — a client can compute it too.
- */
-export function startLayout(play: number, seats: number): StartSpot[] {
-  const margin = marginFor(play);
-  const at = (fx: number, fy: number): StartSpot => ({
-    x: margin + Math.floor(play * fx) - 1,
-    y: margin + Math.floor(play * fy) - 1,
-  });
-  const lo = 0.25;
-  const hi = 0.75;
-  const layouts: StartSpot[][] = [
-    [at(0.5, 0.5)],
-    [at(lo, lo), at(hi, hi)],
-    [at(lo, lo), at(hi, hi), at(hi, lo)],
-    [at(lo, lo), at(hi, hi), at(hi, lo), at(lo, hi)],
-  ];
-  const layout = layouts[seats - 1];
-  if (!layout) throw new Error(`no start layout for ${seats} seats`);
-  return layout;
-}
-
-/**
- * PLACEHOLDER until task 1A: flat land with one sample patch of every
- * terrain and node, so each can be seen and walked around. Features keep
- * clear of the start spots.
- */
-export function generateMap(
-  rng: Rng,
-  play: number,
-  seats: number,
-): {map: GameMap; starts: StartSpot[]} {
-  const starts = startLayout(play, seats);
-  const map = blankMap(play);
-  const margin = marginFor(play);
-  const clearOfStarts = (x: number, y: number): boolean =>
-    starts.every(s => Math.max(Math.abs(x - s.x), Math.abs(y - s.y)) > 9);
-  const patch = (
-    cx: number,
-    cy: number,
-    radius: number,
-    paint: (idx: number) => void,
-  ): void => {
-    for (let y = cy - radius; y <= cy + radius; y++) {
-      for (let x = cx - radius; x <= cx + radius; x++) {
-        const dx = x - cx;
-        const dy = y - cy;
-        if (dx * dx + dy * dy > radius * radius) continue;
-        if (!inPlayArea(map, x, y) || !clearOfStarts(x, y)) continue;
-        paint(tileIdx(x, y, map.size));
-      }
-    }
-  };
-  const at = (f: number): number => margin + Math.floor(play * f);
-  const terrain =
-    (t: number) =>
-    (i: number): void => {
-      map.terrain[i] = t;
-    };
-  const nodes =
-    (n: number, share: number) =>
-    (i: number): void => {
-      if (rng.next() >= share) return;
-      map.node[i] = n;
-    };
-
-  // A pond with fish, wet ground and iron sand beside it.
-  patch(at(0.68), at(0.3), 9, terrain(Terrain.wetFlat));
-  patch(at(0.68), at(0.3), 6, terrain(Terrain.water));
-  patch(at(0.68), at(0.3), 5, nodes(Node.fish, 0.08));
-  patch(at(0.6), at(0.3), 2, i => {
-    if (map.terrain[i] !== Terrain.wetFlat) return;
-    map.node[i] = Node.ironSand;
-  });
-  // A hill with a mountain on it, and a sulfur vent at its foot.
-  patch(at(0.3), at(0.7), 9, terrain(Terrain.hillside));
-  patch(at(0.28), at(0.72), 4, terrain(Terrain.mountain));
-  patch(at(0.37), at(0.68), 1, nodes(Node.sulfurVent, 1));
-  // A wood and a rock outcrop.
-  patch(at(0.28), at(0.3), 8, terrain(Terrain.forest));
-  patch(at(0.28), at(0.3), 8, nodes(Node.tree, 0.4));
-  patch(at(0.68), at(0.68), 4, nodes(Node.rock, 0.5));
-  for (let i = 0; i < map.node.length; i++) {
-    if (map.node[i] !== Node.none) {
-      map.nodeAmt[i] = nodeDef(map.node[i]!).amount;
-    }
-  }
-
-  for (let i = 0; i < map.height.length; i++) {
-    const t = map.terrain[i]!;
-    map.height[i] =
-      t === Terrain.mountain
-        ? 2
-        : t === Terrain.hillside
-          ? 0.8
-          : t === Terrain.water
-            ? -0.3
-            : 0;
-  }
-  recomputeBlocked(map);
-  return {map, starts};
 }
