@@ -6,6 +6,19 @@ export const RANK_BONUS = 0.15;
 /** Ashigaru deal this multiple against mounted units. */
 export const SPEAR_VS_MOUNTED = 2;
 
+/** How near two units must be to trade blows, in tiles (guess). */
+export const MELEE_REACH = 1.3;
+/** How near a soldier must stand to a building's walls to hit it. */
+export const WALL_REACH = 1.4;
+/** A target further off than this many acquire radii has got away. */
+export const CHASE_LEASH = 1.6;
+/** How far along its path a half attack-move starts to fight. */
+export const HALF_ENGAGE_FRACTION = 0.5;
+/** After a search for a way to a walled-off target, none for this long. */
+export const REPATH_BACKOFF_TICKS = seconds(2.25);
+/** One "under attack" alert to a seat per this long (guess). */
+export const ALERT_GAP_TICKS = seconds(10);
+
 export const SPEAR_WALL_ARMOUR = 0.5;
 /** First hit of a spear wall on a charging enemy. */
 export const SPEAR_WALL_COUNTER = 3;

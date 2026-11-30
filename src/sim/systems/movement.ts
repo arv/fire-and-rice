@@ -1,25 +1,17 @@
 /**
- * Walking. Task 1B owns it (carriers are its main user); task 2D adds the
- * soldiers' orders on top.
+ * Walking. Carriers are its main user; the orders that set a unit walking
+ * are in orders.ts.
  */
 import {tileIdx} from '../../shared/grid.ts';
-import type {CommandOf} from '../commands.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
 import {unitDef, WALK_SPEED} from '../defs/units.ts';
-import * as K from '../ids/commandKindEnum.ts';
-import type {Owner} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import {findPath, nearestWalkable, tileSpeed} from '../path.ts';
 import {routeTo} from '../routing.ts';
-import {
-  isDead,
-  ownUnit,
-  walkableTilesNear,
-  type Unit,
-  type World,
-} from '../world.ts';
+import {isDead, type Unit, type World} from '../world.ts';
 import {tickTrails, wearTile} from './movementTrails.ts';
+import {peekOrders} from './ordersState.ts';
 import type {System} from './system.ts';
 
 /** Send a unit to a tile. False if it cannot get there. */
@@ -71,44 +63,23 @@ export function stopWalking(unit: Unit): void {
   if (!isDead(unit)) unit.action = Action.idle;
 }
 
-function applyMove(
-  world: World,
-  playerId: Owner,
-  cmd: CommandOf<typeof K.moveUnits>,
-): void {
-  const units = cmd.unitIds
-    .map(id => ownUnit(world, playerId, id))
-    .filter(u => u !== undefined && !u.inside) as Unit[];
-  if (units.length === 0) return;
-  const target = nearestWalkable(world.map, cmd.x, cmd.y);
-  if (target < 0) return;
-  const size = world.map.size;
-  // A tile each, so a group arrives spread out rather than stacked.
-  const spots = walkableTilesNear(
-    world.map,
-    target % size,
-    (target / size) | 0,
-    units.length,
-  );
-  units.forEach((unit, i) => {
-    const spot = spots[i] ?? target;
-    if (walkTo(world, unit, spot % size, (spot / size) | 0)) {
-      unit.order = Order.move;
-    }
-  });
-}
+/** How far off a built-over goal a walk may aim again and still be going to
+ * the same place. */
+const GOAL_SLIP = 3;
 
-function applyStop(
-  world: World,
-  playerId: Owner,
-  cmd: CommandOf<typeof K.stopUnits>,
-): void {
-  for (const id of cmd.unitIds) {
-    const unit = ownUnit(world, playerId, id);
-    if (!unit) continue;
-    unit.order = Order.none;
-    stopWalking(unit);
-  }
+/** Something was built across the way of a unit under orders: plan another
+ * way to the same spot, or to the ground beside it. False if there is none. */
+function routeAround(world: World, unit: Unit): boolean {
+  const {size} = world.map;
+  const goal = unit.path[unit.path.length - 1]!;
+  if (walkTo(world, unit, goal % size, (goal / size) | 0)) return true;
+  const beside = nearestWalkable(
+    world.map,
+    goal % size,
+    (goal / size) | 0,
+    GOAL_SLIP,
+  );
+  return beside >= 0 && walkTo(world, unit, beside % size, (beside / size) | 0);
 }
 
 /** Advance one unit along its path by one tick's walk. */
@@ -116,16 +87,22 @@ function step(world: World, unit: Unit): void {
   const {map} = world;
   const def = unitDef(unit.kind);
   const here = tileIdx(Math.floor(unit.x), Math.floor(unit.y), map.size);
+  // A squad on the march keeps its slowest member's pace. The ground counts
+  // after that, so that a road speeds the whole column.
+  const pace = peekOrders(world, unit)?.pace ?? 0;
+  const speed = pace > 0 ? Math.min(pace, def.speed) : def.speed;
   let left =
-    (WALK_SPEED * def.speed * tileSpeed(map, here, def.ignoresSlope)) /
+    (WALK_SPEED * speed * tileSpeed(map, here, def.ignoresSlope)) /
     TICKS_PER_SECOND;
   while (left > 0 && unit.pathIdx < unit.path.length) {
     const next = unit.path[unit.pathIdx]!;
-    // The ground changed under the plan: stop, and let whoever sent the
-    // unit plan again.
+    // The ground changed under the plan. A unit under orders finds its own
+    // way on; anyone else stops, for whoever sent it to plan again.
     if (map.blocked[next]) {
+      if (unit.order !== Order.none && routeAround(world, unit)) return;
       stopWalking(unit);
-      unit.order = Order.none;
+      // An attack-move is planned again from where it is headed.
+      if (unit.order === Order.move) unit.order = Order.none;
       return;
     }
     const gx = (next % map.size) + 0.5;
@@ -145,25 +122,22 @@ function step(world: World, unit: Unit): void {
       left = 0;
     }
   }
-  if (unit.pathIdx >= unit.path.length) {
-    stopWalking(unit);
-    if (unit.order === Order.move) unit.order = Order.none;
-  }
+  if (unit.pathIdx >= unit.path.length) stopWalking(unit);
 }
 
 function tickMovement(world: World): void {
   for (const unit of world.units.values()) {
-    if (isDead(unit) || unit.pathIdx >= unit.path.length) continue;
-    unit.action = Action.walk;
-    step(world, unit);
+    if (isDead(unit)) continue;
+    if (isWalking(unit)) {
+      unit.action = Action.walk;
+      step(world, unit);
+    }
+    // A plain move ends on arrival, also one that began on its own spot.
+    if (unit.order === Order.move && !isWalking(unit)) unit.order = Order.none;
   }
   tickTrails(world);
 }
 
 export function movementSystem(): System {
-  return {
-    name: 'movement',
-    commands: {[K.moveUnits]: applyMove, [K.stopUnits]: applyStop},
-    tick: tickMovement,
-  };
+  return {name: 'movement', tick: tickMovement};
 }
