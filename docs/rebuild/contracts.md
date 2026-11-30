@@ -115,9 +115,10 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
   how to restore it). Restore it before shipping replays.
 - The server keeps each seat's memory of the map (`SeatView.known`,
   server/src/sync.ts), so a new mirrored grid is filtered with the rest.
-  **A command that names a target is not checked against the fog**: a
-  handler such as `attackTarget` (task 2D) knows the world, not what the
-  seat can see, and a client may name any id.
+  The server passes on whatever id a client names, so **a handler for a
+  command that names a target must check the fog itself**, as `attackTarget`
+  does (systems/sight.ts; tested through the server in
+  server/src/sync.test.ts).
 - The panel's build and productivity bars read `buildTotal` and
   `productivity`, which nothing writes until task 1B does.
 

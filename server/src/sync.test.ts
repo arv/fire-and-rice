@@ -10,6 +10,7 @@ import {decodeState} from '../../src/protocol/state.ts';
 import {DEFAULT_MAP_SIZE, tileIdx} from '../../src/shared/grid.ts';
 import * as BuildingStatus from '../../src/sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../../src/sim/ids/buildingTypeIdEnum.ts';
+import * as CommandKind from '../../src/sim/ids/commandKindEnum.ts';
 import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
 import * as NodeId from '../../src/sim/ids/nodeIdEnum.ts';
 import * as UnitAction from '../../src/sim/ids/unitActionEnum.ts';
@@ -23,12 +24,16 @@ import {
   spawnUnit,
   tileChanged,
   type MapDelta,
+  type Unit,
   type World,
 } from '../../src/sim/world.ts';
 import {
   addSeat,
   createRoom,
+  pumpRoom,
+  queueCommands,
   startMatch,
+  TICK_MS,
   type Room,
   type Seat,
 } from './rooms.ts';
@@ -86,6 +91,81 @@ const rivalKeep = (room: Room, seat: Seat) =>
   [...room.world!.buildings.values()].find(
     b => b.owner !== seat.playerId && b.type === BuildingTypeId.headquarters,
   )!;
+
+/** A client must not learn what its fog hides by naming ids at it. The sim
+ * refuses the order, and the sim only ever runs here. */
+describe('an attack on a named target, as a client sends it', () => {
+  /** A match, with an ashigaru of the human seat by its headquarters. */
+  function armed(): {room: Room; seat: Seat; soldier: Unit; seq: number} {
+    const {room, seat} = rig();
+    const world = room.world!;
+    const home = [...world.buildings.values()].find(
+      b => b.owner === seat.playerId,
+    )!;
+    const soldier = spawnUnit(
+      world,
+      UnitTypeId.ashigaru,
+      seat.playerId,
+      home.x - 1.5,
+      home.y + 0.5,
+    );
+    return {room, seat, soldier, seq: seat.lastSeq};
+  }
+
+  /** The client's frame, then one tick of the room. */
+  function attack(
+    {room, seat, soldier, seq}: ReturnType<typeof armed>,
+    targetId: number,
+  ): void {
+    queueCommands(room, seat, seq + 1, [
+      {kind: CommandKind.attackTarget, unitIds: [soldier.id], targetId},
+    ]);
+    pumpRoom(room, room.matchStartMs! + (room.world!.tick + 1) * TICK_MS);
+  }
+
+  const stood = (soldier: Unit): unknown => ({
+    order: soldier.order,
+    targetId: soldier.targetId,
+    path: soldier.path,
+  });
+  const idle = {order: UnitOrder.none, targetId: -1, path: []};
+
+  it('ignores a unit out of sight', () => {
+    const match = armed();
+    const keep = rivalKeep(match.room, match.seat);
+    const hidden = spawnUnit(
+      match.room.world!,
+      UnitTypeId.settler,
+      keep.owner,
+      keep.x - 1.5,
+      keep.y + 0.5,
+    );
+    recomputeVision(match.room);
+    expect(match.seat.view!.vision.canSee(hidden.x, hidden.y)).toBe(false);
+    attack(match, hidden.id);
+    expect(stood(match.soldier)).toEqual(idle);
+  });
+
+  it('ignores a building out of sight', () => {
+    const match = armed();
+    attack(match, rivalKeep(match.room, match.seat).id);
+    expect(stood(match.soldier)).toEqual(idle);
+  });
+
+  it('goes after a unit in sight', () => {
+    const match = armed();
+    const {soldier} = match;
+    const seen = spawnUnit(
+      match.room.world!,
+      UnitTypeId.settler,
+      rivalKeep(match.room, match.seat).owner,
+      soldier.x - 3,
+      soldier.y,
+    );
+    attack(match, seen.id);
+    expect(soldier.targetId).toBe(seen.id);
+  });
+});
 
 describe('sendHot', () => {
   it("never sends a rival's unit that is out of sight", () => {
