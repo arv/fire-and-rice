@@ -40,9 +40,11 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   including territory colours on the minimap. The watchtower stays as a
   garrisoned lookout. 2C reads this as: a fort or castle unlocks its tier as
   soon as it is finished.
-- **Upgrades stay** (watchtower, fort, castle): "Only allow upgrading the size
-  permits". A building grows into free ground beside and behind it; the door
-  stays put.
+- **Upgrades stay** (watchtower, fort, castle), and all three take up the same
+  space: "Can we have the watchtower and the fort, etc., take up the same
+  space? It just makes things simpler." 2C uses 2x2. An upgrade never needs
+  more ground. This replaces the earlier "Only allow upgrading the size
+  permits".
 - **No lines at doors:** goods change hands the moment a carrier arrives. This
   drops the door queues of the carrier model ("I don't like how they line up to
   drop off things"). Goods still pile up at doors.
