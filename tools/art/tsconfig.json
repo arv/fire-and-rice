@@ -1,0 +1,16 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    // Node for vite.config.ts; vite/client for the page.
+    "types": ["node", "vite/client"]
+  },
+  "include": [
+    "*.ts",
+    "lib/*.ts",
+    "recipes/*.ts",
+    "designs/**/*.ts",
+    "views/*.ts",
+    "paint/*.ts"
+  ]
+}

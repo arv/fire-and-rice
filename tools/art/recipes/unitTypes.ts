@@ -1,0 +1,67 @@
+/**
+ * Unit recipes are plain data too: a body from the pack, a pose, and what it
+ * wears and holds. Lengths are metres in the character's own space: it
+ * faces +z, +y is up, and its left hand is on the +x side.
+ */
+import type {Surface, Vec3} from './types.ts';
+
+export type BoneName =
+  | 'head'
+  | 'spine_03'
+  | 'pelvis'
+  | 'hand_l'
+  | 'hand_r'
+  | 'upperarm_l'
+  | 'upperarm_r'
+  | 'lowerarm_l'
+  | 'lowerarm_r'
+  | 'thigh_l'
+  | 'thigh_r'
+  | 'calf_l'
+  | 'calf_r';
+
+/** Where each limb points, from its joint to the next one down. */
+export type Pose = Partial<Record<BoneName, Vec3>>;
+
+/**
+ * What a hand does.
+ * - `fist` closes round a handle that stands or slopes, the thumb on top.
+ * - `bar` closes with the wrist as the pose has it, palm down: over a level
+ *   bar, or where the pose was made to fit what it holds.
+ * - `clasp` bends against the side of a load, thumb on top.
+ * - `under` bends under a load, palm up.
+ * - `open` stays flat, as the pack has it.
+ */
+export type Grip = 'fist' | 'bar' | 'clasp' | 'under' | 'open';
+
+export interface Item {
+  /** A piece of the pack, a code-built block with its size, or a fish of
+   * this length held by the tail. */
+  fish?: number;
+  piece?: string;
+  block?: 'box' | 'drum' | 'dome' | 'point';
+  size?: Vec3;
+  /** The bone it goes with. */
+  on: BoneName;
+  /** The piece's pivot, measured from the bone's joint once posed. */
+  at: Vec3;
+  /** Degrees about x, y and z, in the character's space. */
+  rotate?: Vec3;
+  scale?: number;
+  surface?: Surface;
+}
+
+export interface UnitRecipe {
+  key: string;
+  name: string;
+  body: string;
+  pose: Pose;
+  items: readonly Item[];
+  /** A hand with something on it makes a fist, and an empty one stays open,
+   * unless this says otherwise. */
+  hands?: Partial<Record<'hand_l' | 'hand_r', Grip>>;
+  /** A small owner's banner on the back, for soldiers. */
+  banner?: boolean;
+  /** Rides a horse. */
+  mounted?: boolean;
+}

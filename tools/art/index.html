@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Serf art preview (private, local only)</title>
+    <style>
+      body {
+        margin: 0;
+        overflow: hidden;
+        background: #20261f;
+        color: #f2ecd9;
+        font:
+          13px/1.4 system-ui,
+          sans-serif;
+      }
+      canvas {
+        display: block;
+        width: 100vw;
+        height: 100vh;
+      }
+      body.split {
+        display: flex;
+        gap: 4px;
+      }
+      body.split canvas {
+        width: calc(50vw - 2px);
+      }
+      nav {
+        position: fixed;
+        top: 8px;
+        left: 8px;
+        right: 8px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px 12px;
+        pointer-events: none;
+      }
+      nav span {
+        display: flex;
+        gap: 2px;
+        pointer-events: auto;
+      }
+      nav a {
+        padding: 3px 8px;
+        border-radius: 4px;
+        background: #000a;
+        color: inherit;
+        text-decoration: none;
+      }
+      nav a[aria-current] {
+        background: #e8d9a8;
+        color: #1c1a12;
+      }
+      .label {
+        position: fixed;
+        translate: -50% 0;
+        padding: 1px 6px;
+        border-radius: 4px;
+        background: #000a;
+        white-space: nowrap;
+        pointer-events: none;
+      }
+      #status {
+        position: fixed;
+        bottom: 8px;
+        left: 8px;
+        padding: 3px 8px;
+        border-radius: 4px;
+        background: #000a;
+        white-space: pre;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas></canvas>
+    <nav></nav>
+    <div id="status">Loading…</div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
