@@ -1,0 +1,464 @@
+/**
+ * Travel time: how long a walk takes over the ground as it is paved, which is
+ * what logistics matches on and what carriers follow.
+ *
+ * A *field* holds the walking cost from every tile to one target tile, found
+ * by a Dijkstra run backwards from the target. One field answers every
+ * question about its target: how far any carrier or building is from it, and
+ * which way to step from anywhere to get there. Fields live in derived(), so
+ * they obey its rule: what is read must equal what a fresh build from saved
+ * state would give. A field is a pure function of the walking costs, so
+ * dropping or keeping one changes speed, never behaviour.
+ *
+ * Roads count in the cost, trails do not: a trail speeds a walker up
+ * (path.ts) but moves nobody's route, so trails wear in along the routes
+ * already walked, and the grass changing under foot throws no field away.
+ */
+import {tileCount} from '../shared/grid.ts';
+import {
+  PATH_SPEED,
+  STEP_COST_DIAGONAL,
+  STEP_COST_ORTHOGONAL,
+} from './defs/roads.ts';
+import {TICKS_PER_SECOND} from './defs/time.ts';
+import {WALK_SPEED} from './defs/units.ts';
+import * as PathLevel from './ids/pathLevelEnum.ts';
+import type {GameMap} from './map.ts';
+import {tileSpeed} from './path.ts';
+import {derived, type World} from './world.ts';
+
+/** "Cannot get there" in a field. */
+export const UNREACHABLE = 0xffff;
+
+/** A walking cost from every tile to the field's target. */
+export type Field = Uint16Array;
+
+/** Neighbour offsets, in the order findPath looks, so ties break alike. */
+const DX = [-1, 0, 1, -1, 1, -1, 0, 1];
+const DY = [-1, -1, -1, 0, 0, 1, 1, 1];
+
+interface Routing {
+  /** The map revision `ortho` was built at. */
+  revision: number;
+  /** Cost of stepping onto each tile, straight and diagonally; 0 = blocked. */
+  ortho: Uint8Array;
+  diag: Uint8Array;
+  fields: Map<number, Field>;
+  /** Fields built since this cache was: for measuring, not for behaviour. */
+  built: number;
+  /** Which connected region each walkable tile is in (0 = blocked), filled
+   * in when first asked. */
+  regions: Int32Array | null;
+}
+
+export function costsOf(map: GameMap): {ortho: Uint8Array; diag: Uint8Array} {
+  const tiles = tileCount(map.size);
+  const ortho = new Uint8Array(tiles);
+  const diag = new Uint8Array(tiles);
+  for (let i = 0; i < tiles; i++) {
+    if (map.blocked[i]) continue;
+    let speed = tileSpeed(map, i);
+    if (map.pathLevel[i] === PathLevel.trail) {
+      speed /= PATH_SPEED[PathLevel.trail]!;
+    }
+    ortho[i] = Math.min(
+      255,
+      Math.max(1, Math.round(STEP_COST_ORTHOGONAL / speed)),
+    );
+    diag[i] = Math.min(
+      255,
+      Math.max(1, Math.round(STEP_COST_DIAGONAL / speed)),
+    );
+  }
+  return {ortho, diag};
+}
+
+/** Past this many changed tiles at once, starting over is the cheaper way. */
+const MOST_TO_REPAIR = 24;
+
+/** The cache, brought up to date with the map: a change that moves no walking
+ * cost (a repainted node, a worn trail) keeps every field as it is, and a
+ * few tiles that did change are repaired into the fields held. */
+function routing(world: World): Routing {
+  const cache = derived<Routing>(world, 'routing', () => ({
+    revision: world.mapRevision,
+    ...costsOf(world.map),
+    fields: new Map(),
+    built: 0,
+    regions: null,
+  }));
+  if (cache.revision !== world.mapRevision) {
+    cache.revision = world.mapRevision;
+    update(world.map, cache);
+  }
+  return cache;
+}
+
+function update(map: GameMap, cache: Routing): void {
+  const next = costsOf(map);
+  const changed: number[] = [];
+  for (let i = 0; i < next.ortho.length; i++) {
+    // Two grounds can cost the same straight and not aslant.
+    if (next.ortho[i] !== cache.ortho[i] || next.diag[i] !== cache.diag[i]) {
+      changed.push(i);
+    }
+  }
+  if (changed.length === 0) return;
+  cache.regions = null;
+  if (changed.length > MOST_TO_REPAIR) {
+    cache.ortho = next.ortho;
+    cache.diag = next.diag;
+    cache.fields.clear();
+    return;
+  }
+  // In two steps, each of which can be repaired exactly: first the tiles
+  // that got dearer (or shut), then those that got cheaper (or opened).
+  const dearer = changed.filter(
+    i =>
+      next.ortho[i] === 0 ||
+      (cache.ortho[i] !== 0 &&
+        (next.ortho[i]! > cache.ortho[i]! || next.diag[i]! > cache.diag[i]!)),
+  );
+  for (const i of dearer) {
+    cache.ortho[i] = next.ortho[i]!;
+    cache.diag[i] = next.diag[i]!;
+  }
+  for (const [target, field] of cache.fields) {
+    if (!stillHolds(map.size, cache, field, target, dearer)) {
+      cache.fields.delete(target);
+    }
+  }
+  cache.ortho = next.ortho;
+  cache.diag = next.diag;
+  const cheaper = changed.filter(i => !dearer.includes(i));
+  for (const [target, field] of cache.fields) {
+    // A field to a tile that was shut holds nothing to grow from.
+    if (field[target] !== 0) cache.fields.delete(target);
+    else lower(map.size, cache, field, target, cheaper);
+  }
+}
+
+/** What walking from tile `at` costs by way of its neighbours, at their
+ * costs in the field: the least over every step it can take. */
+function bySteps(
+  size: number,
+  {ortho, diag}: Pick<Routing, 'ortho' | 'diag'>,
+  field: Field,
+  at: number,
+): number {
+  const next = stepDown(size, ortho, diag, field, at);
+  if (next < 0) return UNREACHABLE;
+  const slant =
+    next % size !== at % size &&
+    Math.floor(next / size) !== Math.floor(at / size);
+  return Math.min(
+    UNREACHABLE,
+    field[next]! + (slant ? diag[next]! : ortho[next]!),
+  );
+}
+
+/** Each tile and the eight around it, once. */
+function around(size: number, tiles: readonly number[]): Set<number> {
+  const out = new Set<number>();
+  for (const at of tiles) {
+    out.add(at);
+    const x = at % size;
+    const y = (at / size) | 0;
+    for (let n = 0; n < 8; n++) {
+      const tx = x + DX[n]!;
+      const ty = y + DY[n]!;
+      if (tx >= 0 && ty >= 0 && tx < size && ty < size) {
+        out.add(ty * size + tx);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Whether a field is still right after tiles got dearer or shut. Only steps
+ * onto those tiles, or past their corners, changed, and only their
+ * neighbours take such steps. If every one of them still has a way that
+ * costs what the field says, then so, step by step down to the target, has
+ * every other tile: nothing could have got cheaper. A shut tile's own entry
+ * is struck out.
+ */
+function stillHolds(
+  size: number,
+  costs: Routing,
+  field: Field,
+  target: number,
+  dearer: readonly number[],
+): boolean {
+  for (const at of dearer) {
+    if (costs.ortho[at] !== 0) continue;
+    if (at === target) return false;
+    field[at] = UNREACHABLE;
+  }
+  for (const at of around(size, dearer)) {
+    if (at === target || field[at] === UNREACHABLE) continue;
+    if (bySteps(size, costs, field, at) !== field[at]) return false;
+  }
+  return true;
+}
+
+/**
+ * Repair a field after tiles got cheaper or opened: costs can only have
+ * fallen. Start with the tiles whose steps changed, then follow every fall
+ * outwards until nothing improves.
+ */
+function lower(
+  size: number,
+  costs: Routing,
+  field: Field,
+  target: number,
+  cheaper: readonly number[],
+): void {
+  if (cheaper.length === 0) return;
+  const {ortho} = costs;
+  const open: number[] = [];
+  const relax = (at: number): void => {
+    if (at === target || ortho[at] === 0) return;
+    const best = bySteps(size, costs, field, at);
+    if (best < field[at]!) {
+      field[at] = best;
+      open.push(at);
+    }
+  };
+  const seeds = [...around(size, cheaper)];
+  // The changed tiles first, so their neighbours may go through them.
+  for (const at of cheaper) relax(at);
+  for (const at of seeds) relax(at);
+  // First in, first out, so a fall spreads outward roughly in cost order.
+  for (let head = 0; head < open.length; head++) {
+    // Whoever can step onto this tile may now do better by doing so.
+    offer(size, costs, field, open[head]!, open);
+  }
+}
+
+/** Let every tile that can step onto `onto` take that step if it is cheaper
+ * than what it has, queueing those that do. */
+function offer(
+  size: number,
+  {ortho, diag}: Pick<Routing, 'ortho' | 'diag'>,
+  field: Field,
+  onto: number,
+  open: number[],
+): void {
+  const x = onto % size;
+  const y = (onto / size) | 0;
+  for (let n = 0; n < 8; n++) {
+    const dx = DX[n]!;
+    const dy = DY[n]!;
+    const fx = x + dx;
+    const fy = y + dy;
+    if (fx < 0 || fy < 0 || fx >= size || fy >= size) continue;
+    const from = fy * size + fx;
+    if (ortho[from] === 0) continue;
+    const slant = dx !== 0 && dy !== 0;
+    if (slant && (ortho[y * size + fx] === 0 || ortho[fy * size + x] === 0)) {
+      continue;
+    }
+    const total = field[onto]! + (slant ? diag[onto]! : ortho[onto]!);
+    if (total >= field[from]!) continue;
+    field[from] = total;
+    open.push(from);
+  }
+}
+
+/** Dijkstra's buckets: a ring wider than the dearest single step. */
+const BUCKETS = 256;
+const buckets: number[][] = Array.from({length: BUCKETS}, () => []);
+
+/**
+ * Search backwards from `target`: the cost at a tile is what walking from it
+ * to the target takes, where a step costs what the tile stepped onto costs.
+ * Corners are not cut, as in findPath. A blocked tile is never walked onto,
+ * so it stays unreachable, but for a target itself.
+ */
+export function buildField(
+  size: number,
+  ortho: Uint8Array,
+  diag: Uint8Array,
+  target: number,
+): Field {
+  const field = new Uint16Array(size * size).fill(UNREACHABLE);
+  if (ortho[target] === 0) return field;
+  field[target] = 0;
+  buckets[0]!.push(target);
+  let queued = 1;
+  for (let cost = 0; queued > 0; cost++) {
+    const bucket = buckets[cost % BUCKETS]!;
+    while (bucket.length > 0) {
+      const at = bucket.pop()!;
+      queued--;
+      if (field[at] !== cost) continue; // a stale entry
+      const x = at % size;
+      const y = (at / size) | 0;
+      for (let n = 0; n < 8; n++) {
+        const dx = DX[n]!;
+        const dy = DY[n]!;
+        const fx = x + dx;
+        const fy = y + dy;
+        if (fx < 0 || fy < 0 || fx >= size || fy >= size) continue;
+        const from = fy * size + fx;
+        if (ortho[from] === 0) continue;
+        let step: number;
+        if (dx !== 0 && dy !== 0) {
+          // The walk from `from` to `at` passes these two.
+          if (ortho[y * size + fx] === 0 || ortho[fy * size + x] === 0) {
+            continue;
+          }
+          step = diag[at]!;
+        } else {
+          step = ortho[at]!;
+        }
+        const total = cost + step;
+        if (total >= UNREACHABLE || total >= field[from]!) continue;
+        field[from] = total;
+        buckets[total % BUCKETS]!.push(from);
+        queued++;
+      }
+    }
+  }
+  return field;
+}
+
+/** The field to `target`, built on first use. */
+export function fieldTo(world: World, target: number): Field {
+  const cache = routing(world);
+  let field = cache.fields.get(target);
+  if (!field) {
+    field = buildField(world.map.size, cache.ortho, cache.diag, target);
+    cache.fields.set(target, field);
+    cache.built++;
+  }
+  return field;
+}
+
+/**
+ * The cheapest first step from `at` toward the field's target, or -1 where
+ * there is none. Also works from a tile that is itself blocked (a tree grown
+ * up under a walker).
+ */
+function stepDown(
+  size: number,
+  ortho: Uint8Array,
+  diag: Uint8Array,
+  field: Field,
+  at: number,
+): number {
+  const x = at % size;
+  const y = (at / size) | 0;
+  let best = -1;
+  let bestTotal = Infinity;
+  for (let n = 0; n < 8; n++) {
+    const dx = DX[n]!;
+    const dy = DY[n]!;
+    const tx = x + dx;
+    const ty = y + dy;
+    if (tx < 0 || ty < 0 || tx >= size || ty >= size) continue;
+    const to = ty * size + tx;
+    if (field[to] === UNREACHABLE) continue;
+    const slant = dx !== 0 && dy !== 0;
+    if (slant && (ortho[y * size + tx] === 0 || ortho[ty * size + x] === 0)) {
+      continue;
+    }
+    const total = field[to]! + (slant ? diag[to]! : ortho[to]!);
+    if (total < bestTotal) {
+      bestTotal = total;
+      best = to;
+    }
+  }
+  return best;
+}
+
+/**
+ * The walk from tile `from` to tile `target` as tile indices without the
+ * start, or null if there is no way. The same walk findPath would price, read
+ * off the target's field without searching again.
+ */
+export function routeTo(
+  world: World,
+  from: number,
+  target: number,
+): number[] | null {
+  if (from === target) return [];
+  const field = fieldTo(world, target);
+  const {ortho, diag} = routing(world);
+  const {size} = world.map;
+  const out: number[] = [];
+  let at = from;
+  while (at !== target) {
+    const next = stepDown(size, ortho, diag, field, at);
+    // From a blocked start the first step may climb; after that every step
+    // goes down.
+    if (next < 0 || (out.length > 0 && field[next]! >= field[at]!)) return null;
+    out.push(next);
+    at = next;
+  }
+  return out;
+}
+
+/** The walking cost from `from` to `target`, or UNREACHABLE. A walker on a
+ * blocked tile is measured from its best way off it. */
+export function travelCost(world: World, from: number, target: number): number {
+  const field = fieldTo(world, target);
+  if (field[from] !== UNREACHABLE) return field[from]!;
+  const {ortho, diag} = routing(world);
+  if (ortho[from] !== 0) return UNREACHABLE;
+  const next = stepDown(world.map.size, ortho, diag, field, from);
+  return next < 0
+    ? UNREACHABLE
+    : Math.min(UNREACHABLE - 1, field[next]! + ortho[next]!);
+}
+
+/** Label each walkable tile with its region, by the steps a walker can
+ * take (no corner cutting, so straight neighbours decide it). */
+function labelRegions(size: number, ortho: Uint8Array): Int32Array {
+  const regions = new Int32Array(size * size);
+  const open: number[] = [];
+  let label = 0;
+  for (let start = 0; start < regions.length; start++) {
+    if (ortho[start] === 0 || regions[start] !== 0) continue;
+    regions[start] = ++label;
+    open.push(start);
+    while (open.length > 0) {
+      const at = open.pop()!;
+      const x = at % size;
+      for (const to of [
+        x > 0 ? at - 1 : -1,
+        x < size - 1 ? at + 1 : -1,
+        at - size,
+        at + size,
+      ]) {
+        if (to < 0 || to >= regions.length) continue;
+        if (ortho[to] === 0 || regions[to] !== 0) continue;
+        regions[to] = label;
+        open.push(to);
+      }
+    }
+  }
+  return regions;
+}
+
+/** Whether there is any way between two walkable tiles. Far cheaper than a
+ * field, for questions that do not ask how far. */
+export function connected(world: World, a: number, b: number): boolean {
+  const cache = routing(world);
+  cache.regions ??= labelRegions(world.map.size, cache.ortho);
+  return cache.regions[a] !== 0 && cache.regions[a] === cache.regions[b];
+}
+
+/** How many fields are held, and how many have been built: to measure by. */
+export function fieldCounts(world: World): {held: number; built: number} {
+  const {fields, built} = routing(world);
+  return {held: fields.size, built};
+}
+
+/** Roughly how long a settler takes to walk a cost, in ticks. */
+export function costToTicks(cost: number): number {
+  return Math.round(
+    (cost / STEP_COST_ORTHOGONAL / WALK_SPEED) * TICKS_PER_SECOND,
+  );
+}

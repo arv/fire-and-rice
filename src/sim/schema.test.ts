@@ -9,13 +9,19 @@
  *    what catches state hidden outside the world.
  */
 import {describe, expect, it} from 'vitest';
+import {tileIdx} from '../shared/grid.ts';
 import {cloneWorld} from './clone.ts';
 import {createWorld} from './create.ts';
+import {plantGrove} from './debug/scenario.ts';
+import {doorTile, footprintOf} from './footprint.ts';
 import {hashWorld} from './hash.ts';
 import * as BuildingTypeId from './ids/buildingTypeIdEnum.ts';
 import * as K from './ids/commandKindEnum.ts';
+import * as Consumer from './ids/consumerIdEnum.ts';
 import * as GoodId from './ids/goodIdEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
+import type {BuildingTypeId as BuildingType} from './ids/types.ts';
+import * as UnitTypeId from './ids/unitTypeIdEnum.ts';
 import {MAP_SHAPE} from './map.ts';
 import {deserializeWorld, serializeWorld} from './save.ts';
 import {
@@ -28,10 +34,19 @@ import {
   SchemaError,
   type Type,
 } from './schema.ts';
+import {takeUpPost} from './systems/staffing.ts';
 import {defineSlice, getSlice, type System} from './systems/system.ts';
 import {run} from './testUtils.ts';
 import type {PlayerCommand} from './tick.ts';
-import {BUILDING, PLAYER, UNIT, WORLD_CORE, placeBuilding} from './world.ts';
+import {
+  BUILDING,
+  PLAYER,
+  UNIT,
+  WORLD_CORE,
+  placeBuilding,
+  spawnUnit,
+  type Building,
+} from './world.ts';
 import type {World} from './world.ts';
 import {slicesOf, worldType} from './worldType.ts';
 
@@ -45,37 +60,85 @@ const TRANSIENT = [
 /** Not state: nothing to keep in step. Slices are state, and are walked. */
 const OUTSIDE_STATE = TRANSIENT.filter(k => k !== 'slices');
 
-/** A world with a unit on the march, a site with goods and a body, so that
- * every collection has something in it. */
+/** A world with a unit on the march, a site with goods, a little economy at
+ * work and a body, so that every collection has something in it. */
 function busyWorld(): World {
   const world = createWorld({
     seed: 7,
     players: [{kind: PlayerKind.human}, {kind: PlayerKind.ai}],
   });
+  const start = world.starts[0]!;
   const site = placeBuilding(
     world,
     BuildingTypeId.woodcutter,
     0,
-    world.starts[0]!.x + 5,
-    world.starts[0]!.y,
+    start.x + 5,
+    start.y,
   );
   site.inputs = {[GoodId.log]: 2};
   site.outputs = {[GoodId.stone]: 1};
   site.stock = {[GoodId.rice]: 3};
+
+  const place = (type: BuildingType, dx: number, dy: number, built = true) =>
+    placeBuilding(world, type, 0, start.x + dx, start.y + dy, {built});
+  /** A settler who already holds a post, standing at its building's door. */
+  const hand = (b: Building) => {
+    const door = doorTile(footprintOf(b), b.facing);
+    const unit = spawnUnit(
+      world,
+      UnitTypeId.settler,
+      0,
+      door.x + 0.5,
+      door.y + 0.5,
+    );
+    takeUpPost(world, unit, b);
+    return unit;
+  };
+  // A woodcutter at work beside some trees, and one that stands idle with
+  // its logs piling up.
+  plantGrove(world, start.x - 7, start.y - 2, 4);
+  hand(place(BuildingTypeId.woodcutter, -3, -1));
+  place(BuildingTypeId.woodcutter, -3, 4).outputs = {[GoodId.log]: 5};
+  // A kiln that takes in its logs.
+  const kiln = place(BuildingTypeId.charcoalKiln, 1, -4);
+  kiln.inputs = {[GoodId.log]: 2};
+  hand(kiln);
+  // A site being levelled by its builder, and two builders to spare: one
+  // takes the other site, one waits.
+  const uneven = place(BuildingTypeId.market, 5, 3, false);
+  world.map.height[tileIdx(uneven.x, uneven.y, world.map.size)] = 0.3;
+  hand(uneven);
+  for (const dy of [7, 10]) {
+    const paused = place(BuildingTypeId.woodcutter, 5, dy, false);
+    hand(paused).homeId = -1;
+    paused.workerId = -1;
+    paused.paused = true;
+  }
+
   const walkers = [...world.units.values()]
-    .filter(u => u.owner === 0)
+    .filter(u => u.owner === 0 && u.kind === UnitTypeId.settler)
     .slice(0, 4)
     .map(u => u.id);
-  const move: PlayerCommand = {
-    playerId: 0,
-    cmd: {
-      kind: K.moveUnits,
-      unitIds: walkers,
-      x: world.starts[0]!.x - 12,
-      y: world.starts[0]!.y + 9,
+  const orders: PlayerCommand[] = [
+    {
+      playerId: 0,
+      cmd: {
+        kind: K.moveUnits,
+        unitIds: walkers,
+        x: start.x - 12,
+        y: start.y + 9,
+      },
     },
-  };
-  run(world, 10, [move]);
+    {
+      playerId: 0,
+      cmd: {
+        kind: K.setDistribution,
+        good: GoodId.log,
+        order: [Consumer.charcoalKiln, Consumer.construction],
+      },
+    },
+  ];
+  run(world, 45, orders);
   world.objectivesDone = [false];
   return world;
 }
@@ -144,6 +207,21 @@ function declared(shape: {fields: object}, value: object): void {
 }
 
 describe('the world schema', () => {
+  it('is tried on a world with something in every slice', () => {
+    const world = busyWorld();
+    for (const [name, value] of world.slices) {
+      const entries =
+        value instanceof Map
+          ? value.size
+          : Array.isArray(value)
+            ? value.length
+            : Object.values(value as object).filter(
+                v => Object.keys(v as object).length > 0,
+              ).length;
+      expect(entries, `slice ${name} is empty`).toBeGreaterThan(0);
+    }
+  });
+
   it('declares every property a world and its records have', () => {
     const world = busyWorld();
     expect(

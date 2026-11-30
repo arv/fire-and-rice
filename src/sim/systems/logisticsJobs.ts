@@ -1,0 +1,165 @@
+import {buildingDef} from '../defs/buildings.ts';
+/**
+ * Jobs: what each carrier has been sent to do. A job is keyed by its
+ * carrier, so it exists only while somebody is doing it, and the live jobs
+ * are the only reservations there are. What is spoken for at a source, or on
+ * its way to a building, is counted off them (bookings below), so there is
+ * no second set of counters to fall out of step.
+ */
+import {GOOD_IDS, NO_GOOD, goodCount} from '../defs/goods.ts';
+import {unitDef} from '../defs/units.ts';
+import * as Profession from '../ids/professionIdEnum.ts';
+import type {EntityId, GoodId, Owner} from '../ids/types.ts';
+import * as Order from '../ids/unitOrderEnum.ts';
+import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
+import {dict, int, oneOf, record, type Infer} from '../schema.ts';
+import {isDead, type Building, type Unit, type World} from '../world.ts';
+import {defineSlice, getSlice} from './system.ts';
+
+/** Carry a good from one place to another. */
+export const HAUL = 0;
+/** Take up a post: fetch the tool if the trade needs one, walk to the
+ * building, and become its worker or builder. */
+export const ENLIST = 1;
+
+/** Walking to where the good is. */
+export const TO_SOURCE = 0;
+/** At the source's door: waiting a turn, or picking up. */
+export const LOADING = 1;
+/** Walking to the destination. */
+export const TO_DEST = 2;
+/** At the destination's door: waiting a turn, or handing over. */
+export const UNLOADING = 3;
+
+const JOB = record({
+  kind: oneOf([HAUL, ENLIST]),
+  /** What it fetches; NO_GOOD for an enlistment into a trade without a
+   * tool. */
+  good: oneOf<GoodId | typeof NO_GOOD>([NO_GOOD, ...GOOD_IDS]),
+  count: int(0),
+  /** Where it picks up, or -1 when it started with the good in hand (or
+   * needs none). */
+  from: int(),
+  to: int(),
+  phase: oneOf([TO_SOURCE, LOADING, TO_DEST, UNLOADING]),
+  /** Ticks left of the handover in progress, or -1 while queueing. */
+  timer: int(-1),
+  /** The tick it joined the queue it is in: first come, first served. */
+  queuedAt: int(0),
+});
+export type Job = Infer<typeof JOB>;
+
+export const jobsSlice = defineSlice(
+  'logistics.jobs',
+  dict(JOB),
+  () => new Map<EntityId, Job>(),
+);
+
+export function jobOf(world: World, unitId: EntityId): Job | undefined {
+  return getSlice(world, jobsSlice).get(unitId);
+}
+
+/** What is spoken for. `out` is at the source, `into` the destination. */
+export interface Bookings {
+  /** Booked to be picked up, by source building and good. */
+  out: Map<number, number>;
+  /** On the way, by destination building and good. */
+  into: Map<number, number>;
+  /** Buildings somebody is on the way to take up a post at. */
+  enlisting: Set<EntityId>;
+}
+
+export function bookingKey(building: EntityId, good: number): number {
+  return building * 64 + good;
+}
+
+function bump(map: Map<number, number>, key: number, n: number): void {
+  map.set(key, (map.get(key) ?? 0) + n);
+}
+
+/** Whether a job still has its good to pick up at `from`. */
+export function stillToLoad(job: Job): boolean {
+  return job.from >= 0 && (job.phase === TO_SOURCE || job.phase === LOADING);
+}
+
+export function addBooking(bookings: Bookings, job: Job): void {
+  if (job.kind === ENLIST) bookings.enlisting.add(job.to);
+  if (job.good === NO_GOOD) return;
+  if (stillToLoad(job)) {
+    bump(bookings.out, bookingKey(job.from, job.good), job.count);
+  }
+  if (job.kind === HAUL) {
+    bump(bookings.into, bookingKey(job.to, job.good), job.count);
+  }
+}
+
+export function bookings(world: World): Bookings {
+  const out: Bookings = {out: new Map(), into: new Map(), enlisting: new Set()};
+  for (const job of getSlice(world, jobsSlice).values()) addBooking(out, job);
+  return out;
+}
+
+export function inbound(b: Bookings, building: EntityId, good: number): number {
+  return b.into.get(bookingKey(building, good)) ?? 0;
+}
+
+export function reserved(
+  b: Bookings,
+  building: EntityId,
+  good: number,
+): number {
+  return b.out.get(bookingKey(building, good)) ?? 0;
+}
+
+export function isStore(b: Building): boolean {
+  return buildingDef(b.type).store !== 'none';
+}
+
+/** The pile a building gives goods out of: its shelves if it is a store,
+ * else the stack at its door. */
+export function supplyPile(b: Building): Building['stock'] {
+  return isStore(b) ? b.stock : b.outputs;
+}
+
+/** What a building has to give that nobody has booked. Anything else that
+ * spends from a store (recruiting, soldiers) must ask this, or a carrier
+ * arrives to an empty shelf. */
+export function unreserved(
+  b: Bookings,
+  building: Building,
+  good: GoodId,
+): number {
+  return goodCount(supplyPile(building), good) - reserved(b, building.id, good);
+}
+
+/** A settler with no trade: one of the pool that hauls. */
+export function isCarrier(u: Unit): boolean {
+  return (
+    u.kind === UnitTypeId.settler &&
+    u.profession === Profession.none &&
+    !isDead(u)
+  );
+}
+
+/** A carrier with nothing to do and under nobody's orders. */
+export function isFree(world: World, u: Unit): boolean {
+  return (
+    isCarrier(u) &&
+    !u.inside &&
+    u.order === Order.none &&
+    !getSlice(world, jobsSlice).has(u.id)
+  );
+}
+
+export function carriersOf(world: World, owner: Owner): number {
+  let n = 0;
+  for (const u of world.units.values()) {
+    if (u.owner === owner && isCarrier(u)) n++;
+  }
+  return n;
+}
+
+/** Goods one trip carries. */
+export function carryOf(u: Unit): number {
+  return unitDef(u.kind).carry;
+}

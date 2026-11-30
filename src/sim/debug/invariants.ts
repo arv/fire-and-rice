@@ -1,15 +1,38 @@
 /**
  * Consistency checks run in dev builds every second and by the smoke test.
- * A violation is a sim bug. Task 1B adds the logistics ones — reservations,
- * carrier-to-job links and the goods ledger — where silent leaks deadlock an
- * economy.
+ * A violation is a sim bug. They include the hauling ones (jobs, bookings,
+ * posts), where a silent leak deadlocks an economy. The goods ledger needs
+ * a starting mark, so tests check it (systems/logisticsLedger.ts).
  */
 import {tileCount, tileIdx} from '../../shared/grid.ts';
 import {buildingDef} from '../defs/buildings.ts';
-import {goodEntries} from '../defs/goods.ts';
+import {
+  GOOD_IDS,
+  goodCount,
+  goodEntries,
+  NO_GOOD,
+  totalGoods,
+} from '../defs/goods.ts';
 import {footprintOf, forEachFootprintTile} from '../footprint.ts';
+import * as State from '../ids/buildingStateEnum.ts';
+import * as Profession from '../ids/professionIdEnum.ts';
+import {NO_ID} from '../ids/types.ts';
+import * as Order from '../ids/unitOrderEnum.ts';
+import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {recomputeTileBlocked} from '../map.ts';
-import {isDead, type World} from '../world.ts';
+import {
+  bookingKey,
+  bookings,
+  isCarrier,
+  jobsSlice,
+  stillToLoad,
+  supplyPile,
+  TO_DEST,
+  UNLOADING,
+} from '../systems/logisticsJobs.ts';
+import {postOf} from '../systems/staffing.ts';
+import {getSlice} from '../systems/system.ts';
+import {findBuilding, isDead, type World} from '../world.ts';
 
 export interface InvariantReport {
   tick: number;
@@ -71,5 +94,74 @@ export function checkInvariants(world: World): InvariantReport {
       violations.push(`${name}: carries ${u.carryCount} of ${u.carryGood}`);
     }
   }
+  checkHauling(world, violations);
   return {tick: world.tick, violations};
+}
+
+/**
+ * Every job has a living carrier whose hands agree with it, nothing is
+ * booked that is not there or not wanted, and posts and their holders name
+ * each other.
+ */
+function checkHauling(world: World, violations: string[]): void {
+  const booked = bookings(world);
+  for (const [unitId, job] of getSlice(world, jobsSlice)) {
+    const name = `job of unit ${unitId}`;
+    const unit = world.units.get(unitId);
+    if (!unit) {
+      violations.push(`${name}: no such unit`);
+      continue;
+    }
+    // Dropped at the next tick, with its carrier's goods.
+    if (isDead(unit) || unit.order !== Order.none) continue;
+    if (!isCarrier(unit)) violations.push(`${name}: not a carrier`);
+    if (!findBuilding(world, job.to)) {
+      violations.push(`${name}: to a building that is gone`);
+    }
+    const loaded = job.phase === TO_DEST || job.phase === UNLOADING;
+    const expected = loaded ? job.good : NO_GOOD;
+    if (unit.carryGood !== expected) {
+      violations.push(`${name}: carries ${unit.carryGood}, not ${expected}`);
+    }
+    if (stillToLoad(job)) {
+      const from = findBuilding(world, job.from);
+      if (!from) violations.push(`${name}: from a building that is gone`);
+    }
+  }
+
+  for (const b of world.buildings.values()) {
+    if (b.dead) continue;
+    const name = `building ${b.id} ${buildingDef(b.type).key}`;
+    for (const good of GOOD_IDS) {
+      const out = booked.out.get(bookingKey(b.id, good)) ?? 0;
+      if (out > goodCount(supplyPile(b), good)) {
+        violations.push(`${name}: ${out} of good ${good} booked, not there`);
+      }
+      const into = booked.into.get(bookingKey(b.id, good)) ?? 0;
+      if (b.state === State.site && into > goodCount(b.needs, good)) {
+        violations.push(`${name}: ${into} of good ${good} coming, not needed`);
+      }
+    }
+    // What reaches a site is part of it (cost less needs), not a pile.
+    if (b.state === State.site && totalGoods(b.inputs) > 0) {
+      violations.push(`${name}: a site with goods lying in it`);
+    }
+    const def = buildingDef(b.type);
+    if (def.recipes.length > 0 && totalGoods(b.outputs) > def.outputCap) {
+      violations.push(`${name}: ${totalGoods(b.outputs)} waiting at the door`);
+    }
+    if (b.workerId === NO_ID) continue;
+    const worker = world.units.get(b.workerId);
+    if (!worker || isDead(worker)) continue; // noticed next tick
+    if (worker.homeId !== b.id || worker.profession !== postOf(b)) {
+      violations.push(`${name}: its worker ${worker.id} is not its own`);
+    }
+  }
+
+  for (const u of world.units.values()) {
+    if (isDead(u) || u.profession === Profession.none) continue;
+    if (u.kind !== UnitTypeId.worker) {
+      violations.push(`unit ${u.id}: has a trade and is not a worker`);
+    }
+  }
 }

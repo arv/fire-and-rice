@@ -11,6 +11,7 @@ import type {Owner} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import {findPath, nearestWalkable, tileSpeed} from '../path.ts';
+import {routeTo} from '../routing.ts';
 import {
   isDead,
   ownUnit,
@@ -18,6 +19,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {tickTrails, wearTile} from './movementTrails.ts';
 import type {System} from './system.ts';
 
 /** Send a unit to a tile. False if it cannot get there. */
@@ -38,6 +40,60 @@ export function walkTo(
   unit.path = path;
   unit.pathIdx = 0;
   return true;
+}
+
+/** The tile a unit stands on. */
+export function tileOf(world: World, unit: Unit): number {
+  return tileIdx(Math.floor(unit.x), Math.floor(unit.y), world.map.size);
+}
+
+/**
+ * Send a unit to a tile along that tile's travel-time field: the way to a
+ * door, which many are walking. False if it cannot get there.
+ */
+export function walkRoute(world: World, unit: Unit, target: number): boolean {
+  const path = routeTo(world, tileOf(world, unit), target);
+  if (path === null) return false;
+  // From the middle of its own tile there is nothing left to walk.
+  if (path.length === 0) path.push(target);
+  unit.path = path;
+  unit.pathIdx = 0;
+  return true;
+}
+
+export function isWalking(unit: Unit): boolean {
+  return unit.pathIdx < unit.path.length;
+}
+
+/**
+ * One tick's shuffle straight toward a point a step or two off, for what a
+ * path of tile centres cannot say: a place in a queue. Does nothing into a
+ * blocked tile.
+ */
+export function shuffleToward(
+  world: World,
+  unit: Unit,
+  x: number,
+  y: number,
+): void {
+  const dx = x - unit.x;
+  const dy = y - unit.y;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  if (dist < 0.01) {
+    unit.action = Action.idle;
+    return;
+  }
+  const reach = Math.min(
+    dist,
+    (WALK_SPEED * unitDef(unit.kind).speed) / TICKS_PER_SECOND,
+  );
+  const nx = unit.x + (dx / dist) * reach;
+  const ny = unit.y + (dy / dist) * reach;
+  const to = tileIdx(Math.floor(nx), Math.floor(ny), world.map.size);
+  if (world.map.blocked[to]) return;
+  unit.x = nx;
+  unit.y = ny;
+  unit.action = Action.walk;
 }
 
 export function stopWalking(unit: Unit): void {
@@ -113,6 +169,7 @@ function step(world: World, unit: Unit): void {
       unit.y = gy;
       unit.pathIdx++;
       left -= dist;
+      wearTile(world, next);
     } else {
       unit.x += (dx / dist) * left;
       unit.y += (dy / dist) * left;
@@ -131,6 +188,7 @@ function tickMovement(world: World): void {
     unit.action = Action.walk;
     step(world, unit);
   }
+  tickTrails(world);
 }
 
 export function movementSystem(): System {

@@ -1,6 +1,214 @@
-/** Production cycles and gathering: the woodcutter and kiln first. Task 1B. */
-import type {System} from './system.ts';
+/**
+ * Production: what a staffed building does each tick, and why one that does
+ * nothing does nothing (the idle icon). Converting happens at the building;
+ * gathering (productionGather.ts) sends the worker out.
+ */
+import {buildingDef, type RecipeDef} from '../defs/buildings.ts';
+import {IDLE_ALERT_TICKS, PRODUCTIVITY_WINDOW_TICKS} from '../defs/economy.ts';
+import {addGoods, goodEntries, NO_GOOD, totalGoods} from '../defs/goods.ts';
+import {professionDef} from '../defs/professions.ts';
+import {isWinter} from '../defs/seasons.ts';
+import {footprintCentre, footprintOf} from '../footprint.ts';
+import * as State from '../ids/buildingStateEnum.ts';
+import * as Status from '../ids/buildingStatusEnum.ts';
+import * as Event from '../ids/eventKindEnum.ts';
+import type {BuildingStatus, GoodId} from '../ids/types.ts';
+import * as Action from '../ids/unitActionEnum.ts';
+import {bool, dict, int, record, type Infer} from '../schema.ts';
+import {emit, type Building, type Unit, type World} from '../world.ts';
+import {bookings, unreserved, type Bookings} from './logisticsJobs.ts';
+import {consume, produce} from './logisticsLedger.ts';
+import {doorIdx, reachableFromStore, storesOf} from './logisticsPlaces.ts';
+import {isWalking, tileOf, walkRoute} from './movement.ts';
+import {gather, tripsSlice} from './productionGather.ts';
+import {leaveTrade, postOf, workerOf} from './staffing.ts';
+import {defineSlice, getSlice, type System} from './system.ts';
+
+const STUCK = record({since: int(0), told: bool()});
+
+/** By building that is not working: since when, and whether the player has
+ * been told. */
+const stuckSlice = defineSlice(
+  'production.stuck',
+  dict(STUCK),
+  () => new Map<number, Infer<typeof STUCK>>(),
+);
+
+interface Work {
+  status: BuildingStatus;
+  missing: GoodId | typeof NO_GOOD;
+  /** Spent this tick on its work. */
+  worked: boolean;
+}
+
+function standing(
+  status: BuildingStatus,
+  missing: GoodId | typeof NO_GOOD = NO_GOOD,
+): Work {
+  return {status, missing, worked: false};
+}
+
+const WORKING: Work = {status: Status.ok, missing: NO_GOOD, worked: true};
+
+/** What the whole pass over the buildings reads, gathered once. */
+interface Pass {
+  booked: Bookings;
+  stores: Building[][];
+}
+
+/** Why a post stands empty: no tool to be had, or nobody sent yet. */
+function vacancy(world: World, b: Building, pass: Pass): Work {
+  if (!reachableFromStore(world, b)) return standing(Status.unreachable);
+  const {tool} = professionDef(postOf(b));
+  if (tool === NO_GOOD || pass.booked.enlisting.has(b.id)) {
+    return standing(Status.noWorker);
+  }
+  const has = pass.stores[b.owner]!.some(
+    store => unreserved(pass.booked, store, tool) > 0,
+  );
+  return has ? standing(Status.noWorker) : standing(Status.noTool, tool);
+}
+
+/** Keep a worker at its building, a step to the side of the door. */
+function atPost(world: World, b: Building, worker: Unit): boolean {
+  const door = doorIdx(world, b);
+  if (tileOf(world, worker) !== door) {
+    // With no way back it gives up the post (staffing.ts).
+    if (!isWalking(worker) && !walkRoute(world, worker, door)) {
+      leaveTrade(world, worker);
+    }
+    return false;
+  }
+  return !isWalking(worker);
+}
+
+/** Work a recipe that turns inputs into outputs. */
+function convert(
+  world: World,
+  b: Building,
+  worker: Unit,
+  recipe: RecipeDef,
+  recipeIndex: number,
+): Work {
+  if (!atPost(world, b, worker)) return standing(Status.ok);
+  const centre = footprintCentre(footprintOf(b));
+  worker.lookX = centre.x;
+  worker.lookY = centre.y;
+  if (b.progress === 0) {
+    worker.action = Action.idle;
+    let made = 0;
+    for (const [, n] of goodEntries(recipe.outputs)) made += n;
+    if (totalGoods(b.outputs) + made > buildingDef(b.type).outputCap) {
+      return standing(Status.outputFull);
+    }
+    for (const [good, n] of goodEntries(recipe.inputs)) {
+      if ((b.inputs[good] ?? 0) < n) return standing(Status.noInput, good);
+    }
+    // Into the kiln: from here they are no longer goods.
+    for (const [good, n] of goodEntries(recipe.inputs)) {
+      addGoods(b.inputs, good, -n);
+      consume(world, good, n);
+    }
+    b.recipe = recipeIndex;
+    b.cycleTicks = recipe.ticks;
+  }
+  worker.action = Action.work;
+  b.progress++;
+  if (b.progress >= b.cycleTicks) {
+    for (const [good, n] of goodEntries(recipe.outputs)) {
+      addGoods(b.outputs, good, n);
+      produce(world, good, n);
+    }
+    b.progress = 0;
+    b.cycleTicks = 0;
+  }
+  return WORKING;
+}
+
+function work(world: World, b: Building, pass: Pass): Work | null {
+  if (b.paused) {
+    const idle = workerOf(world, b);
+    if (idle && !isWalking(idle)) idle.action = Action.idle;
+    return standing(Status.paused);
+  }
+  if (postOf(b) === 0) return null;
+  const worker = workerOf(world, b);
+  if (!worker) return vacancy(world, b, pass);
+  const def = buildingDef(b.type);
+  // The first recipe it can work. (A smithy's choice is task 2B's.)
+  let blocked: Work | null = null;
+  for (let i = 0; i < def.recipes.length; i++) {
+    const recipe = def.recipes[i]!;
+    if (!recipe.gather) return convert(world, b, worker, recipe, i);
+    const ticks =
+      recipe.winterTicks && isWinter(world.tick)
+        ? recipe.winterTicks
+        : recipe.ticks;
+    const trip = getSlice(world, tripsSlice).get(b.id);
+    if (trip && b.recipe !== i) continue;
+    const result = gather(world, b, worker, recipe, def.outputCap, i, ticks);
+    if (result === 'working') return WORKING;
+    if (result === 'idle') return standing(Status.ok);
+    blocked = standing(
+      result === 'outputFull' ? Status.outputFull : Status.noResource,
+    );
+  }
+  return blocked ?? standing(Status.ok);
+}
+
+/** Tell the owner, once, of a building that has been stuck a while. */
+function watch(world: World, b: Building, status: BuildingStatus): void {
+  const stuck = getSlice(world, stuckSlice);
+  if (status === Status.ok || status === Status.paused) {
+    stuck.delete(b.id);
+    return;
+  }
+  let entry = stuck.get(b.id);
+  if (!entry) stuck.set(b.id, (entry = {since: world.tick, told: false}));
+  if (entry.told || world.tick - entry.since < IDLE_ALERT_TICKS) return;
+  entry.told = true;
+  const at = footprintCentre(footprintOf(b));
+  const news = {playerId: b.owner, buildingId: b.id, x: at.x, y: at.y};
+  emit(
+    world,
+    status === Status.outputFull
+      ? {kind: Event.goodsNotCollected, ...news}
+      : {kind: Event.buildingIdle, ...news, missing: b.missing},
+  );
+}
+
+function tickProduction(world: World): void {
+  const trips = getSlice(world, tripsSlice);
+  const pass: Pass = {
+    booked: bookings(world),
+    stores: world.players.map(p => storesOf(world, p.id)),
+  };
+  for (const b of world.buildings.values()) {
+    if (b.dead || b.state !== State.built) continue;
+    if (trips.has(b.id) && !workerOf(world, b)) {
+      trips.delete(b.id);
+      b.progress = 0;
+      b.cycleTicks = 0;
+    }
+    const now = work(world, b, pass);
+    if (!now) continue;
+    b.status = now.status;
+    b.missing = now.missing;
+    // A running average that forgets over the window the panel reports.
+    b.productivity +=
+      ((now.worked ? 1 : 0) - b.productivity) / PRODUCTIVITY_WINDOW_TICKS;
+    watch(world, b, now.status);
+  }
+}
 
 export function productionSystem(): System {
-  return {name: 'production'};
+  return {
+    name: 'production',
+    slices: [tripsSlice, stuckSlice],
+    tick: tickProduction,
+    buildingRemoved(world, building) {
+      getSlice(world, tripsSlice).delete(building.id);
+      getSlice(world, stuckSlice).delete(building.id);
+    },
+  };
 }

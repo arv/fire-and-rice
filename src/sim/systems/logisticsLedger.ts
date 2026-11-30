@@ -1,0 +1,123 @@
+/**
+ * Where goods come from and go to. A good is always somewhere: in a store,
+ * among a building's inputs, stacked at its door, in somebody's hands, or in
+ * use as a worker's tool. The ledger counts what has been made and used up,
+ * so that "what is there now" can be checked against "what there was, plus
+ * what was made, less what was used up": the check that catches a leak.
+ *
+ * Whatever creates or destroys a good goes through produce() or consume().
+ * Moving one needs neither.
+ */
+import {
+  addGoods,
+  goodEntries,
+  NO_GOOD,
+  type GoodAmounts,
+} from '../defs/goods.ts';
+import {professionDef} from '../defs/professions.ts';
+import type {GoodId} from '../ids/types.ts';
+import {counts, record, type Infer} from '../schema.ts';
+import type {Building, Unit, World} from '../world.ts';
+import {defineSlice, getSlice} from './system.ts';
+
+const LEDGER = record({
+  produced: counts<GoodId>(),
+  consumed: counts<GoodId>(),
+});
+
+export const ledgerSlice = defineSlice(
+  'logistics.ledger',
+  LEDGER,
+  (): Infer<typeof LEDGER> => ({produced: {}, consumed: {}}),
+);
+
+export function produce(world: World, good: GoodId, n: number): void {
+  if (n > 0) addGoods(getSlice(world, ledgerSlice).produced, good, n);
+}
+
+export function consume(world: World, good: GoodId, n: number): void {
+  if (n > 0) addGoods(getSlice(world, ledgerSlice).consumed, good, n);
+}
+
+/** Everything in a building's three piles. */
+function buildingPiles(b: Building): GoodAmounts[] {
+  return [b.stock, b.inputs, b.outputs];
+}
+
+/** Write off what a unit has with it: its load and, in use, its tool. */
+export function loseUnitGoods(world: World, unit: Unit): void {
+  if (unit.carryGood !== NO_GOOD) {
+    consume(world, unit.carryGood, unit.carryCount);
+    unit.carryGood = NO_GOOD;
+    unit.carryCount = 0;
+  }
+  const {tool} = professionDef(unit.profession);
+  if (tool !== NO_GOOD) consume(world, tool, 1);
+}
+
+/** Write off what a destroyed building held. */
+export function loseBuildingGoods(world: World, b: Building): void {
+  for (const pile of buildingPiles(b)) {
+    for (const [good, n] of goodEntries(pile)) {
+      consume(world, good, n);
+      delete pile[good];
+    }
+  }
+}
+
+/** Every good that exists. */
+export function countGoods(world: World): GoodAmounts {
+  const total: GoodAmounts = {};
+  for (const b of world.buildings.values()) {
+    if (b.dead) continue;
+    for (const pile of buildingPiles(b)) {
+      for (const [good, n] of goodEntries(pile)) addGoods(total, good, n);
+    }
+  }
+  // The dead count too until what they had is written off (loseUnitGoods).
+  for (const u of world.units.values()) {
+    if (u.carryGood !== NO_GOOD) addGoods(total, u.carryGood, u.carryCount);
+    const {tool} = professionDef(u.profession);
+    if (tool !== NO_GOOD) addGoods(total, tool, 1);
+  }
+  return total;
+}
+
+/** A snapshot to check against later. */
+export interface LedgerMark {
+  goods: GoodAmounts;
+  produced: GoodAmounts;
+  consumed: GoodAmounts;
+}
+
+export function markLedger(world: World): LedgerMark {
+  const {produced, consumed} = getSlice(world, ledgerSlice);
+  return {
+    goods: countGoods(world),
+    produced: {...produced},
+    consumed: {...consumed},
+  };
+}
+
+/** What has appeared or vanished since `mark` without being written down. */
+export function checkLedger(world: World, mark: LedgerMark): string[] {
+  const now = countGoods(world);
+  const {produced, consumed} = getSlice(world, ledgerSlice);
+  const keys = new Set<GoodId>();
+  for (const pile of [now, mark.goods, produced, consumed]) {
+    for (const [good] of goodEntries(pile)) keys.add(good);
+  }
+  const violations: string[] = [];
+  for (const good of keys) {
+    const expected =
+      (mark.goods[good] ?? 0) +
+      ((produced[good] ?? 0) - (mark.produced[good] ?? 0)) -
+      ((consumed[good] ?? 0) - (mark.consumed[good] ?? 0));
+    if ((now[good] ?? 0) !== expected) {
+      violations.push(
+        `ledger: good ${good} counts ${now[good] ?? 0}, expected ${expected}`,
+      );
+    }
+  }
+  return violations;
+}

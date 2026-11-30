@@ -113,26 +113,6 @@ export async function runMatch(
       view.focusOn(centre.x, centre.y + 3);
     }
 
-    // Dev only: see app/fakeEconomy.ts. The import is dropped from builds.
-    const fake =
-      import.meta.env.DEV &&
-      !net &&
-      !replay &&
-      new URLSearchParams(location.search).has('fake')
-        ? await import('./fakeEconomy')
-        : null;
-    if (fake && hq && loadData === undefined) {
-      host.sendCommands(
-        fake.fakeVillageOrders(
-          {map: mirror.map, buildings: mirror.buildings.values()},
-          config.myPlayerId,
-          hq,
-        ),
-      );
-    }
-
-    const standInFog = fake?.fakeFog(mirror, init.reader, config.myPlayerId);
-
     let resumeSpeed = 1;
     const changeSpeed = (next: number): void => {
       if (next > 0) resumeSpeed = next;
@@ -227,7 +207,7 @@ export async function runMatch(
           world: mirror,
           viewer: config.myPlayerId,
           units: init.reader,
-          fog: () => view.fog() ?? standInFog?.() ?? null,
+          fog: () => view.fog(),
           viewCorners: () => view.viewCorners(),
           focusOn: (x, y) => view.focusOn(x, y),
         },
@@ -251,17 +231,6 @@ export async function runMatch(
         }
       });
     });
-    if (fake) {
-      const dress = setInterval(() => {
-        for (const [id, b] of mirror.buildings) {
-          if (b.owner !== config.myPlayerId) continue;
-          mirror.buildings.set(id, fake.dressBuilding(b, init.reader.tick));
-        }
-        view.update({tiles: [], allTiles: false, buildings: true});
-        controls.refreshSelection();
-      }, 400);
-      teardown.push(() => clearInterval(dress));
-    }
     host.onReplayEnded(() => {
       setSpeed(0);
       setNotice('The replay has ended.');
