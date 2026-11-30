@@ -2,8 +2,8 @@
  * The temple (tier II, M): a shingled hall with a veranda and paper doors
  * across the back, the pack's bell tower in the front east corner, an
  * incense urn on the path and a few graves to the west. The bell tower is the
- * tell. Like the shrine's hall, it is a ready-made structure from the pack
- * and keeps its tiles.
+ * tell. It is small and far enough south that the game camera sees the whole
+ * hall past it, and its curved roof is shingled like the hall's.
  */
 import {block, house, piece, post} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part, Vec3} from '../../recipes/types.ts';
@@ -76,7 +76,7 @@ function hall(): Part[] {
 }
 
 /** Where the bell tower stands, and how much the pack's one is shrunk. */
-const TOWER = {x: 2.1, z: 2.05, scale: 0.6};
+const TOWER = {x: 2.4, z: 2.52, scale: 0.45};
 
 /** A point given in the bell tower piece's own metres. */
 function inTower(x: number, y: number, z: number): Vec3 {
@@ -89,7 +89,10 @@ function inTower(x: number, y: number, z: number): Vec3 {
 
 function bellTower(): Part[] {
   return [
-    piece('SM_Bld_Shrine_02', inTower(0, 0, 0), 0, TOWER.scale),
+    {
+      ...piece('SM_Bld_Shrine_02', inTower(0, 0, 0), 0, TOWER.scale),
+      roofing: 'shingle',
+    },
     // Both hang from under the roof; their pivots are where they hang from.
     piece('SM_Bld_Shrine_02_Bell_01', inTower(0, 4.45, -0.18), 0, TOWER.scale),
     piece(
