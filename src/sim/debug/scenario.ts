@@ -23,7 +23,8 @@ import {
   type World,
 } from '../world.ts';
 
-/** Mature trees on every `gap`th tile of a square, from its corner. */
+/** Mature trees on every `gap`th tile of a square, from its corner, where
+ * nobody stands. */
 export function plantGrove(
   world: World,
   x0: number,
@@ -32,10 +33,14 @@ export function plantGrove(
   gap = 2,
 ): void {
   const {map} = world;
+  const stoodOn = new Set<number>();
+  for (const u of world.units.values()) {
+    stoodOn.add(tileIdx(Math.floor(u.x), Math.floor(u.y), map.size));
+  }
   for (let y = y0; y < y0 + side; y += gap) {
     for (let x = x0; x < x0 + side; x += gap) {
       const idx = tileIdx(x, y, map.size);
-      if (map.blocked[idx]) continue;
+      if (map.blocked[idx] || stoodOn.has(idx)) continue;
       map.node[idx] = Node.tree;
       map.nodeAmt[idx] = nodeDef(Node.tree).amount;
       tileChanged(world, idx);
