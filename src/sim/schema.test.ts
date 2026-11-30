@@ -178,6 +178,10 @@ function busyWorld(): World {
       start.x + dx + 0.5,
       start.y + 13.5,
     );
+  // A damaged castle eating its rice.
+  const damaged = place(BuildingTypeId.castle, -9, 9);
+  damaged.hp -= 100;
+  damaged.inputs = {[GoodId.rice]: 2};
   const fighter = soldier(0, 8);
   soldier(1, 9);
   const march = {unitIds: [fighter.id], x: start.x + 8, y: start.y + 13};

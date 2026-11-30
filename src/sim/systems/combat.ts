@@ -11,51 +11,48 @@
  *   falls.
  * - Hold: only what is within reach, and it never takes a step.
  */
+import type {Rng} from '../../shared/rng.ts';
 import {
-  ALERT_GAP_TICKS,
   CHASE_LEASH,
   MELEE_REACH,
-  MUSKET_VS_BUILDING,
-  RANK_BONUS,
   REPATH_BACKOFF_TICKS,
   SPEAR_VS_MOUNTED,
   WALL_REACH,
 } from '../defs/combat.ts';
 import {unitDef} from '../defs/units.ts';
-import {footprintCentre, footprintOf, type Footprint} from '../footprint.ts';
-import * as Event from '../ids/eventKindEnum.ts';
+import {footprintCentre, footprintOf} from '../footprint.ts';
 import {NO_ID} from '../ids/types.ts';
-import type {Owner} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {findPathToAdjacent} from '../path.ts';
-import {dict, int} from '../schema.ts';
 import {
-  destroyBuilding,
-  emit,
   findBuilding,
   isDead,
-  killUnit,
   type Building,
   type Unit,
   type World,
 } from '../world.ts';
-import {isAttackable} from './combatRules.ts';
+import {
+  abilityBonus,
+  awaitsCharge,
+  pursueVolley,
+  tickAbility,
+} from './abilities.ts';
+import {distance, isAttackable, isBraced, wallDistance} from './combatRules.ts';
+import {alertsSlice, hurtBuilding, hurtUnit, veterancy} from './damage.ts';
+import {
+  forgetRations,
+  rationsSlice,
+  tickFortifications,
+} from './fortifications.ts';
 import {isWalking, stopWalking, walkTo} from './movement.ts';
 import {orderState, type OrderState} from './ordersState.ts';
 import {separate} from './separation.ts';
-import {defineSlice, getSlice, type System} from './system.ts';
+import type {System} from './system.ts';
 
 /** A chase keeps its path while the target is this near its end. */
 const CHASE_SLACK = 1.6;
-
-/** When each seat was last told it was under attack. */
-const alertsSlice = defineSlice(
-  'combatAlerts',
-  dict(int()),
-  () => new Map<Owner, number>(),
-);
 
 /** Buckets of the units on the map, so that looking for somebody near does
  * not read everybody. The cell covers the longest acquire radius, so the
@@ -76,28 +73,11 @@ function unitGrid(world: World, units: readonly Unit[]): UnitGrid {
   return {side, cells};
 }
 
-function distance(a: {x: number; y: number}, x: number, y: number): number {
-  const dx = a.x - x;
-  const dy = a.y - y;
-  return Math.sqrt(dx * dx + dy * dy);
-}
-
-/** How far a point is from the nearest wall; 0 inside. */
-function wallDistance(at: {x: number; y: number}, f: Footprint): number {
-  const x = Math.max(f.x, Math.min(at.x, f.x + f.side));
-  const y = Math.max(f.y, Math.min(at.y, f.y + f.side));
-  return distance(at, x, y);
-}
-
 /** What a unit's blow is multiplied by against another. */
 function counter(attacker: Unit, defender: Unit): number {
   return attacker.kind === UnitTypeId.ashigaru && unitDef(defender.kind).mounted
     ? SPEAR_VS_MOUNTED
     : 1;
-}
-
-function strength(unit: Unit): number {
-  return unitDef(unit.kind).damage * (1 + RANK_BONUS * unit.rank);
 }
 
 /** The nearest enemy within `radius`, counting those it counters as
@@ -106,6 +86,7 @@ function acquireUnit(
   grid: UnitGrid,
   unit: Unit,
   radius: number,
+  wanted?: (other: Unit) => boolean,
 ): Unit | undefined {
   const cx = Math.floor(unit.x / CELL);
   const cy = Math.floor(unit.y / CELL);
@@ -117,6 +98,7 @@ function acquireUnit(
       if (gx >= grid.side) break;
       for (const other of grid.cells[gy * grid.side + gx]!) {
         if (other.owner === unit.owner || isDead(other)) continue;
+        if (wanted && !wanted(other)) continue;
         const dist = distance(unit, other.x, other.y);
         if (dist > radius) continue;
         // Anybody who cannot fight back is easy prey.
@@ -164,48 +146,41 @@ function isDisengaging(world: World, unit: Unit): boolean {
   return engageIdx > 0 && isWalking(unit) && unit.pathIdx < engageIdx;
 }
 
-function alert(world: World, owner: Owner, x: number, y: number): void {
-  const told = getSlice(world, alertsSlice);
-  const last = told.get(owner);
-  if (last !== undefined && world.tick - last < ALERT_GAP_TICKS) return;
-  told.set(owner, world.tick);
-  emit(world, {kind: Event.underAttack, playerId: owner, x, y});
-}
-
-function strikeUnit(world: World, attacker: Unit, defender: Unit): void {
-  defender.hp -= strength(attacker) * counter(attacker, defender);
-  alert(world, defender.owner, defender.x, defender.y);
+function strikeUnit(
+  world: World,
+  attacker: Unit,
+  state: OrderState,
+  defender: Unit,
+): void {
+  const damage =
+    unitDef(attacker.kind).damage *
+    veterancy(attacker) *
+    counter(attacker, defender) *
+    abilityBonus(attacker, state, defender);
   // A soldier hit with no fight of its own, or busy with a wall, turns on
   // whoever hit it.
-  const victim = unitDef(defender.kind).soldier && !isDead(defender);
   if (
-    victim &&
+    unitDef(defender.kind).soldier &&
     (defender.targetId === NO_ID || findBuilding(world, defender.targetId)) &&
     !isDisengaging(world, defender)
   ) {
     defender.targetId = attacker.id;
     stopWalking(defender);
   }
-  if (defender.hp <= 0) {
-    killUnit(world, defender);
-    dropTarget(attacker);
-  }
+  if (hurtUnit(world, defender, damage)) dropTarget(attacker);
 }
 
 function strikeBuilding(
   world: World,
   attacker: Unit,
+  state: OrderState,
   building: Building,
 ): void {
-  const siege = attacker.kind === UnitTypeId.musketeer ? MUSKET_VS_BUILDING : 1;
-  building.hp -= strength(attacker) * siege;
-  const centre = footprintCentre(footprintOf(building));
-  alert(world, building.owner, centre.x, centre.y);
-  if (building.hp <= 0) {
-    building.hp = 0;
-    destroyBuilding(world, building);
-    dropTarget(attacker);
-  }
+  const damage =
+    unitDef(attacker.kind).damage *
+    veterancy(attacker) *
+    abilityBonus(attacker, state, undefined);
+  if (hurtBuilding(world, attacker, building, damage)) dropTarget(attacker);
 }
 
 /** Stand, face the target and strike it when the arm has recovered. */
@@ -241,6 +216,7 @@ function hold(
 ): void {
   let foe: Unit | undefined;
   let wall: Building | undefined;
+  meetCharge(grid, unit, state);
   if (unit.targetId !== NO_ID) {
     const t = targetUnit(world, unit);
     if (t && distance(unit, t.x, t.y) <= MELEE_REACH) foe = t;
@@ -254,12 +230,24 @@ function hold(
     unit.targetId = foe?.id ?? wall?.id ?? NO_ID;
   }
   if (foe) {
-    engage(world, unit, state, foe, () => strikeUnit(world, unit, foe));
+    engage(world, unit, state, foe, () => strikeUnit(world, unit, state, foe));
   } else if (wall) {
     engage(world, unit, state, footprintCentre(footprintOf(wall)), () =>
-      strikeBuilding(world, unit, wall),
+      strikeBuilding(world, unit, state, wall),
     );
   }
+}
+
+/** A spear wall turns on a charger that comes into its reach, with a blow
+ * ready for it. */
+function meetCharge(grid: UnitGrid, unit: Unit, state: OrderState): void {
+  if (!isBraced(unit)) return;
+  const near = acquireUnit(grid, unit, MELEE_REACH, other =>
+    awaitsCharge(state, unit, other),
+  );
+  if (!near) return;
+  unit.targetId = near.id;
+  state.cooldown = 0;
 }
 
 function chase(
@@ -351,9 +339,12 @@ function fight(
   walls: readonly Building[],
   held: ReadonlyMap<number, number>,
   unit: Unit,
+  rng: Rng,
 ): void {
   const state = orderState(world, unit);
   if (state.cooldown > 0) state.cooldown--;
+  // A volley under way is all it does.
+  if (pursueVolley(world, rng, unit, state)) return;
   // A plain move takes no targets. Letting go matters: a target left on it
   // would stay for good.
   if (unit.order === Order.move) {
@@ -418,7 +409,9 @@ function fight(
     const dist = distance(unit, foe.x, foe.y);
     if (dist <= MELEE_REACH) {
       stopWalking(unit);
-      engage(world, unit, state, foe, () => strikeUnit(world, unit, foe));
+      engage(world, unit, state, foe, () =>
+        strikeUnit(world, unit, state, foe),
+      );
     } else if (dist > radius * CHASE_LEASH) {
       dropTarget(unit);
       stopWalking(unit);
@@ -431,14 +424,20 @@ function fight(
   if (wallDistance(unit, footprintOf(wall)) <= WALL_REACH) {
     stopWalking(unit);
     engage(world, unit, state, footprintCentre(footprintOf(wall)), () =>
-      strikeBuilding(world, unit, wall),
+      strikeBuilding(world, unit, state, wall),
     );
   } else if (!fightTheLine(world, held, unit)) {
     approach(world, unit, state, wall);
   }
 }
 
-function tickCombat(world: World): void {
+function tickCombat(world: World, rng: Rng): void {
+  for (const u of world.units.values()) {
+    if (!isDead(u) && unitDef(u.kind).soldier) {
+      tickAbility(world, u, orderState(world, u));
+    }
+  }
+  tickFortifications(world, rng);
   const onMap: Unit[] = [];
   const soldiers: Unit[] = [];
   for (const u of world.units.values()) {
@@ -454,10 +453,17 @@ function tickCombat(world: World): void {
     b => !b.dead && isAttackable(b),
   );
   for (const soldier of soldiers) {
-    if (!isDead(soldier)) fight(world, grid, walls, held, soldier);
+    if (!isDead(soldier) && !soldier.inside) {
+      fight(world, grid, walls, held, soldier, rng);
+    }
   }
 }
 
 export function combatSystem(): System {
-  return {name: 'combat', slices: [alertsSlice], tick: tickCombat};
+  return {
+    name: 'combat',
+    slices: [alertsSlice, rationsSlice],
+    tick: tickCombat,
+    buildingRemoved: forgetRations,
+  };
 }

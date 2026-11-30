@@ -53,7 +53,21 @@ export const CEREMONY_MAX_RANK = 4;
 /** Samurai armed with folded-steel swords start at this rank. */
 export const FOLDED_STEEL_START_RANK = 1;
 
-/** Siege (section 10): an unfed castle neither heals nor repairs. How fast
- * it wears and what it eats are not given: guesses, for task 2D. */
+/** A volley lands among the enemies this near the spot aimed at (guess). */
+export const VOLLEY_SCATTER = 1.5;
+/** A musketeer this near the walls of a military building that holds
+ * gunpowder fills up (guess). */
+export const AMMO_REFILL_REACH = 2;
+/** Gunpowder a building with a garrison asks carriers to keep it (guess). */
+export const GARRISON_POWDER_STOCK = 6;
+
+/** Siege (section 10): a castle heals its garrison and repairs itself only
+ * while it has rice, and one that is besieged without wears down. The rates
+ * and what it eats are not given: guesses. */
 export const SIEGE_WEAR_PER_SECOND = 2;
+export const SIEGE_REPAIR_PER_SECOND = 2;
+/** One rice feeds a castle this long. It eats only while it has a use for
+ * it: besieged, damaged or with a wounded garrison. */
 export const CASTLE_RICE_TICKS = seconds(60);
+/** An enemy soldier this near its walls besieges a castle (guess). */
+export const SIEGE_RADIUS = 10;

@@ -1,0 +1,250 @@
+/** Spear wall, charge and volley (hand-off section 10). */
+import {describe, expect, it} from 'vitest';
+import type {SimCommand} from '../commands.ts';
+import {
+  CHARGE_COOLDOWN_TICKS,
+  CHARGE_TICKS,
+  VOLLEY_DAMAGE,
+} from '../defs/combat.ts';
+import * as Ability from '../ids/abilityIdEnum.ts';
+import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
+import * as K from '../ids/commandKindEnum.ts';
+import * as GoodId from '../ids/goodIdEnum.ts';
+import type {AbilityId, UnitTypeId as Kind} from '../ids/types.ts';
+import * as Order from '../ids/unitOrderEnum.ts';
+import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
+import {blankMap, playMin} from '../map.ts';
+import {bareWorld, run} from '../testUtils.ts';
+import {tickWorld} from '../tick.ts';
+import {placeBuilding, spawnUnit, type Unit, type World} from '../world.ts';
+
+const {ashigaru, samurai, musketeer, settler} = UnitTypeId;
+const O = playMin(blankMap(64));
+
+function man(
+  world: World,
+  x: number,
+  y: number,
+  kind: Kind = ashigaru,
+  owner = 0,
+): Unit {
+  const u = spawnUnit(world, kind, owner, O + x + 0.5, O + y + 0.5);
+  if (kind === musketeer) u.ammo = 3;
+  return u;
+}
+
+function order(world: World, playerId: number, cmd: SimCommand): void {
+  tickWorld(world, [{playerId, cmd}]);
+}
+
+function use(
+  world: World,
+  ability: AbilityId,
+  units: Unit[],
+  x = 0,
+  y = 0,
+  playerId = 0,
+): void {
+  order(world, playerId, {
+    kind: K.useAbility,
+    ability,
+    unitIds: units.map(u => u.id),
+    x: O + x,
+    y: O + y,
+  });
+}
+
+describe('spear wall', () => {
+  it('plants the spearmen, and a second use stands them down', () => {
+    const world = bareWorld(2);
+    const u = man(world, 10, 10);
+    const foe = man(world, 14, 10, settler, 1);
+    use(world, Ability.spearWall, [u]);
+    expect(u.abilityOn).toBe(true);
+    expect(u.order).toBe(Order.hold);
+    run(world, 60);
+    expect(Math.floor(u.x)).toBe(O + 10);
+    expect(foe.hp).toBe(foe.maxHp);
+    use(world, Ability.spearWall, [u]);
+    expect(u.abilityOn).toBe(false);
+    expect(u.order).not.toBe(Order.hold);
+  });
+
+  it('ends with an order to move', () => {
+    const world = bareWorld();
+    const u = man(world, 10, 10);
+    use(world, Ability.spearWall, [u]);
+    order(world, 0, {
+      kind: K.moveUnits,
+      unitIds: [u.id],
+      x: O + 20,
+      y: O + 10,
+      queue: false,
+    });
+    expect(u.abilityOn).toBe(false);
+    expect(u.order).toBe(Order.move);
+  });
+
+  it('takes two thirds of a blow', () => {
+    const world = bareWorld(2);
+    const u = man(world, 10, 10);
+    use(world, Ability.spearWall, [u]);
+    man(world, 11, 10, ashigaru, 1);
+    tickWorld(world, []);
+    expect(u.maxHp - u.hp).toBeCloseTo(10 / 1.5, 5);
+  });
+
+  it('trebles its first blow on a charging horseman, once', () => {
+    const world = bareWorld(2);
+    const spear = man(world, 10, 10);
+    use(world, Ability.spearWall, [spear]);
+    const rider = man(world, 13, 10, samurai, 1);
+    use(world, Ability.charge, [rider], 0, 0, 1);
+    order(world, 1, {
+      kind: K.attackTarget,
+      unitIds: [rider.id],
+      targetId: spear.id,
+    });
+    const dealt: number[] = [];
+    let last = rider.hp;
+    for (let t = 0; t < CHARGE_TICKS; t++) {
+      tickWorld(world, []);
+      if (rider.hp < last) dealt.push(last - rider.hp);
+      last = rider.hp;
+    }
+    // Spear twice on a horse, three times on a charge.
+    expect(dealt[0]).toBe(60);
+    expect(dealt.slice(1).every(d => d === 20)).toBe(true);
+  });
+});
+
+describe('charge', () => {
+  it('doubles the speed for three seconds, then needs to recover', () => {
+    const world = bareWorld();
+    const a = man(world, 10, 10, samurai);
+    const b = man(world, 10, 20, samurai);
+    use(world, Ability.charge, [a]);
+    const move = (u: Unit, y: number): SimCommand => ({
+      kind: K.moveUnits,
+      unitIds: [u.id],
+      x: O + 40,
+      y: O + y,
+      queue: false,
+    });
+    tickWorld(world, [
+      {playerId: 0, cmd: move(a, 10)},
+      {playerId: 0, cmd: move(b, 20)},
+    ]);
+    run(world, 40);
+    expect(a.x - (O + 10.5)).toBeGreaterThan((b.x - (O + 10.5)) * 1.8);
+    run(world, CHARGE_TICKS);
+    expect(a.abilityOn).toBe(false);
+    expect(a.abilityCooldown).toBeGreaterThan(0);
+    use(world, Ability.charge, [a]);
+    expect(a.abilityOn).toBe(false);
+    run(world, CHARGE_COOLDOWN_TICKS);
+    use(world, Ability.charge, [a]);
+    expect(a.abilityOn).toBe(true);
+  });
+
+  it('doubles the first blow only', () => {
+    const world = bareWorld(2);
+    const rider = man(world, 10, 10, samurai);
+    const target = man(world, 11, 10, samurai, 1);
+    target.hp = target.maxHp = 1000;
+    use(world, Ability.charge, [rider]);
+    expect(1000 - target.hp).toBe(50);
+    run(world, 26);
+    expect(1000 - target.hp).toBe(75);
+  });
+});
+
+describe('volley', () => {
+  it('spends one powder each, at once, and must reload', () => {
+    const world = bareWorld(2);
+    const gunners = [0, 1, 2, 3, 4, 5].map(i =>
+      man(world, 10, 8 + i, musketeer),
+    );
+    const target = man(world, 15, 10, samurai, 1);
+    target.hp = target.maxHp = 10_000;
+    use(world, Ability.volley, gunners, 15, 10);
+    expect(gunners.map(g => g.ammo)).toEqual([2, 2, 2, 2, 2, 2]);
+    const hits = (10_000 - target.hp) / VOLLEY_DAMAGE;
+    expect(Number.isInteger(hits)).toBe(true);
+    expect(hits).toBeGreaterThan(0);
+    use(world, Ability.volley, gunners, 15, 10);
+    expect(gunners.every(g => g.ammo === 2)).toBe(true);
+  });
+
+  it('hits about seven shots in ten', () => {
+    const world = bareWorld(2);
+    const gunners = Array.from({length: 200}, (_, i) =>
+      man(world, 10, 5 + (i % 10), musketeer),
+    );
+    const target = man(world, 14, 10, samurai, 1);
+    target.hp = target.maxHp = 1e9;
+    use(world, Ability.volley, gunners, 14, 10);
+    run(world, 2);
+    const fired = gunners.filter(g => g.ammo === 2).length;
+    const hits = (1e9 - target.hp) / VOLLEY_DAMAGE;
+    expect(hits / fired).toBeGreaterThan(0.6);
+    expect(hits / fired).toBeLessThan(0.8);
+  });
+
+  it('walks a musketeer into range before it fires', () => {
+    const world = bareWorld(2);
+    const gunner = man(world, 10, 10, musketeer);
+    man(world, 24, 10, settler, 1);
+    use(world, Ability.volley, [gunner], 24, 10);
+    expect(gunner.ammo).toBe(3);
+    run(world, 20 * 12);
+    expect(gunner.ammo).toBe(2);
+    expect(gunner.x).toBeGreaterThan(O + 17);
+    expect(gunner.x).toBeLessThan(O + 20);
+  });
+
+  it('keeps the powder where there is nothing to hit', () => {
+    const world = bareWorld();
+    const gunner = man(world, 10, 10, musketeer);
+    use(world, Ability.volley, [gunner], 14, 10);
+    run(world, 5);
+    expect(gunner.ammo).toBe(3);
+  });
+
+  it('does half to a building', () => {
+    const world = bareWorld(2);
+    const tower = placeBuilding(
+      world,
+      BuildingTypeId.watchtower,
+      1,
+      O + 14,
+      O + 10,
+      {built: true},
+    );
+    const gunners = Array.from({length: 10}, (_, i) =>
+      man(world, 10, 6 + i, musketeer),
+    );
+    use(world, Ability.volley, gunners, 14, 10);
+    const lost = tower.maxHp - tower.hp;
+    expect(lost).toBeGreaterThan(0);
+    expect(lost % (VOLLEY_DAMAGE / 2)).toBe(0);
+  });
+
+  it('fills up beside a building of its own that holds gunpowder', () => {
+    const world = bareWorld();
+    const hq = placeBuilding(
+      world,
+      BuildingTypeId.headquarters,
+      0,
+      O + 20,
+      O + 10,
+      {built: true},
+    );
+    hq.stock = {[GoodId.gunpowder]: 5};
+    const gunner = man(world, 19, 11, musketeer);
+    gunner.ammo = 0;
+    run(world, 21);
+    expect(gunner.ammo).toBe(3);
+    expect(hq.stock[GoodId.gunpowder]).toBe(2);
+  });
+});

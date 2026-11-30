@@ -60,6 +60,17 @@ export const ORDER_STATE = record({
   pace: num(),
   /** The building it was ordered to attack, or -1. */
   assaultId: int(),
+  /** The building it is walking to go inside, or -1. */
+  enterId: int(),
+  /** The tile it is to volley at once it is in range, or -1. */
+  volleyX: int(),
+  volleyY: int(),
+  /** Ticks of its charge left; 0 = not charging. */
+  chargeLeft: int(0),
+  /** The charge's heavier first blow has been struck. */
+  chargeSpent: bool(),
+  /** The charger its spear wall has already met this charge, or -1. */
+  counteredId: int(),
   /** Ticks in a row a standing enemy has held its walk off
    * (separation.ts). */
   heldTicks: int(0),
@@ -93,6 +104,12 @@ export function orderState(world: World, unit: Unit): OrderState {
       engageIdx: 0,
       pace: 0,
       assaultId: NO_ID,
+      enterId: NO_ID,
+      volleyX: NO_ID,
+      volleyY: NO_ID,
+      chargeLeft: 0,
+      chargeSpent: false,
+      counteredId: NO_ID,
       heldTicks: 0,
       cooldown: 0,
       repathAt: 0,
@@ -100,4 +117,12 @@ export function orderState(world: World, unit: Unit): OrderState {
     slice.set(unit.id, state);
   }
   return state;
+}
+
+/** A new order takes back what the unit meant to do on arrival: going
+ * inside, or loosing a volley. */
+export function forgetIntent(state: OrderState): void {
+  state.enterId = NO_ID;
+  state.volleyX = NO_ID;
+  state.volleyY = NO_ID;
 }

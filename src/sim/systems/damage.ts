@@ -1,0 +1,70 @@
+/** Damage, however it is dealt: blows, volleys and fire from the walls. */
+import {
+  ALERT_GAP_TICKS,
+  MUSKET_VS_BUILDING,
+  RANK_BONUS,
+  SPEAR_WALL_ARMOUR,
+} from '../defs/combat.ts';
+import {unitDef} from '../defs/units.ts';
+import {footprintCentre, footprintOf} from '../footprint.ts';
+import * as Event from '../ids/eventKindEnum.ts';
+import type {Owner} from '../ids/types.ts';
+import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
+import {dict, int} from '../schema.ts';
+import {
+  destroyBuilding,
+  emit,
+  killUnit,
+  type Building,
+  type Unit,
+  type World,
+} from '../world.ts';
+import {isBraced} from './combatRules.ts';
+import {defineSlice, getSlice} from './system.ts';
+
+/** When each seat was last told it was under attack. */
+export const alertsSlice = defineSlice(
+  'combatAlerts',
+  dict(int()),
+  () => new Map<Owner, number>(),
+);
+
+function alert(world: World, owner: Owner, x: number, y: number): void {
+  const told = getSlice(world, alertsSlice);
+  const last = told.get(owner);
+  if (last !== undefined && world.tick - last < ALERT_GAP_TICKS) return;
+  told.set(owner, world.tick);
+  emit(world, {kind: Event.underAttack, playerId: owner, x, y});
+}
+
+/** What a unit's attack is multiplied by for its rank. */
+export function veterancy(unit: Unit): number {
+  return 1 + RANK_BONUS * unit.rank;
+}
+
+/** Hurt a unit. True if that killed it. A spear wall takes less. */
+export function hurtUnit(world: World, unit: Unit, damage: number): boolean {
+  unit.hp -= isBraced(unit) ? damage / (1 + SPEAR_WALL_ARMOUR) : damage;
+  alert(world, unit.owner, unit.x, unit.y);
+  if (unit.hp > 0) return false;
+  killUnit(world, unit);
+  return true;
+}
+
+/** Hurt a building with a unit's attack. True if that brought it down: it
+ * is destroyed, never taken. Muskets do half. */
+export function hurtBuilding(
+  world: World,
+  attacker: Unit,
+  building: Building,
+  damage: number,
+): boolean {
+  const musket = unitDef(attacker.kind).id === UnitTypeId.musketeer;
+  building.hp -= damage * (musket ? MUSKET_VS_BUILDING : 1);
+  const centre = footprintCentre(footprintOf(building));
+  alert(world, building.owner, centre.x, centre.y);
+  if (building.hp > 0) return false;
+  building.hp = 0;
+  destroyBuilding(world, building);
+  return true;
+}

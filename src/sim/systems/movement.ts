@@ -3,6 +3,7 @@
  * are in orders.ts.
  */
 import {tileIdx} from '../../shared/grid.ts';
+import {CHARGE_SPEED} from '../defs/combat.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
 import {unitDef, WALK_SPEED} from '../defs/units.ts';
 import * as Action from '../ids/unitActionEnum.ts';
@@ -10,6 +11,7 @@ import * as Order from '../ids/unitOrderEnum.ts';
 import {findPath, nearestWalkable, tileSpeed} from '../path.ts';
 import {routeTo} from '../routing.ts';
 import {isDead, type Unit, type World} from '../world.ts';
+import {isCharging} from './combatRules.ts';
 import {tickTrails, wearTile} from './movementTrails.ts';
 import {peekOrders} from './ordersState.ts';
 import type {System} from './system.ts';
@@ -90,7 +92,8 @@ function step(world: World, unit: Unit): void {
   // A squad on the march keeps its slowest member's pace. The ground counts
   // after that, so that a road speeds the whole column.
   const pace = peekOrders(world, unit)?.pace ?? 0;
-  const speed = pace > 0 ? Math.min(pace, def.speed) : def.speed;
+  let speed = pace > 0 ? Math.min(pace, def.speed) : def.speed;
+  if (isCharging(unit)) speed = def.speed * CHARGE_SPEED;
   let left =
     (WALK_SPEED * speed * tileSpeed(map, here, def.ignoresSlope)) /
     TICKS_PER_SECOND;
