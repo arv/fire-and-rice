@@ -6,6 +6,8 @@
 import {
   DOOR_SLOTS,
   HANDOVER_TICKS,
+  QUEUE_ABREAST,
+  QUEUE_ROW,
   QUEUE_SPACING,
   STORE_DOOR_SLOTS,
 } from '../defs/logistics.ts';
@@ -61,7 +63,8 @@ const OUT: Record<Facing, readonly [number, number]> = {
 
 /**
  * Where a caller stands: those being served side by side on the doorstep,
- * those waiting in a line leading straight out from it.
+ * those waiting in lines leading straight out from it. `slot` counts those
+ * served from 0; `place` counts those waiting from 0, or is -1.
  */
 function stand(
   b: Building,
@@ -71,8 +74,14 @@ function stand(
 ): {x: number; y: number} {
   const door = doorTile(footprintOf(b), b.facing);
   const [dx, dy] = OUT[b.facing];
-  const aside = slot < 0 ? 0 : (slot - (slots - 1) / 2) * 0.32;
-  const out = slot < 0 ? place * QUEUE_SPACING : 0;
+  const waiting = place >= 0;
+  const out = waiting ? ((place % QUEUE_ROW) + 1) * QUEUE_SPACING : 0;
+  // Further lines go to one side and the other by turns.
+  const line = waiting ? Math.floor(place / QUEUE_ROW) : 0;
+  const side = line % 2 === 1 ? (line + 1) / 2 : -line / 2;
+  const aside = waiting
+    ? side * QUEUE_SPACING
+    : (slot - (slots - 1) / 2) * QUEUE_ABREAST;
   return {
     x: door.x + 0.5 + dx * out - dy * aside,
     y: door.y + 0.5 + dy * out + dx * aside,
@@ -106,8 +115,8 @@ export function serveDoors(
     for (const caller of queue) {
       const served = caller.job.timer >= 0;
       const spot = served
-        ? stand(b, slot++, 0, slots)
-        : stand(b, -1, ++place, slots);
+        ? stand(b, slot++, -1, slots)
+        : stand(b, -1, place++, slots);
       caller.unit.action = Action.idle;
       shuffleToward(world, caller.unit, spot.x, spot.y);
       caller.unit.lookX = b.x + 0.5;
