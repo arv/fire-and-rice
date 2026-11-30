@@ -3,6 +3,7 @@ import {hash2} from '../../shared/math.ts';
 import {unitDef} from '../defs/units.ts';
 import {findPath} from '../path.ts';
 import {isDead, type Unit, type World} from '../world.ts';
+import {strideOf} from './movement.ts';
 import {orderState, peekOrders} from './ordersState.ts';
 
 /**
@@ -142,16 +143,22 @@ export function separate(world: World): Map<number, number> {
   for (let i = 0; i < n; i++) {
     let px = pushX[i]!;
     let py = pushY[i]!;
+    const u = bodies[i]!;
     // A man in a crowd is pushed by everyone around him. Uncapped, the
     // middle of a mob would be flung clear of it in a tick; capped, the
-    // crowd squeezes outward at a walk, which is what a crowd does.
+    // crowd squeezes outward at a walk, which is what a crowd does. A
+    // walker's cap is also less than the step it takes: in rough ground, or
+    // held to a slow squad's pace, a push as long as its step would hold it
+    // short of its next waypoint for good.
+    const cap = moving[i]!
+      ? Math.min(MAX_PUSH, strideOf(world, u) * PUSH_OF_STRIDE)
+      : MAX_PUSH;
     const m2 = px * px + py * py;
-    if (m2 > MAX_PUSH_SQ) {
-      const s = MAX_PUSH / Math.sqrt(m2);
+    if (m2 > cap * cap) {
+      const s = cap / Math.sqrt(m2);
       px *= s;
       py *= s;
     }
-    const u = bodies[i]!;
     if (moving[i]!) holdOff(heldBy, bodies, i, px, py);
     else {
       holdX = px;
@@ -492,13 +499,13 @@ export const SEPARATION = 0.6;
 const SEPARATION_SQ = SEPARATION * SEPARATION;
 
 /**
- * The most a man is shoved per tick, in tiles. Slower than the slowest
- * walk (1.4 tiles/sec is 0.07 a tick), so being pushed never outpaces
- * marching and two men on one spot take a few ticks to part rather than
- * springing away from each other.
+ * The most a man is shoved per tick, in tiles, so that two men on one spot
+ * take a few ticks to part rather than springing away from each other.
  */
 const MAX_PUSH = 0.06;
-const MAX_PUSH_SQ = MAX_PUSH * MAX_PUSH;
+/** And the most a walker is shoved, as a share of its own step: whatever the
+ * ground, it gains on its next waypoint every tick. */
+const PUSH_OF_STRIDE = 0.75;
 
 /**
  * Eight unit directions for parting an exactly stacked pair, as x,y pairs

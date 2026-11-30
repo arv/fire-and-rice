@@ -86,8 +86,8 @@ function routeAround(world: World, unit: Unit): boolean {
   return beside >= 0 && walkTo(world, unit, beside % size, (beside / size) | 0);
 }
 
-/** Advance one unit along its path by one tick's walk. */
-function step(world: World, unit: Unit): void {
+/** How far a unit walks in one tick from where it stands, in tiles. */
+export function strideOf(world: World, unit: Unit): number {
   const {map} = world;
   const def = unitDef(unit.kind);
   const here = tileIdx(Math.floor(unit.x), Math.floor(unit.y), map.size);
@@ -97,9 +97,16 @@ function step(world: World, unit: Unit): void {
   let speed = pace > 0 ? Math.min(pace, def.speed) : def.speed;
   if (isCharging(unit)) speed = def.speed * CHARGE_SPEED;
   const snow = isWinter(world.tick) && isHauler(unit) ? WINTER_WORK_SPEED : 1;
-  let left =
+  return (
     (WALK_SPEED * speed * snow * tileSpeed(map, here, def.ignoresSlope)) /
-    TICKS_PER_SECOND;
+    TICKS_PER_SECOND
+  );
+}
+
+/** Advance one unit along its path by one tick's walk. */
+function step(world: World, unit: Unit): void {
+  const {map} = world;
+  let left = strideOf(world, unit);
   while (left > 0 && unit.pathIdx < unit.path.length) {
     const next = unit.path[unit.pathIdx]!;
     // The ground changed under the plan. A unit under orders finds its own

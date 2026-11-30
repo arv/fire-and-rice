@@ -2,6 +2,7 @@
 import {describe, expect, it} from 'vitest';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
+import * as Terrain from '../ids/terrainIdEnum.ts';
 import type {UnitTypeId as Kind} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {blankMap, playMin} from '../map.ts';
@@ -10,7 +11,7 @@ import {tickWorld} from '../tick.ts';
 import {placeBuilding, spawnUnit, type Unit, type World} from '../world.ts';
 import {SEPARATION} from './separation.ts';
 
-const {ashigaru, samurai, settler} = UnitTypeId;
+const {ashigaru, musketeer, samurai, settler} = UnitTypeId;
 const O = playMin(blankMap(64));
 
 function man(
@@ -68,6 +69,34 @@ describe('room', () => {
     run(world, 20 * 20);
     expect(closest(squad)).toBeGreaterThan(SEPARATION * 0.7);
     expect(hq.hp).toBeLessThan(hq.maxHp);
+  });
+
+  it('never holds a slow squad short of the way through rough ground', () => {
+    const world = bareWorld();
+    // Forest from here on: walked slowly.
+    for (let y = 0; y < 20; y++) {
+      for (let x = 14; x < 30; x++) {
+        world.map.terrain[(O + y) * world.map.size + O + x] = Terrain.forest;
+      }
+    }
+    // Packed together, and held to the musketeers' pace.
+    const squad = Array.from({length: 12}, (_, i) =>
+      man(world, 13, 10, i < 6 ? ashigaru : musketeer),
+    );
+    tickWorld(world, [
+      {
+        playerId: 0,
+        cmd: {
+          kind: K.moveUnits,
+          unitIds: squad.map(u => u.id),
+          x: O + 24,
+          y: O + 10,
+          queue: false,
+        },
+      },
+    ]);
+    run(world, 20 * 30);
+    for (const u of squad) expect(u.x).toBeGreaterThan(O + 20);
   });
 
   it('does not let a walker through an enemy’s standing line', () => {
