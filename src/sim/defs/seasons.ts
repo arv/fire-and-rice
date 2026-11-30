@@ -57,11 +57,12 @@ export const PADDY_LOAD: Readonly<GoodAmounts> = {
   [Good.rice]: 1,
   [Good.straw]: 1,
 };
-/** The farmer's work to plant a field. A field not planted when spring ends
- * waits a year (guess). */
+/** The farmer's work to plant a field, at any time in spring. A field not
+ * planted when spring ends waits a year (the time is a guess). */
 export const PADDY_PLANT_TICKS = seconds(20);
-/** The farmer's work to reap a full field, evenly over its loads. What is
- * still standing when winter comes is lost (guess). */
+/** The farmer's work to reap a full field, evenly over its loads, onto a
+ * door stack that has no cap (the time is a guess). What is still standing
+ * when winter comes is lost (guess). */
 export const PADDY_REAP_TICKS = seconds(60);
 /** A tea plantation's year, split between the spring and summer picks. */
 export const TEA_PER_YEAR = 6;

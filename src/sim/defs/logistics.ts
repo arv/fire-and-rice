@@ -28,9 +28,8 @@ export const GATHER_RADIUS = 5;
 export const MIN_CARRIERS = 2;
 /** A builder with no site keeps the hammer this long before returning it. */
 export const BUILDER_LINGER_TICKS = seconds(20);
-/** Each stable keeps this many pack horses at work; later horses are goods.
- * The hand-off says horses join the carriers and are also what samurai
- * ride, not how they are shared out (guess). */
+/** Each stable keeps this many pack horses at work; later horses are goods,
+ * for samurai (docs/rebuild/plan.md). */
 export const PACK_HORSES_PER_STABLE = 2;
 /** Food at a door this long before it spoils is fetched ahead of ordinary
  * restocking (guess). */
