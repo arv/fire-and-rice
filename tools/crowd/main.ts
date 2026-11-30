@@ -8,6 +8,7 @@
  * Drag or WASD to pan, wheel to zoom.
  */
 import * as THREE from 'three';
+import {bakeBones} from '../../src/render/walker/bakeBones.ts';
 import {
   APPROACHES,
   createGoods,
@@ -19,7 +20,6 @@ import {
 } from './approaches.ts';
 import {createFramePacer} from './frameLoop.ts';
 import {buildRig, type Detail} from './rig.ts';
-import {bakeBones} from './walker/bakeBones.ts';
 import {
   buildTerrain,
   createPeople,

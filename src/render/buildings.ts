@@ -1,0 +1,378 @@
+/**
+ * Everything drawn for the buildings: their models, the goods stacked beside
+ * them, smoke from the ones at work, an amber frame round the ones whose
+ * goods are not being collected, and a badge over each of the viewer's that
+ * has stopped.
+ */
+import * as THREE from 'three';
+import type {BuildingSnap} from '../protocol/messages.ts';
+import {buildingDef} from '../sim/defs/buildings.ts';
+import {
+  addGoods,
+  goodCount,
+  goodEntries,
+  totalGoods,
+  type GoodAmounts,
+} from '../sim/defs/goods.ts';
+import {doorTile, footprintOf, forEachFootprintTile} from '../sim/footprint.ts';
+import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
+import * as Status from '../sim/ids/buildingStatusEnum.ts';
+import type {EntityId, Owner} from '../sim/ids/types.ts';
+import type {MapView} from '../sim/map.ts';
+import {buildingModel, siteModel, type Model} from './buildingModels.ts';
+import {fogged, type Fog} from './fog.ts';
+import type {GoodsLayer} from './goodsLayer.ts';
+import {cornerHeight, heightAt} from './heights.ts';
+import {Instances} from './instances.ts';
+import {markerFor} from './markerChoice.ts';
+import type {Markers} from './markers.ts';
+import {FULL_FRAME, SEAT_COLOURS, WALL} from './palette.ts';
+import {doorAxes, INPUT_PILE, layPile, OUTPUT_PILE} from './piles.ts';
+import type {PileItem, PileShape} from './piles.ts';
+
+/** Of each good in a store, this many stand outside as a sample of it. */
+const STORE_SAMPLE = 3;
+
+interface Shown {
+  key: string;
+  snap: BuildingSnap;
+  mesh: THREE.Mesh;
+  model: Model;
+  floor: number;
+  /** Piles, as laid out when the building last changed. */
+  piles: PileAt[];
+}
+
+interface PileAt {
+  items: PileItem[];
+  /** The middle of the pile's first row. */
+  x: number;
+  z: number;
+  /** Map directions along the wall and away from it. */
+  along: [number, number];
+  out: [number, number];
+}
+
+/** The materials of a site that have arrived: its cost less what it still
+ * waits for. */
+export function delivered(b: BuildingSnap): GoodAmounts {
+  const out: GoodAmounts = {};
+  for (const [good, n] of goodEntries(buildingDef(b.type).cost)) {
+    const here = n - goodCount(b.needs, good);
+    if (here > 0) addGoods(out, good, here);
+  }
+  return out;
+}
+
+function sample(stock: GoodAmounts): GoodAmounts {
+  const out: GoodAmounts = {};
+  for (const [good, n] of goodEntries(stock)) {
+    if (n > 0) out[good] = Math.min(STORE_SAMPLE, n);
+  }
+  return out;
+}
+
+function pilesOf(b: BuildingSnap): PileAt[] {
+  const f = footprintOf(b);
+  const {out, along} = doorAxes(b.facing);
+  const door = doorTile(f, b.facing);
+  const cx = f.x + f.side / 2;
+  const cz = f.y + f.side / 2;
+  const piles: PileAt[] = [];
+  const add = (
+    goods: GoodAmounts,
+    shape: PileShape,
+    sideways: number,
+    forward: number,
+  ): void => {
+    if (totalGoods(goods) === 0) return;
+    piles.push({
+      items: layPile(goods, shape),
+      x: cx + along[0] * sideways + out[0] * forward,
+      z: cz + along[1] * sideways + out[1] * forward,
+      along,
+      out,
+    });
+  };
+  const doorSideways =
+    (door.x + 0.5 - cx) * along[0] + (door.y + 0.5 - cz) * along[1];
+  // Waiting goods stand on the door's tile, off to the right of the way in.
+  add(b.outputs, OUTPUT_PILE, doorSideways + 0.1, f.side / 2 + 0.4);
+  // Goods in hand stand against the front wall, to the door's left.
+  add(b.inputs, INPUT_PILE, doorSideways - 0.34, f.side / 2 - 0.14);
+  if (b.state === BuildingState.site) {
+    add(delivered(b), INPUT_PILE, doorSideways + 0.3, f.side / 2 - 0.14);
+  } else if (totalGoods(b.stock) > 0) {
+    add(sample(b.stock), OUTPUT_PILE, doorSideways + 1.1, f.side / 2 - 0.12);
+  }
+  return piles;
+}
+
+/** The ground under a building: the mean of its footprint's corners. */
+function floorOf(map: MapView, b: BuildingSnap): number {
+  const f = footprintOf(b);
+  let sum = 0;
+  let n = 0;
+  forEachFootprintTile(f, (x, y) => {
+    sum +=
+      cornerHeight(map, x, y) +
+      cornerHeight(map, x + 1, y) +
+      cornerHeight(map, x, y + 1) +
+      cornerHeight(map, x + 1, y + 1);
+    n += 4;
+  });
+  return sum / n;
+}
+
+/** How wide a frame's bars are, in tiles. */
+const FRAME_BAR = 0.09;
+
+export class Buildings {
+  readonly group = new THREE.Group();
+  #map: MapView;
+  #fog: Fog;
+  #viewer: Owner;
+  #material: THREE.Material;
+  #shown = new Map<EntityId, Shown>();
+  #frames: Instances;
+  #smoke: Instances;
+  #matrix = new THREE.Matrix4();
+  #at = new THREE.Vector3();
+  #turn = new THREE.Quaternion();
+  #scale = new THREE.Vector3();
+
+  constructor(map: MapView, fog: Fog, viewer: Owner) {
+    this.#map = map;
+    this.#fog = fog;
+    this.#viewer = viewer;
+    this.#material = fogged(
+      new THREE.MeshLambertMaterial({vertexColors: true}),
+      fog,
+    );
+    // One bar, a tile long; four of them make a frame of any size.
+    this.#frames = new Instances(
+      new THREE.BoxGeometry(1, 0.05, 1),
+      new THREE.MeshBasicMaterial({color: FULL_FRAME, toneMapped: false}),
+      {shadows: false},
+    );
+    this.#smoke = new Instances(
+      new THREE.IcosahedronGeometry(0.12, 0),
+      fogged(
+        new THREE.MeshLambertMaterial({
+          color: 0xcfccc4,
+          transparent: true,
+          opacity: 0.7,
+          depthWrite: false,
+        }),
+        fog,
+      ),
+      {shadows: false},
+    );
+    this.group.add(this.#frames.object, this.#smoke.object);
+  }
+
+  update(buildings: ReadonlyMap<EntityId, BuildingSnap>): void {
+    for (const [id, entry] of this.#shown) {
+      if (buildings.has(id)) continue;
+      this.#remove(entry);
+      this.#shown.delete(id);
+    }
+    for (const [id, b] of buildings) {
+      const floor = floorOf(this.#map, b);
+      const site = b.state === BuildingState.site;
+      // Only what the model is made from; remade when any of it changes.
+      const key = [
+        b.type,
+        b.owner,
+        b.state,
+        site ? Math.round(b.build01 * 8) : 0,
+        b.facing,
+        b.x,
+        b.y,
+        floor.toFixed(2),
+      ].join();
+      let entry = this.#shown.get(id);
+      if (entry?.key !== key) {
+        if (entry) this.#remove(entry);
+        entry = this.#make(b, key, floor);
+        this.#shown.set(id, entry);
+      }
+      entry.snap = b;
+      entry.piles = pilesOf(b);
+    }
+  }
+
+  /** The model's top over the ground, for outlines and badges. */
+  heightOf(id: EntityId): number {
+    const entry = this.#shown.get(id);
+    return entry ? entry.floor + entry.model.height : 0;
+  }
+
+  /** The nearest building the ray meets, or -1. */
+  hit(ray: THREE.Ray): {id: EntityId; distance: number} {
+    const box3 = new THREE.Box3();
+    const at = new THREE.Vector3();
+    let id = -1;
+    let distance = Infinity;
+    for (const [key, {snap, mesh, model, floor}] of this.#shown) {
+      if (!mesh.visible) continue;
+      const side = buildingDef(snap.type).size;
+      const half = side * 0.42;
+      const cx = snap.x + side / 2;
+      const cz = snap.y + side / 2;
+      box3.min.set(cx - half, floor, cz - half);
+      box3.max.set(cx + half, floor + model.height * 0.85, cz + half);
+      if (!ray.intersectBox(box3, at)) continue;
+      const d = at.distanceTo(ray.origin);
+      if (d < distance) {
+        distance = d;
+        id = key;
+      }
+    }
+    return {id, distance};
+  }
+
+  frame(nowMs: number, goods: GoodsLayer, markers: Markers): void {
+    this.#frames.begin();
+    this.#smoke.begin();
+    for (const entry of this.#shown.values()) {
+      const {snap: b, mesh, model, floor} = entry;
+      const f = footprintOf(b);
+      const mine = b.owner === this.#viewer;
+      // A rival's building is remembered once seen, but not what lies
+      // about it now.
+      let seen = mine;
+      let known = mine;
+      if (!mine) {
+        forEachFootprintTile(f, (x, y) => {
+          seen ||= this.#fog.canSee(x, y);
+          known ||= this.#fog.hasSeen(x, y);
+        });
+      }
+      mesh.visible = known;
+      if (!seen) continue;
+      for (const pile of entry.piles) this.#drawPile(pile, goods);
+      const cx = f.x + f.side / 2;
+      const cz = f.y + f.side / 2;
+      const working = b.status === Status.ok && b.progress01 > 0;
+      if (working && model.chimney) {
+        this.#drawSmoke(b, model.chimney, floor, nowMs);
+      }
+      if (!mine) continue;
+      const marker = markerFor(b);
+      if (!marker) continue;
+      markers.add(marker, cx, floor + model.height + 0.15, cz);
+      if (marker.tone === 'full') this.#drawFullFrame(b, floor, nowMs);
+    }
+    this.#frames.end();
+    this.#smoke.end();
+  }
+
+  dispose(): void {
+    for (const entry of this.#shown.values()) this.#remove(entry);
+    this.#shown.clear();
+    this.#material.dispose();
+    this.#frames.dispose();
+    this.#smoke.dispose();
+  }
+
+  /** One pulsing frame round the building and the door's tile, where the
+   * goods nobody takes are standing. */
+  #drawFullFrame(b: BuildingSnap, floor: number, nowMs: number): void {
+    const {side} = footprintOf(b);
+    const {out, along} = doorAxes(b.facing);
+    const pulse = 0.12 * (1 + Math.sin(nowMs / 260));
+    const wide = side + 0.2 + pulse;
+    const deep = side + 1.2 + pulse;
+    const x = b.x + side / 2 + out[0] * 0.5;
+    const z = b.y + side / 2 + out[1] * 0.5;
+    this.#turn.setFromAxisAngle(
+      THREE.Object3D.DEFAULT_UP,
+      Math.atan2(-along[1], along[0]),
+    );
+    // Two bars along the wall, then two from front to back.
+    for (const sign of [-0.5, 0.5]) {
+      for (const lengthwise of [true, false]) {
+        const [ax, az] = lengthwise ? out : along;
+        const reach = (lengthwise ? deep : wide) * sign;
+        this.#at.set(x + ax * reach, floor + 0.08, z + az * reach);
+        this.#scale.set(
+          lengthwise ? wide + FRAME_BAR : FRAME_BAR,
+          1,
+          lengthwise ? FRAME_BAR : deep + FRAME_BAR,
+        );
+        this.#frames.add(
+          this.#matrix.compose(this.#at, this.#turn, this.#scale),
+        );
+      }
+    }
+  }
+
+  #drawPile(pile: PileAt, goods: GoodsLayer): void {
+    const {along, out} = pile;
+    // A good's long side lies along the wall.
+    this.#turn.setFromAxisAngle(
+      THREE.Object3D.DEFAULT_UP,
+      Math.atan2(-along[1], along[0]),
+    );
+    this.#scale.setScalar(1);
+    const ground = heightAt(this.#map, pile.x, pile.z);
+    for (const item of pile.items) {
+      this.#at.set(
+        pile.x + along[0] * item.along + out[0] * item.out,
+        ground + 0.02 + item.level * goods.heights[item.good]!,
+        pile.z + along[1] * item.along + out[1] * item.out,
+      );
+      goods.add(
+        item.good,
+        this.#matrix.compose(this.#at, this.#turn, this.#scale),
+      );
+    }
+  }
+
+  #drawSmoke(
+    b: BuildingSnap,
+    chimney: {x: number; y: number; z: number},
+    floor: number,
+    nowMs: number,
+  ): void {
+    const side = buildingDef(b.type).size;
+    const turn = [0, -Math.PI / 2, Math.PI, Math.PI / 2][b.facing]!;
+    const x = chimney.x * Math.cos(turn) + chimney.z * Math.sin(turn);
+    const z = chimney.z * Math.cos(turn) - chimney.x * Math.sin(turn);
+    this.#turn.identity();
+    for (let i = 0; i < 4; i++) {
+      const age = (nowMs / 2600 + i / 4 + (b.id % 7) / 7) % 1;
+      this.#scale.setScalar(0.5 + age * 1.5);
+      this.#at.set(
+        b.x + side / 2 + x + age * 0.45,
+        floor + chimney.y + age * 1.3,
+        b.y + side / 2 + z,
+      );
+      this.#smoke.add(this.#matrix.compose(this.#at, this.#turn, this.#scale));
+    }
+  }
+
+  #make(b: BuildingSnap, key: string, floor: number): Shown {
+    const colour = SEAT_COLOURS[b.owner] ?? WALL;
+    const model =
+      b.state === BuildingState.site
+        ? siteModel(b.type, colour, b.build01)
+        : buildingModel(b.type, colour);
+    const mesh = new THREE.Mesh(model.geometry, this.#material);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    const side = buildingDef(b.type).size;
+    mesh.position.set(b.x + side / 2, floor, b.y + side / 2);
+    mesh.rotation.y = [0, -Math.PI / 2, Math.PI, Math.PI / 2][b.facing]!;
+    mesh.updateMatrix();
+    mesh.matrixAutoUpdate = false;
+    this.group.add(mesh);
+    return {key, snap: b, mesh, model, floor, piles: []};
+  }
+
+  #remove(entry: Shown): void {
+    this.group.remove(entry.mesh);
+    entry.model.geometry.dispose();
+  }
+}

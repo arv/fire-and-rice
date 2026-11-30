@@ -5,5 +5,5 @@
     // Node for bench.ts; vite/client for the pages.
     "types": ["node", "vite/client"]
   },
-  "include": ["*.ts", "walker/*.ts"]
+  "include": ["*.ts", "../../src/render/walker/*.ts"]
 }

@@ -7,7 +7,8 @@
  * costs nothing at all. One crowd is one mesh, so several character models
  * are several crowds that share one `BoneBake`.
  *
- * Depends on three.js and the two files beside it, and nothing else.
+ * Depends on three.js and the two files beside it, and nothing else. The
+ * crowd test (tools/crowd) imports it from here too.
  */
 import * as THREE from 'three';
 import type {BakedClip, BoneBake} from './bakeBones.ts';

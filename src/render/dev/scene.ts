@@ -1,0 +1,159 @@
+/**
+ * The view on a made-up town (fakeTown.ts), for looking at it and measuring
+ * it. Dev server only: /src/render/dev/scene.html. Options in the address:
+ *
+ *   walkers=500            how many people
+ *   size=112               the map's playable side, up to 144
+ *   whole=1                zoom out as far as the editor may, over the middle
+ *   nofog=1                publish no units, so no fog is drawn (as the editor)
+ *   view=near|mid|far      where the camera starts (far: all the way out)
+ *   at=-10,-6              look this many tiles from the town's middle
+ *   debug=1                a made-up debug overlay
+ *   bare=1                 no panel, for screenshots
+ *
+ * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
+ */
+import {PUBLISH_INTERVAL_MS, SAB_BYTES} from '../../protocol/sabLayout.ts';
+import {SabReader, SabWriter} from '../../protocol/sabLayout.ts';
+import {MAX_DISTANCE} from '../camera.ts';
+import {FrameMeter, type FrameReading} from '../frameMeter.ts';
+import {createMatchView} from '../matchView.ts';
+import {makeTown, stepTown} from './fakeTown.ts';
+
+const params = new URLSearchParams(location.search);
+const walkers = Number(params.get('walkers') ?? 500);
+const town = makeTown(walkers, Number(params.get('size') ?? 112));
+const whole = params.has('whole');
+if (params.has('bare')) document.body.classList.add('bare');
+
+const buffer = new ArrayBuffer(SAB_BYTES);
+const writer = new SabWriter(buffer);
+let tick = 0;
+let sent = performance.now();
+const publish = (dt: number): void => {
+  writer.publish(stepTown(town, dt), ++tick);
+};
+if (!params.has('nofog')) {
+  publish(0);
+  setInterval(() => {
+    const now = performance.now();
+    publish(Math.min(0.25, (now - sent) / 1000));
+    sent = now;
+  }, PUBLISH_INTERVAL_MS);
+}
+
+const canvas = document.getElementById('canvas') as HTMLCanvasElement;
+const view = createMatchView({
+  canvas,
+  world: town,
+  units: new SabReader(buffer),
+  viewer: 0,
+  wholeMapZoom: whole,
+});
+
+const DISTANCES: Record<string, number> = {
+  near: 16,
+  mid: 36,
+  far: MAX_DISTANCE,
+};
+
+function show(name: string): void {
+  const [dx, dy] = (params.get('at') ?? '0,1').split(',').map(Number);
+  view.focusOn(town.centre.x + dx!, town.centre.y + dy!);
+  view.setDistance(DISTANCES[name] ?? DISTANCES['mid']!);
+}
+view.resize();
+show(params.get('view') ?? 'mid');
+if (whole) {
+  view.focusOn(town.map.size / 2, town.map.size / 2);
+  view.setDistance(Infinity);
+}
+window.addEventListener('resize', () => view.resize());
+window.addEventListener('keydown', e => {
+  const name = {Digit1: 'near', Digit2: 'mid', Digit3: 'far'}[e.code];
+  if (name) show(name);
+});
+
+if (params.has('debug')) {
+  const {size} = town.map;
+  const c = town.centre;
+  const heat = [];
+  for (let y = -12; y <= 12; y++) {
+    for (let x = -12; x <= 12; x++) {
+      const value = 1 - Math.hypot(x, y) / 12;
+      if (value > 0.05) {
+        heat.push({
+          tile: Math.floor(c.y + y) * size + Math.floor(c.x + x),
+          value,
+        });
+      }
+    }
+  }
+  view.setDebugOverlay({
+    lines: [],
+    heat,
+    arrows: [...town.buildings.values()]
+      .filter(b => b.owner === 0)
+      .slice(1, 12)
+      .map(b => ({x0: b.x + 0.5, y0: b.y + 0.5, x1: c.x, y1: c.y})),
+  });
+}
+
+let picked = '';
+canvas.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const at = view.pick(e.clientX, e.clientY);
+  view.setSelection({
+    unitIds: at && at.unitId >= 0 ? [at.unitId] : [],
+    buildingId: at && at.unitId < 0 ? at.buildingId : -1,
+  });
+  picked = at
+    ? `picked tile ${at.tileX},${at.tileY} unit ${at.unitId} building ${at.buildingId}`
+    : 'picked nothing';
+});
+
+const links = document.getElementById('links')!;
+for (const v of Object.keys(DISTANCES)) {
+  const a = document.createElement('a');
+  a.href = `#${v}`;
+  a.textContent = v;
+  a.addEventListener('click', e => {
+    e.preventDefault();
+    show(v);
+  });
+  links.append(a);
+}
+
+const meter = new FrameMeter();
+let reading: FrameReading | null = null;
+const stats = document.getElementById('stats')!;
+/** Main-thread time spent drawing, since the last reading. */
+const cost = {ms: 0, frames: 0};
+let cpuMs = 0;
+const loop = (): void => {
+  const now = performance.now();
+  if (view.frame(now)) {
+    cost.ms += performance.now() - now;
+    cost.frames++;
+    const next = meter.drawn(now);
+    if (next) {
+      reading = next;
+      cpuMs = cost.ms / cost.frames;
+      cost.ms = cost.frames = 0;
+      const s = view.stats();
+      stats.textContent = `${next.fps} fps drawn, worst gap ${next.worstMs} ms
+${cpuMs.toFixed(1)} ms of main thread a frame
+${s.people} people drawn of ${town.units.length}
+${s.drawCalls} draw calls, ${(s.triangles / 1000).toFixed(0)}k triangles
+camera distance ${s.distance.toFixed(0)}
+${picked}`;
+    }
+  }
+  requestAnimationFrame(loop);
+};
+requestAnimationFrame(loop);
+
+// For scripted measuring and screenshots.
+Object.assign(window, {
+  scene: {view, town, show, reading: () => reading, cpuMs: () => cpuMs},
+});

@@ -1,157 +1,266 @@
-/** Placeholder ground: one flat coloured square a tile, and a plain shape
- * for each node. Flat on purpose, so picking is exact. */
+/**
+ * The ground: two triangles a tile at the sim's heights, painted grass and
+ * earth over colours that blend from one ground to the next, a sheet of
+ * water, and the roads laid over it.
+ */
 import * as THREE from 'three';
 import type {MapSnapshot} from '../protocol/messages.ts';
-import {tileIdx} from '../shared/grid.ts';
 import {hash2} from '../shared/math.ts';
-import {NODE_DEFS} from '../sim/defs/terrain.ts';
-import * as Node from '../sim/ids/nodeIdEnum.ts';
-import * as PathLevel from '../sim/ids/pathLevelEnum.ts';
-import {inPlayArea} from '../sim/map.ts';
+import * as Terrain from '../sim/ids/terrainIdEnum.ts';
+import {inPlayArea, WATER_LEVEL} from '../sim/map.ts';
+import {fogged, type Fog} from './fog.ts';
+import {groundMaterial} from './groundTexture.ts';
+import {cornerHeight, heightRange} from './heights.ts';
 import {
   MARGIN_SHADE,
-  NODE_COLOURS,
-  PATH_COLOURS,
+  SEA,
+  SEA_BED,
+  TERRAIN_BARE,
   TERRAIN_COLOURS,
+  WATER,
 } from './palette.ts';
+import {Roads} from './roads.ts';
 
 const VERTS_PER_TILE = 6;
+/** The corners of a tile's two triangles, wound to face up and split from
+ * (1, 0) to (0, 1), as heights.ts assumes. */
+const CORNERS = [
+  [0, 0],
+  [0, 1],
+  [1, 0],
+  [1, 0],
+  [0, 1],
+  [1, 1],
+] as const;
+const WATER_SURFACE = WATER_LEVEL * 0.55;
 
 export class Ground {
   readonly group = new THREE.Group();
+  /** The ground's lowest and highest points, for picking. */
+  range: {low: number; high: number};
   #map: MapSnapshot;
+  #positions: THREE.BufferAttribute;
   #colours: THREE.BufferAttribute;
-  #nodes = new THREE.Group();
+  #bare: THREE.BufferAttribute;
+  #mix: Mix = {colour: new THREE.Color(), bare: 0};
+  #heights: Float32Array;
+  #paths: Uint8Array;
+  /** Each tile's waterKind, as the water was last built. */
+  #kinds: Uint8Array;
+  #roads: Roads;
+  #water: THREE.Mesh;
+  #mesh: THREE.Mesh;
 
-  constructor(map: MapSnapshot) {
+  constructor(map: MapSnapshot, fog: Fog) {
     this.#map = map;
     const {size} = map;
-    const positions = new Float32Array(size * size * VERTS_PER_TILE * 3);
-    let p = 0;
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        // Two triangles, wound to face up.
-        for (const [dx, dz] of [
-          [0, 0],
-          [0, 1],
-          [1, 0],
-          [1, 0],
-          [0, 1],
-          [1, 1],
-        ]) {
-          positions[p++] = x + dx!;
-          positions[p++] = 0;
-          positions[p++] = y + dz!;
+    const verts = size * size * VERTS_PER_TILE;
+    const geometry = new THREE.BufferGeometry();
+    this.#positions = new THREE.BufferAttribute(new Float32Array(verts * 3), 3);
+    this.#colours = new THREE.BufferAttribute(new Float32Array(verts * 3), 3);
+    geometry.setAttribute('position', this.#positions);
+    geometry.setAttribute('color', this.#colours);
+    this.#bare = new THREE.BufferAttribute(new Float32Array(verts * 2), 2);
+    geometry.setAttribute('aGround', this.#bare);
+    for (let i = 0; i < size * size; i++) {
+      this.#place(i);
+      this.#paint(i);
+    }
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, fogged(groundMaterial(), fog));
+    mesh.receiveShadow = true;
+    this.#water = new THREE.Mesh(
+      this.#waterGeometry(),
+      fogged(
+        new THREE.MeshLambertMaterial({
+          vertexColors: true,
+          transparent: true,
+          opacity: 0.82,
+        }),
+        fog,
+      ),
+    );
+    this.#water.receiveShadow = true;
+    this.#roads = new Roads(map, fog);
+    this.#heights = map.height.slice();
+    this.#paths = map.pathLevel.slice();
+    this.#kinds = Uint8Array.from(map.terrain, (_, i) => waterKind(map, i));
+    this.range = heightRange(map);
+    this.group.add(mesh, this.#water, this.#roads.mesh);
+    this.#mesh = mesh;
+  }
+
+  /** Redraw what changed on these tiles (all of them when null). */
+  refresh(tiles: readonly number[] | null): void {
+    const map = this.#map;
+    const list = tiles ?? Array.from({length: map.terrain.length}, (_, i) => i);
+    let moved = false;
+    let wet = false;
+    let paved = false;
+    for (const i of list) {
+      if (map.height[i] !== this.#heights[i]) {
+        this.#heights[i] = map.height[i]!;
+        moved = true;
+        // A corner is shared with the eight tiles around.
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dx = -1; dx <= 1; dx++) {
+            const x = (i % map.size) + dx;
+            const y = ((i / map.size) | 0) + dy;
+            if (x >= 0 && y >= 0 && x < map.size && y < map.size) {
+              this.#place(y * map.size + x);
+            }
+          }
         }
       }
+      if (waterKind(map, i) !== this.#kinds[i]) {
+        this.#kinds[i] = waterKind(map, i);
+        wet = true;
+      }
+      if (map.pathLevel[i] !== this.#paths[i]) {
+        this.#paths[i] = map.pathLevel[i]!;
+        paved = true;
+      }
+      // A corner takes its colour from the tiles round it, so the
+      // neighbours change too.
+      for (const n of around(map, i)) this.#paint(n);
     }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-    this.#colours = new THREE.BufferAttribute(
-      new Float32Array(positions.length),
-      3,
-    );
-    geometry.setAttribute('color', this.#colours);
-    geometry.computeVertexNormals();
-    for (let i = 0; i < size * size; i++) this.#paint(i);
-    this.group.add(
-      new THREE.Mesh(
-        geometry,
-        new THREE.MeshLambertMaterial({vertexColors: true}),
-      ),
-      this.#nodes,
-    );
-    this.#buildNodes();
-  }
-
-  /** Repaint changed tiles (all of them when `tiles` is null). */
-  refresh(tiles: readonly number[] | null): void {
-    if (tiles === null) {
-      for (let i = 0; i < this.#map.terrain.length; i++) this.#paint(i);
-    } else if (tiles.length === 0) {
-      return;
-    } else {
-      for (const i of tiles) this.#paint(i);
-    }
+    if (list.length === 0) return;
     this.#colours.needsUpdate = true;
-    this.#buildNodes();
+    this.#bare.needsUpdate = true;
+    if (moved) {
+      this.#positions.needsUpdate = true;
+      this.#mesh.geometry.computeVertexNormals();
+      this.#mesh.geometry.computeBoundingSphere();
+      this.range = heightRange(map);
+    }
+    if (wet) {
+      this.#water.geometry.dispose();
+      this.#water.geometry = this.#waterGeometry();
+    }
+    if (paved || moved) this.#roads.rebuild();
   }
 
+  #place(idx: number): void {
+    const map = this.#map;
+    const x = idx % map.size;
+    const y = (idx / map.size) | 0;
+    CORNERS.forEach(([dx, dy], v) => {
+      this.#positions.setXYZ(
+        idx * VERTS_PER_TILE + v,
+        x + dx,
+        cornerHeight(map, x + dx, y + dy),
+        y + dy,
+      );
+    });
+  }
+
+  /** Each corner is the mean of the four tiles that meet there, so one
+   * ground runs into the next with no tile edges. A faint checker, strong
+   * enough to place buildings by up close, is all that shows the grid. */
   #paint(idx: number): void {
     const map = this.#map;
     const x = idx % map.size;
     const y = (idx / map.size) | 0;
-    const paving = map.pathLevel[idx]!;
-    const colour = new THREE.Color(
-      paving !== PathLevel.none
-        ? PATH_COLOURS[paving]!
-        : TERRAIN_COLOURS[map.terrain[idx]!]!,
-    );
-    // A little speckle, so the grid reads without drawing lines.
-    colour.multiplyScalar(0.93 + hash2(x, y) * 0.14);
-    if (!inPlayArea(map, x, y)) colour.multiplyScalar(MARGIN_SHADE);
-    for (let v = 0; v < VERTS_PER_TILE; v++) {
+    const checker = (x + y) % 2 === 0 ? 0.965 : 1;
+    CORNERS.forEach(([dx, dy], v) => {
+      cornerColour(map, x + dx, y + dy, this.#mix);
+      const at = idx * VERTS_PER_TILE + v;
       this.#colours.setXYZ(
-        idx * VERTS_PER_TILE + v,
-        colour.r,
-        colour.g,
-        colour.b,
+        at,
+        this.#mix.colour.r * checker,
+        this.#mix.colour.g * checker,
+        this.#mix.colour.b * checker,
       );
-    }
+      this.#bare.setXY(at, this.#mix.bare, 0);
+    });
   }
 
-  #buildNodes(): void {
-    for (const child of this.#nodes.children.slice()) {
-      const mesh = child as THREE.InstancedMesh;
-      mesh.geometry.dispose();
-      (mesh.material as THREE.Material).dispose();
-      mesh.dispose();
-      this.#nodes.remove(mesh);
-    }
+  #waterGeometry(): THREE.BufferGeometry {
     const map = this.#map;
-    const matrix = new THREE.Matrix4();
-    for (const def of NODE_DEFS) {
-      if (def.id === Node.none) continue;
-      const at: number[] = [];
-      for (let y = 0; y < map.size; y++) {
-        for (let x = 0; x < map.size; x++) {
-          if (map.node[tileIdx(x, y, map.size)] === def.id) {
-            at.push(x + 0.5, y + 0.5);
-          }
-        }
+    const positions: number[] = [];
+    const colours: number[] = [];
+    const fresh = new THREE.Color(WATER);
+    const salt = new THREE.Color(SEA);
+    for (let i = 0; i < map.terrain.length; i++) {
+      if (map.terrain[i] !== Terrain.water) continue;
+      const x = i % map.size;
+      const y = (i / map.size) | 0;
+      const colour = isSea(map, i) ? salt : fresh;
+      for (const [dx, dy] of CORNERS) {
+        positions.push(x + dx, WATER_SURFACE, y + dy);
+        colours.push(colour.r, colour.g, colour.b);
       }
-      if (at.length === 0) continue;
-      const mesh = new THREE.InstancedMesh(
-        nodeShape(def.id),
-        new THREE.MeshLambertMaterial({color: NODE_COLOURS[def.id]}),
-        at.length / 2,
-      );
-      for (let i = 0; i < at.length; i += 2) {
-        matrix.makeTranslation(at[i]!, 0, at[i + 1]!);
-        mesh.setMatrixAt(i / 2, matrix);
-      }
-      this.#nodes.add(mesh);
     }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(positions, 3),
+    );
+    geometry.setAttribute(
+      'color',
+      new THREE.Float32BufferAttribute(colours, 3),
+    );
+    geometry.computeVertexNormals();
+    return geometry;
   }
 }
 
-function nodeShape(node: number): THREE.BufferGeometry {
-  switch (node) {
-    case Node.tree:
-      return new THREE.ConeGeometry(0.42, 1.3, 6).translate(0, 0.65, 0);
-    case Node.sapling:
-      return new THREE.ConeGeometry(0.2, 0.5, 5).translate(0, 0.25, 0);
-    case Node.rock:
-      return new THREE.DodecahedronGeometry(0.4).translate(0, 0.25, 0);
-    case Node.fish:
-      return new THREE.CircleGeometry(0.18, 8)
-        .rotateX(-Math.PI / 2)
-        .translate(0, 0.02, 0);
-    default:
-      return new THREE.CylinderGeometry(0.28, 0.4, 0.16, 8).translate(
-        0,
-        0.08,
-        0,
-      );
+interface Mix {
+  colour: THREE.Color;
+  bare: number;
+}
+
+const tint = new THREE.Color();
+
+/** The ground at a tile corner, written into `out`. */
+function cornerColour(
+  map: MapSnapshot,
+  cx: number,
+  cy: number,
+  out: Mix,
+): void {
+  out.colour.setRGB(0, 0, 0);
+  out.bare = 0;
+  let n = 0;
+  for (let y = cy - 1; y <= cy; y++) {
+    for (let x = cx - 1; x <= cx; x++) {
+      if (x < 0 || y < 0 || x >= map.size || y >= map.size) continue;
+      const idx = y * map.size + x;
+      const sea = isSea(map, idx);
+      tint.set(sea ? SEA_BED : TERRAIN_COLOURS[map.terrain[idx]!]!);
+      tint.multiplyScalar(0.93 + hash2(x, y) * 0.14);
+      // The sea runs on past the play square; only land out there is marked.
+      if (!sea && !inPlayArea(map, x, y)) tint.multiplyScalar(MARGIN_SHADE);
+      out.colour.add(tint);
+      out.bare += TERRAIN_BARE[map.terrain[idx]!]!;
+      n++;
+    }
   }
+  out.colour.multiplyScalar(1 / n);
+  out.bare /= n;
+}
+
+/** A tile and the eight round it. */
+function around(map: MapSnapshot, idx: number): number[] {
+  const out: number[] = [];
+  const cx = idx % map.size;
+  const cy = (idx / map.size) | 0;
+  for (let y = cy - 1; y <= cy + 1; y++) {
+    for (let x = cx - 1; x <= cx + 1; x++) {
+      if (x >= 0 && y >= 0 && x < map.size && y < map.size) {
+        out.push(y * map.size + x);
+      }
+    }
+  }
+  return out;
+}
+
+function isSea(map: MapSnapshot, idx: number): boolean {
+  return map.terrain[idx] === Terrain.water && map.sea[idx] === 1;
+}
+
+/** 0 for land, 1 for fresh water, 2 for the sea. */
+function waterKind(map: MapSnapshot, idx: number): number {
+  if (map.terrain[idx] !== Terrain.water) return 0;
+  return map.sea[idx] === 1 ? 2 : 1;
 }

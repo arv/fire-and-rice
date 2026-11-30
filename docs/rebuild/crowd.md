@@ -7,7 +7,7 @@ Measured on 2026-11-30. The page is in [tools/crowd](../../tools/crowd).
 
 **Use one instanced mesh per character model, skinned in the vertex shader
 from a baked bone animation texture.** This is `bones` in the tables, and the
-module is [tools/crowd/walker](../../tools/crowd/walker).
+module is [src/render/walker](../../src/render/walker).
 
 - It held 60 fps with 300, 500, 1000 and 2000 detailed people on screen.
 - It needs under 1 ms of main-thread CPU for 1000 people. Ordinary skinned
@@ -162,8 +162,8 @@ count explains, and I did not find out why.
 
 ## Using the walker
 
-[tools/crowd/walker](../../tools/crowd/walker) needs only three.js. Move the
-folder as it is.
+[src/render/walker](../../src/render/walker) needs only three.js. The world
+view and the crowd test both use it.
 
 ```ts
 const bake = bakeBones(root, skeleton, clips); // once per skeleton

@@ -1,0 +1,250 @@
+/** The parts of the view that need no graphics chip. */
+import * as THREE from 'three';
+import {describe, expect, it, vi} from 'vitest';
+import {SAB_BYTES, SabReader, SabWriter} from '../protocol/sabLayout.ts';
+import type {UnitRow} from '../protocol/sabLayout.ts';
+import {previewBuilding} from '../protocol/snapshot.ts';
+import {BUILDING_TYPE_IDS} from '../sim/defs/buildings.ts';
+import {GOOD_IDS} from '../sim/defs/goods.ts';
+import * as Status from '../sim/ids/buildingStatusEnum.ts';
+import * as Type from '../sim/ids/buildingTypeIdEnum.ts';
+import * as Good from '../sim/ids/goodIdEnum.ts';
+import * as U from '../sim/ids/unitTypeIdEnum.ts';
+import {blankMap} from '../sim/map.ts';
+import {buildingModel, siteModel} from './buildingModels.ts';
+import {delivered} from './buildings.ts';
+import {Camera, MAX_DISTANCE, wholeMapDistance} from './camera.ts';
+import {Fog} from './fog.ts';
+import {goodGeometry} from './goodShapes.ts';
+import {heightAt, heightRange, rayGround} from './heights.ts';
+import {iconOf} from './icons.ts';
+import {markerFor} from './markerChoice.ts';
+import {layPile, OUTPUT_PILE} from './piles.ts';
+
+/** As much of a canvas as the camera asks of it, outside a browser. */
+function fakeCanvas(): HTMLCanvasElement {
+  vi.stubGlobal('window', new EventTarget());
+  return Object.assign(new EventTarget(), {
+    clientWidth: 1600,
+    clientHeight: 1000,
+  }) as unknown as HTMLCanvasElement;
+}
+
+describe('ground heights', () => {
+  const map = blankMap(64);
+  const at = (x: number, y: number): number => y * map.size + x;
+  map.height[at(10, 10)] = 2;
+
+  it('is flat where the tiles are, and rises to a high one', () => {
+    expect(heightAt(map, 30.5, 30.5)).toBe(0);
+    expect(heightAt(map, 10.5, 10.5)).toBeCloseTo(0.5);
+    expect(heightAt(map, 10, 10)).toBeCloseTo(0.5);
+  });
+
+  it('meets a slanted ray where the ground is drawn', () => {
+    const range = heightRange(map);
+    const origin = {x: 10.5, y: 20, z: 24.5};
+    const dir = {x: 0, y: -20, z: -14};
+    const hit = rayGround(map, origin, dir, range)!;
+    const t = (hit.y - origin.z) / dir.z;
+    expect(origin.y + dir.y * t).toBeCloseTo(heightAt(map, hit.x, hit.y), 2);
+  });
+
+  it('misses beyond the grid', () => {
+    const origin = {x: -50, y: 20, z: -50};
+    const range = heightRange(map);
+    expect(rayGround(map, origin, {x: 0, y: -1, z: 0}, range)).toBeNull();
+  });
+});
+
+describe('piles', () => {
+  it('draws one object for each good, each kind in its own columns', () => {
+    const items = layPile({[Good.log]: 6, [Good.stone]: 1}, OUTPUT_PILE);
+    expect(items.filter(i => i.good === Good.log)).toHaveLength(6);
+    expect(items.filter(i => i.good === Good.stone)).toHaveLength(1);
+    const columns = new Set(items.map(i => `${i.good}:${i.along}:${i.out}`));
+    expect(columns.size).toBe(3);
+    const places = new Set(items.map(i => `${i.along}:${i.out}:${i.level}`));
+    expect(places.size).toBe(7);
+  });
+
+  it('stops at the most a pile may show', () => {
+    expect(layPile({[Good.rice]: 500}, OUTPUT_PILE)).toHaveLength(
+      OUTPUT_PILE.most,
+    );
+  });
+
+  it('counts a site’s delivered materials as its cost less its needs', () => {
+    const site = previewBuilding(1, Type.charcoalKiln, 0, 5, 5);
+    expect(delivered({...site, needs: {[Good.log]: 1}})).toEqual({
+      [Good.log]: 1,
+      [Good.stone]: 1,
+    });
+  });
+});
+
+describe('stand-in shapes', () => {
+  it('has a shape and an icon for every good', () => {
+    for (const good of GOOD_IDS) {
+      const geometry = goodGeometry(good);
+      expect(geometry.getAttribute('position').count).toBeGreaterThan(0);
+      const icon = iconOf(good);
+      expect(icon.fill ?? icon.line).toBeTruthy();
+      geometry.dispose();
+    }
+  });
+
+  it('has a model and a site for every building', () => {
+    for (const type of BUILDING_TYPE_IDS) {
+      for (const model of [
+        buildingModel(type, 0xff0000),
+        siteModel(type, 0xff0000, 0.5),
+      ]) {
+        model.geometry.computeBoundingBox();
+        const {min, max} = model.geometry.boundingBox!;
+        expect(Number.isFinite(min.x + max.y)).toBe(true);
+        expect(model.height).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
+describe('camera limits', () => {
+  it('holds all four corners of the play square at the editor’s limit', () => {
+    for (const aspect of [0.75, 1.6, 2.4]) {
+      const camera = new Camera(fakeCanvas(), {size: 224, play: 144}, true);
+      camera.three.aspect = aspect;
+      camera.three.updateProjectionMatrix();
+      camera.focusOn(112, 112);
+      camera.setDistance(Infinity);
+      for (const [x, z] of [
+        [40, 40],
+        [184, 40],
+        [40, 184],
+        [184, 184],
+      ]) {
+        const at = new THREE.Vector3(x, 0, z).project(camera.three);
+        expect(Math.abs(at.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(at.y)).toBeLessThanOrEqual(1);
+      }
+      camera.dispose();
+    }
+  });
+
+  it('lets the editor, and only it, out to the whole map', () => {
+    expect(wholeMapDistance(144, 16 / 9)).toBeGreaterThan(MAX_DISTANCE * 2);
+    expect(wholeMapDistance(16, 16 / 9)).toBe(MAX_DISTANCE);
+  });
+});
+
+describe('idle markers', () => {
+  const b = previewBuilding(1, Type.charcoalKiln, 0, 5, 5);
+
+  it('shows nothing over a building at work', () => {
+    expect(markerFor(b)).toBeNull();
+  });
+
+  it('shows the good that is missing', () => {
+    const idle = {...b, status: Status.noInput, missing: Good.log};
+    expect(markerFor(idle)).toEqual({tone: 'need', icon: Good.log});
+  });
+
+  it('marks uncollected goods apart, with the one there is most of', () => {
+    const full = {
+      ...b,
+      status: Status.outputFull,
+      outputs: {[Good.ash]: 2, [Good.charcoal]: 6},
+    };
+    expect(markerFor(full)).toEqual({tone: 'full', icon: Good.charcoal});
+  });
+
+  it('has an answer for every status', () => {
+    for (const status of Object.values(Status)) {
+      expect(() => markerFor({...b, status})).not.toThrow();
+      if (status !== Status.ok) {
+        expect(markerFor({...b, status})).not.toBeNull();
+      }
+    }
+  });
+});
+
+describe('fog', () => {
+  const unit = (x: number, y: number, owner: number): UnitRow => ({
+    id: owner + 1,
+    x,
+    y,
+    maxHp: 40,
+    kind: U.settler,
+    owner,
+    hpPct: 255,
+    action: 0,
+    order: 0,
+    profession: 0,
+    carryGood: 0,
+    carryCount: 0,
+    rank: 0,
+    ammo: 0,
+    facing: 0,
+    targetDist: 0,
+    flags: 0,
+  });
+
+  it('is off until a sim publishes, as in the editor', () => {
+    const fog = new Fog(96, 0);
+    fog.update(new SabReader(new ArrayBuffer(SAB_BYTES)).latest, []);
+    expect(fog.on).toBe(false);
+    expect(fog.canSee(5, 5)).toBe(true);
+  });
+
+  it('hands its grids out only while it draws any', () => {
+    const buffer = new ArrayBuffer(SAB_BYTES);
+    const writer = new SabWriter(buffer);
+    const reader = new SabReader(buffer);
+    const fog = new Fog(96, 0);
+    expect(fog.grids()).toBeNull();
+    writer.publish([unit(20, 20, 0)], 1);
+    reader.poll(0);
+    fog.update(reader.latest, []);
+    const first = fog.grids()!;
+    expect(first.visible[20 * 96 + 20]).toBe(1);
+    expect(first.explored[20 * 96 + 20]).toBe(1);
+    fog.update(reader.latest, []);
+    expect(fog.grids()!.revision).toBeGreaterThan(first.revision);
+  });
+
+  it('lights what the viewer’s own units see, and remembers it', () => {
+    const buffer = new ArrayBuffer(SAB_BYTES);
+    const writer = new SabWriter(buffer);
+    const reader = new SabReader(buffer);
+    const fog = new Fog(96, 0);
+    writer.publish([unit(20, 20, 0), unit(60, 60, 1)], 1);
+    reader.poll(0);
+    fog.update(reader.latest, []);
+    expect(fog.canSee(21, 20)).toBe(true);
+    expect(fog.canSee(60, 60)).toBe(false);
+
+    writer.publish([unit(40, 20, 0)], 2);
+    reader.poll(1);
+    fog.update(reader.latest, []);
+    expect(fog.canSee(21, 20)).toBe(false);
+    expect(fog.hasSeen(21, 20)).toBe(true);
+    expect(fog.hasSeen(80, 80)).toBe(false);
+  });
+
+  it('lights round the viewer’s buildings and takes in explored ground', () => {
+    const buffer = new ArrayBuffer(SAB_BYTES);
+    new SabWriter(buffer).publish([], 1);
+    const reader = new SabReader(buffer);
+    reader.poll(0);
+    const explored = new Uint8Array(96 * 96);
+    explored[80 * 96 + 80] = 1;
+    const fog = new Fog(96, 0, explored);
+    fog.update(reader.latest, [
+      previewBuilding(1, Type.headquarters, 0, 30, 30),
+      previewBuilding(2, Type.headquarters, 1, 60, 30),
+    ]);
+    expect(fog.canSee(31, 31)).toBe(true);
+    expect(fog.canSee(61, 31)).toBe(false);
+    expect(fog.hasSeen(80, 80)).toBe(true);
+  });
+});

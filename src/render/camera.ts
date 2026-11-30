@@ -1,16 +1,43 @@
 /**
  * The camera: top-down at an angle, square to the grid, over a point on the
- * ground. Wheel zooms; middle-drag and the arrow keys pan.
+ * ground. The wheel zooms toward the pointer; the arrow keys and a middle
+ * drag pan.
  */
 import * as THREE from 'three';
 import type {PlayArea} from '../sim/map.ts';
 import {playMax, playMin} from '../sim/map.ts';
 
-const PITCH = (55 * Math.PI) / 180;
-const MIN_DISTANCE = 8;
-const MAX_DISTANCE = 110;
+export const PITCH = (55 * Math.PI) / 180;
+export const FOV = 35;
+export const MIN_DISTANCE = 8;
+/**
+ * The furthest the camera pulls back. People and goods are drawn at true
+ * scale at every zoom, so this is where they are still easy to see: about 45
+ * tiles from the near edge of the view to the far. Seeing the whole map is
+ * the minimap's job, not the camera's (Erik, 2026-11-30).
+ */
+export const MAX_DISTANCE = 60;
+const START_DISTANCE = 34;
 /** Tiles per second per unit of camera distance, for key panning. */
 const KEY_PAN = 0.9;
+/** How far past the play square's edge the middle of the view may go. */
+const PAN_SLACK = 4;
+
+/** The camera distance at which the whole play square is in view with the
+ * camera over its middle, for a view `aspect` times as wide as it is high.
+ * The map editor's limit. */
+export function wholeMapDistance(play: number, aspect: number): number {
+  const half = Math.tan((FOV * Math.PI) / 360);
+  // Half the square's side, with a little margin.
+  const h = play * 0.52;
+  // A point z toward the camera lies d - z·cos(pitch) deep, sits z·sin(pitch)
+  // off the middle up the screen and its x across. The near corners are the
+  // ones that bind, being the closest.
+  const near = h * Math.cos(PITCH);
+  const deep = near + (h * Math.sin(PITCH)) / half;
+  const wide = near + h / (half * Math.max(0.2, aspect));
+  return Math.max(MAX_DISTANCE, deep, wide);
+}
 
 /** Arrow keys only: the letters are the orders' hotkeys. */
 const PAN_KEYS: Record<string, readonly [number, number]> = {
@@ -21,19 +48,22 @@ const PAN_KEYS: Record<string, readonly [number, number]> = {
 };
 
 export class Camera {
-  readonly three = new THREE.PerspectiveCamera(35, 1, 0.5, 600);
-  #target = new THREE.Vector3();
-  #distance = 34;
+  readonly three = new THREE.PerspectiveCamera(FOV, 1, 0.5, 900);
+  /** The point on the ground in the middle of the view. */
+  readonly target = new THREE.Vector3();
+  distance = START_DISTANCE;
   #held = new Set<string>();
   #drag: {x: number; y: number} | null = null;
   #canvas: HTMLCanvasElement;
   #area: PlayArea;
+  #wholeMap: boolean;
   #off = new AbortController();
 
-  constructor(canvas: HTMLCanvasElement, area: PlayArea) {
+  constructor(canvas: HTMLCanvasElement, area: PlayArea, wholeMap: boolean) {
     this.#canvas = canvas;
     this.#area = area;
-    this.#target.set(area.size / 2, 0, area.size / 2);
+    this.#wholeMap = wholeMap;
+    this.target.set(area.size / 2, 0, area.size / 2);
     const signal = this.#off.signal;
     canvas.addEventListener(
       'wheel',
@@ -41,12 +71,7 @@ export class Camera {
         e.preventDefault();
         // Firefox reports lines, not pixels.
         const pixels = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
-        this.#distance = THREE.MathUtils.clamp(
-          this.#distance * Math.exp(pixels * 0.0012),
-          MIN_DISTANCE,
-          MAX_DISTANCE,
-        );
-        this.apply();
+        this.zoom(Math.exp(pixels * 0.0012), e.clientX, e.clientY);
       },
       {passive: false, signal},
     );
@@ -64,22 +89,24 @@ export class Camera {
       'pointermove',
       e => {
         if (!this.#drag) return;
-        const perPixel = this.#distance / canvas.clientHeight;
-        this.#pan(
-          -(e.clientX - this.#drag.x) * perPixel * 0.65,
-          -(e.clientY - this.#drag.y) * perPixel * 0.8,
-        );
+        const was = this.#onPlane(this.#drag.x, this.#drag.y);
+        const is = this.#onPlane(e.clientX, e.clientY);
         this.#drag = {x: e.clientX, y: e.clientY};
+        if (was && is) this.#pan(was.x - is.x, was.z - is.z);
       },
       {signal},
     );
-    canvas.addEventListener('pointerup', () => (this.#drag = null), {signal});
+    const endDrag = (): void => void (this.#drag = null);
+    canvas.addEventListener('pointerup', endDrag, {signal});
+    canvas.addEventListener('pointercancel', endDrag, {signal});
     window.addEventListener(
       'keydown',
       e => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         if (e.target instanceof HTMLInputElement) return;
-        if (PAN_KEYS[e.code]) this.#held.add(e.code);
+        if (!PAN_KEYS[e.code]) return;
+        e.preventDefault();
+        this.#held.add(e.code);
       },
       {signal},
     );
@@ -98,13 +125,32 @@ export class Camera {
       z += dz;
     }
     if (x !== 0 || z !== 0) {
-      const speed = this.#distance * KEY_PAN * dtSeconds;
+      const speed = this.distance * KEY_PAN * dtSeconds;
       this.#pan(x * speed, z * speed);
     }
   }
 
+  /** Multiply the distance, keeping the ground under the given client point
+   * where it is (the middle of the view if none is given). */
+  zoom(factor: number, clientX?: number, clientY?: number): void {
+    const before =
+      clientX === undefined ? null : this.#onPlane(clientX, clientY!);
+    this.setDistance(this.distance * factor);
+    if (!before) return;
+    const after = this.#onPlane(clientX!, clientY!);
+    if (after) this.#pan(before.x - after.x, before.z - after.z);
+  }
+
+  setDistance(distance: number): void {
+    const furthest = this.#wholeMap
+      ? wholeMapDistance(this.#area.play, this.three.aspect)
+      : MAX_DISTANCE;
+    this.distance = THREE.MathUtils.clamp(distance, MIN_DISTANCE, furthest);
+    this.apply();
+  }
+
   focusOn(x: number, y: number): void {
-    this.#target.set(x, 0, y);
+    this.target.set(x, 0, y);
     this.apply();
   }
 
@@ -112,29 +158,46 @@ export class Camera {
     this.three.aspect =
       this.#canvas.clientWidth / Math.max(1, this.#canvas.clientHeight);
     this.three.updateProjectionMatrix();
+    this.apply();
   }
 
   dispose(): void {
     this.#off.abort();
   }
 
+  #onPlane(clientX: number, clientY: number): THREE.Vector3 | null {
+    const rect = this.#canvas.getBoundingClientRect();
+    const ray = new THREE.Raycaster();
+    ray.setFromCamera(
+      new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1,
+      ),
+      this.three,
+    );
+    return ray.ray.intersectPlane(
+      new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+      new THREE.Vector3(),
+    );
+  }
+
   #pan(dx: number, dz: number): void {
-    this.#target.x += dx;
-    this.#target.z += dz;
+    this.target.x += dx;
+    this.target.z += dz;
     this.apply();
   }
 
   apply(): void {
-    const lo = playMin(this.#area);
-    const hi = playMax(this.#area);
-    this.#target.x = THREE.MathUtils.clamp(this.#target.x, lo, hi);
-    this.#target.z = THREE.MathUtils.clamp(this.#target.z, lo, hi);
+    const lo = playMin(this.#area) - PAN_SLACK;
+    const hi = playMax(this.#area) + PAN_SLACK;
+    this.target.x = THREE.MathUtils.clamp(this.target.x, lo, hi);
+    this.target.z = THREE.MathUtils.clamp(this.target.z, lo, hi);
     this.three.position.set(
-      this.#target.x,
-      Math.sin(PITCH) * this.#distance,
-      this.#target.z + Math.cos(PITCH) * this.#distance,
+      this.target.x,
+      Math.sin(PITCH) * this.distance,
+      this.target.z + Math.cos(PITCH) * this.distance,
     );
-    this.three.lookAt(this.#target);
+    this.three.lookAt(this.target);
     this.three.updateMatrixWorld();
   }
 }
