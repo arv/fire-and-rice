@@ -3,6 +3,9 @@
  * it. Dev server only: /src/render/dev/scene.html. Options in the address:
  *
  *   walkers=500            how many people
+ *   size=112               the map's playable side, up to 144
+ *   whole=1                zoom out as far as the editor may, over the middle
+ *   nofog=1                publish no units, so no fog is drawn (as the editor)
  *   view=near|mid|far      where the camera starts (far: all the way out)
  *   at=-10,-6              look this many tiles from the town's middle
  *   debug=1                a made-up debug overlay
@@ -19,7 +22,8 @@ import {makeTown, stepTown} from './fakeTown.ts';
 
 const params = new URLSearchParams(location.search);
 const walkers = Number(params.get('walkers') ?? 500);
-const town = makeTown(walkers);
+const town = makeTown(walkers, Number(params.get('size') ?? 112));
+const whole = params.has('whole');
 if (params.has('bare')) document.body.classList.add('bare');
 
 const buffer = new ArrayBuffer(SAB_BYTES);
@@ -29,12 +33,14 @@ let sent = performance.now();
 const publish = (dt: number): void => {
   writer.publish(stepTown(town, dt), ++tick);
 };
-publish(0);
-setInterval(() => {
-  const now = performance.now();
-  publish(Math.min(0.25, (now - sent) / 1000));
-  sent = now;
-}, PUBLISH_INTERVAL_MS);
+if (!params.has('nofog')) {
+  publish(0);
+  setInterval(() => {
+    const now = performance.now();
+    publish(Math.min(0.25, (now - sent) / 1000));
+    sent = now;
+  }, PUBLISH_INTERVAL_MS);
+}
 
 const canvas = document.getElementById('canvas') as HTMLCanvasElement;
 const view = createMatchView({
@@ -42,6 +48,7 @@ const view = createMatchView({
   world: town,
   units: new SabReader(buffer),
   viewer: 0,
+  wholeMapZoom: whole,
 });
 
 const DISTANCES: Record<string, number> = {
@@ -57,6 +64,10 @@ function show(name: string): void {
 }
 view.resize();
 show(params.get('view') ?? 'mid');
+if (whole) {
+  view.focusOn(town.map.size / 2, town.map.size / 2);
+  view.setDistance(Infinity);
+}
 window.addEventListener('resize', () => view.resize());
 window.addEventListener('keydown', e => {
   const name = {Digit1: 'near', Digit2: 'mid', Digit3: 'far'}[e.code];

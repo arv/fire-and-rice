@@ -10,7 +10,7 @@ import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {inPlayArea, WATER_LEVEL} from '../sim/map.ts';
 import {fogged, type Fog} from './fog.ts';
 import {cornerHeight, heightRange} from './heights.ts';
-import {MARGIN_SHADE, TERRAIN_COLOURS, WATER} from './palette.ts';
+import {MARGIN_SHADE, SEA, SEA_BED, TERRAIN_COLOURS, WATER} from './palette.ts';
 import {Roads} from './roads.ts';
 
 const VERTS_PER_TILE = 6;
@@ -35,7 +35,8 @@ export class Ground {
   #colours: THREE.BufferAttribute;
   #heights: Float32Array;
   #paths: Uint8Array;
-  #terrain: Uint8Array;
+  /** Each tile's waterKind, as the water was last built. */
+  #kinds: Uint8Array;
   #roads: Roads;
   #water: THREE.Mesh;
   #mesh: THREE.Mesh;
@@ -63,7 +64,7 @@ export class Ground {
       this.#waterGeometry(),
       fogged(
         new THREE.MeshLambertMaterial({
-          color: WATER,
+          vertexColors: true,
           transparent: true,
           opacity: 0.82,
         }),
@@ -74,7 +75,7 @@ export class Ground {
     this.#roads = new Roads(map, fog);
     this.#heights = map.height.slice();
     this.#paths = map.pathLevel.slice();
-    this.#terrain = map.terrain.slice();
+    this.#kinds = Uint8Array.from(map.terrain, (_, i) => waterKind(map, i));
     this.range = heightRange(map);
     this.group.add(mesh, this.#water, this.#roads.mesh);
     this.#mesh = mesh;
@@ -102,8 +103,8 @@ export class Ground {
           }
         }
       }
-      if (map.terrain[i] !== this.#terrain[i]) {
-        this.#terrain[i] = map.terrain[i]!;
+      if (waterKind(map, i) !== this.#kinds[i]) {
+        this.#kinds[i] = waterKind(map, i);
         wet = true;
       }
       if (map.pathLevel[i] !== this.#paths[i]) {
@@ -145,11 +146,15 @@ export class Ground {
     const map = this.#map;
     const x = idx % map.size;
     const y = (idx / map.size) | 0;
-    const colour = new THREE.Color(TERRAIN_COLOURS[map.terrain[idx]!]!);
+    const sea = isSea(map, idx);
+    const colour = new THREE.Color(
+      sea ? SEA_BED : TERRAIN_COLOURS[map.terrain[idx]!]!,
+    );
     colour.multiplyScalar(0.94 + hash2(x, y) * 0.12);
     // A checker so faint that it only shows up close, for placing buildings.
     if ((x + y) % 2 === 0) colour.multiplyScalar(0.975);
-    if (!inPlayArea(map, x, y)) colour.multiplyScalar(MARGIN_SHADE);
+    // The sea runs on past the play square; only land out there is marked.
+    if (!sea && !inPlayArea(map, x, y)) colour.multiplyScalar(MARGIN_SHADE);
     for (let v = 0; v < VERTS_PER_TILE; v++) {
       this.#colours.setXYZ(
         idx * VERTS_PER_TILE + v,
@@ -163,12 +168,17 @@ export class Ground {
   #waterGeometry(): THREE.BufferGeometry {
     const map = this.#map;
     const positions: number[] = [];
+    const colours: number[] = [];
+    const fresh = new THREE.Color(WATER);
+    const salt = new THREE.Color(SEA);
     for (let i = 0; i < map.terrain.length; i++) {
       if (map.terrain[i] !== Terrain.water) continue;
       const x = i % map.size;
       const y = (i / map.size) | 0;
+      const colour = isSea(map, i) ? salt : fresh;
       for (const [dx, dy] of CORNERS) {
         positions.push(x + dx, WATER_SURFACE, y + dy);
+        colours.push(colour.r, colour.g, colour.b);
       }
     }
     const geometry = new THREE.BufferGeometry();
@@ -176,7 +186,21 @@ export class Ground {
       'position',
       new THREE.Float32BufferAttribute(positions, 3),
     );
+    geometry.setAttribute(
+      'color',
+      new THREE.Float32BufferAttribute(colours, 3),
+    );
     geometry.computeVertexNormals();
     return geometry;
   }
+}
+
+function isSea(map: MapSnapshot, idx: number): boolean {
+  return map.terrain[idx] === Terrain.water && map.sea[idx] === 1;
+}
+
+/** 0 for land, 1 for fresh water, 2 for the sea. */
+function waterKind(map: MapSnapshot, idx: number): number {
+  if (map.terrain[idx] !== Terrain.water) return 0;
+  return map.sea[idx] === 1 ? 2 : 1;
 }

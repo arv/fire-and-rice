@@ -23,14 +23,19 @@ const KEY_PAN = 0.9;
 /** How far past the play square's edge the middle of the view may go. */
 const PAN_SLACK = 4;
 
-/** The camera distance at which the whole play square is in view, for a view
- * `aspect` times as wide as it is high. The map editor's limit. */
+/** The camera distance at which the whole play square is in view with the
+ * camera over its middle, for a view `aspect` times as wide as it is high.
+ * The map editor's limit. */
 export function wholeMapDistance(play: number, aspect: number): number {
   const half = Math.tan((FOV * Math.PI) / 360);
-  // Ground covered is about distance × 2·half / sin(pitch) from near to far,
-  // and distance × 2·half × aspect across. A little margin all round.
-  const deep = (play * 1.08 * Math.sin(PITCH)) / (2 * half);
-  const wide = (play * 1.08) / (2 * half * Math.max(0.2, aspect));
+  // Half the square's side, with a little margin.
+  const h = play * 0.52;
+  // A point z toward the camera lies d - z·cos(pitch) deep, sits z·sin(pitch)
+  // off the middle up the screen and its x across. The near corners are the
+  // ones that bind, being the closest.
+  const near = h * Math.cos(PITCH);
+  const deep = near + (h * Math.sin(PITCH)) / half;
+  const wide = near + h / (half * Math.max(0.2, aspect));
   return Math.max(MAX_DISTANCE, deep, wide);
 }
 

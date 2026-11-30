@@ -16,7 +16,10 @@ export const TERRAIN_COLOURS: Record<number, number> = {
 export const MARGIN_SHADE = 0.55;
 
 export const PATH_COLOURS: readonly number[] = [0, 0xa68a5c, 0xc9bda2];
-export const WATER = 0x3e7ca8;
+/** Rivers and lakes are a pale green-blue, the sea a deep blue. */
+export const WATER = 0x4f95a6;
+export const SEA = 0x23537d;
+export const SEA_BED = 0x234a6a;
 
 /** By seat. */
 export const SEAT_COLOURS: readonly number[] = [

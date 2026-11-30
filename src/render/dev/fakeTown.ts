@@ -25,11 +25,8 @@ import * as PathLevel from '../../sim/ids/pathLevelEnum.ts';
 import type {BuildingTypeId, GoodId, UnitTypeId} from '../../sim/ids/types.ts';
 import * as Action from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
-import {
-  generateMap,
-  recomputeTileBlocked,
-  type GameMap,
-} from '../../sim/map.ts';
+import {recomputeTileBlocked, type GameMap} from '../../sim/map.ts';
+import {generateMap} from '../../sim/mapGen.ts';
 import {findPath} from '../../sim/path.ts';
 
 interface Plan {
@@ -331,9 +328,9 @@ function routeBetween(
   return {xs, ys, at, length: at[at.length - 1]!, good};
 }
 
-export function makeTown(walkers: number, seed = 7): Town {
+export function makeTown(walkers: number, play = 112, seed = 7): Town {
   const rng = new Rng(seed);
-  const {map, starts} = generateMap(rng, 96, 1);
+  const {map, starts} = generateMap(rng, play, 2);
   const centre = {x: starts[0]!.x, y: starts[0]!.y};
   const buildings = new Map<number, BuildingSnap>();
   const placed: BuildingSnap[] = [];

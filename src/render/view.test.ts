@@ -1,5 +1,6 @@
 /** The parts of the view that need no graphics chip. */
-import {describe, expect, it} from 'vitest';
+import * as THREE from 'three';
+import {describe, expect, it, vi} from 'vitest';
 import {SAB_BYTES, SabReader, SabWriter} from '../protocol/sabLayout.ts';
 import type {UnitRow} from '../protocol/sabLayout.ts';
 import {previewBuilding} from '../protocol/snapshot.ts';
@@ -12,13 +13,22 @@ import * as U from '../sim/ids/unitTypeIdEnum.ts';
 import {blankMap} from '../sim/map.ts';
 import {buildingModel, siteModel} from './buildingModels.ts';
 import {delivered} from './buildings.ts';
-import {MAX_DISTANCE, wholeMapDistance} from './camera.ts';
+import {Camera, MAX_DISTANCE, wholeMapDistance} from './camera.ts';
 import {Fog} from './fog.ts';
 import {goodGeometry} from './goodShapes.ts';
 import {heightAt, heightRange, rayGround} from './heights.ts';
 import {iconOf} from './icons.ts';
 import {markerFor} from './markerChoice.ts';
 import {layPile, OUTPUT_PILE} from './piles.ts';
+
+/** As much of a canvas as the camera asks of it, outside a browser. */
+function fakeCanvas(): HTMLCanvasElement {
+  vi.stubGlobal('window', new EventTarget());
+  return Object.assign(new EventTarget(), {
+    clientWidth: 1600,
+    clientHeight: 1000,
+  }) as unknown as HTMLCanvasElement;
+}
 
 describe('ground heights', () => {
   const map = blankMap(64);
@@ -100,6 +110,27 @@ describe('stand-in shapes', () => {
 });
 
 describe('camera limits', () => {
+  it('holds all four corners of the play square at the editor’s limit', () => {
+    for (const aspect of [0.75, 1.6, 2.4]) {
+      const camera = new Camera(fakeCanvas(), {size: 224, play: 144}, true);
+      camera.three.aspect = aspect;
+      camera.three.updateProjectionMatrix();
+      camera.focusOn(112, 112);
+      camera.setDistance(Infinity);
+      for (const [x, z] of [
+        [40, 40],
+        [184, 40],
+        [40, 184],
+        [184, 184],
+      ]) {
+        const at = new THREE.Vector3(x, 0, z).project(camera.three);
+        expect(Math.abs(at.x)).toBeLessThanOrEqual(1);
+        expect(Math.abs(at.y)).toBeLessThanOrEqual(1);
+      }
+      camera.dispose();
+    }
+  });
+
   it('lets the editor, and only it, out to the whole map', () => {
     expect(wholeMapDistance(144, 16 / 9)).toBeGreaterThan(MAX_DISTANCE * 2);
     expect(wholeMapDistance(16, 16 / 9)).toBe(MAX_DISTANCE);
