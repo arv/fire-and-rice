@@ -9,7 +9,7 @@
     "dev": "vite",
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc -p build --noEmit && tsc -p server --noEmit && tsc -p tools/crowd --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p build --noEmit && tsc -p server --noEmit && tsc -p tools/crowd --noEmit && tsc -p tools/art --noEmit",
     "test": "vitest run",
     "format": "oxfmt",
     "format:check": "oxfmt --check",

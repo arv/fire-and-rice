@@ -305,6 +305,12 @@ nothing, and there is no victory screen. The demolish refund goes straight to
 the HQ, rounded down per material; neither was Erik's choice. Mounted soldiers
 can still visibly overlap in crowds. The computer player does not act yet.
 
+**Art designs** for all 26 buildings and the 7 unit kinds are merged
+(2026-12-01), in the preview under `tools/art` only; the game still draws
+stand-in shapes. Before they go in (wave 5): merge and simplify the drawing and
+measure the frame rate. Open: worker jobs and the dark tier III buildings are
+hard to tell apart at game distance.
+
 **Gate:** Erik plays economy and a fight.
 
 ### Later
