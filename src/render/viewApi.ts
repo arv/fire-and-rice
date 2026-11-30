@@ -100,6 +100,9 @@ export interface MatchView {
   frame(nowMs: number): boolean;
   /** Under a pointer at client coordinates; null off the map. */
   pick(clientX: number, clientY: number): Picked | null;
+  /** Where a unit was last drawn, in client coordinates; null if it was
+   * not. */
+  screenOf(unitId: EntityId): {x: number; y: number} | null;
   /** Units drawn inside a client-coordinate rectangle, for band select. */
   unitsInRect(x0: number, y0: number, x1: number, y1: number): EntityId[];
   setSelection(selection: ViewSelection): void;

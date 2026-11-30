@@ -296,6 +296,10 @@ export function createMatchView(init: MatchViewInit): WorldView {
             : map.buildingAt[tileIdx(tileX, tileY, map.size)]!,
       };
     },
+    screenOf(unitId) {
+      const unit = people.drawn.find(u => u.id === unitId);
+      return unit ? toScreen(canvas.getBoundingClientRect(), unit) : null;
+    },
     unitsInRect(x0, y0, x1, y1) {
       const rect = canvas.getBoundingClientRect();
       const out: number[] = [];
