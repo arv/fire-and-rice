@@ -23,6 +23,7 @@ import {produce} from './logisticsLedger.ts';
 import {doorIdx} from './logisticsPlaces.ts';
 import {isWalking, stopWalking, tileOf, walkRoute} from './movement.ts';
 import {takeLoad} from './nature.ts';
+import {advances} from './pace.ts';
 import {leaveTrade} from './staffing.ts';
 import {defineSlice, getSlice} from './system.ts';
 
@@ -134,6 +135,7 @@ function setOut(
   recipe: RecipeDef,
   cap: number,
   recipeIndex: number,
+  ticks: number,
 ): GatherResult {
   let brings = 0;
   for (const [, n] of goodEntries(recipe.outputs)) brings += n;
@@ -159,7 +161,7 @@ function setOut(
     });
     b.recipe = recipeIndex;
     b.progress = 0;
-    b.cycleTicks = recipe.ticks;
+    b.cycleTicks = ticks;
     return 'working';
   }
   return 'noResource';
@@ -194,10 +196,11 @@ export function gather(
       }
       return 'idle';
     }
-    return setOut(world, b, worker, recipe, cap, recipeIndex);
+    return setOut(world, b, worker, recipe, cap, recipeIndex, ticks);
   }
   b.cycleTicks = ticks;
-  b.progress = Math.min(b.progress + 1, ticks);
+  const step = advances(world, b) ? 1 : 0;
+  b.progress = Math.min(b.progress + step, ticks);
   const nodeThere =
     trip.phase === RETURNING ||
     (world.map.node[trip.node] === node && world.map.nodeAmt[trip.node]! > 0);

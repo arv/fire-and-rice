@@ -20,6 +20,7 @@ import {bookings, unreserved, type Bookings} from './logisticsJobs.ts';
 import {consume, produce} from './logisticsLedger.ts';
 import {doorIdx, reachableFromStore, storesOf} from './logisticsPlaces.ts';
 import {isWalking, tileOf, walkRoute} from './movement.ts';
+import {advances, auraSources, pacedTicks} from './pace.ts';
 import {gather, tripsSlice} from './productionGather.ts';
 import {leaveTrade, postOf, workerOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
@@ -54,6 +55,7 @@ const WORKING: Work = {status: Status.ok, missing: NO_GOOD, worked: true};
 interface Pass {
   booked: Bookings;
   stores: Building[][];
+  auras: ReturnType<typeof auraSources>;
 }
 
 /** Why a post stands empty: no tool to be had, or nobody sent yet. */
@@ -89,6 +91,7 @@ function convert(
   worker: Unit,
   recipe: RecipeDef,
   recipeIndex: number,
+  pass: Pass,
 ): Work {
   if (!atPost(world, b, worker)) return standing(Status.ok);
   const centre = footprintCentre(footprintOf(b));
@@ -110,10 +113,10 @@ function convert(
       consume(world, good, n);
     }
     b.recipe = recipeIndex;
-    b.cycleTicks = recipe.ticks;
+    b.cycleTicks = pacedTicks(world, b, pass.auras, recipe.ticks);
   }
   worker.action = Action.work;
-  b.progress++;
+  if (advances(world, b)) b.progress++;
   if (b.progress >= b.cycleTicks) {
     for (const [good, n] of goodEntries(recipe.outputs)) {
       addGoods(b.outputs, good, n);
@@ -139,11 +142,15 @@ function work(world: World, b: Building, pass: Pass): Work | null {
   let blocked: Work | null = null;
   for (let i = 0; i < def.recipes.length; i++) {
     const recipe = def.recipes[i]!;
-    if (!recipe.gather) return convert(world, b, worker, recipe, i);
-    const ticks =
+    if (!recipe.gather) return convert(world, b, worker, recipe, i, pass);
+    const ticks = pacedTicks(
+      world,
+      b,
+      pass.auras,
       recipe.winterTicks && isWinter(world.tick)
         ? recipe.winterTicks
-        : recipe.ticks;
+        : recipe.ticks,
+    );
     const trip = getSlice(world, tripsSlice).get(b.id);
     if (trip && b.recipe !== i) continue;
     const result = gather(world, b, worker, recipe, def.outputCap, i, ticks);
@@ -182,6 +189,7 @@ function tickProduction(world: World): void {
   const pass: Pass = {
     booked: bookings(world),
     stores: world.players.map(p => storesOf(world, p.id)),
+    auras: auraSources(world),
   };
   for (const b of world.buildings.values()) {
     if (b.dead || b.state !== State.built) continue;
