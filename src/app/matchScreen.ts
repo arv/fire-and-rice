@@ -27,8 +27,8 @@ import {
   setPlayers,
   setSimTick,
   setSpeed,
-  setTyphoonAt,
   setViolations,
+  setWeather,
   speed,
 } from '../ui/store';
 import {showFatal} from './fatalScreen';
@@ -45,6 +45,14 @@ import type {Screen} from './screen';
 import {holdServiceWorkerUpdates} from './serviceWorker';
 import {WorkerSimHost} from './simHost';
 import {createWakeLock, domWakeLockPort} from './wakeLock';
+
+/** What each season's first day is news of, in season order. */
+const SEASON_NEWS = [
+  'Spring: farmers plant the paddies.',
+  'Summer: the rice grows. Watch for typhoons.',
+  'Autumn: the harvest begins.',
+  'Winter: snow slows carriers and building.',
+];
 
 export interface MatchOptions {
   loadData?: string;
@@ -148,11 +156,13 @@ export async function runMatch(
     };
     publishOwned();
     const hear = (event: GameEvent): void => {
-      if (
-        event.kind === EventKind.typhoonWarning &&
-        (event.playerId === EVERYONE || event.playerId === config.myPlayerId)
-      ) {
-        setTyphoonAt(event.atTick);
+      if (event.playerId !== EVERYONE && event.playerId !== config.myPlayerId) {
+        return;
+      }
+      if (event.kind === EventKind.seasonChanged) {
+        setNotice(SEASON_NEWS[event.season]!);
+      } else if (event.kind === EventKind.typhoonWarning) {
+        setNotice('A typhoon is coming. The minimap shows where.');
       }
     };
     teardown.push(() => controls.dispose());
@@ -235,6 +245,7 @@ export async function runMatch(
         setSimTick(msg.tick);
         if (msg.players) setPlayers(msg.players);
         setOutcome(msg.outcome);
+        if (msg.weather) setWeather(msg.weather);
         setViolations(msg.invariantViolations);
         setDebugLines(msg.debug?.lines ?? []);
         msg.events.forEach(hear);

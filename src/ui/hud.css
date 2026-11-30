@@ -168,6 +168,16 @@
   }
 }
 
+.hud .rain {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: #24405a;
+  color: #d8ecff;
+}
+
 .hud .typhoon {
   display: flex;
   align-items: center;
@@ -323,6 +333,11 @@
   }
 }
 
+/* A field's news is read, not waved away like an idle building's. */
+.hud .status.field {
+  color: inherit;
+}
+
 .hud .worker {
   display: flex;
   flex-wrap: wrap;
@@ -475,6 +490,14 @@
   polygon {
     fill: none;
     stroke: #fff6dc;
+    stroke-width: 1.5px;
+    vector-effect: non-scaling-stroke;
+  }
+
+  /* Where a typhoon is coming down. */
+  .storm {
+    fill: rgb(214 92 48 / 28%);
+    stroke: #ff9a62;
     stroke-width: 1.5px;
     vector-effect: non-scaling-stroke;
   }
