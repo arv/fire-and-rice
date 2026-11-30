@@ -107,7 +107,62 @@ function keep(
   return y + 0.35;
 }
 
-export function buildingModel(type: BuildingTypeId, seat: number): Model {
+/** How a paddy's field looks (paddyLook.ts says which, and when). */
+export interface PaddyLook {
+  field: 'water' | 'seedlings' | 'green' | 'ripe' | 'stubble' | 'frozen';
+  /** How far the green rice has grown, 0..1. */
+  grown: number;
+  /** The share of the field's tufts that stand, 0..1. */
+  standing: number;
+}
+
+const FLOODED: PaddyLook = {field: 'water', grown: 0, standing: 1};
+
+const FIELD_SURFACE: Readonly<Record<PaddyLook['field'], number>> = {
+  water: 0x5f8f92,
+  seedlings: 0x5f8f92,
+  green: 0x5f8272,
+  ripe: 0x8a7338,
+  stubble: 0x7d6138,
+  frozen: 0xaebbca,
+};
+
+const PADDY_ROWS = 6;
+const PADDY_COLUMNS = 7;
+
+/** The field's tufts. A ripe field is reaped away row by row; a growing one
+ * that a typhoon thinned has its gaps all over. */
+function paddyField(p: Parts, look: PaddyLook): void {
+  const all = PADDY_ROWS * PADDY_COLUMNS;
+  const stand = Math.round(all * look.standing);
+  for (let n = 0; n < all; n++) {
+    const x = -0.72 + (n % PADDY_COLUMNS) * 0.24;
+    const z = -0.66 + Math.floor(n / PADDY_COLUMNS) * 0.26;
+    const up =
+      look.field === 'ripe' ? n >= all - stand : (n * 17) % all < stand;
+    if (look.field === 'water') continue;
+    if (look.field === 'seedlings' && up) {
+      p.push(drum(0x5e9c28, 0, 0.055, 0.1, x, 0.05, z, 4));
+    } else if (look.field === 'green' && up) {
+      const tall = 0.1 + 0.14 * look.grown;
+      p.push(drum(0x8fbf45, 0, 0.07, tall, x, 0.05, z, 4));
+    } else if (look.field === 'ripe' && up) {
+      p.push(
+        drum(0xc98f22, 0.015, 0.075, 0.16, x, 0.05, z, 5),
+        drum(0xf2cb4a, 0.085, 0.03, 0.11, x, 0.2, z, 5),
+      );
+    } else if (look.field !== 'seedlings' && look.field !== 'green') {
+      const colour = look.field === 'frozen' ? 0x9b8a63 : 0xc2a35a;
+      p.push(drum(colour, 0.03, 0.045, 0.04, x, 0.05, z, 4));
+    }
+  }
+}
+
+export function buildingModel(
+  type: BuildingTypeId,
+  seat: number,
+  paddy: PaddyLook = FLOODED,
+): Model {
   const def = buildingDef(type);
   const roof = ROOF_BY_TIER[def.tier]!;
   const side = def.size;
@@ -162,24 +217,10 @@ export function buildingModel(type: BuildingTypeId, seat: number): Model {
       height = 0.65;
       break;
     case B.ricePaddy: {
-      p.push(box(0x6b7d54, 1.9, 0.05, 1.9));
-      p.push(box(0x7fa6a0, 1.7, 0.015, 1.7, 0, 0.05));
-      for (let row = 0; row < 6; row++) {
-        for (let n = 0; n < 7; n++) {
-          p.push(
-            drum(
-              0x8fbf45,
-              0,
-              0.07,
-              0.17,
-              -0.72 + n * 0.24,
-              0.05,
-              -0.66 + row * 0.26,
-              4,
-            ),
-          );
-        }
-      }
+      const bank = paddy.field === 'frozen' ? 0x8d98a4 : 0x6b7d54;
+      p.push(box(bank, 1.9, 0.05, 1.9));
+      p.push(box(FIELD_SURFACE[paddy.field], 1.7, 0.015, 1.7, 0, 0.05));
+      paddyField(p, paddy);
       house(p, 0.4, 0.3, 0.28, roof, -0.7, -0.74, WOOD);
       flag(p, seat, 0.86, -0.84, 0.9);
       height = 0.6;

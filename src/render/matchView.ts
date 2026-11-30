@@ -5,7 +5,9 @@
 import * as THREE from 'three';
 import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
+import {seasonAt} from '../sim/defs/seasons.ts';
 import {doorTile, footprintOf} from '../sim/footprint.ts';
+import * as Season from '../sim/ids/seasonIdEnum.ts';
 import type {EntityId} from '../sim/ids/types.ts';
 import {Buildings} from './buildings.ts';
 import {Camera} from './camera.ts';
@@ -32,6 +34,7 @@ import {
 } from './palette.ts';
 import {People} from './people.ts';
 import type {Ghost, MatchView, MatchViewInit} from './viewApi.ts';
+import {WeatherLayer} from './weatherLayer.ts';
 
 /** How near, in screen pixels, a click must be to take a unit. */
 const PICK_RADIUS = 14;
@@ -89,11 +92,8 @@ export function createMatchView(init: MatchViewInit): WorldView {
   sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
-  scene.add(
-    new THREE.HemisphereLight(SKY_LIGHT, GROUND_BOUNCE, SKY_STRENGTH),
-    sun,
-    sun.target,
-  );
+  const sky = new THREE.HemisphereLight(SKY_LIGHT, GROUND_BOUNCE, SKY_STRENGTH);
+  scene.add(sky, sun, sun.target);
 
   const camera = new Camera(canvas, world.map, init.wholeMapZoom ?? false);
   const fog = new Fog(world.map.size, viewer, init.explored);
@@ -104,6 +104,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const people = new People(world.map, fog, viewer);
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
+  const weather = new WeatherLayer(world.map);
+  /** How much snow should lie: all of it in winter, else none. */
+  let snowing = 0;
   buildings.update(world.buildings);
   // At once if the sim has spoken, so that nobody who asks for the fog before
   // the first frame (the minimap) is told there is none.
@@ -131,6 +134,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
     goods.group,
     people.group,
     overlay.group,
+    weather.group,
     markers.mesh,
     selectedBox,
     ghostBox,
@@ -231,14 +235,23 @@ export function createMatchView(init: MatchViewInit): WorldView {
       const tiles = changes.allTiles ? null : changes.tiles;
       ground.refresh(tiles);
       nodes.refresh(tiles);
-      if (changes.buildings || tiles === null || tiles.length > 0) {
+      let seasonal = false;
+      if (msg) {
+        seasonal = buildings.setTime(msg.tick);
+        const winter = seasonAt(msg.tick) === Season.winter;
+        weather.setWinter(winter);
+        snowing = winter ? 1 : 0;
+        if (msg.weather) weather.set(msg.weather);
+      }
+      if (changes.buildings || seasonal || tiles === null || tiles.length > 0) {
         buildings.update(world.buildings);
         showSelectedBuilding();
       }
     },
     frame(nowMs) {
       if (!frames.ready() || !pacer.due(nowMs)) return false;
-      camera.step(Math.min(0.1, Math.max(0, (nowMs - last) / 1000)));
+      const dt = Math.min(0.1, Math.max(0, (nowMs - last) / 1000));
+      camera.step(dt);
       last = nowMs;
       camera.three.updateMatrixWorld();
       viewProjection.multiplyMatrices(
@@ -247,6 +260,12 @@ export function createMatchView(init: MatchViewInit): WorldView {
       );
       frustum.setFromProjectionMatrix(viewProjection);
       aimSun();
+      // The snow comes and goes over a few seconds.
+      const lying = ground.snow.value;
+      ground.snow.value += Math.max(-dt / 4, Math.min(dt / 4, snowing - lying));
+      const gloom = weather.frame(nowMs, dt, camera.target.x, camera.target.z);
+      sun.intensity = SUN_STRENGTH * (1 - 0.55 * gloom);
+      sky.intensity = SKY_STRENGTH * (1 - 0.2 * gloom);
 
       if (nowMs - fogAt >= FOG_MS) {
         units.poll(nowMs);
@@ -368,6 +387,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       people.dispose();
       markers.dispose();
       overlay.dispose();
+      weather.dispose();
       fog.dispose();
       // Whatever the layers above left, the ground and the goods among it.
       scene.traverse(thing => {

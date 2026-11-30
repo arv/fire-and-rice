@@ -36,6 +36,8 @@ const WATER_SURFACE = WATER_LEVEL * 0.55;
 
 export class Ground {
   readonly group = new THREE.Group();
+  /** How much snow lies, 0..1. */
+  readonly snow = {value: 0};
   /** The ground's lowest and highest points, for picking. */
   range: {low: number; high: number};
   #map: MapSnapshot;
@@ -67,7 +69,10 @@ export class Ground {
       this.#paint(i);
     }
     geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(geometry, fogged(groundMaterial(), fog));
+    const mesh = new THREE.Mesh(
+      geometry,
+      fogged(groundMaterial(this.snow), fog),
+    );
     mesh.receiveShadow = true;
     this.#water = new THREE.Mesh(
       this.#waterGeometry(),
