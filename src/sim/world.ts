@@ -134,9 +134,15 @@ export const BUILDING = record({
   priority: bool(),
   /** The upgrade being installed, or 0. */
   upgrade: oneOf([0, ...UPGRADE_IDS]),
+  /** The upgrades installed that did not make it another type, in order. */
+  upgrades: list(oneOf(UPGRADE_IDS), UPGRADE_IDS.length),
+  /** A paddy the scribe has surveyed. */
+  surveyed: bool(),
+  /** What a market sells. */
+  sales: list(oneOf(GOOD_IDS), GOOD_IDS.length),
   /** Materials a site or an upgrade still waits for. */
   needs: goods,
-  /** Ticks of construction done once the materials are in, out of
+  /** Ticks of construction or of installing an upgrade done once the materials are in, out of
    * `buildTotal` (0 until the construction system sets it). */
   buildTicks: int(0),
   buildTotal: int(0),
@@ -188,6 +194,9 @@ export const PLAYER = record({
   /** Warrior-farmers or a warrior class, 0 until chosen. */
   warriorPolicy: oneOf([0, Policy.warriorFarmers, Policy.warriorClass]),
   prestige: num(),
+  /** The share (0..1) that repeated sales have knocked off each good's
+   * market price; no entry = full price. */
+  priceCut: goods,
 });
 export type PlayerState = Infer<typeof PLAYER>;
 
@@ -353,6 +362,9 @@ export function placeBuilding(
     paused: false,
     priority: false,
     upgrade: 0,
+    upgrades: [],
+    surveyed: false,
+    sales: [],
     needs: built ? {} : {...def.cost},
     buildTicks: 0,
     buildTotal: 0,

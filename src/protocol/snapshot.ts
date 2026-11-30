@@ -92,12 +92,15 @@ export function snapBuilding(b: Building, garrison: number): BuildingSnap {
     paused: b.paused,
     priority: b.priority,
     upgrade: b.upgrade,
+    upgrades: [...b.upgrades],
+    surveyed: b.surveyed,
+    sales: [...b.sales],
     needs: {...b.needs},
     inputs: {...b.inputs},
     outputs: {...b.outputs},
     stock: {...b.stock},
     build01:
-      b.state === BuildingState.built
+      b.state === BuildingState.built && b.upgrade === 0
         ? 1
         : fraction(b.buildTicks, b.buildTotal),
     recipe: b.recipe,
@@ -133,6 +136,9 @@ export function previewBuilding(
     paused: false,
     priority: false,
     upgrade: 0,
+    upgrades: [],
+    surveyed: false,
+    sales: [],
     needs: {},
     inputs: {},
     outputs: {},
@@ -173,6 +179,13 @@ export function snapPlayers(world: World): PlayerSnap[] {
       economyPolicy: p.economyPolicy,
       warriorPolicy: p.warriorPolicy,
       prestige: Math.floor(p.prestige),
+      // In thousandths, so a slow recovery is not news at every update.
+      priceCut: Object.fromEntries(
+        goodEntries(p.priceCut).map(([g, cut]) => [
+          g,
+          Math.round(cut * 1000) / 1000,
+        ]),
+      ),
       stock: p.alive ? stock : {},
       population: populationOf(world, p.id),
       populationCap: populationCapOf(world, p.id),

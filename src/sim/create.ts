@@ -76,6 +76,7 @@ export function emptyWorld(
       economyPolicy: 0,
       warriorPolicy: 0,
       prestige: 0,
+      priceCut: {},
     })),
     starts: starts.map(s => ({x: s.x, y: s.y})),
     outcome: {state: Match.playing, winner: NO_ID},

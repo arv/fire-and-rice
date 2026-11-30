@@ -174,7 +174,9 @@ function initialMap(world: World, view: SeatView, all = false): MapSnapshot {
  * are public (hand-off sections 8 and 11). */
 function redactPlayers(players: PlayerSnap[], seatId: number): PlayerSnap[] {
   return players.map(p =>
-    p.id === seatId ? p : {...p, stock: {}, population: 0, populationCap: 0},
+    p.id === seatId
+      ? p
+      : {...p, stock: {}, priceCut: {}, population: 0, populationCap: 0},
   );
 }
 
@@ -186,6 +188,7 @@ function redactBuilding(b: BuildingSnap): BuildingSnap {
     needs: {},
     inputs: {},
     stock: {},
+    sales: [],
     recipe: -1,
     progress01: 0,
     productivity01: 0,
