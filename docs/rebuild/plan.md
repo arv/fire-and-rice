@@ -18,6 +18,9 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
 - Multiplayer keeps today's design: one server owns the world, ticks it and
   sends each seat a fog-filtered view. Clients never simulate.
 - Placeholder shapes first. Synty art comes last.
+- **Map sizes:** 112, 128 and 144 playable tiles for 2, 3 and 4 players.
+- **Match length:** 30 to 60 minutes, replacing the design's 45 to 75.
+- **Look and feel:** Battle Realms is the inspiration.
 
 ## Conventions (every task)
 
@@ -95,13 +98,17 @@ the playtest where each first matters.
 4. **Prestige.** A rough estimate: three tea plantations from minute 35, every
    cup spent on samurai, and three castles give about 650–900 by minute 75,
    under the 1,000 needed. That also takes some 18 rank-4 samurai, eating 9
-   rice a minute.
+   rice a minute. Matches are now 30 to 60 minutes, which puts it further out
+   of reach.
+5. **Pacing.** The design aims for tier II at minute 12 to 18 and tier III at
+   minute 30 to 40. Those were set for a 45 to 75 minute match and need
+   rescaling for 30 to 60.
 
 ## Open questions (ask when the task reaches them)
 
 - Carrier model (1B proposes it before building it).
 - Roads: how they are laid and what they cost now that there is no research.
-- Match length, map sizes, game name, player trade.
+- Game name, player trade.
 
 ## Tasks
 
