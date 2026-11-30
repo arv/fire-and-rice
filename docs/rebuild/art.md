@@ -64,7 +64,20 @@ pack's `MI_Roof_01` texture on our roof shape; thatch and shingle textures are
 drawn by code on a canvas. Changing that one word changes a building's tier.
 The shrine uses the pack's ready-made shrine, which is tiled at every tier.
 
-## Painted style: one example, waiting for Erik
+## The look: Synty's own, for now
+
+**Erik's decision (2026-11-30), after seeing the painted example:** "Let's use
+Synty's default look for now... there is room for improvements later." So
+**do not restyle anything**: buildings and units keep the pack's own materials
+and the preview's plain light, as the catalogue, units and town views show
+them. We read "default look" as the pack untouched, not the lighting in Synty's
+store pictures. The tier I thatch, which he chose to keep earlier the same day,
+stays, since the pack has none.
+
+The painted example below is kept for those later improvements. It is not what
+the game should use.
+
+### Painted example
 
 Erik, 2026-11-30: Battle Realms is the inspiration for look and feel. Earlier,
 on the `japan` branch, he approved a landscape and a painted peasant hut after
@@ -73,8 +86,7 @@ ink outlines for good, and complained of floating things, wrongly held tools
 (a blade's edge faces down at rest) and oversized hammers and axes.
 
 `?view=compare` shows the woodcutter twice through the game camera: left as
-the pack comes, right restyled. **Only that one building is restyled. Do not
-restyle the rest until he has approved it.**
+the pack comes, right restyled. Only that one building was restyled.
 
 What makes the right-hand side:
 
