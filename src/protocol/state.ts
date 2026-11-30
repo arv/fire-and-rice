@@ -8,7 +8,8 @@
  * touches the DOM.
  *
  * The split mirrors the one the client already had internally: units move
- * every tick and ride a packed binary frame; buildings, stock and tech
+ * every tick and ride a delta-coded binary frame (hotCodec.ts); buildings,
+ * stock and tech
  * change slowly and ride JSON. Commands stay JSON too — they are
  * click-rate, and binary only pays on the 20 Hz frame.
  */
@@ -20,8 +21,8 @@ import {
 } from '../shared/grid.ts';
 import type {SimCommand} from '../sim/commands.ts';
 import {emptyGrid, MIRRORED_GRIDS} from '../sim/map.ts';
+import {STATE_HOT} from './hotCodec.ts';
 import type {MapSnapshot} from './messages.ts';
-import {AUX_FIELDS, AUX_STRIDE, type UnitRow} from './sabLayout.ts';
 
 /** Clock probe, kept from the lockstep protocol that this replaces — it is
  * the one frame that was never about relaying inputs. */
@@ -29,12 +30,8 @@ export const PING = 0x05;
 export const PONG = 0x06;
 
 export const STATE_INIT = 0x10;
-export const STATE_HOT = 0x11;
 export const STATE_STRUCT = 0x12;
 export const CMD_SUBMIT = 0x13;
-
-/** id (i32) + x (f32) + y (f32) + maxHp (u16) + the byte columns. */
-const UNIT_BYTES = 14 + AUX_STRIDE;
 
 /** Byte size of the map arrays in a STATE_INIT frame: the mirrored grids in
  * order, then the seat's explored grid. */
@@ -152,59 +149,6 @@ function decodeInit(data: Uint8Array): InitFrame {
   };
 }
 
-/** The 20 Hz frame: every unit this seat may see, packed. Task 1D owns the
- * wire size; today it is one fixed-width row a unit. */
-export function encodeHot(
-  tick: number,
-  units: Iterable<UnitRow>,
-): Uint8Array<ArrayBuffer> {
-  const rows: readonly UnitRow[] = Array.isArray(units) ? units : [...units];
-  const out = new Uint8Array(7 + rows.length * UNIT_BYTES);
-  const view = new DataView(out.buffer);
-  out[0] = STATE_HOT;
-  view.setUint32(1, tick, true);
-  view.setUint16(5, rows.length, true);
-  let off = 7;
-  for (const row of rows) {
-    view.setInt32(off, row.id, true);
-    view.setFloat32(off + 4, row.x, true);
-    view.setFloat32(off + 8, row.y, true);
-    view.setUint16(off + 12, row.maxHp, true);
-    let a = off + 14;
-    for (const field of AUX_FIELDS) out[a++] = row[field];
-    off += UNIT_BYTES;
-  }
-  return out;
-}
-
-export interface HotFrame {
-  kind: 'hot';
-  tick: number;
-  units: UnitRow[];
-}
-
-function decodeHot(data: Uint8Array): HotFrame | null {
-  const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-  const tick = view.getUint32(1, true);
-  const count = view.getUint16(5, true);
-  if (data.byteLength < 7 + count * UNIT_BYTES) return null;
-  const units: UnitRow[] = [];
-  let off = 7;
-  for (let i = 0; i < count; i++) {
-    const row = {
-      id: view.getInt32(off, true),
-      x: view.getFloat32(off + 4, true),
-      y: view.getFloat32(off + 8, true),
-      maxHp: view.getUint16(off + 12, true),
-    } as UnitRow;
-    let a = off + 14;
-    for (const field of AUX_FIELDS) row[field] = data[a++]!;
-    units.push(row);
-    off += UNIT_BYTES;
-  }
-  return {kind: 'hot', tick, units};
-}
-
 /** The slow frame: buildings, stock, tech, events, map deltas. */
 export function encodeStruct(
   tick: number,
@@ -304,6 +248,13 @@ export interface PongFrame {
   serverTimeMs: number;
 }
 
+/** The 20 Hz unit frame, delta-coded against the ones before it: only the
+ * receiver's HotDecoder (hotCodec.ts) can read it. */
+export interface HotFrame {
+  kind: 'hot';
+  data: Uint8Array;
+}
+
 export type StateFrame =
   | InitFrame
   | HotFrame
@@ -335,7 +286,7 @@ export function decodeState(data: Uint8Array): StateFrame | null {
         return null;
       }
     case STATE_HOT:
-      return decodeHot(data);
+      return {kind: 'hot', data};
     case STATE_STRUCT:
       return decodeStruct(data);
     case CMD_SUBMIT:

@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {DEFAULT_MAP_SIZE} from '../../src/shared/grid.ts';
+import {MAP_SIZE_BY_SEATS} from '../../src/sim/defs/mapGen.ts';
 import * as DifficultyId from '../../src/sim/ids/difficultyEnum.ts';
 import {addSeat, createRoom, matchSummary, startMatch} from './rooms.ts';
 
@@ -24,6 +25,13 @@ describe('a started room', () => {
       DifficultyId.hard,
     ]);
     expect(matchSummary(room)).toEqual({difficulty: 'hard', ai: 2});
+  });
+
+  it('sizes the map by the seats unless the host names a size', () => {
+    const room = createRoom('closed', {ai: 3, seed: 11, difficulty: 'normal'});
+    addSeat(room, 'human', null);
+    startMatch(room);
+    expect(room.world!.map.play).toBe(MAP_SIZE_BY_SEATS[4]);
   });
 
   it('reports the tier the sim plays, not the word asked for', () => {

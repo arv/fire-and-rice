@@ -201,6 +201,8 @@ export function createMatchView(init: MatchViewInit): MatchView {
         [r.left, r.bottom],
       ].map(([x, y]) => groundAt(x!, y!) ?? {x: 0, y: 0});
     },
+    // The placeholder view draws no fog.
+    fog: () => null,
     resize,
     dispose() {
       camera.dispose();

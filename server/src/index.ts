@@ -502,7 +502,7 @@ function handleLobby(ws: WebSocket, conn: Conn, msg: LobbyMsg): void {
           ai: room.seats.length - humans,
           seats: room.seats.length,
           seed: room.config.seed,
-          size: room.config.size,
+          size: room.world!.map.play,
           difficulty: played.difficulty,
           // Since this process booted — the log is the durable count.
           matchesStarted: stats.matchesStarted,

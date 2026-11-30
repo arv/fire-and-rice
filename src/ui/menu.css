@@ -1,0 +1,85 @@
+.menu {
+  height: 100%;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 32px 16px;
+  box-sizing: border-box;
+  background: #161311;
+  color: #efe6d0;
+
+  h1,
+  h2 {
+    margin: 0;
+  }
+
+  h2 {
+    font-size: 15px;
+    margin-bottom: 8px;
+  }
+
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: 10px;
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+    color: inherit;
+    background: #2e2823;
+    border: 1px solid #4a4037;
+    border-radius: 4px;
+    padding: 5px 10px;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    opacity: 0.5;
+  }
+
+  section {
+    width: min(420px, 100%);
+  }
+
+  ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  li {
+    display: flex;
+    gap: 5px;
+  }
+
+  .open {
+    flex: 1;
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+  }
+
+  small {
+    opacity: 0.65;
+  }
+
+  .icon {
+    width: 1.2em;
+    height: 1.2em;
+    vertical-align: -0.2em;
+  }
+}

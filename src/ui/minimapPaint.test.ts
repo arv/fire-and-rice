@@ -1,0 +1,170 @@
+import {describe, expect, it} from 'vitest';
+import type {BuildingSnap, MapSnapshot} from '../protocol/messages';
+import {
+  SAB_BYTES,
+  SabReader,
+  SabWriter,
+  type SlotCopy,
+  type UnitRow,
+} from '../protocol/sabLayout';
+import {previewBuilding} from '../protocol/snapshot';
+import type {ViewFog} from '../render/viewApi';
+import {tileCount, tileIdx} from '../shared/grid';
+import * as B from '../sim/ids/buildingTypeIdEnum.ts';
+import * as Node from '../sim/ids/nodeIdEnum.ts';
+import * as PathLevel from '../sim/ids/pathLevelEnum.ts';
+import * as Terrain from '../sim/ids/terrainIdEnum.ts';
+import {blankMap, playMin} from '../sim/map';
+import {
+  minimapSide,
+  paintMinimap,
+  PIXELS_PER_TILE,
+  tileAt,
+  UNKNOWN,
+  type MinimapScene,
+} from './minimapPaint';
+
+const PLAY = 64;
+const map = (): MapSnapshot => blankMap(PLAY);
+const ORIGIN = playMin(map());
+const SIZE = map().size;
+
+function slot(
+  units: {owner: number; x: number; y: number; hpPct?: number}[],
+): SlotCopy {
+  const buffer = new ArrayBuffer(SAB_BYTES);
+  const rows = units.map(
+    (u, i) =>
+      ({
+        id: i + 1,
+        maxHp: 1,
+        kind: 1,
+        action: 0,
+        order: 0,
+        profession: 0,
+        carryGood: 0,
+        carryCount: 0,
+        rank: 0,
+        ammo: 0,
+        facing: 0,
+        targetDist: 0,
+        flags: 0,
+        hpPct: 255,
+        ...u,
+      }) satisfies UnitRow,
+  );
+  new SabWriter(buffer).publish(rows, 1);
+  const reader = new SabReader(buffer);
+  reader.poll(0);
+  return reader.latest;
+}
+
+/** Fog with nothing seen, but for the tiles named. */
+function fog(explored: number[] = [], visible: number[] = []): ViewFog {
+  const grids = {
+    explored: new Uint8Array(tileCount(SIZE)),
+    visible: new Uint8Array(tileCount(SIZE)),
+  };
+  for (const i of [...explored, ...visible]) grids.explored[i] = 1;
+  for (const i of visible) grids.visible[i] = 1;
+  return {...grids, revision: 1};
+}
+
+function paint(scene: Partial<MinimapScene>): Uint8ClampedArray {
+  const full: MinimapScene = {
+    map: map(),
+    viewer: 0,
+    fog: null,
+    buildings: [],
+    units: slot([]),
+    ...scene,
+  };
+  const out = new Uint8ClampedArray(minimapSide(full.map) ** 2 * 4);
+  paintMinimap(out, full);
+  return out;
+}
+
+/** The colour at the middle of a tile given from the play square's corner. */
+function at(pixels: Uint8ClampedArray, x: number, y: number): number[] {
+  const side = PLAY * PIXELS_PER_TILE;
+  const o = (y * PIXELS_PER_TILE * side + x * PIXELS_PER_TILE) * 4;
+  return [pixels[o]!, pixels[o + 1]!, pixels[o + 2]!];
+}
+
+const tile = (x: number, y: number): number =>
+  tileIdx(ORIGIN + x, ORIGIN + y, SIZE);
+
+const rival = (x: number, y: number): BuildingSnap =>
+  previewBuilding(9, B.woodcutter, 1, ORIGIN + x, ORIGIN + y);
+
+describe('paintMinimap', () => {
+  it('shows ground, nodes and roads', () => {
+    const m = map();
+    m.terrain[tile(2, 2)] = Terrain.water;
+    m.node[tile(3, 2)] = Node.tree;
+    m.pathLevel[tile(4, 2)] = PathLevel.road;
+    const pixels = paint({map: m});
+    const colours = [1, 2, 3, 4].map(x => at(pixels, x, 2).join());
+    expect(new Set(colours).size).toBe(4);
+  });
+
+  it('tells nothing at all about ground never seen', () => {
+    const other = map();
+    other.terrain.fill(Terrain.water);
+    other.node.fill(Node.rock);
+    other.pathLevel.fill(PathLevel.road);
+    const dark = paint({
+      fog: fog(),
+      map: other,
+      buildings: [rival(5, 5)],
+      units: slot([{owner: 1, x: ORIGIN + 8.5, y: ORIGIN + 8.5}]),
+    });
+    expect(dark).toEqual(paint({fog: fog()}));
+    expect(at(dark, 5, 5)).toEqual([...UNKNOWN]);
+  });
+
+  it('dims ground that is out of sight', () => {
+    const pixels = paint({fog: fog([tile(1, 1)], [tile(2, 1)])});
+    const lit = at(paint({}), 2, 1);
+    expect(at(pixels, 2, 1)).toEqual(lit);
+    expect(at(pixels, 1, 1)[1]!).toBeLessThan(lit[1]!);
+    expect(at(pixels, 1, 1)).not.toEqual([...UNKNOWN]);
+  });
+
+  it("shows another seat's people only on ground in sight", () => {
+    const units = slot([{owner: 1, x: ORIGIN + 8.5, y: ORIGIN + 8.5}]);
+    const i = tile(8, 8);
+    expect(paint({units, fog: fog([i])})).toEqual(paint({fog: fog([i])}));
+    expect(paint({units, fog: fog([], [i])})).not.toEqual(
+      paint({fog: fog([], [i])}),
+    );
+  });
+
+  it("remembers another seat's building once any of it was seen", () => {
+    const buildings = [rival(5, 5)];
+    const seen = fog([tile(5, 5)]);
+    expect(at(paint({buildings, fog: seen}), 5, 5)).toEqual(
+      at(paint({buildings}), 5, 5),
+    );
+    expect(paint({buildings, fog: fog()})).toEqual(paint({fog: fog()}));
+  });
+
+  it('always shows its own, and leaves the dead off', () => {
+    const mine = [previewBuilding(1, B.woodcutter, 0, ORIGIN + 5, ORIGIN + 5)];
+    const units = slot([{owner: 0, x: ORIGIN + 9, y: ORIGIN + 9}]);
+    const pixels = paint({buildings: mine, units, fog: fog()});
+    expect(at(pixels, 5, 5)).not.toEqual([...UNKNOWN]);
+    expect(pixels).not.toEqual(paint({buildings: mine, fog: fog()}));
+    const dead = slot([{owner: 0, x: ORIGIN + 9, y: ORIGIN + 9, hpPct: 0}]);
+    expect(paint({units: dead})).toEqual(paint({}));
+  });
+});
+
+describe('tileAt', () => {
+  it('maps the picture onto the play square, held to its edges', () => {
+    const m = map();
+    expect(tileAt(m, 0, 0)).toEqual({x: ORIGIN, y: ORIGIN});
+    expect(tileAt(m, 0.5, 1)).toEqual({x: ORIGIN + 32, y: ORIGIN + 64});
+    expect(tileAt(m, -1, 2)).toEqual({x: ORIGIN, y: ORIGIN + 64});
+  });
+});

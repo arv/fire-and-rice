@@ -8,6 +8,7 @@ import {hashWorld} from '../sim/hash';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
+import {deserializeWorld, serializeWorld} from '../sim/save';
 import {tickWorld, type PlayerCommand} from '../sim/tick';
 import {
   MAX_REPLAY_TICKS,
@@ -271,5 +272,45 @@ describe('replay determinism', () => {
     }
 
     expect(hashWorld(replayed)).toBe(hashWorld(live));
+  });
+
+  it('reproduces a match resumed from a save', () => {
+    const live = createWorld(CONFIG);
+    for (let t = 0; t < 120; t++) tickWorld(live, []);
+    // The save the second sitting boots from, and records its log against.
+    const loadData = serializeWorld(live);
+    const resumed = deserializeWorld(loadData);
+    const log: ReplayData['commands'] = [];
+    for (let t = 0; t < 400; t++) {
+      const executed: PlayerCommand[] = playerScript(resumed.tick).map(cmd => ({
+        playerId: 0,
+        cmd,
+      }));
+      if (executed.length > 0) {
+        log.push({tick: resumed.tick, commands: executed.slice()});
+      }
+      tickWorld(resumed, executed);
+    }
+    expect(log.length).toBeGreaterThan(0);
+
+    const parsed = parseReplay(
+      serializeReplay({
+        format: REPLAY_FORMAT,
+        replayVersion: REPLAY_VERSION,
+        config: CONFIG,
+        loadData,
+        commands: log,
+        endTick: resumed.tick,
+      }),
+    )!;
+    const replayed = deserializeWorld(parsed.loadData!);
+    let cursor = 0;
+    while (replayed.tick < parsed.endTick) {
+      const entry = parsed.commands[cursor];
+      const due = entry?.tick === replayed.tick;
+      if (due) cursor++;
+      tickWorld(replayed, due ? [...entry.commands] : []);
+    }
+    expect(hashWorld(replayed)).toBe(hashWorld(resumed));
   });
 });

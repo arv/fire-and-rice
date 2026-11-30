@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 
 import {MovePredictor} from '../net/predict';
+import {HotDecoder} from '../protocol/hotCodec';
 import * as MainToWorkerKind from '../protocol/mainToWorkerKindEnum.ts';
 import type {
   BuildingSnap,
@@ -40,6 +41,8 @@ let started = false;
 /** Our own seat, and prediction for its units' movement. */
 let myPlayerId = 0;
 let predictor: MovePredictor | null = null;
+/** The unit frames are deltas: this holds what they apply to. */
+const hot = new HotDecoder();
 /** The latest server frame — where an order starts from. Indexed lazily:
  * frames arrive at 20 Hz but the index is only needed on a user command. */
 let lastUnitRows: readonly UnitRow[] = [];
@@ -73,7 +76,7 @@ function rosterUpdate(
   return {
     type: WorkerToMainKind.structural,
     tick,
-    buildings: payload.buildings,
+    buildings: {all: true, changed: payload.buildings, bars: [], removed: []},
     mapDeltas: [],
     fullMap,
     players: payload.players,
@@ -125,10 +128,12 @@ function onFrame(data: Uint8Array): void {
       onInit(frame.tick, frame.map, frame.explored, frame.json as InitPayload);
       return;
     case 'hot': {
-      lastUnitRows = frame.units;
+      const update = hot.decode(frame.data);
+      if (!update) return;
+      lastUnitRows = update.units;
       lastUnitsIndex = null;
-      predictor?.apply(frame.units, myPlayerId);
-      writer?.publish(frame.units, frame.tick);
+      predictor?.apply(update.units, myPlayerId);
+      writer?.publish(update.units, update.tick);
       return;
     }
     case 'struct': {
@@ -193,6 +198,8 @@ function connect(net: NetInfo, attempt: number): void {
   }
   const ws = new WebSocket(net.relayUrl);
   socket = ws;
+  // A new socket gets a new encoder at the far end.
+  hot.reset();
   ws.binaryType = 'arraybuffer';
 
   ws.onopen = () => {

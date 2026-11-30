@@ -11,7 +11,8 @@ import type {
   PlayerSnap,
 } from '../protocol/messages';
 import type {FrameReading} from '../render/frameMeter';
-import type {BuildingTypeId, EntityId} from '../sim/ids/types';
+import type {PlacementProblem} from '../sim/footprint';
+import type {BuildingTypeId, EntityId, UnitTypeId} from '../sim/ids/types';
 
 export const [simTick, setSimTick] = createSignal(0);
 export const [speed, setSpeed] = createSignal(1);
@@ -27,11 +28,46 @@ export const [selectedBuilding, setSelectedBuilding] =
   createSignal<BuildingSnap | null>(null);
 /** The building the player is aiming, or null. */
 export const [placing, setPlacing] = createSignal<BuildingTypeId | null>(null);
+/** Why it cannot go under the pointer; null if it can, or the pointer is off
+ * the map. */
+export const [placingProblem, setPlacingProblem] =
+  createSignal<PlacementProblem | null>(null);
+/** The types of the watching seat's finished buildings: what unlocks. */
+export const [ownedTypes, setOwnedTypes] = createSignal<
+  ReadonlySet<BuildingTypeId>
+>(new Set(), {equals: sameSet});
+
+/** What the unit card shows: how many of each type, and their health. */
+export interface UnitSummary {
+  kind: UnitTypeId;
+  count: number;
+  /** Mean health, 0..1. */
+  health01: number;
+}
+export const [unitSummary, setUnitSummary] = createSignal<UnitSummary[]>([]);
+
+/** One control group as the bar shows it. */
+export interface GroupChip {
+  digit: number;
+  /** Units in it, or 0 for a building. */
+  count: number;
+  building: BuildingTypeId | null;
+  /** It is exactly what is selected now. */
+  current: boolean;
+}
+export const [groupChips, setGroupChips] = createSignal<GroupChip[]>([]);
+
+/** The tick a typhoon announced to us arrives, or null. */
+export const [typhoonAt, setTyphoonAt] = createSignal<number | null>(null);
 /** One line of news from the shell ("Saved"), or ''. */
 export const [notice, setNotice] = createSignal('');
 export const [netStatus, setNetStatus] = createSignal<NetStatus | null>(null);
 export const [debugLines, setDebugLines] = createSignal<string[]>([]);
 export const [violations, setViolations] = createSignal<string[]>([]);
+
+function sameSet<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean {
+  return a.size === b.size && [...a].every(v => b.has(v));
+}
 
 /** Between matches the page owns nothing. */
 export function resetMatchState(): void {
@@ -44,6 +80,11 @@ export function resetMatchState(): void {
   setSelectedUnits([]);
   setSelectedBuilding(null);
   setPlacing(null);
+  setPlacingProblem(null);
+  setOwnedTypes(new Set<BuildingTypeId>());
+  setUnitSummary([]);
+  setGroupChips([]);
+  setTyphoonAt(null);
   setNotice('');
   setNetStatus(null);
   setDebugLines([]);

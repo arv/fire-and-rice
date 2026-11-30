@@ -3,11 +3,9 @@ import {DEFAULT_MAP_SIZE, tileCount} from '../shared/grid';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import {MIRRORED_GRIDS} from '../sim/map';
 import type {MapSnapshot} from './messages';
-import type {UnitRow} from './sabLayout';
 import {
   decodeState,
   encodeCmd,
-  encodeHot,
   encodeInit,
   encodePing,
   encodePong,
@@ -15,29 +13,6 @@ import {
 } from './state';
 
 const TILES = tileCount(DEFAULT_MAP_SIZE);
-
-function row(id: number, patch: Partial<UnitRow> = {}): UnitRow {
-  return {
-    id,
-    x: 1,
-    y: 2,
-    maxHp: 480,
-    kind: 7,
-    owner: 3,
-    hpPct: 200,
-    action: 1,
-    order: 4,
-    profession: 2,
-    carryGood: 27,
-    carryCount: 10,
-    rank: 4,
-    ammo: 3,
-    facing: 255,
-    targetDist: 12,
-    flags: 1,
-    ...patch,
-  };
-}
 
 function fakeMap(): MapSnapshot {
   const map: MapSnapshot = {
@@ -95,30 +70,6 @@ describe('state frames', () => {
     if (frame?.kind !== 'init') return;
     expect(frame.map.buildingAt).toEqual(map.buildingAt);
     expect(frame.map.height).toEqual(map.height);
-  });
-
-  it('round-trips the hot frame, 32-bit ids and 16-bit hit points', () => {
-    const units: UnitRow[] = [
-      row(1, {x: 12.5, y: 0.25}),
-      row(100_000, {x: 63.75, y: 31.5, maxHp: 65535, owner: 0, flags: 0}),
-    ];
-    const frame = decodeState(encodeHot(7, units));
-    expect(frame?.kind).toBe('hot');
-    if (frame?.kind !== 'hot') return;
-    expect(frame.tick).toBe(7);
-    expect(frame.units).toEqual(units);
-  });
-
-  it('drops a hot frame shorter than the rows it claims', () => {
-    const whole = encodeHot(7, [row(1), row(2)]);
-    expect(decodeState(whole.subarray(0, whole.length - 3))).toBeNull();
-  });
-
-  it('round-trips an empty hot frame', () => {
-    const frame = decodeState(encodeHot(0, []));
-    expect(frame?.kind).toBe('hot');
-    if (frame?.kind !== 'hot') return;
-    expect(frame.units).toEqual([]);
   });
 
   it('round-trips struct and cmd frames', () => {

@@ -198,7 +198,8 @@ export function createRoom(
     closedTick: -1,
     queued: [],
     lastVisionTick: -1,
-    tileChangedTick: new Uint32Array(tileCount(config.size)).fill(1),
+    // Sized by startMatch, once there is a world to size it by.
+    tileChangedTick: new Uint32Array(0),
     pumpMsAvg: 0,
     pumpMsPeak: 0,
   };
@@ -298,10 +299,8 @@ export function startMatch(room: Room): void {
   for (let i = 0; i < aiFill; i++) addSeat(room, 'ai', null);
   const config = matchWorldConfig(room);
   room.world = createWorld(config);
-  // Re-sized to the world actually built: the array was allocated when the
-  // room was created, and the host may have changed the lobby's map size
-  // since — a stale, smaller array would silently drop the change stamps
-  // for every high-index tile.
+  // Sized to the world actually built: a smaller array would silently drop
+  // the change stamps for every high-index tile.
   room.tileChangedTick = new Uint32Array(tileCount(room.world.map.size)).fill(
     1,
   );
