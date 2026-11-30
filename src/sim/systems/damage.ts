@@ -2,7 +2,6 @@
 import {
   ALERT_GAP_TICKS,
   MUSKET_VS_BUILDING,
-  RANK_BONUS,
   SPEAR_WALL_ARMOUR,
 } from '../defs/combat.ts';
 import {unitDef} from '../defs/units.ts';
@@ -20,6 +19,7 @@ import {
   type World,
 } from '../world.ts';
 import {isBraced} from './combatRules.ts';
+import {atRank} from './ranks.ts';
 import {defineSlice, getSlice} from './system.ts';
 
 /** When each seat was last told it was under attack. */
@@ -39,7 +39,7 @@ function alert(world: World, owner: Owner, x: number, y: number): void {
 
 /** What a unit's attack is multiplied by for its rank. */
 export function veterancy(unit: Unit): number {
-  return 1 + RANK_BONUS * unit.rank;
+  return atRank(1, unit.rank);
 }
 
 /** Hurt a unit. True if that killed it. A spear wall takes less. */
