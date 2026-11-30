@@ -103,6 +103,14 @@ function busyWorld(): World {
   const kiln = place(BuildingTypeId.charcoalKiln, 1, -4);
   kiln.inputs = {[GoodId.log]: 2};
   hand(kiln);
+  // A smith part way through a meal.
+  const smithy = place(BuildingTypeId.smithy, -6, 5);
+  smithy.inputs = {
+    [GoodId.pigIron]: 2,
+    [GoodId.charcoal]: 2,
+    [GoodId.fish]: 2,
+  };
+  hand(smithy);
   // A site being levelled by its builder, and two builders to spare: one
   // takes the other site, one waits.
   const uneven = place(BuildingTypeId.market, 5, 3, false);
