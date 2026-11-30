@@ -147,6 +147,7 @@ function busyWorld(): World {
         unitIds: [veteran],
         x: start.x - 12,
         y: start.y + 12,
+        queue: false,
       },
     },
     {
