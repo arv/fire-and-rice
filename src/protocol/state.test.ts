@@ -19,6 +19,7 @@ function fakeMap(): MapSnapshot {
     size: DEFAULT_MAP_SIZE,
     play: DEFAULT_MAP_SIZE,
     terrain: new Uint8Array(TILES),
+    sea: new Uint8Array(TILES),
     node: new Uint8Array(TILES),
     blocked: new Uint8Array(TILES),
     pathLevel: new Uint8Array(TILES),
@@ -27,6 +28,7 @@ function fakeMap(): MapSnapshot {
   };
   for (let i = 0; i < TILES; i++) {
     map.terrain[i] = i % 7;
+    map.sea[i] = (i >> 1) % 2;
     map.node[i] = i % 5;
     map.blocked[i] = i % 2;
     map.pathLevel[i] = i % 3;

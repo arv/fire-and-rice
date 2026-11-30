@@ -37,9 +37,13 @@ export const MAP_SHAPE = record({
   play: int(1),
   /** TerrainId per tile. */
   terrain: u8Array(),
+  /** 1 = salt water, where harbours may stand; 0 for rivers, lakes and
+   * land. Meaningless where the terrain is not water. */
+  sea: u8Array(),
   /** NodeId per tile: what stands there. */
   node: u8Array(),
-  /** What is left in the node (loads, or 1 for a tree). */
+  /** What is left in the node (loads, or 1 for a tree); how far a sapling
+   * has grown, in GROWTH_STEPS. */
   nodeAmt: u8Array(),
   /** 1 = not walkable. Derived from the three above and buildingAt, and
    * kept up to date tile by tile (recomputeTileBlocked). */
@@ -60,6 +64,7 @@ export const MAP_TYPE: Type<GameMap> = refine(MAP_SHAPE, map => {
   const tiles = tileCount(map.size);
   const grids = [
     map.terrain,
+    map.sea,
     map.node,
     map.nodeAmt,
     map.blocked,
@@ -81,6 +86,7 @@ export const MAP_TYPE: Type<GameMap> = refine(MAP_SHAPE, map => {
  */
 export const MIRRORED_GRIDS = [
   'terrain',
+  'sea',
   'node',
   'blocked',
   'pathLevel',
@@ -104,10 +110,9 @@ export function emptyGrid(
  * all that placement rules and pathfinding need. */
 export type MapView = Pick<GameMap, 'size' | 'play' | MirroredGrid>;
 
-/** Whether water at this tile is sea, where a harbour may stand.
- * PLACEHOLDER until task 1A tells the sea from a lake: any water. */
+/** Whether water at this tile is sea, where a harbour may stand. */
 export function isCoast(map: MapView, idx: number): boolean {
-  return map.terrain[idx] === Terrain.water;
+  return map.terrain[idx] === Terrain.water && map.sea[idx] === 1;
 }
 
 export interface PlayArea {
@@ -159,6 +164,7 @@ export function blankMap(play: number): GameMap {
     size,
     play,
     terrain: new Uint8Array(tiles),
+    sea: new Uint8Array(tiles),
     node: new Uint8Array(tiles),
     nodeAmt: new Uint8Array(tiles),
     blocked: new Uint8Array(tiles),
