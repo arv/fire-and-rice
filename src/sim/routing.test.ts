@@ -1,10 +1,18 @@
 import {describe, expect, it} from 'vitest';
 import {tileIdx} from '../shared/grid.ts';
+import {Rng} from '../shared/rng.ts';
 import * as PathLevel from './ids/pathLevelEnum.ts';
 import * as Terrain from './ids/terrainIdEnum.ts';
 import {playMin} from './map.ts';
 import {findPath} from './path.ts';
-import {fieldTo, routeTo, travelCost, UNREACHABLE} from './routing.ts';
+import {
+  buildField,
+  costsOf,
+  fieldTo,
+  routeTo,
+  travelCost,
+  UNREACHABLE,
+} from './routing.ts';
 import {bareWorld} from './testUtils.ts';
 import {tileChanged, type World} from './world.ts';
 
@@ -80,5 +88,51 @@ describe('travel-time fields', () => {
     const kept = fieldTo(world, target).slice();
     world.cache.clear();
     expect(fieldTo(world, target)).toEqual(kept);
+  });
+
+  it('stay exactly right as they are repaired, whatever changes', () => {
+    // The rule derived() lives by: a field patched in place must equal one
+    // built from nothing, or a loaded world would walk differently.
+    const world = bareWorld(1, 64, 3);
+    const {map} = world;
+    const m = playMin(map);
+    const rng = new Rng(99);
+    const tile = (): number =>
+      tileIdx(m + rng.int(40), m + rng.int(40), map.size);
+    const change = (i: number): void => {
+      const roll = rng.next();
+      if (roll < 0.4) map.terrain[i] = Terrain.water;
+      else if (roll < 0.7) map.terrain[i] = Terrain.flat;
+      else if (roll < 0.8) map.terrain[i] = Terrain.mountain;
+      else {
+        map.pathLevel[i] =
+          map.pathLevel[i] === PathLevel.road ? PathLevel.none : PathLevel.road;
+      }
+      tileChanged(world, i);
+    };
+    for (let n = 0; n < 300; n++) change(tile());
+    const targets: number[] = [];
+    while (targets.length < 12) {
+      const i = tile();
+      if (!map.blocked[i]) targets.push(i);
+    }
+    for (const t of targets) fieldTo(world, t);
+    for (let round = 0; round < 600; round++) {
+      // Mostly one tile at a time, as in play; sometimes a handful.
+      const many = rng.next() < 0.1 ? 2 + rng.int(8) : 1;
+      const picked = [tile()];
+      while (picked.length < many) picked.push(picked.at(-1)! + 1);
+      for (const i of picked) change(i);
+      const target = targets[round % targets.length]!;
+      const check = [target, targets[(round + 5) % targets.length]!];
+      const kept = check.map(t => fieldTo(world, t).slice());
+      const {ortho, diag} = costsOf(map);
+      check.forEach((t, k) => {
+        const fresh = buildField(map.size, ortho, diag, t);
+        // Compared by hand: the matcher's own deep compare takes seconds.
+        const wrong = fresh.findIndex((cost, i) => cost !== kept[k]![i]);
+        expect(wrong, `round ${round}, target ${t}, tile ${wrong}`).toBe(-1);
+      });
+    }
   });
 });

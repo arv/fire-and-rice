@@ -6,11 +6,17 @@
 import {inBounds, tileIdx} from '../../shared/grid.ts';
 import type {RecipeDef} from '../defs/buildings.ts';
 import {addGoods, goodEntries, NO_GOOD, totalGoods} from '../defs/goods.ts';
-import {GATHER_TRIES, MIN_GATHER_WORK_TICKS} from '../defs/production.ts';
+import {
+  GATHER_RETRY_TICKS,
+  GATHER_TRIES,
+  MIN_GATHER_WORK_TICKS,
+} from '../defs/production.ts';
 import {footprintDistance, footprintOf} from '../footprint.ts';
+import * as Status from '../ids/buildingStatusEnum.ts';
 import type {GoodId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import {findPathToAdjacent} from '../path.ts';
+import {connected} from '../routing.ts';
 import {dict, int, oneOf, record, type Infer} from '../schema.ts';
 import type {Building, Unit, World} from '../world.ts';
 import {produce} from './logisticsLedger.ts';
@@ -41,6 +47,22 @@ export const tripsSlice = defineSlice(
   () => new Map<number, Trip>(),
 );
 
+/** Whether a walker from `from` can get to any tile beside a node. Asked
+ * before searching for the way: a search for a node walled in by others
+ * would cover the whole map to find nothing. */
+function canGetBeside(world: World, from: number, node: number): boolean {
+  const {size} = world.map;
+  const x = node % size;
+  const y = (node / size) | 0;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (!inBounds(x + dx, y + dy, size)) continue;
+      if (connected(world, from, tileIdx(x + dx, y + dy, size))) return true;
+    }
+  }
+  return false;
+}
+
 /** The nodes of a kind within a building's reach that nobody is working,
  * nearest first. */
 function nodesInReach(
@@ -51,6 +73,7 @@ function nodesInReach(
 ): number[] {
   const {map} = world;
   const f = footprintOf(b);
+  const door = doorIdx(world, b);
   const taken = new Set<number>();
   for (const trip of getSlice(world, tripsSlice).values()) taken.add(trip.node);
   const found: {idx: number; near: number}[] = [];
@@ -63,6 +86,7 @@ function nodesInReach(
       if (radius > 0 && (map.buildingAt[idx] !== -1 || taken.has(idx))) {
         continue;
       }
+      if (radius > 0 && !canGetBeside(world, door, idx)) continue;
       const dx = x - (f.x + (f.side - 1) / 2);
       const dy = y - (f.y + (f.side - 1) / 2);
       if (footprintDistance(f, x, y) <= radius) {
@@ -114,6 +138,13 @@ function setOut(
   for (const [, n] of goodEntries(recipe.outputs)) brings += n;
   if (totalGoods(b.outputs) + brings > cap) return 'outputFull';
   const {node, radius} = recipe.gather!;
+  // Having found nothing, look again only now and then: buildings take turns.
+  if (
+    b.status === Status.noResource &&
+    (world.tick + b.id) % GATHER_RETRY_TICKS !== 0
+  ) {
+    return 'noResource';
+  }
   const nodes = nodesInReach(world, b, node, radius);
   for (const idx of nodes.slice(0, GATHER_TRIES)) {
     // A node under the walls is worked from inside.

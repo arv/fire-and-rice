@@ -11,3 +11,6 @@ export const MIN_GATHER_WORK_TICKS = seconds(8);
 
 /** How many of the nearest nodes a gatherer tries to find a way to. */
 export const GATHER_TRIES = 6;
+
+/** A gatherer that found nothing looks again this often. */
+export const GATHER_RETRY_TICKS = seconds(2);
