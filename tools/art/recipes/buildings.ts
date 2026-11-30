@@ -78,11 +78,11 @@ const woodcutter: BuildingRecipe = {
     }),
     ...logStack(-1.8, 1.15, 1.9, 4, 0.3),
     block('drum', 'wood', [1.15, 0, 0.9], [0.6, 0.5, 0.6]),
+    // Bitten into the top of the block, edge down.
     {
       piece: 'SM_Gen_Wep_Axe_01',
-      at: [1.15, 0.85, 0.9],
-      turn: 90,
-      tilt: [150, 0],
+      at: [1.47, 1.11, 0.9],
+      tilt: [0, 135],
       scale: 1.3,
     },
     ...logStack(1.25, -1.7, 1.5, 2, 0.34, -90),
@@ -132,11 +132,11 @@ const quarry: BuildingRecipe = {
     post(-0.35, 0.6, 1.7, 0, 0.35),
     post(-0.35, 1.75, 1.7, 0, 0.35),
     {roof: 'thatch', at: [-1.05, 1.55, 1.18], size: [1.9, 1.7, 0.7]},
+    // Left with one point struck into a cut block.
     {
       piece: 'SM_Gen_Wep_Pickaxe_01',
-      at: [0.1, 0.75, 0.5],
-      turn: 20,
-      tilt: [0, -35],
+      at: [1.03, 1.07, 1.36],
+      tilt: [0, 225],
       scale: 1.4,
     },
     {
@@ -217,9 +217,15 @@ const fishery: BuildingRecipe = {
     post(0.55, -0.2, 1.8, 0, 0.3),
     post(1.97, -0.2, 1.8, 0, 0.3),
     block('box', 'wood', [1.26, 1.7, -0.2], [1.65, 0.12, 0.12]),
-    piece('SM_Prop_Food_Fish_01', [0.9, 0.35, -0.2], 0, 1.1),
-    piece('SM_Prop_Food_Fish_01', [1.3, 0.35, -0.2], 25, 1.1),
-    piece('SM_Prop_Food_Fish_01', [1.7, 0.35, -0.2], -20, 1.1),
+    // Split fish, hung by their tails: tipped up on end, so the tail's
+    // tip reaches into the beam.
+    ...[0.83, 1.12, 1.41, 1.7].map((x, i) => ({
+      piece: 'SM_Prop_Food_Fish_02',
+      at: [x, 1.2, -0.2] as const,
+      turn: i % 2 ? 192 : 170,
+      tilt: [-90, 0] as const,
+      scale: 1.4,
+    })),
     piece('SM_Prop_Basket_02', [0.5, 0, 0.15], 0, 1.2),
     piece('SM_Prop_Barrel_02', [1.6, 0, -1.4], 0, 0.8),
   ],
@@ -228,8 +234,10 @@ const fishery: BuildingRecipe = {
 /** A stall: a counter under a sloping cloth on two poles. */
 function stall(x: number, z: number, cloth: 'vermilion' | 'cloth'): Part[] {
   return [
-    piece('SM_Prop_Market_Stand_01', [x, 0, z]),
-    piece('SM_Prop_Market_Stand_01_Insert_01', [x, 0.55, z]),
+    // The counter's pivot is at one corner, and the produce is modelled
+    // where it lies on it, so both go in the same place.
+    piece('SM_Prop_Market_Stand_01', [x - 1.25, 0.07, z - 0.4]),
+    piece('SM_Prop_Market_Stand_01_Insert_01', [x - 1.25, 0.07, z - 0.4]),
     post(x - 1.2, z - 0.55, 2.2, 0, 0.25),
     post(x + 1.2, z - 0.55, 2.2, 0, 0.25),
     post(x - 1.2, z + 0.6, 1.8, 0, 0.25),

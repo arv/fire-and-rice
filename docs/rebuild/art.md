@@ -154,6 +154,12 @@ order and offsets), so **one animation bake serves all three**.
 
 In all: 50 pieces, 5.4 MB of GLB and eight textures, 13.2 MB as PNG.
 
+**Pivots.** Pack pieces do not share one: the market counter's is at a corner,
+its produce is modelled already at counter height on that same pivot, and
+`SM_Prop_Food_Fish_01` is a skewer that stands in the ground
+(`SM_Prop_Food_Fish_02`, the split fish, is the one to hang). Check a new
+piece in `?view=pieces` before placing it.
+
 ## Missing from the pack
 
 | Missing | What stands in |
@@ -232,7 +238,7 @@ merged by material.
 | Charcoal kiln | 2,278 | 17 | 6 |
 | Quarry | 5,524 | 18 | 5 |
 | Rice paddy | 1,990 | 83 | 6 |
-| Fishery | 3,836 | 35 | 9 |
+| Fishery | 3,322 | 36 | 9 |
 | Market | 20,616 | 52 | 8 |
 | Shrine | 6,422 | 9 | 5 |
 | Watchtower | 3,300 | 25 | 5 |

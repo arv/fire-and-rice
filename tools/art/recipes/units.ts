@@ -129,7 +129,8 @@ export const WORKER_RECIPES: readonly UnitRecipe[] = [
   ]),
   worker('fisher', 'Fisher', WORK, [
     hat('SM_Prop_Hat_01', 'wood', 0.135),
-    held('SM_Prop_Food_Fish_01', [0, 90, 0], 0.75, [0, -0.85, 0.08]),
+    // A split fish held by the tail.
+    held('SM_Prop_Food_Fish_02', [-90, 0, 180], 1.1, [0, -0.38, 0.09]),
     {
       piece: 'SM_Prop_Basket_01',
       on: 'pelvis',
