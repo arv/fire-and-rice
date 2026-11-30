@@ -60,8 +60,10 @@ import {
 import {consumerRank} from './logisticsPriorities.ts';
 import {tileOf, walkRoute} from './movement.ts';
 import {peopleNeeds} from './peopleNeeds.ts';
+import {awaitedGoods} from './smithing.ts';
 import {isVacant, postOf} from './staffing.ts';
 import {defineSlice, getSlice} from './system.ts';
+import {traineesSlice} from './trainees.ts';
 
 /** By building: the tick its door stack stopped being empty. */
 export const stackSinceSlice = defineSlice(
@@ -257,10 +259,15 @@ function hasSpareBuilder(world: World, owner: Owner): boolean {
   return false;
 }
 
-function enlistingOf(world: World, owner: Owner): number {
+/** Carriers on their way to stop being carriers: to a post, or to be
+ * armed. */
+function leavingOf(world: World, owner: Owner): number {
   let n = 0;
   for (const [id, j] of getSlice(world, jobsSlice)) {
     if (j.kind === ENLIST && world.units.get(id)?.owner === owner) n++;
+  }
+  for (const id of getSlice(world, traineesSlice).keys()) {
+    if (world.units.get(id)?.owner === owner) n++;
   }
   return n;
 }
@@ -453,7 +460,9 @@ export function matchSeat(world: World, owner: Owner): void {
     }
   }
 
-  // Goods nobody asked for, off the doorsteps.
+  // Goods nobody asked for, off the doorsteps. What a post or a soldier's
+  // order is waiting to find in a store goes as urgently as a post is filled.
+  const awaited = awaitedGoods(world, owner);
   const since = getSlice(world, stackSinceSlice);
   for (const b of owned) {
     if (isStore(b) || totalGoods(b.outputs) === 0) continue;
@@ -463,12 +472,15 @@ export function matchSeat(world: World, owner: Owner): void {
     for (const [good] of goodEntries(b.outputs)) {
       const source = sources.get(good)?.find(s => s.at === b);
       if (!source) continue;
-      if (!clearable(world, b, good, since.get(b.id) ?? world.tick)) continue;
+      const rush = awaited.has(good);
+      if (!rush && !clearable(world, b, good, since.get(b.id) ?? world.tick)) {
+        continue;
+      }
       const store = nearestStore(world, stores, doorIdx(world, b), good);
       if (!store || !accepts(store, good)) continue;
       moves.push({
-        cls: full ? TOP_UP : CLEAR,
-        rank: RANK_CLEAR,
+        cls: rush ? URGENT : full ? TOP_UP : CLEAR,
+        rank: rush ? RANK_WORKER : RANK_CLEAR,
         cost: walk(b, store),
         to: store,
         good,
@@ -482,7 +494,7 @@ export function matchSeat(world: World, owner: Owner): void {
   moves.sort(byOrder);
 
   // Those already on their way to a post are as good as gone.
-  let carriers = carriersOf(world, owner) - enlistingOf(world, owner);
+  let carriers = carriersOf(world, owner) - leavingOf(world, owner);
   for (const move of moves) {
     if (free.length === 0) return;
     while (free.length > 0 && room(move.limits)) {

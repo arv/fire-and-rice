@@ -11,6 +11,7 @@ import {isWinter} from '../defs/seasons.ts';
 import {footprintCentre, footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
+import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as Event from '../ids/eventKindEnum.ts';
 import type {BuildingStatus, GoodId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
@@ -22,6 +23,7 @@ import {consume, produce} from './logisticsLedger.ts';
 import {doorIdx, reachableFromStore, storesOf} from './logisticsPlaces.ts';
 import {isWalking, tileOf, walkRoute} from './movement.ts';
 import {gather, tripsSlice} from './productionGather.ts';
+import {nextToForge} from './smithing.ts';
 import {leaveTrade, postOf, workerOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
 
@@ -128,6 +130,16 @@ function convert(
   return WORKING;
 }
 
+/** A smithy works whichever recipe is wanted most (smithing.ts), and rests
+ * when nothing is. */
+function forge(world: World, b: Building, worker: Unit): Work {
+  const i = b.progress > 0 ? b.recipe : nextToForge(world, b);
+  const recipe = buildingDef(b.type).recipes[i];
+  if (recipe) return convert(world, b, worker, recipe, i);
+  if (atPost(world, b, worker)) worker.action = Action.idle;
+  return standing(Status.ok);
+}
+
 function work(world: World, b: Building, pass: Pass): Work | null {
   if (b.paused) {
     const idle = workerOf(world, b);
@@ -138,7 +150,8 @@ function work(world: World, b: Building, pass: Pass): Work | null {
   const worker = workerOf(world, b);
   if (!worker) return vacancy(world, b, pass);
   const def = buildingDef(b.type);
-  // The first recipe it can work. (A smithy's choice is task 2B's.)
+  if (b.type === BuildingTypeId.smithy) return forge(world, b, worker);
+  // The first recipe it can work.
   let blocked: Work | null = null;
   for (let i = 0; i < def.recipes.length; i++) {
     const recipe = def.recipes[i]!;
