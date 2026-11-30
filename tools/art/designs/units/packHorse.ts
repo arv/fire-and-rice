@@ -211,7 +211,8 @@ function round(
 ): THREE.Vector3[] {
   bale.updateMatrixWorld(true);
   const middle = new THREE.Vector3(bale.position.x, bale.position.y, z);
-  const steps = Math.ceil(Math.abs(to - from) / 12);
+  // At least one step, so that a single point can be asked for too.
+  const steps = Math.max(1, Math.ceil(Math.abs(to - from) / 12));
   return Array.from({length: steps + 1}, (_, i) => {
     const a = ((from + ((to - from) * i) / steps) * Math.PI) / 180;
     const out = new THREE.Vector3(Math.cos(a), Math.sin(a), 0);
