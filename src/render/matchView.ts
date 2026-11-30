@@ -1,64 +1,123 @@
 /**
- * The world view in placeholder shapes (viewApi.ts is the contract). No fog
- * is drawn yet. Task 1C owns this directory.
+ * The world view (viewApi.ts is the contract), in stand-in shapes. This file
+ * puts the layers together and answers what is under the pointer.
  */
 import * as THREE from 'three';
-import {tileIdx, inBounds} from '../shared/grid.ts';
+import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
-import {doorTile} from '../sim/footprint.ts';
-import {BuildingShapes} from './buildingShapes.ts';
+import {doorTile, footprintOf} from '../sim/footprint.ts';
+import type {EntityId} from '../sim/ids/types.ts';
+import {Buildings} from './buildings.ts';
 import {Camera} from './camera.ts';
+import {OverlayLayer} from './debugOverlay.ts';
+import {Fog} from './fog.ts';
 import {batteryFramePacer} from './framePacer.ts';
 import {FramesInFlight} from './framesInFlight.ts';
+import {box, merge} from './geometry.ts';
+import {GoodsLayer} from './goodsLayer.ts';
 import {Ground} from './ground.ts';
+import {heightAt, rayGround} from './heights.ts';
+import {Markers} from './markers.ts';
+import {Nodes} from './nodes.ts';
 import {GHOST_BAD, GHOST_OK, SELECTION, SKY} from './palette.ts';
-import {UnitShapes} from './unitShapes.ts';
+import {People} from './people.ts';
 import type {Ghost, MatchView, MatchViewInit} from './viewApi.ts';
 
 /** How near, in screen pixels, a click must be to take a unit. */
-const PICK_RADIUS = 16;
-/** Picking aims at a unit's middle, not its feet. */
-const UNIT_MIDDLE = 0.35;
+const PICK_RADIUS = 14;
+/** How often the fog is worked out again. */
+const FOG_MS = 200;
+const SHADOW_MAP = 2048;
 
-export function createMatchView(init: MatchViewInit): MatchView {
-  const {canvas, world, units} = init;
+/** Not part of the contract: for the test scene. */
+export interface ViewStats {
+  drawCalls: number;
+  triangles: number;
+  /** People drawn in the last frame. */
+  people: number;
+  distance: number;
+}
+
+export interface WorldView extends MatchView {
+  stats(): ViewStats;
+  /** Set the camera's distance, within its limits. */
+  setDistance(distance: number): void;
+}
+
+/** Badge size in CSS pixels: a little smaller from far off. */
+function badgePixels(distance: number): number {
+  return Math.max(30, Math.min(40, 42 - distance * 0.2));
+}
+
+function outline(colour: number): THREE.Mesh {
+  const mesh = new THREE.Mesh(
+    merge([
+      box(0xffffff, 1.04, 0.04, 0.05, 0, 0, -0.5),
+      box(0xffffff, 1.04, 0.04, 0.05, 0, 0, 0.5),
+      box(0xffffff, 0.05, 0.04, 1, -0.5, 0, 0),
+      box(0xffffff, 0.05, 0.04, 1, 0.5, 0, 0),
+    ]),
+    new THREE.MeshBasicMaterial({color: colour}),
+  );
+  mesh.visible = false;
+  return mesh;
+}
+
+export function createMatchView(init: MatchViewInit): WorldView {
+  const {canvas, world, units, viewer} = init;
   const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SKY);
-  const sun = new THREE.DirectionalLight(0xfff2d8, 1.6);
-  sun.position.set(30, 60, 20);
-  scene.add(new THREE.HemisphereLight(0xdfefff, 0x4a4030, 1.5), sun);
+  const sun = new THREE.DirectionalLight(0xfff0d2, 1.9);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
+  sun.shadow.bias = -0.0005;
+  sun.shadow.normalBias = 0.03;
+  scene.add(
+    new THREE.HemisphereLight(0xdfefff, 0x5c5038, 1.5),
+    sun,
+    sun.target,
+  );
 
   const camera = new Camera(canvas, world.map);
-  const ground = new Ground(world.map);
-  const buildings = new BuildingShapes();
-  const people = new UnitShapes();
+  const fog = new Fog(world.map.size, viewer, init.explored);
+  const ground = new Ground(world.map, fog);
+  const nodes = new Nodes(world.map, fog);
+  const buildings = new Buildings(world.map, fog, viewer);
+  const goods = new GoodsLayer(fog);
+  const people = new People(world.map, fog, viewer);
+  const markers = new Markers();
+  const overlay = new OverlayLayer(world.map);
   buildings.update(world.buildings);
 
-  const outline = (colour: number): THREE.LineSegments => {
-    const lines = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 0.05, 1)),
-      new THREE.LineBasicMaterial({color: colour}),
-    );
-    lines.visible = false;
-    return lines;
-  };
   const selectedBox = outline(SELECTION);
   const ghostBox = new THREE.Mesh(
     new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshLambertMaterial({transparent: true, opacity: 0.45}),
+    new THREE.MeshLambertMaterial({
+      transparent: true,
+      opacity: 0.45,
+      depthWrite: false,
+    }),
   );
+  const ghostBase = outline(GHOST_OK);
   const ghostDoor = outline(GHOST_OK);
   ghostBox.visible = false;
-  let selectedId = -1;
+  let selectedId: EntityId = -1;
 
   scene.add(
     ground.group,
+    nodes.group,
     buildings.group,
+    goods.group,
     people.group,
+    overlay.group,
+    markers.mesh,
     selectedBox,
     ghostBox,
+    ghostBase,
     ghostDoor,
   );
 
@@ -67,29 +126,17 @@ export function createMatchView(init: MatchViewInit): MatchView {
   );
   const pacer = batteryFramePacer();
   let last = performance.now();
+  let fogAt = -Infinity;
 
   const resize = (): void => {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    markers.resize(canvas.clientWidth, canvas.clientHeight);
     camera.resize();
   };
   resize();
 
-  const showSelectedBuilding = (): void => {
-    const b = world.buildings.get(selectedId);
-    selectedBox.visible = b !== undefined;
-    if (!b) return;
-    const side = buildingDef(b.type).size;
-    selectedBox.scale.set(side + 0.1, 1, side + 0.1);
-    selectedBox.position.set(b.x + side / 2, 0.05, b.y + side / 2);
-  };
-
   const ray = new THREE.Raycaster();
-  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  const hit = new THREE.Vector3();
-  const groundAt = (
-    clientX: number,
-    clientY: number,
-  ): {x: number; y: number} | null => {
+  const aim = (clientX: number, clientY: number): THREE.Ray => {
     const rect = canvas.getBoundingClientRect();
     ray.setFromCamera(
       new THREE.Vector2(
@@ -98,24 +145,76 @@ export function createMatchView(init: MatchViewInit): MatchView {
       ),
       camera.three,
     );
-    return ray.ray.intersectPlane(plane, hit) ? {x: hit.x, y: hit.z} : null;
+    return ray.ray;
+  };
+  const groundAt = (
+    clientX: number,
+    clientY: number,
+  ): {x: number; y: number} | null => {
+    const {origin, direction} = aim(clientX, clientY);
+    return rayGround(world.map, origin, direction, ground.range);
+  };
+  /** Where the pointer meets the level plane, for corners off the map. */
+  const planeAt = (
+    clientX: number,
+    clientY: number,
+  ): {x: number; y: number} => {
+    const hit = aim(clientX, clientY).intersectPlane(
+      new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+      new THREE.Vector3(),
+    );
+    return hit ? {x: hit.x, y: hit.z} : {x: 0, y: 0};
   };
 
   const projected = new THREE.Vector3();
-  const toScreen = (x: number, y: number): {x: number; y: number} => {
-    const rect = canvas.getBoundingClientRect();
-    projected.set(x, UNIT_MIDDLE, y).project(camera.three);
+  const toScreen = (
+    rect: DOMRect,
+    u: {x: number; y: number; z: number},
+  ): {x: number; y: number} => {
+    projected.set(u.x, u.y, u.z).project(camera.three);
     return {
       x: rect.left + ((projected.x + 1) / 2) * rect.width,
       y: rect.top + ((1 - projected.y) / 2) * rect.height,
     };
   };
 
+  const showSelectedBuilding = (): void => {
+    const b = world.buildings.get(selectedId);
+    selectedBox.visible = b !== undefined;
+    if (!b) return;
+    const side = buildingDef(b.type).size;
+    selectedBox.scale.set(side + 0.08, 1, side + 0.08);
+    const x = b.x + side / 2;
+    const z = b.y + side / 2;
+    selectedBox.position.set(x, heightAt(world.map, x, z) + 0.05, z);
+  };
+
+  /** The sun's shadow covers the ground in view and no more. */
+  const aimSun = (): void => {
+    const reach = Math.min(world.map.size * 0.6, camera.distance * 0.75 + 4);
+    const {x, z} = camera.target;
+    sun.target.position.set(x, 0, z);
+    sun.position.set(x - reach * 0.8, reach * 1.5, z + reach * 0.55);
+    const s = sun.shadow.camera;
+    if (s.right !== reach) {
+      s.left = s.bottom = -reach;
+      s.right = s.top = reach;
+      s.near = 1;
+      s.far = reach * 4;
+      s.updateProjectionMatrix();
+    }
+  };
+
+  const frustum = new THREE.Frustum();
+  const viewProjection = new THREE.Matrix4();
+
   return {
-    update(changes) {
-      if (changes.allTiles) ground.refresh(null);
-      else ground.refresh(changes.tiles);
-      if (changes.buildings) {
+    update(changes, msg) {
+      if (msg?.explored) fog.remember(msg.explored);
+      const tiles = changes.allTiles ? null : changes.tiles;
+      ground.refresh(tiles);
+      nodes.refresh(tiles);
+      if (changes.buildings || tiles === null || tiles.length > 0) {
         buildings.update(world.buildings);
         showSelectedBuilding();
       }
@@ -124,14 +223,36 @@ export function createMatchView(init: MatchViewInit): MatchView {
       if (!frames.ready() || !pacer.due(nowMs)) return false;
       camera.step(Math.min(0.1, Math.max(0, (nowMs - last) / 1000)));
       last = nowMs;
-      people.update(units, nowMs);
+      camera.three.updateMatrixWorld();
+      viewProjection.multiplyMatrices(
+        camera.three.projectionMatrix,
+        camera.three.matrixWorldInverse,
+      );
+      frustum.setFromProjectionMatrix(viewProjection);
+      aimSun();
+
+      if (nowMs - fogAt >= FOG_MS) {
+        units.poll(nowMs);
+        fog.update(units.latest, world.buildings.values());
+        if (fog.on) fogAt = nowMs;
+      }
+      goods.begin();
+      markers.begin(badgePixels(camera.distance), nowMs);
+      people.frame(units, nowMs, frustum, goods);
+      buildings.frame(nowMs, goods, markers);
+      goods.end();
+      markers.end();
       renderer.render(scene, camera.three);
       frames.drawn();
       return true;
     },
     pick(clientX, clientY) {
-      const at = groundAt(clientX, clientY);
-      if (!at) return null;
+      const rect = canvas.getBoundingClientRect();
+      const hitBuilding = buildings.hit(aim(clientX, clientY));
+      let at = groundAt(clientX, clientY);
+      // A tall building's walls cover ground behind it.
+      if (!at && hitBuilding.id < 0) return null;
+      at ??= planeAt(clientX, clientY);
       const tileX = Math.floor(at.x);
       const tileY = Math.floor(at.y);
       const {map} = world;
@@ -139,7 +260,7 @@ export function createMatchView(init: MatchViewInit): MatchView {
       let unitId = -1;
       let best = PICK_RADIUS;
       for (const u of people.drawn) {
-        const s = toScreen(u.x, u.y);
+        const s = toScreen(rect, u);
         const d = Math.hypot(s.x - clientX, s.y - clientY);
         if (d < best) {
           best = d;
@@ -152,13 +273,17 @@ export function createMatchView(init: MatchViewInit): MatchView {
         tileX,
         tileY,
         unitId,
-        buildingId: map.buildingAt[tileIdx(tileX, tileY, map.size)]!,
+        buildingId:
+          hitBuilding.id >= 0
+            ? hitBuilding.id
+            : map.buildingAt[tileIdx(tileX, tileY, map.size)]!,
       };
     },
     unitsInRect(x0, y0, x1, y1) {
+      const rect = canvas.getBoundingClientRect();
       const out: number[] = [];
       for (const u of people.drawn) {
-        const s = toScreen(u.x, u.y);
+        const s = toScreen(rect, u);
         if (
           s.x >= Math.min(x0, x1) &&
           s.x <= Math.max(x0, x1) &&
@@ -177,20 +302,32 @@ export function createMatchView(init: MatchViewInit): MatchView {
     },
     setGhost(ghost: Ghost | null) {
       ghostBox.visible = ghost !== null;
+      ghostBase.visible = ghost !== null;
       ghostDoor.visible = ghost !== null;
       if (!ghost) return;
       const side = buildingDef(ghost.building).size;
       const colour = ghost.ok ? GHOST_OK : GHOST_BAD;
-      ghostBox.scale.set(side, 0.6, side);
-      ghostBox.position.set(ghost.x + side / 2, 0.3, ghost.y + side / 2);
+      const x = ghost.x + side / 2;
+      const z = ghost.y + side / 2;
+      const floor = heightAt(world.map, x, z);
+      ghostBox.scale.set(side * 0.9, 0.6, side * 0.9);
+      ghostBox.position.set(x, floor + 0.3, z);
       (ghostBox.material as THREE.MeshLambertMaterial).color.set(colour);
-      const door = doorTile({x: ghost.x, y: ghost.y, side}, ghost.facing);
-      ghostDoor.position.set(door.x + 0.5, 0.05, door.y + 0.5);
-      (ghostDoor.material as THREE.LineBasicMaterial).color.set(colour);
+      ghostBase.scale.set(side, 2, side);
+      ghostBase.position.set(x, floor + 0.05, z);
+      const door = doorTile(
+        footprintOf({type: ghost.building, x: ghost.x, y: ghost.y}),
+        ghost.facing,
+      );
+      const dx = door.x + 0.5;
+      const dz = door.y + 0.5;
+      ghostDoor.scale.set(0.7, 2, 0.7);
+      ghostDoor.position.set(dx, heightAt(world.map, dx, dz) + 0.05, dz);
+      for (const mesh of [ghostBase, ghostDoor]) {
+        (mesh.material as THREE.MeshBasicMaterial).color.set(colour);
+      }
     },
-    setDebugOverlay() {
-      // Task 1C draws it.
-    },
+    setDebugOverlay: next => overlay.set(next),
     focusOn: (x, y) => camera.focusOn(x, y),
     viewCorners() {
       const r = canvas.getBoundingClientRect();
@@ -199,7 +336,7 @@ export function createMatchView(init: MatchViewInit): MatchView {
         [r.right, r.top],
         [r.right, r.bottom],
         [r.left, r.bottom],
-      ].map(([x, y]) => groundAt(x!, y!) ?? {x: 0, y: 0});
+      ].map(([x, y]) => planeAt(x!, y!));
     },
     // The placeholder view draws no fog.
     fog: () => null,
@@ -207,7 +344,25 @@ export function createMatchView(init: MatchViewInit): MatchView {
     dispose() {
       camera.dispose();
       frames.dispose();
+      buildings.dispose();
+      people.dispose();
+      markers.dispose();
+      overlay.dispose();
+      fog.dispose();
+      // Whatever the layers above left, the ground and the goods among it.
+      scene.traverse(thing => {
+        const {geometry, material} = thing as Partial<THREE.Mesh>;
+        geometry?.dispose();
+        for (const m of [material ?? []].flat()) m.dispose();
+      });
       renderer.dispose();
     },
+    stats: () => ({
+      drawCalls: renderer.info.render.calls,
+      triangles: renderer.info.render.triangles,
+      people: people.count,
+      distance: camera.distance,
+    }),
+    setDistance: d => camera.setDistance(d),
   };
 }

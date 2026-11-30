@@ -1,0 +1,209 @@
+/**
+ * Fog of war as drawn. What a seat can see is the sim's rule
+ * (sim/visibility.ts), asked here about the units and buildings the view has
+ * been given. The result is one texel a tile, which every lit material looks
+ * up by its position on the map: black where nothing has ever been seen,
+ * dimmed where it has.
+ */
+import * as THREE from 'three';
+import type {BuildingSnap} from '../protocol/messages.ts';
+import {auxByte, type SlotCopy} from '../protocol/sabLayout.ts';
+import type {EntityId, Owner, UnitTypeId} from '../sim/ids/types.ts';
+import * as UnitAction from '../sim/ids/unitActionEnum.ts';
+import {SeatVision} from '../sim/visibility.ts';
+import type {World} from '../sim/world.ts';
+
+/** Texel values. */
+const DARK = 0;
+const REMEMBERED = 128;
+const SEEN = 255;
+
+export class Fog {
+  readonly #size: number;
+  readonly #vision: SeatVision;
+  readonly #viewer: Owner;
+  readonly #texture: THREE.DataTexture;
+  readonly #texels: Uint8Array;
+  readonly #raw: Uint8Array;
+  /** Shared by every material the fog is applied to. */
+  readonly uniforms: {
+    uFogMap: THREE.IUniform<THREE.DataTexture>;
+    uFogSize: THREE.IUniform<number>;
+    uFogOn: THREE.IUniform<number>;
+  };
+
+  constructor(size: number, viewer: Owner, explored?: Uint8Array) {
+    this.#size = size;
+    this.#viewer = viewer;
+    this.#vision = new SeatVision(size);
+    if (explored) this.#vision.explored.set(explored);
+    this.#texels = new Uint8Array(size * size);
+    this.#raw = new Uint8Array(size * size);
+    this.#texture = new THREE.DataTexture(
+      this.#texels,
+      size,
+      size,
+      THREE.RedFormat,
+      THREE.UnsignedByteType,
+    );
+    this.#texture.magFilter = THREE.LinearFilter;
+    this.#texture.minFilter = THREE.LinearFilter;
+    this.#texture.unpackAlignment = 1;
+    this.#texture.needsUpdate = true;
+    this.uniforms = {
+      uFogMap: {value: this.#texture},
+      uFogSize: {value: size},
+      uFogOn: {value: 0},
+    };
+  }
+
+  /** Whether fog is being drawn: not until units have been published, so a
+   * screen with no sim behind it (the editor) shows everything. */
+  get on(): boolean {
+    return this.uniforms.uFogOn.value === 1;
+  }
+
+  /** Explored ground a resync brought along. */
+  remember(explored: Uint8Array): void {
+    const mine = this.#vision.explored;
+    for (let i = 0; i < mine.length; i++) {
+      if (explored[i]) mine[i] = 1;
+    }
+  }
+
+  /** Recompute from the newest units and the buildings. */
+  update(units: SlotCopy, buildings: Iterable<BuildingSnap>): void {
+    if (units.publishSeq <= 0) return;
+    this.#vision.recompute(
+      sightOf(this.#viewer, units, buildings),
+      this.#viewer,
+    );
+    const {visible, explored} = this.#vision;
+    const raw = this.#raw;
+    for (let i = 0; i < raw.length; i++) {
+      raw[i] = visible[i] ? SEEN : explored[i] ? REMEMBERED : DARK;
+    }
+    soften(raw, this.#texels, this.#size);
+    this.#texture.needsUpdate = true;
+    this.uniforms.uFogOn.value = 1;
+  }
+
+  canSee(x: number, y: number): boolean {
+    return !this.on || this.#vision.canSee(x, y);
+  }
+
+  hasSeen(x: number, y: number): boolean {
+    return !this.on || this.#vision.hasExplored(x, y);
+  }
+
+  dispose(): void {
+    this.#texture.dispose();
+  }
+}
+
+/** The part of a World that SeatVision reads, made from what the view has:
+ * the viewer's living units and its buildings. */
+function sightOf(
+  viewer: Owner,
+  units: SlotCopy,
+  buildings: Iterable<BuildingSnap>,
+): World {
+  const mine: {
+    owner: Owner;
+    kind: UnitTypeId;
+    x: number;
+    y: number;
+    deadTick: number;
+  }[] = [];
+  for (let i = 0; i < units.count; i++) {
+    if (auxByte(units, i, 'owner') !== viewer) continue;
+    if (auxByte(units, i, 'action') === UnitAction.dead) continue;
+    mine.push({
+      owner: viewer,
+      kind: auxByte(units, i, 'kind') as UnitTypeId,
+      x: units.xs[i]!,
+      y: units.ys[i]!,
+      deadTick: -1,
+    });
+  }
+  const own = new Map<EntityId, BuildingSnap & {dead: boolean}>();
+  for (const b of buildings) {
+    if (b.owner === viewer) own.set(b.id, {...b, dead: false});
+  }
+  return {
+    units: new Map(mine.map((u, i) => [i, u])),
+    buildings: own,
+  } as unknown as World;
+}
+
+/** A 3×3 blur, so that the frontier is a soft edge and not a staircase. */
+function soften(from: Uint8Array, to: Uint8Array, size: number): void {
+  for (let y = 0; y < size; y++) {
+    const up = y > 0 ? -size : 0;
+    const down = y < size - 1 ? size : 0;
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      const l = x > 0 ? -1 : 0;
+      const r = x < size - 1 ? 1 : 0;
+      to[i] =
+        (4 * from[i]! +
+          2 * (from[i + l]! + from[i + r]! + from[i + up]! + from[i + down]!) +
+          from[i + up + l]! +
+          from[i + up + r]! +
+          from[i + down + l]! +
+          from[i + down + r]!) >>
+        4;
+    }
+  }
+}
+
+/**
+ * Make a material dim by the fog. Works on any lit or basic material,
+ * instanced or not, including one that already patches its shader (the
+ * walkers' bone skinning), whose patch it runs first.
+ */
+export function fogged<M extends THREE.Material>(material: M, fog: Fog): M {
+  const before = material.onBeforeCompile.bind(material);
+  const key = material.customProgramCacheKey.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
+    Object.assign(shader.uniforms, fog.uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vFogAt;')
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+{
+  vec4 fogPoint = vec4(transformed, 1.0);
+#ifdef USE_INSTANCING
+  fogPoint = instanceMatrix * fogPoint;
+#endif
+  vFogAt = (modelMatrix * fogPoint).xz;
+}`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying vec2 vFogAt;
+uniform sampler2D uFogMap;
+uniform float uFogSize;
+uniform float uFogOn;`,
+      )
+      .replace(
+        '#include <dithering_fragment>',
+        `#include <dithering_fragment>
+if (uFogOn > 0.5) {
+  float seen = texture2D(uFogMap, vFogAt / uFogSize).r;
+  float known = smoothstep(0.0, 0.5, seen);
+  float lit = smoothstep(0.5, 1.0, seen);
+  float grey = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
+  vec3 dim = mix(gl_FragColor.rgb, vec3(grey), 0.45) * 0.52;
+  vec3 dark = vec3(0.035, 0.045, 0.055);
+  gl_FragColor.rgb = mix(mix(dark, dim, known), gl_FragColor.rgb, lit);
+}`,
+      );
+  };
+  material.customProgramCacheKey = () => `${key()}|fogged`;
+  return material;
+}

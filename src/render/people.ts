@@ -1,0 +1,451 @@
+/**
+ * Everyone on the map: box people drawn as instanced walkers (walker/), what
+ * they carry on their backs, soldiers' arms, pack horses, mounts and boats.
+ * Positions are interpolated between the two newest publishes. What to play
+ * comes from the unit's action and whether it moved; a walk's phase comes
+ * from the distance covered, so that feet keep pace at any speed.
+ */
+import * as THREE from 'three';
+import {
+  AUX_FIELDS,
+  AUX_STRIDE,
+  MAX_UNITS,
+  PUBLISH_INTERVAL_MS,
+  type SabReader,
+} from '../protocol/sabLayout.ts';
+import {NO_GOOD} from '../sim/defs/goods.ts';
+import {unitDef} from '../sim/defs/units.ts';
+import * as Good from '../sim/ids/goodIdEnum.ts';
+import type {
+  EntityId,
+  GoodId,
+  Owner,
+  UnitTypeId as Kind,
+} from '../sim/ids/types.ts';
+import * as UnitAction from '../sim/ids/unitActionEnum.ts';
+import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
+import type {MapView} from '../sim/map.ts';
+import {
+  boneIndex,
+  buildBoxPerson,
+  RIG_SCALE,
+  type ClipName,
+} from './boxPerson.ts';
+import {fogged, type Fog} from './fog.ts';
+import {box, merge, paint} from './geometry.ts';
+import type {GoodsLayer} from './goodsLayer.ts';
+import {heightAt} from './heights.ts';
+import {Instances} from './instances.ts';
+import {SEAT_COLOURS, SELECTION, WALL} from './palette.ts';
+import {bakeBones, boneMatrixAt, frameAt} from './walker/bakeBones.ts';
+import type {BakedClip} from './walker/bakeBones.ts';
+import {WalkerCrowd} from './walker/walkerCrowd.ts';
+
+const kindAt = AUX_FIELDS.indexOf('kind');
+const ownerAt = AUX_FIELDS.indexOf('owner');
+const actionAt = AUX_FIELDS.indexOf('action');
+const goodAt = AUX_FIELDS.indexOf('carryGood');
+const countAt = AUX_FIELDS.indexOf('carryCount');
+const facingAt = AUX_FIELDS.indexOf('facing');
+const targetAt = AUX_FIELDS.indexOf('targetDist');
+
+/** Tiles walked in one cycle of the walk. */
+const STRIDE = 0.75;
+/** Seconds a change of clip takes. */
+const FADE = 0.2;
+/** The most goods drawn on one back; a pack horse carries three. */
+const MOST_ON_BACK = 3;
+/** Where a load hangs, in the rig's bind space. */
+const LOAD_Y = 1.12;
+const LOAD_Z = -0.3;
+
+interface Motion {
+  heading: number;
+  /** Cycles into the clip. */
+  phase: number;
+  clip: ClipName;
+  /** The clip being left, its row, and how much of it remains. */
+  fadeRow: number;
+  fade: number;
+  row: number;
+  seen: number;
+}
+
+export interface DrawnUnit {
+  id: EntityId;
+  x: number;
+  /** Height of its middle over zero, and its map y. */
+  y: number;
+  z: number;
+}
+
+/** A horse's back is this high, in tiles. */
+const HORSE_BACK = 0.55;
+
+function horseGeometry(): THREE.BufferGeometry {
+  // A pale bay, round in the barrel with a raised neck and a dark mane and
+  // tail: from above, boxes alone read as a bench.
+  const coat = 0xc9955f;
+  const dark = 0x2c1d14;
+  const legs = [-0.09, 0.09].flatMap(x =>
+    [-0.22, 0.2].map(z => box(dark, 0.06, 0.32, 0.06, x, 0, z)),
+  );
+  const slope = (
+    colour: number,
+    w: number,
+    h: number,
+    d: number,
+    y: number,
+    z: number,
+    tilt: number,
+  ): THREE.BufferGeometry =>
+    paint(new THREE.BoxGeometry(w, h, d), colour)
+      .rotateX(tilt)
+      .translate(0, y, z);
+  return merge([
+    paint(new THREE.IcosahedronGeometry(1, 1), coat)
+      .scale(0.18, 0.17, 0.4)
+      .translate(0, 0.42, -0.02),
+    slope(coat, 0.13, 0.36, 0.14, 0.62, 0.34, 0.65),
+    slope(coat, 0.12, 0.12, 0.28, 0.76, 0.51, 0.35),
+    slope(dark, 0.05, 0.38, 0.06, 0.66, 0.27, 0.65),
+    slope(0xf4ead8, 0.05, 0.02, 0.2, 0.83, 0.52, 0.35),
+    box(dark, 0.035, 0.09, 0.035, -0.045, 0.8, 0.42),
+    box(dark, 0.035, 0.09, 0.035, 0.045, 0.8, 0.42),
+    slope(dark, 0.09, 0.34, 0.09, 0.36, -0.44, 0.45),
+    ...legs,
+  ]);
+}
+
+function boatGeometry(): THREE.BufferGeometry {
+  return merge([
+    box(0x6a4a2e, 0.7, 0.18, 1.5, 0, 0, 0),
+    box(0x4d3624, 0.5, 0.2, 0.4, 0, 0, 0.8),
+    box(0x4d3624, 0.06, 1.0, 0.06, 0, 0.18, 0.1),
+    box(0xe9e0c4, 0.7, 0.55, 0.03, 0, 0.55, 0.14),
+  ]);
+}
+
+/** The wooden frame a load is tied to, in the rig's bind space. */
+function frameGeometry(): THREE.BufferGeometry {
+  const wood = 0x8a6238;
+  return merge([
+    box(wood, 0.05, 0.66, 0.05, -0.17, LOAD_Y - 0.12, -0.17),
+    box(wood, 0.05, 0.66, 0.05, 0.17, LOAD_Y - 0.12, -0.17),
+    box(wood, 0.42, 0.05, 0.05, 0, LOAD_Y - 0.06, -0.17),
+    box(wood, 0.38, 0.05, 0.34, 0, LOAD_Y - 0.1, -0.31),
+  ]);
+}
+
+export class People {
+  readonly group = new THREE.Group();
+  /** Where each living unit in view was drawn last frame, for picking. */
+  readonly drawn: DrawnUnit[] = [];
+  /** How many people the last frame drew, for the test scene's readout. */
+  count = 0;
+  #map: MapView;
+  #fog: Fog;
+  #viewer: Owner;
+  #civilians: WalkerCrowd;
+  #soldiers: WalkerCrowd;
+  #bake;
+  #clips: Record<ClipName, BakedClip>;
+  #chest = boneIndex('chest');
+  #hand = boneIndex('handR');
+  #frames: Instances;
+  #horses: Instances;
+  #boats: Instances;
+  #rings: Instances;
+  #motion = new Map<EntityId, Motion>();
+  #selected = new Set<EntityId>();
+  #lastNow = 0;
+  #tick = 0;
+  #tints: THREE.Color[] = [];
+
+  constructor(map: MapView, fog: Fog, viewer: Owner) {
+    this.#map = map;
+    this.#fog = fog;
+    this.#viewer = viewer;
+    const person = buildBoxPerson();
+    this.#bake = bakeBones(person.root, person.skeleton, person.clips);
+    const crowd = (geometry: THREE.BufferGeometry): WalkerCrowd => {
+      const material = new THREE.MeshLambertMaterial({
+        vertexColors: true,
+        emissive: 0xffffff,
+        emissiveIntensity: 0.05,
+      });
+      const made = new WalkerCrowd({
+        geometry,
+        bake: this.#bake,
+        capacity: MAX_UNITS,
+        material,
+      });
+      geometry.dispose();
+      // After the crowd has put its skinning into the material.
+      fogged(material, fog);
+      return made;
+    };
+    this.#civilians = crowd(person.civilian);
+    this.#soldiers = crowd(person.soldier);
+    this.#clips = {
+      walk: this.#civilians.clip('walk'),
+      haul: this.#civilians.clip('haul'),
+      idle: this.#civilians.clip('idle'),
+      work: this.#civilians.clip('work'),
+    };
+    const lambert = (): THREE.Material =>
+      fogged(new THREE.MeshLambertMaterial({vertexColors: true}), fog);
+    this.#frames = new Instances(frameGeometry(), lambert());
+    this.#horses = new Instances(horseGeometry(), lambert());
+    this.#boats = new Instances(boatGeometry(), lambert());
+    this.#rings = new Instances(
+      new THREE.RingGeometry(0.28, 0.4, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({color: SELECTION, depthWrite: false}),
+      {shadows: false},
+    );
+    this.group.add(
+      this.#civilians.mesh,
+      this.#soldiers.mesh,
+      this.#frames.object,
+      this.#horses.object,
+      this.#boats.object,
+      this.#rings.object,
+    );
+  }
+
+  select(ids: readonly EntityId[]): void {
+    this.#selected = new Set(ids);
+  }
+
+  /** Civilians are pale in their seat's colour, soldiers full strength. */
+  #tint(owner: Owner, soldier: boolean): THREE.Color {
+    const key = owner * 2 + (soldier ? 1 : 0);
+    let tint = this.#tints[key];
+    if (!tint) {
+      tint = new THREE.Color(SEAT_COLOURS[owner] ?? WALL);
+      if (!soldier) tint.lerp(new THREE.Color(0xffffff), 0.38);
+      this.#tints[key] = tint;
+    }
+    return tint;
+  }
+
+  frame(
+    units: SabReader,
+    now: number,
+    frustum: THREE.Frustum,
+    goods: GoodsLayer,
+  ): void {
+    units.poll(now);
+    const {prev, latest} = units;
+    const t = Math.min(1, (now - units.latestObservedAt) / PUBLISH_INTERVAL_MS);
+    const dt = Math.min(0.1, Math.max(0, (now - this.#lastNow) / 1000));
+    this.#lastNow = now;
+    this.#tick++;
+    this.drawn.length = 0;
+
+    const matrix = new THREE.Matrix4();
+    const person = new THREE.Matrix4();
+    const bone = new THREE.Matrix4();
+    const local = new THREE.Matrix4();
+    const at = new THREE.Vector3();
+    const turn = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    const sphere = new THREE.Sphere(new THREE.Vector3(), 1.2);
+    const flat = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(1, 0, 0),
+      -Math.PI / 2,
+    );
+
+    this.#civilians.begin();
+    this.#soldiers.begin();
+    this.#frames.begin();
+    this.#horses.begin();
+    this.#boats.begin();
+    this.#rings.begin();
+    let people = 0;
+
+    for (let i = 0; i < latest.count; i++) {
+      const id = latest.ids[i]!;
+      const row = i * AUX_STRIDE;
+      const owner = latest.aux[row + ownerAt]!;
+      const kind = latest.aux[row + kindAt]! as Kind;
+      const action = latest.aux[row + actionAt]!;
+      let x = latest.xs[i]!;
+      let z = latest.ys[i]!;
+      const before = prev.index.get(id);
+      let dx = 0;
+      let dz = 0;
+      if (before !== undefined) {
+        dx = x - prev.xs[before]!;
+        dz = z - prev.ys[before]!;
+        x = prev.xs[before]! + dx * t;
+        z = prev.ys[before]! + dz * t;
+      }
+      if (owner !== this.#viewer && !this.#fog.canSee(x, z)) continue;
+      // A jump is a unit that came out of a building, not a step.
+      const speed = Math.hypot(dx, dz) / (PUBLISH_INTERVAL_MS / 1000);
+      const moving = speed > 0.05 && speed < 20;
+      const def = unitDef(kind);
+      const dead = action === UnitAction.dead;
+      const good = latest.aux[row + goodAt]! as GoodId | typeof NO_GOOD;
+      const working = action === UnitAction.work || action === UnitAction.fight;
+      const wanted: ClipName = moving
+        ? good !== NO_GOOD
+          ? 'haul'
+          : 'walk'
+        : working
+          ? 'work'
+          : 'idle';
+
+      let m = this.#motion.get(id);
+      if (!m) {
+        // Out of step with the others from the start.
+        m = {
+          heading: ((id * 2.399) % (Math.PI * 2)) - Math.PI,
+          phase: (id * 0.618) % 1,
+          clip: wanted,
+          fadeRow: 0,
+          fade: 0,
+          row: 0,
+          seen: 0,
+        };
+        m.row = frameAt(this.#clips[wanted], m.phase);
+        this.#motion.set(id, m);
+      }
+      m.seen = this.#tick;
+      if (m.clip !== wanted) {
+        m.fadeRow = m.row;
+        m.fade = 1;
+        m.clip = wanted;
+      }
+      m.fade = Math.max(0, m.fade - dt / FADE);
+      const clip = this.#clips[wanted];
+      m.phase += moving && !dead ? (speed * dt) / STRIDE : dt / clip.duration;
+      m.row = frameAt(clip, dead ? 0 : m.phase);
+
+      let aim: number | null = null;
+      if (moving) aim = Math.atan2(dx, dz);
+      else if (latest.aux[row + targetAt]! > 0) {
+        aim = (latest.aux[row + facingAt]! / 256) * Math.PI * 2;
+      }
+      if (aim !== null) {
+        const off = Math.atan2(
+          Math.sin(aim - m.heading),
+          Math.cos(aim - m.heading),
+        );
+        m.heading += off * Math.min(1, dt * 14);
+      }
+
+      const floor = heightAt(this.#map, x, z);
+      sphere.center.set(x, floor + 0.5, z);
+      if (!frustum.intersectsSphere(sphere)) continue;
+      if (!dead) {
+        this.drawn.push({id, x, y: floor + 0.4, z});
+        if (this.#selected.has(id)) {
+          at.set(x, floor + 0.06, z);
+          scale.setScalar(1);
+          this.#rings.add(matrix.compose(at, turn.identity(), scale));
+        }
+      }
+
+      turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, m.heading);
+      const tall = def.soldier ? 1.12 : 1;
+      const k = RIG_SCALE * tall;
+      scale.set(k, k, k);
+      at.set(x, floor, z);
+
+      if (kind === UnitTypeId.boat) {
+        scale.setScalar(0.75);
+        this.#boats.add(matrix.compose(at, turn, scale));
+        continue;
+      }
+      const horse = kind === UnitTypeId.packHorse;
+      if (horse || def.mounted) {
+        scale.setScalar(1);
+        this.#horses.add(matrix.compose(at, turn, scale));
+        if (horse) {
+          if (good !== NO_GOOD) {
+            const count = Math.min(MOST_ON_BACK, latest.aux[row + countAt]!);
+            for (let n = 0; n < count; n++) {
+              local.makeTranslation(0, HORSE_BACK, 0.14 - n * 0.22);
+              local.multiply(bone.makeRotationY(Math.PI / 2));
+              goods.add(good, person.multiplyMatrices(matrix, local));
+            }
+          }
+          continue;
+        }
+        // The rider sits.
+        scale.set(k, k, k);
+        at.y += HORSE_BACK - 0.34;
+      }
+
+      if (dead) {
+        turn.multiply(flat);
+        at.y += 0.1;
+      }
+      person.compose(at, turn, scale);
+      const tint = this.#tint(owner, def.soldier);
+      const body = def.soldier ? this.#soldiers : this.#civilians;
+      body.add(person, tint, m.row, m.fadeRow, m.fade);
+      people++;
+      if (dead) continue;
+
+      if (def.soldier) {
+        const arm =
+          kind === UnitTypeId.musketeer
+            ? Good.matchlock
+            : kind === UnitTypeId.samurai
+              ? Good.sword
+              : Good.spear;
+        // Held upright in the right hand.
+        boneMatrixAt(this.#bake, this.#hand, m.row, bone);
+        local.makeRotationX(-0.25);
+        local.multiply(matrix.makeRotationZ(Math.PI / 2));
+        local.scale(at.setScalar(1.5 / RIG_SCALE));
+        local.setPosition(-0.34, 1.25, 0.1);
+        goods.add(arm, matrix.multiplyMatrices(person, bone).multiply(local));
+      }
+
+      if (good !== NO_GOOD) {
+        boneMatrixAt(this.#bake, this.#chest, m.row, bone);
+        bone.premultiply(person);
+        this.#frames.add(bone);
+        const count = Math.max(
+          1,
+          Math.min(MOST_ON_BACK, latest.aux[row + countAt]!),
+        );
+        // Back at the good's own size, whatever the bearer is scaled to.
+        const k2 = 1 / RIG_SCALE;
+        for (let n = 0; n < count; n++) {
+          local.makeScale(k2, k2, k2);
+          local.setPosition(0, LOAD_Y + n * goods.heights[good]! * k2, LOAD_Z);
+          goods.add(good, matrix.multiplyMatrices(bone, local));
+        }
+      }
+    }
+
+    this.#civilians.end();
+    this.#soldiers.end();
+    this.#frames.end();
+    this.#horses.end();
+    this.#boats.end();
+    this.#rings.end();
+    this.count = people;
+
+    // Forget those who are gone.
+    if (this.#motion.size > latest.count + 256) {
+      for (const [id, m] of this.#motion) {
+        if (this.#tick - m.seen > 120) this.#motion.delete(id);
+      }
+    }
+  }
+
+  dispose(): void {
+    this.#civilians.dispose();
+    this.#soldiers.dispose();
+    this.#bake.texture.dispose();
+    for (const i of [this.#frames, this.#horses, this.#boats, this.#rings]) {
+      i.dispose();
+    }
+  }
+}
