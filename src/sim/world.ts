@@ -29,6 +29,7 @@ import {
 } from './footprint.ts';
 import * as State from './ids/buildingStateEnum.ts';
 import * as Status from './ids/buildingStatusEnum.ts';
+import * as Crop from './ids/cropStageEnum.ts';
 import * as Event from './ids/eventKindEnum.ts';
 import * as Match from './ids/matchStateEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
@@ -113,6 +114,10 @@ export const UNIT = record({
   rank: int(0),
   /** Gunpowder a musketeer carries. */
   ammo: int(0),
+  /** Its ability is running: a spear wall is set, or a charge is on. */
+  abilityOn: bool(),
+  /** Ticks until its ability can be used again; 0 = ready. */
+  abilityCooldown: int(0),
   /** The tick it died, or -1 while alive. The body lingers CORPSE_TICKS. */
   deadTick: int(),
 });
@@ -134,9 +139,18 @@ export const BUILDING = record({
   priority: bool(),
   /** The upgrade being installed, or 0. */
   upgrade: oneOf([0, ...UPGRADE_IDS]),
+  /** The upgrades installed that did not make it another type, in order. */
+  upgrades: list(oneOf(UPGRADE_IDS), UPGRADE_IDS.length),
+  /** A paddy the scribe has surveyed. */
+  surveyed: bool(),
+  /** What a market sells. */
+  sales: list(oneOf(GOOD_IDS), GOOD_IDS.length),
   /** Materials a site or an upgrade still waits for. */
   needs: goods,
-  /** Ticks of construction done once the materials are in, out of
+  /** Materials that have gone into it, building and upgrades together: what
+   * demolishing it gives a share of back. */
+  spent: goods,
+  /** Ticks of construction or of installing an upgrade done once the materials are in, out of
    * `buildTotal` (0 until the construction system sets it). */
   buildTicks: int(0),
   buildTotal: int(0),
@@ -170,6 +184,19 @@ export const BUILDING = record({
   ]),
   /** The good `status` is waiting for, or NO_GOOD. */
   missing: goodOrNone,
+  /** Soldiers ordered here and not yet armed, first ordered first (the
+   * headquarters and castles). */
+  training: list(oneOf(UNIT_TYPE_IDS)),
+  /** "Keep garrisons full": arm soldiers here, unasked, while any garrison
+   * has room. */
+  keepGarrisons: bool(),
+  /** A paddy's field, and the loads of rice in it (each comes with a load
+   * of straw): what this year's harvest will give while it grows, and what
+   * is left to reap once it is ripe. */
+  crop: oneOf([Crop.fallow, Crop.growing, Crop.ripe]),
+  cropLoads: int(0),
+  /** The tick the oldest food waiting outside spoils, or -1. */
+  spoilTick: int(-1),
   /** Destroyed this tick; removed at its end. */
   dead: bool(),
 });
@@ -188,6 +215,11 @@ export const PLAYER = record({
   /** Warrior-farmers or a warrior class, 0 until chosen. */
   warriorPolicy: oneOf([0, Policy.warriorFarmers, Policy.warriorClass]),
   prestige: num(),
+  /** What the smithies keep in store, most wanted first. */
+  smithy: list(record({good: oneOf(GOOD_IDS), keep: int(0)})),
+  /** The share (0..1) that repeated sales have knocked off each good's
+   * market price; no entry = full price. */
+  priceCut: goods,
 });
 export type PlayerState = Infer<typeof PLAYER>;
 
@@ -310,6 +342,8 @@ export function spawnUnit(
     carryCount: 0,
     rank: 0,
     ammo: 0,
+    abilityOn: false,
+    abilityCooldown: 0,
     deadTick: NO_ID,
   };
   world.units.set(unit.id, unit);
@@ -353,7 +387,11 @@ export function placeBuilding(
     paused: false,
     priority: false,
     upgrade: 0,
+    upgrades: [],
+    surveyed: false,
+    sales: [],
     needs: built ? {} : {...def.cost},
+    spent: {},
     buildTicks: 0,
     buildTotal: 0,
     inputs: {},
@@ -366,6 +404,11 @@ export function placeBuilding(
     workerId: NO_ID,
     status: Status.ok,
     missing: NO_GOOD,
+    training: [],
+    keepGarrisons: false,
+    crop: Crop.fallow,
+    cropLoads: 0,
+    spoilTick: -1,
     dead: false,
   };
   world.buildings.set(building.id, building);

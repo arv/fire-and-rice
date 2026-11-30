@@ -1,4 +1,4 @@
-# Serf Valley server
+# The game server
 
 One process, one port: this Node server serves the built game over HTTP
 (with the COOP/COEP headers SharedArrayBuffer needs) and speaks the
@@ -11,6 +11,13 @@ makes information cheating impossible rather than merely inconvenient — a
 player is not trusted to hide what they were given, they are never given
 it. See `src/sync.ts` for the filter and `../src/sim/visibility.ts` for
 what a seat can see.
+
+The filter keeps, for each seat, a copy of the map as that seat knows it:
+the landscape as the match began, changed only where the seat has looked.
+Everything about the ground that reaches a client comes from that copy, a
+rejoin's whole map included. Rival units are sent while they are in sight,
+without their standing orders; rival buildings as last seen, without what
+is inside them.
 
 The sim is loaded straight from `../src/sim` — no build step. Node strips
 the types, and those files spell out `.ts` on their imports so it resolves.
@@ -25,8 +32,8 @@ pnpm server          # from the repo root (node --watch, port 8787)
 ```
 
 Open `http://localhost:8787/` — the production build, fully self-hosted.
-`/?mp=new` hosts a room (share the link, or the code via `/?mp=CODE`),
-`&ai=N` seats computer opponents, `/?ai=1` is a serverless solo skirmish
+The start screen hosts a game, joins one by code, or lists the open ones;
+`/?mp=CODE` is a room's invite link. `/?ai=1` is a serverless solo game
 that runs entirely in the browser.
 
 During development you can also run `pnpm dev` (vite) next to the server;
@@ -36,7 +43,8 @@ at build time.
 
 ## AI seats
 
-AI brains run here, in-process, next to the world they play in — one
+The brains are idle until wave 3 of the rebuild: a computer seat sits
+still. They run here, in-process, next to the world they play in — one
 `AiBrain` per AI seat, called each tick alongside the players' orders.
 Single player does the same thing inside its own worker. Neither holds a
 replica world, and there is no AI-specific netcode.
@@ -67,6 +75,9 @@ needs nothing). Exposed directly, leave it alone: an uncredited
 budget is only a budget if the address is one this process observed.
 
 ## Uploaded replays
+
+**Off during the rebuild:** the client no longer uploads (see "Left for
+later" in `../docs/rebuild/contracts.md`). The server half is intact.
 
 Every match a client plays to a decision posts its own recording here,
 silently — see the archive section in the root README for why, and
@@ -201,13 +212,33 @@ game-level one.
 ```
 
 `pumpMsAvg` is the per-room cost of one pump — simulate, recompute
-visibility, filter and encode for every seat. Measured on a dev machine at
-100 concurrent 2-seat rooms: **0.057 ms per room**, about 0.1% of the 50 ms
-tick budget, with all 200 seats holding full frame rate.
+visibility, filter and encode for every seat.
 
-CPU is therefore not the first limit. **Bandwidth is**: ~10.7 KiB/s per
-seat, so those 200 seats are ~17 Mbps of egress. Size the box for the
-network before the processor.
+Measured with `pnpm --dir server bench` on an Apple Silicon laptop
+(2026-11-30), one room of four seats on the 144-tile map, each seat with a
+working town and soldiers marching:
+
+| | 960 people, 240 buildings | 1480 people, 360 buildings |
+| --- | --- | --- |
+| sent to a seat, in fog | 12.5 KiB/s | 18 KiB/s |
+| sent to a seat, everything in sight | 38 to 40 KiB/s | 54 KiB/s |
+| processor time a tick (of 50 ms) | 3.5 ms in fog, 7.5 ms all lit | 5.4 ms, 11.3 ms |
+| a rejoin's map frame | 700 KiB | 710 KiB |
+| snapshot on disk | 1.7 MB | 1.9 MB |
+
+Most of the bytes are buildings and map changes (the structural frames);
+the 20 Hz unit frames are 1.4 KiB/s of the 12.5. With four such rooms the
+process held 444 MB resident, against 100 MB with none: some 27 MB of each
+room is travel-time fields and the maps, and each further room added about
+50 MB resident. A room of 960 people takes 50 to 160 ms to write at SIGTERM
+and as long to read back, and its first tick afterwards about 80 ms while the
+travel fields are rebuilt.
+
+The machine was running other work (load average 20 to 50), so the wall
+times it printed measure waiting for a core; the processor times are the
+ones above. At 3.5 ms a tick and one thread, expect about ten busy rooms
+before ticks start to crowd the 50 ms budget. That is an estimate from the
+figures, not a test of ten rooms.
 
 Rooms are ticked sequentially on one thread. That is what makes the
 pathfinder's shared scratch buffers safe (see the contract on
@@ -217,8 +248,9 @@ scratch first.
 ## State & limits
 
 Rooms live in memory while the process runs, and running matches survive a
-restart: SIGTERM (which is what a deploy sends) serializes every running
-room — world, seat tokens, per-seat fog — to a snapshot on disk, and the
+restart: SIGTERM (which is what a deploy sends; Ctrl-C's SIGINT does the
+same) serializes every running room — world, seat tokens, each seat's fog
+and memory of the map — to a snapshot on disk, and the
 next process restores them before it starts listening, so the rejoin
 tokens clients are retrying with stay good across the gap. The clock is
 rebased on restore: the downtime reads as a pause, not as minutes of

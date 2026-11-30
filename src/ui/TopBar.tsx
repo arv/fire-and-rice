@@ -18,7 +18,7 @@ import {POLICY_NAMES, TIER_NAMES} from './buildLock';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph, type GlyphName} from './icons';
 import {useMe} from './standing';
-import {frameReading, simTick, speed, typhoonAt} from './store';
+import {frameReading, simTick, speed, weather} from './store';
 
 const SEASON_GLYPHS: readonly GlyphName[] = [
   'spring',
@@ -33,9 +33,6 @@ const SPEEDS: readonly [number, GlyphName, string][] = [
   [2, 'faster', 'Twice as fast'],
   [4, 'fastest', 'Four times as fast'],
 ];
-
-/** How long a typhoon stays on the bar once it has arrived. */
-const TYPHOON_LINGER_TICKS = 20 * TICKS_PER_SECOND;
 
 function Stat(props: {
   label: string;
@@ -58,9 +55,13 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
   // In whole percent, so the ring is not restyled every frame.
   const percent = createMemo(() => Math.floor(seasonProgress(simTick()) * 100));
   const typhoonSeconds = createMemo(() => {
-    const at = typhoonAt();
-    if (at === null || simTick() > at + TYPHOON_LINGER_TICKS) return null;
-    return Math.max(0, Math.ceil((at - simTick()) / TICKS_PER_SECOND));
+    const storm = weather().typhoon;
+    if (!storm) return null;
+    if (storm.raging) return 0;
+    return Math.max(
+      0,
+      Math.ceil((storm.atTick - simTick()) / TICKS_PER_SECOND),
+    );
   });
   const full = (): boolean => {
     const p = me();
@@ -83,6 +84,12 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           <div class="season-name">{SEASON_NAMES[season()]}</div>
           <div class="faint">Year {yearAt(simTick())}</div>
         </div>
+        <Show when={weather().rain && typhoonSeconds() === null}>
+          <div class="rain" title="Musket volleys mostly miss">
+            <Glyph name="rain" />
+            Rain
+          </div>
+        </Show>
         <Show when={typhoonSeconds() !== null}>
           <div class="typhoon" role="alert">
             <Glyph name="typhoon" />
@@ -151,20 +158,22 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             </span>
           )}
         </Show>
-        <div class="segmented" role="group" aria-label="Game speed">
-          <For each={SPEEDS}>
-            {([value, glyph, label]) => (
-              <button
-                aria-pressed={speed() === value}
-                aria-label={label}
-                title={label}
-                onClick={() => props.hooks.onSpeed(value)}
-              >
-                <Glyph name={glyph} />
-              </button>
-            )}
-          </For>
-        </div>
+        <Show when={props.hooks.onSpeed}>
+          <div class="segmented" role="group" aria-label="Game speed">
+            <For each={SPEEDS}>
+              {([value, glyph, label]) => (
+                <button
+                  aria-pressed={speed() === value}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => props.hooks.onSpeed?.(value)}
+                >
+                  <Glyph name={glyph} />
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
         <Show when={props.hooks.onSave}>
           <button onClick={() => props.hooks.onSave?.()}>Save</button>
         </Show>

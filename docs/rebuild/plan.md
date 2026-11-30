@@ -42,15 +42,49 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   soon as it is finished.
 - **Upgrades stay** (watchtower, fort, castle), and all three take up the same
   space: "Can we have the watchtower and the fort, etc., take up the same
-  space? It just makes things simpler." 2C uses 2x2. An upgrade never needs
-  more ground. This replaces the earlier "Only allow upgrading the size
-  permits".
+  space? It just makes things simpler." All are 2×2 (2C's choice of size), so
+  an upgrade happens where the building stands and never needs more ground.
+  This replaces the hand-off's S, M and L in section 6, and the earlier "Only
+  allow upgrading the size permits".
 - **No lines at doors:** goods change hands the moment a carrier arrives. This
   drops the door queues of the carrier model ("I don't like how they line up to
   drop off things"). Goods still pile up at doors.
+- **Demolishing:** "Demolishing a building should recover 50% of its
+  resources." The rest is not Erik's yet: it is half of each material that
+  went into the building and its upgrades, rounded down; goods inside or at
+  the door are lost as before; a building lost in a fight gives nothing; and
+  the half goes straight into the headquarters' store, because goods can only
+  lie at a building.
+- **Soldiers do not stack:** "Attacking units should not stack on top of each
+  other. They should stand next to each other." Soldiers keep each other off
+  (systems/separation.ts), and two riders on a side keep further apart for
+  their horses. While squeezing into place two may overlap for a second or
+  two.
 - **Building time:** 5 s per unit of material, not the design's 20 s. At the
   milestone 1 playtest Erik said "building is too slow" and "fort takes
   minutes!". The 5 is a first guess.
+- **Rice and horses:** 2A asked about the next three bullets, offering its
+  pick for each; Erik answered "Keep all three". The times in them are first
+  guesses.
+- **Harvest:** the farmer reaps a paddy's 12 rice and 12 straw over about the
+  first minute of autumn, onto the door stack, which grows past the output cap
+  of 8. Rice not fetched in time spoils.
+- **Planting:** all of spring is the planting window, so a paddy built and
+  manned in time is harvested that autumn. This replaces section 9's "a paddy
+  built after spring has started waits until next spring", under which the
+  first harvest would come no sooner than minute 24.
+- **Pack horses:** each stable's first 2 horses walk out as pack horses; later
+  ones are goods, for samurai. As built, a stable's next horse replaces a pack
+  horse it has lost.
+
+- **Population cap:** soldiers count against it, so the army and the economy
+  compete for room.
+- **Making soldiers:** both ways. The player orders them one at a time at the
+  HQ or a castle, and either can be told to **keep garrisons full**, which
+  arms soldiers unasked while any garrison has room.
+- **Smithy:** the player sets how many of each good to **keep in store**, in
+  an order. Smithies work down the list and rest when every number is met. A
+  tool or weapon somebody is waiting for is forged first.
 
 ## Conventions (every task)
 
@@ -116,15 +150,20 @@ queues, control groups, hold and focus orders, fog, map editor.
 Build to the tables, keep the numbers in data, and raise these with Erik at
 the playtest where each first matters.
 
-1. **Combat.** With the spear bonus, 3 ashigaru kill a samurai and lose
-   nobody; the even trade is 2 for 1. Without the bonus, 3 beat 1 and lose 2.
-   The hand-off says "3 trade evenly, 6 without". (Checked by simulation.)
+1. **Combat. Settled (Erik, 2026-11-30): the samurai has 450 HP and 32
+   damage**, not 300 and 25, with which 3 ashigaru beat one without loss. The
+   spear bonus stays ×2. Simulated at rank 0: 3 ashigaru bring a samurai down
+   and lose 2; 2 are not enough; a charging samurai beats 3; without the bonus
+   it takes 5 (the hand-off says 6). The cost: ten musketeers volleying kill a
+   fresh samurai 38% of the time, not "usually", and a samurai kills a
+   musketeer in melee in 2.6 s.
 2. **Reference economy.** It needs 6 sickles (3 exist), 4 axes (3), 11
    garrison soldiers (at most 8), tier II foresters and a fort (which is tier
    II). Because tier I stays tight, treat it as an early tier II target.
 3. **Population.** That economy has about 45 people against a cap of 40
-   (30 + 10 for its fort). Do soldiers count against the cap? T0 counts them
-   for now.
+   (30 + 10 for its fort). Soldiers count against the cap (decided
+   2026-11-30, see above), so the reference economy needs a second fort or a
+   higher cap: check at the playtest.
 4. **Prestige.** A rough estimate: three tea plantations from minute 35, every
    cup spent on samurai, and three castles give about 650–900 by minute 75,
    under the 1,000 needed. That also takes some 18 rank-4 samurai, eating 9

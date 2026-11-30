@@ -20,6 +20,7 @@ import {TICKS_PER_SECOND} from '../defs/time.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
+import type {GoodId} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import {findPath} from '../path.ts';
 import {routeTo, travelCost} from '../routing.ts';
@@ -32,9 +33,12 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {joinCrew, wantsCrew} from './constructionCrew.ts';
 import {
+  CREW,
   ENLIST,
-  isFree,
+  HAUL,
+  isFreeHauler,
   isStore,
   jobsSlice,
   stillToLoad,
@@ -87,9 +91,10 @@ function stillGood(world: World, unit: Unit | undefined, job: Job): boolean {
     if (to.workerId >= 0 || to.paused) return false;
     if (professionDef(postOf(to)).tool !== job.good) return false;
   }
+  if (job.kind === CREW && !wantsCrew(world, to)) return false;
   if (stillToLoad(job)) {
     const from = findBuilding(world, job.from);
-    if (!from || goodCount(supplyPile(from), job.good as never) < 1) {
+    if (!from || goodCount(supplyPile(from), job.good as never) < job.count) {
       return false;
     }
   }
@@ -119,13 +124,21 @@ function arrive(world: World): void {
       if (!walkRoute(world, unit, door)) jobs.delete(unitId);
       continue;
     }
-    if (!loading && job.kind === ENLIST) {
-      takeUpPost(world, unit, b);
+    if (!loading && job.kind !== HAUL) {
+      if (job.kind === ENLIST) takeUpPost(world, unit, b);
+      else joinCrew(world, unit, b);
       jobs.delete(unitId);
       continue;
     }
     handOver(world, unit, job, b);
   }
+}
+
+/** A load of material becomes part of a site or an upgrade. */
+function buildIn(world: World, b: Building, good: GoodId, n: number): void {
+  addGoods(b.needs, good, -n);
+  addGoods(b.spent, good, n);
+  consume(world, good, n);
 }
 
 /**
@@ -140,8 +153,10 @@ function deliver(world: World, unit: Unit, b: Building): boolean {
   const n = unit.carryCount;
   if (b.state === State.site) {
     if (goodCount(b.needs, good) < n) return false;
-    addGoods(b.needs, good, -n);
-    consume(world, good, n);
+    buildIn(world, b, good, n);
+  } else if (b.upgrade !== 0 && goodCount(b.needs, good) >= n) {
+    // For the upgrade going in, before the building's own use.
+    buildIn(world, b, good, n);
   } else if (isStore(b)) {
     addGoods(b.stock, good, n);
   } else {
@@ -235,7 +250,7 @@ function gatherIdle(world: World): void {
   const stores = world.players.map(p => storesOf(world, p.id));
   const spotsOf = new Map<number, number[]>();
   for (const unit of world.units.values()) {
-    if (!isFree(world, unit) || unit.carryGood !== NO_GOOD) continue;
+    if (!isFreeHauler(world, unit) || unit.carryGood !== NO_GOOD) continue;
     seen.add(unit.id);
     const idle = since.get(unit.id);
     if (idle === undefined) {

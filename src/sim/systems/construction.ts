@@ -1,23 +1,36 @@
 /**
- * Placing, building and demolishing (task 1B; upgrades are 2C's).
+ * Placing, building, upgrading and demolishing.
  *
  * A builder (a settler with a hammer) walks to a site and levels the ground
  * if it needs it. Carriers bring the materials, which pile up at the site.
  * Once the last one is in, the builder works a few seconds for each unit of material.
  * A site carriers cannot reach never starts, and says so.
  *
- * A builder with no site keeps the hammer a while, then returns it.
+ * An upgrade is built the same way into a standing building: materials come
+ * to it, a builder installs them, and meanwhile its worker works at half
+ * speed. A watchtower or fort that becomes the next type stays on its own
+ * tiles, which are the same size.
+ *
+ * A builder with no job keeps the hammer a while, then returns it.
  */
 import {tileIdx} from '../../shared/grid.ts';
 import type {CommandOf} from '../commands.ts';
 import {BUILDING_TYPE_IDS, buildingDef} from '../defs/buildings.ts';
-import {BUILD_TICKS_PER_MATERIAL} from '../defs/economy.ts';
-import {goodEntries, NO_GOOD, totalGoods} from '../defs/goods.ts';
+import {BUILD_TICKS_PER_MATERIAL, DEMOLISH_REFUND} from '../defs/economy.ts';
+import {
+  addGoods,
+  goodEntries,
+  NO_GOOD,
+  totalGoods,
+  type GoodAmounts,
+} from '../defs/goods.ts';
 import {
   BUILDER_LINGER_TICKS,
   FLATTEN_TICKS_PER_TILE,
   LEVEL_WITHIN,
 } from '../defs/logistics.ts';
+import {worksThisTick} from '../defs/seasons.ts';
+import {upgradeDef} from '../defs/upgrades.ts';
 import {
   footprintCentre,
   footprintOf,
@@ -37,6 +50,7 @@ import * as Action from '../ids/unitActionEnum.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import {travelCost, UNREACHABLE} from '../routing.ts';
 import {dict, int} from '../schema.ts';
+import {mayPlace, tierHeld} from '../tiers.ts';
 import {
   destroyBuilding,
   emit,
@@ -49,10 +63,25 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {
+  builderOf,
+  crewSlice,
+  isUpgrading,
+  isWorks,
+  releaseBuilder,
+  setBuilder,
+} from './constructionCrew.ts';
 import {bookings, inbound, unreserved, type Bookings} from './logisticsJobs.ts';
-import {doorIdx, reachableFromStore, storesOf} from './logisticsPlaces.ts';
+import {produce} from './logisticsLedger.ts';
+import {
+  accepts,
+  doorIdx,
+  nearestStore,
+  reachableFromStore,
+  storesOf,
+} from './logisticsPlaces.ts';
 import {isWalking, tileOf, walkRoute} from './movement.ts';
-import {leaveTrade, workerOf} from './staffing.ts';
+import {leaveTrade, postOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
 
 /** By site: ticks of levelling done. */
@@ -86,9 +115,15 @@ function unevenness(world: World, b: Building): {tiles: number[]; to: number} {
   };
 }
 
-/** The materials a building costs in all. */
-function materials(b: Building): number {
-  return totalGoods(buildingDef(b.type).cost);
+/** How long building takes once a cost's materials are in. */
+function buildTicksFor(cost: GoodAmounts): number {
+  return Math.max(1, totalGoods(cost)) * BUILD_TICKS_PER_MATERIAL;
+}
+
+/** The buildings that are not being torn down. What was demolished earlier
+ * this tick keeps no ground and no door. */
+function standingBuildings(world: World): Building[] {
+  return [...world.buildings.values()].filter(b => !b.dead);
 }
 
 function applyBuild(
@@ -97,9 +132,12 @@ function applyBuild(
   cmd: CommandOf<typeof K.build>,
 ): void {
   if (!BUILDING_TYPE_IDS.includes(cmd.building)) return;
-  if (!buildingDef(cmd.building).buildable) return;
-  // Without what was demolished earlier this tick: its door is nobody's.
-  const standing = [...world.buildings.values()].filter(b => !b.dead);
+  const def = buildingDef(cmd.building);
+  if (!def.buildable) return;
+  const standing = standingBuildings(world);
+  const held = tierHeld(standing, playerId);
+  const player = world.players[playerId]!;
+  if (!mayPlace(def, held, player.warriorPolicy)) return;
   const view = {map: world.map, buildings: standing};
   const {x, y, facing} = cmd;
   if (placementProblem(view, playerId, cmd.building, x, y, facing) !== null) {
@@ -117,7 +155,30 @@ function applyDemolish(
   cmd: CommandOf<typeof K.demolish>,
 ): void {
   const b = ownBuilding(world, playerId, cmd.buildingId);
-  if (b && b.type !== BuildingTypeId.headquarters) destroyBuilding(world, b);
+  if (!b || b.type === BuildingTypeId.headquarters) return;
+  salvage(world, b);
+  destroyBuilding(world, b);
+}
+
+/**
+ * Give back part of what went into a building its owner pulls down (one lost
+ * in a fight gives nothing). It goes straight onto the shelves of the nearest
+ * store that takes it: goods lie only at buildings, and this one is going.
+ */
+function salvage(world: World, b: Building): void {
+  const stores = storesOf(world, b.owner);
+  const from = doorIdx(world, b);
+  for (const [good, n] of goodEntries(b.spent)) {
+    const back = Math.floor(n * DEMOLISH_REFUND);
+    if (back === 0) continue;
+    // A site that can no longer be walked from still gives its share back.
+    const store =
+      nearestStore(world, stores, from, good) ??
+      stores.find(s => accepts(s, good));
+    if (!store) continue;
+    addGoods(store.stock, good, back);
+    produce(world, good, back);
+  }
 }
 
 function applySetPaused(
@@ -128,7 +189,7 @@ function applySetPaused(
   const b = ownBuilding(world, playerId, cmd.buildingId);
   if (!b) return;
   b.paused = cmd.paused;
-  if (b.state === State.site && cmd.paused) releaseBuilder(world, b);
+  if (isWorks(b) && cmd.paused) releaseBuilder(world, b);
 }
 
 function applySetSitePriority(
@@ -137,52 +198,88 @@ function applySetSitePriority(
   cmd: CommandOf<typeof K.setSitePriority>,
 ): void {
   const b = ownBuilding(world, playerId, cmd.buildingId);
-  if (b && b.state === State.site) b.priority = cmd.priority;
+  if (b && isWorks(b)) b.priority = cmd.priority;
 }
 
-/** Take a site's builder off it; it keeps the hammer. */
-function releaseBuilder(world: World, b: Building): void {
-  const builder = workerOf(world, b);
-  b.workerId = NO_ID;
-  if (builder) {
-    builder.homeId = NO_ID;
-    builder.action = Action.idle;
+/** Whether the seat already has, or is installing, an upgrade it may have
+ * only one of. */
+function hasAnywhere(world: World, owner: Owner, upgrade: number): boolean {
+  for (const b of world.buildings.values()) {
+    if (b.owner !== owner || b.dead) continue;
+    if (b.upgrade === upgrade || b.upgrades.some(u => u === upgrade)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function applyUpgrade(
+  world: World,
+  playerId: Owner,
+  cmd: CommandOf<typeof K.upgrade>,
+): void {
+  const b = ownBuilding(world, playerId, cmd.buildingId);
+  if (!b || b.state !== State.built || b.upgrade !== 0) return;
+  const def = upgradeDef(cmd.upgrade);
+  if (def.on !== b.type || b.upgrades.includes(def.id)) return;
+  if (def.oncePerPlayer && hasAnywhere(world, playerId, def.id)) return;
+  if (def.tier > tierHeld(standingBuildings(world), playerId)) return;
+  b.upgrade = def.id;
+  b.needs = {...def.cost};
+  b.buildTicks = 0;
+  b.buildTotal = buildTicksFor(def.cost);
+  b.priority = false;
+  if (world.admin.instantBuild) {
+    b.needs = {};
+    finishUpgrade(world, b);
   }
 }
 
-/** Whether a builder at this site would have something to do now. */
+/** Whether a builder at this job would have something to do now. */
 function hasWork(world: World, b: Building, booked: Bookings): boolean {
   if (totalGoods(b.needs) === 0) return true;
   if (unevenness(world, b).tiles.length > 0) return true;
   return goodEntries(b.needs).some(([good]) => inbound(booked, b.id, good) > 0);
 }
 
-/** Builders without a site: each takes the best waiting one; those left over
+/** Whether somebody is on the way to this job with a hammer already. */
+function isBeingJoined(b: Building, booked: Bookings): boolean {
+  return b.state === State.site
+    ? booked.enlisting.has(b.id)
+    : booked.crewing.has(b.id);
+}
+
+/** Whether a job has nobody, and a builder could be sent to it. */
+function needsBuilder(world: World, b: Building, booked: Bookings): boolean {
+  if (b.paused || builderOf(world, b) || isBeingJoined(b, booked)) {
+    return false;
+  }
+  // A site says whether it can be reached; an upgrade's status may be its
+  // worker's to say.
+  return b.state === State.site
+    ? b.status !== Status.unreachable
+    : reachableFromStore(world, b);
+}
+
+/** Builders without a job: each takes the best waiting one; those left over
  * go back to being carriers after a while. */
 function placeBuilders(
   world: World,
-  sites: readonly Building[],
+  works: readonly Building[],
   booked: Bookings,
 ): void {
   const spare: Unit[] = [];
   for (const u of world.units.values()) {
     if (isDead(u) || u.profession !== Profession.builder) continue;
     const home = findBuilding(world, u.homeId);
-    if (home && home.state === State.site && home.workerId === u.id) continue;
+    if (home && isWorks(home) && builderOf(world, home) === u) continue;
     if (home && home.workerId === u.id) home.workerId = NO_ID;
     u.homeId = NO_ID;
     if (u.order === Order.none) spare.push(u);
   }
   const since = getSlice(world, spareSlice);
-  const waiting = sites
-    .filter(
-      b =>
-        !b.paused &&
-        b.workerId === NO_ID &&
-        b.status !== Status.unreachable &&
-        // Somebody is on the way there with a hammer already.
-        !booked.enlisting.has(b.id),
-    )
+  const waiting = works
+    .filter(b => needsBuilder(world, b, booked))
     // Ready sites first, "this one first" before the rest, oldest first.
     .sort(
       (a, z) =>
@@ -204,8 +301,7 @@ function placeBuilders(
     });
     if (best < 0) continue;
     const [builder] = spare.splice(best, 1);
-    builder!.homeId = site.id;
-    site.workerId = builder!.id;
+    setBuilder(world, site, builder!);
     since.delete(builder!.id);
     walkRoute(world, builder!, door);
   }
@@ -225,38 +321,29 @@ function placeBuilders(
   for (const id of since.keys()) if (!kept.has(id)) since.delete(id);
 }
 
-/** A builder waiting at a stalled site leaves it for one that is ready and
+/** A builder waiting at a stalled job leaves it for one that is ready and
  * has nobody. */
 function moveStalledBuilders(
   world: World,
-  sites: readonly Building[],
+  works: readonly Building[],
   booked: Bookings,
 ): void {
   const ready = new Map<Owner, number>();
-  for (const b of sites) {
-    if (b.paused || b.workerId !== NO_ID || b.status === Status.unreachable) {
-      continue;
-    }
-    if (totalGoods(b.needs) === 0 && !booked.enlisting.has(b.id)) {
+  for (const b of works) {
+    if (totalGoods(b.needs) === 0 && needsBuilder(world, b, booked)) {
       ready.set(b.owner, (ready.get(b.owner) ?? 0) + 1);
     }
   }
-  for (const b of sites) {
+  for (const b of works) {
     const left = ready.get(b.owner) ?? 0;
-    if (left === 0 || b.workerId === NO_ID) continue;
+    if (left === 0 || !builderOf(world, b)) continue;
     if (hasWork(world, b, booked)) continue;
     releaseBuilder(world, b);
     ready.set(b.owner, left - 1);
   }
 }
 
-function complete(world: World, b: Building): void {
-  b.state = State.built;
-  b.status = Status.ok;
-  b.missing = NO_GOOD;
-  b.buildTicks = b.buildTotal;
-  releaseBuilder(world, b);
-  getSlice(world, levellingSlice).delete(b.id);
+function announceCompleted(world: World, b: Building): void {
   const at = footprintCentre(footprintOf(b));
   emit(world, {
     kind: Event.buildingCompleted,
@@ -267,10 +354,50 @@ function complete(world: World, b: Building): void {
   });
 }
 
+function complete(world: World, b: Building): void {
+  releaseBuilder(world, b);
+  b.state = State.built;
+  b.status = Status.ok;
+  b.missing = NO_GOOD;
+  b.buildTicks = b.buildTotal;
+  b.priority = false;
+  getSlice(world, levellingSlice).delete(b.id);
+  announceCompleted(world, b);
+}
+
+/** Make a building another type on the same tiles, with the same share of
+ * its hit points. */
+function becomeType(b: Building, type: Building['type']): void {
+  const {hp} = buildingDef(type);
+  b.hp = (hp * b.hp) / b.maxHp;
+  b.maxHp = hp;
+  b.type = type;
+}
+
+/** Install the upgrade whose work is done. */
+function finishUpgrade(world: World, b: Building): void {
+  if (b.upgrade === 0) return;
+  const def = upgradeDef(b.upgrade);
+  releaseBuilder(world, b);
+  b.upgrade = 0;
+  b.buildTicks = 0;
+  b.buildTotal = 0;
+  b.priority = false;
+  if (def.becomes === undefined) b.upgrades.push(def.id);
+  else becomeType(b, def.becomes);
+  if (postOf(b) === Profession.none) {
+    b.status = Status.ok;
+    b.missing = NO_GOOD;
+  }
+  getSlice(world, levellingSlice).delete(b.id);
+  announceCompleted(world, b);
+}
+
 /** Level the ground a tick further. True once it is level. */
 function level(world: World, b: Building): boolean {
   const {tiles, to} = unevenness(world, b);
   if (tiles.length === 0) return true;
+  if (!worksThisTick(world.tick)) return false;
   const done = getSlice(world, levellingSlice);
   const ticks = (done.get(b.id) ?? 0) + 1;
   if (ticks < tiles.length * FLATTEN_TICKS_PER_TILE) {
@@ -285,29 +412,35 @@ function level(world: World, b: Building): boolean {
   return true;
 }
 
-/** Put one tick of building into a site whose materials are all in. */
+/** Put one tick of building into a job whose materials are all in. */
 function raise(world: World, b: Building): void {
+  if (!worksThisTick(world.tick)) return;
   b.buildTicks++;
-  if (b.buildTicks >= b.buildTotal) complete(world, b);
+  if (b.buildTicks < b.buildTotal) return;
+  if (b.state === State.site) complete(world, b);
+  else finishUpgrade(world, b);
 }
 
-/** One tick at one site: why it waits, and the builder's work. */
-function tickSite(
+/** One tick at one job: why it waits, and the builder's work. */
+function tickWorks(
   world: World,
   b: Building,
   booked: Bookings,
   hammerToBeHad: boolean,
 ): void {
+  // A building with a worker of its own says why that one waits
+  // (production.ts); an upgrade speaks only for a building without.
+  const speaks = b.state === State.site || postOf(b) === Profession.none;
   const say = (
     status: Building['status'],
     missing: GoodId | typeof NO_GOOD = NO_GOOD,
   ): void => {
+    if (!speaks) return;
     b.status = status;
     b.missing = missing;
   };
-  if (b.buildTotal === 0) {
-    b.buildTotal = Math.max(1, materials(b)) * BUILD_TICKS_PER_MATERIAL;
-  }
+  if (b.buildTotal === 0)
+    b.buildTotal = buildTicksFor(buildingDef(b.type).cost);
   if (b.paused) return say(Status.paused);
   if (!reachableFromStore(world, b)) {
     releaseBuilder(world, b);
@@ -323,10 +456,10 @@ function tickSite(
     ? lacking
     : undefined;
 
-  const builder = workerOf(world, b);
+  const builder = builderOf(world, b);
   if (!builder) {
     if (waitingOn) return say(Status.noMaterials, waitingOn);
-    return hammerToBeHad || booked.enlisting.has(b.id)
+    return hammerToBeHad || isBeingJoined(b, booked)
       ? say(Status.noWorker)
       : say(Status.noTool, Good.hammer);
   }
@@ -381,41 +514,40 @@ function ownersWithAHammer(world: World, booked: Bookings): Set<Owner> {
 }
 
 function tickConstruction(world: World): void {
-  const sites: Building[] = [];
+  const works: Building[] = [];
   for (const b of world.buildings.values()) {
-    if (!b.dead && b.state === State.site) sites.push(b);
+    if (isWorks(b)) works.push(b);
   }
   const booked = bookings(world);
   const hammers = ownersWithAHammer(world, booked);
-  for (const b of sites) tickSite(world, b, booked, hammers.has(b.owner));
-  moveStalledBuilders(
-    world,
-    sites.filter(b => b.state === State.site),
-    booked,
-  );
-  placeBuilders(
-    world,
-    sites.filter(b => b.state === State.site),
-    booked,
-  );
+  for (const b of works) tickWorks(world, b, booked, hammers.has(b.owner));
+  const left = works.filter(b => b.state === State.site || isUpgrading(b));
+  moveStalledBuilders(world, left, booked);
+  placeBuilders(world, left, booked);
 }
 
 export function constructionSystem(): System {
   return {
     name: 'construction',
-    slices: [levellingSlice, spareSlice],
+    slices: [levellingSlice, spareSlice, crewSlice],
     commands: {
       [K.build]: applyBuild,
       [K.demolish]: applyDemolish,
       [K.setPaused]: applySetPaused,
       [K.setSitePriority]: applySetSitePriority,
+      [K.upgrade]: applyUpgrade,
     },
     tick: tickConstruction,
     buildingRemoved(world, building) {
       getSlice(world, levellingSlice).delete(building.id);
+      getSlice(world, crewSlice).delete(building.id);
     },
     unitRemoved(world, unit) {
       getSlice(world, spareSlice).delete(unit.id);
+      const crews = getSlice(world, crewSlice);
+      for (const [buildingId, unitId] of crews) {
+        if (unitId === unit.id) crews.delete(buildingId);
+      }
     },
   };
 }

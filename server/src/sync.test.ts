@@ -8,19 +8,42 @@ import type {
 import type {UnitRow} from '../../src/protocol/sabLayout.ts';
 import {decodeState} from '../../src/protocol/state.ts';
 import {DEFAULT_MAP_SIZE, tileIdx} from '../../src/shared/grid.ts';
+import * as BuildingStatus from '../../src/sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../../src/sim/ids/buildingTypeIdEnum.ts';
+import * as CommandKind from '../../src/sim/ids/commandKindEnum.ts';
 import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
+import * as NodeId from '../../src/sim/ids/nodeIdEnum.ts';
 import * as UnitAction from '../../src/sim/ids/unitActionEnum.ts';
+import * as UnitOrder from '../../src/sim/ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../../src/sim/ids/unitTypeIdEnum.ts';
-import {spawnUnit, type MapDelta} from '../../src/sim/world.ts';
+import {getSlice} from '../../src/sim/systems/system.ts';
+import {weatherSlice, type Weather} from '../../src/sim/systems/weather.ts';
+import {
+  destroyBuilding,
+  placeBuilding,
+  spawnUnit,
+  tileChanged,
+  type MapDelta,
+  type Unit,
+  type World,
+} from '../../src/sim/world.ts';
 import {
   addSeat,
   createRoom,
+  pumpRoom,
+  queueCommands,
   startMatch,
+  TICK_MS,
   type Room,
   type Seat,
 } from './rooms.ts';
-import {facedPoint, sendHot, sendInit, sendStruct} from './sync.ts';
+import {
+  facedPoint,
+  recomputeVision,
+  sendHot,
+  sendInit,
+  sendStruct,
+} from './sync.ts';
 
 /** A two-seat match with one human whose socket keeps what is written. */
 function rig(): {room: Room; seat: Seat; frames: Uint8Array[]} {
@@ -68,6 +91,81 @@ const rivalKeep = (room: Room, seat: Seat) =>
   [...room.world!.buildings.values()].find(
     b => b.owner !== seat.playerId && b.type === BuildingTypeId.headquarters,
   )!;
+
+/** A client must not learn what its fog hides by naming ids at it. The sim
+ * refuses the order, and the sim only ever runs here. */
+describe('an attack on a named target, as a client sends it', () => {
+  /** A match, with an ashigaru of the human seat by its headquarters. */
+  function armed(): {room: Room; seat: Seat; soldier: Unit; seq: number} {
+    const {room, seat} = rig();
+    const world = room.world!;
+    const home = [...world.buildings.values()].find(
+      b => b.owner === seat.playerId,
+    )!;
+    const soldier = spawnUnit(
+      world,
+      UnitTypeId.ashigaru,
+      seat.playerId,
+      home.x - 1.5,
+      home.y + 0.5,
+    );
+    return {room, seat, soldier, seq: seat.lastSeq};
+  }
+
+  /** The client's frame, then one tick of the room. */
+  function attack(
+    {room, seat, soldier, seq}: ReturnType<typeof armed>,
+    targetId: number,
+  ): void {
+    queueCommands(room, seat, seq + 1, [
+      {kind: CommandKind.attackTarget, unitIds: [soldier.id], targetId},
+    ]);
+    pumpRoom(room, room.matchStartMs! + (room.world!.tick + 1) * TICK_MS);
+  }
+
+  const stood = (soldier: Unit): unknown => ({
+    order: soldier.order,
+    targetId: soldier.targetId,
+    path: soldier.path,
+  });
+  const idle = {order: UnitOrder.none, targetId: -1, path: []};
+
+  it('ignores a unit out of sight', () => {
+    const match = armed();
+    const keep = rivalKeep(match.room, match.seat);
+    const hidden = spawnUnit(
+      match.room.world!,
+      UnitTypeId.settler,
+      keep.owner,
+      keep.x - 1.5,
+      keep.y + 0.5,
+    );
+    recomputeVision(match.room);
+    expect(match.seat.view!.vision.canSee(hidden.x, hidden.y)).toBe(false);
+    attack(match, hidden.id);
+    expect(stood(match.soldier)).toEqual(idle);
+  });
+
+  it('ignores a building out of sight', () => {
+    const match = armed();
+    attack(match, rivalKeep(match.room, match.seat).id);
+    expect(stood(match.soldier)).toEqual(idle);
+  });
+
+  it('goes after a unit in sight', () => {
+    const match = armed();
+    const {soldier} = match;
+    const seen = spawnUnit(
+      match.room.world!,
+      UnitTypeId.settler,
+      rivalKeep(match.room, match.seat).owner,
+      soldier.x - 3,
+      soldier.y,
+    );
+    attack(match, seen.id);
+    expect(soldier.targetId).toBe(seen.id);
+  });
+});
 
 describe('sendHot', () => {
   it("never sends a rival's unit that is out of sight", () => {
@@ -200,5 +298,213 @@ describe('sendStruct: the fog lifting owes what it hid', () => {
     room.world!.tick += 10;
     sendStruct(room, [], []);
     expect(deltasAt(frames, idx)).toHaveLength(0);
+  });
+});
+
+/** What a pump does with a burst's tile changes. */
+function publish(room: Room): void {
+  recomputeVision(room);
+  sendStruct(room, room.world!.pendingDeltas.splice(0), []);
+}
+
+function lastInit(frames: Uint8Array[]) {
+  const frame = decodeState(frames.at(-1)!);
+  if (frame?.kind !== 'init') throw new Error('no init frame');
+  return {...frame, json: frame.json as {buildings: BuildingSnap[]}};
+}
+
+/** A tree on open ground this seat has never looked at. */
+function farTree(world: World, seat: Seat): number {
+  const idx = world.map.node.findIndex(
+    (node, i) => node === NodeId.tree && !seat.view!.vision.explored[i],
+  );
+  expect(idx).toBeGreaterThanOrEqual(0);
+  return idx;
+}
+
+describe('a seat knows only what it has seen', () => {
+  it('hears nothing of ground that changed where it never looked', () => {
+    const {room, seat, frames} = rig();
+    const world = room.world!;
+    const idx = farTree(world, seat);
+    // A rival fells a tree and levels the ground, out of anyone's sight.
+    const height = world.map.height[idx]!;
+    world.map.node[idx] = NodeId.none;
+    world.map.height[idx] = height + 1;
+    tileChanged(world, idx);
+    publish(room);
+    expect(
+      structs(frames).flatMap(s => s.mapDeltas.map(d => d.idx)),
+    ).not.toContain(idx);
+    sendInit(room, seat);
+    const {map} = lastInit(frames);
+    expect(map.node[idx]).toBe(NodeId.tree);
+    expect(map.height[idx]).toBe(height);
+    expect(map.blocked[idx]).toBe(1);
+  });
+
+  it('rejoins to explored ground as it last saw it, not as it is', () => {
+    const {room, seat, frames} = rig();
+    const world = room.world!;
+    const idx = farTree(world, seat);
+    const {size} = world.map;
+    const x = (idx % size) + 0.5;
+    const y = ((idx / size) | 0) + 0.5;
+    // A scout looks, and leaves.
+    const scout = spawnUnit(world, UnitTypeId.settler, seat.playerId, x, y + 1);
+    publish(room);
+    world.units.delete(scout.id);
+    publish(room);
+    expect(seat.view!.vision.explored[idx]).toBe(1);
+    expect(seat.view!.vision.visible[idx]).toBe(0);
+
+    world.map.node[idx] = NodeId.none;
+    tileChanged(world, idx);
+    publish(room);
+    sendInit(room, seat);
+    expect(lastInit(frames).map.node[idx]).toBe(NodeId.tree);
+
+    // Looking again is what brings the news.
+    spawnUnit(world, UnitTypeId.settler, seat.playerId, x, y + 1);
+    publish(room);
+    sendInit(room, seat);
+    expect(lastInit(frames).map.node[idx]).toBe(NodeId.none);
+  });
+
+  it('keeps what its people saw while its player was away', () => {
+    const {room, seat, frames} = rig();
+    const world = room.world!;
+    const idx = farTree(world, seat);
+    const {size} = world.map;
+    seat.connected = false;
+    const scout = spawnUnit(
+      world,
+      UnitTypeId.settler,
+      seat.playerId,
+      (idx % size) + 0.5,
+      ((idx / size) | 0) + 1.5,
+    );
+    publish(room);
+    world.map.node[idx] = NodeId.none;
+    tileChanged(world, idx);
+    publish(room);
+    world.units.delete(scout.id);
+    publish(room);
+    seat.connected = true;
+    sendInit(room, seat);
+    expect(lastInit(frames).map.node[idx]).toBe(NodeId.none);
+  });
+
+  it('remembers a rival building it saw until it sees it gone', () => {
+    const {room, seat, frames} = rig();
+    const world = room.world!;
+    const idx = farTree(world, seat);
+    const {size} = world.map;
+    const x = idx % size;
+    const y = (idx / size) | 0;
+    world.map.node[idx] = NodeId.none;
+    const hut = placeBuilding(world, BuildingTypeId.woodcutter, 1, x, y, {
+      built: true,
+    });
+    const known = () => {
+      sendInit(room, seat);
+      const init = lastInit(frames);
+      return {
+        there: init.json.buildings.some(b => b.id === hut.id),
+        tile: init.map.buildingAt[idx],
+      };
+    };
+    publish(room);
+    expect(known()).toEqual({there: false, tile: -1});
+
+    const stand = () =>
+      spawnUnit(world, UnitTypeId.settler, seat.playerId, x + 0.5, y - 0.5);
+    let scout = stand();
+    publish(room);
+    world.units.delete(scout.id);
+    publish(room);
+    expect(known()).toEqual({there: true, tile: hut.id});
+
+    destroyBuilding(world, hut);
+    world.buildings.delete(hut.id);
+    publish(room);
+    expect(known()).toEqual({there: true, tile: hut.id});
+
+    scout = stand();
+    publish(room);
+    expect(known()).toEqual({there: false, tile: -1});
+  });
+
+  it("is told nothing of what goes on inside a rival's walls", () => {
+    const {room, seat, frames} = rig();
+    const keep = rivalKeep(room, seat);
+    keep.status = BuildingStatus.noInput;
+    keep.paused = true;
+    keep.spoilTick = 900;
+    const guard = spawnUnit(
+      room.world!,
+      UnitTypeId.ashigaru,
+      1,
+      keep.x,
+      keep.y,
+    );
+    guard.inside = true;
+    guard.homeId = keep.id;
+    spawnUnit(
+      room.world!,
+      UnitTypeId.settler,
+      seat.playerId,
+      keep.x - 1,
+      keep.y,
+    );
+    recomputeVision(room);
+    sendInit(room, seat);
+    expect(
+      lastInit(frames).json.buildings.find(b => b.id === keep.id),
+    ).toMatchObject({
+      garrison: 0,
+      status: BuildingStatus.ok,
+      paused: false,
+      spoilTick: -1,
+    });
+  });
+
+  it("is not told a rival's standing orders", () => {
+    const {room, seat, frames} = rig();
+    const u = spawnUnit(room.world!, UnitTypeId.musketeer, 1, 40.5, 41);
+    u.order = UnitOrder.patrol;
+    u.ammo = 5;
+    seat.view!.vision.visible[tileIdx(40, 41, room.world!.map.size)] = 1;
+    sendHot(room);
+    expect(rowOf(frames, u.id)).toMatchObject({order: UnitOrder.none, ammo: 0});
+  });
+});
+
+describe('the weather', () => {
+  /** The weather in every structural frame that carried any. */
+  const told = (frames: Uint8Array[]): Weather[] =>
+    structs(frames).flatMap(s => {
+      const {weather} = s as {weather?: Weather};
+      return weather ? [weather] : [];
+    });
+
+  it('reaches a seat once, again when it changes, and after a rejoin', () => {
+    const {room, seat, frames} = rig();
+    const later = () => {
+      room.world!.tick += 10;
+      sendStruct(room, [], []);
+    };
+    later();
+    later();
+    expect(told(frames)).toEqual([{rain: false, typhoon: null}]);
+
+    getSlice(room.world!, weatherSlice).rain = true;
+    later();
+    expect(told(frames).at(-1)).toMatchObject({rain: true});
+    expect(told(frames)).toHaveLength(2);
+
+    sendInit(room, seat);
+    later();
+    expect(told(frames)).toHaveLength(3);
   });
 });

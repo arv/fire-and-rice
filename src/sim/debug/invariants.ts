@@ -23,7 +23,7 @@ import {recomputeTileBlocked} from '../map.ts';
 import {
   bookingKey,
   bookings,
-  isCarrier,
+  isHauler,
   jobsSlice,
   stillToLoad,
   supplyPile,
@@ -113,7 +113,7 @@ function checkHauling(world: World, violations: string[]): void {
     }
     // Dropped at the next tick, with its carrier's goods.
     if (isDead(unit) || unit.order !== Order.none) continue;
-    if (!isCarrier(unit)) violations.push(`${name}: not a carrier`);
+    if (!isHauler(unit)) violations.push(`${name}: not a carrier`);
     if (!findBuilding(world, job.to)) {
       violations.push(`${name}: to a building that is gone`);
     }

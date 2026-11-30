@@ -15,18 +15,27 @@ import {
   totalGoods,
   type GoodAmounts,
 } from '../sim/defs/goods.ts';
+import {upgradeDef} from '../sim/defs/upgrades.ts';
 import {doorTile, footprintOf, forEachFootprintTile} from '../sim/footprint.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
+import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
-import {buildingModel, siteModel, type Model} from './buildingModels.ts';
+import {
+  buildingModel,
+  scaffoldModel,
+  siteModel,
+  type Model,
+  type PaddyLook,
+} from './buildingModels.ts';
 import {fogged, type Fog} from './fog.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {cornerHeight, heightAt} from './heights.ts';
 import {Instances} from './instances.ts';
 import {markerFor} from './markerChoice.ts';
 import type {Markers} from './markers.ts';
+import {fieldCalendar, paddyLook} from './paddyLook.ts';
 import {FULL_FRAME, WALL} from './palette.ts';
 import {doorAxes, INPUT_PILE, layPile, OUTPUT_PILE} from './piles.ts';
 import type {PileItem, PileShape} from './piles.ts';
@@ -39,6 +48,8 @@ interface Shown {
   snap: BuildingSnap;
   mesh: THREE.Mesh;
   model: Model;
+  /** Round a building an upgrade is going into. */
+  scaffold: THREE.Mesh | null;
   floor: number;
   /** Piles, as laid out when the building last changed. */
   piles: PileAt[];
@@ -54,11 +65,15 @@ interface PileAt {
   out: [number, number];
 }
 
-/** The materials of a site that have arrived: its cost less what it still
- * waits for. */
+/** The materials of a site, or of an upgrade, that have arrived: its cost
+ * less what it still waits for. */
 export function delivered(b: BuildingSnap): GoodAmounts {
   const out: GoodAmounts = {};
-  for (const [good, n] of goodEntries(buildingDef(b.type).cost)) {
+  const cost =
+    b.state === BuildingState.built && b.upgrade !== 0
+      ? upgradeDef(b.upgrade).cost
+      : buildingDef(b.type).cost;
+  for (const [good, n] of goodEntries(cost)) {
     const here = n - goodCount(b.needs, good);
     if (here > 0) addGoods(out, good, here);
   }
@@ -101,7 +116,7 @@ function pilesOf(b: BuildingSnap): PileAt[] {
   add(b.outputs, OUTPUT_PILE, doorSideways + 0.1, f.side / 2 + 0.4);
   // Goods in hand stand against the front wall, to the door's left.
   add(b.inputs, INPUT_PILE, doorSideways - 0.34, f.side / 2 - 0.14);
-  if (b.state === BuildingState.site) {
+  if (b.state === BuildingState.site || b.upgrade !== 0) {
     add(delivered(b), INPUT_PILE, doorSideways + 0.3, f.side / 2 - 0.14);
   } else if (totalGoods(b.stock) > 0) {
     add(sample(b.stock), OUTPUT_PILE, doorSideways + 1.1, f.side / 2 - 0.12);
@@ -135,6 +150,8 @@ export class Buildings {
   #viewer: Owner;
   #material: THREE.Material;
   #shown = new Map<EntityId, Shown>();
+  /** The sim's tick as last told: the time of year, for the fields. */
+  #tick = 0;
   #frames: Instances;
   #smoke: Instances;
   #matrix = new THREE.Matrix4();
@@ -172,6 +189,14 @@ export class Buildings {
     this.group.add(this.#frames.object, this.#smoke.object);
   }
 
+  /** Note the time. True if the fields are due a new look, for which
+   * `update` must be called. */
+  setTime(tick: number): boolean {
+    const due = fieldCalendar(tick) !== fieldCalendar(this.#tick);
+    this.#tick = tick;
+    return due;
+  }
+
   update(buildings: ReadonlyMap<EntityId, BuildingSnap>): void {
     for (const [id, entry] of this.#shown) {
       if (buildings.has(id)) continue;
@@ -181,6 +206,10 @@ export class Buildings {
     for (const [id, b] of buildings) {
       const floor = floorOf(this.#map, b);
       const site = b.state === BuildingState.site;
+      const paddy =
+        !site && b.type === BuildingTypeId.ricePaddy
+          ? paddyLook(b, this.#tick)
+          : undefined;
       // Only what the model is made from; remade when any of it changes.
       const key = [
         b.type,
@@ -190,12 +219,14 @@ export class Buildings {
         b.facing,
         b.x,
         b.y,
+        b.upgrade,
         floor.toFixed(2),
+        paddy ? Object.values(paddy).join() : '',
       ].join();
       let entry = this.#shown.get(id);
       if (entry?.key !== key) {
         if (entry) this.#remove(entry);
-        entry = this.#make(b, key, floor);
+        entry = this.#make(b, key, floor, paddy);
         this.#shown.set(id, entry);
       }
       entry.snap = b;
@@ -251,6 +282,7 @@ export class Buildings {
         });
       }
       mesh.visible = known;
+      if (entry.scaffold) entry.scaffold.visible = known;
       if (!seen) continue;
       for (const pile of entry.piles) this.#drawPile(pile, goods);
       const cx = f.x + f.side / 2;
@@ -354,12 +386,17 @@ export class Buildings {
     }
   }
 
-  #make(b: BuildingSnap, key: string, floor: number): Shown {
+  #make(
+    b: BuildingSnap,
+    key: string,
+    floor: number,
+    paddy: PaddyLook | undefined,
+  ): Shown {
     const colour = SEAT_COLOURS[b.owner] ?? WALL;
     const model =
       b.state === BuildingState.site
         ? siteModel(b.type, colour, b.build01)
-        : buildingModel(b.type, colour);
+        : buildingModel(b.type, colour, paddy);
     const mesh = new THREE.Mesh(model.geometry, this.#material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -369,11 +406,35 @@ export class Buildings {
     mesh.updateMatrix();
     mesh.matrixAutoUpdate = false;
     this.group.add(mesh);
-    return {key, snap: b, mesh, model, floor, piles: []};
+    return {
+      key,
+      snap: b,
+      mesh,
+      model,
+      scaffold: this.#scaffold(b, floor),
+      floor,
+      piles: [],
+    };
+  }
+
+  #scaffold(b: BuildingSnap, floor: number): THREE.Mesh | null {
+    if (b.state !== BuildingState.built || b.upgrade === 0) return null;
+    const f = footprintOf(b);
+    const mesh = new THREE.Mesh(scaffoldModel(f.side), this.#material);
+    mesh.castShadow = true;
+    mesh.position.set(f.x + f.side / 2, floor, f.y + f.side / 2);
+    mesh.updateMatrix();
+    mesh.matrixAutoUpdate = false;
+    this.group.add(mesh);
+    return mesh;
   }
 
   #remove(entry: Shown): void {
     this.group.remove(entry.mesh);
     entry.model.geometry.dispose();
+    if (entry.scaffold) {
+      this.group.remove(entry.scaffold);
+      entry.scaffold.geometry.dispose();
+    }
   }
 }

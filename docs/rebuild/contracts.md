@@ -30,7 +30,8 @@ runs once per process and every world shares the result.
 | Id enums | `src/sim/ids/` | One module per enum; types in `ids/types.ts`. Command values are replay format: append only. |
 
 Handled today: `moveUnits`, `attackMove`, `attackTarget`, `patrol`,
-`holdPosition`, `stopUnits` (orders.ts), `build`, `demolish` (construction),
+`holdPosition`, `stopUnits`, `useAbility`, `garrison`, `ungarrison`
+(orders.ts), `build`, `demolish` (construction),
 `admin`. Other commands nobody lists in a system's `commands` are accepted and
 ignored.
 
@@ -38,7 +39,15 @@ The orders carry `queue` (Shift: wait behind the route being walked), and
 `attackMove` carries `half`. `unit.order` is the order being walked; the route
 behind it, an attack-move's destination, the squad's pace and the arm's
 cooldown are in the `unitOrders` slice (systems/ordersState.ts). A system that
-takes a unit over (assembly, garrisoning) should clear its order and route.
+takes a unit over (assembly, say) should clear its order and route.
+
+A soldier inside a building has `inside` true and `homeId` the building.
+`abilityOn` and `abilityCooldown` are on the unit record and go over the wire
+as `FLAG_ABILITY` and `FLAG_COOLING`. All damage goes through
+`systems/damage.ts`. What military buildings ask carriers for is
+`militarySupplies` (systems/fortifications.ts). Who is inside, and how they
+get in and out, is systems/garrisons.ts. `attackTarget` does nothing unless
+the ordering seat sees the target (systems/sight.ts).
 
 ## The grid
 
@@ -47,7 +56,10 @@ takes a unit over (assembly, garrisoning) should clear its order and route.
 `forEachFootprintTile`, `footprintDistance`, `footprintCentre`, `doorTile`
 (outside the walls; carriers arrive and goods stack there) and
 `placementProblem`, which the sim and the build ghost both call. It knows
-ground, siting, steepness and doors. Territory and tiers are task 2C's.
+ground, siting, steepness and doors. There is no territory. What a seat's
+tier allows is `sim/tiers.ts`, which the sim and the build menu both ask. An
+upgrade that changes a building's type keeps its footprint, so the two types
+must be the same size.
 
 Tile (x, y) covers [x, x+1) × [y, y+1); index `y * size + x`; unit positions
 are in the same units; in three.js tile y is world z. The map is a play
@@ -88,18 +100,25 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
 - **No fog is drawn** by the placeholder view. The server still filters what
   it sends, and `explored` reaches the view in `MatchViewInit`. A solo save
   carries the explored grid it was handed, which today is empty.
-- **No lobby screen.** `net/lobbyClient.ts`, `app/netWorker.ts` and the server
-  build and type-check; nothing starts a networked match until task 2E. No
-  networked match has been tried.
+- **A networked match cannot end yet.** Nothing handles `surrender` and
+  `victory` is a stub, so the server never hands out a replay: it waits for a
+  decided match. There is no end screen, and the view goes on drawing its own
+  fog after a decision, though the server then sends everything.
+- **Computer seats sit still** until wave 3.
+- **No chat during a match.** The server relays and records it, and the
+  lobby has it; the HUD has no line for it.
 - **Replay uploads are off.** `app/replayUpload.ts` and the server's shelf
   are intact, but the shell no longer calls `uploadReplay`: the page that told
   players matches are uploaded, kept and possibly used as training data went
   with the old field guide. Put that disclosure back before calling it again.
 - **The replay surface pin is off** (`shared/replayVersion.ts` says why and
   how to restore it). Restore it before shipping replays.
-- Privacy gap for task 2E: `terrain`, `node` and `height` are sent whole at
-  match start and on rejoin. Once the sim fells trees and flattens sites,
-  they tell a rival's story through the fog.
+- The server keeps each seat's memory of the map (`SeatView.known`,
+  server/src/sync.ts), so a new mirrored grid is filtered with the rest.
+  The server passes on whatever id a client names, so **a handler for a
+  command that names a target must check the fog itself**, as `attackTarget`
+  does (systems/sight.ts; tested through the server in
+  server/src/sync.test.ts).
 - The panel's build and productivity bars read `buildTotal` and
   `productivity`, which nothing writes until task 1B does.
 

@@ -16,6 +16,8 @@ export const stipends = 12 as const;
 export const stable = 13 as const;
 export const market = 14 as const;
 export const teaHouse = 15 as const;
+/** Soldiers' gear at a castle, and sake for garrisons. */
+export const military = 16 as const;
 
 export type construction = typeof construction;
 export type upgrade = typeof upgrade;
@@ -32,3 +34,4 @@ export type stipends = typeof stipends;
 export type stable = typeof stable;
 export type market = typeof market;
 export type teaHouse = typeof teaHouse;
+export type military = typeof military;

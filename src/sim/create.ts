@@ -1,7 +1,12 @@
 /** Making a new world from a recipe. */
 import {DEFAULT_MAP_SIZE, MAX_MAP_SIZE, MIN_MAP_SIZE} from '../shared/grid.ts';
 import {Rng} from '../shared/rng.ts';
-import {START_ASHIGARU, START_SETTLERS, START_STOCK} from './defs/economy.ts';
+import {
+  SMITHY_DEFAULTS,
+  START_ASHIGARU,
+  START_SETTLERS,
+  START_STOCK,
+} from './defs/economy.ts';
 import {MAP_SIZE_BY_SEATS} from './defs/mapGen.ts';
 import {missionDef} from './defs/missions.ts';
 import {doorTile, FACE_SOUTH} from './footprint.ts';
@@ -76,6 +81,8 @@ export function emptyWorld(
       economyPolicy: 0,
       warriorPolicy: 0,
       prestige: 0,
+      smithy: SMITHY_DEFAULTS.map(t => ({...t})),
+      priceCut: {},
     })),
     starts: starts.map(s => ({x: s.x, y: s.y})),
     outcome: {state: Match.playing, winner: NO_ID},

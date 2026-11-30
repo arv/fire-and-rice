@@ -3,6 +3,8 @@
  * are in orders.ts.
  */
 import {tileIdx} from '../../shared/grid.ts';
+import {CHARGE_SPEED} from '../defs/combat.ts';
+import {isWinter, WINTER_WORK_SPEED} from '../defs/seasons.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
 import {unitDef, WALK_SPEED} from '../defs/units.ts';
 import * as Action from '../ids/unitActionEnum.ts';
@@ -10,6 +12,8 @@ import * as Order from '../ids/unitOrderEnum.ts';
 import {findPath, nearestWalkable, tileSpeed} from '../path.ts';
 import {routeTo} from '../routing.ts';
 import {isDead, type Unit, type World} from '../world.ts';
+import {isCharging} from './combatRules.ts';
+import {isHauler} from './logisticsJobs.ts';
 import {tickTrails, wearTile} from './movementTrails.ts';
 import {peekOrders} from './ordersState.ts';
 import type {System} from './system.ts';
@@ -82,18 +86,27 @@ function routeAround(world: World, unit: Unit): boolean {
   return beside >= 0 && walkTo(world, unit, beside % size, (beside / size) | 0);
 }
 
-/** Advance one unit along its path by one tick's walk. */
-function step(world: World, unit: Unit): void {
+/** How far a unit walks in one tick from where it stands, in tiles. */
+export function strideOf(world: World, unit: Unit): number {
   const {map} = world;
   const def = unitDef(unit.kind);
   const here = tileIdx(Math.floor(unit.x), Math.floor(unit.y), map.size);
   // A squad on the march keeps its slowest member's pace. The ground counts
   // after that, so that a road speeds the whole column.
   const pace = peekOrders(world, unit)?.pace ?? 0;
-  const speed = pace > 0 ? Math.min(pace, def.speed) : def.speed;
-  let left =
-    (WALK_SPEED * speed * tileSpeed(map, here, def.ignoresSlope)) /
-    TICKS_PER_SECOND;
+  let speed = pace > 0 ? Math.min(pace, def.speed) : def.speed;
+  if (isCharging(unit)) speed = def.speed * CHARGE_SPEED;
+  const snow = isWinter(world.tick) && isHauler(unit) ? WINTER_WORK_SPEED : 1;
+  return (
+    (WALK_SPEED * speed * snow * tileSpeed(map, here, def.ignoresSlope)) /
+    TICKS_PER_SECOND
+  );
+}
+
+/** Advance one unit along its path by one tick's walk. */
+function step(world: World, unit: Unit): void {
+  const {map} = world;
+  let left = strideOf(world, unit);
   while (left > 0 && unit.pathIdx < unit.path.length) {
     const next = unit.path[unit.pathIdx]!;
     // The ground changed under the plan. A unit under orders finds its own
@@ -131,6 +144,12 @@ function tickMovement(world: World): void {
     if (isWalking(unit)) {
       unit.action = Action.walk;
       step(world, unit);
+      // The march a squad's pace was set for ends with the walk. Left on, it
+      // would hold back whatever walk comes next.
+      if (!isWalking(unit)) {
+        const state = peekOrders(world, unit);
+        if (state) state.pace = 0;
+      }
     }
     // A plain move ends on arrival, also one that began on its own spot.
     if (unit.order === Order.move && !isWalking(unit)) unit.order = Order.none;

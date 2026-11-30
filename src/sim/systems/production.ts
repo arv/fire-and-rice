@@ -11,16 +11,23 @@ import {isWinter} from '../defs/seasons.ts';
 import {footprintCentre, footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
+import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as Event from '../ids/eventKindEnum.ts';
+import * as Good from '../ids/goodIdEnum.ts';
 import type {BuildingStatus, GoodId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import {bool, dict, int, record, type Infer} from '../schema.ts';
 import {emit, type Building, type Unit, type World} from '../world.ts';
+import {canStartCycle, startCycle} from './heavyFood.ts';
 import {bookings, unreserved, type Bookings} from './logisticsJobs.ts';
 import {consume, produce} from './logisticsLedger.ts';
 import {doorIdx, reachableFromStore, storesOf} from './logisticsPlaces.ts';
 import {isWalking, tileOf, walkRoute} from './movement.ts';
+import {advances, auraSources, pacedTicks} from './pace.ts';
 import {gather, tripsSlice} from './productionGather.ts';
+import {farm} from './productionPaddy.ts';
+import {raisePackHorse, stableSlice} from './productionStable.ts';
+import {nextToForge} from './smithing.ts';
 import {leaveTrade, postOf, workerOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
 
@@ -54,6 +61,7 @@ const WORKING: Work = {status: Status.ok, missing: NO_GOOD, worked: true};
 interface Pass {
   booked: Bookings;
   stores: Building[][];
+  auras: ReturnType<typeof auraSources>;
 }
 
 /** Why a post stands empty: no tool to be had, or nobody sent yet. */
@@ -89,6 +97,7 @@ function convert(
   worker: Unit,
   recipe: RecipeDef,
   recipeIndex: number,
+  pass: Pass,
 ): Work {
   if (!atPost(world, b, worker)) return standing(Status.ok);
   const centre = footprintCentre(footprintOf(b));
@@ -104,18 +113,21 @@ function convert(
     for (const [good, n] of goodEntries(recipe.inputs)) {
       if ((b.inputs[good] ?? 0) < n) return standing(Status.noInput, good);
     }
+    if (!canStartCycle(world, b)) return standing(Status.noFood);
+    startCycle(world, b);
     // Into the kiln: from here they are no longer goods.
     for (const [good, n] of goodEntries(recipe.inputs)) {
       addGoods(b.inputs, good, -n);
       consume(world, good, n);
     }
     b.recipe = recipeIndex;
-    b.cycleTicks = recipe.ticks;
+    b.cycleTicks = pacedTicks(world, b, pass.auras, recipe.ticks);
   }
   worker.action = Action.work;
-  b.progress++;
+  if (advances(world, b)) b.progress++;
   if (b.progress >= b.cycleTicks) {
     for (const [good, n] of goodEntries(recipe.outputs)) {
+      if (good === Good.horse && raisePackHorse(world, b)) continue;
       addGoods(b.outputs, good, n);
       produce(world, good, n);
     }
@@ -123,6 +135,16 @@ function convert(
     b.cycleTicks = 0;
   }
   return WORKING;
+}
+
+/** A smithy works whichever recipe is wanted most (smithing.ts), and rests
+ * when nothing is. */
+function forge(world: World, b: Building, worker: Unit, pass: Pass): Work {
+  const i = b.progress > 0 ? b.recipe : nextToForge(world, b);
+  const recipe = buildingDef(b.type).recipes[i];
+  if (recipe) return convert(world, b, worker, recipe, i, pass);
+  if (atPost(world, b, worker)) worker.action = Action.idle;
+  return standing(Status.ok);
 }
 
 function work(world: World, b: Building, pass: Pass): Work | null {
@@ -135,19 +157,37 @@ function work(world: World, b: Building, pass: Pass): Work | null {
   const worker = workerOf(world, b);
   if (!worker) return vacancy(world, b, pass);
   const def = buildingDef(b.type);
-  // The first recipe it can work. (A smithy's choice is task 2B's.)
+  // A paddy has no cycle of its own: it works to the year.
+  if (b.type === BuildingTypeId.ricePaddy) {
+    if (!atPost(world, b, worker)) return standing(Status.ok);
+    return farm(world, b, worker) ? WORKING : standing(Status.ok);
+  }
+  if (b.type === BuildingTypeId.smithy) return forge(world, b, worker, pass);
+  // The first recipe it can work.
   let blocked: Work | null = null;
   for (let i = 0; i < def.recipes.length; i++) {
     const recipe = def.recipes[i]!;
-    if (!recipe.gather) return convert(world, b, worker, recipe, i);
-    const ticks =
+    if (!recipe.gather) return convert(world, b, worker, recipe, i, pass);
+    const ticks = pacedTicks(
+      world,
+      b,
+      pass.auras,
       recipe.winterTicks && isWinter(world.tick)
         ? recipe.winterTicks
-        : recipe.ticks;
+        : recipe.ticks,
+    );
     const trip = getSlice(world, tripsSlice).get(b.id);
     if (trip && b.recipe !== i) continue;
+    if (!trip && !canStartCycle(world, b)) {
+      if (atPost(world, b, worker)) worker.action = Action.idle;
+      return standing(Status.noFood);
+    }
     const result = gather(world, b, worker, recipe, def.outputCap, i, ticks);
-    if (result === 'working') return WORKING;
+    if (result === 'working') {
+      // It has just set out: that is the start of a cycle.
+      if (!trip) startCycle(world, b);
+      return WORKING;
+    }
     if (result === 'idle') return standing(Status.ok);
     blocked = standing(
       result === 'outputFull' ? Status.outputFull : Status.noResource,
@@ -182,6 +222,7 @@ function tickProduction(world: World): void {
   const pass: Pass = {
     booked: bookings(world),
     stores: world.players.map(p => storesOf(world, p.id)),
+    auras: auraSources(world),
   };
   for (const b of world.buildings.values()) {
     if (b.dead || b.state !== State.built) continue;
@@ -204,11 +245,12 @@ function tickProduction(world: World): void {
 export function productionSystem(): System {
   return {
     name: 'production',
-    slices: [tripsSlice, stuckSlice],
+    slices: [tripsSlice, stuckSlice, stableSlice],
     tick: tickProduction,
     buildingRemoved(world, building) {
       getSlice(world, tripsSlice).delete(building.id);
       getSlice(world, stuckSlice).delete(building.id);
+      getSlice(world, stableSlice).delete(building.id);
     },
   };
 }

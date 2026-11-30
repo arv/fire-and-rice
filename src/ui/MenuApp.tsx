@@ -1,19 +1,33 @@
 /**
- * A plain start screen: a new game, the saved games, replays and the map
- * editor. The real one is a later task.
+ * A plain start screen: a new game, a game with other people, the saved
+ * games, replays and the map editor. The real one is a later task.
+ *
+ * The lobby is a face of this screen, so walking into a room, backing out and
+ * starting the match all happen without a navigation. The address follows
+ * along (?mp=CODE): it is the invite link, and what a reload comes back on.
  */
-import {For, Show, createResource, createSignal, type JSX} from 'solid-js';
+import {
+  For,
+  Show,
+  createResource,
+  createSignal,
+  onCleanup,
+  type JSX,
+} from 'solid-js';
 import {render} from 'solid-js/web';
 import {HEAD_BYTES} from '../app/fileStore';
 import {readReplayVersion} from '../app/replay';
 import {deleteReplayFile, listReplayFiles} from '../app/replayStore';
 import {goto} from '../app/router';
 import {deleteSaveFile, listSaveFiles} from '../app/saveStore';
-import {DEFAULT_SEED} from '../protocol/lobby';
+import type {LobbyRequest, LobbyResult} from '../net/lobbyClient';
+import {DEFAULT_SEED, defaultLobbyConfig} from '../protocol/lobby';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {canReadSave} from '../shared/saveVersion';
 import {Glyph} from './icons';
+import {Lobby} from './Lobby';
 import './menu.css';
+import {OpenGames} from './OpenGames';
 
 interface Row {
   name: string;
@@ -95,7 +109,34 @@ function Shelf(props: {
   );
 }
 
-function Menu(): JSX.Element {
+/** A room of one's own. Each gets a new map: the one fixed seed would make
+ * every match with others the same ground. */
+function newRoom(open: boolean): LobbyRequest {
+  const seed = 1 + Math.floor(Math.random() * 999_999);
+  return {mp: 'new', open, init: {...defaultLobbyConfig(), seed}};
+}
+
+/** The room the address names: an invite link, or a reload. */
+function roomFromUrl(): LobbyRequest | null {
+  const params = new URLSearchParams(location.search);
+  const mp = params.get('mp');
+  if (mp === null || mp === '') return null;
+  const request = newRoom(params.get('open') !== '0');
+  return mp === 'new' ? request : {...request, mp};
+}
+
+/** Write the room into the address, or take it out, keeping ?relay=: a
+ * reload without it would look for the room on a different server. */
+function setRoomInUrl(code: string | null): void {
+  const params = new URLSearchParams(location.search);
+  params.delete('open');
+  if (code === null) params.delete('mp');
+  else params.set('mp', code);
+  const query = params.toString();
+  history.replaceState(null, '', query ? `?${query}` : location.pathname);
+}
+
+function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
   const [seed, setSeed] = createSignal(String(DEFAULT_SEED));
   const [ai, setAi] = createSignal('0');
   const [saves, savesActions] = createResource(saveRows);
@@ -132,6 +173,10 @@ function Menu(): JSX.Element {
           Map editor
         </button>
       </form>
+      <OpenGames
+        onHost={() => props.onRoom(newRoom(true))}
+        onJoin={mp => props.onRoom({...newRoom(true), mp})}
+      />
       <Shelf
         title="Saved games"
         rows={saves()}
@@ -152,12 +197,64 @@ function Menu(): JSX.Element {
   );
 }
 
+export interface MenuHost {
+  /** A match with others has started: take the page from the menu. */
+  onBegin(lobby: LobbyResult): void;
+}
+
+function MenuApp(props: {host: MenuHost}): JSX.Element {
+  const [room, setRoom] = createSignal(roomFromUrl());
+  /** Whether the history entry under the lobby is ours to go back to. */
+  let pushed = false;
+
+  const enter = (request: LobbyRequest): void => {
+    // The same address for now: the code is written in once there is one.
+    history.pushState(null, '', location.pathname + location.search);
+    pushed = true;
+    setRoom(request);
+    if (request.mp !== 'new') setRoomInUrl(request.mp);
+  };
+  const leave = (): void => {
+    setRoom(null);
+    // Going back, not rewriting, so that Back from the start screen still
+    // leaves the way it did before the room was entered.
+    if (pushed) {
+      pushed = false;
+      history.back();
+    } else setRoomInUrl(null);
+  };
+
+  // The back gesture in a room means what the Leave button does. The browser
+  // has already moved, so only the screen is left to change; taking the
+  // lobby down closes its socket.
+  const onPop = (): void => {
+    pushed = false;
+    setRoom(roomFromUrl());
+  };
+  window.addEventListener('popstate', onPop);
+  onCleanup(() => window.removeEventListener('popstate', onPop));
+
+  return (
+    <Show when={room()} keyed fallback={<Menu onRoom={enter} />}>
+      {request => (
+        <Lobby
+          request={request}
+          onCode={setRoomInUrl}
+          onBegin={result => props.host.onBegin(result)}
+          onLeave={leave}
+          onRetry={() => setRoom({...request})}
+        />
+      )}
+    </Show>
+  );
+}
+
 let dispose: (() => void) | null = null;
 
-export function mountMenu(): void {
+export function mountMenu(host: MenuHost): void {
   const root = document.getElementById('menu')!;
   root.style.display = 'block';
-  dispose = render(() => <Menu />, root);
+  dispose = render(() => <MenuApp host={host} />, root);
 }
 
 export function unmountMenu(): void {

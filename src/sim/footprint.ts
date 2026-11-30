@@ -130,7 +130,7 @@ function anyAround(
 
 /**
  * Why `type` cannot be built with its top-left tile at (x, y), or null if it
- * can. Ground and siting rules only: territory and tier arrive with task 2C.
+ * can. Ground and siting rules only: what a seat's tier allows is tiers.ts.
  */
 export function placementProblem(
   view: PlacementView,

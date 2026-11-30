@@ -336,6 +336,8 @@ describe('a building that is blocked', () => {
   it('stops with a full stack when nobody can collect it', () => {
     const v = village(0);
     const {world} = v;
+    // No rice, so the headquarters recruits nobody to take the logs away.
+    delete v.hq.stock[GoodId.rice];
     plantGrove(world, v.at.x - 18, v.at.y + 4, 7, 1);
     const hut = built(v, BuildingTypeId.woodcutter, -10, 8);
     man(world, hut);

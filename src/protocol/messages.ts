@@ -7,6 +7,7 @@
 import type {Enum} from '../shared/enum.ts';
 import type {WorldConfig} from '../sim/create.ts';
 import type {DebugOverlay} from '../sim/debug/overlay.ts';
+import type {SmithyTarget} from '../sim/defs/economy.ts';
 import type {GoodAmounts} from '../sim/defs/goods.ts';
 import type {GameEvent} from '../sim/events.ts';
 import type {Facing} from '../sim/footprint.ts';
@@ -14,6 +15,7 @@ import type {
   BuildingState,
   BuildingStatus,
   BuildingTypeId,
+  CropStage,
   DifficultyId,
   EntityId,
   GoodId,
@@ -22,9 +24,11 @@ import type {
   PlayerKind,
   PolicyId,
   TierId,
+  UnitTypeId,
   UpgradeId,
 } from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
+import type {Weather} from '../sim/systems/weather.ts';
 import type {PlayerCommand} from '../sim/tick.ts';
 import type {MapDelta} from '../sim/world.ts';
 import * as MainToWorkerKindNs from './mainToWorkerKindEnum.ts';
@@ -53,13 +57,20 @@ export interface BuildingSnap {
   paused: boolean;
   priority: boolean;
   upgrade: UpgradeId | 0;
+  /** Upgrades installed. */
+  upgrades: UpgradeId[];
+  /** A paddy the scribe has surveyed. */
+  surveyed: boolean;
+  /** What a market sells. */
+  sales: GoodId[];
   /** Materials a site or upgrade still waits for. */
   needs: GoodAmounts;
   inputs: GoodAmounts;
   /** Goods stacked beside the door. */
   outputs: GoodAmounts;
   stock: GoodAmounts;
-  /** Construction after the last material, 0..1. */
+  /** Construction, or installing an upgrade, after the last material,
+   * 0..1; 1 for a built building with no upgrade going in. */
   build01: number;
   /** The recipe in hand as an index into the def's, or -1. */
   recipe: number;
@@ -75,6 +86,22 @@ export interface BuildingSnap {
   staffed: boolean;
   /** Soldiers inside. */
   garrison: number;
+  /** Who they are, for their owner. */
+  troops: TroopSnap[];
+  /** Soldiers ordered here and not yet armed. */
+  training: UnitTypeId[];
+  keepGarrisons: boolean;
+  /** A paddy's field, and the loads of rice in it. */
+  crop: CropStage;
+  cropLoads: number;
+  /** The tick the oldest food waiting outside spoils, or -1. */
+  spoilTick: number;
+}
+
+/** One soldier inside a building, where no unit row shows him. */
+export interface TroopSnap {
+  kind: UnitTypeId;
+  rank: number;
 }
 
 /** One seat's standing, for the top bar. */
@@ -87,10 +114,14 @@ export interface PlayerSnap {
   economyPolicy: PolicyId | 0;
   warriorPolicy: PolicyId | 0;
   prestige: number;
+  /** The share knocked off each good's market price (own seat only). */
+  priceCut: GoodAmounts;
   /** Everything in the seat's stores ({} once eliminated). */
   stock: GoodAmounts;
   population: number;
   populationCap: number;
+  /** What the smithies keep in store ([] for a rival). */
+  smithy: SmithyTarget[];
 }
 
 /** What changed in the buildings a seat knows (buildingFeed.ts). */
@@ -159,6 +190,9 @@ export interface StructuralUpdate {
   /** The seat's ever-seen grid, riding the same resync. */
   explored?: Uint8Array;
   admin: {enabled: boolean; instantBuild: boolean};
+  /** Rain and the typhoon announced or raging. The same for every seat.
+   * Absent = unchanged. */
+  weather?: Weather;
   events: GameEvent[];
   outcome: OutcomeSnap;
   /** The campaign mission this world is, with its objectives' latches. */

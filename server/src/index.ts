@@ -7,6 +7,8 @@ import {sanitizeChatText} from '../../src/protocol/chat.ts';
 import {
   defaultLobbyConfig,
   sanitizeLobbyConfig,
+  type ClientLobbyMsg,
+  type ServerLobbyMsg,
 } from '../../src/protocol/lobby.ts';
 import {decodeState, encodePong} from '../../src/protocol/state.ts';
 import {sanitizeCommands} from '../../src/sim/commands.ts';
@@ -194,9 +196,17 @@ const http = createServer((req, res) => {
   createReadStream(file).pipe(res);
 });
 
+/** The largest frame a client may send. The biggest honest one is a full
+ * frame of orders each naming an army; ws would otherwise take 100 MB. */
+const MAX_CLIENT_FRAME = 256 * 1024;
+
 // No permessage-deflate: at 20 Hz of small binary frames the zlib contexts
 // cost far more in CPU and per-socket memory than the bytes they save.
-const wss = new WebSocketServer({server: http, perMessageDeflate: false});
+const wss = new WebSocketServer({
+  server: http,
+  perMessageDeflate: false,
+  maxPayload: MAX_CLIENT_FRAME,
+});
 wss.on('error', err => console.error('[serf] websocket server error:', err));
 
 interface Conn {
@@ -224,20 +234,7 @@ const LIST_MIN_GAP_MS = 1000;
  * an error costs the seat its socket, which is too much for talking. */
 const CHAT_MIN_GAP_MS = 250;
 
-type LobbyMsg =
-  | {t: 'list'}
-  | {t: 'create'; open?: boolean; config?: unknown}
-  | {t: 'join'; code: string}
-  | {t: 'config'; config?: unknown}
-  | {t: 'visibility'; open?: boolean}
-  | {t: 'start'}
-  | {t: 'rejoin'; token: string}
-  | {t: 'debug'; enabled?: boolean}
-  | {t: 'hidden'; hidden?: boolean}
-  | {t: 'replay'}
-  | {t: 'chat'; text?: unknown};
-
-function sendJson(ws: WebSocket, msg: unknown): void {
+function sendJson(ws: WebSocket, msg: ServerLobbyMsg): void {
   // Simultaneous disconnects race the close callbacks: a seat can still
   // read `connected` while its socket is already CLOSING. ws's send() on a
   // non-open socket is a no-op rather than a throw (sendAfterClose swallows
@@ -296,7 +293,7 @@ wss.on('connection', (ws, req) => {
         handleLobby(
           ws,
           conn,
-          JSON.parse((data as Buffer).toString('utf8')) as LobbyMsg,
+          JSON.parse((data as Buffer).toString('utf8')) as ClientLobbyMsg,
         );
       }
     } catch (err) {
@@ -374,7 +371,7 @@ function releaseRoom(conn: Conn, ws: WebSocket): void {
   deleteRoomIfDead(room);
 }
 
-function handleLobby(ws: WebSocket, conn: Conn, msg: LobbyMsg): void {
+function handleLobby(ws: WebSocket, conn: Conn, msg: ClientLobbyMsg): void {
   switch (msg.t) {
     case 'list': {
       const now = Date.now();
@@ -415,8 +412,10 @@ function handleLobby(ws: WebSocket, conn: Conn, msg: LobbyMsg): void {
     }
     case 'join': {
       const room = getRoom(msg.code);
-      if (!room) throw new Error(`no room ${msg.code}`);
-      if (room.state !== 'lobby') throw new Error('match already started');
+      if (!room) throw new Error(`There is no room ${msg.code}.`);
+      if (room.state !== 'lobby') {
+        throw new Error('That match has already started.');
+      }
       // Already sitting here: refresh the view rather than release the seat
       // and immediately claim a second one.
       if (conn.room === room) {
@@ -425,7 +424,7 @@ function handleLobby(ws: WebSocket, conn: Conn, msg: LobbyMsg): void {
       }
       // Every seat counts, AI included: the world has no start layout past
       // four, so letting a fifth in made a room that could never begin.
-      if (room.seats.length >= MAX_SEATS) throw new Error('room full');
+      if (room.seats.length >= MAX_SEATS) throw new Error('That room is full.');
       releaseRoom(conn, ws);
       const seat = addSeat(room, 'human', ws);
       conn.room = room;
@@ -704,18 +703,22 @@ const restored = restorePersistedRooms(Date.now());
 if (restored > 0)
   console.log(`[serf] restored ${restored} room(s) from the previous process`);
 
-// Every deploy replaces this process: SIGTERM, grace, then the new image.
-// Running rooms go to disk for the next process; the sockets just die,
-// which is fine — clients reconnect-loop through the downtime and rejoin
-// by token once the new listener answers.
-process.on('SIGTERM', () => {
-  try {
-    console.log(`[serf] SIGTERM: persisted ${persistRooms()} running room(s)`);
-  } catch (err) {
-    console.error('[serf] SIGTERM: persisting rooms failed:', err);
-  }
-  process.exit(0);
-});
+// Every deploy replaces this process: SIGTERM, grace, then the new image
+// (SIGINT is Ctrl-C on a local run). Running rooms go to disk for the next
+// process; the sockets just die, which is fine — clients reconnect-loop
+// through the downtime and rejoin by token once the new listener answers.
+for (const signal of ['SIGTERM', 'SIGINT'] as const) {
+  process.on(signal, () => {
+    try {
+      console.log(
+        `[serf] ${signal}: persisted ${persistRooms()} running room(s)`,
+      );
+    } catch (err) {
+      console.error(`[serf] ${signal}: persisting rooms failed:`, err);
+    }
+    process.exit(0);
+  });
+}
 
 http.listen(PORT, () => {
   console.log(`serf relay listening on :${PORT} (tick ${TICK_MS}ms)`);

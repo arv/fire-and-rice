@@ -21,6 +21,7 @@ import {createWorldAsync, type WorldConfig} from '../sim/create';
 import {checkInvariants} from '../sim/debug/invariants';
 import {debugOverlay} from '../sim/debug/overlay';
 import {deserializeWorld, serializeWorld} from '../sim/save';
+import {weatherOf} from '../sim/systems/weather';
 import {TICK_MS, tickWorld, type PlayerCommand} from '../sim/tick';
 import type {World} from '../sim/world';
 import {REPLAY_FORMAT, serializeReplay, type ReplayData} from './replay';
@@ -408,6 +409,7 @@ function replayCommandsFor(tick: number): PlayerCommand[] {
 const buildingFeed = new BuildingFeed();
 let lastPlayersBody = '';
 let lastMiscBody = '';
+let lastWeatherBody = '';
 
 /**
  * Draw up and post a structural frame, and never throw out of it.
@@ -447,6 +449,8 @@ function postStructuralOrThrow(): void {
     world.missionId >= 0
       ? {id: world.missionId, done: [...world.objectivesDone]}
       : undefined;
+  const weather = weatherOf(world);
+  const weatherBody = JSON.stringify(weather);
   const miscBody = JSON.stringify([
     world.admin,
     world.outcome,
@@ -455,18 +459,21 @@ function postStructuralOrThrow(): void {
   ]);
   const playersChanged = playersBody !== lastPlayersBody;
   const miscChanged = miscBody !== lastMiscBody;
+  const weatherChanged = weatherBody !== lastWeatherBody;
   if (
     mapDeltas.length === 0 &&
     events.length === 0 &&
     !buildings &&
     !playersChanged &&
     !miscChanged &&
+    !weatherChanged &&
     debug === undefined
   ) {
     return;
   }
   lastPlayersBody = playersBody;
   lastMiscBody = miscBody;
+  lastWeatherBody = weatherBody;
   const msg: StructuralUpdate = {
     type: WorkerToMainKind.structural,
     tick: world.tick,
@@ -477,6 +484,7 @@ function postStructuralOrThrow(): void {
     invariantViolations: lastInvariantViolations,
     ...(buildings ? {buildings} : {}),
     ...(playersChanged ? {players} : {}),
+    ...(weatherChanged ? {weather} : {}),
     ...(debug ? {debug} : {}),
     ...(mission ? {mission} : {}),
   };

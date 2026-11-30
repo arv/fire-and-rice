@@ -14,6 +14,7 @@ import {footprintCentre, footprintOf} from '../sim/footprint';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as EventKind from '../sim/ids/eventKindEnum.ts';
+import {TIER_NAMES} from '../ui/buildLock';
 import {mountHud} from '../ui/mount';
 import {
   setDebugLines,
@@ -27,8 +28,8 @@ import {
   setPlayers,
   setSimTick,
   setSpeed,
-  setTyphoonAt,
   setViolations,
+  setWeather,
   speed,
 } from '../ui/store';
 import {showFatal} from './fatalScreen';
@@ -45,6 +46,14 @@ import type {Screen} from './screen';
 import {holdServiceWorkerUpdates} from './serviceWorker';
 import {WorkerSimHost} from './simHost';
 import {createWakeLock, domWakeLockPort} from './wakeLock';
+
+/** What each season's first day is news of, in season order. */
+const SEASON_NEWS = [
+  'Spring: farmers plant the paddies.',
+  'Summer: the rice grows. Watch for typhoons.',
+  'Autumn: the harvest begins.',
+  'Winter: snow slows carriers and building.',
+];
 
 export interface MatchOptions {
   loadData?: string;
@@ -129,7 +138,10 @@ export async function runMatch(
       send: commands => {
         if (!replay) host.sendCommands(commands);
       },
-      togglePause: () => changeSpeed(speed() === 0 ? resumeSpeed : 0),
+      // A shared world waits for nobody.
+      togglePause: () => {
+        if (!net) changeSpeed(speed() === 0 ? resumeSpeed : 0);
+      },
       canOrder: !replay,
     });
     /** What the seat has finished building, which is what unlocks. */
@@ -148,11 +160,18 @@ export async function runMatch(
     };
     publishOwned();
     const hear = (event: GameEvent): void => {
-      if (
-        event.kind === EventKind.typhoonWarning &&
-        (event.playerId === EVERYONE || event.playerId === config.myPlayerId)
-      ) {
-        setTyphoonAt(event.atTick);
+      if (event.playerId !== EVERYONE && event.playerId !== config.myPlayerId) {
+        return;
+      }
+      if (event.kind === EventKind.tierUnlocked) {
+        setNotice(
+          `Tier ${'I'.repeat(event.tier)}: ${TIER_NAMES[event.tier]} unlocked`,
+        );
+      }
+      if (event.kind === EventKind.seasonChanged) {
+        setNotice(SEASON_NEWS[event.season]!);
+      } else if (event.kind === EventKind.typhoonWarning) {
+        setNotice('A typhoon is coming. The minimap shows where.');
       }
     };
     teardown.push(() => controls.dispose());
@@ -162,7 +181,7 @@ export async function runMatch(
     const root = document.getElementById('ui')!;
     teardown.push(
       mountHud(root, {
-        onSpeed: changeSpeed,
+        ...(net ? {} : {onSpeed: changeSpeed}),
         ...(net || replay
           ? {}
           : {
@@ -196,7 +215,13 @@ export async function runMatch(
                     ? await saveReplayFile(stampName(new Date()), data)
                     : null;
                   setNotice(
-                    name ? `Replay saved as ${name}` : 'No replay to save',
+                    name
+                      ? `Replay saved as ${name}`
+                      : net
+                        ? // The log would show the whole world to a seat
+                          // still playing in fog.
+                          'A replay is ready once the match is decided'
+                        : 'No replay to save',
                   );
                 });
               },
@@ -209,9 +234,13 @@ export async function runMatch(
                 arm: mode => controls.arm(mode),
                 hold: () => controls.hold(),
                 stop: () => controls.stop(),
+                spearWall: () => controls.spearWall(),
+                charge: () => controls.charge(),
               },
             }),
         onGroup: digit => controls.recall(digit),
+        onPickUnit: (id, shift) => controls.pickUnit(id, shift),
+        onSelectArmy: kind => controls.selectArmy(kind),
         onMenu: () => goto('/', {force: true}),
         minimap: {
           world: mirror,
@@ -235,6 +264,7 @@ export async function runMatch(
         setSimTick(msg.tick);
         if (msg.players) setPlayers(msg.players);
         setOutcome(msg.outcome);
+        if (msg.weather) setWeather(msg.weather);
         setViolations(msg.invariantViolations);
         setDebugLines(msg.debug?.lines ?? []);
         msg.events.forEach(hear);

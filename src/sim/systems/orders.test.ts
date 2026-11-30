@@ -4,6 +4,7 @@
  */
 import {describe, expect, it} from 'vitest';
 import type {SimCommand} from '../commands.ts';
+import {unitDef} from '../defs/units.ts';
 import {hashWorld} from '../hash.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
@@ -279,6 +280,16 @@ describe('attack-move', () => {
     expect(peekOrders(world, horse)!.pace).toBe(0);
   });
 
+  it('leaves the squad’s pace behind when the march is over', () => {
+    const world = bareWorld();
+    const horse = man(world, 10, 10, samurai);
+    const foot = man(world, 10, 11, ashigaru);
+    order(world, move([horse, foot], 16, 10));
+    expect(peekOrders(world, horse)!.pace).toBe(1);
+    until(world, () => stands(horse) && stands(foot));
+    expect(peekOrders(world, horse)!.pace).toBe(0);
+  });
+
   it('arrives with the spears in front and the guns behind', () => {
     const world = bareWorld();
     const squad = [
@@ -461,7 +472,47 @@ describe('attack', () => {
     expect(squad.every(stands)).toBe(true);
   });
 
-  it('is what a queued attack-move onto an enemy building becomes', () => {
+  it('is what a queued attack-move onto an enemy building in sight becomes', () => {
+    const world = bareWorld(2);
+    const tower = placeBuilding(
+      world,
+      BuildingTypeId.watchtower,
+      1,
+      O + 16,
+      O + 10,
+      {
+        built: true,
+      },
+    );
+    const u = man(world, 10, 10);
+    order(world, move([u], 12, 14), attackMove([u], 16, 10, {queue: true}));
+    expect(until(world, () => u.order === Order.attack)).toBe(true);
+    expect(u.targetId).toBe(tower.id);
+  });
+
+  it('cannot name what its seat does not see', () => {
+    const world = bareWorld(2);
+    const tower = placeBuilding(
+      world,
+      BuildingTypeId.watchtower,
+      1,
+      O + 40,
+      O + 10,
+      {built: true},
+    );
+    const hidden = man(world, 30, 30, settler, 1);
+    const u = man(world, 10, 10);
+    for (const targetId of [tower.id, hidden.id]) {
+      order(world, {kind: K.attackTarget, unitIds: [u.id], targetId});
+      expect(u.order).toBe(Order.none);
+      expect(u.targetId).toBe(-1);
+    }
+    // Nor does a walk there turn into an assault, which would tell.
+    order(world, move([u], 40, 10));
+    expect(u.order).toBe(Order.move);
+  });
+
+  it('attack-moves onto a hidden building and takes it on once near', () => {
     const world = bareWorld(2);
     const tower = placeBuilding(
       world,
@@ -469,14 +520,13 @@ describe('attack', () => {
       1,
       O + 30,
       O + 10,
-      {
-        built: true,
-      },
+      {built: true},
     );
     const u = man(world, 10, 10);
-    order(world, move([u], 12, 10), attackMove([u], 30, 10, {queue: true}));
-    expect(until(world, () => u.order === Order.attack)).toBe(true);
-    expect(u.targetId).toBe(tower.id);
+    order(world, attackMove([u], 30, 10));
+    expect(u.order).toBe(Order.attackMove);
+    expect(until(world, () => u.targetId === tower.id)).toBe(true);
+    expect(until(world, () => tower.hp < tower.maxHp)).toBe(true);
   });
 
   it('is nothing against a building with no place in a fight', () => {
@@ -506,7 +556,7 @@ describe('blows', () => {
     const rider = man(world, 11, 10, samurai, 1);
     tickWorld(world, []);
     expect(rider.maxHp - rider.hp).toBe(20);
-    expect(spear.maxHp - spear.hp).toBe(25);
+    expect(spear.maxHp - spear.hp).toBe(unitDef(samurai).damage);
     expect(spear.targetId).toBe(rider.id);
     expect(rider.targetId).toBe(spear.id);
   });

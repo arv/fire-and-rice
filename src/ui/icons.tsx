@@ -120,6 +120,10 @@ const GLYPHS = {
     'M12 9a3 3 0 1 0 .1 0z',
     'M15 12c0-8-7-11-12-8 5-1 7 1 7 5M9 12c0 8 7 11 12 8-5 1-7-1-7-5',
   ],
+  rain: [
+    'M7 14a4.5 4.5 0 0 1 .5-9 6 6 0 0 1 11 2 3.5 3.5 0 0 1-.5 7z',
+    'M8 17l-1.5 4M13 17l-1.5 4M18 17l-1.5 4',
+  ],
   soldier: ['M4 20L18 6', 'f:M21 3l-1.5 6.5-5-5z', 'M6 14l4 4'],
   stop: ['f:M6 6h12v12H6z'],
   // An arrow on its way, a loop walked round, and a shield planted.
@@ -128,6 +132,9 @@ const GLYPHS = {
     'M5 11V9a3 3 0 0 1 3-3h10M15 3l3 3-3 3',
     'M19 13v2a3 3 0 0 1-3 3H6M9 21l-3-3 3-3',
   ],
+  // Spears set in a row, and guns going off together.
+  wall: ['M4 20L9 4M10 20l5-16M16 20l5-16', 'M3 14h17'],
+  volley: ['M3 8h9M3 12h9M3 16h9', 'M15 8l5-2M15 12h6M15 16l5 2'],
   hold: ['M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', 'M12 7v10'],
   // The four seasons: blossom, sun, leaf, snow.
   spring: [

@@ -18,10 +18,12 @@ import {hashWorld} from './hash.ts';
 import * as BuildingTypeId from './ids/buildingTypeIdEnum.ts';
 import * as K from './ids/commandKindEnum.ts';
 import * as Consumer from './ids/consumerIdEnum.ts';
+import * as Crop from './ids/cropStageEnum.ts';
 import * as GoodId from './ids/goodIdEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
 import type {BuildingTypeId as BuildingType} from './ids/types.ts';
 import * as UnitTypeId from './ids/unitTypeIdEnum.ts';
+import * as UpgradeId from './ids/upgradeIdEnum.ts';
 import {MAP_SHAPE} from './map.ts';
 import {deserializeWorld, serializeWorld} from './save.ts';
 import {
@@ -34,8 +36,11 @@ import {
   SchemaError,
   type Type,
 } from './schema.ts';
-import {takeUpPost} from './systems/staffing.ts';
+import {joinCrew} from './systems/constructionCrew.ts';
+import {raisePackHorse} from './systems/productionStable.ts';
+import {leaveTrade, takeUpPost} from './systems/staffing.ts';
 import {defineSlice, getSlice, type System} from './systems/system.ts';
+import {weatherSlice} from './systems/weather.ts';
 import {run} from './testUtils.ts';
 import type {PlayerCommand} from './tick.ts';
 import {
@@ -103,6 +108,23 @@ function busyWorld(): World {
   const kiln = place(BuildingTypeId.charcoalKiln, 1, -4);
   kiln.inputs = {[GoodId.log]: 2};
   hand(kiln);
+  // A smith part way through a meal, with more spears to forge than there
+  // are in store.
+  world.players[0]!.smithy[0]!.keep = 9;
+  const smithy = place(BuildingTypeId.smithy, -6, 5);
+  smithy.inputs = {
+    [GoodId.pigIron]: 2,
+    [GoodId.charcoal]: 2,
+    [GoodId.fish]: 2,
+  };
+  hand(smithy);
+  // A watchtower the starting ashigaru are walking to, and a castle a
+  // settler is walking to, to be armed.
+  place(BuildingTypeId.watchtower, -9, 10);
+  const castle = place(BuildingTypeId.castle, 9, -9);
+  castle.inputs = {[GoodId.spear]: 1};
+  castle.training = [UnitTypeId.ashigaru];
+  castle.keepGarrisons = true;
   // A site being levelled by its builder, and two builders to spare: one
   // takes the other site, one waits.
   const uneven = place(BuildingTypeId.market, 5, 3, false);
@@ -115,11 +137,46 @@ function busyWorld(): World {
     paused.paused = true;
   }
 
+  // A tower becoming a fort, with its builder on it.
+  const tower = place(BuildingTypeId.watchtower, -6, 9);
+  tower.upgrade = UpgradeId.fort;
+  tower.needs = {[GoodId.stone]: 1};
+  tower.spent = {[GoodId.log]: 2};
+  const crew = hand(place(BuildingTypeId.woodcutter, -9, 9));
+  leaveTrade(world, crew);
+  joinCrew(world, crew, tower);
+  // A forester out planting, and a scribe with nothing to survey.
+  hand(place(BuildingTypeId.forester, -9, -6));
+  hand(place(BuildingTypeId.scribeHouse, 10, 7));
+  // A market that has made a sale and begun another.
+  const market = place(BuildingTypeId.market, 10, -5);
+  market.sales = [GoodId.log, GoodId.rice];
+  market.inputs = {[GoodId.rice]: 2, [GoodId.log]: 2};
+  hand(market);
+  world.players[0]!.priceCut = {[GoodId.stone]: 0.1};
+  run(world, 2);
+  market.progress = market.cycleTicks - 1;
+  const weired = place(BuildingTypeId.ricePaddy, 14, -10);
+  weired.upgrades = [UpgradeId.irrigationWeir];
+
   const walkers = [...world.units.values()]
     .filter(u => u.owner === 0 && u.kind === UnitTypeId.settler)
     .slice(0, 4)
     .map(u => u.id);
+  const veteran = [...world.units.values()].find(
+    u => u.owner === 0 && u.kind === UnitTypeId.ashigaru,
+  )!.id;
   const orders: PlayerCommand[] = [
+    {
+      playerId: 0,
+      cmd: {
+        kind: K.moveUnits,
+        unitIds: [veteran],
+        x: start.x - 12,
+        y: start.y + 12,
+        queue: false,
+      },
+    },
     {
       playerId: 0,
       cmd: {
@@ -148,6 +205,10 @@ function busyWorld(): World {
       start.x + dx + 0.5,
       start.y + 13.5,
     );
+  // A damaged castle eating its rice.
+  const damaged = place(BuildingTypeId.castle, -9, 9);
+  damaged.hp -= 100;
+  damaged.inputs = {[GoodId.rice]: 2};
   const fighter = soldier(0, 8);
   soldier(1, 9);
   const march = {unitIds: [fighter.id], x: start.x + 8, y: start.y + 13};
@@ -158,8 +219,17 @@ function busyWorld(): World {
     },
     {playerId: 0, cmd: {kind: K.moveUnits, ...march, queue: true}},
   );
+  // A planted paddy, food going stale at a door, and a stable that has
+  // raised a pack horse.
+  const paddy = place(BuildingTypeId.ricePaddy, -9, 7);
+  paddy.crop = Crop.growing;
+  paddy.cropLoads = 6;
+  place(BuildingTypeId.fishery, 10, 5).outputs = {[GoodId.fish]: 3};
+  raisePackHorse(world, place(BuildingTypeId.stable, 9, -4));
   run(world, 45, orders);
   world.objectivesDone = [false];
+  // Weather is summer's, which this world has not reached.
+  getSlice(world, weatherSlice).typhoons = [{x: 3, y: 4, atTick: 9000}];
   return world;
 }
 

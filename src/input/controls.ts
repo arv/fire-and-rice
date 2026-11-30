@@ -6,7 +6,8 @@
  *   click on one selects all of its kind in view. A click on a building
  *   opens its panel.
  * - Right-click sends the selected units, or its soldiers at an enemy under
- *   the pointer. A, M and P arm an attack-move, a move or a patrol for the
+ *   the pointer or into a military building of yours. W braces a spear wall,
+ *   C charges, and V arms a volley. A, M and P arm an attack-move, a move or a patrol for the
  *   next click; the right button or Escape disarms. Shift on either queues
  *   the order behind the route being walked. S stops them, H holds them.
  *   The minimap takes the same orders.
@@ -18,7 +19,12 @@
  * - Space pauses; Escape backs out.
  */
 import type {WorldMirror} from '../app/mirror';
-import {auxByte, type SabReader} from '../protocol/sabLayout';
+import {
+  auxByte,
+  FLAG_ABILITY,
+  FLAG_COOLING,
+  type SabReader,
+} from '../protocol/sabLayout';
 import type {MatchView} from '../render/viewApi';
 import type {SimCommand} from '../sim/commands';
 import {buildingDef} from '../sim/defs/buildings';
@@ -27,8 +33,11 @@ import {
   FACE_SOUTH,
   footprintCentre,
   footprintOf,
+  forEachFootprintTile,
   placementProblem,
 } from '../sim/footprint';
+import * as Ability from '../sim/ids/abilityIdEnum.ts';
+import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {BuildingTypeId, EntityId, UnitTypeId} from '../sim/ids/types';
 import {playMax, playMin} from '../sim/map';
@@ -45,16 +54,22 @@ import {
   setPlacingProblem,
   setSelectedBuilding,
   setSelectedUnits,
+  setUnitFaces,
   setUnitSummary,
+  setArmy,
+  type ArmyRow,
+  type UnitFace,
   type UnitSummary,
 } from '../ui/store';
 import {ControlGroups, keyDigit, type ControlGroup} from './groups';
 import {
   armedOrder,
+  CHARGE_KEY,
   HOLD_KEY,
   keyLetter,
   ORDER_KEYS,
   rightClickOrder,
+  SPEAR_WALL_KEY,
   STOP_KEY,
   tapOrder,
   type Aim,
@@ -80,8 +95,11 @@ const DOUBLE_CLICK_PX = 8;
 const DOUBLE_TAP_PX = 24;
 /** How near the pointer an enemy must be drawn to be the one clicked. */
 const ENEMY_REACH_PX = 16;
-/** How often the unit card and the group bar are brought up to date. */
+/** How often the unit card, the group bar and the army are brought up to
+ * date. */
 const REFRESH_MS = 250;
+/** The most selected units the card shows one by one. */
+const MOST_FACES = 24;
 
 export interface ControlsInit {
   canvas: HTMLCanvasElement;
@@ -181,6 +199,7 @@ export class Controls {
     // going to select somebody.
     if (mode !== null) {
       if (!this.#init.canOrder || selectedUnits().length === 0) return;
+      if (mode === 'volley' && this.#squad().gunners.length === 0) return;
       setPlacing(null);
       this.#lastTap = null;
     }
@@ -189,12 +208,51 @@ export class Controls {
 
   /** The selected soldiers hold where they stand. */
   hold(): void {
-    this.#atOnce(this.#squad().soldiers, CommandKind.holdPosition, 'hold');
+    const ids = [...this.#squad().soldiers];
+    this.#atOnce(ids, {kind: CommandKind.holdPosition, unitIds: ids}, 'hold');
+  }
+
+  /** Brace the selected spearmen in a spear wall, or stand them down. */
+  spearWall(): void {
+    this.#ability(Ability.spearWall, 'hold');
+  }
+
+  /** The selected samurai charge. */
+  charge(): void {
+    this.#ability(Ability.charge, 'attack');
+  }
+
+  /** A portrait on the card: that one alone, or with Shift, without it. */
+  pickUnit(id: EntityId, shift: boolean): void {
+    // The next tap is a new order: this is another squad.
+    this.#lastTap = null;
+    if (this.#unitRow(id) === undefined) return;
+    this.#select(
+      shift ? selectedUnits().filter(other => other !== id) : [id],
+      -1,
+    );
+  }
+
+  /** Select every soldier of yours on the map, or all of one type. */
+  selectArmy(kind?: UnitTypeId): void {
+    this.#lastTap = null;
+    const {latest} = this.#init.units;
+    const ids: EntityId[] = [];
+    for (let i = 0; i < latest.count; i++) {
+      const id = latest.ids[i]!;
+      if (!this.#isOwn(id)) continue;
+      const found = this.#kindOf(id)!;
+      if (unitDef(found).soldier && (kind === undefined || found === kind)) {
+        ids.push(id);
+      }
+    }
+    this.#select(ids, -1);
   }
 
   /** Everybody selected stops. */
   stop(): void {
-    this.#atOnce(selectedUnits(), CommandKind.stopUnits, 'stop');
+    const ids = [...selectedUnits()];
+    this.#atOnce(ids, {kind: CommandKind.stopUnits, unitIds: ids}, 'stop');
   }
 
   /** Whether a plain click is an order just now. The minimap asks before it
@@ -221,7 +279,12 @@ export class Controls {
       this.arm(null);
       return;
     }
-    const aim: Aim = {...this.#playTile(x, y), enemyId: -1};
+    const aim: Aim = {
+      ...this.#playTile(x, y),
+      enemyId: -1,
+      remembered: false,
+      shelterId: -1,
+    };
     const squad = this.#squad();
     if (secondary) {
       this.#give(rightClickOrder(squad, aim, queue), px, py);
@@ -243,15 +306,35 @@ export class Controls {
     showPulse(order.pulse, px, py);
   }
 
-  /** Hold and stop name no spot: the press is the order, and it takes back
-   * whatever was waiting for a click. */
+  #ability(
+    ability: typeof Ability.spearWall | typeof Ability.charge,
+    pulse: Pulse,
+  ): void {
+    const ids = this.#bearers(ability);
+    this.#atOnce(
+      ids,
+      {kind: CommandKind.useAbility, ability, unitIds: ids, x: 0, y: 0},
+      pulse,
+    );
+  }
+
+  /** Those selected whose ability this is. */
+  #bearers(ability: number): EntityId[] {
+    return selectedUnits().filter(id => {
+      const kind = this.#kindOf(id);
+      return kind !== undefined && unitDef(kind).ability === ability;
+    });
+  }
+
+  /** Hold, stop and the abilities used on the spot name no place: the press
+   * is the order, and it takes back whatever was waiting for a click. */
   #atOnce(
     unitIds: readonly EntityId[],
-    kind: typeof CommandKind.holdPosition | typeof CommandKind.stopUnits,
+    command: SimCommand,
     pulse: Pulse,
   ): void {
     if (!this.#init.canOrder || unitIds.length === 0) return;
-    this.#init.send([{kind, unitIds: [...unitIds]}]);
+    this.#init.send([command]);
     this.arm(null);
     this.#lastTap = null;
     // There is no click to bloom at, so the ring goes over the squad.
@@ -270,7 +353,7 @@ export class Controls {
       const kind = this.#kindOf(id);
       return kind !== undefined && unitDef(kind).soldier;
     });
-    return {all, soldiers};
+    return {all, soldiers, gunners: this.#bearers(Ability.volley)};
   }
 
   /** A tile held inside the play square: the margin cannot be walked. */
@@ -317,22 +400,41 @@ export class Controls {
       : {x: at.tileX, y: at.tileY};
     const tile = this.#playTile(centre.x, centre.y);
     let enemyId = this.#enemyUnitAt(px, py);
+    let remembered = false;
     if (
       enemyId < 0 &&
       building &&
       building.owner !== myPlayerId() &&
       isAttackable(building) &&
-      this.#explored(tile.x, tile.y)
+      this.#covers(building, 'explored')
     ) {
       enemyId = building.id;
+      remembered = !this.#covers(building, 'visible');
     }
-    return {...tile, enemyId};
+    const shelter =
+      enemyId < 0 &&
+      building !== undefined &&
+      building.owner === myPlayerId() &&
+      building.state === BuildingState.built &&
+      buildingDef(building.type).garrison > 0;
+    const shelterId = shelter ? building.id : -1;
+    return {...tile, enemyId, remembered, shelterId};
   }
 
-  /** Ground never seen holds nothing a click may name. */
-  #explored(x: number, y: number): boolean {
+  /** Whether any of a building's ground is in this part of the fog: ground
+   * never seen holds nothing a click may name. */
+  #covers(
+    building: {type: BuildingTypeId; x: number; y: number},
+    part: 'visible' | 'explored',
+  ): boolean {
     const fog = this.#init.view.fog();
-    return !fog || fog.explored[y * this.#init.mirror.map.size + x] === 1;
+    if (!fog) return true;
+    const {size} = this.#init.mirror.map;
+    let found = false;
+    forEachFootprintTile(footprintOf(building), (x, y) => {
+      found ||= fog[part][y * size + x] === 1;
+    });
+    return found;
   }
 
   #canvasCursor(): void {
@@ -398,28 +500,12 @@ export class Controls {
     );
   }
 
-  /** The unit card and the group bar. */
+  /** The unit card, the army and the group bar. */
   #publish(): void {
-    const {mirror, units} = this.#init;
+    const {mirror} = this.#init;
     const selected = selectedUnits();
-    const byKind = new Map<UnitTypeId, {count: number; health: number}>();
-    for (const id of selected) {
-      const i = this.#unitRow(id);
-      if (i === undefined) continue;
-      const kind = this.#kindOf(id)!;
-      const row = byKind.get(kind) ?? {count: 0, health: 0};
-      row.count++;
-      row.health += auxByte(units.latest, i, 'hpPct') / 255;
-      byKind.set(kind, row);
-    }
-    const summary: UnitSummary[] = [...byKind]
-      .sort(([a], [b]) => a - b)
-      .map(([kind, {count, health}]) => ({
-        kind,
-        count,
-        health01: health / count,
-      }));
-    setUnitSummary(old => (same(old, summary) ? old : summary));
+    this.#publishCard(selected);
+    this.#publishArmy();
 
     const building = selectedBuilding()?.id ?? -1;
     const chips = this.#groups.list().map(({digit, group}) => {
@@ -442,6 +528,75 @@ export class Controls {
       };
     });
     setGroupChips(old => (same(old, chips) ? old : chips));
+  }
+
+  #publishCard(selected: readonly EntityId[]): void {
+    const {latest} = this.#init.units;
+    const byKind = new Map<UnitTypeId, UnitSummary>();
+    const faces: UnitFace[] = [];
+    const showFaces = selected.length > 1 && selected.length <= MOST_FACES;
+    for (const id of selected) {
+      const i = this.#unitRow(id);
+      if (i === undefined) continue;
+      const kind = this.#kindOf(id)!;
+      const row = byKind.get(kind) ?? {
+        kind,
+        count: 0,
+        health01: 0,
+        active: 0,
+        ready: 0,
+        ammo: 0,
+      };
+      const health01 = auxByte(latest, i, 'hpPct') / 255;
+      const flags = auxByte(latest, i, 'flags');
+      const ammo = auxByte(latest, i, 'ammo');
+      row.count++;
+      // A sum until every one is in.
+      row.health01 += health01;
+      row.active += flags & FLAG_ABILITY ? 1 : 0;
+      const spent = unitDef(kind).ability === Ability.volley && ammo === 0;
+      row.ready += flags & FLAG_COOLING || spent ? 0 : 1;
+      row.ammo += ammo;
+      byKind.set(kind, row);
+      if (showFaces) {
+        faces.push({id, kind, health01, rank: auxByte(latest, i, 'rank')});
+      }
+    }
+    const summary = [...byKind.values()]
+      .sort((a, b) => a.kind - b.kind)
+      .map(row => ({...row, health01: row.health01 / row.count}));
+    setUnitSummary(old => (same(old, summary) ? old : summary));
+    faces.sort((a, b) => a.kind - b.kind || a.id - b.id);
+    setUnitFaces(old => (same(old, faces) ? old : faces));
+  }
+
+  /** The watching seat's soldiers by type and rank. */
+  #publishArmy(): void {
+    const {mirror, units} = this.#init;
+    const {latest} = units;
+    const rows = new Map<UnitTypeId, ArmyRow>();
+    for (let i = 0; i < latest.count; i++) {
+      const id = latest.ids[i]!;
+      if (!this.#isOwn(id)) continue;
+      const kind = this.#kindOf(id)!;
+      const def = unitDef(kind);
+      if (!def.soldier) continue;
+      let row = rows.get(kind);
+      if (!row) {
+        row = {kind, ranks: Array.from({length: def.maxRank + 1}, () => 0)};
+        rows.set(kind, row);
+      }
+      row.ranks[Math.min(auxByte(latest, i, 'rank'), def.maxRank)]!++;
+    }
+    let inside = 0;
+    for (const b of mirror.buildings.values()) {
+      if (b.owner === myPlayerId()) inside += b.garrison;
+    }
+    const next = {
+      rows: [...rows.values()].sort((a, b) => a.kind - b.kind),
+      inside,
+    };
+    setArmy(old => (same(old, next) ? old : next));
   }
 
   #ghost(): void {
@@ -723,6 +878,8 @@ export class Controls {
         m => ORDER_KEYS[m] === letter,
       );
       if (mode !== undefined) this.arm(mode);
+      else if (letter === SPEAR_WALL_KEY) this.spearWall();
+      else if (letter === CHARGE_KEY) this.charge();
       else if (letter === HOLD_KEY) this.hold();
       else if (letter === STOP_KEY) this.stop();
     }

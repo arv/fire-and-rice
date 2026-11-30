@@ -6,13 +6,19 @@ import {addGoods, goodEntries, type GoodAmounts} from '../sim/defs/goods.ts';
 import {unitDef} from '../sim/defs/units.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingStatus from '../sim/ids/buildingStatusEnum.ts';
+import * as Crop from '../sim/ids/cropStageEnum.ts';
 import type {BuildingTypeId, EntityId, Owner} from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {MIRRORED_GRIDS} from '../sim/map.ts';
 import {populationCapOf, populationOf} from '../sim/systems/population.ts';
 import {isDead, type Building, type Unit, type World} from '../sim/world.ts';
-import type {BuildingSnap, MapSnapshot, PlayerSnap} from './messages.ts';
-import type {UnitRow} from './sabLayout.ts';
+import type {
+  BuildingSnap,
+  MapSnapshot,
+  PlayerSnap,
+  TroopSnap,
+} from './messages.ts';
+import {FLAG_ABILITY, FLAG_COOLING, type UnitRow} from './sabLayout.ts';
 
 function byte(v: number): number {
   return Math.max(0, Math.min(255, Math.round(v)));
@@ -49,7 +55,9 @@ export function unitRow(u: Unit): UnitRow {
     ammo: byte(u.ammo),
     facing,
     targetDist,
-    flags: 0,
+    flags:
+      (u.abilityOn ? FLAG_ABILITY : 0) |
+      (u.abilityCooldown > 0 ? FLAG_COOLING : 0),
   };
 }
 
@@ -62,12 +70,19 @@ export function unitRows(world: World): UnitRow[] {
   return rows;
 }
 
-/** Soldiers inside each building. */
-export function garrisons(world: World): Map<number, number> {
-  const out = new Map<number, number>();
+/** The soldiers inside each building. */
+export function garrisons(world: World): Map<number, TroopSnap[]> {
+  const out = new Map<number, TroopSnap[]>();
   for (const u of world.units.values()) {
     if (!u.inside || isDead(u) || !unitDef(u.kind).soldier) continue;
-    out.set(u.homeId, (out.get(u.homeId) ?? 0) + 1);
+    let troops = out.get(u.homeId);
+    if (!troops) out.set(u.homeId, (troops = []));
+    troops.push({kind: u.kind, rank: u.rank});
+  }
+  // By type and rank, so that one soldier leaving and another like him
+  // arriving is no news.
+  for (const troops of out.values()) {
+    troops.sort((a, z) => a.kind - z.kind || a.rank - z.rank);
   }
   return out;
 }
@@ -78,7 +93,10 @@ function fraction(done: number, of: number): number {
   return of > 0 ? Math.min(1, Math.floor((done / of) * 40) / 40) : 0;
 }
 
-export function snapBuilding(b: Building, garrison: number): BuildingSnap {
+export function snapBuilding(
+  b: Building,
+  troops: TroopSnap[] = [],
+): BuildingSnap {
   return {
     id: b.id,
     type: b.type,
@@ -92,12 +110,15 @@ export function snapBuilding(b: Building, garrison: number): BuildingSnap {
     paused: b.paused,
     priority: b.priority,
     upgrade: b.upgrade,
+    upgrades: [...b.upgrades],
+    surveyed: b.surveyed,
+    sales: [...b.sales],
     needs: {...b.needs},
     inputs: {...b.inputs},
     outputs: {...b.outputs},
     stock: {...b.stock},
     build01:
-      b.state === BuildingState.built
+      b.state === BuildingState.built && b.upgrade === 0
         ? 1
         : fraction(b.buildTicks, b.buildTotal),
     recipe: b.recipe,
@@ -106,7 +127,13 @@ export function snapBuilding(b: Building, garrison: number): BuildingSnap {
     status: b.status,
     missing: b.missing,
     staffed: b.workerId >= 0,
-    garrison,
+    garrison: troops.length,
+    troops,
+    training: [...b.training],
+    keepGarrisons: b.keepGarrisons,
+    crop: b.crop,
+    cropLoads: b.cropLoads,
+    spoilTick: b.spoilTick,
   };
 }
 
@@ -133,6 +160,9 @@ export function previewBuilding(
     paused: false,
     priority: false,
     upgrade: 0,
+    upgrades: [],
+    surveyed: false,
+    sales: [],
     needs: {},
     inputs: {},
     outputs: {},
@@ -145,6 +175,12 @@ export function previewBuilding(
     missing: 0,
     staffed: false,
     garrison: 0,
+    troops: [],
+    training: [],
+    keepGarrisons: false,
+    crop: Crop.fallow,
+    cropLoads: 0,
+    spoilTick: -1,
   };
 }
 
@@ -152,7 +188,7 @@ export function snapBuildings(world: World): BuildingSnap[] {
   const inside = garrisons(world);
   const out: BuildingSnap[] = [];
   for (const b of world.buildings.values()) {
-    if (!b.dead) out.push(snapBuilding(b, inside.get(b.id) ?? 0));
+    if (!b.dead) out.push(snapBuilding(b, inside.get(b.id)));
   }
   return out;
 }
@@ -173,9 +209,17 @@ export function snapPlayers(world: World): PlayerSnap[] {
       economyPolicy: p.economyPolicy,
       warriorPolicy: p.warriorPolicy,
       prestige: Math.floor(p.prestige),
+      // In thousandths, so a slow recovery is not news at every update.
+      priceCut: Object.fromEntries(
+        goodEntries(p.priceCut).map(([g, cut]) => [
+          g,
+          Math.round(cut * 1000) / 1000,
+        ]),
+      ),
       stock: p.alive ? stock : {},
       population: populationOf(world, p.id),
       populationCap: populationCapOf(world, p.id),
+      smithy: p.smithy.map(t => ({...t})),
     };
   });
 }

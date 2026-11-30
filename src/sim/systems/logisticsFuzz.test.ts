@@ -15,18 +15,30 @@ import {
   plantGrove,
   spawnSettlers,
   village,
+  type Village,
 } from '../debug/scenario.ts';
 import {goodCount} from '../defs/goods.ts';
+import {PADDY_LOADS, SEASON_TICKS} from '../defs/seasons.ts';
 import {hashWorld} from '../hash.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
+import * as Crop from '../ids/cropStageEnum.ts';
 import * as GoodId from '../ids/goodIdEnum.ts';
 import * as Terrain from '../ids/terrainIdEnum.ts';
+import type {BuildingTypeId as BuildingType} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {playMin, tileBlocks} from '../map.ts';
 import {deserializeWorld, serializeWorld} from '../save.ts';
 import {tickWorld} from '../tick.ts';
-import {isDead, killUnit, tileChanged, type World} from '../world.ts';
+import {
+  isDead,
+  killUnit,
+  placeBuilding,
+  spawnUnit,
+  tileChanged,
+  type Building,
+  type World,
+} from '../world.ts';
 import {jobsSlice} from './logisticsJobs.ts';
 import {checkLedger, markLedger} from './logisticsLedger.ts';
 import {getSlice} from './system.ts';
@@ -40,12 +52,34 @@ const TYPES = [
   BuildingTypeId.fort,
 ];
 
-function mayhem(seed: number, ticks: number): void {
+/** Late summer with ripening paddies, a granary and pack horses, so that
+ * the mayhem runs through a harvest, food spoiling, and into winter. */
+function beforeHarvest({world, at}: Village): void {
+  world.tick = 2 * SEASON_TICKS - 600;
+  const place = (type: BuildingType, dx: number, dy: number): Building =>
+    placeBuilding(world, type, 0, at.x + dx, at.y + dy, {built: true});
+  place(BuildingTypeId.granary, 12, -8);
+  for (const dx of [6, 10, 14]) {
+    const paddy = place(BuildingTypeId.ricePaddy, dx, 7);
+    paddy.crop = Crop.growing;
+    paddy.cropLoads = PADDY_LOADS;
+  }
+  for (let i = 0; i < 4; i++) {
+    spawnUnit(world, UnitTypeId.packHorse, 0, at.x + i + 0.5, at.y + 4.5);
+  }
+}
+
+function mayhem(
+  seed: number,
+  ticks: number,
+  setUp: (v: Village) => void = () => {},
+): void {
   const v = village(24, 64, seed);
   const {world, hq, at} = v;
   // Plenty to build with, and hammers to build with.
   hq.stock = {...hq.stock, [GoodId.log]: 120, [GoodId.stone]: 80};
   plantGrove(world, at.x - 22, at.y - 14, 28, 2);
+  setUp(v);
   const rng = new Rng(seed * 7919);
   const mark = markLedger(world);
   let busiest = 0;
@@ -172,6 +206,14 @@ describe('fuzz: random mayhem never corrupts the economy', () => {
     'seed %i',
     seed => {
       mayhem(seed, 10_000);
+    },
+    120_000,
+  );
+
+  it.each([5, 6])(
+    'through a harvest, seed %i',
+    seed => {
+      mayhem(seed, 10_000, beforeHarvest);
     },
     120_000,
   );

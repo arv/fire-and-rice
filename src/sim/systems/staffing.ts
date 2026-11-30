@@ -25,9 +25,10 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {mealsSlice} from './heavyFood.ts';
 import type {Bookings} from './logisticsJobs.ts';
 import {consume} from './logisticsLedger.ts';
-import type {System} from './system.ts';
+import {getSlice, type System} from './system.ts';
 
 /** The trade a building's post asks for, or `none` if it has no post. A
  * site's post is its builder's. */
@@ -95,15 +96,20 @@ export function leaveTrade(world: World, unit: Unit): void {
   }
 }
 
-/** The tools a seat's empty posts want and no store has (the smithy's most
- * urgent work, task 2B). */
+/** The tools a seat's empty posts want and no store has, one for each post
+ * (the smithy's most urgent work, smithing.ts). Building sites take turns
+ * with a builder and its hammer, so however many wait, they ask for one. */
 export function wantedTools(world: World, owner: Owner): GoodId[] {
   const out: GoodId[] = [];
+  let forSites = false;
   for (const b of world.buildings.values()) {
-    if (b.owner !== owner || b.dead) continue;
-    if (b.status === Status.noTool && b.missing !== NO_GOOD) {
-      out.push(b.missing);
+    if (b.owner !== owner || b.dead || b.paused) continue;
+    if (b.status !== Status.noTool || b.missing === NO_GOOD) continue;
+    if (b.state === State.site) {
+      if (forSites) continue;
+      forSites = true;
     }
+    out.push(b.missing);
   }
   return out;
 }
@@ -120,8 +126,10 @@ function dropMissing(world: World): void {
 export function staffingSystem(): System {
   return {
     name: 'staffing',
+    slices: [mealsSlice],
     tick: dropMissing,
     buildingRemoved(world, building) {
+      getSlice(world, mealsSlice).delete(building.id);
       for (const u of world.units.values()) {
         if (u.homeId !== building.id || u.profession === Profession.none) {
           continue;

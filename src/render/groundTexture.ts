@@ -162,12 +162,15 @@ const soilDetail = (): THREE.DataTexture => (earth ??= paintSoil().detail());
  * of earth it is (y: which also turns the color to soil). The paint's own
  * strokes ragged both edges, so blades stand up out of the dirt.
  */
-export function groundMaterial(): THREE.MeshLambertMaterial {
+export function groundMaterial(
+  snow: THREE.IUniform<number>,
+): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({vertexColors: true});
   const uniforms = {
     uGrass: {value: grassDetail()},
     uSoil: {value: soilDetail()},
     uEarth: {value: new THREE.Color(SOIL)},
+    uSnow: snow,
   };
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
@@ -183,7 +186,7 @@ export function groundMaterial(): THREE.MeshLambertMaterial {
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform vec3 uEarth;\nvarying vec2 vGround;\nvarying vec2 vGroundAt;',
+        '#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform vec3 uEarth;\nuniform float uSnow;\nvarying vec2 vGround;\nvarying vec2 vGroundAt;',
       )
       .replace(
         '#include <color_fragment>',
@@ -204,6 +207,10 @@ export function groundMaterial(): THREE.MeshLambertMaterial {
           vec3 turf = blades * mix(vec3(1.0), sweep, 0.55);
           vec3 dirt = crumbs * mix(vec3(1.0), drifts, 0.45);
           diffuseColor.rgb *= mix(vColor.rgb, uEarth, patchOfEarth) * mix(turf, dirt, bare);
+          // Snow lies thinner where the ground is bare or trodden, and in
+          // drifts, so that the ground underneath still reads.
+          float lying = uSnow * clamp(0.66 + rough * 0.55 + tip * 0.25 - bare * 0.3, 0.0, 1.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.42, 0.52), lying);
         }`,
       );
   };

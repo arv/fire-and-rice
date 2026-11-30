@@ -1,10 +1,12 @@
 import type {OrderMode} from '../input/orders';
 import type {SimCommand} from '../sim/commands';
+import type {EntityId, UnitTypeId} from '../sim/ids/types';
 import type {MinimapSource} from './Minimap';
 
 /** What the HUD asks of the match screen. */
 export interface HudHooks {
-  onSpeed(speed: number): void;
+  /** Absent in a networked match: a shared world runs at one speed. */
+  onSpeed?: (speed: number) => void;
   /** Absent where there is nothing local to save. */
   onSave?: () => void;
   onSaveReplay?: () => void;
@@ -19,7 +21,13 @@ export interface HudHooks {
     arm(mode: OrderMode | null): void;
     hold(): void;
     stop(): void;
+    spearWall(): void;
+    charge(): void;
   };
+  /** Pick one of the selected from its portrait; Shift drops it. */
+  onPickUnit(id: EntityId, shift: boolean): void;
+  /** Select all your soldiers, or all of one type. */
+  onSelectArmy(kind?: UnitTypeId): void;
   /** Select a control group; twice in quick succession also goes there. */
   onGroup(digit: number): void;
 }

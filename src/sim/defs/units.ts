@@ -128,11 +128,13 @@ export const UNIT_DEFS: readonly UnitDef[] = [
     key: 'samurai',
     name: 'Samurai',
     speed: 1.6,
-    hp: 300,
+    // Not the hand-off's 300 and 25: with those, 3 ashigaru beat a samurai
+    // without loss. Erik, 2026-11-30. At these, 3 trade about evenly.
+    hp: 450,
     sight: 8,
     soldier: true,
     mounted: true,
-    damage: 25,
+    damage: 32,
     attackTicks: seconds(1.3),
     acquireRadius: 6,
     formationRank: 1,

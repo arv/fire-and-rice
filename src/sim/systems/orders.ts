@@ -13,12 +13,14 @@
  * - A patrol is a route whose legs go to the back again once taken.
  *
  * Only soldiers fight. A civilian given an attack-move or a patrol walks it.
+ * Soldiers are also sent into military buildings (garrison.ts) and told to
+ * use their ability (abilities.ts). Any order to move ends a spear wall.
  */
 import {tileX, tileY} from '../../shared/grid.ts';
 import type {CommandOf} from '../commands.ts';
 import {HALF_ENGAGE_FRACTION} from '../defs/combat.ts';
 import {unitDef} from '../defs/units.ts';
-import {footprintCentre, footprintOf} from '../footprint.ts';
+import {doorTile, footprintCentre, footprintOf} from '../footprint.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {Owner} from '../ids/types.ts';
@@ -28,15 +30,20 @@ import {nearestWalkable} from '../path.ts';
 import {
   findBuilding,
   isDead,
+  ownBuilding,
   ownUnit,
   walkableTilesNear,
   type Building,
   type Unit,
   type World,
 } from '../world.ts';
+import {applyAbility, leaveWall} from './abilities.ts';
 import {isAttackable} from './combatRules.ts';
+import {applyUngarrison} from './fortifications.ts';
+import {isMilitary, takeInHand} from './garrisons.ts';
 import {stopWalking, walkTo} from './movement.ts';
 import {
+  forgetIntent,
   LEG_ATTACK,
   LEG_HALF,
   LEG_MOVE,
@@ -47,6 +54,7 @@ import {
   type LegMode,
   type Waypoint,
 } from './ordersState.ts';
+import {seesBuilding, seesTile} from './sight.ts';
 import {getSlice, type System} from './system.ts';
 
 /** Is the unit walking an order that a queued leg can wait behind? */
@@ -72,7 +80,11 @@ function named(
   const out: Unit[] = [];
   for (const id of new Set(unitIds)) {
     const unit = ownUnit(world, playerId, id);
-    if (unit && !unit.inside) out.push(unit);
+    if (!unit || unit.inside) continue;
+    // Once ordered, a soldier is the player's: it walks into no building
+    // unasked (garrisons.ts).
+    takeInHand(world, unit);
+    out.push(unit);
   }
   return out;
 }
@@ -85,13 +97,17 @@ function disengage(world: World, unit: Unit): void {
   if (unit.action === Action.fight) unit.action = Action.idle;
 }
 
+/** Drop what was to come: the route, and anything meant for arrival. */
 function clearQueue(world: World, unit: Unit): void {
   const state = peekOrders(world, unit);
-  if (state) state.queue.length = 0;
+  if (!state) return;
+  state.queue.length = 0;
+  forgetIntent(state);
 }
 
-/** The enemy building on this tile that can be attacked, if any: a click
- * there means an assault on it. */
+/** The enemy building on this tile that can be attacked, if the seat sees
+ * it: a click there means an assault on it. One the fog hides is only a spot
+ * to walk to, and an attack-move takes it on once it is near. */
 function hostileBuildingAt(
   world: World,
   playerId: Owner,
@@ -101,13 +117,15 @@ function hostileBuildingAt(
   const {map} = world;
   if (x < 0 || y < 0 || x >= map.size || y >= map.size) return undefined;
   const b = findBuilding(world, map.buildingAt[y * map.size + x]!);
-  return b && b.owner !== playerId && isAttackable(b) ? b : undefined;
+  if (!b || b.owner === playerId || !isAttackable(b)) return undefined;
+  return seesBuilding(world, playerId, b) ? b : undefined;
 }
 
 /** Send a soldier at a building. */
 function assault(world: World, unit: Unit, target: Building): void {
   const state = orderState(world, unit);
   stopWalking(unit);
+  leaveWall(unit);
   unit.order = Order.attack;
   unit.targetId = target.id;
   state.assaultId = target.id;
@@ -226,6 +244,7 @@ function orderTo(
     const gy = tileY(goal, size);
     // An order that cannot be walked changes nothing.
     if (!walkTo(world, unit, gx, gy)) return;
+    leaveWall(unit);
     const state = orderState(world, unit);
     const fights = mode !== LEG_MOVE && isSoldier(unit);
     if (!fights) unit.order = Order.move;
@@ -477,7 +496,8 @@ function applyPatrol(
 /**
  * Attack that one. A unit is attack-moved on and pinned as the target; when
  * it is dead or gets away, the attack-move carries on to where it stood. A
- * building is assaulted until it falls.
+ * building is assaulted until it falls. What the seat cannot see cannot be
+ * named.
  */
 function applyAttackTarget(
   world: World,
@@ -487,11 +507,18 @@ function applyAttackTarget(
   const unit = world.units.get(cmd.targetId);
   const building = findBuilding(world, cmd.targetId);
   const foe =
-    unit && !isDead(unit) && !unit.inside && unit.owner !== playerId
+    unit &&
+    !isDead(unit) &&
+    !unit.inside &&
+    unit.owner !== playerId &&
+    seesTile(world, playerId, unit.x, unit.y)
       ? unit
       : undefined;
   const wall =
-    building && building.owner !== playerId && isAttackable(building)
+    building &&
+    building.owner !== playerId &&
+    isAttackable(building) &&
+    seesBuilding(world, playerId, building)
       ? building
       : undefined;
   if (!foe && !wall) return;
@@ -534,6 +561,29 @@ function applyHold(
   }
 }
 
+/** Soldiers walk to a military building of theirs and go inside while there
+ * is room. */
+function applyGarrison(
+  world: World,
+  playerId: Owner,
+  cmd: CommandOf<typeof K.garrison>,
+): void {
+  const b = ownBuilding(world, playerId, cmd.buildingId);
+  if (!b || !isMilitary(b)) return;
+  const door = doorTile(footprintOf(b), b.facing);
+  for (const unit of named(world, playerId, cmd.unitIds)) {
+    if (!isSoldier(unit) || !walkTo(world, unit, door.x, door.y)) continue;
+    clearQueue(world, unit);
+    leaveWall(unit);
+    disengage(world, unit);
+    const state = orderState(world, unit);
+    state.engageIdx = 0;
+    state.pace = 0;
+    state.enterId = b.id;
+    unit.order = Order.move;
+  }
+}
+
 /**
  * End the march, the assault and the chase, and drop the route. A hold
  * stays: Stop must not quietly undo it. A carrier on an errand of its own
@@ -548,6 +598,9 @@ function applyStop(
     const marching = underOrders(unit);
     // A soldier under no order may still be chasing somebody.
     if (!marching && !(unit.order === Order.none && isSoldier(unit))) {
+      // A hold stays, but a volley waiting to be fired does not.
+      const state = peekOrders(world, unit);
+      if (state) forgetIntent(state);
       continue;
     }
     stopWalking(unit);
@@ -590,6 +643,9 @@ export function ordersSystem(): System {
       [K.patrol]: applyPatrol,
       [K.holdPosition]: applyHold,
       [K.stopUnits]: applyStop,
+      [K.useAbility]: applyAbility,
+      [K.garrison]: applyGarrison,
+      [K.ungarrison]: applyUngarrison,
     },
     tick: takeDueLegs,
     unitRemoved: (world, unit) => {
