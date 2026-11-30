@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {ANIMAL_SIZE, ANIMALS, loadAnimal, STANDING} from '../lib/animals.ts';
 import type {ArtLibrary} from '../lib/artLibrary.ts';
 import {countTriangles} from '../lib/assemble.ts';
-import {buildRiggedHorse} from '../lib/riggedHorse.ts';
+import {buildHorse} from '../lib/horse.ts';
 import type {Stage} from '../lib/stage.ts';
 import {buildUnit} from '../lib/unit.ts';
 import {UNIT_RECIPES} from '../recipes/units.ts';
@@ -14,7 +14,7 @@ export async function showAnimals(
   library: ArtLibrary,
   query: URLSearchParams,
 ): Promise<string> {
-  const fitted = await buildRiggedHorse(STANDING);
+  const fitted = await buildHorse(STANDING);
   const scale = fitted.object.children[0]!.scale.x;
   const clip = query.get('clip');
   const moment = clip ? {clip, time: Number(query.get('time') ?? 0)} : STANDING;

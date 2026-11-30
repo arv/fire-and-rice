@@ -10,9 +10,9 @@ import type {ArtLibrary} from './artLibrary.ts';
 import {buildBlock, buildFlag} from './assemble.ts';
 import {buildFish} from './fish.ts';
 import type {Horse} from './horse.ts';
-import {buildHorse, SADDLE_HEIGHT, stirrup, strap} from './horse.ts';
-import {buildRiggedHorse} from './riggedHorse.ts';
+import {buildHorse} from './horse.ts';
 import {surfaceMaterial} from './surfaces.ts';
+import {SADDLE_HEIGHT, stirrup, strap} from './tack.ts';
 
 const RADIANS = Math.PI / 180;
 
@@ -134,9 +134,7 @@ function tack(
 }
 
 export interface MountOptions {
-  /** The code-built horse in place of the rigged one, to compare them. */
-  codeHorse?: boolean;
-  /** What the rigged horse is doing. */
+  /** What the horse is doing. */
   moment?: Moment;
 }
 
@@ -168,9 +166,7 @@ export async function buildUnit(
     body.updateWorldMatrix(true, true);
     const seat = bone(body, 'pelvis').getWorldPosition(new THREE.Vector3());
     body.position.set(0, SADDLE_HEIGHT + 0.1 - seat.y, 0);
-    horse = mount.codeHorse
-      ? buildHorse()
-      : await buildRiggedHorse(mount.moment ?? STANDING);
+    horse = await buildHorse(mount.moment ?? STANDING);
     unit.add(horse.object);
   }
   unit.add(body);

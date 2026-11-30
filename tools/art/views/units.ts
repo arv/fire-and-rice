@@ -24,7 +24,6 @@ export async function showUnits(
     for (const [i, recipe] of row.entries()) {
       const clip = query.get('clip');
       const unit = await buildUnit(library, recipe, TEAM_BLUE, {
-        codeHorse: query.get('horse') === 'code',
         ...(clip && {moment: {clip, time: Number(query.get('time') ?? 0)}}),
       });
       const x = (i - (row.length - 1) / 2) * gap;

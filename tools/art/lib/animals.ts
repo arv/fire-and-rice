@@ -32,16 +32,16 @@ export type AnimalName = (typeof ANIMALS)[number];
 export const ANIMAL_SIZE: Record<AnimalName, number> = {
   Horse: 1,
   Horse_White: 1,
-  Donkey: 1,
-  Cow: 0.95,
-  Bull: 0.95,
-  Deer: 0.9,
-  Stag: 0.95,
-  Alpaca: 0.9,
-  Fox: 0.45,
-  Wolf: 0.68,
-  Husky: 0.62,
-  ShibaInu: 0.45,
+  Donkey: 0.85,
+  Cow: 0.8,
+  Bull: 0.82,
+  Deer: 0.76,
+  Stag: 0.8,
+  Alpaca: 0.76,
+  Fox: 0.38,
+  Wolf: 0.58,
+  Husky: 0.52,
+  ShibaInu: 0.38,
 };
 
 /** A moment to hold: which clip, and how many seconds into it. */

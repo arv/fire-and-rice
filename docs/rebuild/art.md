@@ -50,7 +50,7 @@ pnpm exec tsc -p tools/art --noEmit
 | `lib/artLibrary.ts` | loads a piece by name, binds materials by name, paints skin |
 | `lib/assemble.ts`, `lib/roof.ts`, `lib/surfaces.ts` | recipe to three.js group |
 | `paint/` | painting code copied from the `japan` branch |
-| `lib/unit.ts`, `lib/animals.ts`, `lib/riggedHorse.ts`, `lib/horse.ts` | static poses, things in hands, the horse and its tack |
+| `lib/unit.ts`, `lib/animals.ts`, `lib/horse.ts`, `lib/tack.ts` | static poses, things in hands, the horse and its tack |
 
 **Scale.** Recipes are in metres from the middle of the footprint, door to
 the south (+z). One tile is `METRES_PER_TILE` = 4 m, so S is 4 m, M 8 m and
@@ -236,12 +236,15 @@ them; we have not. Without them, the samurai and the town do not load.
 | Materials | eight flat colours, no textures |
 | Clips | `Idle`, `Idle_2`, `Idle_Headlow`, `Idle_HitReact1`, `Idle_HitReact2`, `Eating`, `Walk` (1.17 s), `Gallop` (0.6 s), `Gallop_Jump`, `Jump_toIdle`, `Attack_Headbutt`, `Attack_Kick`, `Death` |
 
-`lib/animals.ts` loads any of them and `lib/riggedHorse.ts` sizes the horse so
-its back sits under the rider, and fits a
-saddle to it. `?view=units&focus=samurai&clip=Gallop&time=0.15` holds any
-moment of a clip. `?horse=code` shows our earlier code-built horse
-(`lib/horse.ts`) for comparison; delete that horse once Erik is happy with
-this one, keeping the saddle, stirrups and reins.
+`lib/animals.ts` loads any of them and `lib/horse.ts` sizes the horse so its
+back sits under the rider, and fits the saddle from `lib/tack.ts` to it.
+`?view=units&focus=samurai&clip=Gallop&time=0.15` holds any moment of a clip.
+Our earlier code-built horse is deleted (Erik, 2026-11-30); its saddle,
+stirrups and reins stayed.
+
+Its size follows `SADDLE_HEIGHT`, 1.6 m. It was 1.37 m until Erik found the
+horse a bit small for the samurai, so it is bigger than Japan's small horses
+really were.
 
 For the renderer:
 

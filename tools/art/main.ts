@@ -5,7 +5,7 @@
  *
  *   ?view=buildings  &focus=fort,market  &roof=thatch|shingle|tile
  *   ?view=units      &focus=ashigaru     &turn=35
- *                    &clip=Gallop&time=0.2 (the horse)  &horse=code
+ *                    &clip=Gallop&time=0.2 (the horse)
  *   ?view=town       &zoom=34            &people=1     &pitch=90
  *   ?view=compare    &distance=34        pack untouched beside painted style
  *   ?view=animals    &clip=Walk&time=0.3
