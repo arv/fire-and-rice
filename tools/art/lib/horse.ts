@@ -8,6 +8,8 @@ import {loadAnimal, STANDING} from './animals.ts';
 import {saddle, SADDLE_HEIGHT} from './tack.ts';
 
 export interface Horse {
+  /** The clips the model came with. */
+  clips: readonly THREE.AnimationClip[];
   /** Faces +z, hooves on the ground, the saddle over the origin. */
   object: THREE.Group;
   /** Where the reins meet the bit, on the +x side. */
@@ -69,7 +71,7 @@ function surface(
 }
 
 export async function buildHorse(moment: Moment): Promise<Horse> {
-  const {model, pose} = await loadAnimal('Horse');
+  const {model, pose, clips} = await loadAnimal('Horse');
   // Sized and placed from how it stands, whatever it is doing now.
   pose(STANDING);
   const standing = bake(model);
@@ -109,5 +111,5 @@ export async function buildHorse(moment: Moment): Promise<Horse> {
     (muzzle.min.y + muzzle.max.y) / 2,
     THREE.MathUtils.lerp(muzzle.min.z, muzzle.max.z, 0.45),
   );
-  return {object, bit};
+  return {object, bit, clips};
 }

@@ -2,7 +2,8 @@
  * Everything drawn for the buildings: their models, the goods stacked beside
  * them, smoke from the ones at work, an amber frame round the ones whose
  * goods are not being collected, and a badge over each of the viewer's that
- * has stopped.
+ * has stopped. The models are stand-in shapes until `useArt` brings the art
+ * (art/), where there is any.
  */
 import * as THREE from 'three';
 import type {BuildingSnap} from '../protocol/messages.ts';
@@ -22,6 +23,8 @@ import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
+import type {ArtModel} from './art/buildingKit.ts';
+import type {BuildingLayer} from './art/buildingLayer.ts';
 import {
   buildingModel,
   scaffoldModel,
@@ -43,14 +46,31 @@ import type {PileItem, PileShape} from './piles.ts';
 /** Of each good in a store, this many stand outside as a sample of it. */
 const STORE_SAMPLE = 3;
 
+/** A stand-in's own meshes. */
+interface StandIn {
+  mesh: THREE.Mesh;
+  geometry: THREE.BufferGeometry;
+  /** Round a building an upgrade is going into. */
+  scaffold: THREE.Mesh | null;
+}
+
+/** What the art draws for a building, each frame it is in view. */
+interface InArt {
+  model: ArtModel;
+  matrix: THREE.Matrix4;
+  tint: THREE.Color;
+}
+
 interface Shown {
   key: string;
   snap: BuildingSnap;
-  mesh: THREE.Mesh;
-  model: Model;
-  /** Round a building an upgrade is going into. */
-  scaffold: THREE.Mesh | null;
+  look: {standIn: StandIn} | {art: InArt};
+  /** The top over the floor, and where smoke leaves, in tiles. */
+  height: number;
+  chimney: Model['chimney'];
   floor: number;
+  /** Whether the seat has ever seen it: what was drawn last frame. */
+  known: boolean;
   /** Piles, as laid out when the building last changed. */
   piles: PileAt[];
 }
@@ -142,6 +162,13 @@ function floorOf(map: MapView, b: BuildingSnap): number {
 
 /** How wide a frame's bars are, in tiles. */
 const FRAME_BAR = 0.09;
+/** Room round a building's sphere for the shadow it throws into view. */
+const SHADOW_ROOM = 2;
+
+/** The turn that takes a model's door, to the south, to each facing. */
+export function facingTurn(facing: number): number {
+  return [0, -Math.PI / 2, Math.PI, Math.PI / 2][facing]!;
+}
 
 export class Buildings {
   readonly group = new THREE.Group();
@@ -154,6 +181,11 @@ export class Buildings {
   #tick = 0;
   #frames: Instances;
   #smoke: Instances;
+  #art: BuildingLayer | null = null;
+  /** The art kit's, when the buildings were last made from it. */
+  #artRevision = 0;
+  #last: ReadonlyMap<EntityId, BuildingSnap> = new Map();
+  #sphere = new THREE.Sphere();
   #matrix = new THREE.Matrix4();
   #at = new THREE.Vector3();
   #turn = new THREE.Quaternion();
@@ -197,7 +229,23 @@ export class Buildings {
     return due;
   }
 
+  /** Draw the buildings with their art from now on. */
+  useArt(art: BuildingLayer): void {
+    for (const entry of this.#shown.values()) this.#remove(entry);
+    this.#shown.clear();
+    this.#art = art;
+    this.#artRevision = art.kit.revision;
+    this.group.add(art.group);
+    this.update(this.#last);
+  }
+
+  /** The art's layer, once there is one: the ghost is drawn from it. */
+  get art(): BuildingLayer | null {
+    return this.#art;
+  }
+
   update(buildings: ReadonlyMap<EntityId, BuildingSnap>): void {
+    this.#last = buildings;
     for (const [id, entry] of this.#shown) {
       if (buildings.has(id)) continue;
       this.#remove(entry);
@@ -221,7 +269,7 @@ export class Buildings {
         b.y,
         b.upgrade,
         floor.toFixed(2),
-        paddy ? Object.values(paddy).join() : '',
+        paddy ? [...Object.values(paddy), this.#artRevision].join() : '',
       ].join();
       let entry = this.#shown.get(id);
       if (entry?.key !== key) {
@@ -234,26 +282,20 @@ export class Buildings {
     }
   }
 
-  /** The model's top over the ground, for outlines and badges. */
-  heightOf(id: EntityId): number {
-    const entry = this.#shown.get(id);
-    return entry ? entry.floor + entry.model.height : 0;
-  }
-
   /** The nearest building the ray meets, or -1. */
   hit(ray: THREE.Ray): {id: EntityId; distance: number} {
     const box3 = new THREE.Box3();
     const at = new THREE.Vector3();
     let id = -1;
     let distance = Infinity;
-    for (const [key, {snap, mesh, model, floor}] of this.#shown) {
-      if (!mesh.visible) continue;
+    for (const [key, {snap, known, height, floor}] of this.#shown) {
+      if (!known) continue;
       const side = buildingDef(snap.type).size;
       const half = side * 0.42;
       const cx = snap.x + side / 2;
       const cz = snap.y + side / 2;
       box3.min.set(cx - half, floor, cz - half);
-      box3.max.set(cx + half, floor + model.height * 0.85, cz + half);
+      box3.max.set(cx + half, floor + height * 0.85, cz + half);
       if (!ray.intersectBox(box3, at)) continue;
       const d = at.distanceTo(ray.origin);
       if (d < distance) {
@@ -264,11 +306,22 @@ export class Buildings {
     return {id, distance};
   }
 
-  frame(nowMs: number, goods: GoodsLayer, markers: Markers): void {
+  frame(
+    nowMs: number,
+    goods: GoodsLayer,
+    markers: Markers,
+    frustum: THREE.Frustum,
+  ): void {
+    // A field's look that was being made is ready.
+    if (this.#art && this.#art.kit.revision !== this.#artRevision) {
+      this.#artRevision = this.#art.kit.revision;
+      this.update(this.#last);
+    }
     this.#frames.begin();
     this.#smoke.begin();
+    this.#art?.begin();
     for (const entry of this.#shown.values()) {
-      const {snap: b, mesh, model, floor} = entry;
+      const {snap: b, floor, height, chimney} = entry;
       const f = footprintOf(b);
       const mine = b.owner === this.#viewer;
       // A rival's building is remembered once seen, but not what lies
@@ -281,29 +334,58 @@ export class Buildings {
           known ||= this.#fog.hasSeen(x, y);
         });
       }
-      mesh.visible = known;
-      if (entry.scaffold) entry.scaffold.visible = known;
+      entry.known = known;
+      this.#draw(entry, frustum);
       if (!seen) continue;
       for (const pile of entry.piles) this.#drawPile(pile, goods);
       const cx = f.x + f.side / 2;
       const cz = f.y + f.side / 2;
       const working = b.status === Status.ok && b.progress01 > 0;
-      if (working && model.chimney) {
-        this.#drawSmoke(b, model.chimney, floor, nowMs);
+      if (working && chimney) {
+        this.#drawSmoke(b, chimney, floor, nowMs);
       }
       if (!mine) continue;
       const marker = markerFor(b);
       if (!marker) continue;
-      markers.add(marker, cx, floor + model.height + 0.15, cz);
+      markers.add(marker, cx, floor + height + 0.15, cz);
       if (marker.tone === 'full') this.#drawFullFrame(b, floor, nowMs);
     }
+    this.#art?.end();
     this.#frames.end();
     this.#smoke.end();
+  }
+
+  #draw(entry: Shown, frustum: THREE.Frustum): void {
+    const {look, known, snap: b, floor, height} = entry;
+    if ('standIn' in look) {
+      look.standIn.mesh.visible = known;
+      if (look.standIn.scaffold) look.standIn.scaffold.visible = known;
+      return;
+    }
+    if (!known) return;
+    const art = this.#art!;
+    const side = buildingDef(b.type).size;
+    this.#sphere.center.set(b.x + side / 2, floor + height / 2, b.y + side / 2);
+    this.#sphere.radius = side * 0.75 + height / 2 + SHADOW_ROOM;
+    if (!frustum.intersectsSphere(this.#sphere)) return;
+    const {model, matrix, tint} = look.art;
+    if (b.state === BuildingState.site) {
+      art.add(art.kit.pad(side), matrix, tint);
+      art.add(art.kit.scaffold(side), matrix, tint);
+      // The building rises inside its scaffold.
+      if (b.build01 > 0) {
+        art.addRising(b.id, model, matrix, tint, floor + height * b.build01);
+      }
+      return;
+    }
+    art.add(model, matrix, tint);
+    if (b.upgrade !== 0) art.add(art.kit.scaffold(side), matrix, tint);
   }
 
   dispose(): void {
     for (const entry of this.#shown.values()) this.#remove(entry);
     this.#shown.clear();
+    this.#art?.dispose();
     this.#material.dispose();
     this.#frames.dispose();
     this.#smoke.dispose();
@@ -370,7 +452,7 @@ export class Buildings {
     nowMs: number,
   ): void {
     const side = buildingDef(b.type).size;
-    const turn = [0, -Math.PI / 2, Math.PI, Math.PI / 2][b.facing]!;
+    const turn = facingTurn(b.facing);
     const x = chimney.x * Math.cos(turn) + chimney.z * Math.sin(turn);
     const z = chimney.z * Math.cos(turn) - chimney.x * Math.sin(turn);
     this.#turn.identity();
@@ -392,6 +474,24 @@ export class Buildings {
     floor: number,
     paddy: PaddyLook | undefined,
   ): Shown {
+    const shown = {key, snap: b, floor, known: false, piles: []};
+    if (this.#art) {
+      const model = this.#art.kit.model(b.type, paddy);
+      const side = buildingDef(b.type).size;
+      const matrix = this.#art.placing(
+        b.x + side / 2,
+        floor,
+        b.y + side / 2,
+        facingTurn(b.facing),
+      );
+      const tint = new THREE.Color(SEAT_COLOURS[b.owner] ?? WALL);
+      return {
+        ...shown,
+        look: {art: {model, matrix, tint}},
+        height: model.height,
+        chimney: model.chimney,
+      };
+    }
     const colour = SEAT_COLOURS[b.owner] ?? WALL;
     const model =
       b.state === BuildingState.site
@@ -402,18 +502,21 @@ export class Buildings {
     mesh.receiveShadow = true;
     const side = buildingDef(b.type).size;
     mesh.position.set(b.x + side / 2, floor, b.y + side / 2);
-    mesh.rotation.y = [0, -Math.PI / 2, Math.PI, Math.PI / 2][b.facing]!;
+    mesh.rotation.y = facingTurn(b.facing);
     mesh.updateMatrix();
     mesh.matrixAutoUpdate = false;
     this.group.add(mesh);
     return {
-      key,
-      snap: b,
-      mesh,
-      model,
-      scaffold: this.#scaffold(b, floor),
-      floor,
-      piles: [],
+      ...shown,
+      look: {
+        standIn: {
+          mesh,
+          geometry: model.geometry,
+          scaffold: this.#scaffold(b, floor),
+        },
+      },
+      height: model.height,
+      chimney: model.chimney,
     };
   }
 
@@ -430,11 +533,13 @@ export class Buildings {
   }
 
   #remove(entry: Shown): void {
-    this.group.remove(entry.mesh);
-    entry.model.geometry.dispose();
-    if (entry.scaffold) {
-      this.group.remove(entry.scaffold);
-      entry.scaffold.geometry.dispose();
+    if (!('standIn' in entry.look)) return;
+    const {mesh, geometry, scaffold} = entry.look.standIn;
+    this.group.remove(mesh);
+    geometry.dispose();
+    if (scaffold) {
+      this.group.remove(scaffold);
+      scaffold.geometry.dispose();
     }
   }
 }

@@ -59,6 +59,7 @@ export interface Animal {
   model: THREE.Object3D;
   /** Hold one moment of one clip. */
   pose: (moment: Moment) => void;
+  clips: readonly THREE.AnimationClip[];
 }
 
 export async function loadAnimal(name: AnimalName): Promise<Animal> {
@@ -86,6 +87,7 @@ export async function loadAnimal(name: AnimalName): Promise<Animal> {
   const mixer = new THREE.AnimationMixer(model);
   return {
     model,
+    clips: gltf.animations,
     pose({clip, time}) {
       const found = THREE.AnimationClip.findByName(gltf.animations, clip);
       if (!found) throw new Error(`${name} has no clip called ${clip}`);

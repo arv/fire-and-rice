@@ -1,0 +1,246 @@
+/**
+ * Every building design as one geometry, ready to be instanced: the recipes
+ * of the art preview (tools/art), merged. Geometry is in metres about the
+ * middle of the footprint with the door to the south; the view scales it by
+ * one over METRES_PER_TILE.
+ */
+import type * as THREE from 'three';
+import {paddyAt} from '../../../tools/art/designs/buildings/ricePaddy.ts';
+import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
+import {buildRecipe} from '../../../tools/art/lib/assemble.ts';
+import {BUILDING_RECIPES} from '../../../tools/art/recipes/buildings.ts';
+import {block, flag} from '../../../tools/art/recipes/kit.ts';
+import {
+  METRES_PER_TILE,
+  type BuildingRecipe,
+  type Part,
+} from '../../../tools/art/recipes/types.ts';
+import {BUILDING_DEFS} from '../../sim/defs/buildings.ts';
+import * as B from '../../sim/ids/buildingTypeIdEnum.ts';
+import type {BuildingTypeId} from '../../sim/ids/types.ts';
+import type {PaddyLook} from '../buildingModels.ts';
+import type {ArtAtlas} from './atlas.ts';
+import {bakeGroup} from './bake.ts';
+
+export interface ArtModel {
+  /** In metres. */
+  geometry: THREE.BufferGeometry;
+  /** The model's top, in tiles above its floor. */
+  height: number;
+  /** Where smoke leaves it while it works, in tiles about the middle. */
+  chimney: {x: number; y: number; z: number} | null;
+  triangles: number;
+}
+
+/** Heights of a banner and a scaffold by footprint side, in metres. */
+const BANNER_HEIGHT = [0, 2.6, 3.4, 4.2];
+const SCAFFOLD_HEIGHT = [0, 2.5, 3.4, 4.4];
+/** How deep the footing goes under the floor, for ground that falls away. */
+const FOOTING = 2.4;
+
+/** The owner's banner near the front left corner, for a design that flies
+ * none: every building says whose it is. */
+function ownBanner(side: number): Part {
+  const edge = (side * METRES_PER_TILE) / 2 - 0.3;
+  return flag(-edge, edge, BANNER_HEIGHT[side]!);
+}
+
+function footing(side: number): Part {
+  const wide = side * METRES_PER_TILE - 0.6;
+  return block('box', 'earth', [0, -FOOTING - 0.02, 0], [wide, FOOTING, wide]);
+}
+
+/** Poles and two rails round a footprint: open enough to see what is going up
+ * inside. */
+function scaffoldParts(side: number): Part[] {
+  const half = (side * METRES_PER_TILE) / 2 - 0.22;
+  const high = SCAFFOLD_HEIGHT[side]!;
+  const stops = side > 1 ? [-1, -1 / 3, 1 / 3, 1] : [-1, 1];
+  const parts: Part[] = [];
+  for (const at of stops) {
+    for (const edge of [-half, half]) {
+      parts.push(
+        block('box', 'cutwood', [at * half, 0, edge], [0.11, high, 0.11]),
+      );
+      if (Math.abs(at) < 1) {
+        parts.push(
+          block('box', 'cutwood', [edge, 0, at * half], [0.11, high, 0.11]),
+        );
+      }
+    }
+  }
+  for (const y of [high * 0.5, high - 0.16]) {
+    for (const edge of [-half, half]) {
+      parts.push(
+        block('box', 'cutwood', [0, y, edge], [half * 2, 0.08, 0.08]),
+        block('box', 'cutwood', [edge, y, 0], [0.08, 0.08, half * 2]),
+      );
+    }
+  }
+  return parts;
+}
+
+/** A site's pad of trodden earth, with the owner's banner. */
+function padParts(side: number): Part[] {
+  const wide = side * METRES_PER_TILE - 0.16;
+  return [
+    block('box', 'earth', [0, 0, 0], [wide, 0.05, wide]),
+    footing(side),
+    ownBanner(side),
+  ];
+}
+
+/** Paddy looks that come to the same geometry share a name. */
+function paddyKey({field, grown, standing}: PaddyLook): string {
+  const quarter = (n: number): number => Math.round(n * 4) / 4;
+  if (field === 'water' || field === 'frozen') return field;
+  return [
+    field,
+    field === 'green' ? quarter(grown) : 1,
+    quarter(standing),
+  ].join(':');
+}
+
+export class BuildingKit {
+  #library: ArtLibrary;
+  #atlas: ArtAtlas;
+  #recipes = new Map<BuildingTypeId, BuildingRecipe>();
+  #models = new Map<string, ArtModel>();
+  #pads: ArtModel[] = [];
+  #scaffolds: ArtModel[] = [];
+  /** Paddy looks being made. */
+  #making = new Set<string>();
+  /** Rises when a model asked for earlier has been made. */
+  revision = 0;
+
+  private constructor(library: ArtLibrary, atlas: ArtAtlas) {
+    this.#library = library;
+    this.#atlas = atlas;
+  }
+
+  /** Every building, and the paddy at each stage of a full crop. */
+  static async make(
+    library: ArtLibrary,
+    atlas: ArtAtlas,
+  ): Promise<BuildingKit> {
+    const kit = new BuildingKit(library, atlas);
+    for (const def of BUILDING_DEFS) {
+      const recipe = BUILDING_RECIPES.find(r => r.key === def.key);
+      if (!recipe) throw new Error(`no design for ${def.key}`);
+      kit.#recipes.set(def.id, recipe);
+    }
+    await Promise.all(
+      BUILDING_DEFS.map(async def => {
+        const recipe = kit.#recipes.get(def.id)!;
+        kit.#models.set(String(def.id), await kit.#build(recipe));
+      }),
+    );
+    await Promise.all(
+      (
+        [
+          ['water', 0],
+          ['seedlings', 0],
+          ['green', 0.25],
+          ['green', 0.5],
+          ['green', 0.75],
+          ['green', 1],
+          ['ripe', 1],
+          ['stubble', 0],
+          ['frozen', 0],
+        ] as const
+      ).map(([field, grown]) => kit.#paddy({field, grown, standing: 1})),
+    );
+    for (const side of [1, 2, 3]) {
+      kit.#pads[side] = await kit.#parts(`pad${side}`, side, padParts(side));
+      kit.#scaffolds[side] = await kit.#parts(
+        `scaffold${side}`,
+        side,
+        scaffoldParts(side),
+      );
+    }
+    atlas.commit();
+    return kit;
+  }
+
+  /** A building as built. A paddy look not made yet is started, and a full
+   * field of its kind stands in until it is (`revision` then rises). */
+  model(type: BuildingTypeId, paddy?: PaddyLook): ArtModel {
+    if (type !== B.ricePaddy || !paddy) return this.#models.get(String(type))!;
+    const key = `paddy:${paddyKey(paddy)}`;
+    const made = this.#models.get(key);
+    if (made) return made;
+    if (!this.#making.has(key)) void this.#paddy(paddy);
+    return (
+      this.#models.get(`paddy:${paddyKey({...paddy, standing: 1})}`) ??
+      this.#models.get(String(type))!
+    );
+  }
+
+  /** The pad of a site, with its owner's banner. */
+  pad(side: number): ArtModel {
+    return this.#pads[side]!;
+  }
+
+  /** Round a building going up, or taking in an upgrade. */
+  scaffold(side: number): ArtModel {
+    return this.#scaffolds[side]!;
+  }
+
+  /** What each model weighs, for the report. */
+  triangles(): Record<string, number> {
+    return Object.fromEntries(
+      BUILDING_DEFS.map(d => [
+        d.key,
+        this.#models.get(String(d.id))!.triangles,
+      ]),
+    );
+  }
+
+  async #paddy(look: PaddyLook): Promise<void> {
+    const key = `paddy:${paddyKey(look)}`;
+    this.#making.add(key);
+    const recipe = this.#recipes.get(B.ricePaddy)!;
+    const made = await this.#build({...recipe, parts: paddyAt(look)});
+    this.#models.set(key, made);
+    this.#making.delete(key);
+    // A paddy uses no texture the rest did not, but nothing says it never
+    // will.
+    this.#atlas.commit();
+    this.revision++;
+  }
+
+  #build(recipe: BuildingRecipe): Promise<ArtModel> {
+    const side = recipe.size;
+    const parts: Part[] = [...recipe.parts, footing(side)];
+    if (!recipe.parts.some(p => 'flag' in p)) parts.push(ownBanner(side));
+    return this.#parts(recipe.key, side, parts, recipe.smoke);
+  }
+
+  async #parts(
+    key: string,
+    size: number,
+    parts: readonly Part[],
+    smoke?: readonly [number, number, number],
+  ): Promise<ArtModel> {
+    const group = await buildRecipe(
+      this.#library,
+      {key, name: key, size: size as 1 | 2 | 3, tell: '', parts},
+      // White: a banner's colour is the instance's (bake.ts).
+      {team: 0xffffff},
+    );
+    await this.#library.texturesReady();
+    const geometry = bakeGroup(group, this.#atlas);
+    return {
+      geometry,
+      height: geometry.boundingBox!.max.y / METRES_PER_TILE,
+      chimney: smoke
+        ? {
+            x: smoke[0] / METRES_PER_TILE,
+            y: smoke[1] / METRES_PER_TILE,
+            z: smoke[2] / METRES_PER_TILE,
+          }
+        : null,
+      triangles: geometry.index!.count / 3,
+    };
+  }
+}

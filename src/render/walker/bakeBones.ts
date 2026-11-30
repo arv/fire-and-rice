@@ -31,6 +31,15 @@ export interface BoneBake {
 
 export const BAKE_FPS = 30;
 
+/** A clip made by posing the skeleton by hand, a frame at a time. */
+export interface PosedClip {
+  name: string;
+  /** Seconds. */
+  duration: number;
+  /** Pose the skeleton at `t` cycles into the clip, 0..1. */
+  pose: (t: number) => void;
+}
+
 /**
  * `root` holds the bone hierarchy and must sit at the origin with no
  * transform of its own; `skeleton.bones` give the texture its column order,
@@ -41,6 +50,39 @@ export function bakeBones(
   root: THREE.Object3D,
   skeleton: THREE.Skeleton,
   clips: readonly THREE.AnimationClip[],
+  fps = BAKE_FPS,
+): BoneBake {
+  const mixer = new THREE.AnimationMixer(root);
+  const bake = bakePoses(
+    root,
+    skeleton,
+    clips.map(clip => {
+      let playing = false;
+      return {
+        name: clip.name,
+        duration: clip.duration,
+        pose: (t: number) => {
+          if (!playing) {
+            mixer.stopAllAction();
+            mixer.clipAction(clip).play();
+            playing = true;
+          }
+          mixer.setTime(t * clip.duration);
+        },
+      };
+    }),
+    fps,
+  );
+  mixer.stopAllAction();
+  mixer.uncacheRoot(root);
+  return bake;
+}
+
+/** The same for clips posed by hand. */
+export function bakePoses(
+  root: THREE.Object3D,
+  skeleton: THREE.Skeleton,
+  clips: readonly PosedClip[],
   fps = BAKE_FPS,
 ): BoneBake {
   const bones = skeleton.bones.length;
@@ -59,14 +101,11 @@ export function bakeBones(
 
   const width = bones * 3;
   const data = new Float32Array(width * rows * 4);
-  const mixer = new THREE.AnimationMixer(root);
   const m = new THREE.Matrix4();
   clips.forEach((clip, c) => {
-    const {start, frames, duration} = baked[c]!;
-    mixer.stopAllAction();
-    mixer.clipAction(clip).play();
+    const {start, frames} = baked[c]!;
     for (let f = 0; f <= frames; f++) {
-      mixer.setTime(((f % frames) / frames) * duration);
+      clip.pose((f % frames) / frames);
       root.updateMatrixWorld(true);
       for (let b = 0; b < bones; b++) {
         m.multiplyMatrices(
@@ -84,8 +123,6 @@ export function bakeBones(
       }
     }
   });
-  mixer.stopAllAction();
-  mixer.uncacheRoot(root);
 
   const texture = new THREE.DataTexture(
     data,

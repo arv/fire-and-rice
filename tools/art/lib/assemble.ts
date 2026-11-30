@@ -97,6 +97,8 @@ export function buildFlag(part: FlagPart, team: number): THREE.Object3D {
   const pole = new THREE.Mesh(blocks.drum, surfaceMaterial('wood'));
   pole.scale.set(0.09, part.height, 0.09);
   const banner = new THREE.Mesh(blocks.box, clothFor(team));
+  // The game merges the art and colours this cloth by its owner.
+  banner.userData['team'] = true;
   banner.scale.set(0.55, part.height * 0.55, 0.04);
   banner.position.set(0.32, part.height * 0.42, 0);
   const mark = new THREE.Mesh(blocks.box, surfaceMaterial('cloth'));

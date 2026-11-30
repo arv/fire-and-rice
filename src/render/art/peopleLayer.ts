@@ -1,0 +1,470 @@
+/**
+ * The people, horses and boats drawn with their art: one instanced walker
+ * for each kind (walker/), refilled each frame. The view works out where each
+ * unit is and which way it faces; this picks its clip, draws it, and puts
+ * what it carries where it belongs.
+ */
+import * as THREE from 'three';
+import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
+import {NO_GOOD} from '../../sim/defs/goods.ts';
+import {professionDef} from '../../sim/defs/professions.ts';
+import * as Good from '../../sim/ids/goodIdEnum.ts';
+import * as Job from '../../sim/ids/professionIdEnum.ts';
+import type {
+  EntityId,
+  GoodId,
+  ProfessionId,
+  UnitTypeId,
+} from '../../sim/ids/types.ts';
+import * as UnitAction from '../../sim/ids/unitActionEnum.ts';
+import * as U from '../../sim/ids/unitTypeIdEnum.ts';
+import {fogged, type Fog} from '../fog.ts';
+import type {GoodsLayer} from '../goodsLayer.ts';
+import {Instances} from '../instances.ts';
+import {
+  boneMatrixAt,
+  frameAt,
+  type BakedClip,
+  type BoneBake,
+} from '../walker/bakeBones.ts';
+import {WalkerCrowd} from '../walker/walkerCrowd.ts';
+import {artDepthMaterial, artMaterial, patchArt} from './artMaterial.ts';
+import type {ArtAtlas} from './atlas.ts';
+import {heldPhase, type ClipName} from './clips.ts';
+import type {HorseModel, PersonModel, UnitKit} from './unitKit.ts';
+
+/** Where a carrier's goods go, which is a choice not yet made. `?carry=` in
+ * a dev server's address shows the others. */
+export type CarryLook = 'yoke' | 'back' | 'arms';
+
+/** Tiles walked in one cycle of a walk, on foot and on horseback. */
+const STRIDE = 0.55;
+const HORSE_STRIDE = 0.9;
+const GALLOP_STRIDE = 1.7;
+/** Tiles a second above which a horse gallops. */
+const GALLOP_SPEED = 2;
+/** Seconds a change of clip takes. */
+const FADE = 0.2;
+/** Seconds a fall takes. */
+const FALL = 0.9;
+/** A good is drawn this big on a back. The stand-in goods were modelled for
+ * people half as large again as life. */
+const GOODS_SCALE = 0.62;
+/** The most goods drawn on one person; a pack horse has three places. */
+const MOST_CARRIED = 3;
+const CAPACITY = 2048;
+
+/** What the view knows of one unit in view. */
+export interface UnitSeen {
+  id: EntityId;
+  kind: UnitTypeId;
+  profession: ProfessionId;
+  /** The owner's colour. */
+  tint: THREE.Color;
+  x: number;
+  floor: number;
+  z: number;
+  heading: number;
+  moving: boolean;
+  /** Tiles a second. */
+  speed: number;
+  action: number;
+  /** Its ability is running: a spear wall set, a charge. */
+  ability: boolean;
+  good: GoodId | typeof NO_GOOD;
+  count: number;
+}
+
+/** One playing clip, with the one it is leaving. */
+interface Playing {
+  clip: string;
+  phase: number;
+  row: number;
+  fadeRow: number;
+  fade: number;
+}
+
+interface Motion {
+  rider: Playing;
+  horse: Playing;
+  /** Seconds since it died; 0 while it lives. */
+  dead: number;
+  seen: number;
+}
+
+interface Heights {
+  /** For the health bar, and for a click, in tiles over the ground. */
+  bar: number;
+  middle: number;
+}
+
+function start(phase: number): Playing {
+  return {clip: '', phase, row: 0, fadeRow: 0, fade: 0};
+}
+
+/** Move a playing clip on: `cycles` is how far, and `held` stops it at that
+ * share of the clip in place of looping. */
+function play(
+  playing: Playing,
+  clip: BakedClip,
+  dt: number,
+  cycles: number,
+  held?: number,
+): void {
+  if (playing.clip !== clip.name) {
+    playing.fadeRow = playing.row;
+    // Nothing to fade from the first time.
+    playing.fade = playing.clip === '' ? 0 : 1;
+    playing.clip = clip.name;
+  }
+  playing.fade = Math.max(0, playing.fade - dt / FADE);
+  playing.phase += cycles;
+  playing.row = frameAt(
+    clip,
+    held === undefined ? playing.phase : heldPhase(held, clip.frames),
+  );
+}
+
+function clipOf(bake: BoneBake, name: string): BakedClip {
+  const clip = bake.clips.find(c => c.name === name);
+  if (!clip) throw new Error(`no baked clip "${name}"`);
+  return clip;
+}
+
+/** Which design a unit wears: a soldier's by its kind, anyone else's by its
+ * trade, and the carrier with none. */
+export function designOf(kind: UnitTypeId, profession: ProfessionId): string {
+  if (kind === U.ashigaru) return 'ashigaru';
+  if (kind === U.musketeer) return 'musketeer';
+  if (kind === U.samurai) return 'samurai';
+  return profession === Job.none ? 'carrier' : professionDef(profession).key;
+}
+
+/** Which clip a person plays. */
+export function clipFor(unit: UnitSeen): ClipName {
+  if (unit.action === UnitAction.dead) return 'death';
+  const soldier =
+    unit.kind === U.ashigaru ||
+    unit.kind === U.musketeer ||
+    unit.kind === U.samurai;
+  if (unit.moving) {
+    return !soldier && unit.good !== NO_GOOD ? 'haul' : 'walk';
+  }
+  if (unit.action === UnitAction.fight) return soldier ? 'fight' : 'work';
+  if (unit.kind === U.ashigaru && unit.ability) return 'brace';
+  if (unit.action === UnitAction.work && !soldier) return 'work';
+  return 'idle';
+}
+
+export class PeopleLayer {
+  readonly group = new THREE.Group();
+  readonly kit: UnitKit;
+  #carry: CarryLook;
+  #materials: THREE.Material[] = [];
+  #people = new Map<string, WalkerCrowd>();
+  #horses: {ridden: WalkerCrowd; bare: WalkerCrowd; laden: WalkerCrowd};
+  #boats: Instances;
+  #reins: Instances;
+  #motion = new Map<EntityId, Motion>();
+  #tick = 0;
+  #matrix = new THREE.Matrix4();
+  #body = new THREE.Matrix4();
+  #bone = new THREE.Matrix4();
+  #local = new THREE.Matrix4();
+  #at = new THREE.Vector3();
+  #end = new THREE.Vector3();
+  #turn = new THREE.Quaternion();
+  #scale = new THREE.Vector3();
+
+  constructor(
+    kit: UnitKit,
+    atlas: ArtAtlas,
+    fog: Fog,
+    carry: CarryLook = 'yoke',
+  ) {
+    this.kit = kit;
+    this.#carry = carry;
+    const crowd = (model: PersonModel | HorseModel): WalkerCrowd => {
+      const material = new THREE.MeshLambertMaterial({
+        vertexColors: true,
+        alphaTest: 0.4,
+      });
+      const made = new WalkerCrowd({
+        geometry: model.geometry,
+        bake: model.bake,
+        capacity: CAPACITY,
+        material,
+      });
+      // After the crowd, which sets the shader's patch rather than adding
+      // to it.
+      patchArt(material, atlas);
+      fogged(material, fog);
+      made.mesh.visible = false;
+      this.group.add(made.mesh);
+      return made;
+    };
+    for (const [key, model] of kit.people) this.#people.set(key, crowd(model));
+    this.#horses = {
+      ridden: crowd(kit.horses.ridden),
+      bare: crowd(kit.horses.bare),
+      laden: crowd(kit.horses.laden),
+    };
+    const solid = (geometry: THREE.BufferGeometry): Instances => {
+      const material = fogged(artMaterial(atlas), fog);
+      const depth = artDepthMaterial(atlas);
+      this.#materials.push(material, depth);
+      const made = new Instances(geometry, material, {colours: true, depth});
+      this.group.add(made.object);
+      return made;
+    };
+    this.#boats = solid(kit.boat);
+    this.#reins = solid(kit.rein);
+  }
+
+  /** Over the ground, for what the view draws over and picks by. */
+  heights(kind: UnitTypeId): Heights {
+    if (kind === U.samurai) return {bar: 0.86, middle: 0.45};
+    if (kind === U.packHorse) return {bar: 0.68, middle: 0.28};
+    return {bar: 0.62, middle: 0.24};
+  }
+
+  begin(): void {
+    this.#tick++;
+    for (const crowd of this.#crowds()) crowd.begin();
+    this.#boats.begin();
+    this.#reins.begin();
+  }
+
+  end(living: number): void {
+    for (const crowd of this.#crowds()) {
+      crowd.end();
+      // One with nobody in it costs nothing at all.
+      crowd.mesh.visible = crowd.mesh.count > 0;
+    }
+    this.#boats.end();
+    this.#reins.end();
+    // Forget those who are gone.
+    if (this.#motion.size > living + 256) {
+      for (const [id, m] of this.#motion) {
+        if (this.#tick - m.seen > 120) this.#motion.delete(id);
+      }
+    }
+  }
+
+  add(unit: UnitSeen, dt: number, goods: GoodsLayer): void {
+    const world = this.#matrix.compose(
+      this.#at.set(unit.x, unit.floor, unit.z),
+      this.#turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, unit.heading),
+      this.#scale.setScalar(1 / METRES_PER_TILE),
+    );
+    if (unit.kind === U.boat) {
+      this.#boats.add(world, unit.tint);
+      return;
+    }
+    let m = this.#motion.get(unit.id);
+    if (!m) {
+      // Out of step with the others from the start.
+      m = {
+        rider: start((unit.id * 0.618) % 1),
+        horse: start((unit.id * 0.382) % 1),
+        dead: 0,
+        seen: 0,
+      };
+      this.#motion.set(unit.id, m);
+    }
+    m.seen = this.#tick;
+    const dead = unit.action === UnitAction.dead;
+    m.dead = dead ? m.dead + dt : 0;
+    if (unit.kind === U.packHorse) {
+      this.#packHorse(unit, m, world, dt, goods);
+      return;
+    }
+    const key = designOf(unit.kind, unit.profession);
+    const model = this.kit.people.get(key)!;
+    const crowd = this.#people.get(key)!;
+    let body = world;
+    let name = clipFor(unit);
+    if (unit.kind === U.samurai) {
+      // The horse, and then the rider where its back has got to.
+      const horse = this.#horse(unit, m, dt);
+      this.#horses.ridden.add(
+        world,
+        unit.tint,
+        horse.row,
+        horse.fadeRow,
+        horse.fade,
+      );
+      body = this.#onBack(world, horse.row, this.#body);
+      if (name === 'brace' || name === 'haul' || name === 'work') name = 'idle';
+    }
+    const clip = clipOf(model.bake, name);
+    play(
+      m.rider,
+      clip,
+      dt,
+      unit.moving ? (unit.speed * dt) / STRIDE : dt / clip.duration,
+      dead ? m.dead / FALL : undefined,
+    );
+    // A rider's walk is the horse's: it keeps the horse's time.
+    if (unit.kind === U.samurai && unit.moving) m.rider.phase = m.horse.phase;
+    crowd.add(body, unit.tint, m.rider.row, m.rider.fadeRow, m.rider.fade);
+    if (dead) return;
+    if (unit.kind === U.samurai) {
+      this.#rein(model, m, world, body, unit.tint);
+    }
+    if (unit.good !== NO_GOOD) {
+      this.#carried(unit, model, m.rider.row, body, goods);
+    }
+  }
+
+  dispose(): void {
+    // The bake textures and the geometry they were copied from are the
+    // kit's, which every view shares.
+    for (const crowd of this.#crowds()) crowd.dispose();
+    this.#boats.release();
+    this.#reins.release();
+    for (const material of this.#materials) material.dispose();
+  }
+
+  #crowds(): WalkerCrowd[] {
+    const {ridden, bare, laden} = this.#horses;
+    return [...this.#people.values(), ridden, bare, laden];
+  }
+
+  #horse(unit: UnitSeen, m: Motion, dt: number): Playing {
+    const {bake} = this.kit.horses.ridden;
+    const dead = unit.action === UnitAction.dead;
+    const gallop = unit.speed > GALLOP_SPEED || unit.ability;
+    const name = dead
+      ? 'Death'
+      : unit.moving
+        ? gallop
+          ? 'Gallop'
+          : 'Walk'
+        : 'Idle';
+    const clip = clipOf(bake, name);
+    play(
+      m.horse,
+      clip,
+      dt,
+      unit.moving
+        ? (unit.speed * dt) / (gallop ? GALLOP_STRIDE : HORSE_STRIDE)
+        : dt / clip.duration,
+      dead ? m.dead / clip.duration : undefined,
+    );
+    return m.horse;
+  }
+
+  /** The matrix that carries what was fitted to the standing horse's back to
+   * where the back is in a baked row. */
+  #onBack(
+    world: THREE.Matrix4,
+    row: number,
+    out: THREE.Matrix4,
+  ): THREE.Matrix4 {
+    const {horses} = this.kit;
+    boneMatrixAt(horses.ridden.bake, horses.back, row, this.#bone);
+    return out.multiplyMatrices(world, this.#bone).multiply(horses.standing);
+  }
+
+  #packHorse(
+    unit: UnitSeen,
+    m: Motion,
+    world: THREE.Matrix4,
+    dt: number,
+    goods: GoodsLayer,
+  ): void {
+    const {horses} = this.kit;
+    const horse = this.#horse(unit, m, dt);
+    // The design's bales are straw bales: they are what rice and straw go in.
+    const baled = unit.good === Good.rice || unit.good === Good.straw;
+    const crowd = baled ? this.#horses.laden : this.#horses.bare;
+    crowd.add(world, unit.tint, horse.row, horse.fadeRow, horse.fade);
+    if (baled || unit.good === NO_GOOD) return;
+    if (unit.action === UnitAction.dead) return;
+    boneMatrixAt(horses.bare.bake, horses.back, horse.row, this.#bone);
+    this.#bone.premultiply(world);
+    for (let n = 0; n < Math.min(MOST_CARRIED, unit.count); n++) {
+      this.#good(unit.good, this.#bone, horses.packs[n]!, 0, 1.25, goods);
+    }
+  }
+
+  #good(
+    good: GoodId,
+    bone: THREE.Matrix4,
+    anchor: THREE.Matrix4,
+    level: number,
+    size: number,
+    goods: GoodsLayer,
+  ): void {
+    // Goods are modelled in tiles; the person's matrix is in metres.
+    const k = METRES_PER_TILE * GOODS_SCALE * size;
+    this.#local
+      .makeScale(k, k, k)
+      .setPosition(0, level * goods.heights[good]! * k, 0);
+    goods.add(good, this.#local.premultiply(anchor).premultiply(bone));
+  }
+
+  /** The goods on a person, as many as are carried: one is one. */
+  #carried(
+    unit: UnitSeen,
+    model: PersonModel,
+    row: number,
+    body: THREE.Matrix4,
+    goods: GoodsLayer,
+  ): void {
+    const good = unit.good as GoodId;
+    boneMatrixAt(model.bake, model.chest, row, this.#bone);
+    this.#bone.premultiply(body);
+    const look: CarryLook = model.key === 'carrier' ? this.#carry : 'back';
+    const places = model.anchors[look];
+    const count = Math.max(1, Math.min(MOST_CARRIED, unit.count));
+    for (let n = 0; n < count; n++) {
+      // Round the places there are, then on top of what is there.
+      this.#good(
+        good,
+        this.#bone,
+        places[n % places.length]!,
+        Math.floor(n / places.length),
+        1,
+        goods,
+      );
+    }
+  }
+
+  /** Both reins, from the horse's bit to the rider's left hand. */
+  #rein(
+    model: PersonModel,
+    m: Motion,
+    world: THREE.Matrix4,
+    body: THREE.Matrix4,
+    tint: THREE.Color,
+  ): void {
+    const {horses} = this.kit;
+    boneMatrixAt(model.bake, model.hand, m.rider.row, this.#bone);
+    const hand = this.#end
+      .copy(model.handAt)
+      .applyMatrix4(this.#bone)
+      .applyMatrix4(body);
+    boneMatrixAt(horses.ridden.bake, horses.head, m.horse.row, this.#bone);
+    for (const side of [1, -1]) {
+      const bit = this.#at
+        .copy(horses.bit)
+        .setX(horses.bit.x * side)
+        .applyMatrix4(this.#bone)
+        .applyMatrix4(world);
+      const along = this.#scale.copy(hand).sub(bit);
+      const length = along.length();
+      this.#turn.setFromUnitVectors(
+        THREE.Object3D.DEFAULT_UP,
+        along.divideScalar(length),
+      );
+      this.#local.compose(
+        bit,
+        this.#turn,
+        this.#scale.set(1 / METRES_PER_TILE, length, 1 / METRES_PER_TILE),
+      );
+      this.#reins.add(this.#local, tint);
+    }
+  }
+}

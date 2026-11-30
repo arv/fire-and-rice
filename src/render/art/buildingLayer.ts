@@ -1,0 +1,169 @@
+/**
+ * The buildings drawn with their art: one instanced mesh for each model in
+ * view, refilled each frame, so that a town costs about as many draw calls as
+ * it has kinds of building. A site is the exception: its building is cut off
+ * at the height the work has reached, which takes a material of its own.
+ */
+import * as THREE from 'three';
+import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
+import {fogged, type Fog} from '../fog.ts';
+import {Instances} from '../instances.ts';
+import {artDepthMaterial, artMaterial} from './artMaterial.ts';
+import type {ArtAtlas} from './atlas.ts';
+import type {ArtModel, BuildingKit} from './buildingKit.ts';
+
+const WHITE = new THREE.Color(0xffffff);
+
+export interface GhostLook {
+  model: ArtModel;
+  x: number;
+  y: number;
+  z: number;
+  turn: number;
+  colour: number;
+}
+
+/** A building going up. */
+interface Rising {
+  mesh: Instances;
+  material: THREE.Material;
+  /** Everything above this plane is not built yet. */
+  top: THREE.Plane;
+  used: boolean;
+}
+
+export class BuildingLayer {
+  readonly group = new THREE.Group();
+  readonly kit: BuildingKit;
+  #atlas: ArtAtlas;
+  #fog: Fog;
+  #material: THREE.Material;
+  #depth: THREE.Material;
+  #pools = new Map<THREE.BufferGeometry, Instances>();
+  #rising = new Map<number, Rising>();
+  #ghostMaterial: THREE.MeshLambertMaterial;
+  #ghost: THREE.Mesh;
+
+  constructor(kit: BuildingKit, atlas: ArtAtlas, fog: Fog) {
+    this.kit = kit;
+    this.#atlas = atlas;
+    this.#fog = fog;
+    this.#material = fogged(artMaterial(atlas), fog);
+    this.#depth = artDepthMaterial(atlas);
+    this.#ghostMaterial = artMaterial(atlas, {
+      transparent: true,
+      opacity: 0.6,
+      alphaTest: 0.2,
+      depthWrite: false,
+    });
+    this.#ghost = new THREE.Mesh(kit.pad(1).geometry, this.#ghostMaterial);
+    this.#ghost.visible = false;
+    this.group.add(this.#ghost);
+    // One of each material in the scene from the start, so that all can be
+    // compiled before the layer is shown.
+    for (const side of [1, 2, 3]) this.#pool(kit.pad(side).geometry);
+  }
+
+  /** The matrix that stands a model, in metres, at a place in tiles. */
+  placing(x: number, y: number, z: number, turn: number): THREE.Matrix4 {
+    return new THREE.Matrix4().compose(
+      new THREE.Vector3(x, y, z),
+      new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, turn),
+      new THREE.Vector3().setScalar(1 / METRES_PER_TILE),
+    );
+  }
+
+  /** The building about to be placed, see-through and in the answer's
+   * colour; hidden with none. */
+  showGhost(ghost: GhostLook | null): void {
+    this.#ghost.visible = ghost !== null;
+    if (!ghost) return;
+    this.#ghost.geometry = ghost.model.geometry;
+    this.placing(ghost.x, ghost.y, ghost.z, ghost.turn).decompose(
+      this.#ghost.position,
+      this.#ghost.quaternion,
+      this.#ghost.scale,
+    );
+    this.#ghostMaterial.color.set(ghost.colour).lerp(WHITE, 0.35);
+  }
+
+  begin(): void {
+    for (const pool of this.#pools.values()) pool.begin();
+    for (const rising of this.#rising.values()) rising.used = false;
+  }
+
+  add(model: ArtModel, matrix: THREE.Matrix4, tint: THREE.Color): void {
+    this.#pool(model.geometry).add(matrix, tint);
+  }
+
+  /** One going up, drawn as far as `height` (world y). */
+  addRising(
+    id: number,
+    model: ArtModel,
+    matrix: THREE.Matrix4,
+    tint: THREE.Color,
+    height: number,
+  ): void {
+    let rising = this.#rising.get(id);
+    if (rising?.mesh.geometry !== model.geometry) {
+      if (rising) this.#drop(id, rising);
+      const top = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+      const material = fogged(
+        artMaterial(this.#atlas, {clippingPlanes: [top], clipShadows: true}),
+        this.#fog,
+      );
+      const mesh = new Instances(model.geometry, material, {
+        capacity: 1,
+        colours: true,
+        depth: this.#depth,
+      });
+      this.group.add(mesh.object);
+      rising = {mesh, material, top, used: false};
+      this.#rising.set(id, rising);
+    }
+    rising.used = true;
+    rising.top.constant = height;
+    rising.mesh.begin();
+    rising.mesh.add(matrix, tint);
+    rising.mesh.end();
+  }
+
+  end(): void {
+    for (const pool of this.#pools.values()) pool.end();
+    for (const [id, rising] of this.#rising) {
+      if (!rising.used) this.#drop(id, rising);
+    }
+  }
+
+  /** The kit's geometry is shared with every view: only this view's copy of
+   * it on the graphics chip goes. */
+  dispose(): void {
+    for (const [id, rising] of this.#rising) this.#drop(id, rising);
+    for (const pool of this.#pools.values()) pool.dispose();
+    this.#pools.clear();
+    this.#material.dispose();
+    this.#ghostMaterial.dispose();
+    this.#depth.dispose();
+  }
+
+  #drop(id: number, rising: Rising): void {
+    this.group.remove(rising.mesh.object);
+    rising.mesh.release();
+    rising.material.dispose();
+    this.#rising.delete(id);
+  }
+
+  #pool(geometry: THREE.BufferGeometry): Instances {
+    let pool = this.#pools.get(geometry);
+    if (!pool) {
+      pool = new Instances(geometry, this.#material, {
+        capacity: 4,
+        colours: true,
+        depth: this.#depth,
+      });
+      this.#pools.set(geometry, pool);
+      this.group.add(pool.object);
+    }
+    return pool;
+  }
+}

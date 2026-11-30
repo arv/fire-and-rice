@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>The cast: every person and horse, close up</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: #20261f;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      .label {
+        position: fixed;
+        transform: translate(-50%, 0);
+        font:
+          12px/1.2 system-ui,
+          sans-serif;
+        color: #fff;
+        text-shadow: 0 0 3px #000;
+        white-space: nowrap;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="canvas"></canvas>
+    <script type="module" src="./cast.ts"></script>
+  </body>
+</html>

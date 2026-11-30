@@ -9,7 +9,8 @@ import {seasonAt} from '../sim/defs/seasons.ts';
 import {doorTile, footprintOf} from '../sim/footprint.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
 import type {EntityId} from '../sim/ids/types.ts';
-import {Buildings} from './buildings.ts';
+import {loadGameArt} from './art/gameArt.ts';
+import {Buildings, facingTurn} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {OverlayLayer} from './debugOverlay.ts';
 import {Fog} from './fog.ts';
@@ -49,6 +50,8 @@ export interface ViewStats {
   /** People drawn in the last frame. */
   people: number;
   distance: number;
+  /** Whether the art is drawn, still coming, or not to be had. */
+  art: 'on' | 'loading' | 'none';
 }
 
 export interface WorldView extends MatchView {
@@ -85,6 +88,8 @@ export function createMatchView(init: MatchViewInit): WorldView {
   renderer.toneMappingExposure = 1.34;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // For the cut across a building still going up (art/buildingLayer.ts).
+  renderer.localClippingEnabled = true;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SKY);
   const sun = new THREE.DirectionalLight(SUN_LIGHT, SUN_STRENGTH);
@@ -141,6 +146,32 @@ export function createMatchView(init: MatchViewInit): WorldView {
     ghostBase,
     ghostDoor,
   );
+
+  // The stand-ins are drawn until the art is ready, which in a dev server
+  // with the private folder is a second or so, once for the page.
+  let artState: ViewStats['art'] = 'loading';
+  let disposed = false;
+  const takeArt = async (): Promise<void> => {
+    const art = await loadGameArt();
+    if (!art || disposed) {
+      artState = 'none';
+      return;
+    }
+    const built = art.buildingLayer(fog);
+    const walking = art.peopleLayer(fog);
+    // Compiled now, so that the first frame with it does not stall.
+    await renderer.compileAsync(built.group, camera.three, scene);
+    await renderer.compileAsync(walking.group, camera.three, scene);
+    if (disposed) {
+      built.dispose();
+      walking.dispose();
+      return;
+    }
+    buildings.useArt(built);
+    people.useArt(walking);
+    showSelectedBuilding();
+    artState = 'on';
+  };
 
   const frames = new FramesInFlight(
     renderer.getContext() as WebGL2RenderingContext,
@@ -229,6 +260,11 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
 
+  takeArt().catch((error: unknown) => {
+    artState = 'none';
+    console.error('The art could not be drawn:', error);
+  });
+
   return {
     update(changes, msg) {
       if (msg?.explored) fog.remember(msg.explored);
@@ -275,7 +311,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       goods.begin();
       markers.begin(badgePixels(camera.distance), nowMs);
       people.frame(units, nowMs, frustum, goods);
-      buildings.frame(nowMs, goods, markers);
+      buildings.frame(nowMs, goods, markers, frustum);
       goods.end();
       markers.end();
       renderer.render(scene, camera.three);
@@ -341,15 +377,27 @@ export function createMatchView(init: MatchViewInit): WorldView {
       showSelectedBuilding();
     },
     setGhost(ghost: Ghost | null) {
-      ghostBox.visible = ghost !== null;
+      const art = buildings.art;
+      ghostBox.visible = ghost !== null && !art;
       ghostBase.visible = ghost !== null;
       ghostDoor.visible = ghost !== null;
-      if (!ghost) return;
+      if (!ghost) {
+        art?.showGhost(null);
+        return;
+      }
       const side = buildingDef(ghost.building).size;
       const colour = ghost.ok ? GHOST_OK : GHOST_BAD;
       const x = ghost.x + side / 2;
       const z = ghost.y + side / 2;
       const floor = heightAt(world.map, x, z);
+      art?.showGhost({
+        model: art.kit.model(ghost.building),
+        x,
+        y: floor + 0.02,
+        z,
+        turn: facingTurn(ghost.facing),
+        colour,
+      });
       ghostBox.scale.set(side * 0.9, 0.6, side * 0.9);
       ghostBox.position.set(x, floor + 0.3, z);
       (ghostBox.material as THREE.MeshLambertMaterial).color.set(colour);
@@ -381,6 +429,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
     fog: () => fog.grids(),
     resize,
     dispose() {
+      disposed = true;
       camera.dispose();
       frames.dispose();
       buildings.dispose();
@@ -402,6 +451,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       triangles: renderer.info.render.triangles,
       people: people.count,
       distance: camera.distance,
+      art: artState,
     }),
     setDistance: d => camera.setDistance(d),
   };

@@ -175,7 +175,7 @@ Object.assign(window, {
     show,
     reading: () => reading,
     cpuMs: () => cpuMs,
-    ready: () => true,
+    ready: () => view.stats().art !== 'loading',
     /** A picture of the next frame drawn, as a data URL. */
     snapshot: () => new Promise<string>(done => (wanted = done)),
     reset: () => {

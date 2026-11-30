@@ -151,6 +151,11 @@ try {
     if (msg.id !== undefined) {
       pending.get(msg.id)?.(msg);
       pending.delete(msg.id);
+    } else if (
+      process.env['BENCH_LOG'] &&
+      msg.method === 'Runtime.consoleAPICalled'
+    ) {
+      console.error(JSON.stringify(msg.params?.['args']).slice(0, 400));
     } else if (msg.method === 'Runtime.exceptionThrown') {
       errors.push(JSON.stringify(msg.params).slice(0, 600));
     } else if (
@@ -223,7 +228,12 @@ try {
       ).catch(() => false);
       if (!up) await sleep(100);
     }
-    if (!up) throw new Error(`${query}: never ready. ${errors.join('\n')}`);
+    if (!up) {
+      const state = await evaluate<string>(
+        'JSON.stringify([!!window.scene, window.flushes, window.scene?.view.stats()])',
+      ).catch(String);
+      throw new Error(`${query}: never ready ${state}\n${errors.join('\n')}`);
+    }
     const upMs = performance.now() - started;
     await sleep(Number(values.settle) * 1000);
 

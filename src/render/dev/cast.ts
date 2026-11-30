@@ -1,0 +1,242 @@
+/**
+ * Every person, horse and boat as the game draws them, close up, for judging
+ * poses and clips. Dev server only, with the art:
+ * /src/render/dev/cast.html. Options in the address:
+ *
+ *   keys=carrier,farmer   which designs (all if left out; also packHorse,
+ *                         boat)
+ *   clip=walk             walk, haul, idle, work, fight, brace or death;
+ *                         each is given its own column if left out
+ *   t=0.4                 hold this many seconds in (it plays if left out)
+ *   turn=30               degrees round from facing the camera
+ *   pitch=25&distance=4   the camera (the game's pitch is 55)
+ *   good=log&count=2      what they carry
+ *   labels=0
+ */
+import * as THREE from 'three';
+import {SEAT_COLOURS} from '../../shared/seatColours.ts';
+import {GOOD_DEFS, NO_GOOD} from '../../sim/defs/goods.ts';
+import {PROFESSION_DEFS} from '../../sim/defs/professions.ts';
+import type {ProfessionId, UnitTypeId} from '../../sim/ids/types.ts';
+import * as Action from '../../sim/ids/unitActionEnum.ts';
+import * as U from '../../sim/ids/unitTypeIdEnum.ts';
+import {loadGameArt} from '../art/gameArt.ts';
+import type {UnitSeen} from '../art/peopleLayer.ts';
+import {Fog} from '../fog.ts';
+import {GoodsLayer} from '../goodsLayer.ts';
+import {
+  GROUND_BOUNCE,
+  SKY,
+  SKY_LIGHT,
+  SKY_STRENGTH,
+  SUN_LIGHT,
+  SUN_STRENGTH,
+} from '../palette.ts';
+
+const query = new URLSearchParams(location.search);
+const canvas = document.getElementById('canvas') as HTMLCanvasElement;
+const renderer = new THREE.WebGLRenderer({
+  canvas,
+  antialias: true,
+  preserveDrawingBuffer: true,
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.34;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(SKY);
+const sun = new THREE.DirectionalLight(SUN_LIGHT, SUN_STRENGTH);
+sun.castShadow = true;
+sun.shadow.mapSize.set(4096, 4096);
+sun.shadow.normalBias = 0.005;
+sun.position.set(-4, 7.5, 2.75);
+const reach = sun.shadow.camera;
+reach.left = reach.bottom = -8;
+reach.right = reach.top = 8;
+scene.add(new THREE.HemisphereLight(SKY_LIGHT, GROUND_BOUNCE, SKY_STRENGTH));
+scene.add(sun);
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2),
+  new THREE.MeshLambertMaterial({color: 0x6f8c45}),
+);
+ground.receiveShadow = true;
+scene.add(ground);
+
+interface Cast {
+  key: string;
+  kind: UnitTypeId;
+  profession: ProfessionId;
+}
+
+const people: Cast[] = [
+  {key: 'carrier', kind: U.settler, profession: 0 as ProfessionId},
+  ...PROFESSION_DEFS.filter(d => d.id !== 0).map(d => ({
+    key: d.key,
+    kind: U.worker as UnitTypeId,
+    profession: d.id,
+  })),
+  {key: 'ashigaru', kind: U.ashigaru, profession: 0 as ProfessionId},
+  {key: 'musketeer', kind: U.musketeer, profession: 0 as ProfessionId},
+  {key: 'samurai', kind: U.samurai, profession: 0 as ProfessionId},
+  {key: 'packHorse', kind: U.packHorse, profession: 0 as ProfessionId},
+  {key: 'boat', kind: U.boat, profession: 0 as ProfessionId},
+];
+
+/** The clips a design has, for its columns. */
+function clipsOf(key: string): string[] {
+  if (key === 'boat') return ['idle'];
+  if (key === 'samurai') return ['idle', 'walk', 'fight', 'death'];
+  if (key === 'ashigaru') return ['idle', 'walk', 'fight', 'brace', 'death'];
+  if (key === 'musketeer') return ['idle', 'walk', 'fight', 'death'];
+  if (key === 'packHorse') return ['idle', 'walk', 'death'];
+  return ['idle', 'walk', 'haul', 'work', 'death'];
+}
+
+const asked = query.get('keys')?.split(',');
+const chosen = asked
+  ? asked.flatMap(k => people.filter(p => p.key === k))
+  : people;
+const one = query.get('clip');
+const good =
+  GOOD_DEFS.find(d => d.key === query.get('good'))?.id ??
+  (NO_GOOD as typeof NO_GOOD);
+const count = Number(query.get('count') ?? 1);
+const turn = THREE.MathUtils.degToRad(Number(query.get('turn') ?? 20));
+
+/** A column for each design with one clip asked; else a row for each design
+ * and a column for each clip. */
+const spots = one
+  ? chosen.map((c, i) => ({
+      ...c,
+      clip: one,
+      column: i % Math.ceil(Math.sqrt(chosen.length * 2)),
+      row: Math.floor(i / Math.ceil(Math.sqrt(chosen.length * 2))),
+    }))
+  : chosen.flatMap((c, row) =>
+      clipsOf(c.key).map((clip, column) => ({...c, clip, row, column})),
+    );
+const columns = Math.max(...spots.map(s => s.column)) + 1;
+const rows = Math.max(...spots.map(s => s.row)) + 1;
+const GAP_X = Number(query.get('gap') ?? 0.7);
+const GAP_Z = GAP_X * 1.15;
+
+const labels =
+  query.get('labels') === '0'
+    ? []
+    : spots.map(s => {
+        const element = document.createElement('div');
+        element.className = 'label';
+        element.textContent = `${s.key} · ${s.clip}`;
+        document.body.append(element);
+        return element;
+      });
+
+const pitch = THREE.MathUtils.degToRad(Number(query.get('pitch') ?? 25));
+const distance = Number(
+  query.get('distance') ?? Math.max(columns * 0.9, rows * 1.2, 2.2),
+);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
+const target = new THREE.Vector3(0, 0.2, 0);
+camera.position.set(
+  target.x,
+  target.y + Math.sin(pitch) * distance,
+  target.z + Math.cos(pitch) * distance,
+);
+camera.lookAt(target);
+const resize = (): void => {
+  renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+  camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+  camera.updateProjectionMatrix();
+};
+window.addEventListener('resize', resize);
+resize();
+
+const art = await loadGameArt();
+if (!art) throw new Error('the cast needs the art');
+const fog = new Fog(64, 0);
+const layer = art.peopleLayer(fog);
+const goods = new GoodsLayer(fog);
+scene.add(layer.group, goods.group);
+
+const tint = new THREE.Color(SEAT_COLOURS[0]);
+const moving = (clip: string): boolean => clip === 'walk' || clip === 'haul';
+
+function seen(spot: (typeof spots)[number], i: number): UnitSeen {
+  const {clip, kind} = spot;
+  const action =
+    clip === 'death'
+      ? Action.dead
+      : clip === 'work'
+        ? Action.work
+        : clip === 'fight'
+          ? Action.fight
+          : moving(clip)
+            ? Action.walk
+            : Action.idle;
+  const horse = kind === U.samurai || kind === U.packHorse;
+  return {
+    id: i + 1,
+    kind,
+    profession: spot.profession,
+    tint,
+    x: (spot.column - (columns - 1) / 2) * GAP_X,
+    floor: 0,
+    z: (spot.row - (rows - 1) / 2) * GAP_Z,
+    heading: turn,
+    moving: moving(clip),
+    speed: moving(clip) ? (horse ? 1.5 : 1.5) : 0,
+    action,
+    ability: clip === 'brace',
+    good: clip === 'haul' && good === NO_GOOD ? GOOD_DEFS[0]!.id : good,
+    count,
+  };
+}
+
+function draw(dt: number): void {
+  goods.begin();
+  layer.begin();
+  for (const [i, spot] of spots.entries()) layer.add(seen(spot, i), dt, goods);
+  layer.end(spots.length);
+  goods.end();
+  renderer.render(scene, camera);
+  const at = new THREE.Vector3();
+  for (const [i, element] of labels.entries()) {
+    const s = seen(spots[i]!, i);
+    at.set(s.x, 0, s.z + 0.2).project(camera);
+    element.style.left = `${((at.x + 1) / 2) * window.innerWidth}px`;
+    element.style.top = `${((1 - at.y) / 2) * window.innerHeight}px`;
+  }
+}
+
+const held = query.get('t');
+let drawn = 0;
+if (held !== null) {
+  const steps = Math.round(Number(held) * 30);
+  for (let i = 0; i < steps; i++) draw(1 / 30);
+}
+let last = performance.now();
+const loop = (): void => {
+  const now = performance.now();
+  draw(held === null ? Math.min(0.1, (now - last) / 1000) : 0);
+  // What tools/art/bench.ts counts frames by.
+  renderer.getContext().flush();
+  last = now;
+  drawn++;
+  // tools/art/bench.ts takes its pictures through these.
+  wanted?.(canvas.toDataURL('image/jpeg', 0.9));
+  wanted = null;
+  requestAnimationFrame(loop);
+};
+let wanted: ((url: string) => void) | null = null;
+requestAnimationFrame(loop);
+Object.assign(window, {
+  scene: {
+    view: {stats: () => ({})},
+    ready: () => drawn > 3,
+    reset: () => {},
+    measured: () => ({}),
+    snapshot: () => new Promise<string>(done => (wanted = done)),
+  },
+});

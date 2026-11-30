@@ -308,10 +308,12 @@ function leadRope(
   return points;
 }
 
-/** A pack horse in metres, facing +z, hooves on the ground. */
+/** A pack horse in metres, facing +z, hooves on the ground. With
+ * `loaded` false it carries nothing: the saddle alone. */
 export async function buildPackHorse(
   library: ArtLibrary,
   moment: Moment = STANDING,
+  loaded = true,
 ): Promise<THREE.Group> {
   const horse = await buildHorse(moment);
   const unit = new THREE.Group();
@@ -331,8 +333,8 @@ export async function buildPackHorse(
     ),
     band(body, [0, 0.04, 0.08], -0.25, 0.75, leather, 0.026),
     packSaddle(body, LOAD_AT + 0.43, LOAD_AT - 0.43),
-    await load(library, body),
   );
+  if (loaded) unit.add(await load(library, body));
   // The lead rope, looped up out of the way onto the front crosstree.
   const tie = new THREE.Vector3(
     0.13,

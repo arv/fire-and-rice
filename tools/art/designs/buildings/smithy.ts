@@ -88,6 +88,7 @@ const smithy: BuildingRecipe = {
   name: 'Smithy',
   size: 1,
   tell: 'open-air forge fire and box bellows under a smoke-vent roof',
+  smoke: [-0.35, 3.75, -0.85],
   parts: [
     // The workshop, kept to the back to leave the yard for the forge.
     ...house({

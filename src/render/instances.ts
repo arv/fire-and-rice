@@ -11,20 +11,31 @@ export class Instances {
   #count = 0;
   #shadows: boolean;
   #colours: boolean;
+  #depth: THREE.Material | undefined;
 
   constructor(
     geometry: THREE.BufferGeometry,
     material: THREE.Material,
-    {capacity = 64, shadows = true, colours = false} = {},
+    {
+      capacity = 64,
+      shadows = true,
+      colours = false,
+      depth = undefined as THREE.Material | undefined,
+    } = {},
   ) {
     this.#shadows = shadows;
     this.#colours = colours;
+    this.#depth = depth;
     this.#mesh = this.#make(geometry, material, capacity);
     this.object.add(this.#mesh);
   }
 
   get count(): number {
     return this.#count;
+  }
+
+  get geometry(): THREE.BufferGeometry {
+    return this.#mesh.geometry;
   }
 
   begin(): void {
@@ -52,6 +63,12 @@ export class Instances {
     }
   }
 
+  /** Let go of the instances alone: the geometry and material are someone
+   * else's. */
+  release(): void {
+    this.#mesh.dispose();
+  }
+
   dispose(): void {
     this.#mesh.geometry.dispose();
     (this.#mesh.material as THREE.Material).dispose();
@@ -70,6 +87,7 @@ export class Instances {
     mesh.frustumCulled = false;
     mesh.castShadow = this.#shadows;
     mesh.receiveShadow = this.#shadows;
+    if (this.#depth) mesh.customDepthMaterial = this.#depth;
     mesh.count = 0;
     mesh.visible = false;
     return mesh;

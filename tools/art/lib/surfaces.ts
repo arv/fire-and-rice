@@ -20,6 +20,7 @@ const SURFACE_COLOURS: Record<Surface, number> = {
   cutwood: 0xc89a5c,
   vermilion: 0xb23a22,
   cloth: 0xe8e0cc,
+  ice: 0xaebbca,
 };
 
 const surfaces = new Map<Surface, THREE.Material>();

@@ -59,7 +59,8 @@ export type Surface =
   | 'stone'
   | 'cutwood'
   | 'vermilion'
-  | 'cloth';
+  | 'cloth'
+  | 'ice';
 
 /** The few shapes the pack has no piece for. `at` is the middle of the base. */
 export interface BlockPart {
@@ -103,5 +104,7 @@ export interface BuildingRecipe {
   size: 1 | 2 | 3;
   /** The one thing that tells this building apart. */
   tell: string;
+  /** Where the smoke leaves it while it works, in metres. */
+  smoke?: Vec3;
   parts: readonly Part[];
 }

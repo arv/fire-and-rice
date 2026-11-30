@@ -3,12 +3,14 @@
  * they carry on their backs, soldiers' arms, pack horses, mounts and boats.
  * Positions are interpolated between the two newest publishes. What to play
  * comes from the unit's action and whether it moved; a walk's phase comes
- * from the distance covered, so that feet keep pace at any speed.
+ * from the distance covered, so that feet keep pace at any speed. The box
+ * people are stand-ins until `useArt` brings the art (art/).
  */
 import * as THREE from 'three';
 import {
   AUX_FIELDS,
   AUX_STRIDE,
+  FLAG_ABILITY,
   MAX_UNITS,
   PUBLISH_INTERVAL_MS,
   type SabReader,
@@ -21,11 +23,13 @@ import type {
   EntityId,
   GoodId,
   Owner,
+  ProfessionId,
   UnitTypeId as Kind,
 } from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
+import type {PeopleLayer} from './art/peopleLayer.ts';
 import {
   boneIndex,
   buildBoxPerson,
@@ -51,6 +55,8 @@ const countAt = AUX_FIELDS.indexOf('carryCount');
 const facingAt = AUX_FIELDS.indexOf('facing');
 const targetAt = AUX_FIELDS.indexOf('targetDist');
 const healthAt = AUX_FIELDS.indexOf('hpPct');
+const professionAt = AUX_FIELDS.indexOf('profession');
+const flagsAt = AUX_FIELDS.indexOf('flags');
 
 /** The bar over a wounded unit, in tiles, and its height over the ground
  * for someone on foot. */
@@ -169,6 +175,7 @@ export class People {
   #boats: Instances;
   #rings: Instances;
   #bars: Instances;
+  #art: PeopleLayer | null = null;
   #motion = new Map<EntityId, Motion>();
   #selected = new Set<EntityId>();
   #lastNow = 0;
@@ -261,6 +268,15 @@ export class People {
     this.#bars.add(matrix, HEALTH[left > 0.5 ? 2 : left > 0.25 ? 1 : 0]!);
   }
 
+  /** Draw everybody with their art from now on. */
+  useArt(art: PeopleLayer): void {
+    this.#art = art;
+    this.group.add(art.group);
+    // The stand-ins are emptied for good.
+    this.#civilians.mesh.visible = false;
+    this.#soldiers.mesh.visible = false;
+  }
+
   select(ids: readonly EntityId[]): void {
     this.#selected = new Set(ids);
   }
@@ -311,6 +327,7 @@ export class People {
     this.#boats.begin();
     this.#rings.begin();
     this.#bars.begin();
+    this.#art?.begin();
     let people = 0;
 
     for (let i = 0; i < latest.count; i++) {
@@ -388,19 +405,47 @@ export class People {
       const floor = heightAt(this.#map, x, z);
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) continue;
+      const art = this.#art;
+      const heights = art?.heights(kind);
       if (!dead) {
         const hp = latest.aux[row + healthAt]!;
         if (hp < 255) {
           // A rider sits higher than somebody on foot.
-          const up = def.mounted ? BAR_UP + HORSE_BACK - 0.2 : BAR_UP;
+          const up =
+            heights?.bar ?? (def.mounted ? BAR_UP + HORSE_BACK - 0.2 : BAR_UP);
           this.#bar(x, floor + up, z, hp / 255, matrix);
         }
-        this.drawn.push({id, x, y: floor + 0.4, z});
+        this.drawn.push({id, x, y: floor + (heights?.middle ?? 0.4), z});
         if (this.#selected.has(id)) {
           at.set(x, floor + 0.06, z);
-          scale.setScalar(1);
+          // True to life, the art's people are smaller than the stand-ins.
+          scale.setScalar(art ? (def.mounted ? 0.9 : 0.7) : 1);
           this.#rings.add(matrix.compose(at, turn.identity(), scale));
         }
+      }
+      if (art) {
+        art.add(
+          {
+            id,
+            kind,
+            profession: latest.aux[row + professionAt]! as ProfessionId,
+            tint: this.#tint(owner, true),
+            x,
+            floor,
+            z,
+            heading: m.heading,
+            moving,
+            speed,
+            action,
+            ability: (latest.aux[row + flagsAt]! & FLAG_ABILITY) !== 0,
+            good,
+            count: latest.aux[row + countAt]!,
+          },
+          dt,
+          goods,
+        );
+        people++;
+        continue;
       }
 
       turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, m.heading);
@@ -486,6 +531,7 @@ export class People {
     this.#boats.end();
     this.#rings.end();
     this.#bars.end();
+    this.#art?.end(latest.count);
     this.count = people;
 
     // Forget those who are gone.
@@ -497,6 +543,7 @@ export class People {
   }
 
   dispose(): void {
+    this.#art?.dispose();
     this.#civilians.dispose();
     this.#soldiers.dispose();
     this.#bake.texture.dispose();

@@ -1,0 +1,161 @@
+/** The parts of the art path that need neither the art nor a graphics chip. */
+import * as THREE from 'three';
+import {describe, expect, it} from 'vitest';
+import {paddyAt} from '../../../tools/art/designs/buildings/ricePaddy.ts';
+import {BUILDING_RECIPES} from '../../../tools/art/recipes/buildings.ts';
+import {UNIT_RECIPES} from '../../../tools/art/recipes/units.ts';
+import {BUILDING_DEFS} from '../../sim/defs/buildings.ts';
+import {NO_GOOD} from '../../sim/defs/goods.ts';
+import * as Good from '../../sim/ids/goodIdEnum.ts';
+import * as Job from '../../sim/ids/professionIdEnum.ts';
+import * as Action from '../../sim/ids/unitActionEnum.ts';
+import * as U from '../../sim/ids/unitTypeIdEnum.ts';
+import {ArtAtlas, WHITE_LAYER} from './atlas.ts';
+import {bakeGroup, TEAM} from './bake.ts';
+import {heldPhase, workStyle} from './clips.ts';
+import {loadGameArt} from './gameArt.ts';
+import {clipFor, designOf, type UnitSeen} from './peopleLayer.ts';
+import {personKeys} from './unitKit.ts';
+
+describe('without the art', () => {
+  it('is not to be had outside a browser, so the stand-ins are drawn', async () => {
+    expect(await loadGameArt()).toBeNull();
+  });
+});
+
+describe('the designs the game draws', () => {
+  it('has one for every building, on a footprint of the same size', () => {
+    for (const def of BUILDING_DEFS) {
+      const recipe = BUILDING_RECIPES.find(r => r.key === def.key);
+      expect(recipe?.size, def.key).toBe(def.size);
+    }
+  });
+
+  it('has one for the carrier, every trade and every soldier', () => {
+    const keys = new Set(UNIT_RECIPES.map(r => r.key));
+    expect(personKeys().filter(key => !keys.has(key))).toEqual([]);
+    // The carrier, 21 trades and 3 soldiers.
+    expect(personKeys()).toHaveLength(25);
+  });
+
+  it('has a boat', () => {
+    expect(BUILDING_RECIPES.some(r => r.key === 'boat')).toBe(true);
+  });
+
+  it('draws the paddy at every stage, reaped plants gone', () => {
+    const plants = (
+      field: Parameters<typeof paddyAt>[0]['field'],
+      standing = 1,
+    ): number =>
+      paddyAt({field, grown: 1, standing}).filter(
+        p => 'piece' in p && /Rice|Grass/.test(p.piece),
+      ).length;
+    expect(plants('water')).toBe(0);
+    for (const field of ['seedlings', 'green', 'ripe'] as const) {
+      expect(plants(field)).toBeGreaterThan(50);
+      expect(plants(field, 0.5)).toBeLessThan(plants(field));
+    }
+    expect(plants('stubble')).toBeGreaterThan(50);
+    expect(plants('frozen')).toBeGreaterThan(50);
+  });
+});
+
+describe('what a unit wears and plays', () => {
+  const unit = (more: Partial<UnitSeen>): UnitSeen => ({
+    id: 1,
+    kind: U.settler,
+    profession: Job.none,
+    tint: new THREE.Color(),
+    x: 0,
+    floor: 0,
+    z: 0,
+    heading: 0,
+    moving: false,
+    speed: 0,
+    action: Action.idle,
+    ability: false,
+    good: NO_GOOD,
+    count: 0,
+    ...more,
+  });
+
+  it('dresses a settler by its trade and a soldier by its kind', () => {
+    expect(designOf(U.settler, Job.none)).toBe('carrier');
+    expect(designOf(U.worker, Job.woodcutter)).toBe('woodcutter');
+    expect(designOf(U.samurai, Job.none)).toBe('samurai');
+  });
+
+  it('walks, hauls, works and fights by what it is doing', () => {
+    expect(clipFor(unit({moving: true}))).toBe('walk');
+    expect(clipFor(unit({moving: true, good: Good.log}))).toBe('haul');
+    expect(clipFor(unit({action: Action.work, kind: U.worker}))).toBe('work');
+    expect(clipFor(unit({}))).toBe('idle');
+    expect(clipFor(unit({action: Action.dead, moving: true}))).toBe('death');
+    const spear = {kind: U.ashigaru};
+    expect(clipFor(unit({...spear, action: Action.fight}))).toBe('fight');
+    expect(clipFor(unit({...spear, ability: true}))).toBe('brace');
+    expect(clipFor(unit({...spear, ability: true, moving: true}))).toBe('walk');
+  });
+
+  it('gives each trade a way of working', () => {
+    expect(workStyle('woodcutter')).toBe('chop');
+    expect(workStyle('farmer')).toBe('reap');
+    expect(workStyle('priest')).toBe('gesture');
+  });
+
+  it('holds a clip that plays once on its last frame', () => {
+    expect(heldPhase(0.5, 24)).toBe(0.5);
+    expect(heldPhase(7, 24)).toBe(23 / 24);
+  });
+});
+
+describe('baking a group into one geometry', () => {
+  const triangle = (): THREE.BufferGeometry =>
+    new THREE.PlaneGeometry(1, 1, 1, 1);
+
+  it('keeps each part’s place, colour and owner’s cloth', () => {
+    const group = new THREE.Group();
+    const plain = new THREE.Mesh(
+      triangle(),
+      new THREE.MeshLambertMaterial({color: 0xff0000}),
+    );
+    plain.position.set(2, 0, 0);
+    const cloth = new THREE.Mesh(
+      triangle(),
+      new THREE.MeshLambertMaterial({color: 0x123456}),
+    );
+    cloth.userData[TEAM] = true;
+    group.add(plain, cloth);
+    const geometry = bakeGroup(group, new ArtAtlas());
+    expect(geometry.index!.count / 3).toBe(4);
+    expect(geometry.boundingBox!.max.x).toBeCloseTo(2.5);
+    const art = geometry.getAttribute('aArt');
+    const colour = geometry.getAttribute('color');
+    expect([art.getX(0), art.getY(0)]).toEqual([WHITE_LAYER, 0]);
+    expect([colour.getX(0), colour.getY(0)]).toEqual([1, 0]);
+    // The cloth is white, for the owner's colour to fill.
+    expect([art.getY(4), colour.getX(4), colour.getY(4)]).toEqual([1, 1, 1]);
+  });
+
+  it('draws both sides of what has two', () => {
+    const leaf = new THREE.Mesh(
+      triangle(),
+      new THREE.MeshLambertMaterial({side: THREE.DoubleSide}),
+    );
+    const geometry = bakeGroup(leaf, new ArtAtlas());
+    expect(geometry.index!.count / 3).toBe(4);
+    const normal = geometry.getAttribute('normal');
+    expect(normal.getZ(0)).toBeCloseTo(1);
+    expect(normal.getZ(normal.count - 1)).toBeCloseTo(-1);
+  });
+
+  it('gives each texture a layer of its own, once', () => {
+    const atlas = new ArtAtlas();
+    const a = new THREE.Texture();
+    const b = new THREE.Texture();
+    expect(atlas.layerOf(a, false)).toBe(1);
+    expect(atlas.layerOf(b, true)).toBe(2);
+    expect(atlas.layerOf(a, true)).toBe(1);
+    expect(atlas.layers).toBe(3);
+  });
+});

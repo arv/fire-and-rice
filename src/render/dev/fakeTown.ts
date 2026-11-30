@@ -20,11 +20,13 @@ import {
 import * as State from '../../sim/ids/buildingStateEnum.ts';
 import * as Status from '../../sim/ids/buildingStatusEnum.ts';
 import * as B from '../../sim/ids/buildingTypeIdEnum.ts';
+import * as Crop from '../../sim/ids/cropStageEnum.ts';
 import * as Good from '../../sim/ids/goodIdEnum.ts';
 import * as PathLevel from '../../sim/ids/pathLevelEnum.ts';
 import type {BuildingTypeId, GoodId, UnitTypeId} from '../../sim/ids/types.ts';
 import * as Action from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
+import * as Upgrade from '../../sim/ids/upgradeIdEnum.ts';
 import {recomputeTileBlocked, type GameMap} from '../../sim/map.ts';
 import {generateMap} from '../../sim/mapGen.ts';
 import {findPath} from '../../sim/path.ts';
@@ -207,9 +209,67 @@ const PLANS: Plan[] = [
   {type: B.castle, dx: 10, dy: -17, with: working},
   {type: B.teaHouse, dx: -4, dy: -5, with: working},
   {type: B.scribeHouse, dx: 0, dy: 8, with: working},
+  // The rest of the designs, and more of the common ones: a busy town.
+  {type: B.harbour, dx: -20, dy: -14, with: working},
+  {type: B.castleTown, dx: 19, dy: -3, with: working},
+  {type: B.teaPlantation, dx: -19, dy: 12, with: working},
+  {type: B.swordsmith, dx: 14, dy: 8, with: working},
+  {type: B.powderMill, dx: 18, dy: 12, with: working},
+  {type: B.market, dx: 9, dy: -13, with: working},
+  {type: B.temple, dx: -16, dy: 18, with: working},
+  {type: B.shrine, dx: -9, dy: 16, with: working},
+  {type: B.granary, dx: -17, dy: 3, with: working},
+  {type: B.stable, dx: 13, dy: 15, with: working},
+  {type: B.forester, dx: -18, dy: -8, with: working},
+  {type: B.ironSandPit, dx: 20, dy: -12, with: working},
+  {type: B.quarry, dx: 20, dy: 18, with: working},
+  {type: B.woodcutter, dx: -22, dy: -2, with: working},
+  {type: B.woodcutter, dx: -21, dy: 7, with: working},
+  {type: B.woodcutter, dx: -9, dy: -17, with: working},
+  {type: B.charcoalKiln, dx: -14, dy: 13, with: working},
+  {type: B.charcoalKiln, dx: 1, dy: -14, with: working},
+  {type: B.fishery, dx: 2, dy: 16, with: working},
+  {type: B.ricePaddy, dx: -3, dy: 16, with: working},
+  {
+    type: B.ricePaddy,
+    dx: 0,
+    dy: 13,
+    with: {...working, crop: Crop.growing, cropLoads: 12},
+  },
+  {
+    type: B.ricePaddy,
+    dx: 9,
+    dy: 15,
+    with: {...working, crop: Crop.ripe, cropLoads: 7},
+  },
+  {type: B.sakeBrewery, dx: 16, dy: -7, with: working},
+  {type: B.teaHouse, dx: -17, dy: -3, with: working},
+  {type: B.smithy, dx: -3, dy: -19, with: working},
+  {type: B.tatara, dx: 3, dy: -20, with: working},
+  {type: B.scribeHouse, dx: 16, dy: 1, with: working},
+  {
+    type: B.fort,
+    dx: -12,
+    dy: -7,
+    with: {...working, upgrade: Upgrade.castle, needs: {[Good.stone]: 5}},
+  },
+  {type: B.fort, dx: 8, dy: 3, with: working},
+  {
+    type: B.temple,
+    dx: 13,
+    dy: -2,
+    with: {state: State.site, needs: {}, build01: 0.35},
+  },
+  {
+    type: B.castle,
+    dx: -13,
+    dy: -18,
+    with: {state: State.site, needs: {}, build01: 0.75},
+  },
   // A rival's camp, out in the fog.
   {type: B.headquarters, dx: 30, dy: 26, owner: 1},
   {type: B.watchtower, dx: 24, dy: 20, owner: 1},
+  {type: B.fort, dx: 20, dy: 26, owner: 1},
 ];
 
 interface Route {

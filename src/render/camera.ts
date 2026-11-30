@@ -13,10 +13,10 @@ export const MIN_DISTANCE = 8;
 /**
  * The furthest the camera pulls back. People and goods are drawn at true
  * scale at every zoom, so this is where they are still easy to see: about 45
- * tiles from the near edge of the view to the far. Seeing the whole map is
+ * tiles from the near edge of the view to the far (44.5 at this distance). Seeing the whole map is
  * the minimap's job, not the camera's (Erik, 2026-11-30).
  */
-export const MAX_DISTANCE = 60;
+export const MAX_DISTANCE = 55;
 const START_DISTANCE = 34;
 /** Tiles per second per unit of camera distance, for key panning. */
 const KEY_PAN = 0.9;

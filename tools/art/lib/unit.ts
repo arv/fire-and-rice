@@ -358,23 +358,11 @@ async function place(
   return () => joint.attach(holder);
 }
 
-/**
- * What ties a rider to the horse: reins from the bit to the left hand, and
- * stirrups hung from the saddle under each foot.
- */
-function tack(
-  unit: THREE.Object3D,
-  body: THREE.Object3D,
-  bit: THREE.Vector3,
-): THREE.Group {
-  unit.updateWorldMatrix(true, true);
+/** The stirrups hung from the saddle under each of a rider's feet. */
+export function stirrups(body: THREE.Object3D): THREE.Group {
   const group = new THREE.Group();
   const where = (name: string): THREE.Vector3 =>
     bone(body, name).getWorldPosition(new THREE.Vector3());
-  const hand = where('hand_l');
-  for (const side of [1, -1]) {
-    group.add(strap(new THREE.Vector3(bit.x * side, bit.y, bit.z), hand));
-  }
   for (const [foot, ball, side] of [
     ['foot_l', 'ball_l', 1],
     ['foot_r', 'ball_r', -1],
@@ -390,6 +378,36 @@ function tack(
       ),
     );
   }
+  return group;
+}
+
+/** How high a rider's hips sit over the ground, in metres. */
+export const SEAT_HEIGHT = SADDLE_HEIGHT + 0.1;
+
+/** Raises a posed rider so that its hips are on the saddle. */
+export function seat(body: THREE.Object3D): void {
+  body.updateWorldMatrix(true, true);
+  const hips = bone(body, 'pelvis').getWorldPosition(new THREE.Vector3());
+  body.position.y += SEAT_HEIGHT - hips.y;
+  body.updateWorldMatrix(true, true);
+}
+
+/**
+ * What ties a rider to the horse: reins from the bit to the left hand, and
+ * stirrups hung from the saddle under each foot.
+ */
+function tack(
+  unit: THREE.Object3D,
+  body: THREE.Object3D,
+  bit: THREE.Vector3,
+): THREE.Group {
+  unit.updateWorldMatrix(true, true);
+  const group = new THREE.Group();
+  const hand = bone(body, 'hand_l').getWorldPosition(new THREE.Vector3());
+  for (const side of [1, -1]) {
+    group.add(strap(new THREE.Vector3(bit.x * side, bit.y, bit.z), hand));
+  }
+  group.add(stirrups(body));
   return group;
 }
 
@@ -430,9 +448,7 @@ export async function buildUnit(
   unit.name = recipe.key;
   let horse: Horse | null = null;
   if (recipe.mounted) {
-    body.updateWorldMatrix(true, true);
-    const seat = bone(body, 'pelvis').getWorldPosition(new THREE.Vector3());
-    body.position.set(0, SADDLE_HEIGHT + 0.1 - seat.y, 0);
+    seat(body);
     horse = await buildHorse(mount.moment ?? STANDING);
     unit.add(horse.object);
   }
