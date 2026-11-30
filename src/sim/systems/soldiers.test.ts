@@ -232,11 +232,49 @@ describe('garrisons', () => {
       unitIds: sent,
       x: at.x + 8,
       y: at.y + 8,
+      queue: false,
     });
     run(world, MINUTE);
     built(v, BuildingTypeId.watchtower, -8, 6);
     run(world, MINUTE);
     expect(ofKind(world, UnitTypeId.ashigaru).some(u => u.inside)).toBe(false);
+  });
+
+  it('leave a soldier who is told to stop on his way in', () => {
+    const v = quiet();
+    const {world} = v;
+    veterans(v);
+    built(v, BuildingTypeId.watchtower, -14, 6);
+    run(world, 30);
+    const ids = ofKind(world, UnitTypeId.ashigaru).map(u => u.id);
+    orders(world, {kind: K.stopUnits, unitIds: ids});
+    run(world, MINUTE);
+    expect(ofKind(world, UnitTypeId.ashigaru).some(u => u.inside)).toBe(false);
+    clean(world);
+  });
+
+  it('let a soldier on his way in finish a fight', () => {
+    const v = quiet();
+    const {world, at} = v;
+    const mine = spawnUnit(
+      world,
+      UnitTypeId.ashigaru,
+      0,
+      at.x + 0.5,
+      at.y + 8.5,
+    );
+    built(v, BuildingTypeId.watchtower, -14, 6);
+    run(world, 30);
+    // Another player's, a step away, who will not move.
+    world.players.push({...world.players[0]!, id: 1});
+    const foe = spawnUnit(world, UnitTypeId.ashigaru, 1, mine.x + 1, mine.y);
+    const from = mine.x;
+    run(world, 60);
+    expect(mine.targetId).toBe(foe.id);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+    // He stays at it, and does not walk on toward the tower to the west.
+    expect(from - mine.x).toBeLessThan(2);
+    expect(mine.inside).toBe(false);
   });
 
   it('turn their soldiers out when destroyed', () => {

@@ -26,6 +26,7 @@ import {
 } from '../world.ts';
 import {doorIdx} from './logisticsPlaces.ts';
 import {isWalking, stopWalking, tileOf, walkRoute} from './movement.ts';
+import {peekOrders} from './ordersState.ts';
 import {defineSlice, getSlice} from './system.ts';
 
 /** By soldier: the building he is walking to garrison. */
@@ -68,13 +69,32 @@ export function garrisonOf(world: World, b: Building): Unit[] {
   return out;
 }
 
-/** Take a soldier in off the map. The caller has found there is room. */
-export function enterGarrison(world: World, unit: Unit, b: Building): void {
+/** Take a unit out of whatever it was ordered to do: it is somebody's to
+ * place now (arming and garrisons). */
+export function dropOrders(world: World, unit: Unit): void {
   stopWalking(unit);
-  unit.inside = true;
-  unit.homeId = b.id;
   unit.order = Order.none;
   unit.targetId = NO_ID;
+  const state = peekOrders(world, unit);
+  if (!state) return;
+  state.queue.length = 0;
+  state.engageIdx = 0;
+  state.pace = 0;
+  state.assaultId = NO_ID;
+}
+
+/** A soldier told to stop, or put somewhere by the player, stays there. */
+export function takeInHand(world: World, unit: Unit): void {
+  if (!isSoldier(unit)) return;
+  getSlice(world, postingsSlice).delete(unit.id);
+  getSlice(world, inHandSlice).set(unit.id, 1);
+}
+
+/** Take a soldier in off the map. The caller has found there is room. */
+export function enterGarrison(world: World, unit: Unit, b: Building): void {
+  dropOrders(world, unit);
+  unit.inside = true;
+  unit.homeId = b.id;
   getSlice(world, postingsSlice).delete(unit.id);
   getSlice(world, inHandSlice).delete(unit.id);
 }
@@ -82,10 +102,11 @@ export function enterGarrison(world: World, unit: Unit, b: Building): void {
 /** Put a soldier back on the map at the door, in the player's hands. */
 export function leaveGarrison(world: World, unit: Unit): void {
   const b = world.buildings.get(unit.homeId);
+  dropOrders(world, unit);
   unit.inside = false;
   unit.homeId = NO_ID;
   if (b) turnOut(world, [unit], b);
-  getSlice(world, inHandSlice).set(unit.id, 1);
+  takeInHand(world, unit);
 }
 
 /** Stand units on free ground by a building's door. */
@@ -147,6 +168,7 @@ function isUnposted(world: World, u: Unit): boolean {
     !isDead(u) &&
     isSoldier(u) &&
     u.order === Order.none &&
+    u.targetId === NO_ID &&
     !getSlice(world, inHandSlice).has(u.id) &&
     !getSlice(world, postingsSlice).has(u.id)
   );
@@ -178,6 +200,8 @@ function walkIn(world: World): void {
     }
     const to = postings.get(unit.id);
     if (to === undefined) continue;
+    // A fight on the way is finished first (combat.ts).
+    if (unit.targetId !== NO_ID) continue;
     const b = findBuilding(world, to);
     if (!b || !isMilitary(b) || b.paused) {
       postings.delete(unit.id);

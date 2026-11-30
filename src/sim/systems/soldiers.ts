@@ -31,7 +31,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
-import {recruitsSettlers, unmanned} from './garrisons.ts';
+import {dropOrders, recruitsSettlers, unmanned} from './garrisons.ts';
 import {
   bookingKey,
   bookings,
@@ -189,6 +189,7 @@ function arm(world: World, unit: Unit, b: Building, kind: UnitTypeId): void {
     // Part of the soldier from here on, and no longer a good.
     consume(world, good, n);
   }
+  dropOrders(world, unit);
   const def = unitDef(kind);
   unit.kind = kind;
   unit.maxHp = def.hp;
