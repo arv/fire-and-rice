@@ -45,7 +45,9 @@ A soldier inside a building has `inside` true and `homeId` the building.
 `abilityOn` and `abilityCooldown` are on the unit record and go over the wire
 as `FLAG_ABILITY` and `FLAG_COOLING`. All damage goes through
 `systems/damage.ts`. What military buildings ask carriers for is
-`militarySupplies` (systems/garrison.ts).
+`militarySupplies` (systems/fortifications.ts). Who is inside, and how they
+get in and out, is systems/garrisons.ts. `attackTarget` does nothing unless
+the ordering seat sees the target (systems/sight.ts).
 
 ## The grid
 
