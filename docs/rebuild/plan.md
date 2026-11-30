@@ -22,6 +22,9 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
 - **Map sizes:** 112, 128 and 144 playable tiles for 2, 3 and 4 players.
 - **Match length:** 30 to 60 minutes, replacing the design's 45 to 75.
 - **Look and feel:** Battle Realms is the inspiration.
+- **Art, for now:** asked in the art task what to change on a painted
+  restyle, Erik answered: "Let's use Synty's default look for now... there is
+  room for improvements later".
 - **Zoom:** people and goods are drawn at true scale, and zooming out to see
   the whole map is not expected or supported. This replaces the design's
   "playable mostly zoomed out" (section 13). An overview of the whole map is
@@ -193,6 +196,8 @@ debug overlay passes through as data). Still shared in practice:
   All read it from there; 1C's camera limits should too.
 - A new command or event is a contract commit (`commands.ts`, `events.ts`).
   Roads (`layRoad`, `removeRoad`) have placeholder payloads for 1B to revise.
+
+**Progress:** 1A is done and merged (2026-11-30).
 
 **Gate:** Erik plays it. The hand-off: if watching the chain is not
 satisfying, stop and fix it before anything else.
