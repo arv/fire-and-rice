@@ -1,7 +1,9 @@
 /**
  * A seat's people: how many there are, how many there may be, and the new
  * settlers who appear at the headquarters and at castles for a rice each
- * (hand-off section 4). Task 2B.
+ * (hand-off section 4). Task 2B. Soldiers are in soldiers.ts, their
+ * garrisons in garrisons.ts and their ranks in ranks.ts; this file's system
+ * runs them all.
  */
 import {buildingDef} from '../defs/buildings.ts';
 import {
@@ -11,19 +13,34 @@ import {
 } from '../defs/economy.ts';
 import {addGoods} from '../defs/goods.ts';
 import * as BuildingState from '../ids/buildingStateEnum.ts';
+import * as K from '../ids/commandKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import type {Owner} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {isDead, spawnUnit, type Building, type World} from '../world.ts';
+import {
+  ejectGarrison,
+  inHandSlice,
+  postingsSlice,
+  recruitsSettlers,
+  tickGarrisons,
+} from './garrisons.ts';
 import {bookings, isStore, unreserved, type Bookings} from './logisticsJobs.ts';
 import {consume} from './logisticsLedger.ts';
 import {doorIdx} from './logisticsPlaces.ts';
-import type {System} from './system.ts';
+import {tickPromotions} from './ranks.ts';
+import {applySetSmithyPriorities} from './smithing.ts';
+import {
+  applyAssembleSoldier,
+  applyCancelSoldier,
+  applySetKeepGarrisons,
+  tickSoldiers,
+} from './soldiers.ts';
+import {getSlice, type System} from './system.ts';
+import {traineesSlice} from './trainees.ts';
 
-/**
- * A seat's people. Whether soldiers count against the cap is an open
- * question (docs/rebuild/plan.md); they count here until it is answered.
- */
+/** A seat's people. Soldiers count against the cap, so the army and the
+ * economy compete for it (Erik, 2026-11-30). */
 export function populationOf(world: World, owner: Owner): number {
   let population = 0;
   for (const u of world.units.values()) {
@@ -44,13 +61,6 @@ export function populationCapOf(world: World, owner: Owner): number {
     cap += buildingDef(b.type).popCap;
   }
   return cap;
-}
-
-/** Whether settlers appear here: the headquarters or a finished castle. */
-export function recruitsSettlers(b: Building): boolean {
-  return (
-    !b.dead && b.state === BuildingState.built && buildingDef(b.type).recruits
-  );
 }
 
 /** The pile a recruiting building pays from: the headquarters' shelves, or
@@ -108,5 +118,28 @@ function recruit(world: World): void {
 }
 
 export function populationSystem(): System {
-  return {name: 'population', tick: recruit};
+  return {
+    name: 'population',
+    slices: [traineesSlice, postingsSlice, inHandSlice],
+    commands: {
+      [K.assembleSoldier]: applyAssembleSoldier,
+      [K.cancelSoldier]: applyCancelSoldier,
+      [K.setKeepGarrisons]: applySetKeepGarrisons,
+      [K.setSmithyPriorities]: applySetSmithyPriorities,
+    },
+    tick(world) {
+      recruit(world);
+      tickSoldiers(world);
+      tickGarrisons(world);
+      tickPromotions(world);
+    },
+    unitRemoved(world, unit) {
+      getSlice(world, traineesSlice).delete(unit.id);
+      getSlice(world, postingsSlice).delete(unit.id);
+      getSlice(world, inHandSlice).delete(unit.id);
+    },
+    buildingRemoved(world, building) {
+      ejectGarrison(world, building);
+    },
+  };
 }

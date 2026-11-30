@@ -147,6 +147,8 @@ function rockBeside(v: Village, dx: number, dy: number): void {
  * bring it anything. */
 function forge(v: Village): Building {
   delete v.hq.stock[GoodId.rice];
+  // No spears in store, so there is something to forge.
+  delete v.hq.stock[GoodId.spear];
   const smithy = built(v, BuildingTypeId.smithy, -6, 0);
   smithy.inputs = {[GoodId.pigIron]: 4, [GoodId.charcoal]: 4};
   man(v.world, smithy);
