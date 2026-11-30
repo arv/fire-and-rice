@@ -197,26 +197,61 @@ function packSaddle(body: Body, front: number, back: number): THREE.Group {
   return group;
 }
 
-/** Points round part of a circle across the horse, in degrees from +x. */
-function arc(
-  x: number,
-  y: number,
+const ROPE = 0.024;
+
+/**
+ * Points lying on a bale's own skin, round part of it across the horse, in
+ * degrees from +x. Each is found by casting in towards the bale's middle.
+ */
+function round(
+  bale: THREE.Object3D,
   z: number,
-  radius: number,
   from: number,
   to: number,
 ): THREE.Vector3[] {
-  const points: THREE.Vector3[] = [];
-  for (let i = 0; i <= 5; i++) {
-    const a = ((from + ((to - from) * i) / 5) * Math.PI) / 180;
-    points.push(
-      new THREE.Vector3(x + Math.cos(a) * radius, y + Math.sin(a) * radius, z),
-    );
-  }
-  return points;
+  bale.updateMatrixWorld(true);
+  const middle = new THREE.Vector3(bale.position.x, bale.position.y, z);
+  const steps = Math.ceil(Math.abs(to - from) / 12);
+  return Array.from({length: steps + 1}, (_, i) => {
+    const a = ((from + ((to - from) * i) / steps) * Math.PI) / 180;
+    const out = new THREE.Vector3(Math.cos(a), Math.sin(a), 0);
+    const start = middle.clone().addScaledVector(out, 0.5);
+    const ray = new THREE.Raycaster(start, out.clone().negate(), 0, 0.5);
+    const hit = ray.intersectObject(bale, true)[0];
+    // The rope's middle just under half its thickness proud of the straw.
+    return (hit?.point ?? middle.clone().addScaledVector(out, BALE_RADIUS))
+      .clone()
+      .addScaledVector(out, ROPE * 0.4);
+  });
 }
 
-/** One bale against each flank, a third on top, and the ropes over them. */
+/**
+ * At each of two places along the load, a rope over the top bale and down to
+ * both rails of the saddle, and one round each side bale with a short tie in
+ * to the rail beside it. No rope crosses the air from bale to bale.
+ */
+function lashings(
+  body: Body,
+  top: THREE.Object3D,
+  sides: readonly [THREE.Object3D, THREE.Object3D],
+): THREE.Group {
+  const group = new THREE.Group();
+  for (const z of [LOAD_AT - 0.2, LOAD_AT + 0.2]) {
+    // Where the side rails of the pack saddle run.
+    const rail = (turn: number): THREE.Vector3 => body.over(z, turn, 0.05);
+    group.add(
+      bar([rail(0.11), ...round(top, z, -35, 215), rail(0.39)], ROPE, rope),
+    );
+    for (const [i, bale] of sides.entries()) {
+      group.add(bar(round(bale, z, 0, 360), ROPE, rope));
+      const knot = round(bale, z, i === 0 ? 125 : 55, i === 0 ? 125 : 55)[0]!;
+      group.add(bar([knot, rail(i === 0 ? 0.11 : 0.39)], ROPE, rope));
+    }
+  }
+  return group;
+}
+
+/** One bale against each flank, a third on top, each lashed on. */
 async function load(library: ArtLibrary, body: Body): Promise<THREE.Group> {
   const group = new THREE.Group();
   const top = body.top(LOAD_AT);
@@ -231,16 +266,16 @@ async function load(library: ArtLibrary, body: Body): Promise<THREE.Group> {
     ...[-0.36, -0.18, 0, 0.18, 0.36].map(dz => body.top(LOAD_AT + dz)),
   );
   const topY = highest + BALE_RADIUS + 0.012;
-  for (const [x, y] of [
-    [sideX, sideY],
-    [-sideX, sideY],
-    [0, topY],
-  ] as const) {
+  const lay = async (x: number, y: number): Promise<THREE.Object3D> => {
     const bale = await library.piece(BALE);
     bale.scale.setScalar(BALE_SCALE);
     bale.position.set(x, y, LOAD_AT);
     group.add(bale);
-  }
+    return bale;
+  };
+  const east = await lay(sideX, sideY);
+  const west = await lay(-sideX, sideY);
+  const upper = await lay(0, topY);
   // The back dips under the top bale: a wooden block near each end fills it.
   for (const z of [LOAD_AT - 0.24, LOAD_AT + 0.24]) {
     const foot = body.top(z) - 0.03;
@@ -249,24 +284,7 @@ async function load(library: ArtLibrary, body: Body): Promise<THREE.Group> {
     block.position.set(0, foot + height / 2, z);
     group.add(block);
   }
-  // Each rope runs from under one side bale, over all three, to the other.
-  const r = BALE_RADIUS + 0.008;
-  const under = body.halfWidth(sideY - 0.27, LOAD_AT) + 0.01;
-  for (const z of [LOAD_AT - 0.2, LOAD_AT + 0.2]) {
-    group.add(
-      bar(
-        [
-          new THREE.Vector3(under, sideY - 0.27, z),
-          ...arc(sideX, sideY, z, r, -90, 65),
-          ...arc(0, topY, z, r, 35, 145),
-          ...arc(-sideX, sideY, z, r, 115, 270),
-          new THREE.Vector3(-under, sideY - 0.27, z),
-        ],
-        0.024,
-        rope,
-      ),
-    );
-  }
+  group.add(lashings(body, upper, [east, west]));
   return group;
 }
 
