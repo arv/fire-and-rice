@@ -272,6 +272,19 @@ describe('garrisons', () => {
     clean(world);
   });
 
+  it('are filled past an order that cannot be', () => {
+    const v = quiet(14, {[GoodId.spear]: 20});
+    const {world, hq} = v;
+    built(v, BuildingTypeId.watchtower, -8, 6);
+    // No sword, armour or horse: this one waits.
+    orders(world, order(hq, UnitTypeId.samurai), keep(hq));
+    run(world, 2 * MINUTE);
+    expect(
+      ofKind(world, UnitTypeId.ashigaru).filter(u => u.inside),
+    ).toHaveLength(2);
+    expect(hq.training).toEqual([UnitTypeId.samurai]);
+  });
+
   it('send nobody to be armed when there is no room for him', () => {
     const v = quiet(14, {[GoodId.spear]: 20});
     const {world, hq} = v;

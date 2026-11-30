@@ -90,14 +90,12 @@ export function unfilledOrders(world: World, b: Building): UnitTypeId[] {
 }
 
 /** Garrison places "keep garrisons full" still has to arm somebody for:
- * those nobody free, in training or on order will take. */
+ * those that nobody free or on the way to be armed will take. An order that
+ * waits for its equipment takes none: it may wait for ever. */
 export function unarmedPlaces(world: World, owner: Owner): number {
   let n = unmanned(world, owner);
-  for (const [unitId, t] of getSlice(world, traineesSlice)) {
-    if (!t.ordered && world.units.get(unitId)?.owner === owner) n--;
-  }
-  for (const b of world.buildings.values()) {
-    if (b.owner === owner && !b.dead) n -= b.training.length;
+  for (const unitId of getSlice(world, traineesSlice).keys()) {
+    if (world.units.get(unitId)?.owner === owner) n--;
   }
   return Math.max(0, n);
 }
