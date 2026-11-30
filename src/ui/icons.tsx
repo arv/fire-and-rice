@@ -122,6 +122,13 @@ const GLYPHS = {
   ],
   soldier: ['M4 20L18 6', 'f:M21 3l-1.5 6.5-5-5z', 'M6 14l4 4'],
   stop: ['f:M6 6h12v12H6z'],
+  // An arrow on its way, a loop walked round, and a shield planted.
+  move: ['M3 12h14M12 6l6 6-6 6'],
+  patrol: [
+    'M5 11V9a3 3 0 0 1 3-3h10M15 3l3 3-3 3',
+    'M19 13v2a3 3 0 0 1-3 3H6M9 21l-3-3 3-3',
+  ],
+  hold: ['M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', 'M12 7v10'],
   // The four seasons: blossom, sun, leaf, snow.
   spring: [
     'M12 9a3 3 0 1 0 .1 0z',

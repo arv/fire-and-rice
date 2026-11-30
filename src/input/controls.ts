@@ -5,7 +5,14 @@
  * - Click or drag selects your people; Shift adds or takes out. A second
  *   click on one selects all of its kind in view. A click on a building
  *   opens its panel.
- * - Right-click sends the selected units. S stops them, H holds them.
+ * - Right-click sends the selected units, or its soldiers at an enemy under
+ *   the pointer. A, M and P arm an attack-move, a move or a patrol for the
+ *   next click; the right button or Escape disarms. Shift on either queues
+ *   the order behind the route being walked. S stops them, H holds them.
+ *   The minimap takes the same orders.
+ * - A tap selects; with people selected, a tap on the ground is a half
+ *   attack-move, and a second one there a full one (orders.ts). The camera
+ *   has no touch gestures yet, and a dragging finger is left to it.
  * - Ctrl+1…0 makes a control group, Shift+1…0 adds to one, 1…0 selects it,
  *   and the same number again goes there.
  * - Space pauses; Escape backs out.
@@ -15,6 +22,7 @@ import {auxByte, type SabReader} from '../protocol/sabLayout';
 import type {MatchView} from '../render/viewApi';
 import type {SimCommand} from '../sim/commands';
 import {buildingDef} from '../sim/defs/buildings';
+import {unitDef} from '../sim/defs/units';
 import {
   FACE_SOUTH,
   footprintCentre,
@@ -23,12 +31,16 @@ import {
 } from '../sim/footprint';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {BuildingTypeId, EntityId, UnitTypeId} from '../sim/ids/types';
+import {playMax, playMin} from '../sim/map';
+import {isAttackable} from '../sim/systems/combatRules';
 import {
   myPlayerId,
+  orderMode,
   placing,
   selectedBuilding,
   selectedUnits,
   setGroupChips,
+  setOrderMode,
   setPlacing,
   setPlacingProblem,
   setSelectedBuilding,
@@ -37,13 +49,37 @@ import {
   type UnitSummary,
 } from '../ui/store';
 import {ControlGroups, keyDigit, type ControlGroup} from './groups';
+import {
+  armedOrder,
+  HOLD_KEY,
+  keyLetter,
+  ORDER_KEYS,
+  rightClickOrder,
+  STOP_KEY,
+  tapOrder,
+  type Aim,
+  type MoveTap,
+  type Order,
+  type OrderMode,
+  type Pulse,
+  type Squad,
+} from './orders';
+import {showPulse} from './pulse';
 import {combine} from './selection';
 import {typingInto} from './typing';
 
 /** A press that travels less than this is a click, not a band. */
 const CLICK_SLOP = 5;
+/** The same for a finger, which wavers more. */
+const TOUCH_SLOP = 12;
 /** A second click, or a second press of a group's number, within this. */
 const REPEAT_MS = 400;
+/** How near the first click the second must land, with a mouse and with a
+ * finger. */
+const DOUBLE_CLICK_PX = 8;
+const DOUBLE_TAP_PX = 24;
+/** How near the pointer an enemy must be drawn to be the one clicked. */
+const ENEMY_REACH_PX = 16;
 /** How often the unit card and the group bar are brought up to date. */
 const REFRESH_MS = 250;
 
@@ -54,6 +90,9 @@ export interface ControlsInit {
   units: SabReader;
   send: (commands: SimCommand[]) => void;
   togglePause: () => void;
+  /** False in playback, which takes no orders and must not look as if it
+   * did. */
+  canOrder: boolean;
 }
 
 export class Controls {
@@ -63,7 +102,13 @@ export class Controls {
   #pointer: {x: number; y: number} | null = null;
   #band = document.createElement('div');
   #groups = new ControlGroups();
-  #lastClick: {id: EntityId; at: number} | null = null;
+  #lastClick: {id: EntityId; at: number; x: number; y: number} | null = null;
+  /** The ground a tap last sent people to: a second tap there changes the
+   * order. */
+  #lastTap: MoveTap | null = null;
+  /** A finger down while an order or a building waits for it: it takes the
+   * spot only if it lifts without having travelled. */
+  #aimingTouch: {x: number; y: number} | null = null;
   #lastRecall: {digit: number; at: number} | null = null;
   #refreshedAt = 0;
 
@@ -77,7 +122,7 @@ export class Controls {
     canvas.addEventListener('pointerdown', e => this.#down(e), {signal});
     canvas.addEventListener('pointermove', e => this.#move(e), {signal});
     canvas.addEventListener('pointerup', e => this.#up(e), {signal});
-    canvas.addEventListener('pointercancel', () => this.#endBand(), {signal});
+    canvas.addEventListener('pointercancel', () => this.#abort(), {signal});
     canvas.addEventListener('pointerleave', () => (this.#pointer = null), {
       signal,
     });
@@ -86,6 +131,10 @@ export class Controls {
 
   /** Once a frame: keep the ghost under the pointer and drop what died. */
   frame(now: number): void {
+    // A building picked from the menu takes the next click from any armed
+    // order: two things cannot both claim it.
+    if (placing() !== null && orderMode() !== null) setOrderMode(null);
+    this.#canvasCursor();
     this.#ghost();
     const held = selectedUnits();
     const alive = held.filter(id => this.#unitRow(id) !== undefined);
@@ -110,6 +159,7 @@ export class Controls {
   recall(digit: number): void {
     const group = this.#groups.get(digit);
     if (!group) return;
+    this.#lastTap = null;
     const now = performance.now();
     const again =
       this.#lastRecall?.digit === digit &&
@@ -124,9 +174,171 @@ export class Controls {
     if (again) this.#goTo(group);
   }
 
+  /** Arm an order for the next click, or disarm. The keys and the command
+   * card's buttons both come here. */
+  arm(mode: OrderMode | null): void {
+    // With nobody to order, an armed order would only eat the click that was
+    // going to select somebody.
+    if (mode !== null) {
+      if (!this.#init.canOrder || selectedUnits().length === 0) return;
+      setPlacing(null);
+      this.#lastTap = null;
+    }
+    setOrderMode(mode);
+  }
+
+  /** The selected soldiers hold where they stand. */
+  hold(): void {
+    this.#atOnce(this.#squad().soldiers, CommandKind.holdPosition, 'hold');
+  }
+
+  /** Everybody selected stops. */
+  stop(): void {
+    this.#atOnce(selectedUnits(), CommandKind.stopUnits, 'stop');
+  }
+
+  /** Whether a plain click is an order just now. The minimap asks before it
+   * decides whether a press moves the camera. */
+  orderArmed(): boolean {
+    return orderMode() !== null;
+  }
+
+  /**
+   * A press on the minimap, as an order at the tile it points to. The right
+   * button is a plain move, or disarms; any other click spends the armed
+   * order. `px`/`py` are the press itself, where the ring blooms.
+   */
+  orderAtMapPoint(
+    x: number,
+    y: number,
+    secondary: boolean,
+    px: number,
+    py: number,
+    queue: boolean,
+  ): void {
+    const mode = orderMode();
+    if (secondary && mode !== null) {
+      this.arm(null);
+      return;
+    }
+    const aim: Aim = {...this.#playTile(x, y), enemyId: -1};
+    const squad = this.#squad();
+    if (secondary) {
+      this.#give(rightClickOrder(squad, aim, queue), px, py);
+    } else if (mode !== null) {
+      this.#give(armedOrder(mode, squad, aim, queue), px, py);
+      this.arm(null);
+    }
+  }
+
   dispose(): void {
     this.#off.abort();
     this.#band.remove();
+  }
+
+  /** Send an order, and show that it went. */
+  #give(order: Order | null, px: number, py: number): void {
+    if (!order || !this.#init.canOrder) return;
+    this.#init.send([order.command]);
+    showPulse(order.pulse, px, py);
+  }
+
+  /** Hold and stop name no spot: the press is the order, and it takes back
+   * whatever was waiting for a click. */
+  #atOnce(
+    unitIds: readonly EntityId[],
+    kind: typeof CommandKind.holdPosition | typeof CommandKind.stopUnits,
+    pulse: Pulse,
+  ): void {
+    if (!this.#init.canOrder || unitIds.length === 0) return;
+    this.#init.send([{kind, unitIds: [...unitIds]}]);
+    this.arm(null);
+    this.#lastTap = null;
+    // There is no click to bloom at, so the ring goes over the squad.
+    const spots = unitIds.flatMap(id => this.#init.view.screenOf(id) ?? []);
+    if (spots.length === 0) return;
+    showPulse(
+      pulse,
+      spots.reduce((sum, s) => sum + s.x, 0) / spots.length,
+      spots.reduce((sum, s) => sum + s.y, 0) / spots.length,
+    );
+  }
+
+  #squad(): Squad {
+    const all = selectedUnits();
+    const soldiers = all.filter(id => {
+      const kind = this.#kindOf(id);
+      return kind !== undefined && unitDef(kind).soldier;
+    });
+    return {all, soldiers};
+  }
+
+  /** A tile held inside the play square: the margin cannot be walked. */
+  #playTile(x: number, y: number): {x: number; y: number} {
+    const {map} = this.#init.mirror;
+    const clamp = (v: number): number =>
+      Math.max(playMin(map), Math.min(Math.floor(v), playMax(map) - 1));
+    return {x: clamp(x), y: clamp(y)};
+  }
+
+  /** The enemy unit drawn nearest the pointer, or -1. */
+  #enemyUnitAt(px: number, py: number): EntityId {
+    const {view} = this.#init;
+    let best = -1;
+    let bestDistance = ENEMY_REACH_PX;
+    const near = view.unitsInRect(
+      px - ENEMY_REACH_PX,
+      py - ENEMY_REACH_PX,
+      px + ENEMY_REACH_PX,
+      py + ENEMY_REACH_PX,
+    );
+    for (const id of near) {
+      if (this.#unitRow(id) === undefined || this.#isOwn(id)) continue;
+      const at = view.screenOf(id);
+      const distance = at ? Math.hypot(at.x - px, at.y - py) : Infinity;
+      if (distance <= bestDistance) {
+        best = id;
+        bestDistance = distance;
+      }
+    }
+    return best;
+  }
+
+  /** What an order given at this point is aimed at. A person standing before
+   * a wall is the one meant. A building anywhere on its walls is aimed at
+   * its middle. */
+  #aimAt(px: number, py: number): Aim | null {
+    const {view, mirror} = this.#init;
+    const at = view.pick(px, py);
+    if (!at) return null;
+    const building = mirror.buildings.get(at.buildingId);
+    const centre = building
+      ? footprintCentre(footprintOf(building))
+      : {x: at.tileX, y: at.tileY};
+    const tile = this.#playTile(centre.x, centre.y);
+    let enemyId = this.#enemyUnitAt(px, py);
+    if (
+      enemyId < 0 &&
+      building &&
+      building.owner !== myPlayerId() &&
+      isAttackable(building) &&
+      this.#explored(tile.x, tile.y)
+    ) {
+      enemyId = building.id;
+    }
+    return {...tile, enemyId};
+  }
+
+  /** Ground never seen holds nothing a click may name. */
+  #explored(x: number, y: number): boolean {
+    const fog = this.#init.view.fog();
+    return !fog || fog.explored[y * this.#init.mirror.map.size + x] === 1;
+  }
+
+  #canvasCursor(): void {
+    const cursor = orderMode() === null ? '' : 'crosshair';
+    const {style} = this.#init.canvas;
+    if (style.cursor !== cursor) style.cursor = cursor;
   }
 
   /** Where a living unit is in the newest publish. */
@@ -278,40 +490,63 @@ export class Controls {
     setSelectedUnits(unitIds);
     setSelectedBuilding(this.#init.mirror.buildings.get(buildingId) ?? null);
     this.#init.view.setSelection({unitIds, buildingId});
+    // Nobody left for an armed order to command.
+    if (unitIds.length === 0) setOrderMode(null);
     this.#publish();
   }
 
+  /** Put the armed building down at this point. */
+  #place(px: number, py: number, keepArmed: boolean): void {
+    const type = placing();
+    if (type === null) return;
+    const at = this.#init.view.pick(px, py);
+    if (!at) return;
+    const {x, y} = this.#siteAt(type, at);
+    this.#init.send([
+      {kind: CommandKind.build, building: type, x, y, facing: FACE_SOUTH},
+    ]);
+    if (!keepArmed) setPlacing(null);
+  }
+
+  /** Spend the armed order here. It is spent or it is not, and it disarms
+   * either way. */
+  #spend(mode: OrderMode, px: number, py: number, queue: boolean): void {
+    const aim = this.#aimAt(px, py);
+    if (aim) {
+      this.#give(armedOrder(mode, this.#squad(), aim, queue), px, py);
+    }
+    this.arm(null);
+  }
+
   #down(e: PointerEvent): void {
-    const {view, send} = this.#init;
+    // A second finger belongs to the camera, and calls off the first.
+    if (e.pointerType === 'touch' && !e.isPrimary) {
+      this.#abort();
+      return;
+    }
+    const mode = orderMode();
     if (e.button === 2) {
-      if (placing() !== null) {
-        setPlacing(null);
-        return;
-      }
-      const at = view.pick(e.clientX, e.clientY);
-      if (at && selectedUnits().length > 0) {
-        send([
-          {
-            kind: CommandKind.moveUnits,
-            unitIds: [...selectedUnits()],
-            x: at.tileX,
-            y: at.tileY,
-            queue: e.shiftKey,
-          },
-        ]);
+      if (mode !== null) this.arm(null);
+      else if (placing() !== null) setPlacing(null);
+      else {
+        const aim = this.#aimAt(e.clientX, e.clientY);
+        if (!aim) return;
+        this.#give(
+          rightClickOrder(this.#squad(), aim, e.shiftKey),
+          e.clientX,
+          e.clientY,
+        );
       }
       return;
     }
     if (e.button !== 0) return;
-    const type = placing();
-    if (type !== null) {
-      const at = view.pick(e.clientX, e.clientY);
-      if (!at) return;
-      const {x, y} = this.#siteAt(type, at);
-      send([
-        {kind: CommandKind.build, building: type, x, y, facing: FACE_SOUTH},
-      ]);
-      if (!e.shiftKey) setPlacing(null);
+    if (mode !== null || placing() !== null) {
+      // A finger may be starting a drag, so it takes the spot on release.
+      if (e.pointerType === 'touch') {
+        this.#aimingTouch = {x: e.clientX, y: e.clientY};
+      } else if (mode !== null) {
+        this.#spend(mode, e.clientX, e.clientY, e.shiftKey);
+      } else this.#place(e.clientX, e.clientY, e.shiftKey);
       return;
     }
     this.#init.canvas.setPointerCapture(e.pointerId);
@@ -320,7 +555,8 @@ export class Controls {
 
   #move(e: PointerEvent): void {
     this.#pointer = {x: e.clientX, y: e.clientY};
-    if (!this.#press) return;
+    // A dragging finger draws no band: it is the camera's.
+    if (!this.#press || e.pointerType === 'touch') return;
     const {x, y} = this.#press;
     this.#band.hidden = false;
     Object.assign(this.#band.style, {
@@ -336,47 +572,120 @@ export class Controls {
     this.#band.hidden = true;
   }
 
-  #up(e: PointerEvent): void {
-    const press = this.#press;
-    if (!press || e.button !== 0) return;
+  /** The gesture was taken away: nothing it was building up happens. */
+  #abort(): void {
+    this.#aimingTouch = null;
     this.#endBand();
-    const {view, mirror} = this.#init;
-    const travelled =
-      Math.abs(e.clientX - press.x) + Math.abs(e.clientY - press.y);
+  }
+
+  #up(e: PointerEvent): void {
+    if (e.button !== 0) return;
+    const aiming = this.#aimingTouch;
+    if (aiming) {
+      this.#aimingTouch = null;
+      const travelled = Math.hypot(e.clientX - aiming.x, e.clientY - aiming.y);
+      if (travelled > TOUCH_SLOP) return;
+      const mode = orderMode();
+      if (mode !== null) this.#spend(mode, e.clientX, e.clientY, false);
+      else this.#place(e.clientX, e.clientY, false);
+      return;
+    }
+    const press = this.#press;
+    if (!press) return;
+    this.#endBand();
+    const travelled = Math.hypot(e.clientX - press.x, e.clientY - press.y);
+    if (e.pointerType === 'touch') {
+      if (travelled <= TOUCH_SLOP) this.#tap(e.clientX, e.clientY);
+      return;
+    }
     if (travelled > CLICK_SLOP) {
-      const caught = view
+      // A band is not the first half of a double click.
+      this.#lastClick = null;
+      const caught = this.#init.view
         .unitsInRect(press.x, press.y, e.clientX, e.clientY)
         .filter(id => this.#isOwn(id));
       this.#select(combine(selectedUnits(), caught, e.shiftKey, false), -1);
       return;
     }
-    const at = view.pick(e.clientX, e.clientY);
+    const at = this.#init.view.pick(e.clientX, e.clientY);
     if (at && at.unitId >= 0 && this.#isOwn(at.unitId)) {
-      const now = performance.now();
-      const again =
-        this.#lastClick?.id === at.unitId &&
-        now - this.#lastClick.at < REPEAT_MS;
-      this.#lastClick = {id: at.unitId, at: now};
-      if (again) {
-        const kind = this.#kindOf(at.unitId);
-        const alike = view
-          .unitsInRect(0, 0, window.innerWidth, window.innerHeight)
-          .filter(id => this.#isOwn(id) && this.#kindOf(id) === kind);
-        this.#select(combine(selectedUnits(), alike, e.shiftKey, false), -1);
-      } else {
-        this.#select(
-          combine(selectedUnits(), [at.unitId], e.shiftKey, true),
-          -1,
-        );
-      }
+      this.#pickOwn(
+        at.unitId,
+        e.clientX,
+        e.clientY,
+        DOUBLE_CLICK_PX,
+        e.shiftKey,
+      );
       return;
     }
+    this.#lastClick = null;
     // Shift on empty ground keeps what is selected.
     if (e.shiftKey) return;
     this.#select(
       [],
-      at && mirror.buildings.has(at.buildingId) ? at.buildingId : -1,
+      at && this.#init.mirror.buildings.has(at.buildingId) ? at.buildingId : -1,
     );
+  }
+
+  /** A click or a tap on one of yours: it alone, or, the second time, all of
+   * its kind in view. */
+  #pickOwn(
+    id: EntityId,
+    x: number,
+    y: number,
+    radius: number,
+    shift: boolean,
+  ): void {
+    const now = performance.now();
+    const last = this.#lastClick;
+    const again =
+      last?.id === id &&
+      now - last.at < REPEAT_MS &&
+      Math.hypot(x - last.x, y - last.y) <= radius;
+    this.#lastClick = {id, at: now, x, y};
+    if (!again) {
+      this.#select(combine(selectedUnits(), [id], shift, true), -1);
+      return;
+    }
+    const kind = this.#kindOf(id);
+    const alike = this.#init.view
+      .unitsInRect(0, 0, window.innerWidth, window.innerHeight)
+      .filter(other => this.#isOwn(other) && this.#kindOf(other) === kind);
+    // The one clicked comes along even if its middle is just off the screen.
+    this.#select(combine(selectedUnits(), [...alike, id], shift, false), -1);
+  }
+
+  /** One finger for everything: a tap on one of yours selects it, on your
+   * building opens it, and anywhere else sends the selected people there. */
+  #tap(px: number, py: number): void {
+    const {view, mirror} = this.#init;
+    const at = view.pick(px, py);
+    if (!at) return;
+    if (at.unitId >= 0 && this.#isOwn(at.unitId)) {
+      this.#lastTap = null;
+      this.#pickOwn(at.unitId, px, py, DOUBLE_TAP_PX, false);
+      return;
+    }
+    this.#lastClick = null;
+    // Your own building outranks the order, or the buildings could only be
+    // opened by first letting the squad go.
+    if (mirror.buildings.get(at.buildingId)?.owner === myPlayerId()) {
+      this.#lastTap = null;
+      this.#select([], at.buildingId);
+      return;
+    }
+    if (this.#init.canOrder) {
+      const tap = {px, py, at: performance.now()};
+      const sent = tapOrder(this.#squad(), this.#lastTap, tap, () =>
+        this.#aimAt(px, py),
+      );
+      if (sent) {
+        this.#lastTap = sent.last;
+        this.#give(sent.order, px, py);
+        return;
+      }
+    }
+    this.#select([], -1);
   }
 
   #key(e: KeyboardEvent): void {
@@ -397,27 +706,25 @@ export class Controls {
       return;
     }
     if (e.ctrlKey) return;
-    if (e.code === 'Escape') {
-      if (placing() !== null) setPlacing(null);
+    // `key` too: some input paths leave `code` empty, and Escape is how every
+    // mode is left.
+    if (e.code === 'Escape' || e.key === 'Escape') {
+      if (orderMode() !== null) this.arm(null);
+      else if (placing() !== null) setPlacing(null);
       else this.#select([], -1);
     } else if (e.code === 'Space') {
       // A focused button answers Space by itself.
       if (e.target instanceof HTMLButtonElement) return;
       e.preventDefault();
       this.#init.togglePause();
-    } else if (
-      (e.code === 'KeyS' || e.code === 'KeyH') &&
-      selectedUnits().length > 0
-    ) {
-      this.#init.send([
-        {
-          kind:
-            e.code === 'KeyS'
-              ? CommandKind.stopUnits
-              : CommandKind.holdPosition,
-          unitIds: [...selectedUnits()],
-        },
-      ]);
+    } else if (selectedUnits().length > 0) {
+      const letter = keyLetter(e);
+      const mode = (Object.keys(ORDER_KEYS) as OrderMode[]).find(
+        m => ORDER_KEYS[m] === letter,
+      );
+      if (mode !== undefined) this.arm(mode);
+      else if (letter === HOLD_KEY) this.hold();
+      else if (letter === STOP_KEY) this.stop();
     }
   }
 }

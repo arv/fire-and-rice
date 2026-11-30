@@ -130,6 +130,7 @@ export async function runMatch(
         if (!replay) host.sendCommands(commands);
       },
       togglePause: () => changeSpeed(speed() === 0 ? resumeSpeed : 0),
+      canOrder: !replay,
     });
     /** What the seat has finished building, which is what unlocks. */
     const publishOwned = (): void => {
@@ -200,7 +201,16 @@ export async function runMatch(
                 });
               },
             }),
-        ...(replay ? {} : {onCommand: command => host.sendCommands([command])}),
+        ...(replay
+          ? {}
+          : {
+              onCommand: command => host.sendCommands([command]),
+              orders: {
+                arm: mode => controls.arm(mode),
+                hold: () => controls.hold(),
+                stop: () => controls.stop(),
+              },
+            }),
         onGroup: digit => controls.recall(digit),
         onMenu: () => goto('/', {force: true}),
         minimap: {
@@ -210,6 +220,9 @@ export async function runMatch(
           fog: () => view.fog(),
           viewCorners: () => view.viewCorners(),
           focusOn: (x, y) => view.focusOn(x, y),
+          orderArmed: () => controls.orderArmed(),
+          order: (x, y, secondary, px, py, queue) =>
+            controls.orderAtMapPoint(x, y, secondary, px, py, queue),
         },
       }),
     );
