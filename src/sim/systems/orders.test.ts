@@ -4,6 +4,7 @@
  */
 import {describe, expect, it} from 'vitest';
 import type {SimCommand} from '../commands.ts';
+import {unitDef} from '../defs/units.ts';
 import {hashWorld} from '../hash.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
@@ -555,7 +556,7 @@ describe('blows', () => {
     const rider = man(world, 11, 10, samurai, 1);
     tickWorld(world, []);
     expect(rider.maxHp - rider.hp).toBe(20);
-    expect(spear.maxHp - spear.hp).toBe(25);
+    expect(spear.maxHp - spear.hp).toBe(unitDef(samurai).damage);
     expect(spear.targetId).toBe(rider.id);
     expect(rider.targetId).toBe(spear.id);
   });

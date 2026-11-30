@@ -6,6 +6,7 @@ import {
   CHARGE_TICKS,
   VOLLEY_DAMAGE,
 } from '../defs/combat.ts';
+import {unitDef} from '../defs/units.ts';
 import * as Ability from '../ids/abilityIdEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
@@ -153,9 +154,10 @@ describe('charge', () => {
     const target = man(world, 11, 10, samurai, 1);
     target.hp = target.maxHp = 1000;
     use(world, Ability.charge, [rider]);
-    expect(1000 - target.hp).toBe(50);
+    const {damage} = unitDef(samurai);
+    expect(1000 - target.hp).toBe(damage * 2);
     run(world, 26);
-    expect(1000 - target.hp).toBe(75);
+    expect(1000 - target.hp).toBe(damage * 3);
   });
 });
 
