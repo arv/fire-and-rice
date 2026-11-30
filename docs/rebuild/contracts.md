@@ -47,10 +47,10 @@ takes a unit over (assembly, garrisoning) should clear its order and route.
 `forEachFootprintTile`, `footprintDistance`, `footprintCentre`, `doorTile`
 (outside the walls; carriers arrive and goods stack there) and
 `placementProblem`, which the sim and the build ghost both call. It knows
-ground, siting, steepness, doors and the ground an upgrade going in has
-reserved to grow into (`growthProblem` says whether one may start). There is
-no territory. What a seat's tier allows is `sim/tiers.ts`, which the sim and
-the build menu both ask.
+ground, siting, steepness and doors. There is no territory. What a seat's
+tier allows is `sim/tiers.ts`, which the sim and the build menu both ask. An
+upgrade that changes a building's type keeps its footprint, so the two types
+must be the same size.
 
 Tile (x, y) covers [x, x+1) × [y, y+1); index `y * size + x`; unit positions
 are in the same units; in three.js tile y is world z. The map is a play
