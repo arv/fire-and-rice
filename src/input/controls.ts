@@ -33,6 +33,7 @@ import {
   FACE_SOUTH,
   footprintCentre,
   footprintOf,
+  forEachFootprintTile,
   placementProblem,
 } from '../sim/footprint';
 import * as Ability from '../sim/ids/abilityIdEnum.ts';
@@ -278,7 +279,12 @@ export class Controls {
       this.arm(null);
       return;
     }
-    const aim: Aim = {...this.#playTile(x, y), enemyId: -1, shelterId: -1};
+    const aim: Aim = {
+      ...this.#playTile(x, y),
+      enemyId: -1,
+      remembered: false,
+      shelterId: -1,
+    };
     const squad = this.#squad();
     if (secondary) {
       this.#give(rightClickOrder(squad, aim, queue), px, py);
@@ -394,14 +400,16 @@ export class Controls {
       : {x: at.tileX, y: at.tileY};
     const tile = this.#playTile(centre.x, centre.y);
     let enemyId = this.#enemyUnitAt(px, py);
+    let remembered = false;
     if (
       enemyId < 0 &&
       building &&
       building.owner !== myPlayerId() &&
       isAttackable(building) &&
-      this.#explored(tile.x, tile.y)
+      this.#covers(building, 'explored')
     ) {
       enemyId = building.id;
+      remembered = !this.#covers(building, 'visible');
     }
     const shelter =
       enemyId < 0 &&
@@ -409,13 +417,24 @@ export class Controls {
       building.owner === myPlayerId() &&
       building.state === BuildingState.built &&
       buildingDef(building.type).garrison > 0;
-    return {...tile, enemyId, shelterId: shelter ? building.id : -1};
+    const shelterId = shelter ? building.id : -1;
+    return {...tile, enemyId, remembered, shelterId};
   }
 
-  /** Ground never seen holds nothing a click may name. */
-  #explored(x: number, y: number): boolean {
+  /** Whether any of a building's ground is in this part of the fog: ground
+   * never seen holds nothing a click may name. */
+  #covers(
+    building: {type: BuildingTypeId; x: number; y: number},
+    part: 'visible' | 'explored',
+  ): boolean {
     const fog = this.#init.view.fog();
-    return !fog || fog.explored[y * this.#init.mirror.map.size + x] === 1;
+    if (!fog) return true;
+    const {size} = this.#init.mirror.map;
+    let found = false;
+    forEachFootprintTile(footprintOf(building), (x, y) => {
+      found ||= fog[part][y * size + x] === 1;
+    });
+    return found;
   }
 
   #canvasCursor(): void {

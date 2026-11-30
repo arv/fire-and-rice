@@ -53,7 +53,8 @@ describe('room', () => {
       O + 10,
       {built: true},
     );
-    const squad = [0, 1, 2, 3, 4, 5].map(i => man(world, 10, 9 + i));
+    // Near enough to see it, which naming it takes.
+    const squad = [0, 1, 2, 3, 4, 5].map(i => man(world, 14, 9 + i));
     tickWorld(world, [
       {
         playerId: 0,

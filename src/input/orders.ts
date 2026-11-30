@@ -36,6 +36,9 @@ export interface Aim {
   y: number;
   /** The enemy under the pointer that can be attacked, or -1. */
   enemyId: EntityId;
+  /** That enemy is a building remembered in the fog: it cannot be named
+   * until it is seen again. */
+  remembered: boolean;
   /** The building of yours under the pointer that soldiers can go into, or
    * -1. */
   shelterId: EntityId;
@@ -69,10 +72,13 @@ export function groundOrder(
  * Attack that one, with the soldiers alone: a right-click must never send
  * carriers walking at an enemy. Queued, it is an attack-move to where the
  * enemy is: a target pinned now would pull the squad off the leg it is
- * still walking.
+ * still walking. So is an attack on what is only remembered, which takes it
+ * on once it is near.
  */
 function aimedOrder(squad: Squad, aim: Aim, queue: boolean): Order {
-  if (queue) return groundOrder(squad.soldiers, aim.x, aim.y, 'attack', true);
+  if (queue || aim.remembered) {
+    return groundOrder(squad.soldiers, aim.x, aim.y, 'attack', queue);
+  }
   return {
     command: {
       kind: CommandKind.attackTarget,

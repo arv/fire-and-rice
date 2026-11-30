@@ -471,7 +471,47 @@ describe('attack', () => {
     expect(squad.every(stands)).toBe(true);
   });
 
-  it('is what a queued attack-move onto an enemy building becomes', () => {
+  it('is what a queued attack-move onto an enemy building in sight becomes', () => {
+    const world = bareWorld(2);
+    const tower = placeBuilding(
+      world,
+      BuildingTypeId.watchtower,
+      1,
+      O + 16,
+      O + 10,
+      {
+        built: true,
+      },
+    );
+    const u = man(world, 10, 10);
+    order(world, move([u], 12, 14), attackMove([u], 16, 10, {queue: true}));
+    expect(until(world, () => u.order === Order.attack)).toBe(true);
+    expect(u.targetId).toBe(tower.id);
+  });
+
+  it('cannot name what its seat does not see', () => {
+    const world = bareWorld(2);
+    const tower = placeBuilding(
+      world,
+      BuildingTypeId.watchtower,
+      1,
+      O + 40,
+      O + 10,
+      {built: true},
+    );
+    const hidden = man(world, 30, 30, settler, 1);
+    const u = man(world, 10, 10);
+    for (const targetId of [tower.id, hidden.id]) {
+      order(world, {kind: K.attackTarget, unitIds: [u.id], targetId});
+      expect(u.order).toBe(Order.none);
+      expect(u.targetId).toBe(-1);
+    }
+    // Nor does a walk there turn into an assault, which would tell.
+    order(world, move([u], 40, 10));
+    expect(u.order).toBe(Order.move);
+  });
+
+  it('attack-moves onto a hidden building and takes it on once near', () => {
     const world = bareWorld(2);
     const tower = placeBuilding(
       world,
@@ -479,14 +519,13 @@ describe('attack', () => {
       1,
       O + 30,
       O + 10,
-      {
-        built: true,
-      },
+      {built: true},
     );
     const u = man(world, 10, 10);
-    order(world, move([u], 12, 10), attackMove([u], 30, 10, {queue: true}));
-    expect(until(world, () => u.order === Order.attack)).toBe(true);
-    expect(u.targetId).toBe(tower.id);
+    order(world, attackMove([u], 30, 10));
+    expect(u.order).toBe(Order.attackMove);
+    expect(until(world, () => u.targetId === tower.id)).toBe(true);
+    expect(until(world, () => tower.hp < tower.maxHp)).toBe(true);
   });
 
   it('is nothing against a building with no place in a fight', () => {

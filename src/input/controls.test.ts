@@ -92,8 +92,9 @@ function harness(canOrder = true) {
     setSelection: () => {},
     setGhost: () => {},
     focusOn: () => {},
-    fog: () => null,
+    fog: () => fog,
   };
+  let fog: ReturnType<MatchView['fog']> = null;
 
   const sent: SimCommand[] = [];
   const controls = new Controls({
@@ -140,6 +141,15 @@ function harness(canOrder = true) {
       const u = spawnUnit(world, kind, owner, O + x + 0.5, O + y + 0.5);
       publish();
       return u.id;
+    },
+    /** Draw fog with everything explored and nothing in sight. */
+    fogOver(): void {
+      const tiles = map.size * map.size;
+      fog = {
+        visible: new Uint8Array(tiles),
+        explored: new Uint8Array(tiles).fill(1),
+        revision: 1,
+      };
     },
     unit: (id: EntityId) => world.units.get(id)!,
     publish,
@@ -246,6 +256,22 @@ describe('the right button', () => {
     h.right(20, 20);
     expect(h.sent).toEqual([
       {kind: K.attackTarget, unitIds: [h.soldier], targetId: 900},
+    ]);
+  });
+
+  it('attack-moves onto a building only remembered in the fog', () => {
+    const h = mixed();
+    h.building(900, 20, 20, THEM);
+    h.fogOver();
+    h.right(20, 20);
+    expect(h.sent).toEqual([
+      {
+        kind: K.attackMove,
+        unitIds: [h.soldier],
+        ...tile(20, 20),
+        queue: false,
+        half: false,
+      },
     ]);
   });
 

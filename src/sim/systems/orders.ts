@@ -54,6 +54,7 @@ import {
   type LegMode,
   type Waypoint,
 } from './ordersState.ts';
+import {seesBuilding, seesTile} from './sight.ts';
 import {getSlice, type System} from './system.ts';
 
 /** Is the unit walking an order that a queued leg can wait behind? */
@@ -104,8 +105,9 @@ function clearQueue(world: World, unit: Unit): void {
   forgetIntent(state);
 }
 
-/** The enemy building on this tile that can be attacked, if any: a click
- * there means an assault on it. */
+/** The enemy building on this tile that can be attacked, if the seat sees
+ * it: a click there means an assault on it. One the fog hides is only a spot
+ * to walk to, and an attack-move takes it on once it is near. */
 function hostileBuildingAt(
   world: World,
   playerId: Owner,
@@ -115,7 +117,8 @@ function hostileBuildingAt(
   const {map} = world;
   if (x < 0 || y < 0 || x >= map.size || y >= map.size) return undefined;
   const b = findBuilding(world, map.buildingAt[y * map.size + x]!);
-  return b && b.owner !== playerId && isAttackable(b) ? b : undefined;
+  if (!b || b.owner === playerId || !isAttackable(b)) return undefined;
+  return seesBuilding(world, playerId, b) ? b : undefined;
 }
 
 /** Send a soldier at a building. */
@@ -493,7 +496,8 @@ function applyPatrol(
 /**
  * Attack that one. A unit is attack-moved on and pinned as the target; when
  * it is dead or gets away, the attack-move carries on to where it stood. A
- * building is assaulted until it falls.
+ * building is assaulted until it falls. What the seat cannot see cannot be
+ * named.
  */
 function applyAttackTarget(
   world: World,
@@ -503,11 +507,18 @@ function applyAttackTarget(
   const unit = world.units.get(cmd.targetId);
   const building = findBuilding(world, cmd.targetId);
   const foe =
-    unit && !isDead(unit) && !unit.inside && unit.owner !== playerId
+    unit &&
+    !isDead(unit) &&
+    !unit.inside &&
+    unit.owner !== playerId &&
+    seesTile(world, playerId, unit.x, unit.y)
       ? unit
       : undefined;
   const wall =
-    building && building.owner !== playerId && isAttackable(building)
+    building &&
+    building.owner !== playerId &&
+    isAttackable(building) &&
+    seesBuilding(world, playerId, building)
       ? building
       : undefined;
   if (!foe && !wall) return;
