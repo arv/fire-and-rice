@@ -247,3 +247,88 @@ describe('upgrading in place', () => {
     expect(checkInvariants(v.world).violations).toEqual([]);
   });
 });
+
+describe('demolishing', () => {
+  /** What the headquarters holds of the two materials of tier I. */
+  function shelves(v: Village): [number, number] {
+    return [
+      goodCount(v.hq.stock, GoodId.log),
+      goodCount(v.hq.stock, GoodId.stone),
+    ];
+  }
+
+  /** Demolish, and say what reached the shelves. The village must be still:
+   * nothing else may be on its way to or from them. */
+  function pullDown(v: Village, b: Building): [number, number] {
+    const [logs, stone] = shelves(v);
+    const mark = markLedger(v.world);
+    order(v.world, {kind: K.demolish, buildingId: b.id});
+    expect(checkLedger(v.world, mark)).toEqual([]);
+    const [logsNow, stoneNow] = shelves(v);
+    return [logsNow - logs, stoneNow - stone];
+  }
+
+  function raise(v: Village, type: BuildingType): Building {
+    order(v.world, buildCommand(type, v.at.x + 8, v.at.y));
+    const [b] = of(v.world, type);
+    until(v.world, 5 * MINUTE, () => b!.state === State.built);
+    run(v.world, MINUTE);
+    return b!;
+  }
+
+  it('gives back half of each material, rounded down', () => {
+    const v = village();
+    // A watchtower costs 2 logs and 1 stone.
+    const tower = raise(v, BuildingTypeId.watchtower);
+    expect(tower.spent).toEqual(buildingDef(tower.type).cost);
+    expect(pullDown(v, tower)).toEqual([1, 0]);
+  });
+
+  it('counts the upgrades along with the building', () => {
+    const v = village();
+    const tower = raise(v, BuildingTypeId.watchtower);
+    // The fort takes 2 logs and 3 stone more: 4 and 4 in all.
+    upgrade(v.world, tower, UpgradeId.fort);
+    until(v.world, 5 * MINUTE, () => tower.type === BuildingTypeId.fort);
+    run(v.world, MINUTE);
+    expect(pullDown(v, tower)).toEqual([2, 2]);
+  });
+
+  it('gives back half of what a site has been brought', () => {
+    const v = village();
+    order(v.world, buildCommand(BuildingTypeId.fort, v.at.x + 8, v.at.y));
+    const [fort] = of(v.world, BuildingTypeId.fort);
+    const brought = (): number =>
+      goodCount(fort!.spent, GoodId.log) + goodCount(fort!.spent, GoodId.stone);
+    until(v.world, 5 * MINUTE, () => brought() >= 4);
+    expect(fort!.state).toBe(State.site);
+    const logs = goodCount(fort!.spent, GoodId.log);
+    const stone = goodCount(fort!.spent, GoodId.stone);
+    // What is still being carried there is not part of it yet.
+    const before = shelves(v);
+    order(v.world, {kind: K.demolish, buildingId: fort!.id});
+    const [logsNow, stoneNow] = shelves(v);
+    expect(logsNow - before[0]).toBeGreaterThanOrEqual(Math.floor(logs / 2));
+    expect(stoneNow - before[1]).toBeGreaterThanOrEqual(Math.floor(stone / 2));
+    expect(checkInvariants(v.world).violations).toEqual([]);
+  });
+
+  it('pays once, however often it is asked', () => {
+    const v = village();
+    const tower = raise(v, BuildingTypeId.watchtower);
+    const [logs] = shelves(v);
+    const again: SimCommand = {kind: K.demolish, buildingId: tower.id};
+    order(v.world, again, again);
+    order(v.world, again);
+    expect(shelves(v)[0] - logs).toBe(1);
+  });
+
+  it('gives nothing for a building lost in a fight', () => {
+    const v = village();
+    const tower = raise(v, BuildingTypeId.watchtower);
+    const before = shelves(v);
+    destroyBuilding(v.world, tower);
+    run(v.world, 1);
+    expect(shelves(v)).toEqual(before);
+  });
+});

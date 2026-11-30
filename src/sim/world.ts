@@ -147,6 +147,9 @@ export const BUILDING = record({
   sales: list(oneOf(GOOD_IDS), GOOD_IDS.length),
   /** Materials a site or an upgrade still waits for. */
   needs: goods,
+  /** Materials that have gone into it, building and upgrades together: what
+   * demolishing it gives a share of back. */
+  spent: goods,
   /** Ticks of construction or of installing an upgrade done once the materials are in, out of
    * `buildTotal` (0 until the construction system sets it). */
   buildTicks: int(0),
@@ -388,6 +391,7 @@ export function placeBuilding(
     surveyed: false,
     sales: [],
     needs: built ? {} : {...def.cost},
+    spent: {},
     buildTicks: 0,
     buildTotal: 0,
     inputs: {},

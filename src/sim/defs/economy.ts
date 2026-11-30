@@ -6,6 +6,10 @@ import * as U from '../ids/unitTypeIdEnum.ts';
 import type {GoodAmounts} from './goods.ts';
 import {minutes, seconds} from './time.ts';
 
+/** The share of the materials in a building that demolishing it gives back,
+ * rounded down for each material. */
+export const DEMOLISH_REFUND = 0.5;
+
 /** Build time per unit of material, counted from the last delivery. */
 export const BUILD_TICKS_PER_MATERIAL = seconds(5);
 

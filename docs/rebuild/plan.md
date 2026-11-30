@@ -49,6 +49,12 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
 - **No lines at doors:** goods change hands the moment a carrier arrives. This
   drops the door queues of the carrier model ("I don't like how they line up to
   drop off things"). Goods still pile up at doors.
+- **Demolishing:** "Demolishing a building should recover 50% of its
+  resources." The rest is not Erik's yet: it is half of each material that
+  went into the building and its upgrades, rounded down; goods inside or at
+  the door are lost as before; a building lost in a fight gives nothing; and
+  the half goes straight into the headquarters' store, because goods can only
+  lie at a building.
 - **Building time:** 5 s per unit of material, not the design's 20 s. At the
   milestone 1 playtest Erik said "building is too slow" and "fort takes
   minutes!". The 5 is a first guess.

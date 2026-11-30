@@ -16,8 +16,9 @@
 import {tileIdx} from '../../shared/grid.ts';
 import type {CommandOf} from '../commands.ts';
 import {BUILDING_TYPE_IDS, buildingDef} from '../defs/buildings.ts';
-import {BUILD_TICKS_PER_MATERIAL} from '../defs/economy.ts';
+import {BUILD_TICKS_PER_MATERIAL, DEMOLISH_REFUND} from '../defs/economy.ts';
 import {
+  addGoods,
   goodEntries,
   NO_GOOD,
   totalGoods,
@@ -71,7 +72,14 @@ import {
   setBuilder,
 } from './constructionCrew.ts';
 import {bookings, inbound, unreserved, type Bookings} from './logisticsJobs.ts';
-import {doorIdx, reachableFromStore, storesOf} from './logisticsPlaces.ts';
+import {produce} from './logisticsLedger.ts';
+import {
+  accepts,
+  doorIdx,
+  nearestStore,
+  reachableFromStore,
+  storesOf,
+} from './logisticsPlaces.ts';
 import {isWalking, tileOf, walkRoute} from './movement.ts';
 import {leaveTrade, postOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
@@ -147,7 +155,30 @@ function applyDemolish(
   cmd: CommandOf<typeof K.demolish>,
 ): void {
   const b = ownBuilding(world, playerId, cmd.buildingId);
-  if (b && b.type !== BuildingTypeId.headquarters) destroyBuilding(world, b);
+  if (!b || b.type === BuildingTypeId.headquarters) return;
+  salvage(world, b);
+  destroyBuilding(world, b);
+}
+
+/**
+ * Give back part of what went into a building its owner pulls down (one lost
+ * in a fight gives nothing). It goes straight onto the shelves of the nearest
+ * store that takes it: goods lie only at buildings, and this one is going.
+ */
+function salvage(world: World, b: Building): void {
+  const stores = storesOf(world, b.owner);
+  const from = doorIdx(world, b);
+  for (const [good, n] of goodEntries(b.spent)) {
+    const back = Math.floor(n * DEMOLISH_REFUND);
+    if (back === 0) continue;
+    // A site that can no longer be walked from still gives its share back.
+    const store =
+      nearestStore(world, stores, from, good) ??
+      stores.find(s => accepts(s, good));
+    if (!store) continue;
+    addGoods(store.stock, good, back);
+    produce(world, good, back);
+  }
 }
 
 function applySetPaused(

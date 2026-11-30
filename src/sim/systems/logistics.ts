@@ -20,6 +20,7 @@ import {TICKS_PER_SECOND} from '../defs/time.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
+import type {GoodId} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import {findPath} from '../path.ts';
 import {routeTo, travelCost} from '../routing.ts';
@@ -133,6 +134,13 @@ function arrive(world: World): void {
   }
 }
 
+/** A load of material becomes part of a site or an upgrade. */
+function buildIn(world: World, b: Building, good: GoodId, n: number): void {
+  addGoods(b.needs, good, -n);
+  addGoods(b.spent, good, n);
+  consume(world, good, n);
+}
+
 /**
  * Hand a load over to a building. False if it no longer wants it, and the
  * carrier keeps it. What reaches a site is part of the site from then on:
@@ -145,12 +153,10 @@ function deliver(world: World, unit: Unit, b: Building): boolean {
   const n = unit.carryCount;
   if (b.state === State.site) {
     if (goodCount(b.needs, good) < n) return false;
-    addGoods(b.needs, good, -n);
-    consume(world, good, n);
+    buildIn(world, b, good, n);
   } else if (b.upgrade !== 0 && goodCount(b.needs, good) >= n) {
     // For the upgrade going in, before the building's own use.
-    addGoods(b.needs, good, -n);
-    consume(world, good, n);
+    buildIn(world, b, good, n);
   } else if (isStore(b)) {
     addGoods(b.stock, good, n);
   } else {

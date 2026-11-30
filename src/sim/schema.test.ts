@@ -141,6 +141,7 @@ function busyWorld(): World {
   const tower = place(BuildingTypeId.watchtower, -6, 9);
   tower.upgrade = UpgradeId.fort;
   tower.needs = {[GoodId.stone]: 1};
+  tower.spent = {[GoodId.log]: 2};
   const crew = hand(place(BuildingTypeId.woodcutter, -9, 9));
   leaveTrade(world, crew);
   joinCrew(world, crew, tower);
