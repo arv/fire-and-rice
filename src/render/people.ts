@@ -200,7 +200,11 @@ export class People {
     this.#boats = new Instances(boatGeometry(), lambert());
     this.#rings = new Instances(
       new THREE.RingGeometry(0.28, 0.4, 20).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({color: SELECTION, depthWrite: false}),
+      new THREE.MeshBasicMaterial({
+        color: SELECTION,
+        depthWrite: false,
+        toneMapped: false,
+      }),
       {shadows: false},
     );
     this.group.add(

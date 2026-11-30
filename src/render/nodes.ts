@@ -21,8 +21,8 @@ function shapes(): [number, THREE.BufferGeometry][] {
       Node.tree,
       merge([
         drum(0x5a3d26, 0.07, 0.09, 0.4),
-        drum(0x2c5428, 0, 0.46, 0.7, 0, 0.3, 0, 7),
-        drum(0x3a6a30, 0, 0.34, 0.62, 0, 0.72, 0, 7),
+        drum(0x1f4420, 0, 0.46, 0.7, 0, 0.3, 0, 7),
+        drum(0x3f6a2a, 0, 0.34, 0.62, 0, 0.72, 0, 7),
       ]),
     ],
     [

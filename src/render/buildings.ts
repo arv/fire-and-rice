@@ -152,7 +152,7 @@ export class Buildings {
     // One bar, a tile long; four of them make a frame of any size.
     this.#frames = new Instances(
       new THREE.BoxGeometry(1, 0.05, 1),
-      new THREE.MeshBasicMaterial({color: FULL_FRAME}),
+      new THREE.MeshBasicMaterial({color: FULL_FRAME, toneMapped: false}),
       {shadows: false},
     );
     this.#smoke = new Instances(

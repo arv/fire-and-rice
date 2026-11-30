@@ -1,7 +1,7 @@
 /**
- * The ground: two triangles a tile at the sim's heights, one colour a tile
- * with a little speckle so the grid reads without lines, a sheet of water,
- * and the roads laid over it.
+ * The ground: two triangles a tile at the sim's heights, painted grass and
+ * earth over colours that blend from one ground to the next, a sheet of
+ * water, and the roads laid over it.
  */
 import * as THREE from 'three';
 import type {MapSnapshot} from '../protocol/messages.ts';
@@ -9,8 +9,16 @@ import {hash2} from '../shared/math.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {inPlayArea, WATER_LEVEL} from '../sim/map.ts';
 import {fogged, type Fog} from './fog.ts';
+import {groundMaterial} from './groundTexture.ts';
 import {cornerHeight, heightRange} from './heights.ts';
-import {MARGIN_SHADE, SEA, SEA_BED, TERRAIN_COLOURS, WATER} from './palette.ts';
+import {
+  MARGIN_SHADE,
+  SEA,
+  SEA_BED,
+  TERRAIN_BARE,
+  TERRAIN_COLOURS,
+  WATER,
+} from './palette.ts';
 import {Roads} from './roads.ts';
 
 const VERTS_PER_TILE = 6;
@@ -33,6 +41,8 @@ export class Ground {
   #map: MapSnapshot;
   #positions: THREE.BufferAttribute;
   #colours: THREE.BufferAttribute;
+  #bare: THREE.BufferAttribute;
+  #mix: Mix = {colour: new THREE.Color(), bare: 0};
   #heights: Float32Array;
   #paths: Uint8Array;
   /** Each tile's waterKind, as the water was last built. */
@@ -50,15 +60,14 @@ export class Ground {
     this.#colours = new THREE.BufferAttribute(new Float32Array(verts * 3), 3);
     geometry.setAttribute('position', this.#positions);
     geometry.setAttribute('color', this.#colours);
+    this.#bare = new THREE.BufferAttribute(new Float32Array(verts * 2), 2);
+    geometry.setAttribute('aGround', this.#bare);
     for (let i = 0; i < size * size; i++) {
       this.#place(i);
       this.#paint(i);
     }
     geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(
-      geometry,
-      fogged(new THREE.MeshLambertMaterial({vertexColors: true}), fog),
-    );
+    const mesh = new THREE.Mesh(geometry, fogged(groundMaterial(), fog));
     mesh.receiveShadow = true;
     this.#water = new THREE.Mesh(
       this.#waterGeometry(),
@@ -111,10 +120,13 @@ export class Ground {
         this.#paths[i] = map.pathLevel[i]!;
         paved = true;
       }
-      this.#paint(i);
+      // A corner takes its colour from the tiles round it, so the
+      // neighbours change too.
+      for (const n of around(map, i)) this.#paint(n);
     }
     if (list.length === 0) return;
     this.#colours.needsUpdate = true;
+    this.#bare.needsUpdate = true;
     if (moved) {
       this.#positions.needsUpdate = true;
       this.#mesh.geometry.computeVertexNormals();
@@ -142,27 +154,25 @@ export class Ground {
     });
   }
 
+  /** Each corner is the mean of the four tiles that meet there, so one
+   * ground runs into the next with no tile edges. A faint checker, strong
+   * enough to place buildings by up close, is all that shows the grid. */
   #paint(idx: number): void {
     const map = this.#map;
     const x = idx % map.size;
     const y = (idx / map.size) | 0;
-    const sea = isSea(map, idx);
-    const colour = new THREE.Color(
-      sea ? SEA_BED : TERRAIN_COLOURS[map.terrain[idx]!]!,
-    );
-    colour.multiplyScalar(0.94 + hash2(x, y) * 0.12);
-    // A checker so faint that it only shows up close, for placing buildings.
-    if ((x + y) % 2 === 0) colour.multiplyScalar(0.975);
-    // The sea runs on past the play square; only land out there is marked.
-    if (!sea && !inPlayArea(map, x, y)) colour.multiplyScalar(MARGIN_SHADE);
-    for (let v = 0; v < VERTS_PER_TILE; v++) {
+    const checker = (x + y) % 2 === 0 ? 0.965 : 1;
+    CORNERS.forEach(([dx, dy], v) => {
+      cornerColour(map, x + dx, y + dy, this.#mix);
+      const at = idx * VERTS_PER_TILE + v;
       this.#colours.setXYZ(
-        idx * VERTS_PER_TILE + v,
-        colour.r,
-        colour.g,
-        colour.b,
+        at,
+        this.#mix.colour.r * checker,
+        this.#mix.colour.g * checker,
+        this.#mix.colour.b * checker,
       );
-    }
+      this.#bare.setXY(at, this.#mix.bare, 0);
+    });
   }
 
   #waterGeometry(): THREE.BufferGeometry {
@@ -193,6 +203,56 @@ export class Ground {
     geometry.computeVertexNormals();
     return geometry;
   }
+}
+
+interface Mix {
+  colour: THREE.Color;
+  bare: number;
+}
+
+const tint = new THREE.Color();
+
+/** The ground at a tile corner, written into `out`. */
+function cornerColour(
+  map: MapSnapshot,
+  cx: number,
+  cy: number,
+  out: Mix,
+): void {
+  out.colour.setRGB(0, 0, 0);
+  out.bare = 0;
+  let n = 0;
+  for (let y = cy - 1; y <= cy; y++) {
+    for (let x = cx - 1; x <= cx; x++) {
+      if (x < 0 || y < 0 || x >= map.size || y >= map.size) continue;
+      const idx = y * map.size + x;
+      const sea = isSea(map, idx);
+      tint.set(sea ? SEA_BED : TERRAIN_COLOURS[map.terrain[idx]!]!);
+      tint.multiplyScalar(0.93 + hash2(x, y) * 0.14);
+      // The sea runs on past the play square; only land out there is marked.
+      if (!sea && !inPlayArea(map, x, y)) tint.multiplyScalar(MARGIN_SHADE);
+      out.colour.add(tint);
+      out.bare += TERRAIN_BARE[map.terrain[idx]!]!;
+      n++;
+    }
+  }
+  out.colour.multiplyScalar(1 / n);
+  out.bare /= n;
+}
+
+/** A tile and the eight round it. */
+function around(map: MapSnapshot, idx: number): number[] {
+  const out: number[] = [];
+  const cx = idx % map.size;
+  const cy = (idx / map.size) | 0;
+  for (let y = cy - 1; y <= cy + 1; y++) {
+    for (let x = cx - 1; x <= cx + 1; x++) {
+      if (x >= 0 && y >= 0 && x < map.size && y < map.size) {
+        out.push(y * map.size + x);
+      }
+    }
+  }
+  return out;
 }
 
 function isSea(map: MapSnapshot, idx: number): boolean {

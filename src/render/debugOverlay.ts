@@ -34,6 +34,7 @@ export class OverlayLayer {
         vertexColors: true,
         transparent: true,
         depthWrite: false,
+        toneMapped: false,
         side: THREE.DoubleSide,
       });
     this.#heat = new THREE.Mesh(new THREE.BufferGeometry(), material());

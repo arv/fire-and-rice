@@ -19,7 +19,17 @@ import {Ground} from './ground.ts';
 import {heightAt, rayGround} from './heights.ts';
 import {Markers} from './markers.ts';
 import {Nodes} from './nodes.ts';
-import {GHOST_BAD, GHOST_OK, SELECTION, SKY} from './palette.ts';
+import {
+  GHOST_BAD,
+  GHOST_OK,
+  GROUND_BOUNCE,
+  SELECTION,
+  SKY,
+  SKY_LIGHT,
+  SKY_STRENGTH,
+  SUN_LIGHT,
+  SUN_STRENGTH,
+} from './palette.ts';
 import {People} from './people.ts';
 import type {Ghost, MatchView, MatchViewInit} from './viewApi.ts';
 
@@ -57,7 +67,8 @@ function outline(colour: number): THREE.Mesh {
       box(0xffffff, 0.05, 0.04, 1, -0.5, 0, 0),
       box(0xffffff, 0.05, 0.04, 1, 0.5, 0, 0),
     ]),
-    new THREE.MeshBasicMaterial({color: colour}),
+    // A signal, not a thing in the scene: its colour is not graded.
+    new THREE.MeshBasicMaterial({color: colour, toneMapped: false}),
   );
   mesh.visible = false;
   return mesh;
@@ -67,17 +78,19 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const {canvas, world, units, viewer} = init;
   const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.34;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SKY);
-  const sun = new THREE.DirectionalLight(0xfff0d2, 1.9);
+  const sun = new THREE.DirectionalLight(SUN_LIGHT, SUN_STRENGTH);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.03;
   scene.add(
-    new THREE.HemisphereLight(0xdfefff, 0x5c5038, 1.5),
+    new THREE.HemisphereLight(SKY_LIGHT, GROUND_BOUNCE, SKY_STRENGTH),
     sun,
     sun.target,
   );
