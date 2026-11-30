@@ -6,6 +6,7 @@ import {addGoods, goodEntries, type GoodAmounts} from '../sim/defs/goods.ts';
 import {unitDef} from '../sim/defs/units.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingStatus from '../sim/ids/buildingStatusEnum.ts';
+import * as Crop from '../sim/ids/cropStageEnum.ts';
 import type {BuildingTypeId, EntityId, Owner} from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {MIRRORED_GRIDS} from '../sim/map.ts';
@@ -107,6 +108,9 @@ export function snapBuilding(b: Building, garrison: number): BuildingSnap {
     missing: b.missing,
     staffed: b.workerId >= 0,
     garrison,
+    crop: b.crop,
+    cropLoads: b.cropLoads,
+    spoilTick: b.spoilTick,
   };
 }
 
@@ -145,6 +149,9 @@ export function previewBuilding(
     missing: 0,
     staffed: false,
     garrison: 0,
+    crop: Crop.fallow,
+    cropLoads: 0,
+    spoilTick: -1,
   };
 }
 
