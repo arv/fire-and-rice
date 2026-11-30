@@ -527,7 +527,7 @@ const WORKERS: readonly UnitRecipe[] = [
   worker('merchant', 'Merchant', STAND, [
     hair('SM_Chr_Attach_Hair_08'),
     piece('SM_Chr_Attach_Backpack_01', 'spine_03', [0, 0, 0.02]),
-    piece('SM_Prop_Rug_Roll_01', 'spine_03', [0, 0.32, -0.27], {
+    piece('SM_Prop_Rug_Roll_01', 'spine_03', [0, 0.241, -0.27], {
       rotate: [0, 90, 0],
       scale: 0.5,
       surface: 'vermilion',
