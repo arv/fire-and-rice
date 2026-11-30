@@ -90,11 +90,7 @@ export function nodeDef(id: number): NodeDef {
 
 /** The grounds each node may lie on. */
 const NODE_GROUND: Readonly<Record<number, readonly TerrainId[]>> = {
-  [NodeIdNs.tree]: [
-    TerrainIdNs.forest,
-    TerrainIdNs.flat,
-    TerrainIdNs.hillside,
-  ],
+  [NodeIdNs.tree]: [TerrainIdNs.forest, TerrainIdNs.flat, TerrainIdNs.hillside],
   [NodeIdNs.sapling]: [
     TerrainIdNs.forest,
     TerrainIdNs.flat,
