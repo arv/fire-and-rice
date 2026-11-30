@@ -13,6 +13,7 @@ import {
   PUBLISH_INTERVAL_MS,
   type SabReader,
 } from '../protocol/sabLayout.ts';
+import {SEAT_COLOURS} from '../shared/seatColours.ts';
 import {NO_GOOD} from '../sim/defs/goods.ts';
 import {unitDef} from '../sim/defs/units.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
@@ -36,7 +37,7 @@ import {box, merge, paint} from './geometry.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {heightAt} from './heights.ts';
 import {Instances} from './instances.ts';
-import {SEAT_COLOURS, SELECTION, WALL} from './palette.ts';
+import {SELECTION, WALL} from './palette.ts';
 import {bakeBones, boneMatrixAt, frameAt} from './walker/bakeBones.ts';
 import type {BakedClip} from './walker/bakeBones.ts';
 import {WalkerCrowd} from './walker/walkerCrowd.ts';

@@ -108,9 +108,18 @@ describe('paintMinimap', () => {
     expect(new Set(colours).size).toBe(4);
   });
 
+  it('tells the sea from fresh water', () => {
+    const m = map();
+    for (const x of [1, 2]) m.terrain[tile(x, 1)] = Terrain.water;
+    m.sea[tile(2, 1)] = 1;
+    const pixels = paint({map: m});
+    expect(at(pixels, 1, 1)).not.toEqual(at(pixels, 2, 1));
+  });
+
   it('tells nothing at all about ground never seen', () => {
     const other = map();
     other.terrain.fill(Terrain.water);
+    other.sea.fill(1);
     other.node.fill(Node.rock);
     other.pathLevel.fill(PathLevel.road);
     const dark = paint({

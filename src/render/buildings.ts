@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import type {BuildingSnap} from '../protocol/messages.ts';
+import {SEAT_COLOURS} from '../shared/seatColours.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {
   addGoods,
@@ -26,7 +27,7 @@ import {cornerHeight, heightAt} from './heights.ts';
 import {Instances} from './instances.ts';
 import {markerFor} from './markerChoice.ts';
 import type {Markers} from './markers.ts';
-import {FULL_FRAME, SEAT_COLOURS, WALL} from './palette.ts';
+import {FULL_FRAME, WALL} from './palette.ts';
 import {doorAxes, INPUT_PILE, layPile, OUTPUT_PILE} from './piles.ts';
 import type {PileItem, PileShape} from './piles.ts';
 

@@ -38,11 +38,6 @@ export const WATER = 0x2c6a70;
 export const SEA = 0x173a55;
 export const SEA_BED = 0x0f2436;
 
-/** By seat. */
-export const SEAT_COLOURS: readonly number[] = [
-  0x3567c9, 0xc8452f, 0x8a52b8, 0xd79a2b,
-];
-
 export const WALL = 0xcdb992;
 export const GHOST_OK = 0x7ee07e;
 export const GHOST_BAD = 0xe05a4e;
