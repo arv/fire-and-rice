@@ -34,6 +34,14 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
 - Do not push, open pull requests or touch hosting without Erik's say-so.
 - All tuning numbers live in data under `src/sim/defs/`.
 - No colour emoji as icons: draw monochrome SVGs.
+- **Synty art never goes into this repository.** No file from the pack,
+  whether original, converted, packed or derived from it (a conversion
+  manifest included), in any branch or its history: the repo is public. Keep
+  the art outside the repo folder. The map editor may place the models but
+  never export them. See [asset-licence.md](asset-licence.md).
+- Erik chose to let AI sessions view the art (2026-11-30). The choice he was
+  offered asked him to turn off training on his chats first; that has not been
+  confirmed.
 - Models: a task runs on the cheapest model that suits it. Its subtasks may
   use Opus or Fable for hard design or review work.
 - Done means: `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and
@@ -58,17 +66,17 @@ queues, control groups, hold and focus orders, fog, map editor.
 
 ## Technical risks to settle early
 
-| Risk | Fact today | Settled by |
+| Risk | Fact at the start | Settled by |
 |---|---|---|
-| 300–500 animated walkers | Never measured | T1 |
+| 300–500 animated walkers | Never measured | T1, done: instanced walkers with baked bone textures held 60 fps with stand-ins ([crowd.md](crowd.md)) |
 | Network size | About 23 bytes a unit at 20 Hz: roughly 230 KB/s per player with 500 units in view | 1D |
-| Unit cap | `MAX_UNITS` is 1024: enough for 500, not for four large towns | T0 |
-| Id overflow | `buildingAt` is an `Int16Array` and ids are shared with units | T0 |
+| Unit cap | `MAX_UNITS` is 1024: enough for 500, not for four large towns | T0, done: 4,096 |
+| Id overflow | `buildingAt` is an `Int16Array` and ids are shared with units | T0, done: 32-bit |
 | Travel time | Today's matcher uses straight-line (Manhattan) distance and scans every building | 1B |
 | Map size | Playable size is capped at 128 tiles | 1A |
 | Autumn burst | Meant to jam carriers without making the game unplayable | 1B, 2A |
-| Asset licence | Whether Fab's Standard License allows use outside Unreal is unconfirmed | T2 |
-| Conversion script | `fbx_to_glb.py` is described but was not found on Erik's Mac | 5 |
+| Asset licence | Whether Fab's Standard License allows use outside Unreal is unconfirmed | T2, done: use is allowed; serving models to browsers is unclear |
+| Conversion script | `fbx_to_glb.py` is described but was not found on Erik's Mac | The art work; Erik says the export is done and is finding the files |
 
 ## Design conflicts to resolve in tuning
 
@@ -82,7 +90,8 @@ the playtest where each first matters.
    garrison soldiers (at most 8), tier II foresters and a fort (which is tier
    II). Because tier I stays tight, treat it as an early tier II target.
 3. **Population.** That economy has about 45 people against a cap of 40
-   (30 + 10 for its fort). Do soldiers count against the cap?
+   (30 + 10 for its fort). Do soldiers count against the cap? T0 counts them
+   for now.
 4. **Prestige.** A rough estimate: three tea plantations from minute 35, every
    cup spent on samurai, and three castles give about 650–900 by minute 75,
    under the 1,000 needed. That also takes some 18 rank-4 samurai, eating 9
@@ -99,7 +108,7 @@ the playtest where each first matters.
 `T` tasks start at once. Wave numbers follow the hand-off's milestones.
 A wave starts when the one before it is merged and, where marked, played.
 
-### Now
+### First tasks (done and merged 2026-11-30)
 
 Models: T0 and T1 run on Sonnet (T0 with an Opus subtask to design or review
 the contracts). T2 runs on Sonnet at low effort.
@@ -134,7 +143,7 @@ the contracts). T2 runs on Sonnet at low effort.
 |---|---|
 | 1A Map | Terrain types, resource nodes, generator, map file, editor brushes |
 | 1B Carriers | Travel-time fields, roads, demand and reservations, stores, priorities, construction, staffing, woodcutter and charcoal kiln, jams, invariants and fuzz |
-| 1C World view | Placeholder shapes, fog, goods on carriers and beside doors, camera, picking, idle markers, debug overlay; uses T1 |
+| 1C World view | Placeholder shapes, fog, goods on carriers and beside doors, camera, picking, idle markers, debug overlay; uses T1. People and goods must stay readable zoomed out: at true scale they are under 10 pixels ([crowd.md](crowd.md)) |
 | 1D Shell | Snapshot v2, unit rows, wire size, top bar, build menu, building panel, control groups, solo save and load |
 
 #### Who owns what
