@@ -37,6 +37,9 @@ export interface MatchViewInit {
   viewer: Owner;
   /** Multiplayer or a loaded save: the ground this seat has already seen. */
   explored?: Uint8Array;
+  /** The map editor's: the wheel may zoom out until the whole play square is
+   * in view. A match leaves this out and keeps the game's zoom limit. */
+  wholeMapZoom?: boolean;
 }
 
 /** What changed in `world` with the structural frame just applied. */
