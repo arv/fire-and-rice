@@ -23,6 +23,17 @@ export type BoneName =
 /** Where each limb points, from its joint to the next one down. */
 export type Pose = Partial<Record<BoneName, Vec3>>;
 
+/**
+ * What a hand does.
+ * - `fist` closes round a handle that stands or slopes, the thumb on top.
+ * - `bar` closes with the wrist as the pose has it, palm down: over a level
+ *   bar, or where the pose was made to fit what it holds.
+ * - `clasp` bends against the side of a load, thumb on top.
+ * - `under` bends under a load, palm up.
+ * - `open` stays flat, as the pack has it.
+ */
+export type Grip = 'fist' | 'bar' | 'clasp' | 'under' | 'open';
+
 export interface Item {
   /** A piece of the pack, a code-built block with its size, or a fish of
    * this length held by the tail. */
@@ -46,6 +57,9 @@ export interface UnitRecipe {
   body: string;
   pose: Pose;
   items: readonly Item[];
+  /** A hand with something on it makes a fist, and an empty one stays open,
+   * unless this says otherwise. */
+  hands?: Partial<Record<'hand_l' | 'hand_r', Grip>>;
   /** A small owner's banner on the back, for soldiers. */
   banner?: boolean;
   /** Rides a horse. */

@@ -3,7 +3,14 @@
  * parented to bones, so they will follow once there are clips to play.
  */
 import * as THREE from 'three';
-import type {BoneName, Item, Pose, UnitRecipe} from '../recipes/unitTypes.ts';
+import type {Vec3} from '../recipes/types.ts';
+import type {
+  BoneName,
+  Grip,
+  Item,
+  Pose,
+  UnitRecipe,
+} from '../recipes/unitTypes.ts';
 import type {Moment} from './animals.ts';
 import {STANDING} from './animals.ts';
 import type {ArtLibrary} from './artLibrary.ts';
@@ -37,6 +44,14 @@ function bone(root: THREE.Object3D, name: string): THREE.Object3D {
   return found;
 }
 
+/** Turns one joint, and all below it, by a turn in the scene's space. */
+function turn(joint: THREE.Object3D, swing: THREE.Quaternion): void {
+  const world = joint.getWorldQuaternion(new THREE.Quaternion());
+  const parent = joint.parent!.getWorldQuaternion(new THREE.Quaternion());
+  joint.quaternion.copy(parent.invert().multiply(swing).multiply(world));
+  joint.updateWorldMatrix(false, true);
+}
+
 /** Turns one joint until its limb points the way the pose says. */
 function aim(
   joint: THREE.Object3D,
@@ -45,11 +60,7 @@ function aim(
 ): void {
   const from = joint.getWorldPosition(new THREE.Vector3());
   const now = next.getWorldPosition(new THREE.Vector3()).sub(from).normalize();
-  const swing = new THREE.Quaternion().setFromUnitVectors(now, direction);
-  const world = joint.getWorldQuaternion(new THREE.Quaternion());
-  const parent = joint.parent!.getWorldQuaternion(new THREE.Quaternion());
-  joint.quaternion.copy(parent.invert().multiply(swing).multiply(world));
-  joint.updateWorldMatrix(false, true);
+  turn(joint, new THREE.Quaternion().setFromUnitVectors(now, direction));
 }
 
 export function applyPose(root: THREE.Object3D, pose: Pose): void {
@@ -65,11 +76,199 @@ export function applyPose(root: THREE.Object3D, pose: Pose): void {
   }
 }
 
-async function give(
+interface Closing {
+  /** Degrees each finger joint bends, from the knuckle out. */
+  fingers: readonly [number, number, number];
+  /**
+   * Where the thumb's first two bones point, as [along the fingers, out of
+   * the palm, towards the thumb's side].
+   */
+  thumb: readonly [Vec3, Vec3];
+}
+
+/** Round a handle about 5 cm thick, the thumb over the fingertips. */
+const CLOSED: Closing = {
+  fingers: [50, 75, 60],
+  thumb: [
+    [0.55, 0.65, 0.5],
+    [0.85, 0.45, -0.25],
+  ],
+};
+
+const CUPPED: Closing = {
+  fingers: [15, 25, 20],
+  thumb: [
+    [0.75, 0.4, 0.55],
+    [0.9, 0.4, 0.15],
+  ],
+};
+
+type Side = 'l' | 'r';
+
+const GRIPS: Record<
+  Exclude<Grip, 'open'>,
+  {shape: Closing; turn?: 'thumbUp' | 'palmUp'}
+> = {
+  fist: {shape: CLOSED, turn: 'thumbUp'},
+  bar: {shape: CLOSED},
+  clasp: {shape: CUPPED, turn: 'thumbUp'},
+  under: {shape: CUPPED, turn: 'palmUp'},
+};
+
+function gripOf(recipe: UnitRecipe, side: Side): Grip {
+  const hand = `hand_${side}` as const;
+  const holds = recipe.items.some(item => item.on === hand);
+  return recipe.hands?.[hand] ?? (holds ? 'fist' : 'open');
+}
+
+function jointAt(
+  body: THREE.Object3D,
+  side: Side,
+  name: string,
+): THREE.Vector3 {
+  return bone(body, `${name}_${side}`).getWorldPosition(new THREE.Vector3());
+}
+
+/** Which way a hand's fingers, thumb side and palm face. */
+function handAxes(
+  body: THREE.Object3D,
+  side: Side,
+): {along: THREE.Vector3; across: THREE.Vector3; out: THREE.Vector3} {
+  const where = (name: string) => jointAt(body, side, name);
+  const along = where('middle_01').sub(where('hand')).normalize();
+  // The line of the knuckles, towards the thumb's side.
+  const across = where('index_01').sub(where('middle_01'));
+  across.addScaledVector(along, -across.dot(along)).normalize();
+  // Out of the palm: the two hands mirror each other.
+  const out = new THREE.Vector3()
+    .crossVectors(along, across)
+    .multiplyScalar(side === 'l' ? 1 : -1);
+  return {along, across, out};
+}
+
+/**
+ * Bends one hand's fingers. The pack's hand has an index finger, a second
+ * one that carries the other three, and a thumb.
+ */
+function bendFingers(
+  body: THREE.Object3D,
+  side: Side,
+  {fingers, thumb}: Closing,
+): void {
+  body.updateWorldMatrix(true, true);
+  const {along, across, out} = handAxes(body, side);
+  // The turn about this line takes the fingers towards the palm.
+  const hinge = new THREE.Vector3().crossVectors(along, out).normalize();
+  for (const finger of ['index', 'middle']) {
+    for (const [i, degrees] of fingers.entries()) {
+      turn(
+        bone(body, `${finger}_0${i + 1}_${side}`),
+        new THREE.Quaternion().setFromAxisAngle(hinge, degrees * RADIANS),
+      );
+    }
+  }
+  for (const [i, [f, o, a]] of thumb.entries()) {
+    const direction = new THREE.Vector3()
+      .addScaledVector(along, f)
+      .addScaledVector(out, o)
+      .addScaledVector(across, a)
+      .normalize();
+    aim(
+      bone(body, `thumb_0${i + 1}_${side}`),
+      bone(body, `thumb_0${i + 2}_${side}`),
+      direction,
+    );
+  }
+}
+
+/** The middle of what a hand holds: inside the curl, or against the palm. */
+function holdPoint(
+  body: THREE.Object3D,
+  side: Side,
+  shape: Closing,
+): THREE.Vector3 {
+  const knuckle = jointAt(body, side, 'middle_01');
+  if (shape === CUPPED) {
+    return jointAt(body, side, 'hand')
+      .lerp(knuckle, 0.8)
+      .addScaledVector(handAxes(body, side).out, 0.03);
+  }
+  // The middle of the circle through the curled finger's three joints.
+  const a = jointAt(body, side, 'middle_02').sub(knuckle);
+  const b = jointAt(body, side, 'middle_03').sub(knuckle);
+  const normal = new THREE.Vector3().crossVectors(a, b);
+  const centre = new THREE.Vector3()
+    .crossVectors(normal, a)
+    .multiplyScalar(b.lengthSq())
+    .addScaledVector(new THREE.Vector3().crossVectors(b, normal), a.lengthSq())
+    .multiplyScalar(1 / (2 * normal.lengthSq()))
+    .add(knuckle);
+  // And over towards the index finger, to the middle of the fist.
+  return centre.add(
+    jointAt(body, side, 'index_01').sub(knuckle).multiplyScalar(0.3),
+  );
+}
+
+/**
+ * Rolls the forearm until the thumb or the palm is on top, then swings it
+ * from the elbow so that the hand holds the same spot as before. Things are
+ * placed before this, so they stay exactly where their recipe puts them.
+ */
+function turnWrist(
+  body: THREE.Object3D,
+  side: Side,
+  shape: Closing,
+  way: 'thumbUp' | 'palmUp',
+): void {
+  body.updateWorldMatrix(true, true);
+  const forearm = bone(body, `lowerarm_${side}`);
+  const elbow = jointAt(body, side, 'lowerarm');
+  const held = holdPoint(body, side, shape);
+  const axis = jointAt(body, side, 'hand').sub(elbow).normalize();
+  const flat = (v: THREE.Vector3): THREE.Vector3 =>
+    v.addScaledVector(axis, -v.dot(axis)).normalize();
+  const axes = handAxes(body, side);
+  const from = flat(way === 'thumbUp' ? axes.across : axes.out);
+  const to = flat(new THREE.Vector3(0, 1, 0));
+  const angle = Math.atan2(
+    axis.dot(new THREE.Vector3().crossVectors(from, to)),
+    from.dot(to),
+  );
+  // Shared between elbow and wrist, so that neither is wrung.
+  const half = new THREE.Quaternion().setFromAxisAngle(axis, angle / 2);
+  turn(forearm, half);
+  turn(bone(body, `hand_${side}`), half);
+  const now = holdPoint(body, side, shape).sub(elbow).normalize();
+  turn(
+    forearm,
+    new THREE.Quaternion().setFromUnitVectors(now, held.sub(elbow).normalize()),
+  );
+}
+
+/** Closes each hand as far as what it holds calls for. */
+function closeHands(body: THREE.Object3D, recipe: UnitRecipe): void {
+  for (const side of ['l', 'r'] as const) {
+    const grip = gripOf(recipe, side);
+    if (grip !== 'open') bendFingers(body, side, GRIPS[grip].shape);
+  }
+}
+
+/** Turns each wrist the way its grip wants, round what is already placed. */
+function turnWrists(body: THREE.Object3D, recipe: UnitRecipe): void {
+  for (const side of ['l', 'r'] as const) {
+    const grip = gripOf(recipe, side);
+    if (grip === 'open') continue;
+    const {shape, turn: way} = GRIPS[grip];
+    if (way) turnWrist(body, side, shape, way);
+  }
+}
+
+/** Places a thing, and returns what hands it to its bone. */
+async function place(
   library: ArtLibrary,
   body: THREE.Object3D,
   item: Item,
-): Promise<void> {
+): Promise<() => void> {
   const object = item.piece
     ? await library.piece(item.piece)
     : item.fish
@@ -95,7 +294,7 @@ async function give(
   holder.scale.setScalar(item.scale ?? 1);
   body.add(holder);
   holder.updateWorldMatrix(false, true);
-  joint.attach(holder);
+  return () => joint.attach(holder);
 }
 
 /**
@@ -147,8 +346,15 @@ export async function buildUnit(
 ): Promise<THREE.Group> {
   const body = await library.piece(recipe.body);
   applyPose(body, recipe.pose);
+  closeHands(body, recipe);
   // One at a time: each item is placed against the posed, unmoved body.
-  for (const item of recipe.items) await give(library, body, item);
+  const handOver: (() => void)[] = [];
+  for (const item of recipe.items) {
+    handOver.push(await place(library, body, item));
+  }
+  turnWrists(body, recipe);
+  body.updateWorldMatrix(true, true);
+  for (const give of handOver) give();
   if (recipe.banner) {
     const banner = buildFlag({flag: true, at: [0, 0, 0], height: 1.25}, team);
     const joint = bone(body, 'spine_03');

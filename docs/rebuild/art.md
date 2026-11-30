@@ -195,7 +195,12 @@ Things the export lost, and what `artLibrary.ts` does about them:
 ## Animations
 
 The characters have none. Poses are static: `applyPose` turns each limb to
-point where the recipe says. Hands stay open, since fingers are not posed.
+point where the recipe says. A hand with something on it then closes into a
+`fist`, its thumb on top. The wrist turns after everything is placed, and the
+forearm swings so the hand holds the same spot, so no recipe's offsets move.
+A recipe's `hands` can ask instead for `bar` (closed, wrist as posed: the
+carrier's yoke, poses made to fit), `clasp` or `under` (cupped beside or below
+a load) or `open`, also for a hand on something that hangs from another bone.
 
 The export includes seven Epic mannequin clips. **Do not use them:** Epic's
 own sample content is normally licensed for Unreal only (not checked against
@@ -366,8 +371,9 @@ stripped) and the deploy should fetch it from private storage. See
 - Any browser but the desktop app's built-in one.
 - Hats were reseated by each hat's shape and checked from a few angles at
   head height, not from every side.
-- Poses and hand grips beyond how they look from a few angles. Hands do not
-  close round tools, and some tools may pass through a hand or leg.
+- Poses and hand grips beyond how they look from a few angles. There are only
+  two shapes of closed hand, so a thick or thin handle may not sit snugly, and
+  some tools may pass through a hand or leg.
 - Footprints: nothing checks that a recipe stays inside its square. Roof
   eaves and a few props reach the edge or just past it.
 - Winter, damage, construction stages, harvest states and upgrades have no
