@@ -286,7 +286,8 @@ function sendCommands(commands: SimCommand[]): void {
   // Start moving before the server has heard the order — the dead window
   // between click and answer is the whole of what a player feels as lag.
   for (const cmd of commands) {
-    if (cmd.kind === CommandKind.moveUnits) {
+    // A queued move starts after the one being walked: nothing to predict.
+    if (cmd.kind === CommandKind.moveUnits && !cmd.queue) {
       lastUnitsIndex ??= new Map(lastUnitRows.map(u => [u.id, u]));
       predictor?.order(cmd.unitIds, cmd.x, cmd.y, lastUnitsIndex);
     }

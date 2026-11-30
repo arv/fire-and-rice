@@ -296,6 +296,7 @@ export class Controls {
             unitIds: [...selectedUnits()],
             x: at.tileX,
             y: at.tileY,
+            queue: e.shiftKey,
           },
         ]);
       }

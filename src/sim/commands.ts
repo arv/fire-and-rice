@@ -43,11 +43,23 @@ const good = oneOf(GOOD_IDS);
 const building = oneOf(BUILDING_TYPE_IDS);
 
 const PAYLOADS = {
-  [K.moveUnits]: record({unitIds, x: coord, y: coord}),
-  [K.attackMove]: record({unitIds, x: coord, y: coord}),
+  /** Walk there past everything. `queue` (Shift) waits behind the route
+   * already being walked instead of replacing it. */
+  [K.moveUnits]: record({unitIds, x: coord, y: coord, queue: bool()}),
+  /** Walk there and fight what is met. `half` walks the first half of the
+   * way past everything, so that a squad can get clear of a fight. */
+  [K.attackMove]: record({
+    unitIds,
+    x: coord,
+    y: coord,
+    queue: bool(),
+    half: bool(),
+  }),
   /** Attack a unit or a building. */
   [K.attackTarget]: record({unitIds, targetId: id}),
-  [K.patrol]: record({unitIds, x: coord, y: coord}),
+  /** Walk there and back until told otherwise. `queue` adds a spot to a
+   * patrol already walked. */
+  [K.patrol]: record({unitIds, x: coord, y: coord, queue: bool()}),
   [K.holdPosition]: record({unitIds}),
   [K.stopUnits]: record({unitIds}),
   /** Spear wall toggles; a volley is aimed at (x, y). */

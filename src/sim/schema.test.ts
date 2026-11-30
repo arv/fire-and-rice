@@ -127,6 +127,7 @@ function busyWorld(): World {
         unitIds: walkers,
         x: start.x - 12,
         y: start.y + 9,
+        queue: false,
       },
     },
     {

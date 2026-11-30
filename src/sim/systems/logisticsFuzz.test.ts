@@ -126,7 +126,7 @@ function mischief(
     // Order a few people about, whatever they were doing.
     const [x, y] = near();
     const unitIds = [0, 1, 2].map(() => rng.pick(people).id);
-    return [{kind: K.moveUnits, unitIds, x, y}];
+    return [{kind: K.moveUnits, unitIds, x, y, queue: false}];
   } else if (roll < 0.86) {
     // A stretch of water appears or drains away.
     const [x, y] = near();

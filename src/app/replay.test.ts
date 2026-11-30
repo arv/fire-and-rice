@@ -214,9 +214,19 @@ function playerScript(tick: number): SimCommand[] {
     ];
   }
   if (tick === 120)
-    return [{kind: CommandKind.moveUnits, unitIds: [7, 8], x: 50, y: 50}];
+    return [
+      {
+        kind: CommandKind.moveUnits,
+        unitIds: [7, 8],
+        x: 50,
+        y: 50,
+        queue: false,
+      },
+    ];
   if (tick === 121)
-    return [{kind: CommandKind.moveUnits, unitIds: [7], x: 60, y: 42}];
+    return [
+      {kind: CommandKind.moveUnits, unitIds: [7], x: 60, y: 42, queue: false},
+    ];
   return [];
 }
 

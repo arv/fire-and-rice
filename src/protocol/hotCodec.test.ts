@@ -164,6 +164,7 @@ function crowd(people: number, walking: number): {bytesPerSecond: number} {
             unitIds: [u.id],
             x: to % size,
             y: Math.floor(to / size),
+            queue: false,
           },
         };
       });
