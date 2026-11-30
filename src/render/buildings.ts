@@ -18,15 +18,22 @@ import {
 import {doorTile, footprintOf, forEachFootprintTile} from '../sim/footprint.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
+import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
-import {buildingModel, siteModel, type Model} from './buildingModels.ts';
+import {
+  buildingModel,
+  siteModel,
+  type Model,
+  type PaddyLook,
+} from './buildingModels.ts';
 import {fogged, type Fog} from './fog.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {cornerHeight, heightAt} from './heights.ts';
 import {Instances} from './instances.ts';
 import {markerFor} from './markerChoice.ts';
 import type {Markers} from './markers.ts';
+import {fieldCalendar, paddyLook} from './paddyLook.ts';
 import {FULL_FRAME, WALL} from './palette.ts';
 import {doorAxes, INPUT_PILE, layPile, OUTPUT_PILE} from './piles.ts';
 import type {PileItem, PileShape} from './piles.ts';
@@ -135,6 +142,8 @@ export class Buildings {
   #viewer: Owner;
   #material: THREE.Material;
   #shown = new Map<EntityId, Shown>();
+  /** The sim's tick as last told: the time of year, for the fields. */
+  #tick = 0;
   #frames: Instances;
   #smoke: Instances;
   #matrix = new THREE.Matrix4();
@@ -172,6 +181,14 @@ export class Buildings {
     this.group.add(this.#frames.object, this.#smoke.object);
   }
 
+  /** Note the time. True if the fields are due a new look, for which
+   * `update` must be called. */
+  setTime(tick: number): boolean {
+    const due = fieldCalendar(tick) !== fieldCalendar(this.#tick);
+    this.#tick = tick;
+    return due;
+  }
+
   update(buildings: ReadonlyMap<EntityId, BuildingSnap>): void {
     for (const [id, entry] of this.#shown) {
       if (buildings.has(id)) continue;
@@ -181,6 +198,10 @@ export class Buildings {
     for (const [id, b] of buildings) {
       const floor = floorOf(this.#map, b);
       const site = b.state === BuildingState.site;
+      const paddy =
+        !site && b.type === BuildingTypeId.ricePaddy
+          ? paddyLook(b, this.#tick)
+          : undefined;
       // Only what the model is made from; remade when any of it changes.
       const key = [
         b.type,
@@ -191,11 +212,12 @@ export class Buildings {
         b.x,
         b.y,
         floor.toFixed(2),
+        paddy ? Object.values(paddy).join() : '',
       ].join();
       let entry = this.#shown.get(id);
       if (entry?.key !== key) {
         if (entry) this.#remove(entry);
-        entry = this.#make(b, key, floor);
+        entry = this.#make(b, key, floor, paddy);
         this.#shown.set(id, entry);
       }
       entry.snap = b;
@@ -354,12 +376,17 @@ export class Buildings {
     }
   }
 
-  #make(b: BuildingSnap, key: string, floor: number): Shown {
+  #make(
+    b: BuildingSnap,
+    key: string,
+    floor: number,
+    paddy: PaddyLook | undefined,
+  ): Shown {
     const colour = SEAT_COLOURS[b.owner] ?? WALL;
     const model =
       b.state === BuildingState.site
         ? siteModel(b.type, colour, b.build01)
-        : buildingModel(b.type, colour);
+        : buildingModel(b.type, colour, paddy);
     const mesh = new THREE.Mesh(model.geometry, this.#material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;

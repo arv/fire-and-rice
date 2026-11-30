@@ -133,14 +133,26 @@ export function isCarrier(u: Unit): boolean {
   );
 }
 
-/** A carrier with nothing to do and under nobody's orders. */
-export function isFree(world: World, u: Unit): boolean {
+/** Whoever takes hauling jobs: a settler carrier or a pack horse. */
+export function isHauler(u: Unit): boolean {
+  return isCarrier(u) || (u.kind === UnitTypeId.packHorse && !isDead(u));
+}
+
+function atLeisure(world: World, u: Unit): boolean {
   return (
-    isCarrier(u) &&
-    !u.inside &&
-    u.order === Order.none &&
-    !getSlice(world, jobsSlice).has(u.id)
+    !u.inside && u.order === Order.none && !getSlice(world, jobsSlice).has(u.id)
   );
+}
+
+/** A carrier with nothing to do and under nobody's orders: a person, who
+ * can be made something else of. */
+export function isFree(world: World, u: Unit): boolean {
+  return isCarrier(u) && atLeisure(world, u);
+}
+
+/** A free carrier or pack horse. */
+export function isFreeHauler(world: World, u: Unit): boolean {
+  return isHauler(u) && atLeisure(world, u);
 }
 
 export function carriersOf(world: World, owner: Owner): number {

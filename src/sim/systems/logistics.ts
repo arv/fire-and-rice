@@ -34,7 +34,7 @@ import {
 } from '../world.ts';
 import {
   ENLIST,
-  isFree,
+  isFreeHauler,
   isStore,
   jobsSlice,
   stillToLoad,
@@ -89,7 +89,7 @@ function stillGood(world: World, unit: Unit | undefined, job: Job): boolean {
   }
   if (stillToLoad(job)) {
     const from = findBuilding(world, job.from);
-    if (!from || goodCount(supplyPile(from), job.good as never) < 1) {
+    if (!from || goodCount(supplyPile(from), job.good as never) < job.count) {
       return false;
     }
   }
@@ -235,7 +235,7 @@ function gatherIdle(world: World): void {
   const stores = world.players.map(p => storesOf(world, p.id));
   const spotsOf = new Map<number, number[]>();
   for (const unit of world.units.values()) {
-    if (!isFree(world, unit) || unit.carryGood !== NO_GOOD) continue;
+    if (!isFreeHauler(world, unit) || unit.carryGood !== NO_GOOD) continue;
     seen.add(unit.id);
     const idle = since.get(unit.id);
     if (idle === undefined) {

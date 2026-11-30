@@ -4,12 +4,13 @@
  * orders as the map does: the right button, or any click while an order is
  * armed.
  */
-import {onCleanup, onMount, type JSX} from 'solid-js';
+import {onCleanup, onMount, Show, type JSX} from 'solid-js';
 import type {SabReader} from '../protocol/sabLayout';
 import type {MatchView, ViewWorld} from '../render/viewApi';
 import type {Owner} from '../sim/ids/types';
 import {playMin} from '../sim/map';
 import {minimapSide, paintMinimap, tileAt} from './minimapPaint';
+import {weather} from './store';
 
 /** The match screen's live handles; the minimap reads them on its own
  * clock. */
@@ -123,6 +124,16 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
       />
       <svg viewBox={`0 0 ${map().play} ${map().play}`} aria-hidden="true">
         <polygon ref={outline} />
+        <Show when={weather().typhoon}>
+          {storm => (
+            <circle
+              class="storm"
+              cx={storm().x + 0.5 - origin()}
+              cy={storm().y + 0.5 - origin()}
+              r={storm().radius}
+            />
+          )}
+        </Show>
       </svg>
     </div>
   );

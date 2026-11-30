@@ -120,6 +120,10 @@ const GLYPHS = {
     'M12 9a3 3 0 1 0 .1 0z',
     'M15 12c0-8-7-11-12-8 5-1 7 1 7 5M9 12c0 8 7 11 12 8-5 1-7-1-7-5',
   ],
+  rain: [
+    'M7 14a4.5 4.5 0 0 1 .5-9 6 6 0 0 1 11 2 3.5 3.5 0 0 1-.5 7z',
+    'M8 17l-1.5 4M13 17l-1.5 4M18 17l-1.5 4',
+  ],
   soldier: ['M4 20L18 6', 'f:M21 3l-1.5 6.5-5-5z', 'M6 14l4 4'],
   stop: ['f:M6 6h12v12H6z'],
   // An arrow on its way, a loop walked round, and a shield planted.

@@ -1,0 +1,41 @@
+/** Which way a paddy's field looks, from its crop and the time of year. */
+import type {BuildingSnap} from '../protocol/messages.ts';
+import {
+  PADDY_LOADS,
+  seasonAt,
+  SEASON_TICKS,
+  seasonProgress,
+} from '../sim/defs/seasons.ts';
+import * as Crop from '../sim/ids/cropStageEnum.ts';
+import * as Season from '../sim/ids/seasonIdEnum.ts';
+import type {PaddyLook} from './buildingModels.ts';
+
+/** The green rice is redrawn taller this many times over the summer. */
+const GROWTH_STEPS = 4;
+
+/** A number that changes whenever fields are due a new look though their
+ * buildings have not changed: with the season, and as the summer goes on. */
+export function fieldCalendar(tick: number): number {
+  return Math.floor(tick / (SEASON_TICKS / GROWTH_STEPS));
+}
+
+export function paddyLook(
+  b: Pick<BuildingSnap, 'crop' | 'cropLoads'>,
+  tick: number,
+): PaddyLook {
+  const season = seasonAt(tick);
+  const standing = b.cropLoads / PADDY_LOADS;
+  if (season === Season.winter) {
+    return {field: 'frozen', grown: 0, standing: 1};
+  }
+  if (b.crop === Crop.ripe) return {field: 'ripe', grown: 1, standing};
+  if (b.crop === Crop.growing) {
+    if (season === Season.spring) {
+      return {field: 'seedlings', grown: 0, standing};
+    }
+    const step = Math.floor(seasonProgress(tick) * GROWTH_STEPS) + 1;
+    return {field: 'green', grown: step / GROWTH_STEPS, standing};
+  }
+  const field = season === Season.autumn ? 'stubble' : 'water';
+  return {field, grown: 0, standing: 1};
+}

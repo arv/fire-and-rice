@@ -14,6 +14,9 @@ import type {
 import type {FrameReading} from '../render/frameMeter';
 import type {PlacementProblem} from '../sim/footprint';
 import type {BuildingTypeId, EntityId, UnitTypeId} from '../sim/ids/types';
+import type {Weather} from '../sim/systems/weather';
+
+const CALM: Weather = {rain: false, typhoon: null};
 
 export const [simTick, setSimTick] = createSignal(0);
 export const [speed, setSpeed] = createSignal(1);
@@ -60,8 +63,8 @@ export interface GroupChip {
 }
 export const [groupChips, setGroupChips] = createSignal<GroupChip[]>([]);
 
-/** The tick a typhoon announced to us arrives, or null. */
-export const [typhoonAt, setTyphoonAt] = createSignal<number | null>(null);
+/** Rain and the typhoon announced or raging. */
+export const [weather, setWeather] = createSignal<Weather>(CALM);
 /** One line of news from the shell ("Saved"), or ''. */
 export const [notice, setNotice] = createSignal('');
 export const [netStatus, setNetStatus] = createSignal<NetStatus | null>(null);
@@ -88,7 +91,7 @@ export function resetMatchState(): void {
   setOwnedTypes(new Set<BuildingTypeId>());
   setUnitSummary([]);
   setGroupChips([]);
-  setTyphoonAt(null);
+  setWeather(CALM);
   setNotice('');
   setNetStatus(null);
   setDebugLines([]);
