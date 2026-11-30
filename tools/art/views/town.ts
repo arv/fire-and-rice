@@ -12,6 +12,7 @@ import {BUILDING_RECIPES} from '../recipes/buildings.ts';
 import {METRES_PER_TILE} from '../recipes/types.ts';
 import {SOLDIER_RECIPES, WORKER_RECIPES} from '../recipes/units.ts';
 import {footprint, placed, TEAM_BLUE} from './buildings.ts';
+import {buildPackHorse, mooredBoat} from './fleet.ts';
 
 /** Building key and the middle of its footprint, in tiles. */
 const TOWN: readonly [string, number, number][] = [
@@ -30,6 +31,31 @@ const TOWN: readonly [string, number, number][] = [
   ['watchtower', 11.5, -1.5],
   ['fort', 6, 7.5],
   ['watchtower', -13, 1.5],
+  // Tier II.
+  ['forester', -13.2, -8],
+  ['ironSandPit', 14, -9.5],
+  ['tatara', 4.5, -9],
+  ['smithy', 3, -4.2],
+  ['granary', -4, -9.2],
+  ['sakeBrewery', -3.8, -0.6],
+  ['stable', -12.8, 6],
+  ['scribeHouse', -4.8, 1.6],
+  ['temple', -0.8, -9.6],
+  ['castle', 8.4, -3.6],
+  // Tier III.
+  ['swordsmith', 5.6, -5.6],
+  ['powderMill', 15, -2],
+  ['harbour', 11.5, 10.2],
+  ['teaPlantation', -8.4, -0.6],
+  ['teaHouse', -6, -1.4],
+  ['castleTown', 12.2, -5.4],
+];
+
+/** Pack horses on the paths: [x, z, turn]. */
+const HORSES: readonly [number, number, number][] = [
+  [-2.6, -3.4, -2.4],
+  [2.9, 3.1, 0.9],
+  [-6.6, 2.1, -1.2],
 ];
 
 /** The same scatter every time. */
@@ -96,6 +122,18 @@ export async function showTown(
       );
     }
   }
+  for (const [x, z, turn] of HORSES) {
+    const horse = await buildPackHorse(library);
+    horse.scale.setScalar(people / METRES_PER_TILE);
+    horse.position.set(x, 0, z);
+    horse.rotation.y = turn;
+    stage.scene.add(horse);
+  }
+  const [, harbourX, harbourZ] = TOWN.find(([key]) => key === 'harbour')!;
+  const {boat} = await mooredBoat(library, TEAM_BLUE);
+  boat.position.x += harbourX;
+  boat.position.z += harbourZ;
+  stage.scene.add(boat);
   stage.ground(70);
   stage.frame({
     target: new THREE.Vector3(
