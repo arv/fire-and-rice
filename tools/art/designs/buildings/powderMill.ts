@@ -7,7 +7,7 @@
  * comes out (a tray of fresh powder and kegs), with a fire bucket.
  */
 import {block, house, piece} from '../../recipes/kit.ts';
-import type {BuildingRecipe, Part, RoofPart} from '../../recipes/types.ts';
+import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
 /**
  * A length of the blast wall, from its west or north end. The pack's piece is
@@ -19,20 +19,6 @@ function wall(x: number, z: number, length: number, turn = 0): Part {
     0.52,
     0.36,
   ]);
-}
-
-/**
- * The powder house roof, in two lengths side by side. lib/roof.ts repeats the
- * whole of MI_Roof_01 every 2 m, and the right-hand 30% of that texture is
- * planks, so a roof longer than 1.4 m gets a brown stripe across its tiles.
- */
-function tiles(x: number, y: number, z: number): RoofPart[] {
-  return [-0.52, 0.52].map(side => ({
-    roof: 'tile',
-    at: [x + side, y, z],
-    size: [1.04, 1.85, 1.05],
-    gable: 'MI_Wall_Planks_01',
-  }));
 }
 
 /** Where the hammers pivot: south of the middle of the beam. */
@@ -102,7 +88,7 @@ const powderMill: BuildingRecipe = {
     wall(-1.65, -1.65, 2.55, -90),
     wall(1.65, -1.65, 2.55, -90),
     // The powder house, on stone to keep the damp out. Its own roof is
-    // swapped for the one in two lengths.
+    // swapped for a deeper tile one.
     block('box', 'stone', [-0.5, 0, -0.65], [1.8, 0.18, 1.4]),
     ...house({
       at: [-0.5, 0.18, -0.65],
@@ -114,7 +100,12 @@ const powderMill: BuildingRecipe = {
       right: ['slats'],
       rise: 1.05,
     }).filter(part => !('roof' in part)),
-    ...tiles(-0.5, 1.78, -0.65),
+    {
+      roof: 'tile',
+      at: [-0.5, 1.78, -0.65],
+      size: [2.08, 1.85, 1.05],
+      gable: 'MI_Wall_Planks_01',
+    },
     // The mill: one hammer lifted, the other just landed.
     ...stampHammer(0.5, 1.02),
     ...stampHammer(1.2, 0.66),
