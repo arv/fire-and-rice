@@ -9,6 +9,7 @@ import {SAB_BYTES, SabReader, SabWriter} from '../protocol/sabLayout';
 import {previewBuilding, unitRow} from '../protocol/snapshot';
 import type {MatchView} from '../render/viewApi';
 import type {SimCommand} from '../sim/commands';
+import {buildingDef} from '../sim/defs/buildings';
 import * as Ability from '../sim/ids/abilityIdEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as K from '../sim/ids/commandKindEnum.ts';
@@ -184,6 +185,12 @@ function harness(canOrder = true) {
 }
 
 const tile = (x: number, y: number) => ({x: O + x, y: O + y});
+/** Where an order at a building goes: the tile at its middle, whatever size
+ * the building is. */
+const middle = (x: number, y: number) => {
+  const half = Math.floor(buildingDef(BuildingTypeId.watchtower).size / 2);
+  return tile(x + half, y + half);
+};
 
 let live: Controls | undefined;
 let now = 1000;
@@ -268,7 +275,7 @@ describe('the right button', () => {
       {
         kind: K.attackMove,
         unitIds: [h.soldier],
-        ...tile(20, 20),
+        ...middle(20, 20),
         queue: false,
         half: false,
       },
@@ -566,7 +573,7 @@ describe('your own military building', () => {
     h.right(20, 20, {shiftKey: true});
     expect(h.sent).toEqual([
       {kind: K.garrison, unitIds: [h.soldier], buildingId: 900},
-      {kind: K.moveUnits, unitIds: h.both, ...tile(20, 20), queue: true},
+      {kind: K.moveUnits, unitIds: h.both, ...middle(20, 20), queue: true},
     ]);
   });
 });

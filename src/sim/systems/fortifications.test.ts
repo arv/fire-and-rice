@@ -7,6 +7,7 @@ import {
   GARRISON_POWDER_STOCK,
   SIEGE_WEAR_PER_SECOND,
 } from '../defs/combat.ts';
+import {footprintOf} from '../footprint.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as GoodId from '../ids/goodIdEnum.ts';
@@ -154,7 +155,8 @@ describe('muskets on the walls', () => {
     const {units} = manned(world, [musketeer]);
     units[0]!.ammo = 3;
     // Seven and a half tiles from the tower's wall.
-    const foe = man(world, 28, 10, samurai, 1);
+    const {side} = footprintOf(world.buildings.get(units[0]!.homeId)!);
+    const foe = man(world, 20 + side + 7, 10, samurai, 1);
     tickWorld(world, [
       {playerId: 1, cmd: {kind: K.holdPosition, unitIds: [foe.id]}},
     ]);
