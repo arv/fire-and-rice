@@ -297,6 +297,14 @@ Rules:
 - `sim/commands.ts`, `sim/events.ts`, `sim/world.ts` and other contract
   changes: their own commit, reported at once.
 
+**Progress:** all of wave 2 is merged (2026-12-01), on Erik's "merge wave 2".
+Open: what a besieged castle recruits and receives; rice carried to a granary
+never reaches the HQ, which recruits only from its own shelves; what happens
+when a stipend goes unpaid. Stone walls and fertilising can be paid for but do
+nothing, and there is no victory screen. The demolish refund goes straight to
+the HQ, rounded down per material; neither was Erik's choice. Mounted soldiers
+can still visibly overlap in crowds. The computer player does not act yet.
+
 **Gate:** Erik plays economy and a fight.
 
 ### Later
