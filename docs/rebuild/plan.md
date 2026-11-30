@@ -22,6 +22,10 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
 - **Map sizes:** 112, 128 and 144 playable tiles for 2, 3 and 4 players.
 - **Match length:** 30 to 60 minutes, replacing the design's 45 to 75.
 - **Look and feel:** Battle Realms is the inspiration.
+- **Zoom:** people and goods are drawn at true scale, and zooming out to see
+  the whole map is not expected or supported. This replaces the design's
+  "playable mostly zoomed out" (section 13). An overview of the whole map is
+  a minimap's job.
 
 ## Conventions (every task)
 
@@ -151,7 +155,7 @@ the contracts). T2 runs on Sonnet at low effort.
 |---|---|
 | 1A Map | Terrain types, resource nodes, generator, map file, editor brushes |
 | 1B Carriers | Travel-time fields, roads, demand and reservations, stores, priorities, construction, staffing, woodcutter and charcoal kiln, jams, invariants and fuzz |
-| 1C World view | Placeholder shapes, fog, goods on carriers and beside doors, camera, picking, idle markers, debug overlay; uses T1. People and goods must stay readable zoomed out: at true scale they are under 10 pixels ([crowd.md](crowd.md)) |
+| 1C World view | Placeholder shapes, fog, goods on carriers and beside doors, camera, picking, idle markers, debug overlay; uses T1. People and goods stay true scale; 1C caps the camera's zoom-out (about 45 tiles deep) |
 | 1D Shell | Snapshot v2, unit rows, wire size, top bar, build menu, building panel, control groups, solo save and load |
 
 #### Who owns what
