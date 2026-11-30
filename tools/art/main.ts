@@ -3,6 +3,8 @@
  * folder. Run it with tools/art/vite.config.ts. The links along the top set
  * the options below; all of them can be typed too.
  *
+ *   ?view=lineup     &tier=1|2|3         &show=units|harbour
+ *                    &zoom=34            &labels=0
  *   ?view=buildings  &focus=fort,market  &roof=thatch|shingle|tile
  *   ?view=units      &focus=ashigaru     &turn=35
  *                    &clip=Gallop&time=0.2 (the horse)
@@ -18,6 +20,7 @@ import {BUILDING_RECIPES} from './recipes/buildings.ts';
 import {showAnimals} from './views/animals.ts';
 import {showBuildings} from './views/buildings.ts';
 import {showCompare} from './views/compare.ts';
+import {showLineup} from './views/lineup.ts';
 import {showPieces} from './views/pieces.ts';
 import {showTown} from './views/town.ts';
 import {showUnits} from './views/units.ts';
@@ -40,12 +43,27 @@ function links(choices: readonly [label: string, search: string][]): void {
 
 function menu(view: string): void {
   links([
+    ['Lineup', 'view=lineup'],
     ['All buildings', ''],
     ['Units', 'view=units'],
     ['Animals', 'view=animals'],
     ['Town', 'view=town'],
     ['Painted style', 'view=compare'],
   ]);
+  if (view === 'lineup') {
+    links([
+      ['Buildings at 34', 'view=lineup&zoom=34'],
+      ['At 45', 'view=lineup&zoom=45'],
+      ['Tier I close', 'view=lineup&tier=1'],
+      ['Tier II close', 'view=lineup&tier=2'],
+      ['Tier III close', 'view=lineup&tier=3'],
+    ]);
+    links([
+      ['Units at 34', 'view=lineup&show=units&zoom=34'],
+      ['At 45', 'view=lineup&show=units&zoom=45'],
+      ['Harbour with boat', 'view=lineup&show=harbour'],
+    ]);
+  }
   if (view === 'compare') {
     links([
       ['Close', 'view=compare'],
@@ -80,6 +98,7 @@ function menu(view: string): void {
 async function start(): Promise<void> {
   const views: Record<string, typeof showPieces> = {
     buildings: showBuildings,
+    lineup: showLineup,
     animals: showAnimals,
     pieces: showPieces,
     town: showTown,
