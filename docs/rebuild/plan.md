@@ -7,8 +7,9 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
 ## Decisions (2026-11-30)
 
 - Only the **simulation architecture** survives from the current game.
-- Work happens on `arv/sengoku-rebuild`, cut from `japan`. `main`, `stable`
-  and `japan` are left alone.
+- Work happens on `arv/sengoku-rebuild`, cut from `japan`, and **ends up in
+  `japan`**: merge it there when milestone 1 is ready, after asking Erik.
+  `main` and `stable` are left alone.
 - **Square grid.**
 - **Kept** from the current game: roads and paving (the hand-off says there
   are no roads; roads come back, flags do not), saves and replays, the map
