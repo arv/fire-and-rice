@@ -34,6 +34,15 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   a minimap's job. The map editor is the one exception: it may zoom out until
   the whole map is in view.
 - **Minimap:** milestone 1 includes a simple one.
+- **No territory:** "There is no territory. Buildings work more like
+  Warcraft 3." You build wherever the ground allows: no borders and no
+  claiming. This replaces the hand-off's territory in sections 2, 6, 11 and 13,
+  including territory colours on the minimap. The watchtower stays as a
+  garrisoned lookout. 2C reads this as: a fort or castle unlocks its tier as
+  soon as it is finished.
+- **Upgrades stay** (watchtower, fort, castle): "Only allow upgrading the size
+  permits". A building grows into free ground beside and behind it; the door
+  stays put.
 - **No lines at doors:** goods change hands the moment a carrier arrives. This
   drops the door queues of the carrier model ("I don't like how they line up to
   drop off things"). Goods still pile up at doors.
