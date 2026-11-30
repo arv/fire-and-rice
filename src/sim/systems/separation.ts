@@ -92,10 +92,11 @@ export function separate(world: World): Map<number, number> {
     for (let j = i + 1; j < n; j++) {
       const b = bodies[j]!;
       const dx = b.x - a.x;
-      if (dx >= SEPARATION) break;
+      if (dx >= MOUNTED_SEPARATION) break;
       const dy = b.y - a.y;
       const d2 = dx * dx + dy * dy;
-      if (d2 >= SEPARATION_SQ) continue;
+      const room = roomBetween(a, b);
+      if (d2 >= room * room) continue;
       // The line from a to b, and how far short of SEPARATION they stand.
       let nx: number;
       let ny: number;
@@ -109,12 +110,12 @@ export function separate(world: World): Map<number, number> {
         const k = ((hash2(a.id, b.id) * STACK_DIRS.length) | 0) & ~1;
         nx = STACK_DIRS[k]!;
         ny = STACK_DIRS[k + 1]!;
-        short = SEPARATION;
+        short = room;
       } else {
         const d = Math.sqrt(d2); // IEEE-exact, unlike hypot (see math.ts)
         nx = dx / d;
         ny = dy / d;
-        short = SEPARATION - d;
+        short = room - d;
       }
       // Who gives way. A man standing his ground is not moved by a man
       // walking into him — the walker goes round, the way a column parts
@@ -497,6 +498,17 @@ function open(map: World['map'], x: number, y: number): boolean {
  */
 export const SEPARATION = 0.6;
 const SEPARATION_SQ = SEPARATION * SEPARATION;
+
+/** Two riders on the same side keep further apart: a horse is drawn over a
+ * tile long, and at a man's spacing horses stand in one another. Everyone
+ * else keeps to SEPARATION, enemies too, so that reach is the same for all. */
+export const MOUNTED_SEPARATION = 0.9;
+
+function roomBetween(a: Unit, b: Unit): number {
+  const riders =
+    a.owner === b.owner && unitDef(a.kind).mounted && unitDef(b.kind).mounted;
+  return riders ? MOUNTED_SEPARATION : SEPARATION;
+}
 
 /**
  * The most a man is shoved per tick, in tiles, so that two men on one spot

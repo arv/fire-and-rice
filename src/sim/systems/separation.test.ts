@@ -9,7 +9,7 @@ import {blankMap, playMin} from '../map.ts';
 import {bareWorld, run} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
 import {placeBuilding, spawnUnit, type Unit, type World} from '../world.ts';
-import {SEPARATION} from './separation.ts';
+import {MOUNTED_SEPARATION, SEPARATION} from './separation.ts';
 
 const {ashigaru, musketeer, samurai, settler} = UnitTypeId;
 const O = playMin(blankMap(64));
@@ -97,6 +97,29 @@ describe('room', () => {
       tickWorld(world, []);
       expect(closest(crowd)).toBeGreaterThan(SEPARATION * 0.75);
     }
+  });
+
+  it('gives two riders on the same side room for their horses', () => {
+    const world = bareWorld(2);
+    const fort = placeBuilding(world, BuildingTypeId.fort, 1, O + 24, O + 20, {
+      built: true,
+    });
+    fort.hp = fort.maxHp = 1e9;
+    const riders = Array.from({length: 12}, (_, i) =>
+      man(world, 17 + (i % 4), 18 + ((i / 4) | 0), samurai),
+    );
+    tickWorld(world, [
+      {
+        playerId: 0,
+        cmd: {
+          kind: K.attackTarget,
+          unitIds: riders.map(u => u.id),
+          targetId: fort.id,
+        },
+      },
+    ]);
+    run(world, 20 * 25);
+    expect(closest(riders)).toBeGreaterThan(MOUNTED_SEPARATION - 0.05);
   });
 
   it('never holds a slow squad short of the way through rough ground', () => {
