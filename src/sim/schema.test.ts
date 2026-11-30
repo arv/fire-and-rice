@@ -103,7 +103,9 @@ function busyWorld(): World {
   const kiln = place(BuildingTypeId.charcoalKiln, 1, -4);
   kiln.inputs = {[GoodId.log]: 2};
   hand(kiln);
-  // A smith part way through a meal.
+  // A smith part way through a meal, with more spears to forge than there
+  // are in store.
+  world.players[0]!.smithy[0]!.keep = 9;
   const smithy = place(BuildingTypeId.smithy, -6, 5);
   smithy.inputs = {
     [GoodId.pigIron]: 2,
@@ -111,6 +113,13 @@ function busyWorld(): World {
     [GoodId.fish]: 2,
   };
   hand(smithy);
+  // A watchtower the starting ashigaru are walking to, and a castle a
+  // settler is walking to, to be armed.
+  place(BuildingTypeId.watchtower, -9, 10);
+  const castle = place(BuildingTypeId.castle, 9, -9);
+  castle.inputs = {[GoodId.spear]: 1};
+  castle.training = [UnitTypeId.ashigaru];
+  castle.keepGarrisons = true;
   // A site being levelled by its builder, and two builders to spare: one
   // takes the other site, one waits.
   const uneven = place(BuildingTypeId.market, 5, 3, false);
@@ -127,7 +136,19 @@ function busyWorld(): World {
     .filter(u => u.owner === 0 && u.kind === UnitTypeId.settler)
     .slice(0, 4)
     .map(u => u.id);
+  const veteran = [...world.units.values()].find(
+    u => u.owner === 0 && u.kind === UnitTypeId.ashigaru,
+  )!.id;
   const orders: PlayerCommand[] = [
+    {
+      playerId: 0,
+      cmd: {
+        kind: K.moveUnits,
+        unitIds: [veteran],
+        x: start.x - 12,
+        y: start.y + 12,
+      },
+    },
     {
       playerId: 0,
       cmd: {
