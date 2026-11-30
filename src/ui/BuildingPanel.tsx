@@ -11,6 +11,7 @@ import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
 import {upgradeDef} from '../sim/defs/upgrades';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
+import {isAttackable} from '../sim/systems/combatRules';
 import {
   inputLines,
   produces,
@@ -84,6 +85,15 @@ function Pile(props: {title: string; amounts: GoodAmounts}): JSX.Element {
   );
 }
 
+/** What is left of a building that can be attacked. */
+function Health(props: {building: BuildingSnap}): JSX.Element {
+  return (
+    <section>
+      <Bar label="Walls" value={props.building.hp / props.building.maxHp} />
+    </section>
+  );
+}
+
 function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
   const standing = useStanding();
   const b = (): BuildingSnap => props.building;
@@ -102,6 +112,9 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
         fallback={
           <>
             <div class="faint">A rival’s. Only what is outside shows.</div>
+            <Show when={isAttackable(b()) && !isSite()}>
+              <Health building={b()} />
+            </Show>
             <Pile title="Waiting outside" amounts={b().outputs} />
           </>
         }
@@ -187,6 +200,10 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           <Show when={goodEntries(b().outputs).length > 0}>
             <Pile title="Waiting outside" amounts={b().outputs} />
           </Show>
+        </Show>
+
+        <Show when={isAttackable(b()) && !isSite()}>
+          <Health building={b()} />
         </Show>
 
         <PeopleSections building={b()} hooks={props.hooks} />
