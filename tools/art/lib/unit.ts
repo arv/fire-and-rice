@@ -7,7 +7,10 @@ import type {BoneName, Item, Pose, UnitRecipe} from '../recipes/unitTypes.ts';
 import type {ArtLibrary} from './artLibrary.ts';
 import {buildBlock, buildFlag} from './assemble.ts';
 import {buildFish} from './fish.ts';
-import {BIT, buildHorse, SADDLE_HEIGHT, stirrup, strap} from './horse.ts';
+import type {Horse} from './horse.ts';
+import {buildHorse, SADDLE_HEIGHT, stirrup, strap} from './horse.ts';
+import type {HorseMoment} from './riggedHorse.ts';
+import {buildRiggedHorse, STANDING} from './riggedHorse.ts';
 import {surfaceMaterial} from './surfaces.ts';
 
 const RADIANS = Math.PI / 180;
@@ -98,14 +101,18 @@ async function give(
  * What ties a rider to the horse: reins from the bit to the left hand, and
  * stirrups hung from the saddle under each foot.
  */
-function tack(unit: THREE.Object3D, body: THREE.Object3D): THREE.Group {
+function tack(
+  unit: THREE.Object3D,
+  body: THREE.Object3D,
+  bit: THREE.Vector3,
+): THREE.Group {
   unit.updateWorldMatrix(true, true);
   const group = new THREE.Group();
   const where = (name: string): THREE.Vector3 =>
     bone(body, name).getWorldPosition(new THREE.Vector3());
   const hand = where('hand_l');
   for (const side of [1, -1]) {
-    group.add(strap(new THREE.Vector3(BIT[0] * side, BIT[1], BIT[2]), hand));
+    group.add(strap(new THREE.Vector3(bit.x * side, bit.y, bit.z), hand));
   }
   for (const [foot, ball, side] of [
     ['foot_l', 'ball_l', 1],
@@ -125,11 +132,19 @@ function tack(unit: THREE.Object3D, body: THREE.Object3D): THREE.Group {
   return group;
 }
 
+export interface MountOptions {
+  /** The code-built horse in place of the rigged one, to compare them. */
+  codeHorse?: boolean;
+  /** What the rigged horse is doing. */
+  moment?: HorseMoment;
+}
+
 /** A unit in metres, standing at the origin and facing +z. */
 export async function buildUnit(
   library: ArtLibrary,
   recipe: UnitRecipe,
   team: number,
+  mount: MountOptions = {},
 ): Promise<THREE.Group> {
   const body = await library.piece(recipe.body);
   applyPose(body, recipe.pose);
@@ -147,13 +162,17 @@ export async function buildUnit(
   }
   const unit = new THREE.Group();
   unit.name = recipe.key;
+  let horse: Horse | null = null;
   if (recipe.mounted) {
     body.updateWorldMatrix(true, true);
     const seat = bone(body, 'pelvis').getWorldPosition(new THREE.Vector3());
     body.position.set(0, SADDLE_HEIGHT + 0.1 - seat.y, 0);
-    unit.add(buildHorse());
+    horse = mount.codeHorse
+      ? buildHorse()
+      : await buildRiggedHorse(mount.moment ?? STANDING);
+    unit.add(horse.object);
   }
   unit.add(body);
-  if (recipe.mounted) unit.add(tack(unit, body));
+  if (horse) unit.add(tack(unit, body, horse.bit));
   return unit;
 }

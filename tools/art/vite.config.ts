@@ -5,7 +5,8 @@
  *
  *   pnpm exec vite --config tools/art/vite.config.ts
  *
- * SERF_ART_DIR moves the art folder (default ~/Documents/serf-art/glb).
+ * SERF_ART_DIR moves the art folder (default ~/Documents/serf-art/glb), and
+ * SERF_HORSE_DIR the horse's (default ~/Documents/serf-art/quaternius-animals).
  */
 import {createReadStream, realpathSync, statSync} from 'node:fs';
 import {homedir} from 'node:os';
@@ -16,16 +17,17 @@ import {defineConfig} from 'vite';
 
 const TYPES: Record<string, string> = {
   '.glb': 'model/gltf-binary',
+  '.gltf': 'model/gltf+json',
   '.json': 'application/json',
   '.png': 'image/png',
 };
 
-function privateArt(dir: string): Plugin {
+function privateArt(mount: string, dir: string): Plugin {
   return {
-    name: 'serf-private-art',
+    name: `serf-private-art${mount}`,
     apply: 'serve',
     configureServer(server) {
-      server.middlewares.use('/art', (req, res) => {
+      server.middlewares.use(mount, (req, res) => {
         const refuse = (status: number): void => {
           res.statusCode = status;
           res.end();
@@ -52,13 +54,18 @@ function privateArt(dir: string): Plugin {
   };
 }
 
-const artDir = resolve(
-  process.env.SERF_ART_DIR ?? join(homedir(), 'Documents/serf-art/glb'),
-);
+function folder(variable: string, fallback: string): string {
+  return resolve(
+    process.env[variable] ?? join(homedir(), 'Documents/serf-art', fallback),
+  );
+}
 
 export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
-  plugins: [privateArt(artDir)],
+  plugins: [
+    privateArt('/art', folder('SERF_ART_DIR', 'glb')),
+    privateArt('/horse', folder('SERF_HORSE_DIR', 'quaternius-animals')),
+  ],
   server: {
     host: 'localhost',
     port: process.env.PORT ? Number(process.env.PORT) : 5190,

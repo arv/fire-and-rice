@@ -22,7 +22,11 @@ export async function showUnits(
   for (const [r, row] of rows.entries()) {
     const gap = row === SOLDIER_RECIPES ? 3 : 1.7;
     for (const [i, recipe] of row.entries()) {
-      const unit = await buildUnit(library, recipe, TEAM_BLUE);
+      const clip = query.get('clip');
+      const unit = await buildUnit(library, recipe, TEAM_BLUE, {
+        codeHorse: query.get('horse') === 'code',
+        ...(clip && {moment: {clip, time: Number(query.get('time') ?? 0)}}),
+      });
       const x = (i - (row.length - 1) / 2) * gap;
       const z = (r - (rows.length - 1) / 2) * 4.2;
       unit.position.set(x, 0, z);

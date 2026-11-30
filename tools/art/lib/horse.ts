@@ -6,11 +6,17 @@
  */
 import * as THREE from 'three';
 
+export interface Horse {
+  /** Faces +z, hooves on the ground, the saddle over the origin. */
+  object: THREE.Group;
+  /** Where the reins meet the bit, on the +x side. */
+  bit: THREE.Vector3;
+}
+
 /** The top of the saddle, in metres. */
 export const SADDLE_HEIGHT = 1.37;
 
-/** Where the reins meet the bit, on the +x side. */
-export const BIT: readonly [number, number, number] = [0.075, 1.5, 1.29];
+const BIT: readonly [number, number, number] = [0.075, 1.5, 1.29];
 
 function lambert(color: number): THREE.Material {
   return new THREE.MeshLambertMaterial({color, flatShading: true});
@@ -153,6 +159,74 @@ export function stirrup(under: THREE.Vector3): THREE.Group {
   return group;
 }
 
+/**
+ * Cloth, girth and seat, with the high bow and cantle. `over(z, turn)` is
+ * the point just proud of the horse's body that far along it and that far
+ * round it, in turns, 0.25 being straight up.
+ */
+export function saddle(
+  over: (z: number, turn: number) => THREE.Vector3,
+): THREE.Group {
+  const group = new THREE.Group();
+  const sheet = (
+    stations: readonly number[],
+    from: number,
+    to: number,
+    material: THREE.Material,
+    lift = 0,
+  ): THREE.Mesh => {
+    const steps = 12;
+    const positions: number[] = [];
+    const index: number[] = [];
+    for (const z of stations) {
+      for (let j = 0; j <= steps; j++) {
+        const point = over(z, from + ((to - from) * j) / steps);
+        positions.push(point.x, point.y + lift, point.z);
+      }
+    }
+    for (let i = 0; i + 1 < stations.length; i++) {
+      for (let j = 0; j < steps; j++) {
+        const a = i * (steps + 1) + j;
+        const b = a + steps + 1;
+        index.push(a, a + 1, b, a + 1, b + 1, b);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(positions, 3),
+    );
+    geometry.setIndex(index);
+    geometry.computeVertexNormals();
+    const mesh = shaded(geometry, material);
+    material.side = THREE.DoubleSide;
+    return mesh;
+  };
+  group.add(
+    sheet([-0.28, -0.19, -0.09, 0.01, 0.11, 0.2], -0.04, 0.54, cloth),
+    sheet([0.06, 0.13], -0.25, 0.75, leather, 0.002),
+    sheet([-0.22, -0.12, -0.02, 0.08, 0.17], 0.15, 0.35, lacquer, 0.035),
+  );
+  for (const [z, wide] of [
+    [0.18, 0.12],
+    [-0.23, 0.11],
+  ] as const) {
+    const top = over(z, 0.25).y;
+    const bow = shaded(
+      new THREE.TorusGeometry(wide, 0.028, 5, 10, Math.PI),
+      lacquer,
+    );
+    bow.position.set(0, top - wide * 0.35, z);
+    const trim = shaded(
+      new THREE.TorusGeometry(wide + 0.022, 0.01, 4, 10, Math.PI),
+      gilt,
+    );
+    trim.position.copy(bow.position);
+    group.add(bow, trim);
+  }
+  return group;
+}
+
 const BARREL: readonly Section[] = [
   [-0.83, 1.1, 0.05, 0.08, 0.1],
   [-0.74, 1.11, 0.19, 0.2, 0.22],
@@ -245,7 +319,7 @@ const HOOVES = [
   [-0.16, -0.615],
 ] as const;
 
-export function buildHorse(): THREE.Group {
+export function buildHorse(): Horse {
   const group = new THREE.Group();
   group.add(
     loft(BARREL, coat),
@@ -298,51 +372,26 @@ export function buildHorse(): THREE.Group {
       ],
       cloth,
     ),
-    // Saddle cloth, girth, and the saddle with its high bow and cantle.
-    loft(
-      BARREL.slice(3, 6).map(([z, y, w, up, down]): Section => [
-        z,
-        y,
-        w + 0.018,
-        up + 0.018,
-        down + 0.018,
-      ]),
-      cloth,
-      0,
-      [-0.06, 0.56],
-    ),
-    loft(
-      [
-        [0.08, 1.062, 0.25, 0.2, 0.3],
-        [0.15, 1.066, 0.249, 0.215, 0.297],
-      ],
-      leather,
-    ),
-    loft(
-      [
-        [-0.24, 1.29, 0.12, 0.05, 0.03],
-        [-0.1, 1.28, 0.15, 0.06, 0.03],
-        [0.08, 1.285, 0.13, 0.06, 0.03],
-        [0.2, 1.3, 0.09, 0.05, 0.03],
-      ],
-      lacquer,
-    ),
   );
-  for (const [z, high] of [
-    [0.21, 0.13],
-    [-0.25, 0.11],
-  ] as const) {
-    const bow = shaded(
-      new THREE.TorusGeometry(high, 0.03, 5, 10, Math.PI),
-      lacquer,
-    );
-    bow.position.set(0, 1.27, z);
-    const trim = shaded(
-      new THREE.TorusGeometry(high + 0.024, 0.01, 4, 10, Math.PI),
-      gilt,
-    );
-    trim.position.copy(bow.position);
-    group.add(bow, trim);
-  }
-  return group;
+  // The same saddle as the rigged horse wears, on this back's own shape.
+  group.add(
+    saddle((z, turn) => {
+      const i = Math.max(
+        1,
+        BARREL.findIndex(section => section[0] >= z),
+      );
+      const [z0, y0, w0, u0, d0] = BARREL[i - 1]!;
+      const [z1, y1, w1, u1, d1] = BARREL[i]!;
+      const t = (z - z0) / (z1 - z0);
+      const mix = (a: number, b: number): number => a + (b - a) * t;
+      const angle = turn * Math.PI * 2;
+      const rise = Math.sin(angle);
+      return new THREE.Vector3(
+        Math.cos(angle) * (mix(w0, w1) + 0.018),
+        mix(y0, y1) + rise * ((rise > 0 ? mix(u0, u1) : mix(d0, d1)) + 0.018),
+        z,
+      );
+    }),
+  );
+  return {object: group, bit: new THREE.Vector3(...BIT)};
 }

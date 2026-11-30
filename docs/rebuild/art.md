@@ -16,7 +16,8 @@ pnpm exec vite --config tools/art/vite.config.ts
 ```
 
 The server listens on this machine only, on port 5190 unless `PORT` is set.
-It serves `.glb`, `.png` and `.json` from that folder under `/art/`, with no
+It serves `.glb`, `.gltf`, `.png` and `.json` from that folder under `/art/`
+(and [the horse's](#the-horse) under `/horse/`), with no
 listings, and only while developing. Nothing here is part of a build.
 
 | Address | Shows |
@@ -48,7 +49,7 @@ pnpm exec tsc -p tools/art --noEmit
 | `lib/artLibrary.ts` | loads a piece by name, binds materials by name, paints skin |
 | `lib/assemble.ts`, `lib/roof.ts`, `lib/surfaces.ts` | recipe to three.js group |
 | `paint/` | painting code copied from the `japan` branch |
-| `lib/unit.ts`, `lib/horse.ts` | static poses, things in hands, the stand-in horse |
+| `lib/unit.ts`, `lib/riggedHorse.ts`, `lib/horse.ts` | static poses, things in hands, the horse and its tack |
 
 **Scale.** Recipes are in metres from the middle of the footprint, door to
 the south (+z). One tile is `METRES_PER_TILE` = 4 m, so S is 4 m, M 8 m and
@@ -163,7 +164,7 @@ piece in `?view=pieces` before placing it.
 
 | Missing | What stands in |
 |---|---|
-| **A horse** (there are no animals at all) | `lib/horse.ts`, a code-built bay with saddle; `lib/unit.ts` adds reins and stirrups. It has **no skeleton**, so it cannot walk. The samurai, the stable and pack horses still need a rigged horse, or this one rigged |
+| **A horse** (there are no animals at all) | Quaternius's rigged horse, [below](#the-horse) |
 | Thatch and shingle roofs | our roof shape with drawn textures |
 | Charcoal kiln | code-built dome and chimney (`SM_Prop_Furnace_01` is there for the tatara later) |
 | Fishing net | the fisher holds a fish; the fishery has a rack |
@@ -207,23 +208,45 @@ Mixamo's clip names, which have not been searched.
 | Ashigaru | spear idle, walk, run, thrust, braced spear wall, hit, death |
 | Musketeer | idle, walk, aim, fire, reload, club or short-sword attack, hit, death |
 | Samurai | seated idle, seated slash, seated charge, fall, death |
-| Horse | idle, walk, gallop, death. Mixamo animates people, so the horse needs its own rig and clips from elsewhere |
+| Horse | none to get: [the horse](#the-horse) brings its own |
 
 Mixamo files must be kept with the private art, not in the repository.
 
-## Horse options
+## The horse
 
-Looked up on 2026-11-30 from search results and product pages. **Nothing was
-bought or downloaded,** and no choice is made.
+The samurai rides the horse from
+[Quaternius's Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimateanimatedanimals.html).
+That page gives the pack as **CC0**. Erik downloaded `Horse.gltf` from the
+official Google Drive folder on 2026-11-30, after the same folder refused our
+download for being over its limit. The pack's `License.txt` was **not**
+obtained, so the licence rests on the page.
 
-| Option | Cost, licence | What is known, and what is not |
-|---|---|---|
-| [Quaternius, Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimateanimatedanimals.html) | free, CC0, glTF | 12 animals with walk, gallop, attack, death and more. The official page does not name them; third parties say a horse is among them. CC0 means it could live in the public repo. A different artist, so the look needs checking next to Synty |
-| Synty's POLYGON Horse | trackers show USD 4.99 | Synty's store refused the fetch (rate limit), so price and sale status are **unconfirmed**; one listing calls it no longer sold. Trackers say its animation relies on a separate Unity riding system |
-| [A static horse on Fab](https://www.fab.com/listings/1a971c92-6d1c-4eef-8425-9c64eb265f77) | about EUR 5 | no rig or animation named: not suitable |
+It lives with the private art, in
+`~/Documents/serf-art/quaternius-animals` (`SERF_HORSE_DIR` moves it), and the
+dev server serves it under `/horse/`. CC0 would allow committing it; we have
+not. Without the file, the samurai and the town do not load.
 
-Suggested next step: with Erik's OK, download the Quaternius pack, check the
-horse and its clips, and show it beside the samurai.
+| | |
+|---|---|
+| Triangles | 2,182 |
+| Skeleton | 50 joints, with IK target bones; its own, not the people's |
+| Materials | eight flat colours, no textures |
+| Clips | `Idle`, `Idle_2`, `Idle_Headlow`, `Idle_HitReact1`, `Idle_HitReact2`, `Eating`, `Walk` (1.17 s), `Gallop` (0.6 s), `Gallop_Jump`, `Jump_toIdle`, `Attack_Headbutt`, `Attack_Kick`, `Death` |
+
+`lib/riggedHorse.ts` sizes it so its back sits under the rider, and fits a
+saddle to it. `?view=units&focus=samurai&clip=Gallop&time=0.15` holds any
+moment of a clip. `?horse=code` shows our earlier code-built horse
+(`lib/horse.ts`) for comparison; delete that horse once Erik is happy with
+this one, keeping the saddle, stirrups and reins.
+
+For the renderer:
+
+- Bake it as a second skeleton, with its own `WalkerCrowd`, and put its eight
+  colours into vertex colours so it is one draw.
+- **The rider, saddle, reins and stirrups do not move with it yet.** They are
+  fitted to one held moment. In the game they have to follow a bone of the
+  horse's back, and the rider needs seated clips.
+- It suits pack horses and the stable too.
 
 ## Triangle counts
 
@@ -248,7 +271,7 @@ merged by material.
 |---|--:|
 | Workers | 2,298 – 4,150 |
 | Ashigaru, musketeer | 5,328, 5,478 |
-| Mounted samurai (with the stand-in horse; 49 meshes, 15 materials unmerged) | 11,244 |
+| Mounted samurai with horse and saddle (29 meshes, 17 materials unmerged) | 11,694 |
 
 The crowd test held 60 fps with 1000 people of 3,264 triangles, and 33 M
 triangles was far too many ([crowd.md](crowd.md)). These units fit. The
@@ -298,7 +321,7 @@ Ashigaru and musketeers look alike from far off and the owner's colour is only
 a small banner; a marker or team colour on clothes would help (not decided).
 
 Also decided that day: **keep the code-drawn thatch** for tier I, and **look
-for a rigged horse** (the stand-in stays until one is chosen).
+for a rigged horse** ([found](#the-horse)).
 
 **Shipping.** The licence asks that players cannot easily extract the art.
 Do not copy this preview's way of serving loose files. A build step reading the
