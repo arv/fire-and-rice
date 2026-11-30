@@ -142,6 +142,10 @@ function checkHauling(world: World, violations: string[]): void {
         violations.push(`${name}: ${into} of good ${good} coming, not needed`);
       }
     }
+    // What reaches a site is part of it (cost less needs), not a pile.
+    if (b.state === State.site && totalGoods(b.inputs) > 0) {
+      violations.push(`${name}: a site with goods lying in it`);
+    }
     const def = buildingDef(b.type);
     if (def.recipes.length > 0 && totalGoods(b.outputs) > def.outputCap) {
       violations.push(`${name}: ${totalGoods(b.outputs)} waiting at the door`);

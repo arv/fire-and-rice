@@ -47,6 +47,7 @@ import {
   type Job,
 } from './logisticsJobs.ts';
 import {
+  consume,
   ledgerSlice,
   loseBuildingGoods,
   loseUnitGoods,
@@ -132,16 +133,20 @@ function arrive(world: World): void {
   }
 }
 
-/** Hand a load over to a building. False if it no longer wants it, and the
- * carrier keeps it. */
-function deliver(unit: Unit, b: Building): boolean {
+/**
+ * Hand a load over to a building. False if it no longer wants it, and the
+ * carrier keeps it. What reaches a site is part of the site from then on:
+ * it shows as the site's cost less what it still needs, and the ledger
+ * counts it as used.
+ */
+function deliver(world: World, unit: Unit, b: Building): boolean {
   const good = unit.carryGood;
   if (good === NO_GOOD) return false;
   const n = unit.carryCount;
   if (b.state === State.site) {
     if (goodCount(b.needs, good) < n) return false;
     addGoods(b.needs, good, -n);
-    addGoods(b.inputs, good, n);
+    consume(world, good, n);
   } else if (isStore(b)) {
     addGoods(b.stock, good, n);
   } else {
@@ -156,7 +161,7 @@ function deliver(unit: Unit, b: Building): boolean {
 function handOver(world: World, {unit, job}: Caller, b: Building): void {
   const jobs = getSlice(world, jobsSlice);
   if (job.phase === UNLOADING) {
-    deliver(unit, b);
+    deliver(world, unit, b);
     jobs.delete(unit.id);
     return;
   }

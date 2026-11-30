@@ -126,7 +126,11 @@ function convert(
 }
 
 function work(world: World, b: Building, pass: Pass): Work | null {
-  if (b.paused) return standing(Status.paused);
+  if (b.paused) {
+    const idle = workerOf(world, b);
+    if (idle && !isWalking(idle)) idle.action = Action.idle;
+    return standing(Status.paused);
+  }
   if (postOf(b) === 0) return null;
   const worker = workerOf(world, b);
   if (!worker) return vacancy(world, b, pass);

@@ -27,6 +27,7 @@ import * as GoodId from '../ids/goodIdEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import * as Terrain from '../ids/terrainIdEnum.ts';
 import type {BuildingTypeId as BuildingType} from '../ids/types.ts';
+import * as Action from '../ids/unitActionEnum.ts';
 import {travelCost} from '../routing.ts';
 import {run} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
@@ -152,7 +153,6 @@ describe('building', () => {
     // perhaps a moment for the builder to arrive.
     expect(took).toBeGreaterThanOrEqual(3 * BUILD_TICKS_PER_MATERIAL - 1);
     expect(took).toBeLessThan(3 * BUILD_TICKS_PER_MATERIAL + 20 * 20);
-    expect(totalGoods(site.inputs)).toBe(0);
     clean(world);
   });
 
@@ -276,8 +276,8 @@ describe('who is served first', () => {
     const kiln = built(v, BuildingTypeId.charcoalKiln, -12, 12);
     kiln.inputs = {[GoodId.log]: 2};
     const site = siteAt(v, BuildingTypeId.woodcutter, -3, 2);
-    // The site has something on the way already, so it is only topping up.
-    site.inputs = {[GoodId.stone]: 1};
+    // A log has reached the site already, so it is only topping up.
+    site.needs = {[GoodId.log]: 1};
     const first = (): number[] =>
       [...getSlice(v.world, jobsSlice).values()].map(j => j.to);
     run(v.world, 5);
@@ -287,7 +287,7 @@ describe('who is served first', () => {
     w.hq.stock = {[GoodId.log]: 1};
     const kiln2 = built(w, BuildingTypeId.charcoalKiln, -12, 12);
     kiln2.inputs = {[GoodId.log]: 2};
-    siteAt(w, BuildingTypeId.woodcutter, -3, 2).inputs = {[GoodId.stone]: 1};
+    siteAt(w, BuildingTypeId.woodcutter, -3, 2).needs = {[GoodId.log]: 1};
     orders(w.world, [
       {
         kind: K.setDistribution,
@@ -432,10 +432,9 @@ describe('what a review found', () => {
     // The near site has a log to work with; the far one has nothing.
     const near = siteAt(v, BuildingTypeId.charcoalKiln, -4, 0);
     near.needs = {[GoodId.log]: 1, [GoodId.stone]: 1};
-    near.inputs = {[GoodId.log]: 1};
     const far = siteAt(v, BuildingTypeId.charcoalKiln, 14, 10);
     run(world, MINUTE);
-    expect(goodCount(far.inputs, GoodId.stone)).toBe(1);
+    expect(far.needs[GoodId.stone]).toBeUndefined();
     expect(near.needs[GoodId.stone]).toBe(1);
     clean(world);
   });
@@ -510,5 +509,43 @@ describe('what a review found', () => {
     runUntil(world, MINUTE, () => hut.workerId >= 0);
     expect(hut.workerId).not.toBe(worker.id);
     clean(world);
+  });
+});
+
+describe('what the screen reads', () => {
+  it("counts a site's delivered materials as its cost less its needs", () => {
+    const v = village();
+    const {world} = v;
+    const mark = markLedger(world);
+    const site = siteAt(v, BuildingTypeId.charcoalKiln, -4, 0);
+    runUntil(world, 3 * MINUTE, () => totalGoods(site.needs) < 3);
+    // Nothing lies in it besides, or the screen would show it twice.
+    expect(site.inputs).toEqual({});
+    expect(checkLedger(world, mark)).toEqual([]);
+    clean(world);
+  });
+
+  it('names the hammer when that is what a site waits for', () => {
+    const v = village();
+    const {world, hq} = v;
+    delete hq.stock[GoodId.hammer];
+    const site = siteAt(v, BuildingTypeId.woodcutter, -4, 0);
+    run(world, MINUTE);
+    expect(site.needs).toEqual({});
+    expect(site.status).toBe(Status.noTool);
+    expect(site.missing).toBe(GoodId.hammer);
+  });
+
+  it('stops a paused worker from looking busy', () => {
+    const v = village();
+    const {world} = v;
+    const kiln = built(v, BuildingTypeId.charcoalKiln, -6, 2);
+    kiln.inputs = {[GoodId.log]: 4};
+    const worker = man(world, kiln);
+    run(world, 20);
+    expect(worker.action).toBe(Action.work);
+    orders(world, [{kind: K.setPaused, buildingId: kiln.id, paused: true}]);
+    run(world, 2);
+    expect(worker.action).toBe(Action.idle);
   });
 });

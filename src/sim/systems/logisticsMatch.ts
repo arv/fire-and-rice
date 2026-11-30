@@ -51,6 +51,7 @@ import {
 } from './logisticsJobs.ts';
 import {
   accepts,
+  deliveredTo,
   doorIdx,
   nearestStore,
   reachableFromStore,
@@ -166,7 +167,7 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
   if (b.state === State.site) {
     if (!reachableFromStore(world, b)) return out;
     const empty =
-      totalGoods(b.inputs) === 0 &&
+      deliveredTo(b) === 0 &&
       goodEntries(b.needs).every(([good]) => inbound(booked, b.id, good) === 0);
     // One load, of whatever can be had, gets an empty site going.
     const first = {n: empty ? 1 : 0};
@@ -215,8 +216,7 @@ function ageStacks(world: World, owned: readonly Building[]): void {
 /** A site's claim on a builder: those with everything delivered first, then
  * those with something to work with. */
 function builderRank(b: Building): number {
-  const ready =
-    totalGoods(b.needs) === 0 ? 0 : totalGoods(b.inputs) > 0 ? 1 : 2;
+  const ready = totalGoods(b.needs) === 0 ? 0 : deliveredTo(b) > 0 ? 1 : 2;
   return RANK_BUILDER + ready * 2 - (b.priority ? 1 : 0);
 }
 

@@ -1,7 +1,7 @@
 /** Where hauling begins and ends: doors, and the stores among them. */
 import {tileIdx} from '../../shared/grid.ts';
 import {buildingDef} from '../defs/buildings.ts';
-import {goodDef} from '../defs/goods.ts';
+import {goodDef, totalGoods} from '../defs/goods.ts';
 import {doorTile, footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
@@ -61,4 +61,9 @@ export function reachableFromStore(world: World, b: Building): boolean {
   return storesOf(world, b.owner).some(store =>
     connected(world, doorIdx(world, store), door),
   );
+}
+
+/** How many materials have reached a site. */
+export function deliveredTo(site: Building): number {
+  return totalGoods(buildingDef(site.type).cost) - totalGoods(site.needs);
 }

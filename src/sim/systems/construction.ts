@@ -3,9 +3,8 @@
  *
  * A builder (a settler with a hammer) walks to a site and levels the ground
  * if it needs it. Carriers bring the materials, which pile up at the site.
- * Once the last one is in, the builder works 20 s for each unit of material,
- * and the pile goes into the walls as it does. A site carriers cannot reach
- * never starts, and says so.
+ * Once the last one is in, the builder works 20 s for each unit of material.
+ * A site carriers cannot reach never starts, and says so.
  *
  * A builder with no site keeps the hammer a while, then returns it.
  */
@@ -13,7 +12,7 @@ import {tileIdx} from '../../shared/grid.ts';
 import type {CommandOf} from '../commands.ts';
 import {BUILDING_TYPE_IDS, buildingDef} from '../defs/buildings.ts';
 import {BUILD_TICKS_PER_MATERIAL} from '../defs/economy.ts';
-import {goodEntries, addGoods, NO_GOOD, totalGoods} from '../defs/goods.ts';
+import {goodEntries, NO_GOOD, totalGoods} from '../defs/goods.ts';
 import {
   BUILDER_LINGER_TICKS,
   FLATTEN_TICKS_PER_TILE,
@@ -30,6 +29,7 @@ import * as Status from '../ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Event from '../ids/eventKindEnum.ts';
+import * as Good from '../ids/goodIdEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
@@ -49,9 +49,8 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
-import {bookings, inbound, type Bookings} from './logisticsJobs.ts';
-import {consume} from './logisticsLedger.ts';
-import {doorIdx, reachableFromStore} from './logisticsPlaces.ts';
+import {bookings, inbound, unreserved, type Bookings} from './logisticsJobs.ts';
+import {doorIdx, reachableFromStore, storesOf} from './logisticsPlaces.ts';
 import {isWalking, tileOf, walkRoute} from './movement.ts';
 import {leaveTrade, workerOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
@@ -286,28 +285,19 @@ function level(world: World, b: Building): boolean {
   return true;
 }
 
-/** Put one tick of building into a site whose materials are all in, taking
- * the pile into the walls a unit at a time. */
+/** Put one tick of building into a site whose materials are all in. */
 function raise(world: World, b: Building): void {
   b.buildTicks++;
-  if (b.buildTicks % BUILD_TICKS_PER_MATERIAL === 0) {
-    const [first] = goodEntries(b.inputs);
-    if (first) {
-      addGoods(b.inputs, first[0], -1);
-      consume(world, first[0], 1);
-    }
-  }
-  if (b.buildTicks >= b.buildTotal) {
-    for (const [good, n] of goodEntries(b.inputs)) {
-      addGoods(b.inputs, good, -n);
-      consume(world, good, n);
-    }
-    complete(world, b);
-  }
+  if (b.buildTicks >= b.buildTotal) complete(world, b);
 }
 
 /** One tick at one site: why it waits, and the builder's work. */
-function tickSite(world: World, b: Building, booked: Bookings): void {
+function tickSite(
+  world: World,
+  b: Building,
+  booked: Bookings,
+  hammerToBeHad: boolean,
+): void {
   const say = (
     status: Building['status'],
     missing: GoodId | typeof NO_GOOD = NO_GOOD,
@@ -335,9 +325,10 @@ function tickSite(world: World, b: Building, booked: Bookings): void {
 
   const builder = workerOf(world, b);
   if (!builder) {
-    return waitingOn
-      ? say(Status.noMaterials, waitingOn)
-      : say(Status.noWorker);
+    if (waitingOn) return say(Status.noMaterials, waitingOn);
+    return hammerToBeHad || booked.enlisting.has(b.id)
+      ? say(Status.noWorker)
+      : say(Status.noTool, Good.hammer);
   }
   const door = doorIdx(world, b);
   if (tileOf(world, builder) !== door) {
@@ -364,13 +355,39 @@ function tickSite(world: World, b: Building, booked: Bookings): void {
   raise(world, b);
 }
 
+/** The seats that could put a builder on a site: one stands spare, or a
+ * store has a hammer nobody has booked. */
+function ownersWithAHammer(world: World, booked: Bookings): Set<Owner> {
+  const out = new Set<Owner>();
+  for (const player of world.players) {
+    if (
+      storesOf(world, player.id).some(
+        store => unreserved(booked, store, Good.hammer) > 0,
+      )
+    ) {
+      out.add(player.id);
+    }
+  }
+  for (const u of world.units.values()) {
+    if (
+      !isDead(u) &&
+      u.profession === Profession.builder &&
+      u.homeId === NO_ID
+    ) {
+      out.add(u.owner);
+    }
+  }
+  return out;
+}
+
 function tickConstruction(world: World): void {
   const sites: Building[] = [];
   for (const b of world.buildings.values()) {
     if (!b.dead && b.state === State.site) sites.push(b);
   }
   const booked = bookings(world);
-  for (const b of sites) tickSite(world, b, booked);
+  const hammers = ownersWithAHammer(world, booked);
+  for (const b of sites) tickSite(world, b, booked, hammers.has(b.owner));
   moveStalledBuilders(
     world,
     sites.filter(b => b.state === State.site),
