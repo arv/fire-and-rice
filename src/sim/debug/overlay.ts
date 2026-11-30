@@ -127,7 +127,10 @@ export function debugOverlay(world: World, viewer?: Owner): DebugOverlay {
         (walks > 0 ? `, walks left average ${seconds(walk / walks)} s` : ''),
       `goods stacked outside ${waitingAtDoors}, sites ${sites}`,
       `stopped: ${why.join(', ') || 'none'}`,
-      `travel fields held ${fieldCounts(world).held}`,
+      // Everybody's, so how many a rival's doors need would show in it.
+      ...(viewer === undefined
+        ? [`travel fields held ${fieldCounts(world).held}`]
+        : []),
     ],
     heat: [...heat].map(([tile, value]) => ({tile, value})),
     arrows,
