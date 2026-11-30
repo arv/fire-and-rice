@@ -1,0 +1,90 @@
+/**
+ * What a generated map is made of (all guesses, to be tuned at playtests).
+ * Distances are in tiles. A HOME spot is measured from a seat's headquarters:
+ * `forward` towards the middle of the map, `side` across it. Every seat gets
+ * the same ones.
+ */
+
+/** The playable side of a generated map, by number of seats, when the match
+ * names none. A lone player gets the two-seat one. */
+export const MAP_SIZE_BY_SEATS: Readonly<Record<number, number>> = {
+  1: 112,
+  2: 112,
+  3: 128,
+  4: 144,
+};
+
+export interface HomeSpot {
+  forward: number;
+  side: number;
+  radius: number;
+}
+
+/** Open, level ground around a headquarters. */
+export const CLEARING_RADIUS = 9;
+/** Home spots shrink towards the headquarters on maps smaller than this. */
+export const HOME_FULL_SIZE = 96;
+/** How far a seed may move a home spot. */
+export const HOME_JITTER = 2;
+
+/** The wood the first woodcutters work, and a second one further out. */
+export const HOME_WOODS: readonly (HomeSpot & {trees: number})[] = [
+  {forward: -1, side: -15, radius: 7, trees: 70},
+  {forward: 19, side: 8, radius: 6, trees: 50},
+];
+
+/** A pond with fish in a wet meadow: the first paddies and fisheries. */
+export const HOME_POND = {forward: 1, side: 15, radius: 3.5, meadow: 9};
+export const HOME_POND_FISH = 5;
+
+export const HOME_ROCKS = {forward: 13, side: -10, radius: 3, nodes: 7};
+
+/** A hill: the quarry's ground, and tea later. */
+export const HOME_HILL: HomeSpot = {forward: 15, side: -13, radius: 8};
+
+/** The central massif's radius as a share of the playable side, and the
+ * hillside apron around it. */
+export const MASSIF_SHARE = 0.085;
+export const MASSIF_APRON = 4;
+/** Resources by the massif, per seat: contested ground. */
+export const MASSIF_SULFUR = 2;
+export const MASSIF_ROCKS = 5;
+export const MASSIF_IRON = 3;
+
+/** Rivers run from the massif to the sea between neighbouring seats. */
+export const RIVER_HALF_WIDTH = 1.4;
+/** Wet flat land along a river's banks. */
+export const RIVER_BANK = 3.5;
+export const RIVER_MEANDER = 4;
+/** Fords, as shares of the way from the massif to the coast, and half their
+ * length along the river. */
+export const FORDS: readonly number[] = [0.28, 0.72];
+export const FORD_HALF_LENGTH = 2.5;
+/** Per seat, along the banks and in the water of its rivers. */
+export const RIVER_IRON = 6;
+export const RIVER_FISH = 6;
+
+/** How far inside the playable square the coastline lies on average, and how
+ * far it wanders. */
+export const COAST_INSET = 4;
+export const COAST_WANDER = 3;
+/** Fish stocks in the sea near each seat. */
+export const SEA_FISH = 5;
+
+/** Woods away from the homes: share of a seat's open land. */
+export const WILD_WOOD_THRESHOLD = 0.68;
+export const WILD_WOOD_DENSITY = 0.6;
+
+/** Distance from the middle to each headquarters, as a share of the playable
+ * side, by number of seats. */
+export const START_DISTANCE: Readonly<Record<number, number>> = {
+  2: 0.34,
+  3: 0.32,
+  4: 0.34,
+};
+
+/** Slopes in height per tile, and their ceilings: hillside is gentle enough
+ * for most M buildings and too steep for most L ones. */
+export const HILL_SLOPE = 0.18;
+export const HILL_TOP = 1.1;
+export const MOUNTAIN_SLOPE = 0.55;
