@@ -33,20 +33,6 @@ function teaBench(x: number, z: number): Part[] {
   ];
 }
 
-/**
- * The tea room's tile roof in two lengths. lib/roof.ts spreads the whole of
- * the tile texture, planks and all, over every 2 m, so one roof longer than
- * about 1.4 m shows a brown stripe. Once that is fixed this can be one roof.
- */
-function tiles(): Part[] {
-  return [-1.325, 0.025].map(x => ({
-    roof: 'tile',
-    at: [x, FLOOR + 1.85, -1.05],
-    size: [1.35, 1.9, 1],
-    gable: 'MI_Wall_Planks_01',
-  }));
-}
-
 const teaHouse: BuildingRecipe = {
   key: 'teaHouse',
   name: 'Tea house',
@@ -66,7 +52,13 @@ const teaHouse: BuildingRecipe = {
       right: ['lattice'],
       rise: 1,
     }).filter(part => !('roof' in part)),
-    ...tiles(),
+    // Its ridge beam runs 5 cm past each end, to the edge of the footprint.
+    {
+      roof: 'tile',
+      at: [-0.65, FLOOR + 1.85, -1.05],
+      size: [2.6, 1.9, 1],
+      gable: 'MI_Wall_Planks_01',
+    },
     block('box', 'charred', [-0.65, FLOOR + 0.02, -1.1], [2, 1.7, 1]),
     // Paper screens across the front, one slid back to leave the way in.
     ...shoji('SM_Bld_Sliding_Door_04', [-1.8, FLOOR, FRONT]),
