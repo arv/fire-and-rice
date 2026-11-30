@@ -9,6 +9,7 @@ import {SAB_BYTES, SabReader, SabWriter} from '../protocol/sabLayout';
 import {previewBuilding, unitRow} from '../protocol/snapshot';
 import type {MatchView} from '../render/viewApi';
 import type {SimCommand} from '../sim/commands';
+import * as Ability from '../sim/ids/abilityIdEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as K from '../sim/ids/commandKindEnum.ts';
 import type {EntityId, UnitTypeId as Kind} from '../sim/ids/types';
@@ -140,6 +141,8 @@ function harness(canOrder = true) {
       publish();
       return u.id;
     },
+    unit: (id: EntityId) => world.units.get(id)!,
+    publish,
     building(id: EntityId, x: number, y: number, owner: number): void {
       const b = previewBuilding(
         id,
@@ -477,6 +480,90 @@ describe('minimap orders', () => {
     const h = mixed();
     h.controls.orderAtMapPoint(O + 64, 0, true, 5, 5, false);
     expect(h.sent[0]).toMatchObject({x: O + 63, y: O});
+  });
+});
+
+describe('abilities', () => {
+  const {samurai, musketeer} = UnitTypeId;
+  const use = {kind: K.useAbility, x: 0, y: 0};
+
+  it('W braces the spearmen and C charges the samurai, at once', () => {
+    const h = setup();
+    const spear = h.man(5, 5);
+    const rider = h.man(7, 5, samurai);
+    h.selectAll();
+    h.key('w');
+    h.key('c');
+    expect(h.sent).toEqual([
+      {...use, ability: Ability.spearWall, unitIds: [spear]},
+      {...use, ability: Ability.charge, unitIds: [rider]},
+    ]);
+  });
+
+  it('V, then a click, volleys the musketeers at that spot', () => {
+    const h = setup();
+    h.man(5, 5);
+    const gunner = h.man(7, 5, musketeer);
+    h.selectAll();
+    h.key('v');
+    expect(orderMode()).toBe('volley');
+    h.click(30, 40);
+    expect(h.sent).toEqual([
+      {
+        kind: K.useAbility,
+        ability: Ability.volley,
+        unitIds: [gunner],
+        ...tile(30, 40),
+      },
+    ]);
+    expect(orderMode()).toBeNull();
+  });
+
+  it('V arms nothing without a musketeer', () => {
+    const h = mixed();
+    h.key('v');
+    expect(orderMode()).toBeNull();
+  });
+
+  it('keys for abilities nobody selected has do nothing', () => {
+    const h = mixed();
+    h.key('c');
+    expect(h.sent).toEqual([]);
+  });
+});
+
+describe('your own military building', () => {
+  it('takes the soldiers in on the right button, and walks with Shift', () => {
+    const h = mixed();
+    h.building(900, 20, 20, ME);
+    h.right(20, 20);
+    h.right(20, 20, {shiftKey: true});
+    expect(h.sent).toEqual([
+      {kind: K.garrison, unitIds: [h.soldier], buildingId: 900},
+      {kind: K.moveUnits, unitIds: h.both, ...tile(20, 20), queue: true},
+    ]);
+  });
+});
+
+describe('the card', () => {
+  it('picks one by its portrait, and drops one with Shift', () => {
+    const h = mixed();
+    h.controls.pickUnit(h.carrier, true);
+    expect(selectedUnits()).toEqual([h.soldier]);
+    h.controls.pickUnit(h.carrier, false);
+    expect(selectedUnits()).toEqual([h.carrier]);
+  });
+
+  it('selects the whole army, or one type of it', () => {
+    const h = setup();
+    const spear = h.man(5, 5);
+    h.man(7, 5, settler);
+    const rider = h.man(30, 30, UnitTypeId.samurai);
+    h.man(31, 30, UnitTypeId.samurai, THEM);
+    h.controls.selectArmy();
+    expect(selectedUnits()).toEqual([spear, rider]);
+    h.controls.selectArmy(UnitTypeId.samurai);
+    expect(selectedUnits()).toEqual([rider]);
   });
 });
 

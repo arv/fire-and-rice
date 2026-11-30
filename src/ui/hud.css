@@ -444,6 +444,51 @@
   }
 }
 
+/* The selected one by one. */
+.hud .faces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(38px, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  button {
+    display: grid;
+    width: 100%;
+    padding: 3px;
+    line-height: 1.1;
+  }
+
+  .face-name {
+    font-size: 11px;
+  }
+
+  .face-rank {
+    min-height: 10px;
+    font-size: 9px;
+    color: #e5c469;
+  }
+
+  .bar {
+    display: block;
+    height: 4px;
+
+    > span {
+      display: block;
+      height: 100%;
+      background: var(--good);
+    }
+  }
+}
+
+.hud .army {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
 /* ——— The minimap ——— */
 .hud .minimap {
   /* A square that gives way on a short window. */

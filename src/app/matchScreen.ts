@@ -209,9 +209,13 @@ export async function runMatch(
                 arm: mode => controls.arm(mode),
                 hold: () => controls.hold(),
                 stop: () => controls.stop(),
+                spearWall: () => controls.spearWall(),
+                charge: () => controls.charge(),
               },
             }),
         onGroup: digit => controls.recall(digit),
+        onPickUnit: (id, shift) => controls.pickUnit(id, shift),
+        onSelectArmy: kind => controls.selectArmy(kind),
         onMenu: () => goto('/', {force: true}),
         minimap: {
           world: mirror,

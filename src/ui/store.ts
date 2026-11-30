@@ -46,8 +46,37 @@ export interface UnitSummary {
   count: number;
   /** Mean health, 0..1. */
   health01: number;
+  /** How many have their ability running (a spear wall set, charging). */
+  active: number;
+  /** How many could use theirs now. */
+  ready: number;
+  /** Gunpowder carried between them. */
+  ammo: number;
 }
 export const [unitSummary, setUnitSummary] = createSignal<UnitSummary[]>([]);
+
+/** One selected unit, for the card's portraits. */
+export interface UnitFace {
+  id: EntityId;
+  kind: UnitTypeId;
+  health01: number;
+  rank: number;
+}
+/** The portraits of a small selection; empty for one or for a crowd. */
+export const [unitFaces, setUnitFaces] = createSignal<UnitFace[]>([]);
+
+/** The watching seat's soldiers of one type. */
+export interface ArmyRow {
+  kind: UnitTypeId;
+  /** How many on the map at each rank, rank 0 first. */
+  ranks: number[];
+}
+export interface Army {
+  rows: ArmyRow[];
+  /** Soldiers inside buildings, who are in no row. */
+  inside: number;
+}
+export const [army, setArmy] = createSignal<Army>({rows: [], inside: 0});
 
 /** One control group as the bar shows it. */
 export interface GroupChip {
@@ -87,6 +116,8 @@ export function resetMatchState(): void {
   setPlacingProblem(null);
   setOwnedTypes(new Set<BuildingTypeId>());
   setUnitSummary([]);
+  setUnitFaces([]);
+  setArmy({rows: [], inside: 0});
   setGroupChips([]);
   setTyphoonAt(null);
   setNotice('');

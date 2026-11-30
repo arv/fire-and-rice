@@ -128,6 +128,9 @@ const GLYPHS = {
     'M5 11V9a3 3 0 0 1 3-3h10M15 3l3 3-3 3',
     'M19 13v2a3 3 0 0 1-3 3H6M9 21l-3-3 3-3',
   ],
+  // Spears set in a row, and guns going off together.
+  wall: ['M4 20L9 4M10 20l5-16M16 20l5-16', 'M3 14h17'],
+  volley: ['M3 8h9M3 12h9M3 16h9', 'M15 8l5-2M15 12h6M15 16l5 2'],
   hold: ['M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', 'M12 7v10'],
   // The four seasons: blossom, sun, leaf, snow.
   spring: [

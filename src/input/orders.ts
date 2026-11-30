@@ -4,26 +4,30 @@
  * sends what this answers.
  */
 import type {SimCommand} from '../sim/commands';
+import * as Ability from '../sim/ids/abilityIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {EntityId} from '../sim/ids/types';
 
 /** An order armed on a key or a button, waiting for the click that names its
- * spot: attack-move (A), move (M) or patrol (P). */
-export type OrderMode = 'attack' | 'move' | 'patrol';
+ * spot: attack-move (A), move (M), patrol (P) or the musketeers' volley
+ * (V). */
+export type OrderMode = 'attack' | 'move' | 'patrol' | 'volley';
 
 /** How people are sent to a spot. `half` is the tap's: it walks the first
  * half of the way past everything and fights for the rest. */
-export type Gait = OrderMode | 'half';
+export type Gait = Exclude<OrderMode, 'volley'> | 'half';
 
 /** The look of the ring that says an order went out: its shape differs too,
  * for those who cannot tell the colours apart. */
-export type Pulse = Gait | 'hold' | 'stop';
+export type Pulse = OrderMode | 'half' | 'hold' | 'stop';
 
 export interface Squad {
   /** Everybody selected. */
   all: readonly EntityId[];
   /** The soldiers among them. */
   soldiers: readonly EntityId[];
+  /** And among those, who carries a gun. */
+  gunners: readonly EntityId[];
 }
 
 export interface Aim {
@@ -32,6 +36,9 @@ export interface Aim {
   y: number;
   /** The enemy under the pointer that can be attacked, or -1. */
   enemyId: EntityId;
+  /** The building of yours under the pointer that soldiers can go into, or
+   * -1. */
+  shelterId: EntityId;
 }
 
 export interface Order {
@@ -80,7 +87,8 @@ function aimed(squad: Squad, aim: Aim): boolean {
   return aim.enemyId >= 0 && squad.soldiers.length > 0;
 }
 
-/** The right button on the map: attack an enemy, else walk there. */
+/** The right button on the map: attack an enemy, send soldiers into your
+ * own military building, else walk there. */
 export function rightClickOrder(
   squad: Squad,
   aim: Aim,
@@ -88,6 +96,17 @@ export function rightClickOrder(
 ): Order | null {
   if (squad.all.length === 0) return null;
   if (aimed(squad, aim)) return aimedOrder(squad, aim, queue);
+  // Going inside cannot wait in a route: with Shift it is a walk there.
+  if (aim.shelterId >= 0 && !queue && squad.soldiers.length > 0) {
+    return {
+      command: {
+        kind: CommandKind.garrison,
+        unitIds: [...squad.soldiers],
+        buildingId: aim.shelterId,
+      },
+      pulse: 'move',
+    };
+  }
   return groundOrder(squad.all, aim.x, aim.y, 'move', queue);
 }
 
@@ -100,6 +119,19 @@ export function armedOrder(
   queue: boolean,
 ): Order | null {
   if (squad.all.length === 0) return null;
+  if (mode === 'volley') {
+    if (squad.gunners.length === 0) return null;
+    return {
+      command: {
+        kind: CommandKind.useAbility,
+        unitIds: [...squad.gunners],
+        ability: Ability.volley,
+        x: aim.x,
+        y: aim.y,
+      },
+      pulse: 'volley',
+    };
+  }
   if (mode === 'attack' && aimed(squad, aim)) {
     return aimedOrder(squad, aim, queue);
   }
@@ -167,6 +199,10 @@ export const ORDER_KEYS: Readonly<Record<OrderMode, string>> = {
   attack: 'A',
   move: 'M',
   patrol: 'P',
+  volley: 'V',
 };
+/** The abilities used on the spot, without a click to aim them. */
+export const SPEAR_WALL_KEY = 'W';
+export const CHARGE_KEY = 'C';
 export const HOLD_KEY = 'H';
 export const STOP_KEY = 'S';
