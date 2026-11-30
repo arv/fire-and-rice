@@ -4,6 +4,7 @@ import solid from 'vite-plugin-solid';
 import {defineConfig} from 'vitest/config';
 import {channelFor, identityFor} from './build/appIdentity';
 import {appIdentityPlugin} from './build/appIdentityPlugin';
+import {privateArtPlugins} from './build/privateArtPlugin';
 import {serviceWorkerPlugin} from './build/swPlugin';
 
 const {version} = JSON.parse(
@@ -101,7 +102,13 @@ function vendorChunk(id: string): string | undefined {
 const port = process.env.PORT ? Number(process.env.PORT) : undefined;
 
 export default defineConfig({
-  plugins: [solid(), appIdentityPlugin(identity), serviceWorkerPlugin()],
+  plugins: [
+    solid(),
+    appIdentityPlugin(identity),
+    serviceWorkerPlugin(),
+    // Dev server only: the licensed art, from outside the checkout.
+    privateArtPlugins(),
+  ],
   // JSON modules ship as JSON.parse('...') rather than object literals:
   // the campaign's mission maps are ~250 KB each, and JSON.parse beats the
   // JS parser at that size, in the shipped chunks and in vitest's module

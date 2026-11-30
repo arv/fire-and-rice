@@ -130,11 +130,25 @@ const stats = document.getElementById('stats')!;
 /** Main-thread time spent drawing, since the last reading. */
 const cost = {ms: 0, frames: 0};
 let cpuMs = 0;
+/** The same since `window.scene.reset()`, and the longest wait between two
+ * frames. */
+const measured = {ms: 0, frames: 0, worstMs: 0, last: 0};
+/** Someone waiting for a picture of the next frame. */
+let wanted: ((url: string) => void) | null = null;
 const loop = (): void => {
   const now = performance.now();
   if (view.frame(now)) {
-    cost.ms += performance.now() - now;
+    // Right after the draw, while the buffer still holds it.
+    wanted?.(canvas.toDataURL('image/jpeg', 0.86));
+    wanted = null;
+    const spent = performance.now() - now;
+    cost.ms += spent;
     cost.frames++;
+    measured.ms += spent;
+    if (measured.frames++ > 0) {
+      measured.worstMs = Math.max(measured.worstMs, now - measured.last);
+    }
+    measured.last = now;
     const next = meter.drawn(now);
     if (next) {
       reading = next;
@@ -153,7 +167,24 @@ ${picked}`;
 };
 requestAnimationFrame(loop);
 
-// For scripted measuring and screenshots.
+// For scripted measuring and screenshots (tools/art/bench.ts).
 Object.assign(window, {
-  scene: {view, town, show, reading: () => reading, cpuMs: () => cpuMs},
+  scene: {
+    view,
+    town,
+    show,
+    reading: () => reading,
+    cpuMs: () => cpuMs,
+    ready: () => true,
+    /** A picture of the next frame drawn, as a data URL. */
+    snapshot: () => new Promise<string>(done => (wanted = done)),
+    reset: () => {
+      measured.ms = measured.frames = measured.worstMs = 0;
+    },
+    measured: () => ({
+      ...view.stats(),
+      cpuMs: measured.ms / Math.max(1, measured.frames),
+      worstMs: measured.worstMs,
+    }),
+  },
 });
