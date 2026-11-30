@@ -52,6 +52,15 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   milestone 1 playtest Erik said "building is too slow" and "fort takes
   minutes!". The 5 is a first guess.
 
+- **Population cap:** soldiers count against it, so the army and the economy
+  compete for room.
+- **Making soldiers:** both ways. The player orders them one at a time at the
+  HQ or a castle, and either can be told to **keep garrisons full**, which
+  arms soldiers unasked while any garrison has room.
+- **Smithy:** the player sets how many of each good to **keep in store**, in
+  an order. Smithies work down the list and rest when every number is met. A
+  tool or weapon somebody is waiting for is forged first.
+
 ## Conventions (every task)
 
 - TypeScript. **No `export const X = { … }` namespace objects**: plain
@@ -123,8 +132,9 @@ the playtest where each first matters.
    garrison soldiers (at most 8), tier II foresters and a fort (which is tier
    II). Because tier I stays tight, treat it as an early tier II target.
 3. **Population.** That economy has about 45 people against a cap of 40
-   (30 + 10 for its fort). Do soldiers count against the cap? T0 counts them
-   for now.
+   (30 + 10 for its fort). Soldiers count against the cap (decided
+   2026-11-30, see above), so the reference economy needs a second fort or a
+   higher cap: check at the playtest.
 4. **Prestige.** A rough estimate: three tea plantations from minute 35, every
    cup spent on samurai, and three castles give about 650–900 by minute 75,
    under the 1,000 needed. That also takes some 18 rank-4 samurai, eating 9

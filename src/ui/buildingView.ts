@@ -10,6 +10,7 @@ import {professionDef} from '../sim/defs/professions';
 import {UPGRADE_DEFS, type UpgradeDef} from '../sim/defs/upgrades';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
+import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import type {BuildingStatus, GoodId} from '../sim/ids/types';
 import {upgradeLock, type Standing} from './buildLock';
 
@@ -66,8 +67,14 @@ export function statusLine(b: BuildingSnap): StatusLine {
     status === Status.noTool;
   const good = waits && b.missing !== NO_GOOD ? b.missing : 0;
   const named = good ? `: ${goodDef(good).name.toLowerCase()}` : '';
+  // A smithy with all it is to keep in store is well, and not working.
+  const resting =
+    b.type === BuildingTypeId.smithy &&
+    b.state === BuildingState.built &&
+    status === Status.ok &&
+    b.progress01 === 0;
   return {
-    text: STATUS_WORDS[status] + named,
+    text: resting ? 'Nothing to forge' : STATUS_WORDS[status] + named,
     good,
     tone:
       status === Status.ok

@@ -18,6 +18,7 @@ import type {BuildingStatus, GoodId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import {bool, dict, int, record, type Infer} from '../schema.ts';
 import {emit, type Building, type Unit, type World} from '../world.ts';
+import {canStartCycle, startCycle} from './heavyFood.ts';
 import {bookings, unreserved, type Bookings} from './logisticsJobs.ts';
 import {consume, produce} from './logisticsLedger.ts';
 import {doorIdx, reachableFromStore, storesOf} from './logisticsPlaces.ts';
@@ -25,6 +26,7 @@ import {isWalking, tileOf, walkRoute} from './movement.ts';
 import {gather, tripsSlice} from './productionGather.ts';
 import {farm} from './productionPaddy.ts';
 import {raisePackHorse, stableSlice} from './productionStable.ts';
+import {nextToForge} from './smithing.ts';
 import {leaveTrade, postOf, workerOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
 
@@ -108,6 +110,8 @@ function convert(
     for (const [good, n] of goodEntries(recipe.inputs)) {
       if ((b.inputs[good] ?? 0) < n) return standing(Status.noInput, good);
     }
+    if (!canStartCycle(world, b)) return standing(Status.noFood);
+    startCycle(world, b);
     // Into the kiln: from here they are no longer goods.
     for (const [good, n] of goodEntries(recipe.inputs)) {
       addGoods(b.inputs, good, -n);
@@ -130,6 +134,16 @@ function convert(
   return WORKING;
 }
 
+/** A smithy works whichever recipe is wanted most (smithing.ts), and rests
+ * when nothing is. */
+function forge(world: World, b: Building, worker: Unit): Work {
+  const i = b.progress > 0 ? b.recipe : nextToForge(world, b);
+  const recipe = buildingDef(b.type).recipes[i];
+  if (recipe) return convert(world, b, worker, recipe, i);
+  if (atPost(world, b, worker)) worker.action = Action.idle;
+  return standing(Status.ok);
+}
+
 function work(world: World, b: Building, pass: Pass): Work | null {
   if (b.paused) {
     const idle = workerOf(world, b);
@@ -145,7 +159,8 @@ function work(world: World, b: Building, pass: Pass): Work | null {
     if (!atPost(world, b, worker)) return standing(Status.ok);
     return farm(world, b, worker) ? WORKING : standing(Status.ok);
   }
-  // The first recipe it can work. (A smithy's choice is task 2B's.)
+  if (b.type === BuildingTypeId.smithy) return forge(world, b, worker);
+  // The first recipe it can work.
   let blocked: Work | null = null;
   for (let i = 0; i < def.recipes.length; i++) {
     const recipe = def.recipes[i]!;
@@ -156,8 +171,16 @@ function work(world: World, b: Building, pass: Pass): Work | null {
         : recipe.ticks;
     const trip = getSlice(world, tripsSlice).get(b.id);
     if (trip && b.recipe !== i) continue;
+    if (!trip && !canStartCycle(world, b)) {
+      if (atPost(world, b, worker)) worker.action = Action.idle;
+      return standing(Status.noFood);
+    }
     const result = gather(world, b, worker, recipe, def.outputCap, i, ticks);
-    if (result === 'working') return WORKING;
+    if (result === 'working') {
+      // It has just set out: that is the start of a cycle.
+      if (!trip) startCycle(world, b);
+      return WORKING;
+    }
     if (result === 'idle') return standing(Status.ok);
     blocked = standing(
       result === 'outputFull' ? Status.outputFull : Status.noResource,

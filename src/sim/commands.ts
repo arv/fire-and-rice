@@ -9,7 +9,7 @@
  */
 import {gridFor, MAX_MAP_SIZE} from '../shared/grid.ts';
 import {BUILDING_TYPE_IDS} from './defs/buildings.ts';
-import {CONSUMER_IDS} from './defs/economy.ts';
+import {CONSUMER_IDS, MAX_SMITHY_KEEP} from './defs/economy.ts';
 import {GOOD_IDS} from './defs/goods.ts';
 import {UNIT_TYPE_IDS} from './defs/units.ts';
 import {UPGRADE_IDS} from './defs/upgrades.ts';
@@ -92,10 +92,19 @@ const PAYLOADS = {
     good,
     order: list(oneOf(CONSUMER_IDS), CONSUMER_IDS.length),
   }),
-  /** What smithies make, most wanted first. */
-  [K.setSmithyPriorities]: record({order: list(good, GOOD_IDS.length)}),
+  /** What smithies keep in store, most wanted first. */
+  [K.setSmithyPriorities]: record({
+    targets: list(
+      record({good, keep: int(0, MAX_SMITHY_KEEP)}),
+      GOOD_IDS.length,
+    ),
+  }),
   /** Turn a settler into a soldier at the HQ or a castle. */
   [K.assembleSoldier]: record({buildingId: id, unit: oneOf(UNIT_TYPE_IDS)}),
+  /** Take back the last such order that nobody has been armed for. */
+  [K.cancelSoldier]: record({buildingId: id, unit: oneOf(UNIT_TYPE_IDS)}),
+  /** "Keep garrisons full", for the headquarters or a castle. */
+  [K.setKeepGarrisons]: record({buildingId: id, on: bool()}),
   /** The goods a market sells. */
   [K.setMarketSales]: record({
     buildingId: id,

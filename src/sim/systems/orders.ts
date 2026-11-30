@@ -35,6 +35,7 @@ import {
   type World,
 } from '../world.ts';
 import {isAttackable} from './combatRules.ts';
+import {takeInHand} from './garrisons.ts';
 import {stopWalking, walkTo} from './movement.ts';
 import {
   LEG_ATTACK,
@@ -545,6 +546,8 @@ function applyStop(
   cmd: CommandOf<typeof K.stopUnits>,
 ): void {
   for (const unit of named(world, playerId, cmd.unitIds)) {
+    // Told to stop, he does not then walk off to a garrison.
+    takeInHand(world, unit);
     const marching = underOrders(unit);
     // A soldier under no order may still be chasing somebody.
     if (!marching && !(unit.order === Order.none && isSoldier(unit))) {

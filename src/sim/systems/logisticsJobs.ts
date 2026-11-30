@@ -15,6 +15,7 @@ import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {dict, int, oneOf, record, type Infer} from '../schema.ts';
 import {isDead, type Building, type Unit, type World} from '../world.ts';
 import {defineSlice, getSlice} from './system.ts';
+import {gearOf, isTrainee, traineesSlice} from './trainees.ts';
 
 /** Carry a good from one place to another. */
 export const HAUL = 0;
@@ -88,6 +89,15 @@ export function addBooking(bookings: Bookings, job: Job): void {
 export function bookings(world: World): Bookings {
   const out: Bookings = {out: new Map(), into: new Map(), enlisting: new Set()};
   for (const job of getSlice(world, jobsSlice).values()) addBooking(out, job);
+  // Equipment promised to settlers on their way to be armed (soldiers.ts)
+  // is spoken for on a store's shelves.
+  for (const t of getSlice(world, traineesSlice).values()) {
+    const at = world.buildings.get(t.to);
+    if (!at || !isStore(at)) continue;
+    for (const [good, n] of gearOf(t.unit)) {
+      bump(out.out, bookingKey(t.to, good), n);
+    }
+  }
   return out;
 }
 
@@ -140,7 +150,10 @@ export function isHauler(u: Unit): boolean {
 
 function atLeisure(world: World, u: Unit): boolean {
   return (
-    !u.inside && u.order === Order.none && !getSlice(world, jobsSlice).has(u.id)
+    !u.inside &&
+    u.order === Order.none &&
+    !getSlice(world, jobsSlice).has(u.id) &&
+    !isTrainee(world, u.id)
   );
 }
 

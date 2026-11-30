@@ -72,6 +72,12 @@ function mannedPaddy(v: Village, dx = 8, dy = 6): Building {
   return paddy;
 }
 
+/** The headquarters would recruit settlers for its rice, who would then
+ * carry off what a test has left at a door. */
+function recruitNobody(v: Village): void {
+  v.hq.paused = true;
+}
+
 /** A village that has got to `tick` without anything of note happening. */
 function skipTo(world: World, tick: number): void {
   world.tick = tick;
@@ -107,6 +113,7 @@ describe('the paddy year', () => {
 
   it('reaps the whole year onto the door stack, past the output cap', () => {
     const v = village(0);
+    recruitNobody(v);
     const paddy = mannedPaddy(v);
     const mark = markLedger(v.world);
     run(v.world, PADDY_PLANT_TICKS + 2);
@@ -217,6 +224,7 @@ describe('weather', () => {
 describe('spoilage', () => {
   it('throws out food left at a door for two minutes, and only food', () => {
     const v = village(0);
+    recruitNobody(v);
     const fishery = built(v, BuildingTypeId.fishery, 8, 6);
     fishery.outputs = {[GoodId.fish]: 3, [GoodId.log]: 2};
     v.hq.stock[GoodId.rice] = 5;
@@ -234,6 +242,7 @@ describe('spoilage', () => {
 
   it('ages each load from when it was put out', () => {
     const v = village(0);
+    recruitNobody(v);
     const fishery = built(v, BuildingTypeId.fishery, 8, 6);
     fishery.outputs = {[GoodId.fish]: 1};
     run(v.world, SPOIL_TICKS / 2);

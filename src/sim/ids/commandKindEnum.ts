@@ -23,6 +23,8 @@ export const choosePolicy = 21 as const;
 export const answerSubmission = 22 as const;
 export const surrender = 23 as const;
 export const admin = 24 as const;
+export const cancelSoldier = 25 as const;
+export const setKeepGarrisons = 26 as const;
 
 export type moveUnits = typeof moveUnits;
 export type attackMove = typeof attackMove;
@@ -48,3 +50,5 @@ export type choosePolicy = typeof choosePolicy;
 export type answerSubmission = typeof answerSubmission;
 export type surrender = typeof surrender;
 export type admin = typeof admin;
+export type cancelSoldier = typeof cancelSoldier;
+export type setKeepGarrisons = typeof setKeepGarrisons;
