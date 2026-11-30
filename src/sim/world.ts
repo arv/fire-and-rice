@@ -29,6 +29,7 @@ import {
 } from './footprint.ts';
 import * as State from './ids/buildingStateEnum.ts';
 import * as Status from './ids/buildingStatusEnum.ts';
+import * as Crop from './ids/cropStageEnum.ts';
 import * as Event from './ids/eventKindEnum.ts';
 import * as Match from './ids/matchStateEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
@@ -176,6 +177,13 @@ export const BUILDING = record({
   ]),
   /** The good `status` is waiting for, or NO_GOOD. */
   missing: goodOrNone,
+  /** A paddy's field, and the loads of rice in it (each comes with a load
+   * of straw): what this year's harvest will give while it grows, and what
+   * is left to reap once it is ripe. */
+  crop: oneOf([Crop.fallow, Crop.growing, Crop.ripe]),
+  cropLoads: int(0),
+  /** The tick the oldest food waiting outside spoils, or -1. */
+  spoilTick: int(-1),
   /** Destroyed this tick; removed at its end. */
   dead: bool(),
 });
@@ -378,6 +386,9 @@ export function placeBuilding(
     workerId: NO_ID,
     status: Status.ok,
     missing: NO_GOOD,
+    crop: Crop.fallow,
+    cropLoads: 0,
+    spoilTick: -1,
     dead: false,
   };
   world.buildings.set(building.id, building);
