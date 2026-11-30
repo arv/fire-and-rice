@@ -6,7 +6,8 @@
  *   pnpm exec vite --config tools/art/vite.config.ts
  *
  * SERF_ART_DIR moves the art folder (default ~/Documents/serf-art/glb), and
- * SERF_HORSE_DIR the horse's (default ~/Documents/serf-art/quaternius-animals).
+ * SERF_ANIMALS_DIR the animals' (default
+ * ~/Documents/serf-art/quaternius-animals-all).
  */
 import {createReadStream, realpathSync, statSync} from 'node:fs';
 import {homedir} from 'node:os';
@@ -64,7 +65,10 @@ export default defineConfig({
   root: fileURLToPath(new URL('.', import.meta.url)),
   plugins: [
     privateArt('/art', folder('SERF_ART_DIR', 'glb')),
-    privateArt('/horse', folder('SERF_HORSE_DIR', 'quaternius-animals')),
+    privateArt(
+      '/animals',
+      folder('SERF_ANIMALS_DIR', 'quaternius-animals-all'),
+    ),
   ],
   server: {
     host: 'localhost',

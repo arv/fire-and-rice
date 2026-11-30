@@ -17,7 +17,7 @@ pnpm exec vite --config tools/art/vite.config.ts
 
 The server listens on this machine only, on port 5190 unless `PORT` is set.
 It serves `.glb`, `.gltf`, `.png` and `.json` from that folder under `/art/`
-(and [the horse's](#the-horse) under `/horse/`), with no
+(and [the animals](#the-horse) under `/animals/`), with no
 listings, and only while developing. Nothing here is part of a build.
 
 | Address | Shows |
@@ -27,6 +27,7 @@ listings, and only while developing. Nothing here is part of a build.
 | `/?view=units` | the workers and soldiers (`&focus=`, `&turn=`, `&height=` looks higher or lower) |
 | `/?view=town&zoom=34&people=1` | a small town through the game camera (`zoom` is the distance in tiles; `&pitch=90` looks straight down) |
 | `/?view=compare&distance=12` | the woodcutter as the pack comes, beside the painted style |
+| `/?view=animals` | the twelve animals beside a worker |
 | `/?view=pieces&match=^SM_Bld_Roof` | raw pieces with their pivots, for writing recipes |
 
 Drag to orbit, right-drag to pan, wheel to zoom.
@@ -49,7 +50,7 @@ pnpm exec tsc -p tools/art --noEmit
 | `lib/artLibrary.ts` | loads a piece by name, binds materials by name, paints skin |
 | `lib/assemble.ts`, `lib/roof.ts`, `lib/surfaces.ts` | recipe to three.js group |
 | `paint/` | painting code copied from the `japan` branch |
-| `lib/unit.ts`, `lib/riggedHorse.ts`, `lib/horse.ts` | static poses, things in hands, the horse and its tack |
+| `lib/unit.ts`, `lib/animals.ts`, `lib/riggedHorse.ts`, `lib/horse.ts` | static poses, things in hands, the horse and its tack |
 
 **Scale.** Recipes are in metres from the middle of the footprint, door to
 the south (+z). One tile is `METRES_PER_TILE` = 4 m, so S is 4 m, M 8 m and
@@ -221,10 +222,12 @@ official Google Drive folder on 2026-11-30, after the same folder refused our
 download for being over its limit. The pack's `License.txt` was **not**
 obtained, so the licence rests on the page.
 
-It lives with the private art, in
-`~/Documents/serf-art/quaternius-animals` (`SERF_HORSE_DIR` moves it), and the
-dev server serves it under `/horse/`. CC0 would allow committing it; we have
-not. Without the file, the samurai and the town do not load.
+Erik then sent all twelve of the pack's glTF models as a zip, "in case we want
+to use them as doodads or some other reason". Its horse is byte for byte the
+first one. They live with the private art, in
+`~/Documents/serf-art/quaternius-animals-all` (`SERF_ANIMALS_DIR` moves it),
+and the dev server serves them under `/animals/`. CC0 would allow committing
+them; we have not. Without them, the samurai and the town do not load.
 
 | | |
 |---|---|
@@ -233,7 +236,8 @@ not. Without the file, the samurai and the town do not load.
 | Materials | eight flat colours, no textures |
 | Clips | `Idle`, `Idle_2`, `Idle_Headlow`, `Idle_HitReact1`, `Idle_HitReact2`, `Eating`, `Walk` (1.17 s), `Gallop` (0.6 s), `Gallop_Jump`, `Jump_toIdle`, `Attack_Headbutt`, `Attack_Kick`, `Death` |
 
-`lib/riggedHorse.ts` sizes it so its back sits under the rider, and fits a
+`lib/animals.ts` loads any of them and `lib/riggedHorse.ts` sizes the horse so
+its back sits under the rider, and fits a
 saddle to it. `?view=units&focus=samurai&clip=Gallop&time=0.15` holds any
 moment of a clip. `?horse=code` shows our earlier code-built horse
 (`lib/horse.ts`) for comparison; delete that horse once Erik is happy with
@@ -247,6 +251,26 @@ For the renderer:
   fitted to one held moment. In the game they have to follow a bone of the
   horse's back, and the rider needs seated clips.
 - It suits pack horses and the stable too.
+
+## The other animals
+
+`?view=animals` shows all twelve beside a worker (`&clip=Walk&time=0.3` holds a
+moment). Each is one self-contained file: 1,848 to 3,670 triangles, 38 to 51
+joints, four to eight flat colours, no textures.
+
+| Models | Clips |
+|---|---|
+| Horse, white horse, donkey, cow, bull, deer, stag, alpaca | the horse's 13 |
+| Fox, wolf, husky, Shiba Inu | 12: one `Attack` in place of the two, and `Idle_2_HeadLow`, `Jump_ToIdle` spelled their own way. No kick |
+
+**They are not to one scale.** At the horse's scale the fox is nearly as tall
+as the deer, so `ANIMAL_SIZE` in `lib/animals.ts` shrinks some. Those numbers
+were judged by eye.
+
+Possible uses, none decided and none in the design: deer, stag, fox and wolf as
+wildlife; the Shiba Inu around villages; donkey, ox (the bull) or white horse
+as pack and cart animals. The alpaca and husky do not belong in this setting.
+Skeletons differ (at least by joint count), so expect one bake per kind used.
 
 ## Triangle counts
 

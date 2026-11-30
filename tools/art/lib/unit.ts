@@ -4,13 +4,14 @@
  */
 import * as THREE from 'three';
 import type {BoneName, Item, Pose, UnitRecipe} from '../recipes/unitTypes.ts';
+import type {Moment} from './animals.ts';
+import {STANDING} from './animals.ts';
 import type {ArtLibrary} from './artLibrary.ts';
 import {buildBlock, buildFlag} from './assemble.ts';
 import {buildFish} from './fish.ts';
 import type {Horse} from './horse.ts';
 import {buildHorse, SADDLE_HEIGHT, stirrup, strap} from './horse.ts';
-import type {HorseMoment} from './riggedHorse.ts';
-import {buildRiggedHorse, STANDING} from './riggedHorse.ts';
+import {buildRiggedHorse} from './riggedHorse.ts';
 import {surfaceMaterial} from './surfaces.ts';
 
 const RADIANS = Math.PI / 180;
@@ -136,7 +137,7 @@ export interface MountOptions {
   /** The code-built horse in place of the rigged one, to compare them. */
   codeHorse?: boolean;
   /** What the rigged horse is doing. */
-  moment?: HorseMoment;
+  moment?: Moment;
 }
 
 /** A unit in metres, standing at the origin and facing +z. */

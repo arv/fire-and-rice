@@ -1,16 +1,12 @@
 /**
- * The horse from Quaternius's "Ultimate Animated Animal Pack" (CC0 by its
- * page), read from a private folder beside the pack's art. It is rigged,
- * with idle, walk, gallop, kick and death clips among others. This sizes it
- * to the rider, holds one moment of a clip, and fits a saddle to its back.
+ * The samurai's horse: the pack's `Horse`, sized to the rider, holding one
+ * moment of a clip, with a saddle fitted to its back.
  */
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import type {Moment} from './animals.ts';
+import {loadAnimal, STANDING} from './animals.ts';
 import type {Horse} from './horse.ts';
 import {saddle, SADDLE_HEIGHT} from './horse.ts';
-
-const FILE = '/horse/Horse.gltf';
 
 /** The top of the back under the saddle, in metres. */
 const BACK_HEIGHT = SADDLE_HEIGHT - 0.07;
@@ -20,16 +16,6 @@ const BACK_HEIGHT = SADDLE_HEIGHT - 0.07;
  * ahead of half way between the fore and hind hooves.
  */
 const SADDLE_AT = 0;
-
-let loaded: ReturnType<GLTFLoader['loadAsync']> | null = null;
-
-export interface HorseMoment {
-  clip: string;
-  /** Seconds into the clip. */
-  time: number;
-}
-
-export const STANDING: HorseMoment = {clip: 'Idle', time: 0};
 
 /** The posed horse as plain triangles in the world, for measuring. */
 function bake(root: THREE.Object3D): THREE.Mesh[] {
@@ -76,32 +62,10 @@ function surface(
   return ray.intersectObjects(meshes, false)[0]?.point ?? null;
 }
 
-export async function buildRiggedHorse(moment: HorseMoment): Promise<Horse> {
-  loaded ??= new GLTFLoader().loadAsync(FILE);
-  const gltf = await loaded;
-  const model = clone(gltf.scene);
-  model.traverse(object => {
-    if (!(object instanceof THREE.Mesh)) return;
-    const old = object.material as THREE.MeshStandardMaterial;
-    // Flat facets and the same lighting as everything beside it.
-    object.material = new THREE.MeshLambertMaterial({
-      name: old.name,
-      color: old.color,
-      flatShading: true,
-    });
-    object.castShadow = true;
-    object.receiveShadow = true;
-    // The bind pose's bounds do not cover a gallop.
-    object.frustumCulled = false;
-  });
-  const clip = THREE.AnimationClip.findByName(gltf.animations, moment.clip);
-  if (!clip) throw new Error(`the horse has no clip called ${moment.clip}`);
-
+export async function buildRiggedHorse(moment: Moment): Promise<Horse> {
+  const {model, pose} = await loadAnimal('Horse');
   // Sized and placed from how it stands, whatever it is doing now.
-  const idle = THREE.AnimationClip.findByName(gltf.animations, STANDING.clip)!;
-  const mixer = new THREE.AnimationMixer(model);
-  mixer.clipAction(idle).play();
-  mixer.setTime(0);
+  pose(STANDING);
   const standing = bake(model);
   const up = new THREE.Vector3(0, 1, 0);
   // The model is a few units tall before it is sized.
@@ -111,9 +75,7 @@ export async function buildRiggedHorse(moment: HorseMoment): Promise<Horse> {
   model.scale.setScalar(scale);
   model.position.set(0, -ground * scale, -SADDLE_AT * scale);
 
-  mixer.stopAllAction();
-  mixer.clipAction(clip).play();
-  mixer.setTime(moment.time);
+  pose(moment);
   const posed = bake(model);
 
   const object = new THREE.Group();

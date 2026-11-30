@@ -8,12 +8,14 @@
  *                    &clip=Gallop&time=0.2 (the horse)  &horse=code
  *   ?view=town       &zoom=34            &people=1     &pitch=90
  *   ?view=compare    &distance=34        pack untouched beside painted style
+ *   ?view=animals    &clip=Walk&time=0.3
  *   ?view=pieces     &match=^SM_Bld_Roof     raw pieces, for writing recipes
  *   all views        &pitch= &yaw= &distance=
  */
 import {loadArtLibrary} from './lib/artLibrary.ts';
 import {Stage} from './lib/stage.ts';
 import {BUILDING_RECIPES} from './recipes/buildings.ts';
+import {showAnimals} from './views/animals.ts';
 import {showBuildings} from './views/buildings.ts';
 import {showCompare} from './views/compare.ts';
 import {showPieces} from './views/pieces.ts';
@@ -40,6 +42,7 @@ function menu(view: string): void {
   links([
     ['All buildings', ''],
     ['Units', 'view=units'],
+    ['Animals', 'view=animals'],
     ['Town', 'view=town'],
     ['Painted style', 'view=compare'],
   ]);
@@ -77,6 +80,7 @@ function menu(view: string): void {
 async function start(): Promise<void> {
   const views: Record<string, typeof showPieces> = {
     buildings: showBuildings,
+    animals: showAnimals,
     pieces: showPieces,
     town: showTown,
     units: showUnits,
