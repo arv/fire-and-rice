@@ -5,11 +5,14 @@ import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
 import {AiSeats} from '../../src/sim/aiSeats.ts';
 import type {SimCommand} from '../../src/sim/commands.ts';
 import {createWorld} from '../../src/sim/create.ts';
+import {placementProblem} from '../../src/sim/footprint.ts';
+import * as BuildingState from '../../src/sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../../src/sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../../src/sim/ids/commandKindEnum.ts';
 import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
 import {deserializeWorld, serializeWorld} from '../../src/sim/save.ts';
 import {tickWorld, type PlayerCommand} from '../../src/sim/tick.ts';
+import type {World} from '../../src/sim/world.ts';
 import {roomFromRecord, roomToRecord} from './persist.ts';
 import {
   TICK_MS,
@@ -59,7 +62,75 @@ function playBack(replay: ReplayData) {
   return world;
 }
 
+/** An order to build next to the seat's headquarters, wherever it fits. */
+function buildNearby(world: World, playerId: number): SimCommand {
+  const hq = [...world.buildings.values()].find(b => b.owner === playerId)!;
+  for (let r = 4; r < 12; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        const x = hq.x + dx;
+        const y = hq.y + dy;
+        const view = {map: world.map, buildings: world.buildings.values()};
+        const problem = placementProblem(
+          view,
+          playerId,
+          BuildingTypeId.woodcutter,
+          x,
+          y,
+        );
+        if (problem !== null) continue;
+        return {
+          kind: CommandKind.build,
+          building: BuildingTypeId.woodcutter,
+          x,
+          y,
+          facing: 0,
+        };
+      }
+    }
+  }
+  throw new Error(`no room to build for seat ${playerId}`);
+}
+
 describe('server replay recording', () => {
+  /**
+   * A restored world starts with every cache empty, and the replay of it
+   * never restarts at all: the two agree only while whatever the sim reads
+   * from a cache is what a fresh build would give.
+   */
+  it('replays a four-seat match that built things across a restart', () => {
+    const room = createRoom('closed', {ai: 0, seed: 5150, difficulty: 'hard'});
+    for (let i = 0; i < 4; i++) addSeat(room, 'human', null);
+    startMatch(room);
+    for (const seat of room.seats) {
+      order(room, seat, buildNearby(room.world!, seat.playerId));
+      advance(room, 1);
+    }
+    advance(room, 900);
+
+    const record = JSON.parse(JSON.stringify(roomToRecord(room)!));
+    const revived = roomFromRecord(record, Date.now());
+    for (const seat of revived.seats) {
+      order(revived, seat, buildNearby(revived.world!, seat.playerId));
+      advance(revived, 1);
+    }
+    advance(revived, 1500);
+
+    const built = [...revived.world!.buildings.values()].filter(
+      b =>
+        b.type === BuildingTypeId.woodcutter && b.state === BuildingState.built,
+    );
+    expect(built.length).toBeGreaterThanOrEqual(4);
+
+    const expected = serializeWorld(revived.world!);
+    revived.world!.outcome = {state: MatchState.over, winner: 0};
+    const replay = parseReplay(replayFor(revived, revived.seats[3]!)!)!;
+    // Sized by the four seats, and the log says so.
+    expect(replay.config.mapSize).toBe(revived.world!.map.play);
+    expect(replay.config.myPlayerId).toBe(3);
+    expect(serializeWorld(playBack(replay))).toBe(expected);
+  }, 120_000);
+
   it('is withheld while the match is undecided', () => {
     const room = createRoom('closed', {
       ai: 1,

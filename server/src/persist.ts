@@ -4,9 +4,10 @@
  * Every deploy replaces this process, and rooms live only in its memory —
  * so a push used to kill every match in progress, and players saw "the
  * match is gone" mid-game. Now SIGTERM serializes each running room —
- * world, seat tokens, seat kinds, per-seat fog — into one snapshot file,
- * and the next boot restores them before the listener opens, so the tokens
- * clients are already retrying with are honored by the new process.
+ * world, seat tokens, seat kinds, per-seat fog and memory — into one
+ * snapshot file, and the next boot restores them before the listener opens,
+ * so the tokens clients are already retrying with are honored by the new
+ * process.
  *
  * The file must live somewhere that outlives the container image: on
  * Railway that is a volume, whose mount path arrives as
@@ -23,12 +24,14 @@
 import {mkdirSync, readFileSync, renameSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {deflateSync, inflateSync} from 'node:zlib';
 import type {LobbyConfig} from '../../src/protocol/lobby.ts';
-import type {BuildingSnap} from '../../src/protocol/messages.ts';
+import type {BuildingSnap, MapSnapshot} from '../../src/protocol/messages.ts';
 import {tileCount} from '../../src/shared/grid.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
 import {AiSeats} from '../../src/sim/aiSeats.ts';
 import type {EntityId} from '../../src/sim/ids/types.ts';
+import {emptyGrid, MIRRORED_GRIDS} from '../../src/sim/map.ts';
 import {deserializeWorld, serializeWorld} from '../../src/sim/save.ts';
 import {
   TICK_MS,
@@ -47,8 +50,11 @@ interface PersistedSeat {
    * world (SeatVision accumulates it per seat), so without this a deploy
    * would hand every player back a freshly darkened map. */
   explored: string;
-  /** Enemy buildings as this seat last saw them — the other half of the
-   * seat's memory the world does not carry. */
+  /** The map as this seat knows it (SeatView.known), packed. Absent for a
+   * computer seat, which keeps none. */
+  memory?: string;
+  /** Enemy buildings as this seat last saw them — with `memory`, what the
+   * seat knows that the world does not carry. */
   lastSeen: [EntityId, BuildingSnap][];
 }
 
@@ -67,8 +73,11 @@ interface PersistedRoom {
   replay?: Room['replay'];
 }
 
+/** Bumped when a record stops meaning what it did. */
+const SNAPSHOT_VERSION = 2;
+
 interface Snapshot {
-  version: 1;
+  version: typeof SNAPSHOT_VERSION;
   savedMs: number;
   rooms: PersistedRoom[];
 }
@@ -100,6 +109,38 @@ function unpackBits(b64: string, into: Uint8Array): void {
   for (let i = 0; i < n; i++) into[i] = (bytes[i >> 3]! >> (i & 7)) & 1;
 }
 
+function gridBytes(grid: ArrayBufferView): Uint8Array {
+  return new Uint8Array(grid.buffer, grid.byteOffset, grid.byteLength);
+}
+
+/** The mirrored grids end to end, deflated: they are long runs of the same
+ * few values, and four seats' worth would otherwise be megabytes of JSON. */
+function packMemory(known: MapSnapshot): string {
+  const bytes = Buffer.concat(MIRRORED_GRIDS.map(g => gridBytes(known[g])));
+  return deflateSync(bytes).toString('base64');
+}
+
+function unpackMemory(b64: string, size: number, play: number): MapSnapshot {
+  const bytes = inflateSync(Buffer.from(b64, 'base64'));
+  const tiles = tileCount(size);
+  const out = {size, play} as Record<string, unknown>;
+  let off = 0;
+  for (const grid of MIRRORED_GRIDS) {
+    const array = emptyGrid(grid, tiles);
+    const part = bytes.subarray(off, off + array.byteLength);
+    if (part.length !== array.byteLength) {
+      throw new Error('a seat memory does not fit the map');
+    }
+    gridBytes(array).set(part);
+    off += part.length;
+    out[grid] = array;
+  }
+  if (off !== bytes.length) {
+    throw new Error('a seat memory does not fit the map');
+  }
+  return out as unknown as MapSnapshot;
+}
+
 /** A running room as its snapshot record; lobby rooms return undefined —
  * their occupants never learned a token (those go out at 'begin'), so
  * nobody could ever claim a restored lobby seat. */
@@ -114,6 +155,7 @@ export function roomToRecord(room: Room): PersistedRoom | undefined {
       kind: s.kind,
       token: s.token,
       explored: packBits(s.view?.vision.explored ?? new Uint8Array(0)),
+      ...(s.view ? {memory: packMemory(s.view.known)} : {}),
       lastSeen: s.view ? [...s.view.lastSeen] : [],
     })),
     world: serializeWorld(room.world),
@@ -136,7 +178,14 @@ export function roomFromRecord(record: PersistedRoom, nowMs: number): Room {
     // cost paid for nobody.
     let view: SeatView | undefined;
     if (s.kind === 'human') {
-      view = new SeatView(world.map.size);
+      if (s.memory === undefined) {
+        // The world as it stands would tell the seat everything that has
+        // happened out of its sight.
+        throw new Error(`room ${record.code}: seat ${i} has no memory`);
+      }
+      view = new SeatView(
+        unpackMemory(s.memory, world.map.size, world.map.play),
+      );
       unpackBits(s.explored, view.vision.explored);
       for (const [id, snap] of s.lastSeen) view.lastSeen.set(id, snap);
     }
@@ -171,9 +220,6 @@ export function roomFromRecord(record: PersistedRoom, nowMs: number): Room {
     closedTick: world.tick,
     queued: [],
     lastVisionTick: -1,
-    // All-ones on purpose: the delta history that fed the old process's
-    // stamps is gone, so every tile counts as changed until sent once.
-    tileChangedTick: new Uint32Array(tileCount(world.map.size)).fill(1),
     pumpMsAvg: 0,
     pumpMsPeak: 0,
     // Every seat starts disconnected, so the standard sweep applies: a room
@@ -215,10 +261,19 @@ export function roomFromRecord(record: PersistedRoom, nowMs: number): Room {
 export function persistRooms(): number {
   const records: PersistedRoom[] = [];
   for (const room of roomsIterable()) {
-    const record = roomToRecord(room);
-    if (record) records.push(record);
+    // One room that cannot be saved costs that room, not everybody's.
+    try {
+      const record = roomToRecord(room);
+      if (record) records.push(record);
+    } catch (err) {
+      console.error(`[serf] room ${room.code} failed to persist:`, err);
+    }
   }
-  const snapshot: Snapshot = {version: 1, savedMs: Date.now(), rooms: records};
+  const snapshot: Snapshot = {
+    version: SNAPSHOT_VERSION,
+    savedMs: Date.now(),
+    rooms: records,
+  };
   const dir = stateDir();
   mkdirSync(dir, {recursive: true});
   // Whole file, then rename: a SIGKILL mid-write (the grace period running
@@ -243,7 +298,7 @@ export function restorePersistedRooms(nowMs: number): number {
     const snapshot = JSON.parse(raw) as Omit<Snapshot, 'version'> & {
       version: number;
     };
-    if (snapshot.version !== 1) {
+    if (snapshot.version !== SNAPSHOT_VERSION) {
       console.warn(
         `[serf] rooms snapshot is version ${snapshot.version}; ignoring it`,
       );
