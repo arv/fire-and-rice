@@ -3,6 +3,12 @@
 Checked 2026-11-30. **This is not legal advice.** It is a reading of the
 published terms by someone who is not a lawyer.
 
+## Decision (Erik, 2026-11-30)
+
+We use the Synty assets on the web. Encryption may come later, if things allow.
+The verdicts below are unchanged: §4c's extraction rule is still unclear, and
+converted files still stay out of the public repo.
+
 ## Verdicts
 
 | # | Question | Verdict |
