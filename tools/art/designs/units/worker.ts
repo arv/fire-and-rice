@@ -467,24 +467,32 @@ const STRAW_SHEAF: readonly Item[] = [
   ),
 ];
 
-/** Cut rice held by the middle, its heavy ears bent over. */
-const RICE: readonly Item[] = Array.from({length: 13}, (_, i) => {
-  const a = i * 2.4;
-  const r = 0.012 + (i % 4) * 0.012;
-  const x = Math.cos(a) * r;
-  const z = Math.sin(a) * r;
-  const top: Vec3 = [x * 3.4, 0.22, 0.07 + z * 3.4];
-  return [
-    rod('straw', 'hand_l', [x * 0.5, -0.24, 0.05 + z * 0.5], top, 0.014),
-    rod(
+/**
+ * A bunch of cut rice held by its stalks: the pack's rice plant above the
+ * fist, turned three ways so its ears hang all round, and the cut ends below.
+ */
+const RICE: readonly Item[] = [
+  ...[0, 40, 100].map(turn =>
+    piece('SM_Env_Rice_01', 'hand_l', [0, 0.035, 0.055], {
+      rotate: [0, turn, 0],
+      scale: 0.48,
+    }),
+  ),
+  // The stalks below the fist, cut off short.
+  ...Array.from({length: 11}, (_, i) => {
+    const a = i * 2.4;
+    const r = 0.006 + (i % 3) * 0.008;
+    const x = Math.cos(a) * r;
+    const z = Math.sin(a) * r;
+    return rod(
       'straw',
       'hand_l',
-      top,
-      [x * 6.5, 0.15 - (i % 3) * 0.025, 0.08 + z * 6.5],
-      0.03,
-    ),
-  ];
-}).flat();
+      [x * 2.4, -0.16 - (i % 3) * 0.008, 0.055 + z * 2.4],
+      [x, 0.09, 0.055 + z],
+      0.012,
+    );
+  }),
+];
 
 const WORKERS: readonly UnitRecipe[] = [
   // Red hat, wooden mallet.
