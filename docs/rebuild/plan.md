@@ -27,6 +27,7 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   "playable mostly zoomed out" (section 13). An overview of the whole map is
   a minimap's job. The map editor is the one exception: it may zoom out until
   the whole map is in view.
+- **Minimap:** milestone 1 includes a simple one.
 
 ## Conventions (every task)
 
@@ -157,7 +158,7 @@ the contracts). T2 runs on Sonnet at low effort.
 | 1A Map | Terrain types, resource nodes, generator, map file, editor brushes |
 | 1B Carriers | Travel-time fields, roads, demand and reservations, stores, priorities, construction, staffing, woodcutter and charcoal kiln, jams, invariants and fuzz |
 | 1C World view | Placeholder shapes, fog, goods on carriers and beside doors, camera, picking, idle markers, debug overlay; uses T1. People and goods stay true scale; 1C caps the camera's zoom-out (about 45 tiles deep) |
-| 1D Shell | Snapshot v2, unit rows, wire size, top bar, build menu, building panel, control groups, solo save and load |
+| 1D Shell | Snapshot v2, unit rows, wire size, top bar, build menu, building panel, control groups, solo save and load, a simple minimap (terrain, fog, buildings and people, the camera's outline, click to move there) |
 
 #### Who owns what
 
