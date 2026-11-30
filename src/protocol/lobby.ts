@@ -4,7 +4,7 @@
  * the world from its own sanitized copy. Nothing here is trusted off the
  * wire: sanitizeLobbyConfig is the one gate.
  */
-import {DEFAULT_MAP_SIZE, MAX_MAP_SIZE, MIN_MAP_SIZE} from '../shared/grid.ts';
+import {MAX_MAP_SIZE, MIN_MAP_SIZE} from '../shared/grid.ts';
 
 export interface LobbyConfig {
   /** Computer seats to fill at match start. A joining human takes a chair
@@ -12,8 +12,9 @@ export interface LobbyConfig {
   ai: number;
   /** Worldgen seed. */
   seed: number;
-  /** Playable side in tiles. */
-  size: number;
+  /** Playable side in tiles. Absent unless the host names one: the world
+   * is then sized by how many sit down (sim/defs/mapGen.ts). */
+  size?: number;
   /** 'easy', 'normal' or 'hard' for the computer seats; a word the sim does
    * not know is normal. */
   difficulty: string;
@@ -28,7 +29,6 @@ export function defaultLobbyConfig(): LobbyConfig {
   return {
     ai: 0,
     seed: DEFAULT_SEED,
-    size: DEFAULT_MAP_SIZE,
     difficulty: 'normal',
   };
 }
