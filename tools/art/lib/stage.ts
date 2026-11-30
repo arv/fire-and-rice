@@ -1,0 +1,112 @@
+/** The preview's scene: light, ground, camera, and labels over things. */
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+/** The game's camera (src/render/camera.ts): square to the grid. */
+export const GAME_PITCH = 55;
+export const GAME_FOV = 35;
+
+export interface Framing {
+  target: THREE.Vector3;
+  /** Tiles from the target. */
+  distance: number;
+  /** Degrees down from level, and round from straight on. */
+  pitch: number;
+  yaw: number;
+}
+
+export class Stage {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(GAME_FOV, 1, 0.1, 900);
+  readonly renderer: THREE.WebGLRenderer;
+  readonly controls: OrbitControls;
+  #sun = new THREE.DirectionalLight(0xfff0d4, 2.4);
+  #labels: {at: THREE.Vector3; element: HTMLElement}[] = [];
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      preserveDrawingBuffer: true,
+    });
+    this.renderer.setPixelRatio(window.devicePixelRatio);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.scene.background = new THREE.Color(0x9db4bd);
+    this.scene.add(new THREE.HemisphereLight(0xd4e4ff, 0x6a5a3c, 1.7));
+    this.#sun.castShadow = true;
+    this.#sun.shadow.mapSize.set(4096, 4096);
+    this.#sun.shadow.normalBias = 0.02;
+    this.scene.add(this.#sun, this.#sun.target);
+    this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.addEventListener('change', () => this.draw());
+    window.addEventListener('resize', () => this.resize());
+    this.resize();
+  }
+
+  /** Flat grass with the tile grid on it. */
+  ground(size: number): void {
+    const plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(size, size).rotateX(-Math.PI / 2),
+      new THREE.MeshLambertMaterial({color: 0x768f4a}),
+    );
+    plane.position.y = -0.002;
+    plane.receiveShadow = true;
+    const grid = new THREE.GridHelper(size, size, 0x4c5f30, 0x4c5f30);
+    (grid.material as THREE.Material).opacity = 0.28;
+    (grid.material as THREE.Material).transparent = true;
+    this.scene.add(plane, grid);
+  }
+
+  frame({target, distance, pitch, yaw}: Framing): void {
+    const p = (pitch * Math.PI) / 180;
+    const y = (yaw * Math.PI) / 180;
+    this.camera.position
+      .set(Math.sin(y) * Math.cos(p), Math.sin(p), Math.cos(y) * Math.cos(p))
+      .multiplyScalar(distance)
+      .add(target);
+    this.controls.target.copy(target);
+    const reach = Math.max(8, distance * 0.75);
+    const shadow = this.#sun.shadow.camera;
+    shadow.left = shadow.bottom = -reach;
+    shadow.right = shadow.top = reach;
+    shadow.far = reach * 6;
+    shadow.updateProjectionMatrix();
+    this.#sun.target.position.copy(target);
+    this.#sun.position
+      .set(-0.55, 1, 0.45)
+      .multiplyScalar(reach * 2)
+      .add(target);
+    this.controls.update();
+    this.draw();
+  }
+
+  label(text: string, at: THREE.Vector3): void {
+    const element = document.createElement('div');
+    element.className = 'label';
+    element.textContent = text;
+    document.body.append(element);
+    this.#labels.push({at, element});
+  }
+
+  resize(): void {
+    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
+    this.camera.aspect = window.innerWidth / window.innerHeight;
+    this.camera.updateProjectionMatrix();
+    this.draw();
+  }
+
+  /** Nothing moves, so a frame is drawn only when something changed. */
+  draw(): void {
+    this.camera.updateMatrixWorld();
+    this.renderer.render(this.scene, this.camera);
+    for (const {at, element} of this.#labels) {
+      const p = at.clone().project(this.camera);
+      element.hidden = p.z > 1;
+      element.style.left = `${((p.x + 1) / 2) * window.innerWidth}px`;
+      element.style.top = `${((1 - p.y) / 2) * window.innerHeight}px`;
+    }
+  }
+}

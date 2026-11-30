@@ -1,0 +1,86 @@
+/**
+ * The art preview: tier I buildings and units built from the private Synty
+ * folder. Run it with tools/art/vite.config.ts. The links along the top set
+ * the options below; all of them can be typed too.
+ *
+ *   ?view=buildings  &focus=fort,market  &roof=thatch|shingle|tile
+ *   ?view=units      &focus=ashigaru     &turn=35
+ *   ?view=town       &zoom=34            &people=1.6   &pitch=90
+ *   ?view=pieces     &match=^SM_Bld_Roof     raw pieces, for writing recipes
+ *   all views        &pitch= &yaw= &distance=
+ */
+import {loadArtLibrary} from './lib/artLibrary.ts';
+import {Stage} from './lib/stage.ts';
+import {BUILDING_RECIPES} from './recipes/buildings.ts';
+import {showBuildings} from './views/buildings.ts';
+import {showPieces} from './views/pieces.ts';
+import {showTown} from './views/town.ts';
+import {showUnits} from './views/units.ts';
+
+const query = new URLSearchParams(location.search);
+const status = document.querySelector<HTMLElement>('#status')!;
+
+/** A row of links, one for each choice, the current one marked. */
+function links(choices: readonly [label: string, search: string][]): void {
+  const row = document.createElement('span');
+  for (const [label, search] of choices) {
+    const a = document.createElement('a');
+    a.textContent = label;
+    a.href = `?${search}`;
+    if (search === location.search.slice(1)) a.ariaCurrent = 'page';
+    row.append(a);
+  }
+  document.querySelector('nav')!.append(row);
+}
+
+function menu(view: string): void {
+  links([
+    ['All buildings', ''],
+    ['Units', 'view=units'],
+    ['Town', 'view=town'],
+  ]);
+  if (view === 'town') {
+    const people = query.get('people') ?? '1.6';
+    links(
+      [14, 34, 80].map(zoom => [
+        `Zoom ${zoom}`,
+        `view=town&zoom=${zoom}&people=${people}`,
+      ]),
+    );
+    const zoom = query.get('zoom') ?? '34';
+    links(
+      ['1', '1.6', '2.2'].map(size => [
+        `People ${size}×`,
+        `view=town&zoom=${zoom}&people=${size}`,
+      ]),
+    );
+    links([
+      ['Straight down', `view=town&zoom=${zoom}&people=${people}&pitch=90`],
+    ]);
+  } else if (view === 'buildings') {
+    links(BUILDING_RECIPES.map(r => [r.name, `focus=${r.key}`]));
+  }
+}
+
+async function start(): Promise<void> {
+  const views: Record<string, typeof showPieces> = {
+    buildings: showBuildings,
+    pieces: showPieces,
+    town: showTown,
+    units: showUnits,
+  };
+  const name = query.get('view') ?? 'buildings';
+  menu(name);
+  const library = await loadArtLibrary();
+  const stage = new Stage(document.querySelector('canvas')!);
+  const summary = await (views[name] ?? showBuildings)(stage, library, query);
+  await library.texturesReady();
+  stage.draw();
+  status.textContent = summary;
+  document.body.dataset['ready'] = 'true';
+}
+
+start().catch((error: unknown) => {
+  status.textContent = String(error);
+  console.error(error);
+});

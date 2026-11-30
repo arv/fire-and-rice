@@ -1,0 +1,243 @@
+# Art: first buildings and units from the Synty pack
+
+The preview is in [tools/art](../../tools/art). Read
+[asset-licence.md](asset-licence.md) first: **no file from the pack, and
+nothing derived from it, goes into this repository.** What is committed here is
+our own code and recipes: piece names and where to put them.
+
+## Running it
+
+The art lives in a private folder outside every git checkout, by default
+`~/Documents/serf-art/glb` (a copy of the converted export, with
+`manifest.json` and `textures/`). `SERF_ART_DIR` points somewhere else.
+
+```bash
+pnpm exec vite --config tools/art/vite.config.ts
+```
+
+The server listens on this machine only, on port 5190 unless `PORT` is set.
+It serves `.glb`, `.png` and `.json` from that folder under `/art/`, with no
+listings, and only while developing. Nothing here is part of a build.
+
+| Address | Shows |
+|---|---|
+| `/` | every building on its footprint, at the game's 55° pitch |
+| `/?focus=fort,market` | some of them up close (`&roof=tile` or `shingle` tries another tier) |
+| `/?view=units` | the workers and soldiers (`&focus=`, `&turn=`) |
+| `/?view=town&zoom=34&people=1.6` | a small town through the game camera (`zoom` is the distance in tiles; `&pitch=90` looks straight down) |
+| `/?view=pieces&match=^SM_Bld_Roof` | raw pieces with their pivots, for writing recipes |
+
+Drag to orbit, right-drag to pan, wheel to zoom.
+
+```bash
+pnpm exec tsc -p tools/art --noEmit
+```
+
+`package.json` is untouched, so `pnpm typecheck` does not run this yet. Add
+`&& tsc -p tools/art --noEmit` to it when merging.
+
+## What is in it
+
+| File | What it holds |
+|---|---|
+| `recipes/types.ts`, `recipes/unitTypes.ts` | the shape of a recipe: plain data |
+| `recipes/kit.ts` | the one kit: walls, posts, roof, plus palisade and log stack. Helpers return plain parts |
+| `recipes/buildings.ts` | the ten tier I buildings |
+| `recipes/units.ts` | nine workers and three soldiers |
+| `lib/artLibrary.ts` | loads a piece by name, binds materials by name, paints skin |
+| `lib/assemble.ts`, `lib/roof.ts`, `lib/surfaces.ts` | recipe to three.js group |
+| `lib/unit.ts`, `lib/horse.ts` | static poses, things in hands, the stand-in horse |
+
+**Scale.** Recipes are in metres from the middle of the footprint, door to
+the south (+z). One tile is `METRES_PER_TILE` = 4 m, so S is 4 m, M 8 m and
+L 12 m. The game scales a group by 1/4.
+
+**Kit.** `house()` builds walls from the pack's 2.5 × 3 m modules
+(`SM_Bld_Wall_01`, `_Doorway_02`, `_Window_01`, `_07`, `_08`), corner posts
+from `SM_Bld_Wall_Pillar_01`, and a gabled roof made by code. A doorway gets a
+dark box behind it so it does not show the grass beyond.
+
+**Tiers.** A roof is `{roof: 'thatch' | 'shingle' | 'tile'}`. Tile uses the
+pack's `MI_Roof_01` texture on our roof shape; thatch and shingle textures are
+drawn by code on a canvas. Changing that one word changes a building's tier.
+The shrine uses the pack's ready-made shrine, which is tiled at every tier.
+
+## What was used
+
+The pack has **no ready-made houses**: Unreal's pre-assembled buildings did
+not survive the export. The only whole structures are shrines, a pagoda and
+gates. We use one of them (`SM_Bld_Shrine_01`).
+
+| Building | Told apart by | From the pack, besides the kit |
+|---|---|---|
+| Headquarters | two storeys, drum, banners | drum and stand, straw bags, barrels |
+| Woodcutter | log stack, chopping block | axe (generic pack) |
+| Charcoal kiln | clay mound with chimney (code) | straw bag, basket |
+| Quarry | rock face, cut blocks | two rocks and gravel (recoloured), pickaxe |
+| Rice paddy | flooded field in banks | `SM_Env_Rice_01` |
+| Fishery | drying rack over water | fish, basket, barrel |
+| Market | cloth stalls, parasol | stalls, parasol, bench, sign, bags, barrels, baskets |
+| Shrine | red torii | shrine, torii, stone lanterns |
+| Watchtower | height | posts, railing, ladder |
+| Fort | palisade, gate, raised keep | stairs, target, barrel |
+
+Units use three bodies: `SK_Chr_Generic_Male_01` for every worker,
+`SK_Chr_Soldier_Male_01` for ashigaru and musketeer, and
+`SK_Chr_Samurai_Male_01`. They share one skeleton (49 joints, same names,
+order and offsets), so **one animation bake serves all three**.
+
+| Unit | Hat | Carries |
+|---|---|---|
+| Carrier | flat straw | yoke with two buckets |
+| Builder | red | hammer |
+| Woodcutter | brown | axe |
+| Charcoal burner | black | black sack on the back |
+| Quarry worker | white | pickaxe |
+| Rice farmer | wide pointed straw | sickle |
+| Fisher | brown pointed | fish, basket at the hip |
+| Merchant | none | pack frame |
+| Priest | tall white cap (code) | staff |
+| Ashigaru | black war hat | spear, back banner |
+| Musketeer | black war hat | matchlock, back banner |
+| Mounted samurai | crested helmet | sword, back banner, horse |
+
+In all: 50 pieces, 5.4 MB of GLB and eight textures, 13.2 MB as PNG.
+
+## Missing from the pack
+
+| Missing | What stands in |
+|---|---|
+| **A horse** (there are no animals at all) | `lib/horse.ts`, a code-built stand-in. A real, rigged horse is needed for the samurai, the stable and pack horses |
+| Thatch and shingle roofs | our roof shape with drawn textures |
+| Charcoal kiln | code-built dome and chimney (`SM_Prop_Furnace_01` is there for the tatara later) |
+| Fishing net | the fisher holds a fish; the fishery has a rack |
+| Priest's cap | a code-built drum |
+| Solid timber palisade | code-built stakes (the pack's bamboo fence reads as a ranch fence) |
+| Paddy water and banks, quarry blocks, stall awnings, team banners | code-built blocks |
+| Water, glass and other Unreal-only materials | flat colours |
+| Character skin and colour variants | see below |
+| Animations for these characters | see below |
+
+Things the export lost, and what `artLibrary.ts` does about them:
+
+- **Skin.** Faces and hands map to a patch of the palette that Unreal tinted;
+  it is white in the palette variants checked. For skinned meshes only, we
+  paint one skin colour on that patch of a copy of the palette, in memory.
+  Everyone has the same tone.
+- **Foliage** is flat cards that light nearly black. It gets a little
+  self-light.
+- **Rocks** came out nearly black. A recipe part can set `surface` to replace
+  a piece's materials with a plain colour.
+
+## Animations
+
+The characters have none. Poses are static: `applyPose` turns each limb to
+point where the recipe says. Hands stay open, since fingers are not posed.
+
+The export includes seven Epic mannequin clips. **Do not use them:** Epic's
+own sample content is normally licensed for Unreal only (not checked against
+this project's copy), and it is a different skeleton.
+
+Clips to get, likely from Mixamo. **Nothing has been signed up for or
+downloaded; ask Erik first.** The names below describe what is needed, not
+Mixamo's clip names, which have not been searched.
+
+| Who | Clips |
+|---|---|
+| Everyone | idle, walk |
+| Carriers | walk holding a load in both arms, walk with a shoulder yoke |
+| Workers | chop (woodcutter), pick swing (quarry), reap bent over (farmer), hammer (builder), haul or cast from the water (fisher), talk and trade (merchant), pray (priest), tend a fire (charcoal burner) |
+| Ashigaru | spear idle, walk, run, thrust, braced spear wall, hit, death |
+| Musketeer | idle, walk, aim, fire, reload, club or short-sword attack, hit, death |
+| Samurai | seated idle, seated slash, seated charge, fall, death |
+| Horse | idle, walk, gallop, death. Mixamo animates people, so the horse needs its own rig and clips from elsewhere |
+
+Mixamo files must be kept with the private art, not in the repository.
+
+## Triangle counts
+
+As the preview counts them, without ground or shadows. "Draws now" is one per
+mesh. "Materials" is the draw calls one building would cost once its parts are
+merged by material.
+
+| Building | Triangles | Draws now | Materials |
+|---|--:|--:|--:|
+| Headquarters | 12,847 | 137 | 14 |
+| Woodcutter | 1,638 | 44 | 10 |
+| Charcoal kiln | 2,278 | 17 | 6 |
+| Quarry | 5,524 | 18 | 5 |
+| Rice paddy | 1,990 | 83 | 6 |
+| Fishery | 3,836 | 35 | 9 |
+| Market | 20,616 | 52 | 8 |
+| Shrine | 6,422 | 9 | 5 |
+| Watchtower | 3,300 | 25 | 5 |
+| Fort | 8,989 | 231 | 12 |
+
+| Unit | Triangles |
+|---|--:|
+| Workers | 2,298 – 4,150 |
+| Ashigaru, musketeer | 5,328, 5,478 |
+| Mounted samurai (with the stand-in horse) | 9,048 |
+
+The crowd test held 60 fps with 1000 people of 3,264 triangles, and 33 M
+triangles was far too many ([crowd.md](crowd.md)). These units fit. The
+market is the one building worth slimming.
+
+The town view (15 buildings, 72 people, nothing merged or instanced) drew
+about 790,000 triangles in about 2,900 draw calls, shadows included. Frame
+rate was **not** measured.
+
+## For the renderer (1C, wave 5)
+
+**Buildings**
+
+1. Once per building type, tier and owner: `buildRecipe`, then bake every
+   mesh's world transform into its geometry and merge by material
+   (`mergeGeometries`). Keep only position, normal and uv, so pack pieces and
+   code blocks merge; blocks that share a material need the same attributes.
+2. Draw each type as `InstancedMesh`es, one per merged material, and scale by
+   `1 / METRES_PER_TILE`.
+3. To get near one draw per type, put the plain `surface` colours and the
+   owner's cloth into vertex colours on one material. Packing the pack's few
+   textures into one atlas would do the rest.
+4. Facing turns the whole group. Recipes face south.
+
+**Units**
+
+1. Merge body, hat and fixed things into one skinned geometry per unit type:
+   give every vertex of a rigid item weight 1 on its bone. The pack's
+   materials are one palette, so a unit type can be one draw. Code-built items
+   need UVs onto the palette or vertex colours.
+2. Bake once (`tools/crowd/walker/bakeBones.ts`) for the shared skeleton, then
+   one `WalkerCrowd` per unit type.
+3. `lib/unit.ts` places each item against the posed body, then `attach`es it
+   to its bone. After that its local transform under the bone is what to keep:
+   it holds for any clip. The recipe's offsets themselves only make sense
+   with the recipe's pose, and will want retuning once real clips set how each
+   hand sits.
+4. Add the `tintMask` attribute for team colour. Today only banners carry it.
+
+**Readability** (`?view=town`). At 34 tiles and 1.6× life size a person is
+about 26 px tall in an 800 px high view. At 80 tiles it is about 7 px at life
+size and 15 px at 2.2×. Buildings stay readable at every zoom, though the
+small thatched huts look alike far out and their props carry the difference.
+People need to grow as the camera pulls back. Far out, ashigaru and musketeers
+look the same and the owner's colour is only a small banner: the renderer
+should add a marker or put team colour on clothes.
+
+**Shipping.** The licence asks that players cannot easily extract the art.
+Do not copy this preview's way of serving loose files. A build step reading the
+private folder should pack only what the recipes name (merged, with file names
+stripped) and the deploy should fetch it from private storage. See
+[asset-licence.md](asset-licence.md).
+
+## Not verified
+
+- Frame rate, memory and load time, in any browser.
+- Any browser but the desktop app's built-in one.
+- Poses and hand grips beyond how they look from a few angles. Hands do not
+  close round tools, and some tools may pass through a hand or leg.
+- Footprints: nothing checks that a recipe stays inside its square. Roof
+  eaves and a few props reach the edge or just past it.
+- Winter, damage, construction stages, harvest states and upgrades have no
+  art yet.
