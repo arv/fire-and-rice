@@ -6,7 +6,7 @@ import type {GoodAmounts} from './goods.ts';
 import {minutes, seconds} from './time.ts';
 
 /** Build time per unit of material, counted from the last delivery. */
-export const BUILD_TICKS_PER_MATERIAL = seconds(20);
+export const BUILD_TICKS_PER_MATERIAL = seconds(5);
 
 export const RECRUIT_TICKS = seconds(30);
 export const RECRUIT_RICE = 1;

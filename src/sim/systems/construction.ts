@@ -3,7 +3,7 @@
  *
  * A builder (a settler with a hammer) walks to a site and levels the ground
  * if it needs it. Carriers bring the materials, which pile up at the site.
- * Once the last one is in, the builder works 20 s for each unit of material.
+ * Once the last one is in, the builder works a few seconds for each unit of material.
  * A site carriers cannot reach never starts, and says so.
  *
  * A builder with no site keeps the hammer a while, then returns it.
