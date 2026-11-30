@@ -129,7 +129,10 @@ export async function runMatch(
       send: commands => {
         if (!replay) host.sendCommands(commands);
       },
-      togglePause: () => changeSpeed(speed() === 0 ? resumeSpeed : 0),
+      // A shared world waits for nobody.
+      togglePause: () => {
+        if (!net) changeSpeed(speed() === 0 ? resumeSpeed : 0);
+      },
       canOrder: !replay,
     });
     /** What the seat has finished building, which is what unlocks. */
@@ -162,7 +165,7 @@ export async function runMatch(
     const root = document.getElementById('ui')!;
     teardown.push(
       mountHud(root, {
-        onSpeed: changeSpeed,
+        ...(net ? {} : {onSpeed: changeSpeed}),
         ...(net || replay
           ? {}
           : {
@@ -196,7 +199,13 @@ export async function runMatch(
                     ? await saveReplayFile(stampName(new Date()), data)
                     : null;
                   setNotice(
-                    name ? `Replay saved as ${name}` : 'No replay to save',
+                    name
+                      ? `Replay saved as ${name}`
+                      : net
+                        ? // The log would show the whole world to a seat
+                          // still playing in fog.
+                          'A replay is ready once the match is decided'
+                        : 'No replay to save',
                   );
                 });
               },

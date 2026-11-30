@@ -151,20 +151,22 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             </span>
           )}
         </Show>
-        <div class="segmented" role="group" aria-label="Game speed">
-          <For each={SPEEDS}>
-            {([value, glyph, label]) => (
-              <button
-                aria-pressed={speed() === value}
-                aria-label={label}
-                title={label}
-                onClick={() => props.hooks.onSpeed(value)}
-              >
-                <Glyph name={glyph} />
-              </button>
-            )}
-          </For>
-        </div>
+        <Show when={props.hooks.onSpeed}>
+          <div class="segmented" role="group" aria-label="Game speed">
+            <For each={SPEEDS}>
+              {([value, glyph, label]) => (
+                <button
+                  aria-pressed={speed() === value}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => props.hooks.onSpeed?.(value)}
+                >
+                  <Glyph name={glyph} />
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
         <Show when={props.hooks.onSave}>
           <button onClick={() => props.hooks.onSave?.()}>Save</button>
         </Show>

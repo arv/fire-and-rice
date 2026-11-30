@@ -4,6 +4,7 @@
  */
 import {For, Show, type JSX} from 'solid-js';
 import {HOLD_KEY, ORDER_KEYS, STOP_KEY, type OrderMode} from '../input/orders';
+import * as NetState from '../protocol/netStateEnum.ts';
 import {buildingDef} from '../sim/defs/buildings';
 import {unitDef} from '../sim/defs/units';
 import {BuildingPanel} from './BuildingPanel';
@@ -192,6 +193,15 @@ function Groups(props: {hooks: HudHooks}): JSX.Element {
   );
 }
 
+/** What to say about the connection; nothing while it is fine. */
+function netTrouble(): string | null {
+  const status = netStatus();
+  if (!status || status.state === NetState.ok) return null;
+  return status.state === NetState.gone
+    ? status.message
+    : 'Connection lost. Reconnecting…';
+}
+
 function News(): JSX.Element {
   return (
     <div class="news" aria-live="polite">
@@ -199,8 +209,12 @@ function News(): JSX.Element {
       <Show when={notice()} keyed>
         {line => <div class="panel notice">{line}</div>}
       </Show>
-      <Show when={netStatus()}>
-        {s => <div class="panel">Network state {s().state}</div>}
+      <Show when={netTrouble()}>
+        {line => (
+          <div class="panel" role="alert">
+            {line()}
+          </div>
+        )}
       </Show>
       <Show when={violations().length > 0 || debugLines().length > 0}>
         <div class="panel debug">
