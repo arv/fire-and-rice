@@ -55,7 +55,18 @@ const RIDE: Pose = {
   lowerarm_r: [-0.15, 0.05, 1],
 };
 
-function hat(piece: string, surface?: Surface, y = 0.2, scale = 1): Item {
+/**
+ * `y` is where the hat's pivot goes above the head joint. The top of the
+ * head is 0.22 m above that joint, and each hat's pivot sits differently in
+ * it, so every one is set by its own shape: the crown must come down over
+ * the skull.
+ */
+function hat(
+  piece: string,
+  surface: Surface | undefined,
+  y: number,
+  scale = 1,
+): Item {
   return {
     piece,
     on: 'head',
@@ -87,18 +98,18 @@ function worker(
 export const WORKER_RECIPES: readonly UnitRecipe[] = [
   worker('carrier', 'Carrier', YOKE, [
     {piece: 'SM_Prop_Bucket_Carrying_01', on: 'spine_03', at: [0, -0.95, -0.1]},
-    hat('SM_Prop_Hat_03', 'straw', 0.2),
+    hat('SM_Prop_Hat_03', 'straw', 0.12),
   ]),
   worker('builder', 'Builder', WORK, [
-    hat('SM_Chr_Attach_Hat_04', 'vermilion', 0.17, 0.75),
+    hat('SM_Chr_Attach_Hat_04', 'vermilion', 0.065, 0.75),
     held('SM_Prop_Tool_Hammer_01', [-55, 0, 0], 1, [0, 0.1, 0.18]),
   ]),
   worker('woodcutter', 'Woodcutter', WORK, [
-    hat('SM_Chr_Attach_Hat_04', 'wood'),
-    held('SM_Gen_Wep_Axe_01', [35, 90, 0], 1.5),
+    hat('SM_Chr_Attach_Hat_04', 'wood', 0.04),
+    held('SM_Gen_Wep_Axe_01', [55, 90, 0]),
   ]),
   worker('charcoalBurner', 'Charcoal burner', STAND, [
-    hat('SM_Chr_Attach_Hat_04', 'charred', 0.15, 0.7),
+    hat('SM_Chr_Attach_Hat_04', 'charred', 0.07, 0.7),
     {
       piece: 'SM_Prop_StrawBag_01',
       on: 'spine_03',
@@ -109,15 +120,15 @@ export const WORKER_RECIPES: readonly UnitRecipe[] = [
     },
   ]),
   worker('quarryWorker', 'Quarry worker', WORK, [
-    hat('SM_Chr_Attach_Hat_04', 'cloth', 0.15, 0.68),
-    held('SM_Gen_Wep_Pickaxe_01', [35, 90, 0], 1.6),
+    hat('SM_Chr_Attach_Hat_04', 'cloth', 0.07, 0.68),
+    held('SM_Gen_Wep_Pickaxe_01', [55, 90, 0], 1.1),
   ]),
   worker('farmer', 'Rice farmer', WORK, [
-    hat('SM_Chr_Attach_Hat_02', 'straw', 0.15, 1.25),
-    held('SM_Wep_Sickle_01', [40, 0, 0], 1.3),
+    hat('SM_Chr_Attach_Hat_02', 'straw', 0.02, 1.15),
+    held('SM_Wep_Sickle_01', [40, 0, 0]),
   ]),
   worker('fisher', 'Fisher', WORK, [
-    hat('SM_Prop_Hat_01', 'wood', 0.18),
+    hat('SM_Prop_Hat_01', 'wood', 0.135),
     held('SM_Prop_Food_Fish_01', [0, 90, 0], 0.75, [0, -0.85, 0.08]),
     {
       piece: 'SM_Prop_Basket_01',
@@ -134,8 +145,8 @@ export const WORKER_RECIPES: readonly UnitRecipe[] = [
     {
       block: 'drum',
       surface: 'cloth',
-      at: [0, 0.2, -0.02],
-      size: [0.17, 0.26, 0.2],
+      at: [0, 0.17, 0],
+      size: [0.2, 0.25, 0.22],
       on: 'head',
     },
     held('SM_Wep_Staff_02', [0, 0, 0], 0.8, [0, 0, 0.09]),
@@ -150,7 +161,7 @@ export const SOLDIER_RECIPES: readonly UnitRecipe[] = [
     pose: SPEAR,
     banner: true,
     items: [
-      hat('SM_Prop_Hat_01', 'charred', 0.2),
+      hat('SM_Prop_Hat_01', 'charred', 0.138),
       held('SM_Wep_Spear_02', [0, 0, 0], 1.25, [0, 0.1, 0.09]),
     ],
   },
@@ -161,7 +172,7 @@ export const SOLDIER_RECIPES: readonly UnitRecipe[] = [
     pose: AIM,
     banner: true,
     items: [
-      hat('SM_Prop_Hat_01', 'charred', 0.2),
+      hat('SM_Prop_Hat_01', 'charred', 0.138),
       held('SM_Wep_Rifle_02', [0, 0, 0], 1.15, [0.02, 0.07, -0.02]),
     ],
   },
@@ -173,7 +184,7 @@ export const SOLDIER_RECIPES: readonly UnitRecipe[] = [
     banner: true,
     mounted: true,
     items: [
-      hat('SM_Chr_Attach_Helmet_02', undefined, 0.16),
+      hat('SM_Chr_Attach_Helmet_02', undefined, 0.05),
       held('SM_Wep_Sword_01', [35, 0, -20], 1),
     ],
   },

@@ -9,14 +9,18 @@ import type {
   RoofKind,
 } from '../recipes/types.ts';
 import type {ArtLibrary} from './artLibrary.ts';
+import {paintOver} from './paintOver.ts';
 import {buildRoof} from './roof.ts';
 import {surfaceMaterial} from './surfaces.ts';
+import {buildSweptRoof} from './sweptRoof.ts';
 
 export interface BuildOptions {
   /** The owner's colour, for flags. */
   team: number;
   /** Cover every roof in this instead, to show another tier. */
   roof?: RoofKind;
+  /** The painted style: tint and paint the pack's materials too. */
+  painted?: boolean;
 }
 
 const RADIANS = Math.PI / 180;
@@ -54,10 +58,10 @@ async function piece(
   return holder;
 }
 
-export function buildBlock(part: BlockPart): THREE.Object3D {
+export function buildBlock(part: BlockPart, paint = false): THREE.Object3D {
   const mesh = new THREE.Mesh(
     blocks[part.block],
-    surfaceMaterial(part.surface),
+    surfaceMaterial(part.surface, paint),
   );
   mesh.position.set(...part.at);
   mesh.rotation.order = 'YXZ';
@@ -105,10 +109,17 @@ async function build(
   part: Part,
   options: BuildOptions,
 ): Promise<THREE.Object3D> {
-  if ('piece' in part) return piece(library, part);
-  if ('block' in part) return buildBlock(part);
+  if ('piece' in part) {
+    const object = await piece(library, part);
+    if (options.painted && !part.surface) paintOver(object);
+    return object;
+  }
+  if ('block' in part) return buildBlock(part, options.painted);
   if ('flag' in part) return buildFlag(part, options.team);
-  const roof = buildRoof(library, {...part, roof: options.roof ?? part.roof});
+  const covered = {...part, roof: options.roof ?? part.roof};
+  const roof = covered.swept
+    ? buildSweptRoof(covered)
+    : buildRoof(library, covered);
   roof.position.set(...part.at);
   roof.rotation.y = (part.turn ?? 0) * RADIANS;
   return roof;

@@ -6,6 +6,7 @@
  *   ?view=buildings  &focus=fort,market  &roof=thatch|shingle|tile
  *   ?view=units      &focus=ashigaru     &turn=35
  *   ?view=town       &zoom=34            &people=1     &pitch=90
+ *   ?view=compare    &distance=34        pack untouched beside painted style
  *   ?view=pieces     &match=^SM_Bld_Roof     raw pieces, for writing recipes
  *   all views        &pitch= &yaw= &distance=
  */
@@ -13,6 +14,7 @@ import {loadArtLibrary} from './lib/artLibrary.ts';
 import {Stage} from './lib/stage.ts';
 import {BUILDING_RECIPES} from './recipes/buildings.ts';
 import {showBuildings} from './views/buildings.ts';
+import {showCompare} from './views/compare.ts';
 import {showPieces} from './views/pieces.ts';
 import {showTown} from './views/town.ts';
 import {showUnits} from './views/units.ts';
@@ -38,11 +40,20 @@ function menu(view: string): void {
     ['All buildings', ''],
     ['Units', 'view=units'],
     ['Town', 'view=town'],
+    ['Painted style', 'view=compare'],
   ]);
+  if (view === 'compare') {
+    links([
+      ['Close', 'view=compare'],
+      ['Nearer game view', 'view=compare&distance=12'],
+      ['Game view', 'view=compare&distance=34'],
+      ['Farthest', 'view=compare&distance=55'],
+    ]);
+  }
   if (view === 'town') {
     const people = query.get('people') ?? '1';
     links(
-      [14, 34, 80].map(zoom => [
+      [14, 34, 55].map(zoom => [
         `Zoom ${zoom}`,
         `view=town&zoom=${zoom}&people=${people}`,
       ]),
@@ -72,7 +83,16 @@ async function start(): Promise<void> {
   const name = query.get('view') ?? 'buildings';
   menu(name);
   const library = await loadArtLibrary();
-  const stage = new Stage(document.querySelector('canvas')!);
+  const canvas = document.querySelector('canvas')!;
+  if (name === 'compare') {
+    const {summary, stages} = await showCompare(canvas, library, query);
+    await library.texturesReady();
+    for (const stage of stages) stage.draw();
+    status.textContent = summary;
+    document.body.dataset['ready'] = 'true';
+    return;
+  }
+  const stage = new Stage(canvas);
   const summary = await (views[name] ?? showBuildings)(stage, library, query);
   await library.texturesReady();
   stage.draw();

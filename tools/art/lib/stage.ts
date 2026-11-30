@@ -20,10 +20,25 @@ export class Stage {
   readonly camera = new THREE.PerspectiveCamera(GAME_FOV, 1, 0.1, 900);
   readonly renderer: THREE.WebGLRenderer;
   readonly controls: OrbitControls;
-  #sun = new THREE.DirectionalLight(0xfff0d4, 2.4);
+  #sun: THREE.DirectionalLight;
+  #canvas: HTMLCanvasElement;
+  #sunFrom: THREE.Vector3;
   #labels: {at: THREE.Vector3; element: HTMLElement}[] = [];
 
-  constructor(canvas: HTMLCanvasElement) {
+  /**
+   * `painted` is the light the `japan` branch's landscape was approved in:
+   * warm and strong, from higher up.
+   */
+  constructor(canvas: HTMLCanvasElement, light: 'plain' | 'painted' = 'plain') {
+    const warm = light === 'painted';
+    this.#canvas = canvas;
+    this.#sun = new THREE.DirectionalLight(
+      warm ? 0xffe6bd : 0xfff0d4,
+      warm ? 2.95 : 2.4,
+    );
+    this.#sunFrom = warm
+      ? new THREE.Vector3(-28, 40, 22).normalize()
+      : new THREE.Vector3(-0.55, 1, 0.45).normalize();
     this.renderer = new THREE.WebGLRenderer({
       canvas,
       antialias: true,
@@ -31,11 +46,15 @@ export class Stage {
     });
     this.renderer.setPixelRatio(window.devicePixelRatio);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = warm ? 1.34 : 1.05;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.scene.background = new THREE.Color(0x9db4bd);
-    this.scene.add(new THREE.HemisphereLight(0xd4e4ff, 0x6a5a3c, 1.7));
+    this.scene.add(
+      warm
+        ? new THREE.HemisphereLight(0xbfcdea, 0x75704a, 1.25)
+        : new THREE.HemisphereLight(0xd4e4ff, 0x6a5a3c, 1.7),
+    );
     this.#sun.castShadow = true;
     this.#sun.shadow.mapSize.set(4096, 4096);
     this.#sun.shadow.normalBias = 0.02;
@@ -76,7 +95,7 @@ export class Stage {
     shadow.updateProjectionMatrix();
     this.#sun.target.position.copy(target);
     this.#sun.position
-      .set(-0.55, 1, 0.45)
+      .copy(this.#sunFrom)
       .multiplyScalar(reach * 2)
       .add(target);
     this.controls.update();
@@ -92,8 +111,9 @@ export class Stage {
   }
 
   resize(): void {
-    this.renderer.setSize(window.innerWidth, window.innerHeight, false);
-    this.camera.aspect = window.innerWidth / window.innerHeight;
+    const {clientWidth, clientHeight} = this.#canvas;
+    this.renderer.setSize(clientWidth, clientHeight, false);
+    this.camera.aspect = clientWidth / Math.max(1, clientHeight);
     this.camera.updateProjectionMatrix();
     this.draw();
   }

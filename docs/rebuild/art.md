@@ -23,8 +23,9 @@ listings, and only while developing. Nothing here is part of a build.
 |---|---|
 | `/` | every building on its footprint, at the game's 55° pitch |
 | `/?focus=fort,market` | some of them up close (`&roof=tile` or `shingle` tries another tier) |
-| `/?view=units` | the workers and soldiers (`&focus=`, `&turn=`) |
+| `/?view=units` | the workers and soldiers (`&focus=`, `&turn=`, `&height=` looks higher or lower) |
 | `/?view=town&zoom=34&people=1` | a small town through the game camera (`zoom` is the distance in tiles; `&pitch=90` looks straight down) |
+| `/?view=compare&distance=12` | the woodcutter as the pack comes, beside the painted style |
 | `/?view=pieces&match=^SM_Bld_Roof` | raw pieces with their pivots, for writing recipes |
 
 Drag to orbit, right-drag to pan, wheel to zoom.
@@ -46,6 +47,7 @@ pnpm exec tsc -p tools/art --noEmit
 | `recipes/units.ts` | nine workers and three soldiers |
 | `lib/artLibrary.ts` | loads a piece by name, binds materials by name, paints skin |
 | `lib/assemble.ts`, `lib/roof.ts`, `lib/surfaces.ts` | recipe to three.js group |
+| `paint/` | painting code copied from the `japan` branch |
 | `lib/unit.ts`, `lib/horse.ts` | static poses, things in hands, the stand-in horse |
 
 **Scale.** Recipes are in metres from the middle of the footprint, door to
@@ -61,6 +63,43 @@ dark box behind it so it does not show the grass beyond.
 pack's `MI_Roof_01` texture on our roof shape; thatch and shingle textures are
 drawn by code on a canvas. Changing that one word changes a building's tier.
 The shrine uses the pack's ready-made shrine, which is tiled at every tier.
+
+## Painted style: one example, waiting for Erik
+
+Erik, 2026-11-30: Battle Realms is the inspiration for look and feel. Earlier,
+on the `japan` branch, he approved a landscape and a painted peasant hut after
+it, wanted each building its own shape built round what it does, rejected comic
+ink outlines for good, and complained of floating things, wrongly held tools
+(a blade's edge faces down at rest) and oversized hammers and axes.
+
+`?view=compare` shows the woodcutter twice through the game camera: left as
+the pack comes, right restyled. **Only that one building is restyled. Do not
+restyle the rest until he has approved it.**
+
+What makes the right-hand side:
+
+| Layer | Where |
+|---|---|
+| Warm, strong light: exposure 1.34, hemisphere 1.25, sun `#ffe6bd` at 2.95 | `lib/stage.ts` (`japan`'s numbers) |
+| Painted grass and worn earth, with grass tufts | `paint/ground.ts` (from `japan`), `lib/paintedGround.ts` |
+| Amber thatch that swells and frays, a swept ridge beam, crossed gable timbers | `lib/sweptRoof.ts` |
+| Painted straw, grain and boards on code-built parts | `paint/paintKit.ts`, `paint/surfacePaint.ts` (from `japan`) |
+| Pack pieces and people warmed, grained and darkened at the foot; leaves left alone | `lib/paintOver.ts` |
+| Its own shape: raised house, gable to the front, saw shed, log stack, axe in the block | `recipes/styled.ts` |
+| Bushes, ferns, grass, rocks and a bucket from the pack | `recipes/styled.ts` |
+| Red for the owner | `views/compare.ts` |
+
+What was looked at: the Battle Realms: Zen Edition screenshots on Steam, and
+the pack's own screenshots on
+[Synty's store](https://syntystore.com/products/polygon-samurai-empire),
+which Erik asked us to look at. None were saved to the repository. The store
+shots show what the export lost or we have not yet used: **tile roofs in
+several colours with gilt ridge ends and ornaments, paper windows lit from
+inside, golden evening light with haze and glow, and ground crowded with
+plants, rocks and props.** Only the crowding is tried so far.
+
+The paint shader works in tiles, so it assumes the scene's unit is a tile.
+Merging for the game (below) must keep it, or bake the shading.
 
 ## What was used
 
@@ -231,16 +270,14 @@ rate was **not** measured.
    hand sits.
 4. Add the `tintMask` attribute for team colour. Today only banners carry it.
 
-**Readability** (`?view=town`). At 34 tiles and 1.6× life size a person is
-about 26 px tall in an 800 px high view. At 80 tiles it is about 7 px at life
-size and 15 px at 2.2×. Buildings stay readable at every zoom, though the
-small thatched huts look alike far out and their props carry the difference.
-
-**Erik's decision (2026-11-30): draw people at life size**, knowing they are
-about 7 px tall fully zoomed out. So do not scale them up. That leaves 1C to
-keep them readable by other means, if the playtest needs it. Far out, ashigaru
-and musketeers also look the same and the owner's colour is only a small
-banner; a marker or team colour on clothes would help (not decided).
+**Readability** (`?view=town`). People are drawn **at life size** (Erik,
+2026-11-30), and the game does not zoom out to the whole map: its camera stops
+about 45 tiles of ground deep, a camera distance of roughly 55 (our estimate
+from the 55° pitch and 35° field of view). Judge art no farther out than that.
+At 34 tiles a person is about 16 px tall in an 800 px high view. Buildings stay
+apart by shape and props; the small thatched huts are the closest pair.
+Ashigaru and musketeers look alike from far off and the owner's colour is only
+a small banner; a marker or team colour on clothes would help (not decided).
 
 Also decided that day: **keep the code-drawn thatch** for tier I, and **look
 for a rigged horse** (the stand-in stays until one is chosen).
@@ -255,6 +292,8 @@ stripped) and the deploy should fetch it from private storage. See
 
 - Frame rate, memory and load time, in any browser.
 - Any browser but the desktop app's built-in one.
+- Hats were reseated by each hat's shape and checked from a few angles at
+  head height, not from every side.
 - Poses and hand grips beyond how they look from a few angles. Hands do not
   close round tools, and some tools may pass through a hand or leg.
 - Footprints: nothing checks that a recipe stays inside its square. Roof

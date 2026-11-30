@@ -3,6 +3,8 @@
  * shingle roofs, and the plain surfaces of the few code-built blocks.
  */
 import * as THREE from 'three';
+import type {PaintName} from '../paint/surfacePaint.ts';
+import {paintedMap} from '../paint/surfacePaint.ts';
 import type {RoofKind, Surface} from '../recipes/types.ts';
 import type {ArtLibrary} from './artLibrary.ts';
 
@@ -15,13 +17,39 @@ const SURFACE_COLOURS: Record<Surface, number> = {
   straw: 0xc9a94f,
   wood: 0x6e4b2e,
   stone: 0x8f8d87,
+  cutwood: 0xc89a5c,
   vermilion: 0xb23a22,
   cloth: 0xe8e0cc,
 };
 
 const surfaces = new Map<Surface, THREE.Material>();
 
-export function surfaceMaterial(surface: Surface): THREE.Material {
+/** The surfaces the painted style gives a painting, over a warmer color. */
+const PAINTED: Partial<Record<Surface, [PaintName, number]>> = {
+  wood: ['timber', 0x7a4f2a],
+  earth: ['timber', 0x5e3c20],
+  cutwood: ['timber', 0xc28f4e],
+  straw: ['thatch', 0xcc9438],
+  cloth: ['plaster', 0xcdb98c],
+};
+const painted = new Map<Surface, THREE.Material>();
+
+export function surfaceMaterial(
+  surface: Surface,
+  paint = false,
+): THREE.Material {
+  const recipe = paint ? PAINTED[surface] : undefined;
+  if (recipe) {
+    let material = painted.get(surface);
+    if (!material) {
+      material = new THREE.MeshLambertMaterial({
+        map: paintedMap(...recipe),
+        flatShading: true,
+      });
+      painted.set(surface, material);
+    }
+    return material;
+  }
   let material = surfaces.get(surface);
   if (!material) {
     material = new THREE.MeshLambertMaterial({

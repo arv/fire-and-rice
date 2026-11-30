@@ -35,6 +35,11 @@ export interface RoofPart {
   turn?: number;
   /** Along the ridge, eave to eave across, and eaves to ridge. */
   size: Vec3;
+  /**
+   * The painted style's roof: deep thatch, a ridge beam that sweeps up at
+   * both ends, ragged eaves and crossed timbers at the gables.
+   */
+  swept?: boolean;
   /** Pack material that closes the two gable triangles. */
   gable?: string;
 }
@@ -49,6 +54,7 @@ export type Surface =
   | 'straw'
   | 'wood'
   | 'stone'
+  | 'cutwood'
   | 'vermilion'
   | 'cloth';
 

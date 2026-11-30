@@ -1,7 +1,7 @@
 /**
  * A small town seen through the game's camera: can people and buildings be
  * told apart zoomed out? `zoom` is the camera's distance in tiles (the game
- * allows 8 to 110) and `people` scales people above life size.
+ * stops near 55) and `people` scales people above life size.
  */
 import * as THREE from 'three';
 import type {ArtLibrary} from '../lib/artLibrary.ts';

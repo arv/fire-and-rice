@@ -39,7 +39,11 @@ export async function showUnits(
   stage.ground(40);
   const width = Math.max(...rows.map(row => row.length));
   stage.frame({
-    target: new THREE.Vector3(0, rows[0] === SOLDIER_RECIPES ? 1.15 : 0.8, 0),
+    target: new THREE.Vector3(
+      0,
+      Number(query.get('height') ?? (rows[0] === SOLDIER_RECIPES ? 1.15 : 0.8)),
+      0,
+    ),
     distance: Number(query.get('distance') ?? width * 1.25 + 3),
     pitch: Number(query.get('pitch') ?? 18),
     yaw: Number(query.get('yaw') ?? 0),
