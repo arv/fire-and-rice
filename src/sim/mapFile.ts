@@ -34,6 +34,7 @@ const MAP_FILE = record({
   players: int(1, 4),
   starts: list(record({x: int(0), y: int(0)}), 4),
   terrain: u8Array(),
+  sea: u8Array(),
   node: u8Array(),
   nodeAmt: u8Array(),
   height: f32Array(),
@@ -62,6 +63,7 @@ export function serializeMapFile(state: AuthoredMap): string {
       players: state.players,
       starts: state.starts,
       terrain: map.terrain,
+      sea: map.sea,
       node: map.node,
       nodeAmt: map.nodeAmt,
       height: map.height,
@@ -87,19 +89,21 @@ export function parseMapData(raw: unknown): AuthoredMap {
   if (file.starts.length !== file.players) bad('one start per player');
   const map = blankMap(file.play);
   const tiles = map.terrain.length;
-  const grids = [file.terrain, file.node, file.nodeAmt, file.height];
+  const grids = [file.terrain, file.sea, file.node, file.nodeAmt, file.height];
   if (grids.some(g => g.length !== tiles)) {
     bad(`grids must be ${gridFor(file.play)} tiles square`);
   }
   const terrains = new Set<number>(TERRAIN_IDS);
   const nodes = new Set<number>(NODE_IDS);
   if (!file.terrain.every(t => terrains.has(t))) bad('unknown terrain');
+  if (!file.sea.every(s => s <= 1)) bad('sea is 0 or 1');
   if (!file.node.every(n => nodes.has(n))) bad('unknown node');
   if (!file.height.every(h => Number.isFinite(h))) bad('bad height');
   if (file.starts.some(s => s.x + 3 > map.size || s.y + 3 > map.size)) {
     bad('a start is off the map');
   }
   map.terrain.set(file.terrain);
+  map.sea.set(file.sea);
   map.node.set(file.node);
   map.nodeAmt.set(file.nodeAmt);
   map.height.set(file.height);
