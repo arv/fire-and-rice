@@ -82,7 +82,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
     sun.target,
   );
 
-  const camera = new Camera(canvas, world.map);
+  const camera = new Camera(canvas, world.map, init.wholeMapZoom ?? false);
   const fog = new Fog(world.map.size, viewer, init.explored);
   const ground = new Ground(world.map, fog);
   const nodes = new Nodes(world.map, fog);
@@ -338,8 +338,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
         [r.left, r.bottom],
       ].map(([x, y]) => planeAt(x!, y!));
     },
-    // The placeholder view draws no fog.
-    fog: () => null,
+    fog: () => fog.grids(),
     resize,
     dispose() {
       camera.dispose();

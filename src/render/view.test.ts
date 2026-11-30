@@ -12,6 +12,7 @@ import * as U from '../sim/ids/unitTypeIdEnum.ts';
 import {blankMap} from '../sim/map.ts';
 import {buildingModel, siteModel} from './buildingModels.ts';
 import {delivered} from './buildings.ts';
+import {MAX_DISTANCE, wholeMapDistance} from './camera.ts';
 import {Fog} from './fog.ts';
 import {goodGeometry} from './goodShapes.ts';
 import {heightAt, heightRange, rayGround} from './heights.ts';
@@ -98,6 +99,13 @@ describe('stand-in shapes', () => {
   });
 });
 
+describe('camera limits', () => {
+  it('lets the editor, and only it, out to the whole map', () => {
+    expect(wholeMapDistance(144, 16 / 9)).toBeGreaterThan(MAX_DISTANCE * 2);
+    expect(wholeMapDistance(16, 16 / 9)).toBe(MAX_DISTANCE);
+  });
+});
+
 describe('idle markers', () => {
   const b = previewBuilding(1, Type.charcoalKiln, 0, 5, 5);
 
@@ -155,6 +163,22 @@ describe('fog', () => {
     fog.update(new SabReader(new ArrayBuffer(SAB_BYTES)).latest, []);
     expect(fog.on).toBe(false);
     expect(fog.canSee(5, 5)).toBe(true);
+  });
+
+  it('hands its grids out only while it draws any', () => {
+    const buffer = new ArrayBuffer(SAB_BYTES);
+    const writer = new SabWriter(buffer);
+    const reader = new SabReader(buffer);
+    const fog = new Fog(96, 0);
+    expect(fog.grids()).toBeNull();
+    writer.publish([unit(20, 20, 0)], 1);
+    reader.poll(0);
+    fog.update(reader.latest, []);
+    const first = fog.grids()!;
+    expect(first.visible[20 * 96 + 20]).toBe(1);
+    expect(first.explored[20 * 96 + 20]).toBe(1);
+    fog.update(reader.latest, []);
+    expect(fog.grids()!.revision).toBeGreaterThan(first.revision);
   });
 
   it('lights what the viewer’s own units see, and remembers it', () => {

@@ -23,6 +23,17 @@ const KEY_PAN = 0.9;
 /** How far past the play square's edge the middle of the view may go. */
 const PAN_SLACK = 4;
 
+/** The camera distance at which the whole play square is in view, for a view
+ * `aspect` times as wide as it is high. The map editor's limit. */
+export function wholeMapDistance(play: number, aspect: number): number {
+  const half = Math.tan((FOV * Math.PI) / 360);
+  // Ground covered is about distance × 2·half / sin(pitch) from near to far,
+  // and distance × 2·half × aspect across. A little margin all round.
+  const deep = (play * 1.08 * Math.sin(PITCH)) / (2 * half);
+  const wide = (play * 1.08) / (2 * half * Math.max(0.2, aspect));
+  return Math.max(MAX_DISTANCE, deep, wide);
+}
+
 /** Arrow keys only: the letters are the orders' hotkeys. */
 const PAN_KEYS: Record<string, readonly [number, number]> = {
   ArrowUp: [0, -1],
@@ -40,11 +51,13 @@ export class Camera {
   #drag: {x: number; y: number} | null = null;
   #canvas: HTMLCanvasElement;
   #area: PlayArea;
+  #wholeMap: boolean;
   #off = new AbortController();
 
-  constructor(canvas: HTMLCanvasElement, area: PlayArea) {
+  constructor(canvas: HTMLCanvasElement, area: PlayArea, wholeMap: boolean) {
     this.#canvas = canvas;
     this.#area = area;
+    this.#wholeMap = wholeMap;
     this.target.set(area.size / 2, 0, area.size / 2);
     const signal = this.#off.signal;
     canvas.addEventListener(
@@ -124,7 +137,10 @@ export class Camera {
   }
 
   setDistance(distance: number): void {
-    this.distance = THREE.MathUtils.clamp(distance, MIN_DISTANCE, MAX_DISTANCE);
+    const furthest = this.#wholeMap
+      ? wholeMapDistance(this.#area.play, this.three.aspect)
+      : MAX_DISTANCE;
+    this.distance = THREE.MathUtils.clamp(distance, MIN_DISTANCE, furthest);
     this.apply();
   }
 

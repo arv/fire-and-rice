@@ -12,6 +12,7 @@ import type {EntityId, Owner, UnitTypeId} from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {SeatVision} from '../sim/visibility.ts';
 import type {World} from '../sim/world.ts';
+import type {ViewFog} from './viewApi.ts';
 
 /** Texel values. */
 const DARK = 0;
@@ -23,6 +24,8 @@ export class Fog {
   readonly #vision: SeatVision;
   readonly #viewer: Owner;
   readonly #texture: THREE.DataTexture;
+  /** Rises each time the grids are worked out again. */
+  #revision = 0;
   readonly #texels: Uint8Array;
   readonly #raw: Uint8Array;
   /** Shared by every material the fog is applied to. */
@@ -69,6 +72,7 @@ export class Fog {
     for (let i = 0; i < mine.length; i++) {
       if (explored[i]) mine[i] = 1;
     }
+    this.#revision++;
   }
 
   /** Recompute from the newest units and the buildings. */
@@ -86,6 +90,15 @@ export class Fog {
     soften(raw, this.#texels, this.#size);
     this.#texture.needsUpdate = true;
     this.uniforms.uFogOn.value = 1;
+    this.#revision++;
+  }
+
+  /** The grids the fog is drawn by, for the minimap and a solo save; null
+   * while none is drawn. */
+  grids(): ViewFog | null {
+    if (!this.on) return null;
+    const {visible, explored} = this.#vision;
+    return {visible, explored, revision: this.#revision};
   }
 
   canSee(x: number, y: number): boolean {
