@@ -25,9 +25,10 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {mealsSlice} from './heavyFood.ts';
 import type {Bookings} from './logisticsJobs.ts';
 import {consume} from './logisticsLedger.ts';
-import type {System} from './system.ts';
+import {getSlice, type System} from './system.ts';
 
 /** The trade a building's post asks for, or `none` if it has no post. A
  * site's post is its builder's. */
@@ -120,8 +121,10 @@ function dropMissing(world: World): void {
 export function staffingSystem(): System {
   return {
     name: 'staffing',
+    slices: [mealsSlice],
     tick: dropMissing,
     buildingRemoved(world, building) {
+      getSlice(world, mealsSlice).delete(building.id);
       for (const u of world.units.values()) {
         if (u.homeId !== building.id || u.profession === Profession.none) {
           continue;

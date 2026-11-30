@@ -12,11 +12,15 @@ export const RECRUIT_TICKS = seconds(30);
 export const RECRUIT_RICE = 1;
 /** Cap before forts, castles and castle towns add theirs (BuildingDef). */
 export const BASE_POPULATION_CAP = 30;
+/** Rice a castle likes to have by for its recruits (guess). */
+export const CASTLE_RICE_ON_HAND = 3;
 
 /** A heavy worker eats one food per this many production cycles. */
 export const HEAVY_CYCLES_PER_FOOD = 2;
 /** What a heavy worker will eat. */
 export const FOOD_GOODS: readonly GoodId[] = [Good.rice, Good.fish];
+/** Food a heavy workplace likes to have by (guess). */
+export const HEAVY_FOOD_ON_HAND = 2;
 
 /** Food waiting outside a storehouse longer than this spoils. */
 export const SPOIL_TICKS = minutes(2);
