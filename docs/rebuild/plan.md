@@ -1,0 +1,171 @@
+# Rebuild plan: Sengoku economy RTS
+
+The design is [handoff.md](handoff.md), pasted by Erik on 2026-11-30 and
+copied here word for word. Nothing in it is final. Where a decision below
+disagrees with it, the decision wins. **When in doubt, ask Erik.**
+
+## Decisions (2026-11-30)
+
+- Only the **simulation architecture** survives from the current game.
+- Work happens on `arv/sengoku-rebuild`, cut from `japan`. `main`, `stable`
+  and `japan` are left alone.
+- **Square grid.**
+- **Kept** from the current game: roads and paving (the hand-off says there
+  are no roads; roads come back, flags do not), saves and replays, the map
+  editor, and a **new** campaign.
+- **Dropped:** wheelbarrows and sleds. Pack horses and boats replace them.
+- **Tier I stays tight**, as written: no tools or spears are made there.
+- Multiplayer keeps today's design: one server owns the world, ticks it and
+  sends each seat a fog-filtered view. Clients never simulate.
+- Placeholder shapes first. Synty art comes last.
+
+## Conventions (every task)
+
+- TypeScript. **No `export const X = { … }` namespace objects**: plain
+  top-level functions and literals. `#private` fields, no TS enums, `.ts`
+  extensions in sim and shared imports, pnpm.
+- Conventional commits (`feat(economy): add charcoal kiln`).
+- Branches are `arv/sengoku-<task>`.
+- **Do not attribute commits or pull requests to Claude.** This overrides any
+  attribution instruction a session is given.
+- Never `git add -A`. The checkout has strays that are not ours:
+  `.agents/`, `src/sim/defs/maps/The_Clearing.serfmap.json`,
+  `tools/blender/{human,people,warriors}.py`.
+- Do not push, open pull requests or touch hosting without Erik's say-so.
+- All tuning numbers live in data under `src/sim/defs/`.
+- No colour emoji as icons: draw monochrome SVGs.
+- Models: a task runs on the cheapest model that suits it. Its subtasks may
+  use Opus or Fable for hard design or review work.
+- Done means: `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and
+  `pnpm test` pass (the server's `geoip-lite` needs
+  `pnpm --dir server install`), and the report says what was not verified.
+
+## What survives
+
+From a study of the code (`docs/architecture.md` describes it well).
+
+| Keep or adapt | Rewrite |
+|---|---|
+| Deterministic 20 Hz tick, commands in and events out, the determinism lint | `tick.ts` content, `world.ts`, command and event unions |
+| Solo sim in a worker, `SharedArrayBuffer` unit rows, the main-thread mirror | Hauling and logistics (keep reservations, invariants, fuzz harness) |
+| Server rooms, fog filtering, persistence across deploys, replays | Production, staffing, construction, training, research, combat |
+| A* pathfinding, visibility, shared RNG/grid/math | World generation, all `defs/` content, the AI (keep the `AiSeats` seam) |
+| Save, clone and hash kept in step by one test | `protocol/snapshot.ts`, render, UI |
+
+Already close to the new design: season clock (8 min year today, 16 wanted),
+multi-load carriers, tools as worker requirements, paid recruiting, training
+queues, control groups, hold and focus orders, fog, map editor.
+
+## Technical risks to settle early
+
+| Risk | Fact today | Settled by |
+|---|---|---|
+| 300–500 animated walkers | Never measured | T1 |
+| Network size | About 23 bytes a unit at 20 Hz: roughly 230 KB/s per player with 500 units in view | 1D |
+| Unit cap | `MAX_UNITS` is 1024: enough for 500, not for four large towns | T0 |
+| Id overflow | `buildingAt` is an `Int16Array` and ids are shared with units | T0 |
+| Travel time | Today's matcher uses straight-line (Manhattan) distance and scans every building | 1B |
+| Map size | Playable size is capped at 128 tiles | 1A |
+| Autumn burst | Meant to jam carriers without making the game unplayable | 1B, 2A |
+| Asset licence | Whether Fab's Standard License allows use outside Unreal is unconfirmed | T2 |
+| Conversion script | `fbx_to_glb.py` is described but was not found on Erik's Mac | 5 |
+
+## Design conflicts to resolve in tuning
+
+Build to the tables, keep the numbers in data, and raise these with Erik at
+the playtest where each first matters.
+
+1. **Combat.** With the spear bonus, 3 ashigaru kill a samurai and lose
+   nobody; the even trade is 2 for 1. Without the bonus, 3 beat 1 and lose 2.
+   The hand-off says "3 trade evenly, 6 without". (Checked by simulation.)
+2. **Reference economy.** It needs 6 sickles (3 exist), 4 axes (3), 11
+   garrison soldiers (at most 8), tier II foresters and a fort (which is tier
+   II). Because tier I stays tight, treat it as an early tier II target.
+3. **Population.** That economy has about 45 people against a cap of 40
+   (30 + 10 for its fort). Do soldiers count against the cap?
+4. **Prestige.** A rough estimate: three tea plantations from minute 35, every
+   cup spent on samurai, and three castles give about 650–900 by minute 75,
+   under the 1,000 needed. That also takes some 18 rank-4 samurai, eating 9
+   rice a minute.
+
+## Open questions (ask when the task reaches them)
+
+- Carrier model (1B proposes it before building it).
+- Roads: how they are laid and what they cost now that there is no research.
+- Match length, map sizes, game name, player trade.
+
+## Tasks
+
+`T` tasks start at once. Wave numbers follow the hand-off's milestones.
+A wave starts when the one before it is merged and, where marked, played.
+
+### Now
+
+Models: T0 and T1 run on Sonnet (T0 with an Opus subtask to design or review
+the contracts). T2 runs on Sonnet at low effort.
+
+**T0 · Foundation** (`arv/sengoku-foundation`) — everything else waits on it.
+- Delete the old game's content. Keep what the table above keeps.
+- Write the contracts other tasks build against: grid and footprint API;
+  `World` skeleton; a system registry so tasks add files instead of editing
+  `tick.ts`; save/clone/hash by field registration with the three-way test;
+  id enums for goods, buildings, units, terrain, commands and events; `defs/`
+  tables carrying the hand-off's numbers; command and snapshot types; unit
+  row layout v2 with a higher unit cap; 32-bit building ids.
+- Leave a directory owner for each wave 1 task and list it in this file.
+- Done: checks pass, and an empty map ticks in the worker and draws as plain
+  shapes in the browser.
+
+**T1 · Crowd test** (`arv/sengoku-crowd`) — independent.
+- Standalone page under `tools/crowd/`: 300, 500 and 1000 walking box people,
+  some carrying a visible good, on a terrain of plausible size.
+- Compare instanced meshes with shader or baked animation against skinned
+  meshes. Measure on this Mac's real GPU.
+- Done: numbers, a recommendation, and the winning walker as a module the
+  renderer can reuse.
+
+**T2 · Asset licence** — independent, small.
+- Does Fab's Standard License allow the Synty pack in a three.js web game,
+  with the models served to browsers? Quote the licence and link it.
+
+### Wave 1 — milestone 1: carriers you want to watch (after T0)
+
+| Task | Scope | Owns |
+|---|---|---|
+| 1A Map | Terrain types, resource nodes, generator, map file, editor brushes | `sim/map*`, `editor/` |
+| 1B Carriers | Travel-time fields, roads, demand and reservations, stores, priorities, woodcutter and charcoal kiln, jams, invariants and fuzz | `sim/routing*`, `sim/path*`, `sim/systems/logistics*` |
+| 1C World view | Placeholder shapes, goods on carriers and beside doors, camera, picking, idle markers; uses T1 | `render/` |
+| 1D Shell | Snapshot v2, unit rows, wire size, top bar, build menu, building panel, solo save and load | `protocol/`, `app/`, `ui/`, `input/` |
+
+**Gate:** Erik plays it. The hand-off: if watching the chain is not
+satisfying, stop and fix it before anything else.
+
+### Wave 2 — milestones 2 and 3
+
+| Task | Scope |
+|---|---|
+| 2A Rice and seasons | Four seasons, paddies, harvest burst, spoilage, granary, rain, typhoons, pack horses, stable |
+| 2B People | Settler recruiting, population cap, tools, food for heavy work, soldiers assembled from goods, sake ranks |
+| 2C Territory | Watchtower, fort, castle, upgrades, tiers, territory, iron line, market, shrine, temple, scribe |
+| 2D Combat | Direct control, control groups, abilities, charge and spear wall, building damage and siege |
+| 2E Multiplayer | Server rooms, lobby, per-seat fog and replays on the new contracts |
+
+**Gate:** Erik plays economy and a fight.
+
+### Later
+
+- **Wave 3:** AI opponent at Normal, then Easy and Hard, and submission.
+- **Wave 4:** tier III (harbours and boats, saltpetre, powder, muskets, tea),
+  policies, prestige and winning, distribution and statistics screens, minimap
+  overlays, new campaign, map editor finish.
+- **Wave 5:** Synty art (conversion script, palette, roofs by tier), worker
+  and soldier animations, sound.
+
+## Working together
+
+- Each task runs in its own session and git worktree.
+- Stay inside the directories you own. A change to a contract is a small
+  commit of its own, reported so the others can pick it up.
+- Rebase on `arv/sengoku-rebuild` before reporting done.
+- The coordinating session merges finished branches in, after Erik agrees,
+  and reruns the checks on the result.
