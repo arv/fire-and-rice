@@ -32,6 +32,7 @@ import {
   RIG_SCALE,
   type ClipName,
 } from './boxPerson.ts';
+import {PITCH} from './camera.ts';
 import {fogged, type Fog} from './fog.ts';
 import {box, merge, paint} from './geometry.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
@@ -49,6 +50,16 @@ const goodAt = AUX_FIELDS.indexOf('carryGood');
 const countAt = AUX_FIELDS.indexOf('carryCount');
 const facingAt = AUX_FIELDS.indexOf('facing');
 const targetAt = AUX_FIELDS.indexOf('targetDist');
+const healthAt = AUX_FIELDS.indexOf('hpPct');
+
+/** The bar over a wounded unit, in tiles, and its height over the ground
+ * for someone on foot. */
+const BAR_WIDE = 0.55;
+const BAR_HIGH = 0.075;
+const BAR_UP = 1.05;
+/** The fill's colour, by how much is left: plenty, half, little. */
+const HEALTH = [0xd9432f, 0xe8b13a, 0x7fc34a].map(c => new THREE.Color(c));
+const BAR_BACK = new THREE.Color(0x15110d);
 
 /** Tiles walked in one cycle of the walk. */
 const STRIDE = 0.75;
@@ -157,6 +168,7 @@ export class People {
   #horses: Instances;
   #boats: Instances;
   #rings: Instances;
+  #bars: Instances;
   #motion = new Map<EntityId, Motion>();
   #selected = new Set<EntityId>();
   #lastNow = 0;
@@ -208,6 +220,18 @@ export class People {
       }),
       {shadows: false},
     );
+    // A unit square from its left edge, leant back to face the camera, and
+    // drawn over whatever stands in front.
+    this.#bars = new Instances(
+      new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0).rotateX(-PITCH),
+      new THREE.MeshBasicMaterial({
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+      {shadows: false, colours: true},
+    );
+    for (const mesh of this.#bars.object.children) mesh.renderOrder = 1;
     this.group.add(
       this.#civilians.mesh,
       this.#soldiers.mesh,
@@ -215,7 +239,26 @@ export class People {
       this.#horses.object,
       this.#boats.object,
       this.#rings.object,
+      this.#bars.object,
     );
+  }
+
+  /** A bar over somebody wounded: what is left of its health. */
+  #bar(
+    x: number,
+    y: number,
+    z: number,
+    left: number,
+    matrix: THREE.Matrix4,
+  ): void {
+    const from = x - BAR_WIDE / 2;
+    // The tilt gave the square depth, which shrinks with its height.
+    matrix.makeScale(BAR_WIDE + 0.04, BAR_HIGH + 0.04, BAR_HIGH + 0.04);
+    matrix.setPosition(from - 0.02, y, z);
+    this.#bars.add(matrix, BAR_BACK);
+    matrix.makeScale(BAR_WIDE * left, BAR_HIGH, BAR_HIGH);
+    matrix.setPosition(from, y, z);
+    this.#bars.add(matrix, HEALTH[left > 0.5 ? 2 : left > 0.25 ? 1 : 0]!);
   }
 
   select(ids: readonly EntityId[]): void {
@@ -267,6 +310,7 @@ export class People {
     this.#horses.begin();
     this.#boats.begin();
     this.#rings.begin();
+    this.#bars.begin();
     let people = 0;
 
     for (let i = 0; i < latest.count; i++) {
@@ -345,6 +389,12 @@ export class People {
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) continue;
       if (!dead) {
+        const hp = latest.aux[row + healthAt]!;
+        if (hp < 255) {
+          // A rider sits higher than somebody on foot.
+          const up = def.mounted ? BAR_UP + HORSE_BACK - 0.2 : BAR_UP;
+          this.#bar(x, floor + up, z, hp / 255, matrix);
+        }
         this.drawn.push({id, x, y: floor + 0.4, z});
         if (this.#selected.has(id)) {
           at.set(x, floor + 0.06, z);
@@ -435,6 +485,7 @@ export class People {
     this.#horses.end();
     this.#boats.end();
     this.#rings.end();
+    this.#bars.end();
     this.count = people;
 
     // Forget those who are gone.
@@ -449,7 +500,13 @@ export class People {
     this.#civilians.dispose();
     this.#soldiers.dispose();
     this.#bake.texture.dispose();
-    for (const i of [this.#frames, this.#horses, this.#boats, this.#rings]) {
+    for (const i of [
+      this.#frames,
+      this.#horses,
+      this.#boats,
+      this.#rings,
+      this.#bars,
+    ]) {
       i.dispose();
     }
   }
