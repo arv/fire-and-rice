@@ -15,12 +15,23 @@ import {
   totalGoods,
   type GoodAmounts,
 } from '../sim/defs/goods.ts';
-import {doorTile, footprintOf, forEachFootprintTile} from '../sim/footprint.ts';
+import {upgradeDef} from '../sim/defs/upgrades.ts';
+import {
+  doorTile,
+  footprintOf,
+  forEachFootprintTile,
+  reservedFootprint,
+} from '../sim/footprint.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
-import {buildingModel, siteModel, type Model} from './buildingModels.ts';
+import {
+  buildingModel,
+  scaffoldModel,
+  siteModel,
+  type Model,
+} from './buildingModels.ts';
 import {fogged, type Fog} from './fog.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {cornerHeight, heightAt} from './heights.ts';
@@ -39,6 +50,8 @@ interface Shown {
   snap: BuildingSnap;
   mesh: THREE.Mesh;
   model: Model;
+  /** Round the ground an upgrade is going up on. */
+  scaffold: THREE.Mesh | null;
   floor: number;
   /** Piles, as laid out when the building last changed. */
   piles: PileAt[];
@@ -54,11 +67,15 @@ interface PileAt {
   out: [number, number];
 }
 
-/** The materials of a site that have arrived: its cost less what it still
- * waits for. */
+/** The materials of a site, or of an upgrade, that have arrived: its cost
+ * less what it still waits for. */
 export function delivered(b: BuildingSnap): GoodAmounts {
   const out: GoodAmounts = {};
-  for (const [good, n] of goodEntries(buildingDef(b.type).cost)) {
+  const cost =
+    b.state === BuildingState.built && b.upgrade !== 0
+      ? upgradeDef(b.upgrade).cost
+      : buildingDef(b.type).cost;
+  for (const [good, n] of goodEntries(cost)) {
     const here = n - goodCount(b.needs, good);
     if (here > 0) addGoods(out, good, here);
   }
@@ -101,7 +118,7 @@ function pilesOf(b: BuildingSnap): PileAt[] {
   add(b.outputs, OUTPUT_PILE, doorSideways + 0.1, f.side / 2 + 0.4);
   // Goods in hand stand against the front wall, to the door's left.
   add(b.inputs, INPUT_PILE, doorSideways - 0.34, f.side / 2 - 0.14);
-  if (b.state === BuildingState.site) {
+  if (b.state === BuildingState.site || b.upgrade !== 0) {
     add(delivered(b), INPUT_PILE, doorSideways + 0.3, f.side / 2 - 0.14);
   } else if (totalGoods(b.stock) > 0) {
     add(sample(b.stock), OUTPUT_PILE, doorSideways + 1.1, f.side / 2 - 0.12);
@@ -190,6 +207,7 @@ export class Buildings {
         b.facing,
         b.x,
         b.y,
+        b.upgrade,
         floor.toFixed(2),
       ].join();
       let entry = this.#shown.get(id);
@@ -251,6 +269,7 @@ export class Buildings {
         });
       }
       mesh.visible = known;
+      if (entry.scaffold) entry.scaffold.visible = known;
       if (!seen) continue;
       for (const pile of entry.piles) this.#drawPile(pile, goods);
       const cx = f.x + f.side / 2;
@@ -369,11 +388,35 @@ export class Buildings {
     mesh.updateMatrix();
     mesh.matrixAutoUpdate = false;
     this.group.add(mesh);
-    return {key, snap: b, mesh, model, floor, piles: []};
+    return {
+      key,
+      snap: b,
+      mesh,
+      model,
+      scaffold: this.#scaffold(b, floor),
+      floor,
+      piles: [],
+    };
+  }
+
+  #scaffold(b: BuildingSnap, floor: number): THREE.Mesh | null {
+    if (b.state !== BuildingState.built || b.upgrade === 0) return null;
+    const f = reservedFootprint(b) ?? footprintOf(b);
+    const mesh = new THREE.Mesh(scaffoldModel(f.side), this.#material);
+    mesh.castShadow = true;
+    mesh.position.set(f.x + f.side / 2, floor, f.y + f.side / 2);
+    mesh.updateMatrix();
+    mesh.matrixAutoUpdate = false;
+    this.group.add(mesh);
+    return mesh;
   }
 
   #remove(entry: Shown): void {
     this.group.remove(entry.mesh);
     entry.model.geometry.dispose();
+    if (entry.scaffold) {
+      this.group.remove(entry.scaffold);
+      entry.scaffold.geometry.dispose();
+    }
   }
 }

@@ -439,6 +439,26 @@ export function buildingModel(type: BuildingTypeId, seat: number): Model {
   return {geometry, height, chimney};
 }
 
+/** Scaffolding round the ground an upgrade is being built on: poles and two
+ * rails, open enough that the building inside still reads. */
+export function scaffoldModel(side: number): THREE.BufferGeometry {
+  const w = side - 0.08;
+  const h = [0, 0.8, 1.05, 1.45][side]!;
+  const pole = 0xd3ad6b;
+  const p: Parts = [];
+  posts(p, w, w, h, pole);
+  for (const half of [-w / 2, w / 2]) {
+    posts(p, side > 1 ? w / 3 : 0, 0, h, pole, 0, half);
+    for (const y of [h * 0.5, h - 0.04]) {
+      p.push(
+        box(pole, w, 0.035, 0.035, 0, y, half),
+        box(pole, 0.035, 0.035, w, half, y, 0),
+      );
+    }
+  }
+  return merge(p);
+}
+
 /** A site: a pad of earth, a frame of posts and beams, and walls as high as
  * the work has got. */
 export function siteModel(
