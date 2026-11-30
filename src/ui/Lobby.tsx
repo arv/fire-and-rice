@@ -1,0 +1,332 @@
+/**
+ * The room before a match: the code to invite with, the four seats, the
+ * settings every seat watches the host change, the table talk and Start.
+ *
+ * Much of what shows here was written by the server or by whoever else is at
+ * the table: the code, the seats, the settings, the chat. It all goes in as
+ * JSX text, never as markup. Keep it that way: this origin holds the saves
+ * and the seat token.
+ */
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  onMount,
+  type JSX,
+} from 'solid-js';
+import {
+  relayUrl,
+  runLobby,
+  type LobbyHooks,
+  type LobbyRequest,
+  type LobbyResult,
+} from '../net/lobbyClient';
+import {MAX_CHAT_CHARS, sanitizeChatText} from '../protocol/chat';
+import {MAX_SEATS} from '../protocol/lobby';
+import {SEAT_COLOURS} from '../shared/seatColours';
+import {DIFFICULTY_DEFS, parseDifficultyId} from '../sim/defs/difficulty';
+import {MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen';
+import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
+
+const seatColour = (seat: number): string =>
+  `#${(SEAT_COLOURS[seat % SEAT_COLOURS.length] ?? 0).toString(16).padStart(6, '0')}`;
+
+/** The sizes a host may name: the ones the seats would pick between. */
+const MAP_SIZES = [...new Set(Object.values(MAP_SIZE_BY_SEATS))];
+
+/** What a seat is called at this table. There are no player names. */
+function seatName(seat: number, yourSeat: number): string {
+  if (seat === yourSeat) return 'You';
+  return seat === 0 ? 'Host' : `Player ${seat + 1}`;
+}
+
+function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
+  const view = (): ReturnType<LobbyHooks['view']> => props.hooks.view();
+  // Read off the seat, not remembered: if the host leaves, the server
+  // renumbers the seats, and whoever lands in the first runs the room.
+  const isHost = (): boolean => view().yourSeat === 0;
+  const free = (): number => MAX_SEATS - view().seats.length;
+  /** Computer seats the match will really have: the host's number is kept
+   * when people take the chairs, in case they leave again. */
+  const computers = (): number =>
+    Math.max(0, Math.min(view().config.ai, free()));
+  const seats = createMemo(() => {
+    const out: {name: string; filled: boolean}[] = view().seats.map((_, i) => ({
+      name: seatName(i, view().yourSeat),
+      filled: true,
+    }));
+    for (let i = 0; i < computers(); i++) {
+      out.push({name: 'Computer', filled: true});
+    }
+    while (out.length < MAX_SEATS) out.push({name: 'Open', filled: false});
+    return out;
+  });
+  const sizeBySeats = (): number =>
+    MAP_SIZE_BY_SEATS[view().seats.length + computers()]!;
+
+  const [copied, setCopied] = createSignal(false);
+  const share = (): void => {
+    void props.hooks.onShare().then(
+      how => {
+        if (how !== 'copied') return; // a share sheet is its own answer
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1600);
+      },
+      () => undefined,
+    );
+  };
+
+  let log: HTMLDivElement | undefined;
+  // Keep the newest line in view, through a memo of its id, so a settings
+  // echo does not drag someone who scrolled up back down.
+  const newest = createMemo(() => view().chat.at(-1)?.id ?? 0);
+  createEffect(() => {
+    if (newest() > 0 && log) log.scrollTop = log.scrollHeight;
+  });
+
+  return (
+    <>
+      <section class="invite">
+        <span>
+          Room <strong class="code">{view().code}</strong>
+        </span>
+        <button type="button" onClick={share}>
+          {copied() ? 'Link copied' : 'Copy invite link'}
+        </button>
+        <label>
+          <input
+            type="checkbox"
+            checked={view().open}
+            disabled={!isHost()}
+            onChange={e => props.hooks.onListed(e.currentTarget.checked)}
+          />{' '}
+          Show in the list of open games
+        </label>
+      </section>
+
+      <section>
+        <h2>Seats</h2>
+        <ol class="seats">
+          <For each={seats()}>
+            {(seat, i) => (
+              <li classList={{empty: !seat.filled}}>
+                <i
+                  style={
+                    seat.filled ? {background: seatColour(i())} : undefined
+                  }
+                />
+                {seat.name}
+              </li>
+            )}
+          </For>
+        </ol>
+      </section>
+
+      <fieldset class="settings" disabled={!isHost()}>
+        <label>
+          Computer seats
+          <select
+            value={String(computers())}
+            onChange={e =>
+              props.hooks.onConfig({ai: Number(e.currentTarget.value)})
+            }
+          >
+            <For each={Array.from({length: free() + 1}, (_, n) => n)}>
+              {n => (
+                <option value={String(n)} selected={n === computers()}>
+                  {n}
+                </option>
+              )}
+            </For>
+          </select>
+        </label>
+        <label>
+          Computer strength
+          <select
+            onChange={e =>
+              props.hooks.onConfig({difficulty: e.currentTarget.value})
+            }
+          >
+            <For each={DIFFICULTY_DEFS}>
+              {def => (
+                <option
+                  value={def.key}
+                  selected={
+                    def.id ===
+                    (parseDifficultyId(view().config.difficulty) ??
+                      DifficultyId.normal)
+                  }
+                >
+                  {def.name}
+                </option>
+              )}
+            </For>
+          </select>
+        </label>
+        <label>
+          Map size
+          <select
+            onChange={e => {
+              const size = Number(e.currentTarget.value);
+              props.hooks.onConfig({size: size > 0 ? size : null});
+            }}
+          >
+            <option value="0" selected={view().config.size === undefined}>
+              By seats ({sizeBySeats()} tiles)
+            </option>
+            <For each={MAP_SIZES}>
+              {size => (
+                <option value={size} selected={view().config.size === size}>
+                  {size} tiles
+                </option>
+              )}
+            </For>
+          </select>
+        </label>
+        <label>
+          Seed
+          <input
+            value={view().config.seed}
+            size={9}
+            inputmode="numeric"
+            onChange={e => {
+              const seed = Number(e.currentTarget.value);
+              if (e.currentTarget.value !== '' && Number.isFinite(seed)) {
+                props.hooks.onConfig({seed});
+              } else e.currentTarget.value = String(view().config.seed);
+            }}
+          />
+        </label>
+        <Show when={computers() > 0}>
+          <small>Computer seats do nothing yet.</small>
+        </Show>
+      </fieldset>
+
+      <section>
+        <h2>Table talk</h2>
+        <div class="chat-log" ref={log} aria-live="polite">
+          <For each={view().chat}>
+            {line => (
+              <div>
+                <b style={{color: seatColour(line.seat)}}>
+                  {seatName(line.seat, view().yourSeat)}:
+                </b>{' '}
+                {line.text}
+              </div>
+            )}
+          </For>
+        </div>
+        <input
+          class="chat-line"
+          placeholder="Say something and press Enter"
+          maxLength={MAX_CHAT_CHARS}
+          aria-label="Chat"
+          onKeyDown={e => {
+            // Enter that commits an IME composition is not a send.
+            if (e.key !== 'Enter' || e.isComposing) return;
+            const text = sanitizeChatText(e.currentTarget.value);
+            e.currentTarget.value = '';
+            if (text !== null) props.hooks.onChat(text);
+          }}
+        />
+      </section>
+
+      <div class="actions">
+        <Show
+          when={isHost()}
+          fallback={<span>Waiting for the host to start the match.</span>}
+        >
+          <button class="primary" type="button" onClick={props.hooks.onStart}>
+            Start match
+          </button>
+        </Show>
+        <button type="button" onClick={props.onLeave}>
+          Leave
+        </button>
+      </div>
+    </>
+  );
+}
+
+/** One visit to a room: from opening the socket to the match starting, the
+ * player leaving, or the server saying no. */
+export function Lobby(props: {
+  request: LobbyRequest;
+  /** The room has a code: put it in the address, so a reload comes back. */
+  onCode: (code: string) => void;
+  onBegin: (result: LobbyResult) => void;
+  onLeave: () => void;
+  /** Knock again, on a new socket. */
+  onRetry: () => void;
+}): JSX.Element {
+  // Null until the lobby has something to show. A stashed seat never does,
+  // so a reload mid-match does not flash the lobby.
+  const [hooks, setHooks] = createSignal<LobbyHooks | null>(null);
+  const [error, setError] = createSignal<string | null>(null);
+  const seated = (): LobbyHooks | null => {
+    const h = hooks();
+    return h?.view().seated ? h : null;
+  };
+
+  createEffect(() => {
+    const code = seated()?.view().code;
+    if (code) props.onCode(code);
+  });
+
+  const abort = new AbortController();
+  // However the lobby goes (Leave, Back, the match starting), its socket
+  // goes with it.
+  onCleanup(() => abort.abort());
+  onMount(() => {
+    const ui = {present: setHooks, signal: abort.signal};
+    void runLobby(relayUrl(location.search), props.request, ui).then(
+      result => props.onBegin(result),
+      (err: unknown) =>
+        setError(err instanceof Error ? err.message : String(err)),
+    );
+  });
+
+  return (
+    <main class="menu lobby">
+      <h1>Multiplayer</h1>
+      <Show when={hooks()?.view().notice}>
+        {notice => <p class="notice">{notice()}</p>}
+      </Show>
+      <Show
+        when={error() === null}
+        fallback={
+          <>
+            <p class="error" role="alert">
+              {error()}
+            </p>
+            <div class="actions">
+              <button type="button" onClick={props.onRetry}>
+                Try again
+              </button>
+              <button type="button" onClick={props.onLeave}>
+                Back
+              </button>
+            </div>
+          </>
+        }
+      >
+        <Show
+          when={seated()}
+          fallback={
+            <>
+              <p>Reaching the server…</p>
+              <button type="button" onClick={props.onLeave}>
+                Back
+              </button>
+            </>
+          }
+        >
+          {room => <Room hooks={room()} onLeave={props.onLeave} />}
+        </Show>
+      </Show>
+    </main>
+  );
+}

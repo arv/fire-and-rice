@@ -1,71 +1,93 @@
-import {createSignal} from 'solid-js';
+/**
+ * The main thread's side of the lobby: a short-lived JSON WebSocket for
+ * setting a match up. When the match starts it hands over a seat token and
+ * closes; the net worker then opens its own socket to the server.
+ *
+ * The settings live on the room, changed by the host and echoed to every
+ * seat, and the server builds the world from its own copy. Everything shown
+ * from here was written by the server or by a stranger at the table: it goes
+ * on screen as text, never as markup.
+ *
+ * This module owns the socket and no part of the screen (ui/Lobby.tsx).
+ */
+import {createSignal, type Accessor} from 'solid-js';
 import {
-  sanitizeLobbyConfig,
   defaultLobbyConfig,
+  MAX_SEATS,
+  sanitizeLobbyConfig,
+  type ClientLobbyMsg,
   type LobbyConfig,
+  type LobbyPatch,
+  type LobbySeat,
+  type RoomListing,
+  type SeatKind,
+  type ServerLobbyMsg,
 } from '../protocol/lobby';
 import type {NetInfo} from '../protocol/messages';
-import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
-import * as CouncilPhase from './councilPhaseEnum.ts';
-import type {ChatLine, CouncilHooks, CouncilView} from './councilTypes';
-
-/**
- * Main-thread lobby flow: a short-lived JSON WebSocket for room setup. On
- * match start it hands over a seat token and closes — the net worker then
- * opens its own binary socket straight to the server.
- *
- * The match settings live on the room, host-edited from the War Council
- * and echoed to every seat; the server builds the world from its own copy
- * of them. Nothing about the world reaches this client except through the
- * filtered state frames it receives once the match is running.
- *
- * The socket is all this module owns. It never puts the council on screen
- * itself — it hands the hooks to `present` and the menu shell decides where
- * they render, which is what lets the council be a screen of the menu
- * rather than a page of its own.
- */
 
 export interface LobbyResult {
   net: NetInfo;
-  seats: {kind: PlayerKind.human | 'ai'}[];
+  seats: {kind: SeatKind}[];
   myPlayerId: number;
 }
 
 /** Which room to sit down in, and the settings a new one opens with. */
-export interface CouncilRequest {
+export interface LobbyRequest {
   /** 'new' to host a room, or the code of one to join. */
   mp: string;
   /** Host only: list the room in everyone's browser. */
   open: boolean;
-  /** Seed settings for a room being created; ignored when joining one. */
+  /** The settings of a room being created; ignored when joining one. */
   init: LobbyConfig;
-  /** One line of context from the journey here, shown above the lobby. */
+  /** One line of context from the journey here, shown in the lobby. */
   notice?: string;
 }
 
-export interface LobbyUi {
-  /**
-   * Put the council on screen and return its teardown. Not called for a
-   * stashed rejoin, which resolves without the lobby ever being seen.
-   */
-  present(hooks: CouncilHooks): () => void;
-  /** The player backed out. The socket is closed and the returned promise
-   * is abandoned — it never settles, and the caller owns the screen. */
-  onLeave(): void;
+export interface ChatLine {
+  id: number;
+  /** The seat that said it, which is also its colour. */
+  seat: number;
+  text: string;
+}
+
+export interface LobbyView {
+  notice?: string;
+  /** The server has seated us: the rest of this is the room's word. */
+  seated: boolean;
+  code: string;
+  yourSeat: number;
+  seats: LobbySeat[];
+  config: LobbyConfig;
+  /** Listed in everyone's room browser, or found by its code only. */
+  open: boolean;
+  /** Oldest first, this seat's own lines included: the server echoes every
+   * line to everyone, so the log is the same on every screen. */
+  chat: ChatLine[];
+}
+
+export interface LobbyHooks {
+  view: Accessor<LobbyView>;
+  /** Host only; the server echoes the change back to every seat. */
+  onConfig: (patch: LobbyPatch) => void;
+  /** Host only: list the room in the browser, or take it off. */
+  onListed: (open: boolean) => void;
+  onStart: () => void;
+  onChat: (text: string) => void;
+  /** Hand the invite link over; resolves with how it went. */
+  onShare: () => Promise<'shared' | 'copied'>;
 }
 
 /** Loopback in the spellings a URL can produce. */
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 /**
- * Is this a relay a link may point us at?
+ * Is this a server a link may point us at?
  *
  * Only our own host, or loopback while developing from loopback (vite and
- * the relay run side by side on different ports there). Everything the
- * lobby shows — the room code, the seat list, error text — is written by
- * the relay, and this page is cross-origin isolated with the saves and the
- * seat token in it. A URL parameter is not allowed to choose whose server
- * gets to write that.
+ * the server run side by side on different ports there). Everything the
+ * lobby shows is written by the server, and this page holds the saves and
+ * the seat token. A URL parameter does not get to choose whose server that
+ * is.
  */
 function allowedRelay(raw: string): boolean {
   let url: URL;
@@ -90,23 +112,57 @@ export function relayUrl(search: string): string {
     );
   const fromEnv = import.meta.env.VITE_RELAY_URL as string | undefined;
   if (fromEnv) return fromEnv;
-  // Production is served by the relay process itself — same origin, same
-  // port, ws upgraded in place. Dev runs vite + the relay side by side.
+  // Production is served by the game's own server: same origin, same port,
+  // upgraded in place. Dev runs vite and the server side by side.
   if (import.meta.env.PROD) {
     return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
   }
   return `ws://${location.hostname}:8787`;
 }
 
+function parse(data: unknown): ServerLobbyMsg | null {
+  // A rejoin's answer is chased by a binary state frame on this socket; the
+  // net worker fetches its own, so anything that is not text is not ours.
+  if (typeof data !== 'string') return null;
+  try {
+    return JSON.parse(data) as ServerLobbyMsg;
+  } catch {
+    return null;
+  }
+}
+
+/** How long a request for the room list may take. */
+const LIST_TIMEOUT_MS = 4000;
+
+/** Ask for the open rooms and hang up. Null if the server is not there. */
+export function listRooms(url: string): Promise<RoomListing[] | null> {
+  return new Promise(resolve => {
+    const ws = new WebSocket(url);
+    let settled = false;
+    const done = (rooms: RoomListing[] | null): void => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      ws.close();
+      resolve(rooms);
+    };
+    const timer = setTimeout(() => done(null), LIST_TIMEOUT_MS);
+    ws.onerror = () => done(null);
+    ws.onclose = () => done(null);
+    ws.onopen = () =>
+      ws.send(JSON.stringify({t: 'list'} satisfies ClientLobbyMsg));
+    ws.onmessage = e => {
+      const msg = parse(e.data);
+      if (msg?.t === 'rooms') done(msg.rooms);
+    };
+  });
+}
+
 /**
- * Hand the invite link over by whatever route this device offers: the
- * native share sheet on phones, the clipboard everywhere else. The
- * clipboard is always available here — SharedArrayBuffer already forces
- * cross-origin isolation, so the page is necessarily a secure context.
- *
- * The url is the whole payload. Share sheets splice `title`/`text` in
- * front of the link, so a recipient who copies from one ends up with a
- * sentence wrapped around the URL instead of something pasteable.
+ * Hand the invite link over by whatever route this device offers: the share
+ * sheet where there is one, the clipboard elsewhere. The url is the whole
+ * payload: share sheets put any title in front of the link, and a recipient
+ * who copies it gets a sentence instead of something to paste.
  */
 async function shareInvite(url: string): Promise<'shared' | 'copied'> {
   if (typeof navigator.share === 'function') {
@@ -114,300 +170,232 @@ async function shareInvite(url: string): Promise<'shared' | 'copied'> {
       await navigator.share({url});
       return 'shared';
     } catch {
-      // Dismissed, or this payload is unshareable — fall through to copying.
+      // Dismissed, or unshareable: fall through to copying.
     }
   }
   await navigator.clipboard.writeText(url);
   return 'copied';
 }
 
-/** What the relay broadcasts while the room waits. Everything in it is the
- * relay's word — it only ever reaches the screen as text (see CouncilBoard's
- * security note), and the config passes the same sanitizer the server uses. */
-interface RoomMsg {
-  t: 'room';
-  code: string;
-  yourSeat: number;
-  seats: {kind: PlayerKind.human | 'ai'; connected: boolean}[];
-  config?: unknown;
-  /** Listed; absent from a relay older than the council's switch. */
-  open?: boolean;
-}
-
-/** Lines the council keeps. The table waits minutes, not hours; what was
- * said before the last few dozen lines has been read by everyone who was
- * there to read it. */
+/** Chat lines the lobby keeps. */
 const CHAT_LOG_MAX = 60;
 
 /**
- * The seat, stashed so a reload can sit back down. A phone that loses its
- * GPU process reloads mid-match (see main.ts) and lands here with ?mp=CODE
- * — without this it would try to join its own running match and be told
- * "already started". Stored in BOTH sessionStorage and localStorage: the
- * session copy keeps a same-tab reload honest, and the local copy lets a
- * CLOSED tab reopen its invite URL and reclaim the seat within the
- * server's grace window (the room lives ~5 minutes after the last human
- * leaves). Two tabs racing the local copy resolve server-side: the seat
- * binds to the newest socket.
+ * The seat, stashed so a reload can sit back down in a running match. Kept in
+ * both sessionStorage and localStorage: the session copy keeps each tab's own
+ * seat through a reload, and the local copy lets a closed tab come back
+ * while the room lives. Two tabs on one seat resolve at the server, which
+ * gives it to the newest socket.
  */
-const SEAT_STASH = 'serf-seat';
+const SEAT_STASH = 'sengoku-seat';
 
-interface SeatStash {
+export interface SeatStash {
   code: string;
   token: string;
   playerId: number;
-  seats: {kind: PlayerKind.human | 'ai'}[];
+  seats: {kind: SeatKind}[];
 }
 
-/**
- * One store, one guard. Where site data is blocked, touching storage itself
- * throws — and the two stores can fail one without the other (a full
- * session quota with room in local, an embedding that denies just one), so
- * a shared try would let the session copy's failure take the local copy —
- * the closed-tab rejoin — down with it.
- */
-function stashRead(kind: 'session' | 'local'): string | null {
+/** One store, one guard: where site data is blocked, touching storage
+ * throws, and one store can fail without the other. */
+function stashRead(kind: 'session' | 'local'): SeatStash | null {
   try {
-    return (kind === 'session' ? sessionStorage : localStorage).getItem(
-      SEAT_STASH,
-    );
+    const store = kind === 'session' ? sessionStorage : localStorage;
+    const stash = JSON.parse(store.getItem(SEAT_STASH) ?? 'null') as SeatStash;
+    return typeof stash?.token === 'string' && typeof stash.code === 'string'
+      ? stash
+      : null;
   } catch {
     return null;
   }
 }
 
-function stashWrite(kind: 'session' | 'local', value: string | null): void {
+function stashWrite(kind: 'session' | 'local', value: SeatStash | null): void {
   try {
     const store = kind === 'session' ? sessionStorage : localStorage;
     if (value === null) store.removeItem(SEAT_STASH);
-    else store.setItem(SEAT_STASH, value);
+    else store.setItem(SEAT_STASH, JSON.stringify(value));
   } catch {
     // Denied or full: this copy of the seat just doesn't happen.
   }
 }
 
-function readSeatStash(code: string): SeatStash | null {
-  const raw = stashRead('session') ?? stashRead('local');
-  if (!raw) return null;
-  try {
-    const stash = JSON.parse(raw) as SeatStash;
-    if (typeof stash.token !== 'string') return null;
-    // 'new' is the host's URL — any stashed seat in this tab is the match
-    // that reload interrupted. A room code must match exactly.
-    return code === 'new' || stash.code === code.toUpperCase() ? stash : null;
-  } catch {
-    return null;
+/** The match this tab, or the last one to start, has a seat in. */
+export function stashedSeat(): SeatStash | null {
+  return stashRead('session') ?? stashRead('local');
+}
+
+/** The stashed seat in one room, if there is one. */
+function seatIn(code: string): SeatStash | null {
+  const wanted = code.toUpperCase();
+  const found = [stashRead('session'), stashRead('local')];
+  return found.find(s => s?.code === wanted) ?? null;
+}
+
+/** Forget a seat the server no longer knows. */
+function forgetSeat(code: string): void {
+  for (const kind of ['session', 'local'] as const) {
+    if (stashRead(kind)?.code === code) stashWrite(kind, null);
   }
 }
 
-/** The start menu calls this on every launch: choosing a game from the
- * menu is fresh intent, and a stashed seat from the last match must not
- * quietly sit back down in it. */
-export function clearSeatStash(): void {
-  stashWrite('session', null);
-  stashWrite('local', null);
+export interface LobbyUi {
+  /** There is a lobby to show. Not called when a stashed seat sits straight
+   * back down in its match. */
+  present: (hooks: LobbyHooks) => void;
+  /** Aborted when the player backs out: the socket closes, which gives the
+   * chair up. */
+  signal: AbortSignal;
 }
 
 /**
- * Run the lobby until the match starts. `req.mp` is 'new' (host) or a room
- * code (joiner); `req.init` seeds a new room's settings, and from there the
- * host tunes them in the council. Resolves when the server says 'begin' —
- * or never, if the player leaves.
+ * Run the lobby until the match starts. Resolves when the server says
+ * 'begin' (or takes a stashed seat back), rejects when the server refuses or
+ * cannot be reached, and never settles if the player leaves.
  */
 export function runLobby(
   url: string,
-  req: CouncilRequest,
+  req: LobbyRequest,
   ui: LobbyUi,
 ): Promise<LobbyResult> {
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url);
     const isHost = req.mp === 'new';
-    // A reload mid-match sits back down instead of knocking on the door.
-    const stash = readSeatStash(req.mp);
-    /**
-     * The player left. Nothing this socket has to say matters after that,
-     * and saying it anyway is worse than silence: a queued 'begin' would
-     * start a match nobody is watching for, and closing a socket that has
-     * not finished connecting fires `error` — which used to throw the
-     * "cannot reach the relay" screen over the start menu the player had
-     * just walked back to.
-     */
-    let abandoned = false;
+    const stash = isHost ? null : seatIn(req.mp);
+    /** Done with this socket: nothing it says matters any more. */
+    let over = false;
 
-    const [view, setView] = createSignal<CouncilView>({
+    const [view, setView] = createSignal<LobbyView>({
       notice: req.notice,
-      phase: CouncilPhase.connecting,
+      seated: false,
       code: '',
-      yourSeat: isHost ? 0 : -1,
+      yourSeat: -1,
       seats: [],
       config: req.init,
       open: req.open,
       chat: [],
     });
     let chatId = 0;
+    const send = (msg: ClientLobbyMsg): void => {
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+    };
 
-    // A stashed rejoin sits straight back down — showing the council for
-    // the token round-trip flashed the lobby chrome over every mid-match
-    // reload. It only appears if the rejoin fails and we fall back to
-    // knocking normally (the recursion re-enters without a stash).
-    const unmount = stash
-      ? (): void => {}
-      : ui.present({
-          view,
-          onConfig(patch) {
-            // Optimistic: the relay echoes the room right back, and its
-            // copy — run through the same sanitizer — wins.
-            setView(s => ({
-              ...s,
-              config: sanitizeLobbyConfig(s.config, patch),
-            }));
-            ws.send(JSON.stringify({t: 'config', config: patch}));
-          },
-          onListed(open) {
-            // Not optimistic: a relay that ignores it (not the host any
-            // more, or one older than the switch) sends nothing back, and
-            // the switch must not claim a listing that never took. The
-            // room's echo moves it.
-            ws.send(JSON.stringify({t: 'visibility', open}));
-          },
-          onStart() {
-            ws.send(JSON.stringify({t: 'start'}));
-          },
-          onShare() {
-            const code = view().code;
-            return shareInvite(
-              `${location.origin}${location.pathname}?mp=${encodeURIComponent(code)}`,
-            );
-          },
-          onLeave() {
-            // Closing the socket releases the seat (the relay removes lobby
-            // chairs on disconnect); this promise is simply dropped, and the
-            // shell puts the start screen back.
-            abandoned = true;
-            ws.onopen = ws.onmessage = ws.onerror = null;
-            unmount();
-            ws.close();
-            ui.onLeave();
-          },
-          onChat(text) {
-            // No local echo: the line shows when the relay hands it back,
-            // so every seat's log reads the same, in the same order.
-            ws.send(JSON.stringify({t: 'chat', text}));
-          },
-        });
+    /** Let go of the socket. */
+    const finish = (): void => {
+      over = true;
+      ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+      ws.close();
+    };
+    ui.signal.addEventListener('abort', finish, {once: true});
+
+    // A stashed seat sits straight back down: showing the lobby for the
+    // round trip would flash it over every reload of a running match.
+    if (!stash) {
+      ui.present({
+        view,
+        onConfig(patch) {
+          // Shown at once: the server echoes the room straight back, and its
+          // copy, through the same sanitizer, wins.
+          setView(v => ({...v, config: sanitizeLobbyConfig(v.config, patch)}));
+          send({t: 'config', config: patch});
+        },
+        // Not shown at once: the switch must not claim a listing that never
+        // took. The room's echo moves it.
+        onListed: open => send({t: 'visibility', open}),
+        onStart: () => send({t: 'start'}),
+        // No local echo, so every screen's log reads the same.
+        onChat: text => send({t: 'chat', text}),
+        onShare: () =>
+          shareInvite(
+            `${location.origin}${location.pathname}?mp=${encodeURIComponent(view().code)}`,
+          ),
+      });
+    }
 
     const fail = (message: string): void => {
-      if (abandoned) return;
-      unmount();
-      ws.close();
+      if (over) return;
+      finish();
       reject(new Error(message));
     };
 
-    ws.onerror = () => fail(`cannot reach the relay at ${url}`);
+    const begin = (
+      token: string,
+      playerId: number,
+      seats: {kind: SeatKind}[],
+    ): void => {
+      finish();
+      resolve({
+        net: {relayUrl: url, token, playerId},
+        seats,
+        myPlayerId: playerId,
+      });
+    };
+
+    ws.onerror = () => fail(`Cannot reach the game server at ${url}.`);
+    ws.onclose = () => fail('Lost the connection to the game server.');
     ws.onopen = () => {
-      ws.send(
+      send(
         stash
-          ? JSON.stringify({t: 'rejoin', token: stash.token})
+          ? {t: 'rejoin', token: stash.token}
           : isHost
-            ? JSON.stringify({t: 'create', open: req.open, config: req.init})
-            : JSON.stringify({t: 'join', code: req.mp}),
+            ? {t: 'create', open: req.open, config: req.init}
+            : {t: 'join', code: req.mp},
       );
     };
-    ws.onmessage = (e: MessageEvent<string>) => {
-      // Detaching the handlers on the way out is the real guard; this one
-      // catches an event already queued behind that.
-      if (abandoned) return;
-      // The rejoin reply is chased by a binary init frame on this same
-      // socket; the net worker will fetch its own once the match view
-      // boots, so anything non-JSON here is simply not for us.
-      if (typeof e.data !== 'string') return;
-      const msg = JSON.parse(e.data) as
-        | RoomMsg
-        | {
-            t: 'begin';
-            playerId: number;
-            token: string;
-            seats: {kind: PlayerKind.human | 'ai'}[];
-          }
-        | {
-            t: 'rejoined';
-            playerId: number;
-            seats: {kind: PlayerKind.human | 'ai'}[];
-          }
-        | {t: 'error'; message: string}
-        | {t: 'peer'}
-        | {t: 'chat'; playerId?: unknown; text?: unknown};
-      if (msg.t === 'rejoined' && stash) {
-        unmount();
-        ws.close();
-        resolve({
-          net: {relayUrl: url, token: stash.token, playerId: msg.playerId},
-          seats: Array.isArray(msg.seats) ? msg.seats : stash.seats,
-          myPlayerId: msg.playerId,
-        });
-      } else if (msg.t === 'room') {
-        setView({
-          notice: view().notice,
-          phase: CouncilPhase.lobby,
-          code: String(msg.code ?? ''),
-          yourSeat: Number(msg.yourSeat ?? -1),
-          // Sliced because the length is the relay's word too, and a table
-          // only ever seats four.
-          seats: Array.isArray(msg.seats) ? msg.seats.slice(0, 8) : [],
-          config: sanitizeLobbyConfig(defaultLobbyConfig(), msg.config),
-          // A relay from before the switch says nothing: keep what we had.
-          open: typeof msg.open === 'boolean' ? msg.open : view().open,
-          // The room's word replaces the rest; what was said stays said.
-          chat: view().chat,
-        });
-      } else if (msg.t === 'chat') {
-        // The relay's word, like everything else here: sanitized on its
-        // way through the server, and rendered as text only. Kept only
-        // while the council is up — the match's chat is its own.
-        if (typeof msg.playerId !== 'number' || typeof msg.text !== 'string')
+    ws.onmessage = e => {
+      if (over) return;
+      const msg = parse(e.data);
+      if (!msg) return;
+      switch (msg.t) {
+        case 'room':
+          setView(v => ({
+            notice: v.notice,
+            seated: true,
+            code: String(msg.code),
+            yourSeat: Number(msg.yourSeat),
+            seats: msg.seats.slice(0, MAX_SEATS),
+            config: sanitizeLobbyConfig(defaultLobbyConfig(), msg.config),
+            open: msg.open,
+            chat: v.chat,
+          }));
           return;
-        const line: ChatLine = {
-          id: ++chatId,
-          seat: msg.playerId,
-          text: msg.text,
-        };
-        setView(s => ({...s, chat: [...s.chat, line].slice(-CHAT_LOG_MAX)}));
-      } else if (msg.t === 'begin') {
-        const stashJson = JSON.stringify({
-          code: view().code || req.mp.toUpperCase(),
-          token: msg.token,
-          playerId: msg.playerId,
-          seats: msg.seats,
-        } satisfies SeatStash);
-        stashWrite('session', stashJson);
-        stashWrite('local', stashJson);
-        unmount();
-        ws.close();
-        resolve({
-          net: {relayUrl: url, token: msg.token, playerId: msg.playerId},
-          seats: msg.seats,
-          myPlayerId: msg.playerId,
-        });
-      } else if (msg.t === 'error') {
-        if (stash) {
-          // The stash pointed at a room that no longer knows us — the
-          // relay restarted, or the room was swept. That is not the
-          // player's problem: forget the seat and knock normally on a
-          // fresh socket (the relay closes this one after an error) —
-          // but SAY so, or the old match seems to vanish without a word.
-          clearSeatStash();
-          unmount();
-          ws.close();
-          resolve(
-            runLobby(
-              url,
-              {...req, notice: 'Your previous match has ended.'},
-              ui,
-            ),
-          );
-        } else {
-          fail(msg.message);
+        case 'chat': {
+          if (typeof msg.text !== 'string') return;
+          const line = {id: ++chatId, seat: msg.playerId, text: msg.text};
+          setView(v => ({...v, chat: [...v.chat, line].slice(-CHAT_LOG_MAX)}));
+          return;
         }
+        case 'begin': {
+          const seat: SeatStash = {
+            code: view().code || req.mp.toUpperCase(),
+            token: msg.token,
+            playerId: msg.playerId,
+            seats: msg.seats,
+          };
+          stashWrite('session', seat);
+          stashWrite('local', seat);
+          begin(msg.token, msg.playerId, msg.seats);
+          return;
+        }
+        case 'rejoined':
+          if (stash) begin(stash.token, msg.playerId, msg.seats);
+          return;
+        case 'error':
+          if (!stash) {
+            fail(msg.message);
+            return;
+          }
+          // The room no longer knows the seat: it was swept, or the server
+          // lost it. Forget it and knock as anyone would, on a new socket
+          // (the server closes this one), and say what happened.
+          forgetSeat(stash.code);
+          finish();
+          runLobby(
+            url,
+            {...req, notice: 'Your previous match has ended.'},
+            ui,
+          ).then(resolve, reject);
+          return;
       }
     };
   });
