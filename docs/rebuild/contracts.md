@@ -30,7 +30,8 @@ runs once per process and every world shares the result.
 | Id enums | `src/sim/ids/` | One module per enum; types in `ids/types.ts`. Command values are replay format: append only. |
 
 Handled today: `moveUnits`, `attackMove`, `attackTarget`, `patrol`,
-`holdPosition`, `stopUnits` (orders.ts), `build`, `demolish` (construction),
+`holdPosition`, `stopUnits`, `useAbility`, `garrison`, `ungarrison`
+(orders.ts), `build`, `demolish` (construction),
 `admin`. Other commands nobody lists in a system's `commands` are accepted and
 ignored.
 
@@ -38,7 +39,13 @@ The orders carry `queue` (Shift: wait behind the route being walked), and
 `attackMove` carries `half`. `unit.order` is the order being walked; the route
 behind it, an attack-move's destination, the squad's pace and the arm's
 cooldown are in the `unitOrders` slice (systems/ordersState.ts). A system that
-takes a unit over (assembly, garrisoning) should clear its order and route.
+takes a unit over (assembly, say) should clear its order and route.
+
+A soldier inside a building has `inside` true and `homeId` the building.
+`abilityOn` and `abilityCooldown` are on the unit record and go over the wire
+as `FLAG_ABILITY` and `FLAG_COOLING`. All damage goes through
+`systems/damage.ts`. What military buildings ask carriers for is
+`militarySupplies` (systems/garrison.ts).
 
 ## The grid
 
