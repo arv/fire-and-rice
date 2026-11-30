@@ -154,6 +154,31 @@ describe('ordering a soldier', () => {
     expect(hq.training).toEqual([]);
   });
 
+  it('arms a musketeer and a samurai from their own equipment', () => {
+    const v = quiet(12, {
+      [GoodId.matchlock]: 1,
+      [GoodId.sword]: 1,
+      [GoodId.armour]: 1,
+      [GoodId.horse]: 1,
+    });
+    const {world, hq} = v;
+    const mark = markLedger(world);
+    orders(
+      world,
+      order(hq, UnitTypeId.musketeer),
+      order(hq, UnitTypeId.samurai),
+    );
+    runUntil(world, 2 * MINUTE, () => hq.training.length === 0);
+    expect(ofKind(world, UnitTypeId.musketeer)).toHaveLength(1);
+    const [samurai] = ofKind(world, UnitTypeId.samurai);
+    expect(samurai!.hp).toBe(unitDef(UnitTypeId.samurai).hp);
+    for (const good of [GoodId.sword, GoodId.armour, GoodId.horse]) {
+      expect(hq.stock[good]).toBeUndefined();
+    }
+    expect(checkLedger(world, mark)).toEqual([]);
+    clean(world);
+  });
+
   it('arms nobody twice for one spear', () => {
     const v = quiet(12, {[GoodId.spear]: 2});
     const {world, hq} = v;
@@ -321,6 +346,22 @@ describe('garrisons', () => {
       ofKind(world, UnitTypeId.ashigaru).filter(u => u.inside),
     ).toHaveLength(2);
     expect(hq.training).toEqual([UnitTypeId.samurai]);
+  });
+
+  it('can be filled from a castle, which has spears brought ahead', () => {
+    const v = quiet(18, {[GoodId.spear]: 20});
+    const {world} = v;
+    const castle = built(v, BuildingTypeId.castle, -9, 8);
+    const mark = markLedger(world);
+    orders(world, keep(castle));
+    run(world, 6 * MINUTE);
+    // Its own ten places, as far as the carriers go.
+    const inside = ofKind(world, UnitTypeId.ashigaru).filter(u => u.inside);
+    expect(inside).toHaveLength(10);
+    expect(carriers(world)).toBe(8);
+    expect(castle.inputs[GoodId.spear] ?? 0).toBe(0);
+    expect(checkLedger(world, mark)).toEqual([]);
+    clean(world);
   });
 
   it('send nobody to be armed when there is no room for him', () => {
