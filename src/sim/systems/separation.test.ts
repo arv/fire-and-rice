@@ -71,6 +71,34 @@ describe('room', () => {
     expect(hq.hp).toBeLessThan(hq.maxHp);
   });
 
+  it('stands a crowd of attackers side by side, not on top of each other', () => {
+    const world = bareWorld(2);
+    const fort = placeBuilding(world, BuildingTypeId.fort, 1, O + 24, O + 20, {
+      built: true,
+    });
+    fort.hp = fort.maxHp = 1e9;
+    // Far more than fit along its walls.
+    const crowd = Array.from({length: 30}, (_, i) =>
+      man(world, 17 + (i % 4), 17 + ((i / 4) | 0)),
+    );
+    tickWorld(world, [
+      {
+        playerId: 0,
+        cmd: {
+          kind: K.attackTarget,
+          unitIds: crowd.map(u => u.id),
+          targetId: fort.id,
+        },
+      },
+    ]);
+    // Jostling into place takes a while; then nobody shares a spot.
+    run(world, 20 * 25);
+    for (let t = 0; t < 20 * 5; t++) {
+      tickWorld(world, []);
+      expect(closest(crowd)).toBeGreaterThan(SEPARATION * 0.75);
+    }
+  });
+
   it('never holds a slow squad short of the way through rough ground', () => {
     const world = bareWorld();
     // Forest from here on: walked slowly.

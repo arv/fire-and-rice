@@ -55,6 +55,10 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   the door are lost as before; a building lost in a fight gives nothing; and
   the half goes straight into the headquarters' store, because goods can only
   lie at a building.
+- **Soldiers do not stack:** "Attacking units should not stack on top of each
+  other. They should stand next to each other." Soldiers keep each other off
+  (systems/separation.ts). While squeezing into place two may overlap for a
+  second or two.
 - **Building time:** 5 s per unit of material, not the design's 20 s. At the
   milestone 1 playtest Erik said "building is too slow" and "fort takes
   minutes!". The 5 is a first guess.
