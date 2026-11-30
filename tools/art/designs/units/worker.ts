@@ -47,6 +47,13 @@ const UPRIGHT: Pose = {
   lowerarm_r: [-0.1, -0.1, 1],
 };
 
+/** The net upright in the right hand, the left arm held clear of the creel. */
+const FISHING: Pose = {
+  ...UPRIGHT,
+  upperarm_l: [0.55, -1, 0.05],
+  lowerarm_l: [0.25, -1, 0.4],
+};
+
 /** Something in each hand. */
 const BOTH: Pose = {
   ...WORK,
@@ -334,10 +341,20 @@ const SAPLING: readonly Item[] = [
 /** A long-handled dip net, standing upright beside the fisher. */
 const NET: readonly Item[] = (() => {
   // Measured from the right hand's joint in the UPRIGHT pose.
-  const foot: Vec3 = [0.02, -0.72, 0.06];
-  const neck: Vec3 = [-0.1, 0.52, 0.06];
-  const rim = circle([-0.12, 0.74, 0.06], 0.22, 10, 20);
-  const tail: Vec3 = [-0.12, 0.62, -0.17];
+  const foot: Vec3 = [0.084, -0.72, 0.096];
+  const neck: Vec3 = [-0.036, 0.52, 0.096];
+  const radius = 0.22;
+  const lean = 20;
+  // The hoop stands on the pole's tip: its lowest point is the neck itself.
+  const tip = (lean * Math.PI) / 180;
+  const centre: Vec3 = [
+    neck[0],
+    neck[1] + radius * Math.cos(tip),
+    neck[2] + radius * Math.sin(tip),
+  ];
+  // Twelve sides, so that one corner lands at the bottom.
+  const rim = circle(centre, radius, 12, lean);
+  const tail: Vec3 = [centre[0], centre[1] - 0.12, centre[2] - 0.23];
   const mid = rim.map((p): Vec3 => [
     (p[0] + tail[0]) / 2,
     (p[1] + tail[1]) / 2 - 0.03,
@@ -345,6 +362,14 @@ const NET: readonly Item[] = (() => {
   ]);
   return [
     rod('wood', 'hand_r', foot, neck, 0.035),
+    // The lashing that holds the hoop to the pole.
+    rod(
+      'charred',
+      'hand_r',
+      [neck[0] + 0.004, neck[1] - 0.045, neck[2]],
+      [neck[0], neck[1] + 0.012, neck[2]],
+      0.05,
+    ),
     ...ring('cutwood', 'hand_r', rim, 0.028),
     ...rim.flatMap((p, i) => [
       rod('straw', 'hand_r', p, mid[i]!, 0.008),
@@ -493,10 +518,10 @@ const WORKERS: readonly UnitRecipe[] = [
     ...RICE,
   ]),
   // Brown layered hat, dip net and creel.
-  worker('fisher', 'Fisher', UPRIGHT, [
+  worker('fisher', 'Fisher', FISHING, [
     hat('SM_Prop_Hat_01', 0.135, 1, 'wood'),
     ...NET,
-    piece('SM_Prop_Basket_01', 'pelvis', [0.25, -0.27, -0.04], {scale: 0.58}),
+    piece('SM_Prop_Basket_01', 'pelvis', [0.21, -0.3, -0.12], {scale: 0.58}),
   ]),
   // Topknot, a tall pack frame with a bolt of red cloth on top.
   worker('merchant', 'Merchant', STAND, [
