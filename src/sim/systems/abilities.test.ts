@@ -6,6 +6,7 @@ import {
   CHARGE_TICKS,
   VOLLEY_DAMAGE,
 } from '../defs/combat.ts';
+import {SEASON_TICKS} from '../defs/seasons.ts';
 import {unitDef} from '../defs/units.ts';
 import * as Ability from '../ids/abilityIdEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
@@ -18,6 +19,8 @@ import {blankMap, playMin} from '../map.ts';
 import {bareWorld, run} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
 import {placeBuilding, spawnUnit, type Unit, type World} from '../world.ts';
+import {getSlice} from './system.ts';
+import {weatherSlice} from './weather.ts';
 
 const {ashigaru, samurai, musketeer, settler} = UnitTypeId;
 const O = playMin(blankMap(64));
@@ -191,6 +194,24 @@ describe('volley', () => {
     const hits = (1e9 - target.hp) / VOLLEY_DAMAGE;
     expect(hits / fired).toBeGreaterThan(0.6);
     expect(hits / fired).toBeLessThan(0.8);
+  });
+
+  it('hits about three shots in ten on a rain day', () => {
+    const world = bareWorld(2);
+    // Into summer, partway through a day, which keeps the day's weather.
+    world.tick = SEASON_TICKS + 1;
+    getSlice(world, weatherSlice).rain = true;
+    const gunners = Array.from({length: 200}, (_, i) =>
+      man(world, 10, 5 + (i % 10), musketeer),
+    );
+    const target = man(world, 14, 10, samurai, 1);
+    target.hp = target.maxHp = 1e9;
+    use(world, Ability.volley, gunners, 14, 10);
+    run(world, 2);
+    const fired = gunners.filter(g => g.ammo === 2).length;
+    const hits = (1e9 - target.hp) / VOLLEY_DAMAGE;
+    expect(hits / fired).toBeGreaterThan(0.2);
+    expect(hits / fired).toBeLessThan(0.4);
   });
 
   it('walks a musketeer into range before it fires', () => {

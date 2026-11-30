@@ -19,6 +19,7 @@ import {
   SPEAR_WALL_COUNTER,
   VOLLEY_DAMAGE,
   VOLLEY_HIT_CHANCE,
+  VOLLEY_HIT_CHANCE_RAIN,
   VOLLEY_RANGE,
   VOLLEY_RELOAD_TICKS,
   VOLLEY_SCATTER,
@@ -43,6 +44,7 @@ import {hurtBuilding, hurtUnit, veterancy} from './damage.ts';
 import {takeInHand} from './garrisons.ts';
 import {isWalking, stopWalking, walkTo} from './movement.ts';
 import {forgetIntent, orderState, type OrderState} from './ordersState.ts';
+import {weatherOf} from './weather.ts';
 
 /** Take down a spear wall: its unit has been told to move. */
 export function leaveWall(unit: Unit): void {
@@ -178,12 +180,9 @@ export function abilityBonus(
   return bonus;
 }
 
-/**
- * The chance a volley's shot hits. Rain days (task 2A's weather) lower it to
- * VOLLEY_HIT_CHANCE_RAIN once there is weather to ask.
- */
-export function volleyHitChance(): number {
-  return VOLLEY_HIT_CHANCE;
+/** The chance a musketeer's shot hits: lower on rain days. */
+export function volleyHitChance(world: World): number {
+  return weatherOf(world).rain ? VOLLEY_HIT_CHANCE_RAIN : VOLLEY_HIT_CHANCE;
 }
 
 /** Ticks between volleys. The volley drill (task 2C's upgrade) shortens it
@@ -194,6 +193,7 @@ export function volleyReload(): number {
 
 /** Fire one shot, spending its powder and starting the reload. */
 export function fireShot(
+  world: World,
   rng: Rng,
   unit: Unit,
   at: {x: number; y: number},
@@ -203,7 +203,7 @@ export function fireShot(
   unit.action = Action.fight;
   unit.lookX = at.x;
   unit.lookY = at.y;
-  return rng.next() < volleyHitChance();
+  return rng.next() < volleyHitChance(world);
 }
 
 /** Enemies of this unit's seat near a spot. */
@@ -254,14 +254,14 @@ export function pursueVolley(
   const targets = enemiesNear(world, unit.owner, x, y, VOLLEY_SCATTER);
   if (targets.length > 0) {
     const target = targets[rng.int(targets.length)]!;
-    if (fireShot(rng, unit, target)) hurtUnit(world, target, damage);
+    if (fireShot(world, rng, unit, target)) hurtUnit(world, target, damage);
     return true;
   }
   const {map} = world;
   const aimed = Math.floor(y) * map.size + Math.floor(x);
   const wall = findBuilding(world, map.buildingAt[aimed]!);
   if (wall && wall.owner !== unit.owner && isAttackable(wall)) {
-    if (fireShot(rng, unit, footprintCentre(footprintOf(wall)))) {
+    if (fireShot(world, rng, unit, footprintCentre(footprintOf(wall)))) {
       hurtBuilding(world, unit, wall, damage);
     }
     return true;

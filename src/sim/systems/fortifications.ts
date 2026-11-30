@@ -202,7 +202,7 @@ function fireFromWalls(world: World, rng: Rng): void {
       }
     }
     if (!nearest) continue;
-    if (fireShot(rng, unit, nearest)) {
+    if (fireShot(world, rng, unit, nearest)) {
       hurtUnit(world, nearest, VOLLEY_DAMAGE * veterancy(unit));
     }
   }
