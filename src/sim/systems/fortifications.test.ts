@@ -29,6 +29,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {checkLedger, markLedger} from './logisticsLedger.ts';
 
 const {ashigaru, samurai, musketeer, settler} = UnitTypeId;
 const O = playMin(blankMap(64));
@@ -168,7 +169,8 @@ describe('muskets on the walls', () => {
 
 describe('a castle', () => {
   /** Paused, so that it spends no rice on new settlers (population.ts):
-   * what it eats here is the siege's. A pause stops nothing else. */
+   * what it eats here is the siege's. A pause also stops deliveries, so
+   * these castles have only the rice they are given. */
   function castle(world: World): Building {
     const c = house(world, BuildingTypeId.castle, 20, 20);
     c.paused = true;
@@ -233,6 +235,22 @@ describe('a castle', () => {
     expect(c.hp).toBe(c.maxHp);
     run(world, (c.maxHp / SIEGE_WEAR_PER_SECOND) * 20 + 100);
     expect(world.buildings.has(c.id)).toBe(false);
+  });
+});
+
+describe('the goods ledger', () => {
+  it('has the rice a castle eats and the powder a musketeer loads', () => {
+    const world = bareWorld();
+    const c = house(world, BuildingTypeId.castle, 20, 20);
+    c.paused = true;
+    c.inputs = {[GoodId.rice]: 3, [GoodId.gunpowder]: 5};
+    c.hp -= 100;
+    const gunner = man(world, 18, 21, musketeer);
+    const mark = markLedger(world);
+    run(world, 20 * 5);
+    expect(c.inputs[GoodId.rice]).toBe(2);
+    expect(gunner.ammo).toBe(3);
+    expect(checkLedger(world, mark)).toEqual([]);
   });
 });
 
