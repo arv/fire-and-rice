@@ -41,6 +41,12 @@ describe('sanitizeLobbyConfig', () => {
     ).toBe(base.difficulty);
   });
 
+  it('goes back to sizing by the seats when the size is nulled', () => {
+    const sized = sanitizeLobbyConfig(base, {size: 128});
+    expect(sanitizeLobbyConfig(sized, {ai: 1}).size).toBe(128);
+    expect('size' in sanitizeLobbyConfig(sized, {size: null})).toBe(false);
+  });
+
   it('keeps the base where the patch is silent', () => {
     expect(sanitizeLobbyConfig(base, {ai: 1})).toEqual({...base, ai: 1});
     expect(sanitizeLobbyConfig(base, {})).toEqual(base);
