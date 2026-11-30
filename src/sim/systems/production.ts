@@ -16,6 +16,7 @@ import type {BuildingStatus, GoodId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import {bool, dict, int, record, type Infer} from '../schema.ts';
 import {emit, type Building, type Unit, type World} from '../world.ts';
+import {canStartCycle, startCycle} from './heavyFood.ts';
 import {bookings, unreserved, type Bookings} from './logisticsJobs.ts';
 import {consume, produce} from './logisticsLedger.ts';
 import {doorIdx, reachableFromStore, storesOf} from './logisticsPlaces.ts';
@@ -104,6 +105,8 @@ function convert(
     for (const [good, n] of goodEntries(recipe.inputs)) {
       if ((b.inputs[good] ?? 0) < n) return standing(Status.noInput, good);
     }
+    if (!canStartCycle(world, b)) return standing(Status.noFood);
+    startCycle(world, b);
     // Into the kiln: from here they are no longer goods.
     for (const [good, n] of goodEntries(recipe.inputs)) {
       addGoods(b.inputs, good, -n);
@@ -146,8 +149,16 @@ function work(world: World, b: Building, pass: Pass): Work | null {
         : recipe.ticks;
     const trip = getSlice(world, tripsSlice).get(b.id);
     if (trip && b.recipe !== i) continue;
+    if (!trip && !canStartCycle(world, b)) {
+      if (atPost(world, b, worker)) worker.action = Action.idle;
+      return standing(Status.noFood);
+    }
     const result = gather(world, b, worker, recipe, def.outputCap, i, ticks);
-    if (result === 'working') return WORKING;
+    if (result === 'working') {
+      // It has just set out: that is the start of a cycle.
+      if (!trip) startCycle(world, b);
+      return WORKING;
+    }
     if (result === 'idle') return standing(Status.ok);
     blocked = standing(
       result === 'outputFull' ? Status.outputFull : Status.noResource,

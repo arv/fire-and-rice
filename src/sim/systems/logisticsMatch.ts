@@ -59,6 +59,7 @@ import {
 } from './logisticsPlaces.ts';
 import {consumerRank} from './logisticsPriorities.ts';
 import {tileOf, walkRoute} from './movement.ts';
+import {peopleNeeds} from './peopleNeeds.ts';
 import {isVacant, postOf} from './staffing.ts';
 import {defineSlice, getSlice} from './system.ts';
 
@@ -146,8 +147,13 @@ function consumerOf(b: Building): ConsumerId {
     : (CONSUMER_OF[b.type] ?? Consumer.construction);
 }
 
-function rankFor(world: World, b: Building, good: GoodId): number {
-  const rank = consumerRank(world, b.owner, good, consumerOf(b)) * RANK_STEP;
+function rankFor(
+  world: World,
+  b: Building,
+  good: GoodId,
+  consumer: ConsumerId = consumerOf(b),
+): number {
+  const rank = consumerRank(world, b.owner, good, consumer) * RANK_STEP;
   // "Supply this site first" puts it ahead of other construction.
   return b.state === State.site && b.priority ? rank - RANK_STEP / 2 : rank;
 }
@@ -159,11 +165,19 @@ function rankFor(world: World, b: Building, good: GoodId): number {
  */
 function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
   const out: Want[] = [];
-  const ask = (good: GoodId, cls: number, ...limits: Limit[]): void => {
+  const askAs = (
+    consumer: ConsumerId,
+    good: GoodId,
+    cls: number,
+    ...limits: Limit[]
+  ): void => {
     if (room(limits)) {
-      out.push({to: b, good, cls, rank: rankFor(world, b, good), limits});
+      const rank = rankFor(world, b, good, consumer);
+      out.push({to: b, good, cls, rank, limits});
     }
   };
+  const ask = (good: GoodId, cls: number, ...limits: Limit[]): void =>
+    askAs(consumerOf(b), good, cls, ...limits);
   if (b.state === State.site) {
     if (!reachableFromStore(world, b)) return out;
     const empty =
@@ -177,6 +191,14 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
       ask(good, TOP_UP, left);
     }
     return out;
+  }
+  for (const need of peopleNeeds(world, booked, b)) {
+    const left = {n: need.want};
+    const urgent = {n: need.urgent};
+    for (const good of need.goods) {
+      askAs(need.consumer, good, URGENT, left, urgent);
+      askAs(need.consumer, good, TOP_UP, left);
+    }
   }
   const recipe = inputsWanted(b);
   if (!recipe) return out;
