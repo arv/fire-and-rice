@@ -14,6 +14,7 @@ import type {BuildingSnap, MapSnapshot} from '../protocol/messages';
 import {auxByte, type SlotCopy} from '../protocol/sabLayout';
 import type {ViewFog} from '../render/viewApi';
 import {tileIdx} from '../shared/grid';
+import {SEAT_COLOURS} from '../shared/seatColours';
 import {footprintOf, forEachFootprintTile} from '../sim/footprint';
 import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as PathLevel from '../sim/ids/pathLevelEnum.ts';
@@ -53,10 +54,6 @@ const PATHS: Readonly<Record<number, Rgb>> = {
   [PathLevel.road]: rgb(0xd9cdb0),
 };
 
-/** By seat, as the world view colours them. */
-export const SEAT_COLOURS: readonly number[] = [
-  0x3567c9, 0xc8452f, 0x8a52b8, 0xd79a2b,
-];
 /** Buildings take their owner's colour, and people a paler one, so that a
  * crowd shows against its own roofs. */
 const ROOFS = SEAT_COLOURS.map(rgb);
