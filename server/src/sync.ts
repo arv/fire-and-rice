@@ -52,6 +52,7 @@ import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
 import type {BuildingTypeId, EntityId} from '../../src/sim/ids/types.ts';
 import * as UnitOrder from '../../src/sim/ids/unitOrderEnum.ts';
 import {inPlayArea, MIRRORED_GRIDS, tileBlocks} from '../../src/sim/map.ts';
+import {weatherOf} from '../../src/sim/systems/weather.ts';
 import {SeatVision} from '../../src/sim/visibility.ts';
 import type {MapDelta, World} from '../../src/sim/world.ts';
 import type {Room, Seat} from './rooms.ts';
@@ -95,6 +96,7 @@ export class SeatView {
    * skipped). Reset by sendInit: the init frame re-baselines the client. */
   lastPlayersBody = '';
   lastMiscBody = '';
+  lastWeatherBody = '';
   /** Whether the seat, now that it sees everything (seesAll), has had the
    * ground the fog held back. */
   liftedFog = false;
@@ -338,6 +340,7 @@ export function sendInit(room: Room, seat: Seat): void {
   view.buildings = new BuildingFeed();
   view.lastPlayersBody = '';
   view.lastMiscBody = '';
+  view.lastWeatherBody = '';
   send(
     seat,
     encodeInit(world.tick, seat.playerId, view.known, view.vision.explored, {
@@ -457,6 +460,8 @@ export function sendStruct(
   // snaps are built once for the whole room, not once per seat.
   let players: PlayerSnap[] | undefined;
   let snaps: Map<EntityId, BuildingSnap> | undefined;
+  /** The same for every seat, wherever the storm is. */
+  let weatherBody: string | undefined;
   for (const seat of room.seats) {
     const view = seat.view;
     if (!view) continue;
@@ -506,6 +511,8 @@ export function sendStruct(
     const miscBody = JSON.stringify([world.admin, world.outcome]);
     const playersChanged = playersBody !== view.lastPlayersBody;
     const miscChanged = miscBody !== view.lastMiscBody;
+    weatherBody ??= JSON.stringify(weatherOf(world));
+    const weatherChanged = weatherBody !== view.lastWeatherBody;
     // The debug overlay only while this seat's is open (the {t:'debug'}
     // lobby message), and then it counts as news every interval.
     const debug = seat.wantsDebug
@@ -517,12 +524,14 @@ export function sendStruct(
       !buildings &&
       !playersChanged &&
       !miscChanged &&
+      !weatherChanged &&
       debug === undefined
     ) {
       continue; // a quiet interval — the seat already knows all of this
     }
     view.lastPlayersBody = playersBody;
     view.lastMiscBody = miscBody;
+    view.lastWeatherBody = weatherBody;
     let body =
       `{"mapDeltas":${JSON.stringify(mapDeltas)}` +
       `,"admin":${JSON.stringify(world.admin)}` +
@@ -531,6 +540,7 @@ export function sendStruct(
       `,"invariantViolations":[]`;
     if (buildings) body += `,"buildings":${JSON.stringify(buildings)}`;
     if (playersChanged) body += `,"players":${playersBody}`;
+    if (weatherChanged) body += `,"weather":${weatherBody}`;
     if (debug) body += `,"debug":${JSON.stringify(debug)}`;
     body += '}';
     send(seat, encodeStructBody(world.tick, body));

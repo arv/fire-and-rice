@@ -15,6 +15,8 @@ import * as NodeId from '../../src/sim/ids/nodeIdEnum.ts';
 import * as UnitAction from '../../src/sim/ids/unitActionEnum.ts';
 import * as UnitOrder from '../../src/sim/ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../../src/sim/ids/unitTypeIdEnum.ts';
+import {getSlice} from '../../src/sim/systems/system.ts';
+import {weatherSlice, type Weather} from '../../src/sim/systems/weather.ts';
 import {
   destroyBuilding,
   placeBuilding,
@@ -395,5 +397,34 @@ describe('a seat knows only what it has seen', () => {
     seat.view!.vision.visible[tileIdx(40, 41, room.world!.map.size)] = 1;
     sendHot(room);
     expect(rowOf(frames, u.id)).toMatchObject({order: UnitOrder.none, ammo: 0});
+  });
+});
+
+describe('the weather', () => {
+  /** The weather in every structural frame that carried any. */
+  const told = (frames: Uint8Array[]): Weather[] =>
+    structs(frames).flatMap(s => {
+      const {weather} = s as {weather?: Weather};
+      return weather ? [weather] : [];
+    });
+
+  it('reaches a seat once, again when it changes, and after a rejoin', () => {
+    const {room, seat, frames} = rig();
+    const later = () => {
+      room.world!.tick += 10;
+      sendStruct(room, [], []);
+    };
+    later();
+    later();
+    expect(told(frames)).toEqual([{rain: false, typhoon: null}]);
+
+    getSlice(room.world!, weatherSlice).rain = true;
+    later();
+    expect(told(frames).at(-1)).toMatchObject({rain: true});
+    expect(told(frames)).toHaveLength(2);
+
+    sendInit(room, seat);
+    later();
+    expect(told(frames)).toHaveLength(3);
   });
 });
