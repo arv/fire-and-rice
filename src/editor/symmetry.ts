@@ -108,3 +108,36 @@ export function rotateStart(
   const p = rotatePoint(s.x + half, s.y + half, size, step);
   return {x: Math.round(p.x - half), y: Math.round(p.y - half)};
 }
+
+/**
+ * Move seat `moved`'s start to `to`. With as many folds as seats, the other
+ * headquarters follow it round the map, each staying in its own turn of it;
+ * otherwise only the one moves.
+ */
+export function moveStart(
+  starts: readonly StartSpot[],
+  moved: number,
+  to: StartSpot,
+  size: number,
+  folds: number,
+): StartSpot[] {
+  const out = starts.map(s => ({...s}));
+  out[moved] = {...to};
+  if (folds < 2 || folds !== starts.length) return out;
+  const gap = (a: StartSpot, b: StartSpot): number =>
+    (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
+  // Which turn of the moved start each seat stood nearest to before.
+  const turns = Array.from({length: folds - 1}, (_, k) => k + 1);
+  starts.forEach((seat, j) => {
+    if (j === moved) return;
+    let best = 0;
+    for (let n = 1; n < turns.length; n++) {
+      const here = rotateStart(starts[moved]!, size, turns[n]!, folds);
+      const there = rotateStart(starts[moved]!, size, turns[best]!, folds);
+      if (gap(seat, here) < gap(seat, there)) best = n;
+    }
+    const [turn] = turns.splice(best, 1);
+    out[j] = rotateStart(to, size, turn!, folds);
+  });
+  return out;
+}

@@ -49,8 +49,10 @@ describe('defaultStarts', () => {
         const area = {size: gridFor(play), play};
         const starts = defaultStarts(area, players);
         expect(starts).toHaveLength(players);
+        // Every turn of the first start is some seat's (four seats go
+        // corner, opposite corner, then the other two).
         for (let k = 1; k < players; k++) {
-          expect(starts[k]).toEqual(
+          expect(starts).toContainEqual(
             rotateStart(starts[0]!, area.size, k, players),
           );
         }

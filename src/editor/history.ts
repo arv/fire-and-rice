@@ -4,6 +4,7 @@ import type {EditorMapState} from './editorMap.ts';
 /** What one editing action can change: the authored ground and the seats. */
 interface Snapshot {
   terrain: Uint8Array;
+  sea: Uint8Array;
   node: Uint8Array;
   nodeAmt: Uint8Array;
   height: Float32Array;
@@ -17,6 +18,7 @@ const CAPACITY = 30;
 function capture(state: EditorMapState): Snapshot {
   return {
     terrain: Uint8Array.from(state.map.terrain),
+    sea: Uint8Array.from(state.map.sea),
     node: Uint8Array.from(state.map.node),
     nodeAmt: Uint8Array.from(state.map.nodeAmt),
     height: Float32Array.from(state.map.height),
@@ -40,12 +42,14 @@ function apply(
   for (let i = 0; i < map.terrain.length; i++) {
     if (
       map.terrain[i] !== snap.terrain[i] ||
+      map.sea[i] !== snap.sea[i] ||
       map.node[i] !== snap.node[i] ||
       map.nodeAmt[i] !== snap.nodeAmt[i] ||
       map.height[i] !== snap.height[i]
     ) {
       tiles.push(i);
       map.terrain[i] = snap.terrain[i]!;
+      map.sea[i] = snap.sea[i]!;
       map.node[i] = snap.node[i]!;
       map.nodeAmt[i] = snap.nodeAmt[i]!;
       map.height[i] = snap.height[i]!;
