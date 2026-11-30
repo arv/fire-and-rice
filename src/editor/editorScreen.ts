@@ -106,7 +106,13 @@ export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
   const units = new SabReader(new ArrayBuffer(SAB_BYTES));
   const open = () => {
     const world = {map: state.map, buildings: markers};
-    const view = createMatchView({canvas: current, world, units, viewer: 0});
+    const view = createMatchView({
+      canvas: current,
+      world,
+      units,
+      viewer: 0,
+      wholeMapZoom: true,
+    });
     view.focusOn(state.map.size / 2, state.map.size / 2);
     return view;
   };
