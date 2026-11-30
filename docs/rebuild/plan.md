@@ -200,10 +200,11 @@ debug overlay passes through as data). Still shared in practice:
 - A new command or event is a contract commit (`commands.ts`, `events.ts`).
   Roads (`layRoad`, `removeRoad`) have placeholder payloads for 1B to revise.
 
-**Progress:** 1A and 1D are done and merged (2026-11-30). Still to check
-once 1C is merged: the minimap's fog agrees with the 3D view, a save keeps
-explored ground, and 1D's stand-in fog is removed. Once 1B's real numbers
-exist, `app/fakeEconomy.ts` goes.
+**Progress:** 1A, 1C and 1D are done and merged (2026-11-30). Checked in the
+game: the minimap's fog agrees with the 3D view, and a save keeps explored
+ground. Left: 1B; the dev-only stand-ins in `app/fakeEconomy.ts` (fog and
+numbers) go once 1B's real numbers exist; the minimap's ground colours need
+retuning to the new ground (1D).
 
 **Gate:** Erik plays it. The hand-off: if watching the chain is not
 satisfying, stop and fix it before anything else.
