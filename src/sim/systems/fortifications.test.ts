@@ -29,6 +29,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {unmanned} from './garrisons.ts';
 import {checkLedger, markLedger} from './logisticsLedger.ts';
 
 const {ashigaru, samurai, musketeer, settler} = UnitTypeId;
@@ -123,6 +124,23 @@ describe('going inside', () => {
     units[0]!.hp = 50;
     run(world, 100);
     expect(units[0]!.hp).toBe(60);
+  });
+});
+
+describe('places', () => {
+  it('are held for those the player is sending in', () => {
+    const world = bareWorld();
+    const tower = house(world, BuildingTypeId.watchtower, 30, 10);
+    const sent = [man(world, 10, 10), man(world, 10, 11)];
+    order(world, send(sent, tower));
+    // Idle and never ordered, right beside it: with both places spoken
+    // for, neither goes to fill one, and no more are wanted.
+    const idle = [man(world, 28, 12), man(world, 28, 13)];
+    expect(unmanned(world, 0)).toBe(0);
+    run(world, 20 * 3);
+    expect(idle.every(u => u.path.length === 0)).toBe(true);
+    run(world, 20 * 20);
+    expect(sent.every(u => u.inside)).toBe(true);
   });
 });
 
