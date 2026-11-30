@@ -163,7 +163,7 @@ piece in `?view=pieces` before placing it.
 
 | Missing | What stands in |
 |---|---|
-| **A horse** (there are no animals at all) | `lib/horse.ts`, a code-built stand-in. A real, rigged horse is needed for the samurai, the stable and pack horses |
+| **A horse** (there are no animals at all) | `lib/horse.ts`, a code-built bay with saddle; `lib/unit.ts` adds reins and stirrups. It has **no skeleton**, so it cannot walk. The samurai, the stable and pack horses still need a rigged horse, or this one rigged |
 | Thatch and shingle roofs | our roof shape with drawn textures |
 | Charcoal kiln | code-built dome and chimney (`SM_Prop_Furnace_01` is there for the tatara later) |
 | Fishing net | the fisher holds a fish; the fishery has a rack |
@@ -248,7 +248,7 @@ merged by material.
 |---|--:|
 | Workers | 2,298 – 4,150 |
 | Ashigaru, musketeer | 5,328, 5,478 |
-| Mounted samurai (with the stand-in horse) | 9,048 |
+| Mounted samurai (with the stand-in horse; 49 meshes, 15 materials unmerged) | 11,244 |
 
 The crowd test held 60 fps with 1000 people of 3,264 triangles, and 33 M
 triangles was far too many ([crowd.md](crowd.md)). These units fit. The

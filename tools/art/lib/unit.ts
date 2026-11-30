@@ -7,7 +7,7 @@ import type {BoneName, Item, Pose, UnitRecipe} from '../recipes/unitTypes.ts';
 import type {ArtLibrary} from './artLibrary.ts';
 import {buildBlock, buildFlag} from './assemble.ts';
 import {buildFish} from './fish.ts';
-import {buildHorse, SADDLE_HEIGHT} from './horse.ts';
+import {BIT, buildHorse, SADDLE_HEIGHT, stirrup, strap} from './horse.ts';
 import {surfaceMaterial} from './surfaces.ts';
 
 const RADIANS = Math.PI / 180;
@@ -94,6 +94,37 @@ async function give(
   joint.attach(holder);
 }
 
+/**
+ * What ties a rider to the horse: reins from the bit to the left hand, and
+ * stirrups hung from the saddle under each foot.
+ */
+function tack(unit: THREE.Object3D, body: THREE.Object3D): THREE.Group {
+  unit.updateWorldMatrix(true, true);
+  const group = new THREE.Group();
+  const where = (name: string): THREE.Vector3 =>
+    bone(body, name).getWorldPosition(new THREE.Vector3());
+  const hand = where('hand_l');
+  for (const side of [1, -1]) {
+    group.add(strap(new THREE.Vector3(BIT[0] * side, BIT[1], BIT[2]), hand));
+  }
+  for (const [foot, ball, side] of [
+    ['foot_l', 'ball_l', 1],
+    ['foot_r', 'ball_r', -1],
+  ] as const) {
+    const sole = where(foot).lerp(where(ball), 0.7);
+    sole.y -= 0.06;
+    group.add(
+      stirrup(sole),
+      strap(
+        new THREE.Vector3(0.2 * side, SADDLE_HEIGHT - 0.1, 0.02),
+        new THREE.Vector3(sole.x, sole.y + 0.04, sole.z - 0.1),
+        0.03,
+      ),
+    );
+  }
+  return group;
+}
+
 /** A unit in metres, standing at the origin and facing +z. */
 export async function buildUnit(
   library: ArtLibrary,
@@ -108,7 +139,7 @@ export async function buildUnit(
     const banner = buildFlag({flag: true, at: [0, 0, 0], height: 1.25}, team);
     const joint = bone(body, 'spine_03');
     joint.getWorldPosition(banner.position);
-    banner.position.add(new THREE.Vector3(-0.1, -0.15, -0.24));
+    banner.position.add(new THREE.Vector3(-0.1, -0.28, -0.17));
     banner.scale.setScalar(0.85);
     body.add(banner);
     banner.updateWorldMatrix(false, true);
@@ -123,5 +154,6 @@ export async function buildUnit(
     unit.add(buildHorse());
   }
   unit.add(body);
+  if (recipe.mounted) unit.add(tack(unit, body));
   return unit;
 }
