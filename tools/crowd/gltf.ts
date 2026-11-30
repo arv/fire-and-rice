@@ -6,7 +6,7 @@
  * Left: three.js's own SkinnedMesh. Right: the same character and moment
  * through WalkerCrowd. The two should look the same. Behind them, a crowd.
  *
- * Needs the dev server (it reads public/models):
+ * Needs the dev server. The two KayKit models (CC0) sit in models/:
  *   /tools/crowd/gltf.html?t=0.3
  */
 import * as THREE from 'three';
@@ -18,8 +18,8 @@ import {bindSpaceGeometry, WalkerCrowd} from './walker/walkerCrowd.ts';
 const frozen = new URLSearchParams(location.search).get('t');
 const loader = new GLTFLoader();
 const [character, moves] = await Promise.all([
-  loader.loadAsync('/models/kaykit/Knight.glb'),
-  loader.loadAsync('/models/kaykit/Rig_Medium_MovementBasic.glb'),
+  loader.loadAsync('/tools/crowd/models/Knight.glb'),
+  loader.loadAsync('/tools/crowd/models/Rig_Medium_MovementBasic.glb'),
 ]);
 const clip = moves.animations.find(a => a.name === 'Walking_A')!;
 
@@ -66,7 +66,8 @@ reference.traverse(o => {
 
 // Baked from a second copy of the skeleton at the origin, before the
 // reference is moved into the scene.
-const forBake = (await loader.loadAsync('/models/kaykit/Knight.glb')).scene;
+const forBake = (await loader.loadAsync('/tools/crowd/models/Knight.glb'))
+  .scene;
 let bakeSkeleton: THREE.Skeleton | undefined;
 forBake.traverse(o => {
   if (o instanceof THREE.SkinnedMesh) bakeSkeleton ??= o.skeleton;

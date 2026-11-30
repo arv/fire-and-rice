@@ -219,9 +219,9 @@ The bake takes exactly what three.js takes: a skeleton and `AnimationClip`s.
    atlas UVs.
 
 [gltf.html](../../tools/crowd/gltf.html) does steps 2–6, less the tint, with
-the KayKit Knight from `public/models`: 23 bones, nine parts, one texture,
-clips from a separate rig file. It matches three.js's own skinning by eye. It
-needs the dev server, and moving or deleting those KayKit files breaks it.
+the KayKit Knight kept in `tools/crowd/models` (CC0): 23 bones, nine parts,
+one texture, clips from a separate rig file. It matches three.js's own
+skinning by eye. It needs the dev server.
 
 **Memory** for 40 clips of 1.5 s at 30 fps (about 1,840 rows):
 
@@ -245,7 +245,7 @@ consider baking in the conversion step.
   (see for yourself with `?view=far`). The game must be playable zoomed out,
   so try larger people and goods than true scale, or a size that grows as the
   camera pulls back.
-- **Triangle budget.** The characters now in `public/models/japan` are about
+- **Triangle budget.** The characters on the `japan` branch are about
   5,000–9,000 triangles (farmer and samurai; the others were not counted).
   500 at 9,000 is 9 M with shadows, inside what ran at 60 fps here, but the
   game also has buildings, ground cover and fog to pay for. A low-detail mesh
