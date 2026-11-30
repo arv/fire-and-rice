@@ -71,8 +71,8 @@ export interface BuildingDef {
   hp: number;
   /** Soldiers it holds. */
   garrison: number;
-  /** Claims territory within this many tiles; 0 = none. */
-  territory: number;
+  /** Holding a finished one opens this tier (section 5); 0 = none. */
+  unlocksTier: TierId | 0;
   /** Radius of a working or aura effect (shrine, temple, scribe). */
   radius: number;
   /** Fog sight radius. */
@@ -102,7 +102,7 @@ function building(spec: Spec): BuildingDef {
     recruits: false,
     hp: 200, // guess: nothing but military buildings is attacked yet
     garrison: 0,
-    territory: 0,
+    unlocksTier: 0,
     radius: 0,
     sight: 6, // guess
     popCap: 0,
@@ -166,7 +166,6 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     store: 'all',
     recruits: true,
     hp: 2500,
-    territory: 12, // guess: the hand-off names no HQ territory
     sight: 12,
   }),
   building({
@@ -248,6 +247,8 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     tab: Tab.logistics,
     worker: Job.merchant,
     cost: logs(3, 2),
+    // Goods waiting to be sold, of all kinds together (guess).
+    inputCap: 8,
     // Sales are in defs/market.ts.
   }),
   building({
@@ -266,13 +267,14 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     id: B.watchtower,
     key: 'watchtower',
     name: 'Watchtower',
-    size: Size.S,
+    // The three military buildings share a footprint, so that one can be
+    // upgraded into the next where it stands (Erik, 2026-11-30).
+    size: Size.M,
     tier: Tier.village,
     tab: Tab.military,
     cost: logs(2, 1),
     hp: 300,
     garrison: 2,
-    territory: 6,
     sight: 9, // guess
   }),
   building({
@@ -285,7 +287,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     cost: logs(4, 4),
     hp: 800,
     garrison: 5,
-    territory: 9,
+    unlocksTier: Tier.domain,
     popCap: 10,
     sight: 12, // guess
   }),
@@ -415,14 +417,14 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     id: B.castle,
     key: 'castle',
     name: 'Castle',
-    size: Size.L,
+    size: Size.M,
     tier: Tier.domain,
     tab: Tab.military,
     recruits: true,
     cost: logs(6, 8, {[Good.pigIron]: 2}),
     hp: 2000,
     garrison: 10,
-    territory: 12,
+    unlocksTier: Tier.province,
     popCap: 20,
     sight: 15, // guess
   }),
@@ -506,7 +508,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     worker: Job.merchant,
     workers: 2, // guess: "merchants"
     cost: logs(8, 6, {[Good.coin]: 20}),
-    radius: 12, // guess: the hand-off says "its territory"
+    radius: 12, // guess: sales within it earn more (there is no territory)
     popCap: 15,
     requiresPolicy: Policy.warriorClass,
   }),
@@ -526,3 +528,11 @@ export const FORESTER_PLANT_TICKS = seconds(25);
 export const TREE_MATURE_TICKS = seconds(6 * 60);
 /** The scribe surveys one paddy in this long, once. */
 export const SURVEY_TICKS = seconds(60);
+/** A forester or scribe works at least this long where it went, however long
+ * the walk was (guess). */
+export const FIELD_MIN_WORK_TICKS = seconds(3);
+/** One with nowhere to go looks again this much later. */
+export const FIELD_RETRY_TICKS = seconds(5);
+/** A forester leaves every row and column that divides by this unplanted, so
+ * that its woods can always be walked through (guess). */
+export const FOREST_LANE_EVERY = 3;

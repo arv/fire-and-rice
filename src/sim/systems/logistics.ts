@@ -32,8 +32,11 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {joinCrew, wantsCrew} from './constructionCrew.ts';
 import {
+  CREW,
   ENLIST,
+  HAUL,
   isFreeHauler,
   isStore,
   jobsSlice,
@@ -87,6 +90,7 @@ function stillGood(world: World, unit: Unit | undefined, job: Job): boolean {
     if (to.workerId >= 0 || to.paused) return false;
     if (professionDef(postOf(to)).tool !== job.good) return false;
   }
+  if (job.kind === CREW && !wantsCrew(world, to)) return false;
   if (stillToLoad(job)) {
     const from = findBuilding(world, job.from);
     if (!from || goodCount(supplyPile(from), job.good as never) < job.count) {
@@ -119,8 +123,9 @@ function arrive(world: World): void {
       if (!walkRoute(world, unit, door)) jobs.delete(unitId);
       continue;
     }
-    if (!loading && job.kind === ENLIST) {
-      takeUpPost(world, unit, b);
+    if (!loading && job.kind !== HAUL) {
+      if (job.kind === ENLIST) takeUpPost(world, unit, b);
+      else joinCrew(world, unit, b);
       jobs.delete(unitId);
       continue;
     }
@@ -140,6 +145,10 @@ function deliver(world: World, unit: Unit, b: Building): boolean {
   const n = unit.carryCount;
   if (b.state === State.site) {
     if (goodCount(b.needs, good) < n) return false;
+    addGoods(b.needs, good, -n);
+    consume(world, good, n);
+  } else if (b.upgrade !== 0 && goodCount(b.needs, good) >= n) {
+    // For the upgrade going in, before the building's own use.
     addGoods(b.needs, good, -n);
     consume(world, good, n);
   } else if (isStore(b)) {

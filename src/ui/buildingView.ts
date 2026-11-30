@@ -3,15 +3,22 @@
  * snapshot and its def: the panel only draws this (hand-off section 13).
  */
 import type {BuildingSnap} from '../protocol/messages';
+import {auraOn, inReach, type AuraBonus, type AuraSource} from '../sim/auras';
 import {buildingDef, type RecipeDef} from '../sim/defs/buildings';
 import {FOOD_GOODS} from '../sim/defs/economy';
-import {goodDef, goodEntries, NO_GOOD} from '../sim/defs/goods';
+import {
+  goodDef,
+  goodEntries,
+  NO_GOOD,
+  type GoodAmounts,
+} from '../sim/defs/goods';
 import {professionDef} from '../sim/defs/professions';
-import {UPGRADE_DEFS, type UpgradeDef} from '../sim/defs/upgrades';
+import {UPGRADE_DEFS, upgradeDef, type UpgradeDef} from '../sim/defs/upgrades';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
-import type {BuildingStatus, GoodId} from '../sim/ids/types';
+import type {BuildingStatus, GoodId, PolicyId} from '../sim/ids/types';
+import {salePrice, SELLABLE_GOODS} from '../sim/market';
 import {upgradeLock, type Standing} from './buildLock';
 
 export interface InputLine {
@@ -59,6 +66,18 @@ function recipeOf(b: BuildingSnap): RecipeDef | undefined {
   return recipes[b.recipe] ?? recipes[0];
 }
 
+/** Where the general words would mislead. */
+function ownWords(b: BuildingSnap, status: BuildingStatus): string | null {
+  if (b.state !== BuildingState.built) return null;
+  if (b.type === BuildingTypeId.forester && status === Status.noResource) {
+    return 'Nowhere to plant';
+  }
+  if (b.type === BuildingTypeId.market && status === Status.noInput) {
+    return b.sales.length === 0 ? 'Choose what to sell' : 'Nothing to sell yet';
+  }
+  return null;
+}
+
 export function statusLine(b: BuildingSnap): StatusLine {
   const status = b.paused ? Status.paused : b.status;
   const waits =
@@ -74,7 +93,9 @@ export function statusLine(b: BuildingSnap): StatusLine {
     status === Status.ok &&
     b.progress01 === 0;
   return {
-    text: resting ? 'Nothing to forge' : STATUS_WORDS[status] + named,
+    text: resting
+      ? 'Nothing to forge'
+      : (ownWords(b, status) ?? STATUS_WORDS[status] + named),
     good,
     tone:
       status === Status.ok
@@ -131,22 +152,148 @@ export interface UpgradeOffer {
   lock: string | null;
 }
 
-/** The upgrades on offer: none while a site, or while one is going in. */
+/** Whether the seat has, or is installing, an upgrade it may have only
+ * one of. */
+function usedUp(
+  b: BuildingSnap,
+  upgrade: UpgradeDef,
+  buildings: Iterable<BuildingSnap>,
+): boolean {
+  if (!upgrade.oncePerPlayer) return false;
+  for (const other of buildings) {
+    if (
+      other.owner === b.owner &&
+      (other.upgrade === upgrade.id || other.upgrades.includes(upgrade.id))
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * The upgrades on offer: none while a site, or while one is going in, and
+ * not those it has. Given the seat's buildings, a once-a-game one it already
+ * has elsewhere says so.
+ */
 export function upgradeOffers(
   b: BuildingSnap,
   standing: Standing,
+  buildings: readonly BuildingSnap[] = [],
 ): UpgradeOffer[] {
   if (b.state !== BuildingState.built || b.upgrade !== 0) return [];
-  return UPGRADE_DEFS.filter(u => u.on === b.type).map(def => ({
+  return UPGRADE_DEFS.filter(
+    u => u.on === b.type && !b.upgrades.includes(u.id),
+  ).map(def => ({
     def,
-    lock: upgradeLock(def, standing),
+    lock:
+      upgradeLock(def, standing) ??
+      (usedUp(b, def, buildings) ? 'Only once a game, and you have it' : null),
   }));
 }
 
-/** Whether it makes things in cycles, which is what has a progress bar and
- * a productivity figure. */
+/** The names of what has been installed. */
+export function installedNames(b: BuildingSnap): string[] {
+  return b.upgrades.map(id => upgradeDef(id).name);
+}
+
+/** Whether it makes things in cycles from recipes, which is what leaves
+ * goods at its door. */
 export function produces(b: BuildingSnap): boolean {
   return (
-    b.state === BuildingState.built && buildingDef(b.type).recipes.length > 0
+    b.state === BuildingState.built &&
+    (buildingDef(b.type).recipes.length > 0 || b.type === BuildingTypeId.market)
   );
+}
+
+/** Whether it works in cycles, which is what has a progress bar and a
+ * productivity figure. */
+export function hasCycle(b: BuildingSnap): boolean {
+  return (
+    produces(b) ||
+    (b.state === BuildingState.built &&
+      (b.type === BuildingTypeId.forester ||
+        b.type === BuildingTypeId.scribeHouse))
+  );
+}
+
+/** Whether a shrine or temple is at work, as the sim judges it. */
+function isAtWork(b: BuildingSnap): boolean {
+  return (
+    b.state === BuildingState.built &&
+    !b.paused &&
+    b.staffed &&
+    buildingDef(b.type).speedAura > 0
+  );
+}
+
+/** What a shrine or temple nearby gives this building. */
+export function auraBonus(
+  b: BuildingSnap,
+  buildings: Iterable<BuildingSnap>,
+  economyPolicy: PolicyId | 0,
+): AuraBonus {
+  const sources: AuraSource[] = [];
+  for (const other of buildings) if (isAtWork(other)) sources.push(other);
+  return auraOn(b, sources, economyPolicy);
+}
+
+export interface ReachLine {
+  /** Its owner's finished buildings in reach that it concerns. */
+  count: number;
+  /** Of those, how many are done (surveyed paddies). */
+  done: number;
+}
+
+function reachOf(
+  b: BuildingSnap,
+  buildings: Iterable<BuildingSnap>,
+  concerns: (other: BuildingSnap) => boolean,
+): BuildingSnap[] {
+  return [...buildings].filter(
+    other =>
+      other.id !== b.id &&
+      other.owner === b.owner &&
+      other.state === BuildingState.built &&
+      concerns(other) &&
+      inReach(b, other),
+  );
+}
+
+/** The workplaces a shrine or temple reaches. */
+export function auraReach(
+  b: BuildingSnap,
+  buildings: Iterable<BuildingSnap>,
+): number {
+  return reachOf(b, buildings, hasCycle).length;
+}
+
+/** The paddies a scribe reaches, and how many it has surveyed. */
+export function paddyReach(
+  b: BuildingSnap,
+  buildings: Iterable<BuildingSnap>,
+): ReachLine {
+  const paddies = reachOf(
+    b,
+    buildings,
+    other => other.type === BuildingTypeId.ricePaddy,
+  );
+  return {count: paddies.length, done: paddies.filter(p => p.surveyed).length};
+}
+
+export interface SaleLine {
+  good: GoodId;
+  /** Coin the next sale fetches. */
+  price: number;
+}
+
+/** What a market can sell, at what the seat would get for it now. */
+export function saleLines(
+  priceCut: GoodAmounts,
+  economyPolicy: PolicyId | 0,
+): SaleLine[] {
+  return SELLABLE_GOODS.map(good => ({
+    good,
+    price: salePrice(good, priceCut, economyPolicy),
+  }));
 }

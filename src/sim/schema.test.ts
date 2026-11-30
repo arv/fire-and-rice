@@ -23,6 +23,7 @@ import * as GoodId from './ids/goodIdEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
 import type {BuildingTypeId as BuildingType} from './ids/types.ts';
 import * as UnitTypeId from './ids/unitTypeIdEnum.ts';
+import * as UpgradeId from './ids/upgradeIdEnum.ts';
 import {MAP_SHAPE} from './map.ts';
 import {deserializeWorld, serializeWorld} from './save.ts';
 import {
@@ -35,8 +36,9 @@ import {
   SchemaError,
   type Type,
 } from './schema.ts';
+import {joinCrew} from './systems/constructionCrew.ts';
 import {raisePackHorse} from './systems/productionStable.ts';
-import {takeUpPost} from './systems/staffing.ts';
+import {leaveTrade, takeUpPost} from './systems/staffing.ts';
 import {defineSlice, getSlice, type System} from './systems/system.ts';
 import {weatherSlice} from './systems/weather.ts';
 import {run} from './testUtils.ts';
@@ -134,6 +136,27 @@ function busyWorld(): World {
     paused.workerId = -1;
     paused.paused = true;
   }
+
+  // A tower becoming a fort, with its builder on it.
+  const tower = place(BuildingTypeId.watchtower, -6, 9);
+  tower.upgrade = UpgradeId.fort;
+  tower.needs = {[GoodId.stone]: 1};
+  const crew = hand(place(BuildingTypeId.woodcutter, -9, 9));
+  leaveTrade(world, crew);
+  joinCrew(world, crew, tower);
+  // A forester out planting, and a scribe with nothing to survey.
+  hand(place(BuildingTypeId.forester, -9, -6));
+  hand(place(BuildingTypeId.scribeHouse, 10, 7));
+  // A market that has made a sale and begun another.
+  const market = place(BuildingTypeId.market, 10, -5);
+  market.sales = [GoodId.log, GoodId.rice];
+  market.inputs = {[GoodId.rice]: 2, [GoodId.log]: 2};
+  hand(market);
+  world.players[0]!.priceCut = {[GoodId.stone]: 0.1};
+  run(world, 2);
+  market.progress = market.cycleTicks - 1;
+  const weired = place(BuildingTypeId.ricePaddy, 14, -10);
+  weired.upgrades = [UpgradeId.irrigationWeir];
 
   const walkers = [...world.units.values()]
     .filter(u => u.owner === 0 && u.kind === UnitTypeId.settler)

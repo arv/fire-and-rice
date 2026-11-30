@@ -82,6 +82,7 @@ export function emptyWorld(
       warriorPolicy: 0,
       prestige: 0,
       smithy: SMITHY_DEFAULTS.map(t => ({...t})),
+      priceCut: {},
     })),
     starts: starts.map(s => ({x: s.x, y: s.y})),
     outcome: {state: Match.playing, winner: NO_ID},

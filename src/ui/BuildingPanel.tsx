@@ -1,33 +1,54 @@
 /**
  * The building panel (hand-off section 13): worker and tool, the inputs that
  * are there or missing, output waiting, the cycle in hand, productivity over
- * the last five minutes, upgrade, pause and demolish. What each line says is
- * worked out in buildingView.ts.
+ * the last five minutes, upgrade, pause and demolish; a market's sales and
+ * what a shrine or scribe reaches. What each line says is worked out in
+ * buildingView.ts.
  */
-import {For, Show, createMemo, type JSX} from 'solid-js';
+import {
+  For,
+  Show,
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  type JSX,
+} from 'solid-js';
 import type {BuildingSnap} from '../protocol/messages';
 import {buildingDef} from '../sim/defs/buildings';
 import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
 import {upgradeDef} from '../sim/defs/upgrades';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
+import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
+import type {GoodId} from '../sim/ids/types';
+import {SELLABLE_GOODS} from '../sim/market';
 import {isAttackable} from '../sim/systems/combatRules';
 import {
+  auraBonus,
+  auraReach,
+  hasCycle,
   inputLines,
+  installedNames,
+  paddyReach,
+  saleLines,
   produces,
   statusLine,
   stillNeeded,
   upgradeOffers,
   workerLine,
   type InputLine,
+  type SaleLine,
+  type UpgradeOffer,
 } from './buildingView';
+import {TIER_NAMES} from './buildLock';
 import {Goods} from './Cost';
 import {FieldStatus} from './FieldStatus';
 import {fieldLine} from './fieldView';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph} from './icons';
 import {PeopleSections} from './PeoplePanel';
-import {useStanding} from './standing';
+import {useMe, useStanding} from './standing';
 import {myPlayerId, selectedBuilding, simTick} from './store';
 
 function Bar(props: {label: string; value: number}): JSX.Element {
@@ -96,6 +117,72 @@ function Health(props: {building: BuildingSnap}): JSX.Element {
   );
 }
 
+/** How often what depends on the surroundings is looked at again. */
+const SURROUNDINGS_TICKS = 10;
+
+function sameOffers(a: UpgradeOffer[], b: UpgradeOffer[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((o, i) => o.def === b[i]!.def && o.lock === b[i]!.lock)
+  );
+}
+
+/** The goods a market may sell, each a switch showing what it fetches. */
+function Sales(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
+  const me = useMe();
+  const lines = createMemo(
+    () =>
+      new Map<GoodId, SaleLine>(
+        saleLines(me()?.priceCut ?? {}, me()?.economyPolicy ?? 0).map(line => [
+          line.good,
+          line,
+        ]),
+      ),
+  );
+  // Each order names the whole list, so a click builds on what was last
+  // asked for, not on what the sim has answered: two quick ones, or two
+  // while paused, must both count.
+  const [chosen, setChosen] = createSignal<readonly GoodId[]>([]);
+  const answered = createMemo(
+    () => `${props.building.id}:${props.building.sales.join()}`,
+  );
+  createEffect(on(answered, () => setChosen(props.building.sales)));
+  const toggle = (good: GoodId): void => {
+    const now = chosen();
+    const goods = now.includes(good)
+      ? now.filter(g => g !== good)
+      : [...now, good];
+    setChosen(goods);
+    props.hooks.onCommand?.({
+      kind: CommandKind.setMarketSales,
+      buildingId: props.building.id,
+      goods,
+    });
+  };
+  return (
+    <section>
+      <h3>For sale (coin each)</h3>
+      <div class="sales">
+        <For each={SELLABLE_GOODS}>
+          {good => (
+            <button
+              class="sale"
+              aria-pressed={chosen().includes(good)}
+              title={goodDef(good).name}
+              onClick={() => toggle(good)}
+            >
+              <GoodIcon good={good} />
+              <span class="sale-name">{goodDef(good).name}</span>
+              <span class="sale-price">
+                {lines().get(good)!.price.toFixed(2)}
+              </span>
+            </button>
+          )}
+        </For>
+      </div>
+    </section>
+  );
+}
 function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
   const standing = useStanding();
   const b = (): BuildingSnap => props.building;
@@ -104,7 +191,25 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
   const status = createMemo(() => statusLine(b()));
   const worker = createMemo(() => workerLine(b()));
   const inputs = createMemo(() => inputLines(b()));
-  const offers = createMemo(() => upgradeOffers(b(), standing()));
+  // What stands around it: looked at again every half second, as the
+  // mirror it comes from announces nothing.
+  const around = createMemo(() => {
+    b();
+    Math.floor(simTick() / SURROUNDINGS_TICKS);
+    return [...props.hooks.minimap.world.buildings.values()];
+  });
+  const offers = createMemo(
+    () => upgradeOffers(b(), standing(), around()),
+    undefined,
+    {equals: sameOffers},
+  );
+  const me = useMe();
+  const blessed = createMemo(() =>
+    auraBonus(b(), around(), me()?.economyPolicy ?? 0),
+  );
+  const isMarket = (): boolean =>
+    b().type === BuildingTypeId.market && b().state === BuildingState.built;
+  const halved = (): boolean => !!b().upgrade && b().build01 > 0;
   const isSite = (): boolean => b().state === BuildingState.site;
   return (
     <aside class="building-panel panel" aria-label={def().name}>
@@ -121,6 +226,27 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           </>
         }
       >
+        <Show when={def().unlocksTier}>
+          {tier => (
+            <div class="faint">
+              {isSite() ? 'Will unlock' : 'Unlocks'} tier {'I'.repeat(tier())}:{' '}
+              {TIER_NAMES[tier() || 1]}. Room for {def().popCap} more people.
+            </div>
+          )}
+        </Show>
+        <Show when={installedNames(b()).length > 0 || b().surveyed}>
+          <div class="worker">
+            <For each={installedNames(b())}>
+              {name => <span class="tag">{name}</span>}
+            </For>
+            <Show when={b().surveyed}>
+              <span class="tag" title="The scribe’s survey: 25% more rice">
+                Surveyed
+              </span>
+            </Show>
+          </div>
+        </Show>
+
         {/* A paddy's field says more than "Working" would. */}
         <Show
           when={
@@ -213,16 +339,62 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           </Show>
         </Show>
 
+        <Show when={isMarket()}>
+          <Show when={props.hooks.onCommand}>
+            <Sales building={b()} hooks={props.hooks} />
+          </Show>
+          <Pile title="Waiting to be sold" amounts={b().inputs} />
+        </Show>
+
+        <Show when={def().speedAura > 0 && !isSite()}>
+          <section>
+            <h3>Reach</h3>
+            <div>
+              Buildings within {def().radius} tiles work{' '}
+              {Math.round(def().speedAura * 100)}% faster
+              {b().staffed && !b().paused ? '' : ' once it is staffed'}.
+            </div>
+            <div class="faint">
+              {auraReach(b(), around())} of your workplaces in reach.
+            </div>
+          </section>
+        </Show>
+
+        <Show when={b().type === BuildingTypeId.scribeHouse && !isSite()}>
+          <section>
+            <h3>Survey</h3>
+            <div>
+              {paddyReach(b(), around()).done} of{' '}
+              {paddyReach(b(), around()).count} paddies within {def().radius}{' '}
+              tiles surveyed.
+            </div>
+            <div class="faint">A surveyed paddy yields 25% more.</div>
+          </section>
+        </Show>
+
         <Show when={isAttackable(b()) && !isSite()}>
           <Health building={b()} />
         </Show>
 
         <PeopleSections building={b()} hooks={props.hooks} />
 
-        <Show when={produces(b())}>
+        <Show when={hasCycle(b())}>
           <section>
             <Bar label="This cycle" value={b().progress01} />
             <Bar label="Last 5 minutes" value={b().productivity01} />
+            <Show when={blessed().from}>
+              {from => (
+                <div class="faint">
+                  {Math.round(blessed().bonus * 100)}% faster:{' '}
+                  {buildingDef(from() || 1).name.toLowerCase()} nearby.
+                </div>
+              )}
+            </Show>
+            <Show when={halved()}>
+              <div class="faint">
+                Half speed while the upgrade is installed.
+              </div>
+            </Show>
           </section>
         </Show>
 
@@ -272,7 +444,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
                 </button>
               )}
             </For>
-            <Show when={isSite()}>
+            <Show when={isSite() || b().upgrade}>
               <button
                 aria-pressed={b().priority}
                 onClick={() =>

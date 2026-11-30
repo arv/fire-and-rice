@@ -262,15 +262,32 @@ export function buildingModel(
       height = 0.7;
       break;
     case B.watchtower:
-      posts(p, 0.44, 0.44, 1.2, WOOD, 0, -0.12);
+      // A tall lookout over a bare yard: it has no walls, which is what
+      // tells it from a fort.
+      p.push(box(0x9a7f55, 1.75, 0.05, 1.5, 0, 0, -0.2));
+      posts(p, 0.82, 0.82, 1.75, WOOD, 0, -0.3);
+      // Rails bracing the legs.
+      for (const y of [0.55, 1.1]) {
+        for (const half of [-0.41, 0.41]) {
+          p.push(
+            box(DARK_WOOD, 0.82, 0.05, 0.05, 0, y, -0.3 + half),
+            box(DARK_WOOD, 0.05, 0.05, 0.82, half, y, -0.3),
+          );
+        }
+      }
       p.push(
-        box(DARK_WOOD, 0.64, 0.07, 0.64, 0, 1.15, -0.12),
-        box(WOOD, 0.6, 0.18, 0.6, 0, 1.22, -0.12),
-        gable(roof, 0.78, 0.3, 0.78, 0, 1.56, -0.12),
+        box(DARK_WOOD, 1.12, 0.09, 1.12, 0, 1.72, -0.3),
+        box(WOOD, 1.06, 0.26, 1.06, 0, 1.81, -0.3),
+        gable(roof, 1.34, 0.46, 1.34, 0, 2.38, -0.3),
       );
-      posts(p, 0.5, 0.5, 0.34, DARK_WOOD, 0, -0.12);
-      flag(p, seat, 0.36, 0.2, 1.7);
-      height = 1.86;
+      posts(p, 0.92, 0.92, 0.34, DARK_WOOD, 0, -0.3);
+      for (const dx of [-0.46, 0.46]) {
+        for (const dz of [-0.46, 0.46]) {
+          p.push(box(DARK_WOOD, 0.07, 0.34, 0.07, dx, 2.07, -0.3 + dz));
+        }
+      }
+      flag(p, seat, 0.68, 0.38, 1.7);
+      height = 2.84;
       break;
     case B.fort:
     case B.castle: {
@@ -467,7 +484,7 @@ export function buildingModel(
   // A footing, for where the ground falls away under the walls.
   p.push(box(0x6e6455, side * 0.86, 0.6, side * 0.66, 0, -0.62, -side * 0.1));
   // The small houses fly a flag too.
-  if (side === 1 && type !== B.watchtower) flag(p, seat, -0.42, 0.14, 0.78);
+  if (side === 1) flag(p, seat, -0.42, 0.14, 0.78);
   const geometry = merge(p);
   if (side === 1) {
     geometry.scale(1.08, SMALL_RISE, 1.08);
@@ -478,6 +495,26 @@ export function buildingModel(
     }
   }
   return {geometry, height, chimney};
+}
+
+/** Scaffolding round a building an upgrade is going into: poles and two
+ * rails, open enough that the building inside still reads. */
+export function scaffoldModel(side: number): THREE.BufferGeometry {
+  const w = side - 0.08;
+  const h = [0, 0.8, 1.05, 1.45][side]!;
+  const pole = 0xd3ad6b;
+  const p: Parts = [];
+  posts(p, w, w, h, pole);
+  for (const half of [-w / 2, w / 2]) {
+    posts(p, side > 1 ? w / 3 : 0, 0, h, pole, 0, half);
+    for (const y of [h * 0.5, h - 0.04]) {
+      p.push(
+        box(pole, w, 0.035, 0.035, 0, y, half),
+        box(pole, 0.035, 0.035, w, half, y, 0),
+      );
+    }
+  }
+  return merge(p);
 }
 
 /** A site: a pad of earth, a frame of posts and beams, and walls as high as

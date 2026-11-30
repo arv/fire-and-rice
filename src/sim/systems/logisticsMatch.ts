@@ -19,7 +19,13 @@
  * the longest hauls first, up to three goods at a time.
  */
 import {buildingDef} from '../defs/buildings.ts';
-import {goodDef, goodEntries, NO_GOOD, totalGoods} from '../defs/goods.ts';
+import {
+  goodCount,
+  goodDef,
+  goodEntries,
+  NO_GOOD,
+  totalGoods,
+} from '../defs/goods.ts';
 import {
   CLEAR_AFTER_TICKS,
   CLEAR_STACK_AT,
@@ -34,17 +40,19 @@ import * as Status from '../ids/buildingStatusEnum.ts';
 import * as Consumer from '../ids/consumerIdEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
-import type {ConsumerId, GoodId, Owner} from '../ids/types.ts';
+import type {ConsumerId, GoodId, Owner, ProfessionId} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {travelCost, UNREACHABLE} from '../routing.ts';
 import {dict, int} from '../schema.ts';
 import {isDead, type Building, type Unit, type World} from '../world.ts';
+import {isUpgrading, wantsCrew} from './constructionCrew.ts';
 import {militarySupplies} from './fortifications.ts';
 import {
   addBooking,
   bookings,
   carriersOf,
   carryOf,
+  CREW,
   ENLIST,
   HAUL,
   inbound,
@@ -66,6 +74,7 @@ import {
   storesOf,
 } from './logisticsPlaces.ts';
 import {consumerRank} from './logisticsPriorities.ts';
+import {isMarket, marketWants} from './market.ts';
 import {tileOf, walkRoute} from './movement.ts';
 import {peopleNeeds} from './peopleNeeds.ts';
 import {awaitedGoods} from './smithing.ts';
@@ -122,7 +131,8 @@ interface Move {
   good: GoodId | typeof NO_GOOD;
   limits: readonly Limit[];
   source: Source | undefined;
-  enlist: boolean;
+  /** A haul, or somebody taking up a post or joining an upgrade. */
+  kind: Job['kind'];
 }
 
 /** How many more moves of one good all of these allow. */
@@ -194,6 +204,25 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
   };
   const ask = (good: GoodId, cls: number, ...limits: Limit[]): void =>
     askAs(consumerOf(b), good, cls, ...limits);
+  // What of the goods on the way an upgrade will take (it is served first).
+  const forUpgrade = (good: GoodId): number =>
+    isUpgrading(b)
+      ? Math.min(inbound(booked, b.id, good), goodCount(b.needs, good))
+      : 0;
+  if (isUpgrading(b) && reachableFromStore(world, b)) {
+    const first = {
+      n: goodEntries(b.needs).some(([g]) => forUpgrade(g)) ? 0 : 1,
+    };
+    for (const [good, n] of goodEntries(b.needs)) {
+      const left = {n: n - forUpgrade(good)};
+      if (left.n <= 0) continue;
+      const rank =
+        consumerRank(world, b.owner, good, Consumer.upgrade) * RANK_STEP -
+        (b.priority ? RANK_STEP / 2 : 0);
+      out.push({to: b, good, cls: URGENT, rank, limits: [left, first]});
+      out.push({to: b, good, cls: TOP_UP, rank, limits: [left]});
+    }
+  }
   if (b.state === State.site) {
     if (!reachableFromStore(world, b)) return out;
     const empty =
@@ -216,17 +245,26 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
       askAs(need.consumer, good, TOP_UP, left);
     }
   }
-  // A military building's powder (fortifications.ts).
+  // A military building's powder (fortifications.ts). Powder on the way to
+  // a volley drill going in is the upgrade's, not the garrison's.
   for (const [good, n] of militarySupplies(b)) {
-    ask(good, TOP_UP, {
-      n: n - (b.inputs[good] ?? 0) - inbound(booked, b.id, good),
-    });
+    const have =
+      (b.inputs[good] ?? 0) + inbound(booked, b.id, good) - forUpgrade(good);
+    ask(good, TOP_UP, {n: n - have});
+  }
+  if (isMarket(b)) {
+    // Selling never counts as being short: it takes what others leave.
+    const wanted = marketWants(b, good => inbound(booked, b.id, good));
+    const space = {n: wanted.room};
+    for (const [good, n] of wanted.goods) ask(good, TOP_UP, {n}, space);
+    return out;
   }
   const recipe = inputsWanted(b);
   if (!recipe) return out;
   const cap = buildingDef(b.type).inputCap;
   for (const [good, perCycle] of goodEntries(recipe.inputs)) {
-    const have = (b.inputs[good] ?? 0) + inbound(booked, b.id, good);
+    const have =
+      (b.inputs[good] ?? 0) + inbound(booked, b.id, good) - forUpgrade(good);
     const left = {n: cap - have};
     ask(good, URGENT, left, {n: perCycle - have});
     ask(good, TOP_UP, left);
@@ -260,7 +298,9 @@ function ageStacks(world: World, owned: readonly Building[]): void {
 /** A site's claim on a builder: those with everything delivered first, then
  * those with something to work with. */
 function builderRank(b: Building): number {
-  const ready = totalGoods(b.needs) === 0 ? 0 : deliveredTo(b) > 0 ? 1 : 2;
+  // An upgrade is never an empty plot: it ranks as a site that has begun.
+  const begun = isUpgrading(b) || deliveredTo(b) > 0;
+  const ready = totalGoods(b.needs) === 0 ? 0 : begun ? 1 : 2;
   return RANK_BUILDER + ready * 2 - (b.priority ? 1 : 0);
 }
 
@@ -284,7 +324,7 @@ function hasSpareBuilder(world: World, owner: Owner): boolean {
 function leavingOf(world: World, owner: Owner): number {
   let n = 0;
   for (const [id, j] of getSlice(world, jobsSlice)) {
-    if (j.kind === ENLIST && world.units.get(id)?.owner === owner) n++;
+    if (j.kind !== HAUL && world.units.get(id)?.owner === owner) n++;
   }
   for (const id of getSlice(world, traineesSlice).keys()) {
     if (world.units.get(id)?.owner === owner) n++;
@@ -396,7 +436,7 @@ function loadHorses(
   /** The walk itself, without the lean toward goods at a door. */
   const length = (move: Move): number =>
     move.cost - (isStore(move.source!.at) ? STORE_SOURCE_BIAS : 0);
-  const hauls = moves.filter(m => !m.enlist && m.source);
+  const hauls = moves.filter(m => m.kind === HAUL && m.source);
   while (horses.length > 0) {
     let best: Move | undefined;
     let bestWork = 0;
@@ -489,19 +529,18 @@ export function matchSeat(world: World, owner: Owner): void {
         good: want.good,
         limits: want.limits,
         source,
-        enlist: false,
+        kind: HAUL,
       });
     }
   }
 
   // Empty posts: fetch the trade's tool from a store, or walk straight there.
+  // An upgrade waiting for its builder is filled the same way.
   const spareBuilder = hasSpareBuilder(world, owner);
-  for (const b of owned) {
-    if (!isVacant(b, booked)) continue;
-    const trade = postOf(b);
+  const fill = (b: Building, trade: ProfessionId, kind: Job['kind']): void => {
     const builder = trade === Profession.builder;
     // A builder already holding a hammer takes it (construction.ts).
-    if (builder && (spareBuilder || !reachableFromStore(world, b))) continue;
+    if (builder && (spareBuilder || !reachableFromStore(world, b))) return;
     const {tool} = professionDef(trade);
     const post = [{n: 1}];
     const base = {
@@ -510,16 +549,22 @@ export function matchSeat(world: World, owner: Owner): void {
       to: b,
       good: tool,
       limits: post,
-      enlist: true,
+      kind,
     };
     if (tool === NO_GOOD) {
       moves.push({...base, cost: 0, source: undefined});
-      continue;
+      return;
     }
     for (const source of sources.get(tool) ?? []) {
       if (!isStore(source.at)) continue;
       const cost = walk(source.at, b);
       if (cost !== UNREACHABLE) moves.push({...base, cost, source});
+    }
+  };
+  for (const b of owned) {
+    if (isVacant(b, booked)) fill(b, postOf(b), ENLIST);
+    if (wantsCrew(world, b) && !booked.crewing.has(b.id)) {
+      fill(b, Profession.builder, CREW);
     }
   }
 
@@ -553,7 +598,7 @@ export function matchSeat(world: World, owner: Owner): void {
         good,
         limits: [{n: source.n}],
         source,
-        enlist: false,
+        kind: HAUL,
       });
     }
   }
@@ -571,20 +616,15 @@ export function matchSeat(world: World, owner: Owner): void {
     while (free.length > 0 && room(move.limits)) {
       if (move.source && move.source.n <= 0) break;
       // Taking up a trade must leave somebody to haul.
-      if (move.enlist && carriers <= MIN_CARRIERS) break;
+      if (move.kind !== HAUL && carriers <= MIN_CARRIERS) break;
       const first = move.source?.at ?? move.to;
       const unit = takeNearest(world, free, doorIdx(world, first));
       if (!unit) break;
-      const next = job(
-        move.enlist ? ENLIST : HAUL,
-        move.good,
-        move.source?.at,
-        move.to,
-      );
+      const next = job(move.kind, move.good, move.source?.at, move.to);
       if (!start(world, unit, next, move.to, move.source?.at, booked)) break;
       take(move.limits, 1);
       if (move.source) move.source.n--;
-      if (move.enlist) carriers--;
+      if (move.kind !== HAUL) carriers--;
     }
   }
 }

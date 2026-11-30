@@ -42,9 +42,10 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   soon as it is finished.
 - **Upgrades stay** (watchtower, fort, castle), and all three take up the same
   space: "Can we have the watchtower and the fort, etc., take up the same
-  space? It just makes things simpler." 2C uses 2x2. An upgrade never needs
-  more ground. This replaces the earlier "Only allow upgrading the size
-  permits".
+  space? It just makes things simpler." All are 2×2 (2C's choice of size), so
+  an upgrade happens where the building stands and never needs more ground.
+  This replaces the hand-off's S, M and L in section 6, and the earlier "Only
+  allow upgrading the size permits".
 - **No lines at doors:** goods change hands the moment a carrier arrives. This
   drops the door queues of the carrier model ("I don't like how they line up to
   drop off things"). Goods still pile up at doors.

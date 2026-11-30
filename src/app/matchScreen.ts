@@ -14,6 +14,7 @@ import {footprintCentre, footprintOf} from '../sim/footprint';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as EventKind from '../sim/ids/eventKindEnum.ts';
+import {TIER_NAMES} from '../ui/buildLock';
 import {mountHud} from '../ui/mount';
 import {
   setDebugLines,
@@ -158,6 +159,11 @@ export async function runMatch(
     const hear = (event: GameEvent): void => {
       if (event.playerId !== EVERYONE && event.playerId !== config.myPlayerId) {
         return;
+      }
+      if (event.kind === EventKind.tierUnlocked) {
+        setNotice(
+          `Tier ${'I'.repeat(event.tier)}: ${TIER_NAMES[event.tier]} unlocked`,
+        );
       }
       if (event.kind === EventKind.seasonChanged) {
         setNotice(SEASON_NEWS[event.season]!);

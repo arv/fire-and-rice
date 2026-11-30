@@ -2,6 +2,7 @@
 import type {BuildingSnap} from '../protocol/messages.ts';
 import {goodDef, goodEntries, NO_GOOD} from '../sim/defs/goods.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
+import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import type {GoodId} from '../sim/ids/types.ts';
 import type {IconName} from './icons.ts';
@@ -43,7 +44,10 @@ export function markerFor(b: BuildingSnap): MarkerChoice | null {
     case Status.noMaterials:
       return need(missing ?? Good.log);
     case Status.noInput:
-      return need(missing ?? Good.log);
+      // A market short of nothing in particular is short of trade.
+      return need(
+        missing ?? (b.type === BuildingTypeId.market ? Good.coin : Good.log),
+      );
     case Status.noFood:
       return need(missing && goodDef(missing).food ? missing : Good.rice);
     case Status.outputFull:

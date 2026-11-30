@@ -176,7 +176,14 @@ function redactPlayers(players: PlayerSnap[], seatId: number): PlayerSnap[] {
   return players.map(p =>
     p.id === seatId
       ? p
-      : {...p, stock: {}, population: 0, populationCap: 0, smithy: []},
+      : {
+          ...p,
+          stock: {},
+          priceCut: {},
+          population: 0,
+          populationCap: 0,
+          smithy: [],
+        },
   );
 }
 
@@ -188,6 +195,7 @@ function redactBuilding(b: BuildingSnap): BuildingSnap {
     needs: {},
     inputs: {},
     stock: {},
+    sales: [],
     recipe: -1,
     progress01: 0,
     productivity01: 0,

@@ -430,6 +430,36 @@
   }
 }
 
+.hud .sales {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.hud .sale {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 3px 6px;
+  text-align: left;
+  font-size: 12px;
+  color: var(--faint);
+
+  &[aria-pressed='true'] {
+    color: inherit;
+    border-color: var(--good);
+    background: var(--raised);
+  }
+}
+
+.hud .sale-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .hud .actions {
   display: flex;
   flex-wrap: wrap;

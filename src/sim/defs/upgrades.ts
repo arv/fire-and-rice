@@ -1,4 +1,7 @@
-/** In-place upgrades (hand-off section 6). */
+/**
+ * In-place upgrades (hand-off section 6). A building that becomes another
+ * type stands on the same tiles: the two must share a footprint size.
+ */
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';

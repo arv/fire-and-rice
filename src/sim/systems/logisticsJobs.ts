@@ -22,6 +22,9 @@ export const HAUL = 0;
 /** Take up a post: fetch the tool if the trade needs one, walk to the
  * building, and become its worker or builder. */
 export const ENLIST = 1;
+/** The same for the builder who installs an upgrade, whose place is apart
+ * from the building's post (constructionCrew.ts). */
+export const CREW = 2;
 
 /** Walking to where the good is. */
 export const TO_SOURCE = 0;
@@ -29,7 +32,7 @@ export const TO_SOURCE = 0;
 export const TO_DEST = 2;
 
 const JOB = record({
-  kind: oneOf([HAUL, ENLIST]),
+  kind: oneOf([HAUL, ENLIST, CREW]),
   /** What it fetches; NO_GOOD for an enlistment into a trade without a
    * tool. */
   good: oneOf<GoodId | typeof NO_GOOD>([NO_GOOD, ...GOOD_IDS]),
@@ -60,6 +63,8 @@ export interface Bookings {
   into: Map<number, number>;
   /** Buildings somebody is on the way to take up a post at. */
   enlisting: Set<EntityId>;
+  /** Buildings a builder is on the way to upgrade. */
+  crewing: Set<EntityId>;
 }
 
 export function bookingKey(building: EntityId, good: number): number {
@@ -77,6 +82,7 @@ export function stillToLoad(job: Job): boolean {
 
 export function addBooking(bookings: Bookings, job: Job): void {
   if (job.kind === ENLIST) bookings.enlisting.add(job.to);
+  if (job.kind === CREW) bookings.crewing.add(job.to);
   if (job.good === NO_GOOD) return;
   if (stillToLoad(job)) {
     bump(bookings.out, bookingKey(job.from, job.good), job.count);
@@ -87,7 +93,12 @@ export function addBooking(bookings: Bookings, job: Job): void {
 }
 
 export function bookings(world: World): Bookings {
-  const out: Bookings = {out: new Map(), into: new Map(), enlisting: new Set()};
+  const out: Bookings = {
+    out: new Map(),
+    into: new Map(),
+    enlisting: new Set(),
+    crewing: new Set(),
+  };
   for (const job of getSlice(world, jobsSlice).values()) addBooking(out, job);
   // Equipment promised to settlers on their way to be armed (soldiers.ts)
   // is spoken for on a store's shelves.
