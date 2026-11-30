@@ -22,10 +22,13 @@ listings, and only while developing. Nothing here is part of a build.
 
 | Address | Shows |
 |---|---|
+| `/?view=lineup&zoom=34` | every building in a row for its tier, through the game camera (`&tier=2` shows one tier close, `&labels=0` hides the names) |
+| `/?view=lineup&show=units&zoom=34` | every job, the soldiers, the pack horse and the boat at true scale |
+| `/?view=lineup&show=harbour` | the harbour with the boat in its berth |
 | `/` | every building on its footprint, at the game's 55° pitch |
 | `/?focus=fort,market` | some of them up close (`&roof=tile` or `shingle` tries another tier) |
-| `/?view=units` | the workers and soldiers (`&focus=`, `&turn=`, `&height=` looks higher or lower) |
-| `/?view=town&zoom=34&people=1` | a small town through the game camera (`zoom` is the distance in tiles; `&pitch=90` looks straight down) |
+| `/?view=units` | the workers, soldiers, pack horse and boat (`&focus=`, `&turn=`, `&height=` looks higher or lower) |
+| `/?view=town&zoom=34&people=1` | a town with every design in it, through the game camera (`zoom` is the distance in tiles; `&pitch=90` looks straight down) |
 | `/?view=compare&distance=12` | the woodcutter as the pack comes, beside the painted style |
 | `/?view=animals` | the twelve animals beside a worker |
 | `/?view=pieces&match=^SM_Bld_Roof` | raw pieces with their pivots, for writing recipes |
