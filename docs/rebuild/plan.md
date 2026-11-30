@@ -225,6 +225,28 @@ satisfying, stop and fix it before anything else.
 | 2D Combat | Direct control, control groups, abilities, charge and spear wall, building damage and siege |
 | 2E Multiplayer | Server rooms, lobby, per-seat fog and replays on the new contracts |
 
+**Wave 2 started 2026-11-30** (all five tasks). Paths are under `src/`
+unless they start elsewhere.
+
+| Task | Owns |
+|---|---|
+| 2A Rice and seasons | `sim/systems/{season,weather,spoilage}.ts`, `sim/defs/{seasons,production,logistics}.ts`, `sim/systems/{production,productionGather,logistics*}.ts` |
+| 2B People | `sim/systems/{population,staffing}.ts`, new files for recruiting, training and heavy-work food, `sim/defs/{professions,economy}.ts` |
+| 2C Territory | `sim/systems/{territory,market,construction}.ts`, `sim/defs/{buildings,upgrades,market}.ts`, `sim/footprint.ts`, `ui/{BuildMenu,buildLock,buildingView,BuildingPanel}*` |
+| 2D Combat and orders | `sim/systems/{combat,movement}.ts`, `sim/defs/{combat,units}.ts`, `input/`, unit selection and command card UI in `ui/Hud.tsx` |
+| 2E Multiplayer | `server/`, `net/`, `protocol/`, `ui/MenuApp.tsx`, `ui/menu.css`, `app/netWorker.ts`, replays in `app/` |
+
+Everything else (the contract files in docs/rebuild/plan.md, `render/`, the rest
+of `ui/` and `app/`) is shared.
+
+Rules:
+- Stay in your own files. If you must touch a shared file or another task's
+  file, make it a small commit of its own and send the coordinator its hash at
+  once, with one line on why.
+- Others add UI to `BuildingPanel` (2A, 2B) or the HUD that way.
+- `sim/commands.ts`, `sim/events.ts`, `sim/world.ts` and other contract
+  changes: their own commit, reported at once.
+
 **Gate:** Erik plays economy and a fight.
 
 ### Later
