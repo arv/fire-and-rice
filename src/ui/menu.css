@@ -82,4 +82,134 @@
     height: 1.2em;
     vertical-align: -0.2em;
   }
+
+  .multiplayer {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    h2 {
+      margin: 0;
+    }
+
+    form {
+      justify-content: flex-start;
+    }
+
+    input {
+      text-transform: uppercase;
+    }
+  }
+}
+
+.lobby {
+  section,
+  .settings,
+  .actions,
+  .notice,
+  .error {
+    width: min(560px, 100%);
+    box-sizing: border-box;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .error {
+    color: #f0a08a;
+    text-align: center;
+  }
+
+  .notice {
+    color: #f0b04a;
+    text-align: center;
+  }
+
+  .invite,
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+  }
+
+  .code {
+    font-size: 24px;
+    letter-spacing: 0.12em;
+    user-select: all;
+  }
+
+  .seats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: #2e2823;
+      border: 1px solid #4a4037;
+      border-radius: 4px;
+    }
+
+    .empty {
+      opacity: 0.5;
+      border-style: dashed;
+      background: transparent;
+    }
+
+    i {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 1px solid #a89f89;
+    }
+  }
+
+  .settings {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 10px 20px;
+    margin: 0;
+    padding: 12px;
+    border: 1px solid #4a4037;
+    border-radius: 4px;
+
+    label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+  }
+
+  .chat-log {
+    height: 7.5em;
+    overflow-y: auto;
+    padding: 6px 10px;
+    border: 1px solid #4a4037;
+    border-radius: 4px 4px 0 0;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+
+  .chat-line {
+    width: 100%;
+    box-sizing: border-box;
+    border-radius: 0 0 4px 4px;
+    border-top: 0;
+  }
+
+  .primary {
+    background: #a83e29;
+    border-color: #c94f35;
+  }
 }

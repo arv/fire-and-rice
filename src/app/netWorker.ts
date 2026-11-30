@@ -2,6 +2,7 @@
 
 import {MovePredictor} from '../net/predict';
 import {HotDecoder} from '../protocol/hotCodec';
+import type {ClientLobbyMsg, ServerLobbyMsg} from '../protocol/lobby';
 import * as MainToWorkerKind from '../protocol/mainToWorkerKindEnum.ts';
 import type {
   BuildingSnap,
@@ -18,6 +19,7 @@ import {decodeState, encodeCmd, encodePing} from '../protocol/state';
 import * as WorkerToMainKind from '../protocol/workerToMainKindEnum.ts';
 import type {SimCommand} from '../sim/commands';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
+import {MIRRORED_GRIDS} from '../sim/map';
 
 /**
  * The multiplayer client's end of the wire. It holds the socket, decodes the
@@ -41,6 +43,8 @@ let started = false;
 /** Our own seat, and prediction for its units' movement. */
 let myPlayerId = 0;
 let predictor: MovePredictor | null = null;
+/** The map the predictor walks, kept up to date as the main thread's is. */
+let map: MapSnapshot | null = null;
 /** The unit frames are deltas: this holds what they apply to. */
 const hot = new HotDecoder();
 /** The latest server frame — where an order starts from. Indexed lazily:
@@ -89,13 +93,14 @@ function rosterUpdate(
 
 function onInit(
   tick: number,
-  map: MapSnapshot,
+  initMap: MapSnapshot,
   explored: Uint8Array,
   payload: InitPayload,
 ): void {
   // Prediction paths on the map we were given, with the same pathfinder the
   // server moves with. A resend means the world moved on without us, so any
   // guess in flight is stale.
+  map = initMap;
   predictor = new MovePredictor(map);
   if (!started) {
     started = true;
@@ -138,6 +143,11 @@ function onFrame(data: Uint8Array): void {
     }
     case 'struct': {
       const json = frame.json as Omit<StructuralUpdate, 'type' | 'tick'>;
+      if (map) {
+        for (const d of json.mapDeltas) {
+          for (const grid of MIRRORED_GRIDS) map[grid][d.idx] = d[grid];
+        }
+      }
       post({...json, type: WorkerToMainKind.structural, tick: frame.tick});
       return;
     }
@@ -177,8 +187,12 @@ let netInfo: NetInfo | null = null;
  * since a restarted relay starts every seat with the overlay closed. */
 let debugWanted = false;
 
+function say(ws: WebSocket, msg: ClientLobbyMsg): void {
+  ws.send(JSON.stringify(msg));
+}
+
 function sendDebug(ws: WebSocket): void {
-  ws.send(JSON.stringify({t: 'debug', enabled: debugWanted}));
+  say(ws, {t: 'debug', enabled: debugWanted});
 }
 
 function connect(net: NetInfo, attempt: number): void {
@@ -205,11 +219,11 @@ function connect(net: NetInfo, attempt: number): void {
   ws.onopen = () => {
     // The lobby socket is already closed by now, so the seat is claimed by
     // token — the same path a genuine reconnect takes.
-    ws.send(JSON.stringify({t: 'rejoin', token: net.token}));
+    say(ws, {t: 'rejoin', token: net.token});
     if (debugWanted) sendDebug(ws);
     // Hidden already? The page hid while this socket was dialing — say so
     // before the relay starts streaming to a seat nobody is watching.
-    if (hidden) ws.send(JSON.stringify({t: 'hidden', hidden: true}));
+    if (hidden) say(ws, {t: 'hidden', hidden: true});
     ws.send(encodePing(Date.now() % 0xffffffff));
   };
   ws.onmessage = (e: MessageEvent<ArrayBuffer | string>) => {
@@ -220,41 +234,42 @@ function connect(net: NetInfo, attempt: number): void {
       // replay answer: the server's recording of the match, requested at
       // the end card's Save replay button (null while undecided — the
       // main thread reads the empty string as "nothing to save").
+      let msg: ServerLobbyMsg;
       try {
-        const msg = JSON.parse(e.data) as {
-          t?: string;
-          data?: unknown;
-          playerId?: unknown;
-          text?: unknown;
-        };
-        if (msg.t === 'error') {
-          gone = true;
-          postStatus({
-            state: NetState.gone,
-            message: 'The room has wound down. The match is over.',
-          });
-          ws.close();
-        } else if (msg.t === 'replay') {
-          post({
-            type: WorkerToMainKind.replayData,
-            data: typeof msg.data === 'string' ? msg.data : '',
-          });
-        } else if (
-          msg.t === 'chat' &&
-          typeof msg.playerId === 'number' &&
-          typeof msg.text === 'string'
-        ) {
-          // Someone at the table spoke — possibly us: the relay echoes a
-          // line to every seat, the sender's included, so one path shows
-          // every message and in the one order the table agrees on.
-          post({
-            type: WorkerToMainKind.chat,
-            playerId: msg.playerId,
-            text: msg.text,
+        msg = JSON.parse(e.data) as ServerLobbyMsg;
+      } catch {
+        return; // not the server's lobby talk; nothing to do
+      }
+      if (msg.t === 'error') {
+        gone = true;
+        ws.close();
+        const message = 'The room has wound down. The match is over.';
+        postStatus({state: NetState.gone, message});
+        // Refused before there was ever a match to show: the screen is
+        // still waiting to start, and only a failure ends that wait.
+        if (!started) {
+          setTimeout(() => {
+            throw new Error(message);
           });
         }
-      } catch {
-        // Non-JSON lobby chatter; nothing to do.
+      } else if (msg.t === 'replay') {
+        post({
+          type: WorkerToMainKind.replayData,
+          data: typeof msg.data === 'string' ? msg.data : '',
+        });
+      } else if (
+        msg.t === 'chat' &&
+        typeof msg.playerId === 'number' &&
+        typeof msg.text === 'string'
+      ) {
+        // Someone at the table spoke — possibly us: the server echoes a
+        // line to every seat, the sender's included, so one path shows
+        // every message and in the one order the table agrees on.
+        post({
+          type: WorkerToMainKind.chat,
+          playerId: msg.playerId,
+          text: msg.text,
+        });
       }
       return;
     }
@@ -324,7 +339,7 @@ self.onmessage = (e: MessageEvent<MainToWorker>) => {
       if (hidden === msg.hidden) break;
       hidden = msg.hidden;
       if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({t: 'hidden', hidden}));
+        say(socket, {t: 'hidden', hidden});
         // Back in view: refresh the RTT the paused pings let go stale.
         if (!hidden) socket.send(encodePing(Date.now() % 0xffffffff));
       } else if (!hidden && netInfo && !gone) {
@@ -340,7 +355,7 @@ self.onmessage = (e: MessageEvent<MainToWorker>) => {
       // everyone else's, so a message the socket dropped is one the player
       // sees not appear — better than a toast claiming it was said.
       if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({t: 'chat', text: msg.text}));
+        say(socket, {t: 'chat', text: msg.text});
       }
       break;
     case MainToWorkerKind.requestReplay:
@@ -349,7 +364,7 @@ self.onmessage = (e: MessageEvent<MainToWorker>) => {
       // frame. With no live socket, answer empty ourselves — the promise
       // behind this must resolve so the Save button can report failure.
       if (socket?.readyState === WebSocket.OPEN) {
-        socket.send(JSON.stringify({t: 'replay'}));
+        say(socket, {t: 'replay'});
       } else {
         post({type: WorkerToMainKind.replayData, data: ''});
       }

@@ -100,18 +100,24 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
 - **No fog is drawn** by the placeholder view. The server still filters what
   it sends, and `explored` reaches the view in `MatchViewInit`. A solo save
   carries the explored grid it was handed, which today is empty.
-- **No lobby screen.** `net/lobbyClient.ts`, `app/netWorker.ts` and the server
-  build and type-check; nothing starts a networked match until task 2E. No
-  networked match has been tried.
+- **A networked match cannot end yet.** Nothing handles `surrender` and
+  `victory` is a stub, so the server never hands out a replay: it waits for a
+  decided match. There is no end screen, and the view goes on drawing its own
+  fog after a decision, though the server then sends everything.
+- **Computer seats sit still** until wave 3.
+- **No chat during a match.** The server relays and records it, and the
+  lobby has it; the HUD has no line for it.
 - **Replay uploads are off.** `app/replayUpload.ts` and the server's shelf
   are intact, but the shell no longer calls `uploadReplay`: the page that told
   players matches are uploaded, kept and possibly used as training data went
   with the old field guide. Put that disclosure back before calling it again.
 - **The replay surface pin is off** (`shared/replayVersion.ts` says why and
   how to restore it). Restore it before shipping replays.
-- Privacy gap for task 2E: `terrain`, `node` and `height` are sent whole at
-  match start and on rejoin. Once the sim fells trees and flattens sites,
-  they tell a rival's story through the fog.
+- The server keeps each seat's memory of the map (`SeatView.known`,
+  server/src/sync.ts), so a new mirrored grid is filtered with the rest.
+  **A command that names a target is not checked against the fog**: a
+  handler such as `attackTarget` (task 2D) knows the world, not what the
+  seat can see, and a client may name any id.
 - The panel's build and productivity bars read `buildTotal` and
   `productivity`, which nothing writes until task 1B does.
 

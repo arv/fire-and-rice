@@ -5,7 +5,8 @@ import type {MinimapSource} from './Minimap';
 
 /** What the HUD asks of the match screen. */
 export interface HudHooks {
-  onSpeed(speed: number): void;
+  /** Absent in a networked match: a shared world runs at one speed. */
+  onSpeed?: (speed: number) => void;
   /** Absent where there is nothing local to save. */
   onSave?: () => void;
   onSaveReplay?: () => void;

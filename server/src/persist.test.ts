@@ -3,6 +3,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {describe, expect, it} from 'vitest';
 import {DEFAULT_MAP_SIZE} from '../../src/shared/grid.ts';
+import {MIRRORED_GRIDS} from '../../src/sim/map.ts';
 import {serializeWorld} from '../../src/sim/save.ts';
 import {tickWorld} from '../../src/sim/tick.ts';
 import {
@@ -55,10 +56,23 @@ describe('room persistence', () => {
     expect(revived.seats[0]!.token).toBe(seat.token);
     expect(revived.seats.every(s => !s.connected && s.ws === null)).toBe(true);
     expect(revived.config).toEqual(room.config);
-    // Fog survives: the seat still knows everything it had explored.
+    // Fog survives: the seat still knows everything it had explored, and
+    // the map as it last saw it.
     expect([...revived.seats[0]!.view!.vision.explored]).toEqual([
       ...seat.view!.vision.explored,
     ]);
+    for (const grid of MIRRORED_GRIDS) {
+      expect(revived.seats[0]!.view!.known[grid]).toEqual(
+        seat.view!.known[grid],
+      );
+    }
+  });
+
+  it('refuses a record whose seat has no memory of the map', () => {
+    const {room} = runningRoom(15);
+    const record = roomToRecord(room)!;
+    delete record.seats[0]!.memory;
+    expect(() => roomFromRecord(record, Date.now())).toThrow('no memory');
   });
 
   it('the clock resumes where it paused, not fast-forwarded', () => {

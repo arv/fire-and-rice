@@ -4,8 +4,12 @@ import {
   serializeReplay,
   type ReplayData,
 } from '../../src/app/replay.ts';
-import {MAX_SEATS, type LobbyConfig} from '../../src/protocol/lobby.ts';
-import {tileCount} from '../../src/shared/grid.ts';
+import {
+  MAX_SEATS,
+  type LobbyConfig,
+  type RoomListing,
+  type SeatKind,
+} from '../../src/protocol/lobby.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
 import {AiSeats} from '../../src/sim/aiSeats.ts';
 import type {SimCommand} from '../../src/sim/commands.ts';
@@ -20,7 +24,13 @@ import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
 import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
 import {tickWorld, type PlayerCommand} from '../../src/sim/tick.ts';
 import type {MapDelta, World} from '../../src/sim/world.ts';
-import {SeatView, recomputeVision, sendHot, sendStruct} from './sync.ts';
+import {
+  SeatView,
+  landscapeMemory,
+  recomputeVision,
+  sendHot,
+  sendStruct,
+} from './sync.ts';
 
 export {TICK_MS};
 
@@ -42,7 +52,7 @@ const VISION_INTERVAL = 2;
 
 export interface Seat {
   playerId: number;
-  kind: 'human' | 'ai';
+  kind: SeatKind;
   token: string;
   ws: WebSocket | null;
   lastSeq: number;
@@ -136,19 +146,6 @@ export interface Room {
   /** Orders accepted since the last tick; applied at the next one. */
   queued: PlayerCommand[];
   lastVisionTick: number;
-  /**
-   * When each tile last changed, stamped from the drained deltas as
-   * `tick + 1` — offset so 0 stays free to mean "never" in the companion
-   * SeatView.tileSentTick even at tick 0. Together they are what lets a
-   * fog re-reveal of ground that never changed owe the seat nothing: idle
-   * units wandering in and out of their own tiles otherwise re-queued
-   * unchanged tiles forever, forcing structural frames at the full
-   * cadence in a quiet match. Initialized to 1 ("changed before anything
-   * was sent"), so every tile starts changed: correctness then never
-   * depends on delta history a restore did not keep — a tile is sent once
-   * when first revealed, and only re-sent when it truly changes.
-   */
-  tileChangedTick: Uint32Array;
   /** Rolling cost of a pump, in ms — what says whether this process has room
    * for more matches. See serverStats(). */
   pumpMsAvg: number;
@@ -198,8 +195,6 @@ export function createRoom(
     closedTick: -1,
     queued: [],
     lastVisionTick: -1,
-    // Sized by startMatch, once there is a world to size it by.
-    tileChangedTick: new Uint32Array(0),
     pumpMsAvg: 0,
     pumpMsPeak: 0,
   };
@@ -299,12 +294,13 @@ export function startMatch(room: Room): void {
   for (let i = 0; i < aiFill; i++) addSeat(room, 'ai', null);
   const config = matchWorldConfig(room);
   room.world = createWorld(config);
-  // Sized to the world actually built: a smaller array would silently drop
-  // the change stamps for every high-index tile.
-  room.tileChangedTick = new Uint32Array(tileCount(room.world.map.size)).fill(
-    1,
-  );
-  room.replay = {replayVersion: REPLAY_VERSION, config, commands: []};
+  room.replay = {
+    replayVersion: REPLAY_VERSION,
+    // Asked again now that there is a world: the log names the size the
+    // match was built at, whoever chose it.
+    config: matchWorldConfig(room),
+    commands: [],
+  };
   room.ai = new AiSeats(room.world);
   room.state = 'running';
   room.closedTick = 0;
@@ -313,7 +309,9 @@ export function startMatch(room: Room): void {
   // server does per room, and an AI seat would never consume its view — the
   // brain reads the world directly, and no socket ever asks for its frames.
   for (const seat of room.seats) {
-    if (seat.kind === 'human') seat.view = new SeatView(room.world.map.size);
+    if (seat.kind === 'human') {
+      seat.view = new SeatView(landscapeMemory(room.world));
+    }
   }
   // Seats must be able to see their own starting village before the first
   // frame goes out, or the opening init would arrive with an empty map.
@@ -389,11 +387,6 @@ export function pumpRoom(room: Room, nowMs: number): void {
     events.push(...world.pendingEvents.splice(0));
   }
   room.closedTick = world.tick;
-
-  // Stamp before vision runs: the recompute is what turns a reveal into
-  // owed tiles, and it must see this burst's changes as changed. The +1
-  // keeps 0 meaning "never" on the seat side of the comparison.
-  for (const d of deltas) room.tileChangedTick[d.idx] = world.tick + 1;
 
   if (world.tick - room.lastVisionTick >= VISION_INTERVAL) {
     room.lastVisionTick = world.tick;
@@ -540,15 +533,6 @@ export function sweepRooms(nowMs: number): void {
 
 export function roomsIterable(): Iterable<Room> {
   return rooms.values();
-}
-
-/** One row of the start screen's room browser. */
-export interface RoomListing {
-  code: string;
-  filled: number;
-  total: number;
-  ai: number;
-  ageMs: number;
 }
 
 /**

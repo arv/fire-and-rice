@@ -1,5 +1,7 @@
+import type {LobbyResult} from '../net/lobbyClient';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {WORLD_SAVE_VERSION, canReadSave} from '../shared/saveVersion';
+import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
 import {mountMenu, unmountMenu} from '../ui/MenuApp';
 import {resetMatchState} from '../ui/store';
 import {clearFatal, fatal, showFatal} from './fatalScreen';
@@ -24,8 +26,7 @@ import {stashGet, stashSet} from './stash';
  *
  * What it deliberately does NOT carry is any one screen's weight. The match
  * (matchScreen.ts, and with it three.js), the map editor and the replay
- * shelf each arrive as their own chunk. Networked matches have no screen
- * to start from until the lobby is rebuilt (task 2E).
+ * shelf each arrive as their own chunk.
  */
 
 // The sim<->render hot path runs over SharedArrayBuffer, which requires
@@ -40,7 +41,8 @@ if (!crossOriginIsolated) {
 
 /**
  * Launch parameters. Any of these means the player has already chosen a
- * game — anything else (a bare '/') gets the menu.
+ * game — anything else (a bare '/') gets the menu. A room (?mp=CODE) is not
+ * among them: its lobby is a face of the menu.
  */
 const LAUNCH_PARAMS = [
   'ai',
@@ -86,6 +88,11 @@ function screenKey(): string {
 
 /** What is on the page right now; see app/screen.ts. */
 let current: Screen | null = null;
+
+/** The key of a match the lobby handed over. Its address stays the menu's
+ * (?mp=CODE, which is how a reload finds the seat again), so it needs a key
+ * of its own, or the way back to the menu would look like no change. */
+const NET_MATCH_KEY = 'match:net';
 
 /** Build the playing screen, fetching its chunk first. */
 async function runMatch(
@@ -157,7 +164,7 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
     // The menu is safe ground: a service worker that finished installing
     // behind a match may take over now.
     releaseServiceWorkerUpdates();
-    mountMenu();
+    mountMenu({onBegin: result => void startNetMatch(result)});
     present({key, dispose: unmountMenu});
     // Fetch the match's chunk behind the menu, so Play starts no download.
     void import('./matchScreen').catch(() => undefined);
@@ -305,6 +312,35 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
   present(
     await runMatch(configFromUrl(location.search), {loadData, fogSeed}, key),
   );
+}
+
+/** Swap the lobby for its match, in place. */
+async function startNetMatch(lobby: LobbyResult): Promise<void> {
+  const gen = ++generation;
+  current?.dispose();
+  current = null;
+  resetMatchState();
+  try {
+    const screen = await runMatch(
+      {
+        // The world is the server's: of this recipe only the seats are read.
+        seed: 0,
+        players: lobby.seats.map(s => ({
+          kind: s.kind === 'ai' ? PlayerKind.ai : PlayerKind.human,
+        })),
+        adminEnabled: false,
+        myPlayerId: lobby.myPlayerId,
+      },
+      {net: lobby.net},
+      NET_MATCH_KEY,
+    );
+    // The player may have left while it was being built.
+    if (gen === generation) current = screen;
+    else screen.dispose();
+  } catch (err) {
+    console.error('[app] the match failed to come up:', err);
+    showFatal(err instanceof Error ? err.message : String(err), {menu: true});
+  }
 }
 
 /**

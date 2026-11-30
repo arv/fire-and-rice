@@ -1,8 +1,9 @@
 /**
- * The lobby's match settings: the wire contract between the waiting room and
- * the relay. The host tunes them, every seat watches, and the server builds
- * the world from its own sanitized copy. Nothing here is trusted off the
- * wire: sanitizeLobbyConfig is the one gate.
+ * The wire between the waiting room and the server: the match settings and
+ * the lobby's messages, all JSON text frames. The host tunes the settings,
+ * every seat watches, and the server builds the world from its own sanitized
+ * copy. Nothing here is trusted off the wire: sanitizeLobbyConfig is the one
+ * gate for settings.
  */
 import {MAX_MAP_SIZE, MIN_MAP_SIZE} from '../shared/grid.ts';
 
@@ -19,6 +20,66 @@ export interface LobbyConfig {
    * not know is normal. */
   difficulty: string;
 }
+
+/** A change to the settings. A `size` of null goes back to sizing the map by
+ * the seats. */
+export type LobbyPatch = Partial<Omit<LobbyConfig, 'size'>> & {
+  size?: number | null;
+};
+
+/** How the lobby names who sits in a seat. */
+export type SeatKind = 'human' | 'ai';
+
+export interface LobbySeat {
+  kind: SeatKind;
+  connected: boolean;
+}
+
+/** One row of the room browser. */
+export interface RoomListing {
+  code: string;
+  filled: number;
+  total: number;
+  /** Computer seats the host asked for. */
+  ai: number;
+  ageMs: number;
+}
+
+export type ClientLobbyMsg =
+  | {t: 'list'}
+  | {t: 'create'; open?: boolean; config?: unknown}
+  | {t: 'join'; code: string}
+  /** Host only. */
+  | {t: 'config'; config?: unknown}
+  /** Host only: listed in the room browser, or joined by code alone. */
+  | {t: 'visibility'; open?: boolean}
+  /** Host only. */
+  | {t: 'start'}
+  /** Sit back down in a running match. */
+  | {t: 'rejoin'; token: string}
+  | {t: 'debug'; enabled?: boolean}
+  /** The page is hidden: keep the seat, stop the frames. */
+  | {t: 'hidden'; hidden?: boolean}
+  /** Ask for this seat's replay; answered once the match is decided. */
+  | {t: 'replay'}
+  | {t: 'chat'; text?: unknown};
+
+export type ServerLobbyMsg =
+  | {t: 'rooms'; rooms: RoomListing[]}
+  | {
+      t: 'room';
+      code: string;
+      yourSeat: number;
+      seats: LobbySeat[];
+      config: LobbyConfig;
+      open: boolean;
+    }
+  | {t: 'begin'; playerId: number; token: string; seats: {kind: SeatKind}[]}
+  | {t: 'rejoined'; playerId: number; seats: {kind: SeatKind}[]}
+  | {t: 'peer'; playerId: number; connected: boolean}
+  | {t: 'chat'; playerId: number; text: string}
+  | {t: 'replay'; data: string | null}
+  | {t: 'error'; message: string};
 
 /** Seats at the table, people and computers together. */
 export const MAX_SEATS = 4;
@@ -48,7 +109,8 @@ export function sanitizeLobbyConfig(
   if (typeof p.seed === 'number' && Number.isFinite(p.seed)) {
     out.seed = p.seed | 0;
   }
-  if (typeof p.size === 'number' && Number.isFinite(p.size)) {
+  if (p.size === null) delete out.size;
+  else if (typeof p.size === 'number' && Number.isFinite(p.size)) {
     // Even, as the world builder will make it.
     out.size =
       Math.max(MIN_MAP_SIZE, Math.min(MAX_MAP_SIZE, Math.floor(p.size))) & ~1;
