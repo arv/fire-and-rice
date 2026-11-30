@@ -125,9 +125,13 @@ queues, control groups, hold and focus orders, fog, map editor.
 Build to the tables, keep the numbers in data, and raise these with Erik at
 the playtest where each first matters.
 
-1. **Combat.** With the spear bonus, 3 ashigaru kill a samurai and lose
-   nobody; the even trade is 2 for 1. Without the bonus, 3 beat 1 and lose 2.
-   The hand-off says "3 trade evenly, 6 without". (Checked by simulation.)
+1. **Combat. Settled (Erik, 2026-11-30): the samurai has 450 HP and 32
+   damage**, not 300 and 25, with which 3 ashigaru beat one without loss. The
+   spear bonus stays ×2. Simulated at rank 0: 3 ashigaru bring a samurai down
+   and lose 2; 2 are not enough; a charging samurai beats 3; without the bonus
+   it takes 5 (the hand-off says 6). The cost: ten musketeers volleying kill a
+   fresh samurai 38% of the time, not "usually", and a samurai kills a
+   musketeer in melee in 2.6 s.
 2. **Reference economy.** It needs 6 sickles (3 exist), 4 axes (3), 11
    garrison soldiers (at most 8), tier II foresters and a fort (which is tier
    II). Because tier I stays tight, treat it as an early tier II target.

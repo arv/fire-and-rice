@@ -3,9 +3,18 @@
  * selected, the control groups and the lines of news.
  */
 import {For, Show, type JSX} from 'solid-js';
-import {HOLD_KEY, ORDER_KEYS, STOP_KEY, type OrderMode} from '../input/orders';
+import {
+  CHARGE_KEY,
+  HOLD_KEY,
+  ORDER_KEYS,
+  SPEAR_WALL_KEY,
+  STOP_KEY,
+  type OrderMode,
+} from '../input/orders';
 import {buildingDef} from '../sim/defs/buildings';
 import {unitDef} from '../sim/defs/units';
+import type {UnitTypeId as UnitType} from '../sim/ids/types';
+import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {BuildingPanel} from './BuildingPanel';
 import {PLACEMENT_WORDS, sizeLetter, siteWords} from './buildLock';
 import {BuildMenu} from './BuildMenu';
@@ -13,6 +22,7 @@ import type {HudHooks} from './hooks';
 import {Glyph, type GlyphName} from './icons';
 import {Minimap} from './Minimap';
 import {
+  army,
   debugLines,
   groupChips,
   netStatus,
@@ -21,10 +31,147 @@ import {
   placing,
   placingProblem,
   selectedUnits,
+  unitFaces,
   unitSummary,
   violations,
+  type ArmyRow,
+  type UnitSummary,
 } from './store';
 import {TopBar} from './TopBar';
+
+/** The soldiers' abilities, as the card offers them. Volley is armed like
+ * an order; the others work on the spot. */
+const ABILITIES: readonly {
+  kind: UnitType;
+  name: string;
+  glyph: GlyphName;
+  key: string;
+  help: string;
+}[] = [
+  {
+    kind: UnitTypeId.ashigaru,
+    name: 'Spear wall',
+    glyph: 'wall',
+    key: SPEAR_WALL_KEY,
+    help: 'Brace where they stand: less damage taken, and a trebled first blow on a charge. Again, or a move, ends it.',
+  },
+  {
+    kind: UnitTypeId.musketeer,
+    name: 'Volley',
+    glyph: 'volley',
+    key: ORDER_KEYS.volley,
+    help: 'Fire at once at a spot. Each shot spends one gunpowder.',
+  },
+  {
+    kind: UnitTypeId.samurai,
+    name: 'Charge',
+    glyph: 'faster',
+    key: CHARGE_KEY,
+    help: 'Double speed for 3 seconds and a doubled first blow.',
+  },
+];
+
+function AbilityButton(props: {
+  ability: (typeof ABILITIES)[number];
+  row: UnitSummary;
+  orders: NonNullable<HudHooks['orders']>;
+}): JSX.Element {
+  const kind = (): UnitType => props.ability.kind;
+  const volley = (): boolean => kind() === UnitTypeId.musketeer;
+  const braced = (): boolean =>
+    kind() === UnitTypeId.ashigaru && props.row.active === props.row.count;
+  /** A spear wall can always be set or taken down. */
+  const waiting = (): boolean =>
+    kind() !== UnitTypeId.ashigaru && props.row.ready === 0;
+  const use = (): void => {
+    if (volley()) {
+      props.orders.arm(orderMode() === 'volley' ? null : 'volley');
+    } else if (kind() === UnitTypeId.ashigaru) props.orders.spearWall();
+    else props.orders.charge();
+  };
+  return (
+    <button
+      aria-pressed={volley() ? orderMode() === 'volley' : braced()}
+      aria-disabled={waiting()}
+      classList={{locked: waiting()}}
+      title={props.ability.help}
+      onClick={use}
+    >
+      <Glyph name={props.ability.glyph} />
+      {props.ability.name} <kbd>{props.ability.key}</kbd>
+      <Show when={volley()}>
+        <span class="faint">{props.row.ammo} shot</span>
+      </Show>
+    </button>
+  );
+}
+
+/** The selected one by one: click for that one alone, Shift to drop it. */
+function Portraits(props: {hooks: HudHooks}): JSX.Element {
+  return (
+    <Show when={unitFaces().length > 0}>
+      <ul class="faces">
+        <For each={unitFaces()}>
+          {face => (
+            <li>
+              <button
+                title={`${unitDef(face.kind).name}, rank ${face.rank}, ${Math.round(face.health01 * 100)}% health`}
+                onClick={e => props.hooks.onPickUnit(face.id, e.shiftKey)}
+              >
+                <span class="face-name">
+                  {unitDef(face.kind).name.slice(0, 3)}
+                </span>
+                <span class="face-rank">{'▪'.repeat(face.rank)}</span>
+                <span class="bar">
+                  <span
+                    style={{width: `${Math.round(face.health01 * 100)}%`}}
+                  />
+                </span>
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+    </Show>
+  );
+}
+
+/** Your soldiers by type and rank. A line selects that type. */
+function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
+  const total = (row: ArmyRow): number =>
+    row.ranks.reduce((sum, n) => sum + n, 0);
+  const ranked = (row: ArmyRow): string =>
+    row.ranks
+      .map((n, rank) => (rank > 0 && n > 0 ? `${n} at rank ${rank}` : ''))
+      .filter(Boolean)
+      .join(', ');
+  return (
+    <Show when={army().rows.length > 0 || army().inside > 0}>
+      <div class="army panel" role="group" aria-label="Army">
+        <button
+          title="Select every soldier"
+          onClick={() => props.hooks.onSelectArmy()}
+        >
+          <Glyph name="soldier" />
+          Army
+        </button>
+        <For each={army().rows}>
+          {row => (
+            <button onClick={() => props.hooks.onSelectArmy(row.kind)}>
+              {total(row)} {unitDef(row.kind).name}
+              <Show when={ranked(row)}>
+                <span class="faint"> ({ranked(row)})</span>
+              </Show>
+            </button>
+          )}
+        </For>
+        <Show when={army().inside > 0}>
+          <span class="faint">{army().inside} in buildings</span>
+        </Show>
+      </div>
+    </Show>
+  );
+}
 
 /** The orders that wait for a click, as the card offers them. */
 const ARMED: readonly {
@@ -54,13 +201,35 @@ const ARMED: readonly {
   },
 ];
 
+/** What the next click does while a volley is armed. */
+const VOLLEY_HINT = 'Click the spot to volley.';
+
 function CommandCard(props: {
   orders: NonNullable<HudHooks['orders']>;
 }): JSX.Element {
+  const hint = (): string | undefined =>
+    orderMode() === 'volley'
+      ? VOLLEY_HINT
+      : ARMED.find(order => order.mode === orderMode())?.hint;
   const soldiers = (): boolean =>
     unitSummary().some(row => unitDef(row.kind).soldier);
   return (
     <>
+      <div class="actions">
+        <For each={ABILITIES}>
+          {ability => (
+            <Show when={unitSummary().find(row => row.kind === ability.kind)}>
+              {row => (
+                <AbilityButton
+                  ability={ability}
+                  row={row()}
+                  orders={props.orders}
+                />
+              )}
+            </Show>
+          )}
+        </For>
+      </div>
       <div class="actions">
         <For each={ARMED}>
           {order => (
@@ -88,7 +257,7 @@ function CommandCard(props: {
       </div>
       <div class="faint">
         <Show
-          when={ARMED.find(order => order.mode === orderMode())}
+          when={hint()}
           fallback={
             <>
               Right-click to send. <kbd>Shift</kbd> queues. <kbd>Ctrl</kbd>+
@@ -96,9 +265,13 @@ function CommandCard(props: {
             </>
           }
         >
-          {order => (
+          {text => (
             <>
-              {order().hint} <kbd>Shift</kbd> queues. <kbd>Esc</kbd> cancels.
+              {text()}{' '}
+              <Show when={orderMode() !== 'volley'}>
+                <kbd>Shift</kbd> queues.{' '}
+              </Show>
+              <kbd>Esc</kbd> cancels.
             </>
           )}
         </Show>
@@ -126,6 +299,7 @@ function UnitPanel(props: {hooks: HudHooks}): JSX.Element {
             )}
           </For>
         </ul>
+        <Portraits hooks={props.hooks} />
         <Show when={props.hooks.orders}>
           {orders => <CommandCard orders={orders()} />}
         </Show>
@@ -232,6 +406,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
         </Show>
         <div class="bottom-middle">
           <PlacingHint />
+          <ArmyPanel hooks={props.hooks} />
           <Groups hooks={props.hooks} />
         </div>
       </div>

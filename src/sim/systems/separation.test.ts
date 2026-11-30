@@ -1,0 +1,110 @@
+/** Soldiers take up room. */
+import {describe, expect, it} from 'vitest';
+import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
+import * as K from '../ids/commandKindEnum.ts';
+import type {UnitTypeId as Kind} from '../ids/types.ts';
+import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
+import {blankMap, playMin} from '../map.ts';
+import {bareWorld, run} from '../testUtils.ts';
+import {tickWorld} from '../tick.ts';
+import {placeBuilding, spawnUnit, type Unit, type World} from '../world.ts';
+import {SEPARATION} from './separation.ts';
+
+const {ashigaru, samurai, settler} = UnitTypeId;
+const O = playMin(blankMap(64));
+
+function man(
+  world: World,
+  x: number,
+  y: number,
+  kind: Kind = ashigaru,
+  owner = 0,
+): Unit {
+  return spawnUnit(world, kind, owner, O + x + 0.5, O + y + 0.5);
+}
+
+function closest(units: Unit[]): number {
+  let best = Infinity;
+  for (const a of units) {
+    for (const b of units) {
+      if (a !== b) best = Math.min(best, Math.hypot(a.x - b.x, a.y - b.y));
+    }
+  }
+  return best;
+}
+
+describe('room', () => {
+  it('parts soldiers standing on one spot, and leaves civilians', () => {
+    const world = bareWorld();
+    const soldiers = [man(world, 10, 10), man(world, 10, 10)];
+    const walkers = [man(world, 20, 10, settler), man(world, 20, 10, settler)];
+    run(world, 40);
+    expect(closest(soldiers)).toBeGreaterThanOrEqual(SEPARATION - 0.01);
+    expect(closest(walkers)).toBe(0);
+  });
+
+  it('fans a squad out along the wall it attacks', () => {
+    const world = bareWorld(2);
+    const hq = placeBuilding(
+      world,
+      BuildingTypeId.headquarters,
+      1,
+      O + 20,
+      O + 10,
+      {built: true},
+    );
+    // Near enough to see it, which naming it takes.
+    const squad = [0, 1, 2, 3, 4, 5].map(i => man(world, 14, 9 + i));
+    tickWorld(world, [
+      {
+        playerId: 0,
+        cmd: {
+          kind: K.attackTarget,
+          unitIds: squad.map(u => u.id),
+          targetId: hq.id,
+        },
+      },
+    ]);
+    run(world, 20 * 20);
+    expect(closest(squad)).toBeGreaterThan(SEPARATION * 0.7);
+    expect(hq.hp).toBeLessThan(hq.maxHp);
+  });
+
+  it('does not let a walker through an enemy’s standing line', () => {
+    const world = bareWorld(2);
+    // A rank across a gap in a wall: tiles above and below are blocked.
+    const {size, blocked} = world.map;
+    for (let x = 18; x <= 22; x++) {
+      blocked[(O + 9) * size + O + x] = 1;
+      blocked[(O + 12) * size + O + x] = 1;
+    }
+    const line = [
+      man(world, 20, 10, samurai, 1),
+      man(world, 20, 11, samurai, 1),
+    ];
+    tickWorld(world, [
+      {
+        playerId: 1,
+        cmd: {kind: K.holdPosition, unitIds: line.map(u => u.id)},
+      },
+    ]);
+    const runner = man(world, 19, 10, samurai);
+    tickWorld(world, [
+      {
+        playerId: 0,
+        cmd: {
+          kind: K.attackMove,
+          unitIds: [runner.id],
+          x: O + 22,
+          y: O + 10,
+          queue: false,
+          half: false,
+        },
+      },
+    ]);
+    // It turns on the one in its way rather than pushing past.
+    run(world, 20);
+    expect(line.map(u => u.id)).toContain(runner.targetId);
+    expect(runner.x).toBeLessThan(O + 20.5);
+  });
+});

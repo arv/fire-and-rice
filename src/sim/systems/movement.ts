@@ -3,6 +3,7 @@
  * are in orders.ts.
  */
 import {tileIdx} from '../../shared/grid.ts';
+import {CHARGE_SPEED} from '../defs/combat.ts';
 import {isWinter, WINTER_WORK_SPEED} from '../defs/seasons.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
 import {unitDef, WALK_SPEED} from '../defs/units.ts';
@@ -11,6 +12,7 @@ import * as Order from '../ids/unitOrderEnum.ts';
 import {findPath, nearestWalkable, tileSpeed} from '../path.ts';
 import {routeTo} from '../routing.ts';
 import {isDead, type Unit, type World} from '../world.ts';
+import {isCharging} from './combatRules.ts';
 import {isHauler} from './logisticsJobs.ts';
 import {tickTrails, wearTile} from './movementTrails.ts';
 import {peekOrders} from './ordersState.ts';
@@ -92,7 +94,8 @@ function step(world: World, unit: Unit): void {
   // A squad on the march keeps its slowest member's pace. The ground counts
   // after that, so that a road speeds the whole column.
   const pace = peekOrders(world, unit)?.pace ?? 0;
-  const speed = pace > 0 ? Math.min(pace, def.speed) : def.speed;
+  let speed = pace > 0 ? Math.min(pace, def.speed) : def.speed;
+  if (isCharging(unit)) speed = def.speed * CHARGE_SPEED;
   const snow = isWinter(world.tick) && isHauler(unit) ? WINTER_WORK_SPEED : 1;
   let left =
     (WALK_SPEED * speed * snow * tileSpeed(map, here, def.ignoresSlope)) /
@@ -134,6 +137,12 @@ function tickMovement(world: World): void {
     if (isWalking(unit)) {
       unit.action = Action.walk;
       step(world, unit);
+      // The march a squad's pace was set for ends with the walk. Left on, it
+      // would hold back whatever walk comes next.
+      if (!isWalking(unit)) {
+        const state = peekOrders(world, unit);
+        if (state) state.pace = 0;
+      }
     }
     // A plain move ends on arrival, also one that began on its own spot.
     if (unit.order === Order.move && !isWalking(unit)) unit.order = Order.none;

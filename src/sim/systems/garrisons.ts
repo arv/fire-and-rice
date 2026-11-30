@@ -151,9 +151,10 @@ function openPlaces(world: World, owner: Owner): Map<EntityId, number> {
     if (n !== undefined) out.set(id, n - 1);
   };
   for (const u of world.units.values()) {
-    if (u.owner === owner && u.inside && !isDead(u) && isSoldier(u)) {
-      take(u.homeId);
-    }
+    if (u.owner !== owner || isDead(u) || !isSoldier(u)) continue;
+    if (u.inside) take(u.homeId);
+    // And those walking in on the player's order (orders.ts).
+    else take(peekOrders(world, u)?.enterId ?? NO_ID);
   }
   for (const [unitId, to] of getSlice(world, postingsSlice)) {
     if (world.units.get(unitId)?.owner === owner) take(to);

@@ -160,6 +160,52 @@ function Brought(props: Props): JSX.Element {
   );
 }
 
+/** The most one order can send out: the biggest garrison there is. */
+const MOST_SENT_OUT = 16;
+
+/** The player's ways in and out of a garrison (task 2D's orders). */
+function InAndOut(props: Props): JSX.Element {
+  const sendOut = (count: number): void => {
+    props.hooks.onCommand?.({
+      kind: CommandKind.ungarrison,
+      buildingId: props.building.id,
+      count,
+    });
+  };
+  return (
+    <>
+      <Show when={props.hooks.onCommand}>
+        <Show
+          when={props.building.garrison > 1}
+          fallback={
+            <div class="faint">
+              <Show
+                when={props.building.garrison > 0}
+                fallback="Right-click here with soldiers to send them in."
+              >
+                The last one stays inside.
+              </Show>
+            </div>
+          }
+        >
+          <div class="actions">
+            <button onClick={() => sendOut(1)}>Send one out</button>
+            <button onClick={() => sendOut(MOST_SENT_OUT)}>
+              Send all but one out
+            </button>
+          </div>
+        </Show>
+      </Show>
+      <Show when={props.building.type === BuildingTypeId.castle}>
+        <div class="faint">
+          A castle mends and heals only while it has rice, and wears down when
+          besieged without.
+        </div>
+      </Show>
+    </>
+  );
+}
+
 function Garrison(props: Props): JSX.Element {
   const rows = createMemo(() => troopRows(props.building.troops));
   return (
@@ -181,6 +227,7 @@ function Garrison(props: Props): JSX.Element {
           )}
         </For>
       </ul>
+      <InAndOut {...props} />
     </section>
   );
 }

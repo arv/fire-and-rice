@@ -81,6 +81,8 @@ export interface UnitRow {
 
 /** Its ability is running (spear wall set, charging). */
 export const FLAG_ABILITY = 1;
+/** Its ability cannot be used again yet. */
+export const FLAG_COOLING = 2;
 
 const SLOT_BYTES =
   4 + // count
