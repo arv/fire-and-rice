@@ -105,6 +105,10 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
   buildings.update(world.buildings);
+  // At once if the sim has spoken, so that nobody who asks for the fog before
+  // the first frame (the minimap) is told there is none.
+  units.poll(performance.now());
+  fog.update(units.latest, world.buildings.values());
 
   const selectedBox = outline(SELECTION);
   const ghostBox = new THREE.Mesh(
