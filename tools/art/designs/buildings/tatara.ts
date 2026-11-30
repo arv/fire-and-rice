@@ -1,8 +1,9 @@
 /**
- * The tatara. The long furnace burns in the open in front of the smelters'
- * hall, so the roof never hides it from the game camera. A treadle bellows
- * lies along each side and blows into it through a row of pipes. The hall
- * carries a raised smoke vent on its ridge. Iron sand waits to the west,
+ * The tatara. Its furnace house is the tall one: a single steep shingle roof,
+ * gable to the front, with the smoke leaving through a louvred opening high in
+ * that gable. The long furnace burns in the open before it, so the roof never
+ * hides it from the game camera. A treadle bellows lies along each side and
+ * blows into it through a row of pipes. Iron sand waits to the west,
  * charcoal to the east.
  */
 import {block, house, piece} from '../../recipes/kit.ts';
@@ -59,6 +60,102 @@ function lumps(at: Vec3, scale: Vec3, turn: number): Part {
   };
 }
 
+/** The furnace house: middle north to south, and its walls. */
+const HOUSE_Z = -2.5;
+const HOUSE_WIDTH = 4.8;
+const HOUSE_DEPTH = 2.2;
+const WALL = 2.4;
+/** The great roof: how high, and how far past the walls. */
+const RISE = 4.4;
+const EAVES = [0.35, 0.65] as const;
+
+/** Where the roof starts, a little below the wall tops. */
+const EAVE_Y = WALL - 0.25;
+const HALF_SPAN = HOUSE_WIDTH / 2 + EAVES[1];
+/** The south edge of the roof, and the gable wall set back under it. */
+const ROOF_FRONT = HOUSE_Z + HOUSE_DEPTH / 2 + EAVES[0];
+const GABLE_Z = ROOF_FRONT - 0.3;
+/** The foot of the smoke opening. */
+const SMOKE_FOOT = 4.05;
+
+/**
+ * Boards along both edges of the front gable, which run on past the ridge
+ * and cross there.
+ */
+function crossedBoards(): Part[] {
+  const lean = (Math.atan2(HALF_SPAN, RISE) * 180) / Math.PI;
+  const length = Math.hypot(HALF_SPAN, RISE) + 0.75;
+  return ([1, -1] as const).map(side => ({
+    block: 'box',
+    surface: 'wood',
+    // Each side a hair apart, so they do not flicker where they cross.
+    at: [side * HALF_SPAN, EAVE_Y + 0.08, ROOF_FRONT + 0.03 + side * 0.012],
+    tilt: [0, side * lean],
+    size: [0.2, length, 0.1],
+  }));
+}
+
+/**
+ * The smoke's way out: a louvred opening high in the front gable, with the
+ * fire's glow showing through it.
+ */
+function smokeGable(): Part[] {
+  const wide = 1.7;
+  const high = 1.65;
+  return [
+    // A flattened point makes a triangle on the gable wall.
+    block(
+      'point',
+      'vermilion',
+      [0, SMOKE_FOOT, GABLE_Z + 0.03],
+      [wide, high, 0.12],
+    ),
+    ...[0.28, 0.68, 1.08].map(up =>
+      block(
+        'box',
+        'charred',
+        [0, SMOKE_FOOT + up, GABLE_Z + 0.11],
+        [wide * (1 - up / high), 0.17, 0.08],
+      ),
+    ),
+    // The beam it stands on.
+    block(
+      'box',
+      'wood',
+      [0, SMOKE_FOOT - 0.16, GABLE_Z + 0.05],
+      [2.35, 0.18, 0.14],
+    ),
+  ];
+}
+
+function furnaceHouse(): Part[] {
+  return [
+    ...house({
+      at: [0, 0, HOUSE_Z],
+      size: [HOUSE_WIDTH, HOUSE_DEPTH],
+      height: WALL,
+      front: ['slats', 'door', 'slats'],
+      back: ['plain', 'plain'],
+      left: ['plain'],
+      right: ['plain'],
+      roof: 'shingle',
+      rise: RISE,
+      eaves: EAVES,
+      ridge: 'z',
+    }),
+    // The tie beam and king post that carry the tall gable.
+    block('box', 'wood', [0, WALL - 0.12, GABLE_Z + 0.12], [5.3, 0.22, 0.14]),
+    block(
+      'box',
+      'wood',
+      [0, WALL + 0.1, GABLE_Z + 0.07],
+      [0.18, SMOKE_FOOT - WALL - 0.26, 0.1],
+    ),
+    ...smokeGable(),
+    ...crossedBoards(),
+  ];
+}
+
 /** One side's bellows: a low chest, a rocking treadle and its blast pipes. */
 function bellows(side: 1 | -1): Part[] {
   const x = side * 2.05;
@@ -98,32 +195,9 @@ const tatara: BuildingRecipe = {
   key: 'tatara',
   name: 'Tatara furnace',
   size: 2,
-  tell: 'long burning furnace between two bellows',
+  tell: 'towering steep roof over a burning furnace between two bellows',
   parts: [
-    // The smelters' hall.
-    ...house({
-      at: [0, 0, -2.4],
-      size: [6.4, 2.4],
-      height: 2.4,
-      front: ['slats', 'door', 'slats'],
-      back: ['plain', 'plain', 'plain'],
-      left: ['slats'],
-      right: ['slats'],
-      roof: 'shingle',
-      rise: 1.6,
-      eaves: [0.45, 0.4],
-    }),
-    // The smoke vent, set down into the ridge under a small roof of its own.
-    block('box', 'wood', [0, 3.2, -2.4], [2.5, 1.05, 0.85]),
-    ...[-0.9, -0.3, 0.3, 0.9].map(x =>
-      block('box', 'charred', [x, 3.72, -1.97], [0.42, 0.38, 0.04]),
-    ),
-    {
-      roof: 'shingle',
-      at: [0, 4.18, -2.4],
-      size: [3.1, 1.45, 0.55],
-      gable: 'MI_Wall_Planks_01',
-    },
+    ...furnaceHouse(),
 
     // The furnace on its clay bed, which runs on to take the slag.
     block('box', 'clay', [0, 0, HEARTH_Z + 0.15], [1.9, BED, 3.4]),
