@@ -11,17 +11,98 @@ import {gableMaterial, roofMaterial, surfaceMaterial} from './surfaces.ts';
 /** Metres of roof that one texture tile covers. */
 const TEXTURE_METRES = 2;
 
+/**
+ * MI_Roof_01 is an atlas: its tiles fill the upper left, with planks to their
+ * right and a trim with eave ornaments below. A tile roof is therefore covered
+ * cell by cell from a stretch of the tiles that repeats without a seam, two
+ * columns by six courses. In UVs: left, top, width and height.
+ */
+const TILES = {u: 0.1128, v: 0.0595, width: 0.4531, height: 0.6637};
+
 type Point = readonly [number, number, number];
+type Uv = readonly [number, number];
+type Quad<T> = readonly [T, T, T, T];
 
 function pushQuad(
   positions: number[],
   uvs: number[],
-  corners: readonly [Point, Point, Point, Point],
-  uv: readonly [number, number][],
+  corners: Quad<Point>,
+  uv: Quad<Uv>,
 ): void {
   for (const i of [0, 1, 2, 0, 2, 3]) {
     positions.push(...corners[i]!);
     uvs.push(...uv[i]!);
+  }
+}
+
+/**
+ * Where a run from one length of covering to another crosses a whole number of
+ * cells, as the stretches in between, in fractions of the run.
+ */
+function cuts(from: number, to: number, cell: number): [number, number][] {
+  const low = Math.min(from, to);
+  const high = Math.max(from, to);
+  const at = [0, 1];
+  const first = (Math.floor(low / cell + 1e-6) + 1) * cell;
+  for (let m = first; m < high - 1e-6; m += cell) {
+    at.push((m - from) / (to - from));
+  }
+  at.sort((a, b) => a - b);
+  return at.slice(1).map((end, i) => [at[i]!, end]);
+}
+
+/**
+ * Covers a flat four-cornered face. `metres` says how much covering lies over
+ * it: u runs from the first corner to the second, and v from the first to the
+ * fourth. A drawn covering repeats by itself; tiles are laid in cells.
+ */
+function cover(
+  positions: number[],
+  uvs: number[],
+  corners: Quad<Point>,
+  metres: Quad<Uv>,
+  tiled: boolean,
+): void {
+  if (!tiled) {
+    const scaled = ([u, v]: Uv): Uv => [u / TEXTURE_METRES, v / TEXTURE_METRES];
+    const [a, b, c, d] = metres;
+    pushQuad(positions, uvs, corners, [
+      scaled(a),
+      scaled(b),
+      scaled(c),
+      scaled(d),
+    ]);
+    return;
+  }
+  const [a, b, c, d] = corners;
+  const point = (s: number, t: number): Point => {
+    const mix = (i: 0 | 1 | 2): number => {
+      const near = a[i] + (b[i] - a[i]) * s;
+      const far = d[i] + (c[i] - d[i]) * s;
+      return near + (far - near) * t;
+    };
+    return [mix(0), mix(1), mix(2)];
+  };
+  const [u0, v0] = metres[0];
+  const du = metres[1][0] - u0;
+  const dv = metres[3][1] - v0;
+  const wide = TILES.width * TEXTURE_METRES;
+  const high = TILES.height * TEXTURE_METRES;
+  for (const [s0, s1] of cuts(u0, u0 + du, wide)) {
+    const column = Math.floor((u0 + (du * (s0 + s1)) / 2) / wide);
+    for (const [t0, t1] of cuts(v0, v0 + dv, high)) {
+      const course = Math.floor((v0 + (dv * (t0 + t1)) / 2) / high);
+      const uv = (s: number, t: number): Uv => [
+        TILES.u + (u0 + du * s - column * wide) / TEXTURE_METRES,
+        TILES.v + (v0 + dv * t - course * high) / TEXTURE_METRES,
+      ];
+      pushQuad(
+        positions,
+        uvs,
+        [point(s0, t0), point(s1, t0), point(s1, t1), point(s0, t1)],
+        [uv(s0, t0), uv(s1, t0), uv(s1, t1), uv(s0, t1)],
+      );
+    }
   }
 }
 
@@ -62,6 +143,7 @@ function slopes(
   length: number,
   profile: [number, number][],
   thick: number,
+  tiled: boolean,
 ): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
@@ -73,9 +155,6 @@ function slopes(
       const [za, ya] = profile[i]!;
       const [zb, yb] = profile[i + 1]!;
       const next = along + Math.hypot(zb - za, yb - ya);
-      const u = length / TEXTURE_METRES;
-      const va = along / TEXTURE_METRES;
-      const vb = next / TEXTURE_METRES;
       for (const lift of [thick, 0]) {
         const a: Point = [x0, ya + lift, za * side];
         const b: Point = [x1, ya + lift, za * side];
@@ -83,28 +162,29 @@ function slopes(
         const d: Point = [x0, yb + lift, zb * side];
         // Wound to face out of the roof on either side.
         const flip = side < 0 !== (lift === 0);
-        pushQuad(
+        cover(
           positions,
           uvs,
           flip ? [b, a, d, c] : [a, b, c, d],
           flip
             ? [
-                [u, va],
-                [0, va],
-                [0, vb],
-                [u, vb],
+                [length, along],
+                [0, along],
+                [0, next],
+                [length, next],
               ]
             : [
-                [0, va],
-                [u, va],
-                [u, vb],
-                [0, vb],
+                [0, along],
+                [length, along],
+                [length, next],
+                [0, next],
               ],
+          tiled,
         );
       }
       // The cut ends of the covering, at both gables.
       for (const x of [x0, x1]) {
-        pushQuad(
+        cover(
           positions,
           uvs,
           [
@@ -114,18 +194,19 @@ function slopes(
             [x, yb, zb * side],
           ],
           [
-            [0, va],
-            [thick / TEXTURE_METRES, va],
-            [thick / TEXTURE_METRES, vb],
-            [0, vb],
+            [0, along],
+            [thick, along],
+            [thick, next],
+            [0, next],
           ],
+          tiled,
         );
       }
       along = next;
     }
     // The cut edge along the eaves.
     const [z, y] = profile[0]!;
-    pushQuad(
+    cover(
       positions,
       uvs,
       [
@@ -136,10 +217,11 @@ function slopes(
       ],
       [
         [0, 0],
-        [length / TEXTURE_METRES, 0],
-        [length / TEXTURE_METRES, thick / TEXTURE_METRES],
-        [0, thick / TEXTURE_METRES],
+        [length, 0],
+        [length, thick],
+        [0, thick],
       ],
+      tiled,
     );
   }
   return geometryFrom(positions, uvs);
@@ -187,9 +269,8 @@ export function buildRoof(library: ArtLibrary, part: RoofPart): THREE.Group {
   const thick = soft ? 0.34 : 0.12;
   const profile = slopeProfile(depth / 2, rise, soft);
   const group = new THREE.Group();
-  group.add(
-    mesh(slopes(length, profile, thick), roofMaterial(library, part.roof)),
-  );
+  const covering = slopes(length, profile, thick, part.roof === 'tile');
+  group.add(mesh(covering, roofMaterial(library, part.roof)));
   if (part.gable) {
     const wall = gableMaterial(library, part.gable);
     group.add(mesh(gables(length, profile), wall));

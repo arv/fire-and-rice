@@ -64,8 +64,9 @@ L 12 m. The game scales a group by 1/4.
 from `SM_Bld_Wall_Pillar_01`, and a gabled roof made by code. A doorway gets a
 dark box behind it so it does not show the grass beyond.
 
-**Tiers.** A roof is `{roof: 'thatch' | 'shingle' | 'tile'}`. Tile uses the
-pack's `MI_Roof_01` texture on our roof shape; thatch and shingle textures are
+**Tiers.** A roof is `{roof: 'thatch' | 'shingle' | 'tile'}`. Tile lays the
+plain tiles of the pack's `MI_Roof_01` texture on our roof shape (the rest of
+that image is planks and trim); thatch and shingle textures are
 drawn by code on a canvas. Changing that one word changes a building's tier.
 The shrine uses the pack's ready-made shrine, which is tiled at every tier.
 
