@@ -1,7 +1,7 @@
 /**
  * The playing screen: a worker that stands for the world, the main thread's
  * mirror of it, the world view, the HUD and the input, and the one frame
- * loop. A placeholder shell; task 1D grows it back.
+ * loop.
  */
 import {batch} from 'solid-js';
 import {Controls} from '../input/controls';
@@ -9,9 +9,11 @@ import type {NetInfo, StructuralUpdate} from '../protocol/messages';
 import {FrameMeter} from '../render/frameMeter';
 import {createMatchView} from '../render/matchView';
 import {tileCount} from '../shared/grid';
+import {EVERYONE, type GameEvent} from '../sim/events';
 import {footprintCentre, footprintOf} from '../sim/footprint';
+import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
-import * as CommandKind from '../sim/ids/commandKindEnum.ts';
+import * as EventKind from '../sim/ids/eventKindEnum.ts';
 import {mountHud} from '../ui/mount';
 import {
   setDebugLines,
@@ -20,9 +22,12 @@ import {
   setNetStatus,
   setNotice,
   setOutcome,
+  players,
+  setOwnedTypes,
   setPlayers,
   setSimTick,
   setSpeed,
+  setTyphoonAt,
   setViolations,
   speed,
 } from '../ui/store';
@@ -108,6 +113,24 @@ export async function runMatch(
       view.focusOn(centre.x, centre.y + 3);
     }
 
+    // Dev only: see app/fakeEconomy.ts. The import is dropped from builds.
+    const fake =
+      import.meta.env.DEV &&
+      !net &&
+      !replay &&
+      new URLSearchParams(location.search).has('fake')
+        ? await import('./fakeEconomy')
+        : null;
+    if (fake && hq && loadData === undefined) {
+      host.sendCommands(
+        fake.fakeVillageOrders(
+          {map: mirror.map, buildings: mirror.buildings.values()},
+          config.myPlayerId,
+          hq,
+        ),
+      );
+    }
+
     let resumeSpeed = 1;
     const changeSpeed = (next: number): void => {
       if (next > 0) resumeSpeed = next;
@@ -126,8 +149,33 @@ export async function runMatch(
       },
       togglePause: () => changeSpeed(speed() === 0 ? resumeSpeed : 0),
     });
+    /** What the seat has finished building, which is what unlocks. */
+    const publishOwned = (): void => {
+      setOwnedTypes(
+        new Set(
+          [...mirror.buildings.values()]
+            .filter(
+              b =>
+                b.owner === config.myPlayerId &&
+                b.state === BuildingState.built,
+            )
+            .map(b => b.type),
+        ),
+      );
+    };
+    publishOwned();
+    const hear = (event: GameEvent): void => {
+      if (
+        event.kind === EventKind.typhoonWarning &&
+        (event.playerId === EVERYONE || event.playerId === config.myPlayerId)
+      ) {
+        setTyphoonAt(event.atTick);
+      }
+    };
     teardown.push(() => controls.dispose());
 
+    // A loaded save knows its own seats; the URL that loaded it does not.
+    const opponents = (): number => players().length - 1;
     const root = document.getElementById('ui')!;
     teardown.push(
       mountHud(root, {
@@ -143,6 +191,7 @@ export async function runMatch(
                       envelopeSave(
                         world,
                         explored ?? new Uint8Array(tileCount(init.map.size)),
+                        {opponents: opponents()},
                       ),
                     ),
                   )
@@ -165,11 +214,8 @@ export async function runMatch(
                 });
               },
             }),
-        onDemolish: buildingId => {
-          if (!replay) {
-            host.sendCommands([{kind: CommandKind.demolish, buildingId}]);
-          }
-        },
+        ...(replay ? {} : {onCommand: command => host.sendCommands([command])}),
+        onGroup: digit => controls.recall(digit),
         onMenu: () => goto('/', {force: true}),
       }),
     );
@@ -184,9 +230,24 @@ export async function runMatch(
         setOutcome(msg.outcome);
         setViolations(msg.invariantViolations);
         setDebugLines(msg.debug?.lines ?? []);
-        if (msg.buildings) controls.refreshSelection();
+        msg.events.forEach(hear);
+        if (msg.buildings) {
+          publishOwned();
+          controls.refreshSelection();
+        }
       });
     });
+    if (fake) {
+      const dress = setInterval(() => {
+        for (const [id, b] of mirror.buildings) {
+          if (b.owner !== config.myPlayerId) continue;
+          mirror.buildings.set(id, fake.dressBuilding(b, init.reader.tick));
+        }
+        view.update({tiles: [], allTiles: false, buildings: true});
+        controls.refreshSelection();
+      }, 400);
+      teardown.push(() => clearInterval(dress));
+    }
     host.onReplayEnded(() => {
       setSpeed(0);
       setNotice('The replay has ended.');
@@ -218,7 +279,7 @@ export async function runMatch(
     const loop = (): void => {
       const now = performance.now();
       hidden.frame(now);
-      controls.frame();
+      controls.frame(now);
       if (view.frame(now)) {
         const reading = meter.drawn(now);
         if (reading) setFrameReading(reading);

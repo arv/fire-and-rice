@@ -1,234 +1,172 @@
 /**
- * A placeholder HUD: enough to see the world tick and to send it orders.
- * Task 1D replaces it with the top bar, build menu and building panel of the
- * hand-off (section 13).
+ * The match's interface: the top bar, the build menu, the panel for what is
+ * selected, the control groups and the lines of news.
  */
-import {For, Show, createMemo, createSignal, type JSX} from 'solid-js';
-import {buildingDef, BUILDING_DEFS} from '../sim/defs/buildings';
-import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
-import {
-  SEASON_NAMES,
-  seasonAt,
-  seasonProgress,
-  yearAt,
-} from '../sim/defs/seasons';
-import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
-import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
-import * as GoodId from '../sim/ids/goodIdEnum.ts';
-import type {BuildMenuTab, BuildingTypeId} from '../sim/ids/types';
+import {For, Show, type JSX} from 'solid-js';
+import {buildingDef} from '../sim/defs/buildings';
+import {unitDef} from '../sim/defs/units';
+import * as CommandKind from '../sim/ids/commandKindEnum.ts';
+import {BuildingPanel} from './BuildingPanel';
+import {PLACEMENT_WORDS, sizeLetter, siteWords} from './buildLock';
+import {BuildMenu} from './BuildMenu';
+import type {HudHooks} from './hooks';
+import {Glyph} from './icons';
 import {
   debugLines,
-  frameReading,
-  myPlayerId,
+  groupChips,
   netStatus,
   notice,
   placing,
-  players,
-  selectedBuilding,
+  placingProblem,
   selectedUnits,
-  setPlacing,
-  simTick,
-  speed,
+  unitSummary,
   violations,
 } from './store';
+import {TopBar} from './TopBar';
 
-export interface HudHooks {
-  onSpeed(speed: number): void;
-  /** Absent where there is nothing local to save. */
-  onSave?: () => void;
-  onSaveReplay?: () => void;
-  onDemolish(buildingId: number): void;
-  onMenu(): void;
-}
-
-const TABS: readonly [BuildMenuTab, string][] = [
-  [Tab.food, 'Food'],
-  [Tab.materials, 'Materials and iron'],
-  [Tab.logistics, 'Trade and logistics'],
-  [Tab.military, 'Military'],
-  [Tab.culture, 'Culture and admin'],
-];
-
-const TIERS = ['', 'Village', 'Domain', 'Province'];
-
-function pile(amounts: GoodAmounts): string {
-  const parts = goodEntries(amounts).map(
-    ([good, n]) => `${n} ${goodDef(good).name.toLowerCase()}`,
-  );
-  return parts.length > 0 ? parts.join(', ') : 'none';
-}
-
-const panel: JSX.CSSProperties = {
-  'position': 'absolute',
-  'padding': '8px 12px',
-  'background': 'rgba(16, 20, 16, 0.86)',
-  'color': '#ede5d0',
-  'font-size': '13px',
-  'border-radius': '6px',
-  'pointer-events': 'auto',
-};
-
-export function Hud(props: {hooks: HudHooks}): JSX.Element {
-  const [tab, setTab] = createSignal<BuildMenuTab>(Tab.materials);
-  const me = createMemo(() => players().find(p => p.id === myPlayerId()));
-  const offered = createMemo(() =>
-    BUILDING_DEFS.filter(d => d.buildable && d.tab === tab()),
-  );
-  const toggle = (id: BuildingTypeId): void => {
-    setPlacing(placing() === id ? null : id);
-  };
+function UnitPanel(props: {hooks: HudHooks}): JSX.Element {
   return (
-    <>
-      <div
-        style={{
-          ...panel,
-          'top': '8px',
-          'left': '8px',
-          'right': '8px',
-          'display': 'flex',
-          'gap': '16px',
-          'flex-wrap': 'wrap',
-          'align-items': 'center',
-        }}
-      >
-        <strong>
-          {SEASON_NAMES[seasonAt(simTick())]}, year {yearAt(simTick())} (
-          {Math.floor(seasonProgress(simTick()) * 100)}%)
-        </strong>
-        <span>Rice {me()?.stock[GoodId.rice] ?? 0}</span>
-        <span>Coin {me()?.stock[GoodId.coin] ?? 0}</span>
-        <span>Prestige {me()?.prestige ?? 0}</span>
-        <span>
-          People {me()?.population ?? 0} / {me()?.populationCap ?? 0}
-        </span>
-        <span>{TIERS[me()?.tier ?? 0]}</span>
-        <span style={{'margin-left': 'auto'}}>
-          tick {simTick()}
-          <Show when={frameReading()}>
-            {r => ` · ${r().fps} fps (worst ${r().worstMs} ms)`}
-          </Show>
-        </span>
-        <For each={[0, 1, 2, 4]}>
-          {s => (
+    <Show when={selectedUnits().length > 0}>
+      <aside class="building-panel panel" aria-label="Selected people">
+        <h2>{selectedUnits().length} selected</h2>
+        <ul class="unit-list">
+          <For each={unitSummary()}>
+            {row => (
+              <li>
+                <span>
+                  {row.count} × {unitDef(row.kind).name}
+                </span>
+                <div class="bar" title="Mean health">
+                  <div style={{width: `${Math.round(row.health01 * 100)}%`}} />
+                </div>
+              </li>
+            )}
+          </For>
+        </ul>
+        <Show when={props.hooks.onCommand}>
+          <div class="actions">
             <button
-              disabled={speed() === s}
-              onClick={() => props.hooks.onSpeed(s)}
+              onClick={() =>
+                props.hooks.onCommand?.({
+                  kind: CommandKind.stopUnits,
+                  unitIds: [...selectedUnits()],
+                })
+              }
             >
-              {s === 0 ? 'Pause' : `${s}x`}
+              <Glyph name="stop" />
+              Stop <kbd>S</kbd>
             </button>
-          )}
-        </For>
-        <Show when={props.hooks.onSave}>
-          <button onClick={() => props.hooks.onSave?.()}>Save</button>
+          </div>
         </Show>
-        <Show when={props.hooks.onSaveReplay}>
-          <button onClick={() => props.hooks.onSaveReplay?.()}>
-            Save replay
-          </button>
-        </Show>
-        <button onClick={() => props.hooks.onMenu()}>Menu</button>
-      </div>
+        <div class="faint">
+          Right-click to send. <kbd>Ctrl</kbd>+<kbd>1</kbd>…<kbd>9</kbd> makes a
+          group.
+        </div>
+      </aside>
+    </Show>
+  );
+}
 
-      <div
-        style={{...panel, 'bottom': '8px', 'left': '8px', 'max-width': '430px'}}
-      >
-        <div style={{'display': 'flex', 'gap': '4px', 'flex-wrap': 'wrap'}}>
-          <For each={TABS}>
-            {([id, name]) => (
-              <button disabled={tab() === id} onClick={() => setTab(id)}>
-                {name}
-              </button>
-            )}
-          </For>
-        </div>
-        <div
-          style={{
-            'display': 'flex',
-            'gap': '4px',
-            'flex-wrap': 'wrap',
-            'margin-top': '6px',
-          }}
-        >
-          <For each={offered()}>
-            {def => (
-              <button
-                title={`Costs ${pile(def.cost)}`}
-                aria-pressed={placing() === def.id}
-                onClick={() => toggle(def.id)}
-              >
-                {def.name}
-              </button>
-            )}
-          </For>
-        </div>
-        <div style={{'margin-top': '6px', 'opacity': 0.75}}>
-          Click or drag to select. Right-click to send. Wheel zooms, arrows and
-          middle-drag pan. Escape cancels.
-        </div>
-      </div>
+function PlacingHint(): JSX.Element {
+  return (
+    <Show when={placing()}>
+      {type => {
+        const def = (): ReturnType<typeof buildingDef> => buildingDef(type());
+        return (
+          <div class="placing panel" role="status">
+            <strong>{def().name}</strong>
+            <span class="size">{sizeLetter(def())}</span>
+            <span>{siteWords(def())}</span>
+            <Show when={placingProblem()}>
+              {why => (
+                <span class="problem">
+                  <Glyph name="warning" />
+                  {PLACEMENT_WORDS[why()]}
+                </span>
+              )}
+            </Show>
+            <span class="faint">
+              <kbd>Shift</kbd> places several. <kbd>Esc</kbd> cancels.
+            </span>
+          </div>
+        );
+      }}
+    </Show>
+  );
+}
 
-      <Show when={selectedBuilding() || selectedUnits().length > 0}>
-        <div
-          style={{
-            ...panel,
-            'bottom': '8px',
-            'right': '8px',
-            'max-width': '320px',
-          }}
-        >
-          <Show
-            when={selectedBuilding()}
-            fallback={<div>{selectedUnits().length} selected</div>}
+function Groups(props: {hooks: HudHooks}): JSX.Element {
+  return (
+    <div class="groups" role="toolbar" aria-label="Control groups">
+      <For each={groupChips()}>
+        {chip => (
+          <button
+            class="group panel"
+            aria-pressed={chip.current}
+            title={`Group ${chip.digit}: press again to go there`}
+            onClick={() => props.hooks.onGroup(chip.digit)}
           >
-            {b => (
-              <>
-                <strong>{buildingDef(b().type).name}</strong>
-                <Show when={b().state === BuildingState.site}>
-                  <div>Site, needs {pile(b().needs)}</div>
-                </Show>
-                <Show when={goodEntries(b().stock).length > 0}>
-                  <div>In store: {pile(b().stock)}</div>
-                </Show>
-                <div>Waiting outside: {pile(b().outputs)}</div>
-                <Show
-                  when={
-                    b().owner === myPlayerId() &&
-                    buildingDef(b().type).buildable
-                  }
-                >
-                  <button onClick={() => props.hooks.onDemolish(b().id)}>
-                    Demolish
-                  </button>
-                </Show>
-              </>
-            )}
-          </Show>
+            <kbd>{chip.digit}</kbd>
+            <Show
+              when={chip.building}
+              fallback={
+                <>
+                  <Glyph name="people" />
+                  {chip.count}
+                </>
+              }
+            >
+              {type => <span>{buildingDef(type()).name}</span>}
+            </Show>
+          </button>
+        )}
+      </For>
+    </div>
+  );
+}
+
+function News(): JSX.Element {
+  return (
+    <div class="news" aria-live="polite">
+      {/* Keyed, so each new line is a new element and fades on its own. */}
+      <Show when={notice()} keyed>
+        {line => <div class="panel notice">{line}</div>}
+      </Show>
+      <Show when={netStatus()}>
+        {s => <div class="panel">Network state {s().state}</div>}
+      </Show>
+      <Show when={violations().length > 0 || debugLines().length > 0}>
+        <div class="panel debug">
+          <For each={violations().slice(0, 5)}>
+            {v => <div class="violation">{v}</div>}
+          </For>
+          <For each={debugLines()}>{line => <div>{line}</div>}</For>
         </div>
       </Show>
+    </div>
+  );
+}
 
-      <div
-        style={{
-          ...panel,
-          top: '56px',
-          left: '8px',
-          display:
-            notice() ||
-            netStatus() ||
-            violations().length ||
-            debugLines().length
-              ? 'block'
-              : 'none',
-        }}
-      >
-        <div>{notice()}</div>
-        <Show when={netStatus()}>
-          {s => <div>Network state {s().state}</div>}
-        </Show>
-        <For each={violations().slice(0, 5)}>
-          {v => <div style={{color: '#ff9a8a'}}>{v}</div>}
-        </For>
-        <For each={debugLines()}>{line => <div>{line}</div>}</For>
+export function Hud(props: {hooks: HudHooks}): JSX.Element {
+  return (
+    // A mouse press must not leave a button focused, or the next Space
+    // would press it again instead of pausing. Tab still focuses.
+    <div class="hud" onMouseDown={e => e.preventDefault()}>
+      <TopBar hooks={props.hooks} />
+      <News />
+      <div class="side">
+        <BuildingPanel hooks={props.hooks} />
+        <UnitPanel hooks={props.hooks} />
       </div>
-    </>
+      <div class="bottom">
+        <Show when={props.hooks.onCommand}>
+          <BuildMenu />
+        </Show>
+        <div class="bottom-middle">
+          <PlacingHint />
+          <Groups hooks={props.hooks} />
+        </div>
+      </div>
+    </div>
   );
 }
