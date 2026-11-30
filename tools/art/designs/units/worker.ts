@@ -294,16 +294,22 @@ const BEARING = {hand_l: 'under', hand_r: 'under'} as const;
 
 // Tools in hands.
 
-/** Handle on the shoulder, head behind, edge down. */
-const AXE_ON_SHOULDER = piece('SM_Gen_Wep_Axe_01', 'hand_r', [0, 0.1, -0.05], {
-  rotate: [180, -85, -128],
-});
+/**
+ * Handle on the shoulder, head behind, edge down. Long tools lie low enough
+ * on the shoulder to pass under the hat's brim.
+ */
+const AXE_ON_SHOULDER = piece(
+  'SM_Gen_Wep_Axe_01',
+  'hand_r',
+  [0.036, 0.108, -0.019],
+  {rotate: [171, -85, -128]},
+);
 
 const SPADE_ON_SHOULDER = piece(
   'SM_Gen_Wep_Spade_01',
   'hand_r',
-  [0.03, 0.39, -0.42],
-  {rotate: [128, 0, 4], scale: 0.9},
+  [0.033, 0.287, -0.476],
+  {rotate: [113.9, -1.6, 0.3], scale: 0.9},
 );
 
 /** Hand on the grip, point of the blade on the ground. */
