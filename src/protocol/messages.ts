@@ -7,6 +7,7 @@
 import type {Enum} from '../shared/enum.ts';
 import type {WorldConfig} from '../sim/create.ts';
 import type {DebugOverlay} from '../sim/debug/overlay.ts';
+import type {SmithyTarget} from '../sim/defs/economy.ts';
 import type {GoodAmounts} from '../sim/defs/goods.ts';
 import type {GameEvent} from '../sim/events.ts';
 import type {Facing} from '../sim/footprint.ts';
@@ -22,6 +23,7 @@ import type {
   PlayerKind,
   PolicyId,
   TierId,
+  UnitTypeId,
   UpgradeId,
 } from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
@@ -75,6 +77,17 @@ export interface BuildingSnap {
   staffed: boolean;
   /** Soldiers inside. */
   garrison: number;
+  /** Who they are, for their owner. */
+  troops: TroopSnap[];
+  /** Soldiers ordered here and not yet armed. */
+  training: UnitTypeId[];
+  keepGarrisons: boolean;
+}
+
+/** One soldier inside a building, where no unit row shows him. */
+export interface TroopSnap {
+  kind: UnitTypeId;
+  rank: number;
 }
 
 /** One seat's standing, for the top bar. */
@@ -91,6 +104,8 @@ export interface PlayerSnap {
   stock: GoodAmounts;
   population: number;
   populationCap: number;
+  /** What the smithies keep in store ([] for a rival). */
+  smithy: SmithyTarget[];
 }
 
 /** What changed in the buildings a seat knows (buildingFeed.ts). */

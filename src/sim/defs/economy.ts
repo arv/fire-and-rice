@@ -1,7 +1,8 @@
 /** Population, workers, building and storage (hand-off sections 2 to 4). */
 import * as C from '../ids/consumerIdEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
-import type {ConsumerId, GoodId} from '../ids/types.ts';
+import type {ConsumerId, GoodId, UnitTypeId} from '../ids/types.ts';
+import * as U from '../ids/unitTypeIdEnum.ts';
 import type {GoodAmounts} from './goods.ts';
 import {minutes, seconds} from './time.ts';
 
@@ -62,6 +63,40 @@ export const CONSUMER_IDS: readonly ConsumerId[] = [
   C.powderMill,
   C.brewery,
   C.stable,
+  C.military,
   C.market,
   C.teaHouse,
+];
+
+/** Soldier orders a recruiting building holds at once (guess). */
+export const MAX_TRAINING_QUEUE = 8;
+/** "Keep garrisons full" arms only these, the first there is gear for. A
+ * samurai costs rice for as long as he lives, so he is always ordered. */
+export const AUTO_ARM_UNITS: readonly UnitTypeId[] = [U.ashigaru, U.musketeer];
+/** "Keep garrisons full" leaves at least this many carriers (guess). An
+ * order the player gives leaves only MIN_CARRIERS. */
+export const AUTO_ARM_SPARE_CARRIERS = 6;
+/** Spears a castle with "keep garrisons full" has brought ahead (guess). */
+export const AUTO_ARM_GEAR_ON_HAND = 2;
+/** Sake a garrison asks for at a time, while someone in it can rise. */
+export const GARRISON_SAKE_ON_HAND = 1;
+
+/** One line of the smithies' list: keep this many of a good in store. */
+export interface SmithyTarget {
+  good: GoodId;
+  keep: number;
+}
+export const MAX_SMITHY_KEEP = 20;
+/** What a seat's smithies start out keeping, most wanted first. A tool a
+ * post waits for is forged ahead of all of it, so no tool needs a target. */
+export const SMITHY_DEFAULTS: readonly Readonly<SmithyTarget>[] = [
+  {good: Good.spear, keep: 3},
+  {good: Good.armour, keep: 0},
+  {good: Good.matchlock, keep: 0},
+  {good: Good.axe, keep: 0},
+  {good: Good.shovel, keep: 0},
+  {good: Good.pick, keep: 0},
+  {good: Good.sickle, keep: 0},
+  {good: Good.net, keep: 0},
+  {good: Good.hammer, keep: 0},
 ];

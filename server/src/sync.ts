@@ -174,7 +174,9 @@ function initialMap(world: World, view: SeatView, all = false): MapSnapshot {
  * are public (hand-off sections 8 and 11). */
 function redactPlayers(players: PlayerSnap[], seatId: number): PlayerSnap[] {
   return players.map(p =>
-    p.id === seatId ? p : {...p, stock: {}, population: 0, populationCap: 0},
+    p.id === seatId
+      ? p
+      : {...p, stock: {}, population: 0, populationCap: 0, smithy: []},
   );
 }
 
@@ -192,6 +194,9 @@ function redactBuilding(b: BuildingSnap): BuildingSnap {
     missing: 0,
     staffed: false,
     priority: false,
+    troops: [],
+    training: [],
+    keepGarrisons: false,
   };
 }
 
@@ -204,7 +209,7 @@ function snapLiveBuildings(world: World): Map<EntityId, BuildingSnap> {
   const inside = garrisons(world);
   const out = new Map<EntityId, BuildingSnap>();
   for (const b of world.buildings.values()) {
-    if (!b.dead) out.set(b.id, snapBuilding(b, inside.get(b.id) ?? 0));
+    if (!b.dead) out.set(b.id, snapBuilding(b, inside.get(b.id)));
   }
   return out;
 }

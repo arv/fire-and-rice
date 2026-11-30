@@ -170,6 +170,12 @@ export const BUILDING = record({
   ]),
   /** The good `status` is waiting for, or NO_GOOD. */
   missing: goodOrNone,
+  /** Soldiers ordered here and not yet armed, first ordered first (the
+   * headquarters and castles). */
+  training: list(oneOf(UNIT_TYPE_IDS)),
+  /** "Keep garrisons full": arm soldiers here, unasked, while any garrison
+   * has room. */
+  keepGarrisons: bool(),
   /** Destroyed this tick; removed at its end. */
   dead: bool(),
 });
@@ -188,6 +194,8 @@ export const PLAYER = record({
   /** Warrior-farmers or a warrior class, 0 until chosen. */
   warriorPolicy: oneOf([0, Policy.warriorFarmers, Policy.warriorClass]),
   prestige: num(),
+  /** What the smithies keep in store, most wanted first. */
+  smithy: list(record({good: oneOf(GOOD_IDS), keep: int(0)})),
 });
 export type PlayerState = Infer<typeof PLAYER>;
 
@@ -366,6 +374,8 @@ export function placeBuilding(
     workerId: NO_ID,
     status: Status.ok,
     missing: NO_GOOD,
+    training: [],
+    keepGarrisons: false,
     dead: false,
   };
   world.buildings.set(building.id, building);
