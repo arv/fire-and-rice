@@ -16,12 +16,7 @@ import {
   type GoodAmounts,
 } from '../sim/defs/goods.ts';
 import {upgradeDef} from '../sim/defs/upgrades.ts';
-import {
-  doorTile,
-  footprintOf,
-  forEachFootprintTile,
-  reservedFootprint,
-} from '../sim/footprint.ts';
+import {doorTile, footprintOf, forEachFootprintTile} from '../sim/footprint.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
@@ -50,7 +45,7 @@ interface Shown {
   snap: BuildingSnap;
   mesh: THREE.Mesh;
   model: Model;
-  /** Round the ground an upgrade is going up on. */
+  /** Round a building an upgrade is going into. */
   scaffold: THREE.Mesh | null;
   floor: number;
   /** Piles, as laid out when the building last changed. */
@@ -401,7 +396,7 @@ export class Buildings {
 
   #scaffold(b: BuildingSnap, floor: number): THREE.Mesh | null {
     if (b.state !== BuildingState.built || b.upgrade === 0) return null;
-    const f = reservedFootprint(b) ?? footprintOf(b);
+    const f = footprintOf(b);
     const mesh = new THREE.Mesh(scaffoldModel(f.side), this.#material);
     mesh.castShadow = true;
     mesh.position.set(f.x + f.side / 2, floor, f.y + f.side / 2);
