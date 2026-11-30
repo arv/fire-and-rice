@@ -5,11 +5,18 @@ import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
+import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
 import type {BuildingTypeId} from '../sim/ids/types';
 import * as U from '../sim/ids/upgradeIdEnum.ts';
+import {blankMap} from '../sim/map';
 import {
+  auraBonus,
+  auraReach,
   inputLines,
+  paddyReach,
+  produces,
+  saleLines,
   statusLine,
   upgradeOffers,
   workerLine,
@@ -67,6 +74,61 @@ describe('building panel lines', () => {
     expect(
       workerLine(make(B.woodcutter, {state: BuildingState.site})),
     ).toBeNull();
+  });
+
+  it('says what stands in the way of growing', () => {
+    const tower = make(B.watchtower, {x: 30, y: 30});
+    const ground = {map: blankMap(32), buildings: [tower]};
+    const open = {...standing, warriorPolicy: 0 as const};
+    expect(upgradeOffers(tower, open, ground)[0]!.lock).toBeNull();
+    // A tree on the tile behind and beside it.
+    ground.map.node[29 * ground.map.size + 29] = Node.tree;
+    expect(upgradeOffers(tower, open, ground)[0]!.lock).toBe(
+      'No room to grow. Something is in the way',
+    );
+  });
+
+  it('does not offer what is installed, and offers a drill once a game', () => {
+    const weir = make(B.ricePaddy, {upgrades: [U.irrigationWeir]});
+    const open = {...standing, warriorPolicy: 0 as const};
+    expect(upgradeOffers(weir, open).map(o => o.def.id)).toEqual([
+      U.fertilising,
+    ]);
+    const drilled = make(B.castle, {id: 2, upgrades: [U.volleyDrill]});
+    const other = make(B.castle, {id: 3, x: 20});
+    const drill = upgradeOffers(
+      other,
+      {...open, tier: Tier.province, owned: new Set([B.castle])},
+      {map: blankMap(32), buildings: [drilled, other]},
+    ).find(o => o.def.id === U.volleyDrill);
+    expect(drill!.lock).toBe('Only once a game, and you have it');
+  });
+
+  it('words a market’s wait by what it was told to sell', () => {
+    const market = make(B.market, {status: Status.noInput});
+    expect(statusLine(market).text).toBe('Choose what to sell');
+    expect(statusLine({...market, sales: [Good.log]}).text).toBe(
+      'Nothing to sell yet',
+    );
+    expect(produces(market)).toBe(true);
+    const lines = saleLines({[Good.log]: 0.5}, 0);
+    expect(lines.find(l => l.good === Good.log)!.price).toBe(0.5);
+    expect(lines.some(l => l.good === Good.coin)).toBe(false);
+  });
+
+  it('counts what a scribe and a shrine reach', () => {
+    const scribe = make(B.scribeHouse, {x: 10, y: 10});
+    const paddy = make(B.ricePaddy, {id: 2, x: 14, y: 10, surveyed: true});
+    const far = make(B.ricePaddy, {id: 3, x: 30, y: 10});
+    expect(paddyReach(scribe, [scribe, paddy, far])).toEqual({
+      count: 1,
+      done: 1,
+    });
+    const shrine = make(B.shrine, {id: 4, x: 12, y: 12, staffed: true});
+    expect(auraBonus(paddy, [shrine], 0).bonus).toBe(0.1);
+    expect(auraBonus(paddy, [{...shrine, staffed: false}], 0).bonus).toBe(0);
+    const kiln = make(B.charcoalKiln, {id: 5, x: 13, y: 13});
+    expect(auraReach(shrine, [shrine, paddy, kiln])).toBe(1);
   });
 
   it('offers upgrades with what locks them', () => {
