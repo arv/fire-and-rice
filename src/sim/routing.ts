@@ -98,7 +98,10 @@ function update(map: GameMap, cache: Routing): void {
   const next = costsOf(map);
   const changed: number[] = [];
   for (let i = 0; i < next.ortho.length; i++) {
-    if (next.ortho[i] !== cache.ortho[i]) changed.push(i);
+    // Two grounds can cost the same straight and not aslant.
+    if (next.ortho[i] !== cache.ortho[i] || next.diag[i] !== cache.diag[i]) {
+      changed.push(i);
+    }
   }
   if (changed.length === 0) return;
   cache.regions = null;
@@ -113,7 +116,8 @@ function update(map: GameMap, cache: Routing): void {
   const dearer = changed.filter(
     i =>
       next.ortho[i] === 0 ||
-      (cache.ortho[i] !== 0 && next.ortho[i]! > cache.ortho[i]!),
+      (cache.ortho[i] !== 0 &&
+        (next.ortho[i]! > cache.ortho[i]! || next.diag[i]! > cache.diag[i]!)),
   );
   for (const i of dearer) {
     cache.ortho[i] = next.ortho[i]!;

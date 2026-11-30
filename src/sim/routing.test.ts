@@ -101,9 +101,12 @@ describe('travel-time fields', () => {
       tileIdx(m + rng.int(40), m + rng.int(40), map.size);
     const change = (i: number): void => {
       const roll = rng.next();
-      if (roll < 0.4) map.terrain[i] = Terrain.water;
-      else if (roll < 0.7) map.terrain[i] = Terrain.flat;
-      else if (roll < 0.8) map.terrain[i] = Terrain.mountain;
+      if (roll < 0.35) map.terrain[i] = Terrain.water;
+      else if (roll < 0.55) map.terrain[i] = Terrain.flat;
+      else if (roll < 0.62) map.terrain[i] = Terrain.mountain;
+      // These two cost the same straight and differ only aslant.
+      else if (roll < 0.72) map.terrain[i] = Terrain.forest;
+      else if (roll < 0.8) map.terrain[i] = Terrain.hillside;
       else {
         map.pathLevel[i] =
           map.pathLevel[i] === PathLevel.road ? PathLevel.none : PathLevel.road;

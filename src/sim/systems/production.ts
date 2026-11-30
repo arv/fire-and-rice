@@ -18,10 +18,10 @@ import {bool, dict, int, record, type Infer} from '../schema.ts';
 import {emit, type Building, type Unit, type World} from '../world.ts';
 import {bookings, unreserved, type Bookings} from './logisticsJobs.ts';
 import {consume, produce} from './logisticsLedger.ts';
-import {doorIdx, storesOf} from './logisticsPlaces.ts';
+import {doorIdx, reachableFromStore, storesOf} from './logisticsPlaces.ts';
 import {isWalking, tileOf, walkRoute} from './movement.ts';
 import {gather, tripsSlice} from './productionGather.ts';
-import {postOf, workerOf} from './staffing.ts';
+import {leaveTrade, postOf, workerOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
 
 const STUCK = record({since: int(0), told: bool()});
@@ -58,6 +58,7 @@ interface Pass {
 
 /** Why a post stands empty: no tool to be had, or nobody sent yet. */
 function vacancy(world: World, b: Building, pass: Pass): Work {
+  if (!reachableFromStore(world, b)) return standing(Status.unreachable);
   const {tool} = professionDef(postOf(b));
   if (tool === NO_GOOD || pass.booked.enlisting.has(b.id)) {
     return standing(Status.noWorker);
@@ -72,7 +73,10 @@ function vacancy(world: World, b: Building, pass: Pass): Work {
 function atPost(world: World, b: Building, worker: Unit): boolean {
   const door = doorIdx(world, b);
   if (tileOf(world, worker) !== door) {
-    if (!isWalking(worker)) walkRoute(world, worker, door);
+    // With no way back it gives up the post (staffing.ts).
+    if (!isWalking(worker) && !walkRoute(world, worker, door)) {
+      leaveTrade(world, worker);
+    }
     return false;
   }
   return !isWalking(worker);

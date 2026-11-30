@@ -72,14 +72,14 @@ function mayhem(seed: number, ticks: number): void {
       ).toEqual([]);
     }
     if (t === Math.floor(ticks / 2)) {
-      // A save loaded mid-mayhem carries on exactly like the original.
+      // A save loaded mid-mayhem, its caches empty, carries on exactly like
+      // the world it came from, whose caches were patched all along.
       const loaded = deserializeWorld(serializeWorld(world));
-      const copy = deserializeWorld(serializeWorld(world));
-      for (let i = 0; i < 200; i++) {
-        tickWorld(copy, []);
+      for (let i = 0; i < 400; i++) {
+        tickWorld(world, []);
         tickWorld(loaded, []);
       }
-      expect(hashWorld(loaded)).toBe(hashWorld(copy));
+      expect(hashWorld(loaded), `seed ${seed}`).toBe(hashWorld(world));
     }
   }
   // The test means nothing if nothing was ever hauled.

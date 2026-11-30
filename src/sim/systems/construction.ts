@@ -159,7 +159,11 @@ function hasWork(world: World, b: Building, booked: Bookings): boolean {
 
 /** Builders without a site: each takes the best waiting one; those left over
  * go back to being carriers after a while. */
-function placeBuilders(world: World, sites: readonly Building[]): void {
+function placeBuilders(
+  world: World,
+  sites: readonly Building[],
+  booked: Bookings,
+): void {
   const spare: Unit[] = [];
   for (const u of world.units.values()) {
     if (isDead(u) || u.profession !== Profession.builder) continue;
@@ -172,7 +176,12 @@ function placeBuilders(world: World, sites: readonly Building[]): void {
   const since = getSlice(world, spareSlice);
   const waiting = sites
     .filter(
-      b => !b.paused && b.workerId === NO_ID && b.status !== Status.unreachable,
+      b =>
+        !b.paused &&
+        b.workerId === NO_ID &&
+        b.status !== Status.unreachable &&
+        // Somebody is on the way there with a hammer already.
+        !booked.enlisting.has(b.id),
     )
     // Ready sites first, "this one first" before the rest, oldest first.
     .sort(
@@ -331,7 +340,10 @@ function tickSite(world: World, b: Building, booked: Bookings): void {
   }
   const door = doorIdx(world, b);
   if (tileOf(world, builder) !== door) {
-    if (!isWalking(builder)) walkRoute(world, builder, door);
+    if (!isWalking(builder) && !walkRoute(world, builder, door)) {
+      // Cut off from it: free the post for somebody who can get there.
+      releaseBuilder(world, b);
+    }
     return say(Status.ok);
   }
   if (isWalking(builder)) return say(Status.ok);
@@ -366,6 +378,7 @@ function tickConstruction(world: World): void {
   placeBuilders(
     world,
     sites.filter(b => b.state === State.site),
+    booked,
   );
 }
 

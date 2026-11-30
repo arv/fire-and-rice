@@ -25,6 +25,7 @@ import {
 } from '../defs/logistics.ts';
 import {professionDef} from '../defs/professions.ts';
 import * as State from '../ids/buildingStateEnum.ts';
+import * as Status from '../ids/buildingStatusEnum.ts';
 import * as Consumer from '../ids/consumerIdEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
@@ -78,13 +79,19 @@ const RANK_BUILDER = -20;
 const RANK_STEP = 10;
 const RANK_CLEAR = 10_000;
 
+/** A number of moves still allowed. Several wants may share one. */
+interface Limit {
+  n: number;
+}
+
 /** Somewhere a number of one good is wanted. */
 interface Want {
   to: Building;
   good: GoodId;
-  n: number;
   cls: number;
   rank: number;
+  /** A move for this want counts against each, and needs room in all. */
+  limits: Limit[];
 }
 
 /** Somewhere a number of one good can be had. */
@@ -93,16 +100,24 @@ interface Source {
   n: number;
 }
 
-/** One move that could be made. `want` is absent for an enlistment. */
+/** One move that could be made. */
 interface Move {
   cls: number;
   rank: number;
   cost: number;
   to: Building;
   good: GoodId | typeof NO_GOOD;
-  want: {n: number};
+  limits: readonly Limit[];
   source: Source | undefined;
   enlist: boolean;
+}
+
+function room(limits: readonly Limit[]): boolean {
+  return limits.every(l => l.n > 0);
+}
+
+function take(limits: readonly Limit[]): void {
+  for (const l of limits) l.n--;
 }
 
 function byOrder(a: Move, b: Move): number {
@@ -136,28 +151,29 @@ function rankFor(world: World, b: Building, good: GoodId): number {
   return b.state === State.site && b.priority ? rank - RANK_STEP / 2 : rank;
 }
 
-/** What one building asks for, split by how badly. */
+/**
+ * What one building asks for, split by how badly. A good short of one cycle's
+ * worth is asked for twice over: urgently for the shortfall, and again as
+ * topping up for the whole room there is, the first counting against both.
+ */
 function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
   const out: Want[] = [];
-  const ask = (good: GoodId, n: number, cls: number): void => {
-    if (n > 0) {
-      out.push({to: b, good, n, cls, rank: rankFor(world, b, good)});
+  const ask = (good: GoodId, cls: number, ...limits: Limit[]): void => {
+    if (room(limits)) {
+      out.push({to: b, good, cls, rank: rankFor(world, b, good), limits});
     }
   };
   if (b.state === State.site) {
     if (!reachableFromStore(world, b)) return out;
-    let empty = totalGoods(b.inputs) === 0;
-    for (const [good] of goodEntries(b.needs)) {
-      if (inbound(booked, b.id, good) > 0) empty = false;
-    }
+    const empty =
+      totalGoods(b.inputs) === 0 &&
+      goodEntries(b.needs).every(([good]) => inbound(booked, b.id, good) === 0);
+    // One load, of whatever can be had, gets an empty site going.
+    const first = {n: empty ? 1 : 0};
     for (const [good, n] of goodEntries(b.needs)) {
-      let left = n - inbound(booked, b.id, good);
-      if (empty && left > 0) {
-        ask(good, 1, URGENT);
-        left--;
-        empty = false;
-      }
-      ask(good, left, TOP_UP);
+      const left = {n: n - inbound(booked, b.id, good)};
+      ask(good, URGENT, left, first);
+      ask(good, TOP_UP, left);
     }
     return out;
   }
@@ -166,8 +182,9 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
   const cap = buildingDef(b.type).inputCap;
   for (const [good, perCycle] of goodEntries(recipe.inputs)) {
     const have = (b.inputs[good] ?? 0) + inbound(booked, b.id, good);
-    ask(good, perCycle - have, URGENT);
-    ask(good, cap - Math.max(have, perCycle), TOP_UP);
+    const left = {n: cap - have};
+    ask(good, URGENT, left, {n: perCycle - have});
+    ask(good, TOP_UP, left);
   }
   return out;
 }
@@ -294,7 +311,7 @@ function placeCarried(
   let best: Want | undefined;
   let bestCost = UNREACHABLE;
   for (const want of wants) {
-    if (want.good !== good || want.n <= 0) continue;
+    if (want.good !== good || !room(want.limits)) continue;
     const cost = travelCost(world, here, doorIdx(world, want.to));
     if (cost === UNREACHABLE) continue;
     if (
@@ -310,7 +327,9 @@ function placeCarried(
   const to = best?.to ?? nearestStore(world, stores, here, good);
   if (!to) return;
   const next = {...job(HAUL, good, undefined, to), count: unit.carryCount};
-  if (start(world, unit, next, to, undefined, booked) && best) best.n--;
+  if (start(world, unit, next, to, undefined, booked) && best) {
+    take(best.limits);
+  }
 }
 
 /** Hand out work to one seat's free carriers. */
@@ -378,7 +397,7 @@ export function matchSeat(world: World, owner: Owner): void {
         cost,
         to: want.to,
         good: want.good,
-        want,
+        limits: want.limits,
         source,
         enlist: false,
       });
@@ -394,13 +413,13 @@ export function matchSeat(world: World, owner: Owner): void {
     // A builder already holding a hammer takes it (construction.ts).
     if (builder && (spareBuilder || !reachableFromStore(world, b))) continue;
     const {tool} = professionDef(trade);
-    const post = {n: 1};
+    const post = [{n: 1}];
     const base = {
       cls: URGENT,
       rank: builder ? builderRank(b) : RANK_WORKER,
       to: b,
       good: tool,
-      want: post,
+      limits: post,
       enlist: true,
     };
     if (tool === NO_GOOD) {
@@ -418,7 +437,9 @@ export function matchSeat(world: World, owner: Owner): void {
   const since = getSlice(world, stackSinceSlice);
   for (const b of owned) {
     if (isStore(b) || totalGoods(b.outputs) === 0) continue;
-    const full = totalGoods(b.outputs) >= buildingDef(b.type).outputCap;
+    // A producer standing idle for want of room gets it cleared sooner: it
+    // may be full before the cap, when a cycle makes more than one good.
+    const full = b.status === Status.outputFull;
     for (const [good] of goodEntries(b.outputs)) {
       const source = sources.get(good)?.find(s => s.at === b);
       if (!source) continue;
@@ -431,7 +452,7 @@ export function matchSeat(world: World, owner: Owner): void {
         cost: walk(b, store),
         to: store,
         good,
-        want: {n: source.n},
+        limits: [{n: source.n}],
         source,
         enlist: false,
       });
@@ -444,7 +465,7 @@ export function matchSeat(world: World, owner: Owner): void {
   let carriers = carriersOf(world, owner) - enlistingOf(world, owner);
   for (const move of moves) {
     if (free.length === 0) return;
-    while (free.length > 0 && move.want.n > 0) {
+    while (free.length > 0 && room(move.limits)) {
       if (move.source && move.source.n <= 0) break;
       // Taking up a trade must leave somebody to haul.
       if (move.enlist && carriers <= MIN_CARRIERS) break;
@@ -458,7 +479,7 @@ export function matchSeat(world: World, owner: Owner): void {
         move.to,
       );
       if (!start(world, unit, next, move.to, move.source?.at, booked)) break;
-      move.want.n--;
+      take(move.limits);
       if (move.source) move.source.n--;
       if (move.enlist) carriers--;
     }

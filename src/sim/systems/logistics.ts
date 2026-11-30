@@ -15,13 +15,14 @@ import {
   MATCH_INTERVAL,
 } from '../defs/logistics.ts';
 import {professionDef} from '../defs/professions.ts';
+import {STEP_COST_ORTHOGONAL} from '../defs/roads.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import {findPath} from '../path.ts';
-import {routeTo} from '../routing.ts';
+import {routeTo, travelCost} from '../routing.ts';
 import {dict, int} from '../schema.ts';
 import {
   findBuilding,
@@ -174,39 +175,45 @@ function handOver(world: World, {unit, job}: Caller, b: Building): void {
   if (!walkRoute(world, unit, doorIdx(world, to))) jobs.delete(unit.id);
 }
 
-/** Where an idle carrier stands by a store: its own spot, which does not
- * change when others come and go. */
-function gatherSpot(world: World, unit: Unit, store: Building): number {
+/** The longest walk from a gathering spot to its store's door. */
+const GATHER_WALK = GATHER_RADIUS * 2 * STEP_COST_ORTHOGONAL;
+
+/**
+ * Where idle carriers may stand by a store: tiles near its door, off the
+ * doorstep and the queue's first places, and only those a short walk away.
+ * (A tile across water is near and cannot be walked to, and a search for it
+ * would cover the map to find that out, again every second.)
+ */
+function gatherSpots(world: World, store: Building): number[] {
   const door = doorIdx(world, store);
   const {size} = world.map;
-  const near = walkableTilesNear(
+  return walkableTilesNear(
     world.map,
     door % size,
     (door / size) | 0,
     (2 * GATHER_RADIUS + 1) ** 2,
     GATHER_RADIUS,
-  );
-  // Keep the doorstep and the queue's first tiles clear.
-  const spots = near.slice(10);
-  if (spots.length === 0) return door;
-  return spots[(Math.imul(unit.id, 0x9e3779b1) >>> 0) % spots.length]!;
+  )
+    .slice(10)
+    .filter(spot => travelCost(world, spot, door) <= GATHER_WALK);
 }
 
 /** Walk along the way to a store's door until near it, then to a spot. */
-function walkToGather(world: World, unit: Unit, store: Building): void {
-  const door = doorIdx(world, store);
-  const route = routeTo(world, tileOf(world, unit), door);
+function walkToGather(
+  world: World,
+  unit: Unit,
+  door: number,
+  spot: number,
+): void {
+  const here = tileOf(world, unit);
+  const route = routeTo(world, here, door);
   if (route === null) return;
-  const {size} = world.map;
   const near = (i: number): boolean =>
-    Math.max(
-      Math.abs((i % size) - (door % size)),
-      Math.abs(((i / size) | 0) - ((door / size) | 0)),
-    ) <= GATHER_RADIUS;
-  const cut = route.findIndex(near);
-  const way = cut < 0 ? [] : route.slice(0, cut + 1);
-  const from = way.at(-1) ?? tileOf(world, unit);
-  const spot = gatherSpot(world, unit, store);
+    travelCost(world, i, door) <= GATHER_WALK;
+  const cut = near(here) ? -1 : route.findIndex(near);
+  const way = route.slice(0, cut + 1);
+  const from = way.at(-1) ?? here;
+  const {size} = world.map;
   const last = findPath(
     world.map,
     from % size,
@@ -220,12 +227,14 @@ function walkToGather(world: World, unit: Unit, store: Building): void {
 }
 
 /** Send those who have stood idle a while to gather by a store, where the
- * spare hands can be seen. */
+ * spare hands can be seen. Each has a spot of its own there, which does not
+ * change as others come and go. */
 function gatherIdle(world: World): void {
   if (world.tick % TICKS_PER_SECOND !== 0) return;
   const since = getSlice(world, idleSinceSlice);
   const seen = new Set<number>();
   const stores = world.players.map(p => storesOf(world, p.id));
+  const spotsOf = new Map<number, number[]>();
   for (const unit of world.units.values()) {
     if (!isFree(world, unit) || unit.carryGood !== NO_GOOD) continue;
     seen.add(unit.id);
@@ -238,9 +247,12 @@ function gatherIdle(world: World): void {
     const here = tileOf(world, unit);
     const store = nearestStore(world, stores[unit.owner] ?? [], here, 0);
     if (!store) continue;
-    if (here !== gatherSpot(world, unit, store)) {
-      walkToGather(world, unit, store);
-    }
+    let spots = spotsOf.get(store.id);
+    if (!spots) spotsOf.set(store.id, (spots = gatherSpots(world, store)));
+    if (spots.length === 0) continue;
+    const hashed = Math.imul(unit.id, 0x9e3779b1) >>> 0;
+    const spot = spots[hashed % spots.length]!;
+    if (here !== spot) walkToGather(world, unit, doorIdx(world, store), spot);
   }
   for (const id of since.keys()) if (!seen.has(id)) since.delete(id);
 }

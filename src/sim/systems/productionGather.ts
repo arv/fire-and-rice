@@ -23,6 +23,7 @@ import {produce} from './logisticsLedger.ts';
 import {doorIdx} from './logisticsPlaces.ts';
 import {isWalking, stopWalking, tileOf, walkRoute} from './movement.ts';
 import {takeLoad} from './nature.ts';
+import {leaveTrade} from './staffing.ts';
 import {defineSlice, getSlice} from './system.ts';
 
 const GOING = 0;
@@ -188,7 +189,9 @@ export function gather(
   if (!trip) {
     // Home first, if something took it elsewhere.
     if (tileOf(world, worker) !== home) {
-      if (!isWalking(worker)) walkRoute(world, worker, home);
+      if (!isWalking(worker) && !walkRoute(world, worker, home)) {
+        leaveTrade(world, worker);
+      }
       return 'idle';
     }
     return setOut(world, b, worker, recipe, cap, recipeIndex);
@@ -241,7 +244,12 @@ export function gather(
 
   if (isWalking(worker)) return 'working';
   if (tileOf(world, worker) !== home) {
-    walkRoute(world, worker, home);
+    if (!walkRoute(world, worker, home)) {
+      // Cut off for good: it gives up the post, and what it carries is lost.
+      giveUp(world, b, worker);
+      leaveTrade(world, worker);
+      return 'idle';
+    }
     return 'working';
   }
   if (worker.carryGood !== NO_GOOD) {
