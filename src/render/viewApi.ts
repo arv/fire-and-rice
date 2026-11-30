@@ -74,6 +74,20 @@ export interface Ghost {
   ok: boolean;
 }
 
+/**
+ * The seat's fog as the view draws it: one byte a tile, 1 for yes. The
+ * grids are the view's own and change in place. The minimap draws by them
+ * and a solo save keeps `explored`, so that vision is worked out once.
+ */
+export interface ViewFog {
+  /** In sight now. */
+  readonly visible: Uint8Array;
+  /** Ever seen, which includes what is in sight now. */
+  readonly explored: Uint8Array;
+  /** Rises each time the grids are worked out again. */
+  readonly revision: number;
+}
+
 export interface MatchView {
   /** The world changed: the shell has applied a frame to its mirror (and
    * passes it, for its events), or the editor has painted. */
@@ -91,8 +105,11 @@ export interface MatchView {
   setDebugOverlay(overlay: DebugOverlay | null): void;
   /** Centre the camera on a tile. */
   focusOn(x: number, y: number): void;
-  /** The ground under the view's four corners, in tiles, for the minimap. */
+  /** The ground under the view's four corners, in tiles, for the minimap:
+   * top left, top right, bottom right, bottom left. */
   viewCorners(): {x: number; y: number}[];
+  /** Null while the view draws no fog: everything it was told shows. */
+  fog(): ViewFog | null;
   resize(): void;
   dispose(): void;
 }
