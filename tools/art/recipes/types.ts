@@ -161,8 +161,8 @@ export interface FieldPart {
     tufts: number;
     rows: readonly PlantRows[];
     /** Clipped hedges along lines of points, as tea is grown: their width
-     * and height in metres, and colours low down, on top, and of the new
-     * leaves on top. */
+     * and height in metres, the body's colour, the leaves' and the new
+     * leaves' on top, and how many leaves to each 12 cm of hedge. */
     hedges?: {
       lines: readonly (readonly (readonly [number, number])[])[];
       width: number;
@@ -170,6 +170,7 @@ export interface FieldPart {
       dark: number;
       light: number;
       flush: number;
+      leaves: number;
     };
   };
 }

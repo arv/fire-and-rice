@@ -510,72 +510,118 @@ function along(
 
 /** Across a hedge, from its foot on one side over its top to the other: how
  * far out, and how high, as shares of its half width and height. Clipped
- * flat-ish on top, rounded at the shoulders, steep at the sides. */
+ * nearly flat on top, the shoulders rounded, the sides steep. */
 const PROFILE: readonly (readonly [number, number])[] = [
-  [-1.02, -0.12],
-  ...Array.from({length: 11}, (_, k) => {
-    const a = -Math.PI / 2 + (k * Math.PI) / 10;
+  [-0.97, -0.12],
+  ...Array.from({length: 13}, (_, k) => {
+    const a = -Math.PI / 2 + (k * Math.PI) / 12;
     const sin = Math.sin(a);
     return [
-      Math.sign(sin) * Math.abs(sin) ** 0.75,
-      Math.abs(Math.cos(a)) ** 0.4,
+      Math.sign(sin) * Math.abs(sin) ** 1.2,
+      Math.abs(Math.cos(a)) ** 0.25,
     ] as const;
   }),
-  [1.02, -0.12],
+  [0.97, -0.12],
 ];
 
-/** Tea hedges along their rows: long, round-shouldered, clipped, ends
- * rounded off, leafy in their shading. */
-function hedges(sheet: Sheet, h: Hedges, seed: number): void {
+/** A point on the profile, `t` from 0 at one foot to 1 at the other. */
+function onProfile(t: number): readonly [number, number] {
+  const f = t * (PROFILE.length - 1);
+  const i = Math.min(PROFILE.length - 2, Math.floor(f));
+  const k = f - i;
+  const [ax, ay] = PROFILE[i]!;
+  const [bx, by] = PROFILE[i + 1]!;
+  return [ax + (bx - ax) * k, ay + (by - ay) * k];
+}
+
+/**
+ * Tea hedges along their rows, as they are clipped: a dark body, nearly flat
+ * on top, cut square at the ends, and over it leaves, small and many, lying
+ * out over the top and hanging off the sides, the new ones bright.
+ */
+function hedges(
+  body: Sheet,
+  leaves: Sheet,
+  h: Hedges,
+  seed: number,
+  rng: () => number,
+): void {
   const dark = new THREE.Color(h.dark);
   const light = new THREE.Color(h.light);
   const flush = new THREE.Color(h.flush);
+  const deep = shade(dark, -0.35);
   h.lines.forEach((line, r) => {
     const stations = along(line, 0.12);
     const total = stations[stations.length - 1]!.s;
     let prev: number[] | null = null;
-    for (const {x, z, dx, dz, s} of stations) {
-      // Rounded off over the last half metre at either end.
-      const end = Math.min(1, Math.min(s, total - s) / 0.5);
-      const round = Math.sqrt(1 - (1 - end) ** 2);
-      const lump = 1 + (noise(s * 1.6, r * 7, seed) - 0.5) * 0.1;
-      const half = (h.width / 2) * (0.3 + 0.7 * round) * lump;
-      const high = h.height * (0.45 + 0.55 * round) * lump;
+    stations.forEach(({x, z, dx, dz, s}, n) => {
+      // Cut square at the ends, the corners a little worn.
+      const end = Math.min(1, Math.min(s, total - s) / 0.15);
+      const cut = 0.85 + 0.15 * Math.sqrt(1 - (1 - end) ** 2);
+      const lump = 1 + (noise(s * 1.3, r * 7, seed) - 0.5) * 0.08;
+      const half = (h.width / 2) * cut * lump;
+      const high = h.height * cut * lump;
       const ring: number[] = [];
       for (const [across, up] of PROFILE) {
-        let px = x - dz * half * across;
-        let pz = z + dx * half * across;
-        let py = Math.max(-0.12, high * up);
-        // Clipped, but leafy: the surface knobbly by a few centimetres.
-        const knob =
-          (noise(px * 5, pz * 5 + py * 5, seed + r) - 0.5) *
-          0.07 *
-          (up > 0 ? 1 : 0);
-        px -= dz * knob * across;
-        pz += dx * knob * across;
-        py += knob * up;
-        // Darker low down and inside, the new leaves fresh on top, every
-        // leaf catching the light a little differently.
-        const leafy = noise(px * 7, pz * 7 + py * 7, seed + r) - 0.5;
-        const c = dark.clone().lerp(light, smoothstep(0.2, 0.95, up));
-        c.lerp(
-          flush,
-          smoothstep(0.8, 1, up) *
-            smoothstep(0.3, 0.8, noise(px * 4, pz * 4, seed + 5)) *
-            0.7,
+        const c = deep.clone().lerp(dark, smoothstep(-0.1, 0.9, up));
+        ring.push(
+          body.vertex(
+            x - dz * half * across,
+            Math.max(-0.12, high * up),
+            z + dx * half * across,
+            c,
+          ),
         );
-        c.multiplyScalar(
-          0.6 + 0.4 * smoothstep(-0.1, 0.5, up) + leafy * 0.25 + knob * 2,
-        );
-        ring.push(sheet.vertex(px, py, pz, c));
       }
       if (prev) {
         for (let k = 0; k < ring.length - 1; k++) {
-          sheet.quad(prev[k]!, prev[k + 1]!, ring[k + 1]!, ring[k]!);
+          body.quad(prev[k]!, prev[k + 1]!, ring[k + 1]!, ring[k]!);
+        }
+      }
+      // The cut ends, closed.
+      if (n === 0 || n === stations.length - 1) {
+        const middle = body.vertex(x, high * 0.4, z, deep);
+        for (let k = 0; k < ring.length - 1; k++) {
+          if (n === 0) body.triangle(middle, ring[k]!, ring[k + 1]!);
+          else body.triangle(middle, ring[k + 1]!, ring[k]!);
         }
       }
       prev = ring;
-    }
+      // The leaves over this stretch.
+      for (let k = 0; k < h.leaves; k++) {
+        const t = 0.04 + rng() * 0.92;
+        const [across, up] = onProfile(t);
+        const side = Math.sign(across);
+        const top = up > 0.8;
+        const at = [
+          x - dz * half * across * 0.97 + dx * (rng() - 0.5) * 0.12,
+          Math.max(0.02, high * up + (rng() - 0.3) * 0.03),
+          z + dx * half * across * 0.97 + dz * (rng() - 0.5) * 0.12,
+        ] as const;
+        // Out over the top any way; off a side, outwards.
+        const turn = top
+          ? rng() * Math.PI * 2
+          : Math.atan2(dx * side, -dz * side) + (rng() - 0.5) * 1.4;
+        // Clipped: lying flat over the top, close down the sides.
+        const lean = top ? 70 + rng() * 20 : 120 + rng() * 30;
+        const bright = top
+          ? smoothstep(0.35, 0.8, noise(at[0] * 3, at[2] * 3, seed + 5))
+          : 0;
+        const tone = (rng() - 0.5) * 0.3 + (up - 0.5) * 0.25;
+        const base = light.clone().lerp(flush, bright * (0.5 + rng() * 0.5));
+        leaf(
+          leaves,
+          at,
+          turn,
+          lean * RADIANS,
+          (15 + rng() * 25) * RADIANS,
+          top ? 0.11 + rng() * 0.06 : 0.08 + rng() * 0.04,
+          0.07,
+          shade(base, tone - 0.25),
+          shade(base, tone + 0.1),
+        );
+      }
+    });
   });
 }
 
@@ -605,7 +651,7 @@ export function buildField({field}: {field: Field}): THREE.Object3D {
   group.add(earthMesh);
   if (field.hedges) {
     const bushes = new Sheet();
-    hedges(bushes, field.hedges, field.seed);
+    hedges(bushes, leaves, field.hedges, field.seed, rng);
     const geometry = bushes.geometry();
     geometry.computeVertexNormals();
     const mesh = new THREE.Mesh(geometry, groundMaterial);
