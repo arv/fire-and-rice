@@ -10,15 +10,16 @@
  * state would give. A field is a pure function of the walking costs, so
  * dropping or keeping one changes speed, never behaviour.
  *
- * Roads count in the cost, trails do not: a trail speeds a walker up
- * (path.ts) but moves nobody's route, so trails wear in along the routes
- * already walked, and the grass changing under foot throws no field away.
+ * Trails and roads both count, and a trail counts for more than it speeds a
+ * walker up (TRAIL_ROUTE_PULL), so that routes between neighbouring places
+ * join one track instead of wearing their own beside it.
  */
 import {tileCount} from '../shared/grid.ts';
 import {
   PATH_SPEED,
   STEP_COST_DIAGONAL,
   STEP_COST_ORTHOGONAL,
+  TRAIL_ROUTE_PULL,
 } from './defs/roads.ts';
 import {TICKS_PER_SECOND} from './defs/time.ts';
 import {WALK_SPEED} from './defs/units.ts';
@@ -59,7 +60,7 @@ export function costsOf(map: GameMap): {ortho: Uint8Array; diag: Uint8Array} {
     if (map.blocked[i]) continue;
     let speed = tileSpeed(map, i);
     if (map.pathLevel[i] === PathLevel.trail) {
-      speed /= PATH_SPEED[PathLevel.trail]!;
+      speed *= TRAIL_ROUTE_PULL / PATH_SPEED[PathLevel.trail]!;
     }
     ortho[i] = Math.min(
       255,
@@ -77,8 +78,8 @@ export function costsOf(map: GameMap): {ortho: Uint8Array; diag: Uint8Array} {
 const MOST_TO_REPAIR = 24;
 
 /** The cache, brought up to date with the map: a change that moves no walking
- * cost (a repainted node, a worn trail) keeps every field as it is, and a
- * few tiles that did change are repaired into the fields held. */
+ * cost (a repainted node) keeps every field as it is, and a few tiles that
+ * did change (a trail worn in) are repaired into the fields held. */
 function routing(world: World): Routing {
   const cache = derived<Routing>(world, 'routing', () => ({
     revision: world.mapRevision,

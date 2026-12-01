@@ -108,8 +108,8 @@ describe('travel-time fields', () => {
       else if (roll < 0.72) map.terrain[i] = Terrain.forest;
       else if (roll < 0.8) map.terrain[i] = Terrain.hillside;
       else {
-        map.pathLevel[i] =
-          map.pathLevel[i] === PathLevel.road ? PathLevel.none : PathLevel.road;
+        // None, trail, road and round again, so trails come and go too.
+        map.pathLevel[i] = (map.pathLevel[i]! + 1) % 3;
       }
       tileChanged(world, i);
     };
