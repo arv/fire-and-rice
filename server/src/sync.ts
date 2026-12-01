@@ -191,9 +191,10 @@ export function recomputeVision(room: Room): void {
   }
 }
 
-/** Every seat's block, but only our own carries stores and head counts:
- * rival economies are what scouting is meant to cost. Policies and prestige
- * are public (hand-off sections 8 and 11). */
+/** Every seat's block, but only our own carries stores, head counts and
+ * offers of submission: rival economies are what scouting is meant to cost.
+ * Policies and prestige are public (hand-off sections 8 and 11), and so is
+ * who is whose vassal. */
 function redactPlayers(players: PlayerSnap[], seatId: number): PlayerSnap[] {
   return players.map(p =>
     p.id === seatId
@@ -205,6 +206,7 @@ function redactPlayers(players: PlayerSnap[], seatId: number): PlayerSnap[] {
           population: 0,
           populationCap: 0,
           smithy: [],
+          offers: [],
         },
   );
 }

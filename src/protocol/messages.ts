@@ -122,6 +122,11 @@ export interface PlayerSnap {
   populationCap: number;
   /** What the smithies keep in store ([] for a rival). */
   smithy: SmithyTarget[];
+  /** The seat this one is a vassal of, or -1. Public. */
+  lord: Owner;
+  /** The computer seats offering this one their submission ([] for a
+   * rival: an offer tells how weak its maker is). */
+  offers: Owner[];
 }
 
 /** What changed in the buildings a seat knows (buildingFeed.ts). */

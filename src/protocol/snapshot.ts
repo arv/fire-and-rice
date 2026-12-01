@@ -220,6 +220,8 @@ export function snapPlayers(world: World): PlayerSnap[] {
       population: populationOf(world, p.id),
       populationCap: populationCapOf(world, p.id),
       smithy: p.smithy.map(t => ({...t})),
+      lord: p.lord,
+      offers: [...p.offers],
     };
   });
 }
