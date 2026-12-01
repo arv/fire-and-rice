@@ -396,7 +396,8 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Look toward Battle Realms and Synty's promo shots (Erik) | Merged: golden low sun, cool shade, haze, colour grade, a lighter patchy meadow; buildings sit in packed earth (no headquarters slab); mines follow slopes on a skirt; rock, sulfur, iron sand and fishing spots restyled. Synty trees tried and reverted (Erik: painted only). Frame cost not measured |
 | Doodads from the old game (Erik) | Merged: meadow scatter, pond plants, bank stones, butterflies at true size (Erik: "Real size") |
 | Footprints from the old game (Erik) | Merged: prints on grass that fade; none on paved roads |
-| Rice paddy, second try (Erik, on Fable) | Done on `arv/sengoku-rice-paddy-7db175`; reconciling its ground fitting with the look branch's before merging |
+| Rice paddy, second try (Erik, on Fable) | Merged: cut into the ground and bending with the terrain, grassy banks, seasonal rice, sky-reflecting water, visible upgrades; one ground-fitting path shared with the look branch. The farmer still works from the door |
+| Lessons from the old game's fixes (Erik) | Running: read-only review of `main`'s history |
 | Harbour and fishery jetty into the water (Erik) | Done on `arv/brave-herschel-8bebb9` (fishery `1d8671f2`, harbour `3b51b44d`); not merged |
 
 ### Later
