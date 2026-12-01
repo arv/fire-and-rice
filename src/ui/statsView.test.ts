@@ -4,7 +4,7 @@ import {YEAR_TICKS} from '../sim/defs/seasons';
 import {minutes} from '../sim/defs/time';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import {
-  clock,
+  finalFigures,
   goodsSeen,
   niceMax,
   prestigeSeries,
@@ -55,10 +55,15 @@ describe("the statistics window's figures", () => {
     expect(prestigeSeries(samples, 1).map(p => p.value)).toEqual([0, 2, 4]);
   });
 
-  it('scales and labels its axes', () => {
+  it("gives the end screen a seat's last figures, if known", () => {
+    expect(finalFigures(match(4, 2), 0)).toEqual({army: 2, riceYear: 6});
+    expect(finalFigures(match(4, 2), 1)).toBeNull();
+    expect(finalFigures([], 0)).toBeNull();
+  });
+
+  it('scales its axes', () => {
     expect(niceMax([])).toBe(4);
     expect(niceMax([37])).toBe(40);
     expect(niceMax([101])).toBe(200);
-    expect(clock(minutes(12.5))).toBe('12:30');
   });
 });

@@ -16,6 +16,7 @@ function sample(tick: number): HistorySample {
 
 const history = (every: number, ...ticks: number[]): History => ({
   every,
+  closed: false,
   samples: ticks.map(sample),
 });
 

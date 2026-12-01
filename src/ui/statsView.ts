@@ -117,18 +117,23 @@ export function prestigeSeries(
   });
 }
 
+/** Where a seat stood in the last sample, if the screen may know it: the
+ * end screen's two figures. */
+export function finalFigures(
+  samples: readonly StatsSample[],
+  seat: Owner,
+): {army: number; riceYear: number} | null {
+  const army = armySeries(samples, seat).at(-1);
+  const rice = riceYearSeries(samples, seat).at(-1);
+  return army && rice ? {army: army.value, riceYear: rice.value} : null;
+}
+
 /** A round number at or above the largest value, never under 4. */
 export function niceMax(values: readonly number[]): number {
   const top = Math.max(4, ...values);
   const unit = 10 ** Math.floor(Math.log10(top));
   const step = [1, 2, 4, 5, 8, 10].find(s => s * unit >= top)!;
   return step * unit;
-}
-
-/** A tick as minutes into the match, "12:30". */
-export function clock(tick: number): string {
-  const seconds = Math.floor(tick / (MINUTE / 60));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
 /** One figure, with a decimal only where it says something. */

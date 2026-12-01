@@ -11,8 +11,18 @@
 import {addGoods, goodEntries, type GoodAmounts} from '../defs/goods.ts';
 import {HISTORY_EVERY_TICKS, MAX_HISTORY_SAMPLES} from '../defs/history.ts';
 import {unitDef} from '../defs/units.ts';
+import * as Match from '../ids/matchStateEnum.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
-import {counts, dict, int, list, num, record, type Infer} from '../schema.ts';
+import {
+  bool,
+  counts,
+  dict,
+  int,
+  list,
+  num,
+  record,
+  type Infer,
+} from '../schema.ts';
 import {strengthOf} from '../strength.ts';
 import {isDead, type World} from '../world.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
@@ -42,12 +52,15 @@ const HISTORY = record({
   /** Ticks between the samples kept: it doubles when the list is full. */
   every: int(1),
   samples: list(SAMPLE),
+  /** The match was decided and the last sample taken. */
+  closed: bool(),
 });
 export type History = Infer<typeof HISTORY>;
 
 export const historySlice = defineSlice('history', HISTORY, (): History => ({
   every: HISTORY_EVERY_TICKS,
   samples: [],
+  closed: false,
 }));
 
 export const flowSlice = defineSlice(
@@ -111,7 +124,16 @@ function sample(world: World): HistorySample {
 
 function tickHistory(world: World): void {
   const history = getSlice(world, historySlice);
-  if (world.tick % history.every !== 0) return;
+  if (history.closed) return;
+  const due = world.tick % history.every === 0;
+  // The decision is sampled as it falls, for the end screen: the world
+  // stops ticking there.
+  if (world.outcome.state === Match.over) {
+    history.closed = true;
+    history.samples.push(sample(world));
+    return;
+  }
+  if (!due) return;
   history.samples.push(sample(world));
   if (history.samples.length <= MAX_HISTORY_SAMPLES) return;
   history.every *= 2;

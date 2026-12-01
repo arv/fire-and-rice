@@ -10,6 +10,7 @@ import {tickWorld} from '../tick.ts';
 import type {World} from '../world.ts';
 import {historyOf} from './history.ts';
 import {consume, produce, recover} from './logisticsLedger.ts';
+import {decide} from './victory.ts';
 
 function newWorld(): World {
   return createWorld({
@@ -67,6 +68,17 @@ describe('the match history', () => {
       MAX_HISTORY_SAMPLES / 2 + 1,
     );
     expect(history.samples.every(s => s.tick % history.every === 0)).toBe(true);
+  });
+
+  it('takes a last sample as the match is decided, and no more', () => {
+    const world = newWorld();
+    run(world, 100);
+    const before = historyOf(world).samples.length;
+    decide(world, 0);
+    run(world, HISTORY_EVERY_TICKS * 2);
+    const {samples} = historyOf(world);
+    expect(samples.length).toBe(before + 1);
+    expect(samples.at(-1)!.tick).toBe(100);
   });
 
   it('survives a save and a load', () => {

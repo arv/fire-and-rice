@@ -4,7 +4,8 @@
  * which the style sheet shows on hover, so no script follows the pointer.
  */
 import {For, Show, createMemo, type JSX} from 'solid-js';
-import {clock, niceMax, short, type Point} from './statsView';
+import {clock} from './endView';
+import {niceMax, short, type Point} from './statsView';
 
 export interface Series {
   name: string;
