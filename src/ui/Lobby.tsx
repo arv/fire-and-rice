@@ -205,7 +205,7 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
             </For>
           </select>
         </div>
-        <div class="field">
+        <div class="field wide">
           <Info tip={{text: VICTORY_WORDS, note: hostOnly()}}>Victory</Info>
           <select
             aria-label="Victory"

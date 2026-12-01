@@ -102,3 +102,9 @@
   border: 2px solid var(--warn);
   font-weight: bold;
 }
+
+/* A dialog's button takes focus as the dialog opens, and its tooltip with
+ * it: below the buttons, where it covers none of what is being asked. */
+.hud dialog .tip {
+  position-area: block-end;
+}
