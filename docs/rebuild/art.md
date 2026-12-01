@@ -386,11 +386,17 @@ from `tools/art`.
 Still stand-ins: goods, trees and other resource nodes, ground, water, smoke,
 health bars and badges.
 
-Trails and roads are drawn the way the `main` branch drew them, painted into the
-ground itself: `pathRibbon.ts` says what each path tile covers, `pathPaint.ts`
-keeps that as a texture of 8 texels a tile and repaints round whatever changed,
-and the ground's shader (`groundTexture.ts`) lays worn earth and
-`roadTexture.ts`'s cobbles by it.
+Trails and roads are drawn much as the `main` branch drew them, painted into
+the ground itself: `pathRibbon.ts` says what each path tile covers,
+`pathPaint.ts` keeps that as a texture of 8 texels a tile and repaints round
+whatever changed, and the ground's shader (`groundTexture.ts`) lays worn earth
+and `roadTexture.ts`'s cobbles by it. They are meant to look worn, not laid
+out: the cover fades slowly, and the shader breaks that fade up with
+`wearNoise.ts`'s noise and the grass's own blades, so edges are bitten and
+tufts grow back into a track, with thinned yellow grass beside it. A square of
+four paved tiles is not filled: the paths go round it and its middle is only
+scuffed. The texture's 8 texels are too coarse for ragged edges, so keep that
+grain in the shader.
 
 ### Looking and measuring
 
