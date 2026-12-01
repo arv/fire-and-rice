@@ -8,6 +8,7 @@ interface Snapshot {
   node: Uint8Array;
   nodeAmt: Uint8Array;
   height: Float32Array;
+  players: number;
   starts: StartSpot[];
 }
 
@@ -22,6 +23,7 @@ function capture(state: EditorMapState): Snapshot {
     node: Uint8Array.from(state.map.node),
     nodeAmt: Uint8Array.from(state.map.nodeAmt),
     height: Float32Array.from(state.map.height),
+    players: state.players,
     starts: state.starts.map(s => ({...s})),
   };
 }
@@ -56,6 +58,7 @@ function apply(
       recomputeTileBlocked(map, i);
     }
   }
+  state.players = snap.players;
   const startsChanged =
     snap.starts.length !== state.starts.length ||
     snap.starts.some(
@@ -75,12 +78,27 @@ function apply(
 export class EditorHistory {
   #undo: Snapshot[] = [];
   #redo: Snapshot[] = [];
+  /** What the last record() pushed out, for forget() to put back. */
+  #pushedOut: {oldest: Snapshot | undefined; redo: Snapshot[]} | null = null;
 
   /** Call BEFORE an action mutates the state. */
   record(state: EditorMapState): void {
     this.#undo.push(capture(state));
-    if (this.#undo.length > CAPACITY) this.#undo.shift();
+    const oldest =
+      this.#undo.length > CAPACITY ? this.#undo.shift() : undefined;
+    this.#pushedOut = {oldest, redo: this.#redo};
     this.#redo = [];
+  }
+
+  /** Take back the last record(): its action turned out to change nothing.
+   * Both timelines are as they were before it. */
+  forget(): void {
+    if (!this.#pushedOut) return;
+    const {oldest, redo} = this.#pushedOut;
+    this.#pushedOut = null;
+    this.#undo.pop();
+    if (oldest) this.#undo.unshift(oldest);
+    this.#redo = redo;
   }
 
   canUndo(): boolean {

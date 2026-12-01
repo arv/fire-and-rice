@@ -99,13 +99,13 @@ export function validateForPlay(state: EditorMapState): string[] {
   const problems: string[] = [];
   if (starts.length !== players) {
     problems.push(
-      `map is set for ${players} player(s) but has ${starts.length} start(s)`,
+      `The map is set for ${players} player(s) but has ${starts.length} start(s)`,
     );
   }
   starts.forEach((s, p) => {
     if (!startSpotLegal(map, s)) {
       problems.push(
-        `player ${p + 1}'s start needs a level, empty 3×3 with a free door inside the playable area`,
+        `Player ${p + 1}'s start needs a level, empty 3×3 with a free door inside the playable area`,
       );
     }
   });
@@ -115,7 +115,7 @@ export function validateForPlay(state: EditorMapState): string[] {
       const dy = Math.abs(starts[a]!.y - starts[b]!.y);
       if (Math.max(dx, dy) < START_W + 2) {
         problems.push(
-          `player ${a + 1} and player ${b + 1} start on top of each other`,
+          `Player ${a + 1} and player ${b + 1} start on top of each other`,
         );
       }
     }
@@ -149,7 +149,7 @@ export function validateForPlay(state: EditorMapState): string[] {
     starts.forEach((s, p) => {
       if (p > 0 && !seen[tileIdx(s.x + 1, s.y + 1, size)]) {
         problems.push(
-          `player ${p + 1}'s start is cut off from player 1. Bridge the land`,
+          `Player ${p + 1}'s start is cut off from player 1. Bridge the land`,
         );
       }
     });
