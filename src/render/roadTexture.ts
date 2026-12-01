@@ -10,9 +10,10 @@ import {STONE_ROAD} from './palette.ts';
 
 /** Tiles one repeat of the painting covers. */
 export const COBBLE_SPAN = 1.6;
-const PIXELS = 256;
-/** Courses of stone in one repeat. */
-const COURSES = 8;
+const PIXELS = 512;
+/** Courses of stone in one repeat: twice the `main` branch's, so each stone
+ * is half its size, to suit people drawn to a true scale. */
+const COURSES = 16;
 
 /** The paving stone's color, `tone` times as light. */
 function stoneTone(tone: number): RGB {
@@ -61,7 +62,7 @@ function paintCobbles(): Painting {
     }
   }
   // Grit and wear, so the stones are not glassy.
-  for (let i = 0; i < 2600; i++) {
+  for (let i = 0; i < 10400; i++) {
     const light = next() < 0.4;
     const r = 0.6 + next() * 0.7;
     art.disc(
