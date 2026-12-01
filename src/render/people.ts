@@ -7,6 +7,7 @@
  * people are stand-ins until `useArt` brings the art (art/).
  */
 import * as THREE from 'three';
+import type {BoatCargo} from '../protocol/messages.ts';
 import {
   AUX_FIELDS,
   AUX_STRIDE,
@@ -16,7 +17,7 @@ import {
   type SabReader,
 } from '../protocol/sabLayout.ts';
 import {SEAT_COLOURS} from '../shared/seatColours.ts';
-import {NO_GOOD} from '../sim/defs/goods.ts';
+import {NO_GOOD, type GoodAmounts} from '../sim/defs/goods.ts';
 import {unitDef} from '../sim/defs/units.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import * as Job from '../sim/ids/professionIdEnum.ts';
@@ -188,6 +189,7 @@ export class People {
   #bars: Instances;
   #art: PeopleLayer | null = null;
   #motion = new Map<EntityId, Motion>();
+  #cargo = new Map<EntityId, GoodAmounts>();
   #selected = new Set<EntityId>();
   #lastNow = 0;
   #tick = 0;
@@ -277,6 +279,11 @@ export class People {
     matrix.makeScale(BAR_WIDE * left, BAR_HIGH, BAR_HIGH);
     matrix.setPosition(from, y, z);
     this.#bars.add(matrix, HEALTH[left > 0.5 ? 2 : left > 0.25 ? 1 : 0]!);
+  }
+
+  /** What each loaded boat has aboard, which only the art draws. */
+  carrying(boats: readonly BoatCargo[]): void {
+    this.#cargo = new Map(boats.map(b => [b.id, b.goods]));
   }
 
   /** Draw everybody with their art from now on. */
@@ -490,6 +497,7 @@ export class People {
             ability: (latest.aux[row + flagsAt]! & FLAG_ABILITY) !== 0,
             good,
             count: latest.aux[row + countAt]!,
+            cargo: this.#cargo.get(id),
           },
           dt,
           goods,

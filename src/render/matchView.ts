@@ -290,6 +290,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       ground.refresh(tiles);
       nodes.refresh(tiles);
       let seasonal = false;
+      if (msg?.cargo) people.carrying(msg.cargo);
       if (msg) {
         seasonal = buildings.setTime(msg.tick);
         const winter = seasonAt(msg.tick) === Season.winter;

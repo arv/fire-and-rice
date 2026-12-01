@@ -26,6 +26,7 @@
 import {BuildingFeed} from '../../src/protocol/buildingFeed.ts';
 import {HotEncoder} from '../../src/protocol/hotCodec.ts';
 import type {
+  BoatCargo,
   BuildingSnap,
   MapSnapshot,
   PlayerSnap,
@@ -34,6 +35,7 @@ import type {UnitRow} from '../../src/protocol/sabLayout.ts';
 import {
   garrisons,
   snapBuilding,
+  snapCargo,
   snapMap,
   snapPlayers,
   unitRows,
@@ -102,6 +104,7 @@ export class SeatView {
   lastPlayersBody = '';
   lastMiscBody = '';
   lastWeatherBody = '';
+  lastCargoBody = '';
   /** Whether the seat, now that it sees everything (seesAll), has had the
    * ground the fog held back. */
   liftedFog = false;
@@ -356,6 +359,7 @@ export function sendInit(room: Room, seat: Seat): void {
   view.lastPlayersBody = '';
   view.lastMiscBody = '';
   view.lastWeatherBody = '';
+  view.lastCargoBody = '';
   send(
     seat,
     encodeInit(world.tick, seat.playerId, view.known, view.vision.explored, {
@@ -475,6 +479,7 @@ export function sendStruct(
   // snaps are built once for the whole room, not once per seat.
   let players: PlayerSnap[] | undefined;
   let snaps: Map<EntityId, BuildingSnap> | undefined;
+  let boats: BoatCargo[] | undefined;
   /** The same for every seat, wherever the storm is. */
   let weatherBody: string | undefined;
   for (const seat of room.seats) {
@@ -529,6 +534,20 @@ export function sendStruct(
     const miscChanged = miscBody !== view.lastMiscBody;
     weatherBody ??= JSON.stringify(weatherOf(world));
     const weatherChanged = weatherBody !== view.lastWeatherBody;
+    // A boat's load shows to whoever can see the boat, as a carrier's does.
+    boats ??= snapCargo(world);
+    const cargoBody = JSON.stringify(
+      boats.filter(({id}) => {
+        const boat = world.units.get(id);
+        return (
+          boat !== undefined &&
+          (spectator ||
+            boat.owner === seat.playerId ||
+            view.vision.canSee(boat.x, boat.y))
+        );
+      }),
+    );
+    const cargoChanged = cargoBody !== view.lastCargoBody;
     // The debug overlay only while this seat's is open (the {t:'debug'}
     // lobby message), and then it counts as news every interval.
     const debug = seat.wantsDebug
@@ -541,6 +560,7 @@ export function sendStruct(
       !playersChanged &&
       !miscChanged &&
       !weatherChanged &&
+      !cargoChanged &&
       !stats &&
       debug === undefined
     ) {
@@ -549,6 +569,7 @@ export function sendStruct(
     view.lastPlayersBody = playersBody;
     view.lastMiscBody = miscBody;
     view.lastWeatherBody = weatherBody;
+    view.lastCargoBody = cargoBody;
     let body =
       `{"mapDeltas":${JSON.stringify(mapDeltas)}` +
       `,"admin":${JSON.stringify(world.admin)}` +
@@ -558,6 +579,7 @@ export function sendStruct(
     if (buildings) body += `,"buildings":${JSON.stringify(buildings)}`;
     if (playersChanged) body += `,"players":${playersBody}`;
     if (weatherChanged) body += `,"weather":${weatherBody}`;
+    if (cargoChanged) body += `,"cargo":${cargoBody}`;
     if (stats) body += `,"stats":${JSON.stringify(stats)}`;
     if (debug) body += `,"debug":${JSON.stringify(debug)}`;
     body += '}';

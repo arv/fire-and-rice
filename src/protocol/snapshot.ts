@@ -13,10 +13,13 @@ import {MIRRORED_GRIDS} from '../sim/map.ts';
 import {awayByBuilding} from '../sim/systems/harvestLeave.ts';
 import {distributionsOf} from '../sim/systems/logisticsPriorities.ts';
 import {populationCapOf, populationOf} from '../sim/systems/population.ts';
+import {cargoSlice} from '../sim/systems/shippingState.ts';
 import {samuraiOf} from '../sim/systems/soldiers.ts';
 import {stipendOwed} from '../sim/systems/stipendArrears.ts';
+import {getSlice} from '../sim/systems/system.ts';
 import {isDead, type Building, type Unit, type World} from '../sim/world.ts';
 import type {
+  BoatCargo,
   BuildingSnap,
   MapSnapshot,
   PlayerSnap,
@@ -241,6 +244,18 @@ export function snapPlayers(world: World): PlayerSnap[] {
       offers: [...p.offers],
     };
   });
+}
+
+/** What every loaded boat has aboard. */
+export function snapCargo(world: World): BoatCargo[] {
+  const out: BoatCargo[] = [];
+  for (const [id, lines] of getSlice(world, cargoSlice)) {
+    if (lines.length === 0) continue;
+    const goods: GoodAmounts = {};
+    for (const line of lines) addGoods(goods, line.good, line.count);
+    out.push({id, goods});
+  }
+  return out;
 }
 
 /** A copy of the map's mirrored grids. */

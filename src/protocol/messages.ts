@@ -219,6 +219,13 @@ export interface MissionSnap {
   progress: {have: number; want: number}[];
 }
 
+/** What a boat has aboard, which its unit row cannot say: for drawing. */
+export interface BoatCargo {
+  /** The boat's unit id. */
+  id: EntityId;
+  goods: GoodAmounts;
+}
+
 export interface StructuralUpdate {
   type: WorkerToMainKindNs.structural;
   tick: number;
@@ -235,6 +242,8 @@ export interface StructuralUpdate {
   /** Rain and the typhoon announced or raging. The same for every seat.
    * Absent = unchanged. */
   weather?: Weather;
+  /** Every loaded boat the seat may see. Absent = unchanged. */
+  cargo?: BoatCargo[];
   /** New samples for the statistics screen. */
   stats?: StatsUpdate;
   events: GameEvent[];

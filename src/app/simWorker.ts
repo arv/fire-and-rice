@@ -12,6 +12,7 @@ import {SAB_BYTES, SabWriter} from '../protocol/sabLayout';
 import {
   snapBuildings,
   snapMap,
+  snapCargo,
   snapPlayers,
   unitRows,
 } from '../protocol/snapshot';
@@ -432,6 +433,7 @@ const statsFeed = new StatsFeed();
 let lastPlayersBody = '';
 let lastMiscBody = '';
 let lastWeatherBody = '';
+let lastCargoBody = '';
 
 /**
  * Draw up and post a structural frame, and never throw out of it.
@@ -485,6 +487,9 @@ function postStructuralOrThrow(): void {
   const playersChanged = playersBody !== lastPlayersBody;
   const miscChanged = miscBody !== lastMiscBody;
   const weatherChanged = weatherBody !== lastWeatherBody;
+  const cargo = snapCargo(world);
+  const cargoBody = JSON.stringify(cargo);
+  const cargoChanged = cargoBody !== lastCargoBody;
   if (
     mapDeltas.length === 0 &&
     events.length === 0 &&
@@ -492,6 +497,7 @@ function postStructuralOrThrow(): void {
     !playersChanged &&
     !miscChanged &&
     !weatherChanged &&
+    !cargoChanged &&
     !stats &&
     debug === undefined
   ) {
@@ -500,6 +506,7 @@ function postStructuralOrThrow(): void {
   lastPlayersBody = playersBody;
   lastMiscBody = miscBody;
   lastWeatherBody = weatherBody;
+  lastCargoBody = cargoBody;
   const msg: StructuralUpdate = {
     type: WorkerToMainKind.structural,
     tick: world.tick,
@@ -511,6 +518,7 @@ function postStructuralOrThrow(): void {
     ...(buildings ? {buildings} : {}),
     ...(playersChanged ? {players} : {}),
     ...(weatherChanged ? {weather} : {}),
+    ...(cargoChanged ? {cargo} : {}),
     ...(stats ? {stats} : {}),
     ...(debug ? {debug} : {}),
     ...(mission ? {mission} : {}),
