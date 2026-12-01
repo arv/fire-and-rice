@@ -23,12 +23,14 @@ import {footprintCentre, footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as Crop from '../ids/cropStageEnum.ts';
+import * as Good from '../ids/goodIdEnum.ts';
 import * as Season from '../ids/seasonIdEnum.ts';
 import type {CropStage, SeasonId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import * as Upgrade from '../ids/upgradeIdEnum.ts';
 import type {Building, Unit, World} from '../world.ts';
 import {produce} from './logisticsLedger.ts';
+import {reapedRice} from './submission.ts';
 
 function paddies(world: World): Building[] {
   return [...world.buildings.values()].filter(
@@ -111,7 +113,9 @@ export function farm(world: World, b: Building, farmer: Unit): boolean {
     return true;
   }
   for (const [good, n] of goodEntries(PADDY_LOAD)) {
-    addGoods(b.outputs, good, n);
+    // A vassal's lord takes its share of the rice from the field.
+    const stays = good === Good.rice ? reapedRice(world, b.owner, n) : n;
+    addGoods(b.outputs, good, stays);
     produce(world, good, n);
   }
   sow(b, Crop.ripe, b.cropLoads - 1);

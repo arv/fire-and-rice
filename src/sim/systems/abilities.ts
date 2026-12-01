@@ -46,6 +46,7 @@ import {hurtBuilding, hurtUnit, veterancy} from './damage.ts';
 import {takeInHand} from './garrisons.ts';
 import {isWalking, stopWalking, walkTo} from './movement.ts';
 import {forgetIntent, orderState, type OrderState} from './ordersState.ts';
+import {mayHarm} from './peace.ts';
 import {weatherOf} from './weather.ts';
 
 /** Take down a spear wall: its unit has been told to move. */
@@ -229,7 +230,7 @@ function enemiesNear(
 ): Unit[] {
   const out: Unit[] = [];
   for (const u of world.units.values()) {
-    if (u.owner === owner || isDead(u) || u.inside) continue;
+    if (!mayHarm(world, owner, u.owner) || isDead(u) || u.inside) continue;
     if (distance(u, x, y) <= radius) out.push(u);
   }
   return out;
@@ -273,7 +274,7 @@ export function pursueVolley(
   const {map} = world;
   const aimed = Math.floor(y) * map.size + Math.floor(x);
   const wall = findBuilding(world, map.buildingAt[aimed]!);
-  if (wall && wall.owner !== unit.owner && isAttackable(wall)) {
+  if (wall && mayHarm(world, unit.owner, wall.owner) && isAttackable(wall)) {
     if (fireShot(world, rng, unit, footprintCentre(footprintOf(wall)))) {
       hurtBuilding(world, unit, wall, damage);
     }

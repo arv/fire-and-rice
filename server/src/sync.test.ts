@@ -4,22 +4,28 @@ import {HotDecoder} from '../../src/protocol/hotCodec.ts';
 import type {
   BuildingSnap,
   BuildingsUpdate,
+  PlayerSnap,
 } from '../../src/protocol/messages.ts';
 import type {UnitRow} from '../../src/protocol/sabLayout.ts';
 import {decodeState} from '../../src/protocol/state.ts';
 import {DEFAULT_MAP_SIZE, tileIdx} from '../../src/shared/grid.ts';
+import {SEASON_TICKS} from '../../src/sim/defs/seasons.ts';
+import type {GameEvent} from '../../src/sim/events.ts';
 import * as BuildingStatus from '../../src/sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../../src/sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../../src/sim/ids/commandKindEnum.ts';
+import * as EventKind from '../../src/sim/ids/eventKindEnum.ts';
 import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
 import * as NodeId from '../../src/sim/ids/nodeIdEnum.ts';
 import * as UnitAction from '../../src/sim/ids/unitActionEnum.ts';
 import * as UnitOrder from '../../src/sim/ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../../src/sim/ids/unitTypeIdEnum.ts';
+import {reapedRice} from '../../src/sim/systems/submission.ts';
 import {getSlice} from '../../src/sim/systems/system.ts';
 import {weatherSlice, type Weather} from '../../src/sim/systems/weather.ts';
 import {
   destroyBuilding,
+  killUnit,
   placeBuilding,
   spawnUnit,
   tileChanged,
@@ -164,6 +170,124 @@ describe('an attack on a named target, as a client sends it', () => {
     );
     attack(match, seen.id);
     expect(soldier.targetId).toBe(seen.id);
+  });
+});
+
+/** An offer of submission tells how weak a rival is, so only the seat it is
+ * made to may hear of it. Who is whose vassal is everybody's business. */
+describe('an offer of submission, over the wire', () => {
+  interface Client {
+    seat: Seat;
+    frames: Uint8Array[];
+  }
+
+  /** Two people and a computer seat. The first has four times its army and
+   * a harvest to its none; the second has no harvest. */
+  function table(): {room: Room; clients: [Client, Client]} {
+    const room = createRoom('closed', {
+      ai: 1,
+      seed: 7,
+      size: DEFAULT_MAP_SIZE,
+      difficulty: 'normal',
+    });
+    const join = (): Client => {
+      const frames: Uint8Array[] = [];
+      const ws = {
+        bufferedAmount: 0,
+        send: (f: Uint8Array) => frames.push(f),
+        terminate: () => {},
+      } as unknown as WebSocket;
+      return {seat: addSeat(room, 'human', ws), frames};
+    };
+    const clients: [Client, Client] = [join(), join()];
+    startMatch(room);
+    const world = room.world!;
+    // The computer seat keeps one soldier.
+    const theirs = [...world.units.values()].filter(
+      u => u.owner === 2 && u.kind === UnitTypeId.ashigaru,
+    );
+    for (const u of theirs.slice(1)) killUnit(world, u);
+    const home = world.starts[0]!;
+    for (let i = 0; i < 4; i++) {
+      spawnUnit(world, UnitTypeId.ashigaru, 0, home.x - 2.5, home.y + i + 0.5);
+    }
+    reapedRice(world, 0, 12);
+    return {room, clients};
+  }
+
+  function tick(room: Room): void {
+    pumpRoom(room, room.matchStartMs! + (room.world!.tick + 1) * TICK_MS);
+  }
+
+  function endSeason(room: Room): void {
+    const world = room.world!;
+    world.tick = Math.ceil((world.tick + 1) / SEASON_TICKS) * SEASON_TICKS - 1;
+    tick(room);
+  }
+
+  /** Every players list and event a seat has been sent, rejoins included. */
+  function heard(client: Client): {
+    players: PlayerSnap[][];
+    events: GameEvent[];
+  } {
+    const players: PlayerSnap[][] = [];
+    const events: GameEvent[] = [];
+    for (const frame of client.frames) {
+      const s = decodeState(frame);
+      if (s?.kind !== 'struct' && s?.kind !== 'init') continue;
+      const json = s.json as {players?: PlayerSnap[]; events?: GameEvent[]};
+      if (json.players) players.push(json.players);
+      events.push(...(json.events ?? []));
+    }
+    return {players, events};
+  }
+
+  const offered = (client: Client): GameEvent[] =>
+    heard(client).events.filter(e => e.kind === EventKind.submissionOffered);
+
+  it('reaches only the seat it is made to, rejoining or not', () => {
+    const {room, clients} = table();
+    const [strong, bystander] = clients;
+    endSeason(room);
+    endSeason(room);
+    // Past the gap between structural frames.
+    for (let i = 0; i < 10; i++) tick(room);
+    for (const client of clients) sendInit(room, client.seat);
+
+    expect(offered(strong)).toHaveLength(1);
+    expect(heard(strong).players.at(-1)![0]!.offers).toEqual([2]);
+    expect(offered(bystander)).toEqual([]);
+    const told = heard(bystander).players;
+    expect(told.length).toBeGreaterThan(0);
+    for (const players of told) {
+      expect(players.map(p => p.offers)).toEqual([[], [], []]);
+      expect(players[2]!.stock).toEqual({});
+      expect(players[2]!.population).toBe(0);
+    }
+  });
+
+  it('is answered through the server, by that seat alone', () => {
+    const {room, clients} = table();
+    const [strong, bystander] = clients;
+    endSeason(room);
+    endSeason(room);
+    const accept = {
+      kind: CommandKind.answerSubmission,
+      from: 2,
+      accept: true,
+    } as const;
+    queueCommands(room, bystander.seat, bystander.seat.lastSeq + 1, [accept]);
+    tick(room);
+    expect(room.world!.players[2]!.lord).toBe(-1);
+    queueCommands(room, strong.seat, strong.seat.lastSeq + 1, [accept]);
+    for (let i = 0; i < 10; i++) tick(room);
+    expect(room.world!.players[2]!.lord).toBe(0);
+    for (const client of clients) {
+      const players = heard(client).players.at(-1)!;
+      expect(players[2]!.lord).toBe(0);
+      expect(players[2]!.stock).toEqual({});
+      expect(players[0]!.offers).toEqual([]);
+    }
   });
 });
 

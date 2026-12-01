@@ -32,7 +32,7 @@ runs once per process and every world shares the result.
 Handled today: `moveUnits`, `attackMove`, `attackTarget`, `patrol`,
 `holdPosition`, `stopUnits`, `useAbility`, `garrison`, `ungarrison`
 (orders.ts), `build`, `demolish` (construction),
-`admin`. Other commands nobody lists in a system's `commands` are accepted and
+`answerSubmission` (victory.ts), `admin`. Other commands nobody lists in a system's `commands` are accepted and
 ignored.
 
 The orders carry `queue` (Shift: wait behind the route being walked), and
@@ -48,6 +48,13 @@ as `FLAG_ABILITY` and `FLAG_COOLING`. All damage goes through
 `militarySupplies` (systems/fortifications.ts). Who is inside, and how they
 get in and out, is systems/garrisons.ts. `attackTarget` does nothing unless
 the ordering seat sees the target (systems/sight.ts).
+
+**Who may harm whom is `mayHarm()` (systems/peace.ts), not "another owner".**
+A vassal harms nobody and its lord does not harm it. Anything new that does
+harm asks it. `lord` on a player record names a vassal's lord;
+`countsAsDefeated()` (systems/submission.ts) is for whoever judges the match.
+A vassal is still `alive`, ticks and takes orders: a computer seat that is one
+may send what it likes, and the sim does the refusing.
 
 ## The grid
 
@@ -100,8 +107,8 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
 - **No fog is drawn** by the placeholder view. The server still filters what
   it sends, and `explored` reaches the view in `MatchViewInit`. A solo save
   carries the explored grid it was handed, which today is empty.
-- **A networked match cannot end yet.** Nothing handles `surrender` and
-  `victory` is a stub, so the server never hands out a replay: it waits for a
+- **A networked match cannot end yet.** Nothing handles `surrender`, and
+  `victory` knows submission only, so the server never hands out a replay: it waits for a
   decided match. There is no end screen, and the view goes on drawing its own
   fog after a decision, though the server then sends everything.
 - **Computer seats sit still** until wave 3.
