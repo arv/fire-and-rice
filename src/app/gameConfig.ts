@@ -36,6 +36,7 @@ export function configFromUrl(search: string): GameConfig {
       seed: def.seed,
       players: def.players.map(p => ({...p})),
       mission,
+      ...(def.conquestOnly ? {conquestOnly: true} : {}),
       ...(difficulty ? {difficulty} : {}),
       myPlayerId: 0,
       adminEnabled: true,

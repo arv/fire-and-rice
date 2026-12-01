@@ -7,6 +7,7 @@ import type {
   StructuralUpdate,
   WorkerToMain,
 } from '../protocol/messages';
+import {missionSnap} from '../protocol/missionSnap';
 import {SAB_BYTES, SabWriter} from '../protocol/sabLayout';
 import {
   snapBuildings,
@@ -472,10 +473,7 @@ function postStructuralOrThrow(): void {
     world.outcome.state === Match.over ||
       world.players[viewer]?.alive === false,
   );
-  const mission =
-    world.missionId >= 0
-      ? {id: world.missionId, done: [...world.objectivesDone]}
-      : undefined;
+  const mission = missionSnap(world);
   const weather = weatherOf(world);
   const weatherBody = JSON.stringify(weather);
   const miscBody = JSON.stringify([

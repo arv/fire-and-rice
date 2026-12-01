@@ -210,6 +210,15 @@ export type MainToWorker =
   | {type: MainToWorkerKindNs.chat; text: string};
 
 /** Slow state: sent every few ticks, and sooner when there is news. */
+/** A mission's checklist as it stands (defs/missions.ts holds the words). */
+export interface MissionSnap {
+  id: number;
+  /** Which objectives have been met; one that has been stays so. */
+  done: boolean[];
+  /** How far along each is now. */
+  progress: {have: number; want: number}[];
+}
+
 export interface StructuralUpdate {
   type: WorkerToMainKindNs.structural;
   tick: number;
@@ -230,8 +239,8 @@ export interface StructuralUpdate {
   stats?: StatsUpdate;
   events: GameEvent[];
   outcome: OutcomeSnap;
-  /** The campaign mission this world is, with its objectives' latches. */
-  mission?: {id: number; done: boolean[]};
+  /** The campaign mission this world is, if it is one. */
+  mission?: MissionSnap;
   /** What the debug overlay shows, while it is open. */
   debug?: DebugOverlay;
   invariantViolations: string[];
