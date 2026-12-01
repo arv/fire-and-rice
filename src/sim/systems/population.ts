@@ -71,7 +71,7 @@ function larder(b: Building): Building['stock'] {
 
 /** Rice a recruiting building could pay with now. Rice a carrier has been
  * sent to fetch is spoken for. */
-function riceToHand(booked: Bookings, b: Building): number {
+export function riceToHand(booked: Bookings, b: Building): number {
   return isStore(b)
     ? unreserved(booked, b, Good.rice)
     : (b.inputs[Good.rice] ?? 0);

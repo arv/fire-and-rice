@@ -1,10 +1,11 @@
 import {describe, expect, it} from 'vitest';
 import {tileIdx} from '../../shared/grid.ts';
 import {checkInvariants} from '../debug/invariants.ts';
-import {village, type Village} from '../debug/scenario.ts';
+import {spawnSettlers, village, type Village} from '../debug/scenario.ts';
 import {
   BASE_POPULATION_CAP,
   HEAVY_CYCLES_PER_FOOD,
+  RECRUIT_RICE_ON_HAND,
   RECRUIT_TICKS,
 } from '../defs/economy.ts';
 import {goodCount} from '../defs/goods.ts';
@@ -26,9 +27,11 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {HAUL, jobsSlice, type Job} from './logisticsJobs.ts';
 import {checkLedger, markLedger} from './logisticsLedger.ts';
 import {populationCapOf, populationOf} from './population.ts';
 import {takeUpPost} from './staffing.ts';
+import {getSlice} from './system.ts';
 
 const MINUTE = 20 * 60;
 
@@ -128,6 +131,132 @@ describe('recruiting', () => {
     // Three from each of the two.
     expect(populationOf(world, 0)).toBeGreaterThanOrEqual(11);
     expect(checkLedger(world, mark)).toEqual([]);
+    clean(world);
+  });
+});
+
+/** The rice hauls booked now. */
+function riceHauls(world: World): Job[] {
+  return [...getSlice(world, jobsSlice).values()].filter(
+    j => j.kind === HAUL && j.good === GoodId.rice,
+  );
+}
+
+/** A village whose rice is all in a granary beside the headquarters. */
+function granaryRice(settlers: number, rice: number) {
+  const v = village(settlers);
+  delete v.hq.stock[GoodId.rice];
+  const granary = built(v, BuildingTypeId.granary, 5, 0);
+  granary.stock = {[GoodId.rice]: rice};
+  return {...v, granary};
+}
+
+describe('rice for the headquarters', () => {
+  it('is brought from a granary, and recruited with', () => {
+    const {world, granary} = granaryRice(6, 24);
+    const mark = markLedger(world);
+    run(world, 4 * RECRUIT_TICKS);
+    expect(populationOf(world, 0)).toBeGreaterThanOrEqual(9);
+    expect(goodCount(granary.stock, GoodId.rice)).toBeLessThanOrEqual(21);
+    expect(checkLedger(world, mark)).toEqual([]);
+    clean(world);
+  });
+
+  it('goes one way, and no more than it keeps on hand', () => {
+    const {world, hq, granary} = granaryRice(BASE_POPULATION_CAP, 24);
+    for (let t = 0; t < 3 * MINUTE; t++) {
+      tickWorld(world, []);
+      const hauls = riceHauls(world);
+      expect(hauls.filter(j => j.to !== hq.id)).toEqual([]);
+      expect(hauls.filter(j => j.from !== granary.id)).toEqual([]);
+      const coming = hauls.reduce((n, j) => n + j.count, 0);
+      const onShelf = goodCount(hq.stock, GoodId.rice);
+      expect(onShelf + coming).toBeLessThanOrEqual(RECRUIT_RICE_ON_HAND);
+    }
+    // Nobody to recruit, so it fills its keep once and then rests.
+    expect(hq.stock[GoodId.rice]).toBe(RECRUIT_RICE_ON_HAND);
+    expect(granary.stock[GoodId.rice]).toBe(24 - RECRUIT_RICE_ON_HAND);
+    expect(riceHauls(world)).toEqual([]);
+  });
+
+  it('is not asked for while its own shelves hold enough', () => {
+    const v = village(6);
+    const granary = built(v, BuildingTypeId.granary, 5, 0);
+    granary.stock = {[GoodId.rice]: 24};
+    for (let t = 0; t < MINUTE; t++) {
+      tickWorld(v.world, []);
+      expect(riceHauls(v.world)).toEqual([]);
+    }
+    expect(granary.stock[GoodId.rice]).toBe(24);
+  });
+
+  it('is not asked for while it is paused', () => {
+    const {world, hq, granary} = granaryRice(6, 24);
+    hq.paused = true;
+    run(world, MINUTE);
+    expect(hq.stock[GoodId.rice]).toBeUndefined();
+    expect(granary.stock[GoodId.rice]).toBe(24);
+  });
+
+  it('is replaced while a carrier is on the way to take it', () => {
+    const {world, hq} = granaryRice(BASE_POPULATION_CAP, 24);
+    // A quarry a long walk off takes food from the shelves it is nearer.
+    hq.stock[GoodId.rice] = RECRUIT_RICE_ON_HAND;
+    delete hq.stock[GoodId.fish];
+    const v = {world, hq, at: {x: hq.x, y: hq.y}};
+    rockBeside(v, -9, 0);
+    man(world, built(v, BuildingTypeId.quarry, -7, 0));
+    const mark = markLedger(world);
+    let sawBoth = false;
+    for (let t = 0; t < MINUTE; t++) {
+      tickWorld(world, []);
+      const hauls = riceHauls(world);
+      sawBoth ||=
+        hauls.some(j => j.from === hq.id) && hauls.some(j => j.to === hq.id);
+    }
+    expect(sawBoth).toBe(true);
+    expect(hq.stock[GoodId.rice]).toBe(RECRUIT_RICE_ON_HAND);
+    expect(checkLedger(world, mark)).toEqual([]);
+    clean(world);
+  });
+
+  it('comes on a pack horse no more than it keeps on hand', () => {
+    const {world, hq, granary, at} = granaryRice(0, 24);
+    const horse = spawnUnit(
+      world,
+      UnitTypeId.packHorse,
+      0,
+      at.x + 1.5,
+      at.y + 5.5,
+    );
+    // Nobody to recruit with, so what arrives stays to be counted.
+    spawnSettlers(world, 0, at.x + 1, at.y + 6, BASE_POPULATION_CAP);
+    let load = 0;
+    for (let t = 0; t < MINUTE; t++) {
+      tickWorld(world, []);
+      if (horse.carryGood === GoodId.rice) {
+        load = Math.max(load, horse.carryCount);
+      }
+      expect(goodCount(hq.stock, GoodId.rice)).toBeLessThanOrEqual(
+        RECRUIT_RICE_ON_HAND,
+      );
+    }
+    expect(load).toBeGreaterThan(1);
+    expect(hq.stock[GoodId.rice]).toBe(RECRUIT_RICE_ON_HAND);
+    expect(granary.stock[GoodId.rice]).toBe(24 - RECRUIT_RICE_ON_HAND);
+  });
+
+  it('is shared with a castle, which keeps what it is brought', () => {
+    const v = granaryRice(BASE_POPULATION_CAP + 20, 24);
+    const {world, hq, granary} = v;
+    const castle = built(v, BuildingTypeId.castle, -8, 8);
+    for (let t = 0; t < 3 * MINUTE; t++) {
+      tickWorld(world, []);
+      expect(riceHauls(world).filter(j => j.from === castle.id)).toEqual([]);
+    }
+    expect(hq.stock[GoodId.rice]).toBe(RECRUIT_RICE_ON_HAND);
+    expect(castle.inputs[GoodId.rice]).toBe(RECRUIT_RICE_ON_HAND);
+    expect(granary.stock[GoodId.rice]).toBe(24 - 2 * RECRUIT_RICE_ON_HAND);
     clean(world);
   });
 });
