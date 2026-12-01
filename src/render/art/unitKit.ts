@@ -239,7 +239,10 @@ function anchorsOf(
     // Over the two buckets of the carrier's yoke (designs/units/carrier.ts):
     // its pivot is their bottoms, 0.865 under the joint, and they stand
     // 0.68 to each side.
-    yoke: [at(0.7, -0.5, -0.055), at(-0.7, -0.5, -0.055)],
+    // A long good lies front to back across its bucket, clear of the arms.
+    yoke: [at(0.7, -0.5, -0.055), at(-0.7, -0.5, -0.055)].map(place =>
+      place.multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)),
+    ),
     back: [at(0, -0.14, -0.34)],
     arms: [at(0, -0.24, 0.36)],
   };
