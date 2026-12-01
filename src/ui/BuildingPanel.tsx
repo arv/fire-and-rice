@@ -26,6 +26,7 @@ import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {GoodId} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
+import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
 import {SELLABLE_GOODS} from '../sim/market';
 import {isAttackable} from '../sim/systems/combatRules';
 import {saltpetreTenths} from '../sim/systems/harbour';
@@ -67,6 +68,7 @@ import {
   PAUSE_WORDS,
   RESUME_WORDS,
   statusWords,
+  STONE_WALLS_NOTE,
   SUPPLY_FIRST_WORDS,
   upgradeTip,
   upgradeWords,
@@ -507,6 +509,9 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
 
         <Show when={isAttackable(b()) && !isSite()}>
           <Health building={b()} />
+        </Show>
+        <Show when={b().upgrades.includes(Upgrade.stoneWalls)}>
+          <div class="note">{STONE_WALLS_NOTE}</div>
         </Show>
 
         <PeopleSections building={b()} hooks={props.hooks} />

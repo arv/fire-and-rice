@@ -91,6 +91,7 @@ import {consumerRank} from './logisticsPriorities.ts';
 import {isMarket, marketWants} from './market.ts';
 import {tileOf, walkRoute} from './movement.ts';
 import {peopleNeeds, riceNeed, type Need} from './peopleNeeds.ts';
+import {paddySupplies} from './productionPaddy.ts';
 import {openHarbours, passageCost} from './shipping.ts';
 import {awaitedGoods, nextToForge} from './smithing.ts';
 import {isVacant, postOf} from './staffing.ts';
@@ -324,9 +325,10 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
     return out;
   }
   for (const need of peopleNeeds(world, booked, b)) askFor(need);
-  // A military building's powder (fortifications.ts). Powder on the way to
-  // a volley drill going in is the upgrade's, not the garrison's.
-  for (const [good, n] of militarySupplies(b)) {
+  // A military building's powder (fortifications.ts) and a fertilised
+  // paddy's ash (productionPaddy.ts). Powder on the way to a volley drill
+  // going in is the upgrade's, not the garrison's.
+  for (const [good, n] of [...militarySupplies(b), ...paddySupplies(b)]) {
     const have =
       (b.inputs[good] ?? 0) + inbound(booked, b.id, good) - forUpgrade(good);
     ask(good, TOP_UP, {n: n - have});

@@ -223,6 +223,74 @@ describe('weather', () => {
   });
 });
 
+describe('a fertilised paddy', () => {
+  /** A field sown in spring, with this much ash there when it ripens. */
+  function ripened(ash: number, better: (paddy: Building) => void = () => {}) {
+    const v = village(0);
+    const paddy = mannedPaddy(v);
+    paddy.upgrades = [UpgradeId.fertilising];
+    better(paddy);
+    run(v.world, PADDY_PLANT_TICKS + 2);
+    const sown = paddy.cropLoads;
+    paddy.inputs = ash > 0 ? {[GoodId.ash]: ash} : {};
+    const mark = markLedger(v.world);
+    skipTo(v.world, AUTUMN);
+    run(v.world, 1);
+    expect(checkLedger(v.world, mark)).toEqual([]);
+    return {paddy, sown};
+  }
+
+  it('uses a year’s ash as the crop ripens, for a quarter more', () => {
+    const {paddy, sown} = ripened(2);
+    expect(sown).toBe(PADDY_LOADS);
+    expect(paddy.crop).toBe(Crop.ripe);
+    expect(paddy.cropLoads).toBe(PADDY_LOADS * 1.25);
+    expect(goodCount(paddy.inputs, GoodId.ash)).toBe(0);
+  });
+
+  it('goes without for the year with less, and keeps what it has', () => {
+    for (const ash of [0, 1]) {
+      const {paddy} = ripened(ash);
+      expect(paddy.cropLoads).toBe(PADDY_LOADS);
+      expect(goodCount(paddy.inputs, GoodId.ash)).toBe(ash);
+    }
+  });
+
+  it('multiplies with the survey and the weir', () => {
+    const {paddy, sown} = ripened(2, p => {
+      p.surveyed = true;
+      p.upgrades = [UpgradeId.irrigationWeir, UpgradeId.fertilising];
+    });
+    expect(sown).toBe(Math.round(PADDY_LOADS * 1.25 * 1.5));
+    expect(paddy.cropLoads).toBe(Math.round(sown * 1.25));
+  });
+
+  it('uses no ash in a year with nothing growing', () => {
+    const v = village(0);
+    const paddy = built(v, BuildingTypeId.ricePaddy, 8, 6);
+    paddy.upgrades = [UpgradeId.fertilising];
+    paddy.inputs = {[GoodId.ash]: 2};
+    skipTo(v.world, AUTUMN);
+    run(v.world, 1);
+    expect(goodCount(paddy.inputs, GoodId.ash)).toBe(2);
+  });
+
+  it('has carriers bring it a year’s ash and no more', () => {
+    const v = village(8);
+    v.hq.stock = {...v.hq.stock, [GoodId.ash]: 5};
+    const fertilised = mannedPaddy(v);
+    fertilised.upgrades = [UpgradeId.fertilising];
+    const plain = mannedPaddy(v, 8, -8);
+    const mark = markLedger(v.world);
+    run(v.world, 20 * 90);
+    expect(goodCount(fertilised.inputs, GoodId.ash)).toBe(2);
+    expect(goodCount(plain.inputs, GoodId.ash)).toBe(0);
+    expect(goodCount(v.hq.stock, GoodId.ash)).toBe(3);
+    expect(checkLedger(v.world, mark)).toEqual([]);
+    expect(checkInvariants(v.world).violations).toEqual([]);
+  });
+});
+
 describe('a bettered paddy', () => {
   function sown(better: (paddy: Building) => void): Building {
     const v = village(0);
@@ -242,12 +310,6 @@ describe('a bettered paddy', () => {
       p.upgrades = [UpgradeId.irrigationWeir];
     });
     expect(both.cropLoads).toBe(Math.round(PADDY_LOADS * 1.25 * 1.5));
-  });
-
-  it('gets nothing for fertilising, which has no ash yet', () => {
-    expect(sown(p => (p.upgrades = [UpgradeId.fertilising])).cropLoads).toBe(
-      PADDY_LOADS,
-    );
   });
 
   it('loses less to a typhoon with a weir', () => {

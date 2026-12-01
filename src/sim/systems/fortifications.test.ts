@@ -5,8 +5,11 @@ import type {SimCommand} from '../commands.ts';
 import {
   CASTLE_RICE_TICKS,
   GARRISON_POWDER_STOCK,
+  SIEGE_RADIUS,
   SIEGE_WEAR_PER_SECOND,
+  SPEAR_WALL_ARMOUR,
 } from '../defs/combat.ts';
+import {STONE_WALLS_HP} from '../defs/upgrades.ts';
 import {footprintOf} from '../footprint.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
@@ -17,6 +20,7 @@ import type {
 } from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
+import * as UpgradeId from '../ids/upgradeIdEnum.ts';
 import {blankMap, playMin} from '../map.ts';
 import {bareWorld, run} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
@@ -29,6 +33,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {hurtUnit} from './damage.ts';
 import {unmanned} from './garrisons.ts';
 import {checkLedger, markLedger} from './logisticsLedger.ts';
 
@@ -281,5 +286,73 @@ describe('supplies', () => {
     for (let i = 0; i < 4; i++) man(world, 12, 25 + i, settler);
     run(world, 20 * 120);
     expect(fort.inputs[GoodId.gunpowder]).toBe(GARRISON_POWDER_STOCK);
+  });
+});
+
+describe('stone walls', () => {
+  function castle(world: World, walls = true): Building {
+    const b = house(world, BuildingTypeId.castle, 20, 10);
+    if (walls) b.upgrades = [UpgradeId.stoneWalls];
+    return b;
+  }
+
+  /** What a blow of 25 takes off a soldier. */
+  function lost(world: World, unit: Unit): number {
+    const before = unit.hp;
+    hurtUnit(world, unit, 25);
+    return before - unit.hp;
+  }
+
+  it('make a quarter more of a defender’s health, near the walls', () => {
+    const world = bareWorld(2);
+    const b = castle(world);
+    const edge = 20 + footprintOf(b).side;
+    const near = man(world, edge + SIEGE_RADIUS - 1, 11);
+    const far = man(world, edge + SIEGE_RADIUS + 1, 11);
+    const enemy = man(world, edge + 1, 11, ashigaru, 1);
+    const carrier = man(world, edge + 1, 12, settler);
+    expect(lost(world, near)).toBe(25 / STONE_WALLS_HP);
+    expect(lost(world, far)).toBe(25);
+    expect(lost(world, enemy)).toBe(25);
+    expect(lost(world, carrier)).toBe(25);
+    // Nothing of his own changes, so there is nothing to give back.
+    expect(near.maxHp).toBe(far.maxHp);
+  });
+
+  it('go with the garrison coming out, and with whoever joins it', () => {
+    const world = bareWorld();
+    const b = castle(world);
+    const units = [0, 1, 2].map(i => man(world, 16, 9 + i));
+    order(world, send(units, b));
+    run(world, 20 * 8);
+    expect(insideOf(units)).toBe(3);
+    order(world, {kind: K.ungarrison, buildingId: b.id, count: 2});
+    const out = units.filter(u => !u.inside);
+    expect(out).toHaveLength(2);
+    for (const u of out) expect(lost(world, u)).toBe(25 / STONE_WALLS_HP);
+  });
+
+  it('do nothing until built, and nothing once the castle has fallen', () => {
+    const world = bareWorld();
+    const b = castle(world, false);
+    const unit = man(world, 18, 11);
+    expect(lost(world, unit)).toBe(25);
+    b.upgrade = UpgradeId.stoneWalls;
+    expect(lost(world, unit)).toBe(25);
+    b.upgrade = 0;
+    b.upgrades = [UpgradeId.stoneWalls];
+    expect(lost(world, unit)).toBe(25 / STONE_WALLS_HP);
+    destroyBuilding(world, b);
+    expect(lost(world, unit)).toBe(25);
+  });
+
+  it('add to a spear wall', () => {
+    const world = bareWorld();
+    castle(world);
+    const unit = man(world, 18, 11);
+    unit.abilityOn = true;
+    expect(lost(world, unit)).toBeCloseTo(
+      25 / (1 + SPEAR_WALL_ARMOUR) / STONE_WALLS_HP,
+    );
   });
 });
