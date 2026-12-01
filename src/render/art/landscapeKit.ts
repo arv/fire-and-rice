@@ -10,7 +10,6 @@ import {
   SANDS,
   SCATTER_RECIPES,
   STUMPS,
-  TREES,
   VENTS,
   type GroundPatch,
   type LandscapePart,
@@ -183,7 +182,7 @@ export class LandscapeKit {
   ): Promise<LandscapeKit> {
     const kit = new LandscapeKit();
     const recipes: (readonly [LandscapeRecipe, boolean])[] = [
-      ...[...STUMPS, ...ROCKS, ...TREES].map(r => [r, false] as const),
+      ...[...STUMPS, ...ROCKS].map(r => [r, false] as const),
       ...[...VENTS, ...SANDS].map(r => [r, true] as const),
       ...SCATTER_RECIPES.map(r => [r, r.key === 'lilypads'] as const),
     ];
