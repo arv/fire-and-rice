@@ -60,6 +60,10 @@ export interface ViewStats {
   distance: number;
   /** Whether the art is drawn, still coming, or not to be had. */
   art: 'on' | 'loading' | 'none';
+  /** What the renderer holds on the graphics chip (the leak test's gauge). */
+  geometries: number;
+  textures: number;
+  programs: number;
 }
 
 export interface WorldView extends MatchView {
@@ -250,6 +254,31 @@ export function createMatchView(init: MatchViewInit): WorldView {
   };
   resize();
 
+  // A GPU process kill (a phone short of memory), a driver reset or a sleep
+  // takes the context. three.js stops drawing on loss and, on restore,
+  // forgets what it had uploaded so that every texture, buffer, shader and
+  // shadow map goes up again on first use; what is ours to do is to stop
+  // asking, drop the fences that died with the context, and re-send the
+  // pictures we update in strips.
+  let contextLost = false;
+  const loseContext = (event: Event): void => {
+    event.preventDefault();
+    contextLost = true;
+    frames.forget();
+    init.onContextLoss?.(true);
+  };
+  const restoreContext = (): void => {
+    // three's own listener ran first (it was added in its constructor).
+    ground.reupload();
+    frames.forget();
+    resize();
+    fogAt = -Infinity;
+    contextLost = false;
+    init.onContextLoss?.(false);
+  };
+  canvas.addEventListener('webglcontextlost', loseContext);
+  canvas.addEventListener('webglcontextrestored', restoreContext);
+
   const ray = new THREE.Raycaster();
   const aim = (clientX: number, clientY: number): THREE.Ray => {
     const rect = canvas.getBoundingClientRect();
@@ -386,6 +415,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       }
     },
     frame(nowMs) {
+      if (contextLost) return false;
       if (!frames.ready() || !pacer.due(nowMs)) return false;
       const dt = Math.min(0.1, Math.max(0, (nowMs - last) / 1000));
       camera.step(dt);
@@ -535,6 +565,8 @@ export function createMatchView(init: MatchViewInit): WorldView {
     resize,
     dispose() {
       disposed = true;
+      canvas.removeEventListener('webglcontextlost', loseContext);
+      canvas.removeEventListener('webglcontextrestored', restoreContext);
       camera.dispose();
       frames.dispose();
       buildings.dispose();
@@ -550,7 +582,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
       scene.traverse(thing => {
         const {geometry, material} = thing as Partial<THREE.Mesh>;
         geometry?.dispose();
-        for (const m of [material ?? []].flat()) m.dispose();
+        for (const m of [material ?? []].flat()) {
+          m.dispose();
+        }
       });
       renderer.dispose();
     },
@@ -560,6 +594,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
       people: people.count,
       distance: camera.distance,
       art: artState,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      programs: renderer.info.programs?.length ?? 0,
     }),
     setDistance: d => camera.setDistance(d),
   };

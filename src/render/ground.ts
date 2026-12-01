@@ -105,6 +105,11 @@ export class Ground {
     this.#pathPaint.setYards(yards);
   }
 
+  /** The graphics chip lost its pictures: send the painted ones again. */
+  reupload(): void {
+    this.#pathPaint.reupload();
+  }
+
   /** Draw the water with the art's material, which moves (art/water.ts). */
   useWater(material: THREE.Material): void {
     (this.#water.material as THREE.Material).dispose();
