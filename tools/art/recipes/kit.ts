@@ -47,6 +47,15 @@ export function block(
   return {block: shape, surface, at, size, turn};
 }
 
+/**
+ * A block that fills a room, so that a doorway or a gap in the walls shows
+ * the dark and not the grass or the sky behind. The game leaves it out while
+ * the building goes up, where the cut would show its black inside.
+ */
+export function darkRoom(at: Vec3, size: Vec3): BlockPart {
+  return {...block('box', 'charred', at, size), darkRoom: true};
+}
+
 export function flag(x: number, z: number, height = 3.6, turn = 0): FlagPart {
   return {flag: true, at: [x, 0, z], height, turn};
 }
@@ -125,12 +134,7 @@ export function house(spec: HouseSpec): Part[] {
   if (sides.every(side => side.length > 0)) {
     // So a doorway shows a dark room and not the grass behind it.
     parts.push(
-      block(
-        'box',
-        'charred',
-        [x, y + 0.02, z],
-        [width - 0.4, spec.height - 0.3, depth - 0.4],
-      ),
+      darkRoom([x, y + 0.02, z], [width - 0.4, spec.height - 0.3, depth - 0.4]),
     );
   }
   const [along, over] = spec.eaves ?? [0.45, 0.55];

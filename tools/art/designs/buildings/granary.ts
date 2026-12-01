@@ -4,7 +4,7 @@
  * The posts stand on stones and carry wide boards that stop rats climbing.
  * From the game camera the twin roofs and the bales tell it apart.
  */
-import {block, piece, post} from '../../recipes/kit.ts';
+import {block, darkRoom, piece, post} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
 const FLOOR = 1.5;
@@ -57,12 +57,7 @@ function store(cx: number, outer: 'east' | 'west'): Part[] {
     wall(side('east'), east, FRONT, 90, DEPTH),
     wall(side('west'), west, BACK, -90, DEPTH),
     // Dark inside, so no gap shows the sky through.
-    block(
-      'box',
-      'charred',
-      [cx, FLOOR, MIDDLE],
-      [WIDTH - 0.3, WALL, DEPTH - 0.3],
-    ),
+    darkRoom([cx, FLOOR, MIDDLE], [WIDTH - 0.3, WALL, DEPTH - 0.3]),
     // A plank door, proud of the front wall.
     piece('SM_Bld_Door_02', [cx - 0.5, FLOOR, FRONT + 0.18], 0, [1, 0.86, 1]),
   );

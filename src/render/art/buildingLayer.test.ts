@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
 import {Fog} from '../fog.ts';
 import {ArtAtlas, WHITE_LAYER} from './atlas.ts';
-import {withoutCopies} from './bake.ts';
+import {bakeGroup, DARK_ROOM, opened} from './bake.ts';
 import type {ArtModel, BuildingKit} from './buildingKit.ts';
 import {BuildingLayer} from './buildingLayer.ts';
 
@@ -76,10 +76,36 @@ describe('a geometry drawn with both sides', () => {
       ),
     );
     geometry.setIndex([0, 1, 2, 3, 5, 4, 6, 7, 8]);
-    const open = withoutCopies(geometry);
+    const open = opened(geometry);
     expect([...open.index!.array]).toEqual([0, 1, 2, 6, 7, 8]);
     expect(open.getAttribute('position')).toBe(
       geometry.getAttribute('position'),
     );
+  });
+});
+
+describe('a room’s dark inside', () => {
+  const box = (): THREE.Mesh =>
+    new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshLambertMaterial(),
+    );
+
+  it('is drawn on a finished building and not on one going up', () => {
+    const group = new THREE.Group();
+    const room = box();
+    room.userData[DARK_ROOM] = true;
+    // First in the group: the bake must still put it last.
+    const wall = box();
+    wall.position.set(3, 0, 0);
+    group.add(room, wall);
+    const geometry = bakeGroup(group, new ArtAtlas());
+    expect(geometry.index!.count).toBe(2 * 36);
+    const open = opened(geometry);
+    expect(open.index!.count).toBe(36);
+    const position = open.getAttribute('position');
+    for (const v of open.index!.array) {
+      expect(position.getX(v)).toBeGreaterThan(2);
+    }
   });
 });

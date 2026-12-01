@@ -72,6 +72,8 @@ export interface BlockPart {
   /** Width, height, depth. */
   size: Vec3;
   surface: Surface;
+  /** A room's dark inside (kit.ts darkRoom). */
+  darkRoom?: boolean;
 }
 
 /** A blue banner takes the owner's colour in the game. */

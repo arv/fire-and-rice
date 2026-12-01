@@ -13,6 +13,10 @@ import {WHITE_LAYER, type ArtAtlas} from './atlas.ts';
 
 /** Marks a mesh as taking the owner's colour: `mesh.userData[TEAM]`. */
 export const TEAM = 'team';
+/** Marks a mesh as a room's dark inside, which a building going up is drawn
+ * without: `mesh.userData[DARK_ROOM]`. In a baked geometry,
+ * `userData[DARK_ROOM]` is how many of its last indices are such rooms. */
+export const DARK_ROOM = 'darkRoom';
 
 interface Look {
   layer: number;
@@ -180,22 +184,23 @@ export function bakeMesh(
 }
 
 /**
- * A geometry without the copies `bakeMesh` makes for the backs of two-sided
- * parts, for drawing with both sides: there a copy lies in the very place of
- * its face, and where it wins, it is lit and shadowed as the back. It shares
- * the vertices and has an index of its own. Of two triangles on the same three
- * points, the first is kept, which is the face.
+ * A baked geometry as a building going up is drawn, with both its sides. It
+ * leaves out the dark rooms, whose black insides the cut would show, and the
+ * copies `bakeMesh` makes for the backs of two-sided parts: with both sides
+ * drawn a copy lies in the very place of its face, and where it wins, it is
+ * lit and shadowed as the back. It shares the vertices and has an index of its
+ * own. Of two triangles on the same three points, the first is kept, which is
+ * the face.
  */
-export function withoutCopies(
-  geometry: THREE.BufferGeometry,
-): THREE.BufferGeometry {
+export function opened(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
   const position = geometry.getAttribute('position');
   const index = geometry.index!;
+  const end = index.count - ((geometry.userData[DARK_ROOM] as number) ?? 0);
   const at = (v: number): string =>
     `${position.getX(v)},${position.getY(v)},${position.getZ(v)}`;
   const seen = new Set<string>();
   const kept: number[] = [];
-  for (let i = 0; i + 2 < index.count; i += 3) {
+  for (let i = 0; i + 2 < end; i += 3) {
     const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
     const key = corners.map(at).sort().join(';');
     if (seen.has(key)) continue;
@@ -229,10 +234,16 @@ export function bakeGroup(
   root.updateMatrixWorld(true);
   const toRoot = root.matrixWorld.clone().invert();
   const parts: THREE.BufferGeometry[] = [];
+  // Dark rooms go last, so that `opened` can leave them off.
+  const rooms: THREE.BufferGeometry[] = [];
   root.traverseVisible(object => {
     if (!(object instanceof THREE.Mesh)) return;
     const matrix = toRoot.clone().multiply(object.matrixWorld);
-    parts.push(...bakeMesh(object, matrix, atlas));
+    const into = object.userData[DARK_ROOM] === true ? rooms : parts;
+    into.push(...bakeMesh(object, matrix, atlas));
   });
-  return merged(parts);
+  const inRooms = rooms.reduce((n, room) => n + room.index!.count, 0);
+  const geometry = merged([...parts, ...rooms]);
+  geometry.userData[DARK_ROOM] = inRooms;
+  return geometry;
 }

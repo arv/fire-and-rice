@@ -76,6 +76,8 @@ export function buildBlock(part: BlockPart, paint = false): THREE.Object3D {
     (part.tilt?.[1] ?? 0) * RADIANS,
   );
   mesh.scale.set(...part.size);
+  // The game keeps these apart (src/render/art/bake.ts).
+  if (part.darkRoom) mesh.userData['darkRoom'] = true;
   mesh.castShadow = part.surface !== 'water';
   mesh.receiveShadow = true;
   return mesh;

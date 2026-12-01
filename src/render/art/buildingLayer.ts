@@ -10,7 +10,7 @@ import {fogged, type Fog} from '../fog.ts';
 import {Instances} from '../instances.ts';
 import {artDepthMaterial, artMaterial} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
-import {withoutCopies} from './bake.ts';
+import {opened} from './bake.ts';
 import type {ArtModel, BuildingKit} from './buildingKit.ts';
 
 const WHITE = new THREE.Color(0xffffff);
@@ -26,7 +26,7 @@ export interface GhostLook {
 
 /** A building going up. */
 interface Rising {
-  /** The finished building's, which `mesh` draws without its copies. */
+  /** The finished building's, which `mesh` draws opened (bake.ts). */
   of: THREE.BufferGeometry;
   mesh: Instances;
   material: THREE.Material;
@@ -130,7 +130,7 @@ export class BuildingLayer {
       );
       let open = this.#open.get(model.geometry);
       if (!open) {
-        open = withoutCopies(model.geometry);
+        open = opened(model.geometry);
         this.#open.set(model.geometry, open);
       }
       const mesh = new Instances(open, material, {
