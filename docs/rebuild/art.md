@@ -179,7 +179,7 @@ piece in `?view=pieces` before placing it.
 | A fish that reads as one | `lib/fish.ts` (the pack's two are a skewer and a split dried fish) |
 | Solid timber palisade | code-built stakes (the pack's bamboo fence reads as a ranch fence) |
 | Paddy water and banks, quarry blocks, stall awnings, team banners | code-built blocks |
-| Water, glass and other Unreal-only materials | flat colours |
+| Water, glass and other Unreal-only materials | flat colours (the game's water is [our shader](#the-landscape)) |
 | Character skin and colour variants | see below |
 | Animations for these characters | see below |
 
@@ -418,8 +418,40 @@ than a real one). The horse is Quaternius's, standing, without a saddle.
   (2026-12-01), after seeing the buildings without them and with real stock on
   a platform. Real stacks stand just outside the front wall.
 
-Still stand-ins: trees and other resource nodes, ground, water, smoke, health
-bars and badges.
+Still stand-ins: the ground's shape and paint, health bars and badges.
+
+### The landscape
+
+Resources, ground growth, water and smoke have art
+([landscape.ts](../../tools/art/recipes/landscape.ts) holds the pieces and
+sizes; `landscape*.ts`, `chunked.ts`, `shoal.ts`, `water.ts` and `smoke.ts` in
+`src/render/art` draw them). `?landscape=0` keeps their stand-ins beside the
+rest of the art, for comparing. **Erik has not seen this decided.**
+
+| What | Drawn as |
+|---|---|
+| Tree | **painted by code, brought over from `japan`** (`paintedTrees.ts`): three broadleaves, a black pine, a cedar and bamboo, in groves. Two to a tree tile, 1–2.1 tiles tall (4–8.5 m); lower just south of a building or a resource, where the crown would hide it, and beside one or a path |
+| Sapling | a small pointed cedar, whatever it grows into. One planted while you watch grows in four steps; one already there (a loaded game) is drawn at the third, because the view is not sent a sapling's growth |
+| Felled tree | a stump for 150 s. **The sim has no stumps:** the tile is free, a save forgets them, and anything new on the tile removes them |
+| Rock | pale grey rocks, about chest high at most |
+| Sulfur vent | yellow crust round a dark mouth in a scorched ring, with yellow fumes |
+| Iron sand | a black bed with black and rust heaps |
+| Fish | three circling fish (`lib/fish.ts` laid flat) under a spreading ring. A fished-out stock looks the same |
+| Water | a shader of ours: ripples, darker shallows, a broken line of foam, a bank that fades out |
+| Smoke | **after the old game's** (`main`, Erik's playtest note, 2026-12-01): six small flat faceted puffs a flue, born narrow, swaying and drifting east as they swell and thin. It climbs out puff by puff as work starts and trails off after it stops. Sulfur fumes are the same puffs, yellowed. Not picked by clicks. Erik approved it (2026-12-01: "Looks right") |
+| Ground | grass, plumed grass, reeds, flowers, pebbles and lily pads from the pack, and `japan`'s painted ferns and shrubs (shrubs on forest ground and along woods, casting shadows); none on resources, buildings, paths or doorsteps |
+
+- **Erik, 2026-12-01: the forest should look denser, and `japan`'s Battle
+  Realms inspired look was much better.** So the woods are that branch's own
+  trees (nothing of the pack in them), not the pack's: its Samurai trees run to
+  15,000 triangles and came out nearly black or white, and its low-poly ones,
+  tried first, made a thin wood. A painted tree casts a plain stand-in shape's
+  shadow and takes none (`castOnly` in `instances.ts`). **Erik has not seen
+  this version decided.**
+- **Its rocks came out nearly black**, so each takes a plain faceted colour.
+- **Everything still is instanced by 12-tile chunks** (`chunked.ts`): one mesh
+  a design, holding only the chunks in view.
+- The painted ground and paths are as before.
 
 Trails and roads are drawn the way the `main` branch drew them, painted into the
 ground itself: `pathRibbon.ts` says what each path tile covers, `pathPaint.ts`

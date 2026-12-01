@@ -95,6 +95,12 @@ export class Ground {
     this.#mesh = mesh;
   }
 
+  /** Draw the water with the art's material, which moves (art/water.ts). */
+  useWater(material: THREE.Material): void {
+    (this.#water.material as THREE.Material).dispose();
+    this.#water.material = material;
+  }
+
   /** Redraw what changed on these tiles (all of them when null). */
   refresh(tiles: readonly number[] | null): void {
     const map = this.#map;

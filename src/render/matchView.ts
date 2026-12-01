@@ -12,6 +12,7 @@ import * as Match from '../sim/ids/matchStateEnum.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
 import {loadGameArt} from './art/gameArt.ts';
+import type {LandscapeLayer} from './art/landscapeLayer.ts';
 import {Buildings, floorUnder, modelTurn} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {OverlayLayer} from './debugOverlay.ts';
@@ -147,6 +148,10 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const ghostDoor = outline(GHOST_OK);
   ghostBox.visible = false;
   let selectedId: EntityId = -1;
+  /** The art's resources, growth, water and smoke, once it is there. */
+  let landscape: LandscapeLayer | null = null;
+  /** The sim's tick as last heard. */
+  let tick = 0;
 
   scene.add(
     ground.group,
@@ -187,6 +192,19 @@ export function createMatchView(init: MatchViewInit): WorldView {
     goods.useArt(art.goods(fog));
     buildings.useArt(built, good => goods.pile(good));
     people.useArt(walking);
+    // Made only now: it reads the map as it stands, and is told of every
+    // change from here on.
+    if (art.landscape) {
+      const grown = art.landscapeLayer(fog, world.map, world.buildings, tick);
+      landscape = grown;
+      // Told of changes from here on; shown once its shaders are compiled.
+      await renderer.compileAsync(grown.group, camera.three, scene);
+      if (disposed) return;
+      nodes.group.visible = false;
+      ground.useWater(grown.water.material);
+      buildings.useSmoke(grown.smoke);
+      scene.add(grown.group);
+    }
     showSelectedBuilding();
     artState = 'on';
   };
@@ -294,9 +312,16 @@ export function createMatchView(init: MatchViewInit): WorldView {
       const tiles = changes.allTiles ? null : changes.tiles;
       ground.refresh(tiles);
       nodes.refresh(tiles);
+      landscape?.refresh(
+        tiles,
+        world.buildings,
+        msg ? performance.now() : null,
+      );
       let seasonal = false;
       if (msg?.cargo) people.carrying(msg.cargo);
       if (msg) {
+        tick = msg.tick;
+        landscape?.setTime(tick);
         seasonal = buildings.setTime(msg.tick);
         const winter = seasonAt(msg.tick) === Season.winter;
         weather.setWinter(winter);
@@ -341,7 +366,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
       goods.begin();
       markers.begin(badgePixels(camera.distance), nowMs);
       people.frame(units, nowMs, frustum, goods);
+      landscape?.begin(nowMs, frustum);
       buildings.frame(nowMs, goods, markers, frustum);
+      landscape?.frame(nowMs, frustum);
       goods.end();
       markers.end();
       renderer.render(scene, camera.three);
@@ -463,6 +490,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       buildings.dispose();
       people.dispose();
       goods.dispose();
+      landscape?.dispose();
       markers.dispose();
       overlay.dispose();
       weather.dispose();

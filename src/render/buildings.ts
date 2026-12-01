@@ -36,6 +36,7 @@ import type {MapView} from '../sim/map.ts';
 import {seaSide} from '../sim/sea.ts';
 import type {ArtModel} from './art/buildingKit.ts';
 import type {BuildingLayer} from './art/buildingLayer.ts';
+import type {Smoke} from './art/smoke.ts';
 import {
   buildingModel,
   scaffoldModel,
@@ -258,6 +259,8 @@ export class Buildings {
   #art: BuildingLayer | null = null;
   /** The room each good takes: the stand-ins' until the art's. */
   #specs: PileSpecs | undefined;
+  /** The art's smoke, in place of the stand-in puffs. */
+  #plumes: Smoke | null = null;
   /** The art kit's, when the buildings were last made from it. */
   #artRevision = 0;
   #last: ReadonlyMap<EntityId, BuildingSnap> = new Map();
@@ -303,6 +306,12 @@ export class Buildings {
     const due = fieldCalendar(tick) !== fieldCalendar(this.#tick);
     this.#tick = tick;
     return due;
+  }
+
+  /** Chimneys smoke into the art's smoke, whose owner begins and ends it
+   * round `frame`. */
+  useSmoke(smoke: Smoke): void {
+    this.#plumes = smoke;
   }
 
   /** Draw the buildings with their art from now on, and lay the piles out
@@ -419,7 +428,11 @@ export class Buildings {
       const cx = f.x + f.side / 2;
       const cz = f.y + f.side / 2;
       const working = b.status === Status.ok && b.progress01 > 0;
-      if (working && chimney) {
+      if (chimney && this.#plumes) {
+        // Asked whether or not it works: a banked fire still trails smoke.
+        const lit = working && b.staffed && b.state === BuildingState.built;
+        this.#chimneySmoke(this.#plumes, b, chimney, floor, lit);
+      } else if (chimney && working) {
         this.#drawSmoke(b, chimney, floor, nowMs);
       }
       if (!mine) continue;
@@ -541,21 +554,46 @@ export class Buildings {
     floor: number,
     nowMs: number,
   ): void {
-    const side = buildingDef(b.type).size;
-    const turn = modelTurn(this.#map, b);
-    const x = chimney.x * Math.cos(turn) + chimney.z * Math.sin(turn);
-    const z = chimney.z * Math.cos(turn) - chimney.x * Math.sin(turn);
+    const {x, z} = this.#flue(b, chimney);
     this.#turn.identity();
     for (let i = 0; i < 4; i++) {
       const age = (nowMs / 2600 + i / 4 + (b.id % 7) / 7) % 1;
       this.#scale.setScalar(0.5 + age * 1.5);
-      this.#at.set(
-        b.x + side / 2 + x + age * 0.45,
-        floor + chimney.y + age * 1.3,
-        b.y + side / 2 + z,
-      );
+      this.#at.set(x + age * 0.45, floor + chimney.y + age * 1.3, z);
       this.#smoke.add(this.#matrix.compose(this.#at, this.#turn, this.#scale));
     }
+  }
+
+  /** Where on the map a building's chimney opens, as it stands turned. */
+  #flue(
+    b: BuildingSnap,
+    chimney: {x: number; z: number},
+  ): {x: number; z: number} {
+    const side = buildingDef(b.type).size;
+    const turn = modelTurn(this.#map, b);
+    return {
+      x:
+        b.x +
+        side / 2 +
+        chimney.x * Math.cos(turn) +
+        chimney.z * Math.sin(turn),
+      z:
+        b.y +
+        side / 2 +
+        chimney.z * Math.cos(turn) -
+        chimney.x * Math.sin(turn),
+    };
+  }
+
+  #chimneySmoke(
+    smoke: Smoke,
+    b: BuildingSnap,
+    chimney: {x: number; y: number; z: number},
+    floor: number,
+    lit: boolean,
+  ): void {
+    const {x, z} = this.#flue(b, chimney);
+    smoke.chimney(b.id, x, floor + chimney.y, z, lit);
   }
 
   #make(

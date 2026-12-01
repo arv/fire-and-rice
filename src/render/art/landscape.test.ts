@@ -1,0 +1,238 @@
+/** What the landscape puts where, and the chunks it draws it by: the parts
+ * that need neither the art nor a graphics chip. */
+import * as THREE from 'three';
+import {describe, expect, it} from 'vitest';
+import {
+  ROCKS,
+  SANDS,
+  SCATTER_RECIPES,
+  STUMPS,
+  VENTS,
+} from '../../../tools/art/recipes/landscape.ts';
+import {Rng} from '../../shared/rng.ts';
+import {GROWTH_STEP_TICKS, GROWTH_STEPS} from '../../sim/defs/terrain.ts';
+import * as Node from '../../sim/ids/nodeIdEnum.ts';
+import * as PathLevel from '../../sim/ids/pathLevelEnum.ts';
+import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
+import {inPlayArea} from '../../sim/map.ts';
+import {generateMap} from '../../sim/mapGen.ts';
+import {Fog} from '../fog.ts';
+import {Chunked, CHUNK} from './chunked.ts';
+import {
+  isOpen,
+  nodesAt,
+  saplingStage,
+  scatterAt,
+  schoolAt,
+  stageSince,
+  stumpAt,
+  treeRoom,
+} from './landscapePlan.ts';
+import {Smoke} from './smoke.ts';
+
+const {map} = generateMap(new Rng(7), 112, 2);
+const tiles = [...map.node.keys()];
+const designs = new Set([
+  ...[...STUMPS, ...ROCKS, ...VENTS, ...SANDS, ...SCATTER_RECIPES].map(
+    r => r.key,
+  ),
+  // Painted by code: six trees, three shrubs and a fern.
+  ...[0, 1, 2, 3, 4, 5].map(i => `wood${i}`),
+  ...[0, 1, 2].map(i => `shrub${i}`),
+  'fern',
+]);
+
+describe('what stands on a resource tile', () => {
+  it('is a design there is a recipe for, within its tile', () => {
+    for (const kind of [Node.tree, Node.rock, Node.sulfurVent, Node.ironSand]) {
+      const on = tiles.filter(i => map.node[i] === kind);
+      expect(on.length, `kind ${kind}`).toBeGreaterThan(0);
+      for (const i of on) {
+        const all = nodesAt(map, i);
+        expect(all.length).toBe(kind === Node.tree ? 2 : 1);
+        for (const placed of all) {
+          expect(designs).toContain(placed.key);
+          expect(Math.floor(placed.x)).toBe(i % map.size);
+          expect(Math.floor(placed.z)).toBe((i / map.size) | 0);
+        }
+      }
+    }
+  });
+
+  it('is nothing on an empty tile, and fish go by their own rule', () => {
+    const empty = tiles.find(i => map.node[i] === Node.none)!;
+    const fish = tiles.find(i => map.node[i] === Node.fish)!;
+    expect(nodesAt(map, empty)).toEqual([]);
+    expect(nodesAt(map, fish)).toEqual([]);
+    const school = schoolAt(map, fish);
+    expect(Math.floor(school.x)).toBe(fish % map.size);
+    expect(Math.floor(school.z)).toBe((fish / map.size) | 0);
+  });
+
+  it('puts a stump where the tree stood', () => {
+    const i = tiles.find(t => map.node[t] === Node.tree)!;
+    const tree = nodesAt(map, i)[0]!;
+    expect(stumpAt(map.size, i)).toMatchObject({
+      key: 'stump',
+      x: tree.x,
+      z: tree.z,
+    });
+  });
+});
+
+describe('a tree', () => {
+  it('stays low where its crown would hide a building or a resource', () => {
+    const clear = {
+      ...map,
+      node: new Uint8Array(map.node.length),
+      buildingAt: map.buildingAt.slice().fill(-1),
+      pathLevel: new Uint8Array(map.pathLevel.length),
+    };
+    const x = 60;
+    const y = 60;
+    expect(treeRoom(clear, x, y)).toBe(1);
+    const north = {...clear, buildingAt: clear.buildingAt.slice()};
+    north.buildingAt[(y - 1) * map.size + x] = 3;
+    const beside = {...clear, node: clear.node.slice()};
+    beside.node[y * map.size + x + 1] = Node.rock;
+    expect(treeRoom(north, x, y)).toBeLessThan(treeRoom(beside, x, y));
+    expect(treeRoom(beside, x, y)).toBeLessThan(1);
+  });
+});
+
+describe('a sapling', () => {
+  it('is drawn bigger in four steps as it grows', () => {
+    expect([0, 44, 45, 90, 135, GROWTH_STEPS].map(saplingStage)).toEqual([
+      0, 0, 1, 2, 3, 3,
+    ]);
+    expect(stageSince(100, 100)).toBe(0);
+    expect(stageSince(100, 100 + GROWTH_STEP_TICKS * 90)).toBe(2);
+  });
+});
+
+describe('the small growth', () => {
+  const none = new Set<number>();
+  const grown = tiles.filter(i => scatterAt(map, i, none).length > 0);
+
+  it('is on a good share of the open land, the same every time', () => {
+    const open = tiles.filter(i => isOpen(map, i, none));
+    expect(grown.length / open.length).toBeGreaterThan(0.05);
+    expect(grown.length / open.length).toBeLessThan(0.45);
+    const i = grown[0]!;
+    expect(scatterAt(map, i, none)).toEqual(scatterAt(map, i, none));
+    for (const t of grown.slice(0, 500)) {
+      for (const placed of scatterAt(map, t, none)) {
+        expect(designs).toContain(placed.key);
+      }
+    }
+  });
+
+  it('keeps off nodes, buildings, paving, doorsteps and the margin', () => {
+    const i = grown.find(t => map.terrain[t] !== Terrain.water)!;
+    expect(scatterAt(map, i, new Set([i]))).toEqual([]);
+    for (const change of ['node', 'buildingAt', 'pathLevel'] as const) {
+      const copy = {...map, [change]: map[change].slice()};
+      copy[change][i] =
+        change === 'node'
+          ? Node.rock
+          : change === 'pathLevel'
+            ? PathLevel.road
+            : 4;
+      expect(scatterAt(copy, i, none), change).toEqual([]);
+    }
+    for (const t of grown) {
+      expect(inPlayArea(map, t % map.size, (t / map.size) | 0)).toBe(true);
+    }
+  });
+});
+
+describe('chimney smoke', () => {
+  /** Frames a 60th of a second apart, asking after one flue. */
+  function burn(
+    smoke: Smoke,
+    from: number,
+    seconds: number,
+    lit: boolean,
+  ): number[] {
+    const puffs: number[] = [];
+    for (let n = 1; n <= seconds * 60; n++) {
+      smoke.begin(from * 1000 + (n * 1000) / 60, null);
+      smoke.chimney(7, 1, 1, 1, lit);
+      smoke.end();
+      puffs.push(smoke.mesh.count);
+    }
+    return puffs;
+  }
+
+  it('climbs out puff by puff, trails off, and goes out', () => {
+    const smoke = new Smoke(new Fog(8, 0));
+    expect(burn(smoke, 0, 1, false).at(-1)).toBe(0);
+    const lighting = burn(smoke, 1, 4, true);
+    expect(lighting[0]).toBe(1);
+    expect(lighting.at(-1)).toBe(6);
+    // Banked, it is still smoking a second later, and cold in the end.
+    expect(burn(smoke, 5, 1, false).at(-1)).toBe(6);
+    expect(burn(smoke, 6, 8, false).at(-1)).toBe(0);
+    // And starts again from the flue.
+    expect(burn(smoke, 14, 0.1, true).at(-1)).toBe(1);
+    smoke.dispose();
+  });
+});
+
+describe('the chunks', () => {
+  const side = CHUNK * 3;
+  const make = (): Chunked =>
+    new Chunked(
+      side,
+      new Map([
+        [
+          'tree',
+          {
+            geometry: new THREE.BoxGeometry(),
+            material: new THREE.MeshBasicMaterial(),
+            depth: undefined,
+            shadow: true,
+          },
+        ],
+      ]),
+    );
+  /** A view straight down over a square of the map. */
+  const over = (from: number, to: number): THREE.Frustum => {
+    const half = (to - from) / 2;
+    const camera = new THREE.OrthographicCamera(
+      -half,
+      half,
+      half,
+      -half,
+      0,
+      100,
+    );
+    camera.position.set(from + half, 50, from + half);
+    camera.lookAt(from + half, 0, from + half);
+    camera.updateMatrixWorld();
+    return new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(
+        camera.projectionMatrix,
+        camera.matrixWorldInverse,
+      ),
+    );
+  };
+
+  it('draws only what is in view, and takes in a change', () => {
+    const chunked = make();
+    const put = (x: number, z: number): void => {
+      const chunk = chunked.chunkOf(z * side + x);
+      chunked.add(chunk, 'tree', new THREE.Matrix4().setPosition(x, 0, z));
+      chunked.close(chunk);
+    };
+    put(2, 2);
+    put(side - 2, side - 2);
+    chunked.show(over(0, 4));
+    expect(chunked.drawn('tree')).toBe(1);
+    chunked.show(over(0, side));
+    expect(chunked.drawn('tree')).toBe(2);
+    chunked.clear(chunked.chunkOf(2 * side + 2));
+    chunked.show(over(0, side));
+    expect(chunked.drawn('tree')).toBe(1);
+  });
+});
