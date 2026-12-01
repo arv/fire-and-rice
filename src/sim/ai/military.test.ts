@@ -194,6 +194,26 @@ describe('the computer keeping out of fights nobody chose', () => {
   });
 });
 
+describe('the computer as a vassal', () => {
+  it('sets out against nobody, whatever it could take', () => {
+    const world = field();
+    const target = tower(world);
+    muster(world, 0, 34, 36, 12);
+    world.players[0]!.lord = 1;
+    const out = orders(world);
+    expect(attacks(out, target)).toBe(false);
+    expect(out.some(c => c.kind === K.attackMove)).toBe(false);
+  });
+
+  it('takes a lord at its town for no threat', () => {
+    const world = field();
+    muster(world, 0, 30, 36, 6);
+    muster(world, 1, 38, 31, 2);
+    world.players[0]!.lord = 1;
+    expect(orders(world).some(c => c.kind === K.attackMove)).toBe(false);
+  });
+});
+
 describe('difficulty', () => {
   it('plays Normal where none is named, and for Hard until it is built', () => {
     expect(aiProfile(0)).toEqual(aiProfile(Difficulty.normal));

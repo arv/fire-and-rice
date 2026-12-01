@@ -59,10 +59,11 @@ import {inHandSlice} from '../systems/garrisons.ts';
 import {isCarrier, jobsSlice} from '../systems/logisticsJobs.ts';
 import {doorIdx} from '../systems/logisticsPlaces.ts';
 import {peekOrders} from '../systems/ordersState.ts';
+import {atPeace} from '../systems/peace.ts';
 import {getSlice} from '../systems/system.ts';
 import type {Building, Unit} from '../world.ts';
 import {atDoors, centreOf, inStore, isManned} from './census.ts';
-import {frontPoint, homeOf, type AiContext} from './context.ts';
+import {frontPoint, homeOf, isVassal, type AiContext} from './context.ts';
 import type {RivalBuilding, RivalSoldier} from './sight.ts';
 
 interface Point {
@@ -308,7 +309,8 @@ function targets(ctx: AiContext): RivalBuilding[] {
   const known = sight.rivalBuildings(world).filter(isAttackable);
   for (const player of world.players) {
     const start = world.starts[player.id];
-    if (player.id === ctx.owner || !player.alive || !start) continue;
+    if (!player.alive || !start) continue;
+    if (atPeace(world, ctx.owner, player.id)) continue;
     if (sight.explored(start.x + 1, start.y + 1)) continue;
     if (known.some(b => b.owner === player.id && b.type === B.headquarters)) {
       continue;
@@ -343,6 +345,7 @@ function chooseTarget(
   from: Point,
 ): Aim | null {
   const {ctx} = field;
+  if (isVassal(ctx)) return null;
   const known = targets(ctx);
   let best: Aim | null = null;
   let bestCost = Infinity;
@@ -744,6 +747,7 @@ function townErrand(ctx: AiContext): Tile | null {
  * raid. A scout stops well short of the headquarters. */
 function rivalErrand(ctx: AiContext): {tile: Tile; owner: number} | null {
   const {world, memory, profile} = ctx;
+  if (isVassal(ctx)) return null;
   if (world.tick < profile.earliestAttackTick - AI_SCOUT_BEFORE_TICKS) {
     return null;
   }

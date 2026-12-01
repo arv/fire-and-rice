@@ -22,6 +22,7 @@ import type {
   Owner,
   UnitTypeId,
 } from '../ids/types.ts';
+import {atPeace} from '../systems/peace.ts';
 import {SeatVision} from '../visibility.ts';
 import {isDead, type World} from '../world.ts';
 
@@ -92,10 +93,13 @@ export class AiSight {
     return seen;
   }
 
-  /** Rival buildings it knows of, of seats still in the match. */
+  /** Rival buildings it knows of, of seats still in the match. Seats at
+   * peace with this one (a lord and its vassal) are no rivals. */
   rivalBuildings(world: World): RivalBuilding[] {
     return [...this.#seen.values()].filter(
-      b => world.players[b.owner]?.alive === true,
+      b =>
+        world.players[b.owner]?.alive === true &&
+        !atPeace(world, this.#owner, b.owner),
     );
   }
 
@@ -109,7 +113,9 @@ export class AiSight {
   rivalSoldiers(world: World): RivalSoldier[] {
     const out: RivalSoldier[] = [];
     for (const u of world.units.values()) {
-      if (u.owner === this.#owner || isDead(u) || u.inside) continue;
+      if (atPeace(world, this.#owner, u.owner) || isDead(u) || u.inside) {
+        continue;
+      }
       if (!unitDef(u.kind).soldier || !this.#vision.canSee(u.x, u.y)) continue;
       const {id, kind, owner, x, y, hp, maxHp, rank} = u;
       out.push({id, kind, owner, x, y, hp, maxHp, rank});

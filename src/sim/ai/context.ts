@@ -5,6 +5,7 @@
  */
 import type {AiProfile} from '../defs/ai.ts';
 import type {Tile} from '../footprint.ts';
+import {NO_ID} from '../ids/types.ts';
 import type {BuildingTypeId, EntityId, Owner} from '../ids/types.ts';
 import type {World} from '../world.ts';
 import {centreOf, type Census} from './census.ts';
@@ -53,6 +54,13 @@ export interface AiContext {
   memory: AiMemory;
   /** Where a brain says what holds it up, for whoever is measuring it. */
   note: (text: string) => void;
+}
+
+/** Whether the seat has submitted to another: it defends its town and goes
+ * on with everything else, but sends nobody out to fight. The sim would let
+ * its soldiers march, and then not let them strike. */
+export function isVassal(ctx: AiContext): boolean {
+  return ctx.world.players[ctx.owner]!.lord !== NO_ID;
 }
 
 /** The middle of the seat's own start of things. */
