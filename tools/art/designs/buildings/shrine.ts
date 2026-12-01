@@ -32,6 +32,7 @@ const shrine: BuildingRecipe = {
   name: 'Shrine',
   size: 1,
   tell: 'red torii gate',
+  post: {x: 0, z: -0.2, face: 180},
   parts: [
     // The yard, stepping stones to the hall and the hall's terrace.
     block('box', 'stone', [0, 0, 0], [3.8, 0.04, 3.8]),

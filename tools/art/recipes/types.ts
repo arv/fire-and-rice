@@ -184,5 +184,11 @@ export interface BuildingRecipe {
   noFooting?: true;
   /** Where the smoke leaves it while it works, in metres. */
   smoke?: Vec3;
+  /**
+   * Where the worker stands while it works, in metres about the middle (east,
+   * south), and the way it faces in degrees (0 south, 180 north). The sim
+   * keeps it at the door; the view walks it in to here.
+   */
+  post?: {x: number; z: number; face: number; up?: number};
   parts: readonly Part[];
 }

@@ -38,6 +38,7 @@ const teaHouse: BuildingRecipe = {
   name: 'Tea house',
   size: 1,
   tell: 'red parasol over a red-felt tea bench',
+  post: {x: 1.05, z: 1.85, face: 180},
   parts: [
     // The tea room on a stone footing, its floor running out as a veranda.
     block('box', 'stone', [-0.65, 0, -0.85], [2.5, 0.2, 1.9]),

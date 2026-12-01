@@ -193,6 +193,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
     () => buildings.piers(),
   );
   people.useFields(buildings.fields);
+  people.usePosts(buildings.posts);
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
   const weather = new WeatherLayer(world.map);

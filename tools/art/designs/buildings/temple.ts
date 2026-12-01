@@ -107,6 +107,7 @@ const temple: BuildingRecipe = {
   name: 'Temple',
   size: 2,
   tell: 'bell tower with a curved roof',
+  post: {x: 0, z: 0.25, face: 180},
   parts: [
     ...hall(),
     ...bellTower(),
