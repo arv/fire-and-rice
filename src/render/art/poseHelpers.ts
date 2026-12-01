@@ -1,0 +1,115 @@
+/**
+ * What the clips are made with: easing a cycle into moves, standing on feet
+ * that stay on the ground, and taking a hand to a spot.
+ */
+import * as THREE from 'three';
+import type {Rig} from './rig.ts';
+
+export type Side = 'l' | 'r';
+
+export const vec = (x: number, y: number, z: number): THREE.Vector3 =>
+  new THREE.Vector3(x, y, z);
+
+/** 0 before `from`, 1 after `to`, and eased between. */
+export function ramp(t: number, from: number, to: number): number {
+  const u = Math.min(1, Math.max(0, (t - from) / (to - from)));
+  return u * u * (3 - 2 * u);
+}
+
+/** Up from 0 between the first two moments, held, and down again between the
+ * last two. */
+export function pulse(
+  t: number,
+  rise: number,
+  up: number,
+  down: number,
+  fall: number,
+): number {
+  return ramp(t, rise, up) * (1 - ramp(t, down, fall));
+}
+
+export function mix(a: number, b: number, u: number): number {
+  return a + (b - a) * u;
+}
+
+export interface Stance {
+  /** How far the hips go from where they stand, in metres. */
+  hips: readonly [number, number, number];
+  /** Degrees the hips turn; less than 0 brings the left side forward. */
+  yaw?: number;
+  /** Where each foot is: sideways, ahead, and lifted, from where it
+   * stands. */
+  l: readonly [number, number, number?];
+  r: readonly [number, number, number?];
+  /** Degrees each foot is turned. */
+  toes?: readonly [number, number];
+}
+
+const UP = vec(0, 1, 0);
+
+/**
+ * Moves the hips and bends each leg so that its foot stays where it is put,
+ * flat. Do it before the back and arms, which go with the hips.
+ */
+export function stance(rig: Rig, {hips, yaw = 0, l, r, toes}: Stance): void {
+  const feet = (['l', 'r'] as const).map(side => ({
+    side,
+    at: rig.where(`foot_${side}`),
+    flat: rig.quaternion(`foot_${side}`),
+  }));
+  rig.turn('pelvis', 'y', yaw);
+  rig.shift(...hips);
+  for (const [i, {side, at, flat}] of feet.entries()) {
+    const [x, z, lift = 0] = side === 'l' ? l : r;
+    rig.reach(
+      `thigh_${side}`,
+      `calf_${side}`,
+      `foot_${side}`,
+      at.add(vec(x, lift, z)),
+      // The knee looks ahead, and a little out.
+      vec(side === 'l' ? 0.15 : -0.15, 0, 1),
+    );
+    const turned = new THREE.Quaternion().setFromAxisAngle(
+      UP,
+      THREE.MathUtils.degToRad(toes?.[i] ?? yaw / 2),
+    );
+    rig.face(`foot_${side}`, turned.multiply(flat));
+  }
+}
+
+/** Takes a hand's wrist to a spot, or `u` of the way there from where it is,
+ * the elbow held out and down. */
+export function handTo(
+  rig: Rig,
+  side: Side,
+  spot: THREE.Vector3,
+  u = 1,
+  elbow = vec(side === 'l' ? 1 : -1, -0.6, -0.4),
+): void {
+  if (u <= 0) return;
+  const target = rig.where(`hand_${side}`).lerp(spot, u);
+  rig.reach(
+    `upperarm_${side}`,
+    `lowerarm_${side}`,
+    `hand_${side}`,
+    target,
+    u >= 1 ? elbow : undefined,
+  );
+}
+
+/** Swings one bone of a limb `u` of the way to point `to`. */
+export function aimLimb(
+  rig: Rig,
+  joint: string,
+  next: string,
+  to: THREE.Vector3,
+  u: number,
+): void {
+  const now = rig.where(next).sub(rig.where(joint)).normalize();
+  const turn = new THREE.Quaternion().setFromUnitVectors(
+    now,
+    to.clone().normalize(),
+  );
+  const part = new THREE.Quaternion().slerp(turn, u);
+  rig.face(joint, part.multiply(rig.quaternion(joint)));
+}

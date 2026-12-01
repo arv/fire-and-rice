@@ -1,9 +1,9 @@
 /**
- * Swinging a long tool with both hands. A design holds its tool in the right
- * hand alone, as it is carried, and it stays so while its owner walks or
- * stands. To work with it the tool is taken along a path of its own, and
- * both hands take hold of its handle where it goes. For that it has a bone
- * to itself, which hangs from the right hand.
+ * Tools and weapons that a clip moves for itself. A design holds its tool in
+ * the right hand, as it is carried, and it stays so while its owner walks or
+ * stands. To work or fight with it, it is taken along a path of its own, and
+ * the hands take hold of it where it goes; the dead let it fall. For that it
+ * has a bone to itself, which hangs from the right hand.
  */
 import * as THREE from 'three';
 import {closeFist, fistAxes, fistCentre} from '../../../tools/art/lib/unit.ts';
@@ -17,8 +17,11 @@ interface Shape {
   toHead: Triple;
   /** The way the edge, point or face of the blade looks. */
   edge: Triple;
-  /** Where on the handle each hand takes it to work. */
-  holds: {r: Triple; l: Triple};
+  /** Where on the handle each hand takes it to work. A one-handed thing has
+   * no place for the left. */
+  holds: {r: Triple; l?: Triple};
+  /** The face that strikes, for what strikes with one. */
+  head?: Triple;
 }
 
 const SHAPES: Readonly<Record<string, Shape>> = {
@@ -39,19 +42,79 @@ const SHAPES: Readonly<Record<string, Shape>> = {
     edge: [0, 0, 1],
     holds: {r: [0, 0.73, 0], l: [0, 0.46, 0]},
   },
+  // The right hand near the butt, the left a pace up the shaft.
+  SM_Wep_Spear_02: {
+    toHead: [0, 1, 0],
+    edge: [0, 0, 1],
+    holds: {r: [0, -0.65, 0], l: [0, -0.31, 0]},
+  },
+  // The right hand at the lock, the left under the fore-end. Its "edge" is
+  // its top, where the barrel lies.
+  SM_Wep_Rifle_02: {
+    toHead: [0, 0, 1],
+    edge: [0, 1, 0],
+    holds: {r: [0, -0.01, 0], l: [0, 0.03, 0.36]},
+  },
+  SM_Wep_Sword_01: {
+    toHead: [0, 1, 0],
+    edge: [0, 0, 1],
+    holds: {r: [0, -0.1, 0]},
+  },
+  SM_Prop_Tool_Hammer_02: {
+    toHead: [0, 0, -1],
+    edge: [1, 0, 0],
+    holds: {r: [0, 0, 0.06]},
+    head: [0.1, 0, -0.17],
+  },
+  SM_Prop_Mallet_01: {
+    toHead: [0, 0, -1],
+    edge: [1, 0, 0],
+    holds: {r: [0, 0, 0.36]},
+    head: [0.18, 0, -0.47],
+  },
+  SM_Prop_Tool_Sickle_01: {
+    toHead: [0, 0, -1],
+    edge: [1, 0, 0],
+    holds: {r: [0, 0, 0.22]},
+  },
 };
 
 /** A tool as the design has put it in the right hand. */
 export interface HeldTool {
+  /** The piece's name in the pack. */
+  piece: string;
   shape: Shape;
   /** The tool's own bone, which the skeleton must be given. */
   bone: THREE.Bone;
   /** From the piece's space to that of its bone. */
   inBone: THREE.Matrix4;
+  /** The corners of the box round the piece, in its own space. */
+  corners: readonly THREE.Vector3[];
+}
+
+function cornersOf(piece: THREE.Object3D): THREE.Vector3[] {
+  const box = new THREE.Box3();
+  const toPiece = piece.matrixWorld.clone().invert();
+  piece.traverse(child => {
+    if (!(child instanceof THREE.Mesh)) return;
+    const geometry = child.geometry as THREE.BufferGeometry;
+    geometry.computeBoundingBox();
+    box.union(
+      geometry
+        .boundingBox!.clone()
+        .applyMatrix4(toPiece.clone().multiply(child.matrixWorld)),
+    );
+  });
+  if (box.isEmpty()) return [];
+  return [box.min.x, box.max.x].flatMap(x =>
+    [box.min.y, box.max.y].flatMap(y =>
+      [box.min.z, box.max.z].map(z => new THREE.Vector3(x, y, z)),
+    ),
+  );
 }
 
 /**
- * Finds the two-handed tool in the right hand of a posed person, if it has
+ * Finds the tool or weapon in the right hand of a posed person, if it has
  * one, and hangs it from a bone of its own. `root` stands as the design
  * poses it.
  */
@@ -68,7 +131,13 @@ export function heldTool(root: THREE.Object3D): HeldTool | undefined {
     bone.updateWorldMatrix(false, false);
     bone.attach(held);
     held.updateMatrix();
-    return {shape, bone, inBone: held.matrix.clone()};
+    return {
+      piece: name,
+      shape,
+      bone,
+      inBone: held.matrix.clone(),
+      corners: cornersOf(held),
+    };
   }
   return undefined;
 }
@@ -107,6 +176,16 @@ export const STROKES = {
     up: {at: [-0.19, 0.15, 0.3], toHead: [-0.32, 0.84, -0.43], edge: [0, 1, 1]},
     bow: [0, 0, 0.1],
   },
+  /** The musket's stock brought down on a head. */
+  club: {
+    down: {
+      at: [-0.06, -0.26, 0.34],
+      toHead: [0.2, -0.3, 0.93],
+      edge: [0, 1, 0],
+    },
+    up: {at: [-0.2, 0.12, 0.18], toHead: [-0.3, 0.75, -0.6], edge: [0, 1, 1]},
+    bow: [-0.04, 0.02, 0.1],
+  },
   /** The blade driven into the ground, then lifted with its load. */
   dig: {
     down: {
@@ -139,7 +218,7 @@ const ELBOW = {
 
 /** Brings a closed hand round a handle at `spot`, which runs along `shaft`,
  * the thumb towards the working end. */
-function takeHold(
+export function takeHold(
   rig: Rig,
   side: 'l' | 'r',
   spot: THREE.Vector3,
@@ -164,6 +243,127 @@ function takeHold(
   }
 }
 
+/** Where a tool is: the spot its right hand's hold is at, and how it is
+ * turned. */
+export interface Placement {
+  at: THREE.Vector3;
+  turned: THREE.Quaternion;
+}
+
+/** A placement with the working end pointing `toHead` and the edge looking
+ * `edge`, in the character's space. */
+export function placement(
+  tool: HeldTool,
+  at: THREE.Vector3,
+  toHead: Triple,
+  edge: Triple,
+): Placement {
+  const {shape} = tool;
+  return {
+    at,
+    turned: facing(vector(toHead), vector(edge)).multiply(
+      facing(vector(shape.toHead), vector(shape.edge)).invert(),
+    ),
+  };
+}
+
+/** `u` of the way from one placement to another. */
+export function between(a: Placement, b: Placement, u: number): Placement {
+  return {
+    at: a.at.clone().lerp(b.at, u),
+    turned: a.turned.clone().slerp(b.turned, u),
+  };
+}
+
+/** The piece's size in the world, which turning it leaves alone. */
+function scaleOf(rig: Rig, {inBone}: HeldTool): number {
+  return new THREE.Vector3().setFromMatrixScale(
+    rig.matrix('tool').multiply(inBone),
+  ).x;
+}
+
+/** Where the tool is as the rig now stands. */
+export function placementNow(rig: Rig, tool: HeldTool): Placement {
+  const at = new THREE.Vector3();
+  const turned = new THREE.Quaternion();
+  const size = new THREE.Vector3();
+  const piece = rig.matrix('tool').multiply(tool.inBone);
+  piece.decompose(at, turned, size);
+  return {at: vector(tool.shape.holds.r).applyMatrix4(piece), turned};
+}
+
+/** The spot on a placed tool that `hold`, in the piece's space, has come
+ * to. */
+export function spotOn(
+  rig: Rig,
+  tool: HeldTool,
+  {at, turned}: Placement,
+  hold: Triple,
+): THREE.Vector3 {
+  return vector(hold)
+    .sub(vector(tool.shape.holds.r))
+    .multiplyScalar(scaleOf(rig, tool))
+    .applyQuaternion(turned)
+    .add(at);
+}
+
+/** Puts the tool somewhere and leaves the arms as they are. Call it after
+ * the arms are posed, since its bone hangs from the right hand. */
+export function putTool(
+  rig: Rig,
+  tool: HeldTool,
+  {at, turned}: Placement,
+): void {
+  const scale = scaleOf(rig, tool);
+  const piece = new THREE.Matrix4().compose(
+    vector(tool.shape.holds.r)
+      .multiplyScalar(-scale)
+      .applyQuaternion(turned)
+      .add(at),
+    turned,
+    new THREE.Vector3(scale, scale, scale),
+  );
+  rig.place('tool', piece.multiply(tool.inBone.clone().invert()));
+}
+
+/** The same placement, raised if need be so that no part of the tool is
+ * under the ground. */
+export function aboveGround(
+  rig: Rig,
+  tool: HeldTool,
+  where: Placement,
+): Placement {
+  const low = Math.min(
+    0,
+    ...tool.corners.map(c => spotOn(rig, tool, where, [c.x, c.y, c.z]).y),
+  );
+  if (low >= 0) return where;
+  return {
+    at: where.at.clone().setY(where.at.y - low),
+    turned: where.turned,
+  };
+}
+
+/** Puts the tool somewhere with the right hand round it, and the left too if
+ * the tool has a place for it and `both` is asked. */
+export function wield(
+  rig: Rig,
+  tool: HeldTool,
+  where: Placement,
+  both: boolean,
+): void {
+  const {l} = tool.shape.holds;
+  const shaft = vector(tool.shape.toHead).applyQuaternion(where.turned);
+  const second = both && l ? spotOn(rig, tool, where, l) : undefined;
+  takeHold(rig, 'r', where.at, shaft);
+  if (second) {
+    closeFist(rig.root, 'l');
+    takeHold(rig, 'l', second, shaft);
+  }
+  // Last, since it hangs from the right hand: its grip in the right fist.
+  putTool(rig, tool, {at: fistCentre(rig.root, 'r'), turned: where.turned});
+}
+
 /** Puts the tool `up` of the way from the end of its blow to the top of the
  * backswing, with both hands on its handle. */
 export function swingTool(
@@ -172,37 +372,16 @@ export function swingTool(
   stroke: Stroke,
   up: number,
 ): void {
-  const {shape, inBone} = tool;
   const {down} = stroke;
   const chest = rig.where('upperarm_l').lerp(rig.where('upperarm_r'), 0.5);
   const fist = vector(down.at)
     .lerp(vector(stroke.up.at), up)
     .addScaledVector(vector(stroke.bow), Math.sin(up * Math.PI))
     .add(chest);
-  const turned = facing(vector(down.toHead), vector(down.edge))
-    .slerp(facing(vector(stroke.up.toHead), vector(stroke.up.edge)), up)
-    .multiply(facing(vector(shape.toHead), vector(shape.edge)).invert());
-  const shaft = vector(shape.toHead).applyQuaternion(turned);
-  // The piece's size in the world, which turning it leaves alone.
-  const scale = new THREE.Vector3().setFromMatrixScale(
-    rig.matrix('tool').multiply(inBone),
-  ).x;
-  closeFist(rig.root, 'l');
-  const {r, l} = shape.holds;
-  const second = vector(l)
-    .sub(vector(r))
-    .multiplyScalar(scale)
-    .applyQuaternion(turned)
-    .add(fist);
-  takeHold(rig, 'r', fist, shaft);
-  takeHold(rig, 'l', second, shaft);
-  // Last, since it hangs from the right hand: its grip in the right fist.
-  const piece = new THREE.Matrix4().compose(
-    fistCentre(rig.root, 'r').sub(
-      vector(r).multiplyScalar(scale).applyQuaternion(turned),
-    ),
-    turned,
-    new THREE.Vector3(scale, scale, scale),
-  );
-  rig.place('tool', piece.multiply(inBone.clone().invert()));
+  const turned = between(
+    placement(tool, fist, down.toHead, down.edge),
+    placement(tool, fist, stroke.up.toHead, stroke.up.edge),
+    up,
+  ).turned;
+  wield(rig, tool, {at: fist, turned}, true);
 }

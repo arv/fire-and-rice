@@ -1,0 +1,240 @@
+/**
+ * The soldiers' fighting: the ashigaru's long spear, the musketeer's
+ * matchlock, and the samurai's sword from the saddle.
+ */
+import type {Mover} from './clips.ts';
+import {handTo, mix, pulse, ramp, stance, vec} from './poseHelpers.ts';
+import type {Rig} from './rig.ts';
+import {
+  between,
+  placement,
+  placementNow,
+  putTool,
+  spotOn,
+  STROKES,
+  swingTool,
+  takeHold,
+  wield,
+  type HeldTool,
+  type Placement,
+} from './toolSwing.ts';
+
+const TAU = Math.PI * 2;
+
+/** Seconds of each soldier's clips. A thrust, a blow with the gun and a cut
+ * come about as often as the sim strikes; a reload takes as long as the
+ * quicker of its two (VOLLEY_RELOAD_DRILLED_TICKS). */
+export const THRUST_SECONDS = 1.2;
+export const CLUB_SECONDS = 1.5;
+export const SLASH_SECONDS = 1.3;
+export const RELOAD_SECONDS = 5;
+
+/** The spear laid level from the right hip, `out` of the way through its
+ * thrust, 0 on guard; both hands on it. */
+function spearFrom(
+  rig: Rig,
+  tool: HeldTool,
+  out: number,
+  height: number,
+  rise: number,
+): void {
+  const grip = vec(-0.25 + 0.08 * out, height + 0.06 * out, -0.2 + 0.52 * out);
+  wield(
+    rig,
+    tool,
+    placement(tool, grip, [0.12 - 0.04 * out, rise, 1], [1, 0, 0]),
+    true,
+  );
+}
+
+/** On guard, drawn back, driven out with a lunge, and brought back. */
+export function thrust(rig: Rig, t: number, {tool}: Mover): void {
+  const draw = pulse(t, 0.12, 0.38, 0.4, 0.52);
+  const out = pulse(t, 0.4, 0.52, 0.68, 0.96);
+  stance(rig, {
+    hips: [0, -0.12 - 0.05 * out, -0.07 * draw + 0.24 * out],
+    yaw: -34,
+    l: [0.02, 0.26 + 0.2 * out],
+    r: [-0.04, -0.24],
+    toes: [-8, -48],
+  });
+  rig.turn('spine_01', 'x', 7 - 5 * draw + 14 * out);
+  rig.turn('spine_02', 'y', -8 * draw + 14 * out);
+  rig.turn('neck_01', 'y', 28);
+  if (tool) spearFrom(rig, tool, out - 0.28 * draw, 0.98, 0.02);
+}
+
+/** The spear wall: down on one knee, the butt low and the point raised to a
+ * horse's chest, waiting. */
+export function braced(rig: Rig, t: number, {tool}: Mover): void {
+  const breath = Math.sin(t * TAU);
+  stance(rig, {
+    hips: [0, -0.46, -0.06],
+    yaw: -26,
+    l: [0.06, 0.36],
+    r: [-0.08, -0.4, 0.04],
+    toes: [-6, -50],
+  });
+  rig.turn('spine_01', 'x', 16 + breath);
+  rig.turn('neck_01', 'y', 22);
+  rig.turn('neck_01', 'x', -10);
+  if (!tool) return;
+  wield(
+    rig,
+    tool,
+    placement(
+      tool,
+      vec(-0.26, 0.47 + 0.006 * breath, -0.16),
+      [0.1, 0.3, 1],
+      [1, 0, 0],
+    ),
+    true,
+  );
+}
+
+/** Running at the enemy with the spear levelled at the hip. */
+export function spearCharge(rig: Rig, t: number, {tool}: Mover): void {
+  const bob = Math.abs(Math.cos(t * TAU));
+  rig.turn('spine_01', 'x', 18);
+  rig.turn('spine_02', 'y', -10 + 4 * Math.sin(t * TAU));
+  rig.turn('neck_01', 'x', -14);
+  if (tool) spearFrom(rig, tool, 0.28, 0.93 + 0.04 * bob, 0.06);
+}
+
+/** The gun held across the chest, muzzle up past the left shoulder. */
+function atThePort(tool: HeldTool): Placement {
+  return placement(
+    tool,
+    vec(-0.2, 1.05, 0.2),
+    [0.6, 0.72, 0.28],
+    [-0.5, 0.2, 0.85],
+  );
+}
+
+/** The gun the wrong way round, held by its barrel: the stock is what
+ * strikes. */
+function asClub(gun: HeldTool): HeldTool {
+  return {
+    ...gun,
+    shape: {
+      toHead: [0, 0, -1],
+      edge: [0, 1, 0],
+      holds: {r: [0, 0.04, 0.66], l: [0, 0.04, 0.84]},
+    },
+  };
+}
+
+/**
+ * Clubbing with the stock, for what has come too close to shoot: both hands
+ * on the barrel, up over the right shoulder, and down.
+ */
+export function clubStrike(rig: Rig, t: number, {tool}: Mover): void {
+  const up = t < 0.62 ? ramp(t, 0.08, 0.62) : 1 - ramp(t, 0.62, 0.78);
+  stance(rig, {
+    hips: [0, -0.1, 0.16 * (1 - up)],
+    yaw: -16,
+    l: [0.04, 0.3],
+    r: [-0.04, -0.18],
+    toes: [-6, -34],
+  });
+  rig.turn('spine_01', 'x', 20 * (1 - up) - 5 * up);
+  rig.turn('spine_02', 'y', -18 * up + 8);
+  rig.turn('neck_01', 'y', 14);
+  if (tool) swingTool(rig, asClub(tool), STROKES.club, up);
+}
+
+/** The left foot forward, as one stands to fire and to load. */
+function loadingStance(rig: Rig): void {
+  stance(rig, {
+    hips: [0, -0.06, 0],
+    l: [0.02, 0.18],
+    r: [-0.02, -0.14],
+    toes: [0, -20],
+  });
+}
+
+/**
+ * A shot and the loading after it, once through: the aim and its kick; the
+ * gun grounded, muzzle up; powder from the flask at the hip into the
+ * muzzle; the ball rammed home; and the gun brought up across the chest.
+ * The design's own pose is the aim.
+ */
+export function reload(rig: Rig, t: number, {tool}: Mover): void {
+  const kick = pulse(t, 0.045, 0.065, 0.075, 0.13);
+  const lower = ramp(t, 0.13, 0.25);
+  const port = ramp(t, 0.78, 0.9);
+  loadingStance(rig);
+  rig.turn('spine_02', 'x', -9 * kick);
+  rig.turn('upperarm_l', 'x', -9 * kick);
+  rig.turn('upperarm_r', 'x', -9 * kick);
+  if (!tool) return;
+  if (lower <= 0) return;
+  const aim = placementNow(rig, tool);
+  // The head bends to the work.
+  const work = pulse(t, 0.2, 0.3, 0.76, 0.86);
+  rig.turn('spine_01', 'x', 8 * work);
+  rig.turn('neck_01', 'x', 10 * work);
+  const grounded = placement(
+    tool,
+    vec(0.02, 0.22, 0.34),
+    [0, 1, 0.18],
+    [0, 0.18, -1],
+  );
+  const gun =
+    port > 0
+      ? between(grounded, atThePort(tool), port)
+      : between(aim, grounded, lower);
+  const barrel = vec(0, 0, 1).applyQuaternion(gun.turned);
+  // The left hand slides up the barrel to hold it steady, and back to the
+  // fore-end to carry it.
+  const steady = mix(0.36, 0.72, lower * (1 - port));
+  const leftAt = spotOn(rig, tool, gun, [0, 0.03, steady]);
+  takeHold(rig, 'l', leftAt, barrel);
+  const muzzle = spotOn(rig, tool, gun, [0, 0.05, 1.31]);
+  const flask = vec(-0.28, 0.98, 0.1);
+  const toFlask = pulse(t, 0.22, 0.28, 0.3, 0.36);
+  const toMuzzle = pulse(t, 0.3, 0.38, 0.74, 0.8);
+  // Four strokes of the ramrod.
+  const ram =
+    t > 0.46 && t < 0.74
+      ? 0.5 - 0.5 * Math.cos(((t - 0.46) / 0.28) * TAU * 4)
+      : 0;
+  if (port < 1) {
+    handTo(rig, 'r', gun.at, 1);
+    handTo(rig, 'r', flask, toFlask);
+    handTo(rig, 'r', muzzle.add(vec(-0.03, 0.04 + 0.2 * ram, 0)), toMuzzle);
+  }
+  if (port >= 1) takeHold(rig, 'r', gun.at, barrel);
+  putTool(rig, tool, gun);
+}
+
+/** The long sword raised, then cut down past the horse's neck. */
+export function slash(rig: Rig, t: number): void {
+  const up = t < 0.6 ? ramp(t, 0, 0.6) : 1 - ramp(t, 0.6, 0.78);
+  rig.turn('spine_02', 'y', 26 * up - 16);
+  rig.turn('spine_01', 'x', 16 * (1 - up));
+  rig.turn('upperarm_r', 'x', -70 * up + 34 * (1 - up));
+  rig.turn('lowerarm_r', 'x', -30 * up + 20 * (1 - up));
+}
+
+/** Low over the horse's neck, the sword held out ahead, point first. */
+export function rideDown(rig: Rig, t: number, {tool}: Mover): void {
+  const a = t * TAU;
+  rig.turn('spine_01', 'x', 24 + 3 * Math.sin(a * 2));
+  rig.turn('spine_02', 'x', 9);
+  rig.turn('spine_02', 'y', 10);
+  rig.turn('neck_01', 'x', -24);
+  if (!tool) return;
+  const shoulder = rig.where('upperarm_r');
+  wield(
+    rig,
+    tool,
+    placement(
+      tool,
+      shoulder.add(vec(-0.2, -0.12 + 0.02 * Math.sin(a * 2), 0.46)),
+      [-0.12, 0.12, 1],
+      [0, -1, 0.1],
+    ),
+    false,
+  );
+}

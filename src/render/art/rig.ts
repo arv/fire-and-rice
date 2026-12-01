@@ -18,6 +18,8 @@ export interface Rig {
   reset(): void;
   /** Turn a joint, and all below it, about an axis through it. */
   turn(joint: string, axis: Axis, degrees: number): void;
+  /** Turn a joint to face a given way in the world. */
+  face(joint: string, facing: THREE.Quaternion): void;
   /** Put a joint exactly here, whatever it hangs from is doing. */
   place(joint: string, matrix: THREE.Matrix4): void;
   /** Move the hips, and so the whole body, in metres. */
@@ -106,6 +108,9 @@ export function rigOf(root: THREE.Object3D): Rig {
       apply(bone(name), swing);
     },
     where,
+    face(name, facing) {
+      face(bone(name), facing);
+    },
     place(name, matrix) {
       const joint = bone(name);
       new THREE.Matrix4()

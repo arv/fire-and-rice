@@ -58,6 +58,15 @@ const GALLOP_SPEED = 2;
 const FADE = 0.2;
 /** Seconds a fall takes. */
 const FALL = 0.9;
+/** A blow rocks whoever takes it back this far, in radians, for this many
+ * seconds. */
+const JOLT = 0.17;
+const JOLT_SECONDS = 0.28;
+/** Where a hit rocks a body about, in metres up: the feet, or the saddle. */
+const SADDLE_PIVOT = 1.7;
+/** A shot sets the action to fighting for a moment. Fighting that goes on
+ * longer than this is blows, not the shot. */
+const SHOT_SECONDS = 0.4;
 /** A good is drawn this big on a back. The stand-in goods were modelled for
  * people half as large again as life. */
 const GOODS_SCALE = 0.62;
@@ -96,8 +105,18 @@ export interface UnitSeen {
   action: number;
   /** Its ability is running: a spear wall set, a charge. */
   ability: boolean;
+  /** Its ability cannot be used again yet: for a musketeer, a shot has been
+   * fired and the gun is being loaded. */
+  cooling: boolean;
+  /** Ordered to attack, so a spearman on the move runs with his spear down. */
+  attacking: boolean;
+  /** Health, 0..255. A drop is a hit. */
+  health: number;
   good: GoodId | typeof NO_GOOD;
   count: number;
+  /** For a pose sheet (render/dev/cast.ts): show this share of the way
+   * through the clip, whatever the time. */
+  moment?: number;
 }
 
 /** One playing clip, with the one it is leaving. */
@@ -114,6 +133,11 @@ interface Motion {
   horse: Playing;
   /** Seconds since it died; 0 while it lives. */
   dead: number;
+  /** Seconds since a musketeer fired, while it loads; else -1. */
+  loading: number;
+  /** Health as last seen, and seconds left of a hit's jolt. */
+  health: number;
+  jolt: number;
   seen: number;
 }
 
@@ -180,11 +204,14 @@ export function clipFor(unit: UnitSeen): ClipName {
     unit.kind === U.musketeer ||
     unit.kind === U.samurai;
   if (unit.moving) {
+    if (unit.kind === U.samurai && unit.ability) return 'charge';
+    if (unit.kind === U.ashigaru && unit.attacking) return 'charge';
     return !soldier && unit.good !== NO_GOOD ? 'haul' : 'walk';
   }
   if (unit.action === UnitAction.fight) return soldier ? 'fight' : 'work';
   if (unit.kind === U.ashigaru && unit.ability) return 'brace';
   if (unit.action === UnitAction.work && !soldier) return 'work';
+  if (unit.kind === U.musketeer && unit.cooling) return 'reload';
   return 'idle';
 }
 
@@ -298,6 +325,9 @@ export class PeopleLayer {
         rider: start((unit.id * 0.618) % 1),
         horse: start((unit.id * 0.382) % 1),
         dead: 0,
+        loading: -1,
+        health: unit.health,
+        jolt: 0,
         seen: 0,
       };
       this.#motion.set(unit.id, m);
@@ -305,6 +335,12 @@ export class PeopleLayer {
     m.seen = this.#tick;
     const dead = unit.action === UnitAction.dead;
     m.dead = dead ? m.dead + dt : 0;
+    m.loading =
+      unit.kind === U.musketeer && unit.cooling
+        ? Math.max(0, m.loading) + (m.loading < 0 ? 0 : dt)
+        : -1;
+    m.jolt = unit.health < m.health ? JOLT_SECONDS : Math.max(0, m.jolt - dt);
+    m.health = unit.health;
     if (unit.kind === U.packHorse) {
       this.#packHorse(unit, m, world, dt, goods);
       return;
@@ -316,6 +352,10 @@ export class PeopleLayer {
     const crowd = this.#people.get(key)!;
     let body = world;
     let name = clipFor(unit);
+    // The shot itself reads as fighting for a moment: the kick, not a blow.
+    if (name === 'fight' && m.loading >= 0 && m.loading < SHOT_SECONDS) {
+      name = 'reload';
+    }
     if (unit.kind === U.samurai) {
       // The horse, and then the rider where its back has got to.
       const horse = this.#horse(unit, m, dt);
@@ -331,16 +371,32 @@ export class PeopleLayer {
       if (!dead) body = this.#onBack(world, horse.row, this.#body);
       if (name === 'brace' || name === 'haul' || name === 'work') name = 'idle';
     }
+    if (m.jolt > 0 && !dead) {
+      body = this.#jolted(
+        body,
+        m.jolt,
+        unit.kind === U.samurai ? SADDLE_PIVOT : 0,
+      );
+    }
     const clip = clipOf(model.bake, name);
     play(
       m.rider,
       clip,
       dt,
       unit.moving ? (unit.speed * dt) / STRIDE : dt / clip.duration,
-      dead ? m.dead / FALL : undefined,
+      dead
+        ? m.dead / FALL
+        : name === 'reload'
+          ? Math.max(0, m.loading) / clip.duration
+          : undefined,
     );
     // A rider's walk is the horse's: it keeps the horse's time.
     if (unit.kind === U.samurai && unit.moving) m.rider.phase = m.horse.phase;
+    if (unit.moment !== undefined) {
+      // A moment of 1 is the end of what plays once, not the start again.
+      m.rider.row = frameAt(clip, heldPhase(unit.moment, clip.frames));
+      m.rider.fade = 0;
+    }
     crowd.add(body, unit.tint, m.rider.row, m.rider.fadeRow, m.rider.fade);
     if (dead) return;
     if (unit.kind === U.samurai) {
@@ -349,6 +405,19 @@ export class PeopleLayer {
     if (unit.good !== NO_GOOD) {
       this.#carried(unit, model, m.rider.row, body, goods);
     }
+  }
+
+  /** A body rocked back by a blow, `left` seconds of the jolt to go. */
+  #jolted(body: THREE.Matrix4, left: number, pivot: number): THREE.Matrix4 {
+    const back = JOLT * Math.sin((left / JOLT_SECONDS) * Math.PI);
+    this.#local.makeRotationX(-back);
+    // About a point this high.
+    this.#local.setPosition(
+      0,
+      pivot * (1 - Math.cos(back)),
+      pivot * Math.sin(back),
+    );
+    return this.#body.multiplyMatrices(body, this.#local);
   }
 
   dispose(): void {
@@ -386,6 +455,15 @@ export class PeopleLayer {
         : dt / clip.duration,
       dead ? m.dead / clip.duration : undefined,
     );
+    if (unit.moment !== undefined) {
+      // The horse as it is when its rider is that far through a clip. A fall
+      // is over sooner than the horse's own.
+      const share = dead
+        ? Math.min(1, (unit.moment * FALL) / clip.duration)
+        : unit.moment;
+      m.horse.row = frameAt(clip, heldPhase(share, clip.frames));
+      m.horse.fade = 0;
+    }
     return m.horse;
   }
 

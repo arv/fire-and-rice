@@ -11,6 +11,7 @@ import {
   AUX_FIELDS,
   AUX_STRIDE,
   FLAG_ABILITY,
+  FLAG_COOLING,
   MAX_UNITS,
   PUBLISH_INTERVAL_MS,
   type SabReader,
@@ -28,6 +29,7 @@ import type {
   UnitTypeId as Kind,
 } from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
+import * as Order from '../sim/ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
 import type {PeopleLayer} from './art/peopleLayer.ts';
@@ -50,6 +52,7 @@ import type {BakedClip} from './walker/bakeBones.ts';
 import {WalkerCrowd} from './walker/walkerCrowd.ts';
 
 const kindAt = AUX_FIELDS.indexOf('kind');
+const orderAt = AUX_FIELDS.indexOf('order');
 const ownerAt = AUX_FIELDS.indexOf('owner');
 const actionAt = AUX_FIELDS.indexOf('action');
 const goodAt = AUX_FIELDS.indexOf('carryGood');
@@ -488,6 +491,9 @@ export class People {
             speed,
             action,
             ability: (latest.aux[row + flagsAt]! & FLAG_ABILITY) !== 0,
+            cooling: (latest.aux[row + flagsAt]! & FLAG_COOLING) !== 0,
+            attacking: latest.aux[row + orderAt] === Order.attack,
+            health: latest.aux[row + healthAt]!,
             good,
             count: latest.aux[row + countAt]!,
           },
