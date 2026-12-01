@@ -103,6 +103,15 @@
   font-weight: bold;
 }
 
+.hud dialog.briefing {
+  max-width: min(520px, calc(100vw - 32px));
+  border: 2px solid var(--line);
+
+  .objectives small {
+    font-size: 12.5px;
+  }
+}
+
 /* A dialog's button takes focus as the dialog opens, and its tooltip with
  * it: below the buttons, where it covers none of what is being asked. */
 .hud dialog .tip {

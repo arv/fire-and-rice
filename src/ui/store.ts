@@ -8,6 +8,7 @@ import type {BuildChord} from '../input/buildKeys';
 import type {OrderMode} from '../input/orders';
 import type {
   BuildingSnap,
+  MissionSnap,
   NetStatus,
   OutcomeSnap,
   PlayerSnap,
@@ -38,6 +39,13 @@ export const [outcome, setOutcome] = createSignal<OutcomeSnap | null>(null);
 /** The end screen the player has closed: the one for being out, or the one
  * for the decision. */
 export const [endClosed, setEndClosed] = createSignal<'fallen' | 'over' | null>(
+  null,
+);
+/** The campaign mission being played, with its checklist, or null. */
+export const [mission, setMission] = createSignal<MissionSnap | null>(null);
+/** The briefing on the screen: the one a mission opens on, whose closing
+ * starts the clock, or one asked for again. */
+export const [briefing, setBriefing] = createSignal<'start' | 'again' | null>(
   null,
 );
 export const [selectedUnits, setSelectedUnits] = createSignal<
@@ -148,6 +156,8 @@ export function resetMatchState(): void {
   setPlayers([]);
   setOutcome(null);
   setEndClosed(null);
+  setMission(null);
+  setBriefing(null);
   setSelectedUnits([]);
   setSelectedBuilding(null);
   setPlacing(null);

@@ -26,6 +26,7 @@ import {countdownLine, stillPlaying} from './endView';
 import type {HudHooks} from './hooks';
 import {Glyph, type GlyphName} from './icons';
 import {Minimap} from './Minimap';
+import {MissionBriefing, MissionPanel} from './MissionPanel';
 import {useMe} from './standing';
 import {StatisticsWindow} from './Statistics';
 import {
@@ -479,6 +480,7 @@ function News(props: {hooks: HudHooks}): JSX.Element {
   );
   return (
     <div class="news" aria-live="polite">
+      <MissionPanel />
       {/* The cards announce nothing themselves: this one line does. */}
       <For each={offered()}>
         {from => (
@@ -558,6 +560,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
       <Show when={props.hooks.onCommand && playing()}>
         <SurrenderDialog hooks={props.hooks} />
       </Show>
+      <MissionBriefing hooks={props.hooks} />
       <EndScreen hooks={props.hooks} />
     </div>
   );

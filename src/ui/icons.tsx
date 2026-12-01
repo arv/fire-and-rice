@@ -116,6 +116,7 @@ const GLYPHS = {
   ],
   warning: ['M12 3l10 18H2z', 'M12 9v6', 'f:M11 17h2v2h-2z'],
   check: ['M4 12l5 6L20 6'],
+  unchecked: ['M5 5h14v14H5z'],
   typhoon: [
     'M12 9a3 3 0 1 0 .1 0z',
     'M15 12c0-8-7-11-12-8 5-1 7 1 7 5M9 12c0 8 7 11 12 8-5 1-7-1-7-5',

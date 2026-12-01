@@ -67,6 +67,26 @@ may send what it likes, and the sim does the refusing.
 `countdownEnd`. A player record has `fallenTick` and `surrendered`. Whoever
 owns a world stops ticking it once the outcome is `over`.
 
+## The campaign
+
+A mission is a row of `MISSION_DEFS` (`sim/defs/missions.ts`): a recipe and a
+list of objectives, each a label and an `ObjectiveGoal`. A goal is read off the
+world (`sim/systems/objectives.ts`), and the only state a mission adds is
+`world.missionId` and the latches in `world.objectivesDone`: a met objective
+stays met. With a list, meeting all of it wins for seat 0, that seat's fall
+loses, and the rivals' fall ends nothing by itself; a rival can still win by
+prestige. The screen gets `StructuralUpdate.mission` (`protocol/
+missionSnap.ts`). Campaign progress belongs to the browser, not to a world
+(`ui/campaign.ts`), and is kept by mission key. The server plays no missions.
+
+`setup` changes the player's opening only: settlers, ashigaru, the
+headquarters' stock, and buildings that stand finished, counted from the
+headquarters' corner. A building the map no longer takes is an error at boot.
+The maps are `sim/defs/maps/*.map.json`, ordinary map files, made with the
+editor's tools by `tools/campaign/makeMaps.ts`. `sim/ai/missionPlayer.ts` is a
+stand-in that wins each mission with a player's orders alone: the tests use it,
+and `tools/campaign/play.ts` prints when it meets each objective.
+
 ## The grid
 
 `src/sim/footprint.ts`: sizes S, M and L are squares of 1, 2 and 3 tiles
@@ -122,9 +142,7 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
 - **Winning has gaps.** There are no teams, so "the last player standing"
   is one seat. The computer player neither seeks prestige nor answers a
   rival's countdown. A networked match whose people are all eliminated goes
-  on until one computer seat is left, and only then is there a replay. A
-  campaign's objectives are not judged yet: `judge()` in
-  `sim/systems/victory.ts` is where they go.
+  on until one computer seat is left, and only then is there a replay.
 - **Computer seats play Normal only.** Easy and Hard share its profile (Easy
   also waits until minute 30 to attack). What a brain knows of its rivals
   comes through `sim/ai/sight.ts` alone, which keeps to what the server would

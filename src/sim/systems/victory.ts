@@ -7,9 +7,11 @@
  * It decides; it stops nothing. Whoever owns the world (the sim worker, the
  * server) stops ticking it once the outcome is `over`.
  *
- * A campaign mission's objectives, when they come, are one more judge: they
- * call decide() from judge().
+ * A campaign mission with a checklist is judged by it (objectives.ts): meeting
+ * it all wins, and the rivals' fall ends nothing by itself. A rival can still
+ * win by prestige.
  */
+import {missionDef, type ObjectiveGoal} from '../defs/missions.ts';
 import {EVERYONE} from '../events.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Event from '../ids/eventKindEnum.ts';
@@ -18,6 +20,7 @@ import {NO_ID} from '../ids/types.ts';
 import type {Owner} from '../ids/types.ts';
 import {emit, type World} from '../world.ts';
 import {applySurrender, seatedSlice, tickConquest} from './conquest.ts';
+import {missionWinner} from './objectives.ts';
 import {
   castleTimeSlice,
   forgetSamurai,
@@ -49,11 +52,30 @@ export function decide(world: World, winner: Owner): void {
   emit(world, {kind: Event.matchOver, playerId: EVERYONE, winner});
 }
 
+/** A checklist's verdict, or else a countdown that has run out. */
+function judgeMission(world: World, goals: readonly ObjectiveGoal[]): void {
+  const winner = missionWinner(world, goals);
+  const shogun = winner === undefined ? judgeCountdown(world) : NO_ID;
+  if (shogun !== NO_ID) {
+    decide(world, shogun);
+    return;
+  }
+  if (winner === undefined) return;
+  world.outcome.countdownBy = NO_ID;
+  world.outcome.countdownEnd = NO_ID;
+  decide(world, winner);
+}
+
 /**
  * The last seat that does not count as defeated wins. A match of one seat has
  * nobody to outlast: it ends, unwon, only when that seat is out.
  */
 function judge(world: World): void {
+  const goals = missionDef(world.missionId)?.objectives.map(o => o.goal);
+  if (goals?.length) {
+    judgeMission(world, goals);
+    return;
+  }
   const standing = world.players.filter(p => !countsAsDefeated(p));
   const alone = world.players.length === 1;
   if (standing.length <= (alone ? 0 : 1)) {

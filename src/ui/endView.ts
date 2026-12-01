@@ -94,8 +94,16 @@ function howLost(me: PlayerSnap): string {
     : 'You lost your last headquarters and castle.';
 }
 
-function reasonOver(outcome: OutcomeSnap, me: PlayerSnap): string {
+function reasonOver(
+  outcome: OutcomeSnap,
+  me: PlayerSnap,
+  checklist: boolean,
+): string {
   const {winner} = outcome;
+  if (checklist && winner === me.id && outcome.countdownBy !== winner) {
+    return 'Every objective is met.';
+  }
+  if (checklist && winner === NO_ID && !me.alive) return howLost(me);
   if (winner === NO_ID) {
     return me.surrendered ? 'You surrendered.' : 'Nobody is left standing.';
   }
@@ -119,6 +127,8 @@ export function endView(
   players: readonly PlayerSnap[],
   me: Owner,
   tick: number,
+  /** The match is a mission with a checklist, which is how it is won. */
+  checklist = false,
 ): EndView | null {
   const mine = players.find(p => p.id === me);
   if (!outcome || !mine) return null;
@@ -142,9 +152,14 @@ export function endView(
   }
   return {
     stage: 'over',
+    // A mission is lost, even when no one else has won it.
     title:
-      winner === me ? 'Victory' : winner === NO_ID ? 'No winner' : 'Defeat',
-    reason: reasonOver(outcome, mine),
+      winner === me
+        ? 'Victory'
+        : winner === NO_ID && !checklist
+          ? 'No winner'
+          : 'Defeat',
+    reason: reasonOver(outcome, mine, checklist),
     length: clock(tick),
     rows,
   };

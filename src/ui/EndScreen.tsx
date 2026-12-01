@@ -8,14 +8,16 @@
  */
 import {For, Show, createMemo, onMount, type JSX} from 'solid-js';
 import {SEAT_COLOURS} from '../shared/seatColours';
+import {missionDef} from '../sim/defs/missions';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
-import type {Owner} from '../sim/ids/types';
+import {NO_ID, type Owner} from '../sim/ids/types';
 import './endScreen.css';
 import {endView, type EndView} from './endView';
 import type {HudHooks} from './hooks';
 import {finalFigures, short} from './statsView';
 import {
   endClosed,
+  mission,
   myPlayerId,
   outcome,
   players,
@@ -28,7 +30,9 @@ import {TipButton} from './Tooltip';
 import {
   KEEP_PLAYING_WORDS,
   LOOK_WORDS,
+  NEXT_MISSION_WORDS,
   REPLAY_WAITS,
+  RETRY_MISSION_WORDS,
   SURRENDER_CONFIRM_WORDS,
   TO_MENU_WORDS,
   WATCH_REPLAY_WORDS,
@@ -37,7 +41,13 @@ import {
 /** What the end screen has to say, if anything. */
 export function useEnd(): () => EndView | null {
   return createMemo(() =>
-    endView(outcome(), players(), myPlayerId(), simTick()),
+    endView(
+      outcome(),
+      players(),
+      myPlayerId(),
+      simTick(),
+      !!missionDef(mission()?.id ?? NO_ID)?.objectives.length,
+    ),
   );
 }
 
@@ -63,6 +73,17 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
   onMount(() => queueMicrotask(() => dialog.isConnected && dialog.showModal()));
   const over = (): boolean => props.end().stage === 'over';
   const waits = (): boolean => !over() && !!props.hooks.replayWaits;
+  /** A mission's way on: the next one after a win, or this one again. */
+  const onward = createMemo(() => {
+    const id = mission()?.id;
+    if (id === undefined || !props.hooks.onPlayMission) return null;
+    if (props.end().title !== 'Victory') {
+      return {id, name: 'Try again', tip: RETRY_MISSION_WORDS};
+    }
+    return missionDef(id + 1)
+      ? {id: id + 1, name: 'Next mission', tip: NEXT_MISSION_WORDS}
+      : null;
+  });
   return (
     <dialog
       ref={dialog}
@@ -109,10 +130,23 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
         </tbody>
       </table>
       <form method="dialog">
+        <Show when={onward()}>
+          {way => (
+            <TipButton
+              class="primary"
+              type="button"
+              autofocus
+              tip={way().tip}
+              onClick={() => props.hooks.onPlayMission?.(way().id)}
+            >
+              {way().name}
+            </TipButton>
+          )}
+        </Show>
         <TipButton
-          class="primary"
+          classList={{primary: !onward()}}
           type="button"
-          autofocus
+          autofocus={!onward()}
           tip={TO_MENU_WORDS}
           onClick={() => props.hooks.onMenu()}
         >

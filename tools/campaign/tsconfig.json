@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    // Node loads the script and the sim straight from source.
+    "types": ["node", "vite/client"]
+  },
+  "include": ["*.ts"]
+}

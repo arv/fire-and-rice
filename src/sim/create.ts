@@ -8,8 +8,8 @@ import {
   START_STOCK,
 } from './defs/economy.ts';
 import {MAP_SIZE_BY_SEATS} from './defs/mapGen.ts';
-import {missionDef} from './defs/missions.ts';
-import {doorTile, FACE_SOUTH} from './footprint.ts';
+import {MISSION_SEAT, missionDef, type MissionSetup} from './defs/missions.ts';
+import {doorTile, FACE_SOUTH, placementProblem} from './footprint.ts';
 import * as BuildingTypeId from './ids/buildingTypeIdEnum.ts';
 import * as Match from './ids/matchStateEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
@@ -135,9 +135,37 @@ function muster(
   }
 }
 
+/**
+ * What a mission has standing when it opens. A map that has changed under
+ * its mission must not boot with a building on water or in a wall, so a bad
+ * spot is an error.
+ */
+function prebuild(
+  world: World,
+  setup: MissionSetup,
+  owner: number,
+  start: StartSpot,
+): void {
+  for (const {type, dx, dy, facing = FACE_SOUTH} of setup.buildings ?? []) {
+    const x = start.x + dx;
+    const y = start.y + dy;
+    const view = {map: world.map, buildings: world.buildings.values()};
+    const problem = placementProblem(view, owner, type, x, y, facing);
+    if (problem) {
+      throw new Error(`building ${type} at ${dx},${dy}: ${problem}`);
+    }
+    placeBuilding(world, type, owner, x, y, {built: true, facing});
+  }
+}
+
 /** A seat's opening: the headquarters with its stock, settlers and
- * ashigaru in front of it. */
-function settle(world: World, owner: number, start: StartSpot): Building {
+ * ashigaru in front of it, and in a mission whatever else stands. */
+function settle(
+  world: World,
+  owner: number,
+  start: StartSpot,
+  setup: MissionSetup = {},
+): Building {
   const hq = placeBuilding(
     world,
     BuildingTypeId.headquarters,
@@ -146,10 +174,12 @@ function settle(world: World, owner: number, start: StartSpot): Building {
     start.y,
     {built: true},
   );
-  hq.stock = {...START_STOCK};
+  hq.stock = {...(setup.stock ?? START_STOCK)};
+  prebuild(world, setup, owner, start);
   const door = doorTile({x: start.x, y: start.y, side: 3}, FACE_SOUTH);
-  muster(world, UnitTypeId.settler, owner, door.x, door.y + 2, START_SETTLERS);
-  muster(world, UnitTypeId.ashigaru, owner, door.x, door.y + 5, START_ASHIGARU);
+  const {settlers = START_SETTLERS, ashigaru = START_ASHIGARU} = setup;
+  muster(world, UnitTypeId.settler, owner, door.x, door.y + 2, settlers);
+  muster(world, UnitTypeId.ashigaru, owner, door.x, door.y + 5, ashigaru);
   return hq;
 }
 
@@ -192,7 +222,10 @@ export function createWorld(
     ));
   }
   const world = emptyWorld(config, map, starts, rng.state);
-  starts.forEach((start, owner) => settle(world, owner, start));
+  const setup = missionDef(world.missionId)?.setup;
+  starts.forEach((start, owner) =>
+    settle(world, owner, start, owner === MISSION_SEAT ? setup : undefined),
+  );
   // Nobody has a mirror yet; the first snapshot carries the whole map.
   world.pendingDeltas.length = 0;
   return world;
