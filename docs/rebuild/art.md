@@ -437,8 +437,7 @@ than a real one). The horse is Quaternius's, standing, without a saddle.
   about two tiles of its hut walks out and fishes from near the tip
   (`jettyWalk.ts`); farther off it stands at the bank. Carriers and door goods
   stay on the sim's door tile. A player's door is always south, so a player
-  cannot build where water lies directly south. **Erik has not seen this
-  decided.**
+  cannot build where water lies directly south. **Erik approved the look** (2026-12-01).
 
 Still stand-ins: the ground's shape and paint, health bars and badges.
 
