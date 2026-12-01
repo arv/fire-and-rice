@@ -327,8 +327,10 @@ recipes and builders from `tools/art/`.
 
 ### Wave 3 and playtest requests (started 2026-12-01)
 
-Erik: "Start wave 3 in the background. New sessions as needed." At most 5 side
-sessions at once.
+Erik: "Start wave 3 in the background. New sessions as needed." The limit is
+5 side sessions at once; for the last three tasks below Erik chose "Start all
+now", making 8. Where tasks touch the same files, the conflicts are settled
+when their branches are merged.
 
 | Task | State |
 |---|---|
@@ -338,9 +340,9 @@ sessions at once.
 | Rice from granaries to the HQ ("Yes, fix it") | Running |
 | Keyboard shortcuts for buildings | Running |
 | Paths as good as the old game's | Running |
-| Full-screen shortcut (Alt+Enter, if that is the usual one) | Waiting for a slot |
-| Edge scrolling | After the full-screen shortcut |
-| Tooltips on everything, from one shared class | After shortcuts and submission |
+| Full-screen shortcut (Alt+Enter) | Running |
+| Edge scrolling | Running |
+| Tooltips on everything, from one shared class | Running |
 
 Winning (conquest, prestige, an end screen, surrender) stays in wave 4, so a
 match against the computer cannot end yet.
