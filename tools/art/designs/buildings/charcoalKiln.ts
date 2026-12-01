@@ -1,8 +1,8 @@
 /**
  * Charcoal kiln, tier I. An earth-banked clay mound with a stout chimney at
  * the back, and a fire burning in a stone arch at the front (the tell).
- * A low thatch shed stands on the east. No wood or charcoal lies about:
- * those show only as the game's goods.
+ * Wood waits in a low thatch shed on the east; the charcoal lies in the
+ * yard as black sticks, in a basket and in straw bales.
  */
 import {block, piece} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part, Surface, Vec3} from '../../recipes/types.ts';
@@ -32,6 +32,34 @@ function lying(
     tilt: [90, 0],
     size: [width, length, height],
   };
+}
+
+/** Round sticks stacked with their ends to the south. */
+function stack(
+  x: number,
+  north: number,
+  length: number,
+  rows: number,
+  base: number,
+  thick: number,
+  sides: readonly [Surface, Surface],
+  end?: Surface,
+): Part[] {
+  const parts: Part[] = [];
+  for (let row = 0; row < rows; row++) {
+    const count = base - row;
+    for (let i = 0; i < count; i++) {
+      const east = x + (i - (count - 1) / 2) * thick;
+      const up = thick / 2 + row * thick * 0.86;
+      // Not all cut to one length.
+      const long = length - ((i * 3 + row * 2) % 4) * 0.035;
+      parts.push(lying(sides[(i + row) % 2]!, [east, up, north], thick, long));
+      if (end) {
+        parts.push(lying(end, [east, up, north + long], thick * 0.74, 0.02));
+      }
+    }
+  }
+  return parts;
 }
 
 /** Wedge stones set round the top of the mouth. */
@@ -131,7 +159,7 @@ function chimney(): Part[] {
   ];
 }
 
-/** The low thatch roof the wood waits under. */
+/** Logs waiting under a low thatch roof, their cut ends to the south. */
 function woodShed(): Part[] {
   const x = 1.4;
   return [
@@ -141,6 +169,41 @@ function woodShed(): Part[] {
       ),
     ),
     {roof: 'thatch', at: [x, 0.94, -1.02], turn: 90, size: [1.5, 1.2, 0.4]},
+    ...stack(x, -1.72, 1.9, 3, 4, 0.23, ['wood', 'earth'], 'cutwood'),
+  ];
+}
+
+/** What the kiln makes, set out in the yard. */
+function charcoal(): Part[] {
+  const bag = 0.5;
+  // The bale's pivot is at its middle.
+  const low = 0.479 * bag;
+  return [
+    // Straw bales, two below and one on top.
+    piece('SM_Prop_StrawBag_01', [-1.5, low, 1.22], 80, bag),
+    piece('SM_Prop_StrawBag_01', [-1.48, low, 1.68], 93, bag),
+    piece('SM_Prop_StrawBag_01', [-1.49, low + 0.38, 1.45], 86, bag),
+    // Fresh charcoal: black sticks, and a basket heaped with them.
+    ...stack(1.38, 0.86, 0.66, 3, 5, 0.19, ['charred', 'charred']),
+    piece('SM_Prop_Basket_01', [0.55, 0, 1.5], 0, 1.05),
+    block('dome', 'charred', [0.55, 0.6, 1.5], [0.44, 0.1, 0.44]),
+    // Sticks of it standing up out of the basket: [east, south, two leans].
+    ...(
+      [
+        [-0.11, -0.02, 8, 24],
+        [0.0, -0.1, -22, 4],
+        [0.11, -0.01, 4, -26],
+        [-0.03, 0.08, 20, 10],
+        [0.07, 0.09, 24, -12],
+        [0.01, 0.0, -4, -3],
+      ] as const
+    ).map(([east, south, back, side], i): Part => ({
+      block: 'drum',
+      surface: 'charred',
+      at: [0.55 + east, 0.55, 1.5 + south],
+      tilt: [back, side],
+      size: [0.09, 0.3 + (i % 3) * 0.04, 0.09],
+    })),
   ];
 }
 
@@ -159,6 +222,7 @@ const charcoalKiln: BuildingRecipe = {
     ...chimney(),
     ...mouth(),
     ...woodShed(),
+    ...charcoal(),
   ],
 };
 

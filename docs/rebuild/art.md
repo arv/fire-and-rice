@@ -123,9 +123,6 @@ Merging for the game (below) must keep it, or bake the shading.
 
 ## What was used
 
-The table below describes the first designs. Their goods-like props are gone
-([Goods](#goods)).
-
 The pack has **no ready-made houses**: Unreal's pre-assembled buildings did
 not survive the export. The only whole structures are shrines, a pagoda and
 gates. We use one of them (`SM_Bld_Shrine_01`).
@@ -409,17 +406,10 @@ than a real one). The horse is Quaternius's, standing, without a saddle.
   `cargo` (protocol/messages.ts).
 - `/src/render/dev/goods.html` shows every good, or stacks of them
   (`?count=6`); `cast.html` takes `good=` and `cargo=`.
-- **No building design places anything that looks like a good** (Erik,
-  2026-12-01: "they should all go"): no bales, casks, barrels, logs, baskets,
-  sacks, cut stone, heaps of material, fish, wares, or loose tools and
-  weapons. Whatever of those is seen in the world is real. A new design must
-  keep to this. Fixed equipment stays (a forge, an anvil, a mash vat, mortars,
-  a drum, empty racks and counters), and so do crops and plants.
-- This took what told some buildings apart. The woodcutter is now a hut and a
-  chopping stump, the fishery's drying rack hangs empty, and the market's
-  counters are bare. The preview's older recipes (`recipes/buildings.ts`,
-  `styled.ts`), which these designs replace, and the boat's design (drawn in
-  the game without its load) were left as they were.
+- Some building designs have bales, casks, logs, fish and tools in their
+  yards as props, which look the same as goods and are not. **Erik keeps them**
+  (2026-12-01), after seeing the buildings without them and with real stock on
+  a platform. Real stacks stand just outside the front wall.
 
 Still stand-ins: trees and other resource nodes, ground, water, smoke, health
 bars and badges.

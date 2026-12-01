@@ -2,7 +2,7 @@
  * The stable: a shallow shingle-roofed row of three open stalls along the
  * north side, each barred across the front over straw bedding, and a railed
  * paddock of trodden earth to the south with what a horse needs: a water
- * trough and a saddle on its stand. Two tiles square; the way in is the
+ * trough, hay, and a saddle on its stand. Two tiles square; the way in is the
  * gap in the south rail.
  *
  * No horse stands here: a building recipe can only place pack pieces, and the
@@ -65,7 +65,7 @@ function trough(x: number, z: number): Part[] {
 }
 
 /**
- * Straw bedding, flat: the pack's ragged patch of ground covered in straw, turned
+ * Straw bedding: the pack's ragged patch of ground covered in straw, turned
  * differently in each stall, with a few loose stalks kicked out in front.
  */
 function bedding(x: number, stall: number): Part[] {
@@ -81,10 +81,25 @@ function bedding(x: number, stall: number): Part[] {
       ),
       surface: 'straw',
     },
+    block(
+      'dome',
+      'straw',
+      [x + (stall - 1) * 0.3, 0.08, -2.8],
+      [1.2, 0.3, 0.9],
+    ),
     stalk(-0.65, -1.05, 20 + stall * 40),
     stalk(0.2, -0.95, -35 + stall * 25),
     stalk(0.7, -1.1, 70 - stall * 30),
     stalk(-0.1, -1.25, 105 + stall * 15),
+  ];
+}
+
+/** Loose hay heaped round a pole. */
+function haystack(x: number, z: number): Part[] {
+  return [
+    block('drum', 'straw', [x, 0, z], [1.25, 0.7, 1.25]),
+    block('point', 'straw', [x, 0.62, z], [1.55, 1.15, 1.55]),
+    block('drum', 'wood', [x, 1.55, z], [0.11, 0.6, 0.11]),
   ];
 }
 
@@ -127,7 +142,7 @@ const stable: BuildingRecipe = {
   key: 'stable',
   name: 'Stable',
   size: 2,
-  tell: 'barred stalls and a paddock with trough and saddle',
+  tell: 'barred stalls and a paddock with trough, hay and saddle',
   parts: [
     // The stall row, shallow so the game camera still sees into it.
     ...house({
@@ -142,7 +157,7 @@ const stable: BuildingRecipe = {
       rise: 1.35,
       eaves: [0.4, 0.3],
     }),
-    // A dark floor, with straw bedding in each stall and spilling out.
+    // A dark floor, with straw bedding heaped in each stall and spilling out.
     block('box', 'mud', [0, 0, -2.5], [6.8, 0.05, 2.4]),
     ...STALLS.flatMap((x, i) => bedding(x, i)),
     post(-1.15, FRONT, 2.7, 0, 0.55),
@@ -163,6 +178,7 @@ const stable: BuildingRecipe = {
     ...rails([1, SOUTH], [SIDE, SOUTH], 2),
     ...trough(-2.65, 1.2),
     ...saddleStand(2.4, 0.6),
+    ...haystack(2.65, 2.65),
   ],
 };
 

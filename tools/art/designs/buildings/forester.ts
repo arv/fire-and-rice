@@ -2,8 +2,8 @@
  * The forester: a small shingled hut, gable to the front, and beside it a
  * tree nursery. Four rows of young conifers step up from seedlings at the
  * front to head height at the back, so the camera sees all of them. In the
- * yard are seedling trays, saplings with balled roots ready to plant out and
- * a water bucket.
+ * yard are seedling trays, saplings with balled roots ready to plant out, a
+ * water bucket and the spade.
  */
 import {block, house, piece} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
@@ -97,6 +97,9 @@ const forester: BuildingRecipe = {
     ...tray(-1.38, 1.6),
     ...tray(-0.55, 1.6),
     piece('SM_Prop_Bucket_02', [-0.2, 0, 0.5], 30),
+    // The spade, stuck in the ground. Its pivot is 0.34 m above the blade's
+    // tip, so this buries about half the blade.
+    {piece: 'SM_Gen_Wep_Spade_01', at: [0.04, 0.18, 1.2], tilt: [0, -7]},
   ],
 };
 

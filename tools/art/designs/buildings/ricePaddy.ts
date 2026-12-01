@@ -113,6 +113,15 @@ function shed(): Part[] {
       [SHED.x, YARD + SHED.height - 0.2, FRONT],
       [SHED.width, 0.16, 0.14],
     ),
+    // Last year's rice in straw bales, a seedling basket and a bucket.
+    piece(
+      'SM_Prop_StrawBag_Pile_01',
+      [SHED.x + 0.45, YARD + 0.03, SHED.z + 0.25],
+      0,
+      0.6,
+    ),
+    piece('SM_Prop_Basket_01', [SHED.x - 0.65, YARD, FRONT - 0.3]),
+    piece('SM_Prop_Basket_02', [SHED.x - 0.6, YARD, FRONT + 0.35], 15),
     piece('SM_Prop_Bucket_01', [SHED.x - 0.05, YARD, FRONT + 0.3], 30, 0.9),
   ];
 }

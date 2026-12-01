@@ -2,9 +2,9 @@
  * Powder mill, tier III: a yard walled on three sides with the pack's
  * tile-capped earth wall, against blasts. A small powder house stands in the
  * back corner. Two foot-worked stamp hammers pound powder in stone mortars
- * out in the open, where the game camera sees them, with a fire bucket by
- * them. Nothing that goes in or comes out lies about: that shows only as the
- * game's goods.
+ * out in the open, where the game camera sees them. Round them are what
+ * goes in (saltpetre sacks, a tray of sulphur, charcoal bales) and what
+ * comes out (a tray of fresh powder and kegs), with a fire bucket.
  */
 import {block, house, piece} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
@@ -68,6 +68,14 @@ function stampHammer(x: number, lift: number): Part[] {
   ];
 }
 
+/** A winnowing basket with a heap drying in it. */
+function tray(x: number, z: number, heap: 'charred' | 'straw'): Part[] {
+  return [
+    piece('SM_Prop_Winnowing_Basket_01', [x, 0, z], 12),
+    block('dome', heap, [x, 0.07, z], [0.5, 0.2, 0.44], 12),
+  ];
+}
+
 const powderMill: BuildingRecipe = {
   key: 'powderMill',
   name: 'Powder mill',
@@ -101,7 +109,18 @@ const powderMill: BuildingRecipe = {
     // The mill: one hammer lifted, the other just landed.
     ...stampHammer(0.5, 1.02),
     ...stampHammer(1.2, 0.66),
-    // Water in case.
+    // Charcoal in straw bales, two under one, in the dry behind the mill.
+    // The bale's pivot is at its middle.
+    piece('SM_Prop_StrawBag_01', [0.72, 0.26, -0.9], 3, 0.54),
+    piece('SM_Prop_StrawBag_01', [1.22, 0.26, -0.86], -4, 0.54),
+    piece('SM_Prop_StrawBag_01', [0.97, 0.66, -0.88], 6, 0.54),
+    // Saltpetre in sacks, then sulphur and the finished powder drying.
+    piece('SM_Gen_Prop_Sack_Stack_01', [-1.4, 0, 1.4], 15, 0.75),
+    ...tray(-0.65, 1.55, 'straw'),
+    ...tray(-0.3, 0.8, 'charred'),
+    // Kegs of powder against the wall, and water in case.
+    piece('SM_Prop_Barrel_02', [-1.22, 0, 0.3], 0, 0.72),
+    piece('SM_Prop_Barrel_02', [-1.2, 0, 0.82], 40, 0.72),
     piece('SM_Prop_Bucket_01', [0.9, 0, -0.2], 25, 0.9),
   ],
 };

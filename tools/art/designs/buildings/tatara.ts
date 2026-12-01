@@ -3,11 +3,11 @@
  * gable to the front, with the smoke leaving through a louvred opening high in
  * that gable. The long furnace burns in the open before it, so the roof never
  * hides it from the game camera. A treadle bellows lies along each side and
- * blows into it through a row of pipes. No iron sand or charcoal lies
- * about: those show only as the game's goods.
+ * blows into it through a row of pipes. Iron sand waits to the west,
+ * charcoal to the east.
  */
 import {block, house, piece} from '../../recipes/kit.ts';
-import type {BuildingRecipe, Part, Surface} from '../../recipes/types.ts';
+import type {BuildingRecipe, Part, Surface, Vec3} from '../../recipes/types.ts';
 
 /** Middle of the furnace, north to south. */
 const HEARTH_Z = 1.35;
@@ -50,6 +50,14 @@ function fire(): Part[] {
       size: [wide, high, wide],
     })),
   ];
+}
+
+/** Lumps of charcoal: the pack's gravel, blackened. */
+function lumps(at: Vec3, scale: Vec3, turn: number): Part {
+  return {
+    ...piece('SM_Env_Gravel_Pile_01', at, turn, scale),
+    surface: 'charred',
+  };
 }
 
 /** The furnace house: middle north to south, and its walls. */
@@ -199,6 +207,20 @@ const tatara: BuildingRecipe = {
     ...fire(),
     ...bellows(1),
     ...bellows(-1),
+
+    // Black iron sand heaped in a plank bin.
+    block('box', 'wood', [-3.3, 0, 0.36], [1.26, 0.28, 0.12]),
+    block('box', 'wood', [-3.87, 0, 1.4], [0.12, 0.28, 2.2]),
+    block('box', 'wood', [-2.73, 0, 1.4], [0.12, 0.28, 2.2]),
+    block('point', 'charred', [-3.3, 0, 0.97], [1.02, 0.6, 1.12]),
+    block('point', 'charred', [-3.3, 0, 1.75], [1.02, 0.48, 1.2]),
+    block('point', 'charred', [-3.26, 0, 2.5], [0.7, 0.18, 0.72]),
+    // Charcoal: bales of it, a loose heap, and a basket ready to tip in.
+    piece('SM_Prop_StrawBag_Pile_01', [3.15, 0.06, 0.1], 90, 0.82),
+    // Sunk a little: some of the pack's stones start above its pivot.
+    lumps([3.2, -0.12, 1.75], [1.15, 2.6, 1.1], 30),
+    piece('SM_Prop_Basket_01', [3.0, 0, 2.95], 0, 1.1),
+    lumps([3.0, 0.63, 2.95], [0.4, 0.8, 0.42], 0),
   ],
 };
 

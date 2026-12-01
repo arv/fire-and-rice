@@ -1,11 +1,10 @@
 /**
  * Swordsmith, tier III. A smith's forge is closed, dark and kept pure like a
  * shrine, so this is not an open yard like the smithy's or the tatara's: a
- * tall, narrow tiled house with its gable to the front and a sacred straw
- * rope with white paper streamers over the door. No blades or charcoal lie
- * about: those show only as the game's goods.
+ * tall, narrow tiled house with its gable to the front, a sacred straw rope
+ * with white paper streamers over the door, and the new blades on white cloth.
  */
-import {block, house} from '../../recipes/kit.ts';
+import {block, house, piece} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
 /** The middle of the house, east to west and north to south. */
@@ -68,11 +67,58 @@ function trough(x: number, z: number): Part[] {
   ];
 }
 
+/** How far the sword bench leans towards the camera, in degrees. */
+const LEAN = 30;
+
+/**
+ * New blades laid out on white cloth, on a bench that leans to the south so
+ * they show from the game camera. Each lies with its edge to the low side.
+ */
+function bladeBench(x: number, z: number): Part[] {
+  const sin = Math.sin((LEAN * Math.PI) / 180);
+  const cos = Math.cos((LEAN * Math.PI) / 180);
+  const middle = 0.64;
+  const board = (
+    surface: 'wood' | 'cloth',
+    lift: number,
+    size: readonly [number, number, number],
+  ): Part => ({
+    block: 'box',
+    surface,
+    at: [x, middle + lift * cos, z + lift * sin],
+    tilt: [LEAN, 0],
+    size,
+  });
+  return [
+    board('wood', 0, [1.45, 0.07, 0.98]),
+    board('cloth', 0.07, [1.35, 0.02, 0.86]),
+    // Legs: short at the front, tall at the back.
+    ...[-0.6, 0.6].flatMap(dx => [
+      block('box', 'wood', [x + dx, 0, z + 0.32], [0.1, 0.46, 0.1]),
+      block('box', 'wood', [x + dx, 0, z - 0.32], [0.1, 0.84, 0.1]),
+    ]),
+    // `down` is metres down the slope from the middle of the board.
+    ...[-0.27, 0, 0.27].map((down): Part => {
+      const lift = 0.13;
+      return {
+        piece: 'SM_Wep_Sword_01',
+        at: [
+          x - 0.38,
+          middle + lift * cos - down * sin,
+          z + lift * sin + down * cos,
+        ],
+        tilt: [LEAN, -90],
+        scale: [1, 0.86, 1],
+      };
+    }),
+  ];
+}
+
 const swordsmith: BuildingRecipe = {
   key: 'swordsmith',
   name: 'Swordsmith',
   size: 1,
-  tell: 'sacred rope and white streamers over the door',
+  tell: 'sacred rope and white streamers over the door, new blades on white cloth',
   smoke: [MID, 4.2, MID_Z - 0.5],
   parts: [
     // A stone plinth and a step up to the door.
@@ -98,6 +144,10 @@ const swordsmith: BuildingRecipe = {
     ...streamer(MID + 0.28, 2.09),
     ...streamer(MID + 0.84, 2.17),
     ...trough(-1.55, 1.3),
+    ...bladeBench(1.17, 1.38),
+    // Bales of charcoal under the east eaves.
+    piece('SM_Prop_StrawBag_01', [1.55, 0, -0.55], 0, 0.55),
+    piece('SM_Prop_StrawBag_01', [1.55, 0, -1.45], 0, 0.55),
   ],
 };
 

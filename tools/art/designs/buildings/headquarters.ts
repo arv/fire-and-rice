@@ -7,10 +7,9 @@
  * front to back, across the hall's, so from the game camera the two roofs
  * make a cross that no other building has. It is the only symmetrical
  * building: steps up to the door, the owner's banners in pairs at the front
- * corners, and in the yard the war drum and the lord's fan standard.
- * (Armour on stands once stood in the yard, but from every distance it
- * looked like two soldiers on guard.) No stores stand about: what the store
- * holds shows as real goods at the door.
+ * corners, and in the yard the war drum and the lord's fan standard. The
+ * stores stand along both sides. (Armour on stands once stood in the yard,
+ * but from every distance it looked like two soldiers on guard.)
  *
  * Metres from the middle of the footprint: x east, z south (the door side),
  * y up. The footprint runs from -6 to +6 on both axes.
@@ -77,12 +76,22 @@ const yard: Part[] = [
   piece('SM_Prop_Banner_05', [-2.3, 0, 1.8], 90),
 ];
 
+/** Rice and barrels along both sides of the hall. */
+const stores: Part[] = [
+  piece('SM_Prop_StrawBag_Pile_01', [5.3, 0, -0.5], 90, 0.8),
+  piece('SM_Prop_StrawBag_Pile_01', [5.3, 0, -2.3], 90, 0.8),
+  piece('SM_Prop_StrawBag_Pile_01', [-5.3, 0, -3.2], 90, 0.8),
+  piece('SM_Prop_Barrel_01', [-5.25, 0, -1.6]),
+  piece('SM_Prop_Barrel_02', [-5.3, 0, -0.7]),
+  piece('SM_Prop_Barrel_01', [-5.2, 0, 0.2]),
+];
+
 const headquarters: BuildingRecipe = {
   key: 'headquarters',
   name: 'Headquarters',
   size: 3,
   tell: 'great hall with a cross-roofed lookout, banners and war drum',
-  parts: [...hall, ...lookout, ...yard],
+  parts: [...hall, ...lookout, ...yard, ...stores],
 };
 
 export default headquarters;

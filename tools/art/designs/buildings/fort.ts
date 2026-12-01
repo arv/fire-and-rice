@@ -179,6 +179,24 @@ function hall(): Part[] {
   ];
 }
 
+/**
+ * A standing spear. The pack's pivot is at the grip, so lift it to put the
+ * butt on the ground.
+ */
+function spear(x: number, z: number): Part {
+  return piece('SM_Wep_Spear_02', [x, 0.98, z], 90);
+}
+
+/** A rail on two posts with the garrison's spears stood against it. */
+function spearStand(x: number, z: number): Part[] {
+  return [
+    box('wood', [x - 0.75, 0, z - 0.08], [0.12, 1.15, 0.12]),
+    box('wood', [x + 0.75, 0, z - 0.08], [0.12, 1.15, 0.12]),
+    box('wood', [x, 1.05, z - 0.08], [1.7, 0.1, 0.1]),
+    ...[-0.5, -0.17, 0.17, 0.5].map(dx => spear(x + dx, z)),
+  ];
+}
+
 /** Trodden earth in overlapping patches, as under the watchtower. */
 const yard: readonly Part[] = [
   block('drum', 'earth', [0, 0, 0.3], [6.8, 0.03, 6.2]),
@@ -190,10 +208,13 @@ const yard: readonly Part[] = [
 
 /** What the garrison keeps at hand, in the open side of the yard. */
 const stores: readonly Part[] = [
+  ...spearStand(1.7, -3),
   // Standing shields, ready to be carried out to the wall.
   piece('SM_Prop_Shield_01', [0.15, 0, -2.55], 0, 0.9),
   piece('SM_Prop_Shield_01', [2.75, 0, -1.75], -70, 0.9),
+  piece('SM_Prop_StrawBag_Pile_01', [2.55, 0, 0.1], 80, 0.8),
   piece('SM_Prop_Target_01', [1.15, 0, -1.2], -25),
+  piece('SM_Prop_Barrel_01', [-2.85, 0, 1.7]),
   piece('SM_Prop_Brazier_01', [2.85, 0, 2.2]),
   piece('SM_Prop_Brazier_01_Insert_01', [2.85, 0, 2.2]),
 ];
