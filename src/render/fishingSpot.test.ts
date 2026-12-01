@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {tileIdx} from '../shared/grid.ts';
+import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {blankMap, type GameMap} from '../sim/map.ts';
 import {fishingSpot} from './fishingSpot.ts';
@@ -19,6 +20,11 @@ function shore(...water: readonly [number, number][]): GameMap {
   return map;
 }
 
+/** A fishing ground on a tile, named from the fisher's own. */
+function fish(map: GameMap, dx: number, dy: number): void {
+  map.node[tileIdx(AT + dx, AT + dy, map.size)] = Node.fish;
+}
+
 /** A lake's straight shore, along the north side of the fisher's tile. */
 const NORTH: [number, number][] = [-2, -1, 0, 1, 2].flatMap(
   (x): [number, number][] => [
@@ -35,16 +41,38 @@ describe('where a fisher stands', () => {
     expect(spotOn(shore([0, -2]))).toBeNull();
   });
 
-  it('is the edge of a straight shore, facing out, on dry ground', () => {
+  it('wades into a straight shore until the water shows, facing out', () => {
     const map = shore(...NORTH);
     const spot = spotOn(map)!;
     expect(spot.x).toBeCloseTo(AT + 0.5);
-    expect(Math.abs(spot.y - AT)).toBeLessThan(0.1);
+    // Past the bank, into the water's own tile.
+    expect(spot.y).toBeLessThan(AT);
     expect(Math.abs(spot.heading)).toBeCloseTo(Math.PI);
-    expect(heightAt(map, spot.x, spot.y)).toBeGreaterThan(WATER_SURFACE);
-    expect(heightAt(map, spot.x, spot.y - 0.2)).toBeLessThanOrEqual(
-      WATER_SURFACE,
-    );
+    // Over its feet, not over its head.
+    expect(heightAt(map, spot.x, spot.y)).toBeLessThan(WATER_SURFACE - 0.1);
+    expect(heightAt(map, spot.x, spot.y)).toBeGreaterThan(-0.7);
+  });
+
+  it('stops short of the fish, and casts at them', () => {
+    const map = shore(...NORTH);
+    fish(map, 0, -1);
+    const spot = spotOn(map)!;
+    expect(spot.x).toBeCloseTo(AT + 0.5);
+    // The school keeps toward the open water of its tile, a long way out
+    // from the bank, and he stops short of it, in the water.
+    expect(spot.y).toBeGreaterThan(AT - 0.92);
+    expect(spot.y).toBeLessThan(AT);
+    expect(Math.abs(spot.heading)).toBeCloseTo(Math.PI);
+  });
+
+  it('casts toward fish on the diagonal, from where it stands', () => {
+    const map = shore([1, -1], [2, -2], [1, -2], [2, -1]);
+    fish(map, 1, -1);
+    const spot = spotOn(map)!;
+    expect(spot.x).toBeGreaterThan(AT + 0.5);
+    expect(spot.y).toBeLessThan(AT + 0.5);
+    expect(spot.heading).toBeGreaterThan(Math.PI / 2);
+    expect(spot.heading).toBeLessThan(Math.PI);
   });
 
   it('goes straight out rather than cornerwise, whichever way it looks', () => {
@@ -59,17 +87,28 @@ describe('where a fisher stands', () => {
     expect(spotOn(map, -Math.PI / 2)!.x).toBeLessThan(AT + 0.5);
   });
 
+  it('goes to the fish rather than the way it looks', () => {
+    const map = shore([1, 0], [-1, 0]);
+    fish(map, -1, 0);
+    expect(spotOn(map, Math.PI / 2)!.x).toBeLessThan(AT + 0.5);
+  });
+
   it('goes to the corner for water that lies only cornerwise', () => {
     const spot = spotOn(shore([1, -1]))!;
     expect(spot.x - (AT + 0.5)).toBeCloseTo(AT + 0.5 - spot.y);
     expect(spot.x).toBeGreaterThan(AT + 0.9);
-    // Never far out over the water's own tile.
-    expect(spot.x).toBeLessThan(AT + 1.25);
   });
 
   it('chooses the corner that does not brush a wall', () => {
     const map = shore([1, -1], [-1, -1]);
     map.buildingAt[tileIdx(AT + 1, AT, map.size)] = 7;
     expect(spotOn(map, Math.PI * 0.75)!.x).toBeLessThan(AT + 0.5);
+  });
+
+  it('does not wade through a wall', () => {
+    const map = shore(...NORTH);
+    map.buildingAt[tileIdx(AT, AT - 1, map.size)] = 7;
+    // The water beside the wall is the only way; straight on is blocked.
+    expect(spotOn(map)!.y).toBeGreaterThanOrEqual(AT - 0.01);
   });
 });
