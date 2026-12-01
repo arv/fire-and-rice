@@ -324,6 +324,7 @@ export class Buildings {
     this.#shown.clear();
     this.#art = art;
     this.#artRevision = art.kit.revision;
+    art.ground.sound(this.#map);
     this.group.add(art.group);
     this.update(this.#last);
   }
@@ -335,6 +336,8 @@ export class Buildings {
 
   update(buildings: ReadonlyMap<EntityId, BuildingSnap>): void {
     this.#last = buildings;
+    // The ground may have changed under them (the editor's brush).
+    this.#art?.ground.sound(this.#map);
     for (const [id, entry] of this.#shown) {
       if (buildings.has(id)) continue;
       this.#remove(entry);

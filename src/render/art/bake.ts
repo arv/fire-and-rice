@@ -3,9 +3,10 @@
  * geometry for artMaterial.ts: every mesh moved into the group's space and
  * merged, with what its material said kept in each vertex.
  *
- * A vertex keeps only position, normal, uv (as `aUv`), colour and `aArt`:
- * its atlas layer, 1 where the owner's colour goes, and 1 where it lights
- * itself like a leaf.
+ * A vertex keeps only position, normal, uv (as `aUv`), colour, `aArt`: its
+ * atlas layer, 1 where the owner's colour goes, and 1 where it lights itself
+ * like a leaf; and `aFit`, how far it is bent onto the ground under it
+ * (groundFit.ts), 0 for all but a field's edge.
  */
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -17,6 +18,8 @@ export const TEAM = 'team';
  * without: `mesh.userData[DARK_ROOM]`. In a baked geometry,
  * `userData[DARK_ROOM]` is how many of its last indices are such rooms. */
 export const DARK_ROOM = 'darkRoom';
+/** The attribute that says how far a vertex is bent onto the ground. */
+export const FIT = 'aFit';
 
 interface Look {
   layer: number;
@@ -97,6 +100,10 @@ function cut(
     }
     out.setAttribute('color', new THREE.BufferAttribute(colours, 3));
   }
+  const fit = source.getAttribute(FIT) as THREE.BufferAttribute | undefined;
+  const fits = new Float32Array(order.length);
+  if (fit) for (const [at, v] of order.entries()) fits[at] = fit.getX(v);
+  out.setAttribute(FIT, new THREE.BufferAttribute(fits, 1));
   for (const name of ['skinIndex', 'skinWeight']) {
     const attribute = source.getAttribute(name) as
       | THREE.BufferAttribute
