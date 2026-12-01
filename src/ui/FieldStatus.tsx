@@ -1,6 +1,7 @@
-/** The building panel's lines about a paddy's field and spoiling food. */
+/** The building panel's lines about a crop and about spoiling food. */
 import {Show, createMemo, type JSX} from 'solid-js';
 import type {BuildingSnap} from '../protocol/messages';
+import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import {fieldLine, spoilLine} from './fieldView';
 import {GoodIcon, Glyph} from './icons';
@@ -16,9 +17,19 @@ export function FieldStatus(props: {building: BuildingSnap}): JSX.Element {
         {line => (
           <Info
             class="status idle field"
-            tip="The field’s year: planted in spring, grown in summer, reaped in autumn."
+            tip={
+              props.building.type === BuildingTypeId.teaPlantation
+                ? 'Tea is picked twice a year, in spring and in summer. Leaves left when the season ends are lost.'
+                : 'The field’s year: planted in spring, grown in summer, reaped in autumn.'
+            }
           >
-            <GoodIcon good={GoodId.rice} />
+            <GoodIcon
+              good={
+                props.building.type === BuildingTypeId.teaPlantation
+                  ? GoodId.tea
+                  : GoodId.rice
+              }
+            />
             {line()}
           </Info>
         )}

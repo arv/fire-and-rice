@@ -416,6 +416,8 @@ describe('what a review found', () => {
       from: v.hq.id,
       to: site.id,
       phase: TO_SOURCE,
+      shipTo: -1,
+      dest: -1,
     });
     // Now somebody stands spare with a hammer.
     hut.workerId = -1;

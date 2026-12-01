@@ -9,6 +9,7 @@ import type {NetInfo, StructuralUpdate} from '../protocol/messages';
 import {FrameMeter} from '../render/frameMeter';
 import {createMatchView} from '../render/matchView';
 import {tileCount} from '../shared/grid';
+import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
 import {EVERYONE, type GameEvent} from '../sim/events';
 import {footprintCentre, footprintOf} from '../sim/footprint';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
@@ -54,6 +55,13 @@ const SEASON_NEWS = [
   'Autumn: the harvest begins.',
   'Winter: snow slows carriers and building.',
 ];
+
+function ceremonyNews(rank: number): string {
+  const earned = `Tea ceremony: +${PRESTIGE_PER_CEREMONY} prestige`;
+  return rank > 0
+    ? `${earned}, and a samurai rose to rank ${rank}.`
+    : `${earned}.`;
+}
 
 export interface MatchOptions {
   loadData?: string;
@@ -167,6 +175,9 @@ export async function runMatch(
         setNotice(
           `Tier ${'I'.repeat(event.tier)}: ${TIER_NAMES[event.tier]} unlocked`,
         );
+      }
+      if (event.kind === EventKind.teaCeremony) {
+        setNotice(ceremonyNews(event.rank));
       }
       if (event.kind === EventKind.seasonChanged) {
         setNotice(SEASON_NEWS[event.season]!);

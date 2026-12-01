@@ -70,6 +70,9 @@ export const TEA_PICK_SEASONS: readonly SeasonId[] = [
   Season.spring,
   Season.summer,
 ];
+export const TEA_PER_PICK = TEA_PER_YEAR / TEA_PICK_SEASONS.length;
+/** The farmer's work to take one pick, evenly over its loads (guess). */
+export const TEA_PICK_TICKS = seconds(60);
 
 export const TYPHOONS_PER_SUMMER = {min: 1, max: 2} as const;
 export const TYPHOON_WARNING_TICKS = seconds(30);

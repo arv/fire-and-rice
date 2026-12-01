@@ -116,6 +116,7 @@ export function snapBuilding(
     needs: {...b.needs},
     inputs: {...b.inputs},
     outputs: {...b.outputs},
+    quay: {...b.quay},
     stock: {...b.stock},
     build01:
       b.state === BuildingState.built && b.upgrade === 0
@@ -166,6 +167,7 @@ export function previewBuilding(
     needs: {},
     inputs: {},
     outputs: {},
+    quay: {},
     stock: {},
     build01: 1,
     recipe: -1,

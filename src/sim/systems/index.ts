@@ -12,6 +12,7 @@ import {adminSystem} from './admin.ts';
 import {combatSystem} from './combat.ts';
 import {constructionSystem} from './construction.ts';
 import {fieldworkSystem} from './fieldwork.ts';
+import {harbourSystem} from './harbour.ts';
 import {logisticsSystem} from './logistics.ts';
 import {marketSystem} from './market.ts';
 import {movementSystem} from './movement.ts';
@@ -20,6 +21,7 @@ import {ordersSystem} from './orders.ts';
 import {populationSystem} from './population.ts';
 import {productionSystem} from './production.ts';
 import {seasonSystem} from './season.ts';
+import {shippingSystem} from './shipping.ts';
 import {spoilageSystem} from './spoilage.ts';
 import {staffingSystem} from './staffing.ts';
 import type {System} from './system.ts';
@@ -37,10 +39,12 @@ export const SYSTEMS: readonly System[] = [
   staffingSystem(),
   productionSystem(),
   fieldworkSystem(),
+  shippingSystem(),
   logisticsSystem(),
   constructionSystem(),
   spoilageSystem(),
   marketSystem(),
+  harbourSystem(),
   combatSystem(),
   movementSystem(),
   ordersSystem(),

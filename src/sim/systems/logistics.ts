@@ -19,7 +19,7 @@ import {STEP_COST_ORTHOGONAL} from '../defs/roads.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
-import type {GoodId} from '../ids/types.ts';
+import {NO_ID} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import {findPath} from '../path.ts';
 import {routeTo, travelCost} from '../routing.ts';
@@ -47,7 +47,7 @@ import {
   type Job,
 } from './logisticsJobs.ts';
 import {
-  consume,
+  buildIn,
   ledgerSlice,
   loseBuildingGoods,
   loseUnitGoods,
@@ -56,6 +56,8 @@ import {matchSeat, stackSinceSlice} from './logisticsMatch.ts';
 import {doorIdx, nearestStore, storesOf} from './logisticsPlaces.ts';
 import {applySetDistribution, prioritiesSlice} from './logisticsPriorities.ts';
 import {isWalking, tileOf, walkRoute} from './movement.ts';
+import {openHarbours} from './shipping.ts';
+import {putOnQuay} from './shippingState.ts';
 import {postOf, takeUpPost} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
 
@@ -74,6 +76,13 @@ function stillGood(world: World, unit: Unit | undefined, job: Job): boolean {
   if (!unit || isDead(unit) || unit.order !== Order.none) return false;
   const to = findBuilding(world, job.to);
   if (!to) return false;
+  // Shipped goods need both the harbour across and whoever wants them.
+  if (
+    job.shipTo !== NO_ID &&
+    (!findBuilding(world, job.shipTo) || !findBuilding(world, job.dest))
+  ) {
+    return false;
+  }
   // A post filled, or a site that became a building, under somebody on the
   // way to it.
   if (job.kind === ENLIST) {
@@ -123,24 +132,20 @@ function arrive(world: World): void {
   }
 }
 
-/** A load of material becomes part of a site or an upgrade. */
-function buildIn(world: World, b: Building, good: GoodId, n: number): void {
-  addGoods(b.needs, good, -n);
-  addGoods(b.spent, good, n);
-  consume(world, good, n);
-}
-
 /**
  * Hand a load over to a building. False if it no longer wants it, and the
  * carrier keeps it. What reaches a site is part of the site from then on:
  * it shows as the site's cost less what it still needs, and the ledger
  * counts it as used.
  */
-function deliver(world: World, unit: Unit, b: Building): boolean {
+function deliver(world: World, unit: Unit, b: Building, job: Job): boolean {
   const good = unit.carryGood;
   if (good === NO_GOOD) return false;
   const n = unit.carryCount;
-  if (b.state === State.site) {
+  if (job.shipTo !== NO_ID) {
+    // To a harbour's quay, for a boat to take on.
+    putOnQuay(world, b, {good, count: n, to: job.shipTo, dest: job.dest});
+  } else if (b.state === State.site) {
     if (goodCount(b.needs, good) < n) return false;
     buildIn(world, b, good, n);
   } else if (b.upgrade !== 0 && goodCount(b.needs, good) >= n) {
@@ -160,7 +165,7 @@ function deliver(world: World, unit: Unit, b: Building): boolean {
 function handOver(world: World, unit: Unit, job: Job, b: Building): void {
   const jobs = getSlice(world, jobsSlice);
   if (job.phase === TO_DEST) {
-    deliver(world, unit, b);
+    deliver(world, unit, b, job);
     jobs.delete(unit.id);
     return;
   }
@@ -229,14 +234,18 @@ function walkToGather(
   unit.pathIdx = 0;
 }
 
-/** Send those who have stood idle a while to gather by a store, where the
- * spare hands can be seen. Each has a spot of its own there, which does not
- * change as others come and go. */
+/** Send those who have stood idle a while to gather by a store or a
+ * harbour, where the spare hands can be seen, and where there are some to
+ * take on what a boat lands. Each has a spot of its own there, which does
+ * not change as others come and go. */
 function gatherIdle(world: World): void {
   if (world.tick % TICKS_PER_SECOND !== 0) return;
   const since = getSlice(world, idleSinceSlice);
   const seen = new Set<number>();
-  const stores = world.players.map(p => storesOf(world, p.id));
+  const places = world.players.map(p => [
+    ...storesOf(world, p.id),
+    ...openHarbours(world, p.id),
+  ]);
   const spotsOf = new Map<number, number[]>();
   for (const unit of world.units.values()) {
     if (!isFreeHauler(world, unit) || unit.carryGood !== NO_GOOD) continue;
@@ -248,7 +257,7 @@ function gatherIdle(world: World): void {
     }
     if (world.tick - idle < IDLE_GATHER_TICKS || isWalking(unit)) continue;
     const here = tileOf(world, unit);
-    const store = nearestStore(world, stores[unit.owner] ?? [], here, 0);
+    const store = nearestStore(world, places[unit.owner] ?? [], here, 0);
     if (!store) continue;
     let spots = spotsOf.get(store.id);
     if (!spots) spotsOf.set(store.id, (spots = gatherSpots(world, store)));

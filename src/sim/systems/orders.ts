@@ -26,6 +26,7 @@ import {NO_ID} from '../ids/types.ts';
 import type {Owner} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
+import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {nearestWalkable} from '../path.ts';
 import {
   findBuilding,
@@ -81,7 +82,8 @@ function named(
   const out: Unit[] = [];
   for (const id of new Set(unitIds)) {
     const unit = ownUnit(world, playerId, id);
-    if (!unit || unit.inside) continue;
+    // A boat goes where its loads take it (shipping.ts).
+    if (!unit || unit.inside || unit.kind === UnitTypeId.boat) continue;
     // Once ordered, a soldier is the player's: it walks into no building
     // unasked (garrisons.ts).
     takeInHand(world, unit);

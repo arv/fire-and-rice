@@ -40,6 +40,14 @@ export const RESCUE_FOOD_TICKS = seconds(60);
 export const LEVEL_WITHIN = 0.02;
 export const FLATTEN_TICKS_PER_TILE = seconds(4);
 
+/** What a crossing by boat costs on top of the sailing itself, for the
+ * waiting and the handling, as walking cost (10 is one flat tile): goods go
+ * by sea only when that saves more than this (guess). */
+export const HARBOUR_HANDLING_COST = 150;
+/** A boat with room to spare waits no longer than this for goods still on
+ * their way to its quay (guess). */
+export const BOAT_WAIT_TICKS = seconds(20);
+
 /** Which distribution priority a building's inputs compete as. A site
  * competes as construction. */
 export const CONSUMER_OF: Partial<Record<BuildingTypeId, ConsumerId>> = {
@@ -52,4 +60,5 @@ export const CONSUMER_OF: Partial<Record<BuildingTypeId, ConsumerId>> = {
   [B.stable]: C.stable,
   [B.market]: C.market,
   [B.teaHouse]: C.teaHouse,
+  [B.harbour]: C.imports,
 };

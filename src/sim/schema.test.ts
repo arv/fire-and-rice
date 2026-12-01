@@ -21,6 +21,8 @@ import * as Consumer from './ids/consumerIdEnum.ts';
 import * as Crop from './ids/cropStageEnum.ts';
 import * as GoodId from './ids/goodIdEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
+import * as PolicyId from './ids/policyIdEnum.ts';
+import * as Terrain from './ids/terrainIdEnum.ts';
 import type {BuildingTypeId as BuildingType} from './ids/types.ts';
 import * as UnitTypeId from './ids/unitTypeIdEnum.ts';
 import * as UpgradeId from './ids/upgradeIdEnum.ts';
@@ -38,6 +40,8 @@ import {
 } from './schema.ts';
 import {joinCrew} from './systems/constructionCrew.ts';
 import {raisePackHorse} from './systems/productionStable.ts';
+import {boatOf} from './systems/shipping.ts';
+import {cargoSlice, putOnQuay} from './systems/shippingState.ts';
 import {leaveTrade, takeUpPost} from './systems/staffing.ts';
 import {
   harvestsSlice,
@@ -55,6 +59,7 @@ import {
   WORLD_CORE,
   placeBuilding,
   spawnUnit,
+  tileChanged,
   type Building,
 } from './world.ts';
 import type {World} from './world.ts';
@@ -230,8 +235,29 @@ function busyWorld(): World {
   paddy.crop = Crop.growing;
   paddy.cropLoads = 6;
   place(BuildingTypeId.fishery, 10, 5).outputs = {[GoodId.fish]: 3};
+  // A harbour that has bought saltpetre for a powder mill with change to
+  // spare, and a plantation whose bushes have leafed.
+  world.players[0]!.economyPolicy = PolicyId.freeMarkets;
+  place(BuildingTypeId.powderMill, 10, 9);
+  const harbour = place(BuildingTypeId.harbour, 13, 9);
+  harbour.inputs = {[GoodId.coin]: 6};
+  // Salt water beside it, for its boat.
+  const beside = tileIdx(harbour.x + 3, harbour.y + 1, world.map.size);
+  world.map.terrain[beside] = Terrain.water;
+  world.map.sea[beside] = 1;
+  tileChanged(world, beside);
+  const plantation = place(BuildingTypeId.teaPlantation, 13, 5);
+  hand(harbour);
+  hand(plantation);
   raisePackHorse(world, place(BuildingTypeId.stable, 9, -4));
   run(world, 45, orders);
+  // Goods on the harbour's quay, and more aboard its boat.
+  const line = {good: GoodId.log, count: 2, to: harbour.id, dest: damaged.id};
+  putOnQuay(world, harbour, line);
+  const boat = boatOf(world, harbour.id)!.unit;
+  getSlice(world, cargoSlice)
+    .get(boat.id)!
+    .push({...line, since: 1});
   world.objectivesDone = [false];
   // A harvest counted, a rival's offer waiting, and tribute part owed.
   getSlice(world, harvestsSlice).set(0, [3, 0]);

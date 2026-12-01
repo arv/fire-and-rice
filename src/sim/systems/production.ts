@@ -18,6 +18,7 @@ import type {BuildingStatus, GoodId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import {bool, dict, int, record, type Infer} from '../schema.ts';
 import {emit, type Building, type Unit, type World} from '../world.ts';
+import {holdCeremony} from './ceremony.ts';
 import {canStartCycle, startCycle} from './heavyFood.ts';
 import {bookings, unreserved, type Bookings} from './logisticsJobs.ts';
 import {consume, produce} from './logisticsLedger.ts';
@@ -27,6 +28,7 @@ import {advances, auraSources, pacedTicks} from './pace.ts';
 import {gather, tripsSlice} from './productionGather.ts';
 import {farm} from './productionPaddy.ts';
 import {raisePackHorse, stableSlice} from './productionStable.ts';
+import {flushSlice, pickTea} from './productionTea.ts';
 import {nextToForge} from './smithing.ts';
 import {leaveTrade, postOf, workerOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
@@ -131,6 +133,7 @@ function convert(
       addGoods(b.outputs, good, n);
       produce(world, good, n);
     }
+    if (b.type === BuildingTypeId.teaHouse) holdCeremony(world, b);
     b.progress = 0;
     b.cycleTicks = 0;
   }
@@ -157,10 +160,17 @@ function work(world: World, b: Building, pass: Pass): Work | null {
   const worker = workerOf(world, b);
   if (!worker) return vacancy(world, b, pass);
   const def = buildingDef(b.type);
-  // A paddy has no cycle of its own: it works to the year.
-  if (b.type === BuildingTypeId.ricePaddy) {
+  // A paddy and a tea plantation have no cycle of their own: they work to
+  // the year.
+  const crop =
+    b.type === BuildingTypeId.ricePaddy
+      ? farm
+      : b.type === BuildingTypeId.teaPlantation
+        ? pickTea
+        : undefined;
+  if (crop) {
     if (!atPost(world, b, worker)) return standing(Status.ok);
-    return farm(world, b, worker) ? WORKING : standing(Status.ok);
+    return crop(world, b, worker) ? WORKING : standing(Status.ok);
   }
   if (b.type === BuildingTypeId.smithy) return forge(world, b, worker, pass);
   // The first recipe it can work.
@@ -245,12 +255,13 @@ function tickProduction(world: World): void {
 export function productionSystem(): System {
   return {
     name: 'production',
-    slices: [tripsSlice, stuckSlice, stableSlice],
+    slices: [tripsSlice, stuckSlice, stableSlice, flushSlice],
     tick: tickProduction,
     buildingRemoved(world, building) {
       getSlice(world, tripsSlice).delete(building.id);
       getSlice(world, stuckSlice).delete(building.id);
       getSlice(world, stableSlice).delete(building.id);
+      getSlice(world, flushSlice).delete(building.id);
     },
   };
 }

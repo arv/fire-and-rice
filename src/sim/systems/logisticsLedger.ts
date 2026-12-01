@@ -18,6 +18,7 @@ import {professionDef} from '../defs/professions.ts';
 import type {GoodId} from '../ids/types.ts';
 import {counts, record, type Infer} from '../schema.ts';
 import type {Building, Unit, World} from '../world.ts';
+import {cargoSlice} from './shippingState.ts';
 import {defineSlice, getSlice} from './system.ts';
 
 const LEDGER = record({
@@ -39,14 +40,30 @@ export function consume(world: World, good: GoodId, n: number): void {
   if (n > 0) addGoods(getSlice(world, ledgerSlice).consumed, good, n);
 }
 
-/** Everything in a building's three piles. */
-function buildingPiles(b: Building): GoodAmounts[] {
-  return [b.stock, b.inputs, b.outputs];
+/** A load of material becomes part of a site or an upgrade. */
+export function buildIn(
+  world: World,
+  b: Building,
+  good: GoodId,
+  n: number,
+): void {
+  addGoods(b.needs, good, -n);
+  addGoods(b.spent, good, n);
+  consume(world, good, n);
 }
 
-/** Write off what a unit has with it: its load and, in use, its tool. (The
- * tools of the dead are put back in store first, staffing.ts.) */
+/** Everything in a building's four piles. */
+function buildingPiles(b: Building): GoodAmounts[] {
+  return [b.stock, b.inputs, b.outputs, b.quay];
+}
+
+/** Write off what a unit has with it: its load and, in use, its tool, and
+ * what a boat has aboard. (The tools of the dead are put back in store
+ * first, staffing.ts.) */
 export function loseUnitGoods(world: World, unit: Unit): void {
+  const cargo = getSlice(world, cargoSlice).get(unit.id);
+  for (const line of cargo ?? []) consume(world, line.good, line.count);
+  getSlice(world, cargoSlice).delete(unit.id);
   if (unit.carryGood !== NO_GOOD) {
     consume(world, unit.carryGood, unit.carryCount);
     unit.carryGood = NO_GOOD;
@@ -74,6 +91,9 @@ export function countGoods(world: World): GoodAmounts {
     for (const pile of buildingPiles(b)) {
       for (const [good, n] of goodEntries(pile)) addGoods(total, good, n);
     }
+  }
+  for (const lines of getSlice(world, cargoSlice).values()) {
+    for (const line of lines) addGoods(total, line.good, line.count);
   }
   // The dead count too until what they had is written off (loseUnitGoods).
   for (const u of world.units.values()) {

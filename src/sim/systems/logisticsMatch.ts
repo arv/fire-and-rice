@@ -20,6 +20,10 @@
  * the shortest walk from where the good is to where it is wanted. Food close
  * to spoiling at a door is cleared in step 2, ahead of the topping up.
  *
+ * A good goes by sea, between two of the seat's harbours, when walking to
+ * one, the crossing and walking on from the other is quicker than walking all
+ * the way (shipping.ts).
+ *
  * Before the carriers, the pack horses take their pick of all those moves:
  * the longest hauls first, up to three goods at a time.
  */
@@ -35,6 +39,7 @@ import {
   CLEAR_AFTER_TICKS,
   CLEAR_STACK_AT,
   CONSUMER_OF,
+  HARBOUR_HANDLING_COST,
   MIN_CARRIERS,
   RESCUE_FOOD_TICKS,
   STORE_SOURCE_BIAS,
@@ -42,7 +47,9 @@ import {
 import {professionDef} from '../defs/professions.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
+import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as Consumer from '../ids/consumerIdEnum.ts';
+import * as Good from '../ids/goodIdEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {ConsumerId, GoodId, Owner, ProfessionId} from '../ids/types.ts';
@@ -53,6 +60,7 @@ import {isDead, type Building, type Unit, type World} from '../world.ts';
 import {isUpgrading, wantsCrew} from './constructionCrew.ts';
 import {militarySupplies} from './fortifications.ts';
 import {recruitsSettlers} from './garrisons.ts';
+import {harbourNeed, isHarbour} from './harbour.ts';
 import {
   addBooking,
   bookings,
@@ -83,7 +91,8 @@ import {consumerRank} from './logisticsPriorities.ts';
 import {isMarket, marketWants} from './market.ts';
 import {tileOf, walkRoute} from './movement.ts';
 import {peopleNeeds, riceNeed, type Need} from './peopleNeeds.ts';
-import {awaitedGoods} from './smithing.ts';
+import {openHarbours, passageCost} from './shipping.ts';
+import {awaitedGoods, nextToForge} from './smithing.ts';
 import {isVacant, postOf} from './staffing.ts';
 import {defineSlice, getSlice} from './system.ts';
 import {traineesSlice} from './trainees.ts';
@@ -137,8 +146,64 @@ interface Move {
   good: GoodId | typeof NO_GOOD;
   limits: readonly Limit[];
   source: Source | undefined;
+  /** Set when the good goes by sea: the harbours at each end, and `leg`,
+   * the walk to the first of them. */
+  passage?: Passage;
   /** A haul, or somebody taking up a post or joining an upgrade. */
   kind: Job['kind'];
+}
+
+/** Two harbours a boat can take goods between, and what that counts as. */
+interface Crossing {
+  near: Building;
+  far: Building;
+  cost: number;
+}
+
+interface Passage {
+  near: Building;
+  far: Building;
+  /** All of it, boat and both walks, as walking cost. */
+  cost: number;
+  /** The carrier's own walk, to the near harbour. */
+  leg: number;
+}
+
+/** Every way across by sea a seat has. */
+function crossingsOf(world: World, owner: Owner): Crossing[] {
+  const out: Crossing[] = [];
+  const harbours = openHarbours(world, owner);
+  for (const near of harbours) {
+    for (const far of harbours) {
+      if (far === near) continue;
+      const cost = passageCost(world, near, far);
+      if (cost !== undefined) out.push({near, far, cost});
+    }
+  }
+  return out;
+}
+
+/**
+ * The quickest way from one door to another by way of two harbours, if any:
+ * walk to the near one, cross by boat, walk on from the far one.
+ */
+function bySea(
+  world: World,
+  crossings: readonly Crossing[],
+  from: Building,
+  to: Building,
+): Passage | undefined {
+  let best: Passage | undefined;
+  for (const {near, far, cost: crossing} of crossings) {
+    if (near === to || far === from) continue;
+    const leg = travelCost(world, doorIdx(world, from), doorIdx(world, near));
+    if (leg === UNREACHABLE) continue;
+    const on = travelCost(world, doorIdx(world, far), doorIdx(world, to));
+    if (on === UNREACHABLE) continue;
+    const cost = leg + crossing + on;
+    if (!best || cost < best.cost) best = {near, far, cost, leg};
+  }
+  return best;
 }
 
 /** How many more moves of one good all of these allow. */
@@ -165,12 +230,15 @@ function byOrder(a: Move, b: Move): number {
   );
 }
 
-/** The recipe whose inputs a building asks for. (Choosing among several is
- * the smithy's business, task 2B.) */
-function inputsWanted(b: Building) {
-  return buildingDef(b.type).recipes.find(
-    r => goodEntries(r.inputs).length > 0,
-  );
+/** The recipe whose inputs a building asks for: its first with any, but for
+ * a smithy, which stocks up for what it will forge next. */
+function inputsWanted(world: World, b: Building) {
+  const {recipes} = buildingDef(b.type);
+  if (b.type === BuildingTypeId.smithy) {
+    const next = recipes[nextToForge(world, b)];
+    if (next) return next;
+  }
+  return recipes.find(r => goodEntries(r.inputs).length > 0);
 }
 
 function consumerOf(b: Building): ConsumerId {
@@ -270,15 +338,25 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
     for (const [good, n] of wanted.goods) ask(good, TOP_UP, {n}, space);
     return out;
   }
-  const recipe = inputsWanted(b);
+  if (isHarbour(b)) {
+    askFor(harbourNeed(world, booked, b));
+    return out;
+  }
+  const recipe = inputsWanted(world, b);
   if (!recipe) return out;
   const cap = buildingDef(b.type).inputCap;
+  // In the distribution order a smithy forging matchlocks stands apart.
+  const consumer = goodEntries(recipe.outputs).some(
+    ([good]) => good === Good.matchlock,
+  )
+    ? Consumer.smithyMatchlocks
+    : consumerOf(b);
   for (const [good, perCycle] of goodEntries(recipe.inputs)) {
     const have =
       (b.inputs[good] ?? 0) + inbound(booked, b.id, good) - forUpgrade(good);
     const left = {n: cap - have};
-    ask(good, URGENT, left, {n: perCycle - have});
-    ask(good, TOP_UP, left);
+    askAs(consumer, good, URGENT, left, {n: perCycle - have});
+    askAs(consumer, good, TOP_UP, left);
   }
   return out;
 }
@@ -393,6 +471,18 @@ function job(
     from: from?.id ?? NO_ID,
     to: to.id,
     phase: from ? TO_SOURCE : TO_DEST,
+    shipTo: NO_ID,
+    dest: NO_ID,
+  };
+}
+
+/** A haul by sea: to the near harbour's quay, for a boat to take across. */
+function seaJob(good: GoodId, from: Building, move: Move, count = 1): Job {
+  const {near, far} = move.passage!;
+  return {
+    ...job(HAUL, good, from, near, count),
+    shipTo: far.id,
+    dest: move.to.id,
   };
 }
 
@@ -444,8 +534,10 @@ function loadHorses(
 ): void {
   const load = (move: Move, horse: Unit): number =>
     Math.min(carryOf(horse), move.source!.n, roomIn(move.limits));
-  /** The walk itself, without the lean toward goods at a door. */
+  /** The walk itself, without the lean toward goods at a door: of a good
+   * going by sea, the walk to the quay. */
   const length = (move: Move): number =>
+    move.passage?.leg ??
     move.cost - (isStore(move.source!.at) ? STORE_SOURCE_BIAS : 0);
   const hauls = moves.filter(m => m.kind === HAUL && m.source);
   while (horses.length > 0) {
@@ -462,8 +554,11 @@ function loadHorses(
     const source = best.source!;
     const horse = takeNearest(world, horses, doorIdx(world, source.at));
     const count = horse ? load(best, horse) : 0;
-    const next = job(HAUL, best.good, source.at, best.to, count);
-    if (!horse || !start(world, horse, next, best.to, source.at, booked)) {
+    const next = best.passage
+      ? seaJob(best.good as GoodId, source.at, best, count)
+      : job(HAUL, best.good, source.at, best.to, count);
+    const goal = best.passage?.near ?? best.to;
+    if (!horse || !start(world, horse, next, goal, source.at, booked)) {
       // No horse can walk it: leave it to the carriers.
       hauls.splice(hauls.indexOf(best), 1);
       continue;
@@ -523,14 +618,26 @@ export function matchSeat(world: World, owner: Owner): void {
   const moves: Move[] = [];
   const walk = (from: Building, to: Building): number =>
     travelCost(world, doorIdx(world, from), doorIdx(world, to));
+  // A good goes by sea when that way, boat and walks together, is quicker.
+  const crossings = crossingsOf(world, owner);
 
   for (const want of wants) {
     for (const source of sources.get(want.good) ?? []) {
       if (source.at === want.to) continue;
       let cost = walk(source.at, want.to);
+      let passage: Passage | undefined;
+      // No crossing is quicker than its handling alone.
+      if (crossings.length > 0 && cost > HARBOUR_HANDLING_COST) {
+        const sea = bySea(world, crossings, source.at, want.to);
+        if (sea && sea.cost < cost) {
+          passage = sea;
+          cost = sea.cost;
+        }
+      }
       if (cost === UNREACHABLE) continue;
       if (isStore(source.at)) cost += STORE_SOURCE_BIAS;
       moves.push({
+        ...(passage ? {passage} : {}),
         cls: want.cls,
         rank: want.rank,
         cost,
@@ -629,8 +736,11 @@ export function matchSeat(world: World, owner: Owner): void {
       const first = move.source?.at ?? move.to;
       const unit = takeNearest(world, free, doorIdx(world, first));
       if (!unit) break;
-      const next = job(move.kind, move.good, move.source?.at, move.to);
-      if (!start(world, unit, next, move.to, move.source?.at, booked)) break;
+      const next = move.passage
+        ? seaJob(move.good as GoodId, move.source!.at, move)
+        : job(move.kind, move.good, move.source?.at, move.to);
+      const goal = move.passage?.near ?? move.to;
+      if (!start(world, unit, next, goal, move.source?.at, booked)) break;
       take(move.limits, 1);
       if (move.source) move.source.n--;
       if (move.kind !== HAUL) carriers--;

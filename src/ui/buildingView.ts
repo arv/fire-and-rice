@@ -4,6 +4,7 @@
  */
 import type {BuildingSnap} from '../protocol/messages';
 import {auraOn, inReach, type AuraBonus, type AuraSource} from '../sim/auras';
+import {mayBeHonoured, nearestTo} from '../sim/ceremonies';
 import {buildingDef, type RecipeDef} from '../sim/defs/buildings';
 import {FOOD_GOODS} from '../sim/defs/economy';
 import {
@@ -12,18 +13,20 @@ import {
   NO_GOOD,
   type GoodAmounts,
 } from '../sim/defs/goods';
+import {SALTPETRE_PRICE} from '../sim/defs/market';
 import {professionDef} from '../sim/defs/professions';
 import {UPGRADE_DEFS, upgradeDef, type UpgradeDef} from '../sim/defs/upgrades';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
-import type {BuildingStatus, GoodId, PolicyId} from '../sim/ids/types';
+import * as GoodId from '../sim/ids/goodIdEnum.ts';
+import type {BuildingStatus, GoodId as Good, PolicyId} from '../sim/ids/types';
 import {salePrice, SELLABLE_GOODS} from '../sim/market';
 import {upgradeLock, type Standing} from './buildLock';
 
 export interface InputLine {
   /** A good, or 0 for "any food". */
-  good: GoodId | 0;
+  good: Good | 0;
   have: number;
   /** What one cycle takes. */
   need: number;
@@ -33,7 +36,7 @@ export interface InputLine {
 export interface WorkerLine {
   name: string;
   /** The tool the trade needs, or 0. */
-  tool: GoodId | 0;
+  tool: Good | 0;
   count: number;
   staffed: boolean;
   /** Nobody in HQ stock to hand over: the smithy is asked for one. */
@@ -43,7 +46,7 @@ export interface WorkerLine {
 export interface StatusLine {
   text: string;
   /** The good it waits for, for its icon, or 0. */
-  good: GoodId | 0;
+  good: Good | 0;
   tone: 'good' | 'warn' | 'idle';
 }
 
@@ -69,6 +72,9 @@ function recipeOf(b: BuildingSnap): RecipeDef | undefined {
 /** Where the general words would mislead. */
 function ownWords(b: BuildingSnap, status: BuildingStatus): string | null {
   if (b.state !== BuildingState.built) return null;
+  if (b.type === BuildingTypeId.harbour && status === Status.ok) {
+    return b.progress01 > 0 ? 'Buying saltpetre' : 'No saltpetre wanted';
+  }
   if (b.type === BuildingTypeId.forester && status === Status.noResource) {
     return 'Nowhere to plant';
   }
@@ -129,6 +135,16 @@ export function inputLines(b: BuildingSnap): InputLine[] {
       return {good, need, have, missing: have < need};
     },
   );
+  // A harbour takes coin only as it buys, so it is shown only when short.
+  if (b.type === BuildingTypeId.harbour && b.status === Status.noInput) {
+    const have = b.inputs[GoodId.coin] ?? 0;
+    lines.push({
+      good: GoodId.coin,
+      need: SALTPETRE_PRICE,
+      have,
+      missing: true,
+    });
+  }
   if (def.workers > 0 && professionDef(def.worker).heavy) {
     const have = FOOD_GOODS.reduce((n, g) => n + (b.inputs[g] ?? 0), 0);
     lines.push({
@@ -142,7 +158,7 @@ export function inputLines(b: BuildingSnap): InputLine[] {
 }
 
 /** Materials a site or an upgrade still waits for. */
-export function stillNeeded(b: BuildingSnap): [GoodId, number][] {
+export function stillNeeded(b: BuildingSnap): [Good, number][] {
   return goodEntries(b.needs).filter(([, n]) => n > 0);
 }
 
@@ -202,7 +218,9 @@ export function installedNames(b: BuildingSnap): string[] {
 export function produces(b: BuildingSnap): boolean {
   return (
     b.state === BuildingState.built &&
-    (buildingDef(b.type).recipes.length > 0 || b.type === BuildingTypeId.market)
+    (buildingDef(b.type).recipes.length > 0 ||
+      b.type === BuildingTypeId.market ||
+      b.type === BuildingTypeId.harbour)
   );
 }
 
@@ -281,8 +299,24 @@ export function paddyReach(
   return {count: paddies.length, done: paddies.filter(p => p.surveyed).length};
 }
 
+/** Whom the next tea ceremony here would raise, as the sim will judge it. */
+export function ceremonyLine(
+  house: BuildingSnap,
+  buildings: Iterable<BuildingSnap>,
+): string {
+  const waiting = [...buildings].filter(
+    b => b.owner === house.owner && b.troops.some(mayBeHonoured),
+  );
+  const at = nearestTo(house, waiting);
+  if (!at) {
+    return 'No samurai at rank 2 or 3 is in a garrison: a ceremony now gives prestige only.';
+  }
+  const rank = Math.min(...at.troops.filter(mayBeHonoured).map(t => t.rank));
+  return `Next: a samurai in the nearest ${buildingDef(at.type).name.toLowerCase()} that has one rises from rank ${rank} to ${rank + 1}.`;
+}
+
 export interface SaleLine {
-  good: GoodId;
+  good: Good;
   /** Coin the next sale fetches. */
   price: number;
 }

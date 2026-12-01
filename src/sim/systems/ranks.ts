@@ -2,8 +2,8 @@
  * Sake ranks (hand-off section 4): a military building that is brought one
  * sake raises one soldier inside it by a rank, to 2, or to 3 for ashigaru
  * and musketeers once the seat holds a castle. Each rank adds a share of
- * hit points and attack. (Samurai rise further by tea ceremonies, which are
- * not built.) Task 2B.
+ * hit points and attack. Samurai rise further by tea ceremonies
+ * (ceremony.ts). Task 2B.
  */
 import {
   RANK_BONUS,

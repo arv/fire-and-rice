@@ -30,10 +30,12 @@ import {
 } from '../sim/defs/economy';
 import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
 import {PACK_HORSES_PER_STABLE} from '../sim/defs/logistics';
-import {SALE_TICKS} from '../sim/defs/market';
+import {SALE_TICKS, SALTPETRE_PRICE} from '../sim/defs/market';
+import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
 import {professionDef} from '../sim/defs/professions';
 import {
   PADDY_LOADS,
+  TEA_PER_YEAR,
   TYPHOON_LOSS,
   TYPHOON_LOSS_IRRIGATED,
   WINTER_WORK_SPEED,
@@ -61,6 +63,7 @@ import type {
 } from '../sim/ids/types';
 import * as U from '../sim/ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
+import {saltpetreTenths} from '../sim/systems/harbour';
 import {siteWords, TIER_NAMES} from './buildLock';
 import type {TipContent} from './Tooltip';
 import {TRIBUTE_PERCENT} from './vassalView';
@@ -68,6 +71,8 @@ import {TRIBUTE_PERCENT} from './vassalView';
 const seconds = (ticks: number): number => Math.round(ticks / TICKS_PER_SECOND);
 const percent = (share: number): number => Math.round(share * 100);
 const named = (id: BuildingTypeId): BuildingDef => buildingDef(id);
+
+export const PRESTIGE_WORDS = `Each tea ceremony earns ${PRESTIGE_PER_CEREMONY}. Winning by prestige is not built yet.`;
 
 export const NO_POLICIES = 'Choosing a policy is not built yet.';
 
@@ -134,11 +139,13 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.swordsmith]: () =>
     'Forges a sword for a samurai from 1 steel and 1 charcoal.',
   [B.powderMill]: () =>
-    'Makes 2 gunpowder from saltpetre, sulfur and charcoal. There is no way to get saltpetre yet.',
-  [B.harbour]: () => 'Does nothing yet: boats and imports are not built.',
-  [B.teaPlantation]: () => 'Grows nothing yet: the tea harvest is not built.',
+    'Makes 2 gunpowder from 1 saltpetre, 1 sulfur and 1 charcoal. A harbour imports the saltpetre; a quarry digs the sulfur at a vent with no rock in reach.',
+  [B.harbour]: () =>
+    `Imports saltpetre for ${SALTPETRE_PRICE} coin each (${saltpetreTenths(Policy.freeMarkets) / 10} under free markets), while your powder mills are short of it. With another harbour, boats take goods between them when that is quicker than walking.`,
+  [B.teaPlantation]: () =>
+    `Picked in spring and in summer: ${TEA_PER_YEAR} tea a year.`,
   [B.teaHouse]: () =>
-    'Has no effect yet: tea cannot be grown, and ceremonies give nothing.',
+    `Each ceremony uses 1 tea and earns ${PRESTIGE_PER_CEREMONY} prestige. It also raises a samurai at rank 2 or 3, in the nearest garrison that has one, by a rank.`,
   [B.castleTown]: () =>
     `Adds ${named(B.castleTown).popCap} to the population limit. Its coin and its better sales are not built yet.`,
 };
@@ -228,7 +235,7 @@ const UNIT_WORDS: Readonly<Record<UnitTypeId, string>> = {
   [U.settler]: 'Carries goods, and takes up trades and arms as needed.',
   [U.worker]: 'A settler who has taken up a trade.',
   [U.packHorse]: 'Carries more than a settler, and is not slowed by slopes.',
-  [U.boat]: 'Not built yet.',
+  [U.boat]: `Takes up to ${unitDef(U.boat).carry} goods between your harbours. It takes no orders and cannot be harmed.`,
   [U.ashigaru]: `Spearmen: ${SPEAR_VS_MOUNTED}× damage to mounted enemies. Can set a spear wall.`,
   [U.musketeer]: `Gunners, weak hand to hand. Their volley uses up the ${MUSKET_AMMO} gunpowder each carries.`,
   [U.samurai]: 'Mounted swordsmen: fast and strong. Can charge.',

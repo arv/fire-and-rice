@@ -1,5 +1,5 @@
 /**
- * Who may harm whom.
+ * Who may harm whom. Boats are out of it.
  *
  * A lord and its vassal are at peace, and so are two vassals of one lord:
  * neither does the other any harm. Every other two seats are foes, with one
@@ -18,6 +18,7 @@ import {footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {Owner} from '../ids/types.ts';
+import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import type {Unit, World} from '../world.ts';
 import {wallDistance} from './combatRules.ts';
 
@@ -54,6 +55,8 @@ export function mayStrike(
   attacker: Owner,
   target: Unit,
 ): boolean {
+  // Boats keep out of fights: nobody may harm one (guess).
+  if (target.kind === UnitTypeId.boat) return false;
   if (atPeace(world, attacker, target.owner)) return false;
   if (lordOf(world, attacker) === NO_ID) return true;
   return unitDef(target.kind).soldier && atHome(world, attacker, target);
