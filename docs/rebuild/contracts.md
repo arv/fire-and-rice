@@ -154,8 +154,15 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
   are intact, but the shell no longer calls `uploadReplay`: the page that told
   players matches are uploaded, kept and possibly used as training data went
   with the old field guide. Put that disclosure back before calling it again.
-- **The replay surface pin is off** (`shared/replayVersion.ts` says why and
-  how to restore it). Restore it before shipping replays.
+- **Replays are pinned, and the pin is strict.** `shared/replayVersion.test.ts`
+  fails when the git-tracked playback surface (`src/sim`, `src/shared`,
+  `app/replay.ts`, never a directory glob, so strays cannot move it) or a
+  scripted 20-minute three-seat match (`hashWorld`) no longer matches
+  `shared/replayPin.json`. Decide whether sim behaviour or the format moved;
+  if so bump `REPLAY_VERSION`; either way re-pin with
+  `REPLAY_PIN_UPDATE=1 pnpm exec vitest run src/shared/replayVersion.test.ts`.
+  A merge that conflicts in the pin file, or merges two sim changes: take
+  either side, then re-pin; never hand-merge a hash.
 - The server keeps each seat's memory of the map (`SeatView.known`,
   server/src/sync.ts), so a new mirrored grid is filtered with the rest.
   The server passes on whatever id a client names, so **a handler for a
