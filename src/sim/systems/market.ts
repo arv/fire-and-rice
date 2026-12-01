@@ -151,7 +151,7 @@ function sell(
   purses.set(b.id, owed - coins);
   if (coins > 0) {
     addGoods(b.outputs, Good.coin, coins);
-    produce(world, Good.coin, coins);
+    produce(world, b.owner, Good.coin, coins);
   }
   // Guilds hold the price up.
   if (player.economyPolicy === PolicyId.guilds) return;
@@ -182,7 +182,7 @@ function trade(
     good = bestOnHand(world, b);
     if (good === undefined) return {status: Status.noInput, worked: false};
     addGoods(b.inputs, good, -1);
-    consume(world, good, 1);
+    consume(world, b.owner, good, 1);
     selling.set(b.id, good);
     b.progress = 0;
     b.cycleTicks = ticks();
@@ -210,7 +210,7 @@ function earn(world: World, b: Building, merchant: Unit): Trade {
   b.progress++;
   if (b.progress >= b.cycleTicks) {
     addGoods(b.outputs, Good.coin, 1);
-    produce(world, Good.coin, 1);
+    produce(world, b.owner, Good.coin, 1);
     b.progress = 0;
     b.cycleTicks = 0;
   }

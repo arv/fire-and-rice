@@ -72,7 +72,7 @@ function drawRice(world: World, owner: Owner, booked: Bookings): boolean {
   }
   if (!best) return false;
   addGoods(best.stock, Good.rice, -1);
-  consume(world, Good.rice, 1);
+  consume(world, owner, Good.rice, 1);
   return true;
 }
 

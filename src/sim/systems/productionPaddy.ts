@@ -139,7 +139,7 @@ export function farm(world: World, b: Building, farmer: Unit): boolean {
     // A vassal's lord takes its share of the rice from the field.
     const stays = good === Good.rice ? reapedRice(world, b.owner, n) : n;
     addGoods(b.outputs, good, stays);
-    produce(world, good, n);
+    produce(world, b.owner, good, n);
   }
   sow(b, Crop.ripe, b.cropLoads - 1);
   return true;

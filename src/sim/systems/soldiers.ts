@@ -190,7 +190,7 @@ function arm(world: World, unit: Unit, b: Building, kind: UnitTypeId): void {
   for (const [good, n] of gearOf(kind)) {
     addGoods(armoury(b), good, -n);
     // Part of the soldier from here on, and no longer a good.
-    consume(world, good, n);
+    consume(world, b.owner, good, n);
   }
   dropOrders(world, unit);
   const def = unitDef(kind);

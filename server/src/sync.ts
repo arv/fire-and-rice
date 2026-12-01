@@ -31,6 +31,7 @@ import type {
   PlayerSnap,
 } from '../../src/protocol/messages.ts';
 import type {UnitRow} from '../../src/protocol/sabLayout.ts';
+import {StatsFeed} from '../../src/protocol/statsFeed.ts';
 import {
   garrisons,
   snapBuilding,
@@ -53,6 +54,7 @@ import type {BuildingTypeId, EntityId} from '../../src/sim/ids/types.ts';
 import * as UnitOrder from '../../src/sim/ids/unitOrderEnum.ts';
 import {inPlayArea, MIRRORED_GRIDS, tileBlocks} from '../../src/sim/map.ts';
 import {awayByBuilding} from '../../src/sim/systems/harvestLeave.ts';
+import {historyOf} from '../../src/sim/systems/history.ts';
 import {weatherOf} from '../../src/sim/systems/weather.ts';
 import {SeatVision} from '../../src/sim/visibility.ts';
 import type {MapDelta, World} from '../../src/sim/world.ts';
@@ -92,6 +94,8 @@ export class SeatView {
   lastStructTick = -1;
   /** Which buildings the seat is up to date on. Replaced by sendInit. */
   buildings = new BuildingFeed();
+  /** Likewise its statistics samples. */
+  stats = new StatsFeed();
   /** The other sections as last sent, stringified — how an unchanged one is
    * recognized and left out of the frame (and an entirely news-less frame
    * skipped). Reset by sendInit: the init frame re-baselines the client. */
@@ -209,6 +213,7 @@ function redactPlayers(players: PlayerSnap[], seatId: number): PlayerSnap[] {
           smithy: [],
           samurai: 0,
           stipendOwed: 0,
+          distribution: {},
           offers: [],
         },
   );
@@ -347,6 +352,7 @@ export function sendInit(room: Room, seat: Seat): void {
   // The rosters ride the init frame itself, so the next struct frame must
   // compare against nothing and resend whatever has news.
   view.buildings = new BuildingFeed();
+  view.stats = new StatsFeed();
   view.lastPlayersBody = '';
   view.lastMiscBody = '';
   view.lastWeatherBody = '';
@@ -518,6 +524,7 @@ export function sendStruct(
     );
     const playersBody = JSON.stringify(redactPlayers(players, seat.playerId));
     const miscBody = JSON.stringify([world.admin, world.outcome]);
+    const stats = view.stats.next(historyOf(world), seat.playerId, spectator);
     const playersChanged = playersBody !== view.lastPlayersBody;
     const miscChanged = miscBody !== view.lastMiscBody;
     weatherBody ??= JSON.stringify(weatherOf(world));
@@ -534,6 +541,7 @@ export function sendStruct(
       !playersChanged &&
       !miscChanged &&
       !weatherChanged &&
+      !stats &&
       debug === undefined
     ) {
       continue; // a quiet interval — the seat already knows all of this
@@ -550,6 +558,7 @@ export function sendStruct(
     if (buildings) body += `,"buildings":${JSON.stringify(buildings)}`;
     if (playersChanged) body += `,"players":${playersBody}`;
     if (weatherChanged) body += `,"weather":${weatherBody}`;
+    if (stats) body += `,"stats":${JSON.stringify(stats)}`;
     if (debug) body += `,"debug":${JSON.stringify(debug)}`;
     body += '}';
     send(seat, encodeStructBody(world.tick, body));

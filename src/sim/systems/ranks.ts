@@ -75,7 +75,7 @@ export function tickPromotions(world: World): void {
     const next = promotable(world, b)[0];
     if (!next) continue;
     addGoods(b.inputs, Good.sake, -1);
-    consume(world, Good.sake, 1);
+    consume(world, b.owner, Good.sake, 1);
     promote(next);
   }
 }

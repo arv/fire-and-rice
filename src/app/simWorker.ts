@@ -14,6 +14,7 @@ import {
   snapPlayers,
   unitRows,
 } from '../protocol/snapshot';
+import {StatsFeed} from '../protocol/statsFeed';
 import * as WorkerToMainKind from '../protocol/workerToMainKindEnum.ts';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {AiSeats} from '../sim/aiSeats';
@@ -22,6 +23,7 @@ import {checkInvariants} from '../sim/debug/invariants';
 import {debugOverlay} from '../sim/debug/overlay';
 import * as Match from '../sim/ids/matchStateEnum.ts';
 import {deserializeWorld, serializeWorld} from '../sim/save';
+import {historyOf} from '../sim/systems/history';
 import {weatherOf} from '../sim/systems/weather';
 import {TICK_MS, tickWorld, type PlayerCommand} from '../sim/tick';
 import type {World} from '../sim/world';
@@ -45,6 +47,8 @@ let speed = 1; // ticks per interval; 0 = paused
 let pendingCommands: PlayerCommand[] = [];
 let lastInvariantViolations: string[] = [];
 let ai: AiSeats | null = null;
+/** The seat watching. */
+let viewer = 0;
 /** Debug overlay open on the main thread — only then send debug lines. */
 let debugEnabled = false;
 
@@ -87,6 +91,7 @@ self.onmessage = (e: MessageEvent<MainToWorker>) => {
       // "sim worker failed: undefined". Messages landing in the window
       // before the world exists are safe: commands queue, and every pump
       // path guards on a null world.
+      viewer = msg.viewer;
       init(msg.config, msg.loadData, msg.replay).catch((err: unknown) => {
         setTimeout(() => {
           throw err instanceof Error ? err : new Error(String(err));
@@ -422,6 +427,7 @@ function replayCommandsFor(tick: number): PlayerCommand[] {
 /** Each roster as last posted, stringified — how an unchanged section is
  * recognized and left out of the frame (see postStructural). */
 const buildingFeed = new BuildingFeed();
+const statsFeed = new StatsFeed();
 let lastPlayersBody = '';
 let lastMiscBody = '';
 let lastWeatherBody = '';
@@ -460,6 +466,12 @@ function postStructuralOrThrow(): void {
   // While the debug overlay is open it counts as news every interval.
   const debug = debugEnabled ? debugOverlay(world) : undefined;
   const playersBody = JSON.stringify(players);
+  const stats = statsFeed.next(
+    historyOf(world),
+    viewer,
+    world.outcome.state === Match.over ||
+      world.players[viewer]?.alive === false,
+  );
   const mission =
     world.missionId >= 0
       ? {id: world.missionId, done: [...world.objectivesDone]}
@@ -482,6 +494,7 @@ function postStructuralOrThrow(): void {
     !playersChanged &&
     !miscChanged &&
     !weatherChanged &&
+    !stats &&
     debug === undefined
   ) {
     return;
@@ -500,6 +513,7 @@ function postStructuralOrThrow(): void {
     ...(buildings ? {buildings} : {}),
     ...(playersChanged ? {players} : {}),
     ...(weatherChanged ? {weather} : {}),
+    ...(stats ? {stats} : {}),
     ...(debug ? {debug} : {}),
     ...(mission ? {mission} : {}),
   };

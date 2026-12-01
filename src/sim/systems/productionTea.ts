@@ -72,7 +72,7 @@ export function pickTea(world: World, b: Building, farmer: Unit): boolean {
   b.progress++;
   if (b.progress < b.cycleTicks) return true;
   addGoods(b.outputs, Good.tea, 1);
-  produce(world, Good.tea, 1);
+  produce(world, b.owner, Good.tea, 1);
   b.progress = 0;
   b.cycleTicks = 0;
   b.cropLoads--;

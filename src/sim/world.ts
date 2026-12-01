@@ -459,8 +459,13 @@ export function placeBuilding(
 }
 
 /** Free a building's ground now; the record goes at the end of the tick, so
- * systems can still settle what pointed at it (buildingRemoved). */
-export function destroyBuilding(world: World, building: Building): void {
+ * systems can still settle what pointed at it (buildingRemoved).
+ * `demolished` says its owner pulled it down, which is no bad news. */
+export function destroyBuilding(
+  world: World,
+  building: Building,
+  demolished = false,
+): void {
   if (building.dead) return;
   building.dead = true;
   forEachFootprintTile(footprintOf(building), (tx, ty) => {
@@ -473,6 +478,7 @@ export function destroyBuilding(world: World, building: Building): void {
     kind: Event.buildingDestroyed,
     playerId: building.owner,
     building: building.type,
+    demolished,
     x: c.x,
     y: c.y,
   });

@@ -120,7 +120,7 @@ function convert(
     // Into the kiln: from here they are no longer goods.
     for (const [good, n] of goodEntries(recipe.inputs)) {
       addGoods(b.inputs, good, -n);
-      consume(world, good, n);
+      consume(world, b.owner, good, n);
     }
     b.recipe = recipeIndex;
     b.cycleTicks = pacedTicks(world, b, pass.auras, recipe.ticks);
@@ -131,7 +131,7 @@ function convert(
     for (const [good, n] of goodEntries(recipe.outputs)) {
       if (good === Good.horse && raisePackHorse(world, b)) continue;
       addGoods(b.outputs, good, n);
-      produce(world, good, n);
+      produce(world, b.owner, good, n);
     }
     if (b.type === BuildingTypeId.teaHouse) holdCeremony(world, b);
     b.progress = 0;

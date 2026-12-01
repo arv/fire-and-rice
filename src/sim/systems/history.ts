@@ -1,0 +1,132 @@
+/**
+ * The match's history, for the statistics screen: each seat's goods, army
+ * and prestige, sampled now and then. It is world state, so it is saved
+ * with the match and the server holds it for every seat (protocol/
+ * statsFeed.ts says who may see what). Nothing in the game reads it back.
+ *
+ * What was made and used is kept as running totals, so that thinning a long
+ * history is only dropping every other sample: the difference between two
+ * that are left is still right.
+ */
+import {HISTORY_EVERY_TICKS, MAX_HISTORY_SAMPLES} from '../defs/history.ts';
+import {
+  addGoods,
+  goodEntries,
+  type GoodAmounts,
+} from '../defs/goods.ts';
+import {unitDef} from '../defs/units.ts';
+import type {GoodId, Owner} from '../ids/types.ts';
+import {counts, dict, int, list, num, record, type Infer} from '../schema.ts';
+import {strengthOf} from '../strength.ts';
+import {isDead, type World} from '../world.ts';
+import {defineSlice, getSlice, type System} from './system.ts';
+
+const FLOW = record({made: counts<GoodId>(), used: counts<GoodId>()});
+
+const SEAT_SAMPLE = record({
+  /** Made and used since the match began. */
+  made: counts<GoodId>(),
+  used: counts<GoodId>(),
+  /** In the seat's stores then. */
+  stock: counts<GoodId>(),
+  /** Every soldier it had, in fresh ashigaru (sim/strength.ts). */
+  army: num(),
+  prestige: int(),
+});
+
+const SAMPLE = record({
+  tick: int(0),
+  /** By seat id. */
+  seats: list(SEAT_SAMPLE),
+});
+export type HistorySample = Infer<typeof SAMPLE>;
+export type SeatSample = Infer<typeof SEAT_SAMPLE>;
+
+const HISTORY = record({
+  /** Ticks between the samples kept: it doubles when the list is full. */
+  every: int(1),
+  samples: list(SAMPLE),
+});
+export type History = Infer<typeof HISTORY>;
+
+export const historySlice = defineSlice(
+  'history',
+  HISTORY,
+  (): History => ({every: HISTORY_EVERY_TICKS, samples: []}),
+);
+
+export const flowSlice = defineSlice(
+  'history.flow',
+  dict(FLOW),
+  () => new Map<number, Infer<typeof FLOW>>(),
+);
+
+function flowOf(world: World, owner: Owner): Infer<typeof FLOW> {
+  const all = getSlice(world, flowSlice);
+  let mine = all.get(owner);
+  if (!mine) all.set(owner, (mine = {made: {}, used: {}}));
+  return mine;
+}
+
+export function noteMade(
+  world: World,
+  owner: Owner,
+  good: GoodId,
+  n: number,
+): void {
+  addGoods(flowOf(world, owner).made, good, n);
+}
+
+export function noteUsed(
+  world: World,
+  owner: Owner,
+  good: GoodId,
+  n: number,
+): void {
+  addGoods(flowOf(world, owner).used, good, n);
+}
+
+function sample(world: World): HistorySample {
+  const stocks: GoodAmounts[] = world.players.map(() => ({}));
+  for (const b of world.buildings.values()) {
+    const stock = stocks[b.owner];
+    if (b.dead || !stock) continue;
+    for (const [good, n] of goodEntries(b.stock)) addGoods(stock, good, n);
+  }
+  const armies = world.players.map(() => 0);
+  for (const u of world.units.values()) {
+    if (!isDead(u) && unitDef(u.kind).soldier && u.owner in armies) {
+      armies[u.owner]! += strengthOf(u);
+    }
+  }
+  return {
+    tick: world.tick,
+    seats: world.players.map(p => {
+      const flow = flowOf(world, p.id);
+      return {
+        made: {...flow.made},
+        used: {...flow.used},
+        stock: p.alive ? stocks[p.id]! : {},
+        army: Math.round(armies[p.id]! * 10) / 10,
+        prestige: Math.floor(p.prestige),
+      };
+    }),
+  };
+}
+
+function tickHistory(world: World): void {
+  const history = getSlice(world, historySlice);
+  if (world.tick % history.every !== 0) return;
+  history.samples.push(sample(world));
+  if (history.samples.length <= MAX_HISTORY_SAMPLES) return;
+  history.every *= 2;
+  history.samples = history.samples.filter(s => s.tick % history.every === 0);
+}
+
+export function historyOf(world: World): History {
+  return getSlice(world, historySlice);
+}
+
+export function historySystem(): System {
+  return {name: 'history', slices: [historySlice, flowSlice], tick: tickHistory};
+}

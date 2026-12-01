@@ -11,6 +11,7 @@ import type {BuildingTypeId, EntityId, Owner} from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {MIRRORED_GRIDS} from '../sim/map.ts';
 import {awayByBuilding} from '../sim/systems/harvestLeave.ts';
+import {distributionsOf} from '../sim/systems/logisticsPriorities.ts';
 import {populationCapOf, populationOf} from '../sim/systems/population.ts';
 import {samuraiOf} from '../sim/systems/soldiers.ts';
 import {stipendOwed} from '../sim/systems/stipendArrears.ts';
@@ -233,6 +234,7 @@ export function snapPlayers(world: World): PlayerSnap[] {
       smithy: p.smithy.map(t => ({...t})),
       samurai: samuraiOf(world, p.id),
       stipendOwed: stipendOwed(world, p.id),
+      distribution: distributionsOf(world, p.id),
       lord: p.lord,
       fallenTick: p.fallenTick,
       surrendered: p.surrendered,

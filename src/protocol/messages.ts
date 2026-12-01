@@ -15,6 +15,7 @@ import type {
   BuildingState,
   BuildingStatus,
   BuildingTypeId,
+  ConsumerId,
   CropStage,
   DifficultyId,
   EntityId,
@@ -33,6 +34,7 @@ import type {PlayerCommand} from '../sim/tick.ts';
 import type {MapDelta} from '../sim/world.ts';
 import * as MainToWorkerKindNs from './mainToWorkerKindEnum.ts';
 import * as NetStateNs from './netStateEnum.ts';
+import type {StatsUpdate} from './statsFeed.ts';
 import * as WorkerToMainKindNs from './workerToMainKindEnum.ts';
 
 export type MainToWorkerKind = Enum<typeof MainToWorkerKindNs>;
@@ -132,6 +134,9 @@ export interface PlayerSnap {
   samurai: number;
   /** Whole rice the soldiers' stipends are behind (0 for a rival). */
   stipendOwed: number;
+  /** Who gets a contested good first, best first, for the goods this seat
+   * has ordered itself ({} for a rival). */
+  distribution: Partial<Record<GoodId, ConsumerId[]>>;
   /** The seat this one is a vassal of, or -1. Public. */
   lord: Owner;
   /** The tick it was eliminated, or -1. Public. */
@@ -183,6 +188,8 @@ export type MainToWorker =
   | {
       type: MainToWorkerKindNs.init;
       config: WorldConfig;
+      /** The seat watching: whose statistics the sim worker sends. */
+      viewer: Owner;
       loadData?: string;
       net?: NetInfo;
       /** Play back a recorded match: the sim feeds itself from the log and
@@ -219,6 +226,8 @@ export interface StructuralUpdate {
   /** Rain and the typhoon announced or raging. The same for every seat.
    * Absent = unchanged. */
   weather?: Weather;
+  /** New samples for the statistics screen. */
+  stats?: StatsUpdate;
   events: GameEvent[];
   outcome: OutcomeSnap;
   /** The campaign mission this world is, with its objectives' latches. */

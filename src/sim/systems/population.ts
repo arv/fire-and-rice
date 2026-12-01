@@ -110,7 +110,7 @@ function recruit(world: World): void {
     b.progress++;
     if (b.progress < b.cycleTicks) continue;
     addGoods(larder(b), Good.rice, -RECRUIT_RICE);
-    consume(world, Good.rice, RECRUIT_RICE);
+    consume(world, b.owner, Good.rice, RECRUIT_RICE);
     arriveAt(world, b);
     b.progress = 0;
     b.cycleTicks = 0;
