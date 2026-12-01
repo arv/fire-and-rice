@@ -357,7 +357,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Winning: conquest, prestige and its countdown, surrender, end screen, server-decided matches | Merged 2026-12-01. Prestige goal 300 (Erik) |
 | Screens: distribution, statistics, clickable notifications, minimap overlays | Merged 2026-12-01. Rivals' army and rice stay hidden until the match ends (Erik: "Keep them hidden"); only prestige compares live. Known: the top bar wraps to two rows at 1280 px |
 | Map editor finish | Merged 2026-12-01: map checks, fairness table, buildable-room view, new brushes, safe saving |
-| New campaign | After winning and the editor are merged |
+| New campaign | Running (Erik: "start the campaign"); sends Erik an outline first |
 
 ### Later
 
