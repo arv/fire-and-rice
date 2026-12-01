@@ -5,8 +5,8 @@ import type {ObjectiveGoal} from '../defs/missions.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as GoodId from '../ids/goodIdEnum.ts';
 import * as Policy from '../ids/policyIdEnum.ts';
-import {NO_ID} from '../ids/types.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
+import {NO_ID} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {blankMap, playMin} from '../map.ts';
 import {deserializeWorld, serializeWorld} from '../save.ts';
@@ -52,9 +52,7 @@ describe('what an objective counts', () => {
     hq.stock = {[GoodId.charcoal]: 3};
     const kiln = built(w, BuildingTypeId.charcoalKiln, 8);
     kiln.outputs = {[GoodId.charcoal]: 5};
-    expect(
-      have(w, {kind: 'stored', good: GoodId.charcoal, count: 10}),
-    ).toBe(3);
+    expect(have(w, {kind: 'stored', good: GoodId.charcoal, count: 10})).toBe(3);
   });
 
   it('counts goods made and used since the start, and never past enough', () => {
