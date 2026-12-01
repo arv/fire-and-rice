@@ -66,4 +66,3 @@ export function postSpot(post: Post): PostSpot {
     heading: heading + post.turn,
   };
 }
-

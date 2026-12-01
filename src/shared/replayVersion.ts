@@ -21,7 +21,10 @@
  * 104: a person builds only where its seat can see, so a recorded build
  * order on hidden ground is now refused.
  *
+ * 105: a computer seat down to its castle rebuilds its economy instead of
+ * stalling.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 104;
+export const REPLAY_VERSION = 105;
