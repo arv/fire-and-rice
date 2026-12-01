@@ -11,25 +11,30 @@ import {playMission} from './ai/missionPlayer.ts';
 import {AiSeats} from './aiSeats.ts';
 import {createWorld, createWorldAsync} from './create.ts';
 import {checkInvariants} from './debug/invariants.ts';
-import {buildingDef} from './defs/buildings.ts';
+import {BUILDING_DEFS, buildingDef} from './defs/buildings.ts';
 import {START_STOCK} from './defs/economy.ts';
 import {
   MISSION_DEFS,
+  missionAllows,
   parseMissionId,
   type MissionDef,
 } from './defs/missions.ts';
 import {minutes} from './defs/time.ts';
+import {placementProblem} from './footprint.ts';
 import {hashWorld} from './hash.ts';
 import * as BuildingTypeId from './ids/buildingTypeIdEnum.ts';
+import * as BuildMenuTab from './ids/buildMenuTabEnum.ts';
+import * as K from './ids/commandKindEnum.ts';
 import * as Event from './ids/eventKindEnum.ts';
 import * as Match from './ids/matchStateEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
-import {NO_ID} from './ids/types.ts';
+import {NO_ID, type BuildingTypeId as TypeId} from './ids/types.ts';
+import * as U from './ids/upgradeIdEnum.ts';
 import {parseMapData} from './mapFile.ts';
 import {deserializeWorld, serializeWorld} from './save.ts';
 import {run} from './testUtils.ts';
 import {tickWorld} from './tick.ts';
-import type {World} from './world.ts';
+import type {Building, World} from './world.ts';
 
 /** Whole matches: the slowest takes some seconds, more on a busy machine. */
 const LONG = 300_000;
@@ -58,6 +63,40 @@ describe('the campaign', () => {
       expect(parseMissionId(def.key)).toBe(id);
       expect(def.objectives.length).toBeGreaterThan(0);
     });
+  });
+
+  it('allows more with each mission, and the whole game in the last', () => {
+    MISSION_DEFS.forEach((def, id) => {
+      expect(new Set(def.allows).size, def.key).toBe(def.allows.length);
+      for (const type of MISSION_DEFS[id - 1]?.allows ?? []) {
+        expect(def.allows, def.key).toContain(type);
+      }
+    });
+    expect([...MISSION_DEFS.at(-1)!.allows].sort((a, z) => a - z)).toEqual(
+      BUILDING_DEFS.filter(d => d.buildable).map(d => d.id),
+    );
+  });
+
+  it('allows what each mission opens with and asks for', () => {
+    for (const def of MISSION_DEFS) {
+      const needed = [
+        ...(def.setup?.buildings ?? []).map(b => b.type),
+        ...def.objectives.flatMap(({goal}) =>
+          goal.kind === 'buildings' ? [goal.building] : [],
+        ),
+      ];
+      for (const type of needed) expect(def.allows, def.key).toContain(type);
+      // The menu opens on this tab.
+      expect(
+        def.allows.some(t => buildingDef(t).tab === BuildMenuTab.materials),
+      ).toBe(true);
+    }
+  });
+
+  it('limits no match that is not a mission', () => {
+    for (const {id} of BUILDING_DEFS) {
+      expect(missionAllows(NO_ID, id)).toBe(true);
+    }
   });
 
   it('refuses to open a mission without its map', () => {
@@ -114,6 +153,58 @@ describe.each(cases)('mission %s', (_, def) => {
   );
 });
 
+/** Order a building at the first spot near home that the ground allows,
+ * and say whether it went up. */
+function order(world: World, building: TypeId): boolean {
+  const home = world.starts[0]!;
+  const view = {map: world.map, buildings: [...world.buildings.values()]};
+  for (let dy = -12; dy <= 12; dy++) {
+    for (let dx = -12; dx <= 12; dx++) {
+      const x = home.x + dx;
+      const y = home.y + dy;
+      if (placementProblem(view, 0, building, x, y)) continue;
+      const before = world.buildings.size;
+      tickWorld(world, [
+        {playerId: 0, cmd: {kind: K.build, building, x, y, facing: 0}},
+      ]);
+      return world.buildings.size > before;
+    }
+  }
+  throw new Error(`nowhere to put ${buildingDef(building).key}`);
+}
+
+describe('what a mission does not allow', () => {
+  it('cannot be placed', async () => {
+    const world = await boot(MISSION_DEFS[0]!);
+    expect(order(world, BuildingTypeId.watchtower)).toBe(false);
+    expect(order(world, BuildingTypeId.shrine)).toBe(false);
+    expect(order(world, BuildingTypeId.woodcutter)).toBe(true);
+  });
+
+  it('can be placed in a match that is no mission', () => {
+    const world = createWorld(1);
+    expect(order(world, BuildingTypeId.watchtower)).toBe(true);
+    expect(order(world, BuildingTypeId.shrine)).toBe(true);
+  });
+
+  it.each([
+    ['iron', false],
+    ['road', true],
+  ] as const)('cannot be upgraded into on %s: %s', async (key, allowed) => {
+    const world = await boot(MISSION_DEFS[parseMissionId(key)!]!);
+    const fort: Building = [...world.buildings.values()].find(
+      b => b.owner === 0 && b.type === BuildingTypeId.fort,
+    )!;
+    tickWorld(world, [
+      {
+        playerId: 0,
+        cmd: {kind: K.upgrade, buildingId: fort.id, upgrade: U.castle},
+      },
+    ]);
+    expect(fort.upgrade).toBe(allowed ? U.castle : 0);
+  });
+});
+
 describe('a mission through a save', () => {
   it('keeps its mission and what is met, and goes on as before', async () => {
     const mission = await playMission(0);
@@ -132,13 +223,17 @@ describe('a mission through a save', () => {
 });
 
 describe('the rival of a mission', () => {
-  it.each(['harvest', 'road'])(
-    'builds its town on %s and beats a player who does nothing',
-    async key => {
+  it.each([
+    ['harvest', false],
+    ['road', true],
+  ] as const)(
+    'builds only what %s allows and beats a player who does nothing',
+    async (key, raisesCastle) => {
       const world = await boot(MISSION_DEFS[parseMissionId(key)!]!);
       const rivals = new AiSeats(world);
       let castleAt = 0;
       let fell = false;
+      const built = new Set<TypeId>();
       while (world.outcome.state !== Match.over && world.tick < minutes(75)) {
         tickWorld(world, rivals.decide(world));
         castleAt ||= [...world.buildings.values()].some(
@@ -146,13 +241,19 @@ describe('the rival of a mission', () => {
         )
           ? world.tick
           : 0;
+        for (const b of world.buildings.values()) {
+          if (b.owner === 1) built.add(b.type);
+        }
         fell ||= world.pendingEvents.some(
           e => e.kind === Event.playerDefeated && e.loser === 0,
         );
         world.pendingEvents.length = 0;
         world.pendingDeltas.length = 0;
       }
-      expect(castleAt).toBeGreaterThan(0);
+      expect(castleAt > 0).toBe(raisesCastle);
+      built.delete(BuildingTypeId.headquarters);
+      const {allows} = MISSION_DEFS[world.missionId]!;
+      expect([...built].filter(t => !allows.includes(t))).toEqual([]);
       expect(fell).toBe(true);
       expect(world.outcome.winner).toBe(1);
     },

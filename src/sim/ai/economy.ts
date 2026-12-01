@@ -27,6 +27,7 @@ import {
 } from '../defs/ai.ts';
 import {buildingDef} from '../defs/buildings.ts';
 import {goodCount, NO_GOOD} from '../defs/goods.ts';
+import {missionAllows} from '../defs/missions.ts';
 import {professionDef} from '../defs/professions.ts';
 import {ROCK_REACH} from '../defs/terrain.ts';
 import {upgradeDef} from '../defs/upgrades.ts';
@@ -327,6 +328,7 @@ function makeRoom(ctx: AiContext): SimCommand | null {
   const {census, profile, world} = ctx;
   if (census.cap - census.population > AI_CAP_ROOM) return null;
   if (world.tick < profile.fortFromTick) return null;
+  if (!missionAllows(world.missionId, B.fort)) return null;
   // The first fort is the plan's.
   if (strongholds(ctx) === 0 || strongholds(ctx) >= profile.maxForts) {
     return null;
@@ -348,6 +350,7 @@ function raiseCastle(ctx: AiContext): SimCommand | null {
   if (world.tick < profile.castleFromTick || census.tier < Tier.domain) {
     return null;
   }
+  if (!missionAllows(world.missionId, B.castle)) return null;
   if (allOf(census, B.castle).length > 0 || roomComing(ctx)) return null;
   if (!mayStartWorks(ctx) || !isManned(census, B.tatara)) return null;
   const fort = builtOf(census, B.fort).find(b => b.upgrade === 0);
@@ -474,6 +477,7 @@ function construct(ctx: AiContext): SimCommand | null {
     if (census.tier < from || countToward(ctx, type) >= count) continue;
     const def = buildingDef(type);
     if (!mayPlace(def, census.tier, player.warriorPolicy)) continue;
+    if (!missionAllows(world.missionId, type)) continue;
     if (!isTimeFor(ctx, type)) continue;
     const goods = Object.keys(def.cost).map(Number) as GoodId[];
     // With no woodcutter at work there will be no more logs: that one
