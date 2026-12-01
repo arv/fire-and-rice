@@ -336,14 +336,14 @@ when their branches are merged.
 | Task | State |
 |---|---|
 | Normal computer opponent (`src/sim/ai/`) | Running |
-| Submission and vassals (`sim/systems/victory.ts`, the offer) | Running |
+| Submission and vassals (`sim/systems/victory.ts`, the offer) | Merged 2026-12-01. Not Erik's choices: army = soldiers weighted 1/2/3 by type (+15% a rank), rice = a year's paddy harvest; refusing restarts the count; tribute goes straight to the HQ; lord and vassal never harm each other. Erik's: "Let it defend" (a vassal fights foes' soldiers within 10 tiles of its buildings, and nothing else) |
 | Easy and Hard | After Normal |
 | Rice from granaries to the HQ ("Yes, fix it") | Merged 2026-12-01: the HQ keeps 3 rice on hand, as a castle does |
 | Keyboard shortcuts for buildings | Merged 2026-12-01: B, a category's letter, then the building's (the old one-letter scheme ran out of letters); cards show size as 1×1/2×2/3×3 |
 | Paths as good as the old game's | Running |
 | Full-screen shortcut (Alt+Enter) | Merged 2026-12-01: Alt+Enter or Option+Return, and a start-screen button; Esc leaves it once nothing is left to cancel |
 | Edge scrolling | Merged 2026-12-01: in full screen only, as in the old game (`?edge=window` on a dev server); no pointer lock |
-| Tooltips on everything, from one shared class | Running |
+| Tooltips on everything, from one shared class | Native popovers with anchor positioning (Erik); "Keep it native", so only Chrome and Edge show them. Sent back to rebase and cover the new controls |
 
 Winning (conquest, prestige, an end screen, surrender) stays in wave 4, so a
 match against the computer cannot end yet.
