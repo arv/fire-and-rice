@@ -386,6 +386,8 @@ function besideWood(map: MapSnapshot, x: number, y: number): boolean {
 /** The chance of shrubs: along the edge of a wood, and on forest ground. */
 const SCRUB_BY_WOOD = 0.18;
 const SCRUB_ON_FOREST = 0.36;
+/** And the odd one strayed out on the open meadow. */
+const SCRUB_IN_MEADOW = 0.02;
 
 /** One or two low shrubs, as gather where woods thin out. */
 function scrub(x: number, y: number): Placed[] {
@@ -434,8 +436,19 @@ export function scatterAt(
       besideLand(map, x, y);
     return pads ? [at(0, 'lilypads', 0.7, 1.15)] : [];
   }
-  if (besideWater(map, x, y) && roll(x, y, 63) < 0.4) {
-    return [at(0, 'reed', 0.8, 1.2), at(1, 'reedWide', 0.7, 1.1)];
+  if (besideWater(map, x, y)) {
+    const r = roll(x, y, 63);
+    if (r < 0.4) return [at(0, 'reed', 0.8, 1.2), at(1, 'reedWide', 0.7, 1.1)];
+    // Stones along the bank.
+    if (r < 0.58) return [at(0, 'bankStones', 0.8, 1.2)];
+  }
+  if (terrain === Terrain.mountain && roll(x, y, 96) < 0.1) {
+    return [at(0, 'boulder', 0.8, 1.2)];
+  }
+  if (terrain === Terrain.forest) {
+    const r = roll(x, y, 97);
+    if (r < 0.03) return [at(0, 'log', 0.8, 1.2)];
+    if (r < 0.07) return [at(0, 'mushrooms', 0.7, 1.2)];
   }
   if (
     terrain === Terrain.flat &&
@@ -450,7 +463,9 @@ export function scatterAt(
       : (terrain === Terrain.flat || terrain === Terrain.hillside) &&
           besideWood(map, x, y)
         ? SCRUB_BY_WOOD
-        : 0;
+        : terrain === Terrain.flat
+          ? SCRUB_IN_MEADOW
+          : 0;
   if (roll(x, y, 79) < scrubby) return scrub(x, y);
   const growth = GROWTH[terrain];
   if (!growth) return [];
