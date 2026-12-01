@@ -42,9 +42,11 @@ const POLE_GOODS: ReadonlySet<number> = new Set([
   Good.ironSand,
   Good.sulfur,
   Good.saltpetre,
-  Good.sake,
-  Good.tea,
 ]);
+
+/** And what hangs from the pole's cords by itself: casks and chests, which no
+ * tub would take. */
+const SLUNG_GOODS: ReadonlySet<number> = new Set([Good.sake, Good.tea]);
 
 /** Tiles walked in one cycle of a walk, on foot and on horseback. */
 const STRIDE = 0.55;
@@ -61,12 +63,21 @@ const FALL = 0.9;
 const GOODS_SCALE = 0.62;
 /** And this much smaller again in a tub, to sit inside its rim. */
 const IN_TUB = 0.6;
+/** This size, a cask or chest is as wide as the cords' ends are apart. */
+const IN_SLING = 0.8;
 /** Every other one of a stack is turned this far, in radians, so that two
  * blocks of stone do not read as one. */
 const STACK_TWIST = 0.28;
 /** The most goods drawn on one person; a pack horse has three places. */
 const MOST_CARRIED = 3;
 const CAPACITY = 2048;
+
+/** Where each carrier's goods go; anyone else carries on the back. */
+const LOOKS: ReadonlyMap<string, keyof PersonModel['anchors']> = new Map([
+  ['carrier', 'frame'],
+  ['carrierPole', 'tubs'],
+  ['carrierSling', 'slings'],
+]);
 
 /** What the view knows of one unit in view. */
 export interface UnitSeen {
@@ -147,7 +158,7 @@ function clipOf(bake: BoneBake, name: string): BakedClip {
 
 /** Which design a unit wears: a soldier's by its kind, anyone else's by its
  * trade. A settler with none is a carrier, who takes up the pole only for
- * what goes on it. */
+ * what goes in its tubs or hangs from it. */
 export function designOf(
   kind: UnitTypeId,
   profession: ProfessionId,
@@ -157,6 +168,7 @@ export function designOf(
   if (kind === U.musketeer) return 'musketeer';
   if (kind === U.samurai) return 'samurai';
   if (profession !== Job.none) return professionDef(profession).key;
+  if (SLUNG_GOODS.has(good)) return 'carrierSling';
   return POLE_GOODS.has(good) ? 'carrierPole' : 'carrier';
 }
 
@@ -292,7 +304,7 @@ export class PeopleLayer {
       this.#packHorse(unit, m, world, dt, goods);
       return;
     }
-    // The two carriers' clips are laid out alike in their bakes, so one who
+    // The carriers' clips are laid out alike in their bakes, so one who
     // changes between them keeps his place.
     const key = designOf(unit.kind, unit.profession, unit.good);
     const model = this.kit.people.get(key)!;
@@ -413,13 +425,20 @@ export class PeopleLayer {
     level: number,
     size: number,
     goods: GoodsLayer,
+    /** The anchor is where it hangs by its top, and a second hangs under the
+     * first, not on it. */
+    hung = false,
   ): void {
     // Goods are modelled in tiles; the person's matrix is in metres.
     const k = METRES_PER_TILE * GOODS_SCALE * size;
     this.#local
       .makeRotationY(level % 2 === 0 ? 0 : STACK_TWIST)
       .scale(this.#scale.setScalar(k))
-      .setPosition(0, level * goods.heights[good]! * k, 0);
+      .setPosition(
+        0,
+        (hung ? -(level + 1) : level) * goods.heights[good]! * k,
+        0,
+      );
     goods.add(good, this.#local.premultiply(anchor).premultiply(bone));
   }
 
@@ -434,12 +453,7 @@ export class PeopleLayer {
     const good = unit.good as GoodId;
     boneMatrixAt(model.bake, model.chest, row, this.#bone);
     this.#bone.premultiply(body);
-    const look =
-      model.key === 'carrierPole'
-        ? 'tubs'
-        : model.key === 'carrier'
-          ? 'frame'
-          : 'back';
+    const look = LOOKS.get(model.key) ?? 'back';
     const places = model.anchors[look];
     const count = Math.max(1, Math.min(MOST_CARRIED, unit.count));
     for (let n = 0; n < count; n++) {
@@ -449,8 +463,9 @@ export class PeopleLayer {
         this.#bone,
         places[n % places.length]!,
         Math.floor(n / places.length),
-        look === 'tubs' ? IN_TUB : 1,
+        look === 'tubs' ? IN_TUB : look === 'slings' ? IN_SLING : 1,
         goods,
+        look === 'slings',
       );
     }
   }

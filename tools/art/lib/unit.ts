@@ -20,6 +20,7 @@ import type {Horse} from './horse.ts';
 import {buildHorse} from './horse.ts';
 import {surfaceMaterial} from './surfaces.ts';
 import {SADDLE_HEIGHT, stirrup, strap} from './tack.ts';
+import {partsAbove} from './trim.ts';
 
 const RADIANS = Math.PI / 180;
 
@@ -340,6 +341,15 @@ async function place(
           at: [0, 0, 0],
           size: item.size!,
         });
+  if (item.above !== undefined) {
+    object.updateMatrixWorld(true);
+    object.traverse(child => {
+      if (child instanceof THREE.Mesh) {
+        // A copy: the library's own geometry is everyone's.
+        child.geometry = partsAbove(child.geometry, item.above!);
+      }
+    });
+  }
   if (item.piece && item.surface) {
     const material = surfaceMaterial(item.surface);
     object.traverse(child => {

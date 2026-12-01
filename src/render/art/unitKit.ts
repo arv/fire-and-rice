@@ -31,6 +31,8 @@ const FPS = 24;
 export interface Anchors {
   /** One in each tub of the carrying pole. */
   tubs: THREE.Matrix4[];
+  /** Between the ends of each pair of the pole's cords. */
+  slings: THREE.Matrix4[];
   /** On the ledge of the carrier's back frame. */
   frame: THREE.Matrix4[];
   /** On the back of anyone else. */
@@ -81,12 +83,13 @@ export interface UnitKit {
   rein: THREE.BufferGeometry;
 }
 
-/** The design keys the game draws: the carrier's two looks, a worker for each
+/** The design keys the game draws: the carrier's three looks, a worker for each
  * trade, and the soldiers. */
 export function personKeys(): string[] {
   return [
     'carrier',
     'carrierPole',
+    'carrierSling',
     ...PROFESSION_DEFS.filter(d => d.id !== Job.none).map(d => d.key),
     'ashigaru',
     'musketeer',
@@ -243,6 +246,8 @@ function anchorsOf(
     // piece: their middles stand 0.58 to each side, and their rims 0.51 under
     // the joint.
     tubs: [at(0.58, -0.56, -0.055), at(-0.58, -0.56, -0.055)],
+    // The cords end 0.48 under the joint, one 0.19 to each side of there.
+    slings: [at(0.58, -0.47, -0.055), at(-0.58, -0.47, -0.055)],
     // The top of the frame's ledge.
     frame: [at(0, -0.295, -0.325)],
     back: [at(0, -0.14, -0.34)],

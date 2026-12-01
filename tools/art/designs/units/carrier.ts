@@ -1,11 +1,12 @@
 /**
- * The carrier: a plain settler under a flat straw hat, in two looks.
+ * The carrier: a plain settler under a flat straw hat, in three looks.
  *
  * Most goods ride on a wooden back frame (a shoiko), which he wears empty
  * too: two uprights, three rails and a ledge to stand the load on, with his
  * arms free. Small and loose goods go in the two tubs of a carrying pole,
- * which he takes up only while he has some. Which goods those are is the
- * game's to say (src/render/art/peopleLayer.ts).
+ * which he takes up only while he has some; casks and chests hang from the
+ * same pole's cords, without the tubs. Which goods those are is the game's to
+ * say (src/render/art/peopleLayer.ts).
  *
  * The numbers are measured on the pack's pieces. The shoulders top out about
  * 1.47 m up, and the middle of the pole's bar is 1.18 m above its own pivot
@@ -78,6 +79,20 @@ const carrier: UnitRecipe = {
   items: [...FRAME, HAT],
 };
 
+// Bar, cords and both tubs are one piece. At full size it is 1.93 m across;
+// at 0.85 it is 1.64 m, and the tubs start at knee height. The bar rests on
+// the shoulders, behind the neck.
+const POLE_PIECE: Item = {
+  piece: 'SM_Prop_Bucket_Carrying_01',
+  on: 'spine_03',
+  at: [0, -0.865, -0.055],
+  scale: 0.85,
+};
+
+/** In the piece's own metres, over the tubs and their handles, and under the
+ * tops of the cords: what reaches higher is the bar and the cords. */
+const OVER_THE_TUBS = 0.6;
+
 const carrierPole: UnitRecipe = {
   key: 'carrierPole',
   name: 'Carrier with a pole',
@@ -85,18 +100,14 @@ const carrierPole: UnitRecipe = {
   pose: POLE,
   // Both close over the bar, which hangs from the spine, not from them.
   hands: {hand_l: 'bar', hand_r: 'bar'},
-  items: [
-    // Bar, cords and both tubs are one piece. At full size it is 1.93 m
-    // across; at 0.85 it is 1.64 m, and the tubs start at knee height. The
-    // bar rests on the shoulders, behind the neck.
-    {
-      piece: 'SM_Prop_Bucket_Carrying_01',
-      on: 'spine_03',
-      at: [0, -0.865, -0.055],
-      scale: 0.85,
-    },
-    HAT,
-  ],
+  items: [POLE_PIECE, HAT],
 };
 
-export default [carrier, carrierPole];
+const carrierSling: UnitRecipe = {
+  ...carrierPole,
+  key: 'carrierSling',
+  name: 'Carrier with a slung load',
+  items: [{...POLE_PIECE, above: OVER_THE_TUBS}, HAT],
+};
+
+export default [carrier, carrierPole, carrierSling];

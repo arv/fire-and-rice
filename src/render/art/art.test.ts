@@ -1,7 +1,9 @@
 /** The parts of the art path that need neither the art nor a graphics chip. */
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {describe, expect, it} from 'vitest';
 import {paddyAt} from '../../../tools/art/designs/buildings/ricePaddy.ts';
+import {partsAbove} from '../../../tools/art/lib/trim.ts';
 import {BUILDING_RECIPES} from '../../../tools/art/recipes/buildings.ts';
 import {UNIT_RECIPES} from '../../../tools/art/recipes/units.ts';
 import {BUILDING_DEFS} from '../../sim/defs/buildings.ts';
@@ -36,8 +38,8 @@ describe('the designs the game draws', () => {
   it('has one for the carrier, every trade and every soldier', () => {
     const keys = new Set(UNIT_RECIPES.map(r => r.key));
     expect(personKeys().filter(key => !keys.has(key))).toEqual([]);
-    // The carrier's two looks, 21 trades and 3 soldiers.
-    expect(personKeys()).toHaveLength(26);
+    // The carrier's three looks, 21 trades and 3 soldiers.
+    expect(personKeys()).toHaveLength(27);
   });
 
   it('has a boat', () => {
@@ -82,6 +84,28 @@ describe('the floor under a building', () => {
 
   it('raises the art no further than a limit', () => {
     expect(floorUnder(map(8), footprint, true)).toBeCloseTo(1.125 + 0.3);
+  });
+});
+
+describe('cutting loose parts off a piece', () => {
+  // Two boxes in one geometry: one on the floor, one that reaches up to 3.
+  const piece = (): THREE.BufferGeometry => {
+    const low = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    const high = new THREE.BoxGeometry(1, 2, 1).translate(3, 2, 0);
+    return mergeGeometries([low, high])!;
+  };
+
+  it('drops what stays low and keeps all of what reaches higher', () => {
+    const whole = piece();
+    const cut = partsAbove(whole, 1.5);
+    // The tall box's twelve triangles, its low corners and all.
+    expect(cut.index!.count / 3).toBe(12);
+    const used = [...cut.index!.array].map(i =>
+      cut.getAttribute('position').getX(i),
+    );
+    expect(Math.min(...used)).toBeGreaterThan(2);
+    // The geometry it came from is untouched.
+    expect(whole.index!.count / 3).toBe(24);
   });
 });
 
@@ -156,8 +180,11 @@ describe('what a unit wears and plays', () => {
     const wears = (good: UnitSeen['good']) =>
       designOf(U.settler, Job.none, good);
     expect(wears(NO_GOOD)).toBe('carrier');
-    for (const good of [Good.fish, Good.charcoal, Good.ironSand, Good.sake]) {
+    for (const good of [Good.fish, Good.charcoal, Good.ironSand]) {
       expect(wears(good)).toBe('carrierPole');
+    }
+    for (const good of [Good.sake, Good.tea]) {
+      expect(wears(good)).toBe('carrierSling');
     }
     for (const good of [Good.log, Good.stone, Good.rice, Good.spear]) {
       expect(wears(good)).toBe('carrier');

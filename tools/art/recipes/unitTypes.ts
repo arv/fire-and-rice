@@ -49,6 +49,9 @@ export interface Item {
   rotate?: Vec3;
   scale?: number;
   surface?: Surface;
+  /** Cuts off the piece's loose parts that nowhere reach above this height,
+   * in the piece's own metres (lib/trim.ts). */
+  above?: number;
 }
 
 export interface UnitRecipe {
