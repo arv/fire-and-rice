@@ -60,7 +60,7 @@ describe('tabTip', () => {
   });
 
   it('keeps its own words where nothing is left out', () => {
-    expect(tabTip(Tab.materials)).toEqual(tabTip(Tab.materials, 4));
+    expect(tabTip(Tab.materials)).toEqual(tabTip(Tab.materials, 5));
     expect(tabTip(Tab.materials).note).toBeUndefined();
   });
 });

@@ -53,12 +53,13 @@ function boot(def: MissionDef): Promise<World> {
 const cases = MISSION_DEFS.map(def => [def.key, def] as const);
 
 describe('the campaign', () => {
-  it('has five missions with keys of their own, found by key', () => {
+  it('has six missions with keys of their own, found by key', () => {
     expect(MISSION_DEFS.map(d => d.key)).toEqual([
       'valley',
       'lean',
       'iron',
       'harvest',
+      'province',
       'road',
     ]);
     MISSION_DEFS.forEach((def, id) => {
@@ -95,12 +96,13 @@ describe('the campaign', () => {
     }
   });
 
-  it('has policies where it asks for them, and in the last only', () => {
+  it('has policies from the mission that teaches them on', () => {
     expect(MISSION_DEFS.map((_, id) => missionAllowsPolicies(id))).toEqual([
       false,
       false,
       false,
       false,
+      true,
       true,
     ]);
     for (const def of MISSION_DEFS) {
@@ -239,6 +241,35 @@ describe.each([
     ]);
     expect(world.players[0]!.economyPolicy).toBe(open ? PolicyId.guilds : 0);
   });
+});
+
+describe('the house laws', () => {
+  // The stand-in takes guilds and warrior-farmers. These cost more rice.
+  it(
+    'can be won with free markets and a warrior class too',
+    async () => {
+      const mission = await playMission(parseMissionId('province')!);
+      const {world} = mission;
+      // Its fort stands already, so the first tick opens tier II.
+      tickWorld(world, []);
+      tickWorld(
+        world,
+        [PolicyId.freeMarkets, PolicyId.warriorClass].map(policy => ({
+          playerId: 0,
+          cmd: {kind: K.choosePolicy, policy},
+        })),
+      );
+      while (world.outcome.state !== Match.over && world.tick < minutes(30)) {
+        mission.step();
+      }
+      expect(world.players[0]).toMatchObject({
+        economyPolicy: PolicyId.freeMarkets,
+        warriorPolicy: PolicyId.warriorClass,
+      });
+      expect(world.outcome).toMatchObject({state: Match.over, winner: 0});
+    },
+    LONG,
+  );
 });
 
 describe('a mission through a save', () => {
