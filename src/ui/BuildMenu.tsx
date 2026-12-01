@@ -1,23 +1,25 @@
 /**
  * The build menu: the design board's five columns as tabs. A building that
  * is not open yet is greyed and says what would open it. A campaign mission
- * lists only its own buildings, and no tab that would be empty. The letter
- * marked in a tab or a building is its key in the build chord
- * (input/buildKeys.ts).
+ * shows only its own buildings, and no tab that would be empty; what it
+ * leaves out keeps its place unseen, so that the menu is laid out the same
+ * in every match. The letter marked in a tab or a building is its key in the
+ * build chord (input/buildKeys.ts).
  */
 import {For, Show, createMemo, type JSX} from 'solid-js';
 import {
   BUILD_CHORD_KEY,
+  BUILD_TABS,
   buildKey,
   buildShortcut,
   buildTab,
 } from '../input/buildKeys';
-import type {BuildingDef} from '../sim/defs/buildings';
+import {BUILDING_DEFS, type BuildingDef} from '../sim/defs/buildings';
 import {
   buildingLock,
   footprintWords,
+  inMatch,
   menuBuildings,
-  menuTabs,
   siteWords,
 } from './buildLock';
 import {Goods} from './Cost';
@@ -76,8 +78,9 @@ export function BuildMenu(): JSX.Element {
   const standing = useStanding();
   // Apart, so that the objectives' progress does not redo the lists.
   const missionId = createMemo(() => mission()?.id);
-  const tabs = createMemo(() => menuTabs(missionId()));
-  const offered = createMemo(() => menuBuildings(menuTab(), missionId()));
+  const cards = createMemo(() =>
+    BUILDING_DEFS.filter(d => d.buildable && d.tab === menuTab()),
+  );
   /** Which letters the chord wants next, for the style to light up. */
   const wants = (): 'tab' | 'building' | undefined => {
     const chord = buildChord();
@@ -89,7 +92,10 @@ export function BuildMenu(): JSX.Element {
     return (
       <TipButton
         class="building-card"
-        classList={{locked: lock() !== null}}
+        classList={{
+          locked: lock() !== null,
+          absent: !inMatch(def.id, missionId()),
+        }}
         // Not `disabled`: a locked card still has to explain itself on
         // hover and to a screen reader.
         inactive={lock() !== null}
@@ -118,10 +124,13 @@ export function BuildMenu(): JSX.Element {
     <nav class="build-menu panel" aria-label="Build" data-wants={wants()}>
       <ChordHint />
       <div class="tabs" role="tablist">
-        <For each={tabs()}>
+        <For each={BUILD_TABS}>
           {({tab, name, key}) => (
             <TipButton
               role="tab"
+              classList={{
+                absent: menuBuildings(tab, missionId()).length === 0,
+              }}
               aria-selected={menuTab() === tab}
               tip={{
                 ...tabTip(tab, missionId()),
@@ -139,7 +148,7 @@ export function BuildMenu(): JSX.Element {
       </div>
       {/* A click on any card, a locked one too, ends a half-typed chord. */}
       <div class="cards" role="tabpanel" onClick={() => setBuildChord(null)}>
-        <For each={offered()}>{card}</For>
+        <For each={cards()}>{card}</For>
       </div>
     </nav>
   );

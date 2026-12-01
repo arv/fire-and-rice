@@ -4,7 +4,6 @@
  * own list is apart: nothing in the match opens what it leaves out, so the
  * menu does not show it at all.
  */
-import {BUILD_TABS, type BuildTab} from '../input/buildKeys';
 import {BUILDING_DEFS, type BuildingDef} from '../sim/defs/buildings';
 import {missionAllows} from '../sim/defs/missions';
 import type {UpgradeDef} from '../sim/defs/upgrades';
@@ -39,7 +38,7 @@ export function inMatch(type: BuildingType, mission?: number): boolean {
   return mission === undefined || missionAllows(mission, type);
 }
 
-/** What a tab of the build menu lists. */
+/** What a tab of the build menu shows. */
 export function menuBuildings(
   tab: BuildMenuTab,
   mission?: number,
@@ -47,11 +46,6 @@ export function menuBuildings(
   return BUILDING_DEFS.filter(
     d => d.buildable && d.tab === tab && inMatch(d.id, mission),
   );
-}
-
-/** The tabs that list anything. */
-export function menuTabs(mission?: number): BuildTab[] {
-  return BUILD_TABS.filter(t => menuBuildings(t.tab, mission).length > 0);
 }
 
 export const TIER_NAMES: Readonly<Record<TierId, string>> = {

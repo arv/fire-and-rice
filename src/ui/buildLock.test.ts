@@ -10,7 +10,6 @@ import * as U from '../sim/ids/upgradeIdEnum.ts';
 import {
   buildingLock,
   menuBuildings,
-  menuTabs,
   upgradeLock,
   type Standing,
 } from './buildLock';
@@ -62,8 +61,7 @@ describe('buildingLock', () => {
 });
 
 describe('a mission’s build menu', () => {
-  it('lists only its own buildings, in only the tabs that have any', () => {
-    expect(menuTabs(0).map(t => t.tab)).toEqual([Tab.materials]);
+  it('shows only its own buildings', () => {
     expect(menuBuildings(Tab.materials, 0).map(d => d.id)).toEqual([
       B.woodcutter,
       B.charcoalKiln,
@@ -72,8 +70,7 @@ describe('a mission’s build menu', () => {
     expect(menuBuildings(Tab.food, 0)).toEqual([]);
   });
 
-  it('lists everything in any other match', () => {
-    expect(menuTabs()).toHaveLength(5);
+  it('shows everything in any other match', () => {
     expect(menuBuildings(Tab.food).map(d => d.id)).toContain(B.sakeBrewery);
   });
 
