@@ -13,6 +13,14 @@ import * as THREE from 'three';
 import {hash2} from '../../shared/math.ts';
 import {fogged, type Fog} from '../fog.ts';
 
+/** Main's puffs, sized for this view. The old game measured in tiles too, but
+ * it drew a tile 36 pixels wide at its default zoom and this view draws one
+ * about 71 wide at its own (distance 20, 900 pixels tall), so a puff in
+ * main's numbers comes out twice as big on screen: big, solid hexagons.
+ * A halving would keep main's pixels but read as a thin wisp (Erik), so it
+ * is 0.7. The lean and sway go with it. */
+const SIZE = 0.7;
+
 /** How many puffs stand in one column at a time. */
 const PUFFS = 6;
 /** One puff's life, seconds: a fresh one leaves the flue about twice a
@@ -33,7 +41,7 @@ export interface PlumeLook {
   /** A shade for each puff, so that the column reads as puffs and not as
    * one wobbling blob. */
   shades: readonly THREE.Color[];
-  /** How far a puff rises over its life, in tiles. */
+  /** How far a puff rises over its life, in tiles (main's). */
   rise: number;
   /** Its radius in tiles at birth, and how much it gains. */
   born: number;
@@ -54,8 +62,8 @@ export const CHIMNEY: PlumeLook = {
     return new THREE.Color(grey, grey, grey * 1.02);
   }),
   rise: 0.95,
-  born: 0.07,
-  grows: 0.17,
+  born: 0.07 * SIZE,
+  grows: 0.17 * SIZE,
   thick: 0.5,
 };
 
@@ -65,9 +73,9 @@ export const FUMES: PlumeLook = {
     const light = 0.7 + n * 0.14;
     return new THREE.Color(light, light * 0.93, light * 0.38);
   }),
-  rise: 0.7,
-  born: 0.05,
-  grows: 0.12,
+  rise: 0.55,
+  born: 0.05 * SIZE,
+  grows: 0.12 * SIZE,
   thick: 0.45,
 };
 
@@ -225,9 +233,9 @@ export class Smoke {
       // way every chimney in a village leans together.
       const loose = 0.4 + t;
       this.#at.set(
-        x + t * 0.14 + Math.sin(t * 5.1 + seed * 9.4) * 0.05 * loose,
+        x + (t * 0.14 + Math.sin(t * 5.1 + seed * 9.4) * 0.05 * loose) * SIZE,
         y + t * look.rise,
-        z + Math.cos(t * 4.3 + seed * 6.3) * 0.04 * loose,
+        z + Math.cos(t * 4.3 + seed * 6.3) * 0.04 * loose * SIZE,
       );
       this.#turn.setFromAxisAngle(
         THREE.Object3D.DEFAULT_UP,
