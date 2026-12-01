@@ -432,6 +432,11 @@
     background: var(--good);
     /* Snapshots come in steps: this smooths them. */
     transition: width 300ms linear;
+
+    /* A new cycle starts from empty at once. */
+    &.falling {
+      transition: none;
+    }
   }
 }
 

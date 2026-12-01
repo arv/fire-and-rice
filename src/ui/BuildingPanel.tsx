@@ -82,6 +82,14 @@ function Bar(props: {
   about: string;
 }): JSX.Element {
   const percent = (): number => Math.round(props.value * 100);
+  // A new cycle starts from empty at once: only filling is smoothed.
+  let last = 0;
+  const falling = createMemo(() => {
+    const now = percent();
+    const fell = now < last;
+    last = now;
+    return fell;
+  });
   return (
     <div class="bar-row">
       <Info tabindex={-1} tip={props.about}>
@@ -93,7 +101,10 @@ function Bar(props: {
         aria-label={props.label}
         aria-valuenow={percent()}
       >
-        <div style={{width: `${percent()}%`}} />
+        <div
+          classList={{falling: falling()}}
+          style={{width: `${percent()}%`}}
+        />
       </div>
       <span class="bar-value">{percent()}%</span>
     </div>
