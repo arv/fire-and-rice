@@ -1,0 +1,131 @@
+/**
+ * What the computer seat knows of its rivals: the only way its brain learns
+ * anything about them, and so the place that keeps it honest. The rules are
+ * the ones the server holds a human seat to (server/src/sync.ts):
+ *
+ * - the land and what lies on it are known from the start;
+ * - a rival's people are seen while they stand in the seat's sight, and not
+ *   at all inside a building;
+ * - a rival's buildings are remembered as last seen, without what is behind
+ *   their walls (who is inside, what is in store).
+ *
+ * It is the brain's memory and no part of the world. A brain that starts in
+ * the middle of a match, after a server restart, begins with what its people
+ * see right then and learns the rest again.
+ */
+import {unitDef} from '../defs/units.ts';
+import {footprintOf, forEachFootprintTile, type Facing} from '../footprint.ts';
+import type {
+  BuildingState,
+  BuildingTypeId,
+  EntityId,
+  Owner,
+  UnitTypeId,
+} from '../ids/types.ts';
+import {atPeace} from '../systems/peace.ts';
+import {SeatVision} from '../visibility.ts';
+import {isDead, type World} from '../world.ts';
+
+export interface RivalBuilding {
+  id: EntityId;
+  type: BuildingTypeId;
+  owner: Owner;
+  x: number;
+  y: number;
+  facing: Facing;
+  state: BuildingState;
+  hp: number;
+  maxHp: number;
+}
+
+export interface RivalSoldier {
+  id: EntityId;
+  kind: UnitTypeId;
+  owner: Owner;
+  x: number;
+  y: number;
+  hp: number;
+  maxHp: number;
+  rank: number;
+}
+
+export class AiSight {
+  readonly #owner: Owner;
+  readonly #vision: SeatVision;
+  readonly #seen = new Map<EntityId, RivalBuilding>();
+
+  constructor(world: World, owner: Owner) {
+    this.#owner = owner;
+    this.#vision = new SeatVision(world.map.size);
+  }
+
+  /** Look around from where the seat's people and buildings stand now. */
+  look(world: World): void {
+    this.#vision.recompute(world, this.#owner);
+    for (const b of world.buildings.values()) {
+      if (b.dead || b.owner === this.#owner || !this.#inSight(b)) continue;
+      const {id, type, owner, x, y, facing, state, hp, maxHp} = b;
+      this.#seen.set(id, {
+        id,
+        type,
+        owner,
+        x,
+        y,
+        facing,
+        state,
+        hp,
+        maxHp,
+      });
+    }
+    // Looking right at the spot, and it is gone. Destroyed out of sight,
+    // it is remembered until somebody looks.
+    for (const [id, b] of this.#seen) {
+      const live = world.buildings.get(id);
+      if ((!live || live.dead) && this.#inSight(b)) this.#seen.delete(id);
+    }
+  }
+
+  #inSight(b: {type: BuildingTypeId; x: number; y: number}): boolean {
+    let seen = false;
+    forEachFootprintTile(footprintOf(b), (x, y) => {
+      seen ||= this.#vision.canSee(x, y);
+    });
+    return seen;
+  }
+
+  /** Rival buildings it knows of, of seats still in the match. Seats at
+   * peace with this one (a lord and its vassal) are no rivals. */
+  rivalBuildings(world: World): RivalBuilding[] {
+    return [...this.#seen.values()].filter(
+      b =>
+        world.players[b.owner]?.alive === true &&
+        !atPeace(world, this.#owner, b.owner),
+    );
+  }
+
+  /** Whether the building is in sight as of the last look: an order may only
+   * name what the seat sees. */
+  seesNow(b: RivalBuilding): boolean {
+    return this.#inSight(b);
+  }
+
+  /** The rival soldiers in sight and out in the open. */
+  rivalSoldiers(world: World): RivalSoldier[] {
+    const out: RivalSoldier[] = [];
+    for (const u of world.units.values()) {
+      if (atPeace(world, this.#owner, u.owner) || isDead(u) || u.inside) {
+        continue;
+      }
+      if (!unitDef(u.kind).soldier || !this.#vision.canSee(u.x, u.y)) continue;
+      const {id, kind, owner, x, y, hp, maxHp, rank} = u;
+      out.push({id, kind, owner, x, y, hp, maxHp, rank});
+    }
+    return out;
+  }
+
+  /** Whether the seat has ever had this tile in sight (since this brain
+   * began). */
+  explored(x: number, y: number): boolean {
+    return this.#vision.hasExplored(x, y);
+  }
+}

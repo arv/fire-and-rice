@@ -6,8 +6,9 @@
  * replica worlds, no AI netcode and no frame of hindsight. A replay stores
  * those orders and never runs a brain.
  *
- * The brain itself is wave 3; this is the seam it plugs into.
+ * The brain itself is sim/ai/; this is the seam it plugs into.
  */
+import {computerBrain} from './ai/brain.ts';
 import type {SimCommand} from './commands.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
 import type {Owner} from './ids/types.ts';
@@ -19,17 +20,13 @@ export interface AiBrain {
   decide(world: World): SimCommand[];
 }
 
-/** A seat that does nothing, until wave 3. */
-export function idleBrain(player: PlayerState): AiBrain {
-  return {playerId: player.id, decide: () => []};
-}
-
 export class AiSeats {
   #brains: AiBrain[];
 
   constructor(
     world: World,
-    brainFor: (player: PlayerState, world: World) => AiBrain = idleBrain,
+    brainFor: (player: PlayerState, world: World) => AiBrain = player =>
+      computerBrain(player),
   ) {
     this.#brains = world.players
       .filter(p => p.kind === PlayerKind.ai)
