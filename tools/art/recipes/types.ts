@@ -97,7 +97,80 @@ export interface FishPart {
   tilt?: readonly [number, number];
 }
 
-export type Part = PiecePart | RoofPart | BlockPart | FlagPart | FishPart;
+/** West, east, north and south limits, in metres. */
+export type Rect = readonly [number, number, number, number];
+
+/** Plants in rows, one hill to a place, standing on a bed. */
+export interface PlantRows {
+  bed: Rect;
+  /** The bed's height, where the plants stand. */
+  floor: number;
+  /** Hill to hill across the rows (east to west), and along them. */
+  spacing: readonly [number, number];
+  /** How far in from the bed's edge the first row stands. */
+  margin: number;
+  /** Leaves to a hill, their length, and how far they lean out, in
+   * degrees from upright. */
+  blades: number;
+  height: number;
+  lean: number;
+  /** How wide a leaf is at its foot. */
+  width: number;
+  /** Colour at the foot of a leaf, and at its tip. */
+  foot: number;
+  tip: number;
+  /** How far each leaf arches over along its length, in degrees. */
+  arch: number;
+  /** Ears of grain that hang from each hill, in this colour. */
+  ears?: number;
+  /** The share of hills that stand; the rest is stubble. A reaped field goes
+   * row by row from the north, a thinned one all over. */
+  share?: number;
+  reaped?: boolean;
+  /** The colour of what is left where the hills are gone. */
+  stubble?: number;
+}
+
+/** A paddy's ground and crop, built by code: one sheet of earth over the
+ * footprint, sunk to a bed in each plot and banked up between them, and
+ * plants in rows. */
+export interface FieldPart {
+  field: {
+    seed: number;
+    ground: {
+      /** Half the footprint's side: the ground comes down to the floor
+       * here, so the field has no edge of its own. */
+      half: number;
+      /** The banks' top and the beds' floor, in metres. */
+      bank: number;
+      bed: number;
+      /** The plots, as dug: their corners are rounded and their edges wander
+       * a little. */
+      plots: readonly Rect[];
+      round: number;
+      /** A dry yard, raised to its height. */
+      yard?: {rect: Rect; height: number};
+    };
+    /** The banks' grass, their earth sides, the beds' mud and the yard's
+     * trodden earth. */
+    grass: number;
+    earth: number;
+    mud: number;
+    trodden: number;
+    /** Grass tufts on the banks, as a share of the places that could have
+     * one. */
+    tufts: number;
+    rows: readonly PlantRows[];
+  };
+}
+
+export type Part =
+  | PiecePart
+  | RoofPart
+  | BlockPart
+  | FlagPart
+  | FishPart
+  | FieldPart;
 
 export interface BuildingRecipe {
   key: string;

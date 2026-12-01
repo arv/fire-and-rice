@@ -12,6 +12,7 @@ import {artDepthMaterial, artMaterial} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {opened} from './bake.ts';
 import type {ArtModel, BuildingKit} from './buildingKit.ts';
+import {PaddyWater} from './paddyWater.ts';
 
 const WHITE = new THREE.Color(0xffffff);
 
@@ -38,6 +39,8 @@ interface Rising {
 export class BuildingLayer {
   readonly group = new THREE.Group();
   readonly kit: BuildingKit;
+  /** The paddies' water, which their models leave out. */
+  readonly water: PaddyWater;
   #atlas: ArtAtlas;
   #fog: Fog;
   /** For the few designs with holes in them, and their shadows. */
@@ -67,7 +70,8 @@ export class BuildingLayer {
     });
     this.#ghost = new THREE.Mesh(kit.pad(1).geometry, this.#ghostMaterial);
     this.#ghost.visible = false;
-    this.group.add(this.#ghost);
+    this.water = new PaddyWater(fog);
+    this.group.add(this.#ghost, this.water.group);
     // One of each material in the scene from the start, so that all can be
     // compiled before the layer is shown.
     for (const side of [1, 2, 3]) this.#pool(kit.pad(side).geometry);
@@ -97,6 +101,7 @@ export class BuildingLayer {
   }
 
   begin(): void {
+    this.water.begin();
     for (const pool of this.#pools.values()) pool.begin();
     for (const rising of this.#rising.values()) rising.used = false;
   }
@@ -155,6 +160,7 @@ export class BuildingLayer {
   }
 
   end(): void {
+    this.water.end();
     for (const pool of this.#pools.values()) pool.end();
     for (const [id, rising] of this.#rising) {
       if (!rising.used) this.#drop(id, rising);
@@ -169,6 +175,7 @@ export class BuildingLayer {
     this.#pools.clear();
     for (const open of this.#open.values()) open.dispose();
     this.#open.clear();
+    this.water.dispose();
     this.#material.dispose();
     this.#solid.dispose();
     this.#ghostMaterial.dispose();

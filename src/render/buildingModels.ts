@@ -114,6 +114,10 @@ export interface PaddyLook {
   grown: number;
   /** The share of the field's tufts that stand, 0..1. */
   standing: number;
+  /** Upgrades installed, and the scribe's survey: the art shows them. */
+  weir?: boolean;
+  ash?: boolean;
+  surveyed?: boolean;
 }
 
 const FLOODED: PaddyLook = {field: 'water', grown: 0, standing: 1};

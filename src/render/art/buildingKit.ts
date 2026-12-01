@@ -97,14 +97,19 @@ function padParts(side: number): Part[] {
 }
 
 /** Paddy looks that come to the same geometry share a name. */
-function paddyKey({field, grown, standing}: PaddyLook): string {
+function paddyKey(look: PaddyLook): string {
+  const {field, grown, standing} = look;
   const quarter = (n: number): number => Math.round(n * 4) / 4;
-  if (field === 'water' || field === 'frozen') return field;
-  return [
-    field,
-    field === 'green' ? quarter(grown) : 1,
-    quarter(standing),
-  ].join(':');
+  const extras = (['weir', 'ash', 'surveyed'] as const)
+    .filter(k => look[k])
+    .join('+');
+  const stage =
+    field === 'water' || field === 'frozen' || field === 'stubble'
+      ? field
+      : [field, field === 'green' ? quarter(grown) : 1, quarter(standing)].join(
+          ':',
+        );
+  return extras ? `${stage}:${extras}` : stage;
 }
 
 export class BuildingKit {
@@ -177,8 +182,9 @@ export class BuildingKit {
     if (made) return made;
     if (!this.#making.has(key)) void this.#paddy(paddy);
     return (
-      this.#models.get(`paddy:${paddyKey({...paddy, standing: 1})}`) ??
-      this.#models.get(String(type))!
+      this.#models.get(
+        `paddy:${paddyKey({field: paddy.field, grown: paddy.grown, standing: 1})}`,
+      ) ?? this.#models.get(String(type))!
     );
   }
 
@@ -217,7 +223,11 @@ export class BuildingKit {
 
   #build(recipe: BuildingRecipe): Promise<ArtModel> {
     const side = recipe.size;
-    const parts: Part[] = [...recipe.parts, ...footing(side)];
+    // A field brings its own edge, bent onto the ground (tools/art/lib/
+    // field.ts): it stands as a terrace, with no footing.
+    const parts: Part[] = recipe.parts.some(p => 'field' in p)
+      ? [...recipe.parts]
+      : [...recipe.parts, ...footing(side)];
     if (!recipe.parts.some(p => 'flag' in p)) parts.push(ownBanner(side));
     return this.#parts(recipe.key, side, parts, recipe.smoke);
   }

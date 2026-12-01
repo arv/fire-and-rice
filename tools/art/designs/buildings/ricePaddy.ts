@@ -1,95 +1,269 @@
 /**
- * Rice paddy (M, tier I): three flooded plots in earth banks, planted in
- * rows, and a farmer's shed on a dry yard in the north-east corner. The shed
+ * Rice paddy (M, tier I): three plots between low banks of earth, grassed on
+ * top, and a farmer's shed on a dry yard in the north-east corner. The shed
  * is open to the south, and a wide bank leads from it to the south edge.
  *
- * The tell is the patchwork: each plot is at its own stage, so the water, the
- * green rows and the ripening heads all show from the game camera.
+ * The banks and the rice are built by code (lib/field.ts): the rice is hills
+ * of a few leaves, in rows, that change with the year. Bright young shoots
+ * stand in the water in spring; by late summer the leaves have closed over
+ * it; in autumn the ears hang gold and, reaped, the sheaves dry on a rack;
+ * in winter the stubble stands in the mud and the straw is stacked. In the
+ * game the water is drawn over this by a shader of its own
+ * (src/render/art/paddyWater.ts), still and catching the sky; the preview
+ * shows it as a flat colour.
+ *
+ * Upgrades show: an irrigation weir runs a stone-lined channel along the
+ * middle bank with a sluice board to each plot, fed by a bamboo pipe;
+ * fertilising heaps ash on the yard; and the scribe's survey leaves marked
+ * stakes at the corners.
  */
 import {block, house, piece} from '../../recipes/kit.ts';
-import type {BuildingRecipe, Part, Surface} from '../../recipes/types.ts';
+import type {Part, PlantRows, Rect} from '../../recipes/types.ts';
+import type {BuildingRecipe} from '../../recipes/types.ts';
 
-/** West, east, north and south limits, in metres. */
-type Rect = readonly [number, number, number, number];
+/** The beds' height, the water's, and the yard's top. */
+const BED = 0.07;
+export const PADDY_WATER = 0.17;
+const YARD = 0.28;
 
-/** Height of the banks, and of the shed's yard just under them. */
-const BANK = 0.22;
-const YARD = 0.21;
+/** The three plots, as dug, [west, east, north, south]: the ground sinks to
+ * a bed inside each, its corners rounded and its edges wandering. */
+export const PADDY_PLOTS: readonly [Rect, Rect, Rect] = [
+  [-3.35, 0.72, -3.35, -0.38],
+  [-3.35, 0.72, 0.1, 3.35],
+  [1.38, 3.35, -0.55, 3.35],
+];
 
-/** A box of one surface that fills a rectangle from the ground up. */
-function slab(
-  surface: 'earth' | 'mud' | 'water' | 'ice',
-  [west, east, north, south]: Rect,
-  height: number,
-): Part {
-  return block(
-    'box',
-    surface,
-    [(west + east) / 2, 0, (north + south) / 2],
-    [east - west, height, south - north],
-  );
+/** The water's sheet over each plot: a little larger, so that it meets the
+ * banks wherever their edge wanders. */
+export const PADDY_WATER_RECTS: readonly Rect[] = PADDY_PLOTS.map(
+  ([west, east, north, south]) =>
+    [west - 0.2, east + 0.2, north - 0.2, south + 0.2] as const,
+);
+
+/** The weir's channel along the top of the middle bank, and its water. */
+export const PADDY_CHANNEL: Rect = [0.93, 1.17, -3.35, 3.35];
+export const PADDY_CHANNEL_WATER = 0.335;
+
+const MIDDLE = 1.05;
+const DIVIDE = -0.14;
+const BANK = 0.28;
+
+/** How a plot stands. */
+export type FieldStage =
+  | 'water'
+  | 'seedlings'
+  | 'green'
+  | 'ripe'
+  | 'stubble'
+  | 'frozen';
+
+/** How the whole field stands in the game's farming year (the game's
+ * paddyLook says which, and when), and what has been done to it. */
+export interface PaddyStage {
+  field: FieldStage;
+  /** How far the green rice has grown, 0..1. */
+  grown: number;
+  /** The share of the field's plants that stand, 0..1. */
+  standing: number;
+  /** An irrigation weir. */
+  weir?: boolean;
+  /** Fertilising: ash kept on the yard. */
+  ash?: boolean;
+  /** The scribe has surveyed it. */
+  surveyed?: boolean;
 }
 
-interface Crop {
-  piece: string;
-  scale: number;
-  /** Plants east to west, and rows north to south. */
-  across: number;
-  rows: number;
-  /** In place of the plant's own materials. */
-  surface?: Surface;
-  /** The share of the plants that stand, all where left out. A reaped field
-   * goes row by row from the north; one that a storm thinned, all over. */
-  share?: number;
-  reaped?: boolean;
-}
+/** Banks, beds and the mud's colour through the year. */
+const GROUND: Record<FieldStage, {grass: number; bed: number}> = {
+  water: {grass: 0x6a6c2e, bed: 0x4a3d2b},
+  seedlings: {grass: 0x6a6c2e, bed: 0x4a3d2b},
+  green: {grass: 0x64682c, bed: 0x43392a},
+  ripe: {grass: 0x6c6a30, bed: 0x5c4a33},
+  stubble: {grass: 0x736c34, bed: 0x6b5a3f},
+  frozen: {grass: 0x8a8676, bed: 0x5e5446},
+};
+const EARTH = 0x6b5236;
+const TRODDEN = 0x8a7352;
 
-/** A plot: a rim of wet mud, the water (or ice, or bare earth), and its
- * crop in rows. */
-function plot(
+/** The rice in one plot at a stage, or none. */
+function rice(
   bed: Rect,
-  crop: Crop | null,
-  flood: 'water' | 'earth' | 'ice',
-): Part[] {
-  const [west, east, north, south] = bed;
-  const rim = 0.1;
-  const margin = 0.34;
-  const parts: Part[] = [
-    slab('mud', bed, 0.05),
-    slab(flood, [west + rim, east - rim, north + rim, south - rim], 0.07),
-  ];
-  if (!crop) return parts;
-  const dx = (east - west - margin * 2) / (crop.across - 1);
-  const dz = (south - north - margin * 2) / (crop.rows - 1);
-  const all = crop.across * crop.rows;
-  const stand = Math.round(all * (crop.share ?? 1));
-  for (let row = 0; row < crop.rows; row++) {
-    for (let i = 0; i < crop.across; i++) {
-      const n = row * crop.across + i;
-      if (crop.reaped ? n < all - stand : (n * 17) % all >= stand) continue;
-      // A steady scatter, so the rows look planted by hand.
-      const jitter = (row * 7 + i * 13) % 5;
-      parts.push({
-        ...piece(
-          crop.piece,
-          [
-            west + margin + dx * i + (jitter - 2) * 0.02,
-            0.03,
-            north + margin + dz * row,
-          ],
-          // Nearly aligned, so that the rows hold from far off.
-          (jitter - 2) * 12,
-          crop.scale * (0.9 + jitter * 0.05),
-        ),
-        ...(crop.surface && {surface: crop.surface}),
-      });
-    }
+  {field, grown, standing}: PaddyStage,
+): PlantRows | null {
+  const rows = {bed, floor: BED, margin: 0.22, spacing: [0.26, 0.22] as const};
+  switch (field) {
+    case 'water':
+      return null;
+    case 'seedlings':
+      // Bunches of three or four young shoots, bright against the water.
+      return {
+        ...rows,
+        blades: 4,
+        height: 0.2,
+        lean: 30,
+        arch: 25,
+        width: 0.03,
+        foot: 0x5d8a2c,
+        tip: 0xa9d25a,
+        share: standing,
+      };
+    case 'green':
+      // Long leaves arching out and over, closing over the water.
+      return {
+        ...rows,
+        blades: 7,
+        height: 0.32 + 0.48 * grown,
+        lean: 26 + 10 * grown,
+        arch: 40 + 20 * grown,
+        width: 0.035 + 0.015 * grown,
+        foot: 0x3c6a1f,
+        tip: 0x93c246,
+        share: standing,
+        stubble: 0x6f7a3c,
+      };
+    case 'ripe':
+      // Heavy: the leaves bowed over and the ears hanging, all of it gold.
+      return {
+        ...rows,
+        blades: 8,
+        height: 0.66,
+        lean: 30,
+        arch: 70,
+        width: 0.035,
+        foot: 0x847a36,
+        tip: 0xc4a246,
+        ears: 0xd8b250,
+        share: standing,
+        reaped: true,
+        stubble: 0xb59a5c,
+      };
+
+    case 'stubble':
+      return {...rows, ...STUBBLE, stubble: 0xa88f55};
+    case 'frozen':
+      return {...rows, ...STUBBLE, stubble: 0x8c7d5c};
+  }
+}
+
+const STUBBLE = {
+  blades: 0,
+  height: 0,
+  lean: 0,
+  arch: 0,
+  width: 0,
+  foot: 0,
+  tip: 0,
+  share: 0,
+};
+
+/** A sheaf hung over the rack's bar: two halves of straw. */
+function sheaf(x: number, y: number, z: number): Part[] {
+  return [-1, 1].map(side => ({
+    ...block(
+      'box',
+      'straw',
+      [x, y - 0.42, z + side * 0.07],
+      [0.15, 0.46, 0.08],
+    ),
+    tilt: [side * 14, 0] as const,
+  }));
+}
+
+/** The hasa rack along the bank between the western plots, with this many
+ * sheaves of the twelve it holds. The north plot is reaped first. */
+function rack(sheaves: number): Part[] {
+  const z = DIVIDE;
+  const parts: Part[] = [];
+  for (const x of [-3.0, -1.85, -0.7, 0.45]) {
+    parts.push(block('drum', 'wood', [x, 0.1, z], [0.08, 1.45, 0.08]));
+  }
+  parts.push(block('box', 'wood', [-1.27, 1.42, z], [3.7, 0.06, 0.06]));
+  for (let i = 0; i < sheaves; i++) {
+    parts.push(...sheaf(-2.9 + i * 0.3, 1.42, z));
   }
   return parts;
 }
 
+/** A stack of straw, kept through the winter, capped with snow. */
+function strawStack(x: number, z: number): Part[] {
+  return [
+    block('drum', 'straw', [x, BED, z], [0.7, 0.55, 0.7]),
+    block('point', 'straw', [x, BED + 0.55, z], [0.82, 0.55, 0.82]),
+    block('dome', 'cloth', [x, BED + 0.74, z], [0.48, 0.24, 0.48]),
+  ];
+}
+
+/** The weir's channel: stones along the middle bank's top, a sluice board
+ * to each plot, and the bamboo pipe at its head. */
+function weir(): Part[] {
+  const [west, east, north, south] = PADDY_CHANNEL;
+  const parts: Part[] = [];
+  // Dry-stone walls of field stones either side.
+  const walls = Math.round((south - north) / 1.3);
+  const step = (south - north) / walls;
+  for (let i = 0; i < walls; i++) {
+    const z = north + step * (i + 0.5);
+    for (const [x, k] of [
+      [west - 0.06, i],
+      [east + 0.06, i + 1],
+    ] as const) {
+      parts.push(
+        piece(
+          `SM_Env_Wall_Rock_0${(k % 2) + 1}`,
+          [x, 0.2, z],
+          90 + (k % 2) * 180,
+          [0.45, 0.32, 0.22],
+        ),
+      );
+    }
+  }
+  // A board in a frame where the water goes into each plot.
+  for (const [x, z, turn] of [
+    [west - 0.12, -1.9, 90],
+    [west - 0.12, 1.7, 90],
+    [east + 0.12, 1.4, 90],
+  ] as const) {
+    parts.push(
+      block('box', 'cutwood', [x, 0.12, z - 0.16], [0.06, 0.36, 0.06], turn),
+      block('box', 'cutwood', [x, 0.12, z + 0.16], [0.06, 0.36, 0.06], turn),
+      block('box', 'wood', [x, 0.16, z], [0.04, 0.2, 0.3]),
+    );
+  }
+  parts.push(
+    // The pipe brings the water in over the north bank.
+    {
+      ...block('drum', 'cutwood', [MIDDLE, 0.36, -3.55], [0.09, 0.9, 0.09]),
+      tilt: [80, 0] as const,
+    },
+    block('box', 'cutwood', [MIDDLE, 0, -3.95], [0.07, 0.42, 0.07]),
+  );
+  return parts;
+}
+
+/** Ash for the fields, heaped on the yard under a straw lid. */
+function ash(): Part[] {
+  return [
+    block('dome', 'stone', [1.75, YARD - 0.02, -1.35], [0.9, 0.3, 0.7]),
+    block('dome', 'charred', [1.8, YARD - 0.02, -1.3], [0.5, 0.18, 0.4]),
+    piece('SM_Prop_Basket_01', [2.45, YARD, -1.15], 20, 0.9),
+  ];
+}
+
+/** The scribe's stakes at the field's corners, each with its paper tag. */
+function survey(): Part[] {
+  return [
+    [-3.62, -3.62],
+    [-3.62, 3.62],
+    [3.62, 3.62],
+  ].flatMap(([x, z]) => [
+    block('box', 'cutwood', [x!, 0.2, z!], [0.05, 0.7, 0.05], 20),
+    block('box', 'cloth', [x! + 0.04, 0.72, z!], [0.02, 0.18, 0.08], 20),
+  ]);
+}
+
 /** The shed: floor centre, and wall to wall, in metres. */
-const SHED = {x: 2.45, z: -2.5, width: 2.2, depth: 1.8, height: 2.1};
+const SHED = {x: 2.45, z: -2.55, width: 2.2, depth: 1.8, height: 2.1};
 const FRONT = SHED.z + SHED.depth / 2;
 
 function shed(): Part[] {
@@ -120,110 +294,92 @@ function shed(): Part[] {
       0,
       0.6,
     ),
-    piece('SM_Prop_Basket_01', [SHED.x - 0.65, YARD, FRONT - 0.3]),
-    piece('SM_Prop_Basket_02', [SHED.x - 0.6, YARD, FRONT + 0.35], 15),
-    piece('SM_Prop_Bucket_01', [SHED.x - 0.05, YARD, FRONT + 0.3], 30, 0.9),
+    piece('SM_Prop_Basket_02', [SHED.x - 0.6, YARD, FRONT + 0.3], 15),
+    piece('SM_Prop_Bucket_01', [SHED.x + 0.15, YARD, FRONT + 0.35], 30, 0.9),
   ];
 }
 
-/** The three plots, as [west, east, north, south]. */
-const PLOTS: readonly [Rect, Rect, Rect] = [
-  [-3.56, 0.75, -3.56, -0.3],
-  [-3.56, 0.75, 0.02, 3.56],
-  [1.35, 3.56, -0.85, 3.56],
-];
+/** Whether a stage has water standing in the plots. */
+export function flooded(field: FieldStage): boolean {
+  return field === 'water' || field === 'seedlings' || field === 'green';
+}
 
-/** What each plot grows, or nothing but water. */
-type Crops = readonly [Crop | null, Crop | null, Crop | null];
-
-function field(crops: Crops, flood: 'water' | 'earth' | 'ice'): Part[] {
-  return [
-    // The banks round the field.
-    slab('earth', [-3.98, 3.98, -3.98, -3.56], BANK),
-    slab('earth', [-3.98, 3.98, 3.56, 3.98], BANK),
-    slab('earth', [-3.98, -3.56, -3.56, 3.56], BANK),
-    slab('earth', [3.56, 3.98, -3.56, 3.56], BANK),
-    // The wide bank the farmer walks, and one between the western plots.
-    slab('earth', [0.75, 1.35, -3.56, 3.56], BANK),
-    slab('earth', [-3.56, 0.75, -0.3, 0.02], BANK - 0.02),
-    // The shed's dry yard.
-    slab('earth', [1.35, 3.56, -3.56, -0.85], YARD),
-    ...PLOTS.flatMap((bed, i) => plot(bed, crops[i]!, flood)),
+/** The paddy with each plot at a stage of its own (the preview's), or all at
+ * one. `water` lays a flat sheet of it where it stands, for the preview; the
+ * game draws its own. */
+function field(
+  stages: readonly [PaddyStage, PaddyStage, PaddyStage],
+  water: boolean,
+): Part[] {
+  const whole = stages[0];
+  const ground = GROUND[whole.field];
+  const parts: Part[] = [
+    {
+      field: {
+        seed: 7,
+        ground: {
+          half: 4,
+          bank: BANK,
+          bed: BED,
+          plots: PADDY_PLOTS,
+          round: 0.55,
+          yard: {rect: [1.2, 3.85, -3.85, -1.0], height: YARD},
+        },
+        grass: ground.grass,
+        earth: EARTH,
+        mud: ground.bed,
+        trodden: TRODDEN,
+        tufts: whole.field === 'frozen' ? 0.2 : 0.55,
+        rows: PADDY_PLOTS.flatMap((bed, i) => rice(bed, stages[i]!) ?? []),
+      },
+    },
     ...shed(),
   ];
+  if (water) {
+    PADDY_PLOTS.forEach(([west, east, north, south], i) => {
+      if (!flooded(stages[i]!.field)) return;
+      parts.push(
+        block(
+          'box',
+          'water',
+          [(west + east) / 2, BED, (north + south) / 2],
+          [east - west, PADDY_WATER - BED, south - north],
+        ),
+      );
+    });
+  }
+  if (whole.field === 'ripe' && whole.standing < 1) {
+    parts.push(...rack(Math.round((1 - whole.standing) * 12)));
+  }
+  if (whole.field === 'stubble') parts.push(...rack(12));
+  if (whole.field === 'frozen') {
+    parts.push(...strawStack(-2.6, 1.9), ...strawStack(-1.5, 2.6));
+  }
+  if (whole.weir) parts.push(...weir());
+  if (whole.ash) parts.push(...ash());
+  if (whole.surveyed) parts.push(...survey());
+  return parts;
 }
 
 const ricePaddy: BuildingRecipe = {
   key: 'ricePaddy',
   name: 'Rice paddy',
   size: 2,
-  tell: 'flooded plots in banks, rice in rows',
+  tell: 'flooded plots in grassy banks, rice in rows',
   parts: field(
     [
-      // Just planted: mostly water.
-      {piece: 'SM_Env_Grass_Clump_01', scale: 0.24, across: 11, rows: 5},
-      // Grown thick and green.
-      {piece: 'SM_Env_Grass_Clump_01', scale: 0.55, across: 11, rows: 6},
-      // Coming into ear.
-      {piece: 'SM_Env_Rice_01', scale: 0.5, across: 4, rows: 9},
+      {field: 'seedlings', grown: 0, standing: 1},
+      {field: 'green', grown: 0.75, standing: 1},
+      {field: 'ripe', grown: 1, standing: 1},
     ],
-    'water',
+    true,
   ),
 };
 
-/** How the whole field stands in the game's farming year (the game's
- * paddyLook says which, and when). */
-export interface PaddyStage {
-  field: 'water' | 'seedlings' | 'green' | 'ripe' | 'stubble' | 'frozen';
-  /** How far the green rice has grown, 0..1. */
-  grown: number;
-  /** The share of the field's plants that stand, 0..1. */
-  standing: number;
-}
-
-/** The paddy with every plot at one stage. The design above, each plot at its
- * own, is what the preview shows. */
-export function paddyAt({field: at, grown, standing}: PaddyStage): Part[] {
-  const crop = ((): Crop | null => {
-    switch (at) {
-      case 'water':
-        return null;
-      case 'seedlings':
-        return {
-          piece: 'SM_Env_Grass_Clump_01',
-          scale: 0.2,
-          across: 11,
-          rows: 5,
-        };
-      case 'green':
-        return {
-          piece: 'SM_Env_Grass_Clump_01',
-          scale: 0.28 + 0.3 * grown,
-          across: 11,
-          rows: 6,
-        };
-      case 'ripe':
-        return {piece: 'SM_Env_Rice_01', scale: 0.52, across: 9, rows: 7};
-      default:
-        // Stubble, and the same under the winter's ice.
-        return {
-          piece: 'SM_Env_Grass_Clump_01',
-          scale: 0.13,
-          across: 11,
-          rows: 6,
-          surface: 'straw',
-        };
-    }
-  })();
-  const narrow = crop && at === 'ripe' ? {...crop, across: 4, rows: 9} : crop;
-  const share = at === 'water' ? 0 : at === 'frozen' ? 1 : standing;
-  const thinned = [crop, crop, narrow].map(
-    c => c && {...c, share, reaped: at === 'ripe'},
-  ) as [Crop | null, Crop | null, Crop | null];
-  return field(
-    thinned,
-    at === 'frozen' ? 'ice' : at === 'stubble' ? 'earth' : 'water',
-  );
+/** The paddy with every plot at one stage, as the game draws it: without
+ * the water, which it lays itself. */
+export function paddyAt(stage: PaddyStage, water = false): Part[] {
+  return field([stage, stage, stage], water);
 }
 
 export default ricePaddy;

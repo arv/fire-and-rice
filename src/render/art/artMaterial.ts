@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import {groundHeightUniforms} from '../groundHeights.ts';
 import type {ArtAtlas} from './atlas.ts';
+import {FIT as FIT_ATTRIBUTE} from './bake.ts';
 
 /** The preview's leaves light themselves by this grey: flat cards under a
  * low sun are nearly black otherwise (tools/art/lib/artLibrary.ts). */
@@ -49,7 +50,11 @@ vec4 artTexel = texture( uArt, vec3( vArtUv, floor( vArt.x + 0.5 ) ) );`;
  * metres: every vertex below this is brought down to the ground. */
 export const FOOTING_BOTTOM = -2;
 
+/** How far under the drawn ground a vertex fitted by `aFit` goes, in tiles. */
+const FIT_SINK = 0.015;
+
 const FIT_PARS = /* glsl */ `
+attribute float ${FIT_ATTRIBUTE};
 uniform highp sampler2D uGroundH;
 uniform float uGroundSide;
 float groundAt( vec2 p ) {
@@ -65,7 +70,15 @@ float groundAt( vec2 p ) {
     : h11 + ( h01 - h11 ) * ( 1.0 - f.x ) + ( h10 - h11 ) * ( 1.0 - f.y );
 }`;
 
-/** The bottom of a footing reaches the ground where it lies lower. */
+/**
+ * The bottom of a footing reaches the ground where it lies lower.
+ *
+ * And a vertex with `aFit` (bake.ts; a field's edge, tools/art/lib/field.ts)
+ * meets the ground whether it lies lower or higher: a positive fit moves it
+ * that share of the way onto the ground, a negative one moves it as a thing
+ * standing on the ground, by the ground's height over the floor, so a tuft
+ * of grass keeps its height.
+ */
 const FIT = /* glsl */ `
 #ifdef USE_INSTANCING
 if ( transformed.y < ${FOOTING_BOTTOM.toFixed(1)} ) {
@@ -73,6 +86,13 @@ if ( transformed.y < ${FOOTING_BOTTOM.toFixed(1)} ) {
   vec4 fitW = fitM * vec4( transformed, 1.0 );
   float fitWant = min( fitW.y, groundAt( fitW.xz ) - 0.12 );
   transformed.y += ( fitWant - fitW.y ) / length( fitM[1].xyz );
+} else if ( ${FIT_ATTRIBUTE} != 0.0 ) {
+  mat4 fitM = modelMatrix * instanceMatrix;
+  vec4 fitW = fitM * vec4( transformed, 1.0 );
+  float fitGround = groundAt( fitW.xz ) - ${FIT_SINK.toFixed(3)};
+  float fitFrom = ${FIT_ATTRIBUTE} > 0.0 ? fitW.y : fitM[3].y;
+  transformed.y += ( fitGround - fitFrom ) * abs( ${FIT_ATTRIBUTE} )
+    / length( fitM[1].xyz );
 }
 #endif`;
 
