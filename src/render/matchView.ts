@@ -419,11 +419,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
         showReach();
       }
       nodes.refresh(tiles);
-      landscape?.refresh(
-        tiles,
-        world.buildings,
-        msg ? gameMs : null,
-      );
+      landscape?.refresh(tiles, world.buildings, msg ? gameMs : null);
       let seasonal = false;
       if (msg?.cargo) people.carrying(msg.cargo);
       if (msg) {
