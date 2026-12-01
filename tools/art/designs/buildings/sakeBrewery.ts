@@ -2,8 +2,8 @@
  * Sake brewery, tier II: a tall, narrow white storehouse with its gable to
  * the south, and a low working wing running east from it, so that the two
  * shingle roofs make an L of two heights. In its crook stands a great vat of
- * white mash, with the filled casks in the yard, and by the door hangs the
- * brewer's cedar ball.
+ * white mash, and by the door hangs the brewer's cedar ball. No casks stand
+ * in the yard: sake shows only as the game's goods.
  */
 import {block, house, piece} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
@@ -119,9 +119,6 @@ const sakeBrewery: BuildingRecipe = {
     }),
     ...curtain,
     ...cedarBall(-1.58, 0.82),
-    // The filled casks, wrapped and stacked for the road.
-    piece('SM_Prop_Sake_Barrel_Stack_01', [-1.1, 0, 1.28]),
-    piece('SM_Prop_Sake_Barrel_01', [-0.3, 0, 1.68], -15, 0.9),
     ...mashVat(1.12, 1.08),
   ],
 };

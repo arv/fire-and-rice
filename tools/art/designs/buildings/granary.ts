@@ -1,8 +1,9 @@
 /**
  * The granary: two timber storehouses raised high on posts, side by side with
- * their gables to the door side, and a stack of straw rice bales in the yard.
- * The posts stand on stones and carry wide boards that stop rats climbing.
- * From the game camera the twin roofs and the bales tell it apart.
+ * their gables to the door side. The posts stand on stones and carry wide
+ * boards that stop rats climbing. From the game camera the twin roofs tell it
+ * apart. No bales are stacked in the yard: rice shows only as the game's
+ * goods.
  */
 import {block, piece, post} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
@@ -85,37 +86,16 @@ function store(cx: number, outer: 'east' | 'west'): Part[] {
   return parts;
 }
 
-const BALE = 0.75;
-
-/** A rice bale lying north to south; `at` is its middle. */
-function bale(x: number, y: number, z: number, kind: 1 | 2, turn = 0): Part {
-  return piece(`SM_Prop_StrawBag_0${kind}`, [x, y, z], turn, BALE);
-}
-
 const granary: BuildingRecipe = {
   key: 'granary',
   name: 'Granary',
   size: 2,
-  tell: 'twin storehouses on stilts and a stack of rice bales',
+  tell: 'twin storehouses on stilts',
   parts: [
     ...store(-OFFSET, 'west'),
     ...store(OFFSET, 'east'),
-    // The bale stack, four, three and two, round ends to the door side. It is
-    // as wide as the gap between the stairs, to show from the game camera.
-    bale(-1.03, 0.35, 2.62, 2),
-    bale(-0.34, 0.35, 2.7, 1),
-    bale(0.35, 0.35, 2.64, 2),
-    bale(1.04, 0.35, 2.69, 1),
-    bale(-0.69, 0.95, 2.66, 1),
-    bale(0, 0.95, 2.62, 2),
-    bale(0.69, 0.95, 2.68, 1),
-    bale(-0.35, 1.55, 2.67, 2),
-    bale(0.35, 1.55, 2.63, 1),
-    // One more waiting to be carried in, and the tools for sorting rice.
-    bale(-3.15, 0.35, 2.85, 1, 70),
+    // A tool for sorting rice.
     piece('SM_Prop_Winnowing_Basket_01', [-2.95, 0, 1.75], 25),
-    piece('SM_Gen_Prop_Sack_Stack_01', [3.3, 0, 2.95], -12, 0.85),
-    piece('SM_Prop_Basket_01', [3.35, 0, 1.9]),
   ],
 };
 

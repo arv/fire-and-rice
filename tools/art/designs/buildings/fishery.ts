@@ -1,8 +1,9 @@
 /**
  * The fishery: a small thatched hut at the back of the tile, a plank jetty
  * from near its door into the shallows, and beside it the tell, the pack's
- * pole drying rack standing at the water's edge with two rows of fish on it.
- * The rack is the biggest thing in front, so it still reads zoomed out.
+ * pole drying rack standing at the water's edge. The rack is the biggest
+ * thing in front, so it still reads zoomed out. No fish hang or lie about:
+ * the catch shows only as the game's goods.
  */
 import {block, house, piece, post} from '../../recipes/kit.ts';
 import type {
@@ -55,31 +56,6 @@ function jetty(): Part[] {
 
 const RACK = {x: 0.7, z: 0.68} as const;
 
-/**
- * One row of the catch, hung by short cords. `rail` and `front` are the
- * pack rack's rail: its height, and how far it stands south of the middle.
- */
-function catchRow(
-  rail: number,
-  front: number,
-  length: number,
-  offsets: readonly number[],
-): Part[] {
-  return offsets.flatMap((dx, i): Part[] => {
-    const x = RACK.x + dx;
-    // Just proud of the rail, so the cord still touches it.
-    const z = RACK.z + front + 0.025;
-    return [
-      block('box', 'straw', [x, rail - 0.11, z], [0.03, 0.13, 0.03]),
-      {
-        fish: i % 2 ? length * 0.92 : length,
-        at: [x, rail - 0.08, z],
-        turn: i % 2 ? 10 : -10,
-      },
-    ];
-  });
-}
-
 function pebbles(
   which: 1 | 2 | 3,
   x: number,
@@ -97,7 +73,7 @@ const fishery: BuildingRecipe = {
   key: 'fishery',
   name: 'Fishery',
   size: 1,
-  tell: 'two rows of fish drying on a pole rack at the water',
+  tell: 'a pole drying rack at the water beside a jetty',
   parts: [
     ...pool('mud', 0.024, 0.11),
     ...pool('water', 0.04),
@@ -119,16 +95,6 @@ const fishery: BuildingRecipe = {
     }),
     // Narrowed a little to fit beside the jetty.
     piece('SM_Prop_Drying_Rack_01', [RACK.x, 0, RACK.z], 0, [0.88, 1, 1]),
-    // The top rail, then the lower rail on the water side.
-    ...catchRow(1.73, 0.115, 0.58, [-0.76, -0.38, 0, 0.38, 0.76]),
-    ...catchRow(1.26, 0.33, 0.64, [-0.57, -0.19, 0.19, 0.57]),
-    // Behind the rack: a tray of fresh fish, a creel and a barrel.
-    piece('SM_Prop_Basket_02', [0.95, 0, -0.75], 0, 1.4),
-    {fish: 0.56, at: [0.65, 0.22, -0.86], turn: 100, tilt: [-90, 0]},
-    {fish: 0.52, at: [1.24, 0.24, -0.67], turn: -78, tilt: [-90, 0]},
-    {fish: 0.48, at: [0.74, 0.23, -0.58], turn: 82, tilt: [-90, 0]},
-    piece('SM_Prop_Basket_01', [0.75, 0, -1.55]),
-    piece('SM_Prop_Barrel_02', [1.55, 0, -1.45], 0, 0.8),
   ],
 };
 

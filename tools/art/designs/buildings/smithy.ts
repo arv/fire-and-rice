@@ -1,8 +1,9 @@
 /**
  * Smithy, tier II: a shingle workshop across the back with a smoke roof on
  * its ridge, and the forge out in the front yard. At the game's pitch the
- * eaves would hide a forge indoors, so the fire, the box bellows, the anvil
- * and the finished spears all stand under the open sky.
+ * eaves would hide a forge indoors, so the fire, the box bellows and the
+ * anvil stand under the open sky. No iron, charcoal, tools or weapons lie
+ * about: those show only as the game's goods.
  */
 import {block, house, piece} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
@@ -70,19 +71,6 @@ function boxBellows(x: number, z: number): Part[] {
   ];
 }
 
-/** Finished spears standing against a rail, butts on the ground. */
-function spearRack(x: number, z: number): Part[] {
-  return [
-    block('box', 'wood', [x - 0.42, 0, z], [0.09, 1.3, 0.09]),
-    block('box', 'wood', [x + 0.42, 0, z], [0.09, 1.3, 0.09]),
-    block('box', 'wood', [x, 1.14, z], [0.96, 0.09, 0.09]),
-    // The pack's spear has its pivot at the grip, 0.82 m above the butt.
-    ...[-0.27, -0.09, 0.09, 0.27].map(dx =>
-      piece('SM_Wep_Spear_01', [x + dx, 0.82, z + 0.08]),
-    ),
-  ];
-}
-
 const smithy: BuildingRecipe = {
   key: 'smithy',
   name: 'Smithy',
@@ -112,30 +100,9 @@ const smithy: BuildingRecipe = {
 
     // The anvil comes set in its own wooden block, low for a seated smith.
     piece('SM_Prop_Anvil_01', [0.3, 0.01, 1.35], 0, 1.5),
-    piece('SM_Prop_Tool_Hammer_02', [0.32, 0.575, 1.35], 90, 1.2),
-    piece('SM_Prop_Tool_Hammer_01', [0.8, 0.05, 1.78], 70),
-    // Lumps of pig iron from the tatara, waiting by the anvil.
-    piece('SM_Prop_Metal_Block_01', [-0.2, 0, 1.75], 20, 1.15),
-    piece('SM_Prop_Metal_Block_01', [0.04, 0, 1.78], -35, 1.15),
-    piece('SM_Prop_Metal_Block_01', [-0.08, 0, 1.6], 75, 1.15),
-
     // The quench tub.
     piece('SM_Prop_Bucket_01', [0.8, 0.01, 0.9]),
     block('drum', 'water', [0.8, 0.3, 0.9], [0.42, 0.03, 0.42]),
-
-    // Clear of the eaves, so the blades stand in the open.
-    ...spearRack(1.3, 0.46),
-
-    // Charcoal for the fire.
-    piece('SM_Prop_Basket_01', [1.55, 0.01, 1.4]),
-    block('dome', 'charred', [1.5, 0.57, 1.36], [0.26, 0.14, 0.24], 20),
-    block('dome', 'charred', [1.64, 0.57, 1.41], [0.22, 0.12, 0.2], -30),
-    block('dome', 'charred', [1.52, 0.57, 1.5], [0.22, 0.11, 0.18], 60),
-    block('box', 'charred', [1.56, 0.62, 1.42], [0.26, 0.07, 0.08], 35),
-    // A little spilled at its foot.
-    block('dome', 'charred', [1.22, 0, 1.55], [0.17, 0.09, 0.14], 25),
-    block('dome', 'charred', [1.34, 0, 1.68], [0.12, 0.07, 0.11], -40),
-    block('dome', 'charred', [1.17, 0, 1.72], [0.1, 0.05, 0.09]),
   ],
 };
 

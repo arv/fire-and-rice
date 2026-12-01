@@ -42,11 +42,9 @@ function merchantHouse(): Part[] {
       rise: 1.3,
       eaves: [0.5, 0.5],
     }),
-    // Its goods under a patterned awning on two poles: the bright spot at the
-    // end of the street.
+    // A patterned awning on two poles: the bright spot at the end of the
+    // street.
     piece('SM_Bld_Awning_02', [0, 0, -2.65], 0, [1.3, 1, 1]),
-    piece('SM_Prop_Shelf_03', [0, 0, -2], 0, 0.9),
-    piece('SM_Prop_Shelf_03_Insert_01', [0, 0, -2], 0, 0.9),
   ];
 }
 
@@ -117,23 +115,6 @@ const castleTown: BuildingRecipe = {
     // Standing lanterns either side of the way in.
     piece('SM_Prop_Lantern_Post_04', [-1.35, 0.03, 5.55]),
     piece('SM_Prop_Lantern_Post_04', [1.35, 0.03, 5.55]),
-
-    // Wares set out along the walls.
-    piece('SM_Prop_Barrel_01', [-4.7, 0, 5.2]),
-    piece('SM_Prop_Barrel_02', [-3.9, 0, 5.25]),
-    piece('SM_Prop_Basket_01', [-2.9, 0, 5.2], 0, 1.3),
-    piece('SM_Prop_Basket_02', [-2.2, 0, 5.15], 0, 1.3),
-    piece('SM_Prop_StrawBag_Pile_01', [4.3, 0, 5.25], 0, 0.7),
-    piece('SM_Prop_Pot_03', [2.8, 0, 5.2]),
-    piece('SM_Prop_Vase_06', [2.2, 0, 5.15]),
-    piece('SM_Prop_Barrel_02', [-1.3, 0, 0.5], 0, 0.8),
-    piece('SM_Prop_Basket_02', [1.2, 0, -1.2], 0, 1.4),
-
-    // Stores in the back corners.
-    piece('SM_Prop_StrawBag_Pile_01', [-4.9, 0, -3.9], 90, 0.9),
-    piece('SM_Prop_Barrel_01', [4.7, 0, -3.5]),
-    piece('SM_Prop_Barrel_02', [5.2, 0, -4.4]),
-    piece('SM_Prop_Barrel_01', [4.7, 0, -5.2]),
   ],
 };
 

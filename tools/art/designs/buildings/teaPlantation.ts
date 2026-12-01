@@ -97,9 +97,6 @@ const teaPlantation: BuildingRecipe = {
       rise: 1.1,
       eaves: [0.3, 0.4],
     }),
-    // The pickers' baskets by the door.
-    piece('SM_Prop_Basket_01', [1.1, TOP, -1.2], 20),
-    piece('SM_Prop_Basket_01', [3.4, TOP, -1.22], 140, 0.85),
   ],
 };
 

@@ -4,7 +4,7 @@
  * under a small thatched hood. The ground under it is left open and nothing
  * is walled, so it stays unlike the fort it upgrades into.
  */
-import {block, flag, logStack, piece} from '../../recipes/kit.ts';
+import {block, flag, piece} from '../../recipes/kit.ts';
 import type {
   BlockPart,
   BuildingRecipe,
@@ -180,12 +180,10 @@ const watchtower: BuildingRecipe = {
       0,
       0.4,
     ),
-    // The guards' yard: a watch fire, wood to feed it, water and a seat.
+    // The guards' yard: a watch fire and a seat.
     piece('SM_Prop_Brazier_01', [2.5, 0, 2.3]),
     piece('SM_Prop_Brazier_01_Insert_01', [2.5, 0, 2.3]),
-    ...logStack(-3, -1, 1.5, 2, 0.3, -90),
     piece('SM_Prop_Stool_01', [1.9, 0, 2.8], 20),
-    piece('SM_Prop_Barrel_01', [3, 0, -1.3]),
     flag(-3, 2.4, 4.6),
   ],
 };

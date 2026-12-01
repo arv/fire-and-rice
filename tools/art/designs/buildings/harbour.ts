@@ -258,21 +258,8 @@ function nightLantern(x: number, z: number): Part[] {
   ];
 }
 
-/** Rice, sake and boxed goods waiting for a boat. */
-const cargo: Part[] = [
-  // Rice bales by the west end of the storehouse.
-  piece('SM_Prop_StrawBag_Pile_01', [-4.55, DECK, -0.85], 8, 0.9),
-  piece('SM_Prop_Sake_Barrel_Stack_01', [0.55, DECK, -1.05], -6),
-  // East of the storehouse, stacked goods.
-  piece('SM_Gen_Prop_Crate_02', [3.1, DECK, -4.7], 6),
-  piece('SM_Gen_Prop_Crate_02', [4.25, DECK, -4.75], -4),
-  piece('SM_Gen_Prop_Crate_02', [3.65, DECK + 0.88, -4.72], 14),
-  piece('SM_Gen_Prop_Crate_02', [4.35, DECK, -3.25], 82, 0.85),
-  piece('SM_Prop_Barrel_01', [5.12, DECK, -1.9], 40),
-  // Out on the jetty.
-  piece('SM_Gen_Prop_Crate_02', [-2.95, DECK, 4.75], 24, 0.75),
-  piece('SM_Gen_Prop_Rope_02', [1.35, DECK, 4.75], 0, 0.5),
-];
+/** A coil of rope out on the jetty. */
+const rope: Part = piece('SM_Gen_Prop_Rope_02', [1.35, DECK, 4.75], 0, 0.5);
 
 const banner: Part = {flag: true, at: [2.15, DECK, -0.3], height: 3.6};
 
@@ -288,7 +275,7 @@ const harbour: BuildingRecipe = {
     ...breakwater,
     ...store,
     ...nightLantern(3.9, -0.95),
-    ...cargo,
+    rope,
     banner,
   ],
 };
