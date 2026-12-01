@@ -39,8 +39,7 @@ Drag to orbit, right-drag to pan, wheel to zoom.
 pnpm exec tsc -p tools/art --noEmit
 ```
 
-`package.json` is untouched, so `pnpm typecheck` does not run this yet. Add
-`&& tsc -p tools/art --noEmit` to it when merging.
+`pnpm typecheck` runs it too.
 
 ## What is in it
 
@@ -196,7 +195,8 @@ Things the export lost, and what `artLibrary.ts` does about them:
 
 ## Animations
 
-The characters have none. Poses are static: `applyPose` turns each limb to
+The characters have none. In the preview, poses are static (the game's clips are
+in [In the game](#in-the-game)): `applyPose` turns each limb to
 point where the recipe says. A hand with something on it then closes into a
 `fist`, its thumb on top. The wrist turns after everything is placed, so no
 recipe's things move: the elbow bends to bring the closed hand round the
@@ -210,9 +210,10 @@ The export includes seven Epic mannequin clips. **Do not use them:** Epic's
 own sample content is normally licensed for Unreal only (not checked against
 this project's copy), and it is a different skeleton.
 
-Clips to get, likely from Mixamo. **Nothing has been signed up for or
-downloaded; ask Erik first.** The names below describe what is needed, not
-Mixamo's clip names, which have not been searched.
+The game's clips are simple ones made in code. These would be better ones to
+get, likely from Mixamo. **Nothing has been signed up for or downloaded; ask
+Erik first.** The names below describe what is needed, not Mixamo's clip names,
+which have not been searched.
 
 | Who | Clips |
 |---|---|
@@ -263,9 +264,8 @@ For the renderer:
 
 - Bake it as a second skeleton, with its own `WalkerCrowd`, and put its eight
   colours into vertex colours so it is one draw.
-- **The rider, saddle, reins and stirrups do not move with it yet.** They are
-  fitted to one held moment. In the game they have to follow a bone of the
-  horse's back, and the rider needs seated clips.
+- In the preview the rider, saddle, reins and stirrups are fitted to one held
+  moment. In the game they follow the horse.
 - It suits pack horses and the stable too.
 
 ## The other animals
@@ -321,35 +321,91 @@ The town view (15 buildings, 72 people, nothing merged or instanced) drew
 about 790,000 triangles in about 2,900 draw calls, shadows included. Frame
 rate was **not** measured.
 
-## For the renderer (1C, wave 5)
+## In the game
 
-**Buildings**
+The game's dev server draws this art. **Nothing else does yet:** a production
+build, the tests, CI and a machine without the private folder draw the stand-in
+shapes. A production build holds none of the art code. How the art reaches
+players is still open (see Shipping below).
 
-1. Once per building type, tier and owner: `buildRecipe`, then bake every
-   mesh's world transform into its geometry and merge by material
-   (`mergeGeometries`). Keep only position, normal and uv, so pack pieces and
-   code blocks merge; blocks that share a material need the same attributes.
-2. Draw each type as `InstancedMesh`es, one per merged material, and scale by
-   `1 / METRES_PER_TILE`.
-3. To get near one draw per type, put the plain `surface` colours and the
-   owner's cloth into vertex colours on one material. Packing the pack's few
-   textures into one atlas would do the rest.
-4. Facing turns the whole group. Recipes face south.
+```bash
+pnpm dev
+```
 
-**Units**
+The server hands `/art/` and `/animals/` to this machine only
+(`build/privateArtPlugin.ts`). `?art=0` in any address keeps the stand-ins.
+macOS may ask once whether `node` may read the Documents folder. Until that is
+answered, every request to the server hangs.
 
-1. Merge body, hat and fixed things into one skinned geometry per unit type:
-   give every vertex of a rigid item weight 1 on its bone. The pack's
-   materials are one palette, so a unit type can be one draw. Code-built items
-   need UVs onto the palette or vertex colours.
-2. Bake once (`tools/crowd/walker/bakeBones.ts`) for the shared skeleton, then
-   one `WalkerCrowd` per unit type.
-3. `lib/unit.ts` places each item against the posed body, then `attach`es it
-   to its bone. After that its local transform under the bone is what to keep:
-   it holds for any clip. The recipe's offsets themselves only make sense
-   with the recipe's pose, and will want retuning once real clips set how each
-   hand sits.
-4. Add the `tintMask` attribute for team colour. Today only banners carry it.
+The code is in [src/render/art](../../src/render/art). It imports the recipes
+from `tools/art`.
+
+- **One material for all static art.** Every texture is a layer of one 1024²
+  texture array, and each vertex says its layer and whether it takes the
+  owner's colour. A building is then one geometry, drawn instanced. See-through
+  texels are filled from their neighbours, or leaves filter to black.
+- **Buildings** stand on the highest corner of their ground (raised at most
+  0.3 tiles over the mean), with an earth footing below, so that flat yards and
+  paddies are not buried. One going up is clipped at the height reached, inside
+  a scaffold. Designs without a banner of their own got a small one (21 of
+  the 26; **Erik has not seen this decided**).
+- **People** are one `WalkerCrowd` per design. The pack has no clips, so each
+  is posed in code from the design's pose (`clips.ts`) and baked. The horse
+  plays its own clips, and the rider follows a bone of its back until either
+  dies. The stirrups belong to the horse.
+- **Settlers wear a sash** in the owner's colour (**not decided**).
+- **A carrier** has three looks (Erik, 2026-12-01). He wears a wooden back
+  frame, empty or loaded. He takes up a carrying pole only for goods that suit
+  it: with two tubs for what is small or loose (fish, charcoal, ash, iron
+  sand, sulfur, saltpetre), and without them for sake and tea, which hang from
+  the cords. `POLE_GOODS` and `SLUNG_GOODS` in `peopleLayer.ts` are the
+  lists.
+- **A pack horse** shows the design's straw bales for rice and straw. Other
+  goods lie where the bales would.
+
+Still stand-ins: goods, trees and other resource nodes, ground, roads, water,
+smoke, health bars and badges.
+
+### Looking and measuring
+
+| Address (dev server) | Shows |
+|---|---|
+| `/src/render/dev/scene.html?view=near&walkers=500` | a made-up busy town (`view=mid`, `view=far`, `at=x,y`) |
+| `/src/render/dev/cast.html?keys=ashigaru&clip=fight&t=0.5` | people close up, one clip at one moment |
+
+```bash
+node tools/art/bench.ts http://localhost:3000 'view=near&walkers=500'
+```
+
+The tool counts the frames drawn by headless Chrome on the Mac's own graphics
+chip, and prints how much of that chip other programs took meanwhile. Trust a
+run only while that is low: the Claude desktop app alone has taken two thirds
+of it in bursts. `--setup file.js` runs a script first, and a query starting
+`/?` measures the game itself.
+
+**Measured on 2026-12-01** on one Mac on battery, at twice the pixel density,
+where other programs took at most 16% of the chip unless marked. Frames a
+second, then the chip's time for a frame. The 60 is the display's cap.
+
+| 500 people in the test town | Near | Middle | Far |
+|---|--:|--:|--:|
+| 1440×900, art | 60, 10.0 ms | 60, 11.1 ms | 60, 10.9 ms |
+| 1440×900, stand-ins (others 24%) | 60, 7.1 ms | 60, 7.6 ms | 60, 7.7 ms |
+| 2560×1440, art | 60, 11.6 ms | 60, 13.5 ms | 60, 13.9 ms |
+
+- With the frame cap off, at 1440×900: 95 frames a second near, 76 far.
+- The game itself, with 18 buildings, 130 units and a fight: 60 (others 22%).
+- **1,500 people do not hold 60** (1440×900, far): 42 to 44 with the art, 60
+  with the stand-ins. Without people's shadows it was 48. The rest of the way
+  would likely take a simpler model of each person for far off, which has not
+  been built or measured. People are most of the triangles.
+- At 2560×1440, far, leaving out people's shadows gained nothing.
+
+**Loading.** The test town was ready with its art 1.6 to 1.8 s after the page
+was asked for, and in 0.5 s with stand-ins, from a dev server that had served
+it before. About 1 s of that is building the models: 6.0 MB in 138 files was
+fetched in about half a second. The stand-ins are drawn until the art is ready,
+and the menu starts loading it.
 
 **Readability** (`?view=town`). People are drawn **at life size** (Erik,
 2026-11-30), and the game does not zoom out to the whole map: its camera stops
@@ -371,14 +427,17 @@ stripped) and the deploy should fetch it from private storage. See
 
 ## Not verified
 
-- Frame rate, memory and load time, in any browser.
-- Any browser but the desktop app's built-in one.
+- Memory use, in any browser. Load time away from a dev server.
+- Any browser but headless Chrome and the desktop app's built-in one, and any
+  machine but one Mac.
+- Seen in the game's drawing: the paddy flooded, young, and ripe part-reaped.
+  Its stubble and winter ice have not been looked at.
 - Hats were reseated by each hat's shape and checked from a few angles at
   head height, not from every side.
-- Poses and hand grips beyond how they look from a few angles. There are only
+- Poses and hand grips beyond a few moments from a few angles. There are only
   two shapes of closed hand, so a thick or thin handle may not sit snugly, and
   some tools may pass through a hand or leg.
 - Footprints: nothing checks that a recipe stays inside its square. Roof
   eaves and a few props reach the edge or just past it.
-- Winter, damage, construction stages, harvest states and upgrades have no
-  art yet.
+- The harbour and its boat on a real coast: the test town puts it on grass.
+- Winter and damage have no art.
