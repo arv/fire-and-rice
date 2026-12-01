@@ -54,9 +54,9 @@ export const FOOTING_BOTTOM = -2;
  * bank, not a wall: this many metres out for each metre down, to at most
  * this many. */
 const BANK_BATTER = 1.2;
-const BANK_REACH = 1;
+const BANK_REACH = 0.7;
 /** The most a footing ever stands out below the floor, in metres: no slab. */
-const BANK_DROP = 1;
+const BANK_DROP = 0.6;
 
 /** How far under the drawn ground a vertex fitted by `aFit` goes, in tiles. */
 const FIT_SINK = 0.015;
