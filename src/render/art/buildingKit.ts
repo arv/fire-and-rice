@@ -52,7 +52,7 @@ function ownBanner(side: number): Part {
 function footing(side: number): Part[] {
   const wide = side * METRES_PER_TILE - 0.6;
   return [
-    block('skirt', 'mud', [0, -FOOTING - 0.02, 0], [wide, FOOTING, wide]),
+    block('skirt', 'earth', [0, -FOOTING - 0.02, 0], [wide, FOOTING, wide]),
   ];
 }
 

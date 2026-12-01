@@ -27,11 +27,26 @@ export interface BuildOptions {
 
 const RADIANS = Math.PI / 180;
 
+/** A box's four walls only, cut into small squares, with no top and no
+ * bottom: nothing flat of it shows where the ground falls away. */
+function walls(): THREE.BufferGeometry {
+  const box = new THREE.BoxGeometry(1, 1, 1, 8, 1, 8).translate(0, 0.5, 0);
+  const index = box.index!.array;
+  // BoxGeometry draws +x, -x, +y, -y, +z, -z, in that order; drop +y and -y.
+  const kept: number[] = [];
+  for (const g of box.groups) {
+    if (g.materialIndex === 2 || g.materialIndex === 3) continue;
+    for (let i = g.start; i < g.start + g.count; i++) kept.push(index[i]!);
+  }
+  box.setIndex(kept);
+  box.clearGroups();
+  return box;
+}
+
 const blocks = {
   box: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
-  // A box cut into small squares, for a footing whose bottom follows the
-  // ground (src/render/art/artMaterial.ts).
-  skirt: new THREE.BoxGeometry(1, 1, 1, 8, 1, 8).translate(0, 0.5, 0),
+  // For a footing whose bottom follows the ground (src/render/art/artMaterial.ts).
+  skirt: walls(),
   drum: new THREE.CylinderGeometry(0.5, 0.5, 1, 10).translate(0, 0.5, 0),
   point: new THREE.ConeGeometry(0.5, 1, 10, 1, true).translate(0, 0.5, 0),
   dome: new THREE.SphereGeometry(0.5, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2)
