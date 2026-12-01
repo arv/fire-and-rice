@@ -6,10 +6,10 @@
  * createMatchView (matchView.ts) and frameMeter.ts, so the two tasks can
  * change their insides freely. A change here is a contract change.
  *
- * The camera's own gestures are the view's: wheel to zoom, middle-drag and
- * the arrow keys to pan, and later rotate, edge scroll and touch. The left
- * and right buttons and every other key belong to input/ — letter keys are
- * the orders' hotkeys (attack-move, stop, hold).
+ * The camera's own gestures are the view's: wheel to zoom; middle-drag, the
+ * arrow keys and (in full screen) edge scroll to pan; and later rotate and
+ * touch. The left and right buttons and every other key belong to input/ —
+ * letter keys are the orders' hotkeys (attack-move, stop, hold).
  */
 import type {
   BuildingSnap,
