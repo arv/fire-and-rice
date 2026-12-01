@@ -400,6 +400,14 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Rice paddy, second try (Erik, on Fable) | Merged: cut into the ground and bending with the terrain, grassy banks, seasonal rice, sky-reflecting water, visible upgrades; one ground-fitting path shared with the look branch. The farmer still works from the door |
 | Lessons from the old game's fixes (Erik) | Review done (`old-fixes-review.md` in the shared notes): 15 ranked lessons, run locally five at a time. Merged: replay pin and determinism golden; demolish/pause/market/harbour fuzz (no bugs found); lost WebGL context recovery and per-match GPU cleanup; fog leak test over every order kind (one fix: a person builds only where it sees; replay 104). AI stall watchdog nearly done. Queued: input tests, HUD counts, save policy, unreachable carriers |
 | Market shows stock on each sale button (Erik) | Merged here (`7c3289f5`) |
+| Fishery and harbour jetties into real water (Erik) | Merged: fishery on piles at the bank with a level jetty; harbour pier over the sea, boats moored afloat; no footing skirt (`noFooting`). Erik: "good enough" for the harbour |
+| AI stall watchdog (lesson L6) | Merged: stall test over seeds and map sizes; a seat left with only its castle rebuilds. Replay 105 |
+| Fisher wades in; fish under water (Erik) | Merged |
+| Workers inside their building (Erik: kiln worker, temple monk) | Merged: workers at their post stand at per-design work spots; tatara, scribe, swordsmith, powder mill, tea house, stable, shrine and brewery spots unchecked in game; harbour and castle town have none |
+| Chimney smoke, ported from main (Erik: "still looks bad") | Merged: six puffs per flue at main's timing, half main's size for this view |
+| Fields without slabs (Erik: "No more slabs please") | Merged: paddy on the ground with no pad; tea as leafy clipped hedge rows with earth paths (Erik approved) |
+| Iron sand pit on hills | Running: sim eases ground round a levelled site; bank still too wedge-like on a gentle slope |
+| Selection look from main; loading screen (Erik) | Running |
 | Rice paddy farmer works in the field | Merged |
 | Workers animate while paused (Erik) | Merged: the view runs on the game's pace; pause freezes, 2×/4× speed up |
 | Harbour and fishery jetty into the water (Erik) | Done on `arv/brave-herschel-8bebb9` (fishery `1d8671f2`, harbour `3b51b44d`); not merged |
