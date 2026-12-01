@@ -98,7 +98,7 @@ wear, output and input caps, slope limits, among others).
 | Snapshots and messages | `src/protocol/messages.ts`, `snapshot.ts` | `BuildingSnap`, `PlayerSnap`, `StructuralUpdate`. `previewBuilding()` makes a snapshot that belongs to no world. |
 | World view | `src/render/viewApi.ts` | `createMatchView` and `MatchView`. The shell and the editor use nothing else in `render/` (but `frameMeter.ts`). The view owns the camera's gestures (wheel, arrows, middle drag); every letter key and the left and right buttons are input's. |
 | Debug overlay | `src/sim/debug/overlay.ts` | `DebugOverlay`: lines, tile tints, arrows. Task 1B fills it, the view draws it, and nothing between needs to change. It takes a viewer, and then may hold only what that seat knows. The editor can draw its brush cursor and symmetry guides with it. |
-| Computer seats | `src/sim/aiSeats.ts` | `AiBrain`: world in, commands out. The brain is idle until wave 3. |
+| Computer seats | `src/sim/aiSeats.ts` | `AiBrain`: world in, commands out, and the world left as it was. The computer player is `sim/ai/`; its numbers, one profile per difficulty, are `sim/defs/ai.ts`. |
 
 Paths another task calls, so keep their signatures or say so: `findPath`,
 `nearestWalkable`, `tileSpeed` and `PathMap` in `path.ts` (the client's
@@ -114,7 +114,11 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
   `victory` knows submission only, so the server never hands out a replay: it waits for a
   decided match. There is no end screen, and the view goes on drawing its own
   fog after a decision, though the server then sends everything.
-- **Computer seats sit still** until wave 3.
+- **Computer seats play Normal only.** Easy and Hard share its profile (Easy
+  also waits until minute 30 to attack). What a brain knows of its rivals
+  comes through `sim/ai/sight.ts` alone, which keeps to what the server would
+  send that seat (`server/src/sync.ts`): a change there to what is hidden is a
+  change here too.
 - **No chat during a match.** The server relays and records it, and the
   lobby has it; the HUD has no line for it.
 - **Replay uploads are off.** `app/replayUpload.ts` and the server's shelf

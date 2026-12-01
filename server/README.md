@@ -43,9 +43,10 @@ at build time.
 
 ## AI seats
 
-The brains are idle until wave 3 of the rebuild: a computer seat sits
-still. They run here, in-process, next to the world they play in — one
-`AiBrain` per AI seat, called each tick alongside the players' orders.
+The computer player (`src/sim/ai/`) runs here, in-process, next to the world
+it plays in — one `AiBrain` per AI seat, called each tick alongside the
+players' orders. A restart makes new brains with no memory; they take their
+towns over as they find them.
 Single player does the same thing inside its own worker. Neither holds a
 replica world, and there is no AI-specific netcode.
 
