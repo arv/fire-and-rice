@@ -7,7 +7,11 @@ import {MISSION_DEFS, missionDef, type MissionDef} from '../sim/defs/missions';
 import type {HudHooks} from './hooks';
 import {Glyph} from './icons';
 import './mission.css';
-import {objectiveRows, type ObjectiveRow} from './missionView';
+import {
+  adviceForNextOnly,
+  objectiveRows,
+  type ObjectiveRow,
+} from './missionView';
 import {briefing, mission, setBriefing, speed} from './store';
 import {TipButton} from './Tooltip';
 import {
@@ -56,7 +60,7 @@ export function MissionPanel(): JSX.Element {
         // Folds away on a click, as the browser does it.
         <details class="mission panel" open aria-live="off">
           <summary>{d().name}</summary>
-          <Objectives rows={objectiveRows(d(), mission())} />
+          <Objectives rows={adviceForNextOnly(objectiveRows(d(), mission()))} />
           <TipButton tip={BRIEFING_WORDS} onClick={() => setBriefing('again')}>
             Read the briefing
           </TipButton>

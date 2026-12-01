@@ -12,7 +12,8 @@ export interface ObjectiveRow {
   advice: string | null;
 }
 
-/** A tier is a rank, not an amount, and one of one says nothing. */
+/** A tier is a rank, not an amount, and one of one says nothing. An amount
+ * that is there but waits for its time would read as done, so it says so. */
 function counted(
   objective: MissionObjective,
   progress: {have: number; want: number} | undefined,
@@ -20,7 +21,16 @@ function counted(
   if (!progress || progress.want <= 1 || objective.goal.kind === 'tier') {
     return null;
   }
-  return `${progress.have} / ${progress.want}`;
+  const waits =
+    objective.goal.notBefore !== undefined && progress.have >= progress.want;
+  return waits ? 'enough so far' : `${progress.have} / ${progress.want}`;
+}
+
+/** The panel beside the map has room for little, so it keeps the advice for
+ * the first objective still unmet. The briefing gives it all. */
+export function adviceForNextOnly(rows: ObjectiveRow[]): ObjectiveRow[] {
+  const next = rows.findIndex(r => !r.done);
+  return rows.map((row, i) => (i === next ? row : {...row, advice: null}));
 }
 
 export function objectiveRows(
