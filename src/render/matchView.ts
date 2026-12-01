@@ -3,12 +3,14 @@
  * puts the layers together and answers what is under the pointer.
  */
 import * as THREE from 'three';
+import type {StructuralUpdate} from '../protocol/messages.ts';
 import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {seasonAt} from '../sim/defs/seasons.ts';
 import {doorTile, footprintOf} from '../sim/footprint.ts';
+import * as Match from '../sim/ids/matchStateEnum.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
-import type {EntityId} from '../sim/ids/types.ts';
+import type {EntityId, Owner} from '../sim/ids/types.ts';
 import {loadGameArt} from './art/gameArt.ts';
 import {Buildings, facingTurn, floorUnder} from './buildings.ts';
 import {Camera} from './camera.ts';
@@ -78,6 +80,15 @@ function outline(colour: number): THREE.Mesh {
   );
   mesh.visible = false;
   return mesh;
+}
+
+/** The fog's end: the match is over, or the watching seat is out of it
+ * (the server's seesAll, server/src/sync.ts). */
+function seesEverything(msg: StructuralUpdate, viewer: Owner): boolean {
+  return (
+    msg.outcome.state === Match.over ||
+    msg.players?.some(p => p.id === viewer && !p.alive) === true
+  );
 }
 
 export function createMatchView(init: MatchViewInit): WorldView {
@@ -269,6 +280,10 @@ export function createMatchView(init: MatchViewInit): WorldView {
   return {
     update(changes, msg) {
       if (msg?.explored) fog.remember(msg.explored);
+      // A decided match hides nothing, and neither does being out of one:
+      // the server then sends everything.
+      const lifted =
+        msg !== undefined && seesEverything(msg, viewer) && fog.lift();
       const tiles = changes.allTiles ? null : changes.tiles;
       ground.refresh(tiles);
       nodes.refresh(tiles);
@@ -280,7 +295,13 @@ export function createMatchView(init: MatchViewInit): WorldView {
         snowing = winter ? 1 : 0;
         if (msg.weather) weather.set(msg.weather);
       }
-      if (changes.buildings || seasonal || tiles === null || tiles.length > 0) {
+      if (
+        changes.buildings ||
+        seasonal ||
+        lifted ||
+        tiles === null ||
+        tiles.length > 0
+      ) {
         buildings.update(world.buildings);
         showSelectedBuilding();
       }

@@ -22,8 +22,10 @@ import {TICK_MS} from '../../src/sim/defs/time.ts';
 import type {GameEvent} from '../../src/sim/events.ts';
 import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
 import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
+import {wonByPrestige} from '../../src/sim/systems/prestige.ts';
 import {tickWorld, type PlayerCommand} from '../../src/sim/tick.ts';
 import type {MapDelta, World} from '../../src/sim/world.ts';
+import {logEvent} from './log.ts';
 import {
   SeatView,
   landscapeMemory,
@@ -332,6 +334,7 @@ export function queueCommands(
   commands: SimCommand[],
 ): void {
   if (seq <= seat.lastSeq) return; // already applied (reconnect replay)
+  if (isDecided(room)) return; // nothing will ever apply them
   seat.lastSeq = seq;
   for (const cmd of commands) {
     // Everything queued is applied in one tick, on the thread every other
@@ -357,11 +360,19 @@ const MAX_QUEUED = 256;
  */
 const SLOW_PUMP_MS = 8;
 
+function isDecided(room: Room): boolean {
+  return room.world?.outcome.state === MatchState.over;
+}
+
 /** Advance the world to wall-clock time and broadcast what changed. */
 export function pumpRoom(room: Room, nowMs: number): void {
   const world = room.world;
   if (room.state !== 'running' || !world || room.matchStartMs === undefined)
     return;
+  // A decided match stands still: its replay ends where it was decided, and
+  // the pump that decided it has told every seat. Whoever comes back later
+  // is told by the init frame.
+  if (world.outcome.state === MatchState.over) return;
   const target = Math.floor((nowMs - room.matchStartMs) / TICK_MS);
   if (target <= world.tick) return;
   const startedAt = performance.now();
@@ -386,10 +397,30 @@ export function pumpRoom(room: Room, nowMs: number): void {
     // would otherwise pile onto news nobody has been handed yet.
     deltas.push(...world.pendingDeltas.splice(0));
     events.push(...world.pendingEvents.splice(0));
+    // (Asked through the room: tickWorld changes what was narrowed above.)
+    if (isDecided(room)) break;
   }
   room.closedTick = world.tick;
 
-  if (world.tick - room.lastVisionTick >= VISION_INTERVAL) {
+  const decided = isDecided(room);
+  if (decided) {
+    room.queued = [];
+    logEvent(
+      'match_end',
+      `room ${room.code}: ` +
+        (world.outcome.winner < 0
+          ? 'nobody won'
+          : `seat ${world.outcome.winner} won`),
+      {
+        room: room.code,
+        winner: world.outcome.winner,
+        prestige: wonByPrestige(world.outcome),
+        tick: world.tick,
+      },
+    );
+  }
+
+  if (decided || world.tick - room.lastVisionTick >= VISION_INTERVAL) {
     room.lastVisionTick = world.tick;
     recomputeVision(room);
   }

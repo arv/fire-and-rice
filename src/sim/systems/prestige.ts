@@ -71,6 +71,12 @@ function honourSamurai(world: World): void {
   }
 }
 
+/** Whether a decided match was won by a countdown that ran out; if not, by
+ * conquest. */
+export function wonByPrestige(outcome: World['outcome']): boolean {
+  return outcome.winner !== NO_ID && outcome.countdownBy === outcome.winner;
+}
+
 export function forgetSamurai(world: World, unit: Unit): void {
   getSlice(world, honouredSlice).delete(unit.id);
 }
