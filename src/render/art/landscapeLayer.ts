@@ -27,7 +27,7 @@ import {
 } from './landscapePlan.ts';
 import {leafMaterial} from './paintedTrees.ts';
 import {FISH, RIPPLE, Shoal} from './shoal.ts';
-import {FUMES, Smoke} from './smoke.ts';
+import {Smoke} from './smoke.ts';
 import {Water} from './water.ts';
 
 /** How long a felled tree's stump is shown. The sim keeps no stumps: the
@@ -189,8 +189,8 @@ export class LandscapeLayer {
   }
 
   /** Before the buildings draw their smoke. */
-  begin(): void {
-    this.smoke.begin();
+  begin(nowMs: number, frustum: THREE.Frustum): void {
+    this.smoke.begin(nowMs, frustum);
   }
 
   frame(nowMs: number, frustum: THREE.Frustum): void {
@@ -204,7 +204,7 @@ export class LandscapeLayer {
     this.#chunked.show(frustum);
     this.water.frame(nowMs);
     this.#shoal.frame(nowMs);
-    this.#fume(nowMs, frustum);
+    this.#fume();
     this.smoke.end();
   }
 
@@ -317,23 +317,16 @@ export class LandscapeLayer {
     );
   }
 
-  #fume(nowMs: number, frustum: THREE.Frustum): void {
+  /** Smoke over the vents of the chunks in view. */
+  #fume(): void {
     const {size} = this.#map;
-    for (const vents of this.#vents) {
-      for (const i of vents) {
+    for (const chunk of this.#chunked.shown) {
+      for (const i of this.#vents[chunk]!) {
         const x = i % size;
         const z = (i / size) | 0;
         if (!this.#fog.hasSeen(x, z)) continue;
-        this.#at.set(x + 0.5, heightAt(this.#map, x + 0.5, z + 0.5), z + 0.5);
-        if (!frustum.containsPoint(this.#at)) continue;
-        this.smoke.plume(
-          this.#at.x + 0.02,
-          this.#at.y + 0.1,
-          this.#at.z + 0.01,
-          nowMs,
-          i,
-          FUMES,
-        );
+        const y = heightAt(this.#map, x + 0.5, z + 0.5);
+        this.smoke.fume(x + 0.52, y + 0.1, z + 0.51, i);
       }
     }
   }

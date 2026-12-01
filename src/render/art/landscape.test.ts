@@ -16,6 +16,7 @@ import * as PathLevel from '../../sim/ids/pathLevelEnum.ts';
 import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
 import {inPlayArea} from '../../sim/map.ts';
 import {generateMap} from '../../sim/mapGen.ts';
+import {Fog} from '../fog.ts';
 import {Chunked, CHUNK} from './chunked.ts';
 import {
   isOpen,
@@ -27,6 +28,7 @@ import {
   stumpAt,
   treeRoom,
 } from './landscapePlan.ts';
+import {Smoke} from './smoke.ts';
 
 const {map} = generateMap(new Rng(7), 112, 2);
 const tiles = [...map.node.keys()];
@@ -141,6 +143,39 @@ describe('the small growth', () => {
     for (const t of grown) {
       expect(inPlayArea(map, t % map.size, (t / map.size) | 0)).toBe(true);
     }
+  });
+});
+
+describe('chimney smoke', () => {
+  /** Frames a 60th of a second apart, asking after one flue. */
+  function burn(
+    smoke: Smoke,
+    from: number,
+    seconds: number,
+    lit: boolean,
+  ): number[] {
+    const puffs: number[] = [];
+    for (let n = 1; n <= seconds * 60; n++) {
+      smoke.begin(from * 1000 + (n * 1000) / 60, null);
+      smoke.chimney(7, 1, 1, 1, lit);
+      smoke.end();
+      puffs.push(smoke.mesh.count);
+    }
+    return puffs;
+  }
+
+  it('climbs out puff by puff, trails off, and goes out', () => {
+    const smoke = new Smoke(new Fog(8, 0));
+    expect(burn(smoke, 0, 1, false).at(-1)).toBe(0);
+    const lighting = burn(smoke, 1, 4, true);
+    expect(lighting[0]).toBe(1);
+    expect(lighting.at(-1)).toBe(6);
+    // Banked, it is still smoking a second later, and cold in the end.
+    expect(burn(smoke, 5, 1, false).at(-1)).toBe(6);
+    expect(burn(smoke, 6, 8, false).at(-1)).toBe(0);
+    // And starts again from the flue.
+    expect(burn(smoke, 14, 0.1, true).at(-1)).toBe(1);
+    smoke.dispose();
   });
 });
 

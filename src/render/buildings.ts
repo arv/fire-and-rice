@@ -390,7 +390,11 @@ export class Buildings {
       const cx = f.x + f.side / 2;
       const cz = f.y + f.side / 2;
       const working = b.status === Status.ok && b.progress01 > 0;
-      if (working && chimney) {
+      if (chimney && this.#plumes) {
+        // Asked whether or not it works: a banked fire still trails smoke.
+        const lit = working && b.staffed && b.state === BuildingState.built;
+        this.#chimneySmoke(this.#plumes, b, chimney, floor, lit);
+      } else if (chimney && working) {
         this.#drawSmoke(b, chimney, floor, nowMs);
       }
       if (!mine) continue;
@@ -512,31 +516,46 @@ export class Buildings {
     floor: number,
     nowMs: number,
   ): void {
-    const side = buildingDef(b.type).size;
-    const turn = modelTurn(this.#map, b);
-    const x = chimney.x * Math.cos(turn) + chimney.z * Math.sin(turn);
-    const z = chimney.z * Math.cos(turn) - chimney.x * Math.sin(turn);
-    if (this.#plumes) {
-      this.#plumes.plume(
-        b.x + side / 2 + x,
-        floor + chimney.y,
-        b.y + side / 2 + z,
-        nowMs,
-        b.id,
-      );
-      return;
-    }
+    const {x, z} = this.#flue(b, chimney);
     this.#turn.identity();
     for (let i = 0; i < 4; i++) {
       const age = (nowMs / 2600 + i / 4 + (b.id % 7) / 7) % 1;
       this.#scale.setScalar(0.5 + age * 1.5);
-      this.#at.set(
-        b.x + side / 2 + x + age * 0.45,
-        floor + chimney.y + age * 1.3,
-        b.y + side / 2 + z,
-      );
+      this.#at.set(x + age * 0.45, floor + chimney.y + age * 1.3, z);
       this.#smoke.add(this.#matrix.compose(this.#at, this.#turn, this.#scale));
     }
+  }
+
+  /** Where on the map a building's chimney opens, as it stands turned. */
+  #flue(
+    b: BuildingSnap,
+    chimney: {x: number; z: number},
+  ): {x: number; z: number} {
+    const side = buildingDef(b.type).size;
+    const turn = modelTurn(this.#map, b);
+    return {
+      x:
+        b.x +
+        side / 2 +
+        chimney.x * Math.cos(turn) +
+        chimney.z * Math.sin(turn),
+      z:
+        b.y +
+        side / 2 +
+        chimney.z * Math.cos(turn) -
+        chimney.x * Math.sin(turn),
+    };
+  }
+
+  #chimneySmoke(
+    smoke: Smoke,
+    b: BuildingSnap,
+    chimney: {x: number; y: number; z: number},
+    floor: number,
+    lit: boolean,
+  ): void {
+    const {x, z} = this.#flue(b, chimney);
+    smoke.chimney(b.id, x, floor + chimney.y, z, lit);
   }
 
   #make(

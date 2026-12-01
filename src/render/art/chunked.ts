@@ -180,6 +180,11 @@ export class Chunked {
     }
   }
 
+  /** The chunks in view, as of the last `show`. */
+  get shown(): readonly number[] {
+    return this.#shown;
+  }
+
   /** How many of a design the meshes hold now. */
   drawn(key: string): number {
     return this.#pools.get(key)?.mesh.count ?? 0;

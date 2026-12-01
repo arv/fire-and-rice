@@ -358,7 +358,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       goods.begin();
       markers.begin(badgePixels(camera.distance), nowMs);
       people.frame(units, nowMs, frustum, goods);
-      landscape?.begin();
+      landscape?.begin(nowMs, frustum);
       buildings.frame(nowMs, goods, markers, frustum);
       landscape?.frame(nowMs, frustum);
       goods.end();
