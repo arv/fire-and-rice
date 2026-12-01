@@ -15,11 +15,12 @@ export const MIN_DISTANCE = 8;
  * The furthest the camera pulls back. People and goods are drawn at true
  * scale at every zoom, so this is where they are still easy to see. Seeing
  * the whole map is the minimap's job, not the camera's (Erik, 2026-11-30).
- * Pulled in from 55 on 2026-12-01: "we shouldn't be able to zoom out so far".
+ * Pulled in from 55 on 2026-12-01:
+ * "we shouldn't be able to zoom out so far".
  */
-export const MAX_DISTANCE = 40;
+export const MAX_DISTANCE = 36;
 /** Where a match opens, from 34 (Erik: "zoom in a little bit more"). */
-const START_DISTANCE = 24;
+const START_DISTANCE = 20;
 /** Tiles per second per unit of camera distance, for key and edge panning. */
 const KEY_PAN = 0.9;
 /** How far past the play square's edge the middle of the view may go. */
