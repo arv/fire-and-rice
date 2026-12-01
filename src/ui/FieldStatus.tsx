@@ -5,6 +5,7 @@ import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import {fieldLine, spoilLine} from './fieldView';
 import {GoodIcon, Glyph} from './icons';
 import {simTick} from './store';
+import {Info} from './Tooltip';
 
 export function FieldStatus(props: {building: BuildingSnap}): JSX.Element {
   const field = createMemo(() => fieldLine(props.building, simTick()));
@@ -13,18 +14,25 @@ export function FieldStatus(props: {building: BuildingSnap}): JSX.Element {
     <>
       <Show when={field()}>
         {line => (
-          <div class="status idle field">
+          <Info
+            class="status idle field"
+            tip="The field’s year: planted in spring, grown in summer, reaped in autumn."
+          >
             <GoodIcon good={GoodId.rice} />
             {line()}
-          </div>
+          </Info>
         )}
       </Show>
       <Show when={spoil()}>
         {line => (
-          <div class="status" classList={{warn: line().urgent}}>
+          <Info
+            class="status"
+            classList={{warn: line().urgent}}
+            tip="Rice and fish left outside go bad unless carriers fetch them in time."
+          >
             <Glyph name="warning" />
             {line().text}
-          </div>
+          </Info>
         )}
       </Show>
     </>

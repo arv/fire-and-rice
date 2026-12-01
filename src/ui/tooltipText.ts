@@ -1,0 +1,371 @@
+/**
+ * What the tooltips say about the things in the game. Only what the sim does
+ * today: whoever builds something that is called unbuilt here changes its
+ * words. Numbers come from the sim's tables, so tuning keeps them true.
+ */
+import type {EditorTool} from '../editor/editorScreen';
+import type {BuildingSnap} from '../protocol/messages';
+import {
+  buildingDef,
+  FORESTER_PLANT_TICKS,
+  TREE_MATURE_TICKS,
+  type BuildingDef,
+} from '../sim/defs/buildings';
+import {
+  CHARGE_COOLDOWN_TICKS,
+  CHARGE_TICKS,
+  MUSKET_AMMO,
+  SPEAR_VS_MOUNTED,
+  VOLLEY_HIT_CHANCE,
+  VOLLEY_HIT_CHANCE_RAIN,
+  VOLLEY_RANGE,
+  VOLLEY_RELOAD_DRILLED_TICKS,
+  VOLLEY_RELOAD_TICKS,
+} from '../sim/defs/combat';
+import {
+  BASE_POPULATION_CAP,
+  DEMOLISH_REFUND,
+  HEAVY_CYCLES_PER_FOOD,
+  RECRUIT_RICE,
+} from '../sim/defs/economy';
+import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
+import {PACK_HORSES_PER_STABLE} from '../sim/defs/logistics';
+import {SALE_TICKS} from '../sim/defs/market';
+import {professionDef} from '../sim/defs/professions';
+import {
+  PADDY_LOADS,
+  TYPHOON_LOSS,
+  TYPHOON_LOSS_IRRIGATED,
+  WINTER_WORK_SPEED,
+} from '../sim/defs/seasons';
+import {TICKS_PER_SECOND} from '../sim/defs/time';
+import {unitDef} from '../sim/defs/units';
+import {IRRIGATION_YIELD, SURVEY_YIELD, upgradeDef} from '../sim/defs/upgrades';
+import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
+import * as Status from '../sim/ids/buildingStatusEnum.ts';
+import * as B from '../sim/ids/buildingTypeIdEnum.ts';
+import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
+import * as Node from '../sim/ids/nodeIdEnum.ts';
+import * as Policy from '../sim/ids/policyIdEnum.ts';
+import * as Season from '../sim/ids/seasonIdEnum.ts';
+import * as Terrain from '../sim/ids/terrainIdEnum.ts';
+import type {
+  BuildingStatus,
+  BuildingTypeId,
+  BuildMenuTab,
+  NodeId,
+  SeasonId,
+  TerrainId,
+  UnitTypeId,
+  UpgradeId,
+} from '../sim/ids/types';
+import * as U from '../sim/ids/unitTypeIdEnum.ts';
+import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
+import {siteWords, TIER_NAMES} from './buildLock';
+import type {TipContent} from './Tooltip';
+import {TRIBUTE_PERCENT} from './vassalView';
+
+const seconds = (ticks: number): number => Math.round(ticks / TICKS_PER_SECOND);
+const percent = (share: number): number => Math.round(share * 100);
+const named = (id: BuildingTypeId): BuildingDef => buildingDef(id);
+
+export const NO_POLICIES = 'Choosing a policy is not built yet.';
+
+/** A pile of goods as words: 'log ×2, stone ×1'. */
+export function goodsWords(pile: GoodAmounts): string {
+  return goodEntries(pile)
+    .map(([good, n]) => `${goodDef(good).name.toLowerCase()} ×${n}`)
+    .join(', ');
+}
+
+function aura(id: BuildingTypeId): string {
+  const def = named(id);
+  return `While it is staffed, your buildings within ${def.radius} tiles work ${percent(def.speedAura)}% faster. Shrine and temple bonuses do not add up.`;
+}
+
+function opens(id: BuildingTypeId): string {
+  const def = named(id);
+  const tier = def.unlocksTier || 1;
+  return `Opens tier ${'I'.repeat(tier)} (${TIER_NAMES[tier]}) and adds ${def.popCap} to the population limit.`;
+}
+
+const holds = (id: BuildingTypeId): string =>
+  `Holds ${named(id).garrison} soldiers.`;
+
+const gatherRadius = (id: BuildingTypeId): number =>
+  named(id).recipes[0]!.gather!.radius;
+
+const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
+  [B.headquarters]: () =>
+    `Your main store. New settlers appear here for ${RECRUIT_RICE} rice each, and soldiers are armed here.`,
+  [B.woodcutter]: () =>
+    `Fells trees within ${gatherRadius(B.woodcutter)} tiles for logs.`,
+  [B.charcoalKiln]: () =>
+    'Burns 2 logs into 1 charcoal and 1 ash. Nothing uses ash yet.',
+  [B.quarry]: () =>
+    `Digs stone from rock within ${gatherRadius(B.quarry)} tiles. With no rock to work, it digs sulfur from a vent.`,
+  [B.ricePaddy]: () =>
+    `Planted in spring and reaped in autumn: ${PADDY_LOADS} rice and ${PADDY_LOADS} straw a year. A typhoon can take part of the crop.`,
+  [B.fishery]: () =>
+    `Catches fish within ${gatherRadius(B.fishery)} tiles. Half as fast in winter.`,
+  [B.market]: () =>
+    `Sells the goods you choose for coin, one every ${seconds(SALE_TICKS)} s. Each sale lowers that good’s price for a while.`,
+  [B.shrine]: () => aura(B.shrine),
+  [B.watchtower]: () =>
+    `${holds(B.watchtower)} Sees further than most buildings, and can be upgraded to a fort.`,
+  [B.fort]: () => `${holds(B.fort)} ${opens(B.fort)}`,
+  [B.forester]: () =>
+    `Plants a tree within ${named(B.forester).radius} tiles, at most one every ${seconds(FORESTER_PLANT_TICKS)} s. It can be felled after ${seconds(TREE_MATURE_TICKS) / 60} minutes.`,
+  [B.ironSandPit]: () => 'Digs iron sand from the ground it stands on.',
+  [B.tatara]: () =>
+    'Smelts 2 iron sand and 2 charcoal into 2 pig iron and 1 steel.',
+  [B.smithy]: () =>
+    'Turns 1 pig iron and 1 charcoal into a tool, spear or armour; at tier III also matchlocks. You set how many of each to keep in store.',
+  [B.granary]: () => 'A store for rice and fish. Food does not spoil in it.',
+  [B.sakeBrewery]: () =>
+    'Brews 2 rice into 1 sake. Sake brought to a garrison raises a soldier’s rank.',
+  [B.stable]: () =>
+    `Raises horses from straw, 4 for each. Its first ${PACK_HORSES_PER_STABLE} work as pack horses; later ones are for samurai.`,
+  [B.scribeHouse]: () =>
+    `The scribe surveys each paddy within ${named(B.scribeHouse).radius} tiles once. Surveyed paddies yield ${percent(SURVEY_YIELD - 1)}% more.`,
+  [B.temple]: () => aura(B.temple),
+  [B.castle]: () =>
+    `${holds(B.castle)} Settlers appear here and soldiers are armed here. ${opens(B.castle)} It heals and repairs only while it has rice.`,
+  [B.swordsmith]: () =>
+    'Forges a sword for a samurai from 1 steel and 1 charcoal.',
+  [B.powderMill]: () =>
+    'Makes 2 gunpowder from saltpetre, sulfur and charcoal. There is no way to get saltpetre yet.',
+  [B.harbour]: () => 'Does nothing yet: boats and imports are not built.',
+  [B.teaPlantation]: () => 'Grows nothing yet: the tea harvest is not built.',
+  [B.teaHouse]: () =>
+    'Has no effect yet: tea cannot be grown, and ceremonies give nothing.',
+  [B.castleTown]: () =>
+    `Adds ${named(B.castleTown).popCap} to the population limit. Its coin and its better sales are not built yet.`,
+};
+
+export function buildingWords(type: BuildingTypeId): string {
+  return BUILDING_WORDS[type]();
+}
+
+/** What a post asks for, so that a missing tool is no surprise. */
+function postWords(def: BuildingDef): string {
+  if (def.workers === 0) return 'Needs no worker.';
+  const trade = professionDef(def.worker);
+  const who =
+    def.workers > 1
+      ? `${def.workers} × ${trade.name.toLowerCase()}`
+      : trade.name.toLowerCase();
+  const tool = trade.tool
+    ? `, with one ${goodDef(trade.tool).name.toLowerCase()} from your stores`
+    : '';
+  const food = trade.heavy
+    ? ` Heavy work: 1 rice or fish every ${HEAVY_CYCLES_PER_FOOD} cycles.`
+    : '';
+  return `Worker: ${who}${tool}.${food}`;
+}
+
+/**
+ * A card in the build menu: what the building does, what it takes, and why
+ * it is locked. `shortcut` is its keys, if it has any.
+ */
+export function buildingTip(
+  def: BuildingDef,
+  lock: string | null,
+  shortcut?: string,
+): TipContent {
+  const lines = [
+    buildingWords(def.id),
+    `Cost: ${goodsWords(def.cost) || 'nothing'}`,
+    `${siteWords(def)} · ${def.size} × ${def.size} tiles`,
+    postWords(def),
+  ];
+  const note =
+    lock && def.requiresPolicy === Policy.warriorClass
+      ? `${lock}. ${NO_POLICIES}`
+      : lock;
+  return {text: lines.join('\n'), title: def.name, shortcut, note};
+}
+
+const TAB_WORDS: Readonly<Record<BuildMenuTab, string>> = {
+  [Tab.food]: 'Rice, fish, food storage and sake.',
+  [Tab.materials]: 'Wood, stone, charcoal, iron and what the smiths make.',
+  [Tab.logistics]: 'Markets, stables, harbours and towns.',
+  [Tab.military]: 'Buildings that hold soldiers, and the powder mill.',
+  [Tab.culture]: 'Shrines, temples, scribes and tea.',
+};
+
+export function tabWords(tab: BuildMenuTab): string {
+  return TAB_WORDS[tab];
+}
+
+const UPGRADE_WORDS: Readonly<Record<UpgradeId, () => string>> = {
+  [Upgrade.fort]: () => `Becomes a fort. ${BUILDING_WORDS[B.fort]()}`,
+  [Upgrade.castle]: () => `Becomes a castle. ${BUILDING_WORDS[B.castle]()}`,
+  [Upgrade.irrigationWeir]: () =>
+    `Crops planted with it yield ${percent(IRRIGATION_YIELD - 1)}% more, and a typhoon takes ${percent(TYPHOON_LOSS_IRRIGATED)}% instead of ${percent(TYPHOON_LOSS)}%.`,
+  [Upgrade.fertilising]: () =>
+    'Has no effect yet: nothing brings the field its ash.',
+  [Upgrade.foldedSteel]: () => 'Has no effect yet.',
+  [Upgrade.stoneWalls]: () => 'Has no effect yet.',
+  [Upgrade.volleyDrill]: () =>
+    `All your musketeers reload in ${seconds(VOLLEY_RELOAD_DRILLED_TICKS)} s instead of ${seconds(VOLLEY_RELOAD_TICKS)} s. One castle only.`,
+};
+
+export function upgradeWords(id: UpgradeId): string {
+  return UPGRADE_WORDS[id]();
+}
+
+export function upgradeTip(id: UpgradeId, lock: string | null): TipContent {
+  const def = upgradeDef(id);
+  return {
+    text: `${upgradeWords(id)}\nCost: ${goodsWords(def.cost)}`,
+    title: def.name,
+    note: lock,
+  };
+}
+
+const UNIT_WORDS: Readonly<Record<UnitTypeId, string>> = {
+  [U.settler]: 'Carries goods, and takes up trades and arms as needed.',
+  [U.worker]: 'A settler who has taken up a trade.',
+  [U.packHorse]: 'Carries more than a settler, and is not slowed by slopes.',
+  [U.boat]: 'Not built yet.',
+  [U.ashigaru]: `Spearmen: ${SPEAR_VS_MOUNTED}× damage to mounted enemies. Can set a spear wall.`,
+  [U.musketeer]: `Gunners, weak hand to hand. Their volley uses up the ${MUSKET_AMMO} gunpowder each carries.`,
+  [U.samurai]: 'Mounted swordsmen: fast and strong. Can charge.',
+};
+
+export function unitWords(kind: UnitTypeId): string {
+  return UNIT_WORDS[kind];
+}
+
+/** The order to arm one more soldier of a kind. */
+export function armTip(kind: UnitTypeId, full: boolean): TipContent {
+  const def = unitDef(kind);
+  return {
+    text: `${unitWords(kind)}\nA free settler is armed here with: ${goodsWords(def.equipment ?? {})}`,
+    title: `Arm one more ${def.name.toLowerCase()}`,
+    note: full ? 'No room for another order' : null,
+  };
+}
+
+/** The abilities, as the command card explains them. */
+export const SPEAR_WALL_WORDS =
+  'Brace where they stand: less damage taken, and a trebled first blow on a charging enemy. Again, or a move order, ends it.';
+export const VOLLEY_WORDS = `Fire at a spot; those more than ${VOLLEY_RANGE} tiles off walk up first. Each shot spends one gunpowder and hits ${percent(VOLLEY_HIT_CHANCE)}% of the time, ${percent(VOLLEY_HIT_CHANCE_RAIN)}% in rain.`;
+export const CHARGE_WORDS = `Double speed for ${seconds(CHARGE_TICKS)} s and a doubled first blow. Ready again after ${seconds(CHARGE_COOLDOWN_TICKS)} s.`;
+
+export const ATTACK_MOVE_WORDS =
+  'Then click a spot to walk there, fighting enemies on the way, or an enemy to attack it. Only soldiers fight.';
+export const MOVE_WORDS =
+  'Then click a spot to walk there past everything, without stopping to fight.';
+export const PATROL_WORDS =
+  'Then click the far end: they walk back and forth, fighting enemies on the way.';
+export const HOLD_WORDS =
+  'Soldiers stay where they are and fight only what comes within reach.';
+export const STOP_WORDS = 'Stop walking and forget queued orders.';
+
+const SEASON_WORDS: Readonly<Record<SeasonId, string>> = {
+  [Season.spring]: 'Farmers plant the paddies.',
+  [Season.summer]: 'The rice grows. Rain days and typhoons come.',
+  [Season.autumn]: 'Farmers reap the rice.',
+  [Season.winter]: `Carriers and building go at ${percent(WINTER_WORK_SPEED)}% speed. Rice not reaped is lost.`,
+};
+
+export function seasonWords(season: SeasonId): string {
+  return SEASON_WORDS[season];
+}
+
+export const RAIN_WORDS = 'Musket shots mostly miss.';
+export const TYPHOON_WORDS = `As it arrives it takes ${percent(TYPHOON_LOSS)}% of each growing crop under it, ${percent(TYPHOON_LOSS_IRRIGATED)}% with an irrigation weir. The minimap shows where.`;
+export const PEOPLE_WORDS = `Your people and their limit. Soldiers count. The limit starts at ${BASE_POPULATION_CAP}; forts, castles and castle towns raise it. No new settlers come at the limit.`;
+export const TIER_WORDS =
+  'What you can build. A finished fort opens tier II, a castle tier III.';
+
+/** What to do about a building's status, under its few words. */
+const STATUS_ADVICE: Readonly<Record<BuildingStatus, string>> = {
+  [Status.ok]: 'Nothing is holding it up.',
+  [Status.noWorker]: 'No settler has taken the post yet.',
+  [Status.noTool]:
+    'None of the tool its worker needs is in your stores. A smithy forges tools.',
+  [Status.noMaterials]: 'Carriers have yet to bring all its materials.',
+  [Status.noInput]: 'Carriers have yet to bring what its next cycle takes.',
+  [Status.noFood]: 'Heavy work needs rice or fish brought here.',
+  [Status.outputFull]:
+    'Goods are piled at its door. It waits for carriers to take them.',
+  [Status.noResource]: 'Nothing is left within its reach.',
+  [Status.unreachable]: 'There is no way from your stores to its door.',
+  [Status.paused]: 'You paused it. Resume to start it again.',
+};
+
+export function statusWords(b: BuildingSnap): string {
+  const status = b.paused ? Status.paused : b.status;
+  const built = b.state === BuildingState.built;
+  if (!built && status === Status.noWorker) {
+    return 'No builder has taken it on yet.';
+  }
+  if (!built && status === Status.noTool) {
+    return 'A builder needs a hammer, and none is in your stores.';
+  }
+  if (built && status === Status.noResource && b.type === B.forester) {
+    return 'There is no room for another tree within its reach.';
+  }
+  if (built && status === Status.noInput && b.type === B.market) {
+    return b.sales.length === 0
+      ? 'Switch on the goods it may sell, below.'
+      : 'None of the goods it sells has been brought yet.';
+  }
+  if (built && status === Status.ok && b.type === B.smithy) {
+    return b.progress01 > 0
+      ? 'Nothing is holding it up.'
+      : 'It forges when a tool is waited for or your stores are short of the list below.';
+  }
+  return STATUS_ADVICE[status];
+}
+
+export const VASSAL_WORDS = `A vassal only defends its own town. It sends its lord ${TRIBUTE_PERCENT}% of its rice harvest and counts as defeated.`;
+export const ACCEPT_WORDS = 'Take it as your vassal. Nothing undoes this.';
+export const REFUSE_WORDS = 'Turn the offer down. It may offer again later.';
+
+export const SUPPLY_FIRST_WORDS =
+  'Bring materials here before those of other sites.';
+export const PAUSE_WORDS =
+  'Stop work here until you resume. A paused garrison takes in no soldiers by itself.';
+export const RESUME_WORDS = 'Start work here again.';
+export const DEMOLISH_WORDS = `Pull it down, for good. ${percent(DEMOLISH_REFUND)}% of each material built into it, rounded down, goes back into your stores. Goods in it or at its door are lost.`;
+
+const TERRAIN_WORDS: Readonly<Record<TerrainId, string>> = {
+  [Terrain.flat]: 'Level ground, where most buildings can stand.',
+  [Terrain.wetFlat]: 'Level wet ground: rice paddies must stand on it.',
+  [Terrain.hillside]:
+    'Slower to walk. Most buildings may stand on it if it is level enough.',
+  [Terrain.mountain]:
+    'Steep and slow to walk. Nothing is built on it but a pit on iron sand.',
+  [Terrain.forest]: 'Slower to walk, and cannot be built on.',
+  [Terrain.water]: 'Fresh water. Nobody can walk across it.',
+};
+
+const NODE_WORDS: Readonly<Record<NodeId, string>> = {
+  [Node.none]: 'Remove trees, rocks and other resources.',
+  [Node.tree]: 'Scatter trees for woodcutters to fell.',
+  [Node.sapling]: 'Scatter young trees that grow.',
+  [Node.rock]: 'Scatter rock for quarries to dig stone from.',
+  [Node.sulfurVent]: 'Scatter vents for quarries to dig sulfur from.',
+  [Node.ironSand]: 'Scatter iron sand, where iron-sand pits stand.',
+  [Node.fish]: 'Scatter fishing grounds on water.',
+};
+
+export function editorToolWords(tool: EditorTool): string {
+  if (tool.kind === 'terrain') {
+    return tool.sea
+      ? 'Salt water, where harbours may stand.'
+      : TERRAIN_WORDS[tool.terrain];
+  }
+  if (tool.kind === 'node') return NODE_WORDS[tool.node];
+  if (tool.kind === 'height') {
+    return tool.dir > 0
+      ? 'Raise the ground under the brush.'
+      : 'Lower the ground under the brush.';
+  }
+  if (tool.kind === 'noise') return 'Make the ground under the brush uneven.';
+  return 'Drag a headquarters to move where that seat starts.';
+}

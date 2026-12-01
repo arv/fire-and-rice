@@ -8,6 +8,7 @@ import {
   BUILD_CHORD_KEY,
   BUILD_TABS,
   buildKey,
+  buildShortcut,
   buildTab,
 } from '../input/buildKeys';
 import {BUILDING_DEFS, type BuildingDef} from '../sim/defs/buildings';
@@ -24,6 +25,8 @@ import {
   setMenuTab,
   setPlacing,
 } from './store';
+import {TipButton} from './Tooltip';
+import {buildingTip, tabWords} from './tooltipText';
 
 /** What the chord is waiting for, or how to start one. */
 function ChordHint(): JSX.Element {
@@ -75,27 +78,19 @@ export function BuildMenu(): JSX.Element {
   const card = (def: BuildingDef): JSX.Element => {
     const lock = createMemo(() => buildingLock(def, standing()));
     return (
-      <button
+      <TipButton
         class="building-card"
         classList={{locked: lock() !== null}}
         // Not `disabled`: a locked card still has to explain itself on
         // hover and to a screen reader.
-        aria-disabled={lock() !== null}
+        inactive={lock() !== null}
         aria-pressed={placing() === def.id}
-        title={`${def.name}: ${siteWords(def).toLowerCase()}`}
-        onClick={() => {
-          setBuildChord(null);
-          if (lock() === null) setPlacing(placing() === def.id ? null : def.id);
-        }}
+        tip={buildingTip(def, lock(), buildShortcut(def.id).join(' '))}
+        onClick={() => setPlacing(placing() === def.id ? null : def.id)}
       >
         <span class="card-name">
           <Hotkey label={def.name} k={buildKey(def.id)} />
-          <span
-            class="footprint faint"
-            title={`${def.size} by ${def.size} tiles`}
-          >
-            {footprintWords(def)}
-          </span>
+          <span class="footprint faint">{footprintWords(def)}</span>
         </span>
         <Goods amounts={def.cost} />
         <Show
@@ -107,7 +102,7 @@ export function BuildMenu(): JSX.Element {
             {lock()}
           </span>
         </Show>
-      </button>
+      </TipButton>
     );
   };
   return (
@@ -116,20 +111,25 @@ export function BuildMenu(): JSX.Element {
       <div class="tabs" role="tablist">
         <For each={BUILD_TABS}>
           {({tab, name, key}) => (
-            <button
+            <TipButton
               role="tab"
               aria-selected={menuTab() === tab}
+              tip={{
+                text: tabWords(tab),
+                shortcut: `${BUILD_CHORD_KEY} ${key}`,
+              }}
               onClick={() => {
                 setBuildChord(null);
                 setMenuTab(tab);
               }}
             >
               <Hotkey label={name} k={key} />
-            </button>
+            </TipButton>
           )}
         </For>
       </div>
-      <div class="cards" role="tabpanel">
+      {/* A click on any card, a locked one too, ends a half-typed chord. */}
+      <div class="cards" role="tabpanel" onClick={() => setBuildChord(null)}>
         <For each={offered()}>{card}</For>
       </div>
     </nav>

@@ -11,6 +11,7 @@ import type {Owner} from '../sim/ids/types';
 import {playMin} from '../sim/map';
 import {minimapSide, paintMinimap, tileAt} from './minimapPaint';
 import {weather} from './store';
+import {Info} from './Tooltip';
 
 /** The match screen's live handles; the minimap reads them on its own
  * clock. */
@@ -39,7 +40,11 @@ export interface MinimapSource {
  * frame. */
 const PAINT_MS = 200;
 
-export function Minimap(props: {source: MinimapSource}): JSX.Element {
+export function Minimap(props: {
+  source: MinimapSource;
+  /** Whether it takes orders: not in a playback. */
+  orders: boolean;
+}): JSX.Element {
   let canvas!: HTMLCanvasElement;
   let outline!: SVGPolygonElement;
   const map = (): MinimapSource['world']['map'] => props.source.world.map;
@@ -135,6 +140,17 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
           )}
         </Show>
       </svg>
+      <Info
+        class="minimap-help"
+        tip={{
+          title: 'Minimap',
+          text: props.orders
+            ? 'Click or drag to move the camera. Right-click sends the selected people there, as does a click while an order waits.'
+            : 'Click or drag to move the camera.',
+        }}
+      >
+        ?
+      </Info>
     </div>
   );
 }

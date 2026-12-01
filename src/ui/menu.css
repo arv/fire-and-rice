@@ -39,11 +39,12 @@
     padding: 5px 10px;
   }
 
-  button:not(:disabled) {
+  button:not(:disabled, [aria-disabled='true']) {
     cursor: pointer;
   }
 
-  button:disabled {
+  button:disabled,
+  button[aria-disabled='true']:not(.info) {
     opacity: 0.5;
   }
 
@@ -54,6 +55,21 @@
     .fullscreen[aria-pressed='false'] {
       display: none;
     }
+  }
+
+  /* <Info> (Tooltip.tsx): a field's name or a heading, not a button. */
+  button:where(.info) {
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: help;
+  }
+
+  /* A field and its name, which holds the tooltip. */
+  .field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
   }
 
   section {
@@ -182,6 +198,10 @@
     }
   }
 
+  .invite .field {
+    gap: 6px;
+  }
+
   .settings {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -191,7 +211,7 @@
     border: 1px solid #4a4037;
     border-radius: 4px;
 
-    label {
+    .field {
       display: flex;
       justify-content: space-between;
       align-items: center;

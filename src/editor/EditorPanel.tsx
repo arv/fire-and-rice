@@ -6,6 +6,8 @@ import {MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen';
 import {NODE_DEFS, TERRAIN_DEFS} from '../sim/defs/terrain';
 import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
+import {Info, TipButton} from '../ui/Tooltip';
+import {editorToolWords} from '../ui/tooltipText';
 import type {BrushOptions} from './brush';
 import type {EditorHooks, EditorTool} from './editorScreen';
 import {listMaps} from './storage';
@@ -98,24 +100,29 @@ function Panel(props: {hooks: EditorHooks; brush: BrushOptions}): JSX.Element {
             <span style={{width: '100%', opacity: 0.7}}>{group.title}</span>
             <For each={group.choices}>
               {choice => (
-                <button
+                <TipButton
                   aria-pressed={tool() === choice.name}
-                  disabled={tool() === choice.name}
+                  tip={editorToolWords(choice.tool)}
+                  // Greyed, not disabled: it keeps its tooltip.
+                  style={{opacity: tool() === choice.name ? 0.5 : 1}}
                   onClick={() => {
                     setTool(choice.name);
                     props.hooks.setTool(choice.tool);
                   }}
                 >
                   {choice.name}
-                </button>
+                </TipButton>
               )}
             </For>
           </div>
         )}
       </For>
-      <label>
-        Brush radius {radius()}
+      <div>
+        <Info tip="How far the brush reaches, in tiles.">
+          Brush radius {radius()}
+        </Info>
         <input
+          aria-label="Brush radius"
           type="range"
           min="1"
           max="12"
@@ -125,10 +132,13 @@ function Panel(props: {hooks: EditorHooks; brush: BrushOptions}): JSX.Element {
             brush();
           }}
         />
-      </label>
-      <label>
-        Symmetry{' '}
+      </div>
+      <div>
+        <Info tip="Repeat each stroke, turned about the middle of the map.">
+          Symmetry
+        </Info>{' '}
         <select
+          aria-label="Symmetry"
           onChange={e => {
             setFolds(Number(e.currentTarget.value));
             brush();
@@ -142,15 +152,29 @@ function Panel(props: {hooks: EditorHooks; brush: BrushOptions}): JSX.Element {
             )}
           </For>
         </select>
-      </label>
-      <div style={row}>
-        <button onClick={() => props.hooks.undo()}>Undo</button>
-        <button onClick={() => props.hooks.redo()}>Redo</button>
       </div>
       <div style={row}>
-        <label>
-          Players{' '}
+        <TipButton
+          tip={{text: 'Take back the last change.', shortcut: 'Ctrl/⌘+Z'}}
+          onClick={() => props.hooks.undo()}
+        >
+          Undo
+        </TipButton>
+        <TipButton
+          tip={{
+            text: 'Bring back what was undone.',
+            shortcut: 'Ctrl/⌘+Shift+Z',
+          }}
+          onClick={() => props.hooks.redo()}
+        >
+          Redo
+        </TipButton>
+      </div>
+      <div style={row}>
+        <div>
+          <Info tip="Seats on the next generated or blank map.">Players</Info>{' '}
           <select
+            aria-label="Players"
             onChange={e => {
               const n = Number(e.currentTarget.value);
               setPlayers(n);
@@ -165,10 +189,11 @@ function Panel(props: {hooks: EditorHooks; brush: BrushOptions}): JSX.Element {
               )}
             </For>
           </select>
-        </label>
-        <label>
-          Side{' '}
+        </div>
+        <div>
+          <Info tip="Tiles across the next generated or blank map.">Side</Info>{' '}
           <input
+            aria-label="Side"
             type="number"
             min={MIN_MAP_SIZE}
             max={MAX_MAP_SIZE}
@@ -177,17 +202,21 @@ function Panel(props: {hooks: EditorHooks; brush: BrushOptions}): JSX.Element {
             style={{width: '56px'}}
             onChange={e => setSize(Number(e.currentTarget.value))}
           />
-        </label>
-        <label>
-          Seed{' '}
+        </div>
+        <div>
+          <Info tip="The number the next map is generated from. Goes up after each.">
+            Seed
+          </Info>{' '}
           <input
+            aria-label="Seed"
             type="number"
             value={seed()}
             style={{width: '56px'}}
             onChange={e => setSeed(Number(e.currentTarget.value))}
           />
-        </label>
-        <button
+        </div>
+        <TipButton
+          tip="Replace this map with a generated one. No undo."
           onClick={() => {
             props.hooks.generate(size(), players(), seed());
             follow();
@@ -196,8 +225,9 @@ function Panel(props: {hooks: EditorHooks; brush: BrushOptions}): JSX.Element {
           }}
         >
           Generate
-        </button>
-        <button
+        </TipButton>
+        <TipButton
+          tip="Replace this map with an empty one. No undo."
           onClick={() => {
             props.hooks.newMap(size(), players());
             follow();
@@ -205,36 +235,48 @@ function Panel(props: {hooks: EditorHooks; brush: BrushOptions}): JSX.Element {
           }}
         >
           Blank
-        </button>
+        </TipButton>
       </div>
-      <label>
-        Name{' '}
-        <input value={name()} onInput={e => setName(e.currentTarget.value)} />
-      </label>
-      <button
+      <div>
+        <Info tip="The name the map is saved under.">Name</Info>{' '}
+        <input
+          aria-label="Name"
+          value={name()}
+          onInput={e => setName(e.currentTarget.value)}
+        />
+      </div>
+      <TipButton
+        tip="Keep the map under its name, in this browser."
         onClick={() => {
           setMessage(props.hooks.save(name()));
           setSlots(listMaps());
         }}
       >
         Save
-      </button>
+      </TipButton>
       <For each={slots()}>
         {slot => (
-          <button
+          <TipButton
+            tip="Open this saved map in place of the one shown."
             onClick={() => {
               setMessage(props.hooks.open(slot));
               follow();
             }}
           >
             Open {slot}
-          </button>
+          </TipButton>
         )}
       </For>
-      <button onClick={() => props.hooks.exportFile()}>Export file</button>
-      <label>
-        Import{' '}
+      <TipButton
+        tip="Download the map as a file."
+        onClick={() => props.hooks.exportFile()}
+      >
+        Export file
+      </TipButton>
+      <div>
+        <Info tip="Open a map from a file.">Import</Info>{' '}
         <input
+          aria-label="Import"
           type="file"
           accept=".json"
           onChange={e => {
@@ -249,9 +291,19 @@ function Panel(props: {hooks: EditorHooks; brush: BrushOptions}): JSX.Element {
             });
           }}
         />
-      </label>
-      <button onClick={() => setMessage(props.hooks.play())}>Play</button>
-      <button onClick={() => props.hooks.leave()}>Menu</button>
+      </div>
+      <TipButton
+        tip="Play on this map: you at the first start, computer seats at the others."
+        onClick={() => setMessage(props.hooks.play())}
+      >
+        Play
+      </TipButton>
+      <TipButton
+        tip="Back to the start screen."
+        onClick={() => props.hooks.leave()}
+      >
+        Menu
+      </TipButton>
       <div role="status">{message()}</div>
     </div>
   );

@@ -29,6 +29,7 @@ import {Glyph} from './icons';
 import {Lobby} from './Lobby';
 import './menu.css';
 import {OpenGames} from './OpenGames';
+import {Info, TipButton} from './Tooltip';
 
 interface Row {
   name: string;
@@ -82,17 +83,22 @@ function Shelf(props: {
           <For each={props.rows}>
             {row => (
               <li>
-                <button
+                <TipButton
                   class="open"
-                  disabled={!row.readable}
+                  tip={
+                    row.readable
+                      ? 'Open it.'
+                      : 'This version of the game cannot open it.'
+                  }
+                  inactive={!row.readable}
                   onClick={() => props.open(row.name)}
                 >
                   <span>{row.name}</span>
                   <small>{row.note}</small>
-                </button>
-                <button
+                </TipButton>
+                <TipButton
                   aria-label={`Delete ${row.name}`}
-                  title="Delete"
+                  tip="Delete it for good. You are asked first."
                   onClick={() => {
                     if (confirm(`Delete "${row.name}" for good?`)) {
                       props.remove(row.name);
@@ -100,7 +106,7 @@ function Shelf(props: {
                   }}
                 >
                   <Glyph name="demolish" />
-                </button>
+                </TipButton>
               </li>
             )}
           </For>
@@ -152,27 +158,36 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
           open(`?seed=${encodeURIComponent(seed())}&ai=${ai()}`);
         }}
       >
-        <label>
-          Seed{' '}
+        <div class="field">
+          <Info tip="The number the map is made from.">Seed</Info>
           <input
+            aria-label="Seed"
             value={seed()}
             size={8}
             inputmode="numeric"
             onInput={e => setSeed(e.currentTarget.value)}
           />
-        </label>
-        <label>
-          Computer seats{' '}
-          <select value={ai()} onChange={e => setAi(e.currentTarget.value)}>
+        </div>
+        <div class="field">
+          <Info tip="How many computer players share the map.">
+            Computer seats
+          </Info>
+          <select
+            aria-label="Computer seats"
+            value={ai()}
+            onChange={e => setAi(e.currentTarget.value)}
+          >
             <For each={['0', '1', '2', '3']}>
               {n => <option value={n}>{n}</option>}
             </For>
           </select>
-        </label>
-        <button type="submit">New game</button>
-        <button type="button" onClick={() => open('?editor')}>
+        </div>
+        <TipButton type="submit" tip="Start a game with these settings.">
+          New game
+        </TipButton>
+        <TipButton tip="Make and change maps." onClick={() => open('?editor')}>
           Map editor
-        </button>
+        </TipButton>
         <FullscreenButton />
       </form>
       <OpenGames

@@ -8,6 +8,7 @@ import {
 import {routeClick} from '../../app/router';
 import {REPLAY_VERSION} from '../../shared/replayVersion';
 import {TICK_MS} from '../../sim/defs/time';
+import {Info, TipButton, TipLink} from '../../ui/Tooltip';
 import {SHELF_STYLE} from './styles';
 
 /**
@@ -146,9 +147,9 @@ function Row(props: {
             and sharing one with the labels above would ellipsize both. */}
         <Show when={place(props.row)}>
           {name => (
-            <span class="sub" title={name()}>
+            <Info class="sub" tip={name()}>
               {name()}
-            </span>
+            </Info>
           )}
         </Show>
       </div>
@@ -182,20 +183,23 @@ function Row(props: {
             // same orders against a retuned tick produce a different
             // match. The row stays — it still says a game was played —
             // and only the way in is withdrawn.
-            <span
-              class="no-watch"
-              title={`This build plays v${REPLAY_VERSION}`}
-            >
+            <Info class="no-watch" tip={`This build plays v${REPLAY_VERSION}.`}>
               other build
-            </span>
+            </Info>
           }
         >
-          <a class="watch" href={href()} onClick={e => routeClick(e, href())}>
+          <TipLink
+            class="watch"
+            tip="Play this match back."
+            href={href()}
+            onClick={e => routeClick(e, href())}
+          >
             Watch
-          </a>
+          </TipLink>
         </Show>
-        <a
+        <TipLink
           class="raw"
+          tip="The recording itself, as a file."
           href={
             `${apiOrigin()}/api/all-replays/${encodeURIComponent(props.row.id)}` +
             (props.key !== null && props.key !== ''
@@ -204,7 +208,7 @@ function Row(props: {
           }
         >
           JSON
-        </a>
+        </TipLink>
       </div>
     </div>
   );
@@ -223,16 +227,21 @@ function ShelfApp(props: {key: string | null; carry: string}): JSX.Element {
       <style>{SHELF_STYLE}</style>
       <header class="shelf-head">
         <span class="kicker">Serf Valley · Uploaded replays</span>
-        <button
-          type="button"
+        <TipButton
           class="refresh"
+          tip="Fetch the list again."
           onClick={() => setNonce(n => n + 1)}
         >
           Refresh
-        </button>
-        <a class="back" href="/" onClick={e => routeClick(e, '/')}>
+        </TipButton>
+        <TipLink
+          class="back"
+          tip="Back to the start screen."
+          href="/"
+          onClick={e => routeClick(e, '/')}
+        >
           ← Back to the game
-        </a>
+        </TipLink>
       </header>
       <main>
         <Show
