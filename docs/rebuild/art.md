@@ -420,7 +420,7 @@ than a real one). The horse is Quaternius's, standing, without a saddle.
 
 - **The fishery's stage and jetty** (`jetty.ts`, `art/jettyPieces.ts`). The
   design has no water and no ground of its own: the hut stands on a plank
-  stage, with no footing of earth and no pad while it is built (`onPiles`).
+  stage, with no footing of earth (`noFooting`) and no pad while it is built.
   As in the first game (its `pierFit.ts`), the whole hut turns in steps of 15
   degrees until its door looks out over the real lake, river or sea. It moves
   on its tile up to the bank, the game drives piles under the stage down to
@@ -440,8 +440,10 @@ than a real one). The horse is Quaternius's, standing, without a saddle.
   cannot build where water lies directly south. **Erik approved the look** (2026-12-01).
 
 - **The harbour's pier** (`pier.ts`, `art/jettyPieces.ts`). The design has no
-  water of its own either: its stone quay fills the square, and stone goes on
-  down under its walls where the ground falls to the sea. The harbour turns
+  water of its own either: its stone quay, with the storehouse on it, stands along
+  the seaward side of the square, and the landward half is left as the
+  ground is. Stone goes on down under the quay's walls where the ground
+  falls to the sea, and there is no footing of earth (`noFooting`). The harbour turns
   by quarter turns to the side with the most sea, as before (a quay 12 m
   square would overhang its neighbours at any other turn). A plank pier runs
   from the quay's front toward the tile the boats berth on (`sim/sea.ts`), out

@@ -246,7 +246,7 @@ export class BuildingKit {
   #build(recipe: BuildingRecipe): Promise<ArtModel> {
     const side = recipe.size;
     const parts: Part[] = [...recipe.parts];
-    if (!recipe.onPiles) parts.push(footing(side));
+    if (!recipe.noFooting) parts.push(footing(side));
     if (!recipe.parts.some(p => 'flag' in p)) parts.push(ownBanner(side));
     return this.#parts(recipe.key, side, parts, recipe.smoke);
   }

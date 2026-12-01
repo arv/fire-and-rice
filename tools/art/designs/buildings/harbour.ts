@@ -1,8 +1,9 @@
 /**
- * The harbour. A stone quay fills the square: a long tile-roofed storehouse
- * at the back, cargo in the yard before it, and a tall stone night lantern
- * (joyato) on its own stone base at the front. It has no water of its own.
- * The game turns the front to the sea and runs a plank pier from it out over
+ * The harbour. A stone quay stands along the seaward side of the square,
+ * with a long tile-roofed storehouse, cargo, and a tall stone night lantern
+ * (joyato) on its own stone base at its east end. The landward half of the
+ * square is left as the ground is. It has no water of its own. The game
+ * turns the quay's front to the sea and runs a plank pier from it out over
  * the real water (src/render/pier.ts), made of the pieces at the foot of
  * this file, with the boats moored beside it.
  */
@@ -65,7 +66,10 @@ function stoneWall(
 
 /** Half the quay's width at the top, and its landward edge. */
 const SIDE = 5.55;
-const BACK = -5.55;
+const BACK = EDGE - 5.75;
+/** How far everything on the quay stands from where the first design, with
+ * its quay to the north, had it. */
+const SHIFT = 5.35;
 /** How far the foot of the quay's walls stands out. */
 const FOOT = 0.38;
 
@@ -112,7 +116,7 @@ function quay(): Part[] {
 }
 
 /** The storehouse: white plaster over dark boards, as on a kura. */
-const STORE = {x: -1.7, z: -3.65, width: 7, depth: 3.5};
+const STORE = {x: -1.7, z: -3.65 + SHIFT, width: 7, depth: 3.5};
 const FRONT = STORE.z + STORE.depth / 2;
 const BAY = STORE.width / 3;
 
@@ -190,29 +194,32 @@ function nightLantern(x: number, z: number): Part[] {
 /** Rice, sake and boxed goods waiting for a boat. */
 const cargo: Part[] = [
   // Rice bales by the west end of the storehouse.
-  piece('SM_Prop_StrawBag_Pile_01', [-4.55, DECK, -0.85], 8, 0.9),
-  piece('SM_Prop_Sake_Barrel_Stack_01', [0.55, DECK, -1.05], -6),
+  piece('SM_Prop_StrawBag_Pile_01', [-4.55, DECK, -0.85 + SHIFT], 8, 0.9),
+  piece('SM_Prop_Sake_Barrel_Stack_01', [0.55, DECK, -1.05 + SHIFT], -6),
   // East of the storehouse, stacked goods.
-  piece('SM_Gen_Prop_Crate_02', [3.1, DECK, -4.7], 6),
-  piece('SM_Gen_Prop_Crate_02', [4.25, DECK, -4.75], -4),
-  piece('SM_Gen_Prop_Crate_02', [3.65, DECK + 0.88, -4.72], 14),
-  piece('SM_Gen_Prop_Crate_02', [4.35, DECK, -3.25], 82, 0.85),
-  piece('SM_Prop_Barrel_01', [5.12, DECK, -1.9], 40),
-  // Down in the yard, by the way to the pier.
-  piece('SM_Gen_Prop_Crate_02', [-4.3, DECK, 3.9], 24, 0.75),
-  piece('SM_Prop_StrawBag_Pile_01', [-2.6, DECK, 2.6], -70, 0.8),
-  piece('SM_Gen_Prop_Rope_02', [1.6, DECK, 4.6], 0, 0.5),
-  piece('SM_Prop_Barrel_01', [-4.6, DECK, 2.3], 10),
+  piece('SM_Gen_Prop_Crate_02', [3.1, DECK, -4.7 + SHIFT], 6),
+  piece('SM_Gen_Prop_Crate_02', [4.25, DECK, -4.75 + SHIFT], -4),
+  piece('SM_Gen_Prop_Crate_02', [3.65, DECK + 0.88, -4.72 + SHIFT], 14),
+  piece('SM_Gen_Prop_Crate_02', [4.35, DECK, -3.25 + SHIFT], 82, 0.85),
+  piece('SM_Prop_Barrel_01', [5.12, DECK, -1.9 + SHIFT], 40),
+  piece('SM_Gen_Prop_Rope_02', [-3.6, DECK, -0.6 + SHIFT], 0, 0.5),
 ];
 
-const banner: Part = {flag: true, at: [2.15, DECK, -0.3], height: 3.6};
+const banner: Part = {flag: true, at: [2.15, DECK, -0.3 + SHIFT], height: 3.6};
 
 const harbour: BuildingRecipe = {
   key: 'harbour',
   name: 'Harbour',
   size: 3,
   tell: 'a stone quay with a tall stone night lantern, and a pier on the sea',
-  parts: [...quay(), ...store, ...nightLantern(4.2, 4.2), ...cargo, banner],
+  noFooting: true,
+  parts: [
+    ...quay(),
+    ...store,
+    ...nightLantern(3.9, -0.95 + SHIFT),
+    ...cargo,
+    banner,
+  ],
 };
 
 export default harbour;

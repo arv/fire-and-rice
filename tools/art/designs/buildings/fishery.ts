@@ -109,7 +109,7 @@ const fishery: BuildingRecipe = {
   name: 'Fishery',
   size: 1,
   tell: 'two rows of fish drying on a pole rack, on a stage at real water',
-  onPiles: true,
+  noFooting: true,
   parts: [
     ...stage(),
     ...house({
