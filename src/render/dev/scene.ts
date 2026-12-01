@@ -12,9 +12,11 @@
  *   on=smithy.1            or at the door of the viewer's second smithy
  *   debug=1                a made-up debug overlay
  *   bare=1                 no panel, for screenshots
+ *   tick=7200              the time of year the fields and snow show
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
  */
+import type {StructuralUpdate} from '../../protocol/messages.ts';
 import {PUBLISH_INTERVAL_MS, SAB_BYTES} from '../../protocol/sabLayout.ts';
 import {SabReader, SabWriter} from '../../protocol/sabLayout.ts';
 import {buildingDef} from '../../sim/defs/buildings.ts';
@@ -77,8 +79,21 @@ function show(name: string): void {
     Number(params.get('distance') ?? DISTANCES[name] ?? DISTANCES['mid']),
   );
 }
+/** Show the fields and the weather at this point in the year. */
+function setTick(at: number): void {
+  view.update({tiles: [], allTiles: false, buildings: true}, {
+    tick: at,
+    mapDeltas: [],
+    admin: {enabled: false, instantBuild: false},
+    events: [],
+    outcome: {state: 0},
+    invariantViolations: [],
+  } as unknown as StructuralUpdate);
+}
+
 view.resize();
 show(params.get('view') ?? 'mid');
+if (params.has('tick')) setTick(Number(params.get('tick')));
 if (whole) {
   view.focusOn(town.map.size / 2, town.map.size / 2);
   view.setDistance(Infinity);
@@ -188,6 +203,7 @@ Object.assign(window, {
     view,
     town,
     show,
+    setTick,
     reading: () => reading,
     cpuMs: () => cpuMs,
     ready: () => view.stats().art !== 'loading',
