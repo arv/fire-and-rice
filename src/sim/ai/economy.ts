@@ -1,0 +1,570 @@
+/**
+ * Running the town: what to build next, what to pull down or rest, what to
+ * improve, what the smithy should keep, and when to arm somebody. All of it
+ * is worked out from the town as it stands, so it carries on from any state.
+ */
+import {tileIdx} from '../../shared/grid.ts';
+import {exactDist} from '../../shared/math.ts';
+import {footprintGap} from '../auras.ts';
+import type {SimCommand} from '../commands.ts';
+import {
+  AI_BAD_SPOT_TICKS,
+  AI_BREWERY_RICE,
+  AI_BREWING_RICE,
+  AI_CAP_ROOM,
+  AI_CHARCOAL_BAND,
+  AI_DANGER_RADIUS,
+  AI_DANGER_TICKS,
+  AI_IRON_SAND_BAND,
+  AI_LOG_BAND,
+  AI_LOG_RESERVE,
+  AI_NO_GROUND_TICKS,
+  AI_PIG_IRON_BAND,
+  AI_SPEARS_AHEAD,
+  AI_STONE_BAND,
+  AI_WEIR_SPARE,
+  type AiStockBand,
+} from '../defs/ai.ts';
+import {buildingDef} from '../defs/buildings.ts';
+import {goodCount, NO_GOOD} from '../defs/goods.ts';
+import {professionDef} from '../defs/professions.ts';
+import {ROCK_REACH} from '../defs/terrain.ts';
+import {upgradeDef} from '../defs/upgrades.ts';
+import {footprintOf} from '../footprint.ts';
+import * as State from '../ids/buildingStateEnum.ts';
+import * as Status from '../ids/buildingStatusEnum.ts';
+import * as B from '../ids/buildingTypeIdEnum.ts';
+import * as K from '../ids/commandKindEnum.ts';
+import * as Good from '../ids/goodIdEnum.ts';
+import * as Node from '../ids/nodeIdEnum.ts';
+import * as Profession from '../ids/professionIdEnum.ts';
+import * as Tier from '../ids/tierIdEnum.ts';
+import {NO_ID} from '../ids/types.ts';
+import type {BuildingTypeId, GoodId} from '../ids/types.ts';
+import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
+import * as Upgrade from '../ids/upgradeIdEnum.ts';
+import {isStore, unreserved} from '../systems/logisticsJobs.ts';
+import {postOf} from '../systems/staffing.ts';
+import {mayPlace} from '../tiers.ts';
+import type {Building} from '../world.ts';
+import {
+  allOf,
+  atDoors,
+  builtOf,
+  centreOf,
+  inStore,
+  isManned,
+  lacking,
+  spareTools,
+  toSpare,
+} from './census.ts';
+import type {AiContext} from './context.ts';
+import {
+  countWithin,
+  findSite,
+  sandLeft,
+  unseenGroundFor,
+  woodWithin,
+} from './sites.ts';
+
+/** How far a forester's planting can be from a woodcutter and still feed
+ * it, as a gap between the two buildings. */
+const TENDED_GAP = 7;
+
+function carriersKept(ctx: AiContext): number {
+  return ctx.census.tier >= Tier.domain
+    ? ctx.profile.carriersDomain
+    : ctx.profile.carriersVillage;
+}
+
+/** Sites that will want a worker once they stand. */
+function postsComing(ctx: AiContext): number {
+  return ctx.census.works.filter(
+    b => b.state === State.site && buildingDef(b.type).workers > 0,
+  ).length;
+}
+
+/** Carriers beyond those it keeps back and those its posts will take. */
+function spareHands(ctx: AiContext): number {
+  const {carriers, vacancies} = ctx.census;
+  return carriers - vacancies - postsComing(ctx) - carriersKept(ctx);
+}
+
+/** Whether a woodcutter has, or will have, trees to cut. */
+function hasWood(ctx: AiContext, b: Building): boolean {
+  const {map} = ctx.world;
+  if (woodWithin(map, footprintOf(b), buildingDef(b.type).radius) > 0) {
+    return true;
+  }
+  return allOf(ctx.census, B.forester).some(
+    f => footprintGap(footprintOf(f), footprintOf(b)) <= TENDED_GAP,
+  );
+}
+
+function workingCutters(ctx: AiContext): number {
+  return builtOf(ctx.census, B.woodcutter).filter(
+    b => b.workerId !== NO_ID && hasWood(ctx, b),
+  ).length;
+}
+
+/* Pulling down. */
+
+/** Whether a building has nothing left to do where it stands. */
+function isSpent(ctx: AiContext, b: Building): boolean {
+  if (b.state === State.site) return b.status === Status.unreachable;
+  const {map} = ctx.world;
+  switch (b.type) {
+    case B.woodcutter:
+      return !hasWood(ctx, b);
+    case B.quarry:
+      return (
+        countWithin(map, footprintOf(b), ROCK_REACH, i =>
+          map.node[i] === Node.rock ? 1 : 0,
+        ) === 0
+      );
+    case B.ironSandPit:
+      return sandLeft(map, b) === 0;
+    default:
+      return false;
+  }
+}
+
+/**
+ * The iron line cannot be started with its shovel gone elsewhere (or lost
+ * with whoever carried it), and no smithy can forge another without it: a
+ * forester is pulled down to have its shovel back.
+ */
+function shovelFrom(ctx: AiContext): Building | undefined {
+  const {census} = ctx;
+  const stuck = builtOf(census, B.ironSandPit).some(
+    b => b.status === Status.noTool && !census.booked.enlisting.has(b.id),
+  );
+  if (!stuck || isForging(ctx) || amount(ctx, Good.shovel) > 0) return;
+  // A shovel in somebody's hands is on its way to a shelf.
+  for (const u of ctx.world.units.values()) {
+    if (u.owner === ctx.owner && u.carryGood === Good.shovel) return;
+  }
+  return builtOf(census, B.forester)
+    .filter(b => b.workerId !== NO_ID)
+    .at(-1);
+}
+
+/** One at a time: a spent building gives back half its materials and frees
+ * its worker. */
+function pullDown(ctx: AiContext): SimCommand[] {
+  const spent =
+    ctx.census.buildings.find(b => isSpent(ctx, b)) ?? shovelFrom(ctx);
+  if (!spent) return [];
+  ctx.note(`demolish ${buildingDef(spent.type).key}`);
+  return [{kind: K.demolish, buildingId: spent.id}];
+}
+
+/* Resting what makes more than is wanted. */
+
+/** Whether a building should rest now, given how much there is. Between
+ * the two marks it stays as it is. */
+function resting(b: Building, have: number, band: AiStockBand): boolean {
+  if (have >= band.full) return true;
+  return have > band.low && b.paused;
+}
+
+function amount(ctx: AiContext, good: GoodId): number {
+  return inStore(ctx.census, good) + atDoors(ctx.census, good);
+}
+
+/** Whether this building should be paused, or undefined if it is not one the
+ * brain rests. */
+function shouldRest(ctx: AiContext, b: Building): boolean | undefined {
+  switch (b.type) {
+    case B.woodcutter:
+      return resting(b, amount(ctx, Good.log), AI_LOG_BAND);
+    case B.quarry:
+      return resting(b, amount(ctx, Good.stone), AI_STONE_BAND);
+    case B.charcoalKiln:
+      // With wood short, what there is goes to building.
+      return (
+        resting(b, amount(ctx, Good.charcoal), AI_CHARCOAL_BAND) ||
+        (workingCutters(ctx) < 2 && toSpare(ctx.census, Good.log) < 2)
+      );
+    case B.ironSandPit:
+      return resting(b, amount(ctx, Good.ironSand), AI_IRON_SAND_BAND);
+    case B.tatara:
+      return resting(b, amount(ctx, Good.pigIron), AI_PIG_IRON_BAND);
+    case B.sakeBrewery: {
+      const rice = amount(ctx, Good.rice);
+      if (rice <= AI_BREWING_RICE.low) return true;
+      return rice >= AI_BREWING_RICE.full ? false : b.paused;
+    }
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Whether nobody should be sent to take up a post here: it stands empty
+ * where enemy soldiers have been seen of late. A worker killed there takes
+ * the tool along, and some tools cannot be made again. What an outlying
+ * building sees is little, so what it saw is remembered a while.
+ */
+function isDeathTrap(
+  ctx: AiContext,
+  b: Building,
+  foes: readonly {x: number; y: number}[],
+): boolean {
+  const {memory, world} = ctx;
+  const at = centreOf(b);
+  if (foes.some(u => exactDist(u.x - at.x, u.y - at.y) <= AI_DANGER_RADIUS)) {
+    memory.danger.set(b.id, world.tick + AI_DANGER_TICKS);
+  }
+  if (b.workerId !== NO_ID || postOf(b) === Profession.none) return false;
+  return world.tick < (memory.danger.get(b.id) ?? 0);
+}
+
+function restAndWake(ctx: AiContext): SimCommand[] {
+  const out: SimCommand[] = [];
+  const foes = ctx.sight.rivalSoldiers(ctx.world);
+  for (const b of ctx.census.buildings) {
+    // A paused site gets no materials: sites are left alone.
+    if (b.state !== State.built || b.upgrade !== 0) continue;
+    const trap = isDeathTrap(ctx, b, foes);
+    // What the brain paused only for that, it wakes when they are gone.
+    const wanted = shouldRest(ctx, b);
+    const idle = postOf(b) === Profession.none ? undefined : false;
+    const paused = trap || (wanted ?? idle);
+    if (paused === undefined || paused === b.paused) continue;
+    out.push({kind: K.setPaused, buildingId: b.id, paused});
+  }
+  return out;
+}
+
+/* The army's size, the smithy's list and arming. */
+
+/** Soldiers it means to have: what the town can spare under the cap. */
+function armyTarget(ctx: AiContext): number {
+  const {census, profile} = ctx;
+  const civilians =
+    census.workers +
+    census.vacancies +
+    postsComing(ctx) +
+    carriersKept(ctx) +
+    1;
+  return Math.max(0, Math.min(profile.armyMax, census.cap - civilians));
+}
+
+function smithyList(ctx: AiContext): SimCommand[] {
+  if (allOf(ctx.census, B.smithy).length === 0) return [];
+  const short =
+    armyTarget(ctx) - ctx.census.soldiers.length - ctx.census.training;
+  const keep = Math.max(1, Math.min(AI_SPEARS_AHEAD, short));
+  const first = ctx.world.players[ctx.owner]!.smithy[0];
+  if (first?.good === Good.spear && first.keep === keep) return [];
+  return [{kind: K.setSmithyPriorities, targets: [{good: Good.spear, keep}]}];
+}
+
+/** Arm one settler at a time, while there are people to spare. */
+function arm(ctx: AiContext): SimCommand[] {
+  const {census} = ctx;
+  const {home} = census;
+  if (!home || home.state !== State.built || !buildingDef(home.type).recruits) {
+    return [];
+  }
+  if (census.training > 0) return [];
+  if (census.soldiers.length >= armyTarget(ctx)) return [];
+  if (spareHands(ctx) < 1) return [];
+  const spears =
+    home.type === B.headquarters
+      ? unreserved(census.booked, home, Good.spear)
+      : goodCount(home.inputs, Good.spear) + inStore(census, Good.spear);
+  if (spears < 1) return [];
+  return [
+    {kind: K.assembleSoldier, buildingId: home.id, unit: UnitTypeId.ashigaru},
+  ];
+}
+
+/* Improving. */
+
+/** Forts and castles it has or is making. */
+function strongholds(ctx: AiContext): number {
+  return ctx.census.buildings.filter(
+    b => b.type === B.fort || b.type === B.castle || b.upgrade === Upgrade.fort,
+  ).length;
+}
+
+/** Whether more room for people is on the way already. */
+function roomComing(ctx: AiContext): boolean {
+  return ctx.census.works.some(
+    b =>
+      b.upgrade === Upgrade.fort ||
+      b.upgrade === Upgrade.castle ||
+      (b.state === State.site && buildingDef(b.type).popCap > 0),
+  );
+}
+
+function canAfford(
+  ctx: AiContext,
+  cost: Partial<Record<GoodId, number>>,
+  spare = 0,
+): boolean {
+  return lacking(ctx.census, cost, -spare).length === 0;
+}
+
+/** Whether a builder and a place in the queue are there for more works. */
+function mayStartWorks(ctx: AiContext): boolean {
+  if (ctx.census.works.length >= ctx.profile.maxSites) return false;
+  // A smithy waiting for a hammer must get one before builders take them
+  // all: with none left, only that smithy could make another.
+  return !ctx.census.buildings.some(
+    b =>
+      b.state === State.built &&
+      b.status === Status.noTool &&
+      b.missing === Good.hammer,
+  );
+}
+
+/** Another fort when the cap is close: a watchtower made into one is the
+ * cheapest. */
+function makeRoom(ctx: AiContext): SimCommand | null {
+  const {census, profile, world} = ctx;
+  if (census.cap - census.population > AI_CAP_ROOM) return null;
+  if (world.tick < profile.fortFromTick) return null;
+  // The first fort is the plan's.
+  if (strongholds(ctx) === 0 || strongholds(ctx) >= profile.maxForts) {
+    return null;
+  }
+  if (roomComing(ctx) || !mayStartWorks(ctx)) return null;
+  const tower = builtOf(census, B.watchtower).find(b => b.upgrade === 0);
+  if (tower) {
+    if (!canAfford(ctx, upgradeDef(Upgrade.fort).cost)) return null;
+    return {kind: K.upgrade, buildingId: tower.id, upgrade: Upgrade.fort};
+  }
+  if (!canAfford(ctx, buildingDef(B.fort).cost)) return null;
+  const site = findSite(ctx, B.fort);
+  return site ? {kind: K.build, building: B.fort, ...site} : null;
+}
+
+/** One castle, from a fort, once there is iron for it. */
+function raiseCastle(ctx: AiContext): SimCommand | null {
+  const {census, profile, world} = ctx;
+  if (world.tick < profile.castleFromTick || census.tier < Tier.domain) {
+    return null;
+  }
+  if (allOf(census, B.castle).length > 0 || roomComing(ctx)) return null;
+  if (!mayStartWorks(ctx) || !isManned(census, B.tatara)) return null;
+  const fort = builtOf(census, B.fort).find(b => b.upgrade === 0);
+  if (!fort) return null;
+  // The pig iron comes as the furnace makes it: an upgrade is served ahead
+  // of the smithy.
+  const {cost} = upgradeDef(Upgrade.castle);
+  const {[Good.pigIron]: _, ...rest} = cost;
+  if (!canAfford(ctx, rest)) return null;
+  return {kind: K.upgrade, buildingId: fort.id, upgrade: Upgrade.castle};
+}
+
+/** An irrigation weir on one paddy at a time, out of what is to spare. */
+function irrigate(ctx: AiContext): SimCommand | null {
+  const {census, profile} = ctx;
+  if (!profile.weirs || census.tier < Tier.domain) return null;
+  if (!isManned(census, B.smithy)) return null;
+  if (!mayStartWorks(ctx)) return null;
+  if (census.works.some(b => b.upgrade === Upgrade.irrigationWeir)) {
+    return null;
+  }
+  const paddy = builtOf(census, B.ricePaddy).find(
+    b => b.upgrade === 0 && !b.upgrades.includes(Upgrade.irrigationWeir),
+  );
+  const {cost} = upgradeDef(Upgrade.irrigationWeir);
+  if (!paddy || !canAfford(ctx, cost, AI_WEIR_SPARE)) return null;
+  return {
+    kind: K.upgrade,
+    buildingId: paddy.id,
+    upgrade: Upgrade.irrigationWeir,
+  };
+}
+
+/* Building. */
+
+/** How many it has towards one step of the plan, sites included. */
+function countToward(ctx: AiContext, type: BuildingTypeId): number {
+  if (type === B.fort) return strongholds(ctx);
+  if (type === B.watchtower) {
+    return allOf(ctx.census, type).filter(b => b.upgrade !== Upgrade.fort)
+      .length;
+  }
+  return allOf(ctx.census, type).length;
+}
+
+/** What the plan waits for beyond materials, tools and people. */
+function isTimeFor(ctx: AiContext, type: BuildingTypeId): boolean {
+  const {census, profile, world} = ctx;
+  switch (type) {
+    case B.fort:
+      return world.tick >= profile.fortFromTick;
+    case B.forester:
+      return allOf(census, B.woodcutter).length > 0;
+    case B.charcoalKiln:
+      return workingCutters(ctx) >= 2;
+    case B.tatara:
+      return allOf(census, B.ironSandPit).length > 0;
+    case B.smithy:
+      return allOf(census, B.tatara).length > 0;
+    case B.scribeHouse:
+      return builtOf(census, B.ricePaddy).length >= 3;
+    case B.stable:
+      // Straw comes only with a harvest.
+      return amount(ctx, Good.straw) >= 2;
+    case B.shrine:
+      return census.workers >= 10;
+    case B.sakeBrewery:
+      return amount(ctx, Good.rice) >= AI_BREWERY_RICE;
+    default:
+      return true;
+  }
+}
+
+/** The tool a building's worker takes up, or NO_GOOD. */
+function toolOf(type: BuildingTypeId): GoodId | typeof NO_GOOD {
+  const def = buildingDef(type);
+  return def.workers === 0 ? NO_GOOD : professionDef(def.worker).tool;
+}
+
+/** Whether the smithy will make a tool somebody waits for. A manned smithy
+ * is not enough: with no pig iron coming it makes nothing, and the shovel
+ * the iron-sand pit needs is one it cannot make for itself. */
+function isForging(ctx: AiContext): boolean {
+  const {census} = ctx;
+  return (
+    isManned(census, B.smithy) &&
+    ((isManned(census, B.ironSandPit) && isManned(census, B.tatara)) ||
+      amount(ctx, Good.pigIron) > 0)
+  );
+}
+
+/** Whether a worker's tool can be had: one to spare that no more important
+ * step waits with, or a smithy that will make it. */
+function toolFor(
+  ctx: AiContext,
+  type: BuildingTypeId,
+  kept: ReadonlyMap<GoodId, number>,
+): boolean {
+  const tool = toolOf(type);
+  if (tool === NO_GOOD || isForging(ctx)) return true;
+  return spareTools(ctx.census, tool) > (kept.get(tool) ?? 0);
+}
+
+function scoutFor(ctx: AiContext, type: BuildingTypeId): void {
+  ctx.memory.explore ??= unseenGroundFor(ctx, type);
+}
+
+/** The next building the plan can start, if any. */
+function construct(ctx: AiContext): SimCommand | null {
+  const {census, memory, profile, world} = ctx;
+  const player = world.players[ctx.owner]!;
+  const cutters = workingCutters(ctx);
+  /** Materials a more important step waits for: later ones leave them be... */
+  const held = new Set<GoodId>();
+  /** ...and the tools such steps will want: a forester must not take the
+   * shovel the iron-sand pit is waiting to be built for. */
+  const kept = new Map<GoodId, number>();
+  const wait = (type: BuildingTypeId, why: string): void => {
+    const tool = toolOf(type);
+    if (tool !== NO_GOOD) kept.set(tool, (kept.get(tool) ?? 0) + 1);
+    ctx.note(`${buildingDef(type).key}: ${why}`);
+  };
+  for (const {building: type, count, from} of profile.buildOrder) {
+    if (census.tier < from || countToward(ctx, type) >= count) continue;
+    const def = buildingDef(type);
+    if (!mayPlace(def, census.tier, player.warriorPolicy)) continue;
+    if (!isTimeFor(ctx, type)) continue;
+    const goods = Object.keys(def.cost).map(Number) as GoodId[];
+    // With no woodcutter at work there will be no more logs: that one
+    // comes before anything else under way.
+    const rescue = type === B.woodcutter && cutters === 0;
+    if (!rescue && !mayStartWorks(ctx)) continue;
+    if (def.workers > 0 && !rescue && spareHands(ctx) < 1) {
+      wait(type, 'no hands');
+      continue;
+    }
+    if (!toolFor(ctx, type, kept)) {
+      wait(type, 'no tool');
+      continue;
+    }
+    // With wood coming in, a site may start a load short.
+    const short = rescue || cutters >= 2 ? 1 : 0;
+    const missing = lacking(census, def.cost, short);
+    if (missing.length > 0) {
+      for (const good of missing) held.add(good);
+      wait(type, `short of ${missing.join(',')}`);
+      continue;
+    }
+    if (!rescue && goods.some(good => held.has(good))) continue;
+    const logs = goodCount(def.cost, Good.log);
+    if (
+      type !== B.woodcutter &&
+      cutters < 2 &&
+      toSpare(census, Good.log) - logs < AI_LOG_RESERVE
+    ) {
+      continue;
+    }
+    if ((memory.noGround.get(type) ?? 0) > world.tick) {
+      wait(type, 'no ground yet');
+      continue;
+    }
+    const site = findSite(ctx, type);
+    if (!site) {
+      memory.noGround.set(type, world.tick + AI_NO_GROUND_TICKS);
+      scoutFor(ctx, type);
+      wait(type, 'no ground');
+      continue;
+    }
+    memory.asked = {type, x: site.x, y: site.y};
+    return {kind: K.build, building: type, ...site};
+  }
+  return null;
+}
+
+/** A build that left no building behind was turned down: leave that spot. */
+function checkAsked(ctx: AiContext): void {
+  const {asked} = ctx.memory;
+  if (!asked) return;
+  ctx.memory.asked = null;
+  const there = ctx.census.buildings.some(
+    b => b.type === asked.type && b.x === asked.x && b.y === asked.y,
+  );
+  if (there) return;
+  const idx = tileIdx(asked.x, asked.y, ctx.world.map.size);
+  ctx.memory.badSpots.set(idx, ctx.world.tick + AI_BAD_SPOT_TICKS);
+}
+
+/** The plan's builders come first to whatever the next paddy or woodcutter
+ * needs: a paddy not planted in spring waits a year. */
+function hurry(ctx: AiContext): SimCommand[] {
+  const out: SimCommand[] = [];
+  for (const b of ctx.census.works) {
+    const first = b.type === B.ricePaddy || b.type === B.woodcutter;
+    if (!first || b.priority || b.state !== State.site) continue;
+    out.push({kind: K.setSitePriority, buildingId: b.id, priority: true});
+  }
+  return out;
+}
+
+export function runEconomy(ctx: AiContext): SimCommand[] {
+  // With nowhere to keep goods there is no town left to run: a site could
+  // not even be reached.
+  const stores = ctx.census.buildings.some(
+    b => b.state === State.built && isStore(b),
+  );
+  if (!stores) return [];
+  checkAsked(ctx);
+  const out = [
+    ...pullDown(ctx),
+    ...restAndWake(ctx),
+    ...smithyList(ctx),
+    ...hurry(ctx),
+    ...arm(ctx),
+  ];
+  // One new piece of work a think: the next sees what it took.
+  const works =
+    makeRoom(ctx) ?? raiseCastle(ctx) ?? construct(ctx) ?? irrigate(ctx);
+  if (works) out.push(works);
+  return out;
+}
