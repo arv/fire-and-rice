@@ -34,6 +34,7 @@ import {NO_ID, type BuildingTypeId as TypeId} from './ids/types.ts';
 import * as U from './ids/upgradeIdEnum.ts';
 import {parseMapData} from './mapFile.ts';
 import {deserializeWorld, serializeWorld} from './save.ts';
+import {seesSite} from './systems/sight.ts';
 import {run} from './testUtils.ts';
 import {tickWorld} from './tick.ts';
 import type {Building, World} from './world.ts';
@@ -183,6 +184,8 @@ function order(world: World, building: TypeId): boolean {
       const x = home.x + dx;
       const y = home.y + dy;
       if (placementProblem(view, 0, building, x, y)) continue;
+      // A person builds where it can see (systems/sight.ts).
+      if (!seesSite(world, 0, building, x, y, 0)) continue;
       const before = world.buildings.size;
       tickWorld(world, [
         {playerId: 0, cmd: {kind: K.build, building, x, y, facing: 0}},

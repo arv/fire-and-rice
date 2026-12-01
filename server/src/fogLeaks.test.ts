@@ -43,7 +43,7 @@ import {recomputeVision, sendInit} from './sync.ts';
 
 /** Kinds known to leak, and so expected to fail until fixed (each fix
  * removes its entry). */
-const KNOWN_LEAKS = new Set<string>(['build']);
+const KNOWN_LEAKS = new Set<string>();
 
 /** An id no unit or building has. */
 const NOTHING = 999_999;

@@ -1,3 +1,4 @@
+import {buildingDef} from '../defs/buildings.ts';
 /**
  * Whether a seat sees something right now: the question every order that
  * names an enemy must ask, or a changed client could name what the fog hides
@@ -6,11 +7,13 @@
  */
 import {unitDef} from '../defs/units.ts';
 import {
+  doorTile,
+  type Facing,
   footprintCentre,
   footprintOf,
   forEachFootprintTile,
 } from '../footprint.ts';
-import type {Owner} from '../ids/types.ts';
+import type {BuildingTypeId, Owner} from '../ids/types.ts';
 import {buildingSight} from '../visibility.ts';
 import {isDead, type Building, type World} from '../world.ts';
 
@@ -47,4 +50,29 @@ export function seesBuilding(world: World, owner: Owner, b: Building): boolean {
     seen ||= seesTile(world, owner, x, y);
   });
   return seen;
+}
+
+/**
+ * Whether the seat sees every tile a new building would stand on, and the
+ * tile of its door. Whether a site is allowed reads the ground as it is now
+ * (what stands there, what was felled, what was levelled), so an order to
+ * build out of sight would be answered with that: refused over a rival's
+ * hidden building, accepted over nothing. Siting is therefore only for
+ * ground the seat is looking at.
+ */
+export function seesSite(
+  world: World,
+  owner: Owner,
+  type: BuildingTypeId,
+  x: number,
+  y: number,
+  facing: Facing,
+): boolean {
+  const f = {x, y, side: buildingDef(type).size};
+  let seen = true;
+  forEachFootprintTile(f, (tx, ty) => {
+    seen &&= seesTile(world, owner, tx, ty);
+  });
+  const door = doorTile(f, facing);
+  return seen && seesTile(world, owner, door.x, door.y);
 }
