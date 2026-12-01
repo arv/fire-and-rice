@@ -237,6 +237,9 @@ describe('what a unit wears and plays', () => {
     speed: 0,
     action: Action.idle,
     ability: false,
+    cooling: false,
+    attacking: false,
+    health: 255,
     good: NO_GOOD,
     count: 0,
     ...more,
@@ -275,6 +278,16 @@ describe('what a unit wears and plays', () => {
     expect(clipFor(unit({...spear, action: Action.fight}))).toBe('fight');
     expect(clipFor(unit({...spear, ability: true}))).toBe('brace');
     expect(clipFor(unit({...spear, ability: true, moving: true}))).toBe('walk');
+    expect(clipFor(unit({...spear, attacking: true, moving: true}))).toBe(
+      'charge',
+    );
+    const horse = {kind: U.samurai, moving: true};
+    expect(clipFor(unit({...horse, ability: true}))).toBe('charge');
+    const gun = {kind: U.musketeer, cooling: true};
+    expect(clipFor(unit(gun))).toBe('reload');
+    expect(clipFor(unit({...gun, moving: true}))).toBe('walk');
+    expect(clipFor(unit({...gun, action: Action.fight}))).toBe('fight');
+    expect(clipFor(unit({kind: U.samurai, cooling: true}))).toBe('idle');
   });
 
   it('gives each trade a way of working', () => {
@@ -282,7 +295,9 @@ describe('what a unit wears and plays', () => {
     expect(workStyle('quarryWorker')).toBe('pick');
     expect(workStyle('digger')).toBe('dig');
     expect(workStyle('farmer')).toBe('reap');
-    expect(workStyle('priest')).toBe('gesture');
+    expect(workStyle('priest')).toBe('purify');
+    expect(workStyle('merchant')).toBe('trade');
+    expect(workStyle('forester')).toBe('plant');
   });
 
   it('holds a clip that plays once on its last frame', () => {
@@ -331,7 +346,7 @@ describe('a tool for both hands', () => {
   it('is not found in a hand that holds something else', () => {
     const root = arm();
     const piece = new THREE.Group();
-    piece.name = 'SM_Prop_Tool_Hammer_02';
+    piece.name = 'SM_Prop_Tool_Tongs_01';
     root.getObjectByName('hand_r')!.add(piece);
     expect(heldTool(root)).toBeUndefined();
   });

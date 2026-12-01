@@ -5,9 +5,15 @@
  *
  *   keys=carrier,farmer   which designs (all if left out; also packHorse,
  *                         boat)
- *   clip=walk             walk, haul, idle, work, fight, brace or death;
+ *   clip=walk             walk, haul, idle, work, fight, brace, charge,
+ *                         reload or death;
  *                         each is given its own column if left out
  *   t=0.4                 hold this many seconds in (it plays if left out)
+ *   frames=6              a pose sheet: a row for each design, with this many
+ *                         moments spread over one cycle of `clip` (a death's
+ *                         or a reload's runs once, to its end), seen flat on;
+ *                         gap and tall are the cell's size in tiles, and
+ *                         pitch the angle looked down at
  *   turn=30               degrees round from facing the camera
  *   pitch=25&distance=4   the camera (the game's pitch is 55)
  *   good=log&count=2      what they carry
@@ -88,12 +94,17 @@ const people: Cast[] = [
 /** The clips a design has, for its columns. */
 function clipsOf(key: string): string[] {
   if (key === 'boat') return ['idle'];
-  if (key === 'samurai') return ['idle', 'walk', 'fight', 'death'];
-  if (key === 'ashigaru') return ['idle', 'walk', 'fight', 'brace', 'death'];
-  if (key === 'musketeer') return ['idle', 'walk', 'fight', 'death'];
+  if (key === 'samurai') return ['idle', 'walk', 'charge', 'fight', 'death'];
+  if (key === 'ashigaru') {
+    return ['idle', 'walk', 'charge', 'fight', 'brace', 'death'];
+  }
+  if (key === 'musketeer') return ['idle', 'walk', 'reload', 'fight', 'death'];
   if (key === 'packHorse') return ['idle', 'walk', 'death'];
   return ['idle', 'walk', 'haul', 'work', 'death'];
 }
+
+/** Clips that are not loops: a sheet of one shows its end as well. */
+const ONCE = new Set(['death', 'reload']);
 
 const asked = query.get('keys')?.split(',');
 const chosen = asked
@@ -106,22 +117,45 @@ const good =
 const count = Number(query.get('count') ?? 1);
 const turn = THREE.MathUtils.degToRad(Number(query.get('turn') ?? 20));
 
+/** Moments of one clip to a row, for a pose sheet; 0 for none. */
+const frames = one ? Number(query.get('frames') ?? 0) : 0;
+
 /** A column for each design with one clip asked; else a row for each design
- * and a column for each clip. */
-const spots = one
-  ? chosen.map((c, i) => ({
-      ...c,
-      clip: one,
-      column: i % Math.ceil(Math.sqrt(chosen.length * 2)),
-      row: Math.floor(i / Math.ceil(Math.sqrt(chosen.length * 2))),
-    }))
-  : chosen.flatMap((c, row) =>
-      clipsOf(c.key).map((clip, column) => ({...c, clip, row, column})),
-    );
+ * and a column for each clip. With `frames`, a column for each moment. */
+const spots: (Cast & {
+  clip: string;
+  row: number;
+  column: number;
+  /** This share of the way through its clip, in a pose sheet. */
+  at?: number;
+})[] = frames
+  ? chosen.flatMap((c, row) =>
+      Array.from({length: frames}, (_, column) => ({
+        ...c,
+        clip: one!,
+        row,
+        column,
+        at: ONCE.has(one!) ? column / (frames - 1) : column / frames,
+      })),
+    )
+  : one
+    ? chosen.map((c, i) => ({
+        ...c,
+        clip: one,
+        column: i % Math.ceil(Math.sqrt(chosen.length * 2)),
+        row: Math.floor(i / Math.ceil(Math.sqrt(chosen.length * 2))),
+      }))
+    : chosen.flatMap((c, row) =>
+        clipsOf(c.key).map((clip, column) => ({...c, clip, row, column})),
+      );
 const columns = Math.max(...spots.map(s => s.column)) + 1;
 const rows = Math.max(...spots.map(s => s.row)) + 1;
 const GAP_X = Number(query.get('gap') ?? 0.7);
 const GAP_Z = GAP_X * 1.15;
+
+/** How high a pose sheet's rows stand over one another. */
+const TALL = Number(query.get('tall') ?? 0.62);
+const sheetFloor = (row: number): number => ((rows - 1) / 2 - row) * TALL;
 
 const labels =
   query.get('labels') === '0'
@@ -129,17 +163,36 @@ const labels =
     : spots.map(s => {
         const element = document.createElement('div');
         element.className = 'label';
-        element.textContent = `${s.key} · ${s.clip}`;
+        element.textContent =
+          frames && s.column > 0 ? '' : `${s.key} · ${s.clip}`;
         document.body.append(element);
         return element;
       });
 
-const pitch = THREE.MathUtils.degToRad(Number(query.get('pitch') ?? 25));
+const pitch = THREE.MathUtils.degToRad(
+  Number(query.get('pitch') ?? (frames ? 12 : 25)),
+);
 const distance = Number(
   query.get('distance') ?? Math.max(columns * 0.9, rows * 1.2, 2.2),
 );
-const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 200);
-const target = new THREE.Vector3(0, 0.2, 0);
+// A pose sheet is seen without perspective, so every cell looks the same.
+const camera = frames
+  ? new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200)
+  : new THREE.PerspectiveCamera(35, 1, 0.1, 200);
+const target = new THREE.Vector3(0, frames ? 0.22 : 0.2, 0);
+if (frames) {
+  // Each row stands on a strip of ground of its own.
+  ground.visible = false;
+  for (let row = 0; row < rows; row++) {
+    const strip = new THREE.Mesh(
+      new THREE.PlaneGeometry(columns * GAP_X, 0.36).rotateX(-Math.PI / 2),
+      ground.material,
+    );
+    strip.position.y = sheetFloor(row);
+    strip.receiveShadow = true;
+    scene.add(strip);
+  }
+}
 camera.position.set(
   target.x,
   target.y + Math.sin(pitch) * distance,
@@ -148,7 +201,16 @@ camera.position.set(
 camera.lookAt(target);
 const resize = (): void => {
   renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
-  camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+  const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+  if (camera instanceof THREE.PerspectiveCamera) camera.aspect = aspect;
+  else {
+    // The whole sheet in view, whichever way the window is the narrower.
+    const half = Math.max(rows * TALL, (columns * GAP_X) / aspect) / 2;
+    camera.top = half;
+    camera.bottom = -half;
+    camera.right = half * aspect;
+    camera.left = -half * aspect;
+  }
   camera.updateProjectionMatrix();
 };
 window.addEventListener('resize', resize);
@@ -164,7 +226,8 @@ scene.add(layer.group, goods.group);
 const tint = new THREE.Color(
   SEAT_COLOURS[Number(query.get('seat') ?? 0)] ?? SEAT_COLOURS[0],
 );
-const moving = (clip: string): boolean => clip === 'walk' || clip === 'haul';
+const moving = (clip: string): boolean =>
+  clip === 'walk' || clip === 'haul' || clip === 'charge';
 
 function seen(spot: (typeof spots)[number], i: number): UnitSeen {
   const {clip, kind} = spot;
@@ -185,15 +248,19 @@ function seen(spot: (typeof spots)[number], i: number): UnitSeen {
     profession: spot.profession,
     tint,
     x: (spot.column - (columns - 1) / 2) * GAP_X,
-    floor: 0,
-    z: (spot.row - (rows - 1) / 2) * GAP_Z,
+    floor: frames ? sheetFloor(spot.row) : 0,
+    z: frames ? 0 : (spot.row - (rows - 1) / 2) * GAP_Z,
     heading: turn,
     moving: moving(clip),
     speed: moving(clip) ? (horse ? 1.5 : 1.5) : 0,
     action,
-    ability: clip === 'brace',
+    ability: clip === 'brace' || (clip === 'charge' && kind === U.samurai),
+    cooling: clip === 'reload',
+    attacking: clip === 'charge',
+    health: 255,
     good: clip === 'haul' && good === NO_GOOD ? GOOD_DEFS[0]!.id : good,
     count,
+    ...(spot.at !== undefined && {moment: spot.at}),
   };
 }
 
@@ -207,7 +274,7 @@ function draw(dt: number): void {
   const at = new THREE.Vector3();
   for (const [i, element] of labels.entries()) {
     const s = seen(spots[i]!, i);
-    at.set(s.x, 0, s.z + 0.2).project(camera);
+    at.set(s.x, s.floor, s.z + (frames ? 0.12 : 0.2)).project(camera);
     element.style.left = `${((at.x + 1) / 2) * window.innerWidth}px`;
     element.style.top = `${((1 - at.y) / 2) * window.innerHeight}px`;
   }
