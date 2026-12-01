@@ -49,7 +49,8 @@ import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph} from './icons';
 import {PeopleSections} from './PeoplePanel';
 import {useMe, useStanding} from './standing';
-import {myPlayerId, selectedBuilding, simTick} from './store';
+import {myPlayerId, players, selectedBuilding, simTick} from './store';
+import {otherOwnerWords} from './vassalView';
 
 function Bar(props: {label: string; value: number}): JSX.Element {
   const percent = (): number => Math.round(props.value * 100);
@@ -218,7 +219,10 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
         when={own()}
         fallback={
           <>
-            <div class="faint">A rival’s. Only what is outside shows.</div>
+            <div class="faint">
+              {otherOwnerWords(players(), b().owner, myPlayerId())} Only what is
+              outside shows.
+            </div>
             <Show when={isAttackable(b()) && !isSite()}>
               <Health building={b()} />
             </Show>
