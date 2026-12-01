@@ -13,6 +13,7 @@
  *   debug=1                a made-up debug overlay
  *   bare=1                 no panel, for screenshots
  *   slope=0.4              tilt the ground under every mine and quarry, this much a tile
+ *   nopaths=1              strip the paving, so walkers cross grass and leave prints
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
  */
@@ -42,6 +43,7 @@ if (slope > 0) {
     }
   }
 }
+if (params.has('nopaths')) town.map.pathLevel.fill(0);
 if (params.has('bare')) document.body.classList.add('bare');
 
 const buffer = new ArrayBuffer(SAB_BYTES);

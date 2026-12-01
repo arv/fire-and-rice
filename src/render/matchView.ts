@@ -350,6 +350,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
         msg !== undefined && seesEverything(msg, viewer) && fog.lift();
       const tiles = changes.allTiles ? null : changes.tiles;
       ground.refresh(tiles);
+      people.prints.refresh(tiles);
       // A new map, or the editor's brush: lay the reach on it again.
       if (tiles === null) {
         reachPaint.relay();
