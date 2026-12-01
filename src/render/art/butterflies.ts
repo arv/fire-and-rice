@@ -5,9 +5,8 @@
  * always has them in the same places, and the sim never hears of them. One
  * painted quad, one instanced draw, a few dozen matrix writes a frame.
  *
- * They are drawn bigger than life (a real one is a hand's breadth at most
- * and would not show at the game's distance) and fly low, over the flowers,
- * not up in the air.
+ * They are true size, 8 cm across, and fly half a metre up, over the
+ * flowers: seen close in, a speck of colour at the default camera.
  */
 import * as THREE from 'three';
 import type {MapSnapshot} from '../../protocol/messages.ts';
@@ -23,11 +22,11 @@ import {patchNoise} from './landscapePlan.ts';
 const MOST = 24;
 /** One for this many tiles of meadow. */
 const TILES_EACH = 90;
-/** Wingspan and length in tiles. */
-const SPAN = 0.18;
-const LENGTH = 0.14;
-/** Height over the ground, in tiles: about a metre. */
-const FLIGHT = 0.26;
+/** Wingspan and length in tiles: a real one's 8 cm and 6 cm (a tile is 4 m). */
+const SPAN = 0.02;
+const LENGTH = 0.016;
+/** Height over the ground, in tiles: about half a metre, over the flowers. */
+const FLIGHT = 0.12;
 
 /** Where one is at time `t` (seconds) and which way it faces: two loops that
  * never quite line up, the heading from their derivatives. */
@@ -190,7 +189,7 @@ export class Butterflies {
       }
       this.#at.set(
         x,
-        heightAt(this.#map, x, z) + FLIGHT + Math.sin(t * 1.9) * 0.05,
+        heightAt(this.#map, x, z) + FLIGHT + Math.sin(t * 1.9) * 0.03,
         z,
       );
       this.#turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
