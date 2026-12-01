@@ -395,6 +395,9 @@ const ROAD: MissionDef = {
   tagline: 'Build a castle and a name worth hearing in the capital.',
   briefing:
     'The shogun commands nothing beyond his own gates. Whoever speaks for the realm next will be heard for the strength of a castle and the polish of a tea room, as much as for the number of spears.\n' +
+    'Your fort lets you settle two policies, one for trade and one for the army, from the Policies button on the top bar. Each is chosen once and never undone, so there is no need to hurry.\n' +
+    'For trade, guilds stop your sales from lowering prices and pay more for sake, swords and tea. Free markets pay more for everything, but each sale still lowers the price, and shrines and temples help you less.\n' +
+    'For the army, warrior-farmers take no rice for ashigaru and musketeers, and garrisons raise the crops nearby, but half of each building’s ashigaru go home for the harvest and samurai are few. A warrior class costs rice, stays all year, may raise any number of samurai and can build castle towns.\n' +
     'Your domain stands and your rival’s is still to be built. Raise a castle to open the third tier, settle how your province is to be run, and earn prestige: a castle earns it by the minute, a tea ceremony all at once. Your rival will not be idle.',
   seed: 5,
   players: [
@@ -448,7 +451,7 @@ const ROAD: MissionDef = {
     {
       label: 'Choose both policies',
       advice:
-        'The Policies button on the top bar. Neither choice can be undone.',
+        'The Policies button on the top bar shows what each choice does. Neither can be undone.',
       goal: {kind: 'policies'},
     },
     {
