@@ -19,6 +19,7 @@ export const IMPORT_TICKS = seconds(30);
 export const SALTPETRE_PER_POWDER_MILL = 4;
 /** The coin a harbour asks carriers to have by, at most (guess). */
 export const HARBOUR_COIN_ON_HAND = 6;
-/** Castle town: coin per minute, and the bonus on sales in its radius. */
+/** Castle town: coin per minute, and the bonus on the sales of its owner's
+ * markets within its radius (sim/policies.ts). */
 export const CASTLE_TOWN_COIN_PER_MINUTE = 2;
 export const CASTLE_TOWN_SALE_BONUS = 0.25;

@@ -42,7 +42,7 @@ import {
   type World,
 } from '../world.ts';
 import {distance, isAttackable, isBraced, isCharging} from './combatRules.ts';
-import {hurtBuilding, hurtUnit, veterancy} from './damage.ts';
+import {hurtBuilding, hurtUnit, attackFactor} from './damage.ts';
 import {takeInHand} from './garrisons.ts';
 import {isWalking, stopWalking, walkTo} from './movement.ts';
 import {forgetIntent, orderState, type OrderState} from './ordersState.ts';
@@ -264,7 +264,7 @@ export function pursueVolley(
   forgetIntent(state);
   stopWalking(unit);
   if (!loaded(unit)) return false;
-  const damage = VOLLEY_DAMAGE * veterancy(unit);
+  const damage = VOLLEY_DAMAGE * attackFactor(world, unit);
   const targets = enemiesNear(world, unit.owner, x, y, VOLLEY_SCATTER);
   if (targets.length > 0) {
     const target = targets[rng.int(targets.length)]!;

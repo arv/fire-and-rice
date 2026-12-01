@@ -24,11 +24,15 @@ import * as State from '../ids/buildingStateEnum.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as Crop from '../ids/cropStageEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
+import * as PolicyId from '../ids/policyIdEnum.ts';
 import * as Season from '../ids/seasonIdEnum.ts';
-import type {CropStage, SeasonId} from '../ids/types.ts';
+import type {CropStage, Owner, SeasonId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
+import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../ids/upgradeIdEnum.ts';
+import {farmerBonus, type Post} from '../policies.ts';
 import type {Building, Unit, World} from '../world.ts';
+import {garrisonOf, isMilitary} from './garrisons.ts';
 import {produce} from './logisticsLedger.ts';
 import {reapedRice} from './submission.ts';
 
@@ -60,13 +64,32 @@ function irrigated(b: Building): boolean {
   return b.upgrades.some(u => u === Upgrade.irrigationWeir);
 }
 
-/** What a field sown now will give: the scribe's survey and an irrigation
- * weir each add to it, and their bonuses multiply. Fertilising adds nothing
- * until something brings it its ash. */
-function loadsSown(b: Building): number {
+/** The seat's garrisons, as the warrior-farmers' paddy bonus counts them. */
+function posts(world: World, owner: Owner): Post[] {
+  const out: Post[] = [];
+  for (const b of world.buildings.values()) {
+    if (b.owner !== owner || !isMilitary(b)) continue;
+    const ashigaru = garrisonOf(world, b).filter(
+      u => u.kind === UnitTypeId.ashigaru,
+    ).length;
+    if (ashigaru === 0) continue;
+    out.push({type: b.type, owner, x: b.x, y: b.y, ashigaru});
+  }
+  return out;
+}
+
+/** What a field sown now will give: the scribe's survey, an irrigation weir
+ * and warrior-farmers garrisoned nearby each add to it, and their bonuses
+ * multiply. Fertilising adds nothing until something brings it its ash. */
+function loadsSown(world: World, b: Building): number {
   const survey = b.surveyed ? SURVEY_YIELD : 1;
   const weir = irrigated(b) ? IRRIGATION_YIELD : 1;
-  return Math.round(PADDY_LOADS * survey * weir);
+  const {warriorPolicy} = world.players[b.owner]!;
+  const farmers =
+    warriorPolicy === PolicyId.warriorFarmers
+      ? 1 + farmerBonus(b, posts(world, b.owner), warriorPolicy)
+      : 1;
+  return Math.round(PADDY_LOADS * survey * weir * farmers);
 }
 
 /** A typhoon arrives over (x, y). What stands under it loses a share, less
@@ -109,7 +132,7 @@ export function farm(world: World, b: Building, farmer: Unit): boolean {
   b.progress++;
   if (b.progress < b.cycleTicks) return true;
   if (planting) {
-    sow(b, Crop.growing, loadsSown(b));
+    sow(b, Crop.growing, loadsSown(world, b));
     return true;
   }
   for (const [good, n] of goodEntries(PADDY_LOAD)) {

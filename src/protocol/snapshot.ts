@@ -10,7 +10,10 @@ import * as Crop from '../sim/ids/cropStageEnum.ts';
 import type {BuildingTypeId, EntityId, Owner} from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {MIRRORED_GRIDS} from '../sim/map.ts';
+import {awayByBuilding} from '../sim/systems/harvestLeave.ts';
 import {populationCapOf, populationOf} from '../sim/systems/population.ts';
+import {samuraiOf} from '../sim/systems/soldiers.ts';
+import {stipendOwed} from '../sim/systems/stipendArrears.ts';
 import {isDead, type Building, type Unit, type World} from '../sim/world.ts';
 import type {
   BuildingSnap,
@@ -96,6 +99,7 @@ function fraction(done: number, of: number): number {
 export function snapBuilding(
   b: Building,
   troops: TroopSnap[] = [],
+  away = 0,
 ): BuildingSnap {
   return {
     id: b.id,
@@ -132,6 +136,7 @@ export function snapBuilding(
     troops,
     training: [...b.training],
     keepGarrisons: b.keepGarrisons,
+    away,
     crop: b.crop,
     cropLoads: b.cropLoads,
     spoilTick: b.spoilTick,
@@ -180,6 +185,7 @@ export function previewBuilding(
     troops: [],
     training: [],
     keepGarrisons: false,
+    away: 0,
     crop: Crop.fallow,
     cropLoads: 0,
     spoilTick: -1,
@@ -188,9 +194,12 @@ export function previewBuilding(
 
 export function snapBuildings(world: World): BuildingSnap[] {
   const inside = garrisons(world);
+  const away = awayByBuilding(world);
   const out: BuildingSnap[] = [];
   for (const b of world.buildings.values()) {
-    if (!b.dead) out.push(snapBuilding(b, inside.get(b.id)));
+    if (!b.dead) {
+      out.push(snapBuilding(b, inside.get(b.id), away.get(b.id)));
+    }
   }
   return out;
 }
@@ -222,6 +231,8 @@ export function snapPlayers(world: World): PlayerSnap[] {
       population: populationOf(world, p.id),
       populationCap: populationCapOf(world, p.id),
       smithy: p.smithy.map(t => ({...t})),
+      samurai: samuraiOf(world, p.id),
+      stipendOwed: stipendOwed(world, p.id),
       lord: p.lord,
       offers: [...p.offers],
     };

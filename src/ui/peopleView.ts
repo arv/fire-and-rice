@@ -1,18 +1,21 @@
+import type {BuildingSnap, PlayerSnap, TroopSnap} from '../protocol/messages';
+import {buildingDef} from '../sim/defs/buildings';
+import {RECRUIT_RICE, type SmithyTarget} from '../sim/defs/economy';
+import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
 /**
  * What the panel says about people, worked out from snapshots and defs
  * (PeoplePanel.tsx draws it): new settlers, soldiers on order, who is in a
  * garrison, and what the smithies keep.
  */
-import type {BuildingSnap, PlayerSnap, TroopSnap} from '../protocol/messages';
-import {buildingDef} from '../sim/defs/buildings';
-import {RECRUIT_RICE, type SmithyTarget} from '../sim/defs/economy';
-import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
+import {FARMER_SAMURAI_CAP} from '../sim/defs/policies';
 import {unitDef, UNIT_DEFS} from '../sim/defs/units';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
+import * as PolicyId from '../sim/ids/policyIdEnum.ts';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
 import type {TierId, UnitTypeId} from '../sim/ids/types';
+import * as UnitType from '../sim/ids/unitTypeIdEnum.ts';
 
 /** The soldiers the headquarters and castles arm. */
 export const SOLDIER_TYPES: readonly UnitTypeId[] = UNIT_DEFS.filter(
@@ -28,6 +31,18 @@ export function isRecruiting(b: BuildingSnap): boolean {
  * what has been brought to a castle. */
 export function armoury(b: BuildingSnap): GoodAmounts {
   return buildingDef(b.type).store === 'all' ? b.stock : b.inputs;
+}
+
+/** Whether warrior-farmers' cap refuses another order for this soldier. */
+export function atSamuraiCap(
+  unit: UnitTypeId,
+  me: PlayerSnap | undefined,
+): boolean {
+  return (
+    unit === UnitType.samurai &&
+    me?.warriorPolicy === PolicyId.warriorFarmers &&
+    me.samurai >= FARMER_SAMURAI_CAP
+  );
 }
 
 /** Why the next settler is or is not on the way. */

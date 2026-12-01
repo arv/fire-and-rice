@@ -221,12 +221,6 @@
   }
 }
 
-.hud .policy {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
 .hud .controls {
   display: flex;
   align-items: center;
@@ -812,4 +806,11 @@
     transform: scale(0.25);
     opacity: 0;
   }
+}
+
+.hud .army .unpaid {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--warn);
 }

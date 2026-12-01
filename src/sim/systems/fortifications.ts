@@ -51,7 +51,7 @@ import {
 } from '../world.ts';
 import {fireShot} from './abilities.ts';
 import {distance, isAttackable, wallDistance} from './combatRules.ts';
-import {hurtUnit, veterancy} from './damage.ts';
+import {hurtUnit, attackFactor} from './damage.ts';
 import {
   enterGarrison,
   garrisonOf,
@@ -62,6 +62,7 @@ import {consume} from './logisticsLedger.ts';
 import {isWalking, stopWalking, walkTo} from './movement.ts';
 import {peekOrders} from './ordersState.ts';
 import {mayAssault, mayStrike} from './peace.ts';
+import {isUnpaid} from './stipendArrears.ts';
 import {defineSlice, getSlice} from './system.ts';
 
 /** Ticks each castle's last rice still feeds it. */
@@ -204,7 +205,7 @@ function fireFromWalls(world: World, rng: Rng): void {
     }
     if (!nearest) continue;
     if (fireShot(world, rng, unit, nearest)) {
-      hurtUnit(world, nearest, VOLLEY_DAMAGE * veterancy(unit));
+      hurtUnit(world, nearest, VOLLEY_DAMAGE * attackFactor(world, unit));
     }
   }
 }
@@ -233,8 +234,12 @@ function tickCastle(world: World, castle: Building, held: Unit[]): void {
   let fed = rations.get(castle.id) ?? 0;
   fed = Math.max(0, fed - TICKS_PER_SECOND);
   const pressed = besieged(world, castle);
+  // An unpaid garrison does not heal, so it is no reason to eat.
+  const mends = !isUnpaid(world, castle.owner);
   const wanting =
-    pressed || castle.hp < castle.maxHp || held.some(u => u.hp < u.maxHp);
+    pressed ||
+    castle.hp < castle.maxHp ||
+    (mends && held.some(u => u.hp < u.maxHp));
   if (fed === 0 && wanting) {
     const pile =
       goodCount(castle.inputs, Good.rice) > 0 ? castle.inputs : castle.stock;
@@ -248,7 +253,7 @@ function tickCastle(world: World, castle: Building, held: Unit[]): void {
   else rations.delete(castle.id);
   if (fed > 0) {
     castle.hp = Math.min(castle.maxHp, castle.hp + SIEGE_REPAIR_PER_SECOND);
-    held.forEach(heal);
+    if (mends) held.forEach(heal);
   } else if (pressed) {
     castle.hp = Math.max(0, castle.hp - SIEGE_WEAR_PER_SECOND);
     if (castle.hp === 0) destroyBuilding(world, castle);
@@ -263,7 +268,7 @@ function tickSecond(world: World): void {
     if (b.dead || b.state !== State.built) continue;
     const held = inside.get(b.id) ?? [];
     if (b.type === BuildingTypeId.castle) tickCastle(world, b, held);
-    else held.forEach(heal);
+    else if (!isUnpaid(world, b.owner)) held.forEach(heal);
   }
 }
 

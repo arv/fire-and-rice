@@ -93,6 +93,9 @@ export interface BuildingSnap {
   /** Soldiers ordered here and not yet armed. */
   training: UnitTypeId[];
   keepGarrisons: boolean;
+  /** Warrior-farmer ashigaru who left this building for the autumn harvest
+   * and come back in winter. */
+  away: number;
   /** A paddy's field, and the loads of rice in it. */
   crop: CropStage;
   cropLoads: number;
@@ -124,6 +127,11 @@ export interface PlayerSnap {
   populationCap: number;
   /** What the smithies keep in store ([] for a rival). */
   smithy: SmithyTarget[];
+  /** Samurai living and ordered, which warrior-farmers have a cap on (0 for
+   * a rival). */
+  samurai: number;
+  /** Whole rice the soldiers' stipends are behind (0 for a rival). */
+  stipendOwed: number;
   /** The seat this one is a vassal of, or -1. Public. */
   lord: Owner;
   /** The computer seats offering this one their submission ([] for a

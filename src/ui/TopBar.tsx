@@ -13,18 +13,19 @@ import {
 import {TICKS_PER_SECOND} from '../sim/defs/time';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
-import {POLICY_NAMES, TIER_NAMES} from './buildLock';
+import {TIER_NAMES} from './buildLock';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph, type GlyphName} from './icons';
+import {PolicyButton, PolicySheet} from './Policies';
 import {useMe} from './standing';
 import {frameReading, simTick, speed, weather} from './store';
 import {Vassals} from './Submission';
 import {Info, TipButton} from './Tooltip';
 import {
-  NO_POLICIES,
   PEOPLE_WORDS,
   PRESTIGE_WORDS,
   RAIN_WORDS,
+  riceWords,
   seasonWords,
   TIER_WORDS,
   TYPHOON_WORDS,
@@ -89,9 +90,6 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
     const p = me();
     return !!p && p.population >= p.populationCap;
   };
-  const policies = createMemo(() =>
-    [me()?.economyPolicy, me()?.warriorPolicy].filter(p => !!p),
-  );
   return (
     <header class="topbar panel">
       <div class="season">
@@ -131,9 +129,12 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
       <div class="stats">
         <Stat
           label="Rice"
-          about="The rice in your stores. Each new settler costs rice."
+          about={riceWords(me()?.stipendOwed ?? 0)}
           value={me()?.stock[GoodId.rice] ?? 0}
-          warn={(me()?.stock[GoodId.rice] ?? 0) === 0}
+          warn={
+            (me()?.stock[GoodId.rice] ?? 0) === 0 ||
+            (me()?.stipendOwed ?? 0) > 0
+          }
         >
           <GoodIcon good={GoodId.rice} />
         </Stat>
@@ -169,25 +170,9 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
         >
           <Glyph name="tier" />
         </Stat>
-        <Show
-          when={policies().length > 0}
-          fallback={
-            <Info class="policy faint" tip={NO_POLICIES}>
-              <Glyph name="policy" />
-              No policies yet
-            </Info>
-          }
-        >
-          <For each={policies()}>
-            {policy => (
-              <Info class="policy" tip="A policy you chose, for good.">
-                <Glyph name="policy" />
-                {POLICY_NAMES[policy]}
-              </Info>
-            )}
-          </For>
-        </Show>
+        <PolicyButton />
       </div>
+      <PolicySheet hooks={props.hooks} />
 
       <Vassals />
 

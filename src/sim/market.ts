@@ -13,14 +13,16 @@ export const SELLABLE_GOODS: readonly GoodId[] = GOOD_IDS.filter(
   id => goodDef(id).marketValue > 0,
 );
 
-/** The coin one sale of a good fetches a seat now. */
+/** The coin one sale of a good fetches a seat now, at a market whose sales
+ * a castle town raises by `townBonus` (policies.ts). */
 export function salePrice(
   good: GoodId,
   priceCut: Readonly<GoodAmounts>,
   economyPolicy: Policy | 0,
+  townBonus = 0,
 ): number {
   const {marketValue, crafted} = goodDef(good);
-  let price = marketValue * (1 - goodCount(priceCut, good));
+  let price = marketValue * (1 - goodCount(priceCut, good)) * (1 + townBonus);
   if (economyPolicy === PolicyId.freeMarkets) {
     price *= 1 + FREE_MARKET_PRICE_BONUS;
   }

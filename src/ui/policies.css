@@ -1,0 +1,147 @@
+/* The policy button in the top bar and its sheet (Policies.tsx). */
+.hud button.policy.waiting {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+
+/* A popover: the browser centres it and lays it over everything. Never set
+ * `display` on it outside :popover-open, which would show it while closed. */
+.hud .policy-sheet {
+  box-sizing: border-box;
+  width: min(720px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  margin: auto;
+  padding: 14px 16px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  background: rgb(22 19 17 / 0.97);
+
+  &::backdrop {
+    background: rgb(0 0 0 / 0.4);
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap);
+  }
+
+  h2,
+  h3,
+  h4,
+  p {
+    margin: 0;
+  }
+
+  h2 {
+    font-size: 18px;
+  }
+
+  h3 {
+    margin-block: 12px 6px;
+    font-size: 14px;
+  }
+
+  h4 {
+    font-size: 14px;
+
+    .faint {
+      font-weight: 400;
+      font-style: italic;
+    }
+  }
+
+  .warning {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    color: var(--warn);
+  }
+
+  .options {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: var(--gap);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .option {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+
+    &.chosen {
+      border: 2px solid var(--accent);
+    }
+
+    &.passed {
+      opacity: 0.5;
+    }
+  }
+
+  .effects {
+    flex: 1;
+    margin: 0;
+    padding-left: 16px;
+  }
+
+  .pick {
+    justify-content: center;
+  }
+
+  .verdict {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--good);
+  }
+
+  .confirm {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--warn);
+  }
+
+  .answers {
+    display: flex;
+    gap: var(--gap);
+    color: var(--ink);
+  }
+
+  button.yes {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff8ea;
+  }
+
+  > .faint {
+    margin-top: 10px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  th,
+  td {
+    padding: 3px 10px 3px 0;
+    border-bottom: 1px solid var(--line);
+    text-align: left;
+    font-weight: 400;
+  }
+
+  thead th {
+    color: var(--faint);
+  }
+}

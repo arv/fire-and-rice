@@ -30,7 +30,22 @@ import {
 } from '../sim/defs/economy';
 import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
 import {PACK_HORSES_PER_STABLE} from '../sim/defs/logistics';
-import {SALE_TICKS, SALTPETRE_PRICE} from '../sim/defs/market';
+import {
+  CASTLE_TOWN_COIN_PER_MINUTE,
+  CASTLE_TOWN_SALE_BONUS,
+  SALE_TICKS,
+  SALTPETRE_PRICE,
+} from '../sim/defs/market';
+import {
+  FARMER_PADDY_BONUS,
+  FARMER_PADDY_BONUS_CAP,
+  FARMER_PADDY_REACH,
+  FARMER_SAMURAI_CAP,
+  FREE_MARKET_AURA_FACTOR,
+  FREE_MARKET_PRICE_BONUS,
+  GUILD_CRAFTED_BONUS,
+  UNPAID_DAMAGE_PENALTY,
+} from '../sim/defs/policies';
 import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
 import {professionDef} from '../sim/defs/professions';
 import {
@@ -56,6 +71,7 @@ import type {
   BuildingTypeId,
   BuildMenuTab,
   NodeId,
+  PolicyId,
   SeasonId,
   TerrainId,
   UnitTypeId,
@@ -73,8 +89,6 @@ const percent = (share: number): number => Math.round(share * 100);
 const named = (id: BuildingTypeId): BuildingDef => buildingDef(id);
 
 export const PRESTIGE_WORDS = `Each tea ceremony earns ${PRESTIGE_PER_CEREMONY}. Winning by prestige is not built yet.`;
-
-export const NO_POLICIES = 'Choosing a policy is not built yet.';
 
 /** A pile of goods as words: 'log ×2, stone ×1'. */
 export function goodsWords(pile: GoodAmounts): string {
@@ -147,7 +161,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.teaHouse]: () =>
     `Each ceremony uses 1 tea and earns ${PRESTIGE_PER_CEREMONY} prestige. It also raises a samurai at rank 2 or 3, in the nearest garrison that has one, by a rank.`,
   [B.castleTown]: () =>
-    `Adds ${named(B.castleTown).popCap} to the population limit. Its coin and its better sales are not built yet.`,
+    `While a merchant is at work it earns ${CASTLE_TOWN_COIN_PER_MINUTE} coin a minute, and your markets within ${named(B.castleTown).radius} tiles sell for ${percent(CASTLE_TOWN_SALE_BONUS)}% more. Two towns do not add up. Adds ${named(B.castleTown).popCap} to the population limit.`,
 };
 
 export function buildingWords(type: BuildingTypeId): string {
@@ -186,11 +200,7 @@ export function buildingTip(
     `${siteWords(def)} · ${def.size} × ${def.size} tiles`,
     postWords(def),
   ];
-  const note =
-    lock && def.requiresPolicy === Policy.warriorClass
-      ? `${lock}. ${NO_POLICIES}`
-      : lock;
-  return {text: lines.join('\n'), title: def.name, shortcut, note};
+  return {text: lines.join('\n'), title: def.name, shortcut, note: lock};
 }
 
 const TAB_WORDS: Readonly<Record<BuildMenuTab, string>> = {
@@ -245,13 +255,14 @@ export function unitWords(kind: UnitTypeId): string {
   return UNIT_WORDS[kind];
 }
 
-/** The order to arm one more soldier of a kind. */
-export function armTip(kind: UnitTypeId, full: boolean): TipContent {
+/** The order to arm one more soldier of a kind, and why it cannot be given
+ * now. */
+export function armTip(kind: UnitTypeId, note: string | null): TipContent {
   const def = unitDef(kind);
   return {
     text: `${unitWords(kind)}\nA free settler is armed here with: ${goodsWords(def.equipment ?? {})}`,
     title: `Arm one more ${def.name.toLowerCase()}`,
-    note: full ? 'No room for another order' : null,
+    note,
   };
 }
 
@@ -286,7 +297,7 @@ export const RAIN_WORDS = 'Musket shots mostly miss.';
 export const TYPHOON_WORDS = `As it arrives it takes ${percent(TYPHOON_LOSS)}% of each growing crop under it, ${percent(TYPHOON_LOSS_IRRIGATED)}% with an irrigation weir. The minimap shows where.`;
 export const PEOPLE_WORDS = `Your people and their limit. Soldiers count. The limit starts at ${BASE_POPULATION_CAP}; forts, castles and castle towns raise it. No new settlers come at the limit.`;
 export const TIER_WORDS =
-  'What you can build. A finished fort opens tier II, a castle tier III.';
+  'What you can build. A finished fort opens tier II and the two policies, a castle tier III.';
 
 /** What to do about a building's status, under its few words. */
 const STATUS_ADVICE: Readonly<Record<BuildingStatus, string>> = {
@@ -328,6 +339,84 @@ export function statusWords(b: BuildingSnap): string {
   }
   return STATUS_ADVICE[status];
 }
+
+const every = (kind: UnitTypeId): string =>
+  `1 rice every ${seconds(unitDef(kind).stipendTicks) / 60} minutes`;
+
+/** The two policies, option by option, as the sheet and the building panel
+ * put them. */
+export const POLICY_EFFECTS: Readonly<Record<PolicyId, readonly string[]>> = {
+  [Policy.guilds]: [
+    'Selling a good no longer lowers its price.',
+    `Sake, swords and tea sell for ${percent(GUILD_CRAFTED_BONUS)}% more.`,
+  ],
+  [Policy.freeMarkets]: [
+    `Markets are paid ${percent(FREE_MARKET_PRICE_BONUS)}% more. Each sale still lowers that good’s price.`,
+    `Temples resent you: your shrines and temples give ${percent(FREE_MARKET_AURA_FACTOR)}% of their speed bonus.`,
+  ],
+  [Policy.warriorFarmers]: [
+    'Ashigaru and musketeers take no rice.',
+    `Each ashigaru in a watchtower, fort or castle adds ${percent(FARMER_PADDY_BONUS)}% to the crop of paddies planted within ${reachWords()} tiles of it, up to ${percent(FARMER_PADDY_BONUS_CAP)}%.`,
+    'In autumn half the ashigaru in each building, rounded down, leave for the harvest until winter.',
+    `At most ${FARMER_SAMURAI_CAP} samurai.`,
+    'No castle towns.',
+  ],
+  [Policy.warriorClass]: [
+    `Each ashigaru and musketeer takes ${every(U.ashigaru)}.`,
+    'Garrisons stay full all year.',
+    'As many samurai as you can arm.',
+    'You may build castle towns.',
+  ],
+};
+
+/** The towers' reaches, smallest first: '6, 9 or 12'. */
+function reachWords(): string {
+  const reaches = [B.watchtower, B.fort, B.castle].map(
+    id => FARMER_PADDY_REACH[id] ?? 0,
+  );
+  return `${reaches.slice(0, -1).join(', ')} or ${reaches.at(-1)}`;
+}
+
+export const POLICY_TERMS: Readonly<Record<PolicyId, string>> = {
+  [Policy.guilds]: 'za',
+  [Policy.freeMarkets]: 'rakuichi',
+  [Policy.warriorFarmers]: '',
+  [Policy.warriorClass]: 'heinō bunri',
+};
+
+export const POLICIES_WORDS =
+  'Two choices, each made once and for good, from tier II. See what they do, and what every player has chosen.';
+export const POLICIES_LOCKED_WORDS = 'Opens at tier II: build a fort first.';
+export const POLICY_FOR_GOOD =
+  'A choice is for the whole match. Nothing undoes it.';
+export const CHOOSE_POLICY_WORDS = `You will be asked once more. ${POLICY_FOR_GOOD}`;
+export const UNPAID_WORDS = `While any is owed, all your soldiers deal ${percent(UNPAID_DAMAGE_PENALTY)}% less damage, do not heal and gain no ranks.`;
+export const STIPEND_WORDS = `Under either army policy each samurai takes ${every(U.samurai)}. Stipends come out of your stores; what cannot be paid stays owed, and is taken as soon as there is rice. ${UNPAID_WORDS}`;
+
+/** The top bar's rice figure. */
+export function riceWords(owed: number): string {
+  const words =
+    'The rice in your stores. New settlers and soldiers’ stipends cost rice.';
+  return owed > 0
+    ? `${words}\nYour soldiers are owed ${owed} rice. ${UNPAID_WORDS}`
+    : words;
+}
+
+export const SAMURAI_CAP_WORDS = `Warrior-farmers have at most ${FARMER_SAMURAI_CAP} samurai`;
+
+export function awayWords(n: number): string {
+  return `${n} away at the harvest until winter`;
+}
+
+export function paddyBonusWords(bonus: number): string {
+  return `Garrisons nearby: a crop planted now is ${percent(bonus)}% bigger.`;
+}
+
+export function castleTownReachWords(markets: number): string {
+  return `${markets} of your markets within ${named(B.castleTown).radius} tiles sell for ${percent(CASTLE_TOWN_SALE_BONUS)}% more while it is at work.`;
+}
+
+export const TOWN_SALES_WORDS = `A castle town nearby: ${percent(CASTLE_TOWN_SALE_BONUS)}% more.`;
 
 export const VASSAL_WORDS = `A vassal only defends its own town. It sends its lord ${TRIBUTE_PERCENT}% of its rice harvest and counts as defeated.`;
 export const ACCEPT_WORDS = 'Take it as your vassal. Nothing undoes this.';

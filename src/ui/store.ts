@@ -91,8 +91,14 @@ export interface Army {
   rows: ArmyRow[];
   /** Soldiers inside buildings, who are in no row. */
   inside: number;
+  /** Warrior-farmers away at the autumn harvest, in no row either. */
+  away: number;
 }
-export const [army, setArmy] = createSignal<Army>({rows: [], inside: 0});
+export const [army, setArmy] = createSignal<Army>({
+  rows: [],
+  inside: 0,
+  away: 0,
+});
 
 /** One control group as the bar shows it. */
 export interface GroupChip {
@@ -135,7 +141,7 @@ export function resetMatchState(): void {
   setOwnedTypes(new Set<BuildingTypeId>());
   setUnitSummary([]);
   setUnitFaces([]);
-  setArmy({rows: [], inside: 0});
+  setArmy({rows: [], inside: 0, away: 0});
   setGroupChips([]);
   setWeather(CALM);
   setNotice('');

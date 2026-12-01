@@ -39,10 +39,12 @@ import {
   type Type,
 } from './schema.ts';
 import {joinCrew} from './systems/constructionCrew.ts';
+import {awayInAutumnSlice} from './systems/harvestLeave.ts';
 import {raisePackHorse} from './systems/productionStable.ts';
 import {boatOf} from './systems/shipping.ts';
 import {cargoSlice, putOnQuay} from './systems/shippingState.ts';
 import {leaveTrade, takeUpPost} from './systems/staffing.ts';
+import {stipendSlice} from './systems/stipendArrears.ts';
 import {
   harvestsSlice,
   streaksSlice,
@@ -263,6 +265,11 @@ function busyWorld(): World {
   getSlice(world, harvestsSlice).set(0, [3, 0]);
   getSlice(world, streaksSlice).set(4, 2);
   getSlice(world, tributeSlice).set(1, 40);
+  // Stipends part earned, and a soldier away at the harvest.
+  getSlice(world, stipendSlice).set(0, 5000);
+  const harvester = soldier(0, -12);
+  harvester.inside = true;
+  getSlice(world, awayInAutumnSlice).set(harvester.id, damaged.id);
   world.players[0]!.offers = [1];
   // Weather is summer's, which this world has not reached.
   getSlice(world, weatherSlice).typhoons = [{x: 3, y: 4, atTick: 9000}];

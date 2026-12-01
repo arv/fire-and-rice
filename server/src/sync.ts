@@ -52,6 +52,7 @@ import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
 import type {BuildingTypeId, EntityId} from '../../src/sim/ids/types.ts';
 import * as UnitOrder from '../../src/sim/ids/unitOrderEnum.ts';
 import {inPlayArea, MIRRORED_GRIDS, tileBlocks} from '../../src/sim/map.ts';
+import {awayByBuilding} from '../../src/sim/systems/harvestLeave.ts';
 import {weatherOf} from '../../src/sim/systems/weather.ts';
 import {SeatVision} from '../../src/sim/visibility.ts';
 import type {MapDelta, World} from '../../src/sim/world.ts';
@@ -206,6 +207,8 @@ function redactPlayers(players: PlayerSnap[], seatId: number): PlayerSnap[] {
           population: 0,
           populationCap: 0,
           smithy: [],
+          samurai: 0,
+          stipendOwed: 0,
           offers: [],
         },
   );
@@ -233,6 +236,7 @@ function redactBuilding(b: BuildingSnap): BuildingSnap {
     troops: [],
     training: [],
     keepGarrisons: false,
+    away: 0,
     spoilTick: -1,
   };
 }
@@ -244,9 +248,12 @@ function eventsFor(events: GameEvent[], seatId: number): GameEvent[] {
 /** Every live building snapped once, shared by all seats in a pump. */
 function snapLiveBuildings(world: World): Map<EntityId, BuildingSnap> {
   const inside = garrisons(world);
+  const away = awayByBuilding(world);
   const out = new Map<EntityId, BuildingSnap>();
   for (const b of world.buildings.values()) {
-    if (!b.dead) out.set(b.id, snapBuilding(b, inside.get(b.id)));
+    if (!b.dead) {
+      out.set(b.id, snapBuilding(b, inside.get(b.id), away.get(b.id)));
+    }
   }
   return out;
 }

@@ -43,7 +43,7 @@ import {
   tickAbility,
 } from './abilities.ts';
 import {distance, isAttackable, isBraced, wallDistance} from './combatRules.ts';
-import {alertsSlice, hurtBuilding, hurtUnit, veterancy} from './damage.ts';
+import {alertsSlice, hurtBuilding, hurtUnit, attackFactor} from './damage.ts';
 import {
   forgetRations,
   rationsSlice,
@@ -160,7 +160,7 @@ function strikeUnit(
 ): void {
   const damage =
     unitDef(attacker.kind).damage *
-    veterancy(attacker) *
+    attackFactor(world, attacker) *
     counter(attacker, defender) *
     abilityBonus(attacker, state, defender);
   // A soldier hit with no fight of its own, or busy with a wall, turns on
@@ -185,7 +185,7 @@ function strikeBuilding(
 ): void {
   const damage =
     unitDef(attacker.kind).damage *
-    veterancy(attacker) *
+    attackFactor(world, attacker) *
     abilityBonus(attacker, state, undefined);
   if (hurtBuilding(world, attacker, building, damage)) dropTarget(attacker);
 }
