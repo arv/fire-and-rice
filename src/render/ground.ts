@@ -9,6 +9,7 @@ import {hash2} from '../shared/math.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {inPlayArea} from '../sim/map.ts';
 import {fogged, type Fog} from './fog.ts';
+import {groundHeightUniforms, paintHeights} from './groundHeights.ts';
 import {groundMaterial} from './groundTexture.ts';
 import {cornerHeight, heightRange, WATER_SURFACE} from './heights.ts';
 import {
@@ -51,6 +52,7 @@ export class Ground {
   #pathPaint: PathPaint;
   #water: THREE.Mesh;
   #mesh: THREE.Mesh;
+  #heightPicture: THREE.DataTexture;
 
   constructor(map: MapSnapshot, fog: Fog) {
     this.#map = map;
@@ -91,6 +93,9 @@ export class Ground {
     this.#paths = map.pathLevel.slice();
     this.#kinds = Uint8Array.from(map.terrain, (_, i) => waterKind(map, i));
     this.range = heightRange(map);
+    this.#heightPicture = paintHeights(map);
+    groundHeightUniforms.uGroundH.value = this.#heightPicture;
+    groundHeightUniforms.uGroundSide.value = map.size;
     this.group.add(mesh, this.#water);
     this.#mesh = mesh;
   }
@@ -148,6 +153,7 @@ export class Ground {
       this.#mesh.geometry.computeVertexNormals();
       this.#mesh.geometry.computeBoundingSphere();
       this.range = heightRange(map);
+      paintHeights(map, this.#heightPicture);
     }
     if (wet) {
       this.#water.geometry.dispose();

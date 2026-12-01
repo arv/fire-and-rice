@@ -7,6 +7,7 @@
  * It depends on three's shader chunk names (checked with 0.185.1).
  */
 import * as THREE from 'three';
+import {groundHeightUniforms} from '../groundHeights.ts';
 import type {ArtAtlas} from './atlas.ts';
 
 /** The preview's leaves light themselves by this grey: flat cards under a
@@ -44,12 +45,44 @@ vColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, aArt.y );
 const SAMPLE = /* glsl */ `
 vec4 artTexel = texture( uArt, vec3( vArtUv, floor( vArt.x + 0.5 ) ) );`;
 
+/** A footing's bottom, deeper than anything else of a building goes, in
+ * metres: every vertex below this is brought down to the ground. */
+export const FOOTING_BOTTOM = -2;
+
+const FIT_PARS = /* glsl */ `
+uniform highp sampler2D uGroundH;
+uniform float uGroundSide;
+float groundAt( vec2 p ) {
+  p = clamp( p, vec2( 0.0 ), vec2( uGroundSide - 1e-4 ) );
+  ivec2 t = ivec2( floor( p ) );
+  vec2 f = p - vec2( t );
+  float h00 = texelFetch( uGroundH, t, 0 ).r;
+  float h10 = texelFetch( uGroundH, t + ivec2( 1, 0 ), 0 ).r;
+  float h01 = texelFetch( uGroundH, t + ivec2( 0, 1 ), 0 ).r;
+  float h11 = texelFetch( uGroundH, t + ivec2( 1, 1 ), 0 ).r;
+  return f.x + f.y <= 1.0
+    ? h00 + ( h10 - h00 ) * f.x + ( h01 - h00 ) * f.y
+    : h11 + ( h01 - h11 ) * ( 1.0 - f.x ) + ( h10 - h11 ) * ( 1.0 - f.y );
+}`;
+
+/** The bottom of a footing reaches the ground where it lies lower. */
+const FIT = /* glsl */ `
+#ifdef USE_INSTANCING
+if ( transformed.y < ${FOOTING_BOTTOM.toFixed(1)} ) {
+  mat4 fitM = modelMatrix * instanceMatrix;
+  vec4 fitW = fitM * vec4( transformed, 1.0 );
+  float fitWant = min( fitW.y, groundAt( fitW.xz ) - 0.12 );
+  transformed.y += ( fitWant - fitW.y ) / length( fitM[1].xyz );
+}
+#endif`;
+
 /** Teach a material to read the atlas, after whatever it was taught
  * before. */
 export function patchArt(
   material: THREE.Material,
   atlas: ArtAtlas,
   lit = true,
+  fit = false,
 ): void {
   const before = material.onBeforeCompile.bind(material);
   const key = material.customProgramCacheKey.bind(material);
@@ -60,6 +93,12 @@ export function patchArt(
       .replace('#include <common>', `#include <common>${VERTEX_PARS}`)
       .replace('void main() {', `void main() {${VERTEX}`)
       .replace('#include <color_vertex>', COLOR_VERTEX);
+    if (fit) {
+      Object.assign(shader.uniforms, groundHeightUniforms);
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>${FIT_PARS}`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>${FIT}`);
+    }
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <common>',
       `#include <common>${FRAGMENT_PARS}`,
@@ -84,7 +123,7 @@ diffuseColor *= artTexel;`,
         `totalEmissiveRadiance += artTexel.rgb * vec3( ${LEAF_GLOW.r.toFixed(4)} ) * vArt.z;`,
       );
   };
-  material.customProgramCacheKey = () => `${key()}|art:${lit}`;
+  material.customProgramCacheKey = () => `${key()}|art:${lit}:${fit}`;
 }
 
 /**
@@ -97,22 +136,26 @@ export function artMaterial(
   atlas: ArtAtlas,
   parameters: THREE.MeshLambertMaterialParameters = {},
   cut = true,
+  fit = false,
 ): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({
     vertexColors: true,
     alphaTest: cut ? CUT : 0,
     ...parameters,
   });
-  patchArt(material, atlas);
+  patchArt(material, atlas, true, fit);
   return material;
 }
 
 /** For `customDepthMaterial`: shadows with the leaves' holes in them.
  * Geometry that needs no cut takes three's own, which reads no texture. */
-export function artDepthMaterial(atlas: ArtAtlas): THREE.MeshDepthMaterial {
+export function artDepthMaterial(
+  atlas: ArtAtlas,
+  fit = false,
+): THREE.MeshDepthMaterial {
   const material = new THREE.MeshDepthMaterial({
     depthPacking: THREE.RGBADepthPacking,
   });
-  patchArt(material, atlas, false);
+  patchArt(material, atlas, false, fit);
   return material;
 }
