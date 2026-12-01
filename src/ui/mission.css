@@ -1,0 +1,50 @@
+/* A campaign mission's checklist and briefing (MissionPanel.tsx). */
+.hud .news .mission {
+  width: 260px;
+  max-height: 100%;
+  overflow-y: auto;
+  pointer-events: auto;
+
+  summary {
+    cursor: pointer;
+    font-weight: bold;
+  }
+
+  .objectives {
+    margin: 6px 0;
+  }
+}
+
+.hud .objectives {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+
+  li {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+  }
+
+  .icon {
+    flex: none;
+    align-self: flex-start;
+    margin-top: 1px;
+  }
+
+  small {
+    display: block;
+    font-size: 12px;
+  }
+
+  .done {
+    color: var(--faint);
+
+    .icon {
+      color: var(--good);
+    }
+  }
+}

@@ -42,6 +42,15 @@ describe('the end screen', () => {
     expect(endView(playing, [seat(0), seat(1, fallen)], 0, 0)).toBeNull();
   });
 
+  it('says a mission was won by its objectives, and how one was lost', () => {
+    expect(endView(won(0), [seat(0)], 0, 0, true)!.reason).toBe(
+      'Every objective is met.',
+    );
+    const lost = endView(won(NO_ID), [seat(0, fallen)], 0, 0, true)!;
+    expect(lost.title).toBe('Defeat');
+    expect(lost.reason).toBe('You lost your last headquarters and castle.');
+  });
+
   it('tells the winner by conquest, with everybody’s fate', () => {
     const view = endView(
       won(0),

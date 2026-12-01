@@ -16,6 +16,7 @@ import {
 } from 'solid-js';
 import {render} from 'solid-js/web';
 import {HEAD_BYTES} from '../app/fileStore';
+import {missionUrl} from '../app/gameConfig';
 import {readReplayVersion} from '../app/replay';
 import {deleteReplayFile, listReplayFiles} from '../app/replayStore';
 import {goto} from '../app/router';
@@ -24,13 +25,15 @@ import type {LobbyRequest, LobbyResult} from '../net/lobbyClient';
 import {DEFAULT_SEED, defaultLobbyConfig} from '../protocol/lobby';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {canReadSave} from '../shared/saveVersion';
+import {MISSION_DEFS, missionDef, parseMissionId} from '../sim/defs/missions';
+import {campaignRows, completedMissions} from './campaign';
 import {FullscreenButton} from './FullscreenButton';
 import {Glyph} from './icons';
 import {Lobby} from './Lobby';
 import './menu.css';
 import {OpenGames} from './OpenGames';
 import {Info, TipButton} from './Tooltip';
-import {VICTORY_WORDS} from './tooltipText';
+import {LOCKED_MISSION_WORDS, VICTORY_WORDS} from './tooltipText';
 
 interface Row {
   name: string;
@@ -44,14 +47,17 @@ async function saveRows(): Promise<Row[]> {
   return (await listSaveFiles()).map(file => {
     const readable = file.world === undefined || canReadSave(file.world);
     const seats = file.meta?.opponents;
+    const mission = parseMissionId(file.meta?.mission);
     return {
       name: file.name,
       readable,
       note: !readable
         ? 'From another version'
-        : seats
-          ? `${seats} computer ${seats === 1 ? 'seat' : 'seats'}`
-          : '',
+        : mission !== undefined
+          ? missionDef(mission)!.name
+          : seats
+            ? `${seats} computer ${seats === 1 ? 'seat' : 'seats'}`
+            : '',
     };
   });
 }
@@ -112,6 +118,46 @@ function Shelf(props: {
             )}
           </For>
         </ul>
+      </section>
+    </Show>
+  );
+}
+
+/** The missions in order, each open once the one before it is won. */
+function Campaign(props: {open(url: string): void}): JSX.Element {
+  const rows = campaignRows(MISSION_DEFS, completedMissions());
+  return (
+    <Show when={rows.length > 0}>
+      <section class="campaign">
+        <h2>Campaign</h2>
+        <ol>
+          <For each={rows}>
+            {row => (
+              <li>
+                <TipButton
+                  class="open"
+                  tip={{
+                    title: row.name,
+                    text: row.tagline,
+                    note: row.open ? null : LOCKED_MISSION_WORDS,
+                  }}
+                  inactive={!row.open}
+                  onClick={() => props.open(missionUrl(row.id))}
+                >
+                  <span>
+                    {row.id + 1}. {row.name}
+                  </span>
+                  <small>
+                    <Show when={row.done || !row.open}>
+                      <Glyph name={row.done ? 'check' : 'lock'} />{' '}
+                      {row.done ? 'Won' : 'Locked'}
+                    </Show>
+                  </small>
+                </TipButton>
+              </li>
+            )}
+          </For>
+        </ol>
       </section>
     </Show>
   );
@@ -204,6 +250,7 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
         </TipButton>
         <FullscreenButton />
       </form>
+      <Campaign open={open} />
       <OpenGames
         onHost={() => props.onRoom(newRoom(true))}
         onJoin={mp => props.onRoom({...newRoom(true), mp})}

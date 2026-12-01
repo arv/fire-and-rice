@@ -10,19 +10,25 @@ import {applyStats} from '../protocol/statsFeed';
 import {FrameMeter} from '../render/frameMeter';
 import {createMatchView} from '../render/matchView';
 import {tileCount} from '../shared/grid';
+import {missionDef} from '../sim/defs/missions';
 import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
 import {EVERYONE, type GameEvent} from '../sim/events';
 import {footprintCentre, footprintOf} from '../sim/footprint';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as EventKind from '../sim/ids/eventKindEnum.ts';
+import * as Match from '../sim/ids/matchStateEnum.ts';
 import {alertFor, setAlerts, withAlert, type Spot} from '../ui/alertView';
 import {TIER_NAMES} from '../ui/buildLock';
+import {markMissionComplete} from '../ui/campaign';
 import {countdownNews, lapseNews, stillPlaying} from '../ui/endView';
 import {mountHud} from '../ui/mount';
 import {
+  mission,
+  setBriefing,
   setDebugLines,
   setFrameReading,
+  setMission,
   setMyPlayerId,
   setNetStatus,
   setNotice,
@@ -41,7 +47,7 @@ import {
 import {seatLabel} from '../ui/vassalView';
 import {showFatal} from './fatalScreen';
 import {stampName} from './fileStore';
-import type {GameConfig} from './gameConfig';
+import {missionUrl, type GameConfig} from './gameConfig';
 import {HiddenSync} from './hiddenSync';
 import {WorldMirror} from './mirror';
 import type {ReplayData} from './replay';
@@ -147,6 +153,13 @@ export async function runMatch(
       host.setSpeed(next);
     };
 
+    // A new mission waits, paused, for its briefing to be read. A saved one
+    // carries on where it stood.
+    if (config.mission !== undefined && !loadData && !replay && !net) {
+      changeSpeed(0);
+      setBriefing('start');
+    }
+
     const controls = new Controls({
       canvas,
       view,
@@ -232,8 +245,11 @@ export async function runMatch(
       if (there?.owner === config.myPlayerId) controls.showBuilding(buildingId);
     };
 
-    // A loaded save knows its own seats; the URL that loaded it does not.
+    // A loaded save knows its own seats and mission; the URL that loaded it
+    // does not.
     const opponents = (): number => players().length - 1;
+    const missionKey = (): string | undefined =>
+      missionDef(mission()?.id ?? -1)?.key;
     const root = document.getElementById('ui')!;
     teardown.push(
       mountHud(root, {
@@ -251,7 +267,10 @@ export async function runMatch(
                         view.fog()?.explored ??
                           explored ??
                           new Uint8Array(tileCount(init.map.size)),
-                        {opponents: opponents()},
+                        {
+                          opponents: opponents(),
+                          ...(missionKey() ? {mission: missionKey()} : {}),
+                        },
                       ),
                     ),
                   )
@@ -311,6 +330,11 @@ export async function runMatch(
         onPickUnit: (id, shift) => controls.pickUnit(id, shift),
         onSelectArmy: kind => controls.selectArmy(kind),
         onMenu: () => goto('/', {force: true}),
+        ...(net || replay
+          ? {}
+          : {
+              onPlayMission: id => goto(missionUrl(id), {force: true}),
+            }),
         minimap: {
           world: mirror,
           viewer: config.myPlayerId,
@@ -339,6 +363,14 @@ export async function runMatch(
         const lapsed = lapseNews(outcome(), msg.outcome, config.myPlayerId);
         if (lapsed) setNotice(lapsed);
         setOutcome(msg.outcome);
+        if (msg.mission) {
+          setMission(msg.mission);
+          const won =
+            msg.outcome.state === Match.over &&
+            msg.outcome.winner === config.myPlayerId;
+          const key = missionKey();
+          if (won && key && !replay) markMissionComplete(key);
+        }
         if (msg.weather) setWeather(msg.weather);
         setViolations(msg.invariantViolations);
         setDebugLines(msg.debug?.lines ?? []);

@@ -16,6 +16,9 @@ export interface HudHooks {
    * decided. */
   replayWaits?: boolean;
   onMenu(): void;
+  /** Start a campaign mission from the beginning. Absent where there is no
+   * campaign to go on with: playback and networked matches. */
+  onPlayMission?: (id: number) => void;
   minimap: MinimapSource;
   /** An order for the watching seat. Absent in playback, where the panels
    * only show. */

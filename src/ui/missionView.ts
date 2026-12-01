@@ -1,0 +1,39 @@
+/** What the mission panel and the briefing list. Pure, so that it can be
+ * tested without a page. */
+import type {MissionSnap} from '../protocol/messages';
+import type {MissionDef, MissionObjective} from '../sim/defs/missions';
+
+export interface ObjectiveRow {
+  label: string;
+  done: boolean;
+  /** How far along, as '3 / 8', where there is anything to count. */
+  count: string | null;
+  /** Shown while the objective is unmet. */
+  advice: string | null;
+}
+
+/** A tier is a rank, not an amount, and one of one says nothing. */
+function counted(
+  objective: MissionObjective,
+  progress: {have: number; want: number} | undefined,
+): string | null {
+  if (!progress || progress.want <= 1 || objective.goal.kind === 'tier') {
+    return null;
+  }
+  return `${progress.have} / ${progress.want}`;
+}
+
+export function objectiveRows(
+  def: MissionDef,
+  snap: MissionSnap | null,
+): ObjectiveRow[] {
+  return def.objectives.map((objective, i) => {
+    const done = snap?.done[i] === true;
+    return {
+      label: objective.label,
+      done,
+      count: done ? null : counted(objective, snap?.progress[i]),
+      advice: done ? null : (objective.advice ?? null),
+    };
+  });
+}

@@ -112,6 +112,12 @@ export const SURRENDER_WORDS = 'Give up the match. You are asked first.';
 export const SURRENDER_CONFIRM_WORDS =
   'You are out of the match for good: your people and buildings are gone.';
 export const KEEP_PLAYING_WORDS = 'Close this and play on.';
+export const BEGIN_WORDS = 'Start the clock.';
+export const BRIEFING_WORDS = 'Why you are here and what is asked of you.';
+export const CLOSE_BRIEFING_WORDS = 'Close this and play on.';
+export const NEXT_MISSION_WORDS = 'Go on to the next mission of the campaign.';
+export const RETRY_MISSION_WORDS = 'Play this mission again from the start.';
+export const LOCKED_MISSION_WORDS = 'Win the mission before it to open it.';
 export const TO_MENU_WORDS = 'Leave for the start menu.';
 export const WATCH_REPLAY_WORDS = 'Watch this match again from the start.';
 export const REPLAY_WAITS = 'A replay is ready once the match is decided';
