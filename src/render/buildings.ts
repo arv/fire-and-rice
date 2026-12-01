@@ -22,12 +22,18 @@ import {
   footprintOf,
   forEachFootprintTile,
   type Footprint,
+  type Facing,
 } from '../sim/footprint.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
-import type {EntityId, Owner} from '../sim/ids/types.ts';
+import type {
+  BuildingTypeId as BuildingType,
+  EntityId,
+  Owner,
+} from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
+import {seaSide} from '../sim/sea.ts';
 import type {ArtModel} from './art/buildingKit.ts';
 import type {BuildingLayer} from './art/buildingLayer.ts';
 import {
@@ -139,6 +145,9 @@ function pilesOf(b: BuildingSnap): PileAt[] {
     (door.x + 0.5 - cx) * along[0] + (door.y + 0.5 - cz) * along[1];
   // Waiting goods stand on the door's tile, off to the right of the way in.
   add(b.outputs, OUTPUT_PILE, doorSideways + 0.1, f.side / 2 + 0.4);
+  // What waits for a boat stands apart, left of the way in: carriers leave
+  // it where it is.
+  add(b.quay, OUTPUT_PILE, doorSideways - 1.1, f.side / 2 + 0.4);
   // Goods in hand stand against the front wall, to the door's left.
   add(b.inputs, INPUT_PILE, doorSideways - 0.34, f.side / 2 - 0.14);
   if (b.state === BuildingState.site || b.upgrade !== 0) {
@@ -147,6 +156,17 @@ function pilesOf(b: BuildingSnap): PileAt[] {
     add(sample(b.stock), OUTPUT_PILE, doorSideways + 1.1, f.side / 2 - 0.12);
   }
   return piles;
+}
+
+/** The turn a building's model is given: to its door, but for a harbour,
+ * whose water (modelled to the south) goes to the side the sea is on. */
+export function modelTurn(
+  map: MapView,
+  b: {type: BuildingType; x: number; y: number; facing: Facing},
+): number {
+  const sea =
+    b.type === BuildingTypeId.harbour ? seaSide(map, footprintOf(b)) : null;
+  return facingTurn(sea ?? b.facing);
 }
 
 /** The most a building with art is raised over the mean of its ground, in
@@ -484,7 +504,7 @@ export class Buildings {
     nowMs: number,
   ): void {
     const side = buildingDef(b.type).size;
-    const turn = facingTurn(b.facing);
+    const turn = modelTurn(this.#map, b);
     const x = chimney.x * Math.cos(turn) + chimney.z * Math.sin(turn);
     const z = chimney.z * Math.cos(turn) - chimney.x * Math.sin(turn);
     this.#turn.identity();
@@ -514,7 +534,7 @@ export class Buildings {
         b.x + side / 2,
         floor,
         b.y + side / 2,
-        facingTurn(b.facing),
+        modelTurn(this.#map, b),
       );
       const tint = new THREE.Color(SEAT_COLOURS[b.owner] ?? WALL);
       return {
@@ -534,7 +554,7 @@ export class Buildings {
     mesh.receiveShadow = true;
     const side = buildingDef(b.type).size;
     mesh.position.set(b.x + side / 2, floor, b.y + side / 2);
-    mesh.rotation.y = facingTurn(b.facing);
+    mesh.rotation.y = modelTurn(this.#map, b);
     mesh.updateMatrix();
     mesh.matrixAutoUpdate = false;
     this.group.add(mesh);

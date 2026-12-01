@@ -10,7 +10,7 @@ import {doorTile, footprintOf} from '../sim/footprint.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
 import type {EntityId} from '../sim/ids/types.ts';
 import {loadGameArt} from './art/gameArt.ts';
-import {Buildings, facingTurn, floorUnder} from './buildings.ts';
+import {Buildings, floorUnder, modelTurn} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {OverlayLayer} from './debugOverlay.ts';
 import {Fog} from './fog.ts';
@@ -397,7 +397,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
         x,
         y: floor + 0.02,
         z,
-        turn: facingTurn(ghost.facing),
+        turn: modelTurn(world.map, {...place, facing: ghost.facing}),
         colour,
       });
       ghostBox.scale.set(side * 0.9, 0.6, side * 0.9);

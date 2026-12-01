@@ -19,11 +19,13 @@ import type {BuildingSnap} from '../protocol/messages';
 import {buildingDef} from '../sim/defs/buildings';
 import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
 import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
+import {unitDef} from '../sim/defs/units';
 import {upgradeDef} from '../sim/defs/upgrades';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {GoodId} from '../sim/ids/types';
+import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {SELLABLE_GOODS} from '../sim/market';
 import {isAttackable} from '../sim/systems/combatRules';
 import {saltpetreTenths} from '../sim/systems/harbour';
@@ -408,6 +410,10 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           </Show>
         </Show>
 
+        <Show when={goodEntries(b().quay).length > 0}>
+          <Pile title="Waiting for a boat" amounts={b().quay} />
+        </Show>
+
         <Show when={isMarket()}>
           <Show when={props.hooks.onCommand}>
             <Sales building={b()} hooks={props.hooks} />
@@ -431,6 +437,10 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             <div>
               Saltpetre at {saltpetreTenths(me()?.economyPolicy ?? 0) / 10} coin
               each, while your powder mills are short of it.
+            </div>
+            <div class="faint">
+              Its boat carries up to {unitDef(UnitTypeId.boat).carry} goods to
+              and from your other harbours, when that is quicker than walking.
             </div>
           </section>
         </Show>

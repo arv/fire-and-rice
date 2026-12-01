@@ -135,13 +135,14 @@ export function inputLines(b: BuildingSnap): InputLine[] {
       return {good, need, have, missing: have < need};
     },
   );
-  if (b.type === BuildingTypeId.harbour) {
+  // A harbour takes coin only as it buys, so it is shown only when short.
+  if (b.type === BuildingTypeId.harbour && b.status === Status.noInput) {
     const have = b.inputs[GoodId.coin] ?? 0;
     lines.push({
       good: GoodId.coin,
       need: SALTPETRE_PRICE,
       have,
-      missing: b.status === Status.noInput,
+      missing: true,
     });
   }
   if (def.workers > 0 && professionDef(def.worker).heavy) {

@@ -141,7 +141,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.powderMill]: () =>
     'Makes 2 gunpowder from 1 saltpetre, 1 sulfur and 1 charcoal. A harbour imports the saltpetre; a quarry digs the sulfur at a vent with no rock in reach.',
   [B.harbour]: () =>
-    `Imports saltpetre for ${SALTPETRE_PRICE} coin each (${saltpetreTenths(Policy.freeMarkets) / 10} under free markets), while your powder mills are short of it. Boats are not built yet.`,
+    `Imports saltpetre for ${SALTPETRE_PRICE} coin each (${saltpetreTenths(Policy.freeMarkets) / 10} under free markets), while your powder mills are short of it. With another harbour, boats take goods between them when that is quicker than walking.`,
   [B.teaPlantation]: () =>
     `Picked in spring and in summer: ${TEA_PER_YEAR} tea a year.`,
   [B.teaHouse]: () =>
@@ -235,7 +235,7 @@ const UNIT_WORDS: Readonly<Record<UnitTypeId, string>> = {
   [U.settler]: 'Carries goods, and takes up trades and arms as needed.',
   [U.worker]: 'A settler who has taken up a trade.',
   [U.packHorse]: 'Carries more than a settler, and is not slowed by slopes.',
-  [U.boat]: 'Not built yet.',
+  [U.boat]: `Takes up to ${unitDef(U.boat).carry} goods between your harbours. It takes no orders and cannot be harmed.`,
   [U.ashigaru]: `Spearmen: ${SPEAR_VS_MOUNTED}× damage to mounted enemies. Can set a spear wall.`,
   [U.musketeer]: `Gunners, weak hand to hand. Their volley uses up the ${MUSKET_AMMO} gunpowder each carries.`,
   [U.samurai]: 'Mounted swordsmen: fast and strong. Can charge.',
