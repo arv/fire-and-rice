@@ -124,6 +124,10 @@ describe('the floor under a building', () => {
   it('raises the art no further than a limit', () => {
     expect(floorUnder(map(8), footprint, true)).toBeCloseTo(1.125 + 0.3);
   });
+
+  it('is the mean for a field, which is laid on the ground', () => {
+    expect(floorUnder(map(0.4), footprint, true, true)).toBeCloseTo(0.05625);
+  });
 });
 
 describe('a settler’s jacket', () => {

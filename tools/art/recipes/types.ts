@@ -131,24 +131,23 @@ export interface PlantRows {
   stubble?: number;
 }
 
-/** A paddy's ground and crop, built by code: one sheet of earth over the
- * footprint, sunk to a bed in each plot and banked up between them, and
- * plants in rows. */
+/** A field's ground and crop, built by code (lib/field.ts): one sheet of
+ * earth laid on the ground, a bed in each plot inside low bunds, and plants in
+ * rows, or tea hedges. */
 export interface FieldPart {
   field: {
     seed: number;
     ground: {
-      /** Half the footprint's side: the ground comes down to the floor
-       * here, so the field has no edge of its own. */
+      /** Half the footprint's side. */
       half: number;
-      /** The banks' top and the beds' floor, in metres. */
+      /** The bunds' top and the beds' floor, over the ground, in metres. */
       bank: number;
       bed: number;
       /** The plots, as dug: their corners are rounded and their edges wander
        * a little. */
       plots: readonly Rect[];
       round: number;
-      /** A dry yard, raised to its height. */
+      /** A dry yard, or tilled soil, at its height over the ground. */
       yard?: {rect: Rect; height: number};
     };
     /** The banks' grass, their earth sides, the beds' mud and the yard's
@@ -161,6 +160,17 @@ export interface FieldPart {
      * one. */
     tufts: number;
     rows: readonly PlantRows[];
+    /** Clipped hedges along lines of points, as tea is grown: their width
+     * and height in metres, and colours low down, on top, and of the new
+     * leaves on top. */
+    hedges?: {
+      lines: readonly (readonly (readonly [number, number])[])[];
+      width: number;
+      height: number;
+      dark: number;
+      light: number;
+      flush: number;
+    };
   };
 }
 

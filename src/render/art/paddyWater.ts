@@ -3,10 +3,11 @@
  * view as one instanced mesh, and a second for the channels of those with a
  * weir.
  *
- * A paddy's water is shallow and still. Seen from the game camera it is a
- * muddy olive where it is looked into, and a mirror of the sky where it is
- * looked across: slow clouds drift over it, and the sun glints where a breath
- * of wind ripples it. Along the banks it thins into mud. Drained for the
+ * A paddy's water is shallow and still, and lies a hand over the ground as
+ * the field does (tools/art/lib/field.ts). Seen from the game camera it is a
+ * muddy olive where it is looked into, and a calm mirror of the sky where it
+ * is looked across: slow clouds drift over it, softened where a breath of
+ * wind ruffles it. Along the banks it thins into mud. Drained for the
  * harvest, a few puddles are left in the low places; in winter it freezes in
  * patches under a dusting of snow.
  *
@@ -23,16 +24,25 @@ import {
 import type {Rect} from '../../../tools/art/recipes/types.ts';
 import type {PaddyLook} from '../buildingModels.ts';
 import {fogged, type Fog} from '../fog.ts';
+import {groundHeightUniforms} from '../groundHeights.ts';
 import {Instances} from '../instances.ts';
+import {GROUND_AT} from './artMaterial.ts';
 
 const VERTEX_PARS = /* glsl */ `
+${GROUND_AT}
 attribute vec4 aPlot;
 varying vec4 vPlot;
 varying vec3 vWorld;`;
 
+/** Laid on the ground as the field is, then placed. */
 const VERTEX = /* glsl */ `
 vPlot = aPlot;
 {
+#ifdef USE_INSTANCING
+  mat4 fitM = modelMatrix * instanceMatrix;
+  vec4 fitW = fitM * vec4(transformed, 1.0);
+  transformed.y += (groundAt(fitW.xz) - fitM[3].y) / length(fitM[1].xyz);
+#endif
   vec4 at = vec4(transformed, 1.0);
 #ifdef USE_INSTANCING
   at = instanceMatrix * at;
@@ -58,11 +68,12 @@ float pNoise(vec2 p) {
 }
 /** Metres: the world is in tiles of four. */
 vec2 pMetres() { return vWorld.xz * 4.0; }
-/** A breath of wind over the water, coming and going. */
+/** A breath of wind over the water, coming and going: long, slow swells,
+ * never a chop. */
 float pRipple(vec2 m) {
-  float gust = smoothstep(0.25, 0.7, pNoise(m * 0.12 + vec2(uTime * 0.05, uTime * 0.02)));
-  return gust * (pNoise(m * 2.2 + vec2(uTime * 0.35, uTime * 0.2))
-    + 0.5 * pNoise(m * 4.7 - vec2(uTime * 0.3, -uTime * 0.25)));
+  float gust = smoothstep(0.3, 0.75, pNoise(m * 0.12 + vec2(uTime * 0.05, uTime * 0.02)));
+  return gust * (pNoise(m * 0.9 + vec2(uTime * 0.18, uTime * 0.1))
+    + 0.4 * pNoise(m * 1.7 - vec2(uTime * 0.12, -uTime * 0.1)));
 }
 vec3 pLinear(vec3 c) { return pow(c, vec3(2.2)); }`;
 
@@ -98,10 +109,10 @@ diffuseColor.a = mix(mix(0.7, 0.35, shore), 0.6 + 0.25 * snow, ice);`;
 const NORMAL = /* glsl */ `
 if (vColor.r < 0.5) {
   vec2 m = pMetres();
-  float e = 0.12;
+  float e = 0.25;
   float r0 = pRipple(m);
   vec3 bend = vec3(r0 - pRipple(m + vec2(e, 0.0)), 0.0, r0 - pRipple(m + vec2(0.0, e))) / e;
-  normal = normalize(normal + (viewMatrix * vec4(bend * 0.05, 0.0)).xyz);
+  normal = normalize(normal + (viewMatrix * vec4(bend * 0.03, 0.0)).xyz);
 }`;
 
 /** The sky in the water, more as it is looked across. */
@@ -124,14 +135,12 @@ const REFLECT = /* glsl */ `
   float ruffle = pRipple(m);
   float bright = dot(sky, vec3(0.3, 0.5, 0.2));
   vec3 mirrored = mix(sky * vec3(0.24, 0.36, 0.6), vec3(bright * 1.2), cloud);
-  mirrored *= 1.0 + (ruffle - 0.4) * 0.25;
+  mirrored *= 1.0 + (ruffle - 0.4) * 0.1;
   outgoingLight = mix(outgoingLight, mirrored, fresnel * (1.0 - ice));
-  // And sparkles where the ripples catch the sun.
-  float gust = smoothstep(0.3, 0.7, pNoise(m * 0.12 + vec2(uTime * 0.05, uTime * 0.02)));
-  float glint = smoothstep(0.86, 0.97, pNoise(m * 13.0 + vec2(uTime * 0.6, -uTime * 0.4)))
-    * gust * (1.0 - shore);
-  outgoingLight += vec3(1.0, 0.92, 0.78) * glint * 0.45 * (1.0 - ice);
 }`;
+
+/** The sheets' squares, in metres, fine enough to lie on the ground. */
+const CELL = 0.5;
 
 /** One sheet over each rectangle, at a height, in metres; `aPlot` gives each
  * point its place in its rectangle and the rectangle's size. */
@@ -141,16 +150,23 @@ function sheets(rects: readonly Rect[], height: number): THREE.BufferGeometry {
   const indices: number[] = [];
   for (const [west, east, north, south] of rects) {
     const first = positions.length / 3;
-    for (const [x, z] of [
-      [west, north],
-      [west, south],
-      [east, south],
-      [east, north],
-    ] as const) {
-      positions.push(x, height, z);
-      plots.push(x - west, z - north, east - west, south - north);
+    const nx = Math.max(1, Math.ceil((east - west) / CELL));
+    const nz = Math.max(1, Math.ceil((south - north) / CELL));
+    for (let j = 0; j <= nz; j++) {
+      for (let i = 0; i <= nx; i++) {
+        const x = west + ((east - west) * i) / nx;
+        const z = north + ((south - north) * j) / nz;
+        positions.push(x, height, z);
+        plots.push(x - west, z - north, east - west, south - north);
+      }
     }
-    indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+    for (let j = 0; j < nz; j++) {
+      for (let i = 0; i < nx; i++) {
+        const a = first + j * (nx + 1) + i;
+        const b = a + nx + 1;
+        indices.push(a, b, b + 1, a, b + 1, a + 1);
+      }
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -204,6 +220,7 @@ export class PaddyWater {
     });
     material.onBeforeCompile = shader => {
       shader.uniforms['uTime'] = this.#time;
+      Object.assign(shader.uniforms, groundHeightUniforms);
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>${VERTEX_PARS}`)
         .replace('#include <begin_vertex>', `#include <begin_vertex>${VERTEX}`);

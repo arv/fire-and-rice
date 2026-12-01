@@ -507,7 +507,7 @@ export class People {
       const ground = heightAt(this.#map, x, z);
       const floor =
         field && Math.hypot(field.x - x, field.y - z) < 0.6
-          ? field.floor
+          ? ground + field.rise
           : ground;
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) continue;

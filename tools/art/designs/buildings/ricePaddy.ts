@@ -21,12 +21,13 @@ import {block, house, piece} from '../../recipes/kit.ts';
 import type {Part, PlantRows, Rect} from '../../recipes/types.ts';
 import type {BuildingRecipe} from '../../recipes/types.ts';
 
-/** The beds' height, the water's, and the yard's top. */
-const BED = 0.07;
+/** The beds' height over the ground, the water's, and the yard's: the field
+ * lies on the ground, the water a hand over it inside low bunds. */
+const BED = 0.05;
 /** The beds' height, for whoever stands in them. */
 export const PADDY_BED = BED;
-export const PADDY_WATER = 0.17;
-const YARD = 0.28;
+export const PADDY_WATER = 0.13;
+const YARD = 0.04;
 
 /** The three plots, as dug, [west, east, north, south]: the ground sinks to
  * a bed inside each, its corners rounded and its edges wandering. */
@@ -45,11 +46,11 @@ export const PADDY_WATER_RECTS: readonly Rect[] = PADDY_PLOTS.map(
 
 /** The weir's channel along the top of the middle bank, and its water. */
 export const PADDY_CHANNEL: Rect = [0.93, 1.17, -3.35, 3.35];
-export const PADDY_CHANNEL_WATER = 0.335;
+export const PADDY_CHANNEL_WATER = 0.27;
 
 const MIDDLE = 1.05;
 const DIVIDE = -0.14;
-const BANK = 0.28;
+const BANK = 0.24;
 
 /** How a plot stands. */
 export type FieldStage =
@@ -78,11 +79,11 @@ export interface PaddyStage {
 
 /** Banks, beds and the mud's colour through the year. */
 const GROUND: Record<FieldStage, {grass: number; bed: number}> = {
-  water: {grass: 0x6a6c2e, bed: 0x4a3d2b},
-  seedlings: {grass: 0x6a6c2e, bed: 0x4a3d2b},
-  green: {grass: 0x64682c, bed: 0x43392a},
-  ripe: {grass: 0x6c6a30, bed: 0x5c4a33},
-  stubble: {grass: 0x736c34, bed: 0x6b5a3f},
+  water: {grass: 0x5a7428, bed: 0x4a3d2b},
+  seedlings: {grass: 0x5a7428, bed: 0x4a3d2b},
+  green: {grass: 0x567026, bed: 0x43392a},
+  ripe: {grass: 0x66722c, bed: 0x5c4a33},
+  stubble: {grass: 0x76743a, bed: 0x6b5a3f},
   frozen: {grass: 0x8a8676, bed: 0x5e5446},
 };
 const EARTH = 0x6b5236;
@@ -213,7 +214,7 @@ function weir(): Part[] {
       parts.push(
         piece(
           `SM_Env_Wall_Rock_0${(k % 2) + 1}`,
-          [x, 0.2, z],
+          [x, 0.16, z],
           90 + (k % 2) * 180,
           [0.45, 0.32, 0.22],
         ),
@@ -259,8 +260,8 @@ function survey(): Part[] {
     [-3.62, 3.62],
     [3.62, 3.62],
   ].flatMap(([x, z]) => [
-    block('box', 'cutwood', [x!, 0.2, z!], [0.05, 0.7, 0.05], 20),
-    block('box', 'cloth', [x! + 0.04, 0.72, z!], [0.02, 0.18, 0.08], 20),
+    block('box', 'cutwood', [x!, -0.1, z!], [0.05, 0.8, 0.05], 20),
+    block('box', 'cloth', [x! + 0.04, 0.52, z!], [0.02, 0.18, 0.08], 20),
   ]);
 }
 
