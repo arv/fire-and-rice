@@ -4,6 +4,7 @@ import {buildingDef} from '../defs/buildings.ts';
 import {goodDef, totalGoods} from '../defs/goods.ts';
 import {doorTile, footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
+import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
 import {connected, travelCost, UNREACHABLE} from '../routing.ts';
 import type {Building, World} from '../world.ts';
@@ -30,6 +31,17 @@ export function storesOf(world: World, owner: Owner): Building[] {
 export function accepts(store: Building, good: GoodId): boolean {
   const kind = buildingDef(store.type).store;
   return kind === 'all' || (kind === 'food' && goodDef(good).food);
+}
+
+/** Where a good that is sent straight to a seat's shelves goes: the
+ * headquarters, or failing that another of its stores that takes it. */
+export function homeStore(
+  world: World,
+  owner: Owner,
+  good: GoodId,
+): Building | undefined {
+  const stores = storesOf(world, owner).filter(s => accepts(s, good));
+  return stores.find(s => s.type === BuildingTypeId.headquarters) ?? stores[0];
 }
 
 /** The store that takes `good` nearest on foot from a tile, or undefined. */

@@ -222,7 +222,7 @@ describe('posts and tools', () => {
     expect(checkLedger(world, mark)).toEqual([]);
   });
 
-  it('staffs a new building after a worker dies, losing the tool', () => {
+  it('staffs a new building after a worker dies, keeping the tool', () => {
     const v = village();
     const {world} = v;
     const hut = built(v, BuildingTypeId.woodcutter, -8, 0);
@@ -232,7 +232,7 @@ describe('posts and tools', () => {
     const first = hut.workerId;
     killUnit(world, world.units.get(first)!);
     runUntil(world, MINUTE, () => hut.workerId >= 0 && hut.workerId !== first);
-    expect(goodCount(countGoods(world), GoodId.axe)).toBe(axes - 1);
+    expect(goodCount(countGoods(world), GoodId.axe)).toBe(axes);
     expect(checkLedger(world, mark)).toEqual([]);
   });
 });

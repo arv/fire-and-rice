@@ -32,7 +32,6 @@ import {
 } from '../defs/prestige.ts';
 import {SEASON_TICKS, SEASONS_PER_YEAR} from '../defs/seasons.ts';
 import {unitDef} from '../defs/units.ts';
-import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import type * as K from '../ids/commandKindEnum.ts';
 import * as Event from '../ids/eventKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
@@ -40,15 +39,9 @@ import * as PlayerKind from '../ids/playerKindEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {Owner} from '../ids/types.ts';
 import {dict, int, list} from '../schema.ts';
-import {
-  emit,
-  isDead,
-  type Building,
-  type PlayerState,
-  type World,
-} from '../world.ts';
+import {emit, isDead, type PlayerState, type World} from '../world.ts';
 import {dropOrders, isSoldier} from './garrisons.ts';
-import {accepts, storesOf} from './logisticsPlaces.ts';
+import {homeStore} from './logisticsPlaces.ts';
 import {forgetIntent, peekOrders} from './ordersState.ts';
 import {atRank} from './ranks.ts';
 import {defineSlice, getSlice} from './system.ts';
@@ -99,13 +92,6 @@ export function yearlyRice(world: World, owner: Owner): number {
   return seasons.reduce((sum, n) => sum + n, 0);
 }
 
-/** Where a lord takes its tribute: the headquarters, or failing that
- * another of its stores that takes rice. */
-function tributeStore(world: World, lord: Owner): Building | undefined {
-  const stores = storesOf(world, lord).filter(s => accepts(s, Good.rice));
-  return stores.find(s => s.type === BuildingTypeId.headquarters) ?? stores[0];
-}
-
 /**
  * `n` rice has been reaped in one of `owner`'s paddies. Counts it, and sends
  * a vassal's lord its share. Returns how much stays at the paddy. A lord
@@ -118,7 +104,7 @@ export function reapedRice(world: World, owner: Owner, n: number): number {
   else harvests.set(owner, [n]);
   const lord = world.players[owner]?.lord ?? NO_ID;
   if (lord === NO_ID) return n;
-  const store = tributeStore(world, lord);
+  const store = homeStore(world, lord, Good.rice);
   if (!store) return n;
   const owed = getSlice(world, tributeSlice);
   const due = (owed.get(owner) ?? 0) + n * TRIBUTE_HUNDREDTHS;

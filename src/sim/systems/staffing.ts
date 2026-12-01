@@ -4,13 +4,14 @@
  * building; a site's builder is the same with a hammer. The record of it is
  * `unit.profession` and `unit.homeId` on one side and `building.workerId` on
  * the other. While somebody holds a trade, its tool is theirs: it is on no
- * shelf, and it goes back to a store in their hands when they leave.
+ * shelf, and it goes back to a store in their hands when they leave. A tool
+ * outlives its holder: when somebody dies it goes back to a store too.
  *
  * Logistics sends the carriers (an ENLIST job); this file says which posts
  * stand empty and what happens on arrival and departure.
  */
 import {buildingDef} from '../defs/buildings.ts';
-import {NO_GOOD} from '../defs/goods.ts';
+import {addGoods, goodDef, NO_GOOD} from '../defs/goods.ts';
 import {professionDef} from '../defs/professions.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
@@ -27,7 +28,8 @@ import {
 } from '../world.ts';
 import {mealsSlice} from './heavyFood.ts';
 import type {Bookings} from './logisticsJobs.ts';
-import {consume} from './logisticsLedger.ts';
+import {consume, loseUnitGoods} from './logisticsLedger.ts';
+import {homeStore} from './logisticsPlaces.ts';
 import {getSlice, type System} from './system.ts';
 
 /** The trade a building's post asks for, or `none` if it has no post. A
@@ -114,6 +116,46 @@ export function wantedTools(world: World, owner: Owner): GoodId[] {
   return out;
 }
 
+/** Put a tool back on the owner's shelves. False if no store takes it. */
+function shelve(
+  world: World,
+  owner: Owner,
+  tool: GoodId,
+  count: number,
+): boolean {
+  const store = homeStore(world, owner, tool);
+  if (store) addGoods(store.stock, tool, count);
+  return store !== undefined;
+}
+
+/**
+ * What the dead had with them is lost, but for tools: the one in use and any
+ * in their hands go straight back to a store (goods lie only at buildings),
+ * and are lost only if their owner has none. This runs before production, so
+ * a smithy never sees the post empty with the tool still on the body.
+ */
+function settleTheDead(world: World): void {
+  for (const u of world.units.values()) {
+    if (!isDead(u)) continue;
+    if (u.carryGood === NO_GOOD && u.profession === Profession.none) continue;
+    const {tool} = professionDef(u.profession);
+    if (tool !== NO_GOOD && shelve(world, u.owner, tool, 1)) {
+      u.profession = Profession.none;
+    }
+    const load = u.carryGood;
+    if (
+      load !== NO_GOOD &&
+      goodDef(load).tool &&
+      shelve(world, u.owner, load, u.carryCount)
+    ) {
+      u.carryGood = NO_GOOD;
+      u.carryCount = 0;
+    }
+    loseUnitGoods(world, u);
+    u.profession = Profession.none;
+  }
+}
+
 /** Posts whose holder is gone stand empty again. */
 function dropMissing(world: World): void {
   for (const b of world.buildings.values()) {
@@ -127,10 +169,15 @@ export function staffingSystem(): System {
   return {
     name: 'staffing',
     slices: [mealsSlice],
-    tick: dropMissing,
+    tick(world) {
+      settleTheDead(world);
+      dropMissing(world);
+    },
     buildingRemoved(world, building) {
       getSlice(world, mealsSlice).delete(building.id);
       for (const u of world.units.values()) {
+        // The dead keep what they had until settleTheDead.
+        if (isDead(u)) continue;
         if (u.homeId !== building.id || u.profession === Profession.none) {
           continue;
         }
