@@ -160,6 +160,9 @@ export const BUILDING = record({
   outputs: goods,
   /** Goods held in store (HQ, granary). */
   stock: goods,
+  /** Goods at a harbour waiting for a boat to take them on
+   * (systems/shipping.ts). */
+  quay: goods,
   /** The recipe in hand as an index into the def's, or -1. */
   recipe: int(-1),
   /** Ticks done of the cycle in hand, out of `cycleTicks` (0 = none). */
@@ -404,6 +407,7 @@ export function placeBuilding(
     inputs: {},
     outputs: {},
     stock: {},
+    quay: {},
     recipe: -1,
     progress: 0,
     cycleTicks: 0,

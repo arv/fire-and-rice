@@ -68,6 +68,8 @@ export interface BuildingSnap {
   inputs: GoodAmounts;
   /** Goods stacked beside the door. */
   outputs: GoodAmounts;
+  /** At a harbour, waiting for a boat. */
+  quay: GoodAmounts;
   stock: GoodAmounts;
   /** Construction, or installing an upgrade, after the last material,
    * 0..1; 1 for a built building with no upgrade going in. */
