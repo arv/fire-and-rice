@@ -1,8 +1,16 @@
 /** The start screen's way into a match with other people: host one, join one
  * by its code, or pick one off the server's list. */
-import {For, Show, createSignal, onCleanup, onMount, type JSX} from 'solid-js';
+import {
+  Index,
+  Show,
+  createSignal,
+  onCleanup,
+  onMount,
+  type JSX,
+} from 'solid-js';
 import {listRooms, relayUrl, stashedSeat} from '../net/lobbyClient';
 import type {RoomListing} from '../protocol/lobby';
+import {TipButton} from './Tooltip';
 
 /** How often the list of open games is asked for. */
 const POLL_MS = 3000;
@@ -49,9 +57,12 @@ export function OpenGames(props: {
           if (wanted) props.onJoin(wanted);
         }}
       >
-        <button type="button" onClick={props.onHost}>
+        <TipButton
+          tip="Open a room and invite others to it."
+          onClick={() => props.onHost()}
+        >
           Host a game
-        </button>
+        </TipButton>
         <input
           value={code()}
           size={8}
@@ -61,15 +72,22 @@ export function OpenGames(props: {
           autocapitalize="characters"
           onInput={e => setCode(e.currentTarget.value)}
         />
-        <button type="submit" disabled={code().trim() === ''}>
+        <TipButton
+          type="submit"
+          tip="Join the room whose code you were given."
+          inactive={code().trim() === ''}
+        >
           Join
-        </button>
+        </TipButton>
       </form>
       <Show when={mine}>
         {seat => (
-          <button type="button" onClick={() => props.onJoin(seat().code)}>
+          <TipButton
+            tip="Take your seat in that room again."
+            onClick={() => props.onJoin(seat().code)}
+          >
             Return to your match ({seat().code})
-          </button>
+          </TipButton>
         )}
       </Show>
       <Show when={rooms() === null}>
@@ -80,25 +98,31 @@ export function OpenGames(props: {
       </Show>
       <Show when={rooms()?.length}>
         <ul>
-          <For each={rooms()}>
+          {/* By position: the list is fetched anew every few seconds, and
+              an open tooltip needs its button to stay. */}
+          <Index each={rooms()}>
             {room => (
               <li>
-                <button
-                  type="button"
+                <TipButton
                   class="open"
-                  disabled={room.filled >= room.total}
-                  onClick={() => props.onJoin(room.code)}
+                  tip={
+                    room().filled >= room().total
+                      ? 'Every seat is taken.'
+                      : 'Join this room.'
+                  }
+                  inactive={room().filled >= room().total}
+                  onClick={() => props.onJoin(room().code)}
                 >
-                  <span>{room.code}</span>
+                  <span>{room().code}</span>
                   <small>
-                    {room.filled} of {room.total} seats taken
-                    {room.ai > 0 ? `, ${room.ai} computer` : ''} ·{' '}
-                    {age(room.ageMs)}
+                    {room().filled} of {room().total} seats taken
+                    {room().ai > 0 ? `, ${room().ai} computer` : ''} ·{' '}
+                    {age(room().ageMs)}
                   </small>
-                </button>
+                </TipButton>
               </li>
             )}
-          </For>
+          </Index>
         </ul>
       </Show>
     </section>

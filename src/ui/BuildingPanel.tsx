@@ -7,6 +7,7 @@
  */
 import {
   For,
+  Index,
   Show,
   createEffect,
   createMemo,
@@ -29,7 +30,6 @@ import {
   auraReach,
   hasCycle,
   inputLines,
-  installedNames,
   paddyReach,
   saleLines,
   produces,
@@ -50,13 +50,30 @@ import {GoodIcon, Glyph} from './icons';
 import {PeopleSections} from './PeoplePanel';
 import {useMe, useStanding} from './standing';
 import {myPlayerId, players, selectedBuilding, simTick} from './store';
-import {otherOwnerWords} from './vassalView';
+import {Info, TipButton} from './Tooltip';
+import {
+  DEMOLISH_WORDS,
+  PAUSE_WORDS,
+  RESUME_WORDS,
+  statusWords,
+  SUPPLY_FIRST_WORDS,
+  upgradeTip,
+  upgradeWords,
+  VASSAL_WORDS,
+} from './tooltipText';
+import {isVassal, otherOwnerWords} from './vassalView';
 
-function Bar(props: {label: string; value: number}): JSX.Element {
+function Bar(props: {
+  label: string;
+  value: number;
+  about: string;
+}): JSX.Element {
   const percent = (): number => Math.round(props.value * 100);
   return (
     <div class="bar-row">
-      <span>{props.label}</span>
+      <Info tabindex={-1} tip={props.about}>
+        {props.label}
+      </Info>
       <div
         class="bar"
         role="progressbar"
@@ -74,23 +91,28 @@ function Input(props: {line: InputLine}): JSX.Element {
   const name = (): string =>
     props.line.good ? goodDef(props.line.good).name : 'Food';
   return (
-    <li
-      class="slot"
-      classList={{missing: props.line.missing}}
-      title={`${name()}: ${props.line.have} here, ${props.line.need} a cycle${
-        props.line.missing ? ' (missing)' : ''
-      }`}
-    >
-      <Show when={props.line.good} fallback={<Glyph name="food" />}>
-        <GoodIcon good={props.line.good || 1} />
-      </Show>
-      <span>
-        {props.line.have}
-        <span class="faint"> / {props.line.need}</span>
-      </span>
-      <Show when={props.line.missing}>
-        <Glyph name="warning" class="badge" label="Missing" />
-      </Show>
+    <li>
+      <Info
+        class="slot"
+        classList={{missing: props.line.missing}}
+        tabindex={-1}
+        tip={{
+          title: name(),
+          text: `${props.line.have} here, ${props.line.need} needed for a cycle.`,
+          note: props.line.missing ? 'Missing' : null,
+        }}
+      >
+        <Show when={props.line.good} fallback={<Glyph name="food" />}>
+          <GoodIcon good={props.line.good || 1} />
+        </Show>
+        <span>
+          {props.line.have}
+          <span class="faint"> / {props.line.need}</span>
+        </span>
+        <Show when={props.line.missing}>
+          <Glyph name="warning" class="badge" label="Missing" />
+        </Show>
+      </Info>
     </li>
   );
 }
@@ -103,7 +125,7 @@ function Pile(props: {title: string; amounts: GoodAmounts}): JSX.Element {
         when={goodEntries(props.amounts).length > 0}
         fallback={<div class="faint">Nothing</div>}
       >
-        <Goods amounts={props.amounts} />
+        <Goods amounts={props.amounts} tips />
       </Show>
     </section>
   );
@@ -113,7 +135,11 @@ function Pile(props: {title: string; amounts: GoodAmounts}): JSX.Element {
 function Health(props: {building: BuildingSnap}): JSX.Element {
   return (
     <section>
-      <Bar label="Walls" value={props.building.hp / props.building.maxHp} />
+      <Bar
+        label="Walls"
+        value={props.building.hp / props.building.maxHp}
+        about="What is left of its walls. At nothing, the building is destroyed."
+      />
     </section>
   );
 }
@@ -166,10 +192,13 @@ function Sales(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
       <div class="sales">
         <For each={SELLABLE_GOODS}>
           {good => (
-            <button
+            <TipButton
               class="sale"
               aria-pressed={chosen().includes(good)}
-              title={goodDef(good).name}
+              tip={{
+                title: goodDef(good).name,
+                text: `${chosen().includes(good) ? 'On sale. Click to stop selling it.' : 'Click to sell it.'}\nThe next sale fetches ${lines().get(good)!.price.toFixed(2)} coin.`,
+              }}
               onClick={() => toggle(good)}
             >
               <GoodIcon good={good} />
@@ -177,7 +206,7 @@ function Sales(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
               <span class="sale-price">
                 {lines().get(good)!.price.toFixed(2)}
               </span>
-            </button>
+            </TipButton>
           )}
         </For>
       </div>
@@ -220,8 +249,15 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
         fallback={
           <>
             <div class="faint">
-              {otherOwnerWords(players(), b().owner, myPlayerId())} Only what is
-              outside shows.
+              <Show
+                when={isVassal(players(), b().owner)}
+                fallback={otherOwnerWords(players(), b().owner, myPlayerId())}
+              >
+                <Info tip={VASSAL_WORDS}>
+                  {otherOwnerWords(players(), b().owner, myPlayerId())}
+                </Info>
+              </Show>{' '}
+              Only what is outside shows.
             </div>
             <Show when={isAttackable(b()) && !isSite()}>
               <Health building={b()} />
@@ -238,15 +274,23 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             </div>
           )}
         </Show>
-        <Show when={installedNames(b()).length > 0 || b().surveyed}>
+        <Show when={b().upgrades.length > 0 || b().surveyed}>
           <div class="worker">
-            <For each={installedNames(b())}>
-              {name => <span class="tag">{name}</span>}
+            <For each={b().upgrades}>
+              {id => (
+                <Info class="tag" tabindex={-1} tip={upgradeWords(id)}>
+                  {upgradeDef(id).name}
+                </Info>
+              )}
             </For>
             <Show when={b().surveyed}>
-              <span class="tag" title="The scribe’s survey: 25% more rice">
+              <Info
+                class="tag"
+                tabindex={-1}
+                tip="The scribe’s survey: its crops yield 25% more."
+              >
                 Surveyed
-              </span>
+              </Info>
             </Show>
           </div>
         </Show>
@@ -259,7 +303,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             (def().workers > 0 && fieldLine(b(), simTick()) === null)
           }
         >
-          <div class={`status ${status().tone}`}>
+          <Info class={`status ${status().tone}`} tip={statusWords(b())}>
             <Show
               when={status().good}
               fallback={
@@ -269,7 +313,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
               <GoodIcon good={status().good || 1} />
             </Show>
             {isSite() && !b().paused ? 'Building site' : status().text}
-          </div>
+          </Info>
         </Show>
 
         <Show when={isSite()}>
@@ -277,9 +321,15 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             <h3>Waiting for</h3>
             <Show
               when={stillNeeded(b()).length > 0}
-              fallback={<Bar label="Building" value={b().build01} />}
+              fallback={
+                <Bar
+                  label="Building"
+                  value={b().build01}
+                  about="How far the building work has come."
+                />
+              }
             >
-              <Goods amounts={b().needs} />
+              <Goods amounts={b().needs} tips />
             </Show>
           </section>
         </Show>
@@ -296,22 +346,32 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
                   {w().count > 1 ? `${w().count} × ` : ''}
                   {w().name}
                 </span>
-                <span class="tag" classList={{warn: !w().staffed}}>
+                <Info
+                  class="tag"
+                  classList={{warn: !w().staffed}}
+                  tabindex={-1}
+                  tip="Whether the worker has taken the post."
+                >
                   {w().staffed ? 'Here' : 'Not here'}
-                </span>
+                </Info>
                 <Show
                   when={w().tool}
                   fallback={<span class="faint">No tool needed</span>}
                 >
-                  <span
+                  <Info
                     class="tag"
                     classList={{warn: w().toolMissing}}
-                    title={w().toolMissing ? 'None in store' : 'Its tool'}
+                    tabindex={-1}
+                    tip={
+                      w().toolMissing
+                        ? 'The tool this trade needs. None is in your stores.'
+                        : 'The tool this trade needs.'
+                    }
                   >
                     <GoodIcon good={w().tool || 1} />
                     {goodDef(w().tool || 1).name}
                     {w().toolMissing ? ' missing' : ''}
-                  </span>
+                  </Info>
                 </Show>
               </div>
             </section>
@@ -322,7 +382,9 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           <section>
             <h3>Inputs</h3>
             <ul class="slots">
-              <For each={inputs()}>{line => <Input line={line} />}</For>
+              {/* By position: each snapshot makes new lines, and an open
+                  tooltip needs its button to stay. */}
+              <Index each={inputs()}>{line => <Input line={line()} />}</Index>
             </ul>
           </section>
         </Show>
@@ -384,8 +446,16 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
 
         <Show when={hasCycle(b())}>
           <section>
-            <Bar label="This cycle" value={b().progress01} />
-            <Bar label="Last 5 minutes" value={b().productivity01} />
+            <Bar
+              label="This cycle"
+              value={b().progress01}
+              about="How far the work in hand has come."
+            />
+            <Bar
+              label="Last 5 minutes"
+              value={b().productivity01}
+              about="The share of the last five minutes it spent working."
+            />
             <Show when={blessed().from}>
               {from => (
                 <div class="faint">
@@ -408,10 +478,16 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
               <h3>Installing: {upgradeDef(upgrade() || 1).name}</h3>
               <Show
                 when={stillNeeded(b()).length > 0}
-                fallback={<Bar label="Installing" value={b().build01} />}
+                fallback={
+                  <Bar
+                    label="Installing"
+                    value={b().build01}
+                    about="How far the upgrade has come."
+                  />
+                }
               >
                 <div class="faint">Waiting for</div>
-                <Goods amounts={b().needs} />
+                <Goods amounts={b().needs} tips />
               </Show>
             </section>
           )}
@@ -421,18 +497,18 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           <div class="actions">
             <For each={offers()}>
               {offer => (
-                <button
+                <TipButton
                   class="upgrade"
-                  aria-disabled={offer.lock !== null}
+                  inactive={offer.lock !== null}
                   classList={{locked: offer.lock !== null}}
-                  onClick={() => {
-                    if (offer.lock !== null) return;
+                  tip={upgradeTip(offer.def.id, offer.lock)}
+                  onClick={() =>
                     props.hooks.onCommand?.({
                       kind: CommandKind.upgrade,
                       buildingId: b().id,
                       upgrade: offer.def.id,
-                    });
-                  }}
+                    })
+                  }
                 >
                   <Glyph name={offer.lock ? 'lock' : 'upgrade'} />
                   <span>
@@ -445,12 +521,13 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
                   <Show when={offer.lock}>
                     <span class="card-note">{offer.lock}</span>
                   </Show>
-                </button>
+                </TipButton>
               )}
             </For>
             <Show when={isSite() || b().upgrade}>
-              <button
+              <TipButton
                 aria-pressed={b().priority}
+                tip={SUPPLY_FIRST_WORDS}
                 onClick={() =>
                   props.hooks.onCommand?.({
                     kind: CommandKind.setSitePriority,
@@ -461,10 +538,11 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
               >
                 <Glyph name="flag" />
                 Supply first
-              </button>
+              </TipButton>
             </Show>
-            <button
+            <TipButton
               aria-pressed={b().paused}
+              tip={b().paused ? RESUME_WORDS : PAUSE_WORDS}
               onClick={() =>
                 props.hooks.onCommand?.({
                   kind: CommandKind.setPaused,
@@ -475,9 +553,10 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             >
               <Glyph name={b().paused ? 'play' : 'pause'} />
               {b().paused ? 'Resume' : 'Pause'}
-            </button>
-            <button
+            </TipButton>
+            <TipButton
               class="danger"
+              tip={DEMOLISH_WORDS}
               onClick={() =>
                 props.hooks.onCommand?.({
                   kind: CommandKind.demolish,
@@ -487,7 +566,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             >
               <Glyph name="demolish" />
               Demolish
-            </button>
+            </TipButton>
           </div>
         </Show>
       </Show>

@@ -30,6 +30,7 @@ import {SEAT_COLOURS} from '../shared/seatColours';
 import {DIFFICULTY_DEFS, parseDifficultyId} from '../sim/defs/difficulty';
 import {MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
+import {Info, TipButton} from './Tooltip';
 
 const seatColour = (seat: number): string =>
   `#${(SEAT_COLOURS[seat % SEAT_COLOURS.length] ?? 0).toString(16).padStart(6, '0')}`;
@@ -66,6 +67,9 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
   });
   const sizeBySeats = (): number =>
     MAP_SIZE_BY_SEATS[view().seats.length + computers()]!;
+  /** Why a setting will not move, for a guest's tooltips. */
+  const hostOnly = (): string | null =>
+    isHost() ? null : 'Only the host can change this';
 
   const [copied, setCopied] = createSignal(false);
   const share = (): void => {
@@ -93,18 +97,32 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
         <span>
           Room <strong class="code">{view().code}</strong>
         </span>
-        <button type="button" onClick={share}>
+        <TipButton
+          tip="Pass on a link that brings others to this room."
+          onClick={share}
+        >
           {copied() ? 'Link copied' : 'Copy invite link'}
-        </button>
-        <label>
+        </TipButton>
+        <div class="field">
           <input
             type="checkbox"
+            aria-label="Show in the list of open games"
             checked={view().open}
             disabled={!isHost()}
             onChange={e => props.hooks.onListed(e.currentTarget.checked)}
-          />{' '}
-          Show in the list of open games
-        </label>
+          />
+          {/* Ticks the box too, as the words beside one should. */}
+          <Info
+            inactive={!isHost()}
+            tip={{
+              text: 'Let anyone find this room on the start screen.',
+              note: hostOnly(),
+            }}
+            onClick={() => props.hooks.onListed(!view().open)}
+          >
+            Show in the list of open games
+          </Info>
+        </div>
       </section>
 
       <section>
@@ -125,10 +143,21 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
         </ol>
       </section>
 
-      <fieldset class="settings" disabled={!isHost()}>
-        <label>
-          Computer seats
+      {/* Each field is disabled for a guest, not the set: that would take
+          the tooltips on their names with it. */}
+      <fieldset class="settings">
+        <div class="field">
+          <Info
+            tip={{
+              text: 'How many computer players share the map.',
+              note: hostOnly(),
+            }}
+          >
+            Computer seats
+          </Info>
           <select
+            aria-label="Computer seats"
+            disabled={!isHost()}
             value={String(computers())}
             onChange={e =>
               props.hooks.onConfig({ai: Number(e.currentTarget.value)})
@@ -142,10 +171,19 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
               )}
             </For>
           </select>
-        </label>
-        <label>
-          Computer strength
+        </div>
+        <div class="field">
+          <Info
+            tip={{
+              text: 'The strength of the computer players.',
+              note: hostOnly(),
+            }}
+          >
+            Computer strength
+          </Info>
           <select
+            aria-label="Computer strength"
+            disabled={!isHost()}
             onChange={e =>
               props.hooks.onConfig({difficulty: e.currentTarget.value})
             }
@@ -165,10 +203,16 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
               )}
             </For>
           </select>
-        </label>
-        <label>
-          Map size
+        </div>
+        <div class="field">
+          <Info
+            tip={{text: 'How many tiles across the map is.', note: hostOnly()}}
+          >
+            Map size
+          </Info>
           <select
+            aria-label="Map size"
+            disabled={!isHost()}
             onChange={e => {
               const size = Number(e.currentTarget.value);
               props.hooks.onConfig({size: size > 0 ? size : null});
@@ -185,10 +229,16 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
               )}
             </For>
           </select>
-        </label>
-        <label>
-          Seed
+        </div>
+        <div class="field">
+          <Info
+            tip={{text: 'The number the map is made from.', note: hostOnly()}}
+          >
+            Seed
+          </Info>
           <input
+            aria-label="Seed"
+            disabled={!isHost()}
             value={view().config.seed}
             size={9}
             inputmode="numeric"
@@ -199,14 +249,18 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
               } else e.currentTarget.value = String(view().config.seed);
             }}
           />
-        </label>
+        </div>
         <Show when={computers() > 0}>
           <small>Computer seats do nothing yet.</small>
         </Show>
       </fieldset>
 
       <section>
-        <h2>Table talk</h2>
+        <h2>
+          <Info tip="Everybody in the room reads what is said here.">
+            Table talk
+          </Info>
+        </h2>
         <div class="chat-log" ref={log} aria-live="polite">
           <For each={view().chat}>
             {line => (
@@ -239,13 +293,17 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
           when={isHost()}
           fallback={<span>Waiting for the host to start the match.</span>}
         >
-          <button class="primary" type="button" onClick={props.hooks.onStart}>
+          <TipButton
+            class="primary"
+            tip="Start the match for everybody in the room."
+            onClick={() => props.hooks.onStart()}
+          >
             Start match
-          </button>
+          </TipButton>
         </Show>
-        <button type="button" onClick={props.onLeave}>
+        <TipButton tip="Leave the room." onClick={() => props.onLeave()}>
           Leave
-        </button>
+        </TipButton>
       </div>
     </>
   );
@@ -303,12 +361,18 @@ export function Lobby(props: {
               {error()}
             </p>
             <div class="actions">
-              <button type="button" onClick={props.onRetry}>
+              <TipButton
+                tip="Try the server again."
+                onClick={() => props.onRetry()}
+              >
                 Try again
-              </button>
-              <button type="button" onClick={props.onLeave}>
+              </TipButton>
+              <TipButton
+                tip="Back to the start screen."
+                onClick={() => props.onLeave()}
+              >
                 Back
-              </button>
+              </TipButton>
             </div>
           </>
         }
@@ -318,9 +382,12 @@ export function Lobby(props: {
           fallback={
             <>
               <p>Reaching the server…</p>
-              <button type="button" onClick={props.onLeave}>
+              <TipButton
+                tip="Back to the start screen."
+                onClick={() => props.onLeave()}
+              >
                 Back
-              </button>
+              </TipButton>
             </>
           }
         >

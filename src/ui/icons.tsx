@@ -172,7 +172,6 @@ function Drawing(props: {
       aria-label={props.label}
       aria-hidden={props.label ? undefined : 'true'}
     >
-      {props.label ? <title>{props.label}</title> : null}
       {props.paths.map(d =>
         d.startsWith('f:') ? (
           <path d={d.slice(2)} fill="currentColor" stroke="none" />

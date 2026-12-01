@@ -46,6 +46,11 @@ export function isVassalOf(
   return players.some(p => p.id === seat && p.lord === lord);
 }
 
+/** Whether the seat is anybody's vassal. */
+export function isVassal(players: readonly PlayerSnap[], seat: Owner): boolean {
+  return players.some(p => p.id === seat && p.lord !== NO_ID);
+}
+
 /** Whose building or person this is, where it is not the watching seat's. */
 export function otherOwnerWords(
   players: readonly PlayerSnap[],

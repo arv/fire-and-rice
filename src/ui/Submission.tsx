@@ -5,13 +5,15 @@
  * An offer is not a passing notice: it stays until it is answered or taken
  * back, and takes no focus. Only its one line is announced (offerNews).
  */
-import {For, Show, createMemo, type JSX} from 'solid-js';
+import {For, Index, Show, createMemo, type JSX} from 'solid-js';
 import {SEAT_COLOURS} from '../shared/seatColours';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {Owner} from '../sim/ids/types';
 import type {HudHooks} from './hooks';
 import {myPlayerId, players, speed} from './store';
 import './submission.css';
+import {Info, TipButton} from './Tooltip';
+import {ACCEPT_WORDS, REFUSE_WORDS, VASSAL_WORDS} from './tooltipText';
 import {offersTo, seatLabel, TRIBUTE_PERCENT, ties} from './vassalView';
 
 /** The seat's colour, as its roofs and its marks on the minimap have it. */
@@ -43,10 +45,16 @@ function Offer(props: {from: Owner; hooks: HudHooks}): JSX.Element {
       </p>
       <Show when={props.hooks.onCommand}>
         <div class="answers">
-          <button class="accept" onClick={() => answer(true)}>
+          <TipButton
+            class="accept"
+            tip={ACCEPT_WORDS}
+            onClick={() => answer(true)}
+          >
             Accept
-          </button>
-          <button onClick={() => answer(false)}>Refuse</button>
+          </TipButton>
+          <TipButton tip={REFUSE_WORDS} onClick={() => answer(false)}>
+            Refuse
+          </TipButton>
         </div>
         <p class="faint">
           <Show
@@ -77,27 +85,29 @@ export function Vassals(): JSX.Element {
   return (
     <Show when={all().length > 0}>
       <ul class="vassals" aria-label="Vassals">
-        <For each={all()}>
+        {/* By position: each frame's players make new ties, and an open
+            tooltip needs its button to stay. */}
+        <Index each={all()}>
           {tie => (
-            <li
-              title={`A vassal only defends its own town. It sends its lord ${TRIBUTE_PERCENT}% of its rice harvest and counts as defeated.`}
-            >
-              <Swatch seat={tie.vassal} />
-              <Show
-                when={tie.lord === myPlayerId()}
-                fallback={
-                  <>
-                    {seatLabel(tie.vassal, myPlayerId())} serves{' '}
-                    <Swatch seat={tie.lord} />
-                    {seatLabel(tie.lord, myPlayerId())}
-                  </>
-                }
-              >
-                {seatLabel(tie.vassal, myPlayerId())} is your vassal
-              </Show>
+            <li>
+              <Info tip={VASSAL_WORDS}>
+                <Swatch seat={tie().vassal} />
+                <Show
+                  when={tie().lord === myPlayerId()}
+                  fallback={
+                    <>
+                      {seatLabel(tie().vassal, myPlayerId())} serves{' '}
+                      <Swatch seat={tie().lord} />
+                      {seatLabel(tie().lord, myPlayerId())}
+                    </>
+                  }
+                >
+                  {seatLabel(tie().vassal, myPlayerId())} is your vassal
+                </Show>
+              </Info>
             </li>
           )}
-        </For>
+        </Index>
       </ul>
     </Show>
   );

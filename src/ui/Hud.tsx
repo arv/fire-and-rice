@@ -2,7 +2,7 @@
  * The match's interface: the top bar, the build menu, the panel for what is
  * selected, the control groups and the lines of news.
  */
-import {For, Show, createMemo, type JSX} from 'solid-js';
+import {For, Index, Show, createMemo, type JSX} from 'solid-js';
 import {
   CHARGE_KEY,
   HOLD_KEY,
@@ -41,6 +41,18 @@ import {
   type UnitSummary,
 } from './store';
 import {Offers} from './Submission';
+import {Info, TipButton} from './Tooltip';
+import {
+  ATTACK_MOVE_WORDS,
+  CHARGE_WORDS,
+  HOLD_WORDS,
+  MOVE_WORDS,
+  PATROL_WORDS,
+  SPEAR_WALL_WORDS,
+  STOP_WORDS,
+  unitWords,
+  VOLLEY_WORDS,
+} from './tooltipText';
 import {TopBar} from './TopBar';
 import {offerNews, offersTo} from './vassalView';
 
@@ -58,21 +70,21 @@ const ABILITIES: readonly {
     name: 'Spear wall',
     glyph: 'wall',
     key: SPEAR_WALL_KEY,
-    help: 'Brace where they stand: less damage taken, and a trebled first blow on a charge. Again, or a move, ends it.',
+    help: SPEAR_WALL_WORDS,
   },
   {
     kind: UnitTypeId.musketeer,
     name: 'Volley',
     glyph: 'volley',
     key: ORDER_KEYS.volley,
-    help: 'Fire at once at a spot. Each shot spends one gunpowder.',
+    help: VOLLEY_WORDS,
   },
   {
     kind: UnitTypeId.samurai,
     name: 'Charge',
     glyph: 'faster',
     key: CHARGE_KEY,
-    help: 'Double speed for 3 seconds and a doubled first blow.',
+    help: CHARGE_WORDS,
   },
 ];
 
@@ -95,11 +107,20 @@ function AbilityButton(props: {
     else props.orders.charge();
   };
   return (
-    <button
+    <TipButton
       aria-pressed={volley() ? orderMode() === 'volley' : braced()}
-      aria-disabled={waiting()}
+      inactive={waiting()}
       classList={{locked: waiting()}}
-      title={props.ability.help}
+      tip={{
+        title: props.ability.name,
+        text: props.ability.help,
+        shortcut: props.ability.key,
+        note: waiting()
+          ? volley()
+            ? 'Nobody can fire now: reloading or out of powder'
+            : 'Nobody is ready to charge yet'
+          : null,
+      }}
       onClick={use}
     >
       <Glyph name={props.ability.glyph} />
@@ -107,7 +128,7 @@ function AbilityButton(props: {
       <Show when={volley()}>
         <span class="faint">{props.row.ammo} shot</span>
       </Show>
-    </button>
+    </TipButton>
   );
 }
 
@@ -116,26 +137,31 @@ function Portraits(props: {hooks: HudHooks}): JSX.Element {
   return (
     <Show when={unitFaces().length > 0}>
       <ul class="faces">
-        <For each={unitFaces()}>
+        {/* By position, as the army and the groups below: a new health
+            figure keeps the same buttons, and an open tooltip with them. */}
+        <Index each={unitFaces()}>
           {face => (
             <li>
-              <button
-                title={`${unitDef(face.kind).name}, rank ${face.rank}, ${Math.round(face.health01 * 100)}% health`}
-                onClick={e => props.hooks.onPickUnit(face.id, e.shiftKey)}
+              <TipButton
+                tip={{
+                  title: `${unitDef(face().kind).name}, rank ${face().rank}`,
+                  text: `${Math.round(face().health01 * 100)}% health. Click to select this one alone; Shift-click to leave it out.`,
+                }}
+                onClick={e => props.hooks.onPickUnit(face().id, e.shiftKey)}
               >
                 <span class="face-name">
-                  {unitDef(face.kind).name.slice(0, 3)}
+                  {unitDef(face().kind).name.slice(0, 3)}
                 </span>
-                <span class="face-rank">{'▪'.repeat(face.rank)}</span>
+                <span class="face-rank">{'▪'.repeat(face().rank)}</span>
                 <span class="bar">
                   <span
-                    style={{width: `${Math.round(face.health01 * 100)}%`}}
+                    style={{width: `${Math.round(face().health01 * 100)}%`}}
                   />
                 </span>
-              </button>
+              </TipButton>
             </li>
           )}
-        </For>
+        </Index>
       </ul>
     </Show>
   );
@@ -153,25 +179,37 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
   return (
     <Show when={army().rows.length > 0 || army().inside > 0}>
       <div class="army panel" role="group" aria-label="Army">
-        <button
-          title="Select every soldier"
+        <TipButton
+          tip="Select every soldier of yours outside buildings."
           onClick={() => props.hooks.onSelectArmy()}
         >
           <Glyph name="soldier" />
           Army
-        </button>
-        <For each={army().rows}>
+        </TipButton>
+        <Index each={army().rows}>
           {row => (
-            <button onClick={() => props.hooks.onSelectArmy(row.kind)}>
-              {total(row)} {unitDef(row.kind).name}
-              <Show when={ranked(row)}>
-                <span class="faint"> ({ranked(row)})</span>
+            <TipButton
+              tip={{
+                title: unitDef(row().kind).name,
+                text: `${unitWords(row().kind)}\nClick to select all of this kind outside buildings.`,
+              }}
+              onClick={() => props.hooks.onSelectArmy(row().kind)}
+            >
+              {total(row())} {unitDef(row().kind).name}
+              <Show when={ranked(row())}>
+                <span class="faint"> ({ranked(row())})</span>
               </Show>
-            </button>
+            </TipButton>
           )}
-        </For>
+        </Index>
         <Show when={army().inside > 0}>
-          <span class="faint">{army().inside} in buildings</span>
+          <Info
+            class="faint"
+            tabindex={-1}
+            tip="Soldiers inside your buildings. Open one to see them."
+          >
+            {army().inside} in buildings
+          </Info>
         </Show>
       </div>
     </Show>
@@ -185,23 +223,27 @@ const ARMED: readonly {
   glyph: GlyphName;
   /** What the next click does while it is armed. */
   hint: string;
+  about: string;
 }[] = [
   {
     mode: 'attack',
     name: 'Attack move',
     glyph: 'soldier',
+    about: ATTACK_MOVE_WORDS,
     hint: 'Click a spot to attack-move there, or an enemy to attack it.',
   },
   {
     mode: 'move',
     name: 'Move',
     glyph: 'move',
+    about: MOVE_WORDS,
     hint: 'Click a spot to walk there past everything.',
   },
   {
     mode: 'patrol',
     name: 'Patrol',
     glyph: 'patrol',
+    about: PATROL_WORDS,
     hint: 'Click the far end of the patrol.',
   },
 ];
@@ -238,27 +280,38 @@ function CommandCard(props: {
       <div class="actions">
         <For each={ARMED}>
           {order => (
-            <button
+            <TipButton
               aria-pressed={orderMode() === order.mode}
+              tip={{
+                title: order.name,
+                text: order.about,
+                shortcut: ORDER_KEYS[order.mode],
+              }}
               onClick={() =>
                 props.orders.arm(orderMode() === order.mode ? null : order.mode)
               }
             >
               <Glyph name={order.glyph} />
               {order.name} <kbd>{ORDER_KEYS[order.mode]}</kbd>
-            </button>
+            </TipButton>
           )}
         </For>
         <Show when={soldiers()}>
-          <button onClick={() => props.orders.hold()}>
+          <TipButton
+            tip={{title: 'Hold', text: HOLD_WORDS, shortcut: HOLD_KEY}}
+            onClick={() => props.orders.hold()}
+          >
             <Glyph name="hold" />
             Hold <kbd>{HOLD_KEY}</kbd>
-          </button>
+          </TipButton>
         </Show>
-        <button onClick={() => props.orders.stop()}>
+        <TipButton
+          tip={{title: 'Stop', text: STOP_WORDS, shortcut: STOP_KEY}}
+          onClick={() => props.orders.stop()}
+        >
           <Glyph name="stop" />
           Stop <kbd>{STOP_KEY}</kbd>
-        </button>
+        </TipButton>
       </div>
       <div class="faint">
         <Show
@@ -291,18 +344,22 @@ function UnitPanel(props: {hooks: HudHooks}): JSX.Element {
       <aside class="building-panel panel" aria-label="Selected people">
         <h2>{selectedUnits().length} selected</h2>
         <ul class="unit-list">
-          <For each={unitSummary()}>
+          <Index each={unitSummary()}>
             {row => (
               <li>
-                <span>
-                  {row.count} × {unitDef(row.kind).name}
-                </span>
-                <div class="bar" title="Mean health">
-                  <div style={{width: `${Math.round(row.health01 * 100)}%`}} />
+                <Info
+                  tip={`${unitWords(row().kind)}\nMean health ${Math.round(row().health01 * 100)}%.`}
+                >
+                  {row().count} × {unitDef(row().kind).name}
+                </Info>
+                <div class="bar">
+                  <div
+                    style={{width: `${Math.round(row().health01 * 100)}%`}}
+                  />
                 </div>
               </li>
             )}
-          </For>
+          </Index>
         </ul>
         <Portraits hooks={props.hooks} />
         <Show when={props.hooks.orders}>
@@ -344,29 +401,33 @@ function PlacingHint(): JSX.Element {
 function Groups(props: {hooks: HudHooks}): JSX.Element {
   return (
     <div class="groups" role="toolbar" aria-label="Control groups">
-      <For each={groupChips()}>
+      <Index each={groupChips()}>
         {chip => (
-          <button
+          <TipButton
             class="group panel"
-            aria-pressed={chip.current}
-            title={`Group ${chip.digit}: press again to go there`}
-            onClick={() => props.hooks.onGroup(chip.digit)}
+            aria-pressed={chip().current}
+            tip={{
+              title: `Group ${chip().digit}`,
+              shortcut: String(chip().digit),
+              text: 'Select it; click again to go there. Ctrl+number sets a group, Shift+number adds the selected people.',
+            }}
+            onClick={() => props.hooks.onGroup(chip().digit)}
           >
-            <kbd>{chip.digit}</kbd>
+            <kbd>{chip().digit}</kbd>
             <Show
-              when={chip.building}
+              when={chip().building}
               fallback={
                 <>
                   <Glyph name="people" />
-                  {chip.count}
+                  {chip().count}
                 </>
               }
             >
               {type => <span>{buildingDef(type()).name}</span>}
             </Show>
-          </button>
+          </TipButton>
         )}
-      </For>
+      </Index>
     </div>
   );
 }
@@ -428,7 +489,10 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
       <div class="side">
         <BuildingPanel hooks={props.hooks} />
         <UnitPanel hooks={props.hooks} />
-        <Minimap source={props.hooks.minimap} />
+        <Minimap
+          source={props.hooks.minimap}
+          orders={!!props.hooks.onCommand}
+        />
       </div>
       <div class="bottom">
         <Show when={props.hooks.onCommand}>

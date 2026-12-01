@@ -3,7 +3,7 @@
  * soldiers on order at the headquarters and castles, who is in a garrison,
  * and what the smithies keep in store.
  */
-import {For, Show, createMemo, type JSX} from 'solid-js';
+import {For, Index, Show, createMemo, type JSX} from 'solid-js';
 import type {BuildingSnap} from '../protocol/messages';
 import {buildingDef} from '../sim/defs/buildings';
 import {
@@ -35,6 +35,8 @@ import {
   withKeep,
 } from './peopleView';
 import {useMe} from './standing';
+import {Info, TipButton} from './Tooltip';
+import {armTip, unitWords} from './tooltipText';
 
 interface Props {
   building: BuildingSnap;
@@ -49,7 +51,9 @@ function Recruits(props: Props): JSX.Element {
     <section>
       <h3>New settlers</h3>
       <div class="bar-row">
-        <span>Next one</span>
+        <Info tabindex={-1} tip="How near the next settler is.">
+          Next one
+        </Info>
         <div
           class="bar"
           role="progressbar"
@@ -74,11 +78,11 @@ function Order(props: Props & {unit: UnitTypeId}): JSX.Element {
     props.building.training.length >= MAX_TRAINING_QUEUE;
   return (
     <li>
-      <button
+      <TipButton
         class="order"
-        aria-disabled={full()}
+        inactive={full()}
         classList={{locked: full()}}
-        title={`Arm one more ${def().name.toLowerCase()}`}
+        tip={armTip(props.unit, full())}
         onClick={() =>
           props.hooks.onCommand?.({
             kind: CommandKind.assembleSoldier,
@@ -89,14 +93,15 @@ function Order(props: Props & {unit: UnitTypeId}): JSX.Element {
       >
         <span>{def().name}</span>
         <Goods amounts={def().equipment ?? {}} />
-      </button>
-      <span class="count" title="On order">
+      </TipButton>
+      <Info class="count" tabindex={-1} tip="How many are on order here.">
         {count() > 0 ? count() : ''}
-      </span>
-      <button
+      </Info>
+      <TipButton
         class="step"
         aria-label={`Take back one ${def().name.toLowerCase()}`}
-        disabled={count() === 0}
+        tip={`Take one ${def().name.toLowerCase()} off the order.`}
+        inactive={count() === 0}
         onClick={() =>
           props.hooks.onCommand?.({
             kind: CommandKind.cancelSoldier,
@@ -106,7 +111,7 @@ function Order(props: Props & {unit: UnitTypeId}): JSX.Element {
         }
       >
         −
-      </button>
+      </TipButton>
     </li>
   );
 }
@@ -124,10 +129,10 @@ function Soldiers(props: Props): JSX.Element {
       <Show when={lacks()}>
         {text => <div class="note warn">{text()}</div>}
       </Show>
-      <button
+      <TipButton
         class="keep"
         aria-pressed={props.building.keepGarrisons}
-        title="Arm ashigaru or musketeers here, unasked, while a garrison has room"
+        tip="Arm ashigaru or musketeers here, unasked, while a garrison has room."
         onClick={() =>
           props.hooks.onCommand?.({
             kind: CommandKind.setKeepGarrisons,
@@ -138,7 +143,7 @@ function Soldiers(props: Props): JSX.Element {
       >
         <Glyph name={props.building.keepGarrisons ? 'check' : 'soldier'} />
         Keep garrisons full
-      </button>
+      </TipButton>
     </section>
   );
 }
@@ -154,7 +159,7 @@ function Brought(props: Props): JSX.Element {
     >
       <section>
         <h3>Brought here</h3>
-        <Goods amounts={props.building.inputs} />
+        <Goods amounts={props.building.inputs} tips />
       </section>
     </Show>
   );
@@ -189,10 +194,18 @@ function InAndOut(props: Props): JSX.Element {
           }
         >
           <div class="actions">
-            <button onClick={() => sendOut(1)}>Send one out</button>
-            <button onClick={() => sendOut(MOST_SENT_OUT)}>
+            <TipButton
+              tip="Send the healthiest one out of the door."
+              onClick={() => sendOut(1)}
+            >
+              Send one out
+            </TipButton>
+            <TipButton
+              tip="Empty it, but for the one who has to stay."
+              onClick={() => sendOut(MOST_SENT_OUT)}
+            >
               Send all but one out
-            </button>
+            </TipButton>
           </div>
         </Show>
       </Show>
@@ -211,21 +224,25 @@ function Garrison(props: Props): JSX.Element {
   return (
     <section>
       <h3>Garrison</h3>
-      <div class="worker">
+      <Info
+        class="worker"
+        tabindex={-1}
+        tip="Soldiers inside, and the room there is."
+      >
         <Glyph name="soldier" />
         {props.building.garrison} / {buildingDef(props.building.type).garrison}
-      </div>
+      </Info>
       <ul class="troops">
-        <For each={rows()}>
+        <Index each={rows()}>
           {row => (
             <li>
-              <span>
-                {row.count} × {unitDef(row.kind).name}
-              </span>
-              <span class="faint">rank {row.rank}</span>
+              <Info tabindex={-1} tip={unitWords(row().kind)}>
+                {row().count} × {unitDef(row().kind).name}
+              </Info>
+              <span class="faint">rank {row().rank}</span>
             </li>
           )}
-        </For>
+        </Index>
       </ul>
       <InAndOut {...props} />
     </section>
@@ -258,42 +275,62 @@ function Smithy(props: Props): JSX.Element {
             const name = (): string => goodDef(t().good).name;
             return (
               <li classList={{off: t().keep === 0}}>
-                <button
+                <TipButton
                   class="step"
                   aria-label={`${name()}: forge sooner`}
-                  title="Forge sooner"
-                  disabled={i === 0}
+                  tip="Forge this sooner: move it up the list."
+                  inactive={i === 0}
                   onClick={() => send(movedUp(targets(), i))}
                 >
                   <Glyph name="upgrade" />
-                </button>
-                <span class="item" title={later() ? `From ${later()}` : name()}>
+                </TipButton>
+                <Info
+                  class="item"
+                  tabindex={-1}
+                  tip={{
+                    title: name(),
+                    text: 'Smithies work down this list until you have as many of each as it says.',
+                    note: later() ? `From ${later()}` : null,
+                  }}
+                >
                   <GoodIcon good={t().good} />
                   {name()}
                   <Show when={later()}>
                     <Glyph name="lock" label={`From ${later()}`} />
                   </Show>
-                </span>
-                <span class="faint" title="In store now">
+                </Info>
+                <Info
+                  class="faint"
+                  tabindex={-1}
+                  tip="How many are in store now."
+                >
                   {me()?.stock[t().good] ?? 0} of
-                </span>
-                <button
+                </Info>
+                <TipButton
                   class="step"
                   aria-label={`${name()}: keep one fewer`}
-                  disabled={t().keep === 0}
+                  tip="Keep one fewer in store."
+                  inactive={t().keep === 0}
                   onClick={() => send(withKeep(targets(), i, t().keep - 1))}
                 >
                   −
-                </button>
-                <span class="count">{t().keep}</span>
-                <button
+                </TipButton>
+                <Info
+                  class="count"
+                  tabindex={-1}
+                  tip="How many to keep in store."
+                >
+                  {t().keep}
+                </Info>
+                <TipButton
                   class="step"
                   aria-label={`${name()}: keep one more`}
-                  disabled={t().keep >= MAX_SMITHY_KEEP}
+                  tip="Keep one more in store."
+                  inactive={t().keep >= MAX_SMITHY_KEEP}
                   onClick={() => send(withKeep(targets(), i, t().keep + 1))}
                 >
                   +
-                </button>
+                </TipButton>
               </li>
             );
           }}

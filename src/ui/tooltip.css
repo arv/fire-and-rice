@@ -1,0 +1,104 @@
+/* The one tooltip (Tooltip.tsx): an HTML popover, so it lies over everything
+ * with no z-index, anchored to the button that shows it. It needs no
+ * anchor-name: the button that opens a popover is its anchor. Never set
+ * `display` on .tip, which would show it while it is closed. */
+.tip {
+  position: fixed;
+  /* Above the button and centred on it, slid along to stay in the window;
+     below it where there is no room above. */
+  position-area: block-start;
+  position-try-fallbacks: flip-block;
+  /* A button scrolled out of its panel takes its tooltip with it. */
+  position-visibility: anchors-visible;
+  inset: auto;
+  /* The gap from the button, and from the window's edges. */
+  margin: 8px;
+
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(300px, calc(100% - 16px));
+  padding: 7px 10px 8px;
+  overflow: hidden;
+  /* It never takes a click meant for what lies under it. */
+  pointer-events: none;
+
+  color: #efe6d0;
+  background: rgb(22 19 17 / 0.97);
+  border: 1px solid #6a5d4f;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.5);
+  font:
+    400 12.5px/1.45 'Space Grotesk',
+    system-ui,
+    sans-serif;
+  letter-spacing: normal;
+  text-align: left;
+  text-transform: none;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+  transition: opacity 100ms ease;
+
+  .tip-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 14px;
+    font-size: 13.5px;
+  }
+
+  .tip-body {
+    display: block;
+    white-space: pre-line;
+  }
+
+  .tip-head + .tip-body {
+    margin-top: 2px;
+    color: #d6ccb4;
+  }
+
+  .tip-note {
+    display: block;
+    margin-top: 4px;
+    color: #f0b04a;
+  }
+
+  kbd {
+    font: inherit;
+    font-size: 11px;
+    padding: 0 5px;
+    border: 1px solid #8a7c6a;
+    border-radius: 3px;
+    white-space: nowrap;
+  }
+}
+
+/* How long a pointer rests before a tooltip comes, and how long it stays
+ * once the pointer has gone. */
+:where(button, a)[interestfor] {
+  interest-delay: 400ms 0s;
+}
+
+/* <Info>: a button that looks like what it holds. No specificity, so that a
+ * screen's own class on it wins; the screens that dress every button undo
+ * that for .info in their own sheets. */
+:where(button.info) {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: help;
+}
+
+@starting-style {
+  .tip:popover-open {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tip {
+    transition: none;
+  }
+}
