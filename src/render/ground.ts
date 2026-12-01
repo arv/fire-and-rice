@@ -7,10 +7,10 @@ import * as THREE from 'three';
 import type {MapSnapshot} from '../protocol/messages.ts';
 import {hash2} from '../shared/math.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
-import {inPlayArea, WATER_LEVEL} from '../sim/map.ts';
+import {inPlayArea} from '../sim/map.ts';
 import {fogged, type Fog} from './fog.ts';
 import {groundMaterial} from './groundTexture.ts';
-import {cornerHeight, heightRange} from './heights.ts';
+import {cornerHeight, heightRange, WATER_SURFACE} from './heights.ts';
 import {
   MARGIN_SHADE,
   SEA,
@@ -32,7 +32,6 @@ const CORNERS = [
   [0, 1],
   [1, 1],
 ] as const;
-const WATER_SURFACE = WATER_LEVEL * 0.55;
 
 export class Ground {
   readonly group = new THREE.Group();

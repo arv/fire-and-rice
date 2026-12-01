@@ -223,10 +223,20 @@ function working(rig: Rig, t: number, {work: style, tool}: Mover): void {
       return;
     }
     case 'dip': {
+      // 0 with the net held out over the water, 1 with it in.
+      const down = 0.5 + 0.5 * wave;
+      const spine = 16 + 18 * down;
+      const upper = -38 + 12 * down;
+      const lower = 6;
       stride(rig);
-      rig.turn('spine_01', 'x', 14 + 12 * wave);
-      rig.turn('upperarm_r', 'x', -24 - 20 * wave);
-      rig.turn('lowerarm_r', 'x', 18 * wave);
+      crouch(rig, 0.08 + 0.12 * down, 14 + 14 * down);
+      rig.turn('spine_01', 'x', spine);
+      rig.turn('neck_01', 'x', -spine * 0.5);
+      rig.turn('upperarm_r', 'x', upper);
+      rig.turn('lowerarm_r', 'x', lower);
+      // About the wrist, the net from upright to out and down ahead: this
+      // many degrees forward of upright, whatever the arm and back do.
+      rig.turn('hand_r', 'x', 100 + 40 * down - spine - upper - lower);
       rig.turn('spine_02', 'y', 8 * Math.sin(t * TAU * 2));
       return;
     }
