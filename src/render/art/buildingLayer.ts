@@ -56,9 +56,9 @@ export class BuildingLayer {
     this.kit = kit;
     this.#atlas = atlas;
     this.#fog = fog;
-    this.#material = fogged(artMaterial(atlas), fog);
-    this.#depth = artDepthMaterial(atlas);
-    this.#solid = fogged(artMaterial(atlas, {}, false), fog);
+    this.#material = fogged(artMaterial(atlas, {}, true, true), fog);
+    this.#depth = artDepthMaterial(atlas, true);
+    this.#solid = fogged(artMaterial(atlas, {}, false, true), fog);
     this.#ghostMaterial = artMaterial(atlas, {
       transparent: true,
       opacity: 0.6,
@@ -120,12 +120,17 @@ export class BuildingLayer {
       // Both sides, and in the shadow too: the cut opens the shell, and
       // through it show the backs of walls, which a finished building hides.
       const material = fogged(
-        artMaterial(this.#atlas, {
-          clippingPlanes: [top],
-          clipShadows: true,
-          side: THREE.DoubleSide,
-          shadowSide: THREE.DoubleSide,
-        }),
+        artMaterial(
+          this.#atlas,
+          {
+            clippingPlanes: [top],
+            clipShadows: true,
+            side: THREE.DoubleSide,
+            shadowSide: THREE.DoubleSide,
+          },
+          true,
+          true,
+        ),
         this.#fog,
       );
       let open = this.#open.get(model.geometry);

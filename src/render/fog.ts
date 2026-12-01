@@ -219,6 +219,16 @@ uniform float uFogOn;`,
       .replace(
         '#include <dithering_fragment>',
         `#include <dithering_fragment>
+{
+  // The grade, in the picture's own colours: the shade goes cool and deep,
+  // the light warm, a touch more colour and a gentle S in the contrast.
+  vec3 c = gl_FragColor.rgb;
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(vec3(l), c, 1.07);
+  c *= mix(vec3(0.88, 0.97, 1.03), vec3(1.05, 1.0, 0.92), smoothstep(0.08, 0.7, l));
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.3);
+  gl_FragColor.rgb = clamp(c, 0.0, 1.0);
+}
 if (uFogOn > 0.5) {
   float seen = texture2D(uFogMap, vFogAt / uFogSize).r;
   float known = smoothstep(0.0, 0.5, seen);

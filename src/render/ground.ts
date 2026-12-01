@@ -9,6 +9,7 @@ import {hash2} from '../shared/math.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {inPlayArea} from '../sim/map.ts';
 import {fogged, type Fog} from './fog.ts';
+import {groundHeightUniforms, paintHeights} from './groundHeights.ts';
 import {groundMaterial} from './groundTexture.ts';
 import {cornerHeight, heightRange, WATER_SURFACE} from './heights.ts';
 import {
@@ -51,6 +52,7 @@ export class Ground {
   #pathPaint: PathPaint;
   #water: THREE.Mesh;
   #mesh: THREE.Mesh;
+  #heightPicture: THREE.DataTexture;
 
   constructor(map: MapSnapshot, fog: Fog) {
     this.#map = map;
@@ -91,8 +93,16 @@ export class Ground {
     this.#paths = map.pathLevel.slice();
     this.#kinds = Uint8Array.from(map.terrain, (_, i) => waterKind(map, i));
     this.range = heightRange(map);
+    this.#heightPicture = paintHeights(map);
+    groundHeightUniforms.uGroundH.value = this.#heightPicture;
+    groundHeightUniforms.uGroundSide.value = map.size;
     this.group.add(mesh, this.#water);
     this.#mesh = mesh;
+  }
+
+  /** Pack the earth round the buildings standing, and shade their feet. */
+  setYards(yards: readonly {x: number; y: number; side: number}[]): void {
+    this.#pathPaint.setYards(yards);
   }
 
   /** Draw the water with the art's material, which moves (art/water.ts). */
@@ -143,6 +153,7 @@ export class Ground {
       this.#mesh.geometry.computeVertexNormals();
       this.#mesh.geometry.computeBoundingSphere();
       this.range = heightRange(map);
+      paintHeights(map, this.#heightPicture);
     }
     if (wet) {
       this.#water.geometry.dispose();
@@ -240,6 +251,7 @@ function cornerColour(
       const sea = isSea(map, idx);
       tint.set(sea ? SEA_BED : TERRAIN_COLOURS[map.terrain[idx]!]!);
       tint.multiplyScalar(0.93 + hash2(x, y) * 0.14);
+      if (!sea) paintPatches(tint, x, y);
       // The sea runs on past the play square; only land out there is marked.
       if (!sea && !inPlayArea(map, x, y)) tint.multiplyScalar(MARGIN_SHADE);
       out.colour.add(tint);
@@ -249,6 +261,34 @@ function cornerColour(
   }
   out.colour.multiplyScalar(1 / n);
   out.bare /= n;
+}
+
+/** Smooth value noise over the tiles, 0..1, one feature every `scale`. */
+function drift(x: number, y: number, scale: number, seed: number): number {
+  const fx = x / scale;
+  const fy = y / scale;
+  const ix = Math.floor(fx);
+  const iy = Math.floor(fy);
+  const u = fx - ix;
+  const v = fy - iy;
+  const sx = u * u * (3 - 2 * u);
+  const sy = v * v * (3 - 2 * v);
+  const at = (dx: number, dy: number): number =>
+    hash2(ix + dx + seed * 97, iy + dy + seed * 31);
+  const top = at(0, 0) + (at(1, 0) - at(0, 0)) * sx;
+  const bottom = at(0, 1) + (at(1, 1) - at(0, 1)) * sx;
+  return top + (bottom - top) * sy;
+}
+
+/** Broad patches of the meadow: dark and damp in one place, sun-dried and
+ * golden in another, as a painter would lay it in before the grass. */
+function paintPatches(tint: THREE.Color, x: number, y: number): void {
+  const warm = drift(x, y, 9, 1) - 0.5;
+  const deep = drift(x, y, 5, 2) + drift(x, y, 21, 3) - 1;
+  tint.r *= 1 + warm * 0.55;
+  tint.g *= 1 + warm * 0.12;
+  tint.b *= 1 - warm * 0.5;
+  tint.multiplyScalar(1 + deep * 0.34);
 }
 
 /** A tile and the eight round it. */

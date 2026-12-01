@@ -16,7 +16,7 @@ const SURFACE_COLOURS: Record<Surface, number> = {
   water: 0x4a86a0,
   straw: 0xc9a94f,
   wood: 0x6e4b2e,
-  stone: 0x8f8d87,
+  stone: 0x726f64,
   cutwood: 0xc89a5c,
   vermilion: 0xb23a22,
   cloth: 0xe8e0cc,

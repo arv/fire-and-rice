@@ -13,13 +13,18 @@ export const FISH = 'fish';
 export const RIPPLE = 'ripple';
 
 const PALE = new THREE.Color(0xc4d6d4);
+/** How far the fish's own colours are washed toward it: little, so that a
+ * dark back shows against the water. */
+const WASH = 0.3;
 
 /** Each fish: nose to tail in metres, the circle it swims, where on it, and
  * how many radians a second. */
 const SCHOOL: readonly (readonly [number, number, number, number])[] = [
-  [0.95, 0.65, 0, 0.75],
-  [0.8, 0.45, 2.4, 0.75],
-  [0.7, 0.8, 4.3, 0.75],
+  [1.25, 0.8, 0, 0.7],
+  [1.05, 0.55, 1.3, 0.7],
+  [0.95, 1.0, 2.6, 0.7],
+  [1.1, 0.7, 3.8, 0.7],
+  [0.9, 1.05, 5.1, 0.7],
 ];
 
 function schoolGeometry(): THREE.BufferGeometry {
@@ -45,7 +50,7 @@ function schoolGeometry(): THREE.BufferGeometry {
     const mixed = new THREE.Color();
     for (let i = 0; i < count; i++) {
       swim.set([phase, speed, length], i * 3);
-      mixed.fromBufferAttribute(colour, i).lerp(PALE, 0.7);
+      mixed.fromBufferAttribute(colour, i).lerp(PALE, WASH);
       colour.setXYZ(i, mixed.r, mixed.g, mixed.b);
     }
     fish.setAttribute('aSwim', new THREE.BufferAttribute(swim, 3));
@@ -58,7 +63,9 @@ function schoolGeometry(): THREE.BufferGeometry {
 
 /** A thin flat ring a metre across. */
 function ringGeometry(): THREE.BufferGeometry {
-  return new THREE.RingGeometry(0.9, 1, 28).rotateX(-Math.PI / 2);
+  const outer = new THREE.RingGeometry(0.88, 1, 36).rotateX(-Math.PI / 2);
+  const inner = new THREE.RingGeometry(0.5, 0.62, 28).rotateX(-Math.PI / 2);
+  return mergeGeometries([outer, inner])!;
 }
 
 /** Both turned by where they are, so that no two grounds move as one. */
@@ -118,15 +125,16 @@ export class Shoal {
           '#include <begin_vertex>',
           `#include <begin_vertex>
 {${SEED}
-  vAge = fract(uTime * 0.42 + seed);
-  transformed.xz *= 0.3 + 1.35 * vAge;
+  // Two rings, the inner half a beat behind, each spreading and fading.
+  vAge = fract(uTime * 0.42 + seed + (length(transformed.xz) < 0.8 ? 0.5 : 0.0));
+  transformed.xz *= 0.4 + 2.1 * vAge;
 }`,
         );
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vAge;')
         .replace(
           '#include <color_fragment>',
-          '#include <color_fragment>\ndiffuseColor.a *= (1.0 - vAge) * 0.75;',
+          '#include <color_fragment>\ndiffuseColor.a *= (1.0 - vAge) * (1.0 - vAge) * 0.9;',
         );
     };
     ripple.customProgramCacheKey = () => 'landscape-ripple';
