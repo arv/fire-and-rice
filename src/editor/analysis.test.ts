@@ -59,7 +59,11 @@ describe('analyse', () => {
   });
 
   it('does not call a generated three-seat map lopsided as a whole', () => {
-    const state = createGeneratedMap({size: MAP_SIZE_BY_SEATS[3]!, players: 3, seed: 1});
+    const state = createGeneratedMap({
+      size: MAP_SIZE_BY_SEATS[3]!,
+      players: 3,
+      seed: 1,
+    });
     expect(texts(state)).toEqual([]);
   });
 

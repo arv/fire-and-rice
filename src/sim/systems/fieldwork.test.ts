@@ -65,9 +65,9 @@ describe('a forester', () => {
     run(v.world, 3 * MINUTE);
     const {size} = v.world.map;
     const planted = saplings(v);
-    // One about every 25 seconds.
-    expect(planted.length).toBeGreaterThanOrEqual(5);
-    expect(planted.length).toBeLessThanOrEqual(8);
+    // One about every 12.5 seconds.
+    expect(planted.length).toBeGreaterThanOrEqual(10);
+    expect(planted.length).toBeLessThanOrEqual(16);
     for (const i of planted) {
       const x = i % size;
       const y = (i / size) | 0;
@@ -133,13 +133,13 @@ describe('shrines and temples', () => {
     kiln.inputs = {[GoodId.log]: 2};
     built(v, BuildingTypeId.shrine, 12, 0);
     run(v.world, 2);
-    expect(kiln.cycleTicks).toBe(1200);
+    expect(kiln.cycleTicks).toBe(600);
 
     const w = village();
     const quick = staffed(w, BuildingTypeId.charcoalKiln, 10, 0);
     quick.inputs = {[GoodId.log]: 2};
     staffed(w, BuildingTypeId.shrine, 12, 0);
     run(w.world, 2);
-    expect(quick.cycleTicks).toBe(Math.round(1200 / 1.1));
+    expect(quick.cycleTicks).toBe(Math.round(600 / 1.1));
   });
 });

@@ -139,7 +139,7 @@ function busyWorld(): World {
   // A watchtower the starting ashigaru are walking to, and a castle a
   // settler is walking to, to be armed.
   place(BuildingTypeId.watchtower, -9, 10);
-  const castle = place(BuildingTypeId.castle, 9, -9);
+  const castle = place(BuildingTypeId.castle, 12, -12);
   castle.inputs = {[GoodId.spear]: 1};
   castle.training = [UnitTypeId.ashigaru];
   castle.keepGarrisons = true;
@@ -156,11 +156,11 @@ function busyWorld(): World {
   }
 
   // A tower becoming a fort, with its builder on it.
-  const tower = place(BuildingTypeId.watchtower, -6, 9);
+  const tower = place(BuildingTypeId.watchtower, -6, -9);
   tower.upgrade = UpgradeId.fort;
   tower.needs = {[GoodId.stone]: 1};
   tower.spent = {[GoodId.log]: 2};
-  const crew = hand(place(BuildingTypeId.woodcutter, -9, 9));
+  const crew = hand(place(BuildingTypeId.woodcutter, -9, -9));
   leaveTrade(world, crew);
   joinCrew(world, crew, tower);
   // A forester out planting, and a scribe with nothing to survey.

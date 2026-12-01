@@ -236,7 +236,9 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     worker: Job.fisher,
     cost: logs(2),
     radius: 6, // guess
-    recipes: [gather(Node.fish, 6, {[Good.fish]: 1}, seconds(22.5), seconds(45))],
+    recipes: [
+      gather(Node.fish, 6, {[Good.fish]: 1}, seconds(22.5), seconds(45)),
+    ],
   }),
   building({
     id: B.market,
