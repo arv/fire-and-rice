@@ -177,3 +177,44 @@ describe('tileAt', () => {
     expect(tileAt(m, -1, 2)).toEqual({x: ORIGIN, y: ORIGIN + 64});
   });
 });
+
+describe('the minimap overlays', () => {
+  const scene = (ground: MapSnapshot): MinimapScene => ({
+    map: ground,
+    viewer: 0,
+    fog: null,
+    buildings: [],
+    units: slot([{owner: 0, x: ORIGIN + 20.5, y: ORIGIN + 20.5}]),
+  });
+  const pixel = (s: MinimapScene, x: number, y: number): number[] => {
+    const side = minimapSide(s.map);
+    const out = new Uint8ClampedArray(side * side * 4);
+    paintMinimap(out, s);
+    const o = (y * PIXELS_PER_TILE * side + x * PIXELS_PER_TILE) * 4;
+    return Array.from(out.slice(o, o + 3));
+  };
+  const grey = ([r, g, b]: number[]): boolean => r === g && g === b;
+
+  it('greys the ground and marks the resources, with no people', () => {
+    const ground = map();
+    ground.node[tileIdx(ORIGIN + 3, ORIGIN + 3, SIZE)] = Node.ironSand;
+    const s: MinimapScene = {...scene(ground), overlay: {kind: 'resources'}};
+    expect(pixel(s, 3, 3)).toEqual([0xff, 0x7a, 0x33]);
+    expect(grey(pixel(s, 20, 20))).toBe(true);
+  });
+
+  it('shows where carriers crowd, warmer for more of them', () => {
+    const heat = new Float32Array(tileCount(SIZE));
+    heat[tileIdx(ORIGIN + 5, ORIGIN + 5, SIZE)] = 0.1;
+    heat[tileIdx(ORIGIN + 15, ORIGIN + 5, SIZE)] = 1;
+    const s: MinimapScene = {
+      ...scene(map()),
+      overlay: {kind: 'traffic', heat},
+    };
+    const quiet = pixel(s, 5, 5);
+    const busy = pixel(s, 15, 5);
+    expect(grey(quiet)).toBe(false);
+    expect(busy[0]! + busy[1]!).toBeGreaterThan(quiet[0]! + quiet[1]!);
+    expect(grey(pixel(s, 40, 40))).toBe(true);
+  });
+});

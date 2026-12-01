@@ -63,7 +63,9 @@ function List(props: {contest: Contest; hooks: HudHooks}): JSX.Element {
       <h3>
         <GoodIcon good={props.contest.good} />
         {name()}
-        <Show when={props.hooks.onCommand && isChanged(props.contest, chosen())}>
+        <Show
+          when={props.hooks.onCommand && isChanged(props.contest, chosen())}
+        >
           <TipButton
             class="reset"
             tip="Put this list back as it started."
@@ -128,13 +130,15 @@ export function DistributionWindow(props: {hooks: HudHooks}): JSX.Element {
   return (
     <Window id={ID} title="Distribution">
       <p class="faint">
-        Whoever has nothing to work with is served first. The order here
-        decides between buildings that are equally short, and who is topped up
-        first. To put one building site ahead of the others, use “Supply
-        first” on its panel.
+        Whoever has nothing to work with is served first. The order here decides
+        between buildings that are equally short, and who is topped up first. To
+        put one building site ahead of the others, use “Supply first” on its
+        panel.
       </p>
       <Show when={props.hooks.onCommand && speed() === 0}>
-        <p class="warn">The game is paused: changes take effect when it runs.</p>
+        <p class="warn">
+          The game is paused: changes take effect when it runs.
+        </p>
       </Show>
       <div class="contests">
         <For each={CONTESTS}>

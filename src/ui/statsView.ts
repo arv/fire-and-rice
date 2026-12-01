@@ -1,8 +1,8 @@
 /** The statistics window's figures, worked out of the history's samples. */
 import type {SeatFigures, StatsSample} from '../protocol/statsFeed';
+import {GOOD_IDS} from '../sim/defs/goods';
 import {YEAR_TICKS} from '../sim/defs/seasons';
 import {minutes} from '../sim/defs/time';
-import {GOOD_IDS} from '../sim/defs/goods';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import type {GoodId, Owner} from '../sim/ids/types';
 
@@ -65,8 +65,7 @@ export function recentRate(
   const mine = known(samples, seat);
   const last = mine[mine.length - 1];
   if (!last) return 0;
-  const first =
-    mine.find(s => s.tick >= last.tick - RECENT_TICKS) ?? mine[0]!;
+  const first = mine.find(s => s.tick >= last.tick - RECENT_TICKS) ?? mine[0]!;
   const ticks = last.tick - first.tick;
   if (ticks <= 0) return 0;
   const n = (last.full[flow][good] ?? 0) - (first.full[flow][good] ?? 0);

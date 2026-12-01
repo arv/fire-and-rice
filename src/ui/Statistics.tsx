@@ -135,8 +135,8 @@ function Goods(): JSX.Element {
           width={GOODS_WIDTH}
         />
         <p class="faint">
-          Used includes what spoiled or was lost. The list’s rates are over
-          the last five minutes.
+          Used includes what spoiled or was lost. The list’s rates are over the
+          last five minutes.
         </p>
       </div>
     </div>

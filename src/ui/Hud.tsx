@@ -26,6 +26,7 @@ import {DistributionWindow} from './Distribution';
 import type {HudHooks} from './hooks';
 import {Glyph, type GlyphName} from './icons';
 import {Minimap} from './Minimap';
+import {StatisticsWindow} from './Statistics';
 import {useMe} from './standing';
 import {
   army,
@@ -47,7 +48,6 @@ import {
   type ArmyRow,
   type UnitSummary,
 } from './store';
-import {StatisticsWindow} from './Statistics';
 import {Offers} from './Submission';
 import {Info, TipButton} from './Tooltip';
 import {

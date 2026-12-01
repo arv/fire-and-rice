@@ -24,6 +24,7 @@ import type {
 } from '../sim/ids/types';
 import type {Weather} from '../sim/systems/weather';
 import {setAlerts} from './alertView';
+import type {MinimapOverlay} from './minimapPaint';
 
 const CALM: Weather = {rain: false, typhoon: null};
 
@@ -121,6 +122,11 @@ export const [groupChips, setGroupChips] = createSignal<GroupChip[]>([]);
 /** The statistics history, as far as this screen may know it. */
 export const [stats, setStats] = createSignal<readonly StatsSample[]>([]);
 
+/** What is laid over the minimap, if anything. */
+export const [minimapOverlay, setMinimapOverlay] = createSignal<
+  MinimapOverlay['kind'] | null
+>(null);
+
 /** Rain and the typhoon announced or raging. */
 export const [weather, setWeather] = createSignal<Weather>(CALM);
 /** One line of news from the shell ("Saved"), or ''. */
@@ -155,6 +161,7 @@ export function resetMatchState(): void {
   setArmy({rows: [], inside: 0, away: 0});
   setGroupChips([]);
   setStats([]);
+  setMinimapOverlay(null);
   setAlerts([]);
   setWeather(CALM);
   setNotice('');

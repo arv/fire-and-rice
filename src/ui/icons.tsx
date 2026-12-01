@@ -151,6 +151,13 @@ const GLYPHS = {
     'M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5',
   ],
   close: ['M6 6l12 12M18 6L6 18'],
+  // A tree and a rock.
+  resources: ['M8 3l5 8H3z', 'M8 11v9', 'M12 20l2-6 4-2 4 3-1 5z'],
+  // Two ways crossing, with a crowd where they do.
+  traffic: [
+    'M3 7c8 0 10 10 18 10M3 17c8 0 10-10 18-10',
+    'f:M12 8.8a3.2 3.2 0 1 0 .1 0z',
+  ],
   // A doorstep piled with crates.
   full: ['M3 20h18', 'M5 20v-7h6v7M13 20v-7h6v7M9 13V6h6v7'],
   // One load, shared out.

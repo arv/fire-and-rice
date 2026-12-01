@@ -68,6 +68,58 @@ const PEOPLE = ROOFS.map(
     [(r + 765) >> 2, (g + 765) >> 2, (b + 765) >> 2] as unknown as Rgb,
 );
 
+/** What the minimap can lay over its picture: where the natural resources
+ * are, or where the seat's carriers crowd (traffic.ts). */
+export type MinimapOverlay =
+  | {kind: 'resources'}
+  | {kind: 'traffic'; heat: Float32Array};
+
+/** The resources overlay's marks, bright against the dimmed ground. */
+export const RESOURCES: readonly {
+  name: string;
+  node: number;
+  colour: number;
+}[] = [
+  {name: 'Trees', node: Node.tree, colour: 0x4fbf3f},
+  {name: 'Rock', node: Node.rock, colour: 0xf2f0ea},
+  {name: 'Iron sand', node: Node.ironSand, colour: 0xff7a33},
+  {name: 'Sulfur', node: Node.sulfurVent, colour: 0xffe93b},
+  {name: 'Fish', node: Node.fish, colour: 0x45d5ff},
+];
+const RESOURCE_MARKS: Readonly<Record<number, Rgb>> = Object.fromEntries(
+  RESOURCES.map(r => [r.node, rgb(r.colour)]),
+);
+
+/** The traffic overlay's colours, each from the carriers a tile holds on
+ * average. Warmer is also lighter, so that they read in order. */
+export const HEAT_STEPS: readonly {from: number; colour: number}[] = [
+  {from: 0.012, colour: 0x7e3a17},
+  {from: 0.04, colour: 0xc4551a},
+  {from: 0.12, colour: 0xf08a20},
+  {from: 0.3, colour: 0xffc93c},
+  {from: 0.7, colour: 0xfff6cf},
+];
+const HEAT_COLOURS = HEAT_STEPS.map(s => rgb(s.colour));
+/** How much of a tile's traffic shows on the tiles beside it: a path one
+ * tile wide would be lost at this size. */
+const HEAT_SPILL = 0.5;
+
+function heatColour(heat: number): Rgb | undefined {
+  let at = HEAT_STEPS.length - 1;
+  while (at >= 0 && heat < HEAT_STEPS[at]!.from) at--;
+  return HEAT_COLOURS[at];
+}
+
+/** Ground under an overlay: grey and dark, so that the marks stand out. */
+function under([r, g, b]: Rgb): Rgb {
+  const grey = (0.299 * r + 0.587 * g + 0.114 * b) * 0.4;
+  return [grey, grey, grey];
+}
+
+const DIM_ROOFS = ROOFS.map(
+  ([r, g, b]) => [r * 0.55, g * 0.55, b * 0.55] as Rgb,
+);
+
 /** Ground nobody has seen. */
 export const UNKNOWN: Rgb = rgb(0x090b0e);
 
@@ -77,6 +129,7 @@ export interface MinimapScene {
   fog: ViewFog | null;
   buildings: Iterable<BuildingSnap>;
   units: SlotCopy;
+  overlay?: MinimapOverlay | undefined;
 }
 
 /** The side of the picture for a map, in pixels. */
@@ -99,7 +152,7 @@ export function paintMinimap(
   out: Uint8ClampedArray,
   scene: MinimapScene,
 ): void {
-  const {map, fog, viewer} = scene;
+  const {map, fog, viewer, overlay} = scene;
   const side = minimapSide(map);
   const origin = playMin(map);
 
@@ -137,7 +190,24 @@ export function paintMinimap(
         NODES[map.node[i]!] ??
         (terrain === Terrain.water && map.sea[i] ? SEA : GROUND[terrain]) ??
         UNKNOWN;
-      fillTile(x, y, fog && !fog.visible[i] ? remembered(colour) : colour);
+      const shown = fog && !fog.visible[i] ? remembered(colour) : colour;
+      if (!overlay) {
+        fillTile(x, y, shown);
+        continue;
+      }
+      let mark: Rgb | undefined;
+      if (overlay.kind === 'resources') mark = RESOURCE_MARKS[map.node[i]!];
+      else {
+        const {heat} = overlay;
+        const beside = Math.max(
+          heat[i - 1]!,
+          heat[i + 1]!,
+          heat[i - map.size]!,
+          heat[i + map.size]!,
+        );
+        mark = heatColour(Math.max(heat[i]!, beside * HEAT_SPILL));
+      }
+      fillTile(x, y, mark ?? under(shown));
     }
   }
 
@@ -150,10 +220,13 @@ export function paintMinimap(
       });
     }
     if (!known) continue;
-    const colour = ROOFS[b.owner] ?? UNKNOWN;
+    // Under an overlay roofs step back, so that its marks lead.
+    const colour = (overlay ? DIM_ROOFS : ROOFS)[b.owner] ?? UNKNOWN;
     forEachFootprintTile(f, (x, y) => fillTile(x, y, colour));
   }
 
+  // People would hide what an overlay is there to show.
+  if (overlay) return;
   const {units} = scene;
   for (let i = 0; i < units.count; i++) {
     if (auxByte(units, i, 'hpPct') === 0) continue;

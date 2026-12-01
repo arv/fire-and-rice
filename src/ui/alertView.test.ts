@@ -89,8 +89,10 @@ describe('the notices', () => {
   });
 
   it('keeps one card to a subject, and only so many', () => {
-    const card = (key: string) =>
-      ({...alertFor({kind: Event.famine, playerId: 0}, context)!, key});
+    const card = (key: string) => ({
+      ...alertFor({kind: Event.famine, playerId: 0}, context)!,
+      key,
+    });
     let cards = [card('a'), card('b')];
     cards = withAlert(cards, card('a'));
     expect(cards.map(c => c.key)).toEqual(['b', 'a']);

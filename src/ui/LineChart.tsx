@@ -33,9 +33,9 @@ export function LineChart(props: {
   const plot = (): number => props.height ?? 110;
   const height = (): number => TOP + plot() + BOTTOM;
   const ticks = createMemo(() =>
-    [
-      ...new Set(props.series.flatMap(s => s.points.map(p => p.tick))),
-    ].sort((a, b) => a - b),
+    [...new Set(props.series.flatMap(s => s.points.map(p => p.tick)))].sort(
+      (a, b) => a - b,
+    ),
   );
   const first = (): number => ticks()[0] ?? 0;
   const last = (): number => ticks()[ticks().length - 1] ?? 0;
