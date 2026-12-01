@@ -5,7 +5,8 @@ import type {SeasonId} from '../ids/types.ts';
 import type {GoodAmounts} from './goods.ts';
 import {minutes, seconds} from './time.ts';
 
-export const SEASON_TICKS = minutes(4);
+/** A year is 8 minutes (Erik, 2026-12-01; it was 16): 2 minutes a season. */
+export const SEASON_TICKS = minutes(2);
 export const SEASONS_PER_YEAR = 4;
 export const YEAR_TICKS = SEASON_TICKS * SEASONS_PER_YEAR;
 
@@ -75,7 +76,7 @@ export const TEA_PER_PICK = TEA_PER_YEAR / TEA_PICK_SEASONS.length;
 export const TEA_PICK_TICKS = seconds(30);
 
 export const TYPHOONS_PER_SUMMER = {min: 1, max: 2} as const;
-export const TYPHOON_WARNING_TICKS = seconds(30);
+export const TYPHOON_WARNING_TICKS = seconds(20);
 export const TYPHOON_RADIUS = 15;
 /** How long a typhoon rages once it has arrived: the fields are damaged as
  * it arrives, the rest is for the eye (guess). */
