@@ -45,7 +45,7 @@ import * as Event from '../ids/eventKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
-import type {GoodId, Owner} from '../ids/types.ts';
+import type {GoodId, Owner, UpgradeId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import {travelCost, UNREACHABLE} from '../routing.ts';
@@ -143,10 +143,12 @@ function applyBuild(
   if (placementProblem(view, playerId, cmd.building, x, y, facing) !== null) {
     return;
   }
-  placeBuilding(world, cmd.building, playerId, x, y, {
+  const placed = placeBuilding(world, cmd.building, playerId, x, y, {
     facing,
     built: world.admin.instantBuild,
   });
+  // Built at once, it never passes through complete().
+  if (placed.state === State.built) takeShared(world, placed);
 }
 
 function applyDemolish(
@@ -354,6 +356,31 @@ function announceCompleted(world: World, b: Building): void {
   });
 }
 
+/** A new building takes on the shared upgrades the others of its type have. */
+function takeShared(world: World, b: Building): void {
+  for (const other of world.buildings.values()) {
+    if (other.owner !== b.owner || other.dead || other.type !== b.type) {
+      continue;
+    }
+    for (const id of other.upgrades) {
+      if (upgradeDef(id).shared && !b.upgrades.includes(id)) {
+        b.upgrades.push(id);
+      }
+    }
+  }
+}
+
+/** A shared upgrade, just installed, goes into the others of its type. Those
+ * still going up take it when they are finished. */
+function shareUpgrade(world: World, from: Building, id: UpgradeId): void {
+  for (const b of world.buildings.values()) {
+    if (b.owner !== from.owner || b.dead || b.type !== from.type) continue;
+    if (b.state === State.built && !b.upgrades.includes(id)) {
+      b.upgrades.push(id);
+    }
+  }
+}
+
 function complete(world: World, b: Building): void {
   releaseBuilder(world, b);
   b.state = State.built;
@@ -361,6 +388,7 @@ function complete(world: World, b: Building): void {
   b.missing = NO_GOOD;
   b.buildTicks = b.buildTotal;
   b.priority = false;
+  takeShared(world, b);
   getSlice(world, levellingSlice).delete(b.id);
   announceCompleted(world, b);
 }
@@ -385,6 +413,7 @@ function finishUpgrade(world: World, b: Building): void {
   b.priority = false;
   if (def.becomes === undefined) b.upgrades.push(def.id);
   else becomeType(b, def.becomes);
+  if (def.shared) shareUpgrade(world, b, def.id);
   if (postOf(b) === Profession.none) {
     b.status = Status.ok;
     b.missing = NO_GOOD;

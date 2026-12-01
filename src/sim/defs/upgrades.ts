@@ -19,6 +19,9 @@ export interface UpgradeDef {
   /** The building becomes this type, keeping its garrison. */
   becomes?: BuildingTypeId;
   oncePerPlayer: boolean;
+  /** Bought at one, it goes into every building of that type the seat has,
+   * and those it finishes later, for as long as it holds one with it. */
+  shared: boolean;
 }
 
 function upgrade(
@@ -28,9 +31,23 @@ function upgrade(
   on: BuildingTypeId,
   tier: TierId,
   cost: GoodAmounts,
-  extra: {becomes?: BuildingTypeId; oncePerPlayer?: boolean} = {},
+  extra: {
+    becomes?: BuildingTypeId;
+    oncePerPlayer?: boolean;
+    shared?: boolean;
+  } = {},
 ): UpgradeDef {
-  return {id, key, name, on, tier, cost, oncePerPlayer: false, ...extra};
+  return {
+    id,
+    key,
+    name,
+    on,
+    tier,
+    cost,
+    oncePerPlayer: false,
+    shared: false,
+    ...extra,
+  };
 }
 
 /** In id order. */
@@ -78,6 +95,8 @@ export const UPGRADE_DEFS: readonly UpgradeDef[] = [
     B.swordsmith,
     Tier.province,
     {[Good.steel]: 2},
+    // One purchase for all the seat's swordsmiths: nothing to buy twice.
+    {oncePerPlayer: true, shared: true},
   ),
   upgrade(U.stoneWalls, 'stoneWalls', 'Stone walls', B.castle, Tier.province, {
     [Good.stone]: 6,

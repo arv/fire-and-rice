@@ -50,7 +50,8 @@ export const SAKE_MAX_RANK_WITH_CASTLE = 3;
  * to 3, or from 3 to 4. */
 export const CEREMONY_MIN_RANK = 2;
 export const CEREMONY_MAX_RANK = 4;
-/** Samurai armed with folded-steel swords start at this rank. */
+/** New samurai start at this rank while their seat has a swordsmith with
+ * folded steel (soldiers.ts). */
 export const FOLDED_STEEL_START_RANK = 1;
 
 /** A volley lands among the enemies this near the spot aimed at (guess). */

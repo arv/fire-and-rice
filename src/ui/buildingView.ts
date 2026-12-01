@@ -189,6 +189,14 @@ function usedUp(
   return false;
 }
 
+/** A shared one is on every building once it is in, so it is only used up
+ * elsewhere while it is going in. */
+function usedUpWords(def: UpgradeDef): string {
+  return def.shared
+    ? `Going in at another ${buildingDef(def.on).name.toLowerCase()}`
+    : 'Only once a game, and you have it';
+}
+
 /**
  * The upgrades on offer: none while a site, or while one is going in, and
  * not those it has. Given the seat's buildings, a once-a-game one it already
@@ -206,7 +214,7 @@ export function upgradeOffers(
     def,
     lock:
       upgradeLock(def, standing) ??
-      (usedUp(b, def, buildings) ? 'Only once a game, and you have it' : null),
+      (usedUp(b, def, buildings) ? usedUpWords(def) : null),
   }));
 }
 

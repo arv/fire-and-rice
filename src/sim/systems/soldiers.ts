@@ -9,6 +9,7 @@
  * it. Who is on the way is in trainees.ts.
  */
 import type {CommandOf} from '../commands.ts';
+import {FOLDED_STEEL_START_RANK} from '../defs/combat.ts';
 import {
   AUTO_ARM_SPARE_CARRIERS,
   AUTO_ARM_UNITS,
@@ -24,6 +25,7 @@ import * as PolicyId from '../ids/policyIdEnum.ts';
 import type {GoodId, Owner, UnitTypeId} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import * as UnitType from '../ids/unitTypeIdEnum.ts';
+import * as Upgrade from '../ids/upgradeIdEnum.ts';
 import {travelCost, UNREACHABLE} from '../routing.ts';
 import {
   findBuilding,
@@ -50,6 +52,7 @@ import {
 import {consume} from './logisticsLedger.ts';
 import {doorIdx} from './logisticsPlaces.ts';
 import {isWalking, tileOf, walkRoute, walkTo} from './movement.ts';
+import {promote} from './ranks.ts';
 import {getSlice} from './system.ts';
 import {gearOf, gearPromised, traineesSlice} from './trainees.ts';
 
@@ -185,6 +188,20 @@ function dispatch(world: World): void {
   }
 }
 
+/** The rank a new soldier starts at. Folded steel serves the whole seat:
+ * while one of its swordsmiths has it, every new samurai starts higher,
+ * whenever the sword was forged. */
+function startRank(world: World, owner: Owner, kind: UnitTypeId): number {
+  if (kind !== UnitType.samurai) return 0;
+  for (const b of world.buildings.values()) {
+    if (b.owner !== owner || b.dead) continue;
+    if (b.upgrades.some(u => u === Upgrade.foldedSteel)) {
+      return FOLDED_STEEL_START_RANK;
+    }
+  }
+  return 0;
+}
+
 /** The equipment changes hands and the settler is a soldier. */
 function arm(world: World, unit: Unit, b: Building, kind: UnitTypeId): void {
   for (const [good, n] of gearOf(kind)) {
@@ -198,6 +215,8 @@ function arm(world: World, unit: Unit, b: Building, kind: UnitTypeId): void {
   unit.maxHp = def.hp;
   unit.hp = def.hp;
   unit.rank = 0;
+  const rank = startRank(world, b.owner, kind);
+  while (unit.rank < rank) promote(unit);
   unit.ammo = 0;
   // Off the doorstep, each to a place of his own.
   const door = doorIdx(world, b);

@@ -14,6 +14,7 @@ import {
 import {
   CHARGE_COOLDOWN_TICKS,
   CHARGE_TICKS,
+  FOLDED_STEEL_START_RANK,
   MUSKET_AMMO,
   SPEAR_VS_MOUNTED,
   VOLLEY_HIT_CHANCE,
@@ -256,7 +257,8 @@ const UPGRADE_WORDS: Readonly<Record<UpgradeId, () => string>> = {
     `Crops planted with it yield ${percent(IRRIGATION_YIELD - 1)}% more, and a typhoon takes ${percent(TYPHOON_LOSS_IRRIGATED)}% instead of ${percent(TYPHOON_LOSS)}%.`,
   [Upgrade.fertilising]: () =>
     'Has no effect yet: nothing brings the field its ash.',
-  [Upgrade.foldedSteel]: () => 'Has no effect yet.',
+  [Upgrade.foldedSteel]: () =>
+    `Bought once, it goes into all your swordsmiths, and any you build later. Your new samurai start at rank ${FOLDED_STEEL_START_RANK}, even with swords forged earlier; those already armed do not change. It is lost only with your last swordsmith that has it.`,
   [Upgrade.stoneWalls]: () => 'Has no effect yet.',
   [Upgrade.volleyDrill]: () =>
     `All your musketeers reload in ${seconds(VOLLEY_RELOAD_DRILLED_TICKS)} s instead of ${seconds(VOLLEY_RELOAD_TICKS)} s. One castle only.`,

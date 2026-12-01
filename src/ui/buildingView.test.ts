@@ -90,6 +90,22 @@ describe('building panel lines', () => {
     expect(drill!.lock).toBe('Only once a game, and you have it');
   });
 
+  it('says where a shared upgrade is going in', () => {
+    const paying = make(B.swordsmith, {id: 2, upgrade: U.foldedSteel});
+    const other = make(B.swordsmith, {id: 3, x: 20});
+    const [offer] = upgradeOffers(
+      other,
+      {
+        ...standing,
+        tier: Tier.province,
+        owned: new Set([B.castle]),
+        warriorPolicy: 0 as const,
+      },
+      [paying, other],
+    );
+    expect(offer!.lock).toBe('Going in at another swordsmith');
+  });
+
   it('words a market’s wait by what it was told to sell', () => {
     const market = make(B.market, {status: Status.noInput});
     expect(statusLine(market).text).toBe('Choose what to sell');
