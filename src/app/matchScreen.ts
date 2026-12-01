@@ -4,6 +4,7 @@
  * loop.
  */
 import {batch} from 'solid-js';
+import {createMatchAudio} from '../audio/matchAudio';
 import {Controls} from '../input/controls';
 import type {NetInfo, StructuralUpdate} from '../protocol/messages';
 import {applyStats} from '../protocol/statsFeed';
@@ -133,6 +134,13 @@ export async function runMatch(
       ...(explored ? {explored} : {}),
     });
     teardown.push(() => view.dispose());
+    const audio = createMatchAudio({
+      view,
+      units: init.reader,
+      world: mirror,
+      viewer: config.myPlayerId,
+    });
+    teardown.push(() => audio.dispose());
     /** The seat's headquarters, while it stands. */
     const homeSpot = (): Spot | undefined => {
       const hq = [...mirror.buildings.values()].find(
@@ -353,6 +361,7 @@ export async function runMatch(
       const changes = mirror.apply(msg);
       view.update(changes, msg);
       view.setDebugOverlay(msg.debug ?? null);
+      audio.structural(msg);
       batch(() => {
         setSimTick(msg.tick);
         if (msg.players) setPlayers(msg.players);
@@ -400,6 +409,8 @@ export async function runMatch(
     const wake = createWakeLock(domWakeLockPort());
     hidden.add(away => wake.setHidden(away));
     wake.setHidden(document.hidden);
+    hidden.add(away => audio.setHidden(away));
+    audio.setHidden(document.hidden);
     teardown.push(() => wake.dispose());
     const listeners = new AbortController();
     teardown.push(() => listeners.abort());
@@ -418,6 +429,7 @@ export async function runMatch(
       const now = performance.now();
       hidden.frame(now);
       controls.frame(now);
+      audio.frame(now);
       if (view.frame(now)) {
         const reading = meter.drawn(now);
         if (reading) setFrameReading(reading);
