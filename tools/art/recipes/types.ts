@@ -97,7 +97,78 @@ export interface FishPart {
   tilt?: readonly [number, number];
 }
 
-export type Part = PiecePart | RoofPart | BlockPart | FlagPart | FishPart;
+/** West, east, north and south limits, in metres. */
+export type Rect = readonly [number, number, number, number];
+
+/** A bank of earth from one point to another, grassed on top: its sides
+ * slope to the ground, and its ends too. */
+export interface Ridge {
+  from: readonly [number, number];
+  to: readonly [number, number];
+  /** Width across the top, and at the foot, in metres. */
+  top: number;
+  base: number;
+  height: number;
+}
+
+/** Plants in rows, one hill to a place, standing on a bed. */
+export interface PlantRows {
+  bed: Rect;
+  /** The bed's height, where the plants stand. */
+  floor: number;
+  /** Hill to hill across the rows (east to west), and along them. */
+  spacing: readonly [number, number];
+  /** How far in from the bed's edge the first row stands. */
+  margin: number;
+  /** Leaves to a hill, their length, and how far they lean out, in
+   * degrees from upright. */
+  blades: number;
+  height: number;
+  lean: number;
+  /** How wide a leaf is at its foot. */
+  width: number;
+  /** Colour at the foot of a leaf, and at its tip. */
+  foot: number;
+  tip: number;
+  /** The leaves' tips bow over this many degrees, as ripe rice does. */
+  droop?: number;
+  /** Ears of grain that hang from each hill, in this colour. */
+  ears?: number;
+  /** The share of hills that stand; the rest is stubble. A reaped field goes
+   * row by row from the north, a thinned one all over. */
+  share?: number;
+  reaped?: boolean;
+  /** The colour of what is left where the hills are gone. */
+  stubble?: number;
+}
+
+/** A paddy's ground and crop, built by code: banks, the beds between them,
+ * and plants in rows. */
+export interface FieldPart {
+  field: {
+    seed: number;
+    beds: readonly {rect: Rect; height: number; colour: number}[];
+    ridges: readonly Ridge[];
+    /** The banks' grassed top, their earth sides. */
+    grass: number;
+    earth: number;
+    /** Grass tufts along the banks, as a share of the places that have one. */
+    tufts: number;
+    /** A bank all round, below the floor, for ground that falls away: from
+     * this half-width at the floor out and down to the depth. The field is
+     * then a terrace, not a block. */
+    skirt?: {half: number; run: number; depth: number};
+    rows: readonly PlantRows[];
+  };
+}
+
+export type Part =
+  | PiecePart
+  | RoofPart
+  | BlockPart
+  | FlagPart
+  | FishPart
+  | FieldPart;
 
 export interface BuildingRecipe {
   key: string;

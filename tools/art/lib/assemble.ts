@@ -9,6 +9,7 @@ import type {
   RoofKind,
 } from '../recipes/types.ts';
 import type {ArtLibrary} from './artLibrary.ts';
+import {buildField} from './field.ts';
 import {buildFish} from './fish.ts';
 import {paintOver} from './paintOver.ts';
 import {buildRoof, recover} from './roof.ts';
@@ -125,6 +126,7 @@ async function build(
   }
   if ('block' in part) return buildBlock(part, options.painted);
   if ('flag' in part) return buildFlag(part, options.team);
+  if ('field' in part) return buildField(part);
   if ('fish' in part) {
     const fish = buildFish(part.fish);
     fish.position.set(...part.at);

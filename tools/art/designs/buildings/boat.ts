@@ -238,6 +238,7 @@ function bale(x: number, y: number, z: number, turn = 90): Part {
  * west, the face of the sail that the camera sees also faces the sun.
  */
 function mirrored(part: Part): Part {
+  if ('field' in part) return part;
   const at: Vec3 = [-part.at[0], part.at[1], part.at[2]];
   if ('flag' in part) return {...part, at, turn: 180 - (part.turn ?? 0)};
   if ('roof' in part || 'fish' in part) return {...part, at};
