@@ -12,6 +12,7 @@ import type {EntityId, Owner, UnitTypeId} from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {SeatVision} from '../sim/visibility.ts';
 import type {World} from '../sim/world.ts';
+import {oneReadShadows} from './shadowEdges.ts';
 import type {ViewFog} from './viewApi.ts';
 
 /** Texel values. */
@@ -183,7 +184,9 @@ function soften(from: Uint8Array, to: Uint8Array, size: number): void {
 /**
  * Make a material dim by the fog. Works on any lit or basic material,
  * instanced or not, including one that already patches its shader (the
- * walkers' bone skinning), whose patch it runs first.
+ * walkers' bone skinning), whose patch it runs first. It also makes the
+ * material read its shadows as the match view does (shadowEdges.ts):
+ * everything there that a shadow falls on comes through here.
  */
 export function fogged<M extends THREE.Material>(material: M, fog: Fog): M {
   const before = material.onBeforeCompile.bind(material);
@@ -204,7 +207,7 @@ export function fogged<M extends THREE.Material>(material: M, fog: Fog): M {
   vFogAt = (modelMatrix * fogPoint).xz;
 }`,
       );
-    shader.fragmentShader = shader.fragmentShader
+    shader.fragmentShader = oneReadShadows(shader.fragmentShader)
       .replace(
         '#include <common>',
         `#include <common>
@@ -227,6 +230,6 @@ if (uFogOn > 0.5) {
 }`,
       );
   };
-  material.customProgramCacheKey = () => `${key()}|fogged`;
+  material.customProgramCacheKey = () => `${key()}|fogged|one-read`;
   return material;
 }
