@@ -22,6 +22,8 @@ export interface GhostLook {
   z: number;
   turn: number;
   colour: number;
+  /** What stands with it, each already in its place: a fishery's jetty. */
+  pieces?: readonly {model: ArtModel; matrix: THREE.Matrix4}[];
 }
 
 /** A building going up. */
@@ -51,6 +53,8 @@ export class BuildingLayer {
   #open = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
   #ghostMaterial: THREE.MeshLambertMaterial;
   #ghost: THREE.Mesh;
+  /** The ghost's pieces, in meshes kept for the next. */
+  #ghostPieces = new THREE.Group();
 
   constructor(kit: BuildingKit, atlas: ArtAtlas, fog: Fog) {
     this.kit = kit;
@@ -67,7 +71,7 @@ export class BuildingLayer {
     });
     this.#ghost = new THREE.Mesh(kit.pad(1).geometry, this.#ghostMaterial);
     this.#ghost.visible = false;
-    this.group.add(this.#ghost);
+    this.group.add(this.#ghost, this.#ghostPieces);
     // One of each material in the scene from the start, so that all can be
     // compiled before the layer is shown.
     for (const side of [1, 2, 3]) this.#pool(kit.pad(side).geometry);
@@ -86,7 +90,9 @@ export class BuildingLayer {
    * colour; hidden with none. */
   showGhost(ghost: GhostLook | null): void {
     this.#ghost.visible = ghost !== null;
+    this.#ghostPieces.visible = ghost !== null;
     if (!ghost) return;
+    this.#showGhostPieces(ghost.pieces ?? []);
     this.#ghost.geometry = ghost.model.geometry;
     this.placing(ghost.x, ghost.y, ghost.z, ghost.turn).decompose(
       this.#ghost.position,
@@ -94,6 +100,25 @@ export class BuildingLayer {
       this.#ghost.scale,
     );
     this.#ghostMaterial.color.set(ghost.colour).lerp(WHITE, 0.35);
+  }
+
+  #showGhostPieces(pieces: NonNullable<GhostLook['pieces']>): void {
+    const meshes = this.#ghostPieces.children as THREE.Mesh[];
+    pieces.forEach(({model, matrix}, i) => {
+      let mesh = meshes[i];
+      if (!mesh) {
+        mesh = new THREE.Mesh(model.geometry, this.#ghostMaterial);
+        mesh.matrixAutoUpdate = false;
+        this.#ghostPieces.add(mesh);
+      }
+      mesh.geometry = model.geometry;
+      mesh.matrix.copy(matrix);
+      mesh.matrixWorldNeedsUpdate = true;
+      mesh.visible = true;
+    });
+    for (let i = pieces.length; i < meshes.length; i++) {
+      meshes[i]!.visible = false;
+    }
   }
 
   begin(): void {

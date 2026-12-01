@@ -198,11 +198,6 @@ const fishery: BuildingRecipe = {
   size: 1,
   tell: 'fish drying on a rack over water',
   parts: [
-    block('box', 'water', [0, 0, 1.15], [3.9, 0.05, 1.6]),
-    // A plank jetty on piles.
-    block('box', 'wood', [-0.9, 0.2, 0.95], [1.1, 0.12, 2]),
-    post(-1.4, 1.9, 0.55, 0, 0.35),
-    post(-0.4, 1.9, 0.55, 0, 0.35),
     ...house({
       at: [-0.65, 0, -0.95],
       size: [2, 1.6],

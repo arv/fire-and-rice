@@ -5,6 +5,10 @@
  * one over METRES_PER_TILE.
  */
 import type * as THREE from 'three';
+import {
+  jettyDeck,
+  jettyPiles,
+} from '../../../tools/art/designs/buildings/fishery.ts';
 import {paddyAt} from '../../../tools/art/designs/buildings/ricePaddy.ts';
 import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
 import {buildRecipe} from '../../../tools/art/lib/assemble.ts';
@@ -108,6 +112,7 @@ export class BuildingKit {
   #models = new Map<string, ArtModel>();
   #pads: ArtModel[] = [];
   #scaffolds: ArtModel[] = [];
+  #jetty: {deck: ArtModel; piles: ArtModel} | null = null;
   /** Paddy looks being made. */
   #making = new Set<string>();
   /** Rises when a model asked for earlier has been made. */
@@ -158,6 +163,10 @@ export class BuildingKit {
         scaffoldParts(side),
       );
     }
+    kit.#jetty = {
+      deck: await kit.#parts('jettyDeck', 1, jettyDeck()),
+      piles: await kit.#parts('jettyPiles', 1, jettyPiles()),
+    };
     atlas.commit();
     return kit;
   }
@@ -184,6 +193,15 @@ export class BuildingKit {
   /** Round a building going up, or taking in an upgrade. */
   scaffold(side: number): ArtModel {
     return this.#scaffolds[side]!;
+  }
+
+  /** The pieces a fishery's jetty is put together from. */
+  jettyDeck(): ArtModel {
+    return this.#jetty!.deck;
+  }
+
+  jettyPiles(): ArtModel {
+    return this.#jetty!.piles;
   }
 
   /** What each model weighs, for the report. */

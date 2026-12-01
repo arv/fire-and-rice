@@ -134,7 +134,7 @@ gates. We use one of them (`SM_Bld_Shrine_01`).
 | Charcoal kiln | clay mound with chimney (code) | straw bag, basket |
 | Quarry | rock face, cut blocks | two rocks and gravel (recoloured), pickaxe |
 | Rice paddy | flooded field in banks | `SM_Env_Rice_01` |
-| Fishery | drying rack over water | fish, basket, barrel |
+| Fishery | drying rack, jetty out on the real water | fish, basket, barrel |
 | Market | cloth stalls, parasol | stalls, parasol, bench, sign, bags, barrels, baskets |
 | Shrine | red torii | shrine, torii, stone lanterns |
 | Watchtower | height | posts, railing, ladder |
@@ -417,6 +417,22 @@ than a real one). The horse is Quaternius's, standing, without a saddle.
   yards as props, which look the same as goods and are not. **Erik keeps them**
   (2026-12-01), after seeing the buildings without them and with real stock on
   a platform. Real stacks stand just outside the front wall.
+
+- **The fishery's jetty** (`jetty.ts`, `art/jettyPieces.ts`). The design has
+  no water of its own. As in the first game (its `pierFit.ts`), the whole hut
+  turns in steps of 15 degrees until a jetty from its door runs out over the
+  real lake, river or sea, as long as that shore needs. The ghost, the site
+  and the finished hut share one fit (`stances.ts`), laid once. The jetty
+  crosses only the hut's own tile and water tiles (and brushes past a corner
+  where the water lies cornerwise), so it never meets a path or another
+  building, and it keeps off older fisheries' jetties where it can. It aims
+  past the line where the art's water is first seen, which is well out from
+  where the ground goes under. Where no turn reaches water (31 of 2,622 sites
+  on five made maps), there is no jetty. A fisher at work within about two
+  tiles of its hut walks out and fishes from near the tip (`jettyWalk.ts`);
+  farther off it stands at the bank. Carriers and door goods stay on the sim's
+  door tile. A player's door is always south, so a player cannot build where
+  water lies directly south. **Erik has not seen this decided.**
 
 Still stand-ins: the ground's shape and paint, health bars and badges.
 

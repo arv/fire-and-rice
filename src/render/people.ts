@@ -47,6 +47,14 @@ import {box, merge, paint} from './geometry.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {heightAt} from './heights.ts';
 import {Instances} from './instances.ts';
+import {
+  castingSpot,
+  deckFor,
+  nextStep,
+  onDeck,
+  planksAt,
+  type Deck,
+} from './jettyWalk.ts';
 import {SELECTION, WALL} from './palette.ts';
 import {bakeBones, boneMatrixAt, frameAt} from './walker/bakeBones.ts';
 import type {BakedClip} from './walker/bakeBones.ts';
@@ -102,6 +110,8 @@ interface Motion {
   /** How far from the sim's place a fisher is drawn, towards the water. */
   offX: number;
   offZ: number;
+  /** The jetty a fisher is on, or making for. */
+  deck: Deck | null;
 }
 
 export interface DrawnUnit {
@@ -176,6 +186,8 @@ export class People {
   readonly drawn: DrawnUnit[] = [];
   /** How many people the last frame drew, for the test scene's readout. */
   count = 0;
+  /** The jetties fishers walk out on. */
+  #decks: () => readonly Deck[];
   #map: MapView;
   #fog: Fog;
   #viewer: Owner;
@@ -198,7 +210,13 @@ export class People {
   #tick = 0;
   #tints: THREE.Color[] = [];
 
-  constructor(map: MapView, fog: Fog, viewer: Owner) {
+  constructor(
+    map: MapView,
+    fog: Fog,
+    viewer: Owner,
+    decks: () => readonly Deck[] = () => [],
+  ) {
+    this.#decks = decks;
     this.#map = map;
     this.#fog = fog;
     this.#viewer = viewer;
@@ -377,14 +395,27 @@ export class People {
         latest.aux[row + targetAt]! > 0
           ? (latest.aux[row + facingAt]! / 256) * Math.PI * 2
           : null;
-      // A fisher at work is walked on to the water's edge, and back.
+      // A fisher at work is walked on to the water's edge, or out along its
+      // jetty, and back.
       let spot: FishingSpot | null = null;
+      let boards: Deck | null = null;
       if (profession === Job.fisher && !moving && action === UnitAction.work) {
-        spot = fishingSpot(this.#map, x, z, look ?? 0);
+        boards = deckFor(this.#decks(), owner, {x, y: z});
+        spot = boards
+          ? castingSpot(boards.jetty)
+          : fishingSpot(this.#map, x, z, look ?? 0);
       }
       let m = this.#motion.get(id);
-      let offX = spot ? spot.x - x : 0;
-      let offZ = spot ? spot.y - z : 0;
+      // The jetty it is on, or making for.
+      let deck = boards ?? m?.deck ?? null;
+      let goal = spot ?? {x, y: z};
+      if (deck && m) {
+        const from = {x: x + m.offX, y: z + m.offZ};
+        goal = nextStep(deck.jetty, from, goal);
+      }
+      // One first seen at work is on its planks already.
+      let offX = goal.x - x;
+      let offZ = goal.y - z;
       // One first seen is where it belongs already. The dead fall where they
       // were drawn.
       if (m && action === UnitAction.dead) {
@@ -410,6 +441,9 @@ export class People {
       }
       x += offX;
       z += offZ;
+      const out = deck !== null && onDeck(deck.jetty, {x, y: z});
+      // Done with a jetty once it is off it with no call to go back.
+      if (!boards && !out && Math.hypot(offX, offZ) < 0.02) deck = null;
       const def = unitDef(kind);
       const dead = action === UnitAction.dead;
       const good = latest.aux[row + goodAt]! as GoodId | typeof NO_GOOD;
@@ -434,6 +468,7 @@ export class People {
           seen: 0,
           offX,
           offZ,
+          deck,
         };
         m.row = frameAt(this.#clips[wanted], m.phase);
         this.#motion.set(id, m);
@@ -441,6 +476,7 @@ export class People {
       m.seen = this.#tick;
       m.offX = offX;
       m.offZ = offZ;
+      m.deck = deck;
       if (m.clip !== wanted) {
         m.fadeRow = m.row;
         m.fade = 1;
@@ -462,7 +498,10 @@ export class People {
         m.heading += off * Math.min(1, dt * 14);
       }
 
-      const floor = heightAt(this.#map, x, z);
+      const floor =
+        deck && out
+          ? planksAt(this.#map, deck, {x, y: z})
+          : heightAt(this.#map, x, z);
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) continue;
       const art = this.#art;

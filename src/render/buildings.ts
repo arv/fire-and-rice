@@ -33,9 +33,9 @@ import type {
   Owner,
 } from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
-import {seaSide} from '../sim/sea.ts';
 import type {ArtModel} from './art/buildingKit.ts';
 import type {BuildingLayer} from './art/buildingLayer.ts';
+import {jettyPieces, type JettyPiece} from './art/jettyPieces.ts';
 import type {Smoke} from './art/smoke.ts';
 import {
   buildingModel,
@@ -46,14 +46,17 @@ import {
 } from './buildingModels.ts';
 import {fogged, type Fog} from './fog.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
-import {cornerHeight, heightAt} from './heights.ts';
+import {cornerHeight, heightAt, WATER_SURFACE} from './heights.ts';
 import {Instances} from './instances.ts';
+import {JETTY_WIDTH, onJetty, yardEnd, type Jetty} from './jetty.ts';
+import type {Deck} from './jettyWalk.ts';
 import {markerFor} from './markerChoice.ts';
 import type {Markers} from './markers.ts';
 import {fieldCalendar, paddyLook} from './paddyLook.ts';
 import {FULL_FRAME, WALL} from './palette.ts';
 import {doorAxes, INPUT_PILE, layPile, OUTPUT_PILE} from './piles.ts';
 import type {PileItem, PileShape, PileSpecs} from './piles.ts';
+import {JettyFits, stanceOf, type Stance} from './stances.ts';
 
 /** Of each good in a store, this many stand outside as a sample of it. */
 const STORE_SAMPLE = 3;
@@ -70,7 +73,10 @@ interface StandIn {
 interface InArt {
   model: ArtModel;
   matrix: THREE.Matrix4;
+  /** For what stays square to the grid: a site's pad and scaffold. */
+  square: THREE.Matrix4;
   tint: THREE.Color;
+  jetty: JettyPiece[];
 }
 
 interface Shown {
@@ -81,6 +87,7 @@ interface Shown {
   height: number;
   chimney: Model['chimney'];
   floor: number;
+  stance: Stance;
   /** Whether the seat has ever seen it: what was drawn last frame. */
   known: boolean;
   /** Piles, as laid out when the building last changed. */
@@ -193,15 +200,34 @@ function pilesOf(b: BuildingSnap, specs?: PileSpecs): PileAt[] {
   return piles;
 }
 
-/** The turn a building's model is given: to its door, but for a harbour,
- * whose water (modelled to the south) goes to the side the sea is on. */
-export function modelTurn(
-  map: MapView,
-  b: {type: BuildingType; x: number; y: number; facing: Facing},
-): number {
-  const sea =
-    b.type === BuildingTypeId.harbour ? seaSide(map, footprintOf(b)) : null;
-  return facingTurn(sea ?? b.facing);
+function decksOf(shown: ReadonlyMap<EntityId, Shown>): Deck[] {
+  const decks: Deck[] = [];
+  for (const {snap, floor, stance} of shown.values()) {
+    if (!stance.jetty || snap.state !== BuildingState.built) continue;
+    decks.push({
+      owner: snap.owner,
+      footprint: footprintOf(snap),
+      floor,
+      jetty: stance.jetty,
+    });
+  }
+  return decks;
+}
+
+/** Boxes along a jetty's planks, for the pointer to meet. */
+function jettyBoxes(jetty: Jetty, floor: number): THREE.Box3[] {
+  const boxes: THREE.Box3[] = [];
+  const half = JETTY_WIDTH / 2;
+  for (let along = yardEnd(); along < jetty.length + half; along += half) {
+    const at = onJetty(jetty, Math.min(along, jetty.length - half));
+    boxes.push(
+      new THREE.Box3(
+        new THREE.Vector3(at.x - half, WATER_SURFACE, at.z - half),
+        new THREE.Vector3(at.x + half, floor + 0.12, at.z + half),
+      ),
+    );
+  }
+  return boxes;
 }
 
 /** The most a building with art is raised over the mean of its ground, in
@@ -240,11 +266,6 @@ const FRAME_BAR = 0.09;
 /** Room round a building's sphere for the shadow it throws into view. */
 const SHADOW_ROOM = 2;
 
-/** The turn that takes a model's door, to the south, to each facing. */
-export function facingTurn(facing: number): number {
-  return [0, -Math.PI / 2, Math.PI, Math.PI / 2][facing]!;
-}
-
 export class Buildings {
   readonly group = new THREE.Group();
   #map: MapView;
@@ -254,6 +275,8 @@ export class Buildings {
   #shown = new Map<EntityId, Shown>();
   /** The sim's tick as last told: the time of year, for the fields. */
   #tick = 0;
+  #fits = new JettyFits();
+  #decks: Deck[] = [];
   #frames: Instances;
   #smoke: Instances;
   #art: BuildingLayer | null = null;
@@ -338,7 +361,9 @@ export class Buildings {
       this.#remove(entry);
       this.#shown.delete(id);
     }
+    const stances = this.#fits.stances(this.#map, buildings);
     for (const [id, b] of buildings) {
+      const stance = stances.get(id) ?? stanceOf(this.#map, b);
       const floor = floorUnder(this.#map, footprintOf(b), this.#art !== null);
       const site = b.state === BuildingState.site;
       const paddy =
@@ -356,17 +381,36 @@ export class Buildings {
         b.y,
         b.upgrade,
         floor.toFixed(2),
+        stance.turn.toFixed(3),
+        stance.jetty?.length.toFixed(2),
         paddy ? [...Object.values(paddy), this.#artRevision].join() : '',
       ].join();
       let entry = this.#shown.get(id);
       if (entry?.key !== key) {
         if (entry) this.#remove(entry);
-        entry = this.#make(b, key, floor, paddy);
+        entry = this.#make(b, key, floor, stance, paddy);
         this.#shown.set(id, entry);
       }
       entry.snap = b;
       entry.piles = pilesOf(b, this.#specs);
     }
+    this.#decks = this.#art ? decksOf(this.#shown) : [];
+  }
+
+  /** The jetties of the built fisheries in view, where they are drawn: only
+   * the art has them. */
+  decks(): readonly Deck[] {
+    return this.#decks;
+  }
+
+  /** How a building not yet placed would stand: as the newest of all. */
+  preview(b: {
+    type: BuildingType;
+    x: number;
+    y: number;
+    facing: Facing;
+  }): Stance {
+    return stanceOf(this.#map, b, this.#fits.jetties());
   }
 
   /** The nearest building the ray meets, or -1. */
@@ -375,8 +419,16 @@ export class Buildings {
     const at = new THREE.Vector3();
     let id = -1;
     let distance = Infinity;
-    for (const [key, {snap, known, height, floor}] of this.#shown) {
+    for (const [key, {snap, known, height, floor, stance}] of this.#shown) {
       if (!known) continue;
+      for (const spot of stance.jetty ? jettyBoxes(stance.jetty, floor) : []) {
+        if (!ray.intersectBox(spot, at)) continue;
+        const d = at.distanceTo(ray.origin);
+        if (d < distance) {
+          distance = d;
+          id = key;
+        }
+      }
       const side = buildingDef(snap.type).size;
       const half = side * 0.42;
       const cx = snap.x + side / 2;
@@ -431,9 +483,11 @@ export class Buildings {
       if (chimney && this.#plumes) {
         // Asked whether or not it works: a banked fire still trails smoke.
         const lit = working && b.staffed && b.state === BuildingState.built;
-        this.#chimneySmoke(this.#plumes, b, chimney, floor, lit);
+        const at = this.#flue(b, chimney, entry.stance.turn);
+        this.#plumes.chimney(b.id, at.x, floor + chimney.y, at.z, lit);
       } else if (chimney && working) {
-        this.#drawSmoke(b, chimney, floor, nowMs);
+        const at = this.#flue(b, chimney, entry.stance.turn);
+        this.#drawSmoke(b.id, at, floor + chimney.y, nowMs);
       }
       if (!mine) continue;
       const marker = markerFor(b);
@@ -457,12 +511,21 @@ export class Buildings {
     const art = this.#art!;
     const side = buildingDef(b.type).size;
     this.#sphere.center.set(b.x + side / 2, floor + height / 2, b.y + side / 2);
-    this.#sphere.radius = side * 0.75 + height / 2 + SHADOW_ROOM;
+    const reach = entry.stance.jetty?.length ?? 0;
+    this.#sphere.radius = side * 0.75 + height / 2 + SHADOW_ROOM + reach;
     if (!frustum.intersectsSphere(this.#sphere)) return;
-    const {model, matrix, tint} = look.art;
+    const {model, matrix, square, tint, jetty} = look.art;
+    // A site's jetty grows out from the land with the building.
+    const built =
+      b.state === BuildingState.site
+        ? b.build01 * (entry.stance.jetty?.length ?? 0)
+        : Infinity;
+    for (const piece of jetty) {
+      if (piece.along <= built) art.add(piece.model, piece.matrix, tint);
+    }
     if (b.state === BuildingState.site) {
-      art.add(art.kit.pad(side), matrix, tint);
-      art.add(art.kit.scaffold(side), matrix, tint);
+      art.add(art.kit.pad(side), square, tint);
+      art.add(art.kit.scaffold(side), square, tint);
       // The building rises inside its scaffold.
       if (b.build01 > 0) {
         art.addRising(b.id, model, matrix, tint, floor + height * b.build01);
@@ -470,7 +533,7 @@ export class Buildings {
       return;
     }
     art.add(model, matrix, tint);
-    if (b.upgrade !== 0) art.add(art.kit.scaffold(side), matrix, tint);
+    if (b.upgrade !== 0) art.add(art.kit.scaffold(side), square, tint);
   }
 
   dispose(): void {
@@ -549,17 +612,16 @@ export class Buildings {
   }
 
   #drawSmoke(
-    b: BuildingSnap,
-    chimney: {x: number; y: number; z: number},
-    floor: number,
+    id: EntityId,
+    from: {x: number; z: number},
+    height: number,
     nowMs: number,
   ): void {
-    const {x, z} = this.#flue(b, chimney);
     this.#turn.identity();
     for (let i = 0; i < 4; i++) {
-      const age = (nowMs / 2600 + i / 4 + (b.id % 7) / 7) % 1;
+      const age = (nowMs / 2600 + i / 4 + (id % 7) / 7) % 1;
       this.#scale.setScalar(0.5 + age * 1.5);
-      this.#at.set(x + age * 0.45, floor + chimney.y + age * 1.3, z);
+      this.#at.set(from.x + age * 0.45, height + age * 1.3, from.z);
       this.#smoke.add(this.#matrix.compose(this.#at, this.#turn, this.#scale));
     }
   }
@@ -568,9 +630,9 @@ export class Buildings {
   #flue(
     b: BuildingSnap,
     chimney: {x: number; z: number},
+    turn: number,
   ): {x: number; z: number} {
     const side = buildingDef(b.type).size;
-    const turn = modelTurn(this.#map, b);
     return {
       x:
         b.x +
@@ -585,37 +647,35 @@ export class Buildings {
     };
   }
 
-  #chimneySmoke(
-    smoke: Smoke,
-    b: BuildingSnap,
-    chimney: {x: number; y: number; z: number},
-    floor: number,
-    lit: boolean,
-  ): void {
-    const {x, z} = this.#flue(b, chimney);
-    smoke.chimney(b.id, x, floor + chimney.y, z, lit);
-  }
-
   #make(
     b: BuildingSnap,
     key: string,
     floor: number,
+    stance: Stance,
     paddy: PaddyLook | undefined,
   ): Shown {
-    const shown = {key, snap: b, floor, known: false, piles: []};
+    const shown = {key, snap: b, floor, stance, known: false, piles: []};
     if (this.#art) {
       const model = this.#art.kit.model(b.type, paddy);
       const side = buildingDef(b.type).size;
-      const matrix = this.#art.placing(
-        b.x + side / 2,
-        floor,
-        b.y + side / 2,
-        modelTurn(this.#map, b),
-      );
+      const placed = (turn: number): THREE.Matrix4 =>
+        this.#art!.placing(b.x + side / 2, floor, b.y + side / 2, turn);
+      const matrix = placed(stance.turn);
+      const quarter = Math.PI / 2;
+      const square = placed(Math.round(stance.turn / quarter) * quarter);
+      const jetty = stance.jetty
+        ? jettyPieces(
+            this.#art.kit,
+            this.#map,
+            footprintOf(b),
+            stance.jetty,
+            floor,
+          )
+        : [];
       const tint = new THREE.Color(SEAT_COLOURS[b.owner] ?? WALL);
       return {
         ...shown,
-        look: {art: {model, matrix, tint}},
+        look: {art: {model, matrix, square, tint, jetty}},
         height: model.height,
         chimney: model.chimney,
       };
@@ -630,7 +690,7 @@ export class Buildings {
     mesh.receiveShadow = true;
     const side = buildingDef(b.type).size;
     mesh.position.set(b.x + side / 2, floor, b.y + side / 2);
-    mesh.rotation.y = modelTurn(this.#map, b);
+    mesh.rotation.y = stance.turn;
     mesh.updateMatrix();
     mesh.matrixAutoUpdate = false;
     this.group.add(mesh);

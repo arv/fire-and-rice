@@ -12,8 +12,9 @@ import * as Match from '../sim/ids/matchStateEnum.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
 import {loadGameArt} from './art/gameArt.ts';
+import {jettyPieces} from './art/jettyPieces.ts';
 import type {LandscapeLayer} from './art/landscapeLayer.ts';
-import {Buildings, floorUnder, modelTurn} from './buildings.ts';
+import {Buildings, floorUnder} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {OverlayLayer} from './debugOverlay.ts';
 import {Fog} from './fog.ts';
@@ -124,7 +125,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const nodes = new Nodes(world.map, fog);
   const buildings = new Buildings(world.map, fog, viewer);
   const goods = new GoodsLayer(fog);
-  const people = new People(world.map, fog, viewer);
+  const people = new People(world.map, fog, viewer, () => buildings.decks());
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
   const weather = new WeatherLayer(world.map);
@@ -465,14 +466,25 @@ export function createMatchView(init: MatchViewInit): WorldView {
       const z = ghost.y + side / 2;
       const place = {type: ghost.building, x: ghost.x, y: ghost.y};
       const floor = floorUnder(world.map, footprintOf(place), art !== null);
-      art?.showGhost({
-        model: art.kit.model(ghost.building),
-        x,
-        y: floor + 0.02,
-        z,
-        turn: modelTurn(world.map, {...place, facing: ghost.facing}),
-        colour,
-      });
+      if (art) {
+        const {turn, jetty} = buildings.preview({
+          ...place,
+          facing: ghost.facing,
+        });
+        const y = floor + 0.02;
+        const pieces = jetty
+          ? jettyPieces(art.kit, world.map, footprintOf(place), jetty, y)
+          : [];
+        art.showGhost({
+          model: art.kit.model(ghost.building),
+          x,
+          y,
+          z,
+          turn,
+          colour,
+          pieces,
+        });
+      }
       ghostBox.scale.set(side * 0.9, 0.6, side * 0.9);
       ghostBox.position.set(x, floor + 0.3, z);
       (ghostBox.material as THREE.MeshLambertMaterial).color.set(colour);
