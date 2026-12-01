@@ -1,0 +1,104 @@
+/* The end of the match and the question before a surrender
+ * (EndScreen.tsx). */
+.hud dialog.panel {
+  max-width: min(460px, calc(100vw - 32px));
+  padding: 18px 22px;
+  color: var(--ink);
+  pointer-events: auto;
+
+  &::backdrop {
+    background: rgb(10 8 6 / 0.35);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+
+  &:modal {
+    overscroll-behavior: contain;
+  }
+
+  h1 {
+    margin: 0 0 6px;
+    font-size: 22px;
+  }
+
+  p {
+    margin: 0 0 8px;
+  }
+
+  form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--gap);
+    margin-top: 14px;
+  }
+
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff8ea;
+  }
+
+  button.danger {
+    border-color: var(--accent);
+  }
+
+  button.primary:hover,
+  button.danger:hover {
+    border-color: var(--ink);
+  }
+}
+
+.hud dialog.end {
+  min-width: min(380px, calc(100vw - 32px));
+  border: 2px solid var(--accent);
+
+  &.won {
+    border-color: var(--warn);
+
+    h1 {
+      color: var(--warn);
+    }
+  }
+
+  h1 {
+    font-size: 34px;
+  }
+
+  table {
+    width: 100%;
+    margin-top: 6px;
+    border-collapse: collapse;
+  }
+
+  th,
+  td {
+    padding: 4px 8px 4px 0;
+    text-align: left;
+    border-bottom: 1px solid var(--line);
+    font-weight: normal;
+  }
+
+  thead th {
+    color: var(--faint);
+  }
+
+  tbody th .swatch {
+    margin-right: 6px;
+  }
+
+  .number {
+    padding-right: 0;
+    text-align: right;
+  }
+
+  th:last-child {
+    padding-right: 0;
+    text-align: right;
+  }
+}
+
+.hud .news .countdown {
+  padding: 8px 12px;
+  border: 2px solid var(--warn);
+  font-weight: bold;
+}

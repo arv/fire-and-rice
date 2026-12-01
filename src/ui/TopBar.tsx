@@ -14,15 +14,30 @@ import {TICKS_PER_SECOND} from '../sim/defs/time';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
 import {POLICY_NAMES, TIER_NAMES} from './buildLock';
+import {SURRENDER_DIALOG, useEnd} from './EndScreen';
+import {stillPlaying} from './endView';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph, type GlyphName} from './icons';
 import {useMe} from './standing';
-import {frameReading, simTick, speed, weather} from './store';
+import {
+  endClosed,
+  frameReading,
+  myPlayerId,
+  outcome,
+  players,
+  setEndClosed,
+  simTick,
+  speed,
+  weather,
+} from './store';
 import {Vassals} from './Submission';
 import {Info, TipButton} from './Tooltip';
 import {
   NO_POLICIES,
   PEOPLE_WORDS,
+  prestigeWords,
+  RESULT_WORDS,
+  SURRENDER_WORDS,
   RAIN_WORDS,
   seasonWords,
   TIER_WORDS,
@@ -72,6 +87,10 @@ function Stat(props: {
 
 export function TopBar(props: {hooks: HudHooks}): JSX.Element {
   const me = useMe();
+  const end = useEnd();
+  const playing = createMemo(() =>
+    stillPlaying(outcome(), players(), myPlayerId()),
+  );
   const season = createMemo(() => seasonAt(simTick()));
   // In whole percent, so the ring is not restyled every frame.
   const percent = createMemo(() => Math.floor(seasonProgress(simTick()) * 100));
@@ -145,7 +164,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
         </Stat>
         <Stat
           label="Prestige"
-          about="Nothing earns prestige yet, so nobody can win by it."
+          about={prestigeWords(outcome()?.conquestOnly ?? false)}
           value={me()?.prestige ?? 0}
         >
           <Glyph name="prestige" />
@@ -232,6 +251,20 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             onClick={() => props.hooks.onSaveReplay?.()}
           >
             Save replay
+          </TipButton>
+        </Show>
+        <Show when={props.hooks.onCommand && playing()}>
+          <TipButton
+            tip={SURRENDER_WORDS}
+            attr:command="show-modal"
+            attr:commandfor={SURRENDER_DIALOG}
+          >
+            Surrender
+          </TipButton>
+        </Show>
+        <Show when={end() && endClosed() !== null}>
+          <TipButton tip={RESULT_WORDS} onClick={() => setEndClosed(null)}>
+            Result
           </TipButton>
         </Show>
         <TipButton

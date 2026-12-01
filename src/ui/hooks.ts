@@ -10,6 +10,11 @@ export interface HudHooks {
   /** Absent where there is nothing local to save. */
   onSave?: () => void;
   onSaveReplay?: () => void;
+  /** Play this match back from the start. Absent in playback. */
+  onWatchReplay?: () => void;
+  /** The replay is the server's, which hands it out only once the match is
+   * decided. */
+  replayWaits?: boolean;
   onMenu(): void;
   minimap: MinimapSource;
   /** An order for the watching seat. Absent in playback, where the panels

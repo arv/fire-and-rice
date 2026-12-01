@@ -1,0 +1,167 @@
+/**
+ * The end of the match (hand-off section 11): win or loss, how it went, and
+ * the ways on. It also comes up for a seat that is out while the others
+ * fight on. Closing it leaves the map, all of it now in view, and the top bar
+ * keeps a button that brings it back.
+ *
+ * Also the question asked before a surrender.
+ */
+import {For, Show, createMemo, onMount, type JSX} from 'solid-js';
+import {SEAT_COLOURS} from '../shared/seatColours';
+import * as CommandKind from '../sim/ids/commandKindEnum.ts';
+import './endScreen.css';
+import {endView, type EndView} from './endView';
+import type {HudHooks} from './hooks';
+import {
+  endClosed,
+  myPlayerId,
+  outcome,
+  players,
+  setEndClosed,
+  simTick,
+  speed,
+} from './store';
+import {TipButton} from './Tooltip';
+import {
+  KEEP_PLAYING_WORDS,
+  LOOK_WORDS,
+  REPLAY_WAITS,
+  SURRENDER_CONFIRM_WORDS,
+  TO_MENU_WORDS,
+  WATCH_REPLAY_WORDS,
+} from './tooltipText';
+
+/** What the end screen has to say, if anything. */
+export function useEnd(): () => EndView | null {
+  return createMemo(() =>
+    endView(outcome(), players(), myPlayerId(), simTick()),
+  );
+}
+
+function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
+  let dialog!: HTMLDialogElement;
+  // Once it is on the page, which showModal() asks for.
+  onMount(() => queueMicrotask(() => dialog.isConnected && dialog.showModal()));
+  const over = (): boolean => props.end().stage === 'over';
+  const waits = (): boolean => !over() && !!props.hooks.replayWaits;
+  return (
+    <dialog
+      ref={dialog}
+      class="end panel"
+      classList={{won: props.end().title === 'Victory'}}
+      aria-labelledby="end-title"
+      aria-describedby="end-reason"
+      onClose={() => setEndClosed(props.end().stage)}
+    >
+      <h1 id="end-title">{props.end().title}</h1>
+      <p id="end-reason">{props.end().reason}</p>
+      <Show when={props.end().length}>
+        {length => <p class="faint">The match lasted {length()}.</p>}
+      </Show>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Player</th>
+            <th scope="col">Outcome</th>
+            <th scope="col">Prestige</th>
+          </tr>
+        </thead>
+        <tbody>
+          <For each={props.end().rows}>
+            {row => (
+              <tr>
+                <th scope="row">
+                  <span
+                    class="swatch"
+                    style={{
+                      background: `#${(SEAT_COLOURS[row.seat] ?? 0).toString(16).padStart(6, '0')}`,
+                    }}
+                  />
+                  {row.name}
+                </th>
+                <td>{row.fate}</td>
+                <td class="number">{row.prestige}</td>
+              </tr>
+            )}
+          </For>
+        </tbody>
+      </table>
+      <form method="dialog">
+        <TipButton
+          class="primary"
+          type="button"
+          autofocus
+          tip={TO_MENU_WORDS}
+          onClick={() => props.hooks.onMenu()}
+        >
+          Back to the menu
+        </TipButton>
+        <Show when={props.hooks.onWatchReplay}>
+          <TipButton
+            type="button"
+            inactive={waits()}
+            tip={{
+              text: WATCH_REPLAY_WORDS,
+              note: waits() ? REPLAY_WAITS : null,
+            }}
+            onClick={() => props.hooks.onWatchReplay?.()}
+          >
+            Watch replay
+          </TipButton>
+        </Show>
+        <TipButton type="submit" tip={LOOK_WORDS}>
+          {over() ? 'Look at the map' : 'Keep watching'}
+        </TipButton>
+      </form>
+    </dialog>
+  );
+}
+
+export function EndScreen(props: {hooks: HudHooks}): JSX.Element {
+  const end = useEnd();
+  const open = createMemo(() => {
+    const stage = end()?.stage;
+    return stage && endClosed() !== stage ? stage : null;
+  });
+  // Keyed by the stage, so that the decision opens it anew for a seat that
+  // had closed it while the others fought on.
+  return (
+    <Show when={open()} keyed>
+      {_stage => <End end={() => end()!} hooks={props.hooks} />}
+    </Show>
+  );
+}
+
+export const SURRENDER_DIALOG = 'surrender-dialog';
+
+/** Opened by the top bar's button, and closed, by the browser. */
+export function SurrenderDialog(props: {hooks: HudHooks}): JSX.Element {
+  const surrender = (): void => {
+    props.hooks.onCommand?.({kind: CommandKind.surrender});
+    // A paused world would sit on the order.
+    if (speed() === 0) props.hooks.onSpeed?.(1);
+  };
+  return (
+    <dialog
+      id={SURRENDER_DIALOG}
+      class="confirm panel"
+      aria-labelledby="surrender-title"
+    >
+      <h1 id="surrender-title">Surrender?</h1>
+      <p>{SURRENDER_CONFIRM_WORDS}</p>
+      <form method="dialog">
+        <TipButton type="submit" autofocus tip={KEEP_PLAYING_WORDS}>
+          Keep playing
+        </TipButton>
+        <TipButton
+          class="danger"
+          type="submit"
+          tip="Give up the match now."
+          onClick={surrender}
+        >
+          Surrender
+        </TipButton>
+      </form>
+    </dialog>
+  );
+}

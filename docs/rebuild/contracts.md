@@ -118,10 +118,12 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
 - **No fog is drawn** by the placeholder view. The server still filters what
   it sends, and `explored` reaches the view in `MatchViewInit`. A solo save
   carries the explored grid it was handed, which today is empty.
-- **A networked match cannot end yet.** Nothing handles `surrender`, and
-  `victory` knows submission only, so the server never hands out a replay: it waits for a
-  decided match. There is no end screen, and the view goes on drawing its own
-  fog after a decision, though the server then sends everything.
+- **Winning has gaps.** There are no teams, so "the last player standing"
+  is one seat. The computer player neither seeks prestige nor answers a
+  rival's countdown. A networked match whose people are all eliminated goes
+  on until one computer seat is left, and only then is there a replay. A
+  campaign's objectives are not judged yet: `judge()` in
+  `sim/systems/victory.ts` is where they go.
 - **Computer seats play Normal only.** Easy and Hard share its profile (Easy
   also waits until minute 30 to attack). What a brain knows of its rivals
   comes through `sim/ai/sight.ts` alone, which keeps to what the server would
