@@ -67,6 +67,12 @@ function any<T>(of: readonly T[], r: number): T {
 const BROAD = ['wood0', 'wood1', 'wood2'];
 const CONIFERS = ['wood3', 'wood4', 'wood4'];
 const BAMBOO = 'wood5';
+/** The share of broad-leaved trees that are the pack's, and its kinds. The
+ * ginkgo (6,274 triangles) stands alone now and then. */
+const PACK_SHARE = 0.4;
+/** Its pine runs to 1,888 triangles to a painted cedar's 226, so fewer. */
+const PACK_PINE_SHARE = 0.12;
+const PACK_BROAD = ['packMaple', 'packMaple', 'packBlossom'];
 
 /** The species of the `k`th tree on a tile: woods grow in groves, of leaves,
  * of conifers or of bamboo, with a few strangers among them. */
@@ -75,6 +81,12 @@ function species(x: number, y: number, k: number): string {
   const pick = roll(x, y, 7 + k * 100);
   if (patchNoise(x, y, 6, 8) > 0.74 && r < 0.8) return BAMBOO;
   const conifers = patchNoise(x, y, 8, 5) > 0.52;
+  // Some of the pack's own, lighter trees among the painted.
+  const own = roll(x, y, 41 + k * 100);
+  if (own < 0.008) return 'packGinkgo';
+  if (own < (conifers ? PACK_PINE_SHARE : PACK_SHARE)) {
+    return conifers ? 'packPine' : any(PACK_BROAD, pick);
+  }
   return any((r < 0.16 ? !conifers : conifers) ? CONIFERS : BROAD, pick);
 }
 

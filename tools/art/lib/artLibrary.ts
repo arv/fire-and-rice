@@ -189,6 +189,15 @@ export class ArtLibrary {
       return material;
     }
     material.map = this.texture(file);
+    // The maples' cards are white: Unreal tints them. Autumn reds and oranges.
+    const tint = name.includes('Maple')
+      ? name.includes('Red')
+        ? 0xa63000
+        : 0xc25500
+      : name.includes('CherryBlossom')
+        ? 0xeaa0b4
+        : undefined;
+    if (tint !== undefined) material.color.set(tint);
     if (
       entry!.parent === 'M_Foilage_01' ||
       entry!.parent.includes('Transparent')
@@ -196,7 +205,9 @@ export class ArtLibrary {
       material.alphaTest = 0.4;
       material.side = THREE.DoubleSide;
       // Leaves are flat cards, which a low sun leaves nearly black.
-      material.emissive.set(0x555555);
+      // A tinted one lights itself in its own colour, or it goes pale.
+      material.emissive.set(tint ?? 0x555555);
+      if (tint !== undefined) material.emissive.multiplyScalar(0.25);
       material.emissiveMap = material.map;
     }
     return material;

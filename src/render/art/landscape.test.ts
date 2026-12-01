@@ -40,6 +40,11 @@ const designs = new Set([
   ...[0, 1, 2, 3, 4, 5].map(i => `wood${i}`),
   ...[0, 1, 2].map(i => `shrub${i}`),
   'fern',
+  // The pack's own lighter trees, among the painted.
+  'packMaple',
+  'packPine',
+  'packBlossom',
+  'packGinkgo',
 ]);
 
 describe('what stands on a resource tile', () => {

@@ -60,6 +60,24 @@ function small<K extends string>(
   return {key, parts: [part], shadow: false};
 }
 
+/**
+ * The pack's own trees, the lighter ones, grown to a tile's height so that
+ * landscapePlan.ts can scale them as it does the painted. The pack's
+ * foliage materials arrive as white or dark cards: artLibrary.ts tints the
+ * maples and leaves the rest to the light. Triangle counts: maple 594, pine
+ * 1,888, blossom 340, ginkgo 6,274.
+ */
+export const TREES: readonly LandscapeRecipe[] = [
+  ['packMaple', 'SM_Env_Tree_Maple_02', 1.4],
+  ['packPine', 'SM_Env_Tree_Pine_03', 1.5],
+  ['packBlossom', 'SM_Env_Tree_Cherry_Blossom_03', 1.6],
+  ['packGinkgo', 'SM_Env_Tree_Ginko_01', 0.31],
+].map(([key, piece, scale]) => ({
+  key: key as string,
+  shadow: true,
+  parts: [{piece: piece as string, scale: scale as number}],
+}));
+
 export const STUMPS: readonly LandscapeRecipe[] = [
   {
     key: 'stump',
