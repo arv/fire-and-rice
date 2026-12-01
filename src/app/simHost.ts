@@ -211,6 +211,7 @@ export class WorkerSimHost implements SimHost {
       this.#worker.postMessage({
         type: MainToWorkerKind.init,
         config,
+        viewer: config.myPlayerId,
         loadData,
         net,
         replay,

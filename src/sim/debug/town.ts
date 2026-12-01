@@ -113,6 +113,6 @@ export function drainKilns(world: World): void {
     const logs = goodCount(b.inputs, GoodId.log);
     if (logs === 0) continue;
     addGoods(b.inputs, GoodId.log, -logs);
-    consume(world, GoodId.log, logs);
+    consume(world, b.owner, GoodId.log, logs);
   }
 }

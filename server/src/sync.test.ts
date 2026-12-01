@@ -8,6 +8,7 @@ import type {
 } from '../../src/protocol/messages.ts';
 import type {UnitRow} from '../../src/protocol/sabLayout.ts';
 import {decodeState} from '../../src/protocol/state.ts';
+import type {StatsUpdate} from '../../src/protocol/statsFeed.ts';
 import {DEFAULT_MAP_SIZE, tileIdx} from '../../src/shared/grid.ts';
 import {SEASON_TICKS} from '../../src/sim/defs/seasons.ts';
 import type {GameEvent} from '../../src/sim/events.ts';
@@ -50,6 +51,8 @@ import {
   sendInit,
   sendStruct,
 } from './sync.ts';
+
+type Sent = {stats?: StatsUpdate};
 
 /** A two-seat match with one human whose socket keeps what is written. */
 function rig(): {room: Room; seat: Seat; frames: Uint8Array[]} {
@@ -287,6 +290,34 @@ describe('an offer of submission, over the wire', () => {
       expect(players[2]!.lord).toBe(0);
       expect(players[2]!.stock).toEqual({});
       expect(players[0]!.offers).toEqual([]);
+    }
+  });
+});
+
+describe('the statistics a seat is sent', () => {
+  it("holds nothing of a rival's but its prestige", () => {
+    const {room, seat, frames} = rig();
+    const rival = 1 - seat.playerId;
+    for (let i = 0; i < 700; i++) {
+      pumpRoom(room, room.matchStartMs! + (room.world!.tick + 1) * TICK_MS);
+    }
+    sendInit(room, seat);
+    for (let i = 0; i < 10; i++) {
+      pumpRoom(room, room.matchStartMs! + (room.world!.tick + 1) * TICK_MS);
+    }
+    const sent = frames.flatMap(f => {
+      const s = decodeState(f);
+      const stats = s?.kind === 'struct' ? (s.json as Sent).stats : undefined;
+      return stats ? [stats] : [];
+    });
+    // Once as the match began, and all of it again after the rejoin.
+    expect(sent.at(-1)!.all).toBe(true);
+    expect(sent.at(-1)!.samples.length).toBeGreaterThanOrEqual(2);
+    for (const {samples} of sent) {
+      for (const sample of samples) {
+        expect(sample.seats[seat.playerId]!.full).toBeDefined();
+        expect(Object.keys(sample.seats[rival]!)).toEqual(['prestige']);
+      }
     }
   });
 });

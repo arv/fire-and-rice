@@ -14,12 +14,14 @@ import {TICKS_PER_SECOND} from '../sim/defs/time';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
 import {TIER_NAMES} from './buildLock';
+import {DistributionButton} from './Distribution';
 import {SURRENDER_DIALOG, useEnd} from './EndScreen';
 import {stillPlaying} from './endView';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph, type GlyphName} from './icons';
 import {PolicyButton, PolicySheet} from './Policies';
 import {useMe} from './standing';
+import {StatisticsButton} from './Statistics';
 import {
   endClosed,
   frameReading,
@@ -195,6 +197,8 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
       <Vassals />
 
       <div class="controls">
+        <DistributionButton />
+        <StatisticsButton />
         <Show when={frameReading()}>
           {r => (
             <Info

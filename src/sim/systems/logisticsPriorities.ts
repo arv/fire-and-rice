@@ -27,6 +27,17 @@ export function distributionOf(
   return getSlice(world, prioritiesSlice).get(owner)?.get(good) ?? CONSUMER_IDS;
 }
 
+/** The orders a seat has given, by good. */
+export function distributionsOf(
+  world: World,
+  owner: Owner,
+): Partial<Record<GoodId, ConsumerId[]>> {
+  const mine = getSlice(world, prioritiesSlice).get(owner);
+  return Object.fromEntries(
+    [...(mine ?? [])].map(([good, order]) => [good, [...order]]),
+  );
+}
+
 /** Where a consumer stands for a good: 0 is first. One left out of the
  * player's list comes after all that are in it. */
 export function consumerRank(

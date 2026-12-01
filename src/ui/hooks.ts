@@ -1,6 +1,6 @@
 import type {OrderMode} from '../input/orders';
 import type {SimCommand} from '../sim/commands';
-import type {EntityId, UnitTypeId} from '../sim/ids/types';
+import type {BuildingTypeId, EntityId, UnitTypeId} from '../sim/ids/types';
 import type {MinimapSource} from './Minimap';
 
 /** What the HUD asks of the match screen. */
@@ -33,6 +33,11 @@ export interface HudHooks {
   onPickUnit(id: EntityId, shift: boolean): void;
   /** Select all your soldiers, or all of one type. */
   onSelectArmy(kind?: UnitTypeId): void;
+  /** Take the camera to a spot, and select the seat's building there if one
+   * is named and still stands. */
+  onJump(x: number, y: number, buildingId?: EntityId): void;
+  /** Go to and select a finished building of the seat's, of this type. */
+  onShowOwn(type: BuildingTypeId): void;
   /** Select a control group; twice in quick succession also goes there. */
   onGroup(digit: number): void;
 }

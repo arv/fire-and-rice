@@ -86,7 +86,7 @@ export function leaveTrade(world: World, unit: Unit): void {
   if (home && home.workerId === unit.id) home.workerId = NO_ID;
   // The tool needs the hands: a load still in them is dropped and lost.
   if (tool !== NO_GOOD && unit.carryGood !== NO_GOOD) {
-    consume(world, unit.carryGood, unit.carryCount);
+    consume(world, unit.owner, unit.carryGood, unit.carryCount);
   }
   unit.profession = Profession.none;
   unit.kind = UnitTypeId.settler;

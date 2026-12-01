@@ -57,7 +57,12 @@ function harness(canOrder = true) {
   });
   const element = () => ({style: {}, remove: () => {}});
   vi.stubGlobal('window', page);
-  vi.stubGlobal('document', {createElement: element, body: {append() {}}});
+  vi.stubGlobal('document', {
+    createElement: element,
+    body: {append() {}},
+    // No window is open.
+    querySelector: () => null,
+  });
   vi.stubGlobal('HTMLButtonElement', class {});
 
   const world = bareWorld(2);

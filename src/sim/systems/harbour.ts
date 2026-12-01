@@ -112,7 +112,7 @@ function pay(world: World, b: Building): boolean {
   const coins = Math.ceil(Math.max(0, price - credit) / 10);
   if (goodCount(b.inputs, Good.coin) < coins) return false;
   addGoods(b.inputs, Good.coin, -coins);
-  consume(world, Good.coin, coins);
+  consume(world, b.owner, Good.coin, coins);
   credits.set(b.id, credit + coins * 10 - price);
   return true;
 }
@@ -151,7 +151,7 @@ function trade(
   if (advances(world, b)) b.progress++;
   if (b.progress >= b.cycleTicks) {
     addGoods(b.outputs, Good.saltpetre, 1);
-    produce(world, Good.saltpetre, 1);
+    produce(world, b.owner, Good.saltpetre, 1);
     b.progress = 0;
     b.cycleTicks = 0;
   }

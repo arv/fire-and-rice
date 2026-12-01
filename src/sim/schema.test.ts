@@ -39,6 +39,7 @@ import {
   type Type,
 } from './schema.ts';
 import {joinCrew} from './systems/constructionCrew.ts';
+import {famineSlice} from './systems/famine.ts';
 import {awayInAutumnSlice} from './systems/harvestLeave.ts';
 import {
   castleTimeSlice,
@@ -275,6 +276,8 @@ function busyWorld(): World {
   const harvester = soldier(0, -12);
   harvester.inside = true;
   getSlice(world, awayInAutumnSlice).set(harvester.id, damaged.id);
+  // A seat told of a famine.
+  getSlice(world, famineSlice).set(1, {tick: 20, hungry: true});
   world.players[0]!.offers = [1];
   // A samurai counted, a castle part way to its next point, and a countdown
   // that came to nothing. (The headquarters have seated both seats.)

@@ -6,6 +6,7 @@
 import {batch} from 'solid-js';
 import {Controls} from '../input/controls';
 import type {NetInfo, StructuralUpdate} from '../protocol/messages';
+import {applyStats} from '../protocol/statsFeed';
 import {FrameMeter} from '../render/frameMeter';
 import {createMatchView} from '../render/matchView';
 import {tileCount} from '../shared/grid';
@@ -15,8 +16,9 @@ import {footprintCentre, footprintOf} from '../sim/footprint';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as EventKind from '../sim/ids/eventKindEnum.ts';
+import {alertFor, setAlerts, withAlert, type Spot} from '../ui/alertView';
 import {TIER_NAMES} from '../ui/buildLock';
-import {countdownNews, lapseNews} from '../ui/endView';
+import {countdownNews, lapseNews, stillPlaying} from '../ui/endView';
 import {mountHud} from '../ui/mount';
 import {
   setDebugLines,
@@ -31,6 +33,7 @@ import {
   setPlayers,
   setSimTick,
   setSpeed,
+  setStats,
   setViolations,
   setWeather,
   speed,
@@ -124,14 +127,18 @@ export async function runMatch(
       ...(explored ? {explored} : {}),
     });
     teardown.push(() => view.dispose());
-    const hq = [...mirror.buildings.values()].find(
-      b =>
-        b.owner === config.myPlayerId && b.type === BuildingTypeId.headquarters,
-    );
-    if (hq) {
-      const centre = footprintCentre(footprintOf(hq));
-      view.focusOn(centre.x, centre.y + 3);
-    }
+    /** The seat's headquarters, while it stands. */
+    const homeSpot = (): Spot | undefined => {
+      const hq = [...mirror.buildings.values()].find(
+        b =>
+          b.owner === config.myPlayerId &&
+          b.type === BuildingTypeId.headquarters,
+      );
+      if (!hq) return undefined;
+      return {...footprintCentre(footprintOf(hq)), buildingId: hq.id};
+    };
+    const start = homeSpot();
+    if (start) view.focusOn(start.x, start.y + 3);
 
     let resumeSpeed = 1;
     const changeSpeed = (next: number): void => {
@@ -183,10 +190,17 @@ export async function runMatch(
         goto('?rewatch', {force: true});
       });
     };
-    const hear = (event: GameEvent): void => {
+    const hear = (event: GameEvent, tick: number): void => {
       if (event.playerId !== EVERYONE && event.playerId !== config.myPlayerId) {
         return;
       }
+      const card = alertFor(event, {
+        viewer: config.myPlayerId,
+        buildingOf: id => mirror.buildings.get(id),
+        home: homeSpot(),
+        tick,
+      });
+      if (card) setAlerts(cards => withAlert(cards, card));
       if (event.kind === EventKind.prestigeCountdown) {
         setNotice(countdownNews(event.leader, config.myPlayerId));
       } else if (
@@ -207,11 +221,16 @@ export async function runMatch(
       }
       if (event.kind === EventKind.seasonChanged) {
         setNotice(SEASON_NEWS[event.season]!);
-      } else if (event.kind === EventKind.typhoonWarning) {
-        setNotice('A typhoon is coming. The minimap shows where.');
       }
     };
     teardown.push(() => controls.dispose());
+
+    const jump = (x: number, y: number, buildingId?: number): void => {
+      view.focusOn(x, y);
+      if (buildingId === undefined) return;
+      const there = mirror.buildings.get(buildingId);
+      if (there?.owner === config.myPlayerId) controls.showBuilding(buildingId);
+    };
 
     // A loaded save knows its own seats; the URL that loaded it does not.
     const opponents = (): number => players().length - 1;
@@ -277,6 +296,18 @@ export async function runMatch(
               },
             }),
         onGroup: digit => controls.recall(digit),
+        onJump: jump,
+        onShowOwn: type => {
+          const own = [...mirror.buildings.values()].find(
+            b =>
+              b.owner === config.myPlayerId &&
+              b.type === type &&
+              b.state === BuildingState.built,
+          );
+          if (!own) return;
+          const centre = footprintCentre(footprintOf(own));
+          jump(centre.x, centre.y, own.id);
+        },
         onPickUnit: (id, shift) => controls.pickUnit(id, shift),
         onSelectArmy: kind => controls.selectArmy(kind),
         onMenu: () => goto('/', {force: true}),
@@ -301,6 +332,8 @@ export async function runMatch(
       batch(() => {
         setSimTick(msg.tick);
         if (msg.players) setPlayers(msg.players);
+        const news = msg.stats;
+        if (news) setStats(held => applyStats(held, news));
         // Before the events, so that a new countdown's news wins over the
         // old one's end.
         const lapsed = lapseNews(outcome(), msg.outcome, config.myPlayerId);
@@ -309,7 +342,12 @@ export async function runMatch(
         if (msg.weather) setWeather(msg.weather);
         setViolations(msg.invariantViolations);
         setDebugLines(msg.debug?.lines ?? []);
-        msg.events.forEach(hear);
+        for (const event of msg.events) hear(event, msg.tick);
+        // A seat that is out has the end screen, not a pile of notices
+        // about everything it has just lost.
+        if (!stillPlaying(msg.outcome, players(), config.myPlayerId)) {
+          setAlerts([]);
+        }
         if (msg.buildings) {
           publishOwned();
           controls.refreshSelection();

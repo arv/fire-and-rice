@@ -176,7 +176,7 @@ function refillAmmo(world: World): void {
       const pile = goodCount(b.inputs, Good.gunpowder) > 0 ? b.inputs : b.stock;
       addGoods(pile, Good.gunpowder, -1);
       // Loaded, it is no longer a good that can be carried anywhere.
-      consume(world, Good.gunpowder, 1);
+      consume(world, unit.owner, Good.gunpowder, 1);
       unit.ammo++;
     }
   }
@@ -245,7 +245,7 @@ function tickCastle(world: World, castle: Building, held: Unit[]): void {
       goodCount(castle.inputs, Good.rice) > 0 ? castle.inputs : castle.stock;
     if (goodCount(pile, Good.rice) > 0) {
       addGoods(pile, Good.rice, -1);
-      consume(world, Good.rice, 1);
+      consume(world, castle.owner, Good.rice, 1);
       fed = CASTLE_RICE_TICKS;
     }
   }

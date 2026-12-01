@@ -40,8 +40,7 @@ import {
   AI_THREAT_RADIUS,
 } from '../defs/ai.ts';
 import {buildingDef} from '../defs/buildings.ts';
-import {RANK_BONUS, SAKE_MAX_RANK} from '../defs/combat.ts';
-import {unitDef} from '../defs/units.ts';
+import {SAKE_MAX_RANK} from '../defs/combat.ts';
 import {doorTile, FACE_SOUTH, footprintOf, type Tile} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
@@ -50,10 +49,10 @@ import * as Good from '../ids/goodIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {BuildingTypeId, EntityId, UnitTypeId} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
-import * as UnitType from '../ids/unitTypeIdEnum.ts';
 import {inPlayArea} from '../map.ts';
 import {nearestWalkable} from '../path.ts';
 import {connected} from '../routing.ts';
+import {strengthOf} from '../strength.ts';
 import {isAttackable} from '../systems/combatRules.ts';
 import {inHandSlice} from '../systems/garrisons.ts';
 import {isCarrier, jobsSlice} from '../systems/logisticsJobs.ts';
@@ -73,23 +72,6 @@ interface Point {
 
 function between(a: Point, b: Point): number {
   return exactDist(a.x - b.x, a.y - b.y);
-}
-
-/** One fresh ashigaru's strength: the measure of every other. */
-function might(kind: UnitTypeId, hp: number, rank: number): number {
-  const def = unitDef(kind);
-  if (def.attackTicks === 0) return 0;
-  const blow = def.damage * (1 + RANK_BONUS * rank);
-  return Math.sqrt((Math.max(0, hp) * blow) / def.attackTicks);
-}
-
-const ASHIGARU = might(UnitType.ashigaru, unitDef(UnitType.ashigaru).hp, 0);
-/** A musketeer's blows are weak: its volley is most of its worth. */
-const VOLLEY_WORTH = 1.7;
-
-function strengthOf(u: {kind: UnitTypeId; hp: number; rank: number}): number {
-  const worth = u.kind === UnitType.musketeer ? VOLLEY_WORTH : 1;
-  return (might(u.kind, u.hp, u.rank) * worth) / ASHIGARU;
 }
 
 function total(units: readonly {kind: UnitTypeId; hp: number; rank: number}[]) {

@@ -24,7 +24,12 @@ interface At {
 export type GameEvent = {playerId: Owner} & (
   | ({kind: E.underAttack} & At)
   | ({kind: E.buildingCompleted; buildingId: number} & At)
-  | ({kind: E.buildingDestroyed; building: BuildingTypeId} & At)
+  | ({
+      kind: E.buildingDestroyed;
+      building: BuildingTypeId;
+      /** Its owner pulled it down. */
+      demolished: boolean;
+    } & At)
   | ({kind: E.buildingIdle; buildingId: number; missing: GoodId | 0} & At)
   | ({kind: E.goodsNotCollected; buildingId: number} & At)
   | {kind: E.famine}

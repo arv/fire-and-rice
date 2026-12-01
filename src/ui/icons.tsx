@@ -150,6 +150,23 @@ const GLYPHS = {
     'M12 2v20M3.5 7l17 10M3.5 17l17-10',
     'M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5',
   ],
+  close: ['M6 6l12 12M18 6L6 18'],
+  // A tree and a rock.
+  resources: ['M8 3l5 8H3z', 'M8 11v9', 'M12 20l2-6 4-2 4 3-1 5z'],
+  // Two ways crossing, with a crowd where they do.
+  traffic: [
+    'M3 7c8 0 10 10 18 10M3 17c8 0 10-10 18-10',
+    'f:M12 8.8a3.2 3.2 0 1 0 .1 0z',
+  ],
+  // A doorstep piled with crates.
+  full: ['M3 20h18', 'M5 20v-7h6v7M13 20v-7h6v7M9 13V6h6v7'],
+  // One load, shared out.
+  distribution: [
+    'M12 4v5',
+    'M12 9L5 16M12 9v7M12 9l7 7',
+    'f:M3 16h4v4H3zM10 16h4v4h-4zM17 16h4v4h-4z',
+  ],
+  statistics: ['M4 4v16h16', 'M7 15l4-5 3 3 6-7'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type GlyphName = keyof typeof GLYPHS;

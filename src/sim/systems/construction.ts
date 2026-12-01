@@ -72,7 +72,7 @@ import {
   setBuilder,
 } from './constructionCrew.ts';
 import {bookings, inbound, unreserved, type Bookings} from './logisticsJobs.ts';
-import {produce} from './logisticsLedger.ts';
+import {recover} from './logisticsLedger.ts';
 import {
   accepts,
   doorIdx,
@@ -157,7 +157,7 @@ function applyDemolish(
   const b = ownBuilding(world, playerId, cmd.buildingId);
   if (!b || b.type === BuildingTypeId.headquarters) return;
   salvage(world, b);
-  destroyBuilding(world, b);
+  destroyBuilding(world, b, true);
 }
 
 /**
@@ -177,7 +177,7 @@ function salvage(world: World, b: Building): void {
       stores.find(s => accepts(s, good));
     if (!store) continue;
     addGoods(store.stock, good, back);
-    produce(world, good, back);
+    recover(world, good, back);
   }
 }
 

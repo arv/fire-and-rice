@@ -1,0 +1,282 @@
+/* The windows over the map (Window.tsx): distribution and statistics. The
+ * browser shows, hides and stacks them; this only dresses and places them. */
+.hud .window.panel {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(760px, calc(100vw - 24px));
+  height: fit-content;
+  max-height: min(640px, calc(100vh - 90px));
+  padding: 0;
+  color: var(--ink);
+  background: #161311;
+
+  &:popover-open {
+    display: flex;
+    flex-direction: column;
+  }
+
+  > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 8px 8px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .warn {
+    color: var(--warn);
+  }
+
+  .close {
+    padding: 4px 6px;
+  }
+}
+
+.hud .window-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ——— Distribution ——— */
+.hud .contests {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+
+.hud .contest {
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+
+  h3 .icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .reset {
+    margin-left: auto;
+    padding: 1px 7px;
+    font-size: 11px;
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 14px 1fr auto;
+    align-items: center;
+    gap: 6px;
+    min-height: 26px;
+  }
+
+  .rank {
+    color: var(--faint);
+    text-align: right;
+  }
+
+  .step {
+    padding: 2px 5px;
+
+    &[aria-disabled='true'] {
+      opacity: 0.25;
+    }
+  }
+}
+
+.hud .window footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ——— Statistics ——— */
+.hud .pages {
+  display: flex;
+  gap: 4px;
+}
+
+.hud .goods-stats {
+  display: grid;
+  grid-template-columns: minmax(200px, 250px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.hud .good-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: min(430px, calc(100vh - 220px));
+  overflow-y: auto;
+}
+
+.hud :is(.good-row, .good-head) {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 34px 34px 34px;
+  align-items: center;
+  gap: 5px;
+  text-align: right;
+
+  .name {
+    overflow: hidden;
+    text-align: left;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
+.hud .good-head {
+  padding: 0 10px;
+  font-size: 11px;
+}
+
+.hud button.good-row {
+  padding: 3px 9px;
+  background: transparent;
+  border-color: transparent;
+
+  &[aria-pressed='true'] {
+    background: var(--raised);
+    border-color: var(--faint);
+    color: var(--ink);
+
+    .faint {
+      color: var(--faint);
+    }
+  }
+}
+
+.hud .graphs {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.hud .chart {
+  margin: 0;
+
+  figcaption {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+
+    strong {
+      font-size: 13px;
+    }
+  }
+
+  .legend {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+
+    i {
+      display: inline-block;
+      width: 12px;
+      height: 3px;
+      margin-right: 4px;
+      vertical-align: middle;
+      border-radius: 2px;
+    }
+  }
+
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .grid {
+    stroke: var(--line);
+    stroke-width: 1px;
+    vector-effect: non-scaling-stroke;
+  }
+
+  text {
+    fill: var(--ink);
+    font-size: 11px;
+  }
+
+  .axis {
+    fill: var(--faint);
+    text-anchor: end;
+
+    &.start {
+      text-anchor: start;
+    }
+  }
+
+  .series {
+    fill: none;
+    stroke-width: 2px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .moment {
+    rect {
+      fill: transparent;
+    }
+
+    line {
+      stroke: var(--ink);
+      stroke-width: 1px;
+      vector-effect: non-scaling-stroke;
+    }
+
+    :is(line, text) {
+      visibility: hidden;
+    }
+
+    &:hover :is(line, text) {
+      visibility: visible;
+    }
+  }
+
+  .empty {
+    padding: 16px 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .hud .goods-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

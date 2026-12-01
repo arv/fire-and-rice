@@ -236,7 +236,7 @@ export function gather(
     }
     // One load, one good, in the worker's own hands.
     const [good] = goodEntries(recipe.outputs)[0]!;
-    produce(world, good, 1);
+    produce(world, b.owner, good, 1);
     worker.carryGood = good;
     worker.carryCount = 1;
     worker.action = Action.idle;

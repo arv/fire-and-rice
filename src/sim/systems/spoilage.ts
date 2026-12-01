@@ -75,7 +75,7 @@ function spoil(
     if (lost === 0) continue;
     batch.n -= lost;
     addGoods(b.outputs, batch.good, -lost);
-    consume(world, batch.good, lost);
+    consume(world, b.owner, batch.good, lost);
   }
   for (let i = batches.length - 1; i >= 0; i--) {
     if (batches[i]!.n === 0) batches.splice(i, 1);

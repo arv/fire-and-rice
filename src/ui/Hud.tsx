@@ -16,15 +16,18 @@ import {buildingDef} from '../sim/defs/buildings';
 import {unitDef} from '../sim/defs/units';
 import type {UnitTypeId as UnitType} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
+import {Alerts} from './Alerts';
 import {BuildingPanel} from './BuildingPanel';
 import {PLACEMENT_WORDS, footprintWords, siteWords} from './buildLock';
 import {BuildMenu} from './BuildMenu';
+import {DistributionWindow} from './Distribution';
 import {EndScreen, SurrenderDialog} from './EndScreen';
 import {countdownLine, stillPlaying} from './endView';
 import type {HudHooks} from './hooks';
 import {Glyph, type GlyphName} from './icons';
 import {Minimap} from './Minimap';
 import {useMe} from './standing';
+import {StatisticsWindow} from './Statistics';
 import {
   army,
   debugLines,
@@ -498,6 +501,7 @@ function News(props: {hooks: HudHooks}): JSX.Element {
       <div class="offers" aria-live="off">
         <Offers hooks={props.hooks} />
       </div>
+      <Alerts hooks={props.hooks} />
       {/* Keyed, so each new line is a new element and fades on its own. */}
       <Show when={notice()} keyed>
         {line => <div class="panel notice">{line}</div>}
@@ -530,6 +534,8 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
     // would press it again instead of pausing. Tab still focuses.
     <div class="hud" onMouseDown={e => e.preventDefault()}>
       <TopBar hooks={props.hooks} />
+      <DistributionWindow hooks={props.hooks} />
+      <StatisticsWindow />
       <News hooks={props.hooks} />
       <div class="side">
         <BuildingPanel hooks={props.hooks} />

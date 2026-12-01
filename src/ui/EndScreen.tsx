@@ -9,9 +9,11 @@
 import {For, Show, createMemo, onMount, type JSX} from 'solid-js';
 import {SEAT_COLOURS} from '../shared/seatColours';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
+import type {Owner} from '../sim/ids/types';
 import './endScreen.css';
 import {endView, type EndView} from './endView';
 import type {HudHooks} from './hooks';
+import {finalFigures, short} from './statsView';
 import {
   endClosed,
   myPlayerId,
@@ -20,6 +22,7 @@ import {
   setEndClosed,
   simTick,
   speed,
+  stats,
 } from './store';
 import {TipButton} from './Tooltip';
 import {
@@ -35,6 +38,22 @@ import {
 export function useEnd(): () => EndView | null {
   return createMemo(() =>
     endView(outcome(), players(), myPlayerId(), simTick()),
+  );
+}
+
+/** A seat's army and rice from the match's history, which shows every
+ * seat's once the match is over or the watcher is out of it. */
+function Figures(props: {seat: Owner}): JSX.Element {
+  const figures = createMemo(() => finalFigures(stats(), props.seat));
+  const shown = (of: 'army' | 'riceYear'): string => {
+    const f = figures();
+    return f ? short(f[of]) : '–';
+  };
+  return (
+    <>
+      <td class="number">{shown('army')}</td>
+      <td class="number">{shown('riceYear')}</td>
+    </>
   );
 }
 
@@ -63,6 +82,8 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
           <tr>
             <th scope="col">Player</th>
             <th scope="col">Outcome</th>
+            <th scope="col">Army</th>
+            <th scope="col">Rice a year</th>
             <th scope="col">Prestige</th>
           </tr>
         </thead>
@@ -80,6 +101,7 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
                   {row.name}
                 </th>
                 <td>{row.fate}</td>
+                <Figures seat={row.seat} />
                 <td class="number">{row.prestige}</td>
               </tr>
             )}

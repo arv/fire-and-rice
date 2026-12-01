@@ -65,7 +65,7 @@ export function startCycle(world: World, b: Building): void {
     const good = larderGood(b);
     if (!good) return;
     addGoods(b.inputs, good, -1);
-    consume(world, good, 1);
+    consume(world, b.owner, good, 1);
     left = HEAVY_CYCLES_PER_FOOD;
   }
   if (left > 1) meals.set(b.id, left - 1);
