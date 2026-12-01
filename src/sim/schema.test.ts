@@ -39,6 +39,11 @@ import {
 import {joinCrew} from './systems/constructionCrew.ts';
 import {raisePackHorse} from './systems/productionStable.ts';
 import {leaveTrade, takeUpPost} from './systems/staffing.ts';
+import {
+  harvestsSlice,
+  streaksSlice,
+  tributeSlice,
+} from './systems/submission.ts';
 import {defineSlice, getSlice, type System} from './systems/system.ts';
 import {weatherSlice} from './systems/weather.ts';
 import {run} from './testUtils.ts';
@@ -228,6 +233,11 @@ function busyWorld(): World {
   raisePackHorse(world, place(BuildingTypeId.stable, 9, -4));
   run(world, 45, orders);
   world.objectivesDone = [false];
+  // A harvest counted, a rival's offer waiting, and tribute part owed.
+  getSlice(world, harvestsSlice).set(0, [3, 0]);
+  getSlice(world, streaksSlice).set(4, 2);
+  getSlice(world, tributeSlice).set(1, 40);
+  world.players[0]!.offers = [1];
   // Weather is summer's, which this world has not reached.
   getSlice(world, weatherSlice).typhoons = [{x: 3, y: 4, atTick: 9000}];
   return world;

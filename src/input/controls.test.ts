@@ -6,7 +6,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {WorldMirror} from '../app/mirror';
 import {SAB_BYTES, SabReader, SabWriter} from '../protocol/sabLayout';
-import {previewBuilding, unitRow} from '../protocol/snapshot';
+import {previewBuilding, snapPlayers, unitRow} from '../protocol/snapshot';
 import type {MatchView} from '../render/viewApi';
 import type {SimCommand} from '../sim/commands';
 import {buildingDef} from '../sim/defs/buildings';
@@ -30,6 +30,7 @@ import {
   selectedUnits,
   setNotice,
   setOwnedTypes,
+  setPlayers,
 } from '../ui/store';
 import {Controls} from './controls';
 import {keyLetter} from './orders';
@@ -300,6 +301,21 @@ describe('the right button', () => {
         queue: false,
         half: false,
       },
+    ]);
+  });
+
+  it('only walks to what is your vassal’s', () => {
+    const h = mixed();
+    const world = bareWorld(2);
+    world.players[THEM]!.lord = ME;
+    setPlayers(snapPlayers(world));
+    h.man(20, 20, ashigaru, THEM);
+    h.building(900, 30, 30, THEM);
+    h.right(20, 20);
+    h.right(30, 30);
+    expect(h.sent).toEqual([
+      {kind: K.moveUnits, unitIds: h.both, ...tile(20, 20), queue: false},
+      {kind: K.moveUnits, unitIds: h.both, ...middle(30, 30), queue: false},
     ]);
   });
 

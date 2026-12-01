@@ -1,0 +1,75 @@
+/* Offers of submission and the vassals in the top bar (Submission.tsx). */
+.hud .swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.85em;
+  height: 0.85em;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+}
+
+/* Several rivals may offer at once, and the news column clips: the stack
+ * scrolls, or the last card's buttons would be out of reach. */
+.hud .offers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.hud .news .offer {
+  max-width: 340px;
+  padding: 10px 12px;
+  border-color: var(--accent);
+  border-width: 2px;
+
+  h2 {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+    margin: 0 0 6px;
+    font-size: 15px;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .answers {
+    display: flex;
+    gap: var(--gap);
+    margin-block: 10px 6px;
+  }
+
+  button.accept {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff8ea;
+  }
+
+  button.accept:hover {
+    border-color: var(--ink);
+  }
+}
+
+.hud .vassals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+}

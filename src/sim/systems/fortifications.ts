@@ -61,6 +61,7 @@ import {
 import {consume} from './logisticsLedger.ts';
 import {isWalking, stopWalking, walkTo} from './movement.ts';
 import {peekOrders} from './ordersState.ts';
+import {mayAssault, mayStrike} from './peace.ts';
 import {defineSlice, getSlice} from './system.ts';
 
 /** Ticks each castle's last rice still feeds it. */
@@ -196,7 +197,7 @@ function fireFromWalls(world: World, rng: Rng): void {
       }
       if (!unitDef(enemy.kind).soldier) continue;
       const dist = wallDistance(enemy, walls);
-      if (dist <= best) {
+      if (dist <= best && mayStrike(world, unit.owner, enemy)) {
         nearest = enemy;
         best = dist;
       }
@@ -216,7 +217,8 @@ function besieged(world: World, castle: Building): boolean {
   const walls = footprintOf(castle);
   const centre = footprintCentre(walls);
   for (const u of world.units.values()) {
-    if (u.owner === castle.owner || isDead(u) || u.inside) continue;
+    if (!mayAssault(world, u.owner, castle.owner)) continue;
+    if (isDead(u) || u.inside) continue;
     if (!unitDef(u.kind).soldier) continue;
     if (distance(u, centre.x, centre.y) > SIEGE_RADIUS + walls.side) continue;
     if (wallDistance(u, walls) <= SIEGE_RADIUS) return true;

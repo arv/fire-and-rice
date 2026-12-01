@@ -19,6 +19,7 @@ import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph, type GlyphName} from './icons';
 import {useMe} from './standing';
 import {frameReading, simTick, speed, weather} from './store';
+import {Vassals} from './Submission';
 
 const SEASON_GLYPHS: readonly GlyphName[] = [
   'spring',
@@ -149,6 +150,8 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           </For>
         </Show>
       </div>
+
+      <Vassals />
 
       <div class="controls">
         <Show when={frameReading()}>

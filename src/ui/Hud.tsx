@@ -2,7 +2,7 @@
  * The match's interface: the top bar, the build menu, the panel for what is
  * selected, the control groups and the lines of news.
  */
-import {For, Show, type JSX} from 'solid-js';
+import {For, Show, createMemo, type JSX} from 'solid-js';
 import {
   CHARGE_KEY,
   HOLD_KEY,
@@ -26,11 +26,13 @@ import {
   army,
   debugLines,
   groupChips,
+  myPlayerId,
   netStatus,
   notice,
   orderMode,
   placing,
   placingProblem,
+  players,
   selectedUnits,
   unitFaces,
   unitSummary,
@@ -38,7 +40,9 @@ import {
   type ArmyRow,
   type UnitSummary,
 } from './store';
+import {Offers} from './Submission';
 import {TopBar} from './TopBar';
+import {offerNews, offersTo} from './vassalView';
 
 /** The soldiers' abilities, as the card offers them. Volley is armed like
  * an order; the others work on the spot. */
@@ -376,9 +380,21 @@ function netTrouble(): string | null {
     : 'Connection lost. Reconnecting…';
 }
 
-function News(): JSX.Element {
+function News(props: {hooks: HudHooks}): JSX.Element {
+  const offered = createMemo(() => offersTo(players(), myPlayerId()));
   return (
     <div class="news" aria-live="polite">
+      {/* The cards announce nothing themselves: this one line does. */}
+      <For each={offered()}>
+        {from => (
+          <p class="sr-only">
+            {offerNews(from, myPlayerId())} Actions available.
+          </p>
+        )}
+      </For>
+      <div class="offers" aria-live="off">
+        <Offers hooks={props.hooks} />
+      </div>
       {/* Keyed, so each new line is a new element and fades on its own. */}
       <Show when={notice()} keyed>
         {line => <div class="panel notice">{line}</div>}
@@ -408,7 +424,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
     // would press it again instead of pausing. Tab still focuses.
     <div class="hud" onMouseDown={e => e.preventDefault()}>
       <TopBar hooks={props.hooks} />
-      <News />
+      <News hooks={props.hooks} />
       <div class="side">
         <BuildingPanel hooks={props.hooks} />
         <UnitPanel hooks={props.hooks} />

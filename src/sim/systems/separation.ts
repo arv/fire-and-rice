@@ -5,6 +5,7 @@ import {findPath} from '../path.ts';
 import {isDead, type Unit, type World} from '../world.ts';
 import {strideOf} from './movement.ts';
 import {orderState, peekOrders} from './ordersState.ts';
+import {atPeace} from './peace.ts';
 
 /**
  * Soldiers take up room; civilians do not.
@@ -25,7 +26,8 @@ import {orderState, peekOrders} from './ordersState.ts';
  * The one hard edge is the enemy's line. Against a standing ENEMY the hold
  * is absolute: a walker is put back outside arm's length however far its
  * stride carried it in (see holdOff), so a rank standing its ground is a
- * wall the soldiers behind it are actually behind. Within a side the push
+ * wall the soldiers behind it are actually behind. A lord and its vassal
+ * count as one side here (peace.ts). Within a side the push
  * stays soft and capped, so allies always squeeze past each other in the end
  * and an army can never wedge itself in its own doorway. Hard occupancy on a
  * tile grid is the classic way to deadlock a column, and it needs the
@@ -125,7 +127,7 @@ export function separate(world: World): Map<number, number> {
       const bMoving = moving[j]!;
       // A walker against a standing enemy is holdOff's, below: no soft
       // push at all, so the two cannot add up to a shove past the line.
-      if (aMoving !== bMoving && a.owner !== b.owner) continue;
+      if (aMoving !== bMoving && !atPeace(world, a.owner, b.owner)) continue;
       const wa = aMoving === bMoving ? 0.5 : aMoving ? 1 : 0;
       const wb = 1 - wa;
       if (wa > 0) {
@@ -160,7 +162,7 @@ export function separate(world: World): Map<number, number> {
       px *= s;
       py *= s;
     }
-    if (moving[i]!) holdOff(heldBy, bodies, i, px, py);
+    if (moving[i]!) holdOff(world, heldBy, bodies, i, px, py);
     else {
       holdX = px;
       holdY = py;
@@ -215,7 +217,7 @@ function detour(world: World, u: Unit, bodies: readonly Unit[]): void {
   };
   for (let j = 0; j < bodies.length; j++) {
     const s = bodies[j]!;
-    if (moving[j]! || s.owner === u.owner) continue;
+    if (moving[j]! || atPeace(world, u.owner, s.owner)) continue;
     const tx = Math.floor(s.x);
     const ty = Math.floor(s.y);
     if (!inBounds(tx, ty, size)) continue;
@@ -298,6 +300,7 @@ function detour(world: World, u: Unit, bodies: readonly Unit[]): void {
  * per tick is an allocation).
  */
 function holdOff(
+  world: World,
   heldBy: Map<number, number>,
   bodies: readonly Unit[],
   i: number,
@@ -317,9 +320,9 @@ function holdOff(
     // up against. The array is sorted by x, so the distance grows
     // monotonically in each direction and the break stays sound.
     for (let j = i - 1; j >= 0 && projX - bodies[j]!.x < reach; j--)
-      if (project(bodies, i, j, pass === 0)) holder = j;
+      if (project(world, bodies, i, j, pass === 0)) holder = j;
     for (let j = i + 1; j < n && bodies[j]!.x - projX < reach; j++)
-      if (project(bodies, i, j, pass === 0)) holder = j;
+      if (project(world, bodies, i, j, pass === 0)) holder = j;
   }
   // The man he ends up against: the last one to put him back is the one
   // he is standing at when the passes settle.
@@ -334,13 +337,16 @@ function holdOff(
  * it back out to the circle's edge. True when it was.
  */
 function project(
+  world: World,
   units: readonly Unit[],
   self: number,
   other: number,
   slide: boolean,
 ): boolean {
   const b = units[other]!;
-  if (moving[other]! || b.owner === units[self]!.owner) return false;
+  if (moving[other]! || atPeace(world, units[self]!.owner, b.owner)) {
+    return false;
+  }
   const dx = projX - b.x;
   const dy = projY - b.y;
   const d2 = dx * dx + dy * dy;

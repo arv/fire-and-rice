@@ -10,6 +10,9 @@
  * - Attack on a building: anybody near first, then the building until it
  *   falls.
  * - Hold: only what is within reach, and it never takes a step.
+ *
+ * Nobody takes, keeps or strikes a target its seat may not harm: peace.ts
+ * says what a vassal may.
  */
 import type {Rng} from '../../shared/rng.ts';
 import {
@@ -48,6 +51,7 @@ import {
 } from './fortifications.ts';
 import {isWalking, stopWalking, walkTo} from './movement.ts';
 import {orderState, type OrderState} from './ordersState.ts';
+import {mayAssault, mayStrike} from './peace.ts';
 import {separate} from './separation.ts';
 import type {System} from './system.ts';
 
@@ -83,6 +87,7 @@ function counter(attacker: Unit, defender: Unit): number {
 /** The nearest enemy within `radius`, counting those it counters as
  * nearer. Ties go to the lower id. */
 function acquireUnit(
+  world: World,
   grid: UnitGrid,
   unit: Unit,
   radius: number,
@@ -100,7 +105,7 @@ function acquireUnit(
         if (other.owner === unit.owner || isDead(other)) continue;
         if (wanted && !wanted(other)) continue;
         const dist = distance(unit, other.x, other.y);
-        if (dist > radius) continue;
+        if (dist > radius || !mayStrike(world, unit.owner, other)) continue;
         // Anybody who cannot fight back is easy prey.
         const prey = unitDef(other.kind).soldier ? counter(unit, other) : 1.2;
         const score = dist / prey;
@@ -116,6 +121,7 @@ function acquireUnit(
 
 /** The nearest enemy building within `radius` of its walls. */
 function acquireBuilding(
+  world: World,
   walls: readonly Building[],
   unit: Unit,
   radius: number,
@@ -123,7 +129,7 @@ function acquireBuilding(
   let best: Building | undefined;
   let bestDist = Infinity;
   for (const b of walls) {
-    if (b.dead || b.owner === unit.owner) continue;
+    if (b.dead || !mayAssault(world, unit.owner, b.owner)) continue;
     const dist = wallDistance(unit, footprintOf(b));
     if (dist <= radius && dist < bestDist) {
       best = b;
@@ -161,6 +167,7 @@ function strikeUnit(
   // whoever hit it.
   if (
     unitDef(defender.kind).soldier &&
+    mayStrike(world, defender.owner, attacker) &&
     (defender.targetId === NO_ID || findBuilding(world, defender.targetId)) &&
     !isDisengaging(world, defender)
   ) {
@@ -199,10 +206,27 @@ function engage(
   strike();
 }
 
-/** The enemy unit that is this soldier's target, if it is still there. */
+/** The enemy unit that is this soldier's target, if it is still there and
+ * still fair game: a pledge of submission ends a fight under way, and a
+ * vassal lets go of whoever leaves its town. */
 function targetUnit(world: World, unit: Unit): Unit | undefined {
   const target = world.units.get(unit.targetId);
-  return target && !isDead(target) && !target.inside ? target : undefined;
+  return target &&
+    !isDead(target) &&
+    !target.inside &&
+    mayStrike(world, unit.owner, target)
+    ? target
+    : undefined;
+}
+
+/** The building with this id, if this soldier may harm it. */
+function foeBuilding(
+  world: World,
+  unit: Unit,
+  id: number,
+): Building | undefined {
+  const b = findBuilding(world, id);
+  return b && mayAssault(world, unit.owner, b.owner) ? b : undefined;
 }
 
 /** Stand and fight only what reaches. A target that steps out of reach is
@@ -216,17 +240,17 @@ function hold(
 ): void {
   let foe: Unit | undefined;
   let wall: Building | undefined;
-  meetCharge(grid, unit, state);
+  meetCharge(world, grid, unit, state);
   if (unit.targetId !== NO_ID) {
     const t = targetUnit(world, unit);
     if (t && distance(unit, t.x, t.y) <= MELEE_REACH) foe = t;
-    const b = findBuilding(world, unit.targetId);
+    const b = foeBuilding(world, unit, unit.targetId);
     if (b && wallDistance(unit, footprintOf(b)) <= WALL_REACH) wall = b;
     if (!foe && !wall) dropTarget(unit);
   }
   if (!foe && !wall) {
-    foe = acquireUnit(grid, unit, MELEE_REACH);
-    wall = foe ? undefined : acquireBuilding(walls, unit, WALL_REACH);
+    foe = acquireUnit(world, grid, unit, MELEE_REACH);
+    wall = foe ? undefined : acquireBuilding(world, walls, unit, WALL_REACH);
     unit.targetId = foe?.id ?? wall?.id ?? NO_ID;
   }
   if (foe) {
@@ -240,9 +264,14 @@ function hold(
 
 /** A spear wall turns on a charger that comes into its reach, with a blow
  * ready for it. */
-function meetCharge(grid: UnitGrid, unit: Unit, state: OrderState): void {
+function meetCharge(
+  world: World,
+  grid: UnitGrid,
+  unit: Unit,
+  state: OrderState,
+): void {
   if (!isBraced(unit)) return;
-  const near = acquireUnit(grid, unit, MELEE_REACH, other =>
+  const near = acquireUnit(world, grid, unit, MELEE_REACH, other =>
     awaitsCharge(state, unit, other),
   );
   if (!near) return;
@@ -327,7 +356,9 @@ function fightTheLine(
   unit: Unit,
 ): boolean {
   const holder = world.units.get(held.get(unit.id) ?? NO_ID);
-  if (!holder || isDead(holder)) return false;
+  if (!holder || isDead(holder) || !mayStrike(world, unit.owner, holder)) {
+    return false;
+  }
   unit.targetId = holder.id;
   stopWalking(unit);
   return true;
@@ -370,26 +401,29 @@ function fight(
   const radius = unitDef(unit.kind).acquireRadius;
 
   if (unit.targetId !== NO_ID) {
-    if (!targetUnit(world, unit) && !findBuilding(world, unit.targetId)) {
+    if (!targetUnit(world, unit) && !foeBuilding(world, unit, unit.targetId)) {
       dropTarget(unit);
       stopWalking(unit);
     }
   }
-  if (unit.order === Order.attack && !findBuilding(world, state.assaultId)) {
-    // The building it was sent at is gone.
+  if (
+    unit.order === Order.attack &&
+    !foeBuilding(world, unit, state.assaultId)
+  ) {
+    // The building it was sent at is gone, or has stopped being an enemy's.
     unit.order = Order.none;
     state.assaultId = NO_ID;
     stopWalking(unit);
   }
   if (unit.targetId === NO_ID) {
-    const near = acquireUnit(grid, unit, radius);
+    const near = acquireUnit(world, grid, unit, radius);
     if (near) {
       unit.targetId = near.id;
     } else if (world.tick >= state.repathAt) {
       const wall =
         unit.order === Order.attack
           ? findBuilding(world, state.assaultId)
-          : acquireBuilding(walls, unit, radius);
+          : acquireBuilding(world, walls, unit, radius);
       if (wall) {
         unit.targetId = wall.id;
         stopWalking(unit);
@@ -420,7 +454,7 @@ function fight(
     }
     return;
   }
-  const wall = findBuilding(world, unit.targetId)!;
+  const wall = foeBuilding(world, unit, unit.targetId)!;
   if (wallDistance(unit, footprintOf(wall)) <= WALL_REACH) {
     stopWalking(unit);
     engage(world, unit, state, footprintCentre(footprintOf(wall)), () =>

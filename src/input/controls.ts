@@ -43,7 +43,12 @@ import {
 import * as Ability from '../sim/ids/abilityIdEnum.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
-import type {BuildingTypeId, EntityId, UnitTypeId} from '../sim/ids/types';
+import type {
+  BuildingTypeId,
+  EntityId,
+  Owner,
+  UnitTypeId,
+} from '../sim/ids/types';
 import {playMax, playMin} from '../sim/map';
 import {isAttackable} from '../sim/systems/combatRules';
 import {buildingLock} from '../ui/buildLock';
@@ -54,6 +59,7 @@ import {
   myPlayerId,
   orderMode,
   placing,
+  players,
   selectedBuilding,
   selectedUnits,
   setBuildChord,
@@ -72,6 +78,7 @@ import {
   type UnitFace,
   type UnitSummary,
 } from '../ui/store';
+import {isVassalOf} from '../ui/vassalView';
 import {BUILD_CHORD_KEY, chordStep, type BuildChord} from './buildKeys';
 import {ControlGroups, keyDigit, type ControlGroup} from './groups';
 import {
@@ -390,7 +397,9 @@ export class Controls {
       py + ENEMY_REACH_PX,
     );
     for (const id of near) {
-      if (this.#unitRow(id) === undefined || this.#isOwn(id)) continue;
+      const i = this.#unitRow(id);
+      if (i === undefined) continue;
+      if (!this.#isFoe(auxByte(this.#init.units.latest, i, 'owner'))) continue;
       const at = view.screenOf(id);
       const distance = at ? Math.hypot(at.x - px, at.y - py) : Infinity;
       if (distance <= bestDistance) {
@@ -399,6 +408,13 @@ export class Controls {
       }
     }
     return best;
+  }
+
+  /** Whose this is can be attacked: not yours, and not your vassal's, which
+   * a click only walks to (sim/systems/peace.ts). */
+  #isFoe(owner: Owner): boolean {
+    const me = myPlayerId();
+    return owner !== me && !isVassalOf(players(), owner, me);
   }
 
   /** What an order given at this point is aimed at. A person standing before
@@ -418,7 +434,7 @@ export class Controls {
     if (
       enemyId < 0 &&
       building &&
-      building.owner !== myPlayerId() &&
+      this.#isFoe(building.owner) &&
       isAttackable(building) &&
       this.#covers(building, 'explored')
     ) {
