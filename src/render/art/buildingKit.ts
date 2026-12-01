@@ -5,6 +5,16 @@
  * one over METRES_PER_TILE.
  */
 import type * as THREE from 'three';
+import {
+  jettyDeck,
+  jettyPile,
+} from '../../../tools/art/designs/buildings/fishery.ts';
+import {
+  PIER_DECK_KINDS,
+  pierDeck,
+  pierPost,
+  pierShaft,
+} from '../../../tools/art/designs/buildings/harbour.ts';
 import {paddyAt} from '../../../tools/art/designs/buildings/ricePaddy.ts';
 import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
 import {buildRecipe} from '../../../tools/art/lib/assemble.ts';
@@ -29,6 +39,9 @@ export interface ArtModel {
   height: number;
   /** Where smoke leaves it while it works, in tiles about the middle. */
   chimney: {x: number; y: number; z: number} | null;
+  /** Where its worker stands at work, in tiles about the middle and above the
+   * floor, and the way it faces as the view turns people. */
+  post?: {x: number; y: number; z: number; heading: number} | null;
   triangles: number;
 }
 
@@ -119,6 +132,8 @@ export class BuildingKit {
   #models = new Map<string, ArtModel>();
   #pads: ArtModel[] = [];
   #scaffolds: ArtModel[] = [];
+  #jetty: {deck: ArtModel; pile: ArtModel} | null = null;
+  #pier: {decks: ArtModel[]; post: ArtModel; shaft: ArtModel} | null = null;
   /** Paddy looks being made. */
   #making = new Set<string>();
   /** Rises when a model asked for earlier has been made. */
@@ -169,6 +184,19 @@ export class BuildingKit {
         scaffoldParts(side),
       );
     }
+    kit.#jetty = {
+      deck: await kit.#parts('jettyDeck', 1, jettyDeck()),
+      pile: await kit.#parts('jettyPile', 1, jettyPile()),
+    };
+    kit.#pier = {
+      decks: await Promise.all(
+        Array.from({length: PIER_DECK_KINDS}, (_, kind) =>
+          kit.#parts(`pierDeck${kind}`, 1, pierDeck(kind)),
+        ),
+      ),
+      post: await kit.#parts('pierPost', 1, pierPost()),
+      shaft: await kit.#parts('pierShaft', 1, pierShaft()),
+    };
     atlas.commit();
     return kit;
   }
@@ -198,6 +226,20 @@ export class BuildingKit {
     return this.#scaffolds[side]!;
   }
 
+  /** The pieces a fishery's jetty is put together from. */
+  jettyDeck(): ArtModel {
+    return this.#jetty!.deck;
+  }
+
+  jettyPile(): ArtModel {
+    return this.#jetty!.pile;
+  }
+
+  /** The pieces a harbour's pier is put together from. */
+  pier(): {decks: ArtModel[]; post: ArtModel; shaft: ArtModel} {
+    return this.#pier!;
+  }
+
   /** What each model weighs, for the report. */
   triangles(): Record<string, number> {
     return Object.fromEntries(
@@ -224,12 +266,14 @@ export class BuildingKit {
   #build(recipe: BuildingRecipe): Promise<ArtModel> {
     const side = recipe.size;
     // A field brings its own edge, bent onto the ground (tools/art/lib/
-    // field.ts): it stands as a terrace, with no footing.
-    const parts: Part[] = recipe.parts.some(p => 'field' in p)
+    // field.ts): it stands as a terrace, with no footing. Nor has one that
+    // stands on piles, or on the ground as it is.
+    const bare = recipe.noFooting || recipe.parts.some(p => 'field' in p);
+    const parts: Part[] = bare
       ? [...recipe.parts]
       : [...recipe.parts, ...footing(side)];
     if (!recipe.parts.some(p => 'flag' in p)) parts.push(ownBanner(side));
-    return this.#parts(recipe.key, side, parts, recipe.smoke);
+    return this.#parts(recipe.key, side, parts, recipe.smoke, recipe.post);
   }
 
   async #parts(
@@ -237,6 +281,7 @@ export class BuildingKit {
     size: number,
     parts: readonly Part[],
     smoke?: readonly [number, number, number],
+    post?: BuildingRecipe['post'],
   ): Promise<ArtModel> {
     const group = await buildRecipe(
       this.#library,
@@ -254,6 +299,14 @@ export class BuildingKit {
             x: smoke[0] / METRES_PER_TILE,
             y: smoke[1] / METRES_PER_TILE,
             z: smoke[2] / METRES_PER_TILE,
+          }
+        : null,
+      post: post
+        ? {
+            x: post.x / METRES_PER_TILE,
+            y: (post.up ?? 0) / METRES_PER_TILE,
+            z: post.z / METRES_PER_TILE,
+            heading: (post.face * Math.PI) / 180,
           }
         : null,
       triangles: geometry.index!.count / 3,

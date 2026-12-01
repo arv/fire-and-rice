@@ -186,6 +186,8 @@ function Sales(props: {
   town: number;
 }): JSX.Element {
   const me = useMe();
+  /** How many the seat has in its stores, to choose what to sell. */
+  const held = (good: GoodId): number => me()?.stock[good] ?? 0;
   const lines = createMemo(
     () =>
       new Map<GoodId, SaleLine>(
@@ -218,7 +220,7 @@ function Sales(props: {
   };
   return (
     <section>
-      <h3>For sale (coin each)</h3>
+      <h3>For sale (in store, coin each)</h3>
       <Show when={props.town > 0}>
         <div class="note">{TOWN_SALES_WORDS}</div>
       </Show>
@@ -230,12 +232,15 @@ function Sales(props: {
               aria-pressed={chosen().includes(good)}
               tip={{
                 title: goodDef(good).name,
-                text: `${chosen().includes(good) ? 'On sale. Click to stop selling it.' : 'Click to sell it.'}\nThe next sale fetches ${lines().get(good)!.price.toFixed(2)} coin.`,
+                text: `${chosen().includes(good) ? 'On sale. Click to stop selling it.' : 'Click to sell it.'}\nYou have ${held(good)} in your stores.\nThe next sale fetches ${lines().get(good)!.price.toFixed(2)} coin.`,
               }}
               onClick={() => toggle(good)}
             >
               <GoodIcon good={good} />
               <span class="sale-name">{goodDef(good).name}</span>
+              <span class="sale-held" classList={{none: held(good) === 0}}>
+                {held(good)}
+              </span>
               <span class="sale-price">
                 {lines().get(good)!.price.toFixed(2)}
               </span>

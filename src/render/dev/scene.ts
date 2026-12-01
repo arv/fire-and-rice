@@ -13,8 +13,8 @@
  *   debug=1                a made-up debug overlay
  *   bare=1                 no panel, for screenshots
  *   tick=7200              the time of year the fields and snow show
- *   slope=0.4              tilt the ground under every mine, quarry and paddy, this much a tile
- *   cliff=1.5             step the ground down this much on the east side of each mine
+ *   slope=0.4              tilt the ground under every mine, quarry, paddy and tea field, this much a tile
+ *   cliff=1.5              step the ground down this much on the east side of each mine
  *   noease=1               with level: skip the easing of the hill round the footprint
  *   of=0                   with on: look at the building, not its door (a number shifts the view that many tiles)
  *   level=1                with slope: level each footprint to its mean, as the builders do
@@ -49,9 +49,8 @@ if (slope > 0 || cliff > 0) {
   const {map} = town;
   for (const b of town.buildings.values()) {
     const key = buildingDef(b.type).key;
-    if (key !== 'quarry' && key !== 'ironSandPit' && key !== 'ricePaddy') {
-      continue;
-    }
+    const tilted = ['quarry', 'ironSandPit', 'ricePaddy', 'teaPlantation'];
+    if (!tilted.includes(key)) continue;
     // A tilt that fades out over a dozen tiles, so there is a hill, not a
     // cliff, at the edge of it.
     for (let y = b.y - 12; y < b.y + 12; y++) {

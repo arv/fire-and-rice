@@ -18,9 +18,15 @@
  * 103: smaller generated maps, an 8-minute year, halved production times,
  * stipends and recruiting, and the computer seat's faster schedule.
  *
- * 104: levelling a site eases the hill round it toward its height.
+ * 104: a person builds only where its seat can see, so a recorded build
+ * order on hidden ground is now refused.
+ *
+ * 105: a computer seat down to its castle rebuilds its economy instead of
+ * stalling.
+ *
+ * 106: levelling a site eases a steep hill round it toward its height.
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 104;
+export const REPLAY_VERSION = 106;

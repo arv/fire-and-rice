@@ -82,6 +82,12 @@ export class FramesInFlight {
     }
   }
 
+  /** The context was lost: its fences went with it and will never signal. */
+  forget(): void {
+    this.#fences = [];
+    this.#stalls = 0;
+  }
+
   dispose(): void {
     for (const fence of this.#fences) this.#gl.deleteSync(fence);
     this.#fences = [];

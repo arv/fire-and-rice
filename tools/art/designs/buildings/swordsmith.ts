@@ -119,6 +119,7 @@ const swordsmith: BuildingRecipe = {
   name: 'Swordsmith',
   size: 1,
   tell: 'sacred rope and white streamers over the door, new blades on white cloth',
+  post: {x: 1.17, z: 1.85, face: 180},
   smoke: [MID, 4.2, MID_Z - 0.5],
   parts: [
     // A stone plinth and a step up to the door.

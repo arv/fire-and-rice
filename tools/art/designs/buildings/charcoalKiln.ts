@@ -212,6 +212,7 @@ const charcoalKiln: BuildingRecipe = {
   name: 'Charcoal kiln',
   size: 1,
   tell: 'earth kiln mound with a chimney, fire in a stone arch',
+  post: {x: -0.45, z: 1.4, face: 180},
   smoke: [X, 2.55, -1.3],
   parts: [
     // The bank of earth, and the clay crown above it.

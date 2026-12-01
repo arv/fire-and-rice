@@ -82,3 +82,16 @@ describe('FramesInFlight', () => {
     expect(gpu.alive()).toBe(0);
   });
 });
+
+describe('FramesInFlight after a lost context', () => {
+  it('forgets fences that died with the context and lets frames through', () => {
+    const gpu = fakeGpu();
+    const frames = new FramesInFlight(gpu.gl);
+    frames.drawn();
+    frames.drawn();
+    expect(frames.ready()).toBe(false);
+    // The context is lost: its fences will never signal.
+    frames.forget();
+    expect(frames.ready()).toBe(true);
+  });
+});

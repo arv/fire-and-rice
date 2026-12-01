@@ -229,12 +229,12 @@ export function nodesAt(map: MapSnapshot, idx: number, stage = 3): Placed[] {
 }
 
 /** How far a school keeps from its tile's middle, away from the bank. */
-const OFF_BANK = 0.24;
+const OFF_BANK = 0.42;
 
 /** Where on its tile a fishing ground's school circles: the middle, or in a
  * tile on the bank a little out toward the open water. */
 export function schoolAt(
-  map: MapSnapshot,
+  map: Pick<MapSnapshot, 'size' | 'terrain'>,
   idx: number,
 ): {x: number; z: number} {
   const x = idx % map.size;

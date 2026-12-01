@@ -134,7 +134,7 @@ gates. We use one of them (`SM_Bld_Shrine_01`).
 | Charcoal kiln | clay mound with chimney (code) | straw bag, basket |
 | Quarry | rock face, cut blocks | two rocks and gravel (recoloured), pickaxe |
 | Rice paddy | flooded field in banks | `SM_Env_Rice_01` |
-| Fishery | drying rack over water | fish, basket, barrel |
+| Fishery | drying rack, jetty out on the real water | fish, basket, barrel |
 | Market | cloth stalls, parasol | stalls, parasol, bench, sign, bags, barrels, baskets |
 | Shrine | red torii | shrine, torii, stone lanterns |
 | Watchtower | height | posts, railing, ladder |
@@ -418,6 +418,46 @@ than a real one). The horse is Quaternius's, standing, without a saddle.
   (2026-12-01), after seeing the buildings without them and with real stock on
   a platform. Real stacks stand just outside the front wall.
 
+- **The fishery's stage and jetty** (`jetty.ts`, `art/jettyPieces.ts`). The
+  design has no water and no ground of its own: the hut stands on a plank
+  stage, with no footing of earth (`noFooting`) and no pad while it is built.
+  As in the first game (its `pierFit.ts`), the whole hut turns in steps of 15
+  degrees until its door looks out over the real lake, river or sea. It moves
+  on its tile up to the bank, the game drives piles under the stage down to
+  the ground, and a level jetty on piles runs from the stage out over the
+  water, as long as that shore needs. The planks clear the highest ground
+  under them and stand at least half a metre over the water. The ghost, the
+  site and the finished hut share one fit (`stances.ts`), laid once. The jetty
+  crosses only the hut's own tile and water tiles (and brushes past a corner
+  where the water lies cornerwise), so it never meets a path or another
+  building, and it keeps off older fisheries' jetties where it can. It aims
+  past the line where the art's water is first seen, which is well out from
+  where the ground goes under. Where no turn reaches water (31 of 2,622 sites
+  on five made maps), there is a stage and no jetty. A fisher at work within
+  about two tiles of its hut walks out and fishes from near the tip
+  (`jettyWalk.ts`); farther off it stands at the bank. Carriers and door goods
+  stay on the sim's door tile. A player's door is always south, so a player
+  cannot build where water lies directly south. **Erik approved the look** (2026-12-01).
+
+- **The harbour's jetty** (`pier.ts`, `art/jettyPieces.ts`). The design has
+  no water, no quay and no yard of its own: a storehouse on a low stone
+  plinth, cargo and a night lantern standing on the ground, and the rest of
+  the square left as the ground is, with no footing of earth (`noFooting`)
+  and no pad while it is built. Erik found a stone quay, filling the square
+  or half of it, too much of a slab (2026-12-01). The harbour turns by quarter
+  turns to the side with the most sea, as before. A plank jetty runs from
+  before the storehouse's door, across the bank, toward the tile the boats
+  berth on (`sim/sea.ts`), out to where the water is deep enough to be seen,
+  and well on, and there bends, as the first design's did. It is 2.2 m wide,
+  of weathered boards of several kinds laid in no order, on piles that differ
+  in height, lean a little and are here and there missing. Where the sea
+  touches only a corner of the square it runs aslant past that corner. It
+  crosses only the harbour's own tiles and water. A boat at the berth is
+  drawn lying along the outside of the bend, and every boat floats at the water's surface (they were
+  drawn on the bed). The ghost and the site show the same jetty. An inlet one
+  tile wide is drawn too shallow to show as water, by the water's own art;
+  the jetty still runs up it. **Erik: good enough** (2026-12-01).
+
 Still stand-ins: the ground's shape and paint, health bars and badges.
 
 ### The landscape
@@ -438,7 +478,7 @@ rest of the art, for comparing. **Erik has not seen this decided.**
 | Iron sand | a black bed with black and rust heaps |
 | Fish | three circling fish (`lib/fish.ts` laid flat) under a spreading ring. A fished-out stock looks the same |
 | Water | a shader of ours: ripples, darker shallows, a broken line of foam, a bank that fades out |
-| Smoke | **after the old game's** (`main`, Erik's playtest note, 2026-12-01): six small flat faceted puffs a flue, born narrow, swaying and drifting east as they swell and thin. It climbs out puff by puff as work starts and trails off after it stops. Sulfur fumes are the same puffs, yellowed. Not picked by clicks. Erik approved it (2026-12-01: "Looks right") |
+| Smoke | **after the old game's** (`main`, Erik's playtest note, 2026-12-01): six small flat faceted puffs a flue, born narrow, swaying and drifting east as they swell and thin. It climbs out puff by puff as work starts and trails off after it stops. Sulfur fumes are the same puffs, yellowed. Not picked by clicks. Erik approved it (2026-12-01: "Looks right"), then at close zoom called it big and solid ("Smoke still looks bad"): main drew a tile 36 px wide and this view draws one about 71, so main's puff sizes come out twice as big on screen. The puffs are now 0.7 of main's size (`SIZE` in `smoke.ts`; a halving matched main's pixels but looked too thin to Erik) and the column rises main's 0.95 tile. Only the smithy, swordsmith, tatara and charcoal kiln have a flue in their recipe; the sake brewery and powder mill have no chimney to put one on |
 | Ground | grass, plumed grass, reeds, flowers, pebbles and lily pads from the pack, and `japan`'s painted ferns and shrubs (shrubs on forest ground and along woods, casting shadows); none on resources, buildings, paths or doorsteps |
 
 - **Erik, 2026-12-01: the forest should look denser, and `japan`'s Battle

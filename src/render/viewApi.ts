@@ -40,6 +40,10 @@ export interface MatchViewInit {
   /** The map editor's: the wheel may zoom out until the whole play square is
    * in view. A match leaves this out and keeps the game's zoom limit. */
   wholeMapZoom?: boolean;
+  /** The graphics context was taken away (true) or given back (false).
+   * The view stops drawing while it is gone and rebuilds its own side of
+   * the GPU on return; the shell only tells the player. */
+  onContextLoss?: (lost: boolean) => void;
 }
 
 /** What changed in `world` with the structural frame just applied. */
@@ -113,6 +117,10 @@ export interface MatchView {
   /** Draw if there is something to draw and the GPU is ready; true if a
    * frame was drawn. Called once per animation frame with its time. */
   frame(nowMs: number): boolean;
+  /** How fast the game runs: 0 paused (every animation the sim drives
+   * stands still), 1 normal, 2 and 4 faster. The camera, selection and
+   * hover stay live. */
+  setPace(pace: number): void;
   /** Under a pointer at client coordinates; null off the map. */
   pick(clientX: number, clientY: number): Picked | null;
   /** Where a unit was last drawn, in client coordinates; null if it was

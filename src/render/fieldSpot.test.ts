@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {facingTurn} from './buildings.ts';
 import {fieldAt, fieldSpot, type Field} from './fieldSpot.ts';
+import {facingTurn} from './stances.ts';
 
 const paddy = (facing: 0 | 1 | 2 | 3): Field => ({
   x: 10,
@@ -27,7 +27,7 @@ describe('where a farmer works a paddy', () => {
         expect(spot.x).toBeLessThan(field.x + field.side - 0.1);
         expect(spot.y).toBeGreaterThan(field.y + 0.1);
         expect(spot.y).toBeLessThan(field.y + field.side - 0.1);
-        expect(spot.floor).toBeGreaterThan(field.floor);
+        expect(spot.rise).toBeGreaterThan(0);
       }
     }
   });

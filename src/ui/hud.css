@@ -448,7 +448,7 @@
 
 .hud .sale {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto 1fr auto auto;
   align-items: center;
   gap: 5px;
   min-width: 0;
@@ -468,6 +468,19 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+/* What the seat holds: wide enough for three digits, so the price column
+ * keeps its place. */
+.hud .sale-held {
+  min-width: 3ch;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--faint);
+
+  &.none {
+    opacity: 0.5;
+  }
 }
 
 .hud .actions {

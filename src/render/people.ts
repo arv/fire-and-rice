@@ -47,9 +47,18 @@ import {fogged, type Fog} from './fog.ts';
 import {Footprints} from './footprints.ts';
 import {box, merge, paint} from './geometry.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
-import {heightAt} from './heights.ts';
+import {heightAt, WATER_SURFACE} from './heights.ts';
 import {Instances} from './instances.ts';
+import {
+  castingSpot,
+  deckFor,
+  nextStep,
+  onDeck,
+  type Deck,
+} from './jettyWalk.ts';
 import {SELECTION, WALL} from './palette.ts';
+import {pierAt, type Pier} from './pier.ts';
+import {postAt, postSpot, type PostSpot, type Posts} from './postSpot.ts';
 import {bakeBones, boneMatrixAt, frameAt} from './walker/bakeBones.ts';
 import type {BakedClip} from './walker/bakeBones.ts';
 import {WalkerCrowd} from './walker/walkerCrowd.ts';
@@ -104,6 +113,8 @@ interface Motion {
   /** How far from the sim's place a fisher is drawn, towards the water. */
   offX: number;
   offZ: number;
+  /** The jetty a fisher is on, or making for. */
+  deck: Deck | null;
 }
 
 export interface DrawnUnit {
@@ -178,6 +189,10 @@ export class People {
   readonly drawn: DrawnUnit[] = [];
   /** How many people the last frame drew, for the test scene's readout. */
   count = 0;
+  /** The jetties fishers walk out on. */
+  #decks: () => readonly Deck[];
+  /** The piers boats moor at. */
+  #piers: () => readonly Pier[];
   #map: MapView;
   #fog: Fog;
   #viewer: Owner;
@@ -203,8 +218,18 @@ export class People {
   #tints: THREE.Color[] = [];
   /** The paddies, so that a farmer at work is drawn out in the field. */
   #fields: readonly Field[] = [];
+  /** The buildings' work places, so that a worker at its post is drawn in. */
+  #posts: Posts = new Map();
 
-  constructor(map: MapView, fog: Fog, viewer: Owner) {
+  constructor(
+    map: MapView,
+    fog: Fog,
+    viewer: Owner,
+    decks: () => readonly Deck[] = () => [],
+    piers: () => readonly Pier[] = () => [],
+  ) {
+    this.#decks = decks;
+    this.#piers = piers;
     this.#map = map;
     this.#fog = fog;
     this.#viewer = viewer;
@@ -279,6 +304,12 @@ export class People {
     );
   }
 
+  /** How far into its clip somebody's walk or work is, 0..1 and beyond;
+   * undefined for one not drawn yet. */
+  phaseOf(id: EntityId): number | undefined {
+    return this.#motion.get(id)?.phase;
+  }
+
   /** A bar over somebody wounded: what is left of its health. */
   #bar(
     x: number,
@@ -301,6 +332,11 @@ export class People {
   /** The paddies as they stand now (fieldSpot.ts). */
   useFields(fields: readonly Field[]): void {
     this.#fields = fields;
+  }
+
+  /** Where each building's worker stands at work (postSpot.ts). */
+  usePosts(posts: Posts): void {
+    this.#posts = posts;
   }
 
   carrying(boats: readonly BoatCargo[]): void {
@@ -337,12 +373,18 @@ export class People {
     now: number,
     frustum: THREE.Frustum,
     goods: GoodsLayer,
+    pace = 1,
+    clock = now,
   ): void {
     units.poll(now);
     const {prev, latest} = units;
     const t = Math.min(1, (now - units.latestObservedAt) / PUBLISH_INTERVAL_MS);
-    const dt = Math.min(0.1, Math.max(0, (now - this.#lastNow) / 1000));
+    // Everything below is animated in game time: nothing moves while paused,
+    // and at twice the speed everything does twice as fast. (`now` is wall
+    // time and only places a unit between two snapshots.)
+    const dt = Math.min(0.1, Math.max(0, (now - this.#lastNow) / 1000)) * pace;
     this.#lastNow = now;
+    const inGame = pace > 0 ? 1 / pace : 0;
     this.#tick++;
     this.drawn.length = 0;
 
@@ -367,7 +409,7 @@ export class People {
     this.#rings.begin();
     this.#bars.begin();
     this.#art?.begin();
-    this.prints.begin(now);
+    this.prints.begin(clock);
     let people = 0;
 
     for (let i = 0; i < latest.count; i++) {
@@ -389,17 +431,28 @@ export class People {
       }
       if (owner !== this.#viewer && !this.#fog.canSee(x, z)) continue;
       // A jump is a unit that came out of a building, not a step.
-      let speed = Math.hypot(dx, dz) / (PUBLISH_INTERVAL_MS / 1000);
-      let moving = speed > 0.05 && speed < 20;
+      const raw = Math.hypot(dx, dz) / (PUBLISH_INTERVAL_MS / 1000);
+      let moving = raw > 0.05 && raw < 20;
+      // Tiles per second of game time, which is what a stride takes.
+      let speed = raw * inGame;
       const profession = latest.aux[row + professionAt]! as ProfessionId;
       const look =
         latest.aux[row + targetAt]! > 0
           ? (latest.aux[row + facingAt]! / 256) * Math.PI * 2
           : null;
-      // A fisher at work is walked on to the water's edge, and back.
+      // A fisher at work is walked on to the water's edge, or out along its
+      // jetty, and back.
       let spot: FishingSpot | null = null;
+      let boards: Deck | null = null;
       if (profession === Job.fisher && !moving && action === UnitAction.work) {
-        spot = fishingSpot(this.#map, x, z, look ?? 0);
+        boards = deckFor(this.#decks(), owner, {x, y: z});
+        spot = boards
+          ? castingSpot(boards.jetty)
+          : fishingSpot(this.#map, x, z, look ?? 0);
+      }
+      // A boat at its berth lies beside the pier.
+      if (kind === UnitTypeId.boat && !moving) {
+        spot = pierAt(this.#piers(), x, z)?.moor ?? null;
       }
       // A farmer at work is walked out into the paddy, and works along it.
       let field: FieldSpot | null = null;
@@ -410,12 +463,32 @@ export class People {
         this.#fields.length > 0
       ) {
         const paddy = fieldAt(this.#fields, x, z);
-        if (paddy) field = fieldSpot(paddy, id, now / 1000);
+        if (paddy) field = fieldSpot(paddy, id, clock / 1000);
       }
-      const goal = spot ?? field;
+      // Anyone else at the door of the building they work in is walked in to
+      // the place its design marks: the kiln's mouth, the anvil, the steps.
+      let post: PostSpot | null = null;
+      if (
+        !spot &&
+        !field &&
+        !moving &&
+        this.#posts.size > 0 &&
+        (action === UnitAction.work || action === UnitAction.idle)
+      ) {
+        const at = postAt(this.#posts, x, z, profession);
+        if (at) post = postSpot(at);
+      }
       let m = this.#motion.get(id);
-      let offX = goal ? goal.x - x : 0;
-      let offZ = goal ? goal.y - z : 0;
+      // The jetty it is on, or making for.
+      let deck = boards ?? m?.deck ?? null;
+      let goal: {x: number; y: number} = spot ?? field ?? post ?? {x, y: z};
+      if (deck && m) {
+        const from = {x: x + m.offX, y: z + m.offZ};
+        goal = nextStep(deck.jetty, from, goal);
+      }
+      // One first seen at work is on its planks already.
+      let offX = goal.x - x;
+      let offZ = goal.y - z;
       // One first seen is where it belongs already. The dead fall where they
       // were drawn.
       if (m && action === UnitAction.dead) {
@@ -433,14 +506,18 @@ export class People {
         const stepZ = offZ - m.offZ;
         if (dt > 0 && (stepX !== 0 || stepZ !== 0)) {
           // The way it is drawn going: the sim's walk and this step as one.
-          dx = (moving ? dx : 0) + (stepX / dt) * (PUBLISH_INTERVAL_MS / 1000);
-          dz = (moving ? dz : 0) + (stepZ / dt) * (PUBLISH_INTERVAL_MS / 1000);
-          speed = Math.hypot(dx, dz) / (PUBLISH_INTERVAL_MS / 1000);
+          const per = PUBLISH_INTERVAL_MS / 1000;
+          dx = (moving ? dx * inGame : 0) + (stepX / dt) * per;
+          dz = (moving ? dz * inGame : 0) + (stepZ / dt) * per;
+          speed = Math.hypot(dx, dz) / per;
           moving = speed > 0.05 && speed < 20;
         }
       }
       x += offX;
       z += offZ;
+      const out = deck !== null && onDeck(deck.jetty, {x, y: z});
+      // Done with a jetty once it is off it with no call to go back.
+      if (!boards && !out && Math.hypot(offX, offZ) < 0.02) deck = null;
       const def = unitDef(kind);
       const dead = action === UnitAction.dead;
       const good = latest.aux[row + goodAt]! as GoodId | typeof NO_GOOD;
@@ -465,6 +542,7 @@ export class People {
           seen: 0,
           offX,
           offZ,
+          deck,
         };
         m.row = frameAt(this.#clips[wanted], m.phase);
         this.#motion.set(id, m);
@@ -472,6 +550,7 @@ export class People {
       m.seen = this.#tick;
       m.offX = offX;
       m.offZ = offZ;
+      m.deck = deck;
       if (m.clip !== wanted) {
         m.fadeRow = m.row;
         m.fade = 1;
@@ -484,7 +563,7 @@ export class People {
 
       let aim: number | null = null;
       if (moving) aim = Math.atan2(dx, dz);
-      else aim = spot?.heading ?? field?.heading ?? look;
+      else aim = spot?.heading ?? field?.heading ?? post?.heading ?? look;
       if (aim !== null) {
         const off = Math.atan2(
           Math.sin(aim - m.heading),
@@ -503,12 +582,20 @@ export class People {
         else this.prints.stand(id, x, z);
       }
 
-      // In the paddy, in the mud under its water; out of it, on the ground.
+      // In the paddy, in the mud under its water; out on a jetty, on its
+      // planks; a boat afloat, or aground where the bed stands out of the
+      // water; else on the ground.
       const ground = heightAt(this.#map, x, z);
       const floor =
-        field && Math.hypot(field.x - x, field.y - z) < 0.6
-          ? field.floor
-          : ground;
+        kind === UnitTypeId.boat
+          ? Math.max(WATER_SURFACE, ground)
+          : deck && out
+            ? deck.jetty.level
+            : field && Math.hypot(field.x - x, field.y - z) < 0.6
+              ? ground + field.rise
+              : post && Math.hypot(post.x - x, post.y - z) < 0.6
+                ? post.floor
+                : ground;
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) continue;
       const art = this.#art;

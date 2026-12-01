@@ -283,7 +283,7 @@ export class LandscapeLayer {
     const {x, z} = schoolAt(this.#map, i);
     this.#turn.identity();
     this.#scale.setScalar(1 / METRES_PER_TILE);
-    this.#at.set(x, WATER_SURFACE + 0.02, z);
+    this.#at.set(x, WATER_SURFACE - 0.01, z);
     this.#matrix.compose(this.#at, this.#turn, this.#scale);
     this.#chunked.add(chunk, FISH, this.#matrix);
     this.#chunked.add(chunk, RIPPLE, this.#matrix);

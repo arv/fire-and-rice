@@ -52,12 +52,12 @@ const COLOUR = /* glsl */ `
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.15, 0.12), shallow * 0.5);
   diffuseColor.rgb += vec3(0.05, 0.085, 0.095) * glint * (1.0 - shallow);
   // A thin line of foam that comes and goes along the bank.
-  float foam = smoothstep(0.175, 0.2, edge) * (1.0 - smoothstep(0.2, 0.235, edge));
+  float foam = smoothstep(0.115, 0.14, edge) * (1.0 - smoothstep(0.14, 0.175, edge));
   foam *= smoothstep(0.48, 0.78, wNoise(at * 1.7 + uTime * 0.07));
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.27, 0.25), foam * 0.7);
   diffuseColor.a = mix(diffuseColor.a, 0.66, shallow);
   diffuseColor.a = mix(diffuseColor.a, 0.85, foam);
-  diffuseColor.a *= smoothstep(0.12, 0.22, edge);
+  diffuseColor.a *= smoothstep(0.06, 0.16, edge);
 }`;
 
 export class Water {

@@ -1,7 +1,9 @@
 /**
- * A fishing ground: three fish circling at the surface, and a ring spreading
- * on the water over them. The pack's two fish are food; these are the code's
- * fish (tools/art/lib/fish.ts), laid flat, and the graphics chip swims them.
+ * A fishing ground: five fish circling just under the surface, and a faint
+ * ring spreading on the water over them. The pack's two fish are food; these
+ * are the code's fish (tools/art/lib/fish.ts), laid flat, and the graphics
+ * chip swims them. Each rides at its own depth, so they come up and go
+ * dim in the water as it moves, and now and then one breaks the surface.
  */
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -12,10 +14,16 @@ import type {Design} from './chunked.ts';
 export const FISH = 'fish';
 export const RIPPLE = 'ripple';
 
-const PALE = new THREE.Color(0xc4d6d4);
-/** How far the fish's own colours are washed toward it: little, so that a
- * dark back shows against the water. */
-const WASH = 0.3;
+/** The water over them, which every fish is dyed toward, more with depth. */
+const WATER = new THREE.Color(0x1b4a45);
+/** How far the fish's own colours are dyed toward it, and how far more at
+ * the bottom of a dive. */
+const WASH = 0.6;
+const DIVE_WASH = 0.5;
+/** How far under the surface a fish rides at its deepest, in metres. */
+const DEEPEST = 0.3;
+/** How far over it a leap lifts a fish, in metres. */
+const LEAP = 0.32;
 
 /** Each fish: nose to tail in metres, the circle it swims, where on it, and
  * how many radians a second. */
@@ -50,7 +58,7 @@ function schoolGeometry(): THREE.BufferGeometry {
     const mixed = new THREE.Color();
     for (let i = 0; i < count; i++) {
       swim.set([phase, speed, length], i * 3);
-      mixed.fromBufferAttribute(colour, i).lerp(PALE, WASH);
+      mixed.fromBufferAttribute(colour, i).lerp(WATER, WASH);
       colour.setXYZ(i, mixed.r, mixed.g, mixed.b);
     }
     fish.setAttribute('aSwim', new THREE.BufferAttribute(swim, 3));
@@ -84,20 +92,27 @@ export class Shoal {
       vertexColors: true,
       side: THREE.DoubleSide,
       // Seen through a skin of water, and often away from the sun.
-      emissive: 0x2b3d42,
+      emissive: 0x0f1c1f,
     });
     fish.onBeforeCompile = shader => {
       shader.uniforms['uTime'] = this.#time;
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
-          '#include <common>\nattribute vec3 aSwim;\nuniform float uTime;',
+          '#include <common>\nattribute vec3 aSwim;\nuniform float uTime;\nvarying float vDive;',
         )
         .replace(
           '#include <begin_vertex>',
           `#include <begin_vertex>
 {${SEED}
   float turned = -(uTime * aSwim.y + aSwim.x + seed);
+  // Each rides at its own depth, drifting, and now and then one breaks the
+  // surface for a moment.
+  float drift = 0.65 + 0.35 * sin(uTime * 0.31 + aSwim.x * 2.3 + seed);
+  float leap = pow(max(0.0, sin(uTime * 0.47 + aSwim.x * 1.9 + seed)), 40.0);
+  float dive = drift * (1.0 - leap);
+  vDive = dive;
+  transformed.y += leap * ${LEAP.toFixed(2)} - dive * ${DEEPEST.toFixed(2)};
   // The tail beats from side to side, the head hardly.
   float tail = clamp(0.5 - transformed.z / aSwim.z, 0.0, 1.0);
   transformed.x += sin(uTime * 7.0 + aSwim.x * 3.0) * tail * tail * 0.13;
@@ -106,6 +121,14 @@ export class Shoal {
   transformed.xz = vec2(c * transformed.x + s * transformed.z,
     c * transformed.z - s * transformed.x);
 }`,
+        );
+      // The deeper, the more of the water's colour: a dark shape in it.
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vDive;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${WATER.r.toFixed(3)}, ${WATER.g.toFixed(3)}, ${WATER.b.toFixed(3)}), vDive * ${DIVE_WASH});`,
         );
     };
     fish.customProgramCacheKey = () => 'landscape-fish';
@@ -134,7 +157,7 @@ export class Shoal {
         .replace('#include <common>', '#include <common>\nvarying float vAge;')
         .replace(
           '#include <color_fragment>',
-          '#include <color_fragment>\ndiffuseColor.a *= (1.0 - vAge) * (1.0 - vAge) * 0.9;',
+          '#include <color_fragment>\ndiffuseColor.a *= (1.0 - vAge) * (1.0 - vAge) * 0.45;',
         );
     };
     ripple.customProgramCacheKey = () => 'landscape-ripple';

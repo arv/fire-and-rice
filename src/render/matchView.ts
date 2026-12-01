@@ -14,8 +14,9 @@ import * as Season from '../sim/ids/seasonIdEnum.ts';
 import type {BuildingTypeId} from '../sim/ids/types.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
 import {loadGameArt} from './art/gameArt.ts';
+import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
 import type {LandscapeLayer} from './art/landscapeLayer.ts';
-import {Buildings, floorUnder, modelTurn} from './buildings.ts';
+import {Buildings, floorUnder} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {OverlayLayer} from './debugOverlay.ts';
 import {Fog} from './fog.ts';
@@ -60,6 +61,10 @@ export interface ViewStats {
   distance: number;
   /** Whether the art is drawn, still coming, or not to be had. */
   art: 'on' | 'loading' | 'none';
+  /** What the renderer holds on the graphics chip (the leak test's gauge). */
+  geometries: number;
+  textures: number;
+  programs: number;
 }
 
 export interface WorldView extends MatchView {
@@ -98,7 +103,8 @@ function seesEverything(msg: StructuralUpdate, viewer: Owner): boolean {
 }
 
 /** The ground that wants a worn yard and shaded feet: every building's
- * square but a field's, a road's or a pier's, which are ground already. */
+ * square but a field's, a road's or a pier's, which are ground already, and
+ * a fishery's, which is on piles. */
 function yardsOf(
   buildings: Iterable<{type: BuildingTypeId; x: number; y: number}>,
 ): {x: number; y: number; side: number}[] {
@@ -109,9 +115,42 @@ function yardsOf(
     const def = buildingDef(b.type);
     if ('nearWater' in def && def.nearWater) continue;
     if ('isRoad' in def && def.isRoad) continue;
+    // A fishery stands on piles at the bank, off the middle of its tile.
+    if (b.type === BuildingTypeIds.fishery) continue;
+    if (b.type === BuildingTypeIds.harbour) {
+      // Only its storehouse, in the middle: the rest of its square is left
+      // as the ground is.
+      out.push({x: b.x + 0.5, y: b.y + 0.5, side: def.size - 1});
+      continue;
+    }
     out.push(footprintOf(b));
   }
   return out;
+}
+
+/** Every texture a material draws with: its own, its shader's uniforms and
+ * the uniforms three.js compiled it with (which is where an
+ * onBeforeCompile's extras end up). */
+function texturesOf(
+  renderer: THREE.WebGLRenderer,
+  material: THREE.Material,
+): Set<THREE.Texture> {
+  const found = new Set<THREE.Texture>();
+  const take = (value: unknown): void => {
+    if (value instanceof THREE.Texture) found.add(value);
+    else if (Array.isArray(value)) value.forEach(take);
+  };
+  for (const value of Object.values(material)) take(value);
+  const compiled = renderer.properties.get(material) as {
+    uniforms?: Record<string, {value: unknown}>;
+  };
+  for (const uniforms of [
+    (material as Partial<THREE.ShaderMaterial>).uniforms,
+    compiled.uniforms,
+  ]) {
+    for (const uniform of Object.values(uniforms ?? {})) take(uniform.value);
+  }
+  return found;
 }
 
 export function createMatchView(init: MatchViewInit): WorldView {
@@ -146,8 +185,15 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const nodes = new Nodes(world.map, fog);
   const buildings = new Buildings(world.map, fog, viewer);
   const goods = new GoodsLayer(fog);
-  const people = new People(world.map, fog, viewer);
+  const people = new People(
+    world.map,
+    fog,
+    viewer,
+    () => buildings.decks(),
+    () => buildings.piers(),
+  );
   people.useFields(buildings.fields);
+  people.usePosts(buildings.posts);
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
   const weather = new WeatherLayer(world.map);
@@ -242,6 +288,13 @@ export function createMatchView(init: MatchViewInit): WorldView {
   );
   const pacer = batteryFramePacer();
   let last = performance.now();
+  /** How fast the game runs: 0 paused, 1 normal, 2 and 4 faster. */
+  let pace = 1;
+  /** The animation clock of all that the sim drives. It stands still while
+   * the game is paused and runs fast when it is. Camera, fog polling and
+   * the snapshot blend stay on wall time. */
+  let gameMs = last;
+  let gameLast = last;
   let fogAt = -Infinity;
 
   const resize = (): void => {
@@ -250,6 +303,31 @@ export function createMatchView(init: MatchViewInit): WorldView {
     camera.resize();
   };
   resize();
+
+  // A GPU process kill (a phone short of memory), a driver reset or a sleep
+  // takes the context. three.js stops drawing on loss and, on restore,
+  // forgets what it had uploaded so that every texture, buffer, shader and
+  // shadow map goes up again on first use; what is ours to do is to stop
+  // asking, drop the fences that died with the context, and re-send the
+  // pictures we update in strips.
+  let contextLost = false;
+  const loseContext = (event: Event): void => {
+    event.preventDefault();
+    contextLost = true;
+    frames.forget();
+    init.onContextLoss?.(true);
+  };
+  const restoreContext = (): void => {
+    // three's own listener ran first (it was added in its constructor).
+    ground.reupload();
+    frames.forget();
+    resize();
+    fogAt = -Infinity;
+    contextLost = false;
+    init.onContextLoss?.(false);
+  };
+  canvas.addEventListener('webglcontextlost', loseContext);
+  canvas.addEventListener('webglcontextrestored', restoreContext);
 
   const ray = new THREE.Raycaster();
   const aim = (clientX: number, clientY: number): THREE.Ray => {
@@ -358,11 +436,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
         showReach();
       }
       nodes.refresh(tiles);
-      landscape?.refresh(
-        tiles,
-        world.buildings,
-        msg ? performance.now() : null,
-      );
+      landscape?.refresh(tiles, world.buildings, msg ? gameMs : null);
       let seasonal = false;
       if (msg?.cargo) people.carrying(msg.cargo);
       if (msg) {
@@ -387,10 +461,14 @@ export function createMatchView(init: MatchViewInit): WorldView {
       }
     },
     frame(nowMs) {
+      if (contextLost) return false;
       if (!frames.ready() || !pacer.due(nowMs)) return false;
-      const dt = Math.min(0.1, Math.max(0, (nowMs - last) / 1000));
-      camera.step(dt);
+      const wall = Math.min(0.1, Math.max(0, (nowMs - last) / 1000));
+      camera.step(wall);
       last = nowMs;
+      const dt = wall * pace;
+      gameMs += Math.min(100, Math.max(0, nowMs - gameLast)) * pace;
+      gameLast = nowMs;
       camera.three.updateMatrixWorld();
       viewProjection.multiplyMatrices(
         camera.three.projectionMatrix,
@@ -401,7 +479,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       // The snow comes and goes over a few seconds.
       const lying = ground.snow.value;
       ground.snow.value += Math.max(-dt / 4, Math.min(dt / 4, snowing - lying));
-      const gloom = weather.frame(nowMs, dt, camera.target.x, camera.target.z);
+      const gloom = weather.frame(gameMs, dt, camera.target.x, camera.target.z);
       sun.intensity = SUN_STRENGTH * (1 - 0.55 * gloom);
       sky.intensity = SKY_STRENGTH * (1 - 0.2 * gloom);
 
@@ -411,11 +489,11 @@ export function createMatchView(init: MatchViewInit): WorldView {
         if (fog.on) fogAt = nowMs;
       }
       goods.begin();
-      markers.begin(badgePixels(camera.distance), nowMs);
-      people.frame(units, nowMs, frustum, goods);
-      landscape?.begin(nowMs, frustum);
-      buildings.frame(nowMs, goods, markers, frustum);
-      landscape?.frame(nowMs, frustum);
+      markers.begin(badgePixels(camera.distance), gameMs);
+      people.frame(units, nowMs, frustum, goods, pace, gameMs);
+      landscape?.begin(gameMs, frustum);
+      buildings.frame(gameMs, goods, markers, frustum);
+      landscape?.frame(gameMs, frustum);
       goods.end();
       markers.end();
       renderer.render(scene, camera.three);
@@ -495,14 +573,26 @@ export function createMatchView(init: MatchViewInit): WorldView {
       const z = ghost.y + side / 2;
       const place = {type: ghost.building, x: ghost.x, y: ghost.y};
       const floor = floorUnder(world.map, footprintOf(place), art !== null);
-      art?.showGhost({
-        model: art.kit.model(ghost.building),
-        x,
-        y: floor + 0.02,
-        z,
-        turn: modelTurn(world.map, {...place, facing: ghost.facing}),
-        colour,
-      });
+      if (art) {
+        const {turn, stage, jetty, pier} = buildings.preview({
+          ...place,
+          facing: ghost.facing,
+        });
+        const lifted = stage && {...stage, level: stage.level + 0.02};
+        art.showGhost({
+          model: art.kit.model(ghost.building),
+          x: stage?.x ?? x,
+          y: lifted?.level ?? floor + 0.02,
+          z: stage?.z ?? z,
+          turn,
+          colour,
+          pieces: lifted
+            ? jettyPieces(art.kit, world.map, lifted, jetty)
+            : pier
+              ? pierPieces(art.kit, world.map, pier)
+              : [],
+        });
+      }
       ghostBox.scale.set(side * 0.9, 0.6, side * 0.9);
       ghostBox.position.set(x, floor + 0.3, z);
       (ghostBox.material as THREE.MeshLambertMaterial).color.set(colour);
@@ -522,6 +612,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
       showReach();
     },
     setDebugOverlay: next => overlay.set(next),
+    setPace(next) {
+      pace = next;
+    },
     focusOn: (x, y) => camera.focusOn(x, y),
     viewCorners() {
       const r = canvas.getBoundingClientRect();
@@ -536,6 +629,19 @@ export function createMatchView(init: MatchViewInit): WorldView {
     resize,
     dispose() {
       disposed = true;
+      // Before the layers dispose their materials, which forgets what each
+      // was compiled with.
+      const textures = new Set<THREE.Texture>();
+      const geometries = new Set<THREE.BufferGeometry>();
+      scene.traverse(thing => {
+        const {geometry, material} = thing as Partial<THREE.Mesh>;
+        if (geometry) geometries.add(geometry);
+        for (const m of [material ?? []].flat()) {
+          for (const t of texturesOf(renderer, m)) textures.add(t);
+        }
+      });
+      canvas.removeEventListener('webglcontextlost', loseContext);
+      canvas.removeEventListener('webglcontextrestored', restoreContext);
       camera.dispose();
       frames.dispose();
       buildings.dispose();
@@ -551,9 +657,22 @@ export function createMatchView(init: MatchViewInit): WorldView {
       scene.traverse(thing => {
         const {geometry, material} = thing as Partial<THREE.Mesh>;
         geometry?.dispose();
-        for (const m of [material ?? []].flat()) m.dispose();
+        for (const m of [material ?? []].flat()) {
+          m.dispose();
+        }
       });
+      // Textures are often one per page, not per view (the grass, the wear
+      // noise, the atlas): three.js hangs a listener on each that reaches
+      // this renderer, so left alone, the first match's context stays
+      // reachable for the life of the page.
+      for (const texture of textures) texture.dispose();
+      // Likewise the art kit's shapes, shared by every match of the page.
+      for (const geometry of geometries) geometry.dispose();
       renderer.dispose();
+      // Give the context back now, not whenever the collector gets to the
+      // canvas: five matches in a row otherwise hold five contexts and all
+      // that is uploaded to them.
+      renderer.forceContextLoss();
     },
     stats: () => ({
       drawCalls: renderer.info.render.calls,
@@ -561,6 +680,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
       people: people.count,
       distance: camera.distance,
       art: artState,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      programs: renderer.info.programs?.length ?? 0,
     }),
     setDistance: d => camera.setDistance(d),
   };

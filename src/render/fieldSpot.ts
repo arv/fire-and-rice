@@ -28,8 +28,9 @@ export interface Field {
 export interface FieldSpot {
   x: number;
   y: number;
-  /** The height of the mud the farmer stands in, in tiles. */
-  floor: number;
+  /** The height of the mud the farmer stands in over the ground under the
+   * spot, in tiles: the field is laid on the ground. */
+  rise: number;
   /** The way along the row, as the view turns people: 0 is south. */
   heading: number;
 }
@@ -95,7 +96,7 @@ export function fieldSpot(
   return {
     x: field.x + half + wx,
     y: field.y + half + wz,
-    floor: field.floor + PADDY_BED / METRES_PER_TILE,
+    rise: PADDY_BED / METRES_PER_TILE,
     heading: Math.atan2(dz * n, dz * c),
   };
 }
