@@ -6,7 +6,7 @@
  * A vertex keeps only position, normal, uv (as `aUv`), colour, `aArt`: its
  * atlas layer, 1 where the owner's colour goes, and 1 where it lights itself
  * like a leaf; and `aFit`, how far it is bent onto the ground under it
- * (groundFit.ts), 0 for all but a field's edge.
+ * (artMaterial.ts), 0 for all but a field's edge.
  */
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';

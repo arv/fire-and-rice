@@ -12,7 +12,6 @@ import {artDepthMaterial, artMaterial} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {opened} from './bake.ts';
 import type {ArtModel, BuildingKit} from './buildingKit.ts';
-import {GroundFit} from './groundFit.ts';
 import {PaddyWater} from './paddyWater.ts';
 
 const WHITE = new THREE.Color(0xffffff);
@@ -42,8 +41,6 @@ export class BuildingLayer {
   readonly kit: BuildingKit;
   /** The paddies' water, which their models leave out. */
   readonly water: PaddyWater;
-  /** The ground's shape, for the art that meets it (a field's edge). */
-  readonly ground = new GroundFit();
   #atlas: ArtAtlas;
   #fog: Fog;
   /** For the few designs with holes in them, and their shadows. */
@@ -62,19 +59,15 @@ export class BuildingLayer {
     this.kit = kit;
     this.#atlas = atlas;
     this.#fog = fog;
-    this.#material = fogged(artMaterial(atlas), fog);
-    this.#depth = artDepthMaterial(atlas);
-    this.#solid = fogged(artMaterial(atlas, {}, false), fog);
-    for (const m of [this.#material, this.#depth, this.#solid]) {
-      this.ground.patch(m);
-    }
+    this.#material = fogged(artMaterial(atlas, {}, true, true), fog);
+    this.#depth = artDepthMaterial(atlas, true);
+    this.#solid = fogged(artMaterial(atlas, {}, false, true), fog);
     this.#ghostMaterial = artMaterial(atlas, {
       transparent: true,
       opacity: 0.6,
       alphaTest: 0.2,
       depthWrite: false,
     });
-    this.ground.patch(this.#ghostMaterial);
     this.#ghost = new THREE.Mesh(kit.pad(1).geometry, this.#ghostMaterial);
     this.#ghost.visible = false;
     this.water = new PaddyWater(fog);
@@ -132,15 +125,19 @@ export class BuildingLayer {
       // Both sides, and in the shadow too: the cut opens the shell, and
       // through it show the backs of walls, which a finished building hides.
       const material = fogged(
-        artMaterial(this.#atlas, {
-          clippingPlanes: [top],
-          clipShadows: true,
-          side: THREE.DoubleSide,
-          shadowSide: THREE.DoubleSide,
-        }),
+        artMaterial(
+          this.#atlas,
+          {
+            clippingPlanes: [top],
+            clipShadows: true,
+            side: THREE.DoubleSide,
+            shadowSide: THREE.DoubleSide,
+          },
+          true,
+          true,
+        ),
         this.#fog,
       );
-      this.ground.patch(material);
       let open = this.#open.get(model.geometry);
       if (!open) {
         open = opened(model.geometry);
@@ -179,7 +176,6 @@ export class BuildingLayer {
     for (const open of this.#open.values()) open.dispose();
     this.#open.clear();
     this.water.dispose();
-    this.ground.dispose();
     this.#material.dispose();
     this.#solid.dispose();
     this.#ghostMaterial.dispose();

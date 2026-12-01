@@ -19,7 +19,7 @@ import type {BuildingRecipe, Part, RoofKind} from '../../recipes/types.ts';
 
 /** The hall's middle, north of the footprint's, to leave a yard in front. */
 const HALL_Z = -1.9;
-const FOOTING = 0.5;
+const FOOTING = 0.34;
 
 /**
  * Where the lookout's floor is. The great roof's thatch passes just above
@@ -64,8 +64,7 @@ const lookout: Part[] = house({
 });
 
 const yard: Part[] = [
-  // Trodden earth.
-  block('box', 'earth', [0, 0, 3.25], [11.6, 0.03, 5.1]),
+  // (The trodden earth is the ground's own: render/pathPaint.ts.)
   // The owner's banners, in pairs. A banner hangs east of its pole, so the
   // poles are not quite mirrored.
   ...[-5.6, -4.6, 3.9, 4.9].map(x => flag(x, 4.9, 5.2)),

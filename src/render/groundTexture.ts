@@ -229,7 +229,8 @@ export function groundMaterial(
           vec3 turf = blades * mix(vec3(1.0), sweep, 0.55);
           vec3 dirt = crumbs * mix(vec3(1.0), drifts, 0.45);
           diffuseColor.rgb *= mix(vColor.rgb, uEarth, patchOfEarth) * mix(turf, dirt, bare);
-          vec2 paving = texture2D(uPaths, at / uMapSize).rg;
+          vec4 pv = texture2D(uPaths, at / uMapSize);
+          vec2 paving = pv.rg;
           // Noise that roughs the paths up. Clumps and crumbs shift their
           // edges; the broad stretches color them.
           vec3 near = texture2D(uWear, at / ${WEAR_SPAN.toFixed(1)}).rgb - 0.5;
@@ -271,6 +272,17 @@ export function groundMaterial(
           diffuseColor.rgb = mix(diffuseColor.rgb, uTrail * grain, laid);
           diffuseColor.rgb = mix(diffuseColor.rgb, stones * (1.0 + broad.g * 0.3), clamp((laid - 0.3) / 0.5, 0.0, 1.0) * (1.0 - silted));
           diffuseColor.rgb = mix(diffuseColor.rgb, turf * uTrampled * 0.8, tuft * smoothstep(0.1, 0.5, paving.g) * 0.7);
+          // Beneath and round a building: earth packed hard, ragged at its
+          // edge, the grass trodden thin beyond it, and the foot of the
+          // walls in shade.
+          float yardField = pv.b + (jag * 0.9 - max(tip, 0.0) * 0.45) * min(pv.b * 4.0, 1.0) * (1.0 - pv.b * pv.b * 0.6);
+          float packed = smoothstep(0.34, 0.8, yardField);
+          packed *= 1.0 - smoothstep(0.0, 0.4, tip) * 0.5 * (1.0 - smoothstep(0.85, 1.0, pv.b));
+          float thin = smoothstep(0.0, 0.6, pv.b + (near.g + near.r * 0.6) * min(pv.b * 6.0, 1.0));
+          diffuseColor.rgb = mix(diffuseColor.rgb, uTrampled * turf, thin * 0.5 * (1.0 - packed));
+          vec3 yardEarth = mix(uTrodden, uEarth, clamp(0.3 + broad.g * 1.2, 0.0, 1.0)) * mix(1.0, clamp(dot(dirt, vec3(0.333)), 0.5, 1.2), 0.6);
+          diffuseColor.rgb = mix(diffuseColor.rgb, yardEarth, packed * 0.9);
+          diffuseColor.rgb *= 1.0 - pv.a * 0.55;
           bare = max(bare, max(worn, laid));
           // Snow lies thinner where the ground is bare or trodden, and in
           // drifts, so that the ground underneath still reads.

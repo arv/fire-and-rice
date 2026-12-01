@@ -45,9 +45,15 @@ function ownBanner(side: number): Part {
   return flag(-edge, edge, BANNER_HEIGHT[side]!);
 }
 
-function footing(side: number): Part {
+/** Where the ground falls away: a skirt of dark earth under the walls whose
+ * bottom the shader brings down to the ground, wherever that is, so that a
+ * slope shows a bank of the ground's own colour, not a block. It begins
+ * deeper than any art goes (artMaterial.ts reads that depth). */
+function footing(side: number): Part[] {
   const wide = side * METRES_PER_TILE - 0.6;
-  return block('box', 'earth', [0, -FOOTING - 0.02, 0], [wide, FOOTING, wide]);
+  return [
+    block('skirt', 'mud', [0, -FOOTING - 0.02, 0], [wide, FOOTING, wide]),
+  ];
 }
 
 /** Poles and two rails round a footprint: open enough to see what is going up
@@ -85,7 +91,7 @@ function padParts(side: number): Part[] {
   const wide = side * METRES_PER_TILE - 0.16;
   return [
     block('box', 'earth', [0, 0, 0], [wide, 0.05, wide]),
-    footing(side),
+    ...footing(side),
     ownBanner(side),
   ];
 }
@@ -217,10 +223,11 @@ export class BuildingKit {
 
   #build(recipe: BuildingRecipe): Promise<ArtModel> {
     const side = recipe.size;
-    // A field brings its own: it stands as a terrace.
+    // A field brings its own edge, bent onto the ground (tools/art/lib/
+    // field.ts): it stands as a terrace, with no footing.
     const parts: Part[] = recipe.parts.some(p => 'field' in p)
       ? [...recipe.parts]
-      : [...recipe.parts, footing(side)];
+      : [...recipe.parts, ...footing(side)];
     if (!recipe.parts.some(p => 'flag' in p)) parts.push(ownBanner(side));
     return this.#parts(recipe.key, side, parts, recipe.smoke);
   }

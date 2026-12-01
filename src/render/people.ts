@@ -43,6 +43,7 @@ import {
 import {PITCH} from './camera.ts';
 import {fishingSpot, type FishingSpot} from './fishingSpot.ts';
 import {fogged, type Fog} from './fog.ts';
+import {Footprints} from './footprints.ts';
 import {box, merge, paint} from './geometry.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {heightAt} from './heights.ts';
@@ -190,6 +191,8 @@ export class People {
   #boats: Instances;
   #rings: Instances;
   #bars: Instances;
+  /** The prints of those who walk. */
+  readonly prints: Footprints;
   #art: PeopleLayer | null = null;
   #motion = new Map<EntityId, Motion>();
   #cargo = new Map<EntityId, GoodAmounts>();
@@ -202,6 +205,7 @@ export class People {
     this.#map = map;
     this.#fog = fog;
     this.#viewer = viewer;
+    this.prints = new Footprints(map, fog);
     const person = buildBoxPerson();
     this.#bake = bakeBones(person.root, person.skeleton, person.clips);
     const crowd = (geometry: THREE.BufferGeometry): WalkerCrowd => {
@@ -250,12 +254,18 @@ export class People {
       new THREE.MeshBasicMaterial({
         depthTest: false,
         depthWrite: false,
+        // Transparent at full opacity, for the queue: three draws the whole
+        // opaque list before any transparent object, and the ground decals
+        // (boot prints) are transparent, so an opaque bar would be drawn
+        // under the prints that cross it.
+        transparent: true,
         toneMapped: false,
       }),
       {shadows: false, colours: true},
     );
     for (const mesh of this.#bars.object.children) mesh.renderOrder = 1;
     this.group.add(
+      this.prints.mesh,
       this.#civilians.mesh,
       this.#soldiers.mesh,
       this.#frames.object,
@@ -349,6 +359,7 @@ export class People {
     this.#rings.begin();
     this.#bars.begin();
     this.#art?.begin();
+    this.prints.begin(now);
     let people = 0;
 
     for (let i = 0; i < latest.count; i++) {
@@ -460,6 +471,16 @@ export class People {
           Math.cos(aim - m.heading),
         );
         m.heading += off * Math.min(1, dt * 14);
+      }
+
+      // Boots on the ground: not boats, nor hooves, nor the fallen.
+      if (
+        kind !== UnitTypeId.boat &&
+        kind !== UnitTypeId.packHorse &&
+        !def.mounted
+      ) {
+        if (moving && !dead) this.prints.walk(id, x, z, owner === this.#viewer);
+        else this.prints.stand(id, x, z);
       }
 
       const floor = heightAt(this.#map, x, z);
@@ -596,6 +617,7 @@ export class People {
     this.#rings.end();
     this.#bars.end();
     this.#art?.end(latest.count);
+    this.prints.end();
     this.count = people;
 
     // Forget those who are gone.
@@ -608,6 +630,7 @@ export class People {
 
   dispose(): void {
     this.#art?.dispose();
+    this.prints.dispose();
     this.#civilians.dispose();
     this.#soldiers.dispose();
     this.#bake.texture.dispose();

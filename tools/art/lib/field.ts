@@ -16,7 +16,7 @@ import type {FieldPart, PlantRows, Rect} from '../recipes/types.ts';
 
 const RADIANS = Math.PI / 180;
 /**
- * Each vertex's fit to the ground (the game's src/render/art/groundFit.ts):
+ * Each vertex's fit to the ground (the game's src/render/art/artMaterial.ts):
  * above 0, that share of the way onto the ground under it; below 0, moved as
  * a thing standing on the ground, by the ground's height over the floor.
  * Outside its outer banks the sheet follows the ground, however it lies.

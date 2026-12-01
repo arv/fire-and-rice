@@ -60,6 +60,33 @@ function small<K extends string>(
   return {key, parts: [part], shadow: false};
 }
 
+/** A recipe's parts, all of them `k` times as big and as far apart. */
+function grown(k: number, parts: readonly LandscapePart[]): LandscapePart[] {
+  return parts.map((part): LandscapePart => {
+    if ('piece' in part) {
+      const [x, y, z] = part.at ?? [0, 0, 0];
+      const scale =
+        typeof part.scale === 'number'
+          ? part.scale * k
+          : (part.scale.map(v => v * k) as unknown as [number, number, number]);
+      return {...part, scale, at: [x * k, y * k, z * k]};
+    }
+    if ('patch' in part) {
+      return {
+        ...part,
+        radius: part.radius * k,
+        at: part.at ? [part.at[0] * k, part.at[1] * k] : undefined,
+      } as LandscapePart;
+    }
+    return {
+      ...part,
+      radius: part.radius * k,
+      height: part.height * k,
+      at: [part.at[0] * k, part.at[1] * k],
+    };
+  });
+}
+
 export const STUMPS: readonly LandscapeRecipe[] = [
   {
     key: 'stump',
@@ -68,125 +95,151 @@ export const STUMPS: readonly LandscapeRecipe[] = [
   },
 ];
 
-const STONE = 0x9d9b91;
-const STONE_DARK = 0x7f7e77;
-const STONE_PALE = 0xaeaba0;
+const STONE = 0x8a8272;
+const STONE_DARK = 0x524d43;
+const STONE_PALE = 0xa8a08e;
+const MOSS = 0x4a5a30;
 
-/** Rock to quarry: pale, and no taller than a person's chest. */
+/** A rock outcrop to quarry: three weathered boulders in warm greys, set in
+ * the ground with moss at their feet, as high as a person. */
 export const ROCKS: readonly LandscapeRecipe[] = [
   {
     key: 'rock1',
     shadow: true,
-    parts: [
+    parts: grown(1.35, [
+      {mound: MOSS, radius: 1.45, height: 0.14, at: [0.1, 0.1]},
       {
         piece: 'SM_Gen_Env_Rock_06',
-        scale: 0.46,
-        at: [-0.3, -0.08, -0.15],
+        scale: 0.62,
+        at: [-0.3, -0.2, -0.15],
         colour: STONE,
       },
       {
-        piece: 'SM_Gen_Env_Rock_03',
-        scale: 0.6,
-        at: [0.75, -0.05, 0.25],
+        piece: 'SM_Gen_Env_Rock_05',
+        scale: 0.5,
+        at: [0.8, -0.14, 0.25],
         turn: 40,
         colour: STONE_PALE,
       },
       {
         piece: 'SM_Gen_Env_Rock_01',
-        scale: 0.28,
-        at: [-0.1, -0.03, 0.8],
+        scale: 0.42,
+        at: [-0.15, -0.1, 0.85],
         turn: 100,
         colour: STONE_DARK,
       },
-    ],
+      {
+        piece: 'SM_Gen_Env_Rock_Pebbles_05',
+        scale: 0.9,
+        at: [0.9, 0, -0.8],
+        colour: STONE_PALE,
+      },
+    ]),
   },
   {
     key: 'rock2',
     shadow: true,
-    parts: [
+    parts: grown(1.35, [
+      {mound: MOSS, radius: 1.35, height: 0.12, at: [-0.1, 0.05]},
       {
-        piece: 'SM_Gen_Env_Rock_04',
-        scale: 0.45,
-        at: [0.2, -0.08, -0.2],
+        piece: 'SM_Gen_Env_Rock_07',
+        scale: 0.5,
+        at: [0.15, -0.2, -0.2],
         colour: STONE_PALE,
       },
       {
         piece: 'SM_Gen_Env_Rock_02',
-        scale: 0.42,
-        at: [-0.75, -0.06, 0.3],
+        scale: 0.55,
+        at: [-0.8, -0.14, 0.3],
         turn: 70,
         colour: STONE,
       },
       {
         piece: 'SM_Gen_Env_Rock_03',
-        scale: 0.38,
-        at: [0.5, -0.03, 0.65],
+        scale: 0.55,
+        at: [0.55, -0.1, 0.7],
         turn: 200,
         colour: STONE_DARK,
       },
-    ],
+      {
+        piece: 'SM_Gen_Env_Rock_Pebbles_03',
+        scale: 1,
+        at: [-0.7, 0, -0.85],
+        colour: STONE,
+      },
+    ]),
   },
 ];
 
-/** A vent: a bright crust of sulfur round a dark mouth, in a ring of
- * scorched earth that sets it off from dry grass, and yellowed stones. */
+/** A vent: a crust of pale sulfur round a dark mouth, in earth scorched
+ * brown-black that fades into the ground, yellow-stained stones about it. */
 const sulfur: LandscapeRecipe = {
   key: 'sulfur',
   shadow: true,
-  parts: [
-    {patch: 0x4d4430, radius: 1.55, lift: 0.015, seed: 3},
-    {patch: 0xb08f12, radius: 1.12, lift: 0.03, seed: 11},
-    {patch: 0xe8c718, radius: 0.72, lift: 0.045, seed: 23, at: [0.1, 0.05]},
-    {patch: 0x241d0c, radius: 0.32, lift: 0.06, seed: 5, at: [0.1, 0.05]},
-    {mound: 0xe6c91c, radius: 0.42, height: 0.42, at: [-0.62, -0.32]},
-    {mound: 0xc9a914, radius: 0.32, height: 0.3, at: [0.72, 0.48]},
+  parts: grown(1.7, [
+    {patch: 0x3e3526, radius: 1.75, lift: 0.012, seed: 3},
+    {patch: 0x5b4d28, radius: 1.3, lift: 0.02, seed: 13, at: [0.05, 0.05]},
+    {patch: 0xbfa832, radius: 0.95, lift: 0.03, seed: 11, at: [0.1, 0.05]},
+    {patch: 0xe6d247, radius: 0.62, lift: 0.04, seed: 23, at: [0.12, 0.05]},
+    {patch: 0x1d170b, radius: 0.28, lift: 0.05, seed: 5, at: [0.12, 0.05]},
+    {mound: 0xcdb533, radius: 0.5, height: 0.34, at: [-0.7, -0.4]},
+    {mound: 0xa8932a, radius: 0.36, height: 0.24, at: [0.8, 0.55]},
     {
-      piece: 'SM_Env_Rock_Small_09',
-      scale: 1.8,
-      at: [0.85, -0.02, -0.6],
-      colour: 0xc7ad2a,
+      piece: 'SM_Gen_Env_Rock_03',
+      scale: 0.42,
+      at: [0.95, -0.1, -0.7],
+      colour: 0xa89a50,
     },
     {
-      piece: 'SM_Env_Rock_Small_09',
-      scale: 1.4,
-      at: [-0.5, -0.02, 0.8],
+      piece: 'SM_Gen_Env_Rock_01',
+      scale: 0.3,
+      at: [-0.6, -0.04, 0.85],
       turn: 120,
-      colour: 0xf2d93a,
+      colour: 0x8a7e46,
     },
     {
-      piece: 'SM_Env_Rock_Small_09',
-      scale: 1.2,
-      at: [0.1, -0.02, -0.95],
-      turn: 250,
-      colour: 0x8a7a30,
+      piece: 'SM_Gen_Env_Rock_Pebbles_03',
+      scale: 1,
+      at: [0.1, 0, -1.05],
+      colour: 0xb7a54a,
     },
-  ],
+  ]),
 };
 
-/** Iron sand: a black bed heaped up, with a little rusty grit. */
+/** Iron sand: a dark bed in the earth with black and rust heaps and loose
+ * black stones, the bed's edge breaking up into the ground. */
 const ironSand: LandscapeRecipe = {
   key: 'ironSand',
   shadow: true,
-  parts: [
-    {patch: 0x4a3a2e, radius: 1.6, lift: 0.015, seed: 7},
-    {patch: 0x221d1d, radius: 1.3, lift: 0.03, seed: 17},
-    {mound: 0x2b2325, radius: 0.72, height: 0.55, at: [-0.38, 0.1]},
-    {mound: 0x66341f, radius: 0.5, height: 0.38, at: [0.58, -0.34]},
-    {mound: 0x1f1b1c, radius: 0.44, height: 0.32, at: [0.36, 0.64]},
+  parts: grown(1.65, [
+    {patch: 0x3a2e25, radius: 1.8, lift: 0.012, seed: 7},
+    {patch: 0x2a2220, radius: 1.45, lift: 0.02, seed: 19, at: [-0.05, 0.05]},
+    {patch: 0x171416, radius: 1.05, lift: 0.03, seed: 17},
+    {mound: 0x1c181a, radius: 0.85, height: 0.5, at: [-0.4, 0.1]},
+    {mound: 0x7a3a1c, radius: 0.55, height: 0.36, at: [0.62, -0.38]},
+    {mound: 0x2a2224, radius: 0.5, height: 0.32, at: [0.34, 0.66]},
+    {mound: 0x5a2e1a, radius: 0.34, height: 0.22, at: [-0.7, -0.7]},
     {
       piece: 'SM_Env_Gravel_Pile_01',
-      scale: 0.75,
+      scale: 0.8,
       at: [0.5, 0.03, 0.15],
       colour: 0x8c482a,
     },
     {
-      piece: 'SM_Env_Gravel_Pile_01',
-      scale: 0.6,
-      at: [-0.3, 0.03, -0.75],
-      turn: 140,
-      colour: 0x57403a,
+      piece: 'SM_Gen_Env_Rock_01',
+      scale: 0.3,
+      at: [-0.95, -0.04, 0.4],
+      turn: 60,
+      colour: 0x2b2527,
     },
-  ],
+    {
+      piece: 'SM_Gen_Env_Rock_03',
+      scale: 0.26,
+      at: [0.1, -0.03, -0.95],
+      turn: 200,
+      colour: 0x3a2f2b,
+    },
+  ]),
 };
 
 /** What lies flat, and so tilts with the ground it lies on. */
@@ -208,4 +261,46 @@ export const SCATTER_RECIPES = [
   small('flowersPurple', 'SM_Gen_Env_Flowers_06', 0.65),
   small('pebbles', 'SM_Gen_Env_Rock_Pebbles_03', 0.5, 0x77705f),
   small('lilypads', 'SM_Gen_Env_Lilypads_02', 0.75),
+  // What the old game scattered besides: stones on the banks, a boulder on
+  // the high ground, a fallen log and toadstools in the woods.
+  {
+    key: 'bankStones',
+    shadow: false,
+    parts: [
+      {
+        piece: 'SM_Gen_Env_Rock_01',
+        scale: 0.26,
+        at: [0, -0.02, 0],
+        colour: STONE,
+      },
+      {
+        piece: 'SM_Gen_Env_Rock_02',
+        scale: 0.18,
+        at: [0.3, -0.02, 0.18],
+        turn: 80,
+        colour: STONE_DARK,
+      },
+    ],
+  },
+  {
+    key: 'boulder',
+    shadow: true,
+    parts: [
+      {
+        piece: 'SM_Gen_Env_Rock_04',
+        scale: 0.5,
+        at: [0, -0.06, 0],
+        colour: STONE_DARK,
+      },
+      {
+        piece: 'SM_Gen_Env_Rock_01',
+        scale: 0.26,
+        at: [0.55, -0.03, 0.3],
+        turn: 150,
+        colour: STONE,
+      },
+    ],
+  },
+  small('log', 'SM_Gen_Env_Log_01', 0.7),
+  small('mushrooms', 'SM_Gen_Env_Mushroom_01', 0.7),
 ] as const;

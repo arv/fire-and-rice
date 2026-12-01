@@ -64,7 +64,7 @@ export type Surface =
 
 /** The few shapes the pack has no piece for. `at` is the middle of the base. */
 export interface BlockPart {
-  block: 'box' | 'drum' | 'dome' | 'point';
+  block: 'box' | 'drum' | 'dome' | 'point' | 'skirt';
   at: Vec3;
   turn?: number;
   /** Degrees about the block's own x and z axes; for logs lying down. */

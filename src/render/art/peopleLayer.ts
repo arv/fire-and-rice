@@ -19,6 +19,7 @@ import type {
 import * as UnitAction from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
 import {fogged, type Fog} from '../fog.ts';
+import {WALK_CYCLE} from '../footprints.ts';
 import type {GoodsLayer} from '../goodsLayer.ts';
 import {Instances} from '../instances.ts';
 import {
@@ -49,7 +50,7 @@ const POLE_GOODS: ReadonlySet<number> = new Set([
 const SLUNG_GOODS: ReadonlySet<number> = new Set([Good.sake, Good.tea]);
 
 /** Tiles walked in one cycle of a walk, on foot and on horseback. */
-const STRIDE = 0.55;
+const STRIDE = WALK_CYCLE;
 const HORSE_STRIDE = 0.9;
 const GALLOP_STRIDE = 1.7;
 /** Tiles a second above which a horse gallops. */

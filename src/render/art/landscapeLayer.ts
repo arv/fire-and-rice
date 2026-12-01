@@ -13,6 +13,7 @@ import {fogged, type Fog} from '../fog.ts';
 import {heightAt, WATER_SURFACE} from '../heights.ts';
 import {artDepthMaterial, artMaterial} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
+import {Butterflies} from './butterflies.ts';
 import {Chunked, type Design} from './chunked.ts';
 import type {LandscapeKit} from './landscapeKit.ts';
 import {
@@ -44,6 +45,7 @@ export class LandscapeLayer {
   readonly group = new THREE.Group();
   readonly smoke: Smoke;
   readonly water: Water;
+  readonly butterflies: Butterflies;
   #map: MapSnapshot;
   #fog: Fog;
   #kit: LandscapeKit;
@@ -119,6 +121,7 @@ export class LandscapeLayer {
     this.#vents = Array.from({length: this.#chunked.across ** 2}, () => []);
     this.smoke = new Smoke(fog);
     this.water = new Water(map);
+    this.butterflies = new Butterflies(map, fog);
     const sheet = new THREE.PlaneGeometry();
     sheet.setAttribute(
       'color',
@@ -127,7 +130,12 @@ export class LandscapeLayer {
     this.#probe = new THREE.Mesh(sheet, this.water.material);
     this.#probe.receiveShadow = true;
     this.#probe.visible = false;
-    this.group.add(this.#chunked.group, this.smoke.mesh, this.#probe);
+    this.group.add(
+      this.#chunked.group,
+      this.smoke.mesh,
+      this.butterflies.mesh,
+      this.#probe,
+    );
     this.#nodes = map.node.slice();
     this.#heights = map.height.slice();
     this.#doors = doorsOf(map.size, buildings);
@@ -204,6 +212,7 @@ export class LandscapeLayer {
     this.#chunked.show(frustum);
     this.water.frame(nowMs);
     this.#shoal.frame(nowMs);
+    this.butterflies.frame(nowMs);
     this.#fume();
     this.smoke.end();
   }
@@ -215,6 +224,7 @@ export class LandscapeLayer {
     this.#shoal.dispose();
     this.smoke.dispose();
     this.water.dispose();
+    this.butterflies.dispose();
     this.#probe.geometry.dispose();
     for (const material of this.#materials) material.dispose();
   }
