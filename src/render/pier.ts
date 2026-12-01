@@ -35,15 +35,18 @@ const START = HARBOUR.start / METRES_PER_TILE;
 const MOST_ASIDE = 1.2;
 const BY_CORNER = 1.28;
 /** The furthest a jetty runs. */
-const LONGEST = 4;
+const LONGEST = 4.3;
 /** How far it runs on past where the water is first seen: room for the
  * berth, and the arm across its end. */
-const REACH = 1.05;
+const REACH = 1.3;
 const STEP = 0.025;
 /** How near the corner of the square a jetty may brush the land beside it. */
 const BRUSH = 0.3;
 /** The arm across the end of the jetty, from its side. */
-const ARM = 1.05;
+const ARM = 1.6;
+/** A boat in the berth lies this far along the arm from the jetty's side:
+ * clear of the corner, with open water at its bow. */
+const BERTH_ALONG = 0.95;
 /** The planks over the ground where the jetty starts, and at least this far
  * over the water. */
 const CLEAR = 0.04;
@@ -51,7 +54,7 @@ const OVER_WATER = 0.14;
 /** Without an arm, a boat lies this far back from the jetty's end. */
 const MOOR_BACK = 0.5;
 /** A boat lies this far out from the planks beside it. */
-const MOOR_OUT = 0.32;
+const MOOR_OUT = 0.42;
 
 export interface Pier {
   /** The line of the planks, from the yard. */
@@ -193,8 +196,8 @@ function berthed(
     return {line, arm, berth, moor: {x: p.x, y: p.z, heading: line.turn}};
   }
   // In the berth: beside the arm, on its landward side.
-  const p = onJetty(arm, half + ARM / 2, half + MOOR_OUT);
-  const landward = onJetty(arm, half + ARM / 2, -(half + MOOR_OUT));
+  const p = onJetty(arm, BERTH_ALONG, half + MOOR_OUT);
+  const landward = onJetty(arm, BERTH_ALONG, -(half + MOOR_OUT));
   const back = (q: {x: number; z: number}): number =>
     (q.x - line.x) * d.x + (q.z - line.z) * d.z;
   const lie = back(p) < back(landward) ? p : landward;

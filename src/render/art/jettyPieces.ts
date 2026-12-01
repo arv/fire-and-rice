@@ -156,6 +156,6 @@ export function pierPieces(
   };
   lay(pier.line, 0, 0);
   // The arm starts at the side of the planks it leaves.
-  if (pier.arm) lay(pier.arm, PIER_WIDTH, pier.line.length - PIER_WIDTH);
+  if (pier.arm) lay(pier.arm, 0, pier.line.length);
   return pieces;
 }
