@@ -113,6 +113,12 @@ export function createMatch(setup: MatchSetup): AiMatch {
   const watch = (): void => {
     for (const event of world.pendingEvents) {
       if (event.kind !== Event.buildingDestroyed) continue;
+      // What an eliminated seat still had comes down with it, unfought: of
+      // that tick only the seat of power it lost counts.
+      const out = world.players[event.playerId]?.alive === false;
+      if (out && event.building !== B.headquarters) {
+        if (event.building !== B.castle) continue;
+      }
       const record = seats[event.playerId];
       if (record && ++record.lost > 0) {
         reach(event.playerId, 'firstBuildingRazed');
@@ -156,14 +162,7 @@ export function createMatch(setup: MatchSetup): AiMatch {
       }
     }
     for (const player of world.players) {
-      // The hand-off's elimination, which the sim does not decide yet.
-      const stands = [...world.buildings.values()].some(
-        b =>
-          b.owner === player.id &&
-          !b.dead &&
-          (b.type === B.headquarters || b.type === B.castle),
-      );
-      if (!stands) reach(player.id, 'defeated');
+      if (!player.alive) reach(player.id, 'defeated');
     }
     // Nobody reads the outboxes here.
     world.pendingEvents.length = 0;

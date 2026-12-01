@@ -34,6 +34,8 @@ declare module 'solid-js' {
     interface ExplicitAttributes {
       popover: 'hint';
       interestfor: string;
+      command: 'show-modal';
+      commandfor: string;
     }
   }
 }

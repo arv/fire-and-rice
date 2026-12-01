@@ -134,6 +134,10 @@ export interface PlayerSnap {
   stipendOwed: number;
   /** The seat this one is a vassal of, or -1. Public. */
   lord: Owner;
+  /** The tick it was eliminated, or -1. Public. */
+  fallenTick: number;
+  /** It was eliminated by surrendering. Public. */
+  surrendered: boolean;
   /** The computer seats offering this one their submission ([] for a
    * rival: an offer tells how weak its maker is). */
   offers: Owner[];
@@ -149,10 +153,17 @@ export interface BuildingsUpdate {
   removed: EntityId[];
 }
 
+/** Mirrors `world.outcome` (sim/world.ts). The same for every seat. */
 export interface OutcomeSnap {
   state: MatchState;
   /** -1 until somebody has won. */
   winner: Owner;
+  /** The match setting: prestige cannot win. */
+  conquestOnly: boolean;
+  /** The seat whose prestige countdown is running (or won), or -1. */
+  countdownBy: Owner;
+  /** The tick the countdown ends, or -1. */
+  countdownEnd: number;
 }
 
 /** How the worker reaches the relay in a networked match. */

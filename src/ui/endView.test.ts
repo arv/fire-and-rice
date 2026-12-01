@@ -1,0 +1,129 @@
+import {describe, expect, it} from 'vitest';
+import type {OutcomeSnap, PlayerSnap} from '../protocol/messages';
+import * as Match from '../sim/ids/matchStateEnum.ts';
+import {NO_ID} from '../sim/ids/types';
+import {
+  clock,
+  countdownLine,
+  endView,
+  lapseNews,
+  stillPlaying,
+} from './endView';
+
+const seat = (id: number, more: Partial<PlayerSnap> = {}): PlayerSnap =>
+  ({
+    id,
+    alive: true,
+    lord: NO_ID,
+    surrendered: false,
+    fallenTick: NO_ID,
+    prestige: 10 * id,
+    ...more,
+  }) as PlayerSnap;
+
+const playing: OutcomeSnap = {
+  state: Match.playing,
+  winner: NO_ID,
+  conquestOnly: false,
+  countdownBy: NO_ID,
+  countdownEnd: NO_ID,
+};
+const won = (winner: number, countdownBy = NO_ID): OutcomeSnap => ({
+  ...playing,
+  state: Match.over,
+  winner,
+  countdownBy,
+});
+const fallen = {alive: false, fallenTick: 20 * 725};
+
+describe('the end screen', () => {
+  it('is not there while the watching seat plays on', () => {
+    expect(endView(null, [seat(0)], 0, 0)).toBeNull();
+    expect(endView(playing, [seat(0), seat(1, fallen)], 0, 0)).toBeNull();
+  });
+
+  it('tells the winner by conquest, with everybody’s fate', () => {
+    const view = endView(
+      won(0),
+      [seat(0), seat(1, fallen), seat(2, {lord: 0})],
+      0,
+      20 * 1900,
+    )!;
+    expect(view).toMatchObject({
+      stage: 'over',
+      title: 'Victory',
+      reason: 'Every rival is beaten.',
+      length: '31:40',
+    });
+    expect(view.rows.map(r => r.fate)).toEqual([
+      'Winner',
+      'Eliminated at 12:05',
+      'Your vassal',
+    ]);
+    expect(view.rows.map(r => r.prestige)).toEqual([0, 10, 20]);
+  });
+
+  it('tells the loser how the other side won', () => {
+    const players = [seat(0), seat(1)];
+    expect(endView(won(1, 1), players, 0, 0)).toMatchObject({
+      title: 'Defeat',
+      reason:
+        'Player 2 kept the lead to the end of the countdown and takes the shogunate.',
+    });
+    expect(endView(won(0, 0), players, 0, 0)!.reason).toContain(
+      'shogunate is yours',
+    );
+  });
+
+  it('comes up for a seat that is out while the others fight', () => {
+    const players = [seat(0, {...fallen, surrendered: true}), seat(1), seat(2)];
+    const view = endView(playing, players, 0, 0)!;
+    expect(view).toMatchObject({
+      stage: 'fallen',
+      title: 'Defeat',
+      length: null,
+    });
+    expect(view.reason).toContain('You surrendered.');
+    expect(view.rows[0]!.fate).toBe('Surrendered at 12:05');
+    expect(stillPlaying(playing, players, 0)).toBe(false);
+    expect(stillPlaying(playing, players, 1)).toBe(true);
+    expect(stillPlaying(won(1), players, 1)).toBe(false);
+  });
+
+  it('says when nobody won', () => {
+    expect(endView(won(NO_ID), [seat(0, fallen)], 0, 0)!.title).toBe(
+      'No winner',
+    );
+  });
+});
+
+describe('the countdown', () => {
+  const counting = {...playing, countdownBy: 1, countdownEnd: 20 * 600};
+
+  it('says who wins and how long is left', () => {
+    expect(countdownLine(playing, 0, 0)).toBeNull();
+    expect(countdownLine(counting, 0, 20 * 300)).toBe(
+      'Player 2 wins by prestige in 5:00',
+    );
+    expect(countdownLine(counting, 1, 20 * 600 - 1)).toBe(
+      'You win by prestige in 0:01',
+    );
+    expect(countdownLine(won(1, 1), 0, 20 * 600)).toBeNull();
+  });
+
+  it('tells when one is broken', () => {
+    expect(lapseNews(counting, playing, 0)).toBe(
+      'The countdown of Player 2 is broken.',
+    );
+    expect(lapseNews(counting, playing, 1)).toBe(
+      'Your prestige countdown is broken.',
+    );
+    expect(lapseNews(counting, counting, 0)).toBeNull();
+    expect(lapseNews(counting, won(1, 1), 0)).toBeNull();
+  });
+
+  it('writes match time as a clock does', () => {
+    expect(clock(0)).toBe('0:00');
+    expect(clock(20 * 3729)).toBe('1:02:09');
+  });
+});

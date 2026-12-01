@@ -32,6 +32,11 @@ export const [frameReading, setFrameReading] =
 export const [myPlayerId, setMyPlayerId] = createSignal(0);
 export const [players, setPlayers] = createSignal<PlayerSnap[]>([]);
 export const [outcome, setOutcome] = createSignal<OutcomeSnap | null>(null);
+/** The end screen the player has closed: the one for being out, or the one
+ * for the decision. */
+export const [endClosed, setEndClosed] = createSignal<'fallen' | 'over' | null>(
+  null,
+);
 export const [selectedUnits, setSelectedUnits] = createSignal<
   readonly EntityId[]
 >([]);
@@ -131,6 +136,7 @@ export function resetMatchState(): void {
   setMyPlayerId(0);
   setPlayers([]);
   setOutcome(null);
+  setEndClosed(null);
   setSelectedUnits([]);
   setSelectedBuilding(null);
   setPlacing(null);

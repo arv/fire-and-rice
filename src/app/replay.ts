@@ -166,6 +166,9 @@ function sanitizeConfig(raw: unknown): ReplayData['config'] | null {
       ? {adminEnabled: c.adminEnabled}
       : {}),
     ...(mission !== undefined ? {mission} : {}),
+    ...(typeof c.conquestOnly === 'boolean'
+      ? {conquestOnly: c.conquestOnly}
+      : {}),
     ...(difficulty ? {difficulty} : {}),
     ...(typeof myPlayerId === 'number' &&
     Number.isInteger(myPlayerId) &&

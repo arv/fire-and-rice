@@ -234,6 +234,8 @@ export function snapPlayers(world: World): PlayerSnap[] {
       samurai: samuraiOf(world, p.id),
       stipendOwed: stipendOwed(world, p.id),
       lord: p.lord,
+      fallenTick: p.fallenTick,
+      surrendered: p.surrendered,
       offers: [...p.offers],
     };
   });

@@ -884,6 +884,8 @@ export class Controls {
     // Chords with Meta or Alt are the browser's; Ctrl is ours only with a
     // number.
     if (typingInto(e.target) || e.metaKey || e.altKey || e.isComposing) return;
+    // A dialog over the match keeps its keys, Escape and Space among them.
+    if (inDialog(e.target)) return;
     const digit = keyDigit(e);
     if (digit !== null) {
       // A number is a control group, chord or no chord.
@@ -975,4 +977,12 @@ export class Controls {
 
 function same(a: unknown, b: unknown): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function inDialog(target: EventTarget | null): boolean {
+  return (
+    typeof Element !== 'undefined' &&
+    target instanceof Element &&
+    target.closest('dialog') !== null
+  );
 }

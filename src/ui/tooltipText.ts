@@ -46,7 +46,14 @@ import {
   GUILD_CRAFTED_BONUS,
   UNPAID_DAMAGE_PENALTY,
 } from '../sim/defs/policies';
-import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
+import {
+  PRESTIGE_COUNTDOWN_TICKS,
+  PRESTIGE_GOAL,
+  PRESTIGE_PER_CASTLE_MINUTE,
+  PRESTIGE_PER_CEREMONY,
+  PRESTIGE_PER_RANK4_SAMURAI,
+  PRESTIGE_SAMURAI_RANK,
+} from '../sim/defs/prestige';
 import {professionDef} from '../sim/defs/professions';
 import {
   PADDY_LOADS,
@@ -88,7 +95,28 @@ const seconds = (ticks: number): number => Math.round(ticks / TICKS_PER_SECOND);
 const percent = (share: number): number => Math.round(share * 100);
 const named = (id: BuildingTypeId): BuildingDef => buildingDef(id);
 
-export const PRESTIGE_WORDS = `Each tea ceremony earns ${PRESTIGE_PER_CEREMONY}. Winning by prestige is not built yet.`;
+const PRESTIGE_GOAL_WORDS = PRESTIGE_GOAL.toLocaleString('en-US');
+const COUNTDOWN_MINUTES = seconds(PRESTIGE_COUNTDOWN_TICKS) / 60;
+
+/** The prestige figure in the top bar. */
+export function prestigeWords(conquestOnly: boolean): string {
+  const earned = `Earned by each castle you hold (+${PRESTIGE_PER_CASTLE_MINUTE} a minute), each samurai who reaches rank ${PRESTIGE_SAMURAI_RANK} (+${PRESTIGE_PER_RANK4_SAMURAI}) and each tea ceremony (+${PRESTIGE_PER_CEREMONY}).`;
+  return conquestOnly
+    ? `${earned}\nThis match is conquest only: prestige cannot win it.`
+    : `${earned}\nThe first to reach ${PRESTIGE_GOAL_WORDS} starts a ${COUNTDOWN_MINUTES}-minute countdown, and wins if they still lead and hold a castle when it ends.`;
+}
+
+export const COUNTDOWN_WORDS = `To stop it, pass this player’s prestige or leave them without a castle before the time is up.`;
+export const VICTORY_WORDS = `How the match is won. By conquest: be the last with a headquarters or a castle. With prestige too, ${PRESTIGE_GOAL_WORDS} of it also wins.`;
+export const SURRENDER_WORDS = 'Give up the match. You are asked first.';
+export const SURRENDER_CONFIRM_WORDS =
+  'You are out of the match for good: your people and buildings are gone.';
+export const KEEP_PLAYING_WORDS = 'Close this and play on.';
+export const TO_MENU_WORDS = 'Leave for the start menu.';
+export const WATCH_REPLAY_WORDS = 'Watch this match again from the start.';
+export const REPLAY_WAITS = 'A replay is ready once the match is decided';
+export const LOOK_WORDS = 'Close this and look over the whole map.';
+export const RESULT_WORDS = 'Show how the match ended.';
 
 /** A pile of goods as words: 'log ×2, stone ×1'. */
 export function goodsWords(pile: GoodAmounts): string {

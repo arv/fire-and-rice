@@ -65,6 +65,8 @@ export function configFromUrl(search: string): GameConfig {
     players,
     ...(difficulty ? {difficulty} : {}),
     ...(mapSize !== undefined ? {mapSize} : {}),
+    // ?victory=conquest; anything else is conquest and prestige.
+    ...(params.get('victory') === 'conquest' ? {conquestOnly: true} : {}),
     myPlayerId: 0,
     adminEnabled: true, // single player keeps the sandbox switches
   };

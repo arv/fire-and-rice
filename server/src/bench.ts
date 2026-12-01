@@ -373,7 +373,7 @@ console.log(
 );
 
 // The most a seat can be sent: a decided match shows everybody everything.
-first.room.world!.outcome = {state: MatchState.over, winner: 0};
+Object.assign(first.room.world!.outcome, {state: MatchState.over, winner: 0});
 advance([first], TICKS_PER_SECOND * 5, false);
 for (const wire of first.wires) wire.clear();
 advance([first], TICKS_PER_SECOND * 60, true);

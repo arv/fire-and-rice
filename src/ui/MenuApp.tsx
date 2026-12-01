@@ -30,6 +30,7 @@ import {Lobby} from './Lobby';
 import './menu.css';
 import {OpenGames} from './OpenGames';
 import {Info, TipButton} from './Tooltip';
+import {VICTORY_WORDS} from './tooltipText';
 
 interface Row {
   name: string;
@@ -146,6 +147,7 @@ function setRoomInUrl(code: string | null): void {
 function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
   const [seed, setSeed] = createSignal(String(DEFAULT_SEED));
   const [ai, setAi] = createSignal('0');
+  const [victory, setVictory] = createSignal('');
   const [saves, savesActions] = createResource(saveRows);
   const [replays, replaysActions] = createResource(replayRows);
   const open = (url: string): void => goto(url, {force: true});
@@ -155,7 +157,8 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
       <form
         onSubmit={e => {
           e.preventDefault();
-          open(`?seed=${encodeURIComponent(seed())}&ai=${ai()}`);
+          const how = victory() ? `&victory=${victory()}` : '';
+          open(`?seed=${encodeURIComponent(seed())}&ai=${ai()}${how}`);
         }}
       >
         <div class="field">
@@ -180,6 +183,17 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
             <For each={['0', '1', '2', '3']}>
               {n => <option value={n}>{n}</option>}
             </For>
+          </select>
+        </div>
+        <div class="field">
+          <Info tip={VICTORY_WORDS}>Victory</Info>
+          <select
+            aria-label="Victory"
+            value={victory()}
+            onChange={e => setVictory(e.currentTarget.value)}
+          >
+            <option value="">Conquest and prestige</option>
+            <option value="conquest">Conquest only</option>
           </select>
         </div>
         <TipButton type="submit" tip="Start a game with these settings.">

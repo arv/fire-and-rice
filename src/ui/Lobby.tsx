@@ -31,6 +31,7 @@ import {DIFFICULTY_DEFS, parseDifficultyId} from '../sim/defs/difficulty';
 import {MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
 import {Info, TipButton} from './Tooltip';
+import {VICTORY_WORDS} from './tooltipText';
 
 const seatColour = (seat: number): string =>
   `#${(SEAT_COLOURS[seat % SEAT_COLOURS.length] ?? 0).toString(16).padStart(6, '0')}`;
@@ -202,6 +203,25 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
                 </option>
               )}
             </For>
+          </select>
+        </div>
+        <div class="field wide">
+          <Info tip={{text: VICTORY_WORDS, note: hostOnly()}}>Victory</Info>
+          <select
+            aria-label="Victory"
+            disabled={!isHost()}
+            onChange={e =>
+              props.hooks.onConfig({
+                conquestOnly: e.currentTarget.value === 'conquest',
+              })
+            }
+          >
+            <option value="" selected={!view().config.conquestOnly}>
+              Conquest and prestige
+            </option>
+            <option value="conquest" selected={view().config.conquestOnly}>
+              Conquest only
+            </option>
           </select>
         </div>
         <div class="field">

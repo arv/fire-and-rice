@@ -218,6 +218,11 @@
       gap: 8px;
       white-space: nowrap;
     }
+
+    /* A choice too long for half the width. */
+    .field.wide {
+      grid-column: 1 / -1;
+    }
   }
 
   .chat-log {

@@ -16,6 +16,7 @@ import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as EventKind from '../sim/ids/eventKindEnum.ts';
 import {TIER_NAMES} from '../ui/buildLock';
+import {countdownNews, lapseNews} from '../ui/endView';
 import {mountHud} from '../ui/mount';
 import {
   setDebugLines,
@@ -24,6 +25,7 @@ import {
   setNetStatus,
   setNotice,
   setOutcome,
+  outcome,
   players,
   setOwnedTypes,
   setPlayers,
@@ -33,13 +35,14 @@ import {
   setWeather,
   speed,
 } from '../ui/store';
+import {seatLabel} from '../ui/vassalView';
 import {showFatal} from './fatalScreen';
 import {stampName} from './fileStore';
 import type {GameConfig} from './gameConfig';
 import {HiddenSync} from './hiddenSync';
 import {WorldMirror} from './mirror';
 import type {ReplayData} from './replay';
-import {saveReplayFile} from './replayStore';
+import {saveReplayFile, stageReplay} from './replayStore';
 import {goto} from './router';
 import {envelopeSave, packExplored, unpackExplored} from './saveEnvelope';
 import {saveGameNow} from './saveStore';
@@ -167,9 +170,32 @@ export async function runMatch(
       );
     };
     publishOwned();
+    /** Stage this match's log and play it back. */
+    const watchReplay = (): void => {
+      // A replay that starts from a save starts with its fog.
+      const seed = explored ? packExplored(explored) : undefined;
+      void host.requestReplay(seed).then(async data => {
+        if (!data) {
+          setNotice('No replay to watch');
+          return;
+        }
+        await stageReplay(data);
+        goto('?rewatch', {force: true});
+      });
+    };
     const hear = (event: GameEvent): void => {
       if (event.playerId !== EVERYONE && event.playerId !== config.myPlayerId) {
         return;
+      }
+      if (event.kind === EventKind.prestigeCountdown) {
+        setNotice(countdownNews(event.leader, config.myPlayerId));
+      } else if (
+        event.kind === EventKind.playerDefeated &&
+        event.loser !== config.myPlayerId
+      ) {
+        setNotice(
+          `${seatLabel(event.loser, config.myPlayerId)} is out of the match.`,
+        );
       }
       if (event.kind === EventKind.tierUnlocked) {
         setNotice(
@@ -215,6 +241,7 @@ export async function runMatch(
                   );
               },
             }),
+        ...(replay ? {} : {onWatchReplay: watchReplay, replayWaits: !!net}),
         ...(replay
           ? {}
           : {
@@ -274,6 +301,10 @@ export async function runMatch(
       batch(() => {
         setSimTick(msg.tick);
         if (msg.players) setPlayers(msg.players);
+        // Before the events, so that a new countdown's news wins over the
+        // old one's end.
+        const lapsed = lapseNews(outcome(), msg.outcome, config.myPlayerId);
+        if (lapsed) setNotice(lapsed);
         setOutcome(msg.outcome);
         if (msg.weather) setWeather(msg.weather);
         setViolations(msg.invariantViolations);

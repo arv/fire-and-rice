@@ -19,6 +19,8 @@ import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {BuildingPanel} from './BuildingPanel';
 import {PLACEMENT_WORDS, footprintWords, siteWords} from './buildLock';
 import {BuildMenu} from './BuildMenu';
+import {EndScreen, SurrenderDialog} from './EndScreen';
+import {countdownLine, stillPlaying} from './endView';
 import type {HudHooks} from './hooks';
 import {Glyph, type GlyphName} from './icons';
 import {Minimap} from './Minimap';
@@ -31,10 +33,12 @@ import {
   netStatus,
   notice,
   orderMode,
+  outcome,
   placing,
   placingProblem,
   players,
   selectedUnits,
+  simTick,
   unitFaces,
   unitSummary,
   violations,
@@ -47,6 +51,7 @@ import {
   ATTACK_MOVE_WORDS,
   awayWords,
   CHARGE_WORDS,
+  COUNTDOWN_WORDS,
   HOLD_WORDS,
   MOVE_WORDS,
   PATROL_WORDS,
@@ -466,6 +471,9 @@ function netTrouble(): string | null {
 
 function News(props: {hooks: HudHooks}): JSX.Element {
   const offered = createMemo(() => offersTo(players(), myPlayerId()));
+  const countdown = createMemo(() =>
+    countdownLine(outcome(), myPlayerId(), simTick()),
+  );
   return (
     <div class="news" aria-live="polite">
       {/* The cards announce nothing themselves: this one line does. */}
@@ -476,6 +484,17 @@ function News(props: {hooks: HudHooks}): JSX.Element {
           </p>
         )}
       </For>
+      <Show when={countdown()}>
+        {line => (
+          // The news line announces it; this one only keeps the time.
+          <div class="panel countdown" aria-live="off">
+            <Info tip={COUNTDOWN_WORDS}>
+              <Glyph name="prestige" />
+              {line()}
+            </Info>
+          </div>
+        )}
+      </Show>
       <div class="offers" aria-live="off">
         <Offers hooks={props.hooks} />
       </div>
@@ -503,6 +522,9 @@ function News(props: {hooks: HudHooks}): JSX.Element {
 }
 
 export function Hud(props: {hooks: HudHooks}): JSX.Element {
+  const playing = createMemo(() =>
+    stillPlaying(outcome(), players(), myPlayerId()),
+  );
   return (
     // A mouse press must not leave a button focused, or the next Space
     // would press it again instead of pausing. Tab still focuses.
@@ -518,7 +540,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
         />
       </div>
       <div class="bottom">
-        <Show when={props.hooks.onCommand}>
+        <Show when={props.hooks.onCommand && playing()}>
           <BuildMenu />
         </Show>
         <div class="bottom-middle">
@@ -527,6 +549,10 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
           <Groups hooks={props.hooks} />
         </div>
       </div>
+      <Show when={props.hooks.onCommand && playing()}>
+        <SurrenderDialog hooks={props.hooks} />
+      </Show>
+      <EndScreen hooks={props.hooks} />
     </div>
   );
 }

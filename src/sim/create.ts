@@ -39,6 +39,9 @@ export interface WorldConfig {
   players: {kind: Kind; difficulty?: DifficultyId}[];
   /** Computer seats that name no difficulty play at this one. */
   difficulty?: DifficultyId;
+  /** The match setting "conquest only". Default false: conquest and
+   * prestige. */
+  conquestOnly?: boolean;
   /** Admin commands are honoured. Default true; networked games say false. */
   adminEnabled?: boolean;
   /** Playable side in tiles, for generated maps. */
@@ -84,10 +87,18 @@ export function emptyWorld(
       smithy: SMITHY_DEFAULTS.map(t => ({...t})),
       priceCut: {},
       lord: NO_ID,
+      fallenTick: NO_ID,
+      surrendered: false,
       offers: [],
     })),
     starts: starts.map(s => ({x: s.x, y: s.y})),
-    outcome: {state: Match.playing, winner: NO_ID},
+    outcome: {
+      state: Match.playing,
+      winner: NO_ID,
+      conquestOnly: config.conquestOnly ?? false,
+      countdownBy: NO_ID,
+      countdownEnd: NO_ID,
+    },
     admin: {enabled: config.adminEnabled ?? true, instantBuild: false},
     missionId: mission ? config.mission! : NO_ID,
     objectivesDone: mission ? mission.objectives.map(() => false) : [],

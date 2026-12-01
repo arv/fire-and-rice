@@ -20,6 +20,7 @@ import {AiSeats} from '../sim/aiSeats';
 import {createWorldAsync, type WorldConfig} from '../sim/create';
 import {checkInvariants} from '../sim/debug/invariants';
 import {debugOverlay} from '../sim/debug/overlay';
+import * as Match from '../sim/ids/matchStateEnum.ts';
 import {deserializeWorld, serializeWorld} from '../sim/save';
 import {weatherOf} from '../sim/systems/weather';
 import {TICK_MS, tickWorld, type PlayerCommand} from '../sim/tick';
@@ -223,10 +224,16 @@ let pumpTimer: ReturnType<typeof setInterval> | null = null;
  * catch up.
  */
 function startPump(): void {
-  if (pumpTimer !== null || hidden || !world) return;
+  if (pumpTimer !== null || hidden || !world || decided()) return;
   lastPump = performance.now();
   acc = 0;
   pumpTimer = setInterval(pump, TICK_MS / 2);
+}
+
+/** A decided match stands still, so that its replay ends where it was
+ * decided. Playback stops where its log does instead. */
+function decided(): boolean {
+  return !replay && world?.outcome.state === Match.over;
 }
 
 function stopPump(): void {
@@ -256,6 +263,10 @@ function pump(): void {
     const commands = pendingCommands;
     pendingCommands = [];
     for (let i = 0; i < speed; i++) {
+      if (decided()) {
+        stopPump();
+        break outer;
+      }
       // Playback stops where the recording stopped: pause in place rather
       // than run on into ticks the log never saw.
       if (replay && world.tick >= replay.endTick) {
@@ -326,7 +337,11 @@ function pump(): void {
       reportFatal(err);
     }
     // Guards itself — see postStructural.
-    if (world.tick % STRUCT_INTERVAL === 0 || world.pendingDeltas.length > 0) {
+    if (
+      world.tick % STRUCT_INTERVAL === 0 ||
+      world.pendingDeltas.length > 0 ||
+      decided()
+    ) {
       postStructural();
     }
   }

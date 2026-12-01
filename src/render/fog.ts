@@ -24,6 +24,7 @@ export class Fog {
   readonly #vision: SeatVision;
   readonly #viewer: Owner;
   readonly #texture: THREE.DataTexture;
+  #lifted = false;
   /** Rises each time the grids are worked out again. */
   #revision = 0;
   readonly #texels: Uint8Array;
@@ -75,9 +76,18 @@ export class Fog {
     this.#revision++;
   }
 
+  /** Stop drawing fog, for good: the watching seat may see everything. */
+  lift(): boolean {
+    if (this.#lifted) return false;
+    this.#lifted = true;
+    this.uniforms.uFogOn.value = 0;
+    this.#revision++;
+    return true;
+  }
+
   /** Recompute from the newest units and the buildings. */
   update(units: SlotCopy, buildings: Iterable<BuildingSnap>): void {
-    if (units.publishSeq <= 0) return;
+    if (this.#lifted || units.publishSeq <= 0) return;
     this.#vision.recompute(
       sightOf(this.#viewer, units, buildings),
       this.#viewer,
