@@ -29,10 +29,12 @@ const FPS = 24;
  * space of the chest bone: multiplied after that bone's, they sit level with
  * the body at the design's pose. */
 export interface Anchors {
-  /** One on each bucket of the yoke, and so on. */
-  yoke: THREE.Matrix4[];
+  /** One in each tub of the carrying pole. */
+  tubs: THREE.Matrix4[];
+  /** On the ledge of the carrier's back frame. */
+  frame: THREE.Matrix4[];
+  /** On the back of anyone else. */
   back: THREE.Matrix4[];
-  arms: THREE.Matrix4[];
 }
 
 export interface PersonModel {
@@ -79,11 +81,12 @@ export interface UnitKit {
   rein: THREE.BufferGeometry;
 }
 
-/** The design keys the game draws: the carrier, a worker for each trade, and
- * the soldiers. */
+/** The design keys the game draws: the carrier's two looks, a worker for each
+ * trade, and the soldiers. */
 export function personKeys(): string[] {
   return [
     'carrier',
+    'carrierPole',
     ...PROFESSION_DEFS.filter(d => d.id !== Job.none).map(d => d.key),
     'ashigaru',
     'musketeer',
@@ -236,15 +239,13 @@ function anchorsOf(
         ),
       );
   return {
-    // Over the two buckets of the carrier's yoke (designs/units/carrier.ts):
-    // its pivot is their bottoms, 0.865 under the joint, and they stand
-    // 0.68 to each side.
-    // A long good lies front to back across its bucket, clear of the arms.
-    yoke: [at(0.7, -0.5, -0.055), at(-0.7, -0.5, -0.055)].map(place =>
-      place.multiply(new THREE.Matrix4().makeRotationY(Math.PI / 2)),
-    ),
+    // Both from designs/units/carrier.ts. The tubs are measured on the pole's
+    // piece: their middles stand 0.58 to each side, and their rims 0.51 under
+    // the joint.
+    tubs: [at(0.58, -0.56, -0.055), at(-0.58, -0.56, -0.055)],
+    // The top of the frame's ledge.
+    frame: [at(0, -0.295, -0.325)],
     back: [at(0, -0.14, -0.34)],
-    arms: [at(0, -0.24, 0.36)],
   };
 }
 

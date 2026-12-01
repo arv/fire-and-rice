@@ -36,8 +36,8 @@ describe('the designs the game draws', () => {
   it('has one for the carrier, every trade and every soldier', () => {
     const keys = new Set(UNIT_RECIPES.map(r => r.key));
     expect(personKeys().filter(key => !keys.has(key))).toEqual([]);
-    // The carrier, 21 trades and 3 soldiers.
-    expect(personKeys()).toHaveLength(25);
+    // The carrier's two looks, 21 trades and 3 soldiers.
+    expect(personKeys()).toHaveLength(26);
   });
 
   it('has a boat', () => {
@@ -150,6 +150,20 @@ describe('what a unit wears and plays', () => {
     expect(designOf(U.settler, Job.none)).toBe('carrier');
     expect(designOf(U.worker, Job.woodcutter)).toBe('woodcutter');
     expect(designOf(U.samurai, Job.none)).toBe('samurai');
+  });
+
+  it('gives a carrier the pole only for what is small or loose', () => {
+    const wears = (good: UnitSeen['good']) =>
+      designOf(U.settler, Job.none, good);
+    expect(wears(NO_GOOD)).toBe('carrier');
+    for (const good of [Good.fish, Good.charcoal, Good.ironSand, Good.sake]) {
+      expect(wears(good)).toBe('carrierPole');
+    }
+    for (const good of [Good.log, Good.stone, Good.rice, Good.spear]) {
+      expect(wears(good)).toBe('carrier');
+    }
+    // A trade keeps its own look whatever it carries.
+    expect(designOf(U.worker, Job.fisher, Good.fish)).toBe('fisher');
   });
 
   it('walks, hauls, works and fights by what it is doing', () => {

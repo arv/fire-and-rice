@@ -7,7 +7,7 @@ import type {Fog} from '../fog.ts';
 import {ArtAtlas} from './atlas.ts';
 import {BuildingKit} from './buildingKit.ts';
 import {BuildingLayer} from './buildingLayer.ts';
-import {PeopleLayer, type CarryLook} from './peopleLayer.ts';
+import {PeopleLayer} from './peopleLayer.ts';
 import {makeUnitKit} from './unitKit.ts';
 
 export interface GameArt {
@@ -16,13 +16,6 @@ export interface GameArt {
   peopleLayer(fog: Fog): PeopleLayer;
   /** How long loading took, in milliseconds, for the console and tests. */
   loadMs: number;
-}
-
-/** `?carry=back` or `arms` in the address shows the other ways a carrier
- * could bear goods. */
-function carryLook(): CarryLook {
-  const asked = new URLSearchParams(location.search).get('carry');
-  return asked === 'back' || asked === 'arms' ? asked : 'yoke';
 }
 
 export async function loadArt(): Promise<GameArt> {
@@ -39,7 +32,7 @@ export async function loadArt(): Promise<GameArt> {
   );
   return {
     buildingLayer: fog => new BuildingLayer(buildings, atlas, fog),
-    peopleLayer: fog => new PeopleLayer(units, atlas, fog, carryLook()),
+    peopleLayer: fog => new PeopleLayer(units, atlas, fog),
     loadMs,
   };
 }

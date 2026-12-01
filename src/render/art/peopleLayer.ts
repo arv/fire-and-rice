@@ -33,9 +33,18 @@ import type {ArtAtlas} from './atlas.ts';
 import {heldPhase, type ClipName} from './clips.ts';
 import type {HorseModel, PersonModel, UnitKit} from './unitKit.ts';
 
-/** Where a carrier's goods go, which is a choice not yet made. `?carry=` in
- * a dev server's address shows the others. */
-export type CarryLook = 'yoke' | 'back' | 'arms';
+/** What a carrier takes in the tubs of a pole: what is small or loose, and
+ * would fill a basket. Everything else goes on the back frame. */
+const POLE_GOODS: ReadonlySet<number> = new Set([
+  Good.fish,
+  Good.charcoal,
+  Good.ash,
+  Good.ironSand,
+  Good.sulfur,
+  Good.saltpetre,
+  Good.sake,
+  Good.tea,
+]);
 
 /** Tiles walked in one cycle of a walk, on foot and on horseback. */
 const STRIDE = 0.55;
@@ -50,6 +59,11 @@ const FALL = 0.9;
 /** A good is drawn this big on a back. The stand-in goods were modelled for
  * people half as large again as life. */
 const GOODS_SCALE = 0.62;
+/** And this much smaller again in a tub, to sit inside its rim. */
+const IN_TUB = 0.6;
+/** Every other one of a stack is turned this far, in radians, so that two
+ * blocks of stone do not read as one. */
+const STACK_TWIST = 0.28;
 /** The most goods drawn on one person; a pack horse has three places. */
 const MOST_CARRIED = 3;
 const CAPACITY = 2048;
@@ -132,12 +146,18 @@ function clipOf(bake: BoneBake, name: string): BakedClip {
 }
 
 /** Which design a unit wears: a soldier's by its kind, anyone else's by its
- * trade, and the carrier with none. */
-export function designOf(kind: UnitTypeId, profession: ProfessionId): string {
+ * trade. A settler with none is a carrier, who takes up the pole only for
+ * what goes on it. */
+export function designOf(
+  kind: UnitTypeId,
+  profession: ProfessionId,
+  good: GoodId | typeof NO_GOOD = NO_GOOD,
+): string {
   if (kind === U.ashigaru) return 'ashigaru';
   if (kind === U.musketeer) return 'musketeer';
   if (kind === U.samurai) return 'samurai';
-  return profession === Job.none ? 'carrier' : professionDef(profession).key;
+  if (profession !== Job.none) return professionDef(profession).key;
+  return POLE_GOODS.has(good) ? 'carrierPole' : 'carrier';
 }
 
 /** Which clip a person plays. */
@@ -159,7 +179,6 @@ export function clipFor(unit: UnitSeen): ClipName {
 export class PeopleLayer {
   readonly group = new THREE.Group();
   readonly kit: UnitKit;
-  #carry: CarryLook;
   #materials: THREE.Material[] = [];
   #people = new Map<string, WalkerCrowd>();
   #horses: {ridden: WalkerCrowd; bare: WalkerCrowd; laden: WalkerCrowd};
@@ -176,14 +195,8 @@ export class PeopleLayer {
   #turn = new THREE.Quaternion();
   #scale = new THREE.Vector3();
 
-  constructor(
-    kit: UnitKit,
-    atlas: ArtAtlas,
-    fog: Fog,
-    carry: CarryLook = 'yoke',
-  ) {
+  constructor(kit: UnitKit, atlas: ArtAtlas, fog: Fog) {
     this.kit = kit;
-    this.#carry = carry;
     const crowd = (model: PersonModel | HorseModel): WalkerCrowd => {
       const material = new THREE.MeshLambertMaterial({
         vertexColors: true,
@@ -279,7 +292,9 @@ export class PeopleLayer {
       this.#packHorse(unit, m, world, dt, goods);
       return;
     }
-    const key = designOf(unit.kind, unit.profession);
+    // The two carriers' clips are laid out alike in their bakes, so one who
+    // changes between them keeps his place.
+    const key = designOf(unit.kind, unit.profession, unit.good);
     const model = this.kit.people.get(key)!;
     const crowd = this.#people.get(key)!;
     let body = world;
@@ -402,7 +417,8 @@ export class PeopleLayer {
     // Goods are modelled in tiles; the person's matrix is in metres.
     const k = METRES_PER_TILE * GOODS_SCALE * size;
     this.#local
-      .makeScale(k, k, k)
+      .makeRotationY(level % 2 === 0 ? 0 : STACK_TWIST)
+      .scale(this.#scale.setScalar(k))
       .setPosition(0, level * goods.heights[good]! * k, 0);
     goods.add(good, this.#local.premultiply(anchor).premultiply(bone));
   }
@@ -418,7 +434,12 @@ export class PeopleLayer {
     const good = unit.good as GoodId;
     boneMatrixAt(model.bake, model.chest, row, this.#bone);
     this.#bone.premultiply(body);
-    const look: CarryLook = model.key === 'carrier' ? this.#carry : 'back';
+    const look =
+      model.key === 'carrierPole'
+        ? 'tubs'
+        : model.key === 'carrier'
+          ? 'frame'
+          : 'back';
     const places = model.anchors[look];
     const count = Math.max(1, Math.min(MOST_CARRIED, unit.count));
     for (let n = 0; n < count; n++) {
@@ -428,7 +449,7 @@ export class PeopleLayer {
         this.#bone,
         places[n % places.length]!,
         Math.floor(n / places.length),
-        1,
+        look === 'tubs' ? IN_TUB : 1,
         goods,
       );
     }
