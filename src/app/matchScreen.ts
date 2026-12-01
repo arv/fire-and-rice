@@ -132,8 +132,19 @@ export async function runMatch(
       units: init.reader,
       viewer: config.myPlayerId,
       ...(explored ? {explored} : {}),
+      onContextLoss: lost =>
+        setNotice(
+          lost
+            ? 'The graphics card dropped the picture. Waiting for it to come back…'
+            : 'The picture is back.',
+        ),
     });
     teardown.push(() => view.dispose());
+    if (import.meta.env.DEV) {
+      // For tools/gl's context-loss and leak runs: the live view.
+      Object.assign(window, {__serfView: view});
+      teardown.push(() => Reflect.deleteProperty(window, '__serfView'));
+    }
     const audio = createMatchAudio({
       view,
       units: init.reader,

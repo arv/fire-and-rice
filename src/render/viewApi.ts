@@ -40,6 +40,10 @@ export interface MatchViewInit {
   /** The map editor's: the wheel may zoom out until the whole play square is
    * in view. A match leaves this out and keeps the game's zoom limit. */
   wholeMapZoom?: boolean;
+  /** The graphics context was taken away (true) or given back (false).
+   * The view stops drawing while it is gone and rebuilds its own side of
+   * the GPU on return; the shell only tells the player. */
+  onContextLoss?: (lost: boolean) => void;
 }
 
 /** What changed in `world` with the structural frame just applied. */

@@ -62,6 +62,17 @@ export class PathPaint {
     this.texture.needsUpdate = true;
   }
 
+  /**
+   * The graphics chip has lost its copy (a lost and restored context): the
+   * next upload must be the whole picture, not the strip last changed,
+   * which on a fresh texture would leave the rest blank.
+   */
+  reupload(): void {
+    this.#uploaded = false;
+    this.texture.clearUpdateRanges();
+    this.texture.needsUpdate = true;
+  }
+
   #yards = new Map<string, Yard>();
 
   /**
