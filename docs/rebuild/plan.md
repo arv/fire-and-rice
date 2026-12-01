@@ -349,6 +349,19 @@ when their branches are merged.
 Winning (conquest, prestige, an end screen, surrender) stays in wave 4, so a
 match against the computer cannot end yet.
 
+### Wave 4 (started 2026-12-01)
+
+Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
+
+| Task | State |
+|---|---|
+| Tier III economy: harbour, boats, saltpetre (with free markets' discount), powder, matchlocks, musketeers, tea | Running |
+| Policies, and the castle town | Running; asks Erik what an unpaid stipend does |
+| Winning: conquest, prestige and its countdown, surrender, end screen, server-decided matches | Running |
+| Screens: distribution, statistics, clickable notifications, minimap overlays | Running |
+| Map editor finish | Running; sends Erik its scope first |
+| New campaign | After winning and the editor are merged |
+
 ### Later
 
 - **Wave 3:** AI opponent at Normal and submission (merged). Easy and Hard come after wave 5.
