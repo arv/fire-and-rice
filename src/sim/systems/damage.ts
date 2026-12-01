@@ -6,6 +6,7 @@ import {
 } from '../defs/combat.ts';
 import {UNPAID_DAMAGE_PENALTY} from '../defs/policies.ts';
 import {unitDef} from '../defs/units.ts';
+import {STONE_WALLS_HP} from '../defs/upgrades.ts';
 import {footprintCentre, footprintOf} from '../footprint.ts';
 import * as Event from '../ids/eventKindEnum.ts';
 import type {Owner} from '../ids/types.ts';
@@ -19,7 +20,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
-import {isBraced} from './combatRules.ts';
+import {behindStoneWalls, isBraced} from './combatRules.ts';
 import {atRank} from './ranks.ts';
 import {isUnpaid} from './stipendArrears.ts';
 import {defineSlice, getSlice} from './system.ts';
@@ -46,9 +47,16 @@ export function attackFactor(world: World, unit: Unit): number {
   return atRank(1, unit.rank) * pay;
 }
 
-/** Hurt a unit. True if that killed it. A spear wall takes less. */
+/**
+ * Hurt a unit. True if that killed it. A spear wall takes less, and so do
+ * a castle's defenders behind stone walls: their hit points go that much
+ * further. Their own figures stay as they are, so there is nothing to give
+ * back when they leave.
+ */
 export function hurtUnit(world: World, unit: Unit, damage: number): boolean {
-  unit.hp -= isBraced(unit) ? damage / (1 + SPEAR_WALL_ARMOUR) : damage;
+  let taken = isBraced(unit) ? damage / (1 + SPEAR_WALL_ARMOUR) : damage;
+  if (behindStoneWalls(world, unit)) taken /= STONE_WALLS_HP;
+  unit.hp -= taken;
   alert(world, unit.owner, unit.x, unit.y);
   if (unit.hp > 0) return false;
   killUnit(world, unit);

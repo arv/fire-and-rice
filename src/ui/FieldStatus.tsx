@@ -3,7 +3,7 @@ import {Show, createMemo, type JSX} from 'solid-js';
 import type {BuildingSnap} from '../protocol/messages';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
-import {fieldLine, spoilLine} from './fieldView';
+import {ashLine, fieldLine, spoilLine} from './fieldView';
 import {GoodIcon, Glyph} from './icons';
 import {simTick} from './store';
 import {Info} from './Tooltip';
@@ -11,6 +11,7 @@ import {Info} from './Tooltip';
 export function FieldStatus(props: {building: BuildingSnap}): JSX.Element {
   const field = createMemo(() => fieldLine(props.building, simTick()));
   const spoil = createMemo(() => spoilLine(props.building, simTick()));
+  const ash = createMemo(() => ashLine(props.building, simTick()));
   return (
     <>
       <Show when={field()}>
@@ -32,6 +33,26 @@ export function FieldStatus(props: {building: BuildingSnap}): JSX.Element {
             />
             {line()}
           </Info>
+        )}
+      </Show>
+      <Show when={ash()}>
+        {line => (
+          <section>
+            <h3>Fertiliser</h3>
+            <Info
+              class="status"
+              classList={{
+                good: line().have >= line().need,
+                warn: line().short,
+                idle: !line().short && line().have < line().need,
+              }}
+              tip="Ash from a charcoal kiln. Carriers keep a year’s worth here; it is spread when the crop ripens."
+            >
+              <GoodIcon good={GoodId.ash} />
+              Ash {line().have} / {line().need}
+            </Info>
+            <div class="faint">{line().text}</div>
+          </section>
         )}
       </Show>
       <Show when={spoil()}>

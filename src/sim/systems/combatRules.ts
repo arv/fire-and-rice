@@ -1,10 +1,15 @@
 /** The rules of combat that orders and fighting both ask. */
 import {buildingDef} from '../defs/buildings.ts';
+import {SIEGE_RADIUS} from '../defs/combat.ts';
+import {unitDef} from '../defs/units.ts';
 import type {Footprint} from '../footprint.ts';
+import {footprintOf} from '../footprint.ts';
+import * as State from '../ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import type {BuildingTypeId as BuildingType} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
-import type {Unit} from '../world.ts';
+import * as Upgrade from '../ids/upgradeIdEnum.ts';
+import type {Unit, World} from '../world.ts';
 
 /** Only military buildings and the HQ have a place in a fight. */
 export function isAttackable(b: {type: BuildingType}): boolean {
@@ -37,4 +42,21 @@ export function wallDistance(at: {x: number; y: number}, f: Footprint): number {
   const x = Math.max(f.x, Math.min(at.x, f.x + f.side));
   const y = Math.max(f.y, Math.min(at.y, f.y + f.side));
   return distance(at, x, y);
+}
+
+/**
+ * Whether a soldier is defending a castle of his seat's that has stone
+ * walls: close enough to its walls to be fighting a siege of it. It goes by
+ * where he stands, so whoever comes to its defence has it, its garrison
+ * coming out included, and loses it on leaving or when the castle falls.
+ * (A soldier inside cannot be struck at all.)
+ */
+export function behindStoneWalls(world: World, u: Unit): boolean {
+  if (!unitDef(u.kind).soldier) return false;
+  for (const b of world.buildings.values()) {
+    if (b.owner !== u.owner || b.dead || b.state !== State.built) continue;
+    if (!b.upgrades.some(id => id === Upgrade.stoneWalls)) continue;
+    if (wallDistance(u, footprintOf(b)) <= SIEGE_RADIUS) return true;
+  }
+  return false;
 }

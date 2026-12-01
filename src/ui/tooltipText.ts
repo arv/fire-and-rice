@@ -15,6 +15,7 @@ import {
   CHARGE_COOLDOWN_TICKS,
   CHARGE_TICKS,
   MUSKET_AMMO,
+  SIEGE_RADIUS,
   SPEAR_VS_MOUNTED,
   VOLLEY_HIT_CHANCE,
   VOLLEY_HIT_CHANCE_RAIN,
@@ -64,7 +65,14 @@ import {
 } from '../sim/defs/seasons';
 import {TICKS_PER_SECOND} from '../sim/defs/time';
 import {unitDef} from '../sim/defs/units';
-import {IRRIGATION_YIELD, SURVEY_YIELD, upgradeDef} from '../sim/defs/upgrades';
+import {
+  FERTILISING_ASH_PER_YEAR,
+  FERTILISING_YIELD,
+  IRRIGATION_YIELD,
+  STONE_WALLS_HP,
+  SURVEY_YIELD,
+  upgradeDef,
+} from '../sim/defs/upgrades';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
@@ -154,7 +162,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.woodcutter]: () =>
     `Fells trees within ${gatherRadius(B.woodcutter)} tiles for logs.`,
   [B.charcoalKiln]: () =>
-    'Burns 2 logs into 1 charcoal and 1 ash. Nothing uses ash yet.',
+    'Burns 2 logs into 1 charcoal and 1 ash. Ash fertilises rice paddies.',
   [B.quarry]: () =>
     `Digs stone from rock within ${gatherRadius(B.quarry)} tiles. With no rock to work, it digs sulfur from a vent.`,
   [B.ricePaddy]: () =>
@@ -255,12 +263,16 @@ const UPGRADE_WORDS: Readonly<Record<UpgradeId, () => string>> = {
   [Upgrade.irrigationWeir]: () =>
     `Crops planted with it yield ${percent(IRRIGATION_YIELD - 1)}% more, and a typhoon takes ${percent(TYPHOON_LOSS_IRRIGATED)}% instead of ${percent(TYPHOON_LOSS)}%.`,
   [Upgrade.fertilising]: () =>
-    'Has no effect yet: nothing brings the field its ash.',
+    `Crops yield ${percent(FERTILISING_YIELD - 1)}% more for ${FERTILISING_ASH_PER_YEAR} ash a year. Carriers bring the ash ahead, and it is used when the crop ripens in autumn. With less there, that year gets no bonus.`,
   [Upgrade.foldedSteel]: () => 'Has no effect yet.',
-  [Upgrade.stoneWalls]: () => 'Has no effect yet.',
+  [Upgrade.stoneWalls]: () =>
+    `Your soldiers within ${SIEGE_RADIUS} tiles of this castle’s walls have ${percent(STONE_WALLS_HP - 1)}% more health: each blow takes less of it. The garrison has it when it comes out; soldiers inside cannot be struck. It ends if the castle falls.`,
   [Upgrade.volleyDrill]: () =>
     `All your musketeers reload in ${seconds(VOLLEY_RELOAD_DRILLED_TICKS)} s instead of ${seconds(VOLLEY_RELOAD_TICKS)} s. One castle only.`,
 };
+
+/** The panel's line under a castle with stone walls. */
+export const STONE_WALLS_NOTE = `Stone walls: your soldiers within ${SIEGE_RADIUS} tiles have ${percent(STONE_WALLS_HP - 1)}% more health.`;
 
 export function upgradeWords(id: UpgradeId): string {
   return UPGRADE_WORDS[id]();

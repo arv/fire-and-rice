@@ -11,10 +11,16 @@ import {
   TEA_PICK_SEASONS,
 } from '../sim/defs/seasons';
 import {TICKS_PER_SECOND} from '../sim/defs/time';
+import {
+  FERTILISING_ASH_PER_YEAR,
+  FERTILISING_YIELD,
+} from '../sim/defs/upgrades';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Crop from '../sim/ids/cropStageEnum.ts';
+import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
+import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
 
 /** What stands in the field and what comes of it, or null for a building
  * without one. */
@@ -43,6 +49,44 @@ function teaLine(b: BuildingSnap, tick: number): string {
   if (!b.staffed) return `Needs its farmer before ${name.toLowerCase()} ends`;
   const next = season === Season.spring ? 'summer' : 'spring';
   return `${name} pick done; the next is in ${next}`;
+}
+
+export interface AshLine {
+  /** Ash waiting at the field, of the year's worth it uses. */
+  have: number;
+  need: number;
+  /** What that means for a harvest. */
+  text: string;
+  /** The crop in the field will ripen without its ash unless more comes. */
+  short: boolean;
+}
+
+/** A fertilised paddy's ash, or null for any other building. */
+export function ashLine(b: BuildingSnap, tick: number): AshLine | null {
+  if (
+    b.state !== BuildingState.built ||
+    !b.upgrades.includes(Upgrade.fertilising)
+  ) {
+    return null;
+  }
+  const have = b.inputs[GoodId.ash] ?? 0;
+  const need = FERTILISING_ASH_PER_YEAR;
+  const enough = have >= need;
+  const bonus = Math.round((FERTILISING_YIELD - 1) * 100);
+  const season = seasonAt(tick);
+  // Ash is used as the crop ripens, so past summer it is next year's.
+  const thisYear = season === Season.spring || season === Season.summer;
+  let text: string;
+  if (thisYear) {
+    text = enough
+      ? `This autumn’s crop will be ${bonus}% bigger`
+      : `No bonus this year unless ${need} are here by autumn`;
+  } else {
+    text = enough
+      ? 'Ready for next year’s crop'
+      : 'Carriers are to bring it for next year’s crop';
+  }
+  return {have, need, text, short: thisYear && !enough};
 }
 
 export interface SpoilLine {

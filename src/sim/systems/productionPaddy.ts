@@ -5,10 +5,14 @@
  * harvest has no output cap. A typhoon takes part of a standing crop, and
  * winter whatever has not been reaped.
  *
+ * A fertilised paddy has carriers keep a year's ash among its inputs. When
+ * the crop ripens, all of it is spread for a bigger harvest; with less than
+ * that there, none is used and the year goes without.
+ *
  * `crop` and `cropLoads` on the building say what is in the field. The
  * planting or the load in hand is the ordinary `progress` of `cycleTicks`.
  */
-import {addGoods, goodEntries} from '../defs/goods.ts';
+import {addGoods, goodCount, goodEntries} from '../defs/goods.ts';
 import {
   PADDY_LOAD,
   PADDY_LOADS,
@@ -18,7 +22,12 @@ import {
   TYPHOON_LOSS,
   TYPHOON_LOSS_IRRIGATED,
 } from '../defs/seasons.ts';
-import {IRRIGATION_YIELD, SURVEY_YIELD} from '../defs/upgrades.ts';
+import {
+  FERTILISING_ASH_PER_YEAR,
+  FERTILISING_YIELD,
+  IRRIGATION_YIELD,
+  SURVEY_YIELD,
+} from '../defs/upgrades.ts';
 import {footprintCentre, footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
@@ -26,14 +35,14 @@ import * as Crop from '../ids/cropStageEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import * as PolicyId from '../ids/policyIdEnum.ts';
 import * as Season from '../ids/seasonIdEnum.ts';
-import type {CropStage, Owner, SeasonId} from '../ids/types.ts';
+import type {CropStage, GoodId, Owner, SeasonId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../ids/upgradeIdEnum.ts';
 import {farmerBonus, type Post} from '../policies.ts';
 import type {Building, Unit, World} from '../world.ts';
 import {garrisonOf, isMilitary} from './garrisons.ts';
-import {produce} from './logisticsLedger.ts';
+import {consume, produce} from './logisticsLedger.ts';
 import {reapedRice} from './submission.ts';
 
 function paddies(world: World): Building[] {
@@ -55,13 +64,37 @@ export function turnFields(world: World, season: SeasonId): void {
   for (const b of paddies(world)) {
     if (season === Season.winter) sow(b, Crop.fallow, 0);
     else if (season === Season.autumn && b.crop === Crop.growing) {
-      sow(b, Crop.ripe, b.cropLoads);
+      sow(b, Crop.ripe, fertilise(world, b));
     } else sow(b, b.crop, b.cropLoads);
   }
 }
 
 function irrigated(b: Building): boolean {
   return b.upgrades.some(u => u === Upgrade.irrigationWeir);
+}
+
+function fertilised(b: Building): boolean {
+  return b.upgrades.some(u => u === Upgrade.fertilising);
+}
+
+/** What a field asks carriers to keep among its inputs, as goods and how
+ * many to hold. Logistics asks this beside a recipe's inputs. */
+export function paddySupplies(b: Building): [GoodId, number][] {
+  return b.type === B.ricePaddy && fertilised(b)
+    ? [[Good.ash, FERTILISING_ASH_PER_YEAR]]
+    : [];
+}
+
+/** The loads a standing crop ripens to: more on a fertilised field that has
+ * its year's ash, which this uses up. */
+function fertilise(world: World, b: Building): number {
+  if (!fertilised(b)) return b.cropLoads;
+  if (goodCount(b.inputs, Good.ash) < FERTILISING_ASH_PER_YEAR) {
+    return b.cropLoads;
+  }
+  addGoods(b.inputs, Good.ash, -FERTILISING_ASH_PER_YEAR);
+  consume(world, b.owner, Good.ash, FERTILISING_ASH_PER_YEAR);
+  return Math.round(b.cropLoads * FERTILISING_YIELD);
 }
 
 /** The seat's garrisons, as the warrior-farmers' paddy bonus counts them. */
@@ -80,7 +113,7 @@ function posts(world: World, owner: Owner): Post[] {
 
 /** What a field sown now will give: the scribe's survey, an irrigation weir
  * and warrior-farmers garrisoned nearby each add to it, and their bonuses
- * multiply. Fertilising adds nothing until something brings it its ash. */
+ * multiply. Fertilising multiplies it again as the crop ripens. */
 function loadsSown(world: World, b: Building): number {
   const survey = b.surveyed ? SURVEY_YIELD : 1;
   const weir = irrigated(b) ? IRRIGATION_YIELD : 1;
