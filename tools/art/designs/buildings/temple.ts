@@ -5,7 +5,7 @@
  * tell. It is small and far enough south that the game camera sees the whole
  * hall past it, and its curved roof is shingled like the hall's.
  */
-import {block, house, piece, post} from '../../recipes/kit.ts';
+import {block, darkRoom, house, piece, post} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part, Vec3} from '../../recipes/types.ts';
 
 /** The deck the hall stands on, and the height of its walls. */
@@ -38,9 +38,7 @@ function hall(): Part[] {
     block('box', 'wood', [0, 0.25, -2.15], [6.6, DECK - 0.25, 3.1]),
     ...walls,
     // A dark room behind the doors.
-    block(
-      'box',
-      'charred',
+    darkRoom(
       [0, DECK, (FRONT + BACK) / 2 - 0.1],
       [WIDE - 0.4, WALL_HIGH - 0.3, FRONT - BACK - 0.5],
     ),

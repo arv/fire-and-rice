@@ -3,7 +3,7 @@
  * back of a tea garden. Out in the open, where no roof hides it from the game
  * camera, a red parasol stands over a bench spread with red felt.
  */
-import {block, house, piece} from '../../recipes/kit.ts';
+import {block, darkRoom, house, piece} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part, Vec3} from '../../recipes/types.ts';
 
 /** The tea room's front wall, and the top of its wooden floor. */
@@ -59,7 +59,7 @@ const teaHouse: BuildingRecipe = {
       size: [2.6, 1.9, 1],
       gable: 'MI_Wall_Planks_01',
     },
-    block('box', 'charred', [-0.65, FLOOR + 0.02, -1.1], [2, 1.7, 1]),
+    darkRoom([-0.65, FLOOR + 0.02, -1.1], [2, 1.7, 1]),
     // Paper screens across the front, one slid back to leave the way in.
     ...shoji('SM_Bld_Sliding_Door_04', [-1.8, FLOOR, FRONT]),
     ...shoji('SM_Bld_Sliding_Door_04_Door_01', [-0.57, FLOOR, FRONT + 0.07]),

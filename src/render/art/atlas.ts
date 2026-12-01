@@ -45,6 +45,16 @@ export class ArtAtlas {
     return this.#layers.length;
   }
 
+  /** Whether any triangle of a baked geometry reads a layer with holes in it,
+   * and so needs the cut. Most designs read none. */
+  needsCut(geometry: THREE.BufferGeometry): boolean {
+    const art = geometry.getAttribute('aArt') as THREE.BufferAttribute;
+    for (let i = 0; i < art.count; i++) {
+      if (this.#layers[Math.round(art.getX(i))]!.cutout) return true;
+    }
+    return false;
+  }
+
   /**
    * Make the array hold every layer asked for. The textures must have their
    * images by now (ArtLibrary.texturesReady).

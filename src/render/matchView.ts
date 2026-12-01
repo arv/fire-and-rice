@@ -93,7 +93,12 @@ function seesEverything(msg: StructuralUpdate, viewer: Owner): boolean {
 
 export function createMatchView(init: MatchViewInit): WorldView {
   const {canvas, world, units, viewer} = init;
-  const renderer = new THREE.WebGLRenderer({canvas, antialias: true});
+  // On a dense screen, edges go unsmoothed: at 5K the smoothing cost more than
+  // it showed (Erik's choice). On any other the steps are twice as big.
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: window.devicePixelRatio < 2,
+  });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.34;
