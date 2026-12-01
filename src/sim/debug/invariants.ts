@@ -19,7 +19,7 @@ import * as Profession from '../ids/professionIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
-import {recomputeTileBlocked} from '../map.ts';
+import {isCoast, recomputeTileBlocked} from '../map.ts';
 import {
   bookingKey,
   bookings,
@@ -29,6 +29,7 @@ import {
   supplyPile,
   TO_DEST,
 } from '../systems/logisticsJobs.ts';
+import {quaySlice} from '../systems/shippingState.ts';
 import {postOf} from '../systems/staffing.ts';
 import {getSlice} from '../systems/system.ts';
 import {findBuilding, isDead, type World} from '../world.ts';
@@ -55,7 +56,7 @@ export function checkInvariants(world: World): InvariantReport {
         violations.push(`${name}: tile ${x},${y} not claimed`);
       }
     });
-    for (const pile of [b.needs, b.inputs, b.outputs, b.stock]) {
+    for (const pile of [b.needs, b.inputs, b.outputs, b.stock, b.quay]) {
       for (const [good, n] of goodEntries(pile)) {
         if (!(n > 0)) violations.push(`${name}: ${n} of good ${good}`);
       }
@@ -86,6 +87,10 @@ export function checkInvariants(world: World): InvariantReport {
     const y = Math.floor(u.y);
     if (!(x >= 0 && y >= 0 && x < map.size && y < map.size)) {
       violations.push(`${name}: off the map at ${u.x},${u.y}`);
+    } else if (u.kind === UnitTypeId.boat) {
+      if (!isCoast(map, tileIdx(x, y, map.size))) {
+        violations.push(`${name}: a boat off the sea at ${x},${y}`);
+      }
     } else if (map.blocked[tileIdx(x, y, map.size)]) {
       violations.push(`${name}: standing in a blocked tile ${x},${y}`);
     }
@@ -128,10 +133,19 @@ function checkHauling(world: World, violations: string[]): void {
     }
   }
 
+  // A quay holds what its lines say is waiting there, and no more.
+  const quays = getSlice(world, quaySlice);
   for (const b of world.buildings.values()) {
     if (b.dead) continue;
     const name = `building ${b.id} ${buildingDef(b.type).key}`;
     for (const good of GOOD_IDS) {
+      const lined = (quays.get(b.id) ?? []).reduce(
+        (n, line) => (line.good === good ? n + line.count : n),
+        0,
+      );
+      if (lined !== goodCount(b.quay, good)) {
+        violations.push(`${name}: quay of good ${good} out of step`);
+      }
       const out = booked.out.get(bookingKey(b.id, good)) ?? 0;
       if (out > goodCount(supplyPile(b), good)) {
         violations.push(`${name}: ${out} of good ${good} booked, not there`);

@@ -9,7 +9,7 @@
  */
 import {buildingDef} from '../defs/buildings.ts';
 import {PRODUCTIVITY_WINDOW_TICKS} from '../defs/economy.ts';
-import {addGoods, goodCount, NO_GOOD, totalGoods} from '../defs/goods.ts';
+import {addGoods, goodCount, NO_GOOD} from '../defs/goods.ts';
 import {
   HARBOUR_COIN_ON_HAND,
   IMPORT_TICKS,
@@ -33,6 +33,7 @@ import {doorIdx} from './logisticsPlaces.ts';
 import {isWalking, tileOf} from './movement.ts';
 import {advances, auraSources, pacedTicks} from './pace.ts';
 import type {Need} from './peopleNeeds.ts';
+import {aboard} from './shippingState.ts';
 import {workerOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
 
@@ -68,10 +69,9 @@ export function saltpetreShort(world: World, owner: Owner): number {
     ) {
       wanted += SALTPETRE_PER_POWDER_MILL;
     }
-    have +=
-      goodCount(b.stock, Good.saltpetre) +
-      goodCount(b.inputs, Good.saltpetre) +
-      goodCount(b.outputs, Good.saltpetre);
+    for (const pile of [b.stock, b.inputs, b.outputs, b.quay]) {
+      have += goodCount(pile, Good.saltpetre);
+    }
     if (isHarbour(b) && b.cycleTicks > 0) have++;
   }
   for (const u of world.units.values()) {
@@ -79,6 +79,7 @@ export function saltpetreShort(world: World, owner: Owner): number {
       have += u.carryCount;
     }
   }
+  have += aboard(world, owner, Good.saltpetre);
   return Math.max(0, wanted - have);
 }
 
@@ -138,7 +139,8 @@ function trade(
   if (b.cycleTicks === 0) {
     master.action = Action.idle;
     if (saltpetreShort(world, b.owner) === 0) return standing(Status.ok);
-    if (totalGoods(b.outputs) >= buildingDef(b.type).outputCap) {
+    // Goods landed from a boat share the door, and do not stop the buying.
+    if (goodCount(b.outputs, Good.saltpetre) >= buildingDef(b.type).outputCap) {
       return standing(Status.outputFull);
     }
     if (!pay(world, b)) return standing(Status.noInput, Good.coin);

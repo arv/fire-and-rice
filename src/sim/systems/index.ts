@@ -21,6 +21,7 @@ import {ordersSystem} from './orders.ts';
 import {populationSystem} from './population.ts';
 import {productionSystem} from './production.ts';
 import {seasonSystem} from './season.ts';
+import {shippingSystem} from './shipping.ts';
 import {spoilageSystem} from './spoilage.ts';
 import {staffingSystem} from './staffing.ts';
 import type {System} from './system.ts';
@@ -38,6 +39,7 @@ export const SYSTEMS: readonly System[] = [
   staffingSystem(),
   productionSystem(),
   fieldworkSystem(),
+  shippingSystem(),
   logisticsSystem(),
   constructionSystem(),
   spoilageSystem(),

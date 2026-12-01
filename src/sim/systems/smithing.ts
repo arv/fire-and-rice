@@ -14,6 +14,7 @@ import type * as K from '../ids/commandKindEnum.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
 import {isDead, type Building, type World} from '../world.ts';
 import {isStore} from './logisticsJobs.ts';
+import {aboard} from './shippingState.ts';
 import {wantedTools} from './staffing.ts';
 import {gearOf} from './trainees.ts';
 
@@ -107,7 +108,11 @@ function onTheWay(
       n += u.carryCount;
     }
   }
-  return n;
+  // Waiting on a quay, or at sea.
+  for (const b of world.buildings.values()) {
+    if (b.owner === owner && !b.dead) n += goodCount(b.quay, good);
+  }
+  return n + aboard(world, owner, good);
 }
 
 /** The recipe a smithy should start now, or -1 to rest. */

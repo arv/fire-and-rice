@@ -9,6 +9,7 @@ import {TICKS_PER_SECOND} from '../defs/time.ts';
 import {unitDef, WALK_SPEED} from '../defs/units.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
+import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {findPath, nearestWalkable, tileSpeed} from '../path.ts';
 import {routeTo} from '../routing.ts';
 import {isDead, type Unit, type World} from '../world.ts';
@@ -140,7 +141,8 @@ function step(world: World, unit: Unit): void {
 
 function tickMovement(world: World): void {
   for (const unit of world.units.values()) {
-    if (isDead(unit)) continue;
+    // Boats sail (shipping.ts); the ground's rules are not theirs.
+    if (isDead(unit) || unit.kind === UnitTypeId.boat) continue;
     if (isWalking(unit)) {
       unit.action = Action.walk;
       step(world, unit);

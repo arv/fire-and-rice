@@ -9,11 +9,13 @@ import {buildingDef} from '../defs/buildings.ts';
 import {GOOD_IDS, NO_GOOD, goodCount} from '../defs/goods.ts';
 import {unitDef} from '../defs/units.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
+import {NO_ID} from '../ids/types.ts';
 import type {EntityId, GoodId, Owner} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {dict, int, oneOf, record, type Infer} from '../schema.ts';
 import {isDead, type Building, type Unit, type World} from '../world.ts';
+import {consignments} from './shippingState.ts';
 import {defineSlice, getSlice} from './system.ts';
 import {gearOf, isTrainee, traineesSlice} from './trainees.ts';
 
@@ -42,6 +44,10 @@ const JOB = record({
   from: int(),
   to: int(),
   phase: oneOf([TO_SOURCE, TO_DEST]),
+  /** For a haul to a quay (`to` is that harbour): the harbour a boat is to
+   * take the goods to, and the building wanting them. -1 otherwise. */
+  shipTo: int(),
+  dest: int(),
 });
 export type Job = Infer<typeof JOB>;
 
@@ -88,7 +94,9 @@ export function addBooking(bookings: Bookings, job: Job): void {
     bump(bookings.out, bookingKey(job.from, job.good), job.count);
   }
   if (job.kind === HAUL) {
-    bump(bookings.into, bookingKey(job.to, job.good), job.count);
+    // Goods going by sea are coming to whoever wants them, not to the quay.
+    const to = job.shipTo === NO_ID ? job.to : job.dest;
+    bump(bookings.into, bookingKey(to, job.good), job.count);
   }
 }
 
@@ -100,6 +108,10 @@ export function bookings(world: World): Bookings {
     crewing: new Set(),
   };
   for (const job of getSlice(world, jobsSlice).values()) addBooking(out, job);
+  // What waits for a boat or is aboard one is still coming.
+  for (const {good, count, dest} of consignments(world)) {
+    if (dest !== NO_ID) bump(out.into, bookingKey(dest, good), count);
+  }
   // Equipment promised to settlers on their way to be armed (soldiers.ts)
   // is spoken for on a store's shelves.
   for (const t of getSlice(world, traineesSlice).values()) {
