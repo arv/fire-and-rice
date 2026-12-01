@@ -390,6 +390,10 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Statistics at the end of a match (Erik) | Merged: Statistics button and a summary on the end screen, now with soldiers killed and lost and peak population (new history fields: older saves are refused); the server sends statistics to a seat returning to a decided match |
 | A shrine's reach and the buildings it helps (Erik) | Merged: selecting, hovering or placing draws the reach (the sim's square rule) and lights the buildings it helps; also temple, scribe, castle town, stone walls and land workers. Paddies, tea and castle towns were wrongly counted as shrine-helped in the panel; fixed |
 | Pause badge stays after resuming (Erik) | Merged: buildings with no worker (headquarters, watchtower, fort, granary, castle) kept the paused status; the forester did not reproduce. The ⏸ on the Pause button stays (Erik) |
+| Progress bars slide back down at a new cycle (Erik) | Fixed here (`9751a13c`): only filling is smoothed |
+| Closer camera (Erik: "too much zoomed out") | Merged: starts at distance 20 (was 34), farthest 36 (was 55); Erik: "Looks right" |
+| Faster pace (Erik: "plays a little bit too slow") | Merged: maps 80/80/92/100 (were 112/112/128/144) with iron sand and sulfur near home; every production, gathering and growing time halved; a year of 8 minutes (2-minute seasons); stipends twice as often, a settler every 15 s; computer fort at 6 min, castle 12, first attack 6. Save 102, replay 103. Computer tier II 7:10, castle 16½–19 min |
+| Look toward Battle Realms and Synty's promo shots (Erik) | Running on `arv/sengoku-battle-realms-look-e3356c`: lighting and ground, headquarters base, mines on slopes, a Synty tree mix; asks Erik at each step |
 
 ### Later
 
