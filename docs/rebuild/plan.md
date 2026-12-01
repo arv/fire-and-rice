@@ -310,7 +310,7 @@ Open: what a besieged castle recruits and receives; what happens when a
 stipend goes unpaid. Stone walls and fertilising can be paid for but do
 nothing, and there is no victory screen. The demolish refund goes straight to
 the HQ, rounded down per material; neither was Erik's choice. Mounted soldiers
-can still visibly overlap in crowds. The computer player does not act yet.
+can still visibly overlap in crowds.
 
 **Art in the game** (merged 2026-12-01): the designs for the 26 buildings and
 the units, merged ahead of wave 5; how they are drawn and what that costs is in
@@ -335,11 +335,12 @@ when their branches are merged.
 
 | Task | State |
 |---|---|
-| Normal computer opponent (`src/sim/ai/`) | Running |
+| Normal computer opponent (`src/sim/ai/`) | Merged 2026-12-01: builds to a castle, recruits spearmen, defends, raids watchtowers, attacks at 1.5×. Tier II about 11:50, castle about 34 min. Not yet played against by a human |
 | Submission and vassals (`sim/systems/victory.ts`, the offer) | Merged 2026-12-01. Not Erik's choices: army = soldiers weighted 1/2/3 by type (+15% a rank), rice = a year's paddy harvest; refusing restarts the count; tribute goes straight to the HQ; lord and vassal never harm each other. Erik's: "Let it defend" (a vassal fights foes' soldiers within 10 tiles of its buildings, and nothing else) |
-| Easy and Hard | After Normal |
+| Easy and Hard | Not started: they play as Normal (Easy waits until minute 30); `aiProfile` in `src/sim/defs/ai.ts` is the seam |
 | Rice from granaries to the HQ ("Yes, fix it") | Merged 2026-12-01: the HQ keeps 3 rice on hand, as a castle does |
 | Keyboard shortcuts for buildings | Merged 2026-12-01: B, a category's letter, then the building's (the old one-letter scheme ran out of letters); cards show size as 1×1/2×2/3×3 |
+| A dead worker's tool goes back to the store (Erik: "return tools to the store") | Running |
 | Paths as good as the old game's | Merged 2026-12-01: painted into the ground as main did, narrower, with half-size paving stones (Erik: "Yes, looks right") |
 | Full-screen shortcut (Alt+Enter) | Merged 2026-12-01: Alt+Enter or Option+Return, and a start-screen button; Esc leaves it once nothing is left to cancel |
 | Edge scrolling | Merged 2026-12-01: in full screen only, as in the old game (`?edge=window` on a dev server); no pointer lock |
