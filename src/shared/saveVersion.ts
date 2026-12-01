@@ -5,10 +5,14 @@
  * refuses a mismatched shape; bump this number when saves ship, and from
  * then on whenever the format changes.
  *
+ * 101: the campaign took a mission in before its last. A world names its
+ * mission by its place in the list, and the shape is the same, so nothing
+ * else would refuse a save whose number now means another mission.
+ *
  * A module of its own so the menu can mark a file it cannot open without
  * pulling the serializer into the main thread's bundle.
  */
-export const WORLD_SAVE_VERSION = 100;
+export const WORLD_SAVE_VERSION = 101;
 
 /** Can this build open a file written in that format? */
 export function canReadSave(version: number): boolean {

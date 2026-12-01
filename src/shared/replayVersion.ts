@@ -12,7 +12,10 @@
  * and failed until someone decided whether to bump. It is off because every
  * parallel task would have had to edit its one pinned hash.
  *
+ * 101: a campaign mission refuses the buildings and policies it does not
+ * allow, and a new mission moved the last one's number.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 100;
+export const REPLAY_VERSION = 101;

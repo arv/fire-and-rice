@@ -135,7 +135,17 @@ const RECIPES: readonly Recipe[] = [
       ...ironOutcrop(-14, -2),
     ],
   },
-  // Mission 5: the generator's ground, with tea hills by each home.
+  // Mission 5: broad wet meadows on both sides of home, so that the paddies a
+  // fort's garrison can raise lie close about it.
+  {
+    file: 'province',
+    name: 'The House Laws',
+    size: 80,
+    players: 1,
+    seed: 11,
+    strokes: [paint(ground(Terrain.wetFlat), 4, [-8, 3], [-3, 10])],
+  },
+  // Mission 6: the generator's ground, with tea hills by each home.
   {
     file: 'road',
     name: 'The Road to Kyoto',

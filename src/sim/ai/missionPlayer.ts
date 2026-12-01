@@ -20,7 +20,7 @@ import * as Good from '../ids/goodIdEnum.ts';
 import * as Match from '../ids/matchStateEnum.ts';
 import * as Policy from '../ids/policyIdEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
-import type {BuildingTypeId, TierId} from '../ids/types.ts';
+import type {BuildingTypeId, GoodId, TierId} from '../ids/types.ts';
 import {tickWorld, type PlayerCommand} from '../tick.ts';
 import type {Building, World} from '../world.ts';
 import {computerBrain} from './brain.ts';
@@ -83,9 +83,8 @@ function nearestSpot(
   return undefined;
 }
 
-/** The road to Kyoto's own work: policies at once, then a market, and from
- * tier III a tea garden and a tea house. */
-function courtly(world: World): SimCommand[] {
+/** Both policies, as soon as they are open. */
+function governed(world: World): SimCommand[] {
   const seat = world.players[MISSION_SEAT]!;
   if (seat.tier < Tier.domain) return [];
   const out: SimCommand[] = [];
@@ -95,29 +94,50 @@ function courtly(world: World): SimCommand[] {
   if (!seat.warriorPolicy) {
     out.push({kind: K.choosePolicy, policy: Policy.warriorFarmers});
   }
-  const wanted: BuildingTypeId[] = [B.market];
-  if (seat.tier >= Tier.province) {
-    wanted.push(B.teaPlantation, B.teaHouse);
-  }
-  // One new site at a time.
-  const next = wanted.find(type => mine(world, type).length === 0);
-  if (next !== undefined) {
-    const spot = nearestSpot(world, next);
-    if (spot) {
-      out.push({kind: K.build, building: next, ...spot, facing: 0});
-    }
-  }
-  for (const market of mine(world, B.market)) {
-    if (market.state === State.built && market.sales.length === 0) {
-      out.push({
-        kind: K.setMarketSales,
-        buildingId: market.id,
-        // What a domain has more of than it uses.
-        goods: [Good.straw, Good.charcoal],
-      });
-    }
-  }
   return out;
+}
+
+/** One new site at a time, of those wanted and not yet there. */
+function raiseNext(
+  world: World,
+  wanted: readonly BuildingTypeId[],
+): SimCommand[] {
+  const next = wanted.find(type => mine(world, type).length === 0);
+  if (next === undefined) return [];
+  const spot = nearestSpot(world, next);
+  return spot ? [{kind: K.build, building: next, ...spot, facing: 0}] : [];
+}
+
+/** Tell each new market what to sell. */
+function trade(world: World, goods: readonly GoodId[]): SimCommand[] {
+  return mine(world, B.market)
+    .filter(m => m.state === State.built && m.sales.length === 0)
+    .map(m => ({kind: K.setMarketSales, buildingId: m.id, goods: [...goods]}));
+}
+
+/** The house laws' own work: the policies, then a market. */
+function lawful(world: World): SimCommand[] {
+  if (world.players[MISSION_SEAT]!.tier < Tier.domain) return [];
+  return [
+    ...governed(world),
+    ...raiseNext(world, [B.market]),
+    ...trade(world, [Good.log, Good.stone]),
+  ];
+}
+
+/** The road to Kyoto's own work: policies at once, then a market, and from
+ * tier III a tea garden and a tea house. */
+function courtly(world: World): SimCommand[] {
+  const {tier} = world.players[MISSION_SEAT]!;
+  if (tier < Tier.domain) return [];
+  const wanted: BuildingTypeId[] = [B.market];
+  if (tier >= Tier.province) wanted.push(B.teaPlantation, B.teaHouse);
+  return [
+    ...governed(world),
+    ...raiseNext(world, wanted),
+    // What a domain has more of than it uses.
+    ...trade(world, [Good.straw, Good.charcoal]),
+  ];
 }
 
 /** By mission key. */
@@ -166,6 +186,18 @@ const PLAYERS: Readonly<Record<string, () => Player>> = {
   // The computer player as it comes, against a rival set to Easy.
   harvest: () => ({
     profile: {...aiProfile(0), earliestAttackTick: minutes(20)},
+  }),
+  province: () => ({
+    profile: homebody(
+      [
+        step(B.woodcutter, 3),
+        step(B.ricePaddy, 4),
+        step(B.fishery, 2),
+        step(B.quarry, 1),
+      ],
+      {armyMax: 10, maxForts: 1, castleFromTick: Number.MAX_SAFE_INTEGER},
+    ),
+    also: lawful,
   }),
   road: () => ({
     profile: {...aiProfile(0), castleFromTick: minutes(8)},

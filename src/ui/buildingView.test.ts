@@ -123,7 +123,7 @@ describe('building panel lines', () => {
     const ids = (mission: number) =>
       upgradeOffers(fort, {...seat, mission}).map(o => o.def.id);
     expect(ids(2)).toEqual([]);
-    expect(ids(4)).toEqual([U.castle]);
+    expect(ids(5)).toEqual([U.castle]);
   });
 
   it('offers upgrades with what locks them', () => {

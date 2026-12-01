@@ -19,7 +19,7 @@ import type {
 import * as U from '../ids/unitTypeIdEnum.ts';
 import type {MapFile} from '../mapFile.ts';
 import type {GoodAmounts} from './goods.ts';
-import {YEAR_TICKS} from './seasons.ts';
+import {SEASON_TICKS, YEAR_TICKS} from './seasons.ts';
 
 /** The seat the player has in every mission. */
 export const MISSION_SEAT = 0;
@@ -142,11 +142,16 @@ const IRON_ALLOWS: readonly BuildingTypeId[] = [
 ];
 /** It teaches fighting, with what the player has already learnt to build. */
 const HARVEST_ALLOWS: readonly BuildingTypeId[] = IRON_ALLOWS;
-/** The last mission has the whole game. */
-const ROAD_ALLOWS: readonly BuildingTypeId[] = [
+/** A market to feel the trade policy by, and a shrine, which is what free
+ * markets cost. */
+const PROVINCE_ALLOWS: readonly BuildingTypeId[] = [
   ...HARVEST_ALLOWS,
   B.market,
   B.shrine,
+];
+/** The last mission has the whole game. */
+const ROAD_ALLOWS: readonly BuildingTypeId[] = [
+  ...PROVINCE_ALLOWS,
   B.sakeBrewery,
   B.stable,
   B.scribeHouse,
@@ -389,15 +394,93 @@ const HARVEST: MissionDef = {
   ],
 };
 
+const PROVINCE: MissionDef = {
+  key: 'province',
+  name: 'The House Laws',
+  tagline: 'Settle how your town trades and who bears arms.',
+  briefing:
+    'Your valley is more than a village now, and a lord must say how it is governed. The great houses write their laws down: your lord will have two, one for trade and one for the army. Read both before you choose, from the Policies button on the top bar. Each is made once and never undone.\n' +
+    'For trade, guilds stop your sales from lowering prices and pay more for sake, swords and tea. Free markets pay more for everything, but each sale still lowers the price, and shrines and temples help you less.\n' +
+    'For the army, warrior-farmers take no rice for ashigaru and musketeers, and garrisons raise the crops nearby, but half of each building’s ashigaru go home for the harvest and samurai are few. A warrior class costs rice, stays all year, may raise any number of samurai and can build castle towns once it has a castle.\n' +
+    'Then live by your laws: sell at a market, keep an army, and bring the town into winter with rice still in store.',
+  seed: 6,
+  players: [{kind: PlayerKind.human}],
+  allows: PROVINCE_ALLOWS,
+  policies: true,
+  setup: {
+    settlers: 28,
+    stock: {
+      [G.log]: 40,
+      [G.stone]: 30,
+      [G.rice]: 30,
+      [G.fish]: 15,
+      [G.axe]: 3,
+      [G.pick]: 2,
+      [G.sickle]: 3,
+      [G.net]: 1,
+      [G.shovel]: 3,
+      [G.hammer]: 4,
+      [G.spear]: 6,
+    },
+    buildings: [
+      {type: B.fort, dx: 0, dy: -3},
+      {type: B.woodcutter, dx: 5, dy: -3},
+      {type: B.woodcutter, dx: 7, dy: -5},
+      {type: B.woodcutter, dx: 5, dy: 12},
+      {type: B.quarry, dx: 11, dy: 1},
+      // Close enough to the fort for a garrison to raise their crops.
+      {type: B.ricePaddy, dx: -4, dy: 3, facing: 2},
+      {type: B.ricePaddy, dx: -3, dy: 6, facing: 2},
+      {type: B.ricePaddy, dx: -7, dy: 1, facing: 3},
+      {type: B.fishery, dx: -8, dy: 8},
+    ],
+  },
+  loadMap: () => mapOf(import('./maps/province.ts')),
+  objectives: [
+    {
+      label: 'Choose both policies',
+      advice:
+        'The Policies button on the top bar shows what each choice does. Neither can be undone.',
+      goal: {kind: 'policies'},
+    },
+    {
+      label: 'Raise a market',
+      advice:
+        'Under Trade and logistics. On its panel, tick the goods to sell: logs and stone will do to start.',
+      goal: {kind: 'buildings', building: B.market, count: 1},
+    },
+    {
+      label: 'Earn 15 coin',
+      advice:
+        'A market sells one good every half minute. Without guilds each sale lowers that good’s price, so sell several kinds.',
+      goal: {kind: 'made', good: G.coin, count: 15},
+    },
+    {
+      label: 'Have 10 ashigaru',
+      advice:
+        'Order them at the headquarters. A warrior class pays them in rice; warrior-farmers inside the fort raise the crops nearby.',
+      goal: {kind: 'soldiers', count: 10, unit: U.ashigaru},
+    },
+    {
+      label: 'Reach winter with 20 rice in store',
+      advice:
+        'By then the harvest has shown what your army costs you, or brings.',
+      goal: {
+        kind: 'stored',
+        good: G.rice,
+        count: 20,
+        notBefore: 3 * SEASON_TICKS,
+      },
+    },
+  ],
+};
+
 const ROAD: MissionDef = {
   key: 'road',
   name: 'The Road to Kyoto',
   tagline: 'Build a castle and a name worth hearing in the capital.',
   briefing:
     'The shogun commands nothing beyond his own gates. Whoever speaks for the realm next will be heard for the strength of a castle and the polish of a tea room, as much as for the number of spears.\n' +
-    'Your fort lets you settle two policies, one for trade and one for the army, from the Policies button on the top bar. Each is chosen once and never undone, so there is no need to hurry.\n' +
-    'For trade, guilds stop your sales from lowering prices and pay more for sake, swords and tea. Free markets pay more for everything, but each sale still lowers the price, and shrines and temples help you less.\n' +
-    'For the army, warrior-farmers take no rice for ashigaru and musketeers, and garrisons raise the crops nearby, but half of each building’s ashigaru go home for the harvest and samurai are few. A warrior class costs rice, stays all year, may raise any number of samurai and can build castle towns.\n' +
     'Your domain stands and your rival’s is still to be built. Raise a castle to open the third tier, settle how your province is to be run, and earn prestige: a castle earns it by the minute, a tea ceremony all at once. Your rival will not be idle.',
   seed: 5,
   players: [
@@ -474,6 +557,7 @@ export const MISSION_DEFS: readonly MissionDef[] = [
   LEAN,
   IRON,
   HARVEST,
+  PROVINCE,
   ROAD,
 ];
 
