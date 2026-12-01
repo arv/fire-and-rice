@@ -10,15 +10,22 @@
  * state would give. A field is a pure function of the walking costs, so
  * dropping or keeping one changes speed, never behaviour.
  *
- * Roads count in the cost, trails do not: a trail speeds a walker up
- * (path.ts) but moves nobody's route, so trails wear in along the routes
- * already walked, and the grass changing under foot throws no field away.
+ * Trails and roads both count, and a trail counts for more than it speeds a
+ * walker up (TRAIL_ROUTE_PULL), so that routes between neighbouring places
+ * join one track instead of wearing their own beside it.
+ *
+ * A trail worn in or grown over moves some walker's cost in nearly every
+ * field, and bringing a big town's fields up to date at once would cost most
+ * of a tick or more. So a change only replaces the walking costs. Each field
+ * remembers the costs it was made for, and is brought up to date when it is
+ * next read, which spreads the work over the ticks that read them.
  */
 import {tileCount} from '../shared/grid.ts';
 import {
   PATH_SPEED,
   STEP_COST_DIAGONAL,
   STEP_COST_ORTHOGONAL,
+  TRAIL_ROUTE_PULL,
 } from './defs/roads.ts';
 import {TICKS_PER_SECOND} from './defs/time.ts';
 import {WALK_SPEED} from './defs/units.ts';
@@ -37,13 +44,30 @@ export type Field = Uint16Array;
 const DX = [-1, 0, 1, -1, 1, -1, 0, 1];
 const DY = [-1, -1, -1, 0, 0, 1, 1, 1];
 
-interface Routing {
-  /** The map revision `ortho` was built at. */
-  revision: number;
-  /** Cost of stepping onto each tile, straight and diagonally; 0 = blocked. */
+/** Cost of stepping onto each tile, straight and diagonally; 0 = blocked.
+ * Never written to once made: a change makes new ones. */
+interface Costs {
   ortho: Uint8Array;
   diag: Uint8Array;
-  fields: Map<number, Field>;
+}
+
+/** A field and the costs it is right for. */
+interface Held {
+  field: Field;
+  costs: Costs;
+  /** Routing.version at those costs. */
+  version: number;
+}
+
+interface Routing {
+  /** The map revision `costs` was worked out at. */
+  revision: number;
+  costs: Costs;
+  /** How many times a cost has changed. */
+  version: number;
+  /** What differs between older costs and the ones now, as worked out. */
+  changes: Map<Costs, Changes>;
+  fields: Map<number, Held>;
   /** Fields built since this cache was: for measuring, not for behaviour. */
   built: number;
   /** Which connected region each walkable tile is in (0 = blocked), filled
@@ -51,7 +75,7 @@ interface Routing {
   regions: Int32Array | null;
 }
 
-export function costsOf(map: GameMap): {ortho: Uint8Array; diag: Uint8Array} {
+export function costsOf(map: GameMap): Costs {
   const tiles = tileCount(map.size);
   const ortho = new Uint8Array(tiles);
   const diag = new Uint8Array(tiles);
@@ -59,7 +83,7 @@ export function costsOf(map: GameMap): {ortho: Uint8Array; diag: Uint8Array} {
     if (map.blocked[i]) continue;
     let speed = tileSpeed(map, i);
     if (map.pathLevel[i] === PathLevel.trail) {
-      speed /= PATH_SPEED[PathLevel.trail]!;
+      speed *= TRAIL_ROUTE_PULL / PATH_SPEED[PathLevel.trail]!;
     }
     ortho[i] = Math.min(
       255,
@@ -73,76 +97,116 @@ export function costsOf(map: GameMap): {ortho: Uint8Array; diag: Uint8Array} {
   return {ortho, diag};
 }
 
-/** Past this many changed tiles at once, starting over is the cheaper way. */
-const MOST_TO_REPAIR = 24;
+/** Past this many changed tiles at once, starting over is taken to be the
+ * cheaper way. A field that has not been read for a pass or two has this
+ * many to catch up on, and repairing it still beats building it. */
+const MOST_TO_REPAIR = 64;
 
-/** The cache, brought up to date with the map: a change that moves no walking
- * cost (a repainted node, a worn trail) keeps every field as it is, and a
- * few tiles that did change are repaired into the fields held. */
+/** A field this many changes behind has not been read in a long while: it
+ * is let go, and so are the old costs it holds on to. */
+const MOST_BEHIND = 64;
+
+/** The cache, with the walking costs brought up to date with the map. A
+ * change that moves no cost (a repainted node) changes nothing. */
 function routing(world: World): Routing {
   const cache = derived<Routing>(world, 'routing', () => ({
     revision: world.mapRevision,
-    ...costsOf(world.map),
+    costs: costsOf(world.map),
+    version: 0,
+    changes: new Map(),
     fields: new Map(),
     built: 0,
     regions: null,
   }));
   if (cache.revision !== world.mapRevision) {
     cache.revision = world.mapRevision;
-    update(world.map, cache);
+    const next = costsOf(world.map);
+    if (!sameCosts(cache.costs, next)) {
+      cache.costs = next;
+      cache.version++;
+      cache.changes.clear();
+      cache.regions = null;
+      for (const [target, held] of cache.fields) {
+        if (cache.version - held.version > MOST_BEHIND) {
+          cache.fields.delete(target);
+        }
+      }
+    }
   }
   return cache;
 }
 
-function update(map: GameMap, cache: Routing): void {
-  const next = costsOf(map);
-  const changed: number[] = [];
-  for (let i = 0; i < next.ortho.length; i++) {
+function sameCosts(a: Costs, b: Costs): boolean {
+  for (let i = 0; i < a.ortho.length; i++) {
     // Two grounds can cost the same straight and not aslant.
-    if (next.ortho[i] !== cache.ortho[i] || next.diag[i] !== cache.diag[i]) {
-      changed.push(i);
-    }
+    if (a.ortho[i] !== b.ortho[i] || a.diag[i] !== b.diag[i]) return false;
   }
-  if (changed.length === 0) return;
-  cache.regions = null;
-  if (changed.length > MOST_TO_REPAIR) {
-    cache.ortho = next.ortho;
-    cache.diag = next.diag;
-    cache.fields.clear();
-    return;
+  return true;
+}
+
+/** What differs between two sets of costs, in the two steps in which a
+ * field can be repaired exactly: first the tiles that got dearer (or shut),
+ * then those that got cheaper (or opened). */
+interface Changes {
+  count: number;
+  dearer: number[];
+  cheaper: number[];
+  /** The costs between the two steps. */
+  between: Costs;
+}
+
+function changesBetween(from: Costs, to: Costs): Changes {
+  const dearer: number[] = [];
+  const cheaper: number[] = [];
+  for (let i = 0; i < to.ortho.length; i++) {
+    const ortho = to.ortho[i]!;
+    const diag = to.diag[i]!;
+    if (ortho === from.ortho[i] && diag === from.diag[i]) continue;
+    const up =
+      ortho === 0 ||
+      (from.ortho[i] !== 0 && (ortho > from.ortho[i]! || diag > from.diag[i]!));
+    (up ? dearer : cheaper).push(i);
   }
-  // In two steps, each of which can be repaired exactly: first the tiles
-  // that got dearer (or shut), then those that got cheaper (or opened).
-  const dearer = changed.filter(
-    i =>
-      next.ortho[i] === 0 ||
-      (cache.ortho[i] !== 0 &&
-        (next.ortho[i]! > cache.ortho[i]! || next.diag[i]! > cache.diag[i]!)),
-  );
+  const between = {ortho: from.ortho.slice(), diag: from.diag.slice()};
   for (const i of dearer) {
-    cache.ortho[i] = next.ortho[i]!;
-    cache.diag[i] = next.diag[i]!;
+    between.ortho[i] = to.ortho[i]!;
+    between.diag[i] = to.diag[i]!;
   }
-  for (const [target, field] of cache.fields) {
-    if (!stillHolds(map.size, cache, field, target, dearer)) {
-      cache.fields.delete(target);
-    }
+  return {count: dearer.length + cheaper.length, dearer, cheaper, between};
+}
+
+/** Bring a held field up to the costs now. False if it has to be built
+ * again. */
+function catchUp(
+  size: number,
+  cache: Routing,
+  held: Held,
+  target: number,
+): boolean {
+  if (held.version === cache.version) return true;
+  let changes = cache.changes.get(held.costs);
+  if (!changes) {
+    changes = changesBetween(held.costs, cache.costs);
+    cache.changes.set(held.costs, changes);
   }
-  cache.ortho = next.ortho;
-  cache.diag = next.diag;
-  const cheaper = changed.filter(i => !dearer.includes(i));
-  for (const [target, field] of cache.fields) {
-    // A field to a tile that was shut holds nothing to grow from.
-    if (field[target] !== 0) cache.fields.delete(target);
-    else lower(map.size, cache, field, target, cheaper);
+  if (changes.count > MOST_TO_REPAIR) return false;
+  const {field} = held;
+  if (!stillHolds(size, changes.between, field, target, changes.dearer)) {
+    return false;
   }
+  // A field to a tile that was shut holds nothing to grow from.
+  if (field[target] !== 0) return false;
+  lower(size, cache.costs, field, target, changes.cheaper);
+  held.costs = cache.costs;
+  held.version = cache.version;
+  return true;
 }
 
 /** What walking from tile `at` costs by way of its neighbours, at their
  * costs in the field: the least over every step it can take. */
 function bySteps(
   size: number,
-  {ortho, diag}: Pick<Routing, 'ortho' | 'diag'>,
+  {ortho, diag}: Costs,
   field: Field,
   at: number,
 ): number {
@@ -185,7 +249,7 @@ function around(size: number, tiles: readonly number[]): Set<number> {
  */
 function stillHolds(
   size: number,
-  costs: Routing,
+  costs: Costs,
   field: Field,
   target: number,
   dearer: readonly number[],
@@ -209,7 +273,7 @@ function stillHolds(
  */
 function lower(
   size: number,
-  costs: Routing,
+  costs: Costs,
   field: Field,
   target: number,
   cheaper: readonly number[],
@@ -240,7 +304,7 @@ function lower(
  * than what it has, queueing those that do. */
 function offer(
   size: number,
-  {ortho, diag}: Pick<Routing, 'ortho' | 'diag'>,
+  {ortho, diag}: Costs,
   field: Field,
   onto: number,
   open: number[],
@@ -327,13 +391,16 @@ export function buildField(
 /** The field to `target`, built on first use. */
 export function fieldTo(world: World, target: number): Field {
   const cache = routing(world);
-  let field = cache.fields.get(target);
-  if (!field) {
-    field = buildField(world.map.size, cache.ortho, cache.diag, target);
-    cache.fields.set(target, field);
+  const {size} = world.map;
+  let held = cache.fields.get(target);
+  if (!held || !catchUp(size, cache, held, target)) {
+    const {costs, version} = cache;
+    const field = buildField(size, costs.ortho, costs.diag, target);
+    held = {field, costs, version};
+    cache.fields.set(target, held);
     cache.built++;
   }
-  return field;
+  return held.field;
 }
 
 /**
@@ -385,7 +452,7 @@ export function routeTo(
 ): number[] | null {
   if (from === target) return [];
   const field = fieldTo(world, target);
-  const {ortho, diag} = routing(world);
+  const {ortho, diag} = routing(world).costs;
   const {size} = world.map;
   const out: number[] = [];
   let at = from;
@@ -405,7 +472,7 @@ export function routeTo(
 export function travelCost(world: World, from: number, target: number): number {
   const field = fieldTo(world, target);
   if (field[from] !== UNREACHABLE) return field[from]!;
-  const {ortho, diag} = routing(world);
+  const {ortho, diag} = routing(world).costs;
   if (ortho[from] !== 0) return UNREACHABLE;
   const next = stepDown(world.map.size, ortho, diag, field, from);
   return next < 0
@@ -446,7 +513,7 @@ function labelRegions(size: number, ortho: Uint8Array): Int32Array {
  * field, for questions that do not ask how far. */
 export function connected(world: World, a: number, b: number): boolean {
   const cache = routing(world);
-  cache.regions ??= labelRegions(world.map.size, cache.ortho);
+  cache.regions ??= labelRegions(world.map.size, cache.costs.ortho);
   return cache.regions[a] !== 0 && cache.regions[a] === cache.regions[b];
 }
 

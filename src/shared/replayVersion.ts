@@ -15,7 +15,9 @@
  * 101: a campaign mission refuses the buildings and policies it does not
  * allow, and a new mission moved the last one's number.
  *
+ * 102: trails count in travel-time routes, so walkers go other ways.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 101;
+export const REPLAY_VERSION = 102;

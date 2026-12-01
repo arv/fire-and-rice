@@ -90,6 +90,30 @@ describe('travel-time fields', () => {
     expect(fieldTo(world, target)).toEqual(kept);
   });
 
+  it('are right however long they were left unread', () => {
+    // A field catches up on what changed only when it is read: after a few
+    // changes by repair, after very many by being built or let go.
+    const world = bareWorld();
+    const {map} = world;
+    const target = at(world, 30, 30);
+    const other = at(world, 2, 2);
+    let changed = 0;
+    for (const unread of [1, 5, 40, 70, 200]) {
+      fieldTo(world, target);
+      for (let n = 0; n < unread; n++, changed++) {
+        const i = at(world, 10 + (changed % 20), 10 + ((changed / 20) | 0));
+        map.pathLevel[i] = changed % 3 === 0 ? PathLevel.road : PathLevel.trail;
+        tileChanged(world, i);
+        // Reading anything else makes the change count.
+        fieldTo(world, other);
+      }
+      const {ortho, diag} = costsOf(map);
+      expect(fieldTo(world, target), `${unread} unread`).toEqual(
+        buildField(map.size, ortho, diag, target),
+      );
+    }
+  });
+
   it('stay exactly right as they are repaired, whatever changes', () => {
     // The rule derived() lives by: a field patched in place must equal one
     // built from nothing, or a loaded world would walk differently.
@@ -108,8 +132,8 @@ describe('travel-time fields', () => {
       else if (roll < 0.72) map.terrain[i] = Terrain.forest;
       else if (roll < 0.8) map.terrain[i] = Terrain.hillside;
       else {
-        map.pathLevel[i] =
-          map.pathLevel[i] === PathLevel.road ? PathLevel.none : PathLevel.road;
+        // None, trail, road and round again, so trails come and go too.
+        map.pathLevel[i] = (map.pathLevel[i]! + 1) % 3;
       }
       tileChanged(world, i);
     };
