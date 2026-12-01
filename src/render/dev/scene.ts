@@ -15,6 +15,7 @@
  *   tick=7200              the time of year the fields and snow show
  *   slope=0.4              tilt the ground under every mine, quarry and paddy, this much a tile
  *   cliff=1.5             step the ground down this much on the east side of each mine
+ *   noease=1               with level: skip the easing of the hill round the footprint
  *   of=0                   with on: look at the building, not its door (a number shifts the view that many tiles)
  *   level=1                with slope: level each footprint to its mean, as the builders do
  *   nopaths=1              strip the paving, so walkers cross grass and leave prints
@@ -30,6 +31,7 @@ import {
   footprintOf,
   forEachFootprintTile,
 } from '../../sim/footprint.ts';
+import {easeHeights} from '../../sim/systems/construction.ts';
 import {MAX_DISTANCE} from '../camera.ts';
 import {FrameMeter, type FrameReading} from '../frameMeter.ts';
 import {createMatchView} from '../matchView.ts';
@@ -72,6 +74,7 @@ if (slope > 0 || cliff > 0) {
       );
       const mean = tiles.reduce((s, i) => s + map.height[i]!, 0) / tiles.length;
       for (const i of tiles) map.height[i] = mean;
+      if (!params.has('noease')) easeHeights(map, footprintOf(b), mean);
     }
   }
 }

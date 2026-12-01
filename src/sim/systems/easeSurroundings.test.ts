@@ -1,12 +1,13 @@
 import {describe, expect, it} from 'vitest';
 import {tileIdx} from '../../shared/grid.ts';
 import {EASE_MOST} from '../defs/logistics.ts';
+import {footprintOf} from '../footprint.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as PathLevel from '../ids/pathLevelEnum.ts';
 import * as Terrain from '../ids/terrainIdEnum.ts';
 import {playMin} from '../map.ts';
 import {bareWorld} from '../testUtils.ts';
-import {easeSurroundings} from './construction.ts';
+import {easeHeights} from './construction.ts';
 
 describe('easing the hill round a levelled site', () => {
   function setup() {
@@ -24,7 +25,7 @@ describe('easing the hill round a levelled site', () => {
 
   it('ramps the two rings toward the platform, and no further', () => {
     const {world, at, b} = setup();
-    easeSurroundings(world, b, 0);
+    easeHeights(world.map, footprintOf(b), 0);
     expect(world.map.height[at(11, 10)]).toBeCloseTo(-0.3, 5);
     expect(world.map.height[at(12, 10)]).toBeCloseTo(-2 * 0.65, 5);
     expect(world.map.height[at(13, 10)]).toBe(-3);
@@ -34,7 +35,7 @@ describe('easing the hill round a levelled site', () => {
   it('never moves a tile more than the most', () => {
     const {world, at, b} = setup();
     world.map.height[at(11, 10)] = -9;
-    easeSurroundings(world, b, 0);
+    easeHeights(world.map, footprintOf(b), 0);
     expect(world.map.height[at(11, 10)]).toBeCloseTo(-9 + EASE_MOST, 5);
   });
 
@@ -43,7 +44,7 @@ describe('easing the hill round a levelled site', () => {
     world.map.terrain[at(11, 10)] = Terrain.water;
     world.map.pathLevel[at(9, 10)] = PathLevel.road;
     world.map.buildingAt[at(10, 11)] = 3;
-    easeSurroundings(world, b, 0);
+    easeHeights(world.map, footprintOf(b), 0);
     expect(world.map.height[at(11, 10)]).toBe(-1);
     expect(world.map.height[at(9, 10)]).toBe(1);
     expect(world.map.height[at(10, 11)]).toBe(-0);

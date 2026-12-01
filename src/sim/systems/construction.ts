@@ -37,6 +37,7 @@ import {upgradeDef} from '../defs/upgrades.ts';
 import {
   footprintCentre,
   footprintDistance,
+  type Footprint,
   footprintOf,
   forEachFootprintTile,
   placementProblem,
@@ -54,7 +55,7 @@ import {NO_ID} from '../ids/types.ts';
 import type {GoodId, Owner, UpgradeId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
-import {inPlayArea} from '../map.ts';
+import {inPlayArea, type GameMap} from '../map.ts';
 import {travelCost, UNREACHABLE} from '../routing.ts';
 import {dict, int} from '../schema.ts';
 import {mayPlace, tierHeld} from '../tiers.ts';
@@ -453,10 +454,9 @@ function level(world: World, b: Building): boolean {
 /** Ease the hill round a levelled footprint toward its height, ring by ring
  * (EASE_SHARES), so that the ground ramps into the site. Tiles that are
  * someone's are left alone: water, other buildings and their sites, paving
- * and anything growing or lying there. */
-export function easeSurroundings(world: World, b: Building, to: number): void {
-  const {map} = world;
-  const f = footprintOf(b);
+ * and anything growing or lying there. Returns the tiles that moved. */
+export function easeHeights(map: GameMap, f: Footprint, to: number): number[] {
+  const moved: number[] = [];
   const reach = EASE_SHARES.length;
   for (let y = f.y - reach; y < f.y + f.side + reach; y++) {
     for (let x = f.x - reach; x < f.x + f.side + reach; x++) {
@@ -478,8 +478,15 @@ export function easeSurroundings(world: World, b: Building, to: number): void {
       );
       if (eased === at) continue;
       map.height[i] = eased;
-      tileChanged(world, i);
+      moved.push(i);
     }
+  }
+  return moved;
+}
+
+function easeSurroundings(world: World, b: Building, to: number): void {
+  for (const i of easeHeights(world.map, footprintOf(b), to)) {
+    tileChanged(world, i);
   }
 }
 
