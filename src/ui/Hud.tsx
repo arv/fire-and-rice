@@ -22,6 +22,7 @@ import {BuildMenu} from './BuildMenu';
 import type {HudHooks} from './hooks';
 import {Glyph, type GlyphName} from './icons';
 import {Minimap} from './Minimap';
+import {useMe} from './standing';
 import {
   army,
   debugLines,
@@ -49,6 +50,7 @@ import {
   HOLD_WORDS,
   MOVE_WORDS,
   PATROL_WORDS,
+  riceWords,
   SPEAR_WALL_WORDS,
   STOP_WORDS,
   unitWords,
@@ -170,6 +172,7 @@ function Portraits(props: {hooks: HudHooks}): JSX.Element {
 
 /** Your soldiers by type and rank. A line selects that type. */
 function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
+  const me = useMe();
   const total = (row: ArmyRow): number =>
     row.ranks.reduce((sum, n) => sum + n, 0);
   const ranked = (row: ArmyRow): string =>
@@ -203,6 +206,16 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
             </TipButton>
           )}
         </Index>
+        <Show when={(me()?.stipendOwed ?? 0) > 0}>
+          <Info
+            class="unpaid"
+            tabindex={-1}
+            tip={riceWords(me()?.stipendOwed ?? 0)}
+          >
+            <Glyph name="warning" />
+            Unpaid: fighting weaker
+          </Info>
+        </Show>
         <Show when={army().inside > 0}>
           <Info
             class="faint"

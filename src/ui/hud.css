@@ -807,3 +807,10 @@
     opacity: 0;
   }
 }
+
+.hud .army .unpaid {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--warn);
+}

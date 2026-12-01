@@ -6,7 +6,7 @@ import {checkInvariants} from '../debug/invariants.ts';
 import {buildCommand, village, type Village} from '../debug/scenario.ts';
 import {goodCount} from '../defs/goods.ts';
 import {SALE_TICKS} from '../defs/market.ts';
-import {FARMER_SAMURAI_CAP} from '../defs/policies.ts';
+import {FARMER_SAMURAI_CAP, STIPEND_SHARES} from '../defs/policies.ts';
 import {PADDY_LOADS, SEASON_TICKS} from '../defs/seasons.ts';
 import {minutes, seconds} from '../defs/time.ts';
 import {doorTile, footprintOf} from '../footprint.ts';
@@ -35,13 +35,15 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {attackFactor} from './damage.ts';
 import {enterGarrison, garrisonOf, unmanned} from './garrisons.ts';
 import {awayByBuilding} from './harvestLeave.ts';
 import {checkLedger, markLedger} from './logisticsLedger.ts';
 import {pacedTicks} from './pace.ts';
-import {stipendOwed} from './policies.ts';
 import {samuraiOf} from './soldiers.ts';
 import {takeUpPost} from './staffing.ts';
+import {stipendOwed, stipendSlice} from './stipendArrears.ts';
+import {getSlice} from './system.ts';
 
 const MINUTE = minutes(1);
 
@@ -231,6 +233,89 @@ describe('stipends', () => {
     run(world, 1);
     expect(stipendOwed(world, 0)).toBe(0);
     expect(goodCount(granary.stock, GoodId.rice)).toBe(2);
+  });
+});
+
+describe('an unpaid army', () => {
+  /** A warrior class owed `rice`, with nothing to pay it from unless the
+   * test gives it some. */
+  function owed(world: World, rice: number): void {
+    getSlice(world, stipendSlice).set(0, rice * STIPEND_SHARES);
+  }
+
+  it('deals 25% less damage, until it is paid', () => {
+    const {world, granary} = paymaster(0);
+    const soldier = spawnUnit(world, UnitTypeId.ashigaru, 0, 36.5, 36.5);
+    soldier.rank = 2;
+    expect(attackFactor(world, soldier)).toBeCloseTo(1.3);
+    owed(world, 1);
+    expect(attackFactor(world, soldier)).toBeCloseTo(1.3 * 0.75);
+    granary.stock[GoodId.rice] = 1;
+    run(world, 1);
+    expect(attackFactor(world, soldier)).toBeCloseTo(1.3);
+  });
+
+  it('is only the owing seat’s trouble', () => {
+    const world = bareWorld(2);
+    owed(world, 1);
+    const other = spawnUnit(world, UnitTypeId.ashigaru, 1, 36.5, 36.5);
+    expect(attackFactor(world, other)).toBe(1);
+  });
+
+  it('strikes the weaker for it', () => {
+    /** What the first blow between two spearmen takes off the second. */
+    const blow = (unpaid: boolean): number => {
+      const world = bareWorld(2);
+      const mine = spawnUnit(world, UnitTypeId.ashigaru, 0, 36.5, 36.5);
+      const foe = spawnUnit(world, UnitTypeId.ashigaru, 1, 37.5, 36.5);
+      if (unpaid) owed(world, 1);
+      order(world, 0, {
+        kind: K.attackTarget,
+        unitIds: [mine.id],
+        targetId: foe.id,
+      });
+      for (let t = 0; t < 100 && foe.hp === foe.maxHp; t++) run(world, 1);
+      return foe.maxHp - foe.hp;
+    };
+    expect(blow(true)).toBeCloseTo(blow(false) * 0.75);
+    expect(blow(false)).toBeGreaterThan(0);
+  });
+
+  it('does not heal in a watchtower or a castle, which keeps its rice', () => {
+    const v = domain();
+    delete v.hq.stock[GoodId.rice];
+    const tower = built(v, BuildingTypeId.watchtower, 8, 0);
+    const castle = built(v, BuildingTypeId.castle, 8, 5);
+    castle.inputs = {[GoodId.rice]: 2};
+    // Or it would spend the rice on new settlers.
+    castle.paused = true;
+    const hurt = [
+      ...garrison(v.world, tower, 1),
+      ...garrison(v.world, castle, 1),
+    ];
+    for (const u of hurt) u.hp = 50;
+    owed(v.world, 1);
+    run(v.world, MINUTE);
+    expect(hurt.map(u => u.hp)).toEqual([50, 50]);
+    expect(goodCount(castle.inputs, GoodId.rice)).toBe(2);
+    owed(v.world, 0);
+    run(v.world, seconds(5));
+    for (const u of hurt) expect(u.hp).toBeGreaterThan(50);
+  });
+
+  it('gains no rank from sake until it is paid', () => {
+    const v = domain();
+    delete v.hq.stock[GoodId.rice];
+    const tower = built(v, BuildingTypeId.watchtower, 8, 0);
+    const [soldier] = garrison(v.world, tower, 1);
+    tower.inputs = {[GoodId.sake]: 1};
+    owed(v.world, 1);
+    run(v.world, seconds(5));
+    expect(soldier!.rank).toBe(0);
+    expect(goodCount(tower.inputs, GoodId.sake)).toBe(1);
+    owed(v.world, 0);
+    run(v.world, 1);
+    expect(soldier!.rank).toBe(1);
   });
 });
 

@@ -11,9 +11,9 @@ import type {BuildingTypeId, EntityId, Owner} from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {MIRRORED_GRIDS} from '../sim/map.ts';
 import {awayByBuilding} from '../sim/systems/harvestLeave.ts';
-import {stipendOwed} from '../sim/systems/policies.ts';
 import {populationCapOf, populationOf} from '../sim/systems/population.ts';
 import {samuraiOf} from '../sim/systems/soldiers.ts';
+import {stipendOwed} from '../sim/systems/stipendArrears.ts';
 import {isDead, type Building, type Unit, type World} from '../sim/world.ts';
 import type {
   BuildingSnap,

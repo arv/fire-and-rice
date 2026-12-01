@@ -30,3 +30,6 @@ export const FARMER_PADDY_REACH: Partial<Record<BuildingTypeId, number>> = {
 /** Rice stipends are counted in shares of a rice, this many to one, so that
  * the count stays whole whatever the rates in defs/units.ts. */
 export const STIPEND_SHARES = minutes(4);
+
+/** An army whose stipends are owed deals this share less damage. */
+export const UNPAID_DAMAGE_PENALTY = 0.25;

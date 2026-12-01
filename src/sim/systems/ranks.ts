@@ -20,6 +20,7 @@ import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import type {Building, Unit, World} from '../world.ts';
 import {garrisonOf, isMilitary} from './garrisons.ts';
 import {consume} from './logisticsLedger.ts';
+import {isUnpaid} from './stipendArrears.ts';
 
 /** A base figure (hit points, damage) at a rank. */
 export function atRank(base: number, rank: number): number {
@@ -50,8 +51,10 @@ export function sakeRankCap(world: World, unit: Unit): number {
 }
 
 /** The soldiers inside a building who sake would raise, next to rise first:
- * the lowest rank, the longest serving of those. */
+ * the lowest rank, the longest serving of those. None while the seat's
+ * stipends are owed, so no sake is asked for or drunk. */
 export function promotable(world: World, b: Building): Unit[] {
+  if (isUnpaid(world, b.owner)) return [];
   return garrisonOf(world, b)
     .filter(u => u.rank < sakeRankCap(world, u))
     .sort((a, z) => a.rank - z.rank || a.id - z.id);

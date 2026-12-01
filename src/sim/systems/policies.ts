@@ -7,8 +7,8 @@
  *
  * Stipends come out of the stores' shelves, as recruiting rice does: nobody
  * carries them to the soldier. What cannot be paid stays owed, and is paid
- * as soon as there is rice (stipendOwed is the seam for whatever else going
- * unpaid should do).
+ * as soon as there is rice; what owing it does to the army is
+ * stipendArrears.ts's.
  */
 import type {CommandOf} from '../commands.ts';
 import {buildingDef} from '../defs/buildings.ts';
@@ -23,7 +23,6 @@ import * as Tier from '../ids/tierIdEnum.ts';
 import type {Owner} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {stipendRate} from '../policies.ts';
-import {dict, int} from '../schema.ts';
 import {
   findBuilding,
   isDead,
@@ -38,21 +37,8 @@ import {bookings, unreserved, type Bookings} from './logisticsJobs.ts';
 import {consume} from './logisticsLedger.ts';
 import {storesOf} from './logisticsPlaces.ts';
 import {trimSamuraiOrders} from './soldiers.ts';
-import {defineSlice, getSlice, type System} from './system.ts';
-
-/** By seat: stipends earned and not yet paid, in shares of a rice. */
-export const stipendSlice = defineSlice(
-  'policies.stipends',
-  dict(int(0)),
-  () => new Map<Owner, number>(),
-);
-
-/** The whole rice a seat's soldiers are owed and have not had. */
-export function stipendOwed(world: World, owner: Owner): number {
-  return Math.floor(
-    (getSlice(world, stipendSlice).get(owner) ?? 0) / STIPEND_SHARES,
-  );
-}
+import {stipendSlice} from './stipendArrears.ts';
+import {getSlice, type System} from './system.ts';
 
 function applyChoosePolicy(
   world: World,

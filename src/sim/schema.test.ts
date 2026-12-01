@@ -38,9 +38,9 @@ import {
 } from './schema.ts';
 import {joinCrew} from './systems/constructionCrew.ts';
 import {awayInAutumnSlice} from './systems/harvestLeave.ts';
-import {stipendSlice} from './systems/policies.ts';
 import {raisePackHorse} from './systems/productionStable.ts';
 import {leaveTrade, takeUpPost} from './systems/staffing.ts';
+import {stipendSlice} from './systems/stipendArrears.ts';
 import {
   harvestsSlice,
   streaksSlice,

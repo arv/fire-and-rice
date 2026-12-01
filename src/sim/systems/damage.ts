@@ -4,6 +4,7 @@ import {
   MUSKET_VS_BUILDING,
   SPEAR_WALL_ARMOUR,
 } from '../defs/combat.ts';
+import {UNPAID_DAMAGE_PENALTY} from '../defs/policies.ts';
 import {unitDef} from '../defs/units.ts';
 import {footprintCentre, footprintOf} from '../footprint.ts';
 import * as Event from '../ids/eventKindEnum.ts';
@@ -20,6 +21,7 @@ import {
 } from '../world.ts';
 import {isBraced} from './combatRules.ts';
 import {atRank} from './ranks.ts';
+import {isUnpaid} from './stipendArrears.ts';
 import {defineSlice, getSlice} from './system.ts';
 
 /** When each seat was last told it was under attack. */
@@ -37,9 +39,11 @@ function alert(world: World, owner: Owner, x: number, y: number): void {
   emit(world, {kind: Event.underAttack, playerId: owner, x, y});
 }
 
-/** What a unit's attack is multiplied by for its rank. */
-export function veterancy(unit: Unit): number {
-  return atRank(1, unit.rank);
+/** What a unit's attack is multiplied by: up for its rank, down while its
+ * seat's stipends are owed. */
+export function attackFactor(world: World, unit: Unit): number {
+  const pay = isUnpaid(world, unit.owner) ? 1 - UNPAID_DAMAGE_PENALTY : 1;
+  return atRank(1, unit.rank) * pay;
 }
 
 /** Hurt a unit. True if that killed it. A spear wall takes less. */

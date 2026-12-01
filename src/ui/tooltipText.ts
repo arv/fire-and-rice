@@ -43,6 +43,7 @@ import {
   FREE_MARKET_AURA_FACTOR,
   FREE_MARKET_PRICE_BONUS,
   GUILD_CRAFTED_BONUS,
+  UNPAID_DAMAGE_PENALTY,
 } from '../sim/defs/policies';
 import {professionDef} from '../sim/defs/professions';
 import {
@@ -381,13 +382,16 @@ export const POLICIES_LOCKED_WORDS = 'Opens at tier II: build a fort first.';
 export const POLICY_FOR_GOOD =
   'A choice is for the whole match. Nothing undoes it.';
 export const CHOOSE_POLICY_WORDS = `You will be asked once more. ${POLICY_FOR_GOOD}`;
-export const STIPEND_WORDS = `Under either army policy each samurai takes ${every(U.samurai)}. Stipends come out of your stores; what cannot be paid stays owed, and is taken as soon as there is rice.`;
+export const UNPAID_WORDS = `While any is owed, all your soldiers deal ${percent(UNPAID_DAMAGE_PENALTY)}% less damage, do not heal and gain no ranks.`;
+export const STIPEND_WORDS = `Under either army policy each samurai takes ${every(U.samurai)}. Stipends come out of your stores; what cannot be paid stays owed, and is taken as soon as there is rice. ${UNPAID_WORDS}`;
 
 /** The top bar's rice figure. */
 export function riceWords(owed: number): string {
   const words =
     'The rice in your stores. New settlers and soldiers’ stipends cost rice.';
-  return owed > 0 ? `${words}\nYour soldiers are owed ${owed} rice.` : words;
+  return owed > 0
+    ? `${words}\nYour soldiers are owed ${owed} rice. ${UNPAID_WORDS}`
+    : words;
 }
 
 export const SAMURAI_CAP_WORDS = `Warrior-farmers have at most ${FARMER_SAMURAI_CAP} samurai`;
