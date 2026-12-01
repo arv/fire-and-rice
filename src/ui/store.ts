@@ -12,6 +12,7 @@ import type {
   OutcomeSnap,
   PlayerSnap,
 } from '../protocol/messages';
+import type {StatsSample} from '../protocol/statsFeed';
 import type {FrameReading} from '../render/frameMeter';
 import type {PlacementProblem} from '../sim/footprint';
 import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
@@ -116,6 +117,9 @@ export interface GroupChip {
 }
 export const [groupChips, setGroupChips] = createSignal<GroupChip[]>([]);
 
+/** The statistics history, as far as this screen may know it. */
+export const [stats, setStats] = createSignal<readonly StatsSample[]>([]);
+
 /** Rain and the typhoon announced or raging. */
 export const [weather, setWeather] = createSignal<Weather>(CALM);
 /** One line of news from the shell ("Saved"), or ''. */
@@ -149,6 +153,7 @@ export function resetMatchState(): void {
   setUnitFaces([]);
   setArmy({rows: [], inside: 0, away: 0});
   setGroupChips([]);
+  setStats([]);
   setWeather(CALM);
   setNotice('');
   setNetStatus(null);

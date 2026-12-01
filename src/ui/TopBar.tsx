@@ -21,6 +21,7 @@ import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph, type GlyphName} from './icons';
 import {PolicyButton, PolicySheet} from './Policies';
 import {useMe} from './standing';
+import {StatisticsButton} from './Statistics';
 import {
   endClosed,
   frameReading,
@@ -197,6 +198,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
 
       <div class="controls">
         <DistributionButton />
+        <StatisticsButton />
         <Show when={frameReading()}>
           {r => (
             <Info

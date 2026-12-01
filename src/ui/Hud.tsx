@@ -46,6 +46,7 @@ import {
   type ArmyRow,
   type UnitSummary,
 } from './store';
+import {StatisticsWindow} from './Statistics';
 import {Offers} from './Submission';
 import {Info, TipButton} from './Tooltip';
 import {
@@ -532,6 +533,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
     <div class="hud" onMouseDown={e => e.preventDefault()}>
       <TopBar hooks={props.hooks} />
       <DistributionWindow hooks={props.hooks} />
+      <StatisticsWindow />
       <News hooks={props.hooks} />
       <div class="side">
         <BuildingPanel hooks={props.hooks} />

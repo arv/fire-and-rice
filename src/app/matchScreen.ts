@@ -6,6 +6,7 @@
 import {batch} from 'solid-js';
 import {Controls} from '../input/controls';
 import type {NetInfo, StructuralUpdate} from '../protocol/messages';
+import {applyStats} from '../protocol/statsFeed';
 import {FrameMeter} from '../render/frameMeter';
 import {createMatchView} from '../render/matchView';
 import {tileCount} from '../shared/grid';
@@ -31,6 +32,7 @@ import {
   setPlayers,
   setSimTick,
   setSpeed,
+  setStats,
   setViolations,
   setWeather,
   speed,
@@ -320,6 +322,8 @@ export async function runMatch(
       batch(() => {
         setSimTick(msg.tick);
         if (msg.players) setPlayers(msg.players);
+        const news = msg.stats;
+        if (news) setStats(held => applyStats(held, news));
         // Before the events, so that a new countdown's news wins over the
         // old one's end.
         const lapsed = lapseNews(outcome(), msg.outcome, config.myPlayerId);
