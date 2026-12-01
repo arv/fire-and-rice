@@ -551,13 +551,52 @@ function hurry(ctx: AiContext): SimCommand[] {
   return out;
 }
 
+/** Carriers below which a seat down to its castle cannot get rice to it. */
+const HANDS_LEAST = 2;
+/** Ticks between one worker given up for hands and the next. */
+const HANDS_EVERY = 200;
+
+/**
+ * Down to a castle with no headquarters: no store to run a town from, and
+ * the castle makes settlers only from rice a carrier brings it. With every
+ * carrier dead nobody is ever born again, and rice piles at the paddies'
+ * doors. Pulling down a building frees its worker to haul, so one is given
+ * up, the least wanted first, until there are hands to feed the castle.
+ */
+function reviveHands(ctx: AiContext): SimCommand[] {
+  const {census, memory, world} = ctx;
+  const home = census.home;
+  if (!home || home.type !== B.castle || home.state !== State.built) return [];
+  if (census.carriers >= HANDS_LEAST || census.population >= census.cap) {
+    return [];
+  }
+  if (world.tick - memory.released < HANDS_EVERY) return [];
+  if (atDoors(census, Good.rice) + goodCount(home.inputs, Good.rice) < 1) {
+    return [];
+  }
+  const staffed = census.buildings.filter(
+    b => b.state === State.built && b.workerId !== NO_ID && b.id !== home.id,
+  );
+  // Rice and fish keep the people fed: those go last.
+  const keep = (b: Building): boolean =>
+    b.type === B.ricePaddy || b.type === B.fishery;
+  const victim =
+    staffed.find(b => !keep(b) && b.paused) ??
+    staffed.find(b => !keep(b)) ??
+    staffed[0];
+  if (!victim) return [];
+  memory.released = world.tick;
+  ctx.note(`no hands: demolish ${buildingDef(victim.type).key}`);
+  return [{kind: K.demolish, buildingId: victim.id}];
+}
+
 export function runEconomy(ctx: AiContext): SimCommand[] {
   // With nowhere to keep goods there is no town left to run: a site could
   // not even be reached.
   const stores = ctx.census.buildings.some(
     b => b.state === State.built && isStore(b),
   );
-  if (!stores) return [];
+  if (!stores) return reviveHands(ctx);
   checkAsked(ctx);
   const out = [
     ...pullDown(ctx),
