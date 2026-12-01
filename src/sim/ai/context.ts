@@ -1,0 +1,96 @@
+/**
+ * What one think reads, and what the brain remembers between thinks. The
+ * memory only saves it from repeating itself: a brain that starts without it
+ * works everything out again from the world.
+ */
+import type {AiProfile} from '../defs/ai.ts';
+import type {Tile} from '../footprint.ts';
+import type {BuildingTypeId, EntityId, Owner} from '../ids/types.ts';
+import type {World} from '../world.ts';
+import {centreOf, type Census} from './census.ts';
+import type {AiSight} from './sight.ts';
+
+export interface AiMemory {
+  /** The build asked for last, to see whether the sim took it. */
+  asked: {type: BuildingTypeId; x: number; y: number} | null;
+  /** Spots (tile indices) the sim turned down, and until when to leave them. */
+  badSpots: Map<number, number>;
+  /** Types it found no ground for, and when to look again. */
+  noGround: Map<BuildingTypeId, number>;
+  /** Ground the town wants looked at, to build on. */
+  explore: Tile | null;
+  /** Rival seat: when a scout was last sent to look at it. */
+  looked: Map<Owner, number>;
+  /** The tick the last raid set out, or -1. */
+  raided: number;
+  /** By building: until when enemy soldiers seen there keep new workers
+   * away. */
+  danger: Map<EntityId, number>;
+  /** By the tile of a building it had to turn away from: the strength it
+   * met there, and until when it remembers. */
+  repulsed: Map<number, {strength: number; until: number}>;
+}
+
+export function newMemory(): AiMemory {
+  return {
+    asked: null,
+    badSpots: new Map(),
+    noGround: new Map(),
+    explore: null,
+    looked: new Map(),
+    raided: -1,
+    danger: new Map(),
+    repulsed: new Map(),
+  };
+}
+
+export interface AiContext {
+  world: World;
+  owner: Owner;
+  profile: AiProfile;
+  sight: AiSight;
+  census: Census;
+  memory: AiMemory;
+  /** Where a brain says what holds it up, for whoever is measuring it. */
+  note: (text: string) => void;
+}
+
+/** The middle of the seat's own start of things. */
+export function homeOf(ctx: AiContext): {x: number; y: number} {
+  const {home} = ctx.census;
+  if (home) return centreOf(home);
+  const start = ctx.world.starts[ctx.owner]!;
+  return {x: start.x + 1.5, y: start.y + 1.5};
+}
+
+/**
+ * The way from home towards the nearest rival still in the match, as a unit
+ * vector. Where the seats start is no secret.
+ */
+export function frontOf(ctx: AiContext): {x: number; y: number} {
+  const home = homeOf(ctx);
+  let best = {x: 0, y: 0};
+  let nearest = Infinity;
+  for (const player of ctx.world.players) {
+    const start = ctx.world.starts[player.id];
+    if (player.id === ctx.owner || !player.alive || !start) continue;
+    const dx = start.x + 1.5 - home.x;
+    const dy = start.y + 1.5 - home.y;
+    const far = Math.sqrt(dx * dx + dy * dy);
+    if (far < nearest && far > 0) {
+      nearest = far;
+      best = {x: dx / far, y: dy / far};
+    }
+  }
+  return best;
+}
+
+/** The point `distance` tiles from home towards the rivals. */
+export function frontPoint(ctx: AiContext, distance: number): Tile {
+  const home = homeOf(ctx);
+  const front = frontOf(ctx);
+  return {
+    x: Math.floor(home.x + front.x * distance),
+    y: Math.floor(home.y + front.y * distance),
+  };
+}
