@@ -31,7 +31,6 @@ import type {
   PlayerSnap,
 } from '../../src/protocol/messages.ts';
 import type {UnitRow} from '../../src/protocol/sabLayout.ts';
-import {StatsFeed} from '../../src/protocol/statsFeed.ts';
 import {
   garrisons,
   snapBuilding,
@@ -40,6 +39,7 @@ import {
   unitRows,
 } from '../../src/protocol/snapshot.ts';
 import {encodeInit, encodeStructBody} from '../../src/protocol/state.ts';
+import {StatsFeed} from '../../src/protocol/statsFeed.ts';
 import {tileCount} from '../../src/shared/grid.ts';
 import {debugOverlay} from '../../src/sim/debug/overlay.ts';
 import {EVERYONE, type GameEvent} from '../../src/sim/events.ts';

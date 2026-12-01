@@ -54,7 +54,6 @@ import {isAttackable} from '../sim/systems/combatRules';
 import {buildingLock} from '../ui/buildLock';
 import {guardEsc, leaveFullscreen} from '../ui/fullscreen';
 import {standingNow} from '../ui/standing';
-import {windowIsOpen} from '../ui/Window';
 import {
   buildChord,
   myPlayerId,
@@ -80,6 +79,7 @@ import {
   type UnitSummary,
 } from '../ui/store';
 import {isVassalOf} from '../ui/vassalView';
+import {windowIsOpen} from '../ui/Window';
 import {BUILD_CHORD_KEY, chordStep, type BuildChord} from './buildKeys';
 import {ControlGroups, keyDigit, type ControlGroup} from './groups';
 import {

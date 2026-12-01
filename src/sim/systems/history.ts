@@ -8,12 +8,8 @@
  * history is only dropping every other sample: the difference between two
  * that are left is still right.
  */
+import {addGoods, goodEntries, type GoodAmounts} from '../defs/goods.ts';
 import {HISTORY_EVERY_TICKS, MAX_HISTORY_SAMPLES} from '../defs/history.ts';
-import {
-  addGoods,
-  goodEntries,
-  type GoodAmounts,
-} from '../defs/goods.ts';
 import {unitDef} from '../defs/units.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
 import {counts, dict, int, list, num, record, type Infer} from '../schema.ts';
@@ -49,11 +45,10 @@ const HISTORY = record({
 });
 export type History = Infer<typeof HISTORY>;
 
-export const historySlice = defineSlice(
-  'history',
-  HISTORY,
-  (): History => ({every: HISTORY_EVERY_TICKS, samples: []}),
-);
+export const historySlice = defineSlice('history', HISTORY, (): History => ({
+  every: HISTORY_EVERY_TICKS,
+  samples: [],
+}));
 
 export const flowSlice = defineSlice(
   'history.flow',
@@ -128,5 +123,9 @@ export function historyOf(world: World): History {
 }
 
 export function historySystem(): System {
-  return {name: 'history', slices: [historySlice, flowSlice], tick: tickHistory};
+  return {
+    name: 'history',
+    slices: [historySlice, flowSlice],
+    tick: tickHistory,
+  };
 }
