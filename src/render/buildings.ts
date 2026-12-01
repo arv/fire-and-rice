@@ -17,7 +17,12 @@ import {
   type GoodAmounts,
 } from '../sim/defs/goods.ts';
 import {upgradeDef} from '../sim/defs/upgrades.ts';
-import {doorTile, footprintOf, forEachFootprintTile} from '../sim/footprint.ts';
+import {
+  doorTile,
+  footprintOf,
+  forEachFootprintTile,
+  type Footprint,
+} from '../sim/footprint.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
@@ -144,20 +149,35 @@ function pilesOf(b: BuildingSnap): PileAt[] {
   return piles;
 }
 
-/** The ground under a building: the mean of its footprint's corners. */
-function floorOf(map: MapView, b: BuildingSnap): number {
-  const f = footprintOf(b);
+/** The most a building with art is raised over the mean of its ground, in
+ * tiles. A corner shared with a mountain next door would else lift it clear. */
+const MOST_LIFT = 0.3;
+
+/**
+ * The height of a building's floor. A stand-in takes the mean of its
+ * footprint's corners. The art's yards and paddies are flat and low, and the
+ * ground would come up through them, so it is raised to the highest corner (up
+ * to MOST_LIFT) and its footing fills the low side.
+ */
+export function floorUnder(map: MapView, f: Footprint, art: boolean): number {
   let sum = 0;
   let n = 0;
+  let high = -Infinity;
   forEachFootprintTile(f, (x, y) => {
-    sum +=
-      cornerHeight(map, x, y) +
-      cornerHeight(map, x + 1, y) +
-      cornerHeight(map, x, y + 1) +
-      cornerHeight(map, x + 1, y + 1);
-    n += 4;
+    for (const [cx, cy] of [
+      [x, y],
+      [x + 1, y],
+      [x, y + 1],
+      [x + 1, y + 1],
+    ] as const) {
+      const h = cornerHeight(map, cx, cy);
+      sum += h;
+      high = Math.max(high, h);
+      n++;
+    }
   });
-  return sum / n;
+  const mean = sum / n;
+  return art ? Math.min(high, mean + MOST_LIFT) : mean;
 }
 
 /** How wide a frame's bars are, in tiles. */
@@ -252,7 +272,7 @@ export class Buildings {
       this.#shown.delete(id);
     }
     for (const [id, b] of buildings) {
-      const floor = floorOf(this.#map, b);
+      const floor = floorUnder(this.#map, footprintOf(b), this.#art !== null);
       const site = b.state === BuildingState.site;
       const paddy =
         !site && b.type === BuildingTypeId.ricePaddy
@@ -337,7 +357,7 @@ export class Buildings {
       entry.known = known;
       this.#draw(entry, frustum);
       if (!seen) continue;
-      for (const pile of entry.piles) this.#drawPile(pile, goods);
+      for (const pile of entry.piles) this.#drawPile(pile, f, floor, goods);
       const cx = f.x + f.side / 2;
       const cz = f.y + f.side / 2;
       const working = b.status === Status.ok && b.progress01 > 0;
@@ -423,7 +443,12 @@ export class Buildings {
     }
   }
 
-  #drawPile(pile: PileAt, goods: GoodsLayer): void {
+  #drawPile(
+    pile: PileAt,
+    f: Footprint,
+    floor: number,
+    goods: GoodsLayer,
+  ): void {
     const {along, out} = pile;
     // A good's long side lies along the wall.
     this.#turn.setFromAxisAngle(
@@ -431,7 +456,14 @@ export class Buildings {
       Math.atan2(-along[1], along[0]),
     );
     this.#scale.setScalar(1);
-    const ground = heightAt(this.#map, pile.x, pile.z);
+    // One inside the walls stands on the floor, where that is raised.
+    const inside =
+      pile.x > f.x &&
+      pile.x < f.x + f.side &&
+      pile.z > f.y &&
+      pile.z < f.y + f.side;
+    const under = heightAt(this.#map, pile.x, pile.z);
+    const ground = this.#art && inside ? Math.max(under, floor) : under;
     for (const item of pile.items) {
       this.#at.set(
         pile.x + along[0] * item.along + out[0] * item.out,

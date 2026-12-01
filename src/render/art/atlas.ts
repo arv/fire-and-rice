@@ -97,8 +97,76 @@ function pixelsOf({texture, cutout}: Layer): Uint8Array {
     g.drawImage(image, 0, 0, LAYER_SIZE, LAYER_SIZE);
   }
   const {data} = g.getImageData(0, 0, LAYER_SIZE, LAYER_SIZE);
-  if (!cutout) {
+  if (cutout) {
+    bleed(data, LAYER_SIZE);
+  } else {
     for (let i = 3; i < data.length; i += 4) data[i] = 255;
   }
   return new Uint8Array(data.buffer);
+}
+
+/** Below this alpha, the colour read back from a canvas is not to be trusted. */
+const FAINT = 16;
+
+/**
+ * Give the see-through texels of a square RGBA image (a power of two across)
+ * the colour of what is near them, leaving alpha alone. A canvas keeps its
+ * pixels premultiplied, so it reads black under them, and filtering would pull
+ * that black into the edge of every leaf.
+ */
+export function bleed(
+  data: Uint8Array | Uint8ClampedArray,
+  size: number,
+): void {
+  const known = new Uint8Array(size * size);
+  for (let i = 0; i < known.length; i++) {
+    known[i] = data[i * 4 + 3]! >= FAINT ? 1 : 0;
+  }
+  fillFromCoarser(data, known, size);
+}
+
+/** Fill the unknown texels from a half-size picture of the known ones, which
+ * is filled the same way first. */
+function fillFromCoarser(
+  data: Uint8Array | Uint8ClampedArray,
+  known: Uint8Array,
+  size: number,
+): void {
+  if (size < 2 || known.every(k => k === 1)) return;
+  const half = size >> 1;
+  const small = new Uint8Array(half * half * 4);
+  const smallKnown = new Uint8Array(half * half);
+  for (let y = 0; y < half; y++) {
+    for (let x = 0; x < half; x++) {
+      const at = y * 2 * size + x * 2;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let n = 0;
+      for (const i of [at, at + 1, at + size, at + size + 1]) {
+        if (!known[i]) continue;
+        r += data[i * 4]!;
+        g += data[i * 4 + 1]!;
+        b += data[i * 4 + 2]!;
+        n++;
+      }
+      if (n === 0) continue;
+      const to = y * half + x;
+      small.set([r / n, g / n, b / n, 255], to * 4);
+      smallKnown[to] = 1;
+    }
+  }
+  // Nothing to take a colour from.
+  if (half === 1 && !smallKnown[0]) return;
+  fillFromCoarser(small, smallKnown, half);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      if (known[i]) continue;
+      const from = ((y >> 1) * half + (x >> 1)) * 4;
+      data[i * 4] = small[from]!;
+      data[i * 4 + 1] = small[from + 1]!;
+      data[i * 4 + 2] = small[from + 2]!;
+    }
+  }
 }

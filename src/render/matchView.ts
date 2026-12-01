@@ -10,7 +10,7 @@ import {doorTile, footprintOf} from '../sim/footprint.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
 import type {EntityId} from '../sim/ids/types.ts';
 import {loadGameArt} from './art/gameArt.ts';
-import {Buildings, facingTurn} from './buildings.ts';
+import {Buildings, facingTurn, floorUnder} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {OverlayLayer} from './debugOverlay.ts';
 import {Fog} from './fog.ts';
@@ -238,7 +238,8 @@ export function createMatchView(init: MatchViewInit): WorldView {
     selectedBox.scale.set(side + 0.08, 1, side + 0.08);
     const x = b.x + side / 2;
     const z = b.y + side / 2;
-    selectedBox.position.set(x, heightAt(world.map, x, z) + 0.05, z);
+    const floor = floorUnder(world.map, footprintOf(b), buildings.art !== null);
+    selectedBox.position.set(x, floor + 0.05, z);
   };
 
   /** The sun's shadow covers the ground in view and no more. */
@@ -389,7 +390,8 @@ export function createMatchView(init: MatchViewInit): WorldView {
       const colour = ghost.ok ? GHOST_OK : GHOST_BAD;
       const x = ghost.x + side / 2;
       const z = ghost.y + side / 2;
-      const floor = heightAt(world.map, x, z);
+      const place = {type: ghost.building, x: ghost.x, y: ghost.y};
+      const floor = floorUnder(world.map, footprintOf(place), art !== null);
       art?.showGhost({
         model: art.kit.model(ghost.building),
         x,
@@ -403,10 +405,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       (ghostBox.material as THREE.MeshLambertMaterial).color.set(colour);
       ghostBase.scale.set(side, 2, side);
       ghostBase.position.set(x, floor + 0.05, z);
-      const door = doorTile(
-        footprintOf({type: ghost.building, x: ghost.x, y: ghost.y}),
-        ghost.facing,
-      );
+      const door = doorTile(footprintOf(place), ghost.facing);
       const dx = door.x + 0.5;
       const dz = door.y + 0.5;
       ghostDoor.scale.set(0.7, 2, 0.7);

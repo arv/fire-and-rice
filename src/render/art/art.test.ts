@@ -10,7 +10,8 @@ import * as Good from '../../sim/ids/goodIdEnum.ts';
 import * as Job from '../../sim/ids/professionIdEnum.ts';
 import * as Action from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
-import {ArtAtlas, WHITE_LAYER} from './atlas.ts';
+import {floorUnder} from '../buildings.ts';
+import {ArtAtlas, bleed, WHITE_LAYER} from './atlas.ts';
 import {bakeGroup, TEAM} from './bake.ts';
 import {heldPhase, workStyle} from './clips.ts';
 import {loadGameArt} from './gameArt.ts';
@@ -57,6 +58,29 @@ describe('the designs the game draws', () => {
     }
     expect(plants('stubble')).toBeGreaterThan(50);
     expect(plants('frozen')).toBeGreaterThan(50);
+  });
+});
+
+describe('the floor under a building', () => {
+  // Level ground but for one tile inside the footprint, which stands higher.
+  const map = (rise: number) => {
+    const height = new Float32Array(8 * 8);
+    height[3 * 8 + 3] = rise;
+    return {size: 8, height} as Parameters<typeof floorUnder>[0];
+  };
+  const footprint = {x: 2, y: 2, side: 2};
+
+  it('is the mean of the ground for a stand-in', () => {
+    // Nine of the sixteen corners counted touch the high tile.
+    expect(floorUnder(map(0.4), footprint, false)).toBeCloseTo(0.05625);
+  });
+
+  it('is the high corner for the art, so nothing flat is buried', () => {
+    expect(floorUnder(map(0.4), footprint, true)).toBeCloseTo(0.1);
+  });
+
+  it('raises the art no further than a limit', () => {
+    expect(floorUnder(map(8), footprint, true)).toBeCloseTo(1.125 + 0.3);
   });
 });
 
@@ -147,6 +171,17 @@ describe('baking a group into one geometry', () => {
     const normal = geometry.getAttribute('normal');
     expect(normal.getZ(0)).toBeCloseTo(1);
     expect(normal.getZ(normal.count - 1)).toBeCloseTo(-1);
+  });
+
+  it('spreads a leaf’s colour under its see-through surround', () => {
+    // Four by four: one opaque green texel in clear black.
+    const data = new Uint8Array(4 * 4 * 4);
+    data.set([10, 200, 30, 255], 5 * 4);
+    bleed(data, 4);
+    for (let i = 0; i < 16; i++) {
+      expect([...data.subarray(i * 4, i * 4 + 3)]).toEqual([10, 200, 30]);
+      expect(data[i * 4 + 3]).toBe(i === 5 ? 255 : 0);
+    }
   });
 
   it('gives each texture a layer of its own, once', () => {
