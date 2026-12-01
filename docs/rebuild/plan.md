@@ -366,6 +366,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | The woodcutter holds the axe wrong (Erik) | Running |
 | Fertilising and stone walls do nothing (Erik: "Build both in a new session") | Running |
 | Each mission offers only its own buildings (Erik: "disable the buildings that are not part of the campaign") | Running; asks Erik about the lists |
+| The fisher stands too far from the water (Erik) | Running |
 
 ### Later
 
