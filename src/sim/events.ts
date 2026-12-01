@@ -31,6 +31,10 @@ export type GameEvent = {playerId: Owner} & (
   | ({kind: E.typhoonWarning; radius: number; atTick: number} & At)
   | {kind: E.seasonChanged; season: SeasonId}
   | {kind: E.tierUnlocked; tier: TierId}
+  /** A tea house has held a ceremony. `rank` is what the samurai it raised
+   * rose to, and (x, y) the building that holds him; 0 and the tea house's
+   * own spot when there was nobody to raise. */
+  | ({kind: E.teaCeremony; rank: number} & At)
   | {kind: E.policyAvailable}
   | {kind: E.prestigeCountdown; leader: Owner; endTick: number}
   | {kind: E.submissionOffered; from: Owner}

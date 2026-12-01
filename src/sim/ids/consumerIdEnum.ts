@@ -18,6 +18,8 @@ export const market = 14 as const;
 export const teaHouse = 15 as const;
 /** Soldiers' gear at a castle, and sake for garrisons. */
 export const military = 16 as const;
+/** The coin a harbour buys saltpetre with. */
+export const imports = 17 as const;
 
 export type construction = typeof construction;
 export type upgrade = typeof upgrade;
@@ -35,3 +37,4 @@ export type stable = typeof stable;
 export type market = typeof market;
 export type teaHouse = typeof teaHouse;
 export type military = typeof military;
+export type imports = typeof imports;

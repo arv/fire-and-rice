@@ -71,6 +71,7 @@ export const CONSUMER_IDS: readonly ConsumerId[] = [
   C.military,
   C.market,
   C.teaHouse,
+  C.imports,
 ];
 
 /** Soldier orders a recruiting building holds at once (guess). */
