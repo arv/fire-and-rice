@@ -5,12 +5,10 @@
  * for the file format and the sim's behaviour: a change to either
  * invalidates old replays alike.
  *
- * 100 starts the Sengoku rebuild. While the rebuild is under way no replay
- * is expected to survive a change, so nothing forces a bump. Before the
- * first build that keeps replays, pin the replay surface again: the old test
- * (git show 047fc869:src/shared/replayVersion.test.ts) hashed every sim file
- * and failed until someone decided whether to bump. It is off because every
- * parallel task would have had to edit its one pinned hash.
+ * 100 starts the Sengoku rebuild. The version is hand-bumped, and
+ * replayVersion.test.ts holds it to account: it pins a hash of the tracked
+ * sim files and the end state of a scripted match in replayPin.json, and
+ * fails until someone decides whether to bump (instructions in the test).
  *
  * 101: a campaign mission refuses the buildings and policies it does not
  * allow, and a new mission moved the last one's number.

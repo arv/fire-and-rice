@@ -362,6 +362,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Tier III economy: harbour, boats, saltpetre (with free markets' discount), powder, matchlocks, musketeers, tea | Merged 2026-12-01. Boats choose loads automatically (Erik: "Automatically"); not tried in multiplayer |
 | Policies, and the castle town | Merged 2026-12-01. Unpaid stipend (Erik: "Army fights weaker"): −25% damage, no healing or ranks until paid |
 | Winning: conquest, prestige and its countdown, surrender, end screen, server-decided matches | Merged 2026-12-01. Prestige goal 300 (Erik) |
+| Replay pin and determinism golden (old-fixes lesson L1) | On branch, not merged. `src/shared/replayVersion.test.ts` pins a hash of the git-tracked sim files and the world hash of a scripted 20-minute three-seat match, in `src/shared/replayPin.json`. After a merge that touches the sim, re-pin: `REPLAY_PIN_UPDATE=1 pnpm exec vitest run src/shared/replayVersion.test.ts`; never hand-merge the hashes |
 | Screens: distribution, statistics, clickable notifications, minimap overlays | Merged 2026-12-01. Rivals' army and rice stay hidden until the match ends (Erik: "Keep them hidden"); only prestige compares live. Known: the top bar wraps to two rows at 1280 px |
 | Map editor finish | Merged 2026-12-01: map checks, fairness table, buildable-room view, new brushes, safe saving |
 | New campaign | Merged 2026-12-01: five missions as outlined (Erik: "Build the five missions as outlined"), from The Mountain Valley to The Road to Kyoto. Only mission 1 has been played by hand; 2–5 are won by a headless stand-in. Mission 4 may be too easy. Erik then asked for a policy mission: "The House Laws" is merged as a sixth mission, with save and replay versions raised to 101 (old saves and replays are refused); not yet played by hand |
@@ -397,7 +398,9 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Doodads from the old game (Erik) | Merged: meadow scatter, pond plants, bank stones, butterflies at true size (Erik: "Real size") |
 | Footprints from the old game (Erik) | Merged: prints on grass that fade; none on paved roads |
 | Rice paddy, second try (Erik, on Fable) | Merged: cut into the ground and bending with the terrain, grassy banks, seasonal rice, sky-reflecting water, visible upgrades; one ground-fitting path shared with the look branch. The farmer still works from the door |
-| Lessons from the old game's fixes (Erik) | Running: read-only review of `main`'s history |
+| Lessons from the old game's fixes (Erik) | Review done (`old-fixes-review.md` in the shared notes): 15 ranked lessons. Erik: run them locally, five at a time. Replay pin and determinism golden merged; demolish fuzz, AI stall watchdog, lost WebGL context and fog leak test running or awaiting review; input tests, HUD counts, save policy and unreachable carriers queued |
+| Rice paddy farmer works in the field | Merged |
+| Workers animate while paused (Erik) | Running |
 | Harbour and fishery jetty into the water (Erik) | Done on `arv/brave-herschel-8bebb9` (fishery `1d8671f2`, harbour `3b51b44d`); not merged |
 
 ### Later
