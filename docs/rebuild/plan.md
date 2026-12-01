@@ -25,6 +25,12 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
 - **Art, for now:** asked in the art task what to change on a painted
   restyle, Erik answered: "Let's use Synty's default look for now... there is
   room for improvements later".
+- **Carriers** (2026-12-01): a wooden back frame, empty or loaded; a carrying
+  pole only for goods that suit it, in tubs, except sake and tea, which hang
+  from its cords. Asked about each, Erik answered "Looks right".
+- **Owner colour** (2026-12-01): settlers show it on their jacket ("Jacket"),
+  the one change to Synty's default look; soldiers by a bigger banner ("C:
+  bigger banner"), with saddle cloths in the owner's colour.
 - **Ground and light:** keep the warm light, darker greens and painted ground
   brought over from `japan` ("Keep it, stop there"). Japanese trees, water and
   grass tufts wait until after milestone 1.
@@ -305,11 +311,17 @@ nothing, and there is no victory screen. The demolish refund goes straight to
 the HQ, rounded down per material; neither was Erik's choice. Mounted soldiers
 can still visibly overlap in crowds. The computer player does not act yet.
 
-**Art designs** for all 26 buildings and the 7 unit kinds are merged
-(2026-12-01), in the preview under `tools/art` only; the game still draws
-stand-in shapes. Before they go in (wave 5): merge and simplify the drawing and
-measure the frame rate. Open: worker jobs and the dark tier III buildings are
-hard to tell apart at game distance.
+**Art in the game** (merged 2026-12-01): the designs for the 26 buildings and
+the units, merged ahead of wave 5; how they are drawn and what that costs is in
+[art.md](art.md), "In the game". Only a dev server on a machine with the private
+art folder draws them: tests and production builds, so any deployed build, still
+draw stand-ins until shipping the art is built. Goods, trees and other resource
+nodes, ground, roads, water, smoke, health bars and badges are stand-ins too.
+With 1,500 people at far zoom the art session measured 42–44 fps (stand-ins
+60); with 500 it measured about 60. Both predate the jacket and banner changes.
+Open: worker jobs and the dark tier III buildings are hard to tell apart at game
+distance (not rechecked since the art went in); `src/render/art/` imports
+recipes and builders from `tools/art/`.
 
 **Gate:** Erik plays economy and a fight.
 
