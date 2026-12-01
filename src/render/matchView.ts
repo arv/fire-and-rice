@@ -29,10 +29,12 @@ import {
   GHOST_BAD,
   GHOST_OK,
   GROUND_BOUNCE,
+  HAZE,
   SELECTION,
   SKY,
   SKY_LIGHT,
   SKY_STRENGTH,
+  SUN_HEIGHT,
   SUN_LIGHT,
   SUN_STRENGTH,
 } from './palette.ts';
@@ -103,13 +105,14 @@ export function createMatchView(init: MatchViewInit): WorldView {
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.34;
+  renderer.toneMappingExposure = 1.32;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   // For the cut across a building still going up (art/buildingLayer.ts).
   renderer.localClippingEnabled = true;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SKY);
+  scene.fog = new THREE.Fog(HAZE, 50, 150);
   const sun = new THREE.DirectionalLight(SUN_LIGHT, SUN_STRENGTH);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
@@ -295,7 +298,11 @@ export function createMatchView(init: MatchViewInit): WorldView {
     const reach = Math.min(world.map.size * 0.6, camera.distance * 0.75 + 4);
     const {x, z} = camera.target;
     sun.target.position.set(x, 0, z);
-    sun.position.set(x - reach * 0.8, reach * 1.5, z + reach * 0.55);
+    sun.position.set(x - reach * 0.8, reach * SUN_HEIGHT, z + reach * 0.55);
+    // Haze from a little past the middle of the view outward.
+    const haze = scene.fog as THREE.Fog;
+    haze.near = camera.distance * 1.0;
+    haze.far = camera.distance * 3.4;
     const s = sun.shadow.camera;
     if (s.right !== reach) {
       s.left = s.bottom = -reach;

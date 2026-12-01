@@ -5,11 +5,11 @@ import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 export const SKY = 0x090b0e;
 
 export const TERRAIN_COLOURS: Record<number, number> = {
-  [Terrain.flat]: 0x587a2e,
-  [Terrain.wetFlat]: 0x3f6438,
-  [Terrain.hillside]: 0x857c3c,
+  [Terrain.flat]: 0x44662a,
+  [Terrain.wetFlat]: 0x335a31,
+  [Terrain.hillside]: 0x786b32,
   [Terrain.mountain]: 0x706f62,
-  [Terrain.forest]: 0x35531d,
+  [Terrain.forest]: 0x2a4518,
   [Terrain.water]: 0x1c3a36,
 };
 /** How much bare earth shows through the grass, by ground, 0..1. */
@@ -23,12 +23,18 @@ export const TERRAIN_BARE: Record<number, number> = {
 };
 export const SOIL = 0x57411f;
 
-/** Warm light, high and from the left. */
-export const SUN_LIGHT = 0xffe6bd;
-export const SUN_STRENGTH = 2.95;
-export const SKY_LIGHT = 0xbfcdea;
-export const GROUND_BOUNCE = 0x75704a;
-export const SKY_STRENGTH = 1.25;
+/** Battle Realms light: a low, golden sun from the left, and a cool, dim
+ * sky for the shade, so the warm and cold sides of everything pull apart. */
+export const SUN_LIGHT = 0xffd49a;
+export const SUN_STRENGTH = 3.1;
+export const SKY_LIGHT = 0x93aac4;
+export const GROUND_BOUNCE = 0x5a5a30;
+export const SKY_STRENGTH = 1.0;
+/** How high the sun stands: its height over its reach on the ground. */
+export const SUN_HEIGHT = 1.05;
+/** The haze that thickens with distance: warm grey-green, as in the valleys
+ * of the game. */
+export const HAZE = 0x8f9a74;
 /** The ground outside the play square is drawn this much darker. */
 export const MARGIN_SHADE = 0.55;
 
