@@ -1,15 +1,15 @@
 /**
  * What buildings ask carriers for on account of people (task 2B), on top of
- * their recipes: food for heavy work, a castle's rice and equipment for new
- * people, and sake for garrisons. The matcher (logisticsMatch.ts) turns
- * each into wants.
+ * their recipes: food for heavy work, rice for new settlers, a castle's
+ * equipment for soldiers, and sake for garrisons. The matcher
+ * (logisticsMatch.ts) turns each into wants.
  */
 import {
   AUTO_ARM_GEAR_ON_HAND,
-  CASTLE_RICE_ON_HAND,
   FOOD_GOODS,
   GARRISON_SAKE_ON_HAND,
   HEAVY_FOOD_ON_HAND,
+  RECRUIT_RICE_ON_HAND,
 } from '../defs/economy.ts';
 import * as Consumer from '../ids/consumerIdEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
@@ -18,6 +18,7 @@ import type {Building, World} from '../world.ts';
 import {isMilitary, recruitsSettlers} from './garrisons.ts';
 import {isHeavyWork, mealsLeft} from './heavyFood.ts';
 import {inbound, isStore, type Bookings} from './logisticsJobs.ts';
+import {riceToHand} from './population.ts';
 import {promotable} from './ranks.ts';
 import {unarmedPlaces} from './soldiers.ts';
 import {getSlice} from './system.ts';
@@ -48,6 +49,17 @@ function coming(
 }
 
 const RICE: readonly GoodId[] = [Good.rice];
+
+/** The rice the headquarters or a castle wants by it for new settlers. */
+export function riceNeed(booked: Bookings, b: Building): Need {
+  const have = riceToHand(booked, b) + inbound(booked, b.id, Good.rice);
+  return {
+    goods: RICE,
+    consumer: Consumer.recruitment,
+    want: RECRUIT_RICE_ON_HAND - have,
+    urgent: 1 - have,
+  };
+}
 
 /**
  * The equipment a castle wants brought: for each soldier ordered there, and
@@ -110,15 +122,10 @@ export function peopleNeeds(
       urgent: (mealsLeft(world, b) > 0 ? 0 : 1) - have,
     });
   }
-  // The headquarters pays from its own shelves; a castle is brought rice.
+  // The headquarters arms from its own shelves; a castle is brought gear.
+  // (The headquarters asks for its rice alone, without coming here.)
   if (recruitsSettlers(b) && !isStore(b)) {
-    const have = coming(booked, b, RICE);
-    out.push({
-      goods: RICE,
-      consumer: Consumer.recruitment,
-      want: CASTLE_RICE_ON_HAND - have,
-      urgent: 1 - have,
-    });
+    out.push(riceNeed(booked, b));
     out.push(...gearNeeds(world, booked, b));
   }
   if (isMilitary(b)) out.push(...sakeNeeds(world, booked, b));

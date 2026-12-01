@@ -5,6 +5,11 @@
  * out. A move that nobody takes leaves no trace, so the order is always about
  * how things stand now.
  *
+ * A working store is wanted for nothing, with one exception: the headquarters
+ * recruits from its shelves, so it asks for rice as a castle does, and it is
+ * brought from a granary or a doorstep. No other store asks for anything, so
+ * nothing is carried back.
+ *
  * The order:
  *  1. whoever has nothing to work with: an empty post, a building without
  *     one cycle's inputs, a site with no material at all;
@@ -47,6 +52,7 @@ import {dict, int} from '../schema.ts';
 import {isDead, type Building, type Unit, type World} from '../world.ts';
 import {isUpgrading, wantsCrew} from './constructionCrew.ts';
 import {militarySupplies} from './fortifications.ts';
+import {recruitsSettlers} from './garrisons.ts';
 import {
   addBooking,
   bookings,
@@ -76,7 +82,7 @@ import {
 import {consumerRank} from './logisticsPriorities.ts';
 import {isMarket, marketWants} from './market.ts';
 import {tileOf, walkRoute} from './movement.ts';
-import {peopleNeeds} from './peopleNeeds.ts';
+import {peopleNeeds, riceNeed, type Need} from './peopleNeeds.ts';
 import {awaitedGoods} from './smithing.ts';
 import {isVacant, postOf} from './staffing.ts';
 import {defineSlice, getSlice} from './system.ts';
@@ -204,6 +210,18 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
   };
   const ask = (good: GoodId, cls: number, ...limits: Limit[]): void =>
     askAs(consumerOf(b), good, cls, ...limits);
+  const askFor = (need: Need): void => {
+    const left = {n: need.want};
+    const urgent = {n: need.urgent};
+    for (const good of need.goods) {
+      askAs(need.consumer, good, URGENT, left, urgent);
+      askAs(need.consumer, good, TOP_UP, left);
+    }
+  };
+  if (isStore(b) && b.state === State.built) {
+    if (recruitsSettlers(b)) askFor(riceNeed(booked, b));
+    return out;
+  }
   // What of the goods on the way an upgrade will take (it is served first).
   const forUpgrade = (good: GoodId): number =>
     isUpgrading(b)
@@ -237,14 +255,7 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
     }
     return out;
   }
-  for (const need of peopleNeeds(world, booked, b)) {
-    const left = {n: need.want};
-    const urgent = {n: need.urgent};
-    for (const good of need.goods) {
-      askAs(need.consumer, good, URGENT, left, urgent);
-      askAs(need.consumer, good, TOP_UP, left);
-    }
-  }
+  for (const need of peopleNeeds(world, booked, b)) askFor(need);
   // A military building's powder (fortifications.ts). Powder on the way to
   // a volley drill going in is the upgrade's, not the garrison's.
   for (const [good, n] of militarySupplies(b)) {
@@ -480,9 +491,7 @@ export function matchSeat(world: World, owner: Owner): void {
   const stores = storesOf(world, owner);
   const wants: Want[] = [];
   for (const b of owned) {
-    if (!b.paused && !(isStore(b) && b.state === State.built)) {
-      wants.push(...wantsOf(world, b, booked));
-    }
+    if (!b.paused) wants.push(...wantsOf(world, b, booked));
   }
 
   for (const unit of free) {
