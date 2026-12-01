@@ -222,6 +222,20 @@ export function applyAnswerSubmission(
   standDown(world, ai.id);
 }
 
+/** A seat has left the match: whatever was offered to or by it is gone, and
+ * so are the counts and the tribute owed. */
+export function forgetSubmissions(world: World, seat: Owner): void {
+  const streaks = getSlice(world, streaksSlice);
+  const player = world.players[seat]!;
+  for (const other of world.players) {
+    withdraw(other, seat);
+    streaks.delete(pairKey(seat, other.id));
+    streaks.delete(pairKey(other.id, seat));
+  }
+  player.offers.length = 0;
+  getSlice(world, tributeSlice).delete(seat);
+}
+
 /** On the last tick of a season, after its work is done. */
 export function tickSubmission(world: World): void {
   if ((world.tick + 1) % SEASON_TICKS !== 0) return;

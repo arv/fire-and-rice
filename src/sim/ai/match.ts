@@ -156,14 +156,7 @@ export function createMatch(setup: MatchSetup): AiMatch {
       }
     }
     for (const player of world.players) {
-      // The hand-off's elimination, which the sim does not decide yet.
-      const stands = [...world.buildings.values()].some(
-        b =>
-          b.owner === player.id &&
-          !b.dead &&
-          (b.type === B.headquarters || b.type === B.castle),
-      );
-      if (!stands) reach(player.id, 'defeated');
+      if (!player.alive) reach(player.id, 'defeated');
     }
     // Nobody reads the outboxes here.
     world.pendingEvents.length = 0;

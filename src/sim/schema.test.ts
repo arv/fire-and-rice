@@ -38,6 +38,11 @@ import {
 } from './schema.ts';
 import {joinCrew} from './systems/constructionCrew.ts';
 import {raisePackHorse} from './systems/productionStable.ts';
+import {
+  castleTimeSlice,
+  honouredSlice,
+  lapsedSlice,
+} from './systems/prestige.ts';
 import {leaveTrade, takeUpPost} from './systems/staffing.ts';
 import {
   harvestsSlice,
@@ -238,6 +243,11 @@ function busyWorld(): World {
   getSlice(world, streaksSlice).set(4, 2);
   getSlice(world, tributeSlice).set(1, 40);
   world.players[0]!.offers = [1];
+  // A samurai counted, a castle part way to its next point, and a countdown
+  // that came to nothing. (The headquarters have seated both seats.)
+  getSlice(world, honouredSlice).set(veteran, 1);
+  getSlice(world, castleTimeSlice).set(0, 600);
+  getSlice(world, lapsedSlice).set(1, 1);
   // Weather is summer's, which this world has not reached.
   getSlice(world, weatherSlice).typhoons = [{x: 3, y: 4, atTick: 9000}];
   return world;

@@ -3,6 +3,8 @@ import {minutes} from './time.ts';
 
 export const PRESTIGE_PER_CEREMONY = 5;
 export const PRESTIGE_PER_RANK4_SAMURAI = 20;
+/** The rank that earns it. */
+export const PRESTIGE_SAMURAI_RANK = 4;
 export const PRESTIGE_PER_CASTLE_MINUTE = 1;
 export const PRESTIGE_GOAL = 1000;
 export const PRESTIGE_COUNTDOWN_TICKS = minutes(5);
