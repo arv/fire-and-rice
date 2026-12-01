@@ -241,7 +241,7 @@ const LEAN: MissionDef = {
     {
       label: 'Grow to 32 people',
       advice:
-        'The headquarters takes in one every half minute while it has rice and there is room. A fort adds ten places.',
+        'The headquarters takes in one every quarter minute while it has rice and there is room. A fort adds ten places.',
       goal: {kind: 'population', count: 32},
     },
     {

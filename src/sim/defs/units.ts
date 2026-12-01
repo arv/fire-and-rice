@@ -100,7 +100,7 @@ export const UNIT_DEFS: readonly UnitDef[] = [
     maxRank: 3,
     ability: Ability.spearWall,
     equipment: {[Good.spear]: 1},
-    stipendTicks: minutes(4),
+    stipendTicks: minutes(2),
     stipendOnlyWarriorClass: true,
   }),
   unit({
@@ -120,7 +120,7 @@ export const UNIT_DEFS: readonly UnitDef[] = [
     maxRank: 3,
     ability: Ability.volley,
     equipment: {[Good.matchlock]: 1},
-    stipendTicks: minutes(4),
+    stipendTicks: minutes(2),
     stipendOnlyWarriorClass: true,
   }),
   unit({
@@ -141,7 +141,7 @@ export const UNIT_DEFS: readonly UnitDef[] = [
     maxRank: 4,
     ability: Ability.charge,
     equipment: {[Good.sword]: 1, [Good.armour]: 1, [Good.horse]: 1},
-    stipendTicks: minutes(2),
+    stipendTicks: minutes(1),
   }),
 ];
 

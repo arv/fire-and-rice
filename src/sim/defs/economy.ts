@@ -13,7 +13,7 @@ export const DEMOLISH_REFUND = 0.5;
 /** Build time per unit of material, counted from the last delivery. */
 export const BUILD_TICKS_PER_MATERIAL = seconds(5);
 
-export const RECRUIT_TICKS = seconds(30);
+export const RECRUIT_TICKS = seconds(15);
 export const RECRUIT_RICE = 1;
 /** Cap before forts, castles and castle towns add theirs (BuildingDef). */
 export const BASE_POPULATION_CAP = 30;
