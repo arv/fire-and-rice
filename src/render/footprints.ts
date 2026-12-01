@@ -26,7 +26,7 @@ import {ribbonCover, type PerPath} from './pathRibbon.ts';
 /** How long a print stays on the ground, in seconds the view has run. */
 export const PRINT_LIFE_S = 30;
 /** A fresh print's strength: pressed into the ground, not stamped in ink. */
-const PRINT_ALPHA = 0.85;
+const PRINT_ALPHA = 0.7;
 /** Tiles walked in one cycle of the walk (art/peopleLayer.ts keeps its feet
  * to this), and so the march between footfalls is half of it. */
 export const WALK_CYCLE = 0.55;
@@ -41,8 +41,8 @@ const STALE_GAP_S = 5;
 const FOOT_OFFSET = 0.03;
 /** The print quad, in tiles: a sandal about 30 cm long on a 4 m tile, with
  * a soft margin in the texture. */
-const PRINT_W = 0.08;
-const PRINT_L = 0.15;
+const PRINT_W = 0.105;
+const PRINT_L = 0.2;
 /** Above the ground, under everything that stands on it. */
 const LIFT = 0.012;
 /** A birth date that kills a print: the fade then holds it at nothing until
@@ -173,12 +173,12 @@ export function printTexture(): THREE.DataTexture {
       }
     }
   };
-  pad(16, 20, 11, 15, 0.9); // sole, toe toward the march
-  pad(16, 47, 8.5, 10, 0.75); // heel
+  pad(16, 20, 12, 16, 1); // sole, toe toward the march
+  pad(16, 47, 9.5, 11, 0.9); // heel
   for (let i = 0; i < w * h; i++) {
-    data[i * 4] = 40;
-    data[i * 4 + 1] = 30;
-    data[i * 4 + 2] = 18;
+    data[i * 4] = 32;
+    data[i * 4 + 1] = 22;
+    data[i * 4 + 2] = 12;
   }
   const texture = new THREE.DataTexture(data, w, h);
   texture.magFilter = THREE.LinearFilter;
