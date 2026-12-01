@@ -32,7 +32,7 @@ runs once per process and every world shares the result.
 Handled today: `moveUnits`, `attackMove`, `attackTarget`, `patrol`,
 `holdPosition`, `stopUnits`, `useAbility`, `garrison`, `ungarrison`
 (orders.ts), `build`, `demolish` (construction),
-`answerSubmission` (victory.ts), `admin`. Other commands nobody lists in a system's `commands` are accepted and
+`answerSubmission` (victory.ts), `choosePolicy` (policies.ts), `admin`. Other commands nobody lists in a system's `commands` are accepted and
 ignored.
 
 The orders carry `queue` (Shift: wait behind the route being walked), and
