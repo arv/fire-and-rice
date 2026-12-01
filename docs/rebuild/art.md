@@ -418,21 +418,27 @@ than a real one). The horse is Quaternius's, standing, without a saddle.
   (2026-12-01), after seeing the buildings without them and with real stock on
   a platform. Real stacks stand just outside the front wall.
 
-- **The fishery's jetty** (`jetty.ts`, `art/jettyPieces.ts`). The design has
-  no water of its own. As in the first game (its `pierFit.ts`), the whole hut
-  turns in steps of 15 degrees until a jetty from its door runs out over the
-  real lake, river or sea, as long as that shore needs. The ghost, the site
-  and the finished hut share one fit (`stances.ts`), laid once. The jetty
+- **The fishery's stage and jetty** (`jetty.ts`, `art/jettyPieces.ts`). The
+  design has no water and no ground of its own: the hut stands on a plank
+  stage, with no footing of earth and no pad while it is built (`onPiles`).
+  As in the first game (its `pierFit.ts`), the whole hut turns in steps of 15
+  degrees until its door looks out over the real lake, river or sea. It moves
+  on its tile up to the bank, the game drives piles under the stage down to
+  the ground, and a level jetty on piles runs from the stage out over the
+  water, as long as that shore needs. The planks clear the highest ground
+  under them and stand at least half a metre over the water. The ghost, the
+  site and the finished hut share one fit (`stances.ts`), laid once. The jetty
   crosses only the hut's own tile and water tiles (and brushes past a corner
   where the water lies cornerwise), so it never meets a path or another
   building, and it keeps off older fisheries' jetties where it can. It aims
   past the line where the art's water is first seen, which is well out from
   where the ground goes under. Where no turn reaches water (31 of 2,622 sites
-  on five made maps), there is no jetty. A fisher at work within about two
-  tiles of its hut walks out and fishes from near the tip (`jettyWalk.ts`);
-  farther off it stands at the bank. Carriers and door goods stay on the sim's
-  door tile. A player's door is always south, so a player cannot build where
-  water lies directly south. **Erik has not seen this decided.**
+  on five made maps), there is a stage and no jetty. A fisher at work within
+  about two tiles of its hut walks out and fishes from near the tip
+  (`jettyWalk.ts`); farther off it stands at the bank. Carriers and door goods
+  stay on the sim's door tile. A player's door is always south, so a player
+  cannot build where water lies directly south. **Erik has not seen this
+  decided.**
 
 Still stand-ins: the ground's shape and paint, health bars and badges.
 

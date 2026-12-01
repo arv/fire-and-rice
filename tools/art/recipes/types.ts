@@ -106,6 +106,9 @@ export interface BuildingRecipe {
   size: 1 | 2 | 3;
   /** The one thing that tells this building apart. */
   tell: string;
+  /** It stands on piles the game drives, with no footing of earth under
+   * it and no pad while it is built. */
+  onPiles?: true;
   /** Where the smoke leaves it while it works, in metres. */
   smoke?: Vec3;
   parts: readonly Part[];

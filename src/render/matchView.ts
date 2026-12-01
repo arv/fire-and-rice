@@ -467,22 +467,19 @@ export function createMatchView(init: MatchViewInit): WorldView {
       const place = {type: ghost.building, x: ghost.x, y: ghost.y};
       const floor = floorUnder(world.map, footprintOf(place), art !== null);
       if (art) {
-        const {turn, jetty} = buildings.preview({
+        const {turn, stage, jetty} = buildings.preview({
           ...place,
           facing: ghost.facing,
         });
-        const y = floor + 0.02;
-        const pieces = jetty
-          ? jettyPieces(art.kit, world.map, footprintOf(place), jetty, y)
-          : [];
+        const lifted = stage && {...stage, level: stage.level + 0.02};
         art.showGhost({
           model: art.kit.model(ghost.building),
-          x,
-          y,
-          z,
+          x: stage?.x ?? x,
+          y: lifted?.level ?? floor + 0.02,
+          z: stage?.z ?? z,
           turn,
           colour,
-          pieces,
+          pieces: lifted ? jettyPieces(art.kit, world.map, lifted, jetty) : [],
         });
       }
       ghostBox.scale.set(side * 0.9, 0.6, side * 0.9);

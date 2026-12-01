@@ -48,7 +48,7 @@ import {fogged, type Fog} from './fog.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {cornerHeight, heightAt, WATER_SURFACE} from './heights.ts';
 import {Instances} from './instances.ts';
-import {JETTY_WIDTH, onJetty, yardEnd, type Jetty} from './jetty.ts';
+import {JETTY_WIDTH, onJetty, type Jetty} from './jetty.ts';
 import type {Deck} from './jettyWalk.ts';
 import {markerFor} from './markerChoice.ts';
 import type {Markers} from './markers.ts';
@@ -202,12 +202,11 @@ function pilesOf(b: BuildingSnap, specs?: PileSpecs): PileAt[] {
 
 function decksOf(shown: ReadonlyMap<EntityId, Shown>): Deck[] {
   const decks: Deck[] = [];
-  for (const {snap, floor, stance} of shown.values()) {
+  for (const {snap, stance} of shown.values()) {
     if (!stance.jetty || snap.state !== BuildingState.built) continue;
     decks.push({
       owner: snap.owner,
       footprint: footprintOf(snap),
-      floor,
       jetty: stance.jetty,
     });
   }
@@ -215,15 +214,15 @@ function decksOf(shown: ReadonlyMap<EntityId, Shown>): Deck[] {
 }
 
 /** Boxes along a jetty's planks, for the pointer to meet. */
-function jettyBoxes(jetty: Jetty, floor: number): THREE.Box3[] {
+function jettyBoxes(jetty: Jetty): THREE.Box3[] {
   const boxes: THREE.Box3[] = [];
   const half = JETTY_WIDTH / 2;
-  for (let along = yardEnd(); along < jetty.length + half; along += half) {
+  for (let along = half; along < jetty.length + half; along += half) {
     const at = onJetty(jetty, Math.min(along, jetty.length - half));
     boxes.push(
       new THREE.Box3(
         new THREE.Vector3(at.x - half, WATER_SURFACE, at.z - half),
-        new THREE.Vector3(at.x + half, floor + 0.12, at.z + half),
+        new THREE.Vector3(at.x + half, jetty.level + 0.08, at.z + half),
       ),
     );
   }
@@ -364,7 +363,11 @@ export class Buildings {
     const stances = this.#fits.stances(this.#map, buildings);
     for (const [id, b] of buildings) {
       const stance = stances.get(id) ?? stanceOf(this.#map, b);
-      const floor = floorUnder(this.#map, footprintOf(b), this.#art !== null);
+      // A stage has its own height; the stand-ins know of none.
+      const staged = this.#art ? stance.stage : null;
+      const floor =
+        staged?.level ??
+        floorUnder(this.#map, footprintOf(b), this.#art !== null);
       const site = b.state === BuildingState.site;
       const paddy =
         !site && b.type === BuildingTypeId.ricePaddy
@@ -383,6 +386,7 @@ export class Buildings {
         floor.toFixed(2),
         stance.turn.toFixed(3),
         stance.jetty?.length.toFixed(2),
+        staged ? [staged.x, staged.z].map(n => n.toFixed(2)).join() : '',
         paddy ? [...Object.values(paddy), this.#artRevision].join() : '',
       ].join();
       let entry = this.#shown.get(id);
@@ -421,7 +425,7 @@ export class Buildings {
     let distance = Infinity;
     for (const [key, {snap, known, height, floor, stance}] of this.#shown) {
       if (!known) continue;
-      for (const spot of stance.jetty ? jettyBoxes(stance.jetty, floor) : []) {
+      for (const spot of stance.jetty ? jettyBoxes(stance.jetty) : []) {
         if (!ray.intersectBox(spot, at)) continue;
         const d = at.distanceTo(ray.origin);
         if (d < distance) {
@@ -524,7 +528,8 @@ export class Buildings {
       if (piece.along <= built) art.add(piece.model, piece.matrix, tint);
     }
     if (b.state === BuildingState.site) {
-      art.add(art.kit.pad(side), square, tint);
+      // A stage on piles has no pad of earth under it.
+      if (!entry.stance.stage) art.add(art.kit.pad(side), square, tint);
       art.add(art.kit.scaffold(side), square, tint);
       // The building rises inside its scaffold.
       if (b.build01 > 0) {
@@ -658,19 +663,22 @@ export class Buildings {
     if (this.#art) {
       const model = this.#art.kit.model(b.type, paddy);
       const side = buildingDef(b.type).size;
+      const {stage} = stance;
       const placed = (turn: number): THREE.Matrix4 =>
-        this.#art!.placing(b.x + side / 2, floor, b.y + side / 2, turn);
+        this.#art!.placing(
+          stage?.x ?? b.x + side / 2,
+          floor,
+          stage?.z ?? b.y + side / 2,
+          turn,
+        );
       const matrix = placed(stance.turn);
       const quarter = Math.PI / 2;
-      const square = placed(Math.round(stance.turn / quarter) * quarter);
-      const jetty = stance.jetty
-        ? jettyPieces(
-            this.#art.kit,
-            this.#map,
-            footprintOf(b),
-            stance.jetty,
-            floor,
-          )
+      // A stage's scaffold stands round it, as it is turned.
+      const square = stage
+        ? matrix
+        : placed(Math.round(stance.turn / quarter) * quarter);
+      const jetty = stage
+        ? jettyPieces(this.#art.kit, this.#map, stage, stance.jetty)
         : [];
       const tint = new THREE.Color(SEAT_COLOURS[b.owner] ?? WALL);
       return {

@@ -6,11 +6,9 @@ import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {generateMap} from '../sim/mapGen.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
 import {
-  deckHeight,
   fitJetty,
   heading,
   type Jetty,
-  yardEnd,
   onJetty,
   type JettyMap,
 } from './jetty.ts';
@@ -85,7 +83,7 @@ describe('fitJetty', () => {
       const tip = onJetty(j, j.length);
       expect(heightAt(map, tip.x, tip.z)).toBeLessThan(WATER_SURFACE - 0.1);
       expect(landUnder(map, HUT, j)).toBeLessThan(0.11);
-      expect(j.length - yardEnd()).toBeGreaterThan(0.59);
+      expect(j.length).toBeGreaterThan(0.39);
     });
   });
 
@@ -105,7 +103,7 @@ describe('fitJetty', () => {
     expect(heading(j.turn).x).toBeCloseTo(dx);
     expect(heading(j.turn).z).toBeCloseTo(dz);
     expect(landUnder(map, HUT, j)).toBeLessThan(0.11);
-    expect(j.length - yardEnd()).toBeGreaterThan(0.59);
+    expect(j.length).toBeGreaterThan(0.39);
   });
 
   it('ends out over the water', () => {
@@ -128,7 +126,15 @@ describe('fitJetty', () => {
   it('keeps clear of another jetty where it can', () => {
     const map = shore((_, y) => y < 4);
     // One lying across the way straight out.
-    const other = {turn: Math.PI / 2, x: 4.3, z: 3.5, length: 0.4, shore: 0};
+    const other = {
+      turn: Math.PI / 2,
+      x: 4.3,
+      z: 3.5,
+      length: 0.4,
+      shore: 0,
+      level: 0,
+      stage: {x: 4, z: 3.5},
+    };
     const j = fitJetty(map, HUT, [other])!;
     expect(j.turn).not.toBeCloseTo(Math.PI);
   });
@@ -162,13 +168,27 @@ describe('fitJetty', () => {
   });
 });
 
-describe('deckHeight', () => {
-  it('starts at the yard and ends just over the water', () => {
+describe('the stage', () => {
+  it('stands toward the bank, clear of the ground and the water', () => {
     const map = shore((_, y) => y < 4);
     const j = fitJetty(map, HUT)!;
-    expect(deckHeight(map, HUT, j, 0.1, 0)).toBeCloseTo(0.135);
-    expect(deckHeight(map, HUT, j, 0.1, j.length)).toBeCloseTo(
-      WATER_SURFACE + 0.07,
-    );
+    expect(j.stage.x).toBeCloseTo(4.5);
+    expect(j.stage.z).toBeLessThan(4.5);
+    expect(j.stage.z).toBeGreaterThan(4.15);
+    expect(j.level).toBeGreaterThan(WATER_SURFACE + 0.11);
+    // Under the hut's own middle, and all along the jetty.
+    expect(j.level).toBeGreaterThan(heightAt(map, j.stage.x, j.stage.z));
+    for (let t = 0; t <= j.length; t += 0.05) {
+      const p = onJetty(j, t);
+      expect(j.level).toBeGreaterThan(heightAt(map, p.x, p.z));
+    }
+  });
+
+  it('stays on its tile where the water lies cornerwise', () => {
+    const j = fitJetty(
+      shore((x, y) => x > 4 && y < 4),
+      HUT,
+    )!;
+    expect(Math.hypot(j.stage.x - 4.5, j.stage.z - 4.5)).toBeLessThan(0.2);
   });
 });

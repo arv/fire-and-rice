@@ -52,7 +52,6 @@ import {
   deckFor,
   nextStep,
   onDeck,
-  planksAt,
   type Deck,
 } from './jettyWalk.ts';
 import {SELECTION, WALL} from './palette.ts';
@@ -498,10 +497,7 @@ export class People {
         m.heading += off * Math.min(1, dt * 14);
       }
 
-      const floor =
-        deck && out
-          ? planksAt(this.#map, deck, {x, y: z})
-          : heightAt(this.#map, x, z);
+      const floor = deck && out ? deck.jetty.level : heightAt(this.#map, x, z);
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) continue;
       const art = this.#art;

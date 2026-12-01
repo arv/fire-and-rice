@@ -6,21 +6,12 @@
  */
 import type {Footprint} from '../sim/footprint.ts';
 import type {Owner} from '../sim/ids/types.ts';
-import {
-  deckHeight,
-  heading,
-  JETTY_WIDTH,
-  onJetty,
-  yardEnd,
-  type Jetty,
-  type JettyMap,
-} from './jetty.ts';
+import {heading, JETTY_WIDTH, onJetty, type Jetty} from './jetty.ts';
 
 /** A built fishery's jetty, as it is drawn. */
 export interface Deck {
   owner: Owner;
   footprint: Footprint;
-  floor: number;
   jetty: Jetty;
 }
 
@@ -39,7 +30,7 @@ const BEFORE_BANK = 0.2;
 const AT_STEP = 0.05;
 
 function boarding(j: Jetty): number {
-  return Math.max(yardEnd(), j.shore - BEFORE_BANK);
+  return Math.max(0, j.shore - BEFORE_BANK);
 }
 
 /** The jetty a fisher of `owner` at work at `at` fishes from: the nearest of
@@ -90,11 +81,4 @@ export function nextStep(j: Jetty, from: Place, goal: Place): Place {
   const at = {x: step.x, y: step.z};
   const there = Math.hypot(from.x - at.x, from.y - at.y) < AT_STEP;
   return there ? goal : at;
-}
-
-/** The height of the planks under a place on a deck. */
-export function planksAt(map: JettyMap, deck: Deck, p: Place): number {
-  const d = heading(deck.jetty.turn);
-  const along = (p.x - deck.jetty.x) * d.x + (p.y - deck.jetty.z) * d.z;
-  return deckHeight(map, deck.footprint, deck.jetty, deck.floor, along);
 }

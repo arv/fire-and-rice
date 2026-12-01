@@ -7,7 +7,7 @@
 import type * as THREE from 'three';
 import {
   jettyDeck,
-  jettyPiles,
+  jettyPile,
 } from '../../../tools/art/designs/buildings/fishery.ts';
 import {paddyAt} from '../../../tools/art/designs/buildings/ricePaddy.ts';
 import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
@@ -112,7 +112,7 @@ export class BuildingKit {
   #models = new Map<string, ArtModel>();
   #pads: ArtModel[] = [];
   #scaffolds: ArtModel[] = [];
-  #jetty: {deck: ArtModel; piles: ArtModel} | null = null;
+  #jetty: {deck: ArtModel; pile: ArtModel} | null = null;
   /** Paddy looks being made. */
   #making = new Set<string>();
   /** Rises when a model asked for earlier has been made. */
@@ -165,7 +165,7 @@ export class BuildingKit {
     }
     kit.#jetty = {
       deck: await kit.#parts('jettyDeck', 1, jettyDeck()),
-      piles: await kit.#parts('jettyPiles', 1, jettyPiles()),
+      pile: await kit.#parts('jettyPile', 1, jettyPile()),
     };
     atlas.commit();
     return kit;
@@ -200,8 +200,8 @@ export class BuildingKit {
     return this.#jetty!.deck;
   }
 
-  jettyPiles(): ArtModel {
-    return this.#jetty!.piles;
+  jettyPile(): ArtModel {
+    return this.#jetty!.pile;
   }
 
   /** What each model weighs, for the report. */
@@ -229,7 +229,8 @@ export class BuildingKit {
 
   #build(recipe: BuildingRecipe): Promise<ArtModel> {
     const side = recipe.size;
-    const parts: Part[] = [...recipe.parts, footing(side)];
+    const parts: Part[] = [...recipe.parts];
+    if (!recipe.onPiles) parts.push(footing(side));
     if (!recipe.parts.some(p => 'flag' in p)) parts.push(ownBanner(side));
     return this.#parts(recipe.key, side, parts, recipe.smoke);
   }

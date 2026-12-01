@@ -16,11 +16,12 @@ const JETTY: Jetty = {
   z: 4.5,
   length: 1.8,
   shore: 1.2,
+  level: 0.1,
+  stage: {x: 4.4, z: 4.4},
 };
 const DECK: Deck = {
   owner: 0,
   footprint: {x: 4, y: 4, side: 1},
-  floor: 0.1,
   jetty: JETTY,
 };
 

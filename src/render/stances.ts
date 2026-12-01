@@ -15,7 +15,7 @@ import type {
 } from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
 import {seaSide} from '../sim/sea.ts';
-import {fitJetty, waterSide, type Jetty} from './jetty.ts';
+import {fitJetty, stageAt, waterSide, type Jetty, type Stage} from './jetty.ts';
 
 /** The turn that takes a model's door, to the south, to each facing. */
 export function facingTurn(facing: number): number {
@@ -26,6 +26,9 @@ export function facingTurn(facing: number): number {
 export interface Stance {
   /** The turn its model is given. */
   turn: number;
+  /** A fishery's stage: where its model stands, and how high. Others stand
+   * in the middle of their footprints, on their floors. */
+  stage: Stage | null;
   /** A fishery's, where one reaches water. */
   jetty: Jetty | null;
 }
@@ -44,12 +47,15 @@ export function stanceOf(
   const f = footprintOf(b);
   if (b.type === BuildingTypeId.fishery) {
     const jetty = fitJetty(map, f, taken);
-    const turn =
-      jetty?.turn ?? facingTurn(waterSide(map, f, b.facing) ?? b.facing);
-    return {turn, jetty};
+    if (jetty) {
+      const {turn, level, stage} = jetty;
+      return {turn, stage: {turn, level, ...stage}, jetty};
+    }
+    const turn = facingTurn(waterSide(map, f, b.facing) ?? b.facing);
+    return {turn, stage: stageAt(map, f, turn), jetty: null};
   }
   const sea = b.type === BuildingTypeId.harbour ? seaSide(map, f) : null;
-  return {turn: facingTurn(sea ?? b.facing), jetty: null};
+  return {turn: facingTurn(sea ?? b.facing), stage: null, jetty: null};
 }
 
 export class JettyFits {
