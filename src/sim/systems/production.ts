@@ -156,7 +156,10 @@ function work(world: World, b: Building, pass: Pass): Work | null {
     if (idle && !isWalking(idle)) idle.action = Action.idle;
     return standing(Status.paused);
   }
-  if (postOf(b) === 0) return null;
+  if (postOf(b) === 0) {
+    // With no worker, there is nobody else to take the pause back.
+    return b.status === Status.paused ? standing(Status.ok) : null;
+  }
   const worker = workerOf(world, b);
   if (!worker) return vacancy(world, b, pass);
   const def = buildingDef(b.type);
