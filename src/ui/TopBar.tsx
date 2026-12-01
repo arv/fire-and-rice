@@ -23,6 +23,7 @@ import {Info, TipButton} from './Tooltip';
 import {
   NO_POLICIES,
   PEOPLE_WORDS,
+  PRESTIGE_WORDS,
   RAIN_WORDS,
   seasonWords,
   TIER_WORDS,
@@ -145,7 +146,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
         </Stat>
         <Stat
           label="Prestige"
-          about="Nothing earns prestige yet, so nobody can win by it."
+          about={PRESTIGE_WORDS}
           value={me()?.prestige ?? 0}
         >
           <Glyph name="prestige" />

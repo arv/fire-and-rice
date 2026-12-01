@@ -18,6 +18,7 @@ import {
 import type {BuildingSnap} from '../protocol/messages';
 import {buildingDef} from '../sim/defs/buildings';
 import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
+import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
 import {upgradeDef} from '../sim/defs/upgrades';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
@@ -25,9 +26,11 @@ import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {GoodId} from '../sim/ids/types';
 import {SELLABLE_GOODS} from '../sim/market';
 import {isAttackable} from '../sim/systems/combatRules';
+import {saltpetreTenths} from '../sim/systems/harbour';
 import {
   auraBonus,
   auraReach,
+  ceremonyLine,
   hasCycle,
   inputLines,
   paddyReach,
@@ -410,6 +413,26 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             <Sales building={b()} hooks={props.hooks} />
           </Show>
           <Pile title="Waiting to be sold" amounts={b().inputs} />
+        </Show>
+
+        <Show when={b().type === BuildingTypeId.teaHouse && !isSite()}>
+          <section>
+            <h3>Ceremony</h3>
+            <div>
+              Each uses 1 tea and earns {PRESTIGE_PER_CEREMONY} prestige.
+            </div>
+            <div class="faint">{ceremonyLine(b(), around())}</div>
+          </section>
+        </Show>
+
+        <Show when={b().type === BuildingTypeId.harbour && !isSite()}>
+          <section>
+            <h3>Imports</h3>
+            <div>
+              Saltpetre at {saltpetreTenths(me()?.economyPolicy ?? 0) / 10} coin
+              each, while your powder mills are short of it.
+            </div>
+          </section>
         </Show>
 
         <Show when={def().speedAura > 0 && !isSite()}>
