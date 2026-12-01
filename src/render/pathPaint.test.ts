@@ -279,3 +279,19 @@ describe('the picture of the paths', () => {
     expect(paint.pixels).toEqual(new PathPaint(map).pixels);
   });
 });
+
+describe('PathPaint after a lost context', () => {
+  it('sends the whole picture again, not the strip last changed', () => {
+    const paint = new PathPaint(lane);
+    // As three.js does on its first upload.
+    paint.texture.onUpdate?.(paint.texture);
+    paint.setYards([{x: 2, y: 2, side: 2}]);
+    expect(paint.texture.updateRanges.length).toBeGreaterThan(0);
+    paint.reupload();
+    expect(paint.texture.updateRanges).toHaveLength(0);
+    // Until the new texture has been sent whole, later changes may not be
+    // sent as strips either.
+    paint.setYards([{x: 6, y: 6, side: 2}]);
+    expect(paint.texture.updateRanges).toHaveLength(0);
+  });
+});

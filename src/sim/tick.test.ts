@@ -114,6 +114,8 @@ describe('orders', () => {
 
   it('build and demolish, and the record leaves at the end of the tick', () => {
     const world = bareWorld();
+    // A person builds where it can see.
+    spawnUnit(world, UnitTypeId.settler, 0, 40.5, 38.5);
     tickWorld(world, [
       {
         playerId: 0,
@@ -139,6 +141,7 @@ describe('orders', () => {
 
   it('may build over the door of what the same tick demolished', () => {
     const world = bareWorld();
+    spawnUnit(world, UnitTypeId.settler, 0, 40.5, 38.5);
     const build = (y: number) =>
       ({
         playerId: 0,

@@ -61,6 +61,10 @@ export interface ViewStats {
   distance: number;
   /** Whether the art is drawn, still coming, or not to be had. */
   art: 'on' | 'loading' | 'none';
+  /** What the renderer holds on the graphics chip (the leak test's gauge). */
+  geometries: number;
+  textures: number;
+  programs: number;
 }
 
 export interface WorldView extends MatchView {
@@ -122,6 +126,31 @@ function yardsOf(
     out.push(footprintOf(b));
   }
   return out;
+}
+
+/** Every texture a material draws with: its own, its shader's uniforms and
+ * the uniforms three.js compiled it with (which is where an
+ * onBeforeCompile's extras end up). */
+function texturesOf(
+  renderer: THREE.WebGLRenderer,
+  material: THREE.Material,
+): Set<THREE.Texture> {
+  const found = new Set<THREE.Texture>();
+  const take = (value: unknown): void => {
+    if (value instanceof THREE.Texture) found.add(value);
+    else if (Array.isArray(value)) value.forEach(take);
+  };
+  for (const value of Object.values(material)) take(value);
+  const compiled = renderer.properties.get(material) as {
+    uniforms?: Record<string, {value: unknown}>;
+  };
+  for (const uniforms of [
+    (material as Partial<THREE.ShaderMaterial>).uniforms,
+    compiled.uniforms,
+  ]) {
+    for (const uniform of Object.values(uniforms ?? {})) take(uniform.value);
+  }
+  return found;
 }
 
 export function createMatchView(init: MatchViewInit): WorldView {
@@ -258,6 +287,13 @@ export function createMatchView(init: MatchViewInit): WorldView {
   );
   const pacer = batteryFramePacer();
   let last = performance.now();
+  /** How fast the game runs: 0 paused, 1 normal, 2 and 4 faster. */
+  let pace = 1;
+  /** The animation clock of all that the sim drives. It stands still while
+   * the game is paused and runs fast when it is. Camera, fog polling and
+   * the snapshot blend stay on wall time. */
+  let gameMs = last;
+  let gameLast = last;
   let fogAt = -Infinity;
 
   const resize = (): void => {
@@ -266,6 +302,31 @@ export function createMatchView(init: MatchViewInit): WorldView {
     camera.resize();
   };
   resize();
+
+  // A GPU process kill (a phone short of memory), a driver reset or a sleep
+  // takes the context. three.js stops drawing on loss and, on restore,
+  // forgets what it had uploaded so that every texture, buffer, shader and
+  // shadow map goes up again on first use; what is ours to do is to stop
+  // asking, drop the fences that died with the context, and re-send the
+  // pictures we update in strips.
+  let contextLost = false;
+  const loseContext = (event: Event): void => {
+    event.preventDefault();
+    contextLost = true;
+    frames.forget();
+    init.onContextLoss?.(true);
+  };
+  const restoreContext = (): void => {
+    // three's own listener ran first (it was added in its constructor).
+    ground.reupload();
+    frames.forget();
+    resize();
+    fogAt = -Infinity;
+    contextLost = false;
+    init.onContextLoss?.(false);
+  };
+  canvas.addEventListener('webglcontextlost', loseContext);
+  canvas.addEventListener('webglcontextrestored', restoreContext);
 
   const ray = new THREE.Raycaster();
   const aim = (clientX: number, clientY: number): THREE.Ray => {
@@ -377,7 +438,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       landscape?.refresh(
         tiles,
         world.buildings,
-        msg ? performance.now() : null,
+        msg ? gameMs : null,
       );
       let seasonal = false;
       if (msg?.cargo) people.carrying(msg.cargo);
@@ -403,10 +464,14 @@ export function createMatchView(init: MatchViewInit): WorldView {
       }
     },
     frame(nowMs) {
+      if (contextLost) return false;
       if (!frames.ready() || !pacer.due(nowMs)) return false;
-      const dt = Math.min(0.1, Math.max(0, (nowMs - last) / 1000));
-      camera.step(dt);
+      const wall = Math.min(0.1, Math.max(0, (nowMs - last) / 1000));
+      camera.step(wall);
       last = nowMs;
+      const dt = wall * pace;
+      gameMs += Math.min(100, Math.max(0, nowMs - gameLast)) * pace;
+      gameLast = nowMs;
       camera.three.updateMatrixWorld();
       viewProjection.multiplyMatrices(
         camera.three.projectionMatrix,
@@ -417,7 +482,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       // The snow comes and goes over a few seconds.
       const lying = ground.snow.value;
       ground.snow.value += Math.max(-dt / 4, Math.min(dt / 4, snowing - lying));
-      const gloom = weather.frame(nowMs, dt, camera.target.x, camera.target.z);
+      const gloom = weather.frame(gameMs, dt, camera.target.x, camera.target.z);
       sun.intensity = SUN_STRENGTH * (1 - 0.55 * gloom);
       sky.intensity = SKY_STRENGTH * (1 - 0.2 * gloom);
 
@@ -427,11 +492,11 @@ export function createMatchView(init: MatchViewInit): WorldView {
         if (fog.on) fogAt = nowMs;
       }
       goods.begin();
-      markers.begin(badgePixels(camera.distance), nowMs);
-      people.frame(units, nowMs, frustum, goods);
-      landscape?.begin(nowMs, frustum);
-      buildings.frame(nowMs, goods, markers, frustum);
-      landscape?.frame(nowMs, frustum);
+      markers.begin(badgePixels(camera.distance), gameMs);
+      people.frame(units, nowMs, frustum, goods, pace, gameMs);
+      landscape?.begin(gameMs, frustum);
+      buildings.frame(gameMs, goods, markers, frustum);
+      landscape?.frame(gameMs, frustum);
       goods.end();
       markers.end();
       renderer.render(scene, camera.three);
@@ -550,6 +615,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
       showReach();
     },
     setDebugOverlay: next => overlay.set(next),
+    setPace(next) {
+      pace = next;
+    },
     focusOn: (x, y) => camera.focusOn(x, y),
     viewCorners() {
       const r = canvas.getBoundingClientRect();
@@ -564,6 +632,19 @@ export function createMatchView(init: MatchViewInit): WorldView {
     resize,
     dispose() {
       disposed = true;
+      // Before the layers dispose their materials, which forgets what each
+      // was compiled with.
+      const textures = new Set<THREE.Texture>();
+      const geometries = new Set<THREE.BufferGeometry>();
+      scene.traverse(thing => {
+        const {geometry, material} = thing as Partial<THREE.Mesh>;
+        if (geometry) geometries.add(geometry);
+        for (const m of [material ?? []].flat()) {
+          for (const t of texturesOf(renderer, m)) textures.add(t);
+        }
+      });
+      canvas.removeEventListener('webglcontextlost', loseContext);
+      canvas.removeEventListener('webglcontextrestored', restoreContext);
       camera.dispose();
       frames.dispose();
       buildings.dispose();
@@ -579,9 +660,22 @@ export function createMatchView(init: MatchViewInit): WorldView {
       scene.traverse(thing => {
         const {geometry, material} = thing as Partial<THREE.Mesh>;
         geometry?.dispose();
-        for (const m of [material ?? []].flat()) m.dispose();
+        for (const m of [material ?? []].flat()) {
+          m.dispose();
+        }
       });
+      // Textures are often one per page, not per view (the grass, the wear
+      // noise, the atlas): three.js hangs a listener on each that reaches
+      // this renderer, so left alone, the first match's context stays
+      // reachable for the life of the page.
+      for (const texture of textures) texture.dispose();
+      // Likewise the art kit's shapes, shared by every match of the page.
+      for (const geometry of geometries) geometry.dispose();
       renderer.dispose();
+      // Give the context back now, not whenever the collector gets to the
+      // canvas: five matches in a row otherwise hold five contexts and all
+      // that is uploaded to them.
+      renderer.forceContextLoss();
     },
     stats: () => ({
       drawCalls: renderer.info.render.calls,
@@ -589,6 +683,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
       people: people.count,
       distance: camera.distance,
       art: artState,
+      geometries: renderer.info.memory.geometries,
+      textures: renderer.info.memory.textures,
+      programs: renderer.info.programs?.length ?? 0,
     }),
     setDistance: d => camera.setDistance(d),
   };
