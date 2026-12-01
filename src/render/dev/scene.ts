@@ -14,6 +14,9 @@
  *   bare=1                 no panel, for screenshots
  *   tick=7200              the time of year the fields and snow show
  *   slope=0.4              tilt the ground under every mine, quarry and paddy, this much a tile
+ *   cliff=1.5             step the ground down this much on the east side of each mine
+ *   of=1                   with on: look at the building, not its door
+ *   level=1                with slope: level each footprint to its mean, as the builders do
  *   nopaths=1              strip the paving, so walkers cross grass and leave prints
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
@@ -22,7 +25,11 @@ import type {StructuralUpdate} from '../../protocol/messages.ts';
 import {PUBLISH_INTERVAL_MS, SAB_BYTES} from '../../protocol/sabLayout.ts';
 import {SabReader, SabWriter} from '../../protocol/sabLayout.ts';
 import {buildingDef} from '../../sim/defs/buildings.ts';
-import {doorTile, footprintOf} from '../../sim/footprint.ts';
+import {
+  doorTile,
+  footprintOf,
+  forEachFootprintTile,
+} from '../../sim/footprint.ts';
 import {MAX_DISTANCE} from '../camera.ts';
 import {FrameMeter, type FrameReading} from '../frameMeter.ts';
 import {createMatchView} from '../matchView.ts';
@@ -33,17 +40,38 @@ const walkers = Number(params.get('walkers') ?? 500);
 const town = makeTown(walkers, Number(params.get('size') ?? 112));
 const whole = params.has('whole');
 const slope = Number(params.get('slope') ?? 0);
-if (slope > 0) {
+// A drop of this many tiles on the downhill side of each mine, a step in the
+// hill that the footprint's levelling stands on the edge of.
+const cliff = Number(params.get('cliff') ?? 0);
+if (slope > 0 || cliff > 0) {
   const {map} = town;
   for (const b of town.buildings.values()) {
     const key = buildingDef(b.type).key;
     if (key !== 'quarry' && key !== 'ironSandPit' && key !== 'ricePaddy') {
       continue;
     }
-    for (let y = b.y - 2; y < b.y + 5; y++) {
-      for (let x = b.x - 3; x < b.x + 6; x++) {
-        map.height[y * map.size + x]! += (x - b.x) * slope;
+    // A tilt that fades out over a dozen tiles, so there is a hill, not a
+    // cliff, at the edge of it.
+    for (let y = b.y - 12; y < b.y + 12; y++) {
+      for (let x = b.x - 12; x < b.x + 12; x++) {
+        const fade = Math.max(0, 1 - Math.hypot(x - b.x, y - b.y) / 12);
+        map.height[y * map.size + x]! += (x - b.x) * slope * fade;
       }
+    }
+    for (let y = b.y - 8; y < b.y + 8; y++) {
+      for (let x = b.x + 2; x < b.x + 8; x++) {
+        map.height[y * map.size + x]! -= cliff;
+      }
+    }
+    // The builders level the footprint to its mean (construction.ts), which
+    // leaves a cliff to the hill around it.
+    if (params.has('level')) {
+      const tiles: number[] = [];
+      forEachFootprintTile(footprintOf(b), (x, y) =>
+        tiles.push(y * map.size + x),
+      );
+      const mean = tiles.reduce((s, i) => s + map.height[i]!, 0) / tiles.length;
+      for (const i of tiles) map.height[i] = mean;
     }
   }
 }
@@ -89,7 +117,9 @@ function show(name: string): void {
   )[Number(nth ?? 0)];
   if (on) {
     const door = doorTile(footprintOf(on), on.facing);
-    view.focusOn(door.x + 0.5, door.y + 0.5);
+    // `on` looks at the door, `of` at the building's middle.
+    if (params.has('of')) view.focusOn(on.x + 0.5, on.y - 1);
+    else view.focusOn(door.x + 0.5, door.y + 0.5);
   } else {
     view.focusOn(town.centre.x + dx!, town.centre.y + dy!);
   }

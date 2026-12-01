@@ -50,6 +50,12 @@ vec4 artTexel = texture( uArt, vec3( vArtUv, floor( vArt.x + 0.5 ) ) );`;
  * metres: every vertex below this is brought down to the ground. */
 export const FOOTING_BOTTOM = -2;
 
+/** A footing's bottom spreads out as the ground falls away, so that it is a
+ * bank, not a wall: this many metres out for each metre down, to at most
+ * this many. */
+const BANK_BATTER = 1.4;
+const BANK_REACH = 4;
+
 /** How far under the drawn ground a vertex fitted by `aFit` goes, in tiles. */
 const FIT_SINK = 0.015;
 
@@ -83,9 +89,19 @@ const FIT = /* glsl */ `
 #ifdef USE_INSTANCING
 if ( transformed.y < ${FOOTING_BOTTOM.toFixed(1)} ) {
   mat4 fitM = modelMatrix * instanceMatrix;
-  vec4 fitW = fitM * vec4( transformed, 1.0 );
+  float fitScale = length( fitM[1].xyz );
+  vec3 fitHome = transformed;
+  vec2 fitOut = sign( fitHome.xz );
+  float fitSpread = 0.0;
+  vec4 fitW = fitM * vec4( fitHome, 1.0 );
+  for ( int i = 0; i < 4; i ++ ) {
+    transformed.xz = fitHome.xz + fitOut * fitSpread;
+    fitW = fitM * vec4( transformed, 1.0 );
+    float fitDrop = ( fitM[3].y - groundAt( fitW.xz ) ) / fitScale;
+    fitSpread = clamp( fitDrop * ${BANK_BATTER.toFixed(2)}, 0.0, ${BANK_REACH.toFixed(2)} );
+  }
   float fitWant = min( fitW.y, groundAt( fitW.xz ) - 0.12 );
-  transformed.y += ( fitWant - fitW.y ) / length( fitM[1].xyz );
+  transformed.y += ( fitWant - fitW.y ) / fitScale;
 } else if ( ${FIT_ATTRIBUTE} != 0.0 ) {
   mat4 fitM = modelMatrix * instanceMatrix;
   vec4 fitW = fitM * vec4( transformed, 1.0 );
