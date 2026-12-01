@@ -20,14 +20,14 @@ import {Alerts} from './Alerts';
 import {BuildingPanel} from './BuildingPanel';
 import {PLACEMENT_WORDS, footprintWords, siteWords} from './buildLock';
 import {BuildMenu} from './BuildMenu';
+import {DistributionWindow} from './Distribution';
 import {EndScreen, SurrenderDialog} from './EndScreen';
 import {countdownLine, stillPlaying} from './endView';
-import {DistributionWindow} from './Distribution';
 import type {HudHooks} from './hooks';
 import {Glyph, type GlyphName} from './icons';
 import {Minimap} from './Minimap';
-import {StatisticsWindow} from './Statistics';
 import {useMe} from './standing';
+import {StatisticsWindow} from './Statistics';
 import {
   army,
   debugLines,

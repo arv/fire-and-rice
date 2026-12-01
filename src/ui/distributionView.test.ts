@@ -29,6 +29,15 @@ describe('the distribution lists', () => {
     );
   });
 
+  it('knows who tier III added', () => {
+    for (const good of [Good.charcoal, Good.pigIron]) {
+      expect(of(good).consumers).toEqual(
+        expect.arrayContaining([C.smithy, C.smithyMatchlocks]),
+      );
+    }
+    expect(of(Good.coin).consumers).toContain(C.imports);
+  });
+
   it('names every consumer and lists none twice', () => {
     for (const c of CONSUMER_IDS) expect(CONSUMER_NAMES[c]).toBeTruthy();
     for (const c of CONTESTS) {

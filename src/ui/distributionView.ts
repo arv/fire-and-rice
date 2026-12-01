@@ -49,10 +49,15 @@ function askersOf(good: GoodId): Set<ConsumerId> {
   for (const def of BUILDING_DEFS) {
     if (def.buildable && has(def.cost)) out.add(C.construction);
     const consumer = CONSUMER_OF[def.id];
-    if (consumer !== undefined && def.recipes.some(r => has(r.inputs))) {
-      out.add(consumer);
+    if (consumer === undefined) continue;
+    for (const r of def.recipes) {
+      if (!has(r.inputs)) continue;
+      // A smithy forging matchlocks stands apart (logisticsMatch.ts).
+      out.add(Good.matchlock in r.outputs ? C.smithyMatchlocks : consumer);
     }
   }
+  // A harbour asks for the coin it buys saltpetre with (harbour.ts).
+  if (good === Good.coin) out.add(C.imports);
   if (UPGRADE_DEFS.some(u => has(u.cost))) out.add(C.upgrade);
   if (FOOD_GOODS.includes(good)) out.add(C.workerFood);
   if (good === Good.rice) out.add(C.recruitment);

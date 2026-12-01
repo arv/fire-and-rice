@@ -8,6 +8,7 @@ import './alerts.css';
 import {alerts, dismissAlert, type Alert} from './alertView';
 import type {HudHooks} from './hooks';
 import {Glyph} from './icons';
+import {POLICY_SHEET_ID} from './Policies';
 import {TipButton} from './Tooltip';
 
 function Card(props: {alert: Alert; hooks: HudHooks}): JSX.Element {
@@ -18,7 +19,11 @@ function Card(props: {alert: Alert; hooks: HudHooks}): JSX.Element {
     >
       <TipButton
         class="go"
-        tip="Go there."
+        // This card also opens the sheet where the choice is made.
+        popovertarget={
+          props.alert.key === 'policy' ? POLICY_SHEET_ID : undefined
+        }
+        tip={props.alert.key === 'policy' ? 'Choose them.' : 'Go there.'}
         onClick={() => {
           const {x, y, buildingId} = props.alert.at;
           props.hooks.onJump(x, y, buildingId);

@@ -18,8 +18,8 @@ import {professionDef} from '../defs/professions.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
 import {counts, record, type Infer} from '../schema.ts';
 import type {Building, Unit, World} from '../world.ts';
-import {cargoSlice} from './shippingState.ts';
 import {noteMade, noteUsed} from './history.ts';
+import {cargoSlice} from './shippingState.ts';
 import {defineSlice, getSlice} from './system.ts';
 
 const LEDGER = record({
@@ -83,7 +83,8 @@ function buildingPiles(b: Building): GoodAmounts[] {
  * first, staffing.ts.) */
 export function loseUnitGoods(world: World, unit: Unit): void {
   const cargo = getSlice(world, cargoSlice).get(unit.id);
-  for (const line of cargo ?? []) consume(world, unit.owner, line.good, line.count);
+  for (const line of cargo ?? [])
+    consume(world, unit.owner, line.good, line.count);
   getSlice(world, cargoSlice).delete(unit.id);
   if (unit.carryGood !== NO_GOOD) {
     consume(world, unit.owner, unit.carryGood, unit.carryCount);
