@@ -136,10 +136,10 @@ describe('the computer player', () => {
 
   it('takes the town over after a restart, with no memory', () => {
     const match = createMatch({seed: 7, seats: 2});
-    match.run(minutes(10) + 7);
+    match.run(minutes(7) + 7);
     for (let i = 0; i < 3; i++) {
       match.restore();
-      match.run(minutes(3));
+      match.run(minutes(2));
     }
     for (const seat of [0, 1]) {
       // The iron line goes up across the restarts, and nothing is thrown
@@ -152,14 +152,14 @@ describe('the computer player', () => {
     expect(checkInvariants(match.world).violations).toEqual([]);
   });
 
-  it('forges its first spear by minute 30', () => {
+  it('forges its first spear by minute 16', () => {
     // Seed 1 has its iron far off in the mountains: it has to be looked for,
     // and the shovel for it saved.
     const match = createMatch({seed: 1, seats: 2});
-    match.run(minutes(28));
+    match.run(minutes(16));
     for (const record of match.seats) {
-      expect(record.milestones.firstPigIron).toBeLessThan(minutes(22));
-      expect(record.milestones.firstSpearForged).toBeLessThan(minutes(28));
+      expect(record.milestones.firstPigIron).toBeLessThan(minutes(13));
+      expect(record.milestones.firstSpearForged).toBeLessThan(minutes(16));
     }
   });
 });

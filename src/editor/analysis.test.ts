@@ -59,7 +59,11 @@ describe('analyse', () => {
   });
 
   it('does not call a generated three-seat map lopsided as a whole', () => {
-    const state = createGeneratedMap({size: 128, players: 3, seed: 1});
+    const state = createGeneratedMap({
+      size: MAP_SIZE_BY_SEATS[3]!,
+      players: 3,
+      seed: 1,
+    });
     expect(texts(state)).toEqual([]);
   });
 
@@ -104,7 +108,7 @@ describe('analyse', () => {
 
   it('notices a map for some seats at another size', () => {
     expect(texts(createBlankMap({size: 96, players: 2})).join()).toContain(
-      '2-player maps are 112',
+      `2-player maps are ${MAP_SIZE_BY_SEATS[2]}`,
     );
   });
 

@@ -146,7 +146,7 @@ function gather(
 
 /** Smithy cycle: 1 pig iron + 1 charcoal → one tool, spear or armour. */
 function smithing(output: GoodAmounts): RecipeDef {
-  return convert({[Good.pigIron]: 1, [Good.charcoal]: 1}, output, seconds(60));
+  return convert({[Good.pigIron]: 1, [Good.charcoal]: 1}, output, seconds(30));
 }
 
 /** How far a rock or sand gatherer reaches (guess; its own tile for the pit,
@@ -178,7 +178,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     worker: Job.woodcutter,
     cost: logs(2),
     radius: 6,
-    recipes: [gather(Node.tree, 6, {[Good.log]: 1}, seconds(40))],
+    recipes: [gather(Node.tree, 6, {[Good.log]: 1}, seconds(20))],
   }),
   building({
     id: B.charcoalKiln,
@@ -193,7 +193,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
       convert(
         {[Good.log]: 2},
         {[Good.charcoal]: 1, [Good.ash]: 1},
-        seconds(60),
+        seconds(30),
       ),
     ],
   }),
@@ -209,8 +209,8 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     cost: logs(2),
     radius: QUARRY_RADIUS,
     recipes: [
-      gather(Node.rock, QUARRY_RADIUS, {[Good.stone]: 1}, seconds(50)),
-      gather(Node.sulfurVent, QUARRY_RADIUS, {[Good.sulfur]: 1}, seconds(60)),
+      gather(Node.rock, QUARRY_RADIUS, {[Good.stone]: 1}, seconds(25)),
+      gather(Node.sulfurVent, QUARRY_RADIUS, {[Good.sulfur]: 1}, seconds(30)),
     ],
   }),
   building({
@@ -236,7 +236,9 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     worker: Job.fisher,
     cost: logs(2),
     radius: 6, // guess
-    recipes: [gather(Node.fish, 6, {[Good.fish]: 1}, seconds(45), seconds(90))],
+    recipes: [
+      gather(Node.fish, 6, {[Good.fish]: 1}, seconds(22.5), seconds(45)),
+    ],
   }),
   building({
     id: B.market,
@@ -313,7 +315,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     site: Site.onIronSand,
     worker: Job.digger,
     cost: logs(2),
-    recipes: [gather(Node.ironSand, 0, {[Good.ironSand]: 1}, seconds(45))],
+    recipes: [gather(Node.ironSand, 0, {[Good.ironSand]: 1}, seconds(22.5))],
   }),
   building({
     id: B.tatara,
@@ -328,7 +330,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
       convert(
         {[Good.ironSand]: 2, [Good.charcoal]: 2},
         {[Good.pigIron]: 2, [Good.steel]: 1},
-        seconds(120),
+        seconds(60),
       ),
     ],
   }),
@@ -353,7 +355,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
       convert(
         {[Good.pigIron]: 2, [Good.charcoal]: 1},
         {[Good.matchlock]: 1},
-        seconds(90),
+        seconds(45),
         Tier.province,
       ),
     ],
@@ -377,7 +379,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     tab: Tab.food,
     worker: Job.brewer,
     cost: logs(3, 2),
-    recipes: [convert({[Good.rice]: 2}, {[Good.sake]: 1}, seconds(90))],
+    recipes: [convert({[Good.rice]: 2}, {[Good.sake]: 1}, seconds(45))],
   }),
   building({
     id: B.stable,
@@ -388,7 +390,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     tab: Tab.logistics,
     worker: Job.groom,
     cost: logs(4, 2),
-    recipes: [convert({[Good.straw]: 4}, {[Good.horse]: 1}, seconds(180))],
+    recipes: [convert({[Good.straw]: 4}, {[Good.horse]: 1}, seconds(90))],
   }),
   building({
     id: B.scribeHouse,
@@ -441,7 +443,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
       convert(
         {[Good.steel]: 1, [Good.charcoal]: 1},
         {[Good.sword]: 1},
-        seconds(90),
+        seconds(45),
       ),
     ],
   }),
@@ -458,7 +460,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
       convert(
         {[Good.saltpetre]: 1, [Good.sulfur]: 1, [Good.charcoal]: 1},
         {[Good.gunpowder]: 2},
-        seconds(90),
+        seconds(45),
       ),
     ],
   }),
@@ -495,7 +497,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     worker: Job.teaMaster,
     cost: logs(3, 2, {[Good.coin]: 5}),
     // One ceremony consumes one tea; its effect is in defs/prestige.ts.
-    recipes: [convert({[Good.tea]: 1}, {}, seconds(60))],
+    recipes: [convert({[Good.tea]: 1}, {}, seconds(30))],
   }),
   building({
     id: B.castleTown,
@@ -523,9 +525,9 @@ export function buildingDef(id: BuildingTypeId): BuildingDef {
 }
 
 /** The forester plants one tree this often. */
-export const FORESTER_PLANT_TICKS = seconds(25);
+export const FORESTER_PLANT_TICKS = seconds(12.5);
 /** A planted sapling is a mature tree after this long. */
-export const TREE_MATURE_TICKS = seconds(6 * 60);
+export const TREE_MATURE_TICKS = seconds(3 * 60);
 /** The scribe surveys one paddy in this long, once. */
 export const SURVEY_TICKS = seconds(60);
 /** A forester or scribe works at least this long where it went, however long

@@ -5,7 +5,8 @@ import type {SeasonId} from '../ids/types.ts';
 import type {GoodAmounts} from './goods.ts';
 import {minutes, seconds} from './time.ts';
 
-export const SEASON_TICKS = minutes(4);
+/** A year is 8 minutes (Erik, 2026-12-01; it was 16): 2 minutes a season. */
+export const SEASON_TICKS = minutes(2);
 export const SEASONS_PER_YEAR = 4;
 export const YEAR_TICKS = SEASON_TICKS * SEASONS_PER_YEAR;
 
@@ -59,11 +60,11 @@ export const PADDY_LOAD: Readonly<GoodAmounts> = {
 };
 /** The farmer's work to plant a field, at any time in spring. A field not
  * planted when spring ends waits a year (the time is a guess). */
-export const PADDY_PLANT_TICKS = seconds(20);
+export const PADDY_PLANT_TICKS = seconds(10);
 /** The farmer's work to reap a full field, evenly over its loads, onto a
  * door stack that has no cap (the time is a guess). What is still standing
  * when winter comes is lost (guess). */
-export const PADDY_REAP_TICKS = seconds(60);
+export const PADDY_REAP_TICKS = seconds(30);
 /** A tea plantation's year, split between the spring and summer picks. */
 export const TEA_PER_YEAR = 6;
 export const TEA_PICK_SEASONS: readonly SeasonId[] = [
@@ -72,10 +73,10 @@ export const TEA_PICK_SEASONS: readonly SeasonId[] = [
 ];
 export const TEA_PER_PICK = TEA_PER_YEAR / TEA_PICK_SEASONS.length;
 /** The farmer's work to take one pick, evenly over its loads (guess). */
-export const TEA_PICK_TICKS = seconds(60);
+export const TEA_PICK_TICKS = seconds(30);
 
 export const TYPHOONS_PER_SUMMER = {min: 1, max: 2} as const;
-export const TYPHOON_WARNING_TICKS = seconds(30);
+export const TYPHOON_WARNING_TICKS = seconds(20);
 export const TYPHOON_RADIUS = 15;
 /** How long a typhoon rages once it has arrived: the fields are damaged as
  * it arrives, the rest is for the eye (guess). */

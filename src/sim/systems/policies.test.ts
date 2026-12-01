@@ -190,14 +190,14 @@ function army(world: World, kind: UnitType, count: number): void {
 }
 
 describe('stipends', () => {
-  it('cost a warrior class 1 rice per 4 minutes a soldier', () => {
+  it('cost a warrior class 1 rice per 2 minutes a soldier', () => {
     const {world, granary} = paymaster(20);
     world.players[0]!.warriorPolicy = PolicyId.warriorClass;
     army(world, UnitTypeId.ashigaru, 2);
     army(world, UnitTypeId.musketeer, 1);
     const mark = markLedger(world);
     run(world, 4 * MINUTE);
-    expect(goodCount(granary.stock, GoodId.rice)).toBe(17);
+    expect(goodCount(granary.stock, GoodId.rice)).toBe(14);
     expect(stipendOwed(world, 0)).toBe(0);
     expect(checkLedger(world, mark)).toEqual([]);
   });
@@ -213,13 +213,13 @@ describe('stipends', () => {
     }
   });
 
-  it('take 1 rice per 2 minutes a samurai under either policy', () => {
+  it('take 1 rice per minute a samurai under either policy', () => {
     for (const policy of [PolicyId.warriorFarmers, PolicyId.warriorClass]) {
       const {world, granary} = paymaster(20);
       world.players[0]!.warriorPolicy = policy;
       army(world, UnitTypeId.samurai, 2);
       run(world, 4 * MINUTE);
-      expect(goodCount(granary.stock, GoodId.rice)).toBe(16);
+      expect(goodCount(granary.stock, GoodId.rice)).toBe(12);
     }
   });
 
@@ -228,8 +228,8 @@ describe('stipends', () => {
     world.players[0]!.warriorPolicy = PolicyId.warriorClass;
     army(world, UnitTypeId.ashigaru, 2);
     run(world, 6 * MINUTE);
-    expect(stipendOwed(world, 0)).toBe(3);
-    granary.stock[GoodId.rice] = 5;
+    expect(stipendOwed(world, 0)).toBe(6);
+    granary.stock[GoodId.rice] = 8;
     run(world, 1);
     expect(stipendOwed(world, 0)).toBe(0);
     expect(goodCount(granary.stock, GoodId.rice)).toBe(2);

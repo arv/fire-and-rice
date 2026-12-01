@@ -546,7 +546,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
             </select>
           </label>
           <label class="editor-field">
-            <Info tip="Playable tiles across: 112, 128 and 144 for 2, 3 and 4 players. Scenery surrounds them.">
+            <Info tip="Playable tiles across: 80, 92 and 100 for 2, 3 and 4 players. Scenery surrounds them.">
               Side
             </Info>
             <input

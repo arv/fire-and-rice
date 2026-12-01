@@ -215,7 +215,11 @@ describe('rice for the headquarters', () => {
         hauls.some(j => j.from === hq.id) && hauls.some(j => j.to === hq.id);
     }
     expect(sawBoth).toBe(true);
-    expect(hq.stock[GoodId.rice]).toBe(RECRUIT_RICE_ON_HAND);
+    // The quarry worker has eaten one in the minute, and a carrier is
+    // bringing it back.
+    expect(hq.stock[GoodId.rice]).toBeGreaterThanOrEqual(
+      RECRUIT_RICE_ON_HAND - 1,
+    );
     expect(checkLedger(world, mark)).toEqual([]);
     clean(world);
   });

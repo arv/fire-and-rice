@@ -9,10 +9,13 @@
  * mission by its place in the list, and the shape is the same, so nothing
  * else would refuse a save whose number now means another mission.
  *
+ * 102: maps are smaller and a year is 8 minutes, and every recipe and gather
+ * time halved: a world's seasons, fields and stocks mean something else.
+ *
  * A module of its own so the menu can mark a file it cannot open without
  * pulling the serializer into the main thread's bundle.
  */
-export const WORLD_SAVE_VERSION = 101;
+export const WORLD_SAVE_VERSION = 102;
 
 /** Can this build open a file written in that format? */
 export function canReadSave(version: number): boolean {

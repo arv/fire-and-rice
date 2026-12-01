@@ -208,7 +208,7 @@ const LEAN: MissionDef = {
   tagline: 'Feed the valley through a winter.',
   briefing:
     'The war has not ended, and now the harvests fail across the provinces. Starving people crowd the roads. If the valley is to take any of them in, it must grow its own rice.\n' +
-    'A year has four seasons of four minutes. Paddies are planted in spring and reaped all at once in autumn, and every new settler eats a rice. Plant before spring ends, bring the harvest in, and still have rice when the next spring comes. Then raise a fort: it makes room for more people and opens the second tier.',
+    'A year has four seasons of two minutes. Paddies are planted in spring and reaped all at once in autumn, and every new settler eats a rice. Plant before spring ends, bring the harvest in, and still have rice when the next spring comes. Then raise a fort: it makes room for more people and opens the second tier.',
   seed: 2,
   players: [{kind: PlayerKind.human}],
   allows: LEAN_ALLOWS,
@@ -241,7 +241,7 @@ const LEAN: MissionDef = {
     {
       label: 'Grow to 32 people',
       advice:
-        'The headquarters takes in one every half minute while it has rice and there is room. A fort adds ten places.',
+        'The headquarters takes in one every quarter minute while it has rice and there is room. A fort adds ten places.',
       goal: {kind: 'population', count: 32},
     },
     {

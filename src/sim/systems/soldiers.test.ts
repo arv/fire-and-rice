@@ -472,8 +472,11 @@ describe('the smithy', () => {
       {good: GoodId.spear, keep: 1},
     ]);
     expect(list).toHaveLength(SMITHY_DEFAULTS.length);
-    runUntil(world, 4 * MINUTE, () => goodCount(hq.stock, GoodId.armour) > 0);
-    expect(hq.stock[GoodId.spear]).toBeUndefined();
+    // Counted from the forge's door on: a carrier may take a cycle to come.
+    const made = (good: Parameters<typeof goodCount>[1]): number =>
+      goodCount(hq.stock, good) + goodCount(smithy.outputs, good);
+    runUntil(world, 4 * MINUTE, () => made(GoodId.armour) > 0);
+    expect(made(GoodId.spear)).toBe(0);
     runUntil(world, 4 * MINUTE, () => goodCount(hq.stock, GoodId.spear) > 0);
     run(world, 3 * MINUTE);
     expect(goodCount(hq.stock, GoodId.armour)).toBe(1);
