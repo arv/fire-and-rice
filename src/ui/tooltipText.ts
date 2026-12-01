@@ -138,6 +138,11 @@ export const RESULT_BACK_WORDS = 'Return to the result.';
 export const TOTAL_GOODS_WORDS =
   'Everything your town made in the match, rice included.';
 export const TOTAL_RICE_WORDS = 'All the rice your farms brought in.';
+export const TOTAL_PEOPLE_WORDS =
+  'The most people you had at once, soldiers among them.';
+export const TOTAL_KILLED_WORDS = 'Enemy soldiers your side brought down.';
+export const TOTAL_LOST_WORDS =
+  'Your soldiers who fell in battle. Those still standing when a town gives up or falls are not counted.';
 export const TOTAL_ARMY_WORDS =
   'Your strongest, in fresh ashigaru, of the figures taken during the match.';
 

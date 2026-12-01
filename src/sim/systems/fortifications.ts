@@ -205,7 +205,8 @@ function fireFromWalls(world: World, rng: Rng): void {
     }
     if (!nearest) continue;
     if (fireShot(world, rng, unit, nearest)) {
-      hurtUnit(world, nearest, VOLLEY_DAMAGE * attackFactor(world, unit));
+      const damage = VOLLEY_DAMAGE * attackFactor(world, unit);
+      hurtUnit(world, nearest, damage, unit.owner);
     }
   }
 }

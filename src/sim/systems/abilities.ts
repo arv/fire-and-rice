@@ -268,7 +268,9 @@ export function pursueVolley(
   const targets = enemiesNear(world, unit.owner, x, y, VOLLEY_SCATTER);
   if (targets.length > 0) {
     const target = targets[rng.int(targets.length)]!;
-    if (fireShot(world, rng, unit, target)) hurtUnit(world, target, damage);
+    if (fireShot(world, rng, unit, target)) {
+      hurtUnit(world, target, damage, unit.owner);
+    }
     return true;
   }
   const {map} = world;

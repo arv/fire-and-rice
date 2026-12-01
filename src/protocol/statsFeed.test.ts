@@ -9,6 +9,9 @@ function sample(tick: number): HistorySample {
     used: {},
     stock: {[Good.rice]: rice},
     army: rice,
+    lost: 0,
+    killed: 0,
+    peakPopulation: 0,
     prestige: rice + 1,
   });
   return {tick, seats: [seat(1), seat(2)]};

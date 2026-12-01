@@ -49,9 +49,11 @@
 }
 
 .hud dialog.end {
-  min-width: min(380px, calc(100vw - 32px));
-  /* Wide enough for its ways on to stand in one row. */
-  max-width: min(560px, calc(100vw - 32px));
+  /* These widths are of the content: on a narrow screen they leave room for
+   * the padding and the border too. The widest lets its ways on stand in one
+   * row. */
+  min-width: min(380px, calc(100vw - 80px));
+  max-width: min(560px, calc(100vw - 80px));
   border: 2px solid var(--accent);
 
   &.won {
@@ -116,6 +118,11 @@
   dt {
     color: var(--faint);
     font-size: 12px;
+
+    /* A name that takes two lines stays over its figure. */
+    .info {
+      text-align: center;
+    }
   }
 
   dd {

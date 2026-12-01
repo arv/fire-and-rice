@@ -299,7 +299,7 @@ describe('stone walls', () => {
   /** What a blow of 25 takes off a soldier. */
   function lost(world: World, unit: Unit): number {
     const before = unit.hp;
-    hurtUnit(world, unit, 25);
+    hurtUnit(world, unit, 25, 1);
     return before - unit.hp;
   }
 
