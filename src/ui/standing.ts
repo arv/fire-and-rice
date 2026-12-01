@@ -3,7 +3,7 @@ import {createMemo} from 'solid-js';
 import type {PlayerSnap} from '../protocol/messages';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
 import type {Standing} from './buildLock';
-import {myPlayerId, ownedTypes, players} from './store';
+import {mission, myPlayerId, ownedTypes, players} from './store';
 
 export function useMe(): () => PlayerSnap | undefined {
   return createMemo(() => players().find(p => p.id === myPlayerId()));
@@ -24,5 +24,6 @@ function standingOf(me: PlayerSnap | undefined): Standing {
     tier: me?.tier ?? Tier.village,
     warriorPolicy: me?.warriorPolicy ?? 0,
     owned: ownedTypes(),
+    mission: mission()?.id,
   };
 }

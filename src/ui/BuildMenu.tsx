@@ -1,18 +1,25 @@
 /**
  * The build menu: the design board's five columns as tabs. A building that
- * is not open yet is greyed and says what would open it. The letter marked in
- * a tab or a building is its key in the build chord (input/buildKeys.ts).
+ * is not open yet is greyed and says what would open it. A campaign mission
+ * lists only its own buildings, and no tab that would be empty. The letter
+ * marked in a tab or a building is its key in the build chord
+ * (input/buildKeys.ts).
  */
 import {For, Show, createMemo, type JSX} from 'solid-js';
 import {
   BUILD_CHORD_KEY,
-  BUILD_TABS,
   buildKey,
   buildShortcut,
   buildTab,
 } from '../input/buildKeys';
-import {BUILDING_DEFS, type BuildingDef} from '../sim/defs/buildings';
-import {buildingLock, footprintWords, siteWords} from './buildLock';
+import type {BuildingDef} from '../sim/defs/buildings';
+import {
+  buildingLock,
+  footprintWords,
+  menuBuildings,
+  menuTabs,
+  siteWords,
+} from './buildLock';
 import {Goods} from './Cost';
 import {Glyph} from './icons';
 import {Hotkey} from './shortcut';
@@ -20,13 +27,14 @@ import {useStanding} from './standing';
 import {
   buildChord,
   menuTab,
+  mission,
   placing,
   setBuildChord,
   setMenuTab,
   setPlacing,
 } from './store';
 import {TipButton} from './Tooltip';
-import {buildingTip, tabWords} from './tooltipText';
+import {buildingTip, tabTip} from './tooltipText';
 
 /** What the chord is waiting for, or how to start one. */
 function ChordHint(): JSX.Element {
@@ -66,9 +74,10 @@ function ChordHint(): JSX.Element {
 
 export function BuildMenu(): JSX.Element {
   const standing = useStanding();
-  const offered = createMemo(() =>
-    BUILDING_DEFS.filter(d => d.buildable && d.tab === menuTab()),
-  );
+  // Apart, so that the objectives' progress does not redo the lists.
+  const missionId = createMemo(() => mission()?.id);
+  const tabs = createMemo(() => menuTabs(missionId()));
+  const offered = createMemo(() => menuBuildings(menuTab(), missionId()));
   /** Which letters the chord wants next, for the style to light up. */
   const wants = (): 'tab' | 'building' | undefined => {
     const chord = buildChord();
@@ -109,13 +118,13 @@ export function BuildMenu(): JSX.Element {
     <nav class="build-menu panel" aria-label="Build" data-wants={wants()}>
       <ChordHint />
       <div class="tabs" role="tablist">
-        <For each={BUILD_TABS}>
+        <For each={tabs()}>
           {({tab, name, key}) => (
             <TipButton
               role="tab"
               aria-selected={menuTab() === tab}
               tip={{
-                text: tabWords(tab),
+                ...tabTip(tab, missionId()),
                 shortcut: `${BUILD_CHORD_KEY} ${key}`,
               }}
               onClick={() => {

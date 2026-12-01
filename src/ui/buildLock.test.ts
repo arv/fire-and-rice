@@ -2,11 +2,18 @@ import {describe, expect, it} from 'vitest';
 import {buildingDef} from '../sim/defs/buildings';
 import {upgradeDef} from '../sim/defs/upgrades';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
+import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
 import * as Policy from '../sim/ids/policyIdEnum.ts';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
 import type {BuildingTypeId} from '../sim/ids/types';
 import * as U from '../sim/ids/upgradeIdEnum.ts';
-import {buildingLock, upgradeLock, type Standing} from './buildLock';
+import {
+  buildingLock,
+  menuBuildings,
+  menuTabs,
+  upgradeLock,
+  type Standing,
+} from './buildLock';
 
 const standing = (
   patch: Partial<Standing> = {},
@@ -51,6 +58,31 @@ describe('buildingLock', () => {
     );
     const open = standing({warriorPolicy: Policy.warriorClass}, B.castle);
     expect(buildingLock(town, open)).toBeNull();
+  });
+});
+
+describe('a mission’s build menu', () => {
+  it('lists only its own buildings, in only the tabs that have any', () => {
+    expect(menuTabs(0).map(t => t.tab)).toEqual([Tab.materials]);
+    expect(menuBuildings(Tab.materials, 0).map(d => d.id)).toEqual([
+      B.woodcutter,
+      B.charcoalKiln,
+      B.quarry,
+    ]);
+    expect(menuBuildings(Tab.food, 0)).toEqual([]);
+  });
+
+  it('lists everything in any other match', () => {
+    expect(menuTabs()).toHaveLength(5);
+    expect(menuBuildings(Tab.food).map(d => d.id)).toContain(B.sakeBrewery);
+  });
+
+  it('refuses the rest, whatever the seat holds', () => {
+    const open = standing({mission: 0}, B.castle);
+    expect(buildingLock(buildingDef(B.smithy), open)).toBe(
+      'Not in this mission',
+    );
+    expect(buildingLock(buildingDef(B.quarry), open)).toBeNull();
   });
 });
 

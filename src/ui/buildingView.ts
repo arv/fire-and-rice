@@ -24,7 +24,7 @@ import {salePrice, SELLABLE_GOODS} from '../sim/market';
  * snapshot and its def: the panel only draws this (hand-off section 13).
  */
 import {farmerBonus, townSaleBonus} from '../sim/policies';
-import {upgradeLock, type Standing} from './buildLock';
+import {upgradeLock, type Standing, inMatch} from './buildLock';
 
 export interface InputLine {
   /** A good, or 0 for "any food". */
@@ -201,7 +201,10 @@ export function upgradeOffers(
 ): UpgradeOffer[] {
   if (b.state !== BuildingState.built || b.upgrade !== 0) return [];
   return UPGRADE_DEFS.filter(
-    u => u.on === b.type && !b.upgrades.includes(u.id),
+    u =>
+      u.on === b.type &&
+      !b.upgrades.includes(u.id) &&
+      (u.becomes === undefined || inMatch(u.becomes, standing.mission)),
   ).map(def => ({
     def,
     lock:

@@ -3,9 +3,11 @@ import {BUILDING_DEFS, buildingDef} from '../sim/defs/buildings';
 import {UNIT_TYPE_IDS} from '../sim/defs/units';
 import {UPGRADE_IDS} from '../sim/defs/upgrades';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
+import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
 import * as Policy from '../sim/ids/policyIdEnum.ts';
 import {
   buildingTip,
+  tabTip,
   buildingWords,
   goodsWords,
   POLICY_EFFECTS,
@@ -46,5 +48,19 @@ describe('tooltip words', () => {
       expect(upgradeTip(id, null).text).toContain('Cost: ');
     }
     expect(goodsWords({})).toBe('');
+  });
+});
+
+describe('tabTip', () => {
+  it('names what a mission leaves in a tab, and says why', () => {
+    expect(tabTip(Tab.materials, 0)).toEqual({
+      text: 'Woodcutter, Charcoal kiln, Quarry.',
+      note: 'This mission shows only the buildings it is about',
+    });
+  });
+
+  it('keeps its own words where nothing is left out', () => {
+    expect(tabTip(Tab.materials)).toEqual(tabTip(Tab.materials, 4));
+    expect(tabTip(Tab.materials).note).toBeUndefined();
   });
 });

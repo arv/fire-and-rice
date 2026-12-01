@@ -87,7 +87,7 @@ import type {
 import * as U from '../sim/ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
 import {saltpetreTenths} from '../sim/systems/harbour';
-import {siteWords, TIER_NAMES} from './buildLock';
+import {siteWords, TIER_NAMES, menuBuildings} from './buildLock';
 import type {TipContent} from './Tooltip';
 import {TRIBUTE_PERCENT} from './vassalView';
 
@@ -245,8 +245,20 @@ const TAB_WORDS: Readonly<Record<BuildMenuTab, string>> = {
   [Tab.culture]: 'Shrines, temples, scribes and tea.',
 };
 
-export function tabWords(tab: BuildMenuTab): string {
-  return TAB_WORDS[tab];
+/** What a tab holds. Where a mission leaves some of it out, it names what
+ * is left and says why the rest is missing. */
+export function tabTip(
+  tab: BuildMenuTab,
+  mission?: number,
+): {text: string; note?: string} {
+  const listed = menuBuildings(tab, mission);
+  if (listed.length === menuBuildings(tab).length) {
+    return {text: TAB_WORDS[tab]};
+  }
+  return {
+    text: `${listed.map(d => d.name).join(', ')}.`,
+    note: 'This mission shows only the buildings it is about',
+  };
 }
 
 const UPGRADE_WORDS: Readonly<Record<UpgradeId, () => string>> = {

@@ -51,7 +51,7 @@ import type {
 } from '../sim/ids/types';
 import {playMax, playMin} from '../sim/map';
 import {isAttackable} from '../sim/systems/combatRules';
-import {buildingLock} from '../ui/buildLock';
+import {buildingLock, menuBuildings, NOT_IN_MISSION} from '../ui/buildLock';
 import {guardEsc, leaveFullscreen} from '../ui/fullscreen';
 import {standingNow} from '../ui/standing';
 import {
@@ -80,7 +80,12 @@ import {
 } from '../ui/store';
 import {isVassalOf} from '../ui/vassalView';
 import {windowIsOpen} from '../ui/Window';
-import {BUILD_CHORD_KEY, chordStep, type BuildChord} from './buildKeys';
+import {
+  BUILD_CHORD_KEY,
+  buildTab,
+  chordStep,
+  type BuildChord,
+} from './buildKeys';
 import {ControlGroups, keyDigit, type ControlGroup} from './groups';
 import {
   armedOrder,
@@ -957,6 +962,12 @@ export class Controls {
   #chordKey(chord: BuildChord, letter: string): void {
     const step = chordStep(chord, letter);
     if (step.kind === 'tab') {
+      // A tab the mission leaves empty is not there to be opened.
+      if (menuBuildings(step.tab, standingNow().mission).length === 0) {
+        setBuildChord(null);
+        this.#say(`${buildTab(step.tab).name}: ${NOT_IN_MISSION}`);
+        return;
+      }
       setMenuTab(step.tab);
       setBuildChord({tab: step.tab});
     } else if (step.kind === 'restart') setBuildChord({tab: null});
@@ -966,15 +977,19 @@ export class Controls {
     }
   }
 
+  #say(notice: string): void {
+    // Cleared first: the same line twice must show twice.
+    setNotice('');
+    setNotice(notice);
+  }
+
   /** Pick a building up to be placed, under the same lock as its card. A
    * locked one says why, and what was in hand stays. */
   #pickBuilding(type: BuildingTypeId): void {
     const def = buildingDef(type);
     const lock = buildingLock(def, standingNow());
     if (lock !== null) {
-      // Cleared first: the same line twice must show twice.
-      setNotice('');
-      setNotice(`${def.name}: ${lock}`);
+      this.#say(`${def.name}: ${lock}`);
       return;
     }
     this.arm(null);
