@@ -57,7 +57,7 @@ const view = createMatchView({
 
 const DISTANCES: Record<string, number> = {
   near: 16,
-  mid: 36,
+  mid: 20,
   far: MAX_DISTANCE,
 };
 
