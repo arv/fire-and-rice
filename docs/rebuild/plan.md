@@ -305,7 +305,7 @@ Rules:
 **Progress:** all of wave 2 is merged (2026-12-01), on Erik's "merge wave 2".
 Open: what a besieged castle recruits and receives; what happens when a
 stipend goes unpaid. Stone walls and fertilising can be paid for but do
-nothing, and there is no victory screen. The demolish refund goes straight to
+nothing (being built), and there is no victory screen. The demolish refund goes straight to
 the HQ, rounded down per material; neither was Erik's choice. Mounted soldiers
 can still visibly overlap in crowds.
 
@@ -358,6 +358,14 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Screens: distribution, statistics, clickable notifications, minimap overlays | Merged 2026-12-01. Rivals' army and rice stay hidden until the match ends (Erik: "Keep them hidden"); only prestige compares live. Known: the top bar wraps to two rows at 1280 px |
 | Map editor finish | Merged 2026-12-01: map checks, fairness table, buildable-room view, new brushes, safe saving |
 | New campaign | Merged 2026-12-01: five missions as outlined (Erik: "Build the five missions as outlined"), from The Mountain Valley to The Road to Kyoto. Only mission 1 has been played by hand; 2–5 are won by a headless stand-in. Mission 4 may be too easy |
+
+### Playtest fixes (2026-12-01)
+
+| Task | State |
+|---|---|
+| The woodcutter holds the axe wrong (Erik) | Running |
+| Fertilising and stone walls do nothing (Erik: "Build both in a new session") | Running |
+| Each mission offers only its own buildings (Erik: "disable the buildings that are not part of the campaign") | Running; asks Erik about the lists |
 
 ### Later
 
