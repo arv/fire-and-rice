@@ -11,12 +11,13 @@
  *   turn=30               degrees round from facing the camera
  *   pitch=25&distance=4   the camera (the game's pitch is 55)
  *   good=log&count=2      what they carry
+ *   cargo=rice:4,sake:2   what the boat has aboard
  *   seat=1                whose they are, 0 to 3, for the owner's colour
  *   labels=0
  */
 import * as THREE from 'three';
 import {SEAT_COLOURS} from '../../shared/seatColours.ts';
-import {GOOD_DEFS, NO_GOOD} from '../../sim/defs/goods.ts';
+import {GOOD_DEFS, NO_GOOD, type GoodAmounts} from '../../sim/defs/goods.ts';
 import {PROFESSION_DEFS} from '../../sim/defs/professions.ts';
 import type {ProfessionId, UnitTypeId} from '../../sim/ids/types.ts';
 import * as Action from '../../sim/ids/unitActionEnum.ts';
@@ -104,6 +105,12 @@ const good =
   GOOD_DEFS.find(d => d.key === query.get('good'))?.id ??
   (NO_GOOD as typeof NO_GOOD);
 const count = Number(query.get('count') ?? 1);
+const cargo: GoodAmounts = {};
+for (const line of query.get('cargo')?.split(',') ?? []) {
+  const [key, n] = line.split(':');
+  const def = GOOD_DEFS.find(d => d.key === key);
+  if (def) cargo[def.id] = Number(n ?? 1);
+}
 const turn = THREE.MathUtils.degToRad(Number(query.get('turn') ?? 20));
 
 /** A column for each design with one clip asked; else a row for each design
@@ -159,6 +166,7 @@ if (!art) throw new Error('the cast needs the art');
 const fog = new Fog(64, 0);
 const layer = art.peopleLayer(fog);
 const goods = new GoodsLayer(fog);
+goods.useArt(art.goods(fog));
 scene.add(layer.group, goods.group);
 
 const tint = new THREE.Color(
@@ -194,6 +202,7 @@ function seen(spot: (typeof spots)[number], i: number): UnitSeen {
     ability: clip === 'brace',
     good: clip === 'haul' && good === NO_GOOD ? GOOD_DEFS[0]!.id : good,
     count,
+    cargo: kind === U.boat ? cargo : undefined,
   };
 }
 

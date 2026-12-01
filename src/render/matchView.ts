@@ -178,7 +178,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
       walking.dispose();
       return;
     }
-    buildings.useArt(built);
+    // The goods first: the buildings lay their piles out by them.
+    goods.useArt(art.goods(fog));
+    buildings.useArt(built, good => goods.pile(good));
     people.useArt(walking);
     showSelectedBuilding();
     artState = 'on';
@@ -454,6 +456,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       frames.dispose();
       buildings.dispose();
       people.dispose();
+      goods.dispose();
       markers.dispose();
       overlay.dispose();
       weather.dispose();

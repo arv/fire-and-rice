@@ -61,9 +61,11 @@ export interface HorseModel {
 export interface HorseKit {
   /** Saddled, for the samurai. */
   ridden: HorseModel;
-  /** With its pack saddle alone, and with its three bales of straw. */
+  /** With its pack saddle alone: what it carries is drawn on it as goods
+   * (peopleLayer.ts). */
   bare: HorseModel;
-  laden: HorseModel;
+  /** With nothing on it: a horse that is a good, being brought along. */
+  loose: HorseModel;
   /** The bone of the back, which the rider and the packs go with. */
   back: number;
   /** Undoes the back's pose while standing, which all was fitted to. */
@@ -370,7 +372,7 @@ async function horses(
   // On the horse, so that they stay with it when the rider falls.
   root.add(saddle);
   const bare = await buildPackHorse(library, STANDING, false);
-  const laden = await buildPackHorse(library, STANDING, true);
+  const loose = (await buildHorse(STANDING)).object.children[0]!;
   await library.texturesReady();
   const geometryOf = (thing: THREE.Object3D): THREE.BufferGeometry => {
     thing.updateMatrixWorld(true);
@@ -378,15 +380,15 @@ async function horses(
   };
   // Rigid things are bound to the back as it stands, so every geometry is
   // made before the clips move the skeleton.
-  const geometries = [geometryOf(root), geometryOf(bare), geometryOf(laden)];
-  // Where the bales lie on a laden horse: one to each side and one on top
-  // (designs/units/packHorse.ts).
+  const geometries = [geometryOf(root), geometryOf(bare), geometryOf(loose)];
+  // Where goods rest on the pack saddle: one against each flank and one on
+  // top, where the design lashes its bales (designs/units/packHorse.ts).
   const standingPose = toBind(skeleton, back);
   const packs = (
     [
-      [0.46, 1.38, -0.08],
-      [-0.46, 1.38, -0.08],
-      [0, 1.78, -0.08],
+      [0.46, 1.17, -0.08],
+      [-0.46, 1.17, -0.08],
+      [0, 1.64, -0.08],
     ] as const
   ).map(([x, y, z]) =>
     standingPose.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)),
@@ -401,7 +403,7 @@ async function horses(
   });
   // All three horses are clones of one model, so one bake serves them.
   const bake = bakeBones(root, skeleton, clips, FPS);
-  const [ridden, packBare, packLaden] = geometries.map(geometry => ({
+  const [ridden, packBare, free] = geometries.map(geometry => ({
     geometry,
     bake,
     triangles: geometry.index!.count / 3,
@@ -409,7 +411,7 @@ async function horses(
   return {
     ridden,
     bare: packBare,
-    laden: packLaden,
+    loose: free,
     back,
     standing: standingPose,
     head,
@@ -431,7 +433,8 @@ export async function makeUnitKit(
     people.set(key, await person(library, atlas, recipe, saddle));
   }
   const horseKit = await horses(library, atlas, saddle);
-  const boatGroup = await buildBoat(library, 0xffffff);
+  // Without the design's own load: the deck shows what is really aboard.
+  const boatGroup = await buildBoat(library, 0xffffff, false);
   await library.texturesReady();
   // The design lies bow west; the game's things face +z.
   const boat = bakeGroup(boatGroup, atlas).rotateY(Math.PI / 2);

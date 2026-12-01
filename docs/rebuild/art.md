@@ -373,11 +373,44 @@ from `tools/art`.
   sand, sulfur, saltpetre), and without them for sake and tea, which hang from
   the cords. `POLE_GOODS` and `SLUNG_GOODS` in `peopleLayer.ts` are the
   lists.
-- **A pack horse** shows the design's straw bales for rice and straw. Other
-  goods lie where the bales would.
+### Goods
 
-Still stand-ins: goods, trees and other resource nodes, ground, water, smoke,
-health bars and badges.
+Every good is drawn from `recipes/goods.ts` wherever it shows: stacks at
+doors, materials at sites, store samples, backs, pole tubs and cords, pack
+horses and boats. **One thing drawn is one good.** They are at life size.
+`src/render/art/goodsKit.ts` bakes each into one geometry; `goodsLayer.ts`
+draws one instanced mesh a good, and one more for the six that show as loose
+heaps in tubs.
+
+From the pack: stone (a small rock, in a plain grey), rice (straw bale), ash
+(sack, grey), charcoal's basket, sulfur's box, saltpetre's pot, tea's jar,
+sake (cask), armour (armour chest with a helmet on it), axe, shovel, pick,
+sickle, hammer, spear, matchlock and sword. The fish is our code fish.
+
+**Built by code** (`lib/madeGoods.ts`), since the pack has no single one: the
+log, the straw sheaf, the lumps of charcoal and sulfur, the heaps of ash,
+saltpetre and iron sand, iron sand's tub, pig iron, the steel billet, the net,
+the powder keg, the tea jar's cloth and the gold coin (a koban, drawn larger
+than a real one). The horse is Quaternius's, standing, without a saddle.
+
+- **Stacks** (`piles.ts`) say how many of a good lie side by side and how high.
+  Long thin things lie in one layer, so that each can be counted from above.
+  With the art, every stack stands just outside the front wall: yards and
+  palisades fill their footprints and hid what stood inside.
+- **A horse** that is a good is never on a back: it walks beside whoever
+  brings it, and a pack horse leads its own in a string.
+- **A pack horse** wears its saddle alone, and its load is drawn on it. The
+  design's three lashed bales are no longer used by the game.
+- **A boat** is drawn without its design's fixed load, and what is aboard
+  stands on its deck. A unit row cannot say that, so the slow update carries
+  `cargo` (protocol/messages.ts).
+- `/src/render/dev/goods.html` shows every good, or stacks of them
+  (`?count=6`); `cast.html` takes `good=` and `cargo=`.
+- Some building designs have bales, casks or logs in their yards as props,
+  which look the same as goods and are not.
+
+Still stand-ins: trees and other resource nodes, ground, water, smoke, health
+bars and badges.
 
 Trails and roads are drawn the way the `main` branch drew them, painted into the
 ground itself: `pathRibbon.ts` says what each path tile covers, `pathPaint.ts`

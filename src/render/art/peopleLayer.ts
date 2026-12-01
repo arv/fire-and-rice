@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
-import {NO_GOOD} from '../../sim/defs/goods.ts';
+import {goodEntries, NO_GOOD, type GoodAmounts} from '../../sim/defs/goods.ts';
 import {professionDef} from '../../sim/defs/professions.ts';
 import * as Good from '../../sim/ids/goodIdEnum.ts';
 import * as Job from '../../sim/ids/professionIdEnum.ts';
@@ -58,13 +58,26 @@ const GALLOP_SPEED = 2;
 const FADE = 0.2;
 /** Seconds a fall takes. */
 const FALL = 0.9;
-/** A good is drawn this big on a back. The stand-in goods were modelled for
- * people half as large again as life. */
-const GOODS_SCALE = 0.62;
-/** And this much smaller again in a tub, to sit inside its rim. */
-const IN_TUB = 0.6;
+/** Goods are their true size on a back, and this much smaller in a tub, to
+ * sit inside its rim. */
+const IN_TUB = 0.85;
 /** This size, a cask or chest is as wide as the cords' ends are apart. */
-const IN_SLING = 0.8;
+const IN_SLING = 0.85;
+/** A horse that is a good walks beside whoever leads it, this far to the
+ * side and behind, in metres. */
+const LED_ASIDE = 1.1;
+const LED_BEHIND = 0.5;
+/** And those a pack horse leads follow it in a string, this far apart. */
+const LED_APART = 2.6;
+/** Where goods stand on the boat's deck, in metres, bow to +z: two stations
+ * clear of the mast, one forward and one aft, and two sides. */
+const DECK_HEIGHT = 0.43;
+const DECK_PLACES: readonly (readonly [number, number])[] = [
+  [0.22, 0.58],
+  [-0.22, 0.58],
+  [0.22, -0.55],
+  [-0.22, -0.55],
+];
 /** Every other one of a stack is turned this far, in radians, so that two
  * blocks of stone do not read as one. */
 const STACK_TWIST = 0.28;
@@ -98,6 +111,8 @@ export interface UnitSeen {
   ability: boolean;
   good: GoodId | typeof NO_GOOD;
   count: number;
+  /** What a boat has aboard, which no unit row says. */
+  cargo?: GoodAmounts | undefined;
 }
 
 /** One playing clip, with the one it is leaving. */
@@ -193,7 +208,7 @@ export class PeopleLayer {
   readonly kit: UnitKit;
   #materials: THREE.Material[] = [];
   #people = new Map<string, WalkerCrowd>();
-  #horses: {ridden: WalkerCrowd; bare: WalkerCrowd; laden: WalkerCrowd};
+  #horses: {ridden: WalkerCrowd; bare: WalkerCrowd; loose: WalkerCrowd};
   #boats: Instances;
   #reins: Instances;
   #motion = new Map<EntityId, Motion>();
@@ -202,6 +217,7 @@ export class PeopleLayer {
   #body = new THREE.Matrix4();
   #bone = new THREE.Matrix4();
   #local = new THREE.Matrix4();
+  #tilt = new THREE.Matrix4();
   #at = new THREE.Vector3();
   #end = new THREE.Vector3();
   #turn = new THREE.Quaternion();
@@ -232,7 +248,7 @@ export class PeopleLayer {
     this.#horses = {
       ridden: crowd(kit.horses.ridden),
       bare: crowd(kit.horses.bare),
-      laden: crowd(kit.horses.laden),
+      loose: crowd(kit.horses.loose),
     };
     const solid = (geometry: THREE.BufferGeometry): Instances => {
       const material = fogged(artMaterial(atlas), fog);
@@ -289,6 +305,7 @@ export class PeopleLayer {
     );
     if (unit.kind === U.boat) {
       this.#boats.add(world, unit.tint);
+      if (unit.cargo) this.#aboard(unit.cargo, world, goods);
       return;
     }
     let m = this.#motion.get(unit.id);
@@ -346,9 +363,29 @@ export class PeopleLayer {
     if (unit.kind === U.samurai) {
       this.#rein(model, m, world, body, unit.tint);
     }
-    if (unit.good !== NO_GOOD) {
+    if (unit.good === Good.horse) {
+      this.#lead(unit, this.#horse(unit, m, dt), world, LED_ASIDE, LED_BEHIND);
+    } else if (unit.good !== NO_GOOD) {
       this.#carried(unit, model, m.rider.row, body, goods);
     }
+  }
+
+  /** A horse that is being brought along, walking in step with `playing`. */
+  #lead(
+    unit: UnitSeen,
+    playing: Playing,
+    world: THREE.Matrix4,
+    aside: number,
+    behind: number,
+  ): void {
+    this.#local.makeTranslation(aside, 0, -behind).premultiply(world);
+    this.#horses.loose.add(
+      this.#local,
+      unit.tint,
+      playing.row,
+      playing.fadeRow,
+      playing.fade,
+    );
   }
 
   dispose(): void {
@@ -361,8 +398,8 @@ export class PeopleLayer {
   }
 
   #crowds(): WalkerCrowd[] {
-    const {ridden, bare, laden} = this.#horses;
-    return [...this.#people.values(), ridden, bare, laden];
+    const {ridden, bare, loose} = this.#horses;
+    return [...this.#people.values(), ridden, bare, loose];
   }
 
   #horse(unit: UnitSeen, m: Motion, dt: number): Playing {
@@ -410,41 +447,65 @@ export class PeopleLayer {
   ): void {
     const {horses} = this.kit;
     const horse = this.#horse(unit, m, dt);
-    // The design's bales are straw bales: they are what rice and straw go in.
-    const baled = unit.good === Good.rice || unit.good === Good.straw;
-    const crowd = baled ? this.#horses.laden : this.#horses.bare;
-    crowd.add(world, unit.tint, horse.row, horse.fadeRow, horse.fade);
-    if (baled || unit.good === NO_GOOD) return;
+    this.#horses.bare.add(
+      world,
+      unit.tint,
+      horse.row,
+      horse.fadeRow,
+      horse.fade,
+    );
+    if (unit.good === NO_GOOD) return;
     if (unit.action === UnitAction.dead) return;
+    if (unit.good === Good.horse) {
+      for (let n = 0; n < unit.count; n++) {
+        this.#lead(unit, horse, world, 0, (n + 1) * LED_APART);
+      }
+      return;
+    }
     boneMatrixAt(horses.bare.bake, horses.back, horse.row, this.#bone);
     this.#bone.premultiply(world);
     for (let n = 0; n < Math.min(MOST_CARRIED, unit.count); n++) {
-      this.#good(unit.good, this.#bone, horses.packs[n]!, 0, 1.25, goods);
+      // Along the horse, not across it.
+      this.#local.makeRotationY(Math.PI / 2);
+      this.#local.premultiply(horses.packs[n]!).premultiply(this.#bone);
+      this.#set(unit.good, this.#local, goods);
     }
   }
 
-  #good(
+  /** One good, whose own place (in metres) `matrix` gives: its geometry is
+   * in tiles. */
+  #set(
     good: GoodId,
-    bone: THREE.Matrix4,
-    anchor: THREE.Matrix4,
-    level: number,
-    size: number,
+    matrix: THREE.Matrix4,
     goods: GoodsLayer,
-    /** The anchor is where it hangs by its top, and a second hangs under the
-     * first, not on it. */
-    hung = false,
+    size = 1,
+    inTub = false,
   ): void {
-    // Goods are modelled in tiles; the person's matrix is in metres.
-    const k = METRES_PER_TILE * GOODS_SCALE * size;
-    this.#local
-      .makeRotationY(level % 2 === 0 ? 0 : STACK_TWIST)
-      .scale(this.#scale.setScalar(k))
-      .setPosition(
-        0,
-        (hung ? -(level + 1) : level) * goods.heights[good]! * k,
-        0,
-      );
-    goods.add(good, this.#local.premultiply(anchor).premultiply(bone));
+    matrix.scale(this.#scale.setScalar(METRES_PER_TILE * size));
+    if (inTub) goods.addInTub(good, matrix);
+    else goods.add(good, matrix);
+  }
+
+  /** What is on the boat's deck, one for one: round the four places on it,
+   * and then on top of what is there. */
+  #aboard(cargo: GoodAmounts, world: THREE.Matrix4, goods: GoodsLayer): void {
+    const high = [0, 0, 0, 0];
+    let n = 0;
+    for (const [good, count] of goodEntries(cargo)) {
+      const art = goods.art(good);
+      if (!art) return;
+      for (let i = 0; i < count; i++, n++) {
+        const place = n % DECK_PLACES.length;
+        const [x, z] = DECK_PLACES[place]!;
+        // Lying fore and aft.
+        this.#local
+          .makeRotationY(Math.PI / 2)
+          .setPosition(x, DECK_HEIGHT + high[place]!, z)
+          .premultiply(world);
+        high[place]! += art.pile.step * METRES_PER_TILE;
+        this.#set(good, this.#local, goods);
+      }
+    }
   }
 
   /** The goods on a person, as many as are carried: one is one. */
@@ -456,23 +517,43 @@ export class PeopleLayer {
     goods: GoodsLayer,
   ): void {
     const good = unit.good as GoodId;
+    const art = goods.art(good);
+    if (!art) return;
     boneMatrixAt(model.bake, model.chest, row, this.#bone);
     this.#bone.premultiply(body);
     const look = LOOKS.get(model.key) ?? 'back';
     const places = model.anchors[look];
     const count = Math.max(1, Math.min(MOST_CARRIED, unit.count));
+    const inTub = look === 'tubs';
+    const size = inTub ? IN_TUB : look === 'slings' ? IN_SLING : 1;
+    const shape = (inTub && art.tub) || art;
+    const tall = shape.height * METRES_PER_TILE * size;
     for (let n = 0; n < count; n++) {
       // Round the places there are, then on top of what is there.
-      this.#good(
-        good,
-        this.#bone,
-        places[n % places.length]!,
-        Math.floor(n / places.length),
-        look === 'tubs' ? IN_TUB : look === 'slings' ? IN_SLING : 1,
-        goods,
-        look === 'slings',
-      );
+      const level = Math.floor(n / places.length);
+      // What hangs from the cords is held by its top, and a second hangs
+      // under the first.
+      const up = (look === 'slings' ? -(level + 1) : level) * tall;
+      this.#local.makeRotationY(level % 2 === 0 ? 0 : STACK_TWIST);
+      this.#local.setPosition(0, up, 0);
+      if (art.slant > 0 && (look === 'frame' || look === 'back')) {
+        this.#slanted(art.slant, shape.length * METRES_PER_TILE, tall, up);
+      }
+      this.#local
+        .premultiply(places[n % places.length]!)
+        .premultiply(this.#bone);
+      this.#set(good, this.#local, goods, size, inTub);
     }
+  }
+
+  /** A long thing across the back from hip to over a shoulder, its low end
+   * where the load rests. */
+  #slanted(degrees: number, long: number, thick: number, up: number): void {
+    const angle = THREE.MathUtils.degToRad(degrees);
+    this.#local
+      .makeTranslation(0, up + (Math.sin(angle) * long) / 2, 0)
+      .multiply(this.#tilt.makeRotationZ(angle))
+      .multiply(this.#tilt.makeTranslation(0, -thick / 2, 0));
   }
 
   /** Both reins, from the horse's bit to the rider's left hand. */

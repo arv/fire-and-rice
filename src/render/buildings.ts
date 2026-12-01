@@ -52,7 +52,7 @@ import type {Markers} from './markers.ts';
 import {fieldCalendar, paddyLook} from './paddyLook.ts';
 import {FULL_FRAME, WALL} from './palette.ts';
 import {doorAxes, INPUT_PILE, layPile, OUTPUT_PILE} from './piles.ts';
-import type {PileItem, PileShape} from './piles.ts';
+import type {PileItem, PileShape, PileSpecs} from './piles.ts';
 
 /** Of each good in a store, this many stand outside as a sample of it. */
 const STORE_SAMPLE = 3;
@@ -119,7 +119,36 @@ function sample(stock: GoodAmounts): GoodAmounts {
   return out;
 }
 
-function pilesOf(b: BuildingSnap): PileAt[] {
+/** From the door along the wall, and out past the wall, in tiles. */
+type Place = readonly [sideways: number, beyond: number];
+
+type Places = Record<
+  'outputs' | 'quay' | 'inputs' | 'delivered' | 'sample',
+  Place
+>;
+
+/** Waiting goods stand on the door's tile, off to the right of the way in.
+ * Goods in hand, materials and a store's sample stand against the front
+ * wall, inside the footprint. */
+const STAND_IN_PLACES: Places = {
+  outputs: [0.1, 0.4],
+  quay: [-1.1, 0.4],
+  inputs: [-0.34, -0.14],
+  delivered: [0.3, -0.14],
+  sample: [1.1, -0.12],
+};
+
+/** The art's yards, palisades and props fill their footprints and would hide
+ * a pile inside, so all stand just outside the front. */
+const ART_PLACES: Places = {
+  outputs: [0.2, 0.5],
+  quay: [-1.45, 0.4],
+  inputs: [-0.65, 0.16],
+  delivered: [0.2, 0.24],
+  sample: [1.15, 0.16],
+};
+
+function pilesOf(b: BuildingSnap, specs?: PileSpecs): PileAt[] {
   const f = footprintOf(b);
   const {out, along} = doorAxes(b.facing);
   const door = doorTile(f, b.facing);
@@ -134,7 +163,7 @@ function pilesOf(b: BuildingSnap): PileAt[] {
   ): void => {
     if (totalGoods(goods) === 0) return;
     piles.push({
-      items: layPile(goods, shape),
+      items: layPile(goods, shape, specs),
       x: cx + along[0] * sideways + out[0] * forward,
       z: cz + along[1] * sideways + out[1] * forward,
       along,
@@ -143,17 +172,22 @@ function pilesOf(b: BuildingSnap): PileAt[] {
   };
   const doorSideways =
     (door.x + 0.5 - cx) * along[0] + (door.y + 0.5 - cz) * along[1];
-  // Waiting goods stand on the door's tile, off to the right of the way in.
-  add(b.outputs, OUTPUT_PILE, doorSideways + 0.1, f.side / 2 + 0.4);
-  // What waits for a boat stands apart, left of the way in: carriers leave
-  // it where it is.
-  add(b.quay, OUTPUT_PILE, doorSideways - 1.1, f.side / 2 + 0.4);
-  // Goods in hand stand against the front wall, to the door's left.
-  add(b.inputs, INPUT_PILE, doorSideways - 0.34, f.side / 2 - 0.14);
+  // Where each pile stands: along the wall from the door, and out from the
+  // building's middle. The specs come with the art (`useArt`).
+  const places = specs ? ART_PLACES : STAND_IN_PLACES;
+  const at = (
+    goods: GoodAmounts,
+    shape: PileShape,
+    [sideways, beyond]: Place,
+  ): void => add(goods, shape, doorSideways + sideways, f.side / 2 + beyond);
+  at(b.outputs, OUTPUT_PILE, places.outputs);
+  // What waits for a boat stands apart: carriers leave it where it is.
+  at(b.quay, OUTPUT_PILE, places.quay);
+  at(b.inputs, INPUT_PILE, places.inputs);
   if (b.state === BuildingState.site || b.upgrade !== 0) {
-    add(delivered(b), INPUT_PILE, doorSideways + 0.3, f.side / 2 - 0.14);
+    at(delivered(b), INPUT_PILE, places.delivered);
   } else if (totalGoods(b.stock) > 0) {
-    add(sample(b.stock), OUTPUT_PILE, doorSideways + 1.1, f.side / 2 - 0.12);
+    at(sample(b.stock), OUTPUT_PILE, places.sample);
   }
   return piles;
 }
@@ -222,6 +256,8 @@ export class Buildings {
   #frames: Instances;
   #smoke: Instances;
   #art: BuildingLayer | null = null;
+  /** The room each good takes: the stand-ins' until the art's. */
+  #specs: PileSpecs | undefined;
   /** The art kit's, when the buildings were last made from it. */
   #artRevision = 0;
   #last: ReadonlyMap<EntityId, BuildingSnap> = new Map();
@@ -269,8 +305,10 @@ export class Buildings {
     return due;
   }
 
-  /** Draw the buildings with their art from now on. */
-  useArt(art: BuildingLayer): void {
+  /** Draw the buildings with their art from now on, and lay the piles out
+   * for goods the size `piles` says. */
+  useArt(art: BuildingLayer, piles: PileSpecs): void {
+    this.#specs = piles;
     for (const entry of this.#shown.values()) this.#remove(entry);
     this.#shown.clear();
     this.#art = art;
@@ -318,7 +356,7 @@ export class Buildings {
         this.#shown.set(id, entry);
       }
       entry.snap = b;
-      entry.piles = pilesOf(b);
+      entry.piles = pilesOf(b, this.#specs);
     }
   }
 
@@ -487,7 +525,7 @@ export class Buildings {
     for (const item of pile.items) {
       this.#at.set(
         pile.x + along[0] * item.along + out[0] * item.out,
-        ground + 0.02 + item.level * goods.heights[item.good]!,
+        ground + 0.02 + item.level * goods.pile(item.good).step,
         pile.z + along[1] * item.along + out[1] * item.out,
       );
       goods.add(
