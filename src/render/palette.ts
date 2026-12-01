@@ -5,11 +5,11 @@ import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 export const SKY = 0x090b0e;
 
 export const TERRAIN_COLOURS: Record<number, number> = {
-  [Terrain.flat]: 0x44662a,
-  [Terrain.wetFlat]: 0x335a31,
+  [Terrain.flat]: 0x517a30,
+  [Terrain.wetFlat]: 0x3d6838,
   [Terrain.hillside]: 0x786b32,
   [Terrain.mountain]: 0x706f62,
-  [Terrain.forest]: 0x2a4518,
+  [Terrain.forest]: 0x34521c,
   [Terrain.water]: 0x1c3a36,
 };
 /** How much bare earth shows through the grass, by ground, 0..1. */

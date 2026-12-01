@@ -288,7 +288,7 @@ function paintPatches(tint: THREE.Color, x: number, y: number): void {
   tint.r *= 1 + warm * 0.55;
   tint.g *= 1 + warm * 0.12;
   tint.b *= 1 - warm * 0.5;
-  tint.multiplyScalar(1 + deep * 0.5);
+  tint.multiplyScalar(1 + deep * 0.34);
 }
 
 /** A tile and the eight round it. */
