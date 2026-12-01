@@ -257,7 +257,7 @@ export function tabTip(
   }
   return {
     text: `${listed.map(d => d.name).join(', ')}.`,
-    note: 'This mission shows only the buildings it is about',
+    note: 'Only this mission’s buildings are listed',
   };
 }
 

@@ -55,7 +55,7 @@ describe('tabTip', () => {
   it('names what a mission leaves in a tab, and says why', () => {
     expect(tabTip(Tab.materials, 0)).toEqual({
       text: 'Woodcutter, Charcoal kiln, Quarry.',
-      note: 'This mission shows only the buildings it is about',
+      note: 'Only this mission’s buildings are listed',
     });
   });
 
