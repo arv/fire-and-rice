@@ -17,8 +17,8 @@ import * as THREE from 'three';
 import {
   PADDY_CHANNEL,
   PADDY_CHANNEL_WATER,
-  PADDY_PLOTS,
   PADDY_WATER,
+  PADDY_WATER_RECTS,
 } from '../../../tools/art/designs/buildings/ricePaddy.ts';
 import type {Rect} from '../../../tools/art/recipes/types.ts';
 import type {PaddyLook} from '../buildingModels.ts';
@@ -83,16 +83,16 @@ if (cover < 0.999) {
 }
 // The banks show from about a quarter of a metre in; the water shallows
 // into mud towards them.
-float shore = 1.0 - smoothstep(0.25, 0.75, edge + (low - 0.5) * 0.25);
+float shore = 1.0 - smoothstep(0.2, 0.55, edge + (low - 0.5) * 0.2);
 vec3 water = mix(vec3(0.2, 0.23, 0.15), vec3(0.2, 0.25, 0.14), murk);
 water = mix(water, vec3(0.3, 0.25, 0.16), shore * 0.6);
 // Thin grey ice, cracked, with a dusting of snow blown into drifts.
 float crack = smoothstep(0.025, 0.0, abs(pNoise(m * 1.3) - 0.5));
 float snow = smoothstep(0.35, 0.95, pNoise(m * 1.1 + 7.0) * 0.7 + pNoise(m * 4.0) * 0.3 + shore * 0.25);
-vec3 frozen = mix(vec3(0.5, 0.57, 0.6), vec3(0.86, 0.88, 0.89), snow * 0.85);
+vec3 frozen = mix(vec3(0.46, 0.52, 0.55), vec3(0.8, 0.82, 0.83), snow * 0.55);
 frozen *= 1.0 - crack * 0.2;
 diffuseColor.rgb = pLinear(mix(water, frozen, ice));
-diffuseColor.a = mix(mix(0.7, 0.35, shore), 0.72 + 0.25 * snow, ice);`;
+diffuseColor.a = mix(mix(0.7, 0.35, shore), 0.6 + 0.25 * snow, ice);`;
 
 /** Ripples bend the normal, on water. */
 const NORMAL = /* glsl */ `
@@ -128,9 +128,9 @@ const REFLECT = /* glsl */ `
   outgoingLight = mix(outgoingLight, mirrored, fresnel * (1.0 - ice));
   // And sparkles where the ripples catch the sun.
   float gust = smoothstep(0.3, 0.7, pNoise(m * 0.12 + vec2(uTime * 0.05, uTime * 0.02)));
-  float glint = smoothstep(0.8, 0.95, pNoise(m * 7.0 + vec2(uTime * 0.6, -uTime * 0.4)))
+  float glint = smoothstep(0.86, 0.97, pNoise(m * 13.0 + vec2(uTime * 0.6, -uTime * 0.4)))
     * gust * (1.0 - shore);
-  outgoingLight += vec3(1.0, 0.92, 0.78) * glint * 0.9 * (1.0 - ice);
+  outgoingLight += vec3(1.0, 0.92, 0.78) * glint * 0.45 * (1.0 - ice);
 }`;
 
 /** One sheet over each rectangle, at a height, in metres; `aPlot` gives each
@@ -182,7 +182,7 @@ function standing(look: PaddyLook): THREE.Color | null {
     case 'stubble':
       return new THREE.Color(0, 1, 0.2);
     case 'frozen':
-      return new THREE.Color(1, 0, 0.55);
+      return new THREE.Color(1, 0, 0.42);
   }
 }
 
@@ -191,7 +191,7 @@ export class PaddyWater {
   #plots: Instances;
   #channels: Instances;
   #material: THREE.MeshPhongMaterial;
-  #plotSheet = sheets(PADDY_PLOTS, PADDY_WATER);
+  #plotSheet = sheets(PADDY_WATER_RECTS, PADDY_WATER);
   #channelSheet = sheets([PADDY_CHANNEL], PADDY_CHANNEL_WATER);
   #time = {value: 0};
   #colour = new THREE.Color();

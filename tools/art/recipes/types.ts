@@ -100,17 +100,6 @@ export interface FishPart {
 /** West, east, north and south limits, in metres. */
 export type Rect = readonly [number, number, number, number];
 
-/** A bank of earth from one point to another, grassed on top: its sides
- * slope to the ground, and its ends too. */
-export interface Ridge {
-  from: readonly [number, number];
-  to: readonly [number, number];
-  /** Width across the top, and at the foot, in metres. */
-  top: number;
-  base: number;
-  height: number;
-}
-
 /** Plants in rows, one hill to a place, standing on a bed. */
 export interface PlantRows {
   bed: Rect;
@@ -130,8 +119,8 @@ export interface PlantRows {
   /** Colour at the foot of a leaf, and at its tip. */
   foot: number;
   tip: number;
-  /** The leaves' tips bow over this many degrees, as ripe rice does. */
-  droop?: number;
+  /** How far each leaf arches over along its length, in degrees. */
+  arch: number;
   /** Ears of grain that hang from each hill, in this colour. */
   ears?: number;
   /** The share of hills that stand; the rest is stubble. A reaped field goes
@@ -142,22 +131,35 @@ export interface PlantRows {
   stubble?: number;
 }
 
-/** A paddy's ground and crop, built by code: banks, the beds between them,
- * and plants in rows. */
+/** A paddy's ground and crop, built by code: one sheet of earth over the
+ * footprint, sunk to a bed in each plot and banked up between them, and
+ * plants in rows. */
 export interface FieldPart {
   field: {
     seed: number;
-    beds: readonly {rect: Rect; height: number; colour: number}[];
-    ridges: readonly Ridge[];
-    /** The banks' grassed top, their earth sides. */
+    ground: {
+      /** Half the footprint's side: the ground comes down to the floor
+       * here, so the field has no edge of its own. */
+      half: number;
+      /** The banks' top and the beds' floor, in metres. */
+      bank: number;
+      bed: number;
+      /** The plots, as dug: their corners are rounded and their edges wander
+       * a little. */
+      plots: readonly Rect[];
+      round: number;
+      /** A dry yard, raised to its height. */
+      yard?: {rect: Rect; height: number};
+    };
+    /** The banks' grass, their earth sides, the beds' mud and the yard's
+     * trodden earth. */
     grass: number;
     earth: number;
-    /** Grass tufts along the banks, as a share of the places that have one. */
+    mud: number;
+    trodden: number;
+    /** Grass tufts on the banks, as a share of the places that could have
+     * one. */
     tufts: number;
-    /** A bank all round, below the floor, for ground that falls away: from
-     * this half-width at the floor out and down to the depth. The field is
-     * then a terrace, not a block. */
-    skirt?: {half: number; run: number; depth: number};
     rows: readonly PlantRows[];
   };
 }

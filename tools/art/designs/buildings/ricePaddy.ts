@@ -18,7 +18,7 @@
  * stakes at the corners.
  */
 import {block, house, piece} from '../../recipes/kit.ts';
-import type {Part, PlantRows, Rect, Ridge} from '../../recipes/types.ts';
+import type {Part, PlantRows, Rect} from '../../recipes/types.ts';
 import type {BuildingRecipe} from '../../recipes/types.ts';
 
 /** The beds' height, the water's, and the yard's top. */
@@ -26,47 +26,28 @@ const BED = 0.07;
 export const PADDY_WATER = 0.17;
 const YARD = 0.28;
 
-/** The three plots' beds, as [west, east, north, south]: each runs to the
- * middle of the banks round it, which cover its edges. The water is laid
- * over the same rectangles. */
+/** The three plots, as dug, [west, east, north, south]: the ground sinks to
+ * a bed inside each, its corners rounded and its edges wandering. */
 export const PADDY_PLOTS: readonly [Rect, Rect, Rect] = [
-  [-3.6, 1.05, -3.6, -0.14],
-  [-3.6, 1.05, -0.14, 3.6],
-  [1.05, 3.6, -0.85, 3.6],
+  [-3.35, 0.72, -3.35, -0.38],
+  [-3.35, 0.72, 0.1, 3.35],
+  [1.38, 3.35, -0.55, 3.35],
 ];
+
+/** The water's sheet over each plot: a little larger, so that it meets the
+ * banks wherever their edge wanders. */
+export const PADDY_WATER_RECTS: readonly Rect[] = PADDY_PLOTS.map(
+  ([west, east, north, south]) =>
+    [west - 0.2, east + 0.2, north - 0.2, south + 0.2] as const,
+);
 
 /** The weir's channel along the top of the middle bank, and its water. */
 export const PADDY_CHANNEL: Rect = [0.93, 1.17, -3.35, 3.35];
 export const PADDY_CHANNEL_WATER = 0.335;
 
-const OUTER = 3.6;
 const MIDDLE = 1.05;
 const DIVIDE = -0.14;
-const YARD_SOUTH = -0.85;
-
-function bank(
-  from: readonly [number, number],
-  to: readonly [number, number],
-  top: number,
-  base: number,
-  height: number,
-): Ridge {
-  return {from, to, top, base, height};
-}
-
-const RIDGES: readonly Ridge[] = [
-  // Round the field.
-  bank([-OUTER, -OUTER], [OUTER, -OUTER], 0.3, 0.8, 0.3),
-  bank([-OUTER, OUTER], [OUTER, OUTER], 0.3, 0.8, 0.3),
-  bank([-OUTER, -OUTER], [-OUTER, OUTER], 0.3, 0.8, 0.3),
-  bank([OUTER, -OUTER], [OUTER, OUTER], 0.3, 0.8, 0.3),
-  // The wide bank the farmer walks, and the low one between the western
-  // plots.
-  bank([MIDDLE, -OUTER], [MIDDLE, OUTER], 0.5, 1, 0.3),
-  bank([-OUTER, DIVIDE], [MIDDLE, DIVIDE], 0.26, 0.7, 0.26),
-  // The shed's dry yard: a bank so wide its top is a floor.
-  bank([2.35, -OUTER], [2.35, YARD_SOUTH], 2.4, 3, YARD),
-];
+const BANK = 0.28;
 
 /** How a plot stands. */
 export type FieldStage =
@@ -95,62 +76,69 @@ export interface PaddyStage {
 
 /** Banks, beds and the mud's colour through the year. */
 const GROUND: Record<FieldStage, {grass: number; bed: number}> = {
-  water: {grass: 0x66713a, bed: 0x4a3d2b},
-  seedlings: {grass: 0x66713a, bed: 0x4a3d2b},
-  green: {grass: 0x5a6a32, bed: 0x43392a},
-  ripe: {grass: 0x86793f, bed: 0x5c4a33},
-  stubble: {grass: 0x8a7a48, bed: 0x6b5a3f},
+  water: {grass: 0x6a6c2e, bed: 0x4a3d2b},
+  seedlings: {grass: 0x6a6c2e, bed: 0x4a3d2b},
+  green: {grass: 0x64682c, bed: 0x43392a},
+  ripe: {grass: 0x6c6a30, bed: 0x5c4a33},
+  stubble: {grass: 0x736c34, bed: 0x6b5a3f},
   frozen: {grass: 0x8a8676, bed: 0x5e5446},
 };
 const EARTH = 0x6b5236;
+const TRODDEN = 0x8a7352;
 
 /** The rice in one plot at a stage, or none. */
 function rice(
   bed: Rect,
   {field, grown, standing}: PaddyStage,
 ): PlantRows | null {
-  const rows = {bed, floor: BED, margin: 0.55, spacing: [0.3, 0.25] as const};
+  const rows = {bed, floor: BED, margin: 0.22, spacing: [0.26, 0.22] as const};
   switch (field) {
     case 'water':
       return null;
     case 'seedlings':
+      // Bunches of three or four young shoots, bright against the water.
       return {
         ...rows,
         blades: 4,
-        height: 0.22,
-        lean: 26,
-        width: 0.05,
-        foot: 0x6f9638,
-        tip: 0xa8d256,
+        height: 0.2,
+        lean: 30,
+        arch: 25,
+        width: 0.03,
+        foot: 0x5d8a2c,
+        tip: 0xa9d25a,
         share: standing,
       };
     case 'green':
+      // Long leaves arching out and over, closing over the water.
       return {
         ...rows,
-        blades: 5,
-        height: 0.3 + 0.5 * grown,
-        lean: 16 + 12 * grown,
-        width: 0.04 + 0.02 * grown,
-        foot: 0x355f1f,
-        tip: grown > 0.7 ? 0x86a83e : 0x77a838,
+        blades: 7,
+        height: 0.32 + 0.48 * grown,
+        lean: 26 + 10 * grown,
+        arch: 40 + 20 * grown,
+        width: 0.035 + 0.015 * grown,
+        foot: 0x3c6a1f,
+        tip: 0x93c246,
         share: standing,
         stubble: 0x6f7a3c,
       };
     case 'ripe':
+      // Heavy: the leaves bowed over and the ears hanging, all of it gold.
       return {
         ...rows,
-        blades: 5,
-        height: 0.78,
-        lean: 20,
-        droop: 55,
-        width: 0.05,
-        foot: 0x7c7834,
-        tip: 0xc9a54a,
-        ears: 0xdcb44f,
+        blades: 8,
+        height: 0.66,
+        lean: 30,
+        arch: 70,
+        width: 0.035,
+        foot: 0x847a36,
+        tip: 0xc4a246,
+        ears: 0xd8b250,
         share: standing,
         reaped: true,
         stubble: 0xb59a5c,
       };
+
     case 'stubble':
       return {...rows, ...STUBBLE, stubble: 0xa88f55};
     case 'frozen':
@@ -162,6 +150,7 @@ const STUBBLE = {
   blades: 0,
   height: 0,
   lean: 0,
+  arch: 0,
   width: 0,
   foot: 0,
   tip: 0,
@@ -264,9 +253,9 @@ function ash(): Part[] {
 /** The scribe's stakes at the field's corners, each with its paper tag. */
 function survey(): Part[] {
   return [
-    [-3.35, -3.35],
-    [-3.35, 3.35],
-    [3.35, 3.35],
+    [-3.62, -3.62],
+    [-3.62, 3.62],
+    [3.62, 3.62],
   ].flatMap(([x, z]) => [
     block('box', 'cutwood', [x!, 0.2, z!], [0.05, 0.7, 0.05], 20),
     block('box', 'cloth', [x! + 0.04, 0.72, z!], [0.02, 0.18, 0.08], 20),
@@ -328,17 +317,19 @@ function field(
     {
       field: {
         seed: 7,
-        beds: PADDY_PLOTS.map((rect, i) => ({
-          rect,
-          height: BED,
-          colour: GROUND[stages[i]!.field].bed,
-        })),
-        ridges: RIDGES,
+        ground: {
+          half: 4,
+          bank: BANK,
+          bed: BED,
+          plots: PADDY_PLOTS,
+          round: 0.55,
+          yard: {rect: [1.2, 3.85, -3.85, -1.0], height: YARD},
+        },
         grass: ground.grass,
         earth: EARTH,
-        tufts: whole.field === 'frozen' ? 0.15 : 0.45,
-        // A terrace on a slope, as the game stands it on its highest corner.
-        skirt: {half: 4, run: 1.1, depth: 2.4},
+        mud: ground.bed,
+        trodden: TRODDEN,
+        tufts: whole.field === 'frozen' ? 0.2 : 0.55,
         rows: PADDY_PLOTS.flatMap((bed, i) => rice(bed, stages[i]!) ?? []),
       },
     },
