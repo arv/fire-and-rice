@@ -352,11 +352,11 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 
 | Task | State |
 |---|---|
-| Tier III economy: harbour, boats, saltpetre (with free markets' discount), powder, matchlocks, musketeers, tea | Running |
-| Policies, and the castle town | Running; asks Erik what an unpaid stipend does |
-| Winning: conquest, prestige and its countdown, surrender, end screen, server-decided matches | Running |
+| Tier III economy: harbour, boats, saltpetre (with free markets' discount), powder, matchlocks, musketeers, tea | Merged 2026-12-01. Boats choose loads automatically (Erik: "Automatically"); not tried in multiplayer |
+| Policies, and the castle town | Merged 2026-12-01. Unpaid stipend (Erik: "Army fights weaker"): −25% damage, no healing or ranks until paid |
+| Winning: conquest, prestige and its countdown, surrender, end screen, server-decided matches | Merged 2026-12-01. Prestige goal 300 (Erik) |
 | Screens: distribution, statistics, clickable notifications, minimap overlays | Running |
-| Map editor finish | Running; sends Erik its scope first |
+| Map editor finish | Merged 2026-12-01: map checks, fairness table, buildable-room view, new brushes, safe saving |
 | New campaign | After winning and the editor are merged |
 
 ### Later
