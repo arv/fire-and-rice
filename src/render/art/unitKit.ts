@@ -7,7 +7,6 @@
 import * as THREE from 'three';
 import {STANDING} from '../../../tools/art/lib/animals.ts';
 import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
-import {buildBlock} from '../../../tools/art/lib/assemble.ts';
 import {buildHorse} from '../../../tools/art/lib/horse.ts';
 import {strap} from '../../../tools/art/lib/tack.ts';
 import {buildUnit, seat, stirrups} from '../../../tools/art/lib/unit.ts';
@@ -18,8 +17,9 @@ import {PROFESSION_DEFS} from '../../sim/defs/professions.ts';
 import * as Job from '../../sim/ids/professionIdEnum.ts';
 import {bakeBones, bakePoses, type BoneBake} from '../walker/bakeBones.ts';
 import type {ArtAtlas} from './atlas.ts';
-import {bakeGroup, bakeMesh, merged, TEAM} from './bake.ts';
+import {bakeGroup, bakeMesh, merged} from './bake.ts';
 import {clipsFor, workStyle, type Mover, type Role} from './clips.ts';
+import {paletteReader, tintJacket} from './jacket.ts';
 import {rigOf} from './rig.ts';
 
 /** Baked frames a second: plenty for people this small on screen. */
@@ -206,22 +206,21 @@ function jointAt(body: THREE.Object3D, name: string): THREE.Vector3 {
   return bone.getWorldPosition(new THREE.Vector3());
 }
 
-/** A sash in the owner's colour round a settler's waist: the designs give
- * only soldiers a banner, and everybody's side has to show. */
-function sash(body: THREE.Object3D): void {
-  const waist = jointAt(body, 'spine_01');
-  const band = buildBlock({
-    block: 'drum',
-    surface: 'cloth',
-    at: [waist.x, waist.y - 0.05, waist.z + 0.012],
-    size: [0.345, 0.13, 0.275],
-  });
-  band.traverse(object => {
-    object.userData[TEAM] = true;
-  });
-  body.add(band);
-  band.updateWorldMatrix(true, true);
-  body.getObjectByName('spine_01')!.attach(band);
+/** Gives a settler's jacket to its owner: the designs give only soldiers a
+ * banner, and everybody's side has to show. */
+function ownJacket(
+  geometry: THREE.BufferGeometry,
+  body: THREE.SkinnedMesh,
+  atlas: ArtAtlas,
+  key: string,
+): void {
+  const palette = ([body.material].flat()[0] as THREE.MeshLambertMaterial).map!;
+  const tinted = tintJacket(
+    geometry,
+    atlas.layerOf(palette, false),
+    paletteReader(palette.image as HTMLCanvasElement),
+  );
+  if (tinted === 0) console.warn(`${key} shows no owner: no jacket found`);
 }
 
 function anchorsOf(
@@ -269,7 +268,6 @@ async function person(
     seat(body);
     saddle.add(stirrups(body));
   }
-  if (role === 'civilian') sash(body);
   await library.texturesReady();
   unit.updateMatrixWorld(true);
   const {skeleton} = skinned(unit)[0]!;
@@ -282,6 +280,9 @@ async function person(
   const hand = index('hand_l');
   const handAt = jointAt(body, 'hand_l').applyMatrix4(toBind(skeleton, hand));
   const geometry = skinnedGeometry(unit, skeleton, atlas, index('pelvis'));
+  if (role === 'civilian') {
+    ownJacket(geometry, skinned(unit)[0]!, atlas, recipe.key);
+  }
   const anchors = anchorsOf(body, skeleton, chest);
   const mover: Mover = {
     role,

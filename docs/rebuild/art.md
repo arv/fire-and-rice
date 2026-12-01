@@ -353,7 +353,10 @@ from `tools/art`.
   is posed in code from the design's pose (`clips.ts`) and baked. The horse
   plays its own clips, and the rider follows a bone of its back until either
   dies. The stirrups belong to the horse.
-- **Settlers wear a sash** in the owner's colour (**not decided**).
+- **A settler's jacket** takes the owner's colour (Erik, 2026-12-01), the one
+  change to the pack's default look. The jacket is the navy part of the
+  worker's palette (`jacket.ts`), and its folds stay darker. It replaced a
+  sash, which did not show from the game camera.
 - **A carrier** has three looks (Erik, 2026-12-01). He wears a wooden back
   frame, empty or loaded. He takes up a carrying pole only for goods that suit
   it: with two tubs for what is small or loose (fish, charcoal, ash, iron

@@ -17,6 +17,7 @@ import {ArtAtlas, bleed, WHITE_LAYER} from './atlas.ts';
 import {bakeGroup, TEAM} from './bake.ts';
 import {heldPhase, workStyle} from './clips.ts';
 import {loadGameArt} from './gameArt.ts';
+import {isJacket, tintJacket, type Texel} from './jacket.ts';
 import {clipFor, designOf, type UnitSeen} from './peopleLayer.ts';
 import {rigOf} from './rig.ts';
 import {personKeys} from './unitKit.ts';
@@ -84,6 +85,62 @@ describe('the floor under a building', () => {
 
   it('raises the art no further than a limit', () => {
     expect(floorUnder(map(8), footprint, true)).toBeCloseTo(1.125 + 0.3);
+  });
+});
+
+describe('a settler’s jacket', () => {
+  // The worker's palette, as read from the pack's body.
+  const navy: Texel[] = [
+    [0x30, 0x30, 0x52],
+    [0x29, 0x29, 0x46],
+    [0x23, 0x23, 0x3c],
+  ];
+  const other: Texel[] = [
+    [0xd3, 0xa0, 0x79],
+    [0xb8, 0xb7, 0xa8],
+    [0x6b, 0x57, 0x3f],
+    [0x4b, 0x3b, 0x37],
+    [0x26, 0x1f, 0x1e],
+    [0, 0, 0],
+  ];
+
+  it('is the navy, and nothing else the body wears', () => {
+    expect(navy.filter(isJacket)).toHaveLength(navy.length);
+    expect(other.filter(isJacket)).toEqual([]);
+  });
+
+  it('goes to the owner’s colour, its darker folds still darker', () => {
+    // Four vertices of the body's palette, and one of another texture.
+    const texels = [navy[0]!, navy[2]!, other[0]!, other[1]!, navy[0]!];
+    const geometry = new THREE.BufferGeometry();
+    const set = (name: string, size: number, values: number[]) =>
+      geometry.setAttribute(
+        name,
+        new THREE.Float32BufferAttribute(values, size),
+      );
+    set(
+      'aUv',
+      2,
+      texels.flatMap((_, i) => [i, 0]),
+    );
+    set(
+      'aArt',
+      3,
+      [3, 3, 3, 3, 4].flatMap(layer => [layer, 0, 0]),
+    );
+    set('color', 3, Array<number>(15).fill(1));
+    set('tintMask', 1, Array<number>(5).fill(0));
+    expect(tintJacket(geometry, 3, u => texels[u]!)).toBe(2);
+    const read = (name: string, i: number) =>
+      geometry.getAttribute(name).getX(i);
+    expect([0, 1, 2, 3, 4].map(i => read('tintMask', i))).toEqual([
+      1, 1, 0, 0, 0,
+    ]);
+    expect(read('aArt', 0)).toBe(WHITE_LAYER);
+    expect(read('aArt', 2)).toBe(3);
+    expect(read('color', 0)).toBeCloseTo(1);
+    expect(read('color', 1)).toBeLessThan(0.8);
+    expect(read('color', 2)).toBe(1);
   });
 });
 

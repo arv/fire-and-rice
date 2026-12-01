@@ -11,6 +11,7 @@
  *   turn=30               degrees round from facing the camera
  *   pitch=25&distance=4   the camera (the game's pitch is 55)
  *   good=log&count=2      what they carry
+ *   seat=1                whose they are, 0 to 3, for the owner's colour
  *   labels=0
  */
 import * as THREE from 'three';
@@ -160,7 +161,9 @@ const layer = art.peopleLayer(fog);
 const goods = new GoodsLayer(fog);
 scene.add(layer.group, goods.group);
 
-const tint = new THREE.Color(SEAT_COLOURS[0]);
+const tint = new THREE.Color(
+  SEAT_COLOURS[Number(query.get('seat') ?? 0)] ?? SEAT_COLOURS[0],
+);
 const moving = (clip: string): boolean => clip === 'walk' || clip === 'haul';
 
 function seen(spot: (typeof spots)[number], i: number): UnitSeen {
