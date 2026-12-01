@@ -79,7 +79,7 @@ export const NODE_DEFS: readonly NodeDef[] = [
   node(NodeIdNs.rock, 'rock', 'Rock', true, 40),
   node(NodeIdNs.sulfurVent, 'sulfurVent', 'Sulfur vent', false, 40),
   node(NodeIdNs.ironSand, 'ironSand', 'Iron sand', false, 60),
-  node(NodeIdNs.fish, 'fish', 'Fish stock', false, 20, seconds(60)),
+  node(NodeIdNs.fish, 'fish', 'Fish stock', false, 20, seconds(30)),
 ];
 
 export const NODE_IDS: readonly NodeId[] = NODE_DEFS.map(d => d.id);
@@ -125,7 +125,7 @@ export function nodeFits(node: number, terrain: number): boolean {
 
 /** A planted tree matures in this long (hand-off section 6). Growth is
  * counted in GROWTH_STEPS steps, which must fit a byte of `nodeAmt`. */
-export const TREE_GROW_TICKS = minutes(6);
+export const TREE_GROW_TICKS = minutes(3);
 export const GROWTH_STEPS = 180;
 export const GROWTH_STEP_TICKS = TREE_GROW_TICKS / GROWTH_STEPS;
 

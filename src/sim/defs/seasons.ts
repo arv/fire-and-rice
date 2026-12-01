@@ -59,11 +59,11 @@ export const PADDY_LOAD: Readonly<GoodAmounts> = {
 };
 /** The farmer's work to plant a field, at any time in spring. A field not
  * planted when spring ends waits a year (the time is a guess). */
-export const PADDY_PLANT_TICKS = seconds(20);
+export const PADDY_PLANT_TICKS = seconds(10);
 /** The farmer's work to reap a full field, evenly over its loads, onto a
  * door stack that has no cap (the time is a guess). What is still standing
  * when winter comes is lost (guess). */
-export const PADDY_REAP_TICKS = seconds(60);
+export const PADDY_REAP_TICKS = seconds(30);
 /** A tea plantation's year, split between the spring and summer picks. */
 export const TEA_PER_YEAR = 6;
 export const TEA_PICK_SEASONS: readonly SeasonId[] = [
@@ -72,7 +72,7 @@ export const TEA_PICK_SEASONS: readonly SeasonId[] = [
 ];
 export const TEA_PER_PICK = TEA_PER_YEAR / TEA_PICK_SEASONS.length;
 /** The farmer's work to take one pick, evenly over its loads (guess). */
-export const TEA_PICK_TICKS = seconds(60);
+export const TEA_PICK_TICKS = seconds(30);
 
 export const TYPHOONS_PER_SUMMER = {min: 1, max: 2} as const;
 export const TYPHOON_WARNING_TICKS = seconds(30);
