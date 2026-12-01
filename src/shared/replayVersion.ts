@@ -18,7 +18,9 @@
  * 103: smaller generated maps, an 8-minute year, halved production times,
  * stipends and recruiting, and the computer seat's faster schedule.
  *
+ * 104: levelling a site eases the hill round it toward its height.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 103;
+export const REPLAY_VERSION = 104;
