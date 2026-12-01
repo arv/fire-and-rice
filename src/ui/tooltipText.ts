@@ -132,6 +132,14 @@ export const WATCH_REPLAY_WORDS = 'Watch this match again from the start.';
 export const REPLAY_WAITS = 'A replay is ready once the match is decided';
 export const LOOK_WORDS = 'Close this and look over the whole map.';
 export const RESULT_WORDS = 'Show how the match ended.';
+export const STATISTICS_END_WORDS =
+  'Your goods over the whole match, and how the towns compare.';
+export const RESULT_BACK_WORDS = 'Return to the result.';
+export const TOTAL_GOODS_WORDS =
+  'Everything your town made in the match, rice included.';
+export const TOTAL_RICE_WORDS = 'All the rice your farms brought in.';
+export const TOTAL_ARMY_WORDS =
+  'Your strongest, in fresh ashigaru, of the figures taken during the match.';
 
 /** A pile of goods as words: 'log ×2, stone ×1'. */
 export function goodsWords(pile: GoodAmounts): string {

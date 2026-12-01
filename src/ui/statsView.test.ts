@@ -6,6 +6,7 @@ import * as Good from '../sim/ids/goodIdEnum.ts';
 import {
   finalFigures,
   goodsSeen,
+  matchTotals,
   niceMax,
   prestigeSeries,
   rateSeries,
@@ -59,6 +60,39 @@ describe("the statistics window's figures", () => {
     expect(finalFigures(match(4, 2), 0)).toEqual({army: 2, riceYear: 6});
     expect(finalFigures(match(4, 2), 1)).toBeNull();
     expect(finalFigures([], 0)).toBeNull();
+  });
+
+  it('takes no rate over the sliver before the closing sample', () => {
+    const samples = match(4, 6);
+    const last = samples.at(-1)!;
+    // The decision, a tick after a regular sample, with one more made.
+    samples.push({
+      tick: last.tick + 1,
+      seats: [
+        {
+          prestige: 0,
+          full: {
+            made: {[Good.rice]: 19},
+            used: {},
+            stock: {},
+            army: 0,
+          },
+        },
+      ],
+    });
+    const series = rateSeries(samples, 0, 'made', Good.rice);
+    expect(series).toHaveLength(4);
+    expect(series.at(-1)!.tick).toBe(last.tick + 1);
+    expect(series.at(-1)!.value).toBeCloseTo((7 * 1200) / 1201);
+  });
+
+  it('sums up a whole match', () => {
+    const samples = match(4, 2);
+    samples[1]!.seats[0]!.full!.army = 9;
+    samples[3]!.seats[0]!.full!.made[Good.log] = 4;
+    expect(matchTotals(samples, 0)).toEqual({goods: 10, rice: 6, peakArmy: 9});
+    expect(matchTotals(samples, 1)).toBeNull();
+    expect(matchTotals([], 0)).toBeNull();
   });
 
   it('scales its axes', () => {
