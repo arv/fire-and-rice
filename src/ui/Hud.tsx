@@ -16,6 +16,7 @@ import {buildingDef} from '../sim/defs/buildings';
 import {unitDef} from '../sim/defs/units';
 import type {UnitTypeId as UnitType} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
+import {Alerts} from './Alerts';
 import {BuildingPanel} from './BuildingPanel';
 import {PLACEMENT_WORDS, footprintWords, siteWords} from './buildLock';
 import {BuildMenu} from './BuildMenu';
@@ -500,6 +501,7 @@ function News(props: {hooks: HudHooks}): JSX.Element {
       <div class="offers" aria-live="off">
         <Offers hooks={props.hooks} />
       </div>
+      <Alerts hooks={props.hooks} />
       {/* Keyed, so each new line is a new element and fades on its own. */}
       <Show when={notice()} keyed>
         {line => <div class="panel notice">{line}</div>}

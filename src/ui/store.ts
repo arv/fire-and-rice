@@ -23,6 +23,7 @@ import type {
   UnitTypeId,
 } from '../sim/ids/types';
 import type {Weather} from '../sim/systems/weather';
+import {setAlerts} from './alertView';
 
 const CALM: Weather = {rain: false, typhoon: null};
 
@@ -154,6 +155,7 @@ export function resetMatchState(): void {
   setArmy({rows: [], inside: 0, away: 0});
   setGroupChips([]);
   setStats([]);
+  setAlerts([]);
   setWeather(CALM);
   setNotice('');
   setNetStatus(null);

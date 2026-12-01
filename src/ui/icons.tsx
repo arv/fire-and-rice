@@ -151,6 +151,8 @@ const GLYPHS = {
     'M9.5 3.5L12 6l2.5-2.5M9.5 20.5L12 18l2.5 2.5',
   ],
   close: ['M6 6l12 12M18 6L6 18'],
+  // A doorstep piled with crates.
+  full: ['M3 20h18', 'M5 20v-7h6v7M13 20v-7h6v7M9 13V6h6v7'],
   // One load, shared out.
   distribution: [
     'M12 4v5',

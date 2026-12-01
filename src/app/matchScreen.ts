@@ -16,6 +16,7 @@ import {footprintCentre, footprintOf} from '../sim/footprint';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as EventKind from '../sim/ids/eventKindEnum.ts';
+import {alertFor, setAlerts, withAlert, type Spot} from '../ui/alertView';
 import {TIER_NAMES} from '../ui/buildLock';
 import {countdownNews, lapseNews} from '../ui/endView';
 import {mountHud} from '../ui/mount';
@@ -126,14 +127,18 @@ export async function runMatch(
       ...(explored ? {explored} : {}),
     });
     teardown.push(() => view.dispose());
-    const hq = [...mirror.buildings.values()].find(
-      b =>
-        b.owner === config.myPlayerId && b.type === BuildingTypeId.headquarters,
-    );
-    if (hq) {
-      const centre = footprintCentre(footprintOf(hq));
-      view.focusOn(centre.x, centre.y + 3);
-    }
+    /** The seat's headquarters, while it stands. */
+    const homeSpot = (): Spot | undefined => {
+      const hq = [...mirror.buildings.values()].find(
+        b =>
+          b.owner === config.myPlayerId &&
+          b.type === BuildingTypeId.headquarters,
+      );
+      if (!hq) return undefined;
+      return {...footprintCentre(footprintOf(hq)), buildingId: hq.id};
+    };
+    const start = homeSpot();
+    if (start) view.focusOn(start.x, start.y + 3);
 
     let resumeSpeed = 1;
     const changeSpeed = (next: number): void => {
@@ -185,10 +190,17 @@ export async function runMatch(
         goto('?rewatch', {force: true});
       });
     };
-    const hear = (event: GameEvent): void => {
+    const hear = (event: GameEvent, tick: number): void => {
       if (event.playerId !== EVERYONE && event.playerId !== config.myPlayerId) {
         return;
       }
+      const card = alertFor(event, {
+        viewer: config.myPlayerId,
+        buildingOf: id => mirror.buildings.get(id),
+        home: homeSpot(),
+        tick,
+      });
+      if (card) setAlerts(cards => withAlert(cards, card));
       if (event.kind === EventKind.prestigeCountdown) {
         setNotice(countdownNews(event.leader, config.myPlayerId));
       } else if (
@@ -209,8 +221,6 @@ export async function runMatch(
       }
       if (event.kind === EventKind.seasonChanged) {
         setNotice(SEASON_NEWS[event.season]!);
-      } else if (event.kind === EventKind.typhoonWarning) {
-        setNotice('A typhoon is coming. The minimap shows where.');
       }
     };
     teardown.push(() => controls.dispose());
@@ -332,7 +342,7 @@ export async function runMatch(
         if (msg.weather) setWeather(msg.weather);
         setViolations(msg.invariantViolations);
         setDebugLines(msg.debug?.lines ?? []);
-        msg.events.forEach(hear);
+        for (const event of msg.events) hear(event, msg.tick);
         if (msg.buildings) {
           publishOwned();
           controls.refreshSelection();
