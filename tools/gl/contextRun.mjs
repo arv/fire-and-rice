@@ -19,9 +19,14 @@ const port = 9300 + Math.floor(Math.random() * 500);
 const chrome = spawn(
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   [
-    '--headless=new', '--use-angle=metal', '--enable-gpu-rasterization',
-    `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`,
-    '--window-size=1280,800', '--no-first-run', 'about:blank',
+    '--headless=new',
+    '--use-angle=metal',
+    '--enable-gpu-rasterization',
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${profile}`,
+    '--window-size=1280,800',
+    '--no-first-run',
+    'about:blank',
   ],
   {stdio: 'ignore'},
 );
@@ -61,8 +66,13 @@ const send = (method, params = {}) =>
     ws.send(JSON.stringify({id, method, params}));
   });
 const evaluate = async expr => {
-  const r = await send('Runtime.evaluate', {expression: expr, awaitPromise: true, returnByValue: true});
-  if (r.result?.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails));
+  const r = await send('Runtime.evaluate', {
+    expression: expr,
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  if (r.result?.exceptionDetails)
+    throw new Error(JSON.stringify(r.result.exceptionDetails));
   return r.result?.result?.value;
 };
 const shot = async name => {
@@ -82,8 +92,9 @@ const heap = async () => {
   const r = await send('Performance.getMetrics');
   return r.result.metrics.find(m => m.name === 'JSHeapUsedSize').value / 1e6;
 };
-const stats = () => evaluate('JSON.stringify(window.__serfView?.stats())').then(JSON.parse);
-const url = (seed) => `${base}/?seed=${seed}&size=32&ai=1`;
+const stats = () =>
+  evaluate('JSON.stringify(window.__serfView?.stats())').then(JSON.parse);
+const url = seed => `${base}/?seed=${seed}&size=32&ai=1`;
 const log = [];
 const note = (...a) => {
   const line = a.join(' ');
@@ -96,10 +107,16 @@ try {
   await send('Page.enable');
   await send('Runtime.enable');
   await send('Performance.enable');
-  await send('Emulation.setDeviceMetricsOverride', {width: 1280, height: 800, deviceScaleFactor: 1, mobile: false});
+  await send('Emulation.setDeviceMetricsOverride', {
+    width: 1280,
+    height: 800,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
   // A hidden page would not run rAF; pin it visible.
   await send('Page.addScriptToEvaluateOnNewDocument', {
-    source: "Object.defineProperty(document,'hidden',{get:()=>false});Object.defineProperty(document,'visibilityState',{get:()=>'visible'});",
+    source:
+      "Object.defineProperty(document,'hidden',{get:()=>false});Object.defineProperty(document,'visibilityState',{get:()=>'visible'});",
   });
   await send('Page.navigate', {url: url(1)});
   const ready = 'window.__serfView?.stats().art === "on"';
@@ -116,14 +133,20 @@ try {
     window.__lose.loseContext();
   })()`);
   await sleep(1200);
-  note('notice while lost:', await evaluate("document.body.innerText.includes('graphics card dropped')"));
+  note(
+    'notice while lost:',
+    await evaluate("document.body.innerText.includes('graphics card dropped')"),
+  );
   await shot('2-lost.png');
   await evaluate('window.__lose.restoreContext()');
   await sleep(3500);
   await shot('3-restored.png');
   const after = await stats();
   note('after restore', JSON.stringify(after));
-  note('picture-back notice:', await evaluate("document.body.innerText.includes('picture is back')"));
+  note(
+    'picture-back notice:',
+    await evaluate("document.body.innerText.includes('picture is back')"),
+  );
   const px = await evaluate(`(() => {
     const c = document.createElement('canvas'); c.width = 64; c.height = 40;
     const g = c.getContext('2d'); g.drawImage(document.getElementById('canvas'), 0, 0, 64, 40);
@@ -131,7 +154,10 @@ try {
     for (let i = 0; i < d.length; i += 4) if (d[i] + d[i+1] + d[i+2] > 30) lit++;
     return lit / 2560;
   })()`);
-  note('fraction of canvas not black after restore (drawn through 2d copy):', px);
+  note(
+    'fraction of canvas not black after restore (drawn through 2d copy):',
+    px,
+  );
   // Lose twice more, to be sure it is repeatable.
   for (let i = 0; i < 2; i++) {
     await evaluate('window.__lose.loseContext()');
