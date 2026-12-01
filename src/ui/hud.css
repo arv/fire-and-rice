@@ -221,12 +221,6 @@
   }
 }
 
-.hud .policy {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
 .hud .controls {
   display: flex;
   align-items: center;

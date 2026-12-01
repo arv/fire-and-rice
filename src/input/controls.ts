@@ -619,12 +619,16 @@ export class Controls {
       row.ranks[Math.min(auxByte(latest, i, 'rank'), def.maxRank)]!++;
     }
     let inside = 0;
+    let away = 0;
     for (const b of mirror.buildings.values()) {
-      if (b.owner === myPlayerId()) inside += b.garrison;
+      if (b.owner !== myPlayerId()) continue;
+      inside += b.garrison;
+      away += b.away;
     }
     const next = {
       rows: [...rows.values()].sort((a, b) => a.kind - b.kind),
       inside,
+      away,
     };
     setArmy(old => (same(old, next) ? old : next));
   }

@@ -23,6 +23,7 @@ import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph} from './icons';
 import './people.css';
 import {
+  atSamuraiCap,
   forgeLine,
   isRecruiting,
   movedUp,
@@ -36,7 +37,7 @@ import {
 } from './peopleView';
 import {useMe} from './standing';
 import {Info, TipButton} from './Tooltip';
-import {armTip, unitWords} from './tooltipText';
+import {armTip, awayWords, SAMURAI_CAP_WORDS, unitWords} from './tooltipText';
 
 interface Props {
   building: BuildingSnap;
@@ -76,13 +77,18 @@ function Order(props: Props & {unit: UnitTypeId}): JSX.Element {
   const count = (): number => queued(props.building, props.unit);
   const full = (): boolean =>
     props.building.training.length >= MAX_TRAINING_QUEUE;
+  const me = useMe();
+  const refusal = (): string | null => {
+    if (full()) return 'No room for another order';
+    return atSamuraiCap(props.unit, me()) ? SAMURAI_CAP_WORDS : null;
+  };
   return (
     <li>
       <TipButton
         class="order"
-        inactive={full()}
-        classList={{locked: full()}}
-        tip={armTip(props.unit, full())}
+        inactive={refusal() !== null}
+        classList={{locked: refusal() !== null}}
+        tip={armTip(props.unit, refusal())}
         onClick={() =>
           props.hooks.onCommand?.({
             kind: CommandKind.assembleSoldier,
@@ -232,6 +238,9 @@ function Garrison(props: Props): JSX.Element {
         <Glyph name="soldier" />
         {props.building.garrison} / {buildingDef(props.building.type).garrison}
       </Info>
+      <Show when={props.building.away > 0}>
+        <div class="note">{awayWords(props.building.away)}.</div>
+      </Show>
       <ul class="troops">
         <Index each={rows()}>
           {row => (

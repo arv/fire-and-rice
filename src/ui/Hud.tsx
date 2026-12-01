@@ -44,6 +44,7 @@ import {Offers} from './Submission';
 import {Info, TipButton} from './Tooltip';
 import {
   ATTACK_MOVE_WORDS,
+  awayWords,
   CHARGE_WORDS,
   HOLD_WORDS,
   MOVE_WORDS,
@@ -177,7 +178,7 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
       .filter(Boolean)
       .join(', ');
   return (
-    <Show when={army().rows.length > 0 || army().inside > 0}>
+    <Show when={army().rows.length > 0 || army().inside > 0 || army().away > 0}>
       <div class="army panel" role="group" aria-label="Army">
         <TipButton
           tip="Select every soldier of yours outside buildings."
@@ -209,6 +210,15 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
             tip="Soldiers inside your buildings. Open one to see them."
           >
             {army().inside} in buildings
+          </Info>
+        </Show>
+        <Show when={army().away > 0}>
+          <Info
+            class="faint"
+            tabindex={-1}
+            tip="Ashigaru gone home to the harvest. They return to their buildings in winter."
+          >
+            {awayWords(army().away)}
           </Info>
         </Show>
       </div>

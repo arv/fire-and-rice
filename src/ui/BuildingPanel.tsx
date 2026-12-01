@@ -30,8 +30,11 @@ import {
   auraReach,
   hasCycle,
   inputLines,
+  garrisonBonus,
   paddyReach,
   saleLines,
+  townBonus,
+  townReach,
   produces,
   statusLine,
   stillNeeded,
@@ -52,7 +55,10 @@ import {useMe, useStanding} from './standing';
 import {myPlayerId, players, selectedBuilding, simTick} from './store';
 import {Info, TipButton} from './Tooltip';
 import {
+  castleTownReachWords,
   DEMOLISH_WORDS,
+  paddyBonusWords,
+  TOWN_SALES_WORDS,
   PAUSE_WORDS,
   RESUME_WORDS,
   statusWords,
@@ -155,15 +161,21 @@ function sameOffers(a: UpgradeOffer[], b: UpgradeOffer[]): boolean {
 }
 
 /** The goods a market may sell, each a switch showing what it fetches. */
-function Sales(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
+function Sales(props: {
+  building: BuildingSnap;
+  hooks: HudHooks;
+  /** What a castle town nearby adds. */
+  town: number;
+}): JSX.Element {
   const me = useMe();
   const lines = createMemo(
     () =>
       new Map<GoodId, SaleLine>(
-        saleLines(me()?.priceCut ?? {}, me()?.economyPolicy ?? 0).map(line => [
-          line.good,
-          line,
-        ]),
+        saleLines(
+          me()?.priceCut ?? {},
+          me()?.economyPolicy ?? 0,
+          props.town,
+        ).map(line => [line.good, line]),
       ),
   );
   // Each order names the whole list, so a click builds on what was last
@@ -189,6 +201,9 @@ function Sales(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
   return (
     <section>
       <h3>For sale (coin each)</h3>
+      <Show when={props.town > 0}>
+        <div class="note">{TOWN_SALES_WORDS}</div>
+      </Show>
       <div class="sales">
         <For each={SELLABLE_GOODS}>
           {good => (
@@ -237,6 +252,11 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
   const blessed = createMemo(() =>
     auraBonus(b(), around(), me()?.economyPolicy ?? 0),
   );
+  const cropBonus = createMemo(() =>
+    garrisonBonus(b(), around(), me()?.warriorPolicy ?? 0),
+  );
+  const isCastleTown = (): boolean =>
+    b().type === BuildingTypeId.castleTown && b().state === BuildingState.built;
   const isMarket = (): boolean =>
     b().type === BuildingTypeId.market && b().state === BuildingState.built;
   const halved = (): boolean => !!b().upgrade && b().build01 > 0;
@@ -335,6 +355,9 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
         </Show>
 
         <FieldStatus building={b()} />
+        <Show when={cropBonus() > 0}>
+          <div class="note">{paddyBonusWords(cropBonus())}</div>
+        </Show>
 
         <Show when={worker()}>
           {w => (
@@ -407,9 +430,20 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
 
         <Show when={isMarket()}>
           <Show when={props.hooks.onCommand}>
-            <Sales building={b()} hooks={props.hooks} />
+            <Sales
+              building={b()}
+              hooks={props.hooks}
+              town={townBonus(b(), around())}
+            />
           </Show>
           <Pile title="Waiting to be sold" amounts={b().inputs} />
+        </Show>
+
+        <Show when={isCastleTown()}>
+          <section>
+            <h3>Reach</h3>
+            <div>{castleTownReachWords(townReach(b(), around()))}</div>
+          </section>
         </Show>
 
         <Show when={def().speedAura > 0 && !isSite()}>

@@ -1,7 +1,3 @@
-/**
- * What the building panel says about a building, worked out from its
- * snapshot and its def: the panel only draws this (hand-off section 13).
- */
 import type {BuildingSnap} from '../protocol/messages';
 import {auraOn, inReach, type AuraBonus, type AuraSource} from '../sim/auras';
 import {buildingDef, type RecipeDef} from '../sim/defs/buildings';
@@ -18,7 +14,13 @@ import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import type {BuildingStatus, GoodId, PolicyId} from '../sim/ids/types';
+import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {salePrice, SELLABLE_GOODS} from '../sim/market';
+/**
+ * What the building panel says about a building, worked out from its
+ * snapshot and its def: the panel only draws this (hand-off section 13).
+ */
+import {farmerBonus, townSaleBonus} from '../sim/policies';
 import {upgradeLock, type Standing} from './buildLock';
 
 export interface InputLine {
@@ -202,7 +204,9 @@ export function installedNames(b: BuildingSnap): string[] {
 export function produces(b: BuildingSnap): boolean {
   return (
     b.state === BuildingState.built &&
-    (buildingDef(b.type).recipes.length > 0 || b.type === BuildingTypeId.market)
+    (buildingDef(b.type).recipes.length > 0 ||
+      b.type === BuildingTypeId.market ||
+      b.type === BuildingTypeId.castleTown)
   );
 }
 
@@ -236,6 +240,47 @@ export function auraBonus(
   const sources: AuraSource[] = [];
   for (const other of buildings) if (isAtWork(other)) sources.push(other);
   return auraOn(b, sources, economyPolicy);
+}
+
+/** What a castle town at work adds to this market's sales. */
+export function townBonus(
+  b: BuildingSnap,
+  buildings: Iterable<BuildingSnap>,
+): number {
+  const atWork = [...buildings].filter(
+    other =>
+      other.state === BuildingState.built && !other.paused && other.staffed,
+  );
+  return townSaleBonus(b, atWork);
+}
+
+/** The markets a castle town reaches. */
+export function townReach(
+  b: BuildingSnap,
+  buildings: Iterable<BuildingSnap>,
+): number {
+  return reachOf(b, buildings, o => o.type === BuildingTypeId.market).length;
+}
+
+/** What warrior-farmer garrisons would add to a crop planted here now. */
+export function garrisonBonus(
+  b: BuildingSnap,
+  buildings: Iterable<BuildingSnap>,
+  warriorPolicy: PolicyId | 0,
+): number {
+  if (b.type !== BuildingTypeId.ricePaddy || b.state !== BuildingState.built) {
+    return 0;
+  }
+  const posts = [...buildings]
+    .filter(other => other.state === BuildingState.built)
+    .map(other => ({
+      type: other.type,
+      owner: other.owner,
+      x: other.x,
+      y: other.y,
+      ashigaru: other.troops.filter(t => t.kind === UnitTypeId.ashigaru).length,
+    }));
+  return farmerBonus(b, posts, warriorPolicy);
 }
 
 export interface ReachLine {
@@ -291,9 +336,10 @@ export interface SaleLine {
 export function saleLines(
   priceCut: GoodAmounts,
   economyPolicy: PolicyId | 0,
+  town = 0,
 ): SaleLine[] {
   return SELLABLE_GOODS.map(good => ({
     good,
-    price: salePrice(good, priceCut, economyPolicy),
+    price: salePrice(good, priceCut, economyPolicy, town),
   }));
 }

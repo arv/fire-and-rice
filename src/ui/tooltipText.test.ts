@@ -3,10 +3,12 @@ import {BUILDING_DEFS, buildingDef} from '../sim/defs/buildings';
 import {UNIT_TYPE_IDS} from '../sim/defs/units';
 import {UPGRADE_IDS} from '../sim/defs/upgrades';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
+import * as Policy from '../sim/ids/policyIdEnum.ts';
 import {
   buildingTip,
   buildingWords,
   goodsWords,
+  POLICY_EFFECTS,
   unitWords,
   upgradeTip,
   upgradeWords,
@@ -30,12 +32,13 @@ describe('tooltip words', () => {
     expect(card.shortcut).toBe('C');
   });
 
-  it('say that the policy a building wants cannot be chosen yet', () => {
-    const card = buildingTip(
-      buildingDef(B.castleTown),
-      'Needs the warrior class policy',
+  it('put every policy’s effects into words', () => {
+    for (const lines of Object.values(POLICY_EFFECTS)) {
+      expect(lines.length).toBeGreaterThan(0);
+    }
+    expect(POLICY_EFFECTS[Policy.warriorFarmers].join(' ')).toContain(
+      '6, 9 or 12 tiles',
     );
-    expect(card.note).toContain('not built yet');
   });
 
   it('give an upgrade’s price', () => {
