@@ -183,7 +183,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
       walking.dispose();
       return;
     }
-    buildings.useArt(built);
+    // The goods first: the buildings lay their piles out by them.
+    goods.useArt(art.goods(fog));
+    buildings.useArt(built, good => goods.pile(good));
     people.useArt(walking);
     showSelectedBuilding();
     artState = 'on';
@@ -293,6 +295,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       ground.refresh(tiles);
       nodes.refresh(tiles);
       let seasonal = false;
+      if (msg?.cargo) people.carrying(msg.cargo);
       if (msg) {
         seasonal = buildings.setTime(msg.tick);
         const winter = seasonAt(msg.tick) === Season.winter;
@@ -459,6 +462,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       frames.dispose();
       buildings.dispose();
       people.dispose();
+      goods.dispose();
       markers.dispose();
       overlay.dispose();
       weather.dispose();

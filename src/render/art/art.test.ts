@@ -6,9 +6,10 @@ import {paddyAt} from '../../../tools/art/designs/buildings/ricePaddy.ts';
 import {saddle} from '../../../tools/art/lib/tack.ts';
 import {partsAbove} from '../../../tools/art/lib/trim.ts';
 import {BUILDING_RECIPES} from '../../../tools/art/recipes/buildings.ts';
+import {GOOD_RECIPES} from '../../../tools/art/recipes/goods.ts';
 import {UNIT_RECIPES} from '../../../tools/art/recipes/units.ts';
 import {BUILDING_DEFS} from '../../sim/defs/buildings.ts';
-import {NO_GOOD} from '../../sim/defs/goods.ts';
+import {GOOD_DEFS, NO_GOOD} from '../../sim/defs/goods.ts';
 import * as Good from '../../sim/ids/goodIdEnum.ts';
 import * as Job from '../../sim/ids/professionIdEnum.ts';
 import * as Action from '../../sim/ids/unitActionEnum.ts';
@@ -43,6 +44,24 @@ describe('the designs the game draws', () => {
     expect(personKeys().filter(key => !keys.has(key))).toEqual([]);
     // The carrier's three looks, 21 trades and 3 soldiers.
     expect(personKeys()).toHaveLength(27);
+  });
+
+  it('has one for every good but the horse, which is the animal', () => {
+    const keys = GOOD_RECIPES.map(r => r.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(
+      GOOD_DEFS.filter(d => !keys.includes(d.key)).map(d => d.key),
+    ).toEqual(['horse']);
+  });
+
+  it('has something for the tubs of every good a pole carries in them', () => {
+    for (const def of GOOD_DEFS) {
+      if (designOf(U.settler, Job.none, def.id) !== 'carrierPole') continue;
+      expect(
+        GOOD_RECIPES.find(r => r.key === def.key)?.tub,
+        def.key,
+      ).toBeDefined();
+    }
   });
 
   it('has a boat', () => {

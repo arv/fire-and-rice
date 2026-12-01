@@ -7,7 +7,9 @@
  *   whole=1                zoom out as far as the editor may, over the middle
  *   nofog=1                publish no units, so no fog is drawn (as the editor)
  *   view=near|mid|far      where the camera starts (far: all the way out)
+ *   distance=10            or at this camera distance
  *   at=-10,-6              look this many tiles from the town's middle
+ *   on=smithy.1            or at the door of the viewer's second smithy
  *   debug=1                a made-up debug overlay
  *   bare=1                 no panel, for screenshots
  *
@@ -15,6 +17,8 @@
  */
 import {PUBLISH_INTERVAL_MS, SAB_BYTES} from '../../protocol/sabLayout.ts';
 import {SabReader, SabWriter} from '../../protocol/sabLayout.ts';
+import {buildingDef} from '../../sim/defs/buildings.ts';
+import {doorTile, footprintOf} from '../../sim/footprint.ts';
 import {MAX_DISTANCE} from '../camera.ts';
 import {FrameMeter, type FrameReading} from '../frameMeter.ts';
 import {createMatchView} from '../matchView.ts';
@@ -59,8 +63,19 @@ const DISTANCES: Record<string, number> = {
 
 function show(name: string): void {
   const [dx, dy] = (params.get('at') ?? '0,1').split(',').map(Number);
-  view.focusOn(town.centre.x + dx!, town.centre.y + dy!);
-  view.setDistance(DISTANCES[name] ?? DISTANCES['mid']!);
+  const [key, nth] = (params.get('on') ?? '').split('.');
+  const on = [...town.buildings.values()].filter(
+    b => b.owner === 0 && buildingDef(b.type).key === key,
+  )[Number(nth ?? 0)];
+  if (on) {
+    const door = doorTile(footprintOf(on), on.facing);
+    view.focusOn(door.x + 0.5, door.y + 0.5);
+  } else {
+    view.focusOn(town.centre.x + dx!, town.centre.y + dy!);
+  }
+  view.setDistance(
+    Number(params.get('distance') ?? DISTANCES[name] ?? DISTANCES['mid']),
+  );
 }
 view.resize();
 show(params.get('view') ?? 'mid');

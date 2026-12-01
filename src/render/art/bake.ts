@@ -25,6 +25,9 @@ interface Look {
   glow: boolean;
   flat: boolean;
   doubleSided: boolean;
+  /** The mesh's own colour at each vertex shows, as the code-built fish's
+   * does. */
+  perVertex: boolean;
 }
 
 function lookOf(mesh: THREE.Mesh, material: THREE.Material, atlas: ArtAtlas) {
@@ -39,6 +42,7 @@ function lookOf(mesh: THREE.Mesh, material: THREE.Material, atlas: ArtAtlas) {
     glow: !!map && emissiveMap === map,
     flat: flatShading === true,
     doubleSided: material.side === THREE.DoubleSide,
+    perVertex: material.vertexColors === true,
   };
   return look;
 }
@@ -83,6 +87,16 @@ function cut(
     if (uv) uvs.set([uv.getX(v), uv.getY(v)], at * 2);
   }
   const out = new THREE.BufferGeometry();
+  const colour = source.getAttribute('color') as
+    | THREE.BufferAttribute
+    | undefined;
+  if (colour) {
+    const colours = new Float32Array(order.length * 3);
+    for (const [at, v] of order.entries()) {
+      colours.set([colour.getX(v), colour.getY(v), colour.getZ(v)], at * 3);
+    }
+    out.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  }
   for (const name of ['skinIndex', 'skinWeight']) {
     const attribute = source.getAttribute(name) as
       | THREE.BufferAttribute
@@ -134,10 +148,18 @@ function backFaces(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
 
 function paint(geometry: THREE.BufferGeometry, look: Look): void {
   const n = geometry.getAttribute('position').count;
+  const own = look.perVertex ? geometry.getAttribute('color') : undefined;
   const colour = new Float32Array(n * 3);
   const art = new Float32Array(n * 3);
+  const mixed = new THREE.Color();
   for (let i = 0; i < n; i++) {
-    look.colour.toArray(colour, i * 3);
+    mixed.copy(look.colour);
+    if (own) {
+      mixed.r *= own.getX(i);
+      mixed.g *= own.getY(i);
+      mixed.b *= own.getZ(i);
+    }
+    mixed.toArray(colour, i * 3);
     art[i * 3] = look.layer;
     art[i * 3 + 1] = look.team ? 1 : 0;
     art[i * 3 + 2] = look.glow ? 1 : 0;

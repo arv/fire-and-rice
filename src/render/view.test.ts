@@ -78,6 +78,33 @@ describe('piles', () => {
     );
   });
 
+  it('stacks goods of any size, one to a place', () => {
+    const wide = {width: 0.25, depth: 0.1, step: 0.1, abreast: 3, layers: 2};
+    const deep = {width: 0.2, depth: 0.6, step: 0.5, abreast: 1, layers: 1};
+    const items = layPile(
+      {[Good.log]: 8, [Good.horse]: 6},
+      OUTPUT_PILE,
+      good => (good === Good.horse ? deep : wide),
+    );
+    expect(items.filter(i => i.good === Good.log)).toHaveLength(8);
+    expect(items.filter(i => i.good === Good.horse)).toHaveLength(6);
+    const places = new Set(
+      items.map(i => `${i.along.toFixed(3)}:${i.out.toFixed(3)}:${i.level}`),
+    );
+    expect(places.size).toBe(14);
+    for (const item of items) {
+      expect(Math.abs(item.along)).toBeLessThan(OUTPUT_PILE.width / 2);
+    }
+    // No later row reaches back into the things before it.
+    const logsReach = Math.max(
+      ...items.filter(i => i.good === Good.log).map(i => i.out),
+    );
+    const lastRow = Math.max(...items.map(i => i.out));
+    expect(lastRow - deep.depth / 2).toBeGreaterThanOrEqual(
+      logsReach - deep.depth / 2,
+    );
+  });
+
   it('counts a site’s delivered materials as its cost less its needs', () => {
     const site = previewBuilding(1, Type.charcoalKiln, 0, 5, 5);
     expect(delivered({...site, needs: {[Good.log]: 1}})).toEqual({

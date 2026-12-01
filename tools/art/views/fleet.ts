@@ -17,18 +17,22 @@ export function recipeFor(key: string): BuildingRecipe {
   return recipe;
 }
 
-/** The boat in metres, bow west, without the preview's water block. */
+/** The load the boat's design shows on deck. */
+const BOAT_LOAD = /^SM_Prop_(StrawBag_01|Barrel_02|Chest_03)$/;
+
+/** The boat in metres, bow west, without the preview's water block; and
+ * without the design's load where `loaded` is false. */
 export function buildBoat(
   library: ArtLibrary,
   team: number,
+  loaded = true,
 ): Promise<THREE.Group> {
   const recipe = recipeFor('boat');
   // The design says its first part is the water.
-  return buildRecipe(
-    library,
-    {...recipe, parts: recipe.parts.slice(1)},
-    {team},
-  );
+  const parts = recipe.parts
+    .slice(1)
+    .filter(p => loaded || !('piece' in p && BOAT_LOAD.test(p.piece)));
+  return buildRecipe(library, {...recipe, parts}, {team});
 }
 
 /** The harbour's empty berth, as its design gives it: metres, open east. */
