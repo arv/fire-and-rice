@@ -17,7 +17,7 @@ import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import type {NodeId, TerrainId} from '../sim/ids/types.ts';
 import {recomputeTileBlocked} from '../sim/map.ts';
 import type {EditorMapState} from './editorMap.ts';
-import {foldBasis, rotatePoint} from './symmetry.ts';
+import {foldBasis, rotatePoint, tileImages} from './symmetry.ts';
 
 /** What a click paints. The start-move tool lives in the controls, not here. */
 export type Tool =
@@ -25,15 +25,20 @@ export type Tool =
   | {kind: 'terrain'; terrain: TerrainId; sea?: boolean}
   | {kind: 'node'; node: NodeId} // Node.none = eraser
   | {kind: 'height'; dir: 1 | -1}
+  // Flattens land to the height where the stroke began.
+  | {kind: 'level'}
   | {kind: 'noise'};
 
 export interface BrushOptions {
-  /** Disc radius in tiles (Euclidean, measured to tile centers). */
+  /** Disc radius in tiles (Euclidean, measured to tile centers). 0 is
+   * exactly the tile under the pointer, never frayed or scattered. */
   radius: number;
   /** Kaleidoscope fold count; 1 = plain painting. */
   folds: number;
   /** Height step per stamp at the brush center, before falloff. */
   strength?: number;
+  /** The level tool's height; by default the ground's at the anchor. */
+  target?: number;
   /**
    * Where this stroke began. The fray/scatter jitter is anchored here for
    * the whole stroke, so dragging back and forth never re-rolls the gaps
@@ -129,14 +134,17 @@ export function applyBrush(
 ): number[] {
   const {map} = state;
   const size = map.size;
-  const r = Math.max(0.5, o.radius);
+  const single = o.radius === 0;
+  const r = single ? 0.5 : Math.max(0.5, o.radius);
 
   // The eraser stays a clean, predictable disc; sculpting has its own
   // smooth falloff. Everything painted frays.
   const frayed =
-    tool.kind === 'terrain' ||
-    (tool.kind === 'node' && tool.node !== Node.none);
-  const density = tool.kind === 'node' ? (PAINT_DENSITY[tool.node] ?? 1) : 1;
+    !single &&
+    (tool.kind === 'terrain' ||
+      (tool.kind === 'node' && tool.node !== Node.none));
+  const density =
+    !single && tool.kind === 'node' ? (PAINT_DENSITY[tool.node] ?? 1) : 1;
   const needsLocal = frayed || density < 1 || tool.kind === 'noise';
   const reach = frayed ? r * (FRAY_MIN + FRAY_SPAN) : r;
 
@@ -150,7 +158,12 @@ export function applyBrush(
   // tile index -> nearest fold's dist² plus that fold's stroke-local
   // coords (the roughen tool reads its relief field there).
   const touched = new Map<number, {d2: number; qx: number; qy: number}>();
-  for (const step of foldBasis(o.folds)) {
+  if (single) {
+    for (const i of tileImages(Math.floor(cx), Math.floor(cy), size, o.folds)) {
+      touched.set(i, {d2: 0, qx: 0, qy: 0});
+    }
+  }
+  for (const step of single ? [] : foldBasis(o.folds)) {
     const c = rotatePoint(cx, cy, size, step);
     const a = rotatePoint(anchor.x, anchor.y, size, step);
     const x0 = Math.max(0, Math.floor(c.x - reach - 1));
@@ -188,15 +201,29 @@ export function applyBrush(
     }
   }
 
+  const target =
+    tool.kind === 'level' ? (o.target ?? levelTarget(state, anchor)) : 0;
   const dirty: number[] = [];
   for (const [i, t] of touched) {
-    if (applyToTile(state, tool, i, Math.sqrt(t.d2) / r, o, t.qx, t.qy))
+    const opts = {...o, target};
+    if (applyToTile(state, tool, i, Math.sqrt(t.d2) / r, opts, t.qx, t.qy))
       dirty.push(i);
   }
 
   // Walkability follows at once; the scenery margin stays unwalkable.
   for (const i of dirty) recomputeTileBlocked(map, i);
   return dirty;
+}
+
+/** The height under a point, which the level tool flattens to. */
+export function levelTarget(
+  state: EditorMapState,
+  at: {x: number; y: number},
+): number {
+  const {map} = state;
+  const x = clamp(Math.floor(at.x), 0, map.size - 1);
+  const y = clamp(Math.floor(at.y), 0, map.size - 1);
+  return map.height[tileIdx(x, y, map.size)]!;
 }
 
 /** Smoothstep falloff from the stamp center (1) to the disc edge (0). */
@@ -261,6 +288,13 @@ function applyToTile(
       map.nodeAmt[i] = nodeDef(tool.node).amount;
       return true;
     }
+    case 'level': {
+      // Water keeps its bed: only the water brush makes or fills it.
+      if (map.terrain[i] === Terrain.water) return false;
+      const before = map.height[i]!;
+      map.height[i] = clamp(o.target ?? before, MIN_LAND_HEIGHT, MAX_HEIGHT);
+      return map.height[i] !== before;
+    }
     case 'height':
     case 'noise': {
       const step =
@@ -297,7 +331,7 @@ export function applyStroke(
   o: BrushOptions,
 ): number[] {
   const dist = Math.hypot(x1 - x0, y1 - y0);
-  const stepLen = Math.max(0.5, o.radius / 2);
+  const stepLen = o.radius === 0 ? 0.25 : Math.max(0.5, o.radius / 2);
   const steps = Math.max(1, Math.ceil(dist / stepLen));
   const dirty = new Set<number>();
   for (let s = 1; s <= steps; s++) {

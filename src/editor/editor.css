@@ -1,0 +1,316 @@
+/* The map editor's panels. #ui takes no pointer events: each panel opts in. */
+.editor {
+  position: absolute;
+  inset: 0;
+  color: #efe6d0;
+  font:
+    400 13px/1.4 'Space Grotesk',
+    system-ui,
+    sans-serif;
+
+  aside {
+    position: absolute;
+    top: 8px;
+    box-sizing: border-box;
+    max-height: calc(100% - 16px);
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 10px;
+    background: rgb(22 19 17 / 0.92);
+    border: 1px solid #4a4037;
+    border-radius: 8px;
+    pointer-events: auto;
+    scrollbar-width: thin;
+  }
+
+  .editor-tools {
+    left: 8px;
+    width: 232px;
+  }
+
+  .editor-map {
+    right: 8px;
+    width: 288px;
+  }
+
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+
+  h2 {
+    font-size: 15px;
+  }
+
+  h3 {
+    font-size: 11px;
+    font-weight: 600;
+    color: #b8ac94;
+    margin-bottom: 3px;
+  }
+
+  button,
+  input,
+  select {
+    font: inherit;
+    color: inherit;
+    background: #2e2823;
+    border: 1px solid #4a4037;
+    border-radius: 4px;
+    padding: 3px 8px;
+  }
+
+  button:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  button:not([aria-disabled='true']):hover {
+    border-color: #8a7c6a;
+  }
+
+  button[aria-pressed='true'] {
+    background: #6a5628;
+    border-color: #e5c469;
+  }
+
+  button[aria-disabled='true']:not(.info) {
+    opacity: 0.45;
+  }
+
+  /* <Info> (Tooltip.tsx): a field's name, not a button. */
+  button.info {
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: help;
+    text-align: left;
+  }
+
+  .editor-choices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3px;
+
+    button {
+      text-align: left;
+      font-size: 12px;
+    }
+  }
+
+  .editor-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .editor-field {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+
+    > .info {
+      flex: none;
+      min-width: 66px;
+    }
+
+    input,
+    select {
+      flex: 1;
+      min-width: 0;
+    }
+
+    input[type='range'] {
+      padding: 0;
+      accent-color: #e5c469;
+    }
+
+    output {
+      min-width: 38px;
+      text-align: right;
+    }
+  }
+
+  section,
+  details {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  /* A details box lays out its contents in a box of its own. */
+  details::details-content {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  details:not([open])::details-content {
+    display: none;
+  }
+
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    border-top: 1px solid #4a4037;
+    padding-top: 6px;
+  }
+
+  .editor-dim {
+    font-size: 12px;
+    color: #b8ac94;
+  }
+
+  .editor-slot {
+    flex-wrap: nowrap;
+
+    /* Not any span: a button's tooltip is one too. */
+    .editor-slot-name {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    i {
+      width: 11px;
+      height: 11px;
+      border-radius: 2px;
+    }
+  }
+
+  .editor-current {
+    color: #e5c469;
+  }
+
+  .editor-play {
+    font-weight: 600;
+  }
+
+  .editor-checks {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-height: 180px;
+    overflow-y: auto;
+    flex: none;
+
+    li {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    li[data-level='error'] {
+      color: #ff8a73;
+    }
+
+    li[data-level='warning'] {
+      color: #f0b04a;
+    }
+
+    svg {
+      flex: none;
+      width: 14px;
+      height: 14px;
+      margin-top: 2px;
+    }
+  }
+
+  table {
+    border-collapse: collapse;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+
+    caption {
+      text-align: left;
+      color: #b8ac94;
+      margin-bottom: 3px;
+    }
+
+    th {
+      font-weight: 500;
+      text-align: left;
+    }
+
+    thead th {
+      text-align: right;
+      border-bottom: 2px solid var(--seat, transparent);
+    }
+
+    td {
+      text-align: right;
+      padding-left: 8px;
+    }
+
+    td[data-short] {
+      color: #f0b04a;
+      font-weight: 700;
+    }
+  }
+
+  /* A seat's name, standing just above its headquarters. It takes no
+     clicks, so that the start under it can be dragged. */
+  .editor-start {
+    position: absolute;
+    translate: -50% calc(-100% - 10px);
+    padding: 0 5px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--seat);
+    border: 1px solid #fff;
+    border-radius: 4px;
+  }
+
+  &.editor-hidden aside {
+    display: none;
+  }
+
+  .editor-reveal {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    pointer-events: auto;
+  }
+
+  .editor-message {
+    position: absolute;
+    left: 50%;
+    bottom: 14px;
+    translate: -50% 0;
+    max-width: calc(100% - 580px);
+    padding: 6px 14px;
+    background: rgb(22 19 17 / 0.92);
+    border-radius: 6px;
+
+    &:empty {
+      display: none;
+    }
+  }
+}
+
+.editor-dialog {
+  max-width: 340px;
+  color: #efe6d0;
+  background: #161311;
+  border: 1px solid #6a5d4f;
+  border-radius: 8px;
+  pointer-events: auto;
+
+  &::backdrop {
+    background: rgb(0 0 0 / 0.45);
+  }
+
+  p {
+    outline: none;
+  }
+
+  .editor-row {
+    justify-content: flex-end;
+    margin-top: 12px;
+  }
+}

@@ -75,7 +75,7 @@ describe('validateForPlay', () => {
     state.map.terrain[tileIdx(s.x + 1, s.y + 1, state.map.size)] =
       Terrain.water;
     const problems = validateForPlay(state);
-    expect(problems.some(p => p.includes('player 2'))).toBe(true);
+    expect(problems.some(p => p.includes('Player 2'))).toBe(true);
   });
 
   it('flags rival starts cut apart by water', () => {

@@ -333,8 +333,8 @@ function depthInside(
 }
 
 /** Level lowlands and water beds, hills that rise gently and mountains that
- * rise steeply. */
-function shapeHeights(map: GameMap): void {
+ * rise steeply. The editor shapes painted ground with it too. */
+export function shapeHeights(map: GameMap): void {
   const {size, terrain, height} = map;
   const high = (i: number): boolean =>
     terrain[i] === Terrain.hillside || terrain[i] === Terrain.mountain;

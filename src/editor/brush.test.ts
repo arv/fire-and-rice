@@ -402,3 +402,59 @@ describe('applyStroke', () => {
     expect(h).toBeLessThanOrEqual(MAX_HEIGHT); // and hit the land ceiling
   });
 });
+
+describe('the one-tile brush', () => {
+  it('places exactly one node for each fold, with no scatter', () => {
+    const state = createBlankMap({size: 64, players: 4});
+    for (let x = 0; x < 5; x++) {
+      const dirty = applyBrush(
+        state,
+        {kind: 'node', node: Node.ironSand},
+        40.5 + x,
+        34.5,
+        {radius: 0, folds: 4},
+      );
+      expect(dirty).toHaveLength(4);
+    }
+    expect(state.map.node.filter(n => n === Node.ironSand)).toHaveLength(20);
+  });
+
+  it('leaves no gaps along a diagonal drag', () => {
+    const state = createBlankMap({size: 64, players: 1});
+    applyStroke(
+      state,
+      {kind: 'terrain', terrain: Terrain.water},
+      30.5,
+      30.5,
+      40.5,
+      40.5,
+      {radius: 0, folds: 1},
+    );
+    for (let d = 0; d <= 10; d++) {
+      expect(state.map.terrain[tileIdx(30 + d, 30 + d, state.map.size)]).toBe(
+        Terrain.water,
+      );
+    }
+  });
+});
+
+describe('the level brush', () => {
+  it('flattens land to the height where the stroke began', () => {
+    const state = createBlankMap({size: 64, players: 1});
+    const {map} = state;
+    const at = (x: number, y: number) => tileIdx(x, y, map.size);
+    map.height[at(40, 40)] = 1.2;
+    map.height[at(42, 40)] = 0.3;
+    map.terrain[at(44, 40)] = Terrain.water;
+    map.height[at(44, 40)] = -0.7;
+    applyStroke(state, {kind: 'level'}, 40.5, 40.5, 46.5, 40.5, {
+      radius: 3,
+      folds: 1,
+      anchor: {x: 40.5, y: 40.5},
+    });
+    expect(map.height[at(42, 40)]).toBeCloseTo(1.2, 5);
+    expect(map.height[at(46, 40)]).toBeCloseTo(1.2, 5);
+    // Water keeps its bed.
+    expect(map.height[at(44, 40)]).toBeCloseTo(-0.7, 5);
+  });
+});

@@ -112,3 +112,24 @@ describe('EditorHistory', () => {
     }
   });
 });
+
+describe('EditorHistory.forget', () => {
+  it('leaves both timelines as they were, even when full', () => {
+    const state = createBlankMap({size: 64, players: 1});
+    const history = new EditorHistory();
+    for (let i = 1; i <= 40; i++) {
+      history.record(state);
+      state.map.height[0] = i;
+    }
+    history.undo(state);
+    for (let n = 0; n < 50; n++) {
+      history.record(state);
+      history.forget();
+    }
+    expect(history.canRedo()).toBe(true);
+    let steps = 0;
+    while (history.undo(state)) steps++;
+    // 30 are kept and one of them is already undone.
+    expect(steps).toBe(29);
+  });
+});

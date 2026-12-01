@@ -3,7 +3,7 @@
  * today: whoever builds something that is called unbuilt here changes its
  * words. Numbers come from the sim's tables, so tuning keeps them true.
  */
-import type {EditorTool} from '../editor/editorScreen';
+import type {EditorTool} from '../editor/tools';
 import type {BuildingSnap} from '../protocol/messages';
 import {
   buildingDef,
@@ -365,6 +365,9 @@ export function editorToolWords(tool: EditorTool): string {
     return tool.dir > 0
       ? 'Raise the ground under the brush.'
       : 'Lower the ground under the brush.';
+  }
+  if (tool.kind === 'level') {
+    return 'Flatten land to the height where the stroke began, so that buildings can stand on it.';
   }
   if (tool.kind === 'noise') return 'Make the ground under the brush uneven.';
   return 'Drag a headquarters to move where that seat starts.';
