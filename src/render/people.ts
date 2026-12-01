@@ -47,9 +47,17 @@ import {fogged, type Fog} from './fog.ts';
 import {Footprints} from './footprints.ts';
 import {box, merge, paint} from './geometry.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
-import {heightAt} from './heights.ts';
+import {heightAt, WATER_SURFACE} from './heights.ts';
 import {Instances} from './instances.ts';
+import {
+  castingSpot,
+  deckFor,
+  nextStep,
+  onDeck,
+  type Deck,
+} from './jettyWalk.ts';
 import {SELECTION, WALL} from './palette.ts';
+import {pierAt, type Pier} from './pier.ts';
 import {bakeBones, boneMatrixAt, frameAt} from './walker/bakeBones.ts';
 import type {BakedClip} from './walker/bakeBones.ts';
 import {WalkerCrowd} from './walker/walkerCrowd.ts';
@@ -104,6 +112,8 @@ interface Motion {
   /** How far from the sim's place a fisher is drawn, towards the water. */
   offX: number;
   offZ: number;
+  /** The jetty a fisher is on, or making for. */
+  deck: Deck | null;
 }
 
 export interface DrawnUnit {
@@ -178,6 +188,10 @@ export class People {
   readonly drawn: DrawnUnit[] = [];
   /** How many people the last frame drew, for the test scene's readout. */
   count = 0;
+  /** The jetties fishers walk out on. */
+  #decks: () => readonly Deck[];
+  /** The piers boats moor at. */
+  #piers: () => readonly Pier[];
   #map: MapView;
   #fog: Fog;
   #viewer: Owner;
@@ -204,7 +218,15 @@ export class People {
   /** The paddies, so that a farmer at work is drawn out in the field. */
   #fields: readonly Field[] = [];
 
-  constructor(map: MapView, fog: Fog, viewer: Owner) {
+  constructor(
+    map: MapView,
+    fog: Fog,
+    viewer: Owner,
+    decks: () => readonly Deck[] = () => [],
+    piers: () => readonly Pier[] = () => [],
+  ) {
+    this.#decks = decks;
+    this.#piers = piers;
     this.#map = map;
     this.#fog = fog;
     this.#viewer = viewer;
@@ -410,10 +432,19 @@ export class People {
         latest.aux[row + targetAt]! > 0
           ? (latest.aux[row + facingAt]! / 256) * Math.PI * 2
           : null;
-      // A fisher at work is walked on to the water's edge, and back.
+      // A fisher at work is walked on to the water's edge, or out along its
+      // jetty, and back.
       let spot: FishingSpot | null = null;
+      let boards: Deck | null = null;
       if (profession === Job.fisher && !moving && action === UnitAction.work) {
-        spot = fishingSpot(this.#map, x, z, look ?? 0);
+        boards = deckFor(this.#decks(), owner, {x, y: z});
+        spot = boards
+          ? castingSpot(boards.jetty)
+          : fishingSpot(this.#map, x, z, look ?? 0);
+      }
+      // A boat at its berth lies beside the pier.
+      if (kind === UnitTypeId.boat && !moving) {
+        spot = pierAt(this.#piers(), x, z)?.moor ?? null;
       }
       // A farmer at work is walked out into the paddy, and works along it.
       let field: FieldSpot | null = null;
@@ -426,10 +457,17 @@ export class People {
         const paddy = fieldAt(this.#fields, x, z);
         if (paddy) field = fieldSpot(paddy, id, clock / 1000);
       }
-      const goal = spot ?? field;
       let m = this.#motion.get(id);
-      let offX = goal ? goal.x - x : 0;
-      let offZ = goal ? goal.y - z : 0;
+      // The jetty it is on, or making for.
+      let deck = boards ?? m?.deck ?? null;
+      let goal: {x: number; y: number} = spot ?? field ?? {x, y: z};
+      if (deck && m) {
+        const from = {x: x + m.offX, y: z + m.offZ};
+        goal = nextStep(deck.jetty, from, goal);
+      }
+      // One first seen at work is on its planks already.
+      let offX = goal.x - x;
+      let offZ = goal.y - z;
       // One first seen is where it belongs already. The dead fall where they
       // were drawn.
       if (m && action === UnitAction.dead) {
@@ -456,6 +494,9 @@ export class People {
       }
       x += offX;
       z += offZ;
+      const out = deck !== null && onDeck(deck.jetty, {x, y: z});
+      // Done with a jetty once it is off it with no call to go back.
+      if (!boards && !out && Math.hypot(offX, offZ) < 0.02) deck = null;
       const def = unitDef(kind);
       const dead = action === UnitAction.dead;
       const good = latest.aux[row + goodAt]! as GoodId | typeof NO_GOOD;
@@ -480,6 +521,7 @@ export class People {
           seen: 0,
           offX,
           offZ,
+          deck,
         };
         m.row = frameAt(this.#clips[wanted], m.phase);
         this.#motion.set(id, m);
@@ -487,6 +529,7 @@ export class People {
       m.seen = this.#tick;
       m.offX = offX;
       m.offZ = offZ;
+      m.deck = deck;
       if (m.clip !== wanted) {
         m.fadeRow = m.row;
         m.fade = 1;
@@ -518,12 +561,18 @@ export class People {
         else this.prints.stand(id, x, z);
       }
 
-      // In the paddy, in the mud under its water; out of it, on the ground.
+      // In the paddy, in the mud under its water; out on a jetty, on its
+      // planks; a boat afloat, or aground where the bed stands out of the
+      // water; else on the ground.
       const ground = heightAt(this.#map, x, z);
       const floor =
-        field && Math.hypot(field.x - x, field.y - z) < 0.6
-          ? field.floor
-          : ground;
+        kind === UnitTypeId.boat
+          ? Math.max(WATER_SURFACE, ground)
+          : deck && out
+            ? deck.jetty.level
+            : field && Math.hypot(field.x - x, field.y - z) < 0.6
+              ? field.floor
+              : ground;
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) continue;
       const art = this.#art;

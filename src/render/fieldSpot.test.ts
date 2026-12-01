@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest';
-import {facingTurn} from './buildings.ts';
 import {fieldAt, fieldSpot, type Field} from './fieldSpot.ts';
+import {facingTurn} from './stances.ts';
 
 const paddy = (facing: 0 | 1 | 2 | 3): Field => ({
   x: 10,

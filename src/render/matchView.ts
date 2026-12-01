@@ -14,8 +14,9 @@ import * as Season from '../sim/ids/seasonIdEnum.ts';
 import type {BuildingTypeId} from '../sim/ids/types.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
 import {loadGameArt} from './art/gameArt.ts';
+import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
 import type {LandscapeLayer} from './art/landscapeLayer.ts';
-import {Buildings, floorUnder, modelTurn} from './buildings.ts';
+import {Buildings, floorUnder} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {OverlayLayer} from './debugOverlay.ts';
 import {Fog} from './fog.ts';
@@ -102,7 +103,8 @@ function seesEverything(msg: StructuralUpdate, viewer: Owner): boolean {
 }
 
 /** The ground that wants a worn yard and shaded feet: every building's
- * square but a field's, a road's or a pier's, which are ground already. */
+ * square but a field's, a road's or a pier's, which are ground already, and
+ * a fishery's, which is on piles. */
 function yardsOf(
   buildings: Iterable<{type: BuildingTypeId; x: number; y: number}>,
 ): {x: number; y: number; side: number}[] {
@@ -113,6 +115,14 @@ function yardsOf(
     const def = buildingDef(b.type);
     if ('nearWater' in def && def.nearWater) continue;
     if ('isRoad' in def && def.isRoad) continue;
+    // A fishery stands on piles at the bank, off the middle of its tile.
+    if (b.type === BuildingTypeIds.fishery) continue;
+    if (b.type === BuildingTypeIds.harbour) {
+      // Only its storehouse, in the middle: the rest of its square is left
+      // as the ground is.
+      out.push({x: b.x + 0.5, y: b.y + 0.5, side: def.size - 1});
+      continue;
+    }
     out.push(footprintOf(b));
   }
   return out;
@@ -175,7 +185,13 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const nodes = new Nodes(world.map, fog);
   const buildings = new Buildings(world.map, fog, viewer);
   const goods = new GoodsLayer(fog);
-  const people = new People(world.map, fog, viewer);
+  const people = new People(
+    world.map,
+    fog,
+    viewer,
+    () => buildings.decks(),
+    () => buildings.piers(),
+  );
   people.useFields(buildings.fields);
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
@@ -556,14 +572,26 @@ export function createMatchView(init: MatchViewInit): WorldView {
       const z = ghost.y + side / 2;
       const place = {type: ghost.building, x: ghost.x, y: ghost.y};
       const floor = floorUnder(world.map, footprintOf(place), art !== null);
-      art?.showGhost({
-        model: art.kit.model(ghost.building),
-        x,
-        y: floor + 0.02,
-        z,
-        turn: modelTurn(world.map, {...place, facing: ghost.facing}),
-        colour,
-      });
+      if (art) {
+        const {turn, stage, jetty, pier} = buildings.preview({
+          ...place,
+          facing: ghost.facing,
+        });
+        const lifted = stage && {...stage, level: stage.level + 0.02};
+        art.showGhost({
+          model: art.kit.model(ghost.building),
+          x: stage?.x ?? x,
+          y: lifted?.level ?? floor + 0.02,
+          z: stage?.z ?? z,
+          turn,
+          colour,
+          pieces: lifted
+            ? jettyPieces(art.kit, world.map, lifted, jetty)
+            : pier
+              ? pierPieces(art.kit, world.map, pier)
+              : [],
+        });
+      }
       ghostBox.scale.set(side * 0.9, 0.6, side * 0.9);
       ghostBox.position.set(x, floor + 0.3, z);
       (ghostBox.material as THREE.MeshLambertMaterial).color.set(colour);
