@@ -204,8 +204,12 @@ const PAGES = [
   {name: 'Towns', about: 'Your town beside the others.'},
 ] as const;
 
-function Pages(): JSX.Element {
-  const [page, setPage] = createSignal<'Goods' | 'Towns'>('Goods');
+type Page = (typeof PAGES)[number]['name'];
+
+/** The two pages and the switch between them: the window's, and the end
+ * screen's. */
+export function StatisticsPages(props: {first?: Page}): JSX.Element {
+  const [page, setPage] = createSignal<Page>(props.first ?? 'Goods');
   return (
     <>
       <div class="pages" role="group" aria-label="What to show">
@@ -231,7 +235,7 @@ function Pages(): JSX.Element {
 export function StatisticsWindow(): JSX.Element {
   return (
     <Window id={ID} title="Statistics">
-      <Pages />
+      <StatisticsPages />
     </Window>
   );
 }

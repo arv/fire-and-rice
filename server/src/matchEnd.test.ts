@@ -7,6 +7,7 @@ import type {WebSocket} from 'ws';
 import {parseReplay} from '../../src/app/replay.ts';
 import type {OutcomeSnap, PlayerSnap} from '../../src/protocol/messages.ts';
 import {decodeState} from '../../src/protocol/state.ts';
+import type {StatsUpdate} from '../../src/protocol/statsFeed.ts';
 import {DEFAULT_MAP_SIZE, tileCount} from '../../src/shared/grid.ts';
 import {createWorld} from '../../src/sim/create.ts';
 import {hashWorld} from '../../src/sim/hash.ts';
@@ -140,6 +141,30 @@ describe('the end of a networked match', () => {
       tickWorld(again, due?.tick === again.tick ? due.commands : []);
     }
     expect(hashWorld(again)).toBe(hashWorld(room.world!));
+  });
+
+  it('sends the whole history to a seat that comes back to it', () => {
+    const {room, seats} = match(2);
+    const [host, guest] = [seats[0]!, seats[1]!];
+    queueCommands(room, guest.seat, 1, [{kind: CommandKind.surrender}]);
+    advance(room, 1);
+    const endTick = room.world!.tick;
+    // As on a rejoin or an unhide: the room will not be pumped again.
+    const sent = host.frames.length;
+    sendInit(room, host.seat);
+    const frames = host.frames.slice(sent).map(f => decodeState(f)!);
+    expect(frames.map(f => f.kind)).toEqual(['init', 'struct']);
+    const last = frames[1]!;
+    if (last.kind !== 'struct') return;
+    const {stats} = last.json as {stats: StatsUpdate};
+    expect(stats.all).toBe(true);
+    // The first sample, and the one taken as the match was decided.
+    expect(stats.samples[0]!.tick).toBe(0);
+    expect(stats.samples.at(-1)!.tick).toBe(endTick - 1);
+    // A decided match hides nothing from anyone.
+    for (const figures of stats.samples.at(-1)!.seats) {
+      expect(figures.full).toBeDefined();
+    }
   });
 
   it('still tells and hands out after a restart', () => {

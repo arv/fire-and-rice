@@ -2,11 +2,12 @@
  * The end of the match (hand-off section 11): win or loss, how it went, and
  * the ways on. It also comes up for a seat that is out while the others
  * fight on. Closing it leaves the map, all of it now in view, and the top bar
- * keeps a button that brings it back.
+ * keeps a button that brings it back. The statistics open over it, as a
+ * second modal dialog: Escape and Back close that one and leave this.
  *
  * Also the question asked before a surrender.
  */
-import {For, Show, createMemo, onMount, type JSX} from 'solid-js';
+import {For, Show, createMemo, createSignal, onMount, type JSX} from 'solid-js';
 import {SEAT_COLOURS} from '../shared/seatColours';
 import {missionDef} from '../sim/defs/missions';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
@@ -14,7 +15,9 @@ import {NO_ID, type Owner} from '../sim/ids/types';
 import './endScreen.css';
 import {endView, type EndView} from './endView';
 import type {HudHooks} from './hooks';
-import {finalFigures, short} from './statsView';
+import {Glyph} from './icons';
+import {StatisticsPages} from './Statistics';
+import {finalFigures, matchTotals, short} from './statsView';
 import {
   endClosed,
   mission,
@@ -26,15 +29,20 @@ import {
   speed,
   stats,
 } from './store';
-import {TipButton} from './Tooltip';
+import {Info, TipButton} from './Tooltip';
 import {
   KEEP_PLAYING_WORDS,
   LOOK_WORDS,
   NEXT_MISSION_WORDS,
   REPLAY_WAITS,
+  RESULT_BACK_WORDS,
   RETRY_MISSION_WORDS,
+  STATISTICS_END_WORDS,
   SURRENDER_CONFIRM_WORDS,
   TO_MENU_WORDS,
+  TOTAL_ARMY_WORDS,
+  TOTAL_GOODS_WORDS,
+  TOTAL_RICE_WORDS,
   WATCH_REPLAY_WORDS,
 } from './tooltipText';
 
@@ -67,10 +75,75 @@ function Figures(props: {seat: Owner}): JSX.Element {
   );
 }
 
+/** The watching seat's match in three figures. It holds its place with
+ * dashes until the history has them. */
+function Totals(): JSX.Element {
+  const totals = createMemo(() => matchTotals(stats(), myPlayerId()));
+  const figure = (
+    name: string,
+    of: 'goods' | 'rice' | 'peakArmy',
+    tip: string,
+  ): JSX.Element => (
+    <div>
+      <dt>
+        <Info tip={tip}>{name}</Info>
+      </dt>
+      <dd>{totals() ? short(totals()![of]) : '–'}</dd>
+    </div>
+  );
+  return (
+    <dl class="totals">
+      {figure('Goods made', 'goods', TOTAL_GOODS_WORDS)}
+      {figure('Rice harvested', 'rice', TOTAL_RICE_WORDS)}
+      {figure('Largest army', 'peakArmy', TOTAL_ARMY_WORDS)}
+    </dl>
+  );
+}
+
+/** The statistics window's pages over the end screen, for the whole match:
+ * the history stays with the screen after the sim stops or the room goes. */
+function Report(props: {hooks: HudHooks; onClose: () => void}): JSX.Element {
+  let dialog!: HTMLDialogElement;
+  onMount(() => queueMicrotask(() => dialog.isConnected && dialog.showModal()));
+  return (
+    <dialog
+      ref={dialog}
+      class="report panel"
+      aria-labelledby="report-title"
+      onClose={() => props.onClose()}
+    >
+      <header>
+        <h1 id="report-title">Statistics</h1>
+        <form method="dialog">
+          <TipButton
+            class="primary"
+            type="submit"
+            autofocus
+            tip={{title: 'Back', shortcut: 'Esc', text: RESULT_BACK_WORDS}}
+          >
+            Back
+          </TipButton>
+          <TipButton
+            type="button"
+            tip={TO_MENU_WORDS}
+            onClick={() => props.hooks.onMenu()}
+          >
+            Back to the menu
+          </TipButton>
+        </form>
+      </header>
+      <div class="window-body">
+        <StatisticsPages first="Towns" />
+      </div>
+    </dialog>
+  );
+}
+
 function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
   let dialog!: HTMLDialogElement;
   // Once it is on the page, which showModal() asks for.
   onMount(() => queueMicrotask(() => dialog.isConnected && dialog.showModal()));
+  const [reading, setReading] = createSignal(false);
   const over = (): boolean => props.end().stage === 'over';
   const waits = (): boolean => !over() && !!props.hooks.replayWaits;
   /** A mission's way on: the next one after a win, or this one again. */
@@ -85,91 +158,105 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
       : null;
   });
   return (
-    <dialog
-      ref={dialog}
-      class="end panel"
-      classList={{won: props.end().title === 'Victory'}}
-      aria-labelledby="end-title"
-      aria-describedby="end-reason"
-      onClose={() => setEndClosed(props.end().stage)}
-    >
-      <h1 id="end-title">{props.end().title}</h1>
-      <p id="end-reason">{props.end().reason}</p>
-      <Show when={props.end().length}>
-        {length => <p class="faint">The match lasted {length()}.</p>}
-      </Show>
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Player</th>
-            <th scope="col">Outcome</th>
-            <th scope="col">Army</th>
-            <th scope="col">Rice a year</th>
-            <th scope="col">Prestige</th>
-          </tr>
-        </thead>
-        <tbody>
-          <For each={props.end().rows}>
-            {row => (
-              <tr>
-                <th scope="row">
-                  <span
-                    class="swatch"
-                    style={{
-                      background: `#${(SEAT_COLOURS[row.seat] ?? 0).toString(16).padStart(6, '0')}`,
-                    }}
-                  />
-                  {row.name}
-                </th>
-                <td>{row.fate}</td>
-                <Figures seat={row.seat} />
-                <td class="number">{row.prestige}</td>
-              </tr>
-            )}
-          </For>
-        </tbody>
-      </table>
-      <form method="dialog">
-        <Show when={onward()}>
-          {way => (
-            <TipButton
-              class="primary"
-              type="button"
-              autofocus
-              tip={way().tip}
-              onClick={() => props.hooks.onPlayMission?.(way().id)}
-            >
-              {way().name}
-            </TipButton>
-          )}
+    <>
+      <dialog
+        ref={dialog}
+        class="end panel"
+        classList={{won: props.end().title === 'Victory'}}
+        aria-labelledby="end-title"
+        aria-describedby="end-reason"
+        onClose={() => setEndClosed(props.end().stage)}
+      >
+        <h1 id="end-title">{props.end().title}</h1>
+        <p id="end-reason">{props.end().reason}</p>
+        <Show when={props.end().length}>
+          {length => <p class="faint">The match lasted {length()}.</p>}
         </Show>
-        <TipButton
-          classList={{primary: !onward()}}
-          type="button"
-          autofocus={!onward()}
-          tip={TO_MENU_WORDS}
-          onClick={() => props.hooks.onMenu()}
-        >
-          Back to the menu
-        </TipButton>
-        <Show when={props.hooks.onWatchReplay}>
+        <Totals />
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Player</th>
+              <th scope="col">Outcome</th>
+              <th scope="col">Army</th>
+              <th scope="col">Rice a year</th>
+              <th scope="col">Prestige</th>
+            </tr>
+          </thead>
+          <tbody>
+            <For each={props.end().rows}>
+              {row => (
+                <tr>
+                  <th scope="row">
+                    <span
+                      class="swatch"
+                      style={{
+                        background: `#${(SEAT_COLOURS[row.seat] ?? 0).toString(16).padStart(6, '0')}`,
+                      }}
+                    />
+                    {row.name}
+                  </th>
+                  <td>{row.fate}</td>
+                  <Figures seat={row.seat} />
+                  <td class="number">{row.prestige}</td>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
+        <form method="dialog">
+          <Show when={onward()}>
+            {way => (
+              <TipButton
+                class="primary"
+                type="button"
+                autofocus
+                tip={way().tip}
+                onClick={() => props.hooks.onPlayMission?.(way().id)}
+              >
+                {way().name}
+              </TipButton>
+            )}
+          </Show>
+          <TipButton
+            classList={{primary: !onward()}}
+            type="button"
+            autofocus={!onward()}
+            tip={TO_MENU_WORDS}
+            onClick={() => props.hooks.onMenu()}
+          >
+            Back to the menu
+          </TipButton>
+          <Show when={props.hooks.onWatchReplay}>
+            <TipButton
+              type="button"
+              inactive={waits()}
+              tip={{
+                text: WATCH_REPLAY_WORDS,
+                note: waits() ? REPLAY_WAITS : null,
+              }}
+              onClick={() => props.hooks.onWatchReplay?.()}
+            >
+              Watch replay
+            </TipButton>
+          </Show>
           <TipButton
             type="button"
-            inactive={waits()}
-            tip={{
-              text: WATCH_REPLAY_WORDS,
-              note: waits() ? REPLAY_WAITS : null,
-            }}
-            onClick={() => props.hooks.onWatchReplay?.()}
+            tip={STATISTICS_END_WORDS}
+            onClick={() => setReading(true)}
           >
-            Watch replay
+            <Glyph name="statistics" />
+            Statistics
           </TipButton>
-        </Show>
-        <TipButton type="submit" tip={LOOK_WORDS}>
-          {over() ? 'Look at the map' : 'Keep watching'}
-        </TipButton>
-      </form>
-    </dialog>
+          <TipButton type="submit" tip={LOOK_WORDS}>
+            {over() ? 'Look at the map' : 'Keep watching'}
+          </TipButton>
+        </form>
+      </dialog>
+      <Show when={reading()}>
+        <Report hooks={props.hooks} onClose={() => setReading(false)} />
+      </Show>
+    </>
   );
 }
 

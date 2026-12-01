@@ -50,6 +50,8 @@
 
 .hud dialog.end {
   min-width: min(380px, calc(100vw - 32px));
+  /* Wide enough for its ways on to stand in one row. */
+  max-width: min(560px, calc(100vw - 32px));
   border: 2px solid var(--accent);
 
   &.won {
@@ -94,6 +96,80 @@
   th:last-child {
     padding-right: 0;
     text-align: right;
+  }
+}
+
+/* Held open whatever the figures are, so that nothing moves as they come. */
+.hud dialog.end .totals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--gap);
+  margin: 4px 0 6px;
+  text-align: center;
+
+  div {
+    padding: 4px 6px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+  }
+
+  dt {
+    color: var(--faint);
+    font-size: 12px;
+  }
+
+  dd {
+    margin: 0;
+    font-size: 18px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* The statistics over the end screen. One height for both pages, so that
+ * the buttons stay where they are as the page changes. */
+.hud dialog.report {
+  width: min(760px, calc(100vw - 24px));
+  max-width: none;
+  height: min(640px, calc(100vh - 32px));
+  max-height: none;
+  padding: 0;
+  background: #161311;
+
+  &[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--gap);
+    padding: 8px 8px 8px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 17px;
+  }
+
+  form {
+    margin: 0;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .window-body {
+    flex: 1;
+  }
+
+  /* The pages' own buttons are not squeezed by what is under them. */
+  .window-body > * {
+    flex-shrink: 0;
   }
 }
 

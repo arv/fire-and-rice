@@ -1,6 +1,7 @@
 /** The statistics window's figures, worked out of the history's samples. */
 import type {SeatFigures, StatsSample} from '../protocol/statsFeed';
-import {GOOD_IDS} from '../sim/defs/goods';
+import {GOOD_IDS, goodEntries} from '../sim/defs/goods';
+import {HISTORY_EVERY_TICKS} from '../sim/defs/history';
 import {YEAR_TICKS} from '../sim/defs/seasons';
 import {minutes} from '../sim/defs/time';
 import * as Good from '../sim/ids/goodIdEnum.ts';
@@ -40,7 +41,9 @@ export function stockSeries(
 }
 
 /** How fast a good was made or used, a minute, between each sample and the
- * one before. */
+ * one before. The sample taken as the match is decided can fall just after
+ * another, where one plank would read as hundreds a minute: no rate is taken
+ * over less than the gap the samples are kept at. */
 export function rateSeries(
   samples: readonly StatsSample[],
   seat: Owner,
@@ -48,8 +51,12 @@ export function rateSeries(
   good: GoodId,
 ): Point[] {
   const mine = known(samples, seat);
+  let from = 0;
   return mine.slice(1).map((s, i) => {
-    const before = mine[i]!;
+    while (from < i && mine[from + 1]!.tick <= s.tick - HISTORY_EVERY_TICKS) {
+      from++;
+    }
+    const before = mine[from]!;
     const n = (s.full[flow][good] ?? 0) - (before.full[flow][good] ?? 0);
     return {tick: s.tick, value: (n * MINUTE) / (s.tick - before.tick)};
   });
@@ -126,6 +133,22 @@ export function finalFigures(
   const army = armySeries(samples, seat).at(-1);
   const rice = riceYearSeries(samples, seat).at(-1);
   return army && rice ? {army: army.value, riceYear: rice.value} : null;
+}
+
+/** A seat's whole match in three figures, as far as the history has them:
+ * the end screen's summary. The army is the largest any sample caught. */
+export function matchTotals(
+  samples: readonly StatsSample[],
+  seat: Owner,
+): {goods: number; rice: number; peakArmy: number} | null {
+  const mine = known(samples, seat);
+  const made = mine.at(-1)?.full.made;
+  if (!made) return null;
+  return {
+    goods: goodEntries(made).reduce((sum, [, n]) => sum + n, 0),
+    rice: made[Good.rice] ?? 0,
+    peakArmy: Math.max(...mine.map(s => s.full.army)),
+  };
 }
 
 /** A round number at or above the largest value, never under 4. */
