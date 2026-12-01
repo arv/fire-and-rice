@@ -2,14 +2,18 @@
  * A paddy's ground and crop, built by code. The pack's grass and rice pieces
  * read as lawn from the game camera and its blocks as boxes, so:
  *
- * The ground is one soft sheet over the footprint, smoothly shaded: each plot
- * sunk to a bed of mud, its corners rounded and its edges wandering as if dug
- * by hand, the banks between them mounded and uneven, grassed on top and
- * bare where they go down into the water, and the whole of it coming down to
- * the floor at the footprint's edge, so that the field has no rim of its own.
+ * The ground is one soft sheet, laid over the ground the game draws as a
+ * cloth is: every vertex keeps its height over the ground under it, so the
+ * field lies at ground level however the land lies. Each plot is a bed of
+ * mud, its corners rounded and its edges wandering as if dug by hand, inside
+ * low bunds, grassed on top and bare where they go down into the water. Past
+ * the outer bunds the sheet goes down under the ground, so the landscape's
+ * own grass runs up to them, along an edge that wanders as they do. A dry
+ * yard, or a tea field's tilled soil, is a patch of earth the same way.
  *
  * The rice is hills of long leaves that arch out and over, lit as if they
- * faced the sky, as grass is, and drawn from both sides.
+ * faced the sky, as grass is, and drawn from both sides. Tea is clipped
+ * hedges, long and rounded, along rows that curve as a hillside's do.
  */
 import * as THREE from 'three';
 import type {FieldPart, PlantRows, Rect} from '../recipes/types.ts';
@@ -17,23 +21,22 @@ import type {FieldPart, PlantRows, Rect} from '../recipes/types.ts';
 const RADIANS = Math.PI / 180;
 /**
  * Each vertex's fit to the ground (the game's src/render/art/artMaterial.ts):
- * above 0, that share of the way onto the ground under it; below 0, moved as
- * a thing standing on the ground, by the ground's height over the floor.
- * Outside its outer banks the sheet follows the ground, however it lies.
+ * -1 moves it as a thing standing on the ground, by the ground's height under
+ * it over the floor. All of a field is laid on the ground so.
  */
 const FIT = 'aFit';
-/** Tufts are drawn standing on the ground beyond this much fit. */
-const ON_GROUND = 0.98;
-/** Outside the outer banks the sheet goes this far under the floor, where it
- * is not drawn onto the ground. */
-const UNDER = 0.15;
-/** How far past the footprint the sheet reaches, to meet the ground. */
+const DRAPED = -1;
+/** Past the outer bunds the sheet goes this far under the ground, in metres,
+ * where the landscape is drawn over it. */
+const UNDER = -0.12;
+/** How far past the footprint the sheet reaches. */
 const BEYOND = 0.5;
 /** The ground sheet's squares. */
 const CELL = 0.14;
 
 type Field = FieldPart['field'];
 type Ground = Field['ground'];
+type Hedges = NonNullable<Field['hedges']>;
 
 /** Numbers that look random, the same each time for a seed. */
 function random(seed: number): () => number {
@@ -96,7 +99,7 @@ class Sheet {
   fits: number[] = [];
   indices: number[] = [];
   /** What `vertex` gives each vertex's fit, unless told. */
-  fit = 0;
+  fit = DRAPED;
 
   vertex(
     x: number,
@@ -142,13 +145,14 @@ function shade(base: THREE.Color, by: number): THREE.Color {
   return base.clone().multiplyScalar(1 + by);
 }
 
-/** What the ground is at a point: its height, and how much of it is bank
- * (0 in a bed, 1 on a bank's top), yard, and field at all (0 at the edge). */
+/** What the ground is at a point: its height over the ground, and how much
+ * of it is bank (0 in a bed, 1 on a bund's top or beyond), yard, and how far
+ * it has gone under the ground past the outer bunds (1 there). */
 interface Spot {
   y: number;
   bank: number;
   yard: number;
-  field: number;
+  out: number;
 }
 
 function spot(g: Ground, seed: number, x: number, z: number): Spot {
@@ -158,27 +162,33 @@ function spot(g: Ground, seed: number, x: number, z: number): Spot {
   for (const rect of g.plots) {
     plot = Math.min(plot, fromRect(x, z, rect, g.round));
   }
-  const bank = smoothstep(-0.02, 0.24, plot + wander);
+  const d = plot + wander;
+  const bank = smoothstep(-0.03, 0.16, d);
   const top =
     g.bank +
-    (noise(x * 2.2 + 9, z * 2.2, seed) - 0.5) * 0.07 +
+    (noise(x * 2.2 + 9, z * 2.2, seed) - 0.5) * 0.05 +
     (noise(x * 6, z * 6, seed + 1) - 0.5) * 0.02;
   let y = g.bed + (top - g.bed) * bank;
+  // Past a bund's top the field goes down under the ground, sooner here and
+  // later there, so that its edge is the bunds' and not a line.
+  const reach =
+    0.3 +
+    noise(x * 0.9 + 3, z * 0.9, seed) * 0.3 +
+    (noise(x * 2.6, z * 2.6 + 8, seed) - 0.5) * 0.14;
+  const out = smoothstep(reach, reach + 0.2, d);
+  y += (UNDER - y) * out;
   let yard = 0;
   if (g.yard) {
-    const d = fromRect(x, z, g.yard.rect, 0.5) + wander;
-    yard = 1 - smoothstep(-0.3, 0.05, d);
-    y += (g.yard.height + (top - g.bank) * 0.4 - y) * yard;
+    const e =
+      fromRect(x, z, g.yard.rect, 0.6) +
+      wander +
+      (noise(x * 0.8 + 17, z * 0.8, seed) - 0.5) * 0.8 +
+      (noise(x * 2.4, z * 2.4 + 21, seed) - 0.5) * 0.25;
+    yard = 1 - smoothstep(-0.35, 0.02, e);
+    const flat = g.yard.height + (noise(x * 3, z * 3 + 4, seed) - 0.5) * 0.02;
+    y = Math.max(y, UNDER + (flat - UNDER) * yard);
   }
-  // Down under the floor just outside the outer banks: the ground round the
-  // field is the landscape's own, so the field has no rim of its own.
-  const edge =
-    -fromRect(x, z, [-g.half, g.half, -g.half, g.half], 0.8) +
-    (noise(x * 0.7 + 3, z * 0.7, seed) - 0.5) * 0.4 +
-    (noise(x * 2.3, z * 2.3 + 5, seed) - 0.5) * 0.12;
-  const field = smoothstep(0.05, 0.38, edge);
-  y = -UNDER + (y + UNDER) * field;
-  return {y, bank, yard, field};
+  return {y, bank, yard, out};
 }
 
 /** The ground: beds, banks, the yard, and its edge, as one soft sheet. */
@@ -200,14 +210,14 @@ function ground(
   const wet = shade(colours.mud, -0.25);
   // Grass as the painted ground has it: dark and lush in hollows, sun-dried
   // in patches, never one flat colour.
-  const lush = shade(colours.grass, -0.3);
-  const dry = colours.grass.clone().lerp(new THREE.Color(0x8f7f44), 0.55);
+  const lush = shade(colours.grass, -0.25);
+  const dry = colours.grass.clone().lerp(new THREE.Color(0x9a8646), 0.7);
   const grassAt = (x: number, z: number): THREE.Color => {
     const broad = noise(x * 0.9 + 40, z * 0.9, seed);
     const fine = noise(x * 4.5, z * 4.5 + 11, seed + 3);
     const c = lush.clone().lerp(colours.grass, smoothstep(0.15, 0.55, broad));
-    c.lerp(dry, smoothstep(0.55, 0.9, broad) * 0.8);
-    return shade(c, (fine - 0.5) * 0.45);
+    c.lerp(dry, smoothstep(0.4, 0.85, broad) * 0.85);
+    return shade(c, (fine - 0.5) * 0.5);
   };
   const grid: number[][] = [];
   const colour = new THREE.Color();
@@ -229,14 +239,12 @@ function ground(
         smoothstep(0.25, 0.55, s.bank) * (1 - grassed),
       );
       colour.lerp(grassAt(x, z), grassed);
-      // The yard trodden bare in the middle.
+      // The yard trodden bare, grass growing into its edge.
       colour.lerp(
         colours.trodden,
-        s.yard * smoothstep(0.35, 0.7, s.yard + patch * 0.2),
+        smoothstep(0.3, 0.75, s.yard + (patch - 0.5) * 0.3),
       );
-      // Grass again where the field comes down to the ground.
-      colour.lerp(grassAt(x, z), (1 - s.field) * 0.9);
-      row.push(sheet.vertex(x, s.y, z, shade(colour, fleck), UP, 1 - s.field));
+      row.push(sheet.vertex(x, s.y, z, shade(colour, fleck)));
     }
     grid.push(row);
   }
@@ -418,7 +426,8 @@ function plants(sheet: Sheet, rows: PlantRows, rng: () => number): void {
   }
 }
 
-/** Tufts of grass on the banks and where the field meets the ground. */
+/** Tufts of grass on the bunds, and longer grass and weeds where the field
+ * goes into the ground, where nobody cuts it: it hides the line. */
 function tufts(
   sheet: Sheet,
   field: Field,
@@ -426,92 +435,194 @@ function tufts(
   rng: () => number,
 ): void {
   const g = field.ground;
-  const tries = Math.round(g.half * g.half * 32);
+  const reach = g.half + 0.3;
+  const dry = grass.clone().lerp(new THREE.Color(0x9a8a4a), 0.5);
+  const tries = Math.round(reach * reach * 40);
   for (let k = 0; k < tries; k++) {
-    const x = (rng() * 2 - 1) * g.half;
-    const z = (rng() * 2 - 1) * g.half;
+    const x = (rng() * 2 - 1) * reach;
+    const z = (rng() * 2 - 1) * reach;
     const s = spot(g, field.seed, x, z);
-    // On the banks, not in the trodden yard, and thicker towards the edge.
-    const place = s.bank * (1 - s.yard) * (0.5 + (1 - s.field) * 0.8);
-    if (s.bank < 0.6 || rng() > field.tufts * place) continue;
-    // Where the sheet follows the ground, so does the tuft; part way there,
-    // neither would.
-    const fit = 1 - s.field;
-    if (fit > 0.02 && fit < ON_GROUND) continue;
-    sheet.fit = fit > 0.02 ? -1 : 0;
-    const base = fit > 0.02 ? 0 : s.y;
-    const blades = 5 + Math.floor(rng() * 4);
+    // On a bund's top, or where the field meets the ground: not in the beds,
+    // nor out on the landscape, nor much on the yard.
+    const meets = 1 - smoothstep(0.015, 0.09, Math.abs(s.y));
+    const onBund = s.bank > 0.85 ? 1 - s.out : 0;
+    const edge = s.bank > 0.85 ? meets : 0;
+    const place = (onBund * 0.45 + edge * 1.3) * (1 - s.yard * 0.85);
+    if (rng() > field.tufts * place) continue;
+    const long = edge > onBund;
+    const blades = (long ? 6 : 5) + Math.floor(rng() * (long ? 5 : 4));
     const turn = rng() * Math.PI * 2;
-    const colour = shade(grass, (rng() - 0.45) * 0.35);
-    const tall = 0.12 + rng() * 0.14;
+    const colour = shade(
+      long ? grass.clone().lerp(dry, rng() * 0.8) : grass,
+      (rng() - 0.45) * 0.35,
+    );
+    const tall = long ? 0.22 + rng() * 0.25 : 0.12 + rng() * 0.14;
+    const base = Math.max(s.y, 0) - 0.03;
     for (let b = 0; b < blades; b++) {
       leaf(
         sheet,
-        [x, base - 0.02, z],
+        [x, base, z],
         turn + b * 2.4,
-        (15 + rng() * 35) * RADIANS,
-        (20 + rng() * 40) * RADIANS,
-        tall * (0.7 + rng() * 0.5),
-        0.045,
-        shade(colour, -0.35),
+        (12 + rng() * 40) * RADIANS,
+        (20 + rng() * 45) * RADIANS,
+        tall * (0.6 + rng() * 0.6),
+        long ? 0.05 : 0.045,
+        shade(colour, -0.4),
         shade(colour, 0.2),
       );
     }
   }
 }
 
-/** Long grass and weeds along the outer banks' foot, where nobody cuts it:
- * it hides the line where the field meets the ground. */
-function fringe(
-  sheet: Sheet,
-  field: Field,
-  grass: THREE.Color,
+/** The way along a line of points, every `step` metres, with the way it
+ * runs there. */
+function along(
+  line: readonly (readonly [number, number])[],
+  step: number,
+): {x: number; z: number; dx: number; dz: number; s: number}[] {
+  const lengths = [0];
+  for (let i = 1; i < line.length; i++) {
+    const [ax, az] = line[i - 1]!;
+    const [bx, bz] = line[i]!;
+    lengths.push(lengths[i - 1]! + Math.hypot(bx - ax, bz - az));
+  }
+  const total = lengths[lengths.length - 1]!;
+  const n = Math.max(2, Math.ceil(total / step));
+  const out = [];
+  let i = 1;
+  for (let k = 0; k <= n; k++) {
+    const s = (total * k) / n;
+    while (i < line.length - 1 && lengths[i]! < s) i++;
+    const [ax, az] = line[i - 1]!;
+    const [bx, bz] = line[i]!;
+    const seg = lengths[i]! - lengths[i - 1]!;
+    const t = seg > 0 ? (s - lengths[i - 1]!) / seg : 0;
+    out.push({
+      x: ax + (bx - ax) * t,
+      z: az + (bz - az) * t,
+      dx: (bx - ax) / (seg || 1),
+      dz: (bz - az) / (seg || 1),
+      s,
+    });
+  }
+  return out;
+}
+
+/** Across a hedge, from its foot on one side over its top to the other: how
+ * far out, and how high, as shares of its half width and height. Clipped
+ * nearly flat on top, the shoulders rounded, the sides steep. */
+const PROFILE: readonly (readonly [number, number])[] = [
+  [-0.97, -0.12],
+  ...Array.from({length: 13}, (_, k) => {
+    const a = -Math.PI / 2 + (k * Math.PI) / 12;
+    const sin = Math.sin(a);
+    return [
+      Math.sign(sin) * Math.abs(sin) ** 1.2,
+      Math.abs(Math.cos(a)) ** 0.25,
+    ] as const;
+  }),
+  [0.97, -0.12],
+];
+
+/** A point on the profile, `t` from 0 at one foot to 1 at the other. */
+function onProfile(t: number): readonly [number, number] {
+  const f = t * (PROFILE.length - 1);
+  const i = Math.min(PROFILE.length - 2, Math.floor(f));
+  const k = f - i;
+  const [ax, ay] = PROFILE[i]!;
+  const [bx, by] = PROFILE[i + 1]!;
+  return [ax + (bx - ax) * k, ay + (by - ay) * k];
+}
+
+/**
+ * Tea hedges along their rows, as they are clipped: a dark body, nearly flat
+ * on top, cut square at the ends, and over it leaves, small and many, lying
+ * out over the top and hanging off the sides, the new ones bright.
+ */
+function hedges(
+  body: Sheet,
+  leaves: Sheet,
+  h: Hedges,
+  seed: number,
   rng: () => number,
 ): void {
-  const g = field.ground;
-  const dry = grass.clone().lerp(new THREE.Color(0x9a8a4a), 0.5);
-  const step = 0.2;
-  for (const side of [0, 1, 2, 3]) {
-    for (let t = -g.half; t < g.half; t += step) {
-      if (rng() > field.tufts * 1.4) continue;
-      const out = g.half - 0.3 + rng() * 0.45;
-      const along = t + rng() * step;
-      const [x, z] =
-        side === 0
-          ? [along, -out]
-          : side === 1
-            ? [out, along]
-            : side === 2
-              ? [-along, out]
-              : [-out, -along];
-      const s = spot(g, field.seed, x, z);
-      if (s.yard > 0.5) continue;
-      const fit = 1 - s.field;
-      if (fit > 0.02 && fit < ON_GROUND) continue;
-      sheet.fit = fit > 0.02 ? -1 : 0;
-      const base = fit > 0.02 ? 0 : s.y;
-      const blades = 6 + Math.floor(rng() * 5);
-      const turn = rng() * Math.PI * 2;
-      const colour = shade(
-        grass.clone().lerp(dry, rng() * 0.8),
-        (rng() - 0.5) * 0.3,
-      );
-      const tall = 0.22 + rng() * 0.25;
-      for (let b = 0; b < blades; b++) {
-        leaf(
-          sheet,
-          [x, base - 0.03, z],
-          turn + b * 2.4,
-          (12 + rng() * 40) * RADIANS,
-          (25 + rng() * 45) * RADIANS,
-          tall * (0.6 + rng() * 0.6),
-          0.05,
-          shade(colour, -0.4),
-          shade(colour, 0.2),
+  const dark = new THREE.Color(h.dark);
+  const light = new THREE.Color(h.light);
+  const flush = new THREE.Color(h.flush);
+  const deep = shade(dark, -0.35);
+  h.lines.forEach((line, r) => {
+    const stations = along(line, 0.12);
+    const total = stations[stations.length - 1]!.s;
+    let prev: number[] | null = null;
+    stations.forEach(({x, z, dx, dz, s}, n) => {
+      // Cut square at the ends, the corners a little worn.
+      const end = Math.min(1, Math.min(s, total - s) / 0.15);
+      const cut = 0.85 + 0.15 * Math.sqrt(1 - (1 - end) ** 2);
+      const lump = 1 + (noise(s * 1.3, r * 7, seed) - 0.5) * 0.08;
+      const half = (h.width / 2) * cut * lump;
+      const high = h.height * cut * lump;
+      const ring: number[] = [];
+      for (const [across, up] of PROFILE) {
+        const c = deep.clone().lerp(dark, smoothstep(-0.1, 0.9, up));
+        ring.push(
+          body.vertex(
+            x - dz * half * across,
+            Math.max(-0.12, high * up),
+            z + dx * half * across,
+            c,
+          ),
         );
       }
-    }
-  }
+      if (prev) {
+        for (let k = 0; k < ring.length - 1; k++) {
+          body.quad(prev[k]!, prev[k + 1]!, ring[k + 1]!, ring[k]!);
+        }
+      }
+      // The cut ends, closed.
+      if (n === 0 || n === stations.length - 1) {
+        const middle = body.vertex(x, high * 0.4, z, deep);
+        for (let k = 0; k < ring.length - 1; k++) {
+          if (n === 0) body.triangle(middle, ring[k]!, ring[k + 1]!);
+          else body.triangle(middle, ring[k + 1]!, ring[k]!);
+        }
+      }
+      prev = ring;
+      // The leaves over this stretch.
+      for (let k = 0; k < h.leaves; k++) {
+        const t = 0.04 + rng() * 0.92;
+        const [across, up] = onProfile(t);
+        const side = Math.sign(across);
+        const top = up > 0.8;
+        const at = [
+          x - dz * half * across * 0.97 + dx * (rng() - 0.5) * 0.12,
+          Math.max(0.02, high * up + (rng() - 0.3) * 0.03),
+          z + dx * half * across * 0.97 + dz * (rng() - 0.5) * 0.12,
+        ] as const;
+        // Out over the top any way; off a side, outwards.
+        const turn = top
+          ? rng() * Math.PI * 2
+          : Math.atan2(dx * side, -dz * side) + (rng() - 0.5) * 1.4;
+        // Clipped: lying flat over the top, close down the sides.
+        const lean = top ? 70 + rng() * 20 : 120 + rng() * 30;
+        const bright = top
+          ? smoothstep(0.35, 0.8, noise(at[0] * 3, at[2] * 3, seed + 5))
+          : 0;
+        const tone = (rng() - 0.5) * 0.3 + (up - 0.5) * 0.25;
+        const base = light.clone().lerp(flush, bright * (0.5 + rng() * 0.5));
+        leaf(
+          leaves,
+          at,
+          turn,
+          lean * RADIANS,
+          (15 + rng() * 25) * RADIANS,
+          top ? 0.11 + rng() * 0.06 : 0.08 + rng() * 0.04,
+          0.07,
+          shade(base, tone - 0.25),
+          shade(base, tone + 0.1),
+        );
+      }
+    });
+  });
 }
 
 const groundMaterial = new THREE.MeshLambertMaterial({vertexColors: true});
@@ -530,11 +641,7 @@ export function buildField({field}: {field: Field}): THREE.Object3D {
   });
   const leaves = new Sheet();
   for (const rows of field.rows) plants(leaves, rows, rng);
-  if (field.tufts > 0) {
-    tufts(leaves, field, grass, rng);
-    fringe(leaves, field, grass, rng);
-    leaves.fit = 0;
-  }
+  if (field.tufts > 0) tufts(leaves, field, grass, rng);
   const group = new THREE.Group();
   const geometry = soil.geometry();
   geometry.computeVertexNormals();
@@ -542,6 +649,16 @@ export function buildField({field}: {field: Field}): THREE.Object3D {
   earthMesh.receiveShadow = true;
   earthMesh.castShadow = true;
   group.add(earthMesh);
+  if (field.hedges) {
+    const bushes = new Sheet();
+    hedges(bushes, leaves, field.hedges, field.seed, rng);
+    const geometry = bushes.geometry();
+    geometry.computeVertexNormals();
+    const mesh = new THREE.Mesh(geometry, groundMaterial);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
   if (leaves.indices.length > 0) {
     const crop = new THREE.Mesh(leaves.geometry(), leafMaterial);
     crop.castShadow = true;

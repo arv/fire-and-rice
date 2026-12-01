@@ -586,15 +586,16 @@ export class People {
       // planks; a boat afloat, or aground where the bed stands out of the
       // water; else on the ground.
       const ground = heightAt(this.#map, x, z);
-      const inside = field ?? post;
       const floor =
         kind === UnitTypeId.boat
           ? Math.max(WATER_SURFACE, ground)
           : deck && out
             ? deck.jetty.level
-            : inside && Math.hypot(inside.x - x, inside.y - z) < 0.6
-              ? inside.floor
-              : ground;
+            : field && Math.hypot(field.x - x, field.y - z) < 0.6
+              ? ground + field.rise
+              : post && Math.hypot(post.x - x, post.y - z) < 0.6
+                ? post.floor
+                : ground;
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) continue;
       const art = this.#art;

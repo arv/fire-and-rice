@@ -354,7 +354,12 @@ export class Buildings {
       const staged = this.#art ? stance.stage : null;
       const floor =
         staged?.level ??
-        floorUnder(this.#map, footprintOf(b), this.#art !== null);
+        floorUnder(
+          this.#map,
+          footprintOf(b),
+          this.#art !== null,
+          FIELDS.has(b.type),
+        );
       const site = b.state === BuildingState.site;
       const paddy =
         !site && b.type === BuildingTypeId.ricePaddy
@@ -780,3 +785,9 @@ export class Buildings {
     }
   }
 }
+
+/** The buildings whose art is a field laid on the ground. */
+const FIELDS: ReadonlySet<BuildingType> = new Set<BuildingType>([
+  BuildingTypeId.ricePaddy,
+  BuildingTypeId.teaPlantation,
+]);

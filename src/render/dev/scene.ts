@@ -13,7 +13,7 @@
  *   debug=1                a made-up debug overlay
  *   bare=1                 no panel, for screenshots
  *   tick=7200              the time of year the fields and snow show
- *   slope=0.4              tilt the ground under every mine, quarry and paddy, this much a tile
+ *   slope=0.4              tilt the ground under every mine, quarry, paddy and tea field, this much a tile
  *   nopaths=1              strip the paving, so walkers cross grass and leave prints
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
@@ -37,9 +37,8 @@ if (slope > 0) {
   const {map} = town;
   for (const b of town.buildings.values()) {
     const key = buildingDef(b.type).key;
-    if (key !== 'quarry' && key !== 'ironSandPit' && key !== 'ricePaddy') {
-      continue;
-    }
+    const tilted = ['quarry', 'ironSandPit', 'ricePaddy', 'teaPlantation'];
+    if (!tilted.includes(key)) continue;
     for (let y = b.y - 2; y < b.y + 5; y++) {
       for (let x = b.x - 3; x < b.x + 6; x++) {
         map.height[y * map.size + x]! += (x - b.x) * slope;
