@@ -8,8 +8,10 @@ import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {seasonAt} from '../sim/defs/seasons.ts';
 import {doorTile, footprintOf} from '../sim/footprint.ts';
+import * as BuildingTypeIds from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Match from '../sim/ids/matchStateEnum.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
+import type {BuildingTypeId} from '../sim/ids/types.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
 import {loadGameArt} from './art/gameArt.ts';
 import type {LandscapeLayer} from './art/landscapeLayer.ts';
@@ -95,6 +97,23 @@ function seesEverything(msg: StructuralUpdate, viewer: Owner): boolean {
   );
 }
 
+/** The ground that wants a worn yard and shaded feet: every building's
+ * square but a field's, a road's or a pier's, which are ground already. */
+function yardsOf(
+  buildings: Iterable<{type: BuildingTypeId; x: number; y: number}>,
+): {x: number; y: number; side: number}[] {
+  const out: {x: number; y: number; side: number}[] = [];
+  for (const b of buildings) {
+    if (b.type === BuildingTypeIds.ricePaddy) continue;
+    if (b.type === BuildingTypeIds.teaPlantation) continue;
+    const def = buildingDef(b.type);
+    if ('nearWater' in def && def.nearWater) continue;
+    if ('isRoad' in def && def.isRoad) continue;
+    out.push(footprintOf(b));
+  }
+  return out;
+}
+
 export function createMatchView(init: MatchViewInit): WorldView {
   const {canvas, world, units, viewer} = init;
   // On a dense screen, edges go unsmoothed: at 5K the smoothing cost more than
@@ -136,6 +155,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
   /** How much snow should lie: all of it in winter, else none. */
   let snowing = 0;
   buildings.update(world.buildings);
+  ground.setYards(yardsOf(world.buildings.values()));
   // At once if the sim has spoken, so that nobody who asks for the fog before
   // the first frame (the minimap) is told there is none.
   units.poll(performance.now());
@@ -360,6 +380,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
         tiles.length > 0
       ) {
         buildings.update(world.buildings);
+        ground.setYards(yardsOf(world.buildings.values()));
         showSelectedBuilding();
       }
     },

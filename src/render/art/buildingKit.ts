@@ -45,9 +45,20 @@ function ownBanner(side: number): Part {
   return flag(-edge, edge, BANNER_HEIGHT[side]!);
 }
 
-function footing(side: number): Part {
+/** Where the ground falls away: dark earth in three courses, each wider
+ * than the one above, so that a slope shows a battered bank under the walls
+ * rather than a block, in the colour of the ground round it. */
+function footing(side: number): Part[] {
   const wide = side * METRES_PER_TILE - 0.6;
-  return block('box', 'earth', [0, -FOOTING - 0.02, 0], [wide, FOOTING, wide]);
+  const course = FOOTING / 3;
+  return [0, 1, 2].map(i =>
+    block(
+      'box',
+      'mud',
+      [0, -course * (i + 1) - 0.02, 0],
+      [wide + i * 0.5, course, wide + i * 0.5],
+    ),
+  );
 }
 
 /** Poles and two rails round a footprint: open enough to see what is going up
@@ -85,7 +96,7 @@ function padParts(side: number): Part[] {
   const wide = side * METRES_PER_TILE - 0.16;
   return [
     block('box', 'earth', [0, 0, 0], [wide, 0.05, wide]),
-    footing(side),
+    ...footing(side),
     ownBanner(side),
   ];
 }
@@ -211,7 +222,7 @@ export class BuildingKit {
 
   #build(recipe: BuildingRecipe): Promise<ArtModel> {
     const side = recipe.size;
-    const parts: Part[] = [...recipe.parts, footing(side)];
+    const parts: Part[] = [...recipe.parts, ...footing(side)];
     if (!recipe.parts.some(p => 'flag' in p)) parts.push(ownBanner(side));
     return this.#parts(recipe.key, side, parts, recipe.smoke);
   }

@@ -95,6 +95,11 @@ export class Ground {
     this.#mesh = mesh;
   }
 
+  /** Pack the earth round the buildings standing, and shade their feet. */
+  setYards(yards: readonly {x: number; y: number; side: number}[]): void {
+    this.#pathPaint.setYards(yards);
+  }
+
   /** Draw the water with the art's material, which moves (art/water.ts). */
   useWater(material: THREE.Material): void {
     (this.#water.material as THREE.Material).dispose();

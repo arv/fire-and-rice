@@ -12,6 +12,7 @@
  *   on=smithy.1            or at the door of the viewer's second smithy
  *   debug=1                a made-up debug overlay
  *   bare=1                 no panel, for screenshots
+ *   slope=0.4              tilt the ground under every mine and quarry, this much a tile
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
  */
@@ -28,6 +29,19 @@ const params = new URLSearchParams(location.search);
 const walkers = Number(params.get('walkers') ?? 500);
 const town = makeTown(walkers, Number(params.get('size') ?? 112));
 const whole = params.has('whole');
+const slope = Number(params.get('slope') ?? 0);
+if (slope > 0) {
+  const {map} = town;
+  for (const b of town.buildings.values()) {
+    const key = buildingDef(b.type).key;
+    if (key !== 'quarry' && key !== 'ironSandPit') continue;
+    for (let y = b.y - 2; y < b.y + 5; y++) {
+      for (let x = b.x - 3; x < b.x + 6; x++) {
+        map.height[y * map.size + x]! += (x - b.x) * slope;
+      }
+    }
+  }
+}
 if (params.has('bare')) document.body.classList.add('bare');
 
 const buffer = new ArrayBuffer(SAB_BYTES);
