@@ -23,6 +23,8 @@ import type {BuildingRecipe} from '../../recipes/types.ts';
 
 /** The beds' height, the water's, and the yard's top. */
 const BED = 0.07;
+/** The beds' height, for whoever stands in them. */
+export const PADDY_BED = BED;
 export const PADDY_WATER = 0.17;
 const YARD = 0.28;
 

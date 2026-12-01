@@ -41,6 +41,7 @@ import {
   type ClipName,
 } from './boxPerson.ts';
 import {PITCH} from './camera.ts';
+import {fieldAt, fieldSpot, type Field, type FieldSpot} from './fieldSpot.ts';
 import {fishingSpot, type FishingSpot} from './fishingSpot.ts';
 import {fogged, type Fog} from './fog.ts';
 import {Footprints} from './footprints.ts';
@@ -200,6 +201,8 @@ export class People {
   #lastNow = 0;
   #tick = 0;
   #tints: THREE.Color[] = [];
+  /** The paddies, so that a farmer at work is drawn out in the field. */
+  #fields: readonly Field[] = [];
 
   constructor(map: MapView, fog: Fog, viewer: Owner) {
     this.#map = map;
@@ -295,6 +298,11 @@ export class People {
   }
 
   /** What each loaded boat has aboard, which only the art draws. */
+  /** The paddies as they stand now (fieldSpot.ts). */
+  useFields(fields: readonly Field[]): void {
+    this.#fields = fields;
+  }
+
   carrying(boats: readonly BoatCargo[]): void {
     this.#cargo = new Map(boats.map(b => [b.id, b.goods]));
   }
@@ -393,9 +401,21 @@ export class People {
       if (profession === Job.fisher && !moving && action === UnitAction.work) {
         spot = fishingSpot(this.#map, x, z, look ?? 0);
       }
+      // A farmer at work is walked out into the paddy, and works along it.
+      let field: FieldSpot | null = null;
+      if (
+        profession === Job.farmer &&
+        !moving &&
+        action === UnitAction.work &&
+        this.#fields.length > 0
+      ) {
+        const paddy = fieldAt(this.#fields, x, z);
+        if (paddy) field = fieldSpot(paddy, id, now / 1000);
+      }
+      const goal = spot ?? field;
       let m = this.#motion.get(id);
-      let offX = spot ? spot.x - x : 0;
-      let offZ = spot ? spot.y - z : 0;
+      let offX = goal ? goal.x - x : 0;
+      let offZ = goal ? goal.y - z : 0;
       // One first seen is where it belongs already. The dead fall where they
       // were drawn.
       if (m && action === UnitAction.dead) {
@@ -464,7 +484,7 @@ export class People {
 
       let aim: number | null = null;
       if (moving) aim = Math.atan2(dx, dz);
-      else aim = spot?.heading ?? look;
+      else aim = spot?.heading ?? field?.heading ?? look;
       if (aim !== null) {
         const off = Math.atan2(
           Math.sin(aim - m.heading),
@@ -483,7 +503,12 @@ export class People {
         else this.prints.stand(id, x, z);
       }
 
-      const floor = heightAt(this.#map, x, z);
+      // In the paddy, in the mud under its water; out of it, on the ground.
+      const ground = heightAt(this.#map, x, z);
+      const floor =
+        field && Math.hypot(field.x - x, field.y - z) < 0.6
+          ? field.floor
+          : ground;
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) continue;
       const art = this.#art;

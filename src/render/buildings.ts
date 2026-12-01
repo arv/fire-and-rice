@@ -44,6 +44,7 @@ import {
   type Model,
   type PaddyLook,
 } from './buildingModels.ts';
+import type {Field} from './fieldSpot.ts';
 import {fogged, type Fog} from './fog.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {cornerHeight, heightAt} from './heights.ts';
@@ -267,6 +268,9 @@ export class Buildings {
   #artRevision = 0;
   #last: ReadonlyMap<EntityId, BuildingSnap> = new Map();
   #sphere = new THREE.Sphere();
+  /** The built paddies, kept up to date in place, for the farmers drawn in
+   * them (fieldSpot.ts). */
+  readonly fields: Field[] = [];
   #matrix = new THREE.Matrix4();
   #at = new THREE.Vector3();
   #turn = new THREE.Quaternion();
@@ -335,6 +339,7 @@ export class Buildings {
 
   update(buildings: ReadonlyMap<EntityId, BuildingSnap>): void {
     this.#last = buildings;
+    this.fields.length = 0;
     for (const [id, entry] of this.#shown) {
       if (buildings.has(id)) continue;
       this.#remove(entry);
@@ -368,6 +373,16 @@ export class Buildings {
       }
       entry.snap = b;
       entry.piles = pilesOf(b, this.#specs);
+      if (paddy) {
+        this.fields.push({
+          x: b.x,
+          y: b.y,
+          side: buildingDef(b.type).size,
+          facing: b.facing,
+          floor,
+          turn: modelTurn(this.#map, b),
+        });
+      }
     }
   }
 
