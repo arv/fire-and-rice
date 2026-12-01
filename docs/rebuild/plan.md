@@ -378,8 +378,9 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Worker and soldier animations | Merged; judged from still frames only |
 | Goods | Merged: every good has its own life-size model; boats show their cargo. Erik first asked for the look-alike decorations to go, then chose to keep them after seeing both |
 | Landscape | Merged: painted woods from `japan`, pale rocks, sulfur vents, iron sand, fish, water shader, ground growth, stumps for 150 s; chimney smoke after the old game's puffs (Erik approved) |
-| Rougher paths (Erik: "too wide and too clean") | Done on `arv/sengoku-rough-paths-1bb4d7` (`01ba98e1`), Erik approved; merges with trail routing |
-| Doubled trails (Erik: pathfinding ignores existing trails) | Trails now count in routing (`arv/sengoku-trail-routing-9205f3`); spreading the route-update spikes before merging (Erik: "fix the spikes first, then merge") |
+| Rougher paths (Erik: "too wide and too clean") | Merged: worn dirt tracks, ragged edges, no solid squares at crossings; paved roads narrower too (Erik approved) |
+| Doubled trails (Erik: pathfinding ignores existing trails) | Merged: trails count in routing, a little less than roads; fields repaired when read, so no 45 ms update. 500-carrier town: slowest tick 53–59 ms against 45–49 before (Erik: merge). Replay version 102 |
+| Statistics at the end of a match (Erik) | Running |
 
 ### Later
 
