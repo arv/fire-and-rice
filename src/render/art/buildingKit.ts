@@ -55,9 +55,15 @@ function ownBanner(side: number): Part {
   return flag(-edge, edge, BANNER_HEIGHT[side]!);
 }
 
-function footing(side: number): Part {
+/** Where the ground falls away: a skirt of dark earth under the walls whose
+ * bottom the shader brings down to the ground, wherever that is, so that a
+ * slope shows a bank of the ground's own colour, not a block. It begins
+ * deeper than any art goes (artMaterial.ts reads that depth). */
+function footing(side: number): Part[] {
   const wide = side * METRES_PER_TILE - 0.6;
-  return block('box', 'earth', [0, -FOOTING - 0.02, 0], [wide, FOOTING, wide]);
+  return [
+    block('skirt', 'mud', [0, -FOOTING - 0.02, 0], [wide, FOOTING, wide]),
+  ];
 }
 
 /** Poles and two rails round a footprint: open enough to see what is going up
@@ -95,20 +101,25 @@ function padParts(side: number): Part[] {
   const wide = side * METRES_PER_TILE - 0.16;
   return [
     block('box', 'earth', [0, 0, 0], [wide, 0.05, wide]),
-    footing(side),
+    ...footing(side),
     ownBanner(side),
   ];
 }
 
 /** Paddy looks that come to the same geometry share a name. */
-function paddyKey({field, grown, standing}: PaddyLook): string {
+function paddyKey(look: PaddyLook): string {
+  const {field, grown, standing} = look;
   const quarter = (n: number): number => Math.round(n * 4) / 4;
-  if (field === 'water' || field === 'frozen') return field;
-  return [
-    field,
-    field === 'green' ? quarter(grown) : 1,
-    quarter(standing),
-  ].join(':');
+  const extras = (['weir', 'ash', 'surveyed'] as const)
+    .filter(k => look[k])
+    .join('+');
+  const stage =
+    field === 'water' || field === 'frozen' || field === 'stubble'
+      ? field
+      : [field, field === 'green' ? quarter(grown) : 1, quarter(standing)].join(
+          ':',
+        );
+  return extras ? `${stage}:${extras}` : stage;
 }
 
 export class BuildingKit {
@@ -196,8 +207,9 @@ export class BuildingKit {
     if (made) return made;
     if (!this.#making.has(key)) void this.#paddy(paddy);
     return (
-      this.#models.get(`paddy:${paddyKey({...paddy, standing: 1})}`) ??
-      this.#models.get(String(type))!
+      this.#models.get(
+        `paddy:${paddyKey({field: paddy.field, grown: paddy.grown, standing: 1})}`,
+      ) ?? this.#models.get(String(type))!
     );
   }
 
@@ -250,8 +262,13 @@ export class BuildingKit {
 
   #build(recipe: BuildingRecipe): Promise<ArtModel> {
     const side = recipe.size;
-    const parts: Part[] = [...recipe.parts];
-    if (!recipe.noFooting) parts.push(footing(side));
+    // A field brings its own edge, bent onto the ground (tools/art/lib/
+    // field.ts): it stands as a terrace, with no footing. Nor has one that
+    // stands on piles, or on the ground as it is.
+    const bare = recipe.noFooting || recipe.parts.some(p => 'field' in p);
+    const parts: Part[] = bare
+      ? [...recipe.parts]
+      : [...recipe.parts, ...footing(side)];
     if (!recipe.parts.some(p => 'flag' in p)) parts.push(ownBanner(side));
     return this.#parts(recipe.key, side, parts, recipe.smoke);
   }

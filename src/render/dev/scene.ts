@@ -12,9 +12,13 @@
  *   on=smithy.1            or at the door of the viewer's second smithy
  *   debug=1                a made-up debug overlay
  *   bare=1                 no panel, for screenshots
+ *   tick=7200              the time of year the fields and snow show
+ *   slope=0.4              tilt the ground under every mine, quarry and paddy, this much a tile
+ *   nopaths=1              strip the paving, so walkers cross grass and leave prints
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
  */
+import type {StructuralUpdate} from '../../protocol/messages.ts';
 import {PUBLISH_INTERVAL_MS, SAB_BYTES} from '../../protocol/sabLayout.ts';
 import {SabReader, SabWriter} from '../../protocol/sabLayout.ts';
 import {buildingDef} from '../../sim/defs/buildings.ts';
@@ -28,6 +32,22 @@ const params = new URLSearchParams(location.search);
 const walkers = Number(params.get('walkers') ?? 500);
 const town = makeTown(walkers, Number(params.get('size') ?? 112));
 const whole = params.has('whole');
+const slope = Number(params.get('slope') ?? 0);
+if (slope > 0) {
+  const {map} = town;
+  for (const b of town.buildings.values()) {
+    const key = buildingDef(b.type).key;
+    if (key !== 'quarry' && key !== 'ironSandPit' && key !== 'ricePaddy') {
+      continue;
+    }
+    for (let y = b.y - 2; y < b.y + 5; y++) {
+      for (let x = b.x - 3; x < b.x + 6; x++) {
+        map.height[y * map.size + x]! += (x - b.x) * slope;
+      }
+    }
+  }
+}
+if (params.has('nopaths')) town.map.pathLevel.fill(0);
 if (params.has('bare')) document.body.classList.add('bare');
 
 const buffer = new ArrayBuffer(SAB_BYTES);
@@ -77,8 +97,21 @@ function show(name: string): void {
     Number(params.get('distance') ?? DISTANCES[name] ?? DISTANCES['mid']),
   );
 }
+/** Show the fields and the weather at this point in the year. */
+function setTick(at: number): void {
+  view.update({tiles: [], allTiles: false, buildings: true}, {
+    tick: at,
+    mapDeltas: [],
+    admin: {enabled: false, instantBuild: false},
+    events: [],
+    outcome: {state: 0},
+    invariantViolations: [],
+  } as unknown as StructuralUpdate);
+}
+
 view.resize();
 show(params.get('view') ?? 'mid');
+if (params.has('tick')) setTick(Number(params.get('tick')));
 if (whole) {
   view.focusOn(town.map.size / 2, town.map.size / 2);
   view.setDistance(Infinity);
@@ -188,6 +221,7 @@ Object.assign(window, {
     view,
     town,
     show,
+    setTick,
     reading: () => reading,
     cpuMs: () => cpuMs,
     ready: () => view.stats().art !== 'loading',

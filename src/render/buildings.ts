@@ -44,6 +44,7 @@ import {
   type Model,
   type PaddyLook,
 } from './buildingModels.ts';
+import type {Field} from './fieldSpot.ts';
 import {floorUnder} from './floor.ts';
 import {fogged, type Fog} from './fog.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
@@ -94,6 +95,8 @@ interface Shown {
   known: boolean;
   /** Piles, as laid out when the building last changed. */
   piles: PileAt[];
+  /** A paddy's field, whose water is drawn apart from its model. */
+  paddy?: PaddyLook | undefined;
 }
 
 interface PileAt {
@@ -261,6 +264,9 @@ export class Buildings {
   #artRevision = 0;
   #last: ReadonlyMap<EntityId, BuildingSnap> = new Map();
   #sphere = new THREE.Sphere();
+  /** The built paddies, kept up to date in place, for the farmers drawn in
+   * them (fieldSpot.ts). */
+  readonly fields: Field[] = [];
   #matrix = new THREE.Matrix4();
   #at = new THREE.Vector3();
   #turn = new THREE.Quaternion();
@@ -329,6 +335,7 @@ export class Buildings {
 
   update(buildings: ReadonlyMap<EntityId, BuildingSnap>): void {
     this.#last = buildings;
+    this.fields.length = 0;
     for (const [id, entry] of this.#shown) {
       if (buildings.has(id)) continue;
       this.#remove(entry);
@@ -376,6 +383,16 @@ export class Buildings {
       }
       entry.snap = b;
       entry.piles = pilesOf(b, this.#specs);
+      if (paddy) {
+        this.fields.push({
+          x: b.x,
+          y: b.y,
+          side: buildingDef(b.type).size,
+          facing: b.facing,
+          floor,
+          turn: stance.turn,
+        });
+      }
     }
     this.#decks = this.#art ? decksOf(this.#shown) : [];
     this.#piers = [];
@@ -454,6 +471,7 @@ export class Buildings {
     this.#frames.begin();
     this.#smoke.begin();
     this.#art?.begin();
+    this.#art?.water.frame(nowMs);
     for (const entry of this.#shown.values()) {
       const {snap: b, floor, height, chimney} = entry;
       const f = footprintOf(b);
@@ -530,6 +548,7 @@ export class Buildings {
       return;
     }
     art.add(model, matrix, tint);
+    if (entry.paddy) art.water.add(matrix, entry.paddy);
     if (b.upgrade !== 0) art.add(art.kit.scaffold(side), square, tint);
   }
 
@@ -651,7 +670,15 @@ export class Buildings {
     stance: Stance,
     paddy: PaddyLook | undefined,
   ): Shown {
-    const shown = {key, snap: b, floor, stance, known: false, piles: []};
+    const shown = {
+      key,
+      snap: b,
+      floor,
+      stance,
+      known: false,
+      piles: [],
+      paddy,
+    };
     if (this.#art) {
       const model = this.#art.kit.model(b.type, paddy);
       const side = buildingDef(b.type).size;

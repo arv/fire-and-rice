@@ -9,6 +9,7 @@ import type {
   RoofKind,
 } from '../recipes/types.ts';
 import type {ArtLibrary} from './artLibrary.ts';
+import {buildField} from './field.ts';
 import {buildFish} from './fish.ts';
 import {paintOver} from './paintOver.ts';
 import {buildRoof, recover} from './roof.ts';
@@ -28,6 +29,9 @@ const RADIANS = Math.PI / 180;
 
 const blocks = {
   box: new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0),
+  // A box cut into small squares, for a footing whose bottom follows the
+  // ground (src/render/art/artMaterial.ts).
+  skirt: new THREE.BoxGeometry(1, 1, 1, 8, 1, 8).translate(0, 0.5, 0),
   drum: new THREE.CylinderGeometry(0.5, 0.5, 1, 10).translate(0, 0.5, 0),
   point: new THREE.ConeGeometry(0.5, 1, 10, 1, true).translate(0, 0.5, 0),
   dome: new THREE.SphereGeometry(0.5, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2)
@@ -125,6 +129,7 @@ async function build(
   }
   if ('block' in part) return buildBlock(part, options.painted);
   if ('flag' in part) return buildFlag(part, options.team);
+  if ('field' in part) return buildField(part);
   if ('fish' in part) {
     const fish = buildFish(part.fish);
     fish.position.set(...part.at);

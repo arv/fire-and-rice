@@ -8,8 +8,10 @@ import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {seasonAt} from '../sim/defs/seasons.ts';
 import {doorTile, footprintOf} from '../sim/footprint.ts';
+import * as BuildingTypeIds from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Match from '../sim/ids/matchStateEnum.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
+import type {BuildingTypeId} from '../sim/ids/types.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
 import {loadGameArt} from './art/gameArt.ts';
 import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
@@ -30,10 +32,12 @@ import {
   GHOST_BAD,
   GHOST_OK,
   GROUND_BOUNCE,
+  HAZE,
   SELECTION,
   SKY,
   SKY_LIGHT,
   SKY_STRENGTH,
+  SUN_HEIGHT,
   SUN_LIGHT,
   SUN_STRENGTH,
 } from './palette.ts';
@@ -94,6 +98,32 @@ function seesEverything(msg: StructuralUpdate, viewer: Owner): boolean {
   );
 }
 
+/** The ground that wants a worn yard and shaded feet: every building's
+ * square but a field's, a road's or a pier's, which are ground already, and
+ * a fishery's, which is on piles. */
+function yardsOf(
+  buildings: Iterable<{type: BuildingTypeId; x: number; y: number}>,
+): {x: number; y: number; side: number}[] {
+  const out: {x: number; y: number; side: number}[] = [];
+  for (const b of buildings) {
+    if (b.type === BuildingTypeIds.ricePaddy) continue;
+    if (b.type === BuildingTypeIds.teaPlantation) continue;
+    const def = buildingDef(b.type);
+    if ('nearWater' in def && def.nearWater) continue;
+    if ('isRoad' in def && def.isRoad) continue;
+    // A fishery stands on piles at the bank, off the middle of its tile.
+    if (b.type === BuildingTypeIds.fishery) continue;
+    if (b.type === BuildingTypeIds.harbour) {
+      // Only its storehouse, in the middle: the rest of its square is left
+      // as the ground is.
+      out.push({x: b.x + 0.5, y: b.y + 0.5, side: def.size - 1});
+      continue;
+    }
+    out.push(footprintOf(b));
+  }
+  return out;
+}
+
 export function createMatchView(init: MatchViewInit): WorldView {
   const {canvas, world, units, viewer} = init;
   // On a dense screen, edges go unsmoothed: at 5K the smoothing cost more than
@@ -104,13 +134,14 @@ export function createMatchView(init: MatchViewInit): WorldView {
   });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.34;
+  renderer.toneMappingExposure = 1.42;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   // For the cut across a building still going up (art/buildingLayer.ts).
   renderer.localClippingEnabled = true;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SKY);
+  scene.fog = new THREE.Fog(HAZE, 50, 150);
   const sun = new THREE.DirectionalLight(SUN_LIGHT, SUN_STRENGTH);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
@@ -132,6 +163,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
     () => buildings.decks(),
     () => buildings.piers(),
   );
+  people.useFields(buildings.fields);
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
   const weather = new WeatherLayer(world.map);
@@ -140,6 +172,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
   /** How much snow should lie: all of it in winter, else none. */
   let snowing = 0;
   buildings.update(world.buildings);
+  ground.setYards(yardsOf(world.buildings.values()));
   // At once if the sim has spoken, so that nobody who asks for the fog before
   // the first frame (the minimap) is told there is none.
   units.poll(performance.now());
@@ -302,7 +335,11 @@ export function createMatchView(init: MatchViewInit): WorldView {
     const reach = Math.min(world.map.size * 0.6, camera.distance * 0.75 + 4);
     const {x, z} = camera.target;
     sun.target.position.set(x, 0, z);
-    sun.position.set(x - reach * 0.8, reach * 1.5, z + reach * 0.55);
+    sun.position.set(x - reach * 0.8, reach * SUN_HEIGHT, z + reach * 0.55);
+    // Haze from a little past the middle of the view outward.
+    const haze = scene.fog as THREE.Fog;
+    haze.near = camera.distance * 1.0;
+    haze.far = camera.distance * 3.4;
     const s = sun.shadow.camera;
     if (s.right !== reach) {
       s.left = s.bottom = -reach;
@@ -330,6 +367,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
         msg !== undefined && seesEverything(msg, viewer) && fog.lift();
       const tiles = changes.allTiles ? null : changes.tiles;
       ground.refresh(tiles);
+      people.prints.refresh(tiles);
       // A new map, or the editor's brush: lay the reach on it again.
       if (tiles === null) {
         reachPaint.relay();
@@ -360,6 +398,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
         tiles.length > 0
       ) {
         buildings.update(world.buildings);
+        ground.setYards(yardsOf(world.buildings.values()));
         showSelectedBuilding();
       }
     },

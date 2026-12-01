@@ -393,7 +393,12 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Progress bars slide back down at a new cycle (Erik) | Fixed here (`9751a13c`): only filling is smoothed |
 | Closer camera (Erik: "too much zoomed out") | Merged: starts at distance 20 (was 34), farthest 36 (was 55); Erik: "Looks right" |
 | Faster pace (Erik: "plays a little bit too slow") | Merged: maps 80/80/92/100 (were 112/112/128/144) with iron sand and sulfur near home; every production, gathering and growing time halved; a year of 8 minutes (2-minute seasons); stipends twice as often, a settler every 15 s; computer fort at 6 min, castle 12, first attack 6. Save 102, replay 103. Computer tier II 7:10, castle 16½–19 min |
-| Look toward Battle Realms and Synty's promo shots (Erik) | Running on `arv/sengoku-battle-realms-look-e3356c`: lighting and ground, headquarters base, mines on slopes, a Synty tree mix; asks Erik at each step |
+| Look toward Battle Realms and Synty's promo shots (Erik) | Merged: golden low sun, cool shade, haze, colour grade, a lighter patchy meadow; buildings sit in packed earth (no headquarters slab); mines follow slopes on a skirt; rock, sulfur, iron sand and fishing spots restyled. Synty trees tried and reverted (Erik: painted only). Frame cost not measured |
+| Doodads from the old game (Erik) | Merged: meadow scatter, pond plants, bank stones, butterflies at true size (Erik: "Real size") |
+| Footprints from the old game (Erik) | Merged: prints on grass that fade; none on paved roads |
+| Rice paddy, second try (Erik, on Fable) | Merged: cut into the ground and bending with the terrain, grassy banks, seasonal rice, sky-reflecting water, visible upgrades; one ground-fitting path shared with the look branch. The farmer still works from the door |
+| Lessons from the old game's fixes (Erik) | Running: read-only review of `main`'s history |
+| Harbour and fishery jetty into the water (Erik) | Done on `arv/brave-herschel-8bebb9` (fishery `1d8671f2`, harbour `3b51b44d`); not merged |
 
 ### Later
 

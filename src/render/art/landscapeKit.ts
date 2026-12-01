@@ -58,16 +58,18 @@ function patch({
   at,
   seed,
 }: GroundPatch): THREE.Mesh {
-  const around = 32;
+  const around = 48;
   const positions: number[] = [0, 0, 0];
   for (let i = 0; i < around; i++) {
     const angle = (i / around) * Math.PI * 2;
-    // Fixed unevenness: two waves that never line up.
+    // Fixed unevenness, big bays and bites with small ones on them: no ring.
     const reach =
       radius *
       (1 +
-        0.12 * Math.sin(angle * 3 + seed) +
-        0.07 * Math.sin(angle * 5 - seed));
+        0.2 * Math.sin(angle * 2 + seed) +
+        0.16 * Math.sin(angle * 3 - seed * 1.7) +
+        0.1 * Math.sin(angle * 5 + seed * 2.3) +
+        0.06 * Math.sin(angle * 9 - seed));
     positions.push(Math.cos(angle) * reach, 0, -Math.sin(angle) * reach);
   }
   const index: number[] = [];

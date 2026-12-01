@@ -41,8 +41,10 @@ import {
   type ClipName,
 } from './boxPerson.ts';
 import {PITCH} from './camera.ts';
+import {fieldAt, fieldSpot, type Field, type FieldSpot} from './fieldSpot.ts';
 import {fishingSpot, type FishingSpot} from './fishingSpot.ts';
 import {fogged, type Fog} from './fog.ts';
+import {Footprints} from './footprints.ts';
 import {box, merge, paint} from './geometry.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
@@ -204,6 +206,8 @@ export class People {
   #boats: Instances;
   #rings: Instances;
   #bars: Instances;
+  /** The prints of those who walk. */
+  readonly prints: Footprints;
   #art: PeopleLayer | null = null;
   #motion = new Map<EntityId, Motion>();
   #cargo = new Map<EntityId, GoodAmounts>();
@@ -211,6 +215,8 @@ export class People {
   #lastNow = 0;
   #tick = 0;
   #tints: THREE.Color[] = [];
+  /** The paddies, so that a farmer at work is drawn out in the field. */
+  #fields: readonly Field[] = [];
 
   constructor(
     map: MapView,
@@ -224,6 +230,7 @@ export class People {
     this.#map = map;
     this.#fog = fog;
     this.#viewer = viewer;
+    this.prints = new Footprints(map, fog);
     const person = buildBoxPerson();
     this.#bake = bakeBones(person.root, person.skeleton, person.clips);
     const crowd = (geometry: THREE.BufferGeometry): WalkerCrowd => {
@@ -272,12 +279,18 @@ export class People {
       new THREE.MeshBasicMaterial({
         depthTest: false,
         depthWrite: false,
+        // Transparent at full opacity, for the queue: three draws the whole
+        // opaque list before any transparent object, and the ground decals
+        // (boot prints) are transparent, so an opaque bar would be drawn
+        // under the prints that cross it.
+        transparent: true,
         toneMapped: false,
       }),
       {shadows: false, colours: true},
     );
     for (const mesh of this.#bars.object.children) mesh.renderOrder = 1;
     this.group.add(
+      this.prints.mesh,
       this.#civilians.mesh,
       this.#soldiers.mesh,
       this.#frames.object,
@@ -307,6 +320,11 @@ export class People {
   }
 
   /** What each loaded boat has aboard, which only the art draws. */
+  /** The paddies as they stand now (fieldSpot.ts). */
+  useFields(fields: readonly Field[]): void {
+    this.#fields = fields;
+  }
+
   carrying(boats: readonly BoatCargo[]): void {
     this.#cargo = new Map(boats.map(b => [b.id, b.goods]));
   }
@@ -371,6 +389,7 @@ export class People {
     this.#rings.begin();
     this.#bars.begin();
     this.#art?.begin();
+    this.prints.begin(now);
     let people = 0;
 
     for (let i = 0; i < latest.count; i++) {
@@ -413,10 +432,21 @@ export class People {
       if (kind === UnitTypeId.boat && !moving) {
         spot = pierAt(this.#piers(), x, z)?.moor ?? null;
       }
+      // A farmer at work is walked out into the paddy, and works along it.
+      let field: FieldSpot | null = null;
+      if (
+        profession === Job.farmer &&
+        !moving &&
+        action === UnitAction.work &&
+        this.#fields.length > 0
+      ) {
+        const paddy = fieldAt(this.#fields, x, z);
+        if (paddy) field = fieldSpot(paddy, id, now / 1000);
+      }
       let m = this.#motion.get(id);
       // The jetty it is on, or making for.
       let deck = boards ?? m?.deck ?? null;
-      let goal = spot ?? {x, y: z};
+      let goal: {x: number; y: number} = spot ?? field ?? {x, y: z};
       if (deck && m) {
         const from = {x: x + m.offX, y: z + m.offZ};
         goal = nextStep(deck.jetty, from, goal);
@@ -497,7 +527,7 @@ export class People {
 
       let aim: number | null = null;
       if (moving) aim = Math.atan2(dx, dz);
-      else aim = spot?.heading ?? look;
+      else aim = spot?.heading ?? field?.heading ?? look;
       if (aim !== null) {
         const off = Math.atan2(
           Math.sin(aim - m.heading),
@@ -506,13 +536,28 @@ export class People {
         m.heading += off * Math.min(1, dt * 14);
       }
 
+      // Boots on the ground: not boats, nor hooves, nor the fallen.
+      if (
+        kind !== UnitTypeId.boat &&
+        kind !== UnitTypeId.packHorse &&
+        !def.mounted
+      ) {
+        if (moving && !dead) this.prints.walk(id, x, z, owner === this.#viewer);
+        else this.prints.stand(id, x, z);
+      }
+
+      // In the paddy, in the mud under its water; out on a jetty, on its
+      // planks; a boat afloat, or aground where the bed stands out of the
+      // water; else on the ground.
+      const ground = heightAt(this.#map, x, z);
       const floor =
         kind === UnitTypeId.boat
-          ? // Afloat, or aground where the bed stands out of the water.
-            Math.max(WATER_SURFACE, heightAt(this.#map, x, z))
+          ? Math.max(WATER_SURFACE, ground)
           : deck && out
             ? deck.jetty.level
-            : heightAt(this.#map, x, z);
+            : field && Math.hypot(field.x - x, field.y - z) < 0.6
+              ? field.floor
+              : ground;
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) continue;
       const art = this.#art;
@@ -646,6 +691,7 @@ export class People {
     this.#rings.end();
     this.#bars.end();
     this.#art?.end(latest.count);
+    this.prints.end();
     this.count = people;
 
     // Forget those who are gone.
@@ -658,6 +704,7 @@ export class People {
 
   dispose(): void {
     this.#art?.dispose();
+    this.prints.dispose();
     this.#civilians.dispose();
     this.#soldiers.dispose();
     this.#bake.texture.dispose();

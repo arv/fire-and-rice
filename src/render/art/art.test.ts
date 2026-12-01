@@ -69,20 +69,37 @@ describe('the designs the game draws', () => {
   });
 
   it('draws the paddy at every stage, reaped plants gone', () => {
-    const plants = (
-      field: Parameters<typeof paddyAt>[0]['field'],
-      standing = 1,
-    ): number =>
-      paddyAt({field, grown: 1, standing}).filter(
-        p => 'piece' in p && /Rice|Grass/.test(p.piece),
-      ).length;
-    expect(plants('water')).toBe(0);
-    for (const field of ['seedlings', 'green', 'ripe'] as const) {
-      expect(plants(field)).toBeGreaterThan(50);
-      expect(plants(field, 0.5)).toBeLessThan(plants(field));
+    type Stage = Parameters<typeof paddyAt>[0];
+    const field = (stage: Stage) => {
+      const part = paddyAt(stage).find(p => 'field' in p);
+      if (!part || !('field' in part)) throw new Error('no field');
+      return part.field;
+    };
+    const rows = (at: Stage['field'], standing = 1) =>
+      field({field: at, grown: 1, standing}).rows;
+    expect(rows('water')).toHaveLength(0);
+    for (const at of ['seedlings', 'green', 'ripe'] as const) {
+      expect(rows(at)).toHaveLength(3);
+      expect(rows(at).every(r => r.blades > 0 && r.share === 1)).toBe(true);
+      expect(rows(at, 0.5).every(r => r.share === 0.5)).toBe(true);
     }
-    expect(plants('stubble')).toBeGreaterThan(50);
-    expect(plants('frozen')).toBeGreaterThan(50);
+    // Stubble where the rice stood, after the harvest and under the snow.
+    for (const at of ['stubble', 'frozen'] as const) {
+      expect(rows(at).every(r => r.share === 0 && r.stubble)).toBe(true);
+    }
+  });
+
+  it('shows the paddy upgrades and the survey', () => {
+    const plain = paddyAt({field: 'green', grown: 1, standing: 1});
+    const improved = paddyAt({
+      field: 'green',
+      grown: 1,
+      standing: 1,
+      weir: true,
+      ash: true,
+      surveyed: true,
+    });
+    expect(improved.length).toBeGreaterThan(plain.length + 10);
   });
 });
 

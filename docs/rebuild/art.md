@@ -456,7 +456,7 @@ than a real one). The horse is Quaternius's, standing, without a saddle.
   drawn lying along the outside of the bend, and every boat floats at the water's surface (they were
   drawn on the bed). The ghost and the site show the same jetty. An inlet one
   tile wide is drawn too shallow to show as water, by the water's own art;
-  the jetty still runs up it. **Erik has not seen this decided.**
+  the jetty still runs up it. **Erik: good enough** (2026-12-01).
 
 Still stand-ins: the ground's shape and paint, health bars and badges.
 
