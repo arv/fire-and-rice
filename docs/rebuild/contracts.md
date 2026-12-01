@@ -79,6 +79,14 @@ prestige. The screen gets `StructuralUpdate.mission` (`protocol/
 missionSnap.ts`). Campaign progress belongs to the browser, not to a world
 (`ui/campaign.ts`), and is kept by mission key. The server plays no missions.
 
+`setup` changes the player's opening only: settlers, ashigaru, the
+headquarters' stock, and buildings that stand finished, counted from the
+headquarters' corner. A building the map no longer takes is an error at boot.
+The maps are `sim/defs/maps/*.map.json`, ordinary map files, made with the
+editor's tools by `tools/campaign/makeMaps.ts`. `sim/ai/missionPlayer.ts` is a
+stand-in that wins each mission with a player's orders alone: the tests use it,
+and `tools/campaign/play.ts` prints when it meets each objective.
+
 ## The grid
 
 `src/sim/footprint.ts`: sizes S, M and L are squares of 1, 2 and 3 tiles

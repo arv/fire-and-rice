@@ -4,16 +4,22 @@
  * and the world remembers its mission through saves. The sim judges the
  * checklist (systems/objectives.ts) and the screen reads the same table.
  */
+import * as B from '../ids/buildingTypeIdEnum.ts';
+import * as D from '../ids/difficultyEnum.ts';
+import * as G from '../ids/goodIdEnum.ts';
+import * as PlayerKind from '../ids/playerKindEnum.ts';
 import type {
   BuildingTypeId,
   DifficultyId,
   GoodId,
-  PlayerKind,
+  PlayerKind as Kind,
   TierId,
   UnitTypeId,
 } from '../ids/types.ts';
-import type {GoodAmounts} from './goods.ts';
+import * as U from '../ids/unitTypeIdEnum.ts';
 import type {MapFile} from '../mapFile.ts';
+import type {GoodAmounts} from './goods.ts';
+import {YEAR_TICKS} from './seasons.ts';
 
 /** The seat the player has in every mission. */
 export const MISSION_SEAT = 0;
@@ -85,7 +91,7 @@ export interface MissionDef {
   /** What the player reads before the clock starts. */
   briefing: string;
   seed: number;
-  players: {kind: PlayerKind; difficulty?: DifficultyId}[];
+  players: {kind: Kind; difficulty?: DifficultyId}[];
   /** Prestige cannot win the match (WorldConfig.conquestOnly). */
   conquestOnly?: boolean;
   /** The player's seat only: the others open as in any match. */
@@ -97,8 +103,322 @@ export interface MissionDef {
   objectives: readonly MissionObjective[];
 }
 
+/** The map file of a mission (tools/campaign/makeMaps.ts makes them). */
+type MapModule = Promise<{default: MapFile}>;
+
+async function mapOf(module: MapModule): Promise<MapFile> {
+  return (await module).default;
+}
+
+const VALLEY: MissionDef = {
+  key: 'valley',
+  name: 'The Mountain Valley',
+  tagline: 'Raise a town in the hills: wood, stone and charcoal.',
+  briefing:
+    'Kyoto, 1467. The great houses have taken their quarrel into the streets and the capital is burning. Your lord has led the household away to a valley in the mountains, with what could be carried.\n' +
+    'Nothing here makes itself. Your carriers walk every log and stone from where it is made to where it is wanted, and what nobody has fetched waits at the door where you can see it. Build the town’s first chain: trees into logs, logs into charcoal.',
+  seed: 1,
+  players: [{kind: PlayerKind.human}],
+  loadMap: () =>
+    mapOf(import('./maps/valley.map.json', {with: {type: 'json'}})),
+  objectives: [
+    {
+      label: 'Raise two woodcutters',
+      advice: 'Under Materials and iron. Set each where trees stand close by.',
+      goal: {kind: 'buildings', building: B.woodcutter, count: 2},
+    },
+    {
+      label: 'Raise a quarry',
+      advice: 'It must stand by rock: look to the south of your headquarters.',
+      goal: {kind: 'buildings', building: B.quarry, count: 1},
+    },
+    {
+      label: 'Raise a charcoal kiln',
+      advice:
+        'It burns two logs into one charcoal. Near the woodcutters the walk is short.',
+      goal: {kind: 'buildings', building: B.charcoalKiln, count: 1},
+    },
+    {
+      label: 'Have 8 charcoal in store',
+      advice:
+        'Charcoal nobody asks for is carried to the headquarters. A second kiln is quicker, if the woodcutters keep up.',
+      goal: {kind: 'stored', good: G.charcoal, count: 8},
+    },
+  ],
+};
+
+const LEAN: MissionDef = {
+  key: 'lean',
+  name: 'The Lean Years',
+  tagline: 'Feed the valley through a winter.',
+  briefing:
+    'The war has not ended, and now the harvests fail across the provinces. Starving people crowd the roads. If the valley is to take any of them in, it must grow its own rice.\n' +
+    'A year has four seasons of four minutes. Paddies are planted in spring and reaped all at once in autumn, and every new settler eats a rice. Plant before spring ends, bring the harvest in, and still have rice when the next spring comes. Then raise a fort: it makes room for more people and opens the second tier.',
+  seed: 2,
+  players: [{kind: PlayerKind.human}],
+  loadMap: () => mapOf(import('./maps/lean.map.json', {with: {type: 'json'}})),
+  objectives: [
+    {
+      label: 'Raise three rice paddies',
+      advice:
+        'Under Food, on wet flat land. One not planted by the end of spring waits a year.',
+      goal: {kind: 'buildings', building: B.ricePaddy, count: 3},
+    },
+    {
+      label: 'Raise a fishery',
+      advice:
+        'By the water, within reach of fish. Fish feeds heavy workers and saves rice.',
+      goal: {kind: 'buildings', building: B.fishery, count: 1},
+    },
+    {
+      label: 'Harvest 24 rice',
+      advice:
+        'Autumn brings it all at once. Rice left at a door for two minutes spoils, so keep carriers free.',
+      goal: {kind: 'made', good: G.rice, count: 24},
+    },
+    {
+      label: 'Raise a fort',
+      advice:
+        'Under Military. Or raise a watchtower first and upgrade it where it stands.',
+      goal: {kind: 'buildings', building: B.fort, count: 1},
+    },
+    {
+      label: 'Grow to 32 people',
+      advice:
+        'The headquarters takes in one every half minute while it has rice and there is room. A fort adds ten places.',
+      goal: {kind: 'population', count: 32},
+    },
+    {
+      label: 'Reach the second spring with 15 rice in store',
+      advice:
+        'It is met once spring of year 2 has come and the stores hold 15.',
+      goal: {kind: 'stored', good: G.rice, count: 15, notBefore: YEAR_TICKS},
+    },
+  ],
+};
+
+const IRON: MissionDef = {
+  key: 'iron',
+  name: 'Iron from the River Sand',
+  tagline: 'Smelt iron, forge spears and arm your people.',
+  briefing:
+    'In the western mountains men smelt iron from black river sand in clay furnaces that burn day and night. Your lord wants such a furnace, and spears from it, before a neighbour thinks of the valley as easy.\n' +
+    'Your village and its fort already stand. West of it is an outcrop streaked with iron sand. A pit digs the sand, kilns burn the charcoal, the furnace gives pig iron and steel, and a smithy forges the pig iron into tools and spears. Heavy workers eat as they work.',
+  seed: 3,
+  players: [{kind: PlayerKind.human}],
+  setup: {
+    settlers: 25,
+    stock: {
+      [G.log]: 40,
+      [G.stone]: 30,
+      [G.rice]: 30,
+      [G.fish]: 10,
+      [G.axe]: 3,
+      [G.pick]: 2,
+      [G.sickle]: 3,
+      [G.net]: 1,
+      [G.shovel]: 3,
+      [G.hammer]: 4,
+    },
+    buildings: [
+      {type: B.fort, dx: -2, dy: -4},
+      {type: B.woodcutter, dx: 5, dy: -5},
+      {type: B.woodcutter, dx: 7, dy: -4},
+      {type: B.woodcutter, dx: 3, dy: -6},
+      {type: B.quarry, dx: 12, dy: 1},
+      {type: B.ricePaddy, dx: -7, dy: 7},
+      {type: B.ricePaddy, dx: -3, dy: 10},
+      {type: B.ricePaddy, dx: 0, dy: 11},
+      {type: B.fishery, dx: -4, dy: 13},
+    ],
+  },
+  loadMap: () => mapOf(import('./maps/iron.map.json', {with: {type: 'json'}})),
+  objectives: [
+    {
+      label: 'Dig iron sand',
+      advice:
+        'Put an iron-sand pit on the sand of the western outcrop. Foresters and two kilns will keep the charcoal coming.',
+      goal: {kind: 'buildings', building: B.ironSandPit, count: 1},
+    },
+    {
+      label: 'Raise a tatara furnace',
+      advice: 'It takes iron sand and charcoal, two of each.',
+      goal: {kind: 'buildings', building: B.tatara, count: 1},
+    },
+    {
+      label: 'Raise a smithy',
+      advice:
+        'Its smith needs a hammer. On its panel you set how many of each thing to keep in store.',
+      goal: {kind: 'buildings', building: B.smithy, count: 1},
+    },
+    {
+      label: 'Forge 6 spears',
+      advice:
+        'Raise the spears to keep on the smithy’s panel. A tool somebody is waiting for is forged first.',
+      goal: {kind: 'made', good: G.spear, count: 6},
+    },
+    {
+      label: 'Have 12 ashigaru',
+      advice:
+        'Select the headquarters and order ashigaru: each takes a settler and a spear. Those inside the fort count.',
+      goal: {kind: 'soldiers', count: 12, unit: U.ashigaru},
+    },
+  ],
+};
+
+const HARVEST: MissionDef = {
+  key: 'harvest',
+  name: 'Spears at Harvest',
+  tagline: 'A neighbour wants your valley. Take his instead.',
+  briefing:
+    'Word of your furnace has travelled. A lord across the mountain is raising a town and counting your spears. That town is still bare ground, and its army will not march on you for half an hour.\n' +
+    'Arm your people, hold your home and take that one. A seat with neither headquarters nor castle is out, and that is as true of yours.',
+  seed: 4,
+  players: [
+    {kind: PlayerKind.human},
+    {kind: PlayerKind.ai, difficulty: D.easy},
+  ],
+  conquestOnly: true,
+  setup: {
+    settlers: 28,
+    stock: {
+      [G.log]: 40,
+      [G.stone]: 30,
+      [G.rice]: 40,
+      [G.fish]: 15,
+      [G.axe]: 3,
+      [G.pick]: 2,
+      [G.sickle]: 3,
+      [G.net]: 2,
+      [G.shovel]: 3,
+      [G.hammer]: 4,
+      [G.spear]: 3,
+    },
+    buildings: [
+      {type: B.fort, dx: -2, dy: -4},
+      {type: B.woodcutter, dx: -5, dy: 7},
+      {type: B.woodcutter, dx: -6, dy: 5},
+      {type: B.woodcutter, dx: -8, dy: 4},
+      {type: B.quarry, dx: 1, dy: 14},
+      {type: B.ricePaddy, dx: 9, dy: -4},
+      {type: B.ricePaddy, dx: 7, dy: -7},
+      {type: B.ricePaddy, dx: 4, dy: -9},
+      {type: B.fishery, dx: 10, dy: -7},
+      {type: B.charcoalKiln, dx: 1, dy: -4},
+      {type: B.charcoalKiln, dx: 4, dy: -3},
+      {type: B.forester, dx: -4, dy: 5},
+      {type: B.forester, dx: -4, dy: 3},
+      {type: B.ironSandPit, dx: -13, dy: -2},
+      {type: B.tatara, dx: 5, dy: 3},
+      {type: B.smithy, dx: -4, dy: 1},
+    ],
+  },
+  loadMap: () =>
+    mapOf(import('./maps/harvest.map.json', {with: {type: 'json'}})),
+  objectives: [
+    {
+      label: 'Have 12 ashigaru',
+      advice:
+        'Keep spears on the smithy’s list and order ashigaru at the headquarters.',
+      goal: {kind: 'soldiers', count: 12, unit: U.ashigaru},
+    },
+    {
+      label: 'Raise a watchtower',
+      advice:
+        'Set it where an attack would come. Soldiers never given an order walk into towers and forts: they are safe and heal there, but only musketeers fight from inside.',
+      goal: {kind: 'buildings', building: B.watchtower, count: 1},
+    },
+    {
+      label: 'Defeat your rival',
+      advice:
+        'Select your fort to send soldiers out. A attack-moves, W sets a spear wall, and Ctrl with a number makes a group. Bring enough to take the headquarters.',
+      goal: {kind: 'rivalsBeaten'},
+    },
+  ],
+};
+
+const ROAD: MissionDef = {
+  key: 'road',
+  name: 'The Road to Kyoto',
+  tagline: 'Build a castle and a name worth hearing in the capital.',
+  briefing:
+    'The shogun commands nothing beyond his own gates. Whoever speaks for the realm next will be heard for the strength of a castle and the polish of a tea room, as much as for the number of spears.\n' +
+    'Your domain stands and your rival’s is still to be built. Raise a castle to open the third tier, settle how your province is to be run, and earn prestige: a castle earns it by the minute, a tea ceremony all at once. Your rival will not be idle.',
+  seed: 5,
+  players: [
+    {kind: PlayerKind.human},
+    {kind: PlayerKind.ai, difficulty: D.normal},
+  ],
+  setup: {
+    settlers: 30,
+    stock: {
+      [G.log]: 50,
+      [G.stone]: 40,
+      [G.rice]: 40,
+      [G.fish]: 15,
+      [G.axe]: 3,
+      [G.pick]: 2,
+      [G.sickle]: 6,
+      [G.net]: 2,
+      [G.shovel]: 3,
+      [G.hammer]: 4,
+      [G.spear]: 3,
+    },
+    buildings: [
+      {type: B.fort, dx: -2, dy: -4},
+      {type: B.woodcutter, dx: 6, dy: -5},
+      {type: B.woodcutter, dx: 8, dy: -4},
+      {type: B.woodcutter, dx: 5, dy: -7},
+      {type: B.quarry, dx: 13, dy: 1},
+      {type: B.ricePaddy, dx: -4, dy: 9},
+      {type: B.ricePaddy, dx: -7, dy: 7},
+      {type: B.ricePaddy, dx: -9, dy: 4},
+      {type: B.fishery, dx: -6, dy: 10},
+      {type: B.charcoalKiln, dx: 1, dy: -4},
+      {type: B.charcoalKiln, dx: 4, dy: -3},
+      {type: B.forester, dx: 6, dy: -3},
+      {type: B.forester, dx: 4, dy: -5},
+      {type: B.ironSandPit, dx: -5, dy: -13},
+      {type: B.tatara, dx: -4, dy: 3},
+      {type: B.smithy, dx: -4, dy: 1},
+      {type: B.ricePaddy, dx: -4, dy: 12},
+    ],
+  },
+  loadMap: () => mapOf(import('./maps/road.map.json', {with: {type: 'json'}})),
+  objectives: [
+    {
+      label: 'Hold a castle',
+      advice: 'Upgrade your fort: logs, stone and 2 pig iron.',
+      goal: {kind: 'buildings', building: B.castle, count: 1},
+    },
+    {
+      label: 'Choose both policies',
+      advice:
+        'The Policies button on the top bar. Neither choice can be undone.',
+      goal: {kind: 'policies'},
+    },
+    {
+      label: 'Hold a tea ceremony',
+      advice:
+        'A tea plantation on a hillside grows the tea. The tea house costs coin, which a market earns.',
+      goal: {kind: 'used', good: G.tea, count: 1},
+    },
+    {
+      label: 'Reach 60 prestige',
+      advice: 'A castle earns 1 a minute and each ceremony 5.',
+      goal: {kind: 'prestige', count: 60},
+    },
+  ],
+};
+
 /** Indexed by mission id, which is also the campaign's order. */
-export const MISSION_DEFS: readonly MissionDef[] = [];
+export const MISSION_DEFS: readonly MissionDef[] = [
+  VALLEY,
+  LEAN,
+  IRON,
+  HARVEST,
+  ROAD,
+];
 
 export function missionDef(id: number): MissionDef | undefined {
   return MISSION_DEFS[id];
