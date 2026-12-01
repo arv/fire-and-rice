@@ -450,6 +450,24 @@ function placeNodes(map: GameMap, plan: Plan, axes: readonly Vec[]): void {
     );
   }
 
+  // Iron sand by the pond and a vent by the rocks, near home.
+  give(
+    Node.ironSand,
+    Gen.HOME_IRON_NODES,
+    s =>
+      clear(s) &&
+      !sea[s.idx] &&
+      terrain[s.idx] !== Terrain.mountain &&
+      nearTo(s, plan.pond) <= plan.pond.meadow,
+    s => nearTo(s, plan.pond) + scatter(s, 11) * 3,
+  );
+  give(
+    Node.sulfurVent,
+    Gen.HOME_SULFUR_NODES,
+    s => clear(s) && terrain[s.idx] !== Terrain.mountain,
+    s => nearTo(s, plan.rocks) + scatter(s, 12) * 3,
+  );
+
   // The massif: the contested ground.
   const massifRing = (s: Spot): number =>
     Math.abs(exactDist(s.a, s.b) - plan.massif);

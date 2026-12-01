@@ -8,10 +8,10 @@
 /** The playable side of a generated map, by number of seats, when the match
  * names none. A lone player gets the two-seat one. */
 export const MAP_SIZE_BY_SEATS: Readonly<Record<number, number>> = {
-  1: 112,
-  2: 112,
-  3: 128,
-  4: 144,
+  1: 80,
+  2: 80,
+  3: 92,
+  4: 100,
 };
 
 export interface HomeSpot {
@@ -22,25 +22,32 @@ export interface HomeSpot {
 
 /** Open, level ground around a headquarters. */
 export const CLEARING_RADIUS = 9;
-/** Home spots shrink towards the headquarters on maps smaller than this. */
-export const HOME_FULL_SIZE = 96;
+/** Home spots shrink towards the headquarters on maps smaller than this: the
+ * smallest standard map, so every standard map has the same home. */
+export const HOME_FULL_SIZE = 80;
 /** How far a seed may move a home spot. */
 export const HOME_JITTER = 2;
 
 /** The wood the first woodcutters work, and a second one further out. */
 export const HOME_WOODS: readonly (HomeSpot & {trees: number})[] = [
-  {forward: -1, side: -15, radius: 7, trees: 70},
-  {forward: 19, side: 8, radius: 6, trees: 50},
+  {forward: -1, side: -12, radius: 6, trees: 70},
+  {forward: 12, side: 6, radius: 5, trees: 50},
 ];
 
 /** A pond with fish in a wet meadow: the first paddies and fisheries. */
-export const HOME_POND = {forward: 1, side: 15, radius: 3.5, meadow: 9};
+export const HOME_POND = {forward: 1, side: 12, radius: 3.5, meadow: 8.5};
 export const HOME_POND_FISH = 5;
 
-export const HOME_ROCKS = {forward: 13, side: -10, radius: 3, nodes: 7};
+export const HOME_ROCKS = {forward: 10, side: -8, radius: 3, nodes: 7};
+
+/** Iron sand in the wet ground by the pond, and a sulfur vent by the rocks:
+ * the first of each is a short walk from the headquarters. The massif and
+ * the rivers hold the rest (contested). */
+export const HOME_IRON_NODES = 4;
+export const HOME_SULFUR_NODES = 1;
 
 /** A hill: the quarry's ground, and tea later. */
-export const HOME_HILL: HomeSpot = {forward: 15, side: -13, radius: 8};
+export const HOME_HILL: HomeSpot = {forward: 11, side: -10, radius: 7};
 
 /** The central massif's radius as a share of the playable side, and the
  * hillside apron around it. */
