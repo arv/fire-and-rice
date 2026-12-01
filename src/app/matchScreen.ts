@@ -441,6 +441,7 @@ export async function runMatch(
       hidden.frame(now);
       controls.frame(now);
       audio.frame(now);
+      view.setPace(speed());
       if (view.frame(now)) {
         const reading = meter.drawn(now);
         if (reading) setFrameReading(reading);
