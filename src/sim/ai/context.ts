@@ -27,6 +27,8 @@ export interface AiMemory {
   /** By building: until when enemy soldiers seen there keep new workers
    * away. */
   danger: Map<EntityId, number>;
+  /** The tick a worker was last given up for hands to haul with. */
+  released: number;
   /** By the tile of a building it had to turn away from: the strength it
    * met there, and until when it remembers. */
   repulsed: Map<number, {strength: number; until: number}>;
@@ -41,6 +43,7 @@ export function newMemory(): AiMemory {
     looked: new Map(),
     raided: -1,
     danger: new Map(),
+    released: -Infinity,
     repulsed: new Map(),
   };
 }

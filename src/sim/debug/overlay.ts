@@ -13,6 +13,7 @@ import type {BuildingStatus, Owner} from '../ids/types.ts';
 import {costToTicks, fieldCounts, travelCost, UNREACHABLE} from '../routing.ts';
 import {
   isCarrier,
+  isFree,
   jobsSlice,
   TO_DEST,
   TO_SOURCE,
@@ -32,6 +33,8 @@ export interface DebugOverlay {
 
 /** Most arrows drawn: enough to read the flow by. */
 const MOST_ARROWS = 400;
+/** Goods at one door that make a pile (the watchdog's own mark). */
+const PILE = 12;
 const STUCK: readonly [BuildingStatus, string][] = [
   [Status.noWorker, 'no worker'],
   [Status.noTool, 'no tool'],
@@ -53,14 +56,17 @@ export function debugOverlay(world: World, viewer?: Owner): DebugOverlay {
 
   let units = 0;
   let carriers = 0;
+  let idle = 0;
   let builders = 0;
   let workers = 0;
   for (const u of world.units.values()) {
     if (!mine(u.owner)) continue;
     units++;
     if (isDead(u)) continue;
-    if (isCarrier(u)) carriers++;
-    else if (u.profession === Profession.builder) builders++;
+    if (isCarrier(u)) {
+      carriers++;
+      if (isFree(world, u)) idle++;
+    } else if (u.profession === Profession.builder) builders++;
     else if (u.profession !== Profession.none) workers++;
   }
 
@@ -104,11 +110,14 @@ export function debugOverlay(world: World, viewer?: Owner): DebugOverlay {
   }
 
   let waitingAtDoors = 0;
+  let piles = 0;
   let sites = 0;
   const stuck = new Map<BuildingStatus, number>();
   for (const b of world.buildings.values()) {
     if (b.dead || !mine(b.owner)) continue;
-    waitingAtDoors += totalGoods(b.outputs);
+    const lying = totalGoods(b.outputs);
+    waitingAtDoors += lying;
+    if (lying >= PILE) piles++;
     if (b.state === State.site) sites++;
     if (b.status !== Status.ok) {
       stuck.set(b.status, (stuck.get(b.status) ?? 0) + 1);
@@ -126,6 +135,8 @@ export function debugOverlay(world: World, viewer?: Owner): DebugOverlay {
       `jobs ${jobs}: ${hauling} with goods in hand` +
         (walks > 0 ? `, walks left average ${seconds(walk / walks)} s` : ''),
       `goods stacked outside ${waitingAtDoors}, sites ${sites}`,
+      // The two the stall watchdog (stalls.ts) fails a seat for.
+      `idle carriers ${idle}, doors with a pile of ${PILE}+ ${piles}`,
       `stopped: ${why.join(', ') || 'none'}`,
       // Everybody's, so how many a rival's doors need would show in it.
       ...(viewer === undefined
