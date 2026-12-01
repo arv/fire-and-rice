@@ -110,6 +110,7 @@ function harness(canOrder = true) {
     screenOf: spot,
     setSelection: () => {},
     setGhost: () => {},
+    setReach: () => {},
     focusOn: () => {},
     fog: () => fog,
   };

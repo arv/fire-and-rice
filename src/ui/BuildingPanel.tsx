@@ -485,12 +485,14 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           <section>
             <h3>Reach</h3>
             <div>
-              Buildings within {def().radius} tiles work{' '}
+              Workplaces within {def().radius} tiles work{' '}
               {Math.round(def().speedAura * 100)}% faster
-              {b().staffed && !b().paused ? '' : ' once it is staffed'}.
+              {b().staffed && !b().paused ? '' : ' once it is staffed'}. Paddies
+              and tea plantations keep the year’s pace.
             </div>
             <div class="faint">
-              {auraReach(b(), around())} of your workplaces in reach.
+              {b().staffed && !b().paused ? 'Helping' : 'Will help'}{' '}
+              {auraReach(b(), around(), me()?.economyPolicy ?? 0)} of yours.
             </div>
           </section>
         </Show>

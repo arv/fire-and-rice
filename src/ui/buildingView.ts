@@ -25,6 +25,7 @@ import {salePrice, SELLABLE_GOODS} from '../sim/market';
  */
 import {farmerBonus, townSaleBonus} from '../sim/policies';
 import {upgradeLock, type Standing, inMatch} from './buildLock';
+import {isAtWork, reachOf} from './reachView';
 
 export interface InputLine {
   /** A good, or 0 for "any food". */
@@ -249,16 +250,6 @@ export function hasCycle(b: BuildingSnap): boolean {
   );
 }
 
-/** Whether a shrine or temple is at work, as the sim judges it. */
-function isAtWork(b: BuildingSnap): boolean {
-  return (
-    b.state === BuildingState.built &&
-    !b.paused &&
-    b.staffed &&
-    buildingDef(b.type).speedAura > 0
-  );
-}
-
 /** What a shrine or temple nearby gives this building. */
 export function auraBonus(
   b: BuildingSnap,
@@ -266,7 +257,11 @@ export function auraBonus(
   economyPolicy: PolicyId | 0,
 ): AuraBonus {
   const sources: AuraSource[] = [];
-  for (const other of buildings) if (isAtWork(other)) sources.push(other);
+  for (const other of buildings) {
+    if (isAtWork(other) && buildingDef(other.type).speedAura > 0) {
+      sources.push(other);
+    }
+  }
   return auraOn(b, sources, economyPolicy);
 }
 
@@ -275,10 +270,7 @@ export function townBonus(
   b: BuildingSnap,
   buildings: Iterable<BuildingSnap>,
 ): number {
-  const atWork = [...buildings].filter(
-    other =>
-      other.state === BuildingState.built && !other.paused && other.staffed,
-  );
+  const atWork = [...buildings].filter(isAtWork);
   return townSaleBonus(b, atWork);
 }
 
@@ -287,7 +279,7 @@ export function townReach(
   b: BuildingSnap,
   buildings: Iterable<BuildingSnap>,
 ): number {
-  return reachOf(b, buildings, o => o.type === BuildingTypeId.market).length;
+  return ownInReach(b, buildings, o => o.type === BuildingTypeId.market).length;
 }
 
 /** What warrior-farmer garrisons would add to a crop planted here now. */
@@ -318,7 +310,7 @@ export interface ReachLine {
   done: number;
 }
 
-function reachOf(
+function ownInReach(
   b: BuildingSnap,
   buildings: Iterable<BuildingSnap>,
   concerns: (other: BuildingSnap) => boolean,
@@ -333,12 +325,13 @@ function reachOf(
   );
 }
 
-/** The workplaces a shrine or temple reaches. */
+/** How many workplaces a shrine or temple helps: those lit on the ground. */
 export function auraReach(
   b: BuildingSnap,
   buildings: Iterable<BuildingSnap>,
+  economyPolicy: PolicyId | 0,
 ): number {
-  return reachOf(b, buildings, hasCycle).length;
+  return reachOf(b, buildings, economyPolicy)?.helped.length ?? 0;
 }
 
 /** The paddies a scribe reaches, and how many it has surveyed. */
@@ -346,7 +339,7 @@ export function paddyReach(
   b: BuildingSnap,
   buildings: Iterable<BuildingSnap>,
 ): ReachLine {
-  const paddies = reachOf(
+  const paddies = ownInReach(
     b,
     buildings,
     other => other.type === BuildingTypeId.ricePaddy,
