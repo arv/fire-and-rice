@@ -98,6 +98,9 @@ export interface MissionDef {
    * upgrade one into another. Whatever stands at the start is among them,
    * and a later mission keeps all of an earlier one's. */
   allows: readonly BuildingTypeId[];
+  /** The mission teaches the two permanent policies: in any other, no seat
+   * may choose one. */
+  policies?: true;
   /** The player's seat only: the others open as in any match. */
   setup?: MissionSetup;
   /** Loads the authored map, as its own chunk. */
@@ -399,6 +402,7 @@ const ROAD: MissionDef = {
     {kind: PlayerKind.ai, difficulty: D.normal},
   ],
   allows: ROAD_ALLOWS,
+  policies: true,
   setup: {
     settlers: 30,
     stock: {
@@ -481,6 +485,13 @@ export function missionAllows(
   building: BuildingTypeId,
 ): boolean {
   return missionDef(missionId)?.allows.includes(building) ?? true;
+}
+
+/** Whether a seat may choose policies. A match that is no mission lets
+ * it. */
+export function missionAllowsPolicies(missionId: number): boolean {
+  const def = missionDef(missionId);
+  return !def || def.policies === true;
 }
 
 export function parseMissionId(raw: unknown): number | undefined {
