@@ -19,6 +19,7 @@ import {SEAT_COLOURS} from '../shared/seatColours.ts';
 import {NO_GOOD} from '../sim/defs/goods.ts';
 import {unitDef} from '../sim/defs/units.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
+import * as Job from '../sim/ids/professionIdEnum.ts';
 import type {
   EntityId,
   GoodId,
@@ -37,6 +38,7 @@ import {
   type ClipName,
 } from './boxPerson.ts';
 import {PITCH} from './camera.ts';
+import {fishingSpot, type FishingSpot} from './fishingSpot.ts';
 import {fogged, type Fog} from './fog.ts';
 import {box, merge, paint} from './geometry.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
@@ -69,6 +71,12 @@ const BAR_BACK = new THREE.Color(0x15110d);
 
 /** Tiles walked in one cycle of the walk. */
 const STRIDE = 0.75;
+/** Tiles a second a fisher steps from where the sim stopped it to the water's
+ * edge. While the sim walks it, what is left of that step is made up at this
+ * share of the walk's own pace, so that it does not lurch off, and still
+ * keeps up on a faster game. */
+const SHORE_PACE = 1.1;
+const SHORE_CATCH_UP = 0.4;
 /** Seconds a change of clip takes. */
 const FADE = 0.2;
 /** The most goods drawn on one back; a pack horse carries three. */
@@ -87,6 +95,9 @@ interface Motion {
   fade: number;
   row: number;
   seen: number;
+  /** How far from the sim's place a fisher is drawn, towards the water. */
+  offX: number;
+  offZ: number;
 }
 
 export interface DrawnUnit {
@@ -349,8 +360,46 @@ export class People {
       }
       if (owner !== this.#viewer && !this.#fog.canSee(x, z)) continue;
       // A jump is a unit that came out of a building, not a step.
-      const speed = Math.hypot(dx, dz) / (PUBLISH_INTERVAL_MS / 1000);
-      const moving = speed > 0.05 && speed < 20;
+      let speed = Math.hypot(dx, dz) / (PUBLISH_INTERVAL_MS / 1000);
+      let moving = speed > 0.05 && speed < 20;
+      const profession = latest.aux[row + professionAt]! as ProfessionId;
+      const look =
+        latest.aux[row + targetAt]! > 0
+          ? (latest.aux[row + facingAt]! / 256) * Math.PI * 2
+          : null;
+      // A fisher at work is walked on to the water's edge, and back.
+      let spot: FishingSpot | null = null;
+      if (profession === Job.fisher && !moving && action === UnitAction.work) {
+        spot = fishingSpot(this.#map, x, z, look ?? 0);
+      }
+      let m = this.#motion.get(id);
+      let offX = spot ? spot.x - x : 0;
+      let offZ = spot ? spot.y - z : 0;
+      // One first seen is where it belongs already. The dead fall where they
+      // were drawn.
+      if (m && action === UnitAction.dead) {
+        offX = m.offX;
+        offZ = m.offZ;
+      } else if (m) {
+        const gapX = offX - m.offX;
+        const gapZ = offZ - m.offZ;
+        const gap = Math.hypot(gapX, gapZ);
+        const most = (moving ? speed * SHORE_CATCH_UP : SHORE_PACE) * dt;
+        const share = gap > most ? most / gap : 1;
+        offX = m.offX + gapX * share;
+        offZ = m.offZ + gapZ * share;
+        const stepX = offX - m.offX;
+        const stepZ = offZ - m.offZ;
+        if (dt > 0 && (stepX !== 0 || stepZ !== 0)) {
+          // The way it is drawn going: the sim's walk and this step as one.
+          dx = (moving ? dx : 0) + (stepX / dt) * (PUBLISH_INTERVAL_MS / 1000);
+          dz = (moving ? dz : 0) + (stepZ / dt) * (PUBLISH_INTERVAL_MS / 1000);
+          speed = Math.hypot(dx, dz) / (PUBLISH_INTERVAL_MS / 1000);
+          moving = speed > 0.05 && speed < 20;
+        }
+      }
+      x += offX;
+      z += offZ;
       const def = unitDef(kind);
       const dead = action === UnitAction.dead;
       const good = latest.aux[row + goodAt]! as GoodId | typeof NO_GOOD;
@@ -363,7 +412,6 @@ export class People {
           ? 'work'
           : 'idle';
 
-      let m = this.#motion.get(id);
       if (!m) {
         // Out of step with the others from the start.
         m = {
@@ -374,11 +422,15 @@ export class People {
           fade: 0,
           row: 0,
           seen: 0,
+          offX,
+          offZ,
         };
         m.row = frameAt(this.#clips[wanted], m.phase);
         this.#motion.set(id, m);
       }
       m.seen = this.#tick;
+      m.offX = offX;
+      m.offZ = offZ;
       if (m.clip !== wanted) {
         m.fadeRow = m.row;
         m.fade = 1;
@@ -391,9 +443,7 @@ export class People {
 
       let aim: number | null = null;
       if (moving) aim = Math.atan2(dx, dz);
-      else if (latest.aux[row + targetAt]! > 0) {
-        aim = (latest.aux[row + facingAt]! / 256) * Math.PI * 2;
-      }
+      else aim = spot?.heading ?? look;
       if (aim !== null) {
         const off = Math.atan2(
           Math.sin(aim - m.heading),
@@ -428,7 +478,7 @@ export class People {
           {
             id,
             kind,
-            profession: latest.aux[row + professionAt]! as ProfessionId,
+            profession,
             tint: this.#tint(owner, true),
             x,
             floor,

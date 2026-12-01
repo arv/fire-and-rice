@@ -4,7 +4,10 @@
  * triangles a tile. Everything that stands on the ground, and picking, asks
  * here, so that they agree with what is on screen.
  */
-import type {MapView} from '../sim/map.ts';
+import {WATER_LEVEL, type MapView} from '../sim/map.ts';
+
+/** The height the sheet of water is drawn at. */
+export const WATER_SURFACE = WATER_LEVEL * 0.55;
 
 type HeightMap = Pick<MapView, 'size' | 'height'>;
 
