@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {PassThrough} from 'node:stream';
 import {afterAll, beforeAll, describe, expect, it, vi} from 'vitest';
-import {isLoopback, privateArtPlugins} from './privateArtPlugin.ts';
+import {artHome, isLoopback, privateArtPlugins} from './privateArtPlugin.ts';
 
 describe('isLoopback', () => {
   it('knows this machine’s own addresses', () => {
@@ -35,6 +35,7 @@ describe('the private art server', () => {
     writeFileSync(join(root, 'secret.json'), '{}');
     vi.stubEnv('SERF_ART_DIR', join(root, 'art'));
     for (const plugin of privateArtPlugins()) {
+      if (!plugin.configureServer) continue;
       const configure = plugin.configureServer as (server: unknown) => void;
       configure({
         middlewares: {
@@ -78,6 +79,35 @@ describe('the private art server', () => {
   });
 
   it('is only there while developing', () => {
-    expect(privateArtPlugins().map(p => p.apply)).toEqual(['serve', 'serve']);
+    const applies = privateArtPlugins().map(p => p.apply);
+    expect(applies).toEqual(['serve', 'serve', 'serve']);
+  });
+});
+
+describe('artHome', () => {
+  let temp = '';
+  beforeAll(() => {
+    temp = mkdtempSync(join(tmpdir(), 'art-home-'));
+    // A main checkout with the art, and a worktree of it without.
+    const gitDir = join(temp, 'main', '.git', 'worktrees', 'other');
+    mkdirSync(gitDir, {recursive: true});
+    mkdirSync(join(temp, 'main', 'synty'));
+    writeFileSync(join(gitDir, 'commondir'), '../..\n');
+    mkdirSync(join(temp, 'other'));
+    writeFileSync(join(temp, 'other', '.git'), `gitdir: ${gitDir}\n`);
+  });
+  afterAll(() => rmSync(temp, {recursive: true, force: true}));
+
+  it('is the checkout’s own folder', () => {
+    const main = join(temp, 'main');
+    expect(artHome(main)).toBe(join(main, 'synty'));
+  });
+
+  it('is the main checkout’s, from a worktree', () => {
+    expect(artHome(join(temp, 'other'))).toBe(join(temp, 'main', 'synty'));
+  });
+
+  it('is its own, with no art anywhere to point at', () => {
+    expect(artHome(temp)).toBe(join(temp, 'synty'));
   });
 });

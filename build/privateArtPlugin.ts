@@ -1,17 +1,26 @@
 /**
- * Serves the licensed Synty art, and the animals beside it, from a private
- * folder outside every git checkout: only from the dev server, and only to
+ * Serves the licensed Synty art, and the animals beside it, from `synty/` in
+ * the main checkout, which git ignores: only from the dev server, and only to
  * this machine. Nothing here is part of a build, and a build that has no art
  * draws the stand-in shapes (docs/rebuild/asset-licence.md).
  *
- * SERF_ART_DIR moves the art folder (default ~/Documents/serf-art/glb), and
- * SERF_ANIMALS_DIR the animals' (default
- * ~/Documents/serf-art/quaternius-animals-all).
+ * A git worktree has no ignored files, so it reads the main checkout's folder.
+ * SERF_ART_DIR moves the art folder (default synty/glb), and SERF_ANIMALS_DIR
+ * the animals' (default synty/animals).
  */
-import {createReadStream, realpathSync, statSync} from 'node:fs';
-import {homedir} from 'node:os';
-import {extname, join, resolve, sep} from 'node:path';
+import {
+  createReadStream,
+  existsSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+} from 'node:fs';
+import {dirname, extname, join, resolve, sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import type {Plugin} from 'vite';
+
+/** Vite's own list of files it never serves, which setting one replaces. */
+const VITE_DENY = ['.env', '.env.*', '*.{crt,pem}', '**/.git/**'];
 
 const TYPES: Record<string, string> = {
   '.glb': 'model/gltf-binary',
@@ -63,19 +72,47 @@ function privateFolder(mount: string, dir: string): Plugin {
   };
 }
 
+/** The `synty/` folder for the checkout at `root`: its own, or, from a git
+ * worktree without one, the main checkout's. */
+export function artHome(root: string): string {
+  const own = join(root, 'synty');
+  if (existsSync(own)) return own;
+  try {
+    // In a worktree `.git` is a file that names a folder in the main `.git`,
+    // and `commondir` in there leads back to the main `.git` itself.
+    const pointer = /^gitdir: (.+)$/m.exec(
+      readFileSync(join(root, '.git'), 'utf8'),
+    );
+    if (!pointer) return own;
+    const gitDir = resolve(root, pointer[1]!.trim());
+    const common = readFileSync(join(gitDir, 'commondir'), 'utf8').trim();
+    return join(dirname(resolve(gitDir, common)), 'synty');
+  } catch {
+    // `.git` is a folder, or there is none.
+    return own;
+  }
+}
+
 function folder(variable: string, fallback: string): string {
-  return resolve(
-    process.env[variable] ?? join(homedir(), 'Documents/serf-art', fallback),
-  );
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  return resolve(process.env[variable] ?? join(artHome(root), fallback));
+}
+
+/** The folder is inside the project, where Vite would serve its files by their
+ * paths to anyone who can reach the server. Only the routes below may. */
+function denyByPath(): Plugin {
+  return {
+    name: 'serf-private-art-deny',
+    apply: 'serve',
+    config: () => ({server: {fs: {deny: [...VITE_DENY, '**/synty/**']}}}),
+  };
 }
 
 /** The art under `/art/` and the animals under `/animals/`. */
 export function privateArtPlugins(): Plugin[] {
   return [
+    denyByPath(),
     privateFolder('/art', folder('SERF_ART_DIR', 'glb')),
-    privateFolder(
-      '/animals',
-      folder('SERF_ANIMALS_DIR', 'quaternius-animals-all'),
-    ),
+    privateFolder('/animals', folder('SERF_ANIMALS_DIR', 'animals')),
   ];
 }

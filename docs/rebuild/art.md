@@ -7,9 +7,11 @@ our own code and recipes: piece names and where to put them.
 
 ## Running it
 
-The art lives in a private folder outside every git checkout, by default
-`~/Documents/serf-art/glb` (a copy of the converted export, with
-`manifest.json` and `textures/`). `SERF_ART_DIR` points somewhere else.
+The art lives in `synty/` in the main checkout, which git ignores: never commit
+it. A git worktree reads the main checkout's. The default is `synty/glb` (a
+copy of the converted export, with `manifest.json` and `textures/`).
+`SERF_ART_DIR` points somewhere else. `git clean -x` would delete the folder;
+the converted export is also kept outside the repo.
 
 ```bash
 pnpm exec vite --config tools/art/vite.config.ts
@@ -239,7 +241,7 @@ obtained, so the licence rests on the page.
 Erik then sent all twelve of the pack's glTF models as a zip, "in case we want
 to use them as doodads or some other reason". Its horse is byte for byte the
 first one. They live with the private art, in
-`~/Documents/serf-art/quaternius-animals-all` (`SERF_ANIMALS_DIR` moves it),
+`synty/animals` (`SERF_ANIMALS_DIR` moves it),
 and the dev server serves them under `/animals/`. CC0 would allow committing
 them; we have not. Without them, the samurai and the town do not load.
 
