@@ -172,11 +172,8 @@ the playtest where each first matters.
    (30 + 10 for its fort). Soldiers count against the cap (decided
    2026-11-30, see above), so the reference economy needs a second fort or a
    higher cap: check at the playtest.
-4. **Prestige.** A rough estimate: three tea plantations from minute 35, every
-   cup spent on samurai, and three castles give about 650–900 by minute 75,
-   under the 1,000 needed. That also takes some 18 rank-4 samurai, eating 9
-   rice a minute. Matches are now 30 to 60 minutes, which puts it further out
-   of reach.
+4. **Prestige. Settled (Erik, 2026-12-01): the goal is 300**, not the hand-off's
+   1,000, which the winning task estimated out of reach in a 60-minute match.
 5. **Pacing.** The design aims for tier II at minute 12 to 18 and tier III at
    minute 30 to 40. Those were set for a 45 to 75 minute match and need
    rescaling for 30 to 60.
