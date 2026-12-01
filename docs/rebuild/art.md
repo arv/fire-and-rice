@@ -7,11 +7,10 @@ our own code and recipes: piece names and where to put them.
 
 ## Running it
 
-The art lives in `synty/` in the main checkout, which git ignores: never commit
-it. A git worktree reads the main checkout's. The default is `synty/glb` (a
-copy of the converted export, with `manifest.json` and `textures/`).
-`SERF_ART_DIR` points somewhere else. `git clean -x` would delete the folder;
-the converted export is also kept outside the repo.
+The art lives in `synty/`, committed (see the plan; not pushed). The default
+is `synty/glb` (a copy of the converted export, with `manifest.json` and
+`textures/`); `SERF_ART_DIR` points somewhere else. A worktree cut from a commit
+before the art reads the main checkout's copy.
 
 ```bash
 pnpm exec vite --config tools/art/vite.config.ts

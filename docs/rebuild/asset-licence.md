@@ -6,8 +6,12 @@ published terms by someone who is not a lawyer.
 ## Decision (Erik, 2026-11-30)
 
 We use the Synty assets on the web. Encryption may come later, if things allow.
-The verdicts below are unchanged: §4c's extraction rule is still unclear, and
-converted files still stay out of the public repo.
+The verdicts below are unchanged: §4c's extraction rule is still unclear.
+
+Later decision (Erik, 2026-12-01): the game's converted copy is committed in
+`synty/` for now ("It's okay for now. I'm not gonna release this anytime
+soon.", then "Commit it", after being told verdict 3). It has not been pushed;
+a push to the public repo would go against verdict 3.
 
 ## Verdicts
 

@@ -107,14 +107,12 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
 - Do not push, open pull requests or touch hosting without Erik's say-so.
 - All tuning numbers live in data under `src/sim/defs/`.
 - No colour emoji as icons: draw monochrome SVGs.
-- **Synty art is never committed.** No file from the pack, whether original,
-  converted, packed or derived from it (a conversion manifest included), in any
-  branch or its history: the repo is public. The copy the game reads sits in
-  the main checkout's `synty/`, which git ignores (2026-12-01, Erik: "move it
-  into the Git repo. It's okay for now. I'm not gonna release this anytime
-  soon."; whether that also means committing it has been asked). It moved
-  there from the Documents folder to stop macOS asking for access. The map
-  editor may place the models but never export them. See
+- **The game's art is committed** in `synty/` (`e25071b5`, 2026-12-01). Erik:
+  "move it into the Git repo. It's okay for now. I'm not gonna release this
+  anytime soon.", then, told the repo is public and the licence notes say no,
+  "Commit it". **Do not push it** without asking Erik again: a push puts it in
+  the public repo's history for good. The FBX and Unreal sources stay out. The
+  map editor may place the models but never export them. See
   [asset-licence.md](asset-licence.md).
 - Erik chose to let AI sessions view the art (2026-11-30). The choice he was
   offered asked him to turn off training on his chats first; that has not been
