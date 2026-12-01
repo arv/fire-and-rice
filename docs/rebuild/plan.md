@@ -367,7 +367,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Fertilising and stone walls do nothing (Erik: "Build both in a new session") | Merged. Stone walls cover the player's soldiers within 10 tiles, not only the garrison. Folded steel waits on Erik's choice |
 | Each mission offers only its own buildings (Erik: "disable the buildings that are not part of the campaign") | Merged; Erik approved the lists. Missions 1 to 4 have no policies; mission 5's briefing explains both |
 | The fisher stands too far from the water (Erik) | Merged. Turning the fishery and its jetty waits until the game is fun |
-| The game drops to 10 fps (Erik) | Culling is not the cause; the graphics chip is. Erik chose simpler shadow edges and no edge smoothing on a dense screen; being checked |
+| The game drops to 10 fps (Erik) | Merged. Culling was not the cause; the graphics chip is. Simpler shadow edges, no edge smoothing on a dense screen, cut-outs only where art has holes; half-built buildings draw both sides without dark filler blocks. Not tested in Dia |
 | Folded steel does nothing | Merged: bought once, shared by every swordsmith; new samurai start at rank 1 |
 
 ### Wave 5 (started 2026-12-01)
@@ -376,8 +376,9 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 |---|---|
 | Sound | Merged: all generated in code; nobody has listened yet. Muskets fired from inside buildings are silent |
 | Worker and soldier animations | Merged; judged from still frames only |
-| Goods | Done on `arv/sengoku-goods-art-ceb4ea`, not merged. Erik: decorative stock on buildings "should all go"; being removed |
-| Landscape | Running |
+| Goods | Merged: every good has its own life-size model; boats show their cargo. Erik first asked for the look-alike decorations to go, then chose to keep them after seeing both |
+| Landscape | Running; redoing chimney smoke after the old game's puffs (Erik: "looked pretty bad") |
+| Rougher paths (Erik: "too wide and too clean") | Running |
 
 ### Later
 
