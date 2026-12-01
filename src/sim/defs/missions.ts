@@ -94,6 +94,13 @@ export interface MissionDef {
   players: {kind: Kind; difficulty?: DifficultyId}[];
   /** Prestige cannot win the match (WorldConfig.conquestOnly). */
   conquestOnly?: boolean;
+  /** The buildings the mission is about: no seat may place another, nor
+   * upgrade one into another. Whatever stands at the start is among them,
+   * and a later mission keeps all of an earlier one's. */
+  allows: readonly BuildingTypeId[];
+  /** The mission teaches the two permanent policies: in any other, no seat
+   * may choose one. */
+  policies?: true;
   /** The player's seat only: the others open as in any match. */
   setup?: MissionSetup;
   /** Loads the authored map, as its own chunk. */
@@ -110,6 +117,49 @@ async function mapOf(module: MapModule): Promise<MapFile> {
   return (await module).default;
 }
 
+/* What each mission lets a seat build: the one before it, and what it
+ * teaches. */
+const VALLEY_ALLOWS: readonly BuildingTypeId[] = [
+  B.woodcutter,
+  B.charcoalKiln,
+  B.quarry,
+];
+const LEAN_ALLOWS: readonly BuildingTypeId[] = [
+  ...VALLEY_ALLOWS,
+  B.ricePaddy,
+  B.fishery,
+  B.watchtower,
+  B.fort,
+  // What the fort's tier II offers a town short of rice.
+  B.granary,
+];
+const IRON_ALLOWS: readonly BuildingTypeId[] = [
+  ...LEAN_ALLOWS,
+  B.forester,
+  B.ironSandPit,
+  B.tatara,
+  B.smithy,
+];
+/** It teaches fighting, with what the player has already learnt to build. */
+const HARVEST_ALLOWS: readonly BuildingTypeId[] = IRON_ALLOWS;
+/** The last mission has the whole game. */
+const ROAD_ALLOWS: readonly BuildingTypeId[] = [
+  ...HARVEST_ALLOWS,
+  B.market,
+  B.shrine,
+  B.sakeBrewery,
+  B.stable,
+  B.scribeHouse,
+  B.temple,
+  B.castle,
+  B.swordsmith,
+  B.powderMill,
+  B.harbour,
+  B.teaPlantation,
+  B.teaHouse,
+  B.castleTown,
+];
+
 const VALLEY: MissionDef = {
   key: 'valley',
   name: 'The Mountain Valley',
@@ -119,6 +169,7 @@ const VALLEY: MissionDef = {
     'Nothing here makes itself. Your carriers walk every log and stone from where it is made to where it is wanted, and what nobody has fetched waits at the door where you can see it. Build the town’s first chain: trees into logs, logs into charcoal.',
   seed: 1,
   players: [{kind: PlayerKind.human}],
+  allows: VALLEY_ALLOWS,
   loadMap: () => mapOf(import('./maps/valley.ts')),
   objectives: [
     {
@@ -155,6 +206,7 @@ const LEAN: MissionDef = {
     'A year has four seasons of four minutes. Paddies are planted in spring and reaped all at once in autumn, and every new settler eats a rice. Plant before spring ends, bring the harvest in, and still have rice when the next spring comes. Then raise a fort: it makes room for more people and opens the second tier.',
   seed: 2,
   players: [{kind: PlayerKind.human}],
+  allows: LEAN_ALLOWS,
   loadMap: () => mapOf(import('./maps/lean.ts')),
   objectives: [
     {
@@ -205,6 +257,7 @@ const IRON: MissionDef = {
     'Your village and its fort already stand. West of it is an outcrop streaked with iron sand. A pit digs the sand, kilns burn the charcoal, the furnace gives pig iron and steel, and a smithy forges the pig iron into tools and spears. Heavy workers eat as they work.',
   seed: 3,
   players: [{kind: PlayerKind.human}],
+  allows: IRON_ALLOWS,
   setup: {
     settlers: 25,
     stock: {
@@ -278,6 +331,7 @@ const HARVEST: MissionDef = {
     {kind: PlayerKind.ai, difficulty: D.easy},
   ],
   conquestOnly: true,
+  allows: HARVEST_ALLOWS,
   setup: {
     settlers: 28,
     stock: {
@@ -341,12 +395,17 @@ const ROAD: MissionDef = {
   tagline: 'Build a castle and a name worth hearing in the capital.',
   briefing:
     'The shogun commands nothing beyond his own gates. Whoever speaks for the realm next will be heard for the strength of a castle and the polish of a tea room, as much as for the number of spears.\n' +
+    'Your fort lets you settle two policies, one for trade and one for the army, from the Policies button on the top bar. Each is chosen once and never undone, so there is no need to hurry.\n' +
+    'For trade, guilds stop your sales from lowering prices and pay more for sake, swords and tea. Free markets pay more for everything, but each sale still lowers the price, and shrines and temples help you less.\n' +
+    'For the army, warrior-farmers take no rice for ashigaru and musketeers, and garrisons raise the crops nearby, but half of each building’s ashigaru go home for the harvest and samurai are few. A warrior class costs rice, stays all year, may raise any number of samurai and can build castle towns.\n' +
     'Your domain stands and your rival’s is still to be built. Raise a castle to open the third tier, settle how your province is to be run, and earn prestige: a castle earns it by the minute, a tea ceremony all at once. Your rival will not be idle.',
   seed: 5,
   players: [
     {kind: PlayerKind.human},
     {kind: PlayerKind.ai, difficulty: D.normal},
   ],
+  allows: ROAD_ALLOWS,
+  policies: true,
   setup: {
     settlers: 30,
     stock: {
@@ -392,7 +451,7 @@ const ROAD: MissionDef = {
     {
       label: 'Choose both policies',
       advice:
-        'The Policies button on the top bar. Neither choice can be undone.',
+        'The Policies button on the top bar shows what each choice does. Neither can be undone.',
       goal: {kind: 'policies'},
     },
     {
@@ -420,6 +479,22 @@ export const MISSION_DEFS: readonly MissionDef[] = [
 
 export function missionDef(id: number): MissionDef | undefined {
   return MISSION_DEFS[id];
+}
+
+/** Whether the mission lets a seat have a building of this type built. A
+ * match that is no mission allows every one. */
+export function missionAllows(
+  missionId: number,
+  building: BuildingTypeId,
+): boolean {
+  return missionDef(missionId)?.allows.includes(building) ?? true;
+}
+
+/** Whether a seat may choose policies. A match that is no mission lets
+ * it. */
+export function missionAllowsPolicies(missionId: number): boolean {
+  const def = missionDef(missionId);
+  return !def || def.policies === true;
 }
 
 export function parseMissionId(raw: unknown): number | undefined {

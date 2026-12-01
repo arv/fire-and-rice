@@ -29,6 +29,7 @@ import {
   FLATTEN_TICKS_PER_TILE,
   LEVEL_WITHIN,
 } from '../defs/logistics.ts';
+import {missionAllows} from '../defs/missions.ts';
 import {worksThisTick} from '../defs/seasons.ts';
 import {upgradeDef} from '../defs/upgrades.ts';
 import {
@@ -133,7 +134,7 @@ function applyBuild(
 ): void {
   if (!BUILDING_TYPE_IDS.includes(cmd.building)) return;
   const def = buildingDef(cmd.building);
-  if (!def.buildable) return;
+  if (!def.buildable || !missionAllows(world.missionId, def.id)) return;
   const standing = standingBuildings(world);
   const held = tierHeld(standing, playerId);
   const player = world.players[playerId]!;
@@ -224,6 +225,7 @@ function applyUpgrade(
   if (def.on !== b.type || b.upgrades.includes(def.id)) return;
   if (def.oncePerPlayer && hasAnywhere(world, playerId, def.id)) return;
   if (def.tier > tierHeld(standingBuildings(world), playerId)) return;
+  if (def.becomes && !missionAllows(world.missionId, def.becomes)) return;
   b.upgrade = def.id;
   b.needs = {...def.cost};
   b.buildTicks = 0;

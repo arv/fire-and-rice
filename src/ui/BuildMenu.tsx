@@ -1,7 +1,10 @@
 /**
  * The build menu: the design board's five columns as tabs. A building that
- * is not open yet is greyed and says what would open it. The letter marked in
- * a tab or a building is its key in the build chord (input/buildKeys.ts).
+ * is not open yet is greyed and says what would open it. A campaign mission
+ * shows only its own buildings, and no tab that would be empty; what it
+ * leaves out keeps its place unseen, so that the menu is laid out the same
+ * in every match. The letter marked in a tab or a building is its key in the
+ * build chord (input/buildKeys.ts).
  */
 import {For, Show, createMemo, type JSX} from 'solid-js';
 import {
@@ -12,7 +15,13 @@ import {
   buildTab,
 } from '../input/buildKeys';
 import {BUILDING_DEFS, type BuildingDef} from '../sim/defs/buildings';
-import {buildingLock, footprintWords, siteWords} from './buildLock';
+import {
+  buildingLock,
+  footprintWords,
+  inMatch,
+  menuBuildings,
+  siteWords,
+} from './buildLock';
 import {Goods} from './Cost';
 import {Glyph} from './icons';
 import {Hotkey} from './shortcut';
@@ -20,13 +29,14 @@ import {useStanding} from './standing';
 import {
   buildChord,
   menuTab,
+  mission,
   placing,
   setBuildChord,
   setMenuTab,
   setPlacing,
 } from './store';
 import {TipButton} from './Tooltip';
-import {buildingTip, tabWords} from './tooltipText';
+import {buildingTip, tabTip} from './tooltipText';
 
 /** What the chord is waiting for, or how to start one. */
 function ChordHint(): JSX.Element {
@@ -66,7 +76,9 @@ function ChordHint(): JSX.Element {
 
 export function BuildMenu(): JSX.Element {
   const standing = useStanding();
-  const offered = createMemo(() =>
+  // Apart, so that the objectives' progress does not redo the lists.
+  const missionId = createMemo(() => mission()?.id);
+  const cards = createMemo(() =>
     BUILDING_DEFS.filter(d => d.buildable && d.tab === menuTab()),
   );
   /** Which letters the chord wants next, for the style to light up. */
@@ -80,7 +92,10 @@ export function BuildMenu(): JSX.Element {
     return (
       <TipButton
         class="building-card"
-        classList={{locked: lock() !== null}}
+        classList={{
+          locked: lock() !== null,
+          absent: !inMatch(def.id, missionId()),
+        }}
         // Not `disabled`: a locked card still has to explain itself on
         // hover and to a screen reader.
         inactive={lock() !== null}
@@ -113,9 +128,12 @@ export function BuildMenu(): JSX.Element {
           {({tab, name, key}) => (
             <TipButton
               role="tab"
+              classList={{
+                absent: menuBuildings(tab, missionId()).length === 0,
+              }}
               aria-selected={menuTab() === tab}
               tip={{
-                text: tabWords(tab),
+                ...tabTip(tab, missionId()),
                 shortcut: `${BUILD_CHORD_KEY} ${key}`,
               }}
               onClick={() => {
@@ -130,7 +148,7 @@ export function BuildMenu(): JSX.Element {
       </div>
       {/* A click on any card, a locked one too, ends a half-typed chord. */}
       <div class="cards" role="tabpanel" onClick={() => setBuildChord(null)}>
-        <For each={offered()}>{card}</For>
+        <For each={cards()}>{card}</For>
       </div>
     </nav>
   );

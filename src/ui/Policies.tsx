@@ -6,6 +6,7 @@
  */
 import {For, Index, Show, createMemo, createSignal, type JSX} from 'solid-js';
 import {SEAT_COLOURS} from '../shared/seatColours';
+import {missionAllowsPolicies} from '../sim/defs/missions';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {PolicyId} from '../sim/ids/types';
 import {POLICY_NAMES} from './buildLock';
@@ -20,7 +21,7 @@ import {
   type PolicyChoice,
 } from './policyView';
 import {useMe} from './standing';
-import {myPlayerId, players, speed} from './store';
+import {mission, myPlayerId, players, speed} from './store';
 import {TipButton} from './Tooltip';
 import {
   CHOOSE_POLICY_WORDS,
@@ -39,7 +40,13 @@ export const POLICY_SHEET_ID = 'policy-sheet';
 
 export function PolicyButton(): JSX.Element {
   const me = useMe();
-  const waiting = createMemo(() => choicesWaiting(me()));
+  /** A mission without policies keeps the button's place, unseen. */
+  const absent = (): boolean => {
+    const id = mission()?.id;
+    return id !== undefined && !missionAllowsPolicies(id);
+  };
+  // Its words stay as they are then, and so does the room it takes.
+  const waiting = createMemo(() => (absent() ? 0 : choicesWaiting(me())));
   const chosen = createMemo(() => chosenPolicies(me()));
   const words = (): string => {
     const names = chosen().map(p => POLICY_NAMES[p]);
@@ -54,7 +61,7 @@ export function PolicyButton(): JSX.Element {
   return (
     <TipButton
       class="policy"
-      classList={{waiting: waiting() > 0}}
+      classList={{waiting: waiting() > 0, absent: absent()}}
       popovertarget={POLICY_SHEET_ID}
       tip={POLICIES_WORDS}
     >

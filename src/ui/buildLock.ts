@@ -1,8 +1,11 @@
 /**
  * Whether a building or an upgrade is open to a seat, and if not, the words
- * that say what would open it (hand-off sections 5, 6 and 8).
+ * that say what would open it (hand-off sections 5, 6 and 8). A mission's
+ * own list is apart: nothing in the match opens what it leaves out, so the
+ * menu does not show it at all.
  */
-import type {BuildingDef} from '../sim/defs/buildings';
+import {BUILDING_DEFS, type BuildingDef} from '../sim/defs/buildings';
+import {missionAllows} from '../sim/defs/missions';
 import type {UpgradeDef} from '../sim/defs/upgrades';
 import type {PlacementProblem} from '../sim/footprint';
 import * as Policy from '../sim/ids/policyIdEnum.ts';
@@ -10,6 +13,7 @@ import * as Site from '../sim/ids/siteRuleEnum.ts';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
 import type {
   BuildingTypeId as BuildingType,
+  BuildMenuTab,
   PolicyId,
   SiteRule,
   TierId,
@@ -23,6 +27,25 @@ export interface Standing {
   /** Types of the seat's finished buildings. */
   owned: ReadonlySet<BuildingType>;
   warriorPolicy: PolicyId | 0;
+  /** The campaign mission being played; absent in any other match. */
+  mission?: number;
+}
+
+export const NOT_IN_MISSION = 'Not in this mission';
+
+/** Whether the match has this building at all. */
+export function inMatch(type: BuildingType, mission?: number): boolean {
+  return mission === undefined || missionAllows(mission, type);
+}
+
+/** What a tab of the build menu shows. */
+export function menuBuildings(
+  tab: BuildMenuTab,
+  mission?: number,
+): BuildingDef[] {
+  return BUILDING_DEFS.filter(
+    d => d.buildable && d.tab === tab && inMatch(d.id, mission),
+  );
 }
 
 export const TIER_NAMES: Readonly<Record<TierId, string>> = {
@@ -57,6 +80,8 @@ export function buildingLock(
   def: BuildingDef,
   standing: Standing,
 ): string | null {
+  // The keys can still ask for a building the menu leaves out.
+  if (!inMatch(def.id, standing.mission)) return NOT_IN_MISSION;
   const reasons = [
     tierLock(def.tier, standing),
     def.requiresPolicy ? policyLock(def.requiresPolicy, standing) : null,

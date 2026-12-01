@@ -1,5 +1,6 @@
 /** Raises a seat's tier when it first finishes a building that opens one
  * (sim/tiers.ts has the rules), and tells it. */
+import {missionAllowsPolicies} from '../defs/missions.ts';
 import * as Event from '../ids/eventKindEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
 import type {TierId} from '../ids/types.ts';
@@ -16,7 +17,10 @@ function tickTiers(world: World): void {
       const playerId = player.id;
       emit(world, {kind: Event.tierUnlocked, playerId, tier: player.tier});
       // Both permanent choices open at tier II (section 8).
-      if (player.tier === Tier.domain) {
+      if (
+        player.tier === Tier.domain &&
+        missionAllowsPolicies(world.missionId)
+      ) {
         emit(world, {kind: Event.policyAvailable, playerId});
       }
     }
