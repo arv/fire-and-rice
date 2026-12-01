@@ -12,19 +12,37 @@ import * as THREE from 'three';
 export type Axis = 'x' | 'y' | 'z';
 
 export interface Rig {
+  /** Holds the posed character. */
+  readonly root: THREE.Object3D;
   /** Back to the design's pose. */
   reset(): void;
   /** Turn a joint, and all below it, about an axis through it. */
   turn(joint: string, axis: Axis, degrees: number): void;
+  /** Put a joint exactly here, whatever it hangs from is doing. */
+  place(joint: string, matrix: THREE.Matrix4): void;
   /** Move the hips, and so the whole body, in metres. */
   shift(x: number, y: number, z: number): void;
-  /** Where a joint is now. */
+  /** Where a joint is now, which way it is turned, and both as a matrix. */
   where(joint: string): THREE.Vector3;
+  quaternion(joint: string): THREE.Quaternion;
+  matrix(joint: string): THREE.Matrix4;
+  /**
+   * Turn a hand to face a given way, whatever its arm does. The forearm
+   * takes half of the roll, so that the wrist is not wrung.
+   */
+  orient(hand: 'hand_l' | 'hand_r', facing: THREE.Quaternion): void;
   /**
    * Bend and aim a limb of two bones so that `end` comes to `target`, or as
-   * near as it can reach. The middle joint keeps to the side it is bent to.
+   * near as it can reach. The middle joint keeps to the side it is bent to,
+   * or is swung round towards `pole` if that is given.
    */
-  reach(root: string, middle: string, end: string, target: THREE.Vector3): void;
+  reach(
+    root: string,
+    middle: string,
+    end: string,
+    target: THREE.Vector3,
+    pole?: THREE.Vector3,
+  ): void;
 }
 
 const AXES = {
@@ -49,6 +67,7 @@ export function rigOf(root: THREE.Object3D): Rig {
     bone: b,
     quaternion: b.quaternion.clone(),
     position: b.position.clone(),
+    scale: b.scale.clone(),
   }));
   const swing = new THREE.Quaternion();
   const world = new THREE.Quaternion();
@@ -63,11 +82,21 @@ export function rigOf(root: THREE.Object3D): Rig {
   };
   const where = (name: string): THREE.Vector3 =>
     bone(name).getWorldPosition(new THREE.Vector3());
+  const quaternionOf = (name: string): THREE.Quaternion =>
+    bone(name).getWorldQuaternion(new THREE.Quaternion());
+  /** Turn a joint to face a given way in the world. */
+  const face = (joint: THREE.Object3D, facing: THREE.Quaternion): void => {
+    joint.parent!.getWorldQuaternion(parent);
+    joint.quaternion.copy(parent.invert().multiply(facing));
+    joint.updateWorldMatrix(false, true);
+  };
   return {
+    root,
     reset() {
       for (const was of base) {
         was.bone.quaternion.copy(was.quaternion);
         was.bone.position.copy(was.position);
+        was.bone.scale.copy(was.scale);
       }
       root.updateMatrixWorld(true);
     },
@@ -77,7 +106,38 @@ export function rigOf(root: THREE.Object3D): Rig {
       apply(bone(name), swing);
     },
     where,
-    reach(rootName, middleName, endName, target) {
+    place(name, matrix) {
+      const joint = bone(name);
+      new THREE.Matrix4()
+        .copy(joint.parent!.matrixWorld)
+        .invert()
+        .multiply(matrix)
+        .decompose(joint.position, joint.quaternion, joint.scale);
+      joint.updateWorldMatrix(false, true);
+    },
+    quaternion: quaternionOf,
+    matrix(name) {
+      return bone(name).matrixWorld.clone();
+    },
+    orient(name, facing) {
+      const hand = bone(name);
+      const fore = hand.parent!;
+      const before = base.find(was => was.bone === hand)!.quaternion;
+      face(hand, facing);
+      // How far the wrist has rolled about the forearm since the design.
+      const axis = hand.position.clone().normalize();
+      const rolled = hand.quaternion.clone().multiply(before.clone().invert());
+      const along = axis.dot(new THREE.Vector3(rolled.x, rolled.y, rolled.z));
+      let angle = 2 * Math.atan2(along, rolled.w);
+      if (angle > Math.PI) angle -= 2 * Math.PI;
+      if (angle < -Math.PI) angle += 2 * Math.PI;
+      fore.quaternion.multiply(
+        new THREE.Quaternion().setFromAxisAngle(axis, angle / 2),
+      );
+      fore.updateWorldMatrix(false, true);
+      face(hand, facing);
+    },
+    reach(rootName, middleName, endName, target, pole) {
       let a = where(rootName);
       let b = where(middleName);
       let c = where(endName);
@@ -114,6 +174,23 @@ export function rigOf(root: THREE.Object3D): Rig {
       swing.setFromUnitVectors(
         c.sub(a).normalize(),
         target.clone().sub(a).normalize(),
+      );
+      apply(bone(rootName), swing);
+      if (!pole) return;
+      // Round the line from the shoulder to the hand, which leaves both ends
+      // where they are, until the elbow is on the side asked for.
+      a = where(rootName);
+      const line = where(endName).sub(a).normalize();
+      const flat = (v: THREE.Vector3): THREE.Vector3 =>
+        v.addScaledVector(line, -v.dot(line)).normalize();
+      const from = flat(where(middleName).sub(a));
+      const to = flat(pole.clone());
+      swing.setFromAxisAngle(
+        line,
+        Math.atan2(
+          line.dot(new THREE.Vector3().crossVectors(from, to)),
+          from.dot(to),
+        ),
       );
       apply(bone(rootName), swing);
     },

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type {PosedClip} from '../walker/bakeBones.ts';
 import type {Rig} from './rig.ts';
+import {STROKES, swingTool, type HeldTool} from './toolSwing.ts';
 
 export type ClipName =
   | 'walk'
@@ -20,6 +21,7 @@ export type ClipName =
 export type WorkStyle =
   | 'chop'
   | 'pick'
+  | 'dig'
   | 'hammer'
   | 'reap'
   | 'pound'
@@ -36,6 +38,8 @@ export interface Mover {
   /** How far each arm swings as it walks, 0..1: none for an arm that holds
    * something steady. */
   swing: {l: number; r: number};
+  /** A long tool in the right hand, which both hands work with. */
+  tool?: HeldTool | undefined;
 }
 
 /** The trade's way of working, by the design's key. */
@@ -44,8 +48,9 @@ export function workStyle(key: string): WorkStyle {
     case 'woodcutter':
       return 'chop';
     case 'quarryWorker':
-    case 'digger':
       return 'pick';
+    case 'digger':
+      return 'dig';
     case 'builder':
     case 'smith':
     case 'swordsmith':
@@ -152,6 +157,8 @@ function workSeconds(style: WorkStyle): number {
     case 'chop':
     case 'pick':
       return 1.4;
+    case 'dig':
+      return 1.8;
     case 'pound':
       return 1.2;
     case 'reap':
@@ -163,7 +170,7 @@ function workSeconds(style: WorkStyle): number {
   }
 }
 
-function working(rig: Rig, t: number, style: WorkStyle): void {
+function working(rig: Rig, t: number, {work: style, tool}: Mover): void {
   const wave = Math.sin(t * TAU);
   switch (style) {
     case 'chop':
@@ -173,11 +180,17 @@ function working(rig: Rig, t: number, style: WorkStyle): void {
       stride(rig);
       rig.turn('spine_01', 'x', (style === 'pick' ? 34 : 18) * (1 - up) - 6);
       rig.turn('spine_02', 'y', -18 * up + 8);
-      rig.turn('upperarm_r', 'x', -105 * up + 12);
-      rig.turn('lowerarm_r', 'x', -34 * up);
-      rig.turn('upperarm_l', 'x', -72 * up - 18);
-      rig.turn('upperarm_l', 'y', -26 * up - 8);
-      rig.turn('lowerarm_l', 'x', -26);
+      if (tool) swingTool(rig, tool, STROKES[style], up);
+      return;
+    }
+    case 'dig': {
+      const up = strike(t, 0.68);
+      stride(rig);
+      crouch(rig, 0.08, 16);
+      rig.turn('spine_01', 'x', 34 - 14 * up);
+      rig.turn('spine_02', 'y', 14 * up - 6);
+      rig.turn('neck_01', 'x', -12);
+      if (tool) swingTool(rig, tool, STROKES.dig, up);
       return;
     }
     case 'hammer': {
@@ -314,7 +327,7 @@ function fighting(rig: Rig, t: number, mover: Mover): void {
       return;
     }
     case 'civilian':
-      working(rig, t, mover.work);
+      working(rig, t, mover);
   }
 }
 
@@ -393,7 +406,7 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
   if (role === 'civilian') {
     clips.push(
       clip('haul', 1, t => walking(rig, t, mover, 28, 11)),
-      clip('work', workSeconds(mover.work), t => working(rig, t, mover.work)),
+      clip('work', workSeconds(mover.work), t => working(rig, t, mover)),
     );
   } else {
     clips.push(
