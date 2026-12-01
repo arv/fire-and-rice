@@ -17,7 +17,7 @@ import {unitDef} from '../sim/defs/units';
 import type {UnitTypeId as UnitType} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {BuildingPanel} from './BuildingPanel';
-import {PLACEMENT_WORDS, sizeLetter, siteWords} from './buildLock';
+import {PLACEMENT_WORDS, footprintWords, siteWords} from './buildLock';
 import {BuildMenu} from './BuildMenu';
 import type {HudHooks} from './hooks';
 import {Glyph, type GlyphName} from './icons';
@@ -317,7 +317,7 @@ function PlacingHint(): JSX.Element {
         return (
           <div class="placing panel" role="status">
             <strong>{def().name}</strong>
-            <span class="size">{sizeLetter(def())}</span>
+            <span class="footprint faint">{footprintWords(def())}</span>
             <span>{siteWords(def())}</span>
             <Show when={placingProblem()}>
               {why => (

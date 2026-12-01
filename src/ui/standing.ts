@@ -11,9 +11,18 @@ export function useMe(): () => PlayerSnap | undefined {
 
 export function useStanding(): () => Standing {
   const me = useMe();
-  return createMemo(() => ({
-    tier: me()?.tier ?? Tier.village,
-    warriorPolicy: me()?.warriorPolicy ?? 0,
+  return createMemo(() => standingOf(me()));
+}
+
+/** The same, read once: for a key press, which is outside any component. */
+export function standingNow(): Standing {
+  return standingOf(players().find(p => p.id === myPlayerId()));
+}
+
+function standingOf(me: PlayerSnap | undefined): Standing {
+  return {
+    tier: me?.tier ?? Tier.village,
+    warriorPolicy: me?.warriorPolicy ?? 0,
     owned: ownedTypes(),
-  }));
+  };
 }

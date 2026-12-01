@@ -12,13 +12,25 @@ import type {SimCommand} from '../sim/commands';
 import {buildingDef} from '../sim/defs/buildings';
 import * as Ability from '../sim/ids/abilityIdEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
+import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
 import * as K from '../sim/ids/commandKindEnum.ts';
+import * as Tier from '../sim/ids/tierIdEnum.ts';
 import type {EntityId, UnitTypeId as Kind} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {blankMap, playMin} from '../sim/map';
 import {bareWorld} from '../sim/testUtils';
 import {spawnUnit} from '../sim/world';
-import {orderMode, resetMatchState, selectedUnits} from '../ui/store';
+import {
+  buildChord,
+  menuTab,
+  notice,
+  orderMode,
+  placing,
+  resetMatchState,
+  selectedUnits,
+  setNotice,
+  setOwnedTypes,
+} from '../ui/store';
 import {Controls} from './controls';
 import {keyLetter} from './orders';
 
@@ -98,13 +110,14 @@ function harness(canOrder = true) {
   let fog: ReturnType<MatchView['fog']> = null;
 
   const sent: SimCommand[] = [];
+  let paused = 0;
   const controls = new Controls({
     canvas: canvas as unknown as HTMLCanvasElement,
     view: view as MatchView,
     mirror: {map, buildings} as unknown as WorldMirror,
     units: reader,
     send: commands => sent.push(...commands),
-    togglePause: () => {},
+    togglePause: () => void paused++,
     canOrder,
   });
 
@@ -119,24 +132,32 @@ function harness(canOrder = true) {
     });
     canvas.dispatchEvent(event);
   };
-  const key = (letter: string, props: object = {}): void => {
-    page.dispatchEvent(
-      Object.assign(new Event('keydown'), {
-        key: letter,
-        code: letter.length === 1 ? `Key${letter.toUpperCase()}` : letter,
-        ctrlKey: false,
-        metaKey: false,
-        altKey: false,
-        shiftKey: false,
-        repeat: false,
-        ...props,
-      }),
-    );
+  /** Press a key; `from` is the element it is pressed in. True if the game
+   * kept it from the browser. */
+  const key = (letter: string, props: object = {}, from?: object): boolean => {
+    const event = Object.assign(new Event('keydown', {cancelable: true}), {
+      key: letter,
+      code: letter.length === 1 ? `Key${letter.toUpperCase()}` : letter,
+      ctrlKey: false,
+      metaKey: false,
+      altKey: false,
+      shiftKey: false,
+      repeat: false,
+      ...props,
+    });
+    if (from) Object.defineProperty(event, 'target', {value: from});
+    page.dispatchEvent(event);
+    return event.defaultPrevented;
   };
   return {
     controls,
     sent,
     key,
+    /** Press each letter in turn. */
+    type(letters: string): void {
+      for (const letter of letters) key(letter);
+    },
+    paused: () => paused,
     fire,
     man(x: number, y: number, kind: Kind = ashigaru, owner = ME): EntityId {
       const u = spawnUnit(world, kind, owner, O + x + 0.5, O + y + 0.5);
@@ -610,5 +631,235 @@ describe('playback', () => {
     h.right(30, 40);
     expect(orderMode()).toBeNull();
     expect(h.sent).toEqual([]);
+  });
+});
+
+describe('build keys', () => {
+  const {woodcutter, fishery, smithy, castleTown, watchtower} = BuildingTypeId;
+
+  it('B, a category and a building picks it up, and turns the menu', () => {
+    const h = setup();
+    h.type('bfr');
+    expect(placing()).toBe(BuildingTypeId.ricePaddy);
+    expect(menuTab()).toBe(Tab.food);
+    expect(buildChord()).toBeNull();
+  });
+
+  it('shows how far the chord has got', () => {
+    const h = setup();
+    h.key('b');
+    expect(buildChord()).toEqual({tab: null});
+    h.key('a');
+    expect(buildChord()).toEqual({tab: Tab.military});
+    expect(menuTab()).toBe(Tab.military);
+    h.key('w');
+    expect(placing()).toBe(watchtower);
+  });
+
+  it('puts the building down with the next click', () => {
+    const h = setup();
+    h.type('bmw');
+    h.click(30, 40);
+    expect(h.sent).toMatchObject([{kind: K.build, building: woodcutter}]);
+    expect(placing()).toBeNull();
+  });
+
+  it('takes its letters from the unit orders while it lasts', () => {
+    const h = mixed();
+    // A castle opens every tier.
+    setOwnedTypes(new Set([BuildingTypeId.castle]));
+    // A, M, C, P, S, H, V and W would all be orders to this selection.
+    for (const [chord, building] of [
+      ['baw', watchtower],
+      ['bap', BuildingTypeId.powderMill],
+      ['bac', BuildingTypeId.castle],
+      ['bms', smithy],
+      ['bch', BuildingTypeId.teaHouse],
+      ['btm', BuildingTypeId.market],
+    ] as const) {
+      h.type(chord);
+      expect(placing(), chord).toBe(building);
+    }
+    expect(h.sent).toEqual([]);
+    expect(orderMode()).toBeNull();
+    expect(selectedUnits()).toEqual(h.both);
+    // And gives them back.
+    h.key('s');
+    expect(h.sent).toMatchObject([{kind: K.stopUnits}]);
+  });
+
+  it('takes an armed order back only once a building is picked', () => {
+    const h = mixed();
+    h.type('abf');
+    expect(orderMode()).toBe('attack');
+    h.key('r');
+    expect(orderMode()).toBeNull();
+    expect(placing()).toBe(BuildingTypeId.ricePaddy);
+  });
+
+  it('ends on a letter that means nothing, and does nothing with it', () => {
+    const h = mixed();
+    h.type('bs');
+    expect(buildChord()).toBeNull();
+    // Within a category too.
+    h.type('bfw');
+    expect(buildChord()).toBeNull();
+    expect(placing()).toBeNull();
+    expect(h.sent).toEqual([]);
+  });
+
+  it('starts over on B', () => {
+    const h = setup();
+    h.type('bfbmw');
+    expect(placing()).toBe(woodcutter);
+  });
+
+  it('steps back on Escape, then cancels, then goes on as ever', () => {
+    const h = mixed();
+    h.type('bmw');
+    h.type('bf');
+    h.key('Escape');
+    expect(buildChord()).toEqual({tab: null});
+    h.key('Escape');
+    expect(buildChord()).toBeNull();
+    // Neither of those touched what was in hand.
+    expect(placing()).toBe(woodcutter);
+    expect(selectedUnits()).toEqual(h.both);
+    h.key('Escape');
+    expect(placing()).toBeNull();
+    h.key('Escape');
+    expect(selectedUnits()).toEqual([]);
+  });
+
+  it('closes before an armed order does', () => {
+    const h = mixed();
+    h.type('ab');
+    h.key('Escape');
+    expect(buildChord()).toBeNull();
+    expect(orderMode()).toBe('attack');
+  });
+
+  it('says what a locked building needs, and keeps what was in hand', () => {
+    const h = setup();
+    h.type('bmw');
+    h.type('bms');
+    expect(notice()).toBe('Smithy: Needs a fort');
+    expect(placing()).toBe(woodcutter);
+    expect(buildChord()).toBeNull();
+    // The menu has turned to it, greyed.
+    expect(menuTab()).toBe(buildingDef(smithy).tab);
+  });
+
+  it('says it again the next time', () => {
+    const h = setup();
+    h.type('bms');
+    setNotice('');
+    h.type('bms');
+    expect(notice()).toBe('Smithy: Needs a fort');
+  });
+
+  it('gives every reason a building is locked', () => {
+    const h = setup();
+    h.type('btc');
+    expect(notice()).toBe(
+      'Castle town: Needs a castle. Needs the warrior class policy',
+    );
+    expect(placing()).not.toBe(castleTown);
+  });
+
+  it('opens with the tier, as the cards do', () => {
+    const h = setup();
+    expect(buildingDef(smithy).tier).toBe(Tier.domain);
+    setOwnedTypes(new Set([BuildingTypeId.fort]));
+    h.type('bms');
+    expect(placing()).toBe(smithy);
+    expect(notice()).toBe('');
+  });
+
+  it('leaves the browser its chords, and takes its own letters', () => {
+    const h = setup();
+    for (const held of ['ctrlKey', 'metaKey', 'altKey']) {
+      expect(h.key('b', {[held]: true})).toBe(false);
+      expect(buildChord()).toBeNull();
+    }
+    expect(h.key('b')).toBe(true);
+    expect(h.key('r', {metaKey: true})).toBe(false);
+    expect(buildChord()).toEqual({tab: null});
+    expect(h.key('f')).toBe(true);
+    expect(h.key('f')).toBe(true);
+    expect(placing()).toBe(fishery);
+  });
+
+  it('hears nothing typed into a field', () => {
+    const h = setup();
+    for (const field of [
+      {tagName: 'INPUT'},
+      {tagName: 'TEXTAREA'},
+      {tagName: 'SELECT'},
+      {tagName: 'DIV', isContentEditable: true},
+    ]) {
+      h.key('b', {}, field);
+      expect(buildChord()).toBeNull();
+    }
+    h.key('b');
+    h.key('f', {}, {tagName: 'INPUT'});
+    expect(buildChord()).toEqual({tab: null});
+  });
+
+  it('outlasts Shift, the arrows and a pause', () => {
+    const h = setup();
+    h.key('B', {shiftKey: true});
+    h.key('Shift', {code: 'ShiftLeft', shiftKey: true});
+    expect(h.key('ArrowLeft')).toBe(false);
+    h.key(' ', {code: 'Space'});
+    expect(h.paused()).toBe(1);
+    h.type('fr');
+    expect(placing()).toBe(BuildingTypeId.ricePaddy);
+  });
+
+  it('ends on a number, which still does its group', () => {
+    const h = mixed();
+    h.key('1', {code: 'Digit1', ctrlKey: true});
+    h.key('Escape');
+    h.key('b');
+    h.key('1', {code: 'Digit1'});
+    expect(buildChord()).toBeNull();
+    expect(selectedUnits()).toEqual(h.both);
+  });
+
+  it('counts a held key once', () => {
+    const h = setup();
+    h.key('b');
+    h.key('b', {repeat: true});
+    h.key('f');
+    h.key('f', {repeat: true});
+    expect(buildChord()).toEqual({tab: Tab.food});
+    expect(placing()).toBeNull();
+  });
+
+  it('gives way to the mouse, but not to a camera drag', () => {
+    const h = setup();
+    h.key('b');
+    h.fire('pointerdown', {...at(30, 40), button: 1});
+    expect(buildChord()).not.toBeNull();
+    h.click(30, 40);
+    expect(buildChord()).toBeNull();
+    h.key('b');
+    h.right(30, 40);
+    expect(buildChord()).toBeNull();
+  });
+
+  it('gives way to an order armed from the card', () => {
+    const h = mixed();
+    h.key('b');
+    h.controls.arm('attack');
+    expect(buildChord()).toBeNull();
+  });
+
+  it('does not open in playback, which builds nothing', () => {
+    const h = setup(false);
+    h.type('bfr');
+    expect(buildChord()).toBeNull();
+    expect(placing()).toBeNull();
   });
 });
