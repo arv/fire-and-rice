@@ -306,9 +306,8 @@ Rules:
   changes: their own commit, reported at once.
 
 **Progress:** all of wave 2 is merged (2026-12-01), on Erik's "merge wave 2".
-Open: what a besieged castle recruits and receives; rice carried to a granary
-never reaches the HQ, which recruits only from its own shelves; what happens
-when a stipend goes unpaid. Stone walls and fertilising can be paid for but do
+Open: what a besieged castle recruits and receives; what happens when a
+stipend goes unpaid. Stone walls and fertilising can be paid for but do
 nothing, and there is no victory screen. The demolish refund goes straight to
 the HQ, rounded down per material; neither was Erik's choice. Mounted soldiers
 can still visibly overlap in crowds. The computer player does not act yet.
@@ -339,11 +338,11 @@ when their branches are merged.
 | Normal computer opponent (`src/sim/ai/`) | Running |
 | Submission and vassals (`sim/systems/victory.ts`, the offer) | Running |
 | Easy and Hard | After Normal |
-| Rice from granaries to the HQ ("Yes, fix it") | Running |
+| Rice from granaries to the HQ ("Yes, fix it") | Merged 2026-12-01: the HQ keeps 3 rice on hand, as a castle does |
 | Keyboard shortcuts for buildings | Running |
 | Paths as good as the old game's | Running |
 | Full-screen shortcut (Alt+Enter) | Running |
-| Edge scrolling | Running |
+| Edge scrolling | Merged 2026-12-01: in full screen only, as in the old game (`?edge=window` on a dev server); no pointer lock |
 | Tooltips on everything, from one shared class | Running |
 
 Winning (conquest, prestige, an end screen, surrender) stays in wave 4, so a
