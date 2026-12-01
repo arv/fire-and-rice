@@ -84,6 +84,7 @@ const market: BuildingRecipe = {
   name: 'Market',
   size: 2,
   tell: 'red and white striped awnings over open counters',
+  post: {x: 0, z: -0.3, face: 0},
   parts: [
     // The market ground, trodden bare.
     block('box', 'earth', [0, 0, 0], [7.6, 0.03, 7.6]),

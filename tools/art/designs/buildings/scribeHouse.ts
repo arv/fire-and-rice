@@ -70,6 +70,7 @@ const scribeHouse: BuildingRecipe = {
   name: 'Scribe house',
   size: 1,
   tell: 'a survey map on a low table beside banded measuring rods',
+  post: {x: 0.72, z: 1.9, face: 180},
   parts: [
     // The study, on a raised floor to keep the paper dry.
     block('box', 'wood', [-0.45, 0, -0.9], [2.36, 0.26, 1.56]),

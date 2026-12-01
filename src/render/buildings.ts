@@ -55,6 +55,7 @@ import {fieldCalendar, paddyLook} from './paddyLook.ts';
 import {FULL_FRAME, WALL} from './palette.ts';
 import {doorAxes, INPUT_PILE, layPile, OUTPUT_PILE} from './piles.ts';
 import type {PileItem, PileShape, PileSpecs} from './piles.ts';
+import {addPost, type Posts} from './postSpot.ts';
 
 /** Of each good in a store, this many stand outside as a sample of it. */
 const STORE_SAMPLE = 3;
@@ -81,6 +82,8 @@ interface Shown {
   /** The top over the floor, and where smoke leaves, in tiles. */
   height: number;
   chimney: Model['chimney'];
+  /** Where its worker stands at work (art only). */
+  post: ArtModel['post'];
   floor: number;
   /** Whether the seat has ever seen it: what was drawn last frame. */
   known: boolean;
@@ -271,6 +274,8 @@ export class Buildings {
   /** The built paddies, kept up to date in place, for the farmers drawn in
    * them (fieldSpot.ts). */
   readonly fields: Field[] = [];
+  /** Where each building's worker stands at work, by door tile. */
+  readonly posts: Posts = new Map();
   #matrix = new THREE.Matrix4();
   #at = new THREE.Vector3();
   #turn = new THREE.Quaternion();
@@ -340,6 +345,7 @@ export class Buildings {
   update(buildings: ReadonlyMap<EntityId, BuildingSnap>): void {
     this.#last = buildings;
     this.fields.length = 0;
+    this.posts.clear();
     for (const [id, entry] of this.#shown) {
       if (buildings.has(id)) continue;
       this.#remove(entry);
@@ -373,6 +379,18 @@ export class Buildings {
       }
       entry.snap = b;
       entry.piles = pilesOf(b, this.#specs);
+      if (entry.post && b.state === BuildingState.built) {
+        addPost(this.posts, {
+          x: b.x,
+          y: b.y,
+          side: buildingDef(b.type).size,
+          facing: b.facing,
+          floor,
+          turn: modelTurn(this.#map, b),
+          worker: buildingDef(b.type).worker,
+          mark: entry.post,
+        });
+      }
       if (paddy) {
         this.fields.push({
           x: b.x,
@@ -637,6 +655,7 @@ export class Buildings {
         look: {art: {model, matrix, tint}},
         height: model.height,
         chimney: model.chimney,
+        post: model.post ?? null,
       };
     }
     const colour = SEAT_COLOURS[b.owner] ?? WALL;
@@ -664,6 +683,7 @@ export class Buildings {
       },
       height: model.height,
       chimney: model.chimney,
+      post: null,
     };
   }
 

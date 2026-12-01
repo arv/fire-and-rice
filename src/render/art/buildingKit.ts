@@ -29,6 +29,9 @@ export interface ArtModel {
   height: number;
   /** Where smoke leaves it while it works, in tiles about the middle. */
   chimney: {x: number; y: number; z: number} | null;
+  /** Where its worker stands at work, in tiles about the middle and above the
+   * floor, and the way it faces as the view turns people. */
+  post?: {x: number; y: number; z: number; heading: number} | null;
   triangles: number;
 }
 
@@ -229,7 +232,7 @@ export class BuildingKit {
       ? [...recipe.parts]
       : [...recipe.parts, ...footing(side)];
     if (!recipe.parts.some(p => 'flag' in p)) parts.push(ownBanner(side));
-    return this.#parts(recipe.key, side, parts, recipe.smoke);
+    return this.#parts(recipe.key, side, parts, recipe.smoke, recipe.post);
   }
 
   async #parts(
@@ -237,6 +240,7 @@ export class BuildingKit {
     size: number,
     parts: readonly Part[],
     smoke?: readonly [number, number, number],
+    post?: BuildingRecipe['post'],
   ): Promise<ArtModel> {
     const group = await buildRecipe(
       this.#library,
@@ -254,6 +258,14 @@ export class BuildingKit {
             x: smoke[0] / METRES_PER_TILE,
             y: smoke[1] / METRES_PER_TILE,
             z: smoke[2] / METRES_PER_TILE,
+          }
+        : null,
+      post: post
+        ? {
+            x: post.x / METRES_PER_TILE,
+            y: (post.up ?? 0) / METRES_PER_TILE,
+            z: post.z / METRES_PER_TILE,
+            heading: (post.face * Math.PI) / 180,
           }
         : null,
       triangles: geometry.index!.count / 3,

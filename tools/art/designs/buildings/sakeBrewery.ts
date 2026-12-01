@@ -101,6 +101,7 @@ const sakeBrewery: BuildingRecipe = {
   name: 'Sake brewery',
   size: 1,
   tell: 'L of a tall storehouse and a low wing round a vat of white mash',
+  post: {x: 1.12, z: 1.75, face: 180},
   parts: [
     ...storehouse(),
     // The working wing, its west end built into the storehouse.

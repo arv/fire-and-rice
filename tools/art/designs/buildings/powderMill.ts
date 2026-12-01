@@ -81,6 +81,7 @@ const powderMill: BuildingRecipe = {
   name: 'Powder mill',
   size: 1,
   tell: 'stamp hammers in a tile-capped blast wall',
+  post: {x: 0.85, z: 1.6, face: 180},
   parts: [
     // The blast wall: north, west and east. The south is the way in.
     wall(-1.65, -1.65, 1.65),

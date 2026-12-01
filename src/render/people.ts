@@ -50,6 +50,7 @@ import type {GoodsLayer} from './goodsLayer.ts';
 import {heightAt} from './heights.ts';
 import {Instances} from './instances.ts';
 import {SELECTION, WALL} from './palette.ts';
+import {postAt, postSpot, type PostSpot, type Posts} from './postSpot.ts';
 import {bakeBones, boneMatrixAt, frameAt} from './walker/bakeBones.ts';
 import type {BakedClip} from './walker/bakeBones.ts';
 import {WalkerCrowd} from './walker/walkerCrowd.ts';
@@ -203,6 +204,8 @@ export class People {
   #tints: THREE.Color[] = [];
   /** The paddies, so that a farmer at work is drawn out in the field. */
   #fields: readonly Field[] = [];
+  /** The buildings' work places, so that a worker at its post is drawn in. */
+  #posts: Posts = new Map();
 
   constructor(map: MapView, fog: Fog, viewer: Owner) {
     this.#map = map;
@@ -301,6 +304,11 @@ export class People {
   /** The paddies as they stand now (fieldSpot.ts). */
   useFields(fields: readonly Field[]): void {
     this.#fields = fields;
+  }
+
+  /** Where each building's worker stands at work (postSpot.ts). */
+  usePosts(posts: Posts): void {
+    this.#posts = posts;
   }
 
   carrying(boats: readonly BoatCargo[]): void {
@@ -412,7 +420,20 @@ export class People {
         const paddy = fieldAt(this.#fields, x, z);
         if (paddy) field = fieldSpot(paddy, id, now / 1000);
       }
-      const goal = spot ?? field;
+      // Anyone else at the door of the building they work in is walked in to
+      // the place its design marks: the kiln's mouth, the anvil, the steps.
+      let post: PostSpot | null = null;
+      if (
+        !spot &&
+        !field &&
+        !moving &&
+        this.#posts.size > 0 &&
+        (action === UnitAction.work || action === UnitAction.idle)
+      ) {
+        const at = postAt(this.#posts, x, z, profession);
+        if (at) post = postSpot(at);
+      }
+      const goal = spot ?? field ?? post;
       let m = this.#motion.get(id);
       let offX = goal ? goal.x - x : 0;
       let offZ = goal ? goal.y - z : 0;
@@ -484,7 +505,7 @@ export class People {
 
       let aim: number | null = null;
       if (moving) aim = Math.atan2(dx, dz);
-      else aim = spot?.heading ?? field?.heading ?? look;
+      else aim = spot?.heading ?? field?.heading ?? post?.heading ?? look;
       if (aim !== null) {
         const off = Math.atan2(
           Math.sin(aim - m.heading),
@@ -505,9 +526,10 @@ export class People {
 
       // In the paddy, in the mud under its water; out of it, on the ground.
       const ground = heightAt(this.#map, x, z);
+      const inside = field ?? post;
       const floor =
-        field && Math.hypot(field.x - x, field.y - z) < 0.6
-          ? field.floor
+        inside && Math.hypot(inside.x - x, inside.y - z) < 0.6
+          ? inside.floor
           : ground;
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) continue;

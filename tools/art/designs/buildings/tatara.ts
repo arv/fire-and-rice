@@ -196,6 +196,7 @@ const tatara: BuildingRecipe = {
   name: 'Tatara furnace',
   size: 2,
   tell: 'towering steep roof over a burning furnace between two bellows',
+  post: {x: 0, z: 2.3, face: 180},
   smoke: [0, SMOKE_FOOT + 0.5, GABLE_Z + 0.25],
   parts: [
     ...furnaceHouse(),

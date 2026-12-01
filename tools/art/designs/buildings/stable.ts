@@ -143,6 +143,7 @@ const stable: BuildingRecipe = {
   name: 'Stable',
   size: 2,
   tell: 'barred stalls and a paddock with trough, hay and saddle',
+  post: {x: 1.6, z: 0.9, face: 90},
   parts: [
     // The stall row, shallow so the game camera still sees into it.
     ...house({
