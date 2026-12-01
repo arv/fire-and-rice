@@ -26,6 +26,7 @@ import {
 } from '../defs/goods.ts';
 import {
   BUILDER_LINGER_TICKS,
+  EASE_FROM,
   EASE_MOST,
   EASE_SHARES,
   FLATTEN_TICKS_PER_TILE,
@@ -471,6 +472,7 @@ export function easeHeights(map: GameMap, f: Footprint, to: number): number[] {
         continue;
       }
       const at = map.height[i]!;
+      if (Math.abs(to - at) < EASE_FROM) continue;
       const move = (to - at) * EASE_SHARES[ring - 1]!;
       const eased = Math.fround(
         at + Math.max(-EASE_MOST, Math.min(EASE_MOST, move)),

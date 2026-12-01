@@ -45,6 +45,9 @@ export const FLATTEN_TICKS_PER_TILE = seconds(4);
  * ring the next share, and none moves more than EASE_MOST. */
 export const EASE_SHARES = [0.7, 0.35] as const;
 export const EASE_MOST = 1.2;
+/** A tile within this of the footprint's height is left as it is: only a
+ * steep hill needs easing, and gentle ground is not touched. */
+export const EASE_FROM = 0.3;
 
 /** What a crossing by boat costs on top of the sailing itself, for the
  * waiting and the handling, as walking cost (10 is one flat tile): goods go

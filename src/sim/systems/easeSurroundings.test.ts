@@ -18,7 +18,7 @@ describe('easing the hill round a levelled site', () => {
     // A one-tile site at (10, 10), on a hill that falls away to the east.
     const b = {type: BuildingTypeId.woodcutter, x: m + 10, y: m + 10} as never;
     for (let y = 5; y < 16; y++) {
-      for (let x = 5; x < 16; x++) world.map.height[at(x, y)] = -(x - 10);
+      for (let x = 5; x < 16; x++) world.map.height[at(x, y)] = -(x - 10) * 1.2;
     }
     return {world, at, b};
   }
@@ -26,10 +26,17 @@ describe('easing the hill round a levelled site', () => {
   it('ramps the two rings toward the platform, and no further', () => {
     const {world, at, b} = setup();
     easeHeights(world.map, footprintOf(b), 0);
-    expect(world.map.height[at(11, 10)]).toBeCloseTo(-0.3, 5);
-    expect(world.map.height[at(12, 10)]).toBeCloseTo(-2 * 0.65, 5);
-    expect(world.map.height[at(13, 10)]).toBe(-3);
-    expect(world.map.height[at(9, 10)]).toBeCloseTo(0.3, 5);
+    expect(world.map.height[at(11, 10)]).toBeCloseTo(-1.2 * 0.3, 5);
+    expect(world.map.height[at(12, 10)]).toBeCloseTo(-2.4 * 0.65, 5);
+    expect(world.map.height[at(13, 10)]).toBeCloseTo(-3.6, 5);
+    expect(world.map.height[at(9, 10)]).toBeCloseTo(1.2 * 0.3, 5);
+  });
+
+  it('leaves gentle ground as it is', () => {
+    const {world, at, b} = setup();
+    world.map.height[at(11, 10)] = -0.2;
+    easeHeights(world.map, footprintOf(b), 0);
+    expect(world.map.height[at(11, 10)]).toBeCloseTo(-0.2, 5);
   });
 
   it('never moves a tile more than the most', () => {
@@ -45,8 +52,8 @@ describe('easing the hill round a levelled site', () => {
     world.map.pathLevel[at(9, 10)] = PathLevel.road;
     world.map.buildingAt[at(10, 11)] = 3;
     easeHeights(world.map, footprintOf(b), 0);
-    expect(world.map.height[at(11, 10)]).toBe(-1);
-    expect(world.map.height[at(9, 10)]).toBe(1);
+    expect(world.map.height[at(11, 10)]).toBeCloseTo(-1.2, 5);
+    expect(world.map.height[at(9, 10)]).toBeCloseTo(1.2, 5);
     expect(world.map.height[at(10, 11)]).toBe(-0);
   });
 });
