@@ -325,6 +325,26 @@ recipes and builders from `tools/art/`.
 
 **Gate:** Erik plays economy and a fight.
 
+### Wave 3 and playtest requests (started 2026-12-01)
+
+Erik: "Start wave 3 in the background. New sessions as needed." At most 5 side
+sessions at once.
+
+| Task | State |
+|---|---|
+| Normal computer opponent (`src/sim/ai/`) | Running |
+| Submission and vassals (`sim/systems/victory.ts`, the offer) | Running |
+| Easy and Hard | After Normal |
+| Rice from granaries to the HQ ("Yes, fix it") | Running |
+| Keyboard shortcuts for buildings | Running |
+| Paths as good as the old game's | Running |
+| Full-screen shortcut (Alt+Enter, if that is the usual one) | Waiting for a slot |
+| Edge scrolling | After the full-screen shortcut |
+| Tooltips on everything, from one shared class | After shortcuts and submission |
+
+Winning (conquest, prestige, an end screen, surrender) stays in wave 4, so a
+match against the computer cannot end yet.
+
 ### Later
 
 - **Wave 3:** AI opponent at Normal, then Easy and Hard, and submission.
