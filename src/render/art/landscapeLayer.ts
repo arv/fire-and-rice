@@ -18,13 +18,14 @@ import type {LandscapeKit} from './landscapeKit.ts';
 import {
   FOUND_STAGE,
   isOpen,
-  nodeAt,
+  nodesAt,
   scatterAt,
   schoolAt,
   stageSince,
   stumpAt,
   type Placed,
 } from './landscapePlan.ts';
+import {leafMaterial} from './paintedTrees.ts';
 import {FISH, RIPPLE, Shoal} from './shoal.ts';
 import {FUMES, Smoke} from './smoke.ts';
 import {Water} from './water.ts';
@@ -70,6 +71,8 @@ export class LandscapeLayer {
   #tilt = new THREE.Quaternion();
   #scale = new THREE.Vector3();
   #normal = new THREE.Vector3();
+  #tint = new THREE.Color();
+  #hue = new THREE.Color();
 
   constructor(
     kit: LandscapeKit,
@@ -86,16 +89,30 @@ export class LandscapeLayer {
     const solid = fogged(artMaterial(atlas, {alphaTest: 0}), fog);
     const cutOut = fogged(artMaterial(atlas), fog);
     const depth = artDepthMaterial(atlas);
-    this.#materials = [solid, cutOut, depth];
+    const leaves = fogged(leafMaterial(kit.woods.sheet), fog);
+    const frond = fogged(
+      new THREE.MeshLambertMaterial({map: kit.woods.frond, alphaTest: 0.5}),
+      fog,
+    );
+    this.#materials = [solid, cutOut, depth, leaves, frond];
     this.#shoal = new Shoal(fog);
     const designs = new Map<string, Design>(this.#shoal.designs);
     for (const key of kit.keys()) {
-      const {geometry, shadow, cut} = kit.model(key);
+      const {geometry, shadow, cut, paint, caster} = kit.model(key);
+      const atlased = paint === 'atlas';
       designs.set(key, {
         geometry,
-        material: cut ? cutOut : solid,
-        depth: cut ? depth : undefined,
+        material: atlased
+          ? cut
+            ? cutOut
+            : solid
+          : paint === 'leaves'
+            ? leaves
+            : frond,
+        depth: atlased && cut ? depth : undefined,
         shadow,
+        caster,
+        tinted: !atlased,
       });
     }
     this.#chunked = new Chunked(map.size, designs);
@@ -209,14 +226,14 @@ export class LandscapeLayer {
     });
   }
 
-  /** A tile's chunk is stale, and its neighbours' too: what lies on a tile
-   * can depend on the tiles round it. */
+  /** A tile's chunk is stale, and those of the tiles round it: what lies on
+   * a tile can depend on others up to two away (treeRoom). */
   #touch(idx: number): void {
     const {size} = this.#map;
     const x = idx % size;
     const y = (idx / size) | 0;
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
         if (!inBounds(x + dx, y + dy, size)) continue;
         this.#stale.add(this.#chunked.chunkOf(tileIdx(x + dx, y + dy, size)));
       }
@@ -235,8 +252,9 @@ export class LandscapeLayer {
         continue;
       }
       if (node !== Node.none) {
-        const placed = nodeAt(map, i, this.#saplings.get(i)?.stage);
-        if (placed) this.#add(chunk, placed);
+        for (const placed of nodesAt(map, i, this.#saplings.get(i)?.stage)) {
+          this.#add(chunk, placed);
+        }
         if (node === Node.sulfurVent) vents.push(i);
         continue;
       }
@@ -282,11 +300,20 @@ export class LandscapeLayer {
       this.#tilt.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, this.#normal);
       this.#turn.premultiply(this.#tilt);
     }
-    this.#scale.setScalar(placed.scale / METRES_PER_TILE);
+    const tall = placed.scale / METRES_PER_TILE;
+    const wide = tall * (placed.wide ?? 1);
+    this.#scale.set(wide, tall, wide);
+    if (placed.tint) {
+      const [colour, share] = placed.tint;
+      this.#tint.set(0xffffff).lerp(this.#hue.set(colour), share);
+    } else {
+      this.#tint.set(0xffffff);
+    }
     this.#chunked.add(
       chunk,
       key,
       this.#matrix.compose(this.#at, this.#turn, this.#scale),
+      this.#tint,
     );
   }
 

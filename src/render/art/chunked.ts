@@ -22,10 +22,27 @@ export interface Design {
   material: THREE.Material;
   depth: THREE.Material | undefined;
   shadow: boolean;
+  /** A plainer shape that throws its shadow in its place. Such a design
+   * takes none: it would stand in that shape's shade. */
+  caster?: THREE.BufferGeometry | undefined;
+  /** Each one takes a colour of its own. */
+  tinted?: boolean;
+}
+
+const STRIDE = 19;
+const WHITE = new THREE.Color(0xffffff);
+
+/** What casts for the stand-ins' sake only: three paints the shadow map its
+ * own way. */
+const unseen = new THREE.MeshBasicMaterial();
+
+interface Pool {
+  mesh: Instances;
+  caster: Instances | null;
 }
 
 interface Chunk {
-  /** By design: sixteen numbers for each thing. */
+  /** By design: STRIDE numbers for each thing, its matrix and its tint. */
   matrices: Map<string, number[]>;
   bounds: THREE.Sphere;
   low: number;
@@ -36,7 +53,7 @@ export class Chunked {
   readonly group = new THREE.Group();
   readonly across: number;
   #size: number;
-  #pools = new Map<string, Instances>();
+  #pools = new Map<string, Pool>();
   #chunks: Chunk[] = [];
   #shown: number[] = [];
   #dirty = true;
@@ -45,13 +62,24 @@ export class Chunked {
     this.#size = size;
     this.across = Math.ceil(size / CHUNK);
     for (const [key, design] of designs) {
-      const pool = new Instances(design.geometry, design.material, {
+      const mesh = new Instances(design.geometry, design.material, {
         capacity: 32,
-        shadows: design.shadow,
+        shadows: design.shadow && !design.caster,
         depth: design.depth,
+        colours: design.tinted ?? false,
+        receives: design.shadow && !design.caster,
       });
-      this.#pools.set(key, pool);
-      this.group.add(pool.object);
+      this.group.add(mesh.object);
+      let caster: Instances | null = null;
+      if (design.caster) {
+        caster = new Instances(design.caster, unseen, {
+          capacity: 32,
+          receives: false,
+          castOnly: true,
+        });
+        this.group.add(caster.object);
+      }
+      this.#pools.set(key, {mesh, caster});
     }
     for (let i = 0; i < this.across * this.across; i++) {
       this.#chunks.push({
@@ -89,11 +117,16 @@ export class Chunked {
     this.#dirty = true;
   }
 
-  add(chunk: number, key: string, matrix: THREE.Matrix4): void {
+  add(
+    chunk: number,
+    key: string,
+    matrix: THREE.Matrix4,
+    tint: THREE.Color = WHITE,
+  ): void {
     const c = this.#chunks[chunk]!;
     let list = c.matrices.get(key);
     if (!list) c.matrices.set(key, (list = []));
-    list.push(...matrix.elements);
+    list.push(...matrix.elements, tint.r, tint.g, tint.b);
     const y = matrix.elements[13]!;
     c.low = Math.min(c.low, y);
     c.high = Math.max(c.high, y);
@@ -129,27 +162,35 @@ export class Chunked {
     this.#dirty = false;
     this.#shown = shown;
     const matrix = new THREE.Matrix4();
-    for (const [key, pool] of this.#pools) {
-      pool.begin();
+    const tint = new THREE.Color();
+    for (const [key, {mesh, caster}] of this.#pools) {
+      mesh.begin();
+      caster?.begin();
       for (const i of shown) {
         const list = this.#chunks[i]!.matrices.get(key);
         if (!list) continue;
-        for (let at = 0; at < list.length; at += 16) {
-          pool.add(matrix.fromArray(list, at));
+        for (let at = 0; at < list.length; at += STRIDE) {
+          matrix.fromArray(list, at);
+          mesh.add(matrix, tint.fromArray(list, at + 16));
+          caster?.add(matrix);
         }
       }
-      pool.end();
+      mesh.end();
+      caster?.end();
     }
   }
 
   /** How many of a design the meshes hold now. */
   drawn(key: string): number {
-    return this.#pools.get(key)?.count ?? 0;
+    return this.#pools.get(key)?.mesh.count ?? 0;
   }
 
   /** The geometry is someone else's. */
   dispose(): void {
-    for (const pool of this.#pools.values()) pool.release();
+    for (const {mesh, caster} of this.#pools.values()) {
+      mesh.release();
+      caster?.release();
+    }
     this.#pools.clear();
   }
 }

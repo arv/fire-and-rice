@@ -3,13 +3,10 @@
 import * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
 import {
-  BROADLEAVES,
-  CEDARS,
   ROCKS,
   SANDS,
-  SAPLING,
   SCATTER_RECIPES,
-  STUMP,
+  STUMPS,
   VENTS,
 } from '../../../tools/art/recipes/landscape.ts';
 import {Rng} from '../../shared/rng.ts';
@@ -22,28 +19,26 @@ import {generateMap} from '../../sim/mapGen.ts';
 import {Chunked, CHUNK} from './chunked.ts';
 import {
   isOpen,
-  nodeAt,
+  nodesAt,
   saplingStage,
   scatterAt,
   schoolAt,
   stageSince,
   stumpAt,
+  treeRoom,
 } from './landscapePlan.ts';
 
 const {map} = generateMap(new Rng(7), 112, 2);
 const tiles = [...map.node.keys()];
-const designs = new Set(
-  [
-    ...CEDARS,
-    ...BROADLEAVES,
-    SAPLING,
-    STUMP,
-    ...ROCKS,
-    ...VENTS,
-    ...SANDS,
-    ...SCATTER_RECIPES,
-  ].map(r => r.key),
-);
+const designs = new Set([
+  ...[...STUMPS, ...ROCKS, ...VENTS, ...SANDS, ...SCATTER_RECIPES].map(
+    r => r.key,
+  ),
+  // Painted by code: six trees, three shrubs and a fern.
+  ...[0, 1, 2, 3, 4, 5].map(i => `wood${i}`),
+  ...[0, 1, 2].map(i => `shrub${i}`),
+  'fern',
+]);
 
 describe('what stands on a resource tile', () => {
   it('is a design there is a recipe for, within its tile', () => {
@@ -51,10 +46,13 @@ describe('what stands on a resource tile', () => {
       const on = tiles.filter(i => map.node[i] === kind);
       expect(on.length, `kind ${kind}`).toBeGreaterThan(0);
       for (const i of on) {
-        const placed = nodeAt(map, i)!;
-        expect(designs).toContain(placed.key);
-        expect(Math.floor(placed.x)).toBe(i % map.size);
-        expect(Math.floor(placed.z)).toBe((i / map.size) | 0);
+        const all = nodesAt(map, i);
+        expect(all.length).toBe(kind === Node.tree ? 2 : 1);
+        for (const placed of all) {
+          expect(designs).toContain(placed.key);
+          expect(Math.floor(placed.x)).toBe(i % map.size);
+          expect(Math.floor(placed.z)).toBe((i / map.size) | 0);
+        }
       }
     }
   });
@@ -62,8 +60,8 @@ describe('what stands on a resource tile', () => {
   it('is nothing on an empty tile, and fish go by their own rule', () => {
     const empty = tiles.find(i => map.node[i] === Node.none)!;
     const fish = tiles.find(i => map.node[i] === Node.fish)!;
-    expect(nodeAt(map, empty)).toBeNull();
-    expect(nodeAt(map, fish)).toBeNull();
+    expect(nodesAt(map, empty)).toEqual([]);
+    expect(nodesAt(map, fish)).toEqual([]);
     const school = schoolAt(map, fish);
     expect(Math.floor(school.x)).toBe(fish % map.size);
     expect(Math.floor(school.z)).toBe((fish / map.size) | 0);
@@ -71,12 +69,32 @@ describe('what stands on a resource tile', () => {
 
   it('puts a stump where the tree stood', () => {
     const i = tiles.find(t => map.node[t] === Node.tree)!;
-    const tree = nodeAt(map, i)!;
+    const tree = nodesAt(map, i)[0]!;
     expect(stumpAt(map.size, i)).toMatchObject({
       key: 'stump',
       x: tree.x,
       z: tree.z,
     });
+  });
+});
+
+describe('a tree', () => {
+  it('stays low where its crown would hide a building or a resource', () => {
+    const clear = {
+      ...map,
+      node: new Uint8Array(map.node.length),
+      buildingAt: map.buildingAt.slice().fill(-1),
+      pathLevel: new Uint8Array(map.pathLevel.length),
+    };
+    const x = 60;
+    const y = 60;
+    expect(treeRoom(clear, x, y)).toBe(1);
+    const north = {...clear, buildingAt: clear.buildingAt.slice()};
+    north.buildingAt[(y - 1) * map.size + x] = 3;
+    const beside = {...clear, node: clear.node.slice()};
+    beside.node[y * map.size + x + 1] = Node.rock;
+    expect(treeRoom(north, x, y)).toBeLessThan(treeRoom(beside, x, y));
+    expect(treeRoom(beside, x, y)).toBeLessThan(1);
   });
 });
 

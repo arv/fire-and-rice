@@ -12,6 +12,8 @@ export class Instances {
   #shadows: boolean;
   #colours: boolean;
   #depth: THREE.Material | undefined;
+  #receives: boolean;
+  #castOnly: boolean;
 
   constructor(
     geometry: THREE.BufferGeometry,
@@ -21,11 +23,17 @@ export class Instances {
       shadows = true,
       colours = false,
       depth = undefined as THREE.Material | undefined,
+      /** Whether shadows fall on it; as `shadows` when not said. */
+      receives = undefined as boolean | undefined,
+      /** Drawn into the shadow map and nowhere else. */
+      castOnly = false,
     } = {},
   ) {
     this.#shadows = shadows;
     this.#colours = colours;
     this.#depth = depth;
+    this.#receives = receives ?? shadows;
+    this.#castOnly = castOnly;
     this.#mesh = this.#make(geometry, material, capacity);
     this.object.add(this.#mesh);
   }
@@ -86,7 +94,20 @@ export class Instances {
     // Instances are all over the map; the mesh's own bounds say nothing.
     mesh.frustumCulled = false;
     mesh.castShadow = this.#shadows;
-    mesh.receiveShadow = this.#shadows;
+    mesh.receiveShadow = this.#receives;
+    if (this.#castOnly) {
+      // three asks the same of both passes before drawing a mesh, but reads
+      // an instanced mesh's count only as it draws: none of them for the
+      // picture, all of them for the shadow, which has hooks of its own.
+      let count = 0;
+      mesh.onBeforeRender = () => {
+        count = mesh.count;
+        mesh.count = 0;
+      };
+      mesh.onAfterRender = () => {
+        mesh.count = count;
+      };
+    }
     if (this.#depth) mesh.customDepthMaterial = this.#depth;
     mesh.count = 0;
     mesh.visible = false;

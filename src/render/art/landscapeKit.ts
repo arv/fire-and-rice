@@ -1,17 +1,15 @@
 /**
- * The landscape's designs, each baked into one geometry for artMaterial.ts,
- * in metres, standing on the ground at the middle of a tile.
+ * The landscape's designs, each one geometry in metres, standing on the
+ * ground at the middle of a tile: the pack's baked for artMaterial.ts, and
+ * the painted trees, shrubs and ferns (paintedTrees.ts).
  */
 import * as THREE from 'three';
 import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
 import {
-  BROADLEAVES,
-  CEDARS,
   ROCKS,
   SANDS,
-  SAPLING,
   SCATTER_RECIPES,
-  STUMP,
+  STUMPS,
   VENTS,
   type GroundPatch,
   type LandscapePart,
@@ -19,8 +17,10 @@ import {
   type LandscapeRecipe,
   type Mound,
 } from '../../../tools/art/recipes/landscape.ts';
+import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {bakeGroup} from './bake.ts';
+import {makePaintedWoods, type PaintedWoods} from './paintedTrees.ts';
 
 export interface LandscapeModel {
   geometry: THREE.BufferGeometry;
@@ -30,6 +30,10 @@ export interface LandscapeModel {
   /** It tilts with the ground it lies on, as a patch of sand does. */
   flat: boolean;
   triangles: number;
+  /** The material it takes: the pack's from the atlas, or a painting. */
+  paint: 'atlas' | 'leaves' | 'frond';
+  /** A plainer shape that casts its shadow for it. */
+  caster: THREE.BufferGeometry | undefined;
 }
 
 const flatColours = new Map<number, THREE.Material>();
@@ -145,7 +149,31 @@ function hasHoles(root: THREE.Object3D): boolean {
   return holes;
 }
 
+/** A painted shape, one unit high or across, as a design in metres. */
+function painted(
+  geometry: THREE.BufferGeometry,
+  paint: 'leaves' | 'frond',
+): LandscapeModel {
+  const caster = geometry.userData['shadow'] as
+    | THREE.BufferGeometry
+    | undefined;
+  for (const g of [geometry, caster]) {
+    g?.scale(METRES_PER_TILE, METRES_PER_TILE, METRES_PER_TILE);
+  }
+  return {
+    geometry,
+    shadow: caster !== undefined,
+    cut: true,
+    flat: paint === 'frond',
+    paint,
+    caster,
+    triangles:
+      (geometry.index?.count ?? geometry.getAttribute('position').count) / 3,
+  };
+}
+
 export class LandscapeKit {
+  readonly woods: PaintedWoods = makePaintedWoods();
   #models = new Map<string, LandscapeModel>();
 
   static async make(
@@ -154,9 +182,7 @@ export class LandscapeKit {
   ): Promise<LandscapeKit> {
     const kit = new LandscapeKit();
     const recipes: (readonly [LandscapeRecipe, boolean])[] = [
-      ...[...CEDARS, ...BROADLEAVES, SAPLING, STUMP, ...ROCKS].map(
-        r => [r, false] as const,
-      ),
+      ...[...STUMPS, ...ROCKS].map(r => [r, false] as const),
       ...[...VENTS, ...SANDS].map(r => [r, true] as const),
       ...SCATTER_RECIPES.map(r => [r, r.key === 'lilypads'] as const),
     ];
@@ -177,9 +203,19 @@ export class LandscapeKit {
         shadow: recipe.shadow,
         cut: hasHoles(group),
         flat,
+        paint: 'atlas',
+        caster: undefined,
         triangles: geometry.index!.count / 3,
       });
     }
+    const {trees, shrubs, fern} = kit.woods;
+    for (const [i, geometry] of trees.entries()) {
+      kit.#models.set(`wood${i}`, painted(geometry, 'leaves'));
+    }
+    for (const [i, geometry] of shrubs.entries()) {
+      kit.#models.set(`shrub${i}`, painted(geometry, 'leaves'));
+    }
+    kit.#models.set('fern', painted(fern, 'frond'));
     atlas.commit();
     return kit;
   }

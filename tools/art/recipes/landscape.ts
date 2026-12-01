@@ -3,10 +3,11 @@
  * things scattered over the ground between. Plain data, like the other
  * recipes: piece names, sizes and colours, no geometry. Lengths are metres.
  *
- * Trees, grass and the rest of the small growth are the pack's low-poly
- * "Generic" pieces as they come: its Samurai trees run to 15,000 triangles and
- * lost their colour in the export, and maps hold thousands of trees. Its rocks
- * came out nearly black, so each takes a plain colour here.
+ * Trees, shrubs and ferns are not here: they are painted by code
+ * (src/render/art/paintedTrees.ts). Of the pack's, the Samurai trees run to
+ * 15,000 triangles and lost their colour in the export, and Erik found the
+ * low-poly ones made too thin a wood. Its rocks came out nearly black, so
+ * each takes a plain colour here.
  */
 
 export interface LandscapePiece {
@@ -48,49 +49,24 @@ export interface LandscapeRecipe {
   shadow: boolean;
 }
 
-function one(
-  key: string,
-  piece: string,
-  scale: LandscapePiece['scale'],
-  shadow = true,
-  colour?: number,
-): LandscapeRecipe {
-  const part: LandscapePiece = {piece, scale};
-  if (colour !== undefined) part.colour = colour;
-  return {key, parts: [part], shadow};
-}
-
 function small<K extends string>(
   key: K,
   piece: string,
   scale: number,
   colour?: number,
 ): LandscapeRecipe & {key: K} {
-  return {...one(key, piece, scale, false, colour), key};
+  const part: LandscapePiece = {piece, scale};
+  if (colour !== undefined) part.colour = colour;
+  return {key, parts: [part], shadow: false};
 }
 
-/** Cedars, 5 to 6.5 m: widened a little, or a wood looks like fence posts. */
-export const CEDARS: readonly LandscapeRecipe[] = [
-  one('cedar1', 'SM_Gen_Env_Tree_Pine_01', [0.9, 0.68, 0.9]),
-  one('cedar2', 'SM_Gen_Env_Tree_Pine_02', [1.05, 0.82, 1.05]),
-  one('cedar3', 'SM_Gen_Env_Tree_Pine_03', [0.9, 0.78, 0.9]),
+export const STUMPS: readonly LandscapeRecipe[] = [
+  {
+    key: 'stump',
+    shadow: true,
+    parts: [{piece: 'SM_Gen_Env_Stump_03', scale: 0.75}],
+  },
 ];
-
-/** Broad-leaved trees, 4.5 to 5.5 m. */
-export const BROADLEAVES: readonly LandscapeRecipe[] = [
-  one('broad1', 'SM_Gen_Env_Tree_01', 0.62),
-  one('broad2', 'SM_Gen_Env_Tree_02', 0.64),
-  one('broad3', 'SM_Gen_Env_Tree_03', 0.74),
-];
-
-/** A young cedar at its full sapling size; the game shrinks a younger one. */
-export const SAPLING: LandscapeRecipe = one(
-  'sapling',
-  'SM_Gen_Env_Tree_Pine_02',
-  [0.62, 0.4, 0.62],
-);
-
-export const STUMP: LandscapeRecipe = one('stump', 'SM_Gen_Env_Stump_03', 0.75);
 
 const STONE = 0x9d9b91;
 const STONE_DARK = 0x7f7e77;
@@ -228,7 +204,6 @@ export const SCATTER_RECIPES = [
   small('tussock', 'SM_Env_Grass_Clump_02', 0.75),
   small('reed', 'SM_Env_Grass_Tall_Clump_02', 0.9),
   small('reedWide', 'SM_Gen_Env_Grass_Tall_03', 0.55),
-  small('fern', 'SM_Gen_Env_Fern_02', 0.6),
   small('flowersOrange', 'SM_Gen_Env_Flowers_02', 0.8),
   small('flowersPurple', 'SM_Gen_Env_Flowers_06', 0.65),
   small('pebbles', 'SM_Gen_Env_Rock_Pebbles_03', 0.5, 0x77705f),

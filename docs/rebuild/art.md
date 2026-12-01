@@ -388,8 +388,8 @@ rest of the art, for comparing. **Erik has not seen this decided.**
 
 | What | Drawn as |
 |---|---|
-| Tree | the Generic pack's low-poly cedars (5–6.5 m) and broadleaves (4.5–5.5 m), in groves |
-| Sapling | a young cedar. One planted while you watch grows in four steps; one already there (a loaded game) is drawn at the third, because the view is not sent a sapling's growth |
+| Tree | **painted by code, brought over from `japan`** (`paintedTrees.ts`): three broadleaves, a black pine, a cedar and bamboo, in groves. Two to a tree tile, 1–2.1 tiles tall (4–8.5 m); lower just south of a building or a resource, where the crown would hide it, and beside one or a path |
+| Sapling | a small pointed cedar, whatever it grows into. One planted while you watch grows in four steps; one already there (a loaded game) is drawn at the third, because the view is not sent a sapling's growth |
 | Felled tree | a stump for 150 s. **The sim has no stumps:** the tile is free, a save forgets them, and anything new on the tile removes them |
 | Rock | pale grey rocks, about chest high at most |
 | Sulfur vent | yellow crust round a dark mouth in a scorched ring, with yellow fumes |
@@ -397,11 +397,15 @@ rest of the art, for comparing. **Erik has not seen this decided.**
 | Fish | three circling fish (`lib/fish.ts` laid flat) under a spreading ring. A fished-out stock looks the same |
 | Water | a shader of ours: ripples, darker shallows, a broken line of foam, a bank that fades out |
 | Smoke | soft round puffs drifting east |
-| Ground | grass, plumed grass, reeds, ferns, flowers, pebbles and lily pads, scattered by ground; none on resources, buildings, paths or doorsteps, none casting shadows |
+| Ground | grass, plumed grass, reeds, flowers, pebbles and lily pads from the pack, and `japan`'s painted ferns and shrubs (shrubs on forest ground and along woods, casting shadows); none on resources, buildings, paths or doorsteps |
 
-- **The pack's Samurai trees are not used:** up to 15,000 triangles each, and
-  in the export their pines came out nearly black and their maples white. Its
-  grass cards are used, with the leaves' self-light.
+- **Erik, 2026-12-01: the forest should look denser, and `japan`'s Battle
+  Realms inspired look was much better.** So the woods are that branch's own
+  trees (nothing of the pack in them), not the pack's: its Samurai trees run to
+  15,000 triangles and came out nearly black or white, and its low-poly ones,
+  tried first, made a thin wood. A painted tree casts a plain stand-in shape's
+  shadow and takes none (`castOnly` in `instances.ts`). **Erik has not seen
+  this version decided.**
 - **Its rocks came out nearly black**, so each takes a plain faceted colour.
 - **Everything still is instanced by 12-tile chunks** (`chunked.ts`): one mesh
   a design, holding only the chunks in view.
