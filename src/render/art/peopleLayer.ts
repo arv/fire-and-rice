@@ -212,7 +212,8 @@ export class PeopleLayer {
     const crowd = (model: PersonModel | HorseModel): WalkerCrowd => {
       const material = new THREE.MeshLambertMaterial({
         vertexColors: true,
-        alphaTest: 0.4,
+        // The cut only where there are holes: see artMaterial.ts.
+        alphaTest: atlas.needsCut(model.geometry) ? 0.4 : 0,
       });
       const made = new WalkerCrowd({
         geometry: model.geometry,
@@ -235,9 +236,10 @@ export class PeopleLayer {
       laden: crowd(kit.horses.laden),
     };
     const solid = (geometry: THREE.BufferGeometry): Instances => {
-      const material = fogged(artMaterial(atlas), fog);
-      const depth = artDepthMaterial(atlas);
-      this.#materials.push(material, depth);
+      const cut = atlas.needsCut(geometry);
+      const material = fogged(artMaterial(atlas, {}, cut), fog);
+      const depth = cut ? artDepthMaterial(atlas) : undefined;
+      this.#materials.push(material, ...(depth ? [depth] : []));
       const made = new Instances(geometry, material, {colours: true, depth});
       this.group.add(made.object);
       return made;

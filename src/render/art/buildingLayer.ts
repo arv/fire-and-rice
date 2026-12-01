@@ -37,8 +37,11 @@ export class BuildingLayer {
   readonly kit: BuildingKit;
   #atlas: ArtAtlas;
   #fog: Fog;
+  /** For the few designs with holes in them, and their shadows. */
   #material: THREE.Material;
   #depth: THREE.Material;
+  /** For all the rest. */
+  #solid: THREE.Material;
   #pools = new Map<THREE.BufferGeometry, Instances>();
   #rising = new Map<number, Rising>();
   #ghostMaterial: THREE.MeshLambertMaterial;
@@ -50,6 +53,7 @@ export class BuildingLayer {
     this.#fog = fog;
     this.#material = fogged(artMaterial(atlas), fog);
     this.#depth = artDepthMaterial(atlas);
+    this.#solid = fogged(artMaterial(atlas, {}, false), fog);
     this.#ghostMaterial = artMaterial(atlas, {
       transparent: true,
       opacity: 0.6,
@@ -142,6 +146,7 @@ export class BuildingLayer {
     for (const pool of this.#pools.values()) pool.dispose();
     this.#pools.clear();
     this.#material.dispose();
+    this.#solid.dispose();
     this.#ghostMaterial.dispose();
     this.#depth.dispose();
   }
@@ -156,10 +161,11 @@ export class BuildingLayer {
   #pool(geometry: THREE.BufferGeometry): Instances {
     let pool = this.#pools.get(geometry);
     if (!pool) {
-      pool = new Instances(geometry, this.#material, {
+      const cut = this.#atlas.needsCut(geometry);
+      pool = new Instances(geometry, cut ? this.#material : this.#solid, {
         capacity: 4,
         colours: true,
-        depth: this.#depth,
+        depth: cut ? this.#depth : undefined,
       });
       this.#pools.set(geometry, pool);
       this.group.add(pool.object);
