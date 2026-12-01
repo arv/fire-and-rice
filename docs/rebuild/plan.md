@@ -380,9 +380,9 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Landscape | Merged: painted woods from `japan`, pale rocks, sulfur vents, iron sand, fish, water shader, ground growth, stumps for 150 s; chimney smoke after the old game's puffs (Erik approved) |
 | Rougher paths (Erik: "too wide and too clean") | Merged: worn dirt tracks, ragged edges, no solid squares at crossings; paved roads narrower too (Erik approved) |
 | Doubled trails (Erik: pathfinding ignores existing trails) | Merged: trails count in routing, a little less than roads; fields repaired when read, so no 45 ms update. 500-carrier town: slowest tick 53–59 ms against 45–49 before (Erik: merge). Replay version 102 |
-| Statistics at the end of a match (Erik) | Merged: Statistics button and a short summary on the end screen; the server now sends statistics to a seat returning to a decided match. Soldiers lost or killed and peak population are not recorded (Erik: merge as is) |
-| A shrine's reach and the buildings it helps (Erik) | Running |
-| Pause badge stays after resuming (Erik) | Running; the sim clears the status, the drawn badge does not |
+| Statistics at the end of a match (Erik) | Merged: Statistics button and a summary on the end screen, now with soldiers killed and lost and peak population (new history fields: older saves are refused); the server sends statistics to a seat returning to a decided match |
+| A shrine's reach and the buildings it helps (Erik) | Merged: selecting, hovering or placing draws the reach (the sim's square rule) and lights the buildings it helps; also temple, scribe, castle town, stone walls and land workers. Paddies, tea and castle towns were wrongly counted as shrine-helped in the panel; fixed |
+| Pause badge stays after resuming (Erik) | Merged: buildings with no worker (headquarters, watchtower, fort, granary, castle) kept the paused status; the forester did not reproduce. The ⏸ on the Pause button stays (Erik) |
 
 ### Later
 
