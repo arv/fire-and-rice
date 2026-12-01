@@ -168,6 +168,12 @@ const GLYPHS = {
     'f:M3 16h4v4H3zM10 16h4v4h-4zM17 16h4v4h-4z',
   ],
   statistics: ['M4 4v16h16', 'M7 15l4-5 3 3 6-7'],
+  // A loudspeaker, with its sound or crossed out.
+  sound: [
+    'M4 9h4l5-4v14l-5-4H4z',
+    'M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11',
+  ],
+  muted: ['M4 9h4l5-4v14l-5-4H4z', 'M16 9.5l5 5M21 9.5l-5 5'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type GlyphName = keyof typeof GLYPHS;

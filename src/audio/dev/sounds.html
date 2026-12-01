@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Serf Valley: sounds</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0 auto;
+        max-width: 860px;
+        padding: 16px 20px 40px;
+        background: #16130f;
+        color: #efe6d0;
+        font:
+          14px/1.4 system-ui,
+          sans-serif;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 22px 0 6px;
+      }
+      p {
+        margin: 4px 0;
+        color: #bdb49e;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        padding: 4px 12px;
+        background: #2e2823;
+        border: 1px solid #4a4037;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      button[aria-pressed='true'] {
+        background: #c94f35;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 5em 5em 15em 1fr;
+        gap: 10px;
+        align-items: center;
+        padding: 4px 0;
+        border-top: 1px solid #2e2823;
+      }
+      .row span:last-child {
+        color: #bdb49e;
+      }
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 20px;
+        align-items: center;
+        margin-top: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Every sound in the game</h1>
+    <p>
+      All of them are made in the browser; there are no sound files. "Play" is
+      one stroke at its level in the game; "×6" repeats it as work or a fight
+      would. The volume here is the game's own setting.
+    </p>
+    <div class="controls" id="controls"></div>
+    <main id="list"></main>
+    <script type="module" src="./sounds.ts"></script>
+  </body>
+</html>

@@ -4,6 +4,7 @@
  * people and their limit, the tier, and the chosen policies.
  */
 import {For, Show, createMemo, type JSX} from 'solid-js';
+import {SoundControl} from '../audio/SoundControl';
 import {
   SEASON_NAMES,
   seasonAt,
@@ -256,6 +257,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             Result
           </TipButton>
         </Show>
+        <SoundControl />
         <TipButton
           tip="Leave for the start menu. Leaving does not save."
           onClick={() => props.hooks.onMenu()}
