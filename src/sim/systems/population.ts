@@ -17,7 +17,13 @@ import * as K from '../ids/commandKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import type {Owner} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
-import {isDead, spawnUnit, type Building, type World} from '../world.ts';
+import {
+  isDead,
+  spawnUnit,
+  type Building,
+  type Unit,
+  type World,
+} from '../world.ts';
 import {
   ejectGarrison,
   inHandSlice,
@@ -39,17 +45,31 @@ import {
 import {getSlice, type System} from './system.ts';
 import {traineesSlice} from './trainees.ts';
 
+/** Whether a unit is one of a seat's people: alive, and neither beast nor
+ * boat. */
+function isPerson(u: Unit): boolean {
+  return (
+    !isDead(u) && u.kind !== UnitTypeId.packHorse && u.kind !== UnitTypeId.boat
+  );
+}
+
 /** A seat's people. Soldiers count against the cap, so the army and the
  * economy compete for it (Erik, 2026-11-30). */
 export function populationOf(world: World, owner: Owner): number {
   let population = 0;
   for (const u of world.units.values()) {
-    if (u.owner !== owner || isDead(u)) continue;
-    if (u.kind !== UnitTypeId.packHorse && u.kind !== UnitTypeId.boat) {
-      population++;
-    }
+    if (u.owner === owner && isPerson(u)) population++;
   }
   return population;
+}
+
+/** Every seat's people at once, by seat id. */
+export function countPeople(world: World): number[] {
+  const people = world.players.map(() => 0);
+  for (const u of world.units.values()) {
+    if (u.owner in people && isPerson(u)) people[u.owner]!++;
+  }
+  return people;
 }
 
 export function populationCapOf(world: World, owner: Owner): number {

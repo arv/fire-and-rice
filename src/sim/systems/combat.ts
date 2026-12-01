@@ -174,7 +174,7 @@ function strikeUnit(
     defender.targetId = attacker.id;
     stopWalking(defender);
   }
-  if (hurtUnit(world, defender, damage)) dropTarget(attacker);
+  if (hurtUnit(world, defender, damage, attacker.owner)) dropTarget(attacker);
 }
 
 function strikeBuilding(

@@ -2,14 +2,18 @@ import {describe, expect, it} from 'vitest';
 import {createWorld} from '../create.ts';
 import {HISTORY_EVERY_TICKS, MAX_HISTORY_SAMPLES} from '../defs/history.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
+import * as Command from '../ids/commandKindEnum.ts';
 import * as Event from '../ids/eventKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import * as PlayerKind from '../ids/playerKindEnum.ts';
+import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {deserializeWorld, serializeWorld} from '../save.ts';
 import {tickWorld} from '../tick.ts';
-import type {World} from '../world.ts';
+import {killUnit, spawnUnit, type World} from '../world.ts';
+import {hurtUnit} from './damage.ts';
 import {historyOf} from './history.ts';
 import {consume, produce, recover} from './logisticsLedger.ts';
+import {populationOf} from './population.ts';
 import {decide} from './victory.ts';
 
 function newWorld(): World {
@@ -53,10 +57,59 @@ describe('the match history', () => {
     expect(last.seats[0]!.made[Good.sword]).toBeUndefined();
   });
 
+  it('counts the soldiers that fall in battle, and who felled them', () => {
+    const world = newWorld();
+    const soldier = spawnUnit(world, UnitTypeId.ashigaru, 1, 5.5, 5.5);
+    const settler = spawnUnit(world, UnitTypeId.settler, 1, 5.5, 5.5);
+    expect(hurtUnit(world, soldier, 1, 0)).toBe(false);
+    expect(hurtUnit(world, soldier, 1e6, 0)).toBe(true);
+    // Struck again where he lies, and a settler: neither counts.
+    hurtUnit(world, soldier, 1e6, 0);
+    hurtUnit(world, settler, 1e6, 0);
+    run(world, 1);
+    const [first, second] = historyOf(world).samples.at(-1)!.seats;
+    expect(first).toMatchObject({lost: 0, killed: 1});
+    expect(second).toMatchObject({lost: 1, killed: 0});
+  });
+
+  it('keeps the most people a seat has had, between samples too', () => {
+    const world = newWorld();
+    run(world, 100);
+    const people = populationOf(world, 1);
+    const guest = spawnUnit(world, UnitTypeId.settler, 1, 5.5, 5.5);
+    run(world, 1);
+    killUnit(world, guest);
+    spawnUnit(world, UnitTypeId.packHorse, 1, 5.5, 5.5);
+    run(world, HISTORY_EVERY_TICKS);
+    const seat = historyOf(world).samples.at(-1)!.seats[1]!;
+    expect(seat.peakPopulation).toBe(people + 1);
+  });
+
+  it('counts no one lost who goes with a seat that gives up', () => {
+    const world = newWorld();
+    spawnUnit(world, UnitTypeId.ashigaru, 1, 5.5, 5.5);
+    run(world, 1);
+    tickWorld(world, [{playerId: 1, cmd: {kind: Command.surrender}}]);
+    const last = historyOf(world).samples.at(-1)!;
+    expect(world.outcome.winner).toBe(0);
+    expect(last.seats[1]).toMatchObject({lost: 0});
+    expect(last.seats[0]).toMatchObject({killed: 0});
+    expect(last.seats[1]!.peakPopulation).toBeGreaterThan(0);
+  });
+
   it('thins itself rather than grow without end', () => {
     const world = newWorld();
     const history = historyOf(world);
-    const blank = {made: {}, used: {}, stock: {}, army: 0, prestige: 0};
+    const blank = {
+      made: {},
+      used: {},
+      stock: {},
+      army: 0,
+      prestige: 0,
+      lost: 0,
+      killed: 0,
+      peakPopulation: 0,
+    };
     history.samples = Array.from({length: MAX_HISTORY_SAMPLES}, (_, i) => ({
       tick: i * HISTORY_EVERY_TICKS,
       seats: [blank, blank],

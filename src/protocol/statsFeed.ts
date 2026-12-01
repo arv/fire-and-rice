@@ -24,6 +24,12 @@ export interface SeatFigures {
     stock: GoodAmounts;
     /** In fresh ashigaru. */
     army: number;
+    /** Soldiers lost in battle and others' brought down, since the match
+     * began. */
+    lost: number;
+    killed: number;
+    /** The most people at once, up to the sample. */
+    peakPopulation: number;
   };
 }
 
