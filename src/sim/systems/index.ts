@@ -17,6 +17,7 @@ import {marketSystem} from './market.ts';
 import {movementSystem} from './movement.ts';
 import {natureSystem} from './nature.ts';
 import {ordersSystem} from './orders.ts';
+import {policiesSystem} from './policies.ts';
 import {populationSystem} from './population.ts';
 import {productionSystem} from './production.ts';
 import {seasonSystem} from './season.ts';
@@ -33,6 +34,8 @@ export const SYSTEMS: readonly System[] = [
   weatherSystem(),
   natureSystem(),
   tiersSystem(),
+  // Before population: stipends are paid before recruits are.
+  policiesSystem(),
   populationSystem(),
   staffingSystem(),
   productionSystem(),

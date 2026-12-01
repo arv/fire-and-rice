@@ -1,4 +1,7 @@
 /** The two permanent choices, offered at tier II (hand-off section 8). */
+import * as B from '../ids/buildingTypeIdEnum.ts';
+import type {BuildingTypeId} from '../ids/types.ts';
+import {minutes} from './time.ts';
 
 /** Guilds: no price drop; crafted goods sell for more. */
 export const GUILD_CRAFTED_BONUS = 0.3;
@@ -14,3 +17,16 @@ export const FARMER_PADDY_BONUS_CAP = 0.25;
 /** Share of each building's ashigaru who leave for the autumn harvest. */
 export const FARMER_AUTUMN_LEAVE = 0.5;
 export const FARMER_SAMURAI_CAP = 6;
+
+/** How far each military building's garrison reaches to the paddies it
+ * raises. The hand-off's "that building's radius" was its territory, which is
+ * gone, so these keep those numbers. */
+export const FARMER_PADDY_REACH: Partial<Record<BuildingTypeId, number>> = {
+  [B.watchtower]: 6,
+  [B.fort]: 9,
+  [B.castle]: 12,
+};
+
+/** Rice stipends are counted in shares of a rice, this many to one, so that
+ * the count stays whole whatever the rates in defs/units.ts. */
+export const STIPEND_SHARES = minutes(4);

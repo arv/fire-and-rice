@@ -24,6 +24,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {awayInAutumnSlice} from './harvestLeave.ts';
 import {doorIdx} from './logisticsPlaces.ts';
 import {isWalking, stopWalking, tileOf, walkRoute} from './movement.ts';
 import {peekOrders} from './ordersState.ts';
@@ -158,6 +159,10 @@ function openPlaces(world: World, owner: Owner): Map<EntityId, number> {
   }
   for (const [unitId, to] of getSlice(world, postingsSlice)) {
     if (world.units.get(unitId)?.owner === owner) take(to);
+  }
+  // Warrior-farmers away at the harvest keep their places.
+  for (const [unitId, from] of getSlice(world, awayInAutumnSlice)) {
+    if (world.units.get(unitId)?.owner === owner) take(from);
   }
   return out;
 }

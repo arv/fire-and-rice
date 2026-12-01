@@ -16,11 +16,14 @@ import {
 } from '../defs/economy.ts';
 import {addGoods, goodCount, NO_GOOD} from '../defs/goods.ts';
 import {MIN_CARRIERS} from '../defs/logistics.ts';
+import {FARMER_SAMURAI_CAP} from '../defs/policies.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
 import {unitDef} from '../defs/units.ts';
 import type * as K from '../ids/commandKindEnum.ts';
+import * as PolicyId from '../ids/policyIdEnum.ts';
 import type {GoodId, Owner, UnitTypeId} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
+import * as UnitType from '../ids/unitTypeIdEnum.ts';
 import {travelCost, UNREACHABLE} from '../routing.ts';
 import {
   findBuilding,
@@ -262,6 +265,43 @@ function ownArmoury(
   return b && recruitsSettlers(b) ? b : undefined;
 }
 
+/** A seat's samurai, living and ordered. */
+export function samuraiOf(world: World, owner: Owner): number {
+  let n = 0;
+  for (const u of world.units.values()) {
+    if (u.owner === owner && u.kind === UnitType.samurai && !isDead(u)) n++;
+  }
+  for (const b of world.buildings.values()) {
+    if (b.owner !== owner || b.dead) continue;
+    for (const unit of b.training) if (unit === UnitType.samurai) n++;
+  }
+  return n;
+}
+
+/** Whether the warrior-farmers' cap stands in the way of one more. */
+function samuraiCapReached(world: World, owner: Owner): boolean {
+  return (
+    world.players[owner]?.warriorPolicy === PolicyId.warriorFarmers &&
+    samuraiOf(world, owner) >= FARMER_SAMURAI_CAP
+  );
+}
+
+/** A seat has just become warrior-farmers: orders past the cap are dropped,
+ * the last ordered first. Samurai already armed stay. */
+export function trimSamuraiOrders(world: World, owner: Owner): void {
+  const halls = [...world.buildings.values()]
+    .filter(b => b.owner === owner && !b.dead)
+    .reverse();
+  for (const b of halls) {
+    while (
+      samuraiOf(world, owner) > FARMER_SAMURAI_CAP &&
+      b.training.includes(UnitType.samurai)
+    ) {
+      dropOrder(world, b, UnitType.samurai);
+    }
+  }
+}
+
 export function applyAssembleSoldier(
   world: World,
   playerId: Owner,
@@ -271,6 +311,9 @@ export function applyAssembleSoldier(
   if (!b || b.training.length >= MAX_TRAINING_QUEUE) return;
   const def = unitDef(cmd.unit);
   if (!def?.soldier || gearOf(cmd.unit).length === 0) return;
+  if (cmd.unit === UnitType.samurai && samuraiCapReached(world, playerId)) {
+    return;
+  }
   b.training.push(cmd.unit);
 }
 
@@ -280,16 +323,20 @@ export function applyCancelSoldier(
   cmd: CommandOf<typeof K.cancelSoldier>,
 ): void {
   const b = ownArmoury(world, playerId, cmd.buildingId);
-  if (!b) return;
-  const at = b.training.lastIndexOf(cmd.unit);
+  if (b) dropOrder(world, b, cmd.unit);
+}
+
+/** Take back a building's last order for a kind of soldier. */
+function dropOrder(world: World, b: Building, kind: UnitTypeId): void {
+  const at = b.training.lastIndexOf(kind);
   if (at < 0) return;
   b.training.splice(at, 1);
   // Somebody may now be walking over for an order that is gone.
-  const left = b.training.filter(unit => unit === cmd.unit).length;
+  const left = b.training.filter(unit => unit === kind).length;
   const trainees = getSlice(world, traineesSlice);
   let coming = 0;
   for (const [unitId, t] of trainees) {
-    if (t.to !== b.id || !t.ordered || t.unit !== cmd.unit) continue;
+    if (t.to !== b.id || !t.ordered || t.unit !== kind) continue;
     if (++coming > left) trainees.delete(unitId);
   }
 }

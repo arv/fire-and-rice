@@ -3,6 +3,9 @@
  * minute, for coin. Coin is a good like any other: it is stacked at the
  * door and carried to a store.
  *
+ * A castle town earns coin the same way, without selling anything, and
+ * raises what its owner's markets nearby are paid.
+ *
  * Carriers bring the goods (logisticsMatch.ts asks marketWants here); the
  * sale and the prices are this file's. A sale rarely comes to whole coins,
  * so each market keeps the fraction until it makes one.
@@ -18,13 +21,14 @@ import {
   totalGoods,
 } from '../defs/goods.ts';
 import {
+  CASTLE_TOWN_COIN_PER_MINUTE,
   MARKET_STOCK_PER_GOOD,
   PRICE_DROP_PER_SALE,
   PRICE_RECOVERY,
   PRICE_RECOVERY_TICKS,
   SALE_TICKS,
 } from '../defs/market.ts';
-import {TICKS_PER_SECOND} from '../defs/time.ts';
+import {minutes, TICKS_PER_SECOND} from '../defs/time.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
@@ -34,6 +38,7 @@ import * as PolicyId from '../ids/policyIdEnum.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import {salePrice, SELLABLE_GOODS} from '../market.ts';
+import {townSaleBonus} from '../policies.ts';
 import {dict, num, oneOf} from '../schema.ts';
 import {ownBuilding, type Building, type Unit, type World} from '../world.ts';
 import {consume, produce} from './logisticsLedger.ts';
@@ -59,6 +64,27 @@ const purseSlice = defineSlice(
 
 export function isMarket(b: Building): boolean {
   return b.type === BuildingTypeId.market && b.state === State.built;
+}
+
+const CASTLE_TOWN_COIN_TICKS = minutes(1) / CASTLE_TOWN_COIN_PER_MINUTE;
+
+/** Whoever is at the door of a building's post, ready to work. */
+function atDoor(world: World, b: Building): Unit | undefined {
+  const worker = workerOf(world, b);
+  if (!worker || isWalking(worker)) return undefined;
+  return tileOf(world, worker) === doorIdx(world, b) ? worker : undefined;
+}
+
+/** The castle towns with a merchant at work, which raise nearby sales. */
+function townsAtWork(world: World): Building[] {
+  return [...world.buildings.values()].filter(
+    b =>
+      !b.dead &&
+      !b.paused &&
+      b.type === BuildingTypeId.castleTown &&
+      b.state === State.built &&
+      workerOf(world, b) !== undefined,
+  );
 }
 
 /** How many more of each good a market sells it wants brought, and how many
@@ -110,12 +136,17 @@ function bestOnHand(world: World, b: Building): GoodId | undefined {
 
 /** The sale is made: the good is gone, the coin stacks up, and the next one
  * fetches less. */
-function sell(world: World, b: Building, good: GoodId): void {
+function sell(
+  world: World,
+  b: Building,
+  good: GoodId,
+  townBonus: number,
+): void {
   const player = world.players[b.owner]!;
   const purses = getSlice(world, purseSlice);
   const owed =
     (purses.get(b.id) ?? 0) +
-    salePrice(good, player.priceCut, player.economyPolicy);
+    salePrice(good, player.priceCut, player.economyPolicy, townBonus);
   const coins = Math.floor(owed);
   purses.set(b.id, owed - coins);
   if (coins > 0) {
@@ -138,6 +169,7 @@ function trade(
   b: Building,
   merchant: Unit,
   ticks: () => number,
+  townBonus: () => number,
 ): Trade {
   const selling = getSlice(world, sellingSlice);
   let good = selling.get(b.id);
@@ -158,8 +190,27 @@ function trade(
   merchant.action = Action.work;
   if (advances(world, b)) b.progress++;
   if (b.progress >= b.cycleTicks) {
-    sell(world, b, good);
+    sell(world, b, good, townBonus());
     selling.delete(b.id);
+    b.progress = 0;
+    b.cycleTicks = 0;
+  }
+  return {status: Status.ok, worked: true};
+}
+
+/** A castle town's coin, stacked at its door as a market's is. Shrines and
+ * temples do not hurry it: it is a rate, not a cycle of work (guess). */
+function earn(world: World, b: Building, merchant: Unit): Trade {
+  if (totalGoods(b.outputs) >= buildingDef(b.type).outputCap) {
+    merchant.action = Action.idle;
+    return {status: Status.outputFull, worked: false};
+  }
+  merchant.action = Action.work;
+  b.cycleTicks = CASTLE_TOWN_COIN_TICKS;
+  b.progress++;
+  if (b.progress >= b.cycleTicks) {
+    addGoods(b.outputs, Good.coin, 1);
+    produce(world, Good.coin, 1);
     b.progress = 0;
     b.cycleTicks = 0;
   }
@@ -180,17 +231,23 @@ function recoverPrices(world: World): void {
 function tickMarkets(world: World): void {
   recoverPrices(world);
   const auras = auraSources(world);
+  const towns = townsAtWork(world);
   for (const b of world.buildings.values()) {
-    if (b.dead || !isMarket(b) || b.paused) continue;
-    const merchant = workerOf(world, b);
+    if (b.dead || b.paused || b.state !== State.built) continue;
+    const town = b.type === BuildingTypeId.castleTown;
+    if (!town && !isMarket(b)) continue;
     // An empty post is production's to report.
+    const merchant = atDoor(world, b);
     if (!merchant) continue;
-    if (isWalking(merchant) || tileOf(world, merchant) !== doorIdx(world, b)) {
-      continue;
-    }
-    const now = trade(world, b, merchant, () =>
-      pacedTicks(world, b, auras, SALE_TICKS),
-    );
+    const now = town
+      ? earn(world, b, merchant)
+      : trade(
+          world,
+          b,
+          merchant,
+          () => pacedTicks(world, b, auras, SALE_TICKS),
+          () => townSaleBonus(b, towns),
+        );
     b.status = now.status;
     b.missing = NO_GOOD;
     // Production has already let the average fall for this tick.
