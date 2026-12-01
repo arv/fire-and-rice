@@ -3,6 +3,7 @@
  * trade's work, the soldiers' fighting, and falling. All made in code
  * (rig.ts), from each design's own pose.
  */
+import * as THREE from 'three';
 import type {PosedClip} from '../walker/bakeBones.ts';
 import type {Rig} from './rig.ts';
 
@@ -237,6 +238,14 @@ function working(rig: Rig, t: number, style: WorkStyle): void {
   }
 }
 
+/** How far ahead of the right hand the left takes the spear, in metres. */
+const LEFT_HAND_AHEAD = 0.18;
+
+/** In degrees: how far the right arm comes in across the body, and the chest
+ * turns, to bring the shaft within the left hand's reach. */
+const GRIP_INWARD = 50;
+const GRIP_TWIST = -18;
+
 /** The ashigaru's spear, which stands upright in the right hand, laid level
  * and pointing ahead. */
 function levelSpear(rig: Rig, out: number, tipUp: number): void {
@@ -245,9 +254,25 @@ function levelSpear(rig: Rig, out: number, tipUp: number): void {
   // About the wrist, the point from up to forward.
   const arm = -16 - 34 * out + (14 - 14 * out);
   rig.turn('hand_r', 'x', 90 - tipUp - arm);
+  rig.turn('spine_03', 'y', GRIP_TWIST);
+  rig.turn('upperarm_r', 'y', GRIP_INWARD);
+  // The wrist turns back by both, so the point still looks ahead.
+  rig.turn('hand_r', 'y', -GRIP_INWARD - GRIP_TWIST);
+  // Which way the elbow bends, before the hand is taken to the shaft.
   rig.turn('upperarm_l', 'x', -52 - 14 * out);
   rig.turn('upperarm_l', 'y', -28);
   rig.turn('lowerarm_l', 'x', -26 + 14 * out);
+  const up = THREE.MathUtils.degToRad(tipUp);
+  const palm = rig.where('hand_r').lerp(rig.where('middle_01_r'), 0.5);
+  rig.reach(
+    'upperarm_l',
+    'lowerarm_l',
+    'hand_l',
+    palm.addScaledVector(
+      new THREE.Vector3(0, Math.sin(up), Math.cos(up)),
+      LEFT_HAND_AHEAD,
+    ),
+  );
 }
 
 /**

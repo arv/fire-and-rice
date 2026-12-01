@@ -16,6 +16,7 @@ import {bakeGroup, TEAM} from './bake.ts';
 import {heldPhase, workStyle} from './clips.ts';
 import {loadGameArt} from './gameArt.ts';
 import {clipFor, designOf, type UnitSeen} from './peopleLayer.ts';
+import {rigOf} from './rig.ts';
 import {personKeys} from './unitKit.ts';
 
 describe('without the art', () => {
@@ -81,6 +82,48 @@ describe('the floor under a building', () => {
 
   it('raises the art no further than a limit', () => {
     expect(floorUnder(map(8), footprint, true)).toBeCloseTo(1.125 + 0.3);
+  });
+});
+
+describe('reaching with a limb', () => {
+  // An arm of two half-metre bones, slightly bent, hanging from the origin.
+  const arm = () => {
+    const root = new THREE.Group();
+    const bones = ['shoulder', 'elbow', 'wrist'].map(name => {
+      const bone = new THREE.Bone();
+      bone.name = name;
+      return bone;
+    });
+    const [shoulder, elbow, wrist] = bones as [
+      THREE.Bone,
+      THREE.Bone,
+      THREE.Bone,
+    ];
+    elbow.position.set(0, -0.4, -0.3);
+    wrist.position.set(0, -0.4, 0.3);
+    root.add(shoulder);
+    shoulder.add(elbow);
+    elbow.add(wrist);
+    return rigOf(root);
+  };
+
+  it('brings the end to a target within reach, keeping its lengths', () => {
+    const rig = arm();
+    const target = new THREE.Vector3(0.3, -0.2, 0.5);
+    rig.reach('shoulder', 'elbow', 'wrist', target);
+    expect(rig.where('wrist').distanceTo(target)).toBeLessThan(1e-4);
+    expect(rig.where('elbow').distanceTo(rig.where('shoulder'))).toBeCloseTo(
+      0.5,
+    );
+    expect(rig.where('wrist').distanceTo(rig.where('elbow'))).toBeCloseTo(0.5);
+  });
+
+  it('points straight at one that is too far', () => {
+    const rig = arm();
+    rig.reach('shoulder', 'elbow', 'wrist', new THREE.Vector3(0, 0, 3));
+    const end = rig.where('wrist');
+    expect(end.z).toBeCloseTo(1, 3);
+    expect(end.length()).toBeCloseTo(1, 3);
   });
 });
 

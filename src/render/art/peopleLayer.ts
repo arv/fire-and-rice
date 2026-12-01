@@ -294,7 +294,9 @@ export class PeopleLayer {
         horse.fadeRow,
         horse.fade,
       );
-      body = this.#onBack(world, horse.row, this.#body);
+      // A dead rider has left the saddle. Following a horse that rolls over
+      // would turn its own fall upright again.
+      if (!dead) body = this.#onBack(world, horse.row, this.#body);
       if (name === 'brace' || name === 'haul' || name === 'work') name = 'idle';
     }
     const clip = clipOf(model.bake, name);

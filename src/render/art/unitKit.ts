@@ -249,6 +249,8 @@ async function person(
   library: ArtLibrary,
   atlas: ArtAtlas,
   recipe: UnitRecipe,
+  /** Gets what a rider's pose places but the saddle holds. */
+  saddle: THREE.Group,
 ): Promise<PersonModel> {
   const role = roleOf(recipe.key);
   // The rider without its horse, which is a walker of its own.
@@ -256,7 +258,7 @@ async function person(
   const body = unit.children[0]!;
   if (role === 'rider') {
     seat(body);
-    unit.add(stirrups(body));
+    saddle.add(stirrups(body));
   }
   if (role === 'civilian') sash(body);
   await library.texturesReady();
@@ -270,7 +272,6 @@ async function person(
   const chest = index('spine_03');
   const hand = index('hand_l');
   const handAt = jointAt(body, 'hand_l').applyMatrix4(toBind(skeleton, hand));
-  // The stirrups hang from no bone: they go with the hips.
   const geometry = skinnedGeometry(unit, skeleton, atlas, index('pelvis'));
   const anchors = anchorsOf(body, skeleton, chest);
   const mover: Mover = {
@@ -326,7 +327,12 @@ function backBone(meshes: readonly THREE.SkinnedMesh[]): number {
 
 const HORSE_CLIPS = ['Idle', 'Walk', 'Gallop', 'Death'];
 
-async function horses(library: ArtLibrary, atlas: ArtAtlas): Promise<HorseKit> {
+async function horses(
+  library: ArtLibrary,
+  atlas: ArtAtlas,
+  /** The ridden horse's stirrups, placed under its rider's feet. */
+  saddle: THREE.Group,
+): Promise<HorseKit> {
   const saddled = await buildHorse(STANDING);
   const root = saddled.object;
   root.updateMatrixWorld(true);
@@ -336,6 +342,8 @@ async function horses(library: ArtLibrary, atlas: ArtAtlas): Promise<HorseKit> {
   const headAt = skeleton.bones.findIndex(b => b.name === 'Head');
   const head = headAt < 0 ? back : headAt;
   const bit = saddled.bit.clone().applyMatrix4(toBind(skeleton, head));
+  // On the horse, so that they stay with it when the rider falls.
+  root.add(saddle);
   const bare = await buildPackHorse(library, STANDING, false);
   const laden = await buildPackHorse(library, STANDING, true);
   await library.texturesReady();
@@ -391,12 +399,13 @@ export async function makeUnitKit(
 ): Promise<UnitKit> {
   const people = new Map<string, PersonModel>();
   // One at a time: posing shares the library's pieces.
+  const saddle = new THREE.Group();
   for (const key of personKeys()) {
     const recipe = UNIT_RECIPES.find(r => r.key === key);
     if (!recipe) throw new Error(`no design for ${key}`);
-    people.set(key, await person(library, atlas, recipe));
+    people.set(key, await person(library, atlas, recipe, saddle));
   }
-  const horseKit = await horses(library, atlas);
+  const horseKit = await horses(library, atlas, saddle);
   const boatGroup = await buildBoat(library, 0xffffff);
   await library.texturesReady();
   // The design lies bow west; the game's things face +z.
