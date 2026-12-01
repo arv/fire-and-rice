@@ -29,7 +29,7 @@ function coast(wet: (dx: number, dy: number) => boolean): MapView {
 
 function pierOn(map: MapView) {
   const side = seaSide(map, HARBOUR) as Facing;
-  return fitPier(map, HARBOUR, side, 0.1);
+  return fitPier(map, HARBOUR, side);
 }
 
 describe('fitPier', () => {
@@ -40,14 +40,27 @@ describe('fitPier', () => {
     ['west', -1, 0],
   ] as const)('runs straight out to sea to the %s', (_, dx, dz) => {
     const map = coast((x, y) => x * dx + y * dz > 1);
-    const {line, moor} = pierOn(map)!;
+    const {line, arm, moor} = pierOn(map)!;
     expect(heading(line.turn).x).toBeCloseTo(dx);
     expect(heading(line.turn).z).toBeCloseTo(dz);
+    // Bent round a berth: the arm lies across the end, over water, and the
+    // boat lies along it, between it and the shore.
+    expect(arm).not.toBeNull();
+    expect(heading(arm!.turn).x * dx + heading(arm!.turn).z * dz).toBeCloseTo(
+      0,
+    );
+    const end = onJetty(arm!, arm!.length);
+    expect(heightAt(map, end.x, end.z)).toBeLessThan(WATER_SURFACE - 0.08);
+    expect(moor.heading).toBeCloseTo(arm!.turn);
+    const out = (x: number, y: number): number => x * dx + y * dz;
+    expect(out(moor.x, moor.y)).toBeLessThan(out(end.x, end.z));
     const tip = onJetty(line, line.length);
     expect(heightAt(map, tip.x, tip.z)).toBeLessThan(WATER_SURFACE - 0.19);
     // The boat lies on water, clear of the planks.
     expect(heightAt(map, moor.x, moor.y)).toBeLessThan(WATER_SURFACE - 0.1);
-    expect(line.level).toBeGreaterThan(WATER_SURFACE + 0.11);
+    expect(line.level).toBeGreaterThan(WATER_SURFACE + 0.13);
+    // It starts back from the bank, on ground as high as its planks.
+    expect(heightAt(map, line.x, line.z)).toBeGreaterThan(line.level - 0.05);
   });
 
   it.each([
@@ -76,7 +89,7 @@ describe('fitPier', () => {
 
   it('has none where the sea has been taken away', () => {
     const map = coast(() => false);
-    expect(fitPier(map, HARBOUR, 0, 0.1)).toBeNull();
+    expect(fitPier(map, HARBOUR, 0)).toBeNull();
   });
 
   it('knows the boat at its berth, and no other', () => {

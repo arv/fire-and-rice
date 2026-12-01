@@ -15,7 +15,6 @@ import type {
 } from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
 import {seaSide} from '../sim/sea.ts';
-import {floorUnder} from './floor.ts';
 import {fitJetty, stageAt, waterSide, type Jetty, type Stage} from './jetty.ts';
 import {fitPier, type Pier} from './pier.ts';
 
@@ -60,8 +59,7 @@ export function stanceOf(
   }
   if (b.type === BuildingTypeId.harbour) {
     const sea = seaSide(map, f);
-    const pier =
-      sea === null ? null : fitPier(map, f, sea, floorUnder(map, f, true));
+    const pier = sea === null ? null : fitPier(map, f, sea);
     return {turn: facingTurn(sea ?? b.facing), stage: null, jetty: null, pier};
   }
   return {turn: facingTurn(b.facing), stage: null, jetty: null, pier: null};

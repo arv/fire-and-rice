@@ -439,21 +439,22 @@ than a real one). The horse is Quaternius's, standing, without a saddle.
   stay on the sim's door tile. A player's door is always south, so a player
   cannot build where water lies directly south. **Erik approved the look** (2026-12-01).
 
-- **The harbour's pier** (`pier.ts`, `art/jettyPieces.ts`). The design has no
-  water of its own either: its stone quay, with the storehouse on it, stands along
-  the seaward side of the square, and the landward half is left as the
-  ground is. Stone goes on down under the quay's walls where the ground
-  falls to the sea, and there is no footing of earth (`noFooting`). The harbour turns
-  by quarter turns to the side with the most sea, as before (a quay 12 m
-  square would overhang its neighbours at any other turn). A plank pier runs
-  from the quay's front toward the tile the boats berth on (`sim/sea.ts`), out
-  to where the water is deep enough to be seen; where the sea touches only a
-  corner of the square it runs aslant past that corner. It crosses only the
-  harbour's own tiles and water. A boat at the berth is drawn beside the
-  pier's end, and every boat floats at the water's surface (they were drawn
-  on the bed). The ghost and the site show the same pier. An inlet one tile
-  wide is drawn too shallow to show as water, by the water's own art; the
-  pier still runs up it. **Erik has not seen this decided.**
+- **The harbour's jetty** (`pier.ts`, `art/jettyPieces.ts`). The design has
+  no water, no quay and no yard of its own: a storehouse on a low stone
+  plinth, cargo and a night lantern standing on the ground, and the rest of
+  the square left as the ground is, with no footing of earth (`noFooting`)
+  and no pad while it is built. Erik found a stone quay, filling the square
+  or half of it, too much of a slab (2026-12-01). The harbour turns by quarter
+  turns to the side with the most sea, as before. A plank jetty runs from
+  before the storehouse's door, across the bank, toward the tile the boats
+  berth on (`sim/sea.ts`), out to where the water is deep enough to be seen,
+  and there bends round a berth, as the first design's did. Where the sea
+  touches only a corner of the square it runs aslant past that corner. It
+  crosses only the harbour's own tiles and water. A boat at the berth is
+  drawn lying in it, and every boat floats at the water's surface (they were
+  drawn on the bed). The ghost and the site show the same jetty. An inlet one
+  tile wide is drawn too shallow to show as water, by the water's own art;
+  the jetty still runs up it. **Erik has not seen this decided.**
 
 Still stand-ins: the ground's shape and paint, health bars and badges.
 

@@ -507,7 +507,7 @@ export class Buildings {
     const side = buildingDef(b.type).size;
     this.#sphere.center.set(b.x + side / 2, floor + height / 2, b.y + side / 2);
     const line = entry.stance.jetty ?? entry.stance.pier?.line;
-    const reach = line?.length ?? 0;
+    const reach = (line?.length ?? 0) + (entry.stance.pier?.arm?.length ?? 0);
     this.#sphere.radius = side * 0.75 + height / 2 + SHADOW_ROOM + reach;
     if (!frustum.intersectsSphere(this.#sphere)) return;
     const {model, matrix, square, tint, jetty} = look.art;
@@ -517,8 +517,11 @@ export class Buildings {
       if (piece.along <= built) art.add(piece.model, piece.matrix, tint);
     }
     if (b.state === BuildingState.site) {
-      // A stage on piles has no pad of earth under it.
-      if (!entry.stance.stage) art.add(art.kit.pad(side), square, tint);
+      // A stage on piles has no pad of earth under it, nor has a harbour,
+      // which stands on the ground as it is.
+      if (!entry.stance.stage && b.type !== BuildingTypeId.harbour) {
+        art.add(art.kit.pad(side), square, tint);
+      }
       art.add(art.kit.scaffold(side), square, tint);
       // The building rises inside its scaffold.
       if (b.build01 > 0) {
