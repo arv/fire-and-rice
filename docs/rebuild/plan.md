@@ -368,15 +368,15 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Each mission offers only its own buildings (Erik: "disable the buildings that are not part of the campaign") | Merged; Erik approved the lists. Missions 1 to 4 have no policies; mission 5's briefing explains both |
 | The fisher stands too far from the water (Erik) | Merged. Turning the fishery and its jetty waits until the game is fun |
 | The game drops to 10 fps (Erik) | Culling is not the cause; the graphics chip is. Erik chose simpler shadow edges and no edge smoothing on a dense screen; being checked |
-| Folded steel does nothing | Done on `arv/sengoku-folded-steel` (`4e99e3a6`): bought once, shared by every swordsmith; not merged |
+| Folded steel does nothing | Merged: bought once, shared by every swordsmith; new samurai start at rank 1 |
 
 ### Wave 5 (started 2026-12-01)
 
 | Task | State |
 |---|---|
-| Sound | Done on `arv/sengoku-sound-27579b` (`5687123d`): all generated in code; nobody has listened yet; not merged |
-| Worker and soldier animations | Done on `arv/sengoku-animations-ba46af` (`9a776db0`); judged from still frames only; not merged |
-| Goods | Running |
+| Sound | Merged: all generated in code; nobody has listened yet. Muskets fired from inside buildings are silent |
+| Worker and soldier animations | Merged; judged from still frames only |
+| Goods | Done on `arv/sengoku-goods-art-ceb4ea`, not merged. Erik: decorative stock on buildings "should all go"; being removed |
 | Landscape | Running |
 
 ### Later
