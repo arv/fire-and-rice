@@ -357,7 +357,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Winning: conquest, prestige and its countdown, surrender, end screen, server-decided matches | Merged 2026-12-01. Prestige goal 300 (Erik) |
 | Screens: distribution, statistics, clickable notifications, minimap overlays | Merged 2026-12-01. Rivals' army and rice stay hidden until the match ends (Erik: "Keep them hidden"); only prestige compares live. Known: the top bar wraps to two rows at 1280 px |
 | Map editor finish | Merged 2026-12-01: map checks, fairness table, buildable-room view, new brushes, safe saving |
-| New campaign | Merged 2026-12-01: five missions as outlined (Erik: "Build the five missions as outlined"), from The Mountain Valley to The Road to Kyoto. Only mission 1 has been played by hand; 2–5 are won by a headless stand-in. Mission 4 may be too easy |
+| New campaign | Merged 2026-12-01: five missions as outlined (Erik: "Build the five missions as outlined"), from The Mountain Valley to The Road to Kyoto. Only mission 1 has been played by hand; 2–5 are won by a headless stand-in. Mission 4 may be too easy. Erik then asked for a policy mission: "The House Laws" is merged as a sixth mission, with save and replay versions raised to 101 (old saves and replays are refused); not yet played by hand |
 
 ### Playtest fixes (2026-12-01)
 
@@ -368,6 +368,16 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Each mission offers only its own buildings (Erik: "disable the buildings that are not part of the campaign") | Merged; Erik approved the lists. Missions 1 to 4 have no policies; mission 5's briefing explains both |
 | The fisher stands too far from the water (Erik) | Merged. Turning the fishery and its jetty waits until the game is fun |
 | The game drops to 10 fps (Erik) | Culling is not the cause; the graphics chip is. Erik chose simpler shadow edges and no edge smoothing on a dense screen; being checked |
+| Folded steel does nothing | Done on `arv/sengoku-folded-steel` (`4e99e3a6`): bought once, shared by every swordsmith; not merged |
+
+### Wave 5 (started 2026-12-01)
+
+| Task | State |
+|---|---|
+| Sound | Done on `arv/sengoku-sound-27579b` (`5687123d`): all generated in code; nobody has listened yet; not merged |
+| Worker and soldier animations | Done on `arv/sengoku-animations-ba46af` (`9a776db0`); judged from still frames only; not merged |
+| Goods | Running |
+| Landscape | Running |
 
 ### Later
 
