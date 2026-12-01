@@ -37,9 +37,9 @@ function Offer(props: {from: Owner; hooks: HudHooks}): JSX.Element {
       </h2>
       <p>
         For two seasons its army and its year’s rice have been under a third of
-        yours. As your vassal it stops fighting, sends you {TRIBUTE_PERCENT}% of
-        its rice harvest and counts as defeated. Neither of you can attack the
-        other.
+        yours. As your vassal it stops fighting, except to defend its town from
+        other players. It sends you {TRIBUTE_PERCENT}% of its rice harvest and
+        counts as defeated. Neither of you can attack the other.
       </p>
       <Show when={props.hooks.onCommand}>
         <div class="answers">
@@ -80,7 +80,7 @@ export function Vassals(): JSX.Element {
         <For each={all()}>
           {tie => (
             <li
-              title={`A vassal fights nobody, sends its lord ${TRIBUTE_PERCENT}% of its rice harvest and counts as defeated.`}
+              title={`A vassal only defends its own town. It sends its lord ${TRIBUTE_PERCENT}% of its rice harvest and counts as defeated.`}
             >
               <Swatch seat={tie.vassal} />
               <Show

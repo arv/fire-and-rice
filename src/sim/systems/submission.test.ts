@@ -371,7 +371,7 @@ describe('the end of fighting', () => {
     expect(stranger.hp).toBe(stranger.maxHp);
   });
 
-  it('leaves a third seat free to attack a vassal that will not answer', () => {
+  it('leaves a vassal away from its town open to a third seat', () => {
     const world = court(human, ai, human);
     const theirs = man(world, 1, 21, 20);
     swear(world, 1, 0);
@@ -556,6 +556,155 @@ describe('the end of fighting', () => {
     expect(friends.held).toBe(0);
     expect(friends.apart).toBeGreaterThan(0.3);
     expect(friends.apart).toBeLessThan(0.5);
+  });
+});
+
+describe('a vassal defending its town', () => {
+  /** Seat 1 serves seat 0 and seat 2 is nobody's friend. The vassal's
+   * headquarters covers x 30..32, so its town reaches west to x 20. */
+  function town() {
+    const world = court(human, ai, human);
+    const hq = built(world, 1, BuildingTypeId.headquarters, 30, 30);
+    swear(world, 1, 0);
+    return {world, hq};
+  }
+
+  const volleyAt = (gun: Unit, x: number, y: number): SimCommand => ({
+    kind: K.useAbility,
+    unitIds: [gun.id],
+    ability: Ability.volley,
+    x: Math.floor(x),
+    y: Math.floor(y),
+  });
+
+  it("fights a third seat's soldiers near its buildings", () => {
+    const {world} = town();
+    const guard = man(world, 1, 26, 31);
+    const raider = man(world, 2, 25, 31);
+    run(world, 100);
+    expect(raider.hp).toBeLessThan(raider.maxHp);
+    expect(guard.hp).toBeLessThan(guard.maxHp);
+  });
+
+  it('does not strike back away from them, a site of its own or not', () => {
+    const {world} = town();
+    // Nothing unfinished is a town to defend: a site laid far off would
+    // otherwise take the fight with it.
+    placeBuilding(world, BuildingTypeId.woodcutter, 1, O + 8, O + 10);
+    const stray = man(world, 1, 6, 10);
+    const raider = man(world, 2, 5, 10);
+    run(world, 100);
+    expect(stray.hp).toBeLessThan(stray.maxHp);
+    expect(raider.hp).toBe(raider.maxHp);
+    expect(stray.targetId).toBe(NO_ID);
+  });
+
+  it('lets go of whoever leaves, and follows no further', () => {
+    const {world} = town();
+    const guard = man(world, 1, 26, 31);
+    const raider = man(world, 2, 24, 31);
+    run(world, 5);
+    expect(guard.targetId).toBe(raider.id);
+    give(world, 2, {
+      kind: K.moveUnits,
+      unitIds: [raider.id],
+      x: O + 3,
+      y: O + 31,
+      queue: false,
+    });
+    run(world, 400);
+    expect(raider.x).toBeLessThan(O + 5);
+    expect(guard.targetId).toBe(NO_ID);
+    expect(guard.x).toBeGreaterThan(O + 18);
+  });
+
+  it('never turns on a foe outside its town that bars its way', () => {
+    const {world} = town();
+    const guard = man(world, 1, 15, 31);
+    // One intruder just inside the town, and one standing just outside it,
+    // in the way.
+    const intruder = man(world, 2, 20, 31);
+    const barrier = man(world, 2, 17, 31);
+    give(world, 2, {
+      kind: K.holdPosition,
+      unitIds: [intruder.id, barrier.id],
+    });
+    let targeted = false;
+    for (let t = 0; t < 100; t++) {
+      run(world, 1);
+      targeted ||= guard.targetId === barrier.id;
+    }
+    expect(targeted).toBe(false);
+    expect(barrier.hp).toBe(barrier.maxHp);
+  });
+
+  it("leaves a third seat's workers and walls alone, ordered or not", () => {
+    const {world} = town();
+    const tower = built(world, 2, BuildingTypeId.watchtower, 22, 31);
+    const worker = man(world, 2, 25, 33, settler);
+    const soldier = man(world, 1, 24, 32);
+    const gun = man(world, 1, 26, 33, musketeer);
+    gun.ammo = 5;
+    run(world, 100);
+    for (const targetId of [tower.id, worker.id]) {
+      give(world, 1, {
+        kind: K.attackTarget,
+        unitIds: [soldier.id],
+        targetId,
+      });
+      run(world, 100);
+    }
+    for (const at of [tower, worker]) {
+      give(world, 1, volleyAt(gun, at.x, at.y));
+      run(world, 100);
+    }
+    expect(tower.hp).toBe(tower.maxHp);
+    expect(worker.hp).toBe(worker.maxHp);
+    expect(gun.ammo).toBe(5);
+  });
+
+  it('volleys a soldier in its town, and fires on one from its walls', () => {
+    const {world} = town();
+    const gun = man(world, 1, 25, 25, musketeer);
+    gun.ammo = 5;
+    const raider = man(world, 2, 25, 29, samurai);
+    give(world, 1, volleyAt(gun, raider.x, raider.y));
+    run(world, 2);
+    expect(gun.ammo).toBe(4);
+
+    const {world: other} = town();
+    const tower = built(other, 1, BuildingTypeId.watchtower, 30, 20);
+    const lookout = man(other, 1, 30, 18, musketeer);
+    lookout.ammo = 5;
+    lookout.inside = true;
+    lookout.homeId = tower.id;
+    man(other, 2, 25, 20, samurai);
+    run(other, 20);
+    expect(lookout.ammo).toBeLessThan(5);
+  });
+
+  it('besieges nobody, and can itself be besieged by a third seat', () => {
+    const {world} = town();
+    const theirCastle = built(world, 2, BuildingTypeId.castle, 22, 40);
+    const ownCastle = built(world, 1, BuildingTypeId.castle, 40, 40);
+    man(world, 1, 22, 43);
+    man(world, 2, 40, 43);
+    run(world, 200);
+    expect(theirCastle.hp).toBe(theirCastle.maxHp);
+    expect(ownCastle.hp).toBeLessThan(ownCastle.maxHp);
+  });
+
+  it('is at peace with another vassal of its lord', () => {
+    const world = court(human, ai, ai);
+    built(world, 1, BuildingTypeId.headquarters, 30, 30);
+    built(world, 2, BuildingTypeId.headquarters, 20, 30);
+    swear(world, 1, 0);
+    swear(world, 2, 0);
+    const one = man(world, 1, 27, 31);
+    const two = man(world, 2, 26, 31);
+    run(world, 200);
+    expect(one.hp).toBe(one.maxHp);
+    expect(two.hp).toBe(two.maxHp);
   });
 });
 

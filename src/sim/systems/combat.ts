@@ -11,7 +11,8 @@
  *   falls.
  * - Hold: only what is within reach, and it never takes a step.
  *
- * Nobody takes, keeps or strikes a target its seat may not harm (peace.ts).
+ * Nobody takes, keeps or strikes a target its seat may not harm: peace.ts
+ * says what a vassal may.
  */
 import type {Rng} from '../../shared/rng.ts';
 import {
@@ -50,7 +51,7 @@ import {
 } from './fortifications.ts';
 import {isWalking, stopWalking, walkTo} from './movement.ts';
 import {orderState, type OrderState} from './ordersState.ts';
-import {mayHarm} from './peace.ts';
+import {mayAssault, mayStrike} from './peace.ts';
 import {separate} from './separation.ts';
 import type {System} from './system.ts';
 
@@ -101,12 +102,10 @@ function acquireUnit(
     for (let gx = Math.max(0, cx - 1); gx <= cx + 1; gx++) {
       if (gx >= grid.side) break;
       for (const other of grid.cells[gy * grid.side + gx]!) {
-        if (!mayHarm(world, unit.owner, other.owner) || isDead(other)) {
-          continue;
-        }
+        if (other.owner === unit.owner || isDead(other)) continue;
         if (wanted && !wanted(other)) continue;
         const dist = distance(unit, other.x, other.y);
-        if (dist > radius) continue;
+        if (dist > radius || !mayStrike(world, unit.owner, other)) continue;
         // Anybody who cannot fight back is easy prey.
         const prey = unitDef(other.kind).soldier ? counter(unit, other) : 1.2;
         const score = dist / prey;
@@ -130,7 +129,7 @@ function acquireBuilding(
   let best: Building | undefined;
   let bestDist = Infinity;
   for (const b of walls) {
-    if (b.dead || !mayHarm(world, unit.owner, b.owner)) continue;
+    if (b.dead || !mayAssault(world, unit.owner, b.owner)) continue;
     const dist = wallDistance(unit, footprintOf(b));
     if (dist <= radius && dist < bestDist) {
       best = b;
@@ -168,7 +167,7 @@ function strikeUnit(
   // whoever hit it.
   if (
     unitDef(defender.kind).soldier &&
-    mayHarm(world, defender.owner, attacker.owner) &&
+    mayStrike(world, defender.owner, attacker) &&
     (defender.targetId === NO_ID || findBuilding(world, defender.targetId)) &&
     !isDisengaging(world, defender)
   ) {
@@ -208,13 +207,14 @@ function engage(
 }
 
 /** The enemy unit that is this soldier's target, if it is still there and
- * still fair game: a pledge of submission ends a fight under way. */
+ * still fair game: a pledge of submission ends a fight under way, and a
+ * vassal lets go of whoever leaves its town. */
 function targetUnit(world: World, unit: Unit): Unit | undefined {
   const target = world.units.get(unit.targetId);
   return target &&
     !isDead(target) &&
     !target.inside &&
-    mayHarm(world, unit.owner, target.owner)
+    mayStrike(world, unit.owner, target)
     ? target
     : undefined;
 }
@@ -226,7 +226,7 @@ function foeBuilding(
   id: number,
 ): Building | undefined {
   const b = findBuilding(world, id);
-  return b && mayHarm(world, unit.owner, b.owner) ? b : undefined;
+  return b && mayAssault(world, unit.owner, b.owner) ? b : undefined;
 }
 
 /** Stand and fight only what reaches. A target that steps out of reach is
@@ -356,7 +356,9 @@ function fightTheLine(
   unit: Unit,
 ): boolean {
   const holder = world.units.get(held.get(unit.id) ?? NO_ID);
-  if (!holder || isDead(holder)) return false;
+  if (!holder || isDead(holder) || !mayStrike(world, unit.owner, holder)) {
+    return false;
+  }
   unit.targetId = holder.id;
   stopWalking(unit);
   return true;

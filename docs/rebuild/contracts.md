@@ -49,9 +49,12 @@ as `FLAG_ABILITY` and `FLAG_COOLING`. All damage goes through
 get in and out, is systems/garrisons.ts. `attackTarget` does nothing unless
 the ordering seat sees the target (systems/sight.ts).
 
-**Who may harm whom is `mayHarm()` (systems/peace.ts), not "another owner".**
-A vassal harms nobody and its lord does not harm it. Anything new that does
-harm asks it. `lord` on a player record names a vassal's lord;
+**Who may harm whom is systems/peace.ts, not "another owner".** A lord and
+its vassal, and two vassals of one lord, are at peace (`atPeace`). A vassal
+only defends itself: it strikes a foe's soldiers near its finished buildings
+(`mayStrike`, which takes the unit, because where it stands matters) and
+attacks no building (`mayAssault`). Anything new that does harm asks one of
+the last two. `lord` on a player record names a vassal's lord;
 `countsAsDefeated()` (systems/submission.ts) is for whoever judges the match.
 A vassal is still `alive`, ticks and takes orders: a computer seat that is one
 may send what it likes, and the sim does the refusing.

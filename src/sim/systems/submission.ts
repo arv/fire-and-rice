@@ -16,8 +16,8 @@
  * the count starts over. With several humans each is offered to on its own
  * count, and the first to accept is the lord.
  *
- * A vassal is `lord` on its player record. It stops fighting (peace.ts) and
- * goes on with everything else. Of the rice it reaps, a share goes straight
+ * A vassal is `lord` on its player record. It stops fighting, but for
+ * defending its town (peace.ts), and goes on with everything else. Of the rice it reaps, a share goes straight
  * into its lord's store: goods lie only at buildings, and no carrier works
  * for two seats. It is not eliminated; countsAsDefeated() is for whoever
  * judges the match.

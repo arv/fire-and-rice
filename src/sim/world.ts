@@ -220,9 +220,9 @@ export const PLAYER = record({
   /** The share (0..1) that repeated sales have knocked off each good's
    * market price; no entry = full price. */
   priceCut: goods,
-  /** The seat this one is a vassal of, or -1. A vassal fights nobody,
-   * sends its lord a share of its rice and counts as defeated for victory
-   * (systems/submission.ts). */
+  /** The seat this one is a vassal of, or -1. A vassal fights only to
+   * defend its town, sends its lord a share of its rice and counts as
+   * defeated for victory (systems/submission.ts). */
   lord: int(),
   /** The computer seats whose offer of submission waits for this seat's
    * answer. */

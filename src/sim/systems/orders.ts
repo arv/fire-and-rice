@@ -54,7 +54,7 @@ import {
   type LegMode,
   type Waypoint,
 } from './ordersState.ts';
-import {mayHarm} from './peace.ts';
+import {mayAssault, mayStrike} from './peace.ts';
 import {seesBuilding, seesTile} from './sight.ts';
 import {getSlice, type System} from './system.ts';
 
@@ -118,7 +118,7 @@ function hostileBuildingAt(
   const {map} = world;
   if (x < 0 || y < 0 || x >= map.size || y >= map.size) return undefined;
   const b = findBuilding(world, map.buildingAt[y * map.size + x]!);
-  if (!b || !mayHarm(world, playerId, b.owner) || !isAttackable(b)) {
+  if (!b || !mayAssault(world, playerId, b.owner) || !isAttackable(b)) {
     return undefined;
   }
   return seesBuilding(world, playerId, b) ? b : undefined;
@@ -513,13 +513,13 @@ function applyAttackTarget(
     unit &&
     !isDead(unit) &&
     !unit.inside &&
-    mayHarm(world, playerId, unit.owner) &&
+    mayStrike(world, playerId, unit) &&
     seesTile(world, playerId, unit.x, unit.y)
       ? unit
       : undefined;
   const wall =
     building &&
-    mayHarm(world, playerId, building.owner) &&
+    mayAssault(world, playerId, building.owner) &&
     isAttackable(building) &&
     seesBuilding(world, playerId, building)
       ? building
