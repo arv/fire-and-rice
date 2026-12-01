@@ -26,6 +26,8 @@ import {
 } from '../defs/goods.ts';
 import {
   BUILDER_LINGER_TICKS,
+  EASE_MOST,
+  EASE_SHARES,
   FLATTEN_TICKS_PER_TILE,
   LEVEL_WITHIN,
 } from '../defs/logistics.ts';
@@ -34,6 +36,7 @@ import {worksThisTick} from '../defs/seasons.ts';
 import {upgradeDef} from '../defs/upgrades.ts';
 import {
   footprintCentre,
+  footprintDistance,
   footprintOf,
   forEachFootprintTile,
   placementProblem,
@@ -44,11 +47,14 @@ import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Event from '../ids/eventKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
+import * as Node from '../ids/nodeIdEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
+import * as Terrain from '../ids/terrainIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {GoodId, Owner, UpgradeId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
+import {inPlayArea} from '../map.ts';
 import {travelCost, UNREACHABLE} from '../routing.ts';
 import {dict, int} from '../schema.ts';
 import {mayPlace, tierHeld} from '../tiers.ts';
@@ -439,8 +445,42 @@ function level(world: World, b: Building): boolean {
     world.map.height[i] = to;
     tileChanged(world, i);
   }
+  easeSurroundings(world, b, to);
   done.delete(b.id);
   return true;
+}
+
+/** Ease the hill round a levelled footprint toward its height, ring by ring
+ * (EASE_SHARES), so that the ground ramps into the site. Tiles that are
+ * someone's are left alone: water, other buildings and their sites, paving
+ * and anything growing or lying there. */
+export function easeSurroundings(world: World, b: Building, to: number): void {
+  const {map} = world;
+  const f = footprintOf(b);
+  const reach = EASE_SHARES.length;
+  for (let y = f.y - reach; y < f.y + f.side + reach; y++) {
+    for (let x = f.x - reach; x < f.x + f.side + reach; x++) {
+      const ring = footprintDistance(f, x, y);
+      if (ring < 1 || ring > reach || !inPlayArea(map, x, y)) continue;
+      const i = tileIdx(x, y, map.size);
+      if (
+        map.terrain[i] === Terrain.water ||
+        map.buildingAt[i] !== -1 ||
+        map.pathLevel[i] !== 0 ||
+        map.node[i] !== Node.none
+      ) {
+        continue;
+      }
+      const at = map.height[i]!;
+      const move = (to - at) * EASE_SHARES[ring - 1]!;
+      const eased = Math.fround(
+        at + Math.max(-EASE_MOST, Math.min(EASE_MOST, move)),
+      );
+      if (eased === at) continue;
+      map.height[i] = eased;
+      tileChanged(world, i);
+    }
+  }
 }
 
 /** Put one tick of building into a job whose materials are all in. */

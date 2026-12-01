@@ -39,6 +39,12 @@ export const RESCUE_FOOD_TICKS = seconds(60);
  * levelling one that is not takes this long. */
 export const LEVEL_WITHIN = 0.02;
 export const FLATTEN_TICKS_PER_TILE = seconds(4);
+/** Once a footprint is level, the hill around it is eased toward it, so it
+ * ramps into the site instead of standing round it as a wall: the first ring
+ * of tiles moves this share of the way to the footprint's height, the next
+ * ring the next share, and none moves more than EASE_MOST. */
+export const EASE_SHARES = [0.7, 0.35] as const;
+export const EASE_MOST = 1.2;
 
 /** What a crossing by boat costs on top of the sailing itself, for the
  * waiting and the handling, as walking cost (10 is one flat tile): goods go
