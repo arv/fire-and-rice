@@ -4,6 +4,7 @@
  */
 import {describe, expect, it} from 'vitest';
 import {sanitizeCommand} from '../commands.ts';
+import {createWorld} from '../create.ts';
 import {checkInvariants} from '../debug/invariants.ts';
 import {AI_BEAT_TICKS} from '../defs/ai.ts';
 import {minutes} from '../defs/time.ts';
@@ -12,6 +13,7 @@ import {hashWorld} from '../hash.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
+import * as PlayerKind from '../ids/playerKindEnum.ts';
 import type {BuildingTypeId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
 import {deserializeWorld, serializeWorld} from '../save.ts';
@@ -67,6 +69,21 @@ describe('the computer player', () => {
     const two = createMatch({seed: 42, seats: 3});
     expect(play(one, minutes(4))).toEqual(play(two, minutes(4)));
     expect(hashWorld(one.world)).toBe(hashWorld(two.world));
+  });
+
+  it('is not needed to play its orders back', () => {
+    const match = createMatch({seed: 7, seats: 2});
+    const ticks = minutes(12);
+    const log = Array.from({length: ticks}, () => match.step());
+    // As a replay does: the same world from the same recipe, the orders at
+    // their ticks, and no brain to fill the caches the brain looked into.
+    const replayed = createWorld({
+      seed: 7,
+      players: [{kind: PlayerKind.ai}, {kind: PlayerKind.ai}],
+      adminEnabled: false,
+    });
+    for (const commands of log) tickWorld(replayed, commands);
+    expect(hashWorld(replayed)).toBe(hashWorld(match.world));
   });
 
   it('only reads the world it thinks about', () => {
