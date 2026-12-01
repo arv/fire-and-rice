@@ -113,6 +113,12 @@ export function createMatch(setup: MatchSetup): AiMatch {
   const watch = (): void => {
     for (const event of world.pendingEvents) {
       if (event.kind !== Event.buildingDestroyed) continue;
+      // What an eliminated seat still had comes down with it, unfought: of
+      // that tick only the seat of power it lost counts.
+      const out = world.players[event.playerId]?.alive === false;
+      if (out && event.building !== B.headquarters) {
+        if (event.building !== B.castle) continue;
+      }
       const record = seats[event.playerId];
       if (record && ++record.lost > 0) {
         reach(event.playerId, 'firstBuildingRazed');
