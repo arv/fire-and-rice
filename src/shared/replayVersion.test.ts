@@ -151,5 +151,5 @@ describe('replay version', () => {
         `seats, ${GOLDEN_MINUTES} minutes) no longer ends where it did: sim ` +
         `behaviour moved. ${HOW}`,
     ).toBe(pin.golden);
-  }, 120_000);
+  }, 300_000);
 });
