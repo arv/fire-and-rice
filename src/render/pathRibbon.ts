@@ -5,8 +5,11 @@
  * the edge they share and a run of tiles is one band: forks fan out and dead
  * ends round off. A tile that a path only passes through draws a curve from
  * the one edge to the other instead, or in a stair of square steps a straight
- * line, so that bends and slanting routes run smooth. Noise then lets the band wander and its width
- * breathe, so that no edge is ruled.
+ * line, so that bends and slanting routes run smooth. Where four paved tiles
+ * make a square, the paths go round it and its middle is only faintly worn.
+ * Noise then lets the band wander and its width breathe, so that no edge is
+ * ruled. The cover fades out slowly: groundTexture.ts breaks that fade up
+ * into the grass.
  *
  * Distances are in tiles, measured on the flat grid.
  */
@@ -20,14 +23,17 @@ export type PathMap = Pick<MapView, 'size' | 'pathLevel'>;
 const DX = [1, 1, 0, -1, -1, -1, 0, 1] as const;
 const DY = [0, 1, 1, 1, 0, -1, -1, -1] as const;
 
-/** Half-width of a worn trail, in tiles, edge included. Narrower than the
- * `main` branch's (0.36, and 0.44 for roads): people here are drawn to a
- * true scale, much smaller beside a tile than its were. */
-export const TRAIL_HALF = 0.2;
+/** Half-width of a worn trail, in tiles, before its width varies. Erik asked
+ * for tracks narrower and rougher than the first ones. */
+export const TRAIL_HALF = 0.15;
 /** Roads are laid, not worn: wider than the trails they replace. */
-export const ROAD_HALF = 0.28;
-/** The width of the fade at the shoulder. */
-const RIBBON_EDGE = 0.12;
+export const ROAD_HALF = 0.23;
+/** The width of the fade at the shoulder, and how much of it lies outside the
+ * half-width. Wide, for the ground's paint to break up. */
+const RIBBON_EDGE = 0.2;
+const RIBBON_SPILL = 0.1;
+/** How worn the middle of a square of four paved tiles gets, at most. */
+const PATCH_WEAR = 0.68;
 
 /** How far a point is from the middle of the nearest path of each kind, or,
  * once through `ribbonCover`, how much of each covers it. */
@@ -45,9 +51,9 @@ function paved({size, pathLevel}: PathMap, x: number, y: number): boolean {
 
 /**
  * Whether the paved tile at (x, y) reaches toward its neighbor (dx, dy) away.
- * Not across a corner that one tile beside it already turns: that is a bend,
- * and joining its ends too would fill it into a blob. Where both tiles beside
- * are paved the four are one trodden patch, and it fills.
+ * Not across a corner that a tile beside it turns: that is a bend, or a
+ * square the paths go round, and joining its ends too would fill it into a
+ * blob.
  */
 function joined(
   map: PathMap,
@@ -58,7 +64,7 @@ function joined(
 ): boolean {
   if (!paved(map, x + dx, y + dy)) return false;
   if (dx === 0 || dy === 0) return true;
-  return paved(map, x + dx, y) === paved(map, x, y + dy);
+  return !paved(map, x + dx, y) && !paved(map, x, y + dy);
 }
 
 /** The ways a paved tile reaches, numbered round from east. */
@@ -194,11 +200,34 @@ export function ribbonDistances(
   out.road = Math.sqrt(road);
 }
 
-/** Ribbon coverage at a distance: 1 on the centerline, 0 past `half`. */
+/** Ribbon coverage at a distance: 1 down the middle, fading to 0 a little
+ * past `half`. */
 function ribbonStrength(d: number, half: number): number {
-  if (d >= half) return 0;
-  const t = Math.min((half - d) / RIBBON_EDGE, 1);
-  return t * t * (3 - 2 * t);
+  const t = (half + RIBBON_SPILL - d) / RIBBON_EDGE;
+  return t <= 0 ? 0 : t >= 1 ? 1 : t;
+}
+
+/**
+ * How far into a square of four tiles paved with `level` a point lies: 1 at
+ * the corner they share, 0 from their centers out, and 0 where there is no
+ * such square.
+ */
+function inPatch(
+  map: PathMap,
+  x: number,
+  z: number,
+  level: PathLevel.trail | PathLevel.road,
+): number {
+  const cx = Math.round(x);
+  const cz = Math.round(z);
+  for (let ty = cz - 1; ty <= cz; ty++) {
+    for (let tx = cx - 1; tx <= cx; tx++) {
+      if (tx < 0 || ty < 0 || tx >= map.size || ty >= map.size) return 0;
+      if (map.pathLevel[ty * map.size + tx] !== level) return 0;
+    }
+  }
+  const far = Math.max(Math.abs(x - cx), Math.abs(z - cz));
+  return Math.min(1, (0.5 - far) * 3);
 }
 
 /** Smooth value noise in 0..1, `scale` tiles from one value to the next. */
@@ -230,14 +259,25 @@ export function ribbonCover(
   out: PerPath,
   lines?: TileLines,
 ): void {
-  // The point drifts, so the track meanders...
+  // The point drifts, so the track meanders, though never so far that those
+  // walking it are left on the grass...
   const driftX =
-    (noise(61, x, z, 3.3) - 0.5) * 0.34 + (noise(71, x, z, 0.7) - 0.5) * 0.1;
+    (noise(61, x, z, 2.7) - 0.5) * 0.28 + (noise(71, x, z, 0.8) - 0.5) * 0.12;
   const driftZ =
-    (noise(63, x, z, 3.3) - 0.5) * 0.34 + (noise(73, x, z, 0.7) - 0.5) * 0.1;
-  ribbonDistances(map, x + driftX, z + driftZ, distance, lines);
-  // ...and the width squeezes and spreads.
-  const width = 0.72 + noise(67, x, z, 2.6) * 0.62;
-  out.trail = ribbonStrength(distance.trail, TRAIL_HALF * width);
-  out.road = ribbonStrength(distance.road, ROAD_HALF * width);
+    (noise(63, x, z, 2.7) - 0.5) * 0.28 + (noise(73, x, z, 0.8) - 0.5) * 0.12;
+  const px = x + driftX;
+  const pz = z + driftZ;
+  ribbonDistances(map, px, pz, distance, lines);
+  // ...and the width squeezes and spreads, by the stretch and by the step.
+  const width = 0.78 + noise(67, x, z, 2.1) * 0.4 + noise(79, x, z, 0.6) * 0.18;
+  // Trodden ground between the paths of a square, here more and there less.
+  const wear = PATCH_WEAR * (0.45 + noise(83, x, z, 0.9) * 0.55);
+  out.trail = Math.max(
+    ribbonStrength(distance.trail, TRAIL_HALF * width),
+    wear * inPatch(map, px, pz, PathLevel.trail),
+  );
+  out.road = Math.max(
+    ribbonStrength(distance.road, ROAD_HALF * width),
+    wear * inPatch(map, px, pz, PathLevel.road),
+  );
 }

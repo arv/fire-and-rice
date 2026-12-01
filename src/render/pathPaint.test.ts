@@ -91,14 +91,28 @@ describe('path ribbons', () => {
     }
   });
 
-  it('fills a trodden square', () => {
+  it('goes round a trodden square, and only scuffs its middle', () => {
     const patch = mapWith([
       [4, 4],
       [5, 4],
       [4, 5],
       [5, 5],
     ]);
-    expect(trailAt(patch, 5, 5)).toBeLessThan(1e-6);
+    expect(trailAt(patch, 5, 5)).toBeGreaterThan(TRAIL_HALF);
+    // The cover drifts, so take the most and the mean round the shared corner.
+    const cover = newPerPath();
+    let most = 0;
+    let sum = 0;
+    for (let dy = -0.2; dy < 0.25; dy += 0.1) {
+      for (let dx = -0.2; dx < 0.25; dx += 0.1) {
+        ribbonCover(patch, 5 + dx, 5 + dy, cover);
+        most = Math.max(most, cover.trail);
+        sum += cover.trail;
+      }
+    }
+    expect(sum / 25).toBeGreaterThan(0.15);
+    expect(sum / 25).toBeLessThan(0.75);
+    expect(most).toBeLessThanOrEqual(1);
   });
 
   it('keeps trails and roads apart so each paints its own width', () => {
@@ -116,10 +130,15 @@ describe('path ribbons', () => {
   });
 
   it('covers the middle of a lane and not the ground far off it', () => {
-    // The wobble moves the edge about, so judge the middle and well away.
+    // The wobble moves the track about, so take the most across the middle
+    // of the lane, and judge the grass well away.
     const cover = newPerPath();
-    ribbonCover(lane, 10.5, 10.5, cover);
-    expect(cover.trail).toBeGreaterThan(0.9);
+    let most = 0;
+    for (let z = 10.2; z < 10.85; z += 0.05) {
+      ribbonCover(lane, 10.5, z, cover);
+      most = Math.max(most, cover.trail);
+    }
+    expect(most).toBeGreaterThan(0.9);
     ribbonCover(lane, 10.5, 12.5, cover);
     expect(cover.trail).toBe(0);
   });
@@ -177,10 +196,11 @@ describe('the picture of the paths', () => {
       return [paint.pixels[at]!, paint.pixels[at + 1]!];
     };
     const [trail, none] = texel(5.5, 4.5);
-    expect(trail).toBeGreaterThan(200);
+    // Off the track's middle the cover is already fading.
+    expect(trail).toBeGreaterThan(170);
     expect(none).toBe(0);
     const [, road] = texel(15, 14.5);
-    expect(road).toBeGreaterThan(200);
+    expect(road).toBeGreaterThan(170);
     expect(texel(20.5, 3.5)).toEqual([0, 0]);
   });
 

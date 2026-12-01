@@ -34,7 +34,11 @@ export const MARGIN_SHADE = 0.55;
 
 /** A worn trail, and the barer, darker earth down its middle. */
 export const TRAIL = 0x87744e;
-export const TRAIL_TRODDEN = 0x74603c;
+export const TRAIL_TRODDEN = 0x6a5634;
+/** Dry, pale stretches of a trail. */
+export const TRAIL_DUSTY = 0x998760;
+/** The thin, yellowed grass beside one: laid over the grass's own paint. */
+export const TRAMPLED = 0x8d8a3c;
 /** A road's paving stone. */
 export const STONE_ROAD = 0x858070;
 /** Rivers and lakes are a dark green-blue, the sea a deeper blue. */
