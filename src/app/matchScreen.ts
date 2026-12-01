@@ -18,7 +18,7 @@ import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as EventKind from '../sim/ids/eventKindEnum.ts';
 import {alertFor, setAlerts, withAlert, type Spot} from '../ui/alertView';
 import {TIER_NAMES} from '../ui/buildLock';
-import {countdownNews, lapseNews} from '../ui/endView';
+import {countdownNews, lapseNews, stillPlaying} from '../ui/endView';
 import {mountHud} from '../ui/mount';
 import {
   setDebugLines,
@@ -343,6 +343,11 @@ export async function runMatch(
         setViolations(msg.invariantViolations);
         setDebugLines(msg.debug?.lines ?? []);
         for (const event of msg.events) hear(event, msg.tick);
+        // A seat that is out has the end screen, not a pile of notices
+        // about everything it has just lost.
+        if (!stillPlaying(msg.outcome, players(), config.myPlayerId)) {
+          setAlerts([]);
+        }
         if (msg.buildings) {
           publishOwned();
           controls.refreshSelection();

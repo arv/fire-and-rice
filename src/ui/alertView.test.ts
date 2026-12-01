@@ -47,7 +47,7 @@ describe('the notices', () => {
     )!;
     expect(card.title).toBe('Woodcutter idle');
     expect(card.text).toContain('axe');
-    expect(card.at.buildingId).toBe(9);
+    expect(card.at!.buildingId).toBe(9);
     const idle = alertFor(
       {
         kind: Event.buildingIdle,
@@ -72,6 +72,14 @@ describe('the notices', () => {
     for (const kind of [Event.famine, Event.policyAvailable] as const) {
       expect(alertFor({kind, playerId: 0}, context)!.at).toEqual(context.home);
     }
+  });
+
+  it('leads nowhere once there is no headquarters', () => {
+    const card = alertFor(
+      {kind: Event.famine, playerId: 0},
+      {...context, home: undefined},
+    )!;
+    expect(card.at).toBeUndefined();
   });
 
   it('says nothing of a building its owner pulled down', () => {

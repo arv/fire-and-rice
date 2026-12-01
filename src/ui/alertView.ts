@@ -29,7 +29,8 @@ export interface Alert {
   glyph: GlyphName;
   title: string;
   text: string;
-  at: Spot;
+  /** Where a click leads, if anywhere. */
+  at: Spot | undefined;
 }
 
 export interface AlertContext {
@@ -63,7 +64,7 @@ export function alertFor(
       ? `${statusLine(b).text}, for a minute.`
       : 'It has done nothing for a minute.';
   };
-  const home = context.home ?? {x: 0, y: 0};
+  const {home} = context;
   switch (event.kind) {
     case Event.underAttack:
       return {

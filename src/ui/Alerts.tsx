@@ -25,8 +25,8 @@ function Card(props: {alert: Alert; hooks: HudHooks}): JSX.Element {
         }
         tip={props.alert.key === 'policy' ? 'Choose them.' : 'Go there.'}
         onClick={() => {
-          const {x, y, buildingId} = props.alert.at;
-          props.hooks.onJump(x, y, buildingId);
+          const {at} = props.alert;
+          if (at) props.hooks.onJump(at.x, at.y, at.buildingId);
         }}
       >
         <Glyph name={props.alert.glyph} />
