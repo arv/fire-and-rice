@@ -168,6 +168,10 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
     present({key, dispose: unmountMenu});
     // Fetch the match's chunk behind the menu, so Play starts no download.
     void import('./matchScreen').catch(() => undefined);
+    // And the art, where there is any, so that the match finds it ready.
+    if (import.meta.env.DEV) {
+      void import('../render/art/gameArt.ts').then(art => art.loadGameArt());
+    }
     return;
   }
 
