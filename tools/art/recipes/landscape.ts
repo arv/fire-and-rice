@@ -95,9 +95,9 @@ export const STUMPS: readonly LandscapeRecipe[] = [
   },
 ];
 
-const STONE = 0x857e70;
-const STONE_DARK = 0x5f5a4f;
-const STONE_PALE = 0x9a9383;
+const STONE = 0x8a8272;
+const STONE_DARK = 0x524d43;
+const STONE_PALE = 0xa8a08e;
 const MOSS = 0x4a5a30;
 
 /** A rock outcrop to quarry: three weathered boulders in warm greys, set in
@@ -106,7 +106,7 @@ export const ROCKS: readonly LandscapeRecipe[] = [
   {
     key: 'rock1',
     shadow: true,
-    parts: [
+    parts: grown(1.35, [
       {mound: MOSS, radius: 1.45, height: 0.14, at: [0.1, 0.1]},
       {
         piece: 'SM_Gen_Env_Rock_06',
@@ -134,12 +134,12 @@ export const ROCKS: readonly LandscapeRecipe[] = [
         at: [0.9, 0, -0.8],
         colour: STONE_PALE,
       },
-    ],
+    ]),
   },
   {
     key: 'rock2',
     shadow: true,
-    parts: [
+    parts: grown(1.35, [
       {mound: MOSS, radius: 1.35, height: 0.12, at: [-0.1, 0.05]},
       {
         piece: 'SM_Gen_Env_Rock_07',
@@ -167,7 +167,7 @@ export const ROCKS: readonly LandscapeRecipe[] = [
         at: [-0.7, 0, -0.85],
         colour: STONE,
       },
-    ],
+    ]),
   },
 ];
 
@@ -176,11 +176,11 @@ export const ROCKS: readonly LandscapeRecipe[] = [
 const sulfur: LandscapeRecipe = {
   key: 'sulfur',
   shadow: true,
-  parts: grown(1.35, [
+  parts: grown(1.7, [
     {patch: 0x3e3526, radius: 1.75, lift: 0.012, seed: 3},
     {patch: 0x5b4d28, radius: 1.3, lift: 0.02, seed: 13, at: [0.05, 0.05]},
-    {patch: 0xa8932a, radius: 0.95, lift: 0.03, seed: 11, at: [0.1, 0.05]},
-    {patch: 0xd2bd3a, radius: 0.62, lift: 0.04, seed: 23, at: [0.12, 0.05]},
+    {patch: 0xbfa832, radius: 0.95, lift: 0.03, seed: 11, at: [0.1, 0.05]},
+    {patch: 0xe6d247, radius: 0.62, lift: 0.04, seed: 23, at: [0.12, 0.05]},
     {patch: 0x1d170b, radius: 0.28, lift: 0.05, seed: 5, at: [0.12, 0.05]},
     {mound: 0xcdb533, radius: 0.5, height: 0.34, at: [-0.7, -0.4]},
     {mound: 0xa8932a, radius: 0.36, height: 0.24, at: [0.8, 0.55]},
@@ -211,7 +211,7 @@ const sulfur: LandscapeRecipe = {
 const ironSand: LandscapeRecipe = {
   key: 'ironSand',
   shadow: true,
-  parts: grown(1.3, [
+  parts: grown(1.65, [
     {patch: 0x3a2e25, radius: 1.8, lift: 0.012, seed: 7},
     {patch: 0x2a2220, radius: 1.45, lift: 0.02, seed: 19, at: [-0.05, 0.05]},
     {patch: 0x171416, radius: 1.05, lift: 0.03, seed: 17},
