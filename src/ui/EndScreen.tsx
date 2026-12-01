@@ -17,7 +17,7 @@ import {endView, type EndView} from './endView';
 import type {HudHooks} from './hooks';
 import {Glyph} from './icons';
 import {StatisticsPages} from './Statistics';
-import {finalFigures, matchTotals, short} from './statsView';
+import {finalFigures, matchTotals, short, type MatchTotals} from './statsView';
 import {
   endClosed,
   mission,
@@ -42,6 +42,9 @@ import {
   TO_MENU_WORDS,
   TOTAL_ARMY_WORDS,
   TOTAL_GOODS_WORDS,
+  TOTAL_KILLED_WORDS,
+  TOTAL_LOST_WORDS,
+  TOTAL_PEOPLE_WORDS,
   TOTAL_RICE_WORDS,
   WATCH_REPLAY_WORDS,
 } from './tooltipText';
@@ -75,13 +78,13 @@ function Figures(props: {seat: Owner}): JSX.Element {
   );
 }
 
-/** The watching seat's match in three figures. It holds its place with
+/** The watching seat's match in six figures. It holds their places with
  * dashes until the history has them. */
 function Totals(): JSX.Element {
   const totals = createMemo(() => matchTotals(stats(), myPlayerId()));
   const figure = (
     name: string,
-    of: 'goods' | 'rice' | 'peakArmy',
+    of: keyof MatchTotals,
     tip: string,
   ): JSX.Element => (
     <div>
@@ -95,7 +98,10 @@ function Totals(): JSX.Element {
     <dl class="totals">
       {figure('Goods made', 'goods', TOTAL_GOODS_WORDS)}
       {figure('Rice harvested', 'rice', TOTAL_RICE_WORDS)}
+      {figure('Peak population', 'peakPopulation', TOTAL_PEOPLE_WORDS)}
       {figure('Largest army', 'peakArmy', TOTAL_ARMY_WORDS)}
+      {figure('Soldiers killed', 'killed', TOTAL_KILLED_WORDS)}
+      {figure('Soldiers lost', 'lost', TOTAL_LOST_WORDS)}
     </dl>
   );
 }

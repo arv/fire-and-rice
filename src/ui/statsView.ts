@@ -135,19 +135,33 @@ export function finalFigures(
   return army && rice ? {army: army.value, riceYear: rice.value} : null;
 }
 
-/** A seat's whole match in three figures, as far as the history has them:
- * the end screen's summary. The army is the largest any sample caught. */
+export interface MatchTotals {
+  goods: number;
+  rice: number;
+  /** The largest any sample caught. */
+  peakArmy: number;
+  peakPopulation: number;
+  killed: number;
+  lost: number;
+}
+
+/** A seat's whole match in a few figures, as far as the history has them:
+ * the end screen's summary. */
 export function matchTotals(
   samples: readonly StatsSample[],
   seat: Owner,
-): {goods: number; rice: number; peakArmy: number} | null {
+): MatchTotals | null {
   const mine = known(samples, seat);
-  const made = mine.at(-1)?.full.made;
-  if (!made) return null;
+  const last = mine.at(-1)?.full;
+  if (!last) return null;
+  const {made, peakPopulation, killed, lost} = last;
   return {
     goods: goodEntries(made).reduce((sum, [, n]) => sum + n, 0),
     rice: made[Good.rice] ?? 0,
     peakArmy: Math.max(...mine.map(s => s.full.army)),
+    peakPopulation,
+    killed,
+    lost,
   };
 }
 

@@ -96,7 +96,19 @@ describe("the statistics window's figures", () => {
     const samples = match(4, 2);
     samples[1]!.seats[0]!.full!.army = 9;
     samples[3]!.seats[0]!.full!.made[Good.log] = 4;
-    expect(matchTotals(samples, 0)).toEqual({goods: 10, rice: 6, peakArmy: 9});
+    Object.assign(samples[3]!.seats[0]!.full!, {
+      peakPopulation: 40,
+      killed: 7,
+      lost: 3,
+    });
+    expect(matchTotals(samples, 0)).toEqual({
+      goods: 10,
+      rice: 6,
+      peakArmy: 9,
+      peakPopulation: 40,
+      killed: 7,
+      lost: 3,
+    });
     expect(matchTotals(samples, 1)).toBeNull();
     expect(matchTotals([], 0)).toBeNull();
   });
