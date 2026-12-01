@@ -1,7 +1,12 @@
 import {describe, expect, it} from 'vitest';
 import type {SimCommand} from '../commands.ts';
 import {checkInvariants} from '../debug/invariants.ts';
-import {spawnSettlers, village, type Village} from '../debug/scenario.ts';
+import {
+  buildCommand,
+  spawnSettlers,
+  village,
+  type Village,
+} from '../debug/scenario.ts';
 import {
   AUTO_ARM_SPARE_CARRIERS,
   MAX_TRAINING_QUEUE,
@@ -9,8 +14,10 @@ import {
 } from '../defs/economy.ts';
 import {goodCount, totalGoods, type GoodAmounts} from '../defs/goods.ts';
 import {unitDef} from '../defs/units.ts';
+import {upgradeDef} from '../defs/upgrades.ts';
 import {doorTile, footprintOf} from '../footprint.ts';
 import {hashWorld} from '../hash.ts';
+import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
@@ -21,6 +28,7 @@ import type {
   UnitTypeId as UnitType,
 } from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
+import * as UpgradeId from '../ids/upgradeIdEnum.ts';
 import {deserializeWorld, serializeWorld} from '../save.ts';
 import {run} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
@@ -544,5 +552,164 @@ describe('people and saving', () => {
       expect(hashWorld(loaded), `at tick ${world.tick}`).toBe(hashWorld(world));
       clean(world);
     }
+  });
+});
+
+describe('folded steel', () => {
+  const GEAR: GoodAmounts = {
+    [GoodId.sword]: 2,
+    [GoodId.armour]: 2,
+    [GoodId.horse]: 2,
+  };
+
+  /** A swordsmith of `owner`'s with the upgrade in. */
+  function folding(v: Village, owner = 0, dx = 8): Building {
+    const b = placeBuilding(
+      v.world,
+      BuildingTypeId.swordsmith,
+      owner,
+      v.at.x + dx,
+      v.at.y,
+      {built: true},
+    );
+    b.upgrades = [UpgradeId.foldedSteel];
+    return b;
+  }
+
+  /** Arm one more at the headquarters and give him back. */
+  function armed(v: Village, kind: UnitType = UnitTypeId.samurai): Unit {
+    const {world, hq} = v;
+    const before = new Set(ofKind(world, kind));
+    orders(world, order(hq, kind));
+    runUntil(world, MINUTE, () => hq.training.length === 0);
+    return ofKind(world, kind).find(u => !before.has(u))!;
+  }
+
+  function expectRank(unit: Unit, rank: number): void {
+    const hp = atRank(unitDef(unit.kind).hp, rank);
+    expect(unit.rank).toBe(rank);
+    expect(unit.hp).toBe(hp);
+    expect(unit.maxHp).toBe(hp);
+  }
+
+  const buy = (b: Building): SimCommand => ({
+    kind: K.upgrade,
+    buildingId: b.id,
+    upgrade: UpgradeId.foldedSteel,
+  });
+
+  it('starts a new samurai at rank 1, with swords it already had', () => {
+    // The swords were in store before there was any swordsmith.
+    const v = quiet(12, GEAR);
+    folding(v);
+    const mark = markLedger(v.world);
+    expectRank(armed(v), 1);
+    // One swordsmith serves them all.
+    expectRank(armed(v), 1);
+    expect(checkLedger(v.world, mark)).toEqual([]);
+    clean(v.world);
+  });
+
+  it('leaves a samurai at rank 0 without it', () => {
+    const v = quiet(12, GEAR);
+    built(v, BuildingTypeId.swordsmith, 8, 0);
+    expectRank(armed(v), 0);
+  });
+
+  it('ranks nobody but samurai', () => {
+    const v = quiet();
+    folding(v);
+    expectRank(armed(v, UnitTypeId.ashigaru), 0);
+  });
+
+  it('serves only its owner', () => {
+    const v = quiet(12, GEAR);
+    folding(v, 1);
+    expectRank(armed(v), 0);
+  });
+
+  it('ends with the swordsmith, and those armed keep their rank', () => {
+    const v = quiet(12, GEAR);
+    const smith = folding(v);
+    const first = armed(v);
+    destroyBuilding(v.world, smith);
+    expectRank(armed(v), 0);
+    expectRank(first, 1);
+  });
+
+  it('serves once it is installed, not while it is going in', () => {
+    const v = quiet(12, {...GEAR, [GoodId.steel]: 4});
+    built(v, BuildingTypeId.castle, 8, -8);
+    const smith = built(v, BuildingTypeId.swordsmith, 8, 0);
+    const second = built(v, BuildingTypeId.swordsmith, 8, 8);
+    orders(v.world, buy(smith));
+    expect(smith.needs).toEqual(upgradeDef(UpgradeId.foldedSteel).cost);
+    // It is on its way to them all, so it cannot be paid for twice.
+    orders(v.world, buy(second));
+    expect(second.upgrade).toBe(0);
+    expectRank(armed(v), 0);
+    runUntil(v.world, 6 * MINUTE, () => smith.upgrades.length > 0);
+    expect(second.upgrades).toEqual([UpgradeId.foldedSteel]);
+    expectRank(armed(v), 1);
+    orders(v.world, buy(second));
+    expect(second.upgrade).toBe(0);
+    // Losing the one that paid for it loses nothing while another stands.
+    destroyBuilding(v.world, smith);
+    orders(v.world, buy(second));
+    expect(second.upgrade).toBe(0);
+    expect(second.upgrades).toEqual([UpgradeId.foldedSteel]);
+    clean(v.world);
+  });
+
+  it('goes into a swordsmith finished later', () => {
+    const v = quiet(12, {
+      [GoodId.log]: 3,
+      [GoodId.stone]: 3,
+      [GoodId.pigIron]: 1,
+    });
+    built(v, BuildingTypeId.castle, 8, -8);
+    folding(v, 0, -8);
+    const mark = markLedger(v.world);
+    orders(
+      v.world,
+      buildCommand(BuildingTypeId.swordsmith, v.at.x + 8, v.at.y),
+    );
+    const site = [...v.world.buildings.values()].at(-1)!;
+    expect(site.upgrades).toEqual([]);
+    runUntil(v.world, 8 * MINUTE, () => site.state === State.built);
+    expect(site.upgrades).toEqual([UpgradeId.foldedSteel]);
+    expect(checkLedger(v.world, mark)).toEqual([]);
+    clean(v.world);
+  });
+
+  it('goes into one built at once, and not into another seat’s', () => {
+    const v = quiet(12);
+    built(v, BuildingTypeId.castle, 8, -8);
+    folding(v, 0, -8);
+    const foreign = placeBuilding(
+      v.world,
+      BuildingTypeId.swordsmith,
+      1,
+      v.at.x + 8,
+      v.at.y + 8,
+      {built: true},
+    );
+    v.world.admin.instantBuild = true;
+    orders(
+      v.world,
+      buildCommand(BuildingTypeId.swordsmith, v.at.x + 8, v.at.y),
+    );
+    const placed = [...v.world.buildings.values()].at(-1)!;
+    expect(placed.upgrades).toEqual([UpgradeId.foldedSteel]);
+    expect(foreign.upgrades).toEqual([]);
+  });
+
+  it('can be bought again once every swordsmith is lost', () => {
+    const v = quiet(12);
+    built(v, BuildingTypeId.castle, 8, -8);
+    destroyBuilding(v.world, folding(v));
+    const next = built(v, BuildingTypeId.swordsmith, 8, 8);
+    orders(v.world, buy(next));
+    expect(next.upgrade).toBe(UpgradeId.foldedSteel);
   });
 });

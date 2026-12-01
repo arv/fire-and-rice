@@ -14,6 +14,7 @@ import {
 import {
   CHARGE_COOLDOWN_TICKS,
   CHARGE_TICKS,
+  FOLDED_STEEL_START_RANK,
   MUSKET_AMMO,
   SIEGE_RADIUS,
   SPEAR_VS_MOUNTED,
@@ -276,7 +277,8 @@ const UPGRADE_WORDS: Readonly<Record<UpgradeId, () => string>> = {
     `Crops planted with it yield ${percent(IRRIGATION_YIELD - 1)}% more, and a typhoon takes ${percent(TYPHOON_LOSS_IRRIGATED)}% instead of ${percent(TYPHOON_LOSS)}%.`,
   [Upgrade.fertilising]: () =>
     `Crops yield ${percent(FERTILISING_YIELD - 1)}% more for ${FERTILISING_ASH_PER_YEAR} ash a year. Carriers bring the ash ahead, and it is used when the crop ripens in autumn. With less there, that year gets no bonus.`,
-  [Upgrade.foldedSteel]: () => 'Has no effect yet.',
+  [Upgrade.foldedSteel]: () =>
+    `Bought once, it goes into all your swordsmiths, and any you build later. Your new samurai start at rank ${FOLDED_STEEL_START_RANK}, even with swords forged earlier; those already armed do not change. It is lost only with your last swordsmith that has it.`,
   [Upgrade.stoneWalls]: () =>
     `Your soldiers within ${SIEGE_RADIUS} tiles of this castle’s walls have ${percent(STONE_WALLS_HP - 1)}% more health: each blow takes less of it. The garrison has it when it comes out; soldiers inside cannot be struck. It ends if the castle falls.`,
   [Upgrade.volleyDrill]: () =>
