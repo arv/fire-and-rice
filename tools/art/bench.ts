@@ -1,16 +1,25 @@
 /**
- * Measures the world view's test scene on this Mac's real GPU, with the dev
- * server's art. macOS only. The counting is the crowd test's
+ * Measures the world view's test scene, or the game itself, on this Mac's
+ * real GPU, with the dev server's art. macOS only. The counting is the crowd test's
  * (tools/crowd/bench.ts), which explains it.
  *
  *   node tools/art/bench.ts http://localhost:5173 [--seconds 8] [--uncapped]
- *       [--size 1440x900] [--shots dir] [--json file] <query>...
+ *       [--size 1440x900] [--setup file.js] [--shots dir] [--json file]
+ *       <query>...
  *
  * where each query is the scene's, e.g. "view=near&walkers=500". A query
- * starting with `/` is a whole path instead of the scene's.
+ * starting with `/` is a whole path instead of the scene's, and one starting
+ * with `/?` is the game's: only its frames are counted. --setup names a script
+ * run first in a page of the server, to leave a saved game for it to ?load=.
  */
 import {execFileSync, spawn} from 'node:child_process';
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import {loadavg, tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {parseArgs} from 'node:util';
@@ -23,6 +32,7 @@ const {values, positionals} = parseArgs({
     size: {type: 'string', default: '1440x900'},
     /** Seconds to let the page settle before counting. */
     settle: {type: 'string', default: '4'},
+    setup: {type: 'string'},
     shots: {type: 'string'},
     json: {type: 'string'},
   },
@@ -211,9 +221,19 @@ try {
       };`,
   });
 
+  if (values.setup) {
+    await send('Page.navigate', {
+      url: new URL('/src/render/dev/scene.html?walkers=1&art=0', base).href,
+    });
+    await sleep(2000);
+    const made = await evaluate<unknown>(readFileSync(values.setup, 'utf8'));
+    console.log(`setup: ${JSON.stringify(made)}`);
+  }
+
   if (values.shots) mkdirSync(values.shots, {recursive: true});
   for (const query of queries) {
     errors.length = 0;
+    const game = query.startsWith('/?');
     const path = query.startsWith('/')
       ? query
       : `/src/render/dev/scene.html?${query}`;
@@ -224,7 +244,9 @@ try {
     let up = false;
     for (let i = 0; i < 600 && !up; i++) {
       up = await evaluate<boolean>(
-        '!!window.scene && window.flushes > 5 && window.scene.ready()',
+        game
+          ? 'window.flushes > 30'
+          : '!!window.scene && window.flushes > 5 && window.scene.ready()',
       ).catch(() => false);
       if (!up) await sleep(100);
     }
@@ -242,16 +264,16 @@ try {
     )?.pid;
     if (gpuPid === undefined) throw new Error('no GPU process found');
 
-    await evaluate('window.flushes = 0; window.scene.reset()');
+    await evaluate('window.flushes = 0; window.scene?.reset()');
     const gpu0 = gpuTimes();
     const t0 = performance.now();
     await sleep(seconds * 1000);
     const gpu1 = gpuTimes();
     const flushes = await evaluate<number>('window.flushes');
     const wall = (performance.now() - t0) / 1000;
-    const stats = await evaluate<Record<string, number>>(
-      'window.scene.measured()',
-    );
+    const stats = game
+      ? {}
+      : await evaluate<Record<string, number>>('window.scene.measured()');
 
     const busy = (pid: number) =>
       ((gpu1.get(pid) ?? 0) - (gpu0.get(pid) ?? 0)) / 1e6;
@@ -285,10 +307,21 @@ try {
     if (values.shots) {
       // As JPEG: Node's WebSocket drops a reply of more than about 4 MB,
       // which a PNG of a view this size is.
-      const shot = await evaluate<string>('window.scene.snapshot()');
+      // The game's picture is the whole page, with its panels.
+      const shot = game
+        ? ((
+            await send('Page.captureScreenshot', {
+              format: 'jpeg',
+              quality: 86,
+            })
+          )['data'] as string)
+        : (await evaluate<string>('window.scene.snapshot()')).replace(
+            /^[^,]*,/,
+            '',
+          );
       writeFileSync(
         join(values.shots, `${query.replace(/[^a-zA-Z0-9]+/g, '-')}.jpg`),
-        Buffer.from(shot.slice(shot.indexOf(',') + 1), 'base64'),
+        Buffer.from(shot, 'base64'),
       );
     }
   }
