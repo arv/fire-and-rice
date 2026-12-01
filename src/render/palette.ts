@@ -32,7 +32,11 @@ export const SKY_STRENGTH = 1.25;
 /** The ground outside the play square is drawn this much darker. */
 export const MARGIN_SHADE = 0.55;
 
-export const PATH_COLOURS: readonly number[] = [0, 0x6e5232, 0x766b55];
+/** A worn trail, and the barer, darker earth down its middle. */
+export const TRAIL = 0x87744e;
+export const TRAIL_TRODDEN = 0x74603c;
+/** A road's paving stone. */
+export const STONE_ROAD = 0x858070;
 /** Rivers and lakes are a dark green-blue, the sea a deeper blue. */
 export const WATER = 0x2c6a70;
 export const SEA = 0x173a55;

@@ -2,11 +2,13 @@
  * The painted ground, brought over from the `japan` branch: a carpet of grass
  * blades and a bed of rough earth, painted when first wanted and laid as
  * detail over the terrain's own colours, so the paint carries the stroke work
- * and the map still says what is where.
+ * and the map still says what is where. Trails and roads are painted into the
+ * same ground, from pathPaint.ts's picture of where they lie.
  */
 import * as THREE from 'three';
 import {Painting, pick, random, rgb} from './paintKit.ts';
-import {SOIL} from './palette.ts';
+import {SOIL, STONE_ROAD, TRAIL, TRAIL_TRODDEN} from './palette.ts';
+import {COBBLE_SPAN, cobbleTexture} from './roadTexture.ts';
 
 const GROUND_PIXELS = 1024;
 /** Tiles one repeat of each painting covers. */
@@ -160,10 +162,13 @@ const soilDetail = (): THREE.DataTexture => (earth ??= paintSoil().detail());
  * The terrain's material. Each vertex brings its color and, in `aGround`,
  * how bare it is (x: which painting shows) and how much of a natural patch
  * of earth it is (y: which also turns the color to soil). The paint's own
- * strokes ragged both edges, so blades stand up out of the dirt.
+ * strokes ragged both edges, so blades stand up out of the dirt. `paths` is
+ * the picture of the paving, `mapSize` tiles to a side.
  */
 export function groundMaterial(
   snow: THREE.IUniform<number>,
+  paths: THREE.Texture,
+  mapSize: number,
 ): THREE.MeshLambertMaterial {
   const material = new THREE.MeshLambertMaterial({vertexColors: true});
   const uniforms = {
@@ -171,6 +176,12 @@ export function groundMaterial(
     uSoil: {value: soilDetail()},
     uEarth: {value: new THREE.Color(SOIL)},
     uSnow: snow,
+    uPaths: {value: paths},
+    uMapSize: {value: mapSize},
+    uCobbles: {value: cobbleTexture()},
+    uTrail: {value: new THREE.Color(TRAIL)},
+    uTrodden: {value: new THREE.Color(TRAIL_TRODDEN)},
+    uStone: {value: new THREE.Color(STONE_ROAD)},
   };
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
@@ -186,7 +197,7 @@ export function groundMaterial(
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform vec3 uEarth;\nuniform float uSnow;\nvarying vec2 vGround;\nvarying vec2 vGroundAt;',
+        '#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform vec3 uEarth;\nuniform float uSnow;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform sampler2D uCobbles;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uStone;\nvarying vec2 vGround;\nvarying vec2 vGroundAt;',
       )
       .replace(
         '#include <color_fragment>',
@@ -207,6 +218,23 @@ export function groundMaterial(
           vec3 turf = blades * mix(vec3(1.0), sweep, 0.55);
           vec3 dirt = crumbs * mix(vec3(1.0), drifts, 0.45);
           diffuseColor.rgb *= mix(vColor.rgb, uEarth, patchOfEarth) * mix(turf, dirt, bare);
+          vec2 paving = texture2D(uPaths, at / uMapSize).rg;
+          // A worn trail: blade tips stand on in its thin shoulders, and its
+          // middle is walked barest. The grain is the soil's, without its color,
+          // and held down so that its stones do not show as pale spots.
+          float worn = clamp(paving.r - max(tip, 0.0) * 0.5 * (1.0 - paving.r * paving.r), 0.0, 1.0);
+          float grain = mix(1.0, clamp(dot(dirt, vec3(0.333)), 0.5, 1.2), 0.45);
+          vec3 trail = mix(uTrail, uTrodden, worn * worn * 0.6) * grain;
+          diffuseColor.rgb = mix(diffuseColor.rgb, trail, worn * 0.94);
+          // A road: a bed in the stone's color, and the stones themselves
+          // stopping a little short of its edge, so none ends in a hard cut.
+          // Their courses are laid aslant, so that they never run level across
+          // the screen like a brick wall's.
+          vec3 stones = texture2D(uCobbles, turned / ${COBBLE_SPAN.toFixed(1)}).rgb;
+          float laid = clamp(paving.g - max(tip, 0.0) * 0.3 * (1.0 - paving.g * paving.g), 0.0, 1.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, uStone * grain, laid);
+          diffuseColor.rgb = mix(diffuseColor.rgb, stones, clamp((laid - 0.18) / 0.5, 0.0, 1.0));
+          bare = max(bare, max(worn, laid));
           // Snow lies thinner where the ground is bare or trodden, and in
           // drifts, so that the ground underneath still reads.
           float lying = uSnow * clamp(0.66 + rough * 0.55 + tip * 0.25 - bare * 0.3, 0.0, 1.0);

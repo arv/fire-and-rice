@@ -1,7 +1,7 @@
 /**
  * The ground: two triangles a tile at the sim's heights, painted grass and
- * earth over colours that blend from one ground to the next, a sheet of
- * water, and the roads laid over it.
+ * earth over colours that blend from one ground to the next, trails and
+ * roads painted into it, and a sheet of water.
  */
 import * as THREE from 'three';
 import type {MapSnapshot} from '../protocol/messages.ts';
@@ -19,7 +19,7 @@ import {
   TERRAIN_COLOURS,
   WATER,
 } from './palette.ts';
-import {Roads} from './roads.ts';
+import {PathPaint} from './pathPaint.ts';
 
 const VERTS_PER_TILE = 6;
 /** The corners of a tile's two triangles, wound to face up and split from
@@ -49,7 +49,7 @@ export class Ground {
   #paths: Uint8Array;
   /** Each tile's waterKind, as the water was last built. */
   #kinds: Uint8Array;
-  #roads: Roads;
+  #pathPaint: PathPaint;
   #water: THREE.Mesh;
   #mesh: THREE.Mesh;
 
@@ -69,10 +69,12 @@ export class Ground {
       this.#paint(i);
     }
     geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(
-      geometry,
-      fogged(groundMaterial(this.snow), fog),
-    );
+    const paint = new PathPaint(map);
+    this.#pathPaint = paint;
+    const material = groundMaterial(this.snow, paint.texture, size);
+    // The view disposes of materials, and the paths' picture goes with it.
+    material.addEventListener('dispose', () => paint.texture.dispose());
+    const mesh = new THREE.Mesh(geometry, fogged(material, fog));
     mesh.receiveShadow = true;
     this.#water = new THREE.Mesh(
       this.#waterGeometry(),
@@ -86,12 +88,11 @@ export class Ground {
       ),
     );
     this.#water.receiveShadow = true;
-    this.#roads = new Roads(map, fog);
     this.#heights = map.height.slice();
     this.#paths = map.pathLevel.slice();
     this.#kinds = Uint8Array.from(map.terrain, (_, i) => waterKind(map, i));
     this.range = heightRange(map);
-    this.group.add(mesh, this.#water, this.#roads.mesh);
+    this.group.add(mesh, this.#water);
     this.#mesh = mesh;
   }
 
@@ -101,7 +102,7 @@ export class Ground {
     const list = tiles ?? Array.from({length: map.terrain.length}, (_, i) => i);
     let moved = false;
     let wet = false;
-    let paved = false;
+    const paved: number[] = [];
     for (const i of list) {
       if (map.height[i] !== this.#heights[i]) {
         this.#heights[i] = map.height[i]!;
@@ -123,7 +124,7 @@ export class Ground {
       }
       if (map.pathLevel[i] !== this.#paths[i]) {
         this.#paths[i] = map.pathLevel[i]!;
-        paved = true;
+        paved.push(i);
       }
       // A corner takes its colour from the tiles round it, so the
       // neighbours change too.
@@ -142,7 +143,7 @@ export class Ground {
       this.#water.geometry.dispose();
       this.#water.geometry = this.#waterGeometry();
     }
-    if (paved || moved) this.#roads.rebuild();
+    this.#pathPaint.repaint(paved);
   }
 
   #place(idx: number): void {

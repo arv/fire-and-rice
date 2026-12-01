@@ -370,8 +370,14 @@ from `tools/art`.
 - **A pack horse** shows the design's straw bales for rice and straw. Other
   goods lie where the bales would.
 
-Still stand-ins: goods, trees and other resource nodes, ground, roads, water,
-smoke, health bars and badges.
+Still stand-ins: goods, trees and other resource nodes, ground, water, smoke,
+health bars and badges.
+
+Trails and roads are drawn the way the `main` branch drew them, painted into the
+ground itself: `pathRibbon.ts` says what each path tile covers, `pathPaint.ts`
+keeps that as a texture of 8 texels a tile and repaints round whatever changed,
+and the ground's shader (`groundTexture.ts`) lays worn earth and
+`roadTexture.ts`'s cobbles by it.
 
 ### Looking and measuring
 
