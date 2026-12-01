@@ -177,6 +177,13 @@ the playtest where each first matters.
 5. **Pacing.** The design aims for tier II at minute 12 to 18 and tier III at
    minute 30 to 40. Those were set for a 45 to 75 minute match and need
    rescaling for 30 to 60.
+   Measured after the faster-pace change (2026-12-01: maps of 80, 80, 92 and
+   100 tiles, recipe and gathering times halved, a year of 8 minutes, the
+   computer seat's fort at 6 minutes and castle at 12), headless, two seats,
+   seeds 1, 7 and 42: tier II at about 7:10 (was 11:48), first pig iron
+   10:20 to 10:50 (was 18 to 20), first spear 12:40 to 13:30 (was 23 to 28),
+   castle 16:30 to 19:20 (was 27 to 37), first attack 14:30 to 22:00 (was 25
+   to 39): about half the hand-off's figures, which Erik's playtest asked for.
 
 ## Open questions (ask when the task reaches them)
 
