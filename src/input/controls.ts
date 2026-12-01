@@ -19,7 +19,8 @@
  * - B, a category's letter, then a building's picks it up to be placed
  *   (buildKeys.ts). The chord takes every letter until it ends; a locked
  *   building says what it needs instead.
- * - Space pauses; Escape backs out.
+ * - Space pauses; Escape backs out, and with nothing left to back out of
+ *   leaves full screen (ui/fullscreen.ts).
  */
 import type {WorldMirror} from '../app/mirror';
 import {
@@ -46,6 +47,7 @@ import type {BuildingTypeId, EntityId, UnitTypeId} from '../sim/ids/types';
 import {playMax, playMin} from '../sim/map';
 import {isAttackable} from '../sim/systems/combatRules';
 import {buildingLock} from '../ui/buildLock';
+import {guardEsc, leaveFullscreen} from '../ui/fullscreen';
 import {standingNow} from '../ui/standing';
 import {
   buildChord,
@@ -155,6 +157,7 @@ export class Controls {
       signal,
     });
     window.addEventListener('keydown', e => this.#key(e), {signal});
+    signal.addEventListener('abort', guardEsc(), {once: true});
   }
 
   /** Once a frame: keep the ghost under the pointer and drop what died. */
@@ -885,7 +888,10 @@ export class Controls {
       if (chord) setBuildChord(chord.tab === null ? null : {tab: null});
       else if (orderMode() !== null) this.arm(null);
       else if (placing() !== null) setPlacing(null);
-      else this.#select([], -1);
+      else if (selectedUnits().length > 0 || selectedBuilding() !== null)
+        this.#select([], -1);
+      // Not on a repeat: a key held down is the browser's way out.
+      else if (!e.repeat) leaveFullscreen();
     } else if (e.code === 'Space') {
       // A focused button answers Space by itself.
       if (e.target instanceof HTMLButtonElement) return;

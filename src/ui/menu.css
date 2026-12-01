@@ -47,6 +47,15 @@
     opacity: 0.5;
   }
 
+  /* An installed app, or an F11 window, is full screen already. Some
+     browsers report our own full screen here too: then the button stays,
+     being the way back. */
+  @media (display-mode: fullscreen) {
+    .fullscreen[aria-pressed='false'] {
+      display: none;
+    }
+  }
+
   section {
     width: min(420px, 100%);
   }
