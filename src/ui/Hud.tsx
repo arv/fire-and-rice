@@ -21,6 +21,7 @@ import {PLACEMENT_WORDS, footprintWords, siteWords} from './buildLock';
 import {BuildMenu} from './BuildMenu';
 import {EndScreen, SurrenderDialog} from './EndScreen';
 import {countdownLine, stillPlaying} from './endView';
+import {DistributionWindow} from './Distribution';
 import type {HudHooks} from './hooks';
 import {Glyph, type GlyphName} from './icons';
 import {Minimap} from './Minimap';
@@ -530,6 +531,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
     // would press it again instead of pausing. Tab still focuses.
     <div class="hud" onMouseDown={e => e.preventDefault()}>
       <TopBar hooks={props.hooks} />
+      <DistributionWindow hooks={props.hooks} />
       <News hooks={props.hooks} />
       <div class="side">
         <BuildingPanel hooks={props.hooks} />

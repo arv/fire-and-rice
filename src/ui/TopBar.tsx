@@ -16,6 +16,7 @@ import * as Tier from '../sim/ids/tierIdEnum.ts';
 import {TIER_NAMES} from './buildLock';
 import {SURRENDER_DIALOG, useEnd} from './EndScreen';
 import {stillPlaying} from './endView';
+import {DistributionButton} from './Distribution';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph, type GlyphName} from './icons';
 import {PolicyButton, PolicySheet} from './Policies';
@@ -195,6 +196,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
       <Vassals />
 
       <div class="controls">
+        <DistributionButton />
         <Show when={frameReading()}>
           {r => (
             <Info

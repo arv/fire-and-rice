@@ -54,6 +54,7 @@ import {isAttackable} from '../sim/systems/combatRules';
 import {buildingLock} from '../ui/buildLock';
 import {guardEsc, leaveFullscreen} from '../ui/fullscreen';
 import {standingNow} from '../ui/standing';
+import {windowIsOpen} from '../ui/Window';
 import {
   buildChord,
   myPlayerId,
@@ -194,6 +195,11 @@ export class Controls {
   }
 
   /** Select a control group; the same number again goes to it. */
+  /** Select a building the interface points at (a notice, a link). */
+  showBuilding(id: EntityId): void {
+    this.#select([], id);
+  }
+
   recall(digit: number): void {
     const group = this.#groups.get(digit);
     if (!group) return;
@@ -905,6 +911,8 @@ export class Controls {
     // `key` too: some input paths leave `code` empty, and Escape is how every
     // mode is left.
     if (e.code === 'Escape' || e.key === 'Escape') {
+      // An open window takes it: the browser closes the window.
+      if (windowIsOpen()) return;
       const chord = buildChord();
       // One step at a time: the category first, then the chord.
       if (chord) setBuildChord(chord.tab === null ? null : {tab: null});

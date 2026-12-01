@@ -32,7 +32,7 @@ declare module 'solid-js' {
   namespace JSX {
     /** Newer than Solid's own list of attributes. */
     interface ExplicitAttributes {
-      popover: 'hint';
+      popover: 'hint' | 'auto';
       interestfor: string;
       command: 'show-modal';
       commandfor: string;

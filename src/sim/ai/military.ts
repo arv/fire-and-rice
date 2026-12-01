@@ -41,7 +41,6 @@ import {
 } from '../defs/ai.ts';
 import {buildingDef} from '../defs/buildings.ts';
 import {SAKE_MAX_RANK} from '../defs/combat.ts';
-import {unitDef} from '../defs/units.ts';
 import {doorTile, FACE_SOUTH, footprintOf, type Tile} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
@@ -50,7 +49,6 @@ import * as Good from '../ids/goodIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {BuildingTypeId, EntityId, UnitTypeId} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
-import * as UnitType from '../ids/unitTypeIdEnum.ts';
 import {inPlayArea} from '../map.ts';
 import {nearestWalkable} from '../path.ts';
 import {connected} from '../routing.ts';

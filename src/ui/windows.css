@@ -1,0 +1,123 @@
+/* The windows over the map (Window.tsx): distribution and statistics. The
+ * browser shows, hides and stacks them; this only dresses and places them. */
+.hud .window {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(760px, calc(100vw - 24px));
+  height: fit-content;
+  max-height: min(640px, calc(100vh - 90px));
+  padding: 0;
+  color: var(--ink);
+  background: rgb(22 19 17 / 0.96);
+
+  &:popover-open {
+    display: flex;
+    flex-direction: column;
+  }
+
+  > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 8px 8px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  h2 {
+    margin: 0;
+    font-size: 17px;
+  }
+
+  h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0;
+  }
+
+  .warn {
+    color: var(--warn);
+  }
+
+  .close {
+    padding: 4px 6px;
+  }
+}
+
+.hud .window-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 12px 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* ——— Distribution ——— */
+.hud .contests {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(215px, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+
+.hud .contest {
+  padding: 8px 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+
+  h3 .icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .reset {
+    margin-left: auto;
+    padding: 1px 7px;
+    font-size: 11px;
+  }
+
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  li {
+    display: grid;
+    grid-template-columns: 14px 1fr auto;
+    align-items: center;
+    gap: 6px;
+    min-height: 26px;
+  }
+
+  .rank {
+    color: var(--faint);
+    text-align: right;
+  }
+
+  .step {
+    padding: 2px 5px;
+
+    &[aria-disabled='true'] {
+      opacity: 0.25;
+    }
+  }
+}
+
+.hud .window footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}

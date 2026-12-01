@@ -213,6 +213,13 @@ export async function runMatch(
     };
     teardown.push(() => controls.dispose());
 
+    const jump = (x: number, y: number, buildingId?: number): void => {
+      view.focusOn(x, y);
+      if (buildingId === undefined) return;
+      const there = mirror.buildings.get(buildingId);
+      if (there?.owner === config.myPlayerId) controls.showBuilding(buildingId);
+    };
+
     // A loaded save knows its own seats; the URL that loaded it does not.
     const opponents = (): number => players().length - 1;
     const root = document.getElementById('ui')!;
@@ -277,6 +284,18 @@ export async function runMatch(
               },
             }),
         onGroup: digit => controls.recall(digit),
+        onJump: jump,
+        onShowOwn: type => {
+          const own = [...mirror.buildings.values()].find(
+            b =>
+              b.owner === config.myPlayerId &&
+              b.type === type &&
+              b.state === BuildingState.built,
+          );
+          if (!own) return;
+          const centre = footprintCentre(footprintOf(own));
+          jump(centre.x, centre.y, own.id);
+        },
         onPickUnit: (id, shift) => controls.pickUnit(id, shift),
         onSelectArmy: kind => controls.selectArmy(kind),
         onMenu: () => goto('/', {force: true}),
