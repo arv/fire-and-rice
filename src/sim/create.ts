@@ -8,11 +8,7 @@ import {
   START_STOCK,
 } from './defs/economy.ts';
 import {MAP_SIZE_BY_SEATS} from './defs/mapGen.ts';
-import {
-  MISSION_SEAT,
-  missionDef,
-  type MissionSetup,
-} from './defs/missions.ts';
+import {MISSION_SEAT, missionDef, type MissionSetup} from './defs/missions.ts';
 import {doorTile, FACE_SOUTH, placementProblem} from './footprint.ts';
 import * as BuildingTypeId from './ids/buildingTypeIdEnum.ts';
 import * as Match from './ids/matchStateEnum.ts';
