@@ -36,6 +36,7 @@ import type {MapView} from '../sim/map.ts';
 import {seaSide} from '../sim/sea.ts';
 import type {ArtModel} from './art/buildingKit.ts';
 import type {BuildingLayer} from './art/buildingLayer.ts';
+import type {Smoke} from './art/smoke.ts';
 import {
   buildingModel,
   scaffoldModel,
@@ -222,6 +223,8 @@ export class Buildings {
   #frames: Instances;
   #smoke: Instances;
   #art: BuildingLayer | null = null;
+  /** The art's smoke, in place of the stand-in puffs. */
+  #plumes: Smoke | null = null;
   /** The art kit's, when the buildings were last made from it. */
   #artRevision = 0;
   #last: ReadonlyMap<EntityId, BuildingSnap> = new Map();
@@ -267,6 +270,12 @@ export class Buildings {
     const due = fieldCalendar(tick) !== fieldCalendar(this.#tick);
     this.#tick = tick;
     return due;
+  }
+
+  /** Chimneys smoke into the art's smoke, whose owner begins and ends it
+   * round `frame`. */
+  useSmoke(smoke: Smoke): void {
+    this.#plumes = smoke;
   }
 
   /** Draw the buildings with their art from now on. */
@@ -507,6 +516,16 @@ export class Buildings {
     const turn = modelTurn(this.#map, b);
     const x = chimney.x * Math.cos(turn) + chimney.z * Math.sin(turn);
     const z = chimney.z * Math.cos(turn) - chimney.x * Math.sin(turn);
+    if (this.#plumes) {
+      this.#plumes.plume(
+        b.x + side / 2 + x,
+        floor + chimney.y,
+        b.y + side / 2 + z,
+        nowMs,
+        b.id,
+      );
+      return;
+    }
     this.#turn.identity();
     for (let i = 0; i < 4; i++) {
       const age = (nowMs / 2600 + i / 4 + (b.id % 7) / 7) % 1;

@@ -1,0 +1,133 @@
+/**
+ * Water that moves: the pack's water is an Unreal material that did not come
+ * through the export, so this one is code. It takes the ground's sheet and
+ * its colours (fresh and salt), and reads how deep each spot is from a
+ * picture of the ground's corner heights: darker and clearer in the shallows,
+ * thinning to nothing at the bank under a broken line of foam, with slow
+ * ripples that catch the light.
+ */
+import * as THREE from 'three';
+import type {MapSnapshot} from '../../protocol/messages.ts';
+import {cornerHeight, WATER_SURFACE} from '../heights.ts';
+
+const VERTEX_PARS = /* glsl */ `
+varying vec2 vWaterAt;`;
+
+const FRAGMENT_PARS = /* glsl */ `
+uniform sampler2D uBed;
+uniform float uCorners;
+uniform float uTime;
+varying vec2 vWaterAt;
+float wHash(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+float wNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), f.x),
+    mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}`;
+
+const COLOUR = /* glsl */ `
+{
+  vec2 at = vWaterAt;
+  float bed = texture2D(uBed, (at + 0.5) / uCorners).r;
+  float depth = ${WATER_SURFACE.toFixed(4)} - bed;
+  // Slow noise for the swell, and finer noise, drawn out east to west, whose
+  // peaks are the glints on the ripples.
+  float swell = wNoise(at * 0.22 + vec2(uTime * 0.03, 0.0));
+  float a = wNoise(at * vec2(2.4, 5.2) + vec2(uTime * 0.41, uTime * 0.27));
+  float b = wNoise(at * vec2(3.3, 6.4) - vec2(uTime * 0.33, -uTime * 0.37));
+  float glint = smoothstep(0.66, 0.9, (a + b) * 0.5) * smoothstep(0.25, 0.8, swell);
+  // The sheet ends along the tiles' edges, where the bed lies about 0.16
+  // under it: there it thins to nothing along a wandering line, so the bank
+  // shows no corners.
+  float lap = sin(uTime * 1.4 + (a + swell) * 4.0) * 0.008;
+  float edge = depth + (wNoise(at * 2.2) - 0.5) * 0.11 + (b - 0.5) * 0.03 + lap;
+  float shallow = 1.0 - smoothstep(0.18, 0.46, edge);
+  diffuseColor.rgb *= 0.9 + 0.2 * swell + (a - 0.5) * 0.08;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.15, 0.12), shallow * 0.5);
+  diffuseColor.rgb += vec3(0.05, 0.085, 0.095) * glint * (1.0 - shallow);
+  // A thin line of foam that comes and goes along the bank.
+  float foam = smoothstep(0.175, 0.2, edge) * (1.0 - smoothstep(0.2, 0.235, edge));
+  foam *= smoothstep(0.48, 0.78, wNoise(at * 1.7 + uTime * 0.07));
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.27, 0.25), foam * 0.7);
+  diffuseColor.a = mix(diffuseColor.a, 0.66, shallow);
+  diffuseColor.a = mix(diffuseColor.a, 0.85, foam);
+  diffuseColor.a *= smoothstep(0.12, 0.22, edge);
+}`;
+
+export class Water {
+  readonly material: THREE.MeshLambertMaterial;
+  #map: MapSnapshot;
+  #bed: THREE.DataTexture;
+  #heights: Uint16Array;
+  #time = {value: 0};
+
+  constructor(map: MapSnapshot) {
+    this.#map = map;
+    const corners = map.size + 1;
+    this.#heights = new Uint16Array(corners * corners);
+    this.#bed = new THREE.DataTexture(
+      this.#heights,
+      corners,
+      corners,
+      THREE.RedFormat,
+      THREE.HalfFloatType,
+    );
+    this.#bed.magFilter = THREE.LinearFilter;
+    this.#bed.minFilter = THREE.LinearFilter;
+    this.#bed.unpackAlignment = 2;
+    this.sound();
+    this.material = new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.84,
+    });
+    this.material.onBeforeCompile = shader => {
+      shader.uniforms['uBed'] = {value: this.#bed};
+      shader.uniforms['uCorners'] = {value: corners};
+      shader.uniforms['uTime'] = this.#time;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>${VERTEX_PARS}`)
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+vWaterAt = (modelMatrix * vec4(transformed, 1.0)).xz;`,
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>${FRAGMENT_PARS}`)
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>${COLOUR}`,
+        );
+    };
+    this.material.customProgramCacheKey = () => 'landscape-water';
+  }
+
+  /** Take the bed's shape again, after the ground has changed. */
+  sound(): void {
+    const corners = this.#map.size + 1;
+    for (let y = 0; y < corners; y++) {
+      for (let x = 0; x < corners; x++) {
+        this.#heights[y * corners + x] = THREE.DataUtils.toHalfFloat(
+          cornerHeight(this.#map, x, y),
+        );
+      }
+    }
+    this.#bed.needsUpdate = true;
+  }
+
+  frame(nowMs: number): void {
+    // Kept small, so that the noise stays sharp however long the page runs.
+    this.#time.value = (nowMs / 1000) % 3600;
+  }
+
+  dispose(): void {
+    this.material.dispose();
+    this.#bed.dispose();
+  }
+}

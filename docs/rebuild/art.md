@@ -179,7 +179,7 @@ piece in `?view=pieces` before placing it.
 | A fish that reads as one | `lib/fish.ts` (the pack's two are a skewer and a split dried fish) |
 | Solid timber palisade | code-built stakes (the pack's bamboo fence reads as a ranch fence) |
 | Paddy water and banks, quarry blocks, stall awnings, team banners | code-built blocks |
-| Water, glass and other Unreal-only materials | flat colours |
+| Water, glass and other Unreal-only materials | flat colours (the game's water is [our shader](#the-landscape)) |
 | Character skin and colour variants | see below |
 | Animations for these characters | see below |
 
@@ -376,8 +376,36 @@ from `tools/art`.
 - **A pack horse** shows the design's straw bales for rice and straw. Other
   goods lie where the bales would.
 
-Still stand-ins: goods, trees and other resource nodes, ground, water, smoke,
-health bars and badges.
+Still stand-ins: goods, the ground's shape and paint, health bars and badges.
+
+### The landscape
+
+Resources, ground growth, water and smoke have art
+([landscape.ts](../../tools/art/recipes/landscape.ts) holds the pieces and
+sizes; `landscape*.ts`, `chunked.ts`, `shoal.ts`, `water.ts` and `smoke.ts` in
+`src/render/art` draw them). `?landscape=0` keeps their stand-ins beside the
+rest of the art, for comparing. **Erik has not seen this decided.**
+
+| What | Drawn as |
+|---|---|
+| Tree | the Generic pack's low-poly cedars (5–6.5 m) and broadleaves (4.5–5.5 m), in groves |
+| Sapling | a young cedar. One planted while you watch grows in four steps; one already there (a loaded game) is drawn at the third, because the view is not sent a sapling's growth |
+| Felled tree | a stump for 150 s. **The sim has no stumps:** the tile is free, a save forgets them, and anything new on the tile removes them |
+| Rock | pale grey rocks, about chest high at most |
+| Sulfur vent | yellow crust round a dark mouth in a scorched ring, with yellow fumes |
+| Iron sand | a black bed with black and rust heaps |
+| Fish | three circling fish (`lib/fish.ts` laid flat) under a spreading ring. A fished-out stock looks the same |
+| Water | a shader of ours: ripples, darker shallows, a broken line of foam, a bank that fades out |
+| Smoke | soft round puffs drifting east |
+| Ground | grass, plumed grass, reeds, ferns, flowers, pebbles and lily pads, scattered by ground; none on resources, buildings, paths or doorsteps, none casting shadows |
+
+- **The pack's Samurai trees are not used:** up to 15,000 triangles each, and
+  in the export their pines came out nearly black and their maples white. Its
+  grass cards are used, with the leaves' self-light.
+- **Its rocks came out nearly black**, so each takes a plain faceted colour.
+- **Everything still is instanced by 12-tile chunks** (`chunked.ts`): one mesh
+  a design, holding only the chunks in view.
+- The painted ground and paths are as before.
 
 Trails and roads are drawn the way the `main` branch drew them, painted into the
 ground itself: `pathRibbon.ts` says what each path tile covers, `pathPaint.ts`
