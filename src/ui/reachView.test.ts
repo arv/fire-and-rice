@@ -1,0 +1,140 @@
+import {describe, expect, it} from 'vitest';
+import type {BuildingSnap} from '../protocol/messages';
+import {previewBuilding} from '../protocol/snapshot';
+import type {ReachArea} from '../render/viewApi';
+import {BUILDING_TYPE_IDS, buildingDef} from '../sim/defs/buildings';
+import {SIEGE_RADIUS} from '../sim/defs/combat';
+import {footprintOf} from '../sim/footprint';
+import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
+import * as B from '../sim/ids/buildingTypeIdEnum.ts';
+import type {BuildingTypeId} from '../sim/ids/types';
+import * as U from '../sim/ids/upgradeIdEnum.ts';
+import {pacedTicks} from '../sim/systems/pace';
+import type {Building, World} from '../sim/world';
+import {reachArea, reachOf} from './reachView';
+
+let nextId = 1;
+const make = (
+  type: BuildingTypeId,
+  x: number,
+  y: number,
+  patch: Partial<BuildingSnap> = {},
+): BuildingSnap => ({
+  ...previewBuilding(nextId, type, 0, x, y),
+  id: nextId++,
+  state: BuildingState.built,
+  staffed: true,
+  paused: false,
+  ...patch,
+});
+
+/** What the sim's pacing asks of a world: who has which policy. */
+const world = {players: [{economyPolicy: 0}]} as unknown as World;
+
+/** Whether the sim runs a cycle of this building faster with these. */
+const hurried = (b: BuildingSnap, sources: BuildingSnap[]): number =>
+  pacedTicks(world, b as unknown as Building, sources, 1000);
+
+/** Whether any of a building's tiles lies inside the drawn rectangle. */
+const overlaps = (area: ReachArea, b: BuildingSnap): boolean => {
+  const f = footprintOf(b);
+  return (
+    f.x < area.x1 &&
+    f.x + f.side > area.x0 &&
+    f.y < area.y1 &&
+    f.y + f.side > area.y0
+  );
+};
+
+/** Every type, at a spread of places round (30, 30), one at a time. */
+function* around(): Generator<BuildingSnap> {
+  for (const type of BUILDING_TYPE_IDS) {
+    for (let y = 16; y <= 46; y += 1) {
+      for (let x = 16; x <= 46; x += 1) yield make(type, x, y);
+    }
+  }
+}
+
+describe('what a reach lights up', () => {
+  for (const type of [B.shrine, B.temple]) {
+    it(`is what the sim hurries, and inside the outline (${buildingDef(type).name})`, () => {
+      const source = make(type, 30, 30);
+      let lit = 0;
+      for (const b of around()) {
+        const reach = reachOf(source, [source, b], 0)!;
+        const helped = reach.helped.includes(b.id);
+        expect(helped).toBe(hurried(b, [source]) < 1000);
+        if (helped) lit++;
+        // Outside the outline nothing is helped; inside it, only what the
+        // sim paces nowhere is left dark.
+        if (!overlaps(reach.area, b)) expect(helped).toBe(false);
+        else if (!helped) {
+          expect(hurried(b, [{...source, x: b.x, y: b.y}])).toBe(1000);
+        }
+      }
+      expect(lit).toBeGreaterThan(0);
+    });
+  }
+
+  it('leaves out what a stronger one covers, but not an equal one', () => {
+    const shrine = make(B.shrine, 30, 30);
+    const kiln = make(B.charcoalKiln, 32, 30);
+    const temple = make(B.temple, 34, 30);
+    const twin = make(B.shrine, 28, 30);
+    expect(reachOf(shrine, [shrine, kiln, twin], 0)!.helped).toContain(kiln.id);
+    expect(reachOf(shrine, [shrine, kiln, temple], 0)!.helped).not.toContain(
+      kiln.id,
+    );
+    // A temple with no monks covers nothing.
+    expect(
+      reachOf(shrine, [shrine, kiln, {...temple, staffed: false}], 0)!.helped,
+    ).toContain(kiln.id);
+  });
+
+  it('shows, for one being placed, only whom it would help more', () => {
+    const kiln = make(B.charcoalKiln, 32, 30);
+    const shrine = make(B.shrine, 28, 30);
+    const ghost = {id: -1, type: B.shrine, owner: 0, x: 34, y: 30};
+    expect(reachOf(ghost, [kiln], 0)!.helped).toEqual([kiln.id]);
+    expect(reachOf(ghost, [kiln, shrine], 0)!.helped).toEqual([]);
+    expect(
+      reachOf({...ghost, type: B.temple}, [kiln, shrine], 0)!.helped,
+    ).toEqual([kiln.id]);
+  });
+
+  it('helps only its owner’s finished buildings', () => {
+    const shrine = make(B.shrine, 30, 30);
+    const rival = make(B.charcoalKiln, 32, 30, {owner: 1});
+    const site = make(B.woodcutter, 28, 30, {state: BuildingState.site});
+    expect(reachOf(shrine, [shrine, rival, site], 0)!.helped).toEqual([]);
+  });
+
+  it('lights a scribe’s paddies and a castle town’s markets', () => {
+    const scribe = make(B.scribeHouse, 30, 30);
+    const paddy = make(B.ricePaddy, 36, 30, {surveyed: true});
+    const kiln = make(B.charcoalKiln, 32, 30);
+    expect(reachOf(scribe, [scribe, paddy, kiln], 0)!.helped).toEqual([
+      paddy.id,
+    ]);
+    expect(reachOf({...scribe, id: -1}, [paddy], 0)!.helped).toEqual([]);
+
+    const town = make(B.castleTown, 30, 40);
+    const market = make(B.market, 36, 40);
+    expect(reachOf(town, [town, market, kiln], 0)!.helped).toEqual([market.id]);
+    expect(reachOf({...town, id: -1}, [town, market], 0)!.helped).toEqual([]);
+  });
+
+  it('outlines a working radius as a square and stone walls round', () => {
+    expect(reachArea(make(B.woodcutter, 10, 10))).toEqual({
+      x0: 4,
+      y0: 4,
+      x1: 17,
+      y1: 17,
+      corner: 0.5,
+    });
+    expect(reachArea(make(B.castle, 30, 30))).toBeNull();
+    expect(
+      reachArea(make(B.castle, 30, 30, {upgrades: [U.stoneWalls]})),
+    ).toMatchObject({x0: 30 - SIEGE_RADIUS, corner: SIEGE_RADIUS});
+  });
+});

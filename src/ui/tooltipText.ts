@@ -142,7 +142,7 @@ export function goodsWords(pile: GoodAmounts): string {
 
 function aura(id: BuildingTypeId): string {
   const def = named(id);
-  return `While it is staffed, your buildings within ${def.radius} tiles work ${percent(def.speedAura)}% faster. Shrine and temple bonuses do not add up.`;
+  return `While it is staffed, your workplaces within ${def.radius} tiles work ${percent(def.speedAura)}% faster; paddies and tea plantations keep the year’s pace. Shrine and temple bonuses do not add up.`;
 }
 
 function opens(id: BuildingTypeId): string {

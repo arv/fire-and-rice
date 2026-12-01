@@ -127,10 +127,11 @@ describe('building panel lines', () => {
       done: 1,
     });
     const shrine = make(B.shrine, {id: 4, x: 12, y: 12, staffed: true});
-    expect(auraBonus(paddy, [shrine], 0).bonus).toBe(0.1);
-    expect(auraBonus(paddy, [{...shrine, staffed: false}], 0).bonus).toBe(0);
     const kiln = make(B.charcoalKiln, {id: 5, x: 13, y: 13});
-    expect(auraReach(shrine, [shrine, paddy, kiln])).toBe(1);
+    expect(auraBonus(kiln, [shrine], 0).bonus).toBe(0.1);
+    expect(auraBonus(kiln, [{...shrine, staffed: false}], 0).bonus).toBe(0);
+    expect(auraBonus(paddy, [shrine], 0).bonus).toBe(0);
+    expect(auraReach(shrine, [shrine, paddy, kiln], 0)).toBe(1);
   });
 
   it('offers no upgrade into what the mission leaves out', () => {

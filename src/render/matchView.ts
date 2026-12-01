@@ -37,7 +37,8 @@ import {
   SUN_STRENGTH,
 } from './palette.ts';
 import {People} from './people.ts';
-import type {Ghost, MatchView, MatchViewInit} from './viewApi.ts';
+import {ReachLayer} from './reachLayer.ts';
+import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
 import {WeatherLayer} from './weatherLayer.ts';
 
 /** How near, in screen pixels, a click must be to take a unit. */
@@ -127,6 +128,8 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
   const weather = new WeatherLayer(world.map);
+  const reachPaint = new ReachLayer(world.map);
+  let shownReach: ViewReach | null = null;
   /** How much snow should lie: all of it in winter, else none. */
   let snowing = 0;
   buildings.update(world.buildings);
@@ -161,6 +164,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
     people.group,
     overlay.group,
     weather.group,
+    reachPaint.group,
     markers.mesh,
     selectedBox,
     ghostBox,
@@ -278,6 +282,14 @@ export function createMatchView(init: MatchViewInit): WorldView {
     selectedBox.position.set(x, floor + 0.05, z);
   };
 
+  const showReach = (): void => {
+    const helped = (shownReach?.helped ?? []).flatMap(id => {
+      const b = world.buildings.get(id);
+      return b ? [footprintOf(b)] : [];
+    });
+    reachPaint.set(shownReach?.area ?? null, helped);
+  };
+
   /** The sun's shadow covers the ground in view and no more. */
   const aimSun = (): void => {
     const reach = Math.min(world.map.size * 0.6, camera.distance * 0.75 + 4);
@@ -311,6 +323,11 @@ export function createMatchView(init: MatchViewInit): WorldView {
         msg !== undefined && seesEverything(msg, viewer) && fog.lift();
       const tiles = changes.allTiles ? null : changes.tiles;
       ground.refresh(tiles);
+      // A new map, or the editor's brush: lay the reach on it again.
+      if (tiles === null) {
+        reachPaint.relay();
+        showReach();
+      }
       nodes.refresh(tiles);
       landscape?.refresh(
         tiles,
@@ -470,6 +487,10 @@ export function createMatchView(init: MatchViewInit): WorldView {
         (mesh.material as THREE.MeshBasicMaterial).color.set(colour);
       }
     },
+    setReach(reach) {
+      shownReach = reach;
+      showReach();
+    },
     setDebugOverlay: next => overlay.set(next),
     focusOn: (x, y) => camera.focusOn(x, y),
     viewCorners() {
@@ -494,6 +515,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       markers.dispose();
       overlay.dispose();
       weather.dispose();
+      reachPaint.dispose();
       fog.dispose();
       // Whatever the layers above left, the ground and the goods among it.
       scene.traverse(thing => {

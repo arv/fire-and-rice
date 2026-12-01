@@ -23,6 +23,7 @@
  *   leaves full screen (ui/fullscreen.ts).
  */
 import type {WorldMirror} from '../app/mirror';
+import type {BuildingSnap} from '../protocol/messages';
 import {
   auxByte,
   FLAG_ABILITY,
@@ -53,6 +54,7 @@ import {playMax, playMin} from '../sim/map';
 import {isAttackable} from '../sim/systems/combatRules';
 import {buildingLock, menuBuildings, NOT_IN_MISSION} from '../ui/buildLock';
 import {guardEsc, leaveFullscreen} from '../ui/fullscreen';
+import {reachArea, reachOf, type ReachSubject} from '../ui/reachView';
 import {standingNow} from '../ui/standing';
 import {
   buildChord,
@@ -125,6 +127,8 @@ const ENEMY_REACH_PX = 16;
 const REFRESH_MS = 250;
 /** The most selected units the card shows one by one. */
 const MOST_FACES = 24;
+/** How often the building under the pointer is looked up for its reach. */
+const HOVER_MS = 100;
 
 export interface ControlsInit {
   canvas: HTMLCanvasElement;
@@ -153,6 +157,14 @@ export class Controls {
    * spot only if it lifts without having travelled. */
   #aimingTouch: {x: number; y: number} | null = null;
   #lastRecall: {digit: number; at: number} | null = null;
+  /** The building the ghost shows. */
+  #ghostAt: ReachSubject | undefined;
+  /** Whether the pointer is a mouse or pen: a finger does not hover. */
+  #hovering = false;
+  #hoveredId: EntityId = -1;
+  #hoveredAt = 0;
+  #reachKey = '';
+  #reachAt = 0;
   #refreshedAt = 0;
 
   constructor(init: ControlsInit) {
@@ -180,6 +192,7 @@ export class Controls {
     if (placing() !== null && orderMode() !== null) setOrderMode(null);
     this.#canvasCursor();
     this.#ghost();
+    this.#showReach(now);
     const held = selectedUnits();
     const alive = held.filter(id => this.#unitRow(id) !== undefined);
     if (alive.length !== held.length) this.#select(alive, -1);
@@ -188,6 +201,45 @@ export class Controls {
       this.#prune();
       this.#publish();
     }
+  }
+
+  /** Draw the reach of the building being placed; or else of the selected
+   * one; or else of the one under the pointer. Only the watching seat's own:
+   * what helps a rival's is not ours to know. */
+  #showReach(now: number): void {
+    const me = myPlayerId();
+    const {mirror, view} = this.#init;
+    const own = (id: EntityId): BuildingSnap | undefined => {
+      const b = mirror.buildings.get(id);
+      return b?.owner === me && reachArea(b) ? b : undefined;
+    };
+    let subject: ReachSubject | undefined;
+    if (placing() !== null) {
+      subject = this.#ghostAt;
+    } else {
+      const selected = own(selectedBuilding()?.id ?? -1);
+      if (!selected && now - this.#hoveredAt >= HOVER_MS) {
+        this.#hoveredAt = now;
+        const at =
+          this.#hovering && this.#pointer && !this.#press
+            ? view.pick(this.#pointer.x, this.#pointer.y)
+            : null;
+        this.#hoveredId = at && at.unitId < 0 ? at.buildingId : -1;
+      }
+      subject = selected ?? own(this.#hoveredId);
+    }
+    // Worked out anew when what is asked after changes, and now and then for
+    // the buildings round it.
+    const key = subject
+      ? [subject.id, subject.type, subject.x, subject.y].join()
+      : '';
+    if (key === this.#reachKey && now - this.#reachAt < REFRESH_MS) return;
+    this.#reachKey = key;
+    this.#reachAt = now;
+    const policy = players().find(p => p.id === me)?.economyPolicy ?? 0;
+    view.setReach(
+      subject ? reachOf(subject, mirror.buildings.values(), policy) : null,
+    );
   }
 
   /** The selected building as the newest frame has it. */
@@ -647,6 +699,7 @@ export class Controls {
   #ghost(): void {
     const {view, mirror} = this.#init;
     const type = placing();
+    this.#ghostAt = undefined;
     const at =
       type !== null && this.#pointer
         ? view.pick(this.#pointer.x, this.#pointer.y)
@@ -665,6 +718,7 @@ export class Controls {
       y,
     );
     setPlacingProblem(problem);
+    this.#ghostAt = {id: -1, type, owner: myPlayerId(), x, y};
     view.setGhost({
       building: type,
       x,
@@ -758,6 +812,7 @@ export class Controls {
 
   #move(e: PointerEvent): void {
     this.#pointer = {x: e.clientX, y: e.clientY};
+    this.#hovering = e.pointerType !== 'touch';
     // A dragging finger draws no band: it is the camera's.
     if (!this.#press || e.pointerType === 'touch') return;
     const {x, y} = this.#press;

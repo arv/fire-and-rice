@@ -50,5 +50,8 @@ export const WALL = 0xcdb992;
 export const GHOST_OK = 0x7ee07e;
 export const GHOST_BAD = 0xe05a4e;
 export const SELECTION = 0xffe27a;
+/** A building's reach, and the plate under one it helps. */
+export const REACH = 0xbfe6ff;
+export const REACH_HELPED = 0x6fe0ff;
 /** The frame round a building whose goods are not being collected. */
 export const FULL_FRAME = 0xffb21f;

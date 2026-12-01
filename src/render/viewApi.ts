@@ -68,6 +68,21 @@ export interface ViewSelection {
   buildingId: EntityId;
 }
 
+/** A rectangle on the ground, in tiles, with rounded corners. */
+export interface ReachArea {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  corner: number;
+}
+
+/** A building's reach, and the buildings it helps. */
+export interface ViewReach {
+  area: ReachArea;
+  helped: readonly EntityId[];
+}
+
 /** A building being placed. `ok` is the shell's placementProblem() answer. */
 export interface Ghost {
   building: BuildingTypeId;
@@ -107,6 +122,8 @@ export interface MatchView {
   unitsInRect(x0: number, y0: number, x1: number, y1: number): EntityId[];
   setSelection(selection: ViewSelection): void;
   setGhost(ghost: Ghost | null): void;
+  /** Draw a reach on the ground; null clears it. */
+  setReach(reach: ViewReach | null): void;
   /** Draw the debug overlay's tints and arrows; null clears them. */
   setDebugOverlay(overlay: DebugOverlay | null): void;
   /** Centre the camera on a tile. */
