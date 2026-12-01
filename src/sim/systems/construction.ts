@@ -44,6 +44,7 @@ import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Event from '../ids/eventKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
+import * as PlayerKind from '../ids/playerKindEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {GoodId, Owner, UpgradeId} from '../ids/types.ts';
@@ -82,6 +83,7 @@ import {
   storesOf,
 } from './logisticsPlaces.ts';
 import {isWalking, tileOf, walkRoute} from './movement.ts';
+import {seesSite} from './sight.ts';
 import {leaveTrade, postOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
 
@@ -141,6 +143,13 @@ function applyBuild(
   if (!mayPlace(def, held, player.warriorPolicy)) return;
   const view = {map: world.map, buildings: standing};
   const {x, y, facing} = cmd;
+  // A seat that is a person builds where it is looking: see seesSite.
+  if (
+    player.kind === PlayerKind.human &&
+    !seesSite(world, playerId, cmd.building, x, y, facing)
+  ) {
+    return;
+  }
   if (placementProblem(view, playerId, cmd.building, x, y, facing) !== null) {
     return;
   }
