@@ -242,6 +242,13 @@ export function createMatchView(init: MatchViewInit): WorldView {
   );
   const pacer = batteryFramePacer();
   let last = performance.now();
+  /** How fast the game runs: 0 paused, 1 normal, 2 and 4 faster. */
+  let pace = 1;
+  /** The animation clock of all that the sim drives. It stands still while
+   * the game is paused and runs fast when it is. Camera, fog polling and
+   * the snapshot blend stay on wall time. */
+  let gameMs = last;
+  let gameLast = last;
   let fogAt = -Infinity;
 
   const resize = (): void => {
@@ -361,7 +368,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       landscape?.refresh(
         tiles,
         world.buildings,
-        msg ? performance.now() : null,
+        msg ? gameMs : null,
       );
       let seasonal = false;
       if (msg?.cargo) people.carrying(msg.cargo);
@@ -388,9 +395,12 @@ export function createMatchView(init: MatchViewInit): WorldView {
     },
     frame(nowMs) {
       if (!frames.ready() || !pacer.due(nowMs)) return false;
-      const dt = Math.min(0.1, Math.max(0, (nowMs - last) / 1000));
-      camera.step(dt);
+      const wall = Math.min(0.1, Math.max(0, (nowMs - last) / 1000));
+      camera.step(wall);
       last = nowMs;
+      const dt = wall * pace;
+      gameMs += Math.min(100, Math.max(0, nowMs - gameLast)) * pace;
+      gameLast = nowMs;
       camera.three.updateMatrixWorld();
       viewProjection.multiplyMatrices(
         camera.three.projectionMatrix,
@@ -401,7 +411,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       // The snow comes and goes over a few seconds.
       const lying = ground.snow.value;
       ground.snow.value += Math.max(-dt / 4, Math.min(dt / 4, snowing - lying));
-      const gloom = weather.frame(nowMs, dt, camera.target.x, camera.target.z);
+      const gloom = weather.frame(gameMs, dt, camera.target.x, camera.target.z);
       sun.intensity = SUN_STRENGTH * (1 - 0.55 * gloom);
       sky.intensity = SKY_STRENGTH * (1 - 0.2 * gloom);
 
@@ -411,11 +421,11 @@ export function createMatchView(init: MatchViewInit): WorldView {
         if (fog.on) fogAt = nowMs;
       }
       goods.begin();
-      markers.begin(badgePixels(camera.distance), nowMs);
-      people.frame(units, nowMs, frustum, goods);
-      landscape?.begin(nowMs, frustum);
-      buildings.frame(nowMs, goods, markers, frustum);
-      landscape?.frame(nowMs, frustum);
+      markers.begin(badgePixels(camera.distance), gameMs);
+      people.frame(units, nowMs, frustum, goods, pace, gameMs);
+      landscape?.begin(gameMs, frustum);
+      buildings.frame(gameMs, goods, markers, frustum);
+      landscape?.frame(gameMs, frustum);
       goods.end();
       markers.end();
       renderer.render(scene, camera.three);
@@ -522,6 +532,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
       showReach();
     },
     setDebugOverlay: next => overlay.set(next),
+    setPace(next) {
+      pace = next;
+    },
     focusOn: (x, y) => camera.focusOn(x, y),
     viewCorners() {
       const r = canvas.getBoundingClientRect();

@@ -279,6 +279,12 @@ export class People {
     );
   }
 
+  /** How far into its clip somebody's walk or work is, 0..1 and beyond;
+   * undefined for one not drawn yet. */
+  phaseOf(id: EntityId): number | undefined {
+    return this.#motion.get(id)?.phase;
+  }
+
   /** A bar over somebody wounded: what is left of its health. */
   #bar(
     x: number,
@@ -337,12 +343,18 @@ export class People {
     now: number,
     frustum: THREE.Frustum,
     goods: GoodsLayer,
+    pace = 1,
+    clock = now,
   ): void {
     units.poll(now);
     const {prev, latest} = units;
     const t = Math.min(1, (now - units.latestObservedAt) / PUBLISH_INTERVAL_MS);
-    const dt = Math.min(0.1, Math.max(0, (now - this.#lastNow) / 1000));
+    // Everything below is animated in game time: nothing moves while paused,
+    // and at twice the speed everything does twice as fast. (`now` is wall
+    // time and only places a unit between two snapshots.)
+    const dt = Math.min(0.1, Math.max(0, (now - this.#lastNow) / 1000)) * pace;
     this.#lastNow = now;
+    const inGame = pace > 0 ? 1 / pace : 0;
     this.#tick++;
     this.drawn.length = 0;
 
@@ -367,7 +379,7 @@ export class People {
     this.#rings.begin();
     this.#bars.begin();
     this.#art?.begin();
-    this.prints.begin(now);
+    this.prints.begin(clock);
     let people = 0;
 
     for (let i = 0; i < latest.count; i++) {
@@ -389,8 +401,10 @@ export class People {
       }
       if (owner !== this.#viewer && !this.#fog.canSee(x, z)) continue;
       // A jump is a unit that came out of a building, not a step.
-      let speed = Math.hypot(dx, dz) / (PUBLISH_INTERVAL_MS / 1000);
-      let moving = speed > 0.05 && speed < 20;
+      const raw = Math.hypot(dx, dz) / (PUBLISH_INTERVAL_MS / 1000);
+      let moving = raw > 0.05 && raw < 20;
+      // Tiles per second of game time, which is what a stride takes.
+      let speed = raw * inGame;
       const profession = latest.aux[row + professionAt]! as ProfessionId;
       const look =
         latest.aux[row + targetAt]! > 0
@@ -410,7 +424,7 @@ export class People {
         this.#fields.length > 0
       ) {
         const paddy = fieldAt(this.#fields, x, z);
-        if (paddy) field = fieldSpot(paddy, id, now / 1000);
+        if (paddy) field = fieldSpot(paddy, id, clock / 1000);
       }
       const goal = spot ?? field;
       let m = this.#motion.get(id);
@@ -433,9 +447,10 @@ export class People {
         const stepZ = offZ - m.offZ;
         if (dt > 0 && (stepX !== 0 || stepZ !== 0)) {
           // The way it is drawn going: the sim's walk and this step as one.
-          dx = (moving ? dx : 0) + (stepX / dt) * (PUBLISH_INTERVAL_MS / 1000);
-          dz = (moving ? dz : 0) + (stepZ / dt) * (PUBLISH_INTERVAL_MS / 1000);
-          speed = Math.hypot(dx, dz) / (PUBLISH_INTERVAL_MS / 1000);
+          const per = PUBLISH_INTERVAL_MS / 1000;
+          dx = (moving ? dx * inGame : 0) + (stepX / dt) * per;
+          dz = (moving ? dz * inGame : 0) + (stepZ / dt) * per;
+          speed = Math.hypot(dx, dz) / per;
           moving = speed > 0.05 && speed < 20;
         }
       }

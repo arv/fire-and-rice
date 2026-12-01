@@ -113,6 +113,10 @@ export interface MatchView {
   /** Draw if there is something to draw and the GPU is ready; true if a
    * frame was drawn. Called once per animation frame with its time. */
   frame(nowMs: number): boolean;
+  /** How fast the game runs: 0 paused (every animation the sim drives
+   * stands still), 1 normal, 2 and 4 faster. The camera, selection and
+   * hover stay live. */
+  setPace(pace: number): void;
   /** Under a pointer at client coordinates; null off the map. */
   pick(clientX: number, clientY: number): Picked | null;
   /** Where a unit was last drawn, in client coordinates; null if it was
