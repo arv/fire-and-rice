@@ -89,8 +89,10 @@ export function siteWords(def: BuildingDef): string {
   return SITE_WORDS[def.site];
 }
 
-export function sizeLetter(def: BuildingDef): string {
-  return ['', 'S', 'M', 'L'][def.size]!;
+/** The ground it takes, in tiles. Not the design's S, M and L: a lone
+ * letter on a card reads as its shortcut. */
+export function footprintWords(def: BuildingDef): string {
+  return `${def.size}×${def.size}`;
 }
 
 /** Why the ground under the pointer will not do. */

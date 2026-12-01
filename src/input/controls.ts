@@ -16,6 +16,9 @@
  *   has no touch gestures yet, and a dragging finger is left to it.
  * - Ctrl+1…0 makes a control group, Shift+1…0 adds to one, 1…0 selects it,
  *   and the same number again goes there.
+ * - B, a category's letter, then a building's picks it up to be placed
+ *   (buildKeys.ts). The chord takes every letter until it ends; a locked
+ *   building says what it needs instead.
  * - Space pauses; Escape backs out.
  */
 import type {WorldMirror} from '../app/mirror';
@@ -42,13 +45,19 @@ import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {BuildingTypeId, EntityId, UnitTypeId} from '../sim/ids/types';
 import {playMax, playMin} from '../sim/map';
 import {isAttackable} from '../sim/systems/combatRules';
+import {buildingLock} from '../ui/buildLock';
+import {standingNow} from '../ui/standing';
 import {
+  buildChord,
   myPlayerId,
   orderMode,
   placing,
   selectedBuilding,
   selectedUnits,
+  setBuildChord,
   setGroupChips,
+  setMenuTab,
+  setNotice,
   setOrderMode,
   setPlacing,
   setPlacingProblem,
@@ -61,6 +70,7 @@ import {
   type UnitFace,
   type UnitSummary,
 } from '../ui/store';
+import {BUILD_CHORD_KEY, chordStep, type BuildChord} from './buildKeys';
 import {ControlGroups, keyDigit, type ControlGroup} from './groups';
 import {
   armedOrder,
@@ -200,6 +210,7 @@ export class Controls {
     if (mode !== null) {
       if (!this.#init.canOrder || selectedUnits().length === 0) return;
       if (mode === 'volley' && this.#squad().gunners.length === 0) return;
+      setBuildChord(null);
       setPlacing(null);
       this.#lastTap = null;
     }
@@ -679,6 +690,9 @@ export class Controls {
       this.#abort();
       return;
     }
+    // The mouse has taken over from a half-typed chord. The middle button
+    // only moves the camera.
+    if (e.button === 0 || e.button === 2) setBuildChord(null);
     const mode = orderMode();
     if (e.button === 2) {
       if (mode !== null) this.arm(null);
@@ -849,6 +863,8 @@ export class Controls {
     if (typingInto(e.target) || e.metaKey || e.altKey || e.isComposing) return;
     const digit = keyDigit(e);
     if (digit !== null) {
+      // A number is a control group, chord or no chord.
+      setBuildChord(null);
       e.preventDefault();
       const selection = {
         unitIds: selectedUnits(),
@@ -864,7 +880,10 @@ export class Controls {
     // `key` too: some input paths leave `code` empty, and Escape is how every
     // mode is left.
     if (e.code === 'Escape' || e.key === 'Escape') {
-      if (orderMode() !== null) this.arm(null);
+      const chord = buildChord();
+      // One step at a time: the category first, then the chord.
+      if (chord) setBuildChord(chord.tab === null ? null : {tab: null});
+      else if (orderMode() !== null) this.arm(null);
       else if (placing() !== null) setPlacing(null);
       else this.#select([], -1);
     } else if (e.code === 'Space') {
@@ -872,8 +891,20 @@ export class Controls {
       if (e.target instanceof HTMLButtonElement) return;
       e.preventDefault();
       this.#init.togglePause();
-    } else if (selectedUnits().length > 0) {
+    } else {
       const letter = keyLetter(e);
+      // Shift, an arrow and the like leave a chord as it is.
+      if (letter === '') return;
+      const chord = buildChord();
+      if (chord || (letter === BUILD_CHORD_KEY && this.#init.canOrder)) {
+        e.preventDefault();
+        // A key held a moment too long is one press.
+        if (e.repeat) return;
+        if (chord) this.#chordKey(chord, letter);
+        else setBuildChord({tab: null});
+        return;
+      }
+      if (selectedUnits().length === 0) return;
       const mode = (Object.keys(ORDER_KEYS) as OrderMode[]).find(
         m => ORDER_KEYS[m] === letter,
       );
@@ -883,6 +914,36 @@ export class Controls {
       else if (letter === HOLD_KEY) this.hold();
       else if (letter === STOP_KEY) this.stop();
     }
+  }
+
+  /** The next letter of a build chord. A building or a letter that means
+   * nothing ends it. */
+  #chordKey(chord: BuildChord, letter: string): void {
+    const step = chordStep(chord, letter);
+    if (step.kind === 'tab') {
+      setMenuTab(step.tab);
+      setBuildChord({tab: step.tab});
+    } else if (step.kind === 'restart') setBuildChord({tab: null});
+    else {
+      setBuildChord(null);
+      if (step.kind === 'building') this.#pickBuilding(step.building);
+    }
+  }
+
+  /** Pick a building up to be placed, under the same lock as its card. A
+   * locked one says why, and what was in hand stays. */
+  #pickBuilding(type: BuildingTypeId): void {
+    const def = buildingDef(type);
+    const lock = buildingLock(def, standingNow());
+    if (lock !== null) {
+      // Cleared first: the same line twice must show twice.
+      setNotice('');
+      setNotice(`${def.name}: ${lock}`);
+      return;
+    }
+    this.arm(null);
+    this.#lastTap = null;
+    setPlacing(type);
   }
 }
 

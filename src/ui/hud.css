@@ -651,13 +651,43 @@
   line-height: 1.25;
 }
 
-.hud .size {
-  font-size: 10px;
-  font-weight: 600;
-  padding: 0 4px;
-  border: 1px solid currentcolor;
-  border-radius: 3px;
-  opacity: 0.8;
+/* Plain figures, never boxed: a box is how a key looks. */
+.hud .footprint {
+  font-size: 11px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.hud .build-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin: 0 3px 5px;
+  font-size: 12px;
+}
+
+/* A shortcut's letter in its name. The line under it says so without the
+ * colour. */
+.hud .hotkey {
+  color: var(--warn);
+  text-decoration: underline 2px;
+  text-underline-offset: 2px;
+}
+
+/* On vermilion the gold is too faint. */
+.hud :is([aria-pressed='true'], [aria-selected='true']) .hotkey {
+  color: #ffe9a8;
+}
+
+/* The letters a chord is waiting for stand out as keys. A shadow, not
+ * padding: nothing may move or rewrap while the chord is being typed. */
+.hud .build-menu[data-wants='tab'] .tabs .hotkey,
+.hud .build-menu[data-wants='building'] .cards .hotkey {
+  border-radius: 2px;
+  background: var(--warn);
+  box-shadow: 0 0 0 1px var(--warn);
+  color: #1c1815;
 }
 
 .hud .placing {

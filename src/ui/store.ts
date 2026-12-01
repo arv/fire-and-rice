@@ -4,6 +4,7 @@
  * (selection, the building being placed).
  */
 import {createSignal} from 'solid-js';
+import type {BuildChord} from '../input/buildKeys';
 import type {OrderMode} from '../input/orders';
 import type {
   BuildingSnap,
@@ -13,7 +14,13 @@ import type {
 } from '../protocol/messages';
 import type {FrameReading} from '../render/frameMeter';
 import type {PlacementProblem} from '../sim/footprint';
-import type {BuildingTypeId, EntityId, UnitTypeId} from '../sim/ids/types';
+import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
+import type {
+  BuildMenuTab,
+  BuildingTypeId,
+  EntityId,
+  UnitTypeId,
+} from '../sim/ids/types';
 import type {Weather} from '../sim/systems/weather';
 
 const CALM: Weather = {rain: false, typhoon: null};
@@ -34,6 +41,12 @@ export const [selectedBuilding, setSelectedBuilding] =
 export const [orderMode, setOrderMode] = createSignal<OrderMode | null>(null);
 /** The building the player is aiming, or null. */
 export const [placing, setPlacing] = createSignal<BuildingTypeId | null>(null);
+/** The build menu's open tab, which a build chord turns too. */
+export const [menuTab, setMenuTab] = createSignal<BuildMenuTab>(Tab.materials);
+/** The build chord part way typed, or null. */
+export const [buildChord, setBuildChord] = createSignal<BuildChord | null>(
+  null,
+);
 /** Why it cannot go under the pointer; null if it can, or the pointer is off
  * the map. */
 export const [placingProblem, setPlacingProblem] =
@@ -115,6 +128,8 @@ export function resetMatchState(): void {
   setSelectedUnits([]);
   setSelectedBuilding(null);
   setPlacing(null);
+  setMenuTab(Tab.materials);
+  setBuildChord(null);
   setOrderMode(null);
   setPlacingProblem(null);
   setOwnedTypes(new Set<BuildingTypeId>());
