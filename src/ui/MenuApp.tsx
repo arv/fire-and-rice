@@ -24,6 +24,7 @@ import type {LobbyRequest, LobbyResult} from '../net/lobbyClient';
 import {DEFAULT_SEED, defaultLobbyConfig} from '../protocol/lobby';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {canReadSave} from '../shared/saveVersion';
+import {FullscreenButton} from './FullscreenButton';
 import {Glyph} from './icons';
 import {Lobby} from './Lobby';
 import './menu.css';
@@ -172,6 +173,7 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
         <button type="button" onClick={() => open('?editor')}>
           Map editor
         </button>
+        <FullscreenButton />
       </form>
       <OpenGames
         onHost={() => props.onRoom(newRoom(true))}

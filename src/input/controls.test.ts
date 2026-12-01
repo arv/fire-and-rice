@@ -379,6 +379,22 @@ describe('armed orders', () => {
   });
 });
 
+describe('Escape in full screen', () => {
+  it('leaves only on a fresh press with nothing left to back out of', () => {
+    const h = mixed();
+    const exit = vi.fn(async () => {});
+    Object.assign(document, {fullscreenElement: {}, exitFullscreen: exit});
+    h.key('a');
+    h.key('Escape'); // disarms
+    h.key('Escape'); // lets the people go
+    h.key('Escape', {repeat: true});
+    expect(selectedUnits()).toEqual([]);
+    expect(exit).not.toHaveBeenCalled();
+    h.key('Escape');
+    expect(exit).toHaveBeenCalledOnce();
+  });
+});
+
 describe('hold and stop', () => {
   it('H goes at once to the soldiers alone, and disarms', () => {
     const h = mixed();

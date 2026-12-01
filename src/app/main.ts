@@ -2,6 +2,7 @@ import type {LobbyResult} from '../net/lobbyClient';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {WORLD_SAVE_VERSION, canReadSave} from '../shared/saveVersion';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
+import {bindFullscreenKeys} from '../ui/fullscreen';
 import {mountMenu, unmountMenu} from '../ui/MenuApp';
 import {resetMatchState} from '../ui/store';
 import {clearFatal, fatal, showFatal} from './fatalScreen';
@@ -395,6 +396,8 @@ async function boot(): Promise<void> {
   document.addEventListener('contextmenu', e => {
     if (!isTextEntry(e.target)) e.preventDefault();
   });
+  // Alt+Enter is for every screen, so no one screen binds it.
+  bindFullscreenKeys(window, document);
   // A pending update only takes over on the menu, never behind a match;
   // route() hands the hold back every time the menu comes up again.
   registerServiceWorker({

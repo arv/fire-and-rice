@@ -16,7 +16,8 @@
  *   has no touch gestures yet, and a dragging finger is left to it.
  * - Ctrl+1…0 makes a control group, Shift+1…0 adds to one, 1…0 selects it,
  *   and the same number again goes there.
- * - Space pauses; Escape backs out.
+ * - Space pauses; Escape backs out, and with nothing left to back out of
+ *   leaves full screen (ui/fullscreen.ts).
  */
 import type {WorldMirror} from '../app/mirror';
 import {
@@ -42,6 +43,7 @@ import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {BuildingTypeId, EntityId, UnitTypeId} from '../sim/ids/types';
 import {playMax, playMin} from '../sim/map';
 import {isAttackable} from '../sim/systems/combatRules';
+import {guardEsc, leaveFullscreen} from '../ui/fullscreen';
 import {
   myPlayerId,
   orderMode,
@@ -145,6 +147,7 @@ export class Controls {
       signal,
     });
     window.addEventListener('keydown', e => this.#key(e), {signal});
+    signal.addEventListener('abort', guardEsc(), {once: true});
   }
 
   /** Once a frame: keep the ghost under the pointer and drop what died. */
@@ -866,7 +869,10 @@ export class Controls {
     if (e.code === 'Escape' || e.key === 'Escape') {
       if (orderMode() !== null) this.arm(null);
       else if (placing() !== null) setPlacing(null);
-      else this.#select([], -1);
+      else if (selectedUnits().length > 0 || selectedBuilding() !== null)
+        this.#select([], -1);
+      // Not on a repeat: a key held down is the browser's way out.
+      else if (!e.repeat) leaveFullscreen();
     } else if (e.code === 'Space') {
       // A focused button answers Space by itself.
       if (e.target instanceof HTMLButtonElement) return;
