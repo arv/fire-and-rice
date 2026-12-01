@@ -354,6 +354,12 @@ from `tools/art`.
   is posed in code from the design's pose (`clips.ts`) and baked. The horse
   plays its own clips, and the rider follows a bone of its back until either
   dies. The stirrups belong to the horse.
+- **The axe, the pick and the spade are worked with both hands**
+  (`toolSwing.ts`). A design holds each in the right hand, as it is carried.
+  For work the tool follows a stroke of its own on a bone of its own, and
+  each arm brings its fist round a set place on the handle. The places are
+  per piece, so a new long tool needs a row there. Hammers, sickles and the
+  other tools are swung by the right arm as the design holds them.
 - **A settler's jacket** takes the owner's colour (Erik, 2026-12-01), the one
   change to the pack's default look. The jacket is the navy part of the
   worker's palette (`jacket.ts`), and its folds stay darker. It replaced a

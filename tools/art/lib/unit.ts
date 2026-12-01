@@ -210,6 +210,26 @@ function holdPoint(
   );
 }
 
+/** Closes a hand round a handle. */
+export function closeFist(body: THREE.Object3D, side: Side): void {
+  bendFingers(body, side, CLOSED);
+}
+
+/** The middle of what a closed fist holds, as the hand now stands. */
+export function fistCentre(body: THREE.Object3D, side: Side): THREE.Vector3 {
+  body.updateWorldMatrix(true, true);
+  return holdPoint(body, side, CLOSED);
+}
+
+/** Which way a hand's fingers and thumb side face, as it now stands. */
+export function fistAxes(
+  body: THREE.Object3D,
+  side: Side,
+): {along: THREE.Vector3; across: THREE.Vector3} {
+  body.updateWorldMatrix(true, true);
+  return handAxes(body, side);
+}
+
 /**
  * Where recipes put what a fist holds: against the middle of the pack's flat
  * palm, this far from the wrist along the hand and out of the palm.
@@ -358,6 +378,8 @@ async function place(
   }
   const joint = bone(body, item.on);
   const holder = new THREE.Group();
+  // So that clips can find a tool (render/art/toolSwing.ts).
+  holder.name = item.piece ?? '';
   holder.add(object);
   joint.getWorldPosition(holder.position).add(new THREE.Vector3(...item.at));
   const [x, y, z] = item.rotate ?? [0, 0, 0];

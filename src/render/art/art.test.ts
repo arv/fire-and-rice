@@ -21,6 +21,7 @@ import {loadGameArt} from './gameArt.ts';
 import {isJacket, tintJacket, type Texel} from './jacket.ts';
 import {clipFor, designOf, type UnitSeen} from './peopleLayer.ts';
 import {rigOf} from './rig.ts';
+import {heldTool} from './toolSwing.ts';
 import {personKeys} from './unitKit.ts';
 
 describe('without the art', () => {
@@ -278,6 +279,8 @@ describe('what a unit wears and plays', () => {
 
   it('gives each trade a way of working', () => {
     expect(workStyle('woodcutter')).toBe('chop');
+    expect(workStyle('quarryWorker')).toBe('pick');
+    expect(workStyle('digger')).toBe('dig');
     expect(workStyle('farmer')).toBe('reap');
     expect(workStyle('priest')).toBe('gesture');
   });
@@ -285,6 +288,78 @@ describe('what a unit wears and plays', () => {
   it('holds a clip that plays once on its last frame', () => {
     expect(heldPhase(0.5, 24)).toBe(0.5);
     expect(heldPhase(7, 24)).toBe(23 / 24);
+  });
+});
+
+describe('a tool for both hands', () => {
+  /** An arm of two bones from a shoulder at the origin, bent forward. */
+  const arm = (): THREE.Object3D => {
+    const root = new THREE.Group();
+    let parent: THREE.Object3D = root;
+    for (const [name, x, y, z] of [
+      ['upper', 0, 0, 0],
+      ['fore', 0, -1, 0.3],
+      ['hand_r', 0, -1, -0.3],
+    ] as const) {
+      const bone = new THREE.Bone();
+      bone.name = name;
+      bone.position.set(x, y, z);
+      parent.add(bone);
+      parent = bone;
+    }
+    return root;
+  };
+
+  it('is hung from a bone of its own, and stays where it was', () => {
+    const root = arm();
+    const piece = new THREE.Group();
+    piece.name = 'SM_Gen_Wep_Axe_01';
+    piece.position.set(0.1, 0.2, 0.3);
+    piece.rotation.set(0.4, 0.5, 0.6);
+    root.getObjectByName('hand_r')!.add(piece);
+    root.updateMatrixWorld(true);
+    const before = piece.matrixWorld.clone();
+    const tool = heldTool(root)!;
+    root.updateMatrixWorld(true);
+    expect(piece.parent).toBe(tool.bone);
+    expect(tool.bone.parent!.name).toBe('hand_r');
+    for (const [i, value] of piece.matrixWorld.elements.entries()) {
+      expect(value).toBeCloseTo(before.elements[i]!);
+    }
+  });
+
+  it('is not found in a hand that holds something else', () => {
+    const root = arm();
+    const piece = new THREE.Group();
+    piece.name = 'SM_Prop_Tool_Hammer_02';
+    root.getObjectByName('hand_r')!.add(piece);
+    expect(heldTool(root)).toBeUndefined();
+  });
+
+  it('is reached for with the elbow on the side asked for', () => {
+    const rig = rigOf(arm());
+    const target = new THREE.Vector3(0, -1.2, 0.4);
+    for (const side of [1, -1]) {
+      rig.reset();
+      rig.reach(
+        'upper',
+        'fore',
+        'hand_r',
+        target,
+        new THREE.Vector3(side, 0, 0),
+      );
+      expect(rig.where('hand_r').distanceTo(target)).toBeLessThan(1e-3);
+      expect(Math.sign(rig.where('fore').x)).toBe(side);
+    }
+  });
+
+  it('can have its bone put anywhere, and taken back', () => {
+    const rig = rigOf(arm());
+    const was = rig.where('hand_r');
+    rig.place('hand_r', new THREE.Matrix4().makeTranslation(3, 2, 1));
+    expect(rig.where('hand_r').toArray()).toEqual([3, 2, 1]);
+    rig.reset();
+    expect(rig.where('hand_r').distanceTo(was)).toBeCloseTo(0);
   });
 });
 

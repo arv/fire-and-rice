@@ -21,6 +21,7 @@ import {bakeGroup, bakeMesh, merged} from './bake.ts';
 import {clipsFor, workStyle, type Mover, type Role} from './clips.ts';
 import {paletteReader, tintJacket} from './jacket.ts';
 import {rigOf} from './rig.ts';
+import {heldTool} from './toolSwing.ts';
 
 /** Baked frames a second: plenty for people this small on screen. */
 const FPS = 24;
@@ -119,6 +120,18 @@ function skinned(root: THREE.Object3D): THREE.SkinnedMesh[] {
     if (object instanceof THREE.SkinnedMesh) found.push(object);
   });
   return found;
+}
+
+/** The skeleton with one bone more, bound as it stands now. */
+function withBone(
+  skeleton: THREE.Skeleton,
+  bone: THREE.Bone | undefined,
+): THREE.Skeleton {
+  if (!bone) return skeleton;
+  return new THREE.Skeleton(
+    [...skeleton.bones, bone],
+    [...skeleton.boneInverses, bone.matrixWorld.clone().invert()],
+  );
 }
 
 /** Binds every vertex of a rigid part to one bone alone. */
@@ -270,7 +283,8 @@ async function person(
   }
   await library.texturesReady();
   unit.updateMatrixWorld(true);
-  const {skeleton} = skinned(unit)[0]!;
+  const tool = heldTool(unit);
+  const skeleton = withBone(skinned(unit)[0]!.skeleton, tool?.bone);
   const index = (name: string): number => {
     const found = skeleton.bones.findIndex(b => b.name === name);
     if (found < 0) throw new Error(`no bone called ${name}`);
@@ -288,6 +302,7 @@ async function person(
     role,
     work: workStyle(recipe.key),
     swing: swingOf(recipe),
+    tool,
   };
   const bake = bakePoses(unit, skeleton, clipsFor(rigOf(unit), mover), FPS);
   return {
