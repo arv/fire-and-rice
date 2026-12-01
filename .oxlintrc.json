@@ -8,7 +8,7 @@
   // (valid in Vitest) as an arity error, the latter wants markup changes
   // that belong in a change of their own.
   "plugins": ["typescript", "unicorn", "oxc", "import", "promise"],
-  "ignorePatterns": ["dist/**", ".gallery-build/**", "runs/**"],
+  "ignorePatterns": ["dist/**", ".gallery-build/**", "runs/**", "synty/**"],
   "rules": {
     // A leading underscore is how this codebase says "on purpose".
     "no-unused-vars": [

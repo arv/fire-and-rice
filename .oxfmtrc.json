@@ -11,5 +11,5 @@
     "partitionByNewline": true
   },
   "sortPackageJson": true,
-  "ignorePatterns": ["**/*.md"]
+  "ignorePatterns": ["**/*.md", "synty/**"]
 }

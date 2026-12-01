@@ -31,10 +31,10 @@ runs/
 # aiLab scratch: one-off seed searches and probes, never committed.
 tools/aiLab/scratch/
 
-# Synty pack exports: licensed art that must never be committed to this
-# public repo (docs/rebuild/plan.md, docs/rebuild/asset-licence.md).
+# Synty pack exports. The game's copy in synty/ is committed (Erik,
+# 2026-12-01); the FBX and Unreal sources stay out
+# (docs/rebuild/asset-licence.md).
 /fbx/
 /glb/
-/synty/
 *.fbx
 *.uasset
