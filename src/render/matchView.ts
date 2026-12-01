@@ -118,6 +118,31 @@ function yardsOf(
   return out;
 }
 
+/** Every texture a material draws with: its own, its shader's uniforms and
+ * the uniforms three.js compiled it with (which is where an
+ * onBeforeCompile's extras end up). */
+function texturesOf(
+  renderer: THREE.WebGLRenderer,
+  material: THREE.Material,
+): Set<THREE.Texture> {
+  const found = new Set<THREE.Texture>();
+  const take = (value: unknown): void => {
+    if (value instanceof THREE.Texture) found.add(value);
+    else if (Array.isArray(value)) value.forEach(take);
+  };
+  for (const value of Object.values(material)) take(value);
+  const compiled = renderer.properties.get(material) as {
+    uniforms?: Record<string, {value: unknown}>;
+  };
+  for (const uniforms of [
+    (material as Partial<THREE.ShaderMaterial>).uniforms,
+    compiled.uniforms,
+  ]) {
+    for (const uniform of Object.values(uniforms ?? {})) take(uniform.value);
+  }
+  return found;
+}
+
 export function createMatchView(init: MatchViewInit): WorldView {
   const {canvas, world, units, viewer} = init;
   // On a dense screen, edges go unsmoothed: at 5K the smoothing cost more than
@@ -565,6 +590,17 @@ export function createMatchView(init: MatchViewInit): WorldView {
     resize,
     dispose() {
       disposed = true;
+      // Before the layers dispose their materials, which forgets what each
+      // was compiled with.
+      const textures = new Set<THREE.Texture>();
+      const geometries = new Set<THREE.BufferGeometry>();
+      scene.traverse(thing => {
+        const {geometry, material} = thing as Partial<THREE.Mesh>;
+        if (geometry) geometries.add(geometry);
+        for (const m of [material ?? []].flat()) {
+          for (const t of texturesOf(renderer, m)) textures.add(t);
+        }
+      });
       canvas.removeEventListener('webglcontextlost', loseContext);
       canvas.removeEventListener('webglcontextrestored', restoreContext);
       camera.dispose();
@@ -586,7 +622,18 @@ export function createMatchView(init: MatchViewInit): WorldView {
           m.dispose();
         }
       });
+      // Textures are often one per page, not per view (the grass, the wear
+      // noise, the atlas): three.js hangs a listener on each that reaches
+      // this renderer, so left alone, the first match's context stays
+      // reachable for the life of the page.
+      for (const texture of textures) texture.dispose();
+      // Likewise the art kit's shapes, shared by every match of the page.
+      for (const geometry of geometries) geometry.dispose();
       renderer.dispose();
+      // Give the context back now, not whenever the collector gets to the
+      // canvas: five matches in a row otherwise hold five contexts and all
+      // that is uploaded to them.
+      renderer.forceContextLoss();
     },
     stats: () => ({
       drawCalls: renderer.info.render.calls,
