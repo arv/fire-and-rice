@@ -147,6 +147,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const buildings = new Buildings(world.map, fog, viewer);
   const goods = new GoodsLayer(fog);
   const people = new People(world.map, fog, viewer);
+  people.useFields(buildings.fields);
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
   const weather = new WeatherLayer(world.map);

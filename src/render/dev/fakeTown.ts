@@ -310,6 +310,8 @@ export interface FakeUnit {
   lane: number;
   good: GoodId | typeof NO_GOOD;
   count: number;
+  /** A worker's trade, its building's. */
+  profession?: number;
 }
 
 export interface Town {
@@ -490,6 +492,7 @@ export function makeTown(walkers: number, play = 112, seed = 7): Town {
     add({
       kind: U.worker,
       role: 'worker',
+      profession: buildingDef(b.type).worker,
       x: door.x - 0.15 + rng.next() * 0.2,
       y: door.y + 0.75,
     });
@@ -573,7 +576,7 @@ export function stepTown(town: Town, dt: number): UnitRow[] {
       hpPct: 255,
       action,
       order: 0,
-      profession: 0,
+      profession: u.profession ?? 0,
       carryGood: good,
       carryCount: count,
       rank: 0,
