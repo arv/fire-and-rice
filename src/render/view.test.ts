@@ -24,6 +24,10 @@ import {layPile, OUTPUT_PILE} from './piles.ts';
 /** As much of a canvas as the camera asks of it, outside a browser. */
 function fakeCanvas(): HTMLCanvasElement {
   vi.stubGlobal('window', new EventTarget());
+  vi.stubGlobal(
+    'document',
+    Object.assign(new EventTarget(), {fullscreenElement: null}),
+  );
   return Object.assign(new EventTarget(), {
     clientWidth: 1600,
     clientHeight: 1000,

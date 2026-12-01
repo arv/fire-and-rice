@@ -1,11 +1,12 @@
 /**
  * The camera: top-down at an angle, square to the grid, over a point on the
- * ground. The wheel zooms toward the pointer; the arrow keys and a middle
- * drag pan.
+ * ground. The wheel zooms toward the pointer; the arrow keys, a middle drag
+ * and, in full screen, the screen's edges pan.
  */
 import * as THREE from 'three';
 import type {PlayArea} from '../sim/map.ts';
 import {playMax, playMin} from '../sim/map.ts';
+import {watchEdges} from './edgeScroll.ts';
 
 export const PITCH = (55 * Math.PI) / 180;
 export const FOV = 35;
@@ -18,7 +19,7 @@ export const MIN_DISTANCE = 8;
  */
 export const MAX_DISTANCE = 55;
 const START_DISTANCE = 34;
-/** Tiles per second per unit of camera distance, for key panning. */
+/** Tiles per second per unit of camera distance, for key and edge panning. */
 const KEY_PAN = 0.9;
 /** How far past the play square's edge the middle of the view may go. */
 const PAN_SLACK = 4;
@@ -58,6 +59,7 @@ export class Camera {
   #area: PlayArea;
   #wholeMap: boolean;
   #off = new AbortController();
+  #edge: ReturnType<typeof watchEdges>;
 
   constructor(canvas: HTMLCanvasElement, area: PlayArea, wholeMap: boolean) {
     this.#canvas = canvas;
@@ -112,10 +114,11 @@ export class Camera {
     );
     window.addEventListener('keyup', e => this.#held.delete(e.code), {signal});
     window.addEventListener('blur', () => this.#held.clear(), {signal});
+    this.#edge = watchEdges(signal, () => this.#drag !== null);
     this.apply();
   }
 
-  /** Move by the held keys. */
+  /** Move by the held keys and the screen's edges. */
   step(dtSeconds: number): void {
     let x = 0;
     let z = 0;
@@ -123,6 +126,12 @@ export class Camera {
       const [dx, dz] = PAN_KEYS[code]!;
       x += dx;
       z += dz;
+    }
+    // In the same units as a held key.
+    const push = this.#edge(dtSeconds);
+    if (push) {
+      x += push.x;
+      z += push.z;
     }
     if (x !== 0 || z !== 0) {
       const speed = this.distance * KEY_PAN * dtSeconds;
