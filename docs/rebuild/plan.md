@@ -398,7 +398,9 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Doodads from the old game (Erik) | Merged: meadow scatter, pond plants, bank stones, butterflies at true size (Erik: "Real size") |
 | Footprints from the old game (Erik) | Merged: prints on grass that fade; none on paved roads |
 | Rice paddy, second try (Erik, on Fable) | Merged: cut into the ground and bending with the terrain, grassy banks, seasonal rice, sky-reflecting water, visible upgrades; one ground-fitting path shared with the look branch. The farmer still works from the door |
-| Lessons from the old game's fixes (Erik) | Running: read-only review of `main`'s history |
+| Lessons from the old game's fixes (Erik) | Review done (`old-fixes-review.md` in the shared notes): 15 ranked lessons. Erik: run them locally, five at a time. Replay pin and determinism golden merged; demolish fuzz, AI stall watchdog, lost WebGL context and fog leak test running or awaiting review; input tests, HUD counts, save policy and unreachable carriers queued |
+| Rice paddy farmer works in the field | Merged |
+| Workers animate while paused (Erik) | Running |
 | Harbour and fishery jetty into the water (Erik) | Done on `arv/brave-herschel-8bebb9` (fishery `1d8671f2`, harbour `3b51b44d`); not merged |
 
 ### Later
