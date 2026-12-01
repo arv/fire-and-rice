@@ -162,6 +162,15 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
   command that names a target must check the fog itself**, as `attackTarget`
   does (systems/sight.ts; tested through the server in
   server/src/sync.test.ts).
+  An order that names a *tile* leaks the same way when its answer depends on
+  the ground as it is (`build` is refused over a hidden building, so for a
+  person it needs the site in sight: `seesSite`). The test that holds every
+  command kind to this is server/src/fogLeaks.test.ts: it compares what a
+  seat is sent after an order at something hidden with the same order at
+  nothing, and has a table with one entry per command kind, so a new kind
+  fails to typecheck until it is classified there. The same file lists which
+  fields of a rival's building and standing are public and which go out
+  neutral; a new snapshot field must be put in one or the other.
 - The panel's build and productivity bars read `buildTotal` and
   `productivity`, which nothing writes until task 1B does.
 
