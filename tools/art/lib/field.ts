@@ -270,6 +270,8 @@ function leaf(
   width: number,
   foot: THREE.Color,
   tip: THREE.Color,
+  /** Long leaves curve in three stretches; short ones need two. */
+  curved = false,
 ): void {
   const out = [Math.cos(turn), Math.sin(turn)] as const;
   const across = [-out[1] * (width / 2), out[0] * (width / 2)] as const;
@@ -277,7 +279,7 @@ function leaf(
   back.set(-out[0] * 0.3, 0.9, -out[1] * 0.3).normalize();
   // Three stations along the leaf, each bent further over than the last.
   const points: [number, number, number][] = [[...at]];
-  const bends = [0.45, 0.35, 0.2];
+  const bends = curved ? [0.45, 0.35, 0.2] : [0.6, 0.4];
   let angle = lean;
   for (const share of bends) {
     const [px, py, pz] = points[points.length - 1]!;
@@ -289,7 +291,7 @@ function leaf(
     ]);
     angle += arch / bends.length;
   }
-  const widths = [1, 0.85, 0.55, 0];
+  const widths = curved ? [1, 0.85, 0.55, 0] : [1, 0.7, 0];
   const colourAt = (k: number): THREE.Color =>
     foot.clone().lerp(tip, k / (points.length - 1));
   for (const [normal, flip] of [
@@ -392,12 +394,13 @@ function plants(sheet: Sheet, rows: PlantRows, rng: () => number): void {
           rows.width,
           hillFoot,
           hillTip,
+          true,
         );
       }
       if (!ears) continue;
       // Heavy ears bowed out from the top of the hill.
-      for (let e = 0; e < 6; e++) {
-        const t = turn + e * 1.05 + (rng() - 0.5) * 0.6;
+      for (let e = 0; e < 4; e++) {
+        const t = turn + e * 1.57 + (rng() - 0.5) * 0.6;
         const h = rows.height * (0.62 + rng() * 0.12);
         leaf(
           sheet,
@@ -423,7 +426,7 @@ function tufts(
   rng: () => number,
 ): void {
   const g = field.ground;
-  const tries = Math.round(g.half * g.half * 45);
+  const tries = Math.round(g.half * g.half * 32);
   for (let k = 0; k < tries; k++) {
     const x = (rng() * 2 - 1) * g.half;
     const z = (rng() * 2 - 1) * g.half;
@@ -467,7 +470,7 @@ function fringe(
 ): void {
   const g = field.ground;
   const dry = grass.clone().lerp(new THREE.Color(0x9a8a4a), 0.5);
-  const step = 0.16;
+  const step = 0.2;
   for (const side of [0, 1, 2, 3]) {
     for (let t = -g.half; t < g.half; t += step) {
       if (rng() > field.tufts * 1.4) continue;
