@@ -21,6 +21,7 @@ import * as Consumer from './ids/consumerIdEnum.ts';
 import * as Crop from './ids/cropStageEnum.ts';
 import * as GoodId from './ids/goodIdEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
+import * as PolicyId from './ids/policyIdEnum.ts';
 import type {BuildingTypeId as BuildingType} from './ids/types.ts';
 import * as UnitTypeId from './ids/unitTypeIdEnum.ts';
 import * as UpgradeId from './ids/upgradeIdEnum.ts';
@@ -230,6 +231,15 @@ function busyWorld(): World {
   paddy.crop = Crop.growing;
   paddy.cropLoads = 6;
   place(BuildingTypeId.fishery, 10, 5).outputs = {[GoodId.fish]: 3};
+  // A harbour that has bought saltpetre for a powder mill with change to
+  // spare, and a plantation whose bushes have leafed.
+  world.players[0]!.economyPolicy = PolicyId.freeMarkets;
+  place(BuildingTypeId.powderMill, 10, 9);
+  const harbour = place(BuildingTypeId.harbour, 13, 9);
+  harbour.inputs = {[GoodId.coin]: 6};
+  const plantation = place(BuildingTypeId.teaPlantation, 13, 5);
+  hand(harbour);
+  hand(plantation);
   raisePackHorse(world, place(BuildingTypeId.stable, 9, -4));
   run(world, 45, orders);
   world.objectivesDone = [false];

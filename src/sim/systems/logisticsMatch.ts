@@ -42,7 +42,9 @@ import {
 import {professionDef} from '../defs/professions.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
+import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as Consumer from '../ids/consumerIdEnum.ts';
+import * as Good from '../ids/goodIdEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {ConsumerId, GoodId, Owner, ProfessionId} from '../ids/types.ts';
@@ -53,6 +55,7 @@ import {isDead, type Building, type Unit, type World} from '../world.ts';
 import {isUpgrading, wantsCrew} from './constructionCrew.ts';
 import {militarySupplies} from './fortifications.ts';
 import {recruitsSettlers} from './garrisons.ts';
+import {harbourNeed, isHarbour} from './harbour.ts';
 import {
   addBooking,
   bookings,
@@ -83,7 +86,7 @@ import {consumerRank} from './logisticsPriorities.ts';
 import {isMarket, marketWants} from './market.ts';
 import {tileOf, walkRoute} from './movement.ts';
 import {peopleNeeds, riceNeed, type Need} from './peopleNeeds.ts';
-import {awaitedGoods} from './smithing.ts';
+import {awaitedGoods, nextToForge} from './smithing.ts';
 import {isVacant, postOf} from './staffing.ts';
 import {defineSlice, getSlice} from './system.ts';
 import {traineesSlice} from './trainees.ts';
@@ -165,12 +168,15 @@ function byOrder(a: Move, b: Move): number {
   );
 }
 
-/** The recipe whose inputs a building asks for. (Choosing among several is
- * the smithy's business, task 2B.) */
-function inputsWanted(b: Building) {
-  return buildingDef(b.type).recipes.find(
-    r => goodEntries(r.inputs).length > 0,
-  );
+/** The recipe whose inputs a building asks for: its first with any, but for
+ * a smithy, which stocks up for what it will forge next. */
+function inputsWanted(world: World, b: Building) {
+  const {recipes} = buildingDef(b.type);
+  if (b.type === BuildingTypeId.smithy) {
+    const next = recipes[nextToForge(world, b)];
+    if (next) return next;
+  }
+  return recipes.find(r => goodEntries(r.inputs).length > 0);
 }
 
 function consumerOf(b: Building): ConsumerId {
@@ -270,15 +276,25 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
     for (const [good, n] of wanted.goods) ask(good, TOP_UP, {n}, space);
     return out;
   }
-  const recipe = inputsWanted(b);
+  if (isHarbour(b)) {
+    askFor(harbourNeed(world, booked, b));
+    return out;
+  }
+  const recipe = inputsWanted(world, b);
   if (!recipe) return out;
   const cap = buildingDef(b.type).inputCap;
+  // In the distribution order a smithy forging matchlocks stands apart.
+  const consumer = goodEntries(recipe.outputs).some(
+    ([good]) => good === Good.matchlock,
+  )
+    ? Consumer.smithyMatchlocks
+    : consumerOf(b);
   for (const [good, perCycle] of goodEntries(recipe.inputs)) {
     const have =
       (b.inputs[good] ?? 0) + inbound(booked, b.id, good) - forUpgrade(good);
     const left = {n: cap - have};
-    ask(good, URGENT, left, {n: perCycle - have});
-    ask(good, TOP_UP, left);
+    askAs(consumer, good, URGENT, left, {n: perCycle - have});
+    askAs(consumer, good, TOP_UP, left);
   }
   return out;
 }

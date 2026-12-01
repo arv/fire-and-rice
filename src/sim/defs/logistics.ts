@@ -52,4 +52,5 @@ export const CONSUMER_OF: Partial<Record<BuildingTypeId, ConsumerId>> = {
   [B.stable]: C.stable,
   [B.market]: C.market,
   [B.teaHouse]: C.teaHouse,
+  [B.harbour]: C.imports,
 };
