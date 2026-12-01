@@ -10,6 +10,7 @@ import {fogged, type Fog} from '../fog.ts';
 import {Instances} from '../instances.ts';
 import {artDepthMaterial, artMaterial} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
+import {withoutCopies} from './bake.ts';
 import type {ArtModel, BuildingKit} from './buildingKit.ts';
 
 const WHITE = new THREE.Color(0xffffff);
@@ -25,6 +26,8 @@ export interface GhostLook {
 
 /** A building going up. */
 interface Rising {
+  /** The finished building's, which `mesh` draws without its copies. */
+  of: THREE.BufferGeometry;
   mesh: Instances;
   material: THREE.Material;
   /** Everything above this plane is not built yet. */
@@ -44,6 +47,8 @@ export class BuildingLayer {
   #solid: THREE.Material;
   #pools = new Map<THREE.BufferGeometry, Instances>();
   #rising = new Map<number, Rising>();
+  /** Each model that has gone up, as both sides of it are drawn. */
+  #open = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
   #ghostMaterial: THREE.MeshLambertMaterial;
   #ghost: THREE.Mesh;
 
@@ -109,20 +114,32 @@ export class BuildingLayer {
     height: number,
   ): void {
     let rising = this.#rising.get(id);
-    if (rising?.mesh.geometry !== model.geometry) {
+    if (rising?.of !== model.geometry) {
       if (rising) this.#drop(id, rising);
       const top = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+      // Both sides, and in the shadow too: the cut opens the shell, and
+      // through it show the backs of walls, which a finished building hides.
       const material = fogged(
-        artMaterial(this.#atlas, {clippingPlanes: [top], clipShadows: true}),
+        artMaterial(this.#atlas, {
+          clippingPlanes: [top],
+          clipShadows: true,
+          side: THREE.DoubleSide,
+          shadowSide: THREE.DoubleSide,
+        }),
         this.#fog,
       );
-      const mesh = new Instances(model.geometry, material, {
+      let open = this.#open.get(model.geometry);
+      if (!open) {
+        open = withoutCopies(model.geometry);
+        this.#open.set(model.geometry, open);
+      }
+      const mesh = new Instances(open, material, {
         capacity: 1,
         colours: true,
         depth: this.#depth,
       });
       this.group.add(mesh.object);
-      rising = {mesh, material, top, used: false};
+      rising = {of: model.geometry, mesh, material, top, used: false};
       this.#rising.set(id, rising);
     }
     rising.used = true;
@@ -145,6 +162,8 @@ export class BuildingLayer {
     for (const [id, rising] of this.#rising) this.#drop(id, rising);
     for (const pool of this.#pools.values()) pool.dispose();
     this.#pools.clear();
+    for (const open of this.#open.values()) open.dispose();
+    this.#open.clear();
     this.#material.dispose();
     this.#solid.dispose();
     this.#ghostMaterial.dispose();

@@ -179,6 +179,39 @@ export function bakeMesh(
   return parts;
 }
 
+/**
+ * A geometry without the copies `bakeMesh` makes for the backs of two-sided
+ * parts, for drawing with both sides: there a copy lies in the very place of
+ * its face, and where it wins, it is lit and shadowed as the back. It shares
+ * the vertices and has an index of its own. Of two triangles on the same three
+ * points, the first is kept, which is the face.
+ */
+export function withoutCopies(
+  geometry: THREE.BufferGeometry,
+): THREE.BufferGeometry {
+  const position = geometry.getAttribute('position');
+  const index = geometry.index!;
+  const at = (v: number): string =>
+    `${position.getX(v)},${position.getY(v)},${position.getZ(v)}`;
+  const seen = new Set<string>();
+  const kept: number[] = [];
+  for (let i = 0; i + 2 < index.count; i += 3) {
+    const corners = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
+    const key = corners.map(at).sort().join(';');
+    if (seen.has(key)) continue;
+    seen.add(key);
+    kept.push(...corners);
+  }
+  const out = new THREE.BufferGeometry();
+  for (const [name, attribute] of Object.entries(geometry.attributes)) {
+    out.setAttribute(name, attribute);
+  }
+  out.setIndex(kept);
+  out.boundingBox = geometry.boundingBox;
+  out.boundingSphere = geometry.boundingSphere;
+  return out;
+}
+
 export function merged(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const geometry = mergeGeometries(parts);
   if (!geometry) throw new Error('art parts that cannot be merged');
