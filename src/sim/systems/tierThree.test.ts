@@ -9,7 +9,10 @@ import {
   SALTPETRE_PER_POWDER_MILL,
   SALTPETRE_PRICE,
 } from '../defs/market.ts';
-import {PRESTIGE_PER_CEREMONY} from '../defs/prestige.ts';
+import {
+  PRESTIGE_PER_CEREMONY,
+  PRESTIGE_PER_RANK4_SAMURAI,
+} from '../defs/prestige.ts';
 import {
   SEASON_TICKS,
   TEA_PER_PICK,
@@ -157,7 +160,10 @@ describe('a tea ceremony', () => {
     expect(ceremony(v)).toBe(0);
     expect(rider.rank).toBe(4);
     expect(rider.maxHp).toBeCloseTo(unitDef(U.samurai).hp * 1.6);
-    expect(v.world.players[0]!.prestige).toBe(3 * PRESTIGE_PER_CEREMONY);
+    // Three ceremonies, and the samurai who reached rank 4 (victory.ts).
+    expect(v.world.players[0]!.prestige).toBe(
+      3 * PRESTIGE_PER_CEREMONY + PRESTIGE_PER_RANK4_SAMURAI,
+    );
   });
 
   it('goes to the nearest garrison with a samurai who can rise', () => {
