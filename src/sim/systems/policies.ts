@@ -13,6 +13,7 @@
 import type {CommandOf} from '../commands.ts';
 import {buildingDef} from '../defs/buildings.ts';
 import {addGoods} from '../defs/goods.ts';
+import {missionAllowsPolicies} from '../defs/missions.ts';
 import {FARMER_AUTUMN_LEAVE, STIPEND_SHARES} from '../defs/policies.ts';
 import {seasonAt, SEASON_TICKS} from '../defs/seasons.ts';
 import * as K from '../ids/commandKindEnum.ts';
@@ -45,6 +46,7 @@ function applyChoosePolicy(
   playerId: Owner,
   cmd: CommandOf<typeof K.choosePolicy>,
 ): void {
+  if (!missionAllowsPolicies(world.missionId)) return;
   const player = world.players[playerId];
   // Both open at tier II, and stay open once it has been reached.
   if (!player?.alive || player.tier < Tier.domain) return;

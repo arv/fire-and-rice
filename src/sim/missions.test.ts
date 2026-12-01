@@ -16,6 +16,7 @@ import {START_STOCK} from './defs/economy.ts';
 import {
   MISSION_DEFS,
   missionAllows,
+  missionAllowsPolicies,
   parseMissionId,
   type MissionDef,
 } from './defs/missions.ts';
@@ -28,6 +29,7 @@ import * as K from './ids/commandKindEnum.ts';
 import * as Event from './ids/eventKindEnum.ts';
 import * as Match from './ids/matchStateEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
+import * as PolicyId from './ids/policyIdEnum.ts';
 import {NO_ID, type BuildingTypeId as TypeId} from './ids/types.ts';
 import * as U from './ids/upgradeIdEnum.ts';
 import {parseMapData} from './mapFile.ts';
@@ -91,6 +93,22 @@ describe('the campaign', () => {
         def.allows.some(t => buildingDef(t).tab === BuildMenuTab.materials),
       ).toBe(true);
     }
+  });
+
+  it('has policies where it asks for them, and in the last only', () => {
+    expect(MISSION_DEFS.map((_, id) => missionAllowsPolicies(id))).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+    ]);
+    for (const def of MISSION_DEFS) {
+      if (def.objectives.some(o => o.goal.kind === 'policies')) {
+        expect(def.policies, def.key).toBe(true);
+      }
+    }
+    expect(missionAllowsPolicies(NO_ID)).toBe(true);
   });
 
   it('limits no match that is not a mission', () => {
@@ -202,6 +220,24 @@ describe('what a mission does not allow', () => {
       },
     ]);
     expect(fort.upgrade).toBe(allowed ? U.castle : 0);
+  });
+});
+
+describe.each([
+  ['iron', false],
+  ['road', true],
+] as const)('the policies on %s: %s', (key, open) => {
+  it('are offered and can be chosen only where the mission has them', async () => {
+    const world = await boot(MISSION_DEFS[parseMissionId(key)!]!);
+    // Its fort stands already, so the first tick opens tier II.
+    tickWorld(world, []);
+    expect(
+      world.pendingEvents.some(e => e.kind === Event.policyAvailable),
+    ).toBe(open);
+    tickWorld(world, [
+      {playerId: 0, cmd: {kind: K.choosePolicy, policy: PolicyId.guilds}},
+    ]);
+    expect(world.players[0]!.economyPolicy).toBe(open ? PolicyId.guilds : 0);
   });
 });
 
