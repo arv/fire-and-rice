@@ -208,4 +208,46 @@ export const SCATTER_RECIPES = [
   small('flowersPurple', 'SM_Gen_Env_Flowers_06', 0.65),
   small('pebbles', 'SM_Gen_Env_Rock_Pebbles_03', 0.5, 0x77705f),
   small('lilypads', 'SM_Gen_Env_Lilypads_02', 0.75),
+  // What the old game scattered besides: stones on the banks, a boulder on
+  // the high ground, a fallen log and toadstools in the woods.
+  {
+    key: 'bankStones',
+    shadow: false,
+    parts: [
+      {
+        piece: 'SM_Gen_Env_Rock_01',
+        scale: 0.26,
+        at: [0, -0.02, 0],
+        colour: STONE,
+      },
+      {
+        piece: 'SM_Gen_Env_Rock_02',
+        scale: 0.18,
+        at: [0.3, -0.02, 0.18],
+        turn: 80,
+        colour: STONE_DARK,
+      },
+    ],
+  },
+  {
+    key: 'boulder',
+    shadow: true,
+    parts: [
+      {
+        piece: 'SM_Gen_Env_Rock_04',
+        scale: 0.5,
+        at: [0, -0.06, 0],
+        colour: STONE_DARK,
+      },
+      {
+        piece: 'SM_Gen_Env_Rock_01',
+        scale: 0.26,
+        at: [0.55, -0.03, 0.3],
+        turn: 150,
+        colour: STONE,
+      },
+    ],
+  },
+  small('log', 'SM_Gen_Env_Log_01', 0.7),
+  small('mushrooms', 'SM_Gen_Env_Mushroom_01', 0.7),
 ] as const;

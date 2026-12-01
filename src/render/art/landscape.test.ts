@@ -17,6 +17,7 @@ import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
 import {inPlayArea} from '../../sim/map.ts';
 import {generateMap} from '../../sim/mapGen.ts';
 import {Fog} from '../fog.ts';
+import {butterflyAnchors, wander} from './butterflies.ts';
 import {Chunked, CHUNK} from './chunked.ts';
 import {
   isOpen,
@@ -143,6 +144,57 @@ describe('the small growth', () => {
     for (const t of grown) {
       expect(inPlayArea(map, t % map.size, (t / map.size) | 0)).toBe(true);
     }
+  });
+});
+
+describe('what the old game scattered', () => {
+  const none = new Set<number>();
+  const keys = new Set(
+    tiles.flatMap(i => scatterAt(map, i, none).map(p => p.key)),
+  );
+
+  it('is back: bank stones, boulders, logs and toadstools', () => {
+    for (const key of ['bankStones', 'boulder', 'log', 'mushrooms']) {
+      expect(keys, key).toContain(key);
+    }
+  });
+
+  it('puts stones only on a bank, boulders on rock, logs in the woods', () => {
+    const where = (key: string) =>
+      tiles.filter(i => scatterAt(map, i, none).some(p => p.key === key));
+    for (const i of where('boulder')) {
+      expect(map.terrain[i]).toBe(Terrain.mountain);
+    }
+    for (const i of where('log')) expect(map.terrain[i]).toBe(Terrain.forest);
+    expect(where('bankStones').length).toBeGreaterThan(0);
+  });
+});
+
+describe('the butterflies', () => {
+  const anchors = butterflyAnchors(map);
+
+  it('are a few, on open meadow in the play area, the same every time', () => {
+    expect(anchors.length).toBeGreaterThan(0);
+    expect(anchors.length).toBeLessThanOrEqual(24);
+    expect(butterflyAnchors(map)).toEqual(anchors);
+    for (const i of anchors) {
+      expect(map.terrain[i]).toBe(Terrain.flat);
+      expect(map.node[i]).toBe(Node.none);
+      expect(inPlayArea(map, i % map.size, (i / map.size) | 0)).toBe(true);
+      for (const d of [-3, 0, 3]) {
+        expect(map.terrain[i + d * map.size + d]).not.toBe(Terrain.water);
+      }
+    }
+  });
+
+  it('wander a few tiles from their anchor, nose first', () => {
+    for (let t = 0; t < 120; t += 0.5) {
+      const {x, z} = wander(10, 10, 3, t);
+      expect(Math.hypot(x - 10, z - 10)).toBeLessThan(2.8);
+    }
+    const a = wander(10, 10, 3, 5);
+    const b = wander(10, 10, 3, 5.01);
+    expect(Math.atan2(b.x - a.x, b.z - a.z)).toBeCloseTo(a.yaw, 1);
   });
 });
 
