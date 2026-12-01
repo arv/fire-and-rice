@@ -44,7 +44,8 @@ function buildingPiles(b: Building): GoodAmounts[] {
   return [b.stock, b.inputs, b.outputs];
 }
 
-/** Write off what a unit has with it: its load and, in use, its tool. */
+/** Write off what a unit has with it: its load and, in use, its tool. (The
+ * tools of the dead are put back in store first, staffing.ts.) */
 export function loseUnitGoods(world: World, unit: Unit): void {
   if (unit.carryGood !== NO_GOOD) {
     consume(world, unit.carryGood, unit.carryCount);

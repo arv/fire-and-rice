@@ -19,7 +19,6 @@ import {STEP_COST_ORTHOGONAL} from '../defs/roads.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
-import * as Profession from '../ids/professionIdEnum.ts';
 import type {GoodId} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import {findPath} from '../path.ts';
@@ -66,16 +65,6 @@ export const idleSinceSlice = defineSlice(
   dict(int(0)),
   () => new Map<number, number>(),
 );
-
-/** What the dead had with them is lost. */
-function writeOffTheDead(world: World): void {
-  for (const u of world.units.values()) {
-    if (!isDead(u)) continue;
-    if (u.carryGood === NO_GOOD && u.profession === Profession.none) continue;
-    loseUnitGoods(world, u);
-    u.profession = Profession.none;
-  }
-}
 
 /**
  * Whether a job still makes sense. One that does not is dropped; whatever
@@ -272,7 +261,6 @@ function gatherIdle(world: World): void {
 }
 
 function tickLogistics(world: World): void {
-  writeOffTheDead(world);
   dropBadJobs(world);
   arrive(world);
   // Seats take turns, so their matching does not all land on one tick.
