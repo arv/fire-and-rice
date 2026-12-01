@@ -391,6 +391,10 @@ export function stirrups(body: THREE.Object3D): THREE.Group {
   return group;
 }
 
+/** The size of a soldier's back banner, against the flag the kit makes: big
+ * enough that whose he is shows from the game camera. */
+const BANNER_SCALE = 1.275;
+
 /** How high a rider's hips sit over the ground, in metres. */
 export const SEAT_HEIGHT = SADDLE_HEIGHT + 0.1;
 
@@ -449,7 +453,7 @@ export async function buildUnit(
     const joint = bone(body, 'spine_03');
     joint.getWorldPosition(banner.position);
     banner.position.add(new THREE.Vector3(-0.1, -0.28, -0.17));
-    banner.scale.setScalar(0.85);
+    banner.scale.setScalar(BANNER_SCALE);
     body.add(banner);
     banner.updateWorldMatrix(false, true);
     joint.attach(banner);

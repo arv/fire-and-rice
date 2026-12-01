@@ -322,15 +322,18 @@ export async function buildPackHorse(
   const model = horse.object.children[0]!;
   unit.add(model);
   const body = measure(unit);
+  const saddleCloth = band(
+    body,
+    [-0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3],
+    -0.06,
+    0.56,
+    blanket,
+    0.022,
+  );
+  // The game colours it by its owner.
+  saddleCloth.userData['team'] = true;
   unit.add(
-    band(
-      body,
-      [-0.5, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3],
-      -0.06,
-      0.56,
-      blanket,
-      0.022,
-    ),
+    saddleCloth,
     band(body, [0, 0.04, 0.08], -0.25, 0.75, leather, 0.026),
     packSaddle(body, LOAD_AT + 0.43, LOAD_AT - 0.43),
   );

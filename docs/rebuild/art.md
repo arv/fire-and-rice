@@ -357,6 +357,9 @@ from `tools/art`.
   change to the pack's default look. The jacket is the navy part of the
   worker's palette (`jacket.ts`), and its folds stay darker. It replaced a
   sash, which did not show from the game camera.
+- **Soldiers fly a banner half again as big** as first designed, and both
+  horses' saddle cloths take the owner's colour (Erik, 2026-12-01). Their
+  navy clothing stays. Health bars sit over the banners.
 - **A carrier** has three looks (Erik, 2026-12-01). He wears a wooden back
   frame, empty or loaded. He takes up a carrying pole only for goods that suit
   it: with two tubs for what is small or loose (fish, charcoal, ash, iron
@@ -416,8 +419,8 @@ about 45 tiles of ground deep, a camera distance of roughly 55 (our estimate
 from the 55° pitch and 35° field of view). Judge art no farther out than that.
 At 34 tiles a person is about 16 px tall in an 800 px high view. Buildings stay
 apart by shape and props; the small thatched huts are the closest pair.
-Ashigaru and musketeers look alike from far off and the owner's colour is only
-a small banner; a marker or team colour on clothes would help (not decided).
+Ashigaru and musketeers look alike from far off; a marker would help (not
+decided). Whose they are is settled (see [In the game](#in-the-game)).
 
 Also decided that day: **keep the code-drawn thatch** for tier I, and **look
 for a rigged horse** ([found](#the-horse)).

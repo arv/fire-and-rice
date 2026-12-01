@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {describe, expect, it} from 'vitest';
 import {paddyAt} from '../../../tools/art/designs/buildings/ricePaddy.ts';
+import {saddle} from '../../../tools/art/lib/tack.ts';
 import {partsAbove} from '../../../tools/art/lib/trim.ts';
 import {BUILDING_RECIPES} from '../../../tools/art/recipes/buildings.ts';
 import {UNIT_RECIPES} from '../../../tools/art/recipes/units.ts';
@@ -141,6 +142,19 @@ describe('a settler’s jacket', () => {
     expect(read('color', 0)).toBeCloseTo(1);
     expect(read('color', 1)).toBeLessThan(0.8);
     expect(read('color', 2)).toBe(1);
+  });
+});
+
+describe('a saddle', () => {
+  it('gives its cloth alone to the owner’s colour', () => {
+    // A barrel for a horse's back.
+    const fitted = saddle((z, turn) => {
+      const a = turn * Math.PI * 2;
+      return new THREE.Vector3(Math.cos(a) * 0.3, 1.2 + Math.sin(a) * 0.3, z);
+    });
+    const owned = fitted.children.filter(c => c.userData[TEAM] === true);
+    expect(owned).toHaveLength(1);
+    expect(fitted.children.length).toBeGreaterThan(3);
   });
 });
 

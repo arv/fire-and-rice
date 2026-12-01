@@ -102,8 +102,16 @@ export function saddle(
     material.side = THREE.DoubleSide;
     return mesh;
   };
+  const saddleCloth = sheet(
+    [-0.28, -0.19, -0.09, 0.01, 0.11, 0.2],
+    -0.04,
+    0.54,
+    cloth,
+  );
+  // The game colours it by its owner.
+  saddleCloth.userData['team'] = true;
   group.add(
-    sheet([-0.28, -0.19, -0.09, 0.01, 0.11, 0.2], -0.04, 0.54, cloth),
+    saddleCloth,
     sheet([0.06, 0.13], -0.25, 0.75, leather, 0.002),
     sheet([-0.22, -0.12, -0.02, 0.08, 0.17], 0.15, 0.35, lacquer, 0.035),
   );
