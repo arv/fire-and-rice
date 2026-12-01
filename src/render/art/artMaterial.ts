@@ -53,8 +53,10 @@ export const FOOTING_BOTTOM = -2;
 /** A footing's bottom spreads out as the ground falls away, so that it is a
  * bank, not a wall: this many metres out for each metre down, to at most
  * this many. */
-const BANK_BATTER = 1.4;
-const BANK_REACH = 4;
+const BANK_BATTER = 1.2;
+const BANK_REACH = 1;
+/** The most a footing ever stands out below the floor, in metres: no slab. */
+const BANK_DROP = 0.7;
 
 /** How far under the drawn ground a vertex fitted by `aFit` goes, in tiles. */
 const FIT_SINK = 0.015;
@@ -100,7 +102,12 @@ if ( transformed.y < ${FOOTING_BOTTOM.toFixed(1)} ) {
     float fitDrop = ( fitM[3].y - groundAt( fitW.xz ) ) / fitScale;
     fitSpread = clamp( fitDrop * ${BANK_BATTER.toFixed(2)}, 0.0, ${BANK_REACH.toFixed(2)} );
   }
-  float fitWant = min( fitW.y, groundAt( fitW.xz ) - 0.12 );
+  // A low bank only: past ${BANK_DROP.toFixed(2)} m the ground is left to fall away under the
+  // building's lip, and the model's own parts stand on it.
+  float fitWant = max(
+    min( fitW.y, groundAt( fitW.xz ) - 0.12 ),
+    fitM[3].y - ${BANK_DROP.toFixed(2)} * fitScale
+  );
   transformed.y += ( fitWant - fitW.y ) / fitScale;
 } else if ( ${FIT_ATTRIBUTE} != 0.0 ) {
   mat4 fitM = modelMatrix * instanceMatrix;
