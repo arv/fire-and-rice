@@ -12,7 +12,7 @@ import * as Match from '../sim/ids/matchStateEnum.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
 import {loadGameArt} from './art/gameArt.ts';
-import {jettyPieces} from './art/jettyPieces.ts';
+import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
 import type {LandscapeLayer} from './art/landscapeLayer.ts';
 import {Buildings, floorUnder} from './buildings.ts';
 import {Camera} from './camera.ts';
@@ -125,7 +125,13 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const nodes = new Nodes(world.map, fog);
   const buildings = new Buildings(world.map, fog, viewer);
   const goods = new GoodsLayer(fog);
-  const people = new People(world.map, fog, viewer, () => buildings.decks());
+  const people = new People(
+    world.map,
+    fog,
+    viewer,
+    () => buildings.decks(),
+    () => buildings.piers(),
+  );
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
   const weather = new WeatherLayer(world.map);
@@ -467,7 +473,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       const place = {type: ghost.building, x: ghost.x, y: ghost.y};
       const floor = floorUnder(world.map, footprintOf(place), art !== null);
       if (art) {
-        const {turn, stage, jetty} = buildings.preview({
+        const {turn, stage, jetty, pier} = buildings.preview({
           ...place,
           facing: ghost.facing,
         });
@@ -479,7 +485,11 @@ export function createMatchView(init: MatchViewInit): WorldView {
           z: stage?.z ?? z,
           turn,
           colour,
-          pieces: lifted ? jettyPieces(art.kit, world.map, lifted, jetty) : [],
+          pieces: lifted
+            ? jettyPieces(art.kit, world.map, lifted, jetty)
+            : pier
+              ? pierPieces(art.kit, world.map, pier)
+              : [],
         });
       }
       ghostBox.scale.set(side * 0.9, 0.6, side * 0.9);

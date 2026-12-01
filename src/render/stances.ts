@@ -15,7 +15,9 @@ import type {
 } from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
 import {seaSide} from '../sim/sea.ts';
+import {floorUnder} from './floor.ts';
 import {fitJetty, stageAt, waterSide, type Jetty, type Stage} from './jetty.ts';
+import {fitPier, type Pier} from './pier.ts';
 
 /** The turn that takes a model's door, to the south, to each facing. */
 export function facingTurn(facing: number): number {
@@ -31,12 +33,14 @@ export interface Stance {
   stage: Stage | null;
   /** A fishery's, where one reaches water. */
   jetty: Jetty | null;
+  /** A harbour's, where one reaches the sea. */
+  pier: Pier | null;
 }
 
 /**
  * The turn a building's model is given: to its door, but for those that go
  * to the water instead. A harbour's water, modelled to the south, goes to the
- * side the sea is on. A fishery turns until a jetty from its door runs out
+ * side the sea is on, and a pier runs out from it (pier.ts). A fishery turns until a jetty from its door runs out
  * over real water (jetty.ts), clear of the jetties in `taken`.
  */
 export function stanceOf(
@@ -49,13 +53,18 @@ export function stanceOf(
     const jetty = fitJetty(map, f, taken);
     if (jetty) {
       const {turn, level, stage} = jetty;
-      return {turn, stage: {turn, level, ...stage}, jetty};
+      return {turn, stage: {turn, level, ...stage}, jetty, pier: null};
     }
     const turn = facingTurn(waterSide(map, f, b.facing) ?? b.facing);
-    return {turn, stage: stageAt(map, f, turn), jetty: null};
+    return {turn, stage: stageAt(map, f, turn), jetty: null, pier: null};
   }
-  const sea = b.type === BuildingTypeId.harbour ? seaSide(map, f) : null;
-  return {turn: facingTurn(sea ?? b.facing), stage: null, jetty: null};
+  if (b.type === BuildingTypeId.harbour) {
+    const sea = seaSide(map, f);
+    const pier =
+      sea === null ? null : fitPier(map, f, sea, floorUnder(map, f, true));
+    return {turn: facingTurn(sea ?? b.facing), stage: null, jetty: null, pier};
+  }
+  return {turn: facingTurn(b.facing), stage: null, jetty: null, pier: null};
 }
 
 export class JettyFits {

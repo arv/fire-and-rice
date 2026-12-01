@@ -9,6 +9,11 @@ import {
   jettyDeck,
   jettyPile,
 } from '../../../tools/art/designs/buildings/fishery.ts';
+import {
+  pierDeck,
+  pierPost,
+  pierShaft,
+} from '../../../tools/art/designs/buildings/harbour.ts';
 import {paddyAt} from '../../../tools/art/designs/buildings/ricePaddy.ts';
 import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
 import {buildRecipe} from '../../../tools/art/lib/assemble.ts';
@@ -113,6 +118,7 @@ export class BuildingKit {
   #pads: ArtModel[] = [];
   #scaffolds: ArtModel[] = [];
   #jetty: {deck: ArtModel; pile: ArtModel} | null = null;
+  #pier: {deck: ArtModel; post: ArtModel; shaft: ArtModel} | null = null;
   /** Paddy looks being made. */
   #making = new Set<string>();
   /** Rises when a model asked for earlier has been made. */
@@ -167,6 +173,11 @@ export class BuildingKit {
       deck: await kit.#parts('jettyDeck', 1, jettyDeck()),
       pile: await kit.#parts('jettyPile', 1, jettyPile()),
     };
+    kit.#pier = {
+      deck: await kit.#parts('pierDeck', 1, pierDeck()),
+      post: await kit.#parts('pierPost', 1, pierPost()),
+      shaft: await kit.#parts('pierShaft', 1, pierShaft()),
+    };
     atlas.commit();
     return kit;
   }
@@ -202,6 +213,11 @@ export class BuildingKit {
 
   jettyPile(): ArtModel {
     return this.#jetty!.pile;
+  }
+
+  /** The pieces a harbour's pier is put together from. */
+  pier(): {deck: ArtModel; post: ArtModel; shaft: ArtModel} {
+    return this.#pier!;
   }
 
   /** What each model weighs, for the report. */

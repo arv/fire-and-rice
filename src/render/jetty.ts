@@ -35,7 +35,7 @@ const LEAST_OUT = 0.4;
  * art's water (art/water.ts) thins to nothing at its bank, well out from
  * where the ground goes under: its line of foam is about here.
  */
-const SEEN = 0.19;
+export const SEEN = 0.19;
 const STEP = 0.025;
 /** The furthest the hut moves from the middle of its tile towards the bank,
  * and how far its stage then stands out past where the ground goes under. */
@@ -50,7 +50,6 @@ const OVER_WATER = 0.12;
 /** How near its own tile's corner a deck may brush the land beside it: the
  * only way to water that lies cornerwise. */
 const CORNER_CENTRE = 0.1;
-const CORNER_EDGE = 0.2;
 /** Water beside the planks is looked for this far out from their middle. */
 const FLANK = 0.4;
 /** The least room between the middles of two jetties. */
@@ -182,28 +181,32 @@ export function stageAt(map: JettyMap, f: Footprint, turn: number): Stage {
   return {turn, x, z, level: levelOver(map, stagePoints(turn, x, z))};
 }
 
-/** Whether every part of the deck is over the hut's own tile or over water
- * tiles, so that it crosses no ground where anything is built or walks. */
-function keepsToWater(
+/** Whether every part of a deck is over its building's own tiles or over
+ * water tiles, so that it crosses no ground where anything is built or
+ * walks. It may brush the land past a corner of the building. */
+export function keepsToWater(
   map: JettyMap,
   f: Footprint,
   j: Pick<Jetty, 'turn' | 'x' | 'z'>,
   length: number,
+  half = JETTY_WIDTH / 2,
+  brush = CORNER_CENTRE,
 ): boolean {
-  const half = JETTY_WIDTH / 2;
   for (let t = 0; t <= length; t += STEP) {
     for (const across of [-half, 0, half]) {
       const p = onJetty(j, t, across);
       const x = Math.floor(p.x);
       const y = Math.floor(p.z);
-      if (x === f.x && y === f.y) continue;
+      if (x >= f.x && y >= f.y && x < f.x + f.side && y < f.y + f.side) {
+        continue;
+      }
       if (!inBounds(x, y, map.size)) return false;
       if (map.terrain[tileIdx(x, y, map.size)] === Terrain.water) continue;
       const toCorner = Math.hypot(
-        p.x - (p.x < f.x + 0.5 ? f.x : f.x + 1),
-        p.z - (p.z < f.y + 0.5 ? f.y : f.y + 1),
+        p.x - (p.x < f.x + f.side / 2 ? f.x : f.x + f.side),
+        p.z - (p.z < f.y + f.side / 2 ? f.y : f.y + f.side),
       );
-      if (toCorner > (across === 0 ? CORNER_CENTRE : CORNER_EDGE)) return false;
+      if (toCorner > (across === 0 ? brush : brush + half)) return false;
     }
   }
   return true;

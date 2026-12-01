@@ -35,7 +35,7 @@ import type {
 import type {MapView} from '../sim/map.ts';
 import type {ArtModel} from './art/buildingKit.ts';
 import type {BuildingLayer} from './art/buildingLayer.ts';
-import {jettyPieces, type JettyPiece} from './art/jettyPieces.ts';
+import {jettyPieces, pierPieces, type JettyPiece} from './art/jettyPieces.ts';
 import type {Smoke} from './art/smoke.ts';
 import {
   buildingModel,
@@ -44,9 +44,10 @@ import {
   type Model,
   type PaddyLook,
 } from './buildingModels.ts';
+import {floorUnder} from './floor.ts';
 import {fogged, type Fog} from './fog.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
-import {cornerHeight, heightAt, WATER_SURFACE} from './heights.ts';
+import {heightAt, WATER_SURFACE} from './heights.ts';
 import {Instances} from './instances.ts';
 import {JETTY_WIDTH, onJetty, type Jetty} from './jetty.ts';
 import type {Deck} from './jettyWalk.ts';
@@ -54,6 +55,7 @@ import {markerFor} from './markerChoice.ts';
 import type {Markers} from './markers.ts';
 import {fieldCalendar, paddyLook} from './paddyLook.ts';
 import {FULL_FRAME, WALL} from './palette.ts';
+import type {Pier} from './pier.ts';
 import {doorAxes, INPUT_PILE, layPile, OUTPUT_PILE} from './piles.ts';
 import type {PileItem, PileShape, PileSpecs} from './piles.ts';
 import {JettyFits, stanceOf, type Stance} from './stances.ts';
@@ -229,41 +231,12 @@ function jettyBoxes(jetty: Jetty): THREE.Box3[] {
   return boxes;
 }
 
-/** The most a building with art is raised over the mean of its ground, in
- * tiles. A corner shared with a mountain next door would else lift it clear. */
-const MOST_LIFT = 0.3;
-
-/**
- * The height of a building's floor. A stand-in takes the mean of its
- * footprint's corners. The art's yards and paddies are flat and low, and the
- * ground would come up through them, so it is raised to the highest corner (up
- * to MOST_LIFT) and its footing fills the low side.
- */
-export function floorUnder(map: MapView, f: Footprint, art: boolean): number {
-  let sum = 0;
-  let n = 0;
-  let high = -Infinity;
-  forEachFootprintTile(f, (x, y) => {
-    for (const [cx, cy] of [
-      [x, y],
-      [x + 1, y],
-      [x, y + 1],
-      [x + 1, y + 1],
-    ] as const) {
-      const h = cornerHeight(map, cx, cy);
-      sum += h;
-      high = Math.max(high, h);
-      n++;
-    }
-  });
-  const mean = sum / n;
-  return art ? Math.min(high, mean + MOST_LIFT) : mean;
-}
-
 /** How wide a frame's bars are, in tiles. */
 const FRAME_BAR = 0.09;
 /** Room round a building's sphere for the shadow it throws into view. */
 const SHADOW_ROOM = 2;
+
+export {floorUnder};
 
 export class Buildings {
   readonly group = new THREE.Group();
@@ -276,6 +249,7 @@ export class Buildings {
   #tick = 0;
   #fits = new JettyFits();
   #decks: Deck[] = [];
+  #piers: Pier[] = [];
   #frames: Instances;
   #smoke: Instances;
   #art: BuildingLayer | null = null;
@@ -386,6 +360,11 @@ export class Buildings {
         floor.toFixed(2),
         stance.turn.toFixed(3),
         stance.jetty?.length.toFixed(2),
+        stance.pier
+          ? [stance.pier.line.turn, stance.pier.line.length, stance.pier.line.x]
+              .map(n => n.toFixed(2))
+              .join()
+          : '',
         staged ? [staged.x, staged.z].map(n => n.toFixed(2)).join() : '',
         paddy ? [...Object.values(paddy), this.#artRevision].join() : '',
       ].join();
@@ -399,12 +378,23 @@ export class Buildings {
       entry.piles = pilesOf(b, this.#specs);
     }
     this.#decks = this.#art ? decksOf(this.#shown) : [];
+    this.#piers = [];
+    for (const {snap, stance} of this.#shown.values()) {
+      if (this.#art && stance.pier && snap.state === BuildingState.built) {
+        this.#piers.push(stance.pier);
+      }
+    }
   }
 
   /** The jetties of the built fisheries in view, where they are drawn: only
    * the art has them. */
   decks(): readonly Deck[] {
     return this.#decks;
+  }
+
+  /** The piers of the built harbours, where they are drawn. */
+  piers(): readonly Pier[] {
+    return this.#piers;
   }
 
   /** How a building not yet placed would stand: as the newest of all. */
@@ -425,7 +415,8 @@ export class Buildings {
     let distance = Infinity;
     for (const [key, {snap, known, height, floor, stance}] of this.#shown) {
       if (!known) continue;
-      for (const spot of stance.jetty ? jettyBoxes(stance.jetty) : []) {
+      const planks = stance.jetty ?? stance.pier?.line;
+      for (const spot of planks ? jettyBoxes(planks) : []) {
         if (!ray.intersectBox(spot, at)) continue;
         const d = at.distanceTo(ray.origin);
         if (d < distance) {
@@ -515,15 +506,13 @@ export class Buildings {
     const art = this.#art!;
     const side = buildingDef(b.type).size;
     this.#sphere.center.set(b.x + side / 2, floor + height / 2, b.y + side / 2);
-    const reach = entry.stance.jetty?.length ?? 0;
+    const line = entry.stance.jetty ?? entry.stance.pier?.line;
+    const reach = line?.length ?? 0;
     this.#sphere.radius = side * 0.75 + height / 2 + SHADOW_ROOM + reach;
     if (!frustum.intersectsSphere(this.#sphere)) return;
     const {model, matrix, square, tint, jetty} = look.art;
     // A site's jetty grows out from the land with the building.
-    const built =
-      b.state === BuildingState.site
-        ? b.build01 * (entry.stance.jetty?.length ?? 0)
-        : Infinity;
+    const built = b.state === BuildingState.site ? b.build01 * reach : Infinity;
     for (const piece of jetty) {
       if (piece.along <= built) art.add(piece.model, piece.matrix, tint);
     }
@@ -679,7 +668,9 @@ export class Buildings {
         : placed(Math.round(stance.turn / quarter) * quarter);
       const jetty = stage
         ? jettyPieces(this.#art.kit, this.#map, stage, stance.jetty)
-        : [];
+        : stance.pier
+          ? pierPieces(this.#art.kit, this.#map, stance.pier)
+          : [];
       const tint = new THREE.Color(SEAT_COLOURS[b.owner] ?? WALL);
       return {
         ...shown,

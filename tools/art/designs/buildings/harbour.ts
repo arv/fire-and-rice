@@ -1,17 +1,21 @@
 /**
- * The harbour. A long tile-roofed storehouse stands on a stone quay that
- * fills the north half of the square. South of it are stone steps down into
- * the water, a rock breakwater and a plank jetty bent round an empty berth,
- * left free for the game's boats. A tall stone night lantern (joyato) on its
- * own stone base marks the quay's east end.
+ * The harbour. A stone quay fills the square: a long tile-roofed storehouse
+ * at the back, cargo in the yard before it, and a tall stone night lantern
+ * (joyato) on its own stone base at the front. It has no water of its own.
+ * The game turns the front to the sea and runs a plank pier from it out over
+ * the real water (src/render/pier.ts), made of the pieces at the foot of
+ * this file, with the boats moored beside it.
  */
 import {block, house, piece} from '../../recipes/kit.ts';
-import type {BuildingRecipe, Part, Surface} from '../../recipes/types.ts';
+import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
 /** How high the quay and the jetty deck stand over the ground. */
 const DECK = 0.6;
-/** The top of the quay's front wall; the water starts here. */
-const EDGE = 0.2;
+/** The quay's front edge, where the pier starts. */
+const EDGE = 5.55;
+
+/** What the game needs to know to lay the pier, in metres. */
+export const HARBOUR = {front: EDGE, deck: DECK, pierWide: 1.6} as const;
 
 /**
  * A face of the pack's sloped stone wall, which leans out toward the side it
@@ -72,15 +76,21 @@ function quay(): Part[] {
   const wall = DECK - 0.04;
   const rim = (x: number, z: number, width: number, depth: number): Part =>
     block('box', 'stone', [x, DECK - 0.1, z], [width, 0.14, depth]);
-  const parts: Part[] = [
+  return [
     block('box', 'earth', [0, 0, middle], [SIDE * 2, DECK, deep]),
     rim(0, EDGE - 0.15, SIDE * 2 + 0.04, 0.3),
     rim(0, BACK + 0.12, SIDE * 2 + 0.04, 0.24),
     rim(-SIDE + 0.12, middle, 0.24, deep),
     rim(SIDE - 0.12, middle, 0.24, deep),
+    // The ground falls away to the sea: stone goes on down under the walls.
+    block(
+      'box',
+      'stone',
+      [0, -2.4, middle],
+      [SIDE * 2 + FOOT * 2, 2.4, deep + FOOT * 2],
+    ),
     // Stone on every side, since the game may turn the harbour any way.
-    // The front one stops at the steps, at its east end.
-    ...stoneWall([-SIDE, EDGE], 0, SIDE + 2.7),
+    ...stoneWall([-SIDE, EDGE], 0, SIDE * 2),
     ...stoneWall([SIDE, EDGE], 90, deep),
     ...stoneWall([SIDE, BACK], 180, SIDE * 2),
     ...stoneWall([-SIDE, BACK], -90, deep),
@@ -99,88 +109,7 @@ function quay(): Part[] {
       ]),
     ),
   ];
-  // Broad steps down into the water, for loading at any tide.
-  parts.push(
-    piece(
-      'SM_Env_Stone_Stairs_03',
-      [2.7, 0, EDGE + 1.28],
-      0,
-      [1.24, 0.43, 0.46],
-    ),
-  );
-  return parts;
 }
-
-const water: Part[] = [
-  block('box', 'water', [0, 0, (EDGE + 5.95) / 2], [11.9, 0.05, 5.95 - EDGE]),
-];
-
-/** Boards laid across the walking line, in two shades. */
-function planks(
-  from: number,
-  to: number,
-  across: number,
-  middle: number,
-  along: 'x' | 'z',
-): Part[] {
-  const count = Math.round((to - from) / 0.36);
-  const step = (to - from) / count;
-  return Array.from({length: count}, (_, i): Part => {
-    const run = from + step * (i + 0.5);
-    const surface: Surface = i % 3 === 1 ? 'earth' : 'wood';
-    // Ends that do not quite line up.
-    const wide = across + ((i * 5) % 3) * 0.05;
-    return along === 'z'
-      ? block(
-          'box',
-          surface,
-          [middle, DECK - 0.1, run],
-          [wide, 0.1, step - 0.04],
-        )
-      : block(
-          'box',
-          surface,
-          [run, DECK - 0.1, middle],
-          [step - 0.04, 0.1, wide],
-        );
-  });
-}
-
-/** A pile that stands up past the deck to tie boats to. */
-function pile(x: number, z: number): Part[] {
-  return [
-    block('drum', 'wood', [x, 0, z], [0.26, DECK + 0.42, 0.26]),
-    block('drum', 'straw', [x, DECK + 0.17, z], [0.3, 0.1, 0.3]),
-    block('drum', 'cutwood', [x, DECK + 0.42, z], [0.22, 0.04, 0.22]),
-  ];
-}
-
-const jetty: Part[] = [
-  // Out from the quay, then east along the far side of the berth.
-  ...planks(EDGE, 5.6, 1.8, -2.5, 'z'),
-  ...planks(-1.6, 2.4, 1.5, 4.75, 'x'),
-  // Beams under the boards, so that no plank hangs in the air.
-  ...[-3.2, -1.8].map(x =>
-    block(
-      'box',
-      'charred',
-      [x, DECK - 0.24, (EDGE + 5.55) / 2],
-      [0.16, 0.14, 5.55 - EDGE],
-    ),
-  ),
-  ...[4.2, 5.3].map(z =>
-    block('box', 'charred', [0.4, DECK - 0.24, z], [4, 0.14, 0.16]),
-  ),
-  ...[1.5, 2.8, 4, 5.6].flatMap(z => pile(-3.45, z)),
-  ...[1.5, 2.8].flatMap(z => pile(-1.55, z)),
-  ...[-1.5, 0.45, 2.4].flatMap(x => pile(x, 5.52)),
-  ...[0.45, 2.4].flatMap(x => pile(x, 3.98)),
-];
-
-const breakwater: Part[] = [
-  piece('SM_Env_Wall_Rock_01', [-5.4, 0, 3.25], -90, [1, 0.62, 1]),
-  piece('SM_Env_Wall_Rock_01', [-5.35, 0, 5.75], -90, [0.95, 0.5, 1]),
-];
 
 /** The storehouse: white plaster over dark boards, as on a kura. */
 const STORE = {x: -1.7, z: -3.65, width: 7, depth: 3.5};
@@ -269,9 +198,11 @@ const cargo: Part[] = [
   piece('SM_Gen_Prop_Crate_02', [3.65, DECK + 0.88, -4.72], 14),
   piece('SM_Gen_Prop_Crate_02', [4.35, DECK, -3.25], 82, 0.85),
   piece('SM_Prop_Barrel_01', [5.12, DECK, -1.9], 40),
-  // Out on the jetty.
-  piece('SM_Gen_Prop_Crate_02', [-2.95, DECK, 4.75], 24, 0.75),
-  piece('SM_Gen_Prop_Rope_02', [1.35, DECK, 4.75], 0, 0.5),
+  // Down in the yard, by the way to the pier.
+  piece('SM_Gen_Prop_Crate_02', [-4.3, DECK, 3.9], 24, 0.75),
+  piece('SM_Prop_StrawBag_Pile_01', [-2.6, DECK, 2.6], -70, 0.8),
+  piece('SM_Gen_Prop_Rope_02', [1.6, DECK, 4.6], 0, 0.5),
+  piece('SM_Prop_Barrel_01', [-4.6, DECK, 2.3], 10),
 ];
 
 const banner: Part = {flag: true, at: [2.15, DECK, -0.3], height: 3.6};
@@ -280,17 +211,45 @@ const harbour: BuildingRecipe = {
   key: 'harbour',
   name: 'Harbour',
   size: 3,
-  tell: 'bent jetty off a stone quay, with a tall stone night lantern',
-  parts: [
-    ...water,
-    ...quay(),
-    ...jetty,
-    ...breakwater,
-    ...store,
-    ...nightLantern(3.9, -0.95),
-    ...cargo,
-    banner,
-  ],
+  tell: 'a stone quay with a tall stone night lantern, and a pier on the sea',
+  parts: [...quay(), ...store, ...nightLantern(4.2, 4.2), ...cargo, banner],
 };
 
 export default harbour;
+
+/** How long one piece of the pier's deck is, in metres. */
+export const PIER_PIECE = 0.72;
+
+/** A stretch of the pier: two boards on two beams, its top at the floor of
+ * the model and its middle at the origin, running north to south. */
+export function pierDeck(): Part[] {
+  return [
+    ...[-1, 1].map(side =>
+      block(
+        'box',
+        side < 0 ? 'wood' : 'earth',
+        [0, -0.1, (side * PIER_PIECE) / 4],
+        [HARBOUR.pierWide + (side < 0 ? 0 : 0.1), 0.1, PIER_PIECE / 2 - 0.04],
+      ),
+    ),
+    ...[-0.55, 0.55].map(x =>
+      block('box', 'charred', [x, -0.24, 0], [0.16, 0.14, PIER_PIECE + 0.02]),
+    ),
+  ];
+}
+
+/** The head of a pile that boats tie up to, the deck's top at the floor of
+ * the model: bound with rope, and capped. */
+export function pierPost(): Part[] {
+  return [
+    block('drum', 'wood', [0, -0.3, 0], [0.26, 0.72, 0.26]),
+    block('drum', 'straw', [0, 0.17, 0], [0.3, 0.1, 0.3]),
+    block('drum', 'cutwood', [0, 0.42, 0], [0.22, 0.04, 0.22]),
+  ];
+}
+
+/** The rest of a pile, a metre high: the game stretches it down to the
+ * bed. */
+export function pierShaft(): Part[] {
+  return [block('drum', 'wood', [0, 0, 0], [0.26, 1, 0.26])];
+}

@@ -439,6 +439,20 @@ than a real one). The horse is Quaternius's, standing, without a saddle.
   stay on the sim's door tile. A player's door is always south, so a player
   cannot build where water lies directly south. **Erik approved the look** (2026-12-01).
 
+- **The harbour's pier** (`pier.ts`, `art/jettyPieces.ts`). The design has no
+  water of its own either: its stone quay fills the square, and stone goes on
+  down under its walls where the ground falls to the sea. The harbour turns
+  by quarter turns to the side with the most sea, as before (a quay 12 m
+  square would overhang its neighbours at any other turn). A plank pier runs
+  from the quay's front toward the tile the boats berth on (`sim/sea.ts`), out
+  to where the water is deep enough to be seen; where the sea touches only a
+  corner of the square it runs aslant past that corner. It crosses only the
+  harbour's own tiles and water. A boat at the berth is drawn beside the
+  pier's end, and every boat floats at the water's surface (they were drawn
+  on the bed). The ghost and the site show the same pier. An inlet one tile
+  wide is drawn too shallow to show as water, by the water's own art; the
+  pier still runs up it. **Erik has not seen this decided.**
+
 Still stand-ins: the ground's shape and paint, health bars and badges.
 
 ### The landscape

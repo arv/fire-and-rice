@@ -9,9 +9,11 @@ import {
   JETTY_PILES,
   STAGE_PILES,
 } from '../../../tools/art/designs/buildings/fishery.ts';
+import {PIER_PIECE} from '../../../tools/art/designs/buildings/harbour.ts';
 import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
 import {heightAt} from '../heights.ts';
 import {onJetty, type Jetty, type JettyMap, type Stage} from '../jetty.ts';
+import {PIER_WIDTH, type Pier} from '../pier.ts';
 import type {ArtModel, BuildingKit} from './buildingKit.ts';
 
 export interface JettyPiece {
@@ -78,6 +80,72 @@ export function jettyPieces(
   for (let along = jetty.length - 0.04; along > 0.1; along -= PILES_APART) {
     for (const across of JETTY_PILES) {
       pile(onJetty(jetty, along, across * small), along);
+    }
+  }
+  return pieces;
+}
+
+/** The room between a pier's pairs of mooring piles. */
+const POSTS_APART = 0.45;
+
+/** A harbour's pier: a level run of deck, and mooring piles down both sides
+ * from where the ground falls away. */
+export function pierPieces(
+  kit: BuildingKit,
+  map: JettyMap,
+  pier: Pier,
+): JettyPiece[] {
+  const {line} = pier;
+  const {deck, post, shaft} = kit.pier();
+  const pieces: JettyPiece[] = [];
+  const small = 1 / METRES_PER_TILE;
+  const yaw = new THREE.Quaternion().setFromAxisAngle(
+    THREE.Object3D.DEFAULT_UP,
+    line.turn,
+  );
+  const count = Math.ceil(line.length / (PIER_PIECE * small));
+  const run = line.length / count;
+  for (let i = 0; i < count; i++) {
+    const along = (i + 0.5) * run;
+    const at = onJetty(line, along);
+    pieces.push({
+      model: deck,
+      matrix: new THREE.Matrix4().compose(
+        new THREE.Vector3(at.x, line.level, at.z),
+        yaw,
+        new THREE.Vector3(small, small, run / PIER_PIECE),
+      ),
+      along,
+    });
+  }
+  const side = PIER_WIDTH / 2 + 0.02;
+  for (let along = line.length - 0.05; along > 0.15; along -= POSTS_APART) {
+    for (const across of [-side, side]) {
+      const at = onJetty(line, along, across);
+      const foot = heightAt(map, at.x, at.z) - IN_BED;
+      // Where the bank still stands as high as the planks, no pile.
+      const under = line.level - 0.3 * small - foot;
+      if (under <= 0.05) continue;
+      pieces.push(
+        {
+          model: post,
+          matrix: new THREE.Matrix4().compose(
+            new THREE.Vector3(at.x, line.level, at.z),
+            yaw,
+            new THREE.Vector3(small, small, small),
+          ),
+          along,
+        },
+        {
+          model: shaft,
+          matrix: new THREE.Matrix4().compose(
+            new THREE.Vector3(at.x, foot, at.z),
+            yaw,
+            new THREE.Vector3(small, under, small),
+          ),
+          along,
+        },
+      );
     }
   }
   return pieces;

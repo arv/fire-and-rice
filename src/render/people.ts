@@ -45,7 +45,7 @@ import {fishingSpot, type FishingSpot} from './fishingSpot.ts';
 import {fogged, type Fog} from './fog.ts';
 import {box, merge, paint} from './geometry.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
-import {heightAt} from './heights.ts';
+import {heightAt, WATER_SURFACE} from './heights.ts';
 import {Instances} from './instances.ts';
 import {
   castingSpot,
@@ -55,6 +55,7 @@ import {
   type Deck,
 } from './jettyWalk.ts';
 import {SELECTION, WALL} from './palette.ts';
+import {pierAt, type Pier} from './pier.ts';
 import {bakeBones, boneMatrixAt, frameAt} from './walker/bakeBones.ts';
 import type {BakedClip} from './walker/bakeBones.ts';
 import {WalkerCrowd} from './walker/walkerCrowd.ts';
@@ -187,6 +188,8 @@ export class People {
   count = 0;
   /** The jetties fishers walk out on. */
   #decks: () => readonly Deck[];
+  /** The piers boats moor at. */
+  #piers: () => readonly Pier[];
   #map: MapView;
   #fog: Fog;
   #viewer: Owner;
@@ -214,8 +217,10 @@ export class People {
     fog: Fog,
     viewer: Owner,
     decks: () => readonly Deck[] = () => [],
+    piers: () => readonly Pier[] = () => [],
   ) {
     this.#decks = decks;
+    this.#piers = piers;
     this.#map = map;
     this.#fog = fog;
     this.#viewer = viewer;
@@ -404,6 +409,10 @@ export class People {
           ? castingSpot(boards.jetty)
           : fishingSpot(this.#map, x, z, look ?? 0);
       }
+      // A boat at its berth lies beside the pier.
+      if (kind === UnitTypeId.boat && !moving) {
+        spot = pierAt(this.#piers(), x, z)?.moor ?? null;
+      }
       let m = this.#motion.get(id);
       // The jetty it is on, or making for.
       let deck = boards ?? m?.deck ?? null;
@@ -497,7 +506,13 @@ export class People {
         m.heading += off * Math.min(1, dt * 14);
       }
 
-      const floor = deck && out ? deck.jetty.level : heightAt(this.#map, x, z);
+      const floor =
+        kind === UnitTypeId.boat
+          ? // Afloat, or aground where the bed stands out of the water.
+            Math.max(WATER_SURFACE, heightAt(this.#map, x, z))
+          : deck && out
+            ? deck.jetty.level
+            : heightAt(this.#map, x, z);
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) continue;
       const art = this.#art;
