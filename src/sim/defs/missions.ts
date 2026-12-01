@@ -59,6 +59,8 @@ export interface MissionDef {
   /** Stable word for the ?mission= URL parameter and the saved progress. */
   key: string;
   name: string;
+  /** One line about it, for the campaign menu. */
+  tagline: string;
   /** What the player reads before the clock starts. */
   briefing: string;
   seed: number;
