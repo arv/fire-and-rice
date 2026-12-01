@@ -19,6 +19,9 @@ export interface LobbyConfig {
   /** 'easy', 'normal' or 'hard' for the computer seats; a word the sim does
    * not know is normal. */
   difficulty: string;
+  /** The match is won by conquest alone. Absent or false: by conquest or
+   * prestige. */
+  conquestOnly?: boolean;
 }
 
 /** A change to the settings. A `size` of null goes back to sizing the map by
@@ -118,5 +121,6 @@ export function sanitizeLobbyConfig(
   if (typeof p.difficulty === 'string' && p.difficulty.length <= 24) {
     out.difficulty = p.difficulty;
   }
+  if (typeof p.conquestOnly === 'boolean') out.conquestOnly = p.conquestOnly;
   return out;
 }

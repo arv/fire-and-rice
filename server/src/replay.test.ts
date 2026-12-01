@@ -123,7 +123,7 @@ describe('server replay recording', () => {
     expect(built.length).toBeGreaterThanOrEqual(4);
 
     const expected = serializeWorld(revived.world!);
-    revived.world!.outcome = {state: MatchState.over, winner: 0};
+    Object.assign(revived.world!.outcome, {state: MatchState.over, winner: 0});
     const replay = parseReplay(replayFor(revived, revived.seats[3]!)!)!;
     // Sized by the four seats, and the log says so.
     expect(replay.config.mapSize).toBe(revived.world!.map.play);
@@ -167,7 +167,10 @@ describe('server replay recording', () => {
     expect(room.world!.outcome.state).toBe(MatchState.playing);
     expect(replayFor(room, fallen)).toBeNull();
     // Decided: now every seat may take its copy home, the fallen included.
-    room.world!.outcome = {state: MatchState.over, winner: winner.playerId};
+    Object.assign(room.world!.outcome, {
+      state: MatchState.over,
+      winner: winner.playerId,
+    });
     expect(replayFor(room, fallen)).not.toBeNull();
     expect(replayFor(room, winner)).not.toBeNull();
   });
@@ -190,7 +193,10 @@ describe('server replay recording', () => {
     recordChat(room, ally.playerId, 'sending spears');
     advance(room, 10);
     const endTick = room.world!.tick;
-    room.world!.outcome = {state: MatchState.over, winner: host.playerId};
+    Object.assign(room.world!.outcome, {
+      state: MatchState.over,
+      winner: host.playerId,
+    });
     const replay = parseReplay(replayFor(room, ally)!)!;
     expect(replay.chat).toEqual([
       {tick: 30, playerId: host.playerId, text: 'raid on the east road'},
@@ -247,7 +253,7 @@ describe('server replay recording', () => {
     const expected = serializeWorld(room.world!);
     // The gate wants a decided match; the test decides it by fiat. Captured
     // `expected` first — playback cannot know about this mutation.
-    room.world!.outcome = {state: MatchState.over, winner: 0};
+    Object.assign(room.world!.outcome, {state: MatchState.over, winner: 0});
 
     const data = replayFor(room, seat)!;
     expect(data).not.toBeNull();
@@ -299,7 +305,7 @@ describe('server replay recording', () => {
     advance(revived, 100);
 
     const expected = serializeWorld(revived.world!);
-    revived.world!.outcome = {state: MatchState.over, winner: 0};
+    Object.assign(revived.world!.outcome, {state: MatchState.over, winner: 0});
 
     const replay = parseReplay(replayFor(revived, seat2)!)!;
     // From the very beginning: pre-restore commands are in the log too.
@@ -336,7 +342,7 @@ describe('server replay recording', () => {
     const seat2 = revived.seats[0]!;
     advance(revived, 120);
     const expected = serializeWorld(revived.world!);
-    revived.world!.outcome = {state: MatchState.over, winner: 0};
+    Object.assign(revived.world!.outcome, {state: MatchState.over, winner: 0});
 
     const replay = parseReplay(replayFor(revived, seat2)!)!;
     expect(replay.loadData).toBe(record.world);

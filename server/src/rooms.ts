@@ -275,6 +275,7 @@ export function matchWorldConfig(room: Room): WorldConfig {
     })),
     // One tier for the table; an unknown word is the sim's normal.
     difficulty: parseDifficultyId(room.config.difficulty),
+    conquestOnly: room.config.conquestOnly,
     // Cheats are a single-player affair; a networked world never honors them.
     adminEnabled: false,
   };

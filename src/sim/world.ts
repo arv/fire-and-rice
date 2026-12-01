@@ -224,6 +224,10 @@ export const PLAYER = record({
    * defend its town, sends its lord a share of its rice and counts as
    * defeated for victory (systems/submission.ts). */
   lord: int(),
+  /** The tick it was eliminated, or -1 while it is in the match. */
+  fallenTick: int(),
+  /** It left of its own accord (the `surrender` command). */
+  surrendered: bool(),
   /** The computer seats whose offer of submission waits for this seat's
    * answer. */
   offers: list(int(0)),
@@ -243,10 +247,18 @@ export const WORLD_CORE = record({
   players: list(PLAYER),
   /** Each seat's headquarters spot. */
   starts: list(record({x: int(), y: int()})),
+  /** How the match is decided and where that stands. */
   outcome: record({
     state: oneOf([Match.playing, Match.over]),
     /** The winning seat, or -1. */
     winner: int(),
+    /** The match setting: prestige cannot win (it is still counted). */
+    conquestOnly: bool(),
+    /** The seat whose prestige countdown is running, or -1. It stays set
+     * when that countdown is what won (wonByPrestige). */
+    countdownBy: int(),
+    /** The tick the countdown ends, or -1. */
+    countdownEnd: int(),
   }),
   /** Sandbox switches; `enabled` is false in networked matches. */
   admin: record({enabled: bool(), instantBuild: bool()}),

@@ -59,6 +59,14 @@ the last two. `lord` on a player record names a vassal's lord;
 A vassal is still `alive`, ticks and takes orders: a computer seat that is one
 may send what it likes, and the sim does the refusing.
 
+## How a match ends
+
+`world.outcome` is public and goes over the wire whole (`OutcomeSnap`):
+`state`, `winner`, the setting `conquestOnly` (`WorldConfig`, and
+`LobbyConfig` in a lobby), and the prestige countdown, `countdownBy` and
+`countdownEnd`. A player record has `fallenTick` and `surrendered`. Whoever
+owns a world stops ticking it once the outcome is `over`.
+
 ## The grid
 
 `src/sim/footprint.ts`: sizes S, M and L are squares of 1, 2 and 3 tiles

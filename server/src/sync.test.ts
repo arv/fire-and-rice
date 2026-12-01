@@ -397,7 +397,10 @@ describe('sendStruct: the fog lifting owes what it hid', () => {
     sendStruct(room, [], []);
     expect(deltasAt(frames, idx)).toHaveLength(0);
 
-    room.world!.outcome = {state: MatchState.over, winner: seat.playerId};
+    Object.assign(room.world!.outcome, {
+      state: MatchState.over,
+      winner: seat.playerId,
+    });
     room.world!.tick += 10;
     sendStruct(room, [], []);
     expect(deltasAt(frames, idx)).toHaveLength(1);
@@ -413,7 +416,10 @@ describe('sendStruct: the fog lifting owes what it hid', () => {
   it('ships the whole map to a seat that rejoins a decided match', () => {
     const {room, seat, frames} = rig();
     const idx = keepTile(room, seat);
-    room.world!.outcome = {state: MatchState.over, winner: seat.playerId};
+    Object.assign(room.world!.outcome, {
+      state: MatchState.over,
+      winner: seat.playerId,
+    });
     sendInit(room, seat);
     const init = decodeState(frames.at(-1)!);
     expect(init?.kind === 'init' && init.map.buildingAt[idx]).toBe(
