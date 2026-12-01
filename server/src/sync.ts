@@ -375,6 +375,30 @@ export function sendInit(room: Room, seat: Seat): void {
       seats: room.seats.map(s => ({kind: s.kind})),
     }),
   );
+  if (world.outcome.state === MatchState.over) sendHistory(world, seat, view);
+}
+
+/** The whole of the statistics, which the init frame does not carry. A
+ * running room's next struct frame brings them; a decided one is not pumped
+ * again, so a seat that comes back to it (a rejoin, an unhide, a restart of
+ * the server) is sent them here, for its end screen. */
+function sendHistory(world: World, seat: Seat, view: SeatView): void {
+  const stats = view.stats.next(historyOf(world), seat.playerId, true);
+  if (!stats) return;
+  send(
+    seat,
+    encodeStructBody(
+      world.tick,
+      JSON.stringify({
+        mapDeltas: [],
+        admin: world.admin,
+        events: [],
+        outcome: world.outcome,
+        invariantViolations: [],
+        stats,
+      }),
+    ),
+  );
 }
 
 /** The 20 Hz frame, built per seat: our own units, plus whoever is lit. */
