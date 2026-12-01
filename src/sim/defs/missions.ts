@@ -119,8 +119,7 @@ const VALLEY: MissionDef = {
     'Nothing here makes itself. Your carriers walk every log and stone from where it is made to where it is wanted, and what nobody has fetched waits at the door where you can see it. Build the town’s first chain: trees into logs, logs into charcoal.',
   seed: 1,
   players: [{kind: PlayerKind.human}],
-  loadMap: () =>
-    mapOf(import('./maps/valley.map.json', {with: {type: 'json'}})),
+  loadMap: () => mapOf(import('./maps/valley.ts')),
   objectives: [
     {
       label: 'Raise two woodcutters',
@@ -156,7 +155,7 @@ const LEAN: MissionDef = {
     'A year has four seasons of four minutes. Paddies are planted in spring and reaped all at once in autumn, and every new settler eats a rice. Plant before spring ends, bring the harvest in, and still have rice when the next spring comes. Then raise a fort: it makes room for more people and opens the second tier.',
   seed: 2,
   players: [{kind: PlayerKind.human}],
-  loadMap: () => mapOf(import('./maps/lean.map.json', {with: {type: 'json'}})),
+  loadMap: () => mapOf(import('./maps/lean.ts')),
   objectives: [
     {
       label: 'Raise three rice paddies',
@@ -232,7 +231,7 @@ const IRON: MissionDef = {
       {type: B.fishery, dx: -4, dy: 13},
     ],
   },
-  loadMap: () => mapOf(import('./maps/iron.map.json', {with: {type: 'json'}})),
+  loadMap: () => mapOf(import('./maps/iron.ts')),
   objectives: [
     {
       label: 'Dig iron sand',
@@ -313,8 +312,7 @@ const HARVEST: MissionDef = {
       {type: B.smithy, dx: -4, dy: 1},
     ],
   },
-  loadMap: () =>
-    mapOf(import('./maps/harvest.map.json', {with: {type: 'json'}})),
+  loadMap: () => mapOf(import('./maps/harvest.ts')),
   objectives: [
     {
       label: 'Have 12 ashigaru',
@@ -384,7 +382,7 @@ const ROAD: MissionDef = {
       {type: B.ricePaddy, dx: -4, dy: 12},
     ],
   },
-  loadMap: () => mapOf(import('./maps/road.map.json', {with: {type: 'json'}})),
+  loadMap: () => mapOf(import('./maps/road.ts')),
   objectives: [
     {
       label: 'Hold a castle',
