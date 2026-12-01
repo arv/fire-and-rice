@@ -11,6 +11,7 @@
  * A seat that was never given either (a bare world in a test, or whatever a
  * mission may one day set down) is not thereby beaten.
  */
+import {EVERYONE} from '../events.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as Event from '../ids/eventKindEnum.ts';
@@ -19,7 +20,6 @@ import {NO_ID} from '../ids/types.ts';
 import type {Owner} from '../ids/types.ts';
 import {dict, int} from '../schema.ts';
 import {destroyBuilding, emit, killUnit, type World} from '../world.ts';
-import {EVERYONE} from '../events.ts';
 import {forgetSubmissions} from './submission.ts';
 import {defineSlice, getSlice} from './system.ts';
 

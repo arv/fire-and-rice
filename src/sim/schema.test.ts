@@ -37,12 +37,12 @@ import {
   type Type,
 } from './schema.ts';
 import {joinCrew} from './systems/constructionCrew.ts';
-import {raisePackHorse} from './systems/productionStable.ts';
 import {
   castleTimeSlice,
   honouredSlice,
   lapsedSlice,
 } from './systems/prestige.ts';
+import {raisePackHorse} from './systems/productionStable.ts';
 import {leaveTrade, takeUpPost} from './systems/staffing.ts';
 import {
   harvestsSlice,

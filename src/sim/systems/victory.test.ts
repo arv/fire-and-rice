@@ -5,13 +5,13 @@
 import {describe, expect, it} from 'vitest';
 import {AiSeats} from '../aiSeats.ts';
 import {createWorld} from '../create.ts';
+import {checkInvariants} from '../debug/invariants.ts';
 import {
   PRESTIGE_COUNTDOWN_TICKS,
   PRESTIGE_GOAL,
   PRESTIGE_PER_RANK4_SAMURAI,
 } from '../defs/prestige.ts';
 import {minutes} from '../defs/time.ts';
-import {checkInvariants} from '../debug/invariants.ts';
 import {hashWorld} from '../hash.ts';
 import * as BuildingState from '../ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
