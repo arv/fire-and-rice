@@ -15,7 +15,7 @@
  *   tick=7200              the time of year the fields and snow show
  *   slope=0.4              tilt the ground under every mine, quarry and paddy, this much a tile
  *   cliff=1.5             step the ground down this much on the east side of each mine
- *   of=1                   with on: look at the building, not its door
+ *   of=0                   with on: look at the building, not its door (a number shifts the view that many tiles)
  *   level=1                with slope: level each footprint to its mean, as the builders do
  *   nopaths=1              strip the paving, so walkers cross grass and leave prints
  *
@@ -118,7 +118,8 @@ function show(name: string): void {
   if (on) {
     const door = doorTile(footprintOf(on), on.facing);
     // `on` looks at the door, `of` at the building's middle.
-    if (params.has('of')) view.focusOn(on.x + 0.5, on.y - 1);
+    if (params.has('of'))
+      view.focusOn(on.x + 0.5, on.y + Number(params.get('of')) - 1);
     else view.focusOn(door.x + 0.5, door.y + 0.5);
   } else {
     view.focusOn(town.centre.x + dx!, town.centre.y + dy!);
