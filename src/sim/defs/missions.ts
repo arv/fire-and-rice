@@ -12,6 +12,7 @@ import type {
   TierId,
   UnitTypeId,
 } from '../ids/types.ts';
+import type {GoodAmounts} from './goods.ts';
 import type {MapFile} from '../mapFile.ts';
 
 /** The seat the player has in every mission. */
@@ -55,6 +56,26 @@ export interface MissionObjective {
   goal: ObjectiveGoal;
 }
 
+/** A building that stands finished when the mission opens, by its top-left
+ * tile counted from that of the player's headquarters. */
+export interface PrebuiltBuilding {
+  type: BuildingTypeId;
+  dx: number;
+  dy: number;
+  /** The side its door is on; south where not said. */
+  facing?: 0 | 1 | 2 | 3;
+}
+
+/** How the player's opening differs from any match's. What is not named
+ * stays as defs/economy.ts has it. */
+export interface MissionSetup {
+  settlers?: number;
+  ashigaru?: number;
+  /** The whole of the headquarters' opening stock. */
+  stock?: Readonly<GoodAmounts>;
+  buildings?: readonly PrebuiltBuilding[];
+}
+
 export interface MissionDef {
   /** Stable word for the ?mission= URL parameter and the saved progress. */
   key: string;
@@ -67,6 +88,8 @@ export interface MissionDef {
   players: {kind: PlayerKind; difficulty?: DifficultyId}[];
   /** Prestige cannot win the match (WorldConfig.conquestOnly). */
   conquestOnly?: boolean;
+  /** The player's seat only: the others open as in any match. */
+  setup?: MissionSetup;
   /** Loads the authored map, as its own chunk. */
   loadMap: () => Promise<MapFile>;
   /** All of them, met at one time or another, win the mission. With none,
