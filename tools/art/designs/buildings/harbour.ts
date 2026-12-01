@@ -8,7 +8,7 @@
  * of the pieces at the foot of this file.
  */
 import {block, house, piece} from '../../recipes/kit.ts';
-import type {BuildingRecipe, Part} from '../../recipes/types.ts';
+import type {BuildingRecipe, Part, Surface} from '../../recipes/types.ts';
 
 /** The ground the cargo and the lantern stand on. */
 const YARD = 0;
@@ -17,7 +17,7 @@ const PLINTH = 0.3;
 
 /** What the game needs to know to lay the jetty, in metres: how far from
  * the middle of the square it starts, and how wide its planks are. */
-export const HARBOUR = {start: 2.2, pierWide: 1.6} as const;
+export const HARBOUR = {start: 2.2, pierWide: 2.2} as const;
 
 /**
  * A face of the pack's sloped stone wall, which leans out toward the side it
@@ -159,39 +159,77 @@ const harbour: BuildingRecipe = {
 
 export default harbour;
 
-/** How long one piece of the pier's deck is, in metres. */
-export const PIER_PIECE = 0.72;
+/** How long one piece of the jetty's deck is, in metres. */
+export const PIER_PIECE = 0.75;
 
-/** A stretch of the pier: two boards on two beams, its top at the floor of
- * the model and its middle at the origin, running north to south. */
-export function pierDeck(): Part[] {
+/**
+ * A stretch of the jetty: three weathered boards on two beams, its top at
+ * the floor of the model and its middle at the origin, running north to
+ * south. No two boards are alike: each `kind` has its own lengths, shades
+ * and lie, and the game lays the kinds in no order.
+ */
+export const PIER_DECK_KINDS = 4;
+export function pierDeck(kind: number): Part[] {
+  // Each board: how far its ends stand out past the planking's width to the
+  // west and to the east, its turn, how proud it stands, and its shade.
+  const boards: readonly (readonly [
+    number,
+    number,
+    number,
+    number,
+    Surface,
+  ])[][] = [
+    [
+      [0.1, -0.06, 1.5, 0, 'earth'],
+      [-0.05, 0.16, -1, 0.012, 'mud'],
+      [0.04, 0.02, 0.5, -0.006, 'earth'],
+    ],
+    [
+      [-0.08, 0.05, -2, 0.008, 'mud'],
+      [0.14, 0.1, 0.8, 0, 'wood'],
+      [0, -0.1, -0.6, 0.014, 'earth'],
+    ],
+    [
+      [0.06, 0.12, 0.4, -0.004, 'earth'],
+      [0.18, -0.04, 2.2, 0.01, 'earth'],
+      [-0.1, 0.03, -1.4, 0, 'mud'],
+    ],
+    [
+      [0, 0.2, -0.8, 0.006, 'mud'],
+      [-0.06, -0.08, 1, 0.016, 'earth'],
+      [0.12, 0.06, -2.4, 0, 'wood'],
+    ],
+  ];
+  const wide = PIER_PIECE / 3;
   return [
-    ...[-1, 1].map(side =>
-      block(
-        'box',
-        side < 0 ? 'wood' : 'earth',
-        [0, -0.1, (side * PIER_PIECE) / 4],
-        [HARBOUR.pierWide + (side < 0 ? 0 : 0.1), 0.1, PIER_PIECE / 2 - 0.04],
-      ),
+    ...boards[kind % boards.length]!.map(
+      ([west, east, turn, proud, surface], i) =>
+        block(
+          'box',
+          surface,
+          [(east - west) / 2, -0.09 + proud, (i - 1) * wide],
+          [HARBOUR.pierWide + west + east, 0.09, wide - 0.035],
+          turn,
+        ),
     ),
-    ...[-0.55, 0.55].map(x =>
-      block('box', 'charred', [x, -0.24, 0], [0.16, 0.14, PIER_PIECE + 0.02]),
+    ...[-0.8, 0.8].map(x =>
+      block('box', 'charred', [x, -0.24, 0], [0.18, 0.15, PIER_PIECE + 0.02]),
     ),
   ];
 }
 
 /** The head of a pile that boats tie up to, the deck's top at the floor of
- * the model: bound with rope, and capped. */
+ * the model: dark with weather, bound with old rope. */
 export function pierPost(): Part[] {
   return [
-    block('drum', 'wood', [0, -0.3, 0], [0.26, 0.72, 0.26]),
-    block('drum', 'straw', [0, 0.17, 0], [0.3, 0.1, 0.3]),
-    block('drum', 'cutwood', [0, 0.42, 0], [0.22, 0.04, 0.22]),
+    block('drum', 'earth', [0, -0.3, 0], [0.3, 0.74, 0.3]),
+    block('drum', 'mud', [0, 0.14, 0], [0.35, 0.12, 0.35]),
+    block('drum', 'charred', [0, 0.44, 0], [0.24, 0.03, 0.24]),
   ];
 }
 
 /** The rest of a pile, a metre high: the game stretches it down to the
  * bed. */
 export function pierShaft(): Part[] {
-  return [block('drum', 'wood', [0, 0, 0], [0.26, 1, 0.26])];
+  return [block('drum', 'earth', [0, 0, 0], [0.3, 1, 0.3])];
 }

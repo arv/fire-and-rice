@@ -86,32 +86,45 @@ export function jettyPieces(
 }
 
 /** The room between a pier's pairs of mooring piles. */
-const POSTS_APART = 0.45;
+const POSTS_APART = 0.5;
 
-/** A harbour's jetty: a level run of deck with its arm across the end, and
- * mooring piles down both sides from where the ground falls away. */
+/** A number from 0 to 1 that is always the same for the same `n`. */
+function chance(n: number): number {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/**
+ * A harbour's jetty: a level run of deck with its arm across the end, and
+ * mooring piles down both sides from where the ground falls away. Nothing in
+ * it is quite regular: the boards are of several kinds laid in no order, and
+ * the piles differ in height, lean a little and are not evenly spaced.
+ */
 export function pierPieces(
   kit: BuildingKit,
   map: JettyMap,
   pier: Pier,
 ): JettyPiece[] {
-  const {deck, post, shaft} = kit.pier();
+  const {decks, post, shaft} = kit.pier();
   const pieces: JettyPiece[] = [];
   const small = 1 / METRES_PER_TILE;
-  const side = PIER_WIDTH / 2 + 0.02;
-  const lay = (line: Jetty, from: number, after: number): void => {
+  const side = PIER_WIDTH / 2 + 0.01;
+  // The same jetty is always laid the same way.
+  let n = Math.round(pier.line.x * 31 + pier.line.z * 17);
+  const lean = new THREE.Quaternion();
+  const axis = new THREE.Vector3();
+  const lay = (line: Jetty, after: number): void => {
     const yaw = new THREE.Quaternion().setFromAxisAngle(
       THREE.Object3D.DEFAULT_UP,
       line.turn,
     );
-    const reach = line.length - from;
-    const count = Math.ceil(reach / (PIER_PIECE * small));
-    const run = reach / count;
+    const count = Math.ceil(line.length / (PIER_PIECE * small));
+    const run = line.length / count;
     for (let i = 0; i < count; i++) {
-      const along = from + (i + 0.5) * run;
+      const along = (i + 0.5) * run;
       const at = onJetty(line, along);
       pieces.push({
-        model: deck,
+        model: decks[Math.floor(chance(n++) * decks.length)]!,
         matrix: new THREE.Matrix4().compose(
           new THREE.Vector3(at.x, line.level, at.z),
           yaw,
@@ -120,24 +133,36 @@ export function pierPieces(
         along: after + along,
       });
     }
-    for (
-      let along = line.length - 0.05;
-      along > from + 0.1;
-      along -= POSTS_APART
-    ) {
+    for (let along = line.length - 0.06; along > 0.1; along -= POSTS_APART) {
       for (const across of [-side, side]) {
-        const at = onJetty(line, along, across);
+        const seed = n++;
+        // One in five is missing, and none stands quite where it should.
+        if (chance(seed) < 0.2 && along < line.length - 0.1) continue;
+        const at = onJetty(
+          line,
+          along + (chance(seed + 0.3) - 0.5) * 0.12,
+          across,
+        );
         const foot = heightAt(map, at.x, at.z) - IN_BED;
         // Where the bank still stands as high as the planks, no pile.
         const under = line.level - 0.3 * small - foot;
         if (under <= 0.05) continue;
+        const turn = chance(seed + 0.5) * Math.PI * 2;
+        lean.setFromAxisAngle(
+          axis.set(Math.cos(turn), 0, Math.sin(turn)),
+          (chance(seed + 0.7) - 0.3) * 0.12,
+        );
         pieces.push(
           {
             model: post,
             matrix: new THREE.Matrix4().compose(
               new THREE.Vector3(at.x, line.level, at.z),
-              yaw,
-              new THREE.Vector3(small, small, small),
+              lean.clone().multiply(yaw),
+              new THREE.Vector3(
+                small,
+                small * (0.7 + chance(seed + 0.9) * 0.7),
+                small,
+              ),
             ),
             along: after + along,
           },
@@ -154,8 +179,8 @@ export function pierPieces(
       }
     }
   };
-  lay(pier.line, 0, 0);
+  lay(pier.line, 0);
   // The arm starts at the side of the planks it leaves.
-  if (pier.arm) lay(pier.arm, 0, pier.line.length);
+  if (pier.arm) lay(pier.arm, pier.line.length);
   return pieces;
 }

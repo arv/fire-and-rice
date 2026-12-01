@@ -10,6 +10,7 @@ import {
   jettyPile,
 } from '../../../tools/art/designs/buildings/fishery.ts';
 import {
+  PIER_DECK_KINDS,
   pierDeck,
   pierPost,
   pierShaft,
@@ -118,7 +119,7 @@ export class BuildingKit {
   #pads: ArtModel[] = [];
   #scaffolds: ArtModel[] = [];
   #jetty: {deck: ArtModel; pile: ArtModel} | null = null;
-  #pier: {deck: ArtModel; post: ArtModel; shaft: ArtModel} | null = null;
+  #pier: {decks: ArtModel[]; post: ArtModel; shaft: ArtModel} | null = null;
   /** Paddy looks being made. */
   #making = new Set<string>();
   /** Rises when a model asked for earlier has been made. */
@@ -174,7 +175,11 @@ export class BuildingKit {
       pile: await kit.#parts('jettyPile', 1, jettyPile()),
     };
     kit.#pier = {
-      deck: await kit.#parts('pierDeck', 1, pierDeck()),
+      decks: await Promise.all(
+        Array.from({length: PIER_DECK_KINDS}, (_, kind) =>
+          kit.#parts(`pierDeck${kind}`, 1, pierDeck(kind)),
+        ),
+      ),
       post: await kit.#parts('pierPost', 1, pierPost()),
       shaft: await kit.#parts('pierShaft', 1, pierShaft()),
     };
@@ -216,7 +221,7 @@ export class BuildingKit {
   }
 
   /** The pieces a harbour's pier is put together from. */
-  pier(): {deck: ArtModel; post: ArtModel; shaft: ArtModel} {
+  pier(): {decks: ArtModel[]; post: ArtModel; shaft: ArtModel} {
     return this.#pier!;
   }
 

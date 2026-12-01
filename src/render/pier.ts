@@ -3,8 +3,9 @@
  * own. It is turned by quarter turns to the side the sea is on, and a plank
  * jetty runs from its yard across the bank and out over the real sea, toward
  * the tile its boats berth on (sim/sea.ts), to where the water is deep
- * enough to be seen. There it bends, as the first design's did, round a
- * berth: a boat at the sim's berth is drawn lying in it. At a corner of the
+ * enough to be seen, and well on. There it bends, as the first design's
+ * did: a boat at the sim's berth is drawn lying along the outside of the
+ * bend. At a corner of the
  * coast the jetty runs aslant, past the corner of the square. The sim hears
  * none of it.
  *
@@ -35,18 +36,18 @@ const START = HARBOUR.start / METRES_PER_TILE;
 const MOST_ASIDE = 1.2;
 const BY_CORNER = 1.28;
 /** The furthest a jetty runs. */
-const LONGEST = 4.3;
+const LONGEST = 4.8;
 /** How far it runs on past where the water is first seen: room for the
  * berth, and the arm across its end. */
-const REACH = 1.3;
+const REACH = 1.7;
 const STEP = 0.025;
 /** How near the corner of the square a jetty may brush the land beside it. */
 const BRUSH = 0.3;
 /** The arm across the end of the jetty, from its side. */
-const ARM = 1.6;
+const ARM = 2;
 /** A boat in the berth lies this far along the arm from the jetty's side:
- * clear of the corner, with open water at its bow. */
-const BERTH_ALONG = 0.95;
+ * clear of the corner. */
+const BERTH_ALONG = 1.1;
 /** The planks over the ground where the jetty starts, and at least this far
  * over the water. */
 const CLEAR = 0.04;
@@ -195,12 +196,13 @@ function berthed(
     const p = onJetty(line, line.length - MOOR_BACK, hand * (half + MOOR_OUT));
     return {line, arm, berth, moor: {x: p.x, y: p.z, heading: line.turn}};
   }
-  // In the berth: beside the arm, on its landward side.
+  // Outside the bend: beside the arm, on its seaward side, with open water
+  // all about it.
   const p = onJetty(arm, BERTH_ALONG, half + MOOR_OUT);
   const landward = onJetty(arm, BERTH_ALONG, -(half + MOOR_OUT));
   const back = (q: {x: number; z: number}): number =>
     (q.x - line.x) * d.x + (q.z - line.z) * d.z;
-  const lie = back(p) < back(landward) ? p : landward;
+  const lie = back(p) > back(landward) ? p : landward;
   return {line, arm, berth, moor: {x: lie.x, y: lie.z, heading: arm.turn}};
 }
 

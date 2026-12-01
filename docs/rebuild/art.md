@@ -448,10 +448,12 @@ than a real one). The horse is Quaternius's, standing, without a saddle.
   turns to the side with the most sea, as before. A plank jetty runs from
   before the storehouse's door, across the bank, toward the tile the boats
   berth on (`sim/sea.ts`), out to where the water is deep enough to be seen,
-  and there bends round a berth, as the first design's did. Where the sea
+  and well on, and there bends, as the first design's did. It is 2.2 m wide,
+  of weathered boards of several kinds laid in no order, on piles that differ
+  in height, lean a little and are here and there missing. Where the sea
   touches only a corner of the square it runs aslant past that corner. It
   crosses only the harbour's own tiles and water. A boat at the berth is
-  drawn lying in it, and every boat floats at the water's surface (they were
+  drawn lying along the outside of the bend, and every boat floats at the water's surface (they were
   drawn on the bed). The ghost and the site show the same jetty. An inlet one
   tile wide is drawn too shallow to show as water, by the water's own art;
   the jetty still runs up it. **Erik has not seen this decided.**

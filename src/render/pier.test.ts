@@ -43,8 +43,8 @@ describe('fitPier', () => {
     const {line, arm, moor} = pierOn(map)!;
     expect(heading(line.turn).x).toBeCloseTo(dx);
     expect(heading(line.turn).z).toBeCloseTo(dz);
-    // Bent round a berth: the arm lies across the end, over water, and the
-    // boat lies along it, between it and the shore.
+    // Bent: the arm lies across the end, over water, and the boat lies
+    // along it on the seaward side.
     expect(arm).not.toBeNull();
     expect(heading(arm!.turn).x * dx + heading(arm!.turn).z * dz).toBeCloseTo(
       0,
@@ -53,7 +53,7 @@ describe('fitPier', () => {
     expect(heightAt(map, end.x, end.z)).toBeLessThan(WATER_SURFACE - 0.08);
     expect(moor.heading).toBeCloseTo(arm!.turn);
     const out = (x: number, y: number): number => x * dx + y * dz;
-    expect(out(moor.x, moor.y)).toBeLessThan(out(end.x, end.z));
+    expect(out(moor.x, moor.y)).toBeGreaterThan(out(end.x, end.z));
     const tip = onJetty(line, line.length);
     expect(heightAt(map, tip.x, tip.z)).toBeLessThan(WATER_SURFACE - 0.19);
     // The boat lies on water, clear of the planks.
