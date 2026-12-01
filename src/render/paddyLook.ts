@@ -8,6 +8,7 @@ import {
 } from '../sim/defs/seasons.ts';
 import * as Crop from '../sim/ids/cropStageEnum.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
+import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
 import type {PaddyLook} from './buildingModels.ts';
 
 /** The green rice is redrawn taller this many times over the summer. */
@@ -20,6 +21,23 @@ export function fieldCalendar(tick: number): number {
 }
 
 export function paddyLook(
+  b: Pick<BuildingSnap, 'crop' | 'cropLoads'> &
+    Partial<Pick<BuildingSnap, 'upgrades' | 'surveyed'>>,
+  tick: number,
+): PaddyLook {
+  const field = fieldLook(b, tick);
+  // Only what is there, so that a plain field keeps its plain key.
+  const weir = b.upgrades?.includes(Upgrade.irrigationWeir);
+  const ash = b.upgrades?.includes(Upgrade.fertilising);
+  return {
+    ...field,
+    ...(weir && {weir}),
+    ...(ash && {ash}),
+    ...(b.surveyed && {surveyed: true}),
+  };
+}
+
+function fieldLook(
   b: Pick<BuildingSnap, 'crop' | 'cropLoads'>,
   tick: number,
 ): PaddyLook {

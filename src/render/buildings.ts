@@ -85,6 +85,8 @@ interface Shown {
   known: boolean;
   /** Piles, as laid out when the building last changed. */
   piles: PileAt[];
+  /** A paddy's field, whose water is drawn apart from its model. */
+  paddy?: PaddyLook | undefined;
 }
 
 interface PileAt {
@@ -407,6 +409,7 @@ export class Buildings {
     this.#frames.begin();
     this.#smoke.begin();
     this.#art?.begin();
+    this.#art?.water.frame(nowMs);
     for (const entry of this.#shown.values()) {
       const {snap: b, floor, height, chimney} = entry;
       const f = footprintOf(b);
@@ -470,6 +473,7 @@ export class Buildings {
       return;
     }
     art.add(model, matrix, tint);
+    if (entry.paddy) art.water.add(matrix, entry.paddy);
     if (b.upgrade !== 0) art.add(art.kit.scaffold(side), matrix, tint);
   }
 
@@ -602,7 +606,7 @@ export class Buildings {
     floor: number,
     paddy: PaddyLook | undefined,
   ): Shown {
-    const shown = {key, snap: b, floor, known: false, piles: []};
+    const shown = {key, snap: b, floor, known: false, piles: [], paddy};
     if (this.#art) {
       const model = this.#art.kit.model(b.type, paddy);
       const side = buildingDef(b.type).size;
