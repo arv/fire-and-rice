@@ -39,7 +39,7 @@ describe('easing the hill round a levelled site', () => {
     expect(world.map.height[at(11, 10)]).toBeCloseTo(-9 + EASE_MOST, 5);
   });
 
-  it('leaves water, paving and other buildings alone', () => {
+  it('leaves water, roads and other buildings alone', () => {
     const {world, at, b} = setup();
     world.map.terrain[at(11, 10)] = Terrain.water;
     world.map.pathLevel[at(9, 10)] = PathLevel.road;

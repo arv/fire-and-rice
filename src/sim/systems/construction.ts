@@ -48,7 +48,7 @@ import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Event from '../ids/eventKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
-import * as Node from '../ids/nodeIdEnum.ts';
+import * as PathLevel from '../ids/pathLevelEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import * as Terrain from '../ids/terrainIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
@@ -453,8 +453,8 @@ function level(world: World, b: Building): boolean {
 
 /** Ease the hill round a levelled footprint toward its height, ring by ring
  * (EASE_SHARES), so that the ground ramps into the site. Tiles that are
- * someone's are left alone: water, other buildings and their sites, paving
- * and anything growing or lying there. Returns the tiles that moved. */
+ * someone's are left alone: water, other buildings and their sites, roads.
+ * Trees and stones stand on whatever height the ground comes to. Returns the tiles that moved. */
 export function easeHeights(map: GameMap, f: Footprint, to: number): number[] {
   const moved: number[] = [];
   const reach = EASE_SHARES.length;
@@ -466,8 +466,7 @@ export function easeHeights(map: GameMap, f: Footprint, to: number): number[] {
       if (
         map.terrain[i] === Terrain.water ||
         map.buildingAt[i] !== -1 ||
-        map.pathLevel[i] !== 0 ||
-        map.node[i] !== Node.none
+        map.pathLevel[i]! >= PathLevel.road
       ) {
         continue;
       }
