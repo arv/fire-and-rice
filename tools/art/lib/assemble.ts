@@ -132,16 +132,64 @@ export function buildFlag(part: FlagPart, team: number): THREE.Object3D {
   return group;
 }
 
-/** The pack's nobori pole: 4.66 m high, its cross-bar reaching 1.22 m along
- * its own +z, with cords. The export lost its cloth. */
+/** The pack's nobori: a pole 4.66 m high with a cross-bar reaching 1.22 m
+ * along its +z, cords, a flat cloth hung from the bar and a crest on the
+ * cloth, all in one mesh of 752 triangles. */
 const POLE = 'SM_Prop_Banner_04';
 const POLE_HEIGHT = 4.66;
 
 /**
- * An owner's banner, a tall nobori: the pack's pole, cross-bar and cords, with
- * a cloth of the owner's colour laid over the pack's own (which is navy with a
- * fixed crest, in the same mesh as the pole) and a plain square mark. The game
- * colours the cloth by `team`.
+ * Takes the cloth out of the nobori's mesh and returns it as a mesh of its
+ * own, to be coloured by the owner. The cloth is the flat quad in the plane
+ * x = 0 whose texels are the atlas's navy (cell 0.1..0.2 by 0.4..0.5); the
+ * crest's own triangles, the pole and the cords stay as the pack made them.
+ */
+function takeCloth(pole: THREE.Object3D, team: number): THREE.Mesh | null {
+  let cloth: THREE.Mesh | null = null;
+  pole.traverse(object => {
+    if (cloth || !(object instanceof THREE.Mesh)) return;
+    const geometry = (object.geometry as THREE.BufferGeometry).clone();
+    const index = geometry.index!;
+    const position = geometry.getAttribute('position');
+    const uv = geometry.getAttribute('uv');
+    const rest: number[] = [];
+    const quad: number[] = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const corners = [0, 1, 2].map(k => index.getX(i + k));
+      const x = corners.reduce((sum, c) => sum + position.getX(c), 0) / 3;
+      const u = corners.reduce((sum, c) => sum + uv.getX(c), 0) / 3;
+      const v = corners.reduce((sum, c) => sum + uv.getY(c), 0) / 3;
+      const isCloth =
+        Math.abs(x) < 0.01 && u >= 0.1 && u < 0.2 && v >= 0.4 && v < 0.5;
+      (isCloth ? quad : rest).push(...corners);
+    }
+    if (quad.length === 0) return;
+    const clothGeometry = geometry.clone();
+    // The pack's cloth is one sided, so it would vanish from behind: add the
+    // back of each triangle.
+    const both = [...quad];
+    for (let i = 0; i < quad.length; i += 3) {
+      both.push(quad[i]!, quad[i + 2]!, quad[i + 1]!);
+    }
+    clothGeometry.setIndex(both);
+    geometry.setIndex(rest);
+    object.geometry = geometry;
+    cloth = new THREE.Mesh(clothGeometry, clothFor(team));
+    cloth.userData['team'] = true;
+    cloth.castShadow = true;
+    cloth.position.copy(object.position);
+    cloth.quaternion.copy(object.quaternion);
+    cloth.scale.copy(object.scale);
+    object.parent?.add(cloth);
+  });
+  return cloth;
+}
+
+/**
+ * An owner's banner: the pack's own nobori, its cloth recoloured to the
+ * owner's colour (the game colours it by `team`). The pack's crest stays on
+ * it. The pack's cloth is navy and fixed, so its quad is swapped for one of
+ * the owner's colour in the same place and shape.
  */
 async function buildPackFlag(
   library: ArtLibrary,
@@ -149,25 +197,11 @@ async function buildPackFlag(
   team: number,
 ): Promise<THREE.Object3D> {
   const group = new THREE.Group();
-  const scale = part.height / POLE_HEIGHT;
   const pole = await library.piece(POLE);
+  takeCloth(pole, team);
   pole.rotation.y = Math.PI / 2;
-  pole.scale.setScalar(scale);
-  const cloth = new THREE.Mesh(blocks.box, clothFor(team));
-  cloth.userData['team'] = true;
-  const length = part.height * 0.52;
-  // Hung from just under the bar, along its length, a little off the pole.
-  cloth.scale.set(1.04 * scale, length, 0.03);
-  cloth.position.set(0.62 * scale, part.height - 0.28 * scale - length, 0);
-  const mark = new THREE.Mesh(blocks.box, surfaceMaterial('cloth'));
-  mark.scale.set(0.38 * scale, 0.38 * scale, 0.045);
-  mark.position.set(
-    0.62 * scale,
-    part.height - 0.28 * scale - length * 0.32,
-    0,
-  );
-  for (const mesh of [cloth, mark]) mesh.castShadow = true;
-  group.add(pole, cloth, mark);
+  pole.scale.setScalar(part.height / POLE_HEIGHT);
+  group.add(pole);
   group.position.set(...part.at);
   group.rotation.y = (part.turn ?? 0) * RADIANS;
   return group;
