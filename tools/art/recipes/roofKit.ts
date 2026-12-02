@@ -15,15 +15,40 @@ const END_RISE = 2;
 /** The eave skirt runs 2.48 m out and drops 1.37 m. */
 const SKIRT_RUN = 2.48;
 
+/**
+ * The tile colour of the castle and the headquarters. The pack's tile texture
+ * is a dark slate, and its shading is kept: these are factors the texture is
+ * multiplied by. `slate` is the pack's own. Switching is this one value.
+ */
+export const ROOF_TINTS = {
+  slate: undefined,
+  blue: [1.5, 2.1, 2.9],
+  green: [1.1, 2.3, 2.0],
+  red: [3.4, 1.7, 1.3],
+} as const satisfies Record<string, Vec3 | undefined>;
+export type RoofColour = keyof typeof ROOF_TINTS;
+const ROOF_COLOUR: RoofColour = 'blue';
+
+/** The preview and the dev scene can try the others: `?roof=green`. */
+function chosen(): readonly [number, number, number] | undefined {
+  const asked =
+    typeof location === 'undefined'
+      ? null
+      : new URLSearchParams(location.search).get('roof');
+  const name =
+    asked && asked in ROOF_TINTS ? (asked as RoofColour) : ROOF_COLOUR;
+  return ROOF_TINTS[name];
+}
+
 function piece(
   name: string,
   at: Vec3,
   turn: number,
   scale: Vec3,
-  surface?: PiecePart['surface'],
+  tint?: readonly [number, number, number],
 ): PiecePart {
   const part: PiecePart = {piece: `SM_Bld_${name}`, at, turn, scale};
-  if (surface) part.surface = surface;
+  if (tint) part.tint = tint;
   return part;
 }
 
@@ -91,6 +116,7 @@ export function tileGable(spec: TileGable): Part[] {
   const skirt = over / SKIRT_RUN;
   const x0 = -spec.length / 2;
   const parts: Part[] = [];
+  const tint = chosen();
   const add = (
     name: string,
     x: number,
@@ -99,7 +125,9 @@ export function tileGable(spec: TileGable): Part[] {
     extra: number,
     scale: Vec3,
   ): void => {
-    parts.push(piece(name, place(spec.at, turn, x, y, z), turn + extra, scale));
+    parts.push(
+      piece(name, place(spec.at, turn, x, y, z), turn + extra, scale, tint),
+    );
   };
   for (let i = 0; i < count; i++) {
     const left = x0 + i * step;
@@ -132,6 +160,7 @@ export function tileGable(spec: TileGable): Part[] {
           place(spec.at, turn, end, 0, z),
           turn + quarter,
           [1, sy * 0.8, skirt],
+          tint,
         ),
       );
     }

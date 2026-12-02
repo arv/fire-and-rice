@@ -54,6 +54,9 @@ const blocks = {
     .scale(1, 2, 1),
 };
 
+/** One copy of a material for each tint, so a whole roof shares it. */
+const tints = new Map<string, THREE.Material>();
+
 async function piece(
   library: ArtLibrary,
   part: PiecePart,
@@ -64,6 +67,25 @@ async function piece(
     const material = surfaceMaterial(part.surface);
     object.traverse(child => {
       if (child instanceof THREE.Mesh) child.material = material;
+    });
+  }
+  if (part.tint) {
+    const [r, g, b] = part.tint;
+    object.traverse(child => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const tinted = (m: THREE.Material): THREE.Material => {
+        const key = `${m.uuid}:${r},${g},${b}`;
+        let copy = tints.get(key);
+        if (!copy) {
+          copy = m.clone();
+          (copy as THREE.MeshLambertMaterial).color.setRGB(r, g, b);
+          tints.set(key, copy);
+        }
+        return copy;
+      };
+      child.material = Array.isArray(child.material)
+        ? child.material.map(tinted)
+        : tinted(child.material as THREE.Material);
     });
   }
   const holder = new THREE.Group();

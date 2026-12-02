@@ -232,7 +232,18 @@ and the cords stay as the pack made them. `Banner_02`/`_10` are 8.3 m, `_03`
 back banners (`unit.ts`) still use the old box flag: hundreds are drawn at
 once, and the pole alone costs 752.
 
-**The tile colour is slate** (`T_Roof_01_TGA.png` holds only slate and planks).
+**The tile colour** is set in one place, `ROOF_COLOUR` in `recipes/roofKit.ts`
+(`slate` is the pack's own, `blue`, `green`, `red` are factors the pack's
+texture is multiplied by; `?roof=green` tries another in the preview and the dev
+scene). Erik chose to colour the castle's and the headquarters' roofs
+(2026-12-02); the other tiled buildings stay slate. Blue-grey was picked from
+four: green-teal vanishes into the grass, red-brown merges with the village's
+thatch and timber and with the red seat, and blue-grey keeps the tile shading,
+stands out from ground, thatch and timber, and is muted beside the seat blue.
+The texture's slate is dark, so the factors run above 1 and rely on the game's
+vertex colour passing them through.
+
+**The pack has only slate** (`T_Roof_01_TGA.png` holds only slate and planks).
 Synty's screenshots show red and green roofs: those are Unreal material
 variants that the export did not carry, so our roofs are dark where theirs
 are mixed.

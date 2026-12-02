@@ -20,6 +20,12 @@ export interface PiecePart {
   scale?: number | Vec3;
   /** Cover the piece in a plain surface in place of its own materials. */
   surface?: Surface;
+  /**
+   * Multiply the piece's own textures by this colour (red, green and blue
+   * factors, in linear light, which may pass 1). The pack's shading and
+   * texture stay; only the hue and the lightness move.
+   */
+  tint?: readonly [number, number, number];
   /** Cover the tiled roof of a ready-made structure in this instead, to
    * suit a lower tier. */
   roofing?: RoofKind;
