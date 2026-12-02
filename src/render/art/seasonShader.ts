@@ -273,7 +273,7 @@ const LEAF_FRAGMENT = (cards: boolean): string => /* glsl */ `
   ${
     cards
       ? `bool heart = vMapUv.x > 0.97 && vMapUv.y > 0.97;
-  if ( vSeasonCard > vSeasonC.x || ( heart && vSeasonC.x < 0.62 ) ) discard;`
+  if ( vSeasonCard >= vSeasonC.x || ( heart && vSeasonC.x < 0.62 ) ) discard;`
       : ''
   }
   vec3 base = diffuseColor.rgb * mix( vec3( 1.0 ), vSeasonShade, vSeasonLeafy );
