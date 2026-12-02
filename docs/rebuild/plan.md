@@ -435,6 +435,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 
 | Task | State |
 |---|---|
+| The other buildings closer to Battle Realms, with more of Synty's own pieces (Erik: "not just the roof... walls and stairs and tools and parts") | Running in five cloud sessions on the private repo, by [building-style.md](building-style.md): village and mines; iron and crafts; military; food, water and trade; temple, tea and learning |
 | Easy and Hard opponents, the last part of waves 3 to 5 (Erik: "Start now") | Running: takes replay 109. Until merged they play as Normal (Easy waits until minute 30) |
 
 Not started:

@@ -29,8 +29,12 @@ export const ROOF_TINTS = {
 export type RoofColour = keyof typeof ROOF_TINTS;
 const ROOF_COLOUR: RoofColour = 'blue';
 
-/** The preview and the dev scene can try the others: `?roof=green`. */
-function chosen(): readonly [number, number, number] | undefined {
+/** The colour of a roof that names one, else the castle's and headquarters'.
+ * The preview and the dev scene can try others on those: `?roof=green`. */
+function chosen(
+  named?: RoofColour,
+): readonly [number, number, number] | undefined {
+  if (named) return ROOF_TINTS[named];
   const asked =
     typeof location === 'undefined'
       ? null
@@ -88,6 +92,9 @@ export interface TileGable {
    * end left open runs into another roof.
    */
   ends?: readonly [boolean, boolean];
+  /** The tiles' colour; the castle's and headquarters' when left out. Which
+   * kind of building wears which is in docs/rebuild/building-style.md. */
+  colour?: RoofColour;
 }
 
 /** Rotate a point about y, then move it to `at`. */
@@ -116,7 +123,7 @@ export function tileGable(spec: TileGable): Part[] {
   const skirt = over / SKIRT_RUN;
   const x0 = -spec.length / 2;
   const parts: Part[] = [];
-  const tint = chosen();
+  const tint = chosen(spec.colour);
   const add = (
     name: string,
     x: number,
