@@ -435,7 +435,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 
 | Task | State |
 |---|---|
-| The other buildings closer to Battle Realms, with more of Synty's own pieces (Erik: "not just the roof... walls and stairs and tools and parts") | Not started: to run in five cloud sessions on the private repo, by [building-style.md](building-style.md) and the [briefs](briefs/README.md) |
+| The other buildings closer to Battle Realms, with more of Synty's own pieces (Erik: "not just the roof... walls and stairs and tools and parts") | Requested 2026-12-02: five cloud sessions on the private repo, by [building-style.md](building-style.md) and the [briefs](briefs/README.md) |
 | Easy and Hard opponents, the last part of waves 3 to 5 (Erik: "Start now") | Running: takes replay 109. Until merged they play as Normal (Easy waits until minute 30) |
 
 Not started:
