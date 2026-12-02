@@ -393,13 +393,21 @@ export function groundMaterial(
               + max(worn * 1.05, laid) * 0.8 + trodden * 0.12
               + shore * 1.4;
             float cover = uSnow * 1.45 - 0.68;
-            float lying = smoothstep(thaw - 0.1, thaw + 0.1, cover);
-            float wet = max(
-              smoothstep(thaw - 0.4, thaw - 0.04, cover),
-              smoothstep(0.6, 0.95, uSnow) * (1.0 - shore * 0.4)
-            ) * (1.0 - lying);
             vec3 c = diffuseColor.rgb;
             float lum = dot(c, vec3(0.3, 0.59, 0.11));
+            // A wide, broken edge rather than a line: the snow thins out over
+            // a band, holding on in the ground's dark hollows (the joints of
+            // the paving, the furrows) and in specks after it has gone from
+            // the tops.
+            float edge = cover - thaw
+              + near.g * 0.3
+              + clamp(0.16 - lum, -0.12, 0.12) * 1.2;
+            float lying = smoothstep(-0.3, 0.12, edge);
+            lying *= lying;
+            float wet = max(
+              smoothstep(-0.55, -0.05, edge),
+              smoothstep(0.6, 0.95, uSnow) * (1.0 - shore * 0.4)
+            ) * (1.0 - lying);
             vec3 damp = mix(vec3(lum) * vec3(0.8, 0.92, 1.1) * 1.6, vec3(0.38, 0.44, 0.52), 0.6);
             diffuseColor.rgb = mix(c, damp, wet * 0.75);
             // White, softly uneven: bluer in the hollows of the drifts.
