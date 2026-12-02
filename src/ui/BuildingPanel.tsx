@@ -23,6 +23,7 @@ import {
   auraBonus,
   auraReach,
   ceremonyLine,
+  forgeView,
   hasCycle,
   inputLines,
   garrisonBonus,
@@ -34,6 +35,7 @@ import {
   stillNeeded,
   upgradeOffers,
   workerLine,
+  type ForgeView,
   type InputLine,
   type UpgradeOffer,
 } from './buildingView';
@@ -66,7 +68,8 @@ import {isVassal, otherOwnerWords} from './vassalView';
 import {WorkAreaSection} from './WorkAreaSection';
 
 function Bar(props: {
-  label: string;
+  /** Left out, the bar is all there is: no label, no figure. */
+  label?: string;
   value: number;
   about: string;
 }): JSX.Element {
@@ -80,14 +83,16 @@ function Bar(props: {
     return fell;
   });
   return (
-    <div class="bar-row">
-      <Info tabindex={-1} tip={props.about}>
-        {props.label}
-      </Info>
+    <div class="bar-row" classList={{bare: !props.label}}>
+      <Show when={props.label}>
+        <Info tabindex={-1} tip={props.about}>
+          {props.label}
+        </Info>
+      </Show>
       <div
         class="bar"
         role="progressbar"
-        aria-label={props.label}
+        aria-label={props.label || props.about}
         aria-valuenow={percent()}
       >
         <div
@@ -95,7 +100,9 @@ function Bar(props: {
           style={{width: `${percent()}%`}}
         />
       </div>
-      <span class="bar-value">{percent()}%</span>
+      <Show when={props.label}>
+        <span class="bar-value">{percent()}%</span>
+      </Show>
     </div>
   );
 }
@@ -144,6 +151,27 @@ function Pile(props: {title: string; amounts: GoodAmounts}): JSX.Element {
   );
 }
 
+/** What the smith has in hand or will start next, and how far it has
+ * come. The same two lines whatever he is doing, so nothing below moves as
+ * he starts and stops. */
+function Forge(props: {view: ForgeView}): JSX.Element {
+  return (
+    <section class="forge">
+      <h3>The smith</h3>
+      <div class="forge-head">
+        <Show when={props.view.good} fallback={<Glyph name="check" />}>
+          <GoodIcon good={props.view.good || 1} />
+        </Show>
+        {props.view.head}
+      </div>
+      <Bar
+        value={props.view.progress}
+        about="How far the smith has come with it."
+      />
+    </section>
+  );
+}
+
 /** What is left of a building that can be attacked. */
 function Health(props: {building: BuildingSnap}): JSX.Element {
   return (
@@ -175,6 +203,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
   const status = createMemo(() => statusLine(b()));
   const worker = createMemo(() => workerLine(b()));
   const inputs = createMemo(() => inputLines(b()));
+  const forge = createMemo(() => forgeView(b()));
   // What stands around it: looked at again every half second, as the
   // mirror it comes from announces nothing.
   const around = createMemo(() => {
@@ -274,6 +303,8 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             {isSite() && !b().paused ? 'Building site' : status().text}
           </Info>
         </Show>
+
+        <Show when={forge()}>{view => <Forge view={view()} />}</Show>
 
         <Show when={isSite()}>
           <section>
@@ -456,11 +487,13 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
 
         <Show when={hasCycle(b())}>
           <section>
-            <Bar
-              label="This cycle"
-              value={b().progress01}
-              about="How far the work in hand has come."
-            />
+            <Show when={!forge()}>
+              <Bar
+                label="This cycle"
+                value={b().progress01}
+                about="How far the work in hand has come."
+              />
+            </Show>
             <Bar
               label="Last 5 minutes"
               value={b().productivity01}

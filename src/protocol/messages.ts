@@ -1,3 +1,9 @@
+/**
+ * What crosses between the main thread and whichever worker stands for the
+ * world: the sim worker (single player) or the net worker (multiplayer).
+ * Unit positions take the SharedArrayBuffer (sabLayout.ts); everything that
+ * changes slowly takes these messages. The server sends the same shapes.
+ */
 import type {Enum} from '../shared/enum.ts';
 import type {WorldConfig} from '../sim/create.ts';
 import type {DebugOverlay} from '../sim/debug/overlay.ts';
@@ -23,13 +29,8 @@ import type {
   UpgradeId,
 } from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
-/**
- * What crosses between the main thread and whichever worker stands for the
- * world: the sim worker (single player) or the net worker (multiplayer).
- * Unit positions take the SharedArrayBuffer (sabLayout.ts); everything that
- * changes slowly takes these messages. The server sends the same shapes.
- */
 import type {BuyView} from '../sim/systems/market.ts';
+import type {ForgePlan} from '../sim/systems/smithing.ts';
 import type {Weather} from '../sim/systems/weather.ts';
 import type {PlayerCommand} from '../sim/tick.ts';
 import type {MapDelta} from '../sim/world.ts';
@@ -92,6 +93,9 @@ export interface BuildingSnap {
   recipe: number;
   /** The production cycle in hand, 0..1; 0 when none is running. */
   progress01: number;
+  /** A smithy's good in hand, or the one it would start next
+   * (sim/systems/smithing.ts). Neutral for other buildings. */
+  forge: ForgePlan;
   /** Share of the last five minutes spent working, 0..1. */
   productivity01: number;
   /** Why it is or is not working: the idle icon. */

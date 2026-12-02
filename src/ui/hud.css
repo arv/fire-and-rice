@@ -348,6 +348,14 @@
   color: inherit;
 }
 
+/* The good the smith has in hand or next, by its icon. */
+.hud .forge .forge-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 4px;
+}
+
 .hud .worker {
   display: flex;
   flex-wrap: wrap;
@@ -419,6 +427,10 @@
 
   & + .bar-row {
     margin-top: 5px;
+  }
+
+  &.bare {
+    grid-template-columns: 1fr;
   }
 }
 

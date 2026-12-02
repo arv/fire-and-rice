@@ -138,3 +138,33 @@ export function nextToForge(world: World, smithy: Building): number {
   }
   return -1;
 }
+
+/** What a smithy is forging, or would start next: what its panel shows.
+ * Not world state: worked out when asked, by the rule it forges by. */
+export interface ForgePlan {
+  /** The recipe, or -1 when it would rest. */
+  recipe: number;
+  /** Being forged now, rather than next. */
+  inHand: boolean;
+}
+
+/** The plan of a smithy that is not choosing (or of a rival's). */
+export function noForgePlan(): ForgePlan {
+  return {recipe: -1, inHand: false};
+}
+
+export function forgePlan(world: World, smithy: Building): ForgePlan {
+  if (
+    smithy.type !== BuildingTypeId.smithy ||
+    smithy.state !== State.built ||
+    smithy.dead ||
+    smithy.paused
+  ) {
+    return noForgePlan();
+  }
+  const inHand = smithy.progress > 0;
+  return {
+    recipe: inHand ? smithy.recipe : nextToForge(world, smithy),
+    inHand,
+  };
+}

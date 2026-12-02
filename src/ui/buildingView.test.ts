@@ -11,6 +11,7 @@ import * as U from '../sim/ids/upgradeIdEnum.ts';
 import {
   auraBonus,
   auraReach,
+  forgeView,
   inputLines,
   paddyReach,
   produces,
@@ -154,5 +155,63 @@ describe('building panel lines', () => {
       warriorPolicy: 0,
     });
     expect(paddy.map(o => o.lock)).toEqual(['Needs a fort', 'Needs a fort']);
+  });
+});
+
+describe("the smith's line", () => {
+  // Shovel and matchlock, as the smithy's recipes number them.
+  const SHOVEL = 1;
+  const MATCHLOCK = 8;
+  const smithy = (patch: Partial<BuildingSnap> = {}): BuildingSnap =>
+    make(B.smithy, patch);
+
+  it('is for smithies only', () => {
+    expect(forgeView(make(B.charcoalKiln))).toBeNull();
+    expect(forgeView(smithy({state: BuildingState.site}))).toBeNull();
+  });
+
+  it('names the good in hand and how far along it is', () => {
+    const forge = {recipe: SHOVEL, inHand: true};
+    expect(forgeView(smithy({progress01: 0.45, forge}))).toEqual({
+      good: Good.shovel,
+      head: 'Forging: shovel',
+      progress: 0.45,
+    });
+  });
+
+  it('names the next good, leaving what it waits for to the inputs', () => {
+    const view = forgeView(
+      smithy({
+        status: Status.noInput,
+        missing: Good.pigIron,
+        forge: {recipe: SHOVEL, inHand: false},
+      }),
+    );
+    expect(view).toEqual({
+      good: Good.shovel,
+      head: 'Next: shovel',
+      progress: 0,
+    });
+  });
+
+  it('rests when everything is kept, and says when paused', () => {
+    expect(forgeView(smithy())).toEqual({
+      good: 0,
+      head: 'Resting',
+      progress: 0,
+    });
+    expect(forgeView(smithy({paused: true}))!.head).toBe('Paused');
+  });
+
+  it('shows the inputs of the good it has chosen, not the last one made', () => {
+    const lines = inputLines(
+      smithy({recipe: SHOVEL, forge: {recipe: MATCHLOCK, inHand: false}}),
+    );
+    expect(lines.find(l => l.good === Good.pigIron)?.need).toBe(2);
+  });
+
+  it('does not call a smith walking to his next good resting', () => {
+    const next = {recipe: SHOVEL, inHand: false};
+    expect(statusLine(smithy({forge: next})).text).toBe('Working');
   });
 });

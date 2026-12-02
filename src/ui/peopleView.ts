@@ -125,14 +125,3 @@ export function movedUp(
   }
   return out;
 }
-
-/** What the smithy is doing, in its own section of the panel. */
-export function forgeLine(b: BuildingSnap): string | null {
-  if (b.type !== BuildingTypeId.smithy || b.paused) return null;
-  if (b.progress01 > 0) {
-    const out = buildingDef(b.type).recipes[b.recipe]?.outputs ?? {};
-    const [made] = goodEntries(out);
-    return made ? `Forging: ${goodDef(made[0]).name.toLowerCase()}` : null;
-  }
-  return null;
-}

@@ -17,6 +17,7 @@ import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {UnitTypeId} from '../sim/ids/types';
+import {forgeView} from './buildingView';
 import {TIER_NAMES} from './buildLock';
 import {Goods} from './Cost';
 import type {HudHooks} from './hooks';
@@ -24,7 +25,6 @@ import {GoodIcon, Glyph} from './icons';
 import './people.css';
 import {
   atSamuraiCap,
-  forgeLine,
   isRecruiting,
   movedUp,
   queued,
@@ -266,11 +266,12 @@ function Smithy(props: Props): JSX.Element {
       kind: CommandKind.setSmithyPriorities,
       targets: next,
     });
-  const doing = createMemo(() => forgeLine(props.building));
+  // The line the smith is on, as the panel's own section names it.
+  const forge = createMemo(() => forgeView(props.building));
+  const now = (): number | undefined => forge()?.good || undefined;
   return (
     <section>
       <h3>All smithies keep in store</h3>
-      <Show when={doing()}>{text => <div class="note">{text()}</div>}</Show>
       {/* By position: a line keeps its buttons, and their focus, as its
           numbers change. */}
       <ol class="targets">
@@ -283,7 +284,7 @@ function Smithy(props: Props): JSX.Element {
             };
             const name = (): string => goodDef(t().good).name;
             return (
-              <li classList={{off: t().keep === 0}}>
+              <li classList={{off: t().keep === 0, now: now() === t().good}}>
                 <TipButton
                   class="step"
                   aria-label={`${name()}: forge sooner`}
@@ -299,7 +300,11 @@ function Smithy(props: Props): JSX.Element {
                   tip={{
                     title: name(),
                     text: 'Smithies work down this list until you have as many of each as it says.',
-                    note: later() ? `From ${later()}` : null,
+                    note: later()
+                      ? `From ${later()}`
+                      : now() === t().good
+                        ? forge()?.head
+                        : null,
                   }}
                 >
                   <GoodIcon good={t().good} />

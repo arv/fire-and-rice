@@ -66,10 +66,11 @@ const STATUS_WORDS: Readonly<Record<BuildingStatus, string>> = {
   [Status.paused]: 'Paused',
 };
 
-/** The recipe in hand, or the one it would start with. */
+/** The recipe in hand, or the one it would start with: for a smithy, the
+ * one it has chosen. */
 function recipeOf(b: BuildingSnap): RecipeDef | undefined {
   const {recipes} = buildingDef(b.type);
-  return recipes[b.recipe] ?? recipes[0];
+  return recipes[b.forge.recipe] ?? recipes[b.recipe] ?? recipes[0];
 }
 
 /** Where the general words would mislead. */
@@ -108,7 +109,8 @@ export function statusLine(b: BuildingSnap): StatusLine {
     b.type === BuildingTypeId.smithy &&
     b.state === BuildingState.built &&
     status === Status.ok &&
-    b.progress01 === 0;
+    b.progress01 === 0 &&
+    b.forge.recipe < 0;
   return {
     text: resting
       ? 'Nothing to forge'
@@ -120,6 +122,36 @@ export function statusLine(b: BuildingSnap): StatusLine {
         : status === Status.paused
           ? 'idle'
           : 'warn',
+  };
+}
+
+export interface ForgeView {
+  /** The good in hand or next, for its icon, or 0. */
+  good: Good | 0;
+  /** "Forging: shovel", "Next: shovel" or "Resting". */
+  head: string;
+  /** How far the good in hand has come, 0..1; 0 when none is. */
+  progress: number;
+}
+
+/**
+ * What a smithy of one's own is forging or will forge next; null for any
+ * other building. What it waits for is the inputs' to show.
+ */
+export function forgeView(b: BuildingSnap): ForgeView | null {
+  if (b.type !== BuildingTypeId.smithy || b.state !== BuildingState.built) {
+    return null;
+  }
+  if (b.paused) return {good: 0, head: 'Paused', progress: 0};
+  const made = goodEntries(
+    buildingDef(b.type).recipes[b.forge.recipe]?.outputs ?? {},
+  )[0]?.[0];
+  if (made === undefined) return {good: 0, head: 'Resting', progress: 0};
+  const name = goodDef(made).name.toLowerCase();
+  return {
+    good: made,
+    head: b.forge.inHand ? `Forging: ${name}` : `Next: ${name}`,
+    progress: b.forge.inHand ? b.progress01 : 0,
   };
 }
 
