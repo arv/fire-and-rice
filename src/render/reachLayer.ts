@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import type {MapView} from '../sim/map.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
 import {REACH, REACH_HELPED} from './palette.ts';
+import {LOOK_CLOCK} from './selectionLook.ts';
 import type {ReachArea} from './viewApi.ts';
 
 /** How far above the ground the paint lies: enough not to fight with it. */
@@ -24,9 +25,11 @@ void main() {
 }
 `;
 
-/** The distance to a rounded rectangle's edge, negative inside; an edge of
- * uLine tiles, never thinner than two pixels, a glow inward from it and a
- * wash over the rest. A dark rim outside keeps it clear on pale ground. */
+/** The distance to a rounded rectangle's edge, negative inside, drawn in the
+ * selection rings' language (selectionLook.ts): a band of light with a solid
+ * core and soft shoulders, a halo outside it, a pool of light within, all of
+ * it swelling in and out on the shared beat, and a slow brightness that
+ * travels round the band. The band is never thinner than two pixels. */
 const FRAGMENT = /* glsl */ `
 uniform vec2 uMiddle;
 uniform vec2 uHalf;
@@ -34,42 +37,71 @@ uniform float uCorner;
 uniform float uLine;
 uniform float uWash;
 uniform float uGlow;
+uniform float uHalo;
+uniform float uSwell;
+uniform float uPulse;
+uniform float uSpin;
+uniform float uTravel;
 uniform vec3 uColour;
 varying vec2 vAt;
 void main() {
   vec2 q = abs(vAt - uMiddle) - uHalf + uCorner;
   float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uCorner;
+  d -= uSwell * uPulse;
   float px = max(fwidth(d), 1e-4);
-  float line = max(uLine, 2.0 * px);
+  float core = max(uLine, 2.0 * px) * 0.5;
+  float c = d + core + px;
+  float soft = max(0.05, 1.5 * px);
+  float s = max(0.0, abs(c) - core) / soft;
+  float band = exp(-s * s);
+  float h = c / 0.32;
+  float halo = uHalo * exp(-h * h);
   float inside = 1.0 - smoothstep(-px, 0.0, d);
-  float edge = inside * smoothstep(-line - px, -line, d);
-  float glow = inside * smoothstep(-uGlow, 0.0, d);
-  float rim = (1.0 - inside) * (1.0 - smoothstep(line * 0.6, line * 0.6 + px, d));
-  float fill = inside * (uWash + 0.2 * glow);
-  float alpha = max(max(edge * 0.95, fill), rim * 0.45);
+  float pool = inside * (uWash + 0.2 * smoothstep(-uGlow, 0.0, d));
+  float around = atan(vAt.y - uMiddle.y, vAt.x - uMiddle.x);
+  float travel = 1.0 - uTravel + uTravel * (0.5 + 0.5 * sin(around * 2.0 - uSpin));
+  float alpha = min(1.0, band * travel + halo + pool);
   if (alpha < 0.005) discard;
-  vec3 colour = mix(uColour, vec3(0.03, 0.06, 0.1), rim);
+  // A dark shoulder outside keeps it clear on pale ground.
+  vec3 colour = mix(uColour, vec3(0.03, 0.06, 0.1), 0.55 * smoothstep(0.0, 0.1, d));
   gl_FragColor = vec4(colour, alpha);
   #include <colorspace_fragment>
 }
 `;
 
-interface Style {
+export interface Style {
   colour: number;
   line: number;
   wash: number;
   glow: number;
+  /** Strength of the halo, a fraction of the band's. */
+  halo: number;
+  /** How far, in tiles, the band swells either side on the beat. */
+  swell: number;
+  /** How much of the band's strength the travelling brightness takes. */
+  travel: number;
 }
 
-const REACH_STYLE: Style = {colour: REACH, line: 0.12, wash: 0.07, glow: 0.9};
+const REACH_STYLE: Style = {
+  colour: REACH,
+  line: 0.1,
+  wash: 0.06,
+  glow: 0.9,
+  halo: 0.3,
+  swell: 0.05,
+  travel: 0.3,
+};
 const HELPED_STYLE: Style = {
   colour: REACH_HELPED,
-  line: 0.14,
-  wash: 0.3,
+  line: 0.12,
+  wash: 0.26,
   glow: 0.45,
+  halo: 0.3,
+  swell: 0.03,
+  travel: 0.25,
 };
 
-function patch(map: MapView, area: ReachArea, style: Style): THREE.Mesh {
+export function patch(map: MapView, area: ReachArea, style: Style): THREE.Mesh {
   // The ground's own corners and triangles, so that the two lie parallel,
   // with a tile to spare round the edge for the rim.
   const x0 = Math.max(0, Math.floor(area.x0) - 1);
@@ -111,6 +143,11 @@ function patch(map: MapView, area: ReachArea, style: Style): THREE.Mesh {
       uLine: {value: style.line},
       uWash: {value: style.wash},
       uGlow: {value: style.glow},
+      uHalo: {value: style.halo},
+      uSwell: {value: style.swell},
+      uTravel: {value: style.travel},
+      uPulse: LOOK_CLOCK.pulse,
+      uSpin: LOOK_CLOCK.spin,
       // A signal, not a thing in the scene: its colour is not graded.
       uColour: {value: new THREE.Color(style.colour)},
     },
