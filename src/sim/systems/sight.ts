@@ -7,6 +7,9 @@ import {buildingDef} from '../defs/buildings.ts';
  */
 import {unitDef} from '../defs/units.ts';
 import {
+  isTurned,
+  forEachSideTile,
+  angleOfFacing,
   doorTile,
   type Facing,
   footprintCentre,
@@ -15,7 +18,7 @@ import {
 } from '../footprint.ts';
 import type {BuildingTypeId, Owner} from '../ids/types.ts';
 import {buildingSight} from '../visibility.ts';
-import {isDead, type Building, type World} from '../world.ts';
+import {isDead, type World} from '../world.ts';
 
 /** Whether the tile holding (x, y) is in one of the seat's sights. */
 export function seesTile(
@@ -44,7 +47,11 @@ export function seesTile(
 }
 
 /** Whether any of a building's tiles is in sight. */
-export function seesBuilding(world: World, owner: Owner, b: Building): boolean {
+export function seesBuilding(
+  world: World,
+  owner: Owner,
+  b: {type: BuildingTypeId; x: number; y: number},
+): boolean {
   let seen = false;
   forEachFootprintTile(footprintOf(b), (x, y) => {
     seen ||= seesTile(world, owner, x, y);
@@ -67,12 +74,16 @@ export function seesSite(
   x: number,
   y: number,
   facing: Facing,
+  angle: number = angleOfFacing(facing),
 ): boolean {
   const f = {x, y, side: buildingDef(type).size};
   let seen = true;
-  forEachFootprintTile(f, (tx, ty) => {
+  const look = (tx: number, ty: number): void => {
     seen &&= seesTile(world, owner, tx, ty);
-  });
+  };
+  forEachFootprintTile(f, look);
+  // A turned one asks what stands along its sides too.
+  if (isTurned(angle)) forEachSideTile(f, look);
   const door = doorTile(f, facing);
   return seen && seesTile(world, owner, door.x, door.y);
 }

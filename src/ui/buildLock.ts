@@ -135,4 +135,6 @@ export const PLACEMENT_WORDS: Readonly<Record<PlacementProblem, string>> = {
   needsRock: 'Needs rock or sulfur nearby',
   needsIronSand: 'Needs iron sand',
   needsCastle: 'Needs a castle beside it',
+  noRoomToTurn: 'Turned, it needs open ground along its sides',
+  besideTurned: 'A turned building needs that room',
 };

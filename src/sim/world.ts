@@ -21,10 +21,12 @@ import {UNIT_TYPE_IDS, unitDef} from './defs/units.ts';
 import {UPGRADE_IDS} from './defs/upgrades.ts';
 import type {GameEvent} from './events.ts';
 import {
+  ANGLE_STEPS,
   doorTile,
   footprintCentre,
   footprintOf,
   forEachFootprintTile,
+  resolveAngle,
   type Facing,
 } from './footprint.ts';
 import * as State from './ids/buildingStateEnum.ts';
@@ -54,6 +56,7 @@ import {
   type MirroredGrid,
 } from './map.ts';
 import {
+  added,
   bool,
   counts,
   dict,
@@ -62,6 +65,7 @@ import {
   num,
   oneOf,
   record,
+  SchemaError,
   type Infer,
 } from './schema.ts';
 
@@ -123,7 +127,7 @@ export const UNIT = record({
 });
 export type Unit = Infer<typeof UNIT>;
 
-export const BUILDING = record({
+const BUILDING_FIELDS = record({
   id: int(),
   type: oneOf(BUILDING_TYPE_IDS),
   owner: int(),
@@ -131,6 +135,9 @@ export const BUILDING = record({
   x: int(),
   y: int(),
   facing: oneOf<Facing>([0, 1, 2, 3]),
+  /** The way its door looks, in 256 steps to a turn; `facing` is the side
+   * nearest it (footprint.ts). */
+  angle: added(int(-1, ANGLE_STEPS - 1), -1),
   state: oneOf([State.site, State.built]),
   hp: num(),
   maxHp: num(),
@@ -203,6 +210,20 @@ export const BUILDING = record({
   /** Destroyed this tick; removed at its end. */
   dead: bool(),
 });
+/** A building as saved. One saved without an angle stands at its facing's
+ * quarter turn, and the two must agree. */
+export const BUILDING: typeof BUILDING_FIELDS = {
+  ...BUILDING_FIELDS,
+  decode(raw) {
+    const b = BUILDING_FIELDS.decode(raw);
+    const angle = resolveAngle(b.type, b.facing, b.angle);
+    if (angle === null) {
+      throw new SchemaError(`angle ${b.angle} is not facing ${b.facing}`);
+    }
+    b.angle = angle;
+    return b;
+  },
+};
 export type Building = Infer<typeof BUILDING>;
 
 export const PLAYER = record({
@@ -392,10 +413,14 @@ export function placeBuilding(
   owner: Owner,
   x: number,
   y: number,
-  options: {built?: boolean; facing?: Facing} = {},
+  options: {built?: boolean; facing?: Facing; angle?: number} = {},
 ): Building {
   const def = buildingDef(type);
   const {built = false, facing = 0} = options;
+  const angle = resolveAngle(type, facing, options.angle);
+  if (angle === null) {
+    throw new Error(`angle ${options.angle} is not facing ${facing}`);
+  }
   const building: Building = {
     id: world.nextId++,
     type,
@@ -403,6 +428,7 @@ export function placeBuilding(
     x,
     y,
     facing,
+    angle,
     state: built ? State.built : State.site,
     hp: def.hp,
     maxHp: def.hp,

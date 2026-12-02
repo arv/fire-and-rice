@@ -13,12 +13,16 @@
  *   The minimap takes the same orders.
  * - A tap selects; with people selected, a tap on the ground is a half
  *   attack-move, and a second one there a full one (orders.ts). The camera
- *   has no touch gestures yet, and a dragging finger is left to it.
+ *   has no touch gestures yet, and a dragging finger is left to it, but for
+ *   one dragging a building to turn it; a second finger calls that off.
  * - Ctrl+1…0 makes a control group, Shift+1…0 adds to one, 1…0 selects it,
  *   and the same number again goes there.
  * - B, a category's letter, then a building's picks it up to be placed
  *   (buildKeys.ts). The chord takes every letter until it ends; a locked
- *   building says what it needs instead. R turns the one in hand.
+ *   building says what it needs instead. R turns the one in hand a quarter.
+ *   A click puts it down; a press and a drag holds it on the spot and turns
+ *   its door after the pointer, to go down at that angle when let go. Escape
+ *   or the right button calls the drag off.
  * - Space pauses; Escape backs out, and with nothing left to back out of
  *   leaves full screen (ui/fullscreen.ts).
  */
@@ -35,10 +39,14 @@ import type {SimCommand} from '../sim/commands';
 import {buildingDef} from '../sim/defs/buildings';
 import {unitDef} from '../sim/defs/units';
 import {
+  ANGLE_STEPS,
+  facingOfAngle,
   footprintCentre,
   footprintOf,
   forEachFootprintTile,
   placementProblem,
+  QUARTER_STEPS,
+  turnsFreely,
 } from '../sim/footprint';
 import * as Ability from '../sim/ids/abilityIdEnum.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
@@ -60,7 +68,7 @@ import {
   myPlayerId,
   orderMode,
   placing,
-  placingFacing,
+  placingAngle,
   rotatePlacing,
   players,
   selectedBuilding,
@@ -71,6 +79,7 @@ import {
   setNotice,
   setOrderMode,
   setPlacing,
+  setPlacingAngle,
   setPlacingProblem,
   setSelectedBuilding,
   setSelectedUnits,
@@ -116,12 +125,21 @@ import {typingInto} from './typing';
 const CLICK_SLOP = 5;
 /** The same for a finger, which wavers more. */
 const TOUCH_SLOP = 12;
+/** A drag this near a quarter turn goes to it, in the angle's 256 steps:
+ * rows of buildings stay easy to lay, and only a turn that is meant claims
+ * the room round it. */
+const QUARTER_SNAP = 5;
+/** A pointer this near the middle of the building being turned, in tiles,
+ * says nothing about which way: the angle stays. */
+const TURN_DEAD = 0.2;
 /** A second click, or a second press of a group's number, within this. */
 const REPEAT_MS = 400;
 /** How near the first click the second must land, with a mouse and with a
  * finger. */
 const DOUBLE_CLICK_PX = 8;
 const DOUBLE_TAP_PX = 24;
+/** The right button's bit in `PointerEvent.buttons`. */
+const RIGHT_HELD = 2;
 /** How near the pointer an enemy must be drawn to be the one clicked. */
 const ENEMY_REACH_PX = 16;
 /** How often the unit card, the group bar and the army are brought up to
@@ -144,6 +162,20 @@ export interface ControlsInit {
   canOrder: boolean;
 }
 
+/** A building held on its spot by a press. */
+interface Turning {
+  type: BuildingTypeId;
+  /** Its footprint's corner. */
+  x: number;
+  y: number;
+  /** The press, in pixels. */
+  px: number;
+  py: number;
+  /** The angle in hand before it. */
+  was: number;
+  dragged: boolean;
+}
+
 export class Controls {
   #init: ControlsInit;
   #off = new AbortController();
@@ -155,9 +187,13 @@ export class Controls {
   /** The ground a tap last sent people to: a second tap there changes the
    * order. */
   #lastTap: MoveTap | null = null;
-  /** A finger down while an order or a building waits for it: it takes the
-   * spot only if it lifts without having travelled. */
+  /** A finger down while an order waits for it: it takes the spot only if it
+   * lifts without having travelled. */
   #aimingTouch: {x: number; y: number} | null = null;
+  /** The button or a finger down with a building in hand: where it will go,
+   * and how it stood before. It turns once the pointer has travelled, and is
+   * put down on release. */
+  #turning: Turning | null = null;
   #lastRecall: {digit: number; at: number} | null = null;
   /** The building the ghost shows. */
   #ghostAt: ReachSubject | undefined;
@@ -724,23 +760,30 @@ export class Controls {
     const {view, mirror} = this.#init;
     const type = placing();
     this.#ghostAt = undefined;
-    const at =
-      type !== null && this.#pointer
-        ? view.pick(this.#pointer.x, this.#pointer.y)
-        : null;
-    if (type === null || !at) {
+    // Picked up another, or put down, in the middle of a drag.
+    if (this.#turning && this.#turning.type !== type) this.#turning = null;
+    // One being turned stays where it was pressed.
+    let site: {x: number; y: number} | null = this.#turning;
+    if (!site && type !== null && this.#pointer) {
+      const at = view.pick(this.#pointer.x, this.#pointer.y);
+      if (at) site = this.#siteAt(type, at);
+    }
+    if (type === null || !site) {
       view.setGhost(null);
       setPlacingProblem(null);
       return;
     }
-    const {x, y} = this.#siteAt(type, at);
+    const {x, y} = site;
+    const angle = placingAngle();
+    const facing = facingOfAngle(angle);
     const problem = placementProblem(
       {map: mirror.map, buildings: mirror.buildings.values()},
       myPlayerId(),
       type,
       x,
       y,
-      placingFacing(),
+      facing,
+      angle,
     );
     setPlacingProblem(problem);
     this.#ghostAt = {id: -1, type, owner: myPlayerId(), x, y};
@@ -748,7 +791,8 @@ export class Controls {
       building: type,
       x,
       y,
-      facing: placingFacing(),
+      facing,
+      angle,
       ok: problem === null,
     });
   }
@@ -774,20 +818,63 @@ export class Controls {
     this.#publish();
   }
 
-  /** Put the armed building down at this point. */
-  #place(px: number, py: number, keepArmed: boolean): void {
+  /** The button or a finger came down with a building in hand. */
+  #startTurning(e: PointerEvent): void {
     const type = placing();
     if (type === null) return;
-    const at = this.#init.view.pick(px, py);
+    const at = this.#init.view.pick(e.clientX, e.clientY);
     if (!at) return;
-    const {x, y} = this.#siteAt(type, at);
+    this.#init.canvas.setPointerCapture(e.pointerId);
+    this.#turning = {
+      type,
+      ...this.#siteAt(type, at),
+      px: e.clientX,
+      py: e.clientY,
+      was: placingAngle(),
+      dragged: false,
+    };
+  }
+
+  /** Once it has travelled, turn the door after the pointer. */
+  #turn(e: PointerEvent): void {
+    const turning = this.#turning!;
+    // The right button, pressed while the left is held, comes as a move.
+    if (e.buttons & RIGHT_HELD) {
+      this.#abort();
+      return;
+    }
+    if (!turning.dragged) {
+      const slop = e.pointerType === 'touch' ? TOUCH_SLOP : CLICK_SLOP;
+      const travelled = Math.hypot(
+        e.clientX - turning.px,
+        e.clientY - turning.py,
+      );
+      if (travelled <= slop) return;
+      turning.dragged = true;
+    }
+    const at = this.#init.view.pick(e.clientX, e.clientY);
+    if (!at) return;
+    const half = buildingDef(turning.type).size / 2;
+    const dx = at.x - turning.x - half;
+    const dy = at.y - turning.y - half;
+    if (Math.hypot(dx, dy) < TURN_DEAD) return;
+    setPlacingAngle(dragAngle(turning.type, dx, dy));
+  }
+
+  /** Put the building down where it was pressed, as it stands now. */
+  #putDown(keepArmed: boolean): void {
+    const turning = this.#turning;
+    this.#turning = null;
+    if (!turning || placing() !== turning.type) return;
+    const angle = placingAngle();
     this.#init.send([
       {
         kind: CommandKind.build,
-        building: type,
-        x,
-        y,
-        facing: placingFacing(),
+        building: turning.type,
+        x: turning.x,
+        y: turning.y,
+        facing: facingOfAngle(angle),
+        angle,
       },
     ]);
     if (!keepArmed) setPlacing(null);
@@ -814,6 +901,11 @@ export class Controls {
     if (e.button === 0 || e.button === 2) setBuildChord(null);
     const mode = orderMode();
     if (e.button === 2) {
+      // A building being turned is let go of, and stays in hand.
+      if (this.#turning) {
+        this.#abort();
+        return;
+      }
       if (mode !== null) this.arm(null);
       else if (placing() !== null) setPlacing(null);
       else {
@@ -828,13 +920,15 @@ export class Controls {
       return;
     }
     if (e.button !== 0) return;
-    if (mode !== null || placing() !== null) {
+    if (mode !== null) {
       // A finger may be starting a drag, so it takes the spot on release.
       if (e.pointerType === 'touch') {
         this.#aimingTouch = {x: e.clientX, y: e.clientY};
-      } else if (mode !== null) {
-        this.#spend(mode, e.clientX, e.clientY, e.shiftKey);
-      } else this.#place(e.clientX, e.clientY, e.shiftKey);
+      } else this.#spend(mode, e.clientX, e.clientY, e.shiftKey);
+      return;
+    }
+    if (placing() !== null) {
+      this.#startTurning(e);
       return;
     }
     this.#init.canvas.setPointerCapture(e.pointerId);
@@ -844,6 +938,10 @@ export class Controls {
   #move(e: PointerEvent): void {
     this.#pointer = {x: e.clientX, y: e.clientY};
     this.#hovering = e.pointerType !== 'touch';
+    if (this.#turning) {
+      this.#turn(e);
+      return;
+    }
     // A dragging finger draws no band: it is the camera's.
     if (!this.#press || e.pointerType === 'touch') return;
     const {x, y} = this.#press;
@@ -863,12 +961,20 @@ export class Controls {
 
   /** The gesture was taken away: nothing it was building up happens. */
   #abort(): void {
+    if (this.#turning) {
+      setPlacingAngle(this.#turning.was);
+      this.#turning = null;
+    }
     this.#aimingTouch = null;
     this.#endBand();
   }
 
   #up(e: PointerEvent): void {
     if (e.button !== 0) return;
+    if (this.#turning) {
+      this.#putDown(e.shiftKey);
+      return;
+    }
     const aiming = this.#aimingTouch;
     if (aiming) {
       this.#aimingTouch = null;
@@ -876,7 +982,6 @@ export class Controls {
       if (travelled > TOUCH_SLOP) return;
       const mode = orderMode();
       if (mode !== null) this.#spend(mode, e.clientX, e.clientY, false);
-      else this.#place(e.clientX, e.clientY, false);
       return;
     }
     const press = this.#press;
@@ -1005,7 +1110,7 @@ export class Controls {
       // An open window takes it: the browser closes the window.
       if (windowIsOpen()) return;
       // A band half drawn is the first thing it calls off.
-      if (this.#press || this.#aimingTouch) {
+      if (this.#press || this.#aimingTouch || this.#turning) {
         this.#abort();
         return;
       }
@@ -1091,6 +1196,17 @@ export class Controls {
     this.#lastTap = null;
     setPlacing(type);
   }
+}
+
+/** The angle that turns a building's door toward a pointer this far from its
+ * middle, in tiles: near a quarter turn, that quarter, and always a quarter
+ * for one the ground holds square. */
+function dragAngle(type: BuildingTypeId, dx: number, dy: number): number {
+  const steps = (Math.atan2(dx, dy) / (2 * Math.PI)) * ANGLE_STEPS;
+  const angle = (Math.round(steps) + ANGLE_STEPS) % ANGLE_STEPS;
+  const quarter = Math.round(angle / QUARTER_STEPS) * QUARTER_STEPS;
+  const near = !turnsFreely(type) || Math.abs(angle - quarter) <= QUARTER_SNAP;
+  return near ? quarter % ANGLE_STEPS : angle;
 }
 
 function same(a: unknown, b: unknown): boolean {

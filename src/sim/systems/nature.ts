@@ -16,7 +16,7 @@ import {
   nodeDef,
   nodeFits,
 } from '../defs/terrain.ts';
-import {doorTile, footprintOf} from '../footprint.ts';
+import {forEachKeptTile} from '../footprint.ts';
 import * as Node from '../ids/nodeIdEnum.ts';
 import * as PathLevel from '../ids/pathLevelEnum.ts';
 import {inPlayArea} from '../map.ts';
@@ -41,20 +41,21 @@ export function takeLoad(world: World, idx: number): boolean {
   return true;
 }
 
-/** The tiles in front of buildings' doors, which nothing may grow over. */
-function doorTiles(world: World): Set<number> {
+/** The tiles nothing may grow over: in front of buildings' doors, and along
+ * the sides of the turned ones, whose corners reach there. */
+function keptClear(world: World): Set<number> {
   const out = new Set<number>();
+  const {size} = world.map;
   for (const b of world.buildings.values()) {
-    const door = doorTile(footprintOf(b), b.facing);
-    if (inBounds(door.x, door.y, world.map.size)) {
-      out.add(tileIdx(door.x, door.y, world.map.size));
-    }
+    forEachKeptTile(b, (x, y) => {
+      if (inBounds(x, y, size)) out.add(tileIdx(x, y, size));
+    });
   }
   return out;
 }
 
 /** Whether a tree could be planted on this tile: open, unpaved ground trees
- * grow on, and nobody's doorstep. */
+ * grow on, and nobody's doorstep or beside a turned wall. */
 export function canPlantTree(world: World, idx: number): boolean {
   const {map} = world;
   return (
@@ -63,7 +64,7 @@ export function canPlantTree(world: World, idx: number): boolean {
     map.node[idx] === Node.none &&
     map.pathLevel[idx] === PathLevel.none &&
     nodeFits(Node.sapling, map.terrain[idx]!) &&
-    !doorTiles(world).has(idx)
+    !keptClear(world).has(idx)
   );
 }
 
@@ -89,7 +90,7 @@ function growSaplings(world: World): void {
     if (map.nodeAmt[i]! < GROWTH_STEPS) map.nodeAmt[i]!++;
     if (map.nodeAmt[i]! < GROWTH_STEPS) continue;
     if (!inTheWay) {
-      inTheWay = doorTiles(world);
+      inTheWay = keptClear(world);
       for (const u of world.units.values()) {
         if (isDead(u) || u.inside) continue;
         inTheWay.add(tileIdx(Math.floor(u.x), Math.floor(u.y), map.size));

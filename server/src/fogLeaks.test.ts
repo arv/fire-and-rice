@@ -400,6 +400,7 @@ describe("a rival's building, as the seat is sent it", () => {
     'x',
     'y',
     'facing',
+    'angle',
     'state',
     'hp',
     'maxHp',

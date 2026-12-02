@@ -38,6 +38,15 @@ const HOVERED: Style = {
   strength: 0.5,
 };
 
+/** A footprint to pick out: a tile corner, a side, and the turn of a
+ * building that stands off the quarters. */
+export interface Mark {
+  x: number;
+  y: number;
+  side: number;
+  turn?: number;
+}
+
 export class SelectionLayer {
   readonly group = new THREE.Group();
   #map: MapView;
@@ -48,12 +57,12 @@ export class SelectionLayer {
     this.#map = map;
   }
 
-  /** Pick out a footprint (a tile corner and a side); null clears. */
-  selected(f: {x: number; y: number; side: number} | null): void {
+  /** Pick out a footprint; null clears. */
+  selected(f: Mark | null): void {
     this.#set(0, f, SELECTED);
   }
 
-  hovered(f: {x: number; y: number; side: number} | null): void {
+  hovered(f: Mark | null): void {
     this.#set(1, f, HOVERED);
   }
 
@@ -67,12 +76,8 @@ export class SelectionLayer {
     this.#set(1, null, HOVERED);
   }
 
-  #set(
-    slot: 0 | 1,
-    f: {x: number; y: number; side: number} | null,
-    style: Style,
-  ): void {
-    const key = f ? `${f.x},${f.y},${f.side}` : '';
+  #set(slot: 0 | 1, f: Mark | null, style: Style): void {
+    const key = f ? `${f.x},${f.y},${f.side},${f.turn ?? 0}` : '';
     if (key === this.#keys[slot]) return;
     this.#keys[slot] = key;
     const old = this.#meshes[slot];
@@ -89,6 +94,7 @@ export class SelectionLayer {
       x1: f.x + f.side + PAD,
       y1: f.y + f.side + PAD,
       corner: CORNER,
+      turn: f.turn ?? 0,
     };
     const mesh = patch(this.#map, area, style);
     mesh.renderOrder = 3 - slot;

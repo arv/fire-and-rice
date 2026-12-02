@@ -802,6 +802,20 @@
   gap: 4px 10px;
   padding: 6px 10px;
 
+  .note {
+    display: grid;
+    flex-basis: 100%;
+    align-items: center;
+
+    > * {
+      grid-area: 1 / 1;
+    }
+  }
+
+  .hidden {
+    visibility: hidden;
+  }
+
   .problem {
     display: flex;
     align-items: center;

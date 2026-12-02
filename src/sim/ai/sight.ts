@@ -35,6 +35,7 @@ export interface RivalBuilding {
   x: number;
   y: number;
   facing: Facing;
+  angle: number;
   state: BuildingState;
   hp: number;
   maxHp: number;
@@ -66,7 +67,7 @@ export class AiSight {
     this.#vision.recompute(world, this.#owner);
     for (const b of world.buildings.values()) {
       if (b.dead || b.owner === this.#owner || !this.#inSight(b)) continue;
-      const {id, type, owner, x, y, facing, state, hp, maxHp} = b;
+      const {id, type, owner, x, y, facing, angle, state, hp, maxHp} = b;
       this.#seen.set(id, {
         id,
         type,
@@ -74,6 +75,7 @@ export class AiSight {
         x,
         y,
         facing,
+        angle,
         state,
         hp,
         maxHp,

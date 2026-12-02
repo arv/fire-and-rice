@@ -4,7 +4,12 @@
  * few things side by side, in layers; columns stand along the wall in rows.
  */
 import {goodEntries, type GoodAmounts} from '../sim/defs/goods.ts';
-import type {Facing} from '../sim/footprint.ts';
+import {
+  ANGLE_STEPS,
+  facingOfAngle,
+  isTurned,
+  type Facing,
+} from '../sim/footprint.ts';
 import type {GoodId} from '../sim/ids/types.ts';
 import {CELL_DEPTH, CELL_WIDTH} from './goodShapes.ts';
 
@@ -126,6 +131,23 @@ function deepest(
   abreast: (column: Column) => number,
 ): number {
   return columns.reduce((n, c) => Math.max(n, c.spec.depth * abreast(c)), 0);
+}
+
+/** The turn a model is given to look `angle` (sim/footprint.ts): radians
+ * about the vertical, the short way round from south. */
+export function angleTurn(angle: number): number {
+  const half = ANGLE_STEPS / 2;
+  return ((angle > half ? angle - ANGLE_STEPS : angle) / half) * Math.PI;
+}
+
+/** The directions of a door that looks `angle`, which at a quarter turn are
+ * those of its side. */
+export function angleAxes(angle: number): ReturnType<typeof doorAxes> {
+  if (!isTurned(angle)) return doorAxes(facingOfAngle(angle));
+  const turn = angleTurn(angle);
+  const sin = Math.sin(turn);
+  const cos = Math.cos(turn);
+  return {out: [sin, cos], along: [cos, -sin]};
 }
 
 /** A door's directions: `out` away from the building, `along` its wall. */

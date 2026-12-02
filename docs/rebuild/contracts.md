@@ -99,6 +99,17 @@ tier allows is `sim/tiers.ts`, which the sim and the build menu both ask. An
 upgrade that changes a building's type keeps its footprint, so the two types
 must be the same size.
 
+A building also has an `angle`, 256 steps to a full turn, 0 with the door
+south, as a unit's facing is shipped. The footprint stays square on the grid
+and `facing`, the side with the door tile, is the quarter nearest the angle:
+`resolveAngle` is the one place that derives and checks it. A build order or
+save without an angle means the quarter turn of its `facing`. The opponents
+build at quarters; paddies, tea, fisheries and harbours only turn by quarters
+(`turnsFreely`). The sim does no trigonometry. A turned building's corners
+reach past its tiles, so the tiles along its four sides are kept clear of
+buildings, trees and rocks (`forEachKeptTile`; diagonals are not needed).
+People walk the middle of those tiles and clear the corners.
+
 Tile (x, y) covers [x, x+1) × [y, y+1); index `y * size + x`; unit positions
 are in the same units; in three.js tile y is world z. The map is a play
 square inside a larger grid (`shared/grid.ts`).

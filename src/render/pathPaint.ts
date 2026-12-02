@@ -18,6 +18,9 @@ export interface Yard {
   x: number;
   y: number;
   side: number;
+  /** Its building's turn about its middle, where it stands off the
+   * quarters. */
+  turn?: number;
 }
 
 /** How far past a footprint, in tiles, the packed earth fades out. */
@@ -25,6 +28,10 @@ const YARD_FEATHER = 0.9;
 /** And how far its contact shade reaches in and out. */
 const SHADE_OUT = 0.6;
 const SHADE_IN = 1.0;
+
+/** How much further than its half side a square turned 45 degrees reaches,
+ * for each tile of its side. */
+const CORNER_REACH = (Math.SQRT2 - 1) / 2;
 
 /** Texels along a tile's side. */
 export const PATH_TEXELS = 8;
@@ -83,7 +90,8 @@ export class PathPaint {
    */
   setYards(yards: readonly Yard[]): void {
     const next = new Map<string, Yard>();
-    for (const y of yards) next.set(`${y.x},${y.y},${y.side}`, y);
+    for (const y of yards)
+      next.set(`${y.x},${y.y},${y.side},${y.turn ?? 0}`, y);
     const changed: Yard[] = [];
     for (const [key, y] of this.#yards) if (!next.has(key)) changed.push(y);
     for (const [key, y] of next) if (!this.#yards.has(key)) changed.push(y);
@@ -91,8 +99,9 @@ export class PathPaint {
     if (changed.length === 0) return;
     const {size} = this.#map;
     const side = size * PATH_TEXELS;
-    const margin = YARD_FEATHER + SHADE_IN + 0.5;
     for (const c of changed) {
+      // A turned yard's corners reach further along the grid.
+      const margin = YARD_FEATHER + SHADE_IN + 0.5 + c.side * CORNER_REACH;
       const x0 = Math.max(0, Math.floor((c.x - margin) * PATH_TEXELS));
       const y0 = Math.max(0, Math.floor((c.y - margin) * PATH_TEXELS));
       const x1 = Math.min(
@@ -105,6 +114,7 @@ export class PathPaint {
       );
       const near: Yard[] = [];
       for (const y of next.values()) {
+        const margin = YARD_FEATHER + SHADE_IN + 0.5 + y.side * CORNER_REACH;
         if (
           y.x - margin < x1 / PATH_TEXELS &&
           y.x + y.side + margin > x0 / PATH_TEXELS &&
@@ -121,15 +131,26 @@ export class PathPaint {
           let packed = 0;
           let shade = 0;
           for (const y of near) {
-            const dx = Math.max(y.x - px, 0, px - (y.x + y.side));
-            const dy = Math.max(y.y - py, 0, py - (y.y + y.side));
+            let qx = px;
+            let qy = py;
+            if (y.turn) {
+              // As the yard sees the point: turned back about its middle.
+              const cx = y.x + y.side / 2;
+              const cy = y.y + y.side / 2;
+              const cos = Math.cos(y.turn);
+              const sin = Math.sin(y.turn);
+              qx = cx + (px - cx) * cos - (py - cy) * sin;
+              qy = cy + (px - cx) * sin + (py - cy) * cos;
+            }
+            const dx = Math.max(y.x - qx, 0, qx - (y.x + y.side));
+            const dy = Math.max(y.y - qy, 0, qy - (y.y + y.side));
             const outside = Math.hypot(dx, dy);
             // Inside, how far from the edge.
             const inside = Math.min(
-              px - y.x,
-              y.x + y.side - px,
-              py - y.y,
-              y.y + y.side - py,
+              qx - y.x,
+              y.x + y.side - qx,
+              qy - y.y,
+              y.y + y.side - qy,
             );
             const d = outside > 0 ? outside : -Math.max(inside, 0);
             packed = Math.max(packed, 1 - smooth(0.05, YARD_FEATHER, d));
