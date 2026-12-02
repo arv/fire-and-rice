@@ -1,15 +1,16 @@
 /**
  * Watchtower, tier I, two tiles square: a tall timber lookout over an open
  * yard. Four legs lean in as they rise, crossed by ties and braces, to a
- * railed plank deck three men high. Over the deck a wide thatched hood
- * stands high on its own posts, with knee braces under its beams: the
- * outline the tower is known by. A fire burns on the deck, the alarm bell
+ * railed plank deck three men high. Over the deck a small, steep thatched
+ * hood stands high on its own posts, with knee braces under its beams and
+ * its swept ridge and crossed timbers turned to the front, so the tower
+ * reads tall and slim. The war drum stands on the deck, the alarm bell
  * hangs at the front, and the yard below is fenced with sharpened stakes
- * and mantlets. Nothing is walled, so it stays unlike the fort it upgrades
+ * and mantlets, with a watch fire by the owner's banner. Nothing is walled, so it stays unlike the fort it upgrades
  * into, and it has no tiles or stone, so it stays unlike the castle.
  *
  * Every timber is the pack's square post (`kitMilitary.ts` `beam`), laid at
- * its slope; the deck, railings, ladders, bell, fires, mantlets, stakes and
+ * its slope; the deck, railings, ladders, drum, bell, fire, mantlets, stakes and
  * stock are the pack's too. Still ours: the thatch (tier I keeps the
  * code-drawn thatch) and the owner's banner.
  */
@@ -17,7 +18,6 @@ import {flag, piece} from '../../recipes/kit.ts';
 import {
   beam,
   brazier,
-  fireBowl,
   firewood,
   mantlet,
   stakes,
@@ -38,7 +38,7 @@ const DECK = 5.6;
 const FLOOR = DECK + 0.22;
 const EDGE = 1.7;
 /** The hood's posts stand in the deck's corners, inside the rail. */
-const HOOD = EDGE - 0.14;
+const HOOD = EDGE - 0.3;
 /**
  * The hood's eaves, high enough over the deck that from the game camera the
  * men at the rail show under them.
@@ -107,7 +107,7 @@ function side(here: Corner, next: Corner): Part[] {
       0.14,
     ),
     // The hood: its post, the beam to the next, and a knee each end.
-    beam(hoodPost(x, FLOOR, z), hoodPost(x, EAVES + 0.3, z), 0.2),
+    beam(hoodPost(x, FLOOR, z), hoodPost(x, EAVES, z), 0.2),
     beam(hoodPost(x, tie, z), hoodPost(toX, tie, toZ), 0.18),
     beam(
       hoodPost(x, tie - 0.7, z),
@@ -169,8 +169,10 @@ function deck(): Part[] {
       1,
       1,
     ]),
-    // The beacon, at the back corner, clear of the men at the front rail.
-    ...fireBowl(1.05, NORTH - 1.05, FLOOR),
+    // The war drum on its stand at the back corner, clear of the men at the
+    // front rail, turned to face the camera.
+    piece('SM_Prop_Drum_Stand_01', [-0.95, FLOOR, NORTH - 0.95], 90, 0.85),
+    piece('SM_Prop_Drum_01', [-0.95, FLOOR + 0.22, NORTH - 0.95], 90, 0.85),
     // The alarm bell, hung from the front beam beside the way up.
     piece(
       'SM_Bld_Shrine_02_Bell_01',
@@ -203,10 +205,8 @@ const yard: readonly Part[] = [
   stakes(2.55, 3.35),
   mantlet(-1.55, 2.05, 15),
   mantlet(1.6, 2.1, -20),
-  mantlet(3.2, 0.3, -80),
-  ...brazier(-2.85, 1.55),
+  ...brazier(-2.9, 0.75),
   firewood(-3.05, -0.75, 80),
-  firewood(-3.1, -1.65, 95),
   piece('SM_Prop_Stool_01', [-2.15, 0, 2.2], 20),
   piece('SM_Prop_Barrel_01', [3, 0, -1.6]),
 ];
@@ -220,9 +220,17 @@ const watchtower: BuildingRecipe = {
     ...tower(),
     ...deck(),
     ...ladder(),
-    {roof: 'thatch', at: [0, EAVES, NORTH], size: [4.9, 3.9, 1.75]},
+    // A small steep hood, its gable and crossed timbers to the front, so the
+    // tower reads tall and slim and the deck shows round it.
+    {
+      roof: 'thatch',
+      swept: true,
+      at: [0, EAVES, NORTH],
+      turn: 90,
+      size: [3.3, 3.3, 2.3],
+    },
     ...yard,
-    flag(3.5, 1.75, 5.2),
+    flag(-3.1, 2.3, 5.2),
   ],
 };
 
