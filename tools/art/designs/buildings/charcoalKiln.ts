@@ -1,8 +1,15 @@
 /**
- * Charcoal kiln, tier I. An earth-banked clay mound with a stout chimney at
- * the back, and a fire burning in a stone arch at the front (the tell).
- * Wood waits in a low thatch shed on the east; the charcoal lies in the
- * yard as black sticks, in a basket and in straw bales.
+ * Charcoal kiln, tier I. The tell is the kiln itself: a lumpy mound of
+ * banked earth, sooted black over its crown and round the stone arch at the
+ * front where the fire burns, with a stout chimney at the back, turf and
+ * stones round its foot, and planks and a ladder up its sides. The wood
+ * waits in a thatched shed on the east and in bundles in front of it; the
+ * charcoal stands in the yard in a stack, in heaped baskets and in bales.
+ *
+ * The mound, its arch and chimney are ours: the pack has no kiln. Round it
+ * everything is the pack's: posts, wood bundles, baskets, bales, planks,
+ * ladder, rake, tongs, bucket, turf and stones. The charcoal itself and the
+ * thatch are ours too.
  */
 import {block, piece, post} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part, Surface, Vec3} from '../../recipes/types.ts';
@@ -82,8 +89,8 @@ function arch(): Part[] {
 /** The mouth: a clay face, a stone arch, dry-stone wings and the fire. */
 function mouth(): Part[] {
   return [
-    block('box', 'clay', [X, 0, 0.72], [1.1, 0.72, 0.4]),
-    lying('clay', [X, SPRING + 0.03, 0.52], 1.1, 0.4, 0.96),
+    block('box', 'mud', [X, 0, 0.72], [1.1, 0.72, 0.4]),
+    lying('mud', [X, SPRING + 0.03, 0.52], 1.1, 0.4, 0.96),
     block('box', 'charred', [X, 0, MOUTH_Z - 0.05], [ARCH * 2, SPRING, 0.1]),
     lying('charred', [X, SPRING, MOUTH_Z - 0.1], ARCH * 2, 0.1),
     ...arch(),
@@ -146,6 +153,76 @@ function mouth(): Part[] {
   ];
 }
 
+/**
+ * The mound: domes of earth and mud and the pack's boulders, coloured as
+ * earth, heaped unevenly; soot over the crown and round the mouth.
+ */
+function mound(): Part[] {
+  const lump = (
+    name: string,
+    surface: Surface,
+    at: Vec3,
+    turn: number,
+    scale: Vec3,
+  ): Part => ({...piece(name, at, turn, scale), surface});
+  return [
+    block('dome', 'earth', [X, 0, Z], [2.8, 0.8, 2.75]),
+    block('dome', 'mud', [X, 0, Z - 0.05], [2.25, 1.4, 2.25], 18),
+    lump(
+      'SM_Gen_Env_Rock_01',
+      'earth',
+      [X - 0.6, -0.05, Z - 0.35],
+      30,
+      [0.6, 0.95, 0.65],
+    ),
+    lump(
+      'SM_Gen_Env_Rock_05',
+      'mud',
+      [X + 0.6, -0.12, Z - 0.45],
+      -40,
+      [0.38, 0.62, 0.55],
+    ),
+    lump(
+      'SM_Gen_Env_Rock_06',
+      'earth',
+      [X + 0.05, -0.2, Z - 0.75],
+      70,
+      [0.42, 0.68, 0.42],
+    ),
+    // Soot over the crown, round the chimney's foot.
+    block('dome', 'charred', [X, 0.92, Z - 0.3], [1.35, 0.6, 1.3], 10),
+    // And round the mouth, where the smoke comes out at lighting.
+    block('dome', 'charred', [X, 0, 0.42], [1.5, 1.0, 0.85]),
+    // Turf and stones round the foot.
+    ...(
+      [
+        ['SM_Env_Grass_Clump_01', -1.75, 0.2, 0, 0.7],
+        ['SM_Env_Grass_Clump_02', -1.6, -1.35, 70, 0.8],
+        ['SM_Env_Grass_Clump_01', 0.7, -1.75, 140, 0.6],
+        ['SM_Env_Grass_Clump_02', 0.55, 0.55, 200, 0.6],
+        ['SM_Env_Grass_Clump_01', -1.25, 0.9, 260, 0.55],
+      ] as const
+    ).map(([name, x, z, turn, size]) => piece(name, [x, 0, z], turn, size)),
+    ...(
+      [
+        [-1.8, -0.4, 20, 0.9],
+        [-1.45, -1.65, 110, 0.8],
+        [0.85, 0.3, 60, 0.75],
+      ] as const
+    ).map(([x, z, turn, size]) => ({
+      ...piece('SM_Env_Rock_Small_10', [x, 0, z], turn, size),
+      surface: 'stone' as const,
+    })),
+    // Two planks up the west side, for the burner to reach the top.
+    ...[-0.16, 0.16].map((south): Part => ({
+      piece: 'SM_Gen_Prop_Plank_01',
+      at: [X - 1.05, 0.62, Z + 0.15 + south],
+      tilt: [0, 48],
+      scale: [0.95, 1, 1],
+    })),
+  ];
+}
+
 /** The chimney rises from the back of the mound. */
 function chimney(): Part[] {
   const z = -1.3;
@@ -163,16 +240,17 @@ function chimney(): Part[] {
 function woodShed(): Part[] {
   const x = 1.4;
   return [
-    ...[-1.55, -0.5].flatMap(z =>
-      [-0.53, 0.53].map(east => post(x + east, z, 1.12, 0, 0.26)),
+    ...[-1.8, -0.4].flatMap(z =>
+      [-0.55, 0.55].map(east => post(x + east, z, 1.45, 0, 0.28)),
     ),
-    {roof: 'thatch', at: [x, 0.94, -1.02], turn: 90, size: [1.5, 1.2, 0.4]},
+    {roof: 'thatch', at: [x, 1.25, -1.1], turn: 90, size: [1.95, 1.35, 0.55]},
     // The pack's bundles of split wood, two on two.
     ...[-0.22, 0.22].flatMap(east => [
-      piece('SM_Prop_Wood_01', [x + east, 0, -1.3], 90, 0.95),
-      piece('SM_Prop_Wood_01', [x + east, 0, -0.78], 90, 0.95),
+      piece('SM_Prop_Wood_01', [x + east, 0, -1.45], 90, 1.05),
+      piece('SM_Prop_Wood_01', [x + east, 0, -0.8], 90, 1.05),
     ]),
-    piece('SM_Prop_Wood_01', [x, 0.34, -1.05], 90, 0.95),
+    // A bundle carried out, waiting by the kiln.
+    piece('SM_Prop_Wood_01', [x - 0.1, 0, 0.02], 10, 1.05),
   ];
 }
 
@@ -201,19 +279,28 @@ function tools(): Part[] {
 
 /** What the kiln makes, set out in the yard. */
 function charcoal(): Part[] {
-  const bag = 0.5;
+  const bag = 0.55;
   // The bale's pivot is at its middle.
   const low = 0.479 * bag;
   return [
-    // Straw bales, two below and one on top.
-    piece('SM_Prop_StrawBag_01', [-1.5, low, 1.22], 80, bag),
-    piece('SM_Prop_StrawBag_01', [-1.48, low, 1.68], 93, bag),
-    piece('SM_Prop_StrawBag_01', [-1.49, low + 0.38, 1.45], 86, bag),
-    // Fresh charcoal: black sticks, and a basket heaped with them.
-    ...stack(1.38, 0.86, 0.66, 3, 5, 0.19, ['charred', 'charred']),
-    piece('SM_Prop_Basket_01', [0.55, 0, 1.5], 0, 1.05),
-    block('dome', 'charred', [0.55, 0.6, 1.5], [0.44, 0.1, 0.44]),
-    // Sticks of it standing up out of the basket: [east, south, two leans].
+    // Straw bales of charcoal, two below and one on top.
+    piece('SM_Prop_StrawBag_01', [-1.5, low, 1.2], 80, bag),
+    piece('SM_Prop_StrawBag_01', [-1.48, low, 1.7], 93, bag),
+    piece('SM_Prop_StrawBag_01', [-1.49, low + 0.42, 1.45], 86, bag),
+    // Fresh charcoal stacked, its ends to the south.
+    ...stack(1.45, 0.5, 0.62, 3, 5, 0.2, ['charred', 'charred']),
+    // Two baskets heaped with it.
+    ...heaped(0.45, 1.55),
+    ...heaped(1.1, 1.65),
+  ];
+}
+
+/** A basket heaped with charcoal, sticks standing out of it. */
+function heaped(x: number, z: number): Part[] {
+  return [
+    piece('SM_Prop_Basket_01', [x, 0, z], 0, 1.05),
+    block('dome', 'charred', [x, 0.6, z], [0.46, 0.14, 0.46]),
+    // Sticks standing up out of it: [east, south, two leans].
     ...(
       [
         [-0.11, -0.02, 8, 24],
@@ -221,12 +308,11 @@ function charcoal(): Part[] {
         [0.11, -0.01, 4, -26],
         [-0.03, 0.08, 20, 10],
         [0.07, 0.09, 24, -12],
-        [0.01, 0.0, -4, -3],
       ] as const
     ).map(([east, south, back, side], i): Part => ({
       block: 'drum',
       surface: 'charred',
-      at: [0.55 + east, 0.55, 1.5 + south],
+      at: [x + east, 0.55, z + south],
       tilt: [back, side],
       size: [0.09, 0.3 + (i % 3) * 0.04, 0.09],
     })),
@@ -241,11 +327,7 @@ const charcoalKiln: BuildingRecipe = {
   post: {x: -0.45, z: 1.4, face: 180},
   smoke: [X, 2.55, -1.3],
   parts: [
-    // The bank of earth, and the clay crown above it.
-    block('dome', 'earth', [X, 0, Z], [2.75, 0.92, 2.7]),
-    block('dome', 'clay', [X, 0, Z - 0.02], [2.34, 1.6, 2.34], 18),
-    block('dome', 'earth', [X - 0.82, 0, Z - 0.68], [1.0, 0.7, 1.1], 30),
-    block('dome', 'mud', [X + 0.86, 0, Z - 0.55], [0.8, 0.5, 0.95], -20),
+    ...mound(),
     ...chimney(),
     ...mouth(),
     ...woodShed(),
