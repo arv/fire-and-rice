@@ -389,8 +389,8 @@ export function groundMaterial(
             float thaw = -0.12
               + broad.g * 1.6 + bays * 0.9 - rough * 0.3
               + near.r * 0.22 + near.b * 0.16
-              + smoothstep(0.05, 0.75, yardField) * 1.25
-              + max(worn * 1.1, laid) * 0.9 + trodden * 0.2
+              + smoothstep(0.1, 0.8, yardField) * 1.15
+              + max(worn * 1.05, laid) * 0.8 + trodden * 0.12
               + shore * 1.4;
             float cover = uSnow * 1.45 - 0.68;
             float lying = smoothstep(thaw - 0.1, thaw + 0.1, cover);
@@ -400,7 +400,7 @@ export function groundMaterial(
             ) * (1.0 - lying);
             vec3 c = diffuseColor.rgb;
             float lum = dot(c, vec3(0.3, 0.59, 0.11));
-            vec3 damp = mix(vec3(lum) * vec3(0.8, 0.92, 1.1) * 1.6, vec3(0.3, 0.36, 0.44), 0.6);
+            vec3 damp = mix(vec3(lum) * vec3(0.8, 0.92, 1.1) * 1.6, vec3(0.38, 0.44, 0.52), 0.6);
             diffuseColor.rgb = mix(c, damp, wet * 0.75);
             // White, softly uneven: bluer in the hollows of the drifts.
             vec3 snow = ${SNOW_ALBEDO} * (0.92 + broad.g * 0.12 + near.b * 0.05);
