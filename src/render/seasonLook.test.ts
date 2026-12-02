@@ -4,12 +4,15 @@ import {
   butterflyShare,
   crownSnow,
   grassTint,
+  groundSnow,
   KINDS,
   Kind,
   leafAt,
   meadowBloom,
   reedTint,
+  roofSnow,
   seasonTable,
+  snowfall,
   SPREAD,
   springBloom,
   TABLE_ROWS,
@@ -115,6 +118,30 @@ describe('the rest of the land', () => {
     expect(crownSnow(at(1, 0.5))).toBe(0);
     expect(crownSnow(at(2, 0.5))).toBe(0);
     expect(crownSnow(at(3, 0.5))).toBe(1);
+  });
+
+  test('snow falls in winter, and lies from winter into the first days of spring', () => {
+    for (const f of [groundSnow, roofSnow, snowfall]) {
+      expect(f(1 - 1e-9)).toBeCloseTo(f(0), 4);
+      expect(f(at(1, 0.5))).toBe(0);
+      expect(f(at(2, 0.5))).toBe(0);
+      expect(f(at(3, 0.3))).toBe(1);
+      // No step in a second of play.
+      for (let p = 0; p < 1; p += 1 / 480) {
+        expect(Math.abs(f(p + 1 / 480) - f(p))).toBeLessThan(0.12);
+      }
+    }
+    // Nothing on the ground or roofs before winter, or falls in spring.
+    expect(groundSnow(at(2, 0.99))).toBe(0);
+    expect(roofSnow(at(2, 0.99))).toBe(0);
+    expect(snowfall(at(0, 0.1))).toBe(0);
+    // It lingers on the ground in spring, after the roofs and crowns are bare,
+    // and is gone by a third of the way in.
+    expect(groundSnow(0)).toBeGreaterThan(0.3);
+    expect(roofSnow(0)).toBe(0);
+    expect(crownSnow(0)).toBe(0);
+    expect(groundSnow(at(0, 0.34))).toBe(0);
+    expect(groundSnow(at(1, 0))).toBe(0);
   });
 
   test('winter light comes and goes with the snow and touches no other season', () => {

@@ -501,11 +501,11 @@ export function createMatchView(init: MatchViewInit): WorldView {
       if (msg) {
         tick = msg.tick;
         landscape?.setTime(tick);
-        const year = yearLook(tick).grass;
-        ground.grass.value.set(...year.colour, year.amount);
+        const look = yearLook(tick);
+        ground.grass.value.set(...look.grass.colour, look.grass.amount);
         seasonal = buildings.setTime(msg.tick);
         const winter = seasonAt(msg.tick) === Season.winter;
-        weather.setWinter(winter);
+        weather.setSnowfall(look.snowfall);
         snowing = winter ? 1 : 0;
         if (msg.weather) weather.set(msg.weather);
       }
@@ -542,7 +542,14 @@ export function createMatchView(init: MatchViewInit): WorldView {
       const lying = ground.snow.value;
       ground.snow.value += Math.max(-dt / 4, Math.min(dt / 4, snowing - lying));
       roofSnow.value = ground.snow.value;
-      const gloom = weather.frame(gameMs, dt, camera.target.x, camera.target.z);
+      const gloom = weather.frame(
+        gameMs,
+        dt,
+        camera.target.x,
+        camera.target.z,
+        camera.three,
+        canvas.height,
+      );
       // The light turns with the snow that lies, so that snow is never lit warm.
       winterness = ground.snow.value;
       fog.uniforms.uGradeWarm.value = 1 - 0.9 * winterness;

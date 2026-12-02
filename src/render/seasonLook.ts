@@ -457,14 +457,70 @@ export function seasonTable(): Float32Array {
 // --- Other things that follow the year -------------------------------------
 
 /** How much snow sits on the crowns, 0..1: it comes in the first days of
- * winter and is gone just before spring (the ground's own eases in real time
- * over a few seconds as the season turns; this is by the tick). */
+ * winter and is gone just before spring, before the roofs' and the ground's
+ * (as it falls off a bough at the first thaw). */
 export function crownSnow(phase: number): number {
   const p = wrapPhase(phase);
   if (p < 0.75) return 0;
   if (p < 0.79) return ease((p - 0.75) / 0.04);
-  if (p < 0.985) return 1;
-  return 1 - ease((p - 0.985) / 0.015);
+  if (p < 0.96) return 1;
+  if (p < 0.995) return 1 - ease((p - 0.96) / 0.035);
+  return 0;
+}
+
+/**
+ * How much snow lies on the ground, 0..1, which the ground's shader turns
+ * into where it lies: at 1 everything but a thawed ring round the buildings
+ * and along the paths and shores, and as it falls it goes from those places
+ * outward in ragged patches. It settles over the first days of winter, starts
+ * to thaw late in it, and lingers in patches into the first days of spring
+ * (Erik liked the snow that lingers in spring).
+ */
+const GROUND_SNOW: Keys = [
+  [0, 0.42],
+  [0.035, 0.2],
+  [0.08, 0],
+  [0.748, 0],
+  [0.785, 1],
+  [0.95, 1],
+  [1, 0.42],
+];
+
+export function groundSnow(phase: number): number {
+  return through(GROUND_SNOW, phase, [])[0]!;
+}
+
+/** And on the roofs, props and rocks: it slides off and melts before the
+ * ground's, and is gone by spring. */
+const ROOF_SNOW: Keys = [
+  [0, 0],
+  [0.75, 0],
+  [0.785, 1],
+  [0.945, 1],
+  [0.992, 0],
+  [1, 0],
+];
+
+export function roofSnow(phase: number): number {
+  return through(ROOF_SNOW, phase, [])[0]!;
+}
+
+/** How hard it snows, 0..1: from the eve of winter, lighter for a while in
+ * the middle of it, and over before the thaw. */
+const SNOWFALL: Keys = [
+  [0, 0],
+  [0.737, 0],
+  [0.765, 1],
+  [0.84, 1],
+  [0.87, 0.45],
+  [0.9, 0.9],
+  [0.935, 0.9],
+  [0.965, 0],
+  [1, 0],
+];
+
+export function snowfall(phase: number): number {
+  return through(SNOWFALL, phase, [])[0]!;
 }
 
 export interface Tint {
@@ -583,6 +639,11 @@ export function winterLight(phase: number): number {
 export interface YearLook {
   phase: number;
   crownSnow: number;
+  /** How much snow lies on the ground, and on the roofs, 0..1. */
+  groundSnow: number;
+  roofSnow: number;
+  /** How hard it snows, 0..1. */
+  snowfall: number;
   winterLight: number;
   grass: Tint;
   reed: Tint;
@@ -599,6 +660,9 @@ export function yearLook(tick: number): YearLook {
   return {
     phase,
     crownSnow: crownSnow(phase),
+    groundSnow: groundSnow(phase),
+    roofSnow: roofSnow(phase),
+    snowfall: snowfall(phase),
     winterLight: winterLight(phase),
     grass: grassTint(phase),
     reed: reedTint(phase),
