@@ -120,7 +120,7 @@ export class LandscapeLayer {
     this.#chunked = new Chunked(map.size, designs);
     this.#vents = Array.from({length: this.#chunked.across ** 2}, () => []);
     this.smoke = new Smoke(fog);
-    this.water = new Water(map);
+    this.water = new Water(map, fog);
     this.butterflies = new Butterflies(map, fog);
     const sheet = new THREE.PlaneGeometry();
     sheet.setAttribute(
