@@ -167,6 +167,96 @@ its produce is modelled already at counter height on that same pivot, and
 `SM_Prop_Food_Fish_01` is a skewer that stands in the ground. Check a new
 piece in `?view=pieces` before placing it.
 
+## The roof kit: the pack's own tiles
+
+Until the castle, nearly every roof was a straight gable made by our code. The
+pack has a full tiled-roof kit, and the castle is laid from it with
+`recipes/roofKit.ts`: `tileGable({at, turn, length, run, rise, overhang,
+ends})` returns the plain parts of one gabled roof. Read it before laying the
+next one. Everything below was measured from the GLBs (bounds, vertices) and
+checked on screen.
+
+**Frame.** Pieces are in metres, y up, and a roof piece's pivot is on its
+**eave line**. A south-facing slope (the way the door faces) has its eave at
+z = 0 and climbs towards -z; to face north, turn the piece 180° about its
+pivot (so its x range flips to -2.5..0: move the pivot one step along).
+
+| Piece | Size (x, y, z) | Use |
+|---|---|---|
+| `Roof_01` | 2.5 × 2.12 × 2.5 | Tile slope, eave at z = 0, ridge row at z = -2.5 (41°). 36 triangles: scale it freely in x (length), y (rise), z (run); the tile rows stretch, which is not noticed up to about ±30% |
+| `Roof_Half_01` / `_02` | half height / half length | Half a slope, for hoods and short runs |
+| `Roof_Edge_01` | 2.5 × 1.5 × 2.48 | The **eave skirt**: starts at the eave pivot, runs 2.48 m out and drops 1.37 m, the front tile plate (the round crests) curling at its lip. This is what makes the roof read as Synty's. Scale z to set the overhang (0.9 m is skirt scale 0.36) |
+| `Roof_Edge_Trim_End_01` / `_02` | 0.37 × 1.5 × 2.6 | The cap at the end of a skirt, on a gable end. `_02` is gilt |
+| `Roof_Trim_Top_01` | 2.5 × 0.3 × 0.26 | Ridge cap; put it at the ridge height, scale z 1.3 to cover both slopes |
+| `Roof_End_0N` and `_Alt_01` | 2 N/2 high, run 2.5 N/2 | Gable **boards** for ridge-along-x roofs: a triangle thick in x, eave at the pivot, climbing towards -z, 2.0 high on a 2.5 run (slightly flatter than `Roof_01`, so scale y by 2.12/2.0 to meet the ridge). `_Alt_01` carries the plaster infill (`MI_Wall_02`) and is the one to use |
+| `Roof_Corner_01` / `_02` | 2.7 square | A **valley** (inside corner, V-shaped), pivot at the low end, ridge rows along x = -2.5 and z = -2.5. Not used yet; it is the piece for where a cross gable meets a main roof |
+| `Roof_Corner_Small_*`, `Roof_Edge_Corner_*` | | Corner and eave-corner bits for hips. Not used yet; **hipped roofs are not built**, only gables |
+| `Roof_Cap_01`, `Roof_Trim_Cap_01..06` | | Ornamental ridge ends and hip tops, some gilt |
+| `Ornament_01`, `_02` | 3.5 × 3.7, 3.6 × 3.1 | The big **horns** that stand on the ends of a keep's ridge in Synty's pictures. Pivot at the foot, curving to -x; mirror with a 180° turn. They are `MI_Roof_Gold_01`, which the export left black, so the castle gives them `surface: 'straw'` |
+| `Wall_Slope_02`, `_Corner_02`, `_Edge_02` | 2.5 × 3 × 1.46 | The stone base (pivot at the top edge, falls to +z) |
+| `Steps_02` | 3.1 × 0.53 × 1.4 | Wide steps, pivot at the middle of the foot, rising towards -z |
+| `Railing_01`, `Prop_Brazier_01`, `Prop_Lantern_06`, `Prop_Barrel_0N` | | Pivots are at the foot, middle |
+
+**One roof**, ridge along x, centred on `at` (the eave line height at the middle
+of the ridge): per 2.5 m of ridge, two `Roof_01` and two `Roof_Edge_01` (south
+and the turned north one), one `Roof_Trim_Top_01`; at each closed end, two
+`Roof_End_02_Alt_01` and two `Roof_Edge_Trim_End_01`. That is about 640
+triangles a metre of ridge. A roof's eave line must sit **just under the top of
+its walls** and its run reaches just past the wall face, or the wall top shows
+above the tiles.
+
+**Set the eave with `eaveY`**, not by eye: a roof must pass over the wall tops and
+over the corner posts, which are 0.45 m thick and reach 0.25 m past the wall, so
+`run` is at least the wall's half-depth plus 0.35. Set lower, the plaster top
+and the post ends show through the tiles as pale strips with dark blocks.
+`src/render/art/roofClearance.test.ts` checks every design that lays pack
+slopes.
+
+**Stacking storeys** (castle): each upper storey stands on a hidden floor
+inside the roof below it. The roof below hides the lower part of its walls, so
+make storeys 2.4 to 2.6 m high and give every roof a ridge along the same axis
+(x) so the slopes step back and each storey's walls show above the one under it.
+A cross gable (ridge turned 90°, `ends: [true, false]`, its far end buried in
+the main slope) breaks the front over the door. Its ridge must stay below the
+main roof where the far end ends, or it pokes out of the back.
+
+**Banners.** A building's banner is the pack's own nobori pole, `SM_Prop_Banner_04`
+(4.66 m, a cross-bar reaching 1.22 m along its +z, cords), scaled to the flag's
+height, with a plain whole cloth of the owner's colour hung from the bar (coloured
+by `team`), edged with thin cream bands, and the pack's own family crest on it, one for each seat: the ring of lozenges for
+seat 0 (blue), the tomoe for 1 (red), the star in a ring for 2 (purple) and the
+reel for 3 (amber). `tools/art/cutCrests.py` cuts the four out of the atlas
+`T_PolygonSamuraiEmpire_01_A.png` once, into `synty/glb/textures/Serf_Crests_01.png`
+(a 1024 px sheet, cream on clear, in the private art folder like the rest of the
+pack's textures; run it again if the atlas changes). The banner's crest quad is
+flagged (`userData.crest`, which `bake.ts` writes as `aArt.z` = 2), and the art
+material's shader (`artMaterial.ts`) moves it to the cell of the seat whose
+colour the instance has, so one baked building shows each owner's own crest. In
+the preview the crest follows the `team` colour. The sheet is one more layer of
+the game's texture array. `dropCloth` in `lib/assemble.ts` removes the pack's own
+cloth from the mesh (the triangles in the plane x = 0 with UVs under 0.2 and v
+0.3 to 0.5 of the atlas). Keeping it was tried and looked broken from the game
+camera: its quad and crest panel are offset from each other, and the navy is
+fixed. `Banner_02`/`_10` are 8.3 m, `_03` 5.2 m, `_05` is the fan standard, `_01`,
+`_06`..`_08` hang cloth only. Soldiers' back banners (`unit.ts`) still use the old
+box flag: hundreds are drawn at once, and the pole alone costs 752.
+
+**The tile colour** is set in one place, `ROOF_COLOUR` in `recipes/roofKit.ts`
+(`slate` is the pack's own, `blue`, `green`, `red` are factors the pack's
+texture is multiplied by; `?roof=green` tries another in the preview and the dev
+scene). Erik chose to colour the castle's and the headquarters' roofs
+(2026-12-02); the other tiled buildings stay slate. Blue-grey was picked from
+four: green-teal vanishes into the grass, red-brown merges with the village's
+thatch and timber and with the red seat, and blue-grey keeps the tile shading,
+stands out from ground, thatch and timber, and is muted beside the seat blue.
+The texture's slate is dark, so the factors run above 1 and rely on the game's
+vertex colour passing them through.
+
+**The pack has only slate** (`T_Roof_01_TGA.png` holds only slate and planks).
+Synty's screenshots show red and green roofs: those are Unreal material
+variants that the export did not carry, so our roofs are dark where theirs
+are mixed.
+
 ## Missing from the pack
 
 | Missing | What stands in |
@@ -297,7 +387,7 @@ merged by material.
 
 | Building | Triangles | Draws now | Materials |
 |---|--:|--:|--:|
-| Headquarters | 12,847 | 137 | 14 |
+| Headquarters (manor of the pack's tiles; 18,045 and 110 meshes when thatched) | 28,221 | 152 | 12 |
 | Woodcutter | 1,638 | 44 | 10 |
 | Charcoal kiln | 2,278 | 17 | 6 |
 | Quarry | 5,524 | 18 | 5 |
@@ -307,6 +397,7 @@ merged by material.
 | Shrine | 6,422 | 9 | 5 |
 | Watchtower | 3,300 | 25 | 5 |
 | Fort | 8,989 | 231 | 12 |
+| Castle (laid from the pack's roof pieces) | 29,902 | 215 | 15 |
 
 | Unit | Triangles |
 |---|--:|
@@ -380,6 +471,103 @@ from `tools/art`.
   sand, sulfur, saltpetre), and without them for sake and tea, which hang from
   the cords. `POLE_GOODS` and `SLUNG_GOODS` in `peopleLayer.ts` are the
   lists.
+### Start-up, and the pack
+
+Assembling the art from the pieces is the slow part of a start (2026-12-02,
+tools/perf/startup.mjs): about 880 requests and 50 MB of GLB and PNG, 28
+textures of 4096² and 65 of 2048² decoded and drawn into 1024² layers, 3.3
+million vertices merged, every clip baked. It ran in five steps, one after the
+other, on the main thread, and the shaders were compiled after it.
+
+`loadArt()` now asks the dev server for a **pack**: the finished result, as it
+stands in memory, in two files under `.cache/art-pack/` (git-ignored: they hold
+the licensed art, so they are never committed, and a deployed build will need a
+form of its own, see below).
+
+- `<key>.pack`: the merged geometry of every building, person, horse, boat,
+  good and landscape design, the baked bone textures, the painted woods'
+  textures, the anchors; JSON, then every typed array on an 8-byte boundary
+  (`src/render/art/pack.ts`). Reading it makes views into one buffer, so nothing
+  is parsed or copied. Whole-number attributes (`aArt`, `skinIndex`,
+  `tintMask`, `aFit` where it is all 0) are kept in the smallest integer
+  array that holds them exactly, about a sixth off the file; the GPU reads the
+  same floats.
+- `<key>.atlas`: the 1024² layers, RGBA, end to end (84 MB, 20 layers). It is
+  asked for in the same breath as the pack and arrives apart from it: until it
+  has, the texture array is one white texel a layer, so that the layers can be
+  made and their shaders compiled (they do not depend on the pixels); the first
+  frame waits for it (`GameArt.ready`).
+- **The key** is a hash of every source the kits import (`sourcesOf` in
+  `build/artPackPlugin.ts` follows the imports of the four kits, so a recipe,
+  a design, `lib/`, the defs and `paintedTrees.ts` are all in it, and the layers
+  that only draw the art are not), the pack's `manifest.json` and
+  `materials.json`, the name and size of every texture, and three.js's
+  version. A changed design is a new key, so there is nothing stale to show. The
+  page that finds no pack for the key assembles the art the old way, and sends
+  it four seconds after the match is up (`PUT /artpack/current?key=`; the
+  server takes only the current key, atlas first, and drops the packs of
+  other keys). That is the one slow start after an edit.
+- Loopback only, dev server only, like `/art/`. A production build has none of
+  this and starts as before.
+- `?pack=0` assembles the long way and keeps no pack, for comparing the two.
+  The art preview (tools/art) does not use the pack: live editing there is as
+  it was.
+
+Other changes to the start:
+the art starts loading with the world (a page that comes straight to a match
+no longer waits for the menu to ask); the three layers' shaders compile
+together (`compileAsync` in parallel, so the driver works on them side by
+side); the ground's painted textures, a one-off, are painted while the world is
+made on its worker (and by the menu while idle) instead of in the first match's
+view.
+
+How to see it: `node tools/perf/startup.mjs http://localhost:5173 <first|reload|menu> 3`
+prints the phases (the `serf:*` marks in `src/render/startMark.ts`), requests,
+bytes, main-thread work and programs per run, and the best of them; add
+`--check` for the ceilings in `tools/perf/budget.json` (requests, bytes and
+programs do not move with load: raise one on purpose, with the reason, when
+the art really grows). `tools/perf/shots.mjs` takes the same seed and camera
+from the pack and from the pieces.
+
+What the pack does not do yet: for a deployed build the art cannot come from
+`.cache` or the dev server. The pack is the form it would be shipped in (one
+fetch for the geometry, one for the pixels, no GLB or PNG decode in the
+browser), but it is plain numbers and so easy to take out of the browser. The
+licence's rule that players cannot easily extract the models still wants an
+answer: a compressed or encrypted pack, decoded in a worker, and GPU-compressed
+layers in place of 84 MB of RGBA. None of it is done.
+
+Measured on 2026-12-02 in a quiet minute (load average 10 to 17, the Mac was
+at 300 to 1000 for hours before), one fresh Chrome per run, three runs each,
+`?seed=1&size=32&ai=1`; before is the commit this branch started from with only
+the marks added. Times are to the first frame with the art, from the start of
+the navigation (first, reload) or from pressing Start (menu); the runs, then the
+best.
+
+| | before | after | what moved |
+|---|---|---|---|
+| (a) first ever: new profile, nothing cached | 5.3, 5.4, 5.5 s | 2.7, 2.4, 2.7 s (**2.4**) | 212 art requests and 37 MB become 4 and 185 MB (the pack is raw, the PNGs were compressed); main thread 4.8 s becomes 1.7 s |
+| (b) reload, warm cache | 4.2, 4.1, 4.0 s | 1.4, 2.0, 1.7 s (**1.4**) | 212 art requests become 4 and 308 KB (the pack is cached for good, named by its hash); main thread 3.7 s becomes 1.2 s |
+| (c) Start from the menu, art already loaded | 1.4, 1.1, 1.1 s | 1.0, 0.7, 0.7 s (**0.7**) | ground paint moved out of the match, shaders compiled together; main thread 1.0 s becomes 0.6 s |
+
+Under load 750 to 1000 the same runs gave 18.2 / 16.6 / 3.9 s before and
+13.2 / 6.6 / 3.0 s after, and 53 s to assemble the art. So: (c) is under a
+second, (b) is 1.4 s and (a) 2.4 s, not yet. What remains in (b) and (a), in
+the order met: loading the page's modules (0.4 to 0.7 s, dev server, 350
+requests), the world's first message from the worker (0.3 s), making the view
+(0.3 s), compiling the shaders (0.2 s), and the first frame (0.5 to 0.8 s: 84
+MB of atlas into the texture array through `texSubImage3D`, 105 MB of vertices,
+four shadow shader programs compiled then and there, which `compileAsync` does
+not reach). Each match is a new canvas, so the last is paid in every match.
+Next to try: layers in BC7 or ASTC (a fifth of the bytes, and 185 MB off the
+first-ever fetch), and compiling the shadow programs ahead. Memory went down:
+the renderer process holds 700 to 900 MB with the pack against 1.3 GB
+assembled (no decoded 4096² images, canvases or merge copies left behind), the
+GPU process 220 to 250 MB against 290 to 300.
+The pictures match: the same seed and camera give 0 differing pixels in the
+buildings and ground, and 680 below the top bar, in the soldiers' pose and the
+trees at the edge, which are probably the time they were drawn at (`shots.mjs`, 1280x800).
+
 ### Goods
 
 Every good is drawn from `recipes/goods.ts` wherever it shows: stacks at

@@ -177,10 +177,24 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
     mountMenu({onBegin: result => void startNetMatch(result)});
     present({key, dispose: unmountMenu});
     // Fetch the match's chunk behind the menu, so Play starts no download.
-    void import('./matchScreen').catch(() => undefined);
+    void import('./matchScreen')
+      .then(match => {
+        // And what its first frame needs that can be made now.
+        setTimeout(() => match.warmMatch(), 500);
+      })
+      .catch(() => undefined);
     // And the art, where there is any, so that the match finds it ready.
     if (import.meta.env.DEV) {
-      void import('../render/art/gameArt.ts').then(art => art.loadGameArt());
+      void import('../render/art/gameArt.ts').then(art =>
+        art
+          .loadGameArt()
+          .then(loaded => loaded?.ready)
+          .then(() => {
+            // For tools/perf/startup.mjs: the menu has the art, so Start is
+            // the second match of a visit.
+            Object.assign(window, {__serfArtReady: true});
+          }),
+      );
     }
     return;
   }

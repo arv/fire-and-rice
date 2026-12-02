@@ -187,14 +187,35 @@ function painted(
 }
 
 export class LandscapeKit {
-  readonly woods: PaintedWoods = makePaintedWoods();
+  /** The two paintings the layer's materials read. */
+  readonly woods: Pick<PaintedWoods, 'sheet' | 'frond'>;
   #models = new Map<string, LandscapeModel>();
+
+  private constructor(woods: Pick<PaintedWoods, 'sheet' | 'frond'>) {
+    this.woods = woods;
+  }
+
+  /** What the pack keeps (pack.ts). */
+  snapshot(): {
+    models: ReadonlyMap<string, LandscapeModel>;
+    sheet: THREE.Texture;
+    frond: THREE.Texture;
+  } {
+    return {models: this.#models, ...this.woods};
+  }
+
+  static restore(snap: ReturnType<LandscapeKit['snapshot']>): LandscapeKit {
+    const kit = new LandscapeKit({sheet: snap.sheet, frond: snap.frond});
+    kit.#models = new Map(snap.models);
+    return kit;
+  }
 
   static async make(
     library: ArtLibrary,
     atlas: ArtAtlas,
   ): Promise<LandscapeKit> {
-    const kit = new LandscapeKit();
+    const woods = makePaintedWoods();
+    const kit = new LandscapeKit(woods);
     const recipes: (readonly [LandscapeRecipe, boolean])[] = [
       ...[...STUMPS, ...ROCKS].map(r => [r, false] as const),
       ...VENTS.map(r => [r, true] as const),
@@ -229,7 +250,7 @@ export class LandscapeKit {
         triangles: geometry.index!.count / 3,
       });
     }
-    const {trees, shrubs, fern} = kit.woods;
+    const {trees, shrubs, fern} = woods;
     for (const [i, geometry] of trees.entries()) {
       kit.#models.set(`wood${i}`, painted(geometry, 'leaves'));
     }

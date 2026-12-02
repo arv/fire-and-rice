@@ -1,0 +1,5 @@
+{
+  "first": {"artRequests": 6, "artKb": 200000, "requests": 450, "programs": 30},
+  "reload": {"artRequests": 6, "artKb": 500, "requests": 450, "programs": 30},
+  "menu": {"artRequests": 2, "artKb": 100, "requests": 5, "programs": 30}
+}

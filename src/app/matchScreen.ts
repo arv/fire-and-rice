@@ -8,8 +8,11 @@ import {createMatchAudio} from '../audio/matchAudio';
 import {Controls} from '../input/controls';
 import type {NetInfo, StructuralUpdate} from '../protocol/messages';
 import {applyStats} from '../protocol/statsFeed';
+import {loadGameArt} from '../render/art/gameArt';
 import {FrameMeter} from '../render/frameMeter';
+import {warmGroundTextures} from '../render/groundTexture';
 import {createMatchView} from '../render/matchView';
+import {startMark} from '../render/startMark';
 import {tileCount} from '../shared/grid';
 import {missionDef} from '../sim/defs/missions';
 import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
@@ -90,6 +93,12 @@ export interface MatchOptions {
   replay?: ReplayData;
 }
 
+/** Work a match does at its start that does not depend on it, done ahead:
+ * the menu calls this while idle. */
+export function warmMatch(): void {
+  warmGroundTextures();
+}
+
 export async function runMatch(
   config: GameConfig,
   opts: MatchOptions,
@@ -124,18 +133,26 @@ export async function runMatch(
 
     // Behind the loading screen until it can be looked at.
     const loadingSince = performance.now();
+    startMark('match-start', true);
     const claim = showLoading();
     teardown.push(() => hideLoading(claim));
 
+    // The art loads while the world is made, not after it: a page that came
+    // straight here has not been to the menu, which would have started it.
+    void loadGameArt();
     const host = new WorkerSimHost(net ? 'net' : 'sim');
     teardown.push(() => host.dispose());
     const started = host.start(config, loadData, net, replay);
+    // The world is made on its own thread meanwhile: paint the ground's
+    // pictures (a one-off, kept) on this one instead of waiting.
+    warmMatch();
     // A solo world (new, loaded or replayed) holds its clock while the art
     // loads; the message goes in behind the start, before its first tick.
     // A shared one cannot wait for one seat: it runs on, and the view
     // catches up once it is ready.
     if (!net) host.setSpeed(0);
     const init = await started;
+    startMark('sim-ready');
     const mirror = new WorldMirror(init.map, init.buildings);
     const explored =
       init.explored ??
@@ -455,7 +472,12 @@ export async function runMatch(
     }
     // A first frame drawn under the screen, so that the one the player
     // sees does not hitch on uploads.
+    const programsBefore = view.stats().programs;
     view.frame(performance.now());
+    startMark(slow ? 'first-frame-standins' : 'first-frame', false, {
+      programsBefore,
+      programsAfter: view.stats().programs,
+    });
 
     // The clock starts now. A new mission waits, paused, for its briefing
     // to be read; a saved one carries on where it stood.

@@ -16,6 +16,7 @@ import type {EntityId, Owner} from '../sim/ids/types.ts';
 import {ART_STEPS, loadGameArt, watchArtProgress} from './art/gameArt.ts';
 import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
 import type {LandscapeLayer} from './art/landscapeLayer.ts';
+import {roofSnow} from './art/seasonShader.ts';
 import {Buildings, floorUnder} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {OverlayLayer} from './debugOverlay.ts';
@@ -24,6 +25,7 @@ import {batteryFramePacer} from './framePacer.ts';
 import {FramesInFlight} from './framesInFlight.ts';
 import {box, merge} from './geometry.ts';
 import {GoodsLayer} from './goodsLayer.ts';
+import {GrassField} from './grassField.ts';
 import {Ground} from './ground.ts';
 import {heightAt, rayGround} from './heights.ts';
 import {Markers} from './markers.ts';
@@ -43,8 +45,10 @@ import {
 import {People} from './people.ts';
 import {nearestPerson} from './picking.ts';
 import {ReachLayer} from './reachLayer.ts';
+import {yearLook} from './seasonLook.ts';
 import {SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
+import {startMark} from './startMark.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
 import {WeatherLayer} from './weatherLayer.ts';
 
@@ -67,6 +71,8 @@ export interface ViewStats {
   geometries: number;
   textures: number;
   programs: number;
+  /** The shader programs compiled so far, by name, for tools/perf. */
+  programNames: string[];
 }
 
 export interface WorldView extends MatchView {
@@ -188,6 +194,17 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const camera = new Camera(canvas, world.map, init.wholeMapZoom ?? false);
   const fog = new Fog(world.map.size, viewer, init.explored);
   const ground = new Ground(world.map, fog);
+  // Standing clumps of grass; ?clumps=0 leaves them out, to compare.
+  const grass =
+    new URLSearchParams(location.search).get('clumps') === '0'
+      ? null
+      : new GrassField(
+          world.map,
+          fog,
+          ground.snow,
+          ground.grass,
+          world.buildings,
+        );
   const nodes = new Nodes(world.map, fog);
   const buildings = new Buildings(world.map, fog, viewer);
   const goods = new GoodsLayer(fog);
@@ -235,6 +252,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
 
   scene.add(
     ground.group,
+    ...(grass ? [grass.group] : []),
     nodes.group,
     buildings.group,
     goods.group,
@@ -263,13 +281,29 @@ export function createMatchView(init: MatchViewInit): WorldView {
       artState = 'none';
       return;
     }
+    startMark('view-art-in');
     const built = art.buildingLayer(fog);
     const walking = art.peopleLayer(fog);
-    // Compiled now, so that the first frame with it does not stall.
-    await renderer.compileAsync(built.group, camera.three, scene);
-    progress(ART_STEPS + 1);
-    await renderer.compileAsync(walking.group, camera.three, scene);
-    progress(ART_STEPS + 2);
+    // Made now, before the shaders are compiled: it reads the map as it
+    // stands, and is told of every change from here on.
+    const grown = art.landscape
+      ? art.landscapeLayer(fog, world.map, world.buildings, tick)
+      : null;
+    landscape = grown;
+    // The three layers' shaders compile together, so that the driver works on
+    // them side by side (KHR_parallel_shader_compile), and a first frame with
+    // the art does not stall.
+    const compiled = (group: THREE.Object3D, mark: string): Promise<void> =>
+      renderer.compileAsync(group, camera.three, scene).then(() => {
+        startMark(mark);
+      });
+    await Promise.all([
+      compiled(built.group, 'compile-buildings'),
+      compiled(walking.group, 'compile-people'),
+      ...(grown ? [compiled(grown.group, 'compile-landscape')] : []),
+      art.ready,
+    ]);
+    progress(ART_STEPS + 3);
     if (disposed) {
       built.dispose();
       walking.dispose();
@@ -279,14 +313,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
     goods.useArt(art.goods(fog));
     buildings.useArt(built, good => goods.pile(good));
     people.useArt(walking);
-    // Made only now: it reads the map as it stands, and is told of every
-    // change from here on.
-    if (art.landscape) {
-      const grown = art.landscapeLayer(fog, world.map, world.buildings, tick);
-      landscape = grown;
-      // Told of changes from here on; shown once its shaders are compiled.
-      await renderer.compileAsync(grown.group, camera.three, scene);
-      if (disposed) return;
+    if (grown) {
       nodes.group.visible = false;
       ground.useWater(grown.water.material);
       buildings.useSmoke(grown.smoke);
@@ -295,6 +322,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
     showMarks();
     progress(STEPS);
     artState = 'on';
+    startMark('art-on');
   };
 
   const frames = new FramesInFlight(
@@ -440,6 +468,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
         msg !== undefined && seesEverything(msg, viewer) && fog.lift();
       const tiles = changes.allTiles ? null : changes.tiles;
       ground.refresh(tiles);
+      grass?.refresh(tiles, world.buildings);
       people.prints.refresh(tiles);
       // A new map, or the editor's brush: lay the reach on it again.
       if (tiles === null) {
@@ -455,6 +484,8 @@ export function createMatchView(init: MatchViewInit): WorldView {
       if (msg) {
         tick = msg.tick;
         landscape?.setTime(tick);
+        const year = yearLook(tick).grass;
+        ground.grass.value.set(...year.colour, year.amount);
         seasonal = buildings.setTime(msg.tick);
         const winter = seasonAt(msg.tick) === Season.winter;
         weather.setWinter(winter);
@@ -493,6 +524,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       // The snow comes and goes over a few seconds.
       const lying = ground.snow.value;
       ground.snow.value += Math.max(-dt / 4, Math.min(dt / 4, snowing - lying));
+      roofSnow.value = ground.snow.value;
       const gloom = weather.frame(gameMs, dt, camera.target.x, camera.target.z);
       sun.intensity = SUN_STRENGTH * (1 - 0.55 * gloom);
       sky.intensity = SKY_STRENGTH * (1 - 0.2 * gloom);
@@ -507,7 +539,8 @@ export function createMatchView(init: MatchViewInit): WorldView {
       people.frame(units, nowMs, frustum, goods, pace, gameMs);
       landscape?.begin(gameMs, frustum);
       buildings.frame(gameMs, goods, markers, frustum);
-      landscape?.frame(gameMs, frustum);
+      landscape?.frame(gameMs, frustum, camera.target.x, camera.target.z);
+      grass?.frame(frustum);
       goods.end();
       markers.end();
       renderer.render(scene, camera.three);
@@ -665,6 +698,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       people.dispose();
       goods.dispose();
       landscape?.dispose();
+      grass?.dispose();
       markers.dispose();
       overlay.dispose();
       weather.dispose();
@@ -701,6 +735,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
       geometries: renderer.info.memory.geometries,
       textures: renderer.info.memory.textures,
       programs: renderer.info.programs?.length ?? 0,
+      programNames: (renderer.info.programs ?? []).map(
+        p => `${p.id}:${p.cacheKey.slice(0, 200)}`,
+      ),
     }),
     setDistance: d => camera.setDistance(d),
     ready,

@@ -26,6 +26,8 @@ interface Look {
   colour: THREE.Color;
   team: boolean;
   glow: boolean;
+  /** A banner's crest, whose texels the shader picks by the owner's seat. */
+  crest: boolean;
   flat: boolean;
   doubleSided: boolean;
   /** The mesh's own colour at each vertex shows, as the code-built fish's
@@ -43,6 +45,7 @@ function lookOf(mesh: THREE.Mesh, material: THREE.Material, atlas: ArtAtlas) {
     colour: team ? new THREE.Color(0xffffff) : color.clone(),
     team,
     glow: !!map && emissiveMap === map,
+    crest: mesh.userData['crest'] === true,
     flat: flatShading === true,
     doubleSided: material.side === THREE.DoubleSide,
     perVertex: material.vertexColors === true,
@@ -169,7 +172,7 @@ function paint(geometry: THREE.BufferGeometry, look: Look): void {
     mixed.toArray(colour, i * 3);
     art[i * 3] = look.layer;
     art[i * 3 + 1] = look.team ? 1 : 0;
-    art[i * 3 + 2] = look.glow ? 1 : 0;
+    art[i * 3 + 2] = look.crest ? 2 : look.glow ? 1 : 0;
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
   geometry.setAttribute('aArt', new THREE.BufferAttribute(art, 3));

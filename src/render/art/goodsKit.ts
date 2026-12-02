@@ -174,6 +174,15 @@ export class GoodsKit {
     return new GoodsKit(goods);
   }
 
+  /** What the pack keeps (pack.ts). */
+  snapshot(): {goods: ReadonlyMap<GoodId, ArtGood>} {
+    return {goods: this.#goods};
+  }
+
+  static restore(snap: {goods: ReadonlyMap<GoodId, ArtGood>}): GoodsKit {
+    return new GoodsKit(snap.goods);
+  }
+
   good(id: GoodId): ArtGood {
     return this.#goods.get(id)!;
   }

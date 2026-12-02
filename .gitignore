@@ -38,3 +38,6 @@ tools/aiLab/scratch/
 /glb/
 *.fbx
 *.uasset
+
+# assembled art kept between visits (build/artPackPlugin.ts): licensed, never committed
+.cache/
