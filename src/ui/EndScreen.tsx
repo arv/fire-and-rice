@@ -184,9 +184,15 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
             <tr>
               <th scope="col">Player</th>
               <th scope="col">Outcome</th>
-              <th scope="col">Army</th>
-              <th scope="col">Rice a year</th>
-              <th scope="col">Prestige</th>
+              <th scope="col" class="number">
+                Army
+              </th>
+              <th scope="col" class="number">
+                Rice a year
+              </th>
+              <th scope="col" class="number">
+                Prestige
+              </th>
             </tr>
           </thead>
           <tbody>

@@ -90,14 +90,12 @@
     margin-right: 6px;
   }
 
+  /* A heading over figures ends where they do. */
   .number {
-    padding-right: 0;
+    padding: 4px 0 4px 20px;
     text-align: right;
-  }
-
-  th:last-child {
-    padding-right: 0;
-    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
   }
 }
 
