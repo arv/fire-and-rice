@@ -220,7 +220,10 @@ export function nodesAt(map: MapSnapshot, idx: number, stage = 3): Placed[] {
         },
       ];
     case Node.sulfurVent:
-      return [{...placed, key: 'sulfur', scale: spread(0.95, 1.05)}];
+      return [
+        {...placed, key: 'sulfurBed', scale: 1},
+        {...placed, key: 'sulfur', scale: spread(0.95, 1.05)},
+      ];
     case Node.ironSand:
       return [{...placed, key: 'ironSand', scale: spread(0.95, 1.05)}];
     default:

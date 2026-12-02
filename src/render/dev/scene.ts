@@ -18,6 +18,7 @@
  *   noease=1               with level: skip the easing of the hill round the footprint
  *   of=0                   with on: look at the building, not its door (a number shifts the view that many tiles)
  *   level=1                with slope: level each footprint to its mean, as the builders do
+ *   deposit=flat|slope|water  lay a deposit of iron sand (more=sulfur,rock beside) on grass, a hillside or a lake shore, and look at it
  *   nopaths=1              strip the paving, so walkers cross grass and leave prints
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
@@ -31,6 +32,8 @@ import {
   footprintOf,
   forEachFootprintTile,
 } from '../../sim/footprint.ts';
+import * as Node from '../../sim/ids/nodeIdEnum.ts';
+import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
 import {easeHeights} from '../../sim/systems/construction.ts';
 import {MAX_DISTANCE} from '../camera.ts';
 import {FrameMeter, type FrameReading} from '../frameMeter.ts';
@@ -77,6 +80,62 @@ if (slope > 0 || cliff > 0) {
     }
   }
 }
+// A deposit of iron sand on plain grass, on a slope or by water, for looking
+// at how it lies on the ground.
+let depositAt: {dx: number; dy: number} | null = null;
+const depositKind = params.get('deposit');
+if (depositKind) {
+  const {map} = town;
+  const centre = {x: Math.floor(town.centre.x), y: Math.floor(town.centre.y)};
+  const at = (x: number, y: number): number => y * map.size + x;
+  const clear = (x: number, y: number, r: number, wet: boolean): boolean => {
+    let water = false;
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        const i = at(x + dx, y + dy);
+        if (map.terrain[i] === Terrain.water) water = true;
+        else if (
+          map.terrain[i] !== Terrain.flat ||
+          map.node[i] !== Node.none ||
+          map.buildingAt[i] !== -1
+        ) {
+          return false;
+        }
+      }
+    }
+    return wet ? water : !water;
+  };
+  const wet = depositKind === 'water';
+  search: for (let r = 6; r < 40; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = centre.x + dx;
+        const y = centre.y + dy;
+        if (wet) {
+          // Land at the tile, water two tiles on.
+          if (!clear(x, y, 1, false) || !clear(x, y, 2, true)) continue;
+        } else if (!clear(x, y, 4, false)) continue;
+        map.node[at(x, y)] = Node.ironSand;
+        map.nodeAmt[at(x, y)] = 20;
+        if (params.has('more')) {
+          map.node[at(x + 3, y + 2)] = Node.sulfurVent;
+          map.node[at(x - 3, y + 1)] = Node.rock;
+        }
+        if (depositKind === 'slope') {
+          for (let ty = y - 8; ty <= y + 8; ty++) {
+            for (let tx = x - 8; tx <= x + 8; tx++) {
+              const fade = Math.max(0, 1 - Math.hypot(tx - x, ty - y) / 8);
+              map.height[at(tx, ty)]! += (tx - x) * 0.45 * fade;
+            }
+          }
+        }
+        depositAt = {dx: x - centre.x, dy: y - centre.y};
+        break search;
+      }
+    }
+  }
+}
 if (params.has('nopaths')) town.map.pathLevel.fill(0);
 if (params.has('bare')) document.body.classList.add('bare');
 
@@ -112,7 +171,11 @@ const DISTANCES: Record<string, number> = {
 };
 
 function show(name: string): void {
-  const [dx, dy] = (params.get('at') ?? '0,1').split(',').map(Number);
+  const [dx, dy] = params.has('at')
+    ? params.get('at')!.split(',').map(Number)
+    : depositAt
+      ? [depositAt.dx + 0.5, depositAt.dy + 0.5]
+      : [0, 1];
   const [key, nth] = (params.get('on') ?? '').split('.');
   const on = [...town.buildings.values()].filter(
     b => b.owner === 0 && buildingDef(b.type).key === key,
