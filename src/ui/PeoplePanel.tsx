@@ -267,7 +267,8 @@ function Smithy(props: Props): JSX.Element {
       targets: next,
     });
   // The line the smith is on, as the panel's own section names it.
-  const now = createMemo(() => forgeView(props.building)?.good || undefined);
+  const forge = createMemo(() => forgeView(props.building));
+  const now = (): number | undefined => forge()?.good || undefined;
   return (
     <section>
       <h3>All smithies keep in store</h3>
@@ -302,9 +303,7 @@ function Smithy(props: Props): JSX.Element {
                     note: later()
                       ? `From ${later()}`
                       : now() === t().good
-                        ? props.building.forge.inHand
-                          ? 'Being forged here now'
-                          : 'Forged here next'
+                        ? `${forge()?.head}. ${forge()?.why}`
                         : null,
                   }}
                 >

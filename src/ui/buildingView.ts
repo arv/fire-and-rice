@@ -132,10 +132,7 @@ export interface ForgeView {
   head: string;
   /** How far the good in hand has come, 0..1; 0 when none is. */
   progress: number;
-  inHand: boolean;
-  /** What it waits for before it can start, or why it rests. */
-  wait: string;
-  /** Whom the good is for. */
+  /** Whom the good is for, or why it rests: for the line's tooltip. */
   why: string;
 }
 
@@ -161,47 +158,15 @@ function forgeWhy(plan: BuildingSnap['forge']): string {
   }
 }
 
-/** What stops a smithy starting the good it has chosen. */
-function forgeWait(b: BuildingSnap): string {
-  const status = b.paused ? Status.paused : b.status;
-  switch (status) {
-    case Status.ok:
-      return 'About to start.';
-    case Status.noInput:
-      return b.missing !== NO_GOOD
-        ? `Waiting for ${goodDef(b.missing).name.toLowerCase()}.`
-        : 'Waiting for input.';
-    case Status.noFood:
-      return 'Waiting for food.';
-    case Status.outputFull:
-      return 'Waiting for carriers to clear its door.';
-    case Status.noWorker:
-    case Status.noTool:
-      return 'Waiting for a smith.';
-    default:
-      return `${STATUS_WORDS[status]}.`;
-  }
-}
-
 /**
- * What a smithy of one's own is forging, or would forge next and what it
- * waits for, and whom it is for; null for any other building. Always three
- * lines, so the panel keeps its shape as the smith starts and stops.
+ * What a smithy of one's own is forging or will forge next, and whom it is
+ * for; null for any other building. What it waits for is the inputs'.
  */
 export function forgeView(b: BuildingSnap): ForgeView | null {
   if (b.type !== BuildingTypeId.smithy || b.state !== BuildingState.built) {
     return null;
   }
-  if (b.paused) {
-    return {
-      good: 0,
-      head: 'Paused',
-      progress: 0,
-      inHand: false,
-      wait: 'Resume it to forge again.',
-      why: '',
-    };
-  }
+  if (b.paused) return {good: 0, head: 'Paused', progress: 0, why: ''};
   const plan = b.forge;
   const made = goodEntries(
     buildingDef(b.type).recipes[plan.recipe]?.outputs ?? {},
@@ -211,9 +176,7 @@ export function forgeView(b: BuildingSnap): ForgeView | null {
       good: 0,
       head: 'Resting',
       progress: 0,
-      inHand: false,
-      wait: 'Everything on your list is in store.',
-      why: 'Nobody waits for a tool or weapon either.',
+      why: 'Everything on your list is in store, and nobody waits for a tool or weapon.',
     };
   }
   const name = goodDef(made).name.toLowerCase();
@@ -221,8 +184,6 @@ export function forgeView(b: BuildingSnap): ForgeView | null {
     good: made,
     head: plan.inHand ? `Forging: ${name}` : `Next: ${name}`,
     progress: plan.inHand ? b.progress01 : 0,
-    inHand: plan.inHand,
-    wait: plan.inHand ? '' : forgeWait(b),
     why: forgeWhy(plan),
   };
 }

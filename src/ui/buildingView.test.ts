@@ -188,13 +188,11 @@ describe("the smith's line", () => {
       good: Good.shovel,
       head: 'Forging: shovel',
       progress: 0.45,
-      inHand: true,
-      wait: '',
       why: 'For an iron-sand pit, which stands empty without one.',
     });
   });
 
-  it('says what comes next and what it waits for', () => {
+  it('says what comes next, leaving what it waits for to the inputs', () => {
     const view = forgeView(
       smithy({
         status: Status.noInput,
@@ -208,7 +206,7 @@ describe("the smith's line", () => {
       }),
     )!;
     expect(view.head).toBe('Next: shovel');
-    expect(view.wait).toBe('Waiting for pig iron.');
+    expect(Object.values(view).join(' ')).not.toMatch(/pig iron/i);
     expect(view.why).toBe('For an ashigaru in training.');
     expect(view.progress).toBe(0);
   });
@@ -228,8 +226,9 @@ describe("the smith's line", () => {
     const view = forgeView(smithy())!;
     expect(view.good).toBe(0);
     expect(view.head).toBe('Resting');
-    expect(view.wait).toBe('Everything on your list is in store.');
-    expect(view.why).toBe('Nobody waits for a tool or weapon either.');
+    expect(view.why).toBe(
+      'Everything on your list is in store, and nobody waits for a tool or weapon.',
+    );
   });
 
   it('shows the inputs of the good it has chosen, not the last one made', () => {
