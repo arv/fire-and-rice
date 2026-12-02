@@ -380,6 +380,103 @@ from `tools/art`.
   sand, sulfur, saltpetre), and without them for sake and tea, which hang from
   the cords. `POLE_GOODS` and `SLUNG_GOODS` in `peopleLayer.ts` are the
   lists.
+### Start-up, and the pack
+
+Assembling the art from the pieces is the slow part of a start (2026-12-02,
+tools/perf/startup.mjs): about 880 requests and 50 MB of GLB and PNG, 28
+textures of 4096² and 65 of 2048² decoded and drawn into 1024² layers, 3.3
+million vertices merged, every clip baked. It ran in five steps, one after the
+other, on the main thread, and the shaders were compiled after it.
+
+`loadArt()` now asks the dev server for a **pack**: the finished result, as it
+stands in memory, in two files under `.cache/art-pack/` (git-ignored: they hold
+the licensed art, so they are never committed, and a deployed build will need a
+form of its own, see below).
+
+- `<key>.pack`: the merged geometry of every building, person, horse, boat,
+  good and landscape design, the baked bone textures, the painted woods'
+  textures, the anchors; JSON, then every typed array on an 8-byte boundary
+  (`src/render/art/pack.ts`). Reading it makes views into one buffer, so nothing
+  is parsed or copied. Whole-number attributes (`aArt`, `skinIndex`,
+  `tintMask`, `aFit` where it is all 0) are kept in the smallest integer
+  array that holds them exactly, about a sixth off the file; the GPU reads the
+  same floats.
+- `<key>.atlas`: the 1024² layers, RGBA, end to end (84 MB, 20 layers). It is
+  asked for in the same breath as the pack and arrives apart from it: until it
+  has, the texture array is one white texel a layer, so that the layers can be
+  made and their shaders compiled (they do not depend on the pixels); the first
+  frame waits for it (`GameArt.ready`).
+- **The key** is a hash of every source the kits import (`sourcesOf` in
+  `build/artPackPlugin.ts` follows the imports of the four kits, so a recipe,
+  a design, `lib/`, the defs and `paintedTrees.ts` are all in it, and the layers
+  that only draw the art are not), the pack's `manifest.json` and
+  `materials.json`, the name and size of every texture, and three.js's
+  version. A changed design is a new key, so there is nothing stale to show. The
+  page that finds no pack for the key assembles the art the old way, and sends
+  it four seconds after the match is up (`PUT /artpack/current?key=`; the
+  server takes only the current key, atlas first, and drops the packs of
+  other keys). That is the one slow start after an edit.
+- Loopback only, dev server only, like `/art/`. A production build has none of
+  this and starts as before.
+- `?pack=0` assembles the long way and keeps no pack, for comparing the two.
+  The art preview (tools/art) does not use the pack: live editing there is as
+  it was.
+
+Other changes to the start:
+the art starts loading with the world (a page that comes straight to a match
+no longer waits for the menu to ask); the three layers' shaders compile
+together (`compileAsync` in parallel, so the driver works on them side by
+side); the ground's painted textures, a one-off, are painted while the world is
+made on its worker (and by the menu while idle) instead of in the first match's
+view.
+
+How to see it: `node tools/perf/startup.mjs http://localhost:5173 <first|reload|menu> 3`
+prints the phases (the `serf:*` marks in `src/render/startMark.ts`), requests,
+bytes, main-thread work and programs per run, and the best of them; add
+`--check` for the ceilings in `tools/perf/budget.json` (requests, bytes and
+programs do not move with load: raise one on purpose, with the reason, when
+the art really grows). `tools/perf/shots.mjs` takes the same seed and camera
+from the pack and from the pieces.
+
+What the pack does not do yet: for a deployed build the art cannot come from
+`.cache` or the dev server. The pack is the form it would be shipped in (one
+fetch for the geometry, one for the pixels, no GLB or PNG decode in the
+browser), but it is plain numbers and so easy to take out of the browser. The
+licence's rule that players cannot easily extract the models still wants an
+answer: a compressed or encrypted pack, decoded in a worker, and GPU-compressed
+layers in place of 84 MB of RGBA. None of it is done.
+
+Measured on 2026-12-02 in a quiet minute (load average 10 to 17, the Mac was
+at 300 to 1000 for hours before), one fresh Chrome per run, three runs each,
+`?seed=1&size=32&ai=1`; before is the commit this branch started from with only
+the marks added. Times are to the first frame with the art, from the start of
+the navigation (first, reload) or from pressing Start (menu); the runs, then the
+best.
+
+| | before | after | what moved |
+|---|---|---|---|
+| (a) first ever: new profile, nothing cached | 5.3, 5.4, 5.5 s | 2.7, 2.4, 2.7 s (**2.4**) | 212 art requests and 37 MB become 4 and 185 MB (the pack is raw, the PNGs were compressed); main thread 4.8 s becomes 1.7 s |
+| (b) reload, warm cache | 4.2, 4.1, 4.0 s | 1.4, 2.0, 1.7 s (**1.4**) | 212 art requests become 4 and 308 KB (the pack is cached for good, named by its hash); main thread 3.7 s becomes 1.2 s |
+| (c) Start from the menu, art already loaded | 1.4, 1.1, 1.1 s | 1.0, 0.7, 0.7 s (**0.7**) | ground paint moved out of the match, shaders compiled together; main thread 1.0 s becomes 0.6 s |
+
+Under load 750 to 1000 the same runs gave 18.2 / 16.6 / 3.9 s before and
+13.2 / 6.6 / 3.0 s after, and 53 s to assemble the art. So: (c) is under a
+second, (b) is 1.4 s and (a) 2.4 s, not yet. What remains in (b) and (a), in
+the order met: loading the page's modules (0.4 to 0.7 s, dev server, 350
+requests), the world's first message from the worker (0.3 s), making the view
+(0.3 s), compiling the shaders (0.2 s), and the first frame (0.5 to 0.8 s: 84
+MB of atlas into the texture array through `texSubImage3D`, 105 MB of vertices,
+four shadow shader programs compiled then and there, which `compileAsync` does
+not reach). Each match is a new canvas, so the last is paid in every match.
+Next to try: layers in BC7 or ASTC (a fifth of the bytes, and 185 MB off the
+first-ever fetch), and compiling the shadow programs ahead. Memory went down:
+the renderer process holds 700 to 900 MB with the pack against 1.3 GB
+assembled (no decoded 4096² images, canvases or merge copies left behind), the
+GPU process 220 to 250 MB against 290 to 300.
+The pictures match: the same seed and camera give 0 differing pixels in the
+buildings and ground, and 680 below the top bar, in the soldiers' pose and the
+trees at the edge, which are probably the time they were drawn at (`shots.mjs`, 1280x800).
+
 ### Goods
 
 Every good is drawn from `recipes/goods.ts` wherever it shows: stacks at
