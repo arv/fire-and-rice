@@ -108,16 +108,18 @@ function garden(): Part[] {
 /** The tell: a red parasol behind a bench under red felt, open to the
  * south so the bench stays in view under the shade. */
 function teaBench(): Part[] {
-  const [x, z] = [1.05, 1.32];
+  const [x, z] = [1.05, 1.42];
+  // Behind the bench, low and far enough out that the eave never meets it.
+  const pole = z - 0.37;
   return [
     piece('SM_Prop_Bench_03', [x, 0, z], 0, [0.75, 0.85, 1.1]),
     block('box', 'vermilion', [x, 0.4, z], [1.62, 0.04, 0.66]),
     block('box', 'vermilion', [x, 0.2, z + 0.32], [1.62, 0.22, 0.02]),
     piece('SM_Prop_Tea_Set_01', [x - 0.33, 0.42, z], 90, 1.1),
     piece('SM_Prop_Pillow_01', [x + 0.43, 0.42, z], 8, 0.85),
-    block('drum', 'wood', [x + 0.03, 0, z - 0.58], [0.09, 2.52, 0.09]),
+    block('drum', 'wood', [x + 0.03, 0, pole], [0.09, 2.18, 0.09]),
     {
-      ...piece('SM_Prop_Umbrella_Top_01', [x + 0.03, 2.06, z - 0.58], 0, 1.18),
+      ...piece('SM_Prop_Umbrella_Top_01', [x + 0.03, 1.8, pole], 0, 0.9),
       surface: 'vermilion',
     },
   ];
