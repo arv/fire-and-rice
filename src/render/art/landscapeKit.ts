@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three';
 import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
+import {sandBed} from '../../../tools/art/lib/sandBed.ts';
 import {
   ROCKS,
   SANDS,
@@ -16,6 +17,7 @@ import {
   type LandscapePiece,
   type LandscapeRecipe,
   type Mound,
+  type SandBed,
 } from '../../../tools/art/recipes/landscape.ts';
 import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
 import type {ArtAtlas} from './atlas.ts';
@@ -27,6 +29,9 @@ export interface LandscapeModel {
   shadow: boolean;
   /** Whether it has leaf cards, whose see-through parts must be cut out. */
   cut: boolean;
+  /** Its bed is laid onto the ground under each vertex: it needs the
+   * material that fits (artMaterial.ts). */
+  draped: boolean;
   /** It tilts with the ground it lies on, as a patch of sand does. */
   flat: boolean;
   triangles: number;
@@ -88,6 +93,11 @@ function patch({
   return mesh;
 }
 
+function bed({radius, seed}: SandBed): THREE.Mesh {
+  const material = new THREE.MeshLambertMaterial({vertexColors: true});
+  return new THREE.Mesh(sandBed({bed: 'sand', radius, seed}), material);
+}
+
 function mound({mound: colour, radius, height, at}: Mound): THREE.Mesh {
   const geometry = new THREE.ConeGeometry(radius, height, 8, 2).translate(
     0,
@@ -136,6 +146,7 @@ async function build(
   part: LandscapePart,
 ): Promise<THREE.Object3D> {
   if ('piece' in part) return piece(library, part);
+  if ('bed' in part) return bed(part);
   return 'patch' in part ? patch(part) : mound(part);
 }
 
@@ -166,6 +177,7 @@ function painted(
     geometry,
     shadow: caster !== undefined,
     cut: true,
+    draped: false,
     flat: paint === 'frond',
     paint,
     caster,
@@ -185,7 +197,8 @@ export class LandscapeKit {
     const kit = new LandscapeKit();
     const recipes: (readonly [LandscapeRecipe, boolean])[] = [
       ...[...STUMPS, ...ROCKS].map(r => [r, false] as const),
-      ...[...VENTS, ...SANDS].map(r => [r, true] as const),
+      ...VENTS.map(r => [r, true] as const),
+      ...SANDS.map(r => [r, false] as const),
       ...SCATTER_RECIPES.map(r => [r, r.key === 'lilypads'] as const),
     ];
     const groups = await Promise.all(
@@ -204,6 +217,7 @@ export class LandscapeKit {
         geometry,
         shadow: recipe.shadow,
         cut: hasHoles(group),
+        draped: recipe.draped === true,
         flat,
         paint: 'atlas',
         caster: undefined,

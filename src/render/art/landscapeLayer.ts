@@ -90,24 +90,35 @@ export class LandscapeLayer {
     this.#tick = tick;
     const solid = fogged(artMaterial(atlas, {alphaTest: 0}), fog);
     const cutOut = fogged(artMaterial(atlas), fog);
+    // For a bed laid onto the ground, whatever the slope (artMaterial.ts).
+    const draped = fogged(artMaterial(atlas, {alphaTest: 0}, false, true), fog);
     const depth = artDepthMaterial(atlas);
     const leaves = fogged(leafMaterial(kit.woods.sheet), fog);
     const frond = fogged(
       new THREE.MeshLambertMaterial({map: kit.woods.frond, alphaTest: 0.5}),
       fog,
     );
-    this.#materials = [solid, cutOut, depth, leaves, frond];
+    this.#materials = [solid, cutOut, draped, depth, leaves, frond];
     this.#shoal = new Shoal(fog);
     const designs = new Map<string, Design>(this.#shoal.designs);
     for (const key of kit.keys()) {
-      const {geometry, shadow, cut, paint, caster} = kit.model(key);
+      const {
+        geometry,
+        shadow,
+        cut,
+        paint,
+        caster,
+        draped: laid,
+      } = kit.model(key);
       const atlased = paint === 'atlas';
       designs.set(key, {
         geometry,
         material: atlased
-          ? cut
-            ? cutOut
-            : solid
+          ? laid
+            ? draped
+            : cut
+              ? cutOut
+              : solid
           : paint === 'leaves'
             ? leaves
             : frond,
