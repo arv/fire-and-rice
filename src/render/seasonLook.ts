@@ -106,22 +106,25 @@ const BLOSSOM = 0xffcfdc;
 const WHITE = 0xfff4f4;
 const FRESH = 0x9fd05a;
 
-/** Cherries: in blossom from the first days of spring, the petals falling by
- * the middle of it and the tree green by summer's start; early to turn, to a
- * dull orange, and bare by winter. They come into bud again before spring. */
+/** Cherries: bare until the snow that lingers into spring is all but gone
+ * (`groundSnow`), then in blossom within days, the petals falling by the
+ * middle of spring and the tree green by summer's start; early to turn, to
+ * a dull orange, and bare by winter. */
 const CHERRY: Key[] = [
+  {at: 0, colour: BLOSSOM, cover: 0, recolour: 1},
+  {at: 0.095, colour: BLOSSOM, cover: 0, recolour: 1},
   {
-    at: 0,
+    at: 0.125,
     colour: BLOSSOM,
     second: WHITE,
     mix: 0.45,
     cover: 0.94,
     recolour: 1,
-    litter: 0.55,
-    fall: 0.4,
+    litter: 0.4,
+    fall: 0.35,
   },
   {
-    at: 0.04,
+    at: 0.15,
     colour: BLOSSOM,
     second: WHITE,
     mix: 0.5,
@@ -131,7 +134,7 @@ const CHERRY: Key[] = [
     fall: 0.75,
   },
   {
-    at: 0.09,
+    at: 0.185,
     colour: BLOSSOM,
     second: WHITE,
     mix: 0.5,
@@ -141,7 +144,7 @@ const CHERRY: Key[] = [
     fall: 1,
   },
   {
-    at: 0.14,
+    at: 0.215,
     colour: 0xd8e28c,
     second: BLOSSOM,
     mix: 0.22,
@@ -151,7 +154,7 @@ const CHERRY: Key[] = [
     fall: 0.55,
   },
   {
-    at: 0.2,
+    at: 0.255,
     colour: FRESH,
     second: BLOSSOM,
     mix: 0.04,
@@ -160,8 +163,8 @@ const CHERRY: Key[] = [
     litter: 0.45,
     fall: 0.1,
   },
-  {at: 0.27, colour: 0x4f7a30, cover: 1, recolour: 0, litter: 0.1},
-  {at: 0.32, colour: 0x4f7a30, cover: 1, recolour: 0},
+  {at: 0.3, colour: 0x4f7a30, cover: 1, recolour: 0, litter: 0.1},
+  {at: 0.34, colour: 0x4f7a30, cover: 1, recolour: 0},
   {at: 0.5, colour: 0x4f7a30, cover: 1, recolour: 0},
   {at: 0.57, colour: 0xc9a030, cover: 1, recolour: 0.45},
   {
@@ -177,36 +180,28 @@ const CHERRY: Key[] = [
   {at: 0.77, colour: 0x8a4a2a, cover: 0.06, recolour: 0.8, fall: 0.1},
   {at: 0.83, colour: 0x8a4a2a, cover: 0, recolour: 0.8},
   {at: 0.9, colour: BLOSSOM, cover: 0, recolour: 1},
-  {at: 0.96, colour: BLOSSOM, second: WHITE, mix: 0.4, cover: 0.4, recolour: 1},
   // The same as the first.
-  {
-    at: 1,
-    colour: BLOSSOM,
-    second: WHITE,
-    mix: 0.45,
-    cover: 0.94,
-    recolour: 1,
-    litter: 0.55,
-    fall: 0.4,
-  },
+  {at: 1, colour: BLOSSOM, cover: 0, recolour: 1},
 ];
 
-/** Maples: bare through the winter, then new leaves a young yellow-green
- * touched with red, the deep green of summer, then yellow, orange and red, the
- * reds at their deepest in the middle of autumn, and bare again by winter. They
- * are already coming into leaf as the year turns. */
+/** Maples: bare through the winter and until the snow that lingers into
+ * spring has gone, then new leaves a young yellow-green touched with red, the
+ * deep green of summer, then yellow, orange and red, the reds at their
+ * deepest in the middle of autumn, and bare again by winter. */
 const MAPLE: Key[] = [
+  {at: 0, colour: 0xc4d86a, cover: 0, recolour: 1},
+  {at: 0.095, colour: 0xc4d86a, cover: 0, recolour: 1},
   {
-    at: 0,
+    at: 0.13,
     colour: 0xc4d86a,
     second: 0xe08a4a,
     mix: 0.15,
     cover: 0.5,
     recolour: 0.85,
   },
-  {at: 0.07, colour: 0xa6d65c, cover: 0.92, recolour: 0.75},
-  {at: 0.14, colour: 0x84c050, cover: 1, recolour: 0.55},
-  {at: 0.26, colour: 0x3f6a2a, cover: 1, recolour: 0},
+  {at: 0.165, colour: 0xa6d65c, cover: 0.92, recolour: 0.75},
+  {at: 0.21, colour: 0x84c050, cover: 1, recolour: 0.55},
+  {at: 0.29, colour: 0x3f6a2a, cover: 1, recolour: 0},
   {at: 0.5, colour: 0x3f6a2a, cover: 1, recolour: 0},
   {
     at: 0.55,
@@ -250,22 +245,18 @@ const MAPLE: Key[] = [
   {at: 0.8, colour: 0xa82a18, cover: 0, recolour: 1, litter: 0.5, fall: 0.1},
   {at: 0.85, colour: 0xa82a18, cover: 0, recolour: 1, litter: 0},
   {at: 0.92, colour: 0xc4d86a, cover: 0, recolour: 1},
-  {
-    at: 1,
-    colour: 0xc4d86a,
-    second: 0xe08a4a,
-    mix: 0.15,
-    cover: 0.5,
-    recolour: 0.85,
-  },
+  {at: 1, colour: 0xc4d86a, cover: 0, recolour: 1},
 ];
 
-/** Ginkgos: gold in autumn, and the whole crown comes down within days. */
+/** Ginkgos: in leaf once the lingering snow has gone, gold in autumn, and
+ * the whole crown comes down within days. */
 const GINKGO: Key[] = [
-  {at: 0, colour: 0xc8e060, cover: 0.45, recolour: 0.9},
-  {at: 0.08, colour: 0xa8d850, cover: 0.97, recolour: 0.75},
-  {at: 0.16, colour: 0x8cc84c, cover: 1, recolour: 0.5},
-  {at: 0.27, colour: 0x4f7a30, cover: 1, recolour: 0},
+  {at: 0, colour: 0xc8e060, cover: 0, recolour: 1},
+  {at: 0.095, colour: 0xc8e060, cover: 0, recolour: 1},
+  {at: 0.135, colour: 0xc8e060, cover: 0.45, recolour: 0.9},
+  {at: 0.175, colour: 0xa8d850, cover: 0.97, recolour: 0.75},
+  {at: 0.22, colour: 0x8cc84c, cover: 1, recolour: 0.5},
+  {at: 0.3, colour: 0x4f7a30, cover: 1, recolour: 0},
   {at: 0.5, colour: 0x4f7a30, cover: 1, recolour: 0},
   {at: 0.56, colour: 0xcfc830, cover: 1, recolour: 0.75},
   {
@@ -293,16 +284,19 @@ const GINKGO: Key[] = [
   {at: 0.8, colour: 0xf0c418, cover: 0, recolour: 1, litter: 0.45},
   {at: 0.85, colour: 0xf0c418, cover: 0, recolour: 1, litter: 0},
   {at: 0.92, colour: 0xc8e060, cover: 0, recolour: 1},
-  {at: 1, colour: 0xc8e060, cover: 0.45, recolour: 0.9},
+  {at: 1, colour: 0xc8e060, cover: 0, recolour: 1},
 ];
 
-/** The rest of the broadleaves: in leaf early, olive and russet in autumn, and
- * a thin crown of dark dead leaves held through the winter. */
+/** The rest of the broadleaves: in leaf once the lingering snow has gone,
+ * olive and russet in autumn, and bare through the winter. */
 const OTHER: Key[] = [
-  {at: 0, colour: 0xb2d860, cover: 0.85, recolour: 0.8},
-  {at: 0.07, colour: 0xa0d058, cover: 1, recolour: 0.7},
-  {at: 0.16, colour: 0x84bc4c, cover: 1, recolour: 0.45},
-  {at: 0.27, colour: 0x4f7a30, cover: 1, recolour: 0},
+  {at: 0, colour: 0x6a5a48, cover: 0, recolour: 1},
+  {at: 0.095, colour: 0x6a5a48, cover: 0, recolour: 1},
+  {at: 0.125, colour: 0x9ec04c, cover: 0.3, recolour: 0.9},
+  {at: 0.15, colour: 0xb2d860, cover: 0.85, recolour: 0.8},
+  {at: 0.18, colour: 0xa0d058, cover: 1, recolour: 0.7},
+  {at: 0.23, colour: 0x84bc4c, cover: 1, recolour: 0.45},
+  {at: 0.3, colour: 0x4f7a30, cover: 1, recolour: 0},
   {at: 0.5, colour: 0x4f7a30, cover: 1, recolour: 0},
   {
     at: 0.56,
@@ -334,8 +328,7 @@ const OTHER: Key[] = [
   {at: 0.78, colour: 0x6a5a48, cover: 0.06, recolour: 1},
   {at: 0.82, colour: 0x6a5a48, cover: 0, recolour: 1},
   {at: 0.9, colour: 0x6a5a48, cover: 0, recolour: 1},
-  {at: 0.96, colour: 0x9ec04c, cover: 0.3, recolour: 0.9},
-  {at: 1, colour: 0xb2d860, cover: 0.85, recolour: 0.8},
+  {at: 1, colour: 0x6a5a48, cover: 0, recolour: 1},
 ];
 
 /** Pine, cedar and bamboo stay green: fresher at the tips in spring, a little
@@ -383,8 +376,9 @@ const YEAR_OF: readonly Key[][] = [
   FERN,
 ];
 
-/** How much snow a crown holds, by kind, in full winter: pines most. */
-const GRIP = [0.1, 0.1, 0.1, 0.75, 0.2, 0.35] as const;
+/** How far frost takes a crown, by kind, in full winter: the evergreens
+ * wholly; what a broadleaf has left of its leaves, and the ferns, less. */
+const GRIP = [0.6, 0.6, 0.6, 1, 0.65, 0.75] as const;
 
 /** What a kind of tree looks like at a moment of the year. */
 export interface LeafLook {
@@ -457,14 +451,70 @@ export function seasonTable(): Float32Array {
 // --- Other things that follow the year -------------------------------------
 
 /** How much snow sits on the crowns, 0..1: it comes in the first days of
- * winter and is gone just before spring (the ground's own eases in real time
- * over a few seconds as the season turns; this is by the tick). */
+ * winter and is gone just before spring, before the roofs' and the ground's
+ * (as it falls off a bough at the first thaw). */
 export function crownSnow(phase: number): number {
   const p = wrapPhase(phase);
   if (p < 0.75) return 0;
   if (p < 0.79) return ease((p - 0.75) / 0.04);
-  if (p < 0.985) return 1;
-  return 1 - ease((p - 0.985) / 0.015);
+  if (p < 0.96) return 1;
+  if (p < 0.995) return 1 - ease((p - 0.96) / 0.035);
+  return 0;
+}
+
+/**
+ * How much snow lies on the ground, 0..1, which the ground's shader turns
+ * into where it lies: at 1 everything but a thawed ring round the buildings
+ * and along the paths and shores, and as it falls it goes from those places
+ * outward in ragged patches. It settles over the first days of winter, starts
+ * to thaw late in it, and lingers in patches into the first days of spring
+ * (Erik liked the snow that lingers in spring).
+ */
+const GROUND_SNOW: Keys = [
+  [0, 0.42],
+  [0.035, 0.2],
+  [0.08, 0],
+  [0.748, 0],
+  [0.785, 1],
+  [0.95, 1],
+  [1, 0.42],
+];
+
+export function groundSnow(phase: number): number {
+  return through(GROUND_SNOW, phase, [])[0]!;
+}
+
+/** And on the roofs, props and rocks: it slides off and melts before the
+ * ground's, and is gone by spring. */
+const ROOF_SNOW: Keys = [
+  [0, 0],
+  [0.75, 0],
+  [0.785, 1],
+  [0.945, 1],
+  [0.992, 0],
+  [1, 0],
+];
+
+export function roofSnow(phase: number): number {
+  return through(ROOF_SNOW, phase, [])[0]!;
+}
+
+/** How hard it snows, 0..1: from the eve of winter, lighter for a while in
+ * the middle of it, and over before the thaw. */
+const SNOWFALL: Keys = [
+  [0, 0],
+  [0.737, 0],
+  [0.765, 1],
+  [0.84, 1],
+  [0.87, 0.45],
+  [0.9, 0.9],
+  [0.935, 0.9],
+  [0.965, 0],
+  [1, 0],
+];
+
+export function snowfall(phase: number): number {
+  return through(SNOWFALL, phase, [])[0]!;
 }
 
 export interface Tint {
@@ -583,6 +633,11 @@ export function winterLight(phase: number): number {
 export interface YearLook {
   phase: number;
   crownSnow: number;
+  /** How much snow lies on the ground, and on the roofs, 0..1. */
+  groundSnow: number;
+  roofSnow: number;
+  /** How hard it snows, 0..1. */
+  snowfall: number;
   winterLight: number;
   grass: Tint;
   reed: Tint;
@@ -590,7 +645,7 @@ export interface YearLook {
   springBloom: number;
   butterflies: number;
   /** Whether any kind is shedding petals or leaves at all just now: spring's
-   * first half and most of autumn. */
+   * first part and most of autumn. */
   sheds: boolean;
 }
 
@@ -599,12 +654,15 @@ export function yearLook(tick: number): YearLook {
   return {
     phase,
     crownSnow: crownSnow(phase),
+    groundSnow: groundSnow(phase),
+    roofSnow: roofSnow(phase),
+    snowfall: snowfall(phase),
     winterLight: winterLight(phase),
     grass: grassTint(phase),
     reed: reedTint(phase),
     bloom: meadowBloom(phase),
     springBloom: springBloom(phase),
     butterflies: butterflyShare(phase),
-    sheds: phase < 0.2 || (phase > 0.55 && phase < 0.82),
+    sheds: phase < 0.3 || (phase > 0.55 && phase < 0.82),
   };
 }

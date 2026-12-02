@@ -37,6 +37,7 @@ import {
   seasonalLeaves,
   seasonalPlants,
   seasonalShadow,
+  snowyRoofs,
   type PlantMode,
 } from './seasonShader.ts';
 import {FISH, RIPPLE, Shoal} from './shoal.ts';
@@ -114,8 +115,13 @@ export class LandscapeLayer {
     this.#map = map;
     this.#fog = fog;
     this.#tick = tick;
-    const solid = fogged(artMaterial(atlas, {alphaTest: 0}), fog);
-    const cutOut = fogged(artMaterial(atlas), fog);
+    // Rocks and the land's props wear a cap of snow in winter.
+    const capped = <M extends THREE.Material>(m: M): M => {
+      snowyRoofs(m, false);
+      return m;
+    };
+    const solid = fogged(capped(artMaterial(atlas, {alphaTest: 0})), fog);
+    const cutOut = fogged(capped(artMaterial(atlas)), fog);
     // For a bed laid onto the ground, whatever the slope (artMaterial.ts).
     const draped = softened(
       fogged(artMaterial(atlas, {alphaTest: 0}, false, true), fog),

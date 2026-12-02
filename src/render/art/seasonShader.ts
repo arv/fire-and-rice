@@ -18,6 +18,7 @@ import {
   TABLE_WIDTH,
   type YearLook,
 } from '../seasonLook.ts';
+import {WEAR_SPAN, wearTexture} from '../wearNoise.ts';
 
 /** What every seasonal material reads. One set to a view. */
 export interface SeasonUniforms {
@@ -29,6 +30,8 @@ export interface SeasonUniforms {
   uBloom: {value: number};
   uSpringBloom: {value: number};
   uSeasonTable: {value: THREE.DataTexture};
+  /** The snow's colour, shared by every view (`snowTint`). */
+  uSnowTint: {value: THREE.Vector3};
 }
 
 export function makeSeasonUniforms(): SeasonUniforms {
@@ -51,6 +54,7 @@ export function makeSeasonUniforms(): SeasonUniforms {
     uBloom: {value: 0},
     uSpringBloom: {value: 0},
     uSeasonTable: {value: table},
+    uSnowTint: snowTint,
   };
 }
 
@@ -69,57 +73,104 @@ export function disposeYear(uniforms: SeasonUniforms): void {
 }
 
 /** The colour of snow as it lies, in the shaders' linear light, before the
- * light falls on it: every snow in the game is this (the ground's, the
- * grass clumps', the roofs' and the crowns'), so that they match. Tuned by
- * the pixels it comes out as in the sun (white, with cool shade), not by the
- * number. */
-export const SNOW_ALBEDO = 'vec3( 1.0, 1.05, 1.15 )';
+ * light falls on it, at midwinter: every snow in the game is this (the
+ * ground's, the grass clumps', the roofs' and the crowns'), so that they
+ * match. Tuned by the pixels it comes out as in the sun (white, with cool
+ * shade), not by the number. */
+export const SNOW_WHITE = new THREE.Vector3(1.0, 1.05, 1.15);
 
-/** How much snow lies on the roofs, 0..1: the ground's own, which the match
- * view eases over a few seconds as winter comes and goes. */
+/** The snow's colour as the shaders read it (`SNOW_ALBEDO`): SNOW_WHITE,
+ * tinted against the light of the moment, so that snow that comes before
+ * the winter light has or lingers after it has gone still comes out white
+ * and never the colour of a warm sun (matchView.ts sets it). */
+export const snowTint = {value: SNOW_WHITE.clone()};
+
+/** What a shader that draws snow declares, and names its colour by. */
+export const SNOW_UNIFORM = 'uniform vec3 uSnowTint;';
+export const SNOW_ALBEDO = 'uSnowTint';
+
+/** How much snow lies on the roofs, props and rocks, 0..1: by the tick
+ * (seasonLook.ts, `roofSnow`). */
 export const roofSnow = {value: 0};
 
 /**
- * Snow on whatever of a building faces the sky (its roofs; its fields have
- * their own look and are left, and so is the team's colour), taught after
- * whatever the material was taught before: it needs `artMaterial`'s `aArt` and
- * `aFit`.
+ * Snow on whatever of a building, or a rock or prop of the land, faces the
+ * sky, taught after whatever the material was taught before: it needs
+ * `artMaterial`'s `aArt` (and its `aFit` if `fitted`, as a building's is).
+ *
+ * It lies in patches: thick on what is flat (a ledge, a crate's lid, the top
+ * of a rock), thinner and broken on a pitched roof and gone from what is
+ * steep, a little thicker the higher it is on the building, and broken up by
+ * noise fixed to the building, so that it neither swims nor repeats from one
+ * house to the next. Its edges are soft and frosted. As it melts the patches
+ * shrink, the steep parts first. Enough of a roof shows through that thatch
+ * and the two kinds of tile still tell the tiers apart. A field (`aFit`) has
+ * its own look and is left, and so is the owner's colour.
  */
-export function snowyRoofs(material: THREE.Material): void {
+export function snowyRoofs(material: THREE.Material, fitted = true): void {
   const before = material.onBeforeCompile.bind(material);
   const key = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
     shader.uniforms['uRoofSnow'] = roofSnow;
+    shader.uniforms['uSnowTint'] = snowTint;
+    shader.uniforms['uRoofNoise'] = {value: wearTexture()};
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vRoofUp;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying float vRoofUp;\nvarying vec3 vRoofAt;',
+      )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
 {
-  vec3 roofN = normal;
+  mat4 roofM = modelMatrix;
   #ifdef USE_INSTANCING
-  roofN = mat3( instanceMatrix ) * roofN;
+  roofM = roofM * instanceMatrix;
   #endif
-  // Not a field, which has its own snow.
-  vRoofUp = aFit != 0.0 ? 0.0 : normalize( mat3( modelMatrix ) * roofN ).y;
+  vRoofUp = normalize( mat3( roofM ) * normal ).y;
+  ${fitted ? '// Not a field, which has its own snow.\n  if ( aFit != 0.0 ) vRoofUp = 0.0;' : ''}
+  // Where on the building, in tiles across and metres up: the building's
+  // own place, so that the noise goes with it.
+  vRoofAt = vec3( mat3( roofM ) * vec3( transformed.x, 0.0, transformed.z ) ).xzy;
+  vRoofAt.xy += roofM[3].xz;
+  vRoofAt.z = transformed.y;
 }`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying float vRoofUp;\nuniform float uRoofSnow;',
+        `#include <common>
+varying float vRoofUp;
+varying vec3 vRoofAt;
+uniform float uRoofSnow;
+uniform sampler2D uRoofNoise;
+${SNOW_UNIFORM}`,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-{
-  float lies = smoothstep( 0.6, 0.9, vRoofUp ) * ( 1.0 - vArt.y ) * uRoofSnow;
-  diffuseColor.rgb = mix( diffuseColor.rgb, ${SNOW_ALBEDO}, lies * 0.93 );
+if ( uRoofSnow > 0.001 && vRoofUp > 0.3 ) {
+  vec3 grain = texture2D( uRoofNoise, vRoofAt.xy / ${(WEAR_SPAN * 0.8).toFixed(1)} ).rgb;
+  // Broad patches, ragged at their edges, crumbs at the edge of that.
+  float rough = grain.g * 0.55 + grain.r * 0.32 + grain.b * 0.13 - 0.5;
+  float lie = smoothstep( 0.4, 0.82, vRoofUp ) * 0.75
+    + smoothstep( 0.965, 0.995, vRoofUp ) * 0.35
+    + clamp( ( vRoofAt.z - 3.5 ) * 0.1, -0.25, 0.25 )
+    + rough * 2.0
+    // Thin snow sits on the light, raised strokes of the roof's own paint
+    // before it fills the dark grooves, so its tiles or thatch show through.
+    + ( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) - 0.2 ) * 0.9;
+  float melt = mix( 1.6, 0.8, uRoofSnow );
+  float lies = smoothstep( melt, melt + 0.24, lie ) * ( 1.0 - min( vArt.y, 1.0 ) );
+  // A frosted rim, thinner, before the bare roof.
+  float rim = smoothstep( melt - 0.14, melt, lie ) * ( 1.0 - min( vArt.y, 1.0 ) ) * 0.4;
+  vec3 snow = ${SNOW_ALBEDO} * ( 0.9 + grain.b * 0.12 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, snow, max( lies * 0.96, rim * uRoofSnow ) );
 }`,
       );
   };
-  material.customProgramCacheKey = () => `${key()}|roof-snow`;
+  material.customProgramCacheKey = () => `${key()}|roof-snow:${fitted}`;
   material.needsUpdate = true;
 }
 
@@ -128,6 +179,7 @@ export function snowyRoofs(material: THREE.Material): void {
 const KIND_STEPS = 8;
 
 const COMMON = /* glsl */ `
+${SNOW_UNIFORM}
 uniform highp sampler2D uSeasonTable;
 uniform float uYear;
 uniform float uSnow;
@@ -167,8 +219,8 @@ varying vec3 vSeasonB;
 varying vec4 vSeasonC;
 varying vec3 vSeasonShade;
 varying float vSeasonCard;
-varying float vSeasonUp;
-varying float vSeasonLeafy;`;
+varying float vSeasonLeafy;
+varying vec4 vSeasonFrost;`;
 
 /** The leaves' share of a vertex: whether it is green, the card it is part of
  * (the lit direction is the card's, whichever vertex), and what the tree is
@@ -184,16 +236,34 @@ ${SEEDS}
   // cover, share in the second colour, recolour, snow it holds
   vSeasonC = vec4( r0.a, r1.a, r2.x, r2.w * uSnow );
   vSeasonCard = seasonHash( normal.xz * 91.7 + normal.y * 17.3 + seasonSeed.gb * 53.1 );
-  vSeasonUp = normal.y;
   // The summer's own variety: some trees a cooler green, the odd one ochre.
   vec3 cool = mix( vec3( 1.0 ), vec3( 0.46, 0.58, 0.39 ), seasonSeed.b * 0.35 );
   vec3 ochre = mix( vec3( 1.0 ), vec3( 0.84, 0.63, 0.26 ), 0.4 );
   vSeasonShade = seasonSeed.b > 0.87 ? ochre : cool;
   #ifdef USE_COLOR
   vSeasonLeafy = smoothstep( 0.78, 0.9, color.g / max( max( color.r, color.b ), 0.001 ) );
+  float frostLit = sqrt( clamp( dot( color, vec3( 0.3, 0.59, 0.11 ) ) / 0.19, 0.0, 1.0 ) );
   #else
   vSeasonLeafy = 1.0;
+  float frostLit = 0.8;
   #endif
+  // Frost, worked out here rather than for every pixel: how much and what
+  // colour. A crown is frosted all over, white where it faces the sky, is
+  // painted in the sun and stands high, mint where it does less, and a deep
+  // teal green underneath and deep inside. A bare bough keeps a thin line of
+  // snow on its upper side, and a trunk none.
+  float frostUp = normal.y;
+  float frostHigh = smoothstep( 0.3, 1.0, transformed.y );
+  float frostCover = clamp( -0.2 + frostHigh * 0.5 + frostUp * 0.36 + frostLit * 0.3, 0.0, 1.0 );
+  vec3 frostDeep = vec3( 0.02, 0.09, 0.08 );
+  vec3 frostMint = vec3( 0.25, 0.45, 0.39 );
+  vec3 frostColour = frostCover < 0.5
+    ? mix( frostDeep, frostMint, frostCover * 2.0 )
+    : mix( frostMint, ${SNOW_ALBEDO}, frostCover * 2.0 - 1.0 );
+  float leafFrost = vSeasonC.w * mix( 0.4, 0.95, frostCover * frostCover );
+  float boughFrost = uSnow * smoothstep( 0.45, 0.85, frostUp ) * 0.9;
+  vSeasonFrost = vec4( frostColour, mix( boughFrost, leafFrost, vSeasonLeafy ) );
+  vSeasonFrost.rgb = mix( ${SNOW_ALBEDO}, vSeasonFrost.rgb, vSeasonLeafy );
 }`;
 
 /** `solid` is a leaf mass's dark heart, `cards` come away with the cover. */
@@ -203,7 +273,7 @@ const LEAF_FRAGMENT = (cards: boolean): string => /* glsl */ `
   ${
     cards
       ? `bool heart = vMapUv.x > 0.97 && vMapUv.y > 0.97;
-  if ( vSeasonCard > vSeasonC.x || ( heart && vSeasonC.x < 0.62 ) ) discard;`
+  if ( vSeasonCard >= vSeasonC.x || ( heart && vSeasonC.x < 0.62 ) ) discard;`
       : ''
   }
   vec3 base = diffuseColor.rgb * mix( vec3( 1.0 ), vSeasonShade, vSeasonLeafy );
@@ -212,9 +282,14 @@ const LEAF_FRAGMENT = (cards: boolean): string => /* glsl */ `
   float second = step( fract( vSeasonCard * 13.7 + 0.31 ), vSeasonC.y );
   vec3 tint = mix( vSeasonA, vSeasonB, second );
   base = mix( base, min( tint * rel, vec3( 1.5 ) ), vSeasonC.z * vSeasonLeafy );
-  // Snow, on what faces the sky, in patches.
-  float lies = smoothstep( 0.45, 0.9, vSeasonUp ) * step( vSeasonCard, 0.78 );
-  base = mix( base, ${SNOW_ALBEDO}, min( 1.0, vSeasonC.w * lies * vSeasonLeafy ) );
+  // Frost, over the whole crown, keeping the sprig's own strokes.
+  #ifdef USE_COLOR
+  vec3 sprig = diffuseColor.rgb / max( vColor.rgb, vec3( 0.002 ) );
+  #else
+  vec3 sprig = diffuseColor.rgb / max( diffuse, vec3( 0.002 ) );
+  #endif
+  float strokes = clamp( 0.72 + dot( sprig, vec3( 0.3, 0.59, 0.11 ) ) * 0.32, 0.8, 1.06 );
+  base = mix( base, vSeasonFrost.rgb * strokes, vSeasonFrost.a );
   diffuseColor.rgb = base;
 }`;
 

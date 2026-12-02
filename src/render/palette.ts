@@ -70,7 +70,13 @@ export const WINTER_SUN = 0xfff3e8;
 export const WINTER_SKY = 0xb4c8e4;
 export const WINTER_BOUNCE = 0x4a5262;
 /** How much dimmer the winter sun is, so that snow is not burnt out. */
-export const WINTER_SUN_DIM = 0.04;
+export const WINTER_SUN_DIM = 0.08;
+/** How much more the sky lights in winter: the shade on snow is a soft, pale
+ * blue, not a deep one. */
+export const WINTER_SKY_LIFT = 0.35;
+/** Winter's haze: pale and cold, and nearer, so that the distance goes soft
+ * and low in contrast. */
+export const WINTER_HAZE = 0xc4d0da;
 /** How high the sun stands: its height over its reach on the ground. */
 export const SUN_HEIGHT = 1.05;
 /** The haze that thickens with distance: warm grey-green, as in the valleys

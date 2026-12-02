@@ -4,12 +4,15 @@ import {
   butterflyShare,
   crownSnow,
   grassTint,
+  groundSnow,
   KINDS,
   Kind,
   leafAt,
   meadowBloom,
   reedTint,
+  roofSnow,
   seasonTable,
+  snowfall,
   SPREAD,
   springBloom,
   TABLE_ROWS,
@@ -63,7 +66,7 @@ describe('the year', () => {
 
 describe('the trees', () => {
   test('cherries bloom early in spring and are green by summer', () => {
-    const early = leafAt(Kind.cherry, at(0, 0.1));
+    const early = leafAt(Kind.cherry, at(0, 0.6));
     expect(early.recolour).toBe(1);
     expect(early.cover).toBeGreaterThan(0.9);
     // Pink: red over blue over green.
@@ -71,6 +74,21 @@ describe('the trees', () => {
     const summer = leafAt(Kind.cherry, at(1, 0.5));
     expect(summer.recolour).toBe(0);
     expect(summer.cover).toBe(1);
+  });
+
+  test('broadleaves are bare while the snow lingers, and come out once it is gone', () => {
+    // Even the earliest tree of a wood, by its own offset.
+    const earliest = treeOffset(1);
+    for (const kind of [Kind.cherry, Kind.maple, Kind.ginkgo, Kind.other]) {
+      for (let p = 0; p < 0.055; p += 0.005) {
+        expect(leafAt(kind, p + earliest).cover).toBe(0);
+      }
+      for (let p = 0.83; p < 1; p += 0.005) {
+        expect(leafAt(kind, p + earliest).cover).toBe(0);
+      }
+    }
+    expect(groundSnow(0.09)).toBe(0);
+    expect(leafAt(Kind.cherry, 0.14).cover).toBeGreaterThan(0.9);
   });
 
   test('maples are reddest in mid-autumn, ginkgos gold, both bare in winter', () => {
@@ -91,9 +109,11 @@ describe('the trees', () => {
     }
     // The rest are wholly bare in the middle of winter.
     expect(leafAt(Kind.other, at(3, 0.5)).cover).toBe(0);
-    // And they are coming into leaf as the year turns.
-    expect(leafAt(Kind.other, 0).cover).toBeGreaterThan(0.7);
-    expect(leafAt(Kind.maple, 0).cover).toBeGreaterThan(0.3);
+    // And they are in leaf by three quarters of the way into spring's first
+    // part.
+    for (const kind of [Kind.maple, Kind.ginkgo, Kind.other]) {
+      expect(leafAt(kind, at(0, 0.75)).cover).toBeGreaterThan(0.9);
+    }
   });
 
   test('summer is the painted green, untouched', () => {
@@ -115,6 +135,30 @@ describe('the rest of the land', () => {
     expect(crownSnow(at(1, 0.5))).toBe(0);
     expect(crownSnow(at(2, 0.5))).toBe(0);
     expect(crownSnow(at(3, 0.5))).toBe(1);
+  });
+
+  test('snow falls in winter, and lies from winter into the first days of spring', () => {
+    for (const f of [groundSnow, roofSnow, snowfall]) {
+      expect(f(1 - 1e-9)).toBeCloseTo(f(0), 4);
+      expect(f(at(1, 0.5))).toBe(0);
+      expect(f(at(2, 0.5))).toBe(0);
+      expect(f(at(3, 0.3))).toBe(1);
+      // No step in a second of play.
+      for (let p = 0; p < 1; p += 1 / 480) {
+        expect(Math.abs(f(p + 1 / 480) - f(p))).toBeLessThan(0.12);
+      }
+    }
+    // Nothing on the ground or roofs before winter, or falls in spring.
+    expect(groundSnow(at(2, 0.99))).toBe(0);
+    expect(roofSnow(at(2, 0.99))).toBe(0);
+    expect(snowfall(at(0, 0.1))).toBe(0);
+    // It lingers on the ground in spring, after the roofs and crowns are bare,
+    // and is gone by a third of the way in.
+    expect(groundSnow(0)).toBeGreaterThan(0.3);
+    expect(roofSnow(0)).toBe(0);
+    expect(crownSnow(0)).toBe(0);
+    expect(groundSnow(at(0, 0.34))).toBe(0);
+    expect(groundSnow(at(1, 0))).toBe(0);
   });
 
   test('winter light comes and goes with the snow and touches no other season', () => {

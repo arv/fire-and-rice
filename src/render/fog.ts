@@ -231,7 +231,8 @@ uniform float uGradeWarm;`,
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(l), c, 1.07);
   c *= mix(vec3(0.88, 0.97, 1.03), mix(vec3(1.0), vec3(1.05, 1.0, 0.92), uGradeWarm), smoothstep(0.08, 0.7, l));
-  c = mix(c, c * c * (3.0 - 2.0 * c), 0.3);
+  // Softer in winter's light: the snow's shade stays open.
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.3 * mix(0.55, 1.0, uGradeWarm));
   gl_FragColor.rgb = clamp(c, 0.0, 1.0);
 }
 if (uFogOn > 0.5) {

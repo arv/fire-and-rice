@@ -6,16 +6,15 @@ import * as THREE from 'three';
 import type {BuildingSnap, StructuralUpdate} from '../protocol/messages.ts';
 import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
-import {seasonAt} from '../sim/defs/seasons.ts';
 import {doorTile, footprintOf, isTurned} from '../sim/footprint.ts';
 import * as BuildingTypeIds from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Match from '../sim/ids/matchStateEnum.ts';
-import * as Season from '../sim/ids/seasonIdEnum.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
 import {ART_STEPS, loadGameArt, watchArtProgress} from './art/gameArt.ts';
 import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
 import type {LandscapeLayer} from './art/landscapeLayer.ts';
-import {roofSnow} from './art/seasonShader.ts';
+import {roofSnow, SNOW_WHITE, snowTint} from './art/seasonShader.ts';
+import {waterWinter} from './art/water.ts';
 import {Buildings, floorUnder} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {OverlayLayer} from './debugOverlay.ts';
@@ -43,7 +42,9 @@ import {
 } from './palette.ts';
 import {
   WINTER_BOUNCE,
+  WINTER_HAZE,
   WINTER_SKY,
+  WINTER_SKY_LIFT,
   WINTER_SUN,
   WINTER_SUN_DIM,
 } from './palette.ts';
@@ -206,13 +207,44 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const winterSun = new THREE.Color(WINTER_SUN);
   const winterSky = new THREE.Color(WINTER_SKY);
   const winterBounce = new THREE.Color(WINTER_BOUNCE);
+  const dayHaze = new THREE.Color(HAZE);
+  const daySky = new THREE.Color(SKY);
+  const winterHaze = new THREE.Color(WINTER_HAZE);
   const dayLight = {
     sun: new THREE.Color(SUN_LIGHT),
     sky: new THREE.Color(SKY_LIGHT),
     bounce: new THREE.Color(GROUND_BOUNCE),
   };
-  /** How far the light has turned to winter's, by the sim's tick. */
+  /** How far the light has turned to winter's, by the sim's tick
+   * (seasonLook.ts). */
   let winterness = 0;
+  /** The light that falls on snow at midwinter, graded, by channel: what
+   * snow's colour is tinted against at other times (seasonShader.ts,
+   * `snowTint`). */
+  const snowLight = (
+    sunColour: THREE.Color,
+    sunStrength: number,
+    skyColour: THREE.Color,
+    skyStrength: number,
+    warm: number,
+    out: THREE.Vector3,
+  ): THREE.Vector3 =>
+    out.set(
+      (sunColour.r * sunStrength + skyColour.r * skyStrength) *
+        (1 + 0.05 * warm),
+      sunColour.g * sunStrength + skyColour.g * skyStrength,
+      (sunColour.b * sunStrength + skyColour.b * skyStrength) *
+        (1 - 0.08 * warm),
+    );
+  const midwinterLight = snowLight(
+    winterSun,
+    SUN_STRENGTH * (1 - WINTER_SUN_DIM),
+    winterSky,
+    SKY_STRENGTH * (1 + WINTER_SKY_LIFT),
+    0.1,
+    new THREE.Vector3(),
+  );
+  const lightNow = new THREE.Vector3();
 
   const camera = new Camera(canvas, world.map, init.wholeMapZoom ?? false);
   const fog = new Fog(world.map.size, viewer, init.explored);
@@ -246,8 +278,6 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const reachPaint = new ReachLayer(world.map);
   const workMarks = new WorkMarks(world.map);
   let shownReach: ViewReach | null = null;
-  /** How much snow should lie: all of it in winter, else none. */
-  let snowing = 0;
   buildings.update(world.buildings);
   ground.setYards(yardsOf(world.buildings.values()));
   // At once if the sim has spoken, so that nobody who asks for the fog before
@@ -509,12 +539,15 @@ export function createMatchView(init: MatchViewInit): WorldView {
       if (msg) {
         tick = msg.tick;
         landscape?.setTime(tick);
-        const year = yearLook(tick).grass;
-        ground.grass.value.set(...year.colour, year.amount);
+        const look = yearLook(tick);
+        ground.grass.value.set(...look.grass.colour, look.grass.amount);
         seasonal = buildings.setTime(msg.tick);
-        const winter = seasonAt(msg.tick) === Season.winter;
-        weather.setWinter(winter);
-        snowing = winter ? 1 : 0;
+        weather.setSnowfall(look.snowfall);
+        roofSnow.value = look.roofSnow;
+        ground.snow.value = look.groundSnow;
+        // The light turns with the snow, so that snow is never lit warm: a
+        // little of it while snow lingers into spring.
+        winterness = Math.max(look.winterLight, look.groundSnow * 0.6);
         if (msg.weather) weather.set(msg.weather);
       }
       if (
@@ -546,20 +579,43 @@ export function createMatchView(init: MatchViewInit): WorldView {
       frustum.setFromProjectionMatrix(viewProjection);
       aimSun();
       tickLook(nowMs);
-      // The snow comes and goes over a few seconds.
-      const lying = ground.snow.value;
-      ground.snow.value += Math.max(-dt / 4, Math.min(dt / 4, snowing - lying));
-      roofSnow.value = ground.snow.value;
-      const gloom = weather.frame(gameMs, dt, camera.target.x, camera.target.z);
-      // The light turns with the snow that lies, so that snow is never lit warm.
-      winterness = ground.snow.value;
+      const gloom = weather.frame(
+        gameMs,
+        dt,
+        camera.target.x,
+        camera.target.z,
+        camera.three,
+        canvas.height,
+      );
       fog.uniforms.uGradeWarm.value = 1 - 0.9 * winterness;
       sun.color.lerpColors(dayLight.sun, winterSun, winterness);
       sky.color.lerpColors(dayLight.sky, winterSky, winterness);
       sky.groundColor.lerpColors(dayLight.bounce, winterBounce, winterness);
       sun.intensity =
         SUN_STRENGTH * (1 - WINTER_SUN_DIM * winterness) * (1 - 0.55 * gloom);
-      sky.intensity = SKY_STRENGTH * (1 - 0.2 * gloom);
+      // Snow under any light comes out as it does at midwinter.
+      snowLight(
+        sun.color,
+        SUN_STRENGTH * (1 - WINTER_SUN_DIM * winterness),
+        sky.color,
+        SKY_STRENGTH * (1 + WINTER_SKY_LIFT * winterness),
+        1 - 0.9 * winterness,
+        lightNow,
+      );
+      snowTint.value.copy(midwinterLight).divide(lightNow).multiply(SNOW_WHITE);
+      sky.intensity =
+        SKY_STRENGTH * (1 + WINTER_SKY_LIFT * winterness) * (1 - 0.2 * gloom);
+      // Winter's haze is pale and cold and comes nearer.
+      const haze = scene.fog as THREE.Fog;
+      haze.color.lerpColors(dayHaze, winterHaze, winterness);
+      (scene.background as THREE.Color).lerpColors(
+        daySky,
+        winterHaze,
+        winterness * 0.6,
+      );
+      haze.near *= 1 - 0.35 * winterness;
+      haze.far *= 1 - 0.3 * winterness;
+      waterWinter.value = winterness;
 
       if (nowMs - fogAt >= FOG_MS) {
         units.poll(nowMs);
