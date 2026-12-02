@@ -238,8 +238,11 @@ cloth from the mesh (the triangles in the plane x = 0 with UVs under 0.2 and v
 0.3 to 0.5 of the atlas). Keeping it was tried and looked broken from the game
 camera: its quad and crest panel are offset from each other, and the navy is
 fixed. `Banner_02`/`_10` are 8.3 m, `_03` 5.2 m, `_05` is the fan standard, `_01`,
-`_06`..`_08` hang cloth only. Soldiers' back banners (`unit.ts`) still use the old
-box flag: hundreds are drawn at once, and the pole alone costs 752.
+`_06`..`_08` hang cloth only. Soldiers' back banners (`unit.ts`) are the
+old box flag with the same crest on the cloth in place of the square mark
+(`crestMon`, two quads): hundreds are drawn at once, and the pole alone costs 752.
+The walkers' shader (`walker/instancedAnimation.ts`) picks the crest's seat from
+the instance's tint, as buildings do from the instance colour.
 
 **The tile colour** is set in one place, `ROOF_COLOUR` in `recipes/roofKit.ts`
 (`slate` is the pack's own, `blue`, `green`, `red` are factors the pack's
