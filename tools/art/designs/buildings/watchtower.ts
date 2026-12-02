@@ -1,16 +1,28 @@
 /**
  * Watchtower, tier I, two tiles square: a tall timber lookout over an open
- * yard. Four legs lean in as they rise to a railed deck three men high,
- * under a small thatched hood. The ground under it is left open and nothing
- * is walled, so it stays unlike the fort it upgrades into.
+ * yard. Four legs lean in as they rise, crossed by ties and braces, to a
+ * railed plank deck three men high. Over the deck a wide thatched hood
+ * stands high on its own posts, with knee braces under its beams: the
+ * outline the tower is known by. A fire burns on the deck, the alarm bell
+ * hangs at the front, and the yard below is fenced with sharpened stakes
+ * and mantlets. Nothing is walled, so it stays unlike the fort it upgrades
+ * into, and it has no tiles or stone, so it stays unlike the castle.
+ *
+ * Every timber is the pack's square post (`kitMilitary.ts` `beam`), laid at
+ * its slope; the deck, railings, ladders, bell, fires, mantlets, stakes and
+ * stock are the pack's too. Still ours: the thatch (tier I keeps the
+ * code-drawn thatch) and the owner's banner.
  */
-import {block, flag, logStack, piece} from '../../recipes/kit.ts';
-import type {
-  BlockPart,
-  BuildingRecipe,
-  Part,
-  Vec3,
-} from '../../recipes/types.ts';
+import {flag, piece} from '../../recipes/kit.ts';
+import {
+  beam,
+  brazier,
+  fireBowl,
+  firewood,
+  mantlet,
+  stakes,
+} from '../../recipes/kitMilitary.ts';
+import type {BuildingRecipe, Part, Vec3} from '../../recipes/types.ts';
 
 /** The tower stands a little north, to leave yard in front of the ladder. */
 const NORTH = -0.5;
@@ -20,34 +32,23 @@ const WAIST = 1.35;
 /** The two ties round the legs, with a cross on each face between them. */
 const TIE_LOW = 2.7;
 const TIE_HIGH = 5.25;
-/** The deck: its underside, its boards' top and half its width. */
+/** The deck: its underside, its boards' top and half its width. Soldiers
+ * stand on it, so it stays where it was. */
 const DECK = 5.6;
 const FLOOR = DECK + 0.22;
 const EDGE = 1.7;
-/** The hood's posts stand inside the rail, so the deck shows round it. */
-const HOOD = 1.05;
-const EAVES = 7.75;
+/** The hood's posts stand in the deck's corners, inside the rail. */
+const HOOD = EDGE - 0.14;
+/**
+ * The hood's eaves, high enough over the deck that from the game camera the
+ * men at the rail show under them.
+ */
+const EAVES = 8.4;
 /** The ladder: where its foot stands, and how far it leans for each metre. */
 const LADDER_FOOT = NORTH + 3.2;
 const LADDER_LEAN = (LADDER_FOOT - (NORTH + EDGE + 0.07)) / FLOOR;
 
 const DEGREES = 180 / Math.PI;
-
-/** A square timber from the middle of one end to the middle of the other. */
-function timber(from: Vec3, to: Vec3, thick: number): BlockPart {
-  const x = to[0] - from[0];
-  const y = to[1] - from[1];
-  const z = to[2] - from[2];
-  const length = Math.hypot(x, y, z);
-  return {
-    block: 'box',
-    surface: 'wood',
-    // A box stands on its base: lay it along its own height.
-    at: from,
-    size: [thick, length, thick],
-    tilt: [Math.atan2(z, y) * DEGREES, -Math.asin(x / length) * DEGREES],
-  };
-}
 
 /** Half the width between the legs at a height below the deck. */
 function spread(y: number): number {
@@ -57,6 +58,20 @@ function spread(y: number): number {
 /** The point on one leg at a height; `x` and `z` are -1 or 1. */
 function leg(x: number, y: number, z: number): Vec3 {
   return [x * spread(y), y, NORTH + z * spread(y)];
+}
+
+/** A point on a hood post. */
+function hoodPost(x: number, y: number, z: number): Vec3 {
+  return [x * HOOD, y, NORTH + z * HOOD];
+}
+
+/** A point part of the way from one point to another. */
+function between(a: Vec3, b: Vec3, t: number): Vec3 {
+  return [
+    a[0] + (b[0] - a[0]) * t,
+    a[1] + (b[1] - a[1]) * t,
+    a[2] + (b[2] - a[2]) * t,
+  ];
 }
 
 type Corner = readonly [x: -1 | 1, z: -1 | 1];
@@ -69,38 +84,41 @@ const CORNERS: readonly Corner[] = [
   [-1, -1],
 ];
 
-/** A short brace from a leg up to the lower tie, toward the next leg. */
-function knee([x, z]: Corner, [toX, toZ]: Corner): BlockPart {
-  const [x0, , z0] = leg(x, TIE_LOW, z);
-  const [x1, , z1] = leg(toX, TIE_LOW, toZ);
-  const reach = 0.24;
-  return timber(
-    leg(x, TIE_LOW - 0.85, z),
-    [x0 + (x1 - x0) * reach, TIE_LOW, z0 + (z1 - z0) * reach],
-    0.13,
-  );
-}
-
 /** One corner's leg and hood post, and the face from it to the next. */
 function side(here: Corner, next: Corner): Part[] {
   const [x, z] = here;
   const [toX, toZ] = next;
-  const hoodPost = (cx: number, y: number, cz: number): Vec3 => [
-    cx * HOOD,
-    y,
-    NORTH + cz * HOOD,
-  ];
+  const tie = EAVES - 0.12;
   return [
-    timber(leg(x, 0, z), leg(x, DECK, z), 0.32),
-    timber(leg(x, TIE_LOW, z), leg(toX, TIE_LOW, toZ), 0.18),
-    timber(leg(x, TIE_HIGH, z), leg(toX, TIE_HIGH, toZ), 0.18),
-    timber(leg(x, TIE_LOW, z), leg(toX, TIE_HIGH, toZ), 0.14),
-    timber(leg(toX, TIE_LOW, toZ), leg(x, TIE_HIGH, z), 0.14),
+    beam(leg(x, 0, z), leg(x, DECK, z), 0.36),
+    beam(leg(x, TIE_LOW, z), leg(toX, TIE_LOW, toZ), 0.2),
+    beam(leg(x, TIE_HIGH, z), leg(toX, TIE_HIGH, toZ), 0.2),
+    beam(leg(x, TIE_LOW, z), leg(toX, TIE_HIGH, toZ), 0.15),
+    beam(leg(toX, TIE_LOW, toZ), leg(x, TIE_HIGH, z), 0.15),
     // Below the lower tie only knees, so the yard runs on under the tower.
-    knee(here, next),
-    knee(next, here),
-    timber(hoodPost(x, FLOOR, z), hoodPost(x, EAVES + 0.45, z), 0.2),
-    timber(hoodPost(x, EAVES - 0.1, z), hoodPost(toX, EAVES - 0.1, toZ), 0.15),
+    beam(
+      leg(x, TIE_LOW - 0.9, z),
+      between(leg(x, TIE_LOW, z), leg(toX, TIE_LOW, toZ), 0.26),
+      0.14,
+    ),
+    beam(
+      leg(toX, TIE_LOW - 0.9, toZ),
+      between(leg(toX, TIE_LOW, toZ), leg(x, TIE_LOW, z), 0.26),
+      0.14,
+    ),
+    // The hood: its post, the beam to the next, and a knee each end.
+    beam(hoodPost(x, FLOOR, z), hoodPost(x, EAVES + 0.3, z), 0.2),
+    beam(hoodPost(x, tie, z), hoodPost(toX, tie, toZ), 0.18),
+    beam(
+      hoodPost(x, tie - 0.7, z),
+      between(hoodPost(x, tie, z), hoodPost(toX, tie, toZ), 0.22),
+      0.12,
+    ),
+    beam(
+      hoodPost(toX, tie - 0.7, toZ),
+      between(hoodPost(toX, tie, toZ), hoodPost(x, tie, z), 0.22),
+      0.12,
+    ),
   ];
 }
 
@@ -113,14 +131,26 @@ function tower(): Part[] {
 function deck(): Part[] {
   const south = NORTH + EDGE;
   const north = NORTH - EDGE;
+  const width = EDGE * 2;
   /** The pack's railing is 2.5 m long, with its pivot at its left end. */
-  const stretch = (EDGE * 2) / 2.5;
+  const stretch = width / 2.5;
+  const rim = DECK - 0.02;
   return [
     // Two bearers on the leg tops carry the boards out past them.
     ...[-WAIST, WAIST].map(z =>
-      block('box', 'wood', [0, DECK - 0.2, NORTH + z], [EDGE * 2, 0.2, 0.24]),
+      beam([-EDGE, rim - 0.2, NORTH + z], [EDGE, rim - 0.2, NORTH + z], 0.24),
     ),
-    block('box', 'wood', [0, DECK, NORTH], [EDGE * 2, 0.22, EDGE * 2]),
+    // A rim timber round the edge, under the boards.
+    beam([-EDGE, rim, south - 0.1], [EDGE, rim, south - 0.1], 0.2),
+    beam([-EDGE, rim, north + 0.1], [EDGE, rim, north + 0.1], 0.2),
+    beam([-EDGE + 0.1, rim, north], [-EDGE + 0.1, rim, south], 0.2),
+    beam([EDGE - 0.1, rim, north], [EDGE - 0.1, rim, south], 0.2),
+    // The pack's plank floor, its pivot at the north-west corner.
+    piece('SM_Bld_Base_Floor_Combined_01', [-EDGE, FLOOR - 0.01, north], 0, [
+      stretch,
+      1.6,
+      stretch,
+    ]),
     // Two half lengths on the south leave a gap where the ladder comes up.
     piece('SM_Bld_Railing_Half_01', [-EDGE, FLOOR, south - 0.07], 0),
     piece('SM_Bld_Railing_Half_01', [EDGE - 1.25, FLOOR, south - 0.07], 0),
@@ -139,6 +169,15 @@ function deck(): Part[] {
       1,
       1,
     ]),
+    // The beacon, at the back corner, clear of the men at the front rail.
+    ...fireBowl(1.05, NORTH - 1.05, FLOOR),
+    // The alarm bell, hung from the front beam beside the way up.
+    piece(
+      'SM_Bld_Shrine_02_Bell_01',
+      [0.75, EAVES - 0.22, NORTH + HOOD],
+      0,
+      0.42,
+    ),
   ];
 }
 
@@ -154,39 +193,36 @@ function ladder(): Part[] {
   }));
 }
 
-/** Trodden earth in overlapping patches, each a hair higher than the last. */
+/**
+ * The guards' yard: crossed stakes either side of the way to the ladder,
+ * mantlets stood ready, a watch fire with wood to feed it, water and a seat.
+ * (The trodden earth is the ground's own: render/pathPaint.ts.)
+ */
 const yard: readonly Part[] = [
-  block('drum', 'earth', [0, 0, NORTH], [6.6, 0.03, 5.8]),
-  block('drum', 'earth', [0.3, 0, 1.8], [5.4, 0.035, 4], 12),
-  block('drum', 'earth', [-2.2, 0, -0.4], [3, 0.025, 3.8], -8),
-  block('drum', 'earth', [2.2, 0, -1.2], [3, 0.04, 3.4], 20),
+  stakes(-2.55, 3.35),
+  stakes(2.55, 3.35),
+  mantlet(-1.55, 2.05, 15),
+  mantlet(1.6, 2.1, -20),
+  mantlet(3.2, 0.3, -80),
+  ...brazier(-2.85, 1.55),
+  firewood(-3.05, -0.75, 80),
+  firewood(-3.1, -1.65, 95),
+  piece('SM_Prop_Stool_01', [-2.15, 0, 2.2], 20),
+  piece('SM_Prop_Barrel_01', [3, 0, -1.6]),
 ];
 
 const watchtower: BuildingRecipe = {
   key: 'watchtower',
   name: 'Watchtower',
   size: 2,
-  tell: 'tall lookout on leaning legs over an open yard',
+  tell: 'tall lookout under a wide high hood, on braced leaning legs',
   parts: [
-    ...yard,
     ...tower(),
     ...deck(),
     ...ladder(),
-    {roof: 'thatch', at: [0, EAVES, NORTH], size: [3.1, 2.9, 1.3]},
-    // The alarm bell, hung from the front beam beside the way up.
-    piece(
-      'SM_Bld_Shrine_02_Bell_01',
-      [0.55, EAVES - 0.16, NORTH + HOOD],
-      0,
-      0.4,
-    ),
-    // The guards' yard: a watch fire, wood to feed it, water and a seat.
-    piece('SM_Prop_Brazier_01', [2.5, 0, 2.3]),
-    piece('SM_Prop_Brazier_01_Insert_01', [2.5, 0, 2.3]),
-    ...logStack(-3, -1, 1.5, 2, 0.3, -90),
-    piece('SM_Prop_Stool_01', [1.9, 0, 2.8], 20),
-    piece('SM_Prop_Barrel_01', [3, 0, -1.3]),
-    flag(-3, 2.4, 4.6),
+    {roof: 'thatch', at: [0, EAVES, NORTH], size: [4.9, 3.9, 1.75]},
+    ...yard,
+    flag(3.5, 1.75, 5.2),
   ],
 };
 
