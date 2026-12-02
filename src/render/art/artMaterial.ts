@@ -7,6 +7,7 @@
  * It depends on three's shader chunk names (checked with 0.185.1).
  */
 import * as THREE from 'three';
+import {SEAT_COLOURS} from '../../shared/seatColours.ts';
 import {groundHeightUniforms} from '../groundHeights.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {FIT as FIT_ATTRIBUTE} from './bake.ts';
@@ -18,11 +19,20 @@ const LEAF_GLOW = new THREE.Color(0x555555);
 /** What of a texel is too thin to draw. */
 const CUT = 0.4;
 
+/** The seats' colours as an instance's colour holds them, in linear light:
+ * a banner's crest is the one of the seat whose colour its instance has. */
+const SEAT_VECTORS = Array.from({length: 4}, (_, seat) => {
+  const c = new THREE.Color(SEAT_COLOURS[seat] ?? 0);
+  return new THREE.Vector3(c.r, c.g, c.b);
+});
+
 const VERTEX_PARS = /* glsl */ `
 attribute vec2 aUv;
 attribute vec3 aArt;
+uniform vec3 uSeats[4];
 varying vec2 vArtUv;
-varying vec3 vArt;`;
+varying vec3 vArt;
+varying float vSeat;`;
 
 /** At the start of main, so that it is there whatever else has patched the
  * shader: the walkers' skinning replaces the chunks that follow. */
@@ -33,18 +43,31 @@ vArt = aArt;`;
 const FRAGMENT_PARS = /* glsl */ `
 uniform highp sampler2DArray uArt;
 varying vec2 vArtUv;
-varying vec3 vArt;`;
+varying vec3 vArt;
+varying float vSeat;`;
 
 /** The instance's colour is the owner's, and only where the vertex says. */
 const COLOR_VERTEX = /* glsl */ `
 vColor = vec4( 1.0 );
 vColor.rgb *= color;
+vSeat = 0.0;
 #ifdef USE_INSTANCING_COLOR
-vColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, aArt.y );
+vColor.rgb *= mix( vec3( 1.0 ), instanceColor.rgb, min( aArt.y, 1.0 ) );
+float seatBest = 1e9;
+for ( int s = 0; s < 4; s ++ ) {
+  vec3 seatD = instanceColor.rgb - uSeats[ s ];
+  float seatSq = dot( seatD, seatD );
+  if ( seatSq < seatBest ) { seatBest = seatSq; vSeat = float( s ); }
+}
 #endif`;
 
+/** A crest (vArt.z of 2) is the first of four in a two by two sheet
+ * (tools/art/cutCrests.py), whose rows run down: the seat's is that many
+ * cells right and down. */
 const SAMPLE = /* glsl */ `
-vec4 artTexel = texture( uArt, vec3( vArtUv, floor( vArt.x + 0.5 ) ) );`;
+vec2 artUv = vArtUv;
+if ( vArt.z > 1.5 ) artUv += vec2( mod( vSeat, 2.0 ) * 0.5, floor( vSeat * 0.5 ) * 0.5 );
+vec4 artTexel = texture( uArt, vec3( artUv, floor( vArt.x + 0.5 ) ) );`;
 
 /** A footing's bottom, deeper than anything else of a building goes, in
  * metres: every vertex below this is brought down to the ground. */
@@ -125,6 +148,7 @@ export function patchArt(
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
     shader.uniforms['uArt'] = atlas.uniform;
+    shader.uniforms['uSeats'] = {value: SEAT_VECTORS};
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>${VERTEX_PARS}`)
       .replace('void main() {', `void main() {${VERTEX}`)
@@ -156,7 +180,7 @@ diffuseColor *= artTexel;`,
       )
       .replace(
         '#include <emissivemap_fragment>',
-        `totalEmissiveRadiance += artTexel.rgb * vec3( ${LEAF_GLOW.r.toFixed(4)} ) * vArt.z;`,
+        `totalEmissiveRadiance += artTexel.rgb * vec3( ${LEAF_GLOW.r.toFixed(4)} ) * min( vArt.z, 1.0 );`,
       );
   };
   material.customProgramCacheKey = () => `${key()}|art:${lit}:${fit}`;

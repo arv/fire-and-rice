@@ -223,7 +223,17 @@ main roof where the far end ends, or it pokes out of the back.
 **Banners.** A building's banner is the pack's own nobori pole, `SM_Prop_Banner_04`
 (4.66 m, a cross-bar reaching 1.22 m along its +z, cords), scaled to the flag's
 height, with a plain whole cloth of the owner's colour hung from the bar (coloured
-by `team`), edged with thin cream bands, and the pack's own family crest on it. `crestOf` in `lib/assemble.ts` cuts the crest (cream lozenges in a ring) out of the atlas `T_PolygonSamuraiEmpire_01_A.png` at 188,1480, 400 px across, into a 256 px canvas with the navy cleared, in memory at load, so nothing derived from the pack is saved. It costs one more 1024 px layer in the game's texture array. `dropCloth` in `lib/assemble.ts` removes the pack's own
+by `team`), edged with thin cream bands, and the pack's own family crest on it, one for each seat: the ring of lozenges for
+seat 0 (blue), the tomoe for 1 (red), the star in a ring for 2 (purple) and the
+reel for 3 (amber). `tools/art/cutCrests.py` cuts the four out of the atlas
+`T_PolygonSamuraiEmpire_01_A.png` once, into `synty/glb/textures/Serf_Crests_01.png`
+(a 1024 px sheet, cream on clear, in the private art folder like the rest of the
+pack's textures; run it again if the atlas changes). The banner's crest quad is
+flagged (`userData.crest`, which `bake.ts` writes as `aArt.z` = 2), and the art
+material's shader (`artMaterial.ts`) moves it to the cell of the seat whose
+colour the instance has, so one baked building shows each owner's own crest. In
+the preview the crest follows the `team` colour. The sheet is one more layer of
+the game's texture array. `dropCloth` in `lib/assemble.ts` removes the pack's own
 cloth from the mesh (the triangles in the plane x = 0 with UVs under 0.2 and v
 0.3 to 0.5 of the atlas). Keeping it was tried and looked broken from the game
 camera: its quad and crest panel are offset from each other, and the navy is

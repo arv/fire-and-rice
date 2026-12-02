@@ -1,5 +1,6 @@
 /** Turns a building recipe into a three.js group, in metres. */
 import * as THREE from 'three';
+import {SEAT_COLOURS} from '../../../src/shared/seatColours.ts';
 import type {
   BlockPart,
   BuildingRecipe,
@@ -188,44 +189,30 @@ function dropCloth(pole: THREE.Object3D): void {
   });
 }
 
-/** The mon cut out of the pack's atlas, one for each library. */
-const crests = new WeakMap<ArtLibrary, Promise<THREE.Texture | null>>();
+/** The four crests' sheet, cut once from the pack's atlas by
+ * tools/art/cutCrests.py and kept in the private art folder: seat 0's is the
+ * first cell, then right, then down. */
+const CRESTS = 'Serf_Crests_01.png';
 
-/**
- * The pack's own family crest (four lozenges in a ring, cream on navy, at
- * 188,1480 and 400 px across in its 4096 px atlas) cut out as cream on clear:
- * every texel as light as the cream is kept, the navy is let go. It is made in
- * memory from the private art, and nothing of it is saved.
- */
-function crestOf(library: ArtLibrary): Promise<THREE.Texture | null> {
-  let crest = crests.get(library);
-  if (!crest) {
-    crest = (async () => {
-      const atlas = library.texture('T_PolygonSamuraiEmpire_01_A.png');
-      await library.texturesReady();
-      const image = atlas.image as HTMLImageElement | undefined;
-      if (!image?.width) return null;
-      const k = image.width / 4096;
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = 256;
-      const g = canvas.getContext('2d', {willReadFrequently: true})!;
-      g.drawImage(image, 188 * k, 1480 * k, 400 * k, 400 * k, 0, 0, 256, 256);
-      const pixels = g.getImageData(0, 0, 256, 256);
-      for (let i = 0; i < pixels.data.length; i += 4) {
-        const light = pixels.data[i]!;
-        pixels.data[i + 3] = Math.max(0, Math.min(255, (light - 120) * 5));
-      }
-      g.putImageData(pixels, 0, 0);
-      const texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      return texture;
-    })();
-    crests.set(library, crest);
+/** The geometry of a quad that shows one cell of the sheet, by seat. */
+const crestGeometries = new Map<number, THREE.PlaneGeometry>();
+
+function crestGeometry(seat: number): THREE.PlaneGeometry {
+  let geometry = crestGeometries.get(seat);
+  if (!geometry) {
+    geometry = new THREE.PlaneGeometry(1, 1);
+    const uv = geometry.getAttribute('uv');
+    // The sheet's rows run down, and a quad's v runs up.
+    const [du, dv] = [(seat % 2) * 0.5, Math.floor(seat / 2) * 0.5];
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, du + uv.getX(i) * 0.5, dv + (1 - uv.getY(i)) * 0.5);
+    }
+    crestGeometries.set(seat, geometry);
   }
-  return crest;
+  return geometry;
 }
 
-const crestGeometry = new THREE.PlaneGeometry(1, 1);
+const crestMaterials = new WeakMap<THREE.Texture, THREE.Material>();
 
 /**
  * An owner's banner: the pack's own nobori pole, cross-bar and cords, with a
@@ -262,19 +249,25 @@ async function buildPackFlag(
   });
   cloth.castShadow = true;
   group.add(pole, cloth, ...bands);
-  const texture = await crestOf(library);
-  if (texture) {
-    const mon = new THREE.Mesh(
-      crestGeometry,
-      new THREE.MeshLambertMaterial({
+  {
+    const texture = library.texture(CRESTS);
+    await library.texturesReady();
+    let material = crestMaterials.get(texture);
+    if (!material) {
+      material = new THREE.MeshLambertMaterial({
         map: texture,
         alphaTest: 0.5,
         side: THREE.DoubleSide,
-      }),
-    );
+      });
+      crestMaterials.set(texture, material);
+    }
+    // The preview shows the crest of the seat whose colour this is; the game
+    // draws the first cell and the shader moves it to the owner's seat.
+    const seat = Math.max(0, SEAT_COLOURS.indexOf(team));
+    const mon = new THREE.Mesh(crestGeometry(seat), material);
+    mon.userData['crest'] = true;
     mon.scale.set(0.74 * scale, 0.74 * scale, 1);
     mon.position.set(0.62 * scale, top - length * 0.27, 0.025);
-    // The same on the back, turned about.
     const back = mon.clone();
     back.position.z = -0.025;
     group.add(mon, back);
