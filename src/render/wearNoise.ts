@@ -71,3 +71,22 @@ function paint(): THREE.DataTexture {
 let noise: THREE.DataTexture | null = null;
 
 export const wearTexture = (): THREE.DataTexture => (noise ??= paint());
+
+/**
+ * Where snow goes first as it thaws, in a shader that has this noise: about
+ * -1 where it lies longest to 1 where it goes first, in soft banks several
+ * tiles across. The ground (groundTexture.ts) and the grass that stands in it
+ * (grassField.ts) both read it, so that a tuft is snowed in only where the
+ * ground is. It is made of smooth noise alone: the painted soil would draw its
+ * cracks and stones on the snow's edge. `snowCover` is how far the snow
+ * reaches for `uSnow` of it, against the same numbers.
+ */
+export const SNOW_BANKS = /* glsl */ `
+float snowBanks( sampler2D wear, vec2 at ) {
+  vec2 a = mat2( 0.927, -0.375, 0.375, 0.927 ) * at / 47.0;
+  vec2 b = mat2( 0.588, 0.809, -0.809, 0.588 ) * at / 21.0;
+  return ( textureLod( wear, a, 0.0 ).g - 0.5 ) * 1.5
+    + ( textureLod( wear, b, 0.0 ).g - 0.5 ) * 0.7;
+}
+float snowCover( float snow ) { return pow( snow, 0.65 ) * 2.4 - 1.2; }
+`;

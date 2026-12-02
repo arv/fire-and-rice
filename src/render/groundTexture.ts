@@ -20,7 +20,7 @@ import {
   TRAMPLED,
 } from './palette.ts';
 import {COBBLE_SPAN, cobbleTexture} from './roadTexture.ts';
-import {WEAR_SPAN, wearTexture} from './wearNoise.ts';
+import {SNOW_BANKS, WEAR_SPAN, wearTexture} from './wearNoise.ts';
 
 const GROUND_PIXELS = 1024;
 const STONE_PIXELS = 512;
@@ -274,7 +274,7 @@ export function groundMaterial(
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform sampler2D uSlab;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform vec4 uGrassSeason;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform sampler2D uCobbles;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uStone;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;\nvarying float vGroundY;\nuniform sampler2D uMeadow;\n${SNOW_UNIFORM}`,
+        `#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform sampler2D uSlab;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform vec4 uGrassSeason;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform sampler2D uCobbles;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uStone;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;\nvarying float vGroundY;\nuniform sampler2D uMeadow;\n${SNOW_UNIFORM}${SNOW_BANKS}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -377,43 +377,30 @@ export function groundMaterial(
             diffuseColor.rgb = mix(c, seasonal, uGrassSeason.a * turfOnly);
           }
           // Snow. It lies everywhere but where it thaws first: round the
-          // buildings, down the paths and along the shores, with a ragged,
-          // feathered edge, and as it melts (uSnow falls) it draws back from
-          // those in patches that the noise shapes. Where it has gone the
-          // ground is wet and blue-grey while winter lasts, and only at the
-          // edge of what lingers in spring.
+          // buildings, down the paths and along the shores, and as it melts
+          // (uSnow falls) it draws back from those in soft banks. Its edge is
+          // wide and thin, with the grass standing up through it, and the
+          // ground beside it is wet: darker and duller, but still itself.
           if (uSnow > 0.001) {
-            float shore = 1.0 - smoothstep(-0.18, 0.04, vGroundY + (near.r - 0.5 + bays * 0.5) * 0.1);
-            // Broad, smooth patches, and only a little finer noise to
-            // feather their edges.
-            float thaw = -0.12
-              + broad.g * 1.6 + bays * 0.9 - rough * 0.3
-              + near.r * 0.22 + near.b * 0.16
-              + smoothstep(0.1, 0.8, yardField) * 1.15
-              + max(worn * 1.05, laid) * 0.8 + trodden * 0.12
-              + shore * 1.4;
-            float cover = uSnow * 1.45 - 0.68;
-            float lying = smoothstep(thaw - 0.1, thaw + 0.1, cover);
-            float wet = max(
-              smoothstep(thaw - 0.4, thaw - 0.04, cover),
-              smoothstep(0.6, 0.95, uSnow) * (1.0 - shore * 0.4)
-            ) * (1.0 - lying);
+            float banks = snowBanks(uWear, at);
+            float shore = 1.0 - smoothstep(-0.18, 0.04, vGroundY + (near.r + banks * 0.3) * 0.1);
+            float thaw = banks + near.r * 0.16 + near.b * 0.08
+              + smoothstep(0.1, 0.8, yardField) * 1.5
+              + max(worn * 1.4, laid * 1.1) + trodden * 0.15
+              + shore * 1.8;
+            float depth = snowCover(uSnow) - thaw;
+            // Blades stand out of what is thin.
+            float lying = smoothstep(-0.12, 0.42, depth - clamp(tip, -0.4, 0.8) * 0.3 * (1.0 - bare));
+            float wet = max(smoothstep(-0.7, 0.0, depth) * 0.6, smoothstep(0.6, 0.95, uSnow)) * (1.0 - lying);
             vec3 c = diffuseColor.rgb;
             float lum = dot(c, vec3(0.3, 0.59, 0.11));
-            vec3 damp = mix(vec3(lum) * vec3(0.8, 0.92, 1.1) * 1.6, vec3(0.38, 0.44, 0.52), 0.6);
-            diffuseColor.rgb = mix(c, damp, wet * 0.75);
+            diffuseColor.rgb = mix(c, mix(c, vec3(lum) * vec3(1.0, 0.98, 0.94), 0.45) * 0.78, wet);
             // White, softly uneven: bluer in the hollows of the drifts.
-            vec3 snow = ${SNOW_ALBEDO} * (0.92 + broad.g * 0.12 + near.b * 0.05);
-            snow = mix(snow, snow * vec3(0.84, 0.91, 1.0), clamp(0.15 - rough * 1.6, 0.0, 1.0) * 0.55);
-            // What pokes through: dry tufts of grass, a few dark stones and
-            // twigs.
-            float tufts = smoothstep(0.6, 0.75, tip + near.r * 0.35) * smoothstep(0.28, 0.42, near.r) * (1.0 - packed);
-            float stones = smoothstep(0.55, 0.4, dot(crumbs, vec3(0.333))) * smoothstep(0.3, 0.4, broad.r + near.r * 0.4);
-            vec3 straw = vec3(0.36, 0.27, 0.13) * clamp(dot(blades, vec3(0.333)), 0.6, 1.4);
-            snow = mix(snow, straw, tufts * 0.85);
-            snow = mix(snow, vec3(0.07, 0.075, 0.08) * (0.7 + lumps), stones * 0.8);
+            vec3 snow = ${SNOW_ALBEDO} * (0.94 + broad.g * 0.08 + near.b * 0.04);
+            snow = mix(snow, snow * vec3(0.84, 0.91, 1.0), smoothstep(0.0, 0.35, broad.g) * 0.4);
             diffuseColor.rgb = mix(diffuseColor.rgb, snow, lying);
-          }        }`,
+          }
+        }`,
       );
   };
   material.customProgramCacheKey = () => 'painted-ground';
