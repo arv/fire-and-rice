@@ -21,7 +21,7 @@ import {Chunked} from './art/chunked.ts';
 import {isOpen} from './art/landscapePlan.ts';
 import {fogged, type Fog} from './fog.ts';
 import {heightAt} from './heights.ts';
-import {meadowAt, meadowColour, soilAt} from './meadow.ts';
+import {meadowAt, meadowColour, soilShare} from './meadow.ts';
 import {vnoise} from './noise.ts';
 import {Painting, blend, pick, random, rgb} from './paintKit.ts';
 import {MEADOW_SHARE, TERRAIN_COLOURS, grassOlive} from './palette.ts';
@@ -30,11 +30,12 @@ import {ribbonCover, type PerPath} from './pathRibbon.ts';
 const CLUMP = 'clump';
 const MAX_PER_TILE = 4;
 /** How far a clump's tips stand over the ground's own brightness. */
-const LIFT = 2.7;
+const LIFT = 3.3;
 
 const tint = new THREE.Color();
 const olive = new THREE.Color(grassOlive);
 const base = new THREE.Color(TERRAIN_COLOURS[Terrain.flat]!);
+const DRY = new THREE.Color(1.5, 1.1, 0.55);
 const cover: PerPath = {trail: 0, road: 0};
 const matrix = new THREE.Matrix4();
 const at = new THREE.Vector3();
@@ -67,7 +68,7 @@ export class GrassField {
   ) {
     this.#map = map;
     this.#sprite = grassSprite();
-    this.#geometry = tuftQuads(0.5, 0.34);
+    this.#geometry = tuftQuads(0.6, 0.42);
     const material = new THREE.MeshLambertMaterial({
       map: this.#sprite,
       alphaTest: 0.5,
@@ -167,12 +168,16 @@ export class GrassField {
       // Beds of long grass, and a stray clump here and there between.
       const bed = vnoise(65, x, y, 4.2);
       const roll = hash2(i, 401);
-      const thick = bed > 0.57;
-      const n = thick ? 2 + ((roll * 3) | 0) : roll < 0.16 ? 1 : 0;
+      const thick = bed > 0.5;
+      const n = thick ? 2 + ((roll * 3) | 0) : roll < 0.3 ? 1 : 0;
       for (let k = 0; k < Math.min(n, MAX_PER_TILE); k++) {
         const px = x + 0.08 + hash2(i * 3 + k, 402) * 0.84;
         const pz = y + 0.08 + hash2(i * 3 + k, 403) * 0.84;
-        if (soilAt(px, pz) > 0.35 || this.#onPath(px, pz)) continue;
+        // A few tufts stand inside a patch of bare earth, dry and pale; the
+        // rest keep out of it.
+        const worn = soilShare(map, px, pz) > 0.35;
+        if (worn && hash2(i * 3 + k, 407) > 0.2) continue;
+        if (this.#onPath(px, pz)) continue;
         const size = (thick ? 0.78 : 0.56) + hash2(i * 3 + k, 404) * 0.55;
         at.set(px, heightAt(map, px, pz) - 0.02, pz);
         turn.setFromAxisAngle(
@@ -187,6 +192,7 @@ export class GrassField {
         tint.g *= base.g / olive.g;
         tint.b *= base.b / olive.b;
         tint.multiplyScalar(LIFT * (0.82 + hash2(i * 3 + k, 406) * 0.4));
+        if (worn) tint.multiply(DRY);
         this.#chunked.add(chunk, CLUMP, matrix, tint);
       }
     }
