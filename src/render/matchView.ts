@@ -506,6 +506,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
         seasonal = buildings.setTime(msg.tick);
         const winter = seasonAt(msg.tick) === Season.winter;
         weather.setSnowfall(look.snowfall);
+        roofSnow.value = look.roofSnow;
         snowing = winter ? 1 : 0;
         if (msg.weather) weather.set(msg.weather);
       }
@@ -541,7 +542,6 @@ export function createMatchView(init: MatchViewInit): WorldView {
       // The snow comes and goes over a few seconds.
       const lying = ground.snow.value;
       ground.snow.value += Math.max(-dt / 4, Math.min(dt / 4, snowing - lying));
-      roofSnow.value = ground.snow.value;
       const gloom = weather.frame(
         gameMs,
         dt,

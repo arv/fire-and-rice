@@ -18,6 +18,7 @@ import {
   TABLE_WIDTH,
   type YearLook,
 } from '../seasonLook.ts';
+import {WEAR_SPAN, wearTexture} from '../wearNoise.ts';
 
 /** What every seasonal material reads. One set to a view. */
 export interface SeasonUniforms {
@@ -75,51 +76,86 @@ export function disposeYear(uniforms: SeasonUniforms): void {
  * number. */
 export const SNOW_ALBEDO = 'vec3( 1.0, 1.05, 1.15 )';
 
-/** How much snow lies on the roofs, 0..1: the ground's own, which the match
- * view eases over a few seconds as winter comes and goes. */
+/** How much snow lies on the roofs, props and rocks, 0..1: by the tick
+ * (seasonLook.ts, `roofSnow`). */
 export const roofSnow = {value: 0};
 
 /**
- * Snow on whatever of a building faces the sky (its roofs; its fields have
- * their own look and are left, and so is the team's colour), taught after
- * whatever the material was taught before: it needs `artMaterial`'s `aArt` and
- * `aFit`.
+ * Snow on whatever of a building, or a rock or prop of the land, faces the
+ * sky, taught after whatever the material was taught before: it needs
+ * `artMaterial`'s `aArt` (and its `aFit` if `fitted`, as a building's is).
+ *
+ * It lies in patches: thick on what is flat (a ledge, a crate's lid, the top
+ * of a rock), thinner and broken on a pitched roof and gone from what is
+ * steep, a little thicker the higher it is on the building, and broken up by
+ * noise fixed to the building, so that it neither swims nor repeats from one
+ * house to the next. Its edges are soft and frosted. As it melts the patches
+ * shrink, the steep parts first. Enough of a roof shows through that thatch
+ * and the two kinds of tile still tell the tiers apart. A field (`aFit`) has
+ * its own look and is left, and so is the owner's colour.
  */
-export function snowyRoofs(material: THREE.Material): void {
+export function snowyRoofs(material: THREE.Material, fitted = true): void {
   const before = material.onBeforeCompile.bind(material);
   const key = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
     shader.uniforms['uRoofSnow'] = roofSnow;
+    shader.uniforms['uRoofNoise'] = {value: wearTexture()};
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vRoofUp;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying float vRoofUp;\nvarying vec3 vRoofAt;',
+      )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
 {
-  vec3 roofN = normal;
+  mat4 roofM = modelMatrix;
   #ifdef USE_INSTANCING
-  roofN = mat3( instanceMatrix ) * roofN;
+  roofM = roofM * instanceMatrix;
   #endif
-  // Not a field, which has its own snow.
-  vRoofUp = aFit != 0.0 ? 0.0 : normalize( mat3( modelMatrix ) * roofN ).y;
+  vRoofUp = normalize( mat3( roofM ) * normal ).y;
+  ${fitted ? '// Not a field, which has its own snow.\n  if ( aFit != 0.0 ) vRoofUp = 0.0;' : ''}
+  // Where on the building, in tiles across and metres up: the building's
+  // own place, so that the noise goes with it.
+  vRoofAt = vec3( mat3( roofM ) * vec3( transformed.x, 0.0, transformed.z ) ).xzy;
+  vRoofAt.xy += roofM[3].xz;
+  vRoofAt.z = transformed.y;
 }`,
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying float vRoofUp;\nuniform float uRoofSnow;',
+        `#include <common>
+varying float vRoofUp;
+varying vec3 vRoofAt;
+uniform float uRoofSnow;
+uniform sampler2D uRoofNoise;`,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-{
-  float lies = smoothstep( 0.6, 0.9, vRoofUp ) * ( 1.0 - vArt.y ) * uRoofSnow;
-  diffuseColor.rgb = mix( diffuseColor.rgb, ${SNOW_ALBEDO}, lies * 0.93 );
+if ( uRoofSnow > 0.001 && vRoofUp > 0.3 ) {
+  vec3 grain = texture2D( uRoofNoise, vRoofAt.xy / ${(WEAR_SPAN * 0.8).toFixed(1)} ).rgb;
+  // Broad patches, ragged at their edges, crumbs at the edge of that.
+  float rough = grain.g * 0.55 + grain.r * 0.32 + grain.b * 0.13 - 0.5;
+  float lie = smoothstep( 0.4, 0.82, vRoofUp ) * 0.75
+    + smoothstep( 0.965, 0.995, vRoofUp ) * 0.35
+    + clamp( ( vRoofAt.z - 3.5 ) * 0.1, -0.25, 0.25 )
+    + rough * 2.0
+    // Thin snow sits on the light, raised strokes of the roof's own paint
+    // before it fills the dark grooves, so its tiles or thatch show through.
+    + ( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) - 0.2 ) * 0.9;
+  float melt = mix( 1.6, 0.8, uRoofSnow );
+  float lies = smoothstep( melt, melt + 0.24, lie ) * ( 1.0 - min( vArt.y, 1.0 ) );
+  // A frosted rim, thinner, before the bare roof.
+  float rim = smoothstep( melt - 0.14, melt, lie ) * ( 1.0 - min( vArt.y, 1.0 ) ) * 0.4;
+  vec3 snow = ${SNOW_ALBEDO} * ( 0.9 + grain.b * 0.12 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, snow, max( lies * 0.96, rim * uRoofSnow ) );
 }`,
       );
   };
-  material.customProgramCacheKey = () => `${key()}|roof-snow`;
+  material.customProgramCacheKey = () => `${key()}|roof-snow:${fitted}`;
   material.needsUpdate = true;
 }
 
