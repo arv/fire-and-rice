@@ -37,6 +37,8 @@ export const TERRAIN_ROCK: Record<number, number> = {
   [Terrain.forest]: 0,
   [Terrain.water]: 0,
 };
+/** The mossy, damp ground along a waterline. */
+export const BANK_MOSS = 0x233620;
 export const SOIL = 0x57411f;
 /** Earth the meadow has worn through to: redder and lighter than a yard's. */
 export const SOIL_PATCH = 0x6e4a26;

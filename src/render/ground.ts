@@ -13,6 +13,7 @@ import {groundHeightUniforms, paintHeights} from './groundHeights.ts';
 import {groundMaterial} from './groundTexture.ts';
 import {cornerHeight, heightRange, WATER_SURFACE} from './heights.ts';
 import {
+  BANK_MOSS,
   MARGIN_SHADE,
   MEADOW_SHARE,
   SEA,
@@ -252,6 +253,23 @@ interface Mix {
 }
 
 const tint = new THREE.Color();
+const moss = new THREE.Color(BANK_MOSS);
+
+/** Whether a tile has this ground on a tile beside it, corners too. */
+function beside(
+  map: MapSnapshot,
+  x: number,
+  y: number,
+  ground: number,
+): boolean {
+  for (let ny = y - 1; ny <= y + 1; ny++) {
+    for (let nx = x - 1; nx <= x + 1; nx++) {
+      if (nx < 0 || ny < 0 || nx >= map.size || ny >= map.size) continue;
+      if (map.terrain[ny * map.size + nx] === ground) return true;
+    }
+  }
+  return false;
+}
 
 /** The ground at a tile corner, written into `out`. */
 function cornerColour(
@@ -274,6 +292,7 @@ function cornerColour(
       tint.set(sea ? SEA_BED : TERRAIN_COLOURS[map.terrain[idx]!]!);
       tint.multiplyScalar(0.93 + hash2(x, y) * 0.14);
       // The sea runs on past the play square; only land out there is marked.
+      if (!sea && beside(map, x, y, Terrain.water)) tint.lerp(moss, 0.5);
       if (!sea && !inPlayArea(map, x, y)) tint.multiplyScalar(MARGIN_SHADE);
       out.colour.add(tint);
       out.bare += TERRAIN_BARE[map.terrain[idx]!]!;
