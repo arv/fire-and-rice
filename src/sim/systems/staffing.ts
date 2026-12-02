@@ -98,11 +98,11 @@ export function leaveTrade(world: World, unit: Unit): void {
   }
 }
 
-/** The tools a seat's empty posts want and no store has, one for each post
- * (the smithy's most urgent work, smithing.ts). Building sites take turns
- * with a builder and its hammer, so however many wait, they ask for one. */
-export function wantedTools(world: World, owner: Owner): GoodId[] {
-  const out: GoodId[] = [];
+/** A seat's empty posts that want a tool no store has, each asking for its
+ * `missing` (the smithy's most urgent work, smithing.ts). Building sites
+ * take turns with a builder and its hammer, so however many wait, one asks. */
+export function wantedTools(world: World, owner: Owner): Building[] {
+  const out: Building[] = [];
   let forSites = false;
   for (const b of world.buildings.values()) {
     if (b.owner !== owner || b.dead || b.paused) continue;
@@ -111,7 +111,7 @@ export function wantedTools(world: World, owner: Owner): GoodId[] {
       if (forSites) continue;
       forSites = true;
     }
-    out.push(b.missing);
+    out.push(b);
   }
   return out;
 }

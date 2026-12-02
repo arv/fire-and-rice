@@ -348,6 +348,30 @@
   color: inherit;
 }
 
+/* The smith's three lines keep their room whatever he is doing, so the
+ * panel does not jump as he starts and stops (BuildingPanel.tsx). */
+.hud .forge {
+  .forge-head {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 22px;
+  }
+
+  .forge-wait,
+  .forge-why,
+  .bar-row {
+    min-height: 2lh;
+    font-size: 12px;
+  }
+
+  .forge-wait,
+  .bar-row {
+    display: grid;
+    align-items: center;
+  }
+}
+
 .hud .worker {
   display: flex;
   flex-wrap: wrap;

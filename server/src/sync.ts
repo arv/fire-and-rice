@@ -57,6 +57,7 @@ import * as UnitOrder from '../../src/sim/ids/unitOrderEnum.ts';
 import {inPlayArea, MIRRORED_GRIDS, tileBlocks} from '../../src/sim/map.ts';
 import {awayByBuilding} from '../../src/sim/systems/harvestLeave.ts';
 import {historyOf} from '../../src/sim/systems/history.ts';
+import {forgePlan, NO_FORGE_PLAN} from '../../src/sim/systems/smithing.ts';
 import {weatherOf} from '../../src/sim/systems/weather.ts';
 import {SeatVision} from '../../src/sim/visibility.ts';
 import type {MapDelta, World} from '../../src/sim/world.ts';
@@ -237,6 +238,7 @@ function redactBuilding(b: BuildingSnap): BuildingSnap {
     sales: [],
     recipe: -1,
     progress01: 0,
+    forge: {...NO_FORGE_PLAN},
     productivity01: 0,
     status: BuildingStatus.ok,
     missing: 0,
@@ -261,7 +263,10 @@ function snapLiveBuildings(world: World): Map<EntityId, BuildingSnap> {
   const out = new Map<EntityId, BuildingSnap>();
   for (const b of world.buildings.values()) {
     if (!b.dead) {
-      out.set(b.id, snapBuilding(b, inside.get(b.id), away.get(b.id)));
+      out.set(
+        b.id,
+        snapBuilding(b, inside.get(b.id), away.get(b.id), forgePlan(world, b)),
+      );
     }
   }
   return out;

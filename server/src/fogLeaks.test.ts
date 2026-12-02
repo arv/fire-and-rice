@@ -24,10 +24,12 @@ import * as Ability from '../../src/sim/ids/abilityIdEnum.ts';
 import * as Admin from '../../src/sim/ids/adminActionEnum.ts';
 import * as BuildingTypeId from '../../src/sim/ids/buildingTypeIdEnum.ts';
 import * as K from '../../src/sim/ids/commandKindEnum.ts';
+import * as ForgeReason from '../../src/sim/ids/forgeReasonEnum.ts';
 import * as GoodId from '../../src/sim/ids/goodIdEnum.ts';
 import type {CommandKind} from '../../src/sim/ids/types.ts';
 import * as UnitTypeId from '../../src/sim/ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../../src/sim/ids/upgradeIdEnum.ts';
+import {forgePlan} from '../../src/sim/systems/smithing.ts';
 import {placeBuilding, spawnUnit, type Building} from '../../src/sim/world.ts';
 import {
   addSeat,
@@ -425,6 +427,7 @@ describe("a rival's building, as the seat is sent it", () => {
     stock: {},
     recipe: -1,
     progress01: 0,
+    forge: {recipe: -1, inHand: false, why: 0, whom: 0},
     productivity01: 0,
     status: 0,
     missing: 0,
@@ -450,10 +453,12 @@ describe("a rival's building, as the seat is sent it", () => {
     keep.training = [UnitTypeId.ashigaru];
     keep.needs = {[GoodId.rice]: 3};
     keep.inputs = {[GoodId.rice]: 2};
-    const real = snapBuilding(keep, undefined, undefined) as unknown as Record<
-      string,
-      unknown
-    >;
+    const real = snapBuilding(keep, undefined, undefined, {
+      recipe: 1,
+      inHand: true,
+      why: ForgeReason.list,
+      whom: 0,
+    }) as unknown as Record<string, unknown>;
     expect(Object.keys(real).sort()).toEqual(
       [...PUBLIC, ...Object.keys(HIDDEN)].sort(),
     );
@@ -475,6 +480,38 @@ describe("a rival's building, as the seat is sent it", () => {
       ([key, neutral]) => JSON.stringify(real[key]) !== JSON.stringify(neutral),
     );
     expect(differing.length).toBeGreaterThanOrEqual(8);
+  });
+});
+
+describe("a rival's smithy", () => {
+  it('does not say what it forges, or for whom', () => {
+    const c = match();
+    const world = c.room.world!;
+    const rival = c.keep.owner;
+    world.players[rival]!.smithy = [{good: GoodId.spear, keep: 50}];
+    const smithy = placeBuilding(
+      world,
+      BuildingTypeId.smithy,
+      rival,
+      c.keep.x - 4,
+      c.keep.y,
+      {built: true},
+    );
+    // The truth is worth hiding: it would forge a spear for its list.
+    expect(forgePlan(world, smithy)).toMatchObject({
+      why: ForgeReason.list,
+    });
+    expect(forgePlan(world, smithy).recipe).toBeGreaterThanOrEqual(0);
+    c.seat.view!.vision.visible[tileIdx(smithy.x, smithy.y, world.map.size)] =
+      1;
+    sendInit(c.room, c.seat);
+    const init = decodeState(c.frames.at(-1)!);
+    if (init?.kind !== 'init') throw new Error('no init frame');
+    const seen = (init.json as {buildings: BuildingSnap[]}).buildings.find(
+      b => b.id === smithy.id,
+    );
+    expect(seen).toBeDefined();
+    expect(seen!.forge).toEqual({recipe: -1, inHand: false, why: 0, whom: 0});
   });
 });
 

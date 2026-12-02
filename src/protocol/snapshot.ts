@@ -15,6 +15,11 @@ import {awayByBuilding} from '../sim/systems/harvestLeave.ts';
 import {distributionsOf} from '../sim/systems/logisticsPriorities.ts';
 import {populationCapOf, populationOf} from '../sim/systems/population.ts';
 import {cargoSlice} from '../sim/systems/shippingState.ts';
+import {
+  forgePlan,
+  NO_FORGE_PLAN,
+  type ForgePlan,
+} from '../sim/systems/smithing.ts';
 import {samuraiOf} from '../sim/systems/soldiers.ts';
 import {stipendOwed} from '../sim/systems/stipendArrears.ts';
 import {getSlice} from '../sim/systems/system.ts';
@@ -105,6 +110,7 @@ export function snapBuilding(
   b: Building,
   troops: TroopSnap[] = [],
   away = 0,
+  forge: Readonly<ForgePlan> = NO_FORGE_PLAN,
 ): BuildingSnap {
   return {
     id: b.id,
@@ -134,6 +140,7 @@ export function snapBuilding(
         : fraction(b.buildTicks, b.buildTotal),
     recipe: b.recipe,
     progress01: fraction(b.progress, b.cycleTicks),
+    forge: {...forge},
     productivity01: Math.round(b.productivity * 100) / 100,
     status: b.status,
     missing: b.missing,
@@ -184,6 +191,7 @@ export function previewBuilding(
     build01: 1,
     recipe: -1,
     progress01: 0,
+    forge: {...NO_FORGE_PLAN},
     productivity01: 0,
     status: BuildingStatus.ok,
     missing: 0,
@@ -205,7 +213,9 @@ export function snapBuildings(world: World): BuildingSnap[] {
   const out: BuildingSnap[] = [];
   for (const b of world.buildings.values()) {
     if (!b.dead) {
-      out.push(snapBuilding(b, inside.get(b.id), away.get(b.id)));
+      out.push(
+        snapBuilding(b, inside.get(b.id), away.get(b.id), forgePlan(world, b)),
+      );
     }
   }
   return out;

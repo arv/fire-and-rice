@@ -29,6 +29,7 @@ import type {
   UpgradeId,
 } from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
+import type {ForgePlan} from '../sim/systems/smithing.ts';
 import type {Weather} from '../sim/systems/weather.ts';
 import type {PlayerCommand} from '../sim/tick.ts';
 import type {MapDelta} from '../sim/world.ts';
@@ -82,6 +83,9 @@ export interface BuildingSnap {
   recipe: number;
   /** The production cycle in hand, 0..1; 0 when none is running. */
   progress01: number;
+  /** A smithy's good in hand, or the one it would start next, and whom it
+   * is for (sim/systems/smithing.ts). Neutral for other buildings. */
+  forge: ForgePlan;
   /** Share of the last five minutes spent working, 0..1. */
   productivity01: number;
   /** Why it is or is not working: the idle icon. */

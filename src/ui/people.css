@@ -76,6 +76,13 @@
     &.off .item {
       color: var(--faint);
     }
+
+    /* The good the smith has in hand, or will start next: marked in the
+     * gap before it, so the line keeps its width. */
+    &.now .item {
+      color: var(--ink);
+      box-shadow: -3px 0 var(--good);
+    }
   }
 
   .targets .item {

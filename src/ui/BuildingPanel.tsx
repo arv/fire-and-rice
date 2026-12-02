@@ -34,6 +34,7 @@ import {
   auraBonus,
   auraReach,
   ceremonyLine,
+  forgeView,
   hasCycle,
   inputLines,
   garrisonBonus,
@@ -46,6 +47,7 @@ import {
   stillNeeded,
   upgradeOffers,
   workerLine,
+  type ForgeView,
   type InputLine,
   type SaleLine,
   type UpgradeOffer,
@@ -155,6 +157,34 @@ function Pile(props: {title: string; amounts: GoodAmounts}): JSX.Element {
   );
 }
 
+/** What the smith has in hand, or will start next and what for. Three
+ * lines whatever it is doing, so nothing below moves as it starts and
+ * stops. */
+function Forge(props: {view: ForgeView}): JSX.Element {
+  return (
+    <section class="forge">
+      <h3>The smith</h3>
+      <div class="forge-head">
+        <Show when={props.view.good} fallback={<Glyph name="check" />}>
+          <GoodIcon good={props.view.good || 1} />
+        </Show>
+        <span>{props.view.head}</span>
+      </div>
+      <Show
+        when={props.view.inHand}
+        fallback={<div class="forge-wait">{props.view.wait}</div>}
+      >
+        <Bar
+          label="Done"
+          value={props.view.progress}
+          about="How far the smith has come with it."
+        />
+      </Show>
+      <div class="forge-why faint">{props.view.why}</div>
+    </section>
+  );
+}
+
 /** What is left of a building that can be attacked. */
 function Health(props: {building: BuildingSnap}): JSX.Element {
   return (
@@ -259,6 +289,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
   const status = createMemo(() => statusLine(b()));
   const worker = createMemo(() => workerLine(b()));
   const inputs = createMemo(() => inputLines(b()));
+  const forge = createMemo(() => forgeView(b()));
   // What stands around it: looked at again every half second, as the
   // mirror it comes from announces nothing.
   const around = createMemo(() => {
@@ -358,6 +389,8 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             {isSite() && !b().paused ? 'Building site' : status().text}
           </Info>
         </Show>
+
+        <Show when={forge()}>{view => <Forge view={view()} />}</Show>
 
         <Show when={isSite()}>
           <section>
@@ -536,11 +569,13 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
 
         <Show when={hasCycle(b())}>
           <section>
-            <Bar
-              label="This cycle"
-              value={b().progress01}
-              about="How far the work in hand has come."
-            />
+            <Show when={!forge()}>
+              <Bar
+                label="This cycle"
+                value={b().progress01}
+                about="How far the work in hand has come."
+              />
+            </Show>
             <Bar
               label="Last 5 minutes"
               value={b().productivity01}

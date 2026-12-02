@@ -11,12 +11,20 @@ import {
 } from '../sim/defs/goods';
 import {SALTPETRE_PRICE} from '../sim/defs/market';
 import {professionDef} from '../sim/defs/professions';
+import {unitDef} from '../sim/defs/units';
 import {UPGRADE_DEFS, upgradeDef, type UpgradeDef} from '../sim/defs/upgrades';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
+import * as ForgeReason from '../sim/ids/forgeReasonEnum.ts';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
-import type {BuildingStatus, GoodId as Good, PolicyId} from '../sim/ids/types';
+import type {
+  BuildingStatus,
+  BuildingTypeId as BuildingType,
+  GoodId as Good,
+  PolicyId,
+  UnitTypeId as UnitType,
+} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {salePrice, SELLABLE_GOODS} from '../sim/market';
 /**
@@ -66,10 +74,11 @@ const STATUS_WORDS: Readonly<Record<BuildingStatus, string>> = {
   [Status.paused]: 'Paused',
 };
 
-/** The recipe in hand, or the one it would start with. */
+/** The recipe in hand, or the one it would start with: for a smithy, the
+ * one it has chosen. */
 function recipeOf(b: BuildingSnap): RecipeDef | undefined {
   const {recipes} = buildingDef(b.type);
-  return recipes[b.recipe] ?? recipes[0];
+  return recipes[b.forge.recipe] ?? recipes[b.recipe] ?? recipes[0];
 }
 
 /** Where the general words would mislead. */
@@ -100,7 +109,8 @@ export function statusLine(b: BuildingSnap): StatusLine {
     b.type === BuildingTypeId.smithy &&
     b.state === BuildingState.built &&
     status === Status.ok &&
-    b.progress01 === 0;
+    b.progress01 === 0 &&
+    b.forge.recipe < 0;
   return {
     text: resting
       ? 'Nothing to forge'
@@ -112,6 +122,108 @@ export function statusLine(b: BuildingSnap): StatusLine {
         : status === Status.paused
           ? 'idle'
           : 'warn',
+  };
+}
+
+export interface ForgeView {
+  /** The good in hand or next, for its icon, or 0. */
+  good: Good | 0;
+  /** "Forging: shovel", "Next: shovel" or "Resting". */
+  head: string;
+  /** How far the good in hand has come, 0..1; 0 when none is. */
+  progress: number;
+  inHand: boolean;
+  /** What it waits for before it can start, or why it rests. */
+  wait: string;
+  /** Whom the good is for. */
+  why: string;
+}
+
+function article(name: string): string {
+  return /^[aeiou]/i.test(name) ? `an ${name}` : `a ${name}`;
+}
+
+/** Whom a smithy's good is for, as the sim worked it out (smithing.ts). */
+function forgeWhy(plan: BuildingSnap['forge']): string {
+  switch (plan.why) {
+    case ForgeReason.post:
+      return `For ${article(buildingDef(plan.whom as BuildingType).name.toLowerCase())}, which stands empty without one.`;
+    case ForgeReason.site:
+      return `For a builder: ${article(buildingDef(plan.whom as BuildingType).name.toLowerCase())} site waits for one.`;
+    case ForgeReason.soldier:
+      return `For ${article(unitDef(plan.whom as UnitType).name.toLowerCase())} in training.`;
+    case ForgeReason.list:
+      return 'Your list wants more of it in store.';
+    default:
+      return plan.inHand
+        ? 'Nobody waits for it now. It is finished all the same.'
+        : '';
+  }
+}
+
+/** What stops a smithy starting the good it has chosen. */
+function forgeWait(b: BuildingSnap): string {
+  const status = b.paused ? Status.paused : b.status;
+  switch (status) {
+    case Status.ok:
+      return 'About to start.';
+    case Status.noInput:
+      return b.missing !== NO_GOOD
+        ? `Waiting for ${goodDef(b.missing).name.toLowerCase()}.`
+        : 'Waiting for input.';
+    case Status.noFood:
+      return 'Waiting for food.';
+    case Status.outputFull:
+      return 'Waiting for carriers to clear its door.';
+    case Status.noWorker:
+    case Status.noTool:
+      return 'Waiting for a smith.';
+    default:
+      return `${STATUS_WORDS[status]}.`;
+  }
+}
+
+/**
+ * What a smithy of one's own is forging, or would forge next and what it
+ * waits for, and whom it is for; null for any other building. Always three
+ * lines, so the panel keeps its shape as the smith starts and stops.
+ */
+export function forgeView(b: BuildingSnap): ForgeView | null {
+  if (b.type !== BuildingTypeId.smithy || b.state !== BuildingState.built) {
+    return null;
+  }
+  if (b.paused) {
+    return {
+      good: 0,
+      head: 'Paused',
+      progress: 0,
+      inHand: false,
+      wait: 'Resume it to forge again.',
+      why: '',
+    };
+  }
+  const plan = b.forge;
+  const made = goodEntries(
+    buildingDef(b.type).recipes[plan.recipe]?.outputs ?? {},
+  )[0]?.[0];
+  if (made === undefined) {
+    return {
+      good: 0,
+      head: 'Resting',
+      progress: 0,
+      inHand: false,
+      wait: 'Everything on your list is in store.',
+      why: 'Nobody waits for a tool or weapon either.',
+    };
+  }
+  const name = goodDef(made).name.toLowerCase();
+  return {
+    good: made,
+    head: plan.inHand ? `Forging: ${name}` : `Next: ${name}`,
+    progress: plan.inHand ? b.progress01 : 0,
+    inHand: plan.inHand,
+    wait: plan.inHand ? '' : forgeWait(b),
+    why: forgeWhy(plan),
   };
 }
 
