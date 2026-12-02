@@ -13,7 +13,8 @@
 import * as THREE from 'three';
 import {clamp} from '../shared/math.ts';
 
-/** One revolution of a unit's ring, and one swell, in milliseconds. */
+/** One revolution of the travelling brightness on the ground paint, and
+ * one swell of every mark, in milliseconds. */
 const SPIN_MS = 11000;
 const PULSE_MS = 1700;
 /** How far a unit's ring swells either side of its size. */
@@ -42,18 +43,6 @@ const RADIUS = 0.6;
  * rather than over him. */
 const BAND_HALF = 0.02;
 const SOFTNESS = 0.055;
-/** The edge is only slightly uneven, like a brush stroke: a few slow lobes
- * of different counts, far too shallow and wide to make a tooth. They are
- * all the eye has to see a turning ring move. */
-const LOBES: readonly (readonly [
-  count: number,
-  depth: number,
-  phase: number,
-])[] = [
-  [3, 0.014, 0.6],
-  [5, 0.009, 2.1],
-  [8, 0.004, 4.0],
-];
 const HALO = 0.22;
 const HALO_SOFTNESS = 0.18;
 const FILL = 0.1;
@@ -71,12 +60,7 @@ export function makeRingTexture(): THREE.DataTexture {
       const dx = (x + 0.5) / SIZE - 0.5;
       const dy = (y + 0.5) / SIZE - 0.5;
       const r = Math.sqrt(dx * dx + dy * dy) * 2;
-      const angle = Math.atan2(dy, dx);
-      let at = RADIUS;
-      for (const [count, depth, phase] of LOBES) {
-        at += depth * Math.cos(angle * count + phase);
-      }
-      const d = Math.max(0, Math.abs(r - at) - BAND_HALF) / SOFTNESS;
+      const d = Math.max(0, Math.abs(r - RADIUS) - BAND_HALF) / SOFTNESS;
       const band = Math.exp(-d * d);
       const h = (r - RADIUS) / HALO_SOFTNESS;
       const halo = HALO * Math.exp(-h * h);

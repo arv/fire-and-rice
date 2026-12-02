@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three';
 import type {MapSnapshot} from '../../protocol/messages.ts';
+import {fogged, type Fog} from '../fog.ts';
 import {cornerHeight, WATER_SURFACE} from '../heights.ts';
 
 const VERTEX_PARS = /* glsl */ `
@@ -67,7 +68,7 @@ export class Water {
   #heights: Uint16Array;
   #time = {value: 0};
 
-  constructor(map: MapSnapshot) {
+  constructor(map: MapSnapshot, fog: Fog) {
     this.#map = map;
     const corners = map.size + 1;
     this.#heights = new Uint16Array(corners * corners);
@@ -106,6 +107,8 @@ vWaterAt = (modelMatrix * vec4(transformed, 1.0)).xz;`,
         );
     };
     this.material.customProgramCacheKey = () => 'landscape-water';
+    // After the water's own shader is in: the fog goes over it.
+    fogged(this.material, fog);
   }
 
   /** Take the bed's shape again, after the ground has changed. */

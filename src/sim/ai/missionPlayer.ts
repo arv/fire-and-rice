@@ -185,7 +185,7 @@ const PLAYERS: Readonly<Record<string, () => Player>> = {
   }),
   // The computer player as it comes, against a rival set to Easy.
   harvest: () => ({
-    profile: {...aiProfile(0), earliestAttackTick: minutes(20)},
+    profile: {...aiProfile(0), earliestAttackTick: minutes(18)},
   }),
   province: () => ({
     profile: homebody(

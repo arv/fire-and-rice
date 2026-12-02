@@ -113,6 +113,21 @@ export function createFileStore(dir: string): FileStore {
    */
   const lock = `serf-${dir}-write`;
 
+  /** Run under the lock; a lock that cannot be had (denied, or a context
+   * with none) is a failed write, never a throw into the caller. */
+  const locked = async <T>(
+    attempt: () => Promise<T>,
+    failed: T,
+  ): Promise<T> => {
+    try {
+      return await (navigator.locks
+        ? navigator.locks.request(lock, attempt)
+        : attempt());
+    } catch {
+      return failed;
+    }
+  };
+
   return {
     validName: name => fileNameFor(name) !== null,
 
@@ -137,6 +152,10 @@ export function createFileStore(dir: string): FileStore {
             await writable.close();
             return candidate;
           } catch {
+            // Creating the handle created an empty file, and an empty file
+            // on the shelf reads as a damaged save. This name was free a
+            // moment ago, so the file is ours to take back out.
+            await handle.removeEntry(fileName).catch(() => {});
             return null;
           }
         }
@@ -145,9 +164,7 @@ export function createFileStore(dir: string): FileStore {
       // Without Web Locks (older browsers), the check-then-write above is
       // still the best available: unserialized, it is exactly the behavior
       // this lock exists to improve on, not a reason to refuse the write.
-      return navigator.locks
-        ? navigator.locks.request(lock, attempt)
-        : attempt();
+      return locked(attempt, null);
     },
 
     async replace(name, data) {
@@ -156,6 +173,12 @@ export function createFileStore(dir: string): FileStore {
       const handle = await open(true);
       if (!handle) return false;
       const attempt = async (): Promise<boolean> => {
+        let existed = true;
+        try {
+          await handle.getFileHandle(fileName);
+        } catch {
+          existed = false;
+        }
         try {
           // create: true opens whatever is there, and a writable starts
           // empty unless asked to keep the old bytes — so this is the
@@ -168,12 +191,13 @@ export function createFileStore(dir: string): FileStore {
           await writable.close();
           return true;
         } catch {
+          // A failed write keeps the old bytes (the browser commits on
+          // close); a file this call made is only an empty husk.
+          if (!existed) await handle.removeEntry(fileName).catch(() => {});
           return false;
         }
       };
-      return navigator.locks
-        ? navigator.locks.request(lock, attempt)
-        : attempt();
+      return locked(attempt, false);
     },
 
     async list() {
@@ -183,9 +207,18 @@ export function createFileStore(dir: string): FileStore {
       try {
         for await (const entry of handle.values()) {
           if (entry.kind !== 'file' || !entry.name.endsWith(EXT)) continue;
-          const file = await (entry as FileSystemFileHandle).getFile();
+          const name = entry.name.slice(0, -EXT.length);
+          let file: File;
+          try {
+            file = await (entry as FileSystemFileHandle).getFile();
+          } catch {
+            // One entry the browser will not open must not hide the rest —
+            // it is listed with nothing in it, which a row calls damaged,
+            // and the player can still delete it.
+            file = new File([], entry.name);
+          }
           out.push({
-            name: entry.name.slice(0, -EXT.length),
+            name,
             size: file.size,
             lastModified: file.lastModified,
             file,

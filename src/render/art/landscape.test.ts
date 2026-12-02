@@ -50,7 +50,10 @@ describe('what stands on a resource tile', () => {
       expect(on.length, `kind ${kind}`).toBeGreaterThan(0);
       for (const i of on) {
         const all = nodesAt(map, i);
-        expect(all.length).toBe(kind === Node.tree ? 2 : 1);
+        // A tree and its shrub, or a vent and its bed, are two designs.
+        expect(all.length).toBe(
+          kind === Node.tree || kind === Node.sulfurVent ? 2 : 1,
+        );
         for (const placed of all) {
           expect(designs).toContain(placed.key);
           expect(Math.floor(placed.x)).toBe(i % map.size);

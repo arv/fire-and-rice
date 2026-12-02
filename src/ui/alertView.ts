@@ -123,7 +123,7 @@ export function alertFor(
         tone: 'warn',
         glyph: 'food',
         title: 'Famine',
-        text: 'No rice at the headquarters: no new settlers there.',
+        text: 'No rice left for the headquarters: no new settlers there.',
         at: home,
       };
     case Event.policyAvailable:

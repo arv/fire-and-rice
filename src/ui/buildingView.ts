@@ -154,7 +154,9 @@ export function inputLines(b: BuildingSnap): InputLine[] {
       good: 0,
       need: 1,
       have,
-      missing: b.status === Status.noFood || have === 0,
+      // Only when the worker is stopped for want of it: a last meal still
+      // covers cycles with nothing on the shelf (heavyFood.ts).
+      missing: b.status === Status.noFood,
     });
   }
   return lines;

@@ -26,7 +26,12 @@
  *
  * 106: levelling a site eases a steep hill round it toward its height.
  *
- * (107 and 108 belong to other branches.)
+ * 107: idle carriers gather at spots nobody else stands on or walks to, and
+ * share a tile (at distinct places) only when every spot is taken.
+ *
+ * 108: the famine warning waits until no rice is left that the headquarters
+ * could be fed with (granary shelves it can be carried from, rice in hand),
+ * not just its own shelf; the news is told at different ticks.
  *
  * 109: Easy and Hard computer seats play their own game: a different plan,
  * pace and army, and for Hard the seasons, muskets and sieges. Normal is

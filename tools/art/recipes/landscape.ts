@@ -40,13 +40,27 @@ export interface Mound {
   at: readonly [number, number];
 }
 
-export type LandscapePart = LandscapePiece | GroundPatch | Mound;
+/** A bed of sand laid on the ground, its edge sinking under the grass
+ * (tools/art/lib/sandBed.ts). */
+export interface SandBed {
+  bed: 'sand';
+  /** Dark iron sand, or the yellow crust round a sulfur vent. */
+  kind: 'iron' | 'sulfur';
+  radius: number;
+  /** Picks the drifts and the ragged edge. */
+  seed: number;
+}
+
+export type LandscapePart = LandscapePiece | GroundPatch | Mound | SandBed;
 
 export interface LandscapeRecipe {
   key: string;
   parts: readonly LandscapePart[];
   /** Whether it casts a shadow. The small growth does not. */
   shadow: boolean;
+  /** Whether it has a bed that is laid onto the ground (`SandBed`), so that
+   * it keeps its height over the ground under each vertex. */
+  draped?: boolean;
 }
 
 function small<K extends string>(
@@ -71,6 +85,7 @@ function grown(k: number, parts: readonly LandscapePart[]): LandscapePart[] {
           : (part.scale.map(v => v * k) as unknown as [number, number, number]);
       return {...part, scale, at: [x * k, y * k, z * k]};
     }
+    if ('bed' in part) return {...part, radius: part.radius * k};
     if ('patch' in part) {
       return {
         ...part,
@@ -171,17 +186,12 @@ export const ROCKS: readonly LandscapeRecipe[] = [
   },
 ];
 
-/** A vent: a crust of pale sulfur round a dark mouth, in earth scorched
- * brown-black that fades into the ground, yellow-stained stones about it. */
+/** A vent's heaps and stones: yellow crusted lumps and stained rocks about
+ * its bed (`sulfurBed`). */
 const sulfur: LandscapeRecipe = {
   key: 'sulfur',
   shadow: true,
   parts: grown(1.7, [
-    {patch: 0x3e3526, radius: 1.75, lift: 0.012, seed: 3},
-    {patch: 0x5b4d28, radius: 1.3, lift: 0.02, seed: 13, at: [0.05, 0.05]},
-    {patch: 0xbfa832, radius: 0.95, lift: 0.03, seed: 11, at: [0.1, 0.05]},
-    {patch: 0xe6d247, radius: 0.62, lift: 0.04, seed: 23, at: [0.12, 0.05]},
-    {patch: 0x1d170b, radius: 0.28, lift: 0.05, seed: 5, at: [0.12, 0.05]},
     {mound: 0xcdb533, radius: 0.5, height: 0.34, at: [-0.7, -0.4]},
     {mound: 0xa8932a, radius: 0.36, height: 0.24, at: [0.8, 0.55]},
     {
@@ -206,45 +216,28 @@ const sulfur: LandscapeRecipe = {
   ]),
 };
 
-/** Iron sand: a dark bed in the earth with black and rust heaps and loose
- * black stones, the bed's edge breaking up into the ground. */
+/** Iron sand: a bed of dark grey-brown sand laid on the ground in low
+ * rippled drifts, thinning raggedly into the grass. No raised pad: the bed is a sheet, not a slab. */
 const ironSand: LandscapeRecipe = {
   key: 'ironSand',
-  shadow: true,
-  parts: grown(1.65, [
-    {patch: 0x3a2e25, radius: 1.8, lift: 0.012, seed: 7},
-    {patch: 0x2a2220, radius: 1.45, lift: 0.02, seed: 19, at: [-0.05, 0.05]},
-    {patch: 0x171416, radius: 1.05, lift: 0.03, seed: 17},
-    {mound: 0x1c181a, radius: 0.85, height: 0.5, at: [-0.4, 0.1]},
-    {mound: 0x7a3a1c, radius: 0.55, height: 0.36, at: [0.62, -0.38]},
-    {mound: 0x2a2224, radius: 0.5, height: 0.32, at: [0.34, 0.66]},
-    {mound: 0x5a2e1a, radius: 0.34, height: 0.22, at: [-0.7, -0.7]},
-    {
-      piece: 'SM_Env_Gravel_Pile_01',
-      scale: 0.8,
-      at: [0.5, 0.03, 0.15],
-      colour: 0x8c482a,
-    },
-    {
-      piece: 'SM_Gen_Env_Rock_01',
-      scale: 0.3,
-      at: [-0.95, -0.04, 0.4],
-      turn: 60,
-      colour: 0x2b2527,
-    },
-    {
-      piece: 'SM_Gen_Env_Rock_03',
-      scale: 0.26,
-      at: [0.1, -0.03, -0.95],
-      turn: 200,
-      colour: 0x3a2f2b,
-    },
-  ]),
+  shadow: false,
+  draped: true,
+  parts: grown(1.65, [{bed: 'sand', kind: 'iron', radius: 2.2, seed: 7}]),
 };
 
 /** What lies flat, and so tilts with the ground it lies on. */
 export const VENTS: readonly LandscapeRecipe[] = [sulfur];
-export const SANDS: readonly LandscapeRecipe[] = [ironSand];
+/** A vent's bed: scorched earth round a pale sulfur crust, laid on the ground
+ * like the sand and fading into it. */
+const sulfurBed: LandscapeRecipe = {
+  key: 'sulfurBed',
+  shadow: false,
+  draped: true,
+  parts: grown(1.7, [{bed: 'sand', kind: 'sulfur', radius: 1.9, seed: 3}]),
+};
+
+/** Beds laid on the ground. */
+export const SANDS: readonly LandscapeRecipe[] = [ironSand, sulfurBed];
 
 /** The small growth. None of it casts a shadow, and none of it is bigger
  * than a person's waist but for the reeds, so that no resource hides in it or

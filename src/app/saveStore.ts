@@ -59,6 +59,27 @@ export function saveGameNow(data: string): Promise<string | null> {
   return saveGameFile(stampName(new Date()), data);
 }
 
+/**
+ * What the save button tells the player: the name it landed under, or why
+ * it did not. Never silent and never a throw — the world coming back from
+ * the worker can fail as well as the write, and either way nothing already
+ * on the shelf was touched (writes only ever make new files).
+ */
+export async function saveWithNotice(
+  produce: () => Promise<string>,
+): Promise<string> {
+  let data: string;
+  try {
+    data = await produce();
+  } catch {
+    return 'Could not save: the game could not be captured. Try again.';
+  }
+  const name = await saveGameNow(data);
+  return name
+    ? `Saved as ${name}`
+    : 'Could not save: this browser refused the file or has no room. Your other saves are untouched.';
+}
+
 /** Every saved game, newest first. */
 export async function listSaveFiles(): Promise<SaveFileInfo[]> {
   const files = await store.list();

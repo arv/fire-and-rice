@@ -56,6 +56,7 @@ import {markerFor} from './markerChoice.ts';
 import type {Markers} from './markers.ts';
 import {fieldCalendar, paddyLook} from './paddyLook.ts';
 import {FULL_FRAME, WALL} from './palette.ts';
+import {bodyBox} from './picking.ts';
 import type {Pier} from './pier.ts';
 import {doorAxes, INPUT_PILE, layPile, OUTPUT_PILE} from './piles.ts';
 import type {PileItem, PileShape, PileSpecs} from './piles.ts';
@@ -465,11 +466,7 @@ export class Buildings {
         }
       }
       const side = buildingDef(snap.type).size;
-      const half = side * 0.42;
-      const cx = snap.x + side / 2;
-      const cz = snap.y + side / 2;
-      box3.min.set(cx - half, floor, cz - half);
-      box3.max.set(cx + half, floor + height * 0.85, cz + half);
+      bodyBox(snap.x, snap.y, side, floor, height, box3);
       if (!ray.intersectBox(box3, at)) continue;
       const d = at.distanceTo(ray.origin);
       if (d < distance) {
