@@ -15,7 +15,7 @@ export const TERRAIN_COLOURS: Record<number, number> = {
   [Terrain.flat]: 0x68792b,
   [Terrain.wetFlat]: 0x3d6838,
   [Terrain.hillside]: 0x786b32,
-  [Terrain.mountain]: 0x706f62,
+  [Terrain.mountain]: 0x8f8e82,
   [Terrain.forest]: 0x34521c,
   [Terrain.water]: 0x1c3a36,
 };
@@ -27,6 +27,15 @@ export const TERRAIN_BARE: Record<number, number> = {
   [Terrain.mountain]: 1,
   [Terrain.forest]: 0.3,
   [Terrain.water]: 1,
+};
+/** How much bare stone, not earth, shows where the ground is bare, 0..1. */
+export const TERRAIN_ROCK: Record<number, number> = {
+  [Terrain.flat]: 0,
+  [Terrain.wetFlat]: 0,
+  [Terrain.hillside]: 0.3,
+  [Terrain.mountain]: 1,
+  [Terrain.forest]: 0,
+  [Terrain.water]: 0,
 };
 export const SOIL = 0x57411f;
 /** Earth the meadow has worn through to: redder and lighter than a yard's. */

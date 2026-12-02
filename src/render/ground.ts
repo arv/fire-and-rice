@@ -19,6 +19,7 @@ import {
   SEA_BED,
   TERRAIN_BARE,
   TERRAIN_COLOURS,
+  TERRAIN_ROCK,
   WATER,
 } from './palette.ts';
 import {PathPaint} from './pathPaint.ts';
@@ -45,7 +46,7 @@ export class Ground {
   #positions: THREE.BufferAttribute;
   #colours: THREE.BufferAttribute;
   #bare: THREE.BufferAttribute;
-  #mix: Mix = {colour: new THREE.Color(), bare: 0, soil: 0, meadow: 0};
+  #mix: Mix = {colour: new THREE.Color(), bare: 0, soil: 0, meadow: 0, rock: 0};
   #heights: Float32Array;
   #paths: Uint8Array;
   /** Each tile's waterKind, as the water was last built. */
@@ -64,7 +65,7 @@ export class Ground {
     this.#colours = new THREE.BufferAttribute(new Float32Array(verts * 3), 3);
     geometry.setAttribute('position', this.#positions);
     geometry.setAttribute('color', this.#colours);
-    this.#bare = new THREE.BufferAttribute(new Float32Array(verts * 3), 3);
+    this.#bare = new THREE.BufferAttribute(new Float32Array(verts * 4), 4);
     geometry.setAttribute('aGround', this.#bare);
     for (let i = 0; i < size * size; i++) {
       this.#place(i);
@@ -199,7 +200,13 @@ export class Ground {
         this.#mix.colour.g * checker,
         this.#mix.colour.b * checker,
       );
-      this.#bare.setXYZ(at, this.#mix.bare, this.#mix.soil, this.#mix.meadow);
+      this.#bare.setXYZW(
+        at,
+        this.#mix.bare,
+        this.#mix.soil,
+        this.#mix.meadow,
+        this.#mix.rock,
+      );
     });
   }
 
@@ -240,6 +247,8 @@ interface Mix {
   soil: number;
   /** How much of the meadow's colour patches it takes, 0..1. */
   meadow: number;
+  /** How much of its bareness is stone rather than earth. */
+  rock: number;
 }
 
 const tint = new THREE.Color();
@@ -255,6 +264,7 @@ function cornerColour(
   out.bare = 0;
   out.soil = 0;
   out.meadow = 0;
+  out.rock = 0;
   let n = 0;
   for (let y = cy - 1; y <= cy; y++) {
     for (let x = cx - 1; x <= cx; x++) {
@@ -272,6 +282,7 @@ function cornerColour(
         out.meadow += share[0];
         out.soil += inPlayArea(map, x, y) ? share[1] : 0;
       }
+      out.rock += TERRAIN_ROCK[map.terrain[idx]!]!;
       n++;
     }
   }
@@ -279,6 +290,7 @@ function cornerColour(
   out.bare /= n;
   out.soil /= n;
   out.meadow /= n;
+  out.rock /= n;
 }
 
 /** A tile and the eight round it. */

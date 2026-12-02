@@ -21,9 +21,11 @@ import {COBBLE_SPAN, cobbleTexture} from './roadTexture.ts';
 import {WEAR_SPAN, wearTexture} from './wearNoise.ts';
 
 const GROUND_PIXELS = 1024;
+const STONE_PIXELS = 512;
 /** Tiles one repeat of each painting covers. */
 const GRASS_SPAN = 6;
 const SOIL_SPAN = 5;
+const STONE_SPAN = 5;
 
 function paintGrass(): Painting {
   const next = random(0x9a55);
@@ -162,10 +164,34 @@ function paintSoil(): Painting {
   return art;
 }
 
+function paintStone(): Painting {
+  const next = random(0x570e);
+  const size = STONE_PIXELS;
+  const art = new Painting(size, {base: rgb(0x77766a), wraps: true});
+  const at = (): [number, number] => [next() * size, next() * size];
+  for (let i = 0; i < 420; i++) {
+    const tone = pick(next, [0x45453c, 0x56554a, 0x98968a, 0x847d68].map(rgb));
+    art.blot(...at(), 5 + next() ** 2 * 54, tone, 0.55);
+  }
+  // Weathered unevenness, small and large; no cracks, which on a hillside
+  // read as twigs lying on it.
+  for (let i = 0; i < 700; i++) {
+    const tone = pick(next, [0x6a695d, 0x8c8a7c, 0x5a594d].map(rgb));
+    art.blot(...at(), 3 + next() ** 2 * 22, tone, 0.35);
+  }
+  for (let i = 0; i < 5200; i++) {
+    const tone = pick(next, [0x2f2f28, 0xb4b2a2, 0x5e5d50].map(rgb));
+    art.disc(...at(), 0.8 + next() * 1.6, 0.8 + next() * 1.4, tone, 0.65);
+  }
+  return art;
+}
+
 let grass: THREE.DataTexture | null = null;
+let slab: THREE.DataTexture | null = null;
 let earth: THREE.DataTexture | null = null;
 
 const grassDetail = (): THREE.DataTexture => (grass ??= paintGrass().detail());
+const stoneDetail = (): THREE.DataTexture => (slab ??= paintStone().detail());
 const soilDetail = (): THREE.DataTexture => (earth ??= paintSoil().detail());
 
 /**
@@ -184,6 +210,7 @@ export function groundMaterial(
   const uniforms = {
     uGrass: {value: grassDetail()},
     uSoil: {value: soilDetail()},
+    uSlab: {value: stoneDetail()},
     uEarth: {value: new THREE.Color(SOIL)},
     uPatch: {value: new THREE.Color(SOIL_PATCH)},
     uSnow: snow,
@@ -203,7 +230,7 @@ export function groundMaterial(
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec3 aGround;\nvarying vec3 vGround;\nvarying vec2 vGroundAt;',
+        '#include <common>\nattribute vec4 aGround;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;',
       )
       .replace(
         '#include <project_vertex>',
@@ -212,7 +239,7 @@ export function groundMaterial(
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform sampler2D uCobbles;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uStone;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec3 vGround;\nvarying vec2 vGroundAt;\nuniform sampler2D uMeadow;',
+        '#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform sampler2D uSlab;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform sampler2D uCobbles;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uStone;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;\nuniform sampler2D uMeadow;',
       )
       .replace(
         '#include <color_fragment>',
@@ -235,6 +262,12 @@ export function groundMaterial(
           float bare = max(smoothstep(0.30, 0.70, vGround.x + ragged * 0.7), patchOfEarth);
           vec3 turf = blades * mix(vec3(1.0), sweep, 0.55);
           vec3 dirt = crumbs * mix(vec3(1.0), drifts, 0.45);
+          // Where the ground is rock the bare part is stone: split and
+          // pale, laid by world position at two sizes so it never repeats.
+          vec3 slab = texture2D(uSlab, at / ${STONE_SPAN.toFixed(1)}).rgb * 2.0
+            * mix(vec3(1.0), texture2D(uSlab, turned / 13.0).rgb * 2.0, 0.5);
+          slab = mix(vec3(dot(slab, vec3(0.333))), slab, 0.8);
+          dirt = mix(dirt, slab * 1.0, smoothstep(0.3, 0.7, vGround.w + ragged * 0.6));
           diffuseColor.rgb *= mix(vColor.rgb * meadowTint, uPatch, patchOfEarth) * mix(turf, dirt, bare);
           vec4 pv = texture2D(uPaths, at / uMapSize);
           vec2 paving = pv.rg;
