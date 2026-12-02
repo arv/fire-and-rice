@@ -340,7 +340,7 @@ when their branches are merged.
 |---|---|
 | Normal computer opponent (`src/sim/ai/`) | Merged 2026-12-01: builds to a castle, recruits spearmen, defends, raids watchtowers, attacks at 1.5×. Tier II about 11:50, castle about 34 min. Not yet played against by a human |
 | Submission and vassals (`sim/systems/victory.ts`, the offer) | Merged 2026-12-01. Not Erik's choices: army = soldiers weighted 1/2/3 by type (+15% a rank), rice = a year's paddy harvest; refusing restarts the count; tribute goes straight to the HQ; lord and vassal never harm each other. Erik's: "Let it defend" (a vassal fights foes' soldiers within 10 tiles of its buildings, and nothing else) |
-| Easy and Hard | Moved to after wave 5 (Erik, 2026-12-01: "Let's do those after wave 5"). Until then they play as Normal (Easy waits until minute 30); `aiProfile` in `src/sim/defs/ai.ts` is the seam |
+| Easy and Hard | Moved to after wave 5 (Erik, 2026-12-01), started 2026-12-02: see "What is left". Until then they play as Normal (Easy waits until minute 30); `aiProfile` in `src/sim/defs/ai.ts` is the seam |
 | Rice from granaries to the HQ ("Yes, fix it") | Merged 2026-12-01: the HQ keeps 3 rice on hand, as a castle does |
 | Keyboard shortcuts for buildings | Merged 2026-12-01: B, a category's letter, then the building's (the old one-letter scheme ran out of letters); cards show size as 1×1/2×2/3×3 |
 | A dead worker's tool goes back to the store (Erik: "return tools to the store") | Merged 2026-12-01: to the headquarters, or another store that takes it; lost only with no store |
@@ -423,11 +423,10 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | Screen counts equal what the sim uses (lesson L5) | Running |
 | Old saves stay listed and labelled (lesson L11); drag saves and replays out to the desktop and back in (Erik: "got lost in the transition") | Running |
 | Carriers that cannot reach a pickup (lesson L4) | Running: replay 108 if the sim changes |
+| Easy and Hard opponents, the last part of waves 3 to 5 (Erik: "Start now") | Running: takes replay 109. Until merged they play as Normal (Easy waits until minute 30) |
 
 Not started:
 
-- **Easy and Hard opponents**, the only part of waves 3 to 5 not built. They
-  play as Normal (Easy waits until minute 30). Waits for more playtesting.
 - **Shipping the art.** A deployed build still draws stand-ins.
 
 Needs Erik, or a person at the screen:
