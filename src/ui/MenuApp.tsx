@@ -12,11 +12,13 @@ import {
   createResource,
   createSignal,
   onCleanup,
+  onMount,
   type JSX,
 } from 'solid-js';
 import {render} from 'solid-js/web';
 import {HEAD_BYTES} from '../app/fileStore';
 import {missionUrl} from '../app/gameConfig';
+import {dropNote, importDropped} from '../app/importDrop';
 import {readReplayVersion} from '../app/replay';
 import {deleteReplayFile, listReplayFiles} from '../app/replayStore';
 import {goto} from '../app/router';
@@ -43,6 +45,8 @@ interface Row {
   readable: boolean;
   /** The tooltip on the open button. */
   tip: string;
+  /** A blob URL for the file, minted with the row for the drag out. */
+  url: string;
   /** The file itself, for export: kept and exportable whatever its state. */
   file: File;
 }
@@ -51,6 +55,10 @@ interface Row {
 function settle(rows: () => Promise<Row[]>): () => Promise<Row[]> {
   return () => rows().catch(() => []);
 }
+
+/** True while one of the shelves' own rows is in flight: the menu must not
+ * catch its own outbound drag and file a duplicate of it. */
+let dragOut = false;
 
 function exportFile(row: Row): void {
   const url = URL.createObjectURL(row.file);
@@ -71,6 +79,7 @@ async function saveRows(): Promise<Row[]> {
       readable: label.readable,
       tip: label.tip,
       file: file.file,
+      url: '',
       note: !label.readable
         ? label.note
         : mission !== undefined
@@ -95,6 +104,7 @@ async function replayRows(): Promise<Row[]> {
         readable: label.readable,
         tip: label.tip,
         file: file.file,
+        url: '',
         note: label.note,
       };
     }),
@@ -113,37 +123,62 @@ function Shelf(props: {
         <h2>{props.title}</h2>
         <ul>
           <For each={props.rows}>
-            {row => (
-              <li>
-                <TipButton
-                  class="open"
-                  tip={row.tip}
-                  inactive={!row.readable}
-                  onClick={() => props.open(row.name)}
-                >
-                  <span>{row.name}</span>
-                  <small>{row.note}</small>
-                </TipButton>
-                <TipButton
-                  aria-label={`Export ${row.name}`}
-                  tip="Save a copy of the file to your computer."
-                  onClick={() => exportFile(row)}
-                >
-                  <Glyph name="export" />
-                </TipButton>
-                <TipButton
-                  aria-label={`Delete ${row.name}`}
-                  tip="Delete it for good. You are asked first."
-                  onClick={() => {
-                    if (confirm(`Delete "${row.name}" for good?`)) {
-                      props.remove(row.name);
-                    }
+            {row => {
+              // Minted with the row and revoked with it: dragend is too soon
+              // to revoke, a desktop drop may still be reading from it.
+              row.url = URL.createObjectURL(row.file);
+              onCleanup(() => URL.revokeObjectURL(row.url));
+              return (
+                <li
+                  draggable={true}
+                  onDragStart={e => {
+                    dragOut = true;
+                    const dt = e.dataTransfer;
+                    if (!dt) return;
+                    // Two spellings of "this file": the item for a web drop
+                    // target, DownloadURL for Chromium's drop onto a desktop.
+                    // Both are in hand now — a drag cannot wait on OPFS.
+                    dt.items.add(row.file);
+                    dt.setData(
+                      'DownloadURL',
+                      `application/json:${row.name}.json:${row.url}`,
+                    );
+                    dt.effectAllowed = 'copy';
+                  }}
+                  onDragEnd={() => {
+                    dragOut = false;
                   }}
                 >
-                  <Glyph name="demolish" />
-                </TipButton>
-              </li>
-            )}
+                  <TipButton
+                    class="open"
+                    tip={row.tip}
+                    inactive={!row.readable}
+                    onClick={() => props.open(row.name)}
+                  >
+                    <span>{row.name}</span>
+                    <small>{row.note}</small>
+                  </TipButton>
+                  <TipButton
+                    aria-label={`Export ${row.name}`}
+                    tip="Save a copy of the file to your computer."
+                    onClick={() => exportFile(row)}
+                  >
+                    <Glyph name="export" />
+                  </TipButton>
+                  <TipButton
+                    aria-label={`Delete ${row.name}`}
+                    tip="Delete it for good. You are asked first."
+                    onClick={() => {
+                      if (confirm(`Delete "${row.name}" for good?`)) {
+                        props.remove(row.name);
+                      }
+                    }}
+                  >
+                    <Glyph name="demolish" />
+                  </TipButton>
+                </li>
+              );
+            }}
           </For>
         </ul>
       </section>
@@ -225,8 +260,52 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
   const [saves, savesActions] = createResource(settle(saveRows));
   const [replays, replaysActions] = createResource(settle(replayRows));
   const open = (url: string): void => goto(url, {force: true});
+  const [note, setNote] = createSignal('');
+  const [over, setOver] = createSignal(0);
+  const fileDrag = (e: DragEvent): boolean =>
+    !dragOut && (e.dataTransfer?.types.includes('Files') ?? false);
+  // A file dropped anywhere else must not become a navigation (the
+  // browser would replace the game with a page of JSON). Only drags
+  // carrying files: a text drag into a box needs its default.
+  const swallow = (e: DragEvent): void => {
+    if (e.dataTransfer?.types.includes('Files')) e.preventDefault();
+  };
+  onMount(() => {
+    window.addEventListener('dragover', swallow);
+    window.addEventListener('drop', swallow);
+  });
+  onCleanup(() => {
+    window.removeEventListener('dragover', swallow);
+    window.removeEventListener('drop', swallow);
+  });
+  const onDrop = (e: DragEvent): void => {
+    e.preventDefault();
+    setOver(0);
+    const dropped = Array.from(e.dataTransfer?.files ?? []);
+    if (dragOut || dropped.length === 0) return;
+    void importDropped(dropped).then(result => {
+      setNote(dropNote(result, dropped.length));
+      void savesActions.refetch();
+      void replaysActions.refetch();
+    });
+  };
   return (
-    <main class="menu">
+    <main
+      class="menu"
+      classList={{dropping: over() > 0}}
+      onDragEnter={e => {
+        if (!fileDrag(e)) return;
+        e.preventDefault();
+        setOver(d => d + 1);
+      }}
+      onDragLeave={() => setOver(d => Math.max(0, d - 1))}
+      onDragOver={e => {
+        if (!fileDrag(e) || !e.dataTransfer) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }}
+      onDrop={onDrop}
+    >
       <h1>Sengoku (working title)</h1>
       <form
         onSubmit={e => {
@@ -299,6 +378,9 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
           void deleteReplayFile(name).then(() => replaysActions.refetch())
         }
       />
+      <p class="drop-note" role="status">
+        {note() || 'Drop a saved game or a replay file here to keep it.'}
+      </p>
     </main>
   );
 }
