@@ -24,7 +24,9 @@
  * 105: a computer seat down to its castle rebuilds its economy instead of
  * stalling.
  *
+ * 106: levelling a site eases a steep hill round it toward its height.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 105;
+export const REPLAY_VERSION = 106;

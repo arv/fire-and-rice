@@ -50,6 +50,9 @@ vec4 artTexel = texture( uArt, vec3( vArtUv, floor( vArt.x + 0.5 ) ) );`;
  * metres: every vertex below this is brought down to the ground. */
 export const FOOTING_BOTTOM = -2;
 
+/** The most a footing ever stands out below the floor, in metres: no slab. */
+const BANK_DROP = 0.6;
+
 /** How far under the drawn ground a vertex fitted by `aFit` goes, in tiles. */
 const FIT_SINK = 0.015;
 
@@ -89,9 +92,15 @@ const FIT = /* glsl */ `
 #ifdef USE_INSTANCING
 if ( transformed.y < ${FOOTING_BOTTOM.toFixed(1)} ) {
   mat4 fitM = modelMatrix * instanceMatrix;
+  float fitScale = length( fitM[1].xyz );
   vec4 fitW = fitM * vec4( transformed, 1.0 );
-  float fitWant = min( fitW.y, groundAt( fitW.xz ) - 0.12 );
-  transformed.y += ( fitWant - fitW.y ) / length( fitM[1].xyz );
+  // A low bank only: past ${BANK_DROP.toFixed(2)} m the ground is left to fall away under the
+  // building's lip, and the model's own parts stand on it.
+  float fitWant = max(
+    min( fitW.y, groundAt( fitW.xz ) - 0.12 ),
+    fitM[3].y - ${BANK_DROP.toFixed(2)} * fitScale
+  );
+  transformed.y += ( fitWant - fitW.y ) / fitScale;
 } else if ( ${FIT_ATTRIBUTE} != 0.0 ) {
   mat4 fitM = modelMatrix * instanceMatrix;
   vec4 fitW = fitM * vec4( transformed, 1.0 );
