@@ -76,14 +76,16 @@ describe('the trees', () => {
     expect(summer.cover).toBe(1);
   });
 
-  test('cherries are bare while the snow lingers, and blossom once it is gone', () => {
+  test('broadleaves are bare while the snow lingers, and come out once it is gone', () => {
     // Even the earliest tree of a wood, by its own offset.
     const earliest = treeOffset(1);
-    for (let p = 0; p < 0.055; p += 0.005) {
-      expect(leafAt(Kind.cherry, p + earliest).cover).toBe(0);
-    }
-    for (let p = 0.8; p < 1; p += 0.005) {
-      expect(leafAt(Kind.cherry, p + earliest).cover).toBe(0);
+    for (const kind of [Kind.cherry, Kind.maple, Kind.ginkgo, Kind.other]) {
+      for (let p = 0; p < 0.055; p += 0.005) {
+        expect(leafAt(kind, p + earliest).cover).toBe(0);
+      }
+      for (let p = 0.83; p < 1; p += 0.005) {
+        expect(leafAt(kind, p + earliest).cover).toBe(0);
+      }
     }
     expect(groundSnow(0.09)).toBe(0);
     expect(leafAt(Kind.cherry, 0.14).cover).toBeGreaterThan(0.9);
@@ -107,9 +109,11 @@ describe('the trees', () => {
     }
     // The rest are wholly bare in the middle of winter.
     expect(leafAt(Kind.other, at(3, 0.5)).cover).toBe(0);
-    // And they are coming into leaf as the year turns.
-    expect(leafAt(Kind.other, 0).cover).toBeGreaterThan(0.7);
-    expect(leafAt(Kind.maple, 0).cover).toBeGreaterThan(0.3);
+    // And they are in leaf by three quarters of the way into spring's first
+    // part.
+    for (const kind of [Kind.maple, Kind.ginkgo, Kind.other]) {
+      expect(leafAt(kind, at(0, 0.75)).cover).toBeGreaterThan(0.9);
+    }
   });
 
   test('summer is the painted green, untouched', () => {

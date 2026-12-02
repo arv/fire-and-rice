@@ -184,22 +184,24 @@ const CHERRY: Key[] = [
   {at: 1, colour: BLOSSOM, cover: 0, recolour: 1},
 ];
 
-/** Maples: bare through the winter, then new leaves a young yellow-green
- * touched with red, the deep green of summer, then yellow, orange and red, the
- * reds at their deepest in the middle of autumn, and bare again by winter. They
- * are already coming into leaf as the year turns. */
+/** Maples: bare through the winter and until the snow that lingers into
+ * spring has gone, then new leaves a young yellow-green touched with red, the
+ * deep green of summer, then yellow, orange and red, the reds at their
+ * deepest in the middle of autumn, and bare again by winter. */
 const MAPLE: Key[] = [
+  {at: 0, colour: 0xc4d86a, cover: 0, recolour: 1},
+  {at: 0.095, colour: 0xc4d86a, cover: 0, recolour: 1},
   {
-    at: 0,
+    at: 0.13,
     colour: 0xc4d86a,
     second: 0xe08a4a,
     mix: 0.15,
     cover: 0.5,
     recolour: 0.85,
   },
-  {at: 0.07, colour: 0xa6d65c, cover: 0.92, recolour: 0.75},
-  {at: 0.14, colour: 0x84c050, cover: 1, recolour: 0.55},
-  {at: 0.26, colour: 0x3f6a2a, cover: 1, recolour: 0},
+  {at: 0.165, colour: 0xa6d65c, cover: 0.92, recolour: 0.75},
+  {at: 0.21, colour: 0x84c050, cover: 1, recolour: 0.55},
+  {at: 0.29, colour: 0x3f6a2a, cover: 1, recolour: 0},
   {at: 0.5, colour: 0x3f6a2a, cover: 1, recolour: 0},
   {
     at: 0.55,
@@ -243,22 +245,18 @@ const MAPLE: Key[] = [
   {at: 0.8, colour: 0xa82a18, cover: 0, recolour: 1, litter: 0.5, fall: 0.1},
   {at: 0.85, colour: 0xa82a18, cover: 0, recolour: 1, litter: 0},
   {at: 0.92, colour: 0xc4d86a, cover: 0, recolour: 1},
-  {
-    at: 1,
-    colour: 0xc4d86a,
-    second: 0xe08a4a,
-    mix: 0.15,
-    cover: 0.5,
-    recolour: 0.85,
-  },
+  {at: 1, colour: 0xc4d86a, cover: 0, recolour: 1},
 ];
 
-/** Ginkgos: gold in autumn, and the whole crown comes down within days. */
+/** Ginkgos: in leaf once the lingering snow has gone, gold in autumn, and
+ * the whole crown comes down within days. */
 const GINKGO: Key[] = [
-  {at: 0, colour: 0xc8e060, cover: 0.45, recolour: 0.9},
-  {at: 0.08, colour: 0xa8d850, cover: 0.97, recolour: 0.75},
-  {at: 0.16, colour: 0x8cc84c, cover: 1, recolour: 0.5},
-  {at: 0.27, colour: 0x4f7a30, cover: 1, recolour: 0},
+  {at: 0, colour: 0xc8e060, cover: 0, recolour: 1},
+  {at: 0.095, colour: 0xc8e060, cover: 0, recolour: 1},
+  {at: 0.135, colour: 0xc8e060, cover: 0.45, recolour: 0.9},
+  {at: 0.175, colour: 0xa8d850, cover: 0.97, recolour: 0.75},
+  {at: 0.22, colour: 0x8cc84c, cover: 1, recolour: 0.5},
+  {at: 0.3, colour: 0x4f7a30, cover: 1, recolour: 0},
   {at: 0.5, colour: 0x4f7a30, cover: 1, recolour: 0},
   {at: 0.56, colour: 0xcfc830, cover: 1, recolour: 0.75},
   {
@@ -286,16 +284,19 @@ const GINKGO: Key[] = [
   {at: 0.8, colour: 0xf0c418, cover: 0, recolour: 1, litter: 0.45},
   {at: 0.85, colour: 0xf0c418, cover: 0, recolour: 1, litter: 0},
   {at: 0.92, colour: 0xc8e060, cover: 0, recolour: 1},
-  {at: 1, colour: 0xc8e060, cover: 0.45, recolour: 0.9},
+  {at: 1, colour: 0xc8e060, cover: 0, recolour: 1},
 ];
 
-/** The rest of the broadleaves: in leaf early, olive and russet in autumn, and
- * a thin crown of dark dead leaves held through the winter. */
+/** The rest of the broadleaves: in leaf once the lingering snow has gone,
+ * olive and russet in autumn, and bare through the winter. */
 const OTHER: Key[] = [
-  {at: 0, colour: 0xb2d860, cover: 0.85, recolour: 0.8},
-  {at: 0.07, colour: 0xa0d058, cover: 1, recolour: 0.7},
-  {at: 0.16, colour: 0x84bc4c, cover: 1, recolour: 0.45},
-  {at: 0.27, colour: 0x4f7a30, cover: 1, recolour: 0},
+  {at: 0, colour: 0x6a5a48, cover: 0, recolour: 1},
+  {at: 0.095, colour: 0x6a5a48, cover: 0, recolour: 1},
+  {at: 0.125, colour: 0x9ec04c, cover: 0.3, recolour: 0.9},
+  {at: 0.15, colour: 0xb2d860, cover: 0.85, recolour: 0.8},
+  {at: 0.18, colour: 0xa0d058, cover: 1, recolour: 0.7},
+  {at: 0.23, colour: 0x84bc4c, cover: 1, recolour: 0.45},
+  {at: 0.3, colour: 0x4f7a30, cover: 1, recolour: 0},
   {at: 0.5, colour: 0x4f7a30, cover: 1, recolour: 0},
   {
     at: 0.56,
@@ -327,8 +328,7 @@ const OTHER: Key[] = [
   {at: 0.78, colour: 0x6a5a48, cover: 0.06, recolour: 1},
   {at: 0.82, colour: 0x6a5a48, cover: 0, recolour: 1},
   {at: 0.9, colour: 0x6a5a48, cover: 0, recolour: 1},
-  {at: 0.96, colour: 0x9ec04c, cover: 0.3, recolour: 0.9},
-  {at: 1, colour: 0xb2d860, cover: 0.85, recolour: 0.8},
+  {at: 1, colour: 0x6a5a48, cover: 0, recolour: 1},
 ];
 
 /** Pine, cedar and bamboo stay green: fresher at the tips in spring, a little
