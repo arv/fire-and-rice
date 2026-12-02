@@ -433,6 +433,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | Grass, soil and mountains from the `japan` branch (Erik: they "look better" there) | Running: drawing only |
 | Headquarters (Erik: "first impressions matter") and castle built from Synty's own pieces (Erik: the buildings "don't look very similar to the screenshots from Synty") | Running: a sample; the other buildings wait for Erik's verdict |
 | The landscape follows the seasons (Erik: fall and spring colours on the trees, "make the whole landscape bloom") | Running: drawing only; its ground tint is fitted to the new ground when both are merged |
+| A game starts in under a second (Erik) | Running: the art is assembled from loose files at every page load |
 | Easy and Hard opponents, the last part of waves 3 to 5 (Erik: "Start now") | Running: takes replay 109. Until merged they play as Normal (Easy waits until minute 30) |
 
 Not started:
