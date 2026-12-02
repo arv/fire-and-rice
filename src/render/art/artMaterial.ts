@@ -27,6 +27,7 @@ const SEAT_VECTORS = Array.from({length: 4}, (_, seat) => {
 });
 
 const VERTEX_PARS = /* glsl */ `
+#define ART_SEATS
 attribute vec2 aUv;
 attribute vec3 aArt;
 uniform vec3 uSeats[4];
