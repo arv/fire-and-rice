@@ -19,7 +19,7 @@ import {doorTile, footprintOf} from '../sim/footprint.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {Chunked} from './art/chunked.ts';
 import {isOpen} from './art/landscapePlan.ts';
-import {SNOW_ALBEDO} from './art/seasonShader.ts';
+import {SNOW_ALBEDO, SNOW_UNIFORM, snowTint} from './art/seasonShader.ts';
 import {fogged, type Fog} from './fog.ts';
 import {heightAt} from './heights.ts';
 import {meadowAt, meadowColour, soilShare} from './meadow.ts';
@@ -76,14 +76,30 @@ export class GrassField {
       map: this.#sprite,
       alphaTest: 0.5,
     });
-    // Snow lies on a clump as it does on the ground under it.
+    // In the snow most clumps are buried, and some poke through it, dry and
+    // tan with a little snow caught in them.
     material.onBeforeCompile = shader => {
       shader.uniforms['uSnow'] = snow;
+      shader.uniforms['uSnowTint'] = snowTint;
       shader.uniforms['uGrassSeason'] = season;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          '#include <common>\nvarying float vPokes;',
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `#include <begin_vertex>
+#ifdef USE_INSTANCING
+vPokes = step( fract( sin( dot( instanceMatrix[3].xz, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ), 0.3 );
+#else
+vPokes = 1.0;
+#endif`,
+        );
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nuniform float uSnow;\nuniform vec4 uGrassSeason;',
+          `#include <common>\nuniform float uSnow;\nuniform vec4 uGrassSeason;\nvarying float vPokes;\n${SNOW_UNIFORM}`,
         )
         .replace(
           '#include <color_fragment>',
@@ -96,7 +112,12 @@ export class GrassField {
   vec3 seasonal = uGrassSeason.rgb * clamp(pow(lum / 0.1, 0.8), 0.3, 2.0);
   diffuseColor.rgb = mix(c, seasonal, uGrassSeason.a);
 }
-diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_ALBEDO}, uSnow * 0.85);`,
+{
+  float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+  vec3 straw = vec3(0.36, 0.27, 0.13) * clamp(pow(lum / 0.08, 0.7), 0.5, 1.6);
+  diffuseColor.rgb = mix(diffuseColor.rgb, straw, smoothstep(0.35, 0.8, uSnow) * 0.85);
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_ALBEDO}, uSnow * mix(0.88, 0.2, vPokes));
+}`,
         );
     };
     material.customProgramCacheKey = () => 'meadow-clumps-season';

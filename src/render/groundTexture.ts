@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import type {MapSnapshot} from '../protocol/messages.ts';
-import {SNOW_ALBEDO} from './art/seasonShader.ts';
+import {SNOW_ALBEDO, SNOW_UNIFORM, snowTint} from './art/seasonShader.ts';
 import {meadowTexture, MEADOW_RANGE} from './meadow.ts';
 import {Painting, pick, random, rgb} from './paintKit.ts';
 import {
@@ -247,6 +247,7 @@ export function groundMaterial(
     uEarth: {value: new THREE.Color(SOIL)},
     uPatch: {value: new THREE.Color(SOIL_PATCH)},
     uSnow: snow,
+    uSnowTint: snowTint,
     uGrassSeason: season,
     uPaths: {value: paths},
     uMapSize: {value: mapSize},
@@ -264,16 +265,16 @@ export function groundMaterial(
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec4 aGround;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;',
+        '#include <common>\nattribute vec4 aGround;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;\nvarying float vGroundY;',
       )
       .replace(
         '#include <project_vertex>',
-        '#include <project_vertex>\nvGround = aGround;\nvGroundAt = (modelMatrix * vec4(transformed, 1.0)).xz;',
+        '#include <project_vertex>\nvGround = aGround;\nvGroundAt = (modelMatrix * vec4(transformed, 1.0)).xz;\nvGroundY = (modelMatrix * vec4(transformed, 1.0)).y;',
       );
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform sampler2D uSlab;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform vec4 uGrassSeason;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform sampler2D uCobbles;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uStone;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;\nuniform sampler2D uMeadow;',
+        `#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform sampler2D uSlab;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform vec4 uGrassSeason;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform sampler2D uCobbles;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uStone;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;\nvarying float vGroundY;\nuniform sampler2D uMeadow;\n${SNOW_UNIFORM}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -375,12 +376,44 @@ export function groundMaterial(
             vec3 seasonal = uGrassSeason.rgb * clamp(pow(lum / 0.1, 0.8), 0.3, 2.0);
             diffuseColor.rgb = mix(c, seasonal, uGrassSeason.a * turfOnly);
           }
-          // Snow lies thinner where the ground is bare or trodden, but covers a worn
-          // patch of meadow as it does the turf round it, and in
-          // drifts, so that the ground underneath still reads.
-          float lying = uSnow * clamp(0.9 + rough * 0.4 + tip * 0.25 - max(bare - patchOfEarth * 0.7, 0.0) * 0.45 - packed * 0.35, 0.0, 1.0);
-          diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_ALBEDO}, lying);
-        }`,
+          // Snow. It lies everywhere but where it thaws first: round the
+          // buildings, down the paths and along the shores, with a ragged,
+          // feathered edge, and as it melts (uSnow falls) it draws back from
+          // those in patches that the noise shapes. Where it has gone the
+          // ground is wet and blue-grey while winter lasts, and only at the
+          // edge of what lingers in spring.
+          if (uSnow > 0.001) {
+            float shore = 1.0 - smoothstep(-0.18, 0.04, vGroundY + (near.r - 0.5 + bays * 0.5) * 0.1);
+            // Broad, smooth patches, and only a little finer noise to
+            // feather their edges.
+            float thaw = -0.12
+              + broad.g * 1.6 + bays * 0.9 - rough * 0.3
+              + near.r * 0.22 + near.b * 0.16
+              + smoothstep(0.05, 0.75, yardField) * 1.25
+              + max(worn * 1.1, laid) * 0.9 + trodden * 0.2
+              + shore * 1.4;
+            float cover = uSnow * 1.45 - 0.68;
+            float lying = smoothstep(thaw - 0.1, thaw + 0.1, cover);
+            float wet = max(
+              smoothstep(thaw - 0.4, thaw - 0.04, cover),
+              smoothstep(0.6, 0.95, uSnow) * (1.0 - shore * 0.4)
+            ) * (1.0 - lying);
+            vec3 c = diffuseColor.rgb;
+            float lum = dot(c, vec3(0.3, 0.59, 0.11));
+            vec3 damp = mix(vec3(lum) * vec3(0.8, 0.92, 1.1) * 1.6, vec3(0.3, 0.36, 0.44), 0.6);
+            diffuseColor.rgb = mix(c, damp, wet * 0.75);
+            // White, softly uneven: bluer in the hollows of the drifts.
+            vec3 snow = ${SNOW_ALBEDO} * (0.92 + broad.g * 0.12 + near.b * 0.05);
+            snow = mix(snow, snow * vec3(0.84, 0.91, 1.0), clamp(0.15 - rough * 1.6, 0.0, 1.0) * 0.55);
+            // What pokes through: dry tufts of grass, a few dark stones and
+            // twigs.
+            float tufts = smoothstep(0.6, 0.75, tip + near.r * 0.35) * smoothstep(0.28, 0.42, near.r) * (1.0 - packed);
+            float stones = smoothstep(0.55, 0.4, dot(crumbs, vec3(0.333))) * smoothstep(0.3, 0.4, broad.r + near.r * 0.4);
+            vec3 straw = vec3(0.36, 0.27, 0.13) * clamp(dot(blades, vec3(0.333)), 0.6, 1.4);
+            snow = mix(snow, straw, tufts * 0.85);
+            snow = mix(snow, vec3(0.07, 0.075, 0.08) * (0.7 + lumps), stones * 0.8);
+            diffuseColor.rgb = mix(diffuseColor.rgb, snow, lying);
+          }        }`,
       );
   };
   material.customProgramCacheKey = () => 'painted-ground';

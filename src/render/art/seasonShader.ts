@@ -30,6 +30,8 @@ export interface SeasonUniforms {
   uBloom: {value: number};
   uSpringBloom: {value: number};
   uSeasonTable: {value: THREE.DataTexture};
+  /** The snow's colour, shared by every view (`snowTint`). */
+  uSnowTint: {value: THREE.Vector3};
 }
 
 export function makeSeasonUniforms(): SeasonUniforms {
@@ -52,6 +54,7 @@ export function makeSeasonUniforms(): SeasonUniforms {
     uBloom: {value: 0},
     uSpringBloom: {value: 0},
     uSeasonTable: {value: table},
+    uSnowTint: snowTint,
   };
 }
 
@@ -70,11 +73,21 @@ export function disposeYear(uniforms: SeasonUniforms): void {
 }
 
 /** The colour of snow as it lies, in the shaders' linear light, before the
- * light falls on it: every snow in the game is this (the ground's, the
- * grass clumps', the roofs' and the crowns'), so that they match. Tuned by
- * the pixels it comes out as in the sun (white, with cool shade), not by the
- * number. */
-export const SNOW_ALBEDO = 'vec3( 1.0, 1.05, 1.15 )';
+ * light falls on it, at midwinter: every snow in the game is this (the
+ * ground's, the grass clumps', the roofs' and the crowns'), so that they
+ * match. Tuned by the pixels it comes out as in the sun (white, with cool
+ * shade), not by the number. */
+export const SNOW_WHITE = new THREE.Vector3(1.0, 1.05, 1.15);
+
+/** The snow's colour as the shaders read it (`SNOW_ALBEDO`): SNOW_WHITE,
+ * tinted against the light of the moment, so that snow that comes before
+ * the winter light has or lingers after it has gone still comes out white
+ * and never the colour of a warm sun (matchView.ts sets it). */
+export const snowTint = {value: SNOW_WHITE.clone()};
+
+/** What a shader that draws snow declares, and names its colour by. */
+export const SNOW_UNIFORM = 'uniform vec3 uSnowTint;';
+export const SNOW_ALBEDO = 'uSnowTint';
 
 /** How much snow lies on the roofs, props and rocks, 0..1: by the tick
  * (seasonLook.ts, `roofSnow`). */
@@ -100,6 +113,7 @@ export function snowyRoofs(material: THREE.Material, fitted = true): void {
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
     shader.uniforms['uRoofSnow'] = roofSnow;
+    shader.uniforms['uSnowTint'] = snowTint;
     shader.uniforms['uRoofNoise'] = {value: wearTexture()};
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -130,7 +144,8 @@ export function snowyRoofs(material: THREE.Material, fitted = true): void {
 varying float vRoofUp;
 varying vec3 vRoofAt;
 uniform float uRoofSnow;
-uniform sampler2D uRoofNoise;`,
+uniform sampler2D uRoofNoise;
+${SNOW_UNIFORM}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -164,6 +179,7 @@ if ( uRoofSnow > 0.001 && vRoofUp > 0.3 ) {
 const KIND_STEPS = 8;
 
 const COMMON = /* glsl */ `
+${SNOW_UNIFORM}
 uniform highp sampler2D uSeasonTable;
 uniform float uYear;
 uniform float uSnow;
@@ -237,14 +253,14 @@ ${SEEDS}
   // teal green underneath and deep inside. A bare bough keeps a thin line of
   // snow on its upper side, and a trunk none.
   float frostUp = normal.y;
-  float frostHigh = smoothstep( 0.05, 0.85, transformed.y );
-  float frostCover = clamp( -0.12 + frostUp * 0.42 + frostLit * 0.5 + frostHigh * 0.2, 0.0, 1.0 );
-  vec3 frostDeep = vec3( 0.03, 0.1, 0.09 );
-  vec3 frostMint = vec3( 0.3, 0.5, 0.44 );
+  float frostHigh = smoothstep( 0.3, 1.0, transformed.y );
+  float frostCover = clamp( -0.2 + frostHigh * 0.5 + frostUp * 0.36 + frostLit * 0.3, 0.0, 1.0 );
+  vec3 frostDeep = vec3( 0.02, 0.09, 0.08 );
+  vec3 frostMint = vec3( 0.25, 0.45, 0.39 );
   vec3 frostColour = frostCover < 0.5
     ? mix( frostDeep, frostMint, frostCover * 2.0 )
     : mix( frostMint, ${SNOW_ALBEDO}, frostCover * 2.0 - 1.0 );
-  float leafFrost = vSeasonC.w * mix( 0.6, 0.95, frostCover );
+  float leafFrost = vSeasonC.w * mix( 0.4, 0.95, frostCover * frostCover );
   float boughFrost = uSnow * smoothstep( 0.45, 0.85, frostUp ) * 0.9;
   vSeasonFrost = vec4( frostColour, mix( boughFrost, leafFrost, vSeasonLeafy ) );
   vSeasonFrost.rgb = mix( ${SNOW_ALBEDO}, vSeasonFrost.rgb, vSeasonLeafy );
@@ -272,7 +288,7 @@ const LEAF_FRAGMENT = (cards: boolean): string => /* glsl */ `
   #else
   vec3 sprig = diffuseColor.rgb / max( diffuse, vec3( 0.002 ) );
   #endif
-  float strokes = clamp( 0.55 + dot( sprig, vec3( 0.3, 0.59, 0.11 ) ) * 0.5, 0.6, 1.1 );
+  float strokes = clamp( 0.72 + dot( sprig, vec3( 0.3, 0.59, 0.11 ) ) * 0.32, 0.8, 1.06 );
   base = mix( base, vSeasonFrost.rgb * strokes, vSeasonFrost.a );
   diffuseColor.rgb = base;
 }`;
