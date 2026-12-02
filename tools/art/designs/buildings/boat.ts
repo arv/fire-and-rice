@@ -2,11 +2,19 @@
  * The boat that carries goods between harbours. It is a unit, written as a
  * one-tile building so the preview can show it. Bow to the west.
  *
- * The pack has no boat, hull, oar or sail, so those are code blocks; the
- * cargo and the mast are pack pieces. The first part is the water it floats
- * on: the game should leave that one out.
+ * The hold stays open: the game takes the design's bales, casks and chest
+ * off (src/render/art/unitKit.ts) and lays what is really aboard there. Abaft
+ * it, over the helmsman, a small cabin of straw matting on four poles; the
+ * oars lie shipped along the rails, and a lantern hangs from the stem.
+ *
+ * The pack has no boat, hull, oar blade or sail, so those are ours, and so are
+ * the cabin's straw mats. The mast, the cabin's
+ * poles, the oars' looms, the stays, the rope coil, the lantern and the cargo
+ * are pack pieces. The first part is the water it floats on: the game leaves
+ * that one out.
  */
 import {block, piece} from '../../recipes/kit.ts';
+import {stick} from '../../recipes/kitTrade.ts';
 import type {
   BlockPart,
   BuildingRecipe,
@@ -226,6 +234,66 @@ function sail(): Part[] {
   ];
 }
 
+/** The cabin over the stern: four poles from the deck and a little gabled
+ * roof of straw mats, high enough for the tiller to pass under. */
+const CABIN = {x: -1.08, long: 0.62, wide: 0.86, eave: 1.38};
+
+function cabin(): Part[] {
+  const poles = [-1, 1].flatMap(sx =>
+    [-1, 1].map(sz =>
+      piece(
+        'SM_Prop_Pole_01',
+        [CABIN.x + (sx * CABIN.long) / 2, DECK - 0.02, (sz * CABIN.wide) / 2],
+        0,
+        [1.1, (CABIN.eave + 0.05 - DECK) / 5.15, 1.1],
+      ),
+    ),
+  );
+  return [
+    ...poles,
+    // Beams along the pole heads, and the roof on them.
+    ...[-1, 1].map(sz =>
+      block(
+        'box',
+        'wood',
+        [CABIN.x, CABIN.eave - 0.02, (sz * CABIN.wide) / 2],
+        [CABIN.long + 0.1, 0.06, 0.06],
+      ),
+    ),
+    // Two mats of straw leaning together, and a pole along their ridge.
+    ...[-1, 1].map(sx =>
+      beam(
+        [CABIN.x + sx * (CABIN.long / 2 + 0.16), CABIN.eave - 0.04, 0],
+        [CABIN.x, CABIN.eave + 0.3, 0],
+        0.04,
+        CABIN.wide + 0.3,
+        'straw',
+        0,
+        0.04,
+      ),
+    ),
+    beam(
+      [CABIN.x, CABIN.eave + 0.29, -(CABIN.wide / 2 + 0.2)],
+      [CABIN.x, CABIN.eave + 0.29, CABIN.wide / 2 + 0.2],
+      0.05,
+      0.05,
+      'wood',
+    ),
+  ];
+}
+
+/** An oar shipped along one side, `side` 1 or -1: the pack's pole for its
+ * loom and a blade of ours, lying on the crossbeams by the rail. */
+function oar(side: 1 | -1): Part[] {
+  const z = side * 0.47;
+  const from: Vec3 = [-0.95, 0.63, z];
+  const to: Vec3 = [0.75, 0.68, z];
+  return [
+    stick('pole', from, to, 1.2),
+    beam([0.55, 0.62, z], [1.12, 0.66, z], 0.03, 0.13, 'wood'),
+  ];
+}
+
 /** A straw rice bale lying fore and aft; `y` is what it rests on. */
 function bale(x: number, y: number, z: number, turn = 90): Part {
   const scale = 0.43;
@@ -278,12 +346,19 @@ function hullAndLoad(): Part[] {
       (MAST_TOP - 0.1) / 5.15,
       1.7,
     ]),
-    beam([MAST_X, MAST_TOP - 0.1, 0], [-1.49, 0.73, 0], 0.02, 0.02, 'wood'),
-    beam([MAST_X, MAST_TOP - 0.1, 0], [-0.4, 0.64, -0.65], 0.02, 0.02, 'wood'),
+    stick('rope', [MAST_X, MAST_TOP - 0.1, 0], [-0.7, 1.38, 0], 0.9),
+    stick('rope', [MAST_X, MAST_TOP - 0.1, 0], [-0.4, 0.64, -0.65], 0.9),
     ...sail(),
+    ...cabin(),
+    ...oar(1),
+    ...oar(-1),
+    // A coil of mooring line in the bow, and the lantern hung from the stem.
+    piece('SM_Gen_Prop_Rope_02', [1.12, DECK, 0], 90, 0.2),
+    block('box', 'wood', [1.66, 1.02, 0], [0.32, 0.04, 0.04]),
+    piece('SM_Prop_Lantern_Wall_01', [1.86, 1.02, 0], 0, 0.62),
 
-    // The owner's banner at the stern.
-    {flag: true, at: [-1.35, DECK, 0.28], turn: 180, height: 1.85},
+    // The owner's banner at the stern, beside the cabin.
+    {flag: true, at: [-1.4, DECK, 0.36], turn: 180, height: 2.05},
 
     // Cargo: rice bales forward of the mast, casks and a chest abaft it.
     bale(0.55, DECK, -0.2),

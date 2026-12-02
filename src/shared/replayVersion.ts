@@ -33,7 +33,11 @@
  * could be fed with (granary shelves it can be carried from, rice in hand),
  * not just its own shelf; the news is told at different ticks.
  *
+ * 109: Easy and Hard computer seats play their own game: a different plan,
+ * pace and army, and for Hard the seasons, muskets and sieges. Normal is
+ * unchanged.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 108;
+export const REPLAY_VERSION = 109;

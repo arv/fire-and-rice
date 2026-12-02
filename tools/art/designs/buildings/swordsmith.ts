@@ -1,26 +1,50 @@
 /**
- * Swordsmith, tier III. A smith's forge is closed, dark and kept pure like a
- * shrine, so this is not an open yard like the smithy's or the tatara's: a
- * tall, narrow tiled house with its gable to the front, a sacred straw rope
- * with white paper streamers over the door, and the new blades on white cloth.
+ * Swordsmith, tier III: smaller and finer than the smithy. A smith's forge
+ * is closed, dark and kept pure like a shrine, so this is a small house, not
+ * an open yard: a steep gable of the pack's grey-blue tiles to the front with a
+ * gilt ridge end, a raised floor with a red deck and steps up to the sliding
+ * door, and over the door a sacred straw rope hung with the pack's paper
+ * streamers. In the yard the finished blades stand on their stands before a
+ * folding screen.
+ *
+ * Still made by our code, because the pack has nothing for them: the straw
+ * rope, the dark under the raised floor, the water in the pail and the gilt
+ * of the ridge end (the export left the pack's gold black).
  */
-import {block, house, piece} from '../../recipes/kit.ts';
+import {block, piece} from '../../recipes/kit.ts';
+import {
+  charcoalBasket,
+  ridgeY,
+  tiledHouse,
+  waterBucket,
+} from '../../recipes/kitCrafts.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
 /** The middle of the house, east to west and north to south. */
-const MID = -0.3;
-const MID_Z = -0.55;
+const MID = -0.4;
+const MID_Z = -0.6;
+const WIDTH = 2.6;
+const DEPTH = 2.2;
+/** The floor stands this high, on posts. */
+const FLOOR = 0.3;
+const WALL = 2.4;
+const RUN = 1.7;
+const RISE = 1.75;
+const ALONG = 0.3;
+const RIDGE = ridgeY(FLOOR + WALL, WIDTH / 2, RUN, RISE);
+const FRONT = MID_Z + DEPTH / 2;
+const GABLE_Z = FRONT + ALONG;
 
-/** In front of the door posts, where the rope hangs. */
-const ROPE_Z = 0.72;
+/** In front of the door, where the rope hangs. */
+const ROPE_Z = FRONT + 0.2;
 
 /** Where the rope is tied and how thick it is there: [x, y, thickness]. */
 const ROPE: readonly (readonly [number, number, number])[] = [
-  [MID - 1.3, 2.3, 0.11],
-  [MID - 0.68, 2.14, 0.17],
-  [MID, 2.08, 0.22],
-  [MID + 0.68, 2.14, 0.17],
-  [MID + 1.3, 2.3, 0.11],
+  [MID - 1.1, 2.55, 0.1],
+  [MID - 0.55, 2.4, 0.15],
+  [MID, 2.35, 0.2],
+  [MID + 0.55, 2.4, 0.15],
+  [MID + 1.1, 2.55, 0.1],
 ];
 
 /** The shimenawa: a straw rope, thick in the middle, sagging between posts. */
@@ -44,73 +68,67 @@ function sacredRope(): Part[] {
   });
 }
 
-/** A zigzag paper streamer. `top` is inside the rope it hangs from. */
-function streamer(x: number, top: number): Part[] {
-  return [0, 1, 2].map(step =>
-    block(
-      'box',
-      'cloth',
-      [x + (step % 2) * 0.1, top - 0.18 * (step + 1), ROPE_Z + 0.05],
-      [0.19, 0.19, 0.03],
-    ),
+/** The pack's paper streamers, hanging from the rope. */
+function streamers(): Part[] {
+  return [MID - 0.62, MID - 0.05, MID + 0.5].map(x =>
+    piece('SM_Prop_Prayer_Paper_04', [x, 1.75, ROPE_Z + 0.06], 0, 0.45),
   );
 }
 
-/** The quenching trough: a long wooden box of water. */
-function trough(x: number, z: number): Part[] {
+function house(): Part[] {
+  const deck = 0.6;
   return [
-    block('box', 'wood', [x - 0.2, 0, z], [0.08, 0.42, 1.2]),
-    block('box', 'wood', [x + 0.2, 0, z], [0.08, 0.42, 1.2]),
-    block('box', 'wood', [x, 0, z - 0.56], [0.34, 0.42, 0.08]),
-    block('box', 'wood', [x, 0, z + 0.56], [0.34, 0.42, 0.08]),
-    block('box', 'water', [x, 0.02, z], [0.33, 0.33, 1.05]),
-  ];
-}
-
-/** How far the sword bench leans towards the camera, in degrees. */
-const LEAN = 30;
-
-/**
- * New blades laid out on white cloth, on a bench that leans to the south so
- * they show from the game camera. Each lies with its edge to the low side.
- */
-function bladeBench(x: number, z: number): Part[] {
-  const sin = Math.sin((LEAN * Math.PI) / 180);
-  const cos = Math.cos((LEAN * Math.PI) / 180);
-  const middle = 0.64;
-  const board = (
-    surface: 'wood' | 'cloth',
-    lift: number,
-    size: readonly [number, number, number],
-  ): Part => ({
-    block: 'box',
-    surface,
-    at: [x, middle + lift * cos, z + lift * sin],
-    tilt: [LEAN, 0],
-    size,
-  });
-  return [
-    board('wood', 0, [1.45, 0.07, 0.98]),
-    board('cloth', 0.07, [1.35, 0.02, 0.86]),
-    // Legs: short at the front, tall at the back.
-    ...[-0.6, 0.6].flatMap(dx => [
-      block('box', 'wood', [x + dx, 0, z + 0.32], [0.1, 0.46, 0.1]),
-      block('box', 'wood', [x + dx, 0, z - 0.32], [0.1, 0.84, 0.1]),
+    // The dark under the raised floor, and the posts it stands on.
+    block('box', 'charred', [MID, 0, MID_Z], [WIDTH - 0.3, FLOOR, DEPTH - 0.3]),
+    ...tiledHouse(
+      {
+        at: [MID, FLOOR, MID_Z],
+        size: [WIDTH, DEPTH],
+        height: WALL,
+        front: [],
+        back: ['plain'],
+        left: ['slats'],
+        right: ['window'],
+        ridge: 'z',
+      },
+      {run: RUN, rise: RISE, along: ALONG, overhang: 0.75, colour: 'blue'},
+    ),
+    // The front: the pack's sliding door, half open on the dark.
+    piece('SM_Bld_Sliding_Door_04', [MID - WIDTH / 2, FLOOR, FRONT], 0, [
+      WIDTH / 2.5,
+      WALL / 3.014,
+      1,
     ]),
-    // `down` is metres down the slope from the middle of the board.
-    ...[-0.27, 0, 0.27].map((down): Part => {
-      const lift = 0.13;
-      return {
-        piece: 'SM_Wep_Sword_01',
-        at: [
-          x - 0.38,
-          middle + lift * cos - down * sin,
-          z + lift * sin + down * cos,
-        ],
-        tilt: [LEAN, -90],
-        scale: [1, 0.86, 1],
-      };
-    }),
+    block(
+      'box',
+      'charred',
+      [MID, FLOOR + 0.02, MID_Z],
+      [WIDTH - 0.4, WALL - 0.3, DEPTH - 0.4],
+    ),
+    // A red deck along the front and steps down from the door.
+    piece('SM_Bld_Floor_01', [MID - WIDTH / 2, FLOOR - 0.1, FRONT], 0, [
+      WIDTH / 2.5,
+      1,
+      deck / 2.5,
+    ]),
+    piece(
+      'SM_Bld_Steps_01',
+      [MID, 0, FRONT + deck + 0.5],
+      180,
+      [0.9, 0.57, 0.6],
+    ),
+    // The gilt end of the ridge, over the gable.
+    {
+      piece: 'SM_Bld_Roof_Trim_Cap_01',
+      at: [MID, RIDGE - 0.2, GABLE_Z - 0.1],
+      turn: 0,
+      scale: 0.45,
+      surface: 'straw',
+    },
+    // A lantern by the door.
+    piece('SM_Prop_Lantern_Wall_01', [MID + 0.95, 1.85, FRONT + 0.12]),
+    ...sacredRope(),
+    ...streamers(),
   ];
 }
 
@@ -118,37 +136,20 @@ const swordsmith: BuildingRecipe = {
   key: 'swordsmith',
   name: 'Swordsmith',
   size: 1,
-  tell: 'sacred rope and white streamers over the door, new blades on white cloth',
-  post: {x: 1.17, z: 1.85, face: 180},
-  smoke: [MID, 4.2, MID_Z - 0.5],
+  tell: 'small grey-blue-tiled house with a gilt ridge, sacred rope over the door, new blades before a screen',
+  post: {x: 1.1, z: 1.85, face: 180},
+  smoke: [MID, RIDGE + 0.3, MID_Z - 0.6],
   parts: [
-    // A stone plinth and a step up to the door.
-    block('box', 'stone', [MID, 0, MID_Z], [2.8, 0.25, 2.45]),
-    block('box', 'stone', [MID, 0, 0.82], [1.3, 0.13, 0.36]),
-    ...house({
-      at: [MID, 0.25, MID_Z],
-      size: [2.5, 2.2],
-      height: 2.35,
-      front: ['door'],
-      back: ['plain'],
-      left: ['slats'],
-      right: ['window'],
-      roof: 'tile',
-      rise: 1.6,
-      eaves: [0.3, 0.4],
-      ridge: 'z',
-      gable: 'MI_Wall_01',
-    }),
-    ...sacredRope(),
-    ...streamer(MID - 0.93, 2.19),
-    ...streamer(MID - 0.37, 2.1),
-    ...streamer(MID + 0.28, 2.09),
-    ...streamer(MID + 0.84, 2.17),
-    ...trough(-1.55, 1.3),
-    ...bladeBench(1.17, 1.38),
-    // Bales of charcoal under the east eaves.
-    piece('SM_Prop_StrawBag_01', [1.55, 0, -0.55], 0, 0.55),
-    piece('SM_Prop_StrawBag_01', [1.55, 0, -1.45], 0, 0.55),
+    ...house(),
+    // The finished blades on their stands, on a low bench before a screen.
+    piece('SM_Prop_Folding_Screen_01', [1.05, 0, 0.95], -15, 0.65),
+    piece('SM_Prop_Folding_Screen_01_Door_01', [1.65, 0, 0.8], 15, 0.65),
+    piece('SM_Prop_Bench_03', [1.2, 0, 1.35], 0, [0.62, 1, 1]),
+    piece('SM_Prop_Katana_Stand_01', [0.95, 0.47, 1.35]),
+    piece('SM_Prop_Katana_Stand_02', [1.5, 0.47, 1.35]),
+    // The quench pail, and charcoal for the forge inside.
+    ...waterBucket(-1.55, 1.45, 15, 0.9),
+    ...charcoalBasket(-1.65, 0.8, 0.8),
   ],
 };
 

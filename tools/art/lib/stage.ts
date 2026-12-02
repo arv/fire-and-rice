@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 
 /** The game's camera (src/render/camera.ts): square to the grid. */
-export const GAME_PITCH = 55;
+export const GAME_PITCH = 45;
 export const GAME_FOV = 35;
 
 export interface Framing {

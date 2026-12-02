@@ -1,14 +1,26 @@
 /**
- * The harbour. A long tile-roofed storehouse on a low stone plinth, cargo
- * standing on the ground about it, and a tall stone night lantern (joyato)
- * on its own stone base. It has no quay, no yard and no water of its own:
- * the rest of the square is left as the ground is. The game turns the
- * storehouse's door to the sea and runs a plank jetty from the yard out over
- * the real water, bent round a berth for the boat (src/render/pier.ts), made
- * of the pieces at the foot of this file.
+ * The harbour. A big two-tone storehouse (white plaster over dark boards, as
+ * on a kura) under a roof of the pack's blue tiles, with a gable that juts
+ * over its loading door. Beside it the feature: a timber derrick crane
+ * swinging a crate out over where the jetty starts. Cargo stands about, and
+ * a tall stone night lantern on its own stone base.
+ *
+ * It has no quay, no yard and no water of its own: the rest of the square
+ * is left as the ground is. The game turns the storehouse's door to the sea
+ * and runs a plank jetty from the yard out over the real water, bent round a
+ * berth for the boat (src/render/pier.ts), made of the pieces at the foot of
+ * this file; those are as they were.
+ *
+ * From the pack: walls, posts, the tiled roofs (`roofKit.ts`, `blue`), the
+ * crane's beams and ropes, the lantern, stone faces and all the cargo. Made
+ * by our code: the stone under the storehouse and the lantern (they go on
+ * down where the ground falls away), the crane's winding drum and the
+ * jetty, where the pack has nothing of the kind.
  */
 import {block, house, piece} from '../../recipes/kit.ts';
-import type {BuildingRecipe, Part, Surface} from '../../recipes/types.ts';
+import {stick} from '../../recipes/kitTrade.ts';
+import {eaveY, tileGable} from '../../recipes/roofKit.ts';
+import type {BuildingRecipe, Part, Surface, Vec3} from '../../recipes/types.ts';
 
 /** The ground the cargo and the lantern stand on. */
 const YARD = 0;
@@ -38,14 +50,13 @@ function stoneFace(
   ]);
 }
 
-/** How far everything stands toward the sea from where the first design,
- * with a quay to the north, had it. */
-const SHIFT = 3.35;
-
-/** The storehouse: white plaster over dark boards, as on a kura. */
-const STORE = {x: -1.7, z: -3.65 + SHIFT, width: 7, depth: 3.5};
+/** The storehouse: its middle, size and wall height. */
+const STORE = {x: -1.9, z: -0.45, width: 7.5, depth: 3.8, wall: 3};
 const FRONT = STORE.z + STORE.depth / 2;
 const BAY = STORE.width / 3;
+const RUN = STORE.depth / 2 + 0.35;
+const RISE = 2.1;
+const EAVE = eaveY(PLINTH + STORE.wall, STORE.depth / 2, RUN, RISE);
 
 const store: Part[] = [
   // Stone under it, on down where the ground falls away.
@@ -58,15 +69,13 @@ const store: Part[] = [
   ...house({
     at: [STORE.x, PLINTH, STORE.z],
     size: [STORE.width, STORE.depth],
-    height: 2.8,
+    height: STORE.wall,
     front: ['plain', 'door', 'plain'],
-    back: ['plain', 'plain', 'plain'],
-    left: ['plain'],
-    right: ['plain'],
-    roof: 'tile',
-    rise: 1.9,
-    eaves: [0.6, 0.55],
-  }),
+    back: ['plain', 'slats', 'plain'],
+    left: ['plain', 'slats'],
+    right: ['slats', 'plain'],
+    rise: 1,
+  }).filter(part => !('roof' in part)),
   // The boarded lower walls, either side of the door and round both ends.
   ...[0, 2].map(i =>
     piece(
@@ -94,9 +103,99 @@ const store: Part[] = [
     180,
     [STORE.width / 2.5, 0.8, 1],
   ),
-  // A dyed awning over the loading door.
-  piece('SM_Bld_Awning_01', [STORE.x, PLINTH + 2.05, FRONT + 0.1]),
+  // The great roof, and the gable over the loading door, its far end in the
+  // slope behind.
+  ...tileGable({
+    at: [STORE.x, EAVE, STORE.z],
+    length: STORE.width + 0.9,
+    run: RUN,
+    rise: RISE,
+    overhang: 0.9,
+    colour: 'blue',
+  }),
+  ...tileGable({
+    at: [STORE.x, EAVE - 0.1, FRONT - 0.65],
+    turn: 90,
+    length: 3.1,
+    run: 1.45,
+    rise: 1.35,
+    overhang: 0.6,
+    ends: [true, false],
+    colour: 'blue',
+  }),
+  // A lamp either side of the door.
+  piece('SM_Prop_Lantern_Wall_01', [STORE.x - 1.5, PLINTH + 2.6, FRONT + 0.3]),
+  piece('SM_Prop_Lantern_Wall_01', [STORE.x + 1.5, PLINTH + 2.6, FRONT + 0.3]),
 ];
+
+/** The derrick: a mast, braced at its foot, and a boom from low on it out
+ * toward the jetty, a crate hanging from its tip on the hoisting rope, which
+ * runs back to a winding drum. */
+const MAST: Vec3 = [3.25, 0, 1.15];
+const MAST_TOP = 6.3;
+const BOOM_FOOT: Vec3 = [MAST[0], 1.4, MAST[2] + 0.15];
+const BOOM_TIP: Vec3 = [1.9, 4.85, 4.75];
+const LOAD = 2.0;
+
+function crane(): Part[] {
+  const [x, , z] = MAST;
+  const top: Vec3 = [x, MAST_TOP - 0.1, z];
+  const brace = (dx: number, dz: number): Part =>
+    stick('beam', [x + dx, 0, z + dz], [x, 1.8, z], 0.65);
+  return [
+    // A sill of two timbers crossed on the ground, the mast and its braces.
+    stick('beam', [x - 1.1, 0.1, z], [x + 1.1, 0.1, z], 0.6),
+    stick('beam', [x, 0.1, z - 1.1], [x, 0.1, z + 1.1], 0.6),
+    stick('beam', [x, 0, z], [x, MAST_TOP, z], 1.1),
+    brace(-1, 0),
+    brace(1, 0),
+    brace(0, -1),
+    brace(0, 1),
+    block('box', 'charred', [x, MAST_TOP - 0.1, z], [1.1, 0.22, 0.5]),
+    // The boom, and the stay that holds its tip up.
+    stick('beam', BOOM_FOOT, BOOM_TIP, 0.75),
+    stick('rope', top, BOOM_TIP, 1.6),
+    // Back stays to stakes in the ground behind.
+    stick('rope', top, [x + 1.2, 0, z - 1.7], 1.6),
+    stick('rope', top, [x - 0.7, 0, z - 1.9], 1.6),
+    block('box', 'wood', [x + 1.2, 0, z - 1.7], [0.12, 0.35, 0.12]),
+    block('box', 'wood', [x - 0.7, 0, z - 1.9], [0.12, 0.35, 0.12]),
+    // The hoisting rope down to the crate, and back to the drum.
+    stick('rope', [BOOM_TIP[0], LOAD + 0.9, BOOM_TIP[2]], BOOM_TIP, 1.8),
+    stick('rope', BOOM_TIP, [x + 0.65, 0.75, z + 0.55], 1.6),
+    piece('SM_Gen_Prop_Crate_02', [BOOM_TIP[0], LOAD, BOOM_TIP[2]], 25, 0.7),
+    stick(
+      'rope',
+      [BOOM_TIP[0] - 0.28, LOAD + 0.62, BOOM_TIP[2] - 0.05],
+      [BOOM_TIP[0], LOAD + 0.9, BOOM_TIP[2]],
+      1.4,
+    ),
+    stick(
+      'rope',
+      [BOOM_TIP[0] + 0.28, LOAD + 0.62, BOOM_TIP[2] + 0.05],
+      [BOOM_TIP[0], LOAD + 0.9, BOOM_TIP[2]],
+      1.4,
+    ),
+    // The winding drum on its trestles, with its spokes.
+    ...[-0.35, 0.35].map(dx =>
+      block('box', 'wood', [x + 0.65 + dx, 0, z + 0.55], [0.1, 0.75, 0.5]),
+    ),
+    {
+      ...block(
+        'drum',
+        'cutwood',
+        [x + 0.25, 0.75, z + 0.55],
+        [0.36, 0.8, 0.36],
+      ),
+      tilt: [0, -90],
+    },
+    {
+      ...block('drum', 'straw', [x + 0.45, 0.75, z + 0.55], [0.4, 0.4, 0.4]),
+      tilt: [0, -90],
+    },
+    block('box', 'wood', [x + 1.1, 0.42, z + 0.55], [0.06, 0.66, 0.06]),
+  ];
+}
 
 /** The tall night lantern that boats steer home by. */
 function nightLantern(x: number, z: number): Part[] {
@@ -134,27 +233,30 @@ function nightLantern(x: number, z: number): Part[] {
 
 /** Rice, sake and boxed goods waiting for a boat. */
 const cargo: Part[] = [
-  // Rice bales by the west end of the storehouse.
-  piece('SM_Prop_StrawBag_Pile_01', [-4.55, YARD, -0.85 + SHIFT], 8, 0.9),
-  piece('SM_Prop_Sake_Barrel_Stack_01', [0.55, YARD, -1.05 + SHIFT], -6),
+  // Rice bales by the west end of the storehouse, and the sake beside them.
+  piece('SM_Prop_StrawBag_Pile_01', [-4.75, YARD, 2.55], 8, 0.9),
+  piece('SM_Prop_Sake_Barrel_Stack_01', [-2.95, YARD, 2.45], -6),
+  piece('SM_Gen_Prop_Rope_02', [-3.55, YARD, 3.35], 0, 0.5),
+  // Under the crane, the goods it lifts.
+  piece('SM_Gen_Prop_Crate_02', [1.6, YARD, 2.75], 84, 0.8),
+  piece('SM_Gen_Prop_Crate_02', [1.6, YARD + 0.7, 2.75], 70, 0.7),
+  piece('SM_Prop_Barrel_01', [2.3, YARD, 2.7], 40),
   // East of the storehouse, stacked goods.
-  piece('SM_Gen_Prop_Crate_02', [3.1, YARD, -4.7 + SHIFT], 6),
-  piece('SM_Gen_Prop_Crate_02', [4.25, YARD, -4.75 + SHIFT], -4),
-  piece('SM_Gen_Prop_Crate_02', [3.65, YARD + 0.88, -4.72 + SHIFT], 14),
-  piece('SM_Gen_Prop_Crate_02', [4.35, YARD, -3.25 + SHIFT], 82, 0.85),
-  piece('SM_Prop_Barrel_01', [5.12, YARD, -1.9 + SHIFT], 40),
-  piece('SM_Gen_Prop_Rope_02', [-3.6, YARD, -0.6 + SHIFT], 0, 0.5),
+  piece('SM_Gen_Prop_Crate_02', [3.1, YARD, -1.35], 6),
+  piece('SM_Gen_Prop_Crate_02', [4.25, YARD, -1.4], -4),
+  piece('SM_Gen_Prop_Crate_02', [3.65, YARD + 0.88, -1.37], 14),
+  piece('SM_Prop_Barrel_02', [5.0, YARD, -0.3], 40),
 ];
 
-const banner: Part = {flag: true, at: [2.15, YARD, -0.3 + SHIFT], height: 3.6};
+const banner: Part = {flag: true, at: [-5.35, YARD, 3.55], height: 3.6};
 
 const harbour: BuildingRecipe = {
   key: 'harbour',
   name: 'Harbour',
   size: 3,
-  tell: 'a storehouse and a tall stone night lantern by a bent jetty on the sea',
+  tell: 'a blue-roofed storehouse, a timber crane and a stone night lantern',
   noFooting: true,
-  parts: [...store, ...nightLantern(3.9, -0.95 + SHIFT), ...cargo, banner],
+  parts: [...store, ...crane(), ...nightLantern(4.75, 2.95), ...cargo, banner],
 };
 
 export default harbour;

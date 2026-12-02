@@ -151,12 +151,28 @@ export interface AtlasLayers {
   cutout: boolean[];
 }
 
+/** A texture's picture as a canvas can draw it. One that our paint made
+ * (tools/art/paint) is bare bytes, and goes by way of a canvas of its own. */
+function drawable(texture: THREE.Texture): CanvasImageSource | undefined {
+  if (!(texture instanceof THREE.DataTexture)) {
+    return texture.image as CanvasImageSource | undefined;
+  }
+  const {data, width, height} = texture.image;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const pixels = new ImageData(width, height);
+  pixels.data.set(data as Uint8Array);
+  canvas.getContext('2d')!.putImageData(pixels, 0, 0);
+  return canvas;
+}
+
 /** A layer's pixels at the array's size, top row first as the UVs have it. */
 function pixelsOf({texture, cutout}: Layer): Uint8Array {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = LAYER_SIZE;
   const g = canvas.getContext('2d', {willReadFrequently: true})!;
-  const image = texture?.image as CanvasImageSource | undefined;
+  const image = texture ? drawable(texture) : undefined;
   if (!image) {
     g.fillStyle = '#ffffff';
     g.fillRect(0, 0, LAYER_SIZE, LAYER_SIZE);

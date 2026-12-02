@@ -13,7 +13,6 @@ import type {AiBrain} from '../aiSeats.ts';
 import type {SimCommand} from '../commands.ts';
 import {
   AI_BEAT_TICKS,
-  AI_ECONOMY_BEATS,
   AI_ECONOMY_SLOT,
   AI_MILITARY_SLOTS,
   AI_SEAT_OFFSET,
@@ -70,7 +69,7 @@ export function computerBrain(
     }
     if (
       slot === AI_ECONOMY_SLOT &&
-      Math.floor(at / AI_BEAT_TICKS) % AI_ECONOMY_BEATS === 0
+      Math.floor(at / AI_BEAT_TICKS) % profile.economyBeats === 0
     ) {
       return runEconomy(context(world, sight));
     }

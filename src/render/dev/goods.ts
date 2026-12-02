@@ -7,7 +7,7 @@
  *   count=1               how many of each, laid out as at a door
  *   tubs=1                as in a carrying pole's tubs
  *   columns=7&gap=1.5     the sheet, the gap in metres
- *   pitch=40&distance=14  the camera, in metres (the game's pitch is 55)
+ *   pitch=40&distance=14  the camera, in metres (the game's pitch is 45)
  *   man=1                 a carrier beside each, for size
  *   labels=0
  */

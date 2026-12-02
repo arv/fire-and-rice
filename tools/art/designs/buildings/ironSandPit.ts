@@ -2,9 +2,15 @@
  * Iron-sand pit, after the old way of getting it: cut into an earth bank and
  * wash the soil down a wooden sluice into a tank, where the heavy black sand
  * settles and the mud floats off. The dug sand stands in black heaps. A small
- * shingled shed, open to the south, keeps the sacks dry.
+ * shed under the pack's brown tiles (tier II), open to the south, keeps the
+ * sacks dry.
+ *
+ * The pack's own: the bank's rock, turf and gravel, the shed's walls and
+ * tiles, the tub, sacks, baskets, bucket, rake and spade. Still ours: the
+ * sluice (the pack has no trough) and the heaps of black sand.
  */
 import {block, house, piece, post} from '../../recipes/kit.ts';
+import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {BuildingRecipe, Part, Vec3} from '../../recipes/types.ts';
 
 /** The cut bank the pit is dug into, along the north edge. */
@@ -34,7 +40,7 @@ function bank(): Part[] {
 
 /** Where the sluice leaves the bank and where it ends over the tank. */
 const HEAD = {z: -1.12, y: 1.22};
-const FOOT = {z: 0.78, y: 0.32};
+const FOOT = {z: 0.9, y: 0.42};
 const SLUICE_X = 0.45;
 
 /** A sloping plank trough with water running down it, on two trestles. */
@@ -92,17 +98,23 @@ function sluice(): Part[] {
   ];
 }
 
-/** The settling tank under the foot of the sluice. */
+/**
+ * The settling tank under the foot of the sluice: the pack's wooden tub
+ * (pivot at a corner), with its water, and the sand that has settled
+ * standing out of it.
+ */
+const TANK = {x: 0.4, z: 1.28, wide: 1.33, deep: 0.95, high: 0.4};
 const tank: Part[] = [
-  block('box', 'water', [0.4, 0, 1.28], [1.2, 0.18, 0.9]),
-  block('box', 'wood', [0.4, 0, 0.8], [1.36, 0.3, 0.09]),
-  block('box', 'wood', [0.4, 0, 1.76], [1.36, 0.3, 0.09]),
-  block('box', 'wood', [-0.24, 0, 1.28], [0.09, 0.3, 0.9]),
-  block('box', 'wood', [1.04, 0, 1.28], [0.09, 0.3, 0.9]),
-  // The sand that has settled, standing out of the water.
-  block('point', 'charred', [0.58, 0.1, 1.24], [0.64, 0.3, 0.52]),
-  block('point', 'charred', [0.24, 0.1, 1.36], [0.46, 0.2, 0.4]),
-  grains(0.45, 0.1, 1.3, 0.45),
+  ...['SM_Prop_Bath_01', 'SM_Prop_Bath_01_Insert_01'].map(name =>
+    piece(name, [TANK.x - TANK.wide / 2, 0, TANK.z - TANK.deep / 2], 0, [
+      TANK.wide / 2.55,
+      TANK.high,
+      TANK.deep / 2.51,
+    ]),
+  ),
+  block('point', 'charred', [0.58, 0.16, 1.24], [0.5, 0.24, 0.4]),
+  block('point', 'charred', [0.24, 0.16, 1.36], [0.36, 0.16, 0.3]),
+  grains(0.45, 0.24, 1.3, 0.35),
 ];
 
 /** A scatter of loose black grit, `scale` times 1.2 m across. */
@@ -119,6 +131,13 @@ function heap(x: number, z: number, wide: number, high: number): Part[] {
     grains(x - 0.04, 0, z + 0.03, wide * 0.86),
   ];
 }
+
+/** The shed's middle, half its depth and its walls' height. */
+const SHED_X = -1.11;
+const SHED_Z = -0.95;
+const SHED_HALF = 0.75;
+const SHED_WALL = 1.6;
+const RISE = 0.65;
 
 const ironSandPit: BuildingRecipe = {
   key: 'ironSandPit',
@@ -139,29 +158,41 @@ const ironSandPit: BuildingRecipe = {
       turn: 20,
       tilt: [-6, -16],
     },
-    // The shed.
+    // The shed, open to the south, under the pack's brown tiles (tier II).
     ...house({
-      at: [-1.11, 0, -0.95],
-      size: [1.35, 1.5],
-      height: 1.75,
+      at: [SHED_X, 0, SHED_Z],
+      size: [1.35, SHED_HALF * 2],
+      height: SHED_WALL,
       front: [],
       back: ['plain'],
       left: ['plain'],
       right: ['plain'],
-      roof: 'shingle',
-      rise: 0.95,
-      eaves: [0.25, 0.2],
-      ridge: 'z',
+      rise: 1,
+    }).filter(part => !('roof' in part)),
+    ...tileGable({
+      at: [SHED_X, eaveY(SHED_WALL, 0.675, 1.05, RISE), SHED_Z],
+      turn: 90,
+      length: 2.0,
+      run: 1.05,
+      rise: RISE,
+      overhang: 0.35,
+      colour: 'red',
     }),
-    piece('SM_Gen_Prop_Sack_01', [-1.5, 0, -1.25], 10),
-    piece('SM_Gen_Prop_Sack_01', [-1.1, 0, -1.3], -25),
-    piece('SM_Gen_Prop_Sack_01', [-1.3, 0, -0.85], 70, 0.9),
+    piece('SM_Gen_Prop_Sack_Stack_02', [SHED_X - 0.1, 0, SHED_Z - 0.1], 0, 0.9),
     // Sorting in the yard: a tray of sand, a full sack and a bucket.
     piece('SM_Prop_Winnowing_Basket_01', [-1.2, 0, 0.8], 25, 1.15),
     block('point', 'charred', [-1.2, 0.04, 0.8], [0.5, 0.24, 0.46]),
     grains(-1.17, 0.07, 0.83, 0.38),
     piece('SM_Gen_Prop_Sack_01', [-1.7, 0, 0.1], -15),
-    piece('SM_Prop_Bucket_01', [-0.6, 0, 1.45], 35, 0.9),
+    piece('SM_Prop_Bucket_01', [-0.6, 0, 1.6], 35, 0.8),
+    // A back basket to carry the sand, and the rake for the sluice.
+    piece('SM_Prop_Basket_04', [1.0, 0, 0.6], -20, 0.85),
+    {
+      piece: 'SM_Prop_Rake_01',
+      at: [SLUICE_X - 0.45, 1.0, 0.1],
+      turn: 90,
+      tilt: [-12, 0],
+    },
   ],
 };
 

@@ -1,12 +1,19 @@
 /**
- * Powder mill, tier III: a yard walled on three sides with the pack's
- * tile-capped earth wall, against blasts. A small powder house stands in the
- * back corner. Two foot-worked stamp hammers pound powder in stone mortars
- * out in the open, where the game camera sees them. Round them are what
- * goes in (saltpetre sacks, a tray of sulphur, charcoal bales) and what
- * comes out (a tray of fresh powder and kegs), with a fire bucket.
+ * Powder mill, tier III: set apart and careful. A yard walled on three sides
+ * with the pack's tile-capped earth wall, against blasts, and no fire
+ * anywhere in it. A small powder house of the pack's grey-blue tiles stands in the
+ * back corner. Out in the open, where the game camera sees them, a
+ * foot-worked stamp hammer pounds in its stone mortar and two hand mills
+ * grind; the powder dries in baskets on a bamboo rack. Round them are what
+ * goes in (saltpetre sacks, charcoal) and what comes out (kegs and a crate),
+ * and water everywhere: a stone basin and pails.
+ *
+ * Still made by our code, because the pack has nothing for them: the stamp
+ * hammer and its mortar, the heaps drying in the baskets and the water in
+ * the pails.
  */
-import {block, house, piece} from '../../recipes/kit.ts';
+import {block, piece} from '../../recipes/kit.ts';
+import {tiledHouse, waterBucket} from '../../recipes/kitCrafts.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
 /**
@@ -21,12 +28,12 @@ function wall(x: number, z: number, length: number, turn = 0): Part {
   ]);
 }
 
-/** Where the hammers pivot: south of the middle of the beam. */
-const PIVOT = {y: 0.46, z: 0.6};
-const HEAD_Z = 1.42;
+/** Where the hammer pivots: south of the middle of the beam. */
+const PIVOT = {y: 0.46, z: 0.45};
+const HEAD_Z = 1.27;
 /** The beam runs on past the pestle, so the joint shows from the front. */
 const NOSE_Z = HEAD_Z + 0.17;
-const TAIL_Z = -0.04;
+const TAIL_Z = -0.19;
 const BEAM = 0.15;
 
 /**
@@ -68,11 +75,25 @@ function stampHammer(x: number, lift: number): Part[] {
   ];
 }
 
-/** A winnowing basket with a heap drying in it. */
-function tray(x: number, z: number, heap: 'charred' | 'straw'): Part[] {
+/**
+ * The drying rack: the pack's bamboo frame, with winnowing baskets of
+ * powder and sulphur laid along its top poles.
+ */
+function dryingRack(x: number, z: number): Part[] {
+  const scale = 0.55;
+  const top = 2.0 * scale;
   return [
-    piece('SM_Prop_Winnowing_Basket_01', [x, 0, z], 12),
-    block('dome', heap, [x, 0.07, z], [0.5, 0.2, 0.44], 12),
+    piece('SM_Prop_Drying_Rack_01', [x, 0, z], 0, scale),
+    ...(
+      [
+        [-0.5, 'charred'],
+        [0, 'straw'],
+        [0.5, 'charred'],
+      ] as const
+    ).flatMap(([dx, heap]): Part[] => [
+      piece('SM_Prop_Winnowing_Basket_01', [x + dx, top, z], 8, 0.75),
+      block('dome', heap, [x + dx, top + 0.05, z], [0.36, 0.14, 0.32], 8),
+    ]),
   ];
 }
 
@@ -80,49 +101,46 @@ const powderMill: BuildingRecipe = {
   key: 'powderMill',
   name: 'Powder mill',
   size: 1,
-  tell: 'stamp hammers in a tile-capped blast wall',
-  post: {x: 0.85, z: 1.6, face: 180},
+  tell: 'tile-capped blast wall round a stamp hammer, hand mills and drying baskets',
+  post: {x: 0.95, z: 1.55, face: 180},
   parts: [
     // The blast wall: north, west and east. The south is the way in.
     wall(-1.65, -1.65, 1.65),
     wall(0, -1.65, 1.65),
     wall(-1.65, -1.65, 2.55, -90),
     wall(1.65, -1.65, 2.55, -90),
-    // The powder house, on stone to keep the damp out. Its own roof is
-    // swapped for a deeper tile one.
-    block('box', 'stone', [-0.5, 0, -0.65], [1.8, 0.18, 1.4]),
-    ...house({
-      at: [-0.5, 0.18, -0.65],
-      size: [1.6, 1.2],
-      height: 1.85,
-      front: ['slats', 'door'],
-      back: ['plain'],
-      left: ['plain'],
-      right: ['slats'],
-      rise: 1.05,
-    }).filter(part => !('roof' in part)),
-    {
-      roof: 'tile',
-      at: [-0.5, 1.78, -0.65],
-      size: [2.08, 1.85, 1.05],
-      gable: 'MI_Wall_Planks_01',
-    },
-    // The mill: one hammer lifted, the other just landed.
-    ...stampHammer(0.5, 1.02),
-    ...stampHammer(1.2, 0.66),
-    // Charcoal in straw bales, two under one, in the dry behind the mill.
-    // The bale's pivot is at its middle.
-    piece('SM_Prop_StrawBag_01', [0.72, 0.26, -0.9], 3, 0.54),
-    piece('SM_Prop_StrawBag_01', [1.22, 0.26, -0.86], -4, 0.54),
-    piece('SM_Prop_StrawBag_01', [0.97, 0.66, -0.88], 6, 0.54),
-    // Saltpetre in sacks, then sulphur and the finished powder drying.
-    piece('SM_Gen_Prop_Sack_Stack_01', [-1.4, 0, 1.4], 15, 0.75),
-    ...tray(-0.65, 1.55, 'straw'),
-    ...tray(-0.3, 0.8, 'charred'),
-    // Kegs of powder against the wall, and water in case.
-    piece('SM_Prop_Barrel_02', [-1.22, 0, 0.3], 0, 0.72),
-    piece('SM_Prop_Barrel_02', [-1.2, 0, 0.82], 40, 0.72),
-    piece('SM_Prop_Bucket_01', [0.9, 0, -0.2], 25, 0.9),
+    // The powder house, its tiles grey-blue.
+    ...tiledHouse(
+      {
+        at: [-0.7, 0, -0.85],
+        size: [1.5, 1.1],
+        height: 1.9,
+        front: ['slats', 'door'],
+        back: ['plain'],
+        left: ['plain'],
+        right: ['slats'],
+      },
+      {run: 0.95, rise: 0.85, along: 0.2, overhang: 0.45, colour: 'blue'},
+    ),
+    // The stamp hammer, its head lifted, and the two hand mills.
+    ...stampHammer(0.35, 0.95),
+    piece('SM_Prop_Grinding_Stone_01', [1.15, 0, 0.35], -10),
+    piece('SM_Prop_Grinding_Stone_01_Insert_01', [1.15, 0, 0.35], -10),
+    piece('SM_Prop_Grinding_Stone_01', [1.2, 0, 1.0], 15),
+    piece('SM_Prop_Grinding_Stone_01_Insert_01', [1.2, 0, 1.0], 15),
+    // Saltpetre in sacks, and charcoal in a bale.
+    piece('SM_Gen_Prop_Sack_Stack_01', [-0.3, 0, 0.2], 15, 0.7),
+    piece('SM_Prop_StrawBag_01', [0.95, 0.26, -1.2], 90, 0.54),
+    ...dryingRack(-0.95, 1.2),
+    // Kegs and a crate of powder in the dry, against the north wall.
+    piece('SM_Prop_Sake_Barrel_01', [0.35, 0, -1.25], 20, 0.8),
+    piece('SM_Prop_Sake_Barrel_01', [0.4, 0, -0.7], -15, 0.8),
+    piece('SM_Prop_Ammo_Crate_02', [1.3, 0, -0.45], -90, 0.8),
+    // Water ready everywhere.
+    piece('SM_Prop_Water_Basin_01', [-1.3, 0, 0.2], 90, 0.7),
+    piece('SM_Prop_Water_Basin_01_Insert_01', [-1.3, 0, 0.2], 90, 0.7),
+    ...waterBucket(1.55, 1.7, 30, 0.85),
+    ...waterBucket(-0.05, 1.65, -10, 0.85),
   ],
 };
 

@@ -26,6 +26,8 @@ export interface MatchSetup {
   /** Computer seats, 2 to 4 (1 plays alone). */
   seats: number;
   difficulty?: DifficultyId;
+  /** Each seat's own difficulty, in place of `difficulty`. */
+  difficulties?: readonly (DifficultyId | undefined)[];
   mapSize?: number;
   /** In place of the computer player, per seat. */
   brainFor?: (player: PlayerState) => AiBrain;
@@ -52,6 +54,8 @@ export interface SeatRecord {
   /** Buildings it lost to the others. */
   lost: number;
   soldiersLost: number;
+  /** Times its headquarters ran out of rice. */
+  famines: number;
   /** Counts of samples by building type name and status, finished buildings
    * only. */
   statuses: Map<string, Map<BuildingStatus, number>>;
@@ -74,10 +78,10 @@ const SAMPLE_TICKS = 100;
 export function createMatch(setup: MatchSetup): AiMatch {
   let world = createWorld({
     seed: setup.seed,
-    players: Array.from({length: setup.seats}, () => ({
-      kind: PlayerKind.ai,
-      ...(setup.difficulty ? {difficulty: setup.difficulty} : {}),
-    })),
+    players: Array.from({length: setup.seats}, (_, seat) => {
+      const difficulty = setup.difficulties?.[seat] ?? setup.difficulty;
+      return {kind: PlayerKind.ai, ...(difficulty ? {difficulty} : {})};
+    }),
     ...(setup.mapSize ? {mapSize: setup.mapSize} : {}),
     adminEnabled: false,
   });
@@ -87,6 +91,7 @@ export function createMatch(setup: MatchSetup): AiMatch {
     retreats: 0,
     lost: 0,
     soldiersLost: 0,
+    famines: 0,
     statuses: new Map(),
   }));
   const reach = (seat: Owner, what: Milestone): void => {
@@ -112,6 +117,7 @@ export function createMatch(setup: MatchSetup): AiMatch {
 
   const watch = (): void => {
     for (const event of world.pendingEvents) {
+      if (event.kind === Event.famine) seats[event.playerId]!.famines++;
       if (event.kind !== Event.buildingDestroyed) continue;
       // What an eliminated seat still had comes down with it, unfought: of
       // that tick only the seat of power it lost counts.

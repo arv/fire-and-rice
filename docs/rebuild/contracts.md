@@ -143,11 +143,15 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
   is one seat. The computer player neither seeks prestige nor answers a
   rival's countdown. A networked match whose people are all eliminated goes
   on until one computer seat is left, and only then is there a replay.
-- **Computer seats play Normal only.** Easy and Hard share its profile (Easy
-  also waits until minute 30 to attack). What a brain knows of its rivals
-  comes through `sim/ai/sight.ts` alone, which keeps to what the server would
-  send that seat (`server/src/sync.ts`): a change there to what is hidden is a
-  change here too.
+- **Computer seats play at three difficulties** (replay 109). Each is a
+  profile in `sim/defs/ai.ts` (`aiProfile`); Normal's is unchanged. Easy builds
+  slowly and attacks only from minute 30. Hard plans for the seasons, attacks
+  warrior-farmers in autumn, fields muskets and fires them on dry days, and
+  besieges castles before storming them; it has no resource advantage. What a
+  brain knows of its rivals comes through `sim/ai/sight.ts` alone, which keeps
+  to what the server would send that seat (`server/src/sync.ts`): a change
+  there to what is hidden is a change here too. A rival's policy and the
+  weather are public and are read there.
 - **No chat during a match.** The server relays and records it, and the
   lobby has it; the HUD has no line for it.
 - **Replay uploads are off.** `app/replayUpload.ts` and the server's shelf

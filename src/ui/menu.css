@@ -28,6 +28,14 @@
     gap: 10px;
   }
 
+  /* How the chosen computer strength plays, on a line of its own. Always
+     there, so that the buttons below it do not move. */
+  form > .blurb {
+    flex-basis: 100%;
+    min-height: 2.6em;
+    text-align: center;
+  }
+
   button,
   input,
   select {
@@ -231,6 +239,14 @@
       align-items: center;
       gap: 8px;
       white-space: nowrap;
+    }
+
+    /* How the chosen computer strength plays: always a line or two, so that
+       the fields below do not move when the choice changes. */
+    .blurb {
+      grid-column: 1 / -1;
+      min-height: 2.6em;
+      white-space: normal;
     }
 
     /* A choice too long for half the width. */

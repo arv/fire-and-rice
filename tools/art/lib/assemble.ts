@@ -1,5 +1,6 @@
 /** Turns a building recipe into a three.js group, in metres. */
 import * as THREE from 'three';
+import {SEAT_COLOURS} from '../../../src/shared/seatColours.ts';
 import type {
   BlockPart,
   BuildingRecipe,
@@ -135,7 +136,16 @@ function clothFor(team: number): THREE.Material {
   return material;
 }
 
-export function buildFlag(part: FlagPart, team: number): THREE.Object3D {
+/**
+ * A box of cloth on a pole, for what is drawn by the hundred (a soldier's back
+ * banner). `crest` leaves off the square mark: the caller lays a crest
+ * (`crestMon`) on the cloth instead.
+ */
+export function buildFlag(
+  part: FlagPart,
+  team: number,
+  crest = false,
+): THREE.Object3D {
   const group = new THREE.Group();
   const pole = new THREE.Mesh(blocks.drum, surfaceMaterial('wood'));
   pole.scale.set(0.09, part.height, 0.09);
@@ -148,7 +158,8 @@ export function buildFlag(part: FlagPart, team: number): THREE.Object3D {
   mark.scale.set(0.3, 0.3, 0.06);
   mark.position.set(0.32, part.height * 0.72, 0);
   for (const mesh of [pole, banner, mark]) mesh.castShadow = true;
-  group.add(pole, banner, mark);
+  group.add(pole, banner);
+  if (!crest) group.add(mark);
   group.position.set(...part.at);
   group.rotation.y = (part.turn ?? 0) * RADIANS;
   return group;
@@ -161,57 +172,96 @@ const POLE = 'SM_Prop_Banner_04';
 const POLE_HEIGHT = 4.66;
 
 /**
- * Takes the cloth out of the nobori's mesh and returns it as a mesh of its
- * own, to be coloured by the owner. The cloth is the flat quad in the plane
- * x = 0 whose texels are the atlas's navy (cell 0.1..0.2 by 0.4..0.5); the
- * crest's own triangles, the pole and the cords stay as the pack made them.
+ * Drops the pack's cloth from the nobori's mesh: the flat quad and the crest
+ * panel in the plane x = 0 whose texels are the atlas's navy (u under 0.2, v
+ * from 0.3 to 0.5). They sit offset from each other and read as a broken flag
+ * from the game camera, and the navy cannot take the owner's colour. The pole,
+ * cross-bar and cords stay as the pack made them.
  */
-function takeCloth(pole: THREE.Object3D, team: number): THREE.Mesh | null {
-  let cloth: THREE.Mesh | null = null;
+function dropCloth(pole: THREE.Object3D): void {
   pole.traverse(object => {
-    if (cloth || !(object instanceof THREE.Mesh)) return;
+    if (!(object instanceof THREE.Mesh)) return;
     const geometry = (object.geometry as THREE.BufferGeometry).clone();
     const index = geometry.index!;
     const position = geometry.getAttribute('position');
     const uv = geometry.getAttribute('uv');
     const rest: number[] = [];
-    const quad: number[] = [];
     for (let i = 0; i < index.count; i += 3) {
       const corners = [0, 1, 2].map(k => index.getX(i + k));
       const x = corners.reduce((sum, c) => sum + position.getX(c), 0) / 3;
       const u = corners.reduce((sum, c) => sum + uv.getX(c), 0) / 3;
       const v = corners.reduce((sum, c) => sum + uv.getY(c), 0) / 3;
-      const isCloth =
-        Math.abs(x) < 0.01 && u >= 0.1 && u < 0.2 && v >= 0.4 && v < 0.5;
-      (isCloth ? quad : rest).push(...corners);
+      const cloth = Math.abs(x) < 0.01 && u < 0.2 && v >= 0.3 && v < 0.5;
+      if (!cloth) rest.push(...corners);
     }
-    if (quad.length === 0) return;
-    const clothGeometry = geometry.clone();
-    // The pack's cloth is one sided, so it would vanish from behind: add the
-    // back of each triangle.
-    const both = [...quad];
-    for (let i = 0; i < quad.length; i += 3) {
-      both.push(quad[i]!, quad[i + 2]!, quad[i + 1]!);
-    }
-    clothGeometry.setIndex(both);
     geometry.setIndex(rest);
     object.geometry = geometry;
-    cloth = new THREE.Mesh(clothGeometry, clothFor(team));
-    cloth.userData['team'] = true;
-    cloth.castShadow = true;
-    cloth.position.copy(object.position);
-    cloth.quaternion.copy(object.quaternion);
-    cloth.scale.copy(object.scale);
-    object.parent?.add(cloth);
   });
-  return cloth;
+}
+
+/** The four crests' sheet, cut once from the pack's atlas by
+ * tools/art/cutCrests.py and kept in the private art folder: seat 0's is the
+ * first cell, then right, then down. */
+const CRESTS = 'Serf_Crests_01.png';
+
+/** The geometry of a quad that shows one cell of the sheet, by seat. */
+const crestGeometries = new Map<number, THREE.PlaneGeometry>();
+
+function crestGeometry(seat: number): THREE.PlaneGeometry {
+  let geometry = crestGeometries.get(seat);
+  if (!geometry) {
+    geometry = new THREE.PlaneGeometry(1, 1);
+    const uv = geometry.getAttribute('uv');
+    // The sheet's rows run down, and a quad's v runs up.
+    const [du, dv] = [(seat % 2) * 0.5, Math.floor(seat / 2) * 0.5];
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, du + uv.getX(i) * 0.5, dv + (1 - uv.getY(i)) * 0.5);
+    }
+    crestGeometries.set(seat, geometry);
+  }
+  return geometry;
+}
+
+const crestMaterials = new WeakMap<THREE.Texture, THREE.Material>();
+
+/**
+ * A crest, size metres across, as a quad on each face of a cloth, to be put
+ * where the cloth is. The preview shows the crest of the seat whose colour
+ * `team` is; the game draws the first cell and the shader moves it to the
+ * owner's seat (artMaterial.ts).
+ */
+export async function crestMon(
+  library: ArtLibrary,
+  team: number,
+  size: number,
+): Promise<THREE.Group> {
+  const texture = library.texture(CRESTS);
+  await library.texturesReady();
+  let material = crestMaterials.get(texture);
+  if (!material) {
+    material = new THREE.MeshLambertMaterial({
+      map: texture,
+      alphaTest: 0.5,
+      side: THREE.DoubleSide,
+    });
+    crestMaterials.set(texture, material);
+  }
+  const seat = Math.max(0, SEAT_COLOURS.indexOf(team));
+  const front = new THREE.Mesh(crestGeometry(seat), material);
+  front.userData['crest'] = true;
+  front.scale.set(size, size, 1);
+  front.position.z = 0.025;
+  const back = front.clone();
+  back.position.z = -0.025;
+  const group = new THREE.Group();
+  group.add(front, back);
+  return group;
 }
 
 /**
- * An owner's banner: the pack's own nobori, its cloth recoloured to the
- * owner's colour (the game colours it by `team`). The pack's crest stays on
- * it. The pack's cloth is navy and fixed, so its quad is swapped for one of
- * the owner's colour in the same place and shape.
+ * An owner's banner: the pack's own nobori pole, cross-bar and cords, with a
+ * plain whole cloth of the owner's colour hung from the bar (the game colours
+ * it by `team`) edged with thin cream bands, with the pack's crest on it.
  */
 async function buildPackFlag(
   library: ArtLibrary,
@@ -219,11 +269,33 @@ async function buildPackFlag(
   team: number,
 ): Promise<THREE.Object3D> {
   const group = new THREE.Group();
+  const scale = part.height / POLE_HEIGHT;
   const pole = await library.piece(POLE);
-  takeCloth(pole, team);
+  dropCloth(pole);
   pole.rotation.y = Math.PI / 2;
-  pole.scale.setScalar(part.height / POLE_HEIGHT);
-  group.add(pole);
+  pole.scale.setScalar(scale);
+  // The cloth hangs from just under the bar, almost as wide as it is long,
+  // and a little over half the pole's height.
+  const length = part.height * 0.56;
+  const top = part.height - 0.3 * scale;
+  const cloth = new THREE.Mesh(blocks.box, clothFor(team));
+  cloth.userData['team'] = true;
+  cloth.scale.set(1.0 * scale, length, 0.03);
+  cloth.position.set(0.62 * scale, top - length, 0);
+  // A thin cream band along the top and the foot, as the pack's own cloths
+  // are edged, in place of a crest.
+  const bands = [top - 0.1 * scale, top - length + 0.02 * scale].map(y => {
+    const band = new THREE.Mesh(blocks.box, surfaceMaterial('cloth'));
+    band.scale.set(1.0 * scale, 0.08 * scale, 0.04);
+    band.position.set(0.62 * scale, y, 0);
+    band.castShadow = true;
+    return band;
+  });
+  cloth.castShadow = true;
+  group.add(pole, cloth, ...bands);
+  const mon = await crestMon(library, team, 0.74 * scale);
+  mon.position.set(0.62 * scale, top - length * 0.27, 0);
+  group.add(mon);
   group.position.set(...part.at);
   group.rotation.y = (part.turn ?? 0) * RADIANS;
   return group;

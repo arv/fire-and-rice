@@ -215,9 +215,8 @@ describe('the computer as a vassal', () => {
 });
 
 describe('difficulty', () => {
-  it('plays Normal where none is named, and for Hard until it is built', () => {
+  it('plays Normal where none is named', () => {
     expect(aiProfile(0)).toEqual(aiProfile(Difficulty.normal));
-    expect(aiProfile(Difficulty.hard)).toEqual(aiProfile(Difficulty.normal));
   });
 
   it('keeps Easy from attacking before minute 30', () => {

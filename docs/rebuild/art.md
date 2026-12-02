@@ -26,7 +26,7 @@ listings, and only while developing. Nothing here is part of a build.
 | `/?view=lineup&zoom=34` | every building in a row for its tier, through the game camera (`&tier=2` shows one tier close, `&labels=0` hides the names) |
 | `/?view=lineup&show=units&zoom=34` | every job, the soldiers, the pack horse and the boat at true scale |
 | `/?view=lineup&show=harbour` | the harbour with the boat in its berth |
-| `/` | every building on its footprint, at the game's 55° pitch |
+| `/` | every building on its footprint, at the game's 45° pitch |
 | `/?focus=fort,market` | some of them up close (`&roof=tile` or `shingle` tries another tier) |
 | `/?view=units` | the workers, soldiers, pack horse and boat (`&focus=`, `&turn=`, `&height=` looks higher or lower) |
 | `/?view=town&zoom=34&people=1` | a town with every design in it, through the game camera (`zoom` is the distance in tiles; `&pitch=90` looks straight down) |
@@ -220,21 +220,33 @@ A cross gable (ridge turned 90°, `ends: [true, false]`, its far end buried in
 the main slope) breaks the front over the door. Its ridge must stay below the
 main roof where the far end ends, or it pokes out of the back.
 
-**Banners.** A building's banner is the pack's own nobori, `SM_Prop_Banner_04`
-(a pole 4.66 m high, a cross-bar reaching 1.22 m along its +z, cords, a flat
-cloth and a crest; 752 triangles in one mesh), scaled to the flag's height. The
-pack's cloth is navy and fixed, so `takeCloth` in `lib/assemble.ts` lifts its 14
-triangles (the quad in the plane x = 0 whose UVs lie in 0.1..0.2 by 0.4..0.5 of
-the atlas) out into a mesh of its own, coloured by `team`, with its back faces
-added since the pack's quad is one sided. The crest's own triangles, the pole
-and the cords stay as the pack made them. `Banner_02`/`_10` are 8.3 m, `_03`
-5.2 m, `_05` is the fan standard, `_01`, `_06`..`_08` hang cloth only. Soldiers'
-back banners (`unit.ts`) still use the old box flag: hundreds are drawn at
-once, and the pole alone costs 752.
+**Banners.** A building's banner is the pack's own nobori pole, `SM_Prop_Banner_04`
+(4.66 m, a cross-bar reaching 1.22 m along its +z, cords), scaled to the flag's
+height, with a plain whole cloth of the owner's colour hung from the bar (coloured
+by `team`), edged with thin cream bands, and the pack's own family crest on it, one for each seat: the ring of lozenges for
+seat 0 (blue), the tomoe for 1 (red), the star in a ring for 2 (purple) and the
+reel for 3 (amber). `tools/art/cutCrests.py` cuts the four out of the atlas
+`T_PolygonSamuraiEmpire_01_A.png` once, into `synty/glb/textures/Serf_Crests_01.png`
+(a 1024 px sheet, cream on clear, in the private art folder like the rest of the
+pack's textures; run it again if the atlas changes). The banner's crest quad is
+flagged (`userData.crest`, which `bake.ts` writes as `aArt.z` = 2), and the art
+material's shader (`artMaterial.ts`) moves it to the cell of the seat whose
+colour the instance has, so one baked building shows each owner's own crest. In
+the preview the crest follows the `team` colour. The sheet is one more layer of
+the game's texture array. `dropCloth` in `lib/assemble.ts` removes the pack's own
+cloth from the mesh (the triangles in the plane x = 0 with UVs under 0.2 and v
+0.3 to 0.5 of the atlas). Keeping it was tried and looked broken from the game
+camera: its quad and crest panel are offset from each other, and the navy is
+fixed. `Banner_02`/`_10` are 8.3 m, `_03` 5.2 m, `_05` is the fan standard, `_01`,
+`_06`..`_08` hang cloth only. Soldiers' back banners (`unit.ts`) are the
+old box flag with the same crest on the cloth in place of the square mark
+(`crestMon`, two quads): hundreds are drawn at once, and the pole alone costs 752.
+The walkers' shader (`walker/instancedAnimation.ts`) picks the crest's seat from
+the instance's tint, as buildings do from the instance colour.
 
 **The tile colour** is set in one place, `ROOF_COLOUR` in `recipes/roofKit.ts`
 (`slate` is the pack's own, `blue`, `green`, `red` are factors the pack's
-texture is multiplied by; `?roof=green` tries another in the preview and the dev
+texture is multiplied by; `?roof=red` tries another in the preview and the dev
 scene). Erik chose to colour the castle's and the headquarters' roofs
 (2026-12-02); the other tiled buildings stay slate. Blue-grey was picked from
 four: green-teal vanishes into the grass, red-brown merges with the village's
@@ -728,7 +740,8 @@ and the menu starts loading it.
 **Readability** (`?view=town`). People are drawn **at life size** (Erik,
 2026-11-30), and the game does not zoom out to the whole map: its camera stops
 about 45 tiles of ground deep, a camera distance of roughly 55 (our estimate
-from the 55° pitch and 35° field of view). Judge art no farther out than that.
+from the pitch then, 55°, and the 35° field of view; it is 45° since 2026-12-02,
+and the camera stops at 36). Judge art no farther out than that.
 At 34 tiles a person is about 16 px tall in an 800 px high view. Buildings stay
 apart by shape and props; the small thatched huts are the closest pair.
 Ashigaru and musketeers look alike from far off; a marker would help (not

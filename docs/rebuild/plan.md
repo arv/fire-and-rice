@@ -340,7 +340,7 @@ when their branches are merged.
 |---|---|
 | Normal computer opponent (`src/sim/ai/`) | Merged 2026-12-01: builds to a castle, recruits spearmen, defends, raids watchtowers, attacks at 1.5×. Tier II about 11:50, castle about 34 min. Not yet played against by a human |
 | Submission and vassals (`sim/systems/victory.ts`, the offer) | Merged 2026-12-01. Not Erik's choices: army = soldiers weighted 1/2/3 by type (+15% a rank), rice = a year's paddy harvest; refusing restarts the count; tribute goes straight to the HQ; lord and vassal never harm each other. Erik's: "Let it defend" (a vassal fights foes' soldiers within 10 tiles of its buildings, and nothing else) |
-| Easy and Hard | Moved to after wave 5 (Erik, 2026-12-01), started 2026-12-02: see "What is left". Until then they play as Normal (Easy waits until minute 30); `aiProfile` in `src/sim/defs/ai.ts` is the seam |
+| Easy and Hard | Merged 2026-12-02: see "Merged 2026-12-02" below |
 | Rice from granaries to the HQ ("Yes, fix it") | Merged 2026-12-01: the HQ keeps 3 rice on hand, as a castle does |
 | Keyboard shortcuts for buildings | Merged 2026-12-01: B, a category's letter, then the building's (the old one-letter scheme ran out of letters); cards show size as 1×1/2×2/3×3 |
 | A dead worker's tool goes back to the store (Erik: "return tools to the store") | Merged 2026-12-01: to the headquarters, or another store that takes it; lost only with no store |
@@ -424,8 +424,15 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Iron sand deposit (Erik: "What is this dark blob?") | Merged: dark rippled sand that fades into the ground; sulfur has the same soft edge. Not checked on a slope |
 | Grass, soil and mountains from the `japan` branch (Erik: they "look better" there) | Merged: muted green meadow with drier patches, orange-brown soil with ragged edges (looks only), smooth pale mountains, standing grass clumps (`?clumps=0` turns them off), a damp shore; slopes are shaded smoothly. The first round cost 0–5% of the frame rate; the second is not measured. The editor's terrain brush does not redraw the soil or clumps until a reload |
 | Headquarters (Erik: "first impressions matter") and castle built from Synty's own pieces (Erik: the buildings "don't look very similar to the screenshots from Synty") | Merged: the pack's tiled roofs, walls and ornaments; roofs tinted blue-grey (Erik chose it of four; `ROOF_COLOUR` in `tools/art/recipes/roofKit.ts`), as the export has only slate. A test keeps walls from showing through roofs. The other tiled and shingled buildings could follow |
-| Flags from the Synty pack (Erik) | Merged for buildings and boats: the pack's pole, cords, cloth and crest, in the owner's colour. Erik is still changing the cloth and crest (`arv/sengoku-synty-castle-e2abe0`). Soldiers keep the plain back banner: the pack's is too heavy by the hundred |
-| The landscape follows the seasons (Erik: "make the whole landscape bloom") | Merged: cherry blossom and flowers in spring, red maples and gold ginkgos in autumn, falling and lying petals and leaves, bare trees and snowy crowns and roofs in winter; the grass follows. All from the tick alone (`src/render/seasonLook.ts`). Bare trees still cast a full shadow; not watched through a whole match |
+| Flags from the Synty pack (Erik) | Merged for buildings and boats: the pack's pole, bar and cords, a whole cloth in the owner's colour, and a family crest from the pack for each seat (`Serf_Crests_01.png`, cut by `tools/art/cutCrests.py`: lozenges, tomoe, ringed star, reel). Soldiers keep the plain back banner, as the pack's is too heavy by the hundred, with the crest on it |
+| Easy and Hard opponents, the last part of waves 3 to 5 (Erik: "Start now") | Merged: Hard beats Normal 20 to 4, Normal beats Easy 16 to 0 with 8 undecided (24 matches each, seats swapped). Hard wins by an early fort, up to five forts and a later, stronger first attack; no resource bonus. Its muskets come too late to matter, and no test match had a siege or an autumn strike. Normal unchanged. Replay 109. `tools/ai/duel.ts` runs the series |
+| New granary, fishery, harbour, boat, market, sake brewery, shrine, temple, tea house, scribe house and castle town (Erik: "Merge them all") | Merged, with more of the pack's own pieces. The castle town's street is emptier than before, the shrine's white gravel is close to a slab, and the scribe house's roof hides its front; Erik took them as they are |
+| New woodcutter, forester, charcoal kiln, quarry, iron-sand pit, tatara, smithy, swordsmith, powder mill, watchtower, fort and stable | Merged: closer to Battle Realms, with more of the pack's own pieces (Erik: "not just the roof... walls and stairs and tools and parts"). Five went through a second round. The stable shows no horses |
+| Roofs by tier (Erik: "thatch, brown tiles, grey-blue-black tiles") | Merged for every building; see [building-style.md](building-style.md) |
+| Camera at 45° (Erik chose it of 55, 50, 45 and 40, to see walls and fronts) | Done here: was 55. With 500 people at 2560×1440, about 24 fps at the starting zoom against 28, and 18 against 19 zoomed out. Fights not looked at |
+| White snow, bare trees and thin shadows in winter (Erik) | Merged: the warm light made the snow beige |
+| Crests on soldiers' back banners (Erik) | Merged: the plain banner with the seat's crest |
+| The landscape follows the seasons (Erik: "make the whole landscape bloom") | Merged: cherry blossom and flowers in spring, red maples and gold ginkgos in autumn, falling and lying petals and leaves, bare trees and snowy crowns and roofs in winter; the grass follows. All from the tick alone (`src/render/seasonLook.ts`). |
 | A game starts in under a second (Erik) | Merged: 0.7 s from the menu (was 1.1), 1.4 s on a reload (4.0), 2.4 s on a first load (5.3), best of three. The dev server keeps the assembled art in `.cache/art-pack`, never committed; `?pack=0` builds it the old way; `tools/perf/startup.mjs` measures. Compressed textures are the next step |
 
 ### What is left
@@ -435,10 +442,12 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 
 | Task | State |
 |---|---|
-| Easy and Hard opponents, the last part of waves 3 to 5 (Erik: "Start now") | Running: takes replay 109. Until merged they play as Normal (Easy waits until minute 30) |
 
 Not started:
 
+- **A soldier a hair over the water's edge:** seen once in a test match (seed
+  1, 80 tiles, Normal against an older Hard, 39:01). Movement or separation, not
+  the opponent. Not fixed.
 - **Rice already booked by carriers** counts in the top bar, and goods at
   workshop doors do not count at the market. Erik has not decided.
 - **Shipping the art.** A deployed build still draws stand-ins.
