@@ -157,23 +157,19 @@ function Pile(props: {title: string; amounts: GoodAmounts}): JSX.Element {
   );
 }
 
-/** What the smith has in hand or will start next, whom it is for in its
- * tooltip, and how far it has come. The same two lines whatever he is
- * doing, so nothing below moves as he starts and stops. */
+/** What the smith has in hand or will start next, and how far it has
+ * come. The same two lines whatever he is doing, so nothing below moves as
+ * he starts and stops. */
 function Forge(props: {view: ForgeView}): JSX.Element {
   return (
     <section class="forge">
       <h3>The smith</h3>
-      <Info
-        class="forge-head"
-        tabindex={-1}
-        tip={props.view.why || 'What the smith is forging.'}
-      >
+      <div class="forge-head">
         <Show when={props.view.good} fallback={<Glyph name="check" />}>
           <GoodIcon good={props.view.good || 1} />
         </Show>
         {props.view.head}
-      </Info>
+      </div>
       <Bar
         label="Done"
         value={props.view.progress}

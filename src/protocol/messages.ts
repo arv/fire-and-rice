@@ -83,8 +83,8 @@ export interface BuildingSnap {
   recipe: number;
   /** The production cycle in hand, 0..1; 0 when none is running. */
   progress01: number;
-  /** A smithy's good in hand, or the one it would start next, and whom it
-   * is for (sim/systems/smithing.ts). Neutral for other buildings. */
+  /** A smithy's good in hand, or the one it would start next
+   * (sim/systems/smithing.ts). Neutral for other buildings. */
   forge: ForgePlan;
   /** Share of the last five minutes spent working, 0..1. */
   productivity01: number;

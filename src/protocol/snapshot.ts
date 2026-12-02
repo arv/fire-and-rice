@@ -17,7 +17,7 @@ import {populationCapOf, populationOf} from '../sim/systems/population.ts';
 import {cargoSlice} from '../sim/systems/shippingState.ts';
 import {
   forgePlan,
-  NO_FORGE_PLAN,
+  noForgePlan,
   type ForgePlan,
 } from '../sim/systems/smithing.ts';
 import {samuraiOf} from '../sim/systems/soldiers.ts';
@@ -110,7 +110,7 @@ export function snapBuilding(
   b: Building,
   troops: TroopSnap[] = [],
   away = 0,
-  forge: Readonly<ForgePlan> = NO_FORGE_PLAN,
+  forge: ForgePlan = noForgePlan(),
 ): BuildingSnap {
   return {
     id: b.id,
@@ -191,7 +191,7 @@ export function previewBuilding(
     build01: 1,
     recipe: -1,
     progress01: 0,
-    forge: {...NO_FORGE_PLAN},
+    forge: noForgePlan(),
     productivity01: 0,
     status: BuildingStatus.ok,
     missing: 0,

@@ -11,20 +11,12 @@ import {
 } from '../sim/defs/goods';
 import {SALTPETRE_PRICE} from '../sim/defs/market';
 import {professionDef} from '../sim/defs/professions';
-import {unitDef} from '../sim/defs/units';
 import {UPGRADE_DEFS, upgradeDef, type UpgradeDef} from '../sim/defs/upgrades';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
-import * as ForgeReason from '../sim/ids/forgeReasonEnum.ts';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
-import type {
-  BuildingStatus,
-  BuildingTypeId as BuildingType,
-  GoodId as Good,
-  PolicyId,
-  UnitTypeId as UnitType,
-} from '../sim/ids/types';
+import type {BuildingStatus, GoodId as Good, PolicyId} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {salePrice, SELLABLE_GOODS} from '../sim/market';
 /**
@@ -132,59 +124,26 @@ export interface ForgeView {
   head: string;
   /** How far the good in hand has come, 0..1; 0 when none is. */
   progress: number;
-  /** Whom the good is for, or why it rests: for the line's tooltip. */
-  why: string;
-}
-
-function article(name: string): string {
-  return /^[aeiou]/i.test(name) ? `an ${name}` : `a ${name}`;
-}
-
-/** Whom a smithy's good is for, as the sim worked it out (smithing.ts). */
-function forgeWhy(plan: BuildingSnap['forge']): string {
-  switch (plan.why) {
-    case ForgeReason.post:
-      return `For ${article(buildingDef(plan.whom as BuildingType).name.toLowerCase())}, which stands empty without one.`;
-    case ForgeReason.site:
-      return `For a builder: ${article(buildingDef(plan.whom as BuildingType).name.toLowerCase())} site waits for one.`;
-    case ForgeReason.soldier:
-      return `For ${article(unitDef(plan.whom as UnitType).name.toLowerCase())} in training.`;
-    case ForgeReason.list:
-      return 'Your list wants more of it in store.';
-    default:
-      return plan.inHand
-        ? 'Nobody waits for it now. It is finished all the same.'
-        : '';
-  }
 }
 
 /**
- * What a smithy of one's own is forging or will forge next, and whom it is
- * for; null for any other building. What it waits for is the inputs'.
+ * What a smithy of one's own is forging or will forge next; null for any
+ * other building. What it waits for is the inputs' to show.
  */
 export function forgeView(b: BuildingSnap): ForgeView | null {
   if (b.type !== BuildingTypeId.smithy || b.state !== BuildingState.built) {
     return null;
   }
-  if (b.paused) return {good: 0, head: 'Paused', progress: 0, why: ''};
-  const plan = b.forge;
+  if (b.paused) return {good: 0, head: 'Paused', progress: 0};
   const made = goodEntries(
-    buildingDef(b.type).recipes[plan.recipe]?.outputs ?? {},
+    buildingDef(b.type).recipes[b.forge.recipe]?.outputs ?? {},
   )[0]?.[0];
-  if (made === undefined) {
-    return {
-      good: 0,
-      head: 'Resting',
-      progress: 0,
-      why: 'Everything on your list is in store, and nobody waits for a tool or weapon.',
-    };
-  }
+  if (made === undefined) return {good: 0, head: 'Resting', progress: 0};
   const name = goodDef(made).name.toLowerCase();
   return {
     good: made,
-    head: plan.inHand ? `Forging: ${name}` : `Next: ${name}`,
-    progress: plan.inHand ? b.progress01 : 0,
-    why: forgeWhy(plan),
+    head: b.forge.inHand ? `Forging: ${name}` : `Next: ${name}`,
+    progress: b.forge.inHand ? b.progress01 : 0,
   };
 }
 

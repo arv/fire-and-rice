@@ -7,12 +7,11 @@
 import type {CommandOf} from '../commands.ts';
 import {buildingDef} from '../defs/buildings.ts';
 import {MAX_SMITHY_KEEP, SMITHY_DEFAULTS} from '../defs/economy.ts';
-import {goodCount, goodEntries, NO_GOOD} from '../defs/goods.ts';
+import {goodCount, goodEntries} from '../defs/goods.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import type * as K from '../ids/commandKindEnum.ts';
-import * as Reason from '../ids/forgeReasonEnum.ts';
-import type {ForgeReason, GoodId, Owner} from '../ids/types.ts';
+import type {GoodId, Owner} from '../ids/types.ts';
 import {isDead, type Building, type World} from '../world.ts';
 import {isStore} from './logisticsJobs.ts';
 import {aboard} from './shippingState.ts';
@@ -64,9 +63,7 @@ export function awaitedGoods(world: World, owner: Owner): Map<GoodId, number> {
   const add = (good: GoodId, n: number): void => {
     if (n > 0) out.set(good, (out.get(good) ?? 0) + n);
   };
-  for (const post of wantedTools(world, owner)) {
-    if (post.missing !== NO_GOOD) add(post.missing, 1);
-  }
+  for (const good of wantedTools(world, owner)) add(good, 1);
 
   const gear = new Map<GoodId, number>();
   for (const b of world.buildings.values()) {
@@ -118,20 +115,8 @@ function onTheWay(
   return n + aboard(world, owner, good);
 }
 
-interface Choice {
-  recipe: number;
-  good: GoodId;
-  /** Somebody waits for it, rather than the list asking for it. */
-  awaited: boolean;
-}
-
-/**
- * The rule at the head of this file: the first good wanted, or null to
- * rest. Given `only`, whether that one good is wanted, and on which count:
- * the smithy's own cycle is not counted as on its way, so a good in hand
- * is still wanted for as long as it would be chosen.
- */
-function choose(world: World, smithy: Building, only?: GoodId): Choice | null {
+/** The recipe a smithy should start now, or -1 to rest. */
+export function nextToForge(world: World, smithy: Building): number {
   const {owner} = smithy;
   const {recipes} = buildingDef(BuildingTypeId.smithy);
   const player = world.players[owner]!;
@@ -141,70 +126,33 @@ function choose(world: World, smithy: Building, only?: GoodId): Choice | null {
     return i >= 0 && (tier === undefined || player.tier >= tier) ? i : -1;
   };
   for (const [good, n] of awaitedGoods(world, owner)) {
-    if (only !== undefined && good !== only) continue;
     const i = open(good);
-    if (i >= 0 && onTheWay(world, owner, good, smithy) < n) {
-      return {recipe: i, good, awaited: true};
-    }
+    if (i >= 0 && onTheWay(world, owner, good, smithy) < n) return i;
   }
   for (const {good, keep} of player.smithy) {
-    if (only !== undefined && good !== only) continue;
     const i = open(good);
     if (i < 0 || keep === 0) continue;
     const have =
       inStores(world, owner, good) + onTheWay(world, owner, good, smithy);
-    if (have < keep) return {recipe: i, good, awaited: false};
+    if (have < keep) return i;
   }
-  return null;
+  return -1;
 }
 
-/** The recipe a smithy should start now, or -1 to rest. */
-export function nextToForge(world: World, smithy: Building): number {
-  return choose(world, smithy)?.recipe ?? -1;
-}
-
-/** What a smithy is forging, or would start next, and for whom: what its
- * panel says. Not world state: worked out when asked. */
+/** What a smithy is forging, or would start next: what its panel shows.
+ * Not world state: worked out when asked, by the rule it forges by. */
 export interface ForgePlan {
   /** The recipe, or -1 when it would rest. */
   recipe: number;
   /** Being forged now, rather than next. */
   inHand: boolean;
-  why: ForgeReason;
-  /** For a post or a site the building's type, for a soldier his unit
-   * type; else 0. */
-  whom: number;
 }
 
-export const NO_FORGE_PLAN: Readonly<ForgePlan> = {
-  recipe: -1,
-  inHand: false,
-  why: Reason.none,
-  whom: 0,
-};
-
-/** Who waits for a good: an empty post first, as awaitedGoods counts. */
-function whoAwaits(
-  world: World,
-  owner: Owner,
-  good: GoodId,
-): Pick<ForgePlan, 'why' | 'whom'> {
-  const post = wantedTools(world, owner).find(b => b.missing === good);
-  if (post) {
-    return {
-      why: post.state === State.site ? Reason.site : Reason.post,
-      whom: post.type,
-    };
-  }
-  for (const b of world.buildings.values()) {
-    if (b.owner !== owner || b.dead || b.paused) continue;
-    const unit = b.training.find(u => gearOf(u).some(([g]) => g === good));
-    if (unit !== undefined) return {why: Reason.soldier, whom: unit};
-  }
-  return {why: Reason.none, whom: 0};
+/** The plan of a smithy that is not choosing (or of a rival's). */
+export function noForgePlan(): ForgePlan {
+  return {recipe: -1, inHand: false};
 }
 
-/** A built smithy's plan, by the rule it forges by (nextToForge). */
 export function forgePlan(world: World, smithy: Building): ForgePlan {
   if (
     smithy.type !== BuildingTypeId.smithy ||
@@ -212,17 +160,11 @@ export function forgePlan(world: World, smithy: Building): ForgePlan {
     smithy.dead ||
     smithy.paused
   ) {
-    return {...NO_FORGE_PLAN};
+    return noForgePlan();
   }
   const inHand = smithy.progress > 0;
-  const good = inHand ? madeBy(smithy.recipe) : undefined;
-  if (inHand && good === undefined) return {...NO_FORGE_PLAN};
-  const choice = choose(world, smithy, good);
-  const recipe = inHand ? smithy.recipe : (choice?.recipe ?? -1);
-  const why = !choice
-    ? {why: Reason.none, whom: 0}
-    : choice.awaited
-      ? whoAwaits(world, smithy.owner, choice.good)
-      : {why: Reason.list, whom: 0};
-  return {recipe, inHand, ...why};
+  return {
+    recipe: inHand ? smithy.recipe : nextToForge(world, smithy),
+    inHand,
+  };
 }

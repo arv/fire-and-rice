@@ -4,11 +4,9 @@ import {previewBuilding} from '../protocol/snapshot';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
-import * as Reason from '../sim/ids/forgeReasonEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
 import type {BuildingTypeId} from '../sim/ids/types';
-import * as Unit from '../sim/ids/unitTypeIdEnum.ts';
 import * as U from '../sim/ids/upgradeIdEnum.ts';
 import {
   auraBonus,
@@ -172,77 +170,48 @@ describe("the smith's line", () => {
     expect(forgeView(smithy({state: BuildingState.site}))).toBeNull();
   });
 
-  it('names the good in hand, how far along, and the post it is for', () => {
-    const view = forgeView(
-      smithy({
-        progress01: 0.45,
-        forge: {
-          recipe: SHOVEL,
-          inHand: true,
-          why: Reason.post,
-          whom: B.ironSandPit,
-        },
-      }),
-    );
-    expect(view).toEqual({
+  it('names the good in hand and how far along it is', () => {
+    const forge = {recipe: SHOVEL, inHand: true};
+    expect(forgeView(smithy({progress01: 0.45, forge}))).toEqual({
       good: Good.shovel,
       head: 'Forging: shovel',
       progress: 0.45,
-      why: 'For an iron-sand pit, which stands empty without one.',
     });
   });
 
-  it('says what comes next, leaving what it waits for to the inputs', () => {
+  it('names the next good, leaving what it waits for to the inputs', () => {
     const view = forgeView(
       smithy({
         status: Status.noInput,
         missing: Good.pigIron,
-        forge: {
-          recipe: SHOVEL,
-          inHand: false,
-          why: Reason.soldier,
-          whom: Unit.ashigaru,
-        },
+        forge: {recipe: SHOVEL, inHand: false},
       }),
-    )!;
-    expect(view.head).toBe('Next: shovel');
-    expect(Object.values(view).join(' ')).not.toMatch(/pig iron/i);
-    expect(view.why).toBe('For an ashigaru in training.');
-    expect(view.progress).toBe(0);
+    );
+    expect(view).toEqual({
+      good: Good.shovel,
+      head: 'Next: shovel',
+      progress: 0,
+    });
   });
 
-  it('gives the list and a builder as reasons', () => {
-    const list = {recipe: SHOVEL, inHand: false, why: Reason.list, whom: 0};
-    expect(forgeView(smithy({forge: list}))!.why).toBe(
-      'Your list wants more of it in store.',
-    );
-    const site = {...list, why: Reason.site, whom: B.castle};
-    expect(forgeView(smithy({forge: site}))!.why).toBe(
-      'For a builder: a castle site waits for one.',
-    );
-  });
-
-  it('rests when everything is kept', () => {
-    const view = forgeView(smithy())!;
-    expect(view.good).toBe(0);
-    expect(view.head).toBe('Resting');
-    expect(view.why).toBe(
-      'Everything on your list is in store, and nobody waits for a tool or weapon.',
-    );
+  it('rests when everything is kept, and says when paused', () => {
+    expect(forgeView(smithy())).toEqual({
+      good: 0,
+      head: 'Resting',
+      progress: 0,
+    });
+    expect(forgeView(smithy({paused: true}))!.head).toBe('Paused');
   });
 
   it('shows the inputs of the good it has chosen, not the last one made', () => {
     const lines = inputLines(
-      smithy({
-        recipe: SHOVEL,
-        forge: {recipe: MATCHLOCK, inHand: false, why: Reason.list, whom: 0},
-      }),
+      smithy({recipe: SHOVEL, forge: {recipe: MATCHLOCK, inHand: false}}),
     );
     expect(lines.find(l => l.good === Good.pigIron)?.need).toBe(2);
   });
 
   it('does not call a smith walking to his next good resting', () => {
-    const next = {recipe: SHOVEL, inHand: false, why: Reason.list, whom: 0};
+    const next = {recipe: SHOVEL, inHand: false};
     expect(statusLine(smithy({forge: next})).text).toBe('Working');
   });
 });

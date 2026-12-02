@@ -4,7 +4,6 @@ import {buildingDef} from '../defs/buildings.ts';
 import {goodEntries} from '../defs/goods.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
-import * as Reason from '../ids/forgeReasonEnum.ts';
 import * as GoodId from '../ids/goodIdEnum.ts';
 import type {
   BuildingTypeId as BuildingType,
@@ -47,24 +46,17 @@ describe("a smithy's plan", () => {
   it('rests with nothing wanted', () => {
     const {world, forge} = smithy();
     run(world, 20);
-    expect(forgePlan(world, forge)).toEqual({
-      recipe: -1,
-      inHand: false,
-      why: Reason.none,
-      whom: 0,
-    });
+    expect(forgePlan(world, forge)).toEqual({recipe: -1, inHand: false});
   });
 
-  it('names the empty post a tool is for, next and then in hand', () => {
+  it('names the tool an empty post wants, next and then in hand', () => {
     const v = smithy();
     const {world, forge} = v;
-    const pit = built(v, BuildingTypeId.ironSandPit);
+    built(v, BuildingTypeId.ironSandPit);
     runUntil(world, MINUTE, () => nextToForge(world, forge) >= 0);
     expect(forgePlan(world, forge)).toEqual({
       recipe: recipeOf(GoodId.shovel),
       inHand: false,
-      why: Reason.post,
-      whom: BuildingTypeId.ironSandPit,
     });
 
     forge.inputs = {[GoodId.pigIron]: 2, [GoodId.charcoal]: 2};
@@ -72,35 +64,16 @@ describe("a smithy's plan", () => {
     expect(forgePlan(world, forge)).toEqual({
       recipe: recipeOf(GoodId.shovel),
       inHand: true,
-      why: Reason.post,
-      whom: BuildingTypeId.ironSandPit,
     });
-    expect(pit.workerId).toBe(-1);
   });
 
-  it('names the soldier the gear is for', () => {
+  it('names gear a soldier waits for, and nothing when paused', () => {
     const {world, forge, hq} = smithy();
     delete hq.stock[GoodId.spear];
     hq.training = [UnitTypeId.ashigaru];
-    expect(forgePlan(world, forge)).toMatchObject({
-      recipe: recipeOf(GoodId.spear),
-      why: Reason.soldier,
-      whom: UnitTypeId.ashigaru,
-    });
-  });
-
-  it('says the list asks for it, and nothing when paused', () => {
-    const {world, forge, hq} = smithy();
-    delete hq.stock[GoodId.sickle];
-    world.players[0]!.smithy = [{good: GoodId.sickle, keep: 2}];
-    expect(forgePlan(world, forge)).toEqual({
-      recipe: recipeOf(GoodId.sickle),
-      inHand: false,
-      why: Reason.list,
-      whom: 0,
-    });
+    expect(forgePlan(world, forge).recipe).toBe(recipeOf(GoodId.spear));
     forge.paused = true;
-    expect(forgePlan(world, forge).recipe).toBe(-1);
+    expect(forgePlan(world, forge)).toEqual({recipe: -1, inHand: false});
   });
 
   it('is what the smith then starts', () => {

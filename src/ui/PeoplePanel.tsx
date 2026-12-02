@@ -303,7 +303,7 @@ function Smithy(props: Props): JSX.Element {
                     note: later()
                       ? `From ${later()}`
                       : now() === t().good
-                        ? `${forge()?.head}. ${forge()?.why}`
+                        ? forge()?.head
                         : null,
                   }}
                 >
