@@ -8,7 +8,10 @@ import type {PlayArea} from '../sim/map.ts';
 import {playMax, playMin} from '../sim/map.ts';
 import {watchEdges} from './edgeScroll.ts';
 
-export const PITCH = (55 * Math.PI) / 180;
+/** How far down the camera looks: 0 is level, 90 straight down. Erik chose
+ * 45 of four (2026-12-02), from 55, to see the buildings' walls and fronts.
+ * The art preview's is GAME_PITCH in tools/art/lib/stage.ts. */
+export const PITCH = (45 * Math.PI) / 180;
 export const FOV = 35;
 export const MIN_DISTANCE = 8;
 /**

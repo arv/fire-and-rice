@@ -14,7 +14,7 @@ import type {
 import type {Moment} from './animals.ts';
 import {STANDING} from './animals.ts';
 import type {ArtLibrary} from './artLibrary.ts';
-import {buildBlock, buildFlag} from './assemble.ts';
+import {buildBlock, buildFlag, crestMon} from './assemble.ts';
 import {buildFish} from './fish.ts';
 import type {Horse} from './horse.ts';
 import {buildHorse} from './horse.ts';
@@ -471,7 +471,15 @@ export async function buildUnit(
   body.updateWorldMatrix(true, true);
   for (const give of handOver) give();
   if (recipe.banner) {
-    const banner = buildFlag({flag: true, at: [0, 0, 0], height: 1.25}, team);
+    const banner = buildFlag(
+      {flag: true, at: [0, 0, 0], height: 1.25},
+      team,
+      true,
+    );
+    // The seat's crest on the cloth, which is 0.55 m wide, centred at 0.32.
+    const mon = await crestMon(library, team, 0.46);
+    mon.position.set(0.32, 1.25 * 0.66, 0);
+    banner.add(mon);
     const joint = bone(body, 'spine_03');
     joint.getWorldPosition(banner.position);
     banner.position.add(new THREE.Vector3(-0.1, -0.28, -0.17));

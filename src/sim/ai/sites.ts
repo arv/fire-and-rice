@@ -41,7 +41,7 @@ import * as Node from '../ids/nodeIdEnum.ts';
 import * as SiteRule from '../ids/siteRuleEnum.ts';
 import * as Terrain from '../ids/terrainIdEnum.ts';
 import type {BuildingTypeId, NodeId} from '../ids/types.ts';
-import {inPlayArea, type GameMap} from '../map.ts';
+import {inPlayArea, isCoast, type GameMap} from '../map.ts';
 import {nearestWalkable} from '../path.ts';
 import {connected} from '../routing.ts';
 import {doorIdx} from '../systems/logisticsPlaces.ts';
@@ -180,7 +180,11 @@ function distanceTo(f: Footprint, to: {x: number; y: number}): number {
 }
 
 /** How to look for ground for each kind of building. */
-function searchFor(ctx: AiContext, type: BuildingTypeId): Search {
+function searchFor(
+  ctx: AiContext,
+  type: BuildingTypeId,
+  sulfur: boolean,
+): Search {
   const {census} = ctx;
   const {map} = ctx.world;
   const home = homeOf(ctx);
@@ -242,6 +246,27 @@ function searchFor(ctx: AiContext, type: BuildingTypeId): Search {
       };
     }
     case B.quarry: {
+      if (sulfur) {
+        // A quarry for sulfur stands by a vent, and keeps off the rock: it
+        // works rock first, and rock it would never be short of.
+        const vents = sums(
+          idx => (map.node[idx] === Node.sulfurVent ? 1 : 0),
+          ROCK_REACH,
+        );
+        const rock = sums(
+          idx => (map.node[idx] === Node.rock ? 1 : 0),
+          ROCK_REACH,
+        );
+        return {
+          around: at,
+          reach: AI_RESOURCE_REACH,
+          score: f => {
+            const n = vents.around(f, ROCK_REACH);
+            if (n < 1 || rock.around(f, ROCK_REACH) > 0) return null;
+            return Math.min(n, 4) * 6 - near(f) * 0.5;
+          },
+        };
+      }
       // A cluster of rock can feed two quarries: one already working it
       // only makes it count for less.
       const claimed = claimedBy(ctx, type, ROCK_REACH);
@@ -273,6 +298,14 @@ function searchFor(ctx: AiContext, type: BuildingTypeId): Search {
           const n = fish.around(f, radius);
           return n === 0 ? null : Math.min(n, 4) * 8 - near(f) * 0.5;
         },
+      };
+    }
+    case B.harbour: {
+      const shore = sums(idx => (isCoast(map, idx) ? 1 : 0), 1);
+      return {
+        around: at,
+        reach: AI_RESOURCE_REACH,
+        score: f => (shore.around(f, 1) === 0 ? null : -near(f)),
       };
     }
     case B.ironSandPit: {
@@ -426,11 +459,15 @@ function ownSide(ctx: AiContext): (x: number, y: number) => boolean {
 
 /** The best spot for a building, with the way its door should face, or null
  * if there is none within reach. */
-export function findSite(ctx: AiContext, type: BuildingTypeId): Site | null {
+export function findSite(
+  ctx: AiContext,
+  type: BuildingTypeId,
+  sulfur = false,
+): Site | null {
   const {world, census, memory} = ctx;
   const {map} = world;
   const {size: side} = buildingDef(type);
-  const {around, reach, score} = searchFor(ctx, type);
+  const {around, reach, score} = searchFor(ctx, type, sulfur);
   const ours = ownSide(ctx);
   // Nothing goes up under the eyes of enemy soldiers: a watchtower's site
   // would be knocked down as fast as it was placed. Nor hard by a rival's
@@ -503,6 +540,7 @@ function canGetNear(
 function needs(
   map: GameMap,
   type: BuildingTypeId,
+  sulfur: boolean,
 ): ((idx: number) => boolean) | null {
   const node =
     (kind: NodeId) =>
@@ -512,7 +550,9 @@ function needs(
     case B.woodcutter:
       return node(Node.tree);
     case B.quarry:
-      return node(Node.rock);
+      return node(sulfur ? Node.sulfurVent : Node.rock);
+    case B.harbour:
+      return idx => isCoast(map, idx);
     case B.fishery:
       return node(Node.fish);
     case B.ironSandPit:
@@ -534,9 +574,10 @@ function needs(
 export function unseenGroundFor(
   ctx: AiContext,
   type: BuildingTypeId,
+  sulfur = false,
 ): Tile | null {
   const {map} = ctx.world;
-  const wanted = needs(map, type);
+  const wanted = needs(map, type, sulfur);
   if (!wanted) return null;
   const home = homeOf(ctx);
   const ours = ownSide(ctx);
@@ -566,4 +607,18 @@ export function sandLeft(map: GameMap, b: Building): number {
     if (map.node[i] === Node.ironSand) n += map.nodeAmt[i]!;
   });
   return n;
+}
+
+/** Sulfur vents within a quarry's reach. */
+export function ventsWithin(map: GameMap, b: Building): number {
+  return countWithin(map, footprintOf(b), ROCK_REACH, i =>
+    map.node[i] === Node.sulfurVent ? 1 : 0,
+  );
+}
+
+/** Rock within a quarry's reach. */
+export function rockWithin(map: GameMap, b: Building): number {
+  return countWithin(map, footprintOf(b), ROCK_REACH, i =>
+    map.node[i] === Node.rock ? 1 : 0,
+  );
 }

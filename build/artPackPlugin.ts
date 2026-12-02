@@ -48,6 +48,19 @@ const MAX_BYTES = 1.5 * 1024 ** 3;
 const IMPORT =
   /(?:^|\n)\s*(?:import|export)\s[^'"`;]*?from\s*['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"]+)['"]\s*\)|(?:^|\n)\s*import\s*['"](\.[^'"]+)['"]/g;
 
+/** Vite's way to import every file of a folder: the designs come in by it. */
+const GLOB = /import\.meta\.glob\(\s*['"](\.[^'"*]*)\*(\.tsx?)['"]/g;
+
+/** The files a glob names, in a fixed order; tests are not imported. */
+function resolveGlob(from: string, path: string, ending: string): string[] {
+  const folder = resolve(dirname(from), path);
+  if (!existsSync(folder)) return [];
+  return readdirSync(folder)
+    .filter(name => name.endsWith(ending) && !name.includes('.test.'))
+    .sort()
+    .map(name => join(folder, name));
+}
+
 function resolveImport(from: string, spec: string): string | undefined {
   const base = resolve(dirname(from), spec);
   for (const candidate of [
@@ -72,6 +85,10 @@ export function sourcesOf(root: string, entries = ENTRIES): string[] {
       const spec = match[1] ?? match[2] ?? match[3]!;
       const target = resolveImport(file, spec);
       if (target) walk(target);
+    }
+    for (const match of text.matchAll(GLOB)) {
+      for (const target of resolveGlob(file, match[1]!, match[2]!))
+        walk(target);
     }
   };
   for (const entry of entries) walk(join(root, entry));

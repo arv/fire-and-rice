@@ -136,7 +136,16 @@ function clothFor(team: number): THREE.Material {
   return material;
 }
 
-export function buildFlag(part: FlagPart, team: number): THREE.Object3D {
+/**
+ * A box of cloth on a pole, for what is drawn by the hundred (a soldier's back
+ * banner). `crest` leaves off the square mark: the caller lays a crest
+ * (`crestMon`) on the cloth instead.
+ */
+export function buildFlag(
+  part: FlagPart,
+  team: number,
+  crest = false,
+): THREE.Object3D {
   const group = new THREE.Group();
   const pole = new THREE.Mesh(blocks.drum, surfaceMaterial('wood'));
   pole.scale.set(0.09, part.height, 0.09);
@@ -149,7 +158,8 @@ export function buildFlag(part: FlagPart, team: number): THREE.Object3D {
   mark.scale.set(0.3, 0.3, 0.06);
   mark.position.set(0.32, part.height * 0.72, 0);
   for (const mesh of [pole, banner, mark]) mesh.castShadow = true;
-  group.add(pole, banner, mark);
+  group.add(pole, banner);
+  if (!crest) group.add(mark);
   group.position.set(...part.at);
   group.rotation.y = (part.turn ?? 0) * RADIANS;
   return group;
@@ -215,6 +225,40 @@ function crestGeometry(seat: number): THREE.PlaneGeometry {
 const crestMaterials = new WeakMap<THREE.Texture, THREE.Material>();
 
 /**
+ * A crest, size metres across, as a quad on each face of a cloth, to be put
+ * where the cloth is. The preview shows the crest of the seat whose colour
+ * `team` is; the game draws the first cell and the shader moves it to the
+ * owner's seat (artMaterial.ts).
+ */
+export async function crestMon(
+  library: ArtLibrary,
+  team: number,
+  size: number,
+): Promise<THREE.Group> {
+  const texture = library.texture(CRESTS);
+  await library.texturesReady();
+  let material = crestMaterials.get(texture);
+  if (!material) {
+    material = new THREE.MeshLambertMaterial({
+      map: texture,
+      alphaTest: 0.5,
+      side: THREE.DoubleSide,
+    });
+    crestMaterials.set(texture, material);
+  }
+  const seat = Math.max(0, SEAT_COLOURS.indexOf(team));
+  const front = new THREE.Mesh(crestGeometry(seat), material);
+  front.userData['crest'] = true;
+  front.scale.set(size, size, 1);
+  front.position.z = 0.025;
+  const back = front.clone();
+  back.position.z = -0.025;
+  const group = new THREE.Group();
+  group.add(front, back);
+  return group;
+}
+
+/**
  * An owner's banner: the pack's own nobori pole, cross-bar and cords, with a
  * plain whole cloth of the owner's colour hung from the bar (the game colours
  * it by `team`) edged with thin cream bands, with the pack's crest on it.
@@ -249,29 +293,9 @@ async function buildPackFlag(
   });
   cloth.castShadow = true;
   group.add(pole, cloth, ...bands);
-  {
-    const texture = library.texture(CRESTS);
-    await library.texturesReady();
-    let material = crestMaterials.get(texture);
-    if (!material) {
-      material = new THREE.MeshLambertMaterial({
-        map: texture,
-        alphaTest: 0.5,
-        side: THREE.DoubleSide,
-      });
-      crestMaterials.set(texture, material);
-    }
-    // The preview shows the crest of the seat whose colour this is; the game
-    // draws the first cell and the shader moves it to the owner's seat.
-    const seat = Math.max(0, SEAT_COLOURS.indexOf(team));
-    const mon = new THREE.Mesh(crestGeometry(seat), material);
-    mon.userData['crest'] = true;
-    mon.scale.set(0.74 * scale, 0.74 * scale, 1);
-    mon.position.set(0.62 * scale, top - length * 0.27, 0.025);
-    const back = mon.clone();
-    back.position.z = -0.025;
-    group.add(mon, back);
-  }
+  const mon = await crestMon(library, team, 0.74 * scale);
+  mon.position.set(0.62 * scale, top - length * 0.27, 0);
+  group.add(mon);
   group.position.set(...part.at);
   group.rotation.y = (part.turn ?? 0) * RADIANS;
   return group;

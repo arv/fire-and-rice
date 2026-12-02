@@ -19,6 +19,7 @@ import {doorTile, footprintOf} from '../sim/footprint.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {Chunked} from './art/chunked.ts';
 import {isOpen} from './art/landscapePlan.ts';
+import {SNOW_ALBEDO} from './art/seasonShader.ts';
 import {fogged, type Fog} from './fog.ts';
 import {heightAt} from './heights.ts';
 import {meadowAt, meadowColour, soilShare} from './meadow.ts';
@@ -95,7 +96,7 @@ export class GrassField {
   vec3 seasonal = uGrassSeason.rgb * clamp(pow(lum / 0.1, 0.8), 0.3, 2.0);
   diffuseColor.rgb = mix(c, seasonal, uGrassSeason.a);
 }
-diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.42, 0.52), uSnow * 0.75);`,
+diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_ALBEDO}, uSnow * 0.85);`,
         );
     };
     material.customProgramCacheKey = () => 'meadow-clumps-season';

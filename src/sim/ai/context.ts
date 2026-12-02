@@ -32,6 +32,14 @@ export interface AiMemory {
   /** By the tile of a building it had to turn away from: the strength it
    * met there, and until when it remembers. */
   repulsed: Map<number, {strength: number; until: number}>;
+  /** The castle it has camped before, and where, since when, and whether
+   * it has turned to storming it. */
+  siege: {
+    target: EntityId;
+    camp: Tile;
+    since: number;
+    storm: boolean;
+  } | null;
 }
 
 export function newMemory(): AiMemory {
@@ -45,6 +53,7 @@ export function newMemory(): AiMemory {
     danger: new Map(),
     released: -Infinity,
     repulsed: new Map(),
+    siege: null,
   };
 }
 

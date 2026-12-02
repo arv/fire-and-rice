@@ -26,5 +26,5 @@ Branch: `arv/buildings-trade`. Shared helper, if you need one: `tools/art/recipe
   a lantern and a small roof.
 - Market: Erik likes it ("That's really cool"). Keep its striped stalls and its
   character, and only replace plain parts with better ones of the pack.
-- Sake brewery: `green` tiles, the big vats, the fermentation barrels and a cedar
+- Sake brewery: `red` (brown) tiles, the big vats, the fermentation barrels and a cedar
   ball over the door, if the pack has one.

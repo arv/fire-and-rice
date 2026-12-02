@@ -15,6 +15,7 @@ import {
   TABLE_ROWS,
   TABLE_WIDTH,
   treeOffset,
+  winterLight,
   yearLook,
   yearPhase,
 } from './seasonLook.ts';
@@ -84,13 +85,12 @@ describe('the trees', () => {
     }
   });
 
-  test('evergreens keep their leaves, the others thin to some in winter', () => {
+  test('evergreens keep their leaves, the others are bare in winter', () => {
     for (let p = 0; p < 1; p += 0.01) {
       expect(leafAt(Kind.evergreen, p).cover).toBe(1);
     }
-    const other = leafAt(Kind.other, at(3, 0.5)).cover;
-    expect(other).toBeGreaterThan(0.1);
-    expect(other).toBeLessThan(0.4);
+    // The rest are wholly bare in the middle of winter.
+    expect(leafAt(Kind.other, at(3, 0.5)).cover).toBe(0);
     // And they are coming into leaf as the year turns.
     expect(leafAt(Kind.other, 0).cover).toBeGreaterThan(0.7);
     expect(leafAt(Kind.maple, 0).cover).toBeGreaterThan(0.3);
@@ -115,6 +115,15 @@ describe('the rest of the land', () => {
     expect(crownSnow(at(1, 0.5))).toBe(0);
     expect(crownSnow(at(2, 0.5))).toBe(0);
     expect(crownSnow(at(3, 0.5))).toBe(1);
+  });
+
+  test('winter light comes and goes with the snow and touches no other season', () => {
+    for (const season of [0, 1, 2]) {
+      expect(winterLight(at(season, 0.5))).toBe(0);
+    }
+    expect(winterLight(0)).toBe(0);
+    expect(winterLight(at(3, 0.5))).toBe(1);
+    expect(winterLight(1 - 1e-9)).toBeCloseTo(0, 4);
   });
 
   test('grass goes from fresh to nothing to gold to muted', () => {

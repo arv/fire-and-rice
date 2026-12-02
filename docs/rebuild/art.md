@@ -26,7 +26,7 @@ listings, and only while developing. Nothing here is part of a build.
 | `/?view=lineup&zoom=34` | every building in a row for its tier, through the game camera (`&tier=2` shows one tier close, `&labels=0` hides the names) |
 | `/?view=lineup&show=units&zoom=34` | every job, the soldiers, the pack horse and the boat at true scale |
 | `/?view=lineup&show=harbour` | the harbour with the boat in its berth |
-| `/` | every building on its footprint, at the game's 55° pitch |
+| `/` | every building on its footprint, at the game's 45° pitch |
 | `/?focus=fort,market` | some of them up close (`&roof=tile` or `shingle` tries another tier) |
 | `/?view=units` | the workers, soldiers, pack horse and boat (`&focus=`, `&turn=`, `&height=` looks higher or lower) |
 | `/?view=town&zoom=34&people=1` | a town with every design in it, through the game camera (`zoom` is the distance in tiles; `&pitch=90` looks straight down) |
@@ -238,12 +238,15 @@ cloth from the mesh (the triangles in the plane x = 0 with UVs under 0.2 and v
 0.3 to 0.5 of the atlas). Keeping it was tried and looked broken from the game
 camera: its quad and crest panel are offset from each other, and the navy is
 fixed. `Banner_02`/`_10` are 8.3 m, `_03` 5.2 m, `_05` is the fan standard, `_01`,
-`_06`..`_08` hang cloth only. Soldiers' back banners (`unit.ts`) still use the old
-box flag: hundreds are drawn at once, and the pole alone costs 752.
+`_06`..`_08` hang cloth only. Soldiers' back banners (`unit.ts`) are the
+old box flag with the same crest on the cloth in place of the square mark
+(`crestMon`, two quads): hundreds are drawn at once, and the pole alone costs 752.
+The walkers' shader (`walker/instancedAnimation.ts`) picks the crest's seat from
+the instance's tint, as buildings do from the instance colour.
 
 **The tile colour** is set in one place, `ROOF_COLOUR` in `recipes/roofKit.ts`
 (`slate` is the pack's own, `blue`, `green`, `red` are factors the pack's
-texture is multiplied by; `?roof=green` tries another in the preview and the dev
+texture is multiplied by; `?roof=red` tries another in the preview and the dev
 scene). Erik chose to colour the castle's and the headquarters' roofs
 (2026-12-02); the other tiled buildings stay slate. Blue-grey was picked from
 four: green-teal vanishes into the grass, red-brown merges with the village's
@@ -737,7 +740,8 @@ and the menu starts loading it.
 **Readability** (`?view=town`). People are drawn **at life size** (Erik,
 2026-11-30), and the game does not zoom out to the whole map: its camera stops
 about 45 tiles of ground deep, a camera distance of roughly 55 (our estimate
-from the 55° pitch and 35° field of view). Judge art no farther out than that.
+from the pitch then, 55°, and the 35° field of view; it is 45° since 2026-12-02,
+and the camera stops at 36). Judge art no farther out than that.
 At 34 tiles a person is about 16 px tall in an 800 px high view. Buildings stay
 apart by shape and props; the small thatched huts are the closest pair.
 Ashigaru and musketeers look alike from far off; a marker would help (not

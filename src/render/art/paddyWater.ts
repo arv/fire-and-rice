@@ -100,7 +100,7 @@ water = mix(water, vec3(0.3, 0.25, 0.16), shore * 0.6);
 // Thin grey ice, cracked, with a dusting of snow blown into drifts.
 float crack = smoothstep(0.025, 0.0, abs(pNoise(m * 1.3) - 0.5));
 float snow = smoothstep(0.35, 0.95, pNoise(m * 1.1 + 7.0) * 0.7 + pNoise(m * 4.0) * 0.3 + shore * 0.25);
-vec3 frozen = mix(vec3(0.46, 0.52, 0.55), vec3(0.8, 0.82, 0.83), snow * 0.55);
+vec3 frozen = mix(vec3(0.5, 0.56, 0.62), vec3(0.93, 0.96, 1.0), snow * 0.85);
 frozen *= 1.0 - crack * 0.2;
 diffuseColor.rgb = pLinear(mix(water, frozen, ice));
 diffuseColor.a = mix(mix(0.7, 0.35, shore), 0.6 + 0.25 * snow, ice);`;

@@ -10,7 +10,7 @@ buildings, clans, emblems or names.
 
 ## What makes a good one
 
-1. **Its own outline.** From the game camera (distance 20 and 36) you know the
+1. **Its own outline.** From the game camera (45° down, distance 20 and 36) you know the
    building by its shape alone: a tall smoke roof, a wide open front, a stack of
    storeys. No two read the same.
 2. **Big, simple masses.** A steep roof with deep eaves over a lower body, a
@@ -52,16 +52,22 @@ The pack has made-for-the-job pieces for many trades: `SM_Prop_Anvil`,
 
 ## Roofs
 
-| Kind | Roof |
-|---|---|
-| Village (tier I) | The code-drawn thatch stays (Erik): steep, thick, with a swept ridge and crossed gable timbers where it suits |
-| Workshops and stores, from tier II | The pack's tiles, `red` (a warm red-brown) |
-| Temple, tea, sake and learning | The pack's tiles, `green` |
-| Seats of power and trade by sea (headquarters, castle, castle town, harbour) | The pack's tiles, `blue` |
+The roof's material shows the tier, as the design always said (Erik,
+2026-12-02: "thatch, brown tiles, grey-blue-black tiles"). An earlier version of
+this page coloured roofs by the kind of building; that was wrong.
 
-Tiles come from `tileGable` in `tools/art/recipes/roofKit.ts`; pass `colour`.
-How the pieces measure is in [art.md](art.md), "The roof kit". The shrine keeps
-the pack's own shrine.
+| Tier | Roof | Buildings |
+|---|---|---|
+| I, village | The code-drawn thatch, as the pack has none: steep, thick, with a swept ridge and crossed gable timbers where it suits | Woodcutter, charcoal kiln, quarry, fishery, market, watchtower, fort |
+| II, domain | The pack's tiles in brown, `red` | Forester, iron-sand pit, tatara, smithy, granary, sake brewery, stable, scribe house, temple |
+| III, province | The pack's tiles in grey-blue-black, `blue` | Swordsmith, powder mill, harbour, tea house, castle town |
+
+The headquarters and the castle also wear the grey-blue-black tiles. The shrine
+keeps the pack's own shrine.
+
+The pack has one roof tile, a dark slate, so both colours are tints of it. Tiles
+come from `tileGable` in `tools/art/recipes/roofKit.ts`; pass `colour`. How the
+pieces measure is in [art.md](art.md), "The roof kit".
 
 ## Rules that stand
 

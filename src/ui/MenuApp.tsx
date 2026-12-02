@@ -26,7 +26,13 @@ import {deleteSaveFile, listSaveFiles} from '../app/saveStore';
 import type {LobbyRequest, LobbyResult} from '../net/lobbyClient';
 import {DEFAULT_SEED, defaultLobbyConfig} from '../protocol/lobby';
 import {REPLAY_VERSION} from '../shared/replayVersion';
+import {
+  DIFFICULTY_DEFS,
+  difficultyDef,
+  parseDifficultyId,
+} from '../sim/defs/difficulty';
 import {MISSION_DEFS, missionDef, parseMissionId} from '../sim/defs/missions';
+import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
 import {campaignRows, completedMissions} from './campaign';
 import {FullscreenButton} from './FullscreenButton';
 import {Glyph} from './icons';
@@ -256,6 +262,7 @@ function setRoomInUrl(code: string | null): void {
 function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
   const [seed, setSeed] = createSignal(String(DEFAULT_SEED));
   const [ai, setAi] = createSignal('0');
+  const [strength, setStrength] = createSignal('normal');
   const [victory, setVictory] = createSignal('');
   const [saves, savesActions] = createResource(settle(saveRows));
   const [replays, replaysActions] = createResource(settle(replayRows));
@@ -311,7 +318,8 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
         onSubmit={e => {
           e.preventDefault();
           const how = victory() ? `&victory=${victory()}` : '';
-          open(`?seed=${encodeURIComponent(seed())}&ai=${ai()}${how}`);
+          const level = ai() !== '0' ? `&difficulty=${strength()}` : '';
+          open(`?seed=${encodeURIComponent(seed())}&ai=${ai()}${level}${how}`);
         }}
       >
         <div class="field">
@@ -339,6 +347,20 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
           </select>
         </div>
         <div class="field">
+          <Info tip="How well the computer players play.">
+            Computer strength
+          </Info>
+          <select
+            aria-label="Computer strength"
+            value={strength()}
+            onChange={e => setStrength(e.currentTarget.value)}
+          >
+            <For each={DIFFICULTY_DEFS}>
+              {def => <option value={def.key}>{def.name}</option>}
+            </For>
+          </select>
+        </div>
+        <div class="field">
           <Info tip={VICTORY_WORDS}>Victory</Info>
           <select
             aria-label="Victory"
@@ -349,6 +371,12 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
             <option value="conquest">Conquest only</option>
           </select>
         </div>
+        <small class="blurb">
+          {
+            difficultyDef(parseDifficultyId(strength()) ?? DifficultyId.normal)
+              .summary
+          }
+        </small>
         <TipButton type="submit" tip="Start a game with these settings.">
           New game
         </TipButton>

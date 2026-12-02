@@ -32,6 +32,19 @@ attribute vec3 aTint;
 attribute float tintMask;
 `;
 
+const SEAT_OF_TINT = /* glsl */ `
+#ifdef ART_SEATS
+{
+  float seatBest = 1e9;
+  vSeat = 0.0;
+  for ( int s = 0; s < 4; s ++ ) {
+    vec3 seatD = aTint - uSeats[ s ];
+    float seatSq = dot( seatD, seatD );
+    if ( seatSq < seatBest ) { seatBest = seatSq; vSeat = float( s ); }
+  }
+}
+#endif`;
+
 export function patchMaterial(
   material: THREE.Material,
   pose: PoseShader,
@@ -54,6 +67,13 @@ export function patchMaterial(
         )
         .replace('#include <begin_vertex>', `vec3 transformed = ${position};`);
       if (tint) {
+        // A banner's crest is the owner's seat's (art/artMaterial.ts, which
+        // declares the seats where there is an atlas): the nearest seat
+        // colour to the instance's tint.
+        vs = vs.replace(
+          'vec3 transformed = ' + position + ';',
+          `vec3 transformed = ${position};\n${SEAT_OF_TINT}`,
+        );
         // A varying of its own, so that it works whether the material is
         // coloured by vertex, by texture or by neither.
         vs = vs

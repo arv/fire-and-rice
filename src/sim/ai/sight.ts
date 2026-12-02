@@ -7,7 +7,8 @@
  * - a rival's people are seen while they stand in the seat's sight, and not
  *   at all inside a building;
  * - a rival's buildings are remembered as last seen, without what is behind
- *   their walls (who is inside, what is in store).
+ *   their walls (who is inside, what is in store);
+ * - a rival's policy is public, and so is the weather.
  *
  * It is the brain's memory and no part of the world. A brain that starts in
  * the middle of a match, after a server restart, begins with what its people
@@ -15,6 +16,7 @@
  */
 import {unitDef} from '../defs/units.ts';
 import {footprintOf, forEachFootprintTile, type Facing} from '../footprint.ts';
+import * as PolicyId from '../ids/policyIdEnum.ts';
 import type {
   BuildingState,
   BuildingTypeId,
@@ -121,6 +123,12 @@ export class AiSight {
       out.push({id, kind, owner, x, y, hp, maxHp, rank});
     }
     return out;
+  }
+
+  /** Whether a rival is under the warrior-farmers' policy. Policies are
+   * public (server/src/sync.ts), as is the season. */
+  isWarriorFarmer(world: World, owner: Owner): boolean {
+    return world.players[owner]?.warriorPolicy === PolicyId.warriorFarmers;
   }
 
   /** Whether the seat has ever had this tile in sight (since this brain

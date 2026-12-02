@@ -64,6 +64,13 @@ export const SUN_STRENGTH = 3.1;
 export const SKY_LIGHT = 0x93aac4;
 export const GROUND_BOUNCE = 0x5a5a30;
 export const SKY_STRENGTH = 1.0;
+/** The light at midwinter (seasonLook.ts, `winterLight`): a paler, cooler sun
+ * and a bluer sky, so that snow in the sun is white. */
+export const WINTER_SUN = 0xfff3e8;
+export const WINTER_SKY = 0xb4c8e4;
+export const WINTER_BOUNCE = 0x4a5262;
+/** How much dimmer the winter sun is, so that snow is not burnt out. */
+export const WINTER_SUN_DIM = 0.04;
 /** How high the sun stands: its height over its reach on the ground. */
 export const SUN_HEIGHT = 1.05;
 /** The haze that thickens with distance: warm grey-green, as in the valleys
