@@ -28,7 +28,7 @@ export function meadowAt(x: number, z: number): number {
 
 export function meadowColour(m: number, out: THREE.Color): THREE.Color {
   // Spread about the middle: noise alone keeps most ground near it.
-  const t = Math.min(1, Math.max(0, (m - 0.5) * 1.6 + 0.44));
+  const t = Math.min(1, Math.max(0, (m - 0.5) * 1.5 + 0.4));
   return t < 0.52
     ? out.copy(LUSH).lerp(OLIVE, t / 0.52)
     : out.copy(OLIVE).lerp(GOLD, (t - 0.52) / 0.48);
