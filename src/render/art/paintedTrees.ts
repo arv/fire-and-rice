@@ -540,26 +540,68 @@ function broadleaf(
   crown: Mass[],
 ): THREE.BufferGeometry {
   const b = new Builder(seed);
+  // A slim trunk that carries on up into the crown as a leader: what is left
+  // of the tree when it is bare, so it must read as a tree, not a stump.
   const trunk: Vec3[] = [
     [0, 0, 0],
-    [lean * 0.75 + 0.025, 0.14, 0.02],
-    [lean * 0.45 - 0.035, 0.31, -0.025],
-    [lean, 0.48, 0.01],
+    [lean * 0.75 + 0.02, 0.16, 0.015],
+    [lean * 0.45 - 0.03, 0.34, -0.02],
+    [lean, 0.52, 0.01],
+    [lean * 0.8 + 0.02, 0.72, 0],
   ];
-  const girth = [0.082, 0.06, 0.055, 0.04];
-  b.limb(trunk, girth, detail.sides, BARK_BROWN, 0.2, 0.85);
-  b.shadeStem(trunk, girth);
-  for (const [x, y, z, r] of crown) {
+  const girth = [0.05, 0.036, 0.03, 0.022, 0.009];
+  b.limb(trunk, girth, detail.sides, BARK_BROWN, 0.12, 0.55);
+  b.shadeStem(trunk.slice(0, 4), girth.slice(0, 4));
+  // The twigs' own dice, so that the leaves fall where they always have.
+  let dice = seed * 7919 + 17;
+  const roll = (): number => {
+    dice = (dice * 16807) % 2147483647;
+    return dice / 2147483647;
+  };
+  for (const [k, [x, y, z, r]] of crown.entries()) {
+    // A bough from the trunk, rising out to the middle of its mass, and
+    // there splitting into a fan of twigs out to the mass's edge.
+    const from = 0.38 + (k % 3) * 0.06;
+    const base: Vec3 = [lean * (0.55 + from * 0.5), from, 0];
+    const tip: Vec3 = [x * 0.85, y - r * 0.05, z * 0.85];
     b.limb(
-      [
-        [lean * 0.7, 0.36, 0],
-        [(lean + x) / 2 + 0.03, (0.4 + y) / 2, z / 2],
-        [x * 0.9, y - r * 0.2, z * 0.9],
-      ],
-      [0.036, 0.024, 0.01],
+      [base, [base[0] * 0.4 + x * 0.5, (from + y) / 2 - 0.02, z * 0.5], tip],
+      [0.019, 0.011, 0.006],
       3,
       BARK_BROWN,
+      0.1,
     );
+    const twigs = 4;
+    for (let t = 0; t < twigs; t++) {
+      const a = (t / twigs) * Math.PI * 2 + roll() * 1.2;
+      const reach = r * (0.6 + roll() * 0.25);
+      const rise = 0.25 + roll() * 0.55;
+      const out = new THREE.Vector3(Math.cos(a), rise, Math.sin(a)).normalize();
+      // Leaning away from the trunk, as boughs do.
+      out.x += x * 0.6;
+      out.z += z * 0.6;
+      out.normalize();
+      const end: Vec3 = [
+        tip[0] + out.x * reach,
+        tip[1] + out.y * reach,
+        tip[2] + out.z * reach,
+      ];
+      b.limb(
+        [
+          tip,
+          [
+            (tip[0] + end[0]) / 2,
+            (tip[1] + end[1]) / 2 + reach * 0.08,
+            (tip[2] + end[2]) / 2,
+          ],
+          end,
+        ],
+        [0.006, 0.0045, 0.0025],
+        3,
+        BARK_BROWN,
+        0,
+      );
+    }
     b.mass([x, y, z], r, 0.74, detail.cards, r * detail.size, colors);
   }
   return b.finish();
