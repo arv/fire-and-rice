@@ -15,6 +15,7 @@ const VERTEX_PARS = /* glsl */ `
 varying vec2 vWaterAt;`;
 
 const FRAGMENT_PARS = /* glsl */ `
+uniform float uWinter;
 uniform sampler2D uBed;
 uniform float uCorners;
 uniform float uTime;
@@ -58,8 +59,23 @@ const COLOUR = /* glsl */ `
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.27, 0.25), foam * 0.7);
   diffuseColor.a = mix(diffuseColor.a, 0.66, shallow);
   diffuseColor.a = mix(diffuseColor.a, 0.85, foam);
+  // Winter: dark, calm and blue-grey, with a pale rim of ice along the bank,
+  // ragged on its open side.
+  if (uWinter > 0.001) {
+    vec3 cold = vec3(0.025, 0.05, 0.07) * (0.85 + 0.3 * swell) + vec3(0.02, 0.03, 0.035) * glint;
+    diffuseColor.rgb = mix(diffuseColor.rgb, cold, uWinter * 0.85);
+    diffuseColor.a = mix(diffuseColor.a, max(diffuseColor.a, 0.9), uWinter * (1.0 - shallow));
+    float ice = 1.0 - smoothstep(0.17, 0.3, edge + (wNoise(at * 3.1) - 0.5) * 0.09 + (a - 0.5) * 0.03);
+    vec3 rim = mix(vec3(0.42, 0.55, 0.62), vec3(0.78, 0.86, 0.92), smoothstep(0.2, 0.12, edge));
+    diffuseColor.rgb = mix(diffuseColor.rgb, rim, ice * uWinter * 0.9);
+    diffuseColor.a = mix(diffuseColor.a, 0.95, ice * uWinter);
+  }
   diffuseColor.a *= smoothstep(0.06, 0.16, edge);
 }`;
+
+/** How far the water has turned to winter's, 0..1, shared by every view
+ * (matchView.ts sets it with the light). */
+export const waterWinter = {value: 0};
 
 export class Water {
   readonly material: THREE.MeshLambertMaterial;
@@ -92,6 +108,7 @@ export class Water {
       shader.uniforms['uBed'] = {value: this.#bed};
       shader.uniforms['uCorners'] = {value: corners};
       shader.uniforms['uTime'] = this.#time;
+      shader.uniforms['uWinter'] = waterWinter;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', `#include <common>${VERTEX_PARS}`)
         .replace(
