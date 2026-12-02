@@ -1,14 +1,24 @@
 /**
- * The stable: a shallow shingle-roofed row of three open stalls along the
- * north side, each barred across the front over straw bedding, and a railed
- * paddock of trodden earth to the south with what a horse needs: a water
- * trough, hay, and a saddle on its stand. Two tiles square; the way in is the
- * gap in the south rail.
+ * The stable: a long, low row of three stalls along the north side under the
+ * pack's tiles, open all along its front: that open front, with a horse's
+ * gear in every stall, is the feature. Each stall has straw bedding, a hay
+ * rack on the back wall, a bucket, and rails between it and the next, with
+ * a saddle thrown over each rail and a lead rope hung on each front post. A
+ * small gable over the middle stall breaks the long roof. South of it a
+ * paddock of trodden ground inside a post-and-rail fence, with straw kicked
+ * about, a water trough and bales of hay. Two tiles square; the way in is
+ * the gap in the south fence.
  *
- * No horse stands here: a building recipe can only place pack pieces, and the
- * pack has none.
+ * The pack's own: the walls, posts, rails, tiles, fence timbers, hay bales,
+ * trough and its water, buckets, ropes, and the straw-covered ground. Still
+ * ours: the saddles (the pack has none; the horse's own is drawn by
+ * lib/tack.ts) and the loose hay in the racks. No horse stands here: a
+ * building recipe can place only pack pieces, code blocks and roofs, and the
+ * horse is a separate rigged model.
  */
 import {block, house, piece, post} from '../../recipes/kit.ts';
+import {rail} from '../../recipes/kitMilitary.ts';
+import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {
   BlockPart,
   BuildingRecipe,
@@ -16,171 +26,190 @@ import type {
   Surface,
 } from '../../recipes/types.ts';
 
-/** Where the stall fronts stand, north of the footprint's middle. */
-const FRONT = -1.3;
-/** Half the paddock's width, and its south rail. */
+/**
+ * The stall row: its middle, half its width and depth, its walls' height.
+ * The walls are tall enough that from the game camera the stalls show
+ * under the eaves.
+ */
+const ROW_Z = -2.75;
+const HALF_X = 3.6;
+const HALF_Z = 1.1;
+const HIGH = 2.9;
+/** The roof: eave to ridge, level and up. Low, so the row stays long. */
+const RUN = HALF_Z + 0.35;
+const RISE = 1.1;
+const EAVE = eaveY(HIGH, HALF_Z, RUN, RISE);
+/** Where the stall fronts stand, and the back wall's inside face. */
+const FRONT = ROW_Z + HALF_Z;
+const BACK = ROW_Z - HALF_Z + 0.15;
+/** The paddock's sides and south fence, and half the gap in it. */
 const SIDE = 3.7;
-const SOUTH = 3.75;
+const SOUTH = 3.7;
+const GATE = 1;
 
-/** Two rails between posts, along a line running east-west or north-south. */
-function rails(
+/** The middle of each stall, west to east, and the rails between them. */
+const STALLS = [-2.4, 0, 2.4] as const;
+const DIVIDERS = [-1.2, 1.2] as const;
+/** The top rail between two stalls, where a saddle hangs. */
+const RAIL = 1.3;
+
+/** A storey's walls without the code roof the kit would add. */
+function walls(spec: Omit<Parameters<typeof house>[0], 'rise'>): Part[] {
+  return house({...spec, rise: 1}).filter(part => !('roof' in part));
+}
+
+/**
+ * A post-and-rail fence of the pack's timbers from one point to another:
+ * a post every `spans`th of the way and two rails along it.
+ */
+function railFence(
   from: readonly [number, number],
   to: readonly [number, number],
   spans: number,
 ): Part[] {
-  const dx = to[0] - from[0];
-  const dz = to[1] - from[1];
   const parts: Part[] = [];
   for (let i = 0; i <= spans; i++) {
     const t = i / spans;
-    parts.push(post(from[0] + dx * t, from[1] + dz * t, 1.25, 0, 0.3));
+    const x = from[0] + (to[0] - from[0]) * t;
+    const z = from[1] + (to[1] - from[1]) * t;
+    parts.push(rail([x, 0, z], [x, 1.35, z], 0.2));
   }
-  const middle = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2] as const;
-  for (const y of [0.5, 0.98]) {
-    parts.push(
-      block(
-        'box',
-        'wood',
-        [middle[0], y, middle[1]],
-        [Math.max(Math.abs(dx), 0.11), 0.12, Math.max(Math.abs(dz), 0.11)],
-      ),
-    );
+  for (const y of [0.6, 1.15]) {
+    parts.push(rail([from[0], y, from[1]], [to[0], y, to[1]], 0.12));
   }
   return parts;
 }
 
-/** A plank trough with water standing just below its rim, lying north-south. */
-function trough(x: number, z: number): Part[] {
-  const side = (dx: number) =>
-    block('box', 'wood', [x + dx, 0, z], [0.12, 0.56, 2.1]);
-  const end = (dz: number) =>
-    block('box', 'wood', [x, 0, z + dz], [0.84, 0.56, 0.12]);
+/**
+ * Straw: the pack's ragged patch of ground covered in straw, at a size and
+ * a turn.
+ */
+function straw(x: number, z: number, size: number, turn: number): Part {
+  return {
+    ...piece('SM_Gen_Env_Ground_Dirt_01', [x, 0, z], turn, [size, 1.5, size]),
+    surface: 'straw',
+  };
+}
+
+/**
+ * A high-bowed saddle over its red cloth, thrown across a rail running
+ * north to south at height `y`.
+ */
+function saddle(x: number, y: number, z: number): Part[] {
+  const at = (
+    surface: Surface,
+    dx: number,
+    dy: number,
+    dz: number,
+    size: readonly [number, number, number],
+    shape: BlockPart['block'] = 'box',
+  ) => block(shape, surface, [x + dx, y + dy, z + dz], size);
   return [
-    side(-0.36),
-    side(0.36),
-    end(-0.99),
-    end(0.99),
-    block('box', 'water', [x, 0, z], [0.62, 0.47, 1.9]),
+    // The cloth lies over the rail and hangs down both sides.
+    at('vermilion', 0, 0.04, 0, [0.62, 0.06, 0.9]),
+    at('vermilion', 0.29, -0.34, 0, [0.05, 0.38, 0.9]),
+    at('vermilion', -0.29, -0.34, 0, [0.05, 0.38, 0.9]),
+    // The seat between its two rounded bows, and a stirrup hung each side.
+    at('wood', 0, 0.1, 0, [0.34, 0.11, 0.5]),
+    at('charred', 0, 0.08, -0.27, [0.52, 0.36, 0.12], 'dome'),
+    at('charred', 0, 0.08, 0.27, [0.52, 0.31, 0.12], 'dome'),
+    at('charred', 0.35, -0.5, 0.05, [0.24, 0.1, 0.12]),
+    at('charred', -0.35, -0.5, 0.05, [0.24, 0.1, 0.12]),
   ];
 }
 
 /**
- * Straw bedding: the pack's ragged patch of ground covered in straw, turned
- * differently in each stall, with a few loose stalks kicked out in front.
+ * A hay rack on the back wall: a rail out from the wall over slanted bars,
+ * with loose hay heaped in it.
  */
-function bedding(x: number, stall: number): Part[] {
-  const stalk = (dx: number, z: number, turn: number) =>
-    block('box', 'straw', [x + dx, 0.05, z], [0.46, 0.04, 0.05], turn);
+function hayRack(x: number): Part[] {
+  const out = BACK + 0.45;
   return [
-    {
-      ...piece(
-        'SM_Gen_Env_Ground_Dirt_01',
-        [x, 0, -2.1],
-        stall * 125,
-        [0.46, 1.5, 0.46],
-      ),
-      surface: 'straw',
-    },
-    block(
-      'dome',
-      'straw',
-      [x + (stall - 1) * 0.3, 0.08, -2.8],
-      [1.2, 0.3, 0.9],
+    rail([x - 0.75, 1.55, out], [x + 0.75, 1.55, out], 0.1),
+    ...[-0.6, 0, 0.6].map(dx =>
+      rail([x + dx, 1.05, BACK], [x + dx, 1.55, out], 0.07),
     ),
-    stalk(-0.65, -1.05, 20 + stall * 40),
-    stalk(0.2, -0.95, -35 + stall * 25),
-    stalk(0.7, -1.1, 70 - stall * 30),
-    stalk(-0.1, -1.25, 105 + stall * 15),
+    block('dome', 'straw', [x, 1.15, BACK + 0.22], [1.45, 0.5, 0.42]),
   ];
 }
 
-/** Loose hay heaped round a pole. */
-function haystack(x: number, z: number): Part[] {
-  return [
-    block('drum', 'straw', [x, 0, z], [1.25, 0.7, 1.25]),
-    block('point', 'straw', [x, 0.62, z], [1.55, 1.15, 1.55]),
-    block('drum', 'wood', [x, 1.55, z], [0.11, 0.6, 0.11]),
-  ];
-}
+/** The stall row: walls on three sides, open to the paddock. */
+const row: Part[] = [
+  ...walls({
+    at: [0, 0, ROW_Z],
+    size: [HALF_X * 2, HALF_Z * 2],
+    height: HIGH,
+    front: [],
+    back: ['lattice', 'lattice', 'lattice'],
+    left: ['lattice'],
+    right: ['lattice'],
+  }),
+  ...tileGable({
+    at: [0, EAVE, ROW_Z],
+    length: HALF_X * 2 + 0.6,
+    run: RUN,
+    rise: RISE,
+    overhang: 0.45,
+    colour: 'red',
+  }),
+  // The small gable over the middle stall, its far end buried at the main
+  // ridge, its ridge kept under the main one.
+  ...tileGable({
+    at: [0, EAVE + 0.05, ROW_Z + 1.05],
+    turn: 90,
+    length: 2.1,
+    run: 1.2,
+    rise: 0.95,
+    overhang: 0.4,
+    ends: [true, false],
+    colour: 'red',
+  }),
+  // Posts at the front between the stalls, and two rails from each back to
+  // the wall, a saddle thrown over the top one and a lead rope on the post.
+  ...DIVIDERS.flatMap(x => [
+    post(x, FRONT, HIGH + 0.1, 0, 0.4),
+    rail([x, RAIL, FRONT], [x, RAIL, BACK], 0.12),
+    rail([x, 0.65, FRONT], [x, 0.65, BACK], 0.12),
+    ...saddle(x, RAIL + 0.06, ROW_Z + 0.25),
+    {
+      piece: 'SM_Gen_Prop_Rope_03',
+      at: [x, 1.75, FRONT + 0.24] as const,
+      tilt: [90, 0] as const,
+      scale: 0.45,
+    },
+  ]),
+  ...STALLS.flatMap((x, i) => [
+    straw(x, ROW_Z + 0.2, 0.5, i * 125),
+    ...hayRack(x),
+    piece('SM_Prop_Bucket_02', [x + 0.65, 0, FRONT - 0.45], 30 * i),
+  ]),
+];
 
-/** A high-bowed saddle over its red cloth, on a wooden stand. */
-function saddleStand(x: number, z: number): Part[] {
-  const at = (
-    surface: Surface,
-    dx: number,
-    y: number,
-    dz: number,
-    size: readonly [number, number, number],
-    shape: BlockPart['block'] = 'box',
-  ) => block(shape, surface, [x + dx, y, z + dz], size);
-  return [
-    ...[-0.52, 0.52].flatMap(dx => [
-      at('wood', dx, 0, -0.2, [0.11, 0.82, 0.11]),
-      at('wood', dx, 0, 0.2, [0.11, 0.82, 0.11]),
-      at('wood', dx, 0.42, 0, [0.08, 0.08, 0.4]),
-    ]),
-    at('wood', 0, 0.76, 0, [1.25, 0.14, 0.24]),
-    // The cloth lies over the beam and hangs down both sides.
-    at('vermilion', 0, 0.9, 0, [0.9, 0.06, 0.62]),
-    at('vermilion', 0, 0.56, 0.29, [0.9, 0.38, 0.05]),
-    at('vermilion', 0, 0.56, -0.29, [0.9, 0.38, 0.05]),
-    // The seat between its two rounded bows, and a stirrup hung each side.
-    at('wood', 0, 0.96, 0, [0.5, 0.11, 0.34]),
-    at('charred', -0.27, 0.94, 0, [0.12, 0.36, 0.52], 'dome'),
-    at('charred', 0.27, 0.94, 0, [0.12, 0.31, 0.52], 'dome'),
-    at('wood', 0.05, 0.4, 0.33, [0.04, 0.56, 0.03]),
-    at('charred', 0.05, 0.34, 0.35, [0.12, 0.1, 0.24]),
-    at('wood', 0.05, 0.4, -0.33, [0.04, 0.56, 0.03]),
-    at('charred', 0.05, 0.34, -0.35, [0.12, 0.1, 0.24]),
-  ];
-}
-
-/** The middle of each stall, east to west. */
-const STALLS = [-2.3, 0, 2.3] as const;
+/** The paddock: the ground's own trodden earth inside the fence. */
+const paddock: Part[] = [
+  ...railFence([-SIDE, FRONT + 0.1], [-SIDE, SOUTH], 2),
+  ...railFence([SIDE, FRONT + 0.1], [SIDE, SOUTH], 2),
+  ...railFence([-SIDE, SOUTH], [-GATE, SOUTH], 1),
+  ...railFence([GATE, SOUTH], [SIDE, SOUTH], 1),
+  // Straw kicked out of the stalls and spilt round the hay.
+  straw(-1.2, -0.9, 0.3, 40),
+  straw(1.4, -1.0, 0.25, 160),
+  straw(2.6, 2.2, 0.32, 75),
+  // The trough: the pack's wooden tub drawn out long and low, full.
+  piece('SM_Prop_Bath_01', [-3.35, 0, 0.1], 0, [0.32, 0.6, 0.85]),
+  piece('SM_Prop_Bath_01_Insert_01', [-3.35, 0, 0.1], 0, [0.32, 0.6, 0.85]),
+  // Hay in bales by the east fence, one on the other.
+  piece('SM_Prop_StrawBag_01', [3.05, 0.48, 2.5], 0),
+  piece('SM_Prop_StrawBag_01', [3.0, 1.43, 2.45], -6),
+];
 
 const stable: BuildingRecipe = {
   key: 'stable',
   name: 'Stable',
   size: 2,
-  tell: 'barred stalls and a paddock with trough, hay and saddle',
+  tell: 'long tiled stall row, open to a fenced paddock, gear in every stall',
   post: {x: 1.6, z: 0.9, face: 90},
-  parts: [
-    // The stall row, shallow so the game camera still sees into it.
-    ...house({
-      at: [0, 0, -2.5],
-      size: [6.9, 2.4],
-      height: 2.6,
-      front: [],
-      back: ['lattice', 'lattice', 'lattice'],
-      left: ['plain'],
-      right: ['plain'],
-      roof: 'shingle',
-      rise: 1.35,
-      eaves: [0.4, 0.3],
-    }),
-    // A dark floor, with straw bedding heaped in each stall and spilling out.
-    block('box', 'mud', [0, 0, -2.5], [6.8, 0.05, 2.4]),
-    ...STALLS.flatMap((x, i) => bedding(x, i)),
-    post(-1.15, FRONT, 2.7, 0, 0.55),
-    post(1.15, FRONT, 2.7, 0, 0.55),
-    block('box', 'wood', [-1.15, 0, -2.5], [0.14, 1.45, 2.4]),
-    block('box', 'wood', [1.15, 0, -2.5], [0.14, 1.45, 2.4]),
-    // The bar that holds a horse in, and its feed bucket outside.
-    ...STALLS.map(x =>
-      block('box', 'cutwood', [x, 1, FRONT], [2.3, 0.17, 0.14]),
-    ),
-    ...STALLS.map(x => piece('SM_Prop_Bucket_01', [x - 0.5, 0.02, -0.75], 20)),
-
-    // The paddock: trodden earth inside two rails.
-    piece('SM_Gen_Env_Ground_Dirt_01', [0, -0.04, 1.35], 0, [1.5, 1, 1.02]),
-    ...rails([-SIDE, FRONT], [-SIDE, SOUTH], 3),
-    ...rails([SIDE, FRONT], [SIDE, SOUTH], 3),
-    ...rails([-SIDE, SOUTH], [-1, SOUTH], 2),
-    ...rails([1, SOUTH], [SIDE, SOUTH], 2),
-    ...trough(-2.65, 1.2),
-    ...saddleStand(2.4, 0.6),
-    ...haystack(2.65, 2.65),
-  ],
+  parts: [...row, ...paddock],
 };
 
 export default stable;
