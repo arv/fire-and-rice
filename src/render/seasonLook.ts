@@ -106,22 +106,25 @@ const BLOSSOM = 0xffcfdc;
 const WHITE = 0xfff4f4;
 const FRESH = 0x9fd05a;
 
-/** Cherries: in blossom from the first days of spring, the petals falling by
- * the middle of it and the tree green by summer's start; early to turn, to a
- * dull orange, and bare by winter. They come into bud again before spring. */
+/** Cherries: bare until the snow that lingers into spring is all but gone
+ * (`groundSnow`), then in blossom within days, the petals falling by the
+ * middle of spring and the tree green by summer's start; early to turn, to
+ * a dull orange, and bare by winter. */
 const CHERRY: Key[] = [
+  {at: 0, colour: BLOSSOM, cover: 0, recolour: 1},
+  {at: 0.095, colour: BLOSSOM, cover: 0, recolour: 1},
   {
-    at: 0,
+    at: 0.125,
     colour: BLOSSOM,
     second: WHITE,
     mix: 0.45,
     cover: 0.94,
     recolour: 1,
-    litter: 0.55,
-    fall: 0.4,
+    litter: 0.4,
+    fall: 0.35,
   },
   {
-    at: 0.04,
+    at: 0.15,
     colour: BLOSSOM,
     second: WHITE,
     mix: 0.5,
@@ -131,7 +134,7 @@ const CHERRY: Key[] = [
     fall: 0.75,
   },
   {
-    at: 0.09,
+    at: 0.185,
     colour: BLOSSOM,
     second: WHITE,
     mix: 0.5,
@@ -141,7 +144,7 @@ const CHERRY: Key[] = [
     fall: 1,
   },
   {
-    at: 0.14,
+    at: 0.215,
     colour: 0xd8e28c,
     second: BLOSSOM,
     mix: 0.22,
@@ -151,7 +154,7 @@ const CHERRY: Key[] = [
     fall: 0.55,
   },
   {
-    at: 0.2,
+    at: 0.255,
     colour: FRESH,
     second: BLOSSOM,
     mix: 0.04,
@@ -160,8 +163,8 @@ const CHERRY: Key[] = [
     litter: 0.45,
     fall: 0.1,
   },
-  {at: 0.27, colour: 0x4f7a30, cover: 1, recolour: 0, litter: 0.1},
-  {at: 0.32, colour: 0x4f7a30, cover: 1, recolour: 0},
+  {at: 0.3, colour: 0x4f7a30, cover: 1, recolour: 0, litter: 0.1},
+  {at: 0.34, colour: 0x4f7a30, cover: 1, recolour: 0},
   {at: 0.5, colour: 0x4f7a30, cover: 1, recolour: 0},
   {at: 0.57, colour: 0xc9a030, cover: 1, recolour: 0.45},
   {
@@ -177,18 +180,8 @@ const CHERRY: Key[] = [
   {at: 0.77, colour: 0x8a4a2a, cover: 0.06, recolour: 0.8, fall: 0.1},
   {at: 0.83, colour: 0x8a4a2a, cover: 0, recolour: 0.8},
   {at: 0.9, colour: BLOSSOM, cover: 0, recolour: 1},
-  {at: 0.96, colour: BLOSSOM, second: WHITE, mix: 0.4, cover: 0.4, recolour: 1},
   // The same as the first.
-  {
-    at: 1,
-    colour: BLOSSOM,
-    second: WHITE,
-    mix: 0.45,
-    cover: 0.94,
-    recolour: 1,
-    litter: 0.55,
-    fall: 0.4,
-  },
+  {at: 1, colour: BLOSSOM, cover: 0, recolour: 1},
 ];
 
 /** Maples: bare through the winter, then new leaves a young yellow-green
@@ -652,7 +645,7 @@ export interface YearLook {
   springBloom: number;
   butterflies: number;
   /** Whether any kind is shedding petals or leaves at all just now: spring's
-   * first half and most of autumn. */
+   * first part and most of autumn. */
   sheds: boolean;
 }
 
@@ -670,6 +663,6 @@ export function yearLook(tick: number): YearLook {
     bloom: meadowBloom(phase),
     springBloom: springBloom(phase),
     butterflies: butterflyShare(phase),
-    sheds: phase < 0.2 || (phase > 0.55 && phase < 0.82),
+    sheds: phase < 0.3 || (phase > 0.55 && phase < 0.82),
   };
 }

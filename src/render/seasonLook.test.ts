@@ -66,7 +66,7 @@ describe('the year', () => {
 
 describe('the trees', () => {
   test('cherries bloom early in spring and are green by summer', () => {
-    const early = leafAt(Kind.cherry, at(0, 0.1));
+    const early = leafAt(Kind.cherry, at(0, 0.6));
     expect(early.recolour).toBe(1);
     expect(early.cover).toBeGreaterThan(0.9);
     // Pink: red over blue over green.
@@ -74,6 +74,19 @@ describe('the trees', () => {
     const summer = leafAt(Kind.cherry, at(1, 0.5));
     expect(summer.recolour).toBe(0);
     expect(summer.cover).toBe(1);
+  });
+
+  test('cherries are bare while the snow lingers, and blossom once it is gone', () => {
+    // Even the earliest tree of a wood, by its own offset.
+    const earliest = treeOffset(1);
+    for (let p = 0; p < 0.055; p += 0.005) {
+      expect(leafAt(Kind.cherry, p + earliest).cover).toBe(0);
+    }
+    for (let p = 0.8; p < 1; p += 0.005) {
+      expect(leafAt(Kind.cherry, p + earliest).cover).toBe(0);
+    }
+    expect(groundSnow(0.09)).toBe(0);
+    expect(leafAt(Kind.cherry, 0.14).cover).toBeGreaterThan(0.9);
   });
 
   test('maples are reddest in mid-autumn, ginkgos gold, both bare in winter', () => {
