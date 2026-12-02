@@ -11,6 +11,7 @@
  * It depends on three's shader chunk names (checked with 0.185.1).
  */
 import * as THREE from 'three';
+import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
 import {
   seasonTable,
   SPREAD,
@@ -168,6 +169,7 @@ varying vec4 vSeasonC;
 varying vec3 vSeasonShade;
 varying float vSeasonCard;
 varying float vSeasonUp;
+varying float vSeasonH;
 varying float vSeasonLeafy;`;
 
 /** The leaves' share of a vertex: whether it is green, the card it is part of
@@ -185,6 +187,8 @@ ${SEEDS}
   vSeasonC = vec4( r0.a, r1.a, r2.x, r2.w * uSnow );
   vSeasonCard = seasonHash( normal.xz * 91.7 + normal.y * 17.3 + seasonSeed.gb * 53.1 );
   vSeasonUp = normal.y;
+  // How high on the tree: a unit tree is this many metres tall.
+  vSeasonH = transformed.y / ${METRES_PER_TILE.toFixed(1)};
   // The summer's own variety: some trees a cooler green, the odd one ochre.
   vec3 cool = mix( vec3( 1.0 ), vec3( 0.46, 0.58, 0.39 ), seasonSeed.b * 0.35 );
   vec3 ochre = mix( vec3( 1.0 ), vec3( 0.84, 0.63, 0.26 ), 0.4 );
@@ -213,8 +217,11 @@ const LEAF_FRAGMENT = (cards: boolean): string => /* glsl */ `
   vec3 tint = mix( vSeasonA, vSeasonB, second );
   base = mix( base, min( tint * rel, vec3( 1.5 ) ), vSeasonC.z * vSeasonLeafy );
   // Snow, on what faces the sky, in patches.
-  float lies = smoothstep( 0.45, 0.9, vSeasonUp ) * step( vSeasonCard, 0.78 );
-  base = mix( base, ${SNOW_ALBEDO}, min( 1.0, vSeasonC.w * lies * vSeasonLeafy ) );
+  // Snow gathers up the crown and on what faces the sky, and thins out into
+  // the leaves with no edge: a gradient through each card, not a patch.
+  float up = vSeasonUp * 0.5 + vSeasonH * 0.7 + ( vSeasonCard - 0.5 ) * 0.35;
+  float lies = smoothstep( 0.55, 1.35, up );
+  base = mix( base, ${SNOW_ALBEDO}, min( 1.0, vSeasonC.w * vSeasonLeafy ) * lies * 0.85 );
   diffuseColor.rgb = base;
 }`;
 

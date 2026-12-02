@@ -63,6 +63,7 @@ const PICK_RADIUS = 14;
 /** How often the fog is worked out again. */
 const FOG_MS = 200;
 const SHADOW_MAP = 2048;
+const SHADOW_BLUR = 5;
 
 /** Not part of the contract: for the test scene. */
 export interface ViewStats {
@@ -193,6 +194,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
   sun.shadow.bias = -0.0005;
+  // How wide the shadow's edge is blurred, in shadow-map texels
+  // (shadowEdges.ts takes eight reads round that disc).
+  sun.shadow.radius = SHADOW_BLUR;
   sun.shadow.normalBias = 0.03;
   const sky = new THREE.HemisphereLight(SKY_LIGHT, GROUND_BOUNCE, SKY_STRENGTH);
   scene.add(sky, sun, sun.target);
