@@ -4,6 +4,7 @@
  * (rig.ts), from each design's own pose.
  */
 import type {PosedClip} from '../walker/bakeBones.ts';
+import {GAITS, striding} from './gait.ts';
 import {aimLimb, handTo, mix, vec} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
 import {
@@ -31,7 +32,9 @@ import {working, workSeconds} from './workClips.ts';
 
 export type ClipName =
   | 'walk'
+  | 'run'
   | 'haul'
+  | 'haulRun'
   | 'idle'
   | 'work'
   | 'fight'
@@ -107,41 +110,6 @@ export function workStyle(key: string): WorkStyle {
 }
 
 const TAU = Math.PI * 2;
-
-/** A leg's part of a walk: `a` is its place in the cycle, in radians. */
-function leg(rig: Rig, side: 'l' | 'r', a: number, reach: number): void {
-  const thigh = -reach * Math.sin(a);
-  // The knee bends while the leg comes forward.
-  const knee = 52 * Math.max(0, Math.cos(a)) + 4;
-  rig.turn(`thigh_${side}`, 'x', thigh);
-  rig.turn(`calf_${side}`, 'x', knee);
-  rig.turn(`foot_${side}`, 'x', -(thigh + knee) * 0.55);
-}
-
-function walking(
-  rig: Rig,
-  t: number,
-  {swing}: Mover,
-  reach: number,
-  lean: number,
-): void {
-  const a = t * TAU;
-  rig.shift(0, 0.035 * Math.abs(Math.cos(a)) - 0.035, 0);
-  rig.turn('spine_01', 'x', lean);
-  rig.turn('spine_02', 'y', 4 * Math.sin(a));
-  rig.turn('neck_01', 'x', -lean * 0.6);
-  leg(rig, 'l', a, reach);
-  leg(rig, 'r', a + Math.PI, reach);
-  // Each arm goes against the leg on its side.
-  for (const [side, sign] of [
-    ['l', 1],
-    ['r', -1],
-  ] as const) {
-    const much = swing[side];
-    rig.turn(`upperarm_${side}`, 'x', sign * 26 * much * Math.sin(a));
-    rig.turn(`lowerarm_${side}`, 'x', -(14 + sign * 10 * Math.sin(a)) * much);
-  }
-}
 
 /** Standing: breathing, a slow look round, and the weight going over from
  * one foot to the other. */
@@ -271,11 +239,16 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
     rig.turn('upperarm_l', 'x', 30);
     rig.turn('upperarm_r', 'x', 30);
   };
-  const clips = [
-    clip('walk', 1, t => {
+  const gait = (name: 'walk' | 'run' | 'haul' | 'haulRun'): PosedClip => {
+    const pose = striding(rig, GAITS[name], mover);
+    return clip(name, 1, t => {
       carried();
-      walking(rig, t, mover, 31, 4);
-    }),
+      pose(t);
+    });
+  };
+  const clips = [
+    gait('walk'),
+    gait('run'),
     clip('idle', 3, t => {
       carried();
       breathing(rig, t);
@@ -287,17 +260,21 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
   ];
   if (role === 'civilian') {
     clips.push(
-      clip('haul', 1, t => walking(rig, t, mover, 28, 11)),
+      gait('haul'),
+      gait('haulRun'),
       clip('work', workSeconds(mover.work), t => working(rig, t, mover)),
     );
   } else if (role === 'ashigaru') {
     clips.push(
       clip('fight', THRUST_SECONDS, t => thrust(rig, t, mover)),
       clip('brace', 2, t => braced(rig, t, mover)),
-      clip('charge', 1, t => {
-        walking(rig, t, mover, 40, 6);
-        spearCharge(rig, t, mover);
-      }),
+      ((): PosedClip => {
+        const dash = striding(rig, GAITS.charge, mover);
+        return clip('charge', 1, t => {
+          dash(t);
+          spearCharge(rig, t, mover);
+        });
+      })(),
     );
   } else {
     clips.push(

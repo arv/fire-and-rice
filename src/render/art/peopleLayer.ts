@@ -19,7 +19,6 @@ import type {
 import * as UnitAction from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
 import {fogged, type Fog} from '../fog.ts';
-import {WALK_CYCLE} from '../footprints.ts';
 import type {GoodsLayer} from '../goodsLayer.ts';
 import {Instances} from '../instances.ts';
 import {
@@ -32,6 +31,7 @@ import {WalkerCrowd} from '../walker/walkerCrowd.ts';
 import {artDepthMaterial, artMaterial, patchArt} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {heldPhase, type ClipName} from './clips.ts';
+import {cycleTiles, RUN_FROM, WALK_UNDER} from './gait.ts';
 import type {HorseModel, PersonModel, UnitKit} from './unitKit.ts';
 
 /** What a carrier takes in the tubs of a pole: what is small or loose, and
@@ -49,12 +49,17 @@ const POLE_GOODS: ReadonlySet<number> = new Set([
  * tub would take. */
 const SLUNG_GOODS: ReadonlySet<number> = new Set([Good.sake, Good.tea]);
 
-/** Tiles walked in one cycle of a walk, on foot and on horseback. */
-const STRIDE = WALK_CYCLE;
-const HORSE_STRIDE = 0.9;
-const GALLOP_STRIDE = 1.7;
-/** Tiles a second above which a horse gallops. */
-const GALLOP_SPEED = 2;
+/** Tiles covered in one cycle of the horse's walk and its gallop, measured
+ * off the pack's clips: how far a hoof on the ground goes back in a cycle
+ * (the hind's and the fore's differ, by half in the walk; these are between
+ * them). */
+const HORSE_STRIDE = 0.35;
+const GALLOP_STRIDE = 0.65;
+/** Tiles a second over which a horse gallops, and under which it walks
+ * again. The pack has no trot, and a walk at a pack horse's pace would be a
+ * scurry. */
+const GALLOP_FROM = 0.62;
+const WALK_AGAIN = 0.52;
 /** Seconds a change of clip takes. */
 const FADE = 0.2;
 /** Seconds a fall takes. */
@@ -147,6 +152,9 @@ interface Playing {
 interface Motion {
   rider: Playing;
   horse: Playing;
+  /** Going at a run, or a gallop. */
+  running: boolean;
+  galloping: boolean;
   /** Seconds since it died; 0 while it lives. */
   dead: number;
   /** Seconds since a musketeer fired, while it loads; else -1. */
@@ -344,6 +352,8 @@ export class PeopleLayer {
       m = {
         rider: start((unit.id * 0.618) % 1),
         horse: start((unit.id * 0.382) % 1),
+        running: false,
+        galloping: false,
         dead: 0,
         loading: -1,
         health: unit.health,
@@ -372,6 +382,10 @@ export class PeopleLayer {
     const crowd = this.#people.get(key)!;
     let body = world;
     let name = clipFor(unit);
+    // Quick enough, a walk is a run.
+    m.running = m.running ? unit.speed > WALK_UNDER : unit.speed > RUN_FROM;
+    if (m.running && name === 'walk' && unit.kind !== U.samurai) name = 'run';
+    if (m.running && name === 'haul') name = 'haulRun';
     // The shot itself reads as fighting for a moment: the kick, not a blow.
     if (name === 'fight' && m.loading >= 0 && m.loading < SHOT_SECONDS) {
       name = 'reload';
@@ -403,7 +417,9 @@ export class PeopleLayer {
       m.rider,
       clip,
       dt,
-      unit.moving ? (unit.speed * dt) / STRIDE : dt / clip.duration,
+      unit.moving
+        ? (unit.speed * dt) / (cycleTiles(name) ?? 1)
+        : dt / clip.duration,
       dead
         ? m.dead / FALL
         : name === 'reload'
@@ -477,7 +493,10 @@ export class PeopleLayer {
   #horse(unit: UnitSeen, m: Motion, dt: number): Playing {
     const {bake} = this.kit.horses.ridden;
     const dead = unit.action === UnitAction.dead;
-    const gallop = unit.speed > GALLOP_SPEED || unit.ability;
+    m.galloping = m.galloping
+      ? unit.speed > WALK_AGAIN
+      : unit.speed > GALLOP_FROM;
+    const gallop = m.galloping || unit.ability;
     const name = dead
       ? 'Death'
       : unit.moving

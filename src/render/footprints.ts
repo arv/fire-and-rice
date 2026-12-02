@@ -27,8 +27,9 @@ import {ribbonCover, type PerPath} from './pathRibbon.ts';
 export const PRINT_LIFE_S = 30;
 /** A fresh print's strength: pressed into the ground, not stamped in ink. */
 const PRINT_ALPHA = 0.7;
-/** Tiles walked in one cycle of the walk (art/peopleLayer.ts keeps its feet
- * to this), and so the march between footfalls is half of it. */
+/** Tiles walked in one cycle of the walk, and so the march between
+ * footfalls is half of it: about a run's (art/gait.ts), which is how most
+ * walk. The prints keep their own count and do not follow the feet. */
 export const WALK_CYCLE = 0.55;
 export const STRIDE = WALK_CYCLE / 2;
 /** Footfalls caught up in one frame at most, when a unit covers many
