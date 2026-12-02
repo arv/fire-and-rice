@@ -195,3 +195,32 @@ export function artDepthMaterial(
   patchArt(material, atlas, false, fit);
   return material;
 }
+
+/**
+ * A material that fades by the vertices' `aSoft` (0 clear, 1 whole), taught
+ * after whatever it was taught before: a bed of sand has no edge, it thins
+ * out into the ground under it.
+ */
+export function softened<M extends THREE.Material>(material: M): M {
+  const before = material.onBeforeCompile.bind(material);
+  const key = material.customProgramCacheKey.bind(material);
+  material.transparent = true;
+  material.depthWrite = false;
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute float aSoft;\nvarying float vSoft;',
+      )
+      .replace('void main() {', 'void main() {\nvSoft = aSoft;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vSoft;')
+      .replace(
+        '#include <opaque_fragment>',
+        'diffuseColor.a *= vSoft;\n#include <opaque_fragment>',
+      );
+  };
+  material.customProgramCacheKey = () => `${key()}|soft`;
+  return material;
+}

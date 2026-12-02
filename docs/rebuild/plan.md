@@ -419,6 +419,9 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Screen counts equal what the sim uses (lesson L5) | Merged: `src/protocol/hudCounts.test.ts`; the heavy-work food line said "Missing" too early |
 | Old saves (lesson L11), and dragging saves and replays out and in (Erik: "got lost in the transition") | Merged: refused and damaged saves are kept and labelled, failed saves reported. No migration. A real drag to Finder is not tested |
 | Carriers that cannot reach a pickup (lesson L4) | Merged: already held, tests only |
+| Water showed through the fog of war (Erik) | Fixed here: the moving water never got the fog |
+| False famine warning (Erik: fix it) | Merged: warns only when no rice can reach the headquarters, counting granaries and rice being carried. Who goes hungry is unchanged. Replay 108 |
+| Iron sand deposit (Erik: "What is this dark blob?") | Merged: dark rippled sand that fades into the ground; sulfur has the same soft edge. Not checked on a slope |
 
 ### What is left
 
@@ -427,13 +430,11 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 
 | Task | State |
 |---|---|
-| Iron sand deposit (Erik: "What is this dark blob?") | Running: soft dark sand that fades into the grass |
+| Grass, soil and mountains from the `japan` branch (Erik: they "look better" there) | Running: drawing only |
 | Easy and Hard opponents, the last part of waves 3 to 5 (Erik: "Start now") | Running: takes replay 109. Until merged they play as Normal (Easy waits until minute 30) |
 
 Not started:
 
-- **False famine warning:** it looks at the headquarters' shelf alone, so it
-  fires with rice in a granary. Erik has not decided.
 - **Rice already booked by carriers** counts in the top bar, and goods at
   workshop doors do not count at the market. Erik has not decided.
 - **Shipping the art.** A deployed build still draws stand-ins.

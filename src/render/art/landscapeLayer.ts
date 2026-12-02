@@ -11,7 +11,7 @@ import {doorTile, footprintOf} from '../../sim/footprint.ts';
 import * as Node from '../../sim/ids/nodeIdEnum.ts';
 import {fogged, type Fog} from '../fog.ts';
 import {heightAt, WATER_SURFACE} from '../heights.ts';
-import {artDepthMaterial, artMaterial} from './artMaterial.ts';
+import {artDepthMaterial, artMaterial, softened} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {Butterflies} from './butterflies.ts';
 import {Chunked, type Design} from './chunked.ts';
@@ -90,24 +90,37 @@ export class LandscapeLayer {
     this.#tick = tick;
     const solid = fogged(artMaterial(atlas, {alphaTest: 0}), fog);
     const cutOut = fogged(artMaterial(atlas), fog);
+    // For a bed laid onto the ground, whatever the slope (artMaterial.ts).
+    const draped = softened(
+      fogged(artMaterial(atlas, {alphaTest: 0}, false, true), fog),
+    );
     const depth = artDepthMaterial(atlas);
     const leaves = fogged(leafMaterial(kit.woods.sheet), fog);
     const frond = fogged(
       new THREE.MeshLambertMaterial({map: kit.woods.frond, alphaTest: 0.5}),
       fog,
     );
-    this.#materials = [solid, cutOut, depth, leaves, frond];
+    this.#materials = [solid, cutOut, draped, depth, leaves, frond];
     this.#shoal = new Shoal(fog);
     const designs = new Map<string, Design>(this.#shoal.designs);
     for (const key of kit.keys()) {
-      const {geometry, shadow, cut, paint, caster} = kit.model(key);
+      const {
+        geometry,
+        shadow,
+        cut,
+        paint,
+        caster,
+        draped: laid,
+      } = kit.model(key);
       const atlased = paint === 'atlas';
       designs.set(key, {
         geometry,
         material: atlased
-          ? cut
-            ? cutOut
-            : solid
+          ? laid
+            ? draped
+            : cut
+              ? cutOut
+              : solid
           : paint === 'leaves'
             ? leaves
             : frond,
@@ -120,7 +133,7 @@ export class LandscapeLayer {
     this.#chunked = new Chunked(map.size, designs);
     this.#vents = Array.from({length: this.#chunked.across ** 2}, () => []);
     this.smoke = new Smoke(fog);
-    this.water = new Water(map);
+    this.water = new Water(map, fog);
     this.butterflies = new Butterflies(map, fog);
     const sheet = new THREE.PlaneGeometry();
     sheet.setAttribute(
