@@ -1,35 +1,125 @@
 /**
- * Tea house, tier III: a small tile-roofed tea room with paper screens at the
- * back of a tea garden. Out in the open, where no roof hides it from the game
- * camera, a red parasol stands over a bench spread with red felt.
+ * Tea house: a small tea room of paper doors at the back of a tea garden,
+ * under the pack's grey-blue tiles. Its doors stand slid open onto a narrow
+ * veranda where the tea things are set out on a mat, and a stepping-stone
+ * path runs to it past a stone basin, a lantern and a corner of bamboo. Out
+ * in the open, where no roof hides it from the game camera, a red parasol
+ * stands over a bench spread with red felt: the tell, and what sets it apart
+ * from the castle town's shops and the headquarters' hall.
+ *
+ * Still made by our code: the stepping stones (the pack has no flat ones),
+ * the red felt on the bench and the parasol's red cloth and pole (the pack's
+ * parasol is white and navy; this red is the tea house's own accent).
  */
-import {block, darkRoom, house, piece} from '../../recipes/kit.ts';
-import type {BuildingRecipe, Part, Vec3} from '../../recipes/types.ts';
+import {block, darkRoom, piece} from '../../recipes/kit.ts';
+import {shoji, walls} from '../../recipes/kitCulture.ts';
+import {eaveY, tileGable} from '../../recipes/roofKit.ts';
+import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
-/** The tea room's front wall, and the top of its wooden floor. */
-const FRONT = -0.4;
+/** The tea room's middle, its size, and the top of its floor. */
+const ROOM_X = -0.6;
+const ROOM_Z = -0.95;
+const HALF_W = 1.2;
+const HALF_D = 0.6;
 const FLOOR = 0.35;
+const WALL_HIGH = 2.1;
+const FRONT = ROOM_Z + HALF_D;
 
-/** The sliding door's frame is 2.5 by 3 m, pivot bottom left. */
-const SCREEN: Vec3 = [2.3 / 2.5, 2.1 / 3, 1];
-
-/** A paper screen: the pack keeps each frame and its paper apart. */
-function shoji(name: string, at: Vec3): Part[] {
-  return [piece(name, at, 0, SCREEN), piece(`${name}_Glass`, at, 0, SCREEN)];
+function room(): Part[] {
+  const run = HALF_D + 0.35;
+  const rise = 0.85;
+  return [
+    // The floor on its sill, running out in front as a veranda.
+    block(
+      'box',
+      'charred',
+      [ROOM_X, 0, ROOM_Z + 0.25],
+      [HALF_W * 2 - 0.1, FLOOR - 0.08, HALF_D * 2 + 0.4],
+    ),
+    piece(
+      'SM_Bld_Floor_02',
+      [ROOM_X - HALF_W, FLOOR - 0.1, ROOM_Z - HALF_D],
+      0,
+      [(HALF_W * 2) / 2.5, 1, (HALF_D * 2 + 0.55) / 2.5],
+    ),
+    ...walls({
+      at: [ROOM_X, FLOOR, ROOM_Z],
+      size: [HALF_W * 2, HALF_D * 2],
+      height: WALL_HIGH,
+      front: [],
+      back: ['plain', 'plain'],
+      left: ['lattice'],
+      right: ['slats'],
+    }),
+    darkRoom(
+      [ROOM_X, FLOOR + 0.02, ROOM_Z - 0.05],
+      [HALF_W * 2 - 0.4, WALL_HIGH - 0.3, HALF_D * 2 - 0.4],
+    ),
+    // Paper doors across the front, slid open to the garden.
+    ...shoji(
+      'SM_Bld_Sliding_Door_04',
+      [ROOM_X - HALF_W, FLOOR, FRONT],
+      HALF_W * 2,
+      WALL_HIGH,
+      0,
+      0.35,
+    ),
+    ...tileGable({
+      at: [ROOM_X, eaveY(FLOOR + WALL_HIGH, HALF_D, run, rise), ROOM_Z],
+      length: HALF_W * 2 + 0.5,
+      run,
+      rise,
+      overhang: 0.38,
+      colour: 'blue',
+    }),
+    // The tea things on a mat at the veranda's edge, a cushion by them.
+    piece('SM_Prop_Tea_Mat_01', [ROOM_X - 0.45, FLOOR, FRONT + 0.3], 90, 1.1),
+    piece('SM_Prop_Tea_Set_01', [ROOM_X - 0.45, FLOOR, FRONT + 0.3], 90, 1.1),
+    piece('SM_Prop_Pillow_04', [ROOM_X + 0.45, FLOOR, FRONT + 0.3], 6, 0.8),
+    piece('SM_Prop_Kettle_Stand_01', [ROOM_X + 0.05, FLOOR, FRONT + 0.25]),
+    piece('SM_Prop_Kettle_01', [ROOM_X + 0.05, FLOOR + 0.2, FRONT + 0.25]),
+    // A lantern hung under the eave, at the corner of the veranda.
+    piece('SM_Prop_Lantern_07', [ROOM_X + HALF_W - 0.15, 1.55, FRONT + 0.3]),
+  ];
 }
 
-/** A low bench under a red felt cloth that hangs over its front and ends. */
-function teaBench(x: number, z: number): Part[] {
+function garden(): Part[] {
   return [
-    ...[-0.68, 0.68].flatMap(dx =>
-      [-0.24, 0.24].map(dz =>
-        block('box', 'wood', [x + dx, 0, z + dz], [0.11, 0.4, 0.11]),
-      ),
-    ),
-    block('box', 'vermilion', [x, 0.38, z], [1.6, 0.08, 0.68]),
-    block('box', 'vermilion', [x, 0.2, z + 0.34], [1.6, 0.24, 0.03]),
-    block('box', 'vermilion', [x - 0.8, 0.2, z], [0.03, 0.24, 0.68]),
-    block('box', 'vermilion', [x + 0.8, 0.2, z], [0.03, 0.24, 0.68]),
+    // The way in: stepping stones from the south to the veranda.
+    block('drum', 'stone', [-0.05, 0, 0.62], [0.46, 0.07, 0.36], 20),
+    block('drum', 'stone', [-0.35, 0, 1.05], [0.5, 0.07, 0.38], -15),
+    block('drum', 'stone', [-0.2, 0, 1.55], [0.46, 0.07, 0.4], 30),
+    // Where guests rinse their hands, a lantern and moss by it.
+    piece('SM_Env_Moss_05', [-1.4, 0, 1.3], 30, [0.35, 0.3, 0.35]),
+    piece('SM_Prop_Water_Basin_01', [-1.25, 0, 1.15], 0, 0.95),
+    piece('SM_Prop_Water_Basin_01_Insert_01', [-1.25, 0, 1.15], 0, 0.95),
+    piece('SM_Env_Rock_Small_10', [-1.6, 0, 1.7], 40, 0.8),
+    piece('SM_Prop_Lantern_Stone_01', [-1.7, 0, 0.42], 0, 0.8),
+    piece('SM_Env_Flower_02', [-0.85, 0, 1.75], 0, 0.7),
+    // A corner of bamboo behind a low fence.
+    piece('SM_Bld_Fence_Bamboo_02', [0.78, 0, -1.76], 0, [0.46, 0.85, 0.6]),
+    piece('SM_Bld_Fence_Bamboo_02', [1.84, 0, -1.76], -90, [0.55, 0.85, 0.6]),
+    piece('SM_Env_Bamboo_Single_03', [1.3, 0, -1.25], 20, 0.85),
+    piece('SM_Env_Bamboo_Single_03', [1.45, 0, -0.65], 200, 0.6),
+    piece('SM_Env_Bamboo_Shoots_01', [1.15, 0, -0.85], 0, 0.8),
+  ];
+}
+
+/** The tell: a red parasol behind a bench under red felt, open to the
+ * south so the bench stays in view under the shade. */
+function teaBench(): Part[] {
+  const [x, z] = [1.05, 1.32];
+  return [
+    piece('SM_Prop_Bench_03', [x, 0, z], 0, [0.75, 0.85, 1.1]),
+    block('box', 'vermilion', [x, 0.4, z], [1.62, 0.04, 0.66]),
+    block('box', 'vermilion', [x, 0.2, z + 0.32], [1.62, 0.22, 0.02]),
+    piece('SM_Prop_Tea_Set_01', [x - 0.33, 0.42, z], 90, 1.1),
+    piece('SM_Prop_Pillow_01', [x + 0.43, 0.42, z], 8, 0.85),
+    block('drum', 'wood', [x + 0.03, 0, z - 0.58], [0.09, 2.52, 0.09]),
+    {
+      ...piece('SM_Prop_Umbrella_Top_01', [x + 0.03, 2.06, z - 0.58], 0, 1.18),
+      surface: 'vermilion',
+    },
   ];
 }
 
@@ -37,63 +127,9 @@ const teaHouse: BuildingRecipe = {
   key: 'teaHouse',
   name: 'Tea house',
   size: 1,
-  tell: 'red parasol over a red-felt tea bench',
+  tell: 'red parasol over a red-felt tea bench in a tea garden',
   post: {x: 1.05, z: 1.85, face: 180},
-  parts: [
-    // The tea room on a stone footing, its floor running out as a veranda.
-    block('box', 'stone', [-0.65, 0, -0.85], [2.5, 0.2, 1.9]),
-    block('box', 'wood', [-0.65, 0.2, -0.85], [2.4, 0.15, 1.8]),
-    ...house({
-      at: [-0.65, FLOOR, -1.05],
-      size: [2.3, 1.3],
-      height: 2.1,
-      front: [],
-      back: ['plain', 'plain'],
-      left: ['slats'],
-      right: ['lattice'],
-      rise: 1,
-    }).filter(part => !('roof' in part)),
-    // Its ridge beam runs 5 cm past each end, to the edge of the footprint.
-    {
-      roof: 'tile',
-      at: [-0.65, FLOOR + 1.85, -1.05],
-      size: [2.6, 1.9, 1],
-      gable: 'MI_Wall_Planks_01',
-    },
-    darkRoom([-0.65, FLOOR + 0.02, -1.1], [2, 1.7, 1]),
-    // Paper screens across the front, one slid back to leave the way in.
-    ...shoji('SM_Bld_Sliding_Door_04', [-1.8, FLOOR, FRONT]),
-    ...shoji('SM_Bld_Sliding_Door_04_Door_01', [-0.57, FLOOR, FRONT + 0.07]),
-
-    // The way in: stepping stones from the south to a stone at the veranda.
-    block('box', 'stone', [0.1, 0, 0.22], [0.62, 0.17, 0.3]),
-    block('drum', 'stone', [-0.05, 0, 0.62], [0.46, 0.07, 0.36], 20),
-    block('drum', 'stone', [-0.35, 0, 1.05], [0.5, 0.07, 0.38], -15),
-    block('drum', 'stone', [-0.2, 0, 1.55], [0.46, 0.07, 0.4], 30),
-
-    // Where guests rinse their hands, and a lantern behind it.
-    piece('SM_Prop_Water_Basin_01', [-1.25, 0.05, 1.15], 0, 1.05),
-    piece('SM_Prop_Water_Basin_01_Insert_01', [-1.25, 0.05, 1.15], 0, 1.05),
-    piece('SM_Env_Rock_Small_10', [-1.55, 0, 1.68], 40, 0.8),
-    piece('SM_Prop_Lantern_Stone_01', [-1.7, 0, 0.42], 0, 0.8),
-
-    // The tell: the parasol stands behind the bench, so that from the south
-    // its shade falls over the garden behind and the bench stays in view.
-    ...teaBench(1.05, 1.32),
-    piece('SM_Prop_Tea_Set_01', [0.72, 0.46, 1.32], 90, 1.15),
-    piece('SM_Prop_Pillow_01', [1.48, 0.48, 1.32], 8, 0.9),
-    block('drum', 'wood', [1.08, 0, 0.74], [0.09, 2.52, 0.09]),
-    {
-      ...piece('SM_Prop_Umbrella_Top_01', [1.08, 2.06, 0.74], 0, 1.18),
-      surface: 'vermilion',
-    },
-
-    // A corner of bamboo behind a low fence.
-    piece('SM_Bld_Fence_Bamboo_02', [0.78, 0, -1.76], 0, [0.46, 0.85, 0.6]),
-    piece('SM_Bld_Fence_Bamboo_02', [1.84, 0, -1.76], -90, [0.55, 0.85, 0.6]),
-    piece('SM_Env_Bamboo_Single_03', [1.3, 0, -1.25], 20, 0.85),
-    piece('SM_Env_Bamboo_Single_03', [1.45, 0, -0.65], 200, 0.6),
-  ],
+  parts: [...room(), ...garden(), ...teaBench()],
 };
 
 export default teaHouse;
