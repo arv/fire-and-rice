@@ -396,7 +396,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Doodads from the old game (Erik) | Merged: meadow scatter, pond plants, bank stones, butterflies at true size (Erik: "Real size") |
 | Footprints from the old game (Erik) | Merged: prints on grass that fade; none on paved roads |
 | Rice paddy, second try (Erik, on Fable) | Merged: cut into the ground and bending with the terrain, grassy banks, seasonal rice, sky-reflecting water, visible upgrades; one ground-fitting path shared with the look branch |
-| Lessons from the old game's fixes (Erik) | Review done (`old-fixes-review.md` in the shared notes): 15 ranked lessons, run locally five at a time. Merged: replay pin and determinism golden; demolish/pause/market/harbour fuzz (no bugs found); lost WebGL context recovery and per-match GPU cleanup; fog leak test over every order kind (one fix: a person builds only where it sees; replay 104). AI stall watchdog too (below). The last four are running: see "What is left" |
+| Lessons from the old game's fixes (Erik) | Review done (`old-fixes-review.md` in the shared notes): 15 ranked lessons, run locally five at a time. Merged: replay pin and determinism golden; demolish/pause/market/harbour fuzz (no bugs found); lost WebGL context recovery and per-match GPU cleanup; fog leak test over every order kind (one fix: a person builds only where it sees; replay 104). AI stall watchdog too (below). The last four were merged on 2026-12-02 (below) |
 | Market shows stock on each sale button (Erik) | Merged here (`7c3289f5`) |
 | Fishery and harbour jetties into real water (Erik) | Merged: fishery on piles at the bank with a level jetty; harbour pier over the sea, boats moored afloat; no footing skirt (`noFooting`). Erik: "good enough" for the harbour |
 | AI stall watchdog (lesson L6) | Merged: stall test over seeds and map sizes; a seat left with only its castle rebuilds. Replay 105 |
@@ -405,10 +405,20 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Chimney smoke, ported from main (Erik: "still looks bad") | Merged: six puffs per flue at main's timing, half main's size for this view |
 | Fields without slabs (Erik: "No more slabs please") | Merged: paddy on the ground with no pad; tea as leafy clipped hedge rows with earth paths (Erik approved) |
 | Iron sand pit on hills (Erik: "looks like a tower") | Merged: the sim eases the hillside into a levelled site instead of leaving a cliff; the footing bank stops at about 1 m. Replay 106 |
-| Selection look from main (Erik: the selection rect "looks ugly") | Merged: smooth, thin, slightly brushed rings that turn slowly under people (the first, scalloped ones looked jagged up close); a glowing band on the ground for a selected building (new, main had none), a thin faint outline on hover (Erik: dim it); reach and helped buildings in a thin, see-through light blue (Erik: soften it); the drag box matches. Gold kept |
+| Selection look from main (Erik: the selection rect "looks ugly") | Merged: a smooth, thin, round ring under people that does not turn (Erik; the first, scalloped one looked jagged up close); a glowing band on the ground for a selected building (new, main had none), a thin faint outline on hover (Erik: dim it); reach and helped buildings in a thin, see-through light blue (Erik: soften it); the drag box matches. Gold kept |
 | Loading screen (Erik: box models show first) | Merged: ink circle and progress bar until the art, shaders and first frame are ready; skirmish, mission, save and replay hold their first tick, multiplayer runs on behind it; gives up after 20 s. Multiplayer and the 20 s limit not tried in a browser |
 | Rice paddy farmer works in the field | Merged |
 | Workers animate while paused (Erik) | Merged: the view runs on the game's pace; pause freezes, 2×/4× speed up |
+
+### Merged 2026-12-02
+
+| Task | State |
+|---|---|
+| Idle workers share a spot (Erik) | Merged: one spot each across stores, up to nine to a tile at offsets when all are taken. New settlers can still overlap at the headquarters door for about 8 s. Replay 107. The Harvest mission's headless player now attacks at 18 min (it lost at 20) |
+| Input (lesson L7) | Merged: a drag that is taken away cancels; the camera lets go when the page is hidden; a building hides who stands behind it from clicks. The pick box stops at 85% of a building's height |
+| Screen counts equal what the sim uses (lesson L5) | Merged: `src/protocol/hudCounts.test.ts`; the heavy-work food line said "Missing" too early |
+| Old saves (lesson L11), and dragging saves and replays out and in (Erik: "got lost in the transition") | Merged: refused and damaged saves are kept and labelled, failed saves reported. No migration. A real drag to Finder is not tested |
+| Carriers that cannot reach a pickup (lesson L4) | Merged: already held, tests only |
 
 ### What is left
 
@@ -418,15 +428,14 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | Task | State |
 |---|---|
 | Iron sand deposit (Erik: "What is this dark blob?") | Running: soft dark sand that fades into the grass |
-| Idle workers share a spot (Erik) | Running: a spot each; takes replay 107 |
-| Input tests (lesson L7) | Running |
-| Screen counts equal what the sim uses (lesson L5) | Running |
-| Old saves stay listed and labelled (lesson L11); drag saves and replays out to the desktop and back in (Erik: "got lost in the transition") | Running |
-| Carriers that cannot reach a pickup (lesson L4) | Running: replay 108 if the sim changes |
 | Easy and Hard opponents, the last part of waves 3 to 5 (Erik: "Start now") | Running: takes replay 109. Until merged they play as Normal (Easy waits until minute 30) |
 
 Not started:
 
+- **False famine warning:** it looks at the headquarters' shelf alone, so it
+  fires with rice in a granary. Erik has not decided.
+- **Rice already booked by carriers** counts in the top bar, and goods at
+  workshop doors do not count at the market. Erik has not decided.
 - **Shipping the art.** A deployed build still draws stand-ins.
 
 Needs Erik, or a person at the screen:
