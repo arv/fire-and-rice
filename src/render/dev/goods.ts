@@ -48,6 +48,7 @@ scene.background = new THREE.Color(SKY);
 
 const art = await loadGameArt();
 if (!art) throw new Error('this sheet needs the art');
+await art.ready;
 const fog = new Fog(64, 0);
 const goods = new GoodsLayer(fog);
 goods.useArt(art.goods(fog));

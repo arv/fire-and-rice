@@ -125,11 +125,22 @@ function paddyKey(look: PaddyLook): string {
   return extras ? `${stage}:${extras}` : stage;
 }
 
+/** What the pack keeps of a BuildingKit (pack.ts). */
+export interface BuildingSnapshot {
+  models: ReadonlyMap<string, ArtModel>;
+  pads: ArtModel[];
+  scaffolds: ArtModel[];
+  jetty: {deck: ArtModel; pile: ArtModel};
+  pier: {decks: ArtModel[]; post: ArtModel; shaft: ArtModel};
+}
+
 export class BuildingKit {
-  #library: ArtLibrary;
+  /** The pieces, which a kit made from a pack fetches only if a paddy look
+   * not in it is asked for. */
+  #library: Promise<ArtLibrary>;
   #atlas: ArtAtlas;
   #recipes = new Map<BuildingTypeId, BuildingRecipe>();
-  #models = new Map<string, ArtModel>();
+  #models: Map<string, ArtModel> = new Map<string, ArtModel>();
   #pads: ArtModel[] = [];
   #scaffolds: ArtModel[] = [];
   #jetty: {deck: ArtModel; pile: ArtModel} | null = null;
@@ -139,9 +150,39 @@ export class BuildingKit {
   /** Rises when a model asked for earlier has been made. */
   revision = 0;
 
-  private constructor(library: ArtLibrary, atlas: ArtAtlas) {
+  private constructor(library: Promise<ArtLibrary>, atlas: ArtAtlas) {
     this.#library = library;
     this.#atlas = atlas;
+  }
+
+  snapshot(): BuildingSnapshot {
+    return {
+      models: this.#models,
+      pads: this.#pads,
+      scaffolds: this.#scaffolds,
+      jetty: this.#jetty!,
+      pier: this.#pier!,
+    };
+  }
+
+  /** A kit as it was when snapshotted. */
+  static restore(
+    snap: BuildingSnapshot,
+    library: Promise<ArtLibrary>,
+    atlas: ArtAtlas,
+  ): BuildingKit {
+    const kit = new BuildingKit(library, atlas);
+    for (const def of BUILDING_DEFS) {
+      const recipe = BUILDING_RECIPES.find(r => r.key === def.key);
+      if (!recipe) throw new Error(`no design for ${def.key}`);
+      kit.#recipes.set(def.id, recipe);
+    }
+    kit.#models = new Map(snap.models);
+    kit.#pads = snap.pads;
+    kit.#scaffolds = snap.scaffolds;
+    kit.#jetty = snap.jetty;
+    kit.#pier = snap.pier;
+    return kit;
   }
 
   /** Every building, and the paddy at each stage of a full crop. */
@@ -149,7 +190,7 @@ export class BuildingKit {
     library: ArtLibrary,
     atlas: ArtAtlas,
   ): Promise<BuildingKit> {
-    const kit = new BuildingKit(library, atlas);
+    const kit = new BuildingKit(Promise.resolve(library), atlas);
     for (const def of BUILDING_DEFS) {
       const recipe = BUILDING_RECIPES.find(r => r.key === def.key);
       if (!recipe) throw new Error(`no design for ${def.key}`);
@@ -283,13 +324,14 @@ export class BuildingKit {
     smoke?: readonly [number, number, number],
     post?: BuildingRecipe['post'],
   ): Promise<ArtModel> {
+    const library = await this.#library;
     const group = await buildRecipe(
-      this.#library,
+      library,
       {key, name: key, size: size as 1 | 2 | 3, tell: '', parts},
       // White: a banner's colour is the instance's (bake.ts).
       {team: 0xffffff},
     );
-    await this.#library.texturesReady();
+    await library.texturesReady();
     const geometry = bakeGroup(group, this.#atlas);
     return {
       geometry,

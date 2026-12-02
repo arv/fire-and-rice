@@ -4,6 +4,7 @@ import solid from 'vite-plugin-solid';
 import {defineConfig} from 'vitest/config';
 import {channelFor, identityFor} from './build/appIdentity';
 import {appIdentityPlugin} from './build/appIdentityPlugin';
+import {artPackPlugin} from './build/artPackPlugin';
 import {privateArtPlugins} from './build/privateArtPlugin';
 import {serviceWorkerPlugin} from './build/swPlugin';
 
@@ -108,6 +109,7 @@ export default defineConfig({
     serviceWorkerPlugin(),
     // Dev server only: the licensed art, from outside the checkout.
     privateArtPlugins(),
+    artPackPlugin(),
   ],
   // JSON modules ship as JSON.parse('...') rather than object literals:
   // the campaign's mission maps are ~250 KB each, and JSON.parse beats the

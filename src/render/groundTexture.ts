@@ -211,6 +211,17 @@ const grassDetail = (): THREE.DataTexture => (grass ??= paintGrass().detail());
 const stoneDetail = (): THREE.DataTexture => (slab ??= paintStone().detail());
 const soilDetail = (): THREE.DataTexture => (earth ??= paintSoil().detail());
 
+/** Paints the ground's pictures now, which are made once and kept, so that
+ * the first match does not wait for the paint: the menu does it while idle,
+ * and a match started in a hurry while its world is being made. */
+export function warmGroundTextures(): void {
+  grassDetail();
+  stoneDetail();
+  soilDetail();
+  cobbleTexture();
+  wearTexture();
+}
+
 /**
  * The terrain's material. Each vertex brings its color and, in `aGround`,
  * how bare it is (x: which painting shows) and how much of a natural patch

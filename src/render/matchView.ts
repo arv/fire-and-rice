@@ -48,6 +48,7 @@ import {ReachLayer} from './reachLayer.ts';
 import {yearLook} from './seasonLook.ts';
 import {SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
+import {startMark} from './startMark.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
 import {WeatherLayer} from './weatherLayer.ts';
 
@@ -70,6 +71,8 @@ export interface ViewStats {
   geometries: number;
   textures: number;
   programs: number;
+  /** The shader programs compiled so far, by name, for tools/perf. */
+  programNames: string[];
 }
 
 export interface WorldView extends MatchView {
@@ -278,13 +281,29 @@ export function createMatchView(init: MatchViewInit): WorldView {
       artState = 'none';
       return;
     }
+    startMark('view-art-in');
     const built = art.buildingLayer(fog);
     const walking = art.peopleLayer(fog);
-    // Compiled now, so that the first frame with it does not stall.
-    await renderer.compileAsync(built.group, camera.three, scene);
-    progress(ART_STEPS + 1);
-    await renderer.compileAsync(walking.group, camera.three, scene);
-    progress(ART_STEPS + 2);
+    // Made now, before the shaders are compiled: it reads the map as it
+    // stands, and is told of every change from here on.
+    const grown = art.landscape
+      ? art.landscapeLayer(fog, world.map, world.buildings, tick)
+      : null;
+    landscape = grown;
+    // The three layers' shaders compile together, so that the driver works on
+    // them side by side (KHR_parallel_shader_compile), and a first frame with
+    // the art does not stall.
+    const compiled = (group: THREE.Object3D, mark: string): Promise<void> =>
+      renderer.compileAsync(group, camera.three, scene).then(() => {
+        startMark(mark);
+      });
+    await Promise.all([
+      compiled(built.group, 'compile-buildings'),
+      compiled(walking.group, 'compile-people'),
+      ...(grown ? [compiled(grown.group, 'compile-landscape')] : []),
+      art.ready,
+    ]);
+    progress(ART_STEPS + 3);
     if (disposed) {
       built.dispose();
       walking.dispose();
@@ -294,14 +313,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
     goods.useArt(art.goods(fog));
     buildings.useArt(built, good => goods.pile(good));
     people.useArt(walking);
-    // Made only now: it reads the map as it stands, and is told of every
-    // change from here on.
-    if (art.landscape) {
-      const grown = art.landscapeLayer(fog, world.map, world.buildings, tick);
-      landscape = grown;
-      // Told of changes from here on; shown once its shaders are compiled.
-      await renderer.compileAsync(grown.group, camera.three, scene);
-      if (disposed) return;
+    if (grown) {
       nodes.group.visible = false;
       ground.useWater(grown.water.material);
       buildings.useSmoke(grown.smoke);
@@ -310,6 +322,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
     showMarks();
     progress(STEPS);
     artState = 'on';
+    startMark('art-on');
   };
 
   const frames = new FramesInFlight(
@@ -722,6 +735,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
       geometries: renderer.info.memory.geometries,
       textures: renderer.info.memory.textures,
       programs: renderer.info.programs?.length ?? 0,
+      programNames: (renderer.info.programs ?? []).map(
+        p => `${p.id}:${p.cacheKey.slice(0, 200)}`,
+      ),
     }),
     setDistance: d => camera.setDistance(d),
     ready,
