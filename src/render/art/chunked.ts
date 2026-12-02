@@ -27,6 +27,8 @@ export interface Design {
   caster?: THREE.BufferGeometry | undefined;
   /** Each one takes a colour of its own. */
   tinted?: boolean;
+  /** Whether shadows fall on it, when not as `shadow` says. */
+  receives?: boolean;
 }
 
 const STRIDE = 19;
@@ -67,7 +69,7 @@ export class Chunked {
         shadows: design.shadow && !design.caster,
         depth: design.depth,
         colours: design.tinted ?? false,
-        receives: design.shadow && !design.caster,
+        receives: design.receives ?? (design.shadow && !design.caster),
       });
       this.group.add(mesh.object);
       let caster: Instances | null = null;
