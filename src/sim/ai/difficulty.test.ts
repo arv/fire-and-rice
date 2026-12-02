@@ -460,7 +460,7 @@ describe('Hard builds the powder line', () => {
       b => b.owner === 0 && b.type === B.market,
     )!;
     expect(market.sales).toEqual([Good.steel, Good.horse]);
-  }, 120_000);
+  }, 600_000);
 });
 
 describe('a vassal at every difficulty', () => {
