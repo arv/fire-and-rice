@@ -406,11 +406,10 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Workers inside their building (Erik: kiln worker, temple monk) | Merged: workers at their post stand at per-design work spots; tatara, scribe, swordsmith, powder mill, tea house, stable, shrine and brewery spots unchecked in game; harbour and castle town have none |
 | Chimney smoke, ported from main (Erik: "still looks bad") | Merged: six puffs per flue at main's timing, half main's size for this view |
 | Fields without slabs (Erik: "No more slabs please") | Merged: paddy on the ground with no pad; tea as leafy clipped hedge rows with earth paths (Erik approved) |
-| Iron sand pit on hills | Running: sim eases ground round a levelled site; bank still too wedge-like on a gentle slope |
+| Iron sand pit on hills (Erik: "looks like a tower") | Merged: the sim eases the hillside into a levelled site instead of leaving a cliff; the footing bank stops at about 1 m. Replay 106 |
 | Selection look from main; loading screen (Erik) | Running |
 | Rice paddy farmer works in the field | Merged |
 | Workers animate while paused (Erik) | Merged: the view runs on the game's pace; pause freezes, 2×/4× speed up |
-| Harbour and fishery jetty into the water (Erik) | Done on `arv/brave-herschel-8bebb9` (fishery `1d8671f2`, harbour `3b51b44d`); not merged |
 
 ### Later
 
