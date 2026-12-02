@@ -27,13 +27,52 @@ export function footprintGap(a: Footprint, b: Footprint): number {
   return Math.max(0, gapX, gapY);
 }
 
+/**
+ * A reach of `radius` round a footprint is a circle about its middle, holding
+ * about as many tiles as the square ring of that radius would (for one tile,
+ * exactly as many: sim/workArea.ts). This is the largest squared distance a
+ * tile in it may lie from the middle, in half tiles, so that it is whole.
+ */
+function reachLimit(side: number, radius: number): number {
+  const across = side + 2 * radius;
+  return Math.floor((across * across * 5) / 4);
+}
+
+/** How far from a footprint's middle its reach of `radius` goes, in tiles:
+ * the ring drawn round it. */
+export function reachSpan(side: number, radius: number): number {
+  return Math.sqrt(reachLimit(side, radius) + 0.5) / 2;
+}
+
+/** Half tiles along one axis from a footprint's middle to the nearest tile's
+ * middle among `side` tiles from `from`. */
+function halvesTo(middle: number, from: number, side: number): number {
+  const first = 2 * from + 1;
+  const last = first + 2 * (side - 1);
+  if (middle < first) return first - middle;
+  if (middle > last) return middle - last;
+  // A tile's middle is an odd number of halves: on it, or one half off.
+  return middle % 2 === 0 ? 1 : 0;
+}
+
+/** Whether any tile of `b` lies in the reach of `radius` round `a`. */
+export function footprintInReach(
+  a: Footprint,
+  b: Footprint,
+  radius: number,
+): boolean {
+  const dx = halvesTo(2 * a.x + a.side, b.x, b.side);
+  const dy = halvesTo(2 * a.y + a.side, b.y, b.side);
+  return dx * dx + dy * dy <= reachLimit(a.side, radius);
+}
+
 /** Whether `b` stands within a building's working radius. */
 export function inReach(
   source: {type: BuildingTypeId; x: number; y: number},
   b: {type: BuildingTypeId; x: number; y: number},
 ): boolean {
   const {radius} = buildingDef(source.type);
-  return footprintGap(footprintOf(source), footprintOf(b)) <= radius;
+  return footprintInReach(footprintOf(source), footprintOf(b), radius);
 }
 
 /**

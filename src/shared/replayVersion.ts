@@ -59,7 +59,11 @@
  * 116: scarce goods go to sites and upgrades before the workshops that stand
  * behind them in the player's order, however empty those are.
  *
+ * 117: the reaches of shrines, temples, scribe houses, castle towns and the
+ * garrisons that raise paddies are circles holding about as many tiles as the
+ * old square rings.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 116;
+export const REPLAY_VERSION = 117;

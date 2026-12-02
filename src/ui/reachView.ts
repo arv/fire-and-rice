@@ -5,7 +5,7 @@
  */
 import type {BuildingSnap} from '../protocol/messages';
 import type {ReachArea, ViewReach} from '../render/viewApi';
-import {auraOn, inReach, type AuraSource} from '../sim/auras';
+import {auraOn, inReach, reachSpan, type AuraSource} from '../sim/auras';
 import {buildingDef} from '../sim/defs/buildings';
 import {SIEGE_RADIUS} from '../sim/defs/combat';
 import {footprintOf} from '../sim/footprint';
@@ -30,48 +30,45 @@ export interface ReachSubject {
   workY?: number;
 }
 
-/** The little rounding of a square ring's corners: too little to cut a tile
- * the sim counts out of the outline. */
-const SQUARE_CORNER = 0.5;
-
 /** Whether a building is at work, as the sim judges a shrine, a temple or a
  * castle town. */
 export function isAtWork(b: BuildingSnap): boolean {
   return b.state === BuildingState.built && !b.paused && b.staffed;
 }
 
+/** A circle on the ground, as a rectangle rounded all the way. */
+function circle(x: number, y: number, span: number): ReachArea {
+  return {x0: x - span, y0: y - span, x1: x + span, y1: y + span, corner: span};
+}
+
 /**
- * The ground a building reaches over, or null. A work area that can be moved
- * is a circle round its middle (sim/workArea.ts). Any other radius is a square
- * ring of tiles round the footprint: a building is in reach when any tile of
- * it lies inside (sim/auras.ts, footprintGap). Stone walls are measured
- * straight from the walls, so their corners are round.
+ * The ground a building reaches over, or null: a circle, round a work area's
+ * middle (sim/workArea.ts) or round the building's (sim/auras.ts). Stone
+ * walls are measured from the walls, so their outline follows the footprint
+ * with round corners.
  */
 export function reachArea(b: ReachSubject): ReachArea | null {
   const def = buildingDef(b.type);
   if (def.movableArea) {
     const c = workCentre({...b, workX: b.workX ?? -1, workY: b.workY ?? -1});
-    const span = areaSpan(def.radius);
-    return {
-      x0: c.x + 0.5 - span,
-      y0: c.y + 0.5 - span,
-      x1: c.x + 0.5 + span,
-      y1: c.y + 0.5 + span,
-      // Rounded all the way: a circle.
-      corner: span,
-    };
+    return circle(c.x + 0.5, c.y + 0.5, areaSpan(def.radius));
   }
   const f = footprintOf(b);
-  const walls = b.upgrades?.includes(Upgrade.stoneWalls) === true;
-  const radius = walls ? SIEGE_RADIUS : buildingDef(b.type).radius;
-  if (radius === 0) return null;
-  return {
-    x0: f.x - radius,
-    y0: f.y - radius,
-    x1: f.x + f.side + radius,
-    y1: f.y + f.side + radius,
-    corner: walls ? radius : SQUARE_CORNER,
-  };
+  if (b.upgrades?.includes(Upgrade.stoneWalls) === true) {
+    return {
+      x0: f.x - SIEGE_RADIUS,
+      y0: f.y - SIEGE_RADIUS,
+      x1: f.x + f.side + SIEGE_RADIUS,
+      y1: f.y + f.side + SIEGE_RADIUS,
+      corner: SIEGE_RADIUS,
+    };
+  }
+  if (def.radius === 0) return null;
+  return circle(
+    f.x + f.side / 2,
+    f.y + f.side / 2,
+    reachSpan(f.side, def.radius),
+  );
 }
 
 /** The finished buildings of its owner that a building helps. */

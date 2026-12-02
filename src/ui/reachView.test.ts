@@ -2,6 +2,7 @@ import {describe, expect, it} from 'vitest';
 import type {BuildingSnap} from '../protocol/messages';
 import {previewBuilding} from '../protocol/snapshot';
 import type {ReachArea} from '../render/viewApi';
+import {reachSpan} from '../sim/auras';
 import {BUILDING_TYPE_IDS, buildingDef} from '../sim/defs/buildings';
 import {SIEGE_RADIUS} from '../sim/defs/combat';
 import {footprintOf} from '../sim/footprint';
@@ -36,15 +37,18 @@ const world = {players: [{economyPolicy: 0}]} as unknown as World;
 const hurried = (b: BuildingSnap, sources: BuildingSnap[]): number =>
   pacedTicks(world, b as unknown as Building, sources, 1000);
 
-/** Whether any of a building's tiles lies inside the drawn rectangle. */
-const overlaps = (area: ReachArea, b: BuildingSnap): boolean => {
+/** Whether the middle of any of a building's tiles lies inside the drawn
+ * circle. */
+const inside = (area: ReachArea, b: BuildingSnap): boolean => {
   const f = footprintOf(b);
-  return (
-    f.x < area.x1 &&
-    f.x + f.side > area.x0 &&
-    f.y < area.y1 &&
-    f.y + f.side > area.y0
-  );
+  const cx = (area.x0 + area.x1) / 2;
+  const cy = (area.y0 + area.y1) / 2;
+  for (let y = f.y; y < f.y + f.side; y++) {
+    for (let x = f.x; x < f.x + f.side; x++) {
+      if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= area.corner) return true;
+    }
+  }
+  return false;
 };
 
 /** Every type, at a spread of places round (30, 30), one at a time. */
@@ -68,7 +72,7 @@ describe('what a reach lights up', () => {
         if (helped) lit++;
         // Outside the outline nothing is helped; inside it, only what the
         // sim paces nowhere is left dark.
-        if (!overlaps(reach.area, b)) expect(helped).toBe(false);
+        if (!inside(reach.area, b)) expect(helped).toBe(false);
         else if (!helped) {
           expect(hurried(b, [{...source, x: b.x, y: b.y}])).toBe(1000);
         }
@@ -125,7 +129,7 @@ describe('what a reach lights up', () => {
     expect(reachOf({...town, id: -1}, [town, market], 0)!.helped).toEqual([]);
   });
 
-  it('outlines a work area and stone walls round, other radii square', () => {
+  it('outlines every reach as a circle, and stone walls round the walls', () => {
     const wood = areaSpan(6);
     expect(reachArea(make(B.woodcutter, 10, 10))).toEqual({
       x0: 10.5 - wood,
@@ -137,7 +141,14 @@ describe('what a reach lights up', () => {
     expect(
       reachArea({...make(B.quarry, 10, 10), workX: 20, workY: 8}),
     ).toMatchObject({x0: 20.5 - areaSpan(4), corner: areaSpan(4)});
-    expect(reachArea(make(B.shrine, 10, 10))).toMatchObject({corner: 0.5});
+    const shrine = make(B.shrine, 10, 10);
+    const {side} = footprintOf(shrine);
+    const span = reachSpan(side, buildingDef(B.shrine).radius);
+    expect(reachArea(shrine)).toMatchObject({
+      x0: 10 + side / 2 - span,
+      y1: 10 + side / 2 + span,
+      corner: span,
+    });
     expect(reachArea(make(B.castle, 30, 30))).toBeNull();
     expect(
       reachArea(make(B.castle, 30, 30, {upgrades: [U.stoneWalls]})),
