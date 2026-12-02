@@ -107,6 +107,7 @@ const GLYPHS = {
   fastest: ['f:M2 7l6 5-6 5zM9 7l6 5-6 5zM16 7l6 5-6 5z'],
   menu: ['M4 6h16M4 12h16M4 18h16'],
   upgrade: ['M12 20V5M6 11l6-6 6 6'],
+  export: ['M12 4v11M7 10l5 5 5-5', 'M5 20h14'],
   demolish: ['M5 7h14M9 7V4h6v3M7 7l1 14h8l1-14M10 11v6M14 11v6'],
   flag: ['M6 21V3', 'f:M6 4h12l-3 4 3 4H6z'],
   worker: [

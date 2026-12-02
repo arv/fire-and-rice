@@ -65,6 +65,19 @@
     cursor: help;
   }
 
+  /* The hint under the shelves; its line is always there, so a filing
+     message replaces it without moving anything. */
+  .drop-note {
+    min-height: 1.4em;
+    opacity: 0.65;
+    font-size: 0.9em;
+  }
+
+  &.dropping {
+    outline: 2px dashed #8a7a66;
+    outline-offset: -6px;
+  }
+
   /* A field and its name, which holds the tooltip. */
   .field {
     display: inline-flex;

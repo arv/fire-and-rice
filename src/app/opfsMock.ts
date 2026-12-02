@@ -27,6 +27,12 @@ export interface OpfsMock {
   dump(dir: string): Record<string, string>;
   /** Put a file there without going through a store. */
   put(dir: string, name: string, text: string, lastModified?: number): void;
+  /** Make writes fail: `write` throws on the first chunk (storage full or
+   * denied), `close` on the commit (a write that dies halfway — the real
+   * API commits atomically, so the bytes never land). */
+  failWrites(mode: 'write' | 'close' | null): void;
+  /** Make opening one named file throw, the way a damaged entry does. */
+  failReading(name: string | null): void;
 }
 
 /**
@@ -38,11 +44,14 @@ export interface OpfsMock {
 export function installOpfs(extra: Record<string, unknown> = {}): OpfsMock {
   const dirs = new Map<string, Map<string, Entry>>();
   let clock = 1_000_000;
+  let writeFailure: 'write' | 'close' | null = null;
+  let unreadable: string | null = null;
 
   const fileHandle = (dir: Map<string, Entry>, name: string) => ({
     kind: 'file' as const,
     name,
     getFile: () => {
+      if (name === unreadable) throw new Error(`${name} is damaged`);
       const entry = dir.get(name);
       if (!entry) throw missing(name);
       return new File([entry.text], name, {lastModified: entry.lastModified});
@@ -51,10 +60,20 @@ export function installOpfs(extra: Record<string, unknown> = {}): OpfsMock {
       let buffer = '';
       return Promise.resolve({
         write: (chunk: string) => {
+          if (writeFailure === 'write') {
+            return Promise.reject(
+              new DOMException('full', 'QuotaExceededError'),
+            );
+          }
           buffer += chunk;
           return Promise.resolve();
         },
         close: () => {
+          if (writeFailure === 'close') {
+            return Promise.reject(
+              new DOMException('gone', 'InvalidStateError'),
+            );
+          }
           dir.set(name, {text: buffer, lastModified: clock++});
           return Promise.resolve();
         },
@@ -67,6 +86,8 @@ export function installOpfs(extra: Record<string, unknown> = {}): OpfsMock {
     name: dirName,
     getFileHandle: (name: string, opts?: {create?: boolean}) => {
       if (!dir.has(name) && !opts?.create) throw missing(name);
+      // As in the browser, creating a handle creates the (empty) file.
+      if (!dir.has(name)) dir.set(name, {text: '', lastModified: clock++});
       return Promise.resolve(fileHandle(dir, name));
     },
     removeEntry: (name: string) => {
@@ -98,6 +119,12 @@ export function installOpfs(extra: Record<string, unknown> = {}): OpfsMock {
   });
 
   return {
+    failWrites: mode => {
+      writeFailure = mode;
+    },
+    failReading: name => {
+      unreadable = name;
+    },
     dump: name =>
       Object.fromEntries(
         [...(dirs.get(name) ?? new Map<string, Entry>())].map(([k, v]) => [

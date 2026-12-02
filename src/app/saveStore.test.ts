@@ -10,6 +10,7 @@ import {
   listSaveFiles,
   readSaveFile,
   saveGameFile,
+  saveWithNotice,
 } from './saveStore';
 
 const TILES = tileCount(DEFAULT_MAP_SIZE);
@@ -136,5 +137,72 @@ describe('the saves shelf', () => {
     expect(result.ok).toBe(true);
     // Not the dropped name — the stamp minted in its place.
     expect(result.ok && /^\d{4}-\d{2}-\d{2} /.test(result.name)).toBe(true);
+  });
+});
+
+describe('saving says what happened', () => {
+  it('names the file it wrote', async () => {
+    installOpfs();
+    expect(await saveWithNotice(() => Promise.resolve(save()))).toMatch(
+      /^Saved as /,
+    );
+  });
+
+  it('says so when storage is full, and keeps the earlier save', async () => {
+    const opfs = installOpfs();
+    await saveGameFile('earlier', save());
+    opfs.failWrites('write');
+    expect(await saveWithNotice(() => Promise.resolve(save()))).toMatch(
+      /^Could not save/,
+    );
+    expect(Object.keys(opfs.dump('saves'))).toEqual(['earlier.json']);
+  });
+
+  it('says so when storage is denied', async () => {
+    vi.stubGlobal('navigator', {
+      storage: {getDirectory: () => Promise.reject(new Error('denied'))},
+    });
+    expect(await saveWithNotice(() => Promise.resolve(save()))).toMatch(
+      /^Could not save/,
+    );
+    expect(await listSaveFiles()).toEqual([]);
+  });
+
+  it('says so when the world cannot be captured', async () => {
+    installOpfs();
+    expect(await saveWithNotice(() => Promise.reject(new Error('x')))).toMatch(
+      /^Could not save/,
+    );
+  });
+
+  it('keeps both of two saves made at once', async () => {
+    const opfs = installOpfs();
+    await Promise.all([
+      saveGameFile('same', save()),
+      saveGameFile('same', save({opponents: 1})),
+    ]);
+    expect(Object.keys(opfs.dump('saves')).sort()).toEqual([
+      'same (2).json',
+      'same.json',
+    ]);
+  });
+
+  it('lists a damaged, an empty and a newer save without losing the rest', async () => {
+    const opfs = installOpfs();
+    await saveGameFile('good', save());
+    opfs.put('saves', 'cut.json', '{"fmt":"serf-sav');
+    opfs.put('saves', 'empty.json', '');
+    opfs.put(
+      'saves',
+      'future.json',
+      JSON.stringify({version: WORLD_SAVE_VERSION + 1, world: {}}),
+    );
+    opfs.failReading('good.json');
+    const rows = new Map((await listSaveFiles()).map(f => [f.name, f.world]));
+    expect([...rows.keys()].sort()).toEqual(['cut', 'empty', 'future', 'good']);
+    expect(rows.get('future')).toBe(WORLD_SAVE_VERSION + 1);
+    expect(rows.get('cut')).toBeUndefined();
+    // Nothing was deleted or rewritten by looking.
+    expect(Object.keys(opfs.dump('saves'))).toHaveLength(4);
   });
 });

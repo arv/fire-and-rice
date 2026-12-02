@@ -56,7 +56,7 @@ import type {ReplayData} from './replay';
 import {saveReplayFile, stageReplay} from './replayStore';
 import {goto} from './router';
 import {envelopeSave, packExplored, unpackExplored} from './saveEnvelope';
-import {saveGameNow} from './saveStore';
+import {saveWithNotice} from './saveStore';
 import type {Screen} from './screen';
 import {holdServiceWorkerUpdates} from './serviceWorker';
 import {WorkerSimHost} from './simHost';
@@ -291,25 +291,18 @@ export async function runMatch(
           ? {}
           : {
               onSave: () => {
-                void host
-                  .requestSave()
-                  .then(world =>
-                    saveGameNow(
-                      envelopeSave(
-                        world,
-                        view.fog()?.explored ??
-                          explored ??
-                          new Uint8Array(tileCount(init.map.size)),
-                        {
-                          opponents: opponents(),
-                          ...(missionKey() ? {mission: missionKey()} : {}),
-                        },
-                      ),
-                    ),
-                  )
-                  .then(name =>
-                    setNotice(name ? `Saved as ${name}` : 'Could not save'),
-                  );
+                void saveWithNotice(async () =>
+                  envelopeSave(
+                    await host.requestSave(),
+                    view.fog()?.explored ??
+                      explored ??
+                      new Uint8Array(tileCount(init.map.size)),
+                    {
+                      opponents: opponents(),
+                      ...(missionKey() ? {mission: missionKey()} : {}),
+                    },
+                  ),
+                ).then(setNotice);
               },
             }),
         ...(replay ? {} : {onWatchReplay: watchReplay, replayWaits: !!net}),

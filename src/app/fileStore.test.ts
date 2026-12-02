@@ -115,3 +115,57 @@ describe('a file store', () => {
     expect(opfs.dump('saves')).toEqual({'name.json': 'a village'});
   });
 });
+
+describe('a file store when storage misbehaves', () => {
+  it('reports a full disk and leaves no empty file behind', async () => {
+    const opfs = installOpfs();
+    const store = createFileStore('things');
+    await store.write('keep', 'old');
+    opfs.failWrites('write');
+    expect(await store.write('new', 'x')).toBeNull();
+    expect(opfs.dump('things')).toEqual({'keep.json': 'old'});
+  });
+
+  it('reports a write that dies halfway and keeps what was there', async () => {
+    const opfs = installOpfs();
+    const store = createFileStore('things');
+    await store.write('keep', 'old');
+    opfs.failWrites('close');
+    expect(await store.write('new', 'x')).toBeNull();
+    expect(await store.replace('keep', 'half')).toBe(false);
+    expect(opfs.dump('things')).toEqual({'keep.json': 'old'});
+  });
+
+  it('reports denied storage as a failed write, not a throw', async () => {
+    installOpfs();
+    vi.stubGlobal('navigator', {
+      storage: {getDirectory: () => Promise.reject(new Error('denied'))},
+    });
+    const store = createFileStore('things');
+    expect(await store.write('a', 'x')).toBeNull();
+    expect(await store.list()).toEqual([]);
+    expect(await store.read('a')).toBeNull();
+    await store.remove('a');
+  });
+
+  it('keeps two writes at once as two files, under a lock', async () => {
+    const opfs = installOpfs();
+    const store = createFileStore('things');
+    const names = await Promise.all([
+      store.write('same', 'a'),
+      store.write('same', 'b'),
+    ]);
+    expect(new Set(names).size).toBe(2);
+    expect(Object.keys(opfs.dump('things'))).toHaveLength(2);
+  });
+
+  it('lists the rest when one file cannot be opened', async () => {
+    const opfs = installOpfs();
+    const store = createFileStore('things');
+    await store.write('a', 'one');
+    await store.write('b', 'two');
+    opfs.failReading('a.json');
+    const names = (await store.list()).map(f => f.name);
+    expect(names.sort()).toEqual(['a', 'b']);
+  });
+});
