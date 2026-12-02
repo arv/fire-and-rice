@@ -431,8 +431,8 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Roofs by tier (Erik: "thatch, brown tiles, grey-blue-black tiles") | Merged for every building; see [building-style.md](building-style.md) |
 | Turning a building to any angle (Erik: "add free form rotate") | Done on its branch: press on the spot and drag; R still makes quarter turns. A turned building keeps the tiles along its sides clear of buildings, trees and rocks (see [contracts.md](contracts.md)). Paddy, tea, fishery and harbour keep quarters. Touch not tried on a device. Replay 114 |
 | Demolishing gives back half (Erik) | It already did, rounded down, but not for buildings a mission starts with: fixed, and the button shows what comes back. Replay 110 |
-| Buying at the market (Erik: "get out of the dilemma when I have no more logs and I have no more woodcutters") | Running |
-| Work areas that can be moved: woodcutter, quarry, forester and fishery (Erik: "you could retarget where the woodcutter goes") | Running |
+| Buying at the market (Erik: "get out of the dilemma when I have no more logs and I have no more woodcutters") | Merged: Sell and Buy list the same 23 goods, each once the seat could make it (Erik: "we should be able to buy whatever we can sell"). Twice the market value, 3% dearer a purchase. Not built: a way on for a player with no logs, no woodcutter and no market. Replay 112 |
+| Work areas that can be moved: woodcutter, quarry, forester and fishery (Erik: "you could retarget where the woodcutter goes") | Merged: right-click the ground or drag the ring, up to 12 tiles; the areas are circles of the old tile count. Not by touch, and the opponent does not move its own. Replay 113 |
 | Camera at 45° (Erik chose it of 55, 50, 45 and 40, to see walls and fronts) | Done here: was 55. With 500 people at 2560×1440, about 24 fps at the starting zoom against 28, and 18 against 19 zoomed out. Fights not looked at |
 | White snow, bare trees and thin shadows in winter (Erik) | Merged: the warm light made the snow beige |
 | Crests on soldiers' back banners (Erik) | Merged: the plain banner with the seat's crest |
@@ -441,7 +441,8 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | A paused building lets its worker go (Erik) | Built: the worker leaves and takes the tool back to a store; resuming calls a new one. The opponent still counts its paused buildings as its own. Replay 111 |
 | Pack horses fetch what is near (Erik) | Built: a horse takes the loads with the least walking per good, the way to them included, not the longest haul first. Replay 111 |
 | Winter look (Erik) | Built in the cloud (`arv/winter-look`), shown to Erik on 2026-12-02, not merged |
-| Turn buildings to any angle; show what the smith is making; load the match from the start screen; warrior and walking animations (Erik) | Started in their own sessions |
+| Turn buildings to any angle (Erik: "add free form rotate") | Merged: press, drag and release while placing. A turned building keeps the tiles along its sides clear. Paddies, plantations, fisheries and harbours turn by quarters. Untried on a touch screen. Saves from before still load. Replay 114 |
+| What the smith is making; load the match from the start screen; warrior and walking animations (Erik) | Started in cloud sessions |
 
 ### What is left
 
