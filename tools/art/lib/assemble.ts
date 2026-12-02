@@ -188,10 +188,49 @@ function dropCloth(pole: THREE.Object3D): void {
   });
 }
 
+/** The mon cut out of the pack's atlas, one for each library. */
+const crests = new WeakMap<ArtLibrary, Promise<THREE.Texture | null>>();
+
+/**
+ * The pack's own family crest (four lozenges in a ring, cream on navy, at
+ * 188,1480 and 400 px across in its 4096 px atlas) cut out as cream on clear:
+ * every texel as light as the cream is kept, the navy is let go. It is made in
+ * memory from the private art, and nothing of it is saved.
+ */
+function crestOf(library: ArtLibrary): Promise<THREE.Texture | null> {
+  let crest = crests.get(library);
+  if (!crest) {
+    crest = (async () => {
+      const atlas = library.texture('T_PolygonSamuraiEmpire_01_A.png');
+      await library.texturesReady();
+      const image = atlas.image as HTMLImageElement | undefined;
+      if (!image?.width) return null;
+      const k = image.width / 4096;
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 256;
+      const g = canvas.getContext('2d', {willReadFrequently: true})!;
+      g.drawImage(image, 188 * k, 1480 * k, 400 * k, 400 * k, 0, 0, 256, 256);
+      const pixels = g.getImageData(0, 0, 256, 256);
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const light = pixels.data[i]!;
+        pixels.data[i + 3] = Math.max(0, Math.min(255, (light - 120) * 5));
+      }
+      g.putImageData(pixels, 0, 0);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      return texture;
+    })();
+    crests.set(library, crest);
+  }
+  return crest;
+}
+
+const crestGeometry = new THREE.PlaneGeometry(1, 1);
+
 /**
  * An owner's banner: the pack's own nobori pole, cross-bar and cords, with a
  * plain whole cloth of the owner's colour hung from the bar (the game colours
- * it by `team`) and a cream mon on it.
+ * it by `team`) edged with thin cream bands, with the pack's crest on it.
  */
 async function buildPackFlag(
   library: ArtLibrary,
@@ -223,6 +262,23 @@ async function buildPackFlag(
   });
   cloth.castShadow = true;
   group.add(pole, cloth, ...bands);
+  const texture = await crestOf(library);
+  if (texture) {
+    const mon = new THREE.Mesh(
+      crestGeometry,
+      new THREE.MeshLambertMaterial({
+        map: texture,
+        alphaTest: 0.5,
+        side: THREE.DoubleSide,
+      }),
+    );
+    mon.scale.set(0.74 * scale, 0.74 * scale, 1);
+    mon.position.set(0.62 * scale, top - length * 0.27, 0.025);
+    // The same on the back, turned about.
+    const back = mon.clone();
+    back.position.z = -0.025;
+    group.add(mon, back);
+  }
   group.position.set(...part.at);
   group.rotation.y = (part.turn ?? 0) * RADIANS;
   return group;

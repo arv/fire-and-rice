@@ -223,7 +223,7 @@ main roof where the far end ends, or it pokes out of the back.
 **Banners.** A building's banner is the pack's own nobori pole, `SM_Prop_Banner_04`
 (4.66 m, a cross-bar reaching 1.22 m along its +z, cords), scaled to the flag's
 height, with a plain whole cloth of the owner's colour hung from the bar (coloured
-by `team`) and a cream mon. `dropCloth` in `lib/assemble.ts` removes the pack's own
+by `team`), edged with thin cream bands, and the pack's own family crest on it. `crestOf` in `lib/assemble.ts` cuts the crest (cream lozenges in a ring) out of the atlas `T_PolygonSamuraiEmpire_01_A.png` at 188,1480, 400 px across, into a 256 px canvas with the navy cleared, in memory at load, so nothing derived from the pack is saved. It costs one more 1024 px layer in the game's texture array. `dropCloth` in `lib/assemble.ts` removes the pack's own
 cloth from the mesh (the triangles in the plane x = 0 with UVs under 0.2 and v
 0.3 to 0.5 of the atlas). Keeping it was tried and looked broken from the game
 camera: its quad and crest panel are offset from each other, and the navy is
