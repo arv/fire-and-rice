@@ -12,10 +12,10 @@ export const grassOlive = 0x4a5b22;
 export const grassGold = 0x66592a;
 
 export const TERRAIN_COLOURS: Record<number, number> = {
-  [Terrain.flat]: 0x68792b,
+  [Terrain.flat]: 0x5a6e3e,
   [Terrain.wetFlat]: 0x3d6838,
   [Terrain.hillside]: 0x786b32,
-  [Terrain.mountain]: 0x8f8e82,
+  [Terrain.mountain]: 0x6d7a7c,
   [Terrain.forest]: 0x34521c,
   [Terrain.water]: 0x1c3a36,
 };
@@ -41,7 +41,7 @@ export const TERRAIN_ROCK: Record<number, number> = {
 export const BANK_MOSS = 0x233620;
 export const SOIL = 0x57411f;
 /** Earth the meadow has worn through to: redder and lighter than a yard's. */
-export const SOIL_PATCH = 0x6e4a26;
+export const SOIL_PATCH = 0x6e5a38;
 /** How much of the meadow's patches (colour, then worn earth) each ground
  * takes, 0..1: flat ground all of it, the damper and the higher grounds
  * less, so that the grounds stay as easy to tell apart as the map needs. */

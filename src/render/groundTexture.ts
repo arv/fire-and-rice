@@ -6,6 +6,7 @@
  * same ground, from pathPaint.ts's picture of where they lie.
  */
 import * as THREE from 'three';
+import type {MapSnapshot} from '../protocol/messages.ts';
 import {meadowTexture, MEADOW_RANGE} from './meadow.ts';
 import {Painting, pick, random, rgb} from './paintKit.ts';
 import {
@@ -25,7 +26,7 @@ const STONE_PIXELS = 512;
 /** Tiles one repeat of each painting covers. */
 const GRASS_SPAN = 6;
 const SOIL_SPAN = 5;
-const STONE_SPAN = 5;
+const STONE_SPAN = 9;
 
 function paintGrass(): Painting {
   const next = random(0x9a55);
@@ -179,9 +180,25 @@ function paintStone(): Painting {
     const tone = pick(next, [0x6a695d, 0x8c8a7c, 0x5a594d].map(rgb));
     art.blot(...at(), 3 + next() ** 2 * 22, tone, 0.35);
   }
-  for (let i = 0; i < 5200; i++) {
-    const tone = pick(next, [0x2f2f28, 0xb4b2a2, 0x5e5d50].map(rgb));
-    art.disc(...at(), 0.8 + next() * 1.6, 0.8 + next() * 1.4, tone, 0.65);
+  // Broad, soft variation: pale and dark weathering over a wide reach.
+  for (let i = 0; i < 160; i++) {
+    const tone = pick(next, [0x62615a, 0xa4a295, 0x77766a].map(rgb));
+    art.blot(...at(), 30 + next() * 70, tone, 0.4);
+  }
+  // A few fine specks, gathered in clusters rather than strewn evenly.
+  for (let i = 0; i < 26; i++) {
+    const [cx, cy] = at();
+    for (let k = 0; k < 14; k++) {
+      const tone = pick(next, [0x4a4a42, 0xb8b6a8].map(rgb));
+      art.disc(
+        cx + (next() - 0.5) * 40,
+        cy + (next() - 0.5) * 40,
+        0.8 + next() * 1.2,
+        0.8 + next() * 1.0,
+        tone,
+        0.4,
+      );
+    }
   }
   return art;
 }
@@ -204,8 +221,9 @@ const soilDetail = (): THREE.DataTexture => (earth ??= paintSoil().detail());
 export function groundMaterial(
   snow: THREE.IUniform<number>,
   paths: THREE.Texture,
-  mapSize: number,
+  map: MapSnapshot,
 ): THREE.MeshLambertMaterial {
+  const mapSize = map.size;
   const material = new THREE.MeshLambertMaterial({vertexColors: true});
   const uniforms = {
     uGrass: {value: grassDetail()},
@@ -223,7 +241,7 @@ export function groundMaterial(
     uDusty: {value: new THREE.Color(TRAIL_DUSTY)},
     uTrampled: {value: new THREE.Color(TRAMPLED)},
     uWear: {value: wearTexture()},
-    uMeadow: {value: meadowTexture(mapSize)},
+    uMeadow: {value: meadowTexture(map)},
   };
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
@@ -255,21 +273,29 @@ export function groundMaterial(
           float tip = dot(blades, vec3(0.333)) - 1.0;
           float rough = dot(drifts, vec3(0.333)) - 1.0;
           float ragged = rough * 0.45 - tip * 0.30;
+          vec4 pv = texture2D(uPaths, at / uMapSize);
           // The meadow's broad patches, and where it has worn through to earth.
           vec4 meadow = texture2D(uMeadow, at / uMapSize);
+          // An earth patch's edge is bitten at three sizes: broad bays, the
+          // dirt's own lumps and the grass's blades.
+          float bays = dot(texture2D(uSoil, turned / 37.0).rgb * 2.0, vec3(0.333)) - 1.0;
+          float lumps = dot(crumbs, vec3(0.333)) - 1.0;
+          float soilEdge = ragged + bays * 0.55 + lumps * 0.4;
           vec3 meadowTint = mix(vec3(1.0), meadow.rgb * ${MEADOW_RANGE.toFixed(1)}, vGround.z);
-          float patchOfEarth = smoothstep(0.34, 0.66, meadow.a * vGround.y + ragged);
+          float patchOfEarth = smoothstep(0.3, 0.7, meadow.a + soilEdge) * smoothstep(0.03, 0.3, meadow.a);
+          // It thins out toward a road, so that grass lies between the earth
+          // and the stones rather than the one meeting the other.
+          patchOfEarth *= 1.0 - smoothstep(0.0, 0.45, max(pv.g, pv.r * 0.5));
           float bare = max(smoothstep(0.30, 0.70, vGround.x + ragged * 0.7), patchOfEarth);
           vec3 turf = blades * mix(vec3(1.0), sweep, 0.55);
           vec3 dirt = crumbs * mix(vec3(1.0), drifts, 0.45);
           // Where the ground is rock the bare part is stone: split and
           // pale, laid by world position at two sizes so it never repeats.
           vec3 slab = texture2D(uSlab, at / ${STONE_SPAN.toFixed(1)}).rgb * 2.0
-            * mix(vec3(1.0), texture2D(uSlab, turned / 13.0).rgb * 2.0, 0.5);
-          slab = mix(vec3(dot(slab, vec3(0.333))), slab, 0.8);
-          dirt = mix(dirt, slab * 1.0, smoothstep(0.3, 0.7, vGround.w + ragged * 0.6));
+            * mix(vec3(1.0), texture2D(uSlab, turned / 23.0).rgb * 2.0, 0.5);
+          slab = mix(vec3(dot(slab, vec3(0.333))), slab, 0.7);
+          dirt = mix(dirt, slab, smoothstep(0.25, 0.6, vGround.w + ragged * 0.3 * (1.0 - smoothstep(0.7, 1.0, vGround.w))));
           diffuseColor.rgb *= mix(vColor.rgb * meadowTint, uPatch, patchOfEarth) * mix(turf, dirt, bare);
-          vec4 pv = texture2D(uPaths, at / uMapSize);
           vec2 paving = pv.rg;
           // Noise that roughs the paths up. Clumps and crumbs shift their
           // edges; the broad stretches color them.

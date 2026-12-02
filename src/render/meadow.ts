@@ -8,8 +8,10 @@
  * Looks only: nothing here is a terrain type.
  */
 import * as THREE from 'three';
+import type {MapSnapshot} from '../protocol/messages.ts';
+import {inPlayArea} from '../sim/map.ts';
 import {vnoise} from './noise.ts';
-import {grassGold, grassLush, grassOlive} from './palette.ts';
+import {MEADOW_SHARE, grassGold, grassLush, grassOlive} from './palette.ts';
 
 const LUSH = new THREE.Color(grassLush);
 const OLIVE = new THREE.Color(grassOlive);
@@ -26,7 +28,7 @@ export function meadowAt(x: number, z: number): number {
 
 export function meadowColour(m: number, out: THREE.Color): THREE.Color {
   // Spread about the middle: noise alone keeps most ground near it.
-  const t = Math.min(1, Math.max(0, (m - 0.5) * 1.7 + 0.5));
+  const t = Math.min(1, Math.max(0, (m - 0.5) * 1.6 + 0.44));
   return t < 0.52
     ? out.copy(LUSH).lerp(OLIVE, t / 0.52)
     : out.copy(OLIVE).lerp(GOLD, (t - 0.52) / 0.48);
@@ -38,8 +40,24 @@ export function soilAt(x: number, z: number): number {
     vnoise(61, x, z, 8.5) * 0.58 +
     vnoise(63, x, z, 3.1) * 0.29 +
     vnoise(67, x, z, 1.3) * 0.13;
-  const t = Math.min(1, Math.max(0, (n - 0.6) / 0.14));
+  const t = Math.min(1, Math.max(0, (n - 0.58) / 0.14));
   return t * t * (3 - 2 * t);
+}
+
+/**
+ * How worn to earth the meadow is at a point, counting only the grounds that
+ * may wear: the lookup of the ground is warped by noise, so that where one
+ * ground gives way to the next the edge wanders instead of following the
+ * tiles.
+ */
+export function soilShare(map: MapSnapshot, x: number, z: number): number {
+  if (!inPlayArea(map, x, z)) return 0;
+  const wx = x + (vnoise(41, x, z, 2.1) - 0.5) * 1.6;
+  const wz = z + (vnoise(43, x, z, 2.1) - 0.5) * 1.6;
+  const tx = Math.min(map.size - 1, Math.max(0, Math.floor(wx)));
+  const tz = Math.min(map.size - 1, Math.max(0, Math.floor(wz)));
+  const may = MEADOW_SHARE[map.terrain[tz * map.size + tx]!]?.[1] ?? 0;
+  return may === 0 ? 0 : soilAt(x, z) * may;
 }
 
 /** Texels along a tile's side in the meadow's picture. */
@@ -53,7 +71,8 @@ export const MEADOW_RANGE = 3;
  * how worn to earth it is. The ground's own colour is olive, so the picture
  * multiplies it into the patches.
  */
-export function meadowTexture(mapSize: number): THREE.DataTexture {
+export function meadowTexture(map: MapSnapshot): THREE.DataTexture {
+  const mapSize = map.size;
   const side = mapSize * TEXELS;
   const pixels = new Uint8Array(side * side * 4);
   const colour = new THREE.Color();
@@ -66,7 +85,7 @@ export function meadowTexture(mapSize: number): THREE.DataTexture {
       pixels[at] = share(colour.r / OLIVE.r);
       pixels[at + 1] = share(colour.g / OLIVE.g);
       pixels[at + 2] = share(colour.b / OLIVE.b);
-      pixels[at + 3] = Math.round(soilAt(x, z) * 255);
+      pixels[at + 3] = Math.round(soilShare(map, x, z) * 255);
     }
   }
   const texture = new THREE.DataTexture(pixels, side, side, THREE.RGBAFormat);

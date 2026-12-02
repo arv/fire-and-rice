@@ -45,9 +45,10 @@ export class Ground {
   range: {low: number; high: number};
   #map: MapSnapshot;
   #positions: THREE.BufferAttribute;
+  #normals: THREE.BufferAttribute;
   #colours: THREE.BufferAttribute;
   #bare: THREE.BufferAttribute;
-  #mix: Mix = {colour: new THREE.Color(), bare: 0, soil: 0, meadow: 0, rock: 0};
+  #mix: Mix = {colour: new THREE.Color(), bare: 0, meadow: 0, rock: 0};
   #heights: Float32Array;
   #paths: Uint8Array;
   /** Each tile's waterKind, as the water was last built. */
@@ -64,7 +65,9 @@ export class Ground {
     const geometry = new THREE.BufferGeometry();
     this.#positions = new THREE.BufferAttribute(new Float32Array(verts * 3), 3);
     this.#colours = new THREE.BufferAttribute(new Float32Array(verts * 3), 3);
+    this.#normals = new THREE.BufferAttribute(new Float32Array(verts * 3), 3);
     geometry.setAttribute('position', this.#positions);
+    geometry.setAttribute('normal', this.#normals);
     geometry.setAttribute('color', this.#colours);
     this.#bare = new THREE.BufferAttribute(new Float32Array(verts * 4), 4);
     geometry.setAttribute('aGround', this.#bare);
@@ -72,10 +75,9 @@ export class Ground {
       this.#place(i);
       this.#paint(i);
     }
-    geometry.computeVertexNormals();
     const paint = new PathPaint(map);
     this.#pathPaint = paint;
-    const material = groundMaterial(this.snow, paint.texture, size);
+    const material = groundMaterial(this.snow, paint.texture, map);
     // The view disposes of materials, and the paths' picture goes with it.
     material.addEventListener('dispose', () => paint.texture.dispose());
     const mesh = new THREE.Mesh(geometry, fogged(material, fog));
@@ -130,9 +132,10 @@ export class Ground {
       if (map.height[i] !== this.#heights[i]) {
         this.#heights[i] = map.height[i]!;
         moved = true;
-        // A corner is shared with the eight tiles around.
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
+        // A corner is shared with the eight tiles around, and its normal
+        // reads the corners beside it, so two tiles out.
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
             const x = (i % map.size) + dx;
             const y = ((i / map.size) | 0) + dy;
             if (x >= 0 && y >= 0 && x < map.size && y < map.size) {
@@ -158,7 +161,7 @@ export class Ground {
     this.#bare.needsUpdate = true;
     if (moved) {
       this.#positions.needsUpdate = true;
-      this.#mesh.geometry.computeVertexNormals();
+      this.#normals.needsUpdate = true;
       this.#mesh.geometry.computeBoundingSphere();
       this.range = heightRange(map);
       paintHeights(map, this.#heightPicture);
@@ -181,6 +184,21 @@ export class Ground {
         cornerHeight(map, x + dx, y + dy),
         y + dy,
       );
+      // One normal to a corner, from the heights round it: the ground is
+      // smooth, not a field of flat triangles that show their edges on a
+      // slope.
+      const cx = x + dx;
+      const cy = y + dy;
+      const nx = cornerHeight(map, cx - 1, cy) - cornerHeight(map, cx + 1, cy);
+      const ny = 2;
+      const nz = cornerHeight(map, cx, cy - 1) - cornerHeight(map, cx, cy + 1);
+      const long = Math.hypot(nx, ny, nz);
+      this.#normals.setXYZ(
+        idx * VERTS_PER_TILE + v,
+        nx / long,
+        ny / long,
+        nz / long,
+      );
     });
   }
 
@@ -194,17 +212,19 @@ export class Ground {
     const checker = (x + y) % 2 === 0 ? 0.965 : 1;
     CORNERS.forEach(([dx, dy], v) => {
       cornerColour(map, x + dx, y + dy, this.#mix);
+      // Bare rock needs no grid to place a building by: it holds none.
+      const lit = 1 + (checker - 1) * (1 - this.#mix.rock);
       const at = idx * VERTS_PER_TILE + v;
       this.#colours.setXYZ(
         at,
-        this.#mix.colour.r * checker,
-        this.#mix.colour.g * checker,
-        this.#mix.colour.b * checker,
+        this.#mix.colour.r * lit,
+        this.#mix.colour.g * lit,
+        this.#mix.colour.b * lit,
       );
       this.#bare.setXYZW(
         at,
         this.#mix.bare,
-        this.#mix.soil,
+        0,
         this.#mix.meadow,
         this.#mix.rock,
       );
@@ -244,8 +264,6 @@ export class Ground {
 interface Mix {
   colour: THREE.Color;
   bare: number;
-  /** How much of a natural patch of earth the ground may show, 0..1. */
-  soil: number;
   /** How much of the meadow's colour patches it takes, 0..1. */
   meadow: number;
   /** How much of its bareness is stone rather than earth. */
@@ -280,9 +298,7 @@ function cornerColour(
 ): void {
   out.colour.setRGB(0, 0, 0);
   out.bare = 0;
-  out.soil = 0;
   out.meadow = 0;
-  out.rock = 0;
   let n = 0;
   for (let y = cy - 1; y <= cy; y++) {
     for (let x = cx - 1; x <= cx; x++) {
@@ -297,28 +313,43 @@ function cornerColour(
       out.colour.add(tint);
       out.bare += TERRAIN_BARE[map.terrain[idx]!]!;
       const share = MEADOW_SHARE[map.terrain[idx]!];
-      if (share && !sea) {
-        out.meadow += share[0];
-        out.soil += inPlayArea(map, x, y) ? share[1] : 0;
-      }
-      out.rock += TERRAIN_ROCK[map.terrain[idx]!]!;
+      if (share && !sea) out.meadow += share[0];
       n++;
     }
   }
   out.colour.multiplyScalar(1 / n);
   out.bare /= n;
-  out.soil /= n;
   out.meadow /= n;
-  out.rock /= n;
+  // Rock and hill reach further than the corner's four tiles: the turf thins
+  // and the stone comes up over a wide band, as on a real slope.
+  let rock = 0;
+  let stony = 0;
+  let wide = 0;
+  for (let y = cy - ROCK_REACH; y < cy + ROCK_REACH; y++) {
+    for (let x = cx - ROCK_REACH; x < cx + ROCK_REACH; x++) {
+      if (x < 0 || y < 0 || x >= map.size || y >= map.size) continue;
+      const terrain = map.terrain[y * map.size + x]!;
+      rock += TERRAIN_ROCK[terrain]!;
+      if (terrain === Terrain.mountain || terrain === Terrain.hillside) {
+        stony += TERRAIN_BARE[terrain]!;
+      }
+      wide++;
+    }
+  }
+  out.rock = wide === 0 ? 0 : rock / wide;
+  out.bare = Math.max(out.bare, wide === 0 ? 0 : (stony / wide) * 1.6);
 }
 
-/** A tile and the eight round it. */
+/** How far, in tiles, hill and mountain colour the ground round them. */
+const ROCK_REACH = 3;
+
+/** A tile and those round it, as far as a corner's colour can reach. */
 function around(map: MapSnapshot, idx: number): number[] {
   const out: number[] = [];
   const cx = idx % map.size;
   const cy = (idx / map.size) | 0;
-  for (let y = cy - 1; y <= cy + 1; y++) {
-    for (let x = cx - 1; x <= cx + 1; x++) {
+  for (let y = cy - ROCK_REACH; y <= cy + ROCK_REACH; y++) {
+    for (let x = cx - ROCK_REACH; x <= cx + ROCK_REACH; x++) {
       if (x >= 0 && y >= 0 && x < map.size && y < map.size) {
         out.push(y * map.size + x);
       }
