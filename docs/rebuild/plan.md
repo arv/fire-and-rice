@@ -407,7 +407,8 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Chimney smoke, ported from main (Erik: "still looks bad") | Merged: six puffs per flue at main's timing, half main's size for this view |
 | Fields without slabs (Erik: "No more slabs please") | Merged: paddy on the ground with no pad; tea as leafy clipped hedge rows with earth paths (Erik approved) |
 | Iron sand pit on hills (Erik: "looks like a tower") | Merged: the sim eases the hillside into a levelled site instead of leaving a cliff; the footing bank stops at about 1 m. Replay 106 |
-| Selection look from main; loading screen (Erik) | Running |
+| Selection look from main (Erik: the selection rect "looks ugly") | Merged: soft turning rings for people; a glowing band on the ground for a selected building (new, main had none), dimmer on hover; reach and the drag box match. Gold kept |
+| Loading screen (Erik: box models show first) | Merged: ink circle and progress bar until the art, shaders and first frame are ready; skirmish, mission, save and replay hold their first tick, multiplayer runs on behind it; gives up after 20 s. Multiplayer and the 20 s limit not tried in a browser |
 | Rice paddy farmer works in the field | Merged |
 | Workers animate while paused (Erik) | Merged: the view runs on the game's pace; pause freezes, 2×/4× speed up |
 
