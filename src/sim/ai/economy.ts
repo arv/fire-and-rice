@@ -20,8 +20,12 @@ import {
   AI_LOG_RESERVE,
   AI_NO_GROUND_TICKS,
   AI_PIG_IRON_BAND,
+  AI_MATCHLOCKS_AHEAD,
+  AI_MUSKETEER_SHARE,
+  AI_POWDER_TO_ARM,
   AI_SPEARS_AHEAD,
   AI_STONE_BAND,
+  AI_SULFUR_BAND,
   AI_WEIR_SPARE,
   type AiStockBand,
 } from '../defs/ai.ts';
@@ -29,7 +33,7 @@ import {buildingDef} from '../defs/buildings.ts';
 import {goodCount, NO_GOOD} from '../defs/goods.ts';
 import {missionAllows} from '../defs/missions.ts';
 import {professionDef} from '../defs/professions.ts';
-import {ROCK_REACH} from '../defs/terrain.ts';
+import {seasonAt} from '../defs/seasons.ts';
 import {upgradeDef} from '../defs/upgrades.ts';
 import {footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
@@ -37,8 +41,8 @@ import * as Status from '../ids/buildingStatusEnum.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
-import * as Node from '../ids/nodeIdEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
+import * as Season from '../ids/seasonIdEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {BuildingTypeId, GoodId} from '../ids/types.ts';
@@ -61,10 +65,11 @@ import {
 } from './census.ts';
 import type {AiContext} from './context.ts';
 import {
-  countWithin,
   findSite,
+  rockWithin,
   sandLeft,
   unseenGroundFor,
+  ventsWithin,
   woodWithin,
 } from './sites.ts';
 
@@ -118,11 +123,7 @@ function isSpent(ctx: AiContext, b: Building): boolean {
     case B.woodcutter:
       return !hasWood(ctx, b);
     case B.quarry:
-      return (
-        countWithin(map, footprintOf(b), ROCK_REACH, i =>
-          map.node[i] === Node.rock ? 1 : 0,
-        ) === 0
-      );
+      return rockWithin(map, b) === 0 && ventsWithin(map, b) === 0;
     case B.ironSandPit:
       return sandLeft(map, b) === 0;
     default:
@@ -162,6 +163,24 @@ function pullDown(ctx: AiContext): SimCommand[] {
 
 /* Resting what makes more than is wanted. */
 
+/**
+ * Whether rice is being kept back for winter, by what the store would have
+ * to hold for `share` of the seat's aim. A seat that plans for the seasons
+ * brews no sake from summer to the end of autumn while its rice is under
+ * the whole of what it means to take into winter, nor in winter under half
+ * of it, and recruits no new soldiers while under half, and a quarter in
+ * winter. In spring, with the year's crop still to come, it spends what is
+ * left.
+ */
+function savingRice(ctx: AiContext, share = 1): boolean {
+  const {winterRice} = ctx.profile;
+  if (winterRice === 0) return false;
+  const season = seasonAt(ctx.world.tick);
+  if (season === Season.spring) return false;
+  const aim = winterRice * share * (season === Season.winter ? 0.5 : 1);
+  return amount(ctx, Good.rice) < aim;
+}
+
 /** Whether a building should rest now, given how much there is. Between
  * the two marks it stays as it is. */
 function resting(b: Building, have: number, band: AiStockBand): boolean {
@@ -180,6 +199,10 @@ function shouldRest(ctx: AiContext, b: Building): boolean | undefined {
     case B.woodcutter:
       return resting(b, amount(ctx, Good.log), AI_LOG_BAND);
     case B.quarry:
+      // One by a vent and away from the rock is there for the sulfur.
+      if (rockWithin(ctx.world.map, b) === 0) {
+        return resting(b, amount(ctx, Good.sulfur), AI_SULFUR_BAND);
+      }
       return resting(b, amount(ctx, Good.stone), AI_STONE_BAND);
     case B.charcoalKiln:
       // With wood short, what there is goes to building.
@@ -193,7 +216,7 @@ function shouldRest(ctx: AiContext, b: Building): boolean | undefined {
       return resting(b, amount(ctx, Good.pigIron), AI_PIG_IRON_BAND);
     case B.sakeBrewery: {
       const rice = amount(ctx, Good.rice);
-      if (rice <= AI_BREWING_RICE.low) return true;
+      if (rice <= AI_BREWING_RICE.low || savingRice(ctx)) return true;
       return rice >= AI_BREWING_RICE.full ? false : b.paused;
     }
     default:
@@ -252,14 +275,70 @@ function armyTarget(ctx: AiContext): number {
   return Math.max(0, Math.min(profile.armyMax, census.cap - civilians));
 }
 
+/** Whether the powder line is up: a powder mill at work and a matchlock
+ * recipe open to the smithy. */
+function hasPowderLine(ctx: AiContext): boolean {
+  return (
+    ctx.profile.muskets &&
+    ctx.census.tier >= Tier.province &&
+    isManned(ctx.census, B.powderMill)
+  );
+}
+
 function smithyList(ctx: AiContext): SimCommand[] {
   if (allOf(ctx.census, B.smithy).length === 0) return [];
   const short =
     armyTarget(ctx) - ctx.census.soldiers.length - ctx.census.training;
   const keep = Math.max(1, Math.min(AI_SPEARS_AHEAD, short));
-  const first = ctx.world.players[ctx.owner]!.smithy[0];
-  if (first?.good === Good.spear && first.keep === keep) return [];
-  return [{kind: K.setSmithyPriorities, targets: [{good: Good.spear, keep}]}];
+  const targets: {good: GoodId; keep: number}[] = [{good: Good.spear, keep}];
+  if (hasPowderLine(ctx)) {
+    const guns = Math.min(
+      AI_MATCHLOCKS_AHEAD,
+      Math.max(0, musketeersWanted(ctx)),
+    );
+    if (guns > 0) targets.push({good: Good.matchlock, keep: guns});
+  }
+  const have = ctx.world.players[ctx.owner]!.smithy;
+  if (
+    have.length === targets.length &&
+    targets.every(
+      (t, i) => have[i]?.good === t.good && have[i]?.keep === t.keep,
+    )
+  ) {
+    return [];
+  }
+  return [{kind: K.setSmithyPriorities, targets}];
+}
+
+/** How many more musketeers it would have, of the share of the army it
+ * means them to be. */
+function musketeersWanted(ctx: AiContext): number {
+  const {census} = ctx;
+  const guns = census.soldiers.filter(
+    u => u.kind === UnitTypeId.musketeer,
+  ).length;
+  return Math.floor(armyTarget(ctx) * AI_MUSKETEER_SHARE) - guns;
+}
+
+/** The sale of what nothing in its town uses, at the markets it builds:
+ * the steel the tatara makes beside pig iron, and horses. The coin buys
+ * saltpetre. */
+function trade(ctx: AiContext): SimCommand[] {
+  if (!ctx.profile.muskets) return [];
+  return builtOf(ctx.census, B.market)
+    .filter(m => m.sales.length === 0)
+    .map(m => ({
+      kind: K.setMarketSales,
+      buildingId: m.id,
+      goods: [Good.steel, Good.horse],
+    }));
+}
+
+/** What a recruiting building has of a good, to arm somebody with. */
+function gearIn(ctx: AiContext, home: Building, good: GoodId): number {
+  return home.type === B.headquarters
+    ? unreserved(ctx.census.booked, home, good)
+    : goodCount(home.inputs, good) + inStore(ctx.census, good);
 }
 
 /** Arm one settler at a time, while there are people to spare. */
@@ -272,13 +351,20 @@ function arm(ctx: AiContext): SimCommand[] {
   if (census.training > 0) return [];
   if (census.soldiers.length >= armyTarget(ctx)) return [];
   if (spareHands(ctx) < 1) return [];
-  const spears =
-    home.type === B.headquarters
-      ? unreserved(census.booked, home, Good.spear)
-      : goodCount(home.inputs, Good.spear) + inStore(census, Good.spear);
-  if (spears < 1) return [];
+  // A musketeer where there is a matchlock and powder for the first loads;
+  // otherwise an ashigaru, where there is a spear.
+  const musket =
+    hasPowderLine(ctx) &&
+    musketeersWanted(ctx) > 0 &&
+    gearIn(ctx, home, Good.matchlock) >= 1 &&
+    amount(ctx, Good.gunpowder) >= AI_POWDER_TO_ARM;
+  if (!musket && gearIn(ctx, home, Good.spear) < 1) return [];
   return [
-    {kind: K.assembleSoldier, buildingId: home.id, unit: UnitTypeId.ashigaru},
+    {
+      kind: K.assembleSoldier,
+      buildingId: home.id,
+      unit: musket ? UnitTypeId.musketeer : UnitTypeId.ashigaru,
+    },
   ];
 }
 
@@ -387,8 +473,19 @@ function irrigate(ctx: AiContext): SimCommand | null {
 /* Building. */
 
 /** How many it has towards one step of the plan, sites included. */
-function countToward(ctx: AiContext, type: BuildingTypeId): number {
+function countToward(
+  ctx: AiContext,
+  type: BuildingTypeId,
+  sulfur = false,
+): number {
   if (type === B.fort) return strongholds(ctx);
+  if (sulfur) {
+    // Quarries that have a vent to work, and no rock to work first.
+    const {map} = ctx.world;
+    return allOf(ctx.census, B.quarry).filter(
+      b => ventsWithin(map, b) > 0 && rockWithin(map, b) === 0,
+    ).length;
+  }
   if (type === B.watchtower) {
     return allOf(ctx.census, type).filter(b => b.upgrade !== Upgrade.fort)
       .length;
@@ -419,6 +516,10 @@ function isTimeFor(ctx: AiContext, type: BuildingTypeId): boolean {
       return census.workers >= 10;
     case B.sakeBrewery:
       return amount(ctx, Good.rice) >= AI_BREWERY_RICE;
+    case B.powderMill:
+      return isManned(census, B.quarry) && allOf(census, B.market).length > 0;
+    case B.harbour:
+      return allOf(census, B.powderMill).length > 0;
     default:
       return true;
   }
@@ -454,8 +555,8 @@ function toolFor(
   return spareTools(ctx.census, tool) > (kept.get(tool) ?? 0);
 }
 
-function scoutFor(ctx: AiContext, type: BuildingTypeId): void {
-  ctx.memory.explore ??= unseenGroundFor(ctx, type);
+function scoutFor(ctx: AiContext, type: BuildingTypeId, sulfur = false): void {
+  ctx.memory.explore ??= unseenGroundFor(ctx, type, sulfur);
 }
 
 /** The next building the plan can start, if any. */
@@ -473,8 +574,10 @@ function construct(ctx: AiContext): SimCommand | null {
     if (tool !== NO_GOOD) kept.set(tool, (kept.get(tool) ?? 0) + 1);
     ctx.note(`${buildingDef(type).key}: ${why}`);
   };
-  for (const {building: type, count, from} of profile.buildOrder) {
-    if (census.tier < from || countToward(ctx, type) >= count) continue;
+  for (const {building: type, count, from, sulfur} of profile.buildOrder) {
+    if (census.tier < from || countToward(ctx, type, sulfur) >= count) {
+      continue;
+    }
     const def = buildingDef(type);
     if (!mayPlace(def, census.tier, player.warriorPolicy)) continue;
     if (!missionAllows(world.missionId, type)) continue;
@@ -513,10 +616,10 @@ function construct(ctx: AiContext): SimCommand | null {
       wait(type, 'no ground yet');
       continue;
     }
-    const site = findSite(ctx, type);
+    const site = findSite(ctx, type, sulfur);
     if (!site) {
       memory.noGround.set(type, world.tick + AI_NO_GROUND_TICKS);
-      scoutFor(ctx, type);
+      scoutFor(ctx, type, sulfur);
       wait(type, 'no ground');
       continue;
     }
@@ -602,6 +705,7 @@ export function runEconomy(ctx: AiContext): SimCommand[] {
     ...pullDown(ctx),
     ...restAndWake(ctx),
     ...smithyList(ctx),
+    ...trade(ctx),
     ...hurry(ctx),
     ...arm(ctx),
   ];

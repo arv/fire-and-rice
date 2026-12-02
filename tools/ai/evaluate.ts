@@ -4,7 +4,7 @@
  * stalls, and what the thinking costs a tick.
  *
  *   node tools/ai/evaluate.ts [--seeds 1,7,42] [--seats 2] [--minutes 60]
- *     [--size 112] [--every 10] [--notes] [--stalls] [--restore 3]
+ *     [--size 112] [--levels hard,normal] [--every 10] [--notes] [--stalls] [--restore 3]
  *
  * `--every` prints each town that often (minutes), `--notes` everything the
  * brains say they are doing or waiting for, and `--stalls` how each kind of
@@ -20,6 +20,7 @@ import {
 } from '../../src/sim/ai/match.ts';
 import {checkInvariants} from '../../src/sim/debug/invariants.ts';
 import {buildingDef} from '../../src/sim/defs/buildings.ts';
+import {parseDifficultyId} from '../../src/sim/defs/difficulty.ts';
 import {goodDef, goodEntries} from '../../src/sim/defs/goods.ts';
 import {TICKS_PER_SECOND} from '../../src/sim/defs/time.ts';
 import {unitDef} from '../../src/sim/defs/units.ts';
@@ -46,6 +47,9 @@ const minutes = Number(flag('minutes') ?? 60);
 const size = flag('size') ? Number(flag('size')) : undefined;
 const every = Number(flag('every') ?? 0);
 const restore = Number(flag('restore') ?? 0);
+const levels = flag('levels')
+  ?.split(',')
+  .map(word => parseDifficultyId(word));
 const notes = process.argv.includes('--notes');
 const stalls = process.argv.includes('--stalls');
 
@@ -147,6 +151,7 @@ for (const seed of seeds) {
   const match: AiMatch = createMatch({
     seed,
     seats: seatCount,
+    ...(levels ? {difficulties: levels} : {}),
     ...(size ? {mapSize: size} : {}),
     brainFor: player => {
       const brain = computerBrain(player, {

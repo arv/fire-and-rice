@@ -34,21 +34,37 @@ import {
   AI_REPULSED_TICKS,
   AI_RESCOUT_TICKS,
   AI_SCOUT_BEFORE_TICKS,
+  AI_SIEGE_DISTANCE,
+  AI_SIEGE_GIVE_UP,
+  AI_SIEGE_PATIENCE,
+  AI_SIEGE_STORM_HP,
+  AI_VOLLEY_REACH,
   AI_SCOUT_FLEE,
   AI_SCOUT_SHORT,
   AI_SCOUT_SOLDIERS,
   AI_THREAT_RADIUS,
 } from '../defs/ai.ts';
 import {buildingDef} from '../defs/buildings.ts';
-import {SAKE_MAX_RANK} from '../defs/combat.ts';
-import {doorTile, FACE_SOUTH, footprintOf, type Tile} from '../footprint.ts';
+import {MUSKET_AMMO, SAKE_MAX_RANK} from '../defs/combat.ts';
+import {FARMER_AUTUMN_LEAVE} from '../defs/policies.ts';
+import {seasonAt} from '../defs/seasons.ts';
+import {
+  doorTile,
+  FACE_SOUTH,
+  footprintCentre,
+  footprintOf,
+  type Tile,
+} from '../footprint.ts';
+import * as Ability from '../ids/abilityIdEnum.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
+import * as Season from '../ids/seasonIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {BuildingTypeId, EntityId, UnitTypeId} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
+import * as U from '../ids/unitTypeIdEnum.ts';
 import {inPlayArea} from '../map.ts';
 import {nearestWalkable} from '../path.ts';
 import {connected} from '../routing.ts';
@@ -60,6 +76,7 @@ import {doorIdx} from '../systems/logisticsPlaces.ts';
 import {peekOrders} from '../systems/ordersState.ts';
 import {atPeace} from '../systems/peace.ts';
 import {getSlice} from '../systems/system.ts';
+import {weatherOf} from '../systems/weather.ts';
 import type {Building, Unit} from '../world.ts';
 import {atDoors, centreOf, inStore, isManned} from './census.ts';
 import {frontPoint, homeOf, isVassal, type AiContext} from './context.ts';
@@ -235,10 +252,22 @@ function strike(
 
 /* Judging a target. */
 
+/** Whether a rival's ashigaru are away at the harvest: it holds the
+ * warrior-farmers' policy, it is autumn, and the seat plays to know it. */
+function isWeakened(ctx: AiContext, owner: number): boolean {
+  return (
+    ctx.profile.autumnStrike &&
+    seasonAt(ctx.world.tick) === Season.autumn &&
+    ctx.sight.isWarriorFarmer(ctx.world, owner)
+  );
+}
+
 /** Soldiers a rival building may hold: a seat cannot see inside it, so it
- * is taken to be full. */
-function assumedGarrison(b: RivalBuilding): number {
-  return b.state === State.built ? buildingDef(b.type).garrison : 0;
+ * is taken to be full, less those away at the autumn harvest. */
+function assumedGarrison(ctx: AiContext, b: RivalBuilding): number {
+  if (b.state !== State.built) return 0;
+  const full = buildingDef(b.type).garrison;
+  return isWeakened(ctx, b.owner) ? full * (1 - FARMER_AUTUMN_LEAVE) : full;
 }
 
 /** The strength it expects to meet at a building. */
@@ -253,11 +282,11 @@ function defenceOf(
       u => u.owner === target.owner && between(u, at) <= AI_DEFENCE_RADIUS,
     ),
   );
-  defence += assumedGarrison(target);
+  defence += assumedGarrison(field.ctx, target);
   for (const other of known) {
     if (other.id === target.id || other.owner !== target.owner) continue;
     if (between(centreOf(other), at) <= AI_DEFENCE_RADIUS) {
-      defence += assumedGarrison(other) / 2;
+      defence += assumedGarrison(field.ctx, other) / 2;
     }
   }
   const {profile} = field.ctx;
@@ -337,9 +366,12 @@ function chooseTarget(
       defenceOf(field, target, known),
       met && ctx.world.tick < met.until ? met.strength : 0,
     );
+    // Half the garrisons away at the harvest, the least it will go with is
+    // halved too.
+    const weak = isWeakened(ctx, target.owner);
     const need = Math.max(
       ctx.profile.attackRatio * defence,
-      minimumFor(ctx, target.type),
+      minimumFor(ctx, target.type) * (weak ? 0.5 : 1),
     );
     const raid = target.type === B.watchtower;
     if (strength - guard < need) continue;
@@ -348,7 +380,8 @@ function chooseTarget(
     const cost =
       need +
       between(from, centreOf(target)) / 16 +
-      (target.type === B.headquarters ? 6 : raid ? -2 : 0);
+      (target.type === B.headquarters ? 6 : raid ? -2 : 0) -
+      (weak ? 5 : 0);
     if (cost < bestCost) {
       best = {target, need, raid};
       bestCost = cost;
@@ -427,7 +460,17 @@ function defend(
       between(goal, spot) <= 6
     );
   });
-  return [...out, ...fightTo(idle, spot)];
+  // Musketeers with powder fire on what is near them and do not run at it.
+  const fire = volleys(field, defenders);
+  const firing = new Set(fire.flatMap(c => ('unitIds' in c ? c.unitIds : [])));
+  return [
+    ...out,
+    ...fightTo(
+      idle.filter(u => !firing.has(u.id)),
+      spot,
+    ),
+    ...fire,
+  ];
 }
 
 /* The attack under way. */
@@ -451,7 +494,7 @@ function isOutmatched(field: Field, party: readonly Unit[]): boolean {
   // What is inside counts once the party is nearly there.
   const inside =
     target && between(centreOf(target), at) <= AI_DEFENCE_RADIUS
-      ? assumedGarrison(target)
+      ? assumedGarrison(ctx, target)
       : 0;
   const foe = total(near) + inside;
   // One building nearly down is worth finishing.
@@ -479,6 +522,14 @@ function leadStrays(field: Field, party: readonly Unit[]): SimCommand[] {
     u => u.order === Order.none && !isAtHome(field, u),
   );
   if (strays.length === 0) return [];
+  const {siege} = field.ctx.memory;
+  if (siege && isBesieging(field.ctx)) {
+    // At the camp they stand; the rest are on their way to it.
+    return fightTo(
+      strays.filter(u => between(u, siege.camp) > AI_RALLY_RADIUS),
+      siege.camp,
+    );
+  }
   if (party.length > 0) {
     const goals = party.flatMap(u => headedFor(field, u) ?? []);
     if (goals.length > 0) return fightTo(strays, middleOf(goals));
@@ -505,15 +556,21 @@ function leadStrays(field: Field, party: readonly Unit[]): SimCommand[] {
 /** Fit soldiers that could go now: those about home, and all but one in each
  * building. */
 function ready(field: Field): Unit[] {
+  // A musketeer with no powder is a weak spearman, and waits for a refill.
+  const loaded = (u: Unit): boolean =>
+    !field.ctx.profile.muskets || u.kind !== U.musketeer || u.ammo > 0;
   const out = field.out.filter(
     u =>
       health(u) >= AI_FIT_HEALTH &&
+      loaded(u) &&
       u.targetId === NO_ID &&
       (u.order === Order.none || u.order === Order.move) &&
       !isScouting(field, u),
   );
   for (const held of field.inside.values()) {
-    out.push(...held.slice(0, -1).filter(u => health(u) >= AI_FIT_HEALTH));
+    out.push(
+      ...held.slice(0, -1).filter(u => health(u) >= AI_FIT_HEALTH && loaded(u)),
+    );
   }
   return out;
 }
@@ -531,11 +588,127 @@ function turnOut(field: Field, units: readonly Unit[]): SimCommand[] {
   return out;
 }
 
+/* Besieging a castle. */
+
+/** Where to camp before a castle: on the way its rice comes (from its
+ * seat's start, or from the near side if it stands by it), just out of the
+ * reach of what its garrison fires. */
+function siegeCamp(ctx: AiContext, target: RivalBuilding): Tile | null {
+  const mid = footprintCentre(footprintOf(target));
+  const start = ctx.world.starts[target.owner];
+  let dx = start ? start.x + 1.5 - mid.x : 0;
+  let dy = start ? start.y + 1.5 - mid.y : 0;
+  if (Math.hypot(dx, dy) < 12) {
+    const home = homeOf(ctx);
+    dx = home.x - mid.x;
+    dy = home.y - mid.y;
+  }
+  const far = Math.hypot(dx, dy);
+  if (far === 0) return null;
+  const reach = footprintOf(target).side / 2 + AI_SIEGE_DISTANCE;
+  return openNear(
+    ctx,
+    Math.floor(mid.x + (dx / far) * reach),
+    Math.floor(mid.y + (dy / far) * reach),
+    6,
+  );
+}
+
+/** Whether a siege is on and has not yet turned to storming. */
+function isBesieging(ctx: AiContext): boolean {
+  const {siege} = ctx.memory;
+  return siege !== null && !siege.storm;
+}
+
+/**
+ * A siege under way: hold the camp, send the soldiers who come after it,
+ * and storm the castle when its walls are down or patience is gone. Null
+ * when there is no siege (or it has ended) and the next attack is chosen
+ * afresh.
+ */
+function holdSiege(field: Field): SimCommand[] | null {
+  const {ctx} = field;
+  const {memory, world} = ctx;
+  const {siege} = memory;
+  if (!siege) return null;
+  const target = ctx.sight
+    .rivalBuildings(world)
+    .find(b => b.id === siege.target);
+  if (!target || isVassal(ctx) || world.tick - siege.since > AI_SIEGE_GIVE_UP) {
+    memory.siege = null;
+    return null;
+  }
+  if (!siege.storm) {
+    const worn = target.hp <= target.maxHp * AI_SIEGE_STORM_HP;
+    if (worn || world.tick - siege.since >= AI_SIEGE_PATIENCE) {
+      siege.storm = true;
+      ctx.note(`storm castle of seat ${target.owner} after the siege`);
+    }
+  }
+  if (siege.storm) return null;
+  // Whoever is ready at home, beyond the guard, goes to join the camp.
+  const home = homeOf(ctx);
+  const comers = ready(field)
+    .filter(u => between(u, siege.camp) > AI_RALLY_RADIUS * 1.5)
+    .sort((a, b) => between(a, home) - between(b, home) || a.id - b.id)
+    .slice(ctx.profile.homeGuard);
+  if (comers.some(u => u.inside)) return turnOut(field, comers);
+  return fightTo(comers, siege.camp);
+}
+
+/* Muskets. */
+
+/** Musketeers with powder and a soldier of the enemy within reach, by the
+ * spot each should fire at. */
+function volleys(field: Field, units: readonly Unit[]): SimCommand[] {
+  const {ctx} = field;
+  if (!ctx.profile.muskets || field.rivals.length === 0) return [];
+  const byTile = new Map<number, {x: number; y: number; ids: EntityId[]}>();
+  for (const u of units) {
+    if (u.kind !== U.musketeer || u.ammo <= 0 || u.abilityCooldown > 0) {
+      continue;
+    }
+    if (u.inside) continue;
+    const state = peekOrders(ctx.world, u);
+    if (state && state.volleyX !== NO_ID) continue;
+    let foe: RivalSoldier | undefined;
+    let nearest = AI_VOLLEY_REACH;
+    for (const r of field.rivals) {
+      const far = between(r, u);
+      if (far <= nearest) {
+        foe = r;
+        nearest = far;
+      }
+    }
+    if (!foe) continue;
+    const x = Math.floor(foe.x);
+    const y = Math.floor(foe.y);
+    const key = tileIdx(x, y, ctx.world.map.size);
+    const aim = byTile.get(key);
+    if (aim) aim.ids.push(u.id);
+    else byTile.set(key, {x, y, ids: [u.id]});
+  }
+  return [...byTile.values()].slice(0, 4).map(a => ({
+    kind: K.useAbility,
+    unitIds: a.ids,
+    ability: Ability.volley,
+    x: a.x,
+    y: a.y,
+  }));
+}
+
 function attack(field: Field): SimCommand[] | null {
   const {ctx} = field;
   const {profile, world, memory} = ctx;
   if (world.tick < profile.earliestAttackTick) return null;
-  const able = ready(field);
+  const siege = holdSiege(field);
+  if (siege) return siege;
+  let able = ready(field);
+  // Muskets misfire in the rain: the seat waits for a dry day, and goes
+  // without them only if what is left is enough.
+  if (profile.muskets && weatherOf(world).rain) {
+    able = able.filter(u => u.kind !== U.musketeer);
+  }
   if (able.length === 0) return null;
   const strength = total(able);
   const home = homeOf(ctx);
@@ -563,6 +736,27 @@ function attack(field: Field): SimCommand[] | null {
     taken += strengthOf(u);
   }
   if (force.some(u => u.inside)) return turnOut(field, force);
+  const camp =
+    profile.siege &&
+    aim.target.type === B.castle &&
+    aim.target.state === State.built &&
+    !(memory.siege?.storm && memory.siege.target === aim.target.id)
+      ? siegeCamp(ctx, aim.target)
+      : null;
+  if (camp) {
+    memory.siege = {
+      target: aim.target.id,
+      camp,
+      since: world.tick,
+      storm: false,
+    };
+    ctx.note(
+      `attack castle of seat ${aim.target.owner} by siege with ` +
+        `${force.length} (need ${aim.need.toFixed(1)}, ` +
+        `have ${taken.toFixed(1)})`,
+    );
+    return fightTo(force, camp);
+  }
   if (aim.raid) memory.raided = world.tick;
   ctx.note(
     `attack ${buildingDef(aim.target.type).key} of seat ${aim.target.owner} ` +
@@ -586,6 +780,13 @@ function hasSake(ctx: AiContext): boolean {
   );
 }
 
+/** Whether a building has gunpowder to fill a musketeer's pouch from. */
+function holdsPowder(b: Building): boolean {
+  return (
+    (b.inputs[Good.gunpowder] ?? 0) > 0 || (b.stock[Good.gunpowder] ?? 0) > 0
+  );
+}
+
 /** Send the wounded in to heal and, with sake about, the unranked in to
  * rise; call out those who are done; and gather the rest at the rally
  * point. */
@@ -594,6 +795,9 @@ function rest(field: Field): SimCommand[] {
   const out: SimCommand[] = [];
   const sake = hasSake(ctx);
   const rises = (u: Unit): boolean => sake && u.rank < SAKE_MAX_RANK;
+  // A musketeer fills its pouch from the powder of the building it is in.
+  const empty = (u: Unit): boolean =>
+    ctx.profile.muskets && u.kind === U.musketeer && u.ammo < MUSKET_AMMO - 1;
   const home = homeOf(ctx);
   const shelters = ctx.census.buildings
     .filter(b => b.state === State.built && buildingDef(b.type).garrison > 0)
@@ -611,7 +815,9 @@ function rest(field: Field): SimCommand[] {
     let done = 0;
     while (done < held.length - 1) {
       const u = held[done]!;
-      if (health(u) < AI_HEALED || rises(u)) break;
+      if (health(u) < AI_HEALED || rises(u) || (empty(u) && holdsPowder(b))) {
+        break;
+      }
       done++;
     }
     if (done > 0) {
@@ -628,7 +834,12 @@ function rest(field: Field): SimCommand[] {
   );
   const going = new Set<EntityId>();
   const wanting = free
-    .filter(u => health(u) < AI_HEALED - 0.15 || rises(u))
+    .filter(
+      u =>
+        health(u) < AI_HEALED - 0.15 ||
+        rises(u) ||
+        (empty(u) && shelters[0] !== undefined && holdsPowder(shelters[0])),
+    )
     .sort((a, b) => health(a) - health(b) || a.id - b.id);
   // One building is the shelter. The rules keep one soldier inside whatever
   // has any, so each building used is a soldier that cannot be had back.
@@ -861,9 +1072,14 @@ export function runMilitary(ctx: AiContext): SimCommand[] {
   if (party.length > 0) {
     if (isOutmatched(field, party)) {
       ctx.note(`retreat with ${party.length}`);
+      ctx.memory.siege = null;
       return [...out, ...moveTo(party, field.rally)];
     }
-    out.push(...leadStrays(field, party), ...rest(field));
+    out.push(
+      ...leadStrays(field, party),
+      ...volleys(field, party),
+      ...rest(field),
+    );
     return out;
   }
   const strays = leadStrays(field, party);

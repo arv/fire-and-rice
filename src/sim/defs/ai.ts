@@ -21,9 +21,8 @@ export const AI_SEAT_OFFSET = 3;
 export const AI_SIGHT_SLOT = 0;
 /** Command the soldiers: twice a beat. */
 export const AI_MILITARY_SLOTS: readonly number[] = [5, 15];
-/** Run the town: once every two beats. */
+/** Run the town: once every `economyBeats` beats of the profile. */
 export const AI_ECONOMY_SLOT = 10;
-export const AI_ECONOMY_BEATS = 2;
 
 /** "Have this many of these", in order of importance. A step that cannot be
  * taken yet (tier, materials, tools, people, ground) is passed over. */
@@ -32,6 +31,9 @@ export interface AiPlanStep {
   count: number;
   /** Not looked at before the seat has this tier. */
   from: TierId;
+  /** A quarry that is to work a sulfur vent, not rock: it stands where
+   * vents are, and counts only for those. */
+  sulfur?: boolean;
 }
 
 export interface AiProfile {
@@ -70,6 +72,21 @@ export interface AiProfile {
   headquartersGuard: number;
   /** Soldiers that stay at home while a raid goes out. */
   homeGuard: number;
+  /** Beats between two thinks about the town: a slower seat builds slower. */
+  economyBeats: number;
+  /** Rice it means to hold when winter comes (0: it does not plan for the
+   * seasons). From summer to the end of autumn it brews and recruits only
+   * from rice above this. */
+  winterRice: number;
+  /** In autumn it counts the ashigaru of a warrior-farmer rival who are
+   * away at the harvest, and strikes at his weakened garrisons. */
+  autumnStrike: boolean;
+  /** It makes muskets (the powder and matchlock line), arms musketeers,
+   * fires their volleys and sets out with them on dry days only. */
+  muskets: boolean;
+  /** It besieges a castle, camped on the way its rice comes, before it
+   * storms it. */
+  siege: boolean;
 }
 
 const NORMAL_BUILD_ORDER: readonly AiPlanStep[] = [
@@ -114,6 +131,14 @@ function domain(building: BuildingTypeId, count: number): AiPlanStep {
   return {building, count, from: Tier.domain};
 }
 
+function province(
+  building: BuildingTypeId,
+  count: number,
+  sulfur = false,
+): AiPlanStep {
+  return {building, count, from: Tier.province, ...(sulfur ? {sulfur} : {})};
+}
+
 function normal(): AiProfile {
   return {
     buildOrder: NORMAL_BUILD_ORDER,
@@ -134,23 +159,129 @@ function normal(): AiProfile {
     unseenGuard: 2,
     headquartersGuard: 5,
     homeGuard: 3,
+    economyBeats: 2,
+    winterRice: 0,
+    autumnStrike: false,
+    muskets: false,
+    siege: false,
+  };
+}
+
+/** A smaller town, put up one piece at a time: the village, a fort for the
+ * second tier, and the iron line for spears. Nothing else. */
+const EASY_BUILD_ORDER: readonly AiPlanStep[] = [
+  village(B.woodcutter, 1),
+  village(B.ricePaddy, 1),
+  village(B.woodcutter, 2),
+  village(B.ricePaddy, 2),
+  village(B.quarry, 1),
+  village(B.ricePaddy, 3),
+  village(B.fishery, 1),
+  village(B.watchtower, 1),
+  village(B.fort, 1),
+  domain(B.forester, 1),
+  domain(B.charcoalKiln, 1),
+  domain(B.ironSandPit, 1),
+  domain(B.tatara, 1),
+  domain(B.smithy, 1),
+  domain(B.charcoalKiln, 2),
+  domain(B.woodcutter, 3),
+  domain(B.ricePaddy, 4),
+  domain(B.forester, 2),
+  domain(B.shrine, 1),
+];
+
+/**
+ * For someone new to the game: it builds slowly (one piece of work at a time,
+ * thought about a third as often), reaches its fort and castle late, keeps a
+ * small army, and does not raise irrigation weirs. It sends nobody out before
+ * the design's minute 30 and then only with twice the strength it expects to
+ * meet. Everything it does it does by the same rules as Normal: it defends
+ * itself and goes on building for ever.
+ */
+function easy(): AiProfile {
+  return {
+    ...normal(),
+    buildOrder: EASY_BUILD_ORDER,
+    maxSites: 1,
+    carriersDomain: 7,
+    fortFromTick: minutes(9),
+    maxForts: 2,
+    castleFromTick: minutes(26),
+    weirs: false,
+    armyMax: 14,
+    attackRatio: 2,
+    economyBeats: 6,
+    homeGuard: 4,
+  };
+}
+
+/** Normal's town, with the rice and the powder for winter and for muskets. */
+const HARD_BUILD_ORDER: readonly AiPlanStep[] = [
+  ...NORMAL_BUILD_ORDER.slice(0, 17),
+  domain(B.forester, 2),
+  domain(B.woodcutter, 4),
+  domain(B.ricePaddy, 4),
+  domain(B.scribeHouse, 1),
+  domain(B.fishery, 2),
+  // A market early, to sell the steel and horses nothing else uses: the coin
+  // waits in the store for the harbour.
+  domain(B.market, 1),
+  domain(B.ricePaddy, 5),
+  domain(B.forester, 3),
+  domain(B.stable, 1),
+  domain(B.ricePaddy, 6),
+  domain(B.watchtower, 2),
+  domain(B.quarry, 2),
+  domain(B.shrine, 1),
+  domain(B.sakeBrewery, 1),
+  // The line for muskets, once a castle has opened the third tier: a quarry
+  // on a sulfur vent, a powder mill, and a harbour to buy saltpetre from with
+  // the coin the market has made.
+  province(B.woodcutter, 6),
+  province(B.forester, 4),
+  province(B.charcoalKiln, 3),
+  province(B.quarry, 3, true),
+  province(B.powderMill, 1),
+  province(B.harbour, 1),
+];
+
+/**
+ * For someone who knows the game: it plans for the seasons (it holds rice
+ * back for winter), strikes a warrior-farmer rival in autumn while half his
+ * garrisons are away at the harvest, makes muskets and sets out with them
+ * only on dry days, and starves a castle out before it storms it. It
+ * builds and thinks faster than Normal and keeps a larger army. It gets no
+ * goods it did not make, and it knows only what its seat can see.
+ */
+function hard(): AiProfile {
+  return {
+    ...normal(),
+    buildOrder: HARD_BUILD_ORDER,
+    // A bigger town needs more hands to haul for it.
+    carriersDomain: 14,
+    fortFromTick: minutes(1.5),
+    attackRatio: 2,
+    earliestAttackTick: minutes(14),
+    winterRice: 40,
+    autumnStrike: true,
+    muskets: true,
+    siege: true,
   };
 }
 
 /**
  * The profile a computer seat plays by; 0 (no difficulty named) is Normal.
- * Easy and Hard are not built yet and play Normal's game. The one thing of
- * theirs that already holds is the difficulty table's earliest attack, so
- * that a seat set to Easy does not raid before its time.
+ * The difficulty table's earliest attack still holds under every profile.
  */
 export function aiProfile(difficulty: DifficultyId | 0): AiProfile {
-  const def = difficultyDef(difficulty === 0 ? D.normal : difficulty);
-  const base = normal();
+  const id = difficulty === 0 ? D.normal : difficulty;
+  const base = id === D.easy ? easy() : id === D.hard ? hard() : normal();
   return {
     ...base,
     earliestAttackTick: Math.max(
       base.earliestAttackTick,
-      def.earliestAttackTick,
+      difficultyDef(id).earliestAttackTick,
     ),
   };
 }
@@ -200,6 +331,19 @@ export const AI_SCOUT_BEFORE_TICKS = minutes(2);
 /** How far round its headquarters it looks before it needs to. */
 export const AI_HOME_SCOUT_RADIUS = 20;
 
+/* Sieges. */
+/** A castle is besieged from this far off its walls, outside the reach of
+ * what its garrison fires (a volley's range, and a garrison's bonus). */
+export const AI_SIEGE_DISTANCE = 9;
+/** It storms a castle after this long, or sooner once its walls are down
+ * to this share of their strength... */
+export const AI_SIEGE_PATIENCE = minutes(8);
+export const AI_SIEGE_STORM_HP = 0.6;
+/** ...and gives a siege up after this long. */
+export const AI_SIEGE_GIVE_UP = minutes(20);
+/** A musketeer fires on a soldier this near. */
+export const AI_VOLLEY_REACH = 5;
+
 /* Soldiers. */
 /** Below this share of its health a soldier goes in to heal and sits an
  * attack out. */
@@ -228,6 +372,9 @@ export const AI_LOG_BAND: Readonly<AiStockBand> = {full: 40, low: 24};
 export const AI_STONE_BAND: Readonly<AiStockBand> = {full: 28, low: 16};
 export const AI_CHARCOAL_BAND: Readonly<AiStockBand> = {full: 12, low: 5};
 export const AI_IRON_SAND_BAND: Readonly<AiStockBand> = {full: 12, low: 5};
+/** A quarry that works a sulfur vent rests on this much sulfur: a powder mill
+ * takes one in forty-five seconds. */
+export const AI_SULFUR_BAND: Readonly<AiStockBand> = {full: 10, low: 4};
 export const AI_PIG_IRON_BAND: Readonly<AiStockBand> = {full: 8, low: 4};
 /** Rice: below `low` the brewery rests; above `full` it works. */
 export const AI_BREWING_RICE: Readonly<AiStockBand> = {full: 20, low: 10};
@@ -242,6 +389,13 @@ export const AI_WEIR_SPARE = 5;
 export const AI_CAP_ROOM = 3;
 /** Spears it has the smithy keep ahead while the army is short. */
 export const AI_SPEARS_AHEAD = 3;
+/** Matchlocks the smithy keeps ahead, once there is powder to fire them. */
+export const AI_MATCHLOCKS_AHEAD = 2;
+/** The share of its army a seat arms as musketeers, at most. */
+export const AI_MUSKETEER_SHARE = 0.4;
+/** Gunpowder in store before it arms a musketeer: the first loads. */
+export const AI_POWDER_TO_ARM = 3;
+
 /** A build the sim turned down is not asked for again at that spot for this
  * long. */
 export const AI_BAD_SPOT_TICKS = minutes(3);

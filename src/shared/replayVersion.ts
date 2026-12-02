@@ -26,7 +26,13 @@
  *
  * 106: levelling a site eases a steep hill round it toward its height.
  *
+ * (107 and 108 belong to other branches.)
+ *
+ * 109: Easy and Hard computer seats play their own game: a different plan,
+ * pace and army, and for Hard the seasons, muskets and sieges. Normal is
+ * unchanged.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 106;
+export const REPLAY_VERSION = 109;

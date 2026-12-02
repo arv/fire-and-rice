@@ -1,0 +1,497 @@
+/**
+ * What sets Easy and Hard apart from Normal, one behaviour at a time on a
+ * small field, and that Normal plays as it did. The long runs of the
+ * difficulties against each other are tools/ai/duel.ts.
+ */
+import {describe, expect, it} from 'vitest';
+import type {SimCommand} from '../commands.ts';
+import {
+  AI_BEAT_TICKS,
+  AI_SIEGE_DISTANCE,
+  AI_SIEGE_PATIENCE,
+  aiProfile,
+  type AiProfile,
+} from '../defs/ai.ts';
+import {buildingDef} from '../defs/buildings.ts';
+import {minutes} from '../defs/time.ts';
+import {footprintCentre, footprintOf} from '../footprint.ts';
+import * as B from '../ids/buildingTypeIdEnum.ts';
+import * as K from '../ids/commandKindEnum.ts';
+import * as Difficulty from '../ids/difficultyEnum.ts';
+import * as Good from '../ids/goodIdEnum.ts';
+import * as PlayerKind from '../ids/playerKindEnum.ts';
+import * as Policy from '../ids/policyIdEnum.ts';
+import type {BuildingTypeId, DifficultyId} from '../ids/types.ts';
+import * as U from '../ids/unitTypeIdEnum.ts';
+import {getSlice} from '../systems/system.ts';
+import {weatherSlice} from '../systems/weather.ts';
+import {bareWorld} from '../testUtils.ts';
+import {placeBuilding, spawnUnit, type Building, type World} from '../world.ts';
+import {computerBrain} from './brain.ts';
+import {createMatch} from './match.ts';
+
+/** Seat 0 plays at `difficulty`; two seats on open ground, their
+ * headquarters in opposite corners. Tick 20 minutes is the start of an
+ * autumn (a year is eight minutes). */
+function field(difficulty: DifficultyId | 0): World {
+  const world = bareWorld(2, 96);
+  world.players[0]!.kind = PlayerKind.ai;
+  world.players[0]!.difficulty = difficulty;
+  world.starts = [
+    {x: 30, y: 30},
+    {x: 96, y: 96},
+  ];
+  put(world, B.headquarters, 0, 30, 30);
+  put(world, B.headquarters, 1, 96, 96);
+  world.tick = minutes(20);
+  return world;
+}
+
+function put(
+  world: World,
+  type: BuildingTypeId,
+  owner: number,
+  x: number,
+  y: number,
+): Building {
+  return placeBuilding(world, type, owner, x, y, {built: true});
+}
+
+function muster(
+  world: World,
+  owner: number,
+  x: number,
+  y: number,
+  n: number,
+  kind: number = U.ashigaru,
+): number[] {
+  return Array.from({length: n}, (_, i) => {
+    const u = spawnUnit(
+      world,
+      kind as typeof U.ashigaru,
+      owner,
+      x + (i % 5) + 0.5,
+      y + Math.floor(i / 5) + 0.5,
+    );
+    if (kind === U.musketeer) u.ammo = 3;
+    return u.id;
+  });
+}
+
+/** A brain for seat 0, and what it orders over `beats` beats, the world
+ * standing still but for the tick. */
+function session(world: World): {
+  think: (beats: number) => SimCommand[];
+} {
+  const brain = computerBrain(world.players[0]!);
+  return {
+    think(beats) {
+      const from = world.tick;
+      const out: SimCommand[] = [];
+      for (let i = 0; i < AI_BEAT_TICKS * beats; i++) {
+        world.tick = from + i;
+        out.push(...brain.decide(world));
+      }
+      world.tick = from + AI_BEAT_TICKS * beats;
+      return out;
+    },
+  };
+}
+
+function orders(world: World, beats = 8): SimCommand[] {
+  const s = session(world);
+  const at = world.tick;
+  const out = s.think(beats);
+  world.tick = at;
+  return out;
+}
+
+function strikes(commands: readonly SimCommand[], target: Building): boolean {
+  const door = footprintCentre(footprintOf(target));
+  const near = buildingDef(target.type).size + 3;
+  return commands.some(
+    c =>
+      (c.kind === K.attackTarget && c.targetId === target.id) ||
+      (c.kind === K.attackMove &&
+        Math.hypot(c.x - door.x, c.y - door.y) < near),
+  );
+}
+
+function attackMoves(commands: readonly SimCommand[]) {
+  return commands.filter(
+    (c): c is Extract<SimCommand, {kind: typeof K.attackMove}> =>
+      c.kind === K.attackMove,
+  );
+}
+
+/** A rival building that a lookout of seat 0's can see. */
+function seenRival(world: World, type: BuildingTypeId, x = 52, y = 36) {
+  const b = put(world, type, 1, x, y);
+  muster(world, 0, x - 6, y - 1, 1);
+  return b;
+}
+
+describe('the difficulty profiles', () => {
+  it('leave Normal exactly as it was', () => {
+    const normal: AiProfile = aiProfile(Difficulty.normal);
+    const {buildOrder, ...numbers} = normal;
+    expect(aiProfile(0)).toEqual(normal);
+    expect(numbers).toEqual({
+      maxSites: 2,
+      carriersVillage: 6,
+      carriersDomain: 9,
+      fortFromTick: minutes(6),
+      maxForts: 3,
+      castleFromTick: minutes(12),
+      weirs: true,
+      armyMax: 28,
+      earliestAttackTick: minutes(6),
+      attackRatio: 1.5,
+      retreatRatio: 0.8,
+      raidStrength: 6,
+      assaultStrength: 10,
+      headquartersStrength: 14,
+      unseenGuard: 2,
+      headquartersGuard: 5,
+      homeGuard: 3,
+      economyBeats: 2,
+      winterRice: 0,
+      autumnStrike: false,
+      muskets: false,
+      siege: false,
+    });
+    expect(buildOrder).toHaveLength(29);
+    expect(
+      buildOrder.map(s => [s.building, s.count, s.from]).slice(0, 12),
+    ).toEqual([
+      [B.woodcutter, 1, 1],
+      [B.ricePaddy, 1, 1],
+      [B.woodcutter, 2, 1],
+      [B.ricePaddy, 2, 1],
+      [B.quarry, 1, 1],
+      [B.ricePaddy, 3, 1],
+      [B.fishery, 1, 1],
+      [B.woodcutter, 3, 1],
+      [B.fishery, 2, 1],
+      [B.watchtower, 1, 1],
+      [B.fort, 1, 1],
+      [B.forester, 1, 2],
+    ]);
+    expect(buildOrder.some(s => s.sulfur)).toBe(false);
+  });
+
+  it('give Easy a slow, short town and a late first attack', () => {
+    const easy = aiProfile(Difficulty.easy);
+    const normal = aiProfile(Difficulty.normal);
+    expect(easy.earliestAttackTick).toBe(minutes(30));
+    expect(easy.maxSites).toBe(1);
+    expect(easy.economyBeats).toBeGreaterThan(normal.economyBeats);
+    expect(easy.armyMax).toBeLessThan(normal.armyMax);
+    expect(easy.buildOrder.length).toBeLessThan(normal.buildOrder.length);
+    // No planning for the seasons, no muskets, no siege.
+    expect(easy).toMatchObject({
+      winterRice: 0,
+      autumnStrike: false,
+      muskets: false,
+      siege: false,
+    });
+  });
+
+  it('give Hard the seasons, the muskets and the siege', () => {
+    const hard = aiProfile(Difficulty.hard);
+    expect(hard).toMatchObject({
+      autumnStrike: true,
+      muskets: true,
+      siege: true,
+    });
+    expect(hard.winterRice).toBeGreaterThan(0);
+    const steps = hard.buildOrder.map(s => s.building);
+    for (const type of [B.market, B.powderMill, B.harbour]) {
+      expect(steps).toContain(type);
+    }
+    expect(hard.buildOrder.some(s => s.sulfur)).toBe(true);
+  });
+});
+
+describe('Easy', () => {
+  it('does not attack before minute 30, and does after', () => {
+    const world = field(Difficulty.easy);
+    const target = seenRival(world, B.watchtower);
+    muster(world, 0, 34, 36, 20);
+    world.tick = minutes(29);
+    expect(strikes(orders(world), target)).toBe(false);
+    world.tick = minutes(30);
+    expect(strikes(orders(world), target)).toBe(true);
+  });
+
+  it('wants twice what it expects to meet, where Normal wants one and a half', () => {
+    // A tower is taken to hold 2 and 2 more out of sight: 4. With 3 at
+    // home, Normal needs 6 + 3 = 9 and Easy 8 + 3 = 11.
+    const sixteen = (difficulty: DifficultyId): boolean => {
+      const world = field(difficulty);
+      const target = seenRival(world, B.watchtower);
+      muster(world, 0, 34, 36, 9);
+      world.tick = minutes(31);
+      return strikes(orders(world), target);
+    };
+    expect(sixteen(Difficulty.normal)).toBe(true);
+    expect(sixteen(Difficulty.easy)).toBe(false);
+  });
+
+  it('still builds and defends itself', () => {
+    const match = createMatch({
+      seed: 7,
+      seats: 2,
+      mapSize: 80,
+      difficulties: [Difficulty.easy, Difficulty.normal],
+    });
+    match.run(minutes(14));
+    const count = (seat: number): number =>
+      [...match.world.buildings.values()].filter(
+        b => b.owner === seat && !b.dead,
+      ).length;
+    // Easy has a town, but a smaller one than Normal at the same minute.
+    expect(count(0)).toBeGreaterThanOrEqual(10);
+    expect(count(0)).toBeLessThan(count(1));
+    expect(match.seats[0]!.milestones.firstAttack).toBeUndefined();
+    expect(match.seats[0]!.milestones.tierII).toBeDefined();
+    expect(match.seats[0]!.milestones.firstHarvest).toBeDefined();
+
+    // And at home it fights what comes.
+    const world = field(Difficulty.easy);
+    const mine = muster(world, 0, 30, 36, 6);
+    muster(world, 1, 38, 31, 2);
+    const march = orders(world).find(c => c.kind === K.attackMove);
+    expect(march?.kind === K.attackMove && march.unitIds).toEqual(
+      expect.arrayContaining(mine),
+    );
+  });
+});
+
+describe('Hard in autumn', () => {
+  /** A rival fort holds 5 and 2 more out of sight: Normal wants 10.5 and 3
+   * for home. With half the garrison away it wants 6.75. */
+  function raid(
+    difficulty: DifficultyId,
+    policy: number,
+    tick: number,
+  ): boolean {
+    const world = field(difficulty);
+    world.players[1]!.warriorPolicy = policy as 0;
+    const target = seenRival(world, B.fort);
+    muster(world, 0, 34, 36, 10);
+    world.tick = tick;
+    return strikes(orders(world), target);
+  }
+
+  it('strikes a warrior-farmer fort while half its garrison is away', () => {
+    const autumn = minutes(20);
+    expect(raid(Difficulty.hard, Policy.warriorFarmers, autumn)).toBe(true);
+  });
+
+  it('waits out the other seasons, and for rivals who are not farmers', () => {
+    expect(raid(Difficulty.hard, Policy.warriorFarmers, minutes(18))).toBe(
+      false,
+    );
+    expect(raid(Difficulty.hard, Policy.warriorFarmers, minutes(22))).toBe(
+      false,
+    );
+    expect(raid(Difficulty.hard, Policy.warriorClass, minutes(20))).toBe(false);
+    expect(raid(Difficulty.hard, 0, minutes(20))).toBe(false);
+  });
+
+  it('is not done by Normal or Easy', () => {
+    expect(raid(Difficulty.normal, Policy.warriorFarmers, minutes(20))).toBe(
+      false,
+    );
+    expect(
+      raid(Difficulty.easy, Policy.warriorFarmers, minutes(40) + minutes(4)),
+    ).toBe(false);
+  });
+});
+
+describe('Hard with muskets', () => {
+  /** 4 ashigaru and 8 musketeers against a tower: enough with the guns, not
+   * without. */
+  function raid(difficulty: DifficultyId, rain: boolean): boolean {
+    const world = field(difficulty);
+    getSlice(world, weatherSlice).rain = rain;
+    const target = seenRival(world, B.watchtower);
+    muster(world, 0, 34, 36, 4);
+    muster(world, 0, 34, 38, 8, U.musketeer);
+    return strikes(orders(world), target);
+  }
+
+  it('sets out on a dry day, and waits for one when it rains', () => {
+    expect(raid(Difficulty.hard, false)).toBe(true);
+    expect(raid(Difficulty.hard, true)).toBe(false);
+  });
+
+  it('leaves the rain to Normal, which has no muskets of its own', () => {
+    expect(raid(Difficulty.normal, true)).toBe(true);
+  });
+
+  it('fires a volley at soldiers coming at its town, which Normal does not', () => {
+    const volleys = (difficulty: DifficultyId): number => {
+      const world = field(difficulty);
+      muster(world, 0, 30, 36, 3, U.musketeer);
+      muster(world, 0, 30, 38, 4);
+      muster(world, 1, 33, 38, 2);
+      return orders(world).filter(c => c.kind === K.useAbility).length;
+    };
+    expect(volleys(Difficulty.hard)).toBeGreaterThan(0);
+    expect(volleys(Difficulty.normal)).toBe(0);
+  });
+
+  it('keeps a musketeer with no powder out of the attack', () => {
+    const world = field(Difficulty.hard);
+    const target = seenRival(world, B.watchtower);
+    muster(world, 0, 34, 36, 4);
+    for (const id of muster(world, 0, 34, 38, 8, U.musketeer)) {
+      world.units.get(id)!.ammo = 0;
+    }
+    expect(strikes(orders(world), target)).toBe(false);
+  });
+});
+
+describe('Hard at a castle', () => {
+  function besiege(difficulty: DifficultyId) {
+    const world = field(difficulty);
+    const castle = seenRival(world, B.castle, 50, 40);
+    // A castle holds 10, and 2 more out of sight: 18 and 3 to keep home.
+    muster(world, 0, 33, 34, 32);
+    return {world, castle, s: session(world)};
+  }
+
+  it('camps out of range of the walls and does not storm at once', () => {
+    const {world, castle, s} = besiege(Difficulty.hard);
+    const out = s.think(8);
+    expect(strikes(out, castle)).toBe(false);
+    const march = attackMoves(out).at(0)!;
+    expect(march).toBeDefined();
+    const walls = footprintOf(castle);
+    const gapX = Math.max(
+      walls.x - march.x,
+      march.x - (walls.x + walls.side),
+      0,
+    );
+    const gapY = Math.max(
+      walls.y - march.y,
+      march.y - (walls.y + walls.side),
+      0,
+    );
+    expect(Math.hypot(gapX, gapY)).toBeGreaterThanOrEqual(
+      AI_SIEGE_DISTANCE - 2,
+    );
+    expect(world.tick).toBeGreaterThan(0);
+  });
+
+  it('storms after the siege has had its time', () => {
+    const {world, castle, s} = besiege(Difficulty.hard);
+    s.think(8);
+    // The army is at the camp.
+    const camp = attackMoves(s.think(1)).at(0);
+    for (const u of world.units.values()) {
+      if (u.owner !== 0 || u.kind !== U.ashigaru) continue;
+      u.x = camp ? camp.x + 0.5 : 55.5;
+      u.y = camp ? camp.y + 0.5 : 40.5;
+    }
+    world.tick += AI_SIEGE_PATIENCE;
+    expect(strikes(s.think(8), castle)).toBe(true);
+  });
+
+  it('is what Normal skips: it storms the castle at once', () => {
+    const {castle, s} = besiege(Difficulty.normal);
+    expect(strikes(s.think(8), castle)).toBe(true);
+  });
+});
+
+describe('Hard keeps rice for winter', () => {
+  function pauses(difficulty: DifficultyId, tick: number): boolean {
+    const world = field(difficulty);
+    world.tick = tick;
+    const hq = [...world.buildings.values()].find(
+      b => b.owner === 0 && b.type === B.headquarters,
+    )!;
+    hq.stock[Good.rice] = 15;
+    const brewery = put(world, B.sakeBrewery, 0, 40, 30);
+    return orders(world, 6).some(
+      c => c.kind === K.setPaused && c.buildingId === brewery.id && c.paused,
+    );
+  }
+
+  it('brews no sake from summer to winter while rice is short of the aim', () => {
+    expect(pauses(Difficulty.hard, minutes(18))).toBe(true);
+    expect(pauses(Difficulty.hard, minutes(20))).toBe(true);
+    // Winter wants half as much, and 15 is under 20; spring wants none.
+    expect(pauses(Difficulty.hard, minutes(22))).toBe(true);
+    expect(pauses(Difficulty.hard, minutes(16))).toBe(false);
+  });
+
+  it('leaves the brewery to Normal', () => {
+    expect(pauses(Difficulty.normal, minutes(18))).toBe(false);
+    expect(pauses(Difficulty.normal, minutes(20))).toBe(false);
+  });
+});
+
+describe('Hard builds the powder line', () => {
+  it('has a market, a sulfur quarry, a powder mill and a harbour by minute 30', () => {
+    const match = createMatch({
+      seed: 7,
+      seats: 1,
+      mapSize: 80,
+      difficulty: Difficulty.hard,
+    });
+    match.run(minutes(30));
+    const has = (type: BuildingTypeId): boolean =>
+      [...match.world.buildings.values()].some(
+        b => b.owner === 0 && !b.dead && b.type === type,
+      );
+    for (const type of [B.market, B.powderMill, B.harbour, B.castle]) {
+      expect(has(type)).toBe(true);
+    }
+    // Quarries beside a sulfur vent: sulfur is in the store by now.
+    const sulfur = [...match.world.buildings.values()]
+      .filter(b => b.owner === 0 && !b.dead)
+      .reduce((n, b) => n + (b.stock[Good.sulfur] ?? 0), 0);
+    expect(sulfur).toBeGreaterThan(0);
+    // It sells what nothing uses, for the coin saltpetre costs.
+    const market = [...match.world.buildings.values()].find(
+      b => b.owner === 0 && b.type === B.market,
+    )!;
+    expect(market.sales).toEqual([Good.steel, Good.horse]);
+  }, 120_000);
+});
+
+describe('a vassal at every difficulty', () => {
+  for (const difficulty of [
+    Difficulty.easy,
+    Difficulty.normal,
+    Difficulty.hard,
+  ]) {
+    it(`sends nobody out, whatever it could take (difficulty ${difficulty})`, () => {
+      const world = field(difficulty);
+      world.players[1]!.warriorPolicy = Policy.warriorFarmers;
+      const tower = seenRival(world, B.watchtower);
+      seenRival(world, B.castle, 50, 40);
+      muster(world, 0, 34, 36, 40);
+      muster(world, 0, 34, 42, 8, U.musketeer);
+      world.players[0]!.lord = 1;
+      world.tick = minutes(40) + minutes(4);
+      const out = orders(world);
+      expect(strikes(out, tower)).toBe(false);
+      expect(out.some(c => c.kind === K.attackMove)).toBe(false);
+      expect(out.some(c => c.kind === K.useAbility)).toBe(false);
+    });
+
+    it(`takes its lord at its town for no threat (difficulty ${difficulty})`, () => {
+      const world = field(difficulty);
+      muster(world, 0, 30, 36, 6, U.musketeer);
+      muster(world, 1, 38, 31, 2);
+      world.players[0]!.lord = 1;
+      const out = orders(world);
+      expect(out.some(c => c.kind === K.attackMove)).toBe(false);
+      expect(out.some(c => c.kind === K.useAbility)).toBe(false);
+    });
+  }
+});

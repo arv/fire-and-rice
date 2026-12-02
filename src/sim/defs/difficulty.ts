@@ -10,6 +10,8 @@ export interface DifficultyDef {
   /** No attack before this tick. */
   earliestAttackTick: number;
   plansForSeasons: boolean;
+  /** How it plays, in one plain line, for the lobby. */
+  summary: string;
 }
 
 /** In id order. */
@@ -20,6 +22,8 @@ export const DIFFICULTY_DEFS: readonly DifficultyDef[] = [
     name: 'Easy',
     earliestAttackTick: minutes(30),
     plansForSeasons: false,
+    summary:
+      'Builds slowly, keeps a small army and never attacks in the first 30 minutes.',
   },
   {
     id: D.normal,
@@ -27,6 +31,8 @@ export const DIFFICULTY_DEFS: readonly DifficultyDef[] = [
     name: 'Normal',
     earliestAttackTick: 0,
     plansForSeasons: false,
+    summary:
+      'Builds a full town and attacks the weakest building it can see once it has the strength.',
   },
   {
     id: D.hard,
@@ -34,6 +40,8 @@ export const DIFFICULTY_DEFS: readonly DifficultyDef[] = [
     name: 'Hard',
     earliestAttackTick: 0,
     plansForSeasons: true,
+    summary:
+      'Expands fast, saves rice for winter, strikes farmer armies in autumn, fires muskets on dry days and besieges castles.',
   },
 ];
 

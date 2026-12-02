@@ -27,7 +27,11 @@ import {
 import {MAX_CHAT_CHARS, sanitizeChatText} from '../protocol/chat';
 import {MAX_SEATS} from '../protocol/lobby';
 import {SEAT_COLOURS} from '../shared/seatColours';
-import {DIFFICULTY_DEFS, parseDifficultyId} from '../sim/defs/difficulty';
+import {
+  DIFFICULTY_DEFS,
+  difficultyDef,
+  parseDifficultyId,
+} from '../sim/defs/difficulty';
 import {MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
 import {Info, TipButton} from './Tooltip';
@@ -205,6 +209,14 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
             </For>
           </select>
         </div>
+        <small class="blurb">
+          {
+            difficultyDef(
+              parseDifficultyId(view().config.difficulty) ??
+                DifficultyId.normal,
+            ).summary
+          }
+        </small>
         <div class="field wide">
           <Info tip={{text: VICTORY_WORDS, note: hostOnly()}}>Victory</Info>
           <select
