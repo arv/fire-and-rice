@@ -27,6 +27,23 @@ function piece(
   return part;
 }
 
+/**
+ * The height for a roof's eave line (its `at[1]`) so that its slope passes
+ * 0.2 m over the top of the walls below it, and clears their posts (which
+ * stand 0.1 m over the walls). `half` is how far the wall is from the ridge,
+ * across the slope. A roof set lower than this lets the plaster and the posts
+ * show through the tiles: src/render/art/roofClearance.test.ts checks it.
+ */
+export function eaveY(
+  wallTop: number,
+  half: number,
+  run: number,
+  rise: number,
+): number {
+  // The corner posts are 0.45 m thick and so reach 0.25 m past the wall.
+  return wallTop + 0.2 - (rise * (run - half - 0.25)) / run;
+}
+
 export interface TileGable {
   /** The middle of the ridge's foot: the eave line height, ridge height
    * is `at[1] + rise`. */

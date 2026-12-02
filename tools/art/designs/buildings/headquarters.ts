@@ -15,7 +15,7 @@
  * y up. The footprint runs from -6 to +6 on both axes.
  */
 import {block, flag, house, piece, post} from '../../recipes/kit.ts';
-import {tileGable} from '../../recipes/roofKit.ts';
+import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
 /** The hall's middle, north of the footprint's, to leave a yard in front. */
@@ -73,9 +73,9 @@ const hall: Part[] = [
     right: ['plain', 'slats'],
   }),
   ...tileGable({
-    at: [0, FLOOR + 2.85, HALL_Z],
+    at: [0, eaveY(FLOOR + 3, HALF_Z, HALF_Z + 0.35, 1.45), HALL_Z],
     length: 9.2,
-    run: HALF_Z + 0.15,
+    run: HALF_Z + 0.35,
     rise: 1.45,
     overhang: 0.8,
   }),
@@ -114,10 +114,10 @@ const lookout: Part[] = [
     right: ['slats'],
   }),
   ...tileGable({
-    at: [0, LOOKOUT_FLOOR + 2.05, HALL_Z],
+    at: [0, eaveY(LOOKOUT_FLOOR + 2.2, 1.9, 2.25, 1.3), HALL_Z],
     turn: 90,
     length: 3.9,
-    run: 2.05,
+    run: 2.25,
     rise: 1.3,
     overhang: 0.8,
   }),

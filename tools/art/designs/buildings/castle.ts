@@ -8,7 +8,7 @@
  * horns is not the pack's own material: the export left it black.
  */
 import {block, house, piece, post} from '../../recipes/kit.ts';
-import {tileGable} from '../../recipes/roofKit.ts';
+import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
 /** Half the width across the top of the stone base. */
@@ -128,15 +128,15 @@ function keep(): Part[] {
       right: ['plain', 'slats'],
     }),
     ...tileGable({
-      at: [0, BASE + 2.45, 0],
+      at: [0, eaveY(BASE + 2.6, 2.2, 2.55, 1.6), 0],
       length: 6.4,
-      run: 2.35,
+      run: 2.55,
       rise: 1.6,
       overhang: 1,
     }),
     // The gable that breaks the front of the first roof, over the gate.
     ...tileGable({
-      at: [0, BASE + 2.45, 1.8],
+      at: [0, eaveY(BASE + 2.6, 2.2, 2.55, 1.6) - 0.1, 1.8],
       turn: 90,
       length: 3,
       run: 1.3,
@@ -155,9 +155,9 @@ function keep(): Part[] {
       right: ['plain', 'window', 'plain'],
     }),
     ...tileGable({
-      at: [0, 7.95, -0.1],
+      at: [0, eaveY(8.1, 1.5, 1.85, 1.35), -0.1],
       length: 4.6,
-      run: 1.6,
+      run: 1.85,
       rise: 1.35,
       overhang: 0.9,
     }),
@@ -172,9 +172,9 @@ function keep(): Part[] {
       right: ['slats'],
     }),
     ...tileGable({
-      at: [0, 10.25, -0.1],
+      at: [0, eaveY(10.4, 1, 1.35, 1.25), -0.1],
       length: 3.7,
-      run: 1.15,
+      run: 1.35,
       rise: 1.25,
       overhang: 0.8,
     }),
@@ -185,7 +185,7 @@ function keep(): Part[] {
 function horn(side: 1 | -1): Part {
   return {
     piece: 'SM_Bld_Ornament_01',
-    at: [side * 1.7, 11.45, -0.1],
+    at: [side * 1.7, 11.7, -0.1],
     turn: side === 1 ? 180 : 0,
     scale: 0.5,
     // The export left the pack's gold black.

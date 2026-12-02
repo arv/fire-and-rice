@@ -205,6 +205,13 @@ triangles a metre of ridge. A roof's eave line must sit **just under the top of
 its walls** and its run reaches just past the wall face, or the wall top shows
 above the tiles.
 
+**Set the eave with `eaveY`**, not by eye: a roof must pass over the wall tops and
+over the corner posts, which are 0.45 m thick and reach 0.25 m past the wall, so
+`run` is at least the wall's half-depth plus 0.35. Set lower, the plaster top
+and the post ends show through the tiles as pale strips with dark blocks.
+`src/render/art/roofClearance.test.ts` checks every design that lays pack
+slopes.
+
 **Stacking storeys** (castle): each upper storey stands on a hidden floor
 inside the roof below it. The roof below hides the lower part of its walls, so
 make storeys 2.4 to 2.6 m high and give every roof a ridge along the same axis
