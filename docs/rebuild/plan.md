@@ -427,7 +427,8 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Flags from the Synty pack (Erik) | Merged for buildings and boats: the pack's pole, bar and cords, a whole cloth in the owner's colour, and a family crest from the pack for each seat (`Serf_Crests_01.png`, cut by `tools/art/cutCrests.py`: lozenges, tomoe, ringed star, reel). Soldiers keep the plain back banner, as the pack's is too heavy by the hundred, with the crest on it |
 | Easy and Hard opponents, the last part of waves 3 to 5 (Erik: "Start now") | Merged: Hard beats Normal 20 to 4, Normal beats Easy 16 to 0 with 8 undecided (24 matches each, seats swapped). Hard wins by an early fort, up to five forts and a later, stronger first attack; no resource bonus. Its muskets come too late to matter, and no test match had a siege or an autumn strike. Normal unchanged. Replay 109. `tools/ai/duel.ts` runs the series |
 | New granary, fishery, harbour, boat, market, sake brewery, shrine, temple, tea house, scribe house and castle town (Erik: "Merge them all") | Merged, with more of the pack's own pieces. The castle town's street is emptier than before, the shrine's white gravel is close to a slab, and the scribe house's roof hides its front; Erik took them as they are |
-| Roofs by tier (Erik: "thatch, brown tiles, grey-blue-black tiles") | Done here for the tiles and the guide; each building follows as its session is merged. The swordsmith and powder mill need `blue` when merged |
+| New woodcutter, forester, charcoal kiln, quarry, iron-sand pit, tatara, smithy, swordsmith, powder mill, watchtower, fort and stable | Merged: closer to Battle Realms, with more of the pack's own pieces (Erik: "not just the roof... walls and stairs and tools and parts"). Five went through a second round. The stable shows no horses |
+| Roofs by tier (Erik: "thatch, brown tiles, grey-blue-black tiles") | Merged for every building; see [building-style.md](building-style.md) |
 | Camera at 45° (Erik chose it of 55, 50, 45 and 40, to see walls and fronts) | Done here: was 55. With 500 people at 2560×1440, about 24 fps at the starting zoom against 28, and 18 against 19 zoomed out. Fights not looked at |
 | White snow, bare trees and thin shadows in winter (Erik) | Merged: the warm light made the snow beige |
 | Crests on soldiers' back banners (Erik) | Merged: the plain banner with the seat's crest |
@@ -441,7 +442,6 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 
 | Task | State |
 |---|---|
-| The other buildings closer to Battle Realms, with more of Synty's own pieces (Erik: "not just the roof... walls and stairs and tools and parts") | Running since 2026-12-02: five cloud sessions on the private repo, by [building-style.md](building-style.md) and the [briefs](briefs/README.md) |
 
 Not started:
 
