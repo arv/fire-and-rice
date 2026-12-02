@@ -1,11 +1,27 @@
 /**
  * The fort, tier I, two tiles square: the step between the watchtower and the
- * castle on the same ground. The watchtower's lookout comes down to stand over
- * a gate, a stockade taller than a man closes the yard, and a long thatched
- * hall houses the garrison. All timber and earth: the stone base and the
- * stacked roofs are the castle's.
+ * castle on the same ground. A stockade taller than a man closes the yard;
+ * the watchtower's lookout comes down to stand over the gate, behind red
+ * slatted breastworks; and at the back a two-storey keep rises over both, its
+ * thatched lookout storey crossing the hall roof below. The yard is a
+ * garrison's: racks of spears, an armour stand, a straw target, mantlets
+ * and fires by the gate. All timber and thatch: the stone base and the tiled
+ * roofs are the castle's.
+ *
+ * The pack's own: every post and beam, the plank decks, the breastworks
+ * (`SM_Bld_Platform_Wall_01`), the keep's walls, the gate leaves, the ladder,
+ * the bell and everything in the yard. Still ours: the stockade (the pack's
+ * fences read as a garden wall or a ranch), the thatch (tier I keeps the
+ * code-drawn thatch), and the plank backing that shuts the gate.
  */
-import {block, flag, house, palisade, piece} from '../../recipes/kit.ts';
+import {block, house, palisade, piece, post} from '../../recipes/kit.ts';
+import {
+  beam,
+  brazier,
+  firewood,
+  mantlet,
+  spearRack,
+} from '../../recipes/kitMilitary.ts';
 import type {
   BlockPart,
   BuildingRecipe,
@@ -24,19 +40,23 @@ const GAP = 1.5;
 const POST_X = 1.33;
 const FRONT = 3.55;
 const BACK = 2.4;
-/** The deck over the gate: its underside, its boards' top and its middle. */
+/** The deck over the gate: its underside, its boards' top and its middle.
+ * Soldiers stand on it, so it stays where it was. */
 const DECK = 2.75;
 const FLOOR = DECK + 0.2;
 const DECK_Z = 3;
-const EAVES = 4.75;
+/** The hood's eaves, high enough that from the game camera the men at the
+ * front breastwork show under them. */
+const EAVES = 5.3;
 
-/**
- * The garrison's hall, on a plank floor down the west side. It keeps to one
- * side so its roof stands apart from the gatehouse's, with open yard beside it.
- */
-const HALL_X = -1.9;
-const HALL_Z = -1.4;
-const HALL_FLOOR = 0.3;
+/** The keep's tower: its middle, its ground storey's floor and height, and
+ * the lookout storey's floor, where the lower roof's slope passes the
+ * lookout's front and back walls. */
+const KEEP_Z = -1.95;
+const KEEP_FLOOR = 0.3;
+const HALL_HIGH = 2.5;
+const LOOKOUT_FLOOR = 3.3;
+const LOOKOUT_HIGH = 2.8;
 
 const DEGREES = 180 / Math.PI;
 
@@ -53,7 +73,6 @@ function cornerStake(x: number, z: number): Part[] {
 }
 
 function stockade(): Part[] {
-  const south = (WALL + GAP) / 2;
   /** The rails that lash the stakes together run round the outside. */
   const out = WALL + 0.19;
   const rail = 1.65;
@@ -66,10 +85,10 @@ function stockade(): Part[] {
     ...[-1, 1].flatMap(x => [
       ...cornerStake(x * WALL, WALL),
       ...cornerStake(x * WALL, -WALL),
-      box('wood', [x * south, rail, out], [WALL - GAP, 0.14, 0.1]),
-      box('wood', [x * out, rail, 0], [0.1, 0.14, WALL * 2]),
+      beam([x * GAP, rail, out], [x * WALL, rail, out], 0.14),
+      beam([x * out, rail, -WALL], [x * out, rail, WALL], 0.14),
     ]),
-    box('wood', [0, rail, -out], [WALL * 2, 0.14, 0.1]),
+    beam([-WALL, rail, -out], [WALL, rail, -out], 0.14),
   ];
 }
 
@@ -85,69 +104,52 @@ function doors(): Part[] {
 }
 
 /**
- * A breast-high plank screen along one edge of the deck, with a cap rail and
- * arrow slits. `at` is the middle of its foot.
+ * The pack's slatted breastwork, 2.5 m long and 1.3 m high with its pivot at
+ * its left end, stretched to a length. `turn` 0 runs it east.
  */
-function screen(at: Vec3, length: number, turn = 0): Part[] {
-  const [x, y, z] = at;
-  const radians = turn / DEGREES;
-  const along = (offset: number, up: number): Vec3 => [
-    x + Math.cos(radians) * offset,
-    y + up,
-    z - Math.sin(radians) * offset,
-  ];
-  const bays = Math.max(1, Math.round(length / 0.8));
-  const bay = length / bays;
-  const parts: Part[] = [
-    box('wood', at, [length, 0.78, 0.1], turn),
-    box('wood', along(0, 0.78), [length + 0.08, 0.12, 0.2], turn),
-  ];
-  for (let i = 0; i <= bays; i++) {
-    parts.push(
-      box('earth', along(i * bay - length / 2, 0), [0.12, 0.8, 0.15], turn),
-    );
-  }
-  for (let i = 0; i < bays; i++) {
-    parts.push(
-      box(
-        'charred',
-        along((i + 0.5) * bay - length / 2, 0.24),
-        [0.11, 0.36, 0.12],
-        turn,
-      ),
-    );
-  }
-  return parts;
+function breastwork(at: Vec3, length: number, turn = 0): Part {
+  return piece('SM_Bld_Platform_Wall_01', at, turn, [length / 2.5, 0.85, 1]);
 }
 
-/** The tell: a roofed lookout straddling the gate. */
+/** A roofed fighting deck straddling the gate, as the watchtower had. */
 function gatehouse(): Part[] {
-  const posts = [-POST_X, POST_X].flatMap(x => [
-    box('wood', [x, 0, FRONT], [0.36, DECK, 0.36]),
-    box('wood', [x, 0, BACK], [0.36, DECK, 0.36]),
-  ]);
   const hoodTie = EAVES - 0.2;
+  const half = 1.7;
+  const south = DECK_Z + 0.88;
+  const north = DECK_Z - 0.88;
   return [
-    ...posts,
+    ...[-POST_X, POST_X].flatMap(x => [
+      post(x, FRONT, DECK, 0, 0.42),
+      post(x, BACK, DECK, 0, 0.42),
+    ]),
     // Two heavy beams carry the boards; the front one is the gate's lintel.
-    box('wood', [0, DECK - 0.24, FRONT + 0.05], [3.4, 0.24, 0.36]),
-    box('wood', [0, DECK - 0.24, BACK], [3.4, 0.24, 0.3]),
-    box('wood', [0, DECK, DECK_Z], [3.4, FLOOR - DECK, 1.76]),
-    ...screen([0, FLOOR, 3.8], 3.36),
-    // The back screen leaves a gap where the ladder comes up.
-    ...screen([-0.68, FLOOR, 2.2], 2),
-    ...screen([1.45, FLOOR, 2.2], 0.46),
-    ...screen([-1.63, FLOOR, DECK_Z], 1.6, 90),
-    ...screen([1.63, FLOOR, DECK_Z], 1.6, 90),
+    beam(
+      [-half, DECK - 0.36, FRONT + 0.05],
+      [half, DECK - 0.36, FRONT + 0.05],
+      0.36,
+    ),
+    beam([-half, DECK - 0.3, BACK], [half, DECK - 0.3, BACK], 0.3),
+    piece('SM_Bld_Base_Floor_Combined_01', [-half, FLOOR - 0.01, north], 0, [
+      (half * 2) / 2.5,
+      2,
+      1.76 / 2.5,
+    ]),
+    // Breastworks round the deck, with a gap at the back where the ladder
+    // comes up.
+    breastwork([-half, FLOOR, south - 0.08], half * 2),
+    breastwork([half - 0.08, FLOOR, south], 1.76, 90),
+    breastwork([-half + 0.08, FLOOR, north], 1.76, -90),
+    breastwork([half, FLOOR, north + 0.08], 0.55, 180),
+    breastwork([-0.35, FLOOR, north + 0.08], half - 0.35, 180),
     // The hood on four posts, as the watchtower had.
     ...[-1.5, 1.5].flatMap(x => [
-      box('wood', [x, FLOOR, 2.38], [0.2, EAVES + 0.3 - FLOOR, 0.2]),
-      box('wood', [x, FLOOR, 3.62], [0.2, EAVES + 0.3 - FLOOR, 0.2]),
-      box('wood', [x, hoodTie, DECK_Z], [0.14, 0.15, 1.24]),
+      post(x, 2.38, EAVES + 0.3 - FLOOR, FLOOR, 0.22),
+      post(x, 3.62, EAVES + 0.3 - FLOOR, FLOOR, 0.22),
+      beam([x, hoodTie, 2.38], [x, hoodTie, 3.62], 0.15),
     ]),
-    box('wood', [0, hoodTie, 2.38], [3, 0.15, 0.15]),
-    box('wood', [0, hoodTie, 3.62], [3, 0.15, 0.15]),
-    {roof: 'thatch', at: [0, EAVES, DECK_Z], size: [3.6, 1.96, 1.15]},
+    beam([-1.5, hoodTie, 2.38], [1.5, hoodTie, 2.38], 0.15),
+    beam([-1.5, hoodTie, 3.62], [1.5, hoodTie, 3.62], 0.15),
+    {roof: 'thatch', at: [0, EAVES, DECK_Z], size: [3.7, 1.9, 1.1]},
     // The watchtower's alarm bell, still hung from the front beam.
     piece('SM_Bld_Shrine_02_Bell_01', [0.7, hoodTie + 0.02, 3.62], 0, 0.4),
     {
@@ -159,80 +161,92 @@ function gatehouse(): Part[] {
   ];
 }
 
-function hall(): Part[] {
-  return [
-    box('wood', [HALL_X, 0, HALL_Z], [2.75, HALL_FLOOR, 3.95]),
-    box('wood', [HALL_X, 0, HALL_Z + 2.15], [1.2, 0.15, 0.36]),
-    // The ridge runs north to south, so the gable and door face the gate.
-    ...house({
-      at: [HALL_X, HALL_FLOOR, HALL_Z],
-      size: [2.4, 3.6],
-      height: 2.4,
-      front: ['door'],
-      back: ['plain'],
-      left: ['plain', 'plain'],
-      right: ['slats', 'slats'],
-      rise: 1.5,
-      eaves: [0.4, 0.45],
-      ridge: 'z',
-    }),
-  ];
+/** A storey's walls without the code roof the kit would add. */
+function storey(spec: Omit<Parameters<typeof house>[0], 'rise'>): Part[] {
+  return house({...spec, rise: 1}).filter(part => !('roof' in part));
 }
 
 /**
- * A standing spear. The pack's pivot is at the grip, so lift it to put the
- * butt on the ground.
+ * The keep: a square tower on a low plank floor, with a narrower lookout
+ * storey on its ridge. The lookout's roof turns its gable to the gate, so
+ * from the game camera it stands over the gatehouse as the fort's tallest
+ * thing, and the yard either side of it stays open.
  */
-function spear(x: number, z: number): Part {
-  return piece('SM_Wep_Spear_02', [x, 0.98, z], 90);
-}
-
-/** A rail on two posts with the garrison's spears stood against it. */
-function spearStand(x: number, z: number): Part[] {
+function keep(): Part[] {
+  const hallTop = KEEP_FLOOR + HALL_HIGH;
   return [
-    box('wood', [x - 0.75, 0, z - 0.08], [0.12, 1.15, 0.12]),
-    box('wood', [x + 0.75, 0, z - 0.08], [0.12, 1.15, 0.12]),
-    box('wood', [x, 1.05, z - 0.08], [1.7, 0.1, 0.1]),
-    ...[-0.5, -0.17, 0.17, 0.5].map(dx => spear(x + dx, z)),
+    // The plank floor, a step up from the yard.
+    piece(
+      'SM_Bld_Base_Floor_Combined_01',
+      [-1.55, KEEP_FLOOR, KEEP_Z - 1.35],
+      0,
+      [3.1 / 2.5, 3, 2.7 / 2.5],
+    ),
+    piece('SM_Bld_Steps_01', [0, 0, KEEP_Z + 1.8], 0, [0.9, 0.6, 0.7]),
+    ...storey({
+      at: [0, KEEP_FLOOR, KEEP_Z],
+      size: [2.8, 2.4],
+      height: HALL_HIGH,
+      front: ['door'],
+      back: ['lattice'],
+      left: ['lattice'],
+      right: ['lattice'],
+    }),
+    {roof: 'thatch', at: [0, hallTop - 0.25, KEEP_Z], size: [3.7, 3.3, 1.4]},
+    ...storey({
+      at: [0, LOOKOUT_FLOOR, KEEP_Z],
+      size: [2, 1.5],
+      height: LOOKOUT_HIGH,
+      front: ['lattice'],
+      back: ['lattice'],
+      left: ['lattice'],
+      right: ['lattice'],
+    }),
+    {
+      roof: 'thatch',
+      at: [0, LOOKOUT_FLOOR + LOOKOUT_HIGH - 0.25, KEEP_Z],
+      turn: 90,
+      size: [2.7, 3, 1.6],
+    },
   ];
 }
 
-/** Trodden earth in overlapping patches, as under the watchtower. */
-const yard: readonly Part[] = [
-  block('drum', 'earth', [0, 0, 0.3], [6.8, 0.03, 6.2]),
-  block('drum', 'earth', [-1.2, 0, 1.4], [4, 0.035, 3.6], 15),
-  block('drum', 'earth', [1.5, 0, 0.8], [3.6, 0.04, 4], -10),
-  // The way in.
-  box('earth', [0, 0, 3.84], [2.3, 0.03, 0.3]),
-];
+/** Trodden earth in front of the gate; the yard's is the ground's own. */
+const way: readonly Part[] = [box('earth', [0, 0, 3.84], [2.3, 0.03, 0.3])];
 
-/** What the garrison keeps at hand, in the open side of the yard. */
-const stores: readonly Part[] = [
-  ...spearStand(1.7, -3),
-  // Standing shields, ready to be carried out to the wall.
-  piece('SM_Prop_Shield_01', [0.15, 0, -2.55], 0, 0.9),
-  piece('SM_Prop_Shield_01', [2.75, 0, -1.75], -70, 0.9),
-  piece('SM_Prop_StrawBag_Pile_01', [2.55, 0, 0.1], 80, 0.8),
-  piece('SM_Prop_Target_01', [1.15, 0, -1.2], -25),
-  piece('SM_Prop_Barrel_01', [-2.85, 0, 1.7]),
-  piece('SM_Prop_Brazier_01', [2.85, 0, 2.2]),
-  piece('SM_Prop_Brazier_01_Insert_01', [2.85, 0, 2.2]),
+/** What the garrison keeps at hand, round the open yard. */
+const yard: readonly Part[] = [
+  // Spears racked against the west stockade, facing the yard.
+  ...spearRack(-3.05, 0.4, 90),
+  // Armour on its stand, by the keep's door.
+  piece('SM_Prop_Armor_Stand_02', [1.9, 0, 0.35], -25),
+  piece('SM_Prop_Armor_Stand_02_Insert_01', [1.9, 0, 0.35], -25),
+  // The archers' straw target, east of the keep.
+  piece('SM_Prop_Target_01', [2.65, 0, -1.8], -70),
+  // Mantlets stood ready to be carried out to the wall.
+  mantlet(-2.75, -2.6, 90),
+  mantlet(3, 1.6, -90),
+  // The watch fires inside the gate, and wood for them.
+  ...brazier(-1.95, 2.85),
+  ...brazier(1.95, 2.85),
+  firewood(-1.9, 0.6, 20),
+  piece('SM_Prop_Barrel_01', [-2.6, 0, -1.55]),
 ];
 
 const fort: BuildingRecipe = {
   key: 'fort',
   name: 'Fort',
   size: 2,
-  tell: 'roofed lookout over the gate of a tall stockade',
+  tell: 'stockade with a gate lookout and a two-storey keep rising behind',
   parts: [
-    ...yard,
+    ...way,
     ...stockade(),
     ...doors(),
     ...gatehouse(),
-    ...hall(),
-    ...stores,
+    ...keep(),
+    ...yard,
     {flag: true, at: [-2.75, 0, 3.05], turn: 180, height: 4.8},
-    flag(2.75, 3.05, 4.8),
+    {flag: true, at: [2.75, 0, 3.05], height: 4.8},
   ],
 };
 
