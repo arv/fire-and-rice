@@ -103,6 +103,7 @@ export class Camera {
     const endDrag = (): void => void (this.#drag = null);
     canvas.addEventListener('pointerup', endDrag, {signal});
     canvas.addEventListener('pointercancel', endDrag, {signal});
+    canvas.addEventListener('lostpointercapture', endDrag, {signal});
     window.addEventListener(
       'keydown',
       e => {
@@ -115,7 +116,20 @@ export class Camera {
       {signal},
     );
     window.addEventListener('keyup', e => this.#held.delete(e.code), {signal});
-    window.addEventListener('blur', () => this.#held.clear(), {signal});
+    // Nothing is heard from a page that is not looked at: the keyup and the
+    // pointerup both go elsewhere.
+    const letGo = (): void => {
+      this.#held.clear();
+      this.#drag = null;
+    };
+    window.addEventListener('blur', letGo, {signal});
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) letGo();
+      },
+      {signal},
+    );
     this.#edge = watchEdges(signal, () => this.#drag !== null);
     this.apply();
   }

@@ -41,6 +41,7 @@ import {
   SUN_STRENGTH,
 } from './palette.ts';
 import {People} from './people.ts';
+import {nearestPerson} from './picking.ts';
 import {ReachLayer} from './reachLayer.ts';
 import {SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
@@ -524,16 +525,15 @@ export function createMatchView(init: MatchViewInit): WorldView {
       const tileY = Math.floor(at.y);
       const {map} = world;
       if (!inBounds(tileX, tileY, map.size)) return null;
-      let unitId = -1;
-      let best = PICK_RADIUS;
-      for (const u of people.drawn) {
-        const s = toScreen(rect, u);
-        const d = Math.hypot(s.x - clientX, s.y - clientY);
-        if (d < best) {
-          best = d;
-          unitId = u.id;
-        }
-      }
+      const unitId = nearestPerson(
+        people.drawn,
+        camera.three,
+        rect,
+        clientX,
+        clientY,
+        PICK_RADIUS,
+        hitBuilding.id >= 0 ? hitBuilding.distance : Infinity,
+      );
       return {
         x: at.x,
         y: at.y,

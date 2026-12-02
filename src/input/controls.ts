@@ -180,6 +180,20 @@ export class Controls {
     canvas.addEventListener('pointermove', e => this.#move(e), {signal});
     canvas.addEventListener('pointerup', e => this.#up(e), {signal});
     canvas.addEventListener('pointercancel', () => this.#abort(), {signal});
+    // The browser took the capture without a pointerup (it is also sent after
+    // a normal one, when there is nothing left to call off).
+    canvas.addEventListener('lostpointercapture', () => this.#abort(), {
+      signal,
+    });
+    // A pointerup never comes to a page that is no longer looked at.
+    window.addEventListener('blur', () => this.#abort(), {signal});
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) this.#abort();
+      },
+      {signal},
+    );
     canvas.addEventListener('pointerleave', () => (this.#pointer = null), {
       signal,
     });
@@ -981,6 +995,11 @@ export class Controls {
     if (e.code === 'Escape' || e.key === 'Escape') {
       // An open window takes it: the browser closes the window.
       if (windowIsOpen()) return;
+      // A band half drawn is the first thing it calls off.
+      if (this.#press || this.#aimingTouch) {
+        this.#abort();
+        return;
+      }
       const chord = buildChord();
       // One step at a time: the category first, then the chord.
       if (chord) setBuildChord(chord.tab === null ? null : {tab: null});
