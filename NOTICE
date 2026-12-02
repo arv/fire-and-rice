@@ -14,5 +14,12 @@ License above and keeps its own terms:
   - Nunito (The Nunito Project Authors) — SIL Open Font License 1.1; see
     public/fonts/OFL-Nunito.txt
 
+  - Everything in synty/glb: converted from Synty Studios' POLYGON packs,
+    bought on Fab under its Standard License (https://www.fab.com/eula). It
+    may be shared only with collaborators on this game, in a private
+    repository. Never publish it, and do not extract or reuse it. See
+    docs/rebuild/asset-licence.md.
+  - synty/animals (Quaternius, Ultimate Animated Animal Pack): CC0
+
 three.js (MIT) and SolidJS (MIT) are dependencies rather than bundled
 source; their licenses travel with the packages.

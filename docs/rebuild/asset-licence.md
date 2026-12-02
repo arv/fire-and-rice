@@ -10,8 +10,12 @@ The verdicts below are unchanged: §4c's extraction rule is still unclear.
 
 Later decision (Erik, 2026-12-01): the game's converted copy is committed in
 `synty/` for now ("It's okay for now. I'm not gonna release this anytime
-soon.", then "Commit it", after being told verdict 3). It has not been pushed;
-a push to the public repo would go against verdict 3.
+soon.", then "Commit it", after being told verdict 3). It has not been pushed
+to the public repo, and must not be (verdict 3).
+
+Later decision (Erik, 2026-12-02): the rebuild is pushed to a private repo of its
+own, `arv/serf-sengoku`. Never push this branch, or any branch made from it, to
+the public `arv/serf`.
 
 ## Verdicts
 
