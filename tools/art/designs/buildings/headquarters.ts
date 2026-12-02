@@ -125,9 +125,10 @@ const lookout: Part[] = [
 
 const yard: Part[] = [
   // (The trodden earth is the ground's own: render/pathPaint.ts.)
-  // The owner's banners, in pairs. A banner hangs east of its pole, so the
-  // poles are not quite mirrored.
-  ...[-5.6, -4.6, 3.9, 4.9].map(x => flag(x, 4.9, 5.2)),
+  // The owner's banners, a pair each side, their cross-bars reaching inwards.
+  ...[-5.4, 5.4].flatMap(x =>
+    [4.9, 3.5].map(z => flag(x, z, 5.2, x < 0 ? 0 : 180)),
+  ),
   // The war drum, down in its stand's cradle.
   piece('SM_Prop_Drum_Stand_01', [2.7, 0, 2.9], -20, 1.6),
   piece('SM_Prop_Drum_01', [2.7, 0.415, 2.9], -20, 1.6),

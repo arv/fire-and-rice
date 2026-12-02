@@ -213,6 +213,16 @@ A cross gable (ridge turned 90°, `ends: [true, false]`, its far end buried in
 the main slope) breaks the front over the door. Its ridge must stay below the
 main roof where the far end ends, or it pokes out of the back.
 
+**Banners.** A building's banner is the pack's `SM_Prop_Banner_04` pole (4.66 m,
+cross-bar reaching 1.22 m along its +z, cords; 752 triangles), scaled to the
+flag's height, with our team-coloured cloth laid over the pack's own. The pack's
+cloth is navy with a fixed crest in the same mesh as the pole, so it cannot be
+recoloured without a texel mask in the building bake (as `jacket.ts` does for
+settlers); covering it keeps the owner's colour exact. `Banner_02`/`_10` are
+8.3 m, `_03` 5.2 m, `_05` is the fan standard, `_01`, `_06`..`_08` hang cloth
+only (112 to 196 triangles). Soldiers' back banners (`unit.ts`) still use the
+old box flag: hundreds are drawn at once, and the pole alone costs 752.
+
 **The tile colour is slate** (`T_Roof_01_TGA.png` holds only slate and planks).
 Synty's screenshots show red and green roofs: those are Unreal material
 variants that the export did not carry, so our roofs are dark where theirs

@@ -132,6 +132,47 @@ export function buildFlag(part: FlagPart, team: number): THREE.Object3D {
   return group;
 }
 
+/** The pack's nobori pole: 4.66 m high, its cross-bar reaching 1.22 m along
+ * its own +z, with cords. The export lost its cloth. */
+const POLE = 'SM_Prop_Banner_04';
+const POLE_HEIGHT = 4.66;
+
+/**
+ * An owner's banner, a tall nobori: the pack's pole, cross-bar and cords, with
+ * a cloth of the owner's colour laid over the pack's own (which is navy with a
+ * fixed crest, in the same mesh as the pole) and a plain square mark. The game
+ * colours the cloth by `team`.
+ */
+async function buildPackFlag(
+  library: ArtLibrary,
+  part: FlagPart,
+  team: number,
+): Promise<THREE.Object3D> {
+  const group = new THREE.Group();
+  const scale = part.height / POLE_HEIGHT;
+  const pole = await library.piece(POLE);
+  pole.rotation.y = Math.PI / 2;
+  pole.scale.setScalar(scale);
+  const cloth = new THREE.Mesh(blocks.box, clothFor(team));
+  cloth.userData['team'] = true;
+  const length = part.height * 0.52;
+  // Hung from just under the bar, along its length, a little off the pole.
+  cloth.scale.set(1.04 * scale, length, 0.03);
+  cloth.position.set(0.62 * scale, part.height - 0.28 * scale - length, 0);
+  const mark = new THREE.Mesh(blocks.box, surfaceMaterial('cloth'));
+  mark.scale.set(0.38 * scale, 0.38 * scale, 0.045);
+  mark.position.set(
+    0.62 * scale,
+    part.height - 0.28 * scale - length * 0.32,
+    0,
+  );
+  for (const mesh of [cloth, mark]) mesh.castShadow = true;
+  group.add(pole, cloth, mark);
+  group.position.set(...part.at);
+  group.rotation.y = (part.turn ?? 0) * RADIANS;
+  return group;
+}
+
 async function build(
   library: ArtLibrary,
   part: Part,
@@ -143,7 +184,7 @@ async function build(
     return object;
   }
   if ('block' in part) return buildBlock(part, options.painted);
-  if ('flag' in part) return buildFlag(part, options.team);
+  if ('flag' in part) return buildPackFlag(library, part, options.team);
   if ('field' in part) return buildField(part);
   if ('fish' in part) {
     const fish = buildFish(part.fish);
