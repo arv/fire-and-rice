@@ -3,7 +3,7 @@
  * yard. Four legs lean in as they rise, crossed by ties and braces, to a
  * railed plank deck three men high. Over the deck a small, steep thatched
  * hood stands high on its own posts, with knee braces under its beams and
- * its swept ridge and crossed timbers turned to the front, so the tower
+ * its gable and crossed timbers turned to the front, so the tower
  * reads tall and slim. The war drum stands on the deck, the alarm bell
  * hangs at the front, and the yard below is fenced with sharpened stakes
  * and mantlets, with a watch fire by the owner's banner. Nothing is walled, so it stays unlike the fort it upgrades
@@ -224,7 +224,6 @@ const watchtower: BuildingRecipe = {
     // tower reads tall and slim and the deck shows round it.
     {
       roof: 'thatch',
-      swept: true,
       at: [0, EAVES, NORTH],
       turn: 90,
       size: [3.3, 3.3, 2.3],
