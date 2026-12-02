@@ -164,6 +164,16 @@ let grass: THREE.DataTexture | null = null;
 let earth: THREE.DataTexture | null = null;
 
 const grassDetail = (): THREE.DataTexture => (grass ??= paintGrass().detail());
+
+/** Paints the ground's pictures now, which are made once and kept, so that
+ * the first match does not wait for the paint: the menu does it while idle,
+ * and a match started in a hurry while its world is being made. */
+export function warmGroundTextures(): void {
+  grassDetail();
+  soilDetail();
+  cobbleTexture();
+  wearTexture();
+}
 const soilDetail = (): THREE.DataTexture => (earth ??= paintSoil().detail());
 
 /**
