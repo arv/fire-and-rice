@@ -310,11 +310,10 @@ Rules:
   changes: their own commit, reported at once.
 
 **Progress:** all of wave 2 is merged (2026-12-01), on Erik's "merge wave 2".
-Open: what a besieged castle recruits and receives; what happens when a
-stipend goes unpaid. Stone walls and fertilising can be paid for but do
-nothing (being built), and there is no victory screen. The demolish refund goes straight to
-the HQ, rounded down per material; neither was Erik's choice. Mounted soldiers
-can still visibly overlap in crowds.
+Open: what a besieged castle recruits and receives. (Unpaid stipends, stone
+walls, fertilising and winning came later, in wave 4 and the playtest fixes.)
+The demolish refund goes straight to the HQ, rounded down per material, which
+was not Erik's choice. Mounted soldiers can still visibly overlap in crowds.
 
 **Art in the game** (merged 2026-12-01): the designs for the 26 buildings and
 the units, merged ahead of wave 5; how they are drawn and what that costs is in
@@ -350,8 +349,7 @@ when their branches are merged.
 | Edge scrolling | Merged 2026-12-01: in full screen only, as in the old game (`?edge=window` on a dev server); no pointer lock |
 | Tooltips on everything, from one shared class | Merged 2026-12-01: native popovers with anchor positioning (Erik); "Keep it native", so only Chrome and Edge show them. Shortcuts show in them |
 
-Winning (conquest, prestige, an end screen, surrender) stays in wave 4, so a
-match against the computer cannot end yet.
+Winning (conquest, prestige, an end screen, surrender) came with wave 4.
 
 ### Wave 4 (started 2026-12-01)
 
@@ -362,7 +360,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Tier III economy: harbour, boats, saltpetre (with free markets' discount), powder, matchlocks, musketeers, tea | Merged 2026-12-01. Boats choose loads automatically (Erik: "Automatically"); not tried in multiplayer |
 | Policies, and the castle town | Merged 2026-12-01. Unpaid stipend (Erik: "Army fights weaker"): −25% damage, no healing or ranks until paid |
 | Winning: conquest, prestige and its countdown, surrender, end screen, server-decided matches | Merged 2026-12-01. Prestige goal 300 (Erik) |
-| Replay pin and determinism golden (old-fixes lesson L1) | On branch, not merged. `src/shared/replayVersion.test.ts` pins a hash of the git-tracked sim files and the world hash of a scripted 20-minute three-seat match, in `src/shared/replayPin.json`. After a merge that touches the sim, re-pin: `REPLAY_PIN_UPDATE=1 pnpm exec vitest run src/shared/replayVersion.test.ts`; never hand-merge the hashes |
+| Replay pin and determinism golden (old-fixes lesson L1) | Merged. `src/shared/replayVersion.test.ts` pins a hash of the git-tracked sim files and the world hash of a scripted 20-minute three-seat match, in `src/shared/replayPin.json`. After a merge that touches the sim, re-pin: `REPLAY_PIN_UPDATE=1 pnpm exec vitest run src/shared/replayVersion.test.ts`; never hand-merge the hashes |
 | Screens: distribution, statistics, clickable notifications, minimap overlays | Merged 2026-12-01. Rivals' army and rice stay hidden until the match ends (Erik: "Keep them hidden"); only prestige compares live. Known: the top bar wraps to two rows at 1280 px |
 | Map editor finish | Merged 2026-12-01: map checks, fairness table, buildable-room view, new brushes, safe saving |
 | New campaign | Merged 2026-12-01: five missions as outlined (Erik: "Build the five missions as outlined"), from The Mountain Valley to The Road to Kyoto. Only mission 1 has been played by hand; 2–5 are won by a headless stand-in. Mission 4 may be too easy. Erik then asked for a policy mission: "The House Laws" is merged as a sixth mission, with save and replay versions raised to 101 (old saves and replays are refused); not yet played by hand |
@@ -397,8 +395,8 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Look toward Battle Realms and Synty's promo shots (Erik) | Merged: golden low sun, cool shade, haze, colour grade, a lighter patchy meadow; buildings sit in packed earth (no headquarters slab); mines follow slopes on a skirt; rock, sulfur, iron sand and fishing spots restyled. Synty trees tried and reverted (Erik: painted only). Frame cost not measured |
 | Doodads from the old game (Erik) | Merged: meadow scatter, pond plants, bank stones, butterflies at true size (Erik: "Real size") |
 | Footprints from the old game (Erik) | Merged: prints on grass that fade; none on paved roads |
-| Rice paddy, second try (Erik, on Fable) | Merged: cut into the ground and bending with the terrain, grassy banks, seasonal rice, sky-reflecting water, visible upgrades; one ground-fitting path shared with the look branch. The farmer still works from the door |
-| Lessons from the old game's fixes (Erik) | Review done (`old-fixes-review.md` in the shared notes): 15 ranked lessons, run locally five at a time. Merged: replay pin and determinism golden; demolish/pause/market/harbour fuzz (no bugs found); lost WebGL context recovery and per-match GPU cleanup; fog leak test over every order kind (one fix: a person builds only where it sees; replay 104). AI stall watchdog nearly done. Queued: input tests, HUD counts, save policy, unreachable carriers |
+| Rice paddy, second try (Erik, on Fable) | Merged: cut into the ground and bending with the terrain, grassy banks, seasonal rice, sky-reflecting water, visible upgrades; one ground-fitting path shared with the look branch |
+| Lessons from the old game's fixes (Erik) | Review done (`old-fixes-review.md` in the shared notes): 15 ranked lessons, run locally five at a time. Merged: replay pin and determinism golden; demolish/pause/market/harbour fuzz (no bugs found); lost WebGL context recovery and per-match GPU cleanup; fog leak test over every order kind (one fix: a person builds only where it sees; replay 104). AI stall watchdog too (below). The last four are running: see "What is left" |
 | Market shows stock on each sale button (Erik) | Merged here (`7c3289f5`) |
 | Fishery and harbour jetties into real water (Erik) | Merged: fishery on piles at the bank with a level jetty; harbour pier over the sea, boats moored afloat; no footing skirt (`noFooting`). Erik: "good enough" for the harbour |
 | AI stall watchdog (lesson L6) | Merged: stall test over seeds and map sizes; a seat left with only its castle rebuilds. Replay 105 |
@@ -407,19 +405,37 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Chimney smoke, ported from main (Erik: "still looks bad") | Merged: six puffs per flue at main's timing, half main's size for this view |
 | Fields without slabs (Erik: "No more slabs please") | Merged: paddy on the ground with no pad; tea as leafy clipped hedge rows with earth paths (Erik approved) |
 | Iron sand pit on hills (Erik: "looks like a tower") | Merged: the sim eases the hillside into a levelled site instead of leaving a cliff; the footing bank stops at about 1 m. Replay 106 |
-| Selection look from main (Erik: the selection rect "looks ugly") | Merged: soft turning rings for people; a glowing band on the ground for a selected building (new, main had none), a thin faint outline on hover (Erik: dim it); reach and helped buildings in a thin, see-through light blue (Erik: soften it); the drag box matches. Gold kept |
+| Selection look from main (Erik: the selection rect "looks ugly") | Merged: smooth, thin, slightly brushed rings that turn slowly under people (the first, scalloped ones looked jagged up close); a glowing band on the ground for a selected building (new, main had none), a thin faint outline on hover (Erik: dim it); reach and helped buildings in a thin, see-through light blue (Erik: soften it); the drag box matches. Gold kept |
 | Loading screen (Erik: box models show first) | Merged: ink circle and progress bar until the art, shaders and first frame are ready; skirmish, mission, save and replay hold their first tick, multiplayer runs on behind it; gives up after 20 s. Multiplayer and the 20 s limit not tried in a browser |
 | Rice paddy farmer works in the field | Merged |
 | Workers animate while paused (Erik) | Merged: the view runs on the game's pace; pause freezes, 2×/4× speed up |
 
-### Later
+### What is left
 
-- **Wave 3:** AI opponent at Normal and submission (merged). Easy and Hard come after wave 5.
-- **Wave 4:** tier III (harbours and boats, saltpetre, powder, muskets, tea),
-  policies, prestige and winning, distribution and statistics screens, minimap
-  overlays, new campaign, map editor finish.
-- **Wave 5:** Synty art (conversion script, palette, roofs by tier), worker
-  and soldier animations, sound.
+Waves 3, 4 and 5 are merged; the tables above say what each part does and
+what was not checked. Running since 2026-12-02, each on its own branch:
+
+| Task | State |
+|---|---|
+| Iron sand deposit (Erik: "What is this dark blob?") | Running: soft dark sand that fades into the grass |
+| Idle workers share a spot (Erik) | Running: a spot each; takes replay 107 |
+| Input tests (lesson L7) | Running |
+| Screen counts equal what the sim uses (lesson L5) | Running |
+| Old saves stay listed and labelled (lesson L11); drag saves and replays out to the desktop and back in (Erik: "got lost in the transition") | Running |
+| Carriers that cannot reach a pickup (lesson L4) | Running: replay 108 if the sim changes |
+
+Not started:
+
+- **Easy and Hard opponents**, the only part of waves 3 to 5 not built. They
+  play as Normal (Easy waits until minute 30). Waits for more playtesting.
+- **Shipping the art.** A deployed build still draws stand-ins.
+
+Needs Erik, or a person at the screen:
+
+- Listen to the sounds.
+- Play missions 2 to 6 by hand. Mission 4 may be too easy.
+- Judge the animations in motion.
+- Try boats and the loading screen in multiplayer.
 
 ## Working together
 
