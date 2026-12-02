@@ -15,6 +15,7 @@ import {
   TABLE_ROWS,
   TABLE_WIDTH,
   treeOffset,
+  winterLight,
   yearLook,
   yearPhase,
 } from './seasonLook.ts';
@@ -115,6 +116,15 @@ describe('the rest of the land', () => {
     expect(crownSnow(at(1, 0.5))).toBe(0);
     expect(crownSnow(at(2, 0.5))).toBe(0);
     expect(crownSnow(at(3, 0.5))).toBe(1);
+  });
+
+  test('winter light comes and goes with the snow and touches no other season', () => {
+    for (const season of [0, 1, 2]) {
+      expect(winterLight(at(season, 0.5))).toBe(0);
+    }
+    expect(winterLight(0)).toBe(0);
+    expect(winterLight(at(3, 0.5))).toBe(1);
+    expect(winterLight(1 - 1e-9)).toBeCloseTo(0, 4);
   });
 
   test('grass goes from fresh to nothing to gold to muted', () => {

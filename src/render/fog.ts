@@ -35,6 +35,9 @@ export class Fog {
     uFogMap: THREE.IUniform<THREE.DataTexture>;
     uFogSize: THREE.IUniform<number>;
     uFogOn: THREE.IUniform<number>;
+    /** How much of the grade's warm light is left: 1 in the year, less in
+     * midwinter, so that snow stays white (seasonLook.ts, `winterLight`). */
+    uGradeWarm: THREE.IUniform<number>;
   };
 
   constructor(size: number, viewer: Owner, explored?: Uint8Array) {
@@ -59,6 +62,7 @@ export class Fog {
       uFogMap: {value: this.#texture},
       uFogSize: {value: size},
       uFogOn: {value: 0},
+      uGradeWarm: {value: 1},
     };
   }
 
@@ -214,7 +218,8 @@ export function fogged<M extends THREE.Material>(material: M, fog: Fog): M {
 varying vec2 vFogAt;
 uniform sampler2D uFogMap;
 uniform float uFogSize;
-uniform float uFogOn;`,
+uniform float uFogOn;
+uniform float uGradeWarm;`,
       )
       .replace(
         '#include <dithering_fragment>',
@@ -225,7 +230,7 @@ uniform float uFogOn;`,
   vec3 c = gl_FragColor.rgb;
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(l), c, 1.07);
-  c *= mix(vec3(0.88, 0.97, 1.03), vec3(1.05, 1.0, 0.92), smoothstep(0.08, 0.7, l));
+  c *= mix(vec3(0.88, 0.97, 1.03), mix(vec3(1.0), vec3(1.05, 1.0, 0.92), uGradeWarm), smoothstep(0.08, 0.7, l));
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.3);
   gl_FragColor.rgb = clamp(c, 0.0, 1.0);
 }

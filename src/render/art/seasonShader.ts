@@ -68,6 +68,13 @@ export function disposeYear(uniforms: SeasonUniforms): void {
   uniforms.uSeasonTable.value.dispose();
 }
 
+/** The colour of snow as it lies, in the shaders' linear light, before the
+ * light falls on it: every snow in the game is this (the ground's, the
+ * grass clumps', the roofs' and the crowns'), so that they match. Tuned by
+ * the pixels it comes out as in the sun (white, with cool shade), not by the
+ * number. */
+export const SNOW_ALBEDO = 'vec3( 1.0, 1.05, 1.15 )';
+
 /** How much snow lies on the roofs, 0..1: the ground's own, which the match
  * view eases over a few seconds as winter comes and goes. */
 export const roofSnow = {value: 0};
@@ -108,7 +115,7 @@ export function snowyRoofs(material: THREE.Material): void {
         `#include <color_fragment>
 {
   float lies = smoothstep( 0.6, 0.9, vRoofUp ) * ( 1.0 - vArt.y ) * uRoofSnow;
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.74, 0.8, 0.88 ), lies * 0.93 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, ${SNOW_ALBEDO}, lies * 0.93 );
 }`,
       );
   };
@@ -183,7 +190,7 @@ ${SEEDS}
   vec3 ochre = mix( vec3( 1.0 ), vec3( 0.84, 0.63, 0.26 ), 0.4 );
   vSeasonShade = seasonSeed.b > 0.87 ? ochre : cool;
   #ifdef USE_COLOR
-  vSeasonLeafy = smoothstep( 1.02, 1.1, color.g / max( max( color.r, color.b ), 0.001 ) );
+  vSeasonLeafy = smoothstep( 0.78, 0.9, color.g / max( max( color.r, color.b ), 0.001 ) );
   #else
   vSeasonLeafy = 1.0;
   #endif
@@ -207,7 +214,7 @@ const LEAF_FRAGMENT = (cards: boolean): string => /* glsl */ `
   base = mix( base, min( tint * rel, vec3( 1.5 ) ), vSeasonC.z * vSeasonLeafy );
   // Snow, on what faces the sky, in patches.
   float lies = smoothstep( 0.45, 0.9, vSeasonUp ) * step( vSeasonCard, 0.78 );
-  base = mix( base, vec3( 0.68, 0.74, 0.8 ), min( 1.0, vSeasonC.w * lies * vSeasonLeafy ) );
+  base = mix( base, ${SNOW_ALBEDO}, min( 1.0, vSeasonC.w * lies * vSeasonLeafy ) );
   diffuseColor.rgb = base;
 }`;
 
