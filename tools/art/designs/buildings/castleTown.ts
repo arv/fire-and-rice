@@ -131,6 +131,33 @@ function store(): Part[] {
   ];
 }
 
+/**
+ * A signboard raised on two posts over a row's ridge, clear of its cap, near
+ * the row's south end. `apart` is how far each post stands from the ridge.
+ */
+function roofSign(
+  name: string,
+  x: number,
+  scale: number,
+  apart: number,
+): Part[] {
+  const run = WIDE / 2 + 0.35;
+  const rise = 1.3;
+  const ridge = eaveY(SHOP_HIGH, WIDE / 2, run, rise) + rise;
+  // The cap stands about 0.3 m over the ridge line.
+  const board = ridge + 0.45;
+  const z = FRONT + 0.6;
+  // Each post starts under the tiles where the slope passes it.
+  const foot = ridge - (rise * apart) / run - 0.1;
+  const post = (dx: number): Part =>
+    piece('SM_Prop_Pole_01', [x + dx, foot, z - 0.03], 0, [
+      1.6,
+      (board + 0.15 - foot) / 5.15,
+      1.6,
+    ]);
+  return [post(-apart), post(apart), piece(name, [x, board, z], 0, scale)];
+}
+
 /** The tall house of the town's leading merchant. */
 function merchantHouse(): Part[] {
   const z = -4.1;
@@ -191,9 +218,9 @@ const castleTown: BuildingRecipe = {
     // One long roof over each row of two shops.
     ...row(-1),
     ...row(1),
-    // Signboards standing on the ridges, facing the way in.
-    piece('SM_Prop_Sign_02', [-ROW, 3.95, FRONT + 0.6], 0, 1.35),
-    piece('SM_Prop_Sign_01', [ROW, 3.95, FRONT + 0.6], 0, 1.3),
+    // Signboards standing on the ridges on two posts, facing the way in.
+    ...roofSign('SM_Prop_Sign_02', -ROW, 1.35, 0.7),
+    ...roofSign('SM_Prop_Sign_01', ROW, 1.3, 0.35),
     // Red lanterns hung at the street corners of the front shops.
     piece('SM_Prop_Lantern_02', [-STALL - 0.6, 1.95, FRONT + DEEP / 2 + 0.25]),
     piece('SM_Prop_Lantern_02', [STALL + 0.6, 1.95, FRONT + DEEP / 2 + 0.25]),
