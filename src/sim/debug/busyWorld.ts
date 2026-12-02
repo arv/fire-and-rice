@@ -16,6 +16,7 @@ import * as Terrain from '../ids/terrainIdEnum.ts';
 import type {BuildingTypeId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
 import {playMin} from '../map.ts';
+import {TRADE_GOODS} from '../market.ts';
 import {isUpgrading} from '../systems/constructionCrew.ts';
 import {boatOf} from '../systems/shipping.ts';
 import {cargoSlice} from '../systems/shippingState.ts';
@@ -163,6 +164,12 @@ export function mischief(
     return [
       {kind: K.setSitePriority, buildingId: b.id, priority: rng.next() < 0.6},
     ];
+  } else if (roll < 0.58) {
+    const orders = TRADE_GOODS.filter(() => rng.next() < 0.2).map(good => ({
+      good,
+      target: 1 + rng.int(12),
+    }));
+    return [{kind: K.setMarketBuys, buildingId: b.id, orders}];
   } else if (roll < 0.64) {
     const goods = SOLD.filter(() => rng.next() < 0.5);
     return [{kind: K.setMarketSales, buildingId: b.id, goods}];

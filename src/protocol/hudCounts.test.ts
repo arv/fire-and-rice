@@ -37,12 +37,14 @@ import {STIPEND_SHARES} from '../sim/defs/policies.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
+import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import * as PolicyId from '../sim/ids/policyIdEnum.ts';
 import type {GoodId as GoodType} from '../sim/ids/types.ts';
 import * as U from '../sim/ids/unitTypeIdEnum.ts';
 import {playMin} from '../sim/map.ts';
-import {SELLABLE_GOODS} from '../sim/market.ts';
+import {TRADE_GOODS} from '../sim/market.ts';
+import {buyHundredths} from '../sim/market.ts';
 import {stipendRate} from '../sim/policies.ts';
 import {
   canStartCycle,
@@ -60,6 +62,7 @@ import {
 } from '../sim/systems/logisticsJobs.ts';
 import {ledgerSlice} from '../sim/systems/logisticsLedger.ts';
 import {storesOf} from '../sim/systems/logisticsPlaces.ts';
+import {buyOrdersOf, priceRiseOf} from '../sim/systems/market.ts';
 import {populationCapOf, populationOf} from '../sim/systems/population.ts';
 import {stipendSlice} from '../sim/systems/stipendArrears.ts';
 import {getSlice} from '../sim/systems/system.ts';
@@ -79,6 +82,7 @@ import {
   statusLine,
   stillNeeded,
 } from '../ui/buildingView.ts';
+import {buyLines, coinToSpend, goodsToSell} from '../ui/marketView.ts';
 import {snapBuildings, snapPlayers} from './snapshot.ts';
 
 const SEEDS = [1, 2, 3];
@@ -166,7 +170,7 @@ function checkGoodsShown(world: World, where: string): void {
   // Rule 3: the market's sale buttons say "in your stores": the same
   // IN STORE number, which can be no less than what is FREE TO USE.
   const lines = saleLines(me!.priceCut, me!.economyPolicy);
-  expect(lines.map(l => l.good)).toEqual([...SELLABLE_GOODS]);
+  expect(lines.map(l => l.good)).toEqual([...TRADE_GOODS]);
   for (const {good} of lines) {
     const held = me!.stock[good] ?? 0;
     const free = freeToUse(world, 0, good);
@@ -259,8 +263,11 @@ function checkPanels(world: World, where: string): void {
         const recipeNeed = missingLine.some(l => l.good === named);
         const tool = b.status === Status.noTool;
         const site = goodCount(b.needs, named) > 0;
+        // A market names coin only while it has something to buy.
+        const purse =
+          named === GoodId.coin && buyOrdersOf(world, b.id).length > 0;
         expect(
-          recipeNeed || tool || site,
+          recipeNeed || tool || site || purse,
           `${where}: ${b.id} (${def.key}) names ${named} but lacks no such input`,
         ).toBe(true);
         if (tool) {
@@ -326,6 +333,35 @@ function checkPanels(world: World, where: string): void {
   void me;
 }
 
+/** What a market's panel says about buying is what the sim goes by. */
+function checkBuyingShown(world: World, where: string): void {
+  const [me] = snapPlayers(world);
+  const rise = priceRiseOf(world, 0);
+  // Rule 8: each "costs" figure is what the next purchase will take.
+  for (const line of buyLines(me!.buyPrices)) {
+    expect(Math.round(line.price * 100), `${where}: price ${line.good}`).toBe(
+      buyHundredths(line.good, rise),
+    );
+    if (goodCount(rise, line.good) > 0) reach('a dearer price');
+  }
+  for (const snap of snapBuildings(world)) {
+    if (snap.owner !== 0 || snap.type !== B.market) continue;
+    const market = world.buildings.get(snap.id)!;
+    // The coin and the goods to sell are shown apart, and nothing is lost.
+    expect({...goodsToSell(snap), ...coinToSpend(snap)}).toEqual(market.inputs);
+    expect(snap.buying.orders.map(o => [o.good, o.target])).toEqual(
+      buyOrdersOf(world, snap.id).map(o => [o.good, o.target]),
+    );
+    for (const order of snap.buying.orders) {
+      reach('a purchase order');
+      // "Have" counts what is coming, so it is no less than IN STORE.
+      expect(order.have, `${where}: have ${order.good}`).toBeGreaterThanOrEqual(
+        me!.stock[order.good] ?? 0,
+      );
+    }
+  }
+}
+
 function busy(seed: number): void {
   const {world, p0} = strait(seed);
   const rng = new Rng(seed * 7919);
@@ -335,7 +371,14 @@ function busy(seed: number): void {
       .map(b => b.id),
   );
   world.players[0]!.warriorPolicy = PolicyId.warriorClass;
-  let commands: SimCommand[] = [];
+  // The markets start out buying, so that there is a price to have raised.
+  let commands: SimCommand[] = [...world.buildings.values()]
+    .filter(b => b.type === B.market)
+    .map(b => ({
+      kind: CommandKind.setMarketBuys,
+      buildingId: b.id,
+      orders: [{good: GoodId.charcoal, target: 50}],
+    }));
   for (let t = 0; t < TICKS; t++) {
     tickWorld(
       world,
@@ -350,6 +393,7 @@ function busy(seed: number): void {
       checkPeopleShown(world, where);
       checkStipendShown(world, where);
       checkPanels(world, where);
+      checkBuyingShown(world, where);
     }
     if (t % 23 === 5) commands = mischief(world, rng, p0, keep);
   }
@@ -370,6 +414,8 @@ describe('HUD counts equal what the sim can use', () => {
       'goods in a hand',
       'a site panel',
       'inbound to a site',
+      'a purchase order',
+      'a dearer price',
     ]) {
       expect(reached[what] ?? 0, what).toBeGreaterThan(0);
     }

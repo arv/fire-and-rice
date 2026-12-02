@@ -447,8 +447,7 @@
 
 .hud .sales {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 4px;
+  gap: 2px;
 }
 
 .hud .sale {
@@ -485,6 +484,192 @@
 
   &.none {
     opacity: 0.5;
+  }
+}
+
+.hud .sale.bought {
+  border-style: dashed;
+  border-color: var(--accent);
+}
+
+.hud .sale.locked {
+  grid-template-columns: auto 1fr auto;
+
+  .sale-name {
+    opacity: 0.55;
+  }
+}
+
+/* What would open a good, in its row, as a card of the build menu says it. */
+.hud .lock-why {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--faint);
+}
+
+/* A market's two sides under a pair of tabs. They lie in one cell and the
+ * other is only hidden, so the panel keeps its height. */
+.hud .trade-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 8px;
+
+  label {
+    display: block;
+    padding: 4px;
+    border: 1px solid var(--raised);
+    border-radius: 4px;
+    text-align: center;
+    cursor: pointer;
+    color: var(--faint);
+
+    &:has(:checked) {
+      color: inherit;
+      background: var(--raised);
+      border-color: var(--good);
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid var(--accent);
+    }
+  }
+
+  input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.hud .trade-pages {
+  display: grid;
+}
+
+/* Every good is listed, more than the panel has room for: the two lists
+ * scroll in a place of their own, so that what is above and below stays. */
+.hud .sales,
+.hud .buys {
+  max-height: min(264px, 28vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* The heads stand over the buy list's columns, scrollbar and all. */
+.hud .buys-head {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+.hud .trade-page {
+  grid-area: 1 / 1;
+  min-width: 0;
+  visibility: hidden;
+}
+
+.hud .trade:has(.tab-sell:checked) .page-sell,
+.hud .trade:has(.tab-buy:checked) .page-buy {
+  visibility: visible;
+}
+
+.hud .building-panel .buy-state {
+  /* Room for two lines, whatever it says. */
+  min-height: 2.6em;
+  margin: 0 0 4px;
+  line-height: 1.3;
+}
+
+.hud .buys-head,
+.hud .buys li {
+  display: grid;
+  /* Good, coin each, have, and the stepper: fixed widths, so that the head
+   * stands over its columns. */
+  grid-template-columns: 1fr 5ch 4ch 24px 2.5ch 24px;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 0 1px 2px;
+  border: 1px solid transparent;
+  font-size: 12px;
+}
+
+.hud .buys li {
+  /* A locked row stands as tall as one with a stepper. */
+  min-height: 28px;
+}
+
+.hud .buys li > .lock-why {
+  grid-column: 3 / -1;
+}
+
+.hud .buys-head {
+  color: var(--faint);
+  font-size: 11px;
+
+  span:nth-child(2),
+  span:nth-child(3) {
+    text-align: right;
+  }
+
+  /* Over the whole stepper. */
+  span:last-child {
+    grid-column: 4 / -1;
+    text-align: center;
+  }
+}
+
+.hud .buys {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    border-radius: 4px;
+    color: var(--faint);
+
+    & + li {
+      margin-top: 2px;
+    }
+
+    &.on {
+      color: inherit;
+      border-color: var(--good);
+      background: var(--raised);
+    }
+
+    &.sold .item,
+    &.locked .item {
+      opacity: 0.55;
+    }
+  }
+
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .buy-price,
+  .buy-have {
+    justify-content: flex-end;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .step {
+    min-width: 0;
+    padding-inline: 0;
+    justify-content: center;
+  }
+
+  .count {
+    justify-content: center;
   }
 }
 

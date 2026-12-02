@@ -14,10 +14,12 @@ import * as Tier from '../sim/ids/tierIdEnum.ts';
 import type {
   BuildingTypeId as BuildingType,
   BuildMenuTab,
+  GoodId,
   PolicyId,
   SiteRule,
   TierId,
 } from '../sim/ids/types';
+import {tradeLock} from '../sim/market';
 import {tierOpenedBy} from '../sim/tiers';
 
 /** What a seat has, as far as unlocking goes. */
@@ -96,6 +98,22 @@ export function upgradeLock(
   // Upgrading into a castle is how the first one comes about, so only the
   // upgrade's own tier gates it, not the tier of what it becomes.
   return tierLock(upgrade.tier, standing);
+}
+
+/** Why the seat may not sell or buy a good now, or null if it may: the
+ * rule the sim enforces (sim/market.ts), in words. */
+export function tradeLockWords(
+  good: GoodId,
+  standing: Standing,
+): string | null {
+  const lock = tradeLock(
+    good,
+    tierOpenedBy(standing.owned),
+    // No mission has a number this low, so every building is allowed.
+    standing.mission ?? -1,
+  );
+  if (lock === 0) return null;
+  return lock === 'mission' ? NOT_IN_MISSION : tierLock(lock, standing);
 }
 
 const SITE_WORDS: Readonly<Record<SiteRule, string>> = {

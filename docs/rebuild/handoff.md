@@ -272,6 +272,20 @@ fertilising ×1.25, shrine/temple speed does not apply to seasonal crops.
 per minute. This stops a player from winning by spamming one good. Policies
 change this (section 8).
 
+**Buying:** a market also buys, at twice the market value, until the seat's
+stores (and what is on its way to them) hold the number the player set. It
+sells and buys the same goods, and a seat trades one only once it could make
+it: the tier it holds (and a mission) let it raise a building that does,
+whether or not it has. So logs, stone, charcoal, rice, fish and sulfur from the
+start; with a fort iron sand, pig iron, steel, tools, spears, armour, horses
+and sake; with a castle swords, matchlocks, gunpowder and tea. A seat that
+loses the tier keeps its settings and coin; nothing is traded until it holds it
+again, and goods brought to sell go back to the stores. Each purchase raises
+the price by 3%, recovering by 1% per minute. One trade takes as long as a
+sale. Policies and castle towns do not change purchase prices, so buying to
+sell again always loses. A good is never bought and sold by one seat at once.
+Computer players do not buy.
+
 ---
 
 ## 8. Policies (the two permanent choices)

@@ -1,9 +1,3 @@
-/**
- * What crosses between the main thread and whichever worker stands for the
- * world: the sim worker (single player) or the net worker (multiplayer).
- * Unit positions take the SharedArrayBuffer (sabLayout.ts); everything that
- * changes slowly takes these messages. The server sends the same shapes.
- */
 import type {Enum} from '../shared/enum.ts';
 import type {WorldConfig} from '../sim/create.ts';
 import type {DebugOverlay} from '../sim/debug/overlay.ts';
@@ -29,6 +23,13 @@ import type {
   UpgradeId,
 } from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
+/**
+ * What crosses between the main thread and whichever worker stands for the
+ * world: the sim worker (single player) or the net worker (multiplayer).
+ * Unit positions take the SharedArrayBuffer (sabLayout.ts); everything that
+ * changes slowly takes these messages. The server sends the same shapes.
+ */
+import type {BuyView} from '../sim/systems/market.ts';
 import type {Weather} from '../sim/systems/weather.ts';
 import type {PlayerCommand} from '../sim/tick.ts';
 import type {MapDelta} from '../sim/world.ts';
@@ -65,6 +66,8 @@ export interface BuildingSnap {
   surveyed: boolean;
   /** What a market sells. */
   sales: GoodId[];
+  /** What a market buys, and why it is not buying (its owner's only). */
+  buying: BuyView;
   /** Materials a site or upgrade still waits for. */
   needs: GoodAmounts;
   /** What demolishing it would give back, for its owner. */
@@ -125,6 +128,9 @@ export interface PlayerSnap {
   prestige: number;
   /** The share knocked off each good's market price (own seat only). */
   priceCut: GoodAmounts;
+  /** What each good its purchases have made dearer costs now, in hundredths
+   * of coin (own seat only). */
+  buyPrices: GoodAmounts;
   /** Everything in the seat's stores ({} once eliminated). */
   stock: GoodAmounts;
   population: number;

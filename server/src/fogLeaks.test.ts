@@ -16,7 +16,11 @@
 import {describe, expect, it} from 'vitest';
 import type {WebSocket} from 'ws';
 import type {BuildingSnap, PlayerSnap} from '../../src/protocol/messages.ts';
-import {snapBuilding, snapPlayers} from '../../src/protocol/snapshot.ts';
+import {
+  snapBuilding,
+  snapBuildings,
+  snapPlayers,
+} from '../../src/protocol/snapshot.ts';
 import {decodeState} from '../../src/protocol/state.ts';
 import {DEFAULT_MAP_SIZE, tileIdx} from '../../src/shared/grid.ts';
 import type {SimCommand} from '../../src/sim/commands.ts';
@@ -28,6 +32,8 @@ import * as GoodId from '../../src/sim/ids/goodIdEnum.ts';
 import type {CommandKind} from '../../src/sim/ids/types.ts';
 import * as UnitTypeId from '../../src/sim/ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../../src/sim/ids/upgradeIdEnum.ts';
+import {buyersSlice, priceRiseSlice} from '../../src/sim/systems/market.ts';
+import {getSlice} from '../../src/sim/systems/system.ts';
 import {placeBuilding, spawnUnit, type Building} from '../../src/sim/world.ts';
 import {
   addSeat,
@@ -248,6 +254,15 @@ const CASES = {
       {kind: K.setMarketSales, buildingId: a.id, goods: [GoodId.rice]},
     ],
   },
+  [K.setMarketBuys]: {
+    id: (_c, a) => [
+      {
+        kind: K.setMarketBuys,
+        buildingId: a.id,
+        orders: [{good: GoodId.log, target: 2}],
+      },
+    ],
+  },
   [K.choosePolicy]: {none: true},
   // A seat is named by its number, which every table knows.
   [K.answerSubmission]: {none: true},
@@ -419,6 +434,7 @@ describe("a rival's building, as the seat is sent it", () => {
     paused: false,
     priority: false,
     sales: [],
+    buying: {orders: [], deal: 0, held: ''},
     needs: {},
     refund: {},
     inputs: {},
@@ -478,6 +494,42 @@ describe("a rival's building, as the seat is sent it", () => {
   });
 });
 
+describe("a rival's market that buys", () => {
+  it('shows nothing of what it buys, even in plain sight', () => {
+    const c = match();
+    const world = c.room.world!;
+    const keep = c.keep;
+    const market = placeBuilding(
+      world,
+      BuildingTypeId.market,
+      keep.owner,
+      keep.x + 6,
+      keep.y,
+      {built: true},
+    );
+    getSlice(world, buyersSlice).set(market.id, {
+      orders: [{good: GoodId.log, target: 7}],
+      credit: 40,
+      deal: GoodId.log,
+      boughtLast: true,
+    });
+    // Its owner is told.
+    const own = snapBuildings(world).find(b => b.id === market.id)!;
+    expect(own.buying.orders).toHaveLength(1);
+    c.seat.view!.vision.visible[
+      tileIdx(market.x + 1, market.y + 1, world.map.size)
+    ] = 1;
+    sendInit(c.room, c.seat);
+    const init = decodeState(c.frames.at(-1)!);
+    if (init?.kind !== 'init') throw new Error('no init frame');
+    const seen = (init.json as {buildings: BuildingSnap[]}).buildings.find(
+      b => b.id === market.id,
+    )!;
+    expect(seen).toBeDefined();
+    expect(seen.buying).toEqual({orders: [], deal: 0, held: ''});
+  });
+});
+
 /** The same for a rival's block in the top bar: public standing, or sent
  * neutral. */
 describe("a rival's standing, as the seat is sent it", () => {
@@ -496,6 +548,7 @@ describe("a rival's standing, as the seat is sent it", () => {
   ];
   const HIDDEN: Record<string, unknown> = {
     priceCut: {},
+    buyPrices: {},
     stock: {},
     population: 0,
     populationCap: 0,
@@ -511,6 +564,7 @@ describe("a rival's standing, as the seat is sent it", () => {
     const world = c.room.world!;
     const rival = world.players[1]!;
     rival.priceCut = {[GoodId.rice]: 0.2};
+    getSlice(world, priceRiseSlice).set(1, {[GoodId.rice]: 0.2});
     const real = snapPlayers(world)[1] as unknown as Record<string, unknown>;
     expect(Object.keys(real).sort()).toEqual(
       [...PUBLIC, ...Object.keys(HIDDEN)].sort(),

@@ -528,6 +528,9 @@ describe('the castle town', () => {
   /** The coin a market makes of two sales of sword, near a town or far. */
   function takings(dx: number, withTown: boolean): number {
     const v = domain();
+    // A sword is sold only by a seat that could forge one.
+    built(v, BuildingTypeId.castle, -8, -10);
+    v.world.players[0]!.tier = Tier.province;
     if (withTown) town(v);
     const market = built(v, BuildingTypeId.market, dx, 6);
     man(v.world, market);

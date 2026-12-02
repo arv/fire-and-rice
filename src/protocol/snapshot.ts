@@ -13,6 +13,12 @@ import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {MIRRORED_GRIDS} from '../sim/map.ts';
 import {awayByBuilding} from '../sim/systems/harvestLeave.ts';
 import {distributionsOf} from '../sim/systems/logisticsPriorities.ts';
+import {
+  buyView,
+  NOT_BUYING,
+  raisedPrices,
+  type BuyView,
+} from '../sim/systems/market.ts';
 import {populationCapOf, populationOf} from '../sim/systems/population.ts';
 import {cargoSlice} from '../sim/systems/shippingState.ts';
 import {samuraiOf} from '../sim/systems/soldiers.ts';
@@ -105,6 +111,7 @@ export function snapBuilding(
   b: Building,
   troops: TroopSnap[] = [],
   away = 0,
+  buying: BuyView = NOT_BUYING,
 ): BuildingSnap {
   return {
     id: b.id,
@@ -122,6 +129,7 @@ export function snapBuilding(
     upgrades: [...b.upgrades],
     surveyed: b.surveyed,
     sales: [...b.sales],
+    buying,
     needs: {...b.needs},
     refund: refundOf(b.spent),
     inputs: {...b.inputs},
@@ -175,6 +183,7 @@ export function previewBuilding(
     upgrades: [],
     surveyed: false,
     sales: [],
+    buying: NOT_BUYING,
     needs: {},
     refund: {},
     inputs: {},
@@ -205,7 +214,9 @@ export function snapBuildings(world: World): BuildingSnap[] {
   const out: BuildingSnap[] = [];
   for (const b of world.buildings.values()) {
     if (!b.dead) {
-      out.push(snapBuilding(b, inside.get(b.id), away.get(b.id)));
+      out.push(
+        snapBuilding(b, inside.get(b.id), away.get(b.id), buyView(world, b)),
+      );
     }
   }
   return out;
@@ -234,6 +245,7 @@ export function snapPlayers(world: World): PlayerSnap[] {
           Math.round(cut * 1000) / 1000,
         ]),
       ),
+      buyPrices: raisedPrices(world, p.id),
       stock: p.alive ? stock : {},
       population: populationOf(world, p.id),
       populationCap: populationCapOf(world, p.id),

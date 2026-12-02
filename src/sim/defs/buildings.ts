@@ -15,6 +15,7 @@ import type {
   BuildMenuTab,
   BuildingTypeId,
   FootprintSize,
+  GoodId,
   NodeId,
   PolicyId,
   ProfessionId,
@@ -58,6 +59,8 @@ export interface BuildingDef {
   /** False for the HQ, which a seat only starts with. */
   buildable: boolean;
   recipes: readonly RecipeDef[];
+  /** What it grows by the year, and so by no recipe. */
+  crops?: readonly GoodId[];
   /** What it keeps in store: any good, food only, or nothing. */
   store: 'all' | 'food' | 'none';
   /** Finished goods it can leave waiting outside before it stops
@@ -224,6 +227,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     worker: Job.farmer,
     cost: logs(2),
     // Seasonal: the harvest is in defs/seasons.ts.
+    crops: [Good.rice, Good.straw],
   }),
   building({
     id: B.fishery,
@@ -486,6 +490,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     worker: Job.teaFarmer,
     cost: logs(3),
     // Seasonal: the picks are in defs/seasons.ts.
+    crops: [Good.tea],
   }),
   building({
     id: B.teaHouse,

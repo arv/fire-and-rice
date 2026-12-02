@@ -25,14 +25,18 @@ export interface Slice<T> {
   readonly name: string;
   readonly type: Type<T>;
   init(): T;
+  /** Added after saves were in players' hands: a save without it loads, with
+   * `init`, and it is left out of the schema id that refuses other shapes. */
+  readonly addedLater: boolean;
 }
 
 export function defineSlice<T>(
   name: string,
   type: Type<T>,
   init: () => T,
+  {addedLater = false}: {addedLater?: boolean} = {},
 ): Slice<T> {
-  return {name, type, init};
+  return {name, type, init, addedLater};
 }
 
 /** The slice's value in this world. Mutate it in place, or setSlice. */

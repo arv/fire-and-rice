@@ -18,7 +18,7 @@ import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import type {BuildingStatus, GoodId as Good, PolicyId} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
-import {salePrice, SELLABLE_GOODS} from '../sim/market';
+import {salePrice, TRADE_GOODS} from '../sim/market';
 /**
  * What the building panel says about a building, worked out from its
  * snapshot and its def: the panel only draws this (hand-off section 13).
@@ -81,8 +81,16 @@ function ownWords(b: BuildingSnap, status: BuildingStatus): string | null {
   if (b.type === BuildingTypeId.forester && status === Status.noResource) {
     return 'Nowhere to plant';
   }
-  if (b.type === BuildingTypeId.market && status === Status.noInput) {
-    return b.sales.length === 0 ? 'Choose what to sell' : 'Nothing to sell yet';
+  if (b.type === BuildingTypeId.market) {
+    if (status === Status.noInput) {
+      if (b.missing === GoodId.coin) return 'Waiting for coin';
+      return b.sales.length === 0
+        ? 'Choose what to trade'
+        : 'Nothing to sell yet';
+    }
+    if (status === Status.ok && b.buying.held === 'reached') {
+      return b.progress01 > 0 ? null : 'Nothing to buy';
+    }
   }
   return null;
 }
@@ -377,7 +385,7 @@ export function saleLines(
   economyPolicy: PolicyId | 0,
   town = 0,
 ): SaleLine[] {
-  return SELLABLE_GOODS.map(good => ({
+  return TRADE_GOODS.map(good => ({
     good,
     price: salePrice(good, priceCut, economyPolicy, town),
   }));

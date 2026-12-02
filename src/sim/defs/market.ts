@@ -10,6 +10,21 @@ export const PRICE_DROP_PER_SALE = 0.02;
 /** ...and the price recovers by this share every interval. */
 export const PRICE_RECOVERY = 0.01;
 export const PRICE_RECOVERY_TICKS = minutes(1);
+/** A purchase costs this many times a good's market value. It must stay
+ * above the most a sale can fetch (free markets and a castle town:
+ * 1.5 x 1.25 = 1.875), or buying to sell again would earn coin. */
+export const BUY_PRICE_FACTOR = 2;
+/** Each purchase of a good raises its price by this share, which comes back
+ * as the fall in sale prices does (guess). */
+export const PRICE_RISE_PER_PURCHASE = 0.03;
+/** One good bought takes as long as one sold. */
+export const PURCHASE_TICKS = SALE_TICKS;
+/** The most of one good a market can be told to keep in store. */
+export const MAX_BUY_TARGET = 50;
+/** Carriers bring a market the coin for this many purchases ahead... */
+export const MARKET_PURCHASES_AHEAD = 2;
+/** ...and never more than this (guess). */
+export const MARKET_COIN_ON_HAND = 12;
 /** Harbour import price of one saltpetre, in coin. */
 export const SALTPETRE_PRICE = 3;
 /** One saltpetre bought and landed takes this long (guess). */

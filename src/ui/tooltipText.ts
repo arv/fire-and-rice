@@ -78,6 +78,7 @@ import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
+import * as Good from '../sim/ids/goodIdEnum.ts';
 import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Policy from '../sim/ids/policyIdEnum.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
@@ -185,7 +186,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.fishery]: () =>
     `Catches fish within ${gatherRadius(B.fishery)} tiles. Half as fast in winter.`,
   [B.market]: () =>
-    `Sells the goods you choose for coin, one every ${seconds(SALE_TICKS)} s. Each sale lowers that good’s price for a while.`,
+    `Sells the goods you choose for coin and buys others with it, one trade every ${seconds(SALE_TICKS)} s: whatever your tier would let you make. Each sale lowers that good’s price for a while, and each purchase raises it.`,
   [B.shrine]: () => aura(B.shrine),
   [B.watchtower]: () =>
     `${holds(B.watchtower)} Sees further than most buildings, and can be upgraded to a fort.`,
@@ -402,8 +403,11 @@ export function statusWords(b: BuildingSnap): string {
     return 'There is no room for another tree within its reach.';
   }
   if (built && status === Status.noInput && b.type === B.market) {
+    if (b.missing === Good.coin) {
+      return 'It has not the coin for its next purchase. Carriers bring it from your stores; selling earns it.';
+    }
     return b.sales.length === 0
-      ? 'Switch on the goods it may sell, below.'
+      ? 'Switch on the goods it may sell, or set what it should buy, below.'
       : 'None of the goods it sells has been brought yet.';
   }
   if (built && status === Status.ok && b.type === B.smithy) {
@@ -491,6 +495,10 @@ export function castleTownReachWords(markets: number): string {
 }
 
 export const TOWN_SALES_WORDS = `A castle town nearby: ${percent(CASTLE_TOWN_SALE_BONUS)}% more.`;
+
+/** Said of a good that is set to be traded and may not be for now. */
+export const TRADE_PAUSED_WORDS =
+  'Nothing is traded until then; your setting is kept.';
 
 export const VASSAL_WORDS = `A vassal only defends its own town. It sends its lord ${TRIBUTE_PERCENT}% of its rice harvest and counts as defeated.`;
 export const ACCEPT_WORDS = 'Take it as your vassal. Nothing undoes this.';

@@ -89,7 +89,7 @@ import {
   storesOf,
 } from './logisticsPlaces.ts';
 import {consumerRank} from './logisticsPriorities.ts';
-import {isMarket, marketWants} from './market.ts';
+import {isMarket, marketCoinNeed, marketWants} from './market.ts';
 import {tileOf, walkRoute} from './movement.ts';
 import {peopleNeeds, riceNeed, type Need} from './peopleNeeds.ts';
 import {paddySupplies} from './productionPaddy.ts';
@@ -335,8 +335,9 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
     ask(good, TOP_UP, {n: n - have});
   }
   if (isMarket(b)) {
+    askFor(marketCoinNeed(world, booked, b));
     // Selling never counts as being short: it takes what others leave.
-    const wanted = marketWants(b, good => inbound(booked, b.id, good));
+    const wanted = marketWants(world, b, good => inbound(booked, b.id, good));
     const space = {n: wanted.room};
     for (const [good, n] of wanted.goods) ask(good, TOP_UP, {n}, space);
     return out;

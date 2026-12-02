@@ -43,7 +43,9 @@
  * 111: a paused building's worker leaves, and takes the tool back to a store.
  * Pack horses take the nearest full load, not the longest haul.
  *
+ * 112: markets can buy goods for coin.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 111;
+export const REPLAY_VERSION = 112;

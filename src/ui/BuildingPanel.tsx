@@ -1,20 +1,11 @@
 /**
  * The building panel (hand-off section 13): worker and tool, the inputs that
  * are there or missing, output waiting, the cycle in hand, productivity over
- * the last five minutes, upgrade, pause and demolish; a market's sales and
+ * the last five minutes, upgrade, pause and demolish; a market's trade and
  * what a shrine or scribe reaches. What each line says is worked out in
  * buildingView.ts.
  */
-import {
-  For,
-  Index,
-  Show,
-  createEffect,
-  createMemo,
-  createSignal,
-  on,
-  type JSX,
-} from 'solid-js';
+import {For, Index, Show, createMemo, type JSX} from 'solid-js';
 import type {BuildingSnap} from '../protocol/messages';
 import {buildingDef} from '../sim/defs/buildings';
 import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
@@ -24,10 +15,8 @@ import {upgradeDef} from '../sim/defs/upgrades';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
-import type {GoodId} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
-import {SELLABLE_GOODS} from '../sim/market';
 import {isAttackable} from '../sim/systems/combatRules';
 import {saltpetreTenths} from '../sim/systems/harbour';
 import {
@@ -38,7 +27,6 @@ import {
   inputLines,
   garrisonBonus,
   paddyReach,
-  saleLines,
   townBonus,
   townReach,
   produces,
@@ -47,7 +35,6 @@ import {
   upgradeOffers,
   workerLine,
   type InputLine,
-  type SaleLine,
   type UpgradeOffer,
 } from './buildingView';
 import {TIER_NAMES} from './buildLock';
@@ -56,6 +43,8 @@ import {FieldStatus} from './FieldStatus';
 import {fieldLine} from './fieldView';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph} from './icons';
+import {Trade} from './MarketPanel';
+import {coinToSpend, goodsToSell} from './marketView';
 import {PeopleSections} from './PeoplePanel';
 import {useMe, useStanding} from './standing';
 import {myPlayerId, players, selectedBuilding, simTick} from './store';
@@ -64,7 +53,6 @@ import {
   castleTownReachWords,
   DEMOLISH_WORDS,
   paddyBonusWords,
-  TOWN_SALES_WORDS,
   PAUSE_WORDS,
   RESUME_WORDS,
   statusWords,
@@ -178,79 +166,6 @@ function sameOffers(a: UpgradeOffer[], b: UpgradeOffer[]): boolean {
   );
 }
 
-/** The goods a market may sell, each a switch showing what it fetches. */
-function Sales(props: {
-  building: BuildingSnap;
-  hooks: HudHooks;
-  /** What a castle town nearby adds. */
-  town: number;
-}): JSX.Element {
-  const me = useMe();
-  /** How many the seat has in its stores, to choose what to sell. */
-  const held = (good: GoodId): number => me()?.stock[good] ?? 0;
-  const lines = createMemo(
-    () =>
-      new Map<GoodId, SaleLine>(
-        saleLines(
-          me()?.priceCut ?? {},
-          me()?.economyPolicy ?? 0,
-          props.town,
-        ).map(line => [line.good, line]),
-      ),
-  );
-  // Each order names the whole list, so a click builds on what was last
-  // asked for, not on what the sim has answered: two quick ones, or two
-  // while paused, must both count.
-  const [chosen, setChosen] = createSignal<readonly GoodId[]>([]);
-  const answered = createMemo(
-    () => `${props.building.id}:${props.building.sales.join()}`,
-  );
-  createEffect(on(answered, () => setChosen(props.building.sales)));
-  const toggle = (good: GoodId): void => {
-    const now = chosen();
-    const goods = now.includes(good)
-      ? now.filter(g => g !== good)
-      : [...now, good];
-    setChosen(goods);
-    props.hooks.onCommand?.({
-      kind: CommandKind.setMarketSales,
-      buildingId: props.building.id,
-      goods,
-    });
-  };
-  return (
-    <section>
-      <h3>For sale (in store, coin each)</h3>
-      <Show when={props.town > 0}>
-        <div class="note">{TOWN_SALES_WORDS}</div>
-      </Show>
-      <div class="sales">
-        <For each={SELLABLE_GOODS}>
-          {good => (
-            <TipButton
-              class="sale"
-              aria-pressed={chosen().includes(good)}
-              tip={{
-                title: goodDef(good).name,
-                text: `${chosen().includes(good) ? 'On sale. Click to stop selling it.' : 'Click to sell it.'}\nYou have ${held(good)} in your stores.\nThe next sale fetches ${lines().get(good)!.price.toFixed(2)} coin.`,
-              }}
-              onClick={() => toggle(good)}
-            >
-              <GoodIcon good={good} />
-              <span class="sale-name">{goodDef(good).name}</span>
-              <span class="sale-held" classList={{none: held(good) === 0}}>
-                {held(good)}
-              </span>
-              <span class="sale-price">
-                {lines().get(good)!.price.toFixed(2)}
-              </span>
-            </TipButton>
-          )}
-        </For>
-      </div>
-    </section>
-  );
-}
 function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
   const standing = useStanding();
   const b = (): BuildingSnap => props.building;
@@ -457,13 +372,15 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
 
         <Show when={isMarket()}>
           <Show when={props.hooks.onCommand}>
-            <Sales
+            <Trade
               building={b()}
               hooks={props.hooks}
               town={townBonus(b(), around())}
+              around={around()}
             />
           </Show>
-          <Pile title="Waiting to be sold" amounts={b().inputs} />
+          <Pile title="Waiting to be sold" amounts={goodsToSell(b())} />
+          <Pile title="Coin to buy with" amounts={coinToSpend(b())} />
         </Show>
 
         <Show when={b().type === BuildingTypeId.teaHouse && !isSite()}>
