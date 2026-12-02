@@ -29,7 +29,11 @@
  * 107: idle carriers gather at spots nobody else stands on or walks to, and
  * share a tile (at distinct places) only when every spot is taken.
  *
+ * 108: the famine warning waits until no rice is left that the headquarters
+ * could be fed with (granary shelves it can be carried from, rice in hand),
+ * not just its own shelf; the news is told at different ticks.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 107;
+export const REPLAY_VERSION = 108;

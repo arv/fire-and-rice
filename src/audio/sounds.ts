@@ -557,7 +557,7 @@ export const SOUNDS = [
   {
     id: 'famine',
     name: 'Notice: famine',
-    when: 'No rice at the headquarters',
+    when: 'No rice left for the headquarters',
     group: 'notice',
     level: 0.4,
     seconds: 2,
