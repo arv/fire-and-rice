@@ -55,14 +55,24 @@ function harness(canOrder = true) {
     innerWidth: 4000,
     innerHeight: 4000,
   });
-  const element = () => ({style: {}, remove: () => {}});
+  /** What the controls drew into the page: the first is the select band. */
+  const made: {style: object; remove(): void; hidden?: boolean}[] = [];
+  const element = () => {
+    const el = {style: {}, remove: () => {}};
+    made.push(el);
+    return el;
+  };
   vi.stubGlobal('window', page);
-  vi.stubGlobal('document', {
-    createElement: element,
-    body: {append() {}},
-    // No window is open.
-    querySelector: () => null,
-  });
+  vi.stubGlobal(
+    'document',
+    Object.assign(new EventTarget(), {
+      hidden: false,
+      createElement: element,
+      body: {append() {}},
+      // No window is open.
+      querySelector: () => null,
+    }),
+  );
   vi.stubGlobal('HTMLButtonElement', class {});
 
   const world = bareWorld(2);
@@ -160,6 +170,14 @@ function harness(canOrder = true) {
     controls,
     sent,
     key,
+    /** Whether the select band is showing. */
+    bandShown: () => made[0]!.hidden === false,
+    /** The window loses focus, or the page is hidden. */
+    blur: () => page.dispatchEvent(new Event('blur')),
+    hide(): void {
+      (document as unknown as {hidden: boolean}).hidden = true;
+      document.dispatchEvent(new Event('visibilitychange'));
+    },
     /** Press each letter in turn. */
     type(letters: string): void {
       for (const letter of letters) key(letter);
@@ -899,5 +917,86 @@ describe('build keys', () => {
     h.type('bfr');
     expect(buildChord()).toBeNull();
     expect(placing()).toBeNull();
+  });
+});
+
+describe('a drag that is taken away', () => {
+  /** A band half drawn over one of mine, with another already held. */
+  function dragging() {
+    const h = setup();
+    const held = h.man(30, 30);
+    h.man(5, 5);
+    h.click(30, 30);
+    expect(selectedUnits()).toEqual([held]);
+    h.fire('pointerdown', at(0, 0));
+    h.fire('pointermove', at(12, 12));
+    expect(h.bandShown()).toBe(true);
+    return {...h, held};
+  }
+  /** Whatever lets go afterwards changes nothing. */
+  function stillNothing(h: ReturnType<typeof dragging>) {
+    expect(h.bandShown()).toBe(false);
+    h.fire('pointerup', at(12, 12));
+    expect(h.bandShown()).toBe(false);
+    expect(selectedUnits()).toEqual([h.held]);
+  }
+
+  it('pointercancel leaves no band and no half-made selection', () => {
+    const h = dragging();
+    h.fire('pointercancel', at(12, 12));
+    stillNothing(h);
+  });
+
+  it('losing the pointer capture does the same', () => {
+    const h = dragging();
+    h.fire('lostpointercapture', at(12, 12));
+    stillNothing(h);
+  });
+
+  it('Escape calls the band off and keeps what was held', () => {
+    const h = dragging();
+    h.key('Escape');
+    stillNothing(h);
+  });
+
+  it('a window that loses focus calls it off', () => {
+    const h = dragging();
+    h.blur();
+    stillNothing(h);
+  });
+
+  it('a hidden page calls it off', () => {
+    const h = dragging();
+    h.hide();
+    stillNothing(h);
+  });
+
+  it('a second finger calls off the first', () => {
+    const h = setup();
+    const held = h.man(30, 30);
+    h.man(5, 5);
+    h.click(30, 30);
+    const touch = {pointerType: 'touch'};
+    h.fire('pointerdown', {...at(0, 0), ...touch});
+    h.fire('pointerdown', {...at(20, 20), ...touch, isPrimary: false});
+    h.fire('pointerup', {...at(0, 0), ...touch});
+    expect(selectedUnits()).toEqual([held]);
+    expect(h.sent).toEqual([]);
+  });
+
+  it('a band that finished is not undone by the capture letting go', () => {
+    const h = setup();
+    const a = h.man(5, 5);
+    h.selectAll();
+    h.fire('lostpointercapture', at(12, 12));
+    expect(selectedUnits()).toEqual([a]);
+  });
+
+  it('the next drag starts clean after a cancelled one', () => {
+    const h = dragging();
+    h.fire('pointercancel', at(12, 12));
+    h.selectAll();
+    expect(selectedUnits()).toHaveLength(1);
+    expect(h.bandShown()).toBe(false);
   });
 });
