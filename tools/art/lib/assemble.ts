@@ -161,57 +161,37 @@ const POLE = 'SM_Prop_Banner_04';
 const POLE_HEIGHT = 4.66;
 
 /**
- * Takes the cloth out of the nobori's mesh and returns it as a mesh of its
- * own, to be coloured by the owner. The cloth is the flat quad in the plane
- * x = 0 whose texels are the atlas's navy (cell 0.1..0.2 by 0.4..0.5); the
- * crest's own triangles, the pole and the cords stay as the pack made them.
+ * Drops the pack's cloth from the nobori's mesh: the flat quad and the crest
+ * panel in the plane x = 0 whose texels are the atlas's navy (u under 0.2, v
+ * from 0.3 to 0.5). They sit offset from each other and read as a broken flag
+ * from the game camera, and the navy cannot take the owner's colour. The pole,
+ * cross-bar and cords stay as the pack made them.
  */
-function takeCloth(pole: THREE.Object3D, team: number): THREE.Mesh | null {
-  let cloth: THREE.Mesh | null = null;
+function dropCloth(pole: THREE.Object3D): void {
   pole.traverse(object => {
-    if (cloth || !(object instanceof THREE.Mesh)) return;
+    if (!(object instanceof THREE.Mesh)) return;
     const geometry = (object.geometry as THREE.BufferGeometry).clone();
     const index = geometry.index!;
     const position = geometry.getAttribute('position');
     const uv = geometry.getAttribute('uv');
     const rest: number[] = [];
-    const quad: number[] = [];
     for (let i = 0; i < index.count; i += 3) {
       const corners = [0, 1, 2].map(k => index.getX(i + k));
       const x = corners.reduce((sum, c) => sum + position.getX(c), 0) / 3;
       const u = corners.reduce((sum, c) => sum + uv.getX(c), 0) / 3;
       const v = corners.reduce((sum, c) => sum + uv.getY(c), 0) / 3;
-      const isCloth =
-        Math.abs(x) < 0.01 && u >= 0.1 && u < 0.2 && v >= 0.4 && v < 0.5;
-      (isCloth ? quad : rest).push(...corners);
+      const cloth = Math.abs(x) < 0.01 && u < 0.2 && v >= 0.3 && v < 0.5;
+      if (!cloth) rest.push(...corners);
     }
-    if (quad.length === 0) return;
-    const clothGeometry = geometry.clone();
-    // The pack's cloth is one sided, so it would vanish from behind: add the
-    // back of each triangle.
-    const both = [...quad];
-    for (let i = 0; i < quad.length; i += 3) {
-      both.push(quad[i]!, quad[i + 2]!, quad[i + 1]!);
-    }
-    clothGeometry.setIndex(both);
     geometry.setIndex(rest);
     object.geometry = geometry;
-    cloth = new THREE.Mesh(clothGeometry, clothFor(team));
-    cloth.userData['team'] = true;
-    cloth.castShadow = true;
-    cloth.position.copy(object.position);
-    cloth.quaternion.copy(object.quaternion);
-    cloth.scale.copy(object.scale);
-    object.parent?.add(cloth);
   });
-  return cloth;
 }
 
 /**
- * An owner's banner: the pack's own nobori, its cloth recoloured to the
- * owner's colour (the game colours it by `team`). The pack's crest stays on
- * it. The pack's cloth is navy and fixed, so its quad is swapped for one of
- * the owner's colour in the same place and shape.
+ * An owner's banner: the pack's own nobori pole, cross-bar and cords, with a
+ * plain whole cloth of the owner's colour hung from the bar (the game colours
+ * it by `team`) and a cream mon on it.
  */
 async function buildPackFlag(
   library: ArtLibrary,
@@ -219,11 +199,25 @@ async function buildPackFlag(
   team: number,
 ): Promise<THREE.Object3D> {
   const group = new THREE.Group();
+  const scale = part.height / POLE_HEIGHT;
   const pole = await library.piece(POLE);
-  takeCloth(pole, team);
+  dropCloth(pole);
   pole.rotation.y = Math.PI / 2;
-  pole.scale.setScalar(part.height / POLE_HEIGHT);
-  group.add(pole);
+  pole.scale.setScalar(scale);
+  // The cloth hangs from just under the bar, almost as wide as it is long,
+  // and a little over half the pole's height.
+  const length = part.height * 0.56;
+  const top = part.height - 0.3 * scale;
+  const cloth = new THREE.Mesh(blocks.box, clothFor(team));
+  cloth.userData['team'] = true;
+  cloth.scale.set(1.0 * scale, length, 0.03);
+  cloth.position.set(0.62 * scale, top - length, 0);
+  const mon = new THREE.Mesh(blocks.drum, surfaceMaterial('cloth'));
+  mon.rotation.x = Math.PI / 2;
+  mon.scale.set(0.52 * scale, 0.07, 0.52 * scale);
+  mon.position.set(0.62 * scale, top - length * 0.3, 0);
+  for (const mesh of [cloth, mon]) mesh.castShadow = true;
+  group.add(pole, cloth, mon);
   group.position.set(...part.at);
   group.rotation.y = (part.turn ?? 0) * RADIANS;
   return group;

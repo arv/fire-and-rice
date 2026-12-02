@@ -220,17 +220,16 @@ A cross gable (ridge turned 90°, `ends: [true, false]`, its far end buried in
 the main slope) breaks the front over the door. Its ridge must stay below the
 main roof where the far end ends, or it pokes out of the back.
 
-**Banners.** A building's banner is the pack's own nobori, `SM_Prop_Banner_04`
-(a pole 4.66 m high, a cross-bar reaching 1.22 m along its +z, cords, a flat
-cloth and a crest; 752 triangles in one mesh), scaled to the flag's height. The
-pack's cloth is navy and fixed, so `takeCloth` in `lib/assemble.ts` lifts its 14
-triangles (the quad in the plane x = 0 whose UVs lie in 0.1..0.2 by 0.4..0.5 of
-the atlas) out into a mesh of its own, coloured by `team`, with its back faces
-added since the pack's quad is one sided. The crest's own triangles, the pole
-and the cords stay as the pack made them. `Banner_02`/`_10` are 8.3 m, `_03`
-5.2 m, `_05` is the fan standard, `_01`, `_06`..`_08` hang cloth only. Soldiers'
-back banners (`unit.ts`) still use the old box flag: hundreds are drawn at
-once, and the pole alone costs 752.
+**Banners.** A building's banner is the pack's own nobori pole, `SM_Prop_Banner_04`
+(4.66 m, a cross-bar reaching 1.22 m along its +z, cords), scaled to the flag's
+height, with a plain whole cloth of the owner's colour hung from the bar (coloured
+by `team`) and a cream mon. `dropCloth` in `lib/assemble.ts` removes the pack's own
+cloth from the mesh (the triangles in the plane x = 0 with UVs under 0.2 and v
+0.3 to 0.5 of the atlas). Keeping it was tried and looked broken from the game
+camera: its quad and crest panel are offset from each other, and the navy is
+fixed. `Banner_02`/`_10` are 8.3 m, `_03` 5.2 m, `_05` is the fan standard, `_01`,
+`_06`..`_08` hang cloth only. Soldiers' back banners (`unit.ts`) still use the old
+box flag: hundreds are drawn at once, and the pole alone costs 752.
 
 **The tile colour** is set in one place, `ROOF_COLOUR` in `recipes/roofKit.ts`
 (`slate` is the pack's own, `blue`, `green`, `red` are factors the pack's
