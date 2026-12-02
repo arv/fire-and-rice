@@ -118,7 +118,12 @@ const shed: Part[] = [
     post(SHED_X - 0.55, z, 1.4, 0, 0.3),
     post(SHED_X + 0.55, z, 1.4, 0, 0.3),
   ]),
-  {roof: 'thatch', at: [SHED_X, 1.28, SHED_Z], turn: 90, size: [1.7, 1.45, 0.6]},
+  {
+    roof: 'thatch',
+    at: [SHED_X, 1.28, SHED_Z],
+    turn: 90,
+    size: [1.7, 1.45, 0.6],
+  },
   piece(
     'SM_Prop_Workbench_01',
     [SHED_X, 0, SHED_Z - 0.3],
