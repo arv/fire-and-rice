@@ -1,0 +1,123 @@
+// Makes the art a production build carries, if it is not made yet: starts a dev
+// server of its own and has a headless Chrome assemble the art there, as the
+// work needs a canvas. `pnpm build` runs it.
+//
+//   node tools/art/shipArt.mjs     (CHROME=/path/to/chrome to name the browser)
+import {spawn} from 'node:child_process';
+import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createServer} from 'vite';
+import {shippedArt} from '../../build/shipArtPlugin.ts';
+
+const root = join(import.meta.dirname, '../..');
+const art = shippedArt(root);
+if (!art) {
+  console.log('No art for this build: the game will draw its stand-in shapes.');
+  process.exit(0);
+}
+if (existsSync(art.pack) && existsSync(art.atlas)) {
+  console.log(`The art for this build is made already (${art.key}).`);
+  process.exit(0);
+}
+
+const browser = [
+  process.env.CHROME,
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/usr/bin/google-chrome',
+  '/usr/bin/chromium',
+].find(path => path && existsSync(path));
+if (!browser) {
+  console.error(
+    'Making the art needs Chrome: set CHROME to its path, or build without the art with SERF_ART=off.',
+  );
+  process.exit(1);
+}
+
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+const server = await createServer({
+  root,
+  logLevel: 'warn',
+  server: {port: 5230, host: '127.0.0.1', hmr: false, watch: null},
+});
+await server.listen();
+const {port} = server.httpServer.address();
+const profile = mkdtempSync(join(tmpdir(), 'serf-ship-art-'));
+const chrome = spawn(
+  browser,
+  [
+    '--headless=new',
+    '--remote-debugging-port=0',
+    `--user-data-dir=${profile}`,
+    '--no-first-run',
+    ...(process.env.CI ? ['--no-sandbox'] : []),
+    'about:blank',
+  ],
+  {stdio: 'ignore'},
+);
+let failed = null;
+try {
+  console.log('Making the art for this build...');
+  let tab;
+  for (let i = 0; i < 150 && !tab; i++) {
+    await sleep(200);
+    try {
+      const [at] = readFileSync(
+        join(profile, 'DevToolsActivePort'),
+        'utf8',
+      ).split('\n');
+      const tabs = await (await fetch(`http://127.0.0.1:${at}/json`)).json();
+      tab = tabs.find(t => t.type === 'page');
+    } catch {
+      // Not listening yet.
+    }
+  }
+  if (!tab) throw new Error('Chrome did not start');
+  const socket = new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise((done, fail) => {
+    socket.onopen = done;
+    socket.onerror = () => fail(new Error('Chrome did not answer'));
+  });
+  let last = 0;
+  const waiting = new Map();
+  socket.onmessage = event => {
+    const message = JSON.parse(event.data);
+    waiting.get(message.id)?.(message);
+  };
+  const send = (method, params) =>
+    new Promise(done => {
+      waiting.set(++last, done);
+      socket.send(JSON.stringify({id: last, method, params}));
+    });
+  // A page of this origin with nothing of the game on it.
+  await send('Page.navigate', {url: `http://127.0.0.1:${port}/icon-192.png`});
+  await sleep(1000);
+  const start = Date.now();
+  const answer = await send('Runtime.evaluate', {
+    expression:
+      "import('/src/render/art/loadArt.ts').then(m => m.makeShippedArt())",
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  const {exceptionDetails, result} = answer.result;
+  if (exceptionDetails) {
+    throw new Error(
+      exceptionDetails.exception?.description ?? exceptionDetails.text,
+    );
+  }
+  console.log(
+    `Made ${(result.value / 1048576).toFixed(0)} MB of art in ${((Date.now() - start) / 1000).toFixed(0)} s.`,
+  );
+} catch (error) {
+  failed = error;
+} finally {
+  chrome.kill();
+  await server.close();
+  await sleep(500);
+  rmSync(profile, {recursive: true, force: true, maxRetries: 5});
+}
+if (failed) {
+  console.error(failed);
+  process.exit(1);
+}
+process.exit(0);

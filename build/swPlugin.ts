@@ -32,8 +32,9 @@ const isAsset = (f: string): boolean =>
   ASSET_PREFIXES.some(p => f.startsWith(p));
 
 /** Never worth a place in the cache: licence texts and sourcemaps are
- * developer-facing, and nothing offline reads them. */
-const SKIP = /\.(map|txt)$/;
+ * developer-facing, and nothing offline reads them. The finished art is far too
+ * big to fetch ahead; the browser keeps it as it keeps any file. */
+const SKIP = /\.(map|txt|pack|atlas)$/;
 
 function walk(dir: string, root: string, out: string[]): string[] {
   for (const entry of readdirSync(dir)) {

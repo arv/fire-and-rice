@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "pnpm typecheck && vite build",
+    "build": "pnpm typecheck && node tools/art/shipArt.mjs && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p build --noEmit && tsc -p server --noEmit && tsc -p tools/crowd --noEmit && tsc -p tools/art --noEmit && tsc -p tools/ai --noEmit && tsc -p tools/campaign --noEmit",
     "test": "vitest run",

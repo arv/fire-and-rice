@@ -4,7 +4,7 @@
  * middle of the footprint with the door to the south; the view scales it by
  * one over METRES_PER_TILE.
  */
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import {
   jettyDeck,
   jettyPile,
@@ -15,7 +15,10 @@ import {
   pierPost,
   pierShaft,
 } from '../../../tools/art/designs/buildings/harbour.ts';
-import {paddyAt} from '../../../tools/art/designs/buildings/ricePaddy.ts';
+import {
+  PADDY_EXTRAS,
+  paddyAt,
+} from '../../../tools/art/designs/buildings/ricePaddy.ts';
 import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
 import {buildRecipe} from '../../../tools/art/lib/assemble.ts';
 import {BUILDING_RECIPES} from '../../../tools/art/recipes/buildings.ts';
@@ -109,13 +112,49 @@ function padParts(side: number): Part[] {
   ];
 }
 
+/** What a paddy can have on top of its stage. */
+const EXTRAS = ['weir', 'ash', 'surveyed'] as const;
+
+/** Baked geometries in one. Their numbers may be kept in different types
+ * (pack.ts), so all become plain floats. */
+export function joinGeometries(
+  parts: readonly THREE.BufferGeometry[],
+): THREE.BufferGeometry {
+  const joined = new THREE.BufferGeometry();
+  const count = (g: THREE.BufferGeometry): number =>
+    g.getAttribute('position').count;
+  const total = parts.reduce((sum, g) => sum + count(g), 0);
+  for (const name of Object.keys(parts[0]!.attributes)) {
+    const size = parts[0]!.getAttribute(name).itemSize;
+    const values = new Float32Array(total * size);
+    let at = 0;
+    for (const part of parts) {
+      const attribute = part.getAttribute(name);
+      for (let v = 0; v < attribute.count; v++) {
+        for (let k = 0; k < size; k++) {
+          values[at++] = attribute.getComponent(v, k);
+        }
+      }
+    }
+    joined.setAttribute(name, new THREE.BufferAttribute(values, size));
+  }
+  const index: number[] = [];
+  let base = 0;
+  for (const part of parts) {
+    for (const i of part.index!.array) index.push(base + i);
+    base += count(part);
+  }
+  joined.setIndex(index);
+  joined.computeBoundingBox();
+  joined.computeBoundingSphere();
+  return joined;
+}
+
 /** Paddy looks that come to the same geometry share a name. */
 function paddyKey(look: PaddyLook): string {
   const {field, grown, standing} = look;
   const quarter = (n: number): number => Math.round(n * 4) / 4;
-  const extras = (['weir', 'ash', 'surveyed'] as const)
-    .filter(k => look[k])
-    .join('+');
+  const extras = EXTRAS.filter(k => look[k]).join('+');
   const stage =
     field === 'water' || field === 'frozen' || field === 'stubble'
       ? field
@@ -137,7 +176,8 @@ export interface BuildingSnapshot {
 export class BuildingKit {
   /** The pieces, which a kit made from a pack fetches only if a paddy look
    * not in it is asked for. */
-  #library: Promise<ArtLibrary>;
+  /** Null in a production build, which has no pieces. */
+  #library: Promise<ArtLibrary> | null;
   #atlas: ArtAtlas;
   #recipes = new Map<BuildingTypeId, BuildingRecipe>();
   #models: Map<string, ArtModel> = new Map<string, ArtModel>();
@@ -150,7 +190,7 @@ export class BuildingKit {
   /** Rises when a model asked for earlier has been made. */
   revision = 0;
 
-  private constructor(library: Promise<ArtLibrary>, atlas: ArtAtlas) {
+  private constructor(library: Promise<ArtLibrary> | null, atlas: ArtAtlas) {
     this.#library = library;
     this.#atlas = atlas;
   }
@@ -168,7 +208,7 @@ export class BuildingKit {
   /** A kit as it was when snapshotted. */
   static restore(
     snap: BuildingSnapshot,
-    library: Promise<ArtLibrary>,
+    library: Promise<ArtLibrary> | null,
     atlas: ArtAtlas,
   ): BuildingKit {
     const kit = new BuildingKit(library, atlas);
@@ -249,7 +289,15 @@ export class BuildingKit {
     const key = `paddy:${paddyKey(paddy)}`;
     const made = this.#models.get(key);
     if (made) return made;
-    if (!this.#making.has(key)) void this.#paddy(paddy);
+    if (!this.#library) {
+      const joined = this.#joined(paddy);
+      if (joined) {
+        this.#models.set(key, joined);
+        return joined;
+      }
+    } else if (!this.#making.has(key)) {
+      void this.#paddy(paddy);
+    }
     return (
       this.#models.get(
         `paddy:${paddyKey({field: paddy.field, grown: paddy.grown, standing: 1})}`,
@@ -291,6 +339,55 @@ export class BuildingKit {
     );
   }
 
+  /** What a build needs to draw any paddy without pieces: each stage, and what
+   * an upgrade adds, which `#joined` puts together. A part-grown field with
+   * tufts missing is drawn with them. */
+  async makeEveryPaddy(): Promise<void> {
+    const stages: PaddyLook[] = [
+      {field: 'water', grown: 0, standing: 1},
+      {field: 'frozen', grown: 0, standing: 1},
+      {field: 'stubble', grown: 0, standing: 1},
+      {field: 'seedlings', grown: 0, standing: 1},
+      ...[0.25, 0.5, 0.75, 1].map((grown): PaddyLook => ({
+        field: 'green',
+        grown,
+        standing: 1,
+      })),
+      ...[0, 0.25, 0.5, 0.75, 1].map((standing): PaddyLook => ({
+        field: 'ripe',
+        grown: 1,
+        standing,
+      })),
+    ];
+    for (const stage of stages) {
+      if (!this.#models.has(`paddy:${paddyKey(stage)}`)) {
+        await this.#paddy(stage);
+      }
+    }
+    for (const extra of EXTRAS) {
+      this.#models.set(
+        `paddy+${extra}`,
+        await this.#parts(`paddy+${extra}`, 2, PADDY_EXTRAS[extra]()),
+      );
+    }
+    this.#atlas.commit();
+  }
+
+  /** A paddy put together from its stage and its upgrades, where there are no
+   * pieces to make it from; undefined if the pack has no such stage. */
+  #joined(look: PaddyLook): ArtModel | undefined {
+    const {field, grown, standing} = look;
+    const stage =
+      this.#models.get(`paddy:${paddyKey({field, grown, standing})}`) ??
+      this.#models.get(`paddy:${paddyKey({field, grown, standing: 1})}`);
+    const extras = EXTRAS.filter(e => look[e]).map(e =>
+      this.#models.get(`paddy+${e}`)!,
+    );
+    if (!stage || extras.length === 0) return stage;
+    const geometry = joinGeometries([stage, ...extras].map(m => m.geometry));
+    return {...stage, geometry, triangles: geometry.index!.count / 3};
+  }
+
   async #paddy(look: PaddyLook): Promise<void> {
     const key = `paddy:${paddyKey(look)}`;
     this.#making.add(key);
@@ -325,6 +422,7 @@ export class BuildingKit {
     post?: BuildingRecipe['post'],
   ): Promise<ArtModel> {
     const library = await this.#library;
+    if (!library) throw new Error(`no pieces to make ${key} from`);
     const group = await buildRecipe(
       library,
       {key, name: key, size: size as 1 | 2 | 3, tell: '', parts},

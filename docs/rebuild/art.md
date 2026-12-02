@@ -571,6 +571,15 @@ The pictures match: the same seed and camera give 0 differing pixels in the
 buildings and ground, and 680 below the top bar, in the soldiers' pose and the
 trees at the edge, which are probably the time they were drawn at (`shots.mjs`, 1280x800).
 
+### In a production build
+
+`pnpm build` carries the art (`build/shipArtPlugin.ts`): `dist/art/<key>.pack` and
+`.atlas`, about 283 MB, not compressed. If they are not made for the current
+designs, `tools/art/shipArt.mjs` makes them first, in a headless Chrome on a dev
+server of its own (about 10 s; `CHROME` names another browser). A build has no
+loose pieces, so it holds every stage of a paddy and joins the upgrades on. With
+no art folder, or `SERF_ART=off`, the build draws the stand-in shapes.
+
 ### Goods
 
 Every good is drawn from `recipes/goods.ts` wherever it shows: stacks at

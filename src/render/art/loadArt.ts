@@ -1,7 +1,7 @@
 import type * as THREE from 'three';
 /**
- * Loads the art from the dev server's private folders. Only gameArt.ts
- * imports this, dynamically.
+ * Loads the art: from the dev server's private folders, or the finished files
+ * in a production build. Only gameArt.ts imports this, dynamically.
  */
 import {loadArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
 import type {BuildingSnap, MapSnapshot} from '../../protocol/messages.ts';
@@ -16,6 +16,7 @@ import {LandscapeKit} from './landscapeKit.ts';
 import {LandscapeLayer} from './landscapeLayer.ts';
 import {decodePack, encodePack} from './pack.ts';
 import {PeopleLayer} from './peopleLayer.ts';
+import {SHIPPED_ART} from './shippedArt.ts';
 import {makeUnitKit, type UnitKit} from './unitKit.ts';
 
 /** What goodsLayer.ts draws one view's goods with. */
@@ -72,14 +73,15 @@ async function fetchPack(): Promise<{
   pixels: Promise<Uint8Array>;
   key: string | null;
 }> {
-  const pixels = fetch('/artpack/current.atlas').then(async response => {
+  const at = SHIPPED_ART ? `/art/${SHIPPED_ART}` : '/artpack/current';
+  const pixels = fetch(`${at}.atlas`).then(async response => {
     if (!response.ok) throw new Error(`no atlas: ${response.status}`);
     return new Uint8Array(await response.arrayBuffer());
   });
   // A pack that is not there leaves this unread.
   pixels.catch(() => undefined);
   try {
-    const response = await fetch('/artpack/current');
+    const response = await fetch(SHIPPED_ART ? `${at}.pack` : at);
     const key = response.headers.get('X-Art-Key');
     if (!response.ok) return {bytes: null, pixels, key};
     return {bytes: await response.arrayBuffer(), pixels, key};
@@ -113,6 +115,41 @@ function savePack(key: string, kits: Kits, pixels: Uint8Array): void {
   }, 4000);
 }
 
+/**
+ * Makes the art a production build carries, and gives it to the dev server:
+ * tools/art/shipArt.mjs calls this in a browser. It is the pack with every look
+ * a paddy can take, as a build has no pieces to make one from later.
+ */
+export async function makeShippedArt(): Promise<number> {
+  const library = await loadArtLibrary('/art/');
+  const atlas = new ArtAtlas();
+  const buildings = await BuildingKit.make(library, atlas);
+  await buildings.makeEveryPaddy();
+  const units = await makeUnitKit(library, atlas);
+  const goods = await GoodsKit.make(library, atlas);
+  const landscape = await LandscapeKit.make(library, atlas);
+  const {layers, data} = atlas.snapshot();
+  const bytes = encodePack({
+    atlas: layers,
+    buildings: buildings.snapshot(),
+    units,
+    goods: goods.snapshot(),
+    landscape: landscape.snapshot(),
+  } satisfies Kits);
+  const key = (await fetch('/artpack/ship')).headers.get('X-Art-Key');
+  for (const [name, body] of [
+    ['ship.atlas', data],
+    ['ship', bytes],
+  ] as const) {
+    const response = await fetch(`/artpack/${name}?key=${key}`, {
+      method: 'PUT',
+      body: body as BodyInit,
+    });
+    if (!response.ok) throw new Error(`${name} refused: ${response.status}`);
+  }
+  return data.byteLength + bytes.byteLength;
+}
+
 export async function loadArt(
   report: (done: number) => void = () => {},
 ): Promise<GameArt> {
@@ -120,8 +157,9 @@ export async function loadArt(
   startMark('art-start');
   // The pieces and the pack are asked for at once. A pack makes the pieces
   // unnecessary, so what they cost is a manifest.
-  const pieces = loadArtLibrary('/art/');
-  pieces.catch(() => undefined);
+  // A build has no pieces, only the finished art.
+  const pieces = SHIPPED_ART ? null : loadArtLibrary('/art/');
+  pieces?.catch(() => undefined);
   const stored = packOff()
     ? {bytes: null, pixels: Promise.resolve(new Uint8Array()), key: null}
     : await fetchPack();
@@ -149,6 +187,7 @@ export async function loadArt(
     for (let step = 1; step <= 5; step++) report(step);
     startMark('art-restored');
   } else {
+    if (!pieces) throw new Error('the art this build carries did not load');
     const library = await pieces;
     report(1);
     startMark('art-library');

@@ -6,6 +6,7 @@ import {channelFor, identityFor} from './build/appIdentity';
 import {appIdentityPlugin} from './build/appIdentityPlugin';
 import {artPackPlugin} from './build/artPackPlugin';
 import {privateArtPlugins} from './build/privateArtPlugin';
+import {shipArtPlugin} from './build/shipArtPlugin';
 import {serviceWorkerPlugin} from './build/swPlugin';
 
 const {version} = JSON.parse(
@@ -110,6 +111,8 @@ export default defineConfig({
     // Dev server only: the licensed art, from outside the checkout.
     privateArtPlugins(),
     artPackPlugin(),
+    // And in a build, as two finished files.
+    shipArtPlugin(),
   ],
   // JSON modules ship as JSON.parse('...') rather than object literals:
   // the campaign's mission maps are ~250 KB each, and JSON.parse beats the

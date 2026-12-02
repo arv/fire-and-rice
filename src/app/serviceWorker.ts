@@ -96,10 +96,11 @@ export function releaseServiceWorkerUpdates(): void {
 export function registerServiceWorker(opts: {applyUpdates: boolean}): void {
   held = !opts.applyUpdates;
   if (!('serviceWorker' in navigator)) return;
-  if (import.meta.env.DEV) {
+  if (import.meta.env.DEV || location.hostname === 'localhost') {
     // Dev serves from Vite with no hashed names; a worker left over from a
     // production build (or a preview on the same localhost port) would
-    // happily answer with last week's bundle.
+    // happily answer with last week's bundle. So a production build being
+    // tried on this machine installs none either.
     void navigator.serviceWorker.getRegistrations().then(regs => {
       for (const reg of regs) void reg.unregister();
     });

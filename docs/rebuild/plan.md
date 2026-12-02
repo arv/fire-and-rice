@@ -450,7 +450,9 @@ Not started:
   the opponent. Not fixed.
 - **Rice already booked by carriers** counts in the top bar, and goods at
   workshop doors do not count at the market. Erik has not decided.
-- **Shipping the art.** A deployed build still draws stand-ins.
+- **Putting the game online.** A production build has the art now, but it is
+  283 MB, uncompressed, and Fab or Synty has not been asked about the web
+  ([asset-licence.md](asset-licence.md)).
 
 Needs Erik, or a person at the screen:
 

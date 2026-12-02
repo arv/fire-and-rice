@@ -1,4 +1,5 @@
 import type {LobbyResult} from '../net/lobbyClient';
+import {ART_POSSIBLE} from '../render/art/shippedArt.ts';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {WORLD_SAVE_VERSION, canReadSave} from '../shared/saveVersion';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
@@ -184,7 +185,7 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
       })
       .catch(() => undefined);
     // And the art, where there is any, so that the match finds it ready.
-    if (import.meta.env.DEV) {
+    if (ART_POSSIBLE) {
       void import('../render/art/gameArt.ts').then(art =>
         art
           .loadGameArt()

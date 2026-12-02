@@ -385,4 +385,9 @@ export function paddyAt(stage: PaddyStage, water = false): Part[] {
   return field([stage, stage, stage], water);
 }
 
+/** What an upgrade or a survey adds to a paddy, on top of any stage. */
+export const PADDY_EXTRAS: Readonly<
+  Record<'weir' | 'ash' | 'surveyed', () => Part[]>
+> = {weir, ash, surveyed: survey};
+
 export default ricePaddy;

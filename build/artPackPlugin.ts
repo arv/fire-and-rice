@@ -175,9 +175,11 @@ export function artPackPlugin(): Plugin {
           // first, so that a pack that is there is a whole one.
           const pathname = new URL(req.url ?? '/', 'http://x').pathname;
           const part = pathname.endsWith('.atlas') ? 'atlas' : 'pack';
-          const file = join(folder, `${key}.${part}`);
+          // `ship` is the one a production build carries (shipArtPlugin.ts).
+          const set = pathname.startsWith('/ship') ? `${key}.ship` : key;
+          const file = join(folder, `${set}.${part}`);
           if (req.method === 'GET') {
-            if (!existsSync(file) || !existsSync(join(folder, `${key}.pack`))) {
+            if (!existsSync(file) || !existsSync(join(folder, `${set}.pack`))) {
               return refuse(404, key);
             }
             res.setHeader('Content-Type', 'application/octet-stream');
@@ -209,7 +211,7 @@ export function artPackPlugin(): Plugin {
             });
             req.on('end', () => {
               mkdirSync(folder, {recursive: true});
-              const temp = join(folder, `${key}.${part}.${process.pid}.tmp`);
+              const temp = join(folder, `${set}.${part}.${process.pid}.tmp`);
               writeFileSync(temp, Buffer.concat(chunks));
               renameSync(temp, file);
               if (part === 'pack') pruneOthers(folder, key);

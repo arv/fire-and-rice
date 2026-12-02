@@ -1,13 +1,14 @@
 /**
- * The way in to the licensed art. It is there only on a dev server on a
- * machine that has the private art folder (build/privateArtPlugin.ts). Tests,
- * CI and production builds get null, and the view draws its stand-in shapes.
+ * The way in to the licensed art. A dev server serves it from the private art
+ * folder (build/privateArtPlugin.ts), and a production build carries it as two
+ * finished files (build/shipArtPlugin.ts). Tests, and builds made without the
+ * art, get null, and the view draws its stand-in shapes.
  *
  * Everything that knows the art is behind the dynamic import below, so that a
- * production build leaves it out altogether: how the art is shipped to
- * players is not settled (docs/rebuild/asset-licence.md).
+ * build without it leaves all of that out too.
  */
 import type {GameArt} from './loadArt.ts';
+import {ART_POSSIBLE} from './shippedArt.ts';
 
 export type {GameArt} from './loadArt.ts';
 
@@ -41,7 +42,7 @@ function switchedOff(): boolean {
  * early (at the menu) means a match finds it ready.
  */
 export function loadGameArt(): Promise<GameArt | null> {
-  if (!import.meta.env.DEV || typeof document === 'undefined') {
+  if (!ART_POSSIBLE || typeof document === 'undefined') {
     return Promise.resolve(null);
   }
   loading ??= switchedOff()
