@@ -12,8 +12,9 @@ Branch: `arv/buildings-crafts`. Shared helper, if you need one: `tools/art/recip
 
 ## Notes
 
-- Workshops of fire and iron, with `red` tiles and open fronts, so that the
-  fire and the work are seen from the south.
+- Workshops of fire and iron, with open fronts, so that the
+  fire and the work are seen from the south. The tatara and smithy have `red`
+  (brown) tiles, the swordsmith and powder mill `blue` ones.
 - Tatara: the tallest of the four, a steep furnace house with its smoke opening
   high in the gable, and the great bellows and fire below.
 - Smithy: wide, low and open, with the forge, anvil and tools in a row.

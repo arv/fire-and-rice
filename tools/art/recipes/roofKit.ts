@@ -16,21 +16,22 @@ const END_RISE = 2;
 const SKIRT_RUN = 2.48;
 
 /**
- * The tile colour of the castle and the headquarters. The pack's tile texture
- * is a dark slate, and its shading is kept: these are factors the texture is
- * multiplied by. `slate` is the pack's own. Switching is this one value.
+ * What the tiles are, by tier (Erik, 2026-12-02): thatch in the village, brown
+ * tiles in tier II (`red`, the name the designs use) and grey-blue-black ones
+ * in tier III (`blue`), which the headquarters and the castle wear too. The
+ * pack's tile texture is a dark slate, and its shading is kept: these are
+ * factors the texture is multiplied by. `slate` is the pack's own.
  */
 export const ROOF_TINTS = {
   slate: undefined,
-  blue: [1.5, 2.1, 2.9],
-  green: [1.1, 2.3, 2.0],
-  red: [3.4, 1.7, 1.3],
+  blue: [1.3, 1.7, 2.25],
+  red: [2.7, 1.65, 1.05],
 } as const satisfies Record<string, Vec3 | undefined>;
 export type RoofColour = keyof typeof ROOF_TINTS;
 const ROOF_COLOUR: RoofColour = 'blue';
 
 /** The colour of a roof that names one, else the castle's and headquarters'.
- * The preview and the dev scene can try others on those: `?roof=green`. */
+ * The preview and the dev scene can try others on those: `?roof=red`. */
 function chosen(
   named?: RoofColour,
 ): readonly [number, number, number] | undefined {

@@ -246,7 +246,7 @@ the instance's tint, as buildings do from the instance colour.
 
 **The tile colour** is set in one place, `ROOF_COLOUR` in `recipes/roofKit.ts`
 (`slate` is the pack's own, `blue`, `green`, `red` are factors the pack's
-texture is multiplied by; `?roof=green` tries another in the preview and the dev
+texture is multiplied by; `?roof=red` tries another in the preview and the dev
 scene). Erik chose to colour the castle's and the headquarters' roofs
 (2026-12-02); the other tiled buildings stay slate. Blue-grey was picked from
 four: green-teal vanishes into the grass, red-brown merges with the village's

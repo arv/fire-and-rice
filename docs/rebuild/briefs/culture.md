@@ -16,12 +16,12 @@ Branch: `arv/buildings-culture`. Shared helper, if you need one: `tools/art/reci
 - Quiet, refined buildings with gardens, against the rough workshops.
 - Shrine: keeps the pack's own shrine and the red torii, which is the tell.
   Improve the path, lanterns, offerings and fence.
-- Temple: the grandest of the five, with `green` tiles, a great roof with deep
+- Temple: the grandest of the five, with `red` (brown) tiles, a great roof with deep
   eaves, the bell in its tower, stairs, lanterns and statues. It must not be
   mistaken for the castle.
-- Tea house: small and open to a garden, with `green` tiles, sliding paper doors,
+- Tea house: small and open to a garden, with `blue` tiles, sliding paper doors,
   tea sets on mats, a stone path, a basin and bamboo.
-- Scribe house: `green` tiles, sliding doors open to the desks, with scrolls,
+- Scribe house: `red` (brown) tiles, sliding doors open to the desks, with scrolls,
   ink stones, shelves and paper.
 - Castle town: a street of shops, with `blue` tiles, the pack's shop fronts,
   hanging signs, lanterns and goods. Every shop a little different.
