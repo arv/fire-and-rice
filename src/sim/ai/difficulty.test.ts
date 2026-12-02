@@ -279,7 +279,7 @@ describe('Hard in autumn', () => {
     const world = field(difficulty);
     world.players[1]!.warriorPolicy = policy as 0;
     const target = seenRival(world, B.fort);
-    muster(world, 0, 34, 36, 10);
+    muster(world, 0, 34, 36, 12);
     world.tick = tick;
     return strikes(orders(world), target);
   }

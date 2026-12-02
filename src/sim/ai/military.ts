@@ -598,12 +598,12 @@ function siegeCamp(ctx: AiContext, target: RivalBuilding): Tile | null {
   const start = ctx.world.starts[target.owner];
   let dx = start ? start.x + 1.5 - mid.x : 0;
   let dy = start ? start.y + 1.5 - mid.y : 0;
-  if (Math.hypot(dx, dy) < 12) {
+  if (exactDist(dx, dy) < 12) {
     const home = homeOf(ctx);
     dx = home.x - mid.x;
     dy = home.y - mid.y;
   }
-  const far = Math.hypot(dx, dy);
+  const far = exactDist(dx, dy);
   if (far === 0) return null;
   const reach = footprintOf(target).side / 2 + AI_SIEGE_DISTANCE;
   return openNear(
