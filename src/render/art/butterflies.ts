@@ -124,6 +124,10 @@ export class Butterflies {
   #fog: Fog;
   /** Per butterfly: anchor x, z and a phase. */
   #anchors: Float32Array;
+  /** Each one's place in the order they take wing in spring, 0..1. */
+  #order: Float32Array;
+  /** The share on the wing, by the year (seasonLook.ts). */
+  #share = 1;
   #matrix = new THREE.Matrix4();
   #at = new THREE.Vector3();
   #turn = new THREE.Quaternion();
@@ -134,6 +138,7 @@ export class Butterflies {
     this.#fog = fog;
     const tiles = butterflyAnchors(map);
     this.#anchors = new Float32Array(tiles.length * 3);
+    this.#order = Float32Array.from(tiles, (_, k) => hash2(k, 484));
     tiles.forEach((i, k) => {
       this.#anchors[k * 3] = (i % map.size) + 0.5;
       this.#anchors[k * 3 + 1] = ((i / map.size) | 0) + 0.5;
@@ -173,6 +178,11 @@ export class Butterflies {
     return this.mesh.count;
   }
 
+  /** What share of them are about: none in winter, all in summer. */
+  setShare(share: number): void {
+    this.#share = share;
+  }
+
   frame(nowMs: number): void {
     const n = this.mesh.count;
     for (let k = 0; k < n; k++) {
@@ -181,7 +191,7 @@ export class Butterflies {
       const phase = this.#anchors[k * 3 + 2]!;
       const t = nowMs / 1000 + phase;
       const {x, z, yaw} = wander(ax, az, phase, t);
-      if (!this.#fog.hasSeen(x | 0, z | 0)) {
+      if (this.#order[k]! >= this.#share || !this.#fog.hasSeen(x | 0, z | 0)) {
         this.#scale.setScalar(0);
       } else {
         // Wings squeeze to flap.

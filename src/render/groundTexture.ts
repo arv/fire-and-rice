@@ -222,6 +222,9 @@ export function groundMaterial(
   snow: THREE.IUniform<number>,
   paths: THREE.Texture,
   map: MapSnapshot,
+  /** The year's tint of the grass: linear colour and how far it takes
+   * (seasonLook.ts). */
+  season: THREE.IUniform<THREE.Vector4>,
 ): THREE.MeshLambertMaterial {
   const mapSize = map.size;
   const material = new THREE.MeshLambertMaterial({vertexColors: true});
@@ -232,6 +235,7 @@ export function groundMaterial(
     uEarth: {value: new THREE.Color(SOIL)},
     uPatch: {value: new THREE.Color(SOIL_PATCH)},
     uSnow: snow,
+    uGrassSeason: season,
     uPaths: {value: paths},
     uMapSize: {value: mapSize},
     uCobbles: {value: cobbleTexture()},
@@ -257,7 +261,7 @@ export function groundMaterial(
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform sampler2D uSlab;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform sampler2D uCobbles;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uStone;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;\nuniform sampler2D uMeadow;',
+        '#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform sampler2D uSlab;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform vec4 uGrassSeason;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform sampler2D uCobbles;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uStone;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;\nuniform sampler2D uMeadow;',
       )
       .replace(
         '#include <color_fragment>',
@@ -350,6 +354,15 @@ export function groundMaterial(
           diffuseColor.rgb = mix(diffuseColor.rgb, yardEarth, packed * 0.9);
           diffuseColor.rgb *= 1.0 - pv.a * 0.55;
           bare = max(bare, max(worn, laid));
+          // The year turns the grass, and only the grass: not the soil, the
+          // stone, the paths or a yard's packed earth.
+          {
+            float turfOnly = (1.0 - bare) * (1.0 - packed) * (1.0 - thin * 0.5);
+            vec3 c = diffuseColor.rgb;
+            float lum = dot(c, vec3(0.3, 0.59, 0.11));
+            vec3 seasonal = uGrassSeason.rgb * clamp(pow(lum / 0.1, 0.8), 0.3, 2.0);
+            diffuseColor.rgb = mix(c, seasonal, uGrassSeason.a * turfOnly);
+          }
           // Snow lies thinner where the ground is bare or trodden, but covers a worn
           // patch of meadow as it does the turf round it, and in
           // drifts, so that the ground underneath still reads.

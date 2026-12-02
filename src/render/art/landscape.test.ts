@@ -49,9 +49,11 @@ describe('what stands on a resource tile', () => {
       const on = tiles.filter(i => map.node[i] === kind);
       expect(on.length, `kind ${kind}`).toBeGreaterThan(0);
       for (const i of on) {
+        // The piles of petals and leaves under a tree are the seasons' own.
         const all = nodesAt(map, i);
+        const stands = all.filter(p => !p.key.startsWith('litter'));
         // A tree and its shrub, or a vent and its bed, are two designs.
-        expect(all.length).toBe(
+        expect(stands.length).toBe(
           kind === Node.tree || kind === Node.sulfurVent ? 2 : 1,
         );
         for (const placed of all) {

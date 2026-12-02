@@ -16,6 +16,7 @@ import type {EntityId, Owner} from '../sim/ids/types.ts';
 import {ART_STEPS, loadGameArt, watchArtProgress} from './art/gameArt.ts';
 import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
 import type {LandscapeLayer} from './art/landscapeLayer.ts';
+import {roofSnow} from './art/seasonShader.ts';
 import {Buildings, floorUnder} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {OverlayLayer} from './debugOverlay.ts';
@@ -44,6 +45,7 @@ import {
 import {People} from './people.ts';
 import {nearestPerson} from './picking.ts';
 import {ReachLayer} from './reachLayer.ts';
+import {yearLook} from './seasonLook.ts';
 import {SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
@@ -193,7 +195,13 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const grass =
     new URLSearchParams(location.search).get('clumps') === '0'
       ? null
-      : new GrassField(world.map, fog, ground.snow, world.buildings);
+      : new GrassField(
+          world.map,
+          fog,
+          ground.snow,
+          ground.grass,
+          world.buildings,
+        );
   const nodes = new Nodes(world.map, fog);
   const buildings = new Buildings(world.map, fog, viewer);
   const goods = new GoodsLayer(fog);
@@ -463,6 +471,8 @@ export function createMatchView(init: MatchViewInit): WorldView {
       if (msg) {
         tick = msg.tick;
         landscape?.setTime(tick);
+        const year = yearLook(tick).grass;
+        ground.grass.value.set(...year.colour, year.amount);
         seasonal = buildings.setTime(msg.tick);
         const winter = seasonAt(msg.tick) === Season.winter;
         weather.setWinter(winter);
@@ -501,6 +511,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       // The snow comes and goes over a few seconds.
       const lying = ground.snow.value;
       ground.snow.value += Math.max(-dt / 4, Math.min(dt / 4, snowing - lying));
+      roofSnow.value = ground.snow.value;
       const gloom = weather.frame(gameMs, dt, camera.target.x, camera.target.z);
       sun.intensity = SUN_STRENGTH * (1 - 0.55 * gloom);
       sky.intensity = SKY_STRENGTH * (1 - 0.2 * gloom);
@@ -515,7 +526,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       people.frame(units, nowMs, frustum, goods, pace, gameMs);
       landscape?.begin(gameMs, frustum);
       buildings.frame(gameMs, goods, markers, frustum);
-      landscape?.frame(gameMs, frustum);
+      landscape?.frame(gameMs, frustum, camera.target.x, camera.target.z);
       grass?.frame(frustum);
       goods.end();
       markers.end();

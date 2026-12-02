@@ -64,6 +64,8 @@ export class GrassField {
     map: MapSnapshot,
     fog: Fog,
     snow: THREE.IUniform<number>,
+    /** The year's tint of the grass, as the ground has it (ground.ts). */
+    season: THREE.IUniform<THREE.Vector4>,
     buildings: ReadonlyMap<number, BuildingSnap>,
   ) {
     this.#map = map;
@@ -76,14 +78,27 @@ export class GrassField {
     // Snow lies on a clump as it does on the ground under it.
     material.onBeforeCompile = shader => {
       shader.uniforms['uSnow'] = snow;
+      shader.uniforms['uGrassSeason'] = season;
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform float uSnow;')
+        .replace(
+          '#include <common>',
+          '#include <common>\nuniform float uSnow;\nuniform vec4 uGrassSeason;',
+        )
         .replace(
           '#include <color_fragment>',
-          '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.42, 0.52), uSnow * 0.75);',
+          `#include <color_fragment>
+{
+  // The year turns the clumps as it does the turf they stand in
+  // (groundTexture.ts).
+  vec3 c = diffuseColor.rgb;
+  float lum = dot(c, vec3(0.3, 0.59, 0.11));
+  vec3 seasonal = uGrassSeason.rgb * clamp(pow(lum / 0.1, 0.8), 0.3, 2.0);
+  diffuseColor.rgb = mix(c, seasonal, uGrassSeason.a);
+}
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.42, 0.52), uSnow * 0.75);`,
         );
     };
-    material.customProgramCacheKey = () => 'meadow-clumps';
+    material.customProgramCacheKey = () => 'meadow-clumps-season';
     this.#material = fogged(material, fog);
     this.#chunked = new Chunked(
       map.size,
