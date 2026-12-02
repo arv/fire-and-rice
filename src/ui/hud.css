@@ -428,6 +428,10 @@
   & + .bar-row {
     margin-top: 5px;
   }
+
+  &.bare {
+    grid-template-columns: 1fr 34px;
+  }
 }
 
 .hud .bar-value {

@@ -79,7 +79,8 @@ import {
 import {isVassal, otherOwnerWords} from './vassalView';
 
 function Bar(props: {
-  label: string;
+  /** Left out, the bar takes its room. */
+  label?: string;
   value: number;
   about: string;
 }): JSX.Element {
@@ -93,14 +94,16 @@ function Bar(props: {
     return fell;
   });
   return (
-    <div class="bar-row">
-      <Info tabindex={-1} tip={props.about}>
-        {props.label}
-      </Info>
+    <div class="bar-row" classList={{bare: !props.label}}>
+      <Show when={props.label}>
+        <Info tabindex={-1} tip={props.about}>
+          {props.label}
+        </Info>
+      </Show>
       <div
         class="bar"
         role="progressbar"
-        aria-label={props.label}
+        aria-label={props.label || props.about}
         aria-valuenow={percent()}
       >
         <div
@@ -171,7 +174,6 @@ function Forge(props: {view: ForgeView}): JSX.Element {
         {props.view.head}
       </div>
       <Bar
-        label="Done"
         value={props.view.progress}
         about="How far the smith has come with it."
       />
