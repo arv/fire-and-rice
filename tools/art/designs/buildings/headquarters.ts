@@ -14,54 +14,114 @@
  * Metres from the middle of the footprint: x east, z south (the door side),
  * y up. The footprint runs from -6 to +6 on both axes.
  */
-import {block, flag, house, piece} from '../../recipes/kit.ts';
-import type {BuildingRecipe, Part, RoofKind} from '../../recipes/types.ts';
+import {block, flag, house, piece, post} from '../../recipes/kit.ts';
+import {tileGable} from '../../recipes/roofKit.ts';
+import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
 /** The hall's middle, north of the footprint's, to leave a yard in front. */
 const HALL_Z = -1.9;
-const FOOTING = 0.34;
+/** The hall's floor stands on posts, as a manor's does: the steps match it. */
+const FLOOR = 0.5;
+/** Half the hall's width and depth. */
+const HALF_X = 4.2;
+const HALF_Z = 2.3;
+
+/** A storey's walls without the code roof the kit would add. */
+function walls(spec: Omit<Parameters<typeof house>[0], 'rise'>): Part[] {
+  return house({...spec, rise: 1}).filter(part => !('roof' in part));
+}
 
 /**
- * Where the lookout's floor is. The great roof's thatch passes just above
- * this at the lookout's front and back walls (4.25 m), so the walls come out
- * of the straw with no gap under them. It depends on the hall's height, rise,
- * depth and eaves, and on the lookout's depth: change them together.
+ * Where the lookout's floor is. The hall roof's slope passes about 3.95 m high
+ * at the lookout's front and back walls, so they come out of the tiles with
+ * no gap under them. It depends on the hall's height, rise and depth, and on
+ * the lookout's depth: change them together.
  */
-const LOOKOUT_FLOOR = 4.2;
+const LOOKOUT_FLOOR = 3.85;
 
-const ROOF: RoofKind = 'thatch';
+/** Posts under the floor, with the dark of the crawl space behind them. */
+function stilts(): Part[] {
+  const parts: Part[] = [
+    block(
+      'box',
+      'charred',
+      [0, 0, HALL_Z],
+      [HALF_X * 2 - 0.5, FLOOR, HALF_Z * 2 - 0.5],
+    ),
+  ];
+  for (const x of [-HALF_X, -2.1, 0, 2.1, HALF_X]) {
+    for (const z of [-HALF_Z, HALF_Z]) {
+      parts.push(post(x, HALL_Z + z, FLOOR + 0.1, 0, 0.45));
+    }
+  }
+  for (const z of [0]) {
+    for (const x of [-HALF_X, HALF_X])
+      parts.push(post(x, HALL_Z + z, FLOOR + 0.1, 0, 0.45));
+  }
+  return parts;
+}
 
 const hall: Part[] = [
-  block('box', 'stone', [0, 0, HALL_Z], [9.2, FOOTING, 5.2]),
-  ...house({
-    at: [0, FOOTING, HALL_Z],
-    size: [8.4, 4.6],
-    height: 2.7,
-    front: ['slats', 'door', 'slats'],
-    back: ['plain', 'plain', 'plain'],
-    left: ['plain', 'slats'],
-    right: ['slats', 'plain'],
-    roof: ROOF,
-    rise: 1.5,
-    eaves: [0.75, 0.8],
+  ...stilts(),
+  ...walls({
+    at: [0, FLOOR, HALL_Z],
+    size: [HALF_X * 2, HALF_Z * 2],
+    height: 3,
+    front: ['window', 'door', 'window'],
+    back: ['plain', 'slats', 'plain'],
+    left: ['slats', 'plain'],
+    right: ['plain', 'slats'],
   }),
-  // Wide steps up to the door.
-  piece('SM_Bld_Steps_02', [0, 0, HALL_Z + 2.6]),
+  ...tileGable({
+    at: [0, FLOOR + 2.85, HALL_Z],
+    length: 9.2,
+    run: HALF_Z + 0.15,
+    rise: 1.45,
+    overhang: 0.8,
+  }),
+  // The veranda in front, a deck at the floor's height, and wide steps up.
+  ...[-2.5, 0, 2.5].map(x =>
+    piece(
+      'SM_Bld_Floor_02',
+      [x - 1.25, FLOOR - 0.1, HALL_Z + HALF_Z],
+      0,
+      [1, 1, 0.5],
+    ),
+  ),
+  piece(
+    'SM_Bld_Railing_01',
+    [-HALF_X - 0.2, FLOOR, HALL_Z + HALF_Z + 1.15],
+    0,
+    [1.35, 1, 1],
+  ),
+  piece(
+    'SM_Bld_Railing_01',
+    [HALF_X + 0.2 - 3.4, FLOOR, HALL_Z + HALF_Z + 1.15],
+    0,
+    [1.35, 1, 1],
+  ),
+  piece('SM_Bld_Steps_02', [0, 0, HALL_Z + HALF_Z + 1.25], 0, [0.9, 1, 0.7]),
 ];
 
-const lookout: Part[] = house({
-  at: [0, LOOKOUT_FLOOR, HALL_Z],
-  size: [3.8, 2.8],
-  height: 2,
-  front: ['slats', 'slats'],
-  back: ['plain', 'plain'],
-  left: ['slats'],
-  right: ['slats'],
-  roof: ROOF,
-  rise: 1.6,
-  eaves: [0.55, 0.55],
-  ridge: 'z',
-});
+const lookout: Part[] = [
+  ...walls({
+    at: [0, LOOKOUT_FLOOR, HALL_Z],
+    size: [3.8, 2.8],
+    height: 2.2,
+    front: ['slats', 'slats'],
+    back: ['plain', 'plain'],
+    left: ['slats'],
+    right: ['slats'],
+  }),
+  ...tileGable({
+    at: [0, LOOKOUT_FLOOR + 2.05, HALL_Z],
+    turn: 90,
+    length: 3.9,
+    run: 2.05,
+    rise: 1.3,
+    overhang: 0.8,
+  }),
+];
 
 const yard: Part[] = [
   // (The trodden earth is the ground's own: render/pathPaint.ts.)

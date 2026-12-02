@@ -348,7 +348,7 @@ merged by material.
 
 | Building | Triangles | Draws now | Materials |
 |---|--:|--:|--:|
-| Headquarters | 12,847 | 137 | 14 |
+| Headquarters (manor of the pack's tiles; 18,045 and 110 meshes when thatched) | 28,221 | 152 | 12 |
 | Woodcutter | 1,638 | 44 | 10 |
 | Charcoal kiln | 2,278 | 17 | 6 |
 | Quarry | 5,524 | 18 | 5 |
