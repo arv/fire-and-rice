@@ -6,6 +6,11 @@
 //   first   a fresh browser profile: nothing cached, a first-ever visit
 //   reload  the same profile loads the page, then loads it again (measured)
 //   menu    the menu is up and has had time to load the art; Start is pressed
+//   second  as menu, then back to the menu from the match, and Start again
+//
+// MENU_WAIT=<ms> presses Start that long after the menu is up, ready or not,
+// instead of once the menu has the art. `programsAtPress` is how many shader
+// programs the menu had compiled ahead of the match by then.
 //
 // Prints, per run, the phases (performance marks the app makes, `serf:*`), the
 // requests and bytes, and the main-thread work; then the best run. The best of
@@ -16,6 +21,16 @@ import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
+// CHROME=<path> runs another browser, such as a Linux container's Chromium,
+// which draws with SwiftShader (a software renderer): its times are not a
+// Mac's, but its counts of programs and requests are.
+const CHROME =
+  process.env.CHROME ??
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const GPU_FLAGS = process.env.CHROME
+  ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox']
+  : ['--use-angle=metal'];
+
 const args = process.argv.slice(2);
 const checkAt = args.indexOf('--check');
 const checkBudget = checkAt >= 0 && args.splice(checkAt, 1).length > 0;
@@ -23,18 +38,18 @@ const jsonAt = args.indexOf('--json');
 const jsonOut = jsonAt >= 0 ? args.splice(jsonAt, 2)[1] : undefined;
 const [base, mode = 'first', runsArg] = args;
 const runs = Number(runsArg ?? 3);
-if (!base || !['first', 'reload', 'menu'].includes(mode)) {
-  console.error('usage: startup.mjs <url> <first|reload|menu> [runs]');
+if (!base || !['first', 'reload', 'menu', 'second'].includes(mode)) {
+  console.error('usage: startup.mjs <url> <first|reload|menu|second> [runs]');
   process.exit(2);
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function session(profile) {
   const chrome = spawn(
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    CHROME,
     [
       '--headless=new',
-      '--use-angle=metal',
+      ...GPU_FLAGS,
       '--enable-gpu-rasterization',
       '--remote-debugging-port=0',
       `--user-data-dir=${profile}`,
@@ -139,6 +154,9 @@ async function measure(s, url, press) {
     await s.send('Profiler.start');
   }
   const before = await s.send('Performance.getMetrics');
+  const programsAtPress = url
+    ? 0
+    : await s.evaluate('window.__serfWarm?.programs() ?? 0');
   if (url) await s.send('Page.navigate', {url});
   else await s.evaluate(press);
   await s.until(
@@ -190,6 +208,7 @@ async function measure(s, url, press) {
       (metric(after, 'ScriptDuration') - metric(before, 'ScriptDuration')) *
         1000,
     ),
+    programsAtPress,
     programs,
     programNames: JSON.parse(programNames),
     firstFrame: JSON.parse(firstFrame),
@@ -236,16 +255,36 @@ try {
         await s.send('Page.navigate', {
           url: `${base}/${extra ? `?${extra.slice(1)}` : ''}`,
         });
-        await s.until(
-          'window.__serfArtReady === true',
-          'the menu has loaded the art',
-        );
-        await sleep(500);
-        result = await measure(
-          s,
-          undefined,
-          `performance.mark('serf:press'); (document.querySelector('form button[type=submit]'))?.click(); true`,
-        );
+        const press = `performance.mark('serf:press'); (document.querySelector('form button[type=submit]'))?.click(); true`;
+        const onMenu = async () => {
+          await s.until(
+            "document.querySelector('form button[type=submit]') !== null",
+            'the menu',
+          );
+          if (process.env.MENU_WAIT) await sleep(Number(process.env.MENU_WAIT));
+          else {
+            await s.until(
+              'window.__serfArtReady === true',
+              'the menu has loaded the art',
+            );
+            await sleep(500);
+          }
+        };
+        await onMenu();
+        if (mode === 'second') {
+          await s.evaluate(press);
+          await s.until(
+            'window.__serfView?.stats().art === "on"',
+            'the first match',
+          );
+          await sleep(1500);
+          await s.evaluate(
+            "[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Menu').click(), true",
+          );
+          await onMenu();
+          await s.evaluate('performance.clearMarks(), true');
+        }
+        result = await measure(s, undefined, press);
       }
       s.close();
       await sleep(500);
