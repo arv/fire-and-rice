@@ -86,7 +86,6 @@ const flagsAt = AUX_FIELDS.indexOf('flags');
 const BAR_WIDE = 0.55;
 const BAR_HIGH = 0.075;
 const BAR_UP = 1.05;
-const UP = new THREE.Vector3(0, 1, 0);
 /** The fill's colour, by how much is left: plenty, half, little. */
 const HEALTH = [0xd9432f, 0xe8b13a, 0x7fc34a].map(c => new THREE.Color(c));
 const BAR_BACK = new THREE.Color(0x15110d);
@@ -628,8 +627,8 @@ export class People {
             (art ? (def.mounted ? 0.9 : 0.7) : 1) *
               (1 + RING_SWELL * LOOK_CLOCK.pulse.value),
           );
-          turn.setFromAxisAngle(UP, LOOK_CLOCK.spin.value);
-          this.#rings.add(matrix.compose(at, turn, scale));
+          // A true circle: turning it would show nothing.
+          this.#rings.add(matrix.compose(at, turn.identity(), scale));
         }
       }
       if (art) {
