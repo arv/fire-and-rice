@@ -167,6 +167,57 @@ its produce is modelled already at counter height on that same pivot, and
 `SM_Prop_Food_Fish_01` is a skewer that stands in the ground. Check a new
 piece in `?view=pieces` before placing it.
 
+## The roof kit: the pack's own tiles
+
+Until the castle, nearly every roof was a straight gable made by our code. The
+pack has a full tiled-roof kit, and the castle is laid from it with
+`recipes/roofKit.ts`: `tileGable({at, turn, length, run, rise, overhang,
+ends})` returns the plain parts of one gabled roof. Read it before laying the
+next one. Everything below was measured from the GLBs (bounds, vertices) and
+checked on screen.
+
+**Frame.** Pieces are in metres, y up, and a roof piece's pivot is on its
+**eave line**. A south-facing slope (the way the door faces) has its eave at
+z = 0 and climbs towards -z; to face north, turn the piece 180° about its
+pivot (so its x range flips to -2.5..0: move the pivot one step along).
+
+| Piece | Size (x, y, z) | Use |
+|---|---|---|
+| `Roof_01` | 2.5 × 2.12 × 2.5 | Tile slope, eave at z = 0, ridge row at z = -2.5 (41°). 36 triangles: scale it freely in x (length), y (rise), z (run); the tile rows stretch, which is not noticed up to about ±30% |
+| `Roof_Half_01` / `_02` | half height / half length | Half a slope, for hoods and short runs |
+| `Roof_Edge_01` | 2.5 × 1.5 × 2.48 | The **eave skirt**: starts at the eave pivot, runs 2.48 m out and drops 1.37 m, the front tile plate (the round crests) curling at its lip. This is what makes the roof read as Synty's. Scale z to set the overhang (0.9 m is skirt scale 0.36) |
+| `Roof_Edge_Trim_End_01` / `_02` | 0.37 × 1.5 × 2.6 | The cap at the end of a skirt, on a gable end. `_02` is gilt |
+| `Roof_Trim_Top_01` | 2.5 × 0.3 × 0.26 | Ridge cap; put it at the ridge height, scale z 1.3 to cover both slopes |
+| `Roof_End_0N` and `_Alt_01` | 2 N/2 high, run 2.5 N/2 | Gable **boards** for ridge-along-x roofs: a triangle thick in x, eave at the pivot, climbing towards -z, 2.0 high on a 2.5 run (slightly flatter than `Roof_01`, so scale y by 2.12/2.0 to meet the ridge). `_Alt_01` carries the plaster infill (`MI_Wall_02`) and is the one to use |
+| `Roof_Corner_01` / `_02` | 2.7 square | A **valley** (inside corner, V-shaped), pivot at the low end, ridge rows along x = -2.5 and z = -2.5. Not used yet; it is the piece for where a cross gable meets a main roof |
+| `Roof_Corner_Small_*`, `Roof_Edge_Corner_*` | | Corner and eave-corner bits for hips. Not used yet; **hipped roofs are not built**, only gables |
+| `Roof_Cap_01`, `Roof_Trim_Cap_01..06` | | Ornamental ridge ends and hip tops, some gilt |
+| `Ornament_01`, `_02` | 3.5 × 3.7, 3.6 × 3.1 | The big **horns** that stand on the ends of a keep's ridge in Synty's pictures. Pivot at the foot, curving to -x; mirror with a 180° turn. They are `MI_Roof_Gold_01`, which the export left black, so the castle gives them `surface: 'straw'` |
+| `Wall_Slope_02`, `_Corner_02`, `_Edge_02` | 2.5 × 3 × 1.46 | The stone base (pivot at the top edge, falls to +z) |
+| `Steps_02` | 3.1 × 0.53 × 1.4 | Wide steps, pivot at the middle of the foot, rising towards -z |
+| `Railing_01`, `Prop_Brazier_01`, `Prop_Lantern_06`, `Prop_Barrel_0N` | | Pivots are at the foot, middle |
+
+**One roof**, ridge along x, centred on `at` (the eave line height at the middle
+of the ridge): per 2.5 m of ridge, two `Roof_01` and two `Roof_Edge_01` (south
+and the turned north one), one `Roof_Trim_Top_01`; at each closed end, two
+`Roof_End_02_Alt_01` and two `Roof_Edge_Trim_End_01`. That is about 640
+triangles a metre of ridge. A roof's eave line must sit **just under the top of
+its walls** and its run reaches just past the wall face, or the wall top shows
+above the tiles.
+
+**Stacking storeys** (castle): each upper storey stands on a hidden floor
+inside the roof below it. The roof below hides the lower part of its walls, so
+make storeys 2.4 to 2.6 m high and give every roof a ridge along the same axis
+(x) so the slopes step back and each storey's walls show above the one under it.
+A cross gable (ridge turned 90°, `ends: [true, false]`, its far end buried in
+the main slope) breaks the front over the door. Its ridge must stay below the
+main roof where the far end ends, or it pokes out of the back.
+
+**The tile colour is slate** (`T_Roof_01_TGA.png` holds only slate and planks).
+Synty's screenshots show red and green roofs: those are Unreal material
+variants that the export did not carry, so our roofs are dark where theirs
+are mixed.
+
 ## Missing from the pack
 
 | Missing | What stands in |
@@ -307,6 +358,7 @@ merged by material.
 | Shrine | 6,422 | 9 | 5 |
 | Watchtower | 3,300 | 25 | 5 |
 | Fort | 8,989 | 231 | 12 |
+| Castle (laid from the pack's roof pieces) | 29,902 | 215 | 15 |
 
 | Unit | Triangles |
 |---|--:|

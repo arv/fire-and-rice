@@ -1,11 +1,15 @@
 /**
  * The castle, the fort's top upgrade on the same two tiles. The palisade and
  * mound become a battered stone base with a gate in its south face, and the
- * one-room keep becomes a three-storey tower with stacked shingle roofs, a
- * gable over the front and a gilt fish at each end of the top ridge.
+ * one-room keep becomes a three-storey tower. Every roof is laid from the
+ * pack's own tiles (`roofKit.ts`): tile slopes, curled eave skirts, ridge
+ * caps and gable boards, with a gable over the gate and a gilt horn at each
+ * end of the top ridge, as in the pack's own castle. Only the gilt of the
+ * horns is not the pack's own material: the export left it black.
  */
 import {block, house, piece, post} from '../../recipes/kit.ts';
-import type {BuildingRecipe, Part, Vec3} from '../../recipes/types.ts';
+import {tileGable} from '../../recipes/roofKit.ts';
+import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
 /** Half the width across the top of the stone base. */
 const TOP = 3.1;
@@ -79,84 +83,126 @@ function gate(): Part[] {
   return [
     // Trodden earth up to the doors.
     block('box', 'earth', [0, 0, TOP + 0.4], [2.3, 0.03, 0.95]),
+    // Three wide steps up the stone to the doors.
+    ...[0, 1, 2].map(k =>
+      piece(
+        'SM_Bld_Steps_02',
+        [0, k * 0.5, TOP + 0.45 - k * 0.3],
+        0,
+        [0.8, 0.95, 0.38],
+      ),
+    ),
     // The pack hangs each leaf from its inner edge, a little above its middle.
     piece('SM_Bld_Gate_Dobei_03_Door_L', [0, 1.34, face]),
     piece('SM_Bld_Gate_Dobei_03_Door_R', [0, 1.34, face]),
     post(-GATE, TOP + 0.35, 2.6, 0, 0.75),
     post(GATE, TOP + 0.35, 2.6, 0, 0.75),
     block('box', 'wood', [0, 2.46, TOP + 0.25], [2.8, 0.56, 0.5]),
-    {roof: 'shingle', at: [0, 2.96, TOP + 0.35], size: [3.1, 1.05, 0.45]},
+    ...tileGable({
+      at: [0, 2.7, TOP + 0.3],
+      length: 3.2,
+      run: 0.7,
+      rise: 0.7,
+      overhang: 0.5,
+    }),
   ];
 }
 
+/** A storey's walls without the code roof the kit would add. */
+function storey(spec: Omit<Parameters<typeof house>[0], 'rise'>): Part[] {
+  return house({...spec, rise: 1}).filter(part => !('roof' in part));
+}
+
 function keep(): Part[] {
+  // Each storey's roof starts a little under the top of its walls, with its
+  // eave line just outside them, so no wall shows above the tiles.
   return [
-    // The wide first storey.
-    ...house({
+    // The wide first storey, ridge along the front.
+    ...storey({
       at: [0, BASE, 0],
-      size: [5.4, 4.6],
-      height: 2.3,
+      size: [5.4, 4.4],
+      height: 2.6,
       front: ['slats', 'plain', 'slats'],
       back: ['plain', 'slats', 'plain'],
       left: ['slats', 'plain'],
       right: ['plain', 'slats'],
-      roof: 'shingle',
-      rise: 1.4,
-      eaves: [0.55, 0.7],
-      gable: 'MI_Wall_01',
     }),
-    // The gable that breaks the front of the first roof, facing the gate.
-    {
-      roof: 'shingle',
-      at: [0, 5.35, 2.05],
+    ...tileGable({
+      at: [0, BASE + 2.45, 0],
+      length: 6.4,
+      run: 2.35,
+      rise: 1.6,
+      overhang: 1,
+    }),
+    // The gable that breaks the front of the first roof, over the gate.
+    ...tileGable({
+      at: [0, BASE + 2.45, 1.8],
       turn: 90,
-      size: [2.1, 2.7, 1.25],
-      gable: 'MI_Wall_01',
-    },
-    // The second storey turns its ridge, so its own gable faces the front.
-    ...house({
-      at: [0, 5.5, -0.1],
+      length: 3,
+      run: 1.3,
+      rise: 1.2,
+      overhang: 0.8,
+      ends: [true, false],
+    }),
+    // The second storey, narrower.
+    ...storey({
+      at: [0, 5.6, -0.1],
       size: [3.6, 3],
-      height: 2.35,
+      height: 2.5,
       front: ['plain', 'window', 'plain'],
       back: ['plain', 'window', 'plain'],
       left: ['plain', 'window', 'plain'],
       right: ['plain', 'window', 'plain'],
-      roof: 'shingle',
-      rise: 1.25,
-      eaves: [0.55, 0.65],
-      ridge: 'z',
-      gable: 'MI_Wall_01',
+    }),
+    ...tileGable({
+      at: [0, 7.95, -0.1],
+      length: 4.6,
+      run: 1.6,
+      rise: 1.35,
+      overhang: 0.9,
     }),
     // The lord's room at the top.
-    ...house({
+    ...storey({
       at: [0, 8.1, -0.1],
-      size: [2.4, 2],
-      height: 1.9,
+      size: [2.5, 2],
+      height: 2.3,
       front: ['slats'],
       back: ['slats'],
       left: ['slats'],
       right: ['slats'],
-      roof: 'shingle',
-      rise: 1.3,
-      eaves: [0.6, 0.65],
-      gable: 'MI_Wall_01',
+    }),
+    ...tileGable({
+      at: [0, 10.25, -0.1],
+      length: 3.7,
+      run: 1.15,
+      rise: 1.25,
+      overhang: 0.8,
     }),
   ];
 }
 
-/**
- * A gilt fish on one end of the top ridge, its tail up. The export left the
- * pack's gold black, so it takes a plain golden surface.
- */
-function gilt(at: Vec3, turn: number): Part {
+/** The pack's gilt horn on one end of the top ridge, curving up and out. */
+function horn(side: 1 | -1): Part {
   return {
-    piece: 'SM_Bld_Ornament_04',
-    at,
-    turn,
-    scale: 0.55,
+    piece: 'SM_Bld_Ornament_01',
+    at: [side * 1.7, 11.45, -0.1],
+    turn: side === 1 ? 180 : 0,
+    scale: 0.5,
+    // The export left the pack's gold black.
     surface: 'straw',
   };
+}
+
+/** What stands on the court round the keep, in the pack's own props. */
+function yard(): Part[] {
+  return [
+    piece('SM_Prop_Brazier_01', [-2.45, BASE, 2.65]),
+    piece('SM_Prop_Brazier_01', [2.45, BASE, 2.65]),
+    piece('SM_Prop_Lantern_06', [-2.6, BASE, -2.6], 30),
+    piece('SM_Prop_Lantern_06', [2.6, BASE, -2.6], -30),
+    piece('SM_Prop_Barrel_01', [2.55, BASE, 0.2]),
+    piece('SM_Prop_Barrel_02', [2.55, BASE, -0.7]),
+  ];
 }
 
 const castle: BuildingRecipe = {
@@ -168,8 +214,9 @@ const castle: BuildingRecipe = {
     ...stoneBase(),
     ...gate(),
     ...keep(),
-    gilt([-1.5, 11.15, -0.1], 90),
-    gilt([1.5, 11.15, -0.1], -90),
+    horn(1),
+    horn(-1),
+    ...yard(),
     // The lord's banners on both sides of the gate.
     {flag: true, at: [-1.85, 0, 3.9], turn: 180, height: 4.8},
     {flag: true, at: [1.85, 0, 3.9], height: 4.8},
