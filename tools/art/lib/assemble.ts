@@ -54,6 +54,9 @@ const blocks = {
     .scale(1, 2, 1),
 };
 
+/** One copy of a material for each tint, so a whole roof shares it. */
+const tints = new Map<string, THREE.Material>();
+
 async function piece(
   library: ArtLibrary,
   part: PiecePart,
@@ -64,6 +67,25 @@ async function piece(
     const material = surfaceMaterial(part.surface);
     object.traverse(child => {
       if (child instanceof THREE.Mesh) child.material = material;
+    });
+  }
+  if (part.tint) {
+    const [r, g, b] = part.tint;
+    object.traverse(child => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const tinted = (m: THREE.Material): THREE.Material => {
+        const key = `${m.uuid}:${r},${g},${b}`;
+        let copy = tints.get(key);
+        if (!copy) {
+          copy = m.clone();
+          (copy as THREE.MeshLambertMaterial).color.setRGB(r, g, b);
+          tints.set(key, copy);
+        }
+        return copy;
+      };
+      child.material = Array.isArray(child.material)
+        ? child.material.map(tinted)
+        : tinted(child.material as THREE.Material);
     });
   }
   const holder = new THREE.Group();
@@ -132,6 +154,81 @@ export function buildFlag(part: FlagPart, team: number): THREE.Object3D {
   return group;
 }
 
+/** The pack's nobori: a pole 4.66 m high with a cross-bar reaching 1.22 m
+ * along its +z, cords, a flat cloth hung from the bar and a crest on the
+ * cloth, all in one mesh of 752 triangles. */
+const POLE = 'SM_Prop_Banner_04';
+const POLE_HEIGHT = 4.66;
+
+/**
+ * Takes the cloth out of the nobori's mesh and returns it as a mesh of its
+ * own, to be coloured by the owner. The cloth is the flat quad in the plane
+ * x = 0 whose texels are the atlas's navy (cell 0.1..0.2 by 0.4..0.5); the
+ * crest's own triangles, the pole and the cords stay as the pack made them.
+ */
+function takeCloth(pole: THREE.Object3D, team: number): THREE.Mesh | null {
+  let cloth: THREE.Mesh | null = null;
+  pole.traverse(object => {
+    if (cloth || !(object instanceof THREE.Mesh)) return;
+    const geometry = (object.geometry as THREE.BufferGeometry).clone();
+    const index = geometry.index!;
+    const position = geometry.getAttribute('position');
+    const uv = geometry.getAttribute('uv');
+    const rest: number[] = [];
+    const quad: number[] = [];
+    for (let i = 0; i < index.count; i += 3) {
+      const corners = [0, 1, 2].map(k => index.getX(i + k));
+      const x = corners.reduce((sum, c) => sum + position.getX(c), 0) / 3;
+      const u = corners.reduce((sum, c) => sum + uv.getX(c), 0) / 3;
+      const v = corners.reduce((sum, c) => sum + uv.getY(c), 0) / 3;
+      const isCloth =
+        Math.abs(x) < 0.01 && u >= 0.1 && u < 0.2 && v >= 0.4 && v < 0.5;
+      (isCloth ? quad : rest).push(...corners);
+    }
+    if (quad.length === 0) return;
+    const clothGeometry = geometry.clone();
+    // The pack's cloth is one sided, so it would vanish from behind: add the
+    // back of each triangle.
+    const both = [...quad];
+    for (let i = 0; i < quad.length; i += 3) {
+      both.push(quad[i]!, quad[i + 2]!, quad[i + 1]!);
+    }
+    clothGeometry.setIndex(both);
+    geometry.setIndex(rest);
+    object.geometry = geometry;
+    cloth = new THREE.Mesh(clothGeometry, clothFor(team));
+    cloth.userData['team'] = true;
+    cloth.castShadow = true;
+    cloth.position.copy(object.position);
+    cloth.quaternion.copy(object.quaternion);
+    cloth.scale.copy(object.scale);
+    object.parent?.add(cloth);
+  });
+  return cloth;
+}
+
+/**
+ * An owner's banner: the pack's own nobori, its cloth recoloured to the
+ * owner's colour (the game colours it by `team`). The pack's crest stays on
+ * it. The pack's cloth is navy and fixed, so its quad is swapped for one of
+ * the owner's colour in the same place and shape.
+ */
+async function buildPackFlag(
+  library: ArtLibrary,
+  part: FlagPart,
+  team: number,
+): Promise<THREE.Object3D> {
+  const group = new THREE.Group();
+  const pole = await library.piece(POLE);
+  takeCloth(pole, team);
+  pole.rotation.y = Math.PI / 2;
+  pole.scale.setScalar(part.height / POLE_HEIGHT);
+  group.add(pole);
+  group.position.set(...part.at);
+  group.rotation.y = (part.turn ?? 0) * RADIANS;
+  return group;
+}
+
 async function build(
   library: ArtLibrary,
   part: Part,
@@ -143,7 +240,7 @@ async function build(
     return object;
   }
   if ('block' in part) return buildBlock(part, options.painted);
-  if ('flag' in part) return buildFlag(part, options.team);
+  if ('flag' in part) return buildPackFlag(library, part, options.team);
   if ('field' in part) return buildField(part);
   if ('fish' in part) {
     const fish = buildFish(part.fish);
