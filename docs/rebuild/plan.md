@@ -437,6 +437,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Crests on soldiers' back banners (Erik) | Merged: the plain banner with the seat's crest |
 | The landscape follows the seasons (Erik: "make the whole landscape bloom") | Merged: cherry blossom and flowers in spring, red maples and gold ginkgos in autumn, falling and lying petals and leaves, bare trees and snowy crowns and roofs in winter; the grass follows. All from the tick alone (`src/render/seasonLook.ts`). |
 | A game starts in under a second (Erik) | Merged: 0.7 s from the menu (was 1.1), 1.4 s on a reload (4.0), 2.4 s on a first load (5.3), best of three. The dev server keeps the assembled art in `.cache/art-pack`, never committed; `?pack=0` builds it the old way; `tools/perf/startup.mjs` measures. Compressed textures are the next step |
+| Get the match ready on the menu (Erik: "preload the materials and stuff from the start screen") | Done on `arv/menu-preload`: the menu draws a hidden rehearsal match and hands its renderer and worker to the match ([art.md](art.md#start-up-and-the-pack)). Measured only with SwiftShader so far: 2.1 s to 0.6 s after 10 s on the menu, a second match 1.9 s to 0.5 s; a Start during the rehearsal's uploads can be slower there. Needs measuring on the Mac |
 
 ### What is left
 

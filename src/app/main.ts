@@ -92,6 +92,9 @@ function screenKey(): string {
 /** What is on the page right now; see app/screen.ts. */
 let current: Screen | null = null;
 
+/** The match's chunk, once the menu has fetched it. */
+let matchChunk: typeof import('./matchScreen') | undefined;
+
 /** The key of a match the lobby handed over. Its address stays the menu's
  * (?mp=CODE, which is how a reload finds the seat again), so it needs a key
  * of its own, or the way back to the menu would look like no change. */
@@ -157,6 +160,11 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
   resetMatchState();
 
   const launchParams = new URLSearchParams(location.search);
+  // Neither the editor nor the shelf draws a match: what the menu got ready
+  // for one goes, graphics context and all.
+  if (key === 'editor' || key.startsWith('all-replays:')) {
+    matchChunk?.coolMatch();
+  }
   if (key === 'editor') {
     const {mountEditor} = await import('../editor/editorScreen');
     present(
@@ -180,8 +188,12 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
     // Fetch the match's chunk behind the menu, so Play starts no download.
     void import('./matchScreen')
       .then(match => {
-        // And what its first frame needs that can be made now.
-        setTimeout(() => match.warmMatch(), 500);
+        matchChunk = match;
+        // And what its first frame needs that can be made now, if the
+        // player is still here to make it for.
+        setTimeout(() => {
+          if (current?.key === 'menu') match.warmMatch();
+        }, 500);
       })
       .catch(() => undefined);
     // And the art, where there is any, so that the match finds it ready.

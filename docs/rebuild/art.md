@@ -524,7 +524,25 @@ side); the ground's painted textures, a one-off, are painted while the world is
 made on its worker (and by the menu while idle) instead of in the first match's
 view.
 
-How to see it: `node tools/perf/startup.mjs http://localhost:5173 <first|reload|menu> 3`
+**The menu gets the match ready** (`src/app/warmStart.ts`, 2026-12-02). Shader
+programs belong to the WebGL context that compiled them, so the menu draws a
+rehearsal: a 32-tile world of its own, made by a worker of its own, in a view
+made exactly as a match's (`createMatchView`), on a canvas laid out under the
+menu but never painted. Step by step, each when the page is idle and shown: the
+ground's pictures, the match's sim worker (its code loaded, waiting for a
+world), the rehearsal's world, the view, its art compiled, the rest of the
+scene compiled (`WorldView.compile`), each texture uploaded, and one frame into
+a 1×1 buffer for the shadow pass's programs and the shapes' buffers. After each
+upload it waits on a GPU fence, so that no queue is left behind. Start takes
+the canvas, the renderer and the worker (`takeWarm`); the match's view is made
+on that renderer and finds every program compiled; after its first frame the
+rehearsal is taken apart (`WorldView.release`), sparing what the match draws
+with. A Start pressed early takes what is there; a match that comes another way
+(a link, a reload) makes its own as before. The editor and the replay shelf drop
+it all (`coolDown`), and the menu makes it again when shown. A context lost
+during the rehearsal starts it over.
+
+How to see it: `node tools/perf/startup.mjs http://localhost:5173 <first|reload|menu|second> 3`
 prints the phases (the `serf:*` marks in `src/render/startMark.ts`), requests,
 bytes, main-thread work and programs per run, and the best of them; add
 `--check` for the ceilings in `tools/perf/budget.json` (requests, bytes and

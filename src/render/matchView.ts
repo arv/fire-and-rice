@@ -89,6 +89,22 @@ export interface WorldView extends MatchView {
    * frames can be drawn without a stall; where there is no art, at once.
    * Never rejects. */
   ready: Promise<void>;
+  /** What it draws with: a later view may be made on it (`release`). */
+  renderer: THREE.WebGLRenderer;
+  /** What the scene draws with, as uploaded. */
+  holds(): Held;
+  /** Compile every program the scene needs, side by side where the driver
+   * can, rather than one by one in the next frame. */
+  compile(): Promise<void>;
+  /** Hand the renderer over to `next`, made on it, and dispose of all of
+   * this view but what `next` draws with too. */
+  release(next: WorldView): void;
+}
+
+interface Held {
+  materials: Set<THREE.Material>;
+  textures: Set<THREE.Texture>;
+  geometries: Set<THREE.BufferGeometry>;
 }
 
 /** Badge size in CSS pixels: a little smaller from far off. */
@@ -171,14 +187,21 @@ function texturesOf(
   return found;
 }
 
-export function createMatchView(init: MatchViewInit): WorldView {
+/** `given` is the renderer of an earlier view on `init.canvas`, handed over
+ * with the programs and uploads that view made (app/warmStart.ts). */
+export function createMatchView(
+  init: MatchViewInit,
+  given?: THREE.WebGLRenderer,
+): WorldView {
   const {canvas, world, units, viewer} = init;
   // On a dense screen, edges go unsmoothed: at 5K the smoothing cost more than
   // it showed (Erik's choice). On any other the steps are twice as big.
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    antialias: window.devicePixelRatio < 2,
-  });
+  const renderer =
+    given ??
+    new THREE.WebGLRenderer({
+      canvas,
+      antialias: window.devicePixelRatio < 2,
+    });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.42;
@@ -284,6 +307,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
     ghostDoor,
   );
 
+  const mark = (name: string): void => {
+    if (!init.rehearsal) startMark(name);
+  };
   // The stand-ins are drawn until the art is ready, which in a dev server
   // with the private folder is a second or so, once for the page.
   let artState: ViewStats['art'] = 'loading';
@@ -298,7 +324,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       artState = 'none';
       return;
     }
-    startMark('view-art-in');
+    mark('view-art-in');
     const built = art.buildingLayer(fog);
     const walking = art.peopleLayer(fog);
     // Made now, before the shaders are compiled: it reads the map as it
@@ -310,9 +336,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
     // The three layers' shaders compile together, so that the driver works on
     // them side by side (KHR_parallel_shader_compile), and a first frame with
     // the art does not stall.
-    const compiled = (group: THREE.Object3D, mark: string): Promise<void> =>
+    const compiled = (group: THREE.Object3D, name: string): Promise<void> =>
       renderer.compileAsync(group, camera.three, scene).then(() => {
-        startMark(mark);
+        mark(name);
       });
     await Promise.all([
       compiled(built.group, 'compile-buildings'),
@@ -339,7 +365,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
     showMarks();
     progress(STEPS);
     artState = 'on';
-    startMark('art-on');
+    mark('art-on');
   };
 
   const frames = new FramesInFlight(
@@ -475,6 +501,25 @@ export function createMatchView(init: MatchViewInit): WorldView {
     artState = 'none';
     console.error('The art could not be drawn:', error);
   });
+
+  const holds = (): Held => {
+    const held: Held = {
+      materials: new Set(),
+      textures: new Set(),
+      geometries: new Set(),
+    };
+    scene.traverse(thing => {
+      const {geometry, material} = thing as Partial<THREE.Mesh>;
+      if (geometry) held.geometries.add(geometry);
+      for (const m of [material ?? []].flat()) {
+        held.materials.add(m);
+        for (const t of texturesOf(renderer, m)) held.textures.add(t);
+      }
+    });
+    return held;
+  };
+  /** Set while the view is released: the renderer is the next view's. */
+  let handedOn = false;
 
   return {
     update(changes, msg) {
@@ -705,15 +750,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       disposed = true;
       // Before the layers dispose their materials, which forgets what each
       // was compiled with.
-      const textures = new Set<THREE.Texture>();
-      const geometries = new Set<THREE.BufferGeometry>();
-      scene.traverse(thing => {
-        const {geometry, material} = thing as Partial<THREE.Mesh>;
-        if (geometry) geometries.add(geometry);
-        for (const m of [material ?? []].flat()) {
-          for (const t of texturesOf(renderer, m)) textures.add(t);
-        }
-      });
+      const {textures, geometries} = holds();
       canvas.removeEventListener('webglcontextlost', loseContext);
       canvas.removeEventListener('webglcontextrestored', restoreContext);
       camera.dispose();
@@ -744,6 +781,8 @@ export function createMatchView(init: MatchViewInit): WorldView {
       for (const texture of textures) texture.dispose();
       // Likewise the art kit's shapes, shared by every match of the page.
       for (const geometry of geometries) geometry.dispose();
+      sun.shadow.dispose();
+      if (handedOn) return;
       renderer.dispose();
       // Give the context back now, not whenever the collector gets to the
       // canvas: five matches in a row otherwise hold five contexts and all
@@ -765,5 +804,25 @@ export function createMatchView(init: MatchViewInit): WorldView {
     }),
     setDistance: d => camera.setDistance(d),
     ready,
+    renderer,
+    holds,
+    compile: async () => {
+      await renderer.compileAsync(scene, camera.three);
+    },
+    release(next) {
+      // A dispose is heard by every renderer that uploaded the thing, so what
+      // the next view draws with too is spared it here: the layers below
+      // dispose of the art kit's shared shapes as their own. Spared by
+      // shadowing each one's dispose for the length of the call.
+      const {materials, textures, geometries} = next.holds();
+      const spared = [...materials, ...textures, ...geometries];
+      for (const thing of spared) thing.dispose = () => {};
+      handedOn = true;
+      try {
+        this.dispose();
+      } finally {
+        for (const thing of spared) Reflect.deleteProperty(thing, 'dispose');
+      }
+    },
   };
 }

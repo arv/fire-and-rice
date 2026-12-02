@@ -47,6 +47,9 @@ export interface MatchViewInit {
   /** How far the art and the shaders have come, as steps done of steps in
    * all, for the loading screen. */
   onProgress?: (done: number, of: number) => void;
+  /** A view drawn ahead of a match, unseen (app/warmStart.ts): it makes no
+   * start-up marks, which are the match's. */
+  rehearsal?: boolean;
 }
 
 /** What changed in `world` with the structural frame just applied. */
