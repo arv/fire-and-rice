@@ -5,7 +5,7 @@
  */
 import type {PosedClip} from '../walker/bakeBones.ts';
 import {GAITS, striding} from './gait.ts';
-import {aimLimb, handTo, mix, vec} from './poseHelpers.ts';
+import {aimLimb, handTo, mix, pulse, stance, vec} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
 import {
   braced,
@@ -163,6 +163,15 @@ function falling(rig: Rig, t: number, mover: Mover): void {
     const hips = rig.where('pelvis');
     rig.shift(-1.15 * over, (0.2 - hips.y) * s, 0);
   } else {
+    // The knees go first, the feet where they stood, and he goes over
+    // backwards from there rather than stiff from the ankles.
+    const buckle = pulse(t, 0, 0.3, 0.5, 0.85);
+    stance(rig, {
+      hips: [0, -0.26 * buckle, -0.1 * buckle],
+      l: [0, 0],
+      r: [0, 0],
+    });
+    rig.turn('spine_01', 'x', 14 * buckle);
     rig.turn('pelvis', 'x', -90 * s);
     const hips = rig.where('pelvis');
     rig.shift(0, (0.19 - hips.y) * s, -0.35 * s);

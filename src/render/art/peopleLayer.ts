@@ -32,6 +32,7 @@ import {artDepthMaterial, artMaterial, patchArt} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {heldPhase, type ClipName} from './clips.ts';
 import {cycleTiles, RUN_FROM, WALK_UNDER} from './gait.ts';
+import {CLUB_LANDS, SLASH_LANDS, THRUST_LANDS} from './soldierClips.ts';
 import type {HorseModel, PersonModel, UnitKit} from './unitKit.ts';
 
 /** What a carrier takes in the tubs of a pole: what is small or loose, and
@@ -62,6 +63,9 @@ const GALLOP_FROM = 0.62;
 const WALK_AGAIN = 0.52;
 /** Seconds a change of clip takes. */
 const FADE = 0.2;
+/** Seconds after a soldier stands to fight that its first blow lands. The
+ * sim strikes as it closes, and again each time the clip comes round. */
+const FIRST_BLOW = 0.15;
 /** Seconds a fall takes. */
 const FALL = 0.9;
 /** A blow rocks whoever takes it back this far, in radians, for this many
@@ -413,6 +417,17 @@ export class PeopleLayer {
       );
     }
     const clip = clipOf(model.bake, name);
+    if (name === 'fight' && m.rider.clip !== clip.name) {
+      // Into the fight on the blow, not part way through whatever came
+      // before it.
+      const lands =
+        unit.kind === U.samurai
+          ? SLASH_LANDS
+          : unit.kind === U.musketeer
+            ? CLUB_LANDS
+            : THRUST_LANDS;
+      m.rider.phase = lands - FIRST_BLOW / clip.duration;
+    }
     play(
       m.rider,
       clip,
