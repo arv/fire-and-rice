@@ -25,6 +25,7 @@ export const surrender = 23 as const;
 export const admin = 24 as const;
 export const cancelSoldier = 25 as const;
 export const setKeepGarrisons = 26 as const;
+export const setWorkArea = 28 as const;
 
 export type moveUnits = typeof moveUnits;
 export type attackMove = typeof attackMove;
@@ -52,3 +53,4 @@ export type surrender = typeof surrender;
 export type admin = typeof admin;
 export type cancelSoldier = typeof cancelSoldier;
 export type setKeepGarrisons = typeof setKeepGarrisons;
+export type setWorkArea = typeof setWorkArea;

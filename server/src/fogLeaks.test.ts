@@ -111,6 +111,19 @@ interface Case {
 /** A tile of the seat's own, for orders that must name some place. */
 const here = (c: World1) => ({x: c.home.x, y: c.home.y + 3});
 
+/** A finished woodcutter of the seat's by its headquarters. */
+function ownWoodcutter(c: World1): number {
+  const world = c.room.world!;
+  return placeBuilding(
+    world,
+    BuildingTypeId.woodcutter,
+    0,
+    c.home.x - 3,
+    c.home.y,
+    {built: true},
+  ).id;
+}
+
 /**
  * One entry per command kind. `satisfies` is what makes a new kind a
  * compile error until somebody decides how it can name what the seat does
@@ -204,6 +217,14 @@ const CASES = {
   },
   [K.demolish]: {
     id: (_c, a) => [{kind: K.demolish, buildingId: a.id}],
+  },
+  [K.setWorkArea]: {
+    id: (c, a) => [{kind: K.setWorkArea, buildingId: a.id, ...here(c)}],
+    // The answer to a spot may turn only on how far it is, never on what
+    // stands there.
+    tile: (c, a) => [
+      {kind: K.setWorkArea, buildingId: ownWoodcutter(c), x: a.x, y: a.y},
+    ],
   },
   [K.setPaused]: {
     id: (_c, a) => [{kind: K.setPaused, buildingId: a.id, paused: true}],
@@ -418,6 +439,8 @@ describe("a rival's building, as the seat is sent it", () => {
   const HIDDEN: Record<string, unknown> = {
     paused: false,
     priority: false,
+    workX: -1,
+    workY: -1,
     sales: [],
     needs: {},
     refund: {},
@@ -444,6 +467,8 @@ describe("a rival's building, as the seat is sent it", () => {
     // Make everything behind the walls worth hiding.
     keep.paused = true;
     keep.priority = true;
+    keep.workX = keep.x + 2;
+    keep.workY = keep.y + 2;
     keep.sales = [GoodId.rice];
     keep.recipe = 1;
     keep.keepGarrisons = true;

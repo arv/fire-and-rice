@@ -58,6 +58,10 @@ export interface BuildingSnap {
   maxHp: number;
   paused: boolean;
   priority: boolean;
+  /** The tile its work area is centred on, or -1 where it is round the
+   * building (and for a rival's). */
+  workX: number;
+  workY: number;
   upgrade: UpgradeId | 0;
   /** Upgrades installed. */
   upgrades: UpgradeId[];

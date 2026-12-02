@@ -835,6 +835,33 @@
   }
 }
 
+/* A movable work area (WorkAreaSection.tsx). Its lines keep their room, so
+   that nothing below shifts while the area is dragged. */
+.hud .work-area {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  h3 {
+    margin: 0;
+  }
+
+  .holds,
+  .hint {
+    font-size: 12px;
+    line-height: 1.35;
+    min-height: 2.7em;
+  }
+
+  .hint.far {
+    color: inherit;
+  }
+
+  button {
+    align-self: flex-start;
+  }
+}
+
 /* The band drawn while dragging a selection (input/controls.ts). */
 .select-band {
   position: fixed;

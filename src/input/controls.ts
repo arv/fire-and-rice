@@ -11,6 +11,10 @@
  *   next click; the right button or Escape disarms. Shift on either queues
  *   the order behind the route being walked. S stops them, H holds them.
  *   The minimap takes the same orders.
+ * - With a woodcutter, quarry, forester or fishery of yours selected, the
+ *   right button moves its work area to the ground under it (held, it is
+ *   shown first), and so does dragging the ring's edge with the left. On the
+ *   building itself it goes back home. Escape leaves it where it was.
  * - A tap selects; with people selected, a tap on the ground is a half
  *   attack-move, and a second one there a full one (orders.ts). The camera
  *   has no touch gestures yet, and a dragging finger is left to it.
@@ -52,6 +56,7 @@ import type {
 } from '../sim/ids/types';
 import {playMax, playMin} from '../sim/map';
 import {isAttackable} from '../sim/systems/combatRules';
+import {clampWorkCentre, workCentre} from '../sim/workArea';
 import {buildingLock, menuBuildings, NOT_IN_MISSION} from '../ui/buildLock';
 import {guardEsc, leaveFullscreen} from '../ui/fullscreen';
 import {reachArea, reachOf, type ReachSubject} from '../ui/reachView';
@@ -76,12 +81,16 @@ import {
   setUnitFaces,
   setUnitSummary,
   setArmy,
+  setWorkAim,
+  workAim,
   type ArmyRow,
   type UnitFace,
   type UnitSummary,
 } from '../ui/store';
+import {WORK_AREA_FAR_WORDS} from '../ui/tooltipText';
 import {isVassalOf} from '../ui/vassalView';
 import {windowIsOpen} from '../ui/Window';
+import {aimedBuilding, workPreview, type WorkAim} from '../ui/workAreaView';
 import {
   BUILD_CHORD_KEY,
   buildTab,
@@ -129,6 +138,8 @@ const REFRESH_MS = 250;
 const MOST_FACES = 24;
 /** How often the building under the pointer is looked up for its reach. */
 const HOVER_MS = 100;
+/** How near a work area's ring, in tiles, a press takes hold of it. */
+const RING_GRIP = 0.7;
 
 export interface ControlsInit {
   canvas: HTMLCanvasElement;
@@ -168,6 +179,20 @@ export class Controls {
   #reachKey = '';
   #reachAt = 0;
   #refreshedAt = 0;
+  /** A work area being moved, with the pointer's offset from its middle. */
+  #moving: {
+    id: EntityId;
+    button: 0 | 2;
+    dx: number;
+    dy: number;
+    /** An order for it still unanswered when this move began. */
+    ordered: WorkAim | null;
+  } | null = null;
+  /** A left press on a ring, which is a click until it travels. */
+  #onRing: {id: EntityId; dx: number; dy: number} | null = null;
+  #overRing = false;
+  #marksKey = '';
+  #marksAt = 0;
 
   constructor(init: ControlsInit) {
     this.#init = init;
@@ -208,6 +233,8 @@ export class Controls {
     if (placing() !== null && orderMode() !== null) setOrderMode(null);
     this.#canvasCursor();
     this.#ghost();
+    this.#aimArea();
+    this.#showMarks(now);
     this.#showReach(now);
     const held = selectedUnits();
     const alive = held.filter(id => this.#unitRow(id) !== undefined);
@@ -248,12 +275,20 @@ export class Controls {
       subject = this.#ghostAt;
     } else {
       const selected = own(selectedBuilding()?.id ?? -1);
-      subject = selected ?? own(this.#hoveredId);
+      const found = selected ?? own(this.#hoveredId);
+      subject = found && aimedBuilding(found, workAim());
     }
     // Worked out anew when what is asked after changes, and now and then for
     // the buildings round it.
     const key = subject
-      ? [subject.id, subject.type, subject.x, subject.y].join()
+      ? [
+          subject.id,
+          subject.type,
+          subject.x,
+          subject.y,
+          subject.workX,
+          subject.workY,
+        ].join()
       : '';
     if (key === this.#reachKey && now - this.#reachAt < REFRESH_MS) return;
     this.#reachKey = key;
@@ -552,8 +587,154 @@ export class Controls {
     return found;
   }
 
+  /** The selected building, if its work area is the player's to move just
+   * now. */
+  #movable(): BuildingSnap | undefined {
+    if (!this.#init.canOrder || selectedUnits().length > 0) return undefined;
+    if (placing() !== null || orderMode() !== null) return undefined;
+    const b = this.#init.mirror.buildings.get(selectedBuilding()?.id ?? -1);
+    return b?.owner === myPlayerId() && buildingDef(b.type).movableArea
+      ? b
+      : undefined;
+  }
+
+  /** The ring's edge under a pointer, as the offset from the area's middle;
+   * null anywhere else, and on somebody or another building. */
+  #ringAt(px: number, py: number): {dx: number; dy: number} | null {
+    const b = this.#movable();
+    if (!b) return null;
+    const at = this.#init.view.pick(px, py);
+    if (!at || at.unitId >= 0) return null;
+    if (at.buildingId >= 0 && at.buildingId !== b.id) return null;
+    const area = reachArea(aimedBuilding(b, workAim()))!;
+    const dx = at.x - (area.x0 + area.x1) / 2;
+    const dy = at.y - (area.y0 + area.y1) / 2;
+    const off = Math.hypot(dx, dy) - (area.x1 - area.x0) / 2;
+    return Math.abs(off) > RING_GRIP ? null : {dx, dy};
+  }
+
+  #startMoving(
+    id: EntityId,
+    button: 0 | 2,
+    offset: {dx: number; dy: number},
+    px: number,
+    py: number,
+  ): void {
+    const b = this.#init.mirror.buildings.get(id);
+    if (!b) return;
+    const pending = workAim();
+    const shown = aimedBuilding(b, pending);
+    const ordered = pending?.buildingId === id ? pending : null;
+    this.#moving = {id, button, ...offset, ordered};
+    setWorkAim({
+      buildingId: id,
+      ...workCentre(shown),
+      moving: true,
+      clamped: false,
+      was: {workX: b.workX, workY: b.workY},
+    });
+    this.#pointer = {x: px, y: py};
+    this.#aimArea();
+  }
+
+  /** Keep the area being moved under the pointer; and let go of one that was
+   * ordered once the sim has answered. */
+  #aimArea(): void {
+    const aim = workAim();
+    if (!aim) return;
+    const {mirror, view} = this.#init;
+    const b = mirror.buildings.get(aim.buildingId);
+    const move = this.#moving;
+    if (!move) {
+      const answered =
+        !b ||
+        aim.moving ||
+        b.workX !== aim.was.workX ||
+        b.workY !== aim.was.workY ||
+        (workCentre(b).x === aim.x && workCentre(b).y === aim.y);
+      if (answered) setWorkAim(null);
+      return;
+    }
+    // Gone, or no longer the one in hand.
+    if (!b || this.#movable()?.id !== move.id) {
+      this.#dropMove();
+      return;
+    }
+    const at = this.#pointer && view.pick(this.#pointer.x, this.#pointer.y);
+    if (!at) return;
+    // The right button on the building itself means home.
+    const home = move.button === 2 && at.buildingId === b.id;
+    const wanted = home
+      ? {x: b.x, y: b.y}
+      : {x: Math.floor(at.x - move.dx), y: Math.floor(at.y - move.dy)};
+    const to = clampWorkCentre(mirror.map, b, wanted.x, wanted.y);
+    const clamped = to.x !== wanted.x || to.y !== wanted.y;
+    if (to.x === aim.x && to.y === aim.y && clamped === aim.clamped) return;
+    setWorkAim({...aim, ...to, clamped});
+  }
+
+  /** Order the area to where it has been put. */
+  #putArea(px: number, py: number): void {
+    this.#pointer = {x: px, y: py};
+    this.#aimArea();
+    const aim = workAim();
+    const b = aim && this.#init.mirror.buildings.get(aim.buildingId);
+    const ordered = this.#moving?.ordered ?? null;
+    this.#moving = null;
+    if (!aim || !b) {
+      setWorkAim(null);
+      return;
+    }
+    // Where it already is, or has last been told to go.
+    const now = ordered ?? workCentre(b);
+    if (aim.x === now.x && aim.y === now.y) {
+      setWorkAim(ordered);
+    } else {
+      setWorkAim({...aim, moving: false});
+      this.#init.send([
+        {kind: CommandKind.setWorkArea, buildingId: b.id, x: aim.x, y: aim.y},
+      ]);
+      showPulse('move', px, py);
+    }
+    if (aim.clamped) this.#say(WORK_AREA_FAR_WORDS);
+  }
+
+  #dropMove(): void {
+    this.#onRing = null;
+    if (!this.#moving) return;
+    const {ordered} = this.#moving;
+    this.#moving = null;
+    setWorkAim(ordered);
+  }
+
+  /** While an area is moved, light what it would cover. */
+  #showMarks(now: number): void {
+    const aim = workAim();
+    const b = aim?.moving && this.#init.mirror.buildings.get(aim.buildingId);
+    const key = b ? `${b.id},${aim.x},${aim.y}` : '';
+    if (key === this.#marksKey && now - this.#marksAt < REFRESH_MS) return;
+    if (key === '' && this.#marksKey === '') return;
+    this.#marksKey = key;
+    this.#marksAt = now;
+    const {map, buildings} = this.#init.mirror;
+    const preview = b
+      ? workPreview(
+          {map, buildings: buildings.values()},
+          aimedBuilding(b, aim),
+          {winter: false, bonus: 0},
+        )
+      : null;
+    this.#init.view.setWorkMarks(preview?.tiles ?? null);
+  }
+
   #canvasCursor(): void {
-    const cursor = orderMode() === null ? '' : 'crosshair';
+    const cursor = this.#moving
+      ? 'grabbing'
+      : orderMode() !== null
+        ? 'crosshair'
+        : this.#overRing && this.#movable()
+          ? 'grab'
+          : '';
     const {style} = this.#init.canvas;
     if (style.cursor !== cursor) style.cursor = cursor;
   }
@@ -807,7 +988,12 @@ export class Controls {
     if (e.button === 2) {
       if (mode !== null) this.arm(null);
       else if (placing() !== null) setPlacing(null);
-      else {
+      else if (this.#movable()) {
+        this.#dropMove();
+        this.#init.canvas.setPointerCapture(e.pointerId);
+        const b = this.#movable()!;
+        this.#startMoving(b.id, 2, {dx: 0, dy: 0}, e.clientX, e.clientY);
+      } else {
         const aim = this.#aimAt(e.clientX, e.clientY);
         if (!aim) return;
         this.#give(
@@ -828,13 +1014,34 @@ export class Controls {
       } else this.#place(e.clientX, e.clientY, e.shiftKey);
       return;
     }
+    // A second button during a move is nothing.
+    if (this.#moving) return;
     this.#init.canvas.setPointerCapture(e.pointerId);
     this.#press = {x: e.clientX, y: e.clientY};
+    // A finger's drag is the camera's.
+    const grip =
+      e.pointerType === 'touch' ? null : this.#ringAt(e.clientX, e.clientY);
+    this.#onRing = grip && {id: this.#movable()!.id, ...grip};
   }
 
   #move(e: PointerEvent): void {
     this.#pointer = {x: e.clientX, y: e.clientY};
     this.#hovering = e.pointerType !== 'touch';
+    if (this.#moving) return;
+    this.#overRing =
+      !this.#press && this.#hovering
+        ? this.#ringAt(e.clientX, e.clientY) !== null
+        : false;
+    const ring = this.#onRing;
+    if (ring && this.#press) {
+      const {x, y} = this.#press;
+      if (Math.hypot(e.clientX - x, e.clientY - y) <= CLICK_SLOP) return;
+      this.#onRing = null;
+      this.#press = null;
+      this.#lastClick = null;
+      this.#startMoving(ring.id, 0, ring, e.clientX, e.clientY);
+      return;
+    }
     // A dragging finger draws no band: it is the camera's.
     if (!this.#press || e.pointerType === 'touch') return;
     const {x, y} = this.#press;
@@ -854,12 +1061,18 @@ export class Controls {
 
   /** The gesture was taken away: nothing it was building up happens. */
   #abort(): void {
+    this.#dropMove();
     this.#aimingTouch = null;
     this.#endBand();
   }
 
   #up(e: PointerEvent): void {
+    if (this.#moving && e.button === this.#moving.button) {
+      this.#putArea(e.clientX, e.clientY);
+      return;
+    }
     if (e.button !== 0) return;
+    this.#onRing = null;
     const aiming = this.#aimingTouch;
     if (aiming) {
       this.#aimingTouch = null;
@@ -996,7 +1209,7 @@ export class Controls {
       // An open window takes it: the browser closes the window.
       if (windowIsOpen()) return;
       // A band half drawn is the first thing it calls off.
-      if (this.#press || this.#aimingTouch) {
+      if (this.#press || this.#aimingTouch || this.#moving) {
         this.#abort();
         return;
       }

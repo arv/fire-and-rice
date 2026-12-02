@@ -26,6 +26,7 @@ import type {
 import type {Weather} from '../sim/systems/weather';
 import {setAlerts} from './alertView';
 import type {MinimapOverlay} from './minimapPaint';
+import type {WorkAim} from './workAreaView';
 
 const CALM: Weather = {rain: false, typhoon: null};
 
@@ -67,6 +68,8 @@ export const [buildChord, setBuildChord] = createSignal<BuildChord | null>(
  * the map. */
 export const [placingProblem, setPlacingProblem] =
   createSignal<PlacementProblem | null>(null);
+/** Where a work area is being put, or null. */
+export const [workAim, setWorkAim] = createSignal<WorkAim | null>(null);
 /** The types of the watching seat's finished buildings: what unlocks. */
 export const [ownedTypes, setOwnedTypes] = createSignal<
   ReadonlySet<BuildingTypeId>
@@ -164,6 +167,7 @@ export function resetMatchState(): void {
   setMenuTab(Tab.materials);
   setBuildChord(null);
   setOrderMode(null);
+  setWorkAim(null);
   setPlacingProblem(null);
   setOwnedTypes(new Set<BuildingTypeId>());
   setUnitSummary([]);

@@ -10,6 +10,7 @@ import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import type {BuildingTypeId} from '../sim/ids/types';
 import * as U from '../sim/ids/upgradeIdEnum.ts';
 import {pacedTicks} from '../sim/systems/pace';
+import {areaSpan} from '../sim/workArea';
 import type {Building, World} from '../sim/world';
 import {reachArea, reachOf} from './reachView';
 
@@ -124,14 +125,19 @@ describe('what a reach lights up', () => {
     expect(reachOf({...town, id: -1}, [town, market], 0)!.helped).toEqual([]);
   });
 
-  it('outlines a working radius as a square and stone walls round', () => {
+  it('outlines a work area and stone walls round, other radii square', () => {
+    const wood = areaSpan(6);
     expect(reachArea(make(B.woodcutter, 10, 10))).toEqual({
-      x0: 4,
-      y0: 4,
-      x1: 17,
-      y1: 17,
-      corner: 0.5,
+      x0: 10.5 - wood,
+      y0: 10.5 - wood,
+      x1: 10.5 + wood,
+      y1: 10.5 + wood,
+      corner: wood,
     });
+    expect(
+      reachArea({...make(B.quarry, 10, 10), workX: 20, workY: 8}),
+    ).toMatchObject({x0: 20.5 - areaSpan(4), corner: areaSpan(4)});
+    expect(reachArea(make(B.shrine, 10, 10))).toMatchObject({corner: 0.5});
     expect(reachArea(make(B.castle, 30, 30))).toBeNull();
     expect(
       reachArea(make(B.castle, 30, 30, {upgrades: [U.stoneWalls]})),

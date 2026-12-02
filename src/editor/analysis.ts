@@ -20,6 +20,7 @@ import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import type {BuildingTypeId as BuildingType} from '../sim/ids/types.ts';
 import {inPlayArea, playMax, playMin, type StartSpot} from '../sim/map.ts';
+import {forEachReachTile} from '../sim/workArea.ts';
 import {
   startSpotLegal,
   validateForPlay,
@@ -109,17 +110,11 @@ export function sitesFor(state: EditorMapState, kind: SiteKind): Site[] {
   const view = {map, buildings: []};
   const headquarters = state.starts.map(s => ({x: s.x, y: s.y, side: 3}));
   const fishNear = (x: number, y: number): boolean => {
-    for (let ty = y - fishReach; ty < y + side + fishReach; ty++) {
-      for (let tx = x - fishReach; tx < x + side + fishReach; tx++) {
-        if (
-          inPlayArea(map, tx, ty) &&
-          map.node[ty * map.size + tx] === Node.fish
-        ) {
-          return true;
-        }
-      }
-    }
-    return false;
+    let found = false;
+    forEachReachTile(map.size, {x, y}, fishReach, (tx, ty, i) => {
+      found ||= inPlayArea(map, tx, ty) && map.node[i] === Node.fish;
+    });
+    return found;
   };
   // The tiles a site must stand on or beside, to skip the rest quickly.
   const hopeless = (x: number, y: number): boolean => {

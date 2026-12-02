@@ -57,6 +57,7 @@ import {tickLook} from './selectionLook.ts';
 import {startMark} from './startMark.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
 import {WeatherLayer} from './weatherLayer.ts';
+import {WorkMarks} from './workMarks.ts';
 
 /** How near, in screen pixels, a click must be to take a unit. */
 const PICK_RADIUS = 14;
@@ -238,6 +239,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const overlay = new OverlayLayer(world.map);
   const weather = new WeatherLayer(world.map);
   const reachPaint = new ReachLayer(world.map);
+  const workMarks = new WorkMarks(world.map);
   let shownReach: ViewReach | null = null;
   /** How much snow should lie: all of it in winter, else none. */
   let snowing = 0;
@@ -277,6 +279,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
     overlay.group,
     weather.group,
     reachPaint.group,
+    workMarks.group,
     marks.group,
     markers.mesh,
     ghostBox,
@@ -685,6 +688,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       shownReach = reach;
       showReach();
     },
+    setWorkMarks: tiles => workMarks.set(tiles),
     setDebugOverlay: next => overlay.set(next),
     setPace(next) {
       pace = next;
@@ -727,6 +731,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       overlay.dispose();
       weather.dispose();
       reachPaint.dispose();
+      workMarks.dispose();
       marks.dispose();
       fog.dispose();
       // Whatever the layers above left, the ground and the goods among it.
