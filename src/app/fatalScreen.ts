@@ -1,3 +1,4 @@
+import {hideLoading} from './loadingScreen';
 import {goto} from './router';
 import {stashSet} from './stash';
 
@@ -36,6 +37,7 @@ export function showFatal(
 ): void {
   if (fatalShown) return;
   fatalShown = true;
+  hideLoading();
   const el = document.getElementById('fatal')!;
   el.style.display = 'grid';
   const card = document.createElement('div');

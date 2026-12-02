@@ -44,6 +44,9 @@ export interface MatchViewInit {
    * The view stops drawing while it is gone and rebuilds its own side of
    * the GPU on return; the shell only tells the player. */
   onContextLoss?: (lost: boolean) => void;
+  /** How far the art and the shaders have come, as steps done of steps in
+   * all, for the loading screen. */
+  onProgress?: (done: number, of: number) => void;
 }
 
 /** What changed in `world` with the structural frame just applied. */
