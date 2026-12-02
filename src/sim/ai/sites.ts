@@ -14,7 +14,7 @@
  */
 import {inBounds, tileIdx} from '../../shared/grid.ts';
 import {clamp, exactDist} from '../../shared/math.ts';
-import {footprintGap} from '../auras.ts';
+import {footprintGap, footprintInReach} from '../auras.ts';
 import {
   AI_BUILD_REACH,
   AI_PIT_SAFETY,
@@ -213,6 +213,9 @@ function searchFor(
     new Sums(map, at, AI_RESOURCE_REACH + radius + 3, value);
   const gaps = (f: Footprint, others: readonly Building[], reach: number) =>
     others.filter(b => footprintGap(f, footprintOf(b)) <= reach).length;
+  /** How many of `others` a building here would reach (sim/auras.ts). */
+  const reached = (f: Footprint, others: readonly Building[], radius: number) =>
+    others.filter(b => footprintInReach(f, footprintOf(b), radius)).length;
 
   switch (type) {
     case B.woodcutter: {
@@ -361,7 +364,7 @@ function searchFor(
         around: at,
         reach: AI_BUILD_REACH,
         score: f => {
-          const n = gaps(f, paddies, radius);
+          const n = reached(f, paddies, radius);
           return n === 0 ? null : n * 15 - near(f) * 0.3;
         },
       };
@@ -374,7 +377,7 @@ function searchFor(
       return {
         around: at,
         reach: AI_BUILD_REACH,
-        score: f => gaps(f, busy, radius) * 10 - near(f) * 0.3,
+        score: f => reached(f, busy, radius) * 10 - near(f) * 0.3,
       };
     }
     case B.watchtower: {

@@ -2,7 +2,7 @@
  * around them. */
 import {describe, expect, it} from 'vitest';
 import {tileIdx} from '../../shared/grid.ts';
-import {auraOn, footprintGap} from '../auras.ts';
+import {auraOn, footprintGap, footprintInReach} from '../auras.ts';
 import {checkInvariants} from '../debug/invariants.ts';
 import {village, type Village} from '../debug/scenario.ts';
 import {FOREST_LANE_EVERY, SURVEY_TICKS} from '../defs/buildings.ts';
@@ -112,6 +112,33 @@ describe('shrines and temples', () => {
     expect(footprintGap({x: 5, y: 7, side: 1}, a)).toBe(6);
   });
 
+  it('reach round, over about the ground the square ring held', () => {
+    for (const side of [1, 2, 3]) {
+      for (const radius of [6, 8, 9, 12]) {
+        const a = {x: 40, y: 40, side};
+        let tiles = 0;
+        for (let y = 0; y < 90; y++) {
+          for (let x = 0; x < 90; x++) {
+            if (footprintInReach(a, {x, y, side: 1}, radius)) tiles++;
+          }
+        }
+        const square = (side + 2 * radius) ** 2;
+        expect(Math.abs(tiles - square) / square).toBeLessThan(0.035);
+        // As far straight out as the square, give or take a tile, and well
+        // short of its corner.
+        const out = (d: number) => ({x: 40 + side - 1 + d, y: 40, side: 1});
+        expect(footprintInReach(a, out(radius), radius)).toBe(true);
+        expect(footprintInReach(a, out(radius + 3), radius)).toBe(false);
+        const corner = {...out(radius), y: 40 + side - 1 + radius};
+        expect(footprintInReach(a, corner, radius)).toBe(false);
+      }
+    }
+    // Any tile of a larger building is enough.
+    const one = {x: 40, y: 40, side: 1};
+    expect(footprintInReach(one, {x: 31, y: 40, side: 3}, 6)).toBe(true);
+    expect(footprintInReach(one, {x: 30, y: 40, side: 3}, 6)).toBe(false);
+  });
+
   it('give the better bonus, never both', () => {
     const kiln = {type: BuildingTypeId.charcoalKiln, owner: 0, x: 10, y: 10};
     const shrine = {type: BuildingTypeId.shrine, owner: 0, x: 16, y: 10};
@@ -121,8 +148,11 @@ describe('shrines and temples', () => {
       from: BuildingTypeId.shrine,
     });
     expect(auraOn(kiln, [shrine, temple]).bonus).toBe(0.2);
-    // A tile past a shrine's reach, and another seat's.
-    expect(auraOn(kiln, [{...shrine, x: 17}]).bonus).toBe(0);
+    // Seven tiles straight out is in a shrine's circle, eight is not; five
+    // along and five across is past it too. Another seat's helps nobody.
+    expect(auraOn(kiln, [{...shrine, x: 17}]).bonus).toBe(0.1);
+    expect(auraOn(kiln, [{...shrine, x: 18}]).bonus).toBe(0);
+    expect(auraOn(kiln, [{...shrine, x: 16, y: 16}]).bonus).toBe(0);
     expect(auraOn(kiln, [{...shrine, owner: 1}]).bonus).toBe(0);
     expect(auraOn(kiln, [temple], PolicyId.freeMarkets).bonus).toBe(0.1);
   });

@@ -56,7 +56,11 @@
  * 115: everyone walks a tenth slower (WALK_SPEED 1.35 tiles a second, from
  * 1.5), and trails fade a tenth slower to match.
  *
+ * 116: the reaches of shrines, temples, scribe houses, castle towns and the
+ * garrisons that raise paddies are circles holding about as many tiles as the
+ * old square rings.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 115;
+export const REPLAY_VERSION = 116;

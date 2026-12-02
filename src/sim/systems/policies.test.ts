@@ -351,7 +351,7 @@ describe('the warrior-farmers’ paddy bonus', () => {
 
   it('reaches as far as the building’s radius', () => {
     expect(sown(2, {gap: 6})).toBeGreaterThan(PADDY_LOADS);
-    expect(sown(2, {gap: 7})).toBe(PADDY_LOADS);
+    expect(sown(2, {gap: 8})).toBe(PADDY_LOADS);
     expect(sown(2, {gap: 9, fort: true})).toBeGreaterThan(PADDY_LOADS);
   });
 

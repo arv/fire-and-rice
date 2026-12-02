@@ -5,7 +5,7 @@
  * The sim acts on these in systems/policies.ts, productionPaddy.ts and
  * market.ts.
  */
-import {inReach, footprintGap} from './auras.ts';
+import {footprintInReach, inReach} from './auras.ts';
 import {CASTLE_TOWN_SALE_BONUS} from './defs/market.ts';
 import {
   FARMER_PADDY_BONUS,
@@ -49,7 +49,9 @@ export function farmerBonus(
   for (const post of posts) {
     const reach = FARMER_PADDY_REACH[post.type];
     if (reach === undefined || post.owner !== paddy.owner) continue;
-    if (footprintGap(footprintOf(post), footprintOf(paddy)) > reach) continue;
+    if (!footprintInReach(footprintOf(post), footprintOf(paddy), reach)) {
+      continue;
+    }
     ashigaru += post.ashigaru;
   }
   return Math.min(FARMER_PADDY_BONUS_CAP, ashigaru * FARMER_PADDY_BONUS);
