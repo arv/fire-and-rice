@@ -26,7 +26,10 @@
  *
  * 106: levelling a site eases a steep hill round it toward its height.
  *
+ * 107: idle carriers gather at spots nobody else stands on or walks to, and
+ * share a tile (at distinct places) only when every spot is taken.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 106;
+export const REPLAY_VERSION = 107;

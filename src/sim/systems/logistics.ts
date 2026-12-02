@@ -234,10 +234,46 @@ function walkToGather(
   unit.pathIdx = 0;
 }
 
+/** Where a few share one tile, in the order they came: the middle, then
+ * round it. Nine to a tile, a body-width apart, before anyone must stack. */
+const SHARE_OFFSET = [
+  [0, 0],
+  [-0.3, -0.3],
+  [0.3, 0.3],
+  [0.3, -0.3],
+  [-0.3, 0.3],
+  [0, -0.3],
+  [0, 0.3],
+  [-0.3, 0],
+  [0.3, 0],
+] as const;
+
+function claim(taken: Map<number, number>, tile: number): number {
+  const rank = taken.get(tile) ?? 0;
+  taken.set(tile, rank + 1);
+  return rank;
+}
+
+/** Put a settled unit at its place on a tile: the middle, or off to one
+ * side when it shares the tile because there is nowhere else. */
+function standAt(world: World, unit: Unit, tile: number, rank: number): void {
+  const {size} = world.map;
+  const [dx, dy] = SHARE_OFFSET[rank % SHARE_OFFSET.length]!;
+  const x = (tile % size) + 0.5 + dx;
+  const y = ((tile / size) | 0) + 0.5 + dy;
+  if (unit.x !== x || unit.y !== y) {
+    unit.x = x;
+    unit.y = y;
+  }
+}
+
 /** Send those who have stood idle a while to gather by a store or a
  * harbour, where the spare hands can be seen, and where there are some to
- * take on what a boat lands. Each has a spot of its own there, which does
- * not change as others come and go. */
+ * take on what a boat lands. Each has a spot of its own there that nobody
+ * else stands on or walks to, across stores too. It does not change as
+ * others come and go: one already settled keeps its tile, and a newcomer
+ * probes on from its hashed spot to the next free one. Only when every spot
+ * is taken do some share a tile, at distinct places on it. */
 function gatherIdle(world: World): void {
   if (world.tick % TICKS_PER_SECOND !== 0) return;
   const since = getSlice(world, idleSinceSlice);
@@ -247,24 +283,82 @@ function gatherIdle(world: World): void {
     ...openHarbours(world, p.id),
   ]);
   const spotsOf = new Map<number, number[]>();
+  const spotSets = new Map<number, Set<number>>();
+  const spotsFor = (store: Building): number[] => {
+    let spots = spotsOf.get(store.id);
+    if (!spots) {
+      spotsOf.set(store.id, (spots = gatherSpots(world, store)));
+      spotSets.set(store.id, new Set(spots));
+    }
+    return spots;
+  };
+  // The tiles stood on or walked to; who must be moved is worked out from
+  // them, and nobody is moved to one that is claimed.
+  const taken = new Map<number, number>();
+  const ready: {unit: Unit; here: number; store: Building}[] = [];
+  const busy: number[] = [];
   for (const unit of world.units.values()) {
     if (!isFreeHauler(world, unit) || unit.carryGood !== NO_GOOD) continue;
     seen.add(unit.id);
     const idle = since.get(unit.id);
     if (idle === undefined) {
       since.set(unit.id, world.tick);
+    }
+    const here = tileOf(world, unit);
+    if (
+      idle !== undefined &&
+      world.tick - idle >= IDLE_GATHER_TICKS &&
+      !isWalking(unit)
+    ) {
+      const store = nearestStore(world, places[unit.owner] ?? [], here, 0);
+      if (store) {
+        ready.push({unit, here, store});
+        continue;
+      }
+    }
+    // Still on its way, or not yet idle long: its tile is its claim, once
+    // those settled have theirs.
+    busy.push(isWalking(unit) ? (unit.path.at(-1) ?? here) : here);
+  }
+  // Those already settled on a spot of their store keep it, first come
+  // first kept, even over someone only passing or just arrived.
+  const movers: typeof ready = [];
+  for (const r of ready) {
+    spotsFor(r.store);
+    if (spotSets.get(r.store.id)!.has(r.here) && !taken.has(r.here)) {
+      claim(taken, r.here);
+      standAt(world, r.unit, r.here, 0);
+    } else {
+      movers.push(r);
+    }
+  }
+  for (const tile of busy) claim(taken, tile);
+  for (const {unit, here, store} of movers) {
+    const spots = spotsFor(store);
+    if (spots.length === 0) {
+      claim(taken, here);
       continue;
     }
-    if (world.tick - idle < IDLE_GATHER_TICKS || isWalking(unit)) continue;
-    const here = tileOf(world, unit);
-    const store = nearestStore(world, places[unit.owner] ?? [], here, 0);
-    if (!store) continue;
-    let spots = spotsOf.get(store.id);
-    if (!spots) spotsOf.set(store.id, (spots = gatherSpots(world, store)));
-    if (spots.length === 0) continue;
-    const hashed = Math.imul(unit.id, 0x9e3779b1) >>> 0;
-    const spot = spots[hashed % spots.length]!;
-    if (here !== spot) walkToGather(world, unit, doorIdx(world, store), spot);
+    const first = (Math.imul(unit.id, 0x9e3779b1) >>> 0) % spots.length;
+    let best = -1;
+    let least = Infinity;
+    for (let k = 0; k < spots.length; k++) {
+      const spot = spots[(first + k) % spots.length]!;
+      const n = taken.get(spot) ?? 0;
+      if (n < least) {
+        least = n;
+        best = spot;
+        if (n === 0) break;
+      }
+    }
+    if (spotSets.get(store.id)!.has(here) && (taken.get(here) ?? 0) <= least) {
+      // Nowhere freer to go: stay put, off to one side.
+      standAt(world, unit, here, claim(taken, here));
+      continue;
+    }
+    claim(taken, best);
+    if (here === best) standAt(world, unit, best, least);
+    else walkToGather(world, unit, doorIdx(world, store), best);
   }
   for (const id of since.keys()) if (!seen.has(id)) since.delete(id);
 }
