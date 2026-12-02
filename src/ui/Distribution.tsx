@@ -19,7 +19,7 @@ import {
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph} from './icons';
 import {useMe} from './standing';
-import {ownedTypes, speed} from './store';
+import {ownedTypes, speed, standstill} from './store';
 import {Info, TipButton} from './Tooltip';
 import {Window, WindowButton} from './Window';
 
@@ -135,7 +135,7 @@ export function DistributionWindow(props: {hooks: HudHooks}): JSX.Element {
         put one building site ahead of the others, use “Supply first” on its
         panel.
       </p>
-      <Show when={props.hooks.onCommand && speed() === 0}>
+      <Show when={props.hooks.onCommand && speed() === 0 && !standstill()}>
         <p class="warn">
           The game is paused: changes take effect when it runs.
         </p>

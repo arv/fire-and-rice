@@ -32,6 +32,7 @@ import {
   setEndClosed,
   simTick,
   speed,
+  standstill,
   weather,
 } from './store';
 import {Vassals} from './Submission';
@@ -40,6 +41,7 @@ import {
   PEOPLE_WORDS,
   prestigeWords,
   RESULT_WORDS,
+  STANDSTILL,
   SURRENDER_WORDS,
   RAIN_WORDS,
   riceWords,
@@ -218,7 +220,13 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
                 <TipButton
                   aria-pressed={speed() === value}
                   aria-label={label}
-                  tip={{title: label, text: about, shortcut: key}}
+                  inactive={standstill()}
+                  tip={{
+                    title: label,
+                    text: about,
+                    shortcut: key,
+                    note: standstill() ? STANDSTILL : null,
+                  }}
                   onClick={() => props.hooks.onSpeed?.(value)}
                 >
                   <Glyph name={glyph} />

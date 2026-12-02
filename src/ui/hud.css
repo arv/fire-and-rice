@@ -232,6 +232,11 @@
   font-size: 11px;
 }
 
+.hud .segmented button[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.4;
+}
+
 .hud .segmented {
   display: flex;
 

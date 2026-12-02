@@ -10,7 +10,7 @@ import {SEAT_COLOURS} from '../shared/seatColours';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {Owner} from '../sim/ids/types';
 import type {HudHooks} from './hooks';
-import {myPlayerId, players, speed} from './store';
+import {myPlayerId, players, speed, standstill} from './store';
 import './submission.css';
 import {Info, TipButton} from './Tooltip';
 import {ACCEPT_WORDS, REFUSE_WORDS, VASSAL_WORDS} from './tooltipText';
@@ -43,7 +43,7 @@ function Offer(props: {from: Owner; hooks: HudHooks}): JSX.Element {
         other players. It sends you {TRIBUTE_PERCENT}% of its rice harvest and
         counts as defeated. Neither of you can attack the other.
       </p>
-      <Show when={props.hooks.onCommand}>
+      <Show when={props.hooks.onCommand && !standstill()}>
         <div class="answers">
           <TipButton
             class="accept"

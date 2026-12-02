@@ -21,7 +21,7 @@ import {
   type PolicyChoice,
 } from './policyView';
 import {useMe} from './standing';
-import {mission, myPlayerId, players, speed} from './store';
+import {mission, myPlayerId, players, speed, standstill} from './store';
 import {TipButton} from './Tooltip';
 import {
   CHOOSE_POLICY_WORDS,
@@ -249,7 +249,7 @@ export function PolicySheet(props: {hooks: HudHooks}): JSX.Element {
         )}
       </For>
       <p class="faint">{STIPEND_WORDS}</p>
-      <Show when={speed() === 0 && props.hooks.onCommand}>
+      <Show when={speed() === 0 && !standstill() && props.hooks.onCommand}>
         <p class="faint">
           Paused: a choice takes effect when the game runs again.
         </p>

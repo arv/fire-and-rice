@@ -130,6 +130,7 @@ export const LOCKED_MISSION_WORDS = 'Win the mission before it to open it.';
 export const TO_MENU_WORDS = 'Leave for the start menu.';
 export const WATCH_REPLAY_WORDS = 'Watch this match again from the start.';
 export const REPLAY_WAITS = 'A replay is ready once the match is decided';
+export const STANDSTILL = 'It is over: the game stands still';
 export const LOOK_WORDS = 'Close this and look over the whole map.';
 export const RESULT_WORDS = 'Show how the match ended.';
 export const STATISTICS_END_WORDS =

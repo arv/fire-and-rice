@@ -43,10 +43,12 @@ import {
   setPlayers,
   setSimTick,
   setSpeed,
+  setStandstill,
   setStats,
   setViolations,
   setWeather,
   speed,
+  standstill,
 } from '../ui/store';
 import {seatLabel} from '../ui/vassalView';
 import {showFatal} from './fatalScreen';
@@ -202,9 +204,16 @@ export async function runMatch(
 
     let resumeSpeed = 1;
     const changeSpeed = (next: number): void => {
+      if (standstill()) return;
       if (next > 0) resumeSpeed = next;
       setSpeed(next);
       host.setSpeed(next);
+    };
+
+    /** The end: the sim has stopped, and so does everybody in the picture. */
+    const standStill = (): void => {
+      changeSpeed(0);
+      setStandstill(true);
     };
 
     const newMission =
@@ -407,6 +416,8 @@ export async function runMatch(
         const lapsed = lapseNews(outcome(), msg.outcome, config.myPlayerId);
         if (lapsed) setNotice(lapsed);
         setOutcome(msg.outcome);
+        // A replay stops itself at the end of its log, and says so.
+        if (msg.outcome.state === Match.over && !replay) standStill();
         if (msg.mission) {
           setMission(msg.mission);
           const won =
@@ -431,7 +442,7 @@ export async function runMatch(
       });
     });
     host.onReplayEnded(() => {
-      setSpeed(0);
+      standStill();
       setNotice('The replay has ended.');
     });
     host.onNetStatus(setNetStatus);

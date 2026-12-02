@@ -31,6 +31,9 @@ const CALM: Weather = {rain: false, typhoon: null};
 
 export const [simTick, setSimTick] = createSignal(0);
 export const [speed, setSpeed] = createSignal(1);
+/** The match is decided, or its recording has run out: it stands still, and
+ * nobody can start it again. */
+export const [standstill, setStandstill] = createSignal(false);
 export const [frameReading, setFrameReading] =
   createSignal<FrameReading | null>(null);
 export const [myPlayerId, setMyPlayerId] = createSignal(0);
@@ -151,6 +154,7 @@ function sameSet<T>(a: ReadonlySet<T>, b: ReadonlySet<T>): boolean {
 export function resetMatchState(): void {
   setSimTick(0);
   setSpeed(1);
+  setStandstill(false);
   setFrameReading(null);
   setMyPlayerId(0);
   setPlayers([]);
