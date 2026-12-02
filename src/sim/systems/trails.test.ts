@@ -2,7 +2,6 @@ import {describe, expect, it} from 'vitest';
 import {tileIdx} from '../../shared/grid.ts';
 import {Rng} from '../../shared/rng.ts';
 import {TRAIL_PASS_TICKS} from '../defs/roads.ts';
-import {seconds} from '../defs/time.ts';
 import * as PathLevel from '../ids/pathLevelEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {playMin} from '../map.ts';
@@ -32,7 +31,9 @@ function trailsPerColumn(first: Walk, second: Walk, later: number): number[] {
   }));
   const movement = movementSystem();
   const rng = new Rng(1);
-  for (let tick = 0; tick < seconds(8 * 60); tick++) {
+  // For 48 fadings: eight minutes at the walk the trails were tuned to, and
+  // as many comings and goings at any other.
+  for (let tick = 0; tick < TRAIL_PASS_TICKS * 48; tick++) {
     world.tick = tick;
     walkers.forEach((w, n) => {
       if (tick < n * later) return;

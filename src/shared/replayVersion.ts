@@ -33,7 +33,10 @@
  * could be fed with (granary shelves it can be carried from, rice in hand),
  * not just its own shelf; the news is told at different ticks.
  *
+ * 115: everyone walks a tenth slower (WALK_SPEED 1.35 tiles a second, from
+ * 1.5), and trails fade a tenth slower to match.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 108;
+export const REPLAY_VERSION = 115;
