@@ -1,0 +1,158 @@
+import {describe, expect, test} from 'vitest';
+import {SEASON_TICKS, YEAR_TICKS} from '../sim/defs/seasons.ts';
+import {
+  butterflyShare,
+  crownSnow,
+  grassTint,
+  KINDS,
+  Kind,
+  leafAt,
+  meadowBloom,
+  reedTint,
+  seasonTable,
+  SPREAD,
+  springBloom,
+  TABLE_ROWS,
+  TABLE_WIDTH,
+  treeOffset,
+  yearLook,
+  yearPhase,
+} from './seasonLook.ts';
+
+const at = (season: number, share: number): number =>
+  (season * 0.25 + share * 0.25) % 1;
+
+describe('the year', () => {
+  test('is a function of the tick alone and comes round', () => {
+    expect(yearPhase(0)).toBe(0);
+    expect(yearPhase(SEASON_TICKS)).toBeCloseTo(0.25);
+    expect(yearPhase(YEAR_TICKS)).toBe(0);
+    expect(yearPhase(YEAR_TICKS * 3 + SEASON_TICKS * 2)).toBeCloseTo(0.5);
+    expect(yearLook(12345)).toEqual(yearLook(12345));
+    expect(yearLook(77)).toEqual(yearLook(77 + YEAR_TICKS));
+  });
+
+  test('every curve ends where it began', () => {
+    for (let kind = 0; kind < KINDS; kind++) {
+      const a = leafAt(kind as Kind, 0);
+      const b = leafAt(kind as Kind, 1 - 1e-9);
+      expect(b.cover).toBeCloseTo(a.cover, 4);
+      expect(b.recolour).toBeCloseTo(a.recolour, 4);
+      expect(b.colour[0]).toBeCloseTo(a.colour[0], 4);
+    }
+    for (const f of [grassTint, reedTint]) {
+      expect(f(1 - 1e-9).amount).toBeCloseTo(f(0).amount, 4);
+    }
+    expect(meadowBloom(1 - 1e-9)).toBeCloseTo(meadowBloom(0), 4);
+    expect(crownSnow(1 - 1e-9)).toBeCloseTo(crownSnow(0), 4);
+  });
+
+  test('changes gently: no step in a second of play', () => {
+    const second = 1 / 480;
+    for (let kind = 0; kind < KINDS; kind++) {
+      for (let p = 0; p < 1; p += second) {
+        const a = leafAt(kind as Kind, p);
+        const b = leafAt(kind as Kind, p + second);
+        expect(Math.abs(b.cover - a.cover)).toBeLessThan(0.12);
+        expect(Math.abs(b.recolour - a.recolour)).toBeLessThan(0.12);
+      }
+    }
+  });
+});
+
+describe('the trees', () => {
+  test('cherries bloom early in spring and are green by summer', () => {
+    const early = leafAt(Kind.cherry, at(0, 0.1));
+    expect(early.recolour).toBe(1);
+    expect(early.cover).toBeGreaterThan(0.9);
+    // Pink: red over blue over green.
+    expect(early.colour[0]).toBeGreaterThan(early.colour[1]);
+    const summer = leafAt(Kind.cherry, at(1, 0.5));
+    expect(summer.recolour).toBe(0);
+    expect(summer.cover).toBe(1);
+  });
+
+  test('maples are reddest in mid-autumn, ginkgos gold, both bare in winter', () => {
+    const maple = leafAt(Kind.maple, at(2, 0.5));
+    expect(maple.recolour).toBeGreaterThan(0.9);
+    expect(maple.colour[0]).toBeGreaterThan(maple.colour[1] * 5);
+    const ginkgo = leafAt(Kind.ginkgo, at(2, 0.5));
+    expect(ginkgo.colour[0]).toBeGreaterThan(ginkgo.colour[2] * 8);
+    expect(ginkgo.colour[1]).toBeGreaterThan(0.4);
+    for (const kind of [Kind.maple, Kind.ginkgo, Kind.cherry]) {
+      expect(leafAt(kind, at(3, 0.5)).cover).toBe(0);
+    }
+  });
+
+  test('evergreens keep their leaves, the others thin to some in winter', () => {
+    for (let p = 0; p < 1; p += 0.01) {
+      expect(leafAt(Kind.evergreen, p).cover).toBe(1);
+    }
+    const other = leafAt(Kind.other, at(3, 0.5)).cover;
+    expect(other).toBeGreaterThan(0.1);
+    expect(other).toBeLessThan(0.4);
+    // And they are coming into leaf as the year turns.
+    expect(leafAt(Kind.other, 0).cover).toBeGreaterThan(0.7);
+    expect(leafAt(Kind.maple, 0).cover).toBeGreaterThan(0.3);
+  });
+
+  test('summer is the painted green, untouched', () => {
+    for (const kind of [Kind.maple, Kind.ginkgo, Kind.other, Kind.fern]) {
+      expect(leafAt(kind, at(1, 0.5)).recolour).toBe(0);
+    }
+  });
+
+  test('a tree turns within a third of a season of its neighbour', () => {
+    expect(treeOffset(0.5)).toBe(0);
+    expect(treeOffset(1) - treeOffset(0)).toBeCloseTo(SPREAD);
+    expect(SPREAD).toBeLessThan(0.1);
+  });
+});
+
+describe('the rest of the land', () => {
+  test('snow lies on the crowns in winter only, and is gone as spring begins', () => {
+    expect(crownSnow(0)).toBe(0);
+    expect(crownSnow(at(1, 0.5))).toBe(0);
+    expect(crownSnow(at(2, 0.5))).toBe(0);
+    expect(crownSnow(at(3, 0.5))).toBe(1);
+  });
+
+  test('grass goes from fresh to nothing to gold to muted', () => {
+    expect(grassTint(at(0, 0.2)).amount).toBeGreaterThan(0.3);
+    expect(grassTint(at(1, 0.5)).amount).toBe(0);
+    const autumn = grassTint(at(2, 0.5));
+    expect(autumn.amount).toBeGreaterThan(0.6);
+    expect(autumn.colour[0]).toBeGreaterThan(autumn.colour[2] * 4);
+    expect(grassTint(at(3, 0.5)).amount).toBeGreaterThan(0.4);
+  });
+
+  test('reeds are dry through the winter', () => {
+    expect(reedTint(at(3, 0.5)).amount).toBeGreaterThan(0.9);
+  });
+
+  test('flowers: many in spring, a few in summer, none in the snow', () => {
+    expect(meadowBloom(at(0, 0.3))).toBeGreaterThan(0.95);
+    expect(springBloom(at(0, 0.3))).toBe(1);
+    expect(springBloom(at(1, 0.5))).toBe(0);
+    expect(meadowBloom(at(1, 0.5))).toBeGreaterThan(0.2);
+    expect(meadowBloom(at(1, 0.5))).toBeLessThan(0.7);
+    expect(meadowBloom(at(3, 0.5))).toBe(0);
+  });
+
+  test('butterflies: none in winter, most in summer', () => {
+    expect(butterflyShare(at(3, 0.5))).toBe(0);
+    expect(butterflyShare(at(1, 0.5))).toBe(1);
+  });
+
+  test('the table the shaders read', () => {
+    const table = seasonTable();
+    expect(table.length).toBe(TABLE_WIDTH * TABLE_ROWS * 4);
+    // A maple's colour row, mid-autumn: the red of the curve.
+    const x = Math.round(at(2, 0.5) * TABLE_WIDTH);
+    const row = (Kind.maple * 3 * TABLE_WIDTH + x) * 4;
+    const look = leafAt(Kind.maple, x / TABLE_WIDTH);
+    expect(table[row]).toBeCloseTo(look.colour[0], 5);
+    expect(table[row + 3]).toBeCloseTo(look.cover, 5);
+    for (const v of table) expect(Number.isFinite(v)).toBe(true);
+  });
+});
