@@ -295,12 +295,24 @@ vShadowAt = transformed;`,
         '#include <common>',
         `#include <common>${COMMON}
 varying float vShadowCover;
-varying vec3 vShadowAt;`,
+varying vec3 vShadowAt;
+// Soft blobs of 0..1, so that a thinning crown's shadow breaks up in rounded
+// patches, not in squares.
+float shadowBlobs( vec3 p ) {
+  vec3 i = floor( p );
+  vec3 f = fract( p );
+  f = f * f * ( 3.0 - 2.0 * f );
+  float a = mix( mix( seasonHash( i.xz + i.y * 17.0 ), seasonHash( i.xz + vec2( 1.0, 0.0 ) + i.y * 17.0 ), f.x ),
+                 mix( seasonHash( i.xz + vec2( 0.0, 1.0 ) + i.y * 17.0 ), seasonHash( i.xz + vec2( 1.0, 1.0 ) + i.y * 17.0 ), f.x ), f.z );
+  float b = mix( mix( seasonHash( i.xz + ( i.y + 1.0 ) * 17.0 ), seasonHash( i.xz + vec2( 1.0, 0.0 ) + ( i.y + 1.0 ) * 17.0 ), f.x ),
+                 mix( seasonHash( i.xz + vec2( 0.0, 1.0 ) + ( i.y + 1.0 ) * 17.0 ), seasonHash( i.xz + vec2( 1.0, 1.0 ) + ( i.y + 1.0 ) * 17.0 ), f.x ), f.z );
+  return mix( a, b, f.y );
+}`,
       )
       .replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
-if ( vShadowAt.y > ${trunk.toFixed(3)} && seasonHash( floor( vShadowAt.xz * 2.5 ) + floor( vShadowAt.y * 2.5 ) * 7.0 ) > vShadowCover ) discard;`,
+if ( vShadowAt.y > ${trunk.toFixed(3)} && shadowBlobs( vShadowAt * 1.6 ) > vShadowCover ) discard;`,
       );
   };
   material.customProgramCacheKey = () => `${key()}|season-shadow`;
