@@ -252,6 +252,19 @@ export const SCATTER_RECIPES = [
   small('reedWide', 'SM_Gen_Env_Grass_Tall_03', 0.55),
   small('flowersOrange', 'SM_Gen_Env_Flowers_02', 0.8),
   small('flowersPurple', 'SM_Gen_Env_Flowers_06', 0.65),
+  // The spring's other flowers, open on the meadow in the first half of the
+  // year only (src/render/seasonLook.ts).
+  small('flowersWhite', 'SM_Gen_Env_Flowers_01', 0.7),
+  small('flowersPink', 'SM_Gen_Env_Flowers_04', 0.7),
+  small('flowersYellow', 'SM_Gen_Env_Flowers_07', 0.7),
+  // The pack's piles of fallen petals and leaves: under a tree while it is
+  // shedding, and gone otherwise (the shader scales them to nothing).
+  small('litterCherry0', 'SM_Env_Cherry_Blossom_Pile_01', 0.8),
+  small('litterCherry1', 'SM_Env_Cherry_Blossom_Pile_02', 0.8),
+  small('litterMaple0', 'SM_Env_Maple_Pile_01', 0.8),
+  small('litterMaple1', 'SM_Env_Maple_Pile_02', 0.8),
+  small('litterGinkgo0', 'SM_Env_Ginko_Pile_01', 0.8),
+  small('litterGinkgo1', 'SM_Env_Ginko_Pile_02', 0.8),
   small('pebbles', 'SM_Gen_Env_Rock_Pebbles_03', 0.5, 0x77705f),
   small('lilypads', 'SM_Gen_Env_Lilypads_02', 0.75),
   // What the old game scattered besides: stones on the banks, a boulder on

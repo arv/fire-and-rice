@@ -11,6 +11,7 @@ import * as Node from '../../sim/ids/nodeIdEnum.ts';
 import * as PathLevel from '../../sim/ids/pathLevelEnum.ts';
 import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
 import {inPlayArea} from '../../sim/map.ts';
+import {Kind} from '../seasonLook.ts';
 
 /** Something to draw: a design and where on the map, in tiles. */
 export interface Placed {
@@ -25,8 +26,20 @@ export interface Placed {
   scale: number;
   /** How much wider than its scale, east and south. */
   wide?: number;
-  /** A colour a painted one leans toward, and how far, 0..1. */
-  tint?: readonly [colour: number, share: number];
+  /** What the seasons make of it (seasonShader.ts): its kind, the moment of
+   * the year it turns at (0..1, from where it stands) and a shade. */
+  season?: Seed;
+}
+
+/** A thing's look through the year: from its place, so that the same place
+ * keeps its character from one year to the next. */
+export interface Seed {
+  /** A Kind; the meadow's flowers are 0, and the spring's 7 (seasonShader). */
+  kind: number;
+  /** 0..1: its moment in the year, ±half of the spread either side. */
+  turn: number;
+  /** 0..1: the summer's own variety. */
+  shade: number;
 }
 
 /** A repeatable number in 0..1 for a tile, one for each `salt`. */
@@ -78,10 +91,35 @@ function species(x: number, y: number, k: number): string {
   return any((r < 0.16 ? !conifers : conifers) ? CONIFERS : BROAD, pick);
 }
 
-/** How a painted leaf's colour varies: mostly shifts of green, the odd one
- * turning ochre. */
-function leafTint(r: number): readonly [number, number] {
-  return r > 0.87 ? [0xecd08c, 0.4] : [0xb4c8a8, r * 0.35];
+/** The kinds of a painted tree. The conifers and bamboo are evergreens; the
+ * broadleaves are cherries, maples and ginkgos in groves of their own, the
+ * rest (most of the wood) plain green leaves, which are olive and russet in
+ * autumn. A few strays stand away from their groves. */
+export function broadKind(x: number, y: number, k: number): Kind {
+  const grove = patchNoise(x, y, 9, 201);
+  const maples = patchNoise(x, y, 8, 202);
+  const r = roll(x, y, 203 + k * 100);
+  if (grove > 0.74 && r < 0.88) return Kind.cherry;
+  if (maples > 0.74 && r < 0.9) return Kind.maple;
+  if (grove < 0.2 && r < 0.8) return Kind.ginkgo;
+  if (r > 0.985) return Kind.cherry;
+  if (r > 0.965) return Kind.maple;
+  if (r < 0.015) return Kind.ginkgo;
+  return Kind.other;
+}
+
+/** A tree's own moment in the year, smooth over the land so that a grove
+ * turns together, with a little of its own. */
+function turnAt(x: number, y: number, salt: number): number {
+  return patchNoise(x, y, 7, 204) * 0.6 + roll(x, y, salt) * 0.4;
+}
+
+function seedOf(kind: Kind, x: number, y: number, k: number): Seed {
+  return {
+    kind,
+    turn: turnAt(x, y, 205 + k * 100),
+    shade: roll(x, y, 12 + k * 100),
+  };
 }
 
 /** What a tall crown must not cover. */
@@ -133,15 +171,54 @@ function treesOn(x: number, y: number): Placed[] {
     dx: 0.18 + ((first.dx + 0.4 + roll(x, y, 9) * 0.2) % 0.64),
     dz: 0.18 + ((first.dz + 0.4 + roll(x, y, 10) * 0.2) % 0.64),
   };
-  return [first, second].map(({dx, dz}, k) => ({
-    key: species(x, y, k),
-    x: x + dx,
-    z: y + dz,
-    turn: roll(x, y, 3 + k * 100) * Math.PI * 2,
-    scale: (k === 0 ? 1.45 : 1) + roll(x, y, 4 + k * 100) * 0.65,
-    wide: 0.85 + roll(x, y, 11 + k * 100) * 0.35,
-    tint: leafTint(roll(x, y, 12 + k * 100)),
-  }));
+  return [first, second].map(({dx, dz}, k) => {
+    const key = species(x, y, k);
+    return {
+      key,
+      x: x + dx,
+      z: y + dz,
+      turn: roll(x, y, 3 + k * 100) * Math.PI * 2,
+      scale: (k === 0 ? 1.45 : 1) + roll(x, y, 4 + k * 100) * 0.65,
+      wide: 0.85 + roll(x, y, 11 + k * 100) * 0.35,
+      season: seedOf(
+        BROAD.includes(key) ? broadKind(x, y, k) : Kind.evergreen,
+        x,
+        y,
+        k,
+      ),
+    };
+  });
+}
+
+/** The pack's piles of petals and leaves: two of each, laid under the
+ * trees that shed them. */
+const LITTER: Partial<Record<Kind, readonly string[]>> = {
+  [Kind.cherry]: ['litterCherry0', 'litterCherry1'],
+  [Kind.maple]: ['litterMaple0', 'litterMaple1'],
+  [Kind.ginkgo]: ['litterGinkgo0', 'litterGinkgo1'],
+};
+
+/** What lies under the trees of a tile: a pile from each that sheds a
+ * colour (a cherry's petals, a maple's or a ginkgo's leaves). It is there only
+ * in the season that tree sheds, and then it is the only thing lying there. */
+function litterOn(x: number, y: number, trees: readonly Placed[]): Placed[] {
+  const out: Placed[] = [];
+  for (const [k, tree] of trees.entries()) {
+    const kind = tree.season!.kind;
+    const keys = LITTER[kind as Kind];
+    if (!keys) continue;
+    const around = roll(x, y, 220 + k) * Math.PI * 2;
+    const reach = 0.12 + roll(x, y, 222 + k) * 0.22;
+    out.push({
+      key: any(keys, roll(x, y, 224 + k)),
+      x: tree.x + Math.cos(around) * reach,
+      z: tree.z + Math.sin(around) * reach,
+      turn: roll(x, y, 226 + k) * Math.PI * 2,
+      scale: 0.9 + roll(x, y, 228 + k) * 0.5,
+      season: tree.season!,
+    });
+  }
+  return out;
 }
 
 /**
@@ -192,7 +269,11 @@ export function nodesAt(map: MapSnapshot, idx: number, stage = 3): Placed[] {
   const y = (idx / map.size) | 0;
   if (node === Node.tree) {
     const room = treeRoom(map, x, y);
-    return treesOn(x, y).map(t => ({...t, scale: t.scale * room}));
+    const trees = treesOn(x, y);
+    return [
+      ...trees.map(t => ({...t, scale: t.scale * room})),
+      ...litterOn(x, y, trees),
+    ];
   }
   if (node === Node.sapling) {
     return [
@@ -201,7 +282,7 @@ export function nodesAt(map: MapSnapshot, idx: number, stage = 3): Placed[] {
         key: SAPLING,
         scale: SAPLING_HEIGHTS[stage]! * (0.92 + roll(x, y, 4) * 0.16),
         wide: 0.9,
-        tint: [0xfff0a0, 0.25],
+        season: {kind: Kind.evergreen, turn: 0.5, shade: 0.5},
       },
     ];
   }
@@ -392,6 +473,16 @@ const SCRUB_ON_FOREST = 0.36;
 /** And the odd one strayed out on the open meadow. */
 const SCRUB_IN_MEADOW = 0.02;
 
+/** Most shrubs are plain green; some are azaleas, which flower in spring, and
+ * some are small maples. They too grow in patches. */
+function shrubKind(x: number, y: number, n: number): Kind {
+  const patch = patchNoise(x, y, 7, 206);
+  const r = roll(x, y, 207 + n);
+  if (patch > 0.62 && r < 0.7) return Kind.cherry;
+  if (patch < 0.28 && r < 0.6) return Kind.maple;
+  return Kind.other;
+}
+
 /** One or two low shrubs, as gather where woods thin out. */
 function scrub(x: number, y: number): Placed[] {
   const count = roll(x, y, 80) < 0.45 ? 2 : 1;
@@ -401,7 +492,7 @@ function scrub(x: number, y: number): Placed[] {
     z: y + 0.2 + roll(x, y, 85 + n) * 0.6,
     turn: roll(x, y, 87 + n) * Math.PI * 2,
     scale: 0.26 + roll(x, y, 89 + n) * 0.22,
-    tint: leafTint(roll(x, y, 91 + n)),
+    season: seedOf(shrubKind(x, y, n), x, y, 3 + n),
   }));
 }
 
@@ -415,6 +506,56 @@ const FLOWERS: Mix = [
 /** The small things on a tile: none where anything stands, is paved, is
  * built on or is someone's doorstep. */
 export function scatterAt(
+  map: MapSnapshot,
+  idx: number,
+  doors: ReadonlySet<number>,
+): Placed[] {
+  const base = scatterBase(map, idx, doors);
+  const spring = springFlowersAt(map, idx, doors);
+  return spring.length > 0 ? [...spring, ...base] : base;
+}
+
+/** Spring's own flowers: more drifts of them on the flat, open from the first
+ * days of spring and gone by its end, so that the meadow is bright for the
+ * match's opening (seasonLook.ts, `springBloom`). */
+const SPRING_FLOWERS = [
+  'flowersWhite',
+  'flowersPink',
+  'flowersYellow',
+  'flowersOrange',
+  'flowersPurple',
+];
+/** The seed's kind for a spring flower. */
+const SPRING_FLOWER = 7;
+
+function springFlowersAt(
+  map: MapSnapshot,
+  idx: number,
+  doors: ReadonlySet<number>,
+): Placed[] {
+  if (!isOpen(map, idx, doors) || map.terrain[idx] !== Terrain.flat) return [];
+  const x = idx % map.size;
+  const y = (idx / map.size) | 0;
+  if (besideWater(map, x, y)) return [];
+  const drift = patchNoise(x, y, 6, 74);
+  if (drift < 0.4 || roll(x, y, 75) > 0.16 + (drift - 0.4) * 0.8) return [];
+  // One colour to a drift, with a few of another.
+  const colour = patchNoise(x, y, 5, 76);
+  const count = 1 + Math.floor(roll(x, y, 77) * 3);
+  return Array.from({length: count}, (_, n) => {
+    const r = roll(x, y, 78 + n);
+    return {
+      key: any(SPRING_FLOWERS, r < 0.2 ? roll(x, y, 81 + n) : colour),
+      x: x + 0.12 + roll(x, y, 82 + n) * 0.76,
+      z: y + 0.12 + roll(x, y, 83 + n) * 0.76,
+      turn: roll(x, y, 84 + n) * Math.PI * 2,
+      scale: 1.7 + roll(x, y, 85 + n) * 1.1,
+      season: {kind: SPRING_FLOWER, turn: roll(x, y, 86 + n), shade: 0.5},
+    };
+  });
+}
+
+function scatterBase(
   map: MapSnapshot,
   idx: number,
   doors: ReadonlySet<number>,
@@ -458,7 +599,12 @@ export function scatterAt(
     patchNoise(x, y, 6, 64) > FLOWER_DRIFT &&
     roll(x, y, 65) < 0.3
   ) {
-    return [at(0, pickFrom(FLOWERS, patchNoise(x, y, 11, 66)), 0.7, 1.1)];
+    return [
+      {
+        ...at(0, pickFrom(FLOWERS, patchNoise(x, y, 11, 66)), 1.1, 1.7),
+        season: {kind: 0, turn: roll(x, y, 67), shade: 0.5},
+      },
+    ];
   }
   const scrubby =
     terrain === Terrain.forest
@@ -480,7 +626,14 @@ export function scatterAt(
   for (let n = 0; n < count; n++) {
     const key = pickFrom(growth.mix, roll(x, y, 70 + n));
     // A painted fern is sized in tiles; the pack's growth by its own size.
-    out.push(key === 'fern' ? at(n, key, 0.3, 0.55) : at(n, key, 0.75, 1.25));
+    out.push(
+      key === 'fern'
+        ? {
+            ...at(n, key, 0.3, 0.55),
+            season: seedOf(Kind.fern, x, y, 6 + n),
+          }
+        : at(n, key, 0.75, 1.25),
+    );
   }
   return out;
 }

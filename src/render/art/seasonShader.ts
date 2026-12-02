@@ -1,0 +1,354 @@
+/**
+ * The year on the land's materials. Nothing is rebuilt as the seasons turn:
+ * each material is taught to read a few shared uniforms (the year's phase, the
+ * snow, the grass tint, how many flowers are open) and a small table of the
+ * trees' curves (seasonLook.ts), and to read what each instance is from its
+ * colour, which the landscape plan fills with a kind, a moment of its own in
+ * the year and a shade (landscapePlan.ts, `seasonSeed`). Painted leaves are
+ * recoloured by their light, so that the painted shade and sun stay on a red
+ * maple as on a green one, and cards fall away as the leaves do.
+ *
+ * It depends on three's shader chunk names (checked with 0.185.1).
+ */
+import * as THREE from 'three';
+import {
+  seasonTable,
+  SPREAD,
+  TABLE_ROWS,
+  TABLE_WIDTH,
+  type YearLook,
+} from '../seasonLook.ts';
+
+/** What every seasonal material reads. One set to a view. */
+export interface SeasonUniforms {
+  uYear: {value: number};
+  uSnow: {value: number};
+  /** Linear colour, and how far the grass takes it. */
+  uGrass: {value: THREE.Vector4};
+  uReed: {value: THREE.Vector4};
+  uBloom: {value: number};
+  uSpringBloom: {value: number};
+  uSeasonTable: {value: THREE.DataTexture};
+}
+
+export function makeSeasonUniforms(): SeasonUniforms {
+  const table = new THREE.DataTexture(
+    seasonTable(),
+    TABLE_WIDTH,
+    TABLE_ROWS,
+    THREE.RGBAFormat,
+    THREE.FloatType,
+  );
+  table.magFilter = THREE.NearestFilter;
+  table.minFilter = THREE.NearestFilter;
+  table.generateMipmaps = false;
+  table.needsUpdate = true;
+  return {
+    uYear: {value: 0},
+    uSnow: {value: 0},
+    uGrass: {value: new THREE.Vector4()},
+    uReed: {value: new THREE.Vector4()},
+    uBloom: {value: 0},
+    uSpringBloom: {value: 0},
+    uSeasonTable: {value: table},
+  };
+}
+
+/** Set the uniforms to a moment of the year. Allocates nothing. */
+export function applyYear(uniforms: SeasonUniforms, look: YearLook): void {
+  uniforms.uYear.value = look.phase;
+  uniforms.uSnow.value = look.crownSnow;
+  uniforms.uGrass.value.set(...look.grass.colour, look.grass.amount);
+  uniforms.uReed.value.set(...look.reed.colour, look.reed.amount);
+  uniforms.uBloom.value = look.bloom;
+  uniforms.uSpringBloom.value = look.springBloom;
+}
+
+export function disposeYear(uniforms: SeasonUniforms): void {
+  uniforms.uSeasonTable.value.dispose();
+}
+
+/** How much snow lies on the roofs, 0..1: the ground's own, which the match
+ * view eases over a few seconds as winter comes and goes. */
+export const roofSnow = {value: 0};
+
+/**
+ * Snow on whatever of a building faces the sky (its roofs; its fields have
+ * their own look and are left, and so is the team's colour), taught after
+ * whatever the material was taught before: it needs `artMaterial`'s `aArt` and
+ * `aFit`.
+ */
+export function snowyRoofs(material: THREE.Material): void {
+  const before = material.onBeforeCompile.bind(material);
+  const key = material.customProgramCacheKey.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
+    shader.uniforms['uRoofSnow'] = roofSnow;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vRoofUp;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+{
+  vec3 roofN = normal;
+  #ifdef USE_INSTANCING
+  roofN = mat3( instanceMatrix ) * roofN;
+  #endif
+  // Not a field, which has its own snow.
+  vRoofUp = aFit != 0.0 ? 0.0 : normalize( mat3( modelMatrix ) * roofN ).y;
+}`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying float vRoofUp;\nuniform float uRoofSnow;',
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+{
+  float lies = smoothstep( 0.6, 0.9, vRoofUp ) * ( 1.0 - vArt.y ) * uRoofSnow;
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.74, 0.8, 0.88 ), lies * 0.93 );
+}`,
+      );
+  };
+  material.customProgramCacheKey = () => `${key()}|roof-snow`;
+  material.needsUpdate = true;
+}
+
+/** What an instance's colour says: kind in red (eighths), the moment it turns
+ * in green and a shade in blue (landscapePlan.ts). */
+const KIND_STEPS = 8;
+
+const COMMON = /* glsl */ `
+uniform highp sampler2D uSeasonTable;
+uniform float uYear;
+uniform float uSnow;
+uniform vec4 uGrass;
+uniform vec4 uReed;
+uniform float uBloom;
+uniform float uSpringBloom;
+float seasonHash( vec2 p ) {
+  return fract( sin( dot( p, vec2( 127.1, 311.7 ) ) ) * 43758.5453 );
+}
+// One of a kind's three rows of the table, at a phase of the year.
+vec4 seasonRow( int kind, int r, float phase ) {
+  float x = fract( phase ) * ${TABLE_WIDTH.toFixed(1)};
+  float f = fract( x );
+  int i0 = int( floor( x ) ) % ${TABLE_WIDTH};
+  int i1 = ( i0 + 1 ) % ${TABLE_WIDTH};
+  int row = kind * 3 + r;
+  return mix(
+    texelFetch( uSeasonTable, ivec2( i0, row ), 0 ),
+    texelFetch( uSeasonTable, ivec2( i1, row ), 0 ),
+    f );
+}`;
+
+/** An instance's own seeds, if it has any. */
+const SEEDS = /* glsl */ `
+#ifdef USE_INSTANCING_COLOR
+vec3 seasonSeed = instanceColor.rgb;
+#else
+vec3 seasonSeed = vec3( 0.58, 0.5, 0.5 );
+#endif
+int seasonKind = int( floor( seasonSeed.r * ${KIND_STEPS}.0 ) );
+float seasonPhase = uYear + ( seasonSeed.g - 0.5 ) * ${SPREAD.toFixed(4)};`;
+
+const LEAF_VARYINGS = /* glsl */ `
+varying vec3 vSeasonA;
+varying vec3 vSeasonB;
+varying vec4 vSeasonC;
+varying vec3 vSeasonShade;
+varying float vSeasonCard;
+varying float vSeasonUp;
+varying float vSeasonLeafy;`;
+
+/** The leaves' share of a vertex: whether it is green, the card it is part of
+ * (the lit direction is the card's, whichever vertex), and what the tree is
+ * doing. */
+const LEAF_VERTEX = /* glsl */ `
+${SEEDS}
+{
+  vec4 r0 = seasonRow( seasonKind, 0, seasonPhase );
+  vec4 r1 = seasonRow( seasonKind, 1, seasonPhase );
+  vec4 r2 = seasonRow( seasonKind, 2, seasonPhase );
+  vSeasonA = r0.rgb;
+  vSeasonB = r1.rgb;
+  // cover, share in the second colour, recolour, snow it holds
+  vSeasonC = vec4( r0.a, r1.a, r2.x, r2.w * uSnow );
+  vSeasonCard = seasonHash( normal.xz * 91.7 + normal.y * 17.3 + seasonSeed.gb * 53.1 );
+  vSeasonUp = normal.y;
+  // The summer's own variety: some trees a cooler green, the odd one ochre.
+  vec3 cool = mix( vec3( 1.0 ), vec3( 0.46, 0.58, 0.39 ), seasonSeed.b * 0.35 );
+  vec3 ochre = mix( vec3( 1.0 ), vec3( 0.84, 0.63, 0.26 ), 0.4 );
+  vSeasonShade = seasonSeed.b > 0.87 ? ochre : cool;
+  #ifdef USE_COLOR
+  vSeasonLeafy = smoothstep( 1.02, 1.1, color.g / max( max( color.r, color.b ), 0.001 ) );
+  #else
+  vSeasonLeafy = 1.0;
+  #endif
+}`;
+
+/** `solid` is a leaf mass's dark heart, `cards` come away with the cover. */
+const LEAF_FRAGMENT = (cards: boolean): string => /* glsl */ `
+#include <color_fragment>
+{
+  ${
+    cards
+      ? `bool heart = vMapUv.x > 0.97 && vMapUv.y > 0.97;
+  if ( vSeasonCard > vSeasonC.x || ( heart && vSeasonC.x < 0.62 ) ) discard;`
+      : ''
+  }
+  vec3 base = diffuseColor.rgb * mix( vec3( 1.0 ), vSeasonShade, vSeasonLeafy );
+  float lum = dot( base, vec3( 0.3, 0.59, 0.11 ) );
+  float rel = clamp( pow( lum / 0.12, 0.62 ), 0.5, 1.9 );
+  float second = step( fract( vSeasonCard * 13.7 + 0.31 ), vSeasonC.y );
+  vec3 tint = mix( vSeasonA, vSeasonB, second );
+  base = mix( base, min( tint * rel, vec3( 1.5 ) ), vSeasonC.z * vSeasonLeafy );
+  // Snow, on what faces the sky, in patches.
+  float lies = smoothstep( 0.45, 0.9, vSeasonUp ) * step( vSeasonCard, 0.78 );
+  base = mix( base, vec3( 0.68, 0.74, 0.8 ), min( 1.0, vSeasonC.w * lies * vSeasonLeafy ) );
+  diffuseColor.rgb = base;
+}`;
+
+/** Teach painted leaves (paintedTrees.ts, `leafMaterial`) the year. The
+ * painted material reads its instance's colour as a tint; this one reads it as
+ * seeds instead, so it replaces the chunk that multiplies by it. */
+export function seasonalLeaves(
+  material: THREE.Material,
+  uniforms: SeasonUniforms,
+  cards = true,
+): void {
+  const before = material.onBeforeCompile.bind(material);
+  const key = material.customProgramCacheKey.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>${COMMON}${LEAF_VARYINGS}`,
+      )
+      .replace(
+        '#include <color_vertex>',
+        `#ifdef USE_COLOR
+vColor = vec4( 1.0 );
+vColor.rgb *= color;
+#endif`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>${LEAF_VERTEX}`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>${COMMON}${LEAF_VARYINGS}`,
+      )
+      .replace('#include <color_fragment>', LEAF_FRAGMENT(cards));
+  };
+  material.customProgramCacheKey = () => `${key()}|season-leaves:${cards}`;
+  material.needsUpdate = true;
+}
+
+/** The pack's small growth, taught the year: grass and reeds take the tint,
+ * flowers open and close, piles of leaves and petals come and go. */
+export type PlantMode = 'grass' | 'reed' | 'flower' | 'litter';
+
+const PLANT_VARYINGS = /* glsl */ `
+varying float vPlantSeed;`;
+
+const PLANT_VERTEX: Record<PlantMode, string> = {
+  grass: /* glsl */ `
+#ifdef USE_INSTANCING
+vPlantSeed = seasonHash( instanceMatrix[3].xz );
+#else
+vPlantSeed = 0.5;
+#endif`,
+  reed: /* glsl */ `
+#ifdef USE_INSTANCING
+vPlantSeed = seasonHash( instanceMatrix[3].xz );
+#else
+vPlantSeed = 0.5;
+#endif`,
+  // Red above a half says a spring flower, green is the moment it opens.
+  flower: /* glsl */ `
+${SEEDS}
+vPlantSeed = seasonSeed.g;
+{
+  float amount = seasonSeed.r > 0.5 ? uSpringBloom : uBloom;
+  float open = clamp( ( amount - seasonSeed.g ) / 0.18, 0.0, 1.0 );
+  open = open * open * ( 3.0 - 2.0 * open );
+  transformed *= open;
+}`,
+  litter: /* glsl */ `
+${SEEDS}
+vPlantSeed = seasonSeed.g;
+{
+  float amount = seasonRow( seasonKind, 2, seasonPhase ).y;
+  float open = smoothstep( 0.03, 0.4, amount );
+  transformed *= open;
+}`,
+};
+
+const PLANT_FRAGMENT: Record<PlantMode, string> = {
+  grass: tintFragment('uGrass'),
+  reed: tintFragment('uReed'),
+  flower: '#include <color_fragment>',
+  litter: '#include <color_fragment>',
+};
+
+function tintFragment(uniform: string): string {
+  return /* glsl */ `
+#include <color_fragment>
+{
+  vec3 c = diffuseColor.rgb;
+  float leafy = smoothstep( 1.03, 1.12, c.g / max( max( c.r, c.b ), 0.001 ) );
+  float lum = dot( c, vec3( 0.3, 0.59, 0.11 ) );
+  vec3 target = ${uniform}.rgb * clamp( pow( lum / 0.1, 0.75 ), 0.35, 2.0 );
+  // Each tuft goes its own way, a little.
+  float own = clamp( ${uniform}.a * ( 0.75 + vPlantSeed * 0.5 ), 0.0, 1.0 );
+  diffuseColor.rgb = mix( c, target, own * leafy );
+}`;
+}
+
+export function seasonalPlants(
+  material: THREE.Material,
+  uniforms: SeasonUniforms,
+  mode: PlantMode,
+): void {
+  const before = material.onBeforeCompile.bind(material);
+  const key = material.customProgramCacheKey.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>${COMMON}${PLANT_VARYINGS}`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>${PLANT_VERTEX[mode]}`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>${COMMON}${PLANT_VARYINGS}`,
+      )
+      .replace('#include <color_fragment>', PLANT_FRAGMENT[mode]);
+  };
+  material.customProgramCacheKey = () => `${key()}|season-${mode}`;
+  material.needsUpdate = true;
+}
+
+/** The three numbers an instance's colour carries, as it is written
+ * (landscapePlan.ts): `kind` is 0..KIND_STEPS-1. */
+export function packSeed(
+  kind: number,
+  turn: number,
+  shade: number,
+  into: THREE.Color,
+): THREE.Color {
+  return into.setRGB((kind + 0.5) / KIND_STEPS, turn, shade);
+}

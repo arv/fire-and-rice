@@ -11,10 +11,12 @@ import {doorTile, footprintOf} from '../../sim/footprint.ts';
 import * as Node from '../../sim/ids/nodeIdEnum.ts';
 import {fogged, type Fog} from '../fog.ts';
 import {heightAt, WATER_SURFACE} from '../heights.ts';
+import {yearLook} from '../seasonLook.ts';
 import {artDepthMaterial, artMaterial, softened} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {Butterflies} from './butterflies.ts';
 import {Chunked, type Design} from './chunked.ts';
+import {FallLayer} from './fallLayer.ts';
 import type {LandscapeKit} from './landscapeKit.ts';
 import {
   FOUND_STAGE,
@@ -27,6 +29,15 @@ import {
   type Placed,
 } from './landscapePlan.ts';
 import {leafMaterial} from './paintedTrees.ts';
+import {
+  applyYear,
+  disposeYear,
+  makeSeasonUniforms,
+  packSeed,
+  seasonalLeaves,
+  seasonalPlants,
+  type PlantMode,
+} from './seasonShader.ts';
 import {FISH, RIPPLE, Shoal} from './shoal.ts';
 import {Smoke} from './smoke.ts';
 import {Water} from './water.ts';
@@ -34,6 +45,16 @@ import {Water} from './water.ts';
 /** How long a felled tree's stump is shown. The sim keeps no stumps: the
  * tile is free, and the stump only says what was just done there. */
 const STUMP_MS = 150_000;
+
+/** How the pack's small growth takes the year, by design. */
+function plantMode(key: string): PlantMode | null {
+  if (key === 'tuft' || key === 'tuftSmall' || key === 'tussock')
+    return 'grass';
+  if (key === 'reed' || key === 'reedWide') return 'reed';
+  if (key.startsWith('flowers')) return 'flower';
+  if (key.startsWith('litter')) return 'litter';
+  return null;
+}
 
 interface Sapling {
   /** The tick it was seen planted, or null for one found already there. */
@@ -46,6 +67,9 @@ export class LandscapeLayer {
   readonly smoke: Smoke;
   readonly water: Water;
   readonly butterflies: Butterflies;
+  readonly falling: FallLayer;
+  /** What the year's materials read; set by `setTime`. */
+  readonly season = makeSeasonUniforms();
   #map: MapSnapshot;
   #fog: Fog;
   #kit: LandscapeKit;
@@ -67,6 +91,8 @@ export class LandscapeLayer {
   /** Chunks to fill again before they are drawn. */
   #stale = new Set<number>();
   #tick = 0;
+  /** Whether anything is shedding at this moment of the year. */
+  #sheds = true;
   #matrix = new THREE.Matrix4();
   #at = new THREE.Vector3();
   #turn = new THREE.Quaternion();
@@ -74,7 +100,6 @@ export class LandscapeLayer {
   #scale = new THREE.Vector3();
   #normal = new THREE.Vector3();
   #tint = new THREE.Color();
-  #hue = new THREE.Color();
 
   constructor(
     kit: LandscapeKit,
@@ -95,11 +120,30 @@ export class LandscapeLayer {
       fogged(artMaterial(atlas, {alphaTest: 0}, false, true), fog),
     );
     const depth = artDepthMaterial(atlas);
-    const leaves = fogged(leafMaterial(kit.woods.sheet), fog);
-    const frond = fogged(
-      new THREE.MeshLambertMaterial({map: kit.woods.frond, alphaTest: 0.5}),
-      fog,
-    );
+    const painted = leafMaterial(kit.woods.sheet);
+    seasonalLeaves(painted, this.season);
+    const leaves = fogged(painted, fog);
+    const fernMaterial = new THREE.MeshLambertMaterial({
+      map: kit.woods.frond,
+      alphaTest: 0.5,
+    });
+    seasonalLeaves(fernMaterial, this.season, false);
+    const frond = fogged(fernMaterial, fog);
+    // The small growth that follows the year takes a material of its own
+    // for each way it does (seasonShader.ts), cut out or solid as its design.
+    const plants = new Map<string, THREE.Material>();
+    const plantMaterial = (mode: PlantMode, cut: boolean): THREE.Material => {
+      const id = `${mode}:${cut}`;
+      let material = plants.get(id);
+      if (!material) {
+        const base = artMaterial(atlas, cut ? {} : {alphaTest: 0}, cut);
+        seasonalPlants(base, this.season, mode);
+        material = fogged(base, fog);
+        plants.set(id, material);
+      }
+      return material;
+    };
+    applyYear(this.season, yearLook(tick));
     this.#materials = [solid, cutOut, draped, depth, leaves, frond];
     this.#shoal = new Shoal(fog);
     const designs = new Map<string, Design>(this.#shoal.designs);
@@ -113,28 +157,34 @@ export class LandscapeLayer {
         draped: laid,
       } = kit.model(key);
       const atlased = paint === 'atlas';
+      const mode = atlased ? plantMode(key) : null;
       designs.set(key, {
         geometry,
-        material: atlased
-          ? laid
-            ? draped
-            : cut
-              ? cutOut
-              : solid
-          : paint === 'leaves'
-            ? leaves
-            : frond,
-        depth: atlased && cut ? depth : undefined,
+        material: mode
+          ? plantMaterial(mode, cut)
+          : atlased
+            ? laid
+              ? draped
+              : cut
+                ? cutOut
+                : solid
+            : paint === 'leaves'
+              ? leaves
+              : frond,
+        depth: atlased && cut && !mode ? depth : undefined,
         shadow,
         caster,
-        tinted: !atlased,
+        // What carries seeds in its colour, not a tint.
+        tinted: !atlased || mode === 'flower' || mode === 'litter',
       });
     }
+    this.#materials.push(...plants.values());
     this.#chunked = new Chunked(map.size, designs);
     this.#vents = Array.from({length: this.#chunked.across ** 2}, () => []);
     this.smoke = new Smoke(fog);
     this.water = new Water(map, fog);
     this.butterflies = new Butterflies(map, fog);
+    this.falling = new FallLayer(map, fog, this.season);
     const sheet = new THREE.PlaneGeometry();
     sheet.setAttribute(
       'color',
@@ -147,6 +197,7 @@ export class LandscapeLayer {
       this.#chunked.group,
       this.smoke.mesh,
       this.butterflies.mesh,
+      this.falling.points,
       this.#probe,
     );
     this.#nodes = map.node.slice();
@@ -156,6 +207,7 @@ export class LandscapeLayer {
       if (map.node[i] === Node.sapling) this.#sow(i, null);
     }
     for (let i = 0; i < this.#vents.length; i++) this.#stale.add(i);
+    this.setTime(tick);
   }
 
   /**
@@ -194,12 +246,17 @@ export class LandscapeLayer {
       if (node !== Node.none || !tiles) this.#stumps.delete(i);
       this.#touch(i);
     }
+    this.falling.touch();
     if (moved) this.water.sound();
   }
 
   /** The sim's clock, by which saplings grow. */
   setTime(tick: number): void {
     this.#tick = tick;
+    const look = yearLook(tick);
+    applyYear(this.season, look);
+    this.#sheds = look.sheds;
+    this.butterflies.setShare(look.butterflies);
     for (const [i, sapling] of this.#saplings) {
       if (sapling.planted === null) continue;
       const stage = stageSince(sapling.planted, tick);
@@ -214,7 +271,7 @@ export class LandscapeLayer {
     this.smoke.begin(nowMs, frustum);
   }
 
-  frame(nowMs: number, frustum: THREE.Frustum): void {
+  frame(nowMs: number, frustum: THREE.Frustum, x = 0, z = 0): void {
     for (const [i, since] of this.#stumps) {
       if (nowMs - since < STUMP_MS) continue;
       this.#stumps.delete(i);
@@ -226,6 +283,7 @@ export class LandscapeLayer {
     this.water.frame(nowMs);
     this.#shoal.frame(nowMs);
     this.butterflies.frame(nowMs);
+    this.falling.frame(nowMs, x, z, this.#sheds);
     this.#fume();
     this.smoke.end();
   }
@@ -238,8 +296,10 @@ export class LandscapeLayer {
     this.smoke.dispose();
     this.water.dispose();
     this.butterflies.dispose();
+    this.falling.dispose();
     this.#probe.geometry.dispose();
     for (const material of this.#materials) material.dispose();
+    disposeYear(this.season);
   }
 
   #sow(i: number, planted: number | null): void {
@@ -326,9 +386,9 @@ export class LandscapeLayer {
     const tall = placed.scale / METRES_PER_TILE;
     const wide = tall * (placed.wide ?? 1);
     this.#scale.set(wide, tall, wide);
-    if (placed.tint) {
-      const [colour, share] = placed.tint;
-      this.#tint.set(0xffffff).lerp(this.#hue.set(colour), share);
+    if (placed.season) {
+      const {kind, turn, shade} = placed.season;
+      packSeed(kind, turn, shade, this.#tint);
     } else {
       this.#tint.set(0xffffff);
     }

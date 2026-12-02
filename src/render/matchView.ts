@@ -16,6 +16,7 @@ import type {EntityId, Owner} from '../sim/ids/types.ts';
 import {ART_STEPS, loadGameArt, watchArtProgress} from './art/gameArt.ts';
 import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
 import type {LandscapeLayer} from './art/landscapeLayer.ts';
+import {roofSnow} from './art/seasonShader.ts';
 import {Buildings, floorUnder} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {OverlayLayer} from './debugOverlay.ts';
@@ -493,6 +494,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       // The snow comes and goes over a few seconds.
       const lying = ground.snow.value;
       ground.snow.value += Math.max(-dt / 4, Math.min(dt / 4, snowing - lying));
+      roofSnow.value = ground.snow.value;
       const gloom = weather.frame(gameMs, dt, camera.target.x, camera.target.z);
       sun.intensity = SUN_STRENGTH * (1 - 0.55 * gloom);
       sky.intensity = SKY_STRENGTH * (1 - 0.2 * gloom);
@@ -507,7 +509,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       people.frame(units, nowMs, frustum, goods, pace, gameMs);
       landscape?.begin(gameMs, frustum);
       buildings.frame(gameMs, goods, markers, frustum);
-      landscape?.frame(gameMs, frustum);
+      landscape?.frame(gameMs, frustum, camera.target.x, camera.target.z);
       goods.end();
       markers.end();
       renderer.render(scene, camera.three);
