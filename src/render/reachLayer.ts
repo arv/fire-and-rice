@@ -85,23 +85,28 @@ export interface Style {
   strength?: number;
 }
 
+/** The reach is the quietest mark here: a thin, partly see-through band
+ * with a soft edge, so beside the selected building's gold it is plainly the
+ * lesser, and still easy to follow all the way round. */
 const REACH_STYLE: Style = {
   colour: REACH,
-  line: 0.1,
-  wash: 0.06,
+  line: 0.05,
+  wash: 0.03,
   glow: 0.9,
-  halo: 0.3,
-  swell: 0.05,
+  halo: 0.12,
+  swell: 0.03,
   travel: 0.3,
+  strength: 0.6,
 };
 const HELPED_STYLE: Style = {
   colour: REACH_HELPED,
-  line: 0.12,
-  wash: 0.26,
-  glow: 0.45,
-  halo: 0.3,
-  swell: 0.03,
+  line: 0.08,
+  wash: 0.12,
+  glow: 0.4,
+  halo: 0.16,
+  swell: 0.02,
   travel: 0.25,
+  strength: 0.75,
 };
 
 export function patch(map: MapView, area: ReachArea, style: Style): THREE.Mesh {
