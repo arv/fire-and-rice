@@ -8,6 +8,12 @@
  * degrees: a roof hides whatever lies up to about 1.5 m north of it. So the
  * awnings stand back over the sellers and leave the counters bare, and the
  * only solid roof is along the north side.
+ *
+ * From the pack, besides the stalls and their goods: the storehouse's walls,
+ * the shop curtains and lanterns strung along its open front, a lantern post
+ * by the way in, a rolled mat, the wagon, parasol, table, mats, pots, baskets and bales. Made by
+ * our code: the striped awnings (Erik likes them, and the pack has none in
+ * stripes), the thatch (tier I keeps it) and the trodden ground.
  */
 import {block, house, piece, post} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
@@ -104,6 +110,9 @@ const market: BuildingRecipe = {
     bale(-3, -1.45),
     bale(-1.95, -1.45),
     bale(-2.48, -1.45, 0.52),
+    // Its shop curtains and lanterns along the eave.
+    piece('SM_Bld_Wall_Shop_Front_02', [-2.5, -0.62, -2.75], 0, [0.82, 1, 1]),
+    piece('SM_Bld_Wall_Shop_Front_02', [-0.4, -0.62, -2.75], 0, [0.82, 1, 1]),
 
     // North east: a wagon just in, still loaded.
     piece('SM_Veh_Wagon_01', [2.15, 0.53, -2.55], 90),
@@ -140,6 +149,8 @@ const market: BuildingRecipe = {
     piece('SM_Prop_Pot_01', [3.35, 0.09, 3.15]),
 
     piece('SM_Prop_Sign_01', [0.75, 0.03, 3.5], -12),
+    piece('SM_Prop_Lantern_Post_02', [-0.75, 0.03, 3.5], 15),
+    piece('SM_Prop_Rug_Roll_01', [3.45, 0.17, 2.3], 10),
   ],
 };
 
