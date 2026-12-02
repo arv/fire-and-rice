@@ -11,6 +11,11 @@
  *   falls.
  * - Hold: only what is within reach, and it never takes a step.
  *
+ * Two abilities need no order. A loaded musketeer fires at an enemy soldier
+ * in range under any of these but a move, and stands a moment to the shot. A
+ * samurai that goes after an enemy soldier charges, unless an enemy spear
+ * wall stands near. Holding, it does not.
+ *
  * Nobody takes, keeps or strikes a target its seat may not harm: peace.ts
  * says what a vassal may.
  */
@@ -20,6 +25,7 @@ import {
   MELEE_REACH,
   REPATH_BACKOFF_TICKS,
   SPEAR_VS_MOUNTED,
+  VOLLEY_RANGE,
   WALL_REACH,
 } from '../defs/combat.ts';
 import {unitDef} from '../defs/units.ts';
@@ -39,7 +45,11 @@ import {
 import {
   abilityBonus,
   awaitsCharge,
+  fireAtWill,
+  isFiring,
+  loaded,
   pursueVolley,
+  startCharge,
   tickAbility,
 } from './abilities.ts';
 import {distance, isAttackable, isBraced, wallDistance} from './combatRules.ts';
@@ -299,6 +309,47 @@ function chase(
   }
 }
 
+/** A loaded musketeer takes its shot at the nearest enemy soldier in range,
+ * and stands to it. True while that is what it is busy with. */
+function volleyAtWill(
+  world: World,
+  grid: UnitGrid,
+  rng: Rng,
+  unit: Unit,
+  state: OrderState,
+): boolean {
+  if (isFiring(world, unit)) return true;
+  if (unit.kind !== UnitTypeId.musketeer || !loaded(unit)) return false;
+  const near = acquireUnit(
+    world,
+    grid,
+    unit,
+    VOLLEY_RANGE,
+    other => unitDef(other.kind).soldier,
+  );
+  if (!near) return false;
+  stopWalking(unit);
+  // The march it broke off is walked at its own pace.
+  state.pace = 0;
+  fireAtWill(world, rng, unit, near);
+  return true;
+}
+
+/** A samurai going after a soldier charges him, but not with an enemy spear
+ * wall anywhere near: that is what a spear wall waits for. */
+function chargeAtWill(
+  world: World,
+  grid: UnitGrid,
+  unit: Unit,
+  foe: Unit,
+): void {
+  if (unit.kind !== UnitTypeId.samurai || unit.abilityCooldown > 0) return;
+  if (!unitDef(foe.kind).soldier) return;
+  const radius = unitDef(unit.kind).acquireRadius;
+  if (acquireUnit(world, grid, unit, radius, isBraced)) return;
+  startCharge(world, unit);
+}
+
 /** Walk up to a building's walls. */
 function approach(
   world: World,
@@ -382,6 +433,12 @@ function fight(
     dropTarget(unit);
     return;
   }
+  if (
+    !isDisengaging(world, unit) &&
+    volleyAtWill(world, grid, rng, unit, state)
+  ) {
+    return;
+  }
   if (unit.order === Order.hold) {
     hold(world, grid, walls, unit, state);
     return;
@@ -450,6 +507,7 @@ function fight(
       dropTarget(unit);
       stopWalking(unit);
     } else if (!fightTheLine(world, held, unit)) {
+      chargeAtWill(world, grid, unit, foe);
       chase(world, unit, state, foe);
     }
     return;

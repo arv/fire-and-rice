@@ -7,6 +7,7 @@ import {
   VOLLEY_DAMAGE,
   VOLLEY_RELOAD_DRILLED_TICKS,
   VOLLEY_RELOAD_TICKS,
+  VOLLEY_STAND_TICKS,
 } from '../defs/combat.ts';
 import {SEASON_TICKS} from '../defs/seasons.ts';
 import {unitDef} from '../defs/units.ts';
@@ -290,5 +291,114 @@ describe('volley', () => {
     run(world, 21);
     expect(gunner.ammo).toBe(3);
     expect(hq.stock[GoodId.gunpowder]).toBe(2);
+  });
+});
+
+describe('musketeers fire by themselves', () => {
+  const march = (u: Unit, x: number, kind: 'move' | 'attack'): SimCommand =>
+    kind === 'move'
+      ? {kind: K.moveUnits, unitIds: [u.id], x: O + x, y: O + 10, queue: false}
+      : {
+          kind: K.attackMove,
+          unitIds: [u.id],
+          x: O + x,
+          y: O + 10,
+          queue: false,
+          half: false,
+        };
+
+  it('at a soldier in range, one shot a reload', () => {
+    const world = bareWorld(2);
+    const gunner = man(world, 10, 10, musketeer);
+    const foe = man(world, 15, 10, samurai, 1);
+    foe.hp = foe.maxHp = 1000;
+    use(world, Ability.spearWall, [man(world, 30, 30)]);
+    expect(gunner.ammo).toBe(2);
+    run(world, VOLLEY_STAND_TICKS);
+    expect(gunner.ammo).toBe(2);
+  });
+
+  it('while holding, and not at one out of range', () => {
+    const world = bareWorld(2);
+    const gunner = man(world, 10, 10, musketeer);
+    const far = man(world, 20, 10, ashigaru, 1);
+    order(world, 0, {kind: K.holdPosition, unitIds: [gunner.id]});
+    expect(gunner.ammo).toBe(3);
+    far.x = O + 15.5;
+    tickWorld(world, []);
+    expect(gunner.ammo).toBe(2);
+    expect(gunner.order).toBe(Order.hold);
+  });
+
+  it('not at a civilian or a building', () => {
+    const world = bareWorld(2);
+    const gunner = man(world, 10, 10, musketeer);
+    man(world, 15, 10, settler, 1);
+    placeBuilding(world, BuildingTypeId.watchtower, 1, O + 10, O + 14, {
+      built: true,
+    });
+    run(world, 20);
+    expect(gunner.ammo).toBe(3);
+  });
+
+  it('not on a plain move', () => {
+    const world = bareWorld(2);
+    const gunner = man(world, 10, 10, musketeer);
+    man(world, 10, 15, ashigaru, 1);
+    order(world, 0, march(gunner, 30, 'move'));
+    run(world, 20);
+    expect(gunner.ammo).toBe(3);
+  });
+
+  it('on an attack-move, standing to the shot and then going on', () => {
+    const world = bareWorld(2);
+    const foe = man(world, 15, 10, samurai, 1);
+    foe.hp = foe.maxHp = 1000;
+    order(world, 1, {kind: K.holdPosition, unitIds: [foe.id]});
+    const gunner = man(world, 10, 10, musketeer);
+    order(world, 0, march(gunner, 30, 'attack'));
+    expect(gunner.ammo).toBe(2);
+    const stood = gunner.x;
+    run(world, VOLLEY_STAND_TICKS - 5);
+    expect(gunner.x).toBe(stood);
+    run(world, 20);
+    expect(gunner.x).toBeGreaterThan(stood);
+    expect(gunner.order).toBe(Order.attackMove);
+  });
+});
+
+describe('samurai charge by themselves', () => {
+  const rider = (world: World): Unit => man(world, 10, 10, samurai);
+
+  it('at an enemy soldier they go after', () => {
+    const world = bareWorld(2);
+    const u = rider(world);
+    man(world, 15, 10, ashigaru, 1);
+    tickWorld(world, []);
+    expect(u.abilityOn).toBe(true);
+    expect(u.abilityCooldown).toBeGreaterThan(0);
+  });
+
+  it('not with an enemy spear wall near', () => {
+    const world = bareWorld(2);
+    const u = rider(world);
+    const spear = man(world, 15, 10, ashigaru, 1);
+    use(world, Ability.spearWall, [spear], 0, 0, 1);
+    man(world, 14, 12, musketeer, 1).ammo = 0;
+    run(world, 5);
+    expect(u.abilityOn).toBe(false);
+    expect(u.abilityCooldown).toBe(0);
+  });
+
+  it('not while holding, and not after a civilian', () => {
+    const world = bareWorld(2);
+    const held = rider(world);
+    order(world, 0, {kind: K.holdPosition, unitIds: [held.id]});
+    man(world, 15, 10, ashigaru, 1);
+    const free = man(world, 40, 40, samurai);
+    man(world, 44, 40, settler, 1);
+    run(world, 5);
+    expect(held.abilityOn).toBe(false);
+    expect(free.abilityOn).toBe(false);
   });
 });

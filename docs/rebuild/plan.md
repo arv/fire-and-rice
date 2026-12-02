@@ -83,6 +83,13 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   ones are goods, for samurai. As built, a stable's next horse replaces a pack
   horse it has lost.
 
+- **Abilities without orders** (2026-12-03): "Make the Musketeers automatic
+  volley", and the samurai charge too "unless there's a spear wall". As built
+  (the rest are first guesses): a loaded musketeer fires at an enemy soldier
+  in range unless it is under a plain move, and stands a second to the shot,
+  never at civilians or buildings; a samurai going after an enemy soldier
+  charges unless an enemy spear wall is within its acquire radius, and never
+  while holding. V and C still work by hand.
 - **Population cap:** soldiers count against it, so the army and the economy
   compete for room.
 - **Making soldiers:** both ways. The player orders them one at a time at the
@@ -164,7 +171,9 @@ the playtest where each first matters.
    and lose 2; 2 are not enough; a charging samurai beats 3; without the bonus
    it takes 5 (the hand-off says 6). The cost: ten musketeers volleying kill a
    fresh samurai 38% of the time, not "usually", and a samurai kills a
-   musketeer in melee in 2.6 s.
+   musketeer in melee in 2.6 s. Since samurai charge by themselves
+   (2026-12-03), 3 marching ashigaru fall just short of one (it is left with
+   30 HP); 3 braced in a spear wall still bring it down and lose 2.
 2. **Reference economy.** It needs 6 sickles (3 exist), 4 axes (3), 11
    garrison soldiers (at most 8), tier II foresters and a fort (which is tier
    II). Because tier I stays tight, treat it as an early tier II target.
