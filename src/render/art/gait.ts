@@ -15,9 +15,9 @@
  * one can go over to another at the same moment and the feet stay in step.
  *
  * People are drawn their true size, and the sim's walking pace is a runner's
- * (1.3 tiles a second, over 5 m a second): a walk cannot cover that ground
- * at any sane cadence, so those on the move run, and walk only when they are
- * slow (uphill, in snow).
+ * (WALK_SPEED, over 5 m a second): a walk cannot cover that ground at any
+ * sane cadence, so those on the move run, and walk only where the going is
+ * slowest, on a mountainside, and as they come to a stop.
  */
 import * as THREE from 'three';
 import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
