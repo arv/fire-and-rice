@@ -1,8 +1,14 @@
 /**
  * The quarry. The tell is a rock face cut into square steps across the back,
  * with grey dressed stone in front: a stack on wooden spacers, and one block
- * on a sledge over log rollers, on its way out to the south. A small thatched
- * shelter for the mason stands at the front left.
+ * on a sledge over log rollers, on its way out to the south. Shear legs
+ * stand over the stack to lift it, a ladder leans on the face, and the
+ * mason's low open shed at the front left holds his bench and tools.
+ *
+ * The pack's own: the rock, gravel, tools, bench, poles, rope, bucket,
+ * baskets, ladder and posts. Still ours: the cut steps and dressed blocks,
+ * the sledge and its rollers (the pack has no squared stone or rollers), and
+ * the thatch.
  */
 import {block, piece, post} from '../../recipes/kit.ts';
 import type {
@@ -100,20 +106,58 @@ const rubble: Part[] = [
 ];
 
 /**
- * The shelter, thatch sloping to the south. The posts stand in from the
- * eaves, where the underside of the roof is higher, and a beam along each
- * pair carries it.
+ * The mason's shed, low and open to the south under a thatch: his bench
+ * inside with the mallet and chisels on it, a back basket for the chips at
+ * its side, and a bucket to wet the stone.
  */
-const shelter: Part[] = [
-  ...[0.73, 1.63].flatMap(z => [
-    post(-1.7, z, 1.64, 0, 0.36),
-    post(-0.86, z, 1.64, 0, 0.36),
-    block('box', 'wood', [-1.28, 1.6, z], [1.12, 0.13, 0.14]),
+const SHED_X = -1.3;
+const SHED_Z = 1.2;
+
+const shed: Part[] = [
+  ...[SHED_Z - 0.55, SHED_Z + 0.55].flatMap(z => [
+    post(SHED_X - 0.55, z, 1.4, 0, 0.3),
+    post(SHED_X + 0.55, z, 1.4, 0, 0.3),
   ]),
-  {roof: 'thatch', at: [-1.28, 1.48, 1.18], size: [1.3, 1.3, 0.55]},
-  piece('SM_Prop_Basket_01', [-1.45, 0, 1.0], 0, 0.85),
-  piece('SM_Prop_Bucket_01', [-1.08, 0, 1.45], 35, 0.75),
+  {roof: 'thatch', at: [SHED_X, 1.28, SHED_Z], size: [1.5, 1.6, 0.55]},
+  piece(
+    'SM_Prop_Workbench_01',
+    [SHED_X, 0, SHED_Z - 0.3],
+    0,
+    [0.52, 0.85, 0.55],
+  ),
+  piece('SM_Prop_Mallet_01', [SHED_X - 0.15, 0.73, SHED_Z - 0.3], 80, 0.45),
+  piece('SM_Prop_Tool_Chisel_01', [SHED_X + 0.2, 0.71, SHED_Z - 0.35], 60),
+  piece('SM_Prop_Tool_Chisel_02', [SHED_X + 0.3, 0.71, SHED_Z - 0.25], 75),
+  piece('SM_Prop_Basket_04', [SHED_X + 0.7, 0, SHED_Z + 0.45], -30, 0.85),
+  piece('SM_Prop_Bucket_01', [SHED_X - 0.45, 0, SHED_Z + 0.55], 35, 0.7),
 ];
+
+/**
+ * The hoist: shear legs of two pack poles over the finished stone, lower
+ * than the rock face behind them, with the rope and the bucket.
+ */
+const HOIST_X = 1.12;
+const HOIST_Z = 0.3;
+const APEX = 2.05;
+
+const hoist: Part[] = [
+  ...[-1, 1].map((side): Part => ({
+    piece: 'SM_Prop_Pole_01',
+    at: [HOIST_X + side * 0.75, 0, HOIST_Z],
+    tilt: [0, side * 20],
+    scale: [1.6, APEX / 5.15 / Math.cos((20 * Math.PI) / 180), 1.6],
+  })),
+  piece('SM_Gen_Prop_Rope_01', [HOIST_X, 1.22, HOIST_Z], 0, [1, 0.28, 1]),
+  piece('SM_Prop_Well_Roof_01_Bucket_01', [HOIST_X, 1.24, HOIST_Z], 20, 0.8),
+];
+
+/** A ladder up the face to the next ledge. */
+const ladder: Part = {
+  piece: 'SM_Prop_Ladder_01',
+  at: [-1.5, 0, -0.55],
+  tilt: [-16, 0],
+  scale: [0.9, 0.62, 1],
+};
 
 const quarry: BuildingRecipe = {
   key: 'quarry',
@@ -127,7 +171,9 @@ const quarry: BuildingRecipe = {
     ...stack,
     ...sledge,
     ...rubble,
-    ...shelter,
+    ...shed,
+    ...hoist,
+    ladder,
   ],
 };
 
