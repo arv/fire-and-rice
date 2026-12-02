@@ -15,7 +15,7 @@
  *                         gap and tall are the cell's size in tiles, and
  *                         pitch the angle looked down at
  *   turn=30               degrees round from facing the camera
- *   pitch=25&distance=4   the camera (the game's pitch is 55)
+ *   pitch=25&distance=4   the camera (the game's pitch is 45)
  *   good=log&count=2      what they carry
  *   cargo=rice:4,sake:2   what the boat has aboard
  *   seat=1                whose they are, 0 to 3, for the owner's colour
