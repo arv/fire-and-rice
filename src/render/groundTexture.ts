@@ -324,9 +324,10 @@ export function groundMaterial(
           diffuseColor.rgb = mix(diffuseColor.rgb, yardEarth, packed * 0.9);
           diffuseColor.rgb *= 1.0 - pv.a * 0.55;
           bare = max(bare, max(worn, laid));
-          // Snow lies thinner where the ground is bare or trodden, and in
+          // Snow lies thinner where the ground is bare or trodden, but covers a worn
+          // patch of meadow as it does the turf round it, and in
           // drifts, so that the ground underneath still reads.
-          float lying = uSnow * clamp(0.66 + rough * 0.55 + tip * 0.25 - bare * 0.3, 0.0, 1.0);
+          float lying = uSnow * clamp(0.66 + rough * 0.55 + tip * 0.25 - max(bare - patchOfEarth * 0.7, 0.0) * 0.3, 0.0, 1.0);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.42, 0.52), lying);
         }`,
       );
