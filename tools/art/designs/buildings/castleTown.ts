@@ -8,13 +8,17 @@
  * Every shop is a little different, each from the pack's own shop pieces:
  * the sake seller behind a red-framed counter, the rice dealer under hanging
  * shop curtains, the potter's wares under a patterned cloth, and a general
- * store under a tiled hood with a painted sign.
+ * store under a tiled hood.
+ *
+ * Signboards stand on the ridges, red lanterns hang at the corners, a
+ * gabled porch closes the street's end and the owner's banners flank the
+ * way in.
  *
  * Still made by our code: only the dark inside the open shops.
  * (Two shops share a roof to stay within the triangle budget: each roof's
  * gable ends cost about 2,900 triangles.)
  */
-import {darkRoom, piece} from '../../recipes/kit.ts';
+import {darkRoom, flag, piece, post} from '../../recipes/kit.ts';
 import type {WallKind} from '../../recipes/kit.ts';
 import {walls} from '../../recipes/kitCulture.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
@@ -67,6 +71,9 @@ function row(side: -1 | 1): Part[] {
     run,
     rise,
     overhang: 0.45,
+    // The north end runs under the merchant's eaves, out of the camera's
+    // sight: left open, it saves a gable's 1,500 triangles.
+    ends: [true, false],
     colour: 'blue',
   });
 }
@@ -111,8 +118,7 @@ function potter(): Part[] {
   ];
 }
 
-/** A general store: shelves under a tiled hood on its south front, and a
- * painted sign. */
+/** A general store: shelves under a tiled hood on its south front. */
 function store(): Part[] {
   const x = ROW;
   const z = FRONT + DEEP / 2;
@@ -122,7 +128,6 @@ function store(): Part[] {
     piece('SM_Prop_Shelf_03', [x, 0, z + 0.2], 0, 0.9),
     piece('SM_Prop_Bowl_03', [x - 0.4, 0.5, z + 0.2], 0, 1.2),
     piece('SM_Prop_Pot_02', [x + 0.35, 0.5, z + 0.2]),
-    piece('SM_Prop_Sign_02', [STALL + 0.1, 0, z + 0.3], 0, 0.8),
   ];
 }
 
@@ -150,8 +155,23 @@ function merchantHouse(): Part[] {
       overhang: 0.7,
       colour: 'blue',
     }),
-    // Its goods under a patterned awning: the bright spot at the street's end.
-    piece('SM_Bld_Awning_03', [0, 2.2, z + 1.45], 0, [1.4, 1, 1]),
+    // A gabled porch on two posts over the door, its far end in the roof:
+    // it closes the street's view with a gable, and hangs the house's
+    // patterned cloth and a lantern.
+    post(-0.95, z + 2.35, 2.6, 0, 0.26),
+    post(0.95, z + 2.35, 2.6, 0, 0.26),
+    ...tileGable({
+      at: [0, 2.7, z + 1.75],
+      turn: 90,
+      length: 1.7,
+      run: 1.15,
+      rise: 0.85,
+      overhang: 0.45,
+      ends: [true, false],
+      colour: 'blue',
+    }),
+    piece('SM_Bld_Awning_03', [0, 1.95, z + 1.5], 0, [1.15, 1, 1]),
+    piece('SM_Prop_Lantern_02', [0, 1.95, z + 2.3]),
     piece('SM_Prop_Box_01', [-1.2, 0, z + 1.9], 10, 1.2),
     piece('SM_Prop_Chest_01', [1.3, 0, z + 1.95], -10, 0.8),
   ];
@@ -171,9 +191,15 @@ const castleTown: BuildingRecipe = {
     // One long roof over each row of two shops.
     ...row(-1),
     ...row(1),
-    // Standing lanterns either side of the way in.
-    piece('SM_Prop_Lantern_08', [-1.4, 0, 5.55]),
-    piece('SM_Prop_Lantern_08', [1.4, 0, 5.55]),
+    // Signboards standing on the ridges, facing the way in.
+    piece('SM_Prop_Sign_02', [-ROW, 3.95, FRONT + 0.6], 0, 1.35),
+    piece('SM_Prop_Sign_01', [ROW, 3.95, FRONT + 0.6], 0, 1.3),
+    // Red lanterns hung at the street corners of the front shops.
+    piece('SM_Prop_Lantern_02', [-STALL - 0.6, 1.95, FRONT + DEEP / 2 + 0.25]),
+    piece('SM_Prop_Lantern_02', [STALL + 0.6, 1.95, FRONT + DEEP / 2 + 0.25]),
+    // The owner's banners either side of the way in.
+    flag(-1.45, 5.55, 4.2, 0),
+    flag(1.45, 5.55, 4.2, 180),
   ],
 };
 
