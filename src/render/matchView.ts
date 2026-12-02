@@ -33,7 +33,6 @@ import {
   GHOST_OK,
   GROUND_BOUNCE,
   HAZE,
-  SELECTION,
   SKY,
   SKY_LIGHT,
   SKY_STRENGTH,
@@ -43,6 +42,8 @@ import {
 } from './palette.ts';
 import {People} from './people.ts';
 import {ReachLayer} from './reachLayer.ts';
+import {SelectionLayer} from './selectionLayer.ts';
+import {tickLook} from './selectionLook.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
 import {WeatherLayer} from './weatherLayer.ts';
 
@@ -208,7 +209,8 @@ export function createMatchView(init: MatchViewInit): WorldView {
   units.poll(performance.now());
   fog.update(units.latest, world.buildings.values());
 
-  const selectedBox = outline(SELECTION);
+  const marks = new SelectionLayer(world.map);
+  let hoveredId: EntityId = -1;
   const ghostBox = new THREE.Mesh(
     new THREE.BoxGeometry(1, 1, 1),
     new THREE.MeshLambertMaterial({
@@ -235,8 +237,8 @@ export function createMatchView(init: MatchViewInit): WorldView {
     overlay.group,
     weather.group,
     reachPaint.group,
+    marks.group,
     markers.mesh,
-    selectedBox,
     ghostBox,
     ghostBase,
     ghostDoor,
@@ -279,7 +281,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       buildings.useSmoke(grown.smoke);
       scene.add(grown.group);
     }
-    showSelectedBuilding();
+    showMarks();
     artState = 'on';
   };
 
@@ -372,16 +374,13 @@ export function createMatchView(init: MatchViewInit): WorldView {
     };
   };
 
-  const showSelectedBuilding = (): void => {
-    const b = world.buildings.get(selectedId);
-    selectedBox.visible = b !== undefined;
-    if (!b) return;
-    const side = buildingDef(b.type).size;
-    selectedBox.scale.set(side + 0.08, 1, side + 0.08);
-    const x = b.x + side / 2;
-    const z = b.y + side / 2;
-    const floor = floorUnder(world.map, footprintOf(b), buildings.art !== null);
-    selectedBox.position.set(x, floor + 0.05, z);
+  const showMarks = (): void => {
+    const own = (id: EntityId) => {
+      const b = world.buildings.get(id);
+      return b ? footprintOf(b) : null;
+    };
+    marks.selected(own(selectedId));
+    marks.hovered(hoveredId === selectedId ? null : own(hoveredId));
   };
 
   const showReach = (): void => {
@@ -433,6 +432,8 @@ export function createMatchView(init: MatchViewInit): WorldView {
       // A new map, or the editor's brush: lay the reach on it again.
       if (tiles === null) {
         reachPaint.relay();
+        marks.relay();
+        showMarks();
         showReach();
       }
       nodes.refresh(tiles);
@@ -457,7 +458,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       ) {
         buildings.update(world.buildings);
         ground.setYards(yardsOf(world.buildings.values()));
-        showSelectedBuilding();
+        showMarks();
       }
     },
     frame(nowMs) {
@@ -476,6 +477,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       );
       frustum.setFromProjectionMatrix(viewProjection);
       aimSun();
+      tickLook(nowMs);
       // The snow comes and goes over a few seconds.
       const lying = ground.snow.value;
       ground.snow.value += Math.max(-dt / 4, Math.min(dt / 4, snowing - lying));
@@ -556,7 +558,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
     setSelection(selection) {
       people.select(selection.unitIds);
       selectedId = selection.buildingId;
-      showSelectedBuilding();
+      showMarks();
     },
     setGhost(ghost: Ghost | null) {
       const art = buildings.art;
@@ -607,6 +609,10 @@ export function createMatchView(init: MatchViewInit): WorldView {
         (mesh.material as THREE.MeshBasicMaterial).color.set(colour);
       }
     },
+    setHover(buildingId) {
+      hoveredId = buildingId;
+      showMarks();
+    },
     setReach(reach) {
       shownReach = reach;
       showReach();
@@ -652,6 +658,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       overlay.dispose();
       weather.dispose();
       reachPaint.dispose();
+      marks.dispose();
       fog.dispose();
       // Whatever the layers above left, the ground and the goods among it.
       scene.traverse(thing => {

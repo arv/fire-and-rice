@@ -162,6 +162,8 @@ export class Controls {
   /** Whether the pointer is a mouse or pen: a finger does not hover. */
   #hovering = false;
   #hoveredId: EntityId = -1;
+  /** The hover the view was last told of. */
+  #shownHover: EntityId = -1;
   #hoveredAt = 0;
   #reachKey = '';
   #reachAt = 0;
@@ -214,18 +216,24 @@ export class Controls {
       return b?.owner === me && reachArea(b) ? b : undefined;
     };
     let subject: ReachSubject | undefined;
+    // What is under the pointer, found a few times a second.
+    if (now - this.#hoveredAt >= HOVER_MS) {
+      this.#hoveredAt = now;
+      const at =
+        this.#hovering && this.#pointer && !this.#press
+          ? view.pick(this.#pointer.x, this.#pointer.y)
+          : null;
+      this.#hoveredId = at && at.unitId < 0 ? at.buildingId : -1;
+    }
+    const hovering = placing() === null ? this.#hoveredId : -1;
+    if (hovering !== this.#shownHover) {
+      this.#shownHover = hovering;
+      view.setHover(hovering);
+    }
     if (placing() !== null) {
       subject = this.#ghostAt;
     } else {
       const selected = own(selectedBuilding()?.id ?? -1);
-      if (!selected && now - this.#hoveredAt >= HOVER_MS) {
-        this.#hoveredAt = now;
-        const at =
-          this.#hovering && this.#pointer && !this.#press
-            ? view.pick(this.#pointer.x, this.#pointer.y)
-            : null;
-        this.#hoveredId = at && at.unitId < 0 ? at.buildingId : -1;
-      }
       subject = selected ?? own(this.#hoveredId);
     }
     // Worked out anew when what is asked after changes, and now and then for

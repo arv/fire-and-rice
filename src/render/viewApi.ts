@@ -129,6 +129,9 @@ export interface MatchView {
   /** Units drawn inside a client-coordinate rectangle, for band select. */
   unitsInRect(x0: number, y0: number, x1: number, y1: number): EntityId[];
   setSelection(selection: ViewSelection): void;
+  /** The building under the pointer, -1 for none: a quiet hint of what a
+   * click would take. */
+  setHover(buildingId: EntityId): void;
   setGhost(ghost: Ghost | null): void;
   /** Draw a reach on the ground; null clears it. */
   setReach(reach: ViewReach | null): void;

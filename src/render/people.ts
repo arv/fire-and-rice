@@ -57,6 +57,12 @@ import {
   type Deck,
 } from './jettyWalk.ts';
 import {SELECTION, WALL} from './palette.ts';
+import {
+  LOOK_CLOCK,
+  makeRingTexture,
+  RING_SIZE,
+  RING_SWELL,
+} from './selectionLook.ts';
 import {pierAt, type Pier} from './pier.ts';
 import {postAt, postSpot, type PostSpot, type Posts} from './postSpot.ts';
 import {bakeBones, boneMatrixAt, frameAt} from './walker/bakeBones.ts';
@@ -80,6 +86,7 @@ const flagsAt = AUX_FIELDS.indexOf('flags');
 const BAR_WIDE = 0.55;
 const BAR_HIGH = 0.075;
 const BAR_UP = 1.05;
+const UP = new THREE.Vector3(0, 1, 0);
 /** The fill's colour, by how much is left: plenty, half, little. */
 const HEALTH = [0xd9432f, 0xe8b13a, 0x7fc34a].map(c => new THREE.Color(c));
 const BAR_BACK = new THREE.Color(0x15110d);
@@ -267,11 +274,16 @@ export class People {
     this.#horses = new Instances(horseGeometry(), lambert());
     this.#boats = new Instances(boatGeometry(), lambert());
     this.#rings = new Instances(
-      new THREE.RingGeometry(0.28, 0.4, 20).rotateX(-Math.PI / 2),
+      new THREE.PlaneGeometry(RING_SIZE, RING_SIZE).rotateX(-Math.PI / 2),
       new THREE.MeshBasicMaterial({
         color: SELECTION,
+        map: makeRingTexture(),
+        transparent: true,
         depthWrite: false,
         toneMapped: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
       }),
       {shadows: false},
     );
@@ -612,8 +624,12 @@ export class People {
         if (this.#selected.has(id)) {
           at.set(x, floor + 0.06, z);
           // True to life, the art's people are smaller than the stand-ins.
-          scale.setScalar(art ? (def.mounted ? 0.9 : 0.7) : 1);
-          this.#rings.add(matrix.compose(at, turn.identity(), scale));
+          scale.setScalar(
+            (art ? (def.mounted ? 0.9 : 0.7) : 1) *
+              (1 + RING_SWELL * LOOK_CLOCK.pulse.value),
+          );
+          turn.setFromAxisAngle(UP, LOOK_CLOCK.spin.value);
+          this.#rings.add(matrix.compose(at, turn, scale));
         }
       }
       if (art) {

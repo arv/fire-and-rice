@@ -830,9 +830,28 @@
 /* The band drawn while dragging a selection (input/controls.ts). */
 .select-band {
   position: fixed;
-  border: 1px solid #ffe27a;
-  background: rgb(255 226 122 / 0.12);
+  border: 1.5px solid rgb(255 226 122 / 0.85);
+  border-radius: 6px;
+  background: radial-gradient(
+    ellipse at center,
+    rgb(255 226 122 / 0.04),
+    rgb(255 226 122 / 0.14)
+  );
+  box-shadow:
+    0 0 0 1px rgb(8 14 20 / 0.45),
+    0 0 14px rgb(255 226 122 / 0.3),
+    inset 0 0 20px rgb(255 226 122 / 0.16);
   pointer-events: none;
+  animation: select-band-breath 1.7s ease-in-out infinite;
+}
+
+@keyframes select-band-breath {
+  50% {
+    box-shadow:
+      0 0 0 1px rgb(8 14 20 / 0.45),
+      0 0 20px rgb(255 226 122 / 0.45),
+      inset 0 0 26px rgb(255 226 122 / 0.24);
+  }
 }
 
 /* The ring where an order was given (input/pulse.ts). Its colour and its
