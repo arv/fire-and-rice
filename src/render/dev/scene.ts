@@ -13,6 +13,7 @@
  *   debug=1                a made-up debug overlay
  *   bare=1                 no panel, for screenshots
  *   tick=7200              the time of year the fields and snow show
+ *   weather=rain|typhoon   a rain day, or a typhoon raging over the view (in summer, unless tick says otherwise)
  *   slope=0.4              tilt the ground under every mine, quarry, paddy and tea field, this much a tile
  *   cliff=1.5              step the ground down this much on the east side of each mine
  *   noease=1               with level: skip the easing of the hill round the footprint
@@ -27,6 +28,7 @@ import type {StructuralUpdate} from '../../protocol/messages.ts';
 import {PUBLISH_INTERVAL_MS, SAB_BYTES} from '../../protocol/sabLayout.ts';
 import {SabReader, SabWriter} from '../../protocol/sabLayout.ts';
 import {buildingDef} from '../../sim/defs/buildings.ts';
+import {SEASON_TICKS, TYPHOON_RADIUS} from '../../sim/defs/seasons.ts';
 import {
   doorTile,
   footprintOf,
@@ -193,10 +195,27 @@ function show(name: string): void {
     Number(params.get('distance') ?? DISTANCES[name] ?? DISTANCES['mid']),
   );
 }
+const weatherKind = params.get('weather');
 /** Show the fields and the weather at this point in the year. */
 function setTick(at: number): void {
+  const c = town.centre;
   view.update({tiles: [], allTiles: false, buildings: true}, {
     tick: at,
+    ...(weatherKind && {
+      weather: {
+        rain: weatherKind === 'rain',
+        typhoon:
+          weatherKind === 'typhoon'
+            ? {
+                x: Math.floor(c.x),
+                y: Math.floor(c.y),
+                radius: TYPHOON_RADIUS,
+                atTick: at,
+                raging: true,
+              }
+            : null,
+      },
+    }),
     mapDeltas: [],
     admin: {enabled: false, instantBuild: false},
     events: [],
@@ -207,7 +226,10 @@ function setTick(at: number): void {
 
 view.resize();
 show(params.get('view') ?? 'mid');
-if (params.has('tick')) setTick(Number(params.get('tick')));
+if (params.has('tick') || weatherKind) {
+  // The middle of summer, when it rains and the paddies stand in water.
+  setTick(Number(params.get('tick') ?? SEASON_TICKS * 1.5));
+}
 if (whole) {
   view.focusOn(town.map.size / 2, town.map.size / 2);
   view.setDistance(Infinity);

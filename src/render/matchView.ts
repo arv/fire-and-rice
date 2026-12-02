@@ -50,6 +50,7 @@ import {
 import {People} from './people.ts';
 import {nearestPerson} from './picking.ts';
 import {angleTurn} from './piles.ts';
+import {RainFall} from './rainFall.ts';
 import {ReachLayer} from './reachLayer.ts';
 import {yearLook} from './seasonLook.ts';
 import type {Mark} from './selectionLayer.ts';
@@ -243,6 +244,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
   const weather = new WeatherLayer(world.map);
+  const rain = new RainFall(world);
   const reachPaint = new ReachLayer(world.map);
   const workMarks = new WorkMarks(world.map);
   let shownReach: ViewReach | null = null;
@@ -283,6 +285,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
     people.group,
     overlay.group,
     weather.group,
+    rain.group,
     reachPaint.group,
     workMarks.group,
     marks.group,
@@ -516,6 +519,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
         weather.setWinter(winter);
         snowing = winter ? 1 : 0;
         if (msg.weather) weather.set(msg.weather);
+        if (msg.weather) rain.set(msg.weather);
       }
       if (
         changes.buildings ||
@@ -573,6 +577,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       buildings.frame(gameMs, goods, markers, frustum);
       landscape?.frame(gameMs, frustum, camera.target.x, camera.target.z);
       grass?.frame(frustum);
+      rain.frame(gameMs, dt, camera.target.x, camera.target.z);
       goods.end();
       markers.end();
       renderer.render(scene, camera.three);
@@ -738,6 +743,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       markers.dispose();
       overlay.dispose();
       weather.dispose();
+      rain.dispose();
       reachPaint.dispose();
       workMarks.dispose();
       marks.dispose();

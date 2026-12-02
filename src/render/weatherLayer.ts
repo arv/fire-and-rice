@@ -1,6 +1,6 @@
 /**
- * The weather as seen: rain on a rain day and heavier under a typhoon,
- * falling snow in winter, and a ring on the ground where a typhoon is coming
+ * The weather as seen: the gloom of rain and of a typhoon (rainFall.ts draws
+ * the rain), falling snow in winter, and a ring where a typhoon is coming
  * down. The drops fill a box that goes with the camera.
  */
 import * as THREE from 'three';
@@ -8,7 +8,6 @@ import type {MapView} from '../sim/map.ts';
 import type {Weather} from '../sim/systems/weather.ts';
 import {heightAt} from './heights.ts';
 
-const DROPS = 1400;
 const FLAKES = 900;
 /** The box the drops fall through, in tiles: half its width, and its height. */
 const REACH = 24;
@@ -36,11 +35,9 @@ export class WeatherLayer {
   #map: MapView;
   #weather: Weather = {rain: false, typhoon: null};
   #winter = false;
-  #rain: THREE.LineSegments;
   #snow: THREE.Points;
   #ring: THREE.Mesh;
   #ringKey = '';
-  #rainSeeds = scatter(DROPS);
   #snowSeeds = scatter(FLAKES);
   /** How dark the storm makes the day, eased, 0..1. */
   #gloom = 0;
@@ -57,15 +54,6 @@ export class WeatherLayer {
       );
       return geometry;
     };
-    this.#rain = new THREE.LineSegments(
-      falling(DROPS * 2),
-      new THREE.LineBasicMaterial({
-        color: 0xcfe2f6,
-        transparent: true,
-        opacity: 0.65,
-        depthWrite: false,
-      }),
-    );
     this.#snow = new THREE.Points(
       falling(FLAKES),
       new THREE.PointsMaterial({
@@ -88,7 +76,7 @@ export class WeatherLayer {
         toneMapped: false,
       }),
     );
-    for (const thing of [this.#rain, this.#snow, this.#ring]) {
+    for (const thing of [this.#snow, this.#ring]) {
       thing.frustumCulled = false;
       thing.visible = false;
       this.group.add(thing);
@@ -116,11 +104,8 @@ export class WeatherLayer {
       storm !== null &&
       storm.raging &&
       Math.hypot(x - storm.x, z - storm.y) < storm.radius + 8;
-    const raining = this.#weather.rain || under;
-    this.#rain.visible = raining;
     this.#snow.visible = this.#winter;
     const floor = heightAt(this.#map, x, z);
-    if (raining) this.#pour(nowMs, x, floor, z, under);
     if (this.#winter) this.#drift(nowMs, x, floor, z);
     if (storm) {
       (this.#ring.material as THREE.MeshBasicMaterial).opacity =
@@ -132,36 +117,10 @@ export class WeatherLayer {
   }
 
   dispose(): void {
-    for (const thing of [this.#rain, this.#snow, this.#ring]) {
+    for (const thing of [this.#snow, this.#ring]) {
       thing.geometry.dispose();
       (thing.material as THREE.Material).dispose();
     }
-  }
-
-  #pour(
-    nowMs: number,
-    x: number,
-    floor: number,
-    z: number,
-    heavy: boolean,
-  ): void {
-    const position = this.#rain.geometry.getAttribute('position');
-    const array = position.array as Float32Array;
-    const seeds = this.#rainSeeds;
-    const slant = heavy ? 0.5 : 0.12;
-    const drops = heavy ? DROPS : DROPS / 2;
-    const length = heavy ? 0.9 : 0.5;
-    const span = REACH * 2;
-    for (let i = 0; i < drops; i++) {
-      // Fixed in the world, and wrapped into the box about the camera.
-      const dx = x - REACH + wrap(seeds[i * 3]! * span - x, span);
-      const dz = z - REACH + wrap(seeds[i * 3 + 2]! * span - z, span);
-      const y =
-        floor + wrap(seeds[i * 3 + 1]! * HEIGHT - nowMs * 0.016, HEIGHT);
-      array.set([dx, y, dz, dx + slant * length, y + length, dz], i * 6);
-    }
-    this.#rain.geometry.setDrawRange(0, drops * 2);
-    position.needsUpdate = true;
   }
 
   #drift(nowMs: number, x: number, floor: number, z: number): void {
