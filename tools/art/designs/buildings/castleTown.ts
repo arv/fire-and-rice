@@ -10,9 +10,9 @@
  * shop curtains, the potter's wares under a patterned cloth, and a general
  * store under a tiled hood.
  *
- * Signboards stand on the ridges, red lanterns hang at the corners, a
- * gabled porch closes the street's end and the owner's banners flank the
- * way in.
+ * The merchant's house rises a second storey out of its roof, the tallest
+ * thing on the street; a gabled porch over its door closes the street's
+ * end, and the owner's banners flank the way in.
  *
  * Still made by our code: only the dark inside the open shops.
  * (Two shops share a roof to stay within the triangle budget: each roof's
@@ -99,7 +99,6 @@ function riceShop(): Part[] {
     ...shop(-1, FRONT),
     piece('SM_Bld_Wall_Shop_Front_02', [x, 1.05, z + 0.05], 0, [1.05, 1, 1]),
     piece('SM_Prop_StrawBag_01', [x - 0.75, 0, z + 0.5], 10),
-    piece('SM_Prop_StrawBag_01', [x + 0.15, 0, z + 0.55], -15),
     piece('SM_Prop_Basket_02', [x + 0.9, 0, z + 0.45], 0, 1.2),
   ];
 }
@@ -131,39 +130,18 @@ function store(): Part[] {
   ];
 }
 
-/**
- * A signboard raised on two posts over a row's ridge, clear of its cap, near
- * the row's south end. `apart` is how far each post stands from the ridge.
- */
-function roofSign(
-  name: string,
-  x: number,
-  scale: number,
-  apart: number,
-): Part[] {
-  const run = WIDE / 2 + 0.35;
-  const rise = 1.3;
-  const ridge = eaveY(SHOP_HIGH, WIDE / 2, run, rise) + rise;
-  // The cap stands about 0.3 m over the ridge line.
-  const board = ridge + 0.45;
-  const z = FRONT + 0.6;
-  // Each post starts under the tiles where the slope passes it.
-  const foot = ridge - (rise * apart) / run - 0.1;
-  const post = (dx: number): Part =>
-    piece('SM_Prop_Pole_01', [x + dx, foot, z - 0.03], 0, [
-      1.6,
-      (board + 0.15 - foot) / 5.15,
-      1.6,
-    ]);
-  return [post(-apart), post(apart), piece(name, [x, board, z], 0, scale)];
-}
-
-/** The tall house of the town's leading merchant. */
+/** The two-storey house of the town's leading merchant. */
 function merchantHouse(): Part[] {
   const z = -4.1;
   const high = 3.2;
   const run = 1.75;
   const rise = 1.6;
+  const eave = eaveY(high, 1.4, run, rise);
+  /** The upper storey's half depth, and its floor: just under where the
+   * lower roof passes its walls, so they rise out of the tiles. */
+  const upperHalf = 0.9;
+  const upper = eave + (rise * (run - upperHalf)) / run - 0.05;
+  const upperHigh = 2;
   return [
     ...walls({
       at: [0, 0, z],
@@ -175,16 +153,34 @@ function merchantHouse(): Part[] {
       right: ['plain'],
     }),
     ...tileGable({
-      at: [0, eaveY(high, 1.4, run, rise), z],
+      at: [0, eave, z],
       length: 7.8,
       run,
       rise,
       overhang: 0.7,
       colour: 'blue',
     }),
+    // The second storey, standing on a hidden floor inside the roof below.
+    ...walls({
+      at: [0, upper, z],
+      size: [4, upperHalf * 2],
+      height: upperHigh,
+      front: ['lattice', 'lattice'],
+      back: ['plain', 'plain'],
+      left: ['slats'],
+      right: ['slats'],
+    }),
+    ...tileGable({
+      at: [0, eaveY(upper + upperHigh, upperHalf, upperHalf + 0.35, 1.05), z],
+      length: 4.7,
+      run: upperHalf + 0.35,
+      rise: 1.05,
+      overhang: 0.55,
+      colour: 'blue',
+    }),
     // A gabled porch on two posts over the door, its far end in the roof:
     // it closes the street's view with a gable, and hangs the house's
-    // patterned cloth and a lantern.
+    // patterned cloth.
     post(-0.95, z + 2.35, 2.6, 0, 0.26),
     post(0.95, z + 2.35, 2.6, 0, 0.26),
     ...tileGable({
@@ -198,9 +194,6 @@ function merchantHouse(): Part[] {
       colour: 'blue',
     }),
     piece('SM_Bld_Awning_03', [0, 1.95, z + 1.5], 0, [1.15, 1, 1]),
-    piece('SM_Prop_Lantern_02', [0, 1.95, z + 2.3]),
-    piece('SM_Prop_Box_01', [-1.2, 0, z + 1.9], 10, 1.2),
-    piece('SM_Prop_Chest_01', [1.3, 0, z + 1.95], -10, 0.8),
   ];
 }
 
@@ -218,12 +211,6 @@ const castleTown: BuildingRecipe = {
     // One long roof over each row of two shops.
     ...row(-1),
     ...row(1),
-    // Signboards standing on the ridges on two posts, facing the way in.
-    ...roofSign('SM_Prop_Sign_02', -ROW, 1.35, 0.7),
-    ...roofSign('SM_Prop_Sign_01', ROW, 1.3, 0.35),
-    // Red lanterns hung at the street corners of the front shops.
-    piece('SM_Prop_Lantern_02', [-STALL - 0.6, 1.95, FRONT + DEEP / 2 + 0.25]),
-    piece('SM_Prop_Lantern_02', [STALL + 0.6, 1.95, FRONT + DEEP / 2 + 0.25]),
     // The owner's banners either side of the way in.
     flag(-1.45, 5.55, 4.2, 0),
     flag(1.45, 5.55, 4.2, 180),
