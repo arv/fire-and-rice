@@ -93,9 +93,9 @@ function patch({
   return mesh;
 }
 
-function bed({radius, seed}: SandBed): THREE.Mesh {
+function bed({radius, seed, kind}: SandBed): THREE.Mesh {
   const material = new THREE.MeshLambertMaterial({vertexColors: true});
-  return new THREE.Mesh(sandBed({bed: 'sand', radius, seed}), material);
+  return new THREE.Mesh(sandBed({bed: 'sand', kind, radius, seed}), material);
 }
 
 function mound({mound: colour, radius, height, at}: Mound): THREE.Mesh {
@@ -212,7 +212,12 @@ export class LandscapeKit {
     );
     await library.texturesReady();
     for (const {recipe, flat, group} of groups) {
-      const geometry = bakeGroup(group, atlas);
+      // A bed is one sheet of its own, with the fade its material reads
+      // (`softened`): it is not baked with other pieces.
+      const geometry = recipe.draped
+        ? (group.children[0] as THREE.Mesh).geometry
+        : bakeGroup(group, atlas);
+      if (recipe.draped) geometry.computeBoundingSphere();
       kit.#models.set(recipe.key, {
         geometry,
         shadow: recipe.shadow,

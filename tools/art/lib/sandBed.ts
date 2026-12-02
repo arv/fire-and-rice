@@ -16,10 +16,9 @@ import type {SandBed} from '../recipes/landscape.ts';
 
 const FIT = 'aFit';
 const DRAPED = -1;
-/** Where the sheet goes down under the ground, in metres. */
-const UNDER = -0.1;
+
 /** The sheet's squares, in metres. */
-const CELL = 0.17;
+const CELL = 0.13;
 
 function hash(x: number, z: number, seed: number): number {
   let h = Math.imul(x, 374761393) + Math.imul(z, 668265263) + seed * 1442695;
@@ -58,16 +57,23 @@ function phase(x: number, z: number, seed: number): number {
 
 /** The surface over the ground at a point, before the edge sinks it:
  * broad low drifts with ripples running across them. */
-function surface(x: number, z: number, seed: number): number {
+function surface(x: number, z: number, seed: number, amp = 1): number {
   const drift = noise(x * 0.7 + 5, z * 0.7, seed) - 0.5;
   const swell = noise(x * 1.7, z * 1.7 + 9, seed + 1) - 0.5;
   return (
-    0.085 + drift * 0.13 + swell * 0.04 + Math.sin(phase(x, z, seed)) * 0.017
+    0.085 +
+    (drift * 0.13 + swell * 0.04 + Math.sin(phase(x, z, seed)) * 0.017) * amp
   );
 }
 
 export function sandBed(bed: SandBed): THREE.BufferGeometry {
   const {radius, seed} = bed;
+  const sulfur = bed.kind === 'sulfur';
+  const amp = sulfur ? 0.45 : 1;
+  const scorched = new THREE.Color(0x6a5530);
+  const crust = new THREE.Color(0xb8a232);
+  const pale = new THREE.Color(0xe6d44e);
+  const mouth = new THREE.Color(0x2a2210);
   const reach = radius * 1.25;
   const n = Math.ceil((reach * 2) / CELL);
   const step = (reach * 2) / n;
@@ -76,12 +82,13 @@ export function sandBed(bed: SandBed): THREE.BufferGeometry {
   const crest = new THREE.Color(0x8791a0);
   const glint = new THREE.Color(0xb4b8c0);
   const rust = new THREE.Color(0x7c4a2a);
-  const grassEdge = new THREE.Color(0x5a7236);
+  const grassEdge = new THREE.Color(0x586238);
 
   const positions: number[] = [];
   const normals: number[] = [];
   const colours: number[] = [];
   const fits: number[] = [];
+  const softs: number[] = [];
   const live: boolean[] = [];
   const colour = new THREE.Color();
   const normal = new THREE.Vector3();
@@ -99,30 +106,45 @@ export function sandBed(bed: SandBed): THREE.BufferGeometry {
         0.07 * Math.sin(angle * 5 + seed * 2.3);
       const dist = Math.hypot(x, z) / radius;
       const bays = (noise(x * 1.3 + seed, z * 1.3, seed + 4) - 0.5) * 0.34;
-      const bites = (noise(x * 4.1, z * 4.1 + seed, seed + 6) - 0.5) * 0.16;
+      const bites =
+        (noise(x * 4.1, z * 4.1 + seed, seed + 6) - 0.5) * 0.22 +
+        (noise(x * 9, z * 9 + seed, seed + 7) - 0.5) * 0.2;
       const d = dist - 1 - wobble * 0.7 - bays - bites;
       // 1 in the bed, 0 once the sheet is under the ground.
-      const cover = 1 - smoothstep(-0.34, 0.04, d);
-      const h = surface(x, z, seed);
-      // Thin the surface toward the edge so it meets the grass low.
-      const y =
-        UNDER +
-        (h * (0.35 + 0.65 * cover) - UNDER) * smoothstep(0.02, 0.3, cover);
+      const cover = 1 - smoothstep(-0.55, 0.1, d);
+      const h = surface(x, z, seed, amp);
+      // The surface thins toward the edge but never sinks: it fades out
+      // (`aSoft`) into whatever ground is under it, grass or earth, so there
+      // is no line where it meets it.
+      const y = 0.02 + h * (0.2 + 0.8 * cover);
       positions.push(x, y, z);
+      softs.push(smoothstep(0.02, 0.55, cover));
       fits.push(DRAPED);
-      live.push(d < 0.12);
+      live.push(cover > 0.001);
 
       // Normals from the surface, ignoring the edge's fall, so the light
       // finds the ripples and drifts.
       normal
         .set(
-          surface(x - eps, z, seed) - surface(x + eps, z, seed),
+          surface(x - eps, z, seed, amp) - surface(x + eps, z, seed, amp),
           2 * eps,
-          surface(x, z - eps, seed) - surface(x, z + eps, seed),
+          surface(x, z - eps, seed, amp) - surface(x, z + eps, seed, amp),
         )
         .normalize();
       normals.push(normal.x, normal.y, normal.z);
 
+      if (sulfur) {
+        // Scorched earth round a yellow crust, paler toward a dark mouth.
+        const r = dist + (noise(x * 2.2, z * 2.2 + 5, seed + 3) - 0.5) * 0.35;
+        colour.copy(scorched).lerp(crust, 1 - smoothstep(0.3, 0.85, r));
+        colour.lerp(pale, 1 - smoothstep(0.08, 0.5, r));
+        colour.lerp(mouth, 1 - smoothstep(0.07, 0.17, r));
+        colour.multiplyScalar(
+          1 + (noise(x * 7, z * 7, seed + 8) - 0.5) * 0.3 + (h - 0.085) * 1.5,
+        );
+        colours.push(colour.r, colour.g, colour.b);
+        continue;
+      }
       // Colour: charcoal in the hollows, paler on the crests.
       const rise = smoothstep(0.02, 0.17, h);
       const fine = noise(x * 6, z * 6, seed + 8) - 0.5;
@@ -140,7 +162,7 @@ export function sandBed(bed: SandBed): THREE.BufferGeometry {
         colour.lerp(glint, 0.22);
       }
       // The edge thins to the dull earth of the ground it lies on.
-      colour.lerp(grassEdge, (1 - smoothstep(0.12, 0.7, cover)) * 0.85);
+      colour.lerp(grassEdge, (1 - smoothstep(0.1, 0.6, cover)) * 0.3);
       colours.push(colour.r, colour.g, colour.b);
     }
   }
@@ -161,6 +183,19 @@ export function sandBed(bed: SandBed): THREE.BufferGeometry {
   g.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3));
   g.setAttribute(FIT, new THREE.Float32BufferAttribute(fits, 1));
+  g.setAttribute('aSoft', new THREE.Float32BufferAttribute(softs, 1));
+  // What artMaterial.ts reads: no texture (the white layer), no owner colour.
+  g.setAttribute(
+    'aUv',
+    new THREE.Float32BufferAttribute(
+      new Float32Array((positions.length / 3) * 2),
+      2,
+    ),
+  );
+  g.setAttribute(
+    'aArt',
+    new THREE.Float32BufferAttribute(new Float32Array(positions.length), 3),
+  );
   g.setIndex(indices);
   return g;
 }

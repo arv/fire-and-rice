@@ -11,7 +11,7 @@ import {doorTile, footprintOf} from '../../sim/footprint.ts';
 import * as Node from '../../sim/ids/nodeIdEnum.ts';
 import {fogged, type Fog} from '../fog.ts';
 import {heightAt, WATER_SURFACE} from '../heights.ts';
-import {artDepthMaterial, artMaterial} from './artMaterial.ts';
+import {artDepthMaterial, artMaterial, softened} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {Butterflies} from './butterflies.ts';
 import {Chunked, type Design} from './chunked.ts';
@@ -91,7 +91,9 @@ export class LandscapeLayer {
     const solid = fogged(artMaterial(atlas, {alphaTest: 0}), fog);
     const cutOut = fogged(artMaterial(atlas), fog);
     // For a bed laid onto the ground, whatever the slope (artMaterial.ts).
-    const draped = fogged(artMaterial(atlas, {alphaTest: 0}, false, true), fog);
+    const draped = softened(
+      fogged(artMaterial(atlas, {alphaTest: 0}, false, true), fog),
+    );
     const depth = artDepthMaterial(atlas);
     const leaves = fogged(leafMaterial(kit.woods.sheet), fog);
     const frond = fogged(

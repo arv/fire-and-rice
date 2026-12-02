@@ -44,6 +44,8 @@ export interface Mound {
  * (tools/art/lib/sandBed.ts). */
 export interface SandBed {
   bed: 'sand';
+  /** Dark iron sand, or the yellow crust round a sulfur vent. */
+  kind: 'iron' | 'sulfur';
   radius: number;
   /** Picks the drifts and the ragged edge. */
   seed: number;
@@ -184,17 +186,12 @@ export const ROCKS: readonly LandscapeRecipe[] = [
   },
 ];
 
-/** A vent: a crust of pale sulfur round a dark mouth, in earth scorched
- * brown-black that fades into the ground, yellow-stained stones about it. */
+/** A vent's heaps and stones: yellow crusted lumps and stained rocks about
+ * its bed (`sulfurBed`). */
 const sulfur: LandscapeRecipe = {
   key: 'sulfur',
   shadow: true,
   parts: grown(1.7, [
-    {patch: 0x3e3526, radius: 1.75, lift: 0.012, seed: 3},
-    {patch: 0x5b4d28, radius: 1.3, lift: 0.02, seed: 13, at: [0.05, 0.05]},
-    {patch: 0xbfa832, radius: 0.95, lift: 0.03, seed: 11, at: [0.1, 0.05]},
-    {patch: 0xe6d247, radius: 0.62, lift: 0.04, seed: 23, at: [0.12, 0.05]},
-    {patch: 0x1d170b, radius: 0.28, lift: 0.05, seed: 5, at: [0.12, 0.05]},
     {mound: 0xcdb533, radius: 0.5, height: 0.34, at: [-0.7, -0.4]},
     {mound: 0xa8932a, radius: 0.36, height: 0.24, at: [0.8, 0.55]},
     {
@@ -225,12 +222,22 @@ const ironSand: LandscapeRecipe = {
   key: 'ironSand',
   shadow: false,
   draped: true,
-  parts: grown(1.65, [{bed: 'sand', radius: 2.2, seed: 7}]),
+  parts: grown(1.65, [{bed: 'sand', kind: 'iron', radius: 2.2, seed: 7}]),
 };
 
 /** What lies flat, and so tilts with the ground it lies on. */
 export const VENTS: readonly LandscapeRecipe[] = [sulfur];
-export const SANDS: readonly LandscapeRecipe[] = [ironSand];
+/** A vent's bed: scorched earth round a pale sulfur crust, laid on the ground
+ * like the sand and fading into it. */
+const sulfurBed: LandscapeRecipe = {
+  key: 'sulfurBed',
+  shadow: false,
+  draped: true,
+  parts: grown(1.7, [{bed: 'sand', kind: 'sulfur', radius: 1.9, seed: 3}]),
+};
+
+/** Beds laid on the ground. */
+export const SANDS: readonly LandscapeRecipe[] = [ironSand, sulfurBed];
 
 /** The small growth. None of it casts a shadow, and none of it is bigger
  * than a person's waist but for the reeds, so that no resource hides in it or
