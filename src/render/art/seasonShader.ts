@@ -258,6 +258,55 @@ vColor.rgb *= color;
   material.needsUpdate = true;
 }
 
+/**
+ * A tree's shadow as it is drawn into the shadow map: the caster is a solid
+ * crown, and a bare tree must not throw one. Above the trunk, the shadow's
+ * fragments are dropped by the same cover the leaves have, in chunks about
+ * the size of a leaf mass, so that a thin crown throws a thin, broken shadow
+ * and a bare one only its trunk and boughs'. `trunk` is the height, in metres
+ * of the model, below which nothing is dropped.
+ */
+export function seasonalShadow(
+  material: THREE.Material,
+  uniforms: SeasonUniforms,
+  trunk: number,
+): void {
+  const before = material.onBeforeCompile.bind(material);
+  const key = material.customProgramCacheKey.bind(material);
+  material.onBeforeCompile = (shader, renderer) => {
+    before(shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>${COMMON}
+varying float vShadowCover;
+varying vec3 vShadowAt;`,
+      )
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+${SEEDS}
+vShadowCover = seasonRow( seasonKind, 0, seasonPhase ).a;
+vShadowAt = transformed;`,
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>${COMMON}
+varying float vShadowCover;
+varying vec3 vShadowAt;`,
+      )
+      .replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+if ( vShadowAt.y > ${trunk.toFixed(3)} && seasonHash( floor( vShadowAt.xz * 2.5 ) + floor( vShadowAt.y * 2.5 ) * 7.0 ) > vShadowCover ) discard;`,
+      );
+  };
+  material.customProgramCacheKey = () => `${key()}|season-shadow`;
+  material.needsUpdate = true;
+}
+
 /** The pack's small growth, taught the year: grass and reeds take the tint,
  * flowers open and close, piles of leaves and petals come and go. */
 export type PlantMode = 'grass' | 'reed' | 'flower' | 'litter';

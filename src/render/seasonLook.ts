@@ -331,9 +331,9 @@ const OTHER: Key[] = [
     fall: 0.25,
   },
   {at: 0.75, colour: 0x7a5228, cover: 0.45, recolour: 0.9, fall: 0.2},
-  {at: 0.8, colour: 0x9a948c, cover: 0.34, recolour: 1},
-  {at: 0.9, colour: 0x9a948c, cover: 0.3, recolour: 1},
-  {at: 0.96, colour: 0x9ec04c, cover: 0.5, recolour: 0.9},
+  {at: 0.8, colour: 0x6a5a48, cover: 0.26, recolour: 1},
+  {at: 0.9, colour: 0x6a5a48, cover: 0.22, recolour: 1},
+  {at: 0.96, colour: 0x9ec04c, cover: 0.4, recolour: 0.9},
   {at: 1, colour: 0xb2d860, cover: 0.85, recolour: 0.8},
 ];
 
@@ -383,7 +383,7 @@ const YEAR_OF: readonly Key[][] = [
 ];
 
 /** How much snow a crown holds, by kind, in full winter: pines most. */
-const GRIP = [0.1, 0.1, 0.1, 0.75, 0.55, 0.35] as const;
+const GRIP = [0.1, 0.1, 0.1, 0.75, 0.2, 0.35] as const;
 
 /** What a kind of tree looks like at a moment of the year. */
 export interface LeafLook {
