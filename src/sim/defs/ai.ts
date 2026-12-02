@@ -259,10 +259,11 @@ function hard(): AiProfile {
     ...normal(),
     buildOrder: HARD_BUILD_ORDER,
     // A bigger town needs more hands to haul for it.
-    carriersDomain: 17,
+    carriersDomain: 14,
     fortFromTick: minutes(1.5),
     attackRatio: 2,
     earliestAttackTick: minutes(14),
+    maxForts: 5,
     winterRice: 40,
     autumnStrike: true,
     muskets: true,

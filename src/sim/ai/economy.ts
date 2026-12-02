@@ -78,10 +78,23 @@ import {
 const TENDED_GAP = 7;
 
 function carriersKept(ctx: AiContext): number {
-  return ctx.census.tier >= Tier.domain
-    ? ctx.profile.carriersDomain
-    : ctx.profile.carriersVillage;
+  const {profile, census} = ctx;
+  const base =
+    census.tier >= Tier.domain
+      ? profile.carriersDomain
+      : profile.carriersVillage;
+  // A seat that plans for the seasons has more hands out for the harvest,
+  // which comes onto the paddies' doors all at once in autumn.
+  const season = seasonAt(ctx.world.tick);
+  const harvest =
+    profile.winterRice > 0 &&
+    (season === Season.summer || season === Season.autumn);
+  return harvest ? base + HARVEST_HANDS : base;
 }
+
+/** Carriers a seat that plans for the seasons keeps back extra from summer
+ * to the end of autumn. */
+const HARVEST_HANDS = 2;
 
 /** Sites that will want a worker once they stand. */
 function postsComing(ctx: AiContext): number {
