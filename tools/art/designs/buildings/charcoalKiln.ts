@@ -4,7 +4,7 @@
  * Wood waits in a low thatch shed on the east; the charcoal lies in the
  * yard as black sticks, in a basket and in straw bales.
  */
-import {block, piece} from '../../recipes/kit.ts';
+import {block, piece, post} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part, Surface, Vec3} from '../../recipes/types.ts';
 
 /** The middle of the mound: east to west, and north to south. */
@@ -159,17 +159,43 @@ function chimney(): Part[] {
   ];
 }
 
-/** Logs waiting under a low thatch roof, their cut ends to the south. */
+/** Split wood waiting under a low thatch roof on four pack posts. */
 function woodShed(): Part[] {
   const x = 1.4;
   return [
     ...[-1.55, -0.5].flatMap(z =>
-      [-0.53, 0.53].map(east =>
-        block('box', 'wood', [x + east, 0, z], [0.12, 1.12, 0.12]),
-      ),
+      [-0.53, 0.53].map(east => post(x + east, z, 1.12, 0, 0.26)),
     ),
     {roof: 'thatch', at: [x, 0.94, -1.02], turn: 90, size: [1.5, 1.2, 0.4]},
-    ...stack(x, -1.72, 1.9, 3, 4, 0.23, ['wood', 'earth'], 'cutwood'),
+    // The pack's bundles of split wood, two on two.
+    ...[-0.22, 0.22].flatMap(east => [
+      piece('SM_Prop_Wood_01', [x + east, 0, -1.3], 90, 0.95),
+      piece('SM_Prop_Wood_01', [x + east, 0, -0.78], 90, 0.95),
+    ]),
+    piece('SM_Prop_Wood_01', [x, 0.34, -1.05], 90, 0.95),
+  ];
+}
+
+/** The burner's tools: a ladder up to the chimney, rake, tongs, bucket. */
+function tools(): Part[] {
+  return [
+    // Leaning east against the chimney from the west side of the mound.
+    {
+      piece: 'SM_Prop_Ladder_01',
+      at: [X - 1.42, 0, -1.3],
+      turn: 90,
+      tilt: [26, 0],
+      scale: [1, 0.82, 1],
+    },
+    // The rake for the embers, leaning on the mound by the mouth.
+    {
+      piece: 'SM_Prop_Rake_01',
+      at: [X + 0.82, 1.0, 0.62],
+      turn: -20,
+      tilt: [-14, 0],
+    },
+    piece('SM_Prop_Tool_Tongs_01', [X - 0.75, 0.02, 1.3], 70),
+    piece('SM_Prop_Bucket_01', [X + 0.7, 0, 1.25], 30, 0.75),
   ];
 }
 
@@ -223,6 +249,7 @@ const charcoalKiln: BuildingRecipe = {
     ...chimney(),
     ...mouth(),
     ...woodShed(),
+    ...tools(),
     ...charcoal(),
   ],
 };
