@@ -429,6 +429,8 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | New granary, fishery, harbour, boat, market, sake brewery, shrine, temple, tea house, scribe house and castle town (Erik: "Merge them all") | Merged, with more of the pack's own pieces. The castle town's street is emptier than before, the shrine's white gravel is close to a slab, and the scribe house's roof hides its front; Erik took them as they are |
 | New woodcutter, forester, charcoal kiln, quarry, iron-sand pit, tatara, smithy, swordsmith, powder mill, watchtower, fort and stable | Merged: closer to Battle Realms, with more of the pack's own pieces (Erik: "not just the roof... walls and stairs and tools and parts"). Five went through a second round. The stable shows no horses |
 | Roofs by tier (Erik: "thatch, brown tiles, grey-blue-black tiles") | Merged for every building; see [building-style.md](building-style.md) |
+| Demolishing gives back half (Erik) | It already did, rounded down, but not for buildings a mission starts with: fixed, and the button shows what comes back. Replay 110 |
+| Buying at the market (Erik: "get out of the dilemma when I have no more logs and I have no more woodcutters") | Running |
 | Camera at 45° (Erik chose it of 55, 50, 45 and 40, to see walls and fronts) | Done here: was 55. With 500 people at 2560×1440, about 24 fps at the starting zoom against 28, and 18 against 19 zoomed out. Fights not looked at |
 | White snow, bare trees and thin shadows in winter (Erik) | Merged: the warm light made the snow beige |
 | Crests on soldiers' back banners (Erik) | Merged: the plain banner with the seat's crest |
