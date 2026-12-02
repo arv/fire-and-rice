@@ -25,14 +25,17 @@ const SELECTED: Style = {
   swell: 0.045,
   travel: 0.3,
 };
+/** A hint, not a mark: a thin, faint band with no pool of light and no
+ * beat, so that next to the selected one it is plainly the lesser. */
 const HOVERED: Style = {
   colour: SELECTION,
-  line: 0.08,
-  wash: 0.03,
-  glow: 0.4,
-  halo: 0.2,
+  line: 0.05,
+  wash: 0,
+  glow: 0.01,
+  halo: 0.1,
   swell: 0,
   travel: 0,
+  strength: 0.5,
 };
 
 export class SelectionLayer {

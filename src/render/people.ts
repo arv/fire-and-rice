@@ -57,14 +57,14 @@ import {
   type Deck,
 } from './jettyWalk.ts';
 import {SELECTION, WALL} from './palette.ts';
+import {pierAt, type Pier} from './pier.ts';
+import {postAt, postSpot, type PostSpot, type Posts} from './postSpot.ts';
 import {
   LOOK_CLOCK,
   makeRingTexture,
   RING_SIZE,
   RING_SWELL,
 } from './selectionLook.ts';
-import {pierAt, type Pier} from './pier.ts';
-import {postAt, postSpot, type PostSpot, type Posts} from './postSpot.ts';
 import {bakeBones, boneMatrixAt, frameAt} from './walker/bakeBones.ts';
 import type {BakedClip} from './walker/bakeBones.ts';
 import {WalkerCrowd} from './walker/walkerCrowd.ts';

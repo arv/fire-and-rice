@@ -42,6 +42,7 @@ uniform float uSwell;
 uniform float uPulse;
 uniform float uSpin;
 uniform float uTravel;
+uniform float uStrength;
 uniform vec3 uColour;
 varying vec2 vAt;
 void main() {
@@ -60,7 +61,7 @@ void main() {
   float pool = inside * (uWash + 0.2 * smoothstep(-uGlow, 0.0, d));
   float around = atan(vAt.y - uMiddle.y, vAt.x - uMiddle.x);
   float travel = 1.0 - uTravel + uTravel * (0.5 + 0.5 * sin(around * 2.0 - uSpin));
-  float alpha = min(1.0, band * travel + halo + pool);
+  float alpha = min(1.0, band * travel + halo + pool) * uStrength;
   if (alpha < 0.005) discard;
   // A dark shoulder outside keeps it clear on pale ground.
   vec3 colour = mix(uColour, vec3(0.03, 0.06, 0.1), 0.55 * smoothstep(0.0, 0.1, d));
@@ -80,6 +81,8 @@ export interface Style {
   swell: number;
   /** How much of the band's strength the travelling brightness takes. */
   travel: number;
+  /** The whole mark's strength, 1 when left out. */
+  strength?: number;
 }
 
 const REACH_STYLE: Style = {
@@ -146,6 +149,7 @@ export function patch(map: MapView, area: ReachArea, style: Style): THREE.Mesh {
       uHalo: {value: style.halo},
       uSwell: {value: style.swell},
       uTravel: {value: style.travel},
+      uStrength: {value: style.strength ?? 1},
       uPulse: LOOK_CLOCK.pulse,
       uSpin: LOOK_CLOCK.spin,
       // A signal, not a thing in the scene: its colour is not graded.
