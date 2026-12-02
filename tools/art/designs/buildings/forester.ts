@@ -1,10 +1,11 @@
 /**
- * The forester: a small hut under the pack's red tiles (tier II), standing
- * among young trees. Down the east side is the nursery, rows of young pines
- * stepped from seedlings at the front to head height at the back inside a
- * low rope fence, so the camera sees every row. In front are seedling pots and saplings with balled
- * roots ready to plant out, the water yoke, and the rake, hoe and spade
- * leaning by the door.
+ * The forester: the saplings are the feature. Down the east side is the
+ * nursery, rows of young pines stepped from seedlings at the front to head
+ * height at the back inside a low rope fence, so the camera sees every row.
+ * The hut is narrow under a steep roof of the pack's brown tiles (tier II),
+ * its gable to the front so it hides neither the rows nor the yard. In front
+ * are seedling pots and saplings with balled roots ready to plant out, the
+ * water yoke, and the rake, hoe and spade by the door.
  *
  * The pack's own: walls, tiles, fence, the trees, pots, baskets, yoke and
  * tools. Still ours: the tilled ridges and the straw round the root balls
@@ -58,18 +59,24 @@ function pot(x: number, z: number, turn: number): Part[] {
   ];
 }
 
-/** The hut's middle, its walls' half depth and their height. */
-const HUT_X = -0.95;
-const HUT_Z = -0.95;
-const HALF = 0.8;
-const WALL = 2.25;
-const RUN = HALF + 0.4;
-const RISE = 0.95;
+/**
+ * The hut's middle, its walls' half width and their height. It is narrow,
+ * with a steep roof whose gable faces the camera, so the nursery and the
+ * yard stay in sight.
+ */
+const HUT_X = -1.0;
+const HUT_Z = -1.0;
+const HALF = 0.68;
+const DEPTH = 1.85;
+const WALL = 2.0;
+const RUN = HALF + 0.36;
+const RISE = 1.35;
+const FRONT = HUT_Z + DEPTH / 2;
 
 const hut: Part[] = [
   ...house({
     at: [HUT_X, 0, HUT_Z],
-    size: [1.9, HALF * 2],
+    size: [HALF * 2, DEPTH],
     height: WALL,
     front: ['door'],
     back: ['plain'],
@@ -79,39 +86,35 @@ const hut: Part[] = [
   }).filter(part => !('roof' in part)),
   ...tileGable({
     at: [HUT_X, eaveY(WALL, HALF, RUN, RISE), HUT_Z],
-    length: 2.6,
+    turn: 90,
+    length: DEPTH + 0.5,
     run: RUN,
     rise: RISE,
-    overhang: 0.4,
+    overhang: 0.25,
     colour: 'red',
   }),
   // The pack's sliding door, pushed half open.
   ...['', '_Glass'].map(paper =>
     piece(
       `SM_Bld_Sliding_Door_Single_01${paper}`,
-      [HUT_X - 0.88, 0, HUT_Z + HALF + 0.02],
+      [HUT_X - HALF + 0.05, 0, FRONT + 0.02],
       0,
-      [0.55, 0.8, 1],
+      [0.42, 0.72, 1],
     ),
   ),
   // Tools leaning on the front wall, east of the door.
   {
     piece: 'SM_Prop_Rake_01',
-    at: [HUT_X + 0.62, 1.02, HUT_Z + HALF + 0.22],
+    at: [HUT_X + 0.45, 1.02, FRONT + 0.2],
     tilt: [-12, 0],
   },
   {
     piece: 'SM_Gen_Wep_Spade_01',
-    at: [HUT_X + 0.88, 0.34, HUT_Z + HALF + 0.16],
+    at: [HUT_X + 0.68, 0.34, FRONT + 0.14],
     tilt: [-10, 4],
   },
-  // The water yoke set down west of the door.
-  piece(
-    'SM_Prop_Bucket_Carrying_01',
-    [HUT_X - 0.4, 0, HUT_Z + HALF + 0.45],
-    0,
-    0.62,
-  ),
+  // The water yoke set down in front of the door.
+  piece('SM_Prop_Bucket_Carrying_01', [HUT_X - 0.15, 0, FRONT + 0.5], 0, 0.6),
 ];
 
 const nursery: Part[] = [
