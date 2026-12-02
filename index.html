@@ -489,6 +489,11 @@
           opacity 240ms ease-out 250ms,
           visibility 0s 250ms;
       }
+      /* The HUD is mounted while the art loads, and would show over the
+         empty canvas in the beat before the screen fades in. */
+      body:has(#loading[data-on]) #ui {
+        visibility: hidden;
+      }
       #loading .card {
         display: grid;
         justify-items: center;
