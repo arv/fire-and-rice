@@ -476,16 +476,16 @@ export interface Tint {
 /** The grass: fresh and light in spring, as it is in summer, golden and
  * dry in autumn, muted and pale through the winter. */
 const GRASS: Keys = [
-  [0, ...linear(0x8cc84a), 0.3],
-  [0.12, ...linear(0x8cc84a), 0.3],
-  [0.26, ...linear(0x8cc84a), 0],
+  [0, ...linear(0x86b84c), 0.22],
+  [0.12, ...linear(0x86b84c), 0.22],
+  [0.26, ...linear(0x86b84c), 0],
   [0.5, ...linear(0x9a8a3c), 0],
   [0.58, ...linear(0x8a7e3a), 0.38],
   [0.66, ...linear(0x857a38), 0.55],
   [0.76, ...linear(0x8f8350), 0.58],
   [0.84, ...linear(0x8a8366), 0.5],
   [0.93, ...linear(0x8a8366), 0.5],
-  [1, ...linear(0x8cc84a), 0.3],
+  [1, ...linear(0x86b84c), 0.22],
 ];
 
 /** Reeds and tall grass: pale new green, then dry from autumn on. */

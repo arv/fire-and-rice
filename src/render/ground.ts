@@ -13,11 +13,14 @@ import {groundHeightUniforms, paintHeights} from './groundHeights.ts';
 import {groundMaterial} from './groundTexture.ts';
 import {cornerHeight, heightRange, WATER_SURFACE} from './heights.ts';
 import {
+  BANK_MOSS,
   MARGIN_SHADE,
+  MEADOW_SHARE,
   SEA,
   SEA_BED,
   TERRAIN_BARE,
   TERRAIN_COLOURS,
+  TERRAIN_ROCK,
   WATER,
 } from './palette.ts';
 import {PathPaint} from './pathPaint.ts';
@@ -44,9 +47,10 @@ export class Ground {
   range: {low: number; high: number};
   #map: MapSnapshot;
   #positions: THREE.BufferAttribute;
+  #normals: THREE.BufferAttribute;
   #colours: THREE.BufferAttribute;
   #bare: THREE.BufferAttribute;
-  #mix: Mix = {colour: new THREE.Color(), bare: 0};
+  #mix: Mix = {colour: new THREE.Color(), bare: 0, meadow: 0, rock: 0};
   #heights: Float32Array;
   #paths: Uint8Array;
   /** Each tile's waterKind, as the water was last built. */
@@ -63,18 +67,19 @@ export class Ground {
     const geometry = new THREE.BufferGeometry();
     this.#positions = new THREE.BufferAttribute(new Float32Array(verts * 3), 3);
     this.#colours = new THREE.BufferAttribute(new Float32Array(verts * 3), 3);
+    this.#normals = new THREE.BufferAttribute(new Float32Array(verts * 3), 3);
     geometry.setAttribute('position', this.#positions);
+    geometry.setAttribute('normal', this.#normals);
     geometry.setAttribute('color', this.#colours);
-    this.#bare = new THREE.BufferAttribute(new Float32Array(verts * 2), 2);
+    this.#bare = new THREE.BufferAttribute(new Float32Array(verts * 4), 4);
     geometry.setAttribute('aGround', this.#bare);
     for (let i = 0; i < size * size; i++) {
       this.#place(i);
       this.#paint(i);
     }
-    geometry.computeVertexNormals();
     const paint = new PathPaint(map);
     this.#pathPaint = paint;
-    const material = groundMaterial(this.snow, paint.texture, size, this.grass);
+    const material = groundMaterial(this.snow, paint.texture, map, this.grass);
     // The view disposes of materials, and the paths' picture goes with it.
     material.addEventListener('dispose', () => paint.texture.dispose());
     const mesh = new THREE.Mesh(geometry, fogged(material, fog));
@@ -129,9 +134,10 @@ export class Ground {
       if (map.height[i] !== this.#heights[i]) {
         this.#heights[i] = map.height[i]!;
         moved = true;
-        // A corner is shared with the eight tiles around.
-        for (let dy = -1; dy <= 1; dy++) {
-          for (let dx = -1; dx <= 1; dx++) {
+        // A corner is shared with the eight tiles around, and its normal
+        // reads the corners beside it, so two tiles out.
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = -2; dx <= 2; dx++) {
             const x = (i % map.size) + dx;
             const y = ((i / map.size) | 0) + dy;
             if (x >= 0 && y >= 0 && x < map.size && y < map.size) {
@@ -157,7 +163,7 @@ export class Ground {
     this.#bare.needsUpdate = true;
     if (moved) {
       this.#positions.needsUpdate = true;
-      this.#mesh.geometry.computeVertexNormals();
+      this.#normals.needsUpdate = true;
       this.#mesh.geometry.computeBoundingSphere();
       this.range = heightRange(map);
       paintHeights(map, this.#heightPicture);
@@ -180,6 +186,21 @@ export class Ground {
         cornerHeight(map, x + dx, y + dy),
         y + dy,
       );
+      // One normal to a corner, from the heights round it: the ground is
+      // smooth, not a field of flat triangles that show their edges on a
+      // slope.
+      const cx = x + dx;
+      const cy = y + dy;
+      const nx = cornerHeight(map, cx - 1, cy) - cornerHeight(map, cx + 1, cy);
+      const ny = 2;
+      const nz = cornerHeight(map, cx, cy - 1) - cornerHeight(map, cx, cy + 1);
+      const long = Math.hypot(nx, ny, nz);
+      this.#normals.setXYZ(
+        idx * VERTS_PER_TILE + v,
+        nx / long,
+        ny / long,
+        nz / long,
+      );
     });
   }
 
@@ -193,14 +214,22 @@ export class Ground {
     const checker = (x + y) % 2 === 0 ? 0.965 : 1;
     CORNERS.forEach(([dx, dy], v) => {
       cornerColour(map, x + dx, y + dy, this.#mix);
+      // Bare rock needs no grid to place a building by: it holds none.
+      const lit = 1 + (checker - 1) * (1 - this.#mix.rock);
       const at = idx * VERTS_PER_TILE + v;
       this.#colours.setXYZ(
         at,
-        this.#mix.colour.r * checker,
-        this.#mix.colour.g * checker,
-        this.#mix.colour.b * checker,
+        this.#mix.colour.r * lit,
+        this.#mix.colour.g * lit,
+        this.#mix.colour.b * lit,
       );
-      this.#bare.setXY(at, this.#mix.bare, 0);
+      this.#bare.setXYZW(
+        at,
+        this.#mix.bare,
+        0,
+        this.#mix.meadow,
+        this.#mix.rock,
+      );
     });
   }
 
@@ -237,9 +266,30 @@ export class Ground {
 interface Mix {
   colour: THREE.Color;
   bare: number;
+  /** How much of the meadow's colour patches it takes, 0..1. */
+  meadow: number;
+  /** How much of its bareness is stone rather than earth. */
+  rock: number;
 }
 
 const tint = new THREE.Color();
+const moss = new THREE.Color(BANK_MOSS);
+
+/** Whether a tile has this ground on a tile beside it, corners too. */
+function beside(
+  map: MapSnapshot,
+  x: number,
+  y: number,
+  ground: number,
+): boolean {
+  for (let ny = y - 1; ny <= y + 1; ny++) {
+    for (let nx = x - 1; nx <= x + 1; nx++) {
+      if (nx < 0 || ny < 0 || nx >= map.size || ny >= map.size) continue;
+      if (map.terrain[ny * map.size + nx] === ground) return true;
+    }
+  }
+  return false;
+}
 
 /** The ground at a tile corner, written into `out`. */
 function cornerColour(
@@ -250,6 +300,7 @@ function cornerColour(
 ): void {
   out.colour.setRGB(0, 0, 0);
   out.bare = 0;
+  out.meadow = 0;
   let n = 0;
   for (let y = cy - 1; y <= cy; y++) {
     for (let x = cx - 1; x <= cx; x++) {
@@ -258,53 +309,49 @@ function cornerColour(
       const sea = isSea(map, idx);
       tint.set(sea ? SEA_BED : TERRAIN_COLOURS[map.terrain[idx]!]!);
       tint.multiplyScalar(0.93 + hash2(x, y) * 0.14);
-      if (!sea) paintPatches(tint, x, y);
       // The sea runs on past the play square; only land out there is marked.
+      if (!sea && beside(map, x, y, Terrain.water)) tint.lerp(moss, 0.5);
       if (!sea && !inPlayArea(map, x, y)) tint.multiplyScalar(MARGIN_SHADE);
       out.colour.add(tint);
       out.bare += TERRAIN_BARE[map.terrain[idx]!]!;
+      const share = MEADOW_SHARE[map.terrain[idx]!];
+      if (share && !sea) out.meadow += share[0];
       n++;
     }
   }
   out.colour.multiplyScalar(1 / n);
   out.bare /= n;
+  out.meadow /= n;
+  // Rock and hill reach further than the corner's four tiles: the turf thins
+  // and the stone comes up over a wide band, as on a real slope.
+  let rock = 0;
+  let stony = 0;
+  let wide = 0;
+  for (let y = cy - ROCK_REACH; y < cy + ROCK_REACH; y++) {
+    for (let x = cx - ROCK_REACH; x < cx + ROCK_REACH; x++) {
+      if (x < 0 || y < 0 || x >= map.size || y >= map.size) continue;
+      const terrain = map.terrain[y * map.size + x]!;
+      rock += TERRAIN_ROCK[terrain]!;
+      if (terrain === Terrain.mountain || terrain === Terrain.hillside) {
+        stony += TERRAIN_BARE[terrain]!;
+      }
+      wide++;
+    }
+  }
+  out.rock = wide === 0 ? 0 : rock / wide;
+  out.bare = Math.max(out.bare, wide === 0 ? 0 : (stony / wide) * 1.6);
 }
 
-/** Smooth value noise over the tiles, 0..1, one feature every `scale`. */
-function drift(x: number, y: number, scale: number, seed: number): number {
-  const fx = x / scale;
-  const fy = y / scale;
-  const ix = Math.floor(fx);
-  const iy = Math.floor(fy);
-  const u = fx - ix;
-  const v = fy - iy;
-  const sx = u * u * (3 - 2 * u);
-  const sy = v * v * (3 - 2 * v);
-  const at = (dx: number, dy: number): number =>
-    hash2(ix + dx + seed * 97, iy + dy + seed * 31);
-  const top = at(0, 0) + (at(1, 0) - at(0, 0)) * sx;
-  const bottom = at(0, 1) + (at(1, 1) - at(0, 1)) * sx;
-  return top + (bottom - top) * sy;
-}
+/** How far, in tiles, hill and mountain colour the ground round them. */
+const ROCK_REACH = 3;
 
-/** Broad patches of the meadow: dark and damp in one place, sun-dried and
- * golden in another, as a painter would lay it in before the grass. */
-function paintPatches(tint: THREE.Color, x: number, y: number): void {
-  const warm = drift(x, y, 9, 1) - 0.5;
-  const deep = drift(x, y, 5, 2) + drift(x, y, 21, 3) - 1;
-  tint.r *= 1 + warm * 0.55;
-  tint.g *= 1 + warm * 0.12;
-  tint.b *= 1 - warm * 0.5;
-  tint.multiplyScalar(1 + deep * 0.34);
-}
-
-/** A tile and the eight round it. */
+/** A tile and those round it, as far as a corner's colour can reach. */
 function around(map: MapSnapshot, idx: number): number[] {
   const out: number[] = [];
   const cx = idx % map.size;
   const cy = (idx / map.size) | 0;
-  for (let y = cy - 1; y <= cy + 1; y++) {
-    for (let x = cx - 1; x <= cx + 1; x++) {
+  for (let y = cy - ROCK_REACH; y <= cy + ROCK_REACH; y++) {
+    for (let x = cx - ROCK_REACH; x <= cx + ROCK_REACH; x++) {
       if (x >= 0 && y >= 0 && x < map.size && y < map.size) {
         out.push(y * map.size + x);
       }

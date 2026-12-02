@@ -118,7 +118,7 @@ describe('the rest of the land', () => {
   });
 
   test('grass goes from fresh to nothing to gold to muted', () => {
-    expect(grassTint(at(0, 0.2)).amount).toBeGreaterThan(0.25);
+    expect(grassTint(at(0, 0.2)).amount).toBeGreaterThan(0.15);
     expect(grassTint(at(1, 0.5)).amount).toBe(0);
     const autumn = grassTint(at(2, 0.5));
     expect(autumn.amount).toBeGreaterThan(0.45);

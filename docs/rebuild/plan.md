@@ -422,6 +422,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Water showed through the fog of war (Erik) | Fixed here: the moving water never got the fog |
 | False famine warning (Erik: fix it) | Merged: warns only when no rice can reach the headquarters, counting granaries and rice being carried. Who goes hungry is unchanged. Replay 108 |
 | Iron sand deposit (Erik: "What is this dark blob?") | Merged: dark rippled sand that fades into the ground; sulfur has the same soft edge. Not checked on a slope |
+| Grass, soil and mountains from the `japan` branch (Erik: they "look better" there) | Merged: muted green meadow with drier patches, orange-brown soil with ragged edges (looks only), smooth pale mountains, standing grass clumps (`?clumps=0` turns them off), a damp shore; slopes are shaded smoothly. The first round cost 0–5% of the frame rate; the second is not measured. The editor's terrain brush does not redraw the soil or clumps until a reload |
 
 ### What is left
 
@@ -430,9 +431,10 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 
 | Task | State |
 |---|---|
-| Grass, soil and mountains from the `japan` branch (Erik: they "look better" there) | Running: drawing only |
 | Headquarters (Erik: "first impressions matter") and castle built from Synty's own pieces (Erik: the buildings "don't look very similar to the screenshots from Synty") | Running: a sample; the other buildings wait for Erik's verdict |
+| Flags from the Synty pack (Erik) | Running, with the headquarters and castle: all flags are one code-built box on a pole today |
 | The landscape follows the seasons (Erik: fall and spring colours on the trees, "make the whole landscape bloom") | Running: drawing only; its ground tint is fitted to the new ground when both are merged |
+| A game starts in under a second (Erik) | Running: the art is assembled from loose files at every page load |
 | Easy and Hard opponents, the last part of waves 3 to 5 (Erik: "Start now") | Running: takes replay 109. Until merged they play as Normal (Easy waits until minute 30) |
 
 Not started:
