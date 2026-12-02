@@ -98,6 +98,7 @@ export class ArtLibrary {
         undefined,
         () => done(),
       );
+      texture.name = file;
       texture.colorSpace = THREE.SRGBColorSpace;
       texture.flipY = false;
       texture.wrapS = texture.wrapT = THREE.RepeatWrapping;

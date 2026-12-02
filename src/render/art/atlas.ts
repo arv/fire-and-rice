@@ -27,10 +27,16 @@ export class ArtAtlas {
   #layers: Layer[] = [{texture: null, cutout: false}];
   #index = new Map<THREE.Texture, number>();
   #built = 0;
+  /** Layers made in an earlier run (restore), by the name of the texture. */
+  #named = new Map<string, number>();
 
   /** The layer of a texture, giving it one if it has none yet. */
   layerOf(texture: THREE.Texture, cutout: boolean): number {
     let at = this.#index.get(texture);
+    if (at === undefined && texture.name && this.#named.has(texture.name)) {
+      at = this.#named.get(texture.name)!;
+      this.#index.set(texture, at);
+    }
     if (at === undefined) {
       at = this.#layers.length;
       this.#layers.push({texture, cutout});
@@ -39,6 +45,52 @@ export class ArtAtlas {
       this.#layers[at]!.cutout = true;
     }
     return at;
+  }
+
+  /** Resolves once every layer's pixels are in the array: at once for an
+   * atlas made here, when the pack's pixels arrive for a restored one. */
+  ready: Promise<void> = Promise.resolve();
+
+  /** What the pack keeps of the atlas: which layers, and apart from them
+   * their pixels (a file of their own, which can arrive while the rest is
+   * set up). Call after commit. */
+  snapshot(): {layers: AtlasLayers; data: Uint8Array} {
+    this.commit();
+    return {
+      layers: {
+        names: this.#layers.map(l => l.texture?.name ?? ''),
+        cutout: this.#layers.map(l => l.cutout),
+      },
+      data: this.uniform.value!.image.data as Uint8Array,
+    };
+  }
+
+  /**
+   * An atlas as it was when snapshotted. Until `data` arrives the array is one
+   * white texel a layer, so that what reads it can be set up and its shaders
+   * compiled (they do not depend on the pixels); `ready` says when the real
+   * ones are in.
+   */
+  static restore(
+    layers: AtlasLayers,
+    data: Uint8Array | Promise<Uint8Array>,
+  ): ArtAtlas {
+    const atlas = new ArtAtlas();
+    atlas.#layers = layers.names.map((_, i) => ({
+      texture: null,
+      cutout: layers.cutout[i]!,
+    }));
+    layers.names.forEach((name, i) => {
+      if (name) atlas.#named.set(name, i);
+    });
+    atlas.#built = atlas.#layers.length;
+    if (data instanceof Uint8Array) {
+      atlas.#upload(data, LAYER_SIZE);
+    } else {
+      atlas.#upload(new Uint8Array(4 * atlas.#layers.length).fill(255), 1);
+      atlas.ready = data.then(pixels => atlas.#upload(pixels, LAYER_SIZE));
+    }
+    return atlas;
   }
 
   get layers(): number {
@@ -69,10 +121,15 @@ export class ArtAtlas {
     for (let i = this.#built; i < this.#layers.length; i++) {
       data.set(pixelsOf(this.#layers[i]!), i * bytes);
     }
+    this.#upload(data, LAYER_SIZE);
+    this.#built = this.#layers.length;
+  }
+
+  #upload(data: Uint8Array, size: number): void {
     const array = new THREE.DataArrayTexture(
       data,
-      LAYER_SIZE,
-      LAYER_SIZE,
+      size,
+      size,
       this.#layers.length,
     );
     array.colorSpace = THREE.SRGBColorSpace;
@@ -84,8 +141,14 @@ export class ArtAtlas {
     array.needsUpdate = true;
     this.uniform.value?.dispose();
     this.uniform.value = array;
-    this.#built = this.#layers.length;
   }
+}
+
+/** What a pack keeps of an atlas besides its pixels. */
+export interface AtlasLayers {
+  /** The texture each layer was made from, '' where it has no name. */
+  names: string[];
+  cutout: boolean[];
 }
 
 /** A layer's pixels at the array's size, top row first as the UVs have it. */
