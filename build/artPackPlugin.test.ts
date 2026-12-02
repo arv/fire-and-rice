@@ -1,4 +1,10 @@
-import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {afterAll, beforeAll, describe, expect, it} from 'vitest';
@@ -56,9 +62,22 @@ describe('the art pack key', () => {
   });
 });
 
+const ROOT = join(import.meta.dirname, '..');
+
 describe('the real art', () => {
+  it('has every building and unit design, which come in by a glob', () => {
+    const files = new Set(sourcesOf(ROOT));
+    for (const folder of ['buildings', 'units']) {
+      const designs = readdirSync(join(ROOT, 'tools/art/designs', folder));
+      expect(designs.length).toBeGreaterThan(0);
+      for (const name of designs) {
+        expect(files).toContain(join(ROOT, 'tools/art/designs', folder, name));
+      }
+    }
+  });
+
   it('has the designs and recipes among its sources', () => {
-    const root = join(import.meta.dirname, '..');
+    const root = ROOT;
     const files = sourcesOf(root).map(f => f.slice(root.length));
     expect(files).toContain('/src/render/art/buildingKit.ts');
     expect(files).toContain('/tools/art/recipes/buildings.ts');
