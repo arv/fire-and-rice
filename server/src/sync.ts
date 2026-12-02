@@ -231,6 +231,7 @@ function redactBuilding(b: BuildingSnap): BuildingSnap {
     paused: false,
     priority: false,
     needs: {},
+    refund: {},
     inputs: {},
     stock: {},
     sales: [],

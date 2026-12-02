@@ -413,7 +413,8 @@ export function placeBuilding(
     surveyed: false,
     sales: [],
     needs: built ? {} : {...def.cost},
-    spent: {},
+    // One that a mission starts with is worth as much as one built.
+    spent: built ? {...def.cost} : {},
     buildTicks: 0,
     buildTotal: 0,
     inputs: {},

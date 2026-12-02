@@ -284,6 +284,23 @@ describe('demolishing', () => {
     expect(pullDown(v, tower)).toEqual([1, 0]);
   });
 
+  it('gives as much for a building the match started with', () => {
+    const v = village();
+    const hut = placeBuilding(
+      v.world,
+      BuildingTypeId.woodcutter,
+      0,
+      v.at.x + 8,
+      v.at.y,
+      {built: true},
+    );
+    const [logs] = shelves(v);
+    const mark = markLedger(v.world);
+    order(v.world, {kind: K.demolish, buildingId: hut.id});
+    expect(shelves(v)[0] - logs).toBe(1);
+    expect(checkLedger(v.world, mark)).toEqual([]);
+  });
+
   it('counts the upgrades along with the building', () => {
     const v = village();
     const tower = raise(v, BuildingTypeId.watchtower);

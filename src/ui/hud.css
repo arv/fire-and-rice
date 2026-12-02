@@ -497,6 +497,14 @@
   .danger:hover {
     background: #6d2b1c;
   }
+
+  /* What demolishing gives back. */
+  .refund {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    opacity: 0.85;
+  }
 }
 
 .hud .unit-list {

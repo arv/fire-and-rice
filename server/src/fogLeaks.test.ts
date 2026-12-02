@@ -420,6 +420,7 @@ describe("a rival's building, as the seat is sent it", () => {
     priority: false,
     sales: [],
     needs: {},
+    refund: {},
     inputs: {},
     stock: {},
     recipe: -1,

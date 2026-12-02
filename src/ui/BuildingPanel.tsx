@@ -656,6 +656,11 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             >
               <Glyph name="demolish" />
               Demolish
+              <Show when={goodEntries(b().refund).length > 0}>
+                <span class="refund">
+                  +<Goods amounts={b().refund} />
+                </span>
+              </Show>
             </TipButton>
           </div>
         </Show>

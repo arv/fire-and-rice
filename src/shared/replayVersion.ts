@@ -37,7 +37,10 @@
  * pace and army, and for Hard the seasons, muskets and sieges. Normal is
  * unchanged.
  *
+ * 110: demolishing a building that a mission started with gives back half its
+ * materials, as one built in the match always did.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 109;
+export const REPLAY_VERSION = 110;

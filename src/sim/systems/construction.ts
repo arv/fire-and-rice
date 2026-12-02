@@ -16,7 +16,7 @@
 import {tileIdx} from '../../shared/grid.ts';
 import type {CommandOf} from '../commands.ts';
 import {BUILDING_TYPE_IDS, buildingDef} from '../defs/buildings.ts';
-import {BUILD_TICKS_PER_MATERIAL, DEMOLISH_REFUND} from '../defs/economy.ts';
+import {BUILD_TICKS_PER_MATERIAL, refundOf} from '../defs/economy.ts';
 import {
   addGoods,
   goodEntries,
@@ -188,9 +188,7 @@ function applyDemolish(
 function salvage(world: World, b: Building): void {
   const stores = storesOf(world, b.owner);
   const from = doorIdx(world, b);
-  for (const [good, n] of goodEntries(b.spent)) {
-    const back = Math.floor(n * DEMOLISH_REFUND);
-    if (back === 0) continue;
+  for (const [good, back] of goodEntries(refundOf(b.spent))) {
     // A site that can no longer be walked from still gives its share back.
     const store =
       nearestStore(world, stores, from, good) ??

@@ -2,6 +2,7 @@
  * World to wire: what the owner of a world publishes. The sim worker sends
  * it whole; the server filters it per seat (server/src/sync.ts).
  */
+import {refundOf} from '../sim/defs/economy.ts';
 import {addGoods, goodEntries, type GoodAmounts} from '../sim/defs/goods.ts';
 import {unitDef} from '../sim/defs/units.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
@@ -122,6 +123,7 @@ export function snapBuilding(
     surveyed: b.surveyed,
     sales: [...b.sales],
     needs: {...b.needs},
+    refund: refundOf(b.spent),
     inputs: {...b.inputs},
     outputs: {...b.outputs},
     quay: {...b.quay},
@@ -174,6 +176,7 @@ export function previewBuilding(
     surveyed: false,
     sales: [],
     needs: {},
+    refund: {},
     inputs: {},
     outputs: {},
     quay: {},

@@ -67,6 +67,8 @@ export interface BuildingSnap {
   sales: GoodId[];
   /** Materials a site or upgrade still waits for. */
   needs: GoodAmounts;
+  /** What demolishing it would give back, for its owner. */
+  refund: GoodAmounts;
   inputs: GoodAmounts;
   /** Goods stacked beside the door. */
   outputs: GoodAmounts;

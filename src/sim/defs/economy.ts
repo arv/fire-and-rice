@@ -3,12 +3,22 @@ import * as C from '../ids/consumerIdEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import type {ConsumerId, GoodId, UnitTypeId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
-import type {GoodAmounts} from './goods.ts';
+import {goodEntries, type GoodAmounts} from './goods.ts';
 import {minutes, seconds} from './time.ts';
 
 /** The share of the materials in a building that demolishing it gives back,
  * rounded down for each material. */
 export const DEMOLISH_REFUND = 0.5;
+
+/** What demolishing gives back of the materials that went into a building. */
+export function refundOf(spent: Readonly<GoodAmounts>): GoodAmounts {
+  const back: GoodAmounts = {};
+  for (const [good, n] of goodEntries(spent)) {
+    const share = Math.floor(n * DEMOLISH_REFUND);
+    if (share > 0) back[good] = share;
+  }
+  return back;
+}
 
 /** Build time per unit of material, counted from the last delivery. */
 export const BUILD_TICKS_PER_MATERIAL = seconds(5);
