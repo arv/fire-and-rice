@@ -6,9 +6,11 @@
  * same ground, from pathPaint.ts's picture of where they lie.
  */
 import * as THREE from 'three';
+import {meadowTexture, MEADOW_RANGE} from './meadow.ts';
 import {Painting, pick, random, rgb} from './paintKit.ts';
 import {
   SOIL,
+  SOIL_PATCH,
   STONE_ROAD,
   TRAIL,
   TRAIL_DUSTY,
@@ -183,6 +185,7 @@ export function groundMaterial(
     uGrass: {value: grassDetail()},
     uSoil: {value: soilDetail()},
     uEarth: {value: new THREE.Color(SOIL)},
+    uPatch: {value: new THREE.Color(SOIL_PATCH)},
     uSnow: snow,
     uPaths: {value: paths},
     uMapSize: {value: mapSize},
@@ -193,13 +196,14 @@ export function groundMaterial(
     uDusty: {value: new THREE.Color(TRAIL_DUSTY)},
     uTrampled: {value: new THREE.Color(TRAMPLED)},
     uWear: {value: wearTexture()},
+    uMeadow: {value: meadowTexture(mapSize)},
   };
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec2 aGround;\nvarying vec2 vGround;\nvarying vec2 vGroundAt;',
+        '#include <common>\nattribute vec3 aGround;\nvarying vec3 vGround;\nvarying vec2 vGroundAt;',
       )
       .replace(
         '#include <project_vertex>',
@@ -208,7 +212,7 @@ export function groundMaterial(
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        '#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform vec3 uEarth;\nuniform float uSnow;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform sampler2D uCobbles;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uStone;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec2 vGround;\nvarying vec2 vGroundAt;',
+        '#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform sampler2D uCobbles;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uStone;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec3 vGround;\nvarying vec2 vGroundAt;\nuniform sampler2D uMeadow;',
       )
       .replace(
         '#include <color_fragment>',
@@ -224,11 +228,14 @@ export function groundMaterial(
           float tip = dot(blades, vec3(0.333)) - 1.0;
           float rough = dot(drifts, vec3(0.333)) - 1.0;
           float ragged = rough * 0.45 - tip * 0.30;
-          float patchOfEarth = smoothstep(0.34, 0.66, vGround.y + ragged);
+          // The meadow's broad patches, and where it has worn through to earth.
+          vec4 meadow = texture2D(uMeadow, at / uMapSize);
+          vec3 meadowTint = mix(vec3(1.0), meadow.rgb * ${MEADOW_RANGE.toFixed(1)}, vGround.z);
+          float patchOfEarth = smoothstep(0.34, 0.66, meadow.a * vGround.y + ragged);
           float bare = max(smoothstep(0.30, 0.70, vGround.x + ragged * 0.7), patchOfEarth);
           vec3 turf = blades * mix(vec3(1.0), sweep, 0.55);
           vec3 dirt = crumbs * mix(vec3(1.0), drifts, 0.45);
-          diffuseColor.rgb *= mix(vColor.rgb, uEarth, patchOfEarth) * mix(turf, dirt, bare);
+          diffuseColor.rgb *= mix(vColor.rgb * meadowTint, uPatch, patchOfEarth) * mix(turf, dirt, bare);
           vec4 pv = texture2D(uPaths, at / uMapSize);
           vec2 paving = pv.rg;
           // Noise that roughs the paths up. Clumps and crumbs shift their

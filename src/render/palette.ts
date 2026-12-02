@@ -4,8 +4,15 @@ import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 /** Past the edge of the grid: the colour of ground never seen. */
 export const SKY = 0x090b0e;
 
+/** The meadow's range, deep and damp to sun-dried (meadow.ts), as ratios of
+ * its olive middle: flat ground is coloured a lit olive and the picture of
+ * the patches lightens and darkens it. From the `japan` branch. */
+export const grassLush = 0x35531d;
+export const grassOlive = 0x4a5b22;
+export const grassGold = 0x66592a;
+
 export const TERRAIN_COLOURS: Record<number, number> = {
-  [Terrain.flat]: 0x517a30,
+  [Terrain.flat]: 0x68792b,
   [Terrain.wetFlat]: 0x3d6838,
   [Terrain.hillside]: 0x786b32,
   [Terrain.mountain]: 0x706f62,
@@ -22,6 +29,22 @@ export const TERRAIN_BARE: Record<number, number> = {
   [Terrain.water]: 1,
 };
 export const SOIL = 0x57411f;
+/** Earth the meadow has worn through to: redder and lighter than a yard's. */
+export const SOIL_PATCH = 0x80552b;
+/** How much of the meadow's patches (colour, then worn earth) each ground
+ * takes, 0..1: flat ground all of it, the damper and the higher grounds
+ * less, so that the grounds stay as easy to tell apart as the map needs. */
+export const MEADOW_SHARE: Record<
+  number,
+  readonly [colour: number, soil: number]
+> = {
+  [Terrain.flat]: [1, 0],
+  [Terrain.wetFlat]: [0.4, 0],
+  [Terrain.hillside]: [0.3, 0],
+  [Terrain.mountain]: [0, 0],
+  [Terrain.forest]: [0.5, 0],
+  [Terrain.water]: [0, 0],
+};
 
 /** Battle Realms light: a low, golden sun from the left, and a cool, dim
  * sky for the shade, so the warm and cold sides of everything pull apart. */

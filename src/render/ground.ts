@@ -14,6 +14,7 @@ import {groundMaterial} from './groundTexture.ts';
 import {cornerHeight, heightRange, WATER_SURFACE} from './heights.ts';
 import {
   MARGIN_SHADE,
+  MEADOW_SHARE,
   SEA,
   SEA_BED,
   TERRAIN_BARE,
@@ -44,7 +45,7 @@ export class Ground {
   #positions: THREE.BufferAttribute;
   #colours: THREE.BufferAttribute;
   #bare: THREE.BufferAttribute;
-  #mix: Mix = {colour: new THREE.Color(), bare: 0};
+  #mix: Mix = {colour: new THREE.Color(), bare: 0, soil: 0, meadow: 0};
   #heights: Float32Array;
   #paths: Uint8Array;
   /** Each tile's waterKind, as the water was last built. */
@@ -63,7 +64,7 @@ export class Ground {
     this.#colours = new THREE.BufferAttribute(new Float32Array(verts * 3), 3);
     geometry.setAttribute('position', this.#positions);
     geometry.setAttribute('color', this.#colours);
-    this.#bare = new THREE.BufferAttribute(new Float32Array(verts * 2), 2);
+    this.#bare = new THREE.BufferAttribute(new Float32Array(verts * 3), 3);
     geometry.setAttribute('aGround', this.#bare);
     for (let i = 0; i < size * size; i++) {
       this.#place(i);
@@ -198,7 +199,7 @@ export class Ground {
         this.#mix.colour.g * checker,
         this.#mix.colour.b * checker,
       );
-      this.#bare.setXY(at, this.#mix.bare, 0);
+      this.#bare.setXYZ(at, this.#mix.bare, this.#mix.soil, this.#mix.meadow);
     });
   }
 
@@ -235,6 +236,10 @@ export class Ground {
 interface Mix {
   colour: THREE.Color;
   bare: number;
+  /** How much of a natural patch of earth the ground may show, 0..1. */
+  soil: number;
+  /** How much of the meadow's colour patches it takes, 0..1. */
+  meadow: number;
 }
 
 const tint = new THREE.Color();
@@ -248,6 +253,8 @@ function cornerColour(
 ): void {
   out.colour.setRGB(0, 0, 0);
   out.bare = 0;
+  out.soil = 0;
+  out.meadow = 0;
   let n = 0;
   for (let y = cy - 1; y <= cy; y++) {
     for (let x = cx - 1; x <= cx; x++) {
@@ -256,44 +263,22 @@ function cornerColour(
       const sea = isSea(map, idx);
       tint.set(sea ? SEA_BED : TERRAIN_COLOURS[map.terrain[idx]!]!);
       tint.multiplyScalar(0.93 + hash2(x, y) * 0.14);
-      if (!sea) paintPatches(tint, x, y);
       // The sea runs on past the play square; only land out there is marked.
       if (!sea && !inPlayArea(map, x, y)) tint.multiplyScalar(MARGIN_SHADE);
       out.colour.add(tint);
       out.bare += TERRAIN_BARE[map.terrain[idx]!]!;
+      const share = MEADOW_SHARE[map.terrain[idx]!];
+      if (share && !sea) {
+        out.meadow += share[0];
+        out.soil += inPlayArea(map, x, y) ? share[1] : 0;
+      }
       n++;
     }
   }
   out.colour.multiplyScalar(1 / n);
   out.bare /= n;
-}
-
-/** Smooth value noise over the tiles, 0..1, one feature every `scale`. */
-function drift(x: number, y: number, scale: number, seed: number): number {
-  const fx = x / scale;
-  const fy = y / scale;
-  const ix = Math.floor(fx);
-  const iy = Math.floor(fy);
-  const u = fx - ix;
-  const v = fy - iy;
-  const sx = u * u * (3 - 2 * u);
-  const sy = v * v * (3 - 2 * v);
-  const at = (dx: number, dy: number): number =>
-    hash2(ix + dx + seed * 97, iy + dy + seed * 31);
-  const top = at(0, 0) + (at(1, 0) - at(0, 0)) * sx;
-  const bottom = at(0, 1) + (at(1, 1) - at(0, 1)) * sx;
-  return top + (bottom - top) * sy;
-}
-
-/** Broad patches of the meadow: dark and damp in one place, sun-dried and
- * golden in another, as a painter would lay it in before the grass. */
-function paintPatches(tint: THREE.Color, x: number, y: number): void {
-  const warm = drift(x, y, 9, 1) - 0.5;
-  const deep = drift(x, y, 5, 2) + drift(x, y, 21, 3) - 1;
-  tint.r *= 1 + warm * 0.55;
-  tint.g *= 1 + warm * 0.12;
-  tint.b *= 1 - warm * 0.5;
-  tint.multiplyScalar(1 + deep * 0.34);
+  out.soil /= n;
+  out.meadow /= n;
 }
 
 /** A tile and the eight round it. */
