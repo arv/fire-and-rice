@@ -424,9 +424,12 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Iron sand deposit (Erik: "What is this dark blob?") | Merged: dark rippled sand that fades into the ground; sulfur has the same soft edge. Not checked on a slope |
 | Grass, soil and mountains from the `japan` branch (Erik: they "look better" there) | Merged: muted green meadow with drier patches, orange-brown soil with ragged edges (looks only), smooth pale mountains, standing grass clumps (`?clumps=0` turns them off), a damp shore; slopes are shaded smoothly. The first round cost 0–5% of the frame rate; the second is not measured. The editor's terrain brush does not redraw the soil or clumps until a reload |
 | Headquarters (Erik: "first impressions matter") and castle built from Synty's own pieces (Erik: the buildings "don't look very similar to the screenshots from Synty") | Merged: the pack's tiled roofs, walls and ornaments; roofs tinted blue-grey (Erik chose it of four; `ROOF_COLOUR` in `tools/art/recipes/roofKit.ts`), as the export has only slate. A test keeps walls from showing through roofs. The other tiled and shingled buildings could follow |
-| Flags from the Synty pack (Erik) | Merged for buildings and boats: the pack's pole, bar and cords, a whole cloth in the owner's colour, and a family crest from the pack for each seat (`Serf_Crests_01.png`, cut by `tools/art/cutCrests.py`: lozenges, tomoe, ringed star, reel). Soldiers keep the plain back banner: the pack's is too heavy by the hundred |
+| Flags from the Synty pack (Erik) | Merged for buildings and boats: the pack's pole, bar and cords, a whole cloth in the owner's colour, and a family crest from the pack for each seat (`Serf_Crests_01.png`, cut by `tools/art/cutCrests.py`: lozenges, tomoe, ringed star, reel). Soldiers keep the plain back banner, as the pack's is too heavy by the hundred, with the crest on it |
 | Easy and Hard opponents, the last part of waves 3 to 5 (Erik: "Start now") | Merged: Hard beats Normal 20 to 4, Normal beats Easy 16 to 0 with 8 undecided (24 matches each, seats swapped). Hard wins by an early fort, up to five forts and a later, stronger first attack; no resource bonus. Its muskets come too late to matter, and no test match had a siege or an autumn strike. Normal unchanged. Replay 109. `tools/ai/duel.ts` runs the series |
-| The landscape follows the seasons (Erik: "make the whole landscape bloom") | Merged: cherry blossom and flowers in spring, red maples and gold ginkgos in autumn, falling and lying petals and leaves, bare trees and snowy crowns and roofs in winter; the grass follows. All from the tick alone (`src/render/seasonLook.ts`). Bare trees still cast a full shadow; not watched through a whole match |
+| Camera at 45° (Erik chose it of 55, 50, 45 and 40, to see walls and fronts) | Done here: was 55. With 500 people at 2560×1440, about 24 fps at the starting zoom against 28, and 18 against 19 zoomed out. Fights not looked at |
+| White snow, bare trees and thin shadows in winter (Erik) | Merged: the warm light made the snow beige |
+| Crests on soldiers' back banners (Erik) | Merged: the plain banner with the seat's crest |
+| The landscape follows the seasons (Erik: "make the whole landscape bloom") | Merged: cherry blossom and flowers in spring, red maples and gold ginkgos in autumn, falling and lying petals and leaves, bare trees and snowy crowns and roofs in winter; the grass follows. All from the tick alone (`src/render/seasonLook.ts`). |
 | A game starts in under a second (Erik) | Merged: 0.7 s from the menu (was 1.1), 1.4 s on a reload (4.0), 2.4 s on a first load (5.3), best of three. The dev server keeps the assembled art in `.cache/art-pack`, never committed; `?pack=0` builds it the old way; `tools/perf/startup.mjs` measures. Compressed textures are the next step |
 
 ### What is left
@@ -436,7 +439,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 
 | Task | State |
 |---|---|
-| The other buildings closer to Battle Realms, with more of Synty's own pieces (Erik: "not just the roof... walls and stairs and tools and parts") | Requested 2026-12-02: five cloud sessions on the private repo, by [building-style.md](building-style.md) and the [briefs](briefs/README.md) |
+| The other buildings closer to Battle Realms, with more of Synty's own pieces (Erik: "not just the roof... walls and stairs and tools and parts") | Running since 2026-12-02: five cloud sessions on the private repo, by [building-style.md](building-style.md) and the [briefs](briefs/README.md) |
 
 Not started:
 

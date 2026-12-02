@@ -26,7 +26,7 @@ listings, and only while developing. Nothing here is part of a build.
 | `/?view=lineup&zoom=34` | every building in a row for its tier, through the game camera (`&tier=2` shows one tier close, `&labels=0` hides the names) |
 | `/?view=lineup&show=units&zoom=34` | every job, the soldiers, the pack horse and the boat at true scale |
 | `/?view=lineup&show=harbour` | the harbour with the boat in its berth |
-| `/` | every building on its footprint, at the game's 55° pitch |
+| `/` | every building on its footprint, at the game's 45° pitch |
 | `/?focus=fort,market` | some of them up close (`&roof=tile` or `shingle` tries another tier) |
 | `/?view=units` | the workers, soldiers, pack horse and boat (`&focus=`, `&turn=`, `&height=` looks higher or lower) |
 | `/?view=town&zoom=34&people=1` | a town with every design in it, through the game camera (`zoom` is the distance in tiles; `&pitch=90` looks straight down) |
@@ -740,7 +740,8 @@ and the menu starts loading it.
 **Readability** (`?view=town`). People are drawn **at life size** (Erik,
 2026-11-30), and the game does not zoom out to the whole map: its camera stops
 about 45 tiles of ground deep, a camera distance of roughly 55 (our estimate
-from the 55° pitch and 35° field of view). Judge art no farther out than that.
+from the pitch then, 55°, and the 35° field of view; it is 45° since 2026-12-02,
+and the camera stops at 36). Judge art no farther out than that.
 At 34 tiles a person is about 16 px tall in an 800 px high view. Buildings stay
 apart by shape and props; the small thatched huts are the closest pair.
 Ashigaru and musketeers look alike from far off; a marker would help (not
