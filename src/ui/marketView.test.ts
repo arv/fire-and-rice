@@ -3,9 +3,10 @@ import {previewBuilding} from '../protocol/snapshot.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
+import type {GoodId} from '../sim/ids/types.ts';
 import type {BuyHeld} from '../sim/systems/market.ts';
+import {tradeLockWords, type Standing} from './buildLock.ts';
 import {
-  buyLimit,
   buyLines,
   buyWords,
   coinToSpend,
@@ -24,14 +25,18 @@ describe("a market's buying", () => {
     expect(lines.find(l => l.good === Good.axe)!.price).toBe(6);
   });
 
-  it('locks tools before the fort, but for one when there is none', () => {
-    expect(buyLimit(Good.axe, Tier.village, [Good.axe])).toMatchObject({
-      most: 0,
-      locked: true,
-    });
-    expect(buyLimit(Good.axe, Tier.village, [])).toMatchObject({most: 1});
-    expect(buyLimit(Good.axe, Tier.domain, [])).toMatchObject({most: 50});
-    expect(buyLimit(Good.log, Tier.village, [])).toMatchObject({most: 50});
+  it('says what would open a good, as the build menu does', () => {
+    const standing = {tier: Tier.village, owned: new Set(), warriorPolicy: 0};
+    const words = (good: GoodId, over = {}): string | null =>
+      tradeLockWords(good, {...standing, ...over} as Standing);
+    expect(words(Good.log)).toBeNull();
+    expect(words(Good.axe)).toBe('Needs a fort');
+    expect(words(Good.sword)).toBe('Needs a castle');
+    expect(words(Good.axe, {tier: Tier.domain})).toBe('Needs a fort again');
+    const fort = new Set([BuildingTypeId.fort]);
+    expect(words(Good.axe, {owned: fort})).toBeNull();
+    expect(words(Good.matchlock, {owned: fort})).toBe('Needs a castle');
+    expect(words(Good.axe, {mission: 0})).toBe('Not in this mission');
   });
 
   it('sets and takes off a target, in a steady order', () => {

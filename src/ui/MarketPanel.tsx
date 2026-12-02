@@ -9,33 +9,26 @@ import {For, Show, createEffect, createMemo, createSignal, on} from 'solid-js';
 import type {JSX} from 'solid-js';
 import type {BuildingSnap} from '../protocol/messages';
 import {goodDef} from '../sim/defs/goods';
-import {BUYABLE_GOODS} from '../sim/defs/market';
+import {MAX_BUY_TARGET} from '../sim/defs/market';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
-import * as Tier from '../sim/ids/tierIdEnum.ts';
 import type {GoodId} from '../sim/ids/types';
-import {SELLABLE_GOODS} from '../sim/market';
+import {TRADE_GOODS} from '../sim/market';
 import type {BuyOrder} from '../sim/systems/market';
 import {saleLines, type SaleLine} from './buildingView';
+import {tradeLockWords} from './buildLock';
 import type {HudHooks} from './hooks';
 import {Glyph, GoodIcon} from './icons';
 import {
-  buyLimit,
   buyLines,
   buyWords,
   tradedElsewhere,
   withTarget,
   type BuyLine,
 } from './marketView';
-import {useMe} from './standing';
+import {useMe, useStanding} from './standing';
 import {TipButton, Info} from './Tooltip';
-import {
-  TOOL_LOCKED_WORDS,
-  TOOL_RESCUE_WORDS,
-  TOWN_SALES_WORDS,
-} from './tooltipText';
-
-const FIRST_TOOL = BUYABLE_GOODS.find(g => goodDef(g).tool);
+import {TOWN_SALES_WORDS, TRADE_PAUSED_WORDS} from './tooltipText';
 
 /** What Shift adds or takes at once. */
 const BIG_STEP = 5;
@@ -67,6 +60,10 @@ function asked<T>(
 
 export function Trade(props: Props): JSX.Element {
   const me = useMe();
+  const standing = useStanding();
+  /** Why a good may not be traded now, as the build menu would say it. */
+  const lock = (good: GoodId): string | null =>
+    tradeLockWords(good, standing());
   /** How many the seat has in its stores, to choose what to sell. */
   const held = (good: GoodId): number => me()?.stock[good] ?? 0;
   const sale = createMemo(
@@ -120,13 +117,14 @@ export function Trade(props: Props): JSX.Element {
       goods,
     });
   };
-  const limit = (good: GoodId): ReturnType<typeof buyLimit> =>
-    buyLimit(good, me()?.tier ?? Tier.village, me()?.buyBarred ?? []);
+  /** The most a good's target may be set to: a locked one only goes down. */
+  const most = (good: GoodId): number =>
+    lock(good) === null ? MAX_BUY_TARGET : target(good);
   const keep = (good: GoodId, n: number): void => {
     const next = withTarget(
       orders(),
       good,
-      Math.max(0, Math.min(limit(good).most, n)),
+      Math.max(0, Math.min(most(good), n)),
     );
     setOrders(next);
     if (n > 0) setSales(sales().filter(g => g !== good));
@@ -135,6 +133,13 @@ export function Trade(props: Props): JSX.Element {
       buildingId: props.building.id,
       orders: next.map(o => ({good: o.good, target: o.target})),
     });
+  };
+
+  /** The tooltip's last line for a locked good. */
+  const lockNote = (good: GoodId, set: boolean): string | null => {
+    const why = lock(good);
+    if (why === null) return null;
+    return set ? `${why}. ${TRADE_PAUSED_WORDS}` : why;
   };
 
   const name = `trade-${props.building.id}`;
@@ -157,28 +162,64 @@ export function Trade(props: Props): JSX.Element {
             <div class="note">{TOWN_SALES_WORDS}</div>
           </Show>
           <div class="sales">
-            <For each={SELLABLE_GOODS}>
-              {good => (
-                <TipButton
-                  class="sale"
-                  classList={{bought: bought(good)}}
-                  aria-pressed={sales().includes(good)}
-                  tip={{
-                    title: goodDef(good).name,
-                    text: `${sales().includes(good) ? 'On sale. Click to stop selling it.' : bought(good) ? 'You buy it. Click to sell it instead.' : 'Click to sell it.'}\nYou have ${held(good)} in your stores.\nThe next sale fetches ${sale().get(good)!.price.toFixed(2)} coin.`,
-                  }}
-                  onClick={() => toggle(good)}
-                >
-                  <GoodIcon good={good} />
-                  <span class="sale-name">{goodDef(good).name}</span>
-                  <span class="sale-held" classList={{none: held(good) === 0}}>
-                    {held(good)}
-                  </span>
-                  <span class="sale-price">
-                    {sale().get(good)!.price.toFixed(2)}
-                  </span>
-                </TipButton>
-              )}
+            <For each={TRADE_GOODS}>
+              {good => {
+                const on_ = (): boolean => sales().includes(good);
+                const words = (): string => {
+                  if (lock(good) !== null) {
+                    return on_()
+                      ? 'Set to sell. Click to stop selling it.'
+                      : 'You cannot sell it yet.';
+                  }
+                  if (on_()) return 'On sale. Click to stop selling it.';
+                  return bought(good)
+                    ? 'You buy it. Click to sell it instead.'
+                    : 'Click to sell it.';
+                };
+                return (
+                  <TipButton
+                    class="sale"
+                    classList={{
+                      bought: bought(good),
+                      locked: lock(good) !== null,
+                    }}
+                    aria-pressed={on_()}
+                    inactive={lock(good) !== null && !on_()}
+                    tip={{
+                      title: goodDef(good).name,
+                      text: `${words()}\nYou have ${held(good)} in your stores.\nThe next sale fetches ${sale().get(good)!.price.toFixed(2)} coin.`,
+                      note: lockNote(good, on_()),
+                    }}
+                    onClick={() => toggle(good)}
+                  >
+                    <GoodIcon good={good} />
+                    <span class="sale-name">{goodDef(good).name}</span>
+                    <Show
+                      when={lock(good)}
+                      fallback={
+                        <>
+                          <span
+                            class="sale-held"
+                            classList={{none: held(good) === 0}}
+                          >
+                            {held(good)}
+                          </span>
+                          <span class="sale-price">
+                            {sale().get(good)!.price.toFixed(2)}
+                          </span>
+                        </>
+                      }
+                    >
+                      {why => (
+                        <span class="lock-why">
+                          <Glyph name="lock" />
+                          {why()}
+                        </span>
+                      )}
+                    </Show>
+                  </TipButton>
+                );
+              }}
             </For>
           </div>
         </div>
@@ -202,49 +243,53 @@ export function Trade(props: Props): JSX.Element {
             <span>Keep</span>
           </div>
           <ul class="buys">
-            <For each={BUYABLE_GOODS}>
+            <For each={TRADE_GOODS}>
               {good => {
                 const words = (): string => goodDef(good).name;
                 const note = (): string | null => {
-                  const {locked, needsFort} = limit(good);
-                  if (locked) return TOOL_LOCKED_WORDS;
-                  if (needsFort) return TOOL_RESCUE_WORDS;
+                  const locked = lockNote(good, target(good) > 0);
+                  if (locked !== null) return locked;
                   return sold(good)
                     ? 'On sale at a market of yours: buying it stops that.'
                     : null;
                 };
                 return (
-                  <>
-                    <Show when={good === FIRST_TOOL}>
-                      <li class="group">
-                        {limit(good).needsFort ? 'Tools: need a fort' : 'Tools'}
-                      </li>
-                    </Show>
-                    <li
-                      classList={{
-                        on: target(good) > 0,
-                        sold: sold(good),
-                        locked: limit(good).locked,
+                  <li
+                    classList={{
+                      on: target(good) > 0,
+                      sold: sold(good),
+                      locked: lock(good) !== null,
+                    }}
+                  >
+                    <Info
+                      class="item"
+                      tabindex={-1}
+                      tip={{
+                        title: words(),
+                        text: `The next one costs ${buy().get(good)!.price.toFixed(2)} coin. What is left of a coin stays paid in.\nIn your stores: ${held(good)}.`,
+                        note: note(),
                       }}
                     >
-                      <Info
-                        class="item"
-                        tabindex={-1}
-                        tip={{
-                          title: words(),
-                          text: `The next one costs ${buy().get(good)!.price.toFixed(2)} coin. What is left of a coin stays paid in.`,
-                          note: note(),
-                        }}
-                      >
-                        <GoodIcon good={good} />
-                        <span class="sale-name">{words()}</span>
-                        <Show when={limit(good).locked}>
-                          <Glyph name="lock" label="Needs a fort" />
-                        </Show>
-                      </Info>
-                      <span class="buy-price">
-                        {buy().get(good)!.price.toFixed(2)}
-                      </span>
+                      <GoodIcon good={good} />
+                      <span class="sale-name">{words()}</span>
+                      <Show when={lock(good) !== null && target(good) > 0}>
+                        <Glyph name="lock" label={lock(good) ?? ''} />
+                      </Show>
+                    </Info>
+                    <span class="buy-price">
+                      {buy().get(good)!.price.toFixed(2)}
+                    </span>
+                    {/* A locked good with nothing set has only its reason
+                     * to show; one already set can still be taken off. */}
+                    <Show
+                      when={lock(good) === null || target(good) > 0}
+                      fallback={
+                        <span class="lock-why">
+                          <Glyph name="lock" />
+                          {lock(good)}
+                        </span>
+                      }
+                    >
                       <Info
                         class="buy-have"
                         tabindex={-1}
@@ -281,7 +326,7 @@ export function Trade(props: Props): JSX.Element {
                         class="step"
                         aria-label={`${words()}: keep more`}
                         tip="Keep one more. Shift: five."
-                        inactive={target(good) >= limit(good).most}
+                        inactive={target(good) >= most(good)}
                         onClick={event =>
                           keep(
                             good,
@@ -291,8 +336,8 @@ export function Trade(props: Props): JSX.Element {
                       >
                         +
                       </TipButton>
-                    </li>
-                  </>
+                    </Show>
+                  </li>
                 );
               }}
             </For>

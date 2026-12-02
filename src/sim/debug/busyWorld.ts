@@ -8,7 +8,6 @@ import {tileIdx} from '../../shared/grid.ts';
 import {Rng} from '../../shared/rng.ts';
 import type {SimCommand} from '../commands.ts';
 import {totalGoods} from '../defs/goods.ts';
-import {BUYABLE_GOODS} from '../defs/market.ts';
 import {UPGRADE_DEFS} from '../defs/upgrades.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
@@ -17,6 +16,7 @@ import * as Terrain from '../ids/terrainIdEnum.ts';
 import type {BuildingTypeId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
 import {playMin} from '../map.ts';
+import {TRADE_GOODS} from '../market.ts';
 import {isUpgrading} from '../systems/constructionCrew.ts';
 import {boatOf} from '../systems/shipping.ts';
 import {cargoSlice} from '../systems/shippingState.ts';
@@ -165,7 +165,7 @@ export function mischief(
       {kind: K.setSitePriority, buildingId: b.id, priority: rng.next() < 0.6},
     ];
   } else if (roll < 0.58) {
-    const orders = BUYABLE_GOODS.filter(() => rng.next() < 0.2).map(good => ({
+    const orders = TRADE_GOODS.filter(() => rng.next() < 0.2).map(good => ({
       good,
       target: 1 + rng.int(12),
     }));

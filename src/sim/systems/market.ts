@@ -8,8 +8,9 @@
  * trade, as slow as a sale, and with both to do the merchant takes turns.
  * What is bought stacks at the door like any product. No good is bought and
  * sold by one seat at a time: the later order wins, at all its markets. A
- * seat buys no more than it could make: before its fort, a tool only when it
- * has none of that kind left, so that losing the last one strands nobody.
+ * seat trades, either way, only what it could make (market.ts): a good it
+ * may no longer trade waits, its setting kept, and what was brought to sell
+ * goes back to the stores.
  *
  * A castle town earns coin the same way, without selling anything, and
  * raises what its owner's markets nearby are paid.
@@ -31,7 +32,6 @@ import {
   type GoodAmounts,
 } from '../defs/goods.ts';
 import {
-  BUYABLE_GOODS,
   CASTLE_TOWN_COIN_PER_MINUTE,
   MARKET_COIN_ON_HAND,
   MARKET_PURCHASES_AHEAD,
@@ -44,7 +44,6 @@ import {
   PURCHASE_TICKS,
   SALE_TICKS,
 } from '../defs/market.ts';
-import {professionDef} from '../defs/professions.ts';
 import {minutes, TICKS_PER_SECOND} from '../defs/time.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
@@ -55,12 +54,7 @@ import * as Good from '../ids/goodIdEnum.ts';
 import * as PolicyId from '../ids/policyIdEnum.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
-import {
-  buyHundredths,
-  needsFortToBuy,
-  salePrice,
-  SELLABLE_GOODS,
-} from '../market.ts';
+import {buyHundredths, salePrice, TRADE_GOODS, tradeLock} from '../market.ts';
 import {townSaleBonus} from '../policies.ts';
 import {
   bool,
@@ -73,6 +67,7 @@ import {
   record,
   type Infer,
 } from '../schema.ts';
+import {tierHeld} from '../tiers.ts';
 import {
   isDead,
   ownBuilding,
@@ -93,7 +88,7 @@ import {defineSlice, getSlice, type System} from './system.ts';
 /** By market: the good being sold. It is out of the building's inputs. */
 const sellingSlice = defineSlice(
   'market.selling',
-  dict(oneOf(SELLABLE_GOODS)),
+  dict(oneOf(TRADE_GOODS)),
   () => new Map<number, GoodId>(),
 );
 
@@ -105,19 +100,19 @@ const purseSlice = defineSlice(
 );
 
 const BUY_ORDER = record({
-  good: oneOf(BUYABLE_GOODS),
+  good: oneOf(TRADE_GOODS),
   /** Buy until the seat's stores, and what is coming to them, hold this. */
   target: int(1, MAX_BUY_TARGET),
 });
 export type BuyOrder = Infer<typeof BUY_ORDER>;
 
 const BUYER = record({
-  /** In the order of BUYABLE_GOODS. */
-  orders: list(BUY_ORDER, BUYABLE_GOODS.length),
+  /** In the order of TRADE_GOODS. */
+  orders: list(BUY_ORDER, TRADE_GOODS.length),
   /** Coin paid with and not yet spent, in hundredths. */
   credit: int(0),
   /** The good being bought, or NO_GOOD. */
-  deal: oneOf<GoodId | typeof NO_GOOD>([NO_GOOD, ...BUYABLE_GOODS]),
+  deal: oneOf<GoodId | typeof NO_GOOD>([NO_GOOD, ...TRADE_GOODS]),
   /** Its last trade was a purchase: a sale goes next. */
   boughtLast: bool(),
 });
@@ -156,6 +151,12 @@ export function isMarket(b: Building): boolean {
   return b.type === BuildingTypeId.market && b.state === State.built;
 }
 
+/** Which goods a seat may trade now. */
+function openTo(world: World, owner: Owner): (good: GoodId) => boolean {
+  const held = tierHeld(world.buildings.values(), owner);
+  return good => tradeLock(good, held, world.missionId) === 0;
+}
+
 const CASTLE_TOWN_COIN_TICKS = minutes(1) / CASTLE_TOWN_COIN_PER_MINUTE;
 
 /** Whoever is at the door of a building's post, ready to work. */
@@ -180,6 +181,7 @@ function townsAtWork(world: World): Building[] {
 /** How many more of each good a market sells it wants brought, and how many
  * more goods it has room for in all. */
 export function marketWants(
+  world: World,
   b: Building,
   inbound: (good: GoodId) => number,
 ): {room: number; goods: [GoodId, number][]} {
@@ -189,10 +191,12 @@ export function marketWants(
     totalGoods(b.inputs) +
     goodCount(b.inputs, Good.coin);
   for (const good of b.sales) room -= inbound(good);
-  const goods: [GoodId, number][] = b.sales.map(good => [
-    good,
-    MARKET_STOCK_PER_GOOD - goodCount(b.inputs, good) - inbound(good),
-  ]);
+  const goods: [GoodId, number][] = b.sales
+    .filter(openTo(world, b.owner))
+    .map(good => [
+      good,
+      MARKET_STOCK_PER_GOOD - goodCount(b.inputs, good) - inbound(good),
+    ]);
   return {room, goods};
 }
 
@@ -211,15 +215,18 @@ function forgetIdle(world: World, id: number): void {
   }
 }
 
-/** What a market no longer sells, and its coin once it buys nothing, go out
- * of the door, to be carried off. */
+/** What a market no longer sells, or may not for now, and its coin once it
+ * buys nothing, go out of the door, to be carried off. */
 function putOut(world: World, b: Building): void {
   const buying = buyOrdersOf(world, b.id).length > 0;
   // It is not waiting for coin it no longer wants, whether or not the
   // merchant is there to say so.
   if (!buying && b.missing === Good.coin) b.missing = NO_GOOD;
+  const open = openTo(world, b.owner);
   for (const [good, n] of goodEntries(b.inputs)) {
-    if (good === Good.coin ? buying : b.sales.includes(good)) continue;
+    if (good === Good.coin ? buying : b.sales.includes(good) && open(good)) {
+      continue;
+    }
     addGoods(b.inputs, good, -n);
     addGoods(b.outputs, good, n);
   }
@@ -238,7 +245,11 @@ function applySetMarketSales(
 ): void {
   const b = ownBuilding(world, playerId, cmd.buildingId);
   if (!b || b.type !== BuildingTypeId.market) return;
-  b.sales = SELLABLE_GOODS.filter(good => cmd.goods.includes(good));
+  const open = openTo(world, playerId);
+  // A sale the seat may no longer make stays set until it is taken off.
+  b.sales = TRADE_GOODS.filter(
+    good => cmd.goods.includes(good) && (open(good) || b.sales.includes(good)),
+  );
   // What it now sells, none of the seat's markets goes on buying.
   for (const market of marketsOf(world, playerId)) {
     const buyer = getSlice(world, buyersSlice).get(market.id);
@@ -259,20 +270,19 @@ function applySetMarketBuys(
   if (!b || b.type !== BuildingTypeId.market) return;
   const buyers = getSlice(world, buyersSlice);
   const standing = buyOrdersOf(world, b.id);
-  const have = holdings(world, playerId);
+  const open = openTo(world, playerId);
   const orders: BuyOrder[] = [];
-  for (const good of BUYABLE_GOODS) {
+  for (const good of TRADE_GOODS) {
     const order = cmd.orders.find(o => o.good === good);
     if (!order) continue;
-    if (!needsFortToBuy(good, world.players[playerId]!.tier)) {
+    if (open(good)) {
       orders.push({good, target: order.target});
       continue;
     }
-    // Before the fort: one, ordered while there is none. An order already
-    // standing stays, to serve again if the new one is lost too.
-    const held = standing.some(o => o.good === good);
-    if (held || !barred(world, playerId, good, have)) {
-      orders.push({good, target: 1});
+    // One it may no longer buy can be lowered or taken off, no more.
+    const held = standing.find(o => o.good === good);
+    if (held) {
+      orders.push({good, target: Math.min(order.target, held.target)});
     }
   }
   const buyer = buyers.get(b.id);
@@ -315,38 +325,6 @@ function holdings(world: World, owner: Owner): GoodAmounts {
   return have;
 }
 
-/** Whether anybody of the seat's is at work with this tool in hand. */
-function inUse(world: World, owner: Owner, tool: GoodId): boolean {
-  for (const u of world.units.values()) {
-    if (u.owner !== owner || isDead(u)) continue;
-    if (professionDef(u.profession).tool === tool) return true;
-  }
-  return false;
-}
-
-/** Whether a seat may not buy this now: a tool before its fort, while it has
- * one in store, on the way or in a worker's hands. */
-function barred(
-  world: World,
-  owner: Owner,
-  good: GoodId,
-  have: Readonly<GoodAmounts>,
-): boolean {
-  return (
-    needsFortToBuy(good, world.players[owner]!.tier) &&
-    (goodCount(have, good) > 0 || inUse(world, owner, good))
-  );
-}
-
-/** The tools a seat may not buy now, for its panel. */
-export function barredPurchases(world: World, owner: Owner): GoodId[] {
-  const tier = world.players[owner]!.tier;
-  const locked = BUYABLE_GOODS.filter(good => needsFortToBuy(good, tier));
-  if (locked.length === 0) return [];
-  const have = holdings(world, owner);
-  return locked.filter(good => barred(world, owner, good, have));
-}
-
 /** The orders to be filled now, the one furthest from its target first. */
 function shortOf(
   world: World,
@@ -355,8 +333,9 @@ function shortOf(
   have: Readonly<GoodAmounts>,
 ): BuyOrder[] {
   const gap = (o: BuyOrder): number => o.target - goodCount(have, o.good);
+  const open = openTo(world, owner);
   return orders
-    .filter(o => gap(o) > 0 && !barred(world, owner, o.good, have))
+    .filter(o => gap(o) > 0 && open(o.good))
     .sort((a, b) => gap(b) * a.target - gap(a) * b.target || a.good - b.good);
 }
 
@@ -412,11 +391,7 @@ export function marketCoinNeed(
     for (const o of shortOf(world, b.owner, buyer.orders, have)) {
       const price = buyHundredths(o.good, rise);
       if (cost === 0) urgent = coinsFor(price, buyer.credit);
-      // Of a tool bought for want of any, one is all it will take.
-      const most = needsFortToBuy(o.good, world.players[b.owner]!.tier)
-        ? 1
-        : o.target - goodCount(have, o.good);
-      const n = Math.min(ahead, most);
+      const n = Math.min(ahead, o.target - goodCount(have, o.good));
       cost += n * price;
       ahead -= n;
       if (ahead === 0) break;
@@ -516,7 +491,7 @@ function bestOnHand(world: World, b: Building): GoodId | undefined {
   const player = world.players[b.owner]!;
   let best: GoodId | undefined;
   let bestPrice = 0;
-  for (const good of b.sales) {
+  for (const good of b.sales.filter(openTo(world, b.owner))) {
     if (goodCount(b.inputs, good) === 0) continue;
     const price = salePrice(good, player.priceCut, player.economyPolicy);
     if (price > bestPrice) {
@@ -671,10 +646,9 @@ function tickMarkets(world: World): void {
   const towns = townsAtWork(world);
   for (const b of world.buildings.values()) {
     if (b.dead || b.state !== State.built) continue;
-    // Coin that was on its way when the buying stopped goes out again.
-    if (isMarket(b) && goodCount(b.inputs, Good.coin) > 0) {
-      if (buyOrdersOf(world, b.id).length === 0) putOut(world, b);
-    }
+    // Coin that was on its way when the buying stopped goes out again, and
+    // so does what the seat may no longer sell.
+    if (isMarket(b) && totalGoods(b.inputs) > 0) putOut(world, b);
     if (b.paused) continue;
     const town = b.type === BuildingTypeId.castleTown;
     if (!town && !isMarket(b)) continue;

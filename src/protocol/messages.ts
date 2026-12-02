@@ -131,9 +131,6 @@ export interface PlayerSnap {
   /** What each good its purchases have made dearer costs now, in hundredths
    * of coin (own seat only). */
   buyPrices: GoodAmounts;
-  /** The tools it may not buy now: it has some, and no fort yet to make
-   * more (own seat only). */
-  buyBarred: GoodId[];
   /** Everything in the seat's stores ({} once eliminated). */
   stock: GoodAmounts;
   population: number;

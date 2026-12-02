@@ -4,11 +4,10 @@
  */
 import type {BuildingSnap} from '../protocol/messages';
 import {goodDef, type GoodAmounts} from '../sim/defs/goods';
-import {BUYABLE_GOODS, MAX_BUY_TARGET} from '../sim/defs/market';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
-import type {GoodId, TierId} from '../sim/ids/types';
-import {buyHundredths, needsFortToBuy} from '../sim/market';
+import type {GoodId} from '../sim/ids/types';
+import {buyHundredths, TRADE_GOODS} from '../sim/market';
 import type {BuyOrder} from '../sim/systems/market';
 
 export interface BuyLine {
@@ -20,26 +19,10 @@ export interface BuyLine {
 /** What a market can buy, at what the seat would pay for it now.
  * `raised` is what its purchases have made dearer, in hundredths. */
 export function buyLines(raised: GoodAmounts): BuyLine[] {
-  return BUYABLE_GOODS.map(good => ({
+  return TRADE_GOODS.map(good => ({
     good,
     price: (raised[good] ?? buyHundredths(good, {})) / 100,
   }));
-}
-
-/**
- * How a good's row stands. A tool before the fort is `locked` while the seat
- * has one, and otherwise open for one alone.
- */
-export function buyLimit(
-  good: GoodId,
-  tier: TierId,
-  barred: readonly GoodId[],
-): {most: number; locked: boolean; needsFort: boolean} {
-  if (!needsFortToBuy(good, tier)) {
-    return {most: MAX_BUY_TARGET, locked: false, needsFort: false};
-  }
-  const locked = barred.includes(good);
-  return {most: locked ? 0 : 1, locked, needsFort: true};
 }
 
 /** The orders with one good's target set, or taken off at nothing. */
@@ -48,7 +31,7 @@ export function withTarget(
   good: GoodId,
   target: number,
 ): BuyOrder[] {
-  return BUYABLE_GOODS.flatMap(g => {
+  return TRADE_GOODS.flatMap(g => {
     const n = g === good ? target : orders.find(o => o.good === g)?.target;
     return n ? [{good: g, target: n}] : [];
   });
@@ -86,7 +69,7 @@ export function buyWords(market: BuildingSnap, coin: number): string {
     case 'reached':
       return 'Target reached: you have as many as you set.';
     case 'locked':
-      return 'Not buying: tools need a fort while you have one.';
+      return 'Not buying: what is left to buy is locked.';
     case 'noMerchant':
       return 'Not buying: no merchant at the stall.';
     case 'doorFull':

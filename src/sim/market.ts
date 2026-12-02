@@ -4,18 +4,72 @@
  * and both come back with time. The sim trades by this and the building
  * panel shows it.
  */
-import {buildingDef} from './defs/buildings.ts';
+import {BUILDING_DEFS} from './defs/buildings.ts';
 import {GOOD_IDS, goodCount, goodDef, type GoodAmounts} from './defs/goods.ts';
 import {BUY_PRICE_FACTOR} from './defs/market.ts';
+import {missionAllows} from './defs/missions.ts';
 import {FREE_MARKET_PRICE_BONUS, GUILD_CRAFTED_BONUS} from './defs/policies.ts';
-import * as BuildingTypeId from './ids/buildingTypeIdEnum.ts';
 import * as PolicyId from './ids/policyIdEnum.ts';
-import type {GoodId, PolicyId as Policy, TierId} from './ids/types.ts';
+import type {
+  BuildingTypeId,
+  GoodId,
+  PolicyId as Policy,
+  TierId,
+} from './ids/types.ts';
 
-/** What a market can sell. */
-export const SELLABLE_GOODS: readonly GoodId[] = GOOD_IDS.filter(
+/** What a market trades: it can sell and buy the same goods. */
+export const TRADE_GOODS: readonly GoodId[] = GOOD_IDS.filter(
   id => goodDef(id).marketValue > 0,
 );
+
+/** Where a good is made, and the tier a seat must hold to set that up. */
+interface Maker {
+  building: BuildingTypeId;
+  tier: TierId;
+}
+
+function makersOf(good: GoodId): Maker[] {
+  return BUILDING_DEFS.flatMap(def => {
+    const tiers = def.recipes
+      .filter(recipe => goodCount(recipe.outputs, good) > 0)
+      .map(recipe => Math.max(def.tier, recipe.tier ?? def.tier) as TierId);
+    if (def.crops?.includes(good)) tiers.push(def.tier);
+    return tiers.map(tier => ({building: def.id, tier}));
+  });
+}
+
+const MAKERS = new Map(TRADE_GOODS.map(good => [good, makersOf(good)]));
+
+/** Whether the mission has any building that would give a seat this tier. */
+function inReach(tier: TierId, missionId: number): boolean {
+  return BUILDING_DEFS.some(
+    def => def.unlocksTier >= tier && missionAllows(missionId, def.id),
+  );
+}
+
+/** What stands between a seat and a good: nothing (0), the tier it must
+ * hold, or a mission that never lets it make the good. */
+export type TradeLock = 0 | TierId | 'mission';
+
+/**
+ * A seat may trade a good, to sell it or to buy it, once it could make it:
+ * the tier it holds and the mission let it raise a building that does. It
+ * need not have raised one. The sim and the market's panel both ask here.
+ */
+export function tradeLock(
+  good: GoodId,
+  held: TierId,
+  missionId: number,
+): TradeLock {
+  let lock: TradeLock = 'mission';
+  for (const maker of MAKERS.get(good) ?? []) {
+    if (!missionAllows(missionId, maker.building)) continue;
+    if (maker.tier <= held) return 0;
+    if (!inReach(maker.tier, missionId)) continue;
+    if (lock === 'mission' || maker.tier < lock) lock = maker.tier;
+  }
+  return lock;
+}
 
 /** The coin one sale of a good fetches a seat now, at a market whose sales
  * a castle town raises by `townBonus` (policies.ts). */
@@ -48,13 +102,4 @@ export function buyHundredths(
     (1 + goodCount(priceRise, good));
   // Rounded up, but not for the dust a float leaves on a whole price.
   return Math.ceil(price * 100 - 1e-6);
-}
-
-/**
- * Whether a seat of this tier still lacks the means to make a good it could
- * buy: a tool, before the fort that lets it raise a smithy. Until then it
- * buys one only while it has none of that kind at all (systems/market.ts).
- */
-export function needsFortToBuy(good: GoodId, tier: TierId): boolean {
-  return goodDef(good).tool && tier < buildingDef(BuildingTypeId.smithy).tier;
 }

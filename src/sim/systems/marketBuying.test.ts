@@ -4,9 +4,9 @@ import {describe, expect, it} from 'vitest';
 import {sanitizeCommand} from '../commands.ts';
 import {checkInvariants} from '../debug/invariants.ts';
 import {buildCommand, village, type Village} from '../debug/scenario.ts';
+import {buildingDef} from '../defs/buildings.ts';
 import {goodCount, goodDef} from '../defs/goods.ts';
 import {
-  BUYABLE_GOODS,
   CASTLE_TOWN_SALE_BONUS,
   MARKET_COIN_ON_HAND,
   PRICE_RECOVERY_TICKS,
@@ -14,28 +14,28 @@ import {
   PURCHASE_TICKS,
   SALE_TICKS,
 } from '../defs/market.ts';
+import {MISSION_DEFS} from '../defs/missions.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
-import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
+import * as BuildingTypes from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import * as PolicyId from '../ids/policyIdEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
-import type {GoodId, PolicyId as Policy} from '../ids/types.ts';
-import {buyHundredths, salePrice} from '../market.ts';
+import type {
+  BuildingTypeId,
+  GoodId,
+  PolicyId as Policy,
+  TierId,
+} from '../ids/types.ts';
+import {buyHundredths, salePrice, TRADE_GOODS, tradeLock} from '../market.ts';
 import {deserializeWorld, serializeWorld} from '../save.ts';
 import {run} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
 import {placeBuilding, type Building, type World} from '../world.ts';
 import {flowSlice} from './history.ts';
 import {checkLedger, markLedger} from './logisticsLedger.ts';
-import {
-  barredPurchases,
-  buyOrdersOf,
-  buyView,
-  priceRiseOf,
-  priceRiseSlice,
-} from './market.ts';
+import {buyOrdersOf, buyView, priceRiseOf, priceRiseSlice} from './market.ts';
 import {stopWalking} from './movement.ts';
 import {leaveTrade} from './staffing.ts';
 import {getSlice} from './system.ts';
@@ -45,7 +45,7 @@ const MINUTE = 20 * 60;
 function market(v: Village, dx = 7, dy = 0, owner = 0): Building {
   return placeBuilding(
     v.world,
-    BuildingTypeId.market,
+    BuildingTypes.market,
     owner,
     v.at.x + dx,
     v.at.y + dy,
@@ -84,11 +84,19 @@ function anywhere(world: World, good: GoodId): number {
   return n;
 }
 
-/** A village with a fort's tier, this much coin and none of the goods
- * named. */
+/** A fort or a castle standing by a village, out of everybody's way. */
+function holds(v: Village, type: BuildingTypeId): Building {
+  const fort = placeBuilding(v.world, type, 0, v.at.x - 12, v.at.y + 8, {
+    built: true,
+  });
+  v.world.players[0]!.tier = buildingDef(type).unlocksTier as TierId;
+  return fort;
+}
+
+/** A village with a fort, this much coin and none of the goods named. */
 function trading(coin: number, without: GoodId[] = [Good.log]): Village {
   const v = village();
-  v.world.players[0]!.tier = Tier.domain;
+  holds(v, BuildingTypes.fort);
   for (const good of without) delete v.hq.stock[good];
   v.hq.stock[Good.coin] = coin;
   return v;
@@ -98,7 +106,7 @@ describe('purchase prices', () => {
   const policies: (Policy | 0)[] = [0, PolicyId.guilds, PolicyId.freeMarkets];
 
   it('never let a good be sold for what it cost, whatever the rules', () => {
-    for (const good of BUYABLE_GOODS) {
+    for (const good of TRADE_GOODS) {
       // The cheapest it is ever bought, against the most it ever sells for:
       // purchases only raise the one and sales only lower the other.
       const cost = buyHundredths(good, {}) / 100;
@@ -114,21 +122,12 @@ describe('purchase prices', () => {
     }
   });
 
-  it('are about twice what the good fetches, for the basic goods and tools', () => {
-    expect(BUYABLE_GOODS.map(g => buyHundredths(g, {}) / 100)).toEqual(
-      BUYABLE_GOODS.map(g => goodDef(g).marketValue * 2),
+  it('are twice what the good fetches, for everything a market sells', () => {
+    expect(TRADE_GOODS.map(g => buyHundredths(g, {}) / 100)).toEqual(
+      TRADE_GOODS.map(g => goodDef(g).marketValue * 2),
     );
-    for (const good of [
-      Good.spear,
-      Good.armour,
-      Good.pigIron,
-      Good.ironSand,
-      Good.steel,
-      Good.gunpowder,
-      Good.horse,
-      Good.sake,
-    ]) {
-      expect(BUYABLE_GOODS).not.toContain(good);
+    for (const good of [Good.coin, Good.ash, Good.straw, Good.saltpetre]) {
+      expect(TRADE_GOODS).not.toContain(good);
       expect(
         sanitizeCommand({
           kind: K.setMarketBuys,
@@ -322,33 +321,47 @@ describe('a market that buys', () => {
   });
 
   it('earns no coin by buying and selling again, at the best of rules', () => {
-    const v = trading(60, BUYABLE_GOODS.slice());
-    const player = v.world.players[0]!;
-    player.economyPolicy = PolicyId.freeMarkets;
+    const v = trading(200, TRADE_GOODS.slice());
+    v.hq.stock[Good.coin] = 200;
+    v.world.players[0]!.tier = Tier.province;
+    placeBuilding(v.world, BuildingTypes.castle, 0, v.at.x - 12, v.at.y - 10, {
+      built: true,
+    });
+    v.world.players[0]!.economyPolicy = PolicyId.freeMarkets;
     const m = market(v);
     placeBuilding(
       v.world,
-      BuildingTypeId.castleTown,
+      BuildingTypes.castleTown,
       0,
       v.at.x + 7,
       v.at.y + 5,
       {built: true},
     );
     let before = anywhere(v.world, Good.coin);
-    for (const good of [Good.log, Good.charcoal, Good.axe]) {
-      buys(v.world, m, [{good, target: 3}]);
+    for (const good of [
+      Good.log,
+      Good.axe,
+      Good.armour,
+      Good.matchlock,
+      Good.sword,
+      Good.horse,
+      Good.sake,
+    ]) {
+      buys(v.world, m, [{good, target: 2}]);
       run(v.world, 4 * MINUTE);
+      expect(anywhere(v.world, good), `bought ${good}`).toBe(2);
       buys(v.world, m, []);
       sells(v.world, m, [good]);
       run(v.world, 5 * MINUTE);
       sells(v.world, m, []);
       // The castle town mints coin of its own: take that out.
       const minted = getSlice(v.world, flowSlice).get(0)!.made[Good.coin] ?? 0;
-      expect(anywhere(v.world, good)).toBe(0);
+      expect(anywhere(v.world, good), `sold ${good}`).toBe(0);
       expect(anywhere(v.world, Good.coin)).toBeLessThanOrEqual(before + minted);
       before = anywhere(v.world, Good.coin);
       delete getSlice(v.world, flowSlice).get(0)!.made[Good.coin];
     }
+    expect(checkInvariants(v.world).violations).toEqual([]);
   });
 });
 
@@ -401,11 +414,11 @@ describe('no logs and no woodcutter', () => {
     tickWorld(v.world, [
       {
         playerId: 0,
-        cmd: buildCommand(BuildingTypeId.woodcutter, v.at.x - 8, v.at.y - 4),
+        cmd: buildCommand(BuildingTypes.woodcutter, v.at.x - 8, v.at.y - 4),
       },
     ]);
     const site = [...v.world.buildings.values()].find(
-      b => b.type === BuildingTypeId.woodcutter,
+      b => b.type === BuildingTypes.woodcutter,
     )!;
     run(v.world, 2 * MINUTE);
     // Stuck: nothing can bring the site a log.
@@ -431,67 +444,99 @@ describe('no logs and no woodcutter', () => {
   });
 });
 
-describe('tools before a fort', () => {
-  const early = (coin: number, without: GoodId[]): Village => {
-    const v = trading(coin, without);
-    v.world.players[0]!.tier = Tier.village;
-    return v;
-  };
+describe('what a seat may trade', () => {
+  const opened = (held: TierId, mission = -1): GoodId[] =>
+    TRADE_GOODS.filter(good => tradeLock(good, held, mission) === 0);
 
-  it('cannot be ordered while the seat has one', () => {
-    const v = early(40, []);
+  it('is what it could make: more with each tier', () => {
+    const village_ = [
+      Good.log,
+      Good.stone,
+      Good.charcoal,
+      Good.rice,
+      Good.fish,
+      Good.sulfur,
+    ];
+    const domain = [
+      ...village_,
+      Good.ironSand,
+      Good.pigIron,
+      Good.steel,
+      Good.axe,
+      Good.shovel,
+      Good.pick,
+      Good.sickle,
+      Good.net,
+      Good.hammer,
+      Good.spear,
+      Good.armour,
+      Good.horse,
+      Good.sake,
+    ];
+    expect(opened(Tier.village)).toEqual(village_.sort((a, b) => a - b));
+    expect(opened(Tier.domain)).toEqual(domain.sort((a, b) => a - b));
+    expect(opened(Tier.province)).toEqual(TRADE_GOODS);
+    expect(tradeLock(Good.axe, Tier.village, -1)).toBe(Tier.domain);
+    // The smithy stands in a fort's town, but forges guns only later.
+    expect(tradeLock(Good.matchlock, Tier.domain, -1)).toBe(Tier.province);
+  });
+
+  it('is nothing a mission never lets it make', () => {
+    const at = MISSION_DEFS.findIndex(m => m.key === 'province');
+    expect(tradeLock(Good.spear, Tier.domain, at)).toBe(0);
+    for (const good of [Good.sake, Good.sword, Good.matchlock, Good.tea]) {
+      expect(tradeLock(good, Tier.domain, at), `${good}`).toBe('mission');
+    }
+    expect(tradeLock(Good.axe, Tier.village, 0)).toBe('mission');
+  });
+
+  it('is checked by the sim, buying and selling', () => {
+    const v = village();
     const m = market(v);
-    sells(v.world, m, [Good.axe]);
+    sells(v.world, m, [Good.axe, Good.stone]);
     buys(v.world, m, [
-      {good: Good.axe, target: 5},
+      {good: Good.spear, target: 3},
       {good: Good.log, target: 5},
     ]);
+    expect(m.sales).toEqual([Good.stone]);
     expect(buyOrdersOf(v.world, m.id)).toEqual([{good: Good.log, target: 5}]);
-    // And the refused order takes nothing off sale.
-    expect(m.sales).toEqual([Good.axe]);
-    expect(barredPurchases(v.world, 0)).toContain(Good.axe);
   });
 
-  it('may be bought one at a time by a seat with none', () => {
-    const v = early(60, [Good.axe]);
-    const m = market(v);
-    expect(barredPurchases(v.world, 0)).not.toContain(Good.axe);
-    buys(v.world, m, [{good: Good.axe, target: 5}]);
-    expect(buyOrdersOf(v.world, m.id)).toEqual([{good: Good.axe, target: 1}]);
-    run(v.world, 4 * MINUTE);
-    expect(anywhere(v.world, Good.axe)).toBe(1);
-    expect(buyView(v.world, m).held).toBe('reached');
-    expect(barredPurchases(v.world, 0)).toContain(Good.axe);
-  });
-
-  it('count what a worker has in hand', () => {
-    const v = early(60, [Good.axe]);
-    tickWorld(v.world, [
-      {
-        playerId: 0,
-        cmd: buildCommand(BuildingTypeId.woodcutter, v.at.x - 8, v.at.y - 4),
-      },
-    ]);
-    v.hq.stock[Good.log] = 2;
-    const m = market(v);
-    buys(v.world, m, [{good: Good.axe, target: 1}]);
-    run(v.world, 6 * MINUTE);
-    // The one bought went to the woodcutter, and no second follows it.
-    const woodcutter = [...v.world.buildings.values()].find(
-      b => b.type === BuildingTypeId.woodcutter,
-    )!;
-    expect(woodcutter.workerId).toBeGreaterThanOrEqual(0);
-    expect(anywhere(v.world, Good.axe)).toBe(0);
-    expect(barredPurchases(v.world, 0)).toContain(Good.axe);
-    expect(buyView(v.world, m).held).toBe('locked');
-  });
-
-  it('are all open once there is a fort', () => {
+  it('waits, keeping setting, coin and goods, while the tier is lost', () => {
     const v = trading(40, []);
+    const fort = [...v.world.buildings.values()].find(
+      b => b.type === BuildingTypes.fort,
+    )!;
     const m = market(v);
-    expect(barredPurchases(v.world, 0)).toEqual([]);
-    buys(v.world, m, [{good: Good.axe, target: 5}]);
-    expect(buyOrdersOf(v.world, m.id)).toEqual([{good: Good.axe, target: 5}]);
+    sells(v.world, m, [Good.spear]);
+    buys(v.world, m, [{good: Good.axe, target: 9}]);
+    m.inputs = {[Good.coin]: 7, [Good.spear]: 2};
+    const mark = markLedger(v.world);
+    const coin = anywhere(v.world, Good.coin);
+    const spears = anywhere(v.world, Good.spear);
+    const axes = anywhere(v.world, Good.axe);
+    // A watchtower where the fort was: the tier is no longer held.
+    fort.type = BuildingTypes.watchtower;
+    run(v.world, 5 * MINUTE);
+    expect(m.sales).toEqual([Good.spear]);
+    expect(buyOrdersOf(v.world, m.id)).toEqual([{good: Good.axe, target: 9}]);
+    expect(anywhere(v.world, Good.coin)).toBe(coin);
+    expect(anywhere(v.world, Good.spear)).toBe(spears);
+    expect(anywhere(v.world, Good.axe)).toBe(axes);
+    // What was brought to sell has gone back, the coin to buy with has not.
+    expect(goodCount(m.inputs, Good.spear)).toBe(0);
+    expect(goodCount(m.inputs, Good.coin)).toBe(7);
+    expect(buyView(v.world, m).held).toBe('locked');
+    // It can be lowered, not raised.
+    buys(v.world, m, [{good: Good.axe, target: 20}]);
+    expect(buyOrdersOf(v.world, m.id)).toEqual([{good: Good.axe, target: 9}]);
+    buys(v.world, m, [{good: Good.axe, target: 8}]);
+    expect(buyOrdersOf(v.world, m.id)).toEqual([{good: Good.axe, target: 8}]);
+    expect(checkLedger(v.world, mark)).toEqual([]);
+    fort.type = BuildingTypes.fort;
+    run(v.world, 5 * MINUTE);
+    expect(anywhere(v.world, Good.axe)).toBeGreaterThan(axes);
+    expect(anywhere(v.world, Good.spear)).toBeLessThan(spears);
   });
 });
 

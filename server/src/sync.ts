@@ -213,7 +213,6 @@ function redactPlayers(players: PlayerSnap[], seatId: number): PlayerSnap[] {
           stock: {},
           priceCut: {},
           buyPrices: {},
-          buyBarred: [],
           population: 0,
           populationCap: 0,
           smithy: [],

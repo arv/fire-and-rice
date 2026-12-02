@@ -18,7 +18,7 @@ import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import type {BuildingStatus, GoodId as Good, PolicyId} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
-import {salePrice, SELLABLE_GOODS} from '../sim/market';
+import {salePrice, TRADE_GOODS} from '../sim/market';
 /**
  * What the building panel says about a building, worked out from its
  * snapshot and its def: the panel only draws this (hand-off section 13).
@@ -385,7 +385,7 @@ export function saleLines(
   economyPolicy: PolicyId | 0,
   town = 0,
 ): SaleLine[] {
-  return SELLABLE_GOODS.map(good => ({
+  return TRADE_GOODS.map(good => ({
     good,
     price: salePrice(good, priceCut, economyPolicy, town),
   }));

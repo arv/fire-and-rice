@@ -1,6 +1,4 @@
 /** Market pricing (hand-off section 7). */
-import * as Good from '../ids/goodIdEnum.ts';
-import type {GoodId} from '../ids/types.ts';
 import {minutes, seconds} from './time.ts';
 
 export const SALE_TICKS = seconds(30);
@@ -12,21 +10,6 @@ export const PRICE_DROP_PER_SALE = 0.02;
 /** ...and the price recovers by this share every interval. */
 export const PRICE_RECOVERY = 0.01;
 export const PRICE_RECOVERY_TICKS = minutes(1);
-/** What a market can buy for coin: the basic goods and the tools. Weapons,
- * armour, iron, steel, gunpowder, horses and sake are left to the crafts. */
-export const BUYABLE_GOODS: readonly GoodId[] = [
-  Good.log,
-  Good.stone,
-  Good.charcoal,
-  Good.rice,
-  Good.fish,
-  Good.axe,
-  Good.shovel,
-  Good.pick,
-  Good.sickle,
-  Good.net,
-  Good.hammer,
-];
 /** A purchase costs this many times a good's market value. It must stay
  * above the most a sale can fetch (free markets and a castle town:
  * 1.5 x 1.25 = 1.875), or buying to sell again would earn coin. */

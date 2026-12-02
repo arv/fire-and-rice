@@ -43,7 +43,7 @@ import * as PolicyId from '../sim/ids/policyIdEnum.ts';
 import type {GoodId as GoodType} from '../sim/ids/types.ts';
 import * as U from '../sim/ids/unitTypeIdEnum.ts';
 import {playMin} from '../sim/map.ts';
-import {SELLABLE_GOODS} from '../sim/market.ts';
+import {TRADE_GOODS} from '../sim/market.ts';
 import {buyHundredths} from '../sim/market.ts';
 import {stipendRate} from '../sim/policies.ts';
 import {
@@ -170,7 +170,7 @@ function checkGoodsShown(world: World, where: string): void {
   // Rule 3: the market's sale buttons say "in your stores": the same
   // IN STORE number, which can be no less than what is FREE TO USE.
   const lines = saleLines(me!.priceCut, me!.economyPolicy);
-  expect(lines.map(l => l.good)).toEqual([...SELLABLE_GOODS]);
+  expect(lines.map(l => l.good)).toEqual([...TRADE_GOODS]);
   for (const {good} of lines) {
     const held = me!.stock[good] ?? 0;
     const free = freeToUse(world, 0, good);

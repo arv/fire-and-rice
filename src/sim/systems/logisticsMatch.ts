@@ -336,7 +336,7 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
   if (isMarket(b)) {
     askFor(marketCoinNeed(world, booked, b));
     // Selling never counts as being short: it takes what others leave.
-    const wanted = marketWants(b, good => inbound(booked, b.id, good));
+    const wanted = marketWants(world, b, good => inbound(booked, b.id, good));
     const space = {n: wanted.room};
     for (const [good, n] of wanted.goods) ask(good, TOP_UP, {n}, space);
     return out;

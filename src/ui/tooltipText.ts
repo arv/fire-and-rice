@@ -185,7 +185,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.fishery]: () =>
     `Catches fish within ${gatherRadius(B.fishery)} tiles. Half as fast in winter.`,
   [B.market]: () =>
-    `Sells the goods you choose for coin, and buys basic goods and, with a fort, tools: one trade every ${seconds(SALE_TICKS)} s. Each sale lowers that good’s price for a while, and each purchase raises it.`,
+    `Sells the goods you choose for coin and buys others with it, one trade every ${seconds(SALE_TICKS)} s: whatever your tier would let you make. Each sale lowers that good’s price for a while, and each purchase raises it.`,
   [B.shrine]: () => aura(B.shrine),
   [B.watchtower]: () =>
     `${holds(B.watchtower)} Sees further than most buildings, and can be upgraded to a fort.`,
@@ -495,10 +495,9 @@ export function castleTownReachWords(markets: number): string {
 
 export const TOWN_SALES_WORDS = `A castle town nearby: ${percent(CASTLE_TOWN_SALE_BONUS)}% more.`;
 
-export const TOOL_LOCKED_WORDS =
-  'Needs a fort. Before then you can buy one only when you have none at all, in store or in a worker’s hands.';
-export const TOOL_RESCUE_WORDS =
-  'You have none, so you may buy one. More need a fort.';
+/** Said of a good that is set to be traded and may not be for now. */
+export const TRADE_PAUSED_WORDS =
+  'Nothing is traded until then; your setting is kept.';
 
 export const VASSAL_WORDS = `A vassal only defends its own town. It sends its lord ${TRIBUTE_PERCENT}% of its rice harvest and counts as defeated.`;
 export const ACCEPT_WORDS = 'Take it as your vassal. Nothing undoes this.';

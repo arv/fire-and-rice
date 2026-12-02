@@ -549,7 +549,6 @@ describe("a rival's standing, as the seat is sent it", () => {
   const HIDDEN: Record<string, unknown> = {
     priceCut: {},
     buyPrices: {},
-    buyBarred: [],
     stock: {},
     population: 0,
     populationCap: 0,

@@ -14,7 +14,6 @@ import {MIRRORED_GRIDS} from '../sim/map.ts';
 import {awayByBuilding} from '../sim/systems/harvestLeave.ts';
 import {distributionsOf} from '../sim/systems/logisticsPriorities.ts';
 import {
-  barredPurchases,
   buyView,
   NOT_BUYING,
   raisedPrices,
@@ -247,7 +246,6 @@ export function snapPlayers(world: World): PlayerSnap[] {
         ]),
       ),
       buyPrices: raisedPrices(world, p.id),
-      buyBarred: p.alive ? barredPurchases(world, p.id) : [],
       stock: p.alive ? stock : {},
       population: populationOf(world, p.id),
       populationCap: populationCapOf(world, p.id),

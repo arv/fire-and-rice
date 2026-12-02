@@ -11,7 +11,7 @@ import {gridFor, MAX_MAP_SIZE} from '../shared/grid.ts';
 import {BUILDING_TYPE_IDS} from './defs/buildings.ts';
 import {CONSUMER_IDS, MAX_SMITHY_KEEP} from './defs/economy.ts';
 import {GOOD_IDS} from './defs/goods.ts';
-import {BUYABLE_GOODS, MAX_BUY_TARGET} from './defs/market.ts';
+import {MAX_BUY_TARGET} from './defs/market.ts';
 import {UNIT_TYPE_IDS} from './defs/units.ts';
 import {UPGRADE_IDS} from './defs/upgrades.ts';
 import * as Ability from './ids/abilityIdEnum.ts';
@@ -19,6 +19,7 @@ import * as Admin from './ids/adminActionEnum.ts';
 import * as K from './ids/commandKindEnum.ts';
 import * as Policy from './ids/policyIdEnum.ts';
 import type {CommandKind} from './ids/types.ts';
+import {TRADE_GOODS} from './market.ts';
 import {
   bool,
   int,
@@ -116,8 +117,8 @@ const PAYLOADS = {
   [K.setMarketBuys]: record({
     buildingId: id,
     orders: list(
-      record({good: oneOf(BUYABLE_GOODS), target: int(1, MAX_BUY_TARGET)}),
-      BUYABLE_GOODS.length,
+      record({good: oneOf(TRADE_GOODS), target: int(1, MAX_BUY_TARGET)}),
+      TRADE_GOODS.length,
     ),
   }),
   [K.choosePolicy]: record({
