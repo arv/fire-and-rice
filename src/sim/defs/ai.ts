@@ -209,8 +209,8 @@ function easy(): AiProfile {
     maxForts: 2,
     castleFromTick: minutes(26),
     weirs: false,
-    armyMax: 22,
-    attackRatio: 1.75,
+    armyMax: 18,
+    attackRatio: 2,
     economyBeats: 6,
     homeGuard: 4,
   };
