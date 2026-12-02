@@ -66,6 +66,7 @@ import type {Screen} from './screen';
 import {holdServiceWorkerUpdates} from './serviceWorker';
 import {WorkerSimHost} from './simHost';
 import {createWakeLock, domWakeLockPort} from './wakeLock';
+import {coolDown, takeWarm, warmUp} from './warmStart';
 
 /** What each season's first day is news of, in season order. */
 const SEASON_NEWS = [
@@ -95,10 +96,15 @@ export interface MatchOptions {
   replay?: ReplayData;
 }
 
-/** Work a match does at its start that does not depend on it, done ahead:
- * the menu calls this while idle. */
+/** Work a match does at its start that does not depend on it, done ahead
+ * while the menu is idle (warmStart.ts). */
 export function warmMatch(): void {
-  warmGroundTextures();
+  warmUp();
+}
+
+/** Drop what warmMatch got ready: the page goes where no match is drawn. */
+export function coolMatch(): void {
+  coolDown();
 }
 
 export async function runMatch(
@@ -128,10 +134,17 @@ export async function runMatch(
     holdServiceWorkerUpdates();
     setMyPlayerId(config.myPlayerId);
 
-    const canvas = document.getElementById('canvas') as HTMLCanvasElement;
+    // What the menu got ready, if it did: a worker and a renderer that has
+    // drawn a match already, on a canvas that is now the page's.
+    const warm = takeWarm(net ? 'net' : 'sim');
+    const canvas =
+      warm.stage?.canvas ??
+      (document.getElementById('canvas') as HTMLCanvasElement);
     // A canvas hands out one WebGL context in its life, so the next screen
     // needs a clean copy.
     teardown.push(() => canvas.replaceWith(canvas.cloneNode(false)));
+    // The rehearsal, if no view of the match ever takes its renderer.
+    teardown.push(() => warm.stage?.retire());
 
     // Behind the loading screen until it can be looked at.
     const loadingSince = performance.now();
@@ -142,12 +155,12 @@ export async function runMatch(
     // The art loads while the world is made, not after it: a page that came
     // straight here has not been to the menu, which would have started it.
     void loadGameArt();
-    const host = new WorkerSimHost(net ? 'net' : 'sim');
+    const host = warm.host ?? new WorkerSimHost(net ? 'net' : 'sim');
     teardown.push(() => host.dispose());
     const started = host.start(config, loadData, net, replay);
     // The world is made on its own thread meanwhile: paint the ground's
     // pictures (a one-off, kept) on this one instead of waiting.
-    warmMatch();
+    warmGroundTextures();
     // A solo world (new, loaded or replayed) holds its clock while the art
     // loads; the message goes in behind the start, before its first tick.
     // A shared one cannot wait for one seat: it runs on, and the view
@@ -162,21 +175,26 @@ export async function runMatch(
         ? unpackExplored(fogSeed, tileCount(init.map.size))
         : undefined);
 
-    const view = createMatchView({
-      canvas,
-      world: mirror,
-      units: init.reader,
-      viewer: config.myPlayerId,
-      ...(explored ? {explored} : {}),
-      onProgress: (done, of) => progressLoading(done, of),
-      onContextLoss: lost =>
-        setNotice(
-          lost
-            ? 'The graphics card dropped the picture. Waiting for it to come back…'
-            : 'The picture is back.',
-        ),
-    });
+    const view = createMatchView(
+      {
+        canvas,
+        world: mirror,
+        units: init.reader,
+        viewer: config.myPlayerId,
+        ...(explored ? {explored} : {}),
+        onProgress: (done, of) => progressLoading(done, of),
+        onContextLoss: lost =>
+          setNotice(
+            lost
+              ? 'The graphics card dropped the picture. Waiting for it to come back…'
+              : 'The picture is back.',
+          ),
+      },
+      warm.stage?.renderer,
+    );
     teardown.push(() => view.dispose());
+    // Before the view goes, the rehearsal, while the renderer is still there.
+    teardown.push(() => warm.stage?.retire(view));
     if (import.meta.env.DEV) {
       // For tools/gl's context-loss and leak runs: the live view.
       Object.assign(window, {__serfView: view});
@@ -485,6 +503,10 @@ export async function runMatch(
     // sees does not hitch on uploads.
     const programsBefore = view.stats().programs;
     view.frame(performance.now());
+    // The rehearsal has done its work. Its compiles are the match's, so they
+    // are done too, or nearly; it goes once they are.
+    const {stage} = warm;
+    if (stage) void stage.ready.then(() => stage.retire(view));
     startMark(slow ? 'first-frame-standins' : 'first-frame', false, {
       programsBefore,
       programsAfter: view.stats().programs,

@@ -2,7 +2,7 @@
 // context mid-match and (2) start a match, quit and start again, reading
 // renderer.info.memory and the JS heap each time.
 //
-//   node tools/gl/contextRun.mjs <devServerUrl> <outDir> [rounds]
+//   [MENU_MS=12000] node tools/gl/contextRun.mjs <devServerUrl> <outDir> [rounds]
 //
 // Spawns its own Chrome and closes only that one. Needs a dev server with the
 // private art (pnpm dev) and Node 22+ (global WebSocket).
@@ -11,16 +11,26 @@ import {mkdtempSync, mkdirSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 
+// CHROME=<path> runs another browser, such as a Linux container's Chromium,
+// which draws with SwiftShader (a software renderer): its times are not a
+// Mac's, but its counts of programs and requests are.
+const CHROME =
+  process.env.CHROME ??
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const GPU_FLAGS = process.env.CHROME
+  ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox']
+  : ['--use-angle=metal'];
+
 const [base, outDir, roundsArg] = process.argv.slice(2);
 const rounds = Number(roundsArg ?? 5);
 mkdirSync(outDir, {recursive: true});
 const profile = mkdtempSync(join(tmpdir(), 'serf-gl-'));
 const port = 9300 + Math.floor(Math.random() * 500);
 const chrome = spawn(
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  CHROME,
   [
     '--headless=new',
-    '--use-angle=metal',
+    ...GPU_FLAGS,
     '--enable-gpu-rasterization',
     `--remote-debugging-port=${port}`,
     `--user-data-dir=${profile}`,
@@ -182,13 +192,18 @@ try {
   }
   for (let round = 0; round < rounds; round++) {
     await evaluate(`window.navigation.navigate('/')`);
-    await sleep(1500);
+    // MENU_MS=<ms> stays longer on the menu, so that it gets the match ready
+    // (app/warmStart.ts) and the match is handed its renderer.
+    await sleep(Number(process.env.MENU_MS ?? 1500));
     await evaluate(`window.navigation.navigate('${url(1).replace(base, '')}')`);
     await until(ready, 'art on, round ' + round);
     await sleep(2500);
     const s = await stats();
     const h = await heap();
-    readings.push({round, ...s, heapMB: Math.round(h * 10) / 10});
+    const canvases = await evaluate(
+      "document.querySelectorAll('canvas').length",
+    );
+    readings.push({round, ...s, canvases, heapMB: Math.round(h * 10) / 10});
     note('round', round, JSON.stringify(readings.at(-1)));
   }
   await shot('4-after-rounds.png');

@@ -377,6 +377,16 @@
            or double-tap zoom over the world. */
         touch-action: none;
       }
+      /* Where the menu has a match drawn ahead, unseen, so that the match
+         finds its shaders made (src/app/warmStart.ts). Laid out, for the
+         window's size, but never painted. */
+      canvas.rehearsal {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        visibility: hidden;
+      }
       #ui {
         position: fixed;
         inset: 0;
