@@ -25,9 +25,7 @@ function tellProgress(done: number): void {
 }
 
 /** Told how far the art has come, at once and at every step. */
-export function watchArtProgress(
-  watcher: (done: number) => void,
-): () => void {
+export function watchArtProgress(watcher: (done: number) => void): () => void {
   watchers.add(watcher);
   watcher(stepsDone);
   return () => watchers.delete(watcher);
