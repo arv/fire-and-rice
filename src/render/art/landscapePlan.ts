@@ -211,8 +211,15 @@ function litterOn(x: number, y: number, trees: readonly Placed[]): Placed[] {
     const reach = 0.12 + roll(x, y, 222 + k) * 0.22;
     out.push({
       key: any(keys, roll(x, y, 224 + k)),
-      x: tree.x + Math.cos(around) * reach,
-      z: tree.z + Math.sin(around) * reach,
+      // Within its own tile, as everything the plan places is.
+      x: Math.min(
+        x + 0.97,
+        Math.max(x + 0.03, tree.x + Math.cos(around) * reach),
+      ),
+      z: Math.min(
+        y + 0.97,
+        Math.max(y + 0.03, tree.z + Math.sin(around) * reach),
+      ),
       turn: roll(x, y, 226 + k) * Math.PI * 2,
       scale: 0.9 + roll(x, y, 228 + k) * 0.5,
       season: tree.season!,
