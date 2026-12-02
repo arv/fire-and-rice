@@ -45,6 +45,7 @@ import {inPlayArea, isCoast, type GameMap} from '../map.ts';
 import {nearestWalkable} from '../path.ts';
 import {connected} from '../routing.ts';
 import {doorIdx} from '../systems/logisticsPlaces.ts';
+import {areaSpan, forEachReachTile, inArea} from '../workArea.ts';
 import type {Building} from '../world.ts';
 import {allOf, centreOf} from './census.ts';
 import {frontPoint, homeOf, type AiContext} from './context.ts';
@@ -92,15 +93,37 @@ class Sums {
     }
   }
 
-  /** The sum within `radius` tiles of a footprint (a square, as the sim
-   * measures a building's reach). */
+  /** The sum in the circle of `radius` round a one-tile footprint: a work
+   * area (workArea.ts), taken row by row. */
+  circle(f: Footprint, radius: number): number {
+    let n = 0;
+    const far = Math.floor(areaSpan(radius));
+    for (let dy = -far; dy <= far; dy++) {
+      let half = far;
+      while (!inArea(half, dy, radius)) half--;
+      const row = {x: f.x - half, y: f.y + dy, side: 1};
+      n += this.#box(row.x, row.y, f.x + half + 1, row.y + 1);
+    }
+    return n;
+  }
+
+  /** The sum within `radius` tiles of a footprint, as a square. */
   around(f: Footprint, radius: number): number {
+    return this.#box(
+      f.x - radius,
+      f.y - radius,
+      f.x + f.side + radius,
+      f.y + f.side + radius,
+    );
+  }
+
+  #box(left: number, top: number, right: number, bottom: number): number {
     const side = this.#side;
     const w = side + 1;
-    const x0 = clamp(f.x - radius - this.#x0, 0, side);
-    const y0 = clamp(f.y - radius - this.#y0, 0, side);
-    const x1 = clamp(f.x + f.side + radius - this.#x0, 0, side);
-    const y1 = clamp(f.y + f.side + radius - this.#y0, 0, side);
+    const x0 = clamp(left - this.#x0, 0, side);
+    const y0 = clamp(top - this.#y0, 0, side);
+    const x1 = clamp(right - this.#x0, 0, side);
+    const y1 = clamp(bottom - this.#y0, 0, side);
     const s = this.#sums;
     return (
       s[y1 * w + x1]! - s[y0 * w + x1]! - s[y1 * w + x0]! + s[y0 * w + x0]!
@@ -108,7 +131,7 @@ class Sums {
   }
 }
 
-/** The tiles the seat's buildings of one type already work. */
+/** The tiles the seat's gatherers of one type already work. */
 function claimedBy(
   ctx: AiContext,
   type: BuildingTypeId,
@@ -119,13 +142,7 @@ function claimedBy(
   return idx => {
     const x = idx % size;
     const y = (idx / size) | 0;
-    return reaches.some(
-      f =>
-        x >= f.x - radius &&
-        x < f.x + f.side + radius &&
-        y >= f.y - radius &&
-        y < f.y + f.side + radius,
-    );
+    return reaches.some(f => inArea(x - f.x, y - f.y, radius));
   };
 }
 
@@ -146,11 +163,12 @@ function wood(map: GameMap, idx: number): number {
   return map.node[idx] === Node.sapling ? 0.5 : 0;
 }
 
-/** Trees and saplings within a building's reach. */
+/** Trees and saplings within a gatherer's reach. */
 export function woodWithin(map: GameMap, f: Footprint, radius: number): number {
   return countWithin(map, f, radius, idx => wood(map, idx));
 }
 
+/** The sum over the work area round a one-tile building. */
 export function countWithin(
   map: GameMap,
   f: Footprint,
@@ -158,11 +176,7 @@ export function countWithin(
   value: (idx: number) => number,
 ): number {
   let n = 0;
-  for (let y = f.y - radius; y < f.y + f.side + radius; y++) {
-    for (let x = f.x - radius; x < f.x + f.side + radius; x++) {
-      if (inBounds(x, y, map.size)) n += value(tileIdx(x, y, map.size));
-    }
-  }
+  forEachReachTile(map.size, f, radius, (_x, _y, idx) => (n += value(idx)));
   return n;
 }
 
@@ -213,7 +227,7 @@ function searchFor(
         around: at,
         reach: AI_RESOURCE_REACH,
         score: f => {
-          const n = trees.around(f, radius);
+          const n = trees.circle(f, radius);
           const tended = gaps(f, foresters, radius) > 0;
           if (n < (tended ? 2 : 5)) return null;
           return Math.min(n, 30) + (tended ? 8 : 0) - near(f) * 0.4;
@@ -232,7 +246,7 @@ function searchFor(
         around: at,
         reach: AI_RESOURCE_REACH,
         score: f => {
-          const open = room.around(f, radius);
+          const open = room.circle(f, radius);
           if (open < 10) return null;
           const serves = gaps(f, cutters, radius);
           if (cutters.length > 0 && serves === 0) return null;
@@ -261,8 +275,8 @@ function searchFor(
           around: at,
           reach: AI_RESOURCE_REACH,
           score: f => {
-            const n = vents.around(f, ROCK_REACH);
-            if (n < 1 || rock.around(f, ROCK_REACH) > 0) return null;
+            const n = vents.circle(f, ROCK_REACH);
+            if (n < 1 || rock.circle(f, ROCK_REACH) > 0) return null;
             return Math.min(n, 4) * 6 - near(f) * 0.5;
           },
         };
@@ -279,7 +293,7 @@ function searchFor(
         reach: AI_RESOURCE_REACH,
         score: f => {
           // The sums are of fractions: half a rock is no rock at all.
-          const n = rocks.around(f, ROCK_REACH);
+          const n = rocks.circle(f, ROCK_REACH);
           return n < 0.2 ? null : Math.min(n, 5) * 6 - near(f) * 0.5;
         },
       };
@@ -295,7 +309,7 @@ function searchFor(
         around: at,
         reach: AI_RESOURCE_REACH,
         score: f => {
-          const n = fish.around(f, radius);
+          const n = fish.circle(f, radius);
           return n === 0 ? null : Math.min(n, 4) * 8 - near(f) * 0.5;
         },
       };

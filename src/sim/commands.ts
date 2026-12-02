@@ -121,6 +121,9 @@ const PAYLOADS = {
       TRADE_GOODS.length,
     ),
   }),
+  /** Centre a building's work area on a tile; its own tile takes the area
+   * back home. */
+  [K.setWorkArea]: record({buildingId: id, x: coord, y: coord}),
   [K.choosePolicy]: record({
     policy: oneOf([
       Policy.guilds,

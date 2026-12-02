@@ -78,6 +78,8 @@ export interface BuildingDef {
   unlocksTier: TierId | 0;
   /** Radius of a working or aura effect (shrine, temple, scribe). */
   radius: number;
+  /** Its working square can be moved away from it (sim/workArea.ts). */
+  movableArea: boolean;
   /** Fog sight radius. */
   sight: number;
   /** Added to the population cap. */
@@ -107,6 +109,7 @@ function building(spec: Spec): BuildingDef {
     garrison: 0,
     unlocksTier: 0,
     radius: 0,
+    movableArea: false,
     sight: 6, // guess
     popCap: 0,
     speedAura: 0,
@@ -156,6 +159,10 @@ function smithing(output: GoodAmounts): RecipeDef {
  * which stands on its node). */
 const QUARRY_RADIUS = 4;
 
+/** How far from its building the centre of a movable work area may be put, in
+ * tiles, counted as a square ring (guess: Erik said about 12). */
+export const WORK_AREA_REACH = 12;
+
 /** In id order. */
 export const BUILDING_DEFS: readonly BuildingDef[] = [
   building({
@@ -180,6 +187,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     tab: Tab.materials,
     worker: Job.woodcutter,
     cost: logs(2),
+    movableArea: true,
     radius: 6,
     recipes: [gather(Node.tree, 6, {[Good.log]: 1}, seconds(20))],
   }),
@@ -210,6 +218,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     site: Site.onRock,
     worker: Job.quarryWorker,
     cost: logs(2),
+    movableArea: true,
     radius: QUARRY_RADIUS,
     recipes: [
       gather(Node.rock, QUARRY_RADIUS, {[Good.stone]: 1}, seconds(25)),
@@ -239,6 +248,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     site: Site.byWater,
     worker: Job.fisher,
     cost: logs(2),
+    movableArea: true,
     radius: 6, // guess
     recipes: [
       gather(Node.fish, 6, {[Good.fish]: 1}, seconds(22.5), seconds(45)),
@@ -306,6 +316,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     tab: Tab.materials,
     worker: Job.forester,
     cost: logs(2),
+    movableArea: true,
     radius: 6,
     // Plants rather than produces; see FORESTER_PLANT_TICKS below.
   }),

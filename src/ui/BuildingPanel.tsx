@@ -63,6 +63,7 @@ import {
   VASSAL_WORDS,
 } from './tooltipText';
 import {isVassal, otherOwnerWords} from './vassalView';
+import {WorkAreaSection} from './WorkAreaSection';
 
 function Bar(props: {
   label: string;
@@ -338,6 +339,8 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             </section>
           )}
         </Show>
+
+        <WorkAreaSection building={b()} hooks={props.hooks} />
 
         <Show when={inputs().length > 0}>
           <section>

@@ -13,6 +13,7 @@ import * as SiteRule from './ids/siteRuleEnum.ts';
 import * as Terrain from './ids/terrainIdEnum.ts';
 import type {BuildingTypeId as BuildingType, Owner} from './ids/types.ts';
 import {inPlayArea, isCoast, type MapView} from './map.ts';
+import {forEachReachTile} from './workArea.ts';
 
 export interface Tile {
   x: number;
@@ -128,6 +129,18 @@ function anyAround(
   return false;
 }
 
+/** The same within the work area round a one-tile footprint. */
+function anyInArea(
+  map: MapView,
+  f: Footprint,
+  radius: number,
+  matches: (idx: number) => boolean,
+): boolean {
+  let found = false;
+  forEachReachTile(map.size, f, radius, (_x, _y, i) => (found ||= matches(i)));
+  return found;
+}
+
 /**
  * Why `type` cannot be built with its top-left tile at (x, y), or null if it
  * can. Ground and siting rules only: what a seat's tier allows is tiers.ts.
@@ -198,7 +211,8 @@ export function placementProblem(
   if (def.site === SiteRule.onRock) {
     const stone = (i: number): boolean =>
       map.node[i] === Node.rock || map.node[i] === Node.sulfurVent;
-    if (!anyAround(map, f, ROCK_REACH, stone)) return 'needsRock';
+    // In the area the quarry works (workArea.ts).
+    if (!anyInArea(map, f, ROCK_REACH, stone)) return 'needsRock';
   }
   if (def.site === SiteRule.besideCastle) {
     let beside = false;

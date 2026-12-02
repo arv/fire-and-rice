@@ -16,10 +16,11 @@ import {
   nodeDef,
   nodeFits,
 } from '../defs/terrain.ts';
-import {doorTile, footprintOf} from '../footprint.ts';
+import {doorTile, footprintOf, type Facing} from '../footprint.ts';
 import * as Node from '../ids/nodeIdEnum.ts';
 import * as PathLevel from '../ids/pathLevelEnum.ts';
-import {inPlayArea} from '../map.ts';
+import type {BuildingTypeId} from '../ids/types.ts';
+import {inPlayArea, type MapView} from '../map.ts';
 import {isDead, tileChanged, type World} from '../world.ts';
 import type {System} from './system.ts';
 
@@ -42,28 +43,41 @@ export function takeLoad(world: World, idx: number): boolean {
 }
 
 /** The tiles in front of buildings' doors, which nothing may grow over. */
-function doorTiles(world: World): Set<number> {
+export function doorTiles(
+  size: number,
+  buildings: Iterable<{
+    type: BuildingTypeId;
+    x: number;
+    y: number;
+    facing: Facing;
+  }>,
+): Set<number> {
   const out = new Set<number>();
-  for (const b of world.buildings.values()) {
+  for (const b of buildings) {
     const door = doorTile(footprintOf(b), b.facing);
-    if (inBounds(door.x, door.y, world.map.size)) {
-      out.add(tileIdx(door.x, door.y, world.map.size));
-    }
+    if (inBounds(door.x, door.y, size)) out.add(tileIdx(door.x, door.y, size));
   }
   return out;
 }
 
-/** Whether a tree could be planted on this tile: open, unpaved ground trees
- * grow on, and nobody's doorstep. */
-export function canPlantTree(world: World, idx: number): boolean {
-  const {map} = world;
+/** Whether the ground of a tile takes a tree: open, unpaved ground trees grow
+ * on. Asked of the world, and of the client's mirror of it. */
+export function treeGround(map: MapView, idx: number): boolean {
   return (
     inPlayArea(map, idx % map.size, (idx / map.size) | 0) &&
     !map.blocked[idx] &&
     map.node[idx] === Node.none &&
     map.pathLevel[idx] === PathLevel.none &&
-    nodeFits(Node.sapling, map.terrain[idx]!) &&
-    !doorTiles(world).has(idx)
+    nodeFits(Node.sapling, map.terrain[idx]!)
+  );
+}
+
+/** Whether a tree could be planted on this tile: open, unpaved ground trees
+ * grow on, and nobody's doorstep. */
+export function canPlantTree(world: World, idx: number): boolean {
+  return (
+    treeGround(world.map, idx) &&
+    !doorTiles(world.map.size, world.buildings.values()).has(idx)
   );
 }
 
@@ -89,7 +103,7 @@ function growSaplings(world: World): void {
     if (map.nodeAmt[i]! < GROWTH_STEPS) map.nodeAmt[i]!++;
     if (map.nodeAmt[i]! < GROWTH_STEPS) continue;
     if (!inTheWay) {
-      inTheWay = doorTiles(world);
+      inTheWay = doorTiles(world.map.size, world.buildings.values());
       for (const u of world.units.values()) {
         if (isDead(u) || u.inside) continue;
         inTheWay.add(tileIdx(Math.floor(u.x), Math.floor(u.y), map.size));

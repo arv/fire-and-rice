@@ -45,7 +45,11 @@
  *
  * 112: markets can buy goods for coin.
  *
+ * 113: the work areas of the woodcutter, quarry, forester and fishery can be
+ * moved, and are circles holding as many tiles as the old squares, and a quarry
+ * needs its rock within the circle.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 112;
+export const REPLAY_VERSION = 113;

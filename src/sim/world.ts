@@ -137,6 +137,10 @@ export const BUILDING = record({
   paused: bool(),
   /** The player's "supply this site first". */
   priority: bool(),
+  /** The tile its work area is centred on, where the owner has moved it away
+   * from the building, else -1 (sim/workArea.ts). */
+  workX: int(-1),
+  workY: int(-1),
   /** The upgrade being installed, or 0. */
   upgrade: oneOf([0, ...UPGRADE_IDS]),
   /** The upgrades installed that did not make it another type, in order. */
@@ -408,6 +412,8 @@ export function placeBuilding(
     maxHp: def.hp,
     paused: false,
     priority: false,
+    workX: -1,
+    workY: -1,
     upgrade: 0,
     upgrades: [],
     surveyed: false,

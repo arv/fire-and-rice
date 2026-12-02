@@ -14,6 +14,7 @@ import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import type {BuildingTypeId, EntityId, Owner, PolicyId} from '../sim/ids/types';
 import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
 import {townSaleBonus} from '../sim/policies';
+import {areaSpan, workCentre} from '../sim/workArea';
 
 /** The building whose reach is asked after. */
 export interface ReachSubject {
@@ -24,6 +25,9 @@ export interface ReachSubject {
   x: number;
   y: number;
   upgrades?: BuildingSnap['upgrades'];
+  /** Where a movable work area is centred (sim/workArea.ts). */
+  workX?: number;
+  workY?: number;
 }
 
 /** The little rounding of a square ring's corners: too little to cut a tile
@@ -37,12 +41,26 @@ export function isAtWork(b: BuildingSnap): boolean {
 }
 
 /**
- * The ground a building reaches over, or null. A working radius is a square
+ * The ground a building reaches over, or null. A work area that can be moved
+ * is a circle round its middle (sim/workArea.ts). Any other radius is a square
  * ring of tiles round the footprint: a building is in reach when any tile of
  * it lies inside (sim/auras.ts, footprintGap). Stone walls are measured
  * straight from the walls, so their corners are round.
  */
 export function reachArea(b: ReachSubject): ReachArea | null {
+  const def = buildingDef(b.type);
+  if (def.movableArea) {
+    const c = workCentre({...b, workX: b.workX ?? -1, workY: b.workY ?? -1});
+    const span = areaSpan(def.radius);
+    return {
+      x0: c.x + 0.5 - span,
+      y0: c.y + 0.5 - span,
+      x1: c.x + 0.5 + span,
+      y1: c.y + 0.5 + span,
+      // Rounded all the way: a circle.
+      corner: span,
+    };
+  }
   const f = footprintOf(b);
   const walls = b.upgrades?.includes(Upgrade.stoneWalls) === true;
   const radius = walls ? SIEGE_RADIUS : buildingDef(b.type).radius;

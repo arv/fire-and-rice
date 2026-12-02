@@ -3,23 +3,16 @@
  * and the scribe surveys paddies. Either walks out, works a while and walks
  * back. (Gathering, which brings something home, is productionGather.ts.)
  */
-import {inBounds, tileIdx} from '../../shared/grid.ts';
 import {inReach} from '../auras.ts';
 import {
   buildingDef,
   FIELD_MIN_WORK_TICKS,
   FIELD_RETRY_TICKS,
-  FOREST_LANE_EVERY,
   FORESTER_PLANT_TICKS,
   SURVEY_TICKS,
 } from '../defs/buildings.ts';
 import {PRODUCTIVITY_WINDOW_TICKS} from '../defs/economy.ts';
-import {
-  footprintCentre,
-  footprintDistance,
-  footprintOf,
-  type Footprint,
-} from '../footprint.ts';
+import {footprintCentre, footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
@@ -27,6 +20,12 @@ import * as Action from '../ids/unitActionEnum.ts';
 import {findPathToAdjacent} from '../path.ts';
 import {connected} from '../routing.ts';
 import {dict, int, oneOf, record, type Infer} from '../schema.ts';
+import {
+  forEachReachTile,
+  roomForTree,
+  walkExtraTicks,
+  workCentre,
+} from '../workArea.ts';
 import {findBuilding, type Building, type Unit, type World} from '../world.ts';
 import {doorIdx} from './logisticsPlaces.ts';
 import {isWalking, tileOf, walkRoute} from './movement.ts';
@@ -78,6 +77,8 @@ interface Job {
   finish(world: World, target: number): void;
   /** A whole cycle, walking included, takes at least this long. */
   cycleTicks: number;
+  /** What the walk to this target adds on top (sim/workArea.ts). */
+  walkTicks?(world: World, b: Building, target: number): number;
   /** And at least this long is spent working there. */
   workTicks: number;
   /** What the building says when there is nowhere to go. */
@@ -108,40 +109,17 @@ function isBeside(world: World, unit: Unit, tile: number): boolean {
   return Math.max(dx, dy) <= 1;
 }
 
-/** Every tile within `radius` of a footprint, nearest its middle first. */
-function tilesInReach(world: World, f: Footprint, radius: number): number[] {
+/** Every tile of a building's work area, nearest the building first. */
+function tilesInReach(world: World, b: Building, radius: number): number[] {
   const {size} = world.map;
-  const centre = footprintCentre(f);
+  const centre = footprintCentre(footprintOf(b));
   const found: {idx: number; near: number}[] = [];
-  for (let y = f.y - radius; y < f.y + f.side + radius; y++) {
-    for (let x = f.x - radius; x < f.x + f.side + radius; x++) {
-      if (!inBounds(x, y, size) || footprintDistance(f, x, y) > radius) {
-        continue;
-      }
-      const dx = x + 0.5 - centre.x;
-      const dy = y + 0.5 - centre.y;
-      found.push({idx: tileIdx(x, y, size), near: dx * dx + dy * dy});
-    }
-  }
+  forEachReachTile(size, workCentre(b), radius, (x, y, idx) => {
+    const dx = x + 0.5 - centre.x;
+    const dy = y + 0.5 - centre.y;
+    found.push({idx, near: dx * dx + dy * dy});
+  });
   return found.sort((a, z) => a.near - z.near || a.idx - z.idx).map(t => t.idx);
-}
-
-/** Whether a planted tree here would crowd nobody: off the lanes that keep
- * a wood passable, and clear of every wall. */
-function roomForTree(world: World, idx: number): boolean {
-  const {map} = world;
-  const x = idx % map.size;
-  const y = (idx / map.size) | 0;
-  if (x % FOREST_LANE_EVERY === 0 || y % FOREST_LANE_EVERY === 0) return false;
-  for (let dy = -1; dy <= 1; dy++) {
-    for (let dx = -1; dx <= 1; dx++) {
-      if (!inBounds(x + dx, y + dy, map.size)) continue;
-      if (map.buildingAt[tileIdx(x + dx, y + dy, map.size)] !== -1) {
-        return false;
-      }
-    }
-  }
-  return true;
 }
 
 const FORESTER: Job = {
@@ -152,10 +130,10 @@ const FORESTER: Job = {
     for (const errand of getSlice(world, errandSlice).values()) {
       taken.add(errand.target);
     }
-    for (const idx of tilesInReach(world, footprintOf(b), def.radius)) {
+    for (const idx of tilesInReach(world, b, def.radius)) {
       if (
         !taken.has(idx) &&
-        roomForTree(world, idx) &&
+        roomForTree(world.map, idx) &&
         canPlantTree(world, idx) &&
         connected(world, home, idx) &&
         walkBeside(world, worker, idx)
@@ -170,6 +148,10 @@ const FORESTER: Job = {
   arrived: isBeside,
   finish: (world, target) => void plantTree(world, target),
   cycleTicks: FORESTER_PLANT_TICKS,
+  walkTicks: (world, b, target) => {
+    const {size} = world.map;
+    return walkExtraTicks(b, target % size, (target / size) | 0);
+  },
   workTicks: FIELD_MIN_WORK_TICKS,
   nowhere: Status.noResource,
 };
@@ -285,7 +267,9 @@ function work(
     errand = {phase: GOING, target, walked: 0, worked: 0};
     errands.set(b.id, errand);
     b.progress = 0;
-    b.cycleTicks = paced(Math.max(job.cycleTicks, job.workTicks));
+    b.cycleTicks =
+      paced(Math.max(job.cycleTicks, job.workTicks)) +
+      (job.walkTicks?.(world, b, target) ?? 0);
     return true;
   }
 
@@ -355,6 +339,11 @@ function tickFieldwork(world: World): void {
     // Production has already let the average fall for this tick.
     if (worked) b.productivity += 1 / PRODUCTIVITY_WINDOW_TICKS;
   }
+}
+
+/** Look again at once for somewhere to go: the work area has moved. */
+export function lookAgain(world: World, buildingId: number): void {
+  getSlice(world, barrenSlice).delete(buildingId);
 }
 
 export function fieldworkSystem(): System {

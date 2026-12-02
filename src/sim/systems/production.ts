@@ -3,6 +3,7 @@
  * nothing does nothing (the idle icon). Converting happens at the building;
  * gathering (productionGather.ts) sends the worker out.
  */
+import type {CommandOf} from '../commands.ts';
 import {buildingDef, type RecipeDef} from '../defs/buildings.ts';
 import {IDLE_ALERT_TICKS, PRODUCTIVITY_WINDOW_TICKS} from '../defs/economy.ts';
 import {addGoods, goodEntries, NO_GOOD, totalGoods} from '../defs/goods.ts';
@@ -12,13 +13,22 @@ import {footprintCentre, footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
+import * as K from '../ids/commandKindEnum.ts';
 import * as Event from '../ids/eventKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
-import type {BuildingStatus, GoodId} from '../ids/types.ts';
+import type {BuildingStatus, GoodId, Owner} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import {bool, dict, int, record, type Infer} from '../schema.ts';
-import {emit, type Building, type Unit, type World} from '../world.ts';
+import {workAreaProblem} from '../workArea.ts';
+import {
+  emit,
+  ownBuilding,
+  type Building,
+  type Unit,
+  type World,
+} from '../world.ts';
 import {holdCeremony} from './ceremony.ts';
+import {lookAgain} from './fieldwork.ts';
 import {canStartCycle, startCycle} from './heavyFood.ts';
 import {bookings, unreserved, type Bookings} from './logisticsJobs.ts';
 import {consume, produce} from './logisticsLedger.ts';
@@ -276,9 +286,31 @@ function tickProduction(world: World): void {
   }
 }
 
+/** Centre a building's work area somewhere else. A trip under way finishes
+ * as it set out; the next is chosen in the new area. */
+function applySetWorkArea(
+  world: World,
+  playerId: Owner,
+  cmd: CommandOf<typeof K.setWorkArea>,
+): void {
+  const b = ownBuilding(world, playerId, cmd.buildingId);
+  if (!b || !buildingDef(b.type).movableArea) return;
+  if (workAreaProblem(world.map, b, cmd.x, cmd.y) !== null) return;
+  const home = cmd.x === b.x && cmd.y === b.y;
+  const x = home ? -1 : cmd.x;
+  const y = home ? -1 : cmd.y;
+  if (b.workX === x && b.workY === y) return;
+  b.workX = x;
+  b.workY = y;
+  // What it found nothing in is not what it works now: look at once.
+  if (b.status === Status.noResource) b.status = Status.ok;
+  lookAgain(world, b.id);
+}
+
 export function productionSystem(): System {
   return {
     name: 'production',
+    commands: {[K.setWorkArea]: applySetWorkArea},
     slices: [tripsSlice, stuckSlice, stableSlice, flushSlice],
     tick: tickProduction,
     buildingRemoved(world, building) {

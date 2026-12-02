@@ -1,7 +1,8 @@
 /**
  * Gathering: a worker walks out to a tree, rock or fish stock, works there,
  * and carries what it took back to the stack at the door. The hand-off's
- * cycle time covers the whole trip.
+ * cycle time covers the whole trip, within the building's own reach; a work
+ * area moved farther adds the walk beyond it (sim/workArea.ts).
  */
 import {inBounds, tileIdx} from '../../shared/grid.ts';
 import type {RecipeDef} from '../defs/buildings.ts';
@@ -11,13 +12,14 @@ import {
   GATHER_TRIES,
   MIN_GATHER_WORK_TICKS,
 } from '../defs/production.ts';
-import {footprintDistance, footprintOf} from '../footprint.ts';
+import {footprintOf} from '../footprint.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
 import type {GoodId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import {findPathToAdjacent} from '../path.ts';
 import {connected} from '../routing.ts';
 import {dict, int, oneOf, record, type Infer} from '../schema.ts';
+import {forEachReachTile, walkExtraTicks, workCentre} from '../workArea.ts';
 import type {Building, Unit, World} from '../world.ts';
 import {produce} from './logisticsLedger.ts';
 import {doorIdx} from './logisticsPlaces.ts';
@@ -65,9 +67,9 @@ function canGetBeside(world: World, from: number, node: number): boolean {
   return false;
 }
 
-/** The nodes of a kind within a building's reach that nobody is working,
- * nearest first. */
-function nodesInReach(
+/** The nodes of a kind in a building's work area that nobody is working,
+ * nearest the building first. */
+export function nodesInReach(
   world: World,
   b: Building,
   node: number,
@@ -79,23 +81,15 @@ function nodesInReach(
   const taken = new Set<number>();
   for (const trip of getSlice(world, tripsSlice).values()) taken.add(trip.node);
   const found: {idx: number; near: number}[] = [];
-  for (let y = f.y - radius; y < f.y + f.side + radius; y++) {
-    for (let x = f.x - radius; x < f.x + f.side + radius; x++) {
-      if (!inBounds(x, y, map.size)) continue;
-      const idx = tileIdx(x, y, map.size);
-      if (map.node[idx] !== node || map.nodeAmt[idx] === 0) continue;
-      // A node under a building is that building's own (the iron-sand pit).
-      if (radius > 0 && (map.buildingAt[idx] !== -1 || taken.has(idx))) {
-        continue;
-      }
-      if (radius > 0 && !canGetBeside(world, door, idx)) continue;
-      const dx = x - (f.x + (f.side - 1) / 2);
-      const dy = y - (f.y + (f.side - 1) / 2);
-      if (footprintDistance(f, x, y) <= radius) {
-        found.push({idx, near: dx * dx + dy * dy});
-      }
-    }
-  }
+  forEachReachTile(map.size, workCentre(b), radius, (x, y, idx) => {
+    if (map.node[idx] !== node || map.nodeAmt[idx] === 0) return;
+    // A node under a building is that building's own (the iron-sand pit).
+    if (radius > 0 && (map.buildingAt[idx] !== -1 || taken.has(idx))) return;
+    if (radius > 0 && !canGetBeside(world, door, idx)) return;
+    const dx = x - (f.x + (f.side - 1) / 2);
+    const dy = y - (f.y + (f.side - 1) / 2);
+    found.push({idx, near: dx * dx + dy * dy});
+  });
   return found.sort((a, z) => a.near - z.near || a.idx - z.idx).map(n => n.idx);
 }
 
@@ -161,10 +155,16 @@ function setOut(
     });
     b.recipe = recipeIndex;
     b.progress = 0;
-    b.cycleTicks = ticks;
+    b.cycleTicks = ticks + walkTicks(world, b, idx);
     return 'working';
   }
   return 'noResource';
+}
+
+/** What the walk to a node adds to the cycle. */
+function walkTicks(world: World, b: Building, node: number): number {
+  const {size} = world.map;
+  return walkExtraTicks(b, node % size, (node / size) | 0);
 }
 
 /** Abandon a trip: the worker goes home empty-handed. */
@@ -198,9 +198,12 @@ export function gather(
     }
     return setOut(world, b, worker, recipe, cap, recipeIndex, ticks);
   }
-  b.cycleTicks = ticks;
+  // By the node it set out for, so that moving the area changes no trip
+  // under way.
+  const length = ticks + walkTicks(world, b, trip.node);
+  b.cycleTicks = length;
   const step = advances(world, b) ? 1 : 0;
-  b.progress = Math.min(b.progress + step, ticks);
+  b.progress = Math.min(b.progress + step, length);
   const nodeThere =
     trip.phase === RETURNING ||
     (world.map.node[trip.node] === node && world.map.nodeAmt[trip.node]! > 0);
@@ -227,7 +230,7 @@ export function gather(
     worker.lookY = ((trip.node / size) | 0) + 0.5;
     trip.worked++;
     const home = radius > 0 ? trip.walked : 0;
-    if (trip.worked < MIN_GATHER_WORK_TICKS || b.progress < ticks - home) {
+    if (trip.worked < MIN_GATHER_WORK_TICKS || b.progress < length - home) {
       return 'working';
     }
     if (!takeLoad(world, trip.node)) {

@@ -14,8 +14,13 @@ import * as Ability from '../sim/ids/abilityIdEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
 import * as K from '../sim/ids/commandKindEnum.ts';
+import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
-import type {EntityId, UnitTypeId as Kind} from '../sim/ids/types';
+import type {
+  BuildingTypeId as BuildingType,
+  EntityId,
+  UnitTypeId as Kind,
+} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {blankMap, playMin} from '../sim/map';
 import {bareWorld} from '../sim/testUtils';
@@ -28,11 +33,14 @@ import {
   placing,
   placingFacing,
   resetMatchState,
+  selectedBuilding,
   selectedUnits,
   setNotice,
   setOwnedTypes,
   setPlayers,
+  workAim,
 } from '../ui/store';
+import {WORK_AREA_FAR_WORDS} from '../ui/tooltipText';
 import {Controls} from './controls';
 import {keyLetter} from './orders';
 
@@ -122,10 +130,14 @@ function harness(canOrder = true) {
     setSelection: () => {},
     setGhost: () => {},
     setReach: () => {},
+    setWorkMarks: tiles => (lit = tiles),
+    setHover: () => {},
     focusOn: () => {},
     fog: () => fog,
   };
   let fog: ReturnType<MatchView['fog']> = null;
+  /** The tiles a work area being moved lights. */
+  let lit: readonly number[] | null = null;
 
   const sent: SimCommand[] = [];
   let paused = 0;
@@ -200,15 +212,17 @@ function harness(canOrder = true) {
       };
     },
     unit: (id: EntityId) => world.units.get(id)!,
+    lit: () => lit,
+    map,
     publish,
-    building(id: EntityId, x: number, y: number, owner: number): void {
-      const b = previewBuilding(
-        id,
-        BuildingTypeId.watchtower,
-        owner,
-        O + x,
-        O + y,
-      );
+    building(
+      id: EntityId,
+      x: number,
+      y: number,
+      owner: number,
+      type: BuildingType = BuildingTypeId.watchtower,
+    ): void {
+      const b = previewBuilding(id, type, owner, O + x, O + y);
       buildings.set(id, b);
       map.buildingAt[(O + y) * map.size + O + x] = id;
     },
@@ -1013,5 +1027,100 @@ describe('a drag that is taken away', () => {
     h.selectAll();
     expect(selectedUnits()).toHaveLength(1);
     expect(h.bandShown()).toBe(false);
+  });
+});
+
+describe('a work area', () => {
+  /** A woodcutter of mine at (20, 20), selected, with one tree east of it. */
+  function cutter(canOrder = true) {
+    const h = setup(canOrder);
+    h.building(900, 20, 20, ME, BuildingTypeId.woodcutter);
+    h.map.node[(O + 20) * h.map.size + O + 28] = Node.tree;
+    h.click(20, 20);
+    expect(selectedBuilding()?.id).toBe(900);
+    return h;
+  }
+  const order = (x: number, y: number) => ({
+    kind: K.setWorkArea,
+    buildingId: 900,
+    ...tile(x, y),
+  });
+  /** Press and let go of the right button on a tile. */
+  function putAt(h: ReturnType<typeof cutter>, x: number, y: number): void {
+    h.right(x, y);
+    h.fire('pointerup', {...at(x, y), button: 2});
+  }
+
+  it('goes where the right button is let go, lit while it is held', () => {
+    const h = cutter();
+    h.right(26, 20);
+    h.controls.frame(now);
+    expect(h.sent).toEqual([]);
+    expect(h.lit()).toHaveLength(1);
+    h.fire('pointermove', at(25, 23));
+    h.fire('pointerup', {...at(25, 23), button: 2});
+    expect(h.sent).toEqual([order(25, 23)]);
+    now += 20;
+    h.controls.frame(now);
+    expect(h.lit()).toBeNull();
+    // Held where it was ordered until the sim answers.
+    expect(workAim()).toMatchObject({...tile(25, 23), moving: false});
+  });
+
+  it('stops at the edge of the circle it may be put in, and says so', () => {
+    const h = cutter();
+    putAt(h, 40, 20);
+    putAt(h, 38, 38);
+    expect(h.sent).toEqual([order(32, 20), order(28, 28)]);
+    expect(notice()).toBe(WORK_AREA_FAR_WORDS);
+  });
+
+  it('comes home to a right click on the building', () => {
+    const h = cutter();
+    putAt(h, 26, 20);
+    putAt(h, 20, 20);
+    expect(h.sent.at(-1)).toEqual(order(20, 20));
+  });
+
+  it('is dragged by its ring, not by what lies inside', () => {
+    const h = cutter();
+    // Seven and a quarter tiles east of the middle: on the ring.
+    h.fire('pointerdown', at(27.25, 20));
+    h.fire('pointermove', at(30.25, 22));
+    h.fire('pointerup', at(30.25, 22));
+    expect(h.sent).toEqual([order(23, 22)]);
+    expect(selectedBuilding()?.id).toBe(900);
+  });
+
+  it('leaves the corner of the square alone: the ring is round', () => {
+    const h = cutter();
+    h.fire('pointerdown', at(26, 26));
+    h.fire('pointermove', at(29, 27));
+    h.fire('pointerup', at(29, 27));
+    expect(h.sent).toEqual([]);
+  });
+
+  it('is left where it was by Escape', () => {
+    const h = cutter();
+    h.right(26, 20);
+    h.key('Escape');
+    h.fire('pointerup', {...at(26, 20), button: 2});
+    expect(h.sent).toEqual([]);
+    expect(workAim()).toBeNull();
+    expect(selectedBuilding()?.id).toBe(900);
+  });
+
+  it('is nobody’s to move while watching', () => {
+    const h = cutter(false);
+    putAt(h, 26, 20);
+    expect(h.sent).toEqual([]);
+  });
+
+  it('is not offered for a building that stays put', () => {
+    const h = setup();
+    h.building(900, 20, 20, ME);
+    h.click(20, 20);
+    h.right(26, 20);
+    expect(h.sent).toEqual([]);
   });
 });

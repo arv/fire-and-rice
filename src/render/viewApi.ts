@@ -138,6 +138,9 @@ export interface MatchView {
   setGhost(ghost: Ghost | null): void;
   /** Draw a reach on the ground; null clears it. */
   setReach(reach: ViewReach | null): void;
+  /** Light up these tiles, which a work area being moved would cover; null
+   * clears them. */
+  setWorkMarks(tiles: readonly number[] | null): void;
   /** Draw the debug overlay's tints and arrows; null clears them. */
   setDebugOverlay(overlay: DebugOverlay | null): void;
   /** Centre the camera on a tile. */

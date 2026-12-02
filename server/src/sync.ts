@@ -232,6 +232,8 @@ function redactBuilding(b: BuildingSnap): BuildingSnap {
     ...b,
     paused: false,
     priority: false,
+    workX: -1,
+    workY: -1,
     needs: {},
     refund: {},
     inputs: {},

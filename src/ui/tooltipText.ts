@@ -6,6 +6,7 @@
 import type {EditorTool} from '../editor/tools';
 import type {BuildingSnap} from '../protocol/messages';
 import {
+  WORK_AREA_REACH,
   buildingDef,
   FORESTER_PLANT_TICKS,
   TREE_MATURE_TICKS,
@@ -374,6 +375,12 @@ export const PEOPLE_WORDS = `Your people and their limit. Soldiers count. The li
 export const TIER_WORDS =
   'What you can build. A finished fort opens tier II and the two policies, a castle tier III.';
 
+export const WORK_AREA_RATE_WORDS =
+  'On average over what lies in the area, with carriers keeping up. Past the building’s own reach, every tile adds the walk there and back to each trip.';
+export const WORK_AREA_HOME_WORDS =
+  'Centre the work area on the building again.';
+export const WORK_AREA_FAR_WORDS = `As far as it goes: ${WORK_AREA_REACH} tiles from the building.`;
+
 /** What to do about a building's status, under its few words. */
 const STATUS_ADVICE: Readonly<Record<BuildingStatus, string>> = {
   [Status.ok]: 'Nothing is holding it up.',
@@ -399,8 +406,14 @@ export function statusWords(b: BuildingSnap): string {
   if (!built && status === Status.noTool) {
     return 'A builder needs a hammer, and none is in your stores.';
   }
-  if (built && status === Status.noResource && b.type === B.forester) {
-    return 'There is no room for another tree within its reach.';
+  if (
+    built &&
+    status === Status.noResource &&
+    buildingDef(b.type).movableArea
+  ) {
+    return b.type === B.forester
+      ? 'There is no room for another tree in its work area. The area can be moved.'
+      : 'Nothing is left in its work area that can be got at. The area can be moved.';
   }
   if (built && status === Status.noInput && b.type === B.market) {
     if (b.missing === Good.coin) {
