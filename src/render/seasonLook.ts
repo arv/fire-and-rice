@@ -383,8 +383,9 @@ const YEAR_OF: readonly Key[][] = [
   FERN,
 ];
 
-/** How much snow a crown holds, by kind, in full winter: pines most. */
-const GRIP = [0.1, 0.1, 0.1, 0.75, 0.2, 0.35] as const;
+/** How far frost takes a crown, by kind, in full winter: the evergreens
+ * wholly; what a broadleaf has left of its leaves, and the ferns, less. */
+const GRIP = [0.6, 0.6, 0.6, 1, 0.65, 0.75] as const;
 
 /** What a kind of tree looks like at a moment of the year. */
 export interface LeafLook {

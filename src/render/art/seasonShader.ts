@@ -167,8 +167,8 @@ varying vec3 vSeasonB;
 varying vec4 vSeasonC;
 varying vec3 vSeasonShade;
 varying float vSeasonCard;
-varying float vSeasonUp;
-varying float vSeasonLeafy;`;
+varying float vSeasonLeafy;
+varying vec4 vSeasonFrost;`;
 
 /** The leaves' share of a vertex: whether it is green, the card it is part of
  * (the lit direction is the card's, whichever vertex), and what the tree is
@@ -184,16 +184,34 @@ ${SEEDS}
   // cover, share in the second colour, recolour, snow it holds
   vSeasonC = vec4( r0.a, r1.a, r2.x, r2.w * uSnow );
   vSeasonCard = seasonHash( normal.xz * 91.7 + normal.y * 17.3 + seasonSeed.gb * 53.1 );
-  vSeasonUp = normal.y;
   // The summer's own variety: some trees a cooler green, the odd one ochre.
   vec3 cool = mix( vec3( 1.0 ), vec3( 0.46, 0.58, 0.39 ), seasonSeed.b * 0.35 );
   vec3 ochre = mix( vec3( 1.0 ), vec3( 0.84, 0.63, 0.26 ), 0.4 );
   vSeasonShade = seasonSeed.b > 0.87 ? ochre : cool;
   #ifdef USE_COLOR
   vSeasonLeafy = smoothstep( 0.78, 0.9, color.g / max( max( color.r, color.b ), 0.001 ) );
+  float frostLit = sqrt( clamp( dot( color, vec3( 0.3, 0.59, 0.11 ) ) / 0.19, 0.0, 1.0 ) );
   #else
   vSeasonLeafy = 1.0;
+  float frostLit = 0.8;
   #endif
+  // Frost, worked out here rather than for every pixel: how much and what
+  // colour. A crown is frosted all over, white where it faces the sky, is
+  // painted in the sun and stands high, mint where it does less, and a deep
+  // teal green underneath and deep inside. A bare bough keeps a thin line of
+  // snow on its upper side, and a trunk none.
+  float frostUp = normal.y;
+  float frostHigh = smoothstep( 0.05, 0.85, transformed.y );
+  float frostCover = clamp( -0.12 + frostUp * 0.42 + frostLit * 0.5 + frostHigh * 0.2, 0.0, 1.0 );
+  vec3 frostDeep = vec3( 0.03, 0.1, 0.09 );
+  vec3 frostMint = vec3( 0.3, 0.5, 0.44 );
+  vec3 frostColour = frostCover < 0.5
+    ? mix( frostDeep, frostMint, frostCover * 2.0 )
+    : mix( frostMint, ${SNOW_ALBEDO}, frostCover * 2.0 - 1.0 );
+  float leafFrost = vSeasonC.w * mix( 0.6, 0.95, frostCover );
+  float boughFrost = uSnow * smoothstep( 0.45, 0.85, frostUp ) * 0.9;
+  vSeasonFrost = vec4( frostColour, mix( boughFrost, leafFrost, vSeasonLeafy ) );
+  vSeasonFrost.rgb = mix( ${SNOW_ALBEDO}, vSeasonFrost.rgb, vSeasonLeafy );
 }`;
 
 /** `solid` is a leaf mass's dark heart, `cards` come away with the cover. */
@@ -212,9 +230,14 @@ const LEAF_FRAGMENT = (cards: boolean): string => /* glsl */ `
   float second = step( fract( vSeasonCard * 13.7 + 0.31 ), vSeasonC.y );
   vec3 tint = mix( vSeasonA, vSeasonB, second );
   base = mix( base, min( tint * rel, vec3( 1.5 ) ), vSeasonC.z * vSeasonLeafy );
-  // Snow, on what faces the sky, in patches.
-  float lies = smoothstep( 0.45, 0.9, vSeasonUp ) * step( vSeasonCard, 0.78 );
-  base = mix( base, ${SNOW_ALBEDO}, min( 1.0, vSeasonC.w * lies * vSeasonLeafy ) );
+  // Frost, over the whole crown, keeping the sprig's own strokes.
+  #ifdef USE_COLOR
+  vec3 sprig = diffuseColor.rgb / max( vColor.rgb, vec3( 0.002 ) );
+  #else
+  vec3 sprig = diffuseColor.rgb / max( diffuse, vec3( 0.002 ) );
+  #endif
+  float strokes = clamp( 0.55 + dot( sprig, vec3( 0.3, 0.59, 0.11 ) ) * 0.5, 0.6, 1.1 );
+  base = mix( base, vSeasonFrost.rgb * strokes, vSeasonFrost.a );
   diffuseColor.rgb = base;
 }`;
 
