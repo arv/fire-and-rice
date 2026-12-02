@@ -13,7 +13,7 @@ import * as Match from '../sim/ids/matchStateEnum.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
 import type {BuildingTypeId} from '../sim/ids/types.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
-import {loadGameArt} from './art/gameArt.ts';
+import {ART_STEPS, loadGameArt, watchArtProgress} from './art/gameArt.ts';
 import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
 import type {LandscapeLayer} from './art/landscapeLayer.ts';
 import {Buildings, floorUnder} from './buildings.ts';
@@ -72,6 +72,10 @@ export interface WorldView extends MatchView {
   stats(): ViewStats;
   /** Set the camera's distance, within its limits. */
   setDistance(distance: number): void;
+  /** Settles once the art is in, its shaders compiled and the first
+   * frames can be drawn without a stall; where there is no art, at once.
+   * Never rejects. */
+  ready: Promise<void>;
 }
 
 /** Badge size in CSS pixels: a little smaller from far off. */
@@ -248,8 +252,12 @@ export function createMatchView(init: MatchViewInit): WorldView {
   // with the private folder is a second or so, once for the page.
   let artState: ViewStats['art'] = 'loading';
   let disposed = false;
+  // The art's own steps, then the shaders of the three layers.
+  const STEPS = ART_STEPS + 3;
+  const progress = (done: number): void => init.onProgress?.(done, STEPS);
   const takeArt = async (): Promise<void> => {
-    const art = await loadGameArt();
+    const unwatch = watchArtProgress(progress);
+    const art = await loadGameArt().finally(unwatch);
     if (!art || disposed) {
       artState = 'none';
       return;
@@ -258,7 +266,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
     const walking = art.peopleLayer(fog);
     // Compiled now, so that the first frame with it does not stall.
     await renderer.compileAsync(built.group, camera.three, scene);
+    progress(ART_STEPS + 1);
     await renderer.compileAsync(walking.group, camera.three, scene);
+    progress(ART_STEPS + 2);
     if (disposed) {
       built.dispose();
       walking.dispose();
@@ -282,6 +292,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       scene.add(grown.group);
     }
     showMarks();
+    progress(STEPS);
     artState = 'on';
   };
 
@@ -414,7 +425,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
 
-  takeArt().catch((error: unknown) => {
+  const ready = takeArt().catch((error: unknown) => {
     artState = 'none';
     console.error('The art could not be drawn:', error);
   });
@@ -692,5 +703,6 @@ export function createMatchView(init: MatchViewInit): WorldView {
       programs: renderer.info.programs?.length ?? 0,
     }),
     setDistance: d => camera.setDistance(d),
+    ready,
   };
 }

@@ -43,15 +43,22 @@ export interface GameArt {
   loadMs: number;
 }
 
-export async function loadArt(): Promise<GameArt> {
+export async function loadArt(
+  report: (done: number) => void = () => {},
+): Promise<GameArt> {
   const start = performance.now();
   const library = await loadArtLibrary('/art/');
+  report(1);
   const atlas = new ArtAtlas();
   const buildings = await BuildingKit.make(library, atlas);
+  report(2);
   const builtMs = performance.now() - start;
   const units = await makeUnitKit(library, atlas);
+  report(3);
   const goods = await GoodsKit.make(library, atlas);
+  report(4);
   const landscape = await LandscapeKit.make(library, atlas);
+  report(5);
   const loadMs = performance.now() - start;
   console.info(
     `Art ready in ${loadMs.toFixed(0)} ms: buildings ${builtMs.toFixed(0)} ms, ` +

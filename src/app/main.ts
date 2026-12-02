@@ -6,6 +6,7 @@ import {bindFullscreenKeys} from '../ui/fullscreen';
 import {mountMenu, unmountMenu} from '../ui/MenuApp';
 import {resetMatchState} from '../ui/store';
 import {clearFatal, fatal, showFatal} from './fatalScreen';
+import {hideLoading, showLoading} from './loadingScreen';
 import {configFromUrl, type GameConfig} from './gameConfig';
 import type {MatchOptions} from './matchScreen';
 import {parseReplay} from './replay';
@@ -101,8 +102,16 @@ async function runMatch(
   opts: MatchOptions,
   key: string,
 ): Promise<Screen> {
-  const {runMatch: build} = await import('./matchScreen');
-  return build(config, opts, key);
+  // Up before the chunk is fetched; the match takes it down when it can be
+  // looked at, and so does a match that fails or is replaced.
+  const claim = showLoading();
+  try {
+    const {runMatch: build} = await import('./matchScreen');
+    return await build(config, opts, key);
+  } catch (err) {
+    hideLoading(claim);
+    throw err;
+  }
 }
 
 /**

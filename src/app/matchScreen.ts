@@ -50,6 +50,7 @@ import {showFatal} from './fatalScreen';
 import {stampName} from './fileStore';
 import {missionUrl, type GameConfig} from './gameConfig';
 import {HiddenSync} from './hiddenSync';
+import {hideLoading, progressLoading, showLoading} from './loadingScreen';
 import {WorldMirror} from './mirror';
 import type {ReplayData} from './replay';
 import {saveReplayFile, stageReplay} from './replayStore';
@@ -75,6 +76,11 @@ function ceremonyNews(rank: number): string {
     ? `${earned}, and a samurai rose to rank ${rank}.`
     : `${earned}.`;
 }
+
+/** How long the match waits for its art before it shows the stand-in
+ * shapes (which the art then replaces as it arrives). A dev server with the
+ * private folder needs a couple of seconds the first time. */
+const ART_PATIENCE_MS = 20_000;
 
 export interface MatchOptions {
   loadData?: string;
@@ -116,9 +122,20 @@ export async function runMatch(
     // needs a clean copy.
     teardown.push(() => canvas.replaceWith(canvas.cloneNode(false)));
 
+    // Behind the loading screen until it can be looked at.
+    const loadingSince = performance.now();
+    const claim = showLoading();
+    teardown.push(() => hideLoading(claim));
+
     const host = new WorkerSimHost(net ? 'net' : 'sim');
     teardown.push(() => host.dispose());
-    const init = await host.start(config, loadData, net, replay);
+    const started = host.start(config, loadData, net, replay);
+    // A solo world (new, loaded or replayed) holds its clock while the art
+    // loads; the message goes in behind the start, before its first tick.
+    // A shared one cannot wait for one seat: it runs on, and the view
+    // catches up once it is ready.
+    if (!net) host.setSpeed(0);
+    const init = await started;
     const mirror = new WorldMirror(init.map, init.buildings);
     const explored =
       init.explored ??
@@ -132,6 +149,7 @@ export async function runMatch(
       units: init.reader,
       viewer: config.myPlayerId,
       ...(explored ? {explored} : {}),
+      onProgress: (done, of) => progressLoading(done, of),
       onContextLoss: lost =>
         setNotice(
           lost
@@ -172,12 +190,8 @@ export async function runMatch(
       host.setSpeed(next);
     };
 
-    // A new mission waits, paused, for its briefing to be read. A saved one
-    // carries on where it stood.
-    if (config.mission !== undefined && !loadData && !replay && !net) {
-      changeSpeed(0);
-      setBriefing('start');
-    }
+    const newMission =
+      config.mission !== undefined && !loadData && !replay && !net;
 
     const controls = new Controls({
       canvas,
@@ -433,6 +447,37 @@ export async function runMatch(
     window.addEventListener('resize', () => view.resize(), {
       signal: listeners.signal,
     });
+
+    // The art, its shaders compiled; or, where there is none or it is too
+    // slow, the stand-ins, which the art replaces if it does come.
+    let patience: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<boolean>(resolve => {
+      patience = setTimeout(() => resolve(true), ART_PATIENCE_MS);
+    });
+    const slow = await Promise.race([view.ready.then(() => false), late]);
+    clearTimeout(patience);
+    if (slow) {
+      console.warn('[match] the art is slow; showing the stand-in shapes');
+      setNotice('The art is slow to load; plain shapes show until it comes.');
+    }
+    // A first frame drawn under the screen, so that the one the player
+    // sees does not hitch on uploads.
+    view.frame(performance.now());
+
+    // The clock starts now. A new mission waits, paused, for its briefing
+    // to be read; a saved one carries on where it stood.
+    if (!net) {
+      if (newMission) {
+        setSpeed(0);
+        setBriefing('start');
+      } else {
+        host.setSpeed(speed());
+      }
+    }
+    hideLoading(claim);
+    console.info(
+      `[match] ready after ${(performance.now() - loadingSince).toFixed(0)} ms`,
+    );
 
     const meter = new FrameMeter();
     let frame = 0;
