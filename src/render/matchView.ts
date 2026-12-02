@@ -15,6 +15,7 @@ import {ART_STEPS, loadGameArt, watchArtProgress} from './art/gameArt.ts';
 import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
 import type {LandscapeLayer} from './art/landscapeLayer.ts';
 import {roofSnow, SNOW_WHITE, snowTint} from './art/seasonShader.ts';
+import {waterWinter} from './art/water.ts';
 import {Buildings, floorUnder} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {OverlayLayer} from './debugOverlay.ts';
@@ -42,7 +43,9 @@ import {
 } from './palette.ts';
 import {
   WINTER_BOUNCE,
+  WINTER_HAZE,
   WINTER_SKY,
+  WINTER_SKY_LIFT,
   WINTER_SUN,
   WINTER_SUN_DIM,
 } from './palette.ts';
@@ -198,6 +201,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const winterSun = new THREE.Color(WINTER_SUN);
   const winterSky = new THREE.Color(WINTER_SKY);
   const winterBounce = new THREE.Color(WINTER_BOUNCE);
+  const dayHaze = new THREE.Color(HAZE);
+  const daySky = new THREE.Color(SKY);
+  const winterHaze = new THREE.Color(WINTER_HAZE);
   const dayLight = {
     sun: new THREE.Color(SUN_LIGHT),
     sky: new THREE.Color(SKY_LIGHT),
@@ -213,20 +219,22 @@ export function createMatchView(init: MatchViewInit): WorldView {
     sunColour: THREE.Color,
     sunStrength: number,
     skyColour: THREE.Color,
+    skyStrength: number,
     warm: number,
     out: THREE.Vector3,
   ): THREE.Vector3 =>
     out.set(
-      (sunColour.r * sunStrength + skyColour.r * SKY_STRENGTH) *
+      (sunColour.r * sunStrength + skyColour.r * skyStrength) *
         (1 + 0.05 * warm),
-      sunColour.g * sunStrength + skyColour.g * SKY_STRENGTH,
-      (sunColour.b * sunStrength + skyColour.b * SKY_STRENGTH) *
+      sunColour.g * sunStrength + skyColour.g * skyStrength,
+      (sunColour.b * sunStrength + skyColour.b * skyStrength) *
         (1 - 0.08 * warm),
     );
   const midwinterLight = snowLight(
     winterSun,
     SUN_STRENGTH * (1 - WINTER_SUN_DIM),
     winterSky,
+    SKY_STRENGTH * (1 + WINTER_SKY_LIFT),
     0.1,
     new THREE.Vector3(),
   );
@@ -582,11 +590,24 @@ export function createMatchView(init: MatchViewInit): WorldView {
         sun.color,
         SUN_STRENGTH * (1 - WINTER_SUN_DIM * winterness),
         sky.color,
+        SKY_STRENGTH * (1 + WINTER_SKY_LIFT * winterness),
         1 - 0.9 * winterness,
         lightNow,
       );
       snowTint.value.copy(midwinterLight).divide(lightNow).multiply(SNOW_WHITE);
-      sky.intensity = SKY_STRENGTH * (1 - 0.2 * gloom);
+      sky.intensity =
+        SKY_STRENGTH * (1 + WINTER_SKY_LIFT * winterness) * (1 - 0.2 * gloom);
+      // Winter's haze is pale and cold and comes nearer.
+      const haze = scene.fog as THREE.Fog;
+      haze.color.lerpColors(dayHaze, winterHaze, winterness);
+      (scene.background as THREE.Color).lerpColors(
+        daySky,
+        winterHaze,
+        winterness * 0.6,
+      );
+      haze.near *= 1 - 0.35 * winterness;
+      haze.far *= 1 - 0.3 * winterness;
+      waterWinter.value = winterness;
 
       if (nowMs - fogAt >= FOG_MS) {
         units.poll(nowMs);
