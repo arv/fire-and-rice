@@ -108,7 +108,7 @@ describe('building panel lines', () => {
 
   it('words a market’s wait by what it was told to sell', () => {
     const market = make(B.market, {status: Status.noInput});
-    expect(statusLine(market).text).toBe('Choose what to sell');
+    expect(statusLine(market).text).toBe('Choose what to trade');
     expect(statusLine({...market, sales: [Good.log]}).text).toBe(
       'Nothing to sell yet',
     );

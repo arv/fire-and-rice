@@ -29,7 +29,7 @@ export const CONSUMER_NAMES: Readonly<Record<ConsumerId, string>> = {
   [C.stipends]: 'Stipends',
   [C.stable]: 'Stables',
   [C.military]: 'Soldiers and garrisons',
-  [C.market]: 'Markets (to sell)',
+  [C.market]: 'Markets',
   [C.teaHouse]: 'Tea houses',
   [C.imports]: 'Harbours (to import)',
 };
@@ -56,8 +56,9 @@ function askersOf(good: GoodId): Set<ConsumerId> {
       out.add(Good.matchlock in r.outputs ? C.smithyMatchlocks : consumer);
     }
   }
-  // A harbour asks for the coin it buys saltpetre with (harbour.ts).
-  if (good === Good.coin) out.add(C.imports);
+  // A harbour asks for the coin it buys saltpetre with (harbour.ts), and a
+  // market for what it buys with (market.ts).
+  if (good === Good.coin) out.add(C.imports).add(C.market);
   if (UPGRADE_DEFS.some(u => has(u.cost))) out.add(C.upgrade);
   if (FOOD_GOODS.includes(good)) out.add(C.workerFood);
   if (good === Good.rice) out.add(C.recruitment);

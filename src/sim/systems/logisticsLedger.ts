@@ -44,8 +44,9 @@ export function produce(
   noteMade(world, owner, good, n);
 }
 
-/** Goods that exist again without anybody having made them (the share a
- * demolished building gives back): in the ledger, not in the statistics. */
+/** Goods that appear without anybody having made them (the share a
+ * demolished building gives back, what a market buys): in the ledger, not
+ * in the statistics, and not toward a mission's "made". */
 export function recover(world: World, good: GoodId, n: number): void {
   if (n > 0) addGoods(getSlice(world, ledgerSlice).produced, good, n);
 }

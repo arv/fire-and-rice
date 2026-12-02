@@ -40,7 +40,9 @@
  * 110: demolishing a building that a mission started with gives back half its
  * materials, as one built in the match always did.
  *
+ * 112: markets can buy goods for coin.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 110;
+export const REPLAY_VERSION = 112;

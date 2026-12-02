@@ -272,6 +272,16 @@ fertilising ×1.25, shrine/temple speed does not apply to seasonal crops.
 per minute. This stops a player from winning by spamming one good. Policies
 change this (section 8).
 
+**Buying:** a market also buys logs, stone, charcoal, rice, fish and the tools,
+at twice their market value, until the seat's stores (and what is on its way to
+them) hold the number the player set. Tools need a fort, as the smithy does;
+before it a seat may buy one only while it has none of that kind, in store or in
+use. Each purchase raises the price by 3%,
+recovering by 1% per minute. One trade takes as long as a sale. Policies and
+castle towns do not change purchase prices, so buying to sell again always
+loses. A good is never bought and sold by one seat at once. Computer players do
+not buy.
+
 ---
 
 ## 8. Policies (the two permanent choices)

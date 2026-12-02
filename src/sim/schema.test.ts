@@ -172,7 +172,20 @@ function busyWorld(): World {
   market.inputs = {[GoodId.rice]: 2, [GoodId.log]: 2};
   hand(market);
   world.players[0]!.priceCut = {[GoodId.stone]: 0.1};
-  run(world, 2);
+  // And one that has begun to buy.
+  const buyer = place(BuildingTypeId.market, 14, -5);
+  buyer.inputs = {[GoodId.coin]: 6};
+  hand(buyer);
+  run(world, 2, [
+    {
+      playerId: 0,
+      cmd: {
+        kind: K.setMarketBuys,
+        buildingId: buyer.id,
+        orders: [{good: GoodId.stone, target: 50}],
+      },
+    },
+  ]);
   market.progress = market.cycleTicks - 1;
   const weired = place(BuildingTypeId.ricePaddy, 14, -10);
   weired.upgrades = [UpgradeId.irrigationWeir];

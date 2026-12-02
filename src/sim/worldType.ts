@@ -44,7 +44,12 @@ export function worldType(
     mapRevision: 0,
   });
   return {
-    sig: `${WORLD_CORE.sig};${slices.map(s => `${s.name}:${s.type.sig}`).join(';')}`,
+    // A slice added later stays out, so that the saves from before it still
+    // match; one whose own shape has changed fails to decode.
+    sig: `${WORLD_CORE.sig};${slices
+      .filter(s => !s.addedLater)
+      .map(s => `${s.name}:${s.type.sig}`)
+      .join(';')}`,
     clone: world =>
       assemble(WORLD_CORE.clone(world), s => s.type.clone(read(world, s))),
     hash(h, world) {
@@ -63,7 +68,11 @@ export function worldType(
     decode(raw) {
       const core = WORLD_CORE.decode(raw);
       const stored = (raw as {slices?: Record<string, unknown>}).slices ?? {};
-      return assemble(core, s => s.type.decode(stored[s.name]));
+      return assemble(core, s =>
+        s.addedLater && stored[s.name] === undefined
+          ? s.init()
+          : s.type.decode(stored[s.name]),
+      );
     },
   };
 }

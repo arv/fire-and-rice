@@ -57,6 +57,7 @@ import * as UnitOrder from '../../src/sim/ids/unitOrderEnum.ts';
 import {inPlayArea, MIRRORED_GRIDS, tileBlocks} from '../../src/sim/map.ts';
 import {awayByBuilding} from '../../src/sim/systems/harvestLeave.ts';
 import {historyOf} from '../../src/sim/systems/history.ts';
+import {buyView, NOT_BUYING} from '../../src/sim/systems/market.ts';
 import {weatherOf} from '../../src/sim/systems/weather.ts';
 import {SeatVision} from '../../src/sim/visibility.ts';
 import type {MapDelta, World} from '../../src/sim/world.ts';
@@ -211,6 +212,8 @@ function redactPlayers(players: PlayerSnap[], seatId: number): PlayerSnap[] {
           ...p,
           stock: {},
           priceCut: {},
+          buyPrices: {},
+          buyBarred: [],
           population: 0,
           populationCap: 0,
           smithy: [],
@@ -235,6 +238,7 @@ function redactBuilding(b: BuildingSnap): BuildingSnap {
     inputs: {},
     stock: {},
     sales: [],
+    buying: NOT_BUYING,
     recipe: -1,
     progress01: 0,
     productivity01: 0,
@@ -261,7 +265,10 @@ function snapLiveBuildings(world: World): Map<EntityId, BuildingSnap> {
   const out = new Map<EntityId, BuildingSnap>();
   for (const b of world.buildings.values()) {
     if (!b.dead) {
-      out.set(b.id, snapBuilding(b, inside.get(b.id), away.get(b.id)));
+      out.set(
+        b.id,
+        snapBuilding(b, inside.get(b.id), away.get(b.id), buyView(world, b)),
+      );
     }
   }
   return out;

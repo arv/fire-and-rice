@@ -81,8 +81,16 @@ function ownWords(b: BuildingSnap, status: BuildingStatus): string | null {
   if (b.type === BuildingTypeId.forester && status === Status.noResource) {
     return 'Nowhere to plant';
   }
-  if (b.type === BuildingTypeId.market && status === Status.noInput) {
-    return b.sales.length === 0 ? 'Choose what to sell' : 'Nothing to sell yet';
+  if (b.type === BuildingTypeId.market) {
+    if (status === Status.noInput) {
+      if (b.missing === GoodId.coin) return 'Waiting for coin';
+      return b.sales.length === 0
+        ? 'Choose what to trade'
+        : 'Nothing to sell yet';
+    }
+    if (status === Status.ok && b.buying.held === 'reached') {
+      return b.progress01 > 0 ? null : 'Nothing to buy';
+    }
   }
   return null;
 }
