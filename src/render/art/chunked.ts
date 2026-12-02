@@ -27,6 +27,9 @@ export interface Design {
   caster?: THREE.BufferGeometry | undefined;
   /** Each one takes a colour of its own. */
   tinted?: boolean;
+  /** What draws the caster into the shadow map, if it is to read the
+   * instance's colour (a tree's shadow thins as its leaves fall). */
+  casterDepth?: THREE.Material | undefined;
   /** Whether shadows fall on it, when not as `shadow` says. */
   receives?: boolean;
 }
@@ -78,6 +81,8 @@ export class Chunked {
           capacity: 32,
           receives: false,
           castOnly: true,
+          colours: design.casterDepth !== undefined && (design.tinted ?? false),
+          depth: design.casterDepth,
         });
         this.group.add(caster.object);
       }
@@ -174,7 +179,7 @@ export class Chunked {
         for (let at = 0; at < list.length; at += STRIDE) {
           matrix.fromArray(list, at);
           mesh.add(matrix, tint.fromArray(list, at + 16));
-          caster?.add(matrix);
+          caster?.add(matrix, tint);
         }
       }
       mesh.end();

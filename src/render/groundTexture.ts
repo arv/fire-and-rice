@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import type {MapSnapshot} from '../protocol/messages.ts';
+import {SNOW_ALBEDO} from './art/seasonShader.ts';
 import {meadowTexture, MEADOW_RANGE} from './meadow.ts';
 import {Painting, pick, random, rgb} from './paintKit.ts';
 import {
@@ -377,8 +378,8 @@ export function groundMaterial(
           // Snow lies thinner where the ground is bare or trodden, but covers a worn
           // patch of meadow as it does the turf round it, and in
           // drifts, so that the ground underneath still reads.
-          float lying = uSnow * clamp(0.66 + rough * 0.55 + tip * 0.25 - max(bare - patchOfEarth * 0.7, 0.0) * 0.3, 0.0, 1.0);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.42, 0.52), lying);
+          float lying = uSnow * clamp(0.9 + rough * 0.4 + tip * 0.25 - max(bare - patchOfEarth * 0.7, 0.0) * 0.45 - packed * 0.35, 0.0, 1.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_ALBEDO}, lying);
         }`,
       );
   };

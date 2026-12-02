@@ -42,6 +42,12 @@ import {
   SUN_LIGHT,
   SUN_STRENGTH,
 } from './palette.ts';
+import {
+  WINTER_BOUNCE,
+  WINTER_SKY,
+  WINTER_SUN,
+  WINTER_SUN_DIM,
+} from './palette.ts';
 import {People} from './people.ts';
 import {nearestPerson} from './picking.ts';
 import {ReachLayer} from './reachLayer.ts';
@@ -190,6 +196,17 @@ export function createMatchView(init: MatchViewInit): WorldView {
   sun.shadow.normalBias = 0.03;
   const sky = new THREE.HemisphereLight(SKY_LIGHT, GROUND_BOUNCE, SKY_STRENGTH);
   scene.add(sky, sun, sun.target);
+  // The light at midwinter: paler and cooler, so that snow comes out white.
+  const winterSun = new THREE.Color(WINTER_SUN);
+  const winterSky = new THREE.Color(WINTER_SKY);
+  const winterBounce = new THREE.Color(WINTER_BOUNCE);
+  const dayLight = {
+    sun: new THREE.Color(SUN_LIGHT),
+    sky: new THREE.Color(SKY_LIGHT),
+    bounce: new THREE.Color(GROUND_BOUNCE),
+  };
+  /** How far the light has turned to winter's, by the sim's tick. */
+  let winterness = 0;
 
   const camera = new Camera(canvas, world.map, init.wholeMapZoom ?? false);
   const fog = new Fog(world.map.size, viewer, init.explored);
@@ -526,7 +543,14 @@ export function createMatchView(init: MatchViewInit): WorldView {
       ground.snow.value += Math.max(-dt / 4, Math.min(dt / 4, snowing - lying));
       roofSnow.value = ground.snow.value;
       const gloom = weather.frame(gameMs, dt, camera.target.x, camera.target.z);
-      sun.intensity = SUN_STRENGTH * (1 - 0.55 * gloom);
+      // The light turns with the snow that lies, so that snow is never lit warm.
+      winterness = ground.snow.value;
+      fog.uniforms.uGradeWarm.value = 1 - 0.9 * winterness;
+      sun.color.lerpColors(dayLight.sun, winterSun, winterness);
+      sky.color.lerpColors(dayLight.sky, winterSky, winterness);
+      sky.groundColor.lerpColors(dayLight.bounce, winterBounce, winterness);
+      sun.intensity =
+        SUN_STRENGTH * (1 - WINTER_SUN_DIM * winterness) * (1 - 0.55 * gloom);
       sky.intensity = SKY_STRENGTH * (1 - 0.2 * gloom);
 
       if (nowMs - fogAt >= FOG_MS) {

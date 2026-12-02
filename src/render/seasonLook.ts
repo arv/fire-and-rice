@@ -330,25 +330,26 @@ const OTHER: Key[] = [
     recolour: 0.8,
     fall: 0.25,
   },
-  {at: 0.75, colour: 0x7a5228, cover: 0.45, recolour: 0.9, fall: 0.2},
-  {at: 0.8, colour: 0x5e4426, cover: 0.2, recolour: 1},
-  {at: 0.9, colour: 0x5e4426, cover: 0.16, recolour: 1},
-  {at: 0.96, colour: 0x9ec04c, cover: 0.45, recolour: 0.9},
+  {at: 0.75, colour: 0x7a5228, cover: 0.4, recolour: 0.9, fall: 0.2},
+  {at: 0.78, colour: 0x6a5a48, cover: 0.06, recolour: 1},
+  {at: 0.82, colour: 0x6a5a48, cover: 0, recolour: 1},
+  {at: 0.9, colour: 0x6a5a48, cover: 0, recolour: 1},
+  {at: 0.96, colour: 0x9ec04c, cover: 0.3, recolour: 0.9},
   {at: 1, colour: 0xb2d860, cover: 0.85, recolour: 0.8},
 ];
 
 /** Pine, cedar and bamboo stay green: fresher at the tips in spring, a little
  * deeper in autumn and cold and dark in winter. */
 const EVERGREEN: Key[] = [
-  {at: 0, colour: 0x2e4a3a, cover: 1, recolour: 0.5},
+  {at: 0, colour: 0x2a4636, cover: 1, recolour: 0.8},
   {at: 0.1, colour: 0x7ab048, cover: 1, recolour: 0.4},
   {at: 0.2, colour: 0x5f9040, cover: 1, recolour: 0.28},
   {at: 0.3, colour: 0x4f7a30, cover: 1, recolour: 0},
   {at: 0.5, colour: 0x4f7a30, cover: 1, recolour: 0},
   {at: 0.62, colour: 0x2a4a2a, cover: 1, recolour: 0.15},
-  {at: 0.75, colour: 0x2e4a3a, cover: 1, recolour: 0.45},
-  {at: 0.9, colour: 0x2e4a3a, cover: 1, recolour: 0.5},
-  {at: 1, colour: 0x2e4a3a, cover: 1, recolour: 0.5},
+  {at: 0.75, colour: 0x2a4636, cover: 1, recolour: 0.6},
+  {at: 0.9, colour: 0x2a4636, cover: 1, recolour: 0.8},
+  {at: 1, colour: 0x2a4636, cover: 1, recolour: 0.8},
 ];
 
 /** Ferns: bright in spring, rust in autumn, dull straw through the winter. */
@@ -383,7 +384,7 @@ const YEAR_OF: readonly Key[][] = [
 ];
 
 /** How much snow a crown holds, by kind, in full winter: pines most. */
-const GRIP = [0.1, 0.1, 0.1, 0.75, 0.15, 0.35] as const;
+const GRIP = [0.1, 0.1, 0.1, 0.75, 0.2, 0.35] as const;
 
 /** What a kind of tree looks like at a moment of the year. */
 export interface LeafLook {
@@ -564,10 +565,25 @@ export function butterflyShare(phase: number): number {
   return through(WINGS, phase, [])[0]!;
 }
 
+/**
+ * How far the light has turned to winter's, 0..1: paler and cooler, so that
+ * snow in the sun comes out white and not the colour of the low warm sun. It
+ * comes in over the first days of winter and goes before spring, as the snow
+ * does, and is nothing in the other seasons.
+ */
+export function winterLight(phase: number): number {
+  const p = wrapPhase(phase);
+  if (p < 0.75) return 0;
+  if (p < 0.8) return ease((p - 0.75) / 0.05);
+  if (p < 0.96) return 1;
+  return 1 - ease((p - 0.96) / 0.04);
+}
+
 /** Everything the shaders and layers need at a tick, in one place. */
 export interface YearLook {
   phase: number;
   crownSnow: number;
+  winterLight: number;
   grass: Tint;
   reed: Tint;
   bloom: number;
@@ -583,6 +599,7 @@ export function yearLook(tick: number): YearLook {
   return {
     phase,
     crownSnow: crownSnow(phase),
+    winterLight: winterLight(phase),
     grass: grassTint(phase),
     reed: reedTint(phase),
     bloom: meadowBloom(phase),

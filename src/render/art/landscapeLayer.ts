@@ -36,6 +36,7 @@ import {
   packSeed,
   seasonalLeaves,
   seasonalPlants,
+  seasonalShadow,
   type PlantMode,
 } from './seasonShader.ts';
 import {FISH, RIPPLE, Shoal} from './shoal.ts';
@@ -144,7 +145,21 @@ export class LandscapeLayer {
       return material;
     };
     applyYear(this.season, yearLook(tick));
-    this.#materials = [solid, cutOut, draped, depth, leaves, frond];
+    // Trees' shadows thin with their leaves; below the trunk's height they
+    // keep it.
+    const shadowDepth = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+    });
+    seasonalShadow(shadowDepth, this.season, METRES_PER_TILE * 0.4);
+    this.#materials = [
+      solid,
+      cutOut,
+      draped,
+      depth,
+      leaves,
+      frond,
+      shadowDepth,
+    ];
     this.#shoal = new Shoal(fog);
     const designs = new Map<string, Design>(this.#shoal.designs);
     for (const key of kit.keys()) {
@@ -176,6 +191,7 @@ export class LandscapeLayer {
         caster,
         // What carries seeds in its colour, not a tint.
         tinted: !atlased || mode === 'flower' || mode === 'litter',
+        casterDepth: caster && paint === 'leaves' ? shadowDepth : undefined,
       });
     }
     this.#materials.push(...plants.values());
