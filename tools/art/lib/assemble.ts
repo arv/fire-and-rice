@@ -212,12 +212,17 @@ async function buildPackFlag(
   cloth.userData['team'] = true;
   cloth.scale.set(1.0 * scale, length, 0.03);
   cloth.position.set(0.62 * scale, top - length, 0);
-  const mon = new THREE.Mesh(blocks.drum, surfaceMaterial('cloth'));
-  mon.rotation.x = Math.PI / 2;
-  mon.scale.set(0.52 * scale, 0.07, 0.52 * scale);
-  mon.position.set(0.62 * scale, top - length * 0.3, 0);
-  for (const mesh of [cloth, mon]) mesh.castShadow = true;
-  group.add(pole, cloth, mon);
+  // A thin cream band along the top and the foot, as the pack's own cloths
+  // are edged, in place of a crest.
+  const bands = [top - 0.1 * scale, top - length + 0.02 * scale].map(y => {
+    const band = new THREE.Mesh(blocks.box, surfaceMaterial('cloth'));
+    band.scale.set(1.0 * scale, 0.08 * scale, 0.04);
+    band.position.set(0.62 * scale, y, 0);
+    band.castShadow = true;
+    return band;
+  });
+  cloth.castShadow = true;
+  group.add(pole, cloth, ...bands);
   group.position.set(...part.at);
   group.rotation.y = (part.turn ?? 0) * RADIANS;
   return group;
