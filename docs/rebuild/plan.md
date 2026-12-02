@@ -431,6 +431,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | Task | State |
 |---|---|
 | Grass, soil and mountains from the `japan` branch (Erik: they "look better" there) | Running: drawing only |
+| Castle built from Synty's own pieces (Erik: the buildings "don't look very similar to the screenshots from Synty") | Running: a sample; the other buildings wait for Erik's verdict |
 | Easy and Hard opponents, the last part of waves 3 to 5 (Erik: "Start now") | Running: takes replay 109. Until merged they play as Normal (Easy waits until minute 30) |
 
 Not started:
