@@ -24,6 +24,7 @@ import {batteryFramePacer} from './framePacer.ts';
 import {FramesInFlight} from './framesInFlight.ts';
 import {box, merge} from './geometry.ts';
 import {GoodsLayer} from './goodsLayer.ts';
+import {GrassField} from './grassField.ts';
 import {Ground} from './ground.ts';
 import {heightAt, rayGround} from './heights.ts';
 import {Markers} from './markers.ts';
@@ -188,6 +189,11 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const camera = new Camera(canvas, world.map, init.wholeMapZoom ?? false);
   const fog = new Fog(world.map.size, viewer, init.explored);
   const ground = new Ground(world.map, fog);
+  // Standing clumps of grass; ?clumps=0 leaves them out, to compare.
+  const grass =
+    new URLSearchParams(location.search).get('clumps') === '0'
+      ? null
+      : new GrassField(world.map, fog, ground.snow, world.buildings);
   const nodes = new Nodes(world.map, fog);
   const buildings = new Buildings(world.map, fog, viewer);
   const goods = new GoodsLayer(fog);
@@ -235,6 +241,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
 
   scene.add(
     ground.group,
+    ...(grass ? [grass.group] : []),
     nodes.group,
     buildings.group,
     goods.group,
@@ -440,6 +447,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
         msg !== undefined && seesEverything(msg, viewer) && fog.lift();
       const tiles = changes.allTiles ? null : changes.tiles;
       ground.refresh(tiles);
+      grass?.refresh(tiles, world.buildings);
       people.prints.refresh(tiles);
       // A new map, or the editor's brush: lay the reach on it again.
       if (tiles === null) {
@@ -508,6 +516,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       landscape?.begin(gameMs, frustum);
       buildings.frame(gameMs, goods, markers, frustum);
       landscape?.frame(gameMs, frustum);
+      grass?.frame(frustum);
       goods.end();
       markers.end();
       renderer.render(scene, camera.three);
@@ -665,6 +674,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
       people.dispose();
       goods.dispose();
       landscape?.dispose();
+      grass?.dispose();
       markers.dispose();
       overlay.dispose();
       weather.dispose();
