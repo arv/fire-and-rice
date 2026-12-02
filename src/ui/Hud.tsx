@@ -3,6 +3,7 @@
  * selected, the control groups and the lines of news.
  */
 import {For, Index, Show, createMemo, type JSX} from 'solid-js';
+import {ROTATE_KEY} from '../input/buildKeys';
 import {
   CHARGE_KEY,
   HOLD_KEY,
@@ -40,6 +41,7 @@ import {
   outcome,
   placing,
   placingProblem,
+  rotatePlacing,
   players,
   selectedUnits,
   simTick,
@@ -412,6 +414,16 @@ function PlacingHint(): JSX.Element {
             <strong>{def().name}</strong>
             <span class="footprint faint">{footprintWords(def())}</span>
             <span>{siteWords(def())}</span>
+            <TipButton
+              tip={{
+                title: 'Rotate',
+                shortcut: ROTATE_KEY,
+                text: 'Turn the building a quarter. Carriers come and go by its door.',
+              }}
+              onClick={rotatePlacing}
+            >
+              Rotate <kbd>{ROTATE_KEY}</kbd>
+            </TipButton>
             <Show when={placingProblem()}>
               {why => (
                 <span class="problem">

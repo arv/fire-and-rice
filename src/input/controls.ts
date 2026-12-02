@@ -18,7 +18,7 @@
  *   and the same number again goes there.
  * - B, a category's letter, then a building's picks it up to be placed
  *   (buildKeys.ts). The chord takes every letter until it ends; a locked
- *   building says what it needs instead.
+ *   building says what it needs instead. R turns the one in hand.
  * - Space pauses; Escape backs out, and with nothing left to back out of
  *   leaves full screen (ui/fullscreen.ts).
  */
@@ -35,7 +35,6 @@ import type {SimCommand} from '../sim/commands';
 import {buildingDef} from '../sim/defs/buildings';
 import {unitDef} from '../sim/defs/units';
 import {
-  FACE_SOUTH,
   footprintCentre,
   footprintOf,
   forEachFootprintTile,
@@ -61,6 +60,8 @@ import {
   myPlayerId,
   orderMode,
   placing,
+  placingFacing,
+  rotatePlacing,
   players,
   selectedBuilding,
   selectedUnits,
@@ -86,6 +87,7 @@ import {
   BUILD_CHORD_KEY,
   buildTab,
   chordStep,
+  ROTATE_KEY,
   type BuildChord,
 } from './buildKeys';
 import {ControlGroups, keyDigit, type ControlGroup} from './groups';
@@ -738,6 +740,7 @@ export class Controls {
       type,
       x,
       y,
+      placingFacing(),
     );
     setPlacingProblem(problem);
     this.#ghostAt = {id: -1, type, owner: myPlayerId(), x, y};
@@ -745,7 +748,7 @@ export class Controls {
       building: type,
       x,
       y,
-      facing: FACE_SOUTH,
+      facing: placingFacing(),
       ok: problem === null,
     });
   }
@@ -779,7 +782,13 @@ export class Controls {
     if (!at) return;
     const {x, y} = this.#siteAt(type, at);
     this.#init.send([
-      {kind: CommandKind.build, building: type, x, y, facing: FACE_SOUTH},
+      {
+        kind: CommandKind.build,
+        building: type,
+        x,
+        y,
+        facing: placingFacing(),
+      },
     ]);
     if (!keepArmed) setPlacing(null);
   }
@@ -1025,6 +1034,10 @@ export class Controls {
         if (e.repeat) return;
         if (chord) this.#chordKey(chord, letter);
         else setBuildChord({tab: null});
+        return;
+      }
+      if (letter === ROTATE_KEY && placing() !== null) {
+        if (!e.repeat) rotatePlacing();
         return;
       }
       if (selectedUnits().length === 0) return;

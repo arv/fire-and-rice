@@ -26,6 +26,7 @@ import {
   notice,
   orderMode,
   placing,
+  placingFacing,
   resetMatchState,
   selectedUnits,
   setNotice,
@@ -742,6 +743,20 @@ describe('build keys', () => {
     // And gives them back.
     h.key('s');
     expect(h.sent).toMatchObject([{kind: K.stopUnits}]);
+  });
+
+  it('turns the building in hand with R, and the next one starts over', () => {
+    const h = setup();
+    h.type('bmwr');
+    h.click(30, 40);
+    expect(h.sent).toMatchObject([{kind: K.build, facing: 1}]);
+    h.type('bmw');
+    expect(placingFacing()).toBe(0);
+    h.type('rrrr');
+    expect(placingFacing()).toBe(0);
+    h.type('rbmq');
+    expect(placing()).toBe(BuildingTypeId.quarry);
+    expect(placingFacing()).toBe(0);
   });
 
   it('takes an armed order back only once a building is picked', () => {
