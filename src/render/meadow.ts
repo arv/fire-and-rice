@@ -40,7 +40,7 @@ export function soilAt(x: number, z: number): number {
     vnoise(61, x, z, 8.5) * 0.58 +
     vnoise(63, x, z, 3.1) * 0.29 +
     vnoise(67, x, z, 1.3) * 0.13;
-  const t = Math.min(1, Math.max(0, (n - 0.58) / 0.14));
+  const t = Math.min(1, Math.max(0, (n - 0.55) / 0.14));
   return t * t * (3 - 2 * t);
 }
 
