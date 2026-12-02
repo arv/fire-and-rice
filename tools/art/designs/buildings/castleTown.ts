@@ -1,52 +1,159 @@
 /**
- * Castle town, tier III: a shopping street. Four tile-roofed shops line a
- * road that runs in from the south, and a two-storey merchant house closes
- * its far end. The street runs away from the camera so that it stays open to
- * view, and neighbouring roofs turn their ridges crosswise so the cluster
- * does not read as one big roof.
+ * Castle town (L): a shopping street. Four shops open onto a street that runs
+ * in from the south, under the pack's grey-blue tiles, and the two-storey
+ * house of the leading merchant closes its far end. The street runs away from
+ * the camera so it stays open to view: each row of two shops lies under one
+ * long roof along the street, and the merchant's roof turns across it.
+ *
+ * Every shop is a little different, each from the pack's own shop pieces:
+ * the sake seller behind a red-framed counter, the rice dealer under hanging
+ * shop curtains, the potter's wares under a patterned cloth, and a general
+ * store under a tiled hood with a painted sign.
+ *
+ * Still made by our code: only the dark inside the open shops.
+ * (Two shops share a roof to stay within the triangle budget: each roof's
+ * gable ends cost about 2,900 triangles.)
  */
-import {block, house, piece} from '../../recipes/kit.ts';
-import type {HouseSpec} from '../../recipes/kit.ts';
+import {darkRoom, piece} from '../../recipes/kit.ts';
+import type {WallKind} from '../../recipes/kit.ts';
+import {walls} from '../../recipes/kitCulture.ts';
+import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
-/** A tile-roofed shop. Its door is in whichever side faces the street. */
-function shop(spec: Omit<HouseSpec, 'roof' | 'back'>): Part[] {
-  return house({...spec, back: ['plain'], roof: 'tile'});
+/** Every shop is this wide and deep, with walls this high. */
+const WIDE = 2.8;
+const DEEP = 3;
+const SHOP_HIGH = 2.6;
+/** The middle of each row of shops, east or west of the street. */
+const ROW = 3.6;
+/** The two shops' middles along a row: the back one, then the front. */
+const BACK = -0.3;
+const FRONT = 3.4;
+/** Where the row's eave skirt ends over the street: wares stand past it. */
+const STALL = ROW - WIDE / 2 - 0.85;
+
+/**
+ * A shop's walls and its dark inside. `side` is -1 west of the street, 1
+ * east. A back shop is open to the street; a front shop is open to the
+ * south, to the way in and the camera.
+ */
+function shop(side: -1 | 1, z: number): Part[] {
+  const x = side * ROW;
+  const front = z === FRONT;
+  const street: WallKind[] = front ? ['lattice'] : [];
+  const outer: WallKind[] = ['plain'];
+  return [
+    ...walls({
+      at: [x, 0, z],
+      size: [WIDE, DEEP],
+      height: SHOP_HIGH,
+      front: front ? [] : ['slats'],
+      back: ['plain'],
+      left: side === -1 ? outer : street,
+      right: side === -1 ? street : outer,
+    }),
+    darkRoom([x, 0.02, z], [WIDE - 0.4, SHOP_HIGH - 0.3, DEEP - 0.4]),
+  ];
 }
 
-/** The two-storey house of the town's leading merchant. */
-function merchantHouse(): Part[] {
+/** The one long roof over a row of two shops, its ridge along the street. */
+function row(side: -1 | 1): Part[] {
+  const run = WIDE / 2 + 0.35;
+  const rise = 1.3;
+  return tileGable({
+    at: [side * ROW, eaveY(SHOP_HIGH, WIDE / 2, run, rise), (BACK + FRONT) / 2],
+    turn: 90,
+    length: FRONT - BACK + DEEP + 0.3,
+    run,
+    rise,
+    overhang: 0.45,
+    colour: 'blue',
+  });
+}
+
+/** Sake, sold over a red-framed counter set out in the street. */
+function sakeShop(): Part[] {
+  const x = -STALL;
   return [
-    ...house({
-      at: [0, 0, -4.1],
+    ...shop(-1, BACK),
+    piece('SM_Bld_Wall_Shop_Front_01', [x - 0.55, 0, BACK], 90, 0.6),
+    piece('SM_Prop_Sake_Bottle_02', [x - 0.2, 0.42, BACK - 0.4]),
+    piece('SM_Prop_Sake_Bottle_03', [x - 0.25, 0.42, BACK + 0.3]),
+    piece('SM_Prop_Sake_Barrel_01', [x, 0, BACK + 1.25], 30, 0.75),
+    piece('SM_Prop_Sign_01', [x, 0, BACK - 1.3], 90, 0.9),
+  ];
+}
+
+/** Rice, under shop curtains hung across its open south front. */
+function riceShop(): Part[] {
+  const x = -ROW;
+  const z = FRONT + DEEP / 2;
+  return [
+    ...shop(-1, FRONT),
+    piece('SM_Bld_Wall_Shop_Front_02', [x, 1.05, z + 0.05], 0, [1.05, 1, 1]),
+    piece('SM_Prop_StrawBag_01', [x - 0.75, 0, z + 0.5], 10),
+    piece('SM_Prop_StrawBag_01', [x + 0.15, 0, z + 0.55], -15),
+    piece('SM_Prop_Basket_02', [x + 0.9, 0, z + 0.45], 0, 1.2),
+  ];
+}
+
+/** The potter's wares on a stall under a patterned cloth, in the street. */
+function potter(): Part[] {
+  const x = STALL;
+  return [
+    ...shop(1, BACK),
+    piece('SM_Bld_Awning_02', [x + 0.2, 0, BACK], -90, [1.35, 1, 1]),
+    piece('SM_Prop_Table_01', [x - 0.2, 0, BACK], 0, [1, 1.3, 1.1]),
+    piece('SM_Prop_Vase_06', [x - 0.2, 0.4, BACK - 0.5]),
+    piece('SM_Prop_Vase_02', [x - 0.2, 0.4, BACK]),
+    piece('SM_Prop_Pot_03', [x - 0.2, 0.4, BACK + 0.5], 0, 0.8),
+    piece('SM_Prop_Pot_01', [x, 0, BACK + 1.25]),
+  ];
+}
+
+/** A general store: shelves under a tiled hood on its south front, and a
+ * painted sign. */
+function store(): Part[] {
+  const x = ROW;
+  const z = FRONT + DEEP / 2;
+  return [
+    ...shop(1, FRONT),
+    piece('SM_Bld_Awning_04', [x, 0, z + 0.2], 0, [1.1, 0.85, 0.8]),
+    piece('SM_Prop_Shelf_03', [x, 0, z + 0.2], 0, 0.9),
+    piece('SM_Prop_Bowl_03', [x - 0.4, 0.5, z + 0.2], 0, 1.2),
+    piece('SM_Prop_Pot_02', [x + 0.35, 0.5, z + 0.2]),
+    piece('SM_Prop_Sign_02', [STALL + 0.1, 0, z + 0.3], 0, 0.8),
+  ];
+}
+
+/** The tall house of the town's leading merchant. */
+function merchantHouse(): Part[] {
+  const z = -4.1;
+  const high = 3.2;
+  const run = 1.75;
+  const rise = 1.6;
+  return [
+    ...walls({
+      at: [0, 0, z],
       size: [7, 2.8],
-      height: 2.8,
+      height: high,
       front: ['lattice', 'door', 'lattice'],
       back: ['plain', 'plain', 'plain'],
-      left: ['slats'],
-      right: ['slats'],
-      roof: 'tile',
-      rise: 1.6,
-      eaves: [0.5, 0.45],
+      left: ['plain'],
+      right: ['plain'],
     }),
-    // Its upper room, rising through the lower roof.
-    ...house({
-      at: [0, 3.15, -4.1],
-      size: [4.2, 1.8],
-      height: 1.9,
-      front: ['lattice', 'lattice'],
-      back: ['plain', 'plain'],
-      left: ['lattice'],
-      right: ['lattice'],
-      roof: 'tile',
-      rise: 1.3,
-      eaves: [0.5, 0.5],
+    ...tileGable({
+      at: [0, eaveY(high, 1.4, run, rise), z],
+      length: 7.8,
+      run,
+      rise,
+      overhang: 0.7,
+      colour: 'blue',
     }),
-    // Its goods under a patterned awning on two poles: the bright spot at the
-    // end of the street.
-    piece('SM_Bld_Awning_02', [0, 0, -2.65], 0, [1.3, 1, 1]),
-    piece('SM_Prop_Shelf_03', [0, 0, -2], 0, 0.9),
-    piece('SM_Prop_Shelf_03_Insert_01', [0, 0, -2], 0, 0.9),
+    // Its goods under a patterned awning: the bright spot at the street's end.
+    piece('SM_Bld_Awning_03', [0, 2.2, z + 1.45], 0, [1.4, 1, 1]),
+    piece('SM_Prop_Box_01', [-1.2, 0, z + 1.9], 10, 1.2),
+    piece('SM_Prop_Chest_01', [1.3, 0, z + 1.95], -10, 0.8),
   ];
 }
 
@@ -54,86 +161,19 @@ const castleTown: BuildingRecipe = {
   key: 'castleTown',
   name: 'Castle town',
   size: 3,
-  tell: 'a street of tile-roofed shops with indigo awnings',
+  tell: 'a street of tile-roofed shops, each with its own front and sign',
   parts: [
-    // The road, of beaten earth.
-    block('box', 'clay', [0, 0, 1.7], [3.3, 0.04, 8.5]),
     ...merchantHouse(),
-
-    // West side of the street, back then front.
-    ...shop({
-      at: [-3.5, 0, -0.45],
-      size: [3.5, 2.6],
-      height: 2.5,
-      front: ['slats'],
-      left: ['plain'],
-      right: ['door'],
-      rise: 1.4,
-      ridge: 'z',
-      eaves: [0.3, 0.45],
-    }),
-    ...shop({
-      at: [-3.5, 0, 3.2],
-      size: [3.5, 2.8],
-      height: 2.7,
-      front: ['lattice'],
-      left: ['plain'],
-      right: ['door'],
-      rise: 1.5,
-      eaves: [0.3, 0.45],
-    }),
-    // East side.
-    ...shop({
-      at: [3.5, 0, -0.45],
-      size: [3.5, 2.6],
-      height: 2.7,
-      front: ['lattice'],
-      left: ['door'],
-      right: ['plain'],
-      rise: 1.5,
-      eaves: [0.3, 0.45],
-    }),
-    ...shop({
-      at: [3.5, 0, 3.2],
-      size: [3.5, 2.8],
-      height: 2.5,
-      front: ['slats'],
-      left: ['door'],
-      right: ['plain'],
-      rise: 1.4,
-      ridge: 'z',
-      eaves: [0.3, 0.45],
-    }),
-
-    // Awnings over the street, each on a shop wall.
-    piece('SM_Bld_Awning_01', [-1.68, 2.05, -0.45], 90),
-    piece('SM_Bld_Awning_03', [-1.68, 2.05, 3.2], 90, 0.95),
-    piece('SM_Bld_Awning_03', [1.68, 2.05, -0.45], -90, 0.95),
-    piece('SM_Bld_Awning_01', [1.68, 2.05, 3.2], -90),
-    // And over the two fronts that face the way in.
-    piece('SM_Bld_Awning_01', [-3.5, 2.05, 4.66], 0, [1.25, 1, 1]),
-    piece('SM_Bld_Awning_01', [3.5, 2.05, 4.66], 0, [1.25, 1, 1]),
-
+    ...sakeShop(),
+    ...riceShop(),
+    ...potter(),
+    ...store(),
+    // One long roof over each row of two shops.
+    ...row(-1),
+    ...row(1),
     // Standing lanterns either side of the way in.
-    piece('SM_Prop_Lantern_Post_04', [-1.35, 0.03, 5.55]),
-    piece('SM_Prop_Lantern_Post_04', [1.35, 0.03, 5.55]),
-
-    // Wares set out along the walls.
-    piece('SM_Prop_Barrel_01', [-4.7, 0, 5.2]),
-    piece('SM_Prop_Barrel_02', [-3.9, 0, 5.25]),
-    piece('SM_Prop_Basket_01', [-2.9, 0, 5.2], 0, 1.3),
-    piece('SM_Prop_Basket_02', [-2.2, 0, 5.15], 0, 1.3),
-    piece('SM_Prop_StrawBag_Pile_01', [4.3, 0, 5.25], 0, 0.7),
-    piece('SM_Prop_Pot_03', [2.8, 0, 5.2]),
-    piece('SM_Prop_Vase_06', [2.2, 0, 5.15]),
-    piece('SM_Prop_Barrel_02', [-1.3, 0, 0.5], 0, 0.8),
-    piece('SM_Prop_Basket_02', [1.2, 0, -1.2], 0, 1.4),
-
-    // Stores in the back corners.
-    piece('SM_Prop_StrawBag_Pile_01', [-4.9, 0, -3.9], 90, 0.9),
-    piece('SM_Prop_Barrel_01', [4.7, 0, -3.5]),
-    piece('SM_Prop_Barrel_02', [5.2, 0, -4.4]),
-    piece('SM_Prop_Barrel_01', [4.7, 0, -5.2]),
+    piece('SM_Prop_Lantern_08', [-1.4, 0, 5.55]),
+    piece('SM_Prop_Lantern_08', [1.4, 0, 5.55]),
   ],
 };
 
