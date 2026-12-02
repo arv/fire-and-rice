@@ -44,6 +44,7 @@ import {
 import {People} from './people.ts';
 import {nearestPerson} from './picking.ts';
 import {ReachLayer} from './reachLayer.ts';
+import {yearLook} from './seasonLook.ts';
 import {SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
@@ -456,6 +457,8 @@ export function createMatchView(init: MatchViewInit): WorldView {
       if (msg) {
         tick = msg.tick;
         landscape?.setTime(tick);
+        const year = yearLook(tick).grass;
+        ground.grass.value.set(...year.colour, year.amount);
         seasonal = buildings.setTime(msg.tick);
         const winter = seasonAt(msg.tick) === Season.winter;
         weather.setWinter(winter);

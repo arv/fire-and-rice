@@ -38,6 +38,8 @@ export class Ground {
   readonly group = new THREE.Group();
   /** How much snow lies, 0..1. */
   readonly snow = {value: 0};
+  /** The year's tint of the grass: linear colour, and how far it takes. */
+  readonly grass = {value: new THREE.Vector4()};
   /** The ground's lowest and highest points, for picking. */
   range: {low: number; high: number};
   #map: MapSnapshot;
@@ -72,7 +74,7 @@ export class Ground {
     geometry.computeVertexNormals();
     const paint = new PathPaint(map);
     this.#pathPaint = paint;
-    const material = groundMaterial(this.snow, paint.texture, size);
+    const material = groundMaterial(this.snow, paint.texture, size, this.grass);
     // The view disposes of materials, and the paths' picture goes with it.
     material.addEventListener('dispose', () => paint.texture.dispose());
     const mesh = new THREE.Mesh(geometry, fogged(material, fog));
