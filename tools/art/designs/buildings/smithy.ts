@@ -1,5 +1,5 @@
 /**
- * Smithy, tier II: wide, low and open. A long shed of the pack's red tiles
+ * Smithy, tier II: wide, low and open. A long shed of the pack's brown tiles
  * runs across the back, open to the south, with the workbench and the stock
  * in its shade and a raised smoke roof on its ridge. Along its front the work
  * stands in a row, left to right, where the game camera sees it under the
@@ -128,7 +128,7 @@ const smithy: BuildingRecipe = {
   key: 'smithy',
   name: 'Smithy',
   size: 1,
-  tell: 'long low red-tiled shed, the forge under its hood and the anvil in a row before it',
+  tell: 'long low brown-tiled shed, the forge under its hood and the anvil in a row before it',
   post: {x: 0.2, z: 1.45, face: 180},
   smoke: [FORGE[0], RIDGE + 0.6, SHED_Z],
   parts: [

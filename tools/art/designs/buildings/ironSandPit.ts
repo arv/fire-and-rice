@@ -2,7 +2,7 @@
  * Iron-sand pit, after the old way of getting it: cut into an earth bank and
  * wash the soil down a wooden sluice into a tank, where the heavy black sand
  * settles and the mud floats off. The dug sand stands in black heaps. A small
- * shed under the pack's red tiles (tier II), open to the south, keeps the
+ * shed under the pack's brown tiles (tier II), open to the south, keeps the
  * sacks dry.
  *
  * The pack's own: the bank's rock, turf and gravel, the shed's walls and
@@ -158,7 +158,7 @@ const ironSandPit: BuildingRecipe = {
       turn: 20,
       tilt: [-6, -16],
     },
-    // The shed, open to the south, under the pack's red tiles (tier II).
+    // The shed, open to the south, under the pack's brown tiles (tier II).
     ...house({
       at: [SHED_X, 0, SHED_Z],
       size: [1.35, SHED_HALF * 2],

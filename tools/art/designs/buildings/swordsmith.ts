@@ -1,7 +1,7 @@
 /**
  * Swordsmith, tier III: smaller and finer than the smithy. A smith's forge
  * is closed, dark and kept pure like a shrine, so this is a small house, not
- * an open yard: a steep gable of the pack's red tiles to the front with a
+ * an open yard: a steep gable of the pack's grey-blue tiles to the front with a
  * gilt ridge end, a raised floor with a red deck and steps up to the sliding
  * door, and over the door a sacred straw rope hung with the pack's paper
  * streamers. In the yard the finished blades stand on their stands before a
@@ -91,7 +91,7 @@ function house(): Part[] {
         right: ['window'],
         ridge: 'z',
       },
-      {run: RUN, rise: RISE, along: ALONG, overhang: 0.75},
+      {run: RUN, rise: RISE, along: ALONG, overhang: 0.75, colour: 'blue'},
     ),
     // The front: the pack's sliding door, half open on the dark.
     piece('SM_Bld_Sliding_Door_04', [MID - WIDTH / 2, FLOOR, FRONT], 0, [
@@ -136,7 +136,7 @@ const swordsmith: BuildingRecipe = {
   key: 'swordsmith',
   name: 'Swordsmith',
   size: 1,
-  tell: 'small red-tiled house with a gilt ridge, sacred rope over the door, new blades before a screen',
+  tell: 'small grey-blue-tiled house with a gilt ridge, sacred rope over the door, new blades before a screen',
   post: {x: 1.1, z: 1.85, face: 180},
   smoke: [MID, RIDGE + 0.3, MID_Z - 0.6],
   parts: [

@@ -1,6 +1,6 @@
 /**
  * The granary: a pair of timber storehouses raised high on posts, side by
- * side with their red-tiled gables to the door side. That pair is the
+ * side with their brown-tiled gables to the door side. That pair is the
  * outline. The west one is reached by a stair with a hand rail, the east one
  * by a ladder that is taken in at night, as was done against rats. The posts
  * stand on stones and carry wide boards that stop rats climbing.

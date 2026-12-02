@@ -1,6 +1,6 @@
 /**
  * The tatara, the tallest of the iron workshops. Its furnace house stands at
- * the back under one steep roof of the pack's red tiles, gable to the front,
+ * the back under one steep roof of the pack's brown tiles, gable to the front,
  * with the smoke leaving through a louvred opening high in that gable and the
  * glow showing through the slats. The house's front is one wide open frame,
  * dark inside. The long furnace burns in the open before it, so the roof
@@ -162,7 +162,7 @@ const tatara: BuildingRecipe = {
   key: 'tatara',
   name: 'Tatara furnace',
   size: 2,
-  tell: 'towering red-tiled furnace house over a burning furnace between two bellows',
+  tell: 'towering brown-tiled furnace house over a burning furnace between two bellows',
   post: {x: 0, z: HEARTH_Z + 0.95, face: 180},
   smoke: [0, SMOKE_Y + 0.3, GABLE_Z + 0.25],
   parts: [

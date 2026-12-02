@@ -1,7 +1,7 @@
 /**
  * Powder mill, tier III: set apart and careful. A yard walled on three sides
  * with the pack's tile-capped earth wall, against blasts, and no fire
- * anywhere in it. A small powder house of the pack's red tiles stands in the
+ * anywhere in it. A small powder house of the pack's grey-blue tiles stands in the
  * back corner. Out in the open, where the game camera sees them, a
  * foot-worked stamp hammer pounds in its stone mortar and two hand mills
  * grind; the powder dries in baskets on a bamboo rack. Round them are what
@@ -109,7 +109,7 @@ const powderMill: BuildingRecipe = {
     wall(0, -1.65, 1.65),
     wall(-1.65, -1.65, 2.55, -90),
     wall(1.65, -1.65, 2.55, -90),
-    // The powder house, its tiles red.
+    // The powder house, its tiles grey-blue.
     ...tiledHouse(
       {
         at: [-0.7, 0, -0.85],
@@ -120,7 +120,7 @@ const powderMill: BuildingRecipe = {
         left: ['plain'],
         right: ['slats'],
       },
-      {run: 0.95, rise: 0.85, along: 0.2, overhang: 0.45},
+      {run: 0.95, rise: 0.85, along: 0.2, overhang: 0.45, colour: 'blue'},
     ),
     // The stamp hammer, its head lifted, and the two hand mills.
     ...stampHammer(0.35, 0.95),

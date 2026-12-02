@@ -1,24 +1,30 @@
 /**
  * Shared parts for the iron and craft workshops: the tatara, the smithy, the
  * swordsmith and the powder mill. A workshop's walls are the kit's pack
- * modules, its roof the pack's own tiles in the workshop red, and the fire
+ * modules, its roof the pack's own tiles in the tier's colour, and the fire
  * that the pack has no piece for is drawn here once.
  */
 import {block, house, piece} from './kit.ts';
 import type {HouseSpec} from './kit.ts';
-import {eaveY, tileGable} from './roofKit.ts';
+import {eaveY, tileGable, type RoofColour} from './roofKit.ts';
 import type {Part, Surface, Vec3} from './types.ts';
 
 /**
  * Walls and posts without the kit's code roof, under a gable of the pack's
- * red tiles. `run` is how far each slope reaches from the ridge, `rise` how
+ * tiles, brown unless it names another colour. `run` is how far each slope reaches from the ridge, `rise` how
  * high the ridge stands over the eaves; `along` is how far the roof runs past
  * the gable walls. The eave line is set by `eaveY`, so no wall top or post
  * comes through the tiles.
  */
 export function tiledHouse(
   spec: Omit<HouseSpec, 'rise' | 'roof' | 'eaves' | 'gable'>,
-  roof: {run: number; rise: number; along: number; overhang?: number},
+  roof: {
+    run: number;
+    rise: number;
+    along: number;
+    overhang?: number;
+    colour?: RoofColour;
+  },
 ): Part[] {
   const [x, y, z] = spec.at;
   const [width, depth] = spec.size;
@@ -34,7 +40,7 @@ export function tiledHouse(
       run: roof.run,
       rise: roof.rise,
       overhang: roof.overhang ?? 0.7,
-      colour: 'red',
+      colour: roof.colour ?? 'red',
     }),
   ];
 }
