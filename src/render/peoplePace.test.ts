@@ -51,12 +51,14 @@ function after(pace: number, walking: boolean): number {
   // when the game runs faster.
   const x = (n: number): number => 20 + (walking ? pace : 0) * n * 0.1;
   people.frame(reader, now, frustum, goods, pace, now);
-  const start = people.phaseOf(1)!;
-  for (let n = 1; n <= 20; n++) {
+  // Measured once under way: how it sets off is the same at any pace.
+  let start = people.phaseOf(1)!;
+  for (let n = 1; n <= 40; n++) {
     now += 50;
     writer.publish([row(x(n), action)], 1 + n);
     reader.poll(now);
     people.frame(reader, now, frustum, goods, pace, now * pace);
+    if (n === 20) start = people.phaseOf(1)!;
   }
   return people.phaseOf(1)! - start;
 }
@@ -78,5 +80,109 @@ describe('people at the game’s pace', () => {
     expect(normal).toBeGreaterThan(0);
     // Twice the ground in the same wall time: twice the strides.
     expect(after(2, true)).toBeCloseTo(2 * normal, 1);
+  });
+});
+
+/** One unit drawn at 60 frames a second while the sim, at 20 ticks a
+ * second, puts it where `at` says each tick; `seen` is told each frame. */
+function drive(
+  ticks: number,
+  at: (tick: number) => Partial<UnitRow>,
+  seen: (people: People, frame: number) => void,
+): void {
+  const map = blankMap(64);
+  const fog = new Fog(64, 0);
+  const people = new People(map, fog, 0);
+  const goods = new GoodsLayer(fog);
+  const buffer = new ArrayBuffer(SAB_BYTES);
+  const writer = new SabWriter(buffer);
+  const reader = new SabReader(buffer);
+  const frustum = new THREE.Frustum().setFromProjectionMatrix(
+    new THREE.Matrix4().makeOrthographic(-100, 100, 100, -100, -100, 100),
+  );
+  let now = 0;
+  let frame = 0;
+  for (let tick = 0; tick < ticks; tick++) {
+    writer.publish([{...row(20, Action.walk), ...at(tick)}], tick + 1);
+    for (let f = 0; f < 3; f++) {
+      now += 50 / 3;
+      reader.poll(now);
+      people.frame(reader, now, frustum, goods, 1, now);
+      seen(people, frame++);
+    }
+  }
+}
+
+const angle = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
+
+describe('a person who changes direction', () => {
+  // East along a row of tiles, a walker's pace a tick, and then round a
+  // corner to the south (the sim's 90 degrees, at the middle of a tile).
+  const step = 0.075;
+  const corner = 60;
+  const walk = (tick: number): Partial<UnitRow> =>
+    tick < corner
+      ? {x: 10.5 + tick * step, y: 20.5}
+      : {x: 10.5 + corner * step, y: 20.5 + (tick - corner) * step};
+
+  it('turns smoothly: eased in and out, never at a jerk', () => {
+    const headings: number[] = [];
+    drive(corner + 40, walk, people => headings.push(people.headingOf(1)!));
+    const dt = 1 / 60;
+    const east = Math.PI / 2;
+    const south = 0;
+    // Settled on the way east before the corner.
+    expect(Math.abs(angle(headings[corner * 3 - 1]! - east))).toBeLessThan(
+      0.02,
+    );
+    let fastest = 0;
+    let sharpest = 0;
+    let rate = 0;
+    for (let i = corner * 3 - 30; i < headings.length; i++) {
+      const now = angle(headings[i]! - headings[i - 1]!) / dt;
+      fastest = Math.max(fastest, Math.abs(now));
+      sharpest = Math.max(sharpest, Math.abs(now - rate) / dt);
+      rate = now;
+      // Never past the new way, the long way round.
+      expect(angle(headings[i]! - south)).toBeGreaterThan(-0.05);
+    }
+    // A quarter turn over a good part of a second, not a snap: the old
+    // easing turned at up to 22 radians a second, and gathered that pace in
+    // a single frame (over 1000 radians a second each second).
+    expect(fastest).toBeLessThan(5);
+    expect(sharpest).toBeLessThan(45);
+    // And it gets there.
+    expect(Math.abs(angle(headings.at(-1)! - south))).toBeLessThan(0.02);
+  });
+
+  it('is drawn round the corner, not along both sides of it', () => {
+    let nearest = Infinity;
+    const cornerX = 10.5 + corner * step;
+    drive(corner + 40, walk, people => {
+      const at = people.drawn[0];
+      if (at)
+        nearest = Math.min(nearest, Math.hypot(at.x - cornerX, at.z - 20.5));
+    });
+    expect(nearest).toBeGreaterThan(0.03);
+    expect(nearest).toBeLessThan(0.2);
+  });
+
+  it('does not turn or set off when its neighbours nudge it', () => {
+    const headings: number[] = [];
+    // A soldier standing in a crowd, pushed a little this way and that each
+    // tick (sim/systems/separation.ts).
+    drive(
+      80,
+      tick => ({
+        kind: U.ashigaru,
+        action: Action.idle,
+        x: 20.5 + 0.04 * Math.sin(tick * 1.7),
+        y: 20.5 + 0.04 * Math.cos(tick * 2.3),
+      }),
+      (people, frame) => {
+        if (frame > 3) headings.push(people.headingOf(1)!);
+      },
+    );
+    expect(Math.max(...headings) - Math.min(...headings)).toBeLessThan(1e-9);
   });
 });

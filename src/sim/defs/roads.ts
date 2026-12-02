@@ -1,4 +1,5 @@
 import {seconds} from './time.ts';
+import {WALK_SPEED} from './units.ts';
 
 /** Roads and paving. Task 1B owns this; how they are laid and what they cost
  * is an open question (docs/rebuild/plan.md). */
@@ -29,9 +30,11 @@ export const STEP_COST_DIAGONAL = 14;
  * wear goes up by one; every TRAIL_PASS_TICKS the wear fades by TRAIL_FADE,
  * a tile at or above TRAIL_AT becomes a trail and one below
  * TRAIL_GONE_BELOW grows over again. With these a path walked about three
- * times a minute stays worn in (guesses).
+ * times a minute stays worn in (guesses). The fading keeps time with the
+ * walking, ten seconds at 1.5 tiles a second, so that a slower walk wears the
+ * same trails for the same comings and goings.
  */
-export const TRAIL_PASS_TICKS = seconds(10);
+export const TRAIL_PASS_TICKS = Math.round(seconds(10) * (1.5 / WALK_SPEED));
 export const TRAIL_FADE = 0.92;
 export const TRAIL_AT = 6;
 export const TRAIL_GONE_BELOW = 2;

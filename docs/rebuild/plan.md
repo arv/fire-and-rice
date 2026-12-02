@@ -442,7 +442,8 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Pack horses fetch what is near (Erik) | Built: a horse takes the loads with the least walking per good, the way to them included, not the longest haul first. Replay 111 |
 | Winter look (Erik) | Built in the cloud (`arv/winter-look`), shown to Erik on 2026-12-02, not merged |
 | Turn buildings to any angle (Erik: "add free form rotate") | Merged: press, drag and release while placing. A turned building keeps the tiles along its sides clear. Paddies, plantations, fisheries and harbours turn by quarters. Untried on a touch screen. Saves from before still load. Replay 114 |
-| What the smith is making; load the match from the start screen; warrior and walking animations (Erik) | Started in cloud sessions |
+| Walking, turning and fighting (Erik: "it just looks very jerky", "the steps don't match the speed", "walking a little bit too fast") | Merged: eased turns and rounded corners, planted feet, people run at the normal pace and walk when slow, blows with a wind-up and recovery; `WALK_SPEED` 1.35, was 1.5. Not looked at in a real battle. Replay 115 |
+| What the smith is making; load the match from the start screen; rain with particles (Erik) | Started in cloud sessions |
 
 ### What is left
 

@@ -9,8 +9,10 @@ import * as U from '../ids/unitTypeIdEnum.ts';
 import type {GoodAmounts} from './goods.ts';
 import {minutes, seconds} from './time.ts';
 
-/** Tiles per second at speed 1.0 (guess; tune with the carrier model). */
-export const WALK_SPEED = 1.5;
+/** Tiles per second at speed 1.0 (guess; tune with the carrier model). It
+ * was 1.5, which looked hurried: people are drawn their true size, and a
+ * tile is 4 m. */
+export const WALK_SPEED = 1.35;
 
 export interface UnitDef {
   id: UnitTypeId;

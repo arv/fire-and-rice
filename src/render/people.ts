@@ -57,6 +57,7 @@ import {
   type Deck,
 } from './jettyWalk.ts';
 import {SELECTION, WALL} from './palette.ts';
+import {follow, turnToward, type Follow, type Turning} from './peopleMotion.ts';
 import {pierAt, type Pier} from './pier.ts';
 import {postAt, postSpot, type PostSpot, type Posts} from './postSpot.ts';
 import {
@@ -90,8 +91,18 @@ const BAR_UP = 1.05;
 const HEALTH = [0xd9432f, 0xe8b13a, 0x7fc34a].map(c => new THREE.Color(c));
 const BAR_BACK = new THREE.Color(0x15110d);
 
-/** Tiles walked in one cycle of the walk. */
+/** Tiles walked in one cycle of the stand-ins' walk. */
 const STRIDE = 0.75;
+/** Tiles a second over which someone on the move is drawn walking, and
+ * under which it stops: apart, so that one slowing to a stop does not flick
+ * between the two. */
+const START_MOVING = 0.12;
+const STOP_MOVING = 0.06;
+/** Seconds over which the way somebody is drawn going is averaged, which
+ * takes out the frame-to-frame wobble that would shake its heading. */
+const STEADY = 0.06;
+/** Tiles in a frame past which a drawn move is a jump, not a step. */
+const JUMP = 1;
 /** Tiles a second a fisher steps from where the sim stopped it to the water's
  * edge. While the sim walks it, what is left of that step is made up at this
  * share of the walk's own pace, so that it does not lurch off, and still
@@ -106,8 +117,17 @@ const MOST_ON_BACK = 3;
 const LOAD_Y = 1.12;
 const LOAD_Z = -0.3;
 
-interface Motion {
-  heading: number;
+interface Motion extends Turning {
+  /** Where the sim's place is drawn, with its corners rounded. */
+  path: Follow;
+  /** Where it was drawn last frame, all told, and the way it went since,
+   * averaged, in tiles a second. */
+  drawnX: number;
+  drawnZ: number;
+  goX: number;
+  goZ: number;
+  moving: boolean;
+  speed: number;
   /** Cycles into the clip. */
   phase: number;
   clip: ClipName;
@@ -321,6 +341,12 @@ export class People {
     return this.#motion.get(id)?.phase;
   }
 
+  /** Which way somebody is drawn facing, in radians about y; undefined for
+   * one not drawn yet. */
+  headingOf(id: EntityId): number | undefined {
+    return this.#motion.get(id)?.heading;
+  }
+
   /** A bar over somebody wounded: what is left of its health. */
   #bar(
     x: number,
@@ -442,10 +468,23 @@ export class People {
       }
       if (owner !== this.#viewer && !this.#fog.canSee(x, z)) continue;
       // A jump is a unit that came out of a building, not a step.
-      const raw = Math.hypot(dx, dz) / (PUBLISH_INTERVAL_MS / 1000);
-      let moving = raw > 0.05 && raw < 20;
-      // Tiles per second of game time, which is what a stride takes.
-      let speed = raw * inGame;
+      const per = PUBLISH_INTERVAL_MS / 1000;
+      const raw = Math.hypot(dx, dz) / per;
+      // Walking, by the sim: a soldier nudged aside by its neighbours is not.
+      const walking = raw > 0.05 && raw < 20 && action === UnitAction.walk;
+      // Tiles per second of game time.
+      const simSpeed = walking ? raw * inGame : 0;
+      let m = this.#motion.get(id);
+      const dead = action === UnitAction.dead;
+      const simX = x;
+      const simZ = z;
+      // Drawn along the sim's path with its corners rounded. The dead fall
+      // where they were drawn.
+      if (m && !dead) follow(m.path, x, z, dt);
+      if (m) {
+        x = m.path.x;
+        z = m.path.z;
+      }
       const profession = latest.aux[row + professionAt]! as ProfessionId;
       const look =
         latest.aux[row + targetAt]! > 0
@@ -455,21 +494,20 @@ export class People {
       // jetty, and back.
       let spot: FishingSpot | null = null;
       let boards: Deck | null = null;
-      if (profession === Job.fisher && !moving && action === UnitAction.work) {
+      if (profession === Job.fisher && action === UnitAction.work) {
         boards = deckFor(this.#decks(), owner, {x, y: z});
         spot = boards
           ? castingSpot(boards.jetty)
           : fishingSpot(this.#map, x, z, look ?? 0);
       }
       // A boat at its berth lies beside the pier.
-      if (kind === UnitTypeId.boat && !moving) {
+      if (kind === UnitTypeId.boat && !walking) {
         spot = pierAt(this.#piers(), x, z)?.moor ?? null;
       }
       // A farmer at work is walked out into the paddy, and works along it.
       let field: FieldSpot | null = null;
       if (
         profession === Job.farmer &&
-        !moving &&
         action === UnitAction.work &&
         this.#fields.length > 0
       ) {
@@ -482,14 +520,13 @@ export class People {
       if (
         !spot &&
         !field &&
-        !moving &&
+        !walking &&
         this.#posts.size > 0 &&
         (action === UnitAction.work || action === UnitAction.idle)
       ) {
         const at = postAt(this.#posts, x, z, profession);
         if (at) post = postSpot(at);
       }
-      let m = this.#motion.get(id);
       // The jetty it is on, or making for.
       let deck = boards ?? m?.deck ?? null;
       let goal: {x: number; y: number} = spot ?? field ?? post ?? {x, y: z};
@@ -502,35 +539,48 @@ export class People {
       let offZ = goal.y - z;
       // One first seen is where it belongs already. The dead fall where they
       // were drawn.
-      if (m && action === UnitAction.dead) {
+      let stepping = false;
+      if (m && dead) {
         offX = m.offX;
         offZ = m.offZ;
       } else if (m) {
         const gapX = offX - m.offX;
         const gapZ = offZ - m.offZ;
         const gap = Math.hypot(gapX, gapZ);
-        const most = (moving ? speed * SHORE_CATCH_UP : SHORE_PACE) * dt;
+        const most = (walking ? simSpeed * SHORE_CATCH_UP : SHORE_PACE) * dt;
         const share = gap > most ? most / gap : 1;
         offX = m.offX + gapX * share;
         offZ = m.offZ + gapZ * share;
-        const stepX = offX - m.offX;
-        const stepZ = offZ - m.offZ;
-        if (dt > 0 && (stepX !== 0 || stepZ !== 0)) {
-          // The way it is drawn going: the sim's walk and this step as one.
-          const per = PUBLISH_INTERVAL_MS / 1000;
-          dx = (moving ? dx * inGame : 0) + (stepX / dt) * per;
-          dz = (moving ? dz * inGame : 0) + (stepZ / dt) * per;
-          speed = Math.hypot(dx, dz) / per;
-          moving = speed > 0.05 && speed < 20;
-        }
+        stepping = offX !== m.offX || offZ !== m.offZ;
       }
       x += offX;
       z += offZ;
+      // How far it is drawn going this frame, the sim's walk and the step
+      // to the water or the post as one: what its feet are to cover.
+      let speed = m?.speed ?? 0;
+      let moving = m?.moving ?? false;
+      if (m && dt > 0) {
+        let stepX = x - m.drawnX;
+        let stepZ = z - m.drawnZ;
+        if (Math.hypot(stepX, stepZ) > JUMP) stepX = stepZ = 0;
+        speed = Math.hypot(stepX, stepZ) / dt;
+        const steady = 1 - Math.exp(-dt / STEADY);
+        m.goX += (stepX / dt - m.goX) * steady;
+        m.goZ += (stepZ / dt - m.goZ) * steady;
+        // Still catching up with where the sim has stopped it counts too.
+        const arriving =
+          m.moving &&
+          action !== UnitAction.fight &&
+          Math.hypot(simX - m.path.x, simZ - m.path.z) > 0.02;
+        moving =
+          !dead &&
+          (walking || stepping || arriving) &&
+          speed > (m.moving ? STOP_MOVING : START_MOVING);
+      }
       const out = deck !== null && onDeck(deck.jetty, {x, y: z});
       // Done with a jetty once it is off it with no call to go back.
       if (!boards && !out && Math.hypot(offX, offZ) < 0.02) deck = null;
       const def = unitDef(kind);
-      const dead = action === UnitAction.dead;
       const good = latest.aux[row + goodAt]! as GoodId | typeof NO_GOOD;
       const working = action === UnitAction.work || action === UnitAction.fight;
       const wanted: ClipName = moving
@@ -545,6 +595,14 @@ export class People {
         // Out of step with the others from the start.
         m = {
           heading: ((id * 2.399) % (Math.PI * 2)) - Math.PI,
+          turning: 0,
+          path: {x: x - offX, z: z - offZ},
+          drawnX: x,
+          drawnZ: z,
+          goX: 0,
+          goZ: 0,
+          moving: false,
+          speed: 0,
           phase: (id * 0.618) % 1,
           clip: wanted,
           fadeRow: 0,
@@ -559,6 +617,10 @@ export class People {
         this.#motion.set(id, m);
       }
       m.seen = this.#tick;
+      m.drawnX = x;
+      m.drawnZ = z;
+      m.moving = moving;
+      m.speed = speed;
       m.offX = offX;
       m.offZ = offZ;
       m.deck = deck;
@@ -572,16 +634,13 @@ export class People {
       m.phase += moving && !dead ? (speed * dt) / STRIDE : dt / clip.duration;
       m.row = frameAt(clip, dead ? 0 : m.phase);
 
-      let aim: number | null = null;
-      if (moving) aim = Math.atan2(dx, dz);
-      else aim = spot?.heading ?? field?.heading ?? post?.heading ?? look;
-      if (aim !== null) {
-        const off = Math.atan2(
-          Math.sin(aim - m.heading),
-          Math.cos(aim - m.heading),
-        );
-        m.heading += off * Math.min(1, dt * 14);
-      }
+      // The way it is going, or what it works at or fights.
+      const aim = moving
+        ? Math.hypot(m.goX, m.goZ) > STOP_MOVING
+          ? Math.atan2(m.goX, m.goZ)
+          : null
+        : (spot?.heading ?? field?.heading ?? post?.heading ?? look);
+      turnToward(m, dead ? null : aim, dt);
 
       // Boots on the ground: not boats, nor hooves, nor the fallen.
       if (

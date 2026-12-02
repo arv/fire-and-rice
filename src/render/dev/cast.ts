@@ -5,8 +5,8 @@
  *
  *   keys=carrier,farmer   which designs (all if left out; also packHorse,
  *                         boat)
- *   clip=walk             walk, haul, idle, work, fight, brace, charge,
- *                         reload or death;
+ *   clip=walk             walk, run, haul, haulRun, idle, work, fight,
+ *                         brace, charge, reload or death;
  *                         each is given its own column if left out
  *   t=0.4                 hold this many seconds in (it plays if left out)
  *   frames=6              a pose sheet: a row for each design, with this many
@@ -97,11 +97,13 @@ function clipsOf(key: string): string[] {
   if (key === 'boat') return ['idle'];
   if (key === 'samurai') return ['idle', 'walk', 'charge', 'fight', 'death'];
   if (key === 'ashigaru') {
-    return ['idle', 'walk', 'charge', 'fight', 'brace', 'death'];
+    return ['idle', 'walk', 'run', 'charge', 'fight', 'brace', 'death'];
   }
-  if (key === 'musketeer') return ['idle', 'walk', 'reload', 'fight', 'death'];
-  if (key === 'packHorse') return ['idle', 'walk', 'death'];
-  return ['idle', 'walk', 'haul', 'work', 'death'];
+  if (key === 'musketeer') {
+    return ['idle', 'walk', 'run', 'reload', 'fight', 'death'];
+  }
+  if (key === 'packHorse') return ['idle', 'walk', 'run', 'death'];
+  return ['idle', 'walk', 'run', 'haul', 'haulRun', 'work', 'death'];
 }
 
 /** Clips that are not loops: a sheet of one shows its end as well. */
@@ -235,8 +237,17 @@ scene.add(layer.group, goods.group);
 const tint = new THREE.Color(
   SEAT_COLOURS[Number(query.get('seat') ?? 0)] ?? SEAT_COLOURS[0],
 );
-const moving = (clip: string): boolean =>
-  clip === 'walk' || clip === 'haul' || clip === 'charge';
+/** Tiles a second each moving clip is shown at: slow enough for a walk,
+ * quick enough for a run (art/gait.ts); a horse walks or gallops by the
+ * same. */
+const PACE: Record<string, number> = {
+  walk: 0.45,
+  haul: 0.45,
+  run: 1.3,
+  haulRun: 1.3,
+  charge: 2.6,
+};
+const moving = (clip: string): boolean => clip in PACE;
 
 function seen(spot: (typeof spots)[number], i: number): UnitSeen {
   const {clip, kind} = spot;
@@ -250,7 +261,6 @@ function seen(spot: (typeof spots)[number], i: number): UnitSeen {
           : moving(clip)
             ? Action.walk
             : Action.idle;
-  const horse = kind === U.samurai || kind === U.packHorse;
   return {
     id: i + 1,
     kind,
@@ -261,13 +271,16 @@ function seen(spot: (typeof spots)[number], i: number): UnitSeen {
     z: frames ? 0 : (spot.row - (rows - 1) / 2) * GAP_Z,
     heading: turn,
     moving: moving(clip),
-    speed: moving(clip) ? (horse ? 1.5 : 1.5) : 0,
+    speed: PACE[clip] ?? 0,
     action,
     ability: clip === 'brace' || (clip === 'charge' && kind === U.samurai),
     cooling: clip === 'reload',
     attacking: clip === 'charge',
     health: 255,
-    good: clip === 'haul' && good === NO_GOOD ? GOOD_DEFS[0]!.id : good,
+    good:
+      (clip === 'haul' || clip === 'haulRun') && good === NO_GOOD
+        ? GOOD_DEFS[0]!.id
+        : good,
     count,
     ...(spot.at !== undefined && {moment: spot.at}),
     cargo: kind === U.boat ? cargo : undefined,
