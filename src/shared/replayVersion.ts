@@ -40,7 +40,10 @@
  * 110: demolishing a building that a mission started with gives back half its
  * materials, as one built in the match always did.
  *
+ * 111: a paused building's worker leaves, and takes the tool back to a store.
+ * Pack horses take the nearest full load, not the longest haul.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 110;
+export const REPLAY_VERSION = 111;

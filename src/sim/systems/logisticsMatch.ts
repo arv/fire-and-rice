@@ -24,8 +24,9 @@
  * one, the crossing and walking on from the other is quicker than walking all
  * the way (shipping.ts).
  *
- * Before the carriers, the pack horses take their pick of all those moves:
- * the longest hauls first, up to three goods at a time.
+ * Before the carriers, the pack horses take their pick of all those moves,
+ * up to three goods at a time: whatever is least walking for each good
+ * brought, so that none passes a full doorstep on its way to a farther one.
  */
 import {buildingDef} from '../defs/buildings.ts';
 import {
@@ -525,8 +526,10 @@ function placeCarried(
 }
 
 /**
- * Pack horses take the longest hauls first, and of two as long the one that
- * fills more of the load: what takes the most walking off the carriers.
+ * Each pack horse takes the haul that is least walking for each good it
+ * brings, the way to the load counted too: a near load before a far one, and
+ * a full one before a lone good beside it. Where a load goes is the order's
+ * to say (`moves` is sorted): the walk only picks which load.
  */
 function loadHorses(
   world: World,
@@ -543,29 +546,42 @@ function loadHorses(
     move.cost - (isStore(move.source!.at) ? STORE_SOURCE_BIAS : 0);
   const hauls = moves.filter(m => m.kind === HAUL && m.source);
   while (horses.length > 0) {
-    let best: Move | undefined;
-    let bestWork = 0;
+    let best: {move: Move; horse: Unit; count: number} | undefined;
+    let bestWalk = Infinity;
+    // By load: where it goes, which is where it is wanted most.
+    const bound = new Map<Source, Building>();
     for (const move of hauls) {
-      const work = length(move) * Math.max(0, load(move, horses[0]!));
-      if (work > bestWork) {
-        best = move;
-        bestWork = work;
+      const source = move.source!;
+      if (source.n <= 0 || !room(move.limits)) continue;
+      // A place may ask twice, for what it is short of and to top it up.
+      if ((bound.get(source) ?? move.to) !== move.to) continue;
+      bound.set(source, move.to);
+      const door = doorIdx(world, source.at);
+      for (const horse of horses) {
+        const there = travelCost(world, tileOf(world, horse), door);
+        if (there === UNREACHABLE) continue;
+        const count = load(move, horse);
+        const walk = (there + length(move)) / count;
+        if (walk < bestWalk) {
+          best = {move, horse, count};
+          bestWalk = walk;
+        }
       }
     }
     if (!best) return;
-    const source = best.source!;
-    const horse = takeNearest(world, horses, doorIdx(world, source.at));
-    const count = horse ? load(best, horse) : 0;
-    const next = best.passage
-      ? seaJob(best.good as GoodId, source.at, best, count)
-      : job(HAUL, best.good, source.at, best.to, count);
-    const goal = best.passage?.near ?? best.to;
-    if (!horse || !start(world, horse, next, goal, source.at, booked)) {
-      // No horse can walk it: leave it to the carriers.
-      hauls.splice(hauls.indexOf(best), 1);
+    const {move, horse, count} = best;
+    const source = move.source!;
+    const next = move.passage
+      ? seaJob(move.good as GoodId, source.at, move, count)
+      : job(HAUL, move.good, source.at, move.to, count);
+    const goal = move.passage?.near ?? move.to;
+    if (!start(world, horse, next, goal, source.at, booked)) {
+      // It cannot walk it after all: leave it to the carriers.
+      hauls.splice(hauls.indexOf(move), 1);
       continue;
     }
-    take(best.limits, count);
+    horses.splice(horses.indexOf(horse), 1);
+    take(move.limits, count);
     source.n -= count;
   }
 }

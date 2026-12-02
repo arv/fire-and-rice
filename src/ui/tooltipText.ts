@@ -499,8 +499,9 @@ export const REFUSE_WORDS = 'Turn the offer down. It may offer again later.';
 export const SUPPLY_FIRST_WORDS =
   'Bring materials here before those of other sites.';
 export const PAUSE_WORDS =
-  'Stop work here until you resume. A paused garrison takes in no soldiers by itself.';
-export const RESUME_WORDS = 'Start work here again.';
+  'Stop work here until you resume. The worker leaves and takes the tool back to a store, so both can be used elsewhere. A paused garrison takes in no soldiers by itself.';
+export const RESUME_WORDS =
+  'Start work here again. A settler brings a tool and takes up the post.';
 export const DEMOLISH_WORDS = `Pull it down, for good. ${percent(DEMOLISH_REFUND)}% of each material built into it, rounded down, goes back into your stores. Goods in it or at its door are lost.`;
 
 const TERRAIN_WORDS: Readonly<Record<TerrainId, string>> = {

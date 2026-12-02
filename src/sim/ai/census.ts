@@ -112,9 +112,15 @@ export function builtOf(census: Census, type: BuildingTypeId): Building[] {
   return allOf(census, type).filter(b => b.state === State.built);
 }
 
-/** Whether a finished one has its worker. */
+/** Whether a finished building works, or rests at the seat's own word: a
+ * paused one has no worker, and gets one again when it is woken. */
+export function canWork(b: Building): boolean {
+  return b.workerId !== NO_ID || b.paused;
+}
+
+/** Whether a finished one works or rests. */
 export function isManned(census: Census, type: BuildingTypeId): boolean {
-  return builtOf(census, type).some(b => b.workerId !== NO_ID);
+  return builtOf(census, type).some(canWork);
 }
 
 /** A good on its shelves that nobody has booked. */

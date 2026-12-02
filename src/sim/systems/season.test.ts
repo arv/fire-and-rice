@@ -409,7 +409,7 @@ describe('winter', () => {
 });
 
 describe('pack horses', () => {
-  it('carry three at a time, taking the longest haul', () => {
+  it('carry three at a time, taking the nearest load', () => {
     const v = village(0);
     const near = built(v, BuildingTypeId.woodcutter, 6, 6);
     const far = built(v, BuildingTypeId.woodcutter, 24, 20);
@@ -425,7 +425,7 @@ describe('pack horses', () => {
     );
     run(v.world, 6);
     const job = getSlice(v.world, jobsSlice).get(horse.id);
-    expect(job?.from).toBe(far.id);
+    expect(job?.from).toBe(near.id);
     expect(job?.count).toBe(unitDef(UnitTypeId.packHorse).carry);
     const before = goodCount(v.hq.stock, GoodId.log);
     for (let t = 0; t < 2000; t++) {
@@ -435,6 +435,19 @@ describe('pack horses', () => {
       }
     }
     expect(goodCount(v.hq.stock, GoodId.log)).toBe(before + 12);
+  });
+
+  it('pass a lone good by for a full load a little farther on', () => {
+    const v = village(0);
+    const near = built(v, BuildingTypeId.woodcutter, 6, 6);
+    const next = built(v, BuildingTypeId.woodcutter, 10, 6);
+    near.paused = next.paused = true;
+    near.outputs = {[GoodId.fish]: 1};
+    next.outputs = {[GoodId.fish]: 3};
+    const at = {x: v.at.x + 1.5, y: v.at.y + 5.5};
+    const horse = spawnUnit(v.world, UnitTypeId.packHorse, 0, at.x, at.y);
+    run(v.world, 6);
+    expect(getSlice(v.world, jobsSlice).get(horse.id)?.from).toBe(next.id);
   });
 
   it('never take up a trade', () => {

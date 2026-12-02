@@ -23,7 +23,7 @@ import {canStartCycle, startCycle} from './heavyFood.ts';
 import {bookings, unreserved, type Bookings} from './logisticsJobs.ts';
 import {consume, produce} from './logisticsLedger.ts';
 import {doorIdx, reachableFromStore, storesOf} from './logisticsPlaces.ts';
-import {isWalking, tileOf, walkRoute} from './movement.ts';
+import {isWalking, stopWalking, tileOf, walkRoute} from './movement.ts';
 import {advances, auraSources, pacedTicks} from './pace.ts';
 import {gather, tripsSlice} from './productionGather.ts';
 import {farm} from './productionPaddy.ts';
@@ -150,10 +150,31 @@ function forge(world: World, b: Building, worker: Unit, pass: Pass): Work {
   return standing(Status.ok);
 }
 
+/**
+ * A paused building keeps nobody: its worker is a settler again and takes the
+ * tool back to a store, free for another post. One on the way home with what
+ * it gathered puts that down at the door first.
+ */
+function standDown(world: World, b: Building): void {
+  const worker = workerOf(world, b);
+  if (!worker) return;
+  const recipe = buildingDef(b.type).recipes[b.recipe];
+  if (
+    worker.carryGood !== NO_GOOD &&
+    recipe?.gather &&
+    getSlice(world, tripsSlice).has(b.id)
+  ) {
+    const {outputCap} = buildingDef(b.type);
+    gather(world, b, worker, recipe, outputCap, b.recipe, b.cycleTicks);
+    return;
+  }
+  stopWalking(worker);
+  leaveTrade(world, worker);
+}
+
 function work(world: World, b: Building, pass: Pass): Work | null {
   if (b.paused) {
-    const idle = workerOf(world, b);
-    if (idle && !isWalking(idle)) idle.action = Action.idle;
+    standDown(world, b);
     return standing(Status.paused);
   }
   if (postOf(b) === 0) {

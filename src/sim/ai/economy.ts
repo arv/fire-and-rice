@@ -58,6 +58,7 @@ import {
   builtOf,
   centreOf,
   inStore,
+  canWork,
   isManned,
   lacking,
   spareTools,
@@ -122,7 +123,7 @@ function hasWood(ctx: AiContext, b: Building): boolean {
 
 function workingCutters(ctx: AiContext): number {
   return builtOf(ctx.census, B.woodcutter).filter(
-    b => b.workerId !== NO_ID && hasWood(ctx, b),
+    b => canWork(b) && hasWood(ctx, b),
   ).length;
 }
 

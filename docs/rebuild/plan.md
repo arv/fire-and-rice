@@ -437,6 +437,10 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Crests on soldiers' back banners (Erik) | Merged: the plain banner with the seat's crest |
 | The landscape follows the seasons (Erik: "make the whole landscape bloom") | Merged: cherry blossom and flowers in spring, red maples and gold ginkgos in autumn, falling and lying petals and leaves, bare trees and snowy crowns and roofs in winter; the grass follows. All from the tick alone (`src/render/seasonLook.ts`). |
 | A game starts in under a second (Erik) | Merged: 0.7 s from the menu (was 1.1), 1.4 s on a reload (4.0), 2.4 s on a first load (5.3), best of three. The dev server keeps the assembled art in `.cache/art-pack`, never committed; `?pack=0` builds it the old way; `tools/perf/startup.mjs` measures. Compressed textures are the next step |
+| A paused building lets its worker go (Erik) | Built: the worker leaves and takes the tool back to a store; resuming calls a new one. The opponent still counts its paused buildings as its own. Replay 111 |
+| Pack horses fetch what is near (Erik) | Built: a horse takes the loads with the least walking per good, the way to them included, not the longest haul first. Replay 111 |
+| Winter look (Erik) | Built in the cloud (`arv/winter-look`), shown to Erik on 2026-12-02, not merged |
+| Turn buildings to any angle; show what the smith is making; load the match from the start screen; warrior and walking animations (Erik) | Started in their own sessions |
 
 ### What is left
 
