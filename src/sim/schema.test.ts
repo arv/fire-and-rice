@@ -187,6 +187,11 @@ function busyWorld(): World {
     },
   ]);
   market.progress = market.cycleTicks - 1;
+  // One turned off the quarters.
+  placeBuilding(world, BuildingTypeId.shrine, 0, start.x - 12, start.y - 6, {
+    built: true,
+    angle: 20,
+  });
   const weired = place(BuildingTypeId.ricePaddy, 14, -10);
   weired.upgrades = [UpgradeId.irrigationWeir];
 

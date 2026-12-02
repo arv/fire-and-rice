@@ -17,6 +17,7 @@ import type {MapView} from '../sim/map.ts';
 import {seaSide} from '../sim/sea.ts';
 import {fitJetty, stageAt, waterSide, type Jetty, type Stage} from './jetty.ts';
 import {fitPier, type Pier} from './pier.ts';
+import {angleTurn} from './piles.ts';
 
 /** The turn that takes a model's door, to the south, to each facing. */
 export function facingTurn(facing: number): number {
@@ -37,14 +38,20 @@ export interface Stance {
 }
 
 /**
- * The turn a building's model is given: to its door, but for those that go
+ * The turn a building's model is given: the way its door looks, but for those that go
  * to the water instead. A harbour's water, modelled to the south, goes to the
  * side the sea is on, and a pier runs out from it (pier.ts). A fishery turns until a jetty from its door runs out
  * over real water (jetty.ts), clear of the jetties in `taken`.
  */
 export function stanceOf(
   map: MapView,
-  b: {type: BuildingType; x: number; y: number; facing: Facing},
+  b: {
+    type: BuildingType;
+    x: number;
+    y: number;
+    facing: Facing;
+    angle: number;
+  },
   taken: readonly Jetty[] = [],
 ): Stance {
   const f = footprintOf(b);
@@ -62,7 +69,7 @@ export function stanceOf(
     const pier = sea === null ? null : fitPier(map, f, sea);
     return {turn: facingTurn(sea ?? b.facing), stage: null, jetty: null, pier};
   }
-  return {turn: facingTurn(b.facing), stage: null, jetty: null, pier: null};
+  return {turn: angleTurn(b.angle), stage: null, jetty: null, pier: null};
 }
 
 export class JettyFits {

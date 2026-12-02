@@ -23,6 +23,7 @@ import {
   forEachFootprintTile,
   type Footprint,
   type Facing,
+  isTurned,
 } from '../sim/footprint.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
@@ -58,7 +59,14 @@ import {fieldCalendar, paddyLook} from './paddyLook.ts';
 import {FULL_FRAME, WALL} from './palette.ts';
 import {bodyBox} from './picking.ts';
 import type {Pier} from './pier.ts';
-import {doorAxes, INPUT_PILE, layPile, OUTPUT_PILE} from './piles.ts';
+import {
+  angleAxes,
+  angleTurn,
+  doorAxes,
+  INPUT_PILE,
+  layPile,
+  OUTPUT_PILE,
+} from './piles.ts';
 import type {PileItem, PileShape, PileSpecs} from './piles.ts';
 import {addPost, type Posts} from './postSpot.ts';
 import {JettyFits, stanceOf, type Stance} from './stances.ts';
@@ -78,8 +86,6 @@ interface StandIn {
 interface InArt {
   model: ArtModel;
   matrix: THREE.Matrix4;
-  /** For what stays square to the grid: a site's pad and scaffold. */
-  square: THREE.Matrix4;
   tint: THREE.Color;
   jetty: JettyPiece[];
 }
@@ -167,7 +173,10 @@ const ART_PLACES: Places = {
 
 function pilesOf(b: BuildingSnap, specs?: PileSpecs): PileAt[] {
   const f = footprintOf(b);
-  const {out, along} = doorAxes(b.facing);
+  // The piles keep their places about the door as the building turns: laid
+  // out by its side, and turned with its walls.
+  const side = doorAxes(b.facing);
+  const {out, along} = angleAxes(b.angle);
   const door = doorTile(f, b.facing);
   const cx = f.x + f.side / 2;
   const cz = f.y + f.side / 2;
@@ -188,7 +197,7 @@ function pilesOf(b: BuildingSnap, specs?: PileSpecs): PileAt[] {
     });
   };
   const doorSideways =
-    (door.x + 0.5 - cx) * along[0] + (door.y + 0.5 - cz) * along[1];
+    (door.x + 0.5 - cx) * side.along[0] + (door.y + 0.5 - cz) * side.along[1];
   // Where each pile stands: along the wall from the door, and out from the
   // building's middle. The specs come with the art (`useArt`).
   const places = specs ? ART_PLACES : STAND_IN_PLACES;
@@ -220,6 +229,22 @@ function decksOf(shown: ReadonlyMap<EntityId, Shown>): Deck[] {
     });
   }
   return decks;
+}
+
+/** The ray as it meets a building turned `turn` about (x, z), put the way
+ * round in which that building is square to the grid. */
+function intoFrame(
+  ray: THREE.Ray,
+  x: number,
+  z: number,
+  turn: number,
+): THREE.Ray {
+  const middle = new THREE.Vector3(x, 0, z);
+  const out = ray.clone();
+  out.origin.sub(middle).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -turn);
+  out.origin.add(middle);
+  out.direction.applyAxisAngle(THREE.Object3D.DEFAULT_UP, -turn);
+  return out;
 }
 
 /** Boxes along a jetty's planks, for the pointer to meet. */
@@ -373,6 +398,7 @@ export class Buildings {
         b.state,
         site ? Math.round(b.build01 * 8) : 0,
         b.facing,
+        b.angle,
         b.x,
         b.y,
         b.upgrade,
@@ -444,6 +470,7 @@ export class Buildings {
     x: number;
     y: number;
     facing: Facing;
+    angle: number;
   }): Stance {
     return stanceOf(this.#map, b, this.#fits.jetties());
   }
@@ -467,8 +494,11 @@ export class Buildings {
       }
       const side = buildingDef(snap.type).size;
       bodyBox(snap.x, snap.y, side, floor, height, box3);
-      if (!ray.intersectBox(box3, at)) continue;
-      const d = at.distanceTo(ray.origin);
+      const seen = isTurned(snap.angle)
+        ? intoFrame(ray, snap.x + side / 2, snap.y + side / 2, stance.turn)
+        : ray;
+      if (!seen.intersectBox(box3, at)) continue;
+      const d = at.distanceTo(seen.origin);
       if (d < distance) {
         distance = d;
         id = key;
@@ -548,7 +578,7 @@ export class Buildings {
     const reach = (line?.length ?? 0) + (entry.stance.pier?.arm?.length ?? 0);
     this.#sphere.radius = side * 0.75 + height / 2 + SHADOW_ROOM + reach;
     if (!frustum.intersectsSphere(this.#sphere)) return;
-    const {model, matrix, square, tint, jetty} = look.art;
+    const {model, matrix, tint, jetty} = look.art;
     // A site's jetty grows out from the land with the building.
     const built = b.state === BuildingState.site ? b.build01 * reach : Infinity;
     for (const piece of jetty) {
@@ -558,9 +588,9 @@ export class Buildings {
       // A stage on piles has no pad of earth under it, nor has a harbour,
       // which stands on the ground as it is.
       if (!entry.stance.stage && b.type !== BuildingTypeId.harbour) {
-        art.add(art.kit.pad(side), square, tint);
+        art.add(art.kit.pad(side), matrix, tint);
       }
-      art.add(art.kit.scaffold(side), square, tint);
+      art.add(art.kit.scaffold(side), matrix, tint);
       // The building rises inside its scaffold.
       if (b.build01 > 0) {
         art.addRising(b.id, model, matrix, tint, floor + height * b.build01);
@@ -569,7 +599,7 @@ export class Buildings {
     }
     art.add(model, matrix, tint);
     if (entry.paddy) art.water.add(matrix, entry.paddy);
-    if (b.upgrade !== 0) art.add(art.kit.scaffold(side), square, tint);
+    if (b.upgrade !== 0) art.add(art.kit.scaffold(side), matrix, tint);
   }
 
   dispose(): void {
@@ -585,7 +615,7 @@ export class Buildings {
    * goods nobody takes are standing. */
   #drawFullFrame(b: BuildingSnap, floor: number, nowMs: number): void {
     const {side} = footprintOf(b);
-    const {out, along} = doorAxes(b.facing);
+    const {out, along} = angleAxes(b.angle);
     const pulse = 0.12 * (1 + Math.sin(nowMs / 260));
     const wide = side + 0.2 + pulse;
     const deep = side + 1.2 + pulse;
@@ -627,11 +657,12 @@ export class Buildings {
     );
     this.#scale.setScalar(1);
     // One inside the walls stands on the floor, where that is raised.
+    const half = f.side / 2;
+    const dx = pile.x - f.x - half;
+    const dz = pile.z - f.y - half;
     const inside =
-      pile.x > f.x &&
-      pile.x < f.x + f.side &&
-      pile.z > f.y &&
-      pile.z < f.y + f.side;
+      Math.abs(dx * along[0] + dz * along[1]) < half &&
+      Math.abs(dx * out[0] + dz * out[1]) < half;
     const under = heightAt(this.#map, pile.x, pile.z);
     const ground = this.#art && inside ? Math.max(under, floor) : under;
     for (const item of pile.items) {
@@ -710,12 +741,8 @@ export class Buildings {
           stage?.z ?? b.y + side / 2,
           turn,
         );
+      // A site's pad and scaffold turn with it.
       const matrix = placed(stance.turn);
-      const quarter = Math.PI / 2;
-      // A stage's scaffold stands round it, as it is turned.
-      const square = stage
-        ? matrix
-        : placed(Math.round(stance.turn / quarter) * quarter);
       const jetty = stage
         ? jettyPieces(this.#art.kit, this.#map, stage, stance.jetty)
         : stance.pier
@@ -724,7 +751,7 @@ export class Buildings {
       const tint = new THREE.Color(SEAT_COLOURS[b.owner] ?? WALL);
       return {
         ...shown,
-        look: {art: {model, matrix, square, tint, jetty}},
+        look: {art: {model, matrix, tint, jetty}},
         height: model.height,
         chimney: model.chimney,
         post: model.post ?? null,
@@ -765,6 +792,7 @@ export class Buildings {
     const mesh = new THREE.Mesh(scaffoldModel(f.side), this.#material);
     mesh.castShadow = true;
     mesh.position.set(f.x + f.side / 2, floor, f.y + f.side / 2);
+    mesh.rotation.y = angleTurn(b.angle);
     mesh.updateMatrix();
     mesh.matrixAutoUpdate = false;
     this.group.add(mesh);

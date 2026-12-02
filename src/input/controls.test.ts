@@ -31,7 +31,7 @@ import {
   notice,
   orderMode,
   placing,
-  placingFacing,
+  placingAngle,
   resetMatchState,
   selectedBuilding,
   selectedUnits,
@@ -243,6 +243,16 @@ function harness(canOrder = true) {
       fire('pointerup', at(12, 12));
     },
   };
+}
+
+/** A screen point this far from the middle of the woodcutter a press on tile
+ * (x, y) holds, in tiles. */
+function beside(x: number, y: number, dx: number, dy: number) {
+  const {clientX, clientY} = at(x, y);
+  // The 1x1 footprint's middle: its corner is rounded from the press.
+  const cx = (Math.round(clientX / PX - 0.5) + 0.5) * PX;
+  const cy = (Math.round(clientY / PX - 0.5) + 0.5) * PX;
+  return {clientX: cx + dx * PX, clientY: cy + dy * PX};
 }
 
 const tile = (x: number, y: number) => ({x: O + x, y: O + y});
@@ -763,14 +773,125 @@ describe('build keys', () => {
     const h = setup();
     h.type('bmwr');
     h.click(30, 40);
-    expect(h.sent).toMatchObject([{kind: K.build, facing: 1}]);
+    expect(h.sent).toMatchObject([{kind: K.build, facing: 1, angle: 192}]);
     h.type('bmw');
-    expect(placingFacing()).toBe(0);
+    expect(placingAngle()).toBe(0);
     h.type('rrrr');
-    expect(placingFacing()).toBe(0);
+    expect(placingAngle()).toBe(0);
     h.type('rbmq');
     expect(placing()).toBe(BuildingTypeId.quarry);
-    expect(placingFacing()).toBe(0);
+    expect(placingAngle()).toBe(0);
+  });
+
+  describe('dragged', () => {
+    /** Press on tile (30, 40) with a woodcutter in hand. */
+    const press = (props: object = {}, keys = 'bmw') => {
+      const h = setup();
+      h.type(keys);
+      h.fire('pointerdown', {...at(30, 40), ...props});
+      const to = (dx: number, dy: number, more: object = {}): void =>
+        h.fire('pointermove', {
+          ...beside(30, 40, dx, dy),
+          buttons: 1,
+          ...props,
+          ...more,
+        });
+      const lift = (more: object = {}): void =>
+        h.fire('pointerup', {...at(33, 43), ...props, ...more});
+      return {h, to, lift};
+    };
+
+    it('turns its door after the pointer, and builds there on release', () => {
+      const {h, to, lift} = press();
+      expect(h.sent).toEqual([]);
+      to(2, 2);
+      expect(placingAngle()).toBe(32);
+      to(-3, 1);
+      lift();
+      expect(h.sent).toMatchObject([
+        {kind: K.build, ...tile(30, 40), facing: 1, angle: 205},
+      ]);
+      expect(placing()).toBeNull();
+    });
+
+    it('goes to a quarter it comes near', () => {
+      const {h, to, lift} = press();
+      to(3, 0.2);
+      lift();
+      expect(h.sent).toMatchObject([{facing: 3, angle: 64}]);
+    });
+
+    it('keeps the angle in hand where the drag is under a few pixels', () => {
+      const h = setup();
+      h.type('bmwr');
+      h.fire('pointerdown', at(30, 40));
+      h.fire('pointermove', {
+        clientX: at(30, 40).clientX + 3,
+        clientY: at(30, 40).clientY,
+        buttons: 1,
+      });
+      h.fire('pointerup', at(30, 40));
+      expect(h.sent).toMatchObject([{...tile(30, 40), facing: 1, angle: 192}]);
+    });
+
+    it.each(['escape', 'right', 'blur'])(
+      'is called off by %s, and stays in hand',
+      off => {
+        const {h, to, lift} = press({}, 'bmwr');
+        to(2, 2);
+        if (off === 'escape') h.key('Escape');
+        else if (off === 'right') to(2, 2, {button: 2, buttons: 3});
+        else h.blur();
+        lift();
+        expect(h.sent).toEqual([]);
+        expect(placing()).toBe(woodcutter);
+        expect(placingAngle()).toBe(192);
+      },
+    );
+
+    it('keeps its angle for the next with Shift', () => {
+      const {h, to, lift} = press();
+      to(2, 2);
+      lift({shiftKey: true});
+      expect(placing()).toBe(woodcutter);
+      h.click(20, 20, {shiftKey: true});
+      expect(h.sent).toMatchObject([{angle: 32}, {angle: 32}]);
+      // R goes on to the quarter ahead.
+      h.key('r');
+      expect(placingAngle()).toBe(0);
+    });
+
+    it('turns under a finger too, until a second one calls it off', () => {
+      const touch = {pointerType: 'touch'};
+      const first = press(touch);
+      first.to(0.5, 0.5);
+      // Not far enough for a finger.
+      expect(placingAngle()).toBe(0);
+      first.to(2, -2);
+      first.lift();
+      expect(first.h.sent).toMatchObject([{...tile(30, 40), angle: 96}]);
+
+      const second = press(touch);
+      second.to(2, 2);
+      second.h.fire('pointerdown', {
+        ...at(10, 10),
+        ...touch,
+        pointerId: 2,
+        isPrimary: false,
+      });
+      second.lift();
+      expect(second.h.sent).toEqual([]);
+      expect(placingAngle()).toBe(0);
+    });
+
+    it('goes only by quarters for what the ground holds square', () => {
+      setOwnedTypes(new Set([BuildingTypeId.castle]));
+      const {h, to, lift} = press({}, 'bfr');
+      expect(placing()).toBe(BuildingTypeId.ricePaddy);
+      to(3, 2);
+      lift();
+      expect(h.sent).toMatchObject([{facing: 3, angle: 64}]);
+    });
   });
 
   it('takes an armed order back only once a building is picked', () => {

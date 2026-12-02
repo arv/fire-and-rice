@@ -33,6 +33,7 @@ void main() {
 const FRAGMENT = /* glsl */ `
 uniform vec2 uMiddle;
 uniform vec2 uHalf;
+uniform vec2 uTurn;
 uniform float uCorner;
 uniform float uLine;
 uniform float uWash;
@@ -46,7 +47,9 @@ uniform float uStrength;
 uniform vec3 uColour;
 varying vec2 vAt;
 void main() {
-  vec2 q = abs(vAt - uMiddle) - uHalf + uCorner;
+  vec2 off = vAt - uMiddle;
+  off = vec2(off.x * uTurn.x - off.y * uTurn.y, off.x * uTurn.y + off.y * uTurn.x);
+  vec2 q = abs(off) - uHalf + uCorner;
   float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uCorner;
   d -= uSwell * uPulse;
   float px = max(fwidth(d), 1e-4);
@@ -112,10 +115,17 @@ const HELPED_STYLE: Style = {
 export function patch(map: MapView, area: ReachArea, style: Style): THREE.Mesh {
   // The ground's own corners and triangles, so that the two lie parallel,
   // with a tile to spare round the edge for the rim.
-  const x0 = Math.max(0, Math.floor(area.x0) - 1);
-  const y0 = Math.max(0, Math.floor(area.y0) - 1);
-  const x1 = Math.min(map.size, Math.ceil(area.x1) + 1);
-  const y1 = Math.min(map.size, Math.ceil(area.y1) + 1);
+  const turn = area.turn ?? 0;
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  // How much further a turned one reaches along the grid.
+  const spread = Math.abs(cos) + Math.abs(sin) - 1;
+  const wider = (spread * (area.x1 - area.x0)) / 2;
+  const deeper = (spread * (area.y1 - area.y0)) / 2;
+  const x0 = Math.max(0, Math.floor(area.x0 - wider) - 1);
+  const y0 = Math.max(0, Math.floor(area.y0 - deeper) - 1);
+  const x1 = Math.min(map.size, Math.ceil(area.x1 + wider) + 1);
+  const y1 = Math.min(map.size, Math.ceil(area.y1 + deeper) + 1);
   const across = x1 - x0 + 1;
   const points: number[] = [];
   for (let y = y0; y <= y1; y++) {
@@ -147,6 +157,7 @@ export function patch(map: MapView, area: ReachArea, style: Style): THREE.Mesh {
         value: new THREE.Vector2(area.x0 + half.x, area.y0 + half.y),
       },
       uHalf: {value: half},
+      uTurn: {value: new THREE.Vector2(cos, sin)},
       uCorner: {value: area.corner},
       uLine: {value: style.line},
       uWash: {value: style.wash},
@@ -183,7 +194,7 @@ export class ReachLayer {
   /** Draw this reach, with these footprints lit; null clears it. */
   set(
     area: ReachArea | null,
-    helped: readonly {x: number; y: number; side: number}[],
+    helped: readonly {x: number; y: number; side: number; turn?: number}[],
   ): void {
     const key = area ? JSON.stringify([area, helped]) : '';
     if (key === this.#key) return;
@@ -198,6 +209,7 @@ export class ReachLayer {
         x1: f.x + f.side + HELPED_PAD,
         y1: f.y + f.side + HELPED_PAD,
         corner: HELPED_CORNER,
+        turn: f.turn ?? 0,
       };
       this.#add(patch(this.#map, plate, HELPED_STYLE), 2);
     }

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
 import type {BuildingSnap, MapSnapshot} from '../../protocol/messages.ts';
 import {inBounds, tileIdx} from '../../shared/grid.ts';
-import {doorTile, footprintOf} from '../../sim/footprint.ts';
+import {forEachKeptTile} from '../../sim/footprint.ts';
 import * as Node from '../../sim/ids/nodeIdEnum.ts';
 import {fogged, type Fog} from '../fog.ts';
 import {heightAt, WATER_SURFACE} from '../heights.ts';
@@ -80,7 +80,7 @@ export class LandscapeLayer {
    * takes, so that compiling `group` compiles that too. */
   #probe: THREE.Mesh;
   #materials: THREE.Material[];
-  #doors = new Set<number>();
+  #kept = new Set<number>();
   /** The map as the chunks were last filled from it. */
   #nodes: Uint8Array;
   #heights: Float32Array;
@@ -218,7 +218,7 @@ export class LandscapeLayer {
     );
     this.#nodes = map.node.slice();
     this.#heights = map.height.slice();
-    this.#doors = doorsOf(map.size, buildings);
+    this.#kept = keptTiles(map.size, buildings);
     for (let i = 0; i < map.node.length; i++) {
       if (map.node[i] === Node.sapling) this.#sow(i, null);
     }
@@ -237,10 +237,10 @@ export class LandscapeLayer {
     nowMs: number | null,
   ): void {
     const map = this.#map;
-    const doors = doorsOf(map.size, buildings);
-    for (const i of doors) if (!this.#doors.has(i)) this.#touch(i);
-    for (const i of this.#doors) if (!doors.has(i)) this.#touch(i);
-    this.#doors = doors;
+    const kept = keptTiles(map.size, buildings);
+    for (const i of kept) if (!this.#kept.has(i)) this.#touch(i);
+    for (const i of this.#kept) if (!kept.has(i)) this.#touch(i);
+    this.#kept = kept;
     const count = tiles?.length ?? map.node.length;
     let moved = false;
     for (let n = 0; n < count; n++) {
@@ -357,11 +357,11 @@ export class LandscapeLayer {
         if (node === Node.sulfurVent) vents.push(i);
         continue;
       }
-      if (this.#stumps.has(i) && isOpen(map, i, this.#doors)) {
+      if (this.#stumps.has(i) && isOpen(map, i, this.#kept)) {
         this.#add(chunk, stumpAt(map.size, i));
         continue;
       }
-      for (const placed of scatterAt(map, i, this.#doors)) {
+      for (const placed of scatterAt(map, i, this.#kept)) {
         this.#add(chunk, placed);
       }
     }
@@ -431,17 +431,17 @@ export class LandscapeLayer {
   }
 }
 
-/** The tiles in front of the buildings' doors. */
-function doorsOf(
+/** The tiles in front of the buildings' doors, and along the sides of the
+ * turned ones. */
+function keptTiles(
   size: number,
   buildings: ReadonlyMap<number, BuildingSnap>,
 ): Set<number> {
   const out = new Set<number>();
   for (const b of buildings.values()) {
-    const door = doorTile(footprintOf(b), b.facing);
-    if (inBounds(door.x, door.y, size)) {
-      out.add(tileIdx(door.x, door.y, size));
-    }
+    forEachKeptTile(b, (x, y) => {
+      if (inBounds(x, y, size)) out.add(tileIdx(x, y, size));
+    });
   }
   return out;
 }

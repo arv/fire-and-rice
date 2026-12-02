@@ -54,6 +54,9 @@ export interface BuildingSnap {
   x: number;
   y: number;
   facing: Facing;
+  /** The way its door looks, in 256 steps to a turn as a unit's facing is;
+   * `facing` is the side nearest it (sim/footprint.ts). */
+  angle: number;
   state: BuildingState;
   hp: number;
   maxHp: number;

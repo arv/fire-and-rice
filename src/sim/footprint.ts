@@ -68,6 +68,104 @@ export const FACE_NORTH = 2;
 export const FACE_EAST = 3;
 
 /**
+ * A building's angle: a whole number of steps, ANGLE_STEPS to a full turn,
+ * measured as a unit's facing in the snapshot is: 0 looks south, 64 east, 128
+ * north and 192 west. The grid knows only the side nearest it, which is the
+ * building's `facing`: the footprint stays square to the grid and the door's
+ * tile on one side. Everything that turns the one into the other, or checks
+ * them against each other, is here.
+ */
+export const ANGLE_STEPS = 256;
+export const QUARTER_STEPS = ANGLE_STEPS / 4;
+
+/** The quarter turn that is exactly this side. */
+export function angleOfFacing(facing: Facing): number {
+  return (ANGLE_STEPS - facing * QUARTER_STEPS) % ANGLE_STEPS;
+}
+
+/** The side nearest an angle. */
+export function facingOfAngle(angle: number): Facing {
+  const quarter = Math.floor((angle + QUARTER_STEPS / 2) / QUARTER_STEPS) % 4;
+  return ((4 - quarter) % 4) as Facing;
+}
+
+/** The next quarter turn clockwise, as seen from above: from south to west,
+ * and from between two quarters to the one ahead. */
+export function nextQuarter(angle: number): number {
+  const ahead = Math.ceil(angle / QUARTER_STEPS) - 1;
+  return (ahead * QUARTER_STEPS + ANGLE_STEPS) % ANGLE_STEPS;
+}
+
+/** Whether a building stands off the grid's quarters. */
+export function isTurned(angle: number): boolean {
+  return angle % QUARTER_STEPS !== 0;
+}
+
+/** The ground decides which way these lie: fields are cut into it square to
+ * the grid, and a fishery's jetty and a harbour's pier go to the water. */
+const SQUARE_TO_THE_GRID: ReadonlySet<BuildingType> = new Set<BuildingType>([
+  BuildingTypeId.ricePaddy,
+  BuildingTypeId.teaPlantation,
+  BuildingTypeId.fishery,
+  BuildingTypeId.harbour,
+]);
+
+/** Whether a building of this type may stand at any angle. */
+export function turnsFreely(type: BuildingType): boolean {
+  return !SQUARE_TO_THE_GRID.has(type);
+}
+
+/**
+ * The angle a building of this type has with this facing, where -1 asks for
+ * the facing's own quarter turn (an order or a save without an angle). Null if
+ * the two disagree, or the type stands only square to the grid.
+ */
+export function resolveAngle(
+  type: BuildingType,
+  facing: Facing,
+  angle = -1,
+): number | null {
+  if (angle === -1) return angleOfFacing(facing);
+  if (angle < 0 || angle >= ANGLE_STEPS) return null;
+  if (facingOfAngle(angle) !== facing) return null;
+  return isTurned(angle) && !turnsFreely(type) ? null : angle;
+}
+
+/** The tiles along a footprint's four sides, without the four diagonally off
+ * its corners. A square turned about its middle reaches into these and no
+ * further: never into the diagonal ones. */
+export function forEachSideTile(
+  f: Footprint,
+  visit: (x: number, y: number) => void,
+): void {
+  for (let i = 0; i < f.side; i++) {
+    visit(f.x + i, f.y - 1);
+    visit(f.x + i, f.y + f.side);
+    visit(f.x - 1, f.y + i);
+    visit(f.x + f.side, f.y + i);
+  }
+}
+
+/** The tiles outside a building that nothing may lie or grow on: its door's,
+ * and those along the sides of a turned one. */
+export function forEachKeptTile(
+  b: {type: BuildingType; x: number; y: number; facing: Facing; angle: number},
+  visit: (x: number, y: number) => void,
+): void {
+  const f = footprintOf(b);
+  const door = doorTile(f, b.facing);
+  visit(door.x, door.y);
+  if (isTurned(b.angle)) forEachSideTile(f, visit);
+}
+
+/** Whether two footprints share a stretch of edge. */
+function sideBySide(a: Footprint, b: Footprint): boolean {
+  const gapX = Math.max(b.x - (a.x + a.side), a.x - (b.x + b.side));
+  const gapY = Math.max(b.y - (a.y + a.side), a.y - (b.y + b.side));
+  return (gapX === 0 && gapY < 0) || (gapY === 0 && gapX < 0);
+}
+
+/**
  * The tile outside the door, where carriers arrive and waiting goods stack.
  * It is not part of the footprint, and placement keeps it free of other
  * buildings and walkable.
@@ -99,7 +197,9 @@ export type PlacementProblem =
   | 'needsCoast'
   | 'needsRock'
   | 'needsIronSand'
-  | 'needsCastle';
+  | 'needsCastle'
+  | 'noRoomToTurn'
+  | 'besideTurned';
 
 /** What a placement check may read: the world, or the client's mirror. */
 export interface PlacementView {
@@ -110,7 +210,16 @@ export interface PlacementView {
     x: number;
     y: number;
     facing: Facing;
+    angle: number;
   }>;
+  /** Which buildings the one placing knows of, so that a refusal tells it
+   * nothing it cannot see; all, where left out. */
+  knows?: (b: {
+    type: BuildingType;
+    owner: Owner;
+    x: number;
+    y: number;
+  }) => boolean;
 }
 
 function anyAround(
@@ -152,6 +261,7 @@ export function placementProblem(
   x: number,
   y: number,
   facing: Facing = FACE_SOUTH,
+  angle: number = angleOfFacing(facing),
 ): PlacementProblem | null {
   const {map} = view;
   const def = buildingDef(type);
@@ -192,6 +302,29 @@ export function placementProblem(
   for (const b of buildings) {
     const other = doorTile(footprintOf(b), b.facing);
     if (footprintContains(f, other.x, other.y)) return 'coversDoor';
+  }
+
+  // A turned building's corners reach into the tiles along its sides, so
+  // nothing may stand in them: no wall, tree or rock. People walk their
+  // middles, clear of the corners.
+  if (isTurned(angle)) {
+    let room = true;
+    forEachSideTile(f, (tx, ty) => {
+      if (!inPlayArea(map, tx, ty)) {
+        room = false;
+        return;
+      }
+      const i = tileIdx(tx, ty, map.size);
+      // Iron sand lies flat.
+      const node = map.node[i]!;
+      room &&=
+        !map.blocked[i] && (node === Node.none || node === Node.ironSand);
+    });
+    if (!room) return 'noRoomToTurn';
+  }
+  for (const b of buildings) {
+    if (!isTurned(b.angle) || view.knows?.(b) === false) continue;
+    if (sideBySide(f, footprintOf(b))) return 'besideTurned';
   }
 
   const door = doorTile(f, facing);

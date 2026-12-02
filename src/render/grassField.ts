@@ -15,7 +15,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {BuildingSnap, MapSnapshot} from '../protocol/messages.ts';
 import {inBounds, tileIdx} from '../shared/grid.ts';
 import {hash2} from '../shared/math.ts';
-import {doorTile, footprintOf} from '../sim/footprint.ts';
+import {forEachKeptTile} from '../sim/footprint.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {Chunked} from './art/chunked.ts';
 import {isOpen} from './art/landscapePlan.ts';
@@ -58,7 +58,7 @@ export class GrassField {
   #material: THREE.Material;
   #sprite: THREE.Texture;
   #geometry: THREE.BufferGeometry;
-  #doors = new Set<number>();
+  #kept = new Set<number>();
   #stale = new Set<number>();
 
   constructor(
@@ -118,7 +118,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_ALBEDO}, uSnow * 0.85);`,
       ]),
     );
     this.group.add(this.#chunked.group);
-    this.#doors = doorsOf(map.size, buildings);
+    this.#kept = keptTiles(map.size, buildings);
     for (let i = 0; i < this.#chunkCount; i++) this.#stale.add(i);
   }
 
@@ -131,10 +131,10 @@ diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_ALBEDO}, uSnow * 0.85);`,
     tiles: readonly number[] | null,
     buildings: ReadonlyMap<number, BuildingSnap>,
   ): void {
-    const doors = doorsOf(this.#map.size, buildings);
-    for (const i of doors) if (!this.#doors.has(i)) this.#touch(i);
-    for (const i of this.#doors) if (!doors.has(i)) this.#touch(i);
-    this.#doors = doors;
+    const kept = keptTiles(this.#map.size, buildings);
+    for (const i of kept) if (!this.#kept.has(i)) this.#touch(i);
+    for (const i of this.#kept) if (!kept.has(i)) this.#touch(i);
+    this.#kept = kept;
     if (tiles === null) {
       for (let i = 0; i < this.#chunkCount; i++) this.#stale.add(i);
       return;
@@ -220,7 +220,7 @@ diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_ALBEDO}, uSnow * 0.85);`,
     const map = this.#map;
     const terrain = map.terrain[i]!;
     if (terrain !== Terrain.flat && terrain !== Terrain.wetFlat) return false;
-    if (!isOpen(map, i, this.#doors)) return false;
+    if (!isOpen(map, i, this.#kept)) return false;
     // Nor on the packed earth round a building, which reaches most of a
     // tile past its footprint.
     const x = i % map.size;
@@ -252,15 +252,17 @@ diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_ALBEDO}, uSnow * 0.85);`,
   }
 }
 
-/** The tiles in front of the buildings' doors. */
-function doorsOf(
+/** The tiles in front of the buildings' doors, and along the sides of the
+ * turned ones. */
+function keptTiles(
   size: number,
   buildings: ReadonlyMap<number, BuildingSnap>,
 ): Set<number> {
   const out = new Set<number>();
   for (const b of buildings.values()) {
-    const door = doorTile(footprintOf(b), b.facing);
-    if (inBounds(door.x, door.y, size)) out.add(tileIdx(door.x, door.y, size));
+    forEachKeptTile(b, (x, y) => {
+      if (inBounds(x, y, size)) out.add(tileIdx(x, y, size));
+    });
   }
   return out;
 }

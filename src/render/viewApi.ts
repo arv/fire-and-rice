@@ -82,6 +82,9 @@ export interface ReachArea {
   x1: number;
   y1: number;
   corner: number;
+  /** Turned about its middle, as a building's model is; square to the grid
+   * where left out. */
+  turn?: number;
 }
 
 /** A building's reach, and the buildings it helps. */
@@ -96,6 +99,8 @@ export interface Ghost {
   x: number;
   y: number;
   facing: Facing;
+  /** The way its door looks (sim/footprint.ts). */
+  angle: number;
   ok: boolean;
 }
 

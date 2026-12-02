@@ -51,6 +51,7 @@ import {seasonAt} from '../defs/seasons.ts';
 import {
   doorTile,
   FACE_SOUTH,
+  angleOfFacing,
   footprintCentre,
   footprintOf,
   type Tile,
@@ -334,6 +335,7 @@ function targets(ctx: AiContext): RivalBuilding[] {
       x: start.x,
       y: start.y,
       facing: FACE_SOUTH,
+      angle: angleOfFacing(FACE_SOUTH),
       state: State.built,
       hp,
       maxHp: hp,

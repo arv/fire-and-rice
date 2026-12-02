@@ -418,22 +418,27 @@ function PlacingHint(): JSX.Element {
               tip={{
                 title: 'Rotate',
                 shortcut: ROTATE_KEY,
-                text: 'Turn the building a quarter. Carriers come and go by its door.',
+                text: 'Turn the building a quarter, or press on its spot and drag to turn it any way. Carriers come and go by its door.',
               }}
               onClick={rotatePlacing}
             >
               Rotate <kbd>{ROTATE_KEY}</kbd>
             </TipButton>
-            <Show when={placingProblem()}>
-              {why => (
-                <span class="problem">
-                  <Glyph name="warning" />
-                  {PLACEMENT_WORDS[why()]}
-                </span>
-              )}
-            </Show>
-            <span class="faint">
-              <kbd>Shift</kbd> places several. <kbd>Esc</kbd> cancels.
+            {/* One line for both: a refusal takes the hint's place, so the
+                panel keeps its height while a drag goes in and out of room. */}
+            <span class="note">
+              <span class="faint" classList={{hidden: !!placingProblem()}}>
+                Drag turns it. <kbd>Shift</kbd> places several. <kbd>Esc</kbd>{' '}
+                cancels.
+              </span>
+              <Show when={placingProblem()}>
+                {why => (
+                  <span class="problem">
+                    <Glyph name="warning" />
+                    {PLACEMENT_WORDS[why()]}
+                  </span>
+                )}
+              </Show>
             </span>
           </div>
         );

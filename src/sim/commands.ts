@@ -14,6 +14,7 @@ import {GOOD_IDS} from './defs/goods.ts';
 import {MAX_BUY_TARGET} from './defs/market.ts';
 import {UNIT_TYPE_IDS} from './defs/units.ts';
 import {UPGRADE_IDS} from './defs/upgrades.ts';
+import {ANGLE_STEPS} from './footprint.ts';
 import * as Ability from './ids/abilityIdEnum.ts';
 import * as Admin from './ids/adminActionEnum.ts';
 import * as K from './ids/commandKindEnum.ts';
@@ -28,6 +29,7 @@ import {
   record,
   type Infer,
   type Type,
+  added,
 } from './schema.ts';
 
 /** Units one order may name. */
@@ -74,11 +76,15 @@ const PAYLOADS = {
   [K.garrison]: record({unitIds, buildingId: id}),
   /** Order soldiers out (one always stays). */
   [K.ungarrison]: record({buildingId: id, count: int(1, 16)}),
+  /** `angle` turns it off the quarters: 256 steps to a turn, with `facing`
+   * the side nearest it (footprint.ts). Left out, or -1, it is the facing's
+   * quarter turn. */
   [K.build]: record({
     building,
     x: coord,
     y: coord,
     facing: oneOf([0, 1, 2, 3]),
+    angle: added(int(-1, ANGLE_STEPS - 1), -1),
   }),
   [K.demolish]: record({buildingId: id}),
   [K.setPaused]: record({buildingId: id, paused: bool()}),
@@ -151,8 +157,14 @@ const PAYLOADS = {
 
 type Payloads = typeof PAYLOADS;
 
+/** The fields a command may be written without. */
+type MayLeaveOut = 'angle';
+
+type Written<T> = Omit<T, MayLeaveOut> &
+  Partial<Pick<T, keyof T & MayLeaveOut>>;
+
 export type SimCommand = {
-  [K in keyof Payloads]: {kind: K} & Infer<Payloads[K]>;
+  [K in keyof Payloads]: {kind: K} & Written<Infer<Payloads[K]>>;
 }[keyof Payloads];
 
 export type CommandOf<K extends CommandKind> = Extract<SimCommand, {kind: K}>;
@@ -164,8 +176,12 @@ export function sanitizeCommand(raw: unknown): SimCommand | null {
   const kind = (raw as {kind?: unknown}).kind;
   if (typeof kind !== 'number' || !Object.hasOwn(PAYLOADS, kind)) return null;
   try {
-    const payload = PAYLOADS[kind as CommandKind].decode(raw);
-    return {kind, ...(payload as object)} as SimCommand;
+    const payload = PAYLOADS[kind as CommandKind].decode(raw) as {
+      angle?: number;
+    };
+    // An order that left the angle out goes on without one.
+    if (payload.angle === -1) delete payload.angle;
+    return {kind, ...payload} as SimCommand;
   } catch {
     return null;
   }

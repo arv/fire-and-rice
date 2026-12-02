@@ -15,7 +15,7 @@ import type {
 } from '../protocol/messages';
 import type {StatsSample} from '../protocol/statsFeed';
 import type {FrameReading} from '../render/frameMeter';
-import {FACE_SOUTH, type Facing, type PlacementProblem} from '../sim/footprint';
+import {nextQuarter, type PlacementProblem} from '../sim/footprint';
 import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
 import type {
   BuildMenuTab,
@@ -62,17 +62,17 @@ export const [orderMode, setOrderMode] = createSignal<OrderMode | null>(null);
 /** The building the player is aiming, or null. */
 const [placingType, setPlacingType] = createSignal<BuildingTypeId | null>(null);
 export const placing = placingType;
-/** Which side its door goes on. */
-export const [placingFacing, setPlacingFacing] =
-  createSignal<Facing>(FACE_SOUTH);
+/** The way its door looks, in 256 steps to a turn (sim/footprint.ts). */
+export const [placingAngle, setPlacingAngle] = createSignal(0);
 /** Another building starts with its door to the camera again. */
 export function setPlacing(type: BuildingTypeId | null): void {
-  if (type !== placingType()) setPlacingFacing(FACE_SOUTH);
+  if (type !== placingType()) setPlacingAngle(0);
   setPlacingType(type);
 }
-/** Turn the building in hand a quarter, clockwise as seen on screen. */
+/** Turn the building in hand to the next quarter, clockwise as seen on
+ * screen. */
 export function rotatePlacing(): void {
-  setPlacingFacing(f => ((f + 1) % 4) as Facing);
+  setPlacingAngle(nextQuarter);
 }
 /** The build menu's open tab, which a build chord turns too. */
 export const [menuTab, setMenuTab] = createSignal<BuildMenuTab>(Tab.materials);

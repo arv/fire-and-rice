@@ -42,6 +42,8 @@ import {
   footprintOf,
   forEachFootprintTile,
   placementProblem,
+  resolveAngle,
+  type PlacementView,
 } from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
@@ -91,7 +93,7 @@ import {
   storesOf,
 } from './logisticsPlaces.ts';
 import {isWalking, tileOf, walkRoute} from './movement.ts';
-import {seesSite} from './sight.ts';
+import {seesBuilding, seesSite} from './sight.ts';
 import {leaveTrade, postOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
 
@@ -149,20 +151,35 @@ function applyBuild(
   const held = tierHeld(standing, playerId);
   const player = world.players[playerId]!;
   if (!mayPlace(def, held, player.warriorPolicy)) return;
-  const view = {map: world.map, buildings: standing};
+  const view: PlacementView = {map: world.map, buildings: standing};
+  // A turned neighbour the person cannot see does not refuse the order: the
+  // refusal would tell of it.
+  if (player.kind === PlayerKind.human) {
+    view.knows = b => b.owner === playerId || seesBuilding(world, playerId, b);
+  }
   const {x, y, facing} = cmd;
+  const angle = resolveAngle(def.id, facing, cmd.angle);
+  if (angle === null) return;
   // A seat that is a person builds where it is looking: see seesSite.
   if (
     player.kind === PlayerKind.human &&
-    !seesSite(world, playerId, cmd.building, x, y, facing)
+    !seesSite(world, playerId, cmd.building, x, y, facing, angle)
   ) {
     return;
   }
-  if (placementProblem(view, playerId, cmd.building, x, y, facing) !== null) {
-    return;
-  }
+  const problem = placementProblem(
+    view,
+    playerId,
+    cmd.building,
+    x,
+    y,
+    facing,
+    angle,
+  );
+  if (problem !== null) return;
   const placed = placeBuilding(world, cmd.building, playerId, x, y, {
     facing,
+    angle,
     built: world.admin.instantBuild,
   });
   // Built at once, it never passes through complete().

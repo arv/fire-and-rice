@@ -287,6 +287,19 @@ export function refine<T>(
   };
 }
 
+/**
+ * A field added after saves were in players' hands: a record without it reads
+ * as `fallback`, and it is left out of the signature that refuses saves of
+ * another shape. It is cloned, saved and hashed like any other.
+ */
+export function added<T>(type: Type<T>, fallback: T): Type<T> {
+  return {
+    ...type,
+    sig: '',
+    decode: raw => (raw === undefined ? fallback : type.decode(raw)),
+  };
+}
+
 type Shape = Record<string, Type<unknown>>;
 type RecordOf<S extends Shape> = {[K in keyof S]: Infer<S[K]>} & {};
 
@@ -301,7 +314,10 @@ export interface RecordType<S extends Shape> extends Type<RecordOf<S>> {
  */
 export function record<S extends Shape>(fields: S): RecordType<S> {
   const entries = Object.entries(fields);
-  const sig = `{${entries.map(([k, t]) => `${k}:${t.sig}`).join(',')}}`;
+  const sig = `{${entries
+    .filter(([, t]) => t.sig !== '')
+    .map(([k, t]) => `${k}:${t.sig}`)
+    .join(',')}}`;
   type R = Record<string, unknown>;
   const walk = (each: (key: string, type: Type<unknown>) => unknown): R => {
     const out: R = {};

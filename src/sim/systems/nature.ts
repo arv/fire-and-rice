@@ -16,7 +16,7 @@ import {
   nodeDef,
   nodeFits,
 } from '../defs/terrain.ts';
-import {doorTile, footprintOf, type Facing} from '../footprint.ts';
+import {forEachKeptTile, type Facing} from '../footprint.ts';
 import * as Node from '../ids/nodeIdEnum.ts';
 import * as PathLevel from '../ids/pathLevelEnum.ts';
 import type {BuildingTypeId} from '../ids/types.ts';
@@ -42,20 +42,24 @@ export function takeLoad(world: World, idx: number): boolean {
   return true;
 }
 
-/** The tiles in front of buildings' doors, which nothing may grow over. */
-export function doorTiles(
+/** The tiles nothing may grow over: in front of buildings' doors, and along
+ * the sides of the turned ones, whose corners reach there. Asked of the world,
+ * and of the client's mirror of it. */
+export function keptTiles(
   size: number,
   buildings: Iterable<{
     type: BuildingTypeId;
     x: number;
     y: number;
     facing: Facing;
+    angle: number;
   }>,
 ): Set<number> {
   const out = new Set<number>();
   for (const b of buildings) {
-    const door = doorTile(footprintOf(b), b.facing);
-    if (inBounds(door.x, door.y, size)) out.add(tileIdx(door.x, door.y, size));
+    forEachKeptTile(b, (x, y) => {
+      if (inBounds(x, y, size)) out.add(tileIdx(x, y, size));
+    });
   }
   return out;
 }
@@ -73,11 +77,11 @@ export function treeGround(map: MapView, idx: number): boolean {
 }
 
 /** Whether a tree could be planted on this tile: open, unpaved ground trees
- * grow on, and nobody's doorstep. */
+ * grow on, and nobody's doorstep or beside a turned wall. */
 export function canPlantTree(world: World, idx: number): boolean {
   return (
     treeGround(world.map, idx) &&
-    !doorTiles(world.map.size, world.buildings.values()).has(idx)
+    !keptTiles(world.map.size, world.buildings.values()).has(idx)
   );
 }
 
@@ -103,7 +107,7 @@ function growSaplings(world: World): void {
     if (map.nodeAmt[i]! < GROWTH_STEPS) map.nodeAmt[i]!++;
     if (map.nodeAmt[i]! < GROWTH_STEPS) continue;
     if (!inTheWay) {
-      inTheWay = doorTiles(world.map.size, world.buildings.values());
+      inTheWay = keptTiles(world.map.size, world.buildings.values());
       for (const u of world.units.values()) {
         if (isDead(u) || u.inside) continue;
         inTheWay.add(tileIdx(Math.floor(u.x), Math.floor(u.y), map.size));

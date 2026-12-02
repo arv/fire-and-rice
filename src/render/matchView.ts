@@ -3,15 +3,14 @@
  * puts the layers together and answers what is under the pointer.
  */
 import * as THREE from 'three';
-import type {StructuralUpdate} from '../protocol/messages.ts';
+import type {BuildingSnap, StructuralUpdate} from '../protocol/messages.ts';
 import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {seasonAt} from '../sim/defs/seasons.ts';
-import {doorTile, footprintOf} from '../sim/footprint.ts';
+import {doorTile, footprintOf, isTurned} from '../sim/footprint.ts';
 import * as BuildingTypeIds from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Match from '../sim/ids/matchStateEnum.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
-import type {BuildingTypeId} from '../sim/ids/types.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
 import {ART_STEPS, loadGameArt, watchArtProgress} from './art/gameArt.ts';
 import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
@@ -50,8 +49,10 @@ import {
 } from './palette.ts';
 import {People} from './people.ts';
 import {nearestPerson} from './picking.ts';
+import {angleTurn} from './piles.ts';
 import {ReachLayer} from './reachLayer.ts';
 import {yearLook} from './seasonLook.ts';
+import type {Mark} from './selectionLayer.ts';
 import {SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
 import {startMark} from './startMark.ts';
@@ -124,10 +125,8 @@ function seesEverything(msg: StructuralUpdate, viewer: Owner): boolean {
 /** The ground that wants a worn yard and shaded feet: every building's
  * square but a field's, a road's or a pier's, which are ground already, and
  * a fishery's, which is on piles. */
-function yardsOf(
-  buildings: Iterable<{type: BuildingTypeId; x: number; y: number}>,
-): {x: number; y: number; side: number}[] {
-  const out: {x: number; y: number; side: number}[] = [];
+function yardsOf(buildings: Iterable<BuildingSnap>): Mark[] {
+  const out: Mark[] = [];
   for (const b of buildings) {
     if (b.type === BuildingTypeIds.ricePaddy) continue;
     if (b.type === BuildingTypeIds.teaPlantation) continue;
@@ -142,9 +141,15 @@ function yardsOf(
       out.push({x: b.x + 0.5, y: b.y + 0.5, side: def.size - 1});
       continue;
     }
-    out.push(footprintOf(b));
+    out.push(markOf(b));
   }
   return out;
+}
+
+/** A building's footprint, turned as it stands. */
+function markOf(b: BuildingSnap): Mark {
+  const turn = isTurned(b.angle) ? angleTurn(b.angle) : 0;
+  return {...footprintOf(b), turn};
 }
 
 /** Every texture a material draws with: its own, its shader's uniforms and
@@ -437,7 +442,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const showMarks = (): void => {
     const own = (id: EntityId) => {
       const b = world.buildings.get(id);
-      return b ? footprintOf(b) : null;
+      return b ? markOf(b) : null;
     };
     marks.selected(own(selectedId));
     marks.hovered(hoveredId === selectedId ? null : own(hoveredId));
@@ -446,7 +451,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
   const showReach = (): void => {
     const helped = (shownReach?.helped ?? []).flatMap(id => {
       const b = world.buildings.get(id);
-      return b ? [footprintOf(b)] : [];
+      return b ? [markOf(b)] : [];
     });
     reachPaint.set(shownReach?.area ?? null, helped);
   };
@@ -650,6 +655,7 @@ export function createMatchView(init: MatchViewInit): WorldView {
         const {turn, stage, jetty, pier} = buildings.preview({
           ...place,
           facing: ghost.facing,
+          angle: ghost.angle,
         });
         const lifted = stage && {...stage, level: stage.level + 0.02};
         art.showGhost({
@@ -668,9 +674,11 @@ export function createMatchView(init: MatchViewInit): WorldView {
       }
       ghostBox.scale.set(side * 0.9, 0.6, side * 0.9);
       ghostBox.position.set(x, floor + 0.3, z);
+      ghostBox.rotation.y = angleTurn(ghost.angle);
       (ghostBox.material as THREE.MeshLambertMaterial).color.set(colour);
       ghostBase.scale.set(side, 2, side);
       ghostBase.position.set(x, floor + 0.05, z);
+      ghostBase.rotation.y = angleTurn(ghost.angle);
       const door = doorTile(footprintOf(place), ghost.facing);
       const dx = door.x + 0.5;
       const dz = door.y + 0.5;

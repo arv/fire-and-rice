@@ -49,7 +49,11 @@
  * moved, and are circles holding as many tiles as the old squares, and a quarry
  * needs its rock within the circle.
  *
+ * 114: a building may be placed at any angle (256 steps to a turn). A turned
+ * one keeps the tiles along its sides clear of buildings, trees and rocks,
+ * and a build order carries the angle.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 113;
+export const REPLAY_VERSION = 114;

@@ -17,7 +17,7 @@ import {doorTile, footprintOf} from '../sim/footprint';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Node from '../sim/ids/nodeIdEnum.ts';
 import type {GoodId, NodeId} from '../sim/ids/types';
-import {doorTiles, treeGround} from '../sim/systems/nature';
+import {keptTiles, treeGround} from '../sim/systems/nature';
 import {
   forEachReachTile,
   roomForTree,
@@ -161,12 +161,12 @@ export function workPreview(
     covered.push(idx),
   );
   if (b.type === BuildingTypeId.forester) {
-    const doors = doorTiles(size, view.buildings);
+    const kept = keptTiles(size, view.buildings);
     const tiles = covered.filter(
       idx =>
         seen[idx] &&
         treeGround(map, idx) &&
-        !doors.has(idx) &&
+        !kept.has(idx) &&
         roomForTree(map, idx),
     );
     const ticks = Math.max(FORESTER_PLANT_TICKS, FIELD_MIN_WORK_TICKS);
