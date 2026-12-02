@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {spawnSettlers, village} from '../debug/scenario.ts';
+import {TICKS_PER_SECOND} from '../defs/time.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {tickWorld} from '../tick.ts';
@@ -67,7 +68,15 @@ describe('idle carriers stand apart', () => {
   it('never stacks a few hundred, even past the spots there are', () => {
     const {world} = village(300);
     runFor(world, 3 * MINUTE);
-    expect(crowded(standing(world))).toEqual([]);
+    // Somebody who has just arrived stands on another until the next time
+    // places are given out, once a second: nobody stays so.
+    const before = standing(world);
+    runFor(world, TICKS_PER_SECOND + 1);
+    const still = [...standing(world)].filter(
+      ([id, at]) => before.get(id) === at,
+    );
+    expect(still.length).toBeGreaterThan(100);
+    expect(crowded(new Map(still))).toEqual([]);
     void tileOf;
     void spawnUnit;
     void UnitTypeId;

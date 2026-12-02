@@ -288,6 +288,25 @@ describe('who is served first', () => {
     ]);
   });
 
+  it('finishes a house before it feeds an empty kiln', () => {
+    const order = [Consumer.charcoalKiln, Consumer.construction];
+    for (const kilnFirst of [false, true]) {
+      const v = village(1);
+      v.hq.stock = {[GoodId.log]: 1};
+      const kiln = built(v, BuildingTypeId.charcoalKiln, -3, 2);
+      const site = siteAt(v, BuildingTypeId.woodcutter, -12, 12);
+      // One log of the two has come.
+      site.needs = {[GoodId.log]: 1};
+      if (kilnFirst) {
+        orders(v.world, [{kind: K.setDistribution, good: GoodId.log, order}]);
+      }
+      run(v.world, 5);
+      expect([...getSlice(v.world, jobsSlice).values()].map(j => j.to)).toEqual(
+        [kilnFirst ? kiln.id : site.id],
+      );
+    }
+  });
+
   it('takes a log off a doorstep before one in store', () => {
     const v = village(1);
     v.hq.stock = {[GoodId.log]: 5};

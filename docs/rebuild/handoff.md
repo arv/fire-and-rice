@@ -79,6 +79,9 @@ This is the heart of the game; get it right before anything else.
   - pig iron: smithy (tools/spears/armour) / smithy (matchlocks) / castle upgrade
   - rice: settler recruitment / brewery / food for heavy workers / stipends
   - logs and stone: construction sites, with a per-site priority toggle
+- A workshop out of a good waits behind the sites and upgrades that stand ahead
+  of it in that good's list: scarce logs finish a house before they feed a
+  charcoal kiln.
 - The smithy has its own **production priority** list (tools, spears, armour,
   matchlocks); the player sets the mix. If a building lacks a worker because no
   tool is in stock, the matching tool is requested from the smithy at top

@@ -16,6 +16,9 @@
  *  2. topping up to what each building likes to have on hand, and clearing
  *     a stack so full that its producer has stopped;
  *  3. clearing other goods nobody asked for into a store.
+ * Except that a workshop out of a good is not served in step 1 while a site or
+ * an upgrade still wants that good and stands ahead of it in the player's
+ * order for it: scarce logs build the house before they feed the kiln.
  * Within a step the player's distribution order for the good decides, then
  * the shortest walk from where the good is to where it is wanted. Food close
  * to spoiling at a door is cleared in step 2, ahead of the topping up.
@@ -131,6 +134,8 @@ interface Want {
   rank: number;
   /** A move for this want counts against each, and needs room in all. */
   limits: Limit[];
+  /** Material for a site or an upgrade. */
+  building?: true;
 }
 
 /** Somewhere a number of one good can be had. */
@@ -307,8 +312,10 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
       const rank =
         consumerRank(world, b.owner, good, Consumer.upgrade) * RANK_STEP -
         (b.priority ? RANK_STEP / 2 : 0);
-      out.push({to: b, good, cls: URGENT, rank, limits: [left, first]});
-      out.push({to: b, good, cls: TOP_UP, rank, limits: [left]});
+      const building = true;
+      const want = {to: b, good, rank, building} as const;
+      out.push({...want, cls: URGENT, limits: [left, first]});
+      out.push({...want, cls: TOP_UP, limits: [left]});
     }
   }
   if (b.state === State.site) {
@@ -323,6 +330,7 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
       ask(good, URGENT, left, first);
       ask(good, TOP_UP, left);
     }
+    for (const want of out) want.building = true;
     return out;
   }
   for (const need of peopleNeeds(world, booked, b)) askFor(need);
@@ -363,6 +371,21 @@ function wantsOf(world: World, b: Building, booked: Bookings): Want[] {
     askAs(consumer, good, TOP_UP, left);
   }
   return out;
+}
+
+/** Workshops short of a good wait their turn for it behind the sites and
+ * upgrades that stand ahead of them for it: their want is no longer urgent. */
+function buildFirst(wants: readonly Want[]): void {
+  const building = new Map<GoodId, number>();
+  for (const w of wants) {
+    if (!w.building || !room(w.limits)) continue;
+    building.set(w.good, Math.min(w.rank, building.get(w.good) ?? Infinity));
+  }
+  for (const w of wants) {
+    if (!w.building && w.rank > (building.get(w.good) ?? Infinity)) {
+      w.cls = Math.max(w.cls, TOP_UP);
+    }
+  }
 }
 
 /** Whether goods nobody asked for should leave this stack for a store. */
@@ -607,6 +630,7 @@ export function matchSeat(world: World, owner: Owner): void {
   for (const b of owned) {
     if (!b.paused) wants.push(...wantsOf(world, b, booked));
   }
+  buildFirst(wants);
 
   for (const unit of free) {
     if (unit.carryGood !== NO_GOOD) {
