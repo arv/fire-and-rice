@@ -79,7 +79,7 @@ import {
 import {isVassal, otherOwnerWords} from './vassalView';
 
 function Bar(props: {
-  /** Left out, the bar takes its room. */
+  /** Left out, the bar is all there is: no label, no figure. */
   label?: string;
   value: number;
   about: string;
@@ -111,7 +111,9 @@ function Bar(props: {
           style={{width: `${percent()}%`}}
         />
       </div>
-      <span class="bar-value">{percent()}%</span>
+      <Show when={props.label}>
+        <span class="bar-value">{percent()}%</span>
+      </Show>
     </div>
   );
 }

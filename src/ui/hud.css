@@ -430,7 +430,7 @@
   }
 
   &.bare {
-    grid-template-columns: 1fr 34px;
+    grid-template-columns: 1fr;
   }
 }
 
