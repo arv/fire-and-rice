@@ -196,7 +196,7 @@ function homespun(): THREE.DataTexture {
   return woven;
 }
 
-export type Stuff = 'skin' | 'cloth' | 'straw';
+export type Stuff = 'skin' | 'cloth' | 'lacquer' | 'straw';
 
 const stuffs = new Map<Stuff, THREE.Material>();
 

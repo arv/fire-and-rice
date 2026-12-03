@@ -10,6 +10,17 @@
  * palette says.
  */
 import * as THREE from 'three';
+import {armour, type Armour} from './armour.ts';
+import {
+  ARM,
+  hanging,
+  round,
+  tone,
+  TRUNK_Z,
+  tube,
+  under,
+  type BoneOf,
+} from './bodyShape.ts';
 import {
   mixWeights,
   settled,
@@ -24,8 +35,11 @@ import {face, type Beard} from './face.ts';
 /** What a villager wears. Colours are 0xRRGGBB. */
 export interface Outfit {
   /** A coat with sleeves to the elbow, one without any, or only one sleeve,
-   * the other arm bare to the shoulder. All are in the owner's colour. */
+   * the other arm bare to the shoulder. All are in the owner's colour, unless
+   * `cloth` says another. */
   coat?: 'sleeves' | 'vest' | 'oneSleeve';
+  /** The coat's own colour, for one whose armour is in the owner's. */
+  cloth?: number;
   /** How high over the ground the coat's hem is, in metres. */
   hem?: number;
   collar?: number;
@@ -45,10 +59,19 @@ export interface Outfit {
   straps?: number;
   /** An apron from the sash down. */
   apron?: number;
+  /** Sleeves with plates on them, from the elbow to the wrist. */
+  bracers?: number;
+  armour?: Armour;
+  /** A cloak in the owner's colour, blown out behind a rider. */
+  cloak?: boolean;
 }
 
-const PLAIN: Required<Outfit> = {
+/** An outfit with all that everyone wears filled in. */
+type Wears = Required<Omit<Outfit, 'armour'>> & Pick<Outfit, 'armour'>;
+
+const PLAIN: Wears = {
   coat: 'sleeves',
+  cloth: 0,
   hem: 0.69,
   collar: 0x2b2622,
   shirt: 0xd9cba8,
@@ -62,6 +85,8 @@ const PLAIN: Required<Outfit> = {
   cape: false,
   straps: 0,
   apron: 0,
+  bracers: 0,
+  cloak: false,
 };
 
 /** How much bigger than the pack's a villager's head is, about its joint:
@@ -111,14 +136,9 @@ function partAt(u: number, v: number): Part {
 }
 
 const {clamp, lerp, smoothstep} = THREE.MathUtils;
-/** 0 above `high` and 1 below `low`. */
-const under = (v: number, high: number, low: number): number =>
-  1 - smoothstep(v, low, high);
 const TAU = Math.PI * 2;
 
-/** Where the arms, the trunk and the legs run in the bound pose. */
-const ARM = {y: 1.372, z: -0.048};
-const TRUNK_Z = -0.02;
+/** Where the legs run in the bound pose. */
 const LEG = {x: 0.108, z: -0.02};
 /** Where the trousers are gathered, just under the knee, and the place on the
  * thigh they are drawn up from. */
@@ -213,10 +233,6 @@ function weightsNear(
   };
 }
 
-/** Light and dark over a colour. */
-const tone = (hex: number, k: number): THREE.Color =>
-  new THREE.Color(hex).multiplyScalar(k);
-
 /** How light a place on somebody is painted: darker low down, and under the
  * arms. */
 function fallOff(at: THREE.Vector3): number {
@@ -235,7 +251,8 @@ export function dress(
   outfit: Outfit,
   team: number,
 ): Dressed {
-  const wears = {...PLAIN, ...outfit};
+  const wears: Wears = {...PLAIN, ...outfit};
+  const dyed = wears.cloth || 0xffffff;
   let body: THREE.SkinnedMesh | undefined;
   root.traverse(object => {
     if (object instanceof THREE.SkinnedMesh) body ??= object;
@@ -273,8 +290,13 @@ export function dress(
     skin: new Sheet(),
     cloth: new Sheet(),
     team: new Sheet(),
+    /** Lacquered plates in the owner's colour. */
+    plates: new Sheet(),
     straw: new Sheet(),
   };
+
+  /** What the coat is cut from. */
+  const coat = wears.cloth ? sheets.cloth : sheets.team;
 
   const bare = (side: number): boolean =>
     wears.coat === 'vest' || (wears.coat === 'oneSleeve' && side < 0);
@@ -307,8 +329,10 @@ export function dress(
         const lining = part === 'collar';
         // Wide sleeves, longer than the pack's.
         const t = clamp((Math.abs(at.x) - SHOULDER) / 0.27, 0, 1);
-        const wide = lerp(1.18, 1.5, t);
-        const hang = at.y < ARM.y ? 1 + 0.25 * t : 1;
+        // Wide, and hanging, but for one who wears plates below them.
+        const tied = wears.bracers !== 0;
+        const wide = lerp(1.18, tied ? 1.14 : 1.5, t);
+        const hang = at.y < ARM.y && !tied ? 1 + 0.25 * t : 1;
         const longer = SHOULDER + (Math.abs(at.x) - SHOULDER) * SLEEVE;
         at.set(
           Math.sign(at.x) *
@@ -321,10 +345,7 @@ export function dress(
           at,
           weights: longer > 0.42 ? near(at) : weights,
           // The cuff is turned back on its lining.
-          colour: tone(
-            lining ? wears.shirt : 0xffffff,
-            dark * lerp(1, 0.86, t),
-          ),
+          colour: tone(lining ? wears.shirt : dyed, dark * lerp(1, 0.86, t)),
         };
       }
       build(at, part);
@@ -344,7 +365,7 @@ export function dress(
           colour = skinColour(part, at, wears);
           break;
         case 'coat':
-          colour = tone(0xffffff, lerp(0.74, 1.08, smoothstep(at.y, 1, 1.42)));
+          colour = tone(dyed, lerp(0.74, 1.08, smoothstep(at.y, 1, 1.42)));
           break;
         case 'collar':
           colour = tone(wears.collar, 1);
@@ -352,7 +373,7 @@ export function dress(
         case 'white':
           colour =
             y > 1
-              ? tone(y < 1.2 ? 0xffffff : wears.shirt, 0.85)
+              ? tone(y < 1.2 ? dyed : wears.shirt, 0.85)
               : tone(
                   wears.trousers,
                   lerp(0.8, 1.15, smoothstep(at.y, 0.42, 0.62)) *
@@ -368,7 +389,7 @@ export function dress(
     });
     const into =
       part === 'coat' || (part === 'white' && y > 1 && y < 1.2)
-        ? sheets.team
+        ? coat
         : part === 'skin' || part === 'scalp'
           ? sheets.skin
           : sheets.cloth;
@@ -429,10 +450,10 @@ export function dress(
           only(`upperarm_${name}`),
           0.6 * smoothstep(x!, 0.12, 0.2),
         ),
-        colour: tone(0xffffff, k!),
+        colour: tone(dyed, k!),
       })),
     );
-    tube(sheets.team, edge);
+    tube(coat, edge);
   }
 
   // The inside and the turned edge of each sleeve.
@@ -452,12 +473,16 @@ export function dress(
     tube(sheets.cloth, rows, true);
   }
 
-  skirt(sheets.team, sheets.cloth, wears, bone);
+  skirt(coat, sheets.cloth, wears, bone);
   sash(sheets.cloth, wears.sash, bone);
   wrapEnds(sheets.cloth, wears, bone);
   if (wears.apron) apron(sheets.cloth, wears.apron, bone);
   if (wears.straps) straps(sheets.cloth, wears.straps, trunk, near);
   if (wears.cape) cape(sheets.straw, bone);
+  if (wears.armour) {
+    armour(sheets.plates, sheets.cloth, wears.armour, trunk, bone);
+  }
+  if (wears.cloak) cloak(sheets.team, bone);
 
   const meshes: THREE.SkinnedMesh[] = [];
   const add = (sheet: Sheet, of: Stuff, owners = false): void => {
@@ -485,15 +510,12 @@ export function dress(
   add(sheets.skin, 'skin');
   add(sheets.cloth, 'cloth');
   add(sheets.team, 'cloth', true);
+  add(sheets.plates, 'lacquer', true);
   add(sheets.straw, 'straw');
   return {meshes};
 }
 
-function skinColour(
-  part: Part,
-  at: THREE.Vector3,
-  wears: Required<Outfit>,
-): THREE.Color {
+function skinColour(part: Part, at: THREE.Vector3, wears: Wears): THREE.Color {
   const colour = tone(wears.skin, 1);
   if (part === 'scalp') {
     // Cropped hair over the skull and the nape.
@@ -516,12 +538,18 @@ function skinColour(
   }
   // Hands that have worked.
   const x = Math.abs(at.x);
+  if (wears.bracers && x < 0.83) {
+    // Iron splints on the cloth, along the arm.
+    const splint = Math.sin(Math.atan2(at.z - ARM.z, at.y - ARM.y) * 5) > 0;
+    const cuff = x > 0.79 ? 0.55 : 1;
+    return tone(wears.bracers, (splint ? 1.15 : 0.75) * cuff);
+  }
   colour.lerp(new THREE.Color(0x8a4a30), 0.35 * smoothstep(x, 0.76, 0.9));
   return colour.multiplyScalar(at.y < ARM.y - 0.01 ? 0.78 : 1.05);
 }
 
 /** Cloth wound up the shin, over a straw sandal. */
-function shinColour(at: THREE.Vector3, wears: Required<Outfit>): THREE.Color {
+function shinColour(at: THREE.Vector3, wears: Wears): THREE.Color {
   if (at.y < 0.028) return tone(0x9c7a3c, 0.9);
   if (at.y < 0.1) return tone(0x6b4c32, 1.1);
   const turn = Math.sin(at.y * 105 + Math.atan2(at.z, at.x) * 1.0) > 0;
@@ -549,59 +577,9 @@ function ringX(
   });
 }
 
-type BoneOf = (name: string) => number;
-
-/** How the trunk's outside lies over the hips and waist, for what hangs from
- * there: across and front to back. */
-const HIPS = {x: 0.186, z: 0.152};
-
-/** A place round the hips, `a` round from the front to the left and `out`
- * metres off them. A trunk is squarer than an ellipse. */
-function round(a: number, y: number, out: number): THREE.Vector3 {
-  const square = (v: number): number => Math.sign(v) * Math.abs(v) ** 0.72;
-  return new THREE.Vector3(
-    square(Math.sin(a)) * (HIPS.x + out),
-    y,
-    TRUNK_Z + square(Math.cos(a)) * (HIPS.z + out),
-  );
-}
-
-/** Joins rings into a tube that is seen from outside, or from inside. */
-function tube(sheet: Sheet, rows: readonly Point[][], inside = false): void {
-  const [low, high] = [rows[0]!, rows[rows.length - 1]!];
-  const middle = new THREE.Vector3();
-  for (const p of low) middle.addScaledVector(p.at, 1 / low.length);
-  const face = new THREE.Vector3().crossVectors(
-    low[1]!.at.clone().sub(low[0]!.at),
-    high[0]!.at.clone().sub(low[0]!.at),
-  );
-  const outward = face.dot(low[0]!.at.clone().sub(middle)) > 0;
-  sheet.rows(outward === inside ? rows.toReversed() : rows, true);
-}
-
-/** What hangs from the waist goes with the hips at the top and with the legs
- * lower down, each side with its own. */
-function hanging(bone: BoneOf, at: THREE.Vector3, follow: number): Weights {
-  const left = smoothstep(at.x, -0.07, 0.07);
-  // What reaches below the knee goes with the shin there.
-  const shin = 0.75 * under(at.y, 0.56, 0.36);
-  return settled([
-    [bone('pelvis'), 1 - follow],
-    [bone('thigh_l'), follow * left * (1 - shin)],
-    [bone('thigh_r'), follow * (1 - left) * (1 - shin)],
-    [bone('calf_l'), follow * left * shin],
-    [bone('calf_r'), follow * (1 - left) * shin],
-  ]);
-}
-
 /** The coat below the sash: it flares, falls in folds, and is open in front
  * where its left side crosses over its right. */
-function skirt(
-  cloth: Sheet,
-  trim: Sheet,
-  wears: Required<Outfit>,
-  bone: BoneOf,
-): void {
+function skirt(cloth: Sheet, trim: Sheet, wears: Wears, bone: BoneOf): void {
   const around = 26;
   const open = 0.16;
   // A long one is cut wider, for the stride.
@@ -624,7 +602,7 @@ function skirt(
         return {
           at,
           weights: hanging(bone, at, 0.82 * smoothstep(t, 0, 0.75)),
-          colour: tone(0xffffff, inside ? 0.28 : k),
+          colour: tone(wears.cloth || 0xffffff, inside ? 0.28 : k),
         };
       }),
     );
@@ -698,7 +676,7 @@ function sash(sheet: Sheet, hex: number, bone: BoneOf): void {
 }
 
 /** Cloth wound up each shin to under the knee, where a cord ties it. */
-function wrapEnds(sheet: Sheet, wears: Required<Outfit>, bone: BoneOf): void {
+function wrapEnds(sheet: Sheet, wears: Wears, bone: BoneOf): void {
   for (const side of [-1, 1]) {
     const weights: Weights = [[bone(side > 0 ? 'calf_l' : 'calf_r'), 1]];
     const ring = (y: number, r: number, colour: THREE.Color): Point[] =>
@@ -838,4 +816,35 @@ function cape(sheet: Sheet, bone: BoneOf): void {
     sheet.rows(rows);
     sheet.rows(rows.toReversed());
   }
+}
+
+/** A cloak from the shoulders, behind the banner's pole and full of wind. */
+function cloak(sheet: Sheet, bone: BoneOf): void {
+  const across = 14;
+  const down = 7;
+  const rowsOf = (inside: boolean): Point[][] =>
+    Array.from({length: down + 1}, (_, r) => {
+      const t = 1 - r / down;
+      return Array.from({length: across + 1}, (_, i) => {
+        const s = (i / across) * 2 - 1;
+        const fold = Math.sin(s * 8 + t * 1.5);
+        // Round the shoulders, and filled out from the middle.
+        const at = new THREE.Vector3(
+          -s * lerp(0.2, 0.4, t ** 0.8),
+          lerp(1.44, 0.76, t) + 0.05 * t * s * s + 0.02 * t * fold,
+          lerp(-0.1, -0.22, 1 - s * s) -
+            0.46 * Math.sin(t * 1.45) * (1 - 0.35 * s * s) -
+            0.022 * t * fold +
+            (inside ? 0.008 : 0),
+        );
+        const k = (1 + 0.2 * fold * t) * lerp(1.15, 0.8, t);
+        return {
+          at,
+          weights: [[bone('spine_03'), 1]] as const,
+          colour: tone(0xffffff, inside ? 0.35 : k),
+        };
+      });
+    });
+  sheet.rows(rowsOf(false));
+  sheet.rows(rowsOf(true).map(row => row.toReversed()));
 }

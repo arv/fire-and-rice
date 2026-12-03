@@ -1,11 +1,13 @@
 /**
  * The ashigaru, a foot spearman. He stands a long straight yari on its butt,
- * wears a war hat in the pack's own colours and a short sword at his hip.
+ * wears a wide pale war hat, armour in his lord's colour over undyed cloth, and
+ * a short sword at his hip.
  *
  * From the farthest zoom two things tell him from the musketeer: the spear
- * point standing above his banner, and the light hat against the musketeer's
- * dark one. The shaft alone is thinner than a pixel out there.
+ * point standing above his banner, and the wide pale hat against the
+ * musketeer's dark hood. The shaft alone is thinner than a pixel out there.
  */
+import type {Outfit} from '../../lib/dress.ts';
 import type {Vec3} from '../../recipes/types.ts';
 import type {Item, Pose, UnitRecipe} from '../../recipes/unitTypes.ts';
 
@@ -38,16 +40,16 @@ const SPEAR: Item = {
   scale: SPEAR_SCALE,
 };
 
-/**
- * Smaller, higher, further forward and a little tipped. This clears the
- * banner's pole and still keeps the head inside the crown.
- */
+/** A war hat of pale lacquer, a little forward, clear of the banner's pole. */
 const HAT: Item = {
-  piece: 'SM_Prop_Hat_01',
+  wear: {
+    kind: 'jingasa',
+    radius: 0.28,
+    height: 0.12,
+    colour: 0xe6d6ac,
+  },
   on: 'head',
-  at: [0, 0.19, 0.09],
-  rotate: [6, 0, 0],
-  scale: 0.8,
+  at: [0, 0.005, 0.02],
 };
 
 /** The short sword and its sheath share a pivot: hilt forward, on the left. */
@@ -66,17 +68,53 @@ const BANNER_SOCKET: Item = {
   block: 'box',
   surface: 'charred',
   on: 'spine_03',
-  at: [-0.1, -0.267, -0.142],
-  size: [0.13, 0.09, 0.11],
+  at: [-0.1, -0.267, -0.22],
+  size: [0.13, 0.09, 0.15],
 };
+
+const OUTFIT: Outfit = {
+  cloth: 0xd8ccb0,
+  collar: 0x3a3330,
+  trousers: 0x968b76,
+  sash: 0xe6dcc0,
+  wraps: 0x7a6f60,
+  bracers: 0x57504a,
+  hem: 0.74,
+  armour: {lacing: 0xeadfc2, hem: 0.7},
+};
+
+const items = [HAT, SPEAR, ...SHORT_SWORD, BANNER_SOCKET];
 
 const ashigaru: UnitRecipe = {
   key: 'ashigaru',
   name: 'Ashigaru',
-  body: 'SK_Chr_Soldier_Male_01',
+  body: 'SK_Chr_Generic_Male_01',
   pose: POSE,
   banner: true,
-  items: [HAT, SPEAR, ...SHORT_SWORD, BANNER_SOCKET],
+  outfit: OUTFIT,
+  items,
+  others: [
+    {
+      outfit: {
+        ...OUTFIT,
+        cloth: 0xb9a684,
+        trousers: 0xa08a68,
+        skin: 0xb97a52,
+        beard: 'chin',
+      },
+      items,
+    },
+    {
+      outfit: {
+        ...OUTFIT,
+        cloth: 0xc4c2b8,
+        trousers: 0x7c8482,
+        skin: 0xc98c62,
+        beard: 'moustache',
+      },
+      items,
+    },
+  ],
 };
 
 export default ashigaru;

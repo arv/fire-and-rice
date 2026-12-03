@@ -57,6 +57,8 @@ export interface Item {
   /** Cuts off the piece's loose parts that nowhere reach above this height,
    * in the piece's own metres (lib/trim.ts). */
   above?: number;
+  /** The same for parts that are nowhere below this height. */
+  below?: number;
 }
 
 export interface UnitRecipe {

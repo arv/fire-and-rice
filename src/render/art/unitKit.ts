@@ -276,7 +276,8 @@ async function person(
 ): Promise<PersonModel> {
   const role = roleOf(recipe.key);
   // The rider without its horse, which is a walker of its own.
-  const unit = await buildUnit(library, {...recipe, mounted: false}, 0xffffff);
+  const onFoot = {...recipe, mounted: false};
+  const unit = await buildUnit(library, onFoot, 0xffffff);
   const body = unit.children[0]!;
   if (role === 'rider') {
     seat(body);
@@ -297,10 +298,12 @@ async function person(
   const geometry = skinnedGeometry(unit, skeleton, atlas, index('pelvis'));
   const others: THREE.BufferGeometry[] = [];
   for (const clothes of recipe.others ?? []) {
-    const other = await buildUnit(library, {...recipe, ...clothes}, 0xffffff);
+    const other = await buildUnit(library, {...onFoot, ...clothes}, 0xffffff);
+    if (role === 'rider') seat(other.children[0]!);
     await library.texturesReady();
     other.updateMatrixWorld(true);
-    const own = skinned(other)[0]!.skeleton;
+    // With the tool's bone too, so that the clips swing it alike.
+    const own = withBone(skinned(other)[0]!.skeleton, heldTool(other)?.bone);
     others.push(skinnedGeometry(other, own, atlas, index('pelvis')));
   }
   const anchors = anchorsOf(body, skeleton, chest);

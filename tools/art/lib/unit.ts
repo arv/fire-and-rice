@@ -22,7 +22,7 @@ import type {Horse} from './horse.ts';
 import {buildHorse} from './horse.ts';
 import {surfaceMaterial} from './surfaces.ts';
 import {SADDLE_HEIGHT, stirrup, strap} from './tack.ts';
-import {partsAbove} from './trim.ts';
+import {partsWithin} from './trim.ts';
 
 const RADIANS = Math.PI / 180;
 
@@ -366,25 +366,26 @@ async function place(
   item: Item,
   /** How much bigger than the pack's the head is. */
   head: number,
+  team: number,
 ): Promise<() => void> {
   const object = item.piece
     ? await library.piece(item.piece)
     : item.fish
       ? buildFish(item.fish)
       : item.wear
-        ? buildHeadwear(item.wear)
+        ? buildHeadwear(item.wear, team)
         : buildBlock({
             block: item.block!,
             surface: item.surface!,
             at: [0, 0, 0],
             size: item.size!,
           });
-  if (item.above !== undefined) {
+  if (item.above !== undefined || item.below !== undefined) {
     object.updateMatrixWorld(true);
     object.traverse(child => {
       if (child instanceof THREE.Mesh) {
         // A copy: the library's own geometry is everyone's.
-        child.geometry = partsAbove(child.geometry, item.above!);
+        child.geometry = partsWithin(child.geometry, item);
       }
     });
   }
@@ -487,7 +488,9 @@ export async function buildUnit(
   // One at a time: each item is placed against the posed, unmoved body.
   const handOver: (() => void)[] = [];
   for (const item of recipe.items) {
-    handOver.push(await place(library, body, item, recipe.outfit ? HEAD : 1));
+    handOver.push(
+      await place(library, body, item, recipe.outfit ? HEAD : 1, team),
+    );
   }
   turnWrists(body, recipe);
   body.updateWorldMatrix(true, true);
@@ -504,7 +507,8 @@ export async function buildUnit(
     banner.add(mon);
     const joint = bone(body, 'spine_03');
     joint.getWorldPosition(banner.position);
-    banner.position.add(new THREE.Vector3(-0.1, -0.28, -0.17));
+    // Clear of the armour and of the hat's brim.
+    banner.position.add(new THREE.Vector3(-0.1, -0.28, -0.27));
     banner.scale.setScalar(BANNER_SCALE);
     body.add(banner);
     banner.updateWorldMatrix(false, true);

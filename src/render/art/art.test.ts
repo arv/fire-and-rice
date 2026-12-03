@@ -5,7 +5,7 @@ import {describe, expect, it} from 'vitest';
 import {paddyAt} from '../../../tools/art/designs/buildings/ricePaddy.ts';
 import {bareHorse} from '../../../tools/art/lib/horse.ts';
 import {packTack, ridingTack} from '../../../tools/art/lib/horseTack.ts';
-import {partsAbove} from '../../../tools/art/lib/trim.ts';
+import {partsWithin} from '../../../tools/art/lib/trim.ts';
 import {BUILDING_RECIPES} from '../../../tools/art/recipes/buildings.ts';
 import {GOOD_RECIPES} from '../../../tools/art/recipes/goods.ts';
 import {UNIT_RECIPES} from '../../../tools/art/recipes/units.ts';
@@ -155,7 +155,7 @@ describe('cutting loose parts off a piece', () => {
 
   it('drops what stays low and keeps all of what reaches higher', () => {
     const whole = piece();
-    const cut = partsAbove(whole, 1.5);
+    const cut = partsWithin(whole, {above: 1.5});
     // The tall box's twelve triangles, its low corners and all.
     expect(cut.index!.count / 3).toBe(12);
     const used = [...cut.index!.array].map(i =>
@@ -164,6 +164,13 @@ describe('cutting loose parts off a piece', () => {
     expect(Math.min(...used)).toBeGreaterThan(2);
     // The geometry it came from is untouched.
     expect(whole.index!.count / 3).toBe(24);
+  });
+
+  it('drops what only starts over a height', () => {
+    const whole = piece();
+    // Both boxes reach below 1.5; neither does below their feet.
+    expect(partsWithin(whole, {below: 1.5}).index!.count / 3).toBe(24);
+    expect(partsWithin(whole, {below: -10}).index!.count).toBe(0);
   });
 });
 

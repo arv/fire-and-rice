@@ -27,7 +27,29 @@ export interface HeadCloth {
   band?: boolean;
 }
 
-export type Headwear = Kasa | HeadCloth;
+/** A cloth over head and neck, open at the face, with a band round the brow. */
+export interface Hood {
+  kind: 'hood';
+  colour: number;
+  band: number;
+}
+
+/** A foot soldier's war hat: smooth lacquer, with a band round its rim and a
+ * boss on top in the owner's colour. */
+export interface Jingasa {
+  kind: 'jingasa';
+  radius: number;
+  height: number;
+  colour: number;
+}
+
+/** What stands up on the brow of a lord's helmet, in gilt. */
+export interface Crest {
+  kind: 'crest';
+  shape: 'moon' | 'antlers' | 'rays';
+}
+
+export type Headwear = Kasa | HeadCloth | Hood | Crest | Jingasa;
 
 const BONELESS = [[0, 1]] as const;
 const TAU = Math.PI * 2;
@@ -205,6 +227,226 @@ function headCloth({colour, band}: HeadCloth): THREE.Object3D {
   return new THREE.Mesh(sheet.geometry(), stuff('cloth'));
 }
 
-export function buildHeadwear(wear: Headwear): THREE.Object3D {
-  return wear.kind === 'kasa' ? kasa(wear) : headCloth(wear);
+function hood({colour, band}: Hood): THREE.Object3D {
+  const sheet = new Sheet();
+  const around = 22;
+  // From one side of the face round behind to the other, and closed over the
+  // brow.
+  const row = (
+    y: number,
+    out: number,
+    open: number,
+    dark: number,
+    hex = colour,
+  ): Point[] =>
+    Array.from({length: around + 1}, (_, i) => {
+      const a = open + (i / around) * (TAU - 2 * open);
+      const up = Math.max(0, (y - 0.11) / 0.15);
+      const r = Math.sqrt(Math.max(0.0004, 1 - up * up));
+      const fold = Math.sin(a * 6 + y * 25) * 0.004;
+      const back = (1 - Math.cos(a)) / 2;
+      return {
+        at: new THREE.Vector3(
+          square(Math.sin(a)) * (0.128 * r + out + fold),
+          y - (y < 0.12 ? 0.05 * back : 0),
+          square(Math.cos(a)) * (0.13 * r + out + fold) + 0.004,
+        ),
+        colour: shade(hex, dark * (1 + fold * 45)),
+        weights: BONELESS,
+      };
+    });
+  const over = [
+    // Tucked into the collar, close under the chin, and open round the face.
+    row(-0.075, 0.03, 0, 0.55),
+    row(-0.05, 0.014, 0, 0.8),
+    row(-0.03, 0.02, 0.05, 1),
+    row(-0.012, 0.016, 0.62, 0.95),
+    row(0.03, 0.024, 0.78, 0.82),
+    row(0.07, 0.022, 0.78, 1),
+    row(0.112, 0.026, 0.7, 1),
+  ];
+  sheet.rows(over);
+  sheet.rows(
+    over.map(r =>
+      r.map(p => ({...p, colour: shade(colour, 0.35)})).toReversed(),
+    ),
+  );
+  sheet.rows([
+    row(0.112, 0.004, 0, 0.5),
+    row(0.114, 0.028, 0, 0.9),
+    row(0.17, 0.028, 0, 1),
+    row(0.215, 0.026, 0, 1.08),
+    row(0.25, 0.022, 0, 1.12),
+    row(0.268, -0.002, 0, 1.12),
+  ]);
+  sheet.rows([
+    row(0.118, 0.03, 0, 0.7, band),
+    row(0.122, 0.038, 0, 1, band),
+    row(0.152, 0.038, 0, 1.05, band),
+    row(0.156, 0.028, 0, 0.8, band),
+  ]);
+  return new THREE.Mesh(sheet.geometry(), stuff('cloth'));
+}
+
+const GILT = 0xe8b040;
+
+function crest({shape}: Crest): THREE.Object3D {
+  const outlines: THREE.Shape[] = [];
+  const add = (points: readonly (readonly [number, number])[]): void => {
+    outlines.push(
+      new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))),
+    );
+  };
+  if (shape === 'moon') {
+    // Two horns, up and out from the brow.
+    const arc = (r: number, y: number, a: number): [number, number] => [
+      Math.sin(a) * r,
+      y - Math.cos(a) * r,
+    ];
+    const reach = 2.05;
+    const n = 14;
+    const to = (i: number): number => -reach + (2 * reach * i) / n;
+    add([
+      ...Array.from({length: n + 1}, (_, i) => arc(0.235, 0.235, to(i))),
+      ...Array.from({length: n - 1}, (_, i) =>
+        arc(0.2, 0.262, to(n - 1 - i) * 0.98),
+      ),
+    ]);
+  } else if (shape === 'antlers') {
+    for (const s of [-1, 1]) {
+      const side = (points: readonly (readonly [number, number])[]): void =>
+        add(points.map(([x, y]) => [x * s, y] as const));
+      side([
+        [0.01, 0],
+        [0.05, -0.005],
+        [0.15, 0.08],
+        [0.215, 0.2],
+        [0.23, 0.38],
+        [0.175, 0.22],
+        [0.11, 0.12],
+      ]);
+      side([
+        [0.1, 0.08],
+        [0.14, 0.1],
+        [0.125, 0.29],
+      ]);
+      side([
+        [0.17, 0.12],
+        [0.2, 0.16],
+        [0.32, 0.22],
+      ]);
+    }
+  } else {
+    for (let i = -3; i <= 3; i++) {
+      const a = i * 0.36;
+      const long = 0.34 - Math.abs(i) * 0.035;
+      const turn = (x: number, y: number): [number, number] => [
+        x * Math.cos(a) + y * Math.sin(a),
+        y * Math.cos(a) - x * Math.sin(a),
+      ];
+      add([
+        turn(-0.018, 0),
+        turn(0.018, 0),
+        turn(0.026, long),
+        turn(-0.026, long),
+      ]);
+    }
+  }
+  const geometry = new THREE.ExtrudeGeometry(outlines, {
+    depth: 0.018,
+    bevelEnabled: false,
+  }).toNonIndexed();
+  const at = geometry.getAttribute('position');
+  const colours = new Float32Array(at.count * 3);
+  for (let i = 0; i < at.count; i++) {
+    shade(GILT, 0.8 + 1.3 * Math.max(0, at.getY(i))).toArray(colours, i * 3);
+  }
+  geometry.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  const mesh = new THREE.Mesh(geometry, stuff('lacquer'));
+  // On the front of the helmet, leaning back a little.
+  mesh.position.set(0, 0.19, 0.15);
+  mesh.rotation.x = -0.12;
+  const group = new THREE.Group();
+  group.add(mesh);
+  return group;
+}
+
+function jingasa(
+  {radius, height, colour}: Jingasa,
+  team: number,
+): THREE.Object3D {
+  const around = 24;
+  const ring = (t: number, hex: number, dark: number, lift = 0): Point[] =>
+    Array.from({length: around}, (_, i) => {
+      const a = (i / around) * TAU;
+      return {
+        at: new THREE.Vector3(
+          Math.sin(a) * radius * t,
+          BRIM + height * (1 - t ** 1.35) + lift,
+          Math.cos(a) * radius * t,
+        ),
+        colour: shade(hex, dark),
+        weights: BONELESS,
+      };
+    });
+  const bowl = new Sheet();
+  bowl.rows(
+    [
+      ring(0.84, colour, 0.8),
+      ring(0.6, colour, 0.95),
+      ring(0.36, colour, 1.08),
+      ring(0.15, colour, 1.15),
+    ],
+    true,
+  );
+  bowl.rows(
+    [
+      ring(0.02, 0x3a2a20, 0.6, -0.02),
+      ring(0.45, 0x3a2a20, 0.8, -0.02),
+      ring(0.99, 0x3a2a20, 1, -0.012),
+    ],
+    true,
+  );
+  const owners = new Sheet();
+  owners.rows(
+    [
+      ring(0.99, 0xffffff, 0.5, -0.014),
+      ring(1, 0xffffff, 0.95),
+      ring(0.84, 0xffffff, 1.2, 0.004),
+      ring(0.83, 0xffffff, 0.6, -0.004),
+    ],
+    true,
+  );
+  owners.rows(
+    [
+      ring(0.16, 0xffffff, 0.6),
+      ring(0.15, 0xffffff, 1, 0.01),
+      ring(0.001, 0xffffff, 1.2, 0.014),
+    ],
+    true,
+  );
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(bowl.geometry(), stuff('lacquer')));
+  const own = (stuff('lacquer') as THREE.MeshLambertMaterial).clone();
+  own.color.set(team);
+  const rim = new THREE.Mesh(owners.geometry(), own);
+  rim.userData['team'] = true;
+  group.add(rim);
+  return group;
+}
+
+/** `team` is the colour its owner's parts are shown in here. */
+export function buildHeadwear(wear: Headwear, team: number): THREE.Object3D {
+  switch (wear.kind) {
+    case 'kasa':
+      return kasa(wear);
+    case 'headcloth':
+      return headCloth(wear);
+    case 'hood':
+      return hood(wear);
+    case 'crest':
+      return crest(wear);
+    case 'jingasa':
+      return jingasa(wear, team);
+  }
 }

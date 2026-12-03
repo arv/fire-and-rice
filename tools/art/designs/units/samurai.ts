@@ -1,11 +1,14 @@
 /**
- * The mounted samurai: crested helmet, iron half mask, the long sword drawn
+ * The mounted samurai: a helmet with a tall gilt crest, of which there are
+ * three, an iron half mask, broad shoulder plates and a cloak full of wind, the long sword drawn
  * and held out clear of the head, and at the left hip its empty scabbard
  * beside the short sword.
  *
  * The seat is fitted to the horse as it stands: the legs, and the left hand
  * that takes the reins, are where the saddle and stirrups expect them.
  */
+import type {Outfit} from '../../lib/dress.ts';
+import type {Crest} from '../../lib/headwear.ts';
 import type {Vec3} from '../../recipes/types.ts';
 import type {Item, UnitRecipe} from '../../recipes/unitTypes.ts';
 
@@ -21,10 +24,64 @@ function worn(piece: string, at: Vec3, rotate: Vec3, scale = 1): Item {
 const SHORT_AT: Vec3 = [0.058, 0.113, 0.19];
 const SHORT_ROTATE: Vec3 = [-97, 0, -22];
 
+const crest = (shape: Crest['shape']): Item => ({
+  wear: {kind: 'crest', shape},
+  on: 'head',
+  at: [0, 0, 0],
+});
+
+const OUTFIT: Outfit = {
+  cloth: 0x4a3f38,
+  collar: 0xe6dcc0,
+  trousers: 0xd9ccaa,
+  sash: 0xe6dcc0,
+  wraps: 0x3c3733,
+  bracers: 0x4b443f,
+  hem: 0.8,
+  armour: {lacing: 0xe9c468, shoulders: 0.27, hem: 0.72},
+  cloak: true,
+};
+
+const ITEMS: readonly Item[] = [
+  {
+    piece: 'SM_Chr_Attach_Helmet_02',
+    on: 'head',
+    at: [0, 0.05, 0.01],
+    // Without the small crest on its crown.
+    below: 0.29,
+  },
+  {
+    piece: 'SM_Chr_Attach_Mask_02',
+    on: 'head',
+    at: [0, -0.005, 0.015],
+  },
+  // Up and forward, clear of the head, edge leading. The fist closes just
+  // under the guard; the angles come from the posed hand.
+  {
+    piece: 'SM_Wep_Sword_01',
+    on: 'hand_r',
+    at: [-0.028, -0.069, 0.027],
+    rotate: [44.4, -47.2, 4.2],
+  },
+  // The long sword's empty scabbard, and the short sword sheathed.
+  worn('SM_Wep_Sword_Sheath_01', [0.19, 0.1, 0.27], [-103, 0, -7]),
+  worn('SM_Wep_Sword_02', SHORT_AT, SHORT_ROTATE, 0.8),
+  worn('SM_Wep_Sword_Sheath_02', SHORT_AT, SHORT_ROTATE, 0.8),
+  // A lacquered socket like the foot soldiers', which holds the foot of the
+  // banner's pole to the armour; deeper, as this back lies further off.
+  {
+    block: 'box',
+    surface: 'charred',
+    on: 'spine_03',
+    at: [-0.1, -0.267, -0.22],
+    size: [0.13, 0.09, 0.15],
+  },
+];
+
 const samurai: UnitRecipe = {
   key: 'samurai',
   name: 'Mounted samurai',
-  body: 'SK_Chr_Samurai_Male_01',
+  body: 'SK_Chr_Generic_Male_01',
   pose: {
     thigh_l: [0.55, -0.55, 0.65],
     calf_l: [0.05, -1, -0.2],
@@ -42,37 +99,16 @@ const samurai: UnitRecipe = {
   hands: {hand_l: 'bar', hand_r: 'bar'},
   banner: true,
   mounted: true,
-  items: [
+  outfit: OUTFIT,
+  items: [...ITEMS, crest('moon')],
+  others: [
     {
-      piece: 'SM_Chr_Attach_Helmet_02',
-      on: 'head',
-      at: [0, 0.05, 0.01],
+      outfit: {...OUTFIT, cloth: 0x3d3a44, trousers: 0xcdbf9e},
+      items: [...ITEMS, crest('antlers')],
     },
     {
-      piece: 'SM_Chr_Attach_Mask_02',
-      on: 'head',
-      at: [0, -0.005, 0.015],
-    },
-    // Up and forward, clear of the head, edge leading. The fist closes just
-    // under the guard; the angles come from the posed hand.
-    {
-      piece: 'SM_Wep_Sword_01',
-      on: 'hand_r',
-      at: [-0.028, -0.069, 0.027],
-      rotate: [44.4, -47.2, 4.2],
-    },
-    // The long sword's empty scabbard, and the short sword sheathed.
-    worn('SM_Wep_Sword_Sheath_01', [0.19, 0.1, 0.27], [-103, 0, -7]),
-    worn('SM_Wep_Sword_02', SHORT_AT, SHORT_ROTATE, 0.8),
-    worn('SM_Wep_Sword_Sheath_02', SHORT_AT, SHORT_ROTATE, 0.8),
-    // A lacquered socket like the foot soldiers', which holds the foot of the
-    // banner's pole to the armour; deeper, as this back lies further off.
-    {
-      block: 'box',
-      surface: 'charred',
-      on: 'spine_03',
-      at: [-0.1, -0.267, -0.127],
-      size: [0.13, 0.09, 0.14],
+      outfit: {...OUTFIT, cloth: 0x6a5a44, trousers: 0xb7ae9a},
+      items: [...ITEMS, crest('rays')],
     },
   ],
 };
