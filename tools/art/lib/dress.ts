@@ -49,7 +49,7 @@ export interface Outfit {
 
 const PLAIN: Required<Outfit> = {
   coat: 'sleeves',
-  hem: 0.64,
+  hem: 0.69,
   collar: 0x2b2622,
   shirt: 0xd9cba8,
   trousers: 0x9a8159,
@@ -120,6 +120,10 @@ const TAU = Math.PI * 2;
 const ARM = {y: 1.372, z: -0.048};
 const TRUNK_Z = -0.02;
 const LEG = {x: 0.108, z: -0.02};
+/** Where the trousers are gathered, just under the knee, and the place on the
+ * thigh they are drawn up from. */
+const GATHERED = 0.425;
+const THIGH = 0.64;
 const SHOULDER = 0.19;
 const ELBOW = 0.529;
 const WRIST = 0.8;
@@ -163,20 +167,20 @@ function build(p: THREE.Vector3, part: Part): void {
     p.z = TRUNK_Z + (p.z - TRUNK_Z) * lerp(1.1, 1.16, k);
     return;
   }
-  // Trousers full at the thigh and gathered into the wraps at the shin.
+  // Trousers full at the thigh and gathered just under the knee, so that the
+  // whole of the shin is seen below them.
   const cx = side * LEG.x;
   if (part === 'white') {
-    const k = lerp(0.6, 1.1, smoothstep(p.y, 0.26, 0.6));
+    if (p.y < THIGH) {
+      p.y = THIGH - ((THIGH - p.y) * (THIGH - GATHERED)) / (THIGH - 0.25);
+    }
+    const k = lerp(0.64, 1, smoothstep(p.y, GATHERED - 0.03, 0.62));
     p.x = cx + (p.x - cx) * k;
     p.z = LEG.z + (p.z - LEG.z) * k;
-    if (p.y < 0.45) p.y += 0.07 * under(p.y, 0.45, 0.25);
     return;
   }
-  const shin = smoothstep(p.y, 0.09, 0.2);
-  const k = lerp(1.2, 1.32, shin);
-  p.x = cx + (p.x - cx) * k;
-  p.z = LEG.z + (p.z - LEG.z) * lerp(1.14, 1.32, shin);
-  if (p.y < 0.12) p.y *= 1.1;
+  p.x = cx + (p.x - cx) * lerp(1.1, 0.95, smoothstep(p.y, 0.05, 0.1));
+  p.z = LEG.z + (p.z - LEG.z) * 1.06;
 }
 
 interface Corner {
@@ -324,6 +328,15 @@ export function dress(
         };
       }
       build(at, part);
+      // Drawn up, the trousers bend where the knee is.
+      const leg =
+        part === 'white' && at.y < THIGH
+          ? mixWeights(
+              only(x > 0 ? 'calf_l' : 'calf_r'),
+              only(x > 0 ? 'thigh_l' : 'thigh_r'),
+              smoothstep(at.y, 0.39, 0.5),
+            )
+          : weights;
       let colour: THREE.Color;
       switch (part) {
         case 'skin':
@@ -342,7 +355,7 @@ export function dress(
               ? tone(y < 1.2 ? 0xffffff : wears.shirt, 0.85)
               : tone(
                   wears.trousers,
-                  lerp(0.8, 1.15, smoothstep(at.y, 0.28, 0.6)) *
+                  lerp(0.8, 1.15, smoothstep(at.y, 0.42, 0.62)) *
                     // Between the legs it is dark.
                     lerp(0.6, 1, smoothstep(Math.abs(at.x), 0.01, 0.09)) *
                     lerp(1, 0.7, smoothstep(at.y, 0.6, 0.85)),
@@ -351,7 +364,7 @@ export function dress(
         default:
           colour = shinColour(at, wears);
       }
-      return {at, weights, colour};
+      return {at, weights: leg, colour};
     });
     const into =
       part === 'coat' || (part === 'white' && y > 1 && y < 1.2)
@@ -696,27 +709,29 @@ function wrapEnds(sheet: Sheet, wears: Required<Outfit>, bone: BoneOf): void {
             side * LEG.x + Math.sin(a) * r,
             // Wound on a slant.
             y + Math.sin(a + 0.6) * 0.009,
-            LEG.z - 0.006 + Math.cos(a) * r * 1.06,
+            // The calf is behind the bone.
+            LEG.z - 0.006 + Math.cos(a) * r * (Math.cos(a) < 0 ? 1.22 : 0.98),
           ),
           weights,
           colour,
         };
       });
     const rows: Point[][] = [];
-    const turns = 5;
+    const turns = 8;
     for (let t = 0; t < turns; t++) {
-      const y = lerp(0.13, 0.33, t / turns);
-      // The calf is fullest two thirds of the way up.
-      const r = 0.058 + 0.02 * Math.sin(Math.PI * Math.min(1, (t + 1) / 6.2));
+      const y = lerp(0.085, 0.425, t / turns);
+      // Lean at the ankle, and the calf fullest two thirds of the way up.
+      const up = (t + 0.5) / turns;
+      const r = lerp(0.044, 0.064, up) + 0.02 * Math.sin(Math.PI * up ** 1.4);
       rows.push(
         ring(y, r, tone(wears.wraps, 0.62)),
-        ring(y + 0.032, r + 0.007, tone(wears.wraps, 1.08)),
+        ring(y + 0.034, r + 0.006, tone(wears.wraps, 1.08)),
       );
     }
     rows.push(
-      ring(0.332, 0.076, tone(wears.sash, 0.6)),
-      ring(0.345, 0.09, tone(wears.sash, 1)),
-      ring(0.362, 0.076, tone(wears.sash, 0.8)),
+      ring(0.424, 0.07, tone(wears.sash, 0.6)),
+      ring(0.436, 0.084, tone(wears.sash, 1)),
+      ring(0.452, 0.07, tone(wears.sash, 0.8)),
     );
     tube(sheet, rows);
   }
