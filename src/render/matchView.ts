@@ -60,6 +60,7 @@ import {tickLook} from './selectionLook.ts';
 import {startMark} from './startMark.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
 import {WeatherLayer} from './weatherLayer.ts';
+import {setWindTime} from './wind.ts';
 import {WorkMarks} from './workMarks.ts';
 
 /** How near, in screen pixels, a click must be to take a unit. */
@@ -625,6 +626,7 @@ export function createMatchView(
       frustum.setFromProjectionMatrix(viewProjection);
       aimSun();
       setCloudTime(gameMs / 1000);
+      setWindTime(gameMs / 1000);
       tickLook(nowMs);
       const gloom = weather.frame(
         gameMs,
