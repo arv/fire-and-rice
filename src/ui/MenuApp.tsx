@@ -298,7 +298,7 @@ function setRoomInUrl(code: string | null): void {
 }
 
 /** A new game's settings, kept while the player looks at other screens. */
-const [ai, setAi] = createSignal('0');
+const [ai, setAi] = createSignal('1');
 const [strength, setStrength] = createSignal('normal');
 
 function NewGame(props: {open(url: string): void}): JSX.Element {
