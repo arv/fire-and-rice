@@ -8,6 +8,7 @@ import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from './defs/buildings.ts';
 import {MAX_SPREAD, ROCK_REACH, terrainDef} from './defs/terrain.ts';
 import * as BuildingTypeId from './ids/buildingTypeIdEnum.ts';
+import * as Size from './ids/footprintSizeEnum.ts';
 import * as Node from './ids/nodeIdEnum.ts';
 import * as SiteRule from './ids/siteRuleEnum.ts';
 import * as Terrain from './ids/terrainIdEnum.ts';
@@ -188,6 +189,8 @@ export type PlacementProblem =
   | 'outOfBounds'
   | 'occupied'
   | 'badGround'
+  | 'onMountain'
+  | 'inForest'
   | 'tooSteep'
   | 'doorBlocked'
   | 'coversDoor'
@@ -251,6 +254,33 @@ function anyInArea(
 }
 
 /**
+ * Whether a building of this side may stand on this ground, siting rules and
+ * what lies on it aside. Flat land and hillside take any building the slope
+ * allows (MAX_SPREAD); open forest ground, between the trees, takes a small
+ * one too. Mountain and water take none (but for a pit on its iron sand).
+ */
+export function groundTakes(side: number, terrain: number): boolean {
+  return (
+    terrainDef(terrain).buildable ||
+    (terrain === Terrain.forest && side === Size.S)
+  );
+}
+
+/** Whether what lies on a tile gives way to a building: nothing, or a sapling
+ * too young to fell, which the building clears (world.ts placeBuilding). */
+export function givesWayToBuilding(node: number): boolean {
+  return node === Node.none || node === Node.sapling;
+}
+
+/** Why ground that refuses a building does: a mountain is too steep, forest
+ * takes only small ones, the rest is water. */
+function groundProblem(terrain: number): PlacementProblem {
+  if (terrain === Terrain.mountain) return 'onMountain';
+  if (terrain === Terrain.forest) return 'inForest';
+  return 'badGround';
+}
+
+/**
  * Why `type` cannot be built with its top-left tile at (x, y), or null if it
  * can. Ground and siting rules only: what a seat's tier allows is tiers.ts.
  */
@@ -283,9 +313,11 @@ export function placementProblem(
     // Iron sand also lies on some mountains, and its pit goes where it is.
     const onSand = def.site === SiteRule.onIronSand && node === Node.ironSand;
     if (map.buildingAt[i] !== -1) problem = 'occupied';
-    else if (!terrainDef(terrain).buildable && !onSand) problem = 'badGround';
+    else if (!groundTakes(def.size, terrain) && !onSand) {
+      problem = groundProblem(terrain);
+    }
     // A node under the walls would be buried; the pit stands on its sand.
-    else if (node !== Node.none && !onSand) {
+    else if (!givesWayToBuilding(node) && !onSand) {
       problem = 'occupied';
     } else if (def.site === SiteRule.wetFlat && terrain !== Terrain.wetFlat) {
       problem = 'needsWetFlat';

@@ -25,12 +25,14 @@ import {
   AI_TOWER_DISTANCE,
 } from '../defs/ai.ts';
 import {buildingDef} from '../defs/buildings.ts';
-import {ROCK_REACH, terrainDef} from '../defs/terrain.ts';
+import {ROCK_REACH} from '../defs/terrain.ts';
 import {
   doorTile,
   footprintContains,
   footprintOf,
   forEachFootprintTile,
+  givesWayToBuilding,
+  groundTakes,
   placementProblem,
   type Facing,
   type Footprint,
@@ -440,7 +442,7 @@ function fits(ctx: AiContext, type: BuildingTypeId, f: Footprint): boolean {
         }
         continue;
       }
-      if (map.node[i] !== Node.none || !terrainDef(terrain).buildable) {
+      if (!givesWayToBuilding(map.node[i]!) || !groundTakes(f.side, terrain)) {
         return false;
       }
       if (site === SiteRule.wetFlat && terrain !== Terrain.wetFlat) {

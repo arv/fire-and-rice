@@ -1,6 +1,8 @@
 import {describe, expect, it} from 'vitest';
 import {tileIdx} from '../shared/grid.ts';
+import {Rng} from '../shared/rng.ts';
 import {BUILDING_DEFS, buildingDef} from './defs/buildings.ts';
+import {HILL_SLOPE} from './defs/mapGen.ts';
 import {
   doorTile,
   footprintDistance,
@@ -13,9 +15,11 @@ import {
 import * as B from './ids/buildingTypeIdEnum.ts';
 import * as Size from './ids/footprintSizeEnum.ts';
 import * as Node from './ids/nodeIdEnum.ts';
+import * as Site from './ids/siteRuleEnum.ts';
 import * as Terrain from './ids/terrainIdEnum.ts';
 import * as U from './ids/unitTypeIdEnum.ts';
-import {playMin, recomputeBlocked} from './map.ts';
+import {inPlayArea, playMin, recomputeBlocked} from './map.ts';
+import {generateMap} from './mapGen.ts';
 import {bareWorld} from './testUtils.ts';
 import {
   destroyBuilding,
@@ -155,6 +159,118 @@ describe('placement', () => {
       'tooSteep',
     );
     expect(placementProblem(view(world), 0, B.market, x, x)).toBeNull();
+  });
+
+  it('takes every small building on flat and on sloped land', () => {
+    const world = bareWorld();
+    const x = at(world);
+    const small = BUILDING_DEFS.filter(d => d.size === Size.S);
+    const ground = [
+      'badGround',
+      'onMountain',
+      'inForest',
+      'tooSteep',
+    ] as const satisfies readonly string[];
+    const askAll = (): void => {
+      for (const def of small) {
+        const problem = placementProblem(view(world), 0, def.id, x, x);
+        // Its own siting rule may still refuse it (rock, water, sand...).
+        if (def.site === Site.buildable) expect(problem, def.key).toBeNull();
+        else expect(ground, def.key).not.toContain(problem);
+      }
+    };
+    askAll();
+    // A hillside rising east and south, as steep as generated ones.
+    for (let y = x - 4; y <= x + 4; y++) {
+      for (let tx = x - 4; tx <= x + 4; tx++) {
+        const i = tileIdx(tx, y, world.map.size);
+        world.map.terrain[i] = Terrain.hillside;
+        world.map.height[i] = 0.1 + (tx - x + 4 + y - x + 4) * HILL_SLOPE;
+      }
+    }
+    askAll();
+    // Medium and large keep theirs: a market fits, a headquarters does not.
+    expect(placementProblem(view(world), 0, B.market, x, x)).toBeNull();
+    expect(placementProblem(view(world), 0, B.headquarters, x - 1, x - 1)).toBe(
+      'tooSteep',
+    );
+  });
+
+  it('refuses mountain and water, naming which', () => {
+    const world = bareWorld();
+    const x = at(world);
+    paint(world, x, x, {terrain: Terrain.mountain});
+    paint(world, x + 4, x, {terrain: Terrain.water});
+    const problem = (tx: number) =>
+      placementProblem(view(world), 0, B.woodcutter, tx, x);
+    expect(problem(x)).toBe('onMountain');
+    expect(problem(x + 4)).toBe('badGround');
+    // But for the pit on its iron sand.
+    paint(world, x, x, {node: Node.ironSand});
+    expect(placementProblem(view(world), 0, B.ironSandPit, x, x)).toBeNull();
+  });
+
+  it('takes a small building between the trees of a forest', () => {
+    const world = bareWorld();
+    const x = at(world);
+    for (let y = x - 1; y <= x + 3; y++) {
+      for (let tx = x - 1; tx <= x + 3; tx++) {
+        paint(world, tx, y, {terrain: Terrain.forest});
+      }
+    }
+    for (const type of [B.woodcutter, B.forester, B.shrine]) {
+      expect(placementProblem(view(world), 0, type, x, x)).toBeNull();
+    }
+    // Not a medium or large one.
+    expect(placementProblem(view(world), 0, B.market, x, x)).toBe('inForest');
+    // Nor on a tree, which the woodcutter has to fell first.
+    paint(world, x, x, {node: Node.tree});
+    expect(placementProblem(view(world), 0, B.woodcutter, x, x)).toBe(
+      'occupied',
+    );
+  });
+
+  it('builds over a sapling, and clears it', () => {
+    const world = bareWorld();
+    const x = at(world);
+    for (let y = x; y < x + 2; y++) {
+      for (let tx = x; tx < x + 2; tx++) {
+        paint(world, tx, y, {node: Node.sapling});
+      }
+    }
+    expect(placementProblem(view(world), 0, B.woodcutter, x, x)).toBeNull();
+    expect(placementProblem(view(world), 0, B.market, x, x)).toBeNull();
+    placeBuilding(world, B.market, 0, x, x);
+    forEachFootprintTile({x, y: x, side: 2}, (tx, ty) =>
+      expect(world.map.node[tileIdx(tx, ty, world.map.size)]).toBe(Node.none),
+    );
+  });
+
+  it('takes a small building on any free hillside of a generated map', () => {
+    for (const [seed, play, seats] of [
+      [1, 80, 2],
+      [42, 100, 4],
+    ] as const) {
+      const {map} = generateMap(new Rng(seed), play, seats);
+      const v = {map, buildings: []};
+      let hillside = 0;
+      for (let y = 0; y < map.size; y++) {
+        for (let x = 0; x < map.size; x++) {
+          const i = tileIdx(x, y, map.size);
+          if (!inPlayArea(map, x, y) || map.terrain[i] !== Terrain.hillside) {
+            continue;
+          }
+          if (map.node[i] !== Node.none) continue;
+          hillside++;
+          // The ground never refuses it; a door into water may.
+          const problem = placementProblem(v, 0, B.woodcutter, x, y);
+          expect([null, 'doorBlocked'], `${seed}: ${x},${y}`).toContain(
+            problem,
+          );
+        }
+      }
+      expect(hillside).toBeGreaterThan(100);
+    }
   });
 
   it('keeps the door clear', () => {

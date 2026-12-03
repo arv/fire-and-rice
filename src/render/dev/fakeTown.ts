@@ -353,6 +353,8 @@ function place(
           problem === 'doorBlocked' ||
           problem === 'coversDoor' ||
           problem === 'badGround' ||
+          problem === 'onMountain' ||
+          problem === 'inForest' ||
           problem === 'tooSteep'
         ) {
           continue;

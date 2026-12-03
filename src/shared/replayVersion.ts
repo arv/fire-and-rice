@@ -76,7 +76,10 @@
  * 121: a samurai goes right up to the enemy to strike (SWORD_REACH), where it
  * stood off at a spear's length.
  *
+ * 122: small buildings may stand on open forest ground, and any building over
+ * a sapling, which it clears.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 121;
+export const REPLAY_VERSION = 122;
