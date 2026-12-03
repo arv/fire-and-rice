@@ -552,8 +552,10 @@ view.
 **The menu gets the match ready** (`src/app/warmStart.ts`, 2026-12-02). Shader
 programs belong to the WebGL context that compiled them, so the menu draws a
 rehearsal: a 32-tile world of its own, made by a worker of its own, in a view
-made exactly as a match's (`createMatchView`), on a canvas laid out under the
-menu but never painted. Step by step, each when the page is idle and shown: the
+made exactly as a match's (`createMatchView`). Since 2026-12-03 that world is
+the village seen behind the menu (`src/render/menuVillage.ts`): its canvas is
+shown once everything is ready, drawn at 30 frames a second (60 while the
+camera leans after the mouse), and still under reduced motion. Step by step, each when the page is idle and shown: the
 ground's pictures, the match's sim worker (its code loaded, waiting for a
 world), the rehearsal's world, the view, its art compiled, the rest of the
 scene compiled (`WorldView.compile`), each texture uploaded, and one frame into

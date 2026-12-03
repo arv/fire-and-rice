@@ -466,7 +466,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Round reaches for shrines, temples, scribe houses, castle towns and garrisons (Erik: true circles) | Merged: about as many tiles as the old squares. Over 160 seeds of the raid test the raided computer was overrun 19 times, 14 before: perhaps chance. Only the shrine's ring was looked at in game. Replay 117 |
 | Watch a replay as any player, and without fog (Erik) | Merged: "Watch as" and "Fog of war" stand where the build menu does (`src/ui/WatchPanel.tsx`). Each seat keeps its own explored ground. A replay that starts from a save knows only the recorder's; the others' starts empty |
 | What the smith is making (Erik) | Merged: the smithy's panel shows the good its smith is forging |
-| Get the match ready on the menu (Erik: "preload the materials and stuff from the start screen") | Merged: the menu draws a hidden rehearsal match and hands its renderer and worker to the match ([art.md](art.md#start-up-and-the-pack)). On the Mac, Start to first picture is 0.35–0.5 s after 12 s on the menu (was 2.0–2.3); no faster on a first visit after 1.5–3 s there. A second match is not measured |
+| Get the match ready on the menu (Erik: "preload the materials and stuff from the start screen") | Merged: the menu draws a rehearsal match (now the live village behind the menu) and hands its renderer and worker to the match ([art.md](art.md#start-up-and-the-pack)). On the Mac, Start to first picture is 0.35–0.5 s after 12 s on the menu (was 2.0–2.3); no faster on a first visit after 1.5–3 s there. A second match is not measured |
 | Rain with particles (Erik) | Merged (`src/render/rainFall.ts`): streaks, splashes and rings on water, driven hard under a typhoon. No clear cost in frame rate at 1440p or 5K, but the zoomed-out runs were noisy. A typhoon's heavy rain, wind and dark keep to its circle; a rain day is darker than it was, but its shadows are still hard |
 | Emptying a garrison (Erik) | Merged for the player and the computer. Replay 119 |
 | Softer shadows | Merged: four reads of a shadow map half as fine, blurred together. No clear cost at 1440p or 5K, in noisy runs. The snow on trees from the same branch was left out: the winter look replaced it |
@@ -491,6 +491,8 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | Fire that looks like fire in the smelter, smithy and swordsmith (Erik) | Merged: particle flames over glowing charcoal, the kiln's too (`src/render/art/forgeFire.ts`); no cost at 1440p |
 | A UI where nothing jumps; updates through the service worker, with the version and Git hash on the menu and loading screen (Erik) | In the cloud, `stable-ui` |
 | Winter again: trodden snow for paths, snow with form, yards, roofs (Erik: "it just doesn't look very good") | In the cloud, `winter-paths` |
+| A better start screen (Erik: "don't overdo it") | Merged: a live village behind the menu that leans with the mouse; Campaign, Single player, Multiplayer and Replays on screens of their own, with Back and Forward; a random seed, no victory choice, one computer player by default. The map editor's nearly black grass fixed with it. Not tried on a phone |
+| Closer to Battle Realms and Northgard: a study with trials to switch on and off | In the cloud, `look-study`; not for merging as it is |
 
 Not started:
 

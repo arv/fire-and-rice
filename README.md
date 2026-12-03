@@ -17,7 +17,8 @@ pnpm --dir server install
 pnpm dev
 ```
 
-The start screen offers a new game and the map editor. In a match, click or
+The start screen leads to the campaign, single player, multiplayer, replays
+and the map editor. In a match, click or
 drag to select, right-click to send, scroll to zoom, and pan with the arrow
 keys or a middle-button drag.
 
