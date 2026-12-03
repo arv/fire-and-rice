@@ -733,6 +733,13 @@ highest while starting is about what it was (up to 0.95 GB, from 0.93), and the
 graphics process is unchanged at about 0.33 GB. A match runs at 60 frames a
 second before and after.
 
+Again after the new villagers and horse (same day, `localhost` and 50 Mbit/s,
+three runs): the art sent grew to 25.8 MB (first part 3.2 MB, rest 9.7, small
+textures 1.6, whole 12.5); first visit 0.70 s and 1.55 s, repeat 0.65 s, a
+match's address 0.52 s and 3.09 s; textures whole at 5.8 s on 50 Mbit/s. On a
+dev server with no pack (`?pack=0`) the art takes 6.6 s to assemble, from 2.2 s
+before them, 5.4 s of it the people and horses.
+
 What would help next, on a 50 Mbit/s line: the first part and the small
 textures, 4.7 MB, still take most of a second to arrive; the landscape, a fifth
 of the first part, has more kinds than the village shows. Once the files are here, what is left of the half second is making
