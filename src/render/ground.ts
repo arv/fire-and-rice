@@ -41,8 +41,9 @@ export class Ground {
   readonly group = new THREE.Group();
   /** How much snow lies, 0..1. */
   readonly snow = {value: 0};
-  /** The year's tint of the grass: linear colour, and how far it takes. */
-  readonly grass = {value: new THREE.Vector4()};
+  /** The year's tint of the grass: linear colour, and how far it takes. None
+   * until a season is set, which the map editor never does. */
+  readonly grass = {value: new THREE.Vector4(0, 0, 0, 0)};
   /** The ground's lowest and highest points, for picking. */
   range: {low: number; high: number};
   #map: MapSnapshot;
