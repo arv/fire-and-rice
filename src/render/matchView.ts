@@ -33,6 +33,7 @@ import {
   GHOST_BAD,
   GHOST_OK,
   GROUND_BOUNCE,
+  RAIN_SUN,
   HAZE,
   SKY,
   SKY_LIGHT,
@@ -46,8 +47,10 @@ import {
   WINTER_HAZE,
   WINTER_SKY,
   WINTER_SKY_LIFT,
+  WINTER_SKY_STRENGTH,
   WINTER_SUN,
   WINTER_SUN_DIM,
+  WINTER_SUN_STRENGTH,
 } from './palette.ts';
 import {People} from './people.ts';
 import {nearestPerson} from './picking.ts';
@@ -226,6 +229,7 @@ export function createMatchView(
   scene.add(sky, sun, sun.target);
   // The light at midwinter: paler and cooler, so that snow comes out white.
   const winterSun = new THREE.Color(WINTER_SUN);
+  const rainSun = new THREE.Color(RAIN_SUN);
   const winterSky = new THREE.Color(WINTER_SKY);
   const winterBounce = new THREE.Color(WINTER_BOUNCE);
   const dayHaze = new THREE.Color(HAZE);
@@ -259,9 +263,9 @@ export function createMatchView(
     );
   const midwinterLight = snowLight(
     winterSun,
-    SUN_STRENGTH * (1 - WINTER_SUN_DIM),
+    WINTER_SUN_STRENGTH * (1 - WINTER_SUN_DIM),
     winterSky,
-    SKY_STRENGTH * (1 + WINTER_SKY_LIFT),
+    WINTER_SKY_STRENGTH * (1 + WINTER_SKY_LIFT),
     0.1,
     new THREE.Vector3(),
   );
@@ -647,22 +651,29 @@ export function createMatchView(
       );
       fog.uniforms.uGradeWarm.value = 1 - 0.9 * winterness;
       sun.color.lerpColors(dayLight.sun, winterSun, winterness);
+      // Under rain's gloom the golden sun goes grey.
+      sun.color.lerp(rainSun, 0.6 * gloom);
       sky.color.lerpColors(dayLight.sky, winterSky, winterness);
       sky.groundColor.lerpColors(dayLight.bounce, winterBounce, winterness);
+      // The summer's strengths ease to winter's as winter comes.
+      const sunDay =
+        SUN_STRENGTH + (WINTER_SUN_STRENGTH - SUN_STRENGTH) * winterness;
+      const skyDay =
+        SKY_STRENGTH + (WINTER_SKY_STRENGTH - SKY_STRENGTH) * winterness;
       sun.intensity =
-        SUN_STRENGTH * (1 - WINTER_SUN_DIM * winterness) * (1 - 0.55 * gloom);
+        sunDay * (1 - WINTER_SUN_DIM * winterness) * (1 - 0.55 * gloom);
       // Snow under any light comes out as it does at midwinter.
       snowLight(
         sun.color,
-        SUN_STRENGTH * (1 - WINTER_SUN_DIM * winterness),
+        sunDay * (1 - WINTER_SUN_DIM * winterness),
         sky.color,
-        SKY_STRENGTH * (1 + WINTER_SKY_LIFT * winterness),
+        skyDay * (1 + WINTER_SKY_LIFT * winterness),
         1 - 0.9 * winterness,
         lightNow,
       );
       snowTint.value.copy(midwinterLight).divide(lightNow).multiply(SNOW_WHITE);
       sky.intensity =
-        SKY_STRENGTH * (1 + WINTER_SKY_LIFT * winterness) * (1 - 0.2 * gloom);
+        skyDay * (1 + WINTER_SKY_LIFT * winterness) * (1 - 0.2 * gloom);
       // Winter's haze is pale and cold and comes nearer.
       const haze = scene.fog as THREE.Fog;
       haze.color.lerpColors(dayHaze, winterHaze, winterness);

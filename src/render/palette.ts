@@ -57,13 +57,21 @@ export const MEADOW_SHARE: Record<
   [Terrain.water]: [0, 0],
 };
 
-/** Battle Realms light: a low, golden sun from the left, and a cool, dim
- * sky for the shade, so the warm and cold sides of everything pull apart. */
-export const SUN_LIGHT = 0xffd49a;
-export const SUN_STRENGTH = 3.1;
-export const SKY_LIGHT = 0x93aac4;
-export const GROUND_BOUNCE = 0x5a5a30;
-export const SKY_STRENGTH = 1.0;
+/** Battle Realms light: a low, golden sun from the left, a warm bounce off
+ * the ground, and a cool sky for the shade, so the warm and cold sides of
+ * everything pull apart (Erik chose it, docs/rebuild/look-study.md). */
+export const SUN_LIGHT = 0xffc27a;
+export const SUN_STRENGTH = 3.9;
+export const SKY_LIGHT = 0x8a9cc0;
+export const GROUND_BOUNCE = 0x7a6030;
+export const SKY_STRENGTH = 1.12;
+/** The sun's colour under a rain day's gloom, which the golden one goes
+ * toward. */
+export const RAIN_SUN = 0xd9dde2;
+/** Winter's own strengths, which the summer's ease to: the snow was made
+ * white under these, and stays so. */
+export const WINTER_SUN_STRENGTH = 3.1;
+export const WINTER_SKY_STRENGTH = 1.0;
 /** The light at midwinter (seasonLook.ts, `winterLight`): a paler, cooler sun
  * and a bluer sky, so that snow in the sun is white. */
 export const WINTER_SUN = 0xfff3e8;
@@ -78,10 +86,10 @@ export const WINTER_SKY_LIFT = 0.35;
  * and low in contrast. */
 export const WINTER_HAZE = 0xc4d0da;
 /** How high the sun stands: its height over its reach on the ground. */
-export const SUN_HEIGHT = 1.05;
+export const SUN_HEIGHT = 0.85;
 /** The haze that thickens with distance: warm grey-green, as in the valleys
  * of the game. */
-export const HAZE = 0x8f9a74;
+export const HAZE = 0x9c8e66;
 /** The ground outside the play square is drawn this much darker. */
 export const MARGIN_SHADE = 0.55;
 
