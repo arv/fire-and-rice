@@ -79,7 +79,11 @@
  * 122: small buildings may stand on open forest ground, and any building over
  * a sapling, which it clears.
  *
+ * 123: a generated map's shores are gentle, by the home pond, the rivers and
+ * the sea: shallower water by the bank and the meadow sinking a little
+ * towards it.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 122;
+export const REPLAY_VERSION = 123;

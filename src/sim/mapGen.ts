@@ -21,8 +21,6 @@ import {
   MOUNTAIN_HEIGHT,
   nodeDef,
   nodeFits,
-  WATER_BED_HEIGHT,
-  WATER_BED_MAX,
 } from './defs/terrain.ts';
 import * as Node from './ids/nodeIdEnum.ts';
 import * as Terrain from './ids/terrainIdEnum.ts';
@@ -332,8 +330,9 @@ function depthInside(
   return depth;
 }
 
-/** Level lowlands and water beds, hills that rise gently and mountains that
- * rise steeply. The editor shapes painted ground with it too. */
+/** Level lowlands, gentle shores that slide into shallow water, hills that
+ * rise gently and mountains that rise steeply. The editor shapes painted
+ * ground with it too. */
 export function shapeHeights(map: GameMap): void {
   const {size, terrain, height} = map;
   const high = (i: number): boolean =>
@@ -341,13 +340,15 @@ export function shapeHeights(map: GameMap): void {
   const hill = depthInside(size, high);
   const peak = depthInside(size, i => terrain[i] === Terrain.mountain);
   const bed = depthInside(size, i => terrain[i] === Terrain.water);
+  const shore = depthInside(size, i => terrain[i] !== Terrain.water);
   for (let i = 0; i < height.length; i++) {
     if (terrain[i] === Terrain.water) {
-      height[i] = bed[i]! <= 1 ? WATER_BED_MAX : WATER_BED_HEIGHT;
+      height[i] = Gen.SHORE_BEDS[Math.min(bed[i]!, Gen.SHORE_BEDS.length) - 1]!;
       continue;
     }
     let h = LAND_HEIGHT;
     if (high(i)) h += Math.min(Gen.HILL_TOP, hill[i]! * Gen.HILL_SLOPE);
+    else h -= Gen.SHORE_DIP[shore[i]! - 1] ?? 0;
     if (terrain[i] === Terrain.mountain) {
       h = Math.min(
         MAX_HEIGHT,
