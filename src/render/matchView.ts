@@ -131,7 +131,7 @@ function outline(colour: number): THREE.Mesh {
 }
 
 /** The ground that wants a worn yard and shaded feet: every building's
- * square but a field's, a road's or a pier's, which are ground already, and
+ * square but a field's or a pier's, which are ground already, and
  * a fishery's, which is on piles. */
 function yardsOf(buildings: Iterable<BuildingSnap>): Mark[] {
   const out: Mark[] = [];
@@ -140,7 +140,6 @@ function yardsOf(buildings: Iterable<BuildingSnap>): Mark[] {
     if (b.type === BuildingTypeIds.teaPlantation) continue;
     const def = buildingDef(b.type);
     if ('nearWater' in def && def.nearWater) continue;
-    if ('isRoad' in def && def.isRoad) continue;
     // A fishery stands on piles at the bank, off the middle of its tile.
     if (b.type === BuildingTypeIds.fishery) continue;
     if (b.type === BuildingTypeIds.harbour) {

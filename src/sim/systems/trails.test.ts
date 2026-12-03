@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {tileIdx} from '../../shared/grid.ts';
 import {Rng} from '../../shared/rng.ts';
-import {TRAIL_PASS_TICKS} from '../defs/roads.ts';
+import {TRAIL_PASS_TICKS} from '../defs/trails.ts';
 import * as PathLevel from '../ids/pathLevelEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {playMin} from '../map.ts';

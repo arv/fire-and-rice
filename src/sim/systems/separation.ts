@@ -428,11 +428,11 @@ const HOLD_PASSES = 8;
  * A walker heading into someone is turned aside as well as held back. A
  * push straight back along his own stride only cancels part of it — he
  * would grind forward through the other man a fraction of a tile a tick,
- * and a column that bunched up on a road (where everyone is on exactly one
+ * and a column that bunched up on a trail (where everyone is on exactly one
  * line, so nothing ever pushes anyone sideways) would arrive as the stack
  * it left as. Bending the push halfway to the side gives the stride
  * somewhere to go: he slips past on the side he was already leaning to,
- * and a squad closing on one enemy down one road fans out round it.
+ * and a squad closing on one enemy down one trail fans out round it.
  * Straight on, with no lean at all, the side comes from the pair's ids.
  */
 function deflect(

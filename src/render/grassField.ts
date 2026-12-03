@@ -26,7 +26,7 @@ import {meadowAt, meadowColour, soilShare} from './meadow.ts';
 import {vnoise} from './noise.ts';
 import {Painting, blend, pick, random, rgb} from './paintKit.ts';
 import {MEADOW_SHARE, TERRAIN_COLOURS, grassOlive} from './palette.ts';
-import {ribbonCover, type PerPath} from './pathRibbon.ts';
+import {ribbonCover} from './pathRibbon.ts';
 import {SNOW_BANKS, wearTexture} from './wearNoise.ts';
 
 const CLUMP = 'clump';
@@ -38,19 +38,10 @@ const tint = new THREE.Color();
 const olive = new THREE.Color(grassOlive);
 const base = new THREE.Color(TERRAIN_COLOURS[Terrain.flat]!);
 const DRY = new THREE.Color(1.5, 1.1, 0.55);
-const cover: PerPath = {trail: 0, road: 0};
 const matrix = new THREE.Matrix4();
 const at = new THREE.Vector3();
 const turn = new THREE.Quaternion();
 const scale = new THREE.Vector3();
-
-/** Half the sprite's width, north/south/east/west of where it stands. */
-const LEAN = [
-  [0.26, 0],
-  [-0.26, 0],
-  [0, 0.26],
-  [0, -0.26],
-] as const;
 
 export class GrassField {
   readonly group = new THREE.Group();
@@ -267,20 +258,10 @@ vLying = 0.0;
     return MEADOW_SHARE[terrain]![0] > 0;
   }
 
-  /**
-   * A clump is trodden away once a path's ribbon reaches its roots. A dirt
-   * trail keeps a little turf at its fringe, but paving leaves nothing:
-   * where a stone reaches at all, no blade does.
-   */
+  /** A clump is trodden away once a trail's ribbon reaches its roots, but for
+   * a little turf at the fringe. */
   #onPath(x: number, z: number): boolean {
-    const map = this.#map;
-    ribbonCover(map, x, z, cover);
-    if (cover.trail > 0.35 || cover.road > 0.02) return true;
-    for (const [dx, dz] of LEAN) {
-      ribbonCover(map, x + dx, z + dz, cover);
-      if (cover.road > 0.02) return true;
-    }
-    return false;
+    return ribbonCover(this.#map, x, z) > 0.35;
   }
 }
 

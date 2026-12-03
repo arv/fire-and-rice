@@ -59,18 +59,18 @@ describe('travel-time fields', () => {
     expect(routeTo(world, at(world, 5, 10), target)).toBeNull();
   });
 
-  it('prefer a road, and follow the map when it changes', () => {
+  it('prefer a trail, and follow the map when it changes', () => {
     const world = bareWorld();
     const m = playMin(world.map);
     const target = at(world, 30, 10);
     const bare = travelCost(world, at(world, 5, 10), target);
     for (let x = 5; x <= 30; x++) {
       const i = at(world, x, 12);
-      world.map.pathLevel[i] = PathLevel.road;
+      world.map.pathLevel[i] = PathLevel.trail;
       tileChanged(world, i);
     }
-    const paved = travelCost(world, at(world, 5, 10), target);
-    expect(paved).toBeLessThan(bare);
+    const trodden = travelCost(world, at(world, 5, 10), target);
+    expect(trodden).toBeLessThan(bare);
     const route = routeTo(world, at(world, 5, 10), target)!;
     expect(route.some(i => ((i / world.map.size) | 0) === m + 12)).toBe(true);
   });
@@ -102,7 +102,7 @@ describe('travel-time fields', () => {
       fieldTo(world, target);
       for (let n = 0; n < unread; n++, changed++) {
         const i = at(world, 10 + (changed % 20), 10 + ((changed / 20) | 0));
-        map.pathLevel[i] = changed % 3 === 0 ? PathLevel.road : PathLevel.trail;
+        map.pathLevel[i] = PathLevel.trail;
         tileChanged(world, i);
         // Reading anything else makes the change count.
         fieldTo(world, other);
@@ -132,8 +132,8 @@ describe('travel-time fields', () => {
       else if (roll < 0.72) map.terrain[i] = Terrain.forest;
       else if (roll < 0.8) map.terrain[i] = Terrain.hillside;
       else {
-        // None, trail, road and round again, so trails come and go too.
-        map.pathLevel[i] = (map.pathLevel[i]! + 1) % 3;
+        // Trails come and go too.
+        map.pathLevel[i] = 1 - map.pathLevel[i]!;
       }
       tileChanged(world, i);
     };

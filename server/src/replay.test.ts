@@ -230,8 +230,8 @@ describe('server replay recording', () => {
 
     advance(room, 50);
     order(room, seat, {
-      kind: CommandKind.layRoad,
-      tiles: [4000, 4001],
+      kind: CommandKind.holdPosition,
+      unitIds: [4000, 4001],
     });
     advance(room, 100);
     order(room, seat, {

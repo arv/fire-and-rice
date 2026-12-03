@@ -1,17 +1,13 @@
 /**
  * Where the paths lie, as a picture for the ground to read
- * (groundTexture.ts): red is how much of a point a trail covers, green how
- * much a road does, several texels to the tile. Being part of the ground's
+ * (groundTexture.ts): red is how much of a point a trail covers, blue how
+ * packed the earth is by a building and alpha the shade at its foot, several
+ * texels to the tile. Being part of the ground's
  * own paint, a path follows every slope, dims with the fog and takes the
  * snow, with no skin over the ground to float or flicker.
  */
 import * as THREE from 'three';
-import {
-  newPerPath,
-  ribbonCover,
-  type PathMap,
-  type TileLines,
-} from './pathRibbon.ts';
+import {ribbonCover, type PathMap, type TileLines} from './pathRibbon.ts';
 
 /** A square of tiles a building stands on. */
 export interface Yard {
@@ -44,7 +40,7 @@ export class PathPaint {
   readonly texture: THREE.DataTexture;
   readonly pixels: Uint8Array;
   #map: PathMap;
-  /** The tiles that may hold paint: those with paving on or next to them
+  /** The tiles that may hold paint: those with a trail on or next to them
    * when last painted. */
   #painted: Uint8Array;
   /** Until the whole picture has gone to the graphics chip once, a part of
@@ -173,7 +169,7 @@ export class PathPaint {
     this.texture.needsUpdate = true;
   }
 
-  /** Paint again round the tiles whose paving changed. */
+  /** Paint again round the tiles whose trail changed. */
   repaint(tiles: readonly number[]): void {
     const {size} = this.#map;
     const stale = new Set<number>();
@@ -206,35 +202,31 @@ export class PathPaint {
   /** Paint one tile's texels; false if they stayed blank as they were. */
   #bake(tx: number, ty: number, lines: TileLines): boolean {
     const side = this.#map.size * PATH_TEXELS;
-    // A band spills less than a tile, so with no paving on this tile or
+    // A band spills less than a tile, so with no trail on this tile or
     // round it there is nothing here.
-    const near = this.#pavingNear(tx, ty);
+    const near = this.#trailNear(tx, ty);
     const tile = ty * this.#map.size + tx;
     if (!near && !this.#painted[tile]) return false;
     this.#painted[tile] = near ? 1 : 0;
-    const cover = newPerPath();
     for (let row = 0; row < PATH_TEXELS; row++) {
       const v = ty * PATH_TEXELS + row;
       for (let col = 0; col < PATH_TEXELS; col++) {
         const u = tx * PATH_TEXELS + col;
-        if (near) {
-          ribbonCover(
-            this.#map,
-            (u + 0.5) / PATH_TEXELS,
-            (v + 0.5) / PATH_TEXELS,
-            cover,
-            lines,
-          );
-        }
-        const at = (v * side + u) * 4;
-        this.pixels[at] = Math.round(cover.trail * 255);
-        this.pixels[at + 1] = Math.round(cover.road * 255);
+        const cover = near
+          ? ribbonCover(
+              this.#map,
+              (u + 0.5) / PATH_TEXELS,
+              (v + 0.5) / PATH_TEXELS,
+              lines,
+            )
+          : 0;
+        this.pixels[(v * side + u) * 4] = Math.round(cover * 255);
       }
     }
     return true;
   }
 
-  #pavingNear(tx: number, ty: number): boolean {
+  #trailNear(tx: number, ty: number): boolean {
     const {size, pathLevel} = this.#map;
     for (let y = ty - 1; y <= ty + 1; y++) {
       for (let x = tx - 1; x <= tx + 1; x++) {

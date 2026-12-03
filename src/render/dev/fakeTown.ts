@@ -416,7 +416,7 @@ export function makeTown(walkers: number, play = 112, seed = 7): Town {
   const mine = placed.filter(b => b.owner === 0);
   const hq = mine[0]!;
 
-  // Every building has a worn trail home. Nothing in the game lays a road.
+  // Every building has a worn trail home.
   const routes: Route[] = [];
   const cargo: GoodId[] = [
     Good.log,

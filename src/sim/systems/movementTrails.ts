@@ -1,10 +1,10 @@
-/** Trails: the grass wearing away where people walk (defs/roads.ts). */
+/** Trails: the grass wearing away where people walk (defs/trails.ts). */
 import {
   TRAIL_AT,
   TRAIL_FADE,
   TRAIL_GONE_BELOW,
   TRAIL_PASS_TICKS,
-} from '../defs/roads.ts';
+} from '../defs/trails.ts';
 import * as Node from '../ids/nodeIdEnum.ts';
 import * as PathLevel from '../ids/pathLevelEnum.ts';
 import {tileChanged, type World} from '../world.ts';
