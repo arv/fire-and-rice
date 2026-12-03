@@ -40,6 +40,7 @@ import {
   WALK_UNDER,
   type GaitName,
 } from './gait.ts';
+import {horseStride, type HorseGaitName} from './horseGait.ts';
 import {CLUB_LANDS, SLASH_LANDS, THRUST_LANDS} from './soldierClips.ts';
 import type {HorseModel, PersonModel, UnitKit} from './unitKit.ts';
 
@@ -58,17 +59,12 @@ const POLE_GOODS: ReadonlySet<number> = new Set([
  * tub would take. */
 const SLUNG_GOODS: ReadonlySet<number> = new Set([Good.sake, Good.tea]);
 
-/** Tiles covered in one cycle of the horse's walk and its gallop, measured
- * off the pack's clips: how far a hoof on the ground goes back in a cycle
- * (the hind's and the fore's differ, by half in the walk; these are between
- * them). */
-const HORSE_STRIDE = 0.35;
-const GALLOP_STRIDE = 0.65;
-/** Tiles a second over which a horse gallops, and under which it walks
- * again. The pack has no trot, and a walk at a pack horse's pace would be a
- * scurry. */
-const GALLOP_FROM = 0.62;
-const WALK_AGAIN = 0.52;
+/** Tiles a second over which a horse goes up from each gait to the next
+ * (walk, trot, gallop), and under which it comes back down: a walk at a
+ * pack horse's pace would be a scurry, and a gallop a horse going nowhere.
+ * A pack horse trots; a samurai's horse gallops, and trots with the foot. */
+const HORSE_UP: readonly [number, number] = [0.6, 1.8];
+const HORSE_DOWN: readonly [number, number] = [0.5, 1.65];
 /** Seconds a change of clip takes. */
 const FADE = 0.2;
 /** Seconds over which a stride lengthens or shortens with the pace. */
@@ -207,9 +203,10 @@ interface Playing {
 interface Motion {
   rider: Playing;
   horse: Playing;
-  /** Going at a run, or a gallop. */
+  /** Going at a run. */
   running: boolean;
-  galloping: boolean;
+  /** The horse's gait: walk, trot or gallop. */
+  pace: number;
   /** Seconds since it died; 0 while it lives. */
   dead: number;
   /** Seconds since a musketeer fired, while it loads; else -1. */
@@ -562,7 +559,7 @@ export class PeopleLayer {
         rider: start((unit.id * 0.618) % 1),
         horse: start((unit.id * 0.382) % 1),
         running: false,
-        galloping: false,
+        pace: 0,
         dead: 0,
         loading: -1,
         health: unit.health,
@@ -820,25 +817,18 @@ export class PeopleLayer {
   #horse(unit: UnitSeen, m: Motion, dt: number): Playing {
     const {bake} = this.kit.horses.ridden;
     const dead = unit.action === UnitAction.dead;
-    m.galloping = m.galloping
-      ? unit.speed > WALK_AGAIN
-      : unit.speed > GALLOP_FROM;
-    const gallop = m.galloping || unit.ability;
-    const name = dead
-      ? 'Death'
-      : unit.moving
-        ? gallop
-          ? 'Gallop'
-          : 'Walk'
-        : 'Idle';
+    if (m.pace < 2 && unit.speed > HORSE_UP[m.pace]!) m.pace++;
+    else if (m.pace > 0 && unit.speed < HORSE_DOWN[m.pace - 1]!) m.pace--;
+    const gait: HorseGaitName = unit.ability
+      ? 'Gallop'
+      : (['Walk', 'Trot', 'Gallop'] as const)[m.pace]!;
+    const name = dead ? 'Death' : unit.moving ? gait : 'Idle';
     const clip = clipOf(bake, name);
     play(
       m.horse,
       clip,
       dt,
-      unit.moving
-        ? (unit.speed * dt) / (gallop ? GALLOP_STRIDE : HORSE_STRIDE)
-        : dt / clip.duration,
+      unit.moving ? (unit.speed * dt) / horseStride(gait) : dt / clip.duration,
       dead ? m.dead / clip.duration : undefined,
     );
     if (unit.moment !== undefined) {

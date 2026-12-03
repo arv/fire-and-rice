@@ -46,13 +46,14 @@ export interface PosedClip {
 /**
  * `root` holds the bone hierarchy and must sit at the origin with no
  * transform of its own; `skeleton.bones` give the texture its column order,
- * which has to match the mesh's `skinIndex` attribute. The skeleton is left
- * posed on the last baked frame.
+ * which has to match the mesh's `skinIndex` attribute. Clips may be the
+ * model's own or posed by hand. The skeleton is left posed on the last baked
+ * frame.
  */
 export function bakeBones(
   root: THREE.Object3D,
   skeleton: THREE.Skeleton,
-  clips: readonly THREE.AnimationClip[],
+  clips: readonly (THREE.AnimationClip | PosedClip)[],
   fps = BAKE_FPS,
 ): BoneBake {
   const mixer = new THREE.AnimationMixer(root);
@@ -60,16 +61,15 @@ export function bakeBones(
     root,
     skeleton,
     clips.map(clip => {
-      let playing = false;
+      if (!(clip instanceof THREE.AnimationClip)) return clip;
       return {
         name: clip.name,
         duration: clip.duration,
         pose: (t: number) => {
-          if (!playing) {
-            mixer.stopAllAction();
-            mixer.clipAction(clip).play();
-            playing = true;
-          }
+          // Played afresh each frame: a clip posed by hand in between may
+          // have moved any bone.
+          mixer.stopAllAction();
+          mixer.clipAction(clip).play();
           mixer.setTime(t * clip.duration);
         },
       };
