@@ -466,6 +466,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Get the match ready on the menu (Erik: "preload the materials and stuff from the start screen") | Merged: the menu draws a hidden rehearsal match and hands its renderer and worker to the match ([art.md](art.md#start-up-and-the-pack)). On the Mac, Start to first picture is 0.35–0.5 s after 12 s on the menu (was 2.0–2.3); no faster on a first visit after 1.5–3 s there. A second match is not measured |
 | Rain with particles (Erik) | Merged (`src/render/rainFall.ts`): streaks, splashes and rings on water, driven hard under a typhoon. No clear cost in frame rate at 1440p or 5K, but the zoomed-out runs were noisy. Rain days still have hard, sunny shadows |
 | Emptying a garrison (Erik) | Merged for the player and the computer. Replay 119 |
+| Softer shadows | Merged: four reads of a shadow map half as fine, blurred together. No clear cost at 1440p or 5K, in noisy runs. The snow on trees from the same branch was left out: the winter look replaced it |
 | No roads (Erik) | Done: what was left of them is out of the rules, the drawing and the test scene |
 
 ### What is left
@@ -477,6 +478,8 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 |---|---|
 | Smoother running and fighting (Erik) | In the cloud, `arv/unit-motion` |
 | Warmer, livelier lighting (Erik: "it feels very sterile") | In the cloud, `arv/warm-light` |
+| Particle smoke for the smithy and smelter (Erik) | In the cloud, `arv/smoke-particles` |
+| A smelter that clearly looks new (Erik: "I still see the old one") | In the cloud, `arv/smelter-redesign` |
 
 Not started:
 
