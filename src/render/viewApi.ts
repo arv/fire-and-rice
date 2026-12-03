@@ -35,6 +35,9 @@ export interface MatchViewInit {
   units: SabReader;
   /** The seat watching: fog and colours. */
   viewer: Owner;
+  /** A replay: every seat, for `watch`. What each has seen is kept from the
+   * start. */
+  seats?: readonly Owner[];
   /** Multiplayer or a loaded save: the ground this seat has already seen. */
   explored?: Uint8Array;
   /** The map editor's: the wheel may zoom out until the whole play square is
@@ -158,6 +161,9 @@ export interface MatchView {
   viewCorners(): {x: number; y: number}[];
   /** Null while the view draws no fog: everything it was told shows. */
   fog(): ViewFog | null;
+  /** See as another seat, with its fog or with none. A replay's: it needs
+   * `seats`, and a world that holds everything. */
+  watch(seat: Owner, withFog: boolean): void;
   resize(): void;
   dispose(): void;
 }

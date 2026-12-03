@@ -3,7 +3,7 @@
  * puts the layers together and answers what is under the pointer.
  */
 import * as THREE from 'three';
-import type {BuildingSnap, StructuralUpdate} from '../protocol/messages.ts';
+import type {BuildingSnap} from '../protocol/messages.ts';
 import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {doorTile, footprintOf, isTurned} from '../sim/footprint.ts';
@@ -130,15 +130,6 @@ function outline(colour: number): THREE.Mesh {
   return mesh;
 }
 
-/** The fog's end: the match is over, or the watching seat is out of it
- * (the server's seesAll, server/src/sync.ts). */
-function seesEverything(msg: StructuralUpdate, viewer: Owner): boolean {
-  return (
-    msg.outcome.state === Match.over ||
-    msg.players?.some(p => p.id === viewer && !p.alive) === true
-  );
-}
-
 /** The ground that wants a worn yard and shaded feet: every building's
  * square but a field's, a road's or a pier's, which are ground already, and
  * a fishery's, which is on piles. */
@@ -200,7 +191,8 @@ export function createMatchView(
   init: MatchViewInit,
   given?: THREE.WebGLRenderer,
 ): WorldView {
-  const {canvas, world, units, viewer} = init;
+  const {canvas, world, units} = init;
+  let {viewer} = init;
   // On a dense screen, edges go unsmoothed: at 5K the smoothing cost more than
   // it showed (Erik's choice). On any other the steps are twice as big.
   const renderer =
@@ -270,7 +262,7 @@ export function createMatchView(
   const lightNow = new THREE.Vector3();
 
   const camera = new Camera(canvas, world.map, init.wholeMapZoom ?? false);
-  const fog = new Fog(world.map.size, viewer, init.explored);
+  const fog = new Fog(world.map.size, viewer, init.explored, init.seats);
   const ground = new Ground(world.map, fog);
   // Standing clumps of grass; ?clumps=0 leaves them out, to compare.
   const grass =
@@ -556,6 +548,13 @@ export function createMatchView(
     });
     return held;
   };
+  // The fog's end: the match is over, or the watching seat is out of it (the
+  // server's seesAll, server/src/sync.ts), or a replay's watcher wants none.
+  let over = false;
+  const out = new Set<Owner>();
+  let fogWanted = true;
+  const settleFog = (): boolean =>
+    fog.setOpen(over || out.has(viewer) || !fogWanted);
   /** Set while the view is released: the renderer is the next view's. */
   let handedOn = false;
 
@@ -564,8 +563,11 @@ export function createMatchView(
       if (msg?.explored) fog.remember(msg.explored);
       // A decided match hides nothing, and neither does being out of one:
       // the server then sends everything.
-      const lifted =
-        msg !== undefined && seesEverything(msg, viewer) && fog.lift();
+      if (msg) {
+        over ||= msg.outcome.state === Match.over;
+        for (const p of msg.players ?? []) if (!p.alive) out.add(p.id);
+      }
+      const lifted = settleFog();
       const tiles = changes.allTiles ? null : changes.tiles;
       ground.refresh(tiles);
       grass?.refresh(tiles, world.buildings);
@@ -813,6 +815,18 @@ export function createMatchView(
       ].map(([x, y]) => planeAt(x!, y!));
     },
     fog: () => fog.grids(),
+    watch(seat, withFog) {
+      viewer = seat;
+      fogWanted = withFog;
+      fog.watch(seat);
+      buildings.watch(seat);
+      people.watch(seat);
+      settleFog();
+      units.poll(performance.now());
+      fog.update(units.latest, world.buildings.values());
+      buildings.update(world.buildings);
+      showMarks();
+    },
     resize,
     dispose() {
       disposed = true;

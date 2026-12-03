@@ -348,6 +348,11 @@ export const SPEAR_WALL_WORDS =
 export const VOLLEY_WORDS = `Loaded musketeers fire by themselves at enemy soldiers in range. To fire at a spot, use this: those more than ${VOLLEY_RANGE} tiles off walk up first. Each shot spends one gunpowder and hits ${percent(VOLLEY_HIT_CHANCE)}% of the time, ${percent(VOLLEY_HIT_CHANCE_RAIN)}% in rain.`;
 export const CHARGE_WORDS = `Double speed for ${seconds(CHARGE_TICKS)} s and a doubled first blow. Ready again after ${seconds(CHARGE_COOLDOWN_TICKS)} s. Samurai also charge by themselves at enemy soldiers, unless a spear wall is near or they hold.`;
 
+export const WATCH_AS_WORDS =
+  'See the match as this player did: their stores, their people and what they could see.';
+export const REPLAY_FOG_WORDS =
+  'Hide what this player could not see. Off shows the whole map.';
+
 export const ATTACK_MOVE_WORDS =
   'Then click a spot to walk there, fighting enemies on the way, or an enemy to attack it. Only soldiers fight.';
 export const MOVE_WORDS =

@@ -38,6 +38,8 @@ export const [standstill, setStandstill] = createSignal(false);
 export const [frameReading, setFrameReading] =
   createSignal<FrameReading | null>(null);
 export const [myPlayerId, setMyPlayerId] = createSignal(0);
+/** A replay's watcher wants the fog of war. */
+export const [replayFog, setReplayFog] = createSignal(true);
 export const [players, setPlayers] = createSignal<PlayerSnap[]>([]);
 export const [outcome, setOutcome] = createSignal<OutcomeSnap | null>(null);
 /** The end screen the player has closed: the one for being out, or the one
@@ -173,6 +175,7 @@ export function resetMatchState(): void {
   setStandstill(false);
   setFrameReading(null);
   setMyPlayerId(0);
+  setReplayFog(true);
   setPlayers([]);
   setOutcome(null);
   setEndClosed(null);

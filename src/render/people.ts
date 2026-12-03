@@ -247,6 +247,11 @@ export class People {
   /** The buildings' work places, so that a worker at its post is drawn in. */
   #posts: Posts = new Map();
 
+  /** Draw for another seat (a replay). */
+  watch(viewer: Owner): void {
+    this.#viewer = viewer;
+  }
+
   constructor(
     map: MapView,
     fog: Fog,

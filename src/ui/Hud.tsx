@@ -69,6 +69,7 @@ import {
 } from './tooltipText';
 import {TopBar} from './TopBar';
 import {offerNews, offersTo} from './vassalView';
+import {WatchPanel} from './WatchPanel';
 
 /** The soldiers' abilities, as the card offers them. Volley is armed like
  * an order; the others work on the spot. */
@@ -567,6 +568,9 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
       <div class="bottom">
         <Show when={props.hooks.onCommand && playing()}>
           <BuildMenu />
+        </Show>
+        <Show when={props.hooks.watch}>
+          {watch => <WatchPanel watch={watch()} />}
         </Show>
         <div class="bottom-middle">
           <PlacingHint />

@@ -303,6 +303,11 @@ export class Buildings {
   #turn = new THREE.Quaternion();
   #scale = new THREE.Vector3();
 
+  /** Draw for another seat (a replay). */
+  watch(viewer: Owner): void {
+    this.#viewer = viewer;
+  }
+
   constructor(map: MapView, fog: Fog, viewer: Owner) {
     this.#map = map;
     this.#fog = fog;

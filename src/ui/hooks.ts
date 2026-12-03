@@ -1,6 +1,11 @@
 import type {OrderMode} from '../input/orders';
 import type {SimCommand} from '../sim/commands';
-import type {BuildingTypeId, EntityId, UnitTypeId} from '../sim/ids/types';
+import type {
+  BuildingTypeId,
+  EntityId,
+  Owner,
+  UnitTypeId,
+} from '../sim/ids/types';
 import type {MinimapSource} from './Minimap';
 
 /** What the HUD asks of the match screen. */
@@ -15,6 +20,14 @@ export interface HudHooks {
   /** The replay is the server's, which hands it out only once the match is
    * decided. */
   replayWaits?: boolean;
+  /** Watch a replay as another seat, and with the fog of war or without.
+   * Only in playback. */
+  watch?: {
+    /** The seat that recorded it. */
+    recorder: Owner;
+    as(seat: Owner): void;
+    fog(on: boolean): void;
+  };
   onMenu(): void;
   /** Start a campaign mission from the beginning. Absent where there is no
    * campaign to go on with: playback and networked matches. */
