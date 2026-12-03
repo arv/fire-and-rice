@@ -254,6 +254,8 @@ function isFord(plan: Plan, along: number): boolean {
 interface Ground {
   terrain: number;
   sea: boolean;
+  /** The home pond's water, whose shore is gentle. */
+  pond?: boolean;
 }
 
 /** What the ground is at one spot of a sector. */
@@ -264,7 +266,9 @@ function groundAt(plan: Plan, at: Local, dx: number, dy: number): Ground {
   if (coastRadius(plan, dx, dy) > shore(plan, at)) {
     return {terrain: Terrain.water, sea: true};
   }
-  if (inside(at, plan.pond, plan.salt + 11) >= 0) return land(Terrain.water);
+  if (inside(at, plan.pond, plan.salt + 11) >= 0) {
+    return {terrain: Terrain.water, sea: false, pond: true};
+  }
 
   const fromMiddle = exactDist(at.a, at.b);
   const rough = (noise(at.a, at.b, 5, plan.salt + 13) - 0.5) * 5;
@@ -333,21 +337,31 @@ function depthInside(
 }
 
 /** Level lowlands and water beds, hills that rise gently and mountains that
- * rise steeply. The editor shapes painted ground with it too. */
-export function shapeHeights(map: GameMap): void {
+ * rise steeply. The water `gentle` marks (1) gets a shore that slides into
+ * shallows (SHORE_BEDS); the rest drops to its bed at the bank. The editor
+ * shapes painted ground with it too. */
+export function shapeHeights(map: GameMap, gentle?: Uint8Array): void {
   const {size, terrain, height} = map;
   const high = (i: number): boolean =>
     terrain[i] === Terrain.hillside || terrain[i] === Terrain.mountain;
+  const soft = (i: number): boolean =>
+    terrain[i] === Terrain.water && gentle?.[i] === 1;
   const hill = depthInside(size, high);
   const peak = depthInside(size, i => terrain[i] === Terrain.mountain);
   const bed = depthInside(size, i => terrain[i] === Terrain.water);
+  const shore = depthInside(size, i => !soft(i));
   for (let i = 0; i < height.length; i++) {
+    if (soft(i)) {
+      height[i] = Gen.SHORE_BEDS[Math.min(bed[i]!, Gen.SHORE_BEDS.length) - 1]!;
+      continue;
+    }
     if (terrain[i] === Terrain.water) {
       height[i] = bed[i]! <= 1 ? WATER_BED_MAX : WATER_BED_HEIGHT;
       continue;
     }
     let h = LAND_HEIGHT;
     if (high(i)) h += Math.min(Gen.HILL_TOP, hill[i]! * Gen.HILL_SLOPE);
+    else h -= Gen.SHORE_DIP[shore[i]! - 1] ?? 0;
     if (terrain[i] === Terrain.mountain) {
       h = Math.min(
         MAX_HEIGHT,
@@ -537,6 +551,7 @@ export function generateMap(
   const axes = seatAxes(folds);
   const plan = makePlan(rng, play, folds);
   const map = blankMap(play);
+  const pond = new Uint8Array(map.size * map.size);
   const mid = map.size / 2;
   for (let y = 0; y < map.size; y++) {
     for (let x = 0; x < map.size; x++) {
@@ -546,9 +561,10 @@ export function generateMap(
       const ground = groundAt(plan, localOf(axes, dx, dy), dx, dy);
       map.terrain[i] = ground.terrain;
       map.sea[i] = ground.sea ? 1 : 0;
+      pond[i] = ground.pond ? 1 : 0;
     }
   }
-  shapeHeights(map);
+  shapeHeights(map, pond);
   placeNodes(map, plan, axes);
   recomputeBlocked(map);
   return {map, starts};

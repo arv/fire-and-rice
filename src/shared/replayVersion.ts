@@ -69,7 +69,10 @@
  * 119: sending soldiers out of a building may empty it; one no longer has to
  * stay, for the computer either.
  *
+ * 121: a generated map's home pond has a gentle shore: shallower water by
+ * the bank and the meadow sinking a little towards it.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 119;
+export const REPLAY_VERSION = 121;

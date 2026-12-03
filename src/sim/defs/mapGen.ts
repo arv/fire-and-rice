@@ -95,3 +95,10 @@ export const START_DISTANCE: Readonly<Record<number, number>> = {
 export const HILL_SLOPE = 0.18;
 export const HILL_TOP = 1.1;
 export const MOUNTAIN_SLOPE = 0.55;
+/** A gentle shore (the home pond's): the bed by how far it lies from the
+ * bank, in tiles, shallow at the bank and deepening ring by ring (the last
+ * holds for the rest); and how far the low land beside it sinks below
+ * LAND_HEIGHT, by its distance from the water, so that the meadow runs down
+ * into the shallows with no bank. */
+export const SHORE_BEDS: readonly number[] = [-0.35, -0.55, -0.7];
+export const SHORE_DIP: readonly number[] = [0.05, 0.02];

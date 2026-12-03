@@ -2,8 +2,14 @@ import {describe, expect, it} from 'vitest';
 import {tileIdx} from '../shared/grid.ts';
 import {Rng} from '../shared/rng.ts';
 import {buildingDef} from './defs/buildings.ts';
-import {MAP_SIZE_BY_SEATS} from './defs/mapGen.ts';
-import {nodeDef, nodeFits, terrainDef} from './defs/terrain.ts';
+import {MAP_SIZE_BY_SEATS, SHORE_BEDS} from './defs/mapGen.ts';
+import {
+  LAND_HEIGHT,
+  MIN_LAND_HEIGHT,
+  nodeDef,
+  nodeFits,
+  terrainDef,
+} from './defs/terrain.ts';
 import {doorTile, FACE_SOUTH, placementProblem} from './footprint.ts';
 import * as B from './ids/buildingTypeIdEnum.ts';
 import * as Node from './ids/nodeIdEnum.ts';
@@ -187,6 +193,30 @@ describe('generated maps', () => {
     );
     expect(fresh).toBe(true);
     expect(playMin(map)).toBeGreaterThan(0);
+  });
+
+  it('run the meadow down into the home pond, keeping dry land dry', () => {
+    const {map, starts} = make(2, 1);
+    const {size, terrain, height} = map;
+    let bank = 0;
+    for (let i = 0; i < height.length; i++) {
+      if (terrain[i] !== Terrain.water) {
+        expect(height[i]).toBeGreaterThanOrEqual(MIN_LAND_HEIGHT);
+        continue;
+      }
+      const x = i % size;
+      const y = Math.floor(i / size);
+      const home = starts.some(s => Math.hypot(x - s.x, y - s.y) < 18);
+      if (!home || map.sea[i]) continue;
+      for (const n of [i - 1, i + 1, i - size, i + size]) {
+        if (terrain[n] === Terrain.water) continue;
+        // Shallow by the bank, and the meadow lower than level ground.
+        expect(height[i]).toBeCloseTo(SHORE_BEDS[0]!);
+        expect(height[n]).toBeLessThan(LAND_HEIGHT);
+        bank++;
+      }
+    }
+    expect(bank).toBeGreaterThan(20);
   });
 
   describe.each([2, 3, 4])('for %i seats', seats => {
