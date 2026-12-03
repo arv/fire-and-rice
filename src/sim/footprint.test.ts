@@ -196,21 +196,54 @@ describe('placement', () => {
     );
   });
 
-  it('refuses mountain and forest, naming which', () => {
+  it('refuses mountain and water, naming which', () => {
     const world = bareWorld();
     const x = at(world);
     paint(world, x, x, {terrain: Terrain.mountain});
-    paint(world, x + 2, x, {terrain: Terrain.forest});
     paint(world, x + 4, x, {terrain: Terrain.water});
     const problem = (tx: number) =>
       placementProblem(view(world), 0, B.woodcutter, tx, x);
     expect(problem(x)).toBe('onMountain');
-    // Open forest ground, with no tree on it, is still the wood's.
-    expect(problem(x + 2)).toBe('inForest');
     expect(problem(x + 4)).toBe('badGround');
     // But for the pit on its iron sand.
     paint(world, x, x, {node: Node.ironSand});
     expect(placementProblem(view(world), 0, B.ironSandPit, x, x)).toBeNull();
+  });
+
+  it('takes a small building between the trees of a forest', () => {
+    const world = bareWorld();
+    const x = at(world);
+    for (let y = x - 1; y <= x + 3; y++) {
+      for (let tx = x - 1; tx <= x + 3; tx++) {
+        paint(world, tx, y, {terrain: Terrain.forest});
+      }
+    }
+    for (const type of [B.woodcutter, B.forester, B.shrine]) {
+      expect(placementProblem(view(world), 0, type, x, x)).toBeNull();
+    }
+    // Not a medium or large one.
+    expect(placementProblem(view(world), 0, B.market, x, x)).toBe('inForest');
+    // Nor on a tree, which the woodcutter has to fell first.
+    paint(world, x, x, {node: Node.tree});
+    expect(placementProblem(view(world), 0, B.woodcutter, x, x)).toBe(
+      'occupied',
+    );
+  });
+
+  it('builds over a sapling, and clears it', () => {
+    const world = bareWorld();
+    const x = at(world);
+    for (let y = x; y < x + 2; y++) {
+      for (let tx = x; tx < x + 2; tx++) {
+        paint(world, tx, y, {node: Node.sapling});
+      }
+    }
+    expect(placementProblem(view(world), 0, B.woodcutter, x, x)).toBeNull();
+    expect(placementProblem(view(world), 0, B.market, x, x)).toBeNull();
+    placeBuilding(world, B.market, 0, x, x);
+    forEachFootprintTile({x, y: x, side: 2}, (tx, ty) =>
+      expect(world.map.node[tileIdx(tx, ty, world.map.size)]).toBe(Node.none),
+    );
   });
 
   it('takes a small building on any free hillside of a generated map', () => {

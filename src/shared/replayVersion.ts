@@ -69,7 +69,10 @@
  * 119: sending soldiers out of a building may empty it; one no longer has to
  * stay, for the computer either.
  *
+ * 120: small buildings may stand on open forest ground, and any building over
+ * a sapling, which it clears.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 119;
+export const REPLAY_VERSION = 120;

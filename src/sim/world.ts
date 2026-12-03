@@ -34,6 +34,7 @@ import * as Status from './ids/buildingStatusEnum.ts';
 import * as Crop from './ids/cropStageEnum.ts';
 import * as Event from './ids/eventKindEnum.ts';
 import * as Match from './ids/matchStateEnum.ts';
+import * as Node from './ids/nodeIdEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
 import * as Policy from './ids/policyIdEnum.ts';
 import * as Profession from './ids/professionIdEnum.ts';
@@ -472,6 +473,11 @@ export function placeBuilding(
   forEachFootprintTile(f, (tx, ty) => {
     const idx = tileIdx(tx, ty, world.map.size);
     world.map.buildingAt[idx] = building.id;
+    // A sapling is cleared for it (placementProblem lets one stand there).
+    if (world.map.node[idx] === Node.sapling) {
+      world.map.node[idx] = Node.none;
+      world.map.nodeAmt[idx] = 0;
+    }
     tileChanged(world, idx);
   });
   const door = doorTile(f, facing);

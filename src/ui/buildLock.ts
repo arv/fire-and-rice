@@ -129,10 +129,14 @@ const SITE_WORDS: Readonly<Record<SiteRule, string>> = {
 };
 
 /** What a building's ground must be, for the menu and the placing hint. Small
- * and medium buildings stand on hillside as well as flat land; a large one's
+ * and medium buildings stand on hillside as well as flat land, and small ones
+ * between the trees of a forest (footprint.ts groundTakes); a large one's
  * footprint spans too much of a hillside's rise (MAX_SPREAD). */
 export function siteWords(def: BuildingDef): string {
-  if (def.site === Site.buildable && def.size !== Size.L) {
+  if (def.site === Site.buildable && def.size === Size.S) {
+    return 'Flat, sloped or forest ground';
+  }
+  if (def.site === Site.buildable && def.size === Size.M) {
     return 'Flat or sloped ground';
   }
   return SITE_WORDS[def.site];
@@ -150,7 +154,7 @@ export const PLACEMENT_WORDS: Readonly<Record<PlacementProblem, string>> = {
   occupied: 'Something is in the way',
   badGround: 'This ground cannot be built on',
   onMountain: 'The mountain is too steep to build on',
-  inForest: 'Forest ground cannot be built on',
+  inForest: 'Only small buildings go in a forest',
   tooSteep: 'Too steep for this size',
   doorBlocked: 'The door would be blocked',
   coversDoor: 'It would wall in a neighbour’s door',
