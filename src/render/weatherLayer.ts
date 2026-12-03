@@ -25,6 +25,8 @@ const REACH = 24;
 const HEIGHT = 14;
 const RING_SEGMENTS = 160;
 const RING_WIDTH = 0.5;
+/** How dark a rain day is, where a typhoon over the whole view is 1. */
+const RAIN_GLOOM = 0.7;
 
 export class WeatherLayer {
   readonly group = new THREE.Group();
@@ -36,6 +38,8 @@ export class WeatherLayer {
   #flakes: SnowUniforms;
   /** How dark the storm makes the day, eased, 0..1. */
   #gloom = 0;
+  /** How much of the view a raging typhoon covers, 0..1 (rainFall.ts). */
+  #stormInView = 0;
 
   constructor(map: MapView) {
     this.#map = map;
@@ -66,6 +70,10 @@ export class WeatherLayer {
     }
   }
 
+  setStormInView(share: number): void {
+    this.#stormInView = share;
+  }
+
   set(weather: Weather): void {
     this.#weather = weather;
     const storm = weather.typhoon;
@@ -91,10 +99,6 @@ export class WeatherLayer {
     pixelsHigh: number,
   ): number {
     const storm = this.#weather.typhoon;
-    const under =
-      storm !== null &&
-      storm.raging &&
-      Math.hypot(x - storm.x, z - storm.y) < storm.radius + 8;
     const floor = heightAt(this.#map, x, z);
     this.#snow.visible = this.#flakes.uFall.value > 0.001;
     if (this.#snow.visible) {
@@ -120,7 +124,11 @@ export class WeatherLayer {
       (this.#ring.material as THREE.MeshBasicMaterial).opacity =
         0.6 + 0.3 * Math.sin(nowMs / 220);
     }
-    const wanted = under ? 1 : this.#weather.rain ? 0.45 : 0;
+    // A rain day's grey, and a typhoon's dark as much as it covers the view.
+    const wanted = Math.max(
+      this.#weather.rain ? RAIN_GLOOM : 0,
+      this.#stormInView,
+    );
     this.#gloom += (wanted - this.#gloom) * Math.min(1, dt * 1.5);
     return this.#gloom;
   }

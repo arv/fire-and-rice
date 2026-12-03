@@ -2,8 +2,11 @@
  * Rain as seen: thin streaks that fall through the air between the camera and
  * the ground, slanting with the wind, and where they land a small splash on
  * the ground or a ring spreading on open water and flooded paddies. A rain
- * day brings it on over a few seconds and takes it off again; a typhoon,
- * nearer its middle, pours harder and drives it slantwise round its eye.
+ * day brings it on over a few seconds and takes it off again. Inside a
+ * raging typhoon's circle, and only there, it pours harder, falls faster and
+ * is driven slantwise round the eye; the shaders ask, for each drop, how far
+ * inside the circle it is. How much of the view the circle covers is what
+ * darkens the day under it (`stormInView`).
  *
  * It is all on the graphics chip, with no work a drop on the processor. The
  * world is cut into cells, `CELL` tiles across and `CELL_HIGH` high, each
@@ -41,7 +44,7 @@ import type {ViewWorld} from './viewApi.ts';
 const CELL = 12;
 const CELL_HIGH = 8;
 /** Drops in a cell of air, in the heaviest rain. */
-const DROPS = 640;
+const DROPS = 960;
 /** Drops that land in a cell of ground, each about once a second, in the
  * heaviest rain. */
 const SPLASHES = 2500;
@@ -52,7 +55,7 @@ const SPLASH_REACH = 34;
 const MAX_CELLS = 160;
 const MAX_GROUND = 48;
 /** How much of the drops a rain day brings; a typhoon brings them all. */
-const RAIN_DAY = 0.5;
+const RAIN_DAY = 0.75;
 /** Seconds of game time for the rain to come on in full, and to stop. */
 const COME = 6;
 const GO = 5;
@@ -63,6 +66,14 @@ const STORM_FALL = 5.4;
 /** The wind under a typhoon, tiles a second, round its eye and into it. */
 const STORM_ROUND = 4.2;
 const STORM_IN = 1.3;
+/** How far a storm's drop is blown in its fall, in tiles at most either way
+ * of its place: the cells drawn reach this far past the view. */
+const STORM_BLOWN = 6;
+/** The circle's edge is soft over this many tiles either way. */
+const STORM_EDGE = 3;
+/** Points across the view, either way, tried for how much of it the storm
+ * covers. */
+const VIEW_SAMPLES = 7;
 /** The paddies' picture: texels a tile. */
 const PADDY_TEXELS = 4;
 /** How often to look again at which paddies stand in water while it rains,
@@ -78,12 +89,15 @@ interface RainUniforms {
   uFall: {value: number};
   uDrift: {value: THREE.Vector2};
   uWind: {value: THREE.Vector2};
-  uFallSpeed: {value: number};
+  /** And how far the storm's drops have fallen. */
+  uStormFall: {value: number};
   /** The game's clock, in seconds, kept small. */
   uTime: {value: number};
   /** How hard it rains, 0..1: the share of the drops drawn. */
   uAmount: {value: number};
-  /** How much of a typhoon it is, 0..1. */
+  /** A raging typhoon's middle (x, z) and radius, in tiles, and how far it
+   * has come on, 0..1. */
+  uEye: {value: THREE.Vector3};
   uStorm: {value: number};
   /** Pixels a thing one tile across covers at a depth of one tile, and the
    * size of the picture in pixels. */
@@ -101,9 +115,11 @@ export class RainFall {
   #u: RainUniforms;
   #streaks: THREE.Mesh;
   #splashes: THREE.Mesh;
-  /** How hard it rains, and how much of a typhoon, eased, 0..1. */
+  /** How hard it rains on a rain day, and how far a typhoon has come on,
+   * eased, 0..1. */
   #amount = 0;
   #storm = 0;
+  #stormInView = 0;
   #paddiesAt = -Infinity;
   #low: number;
   #high: number;
@@ -133,9 +149,10 @@ export class RainFall {
       uFall: {value: 0},
       uDrift: {value: new THREE.Vector2()},
       uWind: {value: new THREE.Vector2()},
-      uFallSpeed: {value: FALL},
+      uStormFall: {value: 0},
       uTime: {value: 0},
       uAmount: {value: 0},
+      uEye: {value: new THREE.Vector3()},
       uStorm: {value: 0},
       uPixels: {value: 1},
       uViewport: {value: new THREE.Vector2(1, 1)},
@@ -170,60 +187,55 @@ export class RainFall {
     this.#weather = weather;
   }
 
-  /** Ease the rain on or off, and carry the drops on, by the game's clock;
-   * (x, z) is the point the camera looks at. */
-  frame(nowMs: number, dt: number, x: number, z: number): void {
+  /** How much of the view lies under a raging typhoon, 0..1, as last
+   * drawn: what darkens the day. */
+  get stormInView(): number {
+    return this.#stormInView;
+  }
+
+  /** Ease the rain on or off, and carry the drops on, by the game's clock. */
+  frame(nowMs: number, dt: number): void {
     const {rain, typhoon} = this.#weather;
-    let storm = 0;
-    let roundX = 0;
-    let roundZ = 0;
-    if (typhoon?.raging) {
-      const dx = x - (typhoon.x + 0.5);
-      const dz = z - (typhoon.y + 0.5);
-      const d = Math.hypot(dx, dz);
-      storm =
-        1 -
-        THREE.MathUtils.smoothstep(d, typhoon.radius - 3, typhoon.radius + 9);
-      // Round the eye the other way to the clock, as seen from above, and
-      // into it.
-      const ux = d > 0.01 ? dx / d : 1;
-      const uz = d > 0.01 ? dz / d : 0;
-      roundX = uz * STORM_ROUND - ux * STORM_IN;
-      roundZ = -ux * STORM_ROUND - uz * STORM_IN;
+    const raging = typhoon?.raging === true;
+    if (typhoon) {
+      this.#u.uEye.value.set(typhoon.x + 0.5, typhoon.y + 0.5, typhoon.radius);
     }
-    const want = Math.max(rain ? RAIN_DAY : 0, storm);
     this.#amount += THREE.MathUtils.clamp(
-      want - this.#amount,
+      (rain ? RAIN_DAY : 0) - this.#amount,
       -dt / GO,
       dt / COME,
     );
-    this.#storm += THREE.MathUtils.clamp(storm - this.#storm, -dt / 3, dt / 3);
-    const on = this.#amount > 0.002;
+    this.#storm += THREE.MathUtils.clamp(
+      (raging ? 1 : 0) - this.#storm,
+      -dt / 3,
+      dt / 3,
+    );
+    const on = this.#amount > 0.002 || this.#storm > 0.002;
     this.#streaks.visible = this.#splashes.visible = on;
-    if (!on) return;
+    if (!on) {
+      this.#stormInView = 0;
+      return;
+    }
     if (nowMs - this.#paddiesAt > PADDY_LOOK_MS || nowMs < this.#paddiesAt) {
       this.#paddiesAt = nowMs;
       this.#lookAtPaddies();
     }
     const u = this.#u;
     const t = nowMs / 1000;
-    // A shower's wind from the west, gusting a little.
+    // A shower's wind from the west, gusting a little. (The storm's own is
+    // the shaders', by where each drop is.)
     const gust = 1 + 0.35 * Math.sin(t * 0.31) * Math.sin(t * 0.17 + 1);
-    const s = this.#storm;
-    u.uWind.value.set(
-      THREE.MathUtils.lerp(0.55 * gust, roundX, s),
-      THREE.MathUtils.lerp(0.18 * gust, roundZ, s),
-    );
-    u.uFallSpeed.value = THREE.MathUtils.lerp(FALL, STORM_FALL, s);
+    u.uWind.value.set(0.55 * gust, 0.18 * gust);
     // Wrapped where every drop's own speed (sixteenths) comes round whole.
-    u.uFall.value =
-      (u.uFall.value + u.uFallSpeed.value * dt) % (16 * CELL_HIGH);
+    const wrap = 16 * CELL_HIGH;
+    u.uFall.value = (u.uFall.value + FALL * dt) % wrap;
+    u.uStormFall.value = (u.uStormFall.value + STORM_FALL * dt) % wrap;
     const drift = u.uDrift.value;
     drift.x = (drift.x + u.uWind.value.x * dt) % CELL;
     drift.y = (drift.y + u.uWind.value.y * dt) % CELL;
     u.uTime.value = t % 3600;
     u.uAmount.value = this.#amount;
-    u.uStorm.value = s;
+    u.uStorm.value = this.#storm;
   }
 
   dispose(): void {
@@ -269,6 +281,13 @@ export class RainFall {
       z0 = Math.min(z0, eye.z + ray.z * reach);
       z1 = Math.max(z1, eye.z + ray.z * reach);
     }
+    this.#stormInView = this.#storm > 0 ? this.#storm * this.#share(camera) : 0;
+    // A storm's drops are blown in from past the view's edge.
+    const margin = this.#storm > 0 ? STORM_BLOWN : 0;
+    x0 -= margin;
+    x1 += margin;
+    z0 -= margin;
+    z1 += margin;
     const box = this.#box;
     let cells = 0;
     let ground = 0;
@@ -291,8 +310,8 @@ export class RainFall {
           cy++
         ) {
           const y = cy * CELL_HIGH;
-          box.min.set(x, y, z);
-          box.max.set(x + CELL, y + CELL_HIGH, z + CELL);
+          box.min.set(x - margin, y, z - margin);
+          box.max.set(x + CELL + margin, y + CELL_HIGH, z + CELL + margin);
           if (cells < MAX_CELLS && this.#frustum.intersectsBox(box)) {
             u.uCells.value.set([x, y, z], cells++ * 3);
           }
@@ -303,6 +322,37 @@ export class RainFall {
       cells * DROPS;
     (this.#splashes.geometry as THREE.InstancedBufferGeometry).instanceCount =
       ground * SPLASHES;
+  }
+
+  /** How much of the ground in view lies inside the typhoon's circle, 0..1,
+   * from points spread over the view. */
+  #share(camera: THREE.PerspectiveCamera): number {
+    const eye = this.#u.uEye.value;
+    const level = (this.#low + this.#high) / 2;
+    const from = camera.position;
+    let sum = 0;
+    for (let j = 0; j < VIEW_SAMPLES; j++) {
+      for (let i = 0; i < VIEW_SAMPLES; i++) {
+        const ray = this.#corner
+          .set(
+            ((i + 0.5) / VIEW_SAMPLES) * 2 - 1,
+            ((j + 0.5) / VIEW_SAMPLES) * 2 - 1,
+            0.5,
+          )
+          .unproject(camera)
+          .sub(from);
+        if (ray.y > -1e-3) continue;
+        const reach = (level - from.y) / ray.y;
+        const d = Math.hypot(
+          from.x + ray.x * reach - eye.x,
+          from.z + ray.z * reach - eye.y,
+        );
+        sum +=
+          1 -
+          THREE.MathUtils.smoothstep(d, eye.z - STORM_EDGE, eye.z + STORM_EDGE);
+      }
+    }
+    return sum / (VIEW_SAMPLES * VIEW_SAMPLES);
   }
 
   /** Paint where the paddies stand in water: built, and not yet ripe (it
@@ -388,14 +438,29 @@ vec4 rainHash( int i, ivec3 cell ) {
   return vec4( v >> 8u ) / 16777216.0;
 }`;
 
+/** How much of the storm there is at a point on the map, 0..1, and its wind
+ * there, tiles a second: round the eye, against the clock seen from above,
+ * and into it. */
+const STORM = /* glsl */ `
+uniform vec3 uEye;
+uniform float uStorm;
+float stormAt( vec2 p ) {
+  return uStorm * ( 1.0 - smoothstep( uEye.z - ${STORM_EDGE.toFixed(1)}, uEye.z + ${STORM_EDGE.toFixed(1)}, distance( p, uEye.xy ) ) );
+}
+vec2 stormWind( vec2 p ) {
+  vec2 d = p - uEye.xy;
+  float l = length( d );
+  vec2 u = l > 0.01 ? d / l : vec2( 1.0, 0.0 );
+  return vec2( u.y, -u.x ) * ${STORM_ROUND.toFixed(2)} - u * ${STORM_IN.toFixed(2)};
+}`;
+
 const STREAK_VERTEX = /* glsl */ `
 uniform vec3 uCells[ ${MAX_CELLS} ];
 uniform float uFall;
+uniform float uStormFall;
 uniform vec2 uDrift;
 uniform vec2 uWind;
-uniform float uFallSpeed;
 uniform float uAmount;
-uniform float uStorm;
 uniform float uPixels;
 uniform vec2 uViewport;
 uniform float uHigh;
@@ -403,28 +468,39 @@ varying float vAcross;
 varying float vWidth;
 varying float vAlong;
 varying float vAlpha;
+varying float vStorm;
 ${HASH}
+${STORM}
 void main() {
   int cell = gl_InstanceID / ${DROPS};
   vec3 origin = uCells[ cell ];
   vec4 r = rainHash( gl_InstanceID - cell * ${DROPS}, ivec3( floor( origin / vec3( ${CELL}.0, ${CELL_HIGH}.0, ${CELL}.0 ) + 0.5 ) ) );
-  // A lighter rain draws fewer.
-  if ( r.w > uAmount ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
-  // Each its own speed, in sixteenths of the fall's.
-  float speed = ( 13.0 + floor( fract( r.w * 97.0 ) * 7.0 ) ) / 16.0;
   vec3 local = r.xyz * vec3( ${CELL}.0, ${CELL_HIGH}.0, ${CELL}.0 );
-  local.y = mod( local.y - uFall * speed, ${CELL_HIGH}.0 );
   local.xz = mod( local.xz + uDrift, ${CELL}.0 );
+  vec2 place = origin.xz + local.xz;
+  float storm = stormAt( place );
+  // A lighter rain draws fewer; inside the storm, all of them.
+  if ( r.w > max( uAmount, storm ) ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
+  // Each its own speed, in sixteenths of the fall's; in the storm, the more
+  // of them the deeper in, the storm's faster fall.
+  float speed = ( 13.0 + floor( fract( r.w * 97.0 ) * 7.0 ) ) / 16.0;
+  bool driven = storm > fract( r.z * 31.0 );
+  float fall = driven ? ${STORM_FALL.toFixed(2)} : ${FALL.toFixed(2)};
+  local.y = mod( local.y - ( driven ? uStormFall : uFall ) * speed, ${CELL_HIGH}.0 );
+  // Blown along by the storm's wind as it falls, past its place midway.
+  vec2 wind = stormWind( place ) * storm;
+  float down = fall * speed;
   vec3 head = origin + local;
-  vec3 velocity = vec3( uWind.x, -uFallSpeed * speed, uWind.y );
-  // As far as it moves in a glimpse: longer for the storm's.
-  vec3 tail = head - velocity * mix( 0.075, 0.055, uStorm );
+  head.xz += wind * ( ${CELL_HIGH / 2}.0 - local.y ) / down;
+  vec3 velocity = vec3( uWind.x + wind.x, -down, uWind.y + wind.y );
+  // As far as it moves in a glimpse.
+  vec3 tail = head - velocity * mix( 0.075, 0.055, storm );
   vec4 h = projectionMatrix * viewMatrix * vec4( head, 1.0 );
   vec4 t = projectionMatrix * viewMatrix * vec4( tail, 1.0 );
   float deep = h.w;
   // A drop is a few millimetres across, smeared: in pixels at its depth,
   // never under one (a thinner one is fainter instead).
-  float pixels = mix( 0.012, 0.016, uStorm ) * uPixels / max( deep, 0.1 );
+  float pixels = mix( 0.012, 0.016, storm ) * uPixels / max( deep, 0.1 );
   vWidth = clamp( pixels, 1.0, 3.5 );
   float width = vWidth + 1.5;
   vec2 hs = h.xy / max( h.w, 0.01 ) * uViewport;
@@ -442,7 +518,8 @@ void main() {
   vAcross = position.x * width * 0.5;
   vAlong = position.y;
   // Faint where it is finer than a pixel,
-  vAlpha = min( 1.0, pixels ) * mix( 0.5, 0.6, uStorm )
+  vStorm = storm;
+  vAlpha = min( 1.0, pixels ) * mix( 0.62, 0.6, storm )
     // and out of focus close by the camera: fainter, and gone right by it.
     * smoothstep( 1.5, 3.5, deep ) * mix( 0.3, 1.0, smoothstep( 0.2, 0.75, deep / uHigh ) )
     // A streak that hardly moves on the screen (falling toward the camera)
@@ -451,7 +528,7 @@ void main() {
 }`;
 
 const STREAK_FRAGMENT = /* glsl */ `
-uniform float uStorm;
+varying float vStorm;
 varying float vAcross;
 varying float vWidth;
 varying float vAlong;
@@ -462,8 +539,8 @@ void main() {
   float along = smoothstep( 0.0, 0.12, 1.0 - vAlong ) * mix( 1.0, 0.35, vAlong );
   float a = across * along * vAlpha;
   if ( a < 0.004 ) discard;
-  // The sky caught in it: pale, greyer in a storm's gloom.
-  vec3 colour = mix( vec3( 0.78, 0.82, 0.86 ), vec3( 0.62, 0.66, 0.7 ), uStorm );
+  // The grey of the clouds caught in it, a little darker in a storm.
+  vec3 colour = mix( vec3( 0.6, 0.64, 0.68 ), vec3( 0.54, 0.58, 0.63 ), vStorm );
   gl_FragColor = vec4( colour, a );
   #include <colorspace_fragment>
 }`;
@@ -473,7 +550,6 @@ ${GROUND_AT}
 uniform vec2 uGround[ ${MAX_GROUND} ];
 uniform float uTime;
 uniform float uAmount;
-uniform float uStorm;
 uniform float uPixels;
 uniform sampler2D uPaddies;
 varying vec2 vAt;
@@ -481,6 +557,7 @@ varying float vRing;
 varying float vLife;
 varying float vAlpha;
 ${HASH}
+${STORM}
 void main() {
   int cell = gl_InstanceID / ${SPLASHES};
   int i = gl_InstanceID - cell * ${SPLASHES};
@@ -492,9 +569,10 @@ void main() {
   float beat = uTime / period + r.w * 37.0;
   float life = fract( beat );
   vec4 s = rainHash( i, ivec3( key, int( floor( beat ) ) ) );
-  // A lighter rain lands fewer, and none lasts longer than a ring.
-  if ( s.z > uAmount || life > 0.8 ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
   vec2 xz = origin + s.xy * ${CELL}.0;
+  float storm = stormAt( xz );
+  // A lighter rain lands fewer, and none lasts longer than a ring.
+  if ( s.z > max( uAmount, storm ) || life > 0.8 ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
   float ground = groundAt( xz );
   ivec2 texel = clamp( ivec2( xz * ${PADDY_TEXELS}.0 ), ivec2( 0 ), textureSize( uPaddies, 0 ) - 1 );
   bool paddy = texelFetch( uPaddies, texel, 0 ).r > 0.5;
@@ -511,7 +589,7 @@ void main() {
   float size;
   if ( ring ) {
     // Spreading out to a hand or two across, on the water.
-    size = mix( 0.012, mix( 0.05, 0.07, uStorm ), sqrt( age ) ) * mix( 0.8, 1.2, s.w );
+    size = mix( 0.012, mix( 0.05, 0.07, storm ), sqrt( age ) ) * mix( 0.8, 1.2, s.w );
     view = viewMatrix * vec4( at + vec3( position.x, 0.0, 1.0 - position.y * 2.0 ) * size, 1.0 );
   } else {
     // A little crown thrown up off the ground, seen from the side.
@@ -524,7 +602,7 @@ void main() {
   vRing = ring ? 1.0 : 0.0;
   vLife = age;
   // Too small to see is not drawn at all.
-  vAlpha = shown * smoothstep( ring ? 0.8 : 1.2, ring ? 2.5 : 3.5, pixels ) * mix( 0.8, 1.0, uStorm );
+  vAlpha = shown * smoothstep( ring ? 0.8 : 1.2, ring ? 2.5 : 3.5, pixels ) * mix( 0.8, 1.0, storm );
   if ( vAlpha <= 0.0 ) gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
 }`;
 
