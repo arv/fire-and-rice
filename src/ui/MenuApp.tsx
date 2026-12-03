@@ -313,7 +313,7 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
       }}
       onDrop={onDrop}
     >
-      <h1>Sengoku (working title)</h1>
+      <h1>Rice and Iron</h1>
       <form
         onSubmit={e => {
           e.preventDefault();

@@ -1,5 +1,5 @@
 /**
- * Which Serf Valley a build is. Two deploys run side by side — the stable
+ * Which Rice and Iron a build is. Two deploys run side by side — the stable
  * one built from the `stable` branch and the staging one built from
  * `main` — and installed to a phone they are indistinguishable unless the
  * build says which it is: the same name, the same icon, the same title.
@@ -67,10 +67,10 @@ export interface Identity {
 }
 
 const NAMES: Record<Channel, {name: string; shortName: string}> = {
-  stable: {name: 'Serf Valley', shortName: 'Serf Valley'},
+  stable: {name: 'Rice and Iron', shortName: 'Rice & Iron'},
   // short_name is what a home screen prints under the icon, and it
   // truncates past about twelve characters.
-  staging: {name: 'Serf Valley Staging', shortName: 'Serf Staging'},
+  staging: {name: 'Rice and Iron Staging', shortName: 'Rice Staging'},
 };
 
 export function identityFor(channel: Channel): Identity {
@@ -82,7 +82,7 @@ export function identityFor(channel: Channel): Identity {
       name,
       short_name: shortName,
       description:
-        'A medieval village strategy game — watch your serfs carry every plank and stone.',
+        'A village strategy game in feudal Japan: watch your people carry every log and bowl of rice.',
       start_url: '/',
       scope: '/',
       display_override: ['fullscreen', 'standalone'],

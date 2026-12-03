@@ -6,6 +6,9 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
 
 ## Decisions (2026-11-30)
 
+- The game is called **Rice and Iron** (Erik, 2026-12-03; a home screen's
+  label is "Rice & Iron", which fits). The repository, packages, saves and
+  storage keys keep their old names.
 - Only the **simulation architecture** survives from the current game.
 - Work happens on `arv/sengoku-rebuild`, cut from `japan`, and **ends up in
   `japan`**: merge it there when milestone 1 is ready, after asking Erik.

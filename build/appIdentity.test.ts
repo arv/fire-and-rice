@@ -22,9 +22,9 @@ describe('channelFor', () => {
 describe('identityFor', () => {
   it('names the stable build plainly', () => {
     const id = identityFor('stable');
-    expect(id.title).toBe('Serf Valley');
-    expect(id.manifest.name).toBe('Serf Valley');
-    expect(id.manifest.short_name).toBe('Serf Valley');
+    expect(id.title).toBe('Rice and Iron');
+    expect(id.manifest.name).toBe('Rice and Iron');
+    expect(id.manifest.short_name).toBe('Rice & Iron');
   });
 
   it('marks the staging build in the title and both manifest names', () => {
@@ -86,8 +86,11 @@ describe('identityFor', () => {
 describe('retitle', () => {
   it('replaces the title in place', () => {
     expect(
-      retitle('<head><title>Serf Valley</title></head>', 'Serf Valley Staging'),
-    ).toBe('<head><title>Serf Valley Staging</title></head>');
+      retitle(
+        '<head><title>Rice and Iron</title></head>',
+        'Rice and Iron Staging',
+      ),
+    ).toBe('<head><title>Rice and Iron Staging</title></head>');
   });
 
   it('refuses a document with no title', () => {

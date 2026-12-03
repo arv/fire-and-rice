@@ -226,7 +226,7 @@ function ShelfApp(props: {key: string | null; carry: string}): JSX.Element {
     <>
       <style>{SHELF_STYLE}</style>
       <header class="shelf-head">
-        <span class="kicker">Serf Valley · Uploaded replays</span>
+        <span class="kicker">Rice and Iron · Uploaded replays</span>
         <TipButton
           class="refresh"
           tip="Fetch the list again."
@@ -295,7 +295,7 @@ export function mountUploadedReplays(): {dispose(): void} {
   root.id = 'shelf';
   document.body.appendChild(root);
   const priorTitle = document.title;
-  document.title = 'Uploaded replays · Serf Valley';
+  document.title = 'Uploaded replays · Rice and Iron';
   const key = new URLSearchParams(location.search).get('key');
   const carry = carriedParams(location.search);
   const disposeApp = render(() => <ShelfApp key={key} carry={carry} />, root);

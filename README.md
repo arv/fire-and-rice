@@ -1,4 +1,4 @@
-# Sengoku (working title)
+# Rice and Iron
 
 A Settlers-like economy and logistics RTS set in Sengoku-era Japan, being
 rebuilt from the simulation architecture of Serf Valley. At this point it is
