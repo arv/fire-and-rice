@@ -24,14 +24,25 @@ export interface UpdateState {
   readonly stage: UpdateStage;
   /** A waiting worker has been told to take over, and has not yet. */
   readonly asked: boolean;
+  /** A new version controls the page, but the page still runs the old
+   * one: it was in a match, or another tab let the new version in. */
+  readonly stale: boolean;
   /** The page is reloading into the new version. */
   readonly reloading: boolean;
+}
+
+/** When the page last reloaded for an update (from sessionStorage, so it
+ * outlives the reload), or null; and the time now. */
+export interface ReloadClock {
+  readonly lastReloadAt: number | null;
+  readonly now: number;
 }
 
 export const INITIAL_UPDATE_STATE: UpdateState = {
   // Held until the router says where the page is.
   stage: 'match',
   asked: false,
+  stale: false,
   reloading: false,
 };
 
@@ -47,6 +58,27 @@ export const TAKEOVER_PATIENCE_MS = 10_000;
 /** Whether a new version may take the page here. */
 export function mayTakeOver(stage: UpdateStage): boolean {
   return stage === 'menu' || stage === 'loading';
+}
+
+function looping(clock: ReloadClock): boolean {
+  return (
+    clock.lastReloadAt !== null &&
+    clock.now >= clock.lastReloadAt &&
+    clock.now - clock.lastReloadAt < RELOAD_COOLDOWN_MS
+  );
+}
+
+/** Reload into the version that controls the page, if it may be here. */
+function reloadIfStale(
+  state: UpdateState,
+  clock: ReloadClock,
+): {state: UpdateState; reload: boolean} {
+  const reload =
+    state.stale &&
+    !state.reloading &&
+    mayTakeOver(state.stage) &&
+    !looping(clock);
+  return {state: reload ? {...state, reloading: true} : state, reload};
 }
 
 /**
@@ -67,26 +99,25 @@ export function onWaiting(
  * The page has a new controller.
  * @param hadController whether one controlled it before: the first install
  *   claims the page too, and that is no new version.
- * @param lastReloadAt when the page last reloaded for an update (from
- *   sessionStorage, so across the reload), or null.
  */
 export function onControllerChange(
   state: UpdateState,
-  opts: {hadController: boolean; lastReloadAt: number | null; now: number},
+  hadController: boolean,
+  clock: ReloadClock,
 ): {state: UpdateState; reload: boolean} {
-  const settled = {...state, asked: false};
   if (state.reloading) return {state, reload: false};
-  const loop =
-    opts.lastReloadAt !== null &&
-    opts.now >= opts.lastReloadAt &&
-    opts.now - opts.lastReloadAt < RELOAD_COOLDOWN_MS;
-  const reload = opts.hadController && mayTakeOver(state.stage) && !loop;
-  return {state: reload ? {...settled, reloading: true} : settled, reload};
+  const settled = {...state, asked: false, stale: state.stale || hadController};
+  return reloadIfStale(settled, clock);
 }
 
-/** The router has moved the page. */
-export function onStage(state: UpdateState, stage: UpdateStage): UpdateState {
-  return {...state, stage};
+/** The router has moved the page. A version that came in while it was in a
+ * match takes it now, if it may here. */
+export function onStage(
+  state: UpdateState,
+  stage: UpdateStage,
+  clock: ReloadClock,
+): {state: UpdateState; reload: boolean} {
+  return reloadIfStale({...state, stage}, clock);
 }
 
 /**
@@ -96,6 +127,11 @@ export function onStage(state: UpdateState, stage: UpdateStage): UpdateState {
  */
 export function onMatchReady(state: UpdateState): 'play' | 'wait' {
   return state.asked || state.reloading ? 'wait' : 'play';
+}
+
+/** The match starts: no update takes the page from here until the menu. */
+export function onMatchStart(state: UpdateState): UpdateState {
+  return {...state, stage: 'match'};
 }
 
 /**

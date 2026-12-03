@@ -18,9 +18,11 @@ import {
   mayTakeOver,
   onControllerChange,
   onMatchReady,
+  onMatchStart,
   onPatienceOut,
   onStage,
   onWaiting,
+  type ReloadClock,
   type UpdateStage,
   type UpdateState,
 } from './updatePolicy';
@@ -29,6 +31,9 @@ const SW_URL = '/sw.js';
 
 /** When this tab last reloaded for an update: the loop guard's memory. */
 const RELOADED_AT = 'serf-sw-reloaded-at';
+
+/** How often the menu, left open, asks whether there is a new version. */
+const MENU_CHECK_MS = 15 * 60_000;
 
 let state: UpdateState = INITIAL_UPDATE_STATE;
 /** The registration this page is watching, once install() has one. */
@@ -69,19 +74,35 @@ function track(worker: ServiceWorker | null): void {
   });
 }
 
-function controllerChanged(): void {
+function clock(): ReloadClock {
   const raw = Number(stashGet('session', RELOADED_AT));
-  const {state: next, reload} = onControllerChange(state, {
-    hadController,
+  return {
     lastReloadAt: Number.isFinite(raw) && raw > 0 ? raw : null,
     now: Date.now(),
-  });
-  hadController = true;
-  setState(next);
-  if (!reload) return;
+  };
+}
+
+/** Apply a decision: the new state, and the reload if it says so. */
+function apply(decision: {state: UpdateState; reload: boolean}): void {
+  setState(decision.state);
+  if (!decision.reload) return;
   stashSet('session', RELOADED_AT, String(Date.now()));
   beforeReload();
   location.reload();
+}
+
+function controllerChanged(): void {
+  const decision = onControllerChange(state, hadController, clock());
+  hadController = true;
+  apply(decision);
+}
+
+/** Ask the server for a newer worker. Never awaited: whatever it finds
+ * lands as an event, while there is still somewhere to take over. */
+function checkForUpdate(): void {
+  if (watched && navigator.onLine) {
+    void watched.update().catch(() => undefined);
+  }
 }
 
 /**
@@ -91,15 +112,14 @@ function controllerChanged(): void {
  * a worker enters twice — and the server is asked for a newer one.
  */
 export function setUpdateStage(stage: UpdateStage): void {
-  setState(onStage(state, stage));
+  apply(onStage(state, stage, clock()));
   const registration = watched;
   // Still resolving: install() tracks both workers itself when it lands.
-  if (!registration || !mayTakeOver(stage)) return;
+  if (!registration || !mayTakeOver(stage) || state.reloading) return;
   track(registration.waiting);
   track(registration.installing);
-  // Not awaited: a launch never waits on the network for this. Whatever it
-  // finds lands as an event, while there is still somewhere to take over.
-  if (navigator.onLine) void registration.update().catch(() => undefined);
+  // A launch never waits on the network for this.
+  checkForUpdate();
 }
 
 /**
@@ -117,7 +137,7 @@ export function matchReady(): Promise<void> {
       resolve();
     };
     const check = (): void => {
-      if (onMatchReady(state) === 'play') play(onStage(state, 'match'));
+      if (onMatchReady(state) === 'play') play(onMatchStart(state));
     };
     const patience = setTimeout(() => {
       if (!state.reloading) play(onPatienceOut(state));
@@ -156,6 +176,15 @@ export function registerServiceWorker(opts: {
     'controllerchange',
     controllerChanged,
   );
+  // A menu left open, or come back to, asks again now and then: only the
+  // menu, where a new version may take the page at once.
+  const fromMenu = (): void => {
+    if (state.stage === 'menu' && document.visibilityState === 'visible') {
+      checkForUpdate();
+    }
+  };
+  setInterval(fromMenu, MENU_CHECK_MS);
+  document.addEventListener('visibilitychange', fromMenu);
   // Registration competes with the boot fetches — the models, the worker
   // bundle — for connections. Losing that race costs the first launch
   // nothing and wins nothing either, so wait until the page has its bytes.
@@ -201,6 +230,6 @@ async function install(): Promise<void> {
   // Ask outright rather than trusting the browser's own check: every launch
   // here is a navigation the worker answers from its cache, and Chrome is
   // free to defer the update that navigation implies. One GET of a few KB,
-  // never awaited by the game.
+  // never awaited by the game; and not from a match already playing.
   setUpdateStage(state.stage);
 }
