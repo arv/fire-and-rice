@@ -46,6 +46,7 @@ import {
   type PaddyLook,
 } from './buildingModels.ts';
 import type {Field} from './fieldSpot.ts';
+import {FireGlow} from './fireGlow.ts';
 import {floorUnder} from './floor.ts';
 import {fogged, type Fog} from './fog.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
@@ -284,6 +285,8 @@ export class Buildings {
   #piers: Pier[] = [];
   #frames: Instances;
   #smoke: Instances;
+  /** Firelight at the workshops that burn (fireGlow.ts). */
+  #glow: FireGlow;
   #art: BuildingLayer | null = null;
   /** The room each good takes: the stand-ins' until the art's. */
   #specs: PileSpecs | undefined;
@@ -335,7 +338,8 @@ export class Buildings {
       ),
       {shadows: false},
     );
-    this.group.add(this.#frames.object, this.#smoke.object);
+    this.#glow = new FireGlow(fog);
+    this.group.add(this.#frames.object, this.#smoke.object, this.#glow.mesh);
   }
 
   /** Note the time. True if the fields are due a new look, for which
@@ -525,6 +529,7 @@ export class Buildings {
     }
     this.#frames.begin();
     this.#smoke.begin();
+    this.#glow.begin(nowMs, frustum);
     this.#art?.begin();
     this.#art?.water.frame(nowMs);
     for (const entry of this.#shown.values()) {
@@ -548,6 +553,21 @@ export class Buildings {
       const cx = f.x + f.side / 2;
       const cz = f.y + f.side / 2;
       const working = b.status === Status.ok && b.progress01 > 0;
+      if (chimney && b.state === BuildingState.built) {
+        // Asked whether or not it works: a banked fire still glows.
+        const door = doorTile(f, b.facing);
+        // Just outside the door, leaning in toward it.
+        const dx = door.x + 0.5 - cx;
+        const dz = door.y + 0.5 - cz;
+        const lean = 0.45 / Math.max(1e-6, Math.hypot(dx, dz));
+        this.#glow.fire(
+          b.id,
+          {x: door.x + 0.5 - dx * lean, z: door.y + 0.5 - dz * lean},
+          this.#flue(b, chimney, entry.stance.turn),
+          floor,
+          working && b.staffed,
+        );
+      }
       if (chimney && this.#plumes) {
         // Asked whether or not it works: a banked fire still trails smoke.
         const lit = working && b.staffed && b.state === BuildingState.built;
@@ -566,6 +586,7 @@ export class Buildings {
     this.#art?.end();
     this.#frames.end();
     this.#smoke.end();
+    this.#glow.end();
   }
 
   #draw(entry: Shown, frustum: THREE.Frustum): void {
@@ -614,6 +635,7 @@ export class Buildings {
     this.#material.dispose();
     this.#frames.dispose();
     this.#smoke.dispose();
+    this.#glow.dispose();
   }
 
   /** One pulsing frame round the building and the door's tile, where the

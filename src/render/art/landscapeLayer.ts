@@ -12,6 +12,7 @@ import * as Node from '../../sim/ids/nodeIdEnum.ts';
 import {fogged, type Fog} from '../fog.ts';
 import {heightAt, WATER_SURFACE} from '../heights.ts';
 import {yearLook} from '../seasonLook.ts';
+import {swaying} from '../wind.ts';
 import {artDepthMaterial, artMaterial, softened} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {Butterflies} from './butterflies.ts';
@@ -47,6 +48,10 @@ import {Water} from './water.ts';
 /** How long a felled tree's stump is shown. The sim keeps no stumps: the
  * tile is free, and the stump only says what was just done there. */
 const STUMP_MS = 150_000;
+/** How trees and ferns bend in the wind (wind.ts): a tall crown's top
+ * leans about a twentieth of a tile in a gust, a fern's tips a little. */
+const TREE_SWAY = {bend: 0.012, top: 3, key: 'tree'};
+const FERN_SWAY = {bend: 0.25, top: 0.4, key: 'fern'};
 
 /** How the pack's small growth takes the year, by design. */
 function plantMode(key: string): PlantMode | null {
@@ -129,13 +134,13 @@ export class LandscapeLayer {
     const depth = artDepthMaterial(atlas);
     const painted = leafMaterial(kit.woods.sheet);
     seasonalLeaves(painted, this.season);
-    const leaves = fogged(painted, fog);
+    const leaves = fogged(swaying(painted, TREE_SWAY), fog);
     const fernMaterial = new THREE.MeshLambertMaterial({
       map: kit.woods.frond,
       alphaTest: 0.5,
     });
     seasonalLeaves(fernMaterial, this.season, false);
-    const frond = fogged(fernMaterial, fog);
+    const frond = fogged(swaying(fernMaterial, FERN_SWAY), fog);
     // The small growth that follows the year takes a material of its own
     // for each way it does (seasonShader.ts), cut out or solid as its design.
     const plants = new Map<string, THREE.Material>();
@@ -157,6 +162,7 @@ export class LandscapeLayer {
       depthPacking: THREE.RGBADepthPacking,
     });
     seasonalShadow(shadowDepth, this.season, METRES_PER_TILE * 0.4);
+    swaying(shadowDepth, TREE_SWAY);
     this.#materials = [
       solid,
       cutOut,

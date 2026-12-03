@@ -12,6 +12,7 @@ import type {EntityId, Owner, UnitTypeId} from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {SeatVision} from '../sim/visibility.ts';
 import type {World} from '../sim/world.ts';
+import {cloudShaded, cloudUniforms} from './cloudShade.ts';
 import {softShadows} from './shadowEdges.ts';
 import type {ViewFog} from './viewApi.ts';
 
@@ -213,14 +214,15 @@ function soften(from: Uint8Array, to: Uint8Array, size: number): void {
  * instanced or not, including one that already patches its shader (the
  * walkers' bone skinning), whose patch it runs first. It also makes the
  * material read its shadows as the match view does (shadowEdges.ts):
- * everything there that a shadow falls on comes through here.
+ * everything there that a shadow falls on comes through here. And it dims
+ * the sun under the clouds (cloudShade.ts).
  */
 export function fogged<M extends THREE.Material>(material: M, fog: Fog): M {
   const before = material.onBeforeCompile.bind(material);
   const key = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
-    Object.assign(shader.uniforms, fog.uniforms);
+    Object.assign(shader.uniforms, fog.uniforms, cloudUniforms);
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec2 vFogAt;')
       .replace(
@@ -234,7 +236,10 @@ export function fogged<M extends THREE.Material>(material: M, fog: Fog): M {
   vFogAt = (modelMatrix * fogPoint).xz;
 }`,
       );
-    shader.fragmentShader = softShadows(shader.fragmentShader)
+    shader.fragmentShader = cloudShaded(
+      softShadows(shader.fragmentShader),
+      'vFogAt',
+    )
       .replace(
         '#include <common>',
         `#include <common>
@@ -269,6 +274,6 @@ if (uFogOn > 0.5) {
 }`,
       );
   };
-  material.customProgramCacheKey = () => `${key()}|fogged|one-read`;
+  material.customProgramCacheKey = () => `${key()}|fogged|one-read|cloud`;
   return material;
 }

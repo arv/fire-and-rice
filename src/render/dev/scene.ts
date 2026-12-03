@@ -21,6 +21,7 @@
  *   level=1                with slope: level each footprint to its mean, as the builders do
  *   deposit=flat|slope|water  lay a deposit of iron sand (more=sulfur,rock beside) on grass, a hillside or a lake shore, and look at it
  *   nopaths=1              strip the trails, so walkers cross grass and leave prints
+ *   noclouds=1             no cloud shadows (cloudShade.ts), for comparing pictures
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
  */
@@ -38,6 +39,7 @@ import * as Node from '../../sim/ids/nodeIdEnum.ts';
 import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
 import {easeHeights} from '../../sim/systems/construction.ts';
 import {MAX_DISTANCE} from '../camera.ts';
+import {cloudUniforms} from '../cloudShade.ts';
 import {FrameMeter, type FrameReading} from '../frameMeter.ts';
 import {createMatchView} from '../matchView.ts';
 import {makeTown, stepTown} from './fakeTown.ts';
@@ -140,6 +142,7 @@ if (depositKind) {
 }
 if (params.has('nopaths')) town.map.pathLevel.fill(0);
 if (params.has('bare')) document.body.classList.add('bare');
+if (params.has('noclouds')) cloudUniforms.uCloudDepth.value = 0;
 
 const buffer = new ArrayBuffer(SAB_BYTES);
 const writer = new SabWriter(buffer);
