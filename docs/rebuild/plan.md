@@ -492,6 +492,9 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | A UI where nothing jumps; updates through the service worker, with the version and Git hash on the menu and loading screen (Erik) | In the cloud, `stable-ui` |
 | Winter again: trodden snow for paths, snow with form, yards, roofs (Erik: "it just doesn't look very good") | In the cloud, `winter-paths` |
 | A better start screen (Erik: "don't overdo it") | Merged: a live village behind the menu that leans with the mouse; Campaign, Single player, Multiplayer and Replays on screens of their own, with Back and Forward; a random seed, no victory choice, one computer player by default. The map editor's nearly black grass fixed with it. Not tried on a phone |
+| Better-looking workers and fewer of them on the start screen; nobody backing into the kiln (Erik: "more Battle Realms/Northgard") | Merged: villagers with faces, clothes of their own for each trade and a sturdier build ([art.md](art.md)). Soldiers keep the old look |
+| A better horse that trots properly (Erik) | Merged: our own stocky horse in three coats, with new tack and gaits. Pack horses always trot in a match, at the sim's pace |
+| Graphics that appear within a second (Erik) | In progress, `faster-graphics` |
 | Closer to Battle Realms and Northgard: a study with trials to switch on and off | In the cloud, `look-study`; not for merging as it is |
 
 Not started:
