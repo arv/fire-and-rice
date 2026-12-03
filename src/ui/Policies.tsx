@@ -249,8 +249,14 @@ export function PolicySheet(props: {hooks: HudHooks}): JSX.Element {
         )}
       </For>
       <p class="faint">{STIPEND_WORDS}</p>
-      <Show when={speed() === 0 && !standstill() && props.hooks.onCommand}>
-        <p class="faint">
+      {/* Its line is kept while the game runs, so that what is below it
+          stays put as the game is paused. */}
+      <Show when={props.hooks.onCommand}>
+        <p
+          class="faint"
+          classList={{absent: speed() !== 0 || standstill()}}
+          aria-hidden={speed() !== 0 || standstill() ? 'true' : undefined}
+        >
           Paused: a choice takes effect when the game runs again.
         </p>
       </Show>

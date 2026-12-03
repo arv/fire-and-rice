@@ -28,6 +28,9 @@
   font-size: 13px;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
+  /* The top bar's layout is chosen by the window's width (below), never by
+   * how long its words are now. */
+  container: hud / inline-size;
 }
 
 .hud .panel {
@@ -128,7 +131,14 @@
   gap: 3px;
 }
 
-/* ——— Top bar ——— */
+/* ——— Top bar ———
+ * One line where the window is wide enough for everything at its longest,
+ * and two where it is not, the controls on the second: the window's width
+ * decides, so that a longer word or a bigger figure never sends the
+ * controls from one line to the other. (Most windows are scaled to between
+ * 1440 and 1600 of these pixels: two lines.)
+ * Every figure keeps room for more digits, and what comes and goes keeps
+ * its place unseen (stack.css). */
 .hud .topbar {
   grid-area: top;
   display: flex;
@@ -138,11 +148,34 @@
   padding: 6px 12px;
 }
 
+@container hud (width < 1760px) {
+  .hud .topbar .controls {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
+}
+
 .hud .season {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 118px;
+}
+
+/* The room between the figures and the controls: the vassals, then the
+ * weather. It takes what the line has to spare, and nothing of the
+ * controls' room. */
+.hud .topbar-news {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+}
+
+.hud .weather > * {
+  justify-self: start;
 }
 
 .hud .season-name {
@@ -205,6 +238,10 @@
   gap: 4px 18px;
 }
 
+.hud .stat-value {
+  text-align: left;
+}
+
 .hud .stat {
   display: flex;
   align-items: center;
@@ -230,6 +267,16 @@
 
 .hud .fps {
   font-size: 11px;
+
+  .figure {
+    display: inline-block;
+    min-width: 3ch;
+    text-align: right;
+  }
+
+  &.waiting {
+    visibility: hidden;
+  }
 }
 
 .hud .segmented button[aria-disabled='true'] {
@@ -272,6 +319,10 @@
     animation: notice-fade 1s 6s forwards;
   }
 
+  .notice-line > * {
+    justify-self: start;
+  }
+
   .violation {
     color: #ff9a8a;
   }
@@ -285,6 +336,8 @@
 }
 
 /* ——— The side panel ——— */
+/* As wide as the panel it holds, selected or not, so that the column beside
+ * it keeps its width. */
 .hud .side {
   grid-area: side;
   align-self: end;
@@ -293,14 +346,22 @@
   align-items: flex-end;
   justify-content: end;
   gap: var(--gap);
+  /* The panel's 272, its padding and its border. */
+  width: 298px;
   max-height: 100%;
   min-height: 0;
 }
 
+/* One size whatever is selected, and while what it says changes: as tall
+ * as the window lets it be, up to a height most buildings fill. What is
+ * longer scrolls, and the scrollbar's room is kept from the start. */
 .hud .building-panel {
   width: 272px;
+  height: 540px;
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 10px 12px;
   display: flex;
   flex-direction: column;
@@ -384,6 +445,20 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Room for two digits, so that the next input stays put. */
+.hud .slot .have {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: right;
+}
+
+/* A store's goods in columns of their own: a count that grows leaves the
+ * next good where it was. */
+.hud .building-panel section > .goods {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.4em, 1fr));
 }
 
 .hud .slot {
@@ -685,6 +760,14 @@
   }
 }
 
+/* Pause, demolish and the upgrades, at the foot of the panel. */
+.hud .panel-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+}
+
 .hud .actions {
   display: flex;
   flex-wrap: wrap;
@@ -758,6 +841,14 @@
       background: var(--good);
     }
   }
+}
+
+/* A count of soldiers keeps room for two digits, so that the next button
+ * stays put as it grows. */
+.hud :is(.army, .groups) .figure {
+  display: inline-block;
+  min-width: 2ch;
+  text-align: right;
 }
 
 .hud .army {
@@ -1048,6 +1139,10 @@
 
   .hud .building-panel {
     width: 220px;
+  }
+
+  .hud .side {
+    width: 246px;
   }
 }
 

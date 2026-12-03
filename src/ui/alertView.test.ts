@@ -5,7 +5,14 @@ import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Event from '../sim/ids/eventKindEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
-import {alertFor, MAX_ALERTS, withAlert, type AlertContext} from './alertView';
+import {
+  alertFor,
+  MAX_ALERTS,
+  withAlert,
+  withoutAlert,
+  type AlertContext,
+  type AlertSlot,
+} from './alertView';
 
 const context: AlertContext = {
   viewer: 0,
@@ -101,10 +108,37 @@ describe('the notices', () => {
       ...alertFor({kind: Event.famine, playerId: 0}, context)!,
       key,
     });
-    let cards = [card('a'), card('b')];
-    cards = withAlert(cards, card('a'));
-    expect(cards.map(c => c.key)).toEqual(['b', 'a']);
-    for (let i = 0; i < 9; i++) cards = withAlert(cards, card(`n${i}`));
-    expect(cards.length).toBe(MAX_ALERTS);
+    const keys = (slots: AlertSlot[]): string[] => slots.map(s => s.card.key);
+    let slots = [card('a'), card('b')].reduce(withAlert, [] as AlertSlot[]);
+    // News of the same thing takes its card's place.
+    slots = withAlert(slots, card('a'));
+    expect(keys(slots)).toEqual(['a', 'b']);
+    for (let i = 0; i < 9; i++) slots = withAlert(slots, card(`n${i}`));
+    expect(slots.length).toBe(MAX_ALERTS);
+  });
+
+  it('moves no card as others come and go', () => {
+    const card = (key: string) => ({
+      ...alertFor({kind: Event.famine, playerId: 0}, context)!,
+      key,
+    });
+    const keys = (slots: AlertSlot[]): string[] =>
+      slots.map(s => (s.gone ? '-' : s.card.key));
+    let slots = ['a', 'b', 'c'].map(card).reduce(withAlert, [] as AlertSlot[]);
+    // The first goes: its place stays, the others with it.
+    slots = withoutAlert(slots, slots[0]!);
+    expect(keys(slots)).toEqual(['-', 'b', 'c']);
+    // A new card takes the first free place.
+    slots = withAlert(slots, card('d'));
+    expect(keys(slots)).toEqual(['d', 'b', 'c']);
+    // A place at the foot is let go: nothing is below it.
+    slots = withoutAlert(slots, slots[2]!);
+    expect(keys(slots)).toEqual(['d', 'b']);
+    slots = withoutAlert(slots, slots[0]!);
+    slots = withoutAlert(slots, slots[1]!);
+    expect(keys(slots)).toEqual([]);
+    // Full, the oldest card gives up its place.
+    slots = ['e', 'f', 'g', 'h', 'i'].map(card).reduce(withAlert, slots);
+    expect(keys(slots)).toEqual(['i', 'f', 'g', 'h']);
   });
 });

@@ -347,6 +347,14 @@ export async function runMatch(
       const there = mirror.buildings.get(buildingId);
       if (there?.owner === myPlayerId()) controls.showBuilding(buildingId);
     };
+    if (import.meta.env.DEV) {
+      // For tools/ui's layout-shift run: the world as the page has it, a
+      // way to send commands, and the jump the notices use.
+      Object.assign(window, {
+        __serfMatch: {mirror, send: host.sendCommands.bind(host), jump},
+      });
+      teardown.push(() => Reflect.deleteProperty(window, '__serfMatch'));
+    }
 
     // A loaded save knows its own seats and mission; the URL that loaded it
     // does not.

@@ -124,6 +124,11 @@
     opacity: 0.65;
   }
 
+  /* What is not there now keeps its place. */
+  .absent {
+    visibility: hidden;
+  }
+
   .icon {
     width: 1.2em;
     height: 1.2em;
@@ -145,6 +150,23 @@
 
     input {
       text-transform: uppercase;
+    }
+  }
+
+  /* The open games: room for four, then it scrolls. */
+  .open-games {
+    box-sizing: border-box;
+    height: 154px;
+    padding: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    border: 1px solid #4a4037;
+    border-radius: 4px;
+
+    > small {
+      display: block;
+      padding: 4px;
     }
   }
 }

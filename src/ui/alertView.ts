@@ -140,15 +140,60 @@ export function alertFor(
   }
 }
 
-/** The most cards up at once: the oldest makes way. */
+/** The most cards up at once. */
 export const MAX_ALERTS = 4;
 
-export function withAlert(cards: readonly Alert[], next: Alert): Alert[] {
-  return [...cards.filter(c => c.key !== next.key), next].slice(-MAX_ALERTS);
+/**
+ * A card's place in the column. A card that has gone keeps its place,
+ * unseen, while any card below it is still up, so that none of them moves;
+ * the next card takes the first free place.
+ */
+export interface AlertSlot {
+  card: Alert;
+  gone: boolean;
+  /** In the order they were put up. */
+  posted: number;
 }
 
-export const [alerts, setAlerts] = createSignal<readonly Alert[]>([]);
+/** The column with `next` put up: in the place of a card about the same
+ * thing, or the first free place, or the oldest card's. */
+export function withAlert(
+  slots: readonly AlertSlot[],
+  next: Alert,
+): AlertSlot[] {
+  const posted = Math.max(0, ...slots.map(s => s.posted)) + 1;
+  const same = slots.findIndex(s => !s.gone && s.card.key === next.key);
+  const free = slots.findIndex(s => s.gone);
+  const oldest = slots.reduce(
+    (best, s, i) => (s.posted < slots[best]!.posted ? i : best),
+    0,
+  );
+  const at =
+    same >= 0
+      ? same
+      : free >= 0
+        ? free
+        : slots.length < MAX_ALERTS
+          ? slots.length
+          : oldest;
+  const out = [...slots];
+  out[at] = {card: next, gone: false, posted};
+  return out;
+}
 
-export function dismissAlert(alert: Alert): void {
-  setAlerts(cards => cards.filter(c => c !== alert));
+/** The column with this card gone. Free places at its foot are let go: no
+ * card is below them. */
+export function withoutAlert(
+  slots: readonly AlertSlot[],
+  slot: AlertSlot,
+): AlertSlot[] {
+  const out = slots.map(s => (s === slot ? {...s, gone: true} : s));
+  while (out.at(-1)?.gone) out.pop();
+  return out;
+}
+
+export const [alerts, setAlerts] = createSignal<readonly AlertSlot[]>([]);
+
+export function dismissAlert(slot: AlertSlot): void {
+  setAlerts(slots => withoutAlert(slots, slot));
 }

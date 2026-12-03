@@ -1,0 +1,102 @@
+// Put on a page before it loads (Playwright's addInitScript, or a CDP
+// Page.addScriptToEvaluateOnNewDocument): it records two kinds of shift.
+//
+// 1. The browser's own `layout-shift` entries. They leave out what moves
+//    within half a second of input, so they cannot be the whole story.
+// 2. Every button, field and panel of the interface, measured ten times a
+//    second: one that is still on the page but has moved or changed size is
+//    a shift, whatever caused it. `window.__shift.phase` names what the
+//    driver is doing, so each one can be put down to it.
+//
+// The driver reads `window.__shift.report()`.
+(() => {
+  const WATCH = [
+    '#ui button',
+    '#ui .panel',
+    '#ui .stat',
+    '#ui .season',
+    '#ui input',
+    '#menu button',
+    '#menu input',
+    '#menu select',
+    '#menu h2',
+    '#menu small',
+    '#menu p',
+    '#loading',
+  ].join(',');
+  const state = {
+    phase: 'load',
+    layoutShifts: [],
+    moves: [],
+  };
+  const describe = el => {
+    if (!el || el.nodeType !== 1) return String(el?.nodeName ?? el);
+    const cls = [...el.classList].join('.');
+    const label =
+      el.getAttribute('aria-label') ??
+      (el.textContent ?? '').replace(/\s+/g, ' ').trim().slice(0, 32);
+    return `${el.tagName.toLowerCase()}${cls ? '.' + cls : ''} "${label}"`;
+  };
+  const box = r =>
+    [r.x, r.y, r.width, r.height].map(n => Math.round(n * 10) / 10);
+  try {
+    new PerformanceObserver(list => {
+      for (const e of list.getEntries()) {
+        state.layoutShifts.push({
+          t: Math.round(e.startTime),
+          phase: state.phase,
+          value: +e.value.toFixed(5),
+          recentInput: e.hadRecentInput,
+          sources: (e.sources ?? []).map(s => ({
+            node: describe(s.node),
+            from: box(s.previousRect),
+            to: box(s.currentRect),
+          })),
+        });
+      }
+    }).observe({type: 'layout-shift', buffered: true});
+  } catch {}
+  const last = new WeakMap();
+  // Inside a tooltip or a list that scrolls, things move for reasons of
+  // their own.
+  const skip = el => el.closest('.tip, [popover]:not(:popover-open)') !== null;
+  const sample = () => {
+    for (const el of document.querySelectorAll(WATCH)) {
+      if (skip(el)) continue;
+      const r = el.getBoundingClientRect();
+      const now = box(r);
+      const was = last.get(el);
+      last.set(el, now);
+      if (!was) continue;
+      // Hidden, or just shown: not a move of something that was there.
+      if ((was[2] === 0 && was[3] === 0) || (now[2] === 0 && now[3] === 0))
+        continue;
+      const d = now.map((n, i) => n - was[i]);
+      if (d.every(n => Math.abs(n) < 0.6)) continue;
+      state.moves.push({
+        t: Math.round(performance.now()),
+        phase: state.phase,
+        el: describe(el),
+        from: was,
+        to: now,
+      });
+    }
+  };
+  setInterval(sample, 100);
+  state.sample = sample;
+  state.report = () => {
+    // The same element moving many times is one finding.
+    const byEl = new Map();
+    for (const m of state.moves) {
+      const key = `${m.phase} | ${m.el.replace(/\d+/g, '#')}`;
+      const got = byEl.get(key) ?? {key, count: 0, first: m};
+      got.count++;
+      byEl.set(key, got);
+    }
+    return {
+      layoutShifts: state.layoutShifts,
+      moves: [...byEl.values()],
+    };
+  };
+  window.__shift = state;
+})();

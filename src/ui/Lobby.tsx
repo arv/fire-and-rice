@@ -34,6 +34,7 @@ import {
 } from '../sim/defs/difficulty';
 import {MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
+import {Stack} from './Stack';
 import {Info, TipButton} from './Tooltip';
 import {VICTORY_WORDS} from './tooltipText';
 
@@ -106,7 +107,10 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
           tip="Pass on a link that brings others to this room."
           onClick={share}
         >
-          {copied() ? 'Link copied' : 'Copy invite link'}
+          <Stack
+            words={['Copy invite link', 'Link copied']}
+            shown={copied() ? 'Link copied' : 'Copy invite link'}
+          />
         </TipButton>
         <div class="field">
           <input
@@ -282,9 +286,14 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
             }}
           />
         </div>
-        <Show when={computers() > 0}>
-          <small>Computer seats do nothing yet.</small>
-        </Show>
+        {/* Its line is kept, so that the talk below stays put as the
+            seats change. */}
+        <small
+          classList={{absent: computers() === 0}}
+          aria-hidden={computers() === 0 ? 'true' : undefined}
+        >
+          Computer seats do nothing yet.
+        </small>
       </fieldset>
 
       <section>

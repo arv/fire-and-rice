@@ -17,6 +17,7 @@ import * as Tier from '../sim/ids/tierIdEnum.ts';
 import {TIER_NAMES} from './buildLock';
 import {DistributionButton} from './Distribution';
 import {SURRENDER_DIALOG, useEnd} from './EndScreen';
+import {Stack} from './Stack';
 import {stillPlaying} from './endView';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph, type GlyphName} from './icons';
@@ -75,6 +76,9 @@ function Stat(props: {
   label: string;
   about: string;
   value: JSX.Element;
+  /** Room kept for the figure, in digits: it grows into it, and nothing
+   * beside it moves. */
+  digits: number;
   children: JSX.Element;
   warn?: boolean;
 }): JSX.Element {
@@ -85,9 +89,44 @@ function Stat(props: {
       tip={{title: props.label, text: props.about}}
     >
       {props.children}
-      <span class="stat-value">{props.value}</span>
+      <span class="stat-value" style={{'min-width': `${props.digits}ch`}}>
+        {props.value}
+      </span>
       <span class="sr-only">{props.label}</span>
     </Info>
+  );
+}
+
+/** Rain, or the typhoon's warning, in one place as wide as the widest of
+ * them. Kept, unseen, while the sky is calm. */
+function Weather(props: {seconds: number | null}): JSX.Element {
+  const rain = (): boolean => weather().rain && props.seconds === null;
+  return (
+    <div class="weather stack">
+      <Info
+        class="rain"
+        classList={{sizer: !rain()}}
+        tip={{title: 'Rain', text: RAIN_WORDS}}
+      >
+        <Glyph name="rain" />
+        Rain
+      </Info>
+      <div class="sizer" aria-hidden="true">
+        {/* The longest the warning says, for its room. */}
+        <span class="typhoon">
+          <Glyph name="typhoon" />
+          Typhoon in 20 s
+        </span>
+      </div>
+      <div role="alert" classList={{sizer: props.seconds === null}}>
+        <Show when={props.seconds !== null}>
+          <Info class="typhoon" tip={{title: 'Typhoon', text: TYPHOON_WORDS}}>
+            <Glyph name="typhoon" />
+            {props.seconds! > 0 ? `Typhoon in ${props.seconds} s` : 'Typhoon'}
+          </Info>
+        </Show>
+      </div>
+    </div>
   );
 }
 
@@ -131,22 +170,6 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           <div class="season-name">{SEASON_NAMES[season()]}</div>
           <div class="faint">Year {yearAt(simTick())}</div>
         </div>
-        <Show when={weather().rain && typhoonSeconds() === null}>
-          <Info class="rain" tip={{title: 'Rain', text: RAIN_WORDS}}>
-            <Glyph name="rain" />
-            Rain
-          </Info>
-        </Show>
-        <Show when={typhoonSeconds() !== null}>
-          <div role="alert">
-            <Info class="typhoon" tip={{title: 'Typhoon', text: TYPHOON_WORDS}}>
-              <Glyph name="typhoon" />
-              {typhoonSeconds()! > 0
-                ? `Typhoon in ${typhoonSeconds()} s`
-                : 'Typhoon'}
-            </Info>
-          </div>
-        </Show>
       </div>
 
       <div class="stats">
@@ -154,6 +177,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           label="Rice"
           about={riceWords(me()?.stipendOwed ?? 0)}
           value={me()?.stock[GoodId.rice] ?? 0}
+          digits={4}
           warn={
             (me()?.stock[GoodId.rice] ?? 0) === 0 ||
             (me()?.stipendOwed ?? 0) > 0
@@ -165,6 +189,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           label="Coin"
           about="The coin in your stores. Markets earn it; some buildings cost it."
           value={me()?.stock[GoodId.coin] ?? 0}
+          digits={4}
         >
           <GoodIcon good={GoodId.coin} />
         </Stat>
@@ -172,6 +197,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           label="Prestige"
           about={prestigeWords(outcome()?.conquestOnly ?? false)}
           value={me()?.prestige ?? 0}
+          digits={3}
         >
           <Glyph name="prestige" />
         </Stat>
@@ -179,6 +205,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           label="People and their limit"
           about={PEOPLE_WORDS}
           value={`${me()?.population ?? 0} / ${me()?.populationCap ?? 0}`}
+          digits={7.5}
           warn={full()}
         >
           <Glyph name="people" />
@@ -189,7 +216,13 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
         <Stat
           label="Tier"
           about={TIER_WORDS}
-          value={TIER_NAMES[me()?.tier ?? Tier.village]}
+          value={
+            <Stack
+              words={Object.values(TIER_NAMES)}
+              shown={TIER_NAMES[me()?.tier ?? Tier.village]}
+            />
+          }
+          digits={0}
         >
           <Glyph name="tier" />
         </Stat>
@@ -197,22 +230,26 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
       </div>
       <PolicySheet hooks={props.hooks} />
 
-      <Vassals />
+      {/* What comes and goes, in the room the bar has to spare: the
+          vassals, and after them the weather, which comes most often. */}
+      <div class="topbar-news">
+        <Vassals />
+        <Weather seconds={typhoonSeconds()} />
+      </div>
 
       <div class="controls">
         <DistributionButton />
         <StatisticsButton />
-        <Show when={frameReading()}>
-          {r => (
-            <Info
-              class="fps faint"
-              tabindex={-1}
-              tip={`Frames drawn a second. Worst frame lately: ${r().worstMs} ms.`}
-            >
-              {r().fps} fps
-            </Info>
-          )}
-        </Show>
+        {/* Its room is kept from the start: the first reading comes a
+            moment into the match. */}
+        <Info
+          class="fps faint"
+          classList={{waiting: !frameReading()}}
+          tabindex={-1}
+          tip={`Frames drawn a second. Worst frame lately: ${frameReading()?.worstMs ?? 0} ms.`}
+        >
+          <span class="figure">{frameReading()?.fps ?? 0}</span> fps
+        </Info>
         <Show when={props.hooks.onSpeed}>
           <div class="segmented" role="group" aria-label="Game speed">
             <For each={SPEEDS}>
@@ -251,20 +288,27 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             Save replay
           </TipButton>
         </Show>
-        <Show when={props.hooks.onCommand && playing()}>
+        {/* One place for the two: Surrender while the match is played,
+            Result once it is decided and its card is put away. */}
+        <div class="stack">
+          <Show when={props.hooks.onCommand}>
+            <TipButton
+              classList={{sizer: !playing()}}
+              tip={SURRENDER_WORDS}
+              attr:command="show-modal"
+              attr:commandfor={SURRENDER_DIALOG}
+            >
+              Surrender
+            </TipButton>
+          </Show>
           <TipButton
-            tip={SURRENDER_WORDS}
-            attr:command="show-modal"
-            attr:commandfor={SURRENDER_DIALOG}
+            classList={{sizer: !(end() && endClosed() !== null)}}
+            tip={RESULT_WORDS}
+            onClick={() => setEndClosed(null)}
           >
-            Surrender
-          </TipButton>
-        </Show>
-        <Show when={end() && endClosed() !== null}>
-          <TipButton tip={RESULT_WORDS} onClick={() => setEndClosed(null)}>
             Result
           </TipButton>
-        </Show>
+        </div>
         <SoundControl />
         <TipButton
           tip="Leave for the start menu. Leaving does not save."

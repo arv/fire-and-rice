@@ -88,6 +88,18 @@
   }
 }
 
+/* A card that has gone, keeping its place (Alerts.tsx). */
+.hud .news .alerts .alert.gone {
+  visibility: hidden;
+  animation: none;
+
+  .go,
+  .dismiss {
+    display: flex;
+    align-items: center;
+  }
+}
+
 @keyframes alert-leave {
   to {
     opacity: 0;

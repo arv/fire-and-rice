@@ -50,6 +50,7 @@ import {coinToSpend, goodsToSell} from './marketView';
 import {PeopleSections} from './PeoplePanel';
 import {useMe, useStanding} from './standing';
 import {myPlayerId, players, selectedBuilding, simTick} from './store';
+import {Stack} from './Stack';
 import {Info, TipButton} from './Tooltip';
 import {
   castleTownReachWords,
@@ -126,7 +127,7 @@ function Input(props: {line: InputLine}): JSX.Element {
           <GoodIcon good={props.line.good || 1} />
         </Show>
         <span>
-          {props.line.have}
+          <span class="have">{props.line.have}</span>
           <span class="faint"> / {props.line.need}</span>
         </span>
         <Show when={props.line.missing}>
@@ -345,7 +346,10 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
                   tabindex={-1}
                   tip="Whether the worker has taken the post."
                 >
-                  {w().staffed ? 'Here' : 'Not here'}
+                  <Stack
+                    words={['Here', 'Not here']}
+                    shown={w().staffed ? 'Here' : 'Not here'}
+                  />
                 </Info>
                 <Show
                   when={w().tool}
@@ -536,7 +540,10 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           )}
         </Show>
 
+        {/* At the foot of the panel, whatever is above: Pause and Demolish
+            stay where they were from one building to the next. */}
         <Show when={props.hooks.onCommand && def().buildable}>
+          <div class="panel-foot">
           <div class="actions">
             <For each={offers()}>
               {offer => (
@@ -567,22 +574,8 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
                 </TipButton>
               )}
             </For>
-            <Show when={isSite() || b().upgrade}>
-              <TipButton
-                aria-pressed={b().priority}
-                tip={SUPPLY_FIRST_WORDS}
-                onClick={() =>
-                  props.hooks.onCommand?.({
-                    kind: CommandKind.setSitePriority,
-                    buildingId: b().id,
-                    priority: !b().priority,
-                  })
-                }
-              >
-                <Glyph name="flag" />
-                Supply first
-              </TipButton>
-            </Show>
+          </div>
+          <div class="actions">
             <TipButton
               aria-pressed={b().paused}
               tip={b().paused ? RESUME_WORDS : PAUSE_WORDS}
@@ -595,7 +588,10 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
               }
             >
               <Glyph name={b().paused ? 'play' : 'pause'} />
-              {b().paused ? 'Resume' : 'Pause'}
+              <Stack
+                words={['Pause', 'Resume']}
+                shown={b().paused ? 'Resume' : 'Pause'}
+              />
             </TipButton>
             <TipButton
               class="danger"
@@ -615,6 +611,23 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
                 </span>
               </Show>
             </TipButton>
+            <Show when={isSite() || b().upgrade}>
+              <TipButton
+                aria-pressed={b().priority}
+                tip={SUPPLY_FIRST_WORDS}
+                onClick={() =>
+                  props.hooks.onCommand?.({
+                    kind: CommandKind.setSitePriority,
+                    buildingId: b().id,
+                    priority: !b().priority,
+                  })
+                }
+              >
+                <Glyph name="flag" />
+                Supply first
+              </TipButton>
+            </Show>
+          </div>
           </div>
         </Show>
       </Show>

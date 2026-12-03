@@ -78,8 +78,11 @@
     border: 1px solid var(--line);
     border-radius: 6px;
 
+    /* Thicker without growing: what is inside does not move as it is
+     * chosen. */
     &.chosen {
-      border: 2px solid var(--accent);
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
     }
 
     &.passed {

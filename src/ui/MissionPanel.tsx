@@ -2,11 +2,12 @@
  * A mission on the screen: the checklist that stands at the top left, and the
  * briefing, which a new mission opens on with its clock stopped.
  */
-import {For, Show, createMemo, onMount, type JSX} from 'solid-js';
+import {For, Index, Show, createMemo, onMount, type JSX} from 'solid-js';
 import {MISSION_DEFS, missionDef, type MissionDef} from '../sim/defs/missions';
 import type {HudHooks} from './hooks';
 import {Glyph} from './icons';
 import './mission.css';
+import './stack.css';
 import {
   adviceForNextOnly,
   objectiveRows,
@@ -56,16 +57,41 @@ export function MissionPanel(): JSX.Element {
   const def = useMission();
   return (
     <Show when={def()}>
-      {d => (
-        // Folds away on a click, as the browser does it.
-        <details class="mission panel" open aria-live="off">
-          <summary>{d().name}</summary>
-          <Objectives rows={adviceForNextOnly(objectiveRows(d(), mission()))} />
-          <TipButton tip={BRIEFING_WORDS} onClick={() => setBriefing('again')}>
-            Read the briefing
-          </TipButton>
-        </details>
-      )}
+      {d => {
+        const rows = (): ObjectiveRow[] => objectiveRows(d(), mission());
+        /** The list as it reads while objective `k` is the next. */
+        const whileNext = (k: number): ObjectiveRow[] =>
+          rows().map((row, i) => ({
+            ...row,
+            advice: i === k ? (d().objectives[i]?.advice ?? null) : null,
+          }));
+        return (
+          // Folds away on a click, as the browser does it.
+          <details class="mission panel" open aria-live="off">
+            <summary>{d().name}</summary>
+            {/* The advice goes with the next objective. The list is laid
+                out unseen as it reads with each one next, so that it is
+                as tall as the tallest of them, and what is below it does
+                not move as an objective is met. */}
+            <div class="stack">
+              <Objectives rows={adviceForNextOnly(rows())} />
+              <Index each={rows()}>
+                {(_, k) => (
+                  <div class="sizer" aria-hidden="true">
+                    <Objectives rows={whileNext(k)} />
+                  </div>
+                )}
+              </Index>
+            </div>
+            <TipButton
+              tip={BRIEFING_WORDS}
+              onClick={() => setBriefing('again')}
+            >
+              Read the briefing
+            </TipButton>
+          </details>
+        );
+      }}
     </Show>
   );
 }
