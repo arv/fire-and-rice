@@ -4,10 +4,16 @@
   color: var(--warn);
 }
 
-/* The button keeps its own width; the room after it is kept for the words
- * a choice falling due adds (Policies.tsx). */
-.hud .policy-slot > :not(.sizer) {
-  justify-self: start;
+/* The one thing in the top bar that gives way when the line is full. */
+.hud button.policy {
+  min-width: 0;
+
+  .words {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
 }
 
 /* A popover: the browser centres it and lays it over everything. Never set

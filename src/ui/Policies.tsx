@@ -13,7 +13,6 @@ import {POLICY_NAMES} from './buildLock';
 import type {HudHooks} from './hooks';
 import {Glyph} from './icons';
 import './policies.css';
-import './stack.css';
 import {
   choicesWaiting,
   chosenPolicies,
@@ -51,41 +50,26 @@ export function PolicyButton(): JSX.Element {
   const chosen = createMemo(() => chosenPolicies(me()));
   const words = (): string => {
     const names = chosen().map(p => POLICY_NAMES[p]);
-    if (waiting() > 0) {
-      return [
-        ...names,
-        waiting() > 1 ? 'Choose policies' : 'Choose a policy',
-      ].join(' · ');
-    }
-    return names.length > 0 ? names.join(' · ') : 'Policies';
+    // The choice first, where the button cannot cut it off.
+    const choose =
+      waiting() > 0
+        ? [waiting() > 1 ? 'Choose policies' : 'Choose a policy']
+        : [];
+    const all = [...choose, ...names];
+    return all.length > 0 ? all.join(' · ') : 'Policies';
   };
-  /** The words at their longest with the policies chosen so far: a choice
-   * falling due takes room kept for it, and moves nothing after it. */
-  const longest = (): string =>
-    absent()
-      ? words()
-      : [...chosen().map(p => POLICY_NAMES[p]), 'Choose policies'].join(' · ');
   return (
-    <span class="stack policy-slot">
-      <TipButton
-        class="policy"
-        classList={{waiting: waiting() > 0, absent: absent()}}
-        popovertarget={POLICY_SHEET_ID}
-        tip={POLICIES_WORDS}
-      >
-        <Glyph name="policy" />
-        {words()}
-      </TipButton>
-      <button
-        type="button"
-        class="policy sizer"
-        tabindex="-1"
-        aria-hidden="true"
-      >
-        <Glyph name="policy" />
-        {longest()}
-      </button>
-    </span>
+    <TipButton
+      class="policy"
+      classList={{waiting: waiting() > 0, absent: absent()}}
+      popovertarget={POLICY_SHEET_ID}
+      tip={POLICIES_WORDS}
+    >
+      <Glyph name="policy" />
+      {/* Grows into the bar's free room; shortened with "…" only if the
+          chosen policies are more than that room. */}
+      <span class="words">{words()}</span>
+    </TipButton>
   );
 }
 

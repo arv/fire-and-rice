@@ -28,9 +28,6 @@
   font-size: 13px;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
-  /* The top bar's layout is chosen by the window's width (below), never by
-   * how long its words are now. */
-  container: hud / inline-size;
 }
 
 .hud .panel {
@@ -139,43 +136,79 @@
  * 1440 and 1600 of these pixels: two lines.)
  * Every figure keeps room for more digits, and what comes and goes keeps
  * its place unseen (stack.css). */
+/* One line, whatever its words say: what would not fit is in the menu
+ * under Menu (TopBar.tsx). */
 .hud .topbar {
   grid-area: top;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 6px 22px;
-  padding: 6px 12px;
-}
+  gap: 6px 10px;
+  padding: 6px 10px;
 
-@container hud (width < 1760px) {
-  .hud .topbar .controls {
-    flex-basis: 100%;
-    justify-content: flex-end;
+  /* Nothing gives way but the policy button and the vassals' room. */
+  > * {
+    flex-shrink: 0;
+  }
+
+  > .stats:has(.policy) {
+    flex-shrink: 1;
+    min-width: 0;
   }
 }
 
+/* The list under Menu: placed as the sound panel is (audio.css). */
+.hud .game-menu {
+  position: fixed;
+  position-area: block-end span-inline-start;
+  position-try-fallbacks: flip-inline, flip-block;
+  inset: auto;
+  margin: 6px 0;
+  padding: 6px;
+  color: var(--ink);
+  pointer-events: auto;
+
+  &:popover-open {
+    display: grid;
+    gap: 4px;
+  }
+
+  > button {
+    justify-content: flex-start;
+    text-align: left;
+  }
+}
+
+.hud .menu-button:has(~ .game-menu:popover-open) + .tip {
+  visibility: hidden;
+}
+
+/* As wide in every season: the name is laid over all of them. */
 .hud .season {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-width: 118px;
 }
 
-/* The room between the figures and the controls: the vassals, then the
- * weather. It takes what the line has to spare, and nothing of the
- * controls' room. */
-.hud .topbar-news {
+/* The room between the figures and the controls: the vassals, and the
+ * weather at its far end. It takes what the line has to spare, and nothing
+ * of the controls' room; it is never narrower than the weather. */
+.hud .topbar .topbar-news {
   flex: 1 1 0;
-  min-width: 0;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 14px;
+  gap: 14px;
 }
 
-.hud .weather > * {
-  justify-self: start;
+.hud .weather {
+  flex-shrink: 0;
+  margin-left: auto;
+  /* Never narrower than its longest warning, so that the room around it
+   * cannot squeeze it. */
+  white-space: nowrap;
+
+  > * {
+    justify-self: start;
+  }
 }
 
 /* The warning as wide as its longest, counting down or not. */
@@ -239,8 +272,7 @@
 
 .hud .stats {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 18px;
+  gap: 10px;
 }
 
 .hud .stat-value {
@@ -266,7 +298,7 @@
 .hud .controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   margin-left: auto;
 }
 

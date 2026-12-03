@@ -279,7 +279,7 @@ try {
           );
           await sleep(1500);
           await s.evaluate(
-            "[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Menu').click(), true",
+            "[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Leave for the start menu').click(), true",
           );
           await onMenu();
           await s.evaluate('performance.clearMarks(), true');

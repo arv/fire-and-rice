@@ -1,8 +1,8 @@
 /**
  * The end of the match (hand-off section 11): win or loss, how it went, and
  * the ways on. It also comes up for a seat that is out while the others
- * fight on. Closing it leaves the map, all of it now in view, and the top bar
- * keeps a button that brings it back. The statistics open over it, as a
+ * fight on. Closing it leaves the map, all of it now in view, and the top
+ * bar's menu keeps an item that brings it back. The statistics open over it, as a
  * second modal dialog: Escape and Back close that one and leave this.
  *
  * Also the question asked before a surrender.
@@ -289,7 +289,7 @@ export function EndScreen(props: {hooks: HudHooks}): JSX.Element {
 
 export const SURRENDER_DIALOG = 'surrender-dialog';
 
-/** Opened by the top bar's button, and closed, by the browser. */
+/** Opened by the top bar's menu, and closed, by the browser. */
 export function SurrenderDialog(props: {hooks: HudHooks}): JSX.Element {
   const surrender = (): void => {
     props.hooks.onCommand?.({kind: CommandKind.surrender});

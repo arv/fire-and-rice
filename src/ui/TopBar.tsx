@@ -3,7 +3,7 @@
  * fills as the season passes, the typhoon warning, rice, coin, prestige,
  * people and their limit, the tier, and the chosen policies.
  */
-import {For, Show, createMemo, type JSX} from 'solid-js';
+import {For, Show, createMemo, createUniqueId, type JSX} from 'solid-js';
 import {SoundControl} from '../audio/SoundControl';
 import {
   SEASON_NAMES,
@@ -132,10 +132,6 @@ function Weather(props: {seconds: number | null}): JSX.Element {
 
 export function TopBar(props: {hooks: HudHooks}): JSX.Element {
   const me = useMe();
-  const end = useEnd();
-  const playing = createMemo(() =>
-    stillPlaying(outcome(), players(), myPlayerId()),
-  );
   const season = createMemo(() => seasonAt(simTick()));
   // In whole percent, so the ring is not restyled every frame.
   const percent = createMemo(() => Math.floor(seasonProgress(simTick()) * 100));
@@ -167,7 +163,12 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           <Glyph name={SEASON_GLYPHS[season()]!} />
         </Info>
         <div>
-          <div class="season-name">{SEASON_NAMES[season()]}</div>
+          <div class="season-name">
+            <Stack
+              words={Object.values(SEASON_NAMES)}
+              shown={SEASON_NAMES[season()]!}
+            />
+          </div>
           <div class="faint">Year {yearAt(simTick())}</div>
         </div>
       </div>
@@ -205,7 +206,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           label="People and their limit"
           about={PEOPLE_WORDS}
           value={`${me()?.population ?? 0} / ${me()?.populationCap ?? 0}`}
-          digits={7.5}
+          digits={7}
           warn={full()}
         >
           <Glyph name="people" />
@@ -230,8 +231,10 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
       </div>
       <PolicySheet hooks={props.hooks} />
 
-      {/* What comes and goes, in the room the bar has to spare: the
-          vassals, and after them the weather, which comes most often. */}
+      {/* The room the bar has to spare: the vassals, and at its far end,
+          against the controls, the weather, in a place as wide as its
+          longest warning. The policy button grows into this room without
+          moving the weather. */}
       <div class="topbar-news">
         <Vassals />
         <Weather seconds={typhoonSeconds()} />
@@ -240,16 +243,19 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
       <div class="controls">
         <DistributionButton />
         <StatisticsButton />
-        {/* Its room is kept from the start: the first reading comes a
-            moment into the match. */}
-        <Info
-          class="fps faint"
-          classList={{waiting: !frameReading()}}
-          tabindex={-1}
-          tip={`Frames drawn a second. Worst frame lately: ${frameReading()?.worstMs ?? 0} ms.`}
-        >
-          <span class="figure">{frameReading()?.fps ?? 0}</span> fps
-        </Info>
+        {/* For whoever tunes the game: ?admin in the address. Its room
+            is kept from the start: the first reading comes a moment into
+            the match. */}
+        <Show when={SHOW_FPS}>
+          <Info
+            class="fps faint"
+            classList={{waiting: !frameReading()}}
+            tabindex={-1}
+            tip={`Frames drawn a second. Worst frame lately: ${frameReading()?.worstMs ?? 0} ms.`}
+          >
+            <span class="figure">{frameReading()?.fps ?? 0}</span> fps
+          </Info>
+        </Show>
         <Show when={props.hooks.onSpeed}>
           <div class="segmented" role="group" aria-label="Game speed">
             <For each={SPEEDS}>
@@ -272,51 +278,104 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             </For>
           </div>
         </Show>
+        <SoundControl />
+        <GameMenu hooks={props.hooks} />
+      </div>
+    </header>
+  );
+}
+
+/** Whether the frame counter shows: with ?admin in the address. */
+const SHOW_FPS = new URLSearchParams(location.search).has('admin');
+
+/**
+ * The Menu button and the list under it: saving, surrender or the result,
+ * and leaving. A native popover placed by anchor positioning, as the sound
+ * panel is, so that the top bar keeps to one line.
+ */
+function GameMenu(props: {hooks: HudHooks}): JSX.Element {
+  const id = createUniqueId();
+  const end = useEnd();
+  const playing = createMemo(() =>
+    stillPlaying(outcome(), players(), myPlayerId()),
+  );
+  let panel!: HTMLDivElement;
+  const close = (): void => panel.hidePopover();
+  return (
+    <>
+      <TipButton
+        class="menu-button"
+        tip="Save, surrender, or leave for the start menu."
+        attr:popovertarget={id}
+      >
+        Menu
+      </TipButton>
+      <div
+        id={id}
+        ref={panel}
+        class="game-menu panel"
+        attr:popover="auto"
+        role="menu"
+        aria-label="Game"
+      >
         <Show when={props.hooks.onSave}>
           <TipButton
+            role="menuitem"
             tip="Save this game. Load it again from the start menu."
-            onClick={() => props.hooks.onSave?.()}
+            onClick={() => {
+              close();
+              props.hooks.onSave?.();
+            }}
           >
             Save
           </TipButton>
         </Show>
         <Show when={props.hooks.onSaveReplay}>
           <TipButton
+            role="menuitem"
             tip="Keep a replay of this match, to watch from the start menu."
-            onClick={() => props.hooks.onSaveReplay?.()}
+            onClick={() => {
+              close();
+              props.hooks.onSaveReplay?.();
+            }}
           >
             Save replay
           </TipButton>
         </Show>
-        {/* One place for the two: Surrender while the match is played,
-            Result once it is decided and its card is put away. */}
-        <div class="stack">
-          <Show when={props.hooks.onCommand}>
-            <TipButton
-              classList={{sizer: !playing()}}
-              tip={SURRENDER_WORDS}
-              attr:command="show-modal"
-              attr:commandfor={SURRENDER_DIALOG}
-            >
-              Surrender
-            </TipButton>
-          </Show>
+        <Show when={props.hooks.onCommand && playing()}>
           <TipButton
-            classList={{sizer: !(end() && endClosed() !== null)}}
+            role="menuitem"
+            tip={SURRENDER_WORDS}
+            attr:command="show-modal"
+            attr:commandfor={SURRENDER_DIALOG}
+            onClick={close}
+          >
+            Surrender
+          </TipButton>
+        </Show>
+        <Show when={end() && endClosed() !== null}>
+          <TipButton
+            role="menuitem"
             tip={RESULT_WORDS}
-            onClick={() => setEndClosed(null)}
+            onClick={() => {
+              close();
+              setEndClosed(null);
+            }}
           >
             Result
           </TipButton>
-        </div>
-        <SoundControl />
+        </Show>
         <TipButton
+          role="menuitem"
           tip="Leave for the start menu. Leaving does not save."
-          onClick={() => props.hooks.onMenu()}
+          onClick={() => {
+            close();
+            props.hooks.onMenu();
+          }}
         >
-          Menu
+          Leave for the start menu
         </TipButton>
       </div>
-    </header>
+    </>
   );
 }
