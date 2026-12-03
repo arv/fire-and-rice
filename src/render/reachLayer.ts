@@ -45,7 +45,15 @@ uniform float uSpin;
 uniform float uTravel;
 uniform float uStrength;
 uniform vec3 uColour;
+uniform vec2 uArrowAt;
+uniform vec2 uArrowDir;
+uniform float uArrowOn;
 varying vec2 vAt;
+float segment(vec2 p, vec2 a, vec2 b) {
+  vec2 ab = b - a;
+  float t = clamp(dot(p - a, ab) / dot(ab, ab), 0.0, 1.0);
+  return length(p - a - ab * t);
+}
 void main() {
   vec2 off = vAt - uMiddle;
   off = vec2(off.x * uTurn.x - off.y * uTurn.y, off.x * uTurn.y + off.y * uTurn.x);
@@ -64,10 +72,27 @@ void main() {
   float pool = inside * (uWash + 0.2 * smoothstep(-uGlow, 0.0, d));
   float around = atan(vAt.y - uMiddle.y, vAt.x - uMiddle.x);
   float travel = 1.0 - uTravel + uTravel * (0.5 + 0.5 * sin(around * 2.0 - uSpin));
-  float alpha = min(1.0, band * travel + halo + pool) * uStrength;
+  float alpha = min(1.0, band * travel + halo + pool);
+  // A chevron in the same band, pointing the way a door faces.
+  float arrow = 0.0;
+  if (uArrowOn > 0.5) {
+    vec2 p = vAt - uArrowAt;
+    p = vec2(dot(p, uArrowDir), dot(p, vec2(-uArrowDir.y, uArrowDir.x)));
+    float a = min(
+      segment(p, vec2(-0.16, -0.26), vec2(0.12, 0.0)),
+      segment(p, vec2(-0.16, 0.26), vec2(0.12, 0.0))
+    );
+    float apx = max(fwidth(a), 1e-4);
+    float as = max(0.0, a - max(uLine * 0.75, 2.0 * apx)) / max(0.04, 1.5 * apx);
+    float ah = a / 0.2;
+    arrow = exp(-as * as) + uHalo * exp(-ah * ah);
+    alpha = max(alpha, min(1.0, arrow));
+  }
+  alpha *= uStrength;
   if (alpha < 0.005) discard;
   // A dark shoulder outside keeps it clear on pale ground.
-  vec3 colour = mix(uColour, vec3(0.03, 0.06, 0.1), 0.55 * smoothstep(0.0, 0.1, d));
+  float shoulder = smoothstep(0.0, 0.1, d) * (1.0 - min(1.0, arrow * 2.0));
+  vec3 colour = mix(uColour, vec3(0.03, 0.06, 0.1), 0.55 * shoulder);
   gl_FragColor = vec4(colour, alpha);
   #include <colorspace_fragment>
 }
@@ -112,7 +137,24 @@ const HELPED_STYLE: Style = {
   strength: 0.75,
 };
 
-export function patch(map: MapView, area: ReachArea, style: Style): THREE.Mesh {
+/** A chevron laid with a mark, at a point on the ground and pointing along
+ * a unit direction: the way a building's door faces. */
+export interface Arrow {
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+}
+
+/** How far round its point an arrow's paint reaches, in tiles. */
+const ARROW_ROOM = 0.6;
+
+export function patch(
+  map: MapView,
+  area: ReachArea,
+  style: Style,
+  arrow?: Arrow,
+): THREE.Mesh {
   // The ground's own corners and triangles, so that the two lie parallel,
   // with a tile to spare round the edge for the rim.
   const turn = area.turn ?? 0;
@@ -122,10 +164,16 @@ export function patch(map: MapView, area: ReachArea, style: Style): THREE.Mesh {
   const spread = Math.abs(cos) + Math.abs(sin) - 1;
   const wider = (spread * (area.x1 - area.x0)) / 2;
   const deeper = (spread * (area.y1 - area.y0)) / 2;
-  const x0 = Math.max(0, Math.floor(area.x0 - wider) - 1);
-  const y0 = Math.max(0, Math.floor(area.y0 - deeper) - 1);
-  const x1 = Math.min(map.size, Math.ceil(area.x1 + wider) + 1);
-  const y1 = Math.min(map.size, Math.ceil(area.y1 + deeper) + 1);
+  const ax = arrow?.x ?? (area.x0 + area.x1) / 2;
+  const ay = arrow?.y ?? (area.y0 + area.y1) / 2;
+  const left = Math.min(area.x0 - wider, ax - ARROW_ROOM);
+  const top = Math.min(area.y0 - deeper, ay - ARROW_ROOM);
+  const right = Math.max(area.x1 + wider, ax + ARROW_ROOM);
+  const bottom = Math.max(area.y1 + deeper, ay + ARROW_ROOM);
+  const x0 = Math.max(0, Math.floor(left) - 1);
+  const y0 = Math.max(0, Math.floor(top) - 1);
+  const x1 = Math.min(map.size, Math.ceil(right) + 1);
+  const y1 = Math.min(map.size, Math.ceil(bottom) + 1);
   const across = x1 - x0 + 1;
   const points: number[] = [];
   for (let y = y0; y <= y1; y++) {
@@ -170,6 +218,9 @@ export function patch(map: MapView, area: ReachArea, style: Style): THREE.Mesh {
       uSpin: LOOK_CLOCK.spin,
       // A signal, not a thing in the scene: its colour is not graded.
       uColour: {value: new THREE.Color(style.colour)},
+      uArrowAt: {value: new THREE.Vector2(ax, ay)},
+      uArrowDir: {value: new THREE.Vector2(arrow?.dx ?? 1, arrow?.dy ?? 0)},
+      uArrowOn: {value: arrow ? 1 : 0},
     },
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,

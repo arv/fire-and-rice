@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type {BuildingSnap} from '../protocol/messages.ts';
 import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
-import {doorTile, footprintOf, isTurned} from '../sim/footprint.ts';
+import {footprintOf} from '../sim/footprint.ts';
 import * as BuildingTypeIds from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Match from '../sim/ids/matchStateEnum.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
@@ -22,11 +22,10 @@ import {OverlayLayer} from './debugOverlay.ts';
 import {Fog} from './fog.ts';
 import {batteryFramePacer} from './framePacer.ts';
 import {FramesInFlight} from './framesInFlight.ts';
-import {box, merge} from './geometry.ts';
 import {GoodsLayer} from './goodsLayer.ts';
 import {GrassField} from './grassField.ts';
 import {Ground} from './ground.ts';
-import {heightAt, rayGround} from './heights.ts';
+import {rayGround} from './heights.ts';
 import {Markers} from './markers.ts';
 import {Nodes} from './nodes.ts';
 import {
@@ -58,8 +57,7 @@ import {angleTurn} from './piles.ts';
 import {RainFall} from './rainFall.ts';
 import {ReachLayer} from './reachLayer.ts';
 import {yearLook} from './seasonLook.ts';
-import type {Mark} from './selectionLayer.ts';
-import {SelectionLayer} from './selectionLayer.ts';
+import {markOf, SelectionLayer, type Mark} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
 import {startMark} from './startMark.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
@@ -122,21 +120,6 @@ function badgePixels(distance: number): number {
   return Math.max(30, Math.min(40, 42 - distance * 0.2));
 }
 
-function outline(colour: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(
-    merge([
-      box(0xffffff, 1.04, 0.04, 0.05, 0, 0, -0.5),
-      box(0xffffff, 1.04, 0.04, 0.05, 0, 0, 0.5),
-      box(0xffffff, 0.05, 0.04, 1, -0.5, 0, 0),
-      box(0xffffff, 0.05, 0.04, 1, 0.5, 0, 0),
-    ]),
-    // A signal, not a thing in the scene: its colour is not graded.
-    new THREE.MeshBasicMaterial({color: colour, toneMapped: false}),
-  );
-  mesh.visible = false;
-  return mesh;
-}
-
 /** The ground that wants a worn yard and shaded feet: every building's
  * square but a field's or a pier's, which are ground already, and
  * a fishery's, which is on piles. */
@@ -161,11 +144,6 @@ function yardsOf(buildings: Iterable<BuildingSnap>): Mark[] {
 }
 
 /** A building's footprint, turned as it stands. */
-function markOf(b: BuildingSnap): Mark {
-  const turn = isTurned(b.angle) ? angleTurn(b.angle) : 0;
-  return {...footprintOf(b), turn};
-}
-
 /** Every texture a material draws with: its own, its shader's uniforms and
  * the uniforms three.js compiled it with (which is where an
  * onBeforeCompile's extras end up). */
@@ -321,8 +299,6 @@ export function createMatchView(
       depthWrite: false,
     }),
   );
-  const ghostBase = outline(GHOST_OK);
-  const ghostDoor = outline(GHOST_OK);
   ghostBox.visible = false;
   let selectedId: EntityId = -1;
   /** The art's resources, growth, water and smoke, once it is there. */
@@ -345,8 +321,6 @@ export function createMatchView(
     marks.group,
     markers.mesh,
     ghostBox,
-    ghostBase,
-    ghostDoor,
   );
 
   const mark = (name: string): void => {
@@ -696,6 +670,7 @@ export function createMatchView(
       people.frame(units, nowMs, frustum, goods, pace, gameMs);
       landscape?.begin(gameMs, frustum);
       buildings.frame(gameMs, goods, markers, frustum);
+      marks.waiting(buildings.waiting);
       landscape?.frame(gameMs, frustum, camera.target.x, camera.target.z);
       grass?.frame(frustum);
       rain.frame(gameMs, dt);
@@ -767,9 +742,8 @@ export function createMatchView(
     setGhost(ghost: Ghost | null) {
       const art = buildings.art;
       ghostBox.visible = ghost !== null && !art;
-      ghostBase.visible = ghost !== null;
-      ghostDoor.visible = ghost !== null;
       if (!ghost) {
+        marks.placing(null);
         art?.showGhost(null);
         return;
       }
@@ -804,17 +778,13 @@ export function createMatchView(
       ghostBox.position.set(x, floor + 0.3, z);
       ghostBox.rotation.y = angleTurn(ghost.angle);
       (ghostBox.material as THREE.MeshLambertMaterial).color.set(colour);
-      ghostBase.scale.set(side, 2, side);
-      ghostBase.position.set(x, floor + 0.05, z);
-      ghostBase.rotation.y = angleTurn(ghost.angle);
-      const door = doorTile(footprintOf(place), ghost.facing);
-      const dx = door.x + 0.5;
-      const dz = door.y + 0.5;
-      ghostDoor.scale.set(0.7, 2, 0.7);
-      ghostDoor.position.set(dx, heightAt(world.map, dx, dz) + 0.05, dz);
-      for (const mesh of [ghostBase, ghostDoor]) {
-        (mesh.material as THREE.MeshBasicMaterial).color.set(colour);
-      }
+      marks.placing({
+        x: ghost.x,
+        y: ghost.y,
+        side,
+        angle: ghost.angle,
+        ok: ghost.ok,
+      });
     },
     setHover(buildingId) {
       hoveredId = buildingId;
