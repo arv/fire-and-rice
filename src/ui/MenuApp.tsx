@@ -9,6 +9,7 @@
 import {
   For,
   Show,
+  createEffect,
   createResource,
   createSignal,
   onCleanup,
@@ -24,6 +25,7 @@ import {readReplayVersion} from '../app/replay';
 import {deleteReplayFile, listReplayFiles} from '../app/replayStore';
 import {goto} from '../app/router';
 import {deleteSaveFile, listSaveFiles} from '../app/saveStore';
+import {setUpdateStage} from '../app/serviceWorker';
 import type {LobbyRequest, LobbyResult} from '../net/lobbyClient';
 import {DEFAULT_SEED, defaultLobbyConfig} from '../protocol/lobby';
 import {REPLAY_VERSION} from '../shared/replayVersion';
@@ -451,6 +453,15 @@ function MenuApp(props: {host: MenuHost}): JSX.Element {
   };
   window.addEventListener('popstate', onPop);
   onCleanup(() => window.removeEventListener('popstate', onPop));
+
+  // A room has other people in it, and a reload would walk out on them: no
+  // new version takes the page there. The match it starts may take one
+  // while it loads, as the seat it was given is stashed for a reload.
+  createEffect<boolean>(was => {
+    const inRoom = room() !== null;
+    if (inRoom !== was) setUpdateStage(inRoom ? 'held' : 'menu');
+    return inRoom;
+  }, false);
 
   return (
     <Show when={room()} keyed fallback={<Menu onRoom={enter} />}>

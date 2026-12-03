@@ -171,7 +171,7 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
   // nothing to a reload, a match loading reopens itself, and the editor
   // holds work that is nowhere else.
   setUpdateStage(
-    key === 'editor' ? 'match' : key.startsWith('match:') ? 'loading' : 'menu',
+    key === 'editor' ? 'held' : key.startsWith('match:') ? 'loading' : 'menu',
   );
 
   const launchParams = new URLSearchParams(location.search);

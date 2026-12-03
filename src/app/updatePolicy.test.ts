@@ -43,7 +43,7 @@ describe('updatePolicy', () => {
   it('lets a new version take the menu and the loading screen, not a match', () => {
     expect(mayTakeOver('menu')).toBe(true);
     expect(mayTakeOver('loading')).toBe(true);
-    expect(mayTakeOver('match')).toBe(false);
+    expect(mayTakeOver('held')).toBe(false);
   });
 
   it('on the menu: takes over once, then reloads into it', () => {
@@ -81,7 +81,7 @@ describe('updatePolicy', () => {
   it('never reloads a match, even one asked for just before it started', () => {
     // Asked on the loading screen; the match gave up waiting and started.
     const playing = onPatienceOut(offered(go('loading')));
-    expect(playing.stage).toBe('match');
+    expect(playing.stage).toBe('held');
     expect(loadingNewVersion(playing)).toBe(false);
     const late = change(playing);
     expect(late.reload).toBe(false);
@@ -110,7 +110,7 @@ describe('updatePolicy', () => {
     const changed = change(playing);
     expect(changed.reload).toBe(false);
     // The editor is no place for it either.
-    expect(onStage(changed.state, 'match', FRESH).reload).toBe(false);
+    expect(onStage(changed.state, 'held', FRESH).reload).toBe(false);
     const menu = onStage(changed.state, 'menu', FRESH);
     expect(menu.reload).toBe(true);
     expect(menu.state.reloading).toBe(true);

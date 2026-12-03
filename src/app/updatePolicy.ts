@@ -12,13 +12,15 @@
 
 /**
  * Where the page is, as far as an update is concerned.
- * - `menu`: the start menu, a room's lobby, the shelf of uploaded replays.
- *   Nothing there that a reload loses.
+ * - `menu`: the start menu, the shelf of uploaded replays. Nothing there
+ *   that a reload loses.
  * - `loading`: a match is being opened behind the loading screen. Its
- *   address (or a stash the reload keeps) opens the same match again.
- * - `match`: a match is up, or the map editor. Never reloaded.
+ *   address (or a stash the reload keeps) opens the same match again; a
+ *   match with others comes back to the seat stashed when it began.
+ * - `held`: a match is up, the map editor is open, or the player waits in
+ *   a room with others. Never reloaded.
  */
-export type UpdateStage = 'menu' | 'loading' | 'match';
+export type UpdateStage = 'menu' | 'loading' | 'held';
 
 export interface UpdateState {
   readonly stage: UpdateStage;
@@ -40,7 +42,7 @@ export interface ReloadClock {
 
 export const INITIAL_UPDATE_STATE: UpdateState = {
   // Held until the router says where the page is.
-  stage: 'match',
+  stage: 'held',
   asked: false,
   stale: false,
   reloading: false,
@@ -131,7 +133,7 @@ export function onMatchReady(state: UpdateState): 'play' | 'wait' {
 
 /** The match starts: no update takes the page from here until the menu. */
 export function onMatchStart(state: UpdateState): UpdateState {
-  return {...state, stage: 'match'};
+  return {...state, stage: 'held'};
 }
 
 /**
@@ -140,7 +142,7 @@ export function onMatchStart(state: UpdateState): UpdateState {
  * takeover is forgotten, so that the next menu can ask again.
  */
 export function onPatienceOut(state: UpdateState): UpdateState {
-  return state.reloading ? state : {...state, stage: 'match', asked: false};
+  return state.reloading ? state : {...state, stage: 'held', asked: false};
 }
 
 /** The loading screen says "Loading new version" instead of its own words. */
