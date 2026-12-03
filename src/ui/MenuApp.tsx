@@ -26,7 +26,7 @@ import {missionUrl} from '../app/gameConfig';
 import {dropNote, importDropped} from '../app/importDrop';
 import {readReplayVersion} from '../app/replay';
 import {deleteReplayFile, listReplayFiles} from '../app/replayStore';
-import {goto} from '../app/router';
+import {backClick, cameFrom, goto, onAddressChange} from '../app/router';
 import {deleteSaveFile, listSaveFiles} from '../app/saveStore';
 import type {LobbyRequest, LobbyResult} from '../net/lobbyClient';
 import {defaultLobbyConfig} from '../protocol/lobby';
@@ -281,21 +281,20 @@ function roomFromUrl(): LobbyRequest | null {
   return mp === 'new' ? request : {...request, mp};
 }
 
-/** Write the room into the address, or take it out, keeping ?relay=: a
+/** The address with this room in it, or with none, keeping ?relay=: a
  * reload without it would look for the room on a different server. */
-function setRoomInUrl(code: string | null): void {
+function roomUrl(code: string | null): string {
   const params = new URLSearchParams(location.search);
   params.delete('open');
   if (code === null) params.delete('mp');
   else params.set('mp', code);
   const query = params.toString();
   // Out of a room is back where the rooms are, from an invite link too.
-  const place = '#multiplayer';
-  history.replaceState(
-    null,
-    '',
-    location.pathname + (query && `?${query}`) + place,
-  );
+  return `${location.pathname}${query && `?${query}`}#multiplayer`;
+}
+
+function setRoomInUrl(code: string | null): void {
+  history.replaceState(null, '', roomUrl(code));
 }
 
 /** A new game's settings, kept while the player looks at other screens. */
@@ -357,12 +356,10 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
 
 function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
   const [place, setPlace] = createSignal(placeFromUrl());
-  const follow = (): void => void setPlace(placeFromUrl());
-  window.addEventListener('hashchange', follow);
-  onCleanup(() => window.removeEventListener('hashchange', follow));
+  onCleanup(onAddressChange(() => setPlace(placeFromUrl())));
   const [saves, savesActions] = createResource(settle(saveRows));
   const [replays, replaysActions] = createResource(settle(replayRows));
-  const open = (url: string): void => goto(url, {force: true});
+  const open = (url: string): void => goto(url);
   const [note, setNote] = createSignal('');
   const [over, setOver] = createSignal(0);
   const fileDrag = (e: DragEvent): boolean =>
@@ -454,7 +451,7 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
           <header>
             <h1>{at().name}</h1>
             <p>
-              <a href="#">
+              <a href="#" onClick={backClick}>
                 <Glyph name="back" /> Back
               </a>
             </p>
@@ -520,7 +517,7 @@ function MenuApp(props: {host: MenuHost}): JSX.Element {
   const leave = (): void => {
     // Going back, not rewriting, so that Back from the start screen still
     // leaves the way it did before the room was entered.
-    if (pushed) {
+    if (pushed || cameFrom(roomUrl(null))) {
       pushed = false;
       history.back();
     } else setRoomInUrl(null);

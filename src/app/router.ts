@@ -48,6 +48,8 @@ interface NavigateEventLike extends Event {
   intercept(opts: {handler: () => Promise<void>}): void;
 }
 interface NavigationLike extends EventTarget {
+  readonly currentEntry: {readonly index: number} | null;
+  entries(): readonly {readonly url: string | null}[];
   navigate(
     url: string,
     opts?: {history?: 'auto' | 'push' | 'replace'},
@@ -153,6 +155,52 @@ export function goto(url: string, opts: {force?: boolean} = {}): void {
   if (mode === 'replace') history.replaceState(null, '', url);
   else history.pushState(null, '', url);
   void run();
+}
+
+/**
+ * Hear of every change of the address within this document: a link to a
+ * fragment, a room naming itself, Back and Forward. For a screen that shows
+ * different faces by its address. Returns what stops it.
+ */
+export function onAddressChange(heard: () => void): () => void {
+  const nav = navigationApi();
+  if (nav) {
+    nav.addEventListener('currententrychange', heard);
+    return () => nav.removeEventListener('currententrychange', heard);
+  }
+  window.addEventListener('popstate', heard);
+  window.addEventListener('hashchange', heard);
+  return () => {
+    window.removeEventListener('popstate', heard);
+    window.removeEventListener('hashchange', heard);
+  };
+}
+
+/** Whether the entry before this one is `url`, so that going back leads
+ * there. False where the browser does not say. */
+export function cameFrom(url: string): boolean {
+  const nav = navigationApi();
+  const before = nav?.entries()[(nav.currentEntry?.index ?? 0) - 1];
+  // An empty fragment is the same place as none.
+  const bare = (u: string): string => u.replace(/#$/, '');
+  return (
+    !!before?.url && bare(before.url) === bare(new URL(url, location.href).href)
+  );
+}
+
+/**
+ * For a link that leads back to where the player most likely came from. If
+ * the entry before this one is that very place, go back to it, so that
+ * Forward still leads here; otherwise leave the click to the link.
+ */
+export function backClick(
+  e: MouseEvent & {currentTarget: HTMLAnchorElement},
+): void {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+    return;
+  if (!cameFrom(e.currentTarget.href)) return;
+  e.preventDefault();
+  history.back();
 }
 
 /**
