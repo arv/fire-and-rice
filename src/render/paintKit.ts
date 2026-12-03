@@ -272,6 +272,11 @@ export class Painting {
    * that color.
    */
   detail(): THREE.DataTexture {
+    return finished(this.detailBytes(), this.size, this.wraps);
+  }
+
+  /** The bytes of `detail`, for a worker to hand to the page. */
+  detailBytes(): Uint8Array<ArrayBuffer> {
     const n = this.size * this.size;
     const mean = [0, 0, 0];
     for (let i = 0; i < n; i++) {
@@ -285,7 +290,7 @@ export class Painting {
       }
       bytes[i * 4 + 3] = 255;
     }
-    return finished(bytes, this.size, this.wraps);
+    return bytes;
   }
 }
 

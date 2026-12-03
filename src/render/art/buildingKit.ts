@@ -208,6 +208,16 @@ export class BuildingKit {
     };
   }
 
+  /** Whether the model kept under `name` is here. */
+  has(name: string): boolean {
+    return this.#models.has(name);
+  }
+
+  /** Models that came after the kit did (artSplit.ts). */
+  add(models: ReadonlyMap<string, ArtModel>): void {
+    for (const [name, model] of models) this.#models.set(name, model);
+  }
+
   /** A kit as it was when snapshotted. */
   static restore(
     snap: BuildingSnapshot,

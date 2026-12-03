@@ -2,7 +2,7 @@ import {PUBLISH_INTERVAL_MS, SAB_BYTES} from '../protocol/sabLayout';
 import {SabReader, SabWriter} from '../protocol/sabLayout';
 import {loadGameArt} from '../render/art/gameArt';
 import {FramePacer} from '../render/framePacer';
-import {warmGroundTextures} from '../render/groundTexture';
+import {readyGroundTextures} from '../render/groundTexture';
 import {createMatchView, type WorldView} from '../render/matchView';
 import {menuVillage, VILLAGE_TICK} from '../render/menuVillage';
 import {startMark} from '../render/startMark';
@@ -37,6 +37,21 @@ const LEANING_FPS = 60;
  * seconds. */
 const LEAN_EASE = 0.35;
 
+/** About how much goes up to the chip in one step of the warm-up. */
+const STEP_BYTES = 8 * 1024 * 1024;
+
+/** A texture's pixels, in bytes, near enough. */
+function sizeOf(texture: {image: unknown}): number {
+  const image = texture.image as {
+    data?: ArrayBufferView;
+    width?: number;
+    height?: number;
+  } | null;
+  return (
+    image?.data?.byteLength ?? (image?.width ?? 0) * (image?.height ?? 0) * 4
+  );
+}
+
 /** The canvas and renderer a match may take, and the view that warmed them. */
 export interface Stage {
   readonly canvas: HTMLCanvasElement;
@@ -60,6 +75,12 @@ interface Warming {
 }
 
 let warming: Warming | null = null;
+
+/** The page's small sign that the village is on its way (index.html). */
+function awaited(on: boolean): void {
+  const sign = document.getElementById('village-wait');
+  if (sign) sign.hidden = !on;
+}
 
 /** Wait until the page is shown and has a moment to spare. */
 async function calm(): Promise<void> {
@@ -109,6 +130,7 @@ export function warmUp(): void {
     still: new AbortController(),
   };
   warming = w;
+  awaited(true);
   void rehearse(w).catch((error: unknown) => {
     // Nothing is lost: the match makes what it is not handed.
     console.warn('[warm] the rehearsal failed:', error);
@@ -119,21 +141,25 @@ export function warmUp(): void {
 async function rehearse(w: Warming): Promise<void> {
   await calm();
   if (w.cancelled) return;
-  warmGroundTextures();
-  await calm();
-  if (w.cancelled) return;
+  // Painted beside the page, by workers of their own, while the rest comes.
+  const ground = readyGroundTextures();
   // The match's own worker, its code loaded and waiting for a world.
   w.host = new WorkerSimHost('sim');
   await calm();
   if (w.cancelled) return;
   // The view takes the art in as soon as it is there, so have it first.
-  await loadGameArt();
+  const [art] = await Promise.all([loadGameArt(), ground]);
   await calm();
   if (w.cancelled) return;
   const village = menuVillage();
   const buffer = new ArrayBuffer(SAB_BYTES);
   const people = new SabWriter(buffer);
-  people.publish(village.step(0), 1);
+  const rows = village.step(0);
+  people.publish(rows, 1);
+  // The first part of the art is cut to this village (artSplit.ts). Should it
+  // have gained a design since the art was made, all of it is waited for.
+  if (art && !art.covers(village.world, rows)) await art.complete;
+  if (w.cancelled) return;
   // Laid out, so that it has the window's size, but not seen yet.
   const canvas = document.createElement('canvas');
   canvas.className = 'rehearsal';
@@ -166,13 +192,24 @@ async function rehearse(w: Warming): Promise<void> {
   await w.rehearsal.compile();
   await drained(gl);
   startMark('warm-compiled', true);
-  // The pictures up to the chip, one to a step: the atlas is large.
+  // The pictures up to the chip, a step's worth at a time: the atlas is
+  // large and goes alone, the rest are small and many.
+  let given = 0;
   for (const texture of w.rehearsal.holds().textures) {
-    await calm();
-    if (w.cancelled) return;
+    if (given === 0) {
+      await calm();
+      if (w.cancelled) return;
+    }
+    // The atlas may have been put in another's place meanwhile.
+    const large = sizeOf(texture) >= STEP_BYTES;
+    if (large && !w.rehearsal.holds().textures.has(texture)) continue;
     w.rehearsal.renderer.initTexture(texture);
+    given += sizeOf(texture);
+    if (given < STEP_BYTES) continue;
     await drained(gl);
+    given = 0;
   }
+  await drained(gl);
   startMark('warm-uploaded', true);
   await calm();
   if (w.cancelled) return;
@@ -183,10 +220,26 @@ async function rehearse(w: Warming): Promise<void> {
     programs: w.rehearsal.renderer.info.programs?.length ?? 0,
   });
   // The stand-in shapes are nothing to look at.
-  if (w.cancelled || w.rehearsal.stats().art !== 'on') return;
-  show(w, w.rehearsal, canvas, dt => {
+  if (w.cancelled) return;
+  // With the art or not at all: there is nothing more to wait for.
+  awaited(false);
+  if (w.rehearsal.stats().art !== 'on') return;
+  const redraw = show(w, w.rehearsal, canvas, dt => {
     people.publish(village.step(dt), 1);
   });
+  // Drawn again when its textures come whole, which a still village (reduced
+  // motion) would else never show.
+  await art?.sharpen(w.rehearsal.renderer);
+  redraw();
+  // What the village does not show comes after it: handed to the chip now,
+  // so that a match finds it there.
+  await art?.complete;
+  for (const texture of art?.laterTextures() ?? []) {
+    await calm();
+    if (w.cancelled) return;
+    w.rehearsal.renderer.initTexture(texture);
+    await drained(gl);
+  }
 }
 
 /** Show the village and keep it going, until the match takes it. */
@@ -195,7 +248,7 @@ function show(
   view: WorldView,
   canvas: HTMLCanvasElement,
   walk: (dt: number) => void,
-): void {
+): () => void {
   const {signal} = w.still;
   canvas.classList.add('lit');
   const calmly = matchMedia('(prefers-reduced-motion: reduce)');
@@ -246,6 +299,9 @@ function show(
     },
     {signal},
   );
+  return () => {
+    drawn = false;
+  };
 }
 
 /**
@@ -258,6 +314,7 @@ export function takeWarm(kind: 'sim' | 'net'): {
 } {
   const w = warming;
   warming = null;
+  awaited(false);
   if (!w) return {host: null, stage: null};
   w.cancelled = true;
   w.still.abort();
@@ -295,6 +352,7 @@ export function takeWarm(kind: 'sim' | 'net'): {
 export function coolDown(): void {
   const w = warming;
   warming = null;
+  awaited(false);
   if (!w) return;
   w.cancelled = true;
   w.still.abort();

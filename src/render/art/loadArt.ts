@@ -5,9 +5,12 @@ import type * as THREE from 'three';
  */
 import {loadArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
 import type {BuildingSnap, MapSnapshot} from '../../protocol/messages.ts';
+import type {UnitRow} from '../../protocol/sabLayout.ts';
 import {fogged, type Fog} from '../fog.ts';
 import {startMark} from '../startMark.ts';
+import type {ViewWorld} from '../viewApi.ts';
 import {artDepthMaterial, artMaterial} from './artMaterial.ts';
+import {castOf, type Cast, type LaterArt} from './artSplit.ts';
 import {ArtAtlas, type AtlasLayers} from './atlas.ts';
 import {BuildingKit, type BuildingSnapshot} from './buildingKit.ts';
 import {BuildingLayer} from './buildingLayer.ts';
@@ -16,8 +19,8 @@ import {LandscapeKit} from './landscapeKit.ts';
 import {LandscapeLayer} from './landscapeLayer.ts';
 import {decodePack, encodePack} from './pack.ts';
 import {PeopleLayer} from './peopleLayer.ts';
-import {SHIPPED_ART} from './shippedArt.ts';
-import {makeUnitKit, type UnitKit} from './unitKit.ts';
+import {fetchShippedArt, SHIPPED_ART} from './shippedArt.ts';
+import {makeUnitKit, type PersonModel, type UnitKit} from './unitKit.ts';
 
 /** What goodsLayer.ts draws one view's goods with. */
 export interface GoodsArt {
@@ -44,10 +47,22 @@ export interface GameArt {
   ): LandscapeLayer;
   /** How long loading took, in milliseconds, for the console and tests. */
   loadMs: number;
-  /** Resolves when every texture's pixels are in. From a pack they arrive
+  /** Resolves when every texture has pixels. From a pack they arrive
    * apart from the rest, so a layer made before then may be set up and have
-   * its shaders compiled, but not be drawn. */
+   * its shaders compiled, but not be drawn. A build's may be small ones
+   * first. */
   ready: Promise<void>;
+  /** Resolves when every design is here. A build's come in two parts
+   * (artSplit.ts), and until then only what the village behind the menu
+   * shows may be drawn: `covers` says whether a world is that. */
+  complete: Promise<void>;
+  covers(world: Pick<ViewWorld, 'buildings'>, units: UnitRow[]): boolean;
+  /** The textures that came with the second part, for a warm-up to hand the
+   * chip before a match asks. */
+  laterTextures(): THREE.Texture[];
+  /** Gives `renderer` the textures whole, once they are here, if it has
+   * smaller ones; resolves when it draws with them (ArtAtlas.sharpen). */
+  sharpen(renderer: THREE.WebGLRenderer): Promise<void>;
 }
 
 /** What the pack holds: everything loadArt makes the layers from. */
@@ -65,29 +80,46 @@ function packOff(): boolean {
   return new URLSearchParams(location.search).get('pack') === '0';
 }
 
+interface Stored {
+  bytes: ArrayBuffer | null;
+  pixels: Promise<Uint8Array>;
+  /** The pixels at a quarter of the size, which a build has too. */
+  small?: Promise<Uint8Array>;
+  /** The second part of a build's pack. */
+  rest?: Promise<ArrayBuffer>;
+  /** The key to send a pack under, where the dev server wants one. */
+  key: string | null;
+}
+
 /** The pack the dev server holds for the current sources, or null and the key
  * to send one under. The atlas's pixels are asked for in the same breath, and
  * come as a promise of their own. */
-async function fetchPack(): Promise<{
-  bytes: ArrayBuffer | null;
-  pixels: Promise<Uint8Array>;
-  key: string | null;
-}> {
-  const at = SHIPPED_ART ? `/art/${SHIPPED_ART}` : '/artpack/current';
-  const pixels = fetch(`${at}.atlas`).then(async response => {
+async function fetchPack(): Promise<Stored> {
+  const pixels = fetch('/artpack/current.atlas').then(async response => {
     if (!response.ok) throw new Error(`no atlas: ${response.status}`);
     return new Uint8Array(await response.arrayBuffer());
   });
   // A pack that is not there leaves this unread.
   pixels.catch(() => undefined);
   try {
-    const response = await fetch(SHIPPED_ART ? `${at}.pack` : at);
+    const response = await fetch('/artpack/current');
     const key = response.headers.get('X-Art-Key');
     if (!response.ok) return {bytes: null, pixels, key};
     return {bytes: await response.arrayBuffer(), pixels, key};
   } catch {
     return {bytes: null, pixels, key: null};
   }
+}
+
+/** The art a build carries, which the page asked for as it started. */
+async function shippedPack(): Promise<Stored> {
+  const art = fetchShippedArt();
+  const bytes = (buffer: ArrayBuffer): Uint8Array => new Uint8Array(buffer);
+  const pixels = art.whole.then(bytes);
+  const small = art.small.then(bytes);
+  for (const file of [pixels, small]) file.catch(() => undefined);
+  art.rest.catch(() => undefined);
+  return {bytes: await art.pack, pixels, small, rest: art.rest, key: null};
 }
 
 /** Sends what was assembled, once the match is up, so that the next start
@@ -160,9 +192,11 @@ export async function loadArt(
   // A build has no pieces, only the finished art.
   const pieces = SHIPPED_ART ? null : loadArtLibrary('/art/');
   pieces?.catch(() => undefined);
-  const stored = packOff()
-    ? {bytes: null, pixels: Promise.resolve(new Uint8Array()), key: null}
-    : await fetchPack();
+  const stored: Stored = SHIPPED_ART
+    ? await shippedPack()
+    : packOff()
+      ? {bytes: null, pixels: Promise.resolve(new Uint8Array()), key: null}
+      : await fetchPack();
   let kits: Kits | null = null;
   if (stored.bytes) {
     startMark('art-pack-fetched');
@@ -179,7 +213,7 @@ export async function loadArt(
   let goods: GoodsKit;
   let landscape: LandscapeKit;
   if (kits) {
-    atlas = ArtAtlas.restore(kits.atlas, stored.pixels);
+    atlas = ArtAtlas.restore(kits.atlas, stored.pixels, stored.small);
     buildings = BuildingKit.restore(kits.buildings, pieces, atlas);
     units = kits.units;
     goods = GoodsKit.restore(kits.goods);
@@ -219,12 +253,36 @@ export async function loadArt(
       );
     }
   }
+  const later: THREE.Texture[] = [];
+  const complete = (stored.rest ?? Promise.resolve(null)).then(bytes => {
+    if (!bytes) return;
+    const rest = decodePack(bytes) as LaterArt;
+    buildings.add(rest.buildings);
+    const people = units.people as Map<string, PersonModel>;
+    for (const [key, model] of rest.people) {
+      people.set(key, model);
+      later.push(model.bake.texture);
+    }
+    startMark('art-complete');
+  });
+  complete.catch(() => undefined);
+  const covers = (world: Pick<ViewWorld, 'buildings'>, rows: UnitRow[]) => {
+    const cast: Cast = castOf(world.buildings.values(), rows);
+    return (
+      [...cast.buildings].every(name => buildings.has(name)) &&
+      [...cast.people].every(name => units.people.has(name))
+    );
+  };
   const loadMs = performance.now() - start;
   console.info(
     `Art ready in ${loadMs.toFixed(0)} ms (${kits ? 'from the pack' : 'assembled'}), ` +
       `${atlas.layers} textures.`,
   );
   void atlas.ready.then(() => startMark('art-pixels'));
+  void atlas.whole.then(
+    () => startMark('art-whole'),
+    () => undefined,
+  );
   return {
     goods: fog => ({
       kit: goods,
@@ -238,5 +296,10 @@ export async function loadArt(
       new LandscapeLayer(landscape, atlas, fog, map, standing, tick),
     loadMs,
     ready: atlas.ready,
+    complete,
+    covers,
+    laterTextures: () => later,
+    sharpen: renderer =>
+      atlas.sharpen(renderer).then(() => startMark('art-sharp')),
   };
 }

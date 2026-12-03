@@ -1,5 +1,10 @@
 import type {LobbyResult} from '../net/lobbyClient';
-import {ART_POSSIBLE} from '../render/art/shippedArt.ts';
+import {
+  ART_POSSIBLE,
+  fetchShippedArt,
+  SHIPPED_ART,
+} from '../render/art/shippedArt.ts';
+import {groundBytes} from '../render/groundBytes.ts';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {WORLD_SAVE_VERSION, canReadSave} from '../shared/saveVersion';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
@@ -425,7 +430,20 @@ function isTextEntry(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.isContentEditable;
 }
 
+/** What every screen that draws a valley wants first, asked for as the page
+ * starts, before the match's own code: a build's art, the most there is to
+ * download, and the ground's paintings. */
+function startEarly(): void {
+  const key = screenKey();
+  if (key !== 'menu' && !key.startsWith('match:')) return;
+  void groundBytes();
+  if (SHIPPED_ART && new URLSearchParams(location.search).get('art') !== '0') {
+    fetchShippedArt(key !== 'menu');
+  }
+}
+
 async function boot(): Promise<void> {
+  startEarly();
   // Right-click gives orders, and long-press will be a command gesture.
   document.addEventListener('contextmenu', e => {
     if (!isTextEntry(e.target)) e.preventDefault();

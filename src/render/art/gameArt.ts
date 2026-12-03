@@ -1,6 +1,6 @@
 /**
  * The way in to the licensed art. A dev server serves it from the private art
- * folder (build/privateArtPlugin.ts), and a production build carries it as two
+ * folder (build/privateArtPlugin.ts), and a production build carries it as
  * finished files (build/shipArtPlugin.ts). Tests, and builds made without the
  * art, get null, and the view draws its stand-in shapes.
  *

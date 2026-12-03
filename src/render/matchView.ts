@@ -381,6 +381,8 @@ export function createMatchView(
   // with the private folder is a second or so, once for the page.
   let artState: ViewStats['art'] = 'loading';
   let disposed = false;
+  /** Asks for the art's whole pictures, once, after the first frame with it. */
+  let sharpen: (() => void) | null = null;
   // The art's own steps, then the shaders of the three layers.
   const STEPS = ART_STEPS + 3;
   const progress = (done: number): void => init.onProgress?.(done, STEPS);
@@ -388,6 +390,13 @@ export function createMatchView(
     const unwatch = watchArtProgress(progress);
     const art = await loadGameArt().finally(unwatch);
     if (!art || disposed) {
+      artState = 'none';
+      return;
+    }
+    // A match may need any design; the village behind the menu only those
+    // that came first.
+    if (!init.backdrop) await art.complete;
+    if (disposed) {
       artState = 'none';
       return;
     }
@@ -433,6 +442,12 @@ export function createMatchView(
     progress(STEPS);
     artState = 'on';
     mark('art-on');
+    // Once a picture is drawn: until then there are only the small ones.
+    sharpen = () => {
+      void art.sharpen(renderer).catch((error: unknown) => {
+        console.warn('The art stays soft:', error);
+      });
+    };
   };
 
   const frames = new FramesInFlight(
@@ -733,6 +748,8 @@ export function createMatchView(
       markers.end();
       renderer.render(scene, camera.three);
       frames.drawn();
+      sharpen?.();
+      sharpen = null;
       return true;
     },
     pick(clientX, clientY) {

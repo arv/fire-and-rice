@@ -564,8 +564,8 @@ form of its own, see below).
   it four seconds after the match is up (`PUT /artpack/current?key=`; the
   server takes only the current key, atlas first, and drops the packs of
   other keys). That is the one slow start after an edit.
-- Loopback only, dev server only, like `/art/`. A production build has none of
-  this and starts as before.
+- Loopback only, dev server only, like `/art/`. A production build sends the
+  art in a form of its own ([below](#in-a-production-build)).
 - `?pack=0` assembles the long way and keeps no pack, for comparing the two.
   The art preview (tools/art) does not use the pack: live editing there is as
   it was.
@@ -574,9 +574,9 @@ Other changes to the start:
 the art starts loading with the world (a page that comes straight to a match
 no longer waits for the menu to ask); the three layers' shaders compile
 together (`compileAsync` in parallel, so the driver works on them side by
-side); the ground's painted textures, a one-off, are painted while the world is
-made on its worker (and by the menu while idle) instead of in the first match's
-view.
+side); the ground's three paintings, a one-off, are painted by a worker each,
+asked for as the page starts (`src/render/groundBytes.ts`), instead of on the
+page's thread.
 
 **The menu gets the match ready** (`src/app/warmStart.ts`, 2026-12-02). Shader
 programs belong to the WebGL context that compiled them, so the menu draws a
@@ -606,13 +606,8 @@ programs do not move with load: raise one on purpose, with the reason, when
 the art really grows). `tools/perf/shots.mjs` takes the same seed and camera
 from the pack and from the pieces.
 
-What the pack does not do yet: for a deployed build the art cannot come from
-`.cache` or the dev server. The pack is the form it would be shipped in (one
-fetch for the geometry, one for the pixels, no GLB or PNG decode in the
-browser), but it is plain numbers and so easy to take out of the browser. The
-licence's rule that players cannot easily extract the models still wants an
-answer: a compressed or encrypted pack, decoded in a worker, and GPU-compressed
-layers in place of 84 MB of RGBA. None of it is done.
+A build ships the pack in a form of its own: see [In a production
+build](#in-a-production-build).
 
 Measured on 2026-12-02 in a quiet minute (load average 10 to 17, the Mac was
 at 300 to 1000 for hours before), one fresh Chrome per run, three runs each,
@@ -647,12 +642,109 @@ trees at the edge, which are probably the time they were drawn at (`shots.mjs`, 
 
 ### In a production build
 
-`pnpm build` carries the art (`build/shipArtPlugin.ts`): `dist/art/<key>.pack` and
-`.atlas`, about 283 MB, not compressed. If they are not made for the current
-designs, `tools/art/shipArt.mjs` makes them first, in a headless Chrome on a dev
-server of its own (about 10 s; `CHROME` names another browser). A build has no
-loose pieces, so it holds every stage of a paddy and joins the upgrades on. With
-no art folder, or `SERF_ART=off`, the build draws the stand-in shapes.
+`pnpm build` carries the art (`build/shipArtPlugin.ts`). If its files are not
+made for the current designs, `tools/art/shipArt.mjs` makes them first: a
+headless Chrome on a dev server of its own assembles the art (about 5 s;
+`CHROME` names another browser), and `build/compressArt.ts` packs it (about
+15 s). A build has no loose pieces, so it holds every stage of a paddy and
+joins the upgrades on. With no art folder, or `SERF_ART=off`, the build draws
+the stand-in shapes.
+
+**What is sent** (2026-12-03), under `dist/art/`, named by a hash of the art's
+sources and of the code that packs it:
+
+| File | Holds | Sent | Unpacked |
+|---|---|---|---|
+| `<key>.pack.bin` | the pack, as far as the menu's village needs it, with all the goods and the landscape | 3.4 MB | |
+| `<key>.low.bin` | the atlas's 33 layers at 256² | 1.3 MB | 9 MB |
+| `<key>.rest.bin` | every other building and person | 9.3 MB | |
+| `<key>.atlas.bin` | the layers at 1024², as they were | 10.1 MB | 138 MB |
+
+Before, it was the two unpacked files, 302 MB (61 MB through `vite preview`,
+which gzips them as they go; the game's own server sent all of it).
+
+- **The form** (`src/render/art/shipCodec.ts`): zstd, level 19 with a 128 MB
+  window, after two rewrites that leave each array the same length. Positions,
+  normals, colours, the art's UVs and the baked bones are rounded (positions to
+  an eighth of a millimetre, UVs to a sixteenth of a texel) and written as
+  steps between neighbours (the same bone a frame before, for the bake). The
+  rest only has its bytes gathered into lanes, which loses nothing. The atlas
+  is not rounded at all: its pixels are the same to the byte.
+- **The names end `.bin`** so that a plain file server leaves them alone
+  (`vite preview` gzips what it has no type for). The game's server
+  (`server/src/index.ts`) lets the browser keep them for good.
+- **The pack is in two parts** (`artSplit.ts`, after Erik, 2026-12-03: "maybe
+  only load the models needed for the start screen initially"). The first holds
+  the buildings and people of `menuVillage.ts`, which `build/compressArt.ts`
+  reads when a build is made. The village is drawn with the first alone; a
+  match waits for both. A village that has gained a design since the art was
+  made waits for both too (`GameArt.covers`), so it is never drawn with one
+  missing. Compressed apart, the two come to 0.9 MB more than one did. The menu
+  fetches them one after the other; a page that opens on a match fetches both at
+  once. The second part's bake textures go to the chip while the menu is idle.
+- **The page asks for them as it starts** (`fetchShippedArt` in
+  `shippedArt.ts`, called by `main.ts`), not after the match's code has come.
+  Each is fetched and unpacked in a worker of its own (`artWorker.ts`, with
+  the zstd decoder three.js carries), about 0.2 s for the pack.
+- **Soft textures first.** The whole atlas is asked for once the pack is in.
+  The village, or a match, is first drawn with the 256² layers, however fast the
+  line: handing the chip all 138 MB at once took a quarter of a second of the
+  wait. After that first frame `ArtAtlas.sharpen` writes the whole ones a layer
+  a frame, makes the mipmaps and swaps the arrays, about half a second after
+  they are all here. Nothing stops or moves.
+- **A sign of waiting** (`#village-wait` in `index.html`, set by
+  `warmStart.ts`): a small brush circle in the menu's bottom right corner while
+  the village is on its way, seen only after a second, still under reduced
+  motion, and gone when the village shows. It has a corner of its own, so
+  nothing moves.
+- The warm-up's uploads go 8 MB to a step; one texture to a step spent 0.6 s
+  waiting between forty small ones.
+
+#### Times
+
+Measured with `node tools/perf/prod.mjs <dist>`, which serves a build, paces it
+through a proxy of its own (DevTools' throttling does not reach what a worker
+fetches), and drives headless Chrome with a new profile.
+
+Medians of three runs each, before and after in turn, on 2026-12-03 (load
+average 1.5 to 6), 2560×1440, served by `vite preview` as the playtest build is.
+"Village" is from asking for the page to the village's first presented frame;
+"files in" is from the last file it needs being fetched, which is what the one
+second Erik allows is held against.
+
+| Visit | Line | Before | After | Files in to picture | Sent, before and after |
+|---|---|---|---|---|---|
+| first: village | localhost | 2.99 s | **0.79 s** | 0.59 s | 61 MB, 24 MB |
+| first: village | 200 Mbit/s | 4.31 s | **0.92 s** | 0.52 s | the same |
+| first: village | 50 Mbit/s | 12.35 s | **1.61 s** | 0.50 s | the same |
+| repeat: village | cached | 1.77 s | **0.74 s** | 0.60 s | 0, 0 |
+| match's address: first frame | localhost | 2.24 s | **0.57 s** | 0.21 s | 61 MB, 24 MB |
+| match's address: first frame | 200 Mbit/s | 3.54 s | **1.12 s** | 0.19 s | the same |
+| match's address: first frame | 50 Mbit/s | 11.58 s | **3.01 s** | 0.18 s | the same |
+| Start from the menu | all | 0.14 s | 0.14 s | | 0, 0 |
+
+From the game's own server, which sent the old files as they were (297 MB): the
+village 15.0 s to 0.90 s at 200 Mbit/s, 54 s to 1.8 s at 50, and 1.9 s to
+0.81 s on localhost. The textures are whole 0.4 to 0.5 s after the village on a
+fast line or from the cache, and at about 5.3 s on 50 Mbit/s.
+
+The page's process holds 0.66 to 0.70 GB once settled, from 0.84 to 0.95; its
+highest while starting is about what it was (up to 0.95 GB, from 0.93), and the
+graphics process is unchanged at about 0.33 GB. A match runs at 60 frames a
+second before and after.
+
+What would help next, on a 50 Mbit/s line: the first part and the small
+textures, 4.7 MB, still take most of a second to arrive; the landscape, a fifth
+of the first part, has more kinds than the village shows. Once the files are here, what is left of the half second is making
+the view (the ground's mesh and its colours), uploading the shapes and small
+textures, and the first frame.
+
+Weighed and not taken. GPU-compressed layers (KTX2, BC7 or ASTC): at 8
+bits a texel they would be more to download than the lossless atlas is now, and
+they change the paint. Lossless WebP came to 11.1 MB against zstd's 10.1; lossy
+WebP to 3 MB, but its halved colour shifts texels of the palette sheet by up to
+142 steps of 255. gzip, which the browser has built in, came to twice zstd's
+size.
 
 ### Goods
 
