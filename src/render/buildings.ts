@@ -37,7 +37,7 @@ import type {MapView} from '../sim/map.ts';
 import type {ArtModel} from './art/buildingKit.ts';
 import type {BuildingLayer} from './art/buildingLayer.ts';
 import {jettyPieces, pierPieces, type JettyPiece} from './art/jettyPieces.ts';
-import type {Smoke} from './art/smoke.ts';
+import {smokeKindOf, type Smoke} from './art/smoke.ts';
 import {
   buildingModel,
   scaffoldModel,
@@ -547,7 +547,14 @@ export class Buildings {
         // Asked whether or not it works: a banked fire still trails smoke.
         const lit = working && b.staffed && b.state === BuildingState.built;
         const at = this.#flue(b, chimney, entry.stance.turn);
-        this.#plumes.chimney(b.id, at.x, floor + chimney.y, at.z, lit);
+        this.#plumes.chimney(
+          b.id,
+          at.x,
+          floor + chimney.y,
+          at.z,
+          lit,
+          smokeKindOf(buildingDef(b.type).key),
+        );
       } else if (chimney && working) {
         const at = this.#flue(b, chimney, entry.stance.turn);
         this.#drawSmoke(b.id, at, floor + chimney.y, nowMs);
