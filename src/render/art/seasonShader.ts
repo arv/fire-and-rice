@@ -261,7 +261,10 @@ ${SEEDS}
     ? mix( frostDeep, frostMint, frostCover * 2.0 )
     : mix( frostMint, ${SNOW_ALBEDO}, frostCover * 2.0 - 1.0 );
   float leafFrost = vSeasonC.w * mix( 0.4, 0.95, frostCover * frostCover );
-  float boughFrost = uSnow * smoothstep( 0.45, 0.85, frostUp ) * 0.9;
+  // Bark keeps a line of snow on its upper side and, over that, a dusting
+  // that thickens up among the twigs and fades down the trunk.
+  float barkDust = 0.3 * smoothstep( 0.5, 0.85, transformed.y ) * smoothstep( -0.2, 0.6, frostUp );
+  float boughFrost = uSnow * min( 1.0, smoothstep( 0.45, 0.85, frostUp ) * 0.9 + barkDust );
   vSeasonFrost = vec4( frostColour, mix( boughFrost, leafFrost, vSeasonLeafy ) );
   vSeasonFrost.rgb = mix( ${SNOW_ALBEDO}, vSeasonFrost.rgb, vSeasonLeafy );
 }`;
