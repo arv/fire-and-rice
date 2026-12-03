@@ -160,7 +160,7 @@ let woven: THREE.DataTexture | null = null;
 
 /** Homespun, as light and dark to go over a colour: brush strokes along the
  * hang of it, the weave, and rubbed patches. */
-function homespun(): THREE.DataTexture {
+export function homespun(): THREE.DataTexture {
   if (woven) return woven;
   const next = random(23);
   const size = 256;

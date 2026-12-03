@@ -104,8 +104,8 @@ export const roofSnow = {value: 0};
  * noise fixed to the building, so that it neither swims nor repeats from one
  * house to the next. Its edges are soft and frosted. As it melts the patches
  * shrink, the steep parts first. Enough of a roof shows through that thatch
- * and the two kinds of tile still tell the tiers apart. A field (`aFit`) has
- * its own look and is left, and so is the owner's colour.
+ * and the two kinds of tile still tell the tiers apart. The owner's
+ * colour is left.
  */
 export function snowyRoofs(material: THREE.Material, fitted = true): void {
   const before = material.onBeforeCompile.bind(material);
@@ -129,12 +129,13 @@ export function snowyRoofs(material: THREE.Material, fitted = true): void {
   roofM = roofM * instanceMatrix;
   #endif
   vRoofUp = normalize( mat3( roofM ) * normal ).y;
-  ${fitted ? '// Not a field, which has its own snow.\n  if ( aFit != 0.0 ) vRoofUp = 0.0;' : ''}
+  ${fitted ? '// Banks and leaves hold a little less than a ledge.\n  if ( aFit != 0.0 ) vRoofUp *= 0.97;' : ''}
   // Where on the building, in tiles across and metres up: the building's
   // own place, so that the noise goes with it.
   vRoofAt = vec3( mat3( roofM ) * vec3( transformed.x, 0.0, transformed.z ) ).xzy;
   vRoofAt.xy += roofM[3].xz;
   vRoofAt.z = transformed.y;
+  ${fitted ? '// A field lies open to it all.\n  if ( aFit != 0.0 ) vRoofAt.z = 5.0;' : ''}
 }`,
       );
     shader.fragmentShader = shader.fragmentShader

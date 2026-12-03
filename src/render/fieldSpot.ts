@@ -2,13 +2,14 @@
  * Where a farmer is drawn while working a paddy. The sim stands the farmer on
  * the paddy's door tile, outside the field. The view walks them out into it,
  * and they work their way slowly up and down the south-west plot between the
- * rows of hills, feet in the mud under the water, as the art lays it out
+ * rows of hills, which bend with its banks, feet in the mud under the water, as the art lays it out
  * (tools/art/designs/buildings/ricePaddy.ts). The sim never hears of it.
  */
 import {
   PADDY_BED,
   PADDY_PLOTS,
 } from '../../tools/art/designs/buildings/ricePaddy.ts';
+import {fromOutline, onRows} from '../../tools/art/lib/outline.ts';
 import {METRES_PER_TILE} from '../../tools/art/recipes/types.ts';
 import {doorTile, type Facing} from '../sim/footprint.ts';
 
@@ -40,7 +41,31 @@ export interface FieldSpot {
 const LANE = 0.52;
 const PACE = 0.12;
 /** Kept this far in from the plot's banks, in metres. */
-const INSET = 0.45;
+const INSET = 0.5;
+
+/** The lanes between the rows of the south-west plot: how far across the rows
+ * each is, and where along them it starts and ends. */
+const LANES = lanes();
+
+function lanes(): {across: number; from: number; to: number}[] {
+  const {outline, rows} = PADDY_PLOTS[2]!;
+  const out = [];
+  const step = 0.1;
+  // Half a row's spacing off the rows themselves.
+  for (let across = -2.21; across < 2.3; across += LANE) {
+    const inside = (s: number): boolean =>
+      fromOutline(...onRows(rows, across, s), outline) < -INSET;
+    if (!inside(0)) continue;
+    let from = 0;
+    let to = 0;
+    while (inside(from - step)) from -= step;
+    while (inside(to + step)) to += step;
+    out.push({across, from, to});
+  }
+  return out;
+}
+
+const WALK = LANES.reduce((sum, l) => sum + l.to - l.from, 0);
 
 /** Near enough the door's middle, in tiles, to be at it. */
 const AT_DOOR = 0.8;
@@ -72,31 +97,34 @@ export function fieldSpot(
   id: number,
   seconds: number,
 ): FieldSpot {
-  const [west, east, north, south] = PADDY_PLOTS[1];
-  const w0 = west + INSET;
-  const lanes = Math.max(1, Math.floor((east - INSET - w0) / LANE) + 1);
-  const length = south - north - INSET * 2;
-  const total = lanes * length;
-  const s = (seconds * PACE + id * 7.3) % (total * 2);
+  const {rows} = PADDY_PLOTS[2]!;
+  const s = (seconds * PACE + id * 7.3) % (WALK * 2);
   // There and back across all the lanes.
-  const along = s < total ? s : total * 2 - s;
-  const lane = Math.min(lanes - 1, Math.floor(along / length));
-  const into = along - lane * length;
-  const down = (lane % 2 === 0) === s < total;
-  const mx = w0 + lane * LANE;
-  const mz = down ? north + INSET + into : south - INSET - into;
+  let along = s < WALK ? s : WALK * 2 - s;
+  let n = 0;
+  while (n < LANES.length - 1 && along > LANES[n]!.to - LANES[n]!.from) {
+    along -= LANES[n]!.to - LANES[n]!.from;
+    n++;
+  }
+  const lane = LANES[n]!;
+  const up = n % 2 === 0;
+  const at = up ? lane.from + along : lane.to - along;
+  const [mx, mz] = onRows(rows, lane.across, at);
+  // The way the lane runs here, and which way along it they go.
+  const way = up === s < WALK ? 0.05 : -0.05;
+  const [nx, nz] = onRows(rows, lane.across, at + way);
   // The model is turned about its middle, then scaled to tiles.
   const c = Math.cos(field.turn);
-  const n = Math.sin(field.turn);
+  const sn = Math.sin(field.turn);
   const half = field.side / 2;
-  const wx = (mx * c + mz * n) / METRES_PER_TILE;
-  const wz = (-mx * n + mz * c) / METRES_PER_TILE;
-  // Walking south in the model when going down the lane.
-  const dz = down ? 1 : -1;
+  const wx = (mx * c + mz * sn) / METRES_PER_TILE;
+  const wz = (-mx * sn + mz * c) / METRES_PER_TILE;
+  const dx = nx - mx;
+  const dz = nz - mz;
   return {
     x: field.x + half + wx,
     y: field.y + half + wz,
     rise: PADDY_BED / METRES_PER_TILE,
-    heading: Math.atan2(dz * n, dz * c),
+    heading: Math.atan2(dx * c + dz * sn, -dx * sn + dz * c),
   };
 }

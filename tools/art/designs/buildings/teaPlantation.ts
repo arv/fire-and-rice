@@ -61,7 +61,6 @@ const teaPlantation: BuildingRecipe = {
           bank: 0,
           bed: 0,
           plots: [],
-          round: 0,
           yard: {rect: [-3.4, 2.9, -3.5, 3.5], height: SOIL},
         },
         grass: 0x5c8a2a,

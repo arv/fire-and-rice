@@ -17,6 +17,8 @@
  */
 import * as THREE from 'three';
 import type {FieldPart, PlantRows, Rect} from '../recipes/types.ts';
+import {homespun} from './cloth.ts';
+import {boundsOf, fromOutline, onRows} from './outline.ts';
 
 const RADIANS = Math.PI / 180;
 /**
@@ -30,7 +32,7 @@ const DRAPED = -1;
  * where the landscape is drawn over it. */
 const UNDER = -0.12;
 /** How far past the footprint the sheet reaches. */
-const BEYOND = 0.5;
+const BEYOND = 1;
 /** The ground sheet's squares. */
 const CELL = 0.14;
 
@@ -156,26 +158,36 @@ interface Spot {
 }
 
 function spot(g: Ground, seed: number, x: number, z: number): Spot {
-  // The plots' edges wander by a hand's breadth.
-  const wander = (noise(x * 1.4, z * 1.4, seed) - 0.5) * 0.16;
+  // The plots' edges wander by a hand's breadth, and crumble.
+  const wander =
+    (noise(x * 1.4, z * 1.4, seed) - 0.5) * 0.18 +
+    (noise(x * 4.2, z * 4.2 + 5, seed) - 0.5) * 0.09;
   let plot = Infinity;
-  for (const rect of g.plots) {
-    plot = Math.min(plot, fromRect(x, z, rect, g.round));
+  for (const outline of g.plots) {
+    plot = Math.min(plot, fromOutline(x, z, outline));
   }
   const d = plot + wander;
-  const bank = smoothstep(-0.03, 0.16, d);
+  // Steep here, trodden down there.
+  const slope = 0.07 + noise(x * 0.8 + 13, z * 0.8, seed) * 0.12;
+  const bank = smoothstep(-0.12, slope, d);
   const top =
-    g.bank +
-    (noise(x * 2.2 + 9, z * 2.2, seed) - 0.5) * 0.05 +
-    (noise(x * 6, z * 6, seed + 1) - 0.5) * 0.02;
-  let y = g.bed + (top - g.bed) * bank;
-  // Past a bund's top the field goes down under the ground, sooner here and
-  // later there, so that its edge is the bunds' and not a line.
+    g.bank * (0.72 + noise(x * 0.75 + 9, z * 0.75, seed) * 0.5) +
+    (noise(x * 2.2 + 9, z * 2.2, seed) - 0.5) * 0.07 +
+    (noise(x * 6, z * 6, seed + 1) - 0.5) * 0.03;
+  // The mud is stirred by feet: low in places, nearly dry in others.
+  const bed =
+    g.bed +
+    (noise(x * 1.1, z * 1.1 + 31, seed) - 0.5) * 0.05 +
+    (noise(x * 4, z * 4 + 7, seed) - 0.5) * 0.04;
+  let y = bed + (top - bed) * bank;
+  // Past a bund's top the field goes down into the ground, a long low slope
+  // here and a short one there, so that it has no edge of its own.
   const reach =
-    0.3 +
-    noise(x * 0.9 + 3, z * 0.9, seed) * 0.3 +
+    0.02 +
+    noise(x * 0.9 + 3, z * 0.9, seed) * 0.16 +
     (noise(x * 2.6, z * 2.6 + 8, seed) - 0.5) * 0.14;
-  const out = smoothstep(reach, reach + 0.2, d);
+  const fall = 0.4 + noise(x * 0.7 + 23, z * 0.7, seed) * 0.5;
+  const out = smoothstep(reach, reach + fall, d);
   y += (UNDER - y) * out;
   let yard = 0;
   if (g.yard) {
@@ -220,6 +232,8 @@ function ground(
     return shade(c, (fine - 0.5) * 0.5);
   };
   const grid: number[][] = [];
+  // What lies whole under the ground is left out.
+  const under: boolean[] = [];
   const colour = new THREE.Color();
   for (let j = 0; j <= n; j++) {
     const row: number[] = [];
@@ -227,13 +241,21 @@ function ground(
       const x = -reach + i * step;
       const z = -reach + j * step;
       const s = spot(g, seed, x, z);
+      under.push(s.out > 0.999 && s.yard < 0.001);
       const patch = noise(x * 1.8 + 20, z * 1.8, seed);
       const fleck = (noise(x * 7, z * 7, seed + 2) - 0.5) * 0.18;
       // The bed's mud, darker where the water laps it.
       colour.copy(colours.mud).lerp(wet, smoothstep(0.05, 0.3, s.bank));
       // Bare earth where the bank goes down, grass over its top, the grass
       // patchy and worn through in places.
-      const grassed = smoothstep(0.45 + patch * 0.3, 0.95, s.bank);
+      // Trodden bare along the top in stretches, and thin again where the
+      // bank goes down into the worn earth round the field.
+      const bare =
+        smoothstep(0.5, 0.75, noise(x * 1.1 + 61, z * 1.1, seed)) * 0.6 +
+        smoothstep(0.2, 0.9, s.out) * 0.6 * patch;
+      const grassed =
+        smoothstep(0.4 + patch * 0.35, 0.95, s.bank) *
+        (1 - Math.min(0.9, bare));
       colour.lerp(
         colours.earth,
         smoothstep(0.25, 0.55, s.bank) * (1 - grassed),
@@ -244,12 +266,21 @@ function ground(
         colours.trodden,
         smoothstep(0.3, 0.75, s.yard + (patch - 0.5) * 0.3),
       );
-      row.push(sheet.vertex(x, s.y, z, shade(colour, fleck)));
+      row.push(sheet.vertex(x, s.y, z, shade(colour, GRAIN_LIFT + fleck)));
     }
     grid.push(row);
   }
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
+      const at = j * (n + 1) + i;
+      if (
+        under[at] &&
+        under[at + 1] &&
+        under[at + n + 1] &&
+        under[at + n + 2]
+      ) {
+        continue;
+      }
       sheet.quad(
         grid[j]![i]!,
         grid[j + 1]![i]!,
@@ -342,86 +373,101 @@ function leaf(
   }
 }
 
-/** Hills in rows across a bed. */
-function plants(sheet: Sheet, rows: PlantRows, rng: () => number): void {
-  const [west, east, north, south] = rows.bed;
+/** Hills in rows over a plot, bending as it does. */
+function plants(
+  sheet: Sheet,
+  rows: PlantRows,
+  seed: number,
+  rng: () => number,
+): void {
+  const [west, east, north, south] = boundsOf(rows.plot);
   const [sx, sz] = rows.spacing;
-  const across = Math.floor((east - west - rows.margin * 2) / sx) + 1;
-  const along = Math.floor((south - north - rows.margin * 2) / sz) + 1;
-  // Centred in the bed.
-  const x0 = (west + east) / 2 - ((across - 1) * sx) / 2;
-  const z0 = (north + south) / 2 - ((along - 1) * sz) / 2;
-  const all = across * along;
+  const far = Math.hypot(east - west, south - north) / 2 + 0.6;
+  const hills: (readonly [number, number])[] = [];
+  for (let i = -Math.ceil(far / sx); i * sx <= far; i++) {
+    for (let k = -Math.ceil(far / sz); k * sz <= far; k++) {
+      const [x, z] = onRows(
+        rows.rows,
+        i * sx + (rng() - 0.5) * sx * 0.3,
+        k * sz + (rng() - 0.5) * sz * 0.35,
+      );
+      if (fromOutline(x, z, rows.plot) < -rows.margin) hills.push([x, z]);
+    }
+  }
+  // Reaped from the north, one swathe after another.
+  hills.sort((a, b) => a[1] - b[1]);
+  const all = hills.length;
   const stand = Math.round(all * (rows.share ?? 1));
   const foot = new THREE.Color(rows.foot);
   const tip = new THREE.Color(rows.tip);
   const ears = rows.ears === undefined ? null : new THREE.Color(rows.ears);
   const stubble = new THREE.Color(rows.stubble ?? 0xb59a5c);
-  for (let j = 0; j < along; j++) {
-    for (let i = 0; i < across; i++) {
-      // Reaped from the north, row by row; or thinned all over.
-      const n = j * across + i;
-      const standing = rows.reaped ? n >= all - stand : (n * 17) % all < stand;
-      const at = [
-        x0 + i * sx + (rng() - 0.5) * sx * 0.2,
-        rows.floor,
-        z0 + j * sz + (rng() - 0.5) * sz * 0.15,
-      ] as const;
-      const turn = rng() * Math.PI * 2;
-      if (!standing) {
-        if (rows.stubble === undefined) continue;
-        // Cut stalks, a hand high.
-        for (let b = 0; b < 4; b++) {
-          leaf(
-            sheet,
-            at,
-            turn + (b * Math.PI) / 2,
-            (5 + rng() * 10) * RADIANS,
-            0,
-            0.08 + rng() * 0.05,
-            0.035,
-            shade(stubble, -0.3),
-            stubble,
-          );
-        }
-        continue;
-      }
-      const light = (rng() - 0.5) * 0.14;
-      const hillFoot = shade(foot, light);
-      const hillTip = shade(tip, light);
-      for (let b = 0; b < rows.blades; b++) {
-        // The inner leaves stand up, the outer ones fan out and over.
-        const outer = b / Math.max(1, rows.blades - 1);
+  for (const [n, [x, z]] of hills.entries()) {
+    // Thinned all over, or reaped in order.
+    const standing = rows.reaped
+      ? n >= all - stand
+      : hash(n, 3, seed) < (rows.share ?? 1);
+    const at = [x, rows.floor, z] as const;
+    // It does better here than there, and worst under the banks.
+    const rich =
+      0.78 +
+      noise(x * 0.7 + 51, z * 0.7, seed) * 0.34 +
+      (noise(x * 2.1, z * 2.1 + 17, seed) - 0.5) * 0.16 -
+      0.16 * smoothstep(-0.55, -0.2, fromOutline(x, z, rows.plot));
+    const turn = rng() * Math.PI * 2;
+    if (!standing) {
+      if (rows.stubble === undefined) continue;
+      // Cut stalks, a hand high.
+      for (let b = 0; b < 4; b++) {
         leaf(
           sheet,
           at,
-          turn + b * 2.4 + (rng() - 0.5) * 0.5,
-          rows.lean * RADIANS * (0.25 + outer * 0.75 + (rng() - 0.5) * 0.2),
-          rows.arch * RADIANS * (0.5 + outer * 0.6 + rng() * 0.3),
-          rows.height * (1.05 - outer * 0.3 + (rng() - 0.5) * 0.15),
-          rows.width,
-          hillFoot,
-          hillTip,
-          true,
+          turn + (b * Math.PI) / 2,
+          (5 + rng() * 10) * RADIANS,
+          0,
+          0.08 + rng() * 0.05,
+          0.035,
+          shade(stubble, -0.3),
+          stubble,
         );
       }
-      if (!ears) continue;
-      // Heavy ears bowed out from the top of the hill.
-      for (let e = 0; e < 4; e++) {
-        const t = turn + e * 1.57 + (rng() - 0.5) * 0.6;
-        const h = rows.height * (0.62 + rng() * 0.12);
-        leaf(
-          sheet,
-          [at[0] + Math.cos(t) * 0.02, at[1] + h, at[2] + Math.sin(t) * 0.02],
-          t,
-          (35 + rng() * 15) * RADIANS,
-          (70 + rng() * 25) * RADIANS,
-          0.24,
-          0.06,
-          shade(ears, -0.12),
-          shade(ears, 0.1),
-        );
-      }
+      continue;
+    }
+    const light = (rng() - 0.5) * 0.14 + (rich - 0.95) * 0.5;
+    const hillFoot = shade(foot, light);
+    const hillTip = shade(tip, light);
+    for (let b = 0; b < rows.blades; b++) {
+      // The inner leaves stand up, the outer ones fan out and over.
+      const outer = b / Math.max(1, rows.blades - 1);
+      leaf(
+        sheet,
+        at,
+        turn + b * 2.4 + (rng() - 0.5) * 0.5,
+        rows.lean * RADIANS * (0.25 + outer * 0.75 + (rng() - 0.5) * 0.2),
+        rows.arch * RADIANS * (0.5 + outer * 0.6 + rng() * 0.3),
+        rows.height * rich * (1.05 - outer * 0.3 + (rng() - 0.5) * 0.15),
+        rows.width,
+        hillFoot,
+        hillTip,
+        true,
+      );
+    }
+    if (!ears) continue;
+    // Heavy ears bowed out from the top of the hill.
+    for (let e = 0; e < 4; e++) {
+      const t = turn + e * 1.57 + (rng() - 0.5) * 0.6;
+      const h = rows.height * rich * (0.62 + rng() * 0.12);
+      leaf(
+        sheet,
+        [at[0] + Math.cos(t) * 0.02, at[1] + h, at[2] + Math.sin(t) * 0.02],
+        t,
+        (35 + rng() * 15) * RADIANS,
+        (70 + rng() * 25) * RADIANS,
+        0.24,
+        0.06,
+        shade(ears, -0.12),
+        shade(ears, 0.1),
+      );
     }
   }
 }
@@ -437,7 +483,7 @@ function tufts(
   const g = field.ground;
   const reach = g.half + 0.3;
   const dry = grass.clone().lerp(new THREE.Color(0x9a8a4a), 0.5);
-  const tries = Math.round(reach * reach * 40);
+  const tries = Math.round(reach * reach * 70);
   for (let k = 0; k < tries; k++) {
     const x = (rng() * 2 - 1) * reach;
     const z = (rng() * 2 - 1) * reach;
@@ -445,9 +491,16 @@ function tufts(
     // On a bund's top, or where the field meets the ground: not in the beds,
     // nor out on the landscape, nor much on the yard.
     const meets = 1 - smoothstep(0.015, 0.09, Math.abs(s.y));
-    const onBund = s.bank > 0.85 ? 1 - s.out : 0;
+    const onBund = s.bank > 0.55 ? 1 - s.out : 0;
     const edge = s.bank > 0.85 ? meets : 0;
-    const place = (onBund * 0.45 + edge * 1.3) * (1 - s.yard * 0.85);
+    // It grows in company: thick here, hardly any there.
+    const thick = smoothstep(
+      0.25,
+      0.7,
+      noise(x * 0.9 + 71, z * 0.9, field.seed),
+    );
+    const place =
+      (onBund * 0.8 + edge * 1.3) * (1 - s.yard * 0.85) * (0.3 + thick * 0.9);
     if (rng() > field.tufts * place) continue;
     const long = edge > onBund;
     const blades = (long ? 6 : 5) + Math.floor(rng() * (long ? 5 : 4));
@@ -456,7 +509,8 @@ function tufts(
       long ? grass.clone().lerp(dry, rng() * 0.8) : grass,
       (rng() - 0.45) * 0.35,
     );
-    const tall = long ? 0.22 + rng() * 0.25 : 0.12 + rng() * 0.14;
+    const tall =
+      (long ? 0.22 + rng() * 0.25 : 0.14 + rng() * 0.18) * (0.8 + thick * 0.4);
     const base = Math.max(s.y, 0) - 0.03;
     for (let b = 0; b < blades; b++) {
       leaf(
@@ -471,6 +525,38 @@ function tufts(
         shade(colour, 0.2),
       );
     }
+    if (field.flowers !== undefined && onBund > 0.5 && thick > 0.6) {
+      if (rng() < 0.4) lily(sheet, x, base, z, field.flowers, rng);
+    }
+  }
+}
+
+/** A spider lily: a bare stalk and a ring of narrow petals curling back. */
+function lily(
+  sheet: Sheet,
+  x: number,
+  base: number,
+  z: number,
+  flower: number,
+  rng: () => number,
+): void {
+  const red = new THREE.Color(flower);
+  const stalk = new THREE.Color(0x5d7a34);
+  const tall = 0.34 + rng() * 0.14;
+  const turn = rng() * Math.PI * 2;
+  leaf(sheet, [x, base, z], turn, 0.06, 0.04, tall, 0.03, stalk, stalk);
+  for (let k = 0; k < 6; k++) {
+    leaf(
+      sheet,
+      [x, base + tall * 0.9, z],
+      turn + (k * Math.PI) / 3,
+      0.75 + rng() * 0.3,
+      1.1,
+      0.12,
+      0.045,
+      shade(red, -0.2),
+      shade(red, 0.25),
+    );
   }
 }
 
@@ -625,7 +711,16 @@ function hedges(
   });
 }
 
-const groundMaterial = new THREE.MeshLambertMaterial({vertexColors: true});
+/** The earth's grain is the villagers' homespun laid out large: its blots and
+ * strokes are clods and roots from the game camera, and the atlas has it. */
+const groundMaterial = new THREE.MeshLambertMaterial({
+  vertexColors: true,
+  map: homespun(),
+});
+const GRAIN = 1.3;
+/** The grain is grey, so what it lies on is painted lighter for it. */
+const GRAIN_LIFT = 0.4;
+const bushMaterial = new THREE.MeshLambertMaterial({vertexColors: true});
 const leafMaterial = new THREE.MeshLambertMaterial({vertexColors: true});
 
 export function buildField({field}: {field: Field}): THREE.Object3D {
@@ -640,10 +735,21 @@ export function buildField({field}: {field: Field}): THREE.Object3D {
     trodden: new THREE.Color(field.trodden),
   });
   const leaves = new Sheet();
-  for (const rows of field.rows) plants(leaves, rows, rng);
+  for (const rows of field.rows) plants(leaves, rows, field.seed, rng);
   if (field.tufts > 0) tufts(leaves, field, grass, rng);
   const group = new THREE.Group();
   const geometry = soil.geometry();
+  const uv = new Float32Array((soil.positions.length / 3) * 2);
+  for (let i = 0; i * 2 < uv.length; i++) {
+    // Stirred about, so that its strokes run no one way.
+    const x = soil.positions[i * 3]!;
+    const z = soil.positions[i * 3 + 2]!;
+    const stir = (noise(x * 0.8 + 5, z * 0.8 + 41, field.seed) - 0.5) * 0.7;
+    const fold = (noise(x * 0.8 + 45, z * 0.8 + 3, field.seed) - 0.5) * 0.7;
+    uv[i * 2] = (x * 0.8 + z * 0.6 + stir) / GRAIN;
+    uv[i * 2 + 1] = (z * 0.8 - x * 0.6 + fold) / GRAIN;
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   geometry.computeVertexNormals();
   const earthMesh = new THREE.Mesh(geometry, groundMaterial);
   earthMesh.receiveShadow = true;
@@ -654,7 +760,7 @@ export function buildField({field}: {field: Field}): THREE.Object3D {
     hedges(bushes, leaves, field.hedges, field.seed, rng);
     const geometry = bushes.geometry();
     geometry.computeVertexNormals();
-    const mesh = new THREE.Mesh(geometry, groundMaterial);
+    const mesh = new THREE.Mesh(geometry, bushMaterial);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     group.add(mesh);

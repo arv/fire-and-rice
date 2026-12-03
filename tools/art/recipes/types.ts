@@ -5,6 +5,7 @@
  * the camera, and the side the door is on) and y is up. `turn` is degrees
  * about the up axis.
  */
+import type {Outline, Rows} from '../lib/outline.ts';
 
 /** One tile of the game's grid, in the pack's metres. */
 export const METRES_PER_TILE = 4;
@@ -108,12 +109,14 @@ export type Rect = readonly [number, number, number, number];
 
 /** Plants in rows, one hill to a place, standing on a bed. */
 export interface PlantRows {
-  bed: Rect;
+  plot: Outline;
+  /** How the rows run in it. */
+  rows: Rows;
   /** The bed's height, where the plants stand. */
   floor: number;
-  /** Hill to hill across the rows (east to west), and along them. */
+  /** Hill to hill across the rows, and along them. */
   spacing: readonly [number, number];
-  /** How far in from the bed's edge the first row stands. */
+  /** How far in from the plot's edge the first hills stand. */
   margin: number;
   /** Leaves to a hill, their length, and how far they lean out, in
    * degrees from upright. */
@@ -130,7 +133,7 @@ export interface PlantRows {
   /** Ears of grain that hang from each hill, in this colour. */
   ears?: number;
   /** The share of hills that stand; the rest is stubble. A reaped field goes
-   * row by row from the north, a thinned one all over. */
+   * row by row from one bank, a thinned one all over. */
   share?: number;
   reaped?: boolean;
   /** The colour of what is left where the hills are gone. */
@@ -149,10 +152,8 @@ export interface FieldPart {
       /** The bunds' top and the beds' floor, over the ground, in metres. */
       bank: number;
       bed: number;
-      /** The plots, as dug: their corners are rounded and their edges wander
-       * a little. */
-      plots: readonly Rect[];
-      round: number;
+      /** The plots, as dug: their edges wander a little. */
+      plots: readonly Outline[];
       /** A dry yard, or tilled soil, at its height over the ground. */
       yard?: {rect: Rect; height: number};
     };
@@ -165,6 +166,8 @@ export interface FieldPart {
     /** Grass tufts on the banks, as a share of the places that could have
      * one. */
     tufts: number;
+    /** Spider lilies in flower among the tufts, in this colour. */
+    flowers?: number;
     rows: readonly PlantRows[];
     /** Clipped hedges along lines of points, as tea is grown: their width
      * and height in metres, the body's colour, the leaves' and the new

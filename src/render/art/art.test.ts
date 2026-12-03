@@ -2,7 +2,10 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {describe, expect, it} from 'vitest';
-import {paddyAt} from '../../../tools/art/designs/buildings/ricePaddy.ts';
+import {
+  PADDY_PLOTS,
+  paddyAt,
+} from '../../../tools/art/designs/buildings/ricePaddy.ts';
 import {bareHorse} from '../../../tools/art/lib/horse.ts';
 import {packTack, ridingTack} from '../../../tools/art/lib/horseTack.ts';
 import {partsWithin} from '../../../tools/art/lib/trim.ts';
@@ -79,7 +82,7 @@ describe('the designs the game draws', () => {
       field({field: at, grown: 1, standing}).rows;
     expect(rows('water')).toHaveLength(0);
     for (const at of ['seedlings', 'green', 'ripe'] as const) {
-      expect(rows(at)).toHaveLength(3);
+      expect(rows(at)).toHaveLength(PADDY_PLOTS.length);
       expect(rows(at).every(r => r.blades > 0 && r.share === 1)).toBe(true);
       expect(rows(at, 0.5).every(r => r.share === 0.5)).toBe(true);
     }

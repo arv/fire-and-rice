@@ -26,9 +26,10 @@
  */
 import * as THREE from 'three';
 import {
+  PADDY_PLOTS,
   PADDY_WATER,
-  PADDY_WATER_RECTS,
 } from '../../tools/art/designs/buildings/ricePaddy.ts';
+import {fromOutline} from '../../tools/art/lib/outline.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {footprintOf} from '../sim/footprint.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
@@ -388,11 +389,8 @@ export class RainFall {
           const wz = ((ty + 0.5) / PADDY_TEXELS - mz) * 4;
           const x = wx * cos - wz * sin;
           const z = wx * sin + wz * cos;
-          for (const [west, east, north, south] of PADDY_WATER_RECTS) {
-            if (x > west && x < east && z > north && z < south) {
-              data[ty * side + tx] = 255;
-              break;
-            }
+          if (PADDY_PLOTS.some(p => fromOutline(x, z, p.outline) < 0)) {
+            data[ty * side + tx] = 255;
           }
         }
       }

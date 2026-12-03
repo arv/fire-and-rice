@@ -152,13 +152,26 @@ function outline(colour: number): THREE.Mesh {
   return mesh;
 }
 
+/** How far inside a paddy's square its worn earth begins to thin, in tiles. */
+const PADDY_YARD_IN = 0.3;
+
 /** The ground that wants a worn yard and shaded feet: every building's
- * square but a field's or a pier's, which are ground already, and
- * a fishery's, which is on piles. */
+ * square but a tea field's or a pier's, which are ground already, and
+ * a fishery's, which is on piles. A paddy's is smaller than its square: its
+ * banks go down into worn earth that thins out into the grass. */
 function yardsOf(buildings: Iterable<BuildingSnap>): Mark[] {
   const out: Mark[] = [];
   for (const b of buildings) {
-    if (b.type === BuildingTypeIds.ricePaddy) continue;
+    if (b.type === BuildingTypeIds.ricePaddy) {
+      const mark = markOf(b);
+      out.push({
+        ...mark,
+        x: mark.x + PADDY_YARD_IN,
+        y: mark.y + PADDY_YARD_IN,
+        side: mark.side - PADDY_YARD_IN * 2,
+      });
+      continue;
+    }
     if (b.type === BuildingTypeIds.teaPlantation) continue;
     const def = buildingDef(b.type);
     if ('nearWater' in def && def.nearWater) continue;
