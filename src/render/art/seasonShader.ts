@@ -18,7 +18,7 @@ import {
   TABLE_WIDTH,
   type YearLook,
 } from '../seasonLook.ts';
-import {WEAR_SPAN, wearTexture} from '../wearNoise.ts';
+import {SNOW_BANKS, WEAR_SPAN, wearTexture} from '../wearNoise.ts';
 
 /** What every seasonal material reads. One set to a view. */
 export interface SeasonUniforms {
@@ -32,6 +32,10 @@ export interface SeasonUniforms {
   uSeasonTable: {value: THREE.DataTexture};
   /** The snow's colour, shared by every view (`snowTint`). */
   uSnowTint: {value: THREE.Vector3};
+  /** How much snow lies on the ground, as the ground has it, and the noise
+   * that says where (wearNoise.ts, `SNOW_BANKS`): the grass is buried in it. */
+  uGroundSnow: {value: number};
+  uWear: {value: THREE.Texture};
 }
 
 export function makeSeasonUniforms(): SeasonUniforms {
@@ -55,6 +59,8 @@ export function makeSeasonUniforms(): SeasonUniforms {
     uSpringBloom: {value: 0},
     uSeasonTable: {value: table},
     uSnowTint: snowTint,
+    uGroundSnow: {value: 0},
+    uWear: {value: wearTexture()},
   };
 }
 
@@ -62,6 +68,7 @@ export function makeSeasonUniforms(): SeasonUniforms {
 export function applyYear(uniforms: SeasonUniforms, look: YearLook): void {
   uniforms.uYear.value = look.phase;
   uniforms.uSnow.value = look.crownSnow;
+  uniforms.uGroundSnow.value = look.groundSnow;
   uniforms.uGrass.value.set(...look.grass.colour, look.grass.amount);
   uniforms.uReed.value.set(...look.reed.colour, look.reed.amount);
   uniforms.uBloom.value = look.bloom;
@@ -93,21 +100,39 @@ export const SNOW_ALBEDO = 'uSnowTint';
  * (seasonLook.ts, `roofSnow`). */
 export const roofSnow = {value: 0};
 
+/** How warm the roofs over each tile are from a hearth burning under them,
+ * 0..1 in red, a texel a tile (fireGlow.ts fills it), and its side. */
+export const hearthWarmth = {
+  value: new THREE.DataTexture(new Uint8Array(4), 1, 1) as THREE.Texture,
+};
+export const hearthSide = {value: 1};
+
+/** How far, in the model's units, snow hangs down over a roof's eave edge at
+ * its deepest. */
+const EAVE_HANG = 0.45;
+
 /**
  * Snow on whatever of a building, or a rock or prop of the land, faces the
  * sky, taught after whatever the material was taught before: it needs
  * `artMaterial`'s `aArt` (and its `aFit` if `fitted`, as a building's is).
  *
- * It lies in patches: thick on what is flat (a ledge, a crate's lid, the top
- * of a rock), thinner and broken on a pitched roof and gone from what is
- * steep, a little thicker the higher it is on the building, and broken up by
- * noise fixed to the building, so that it neither swims nor repeats from one
- * house to the next. Its edges are soft and frosted. As it melts the patches
- * shrink, the steep parts first. Enough of a roof shows through that thatch
- * and the two kinds of tile still tell the tiers apart. A field (`aFit`) has
+ * At its deepest it covers whatever faces the sky but what is steep, every
+ * roof alike, with only the raised strokes of the roof's paint showing
+ * through here and there. As it melts it breaks into patches by noise fixed
+ * to the building, so that it neither swims nor repeats from one house to the
+ * next, and shrinks, the steep parts first. Its edges are soft and frosted.
+ * Over a hearth that burns it is thin. It hangs in a thick, soft lip over a
+ * roof's eave edge (`aArt`'s third of 3 to 4, bake.ts). A field (`aFit`) has
  * its own look and is left, and so is the owner's colour.
+ *
+ * `most` is the most of it that ever lies, 1 for all: less for a bed of sand
+ * laid on the ground, which must still be seen under it.
  */
-export function snowyRoofs(material: THREE.Material, fitted = true): void {
+export function snowyRoofs(
+  material: THREE.Material,
+  fitted = true,
+  most = 1,
+): void {
   const before = material.onBeforeCompile.bind(material);
   const key = material.customProgramCacheKey.bind(material);
   material.onBeforeCompile = (shader, renderer) => {
@@ -115,14 +140,18 @@ export function snowyRoofs(material: THREE.Material, fitted = true): void {
     shader.uniforms['uRoofSnow'] = roofSnow;
     shader.uniforms['uSnowTint'] = snowTint;
     shader.uniforms['uRoofNoise'] = {value: wearTexture()};
+    shader.uniforms['uHearth'] = hearthWarmth;
+    shader.uniforms['uHearthSide'] = hearthSide;
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nvarying float vRoofUp;\nvarying vec3 vRoofAt;',
+        '#include <common>\nvarying float vRoofUp;\nvarying vec3 vRoofAt;\nuniform float uRoofSnow;',
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+// The lip of snow over an eave hangs below its edge.
+if ( aArt.z > 2.5 ) transformed.y -= ( aArt.z - 3.0 ) * ${EAVE_HANG.toFixed(2)} * uRoofSnow;
 {
   mat4 roofM = modelMatrix;
   #ifdef USE_INSTANCING
@@ -145,32 +174,45 @@ varying float vRoofUp;
 varying vec3 vRoofAt;
 uniform float uRoofSnow;
 uniform sampler2D uRoofNoise;
+uniform sampler2D uHearth;
+uniform float uHearthSide;
 ${SNOW_UNIFORM}`,
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-if ( uRoofSnow > 0.001 && vRoofUp > 0.3 ) {
+if ( uRoofSnow > 0.001 && ( vRoofUp > 0.3 || vArt.z > 2.5 ) ) {
+  float eave = step( 2.5, vArt.z );
   vec3 grain = texture2D( uRoofNoise, vRoofAt.xy / ${(WEAR_SPAN * 0.8).toFixed(1)} ).rgb;
   // Broad patches, ragged at their edges, crumbs at the edge of that.
   float rough = grain.g * 0.55 + grain.r * 0.32 + grain.b * 0.13 - 0.5;
-  float lie = smoothstep( 0.4, 0.82, vRoofUp ) * 0.75
-    + smoothstep( 0.965, 0.995, vRoofUp ) * 0.35
-    + clamp( ( vRoofAt.z - 3.5 ) * 0.1, -0.25, 0.25 )
-    + rough * 2.0
+  float roofLum = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) );
+  float lie = max( smoothstep( 0.42, 0.62, vRoofUp ), eave )
+    + smoothstep( 0.965, 0.995, vRoofUp ) * 0.2
+    + clamp( ( vRoofAt.z - 3.5 ) * 0.06, -0.15, 0.15 )
+    + rough * 0.7
     // Thin snow sits on the light, raised strokes of the roof's own paint
     // before it fills the dark grooves, so its tiles or thatch show through.
-    + ( dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) ) - 0.2 ) * 0.9;
-  float melt = mix( 1.6, 0.8, uRoofSnow );
+    + ( roofLum - 0.2 ) * 0.35 * ( 1.0 - eave )
+    // A working hearth melts it from below.
+    - texture2D( uHearth, vRoofAt.xy / uHearthSide ).r * 0.75;
+  // Deep, it covers every roof alike; as it melts the steep and the broken
+  // parts go first.
+  float melt = max( mix( 1.5, 0.4, uRoofSnow ), ${(1.5 - 1.1 * most).toFixed(2)} );
   float lies = smoothstep( melt, melt + 0.24, lie ) * ( 1.0 - min( vArt.y, 1.0 ) );
   // A frosted rim, thinner, before the bare roof.
   float rim = smoothstep( melt - 0.14, melt, lie ) * ( 1.0 - min( vArt.y, 1.0 ) ) * 0.4;
-  vec3 snow = ${SNOW_ALBEDO} * ( 0.9 + grain.b * 0.12 );
+  // Even deep, it follows the rows of tiles or the thatch's strokes
+  // beneath, a little greyer in their grooves.
+  vec3 snow = ${SNOW_ALBEDO} * ( 0.9 + grain.b * 0.12 )
+    * mix( 0.84 + clamp( roofLum, 0.0, 0.3 ) * 0.55, 1.0, eave );
+  // The lip is rounded: in its own shade toward its foot.
+  snow *= mix( vec3( 1.0 ), vec3( 0.8, 0.86, 0.96 ), eave * clamp( vArt.z - 3.0, 0.0, 1.0 ) );
   diffuseColor.rgb = mix( diffuseColor.rgb, snow, max( lies * 0.96, rim * uRoofSnow ) );
 }`,
       );
   };
-  material.customProgramCacheKey = () => `${key()}|roof-snow:${fitted}`;
+  material.customProgramCacheKey = () => `${key()}|roof-snow:${fitted}:${most}`;
   material.needsUpdate = true;
 }
 
@@ -180,6 +222,8 @@ const KIND_STEPS = 8;
 
 const COMMON = /* glsl */ `
 ${SNOW_UNIFORM}
+uniform float uGroundSnow;
+uniform sampler2D uWear;
 uniform highp sampler2D uSeasonTable;
 uniform float uYear;
 uniform float uSnow;
@@ -405,14 +449,22 @@ if ( vShadowAt.y > ${trunk.toFixed(3)} && shadowBlobs( vShadowAt * 1.6 ) > vShad
 export type PlantMode = 'grass' | 'reed' | 'flower' | 'litter';
 
 const PLANT_VARYINGS = /* glsl */ `
-varying float vPlantSeed;`;
+varying float vPlantSeed;
+varying float vPlantLying;`;
 
 const PLANT_VERTEX: Record<PlantMode, string> = {
+  // Snow buries the grass where it lies on the ground, all but one tuft in
+  // eight, which stands short and dry through it.
   grass: /* glsl */ `
 #ifdef USE_INSTANCING
 vPlantSeed = seasonHash( instanceMatrix[3].xz );
+vPlantLying = uGroundSnow > 0.001
+  ? smoothstep( -0.05, 0.5, snowCover( uGroundSnow ) - snowBanks( uWear, instanceMatrix[3].xz ) )
+  : 0.0;
+transformed *= 1.0 - vPlantLying * ( vPlantSeed < 0.125 ? 0.45 : 1.0 );
 #else
 vPlantSeed = 0.5;
+vPlantLying = 0.0;
 #endif`,
   reed: /* glsl */ `
 #ifdef USE_INSTANCING
@@ -441,7 +493,14 @@ vPlantSeed = seasonSeed.g;
 };
 
 const PLANT_FRAGMENT: Record<PlantMode, string> = {
-  grass: tintFragment('uGrass'),
+  // What stands through the snow is dead, brown and frosted.
+  grass: /* glsl */ `${tintFragment('uGrass')}
+{
+  float lum = dot( diffuseColor.rgb, vec3( 0.3, 0.59, 0.11 ) );
+  vec3 straw = vec3( 0.3, 0.21, 0.11 ) * clamp( pow( lum / 0.08, 0.7 ), 0.6, 1.5 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, straw, vPlantLying * 0.9 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, ${SNOW_ALBEDO}, vPlantLying * 0.18 );
+}`,
   reed: tintFragment('uReed'),
   flower: '#include <color_fragment>',
   litter: '#include <color_fragment>',
@@ -474,7 +533,7 @@ export function seasonalPlants(
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
-        `#include <common>${COMMON}${PLANT_VARYINGS}`,
+        `#include <common>${COMMON}${PLANT_VARYINGS}${SNOW_BANKS}`,
       )
       .replace(
         '#include <begin_vertex>',

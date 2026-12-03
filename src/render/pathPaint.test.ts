@@ -245,6 +245,45 @@ describe('the picture of the paths', () => {
   });
 });
 
+describe('how busy the ground is', () => {
+  const green = (paint: PathPaint, x: number, y: number): number => {
+    const side = SIZE * PATH_TEXELS;
+    const at = Math.floor(y * PATH_TEXELS) * side + Math.floor(x * PATH_TEXELS);
+    return paint.pixels[at * 4 + 1]!;
+  };
+
+  it('is quiet on a lone trail and busy where many meet', () => {
+    expect(green(new PathPaint(lane), 10.5, 10.5)).toBeLessThan(30);
+    // A grid of trails, a square of four tiles apart.
+    const grid: Trodden[] = [];
+    for (let y = 6; y <= 14; y++) {
+      for (let x = 6; x <= 14; x++) {
+        if (x % 2 === 0 || y % 2 === 0) grid.push([x, y]);
+      }
+    }
+    expect(green(new PathPaint(mapWith(grid)), 10.5, 10.5)).toBeGreaterThan(
+      100,
+    );
+  });
+
+  it('follows a busy yard, and leaves a quiet one', () => {
+    const paint = new PathPaint(mapWith([]));
+    paint.setYards([
+      {x: 3, y: 3, side: 3, busy: 1},
+      {x: 14, y: 14, side: 3},
+    ]);
+    expect(green(paint, 4.5, 4.5)).toBe(255);
+    expect(green(paint, 15.5, 15.5)).toBe(0);
+    // A trail painted later keeps the yard's.
+    const map = mapWith([]);
+    const later = new PathPaint(map);
+    later.setYards([{x: 3, y: 3, side: 3, busy: 1}]);
+    map.pathLevel[4 * SIZE + 4] = PathLevel.trail;
+    later.repaint([4 * SIZE + 4]);
+    expect(green(later, 4.5, 4.5)).toBe(255);
+  });
+});
+
 describe('PathPaint after a lost context', () => {
   it('sends the whole picture again, not the strip last changed', () => {
     const paint = new PathPaint(lane);

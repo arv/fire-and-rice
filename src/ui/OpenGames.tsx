@@ -48,8 +48,7 @@ export function OpenGames(props: {
   });
 
   return (
-    <section class="multiplayer">
-      <h2>Multiplayer</h2>
+    <section class="multiplayer" aria-label="Rooms">
       <form
         onSubmit={e => {
           e.preventDefault();

@@ -58,7 +58,7 @@ const SHAPES: Readonly<Record<string, Shape>> = {
   SM_Wep_Sword_01: {
     toHead: [0, 1, 0],
     edge: [0, 0, 1],
-    holds: {r: [0, -0.1, 0]},
+    holds: {r: [0, 0.07, 0]},
   },
   SM_Prop_Tool_Hammer_02: {
     toHead: [0, 0, -1],

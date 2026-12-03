@@ -36,7 +36,7 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   from its cords. Asked about each, Erik answered "Looks right".
 - **Owner colour** (2026-12-01): settlers show it on their jacket ("Jacket"),
   the one change to Synty's default look; soldiers by a bigger banner ("C:
-  bigger banner"), with saddle cloths in the owner's colour.
+  bigger banner"; since then by coloured armour, with flags on samurai only), with saddle cloths in the owner's colour.
 - **Ground and light:** keep the warm light, darker greens and painted ground
   brought over from `japan` ("Keep it, stop there"). Japanese trees, water and
   grass tufts wait until after milestone 1.
@@ -409,7 +409,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | A shrine's reach and the buildings it helps (Erik) | Merged: selecting, hovering or placing draws the reach (the sim's square rule) and lights the buildings it helps; also temple, scribe, castle town, stone walls and land workers. Paddies, tea and castle towns were wrongly counted as shrine-helped in the panel; fixed |
 | Pause badge stays after resuming (Erik) | Merged: buildings with no worker (headquarters, watchtower, fort, granary, castle) kept the paused status; the forester did not reproduce. The ⏸ on the Pause button stays (Erik) |
 | Progress bars slide back down at a new cycle (Erik) | Fixed here (`9751a13c`): only filling is smoothed |
-| Closer camera (Erik: "too much zoomed out") | Merged: starts at distance 20 (was 34), farthest 36 (was 55); Erik: "Looks right" |
+| Closer camera (Erik: "too much zoomed out") | Merged: starts at distance 20 (was 34), farthest 36 (was 55); Erik: "Looks right". Now starts at 13 and goes as near as 5 (Erik: "They look really small?") |
 | Faster pace (Erik: "plays a little bit too slow") | Merged: maps 80/80/92/100 (were 112/112/128/144) with iron sand and sulfur near home; every production, gathering and growing time halved; a year of 8 minutes (2-minute seasons); stipends twice as often, a settler every 15 s; computer fort at 6 min, castle 12, first attack 6. Save 102, replay 103. Computer tier II 7:10, castle 16½–19 min |
 | Look toward Battle Realms and Synty's promo shots (Erik) | Merged: golden low sun, cool shade, haze, colour grade, a lighter patchy meadow; buildings sit in packed earth (no headquarters slab); mines follow slopes on a skirt; rock, sulfur, iron sand and fishing spots restyled. Synty trees tried and reverted (Erik: painted only). Frame cost not measured |
 | Doodads from the old game (Erik) | Merged: meadow scatter, pond plants, bank stones, butterflies at true size (Erik: "Real size") |
@@ -466,7 +466,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Round reaches for shrines, temples, scribe houses, castle towns and garrisons (Erik: true circles) | Merged: about as many tiles as the old squares. Over 160 seeds of the raid test the raided computer was overrun 19 times, 14 before: perhaps chance. Only the shrine's ring was looked at in game. Replay 117 |
 | Watch a replay as any player, and without fog (Erik) | Merged: "Watch as" and "Fog of war" stand where the build menu does (`src/ui/WatchPanel.tsx`). Each seat keeps its own explored ground. A replay that starts from a save knows only the recorder's; the others' starts empty |
 | What the smith is making (Erik) | Merged: the smithy's panel shows the good its smith is forging |
-| Get the match ready on the menu (Erik: "preload the materials and stuff from the start screen") | Merged: the menu draws a hidden rehearsal match and hands its renderer and worker to the match ([art.md](art.md#start-up-and-the-pack)). On the Mac, Start to first picture is 0.35–0.5 s after 12 s on the menu (was 2.0–2.3); no faster on a first visit after 1.5–3 s there. A second match is not measured |
+| Get the match ready on the menu (Erik: "preload the materials and stuff from the start screen") | Merged: the menu draws a rehearsal match (now the live village behind the menu) and hands its renderer and worker to the match ([art.md](art.md#start-up-and-the-pack)). On the Mac, Start to first picture is 0.35–0.5 s after 12 s on the menu (was 2.0–2.3); no faster on a first visit after 1.5–3 s there. A second match is not measured |
 | Rain with particles (Erik) | Merged (`src/render/rainFall.ts`): streaks, splashes and rings on water, driven hard under a typhoon. No clear cost in frame rate at 1440p or 5K, but the zoomed-out runs were noisy. A typhoon's heavy rain, wind and dark keep to its circle; a rain day is darker than it was, but its shadows are still hard |
 | Emptying a garrison (Erik) | Merged for the player and the computer. Replay 119 |
 | Softer shadows | Merged: four reads of a shadow map half as fine, blurred together. No clear cost at 1440p or 5K, in noisy runs. The snow on trees from the same branch was left out: the winter look replaced it |
@@ -491,6 +491,15 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | Fire that looks like fire in the smelter, smithy and swordsmith (Erik) | Merged: particle flames over glowing charcoal, the kiln's too (`src/render/art/forgeFire.ts`); no cost at 1440p |
 | A UI where nothing jumps; updates through the service worker, with the version and Git hash on the menu and loading screen (Erik) | In the cloud, `stable-ui` |
 | Winter again: trodden snow for paths, snow with form, yards, roofs (Erik: "it just doesn't look very good") | In the cloud, `winter-paths` |
+| A better start screen (Erik: "don't overdo it") | Merged: a live village behind the menu that leans with the mouse; Campaign, Single player, Multiplayer and Replays on screens of their own, with Back and Forward; a random seed, no victory choice, one computer player by default. The map editor's nearly black grass fixed with it. Not tried on a phone |
+| Better-looking workers and fewer of them on the start screen; nobody backing into the kiln (Erik: "more Battle Realms/Northgard") | Merged: villagers with faces, clothes of their own for each trade and a sturdier build ([art.md](art.md)). Soldiers keep the old look |
+| A better horse that trots properly (Erik) | Merged: our own stocky horse in three coats, with new tack and gaits. Pack horses always trot in a match, at the sim's pace |
+| Villagers who do not all look yellow (Erik: "all the withers looked yellow") | Merged: carriers wear three sets of clothes, in cooler colours |
+| Better soldiers (Erik: "Do the warriors too") | Merged: faces, and armour in the owner's colour |
+| Better movement (Erik: "Fix his they move too") | Merged: walks with more weight, deeper wind-ups and harder blows, and horses that no longer graze in a fight |
+| Flags and the horse's head (Erik: "Maybe no need for the flag", "could use some more work") | Merged: no flags on foot soldiers, a tall thin one on samurai (`tools/art/lib/backFlag.ts`), and a remodelled head for every horse |
+| Graphics that appear within a second (Erik: "1 second is your screen budget") | Merged: the village shows 0.7 s into a first visit on the Mac (was 3.0) and 1.6 s at 50 Mbit/s (was 12.4); 26 MB sent in place of 61; a small sign in the corner past a second ([art.md](art.md#start-up-and-the-pack)) |
+| Closer to Battle Realms and Northgard: a study with trials to switch on and off | In the cloud, `look-study`; not for merging as it is |
 
 Not started:
 
@@ -499,8 +508,8 @@ Not started:
   the opponent. Not fixed.
 - **Rice already booked by carriers** counts in the top bar, and goods at
   workshop doors do not count at the market. Erik has not decided.
-- **Putting the game online.** A production build has the art now, but it is
-  283 MB, uncompressed, and Fab or Synty has not been asked about the web
+- **Putting the game online.** A production build has the art now (23 MB,
+  compressed), but Fab or Synty has not been asked about the web
   ([asset-licence.md](asset-licence.md)).
 
 Needs Erik, or a person at the screen:

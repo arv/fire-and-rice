@@ -23,7 +23,7 @@ import {
   TERRAIN_ROCK,
   WATER,
 } from './palette.ts';
-import {PathPaint} from './pathPaint.ts';
+import {PathPaint, type Yard} from './pathPaint.ts';
 
 const VERTS_PER_TILE = 6;
 /** The corners of a tile's two triangles, wound to face up and split from
@@ -41,8 +41,9 @@ export class Ground {
   readonly group = new THREE.Group();
   /** How much snow lies, 0..1. */
   readonly snow = {value: 0};
-  /** The year's tint of the grass: linear colour, and how far it takes. */
-  readonly grass = {value: new THREE.Vector4()};
+  /** The year's tint of the grass: linear colour, and how far it takes. None
+   * until a season is set, which the map editor never does. */
+  readonly grass = {value: new THREE.Vector4(0, 0, 0, 0)};
   /** The ground's lowest and highest points, for picking. */
   range: {low: number; high: number};
   #map: MapSnapshot;
@@ -108,7 +109,7 @@ export class Ground {
   }
 
   /** Pack the earth round the buildings standing, and shade their feet. */
-  setYards(yards: readonly {x: number; y: number; side: number}[]): void {
+  setYards(yards: readonly Yard[]): void {
     this.#pathPaint.setYards(yards);
   }
 

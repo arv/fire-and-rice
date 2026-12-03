@@ -50,9 +50,23 @@ export interface MatchViewInit {
   /** How far the art and the shaders have come, as steps done of steps in
    * all, for the loading screen. */
   onProgress?: (done: number, of: number) => void;
-  /** A view drawn ahead of a match, unseen (app/warmStart.ts): it makes no
-   * start-up marks, which are the match's. */
-  rehearsal?: boolean;
+  /** A view drawn ahead of a match, behind the menu (app/warmStart.ts): it
+   * makes no start-up marks, which are the match's. It is seen in the
+   * evening, through a camera that takes no input of its own. */
+  backdrop?: BackdropEye;
+}
+
+/** Where a view behind the menu is seen from. */
+export interface BackdropEye {
+  /** What to look at, in tiles. */
+  x: number;
+  y: number;
+  distance: number;
+  /** How far down it looks, in radians. */
+  pitch: number;
+  /** How far right of the middle that stands in a wide window, as a share of
+   * half its width: the menu covers the left. */
+  aside: number;
 }
 
 /** What changed in `world` with the structural frame just applied. */

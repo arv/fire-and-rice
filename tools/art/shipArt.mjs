@@ -4,11 +4,19 @@
 //
 //   node tools/art/shipArt.mjs     (CHROME=/path/to/chrome to name the browser)
 import {spawn} from 'node:child_process';
-import {existsSync, mkdtempSync, readFileSync, rmSync} from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  unlinkSync,
+} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {dirname, join} from 'node:path';
 import {createServer} from 'vite';
-import {shippedArt} from '../../build/shipArtPlugin.ts';
+import {compressArt} from '../../build/compressArt.ts';
+import {PARTS, shippedArt} from '../../build/shipArtPlugin.ts';
 
 const root = join(import.meta.dirname, '../..');
 const art = shippedArt(root);
@@ -16,8 +24,29 @@ if (!art) {
   console.log('No art for this build: the game will draw its stand-in shapes.');
   process.exit(0);
 }
-if (existsSync(art.pack) && existsSync(art.atlas)) {
+if (PARTS.every(part => existsSync(art.files[part]))) {
   console.log(`The art for this build is made already (${art.key}).`);
+  process.exit(0);
+}
+
+/** Rewrites and compresses what is assembled, and drops older names' files. */
+async function send() {
+  console.log('Compressing the art for this build...');
+  const start = Date.now();
+  const bytes = await compressArt(art);
+  const folder = dirname(art.files.pack);
+  for (const name of readdirSync(folder)) {
+    if (name.endsWith('.bin') && !name.startsWith(`${art.key}.`)) {
+      unlinkSync(join(folder, name));
+    }
+  }
+  console.log(
+    `Sent as ${(bytes / 1048576).toFixed(1)} MB (${((Date.now() - start) / 1000).toFixed(0)} s).`,
+  );
+}
+
+if (existsSync(art.raw.pack) && existsSync(art.raw.atlas)) {
+  await send();
   process.exit(0);
 }
 
@@ -120,4 +149,5 @@ if (failed) {
   console.error(failed);
   process.exit(1);
 }
+await send();
 process.exit(0);

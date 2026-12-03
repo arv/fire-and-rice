@@ -35,7 +35,6 @@ import {
 import {MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
 import {Info, TipButton} from './Tooltip';
-import {VICTORY_WORDS} from './tooltipText';
 
 const seatColour = (seat: number): string =>
   `#${(SEAT_COLOURS[seat % SEAT_COLOURS.length] ?? 0).toString(16).padStart(6, '0')}`;
@@ -217,25 +216,6 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
             ).summary
           }
         </small>
-        <div class="field wide">
-          <Info tip={{text: VICTORY_WORDS, note: hostOnly()}}>Victory</Info>
-          <select
-            aria-label="Victory"
-            disabled={!isHost()}
-            onChange={e =>
-              props.hooks.onConfig({
-                conquestOnly: e.currentTarget.value === 'conquest',
-              })
-            }
-          >
-            <option value="" selected={!view().config.conquestOnly}>
-              Conquest and prestige
-            </option>
-            <option value="conquest" selected={view().config.conquestOnly}>
-              Conquest only
-            </option>
-          </select>
-        </div>
         <div class="field">
           <Info
             tip={{text: 'How many tiles across the map is.', note: hostOnly()}}
@@ -261,26 +241,6 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
               )}
             </For>
           </select>
-        </div>
-        <div class="field">
-          <Info
-            tip={{text: 'The number the map is made from.', note: hostOnly()}}
-          >
-            Seed
-          </Info>
-          <input
-            aria-label="Seed"
-            disabled={!isHost()}
-            value={view().config.seed}
-            size={9}
-            inputmode="numeric"
-            onChange={e => {
-              const seed = Number(e.currentTarget.value);
-              if (e.currentTarget.value !== '' && Number.isFinite(seed)) {
-                props.hooks.onConfig({seed});
-              } else e.currentTarget.value = String(view().config.seed);
-            }}
-          />
         </div>
         <Show when={computers() > 0}>
           <small>Computer seats do nothing yet.</small>

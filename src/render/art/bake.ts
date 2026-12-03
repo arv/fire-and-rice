@@ -5,8 +5,10 @@
  *
  * A vertex keeps only position, normal, uv (as `aUv`), colour, `aArt`: its
  * atlas layer, 1 where the owner's colour goes, and 1 where it lights itself
- * like a leaf; and `aFit`, how far it is bent onto the ground under it
- * (artMaterial.ts), 0 for all but a field's edge.
+ * like a leaf (its third, which is 2 for a banner's crest, and 3 at the
+ * upper and 4 at the lower corners of a roof's eave edge, `EAVE`); and
+ * `aFit`, how far it is bent onto the ground under it (artMaterial.ts), 0 for
+ * all but a field's edge.
  */
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -20,6 +22,9 @@ export const TEAM = 'team';
 export const DARK_ROOM = 'darkRoom';
 /** The attribute that says how far a vertex is bent onto the ground. */
 export const FIT = 'aFit';
+/** The attribute a roof marks its eave edge with (tools/art/lib/roof.ts):
+ * 1 at the edge's upper corners, 2 at its lower. */
+const EAVE = 'aEave';
 
 interface Look {
   layer: number;
@@ -107,6 +112,12 @@ function cut(
   const fits = new Float32Array(order.length);
   if (fit) for (const [at, v] of order.entries()) fits[at] = fit.getX(v);
   out.setAttribute(FIT, new THREE.BufferAttribute(fits, 1));
+  const eave = source.getAttribute(EAVE) as THREE.BufferAttribute | undefined;
+  if (eave) {
+    const eaves = new Float32Array(order.length);
+    for (const [at, v] of order.entries()) eaves[at] = eave.getX(v);
+    out.setAttribute(EAVE, new THREE.BufferAttribute(eaves, 1));
+  }
   for (const name of ['skinIndex', 'skinWeight']) {
     const attribute = source.getAttribute(name) as
       | THREE.BufferAttribute
@@ -159,6 +170,7 @@ function backFaces(geometry: THREE.BufferGeometry): THREE.BufferGeometry {
 function paint(geometry: THREE.BufferGeometry, look: Look): void {
   const n = geometry.getAttribute('position').count;
   const own = look.perVertex ? geometry.getAttribute('color') : undefined;
+  const eave = geometry.getAttribute(EAVE) as THREE.BufferAttribute | undefined;
   const colour = new Float32Array(n * 3);
   const art = new Float32Array(n * 3);
   const mixed = new THREE.Color();
@@ -172,8 +184,10 @@ function paint(geometry: THREE.BufferGeometry, look: Look): void {
     mixed.toArray(colour, i * 3);
     art[i * 3] = look.layer;
     art[i * 3 + 1] = look.team ? 1 : 0;
-    art[i * 3 + 2] = look.crest ? 2 : look.glow ? 1 : 0;
+    const edge = eave?.getX(i) ?? 0;
+    art[i * 3 + 2] = edge > 0 ? 2 + edge : look.crest ? 2 : look.glow ? 1 : 0;
   }
+  geometry.deleteAttribute(EAVE);
   geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
   geometry.setAttribute('aArt', new THREE.BufferAttribute(art, 3));
 }

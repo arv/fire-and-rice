@@ -25,7 +25,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import {dirname, join, resolve} from 'node:path';
+import {dirname, join, relative, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import type {Plugin} from 'vite';
 import {artHome, isLoopback} from './privateArtPlugin.ts';
@@ -103,7 +103,9 @@ export function packKey(root: string, art: string, entries = ENTRIES): string {
   const hash = createHash('sha256');
   hash.update(`format ${PACK_FORMAT}\n`);
   for (const file of sourcesOf(root, entries)) {
-    hash.update(`${file.slice(root.length)}\n`);
+    // The same name however `root` is spelled: with a slash on its end or
+    // without, a script and the plugins must come to one key.
+    hash.update(`${relative(root, file)}\n`);
     hash.update(readFileSync(file));
   }
   for (const data of ['manifest.json', 'textures/materials.json']) {

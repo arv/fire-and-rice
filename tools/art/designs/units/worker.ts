@@ -7,6 +7,7 @@
  * where the hand grips it and which way its edge faces, then turned to fit
  * the hand of the pose. A blade's edge faces down.
  */
+import type {Outfit} from '../../lib/dress.ts';
 import type {Surface, Vec3} from '../../recipes/types.ts';
 import type {
   BoneName,
@@ -161,17 +162,6 @@ function ring(
 
 // Heads. The top of the skull is 0.22 m above the head joint.
 
-/**
- * The loose end of a tied cloth. The pack models it at one temple; it is
- * turned to hang behind.
- */
-function clothTail(surface: Surface): Item {
-  return piece('SM_Chr_Attach_Rag_01', 'head', [0.05, 0.03, 0.025], {
-    rotate: [0, -90, 0],
-    surface,
-  });
-}
-
 /** A hat of the pack's; `y` is its pivot's height above the head joint. */
 function hat(name: string, y: number, scale = 1, surface?: Surface): Item {
   return piece(name, 'head', [0, y, 0.01], {
@@ -185,32 +175,44 @@ function hair(name: string): Item {
   return piece(name, 'head', [0, 0.05, 0.01], {surface: 'charred'});
 }
 
-/** A cloth tied round the forehead. */
-function headband(surface: Surface): Item {
-  return block(
-    'drum',
-    surface,
-    'head',
-    [0, 0.135, 0.008],
-    [0.232, 0.042, 0.262],
-    [-10, 0, 0],
-  );
+/** A hat plaited of straw: how wide, how high and how bowed its sides. */
+function kasa(
+  radius: number,
+  height: number,
+  bow?: number,
+  colour?: number,
+  bleached?: boolean,
+): Item {
+  return {
+    wear: {
+      kind: 'kasa',
+      radius,
+      height,
+      ...(bow !== undefined && {bow}),
+      ...(colour !== undefined && {colour}),
+      ...(bleached && {bleached}),
+    },
+    on: 'head',
+    at: [0, 0, 0],
+  };
 }
 
-/** A cloth over the whole crown, its end hanging behind. */
-function kerchief(surface: Surface): Item[] {
-  return [
-    block(
-      'dome',
-      surface,
-      'head',
-      [0, 0.135, 0.004],
-      [0.255, 0.19, 0.28],
-      [-12, 0, 0],
-    ),
-    clothTail(surface),
-  ];
+/** A cloth tied round the forehead. */
+function headband(colour: number): Item {
+  return {
+    wear: {kind: 'headcloth', colour, band: true},
+    on: 'head',
+    at: [0, 0, 0],
+  };
 }
+
+/** A cloth over the whole crown, its ends hanging behind. */
+function kerchief(colour: number): Item {
+  return {wear: {kind: 'headcloth', colour}, on: 'head', at: [0, 0, 0]};
+}
+
+const RED = 0xa8321e;
+const WHITE = 0xd6dce6;
 
 /** A lacquered black eboshi cap, `height` tall. */
 function eboshi(height: number): Item[] {
@@ -247,18 +249,6 @@ function eboshi(height: number): Item[] {
   ];
 }
 
-/** A leather or cloth apron hanging from the belt. */
-function apron(surface: Surface): Item {
-  return block(
-    'box',
-    surface,
-    'pelvis',
-    [0, -0.4, 0.083],
-    [0.27, 0.46, 0.022],
-    [8, 0, 0],
-  );
-}
-
 /** The two cords that hold a load on the back, over the shoulders. */
 function straps(surface: Surface): Item[] {
   // Measured from the spine joint: up from the load, then down the chest.
@@ -282,10 +272,11 @@ function worker(
   key: string,
   name: string,
   pose: Pose,
+  outfit: Outfit,
   items: readonly Item[],
   hands?: UnitRecipe['hands'],
 ): UnitRecipe {
-  return {key, name, body: BODY, pose, items, ...(hands && {hands})};
+  return {key, name, body: BODY, pose, outfit, items, ...(hands && {hands})};
 }
 
 /** A load between the two hands, or lying across them. */
@@ -496,84 +487,171 @@ const RICE: readonly Item[] = [
 
 const WORKERS: readonly UnitRecipe[] = [
   // Red hat, wooden mallet.
-  worker('builder', 'Builder', WORK, [
-    hat('SM_Chr_Attach_Hat_04', 0.065, 0.75, 'vermilion'),
-    piece('SM_Prop_Mallet_01', 'hand_r', [0, 0.12, 0.14], {
-      rotate: [121, 0, 90],
-      scale: 0.55,
-    }),
-  ]),
+  worker(
+    'builder',
+    'Builder',
+    WORK,
+    {hem: 0.7, trousers: 0x87837a, sash: 0x974830},
+    [
+      kerchief(RED),
+      piece('SM_Prop_Mallet_01', 'hand_r', [0, 0.12, 0.14], {
+        rotate: [121, 0, 90],
+        scale: 0.55,
+      }),
+    ],
+  ),
   // Brown hat, felling axe over the shoulder.
-  worker('woodcutter', 'Woodcutter', SHOULDER, [
-    hat('SM_Chr_Attach_Hat_04', 0.045, 1, 'wood'),
-    AXE_ON_SHOULDER,
-  ]),
+  worker(
+    'woodcutter',
+    'Woodcutter',
+    SHOULDER,
+    {
+      coat: 'vest',
+      hem: 0.72,
+      trousers: 0x6e704b,
+      sash: 0x885937,
+      wraps: 0x7e7b76,
+    },
+    [kerchief(0x5d3a20), AXE_ON_SHOULDER],
+  ),
   // Black hat and a bale of charcoal on the back.
-  worker('charcoalBurner', 'Charcoal burner', STAND, [
-    hat('SM_Chr_Attach_Hat_04', 0.07, 0.7, 'charred'),
-    piece('SM_Prop_StrawBag_01', 'spine_03', [0, -0.18, -0.34], {
-      rotate: [0, 90, 0],
-      scale: 0.5,
-      surface: 'charred',
-    }),
-    ...straps('wood'),
-  ]),
+  worker(
+    'charcoalBurner',
+    'Charcoal burner',
+    STAND,
+    {
+      trousers: 0x554e49,
+      shirt: 0x6b6156,
+      sash: 0x5d5650,
+      wraps: 0x5c5347,
+      skin: 0xa06c4b,
+      beard: 'full',
+    },
+    [
+      kerchief(0x2c2724),
+      piece('SM_Prop_StrawBag_01', 'spine_03', [0, -0.18, -0.34], {
+        rotate: [0, 90, 0],
+        scale: 0.5,
+        surface: 'charred',
+      }),
+      ...straps('wood'),
+    ],
+  ),
   // White hat, pick.
-  worker('quarryWorker', 'Quarry worker', WORK, [
-    hat('SM_Chr_Attach_Hat_04', 0.07, 0.68, 'cloth'),
-    piece('SM_Gen_Wep_Pickaxe_01', 'hand_r', [0, 0.01, 0.08], {
-      rotate: [37, -90, 0],
-    }),
-  ]),
+  worker(
+    'quarryWorker',
+    'Quarry worker',
+    WORK,
+    {
+      coat: 'oneSleeve',
+      hem: 0.72,
+      trousers: 0x938d7d,
+      sash: 0x6a543d,
+      beard: 'moustache',
+    },
+    [
+      kerchief(WHITE),
+      piece('SM_Gen_Wep_Pickaxe_01', 'hand_r', [0, 0.01, 0.08], {
+        rotate: [37, -90, 0],
+      }),
+    ],
+  ),
   // Wide pointed straw hat, sickle and a handful of cut rice.
-  worker('farmer', 'Rice farmer', BOTH, [
-    hat('SM_Chr_Attach_Hat_02', 0.02, 1.15),
-    SICKLE,
-    ...RICE,
-  ]),
+  worker(
+    'farmer',
+    'Rice farmer',
+    BOTH,
+    {hem: 0.72, trousers: 0x86827a, sash: 0x6a5a4c},
+    [kasa(0.35, 0.2, 0, 0xb4ad9c, true), SICKLE, ...RICE],
+  ),
   // Brown layered hat, dip net and creel.
-  worker('fisher', 'Fisher', FISHING, [
-    hat('SM_Prop_Hat_01', 0.135, 1, 'wood'),
-    ...NET,
-    piece('SM_Prop_Basket_01', 'pelvis', [0.21, -0.3, -0.12], {scale: 0.58}),
-  ]),
+  worker(
+    'fisher',
+    'Fisher',
+    FISHING,
+    {coat: 'vest', cape: true, hem: 0.74, trousers: 0x7b8783, beard: 'full'},
+    [
+      kasa(0.29, 0.13, 0.7, 0x80695a, true),
+      ...NET,
+      piece('SM_Prop_Basket_01', 'pelvis', [0.21, -0.3, -0.12], {scale: 0.58}),
+    ],
+  ),
   // Topknot, a tall pack frame with a bolt of red cloth on top.
-  worker('merchant', 'Merchant', STAND, [
-    hair('SM_Chr_Attach_Hair_08'),
-    piece('SM_Chr_Attach_Backpack_01', 'spine_03', [0, 0, 0.02]),
-    piece('SM_Prop_Rug_Roll_01', 'spine_03', [0, 0.241, -0.27], {
-      rotate: [0, 90, 0],
-      scale: 0.5,
-      surface: 'vermilion',
-    }),
-  ]),
+  worker(
+    'merchant',
+    'Merchant',
+    STAND,
+    {
+      hem: 0.46,
+      trousers: 0x695753,
+      beard: 'moustache',
+      sash: 0x9b3c2d,
+      collar: 0x6b2a1e,
+    },
+    [
+      hair('SM_Chr_Attach_Hair_08'),
+      piece('SM_Chr_Attach_Backpack_01', 'spine_03', [0, 0, 0.02]),
+      piece('SM_Prop_Rug_Roll_01', 'spine_03', [0, 0.241, -0.27], {
+        rotate: [0, 90, 0],
+        scale: 0.5,
+        surface: 'vermilion',
+      }),
+    ],
+  ),
   // Tall black cap and paper wand.
-  worker('priest', 'Priest', WORK, [...eboshi(0.22), ...WAND]),
+  worker(
+    'priest',
+    'Priest',
+    WORK,
+    {
+      hem: 0.4,
+      trousers: 0xe2dbc9,
+      sash: 0xddd5c1,
+      shirt: 0xf0e8d4,
+      collar: 0xe6dcc4,
+      beard: 'chin',
+    },
+    [...eboshi(0.22), ...WAND],
+  ),
   // Straw hat, spade over the shoulder and a sapling.
-  worker('forester', 'Forester', SHOULDER_BOTH, [
-    hat('SM_Prop_Hat_01', 0.135),
-    SPADE_ON_SHOULDER,
-    ...SAPLING,
-  ]),
+  worker(
+    'forester',
+    'Forester',
+    SHOULDER_BOTH,
+    {beard: 'chin', trousers: 0x5f6a58, sash: 0x5c5248},
+    [kasa(0.27, 0.16, 0.1, 0x8f9a86, true), SPADE_ON_SHOULDER, ...SAPLING],
+  ),
   // Grey hat, spade, a dark load of sand on the back.
-  worker('digger', 'Iron-sand digger', UPRIGHT, [
-    hat('SM_Chr_Attach_Hat_04', 0.065, 0.75, 'stone'),
-    SPADE_AT_REST,
-    piece('SM_Gen_Prop_Sack_01', 'spine_03', [0, -0.37, -0.28], {
-      scale: 0.85,
-      surface: 'mud',
-    }),
-  ]),
+  worker(
+    'digger',
+    'Iron-sand digger',
+    UPRIGHT,
+    {coat: 'oneSleeve', hem: 0.74, trousers: 0x786a59, sash: 0x6f6862},
+    [
+      kasa(0.25, 0.1, 0.6, 0x94989c, true),
+      SPADE_AT_REST,
+      piece('SM_Gen_Prop_Sack_01', 'spine_03', [0, -0.37, -0.28], {
+        scale: 0.85,
+        surface: 'mud',
+      }),
+    ],
+  ),
   // Red headband, leather apron, a basket of black iron sand.
   worker(
     'smelter',
     'Smelter',
     CRADLE,
+    {
+      coat: 'vest',
+      hem: 0.74,
+      trousers: 0x67594e,
+      sash: 0x974830,
+      apron: 0x785131,
+      skin: 0xb97a52,
+    },
     [
       hair('SM_Chr_Attach_Hair_09'),
-      headband('vermilion'),
-      clothTail('vermilion'),
-      apron('wood'),
+      headband(RED),
       piece('SM_Prop_Basket_02', 'hand_r', [0.16, -0.09, 0.12], {scale: 0.62}),
       block('dome', 'charred', 'hand_r', [0.16, -0.03, 0.12], [0.3, 0.17, 0.3]),
     ],
@@ -584,10 +662,17 @@ const WORKERS: readonly UnitRecipe[] = [
     'smith',
     'Smith',
     BOTH,
+    {
+      coat: 'oneSleeve',
+      hem: 0.74,
+      trousers: 0x73675b,
+      sash: 0x483c34,
+      apron: 0x835837,
+      beard: 'moustache',
+    },
     [
       hair('SM_Chr_Attach_Hair_05'),
-      headband('cloth'),
-      apron('wood'),
+      headband(WHITE),
       SMITHS_HAMMER,
       piece('SM_Prop_Tool_Tongs_01', 'hand_l', [-0.103, -0.04, 0.23], {
         rotate: [0, -14, 0],
@@ -609,10 +694,9 @@ const WORKERS: readonly UnitRecipe[] = [
     'brewer',
     'Sake brewer',
     CRADLE,
+    {hem: 0.7, trousers: 0x8c836e, sash: 0x49596b, apron: 0xced4dc},
     [
-      headband('cloth'),
-      clothTail('cloth'),
-      apron('cloth'),
+      headband(WHITE),
       piece('SM_Prop_Sake_Bottle_01', 'hand_r', [0.16, -0.14, 0.09], {
         scale: 1.25,
       }),
@@ -620,17 +704,24 @@ const WORKERS: readonly UnitRecipe[] = [
     CLASPING,
   ),
   // Tied-back hair, a bucket and a sheaf of straw.
-  worker('groom', 'Groom', BOTH, [
-    hair('SM_Chr_Attach_Hair_05'),
-    headband('wood'),
-    piece('SM_Prop_Bucket_02', 'hand_r', [0.01, -0.38, 0.06], {scale: 0.7}),
-    ...STRAW_SHEAF,
-  ]),
+  worker(
+    'groom',
+    'Groom',
+    BOTH,
+    {coat: 'vest', hem: 0.72, trousers: 0x8b7857, sash: 0x9b885b},
+    [
+      hair('SM_Chr_Attach_Hair_05'),
+      headband(0x6b4a2c),
+      piece('SM_Prop_Bucket_02', 'hand_r', [0.01, -0.38, 0.06], {scale: 0.7}),
+      ...STRAW_SHEAF,
+    ],
+  ),
   // Flat black cap and an open survey record.
   worker(
     'scribe',
     'Scribe',
     CRADLE,
+    {hem: 0.36, trousers: 0x68645e, sash: 0x3c3734},
     [
       hair('SM_Chr_Attach_Hair_09'),
       block(
@@ -653,6 +744,15 @@ const WORKERS: readonly UnitRecipe[] = [
     'monk',
     'Monk',
     UPRIGHT_BOTH,
+    {
+      hem: 0.36,
+      trousers: 0x87683e,
+      sash: 0xbe8437,
+      collar: 0xb5762a,
+      shirt: 0xd9a24a,
+      // Shaved.
+      hair: 0xa9744f,
+    },
     [
       ...MONK_STAFF,
       ...BEADS,
@@ -665,6 +765,7 @@ const WORKERS: readonly UnitRecipe[] = [
     'swordsmith',
     'Swordsmith',
     BOTH,
+    {hem: 0.5, trousers: 0xdcd4c1, sash: 0xddd5c1, collar: 0xe6dcc4},
     [
       ...eboshi(0.1),
       SMITHS_HAMMER,
@@ -675,33 +776,48 @@ const WORKERS: readonly UnitRecipe[] = [
     {hand_l: 'bar'},
   ),
   // Head and mouth wrapped against the powder; a two-headed pestle.
-  worker('miller', 'Powder miller', UPRIGHT, [
-    ...kerchief('stone'),
-    block('box', 'stone', 'head', [0, -0.002, 0.078], [0.19, 0.07, 0.128]),
-    ...PESTLE,
-  ]),
+  worker(
+    'miller',
+    'Powder miller',
+    UPRIGHT,
+    {hem: 0.7, trousers: 0x8a8780, sash: 0x646159, mask: 0xb9b2a2},
+    [kerchief(0x77736a), ...PESTLE],
+  ),
   // Flat black lacquered hat, an oar, a chart at the belt.
-  worker('harbourMaster', 'Harbour master', UPRIGHT, [
-    hat('SM_Prop_Hat_03', 0.176, 1, 'charred'),
-    ...OAR,
-    piece('SM_Prop_Scroll_01', 'pelvis', [0.19, 0.08, 0.1], {
-      rotate: [0, 0, 60],
-      scale: 0.7,
-    }),
-  ]),
+  worker(
+    'harbourMaster',
+    'Harbour master',
+    UPRIGHT,
+    {hem: 0.46, trousers: 0x5c6266, sash: 0x9b3c2d, beard: 'full'},
+    [
+      hat('SM_Prop_Hat_03', 0.176, 1, 'charred'),
+      ...OAR,
+      piece('SM_Prop_Scroll_01', 'pelvis', [0.19, 0.08, 0.1], {
+        rotate: [0, 0, 60],
+        scale: 0.7,
+      }),
+    ],
+  ),
   // White head cloth, a basket of leaves on the back, sickle.
-  worker('teaFarmer', 'Tea farmer', WORK, [
-    ...kerchief('cloth'),
-    SICKLE,
-    piece('SM_Prop_Basket_01', 'spine_03', [0, -0.34, -0.33], {scale: 0.75}),
-    piece('SM_Gen_Env_Fern_01', 'spine_03', [0, 0.09, -0.33], {scale: 0.36}),
-    ...straps('wood'),
-  ]),
+  worker(
+    'teaFarmer',
+    'Tea farmer',
+    WORK,
+    {hem: 0.7, trousers: 0x888d66, sash: 0xbcab6b},
+    [
+      kerchief(WHITE),
+      SICKLE,
+      piece('SM_Prop_Basket_01', 'spine_03', [0, -0.34, -0.33], {scale: 0.75}),
+      piece('SM_Gen_Env_Fern_01', 'spine_03', [0, 0.09, -0.33], {scale: 0.36}),
+      ...straps('wood'),
+    ],
+  ),
   // The tea master's soft black cap, a grey moustache and a tea tray.
   worker(
     'teaMaster',
     'Tea master',
     CRADLE,
+    {hem: 0.3, trousers: 0x685e55, sash: 0x694b37},
     [
       block(
         'drum',

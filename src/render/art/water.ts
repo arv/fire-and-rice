@@ -47,8 +47,10 @@ const COLOUR = /* glsl */ `
   // The sheet ends along the tiles' edges, where the bed lies about 0.16
   // under it: there it thins to nothing along a wandering line, so the bank
   // shows no corners.
-  float lap = sin(uTime * 1.4 + (a + swell) * 4.0) * 0.008;
-  float edge = depth + (wNoise(at * 2.2) - 0.5) * 0.11 + (b - 0.5) * 0.03 + lap;
+  // Still under ice: the bank's line does not lap.
+  float lap = sin(uTime * 1.4 + (a + swell) * 4.0) * 0.008 * (1.0 - uWinter);
+  float still = depth + (wNoise(at * 2.2) - 0.5) * 0.11;
+  float edge = still + ((b - 0.5) * 0.03 + lap) * (1.0 - uWinter);
   float shallow = 1.0 - smoothstep(0.18, 0.46, edge);
   diffuseColor.rgb *= 0.9 + 0.2 * swell + (a - 0.5) * 0.08;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.15, 0.12), shallow * 0.5);
@@ -59,15 +61,19 @@ const COLOUR = /* glsl */ `
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.27, 0.25), foam * 0.7);
   diffuseColor.a = mix(diffuseColor.a, 0.66, shallow);
   diffuseColor.a = mix(diffuseColor.a, 0.85, foam);
-  // Winter: dark, calm and blue-grey, with a pale rim of ice along the bank,
-  // ragged on its open side.
+  // Winter: dark, calm and blue-grey, with a rim of ice along the bank.
   if (uWinter > 0.001) {
     vec3 cold = vec3(0.025, 0.05, 0.07) * (0.85 + 0.3 * swell) + vec3(0.02, 0.03, 0.035) * glint;
     diffuseColor.rgb = mix(diffuseColor.rgb, cold, uWinter * 0.85);
     diffuseColor.a = mix(diffuseColor.a, max(diffuseColor.a, 0.9), uWinter * (1.0 - shallow));
-    float ice = 1.0 - smoothstep(0.17, 0.3, edge + (wNoise(at * 3.1) - 0.5) * 0.09 + (a - 0.5) * 0.03);
-    vec3 rim = mix(vec3(0.42, 0.55, 0.62), vec3(0.78, 0.86, 0.92), smoothstep(0.2, 0.12, edge));
-    diffuseColor.rgb = mix(diffuseColor.rgb, rim, ice * uWinter * 0.9);
+    // A sheet of ice out from the bank, its open edge a clean, wandering
+    // line that does not move: snow-dusted and pale by the bank, clearer
+    // and greyer out toward its edge, which is darker where it is broken.
+    float iceEdge = still + (wNoise(at * 0.7) - 0.5) * 0.08;
+    float ice = 1.0 - smoothstep(0.25, 0.28, iceEdge);
+    vec3 rim = mix(vec3(0.3, 0.41, 0.48), vec3(0.7, 0.78, 0.84), smoothstep(0.22, 0.1, iceEdge));
+    rim *= 1.0 - 0.3 * smoothstep(0.2, 0.26, iceEdge);
+    diffuseColor.rgb = mix(diffuseColor.rgb, rim, ice * uWinter * 0.92);
     diffuseColor.a = mix(diffuseColor.a, 0.95, ice * uWinter);
   }
   diffuseColor.a *= smoothstep(0.06, 0.16, edge);

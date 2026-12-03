@@ -3,6 +3,8 @@
  * wears and holds. Lengths are metres in the character's own space: it
  * faces +z, +y is up, and its left hand is on the +x side.
  */
+import type {Outfit} from '../lib/dress.ts';
+import type {Headwear} from '../lib/headwear.ts';
 import type {Surface, Vec3} from './types.ts';
 
 export type BoneName =
@@ -38,6 +40,9 @@ export interface Item {
   /** A piece of the pack, a code-built block with its size, or a fish of
    * this length held by the tail. */
   fish?: number;
+  /** A hat or a head cloth made by code (lib/headwear.ts), which sits on the
+   * skull by itself: `at` is usually nothing. */
+  wear?: Headwear;
   piece?: string;
   block?: 'box' | 'drum' | 'dome' | 'point';
   size?: Vec3;
@@ -52,6 +57,8 @@ export interface Item {
   /** Cuts off the piece's loose parts that nowhere reach above this height,
    * in the piece's own metres (lib/trim.ts). */
   above?: number;
+  /** The same for parts that are nowhere below this height. */
+  below?: number;
 }
 
 export interface UnitRecipe {
@@ -59,12 +66,17 @@ export interface UnitRecipe {
   name: string;
   body: string;
   pose: Pose;
+  /** Dresses the pack's villager (lib/dress.ts). */
+  outfit?: Outfit;
   items: readonly Item[];
   /** A hand with something on it makes a fist, and an empty one stays open,
    * unless this says otherwise. */
   hands?: Partial<Record<'hand_l' | 'hand_r', Grip>>;
-  /** A small owner's banner on the back, for soldiers. */
+  /** The owner's flag on the back (lib/backFlag.ts), for samurai. */
   banner?: boolean;
   /** Rides a horse. */
   mounted?: boolean;
+  /** Other clothes that some of these people wear instead, with all they
+   * have on them. They move alike, so the pose and the hands are the same. */
+  others?: readonly Pick<UnitRecipe, 'outfit' | 'items'>[];
 }

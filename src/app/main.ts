@@ -1,5 +1,10 @@
 import type {LobbyResult} from '../net/lobbyClient';
-import {ART_POSSIBLE} from '../render/art/shippedArt.ts';
+import {
+  ART_POSSIBLE,
+  fetchShippedArt,
+  SHIPPED_ART,
+} from '../render/art/shippedArt.ts';
+import {groundBytes} from '../render/groundBytes.ts';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {WORLD_SAVE_VERSION, canReadSave} from '../shared/saveVersion';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
@@ -189,11 +194,9 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
     void import('./matchScreen')
       .then(match => {
         matchChunk = match;
-        // And what its first frame needs that can be made now, if the
-        // player is still here to make it for.
-        setTimeout(() => {
-          if (current?.key === 'menu') match.warmMatch();
-        }, 500);
+        // And what its first frame needs that can be made now, which is the
+        // village behind the menu too, if the player is still here to see it.
+        if (current?.key === 'menu') match.warmMatch();
       })
       .catch(() => undefined);
     // And the art, where there is any, so that the match finds it ready.
@@ -427,7 +430,20 @@ function isTextEntry(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.isContentEditable;
 }
 
+/** What every screen that draws a valley wants first, asked for as the page
+ * starts, before the match's own code: a build's art, the most there is to
+ * download, and the ground's paintings. */
+function startEarly(): void {
+  const key = screenKey();
+  if (key !== 'menu' && !key.startsWith('match:')) return;
+  void groundBytes();
+  if (SHIPPED_ART && new URLSearchParams(location.search).get('art') !== '0') {
+    fetchShippedArt(key !== 'menu');
+  }
+}
+
 async function boot(): Promise<void> {
+  startEarly();
   // Right-click gives orders, and long-press will be a command gesture.
   document.addEventListener('contextmenu', e => {
     if (!isTextEntry(e.target)) e.preventDefault();

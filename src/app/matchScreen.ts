@@ -10,7 +10,7 @@ import type {NetInfo, StructuralUpdate} from '../protocol/messages';
 import {applyStats} from '../protocol/statsFeed';
 import {loadGameArt} from '../render/art/gameArt';
 import {FrameMeter} from '../render/frameMeter';
-import {warmGroundTextures} from '../render/groundTexture';
+import {readyGroundTextures} from '../render/groundTexture';
 import {createMatchView} from '../render/matchView';
 import {startMark} from '../render/startMark';
 import {inBounds, tileCount, tileIdx} from '../shared/grid';
@@ -162,15 +162,14 @@ export async function runMatch(
     const host = warm.host ?? new WorkerSimHost(net ? 'net' : 'sim');
     teardown.push(() => host.dispose());
     const started = host.start(config, loadData, net, replay);
-    // The world is made on its own thread meanwhile: paint the ground's
-    // pictures (a one-off, kept) on this one instead of waiting.
-    warmGroundTextures();
+    // And the ground's pictures are painted meanwhile.
+    const ground = readyGroundTextures();
     // A solo world (new, loaded or replayed) holds its clock while the art
     // loads; the message goes in behind the start, before its first tick.
     // A shared one cannot wait for one seat: it runs on, and the view
     // catches up once it is ready.
     if (!net) host.setSpeed(0);
-    const init = await started;
+    const [init] = await Promise.all([started, ground]);
     startMark('sim-ready');
     const mirror = new WorldMirror(init.map, init.buildings);
     const explored =

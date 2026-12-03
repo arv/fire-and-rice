@@ -7,13 +7,14 @@ import * as THREE from 'three';
 import type {PlayArea} from '../sim/map.ts';
 import {playMax, playMin} from '../sim/map.ts';
 import {watchEdges} from './edgeScroll.ts';
+import type {BackdropEye} from './viewApi.ts';
 
 /** How far down the camera looks: 0 is level, 90 straight down. Erik chose
  * 45 of four (2026-12-02), from 55, to see the buildings' walls and fronts.
  * The art preview's is GAME_PITCH in tools/art/lib/stage.ts. */
 export const PITCH = (45 * Math.PI) / 180;
 export const FOV = 35;
-export const MIN_DISTANCE = 8;
+export const MIN_DISTANCE = 5;
 /**
  * The furthest the camera pulls back. People and goods are drawn at true
  * scale at every zoom, so this is where they are still easy to see. Seeing
@@ -22,10 +23,15 @@ export const MIN_DISTANCE = 8;
  * "we shouldn't be able to zoom out so far".
  */
 export const MAX_DISTANCE = 36;
-/** Where a match opens, from 34 (Erik: "zoom in a little bit more"). */
-const START_DISTANCE = 20;
+/** Where a match opens: from 34 (Erik: "zoom in a little bit more"), and from
+ * 20 on 2026-12-03 ("they look really small"). */
+const START_DISTANCE = 13;
 /** Tiles per second per unit of camera distance, for key and edge panning. */
 const KEY_PAN = 0.9;
+/** How far a backdrop's camera swings round what it looks at, to each side
+ * and up and down, in radians. */
+const LEAN_SIDE = (3 * Math.PI) / 180;
+const LEAN_UP = (1.2 * Math.PI) / 180;
 /** How far past the play square's edge the middle of the view may go. */
 const PAN_SLACK = 4;
 
@@ -64,13 +70,27 @@ export class Camera {
   #area: PlayArea;
   #wholeMap: boolean;
   #off = new AbortController();
-  #edge: ReturnType<typeof watchEdges>;
+  #edge: ReturnType<typeof watchEdges> = () => null;
+  #eye: BackdropEye | undefined;
+  #lean = {x: 0, y: 0};
 
-  constructor(canvas: HTMLCanvasElement, area: PlayArea, wholeMap: boolean) {
+  /** With an `eye` it stands there, and hears no keys or pointer. */
+  constructor(
+    canvas: HTMLCanvasElement,
+    area: PlayArea,
+    wholeMap: boolean,
+    eye?: BackdropEye,
+  ) {
     this.#canvas = canvas;
     this.#area = area;
     this.#wholeMap = wholeMap;
     this.target.set(area.size / 2, 0, area.size / 2);
+    this.#eye = eye;
+    if (eye) {
+      this.distance = eye.distance;
+      this.resize();
+      return;
+    }
     const signal = this.#off.signal;
     canvas.addEventListener(
       'wheel',
@@ -177,6 +197,13 @@ export class Camera {
     this.apply();
   }
 
+  /** Swing a backdrop's camera a little: -1 to 1, left to right and down to
+   * up. */
+  lean(x: number, y: number): void {
+    this.#lean = {x, y};
+    this.apply();
+  }
+
   focusOn(x: number, y: number): void {
     this.target.set(x, 0, y);
     this.apply();
@@ -186,6 +213,13 @@ export class Camera {
     this.three.aspect =
       this.#canvas.clientWidth / Math.max(1, this.#canvas.clientHeight);
     this.three.updateProjectionMatrix();
+    const eye = this.#eye;
+    if (eye) {
+      const half =
+        eye.distance * Math.tan((FOV * Math.PI) / 360) * this.three.aspect;
+      const wide = THREE.MathUtils.smoothstep(this.three.aspect, 0.8, 1.4);
+      this.target.set(eye.x - eye.aside * wide * half, 0, eye.y);
+    }
     this.apply();
   }
 
@@ -220,10 +254,13 @@ export class Camera {
     const hi = playMax(this.#area) + PAN_SLACK;
     this.target.x = THREE.MathUtils.clamp(this.target.x, lo, hi);
     this.target.z = THREE.MathUtils.clamp(this.target.z, lo, hi);
+    const pitch = (this.#eye?.pitch ?? PITCH) + this.#lean.y * LEAN_UP;
+    const side = this.#lean.x * LEAN_SIDE;
+    const back = Math.cos(pitch) * this.distance;
     this.three.position.set(
-      this.target.x,
-      Math.sin(PITCH) * this.distance,
-      this.target.z + Math.cos(PITCH) * this.distance,
+      this.target.x + Math.sin(side) * back,
+      Math.sin(pitch) * this.distance,
+      this.target.z + Math.cos(side) * back,
     );
     this.three.lookAt(this.target);
     this.three.updateMatrixWorld();

@@ -136,35 +136,6 @@ function clothFor(team: number): THREE.Material {
   return material;
 }
 
-/**
- * A box of cloth on a pole, for what is drawn by the hundred (a soldier's back
- * banner). `crest` leaves off the square mark: the caller lays a crest
- * (`crestMon`) on the cloth instead.
- */
-export function buildFlag(
-  part: FlagPart,
-  team: number,
-  crest = false,
-): THREE.Object3D {
-  const group = new THREE.Group();
-  const pole = new THREE.Mesh(blocks.drum, surfaceMaterial('wood'));
-  pole.scale.set(0.09, part.height, 0.09);
-  const banner = new THREE.Mesh(blocks.box, clothFor(team));
-  // The game merges the art and colours this cloth by its owner.
-  banner.userData['team'] = true;
-  banner.scale.set(0.55, part.height * 0.55, 0.04);
-  banner.position.set(0.32, part.height * 0.42, 0);
-  const mark = new THREE.Mesh(blocks.box, surfaceMaterial('cloth'));
-  mark.scale.set(0.3, 0.3, 0.06);
-  mark.position.set(0.32, part.height * 0.72, 0);
-  for (const mesh of [pole, banner, mark]) mesh.castShadow = true;
-  group.add(pole, banner);
-  if (!crest) group.add(mark);
-  group.position.set(...part.at);
-  group.rotation.y = (part.turn ?? 0) * RADIANS;
-  return group;
-}
-
 /** The pack's nobori: a pole 4.66 m high with a cross-bar reaching 1.22 m
  * along its +z, cords, a flat cloth hung from the bar and a crest on the
  * cloth, all in one mesh of 752 triangles. */

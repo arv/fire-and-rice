@@ -116,3 +116,18 @@ export const REACH = 0xbfe6ff;
 export const REACH_HELPED = 0x6fe0ff;
 /** The frame round a building whose goods are not being collected. */
 export const FULL_FRAME = 0xffb21f;
+
+/** The evening behind the menu: a lower, redder sun under an orange sky. */
+export const EVENING = {
+  /** The haze as it comes out of the grade, so that no line shows where
+   * the land ends. */
+  sky: 0x9b5227,
+  haze: 0x9a5a34,
+  sun: 0xffbe86,
+  sunStrength: 3.4,
+  sunHeight: 0.62,
+  skyLight: 0x8f8298,
+  bounce: 0x54402a,
+  skyStrength: 1.05,
+  exposure: 1.45,
+} as const;

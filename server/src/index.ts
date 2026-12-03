@@ -157,8 +157,9 @@ const http = createServer((req, res) => {
   const ext = extname(file);
   isolationHeaders(res);
   res.setHeader('content-type', MIME[ext] ?? 'application/octet-stream');
-  // Only vite's content-hashed bundle files are truly immutable — a new
-  // build writes new names. Everything else keeps a stable name across
+  // Only what is named by a hash is truly immutable — vite's bundle files
+  // and the art (build/shipArtPlugin.ts): a new build writes new names.
+  // Everything else keeps a stable name across
   // deploys (the document, sw.js, models, audio, fonts, icons, the
   // manifest) and revalidates instead: an in-place edit to a model must
   // reach returning clients, and the worker's warmAssets must fill a NEW
@@ -166,7 +167,9 @@ const http = createServer((req, res) => {
   // browser's HTTP cache used to satisfy that warm with the OLD ones, so
   // the stale model rendered forever. no-cache still stores; it only
   // insists on the conditional request, which a 304 answers for free.
-  const immutable = file.startsWith(join(DIST_DIR, 'assets') + sep);
+  const immutable = ['assets', 'art'].some(folder =>
+    file.startsWith(join(DIST_DIR, folder) + sep),
+  );
   res.setHeader(
     'cache-control',
     immutable ? 'public, max-age=31536000, immutable' : 'no-cache',

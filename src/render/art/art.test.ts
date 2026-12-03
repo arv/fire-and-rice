@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {describe, expect, it} from 'vitest';
 import {paddyAt} from '../../../tools/art/designs/buildings/ricePaddy.ts';
-import {saddle} from '../../../tools/art/lib/tack.ts';
-import {partsAbove} from '../../../tools/art/lib/trim.ts';
+import {bareHorse} from '../../../tools/art/lib/horse.ts';
+import {packTack, ridingTack} from '../../../tools/art/lib/horseTack.ts';
+import {partsWithin} from '../../../tools/art/lib/trim.ts';
 import {BUILDING_RECIPES} from '../../../tools/art/recipes/buildings.ts';
 import {GOOD_RECIPES} from '../../../tools/art/recipes/goods.ts';
 import {UNIT_RECIPES} from '../../../tools/art/recipes/units.ts';
@@ -19,7 +20,6 @@ import {ArtAtlas, bleed, WHITE_LAYER} from './atlas.ts';
 import {bakeGroup, TEAM} from './bake.ts';
 import {heldPhase, workStyle} from './clips.ts';
 import {loadGameArt} from './gameArt.ts';
-import {isJacket, tintJacket, type Texel} from './jacket.ts';
 import {clipFor, designOf, type UnitSeen} from './peopleLayer.ts';
 import {rigOf} from './rig.ts';
 import {heldTool} from './toolSwing.ts';
@@ -130,72 +130,18 @@ describe('the floor under a building', () => {
   });
 });
 
-describe('a settler’s jacket', () => {
-  // The worker's palette, as read from the pack's body.
-  const navy: Texel[] = [
-    [0x30, 0x30, 0x52],
-    [0x29, 0x29, 0x46],
-    [0x23, 0x23, 0x3c],
-  ];
-  const other: Texel[] = [
-    [0xd3, 0xa0, 0x79],
-    [0xb8, 0xb7, 0xa8],
-    [0x6b, 0x57, 0x3f],
-    [0x4b, 0x3b, 0x37],
-    [0x26, 0x1f, 0x1e],
-    [0, 0, 0],
-  ];
-
-  it('is the navy, and nothing else the body wears', () => {
-    expect(navy.filter(isJacket)).toHaveLength(navy.length);
-    expect(other.filter(isJacket)).toEqual([]);
-  });
-
-  it('goes to the owner’s colour, its darker folds still darker', () => {
-    // Four vertices of the body's palette, and one of another texture.
-    const texels = [navy[0]!, navy[2]!, other[0]!, other[1]!, navy[0]!];
-    const geometry = new THREE.BufferGeometry();
-    const set = (name: string, size: number, values: number[]) =>
-      geometry.setAttribute(
-        name,
-        new THREE.Float32BufferAttribute(values, size),
-      );
-    set(
-      'aUv',
-      2,
-      texels.flatMap((_, i) => [i, 0]),
-    );
-    set(
-      'aArt',
-      3,
-      [3, 3, 3, 3, 4].flatMap(layer => [layer, 0, 0]),
-    );
-    set('color', 3, Array<number>(15).fill(1));
-    set('tintMask', 1, Array<number>(5).fill(0));
-    expect(tintJacket(geometry, 3, u => texels[u]!)).toBe(2);
-    const read = (name: string, i: number) =>
-      geometry.getAttribute(name).getX(i);
-    expect([0, 1, 2, 3, 4].map(i => read('tintMask', i))).toEqual([
-      1, 1, 0, 0, 0,
-    ]);
-    expect(read('aArt', 0)).toBe(WHITE_LAYER);
-    expect(read('aArt', 2)).toBe(3);
-    expect(read('color', 0)).toBeCloseTo(1);
-    expect(read('color', 1)).toBeLessThan(0.8);
-    expect(read('color', 2)).toBe(1);
-  });
-});
-
-describe('a saddle', () => {
-  it('gives its cloth alone to the owner’s colour', () => {
-    // A barrel for a horse's back.
-    const fitted = saddle((z, turn) => {
-      const a = turn * Math.PI * 2;
-      return new THREE.Vector3(Math.cos(a) * 0.3, 1.2 + Math.sin(a) * 0.3, z);
+describe('a horse’s tack', () => {
+  it.each([
+    ['ridden', ridingTack],
+    ['pack', packTack],
+  ] as const)('gives one cloth to the owner’s colour (%s)', (_, tack) => {
+    const horse = bareHorse();
+    tack(horse);
+    const owned: THREE.Object3D[] = [];
+    horse.object.traverse(c => {
+      if (c.userData[TEAM] === true) owned.push(c);
     });
-    const owned = fitted.children.filter(c => c.userData[TEAM] === true);
     expect(owned).toHaveLength(1);
-    expect(fitted.children.length).toBeGreaterThan(3);
   });
 });
 
@@ -209,7 +155,7 @@ describe('cutting loose parts off a piece', () => {
 
   it('drops what stays low and keeps all of what reaches higher', () => {
     const whole = piece();
-    const cut = partsAbove(whole, 1.5);
+    const cut = partsWithin(whole, {above: 1.5});
     // The tall box's twelve triangles, its low corners and all.
     expect(cut.index!.count / 3).toBe(12);
     const used = [...cut.index!.array].map(i =>
@@ -218,6 +164,13 @@ describe('cutting loose parts off a piece', () => {
     expect(Math.min(...used)).toBeGreaterThan(2);
     // The geometry it came from is untouched.
     expect(whole.index!.count / 3).toBe(24);
+  });
+
+  it('drops what only starts over a height', () => {
+    const whole = piece();
+    // Both boxes reach below 1.5; neither does below their feet.
+    expect(partsWithin(whole, {below: 1.5}).index!.count / 3).toBe(24);
+    expect(partsWithin(whole, {below: -10}).index!.count).toBe(0);
   });
 });
 
@@ -444,6 +397,35 @@ describe('baking a group into one geometry', () => {
     expect([colour.getX(0), colour.getY(0)]).toEqual([1, 0]);
     // The cloth is white, for the owner's colour to fill.
     expect([art.getY(4), colour.getX(4), colour.getY(4)]).toEqual([1, 1, 1]);
+  });
+
+  it('marks a roof’s eave edge for the snow to hang from', () => {
+    const edge = triangle();
+    // The roof's mark (tools/art/lib/roof.ts): 1 up, 2 down, 0 off the edge.
+    edge.setAttribute(
+      'aEave',
+      new THREE.Float32BufferAttribute([1, 2, 0, 0], 1),
+    );
+    const geometry = bakeGroup(
+      new THREE.Mesh(edge, new THREE.MeshLambertMaterial()),
+      new ArtAtlas(),
+    );
+    const art = geometry.getAttribute('aArt');
+    const at = geometry.getAttribute('position');
+    // Each corner keeps its own mark, wherever the bake puts it.
+    const marks = new Map(
+      [0, 1, 2, 3].map(i => [
+        `${at.getX(i)},${at.getY(i)},${at.getZ(i)}`,
+        art.getZ(i),
+      ]),
+    );
+    const source = edge.getAttribute('position');
+    expect(
+      [0, 1, 2, 3].map(i =>
+        marks.get(`${source.getX(i)},${source.getY(i)},${source.getZ(i)}`),
+      ),
+    ).toEqual([3, 4, 0, 0]);
+    expect(geometry.getAttribute('aEave')).toBeUndefined();
   });
 
   it('draws both sides of what has two', () => {

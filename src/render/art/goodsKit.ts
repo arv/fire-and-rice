@@ -5,10 +5,9 @@
  * goods are (goodShapes.ts), so that goodsLayer.ts takes either.
  */
 import * as THREE from 'three';
-import {STANDING} from '../../../tools/art/lib/animals.ts';
 import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
 import {buildRecipe} from '../../../tools/art/lib/assemble.ts';
-import {buildHorse} from '../../../tools/art/lib/horse.ts';
+import {bareHorse} from '../../../tools/art/lib/horse.ts';
 import {buildMadeGood} from '../../../tools/art/lib/madeGoods.ts';
 import {
   GOOD_RECIPES,
@@ -155,8 +154,7 @@ export class GoodsKit {
     for (const def of GOOD_DEFS) {
       if (def.id === Good.horse) {
         // The animal itself, standing, without a saddle.
-        const horse = await buildHorse(STANDING);
-        const still = frozen(horse.object.children[0]!);
+        const still = frozen(bareHorse().model);
         await library.texturesReady();
         goods.set(
           def.id,

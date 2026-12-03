@@ -18,7 +18,7 @@ pnpm exec vite --config tools/art/vite.config.ts
 
 The server listens on this machine only, on port 5190 unless `PORT` is set.
 It serves `.glb`, `.gltf`, `.png` and `.json` from that folder under `/art/`
-(and [the animals](#the-horse) under `/animals/`), with no
+(and [the animals](#the-other-animals) under `/animals/`), with no
 listings, and only while developing. Nothing here is part of a build.
 
 | Address | Shows |
@@ -53,7 +53,8 @@ pnpm exec tsc -p tools/art --noEmit
 | `lib/artLibrary.ts` | loads a piece by name, binds materials by name, paints skin |
 | `lib/assemble.ts`, `lib/roof.ts`, `lib/surfaces.ts` | recipe to three.js group |
 | `paint/` | painting code copied from the `japan` branch |
-| `lib/unit.ts`, `lib/animals.ts`, `lib/horse.ts`, `lib/tack.ts` | static poses, things in hands, the horse and its tack |
+| `lib/unit.ts`, `lib/animals.ts`, `lib/tack.ts` | static poses, things in hands, the animal pack, reins and stirrups |
+| `lib/horse.ts`, `lib/horseShape.ts`, `lib/horseRig.ts`, `lib/horseTack.ts`, `lib/surfaceNet.ts` | [the horse](#the-horse): its mesh and paint, skeleton and tack |
 
 **Scale.** Recipes are in metres from the middle of the footprint, door to
 the south (+z). One tile is `METRES_PER_TILE` = 4 m, so S is 4 m, M 8 m and
@@ -264,7 +265,7 @@ are mixed.
 
 | Missing | What stands in |
 |---|---|
-| **A horse** (there are no animals at all) | Quaternius's rigged horse, [below](#the-horse) |
+| **A horse** (there are no animals at all) | our own, built in code, [below](#the-horse) |
 | Thatch and shingle roofs | our roof shape with drawn textures |
 | Charcoal kiln | code-built dome and chimney (`SM_Prop_Furnace_01` is there for the tatara later) |
 | Fishing net | the fisher holds a fish; the fishery has a rack |
@@ -317,63 +318,86 @@ which have not been searched.
 | Ashigaru | spear idle, walk, run, thrust, braced spear wall, hit, death |
 | Musketeer | idle, walk, aim, fire, reload, club or short-sword attack, hit, death |
 | Samurai | seated idle, seated slash, seated charge, fall, death |
-| Horse | none to get: [the horse](#the-horse) brings its own |
+| Horse | none to get: [the horse](#the-horse)'s are made in code |
 
 Mixamo files must be kept with the private art, not in the repository.
 
 ## The horse
 
-The samurai rides the horse from
-[Quaternius's Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimateanimatedanimals.html).
-That page gives the pack as **CC0**. Erik downloaded `Horse.gltf` from the
-official Google Drive folder on 2026-11-30, after the same folder refused our
-download for being over its limit. The pack's `License.txt` was **not**
-obtained, so the licence rests on the page.
+The samurai's mount, the pack horse and the horse as a good are one horse,
+**built in code** (2026-12-03): a stocky Japanese horse like the Kiso, with a
+deep barrel, a thick arched neck, a big head, short sturdy legs with feathered
+hooves, a standing mane and forelock and a full tail. It replaced Quaternius's
+horse, which Erik found ugly and badly moving: 2,182 flat facets cannot be
+made smooth, and its hooves hang from IK control bones outside the legs, so
+its knees and hocks could not be folded properly.
 
-Erik then sent all twelve of the pack's glTF models as a zip, "in case we want
-to use them as doodads or some other reason". Its horse is byte for byte the
-first one. They live with the private art, in
-`synty/animals` (`SERF_ANIMALS_DIR` moves it),
-and the dev server serves them under `/animals/`. CC0 would allow committing
-them; we have not. Without them, the samurai and the town do not load.
-
-| | |
-|---|---|
-| Triangles | 2,182 |
-| Skeleton | 50 joints, with IK target bones; its own, not the people's |
-| Materials | eight flat colours, no textures |
-| Clips | `Idle`, `Idle_2`, `Idle_Headlow`, `Idle_HitReact1`, `Idle_HitReact2`, `Eating`, `Walk` (1.17 s), `Gallop` (0.6 s), `Gallop_Jump`, `Jump_toIdle`, `Attack_Headbutt`, `Attack_Kick`, `Death` |
-
-`lib/animals.ts` loads any of them and `lib/horse.ts` sizes the horse so its
-back sits under the rider, and fits the saddle from `lib/tack.ts` to it.
-`?view=units&focus=samurai&clip=Gallop&time=0.15` holds any moment of a clip.
-Our earlier code-built horse is deleted (Erik, 2026-11-30); its saddle,
-stirrups and reins stayed.
+- **Shape** (`lib/horseShape.ts`): tapered capsules and ellipsoids melted into
+  one distance field, skinned by surface nets, thinned to 2,900 triangles
+  (`lib/surfaceNet.ts`) and drawn back onto the field, so its normals are
+  smooth. Hooves, mane, tail, ears and eyes are added as their own pieces:
+  3,850 triangles in all.
+- **Paint** is in vertex colours: brush strokes along the body, shade in the
+  hollows, a pale belly and muzzle, legs darkening to the points. Three coats,
+  `bay`, `black` (with a star and one sock) and `dun` (with a stripe down the
+  back). A unit's number picks its coat (`coatOf`, `peopleLayer.ts`).
+- **Skeleton** (`lib/horseRig.ts`): 34 bones, all children of the model and
+  bound with no turn of their own, so a pose is each bone's whole place. Each
+  leg is upper, middle, cannon, pastern and hoof.
+- **Tack** (`lib/horseTack.ts`): for the rider, a woven cloth in the owner's
+  colour with a fringed edge, a lacquered saddle with gilded bows, a breast
+  strap and crupper with red tassels and a bridle; for a pack horse, a straw
+  mat, the owner's cloth, a wooden pack saddle, tassels in the owner's colour
+  and a lead rope. Reins and stirrups are in `lib/tack.ts`.
 
 Its size follows `SADDLE_HEIGHT`, 1.6 m. It was 1.37 m until Erik found the
 horse a bit small for the samurai, so it is bigger than Japan's small horses
 really were.
 
-For the renderer:
+**Motion** (`src/render/art/horseGait.ts`) is all posed in code and baked once
+for the three coats. In a gait each hoof has its own path, flat on the ground
+and going back at the horse's pace while down (`horseGait.test.ts`), and the
+leg is solved to meet it: a fore leg is a straight strut while it bears and
+folds at the knee in the air; a hind leg folds at stifle and hock together.
 
-- Bake it as a second skeleton, with its own `WalkerCrowd`, and put its eight
-  colours into vertex colours so it is one draw.
-- In the preview the rider, saddle, reins and stirrups are fitted to one held
-  moment. In the game they follow the horse.
-- It suits pack horses and the stable too.
+| Clip | What moves | Tiles a cycle |
+|---|---|--:|
+| `Walk` | four beats, hind then fore on each side; quarters and forehand rise in turn, hips and shoulders swing, the head nods | 0.34 |
+| `Trot` | diagonal pairs with a moment in the air between; the body bounces, the neck stays arched, tail and mane lag behind | 0.7 |
+| `Gallop` | hind, hind, fore, fore, then nothing on the ground; the horse rocks | 1.05 |
+| `Idle` | 11 s: rests a hind leg, looks round, flicks ears and tail, lowers its head to graze, shakes it, paws | |
+| `Death` | the forehand goes first, then it rolls onto its off side | |
 
-Its gaits are made in code from the pack's clips (`src/render/art/horseGait.ts`):
-a walk, a trot and a gallop, with hooves that stay put while down
-(`horseGait.test.ts`). The pack has no trot, and its walk and gallop slide at
-any one pace: in the walk the fore hooves go back half as far as the hind ones.
-Each leg plays the pack's clip on its own clock, stretched so its time down
-falls where the gait wants it; the hoof, which is skinned to the pack's IK
-control bones, is put on the ground or on the clip's arc, and the leg is bent
-to meet it. The fore legs stand straight, so the horse goes a few centimetres
-lower than the clip while it moves, and its fore hooves are down only a moment
-in the gallop. A pack horse trots (0.64 tiles a stride, about two a second at
-its pace); a samurai's horse gallops (0.9 tiles a stride) and trots when it
-keeps the pace of the foot.
+The game picks the gait by pace (`HORSE_UP`, `HORSE_DOWN`): it walks below
+about 0.6 tiles a second and gallops above about 1.7. At the sim's paces,
+which are unchanged, a pack horse (1.35) trots at about 1.9 strides a second
+and a samurai's horse (2.16) gallops at about 2.1; with the foot it trots. So
+**the walk shows only while a horse is slow**: at a pack horse's usual pace it
+would have to take four strides a second.
+
+**Cost** (2026-12-03, one Mac, headless Chrome): the horse mesh went from
+2,182 to 3,850 triangles, the ridden horse from 3,398 to 5,776 and the loaded
+pack horse's from 4,342 to 6,332. Sixty horses drew in about the same GPU time
+as before (2.8 to 3.0 ms a frame against 2.8). Assembling the art cold takes
+about 0.8 s longer (3.0 s against 2.2), nearly all meshing the horse, and the
+pack is 144 MB against 142.
+
+Looking: `cast.html?keys=packHorse&clip=run&frames=8&wrap=4&turn=90&coat=bay`
+films a cycle side on (`walk`, `run` for the trot, `charge` on `samurai` for
+the gallop, `idle`, `death`). `?view=units&focus=samurai&clip=Gallop&time=0.15`
+holds a moment in the preview.
+
+**Quaternius's pack.** The horse used until 2026-12-03 is from
+[Quaternius's Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimateanimatedanimals.html).
+That page gives the pack as **CC0**. Erik downloaded `Horse.gltf` from the
+official Google Drive folder on 2026-11-30, after the same folder refused our
+download for being over its limit. The pack's `License.txt` was **not**
+obtained, so the licence rests on the page. Erik then sent all twelve of the
+pack's glTF models as a zip, "in case we want to use them as doodads or some
+other reason". They live with the private art, in `synty/animals`
+(`SERF_ANIMALS_DIR` moves it), and the dev server serves them under
+`/animals/`. CC0 would allow committing them; we have not. **The game no
+longer draws any of them**; only `?view=animals` loads them.
 
 ## The other animals
 
@@ -383,7 +407,7 @@ joints, four to eight flat colours, no textures.
 
 | Models | Clips |
 |---|---|
-| Horse, white horse, donkey, cow, bull, deer, stag, alpaca | the horse's 13 |
+| Horse, white horse, donkey, cow, bull, deer, stag, alpaca | 13: `Idle`, `Idle_2`, `Idle_Headlow`, two `Idle_HitReact`, `Eating`, `Walk`, `Gallop`, `Gallop_Jump`, `Jump_toIdle`, two `Attack`, `Death` |
 | Fox, wolf, husky, Shiba Inu | 12: one `Attack` in place of the two, and `Idle_2_HeadLow`, `Jump_ToIdle` spelled their own way. No kick |
 
 **They are not to one scale.** At the horse's scale the fox is nearly as tall
@@ -417,9 +441,10 @@ merged by material.
 
 | Unit | Triangles |
 |---|--:|
-| Workers | 2,298 – 4,150 |
+| Villagers, dressed (2026-12-03) | 3,500 – 4,500; the fisher, with net and cape, 7,270 |
 | Ashigaru, musketeer | 5,328, 5,478 |
-| Mounted samurai with horse and saddle (29 meshes, 17 materials unmerged) | 11,694 |
+| Mounted samurai with horse and saddle, as the game draws them | 16,142 (rider 10,366, horse and tack 5,776) |
+| Pack horse with its tack; a horse alone | 6,332; 3,850 |
 
 The crowd test held 60 fps with 1000 people of 3,264 triangles, and 33 M
 triangles was far too many ([crowd.md](crowd.md)). These units fit. The
@@ -459,8 +484,8 @@ from `tools/art`.
   the 26; **Erik has not seen this decided**).
 - **People** are one `WalkerCrowd` per design. The pack has no clips, so each
   is posed in code from the design's pose (`clips.ts`) and baked. The horse
-  plays its own clips, and the rider follows a bone of its back until either
-  dies. The stirrups belong to the horse.
+  has [clips of its own](#the-horse), and the rider follows a bone of its back
+  until either dies. The stirrups belong to the horse.
 - **Tools and weapons move on bones of their own** (`toolSwing.ts`): the axe,
   pick, spade, hammers, sickle, spear, matchlock and sword. A design holds each
   in the right hand, as it is carried. A clip says where it goes, and each
@@ -486,10 +511,14 @@ from `tools/art`.
   a third of a second) as the blow lands, 0.15 s after the sim strikes. A
   shot leaves a flash and a cloud where it was fired. The dead fall a little
   turned from one another.
-- **A settler's jacket** takes the owner's colour (Erik, 2026-12-01), the one
-  change to the pack's default look. The jacket is the navy part of the
-  worker's palette (`jacket.ts`), and its folds stay darker. It replaced a
-  sash, which did not show from the game camera.
+- **Villagers are dressed by code** (Erik, 2026-12-03: "more Battle
+  Realms/Northgard"). `tools/art/lib/dress.ts` takes the pack's thin body in
+  one set of clothes and gives it a sturdier build on the same skeleton,
+  bigger head and hands, a coat with a skirt to it, a sash, wound shins, and
+  painted light and dark; `face.ts` gives it a face, and `headwear.ts` plaited
+  hats and head cloths. Each trade says what it wears (`outfit` in
+  `designs/units/worker.ts`). The whole coat is the owner's colour. Soldiers
+  still have the pack's look.
 - **Soldiers fly a banner half again as big** as first designed, and both
   horses' saddle cloths take the owner's colour (Erik, 2026-12-01). Their
   navy clothing stays. Health bars sit over the banners.
@@ -535,8 +564,8 @@ form of its own, see below).
   it four seconds after the match is up (`PUT /artpack/current?key=`; the
   server takes only the current key, atlas first, and drops the packs of
   other keys). That is the one slow start after an edit.
-- Loopback only, dev server only, like `/art/`. A production build has none of
-  this and starts as before.
+- Loopback only, dev server only, like `/art/`. A production build sends the
+  art in a form of its own ([below](#in-a-production-build)).
 - `?pack=0` assembles the long way and keeps no pack, for comparing the two.
   The art preview (tools/art) does not use the pack: live editing there is as
   it was.
@@ -545,15 +574,17 @@ Other changes to the start:
 the art starts loading with the world (a page that comes straight to a match
 no longer waits for the menu to ask); the three layers' shaders compile
 together (`compileAsync` in parallel, so the driver works on them side by
-side); the ground's painted textures, a one-off, are painted while the world is
-made on its worker (and by the menu while idle) instead of in the first match's
-view.
+side); the ground's three paintings, a one-off, are painted by a worker each,
+asked for as the page starts (`src/render/groundBytes.ts`), instead of on the
+page's thread.
 
 **The menu gets the match ready** (`src/app/warmStart.ts`, 2026-12-02). Shader
 programs belong to the WebGL context that compiled them, so the menu draws a
 rehearsal: a 32-tile world of its own, made by a worker of its own, in a view
-made exactly as a match's (`createMatchView`), on a canvas laid out under the
-menu but never painted. Step by step, each when the page is idle and shown: the
+made exactly as a match's (`createMatchView`). Since 2026-12-03 that world is
+the village seen behind the menu (`src/render/menuVillage.ts`): its canvas is
+shown once everything is ready, drawn at 30 frames a second (60 while the
+camera leans after the mouse), and still under reduced motion. Step by step, each when the page is idle and shown: the
 ground's pictures, the match's sim worker (its code loaded, waiting for a
 world), the rehearsal's world, the view, its art compiled, the rest of the
 scene compiled (`WorldView.compile`), each texture uploaded, and one frame into
@@ -575,13 +606,8 @@ programs do not move with load: raise one on purpose, with the reason, when
 the art really grows). `tools/perf/shots.mjs` takes the same seed and camera
 from the pack and from the pieces.
 
-What the pack does not do yet: for a deployed build the art cannot come from
-`.cache` or the dev server. The pack is the form it would be shipped in (one
-fetch for the geometry, one for the pixels, no GLB or PNG decode in the
-browser), but it is plain numbers and so easy to take out of the browser. The
-licence's rule that players cannot easily extract the models still wants an
-answer: a compressed or encrypted pack, decoded in a worker, and GPU-compressed
-layers in place of 84 MB of RGBA. None of it is done.
+A build ships the pack in a form of its own: see [In a production
+build](#in-a-production-build).
 
 Measured on 2026-12-02 in a quiet minute (load average 10 to 17, the Mac was
 at 300 to 1000 for hours before), one fresh Chrome per run, three runs each,
@@ -616,12 +642,118 @@ trees at the edge, which are probably the time they were drawn at (`shots.mjs`, 
 
 ### In a production build
 
-`pnpm build` carries the art (`build/shipArtPlugin.ts`): `dist/art/<key>.pack` and
-`.atlas`, about 283 MB, not compressed. If they are not made for the current
-designs, `tools/art/shipArt.mjs` makes them first, in a headless Chrome on a dev
-server of its own (about 10 s; `CHROME` names another browser). A build has no
-loose pieces, so it holds every stage of a paddy and joins the upgrades on. With
-no art folder, or `SERF_ART=off`, the build draws the stand-in shapes.
+`pnpm build` carries the art (`build/shipArtPlugin.ts`). If its files are not
+made for the current designs, `tools/art/shipArt.mjs` makes them first: a
+headless Chrome on a dev server of its own assembles the art (about 5 s;
+`CHROME` names another browser), and `build/compressArt.ts` packs it (about
+15 s). A build has no loose pieces, so it holds every stage of a paddy and
+joins the upgrades on. With no art folder, or `SERF_ART=off`, the build draws
+the stand-in shapes.
+
+**What is sent** (2026-12-03), under `dist/art/`, named by a hash of the art's
+sources and of the code that packs it:
+
+| File | Holds | Sent | Unpacked |
+|---|---|---|---|
+| `<key>.pack.bin` | the pack, as far as the menu's village needs it, with all the goods and the landscape | 3.4 MB | |
+| `<key>.low.bin` | the atlas's 33 layers at 256² | 1.3 MB | 9 MB |
+| `<key>.rest.bin` | every other building and person | 9.3 MB | |
+| `<key>.atlas.bin` | the layers at 1024², as they were | 10.1 MB | 138 MB |
+
+Before, it was the two unpacked files, 302 MB (61 MB through `vite preview`,
+which gzips them as they go; the game's own server sent all of it).
+
+- **The form** (`src/render/art/shipCodec.ts`): zstd, level 19 with a 128 MB
+  window, after two rewrites that leave each array the same length. Positions,
+  normals, colours, the art's UVs and the baked bones are rounded (positions to
+  an eighth of a millimetre, UVs to a sixteenth of a texel) and written as
+  steps between neighbours (the same bone a frame before, for the bake). The
+  rest only has its bytes gathered into lanes, which loses nothing. The atlas
+  is not rounded at all: its pixels are the same to the byte.
+- **The names end `.bin`** so that a plain file server leaves them alone
+  (`vite preview` gzips what it has no type for). The game's server
+  (`server/src/index.ts`) lets the browser keep them for good.
+- **The pack is in two parts** (`artSplit.ts`, after Erik, 2026-12-03: "maybe
+  only load the models needed for the start screen initially"). The first holds
+  the buildings and people of `menuVillage.ts`, which `build/compressArt.ts`
+  reads when a build is made. The village is drawn with the first alone; a
+  match waits for both. A village that has gained a design since the art was
+  made waits for both too (`GameArt.covers`), so it is never drawn with one
+  missing. Compressed apart, the two come to 0.9 MB more than one did. The menu
+  fetches them one after the other; a page that opens on a match fetches both at
+  once. The second part's bake textures go to the chip while the menu is idle.
+- **The page asks for them as it starts** (`fetchShippedArt` in
+  `shippedArt.ts`, called by `main.ts`), not after the match's code has come.
+  Each is fetched and unpacked in a worker of its own (`artWorker.ts`, with
+  the zstd decoder three.js carries), about 0.2 s for the pack.
+- **Soft textures first.** The whole atlas is asked for once the pack is in.
+  The village, or a match, is first drawn with the 256² layers, however fast the
+  line: handing the chip all 138 MB at once took a quarter of a second of the
+  wait. After that first frame `ArtAtlas.sharpen` writes the whole ones a layer
+  a frame, makes the mipmaps and swaps the arrays, about half a second after
+  they are all here. Nothing stops or moves.
+- **A sign of waiting** (`#village-wait` in `index.html`, set by
+  `warmStart.ts`): a small brush circle in the menu's bottom right corner while
+  the village is on its way, seen only after a second, still under reduced
+  motion, and gone when the village shows. It has a corner of its own, so
+  nothing moves.
+- The warm-up's uploads go 8 MB to a step; one texture to a step spent 0.6 s
+  waiting between forty small ones.
+
+#### Times
+
+Measured with `node tools/perf/prod.mjs <dist>`, which serves a build, paces it
+through a proxy of its own (DevTools' throttling does not reach what a worker
+fetches), and drives headless Chrome with a new profile.
+
+Medians of three runs each, before and after in turn, on 2026-12-03 (load
+average 1.5 to 6), 2560×1440, served by `vite preview` as the playtest build is.
+"Village" is from asking for the page to the village's first presented frame;
+"files in" is from the last file it needs being fetched, which is what the one
+second Erik allows is held against.
+
+| Visit | Line | Before | After | Files in to picture | Sent, before and after |
+|---|---|---|---|---|---|
+| first: village | localhost | 2.99 s | **0.79 s** | 0.59 s | 61 MB, 24 MB |
+| first: village | 200 Mbit/s | 4.31 s | **0.92 s** | 0.52 s | the same |
+| first: village | 50 Mbit/s | 12.35 s | **1.61 s** | 0.50 s | the same |
+| repeat: village | cached | 1.77 s | **0.74 s** | 0.60 s | 0, 0 |
+| match's address: first frame | localhost | 2.24 s | **0.57 s** | 0.21 s | 61 MB, 24 MB |
+| match's address: first frame | 200 Mbit/s | 3.54 s | **1.12 s** | 0.19 s | the same |
+| match's address: first frame | 50 Mbit/s | 11.58 s | **3.01 s** | 0.18 s | the same |
+| Start from the menu | all | 0.14 s | 0.14 s | | 0, 0 |
+
+From the game's own server, which sent the old files as they were (297 MB): the
+village 15.0 s to 0.90 s at 200 Mbit/s, 54 s to 1.8 s at 50, and 1.9 s to
+0.81 s on localhost. The textures are whole 0.4 to 0.5 s after the village on a
+fast line or from the cache, and at about 5.3 s on 50 Mbit/s.
+
+The page's process holds 0.66 to 0.70 GB once settled, from 0.84 to 0.95; its
+highest while starting is about what it was (up to 0.95 GB, from 0.93), and the
+graphics process is unchanged at about 0.33 GB. A match runs at 60 frames a
+second before and after.
+
+Again after the new villagers and horse (same day, `localhost` and 50 Mbit/s,
+three runs): the art sent grew to 25.8 MB (first part 3.2 MB, rest 9.7, small
+textures 1.6, whole 12.5); first visit 0.70 s and 1.55 s, repeat 0.65 s, a
+match's address 0.52 s and 3.09 s; textures whole at 5.8 s on 50 Mbit/s. On a
+dev server with no pack (`?pack=0`) the art takes 6.6 s to assemble, from 2.2 s
+before them, 5.4 s of it the people and horses.
+Since then the villagers' skin weights are found without sorting the body for
+each place (`weightsNear` in `dress.ts`), and the whole of it takes 3.4 s.
+
+What would help next, on a 50 Mbit/s line: the first part and the small
+textures, 4.7 MB, still take most of a second to arrive; the landscape, a fifth
+of the first part, has more kinds than the village shows. Once the files are here, what is left of the half second is making
+the view (the ground's mesh and its colours), uploading the shapes and small
+textures, and the first frame.
+
+Weighed and not taken. GPU-compressed layers (KTX2, BC7 or ASTC): at 8
+bits a texel they would be more to download than the lossless atlas is now, and
+they change the paint. Lossless WebP came to 11.1 MB against zstd's 10.1; lossy
+WebP to 3 MB, but its halved colour shifts texels of the palette sheet by up to
+142 steps of 255. gzip, which the browser has built in, came to twice zstd's
+size.
 
 ### Goods
 
@@ -641,7 +773,7 @@ sickle, hammer, spear, matchlock and sword. The fish is our code fish.
 log, the straw sheaf, the lumps of charcoal and sulfur, the heaps of ash,
 saltpetre and iron sand, iron sand's tub, pig iron, the steel billet, the net,
 the powder keg, the tea jar's cloth and the gold coin (a koban, drawn larger
-than a real one). The horse is Quaternius's, standing, without a saddle.
+than a real one). The horse is [ours](#the-horse), standing, without a saddle.
 
 - **Stacks** (`piles.ts`) say how many of a good lie side by side and how high.
   Long thin things lie in one layer, so that each can be counted from above.
@@ -801,7 +933,7 @@ Ashigaru and musketeers look alike from far off; a marker would help (not
 decided). Whose they are is settled (see [In the game](#in-the-game)).
 
 Also decided that day: **keep the code-drawn thatch** for tier I, and **look
-for a rigged horse** ([found](#the-horse)).
+for a rigged horse** (found, and since replaced: [the horse](#the-horse)).
 
 **Shipping.** The licence asks that players cannot easily extract the art.
 Do not copy this preview's way of serving loose files. A build step reading the

@@ -47,9 +47,19 @@ export class ArtAtlas {
     return at;
   }
 
-  /** Resolves once every layer's pixels are in the array: at once for an
-   * atlas made here, when the pack's pixels arrive for a restored one. */
+  /** Resolves once every layer has pixels in the array: at once for an
+   * atlas made here, when the pack's pixels arrive for a restored one, which
+   * may be small ones first. */
   ready: Promise<void> = Promise.resolve();
+
+  /** And once they are the whole ones. */
+  whole: Promise<void> = Promise.resolve();
+
+  /** The whole pixels, here but not yet in the array, where small ones are. */
+  #waiting: Uint8Array | null = null;
+  /** The renderer that is to be given them, and what settles when done. */
+  #sharpening: {renderer: THREE.WebGLRenderer; done: Promise<void>} | null =
+    null;
 
   /** What the pack keeps of the atlas: which layers, and apart from them
    * their pixels (a file of their own, which can arrive while the rest is
@@ -66,14 +76,16 @@ export class ArtAtlas {
   }
 
   /**
-   * An atlas as it was when snapshotted. Until `data` arrives the array is one
+   * An atlas as it was when snapshotted. Until pixels arrive the array is one
    * white texel a layer, so that what reads it can be set up and its shaders
-   * compiled (they do not depend on the pixels); `ready` says when the real
-   * ones are in.
+   * compiled (they do not depend on the pixels); `ready` says when there are
+   * pictures to draw. With `small` ones as well, those are drawn first, and
+   * the whole ones take their place when asked to (`sharpen`).
    */
   static restore(
     layers: AtlasLayers,
     data: Uint8Array | Promise<Uint8Array>,
+    small?: Promise<Uint8Array>,
   ): ArtAtlas {
     const atlas = new ArtAtlas();
     atlas.#layers = layers.names.map((_, i) => ({
@@ -86,11 +98,102 @@ export class ArtAtlas {
     atlas.#built = atlas.#layers.length;
     if (data instanceof Uint8Array) {
       atlas.#upload(data, LAYER_SIZE);
-    } else {
-      atlas.#upload(new Uint8Array(4 * atlas.#layers.length).fill(255), 1);
-      atlas.ready = data.then(pixels => atlas.#upload(pixels, LAYER_SIZE));
+      return atlas;
     }
+    atlas.#upload(new Uint8Array(4 * atlas.#layers.length).fill(255), 1);
+    const first = small?.then(pixels => {
+      const count = pixels.length / (4 * atlas.#layers.length);
+      atlas.#upload(pixels, Math.sqrt(count));
+    });
+    // The whole ones wait to be asked for (`sharpen`) where the small ones
+    // came: handing the chip all of them takes a quarter of a second, which
+    // the first picture need not wait for.
+    const drawn = first?.then(
+      () => true,
+      () => false,
+    );
+    atlas.whole = Promise.all([data, drawn]).then(([pixels, haveSmall]) => {
+      if (haveSmall) atlas.#waiting = pixels;
+      else atlas.#upload(pixels, LAYER_SIZE);
+    });
+    // Without the small ones, the whole ones are the first.
+    atlas.ready = first ? first.catch(() => atlas.whole) : atlas.whole;
     return atlas;
+  }
+
+  /**
+   * Gives `renderer` the whole pixels in place of the small ones, when they are
+   * here: at once if it holds nothing of the small ones, and else a
+   * layer a frame, so that the picture on show never stops for it. Resolves
+   * once they are what is drawn.
+   */
+  sharpen(renderer: THREE.WebGLRenderer): Promise<void> {
+    if (this.#sharpening?.renderer === renderer) return this.#sharpening.done;
+    const done = this.whole.then(() => this.#swapIn(renderer));
+    this.#sharpening = {renderer, done};
+    return done;
+  }
+
+  async #swapIn(renderer: THREE.WebGLRenderer): Promise<void> {
+    const pixels = this.#waiting;
+    const small = this.uniform.value!;
+    if (!pixels || this.#sharpening?.renderer !== renderer) return;
+    const gl = renderer.getContext() as WebGL2RenderingContext;
+    if (!uploadedTo(renderer, small)) {
+      this.#waiting = null;
+      this.#upload(pixels, LAYER_SIZE);
+      return;
+    }
+    const sharp = this.#array(pixels, LAYER_SIZE);
+    // The storage, every level of it, and nothing in it yet.
+    sharp.source.dataReady = false;
+    renderer.initTexture(sharp);
+    const to = (
+      renderer.properties.get(sharp) as {__webglTexture: WebGLTexture}
+    ).__webglTexture;
+    const bytes = LAYER_SIZE * LAYER_SIZE * 4;
+    const write = (work: () => void): void => {
+      renderer.resetState();
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, to);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+      work();
+      renderer.resetState();
+    };
+    for (let layer = 0; layer <= this.#layers.length; layer++) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      // Given away, or lost: another may take it up.
+      if (gl.isContextLost() || this.#sharpening?.renderer !== renderer) {
+        sharp.dispose();
+        return;
+      }
+      write(() => {
+        if (layer === this.#layers.length) {
+          gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+          return;
+        }
+        gl.texSubImage3D(
+          gl.TEXTURE_2D_ARRAY,
+          0,
+          0,
+          0,
+          layer,
+          LAYER_SIZE,
+          LAYER_SIZE,
+          1,
+          gl.RGBA,
+          gl.UNSIGNED_BYTE,
+          pixels,
+          layer * bytes,
+        );
+      });
+    }
+    // Any other renderer uploads it the usual way.
+    sharp.source.dataReady = true;
+    this.#waiting = null;
+    this.uniform.value = sharp;
+    small.dispose();
   }
 
   get layers(): number {
@@ -126,6 +229,12 @@ export class ArtAtlas {
   }
 
   #upload(data: Uint8Array, size: number): void {
+    const array = this.#array(data, size);
+    this.uniform.value?.dispose();
+    this.uniform.value = array;
+  }
+
+  #array(data: Uint8Array, size: number): THREE.DataArrayTexture {
     const array = new THREE.DataArrayTexture(
       data,
       size,
@@ -139,9 +248,19 @@ export class ArtAtlas {
     array.generateMipmaps = true;
     array.anisotropy = 4;
     array.needsUpdate = true;
-    this.uniform.value?.dispose();
-    this.uniform.value = array;
+    return array;
   }
+}
+
+/** Whether `renderer` holds a copy of `texture`. */
+function uploadedTo(
+  renderer: THREE.WebGLRenderer,
+  texture: THREE.Texture,
+): boolean {
+  return (
+    (renderer.properties.get(texture) as {__webglTexture?: WebGLTexture})
+      .__webglTexture !== undefined
+  );
 }
 
 /** What a pack keeps of an atlas besides its pixels. */

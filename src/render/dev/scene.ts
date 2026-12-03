@@ -42,7 +42,8 @@ import {MAX_DISTANCE} from '../camera.ts';
 import {cloudUniforms} from '../cloudShade.ts';
 import {FrameMeter, type FrameReading} from '../frameMeter.ts';
 import {createMatchView} from '../matchView.ts';
-import {makeTown, stepTown} from './fakeTown.ts';
+import {stepTown} from '../town.ts';
+import {makeTown} from './fakeTown.ts';
 
 const params = new URLSearchParams(location.search);
 const walkers = Number(params.get('walkers') ?? 500);

@@ -1,10 +1,11 @@
+import {PUBLISH_INTERVAL_MS, SAB_BYTES} from '../protocol/sabLayout';
+import {SabReader, SabWriter} from '../protocol/sabLayout';
 import {loadGameArt} from '../render/art/gameArt';
-import {warmGroundTextures} from '../render/groundTexture';
+import {FramePacer} from '../render/framePacer';
+import {readyGroundTextures} from '../render/groundTexture';
 import {createMatchView, type WorldView} from '../render/matchView';
+import {menuVillage, VILLAGE_TICK} from '../render/menuVillage';
 import {startMark} from '../render/startMark';
-import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
-import type {GameConfig} from './gameConfig';
-import {WorldMirror} from './mirror';
 import {WorkerSimHost} from './simHost';
 
 /**
@@ -14,10 +15,10 @@ import {WorkerSimHost} from './simHost';
  *
  * Shader programs belong to the WebGL context they were compiled in, so a
  * throwaway context would teach the match nothing. Instead the menu draws a
- * rehearsal: a small world of its own (made by a worker of its own, then let
- * go), in a view made exactly as the match's is, on a canvas kept hidden
- * under the menu. The match then takes that canvas and that renderer, and
- * its own view finds the programs compiled, the art's pictures on the chip
+ * rehearsal: a village of its own (render/menuVillage.ts), in a view made
+ * exactly as the match's is, on a canvas under the menu. Once it is all there
+ * it is shown, and is the menu's backdrop. The match then takes that canvas
+ * and that renderer, and its own view finds the programs compiled, the art's pictures on the chip
  * and the shadow map made. Once the match has drawn its first frame the
  * rehearsal is taken apart, sparing what the match draws with too.
  *
@@ -27,15 +28,29 @@ import {WorkerSimHost} from './simHost';
  * doing it again.
  */
 
-/** The rehearsal's world: the smallest map, a seat and a rival, so that it
- * is made quickly and has a little of everything a match draws. */
-const REHEARSAL: GameConfig = {
-  seed: 1,
-  mapSize: 32,
-  players: [{kind: PlayerKind.human}, {kind: PlayerKind.ai}],
-  myPlayerId: 0,
-  adminEnabled: false,
-};
+/** How often the village is drawn. A menu left open has nothing to gain from
+ * more, and a battery to lose. */
+const VILLAGE_FPS = 30;
+/** And while its camera follows the mouse, which shows every step. */
+const LEANING_FPS = 60;
+/** How long the camera takes to come most of the way to the mouse, in
+ * seconds. */
+const LEAN_EASE = 0.35;
+
+/** About how much goes up to the chip in one step of the warm-up. */
+const STEP_BYTES = 8 * 1024 * 1024;
+
+/** A texture's pixels, in bytes, near enough. */
+function sizeOf(texture: {image: unknown}): number {
+  const image = texture.image as {
+    data?: ArrayBufferView;
+    width?: number;
+    height?: number;
+  } | null;
+  return (
+    image?.data?.byteLength ?? (image?.width ?? 0) * (image?.height ?? 0) * 4
+  );
+}
 
 /** The canvas and renderer a match may take, and the view that warmed them. */
 export interface Stage {
@@ -53,13 +68,19 @@ export interface Stage {
 interface Warming {
   cancelled: boolean;
   host: WorkerSimHost | null;
-  /** The worker making the rehearsal's world, while it does. */
-  maker: WorkerSimHost | null;
   canvas: HTMLCanvasElement | null;
   rehearsal: WorldView | null;
+  /** Stops drawing the village. */
+  still: AbortController;
 }
 
 let warming: Warming | null = null;
+
+/** The page's small sign that the village is on its way (index.html). */
+function awaited(on: boolean): void {
+  const sign = document.getElementById('village-wait');
+  if (sign) sign.hidden = !on;
+}
 
 /** Wait until the page is shown and has a moment to spare. */
 async function calm(): Promise<void> {
@@ -104,11 +125,12 @@ export function warmUp(): void {
   const w: Warming = {
     cancelled: false,
     host: null,
-    maker: null,
     canvas: null,
     rehearsal: null,
+    still: new AbortController(),
   };
   warming = w;
+  awaited(true);
   void rehearse(w).catch((error: unknown) => {
     // Nothing is lost: the match makes what it is not handed.
     console.warn('[warm] the rehearsal failed:', error);
@@ -119,24 +141,26 @@ export function warmUp(): void {
 async function rehearse(w: Warming): Promise<void> {
   await calm();
   if (w.cancelled) return;
-  warmGroundTextures();
-  await calm();
-  if (w.cancelled) return;
+  // Painted beside the page, by workers of their own, while the rest comes.
+  const ground = readyGroundTextures();
   // The match's own worker, its code loaded and waiting for a world.
   w.host = new WorkerSimHost('sim');
   await calm();
   if (w.cancelled) return;
-  w.maker = new WorkerSimHost('sim');
-  startMark('warm-world', true);
-  const init = await w.maker.start(REHEARSAL);
-  w.maker.dispose();
-  w.maker = null;
-  if (w.cancelled) return;
   // The view takes the art in as soon as it is there, so have it first.
-  await loadGameArt();
+  const [art] = await Promise.all([loadGameArt(), ground]);
   await calm();
   if (w.cancelled) return;
-  // Laid out, so that it has the window's size, but never seen.
+  const village = menuVillage();
+  const buffer = new ArrayBuffer(SAB_BYTES);
+  const people = new SabWriter(buffer);
+  const rows = village.step(0);
+  people.publish(rows, 1);
+  // The first part of the art is cut to this village (artSplit.ts). Should it
+  // have gained a design since the art was made, all of it is waited for.
+  if (art && !art.covers(village.world, rows)) await art.complete;
+  if (w.cancelled) return;
+  // Laid out, so that it has the window's size, but not seen yet.
   const canvas = document.createElement('canvas');
   canvas.className = 'rehearsal';
   w.canvas = canvas;
@@ -150,11 +174,13 @@ async function rehearse(w: Warming): Promise<void> {
   startMark('warm-start', true);
   w.rehearsal = createMatchView({
     canvas,
-    world: new WorldMirror(init.map, init.buildings),
-    units: init.reader,
-    viewer: REHEARSAL.myPlayerId,
-    rehearsal: true,
+    world: village.world,
+    units: new SabReader(buffer),
+    viewer: 0,
+    backdrop: village.eye,
   });
+  w.rehearsal.watch(0, false);
+  w.rehearsal.setYear(VILLAGE_TICK);
   startMark('warm-view', true);
   const gl = w.rehearsal.renderer.getContext() as WebGL2RenderingContext;
   // The art's programs, compiled side by side where the driver can.
@@ -166,25 +192,116 @@ async function rehearse(w: Warming): Promise<void> {
   await w.rehearsal.compile();
   await drained(gl);
   startMark('warm-compiled', true);
-  // The pictures up to the chip, one to a step: the atlas is large.
+  // The pictures up to the chip, a step's worth at a time: the atlas is
+  // large and goes alone, the rest are small and many.
+  let given = 0;
   for (const texture of w.rehearsal.holds().textures) {
-    await calm();
-    if (w.cancelled) return;
+    if (given === 0) {
+      await calm();
+      if (w.cancelled) return;
+    }
+    // The atlas may have been put in another's place meanwhile.
+    const large = sizeOf(texture) >= STEP_BYTES;
+    if (large && !w.rehearsal.holds().textures.has(texture)) continue;
     w.rehearsal.renderer.initTexture(texture);
+    given += sizeOf(texture);
+    if (given < STEP_BYTES) continue;
     await drained(gl);
+    given = 0;
   }
+  await drained(gl);
   startMark('warm-uploaded', true);
   await calm();
   if (w.cancelled) return;
-  // What is left: the shadow pass's programs and the shapes' buffers. Drawn
-  // into a speck, as what it draws is never seen: the match's view sizes
-  // the canvas again.
-  w.rehearsal.renderer.setSize(1, 1, false);
+  // What is left: the shadow pass's programs and the shapes' buffers.
   w.rehearsal.frame(performance.now());
   await drained(gl);
   startMark('warm-done', true, {
     programs: w.rehearsal.renderer.info.programs?.length ?? 0,
   });
+  // The stand-in shapes are nothing to look at.
+  if (w.cancelled) return;
+  // With the art or not at all: there is nothing more to wait for.
+  awaited(false);
+  if (w.rehearsal.stats().art !== 'on') return;
+  const redraw = show(w, w.rehearsal, canvas, dt => {
+    people.publish(village.step(dt), 1);
+  });
+  // Drawn again when its textures come whole, which a still village (reduced
+  // motion) would else never show.
+  await art?.sharpen(w.rehearsal.renderer);
+  redraw();
+  // What the village does not show comes after it: handed to the chip now,
+  // so that a match finds it there.
+  await art?.complete;
+  for (const texture of art?.laterTextures() ?? []) {
+    await calm();
+    if (w.cancelled) return;
+    w.rehearsal.renderer.initTexture(texture);
+    await drained(gl);
+  }
+}
+
+/** Show the village and keep it going, until the match takes it. */
+function show(
+  w: Warming,
+  view: WorldView,
+  canvas: HTMLCanvasElement,
+  walk: (dt: number) => void,
+): () => void {
+  const {signal} = w.still;
+  canvas.classList.add('lit');
+  const calmly = matchMedia('(prefers-reduced-motion: reduce)');
+  const pacer = new FramePacer(VILLAGE_FPS, LEANING_FPS);
+  let walked = performance.now();
+  let leaned = walked;
+  let drawn = false;
+  /** Where the mouse is, from the middle of the window, and how far the
+   * camera has followed it. */
+  const mouse = {x: 0, y: 0};
+  const lean = {x: 0, y: 0};
+  const loop = (now: number): void => {
+    if (signal.aborted) return;
+    requestAnimationFrame(loop);
+    const leaning =
+      Math.abs(mouse.x - lean.x) + Math.abs(mouse.y - lean.y) > 0.002;
+    if ((drawn && calmly.matches) || !pacer.due(now, leaning)) return;
+    if (leaning && !calmly.matches) {
+      const dt = Math.min(0.1, (now - leaned) / 1000);
+      const share = 1 - Math.exp(-dt / LEAN_EASE);
+      lean.x += (mouse.x - lean.x) * share;
+      lean.y += (mouse.y - lean.y) * share;
+      view.lean(lean.x, lean.y);
+    }
+    leaned = now;
+    if (now - walked >= PUBLISH_INTERVAL_MS) {
+      walk(Math.min(0.25, (now - walked) / 1000));
+      walked = now;
+    }
+    drawn = view.frame(now) || drawn;
+  };
+  requestAnimationFrame(loop);
+  window.addEventListener(
+    'pointermove',
+    e => {
+      // A finger on the menu is pressing something, not looking round.
+      if (e.pointerType !== 'mouse') return;
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = 1 - (e.clientY / window.innerHeight) * 2;
+    },
+    {signal, passive: true},
+  );
+  window.addEventListener(
+    'resize',
+    () => {
+      view.resize();
+      drawn = false;
+    },
+    {signal},
+  );
+  return () => {
+    drawn = false;
+  };
 }
 
 /**
@@ -197,9 +314,10 @@ export function takeWarm(kind: 'sim' | 'net'): {
 } {
   const w = warming;
   warming = null;
+  awaited(false);
   if (!w) return {host: null, stage: null};
   w.cancelled = true;
-  w.maker?.dispose();
+  w.still.abort();
   const host = kind === 'sim' ? w.host : null;
   if (kind !== 'sim') w.host?.dispose();
   const {canvas, rehearsal} = w;
@@ -234,9 +352,10 @@ export function takeWarm(kind: 'sim' | 'net'): {
 export function coolDown(): void {
   const w = warming;
   warming = null;
+  awaited(false);
   if (!w) return;
   w.cancelled = true;
-  w.maker?.dispose();
+  w.still.abort();
   w.host?.dispose();
   w.rehearsal?.dispose();
   w.canvas?.remove();
