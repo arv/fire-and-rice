@@ -41,7 +41,7 @@ import type {ViewWorld} from './viewApi.ts';
 const CELL = 12;
 const CELL_HIGH = 8;
 /** Drops in a cell of air, in the heaviest rain. */
-const DROPS = 640;
+const DROPS = 960;
 /** Drops that land in a cell of ground, each about once a second, in the
  * heaviest rain. */
 const SPLASHES = 2500;
@@ -52,7 +52,7 @@ const SPLASH_REACH = 34;
 const MAX_CELLS = 160;
 const MAX_GROUND = 48;
 /** How much of the drops a rain day brings; a typhoon brings them all. */
-const RAIN_DAY = 0.5;
+const RAIN_DAY = 0.75;
 /** Seconds of game time for the rain to come on in full, and to stop. */
 const COME = 6;
 const GO = 5;
@@ -442,7 +442,7 @@ void main() {
   vAcross = position.x * width * 0.5;
   vAlong = position.y;
   // Faint where it is finer than a pixel,
-  vAlpha = min( 1.0, pixels ) * mix( 0.5, 0.6, uStorm )
+  vAlpha = min( 1.0, pixels ) * mix( 0.62, 0.6, uStorm )
     // and out of focus close by the camera: fainter, and gone right by it.
     * smoothstep( 1.5, 3.5, deep ) * mix( 0.3, 1.0, smoothstep( 0.2, 0.75, deep / uHigh ) )
     // A streak that hardly moves on the screen (falling toward the camera)
@@ -462,8 +462,8 @@ void main() {
   float along = smoothstep( 0.0, 0.12, 1.0 - vAlong ) * mix( 1.0, 0.35, vAlong );
   float a = across * along * vAlpha;
   if ( a < 0.004 ) discard;
-  // The sky caught in it: pale, greyer in a storm's gloom.
-  vec3 colour = mix( vec3( 0.78, 0.82, 0.86 ), vec3( 0.62, 0.66, 0.7 ), uStorm );
+  // The grey of the clouds caught in it, a little darker in a storm.
+  vec3 colour = mix( vec3( 0.6, 0.64, 0.68 ), vec3( 0.54, 0.58, 0.63 ), uStorm );
   gl_FragColor = vec4( colour, a );
   #include <colorspace_fragment>
 }`;
