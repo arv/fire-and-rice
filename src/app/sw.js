@@ -46,7 +46,8 @@ self.addEventListener('activate', event => {
 
 // The page asks for the handover rather than us seizing it: a new worker
 // that claims mid-match would pull the rug on a running game (see
-// serviceWorker.ts, which only sends this from the menu).
+// serviceWorker.ts, which only sends this from the menu or the loading
+// screen, and updatePolicy.ts for when).
 self.addEventListener('message', event => {
   if (event.data && event.data.type === 'skip-waiting') void self.skipWaiting();
 });
@@ -54,9 +55,46 @@ self.addEventListener('message', event => {
 async function precache() {
   // The shell is all-or-nothing: a half-cached bundle is worse than no
   // worker at all, and a rejection here leaves the old one in charge.
+  const responses = await Promise.all(SHELL.map(fetchShellFile));
+  await sameBuild(responses[SHELL.indexOf(DOCUMENT)]);
   const shell = await caches.open(SHELL_CACHE);
-  await shell.addAll(SHELL);
+  await Promise.all(
+    responses.map((response, i) => shell.put(SHELL[i], response)),
+  );
   await warmAssets();
+}
+
+/**
+ * One file of the shell, refused unless it is that file. A server that has
+ * this worker but not yet the files it names (a folder still being copied
+ * over, a server that listed its files when it started) answers a missing
+ * chunk with the document, 200 and text/html; kept under the chunk's name,
+ * that would be a broken game until the next version.
+ */
+async function fetchShellFile(url) {
+  const response = await fetch(url, {cache: 'no-cache'});
+  const isHtml = (response.headers.get('content-type') ?? '').includes(
+    'text/html',
+  );
+  if (!response.ok || (isHtml && !url.endsWith('.html'))) {
+    throw new Error(`[sw] ${url} is not in this build (${response.status})`);
+  }
+  return response;
+}
+
+/**
+ * The document must be this worker's own, the one that loads the bundle the
+ * shell names. A document from the build before (this worker reached the
+ * server first) would run the old game out of the new cache, so every
+ * bundle file it names must be in the shell.
+ */
+async function sameBuild(document) {
+  const html = await document.clone().text();
+  const named = html.match(/\/assets\/[^"'\s)]+/g) ?? [];
+  const missing = named.filter(url => !SHELL.includes(url));
+  if (missing.length > 0) {
+    throw new Error(`[sw] the document is from another build: ${missing[0]}`);
+  }
 }
 
 async function warmAssets() {

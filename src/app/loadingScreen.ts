@@ -8,11 +8,18 @@
  * would have shown, and nothing flashes.
  */
 
+import {BUILD_LABEL} from './buildInfo';
+
 function element(): HTMLElement | null {
   return typeof document === 'undefined'
     ? null
     : document.getElementById('loading');
 }
+
+// The build it is, in the corner, from the start: it never changes, so it
+// is written once, before the screen is first shown.
+const label = element()?.querySelector('.build');
+if (label) label.textContent = BUILD_LABEL;
 
 /** Whose turn on the screen it is: a match replaced while it still loads
  * must not take down the screen of the one that replaced it. */
@@ -45,4 +52,17 @@ export function hideLoading(claim?: number): void {
   if (!el) return;
   el.toggleAttribute('data-on', false);
   el.setAttribute('aria-busy', 'false');
+}
+
+/**
+ * Say "Loading new version" in place of the usual words: the page is about
+ * to reload into a new version, which opens this same match. Both sayings
+ * are always there, in one cell; only one is seen and read out.
+ */
+export function showLoadingNewVersion(on: boolean): void {
+  const el = element();
+  if (!el) return;
+  el.toggleAttribute('data-new-version', on);
+  el.querySelector('.usual')?.setAttribute('aria-hidden', String(on));
+  el.querySelector('.update')?.setAttribute('aria-hidden', String(!on));
 }

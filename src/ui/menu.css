@@ -81,6 +81,17 @@
     font-size: 0.9em;
   }
 
+  /* Which build this is: the version and the commit, small and quiet at
+     the foot of the page. Written with the page, so it moves nothing. */
+  .build {
+    margin-top: auto;
+    font-size: 12px;
+    line-height: 16px;
+    letter-spacing: 0.02em;
+    opacity: 0.45;
+    white-space: nowrap;
+  }
+
   &.dropping {
     outline: 2px dashed #8a7a66;
     outline-offset: -6px;

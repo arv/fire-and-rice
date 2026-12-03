@@ -8,7 +8,7 @@ import {mountMenu, unmountMenu} from '../ui/MenuApp';
 import {resetMatchState} from '../ui/store';
 import {clearFatal, fatal, showFatal} from './fatalScreen';
 import {configFromUrl, type GameConfig} from './gameConfig';
-import {hideLoading, showLoading} from './loadingScreen';
+import {hideLoading, showLoading, showLoadingNewVersion} from './loadingScreen';
 import type {MatchOptions} from './matchScreen';
 import {parseReplay} from './replay';
 import {readReplayFile, readStagedReplay} from './replayStore';
@@ -17,10 +17,7 @@ import {startRouter} from './router';
 import {readSaveWorldVersion, splitSave} from './saveEnvelope';
 import {readSaveFile} from './saveStore';
 import type {Screen} from './screen';
-import {
-  registerServiceWorker,
-  releaseServiceWorkerUpdates,
-} from './serviceWorker';
+import {registerServiceWorker, setUpdateStage} from './serviceWorker';
 import {stashGet, stashSet} from './stash';
 
 /**
@@ -109,6 +106,10 @@ async function runMatch(
   // Up before the chunk is fetched; the match takes it down when it can be
   // looked at, and so does a match that fails or is replaced.
   const claim = showLoading();
+  // Until the match is ready, a new version may still take the page: the
+  // reload opens this same match (see carriedLoad for the one thing the
+  // address does not hold).
+  setUpdateStage('loading');
   try {
     const {runMatch: build} = await import('./matchScreen');
     return await build(config, opts, key);
@@ -127,6 +128,13 @@ async function runMatch(
  * whatever replaced it and leak everything it built.
  */
 let generation = 0;
+
+/**
+ * The save this routing attempt took out of the session stash (the GPU-loss
+ * rescue's or the editor's handoff), while its match is still loading. The
+ * address does not name it, so a reload into a new version puts it back.
+ */
+let carriedLoad: string | null = null;
 
 /**
  * Put the screen the URL names on the page, taking down whatever is there.
@@ -155,9 +163,16 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
   };
   current?.dispose();
   current = null;
+  carriedLoad = null;
   // Between screens the page owns nothing: no world, no HUD state, no
   // stock from a village that has already fallen.
   resetMatchState();
+  // Where a new version may take the page: the menu and the shelf lose
+  // nothing to a reload, a match loading reopens itself, and the editor
+  // holds work that is nowhere else.
+  setUpdateStage(
+    key === 'editor' ? 'match' : key.startsWith('match:') ? 'loading' : 'menu',
+  );
 
   const launchParams = new URLSearchParams(location.search);
   // Neither the editor nor the shelf draws a match: what the menu got ready
@@ -180,9 +195,6 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
     return;
   }
   if (key === 'menu') {
-    // The menu is safe ground: a service worker that finished installing
-    // behind a match may take over now.
-    releaseServiceWorkerUpdates();
     mountMenu({onBegin: result => void startNetMatch(result)});
     present({key, dispose: unmountMenu});
     // Fetch the match's chunk behind the menu, so Play starts no download.
@@ -304,6 +316,7 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
   // ordinary reload of this URL carry, is the older intent.
   const pending = stashGet('session', 'serf-load-pending');
   stashSet('session', 'serf-load-pending', null);
+  carriedLoad = pending;
   let raw: string | null = null;
   /** What to call the village in a message about it. */
   let loadName: string | null = null;
@@ -350,9 +363,13 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
     loadData = split.world;
     fogSeed = split.explored;
   }
-  present(
-    await runMatch(configFromUrl(location.search), {loadData, fogSeed}, key),
-  );
+  try {
+    present(
+      await runMatch(configFromUrl(location.search), {loadData, fogSeed}, key),
+    );
+  } finally {
+    if (gen === generation) carriedLoad = null;
+  }
 }
 
 /** Swap the lobby for its match, in place. */
@@ -360,6 +377,7 @@ async function startNetMatch(lobby: LobbyResult): Promise<void> {
   const gen = ++generation;
   current?.dispose();
   current = null;
+  carriedLoad = null;
   resetMatchState();
   try {
     const screen = await runMatch(
@@ -434,10 +452,15 @@ async function boot(): Promise<void> {
   });
   // Alt+Enter is for every screen, so no one screen binds it.
   bindFullscreenKeys(window, document);
-  // A pending update only takes over on the menu, never behind a match;
-  // route() hands the hold back every time the menu comes up again.
+  // A new version takes over on the menu or the loading screen, never in a
+  // match; route() says which the page is on as it moves.
   registerServiceWorker({
-    applyUpdates: !gameChosen(new URLSearchParams(location.search)),
+    onNewVersion: showLoadingNewVersion,
+    beforeReload: () => {
+      if (carriedLoad !== null) {
+        stashSet('session', 'serf-load-pending', carriedLoad);
+      }
+    },
   });
   startRouter(routeSafely);
   await routeSafely();

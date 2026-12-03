@@ -67,7 +67,7 @@ import {goto} from './router';
 import {envelopeSave, packExplored, unpackExplored} from './saveEnvelope';
 import {saveWithNotice} from './saveStore';
 import type {Screen} from './screen';
-import {holdServiceWorkerUpdates} from './serviceWorker';
+import {matchReady} from './serviceWorker';
 import {WorkerSimHost} from './simHost';
 import {createWakeLock, domWakeLockPort} from './wakeLock';
 import {coolDown, takeWarm, warmUp} from './warmStart';
@@ -133,9 +133,6 @@ export async function runMatch(
     },
   };
   try {
-    // A service worker that finishes installing must not swap the shell out
-    // from under a match.
-    holdServiceWorkerUpdates();
     setMyPlayerId(config.myPlayerId);
 
     // What the menu got ready, if it did: a worker and a renderer that has
@@ -556,6 +553,11 @@ export async function runMatch(
       programsBefore,
       programsAfter: view.stats().programs,
     });
+
+    // A new version asked to take the page while this loaded reloads it
+    // into the same match, from behind the loading screen; otherwise the
+    // match starts, and no new version takes the page until the menu.
+    await matchReady();
 
     // The clock starts now. A new mission waits, paused, for its briefing
     // to be read; a saved one carries on where it stood.

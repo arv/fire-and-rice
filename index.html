@@ -528,6 +528,33 @@
         font-size: 17px;
         line-height: 28px;
         letter-spacing: 0.04em;
+        display: grid;
+        justify-items: center;
+      }
+      /* Its two sayings share one cell, so the longer sets the size and
+         nothing moves when a new version is being loaded instead. */
+      #loading .word > span {
+        grid-area: 1 / 1;
+      }
+      #loading .word > .update,
+      #loading[data-new-version] .word > .usual {
+        visibility: hidden;
+      }
+      #loading[data-new-version] .word > .update {
+        visibility: visible;
+      }
+      /* Which build this is, small and quiet in the corner, as on the menu.
+         Out of the card's flow, so it moves nothing. */
+      #loading .build {
+        position: absolute;
+        left: calc(16px + var(--safe-left));
+        bottom: calc(8px + var(--safe-bottom));
+        margin: 0;
+        font-size: 12px;
+        line-height: 16px;
+        letter-spacing: 0.02em;
+        color: rgba(237, 223, 182, 0.45);
+        white-space: nowrap;
       }
       #loading progress {
         appearance: none;
@@ -590,9 +617,15 @@
           />
           <path d="M84 36C80 22 68 13 55 11" stroke-width="2.4" />
         </svg>
-        <p class="word">Gathering the valley</p>
+        <p class="word">
+          <span class="usual">Gathering the valley</span>
+          <span class="update" aria-hidden="true">Loading new version</span>
+        </p>
         <progress max="1" value="0"></progress>
       </div>
+      <!-- Filled in by src/app/loadingScreen.ts, from the bundle's own
+           build stamp. -->
+      <p class="build"></p>
     </div>
     <div id="fatal"></div>
     <script type="module" src="/src/app/main.ts"></script>

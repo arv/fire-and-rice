@@ -16,6 +16,7 @@ import {
   type JSX,
 } from 'solid-js';
 import {render} from 'solid-js/web';
+import {BUILD_LABEL} from '../app/buildInfo';
 import {HEAD_BYTES} from '../app/fileStore';
 import {missionUrl} from '../app/gameConfig';
 import {dropNote, importDropped} from '../app/importDrop';
@@ -409,6 +410,7 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
       <p class="drop-note" role="status">
         {note() || 'Drop a saved game or a replay file here to keep it.'}
       </p>
+      <small class="build">{BUILD_LABEL}</small>
     </main>
   );
 }
