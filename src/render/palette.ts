@@ -40,8 +40,9 @@ export const TERRAIN_ROCK: Record<number, number> = {
 /** The mossy, damp ground along a waterline. */
 export const BANK_MOSS = 0x233620;
 export const SOIL = 0x57411f;
-/** Earth the meadow has worn through to: redder and lighter than a yard's. */
-export const SOIL_PATCH = 0x6e5a38;
+/** Earth the meadow has worn through to: redder than a yard's, and dark
+ * enough that a patch of it reads as ground, not as a pale blot. */
+export const SOIL_PATCH = 0x5a4a2e;
 /** How much of the meadow's patches (colour, then worn earth) each ground
  * takes, 0..1: flat ground all of it, the damper and the higher grounds
  * less, so that the grounds stay as easy to tell apart as the map needs. */
@@ -98,8 +99,9 @@ export const TRAIL = 0x87744e;
 export const TRAIL_TRODDEN = 0x6a5634;
 /** Dry, pale stretches of a trail. */
 export const TRAIL_DUSTY = 0x998760;
-/** The thin, yellowed grass beside one: laid over the grass's own paint. */
-export const TRAMPLED = 0x8d8a3c;
+/** The thin, yellowed grass beside one: laid over the grass's own paint,
+ * close enough to the meadow's green that a trail's edge is not a halo. */
+export const TRAMPLED = 0x6f7434;
 /** Rivers and lakes are a dark green-blue, the sea a deeper blue. */
 export const WATER = 0x2c6a70;
 export const SEA = 0x173a55;

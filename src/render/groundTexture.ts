@@ -293,12 +293,17 @@ export function groundMaterial(
           float bays = dot(texture2D(uSoil, turned / 37.0).rgb * 2.0, vec3(0.333)) - 1.0;
           float lumps = dot(crumbs, vec3(0.333)) - 1.0;
           float soilEdge = ragged + bays * 0.55 + lumps * 0.4;
-          vec3 meadowTint = mix(vec3(1.0), meadow.rgb * ${MEADOW_RANGE.toFixed(1)}, vGround.z);
-          float patchOfEarth = smoothstep(0.3, 0.7, meadow.a + soilEdge) * smoothstep(0.03, 0.3, meadow.a);
+          // Its broad patches drawn apart more in hue than in light, so that the
+          // meadow reads as one calm field from afar.
+          vec3 meadowTint = mix(vec3(1.0), pow(meadow.rgb, vec3(1.25)) * 1.15 * ${MEADOW_RANGE.toFixed(1)}, vGround.z);
+          float patchOfEarth = smoothstep(0.5, 0.85, meadow.a + soilEdge) * smoothstep(0.03, 0.3, meadow.a);
           // It thins out toward a trail, so that grass lies between the two.
           patchOfEarth *= 1.0 - smoothstep(0.0, 0.45, pv.r * 0.5);
           float bare = max(smoothstep(0.30, 0.70, vGround.x + ragged * 0.7), patchOfEarth);
-          vec3 turf = blades * mix(vec3(1.0), sweep, 0.55);
+          // The blades at half their contrast and a little cooler: a calm sward
+          // that the buildings stand out on, not a busy one.
+          vec3 turf = mix(vec3(1.0), blades * mix(vec3(1.0), sweep, 0.7), 0.5)
+            * vec3(0.9, 0.98, 0.86);
           vec3 dirt = crumbs * mix(vec3(1.0), drifts, 0.45);
           // Where the ground is rock the bare part is stone: split and
           // pale, laid by world position at two sizes so it never repeats.
@@ -344,6 +349,9 @@ export function groundMaterial(
           float thin = smoothstep(0.0, 0.6, pv.b + (near.g + near.r * 0.6) * min(pv.b * 6.0, 1.0));
           diffuseColor.rgb = mix(diffuseColor.rgb, uTrampled * turf, thin * 0.5 * (1.0 - packed));
           vec3 yardEarth = mix(uTrodden, uEarth, clamp(0.3 + broad.g * 1.2, 0.0, 1.0)) * mix(1.0, clamp(dot(dirt, vec3(0.333)), 0.5, 1.2), 0.6);
+          // Paler and greyer than a trail, so that a building stands on its
+          // yard as on a clearing; the foot of its walls keeps its shade.
+          yardEarth = mix(yardEarth, vec3(0.5, 0.45, 0.36) * (0.92 + broad.g * 0.5) * mix(1.0, clamp(dot(dirt, vec3(0.333)), 0.7, 1.15), 0.5), 0.75);
           diffuseColor.rgb = mix(diffuseColor.rgb, yardEarth, packed * 0.9);
           diffuseColor.rgb *= 1.0 - pv.a * 0.55;
           bare = max(bare, worn);
