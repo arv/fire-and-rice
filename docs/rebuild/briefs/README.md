@@ -63,7 +63,7 @@ So that the five branches merge easily:
 - `pnpm typecheck`, `pnpm lint`, `pnpm format:check` and
   `pnpm exec vitest run src/render/art` pass. The full suite is run after merging.
 - One contact sheet sent in the chat: each building before and after, from the
-  same camera, at distance 20 and close up.
+  same camera, at distance 13 and close up.
 - A report for each building: its feature, which pack pieces are new, what is
   still made by our code and why, its triangles before and after, and anything
   you could not check.

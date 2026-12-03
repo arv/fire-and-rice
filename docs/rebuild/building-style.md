@@ -10,7 +10,7 @@ buildings, clans, emblems or names.
 
 ## What makes a good one
 
-1. **Its own outline.** From the game camera (45° down, distance 20 and 36) you know the
+1. **Its own outline.** From the game camera (45° down, distance 13 and 36) you know the
    building by its shape alone: a tall smoke roof, a wide open front, a stack of
    storeys. No two read the same.
 2. **Big, simple masses.** A steep roof with deep eaves over a lower body, a
