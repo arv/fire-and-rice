@@ -1,8 +1,11 @@
+import type * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
+import {hearthSide, hearthWarmth} from './art/seasonShader.ts';
 import {FireGlow, flicker} from './fireGlow.ts';
 import type {Fog} from './fog.ts';
 
-const fog = {uniforms: {}} as unknown as Fog;
+const SIDE = 8;
+const fog = {uniforms: {uFogSize: {value: SIDE}}} as unknown as Fog;
 const door = {x: 4, z: 6};
 const hearth = {x: 4, z: 4};
 
@@ -43,6 +46,26 @@ describe('fire glow', () => {
     expect(glow.mesh.count).toBe(0);
     // Back in sight but idle: nothing is left burning.
     expect(run(glow, 1, false, 6000)).toBe(0);
+  });
+
+  it('warms the roof over a hearth, and lets it cool slowly', () => {
+    const glow = new FireGlow(fog);
+    const warmth = (): number => {
+      const texture = hearthWarmth.value as THREE.DataTexture;
+      return (texture.image.data as Uint8Array)[hearth.z * SIDE + hearth.x]!;
+    };
+    expect(hearthSide.value).toBe(SIDE);
+    // Lit when first seen, it has burned a while already.
+    run(glow, 1, true);
+    expect(warmth()).toBe(255);
+    // Banked, the snow comes back over a minute or so, not at once.
+    run(glow, 200, false, 1000);
+    expect(warmth()).toBeGreaterThan(0);
+    expect(warmth()).toBeLessThan(255);
+    run(glow, 1400, false, 20000);
+    expect(warmth()).toBe(0);
+    glow.dispose();
+    expect(hearthSide.value).toBe(1);
   });
 
   it('flickers gently, each fire on its own', () => {

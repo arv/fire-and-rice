@@ -49,6 +49,8 @@ import {Water} from './water.ts';
 /** How long a felled tree's stump is shown. The sim keeps no stumps: the
  * tile is free, and the stump only says what was just done there. */
 const STUMP_MS = 150_000;
+/** The most of a bed of sand that snow ever covers (seasonShader.ts). */
+const BED_SNOW = 0.55;
 /** How trees and ferns bend in the wind (wind.ts): a tall crown's top
  * leans about a twentieth of a tile in a gust, a fern's tips a little. */
 const TREE_SWAY = {bend: 0.012, top: 3, key: 'tree'};
@@ -130,9 +132,10 @@ export class LandscapeLayer {
     const solid = fogged(capped(artMaterial(atlas, {alphaTest: 0})), fog);
     const cutOut = fogged(capped(artMaterial(atlas)), fog);
     // For a bed laid onto the ground, whatever the slope (artMaterial.ts).
-    const draped = softened(
-      fogged(artMaterial(atlas, {alphaTest: 0}, false, true), fog),
-    );
+    // Snow lies on it only in patches, so that it can still be found.
+    const bed = artMaterial(atlas, {alphaTest: 0}, false, true);
+    snowyRoofs(bed, false, BED_SNOW);
+    const draped = softened(fogged(bed, fog));
     const depth = artDepthMaterial(atlas);
     const painted = leafMaterial(kit.woods.sheet);
     seasonalLeaves(painted, this.season);

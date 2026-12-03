@@ -8,6 +8,10 @@ import type {RoofKind, RoofPart} from '../recipes/types.ts';
 import type {ArtLibrary} from './artLibrary.ts';
 import {gableMaterial, roofMaterial, surfaceMaterial} from './surfaces.ts';
 
+/** The attribute that marks a roof's eave edge: 1 at its upper corners, 2 at
+ * its lower, 0 elsewhere (src/render/art/bake.ts keeps it in `aArt`). */
+const EAVE = 'aEave';
+
 /** Metres of roof that one texture tile covers. */
 const TEXTURE_METRES = 2;
 
@@ -109,6 +113,7 @@ function cover(
 function geometryFrom(
   positions: number[],
   uvs: number[],
+  eaves?: number[],
 ): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute(
@@ -116,6 +121,9 @@ function geometryFrom(
     new THREE.Float32BufferAttribute(positions, 3),
   );
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  if (eaves) {
+    geometry.setAttribute(EAVE, new THREE.Float32BufferAttribute(eaves, 1));
+  }
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -147,6 +155,7 @@ function slopes(
 ): THREE.BufferGeometry {
   const positions: number[] = [];
   const uvs: number[] = [];
+  const eaves: number[] = [];
   const x0 = -length / 2;
   const x1 = length / 2;
   for (const side of [1, -1]) {
@@ -204,8 +213,10 @@ function slopes(
       }
       along = next;
     }
-    // The cut edge along the eaves.
+    // The cut edge along the eaves, where snow hangs in winter: its upper
+    // corners 1 and its lower 2 (`EAVE`).
     const [z, y] = profile[0]!;
+    const from = positions.length / 3;
     cover(
       positions,
       uvs,
@@ -223,8 +234,13 @@ function slopes(
       ],
       tiled,
     );
+    while (eaves.length < from) eaves.push(0);
+    for (let v = from; v < positions.length / 3; v++) {
+      eaves.push(positions[v * 3 + 1]! < y + thick / 2 ? 2 : 1);
+    }
   }
-  return geometryFrom(positions, uvs);
+  while (eaves.length < positions.length / 3) eaves.push(0);
+  return geometryFrom(positions, uvs, eaves);
 }
 
 /** The wall triangles under both ends, set in from the roof's edge. */

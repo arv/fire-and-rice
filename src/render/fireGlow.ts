@@ -14,7 +14,7 @@
  */
 import * as THREE from 'three';
 import {hash2} from '../shared/math.ts';
-import {roofSnow} from './art/seasonShader.ts';
+import {hearthSide, hearthWarmth, roofSnow} from './art/seasonShader.ts';
 import type {Fog} from './fog.ts';
 
 /** How fast the light comes up as a fire lights, and goes as it banks, as
@@ -41,6 +41,18 @@ interface Fire {
   frame: number;
 }
 
+/** How fast a roof over a hearth warms as the fire is lit, and cools after
+ * it banks, as shares a second: slowly, as snow melts and settles again. */
+const WARMS = 1 / 20;
+const COOLS = 1 / 60;
+
+/** A hearth's warmth on the roof over it (seasonShader.ts, `hearthWarmth`). */
+interface Warmth {
+  tile: number;
+  level: number;
+  frame: number;
+}
+
 export class FireGlow {
   readonly mesh: THREE.InstancedMesh;
   #fade: THREE.InstancedBufferAttribute;
@@ -59,8 +71,26 @@ export class FireGlow {
     -Math.PI / 2,
   );
   #scale = new THREE.Vector3();
+  /** The roofs' warmth, a texel a tile, and the hearths that warm them. */
+  #warmth: THREE.DataTexture;
+  #warm = new Map<number, Warmth>();
+  #painted: number[] = [];
+  #side: number;
 
   constructor(fog: Fog) {
+    const side = fog.uniforms.uFogSize.value;
+    this.#side = side;
+    this.#warmth = new THREE.DataTexture(
+      new Uint8Array(side * side),
+      side,
+      side,
+      THREE.RedFormat,
+    );
+    this.#warmth.magFilter = THREE.LinearFilter;
+    this.#warmth.minFilter = THREE.LinearFilter;
+    this.#warmth.needsUpdate = true;
+    hearthWarmth.value = this.#warmth;
+    hearthSide.value = side;
     const geometry = new THREE.PlaneGeometry(2, 2);
     this.#fade = new THREE.InstancedBufferAttribute(new Float32Array(MOST), 1);
     this.#fade.setUsage(THREE.DynamicDrawUsage);
@@ -156,6 +186,7 @@ uniform float uSnow;`,
     floor: number,
     lit: boolean,
   ): void {
+    this.#warmHearth(id, hearth, lit);
     let fire = this.#fires.get(id);
     if (!fire) {
       if (!lit) return;
@@ -178,6 +209,7 @@ uniform float uSnow;`,
     for (const [id, fire] of this.#fires) {
       if (fire.frame !== this.#frame) this.#fires.delete(id);
     }
+    this.#paintWarmth();
     const n = this.#count;
     this.mesh.count = n;
     this.mesh.visible = n > 0;
@@ -190,9 +222,62 @@ uniform float uSnow;`,
   }
 
   dispose(): void {
+    if (hearthWarmth.value === this.#warmth) {
+      hearthWarmth.value = new THREE.DataTexture(new Uint8Array(4), 1, 1);
+      hearthSide.value = 1;
+    }
+    this.#warmth.dispose();
     this.mesh.geometry.dispose();
     (this.mesh.material as THREE.Material).dispose();
     this.mesh.dispose();
+  }
+
+  /** A hearth in sight seen this frame: one lit when first seen is warm
+   * already, as it has burned while no one looked. */
+  #warmHearth(id: number, hearth: {x: number; z: number}, lit: boolean): void {
+    const x = Math.floor(hearth.x);
+    const y = Math.floor(hearth.z);
+    if (x < 0 || y < 0 || x >= this.#side || y >= this.#side) return;
+    let warm = this.#warm.get(id);
+    if (!warm) {
+      if (!lit) return;
+      warm = {tile: y * this.#side + x, level: 1, frame: this.#frame};
+      this.#warm.set(id, warm);
+    }
+    warm.frame = this.#frame;
+    warm.level = lit
+      ? Math.min(1, warm.level + this.#step * WARMS)
+      : Math.max(0, warm.level - this.#step * COOLS);
+  }
+
+  /** Write the hearths' warmth into its picture, sent again only when a
+   * texel has changed by a step worth seeing. */
+  #paintWarmth(): void {
+    const pixels = this.#warmth.image.data as Uint8Array;
+    const next = new Map<number, number>();
+    for (const [id, warm] of this.#warm) {
+      if (warm.frame !== this.#frame || warm.level <= 0) {
+        this.#warm.delete(id);
+        continue;
+      }
+      const value = Math.round(warm.level * 15) * 17;
+      next.set(warm.tile, Math.max(next.get(warm.tile) ?? 0, value));
+    }
+    let changed = false;
+    for (const [tile, value] of next) {
+      if (pixels[tile] !== value) {
+        pixels[tile] = value;
+        changed = true;
+      }
+    }
+    for (const tile of this.#painted) {
+      if (!next.has(tile) && pixels[tile] !== 0) {
+        pixels[tile] = 0;
+        changed = true;
+      }
+    }
+    this.#painted = [...next.keys()];
+    if (changed) this.#warmth.needsUpdate = true;
   }
 
   #pool(x: number, y: number, z: number, reach: number, level: number): void {

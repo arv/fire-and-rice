@@ -400,6 +400,14 @@ export function groundMaterial(
             vec3 grey = vec3(dot(packed, vec3(0.333))) * vec3(0.7, 0.67, 0.63);
             vec3 trodden = mix(packed, grey, slush * 0.75);
             trodden = mix(trodden, mix(uTrodden, vec3(0.05, 0.048, 0.045), 0.45) * grain, mud);
+            // A glint here and there on fresh snow, close up only: a round
+            // dot in one cell of many, gone once a cell is under a pixel.
+            vec2 cell = at * 14.0;
+            vec2 inCell = fract(cell) - 0.5;
+            float glint = step(0.985, fract(sin(dot(floor(cell), vec2(12.9898, 78.233))) * 43758.5453))
+              * (1.0 - smoothstep(0.1, 0.3, length(inCell)))
+              * (1.0 - smoothstep(0.15, 0.5, length(fwidth(cell))));
+            snow += glint * (1.0 - press) * 0.35;
             diffuseColor.rgb = mix(diffuseColor.rgb, mix(snow, trodden, press), lying);
             // The lie of the snow, for the light (below): drifts several
             // tiles across, the grooves trodden down, a bank pushed up along
