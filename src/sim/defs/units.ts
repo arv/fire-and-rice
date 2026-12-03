@@ -6,6 +6,7 @@ import * as Ability from '../ids/abilityIdEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import type {AbilityId, UnitTypeId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
+import {MELEE_REACH, SWORD_REACH} from './combat.ts';
 import type {GoodAmounts} from './goods.ts';
 import {minutes, seconds} from './time.ts';
 
@@ -36,6 +37,8 @@ export interface UnitDef {
   /** Melee damage and the time between blows; 0 = cannot fight. */
   damage: number;
   attackTicks: number;
+  /** How near it goes to a man on foot to strike him, in tiles. */
+  reach: number;
   /** How near, in tiles, an enemy must be for a soldier under no order, or
    * on an attack-move, to go for it (guess). */
   acquireRadius: number;
@@ -65,6 +68,7 @@ function unit(
     mounted: false,
     damage: 0,
     attackTicks: 0,
+    reach: MELEE_REACH,
     acquireRadius: 0,
     formationRank: 3, // civilians file in behind every soldier
     maxRank: 0,
@@ -143,6 +147,7 @@ export const UNIT_DEFS: readonly UnitDef[] = [
     mounted: true,
     damage: 32,
     attackTicks: seconds(1.3),
+    reach: SWORD_REACH,
     acquireRadius: 6,
     formationRank: 1,
     maxRank: 4,

@@ -23,7 +23,9 @@ import type {Rng} from '../../shared/rng.ts';
 import {
   CHASE_LEASH,
   MELEE_REACH,
+  REACH_SLACK,
   REPATH_BACKOFF_TICKS,
+  RIDERS_REACH,
   SPEAR_VS_MOUNTED,
   VOLLEY_RANGE,
   WALL_REACH,
@@ -198,6 +200,16 @@ function strikeBuilding(
     attackFactor(world, attacker) *
     abilityBonus(attacker, state, undefined);
   if (hurtBuilding(world, attacker, building, damage)) dropTarget(attacker);
+}
+
+/** How near `unit` must be to strike `foe`. */
+function reachTo(unit: Unit, foe: Unit): number {
+  const def = unitDef(unit.kind);
+  const reach =
+    def.mounted && unitDef(foe.kind).mounted ? RIDERS_REACH : def.reach;
+  return unit.action === Action.fight
+    ? Math.min(MELEE_REACH, reach + REACH_SLACK)
+    : reach;
 }
 
 /** Stand, face the target and strike it when the arm has recovered. */
@@ -498,7 +510,7 @@ function fight(
   const foe = targetUnit(world, unit);
   if (foe) {
     const dist = distance(unit, foe.x, foe.y);
-    if (dist <= MELEE_REACH) {
+    if (dist <= reachTo(unit, foe)) {
       stopWalking(unit);
       engage(world, unit, state, foe, () =>
         strikeUnit(world, unit, state, foe),

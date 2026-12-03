@@ -6,8 +6,19 @@ export const RANK_BONUS = 0.15;
 /** Ashigaru deal this multiple against mounted units. */
 export const SPEAR_VS_MOUNTED = 2;
 
-/** How near two units must be to trade blows, in tiles (guess). */
+/** How near two units must be to trade blows, in tiles (guess): a spear's
+ * length. It is the longest reach there is, and everyone's under a hold order,
+ * where nobody may step up to the enemy that strikes it. */
 export const MELEE_REACH = 1.3;
+/** A sword's, from the saddle: the rider goes right up to a man on foot. No
+ * less than the way from a tile's corner to its middle (0.71), as a chase
+ * ends in the middle of the target's tile. */
+export const SWORD_REACH = 0.75;
+/** Between two riders, whose horses stand nose to nose. */
+export const RIDERS_REACH = 1.1;
+/** A fight under way goes on though the enemy is pushed this much further
+ * off, so that nobody steps after him between blows. */
+export const REACH_SLACK = 0.2;
 /** How near a soldier must stand to a building's walls to hit it. */
 export const WALL_REACH = 1.4;
 /** A target further off than this many acquire radii has got away. */

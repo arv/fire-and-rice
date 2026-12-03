@@ -4,6 +4,7 @@
  */
 import {describe, expect, it} from 'vitest';
 import type {SimCommand} from '../commands.ts';
+import {RIDERS_REACH, SWORD_REACH} from '../defs/combat.ts';
 import {unitDef} from '../defs/units.ts';
 import {hashWorld} from '../hash.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
@@ -553,12 +554,44 @@ describe('blows', () => {
   it('land double from a spear on a horseman, and answer one another', () => {
     const world = bareWorld(2);
     const spear = man(world, 10, 10);
-    const rider = man(world, 11, 10, samurai, 1);
+    const rider = man(world, 10.7, 10, samurai, 1);
     tickWorld(world, []);
     expect(rider.maxHp - rider.hp).toBe(20);
     expect(spear.maxHp - spear.hp).toBe(unitDef(samurai).damage);
     expect(spear.targetId).toBe(rider.id);
     expect(rider.targetId).toBe(spear.id);
+  });
+
+  it('come from a rider right up to a man on foot, not a spear away', () => {
+    for (const foe of [ashigaru, musketeer]) {
+      const world = bareWorld(2);
+      const rider = man(world, 10, 10, samurai);
+      const other = man(world, 15, 10, foe, 1);
+      const away = (): number =>
+        Math.hypot(rider.x - other.x, rider.y - other.y);
+      expect(until(world, () => other.hp < other.maxHp)).toBe(true);
+      expect(away()).toBeLessThanOrEqual(SWORD_REACH);
+    }
+  });
+
+  it('come from riders with their horses nose to nose', () => {
+    const world = bareWorld(2);
+    const a = man(world, 10, 10, samurai);
+    const b = man(world, 15, 10, samurai, 1);
+    expect(until(world, () => a.hp < a.maxHp && b.hp < b.maxHp)).toBe(true);
+    const away = Math.hypot(a.x - b.x, a.y - b.y);
+    expect(away).toBeLessThanOrEqual(RIDERS_REACH);
+    // Two charging at each other overshoot a little.
+    expect(away).toBeGreaterThan(0.6);
+  });
+
+  it('come from a rider told to hold at whoever reaches him', () => {
+    const world = bareWorld(2);
+    const rider = man(world, 10, 10, samurai);
+    order(world, hold(rider));
+    const spear = man(world, 13, 10, ashigaru, 1);
+    expect(until(world, () => spear.hp < spear.maxHp)).toBe(true);
+    expect(rider.x).toBe(O + 10.5);
   });
 
   it('tell the seat it is under attack, once in a while', () => {

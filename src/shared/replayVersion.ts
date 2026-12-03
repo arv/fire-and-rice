@@ -73,7 +73,10 @@
  * and a gatherer's cycle and the work-area preview allow for the slower walk
  * home.
  *
+ * 121: a samurai goes right up to the enemy to strike (SWORD_REACH), where it
+ * stood off at a spear's length.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 120;
+export const REPLAY_VERSION = 121;
