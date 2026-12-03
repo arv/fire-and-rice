@@ -739,6 +739,8 @@ textures 1.6, whole 12.5); first visit 0.70 s and 1.55 s, repeat 0.65 s, a
 match's address 0.52 s and 3.09 s; textures whole at 5.8 s on 50 Mbit/s. On a
 dev server with no pack (`?pack=0`) the art takes 6.6 s to assemble, from 2.2 s
 before them, 5.4 s of it the people and horses.
+Since then the villagers' skin weights are found without sorting the body for
+each place (`weightsNear` in `dress.ts`), and the whole of it takes 3.4 s.
 
 What would help next, on a 50 Mbit/s line: the first part and the small
 textures, 4.7 MB, still take most of a second to arrive; the landscape, a fifth

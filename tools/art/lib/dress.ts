@@ -190,10 +190,17 @@ function weightsNear(
   corners: readonly Corner[],
 ): (at: THREE.Vector3) => Weights {
   return at => {
-    const near = corners
-      .map(c => ({c, d: c.at.distanceToSquared(at)}))
-      .sort((a, b) => a.d - b.d)
-      .slice(0, 5);
+    // The nearest five, nearest first. Asked for hundreds of places on each
+    // of two dozen people, so nothing is sorted.
+    const near: {c: Corner; d: number}[] = [];
+    for (const c of corners) {
+      const d = c.at.distanceToSquared(at);
+      if (near.length === 5 && d >= near[4]!.d) continue;
+      let i = near.length;
+      while (i > 0 && near[i - 1]!.d > d) i--;
+      near.splice(i, 0, {c, d});
+      if (near.length > 5) near.pop();
+    }
     return settled(
       near.flatMap(({c, d}) =>
         c.weights.map(([b, w]) => [b, w / (d + 1e-4)] as const),
