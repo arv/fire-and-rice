@@ -101,6 +101,7 @@ const GLYPHS = {
   tier: ['M3 10l9-6 9 6z', 'M6 10v10M18 10v10M3 20h18M10 20v-6h4v6'],
   policy: ['M6 3h12v18l-6-4-6 4z', 'M9 8h6M9 12h6'],
   lock: ['M6 11h12v10H6z', 'M8.5 11V7a3.5 3.5 0 0 1 7 0v4'],
+  back: ['M20 12H5M11 5l-7 7 7 7'],
   pause: ['f:M7 5h4v14H7zM13 5h4v14h-4z'],
   play: ['f:M8 5l11 7-11 7z'],
   faster: ['f:M3 6l8 6-8 6zM12 6l8 6-8 6z'],

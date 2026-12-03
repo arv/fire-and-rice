@@ -1,6 +1,9 @@
 /**
- * The start screen: a new game, the campaign, a game with other people, the
- * saved games, replays and the map editor, beside a picture of a village.
+ * The start screen, beside a picture of a village: the way to the campaign,
+ * a game alone, a game with other people, the replays and the map editor.
+ * The first four are screens of their own, named by the address's fragment
+ * (#campaign) and reached by plain links, so the browser does the going and
+ * the coming back.
  *
  * The lobby is a face of this screen, so walking into a room, backing out and
  * starting the match all happen without a navigation. The address follows
@@ -8,7 +11,9 @@
  */
 import {
   For,
+  Match,
   Show,
+  Switch,
   createResource,
   createSignal,
   onCleanup,
@@ -24,7 +29,7 @@ import {deleteReplayFile, listReplayFiles} from '../app/replayStore';
 import {goto} from '../app/router';
 import {deleteSaveFile, listSaveFiles} from '../app/saveStore';
 import type {LobbyRequest, LobbyResult} from '../net/lobbyClient';
-import {DEFAULT_SEED, defaultLobbyConfig} from '../protocol/lobby';
+import {defaultLobbyConfig} from '../protocol/lobby';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {
   DIFFICULTY_DEFS,
@@ -41,7 +46,7 @@ import {OpenGames} from './OpenGames';
 import './menu.css';
 import {replayLabel, saveLabel, type ShelfLabel} from './shelfView';
 import {Info, TipButton} from './Tooltip';
-import {LOCKED_MISSION_WORDS, VICTORY_WORDS} from './tooltipText';
+import {LOCKED_MISSION_WORDS} from './tooltipText';
 
 interface Row {
   name: string;
@@ -49,6 +54,8 @@ interface Row {
   note: string;
   /** This build can open it. */
   readable: boolean;
+  /** A saved game of a campaign mission. */
+  mission?: boolean;
   /** The tooltip on the open button. */
   tip: string;
   /** A blob URL for the file, minted with the row for the drag out. */
@@ -83,6 +90,7 @@ async function saveRows(): Promise<Row[]> {
     return {
       name: file.name,
       readable: label.readable,
+      mission: mission !== undefined,
       tip: label.tip,
       file: file.file,
       url: '',
@@ -197,8 +205,7 @@ function Campaign(props: {open(url: string): void}): JSX.Element {
   const rows = campaignRows(MISSION_DEFS, completedMissions());
   return (
     <Show when={rows.length > 0}>
-      <section class="campaign">
-        <h2>Campaign</h2>
+      <section class="campaign" aria-label="Missions">
         <ol>
           <For each={rows}>
             {row => (
@@ -232,11 +239,37 @@ function Campaign(props: {open(url: string): void}): JSX.Element {
   );
 }
 
-/** A room of one's own. Each gets a new map: the one fixed seed would make
- * every match with others the same ground. */
+/** The number a new map is made from: every game gets new ground. */
+function randomSeed(): number {
+  return 1 + Math.floor(Math.random() * 999_999);
+}
+
+/** A room of one's own. */
 function newRoom(open: boolean): LobbyRequest {
-  const seed = 1 + Math.floor(Math.random() * 999_999);
-  return {mp: 'new', open, init: {...defaultLobbyConfig(), seed}};
+  return {
+    mp: 'new',
+    open,
+    init: {...defaultLobbyConfig(), seed: randomSeed()},
+  };
+}
+
+/** The start screen's other screens, by their fragment. */
+const PLACES = [
+  {id: 'campaign', name: 'Campaign', about: 'Missions, one after another.'},
+  {
+    id: 'single-player',
+    name: 'Single player',
+    about: 'A new map, alone or against the computer.',
+  },
+  {id: 'multiplayer', name: 'Multiplayer', about: 'Play with other people.'},
+  {id: 'replays', name: 'Replays', about: 'Watch a finished game again.'},
+] as const;
+
+type Place = (typeof PLACES)[number];
+
+/** The screen the address names; none is the first one. */
+function placeFromUrl(): Place | undefined {
+  return PLACES.find(place => `#${place.id}` === location.hash);
 }
 
 /** The room the address names: an invite link, or a reload. */
@@ -256,14 +289,77 @@ function setRoomInUrl(code: string | null): void {
   if (code === null) params.delete('mp');
   else params.set('mp', code);
   const query = params.toString();
-  history.replaceState(null, '', query ? `?${query}` : location.pathname);
+  // Out of a room is back where the rooms are, from an invite link too.
+  const place = '#multiplayer';
+  history.replaceState(
+    null,
+    '',
+    location.pathname + (query && `?${query}`) + place,
+  );
+}
+
+/** A new game's settings, kept while the player looks at other screens. */
+const [ai, setAi] = createSignal('0');
+const [strength, setStrength] = createSignal('normal');
+
+function NewGame(props: {open(url: string): void}): JSX.Element {
+  return (
+    <form
+      class="new-game"
+      onSubmit={e => {
+        e.preventDefault();
+        const level = ai() !== '0' ? `&difficulty=${strength()}` : '';
+        props.open(`?seed=${randomSeed()}&ai=${ai()}${level}`);
+      }}
+    >
+      <div class="field">
+        <Info tip="How many computer players share the map.">
+          Computer seats
+        </Info>
+        <select
+          aria-label="Computer seats"
+          value={ai()}
+          onChange={e => setAi(e.currentTarget.value)}
+        >
+          <For each={['0', '1', '2', '3']}>
+            {n => <option value={n}>{n}</option>}
+          </For>
+        </select>
+      </div>
+      <div class="field">
+        <Info tip="How well the computer players play.">Computer strength</Info>
+        <select
+          aria-label="Computer strength"
+          value={strength()}
+          onChange={e => setStrength(e.currentTarget.value)}
+        >
+          <For each={DIFFICULTY_DEFS}>
+            {def => <option value={def.key}>{def.name}</option>}
+          </For>
+        </select>
+      </div>
+      <small class="blurb">
+        {
+          difficultyDef(parseDifficultyId(strength()) ?? DifficultyId.normal)
+            .summary
+        }
+      </small>
+      <TipButton
+        class="primary"
+        type="submit"
+        tip="Start a game with these settings."
+      >
+        New game
+      </TipButton>
+    </form>
+  );
 }
 
 function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
-  const [seed, setSeed] = createSignal(String(DEFAULT_SEED));
-  const [ai, setAi] = createSignal('0');
-  const [strength, setStrength] = createSignal('normal');
-  const [victory, setVictory] = createSignal('');
+  const [place, setPlace] = createSignal(placeFromUrl());
+  const follow = (): void => void setPlace(placeFromUrl());
+  window.addEventListener('hashchange', follow);
+  onCleanup(() => window.removeEventListener('hashchange', follow));
   const [saves, savesActions] = createResource(settle(saveRows));
   const [replays, replaysActions] = createResource(settle(replayRows));
   const open = (url: string): void => goto(url, {force: true});
@@ -296,6 +392,17 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
       void replaysActions.refetch();
     });
   };
+  /** The shelf of the campaign's saved games, or of all the others. */
+  const savedGames = (mission: boolean): JSX.Element => (
+    <Shelf
+      title="Saved games"
+      rows={saves()?.filter(row => row.mission === mission)}
+      open={name => open(`?load=${encodeURIComponent(name)}`)}
+      remove={name =>
+        void deleteSaveFile(name).then(() => savesActions.refetch())
+      }
+    />
+  );
   return (
     <main
       class="menu start"
@@ -313,111 +420,81 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
       }}
       onDrop={onDrop}
     >
-      <header>
-        <h1>Rice and Iron</h1>
-        <p>Feed the village. Arm the clan.</p>
-      </header>
-      <form
-        class="new-game"
-        onSubmit={e => {
-          e.preventDefault();
-          const how = victory() ? `&victory=${victory()}` : '';
-          const level = ai() !== '0' ? `&difficulty=${strength()}` : '';
-          open(`?seed=${encodeURIComponent(seed())}&ai=${ai()}${level}${how}`);
-        }}
+      <Show
+        when={place()}
+        fallback={
+          <>
+            <header>
+              <h1>Rice and Iron</h1>
+              <p>Feed the village. Arm the clan.</p>
+            </header>
+            <nav>
+              <For each={PLACES}>
+                {to => (
+                  <a class="place" href={`#${to.id}`}>
+                    {to.name}
+                    <small>{to.about}</small>
+                  </a>
+                )}
+              </For>
+            </nav>
+            <div class="tools">
+              <TipButton
+                tip="Make and change maps."
+                onClick={() => open('?editor')}
+              >
+                Map editor
+              </TipButton>
+              <FullscreenButton />
+            </div>
+          </>
+        }
       >
-        <div class="field">
-          <Info tip="The number the map is made from.">Seed</Info>
-          <input
-            aria-label="Seed"
-            value={seed()}
-            size={8}
-            inputmode="numeric"
-            onInput={e => setSeed(e.currentTarget.value)}
+        {at => (
+          <header>
+            <h1>{at().name}</h1>
+            <p>
+              <a href="#">
+                <Glyph name="back" /> Back
+              </a>
+            </p>
+          </header>
+        )}
+      </Show>
+      <Switch>
+        <Match when={place()?.id === 'campaign'}>
+          <Campaign open={open} />
+          {savedGames(true)}
+        </Match>
+        <Match when={place()?.id === 'single-player'}>
+          <NewGame open={open} />
+          {savedGames(false)}
+        </Match>
+        <Match when={place()?.id === 'multiplayer'}>
+          <OpenGames
+            onHost={() => props.onRoom(newRoom(true))}
+            onJoin={mp => props.onRoom({...newRoom(true), mp})}
           />
-        </div>
-        <div class="field">
-          <Info tip="How many computer players share the map.">
-            Computer seats
-          </Info>
-          <select
-            aria-label="Computer seats"
-            value={ai()}
-            onChange={e => setAi(e.currentTarget.value)}
-          >
-            <For each={['0', '1', '2', '3']}>
-              {n => <option value={n}>{n}</option>}
-            </For>
-          </select>
-        </div>
-        <div class="field">
-          <Info tip="How well the computer players play.">
-            Computer strength
-          </Info>
-          <select
-            aria-label="Computer strength"
-            value={strength()}
-            onChange={e => setStrength(e.currentTarget.value)}
-          >
-            <For each={DIFFICULTY_DEFS}>
-              {def => <option value={def.key}>{def.name}</option>}
-            </For>
-          </select>
-        </div>
-        <small class="blurb">
-          {
-            difficultyDef(parseDifficultyId(strength()) ?? DifficultyId.normal)
-              .summary
-          }
-        </small>
-        <div class="field wide">
-          <Info tip={VICTORY_WORDS}>Victory</Info>
-          <select
-            aria-label="Victory"
-            value={victory()}
-            onChange={e => setVictory(e.currentTarget.value)}
-          >
-            <option value="">Conquest and prestige</option>
-            <option value="conquest">Conquest only</option>
-          </select>
-        </div>
-        <TipButton
-          class="primary"
-          type="submit"
-          tip="Start a game with these settings."
-        >
-          New game
-        </TipButton>
-      </form>
-      <div class="tools">
-        <TipButton tip="Make and change maps." onClick={() => open('?editor')}>
-          Map editor
-        </TipButton>
-        <FullscreenButton />
-      </div>
-      <Campaign open={open} />
-      <OpenGames
-        onHost={() => props.onRoom(newRoom(true))}
-        onJoin={mp => props.onRoom({...newRoom(true), mp})}
-      />
-      <Shelf
-        title="Saved games"
-        rows={saves()}
-        open={name => open(`?load=${encodeURIComponent(name)}`)}
-        remove={name =>
-          void deleteSaveFile(name).then(() => savesActions.refetch())
-        }
-      />
-      <Shelf
-        title="Replays"
-        rows={replays()}
-        open={name => open(`?replay=${encodeURIComponent(name)}`)}
-        remove={name =>
-          void deleteReplayFile(name).then(() => replaysActions.refetch())
-        }
-      />
+        </Match>
+        <Match when={place()?.id === 'replays'}>
+          <Show when={replays()?.length === 0}>
+            <p class="none">No replays yet.</p>
+          </Show>
+          <Shelf
+            title="Saved replays"
+            rows={replays()}
+            open={name => open(`?replay=${encodeURIComponent(name)}`)}
+            remove={name =>
+              void deleteReplayFile(name).then(() => replaysActions.refetch())
+            }
+          />
+        </Match>
+      </Switch>
       <p class="drop-note" role="status">
-        {note() || 'Drop a saved game or a replay file here to keep it.'}
+        {note() ||
+          (place() && place()!.id !== 'multiplayer'
+            ? 'Drop a saved game or a replay file here to keep it.'
+            : '')}
       </p>
     </main>
   );
@@ -435,19 +512,19 @@ function MenuApp(props: {host: MenuHost}): JSX.Element {
 
   const enter = (request: LobbyRequest): void => {
     // The same address for now: the code is written in once there is one.
-    history.pushState(null, '', location.pathname + location.search);
+    history.pushState(null, '', location.href);
     pushed = true;
     setRoom(request);
     if (request.mp !== 'new') setRoomInUrl(request.mp);
   };
   const leave = (): void => {
-    setRoom(null);
     // Going back, not rewriting, so that Back from the start screen still
     // leaves the way it did before the room was entered.
     if (pushed) {
       pushed = false;
       history.back();
     } else setRoomInUrl(null);
+    setRoom(null);
   };
 
   // The back gesture in a room means what the Leave button does. The browser

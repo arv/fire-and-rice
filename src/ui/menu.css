@@ -41,6 +41,71 @@
     padding: 5px 10px;
   }
 
+  a {
+    color: inherit;
+  }
+
+  /* The browser's own select, in the menu's colours. Where it cannot be
+     styled yet, the list that opens is the system's. */
+  select {
+    cursor: pointer;
+
+    &:disabled {
+      cursor: default;
+    }
+  }
+
+  @supports (appearance: base-select) {
+    select,
+    select::picker(select) {
+      appearance: base-select;
+    }
+
+    select {
+      align-items: center;
+      justify-content: space-between;
+
+      &:not(:disabled):hover {
+        background: #3a322b;
+        border-color: #8a7a66;
+      }
+
+      &:open::picker-icon {
+        rotate: 180deg;
+      }
+    }
+
+    select::picker-icon {
+      color: #b7a686;
+      font-size: 0.7em;
+    }
+
+    select::picker(select) {
+      margin-block: 4px;
+      padding: 4px;
+      color: #efe6d0;
+      background: #211c18;
+      border: 1px solid #4a4037;
+      border-radius: 6px;
+      box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+    }
+
+    option {
+      padding: 6px 8px;
+      border-radius: 4px;
+
+      &:hover,
+      &:focus-visible {
+        background: #3a322b;
+        outline: none;
+      }
+
+      &:checked {
+        color: #f0b04a;
+      }
+    }
+  }
+
   button:not(:disabled, [aria-disabled='true']) {
     cursor: pointer;
 
@@ -143,10 +208,6 @@
     flex-direction: column;
     gap: 8px;
 
-    h2 {
-      margin: 0;
-    }
-
     form {
       justify-content: flex-start;
     }
@@ -199,6 +260,14 @@
     }
   }
 
+  header a {
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
   h1 {
     font-size: clamp(40px, 13vw, 56px);
     font-weight: 600;
@@ -206,6 +275,40 @@
     letter-spacing: -0.03em;
     white-space: nowrap;
     text-shadow: 0 2px 14px rgb(0 0 0 / 0.5);
+  }
+
+  nav {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .place {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 12px 16px;
+    font-size: 19px;
+    font-weight: 600;
+    text-decoration: none;
+    background: rgb(22 17 14 / 0.72);
+    border: 1px solid #4a4037;
+    border-radius: 6px;
+
+    small {
+      font-size: 14px;
+      font-weight: 400;
+    }
+
+    &:hover,
+    &:focus-visible {
+      background: #a83e29;
+      border-color: #c94f35;
+
+      small {
+        opacity: 0.9;
+      }
+    }
   }
 
   .new-game {
@@ -240,11 +343,6 @@
       .blurb {
         --lines: 3;
       }
-
-      /* Its choices are too long for the others' column. */
-      .field.wide {
-        grid-template-columns: auto 1fr;
-      }
     }
 
     @media (width < 360px) {
@@ -269,6 +367,7 @@
     }
   }
 
+  .none,
   .drop-note {
     margin: 0;
   }
