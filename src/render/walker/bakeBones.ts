@@ -36,6 +36,9 @@ export interface PosedClip {
   name: string;
   /** Seconds. */
   duration: number;
+  /** Frames a second it is baked at, if not BAKE_FPS: more for a clip that
+   * is blended in unsmoothed (the shader steps the second of two rows). */
+  fps?: number;
   /** Pose the skeleton at `t` cycles into the clip, 0..1. */
   pose: (t: number) => void;
 }
@@ -89,7 +92,7 @@ export function bakePoses(
   const baked: BakedClip[] = [];
   let rows = 0;
   for (const clip of clips) {
-    const frames = Math.max(1, Math.round(clip.duration * fps));
+    const frames = Math.max(1, Math.round(clip.duration * (clip.fps ?? fps)));
     baked.push({
       name: clip.name,
       start: rows,

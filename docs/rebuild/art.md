@@ -461,6 +461,18 @@ from `tools/art`.
   spearman ordered to attack runs with his spear levelled, as does a charging
   samurai with his sword. A hit rocks whoever takes it. `cast.html?clip=fight&
   frames=6` shows moments of a clip side by side.
+- **Strides grow with pace** (`gait.ts`). Each gait is baked twice, at its
+  shortest stride and its longest, with the same share of the cycle on the
+  ground; the crowd draws the two in step, blended by pace (the shader's
+  second row), so cadence stays near a real runner's (about 3 steps a second
+  at 5.4 m/s, 3.6 on a road) and no foot slides (`gait.test.ts`). A clip
+  being left goes on playing under the new one while it fades.
+- **Fighting.** Spearman and musketeer each have two blows (`fight`,
+  `fight2`) picked blow by blow; both start and end on the same guard and
+  land at the same moment. Whoever is struck flinches (`hit`, blended in for
+  a third of a second) as the blow lands, 0.15 s after the sim strikes. A
+  shot leaves a flash and a cloud where it was fired. The dead fall a little
+  turned from one another.
 - **A settler's jacket** takes the owner's colour (Erik, 2026-12-01), the one
   change to the pack's default look. The jacket is the navy part of the
   worker's palette (`jacket.ts`), and its folds stay darker. It replaced a
@@ -729,6 +741,7 @@ grain in the shader.
 |---|---|
 | `/src/render/dev/scene.html?view=near&walkers=500` | a made-up busy town (`view=mid`, `view=far`, `at=x,y`) |
 | `/src/render/dev/cast.html?keys=ashigaru&clip=fight&t=0.5` | people close up, one clip at one moment |
+| `/src/render/dev/battle.html?volley=1` | a real fight: the sim runs in the page, two lines of soldiers attack each other (`a=`, `b=`, `charge=1`, `road=1`; `manual=1` steps the clock for filming) |
 
 ```bash
 node tools/art/bench.ts http://localhost:3000 'view=near&walkers=500'

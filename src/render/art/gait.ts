@@ -56,7 +56,7 @@ export interface Gait {
 
 const walk: Gait = {
   cycle: 1.2,
-  duty: 0.58,
+  duty: 0.6,
   ahead: 0.45,
   lift: 0.07,
   tuck: 0.45,
@@ -69,45 +69,131 @@ const walk: Gait = {
   twist: 7,
 };
 
+/** A jog: the shortest stride a run is drawn with. Every run has the same
+ * duty as its longer stride, which it is blended with (see `STRIDES`). */
 const run: Gait = {
-  cycle: 2.4,
-  duty: 0.27,
-  ahead: 0.33,
-  lift: 0.17,
+  cycle: 2.6,
+  duty: 0.22,
+  ahead: 0.36,
+  lift: 0.26,
   tuck: 0.4,
-  bob: -0.02,
-  strike: 6,
-  push: 40,
-  lean: 9,
-  arms: 26,
-  elbow: 55,
+  bob: -0.045,
+  strike: 8,
+  push: 38,
+  lean: 8,
+  arms: 30,
+  elbow: 72,
   twist: 9,
 };
 
-/** The gaits, by the clip that plays each. A load shortens the stride and
- * bends the back to it; a charge is a dash. */
+/** The gaits, by the clip that plays each, at their shortest stride. A load
+ * shortens the stride, keeps a foot down longer and bends the back to it;
+ * the spearman's charge is a run with the spear levelled. */
 export const GAITS = {
   walk,
   run,
-  haul: {...walk, cycle: 1.1, duty: 0.6, lean: 11, lift: 0.06, arms: 14},
-  haulRun: {...run, cycle: 2.1, duty: 0.3, lean: 14, lift: 0.13, arms: 16},
-  // Played at a run under orders to attack as well as at the charge's dash,
-  // at twice the pace: between the two.
-  charge: {...run, cycle: 3, duty: 0.22, lift: 0.22, bob: -0.03, lean: 6},
+  haul: {...walk, cycle: 1.1, duty: 0.62, lean: 11, lift: 0.06, arms: 14},
+  haulRun: {
+    ...run,
+    cycle: 2.3,
+    duty: 0.27,
+    lean: 14,
+    lift: 0.17,
+    bob: -0.035,
+    arms: 16,
+    elbow: 60,
+  },
+  charge: {...run, lean: 10},
 } satisfies Record<string, Gait>;
 
 export type GaitName = keyof typeof GAITS;
 
-/** Tiles covered in one cycle of a clip, if it is one that goes anywhere. */
-export function cycleTiles(clip: string): number | undefined {
+/**
+ * The same gaits at their longest stride: knees driven high, the heel
+ * kicked up behind, a long time in the air and the arms pumping. Each has
+ * its short one's duty, so that a foot is down over the same share of both
+ * and a blend of the two (peopleLayer.ts) keeps it where it is put.
+ */
+export const LONG_GAITS: Record<GaitName, Gait> = {
+  walk: {...walk, cycle: 1.75, ahead: 0.48, lift: 0.09, bob: 0.03, arms: 30},
+  run: {
+    ...run,
+    cycle: 4,
+    ahead: 0.4,
+    lift: 0.46,
+    tuck: 0.36,
+    bob: -0.06,
+    strike: 10,
+    push: 44,
+    lean: 11,
+    arms: 40,
+    elbow: 82,
+    twist: 11,
+  },
+  haul: {...GAITS.haul, cycle: 1.55, lift: 0.08},
+  haulRun: {
+    ...GAITS.haulRun,
+    cycle: 3.4,
+    ahead: 0.4,
+    lift: 0.27,
+    bob: -0.045,
+    push: 42,
+  },
+  charge: {
+    ...run,
+    cycle: 4,
+    ahead: 0.4,
+    lift: 0.42,
+    tuck: 0.36,
+    bob: -0.06,
+    strike: 10,
+    push: 44,
+    lean: 13,
+  },
+};
+
+/** The name a gait's long stride is baked under. */
+export const longName = (name: string): string => `${name}+`;
+
+/**
+ * Steps a second at a pace of `v` metres a second, as `a + b·v`: people
+ * lengthen their stride as they go faster, and quicken it a little. A
+ * runner at the sim's 5.4 m/s takes about 3 steps a second, 1.8 m each.
+ */
+const CADENCE: Record<GaitName, readonly [number, number]> = {
+  walk: [1.35, 0.55],
+  haul: [1.45, 0.55],
+  run: [2.45, 0.115],
+  charge: [2.45, 0.115],
+  haulRun: [2.6, 0.12],
+};
+
+/** How far from its short stride to its long one a gait is drawn at a pace
+ * of `speed` tiles a second, 0..1: the stride its cadence asks for, within
+ * the two that are baked. */
+export function longShare(name: GaitName, speed: number): number {
+  const v = speed * METRES_PER_TILE;
+  const [a, b] = CADENCE[name];
+  const cycle = (2 * v) / (a + b * v);
+  const short = GAITS[name].cycle;
+  const long = LONG_GAITS[name].cycle;
+  return Math.min(1, Math.max(0, (cycle - short) / (long - short)));
+}
+
+/** Tiles covered in one cycle of a clip, if it is one that goes anywhere,
+ * `long` of the way from its short stride to its long one. */
+export function cycleTiles(clip: string, long = 0): number | undefined {
   const gait = (GAITS as Record<string, Gait | undefined>)[clip];
-  return gait && gait.cycle / METRES_PER_TILE;
+  if (!gait) return undefined;
+  const far = LONG_GAITS[clip as GaitName].cycle;
+  return (gait.cycle + (far - gait.cycle) * long) / METRES_PER_TILE;
 }
 
 /** Tiles a second over which somebody on foot runs, and under which it
- * walks again: apart, so that it does not change at every wobble in pace. */
-export const RUN_FROM = 0.7;
-export const WALK_UNDER = 0.6;
+ * walks again: apart, so that it does not change at every wobble in pace.
+ * About where people do change, a little over 2 m a second. */
+export const RUN_FROM = 0.58;
+export const WALK_UNDER = 0.48;
 
 /** Where a foot is, a share `u` of the way through its own cycle (0 as its
  * heel comes down), in the walker's space: forward, up, and its pitch in

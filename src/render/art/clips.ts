@@ -4,13 +4,16 @@
  * (rig.ts), from each design's own pose.
  */
 import type {PosedClip} from '../walker/bakeBones.ts';
-import {GAITS, striding} from './gait.ts';
+import {GAITS, LONG_GAITS, longName, striding, type Gait} from './gait.ts';
 import {aimLimb, handTo, mix, pulse, stance, vec} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
 import {
+  beat,
   braced,
+  buttStroke,
   CLUB_SECONDS,
   clubStrike,
+  flinch,
   reload,
   RELOAD_SECONDS,
   rideDown,
@@ -38,6 +41,8 @@ export type ClipName =
   | 'idle'
   | 'work'
   | 'fight'
+  | 'fight2'
+  | 'hit'
   | 'brace'
   | 'charge'
   | 'reload'
@@ -110,6 +115,9 @@ export function workStyle(key: string): WorkStyle {
 }
 
 const TAU = Math.PI * 2;
+
+/** Frames a cycle of a gait is baked at. */
+const GAIT_FPS = 60;
 
 /** Standing: breathing, a slow look round, and the weight going over from
  * one foot to the other. */
@@ -219,12 +227,14 @@ function riding(rig: Rig, t: number, moving: boolean): void {
 /** The clips one design plays, over its rig. */
 export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
   const clip = (
-    name: ClipName,
+    name: ClipName | `${ClipName}+`,
     duration: number,
     pose: (t: number) => void,
+    fps?: number,
   ): PosedClip => ({
     name,
     duration,
+    ...(fps !== undefined && {fps}),
     pose: t => {
       rig.reset();
       pose(t);
@@ -236,6 +246,7 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
       clip('walk', 1, t => riding(rig, t, true)),
       clip('idle', 3, t => riding(rig, t, false)),
       clip('fight', SLASH_SECONDS, t => slash(rig, t)),
+      clip('hit', 1 / 30, () => flinch(rig, mover)),
       clip('charge', 1, t => rideDown(rig, t, mover)),
       clip('death', 1, t => falling(rig, t, mover)),
     ];
@@ -248,16 +259,32 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
     rig.turn('upperarm_l', 'x', 30);
     rig.turn('upperarm_r', 'x', 30);
   };
-  const gait = (name: 'walk' | 'run' | 'haul' | 'haulRun'): PosedClip => {
-    const pose = striding(rig, GAITS[name], mover);
-    return clip(name, 1, t => {
-      carried();
-      pose(t);
+  // Each gait twice, at its shortest stride and its longest, blended in
+  // step by pace (peopleLayer.ts). Played at up to two cycles a second, so
+  // baked finer than the rest: the second of two rows the shader blends is
+  // not smoothed between frames.
+  const strides = (
+    name: 'walk' | 'run' | 'haul' | 'haulRun' | 'charge',
+    over: (t: number) => void,
+  ): PosedClip[] =>
+    ([GAITS[name], LONG_GAITS[name]] as Gait[]).map((g, i) => {
+      const pose = striding(rig, g, mover);
+      return clip(
+        i === 0 ? name : (longName(name) as `${ClipName}+`),
+        1,
+        t => {
+          carried();
+          pose(t);
+          over(t);
+        },
+        GAIT_FPS,
+      );
     });
-  };
+  const gait = (name: 'walk' | 'run' | 'haul' | 'haulRun'): PosedClip[] =>
+    strides(name, () => {});
   const clips = [
-    gait('walk'),
-    gait('run'),
+    ...gait('walk'),
+    ...gait('run'),
     clip('idle', 3, t => {
       carried();
       breathing(rig, t);
@@ -266,28 +293,31 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
       carried();
       falling(rig, t, mover);
     }),
+    // Held still, and blended in for a moment by whoever is struck.
+    clip('hit', 1 / 30, () => {
+      carried();
+      flinch(rig, mover);
+    }),
   ];
   if (role === 'civilian') {
     clips.push(
-      gait('haul'),
-      gait('haulRun'),
+      ...gait('haul'),
+      ...gait('haulRun'),
       clip('work', workSeconds(mover.work), t => working(rig, t, mover)),
     );
   } else if (role === 'ashigaru') {
     clips.push(
+      // Two blows, either of which may follow the other: both start and end
+      // on guard and land at the same moment.
       clip('fight', THRUST_SECONDS, t => thrust(rig, t, mover)),
+      clip('fight2', THRUST_SECONDS, t => beat(rig, t, mover)),
       clip('brace', 2, t => braced(rig, t, mover)),
-      ((): PosedClip => {
-        const dash = striding(rig, GAITS.charge, mover);
-        return clip('charge', 1, t => {
-          dash(t);
-          spearCharge(rig, t, mover);
-        });
-      })(),
+      ...strides('charge', t => spearCharge(rig, t, mover)),
     );
   } else {
     clips.push(
       clip('fight', CLUB_SECONDS, t => clubStrike(rig, t, mover)),
+      clip('fight2', CLUB_SECONDS, t => buttStroke(rig, t, mover)),
       clip('reload', RELOAD_SECONDS, t => reload(rig, t, mover)),
     );
   }
