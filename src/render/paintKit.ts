@@ -236,28 +236,6 @@ export class Painting {
     );
   }
 
-  /** A rectangle with its corners rounded off: a paving stone. */
-  slab(
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-    corner: number,
-    color: RGB,
-    alpha = 1,
-  ): void {
-    this.#over(x - 1, y - 1, x + w + 1, y + h + 1, (ix, iy, cx, cy) => {
-      const qx = Math.abs(cx - x - w / 2) - w / 2 + corner;
-      const qy = Math.abs(cy - y - h / 2) - h / 2 + corner;
-      const outside =
-        distance(Math.max(qx, 0), Math.max(qy, 0)) +
-        Math.min(Math.max(qx, qy), 0) -
-        corner;
-      const cover = clamp01(0.5 - outside);
-      if (cover > 0) this.#dab(ix, iy, color, cover * alpha);
-    });
-  }
-
   /** The picture as a texture of colors. */
   texture(options: {cutout?: number} = {}): THREE.DataTexture {
     const bytes = new Uint8Array(this.px.length);

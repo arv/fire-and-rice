@@ -1,7 +1,7 @@
 /**
  * The ground: two triangles a tile at the sim's heights, painted grass and
  * earth over colours that blend from one ground to the next, trails and
- * roads painted into it, and a sheet of water.
+ * trails painted into it, and a sheet of water.
  */
 import * as THREE from 'three';
 import type {MapSnapshot} from '../protocol/messages.ts';
@@ -129,7 +129,7 @@ export class Ground {
     const list = tiles ?? Array.from({length: map.terrain.length}, (_, i) => i);
     let moved = false;
     let wet = false;
-    const paved: number[] = [];
+    const trails: number[] = [];
     for (const i of list) {
       if (map.height[i] !== this.#heights[i]) {
         this.#heights[i] = map.height[i]!;
@@ -152,7 +152,7 @@ export class Ground {
       }
       if (map.pathLevel[i] !== this.#paths[i]) {
         this.#paths[i] = map.pathLevel[i]!;
-        paved.push(i);
+        trails.push(i);
       }
       // A corner takes its colour from the tiles round it, so the
       // neighbours change too.
@@ -172,7 +172,7 @@ export class Ground {
       this.#water.geometry.dispose();
       this.#water.geometry = this.#waterGeometry();
     }
-    this.#pathPaint.repaint(paved);
+    this.#pathPaint.repaint(trails);
   }
 
   #place(idx: number): void {

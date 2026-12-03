@@ -1,5 +1,5 @@
 /**
- * Travel time: how long a walk takes over the ground as it is paved, which is
+ * Travel time: how long a walk takes over the ground and its trails, which is
  * what logistics matches on and what carriers follow.
  *
  * A *field* holds the walking cost from every tile to one target tile, found
@@ -10,8 +10,8 @@
  * state would give. A field is a pure function of the walking costs, so
  * dropping or keeping one changes speed, never behaviour.
  *
- * Trails and roads both count, and a trail counts for more than it speeds a
- * walker up (TRAIL_ROUTE_PULL), so that routes between neighbouring places
+ * A trail counts for more than it speeds a walker up
+ * (TRAIL_ROUTE_PULL), so that routes between neighbouring places
  * join one track instead of wearing their own beside it.
  *
  * A trail worn in or grown over moves some walker's cost in nearly every
@@ -21,13 +21,13 @@
  * next read, which spreads the work over the ticks that read them.
  */
 import {tileCount} from '../shared/grid.ts';
+import {TICKS_PER_SECOND} from './defs/time.ts';
 import {
   PATH_SPEED,
   STEP_COST_DIAGONAL,
   STEP_COST_ORTHOGONAL,
   TRAIL_ROUTE_PULL,
-} from './defs/roads.ts';
-import {TICKS_PER_SECOND} from './defs/time.ts';
+} from './defs/trails.ts';
 import {WALK_SPEED} from './defs/units.ts';
 import * as PathLevel from './ids/pathLevelEnum.ts';
 import type {GameMap} from './map.ts';

@@ -3,7 +3,6 @@ import {tileIdx} from '../../shared/grid.ts';
 import {EASE_MOST} from '../defs/logistics.ts';
 import {footprintOf} from '../footprint.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
-import * as PathLevel from '../ids/pathLevelEnum.ts';
 import * as Terrain from '../ids/terrainIdEnum.ts';
 import {playMin} from '../map.ts';
 import {bareWorld} from '../testUtils.ts';
@@ -46,14 +45,12 @@ describe('easing the hill round a levelled site', () => {
     expect(world.map.height[at(11, 10)]).toBeCloseTo(-9 + EASE_MOST, 5);
   });
 
-  it('leaves water, roads and other buildings alone', () => {
+  it('leaves water and other buildings alone', () => {
     const {world, at, b} = setup();
     world.map.terrain[at(11, 10)] = Terrain.water;
-    world.map.pathLevel[at(9, 10)] = PathLevel.road;
     world.map.buildingAt[at(10, 11)] = 3;
     easeHeights(world.map, footprintOf(b), 0);
     expect(world.map.height[at(11, 10)]).toBeCloseTo(-1.2, 5);
-    expect(world.map.height[at(9, 10)]).toBeCloseTo(1.2, 5);
     expect(world.map.height[at(10, 11)]).toBe(-0);
   });
 });

@@ -15,8 +15,8 @@ import {
   MATCH_INTERVAL,
 } from '../defs/logistics.ts';
 import {professionDef} from '../defs/professions.ts';
-import {STEP_COST_ORTHOGONAL} from '../defs/roads.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
+import {STEP_COST_ORTHOGONAL} from '../defs/trails.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import {NO_ID} from '../ids/types.ts';

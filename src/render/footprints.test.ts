@@ -132,9 +132,9 @@ describe('footprints on the ground', () => {
     const floor = world();
     floor.buildingAt.fill(3);
     expect(walk(floor, 5.5)).toBe(0);
-    const paved = world();
-    for (let x = 0; x < size; x++) paved.pathLevel[5 * size + x] = 1;
-    expect(walk(paved, 5.5)).toBe(0);
+    const trodden = world();
+    for (let x = 0; x < size; x++) trodden.pathLevel[5 * size + x] = 1;
+    expect(walk(trodden, 5.5)).toBe(0);
   });
 
   it('drops the prints a building later covers', () => {

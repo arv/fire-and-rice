@@ -1,6 +1,6 @@
 /**
  * A made-up world for looking at the view before the sim can make one: a town
- * on the generated map with a building in every kind of trouble, roads,
+ * on the generated map with a building in every kind of trouble, trails,
  * carriers walking them with goods, workers, soldiers and pack horses.
  * Nothing here is the game's rules.
  */
@@ -416,7 +416,7 @@ export function makeTown(walkers: number, play = 112, seed = 7): Town {
   const mine = placed.filter(b => b.owner === 0);
   const hq = mine[0]!;
 
-  // Every building has a road home; the near end of each is paved.
+  // Every building has a worn trail home.
   const routes: Route[] = [];
   const cargo: GoodId[] = [
     Good.log,
@@ -439,11 +439,7 @@ export function makeTown(walkers: number, play = 112, seed = 7): Town {
     routes.push(route);
     route.xs.forEach((x, i) => {
       const t = tileIdx(Math.floor(x), Math.floor(route.ys[i]!), map.size);
-      const far = route.length - route.at[i]!;
-      map.pathLevel[t] = Math.max(
-        map.pathLevel[t]!,
-        far < 9 || n % 3 === 0 ? PathLevel.road : PathLevel.trail,
-      );
+      map.pathLevel[t] = PathLevel.trail;
     });
   });
   // Every good goes round at least once, so each can be looked at.

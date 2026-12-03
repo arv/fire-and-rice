@@ -11,9 +11,12 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   `japan`**: merge it there when milestone 1 is ready, after asking Erik.
   `main` and `stable` are left alone.
 - **Square grid.**
-- **Kept** from the current game: roads and paving (the hand-off says there
-  are no roads; roads come back, flags do not), saves and replays, the map
-  editor, and a **new** campaign.
+- **Kept** from the current game: saves and replays, the map editor, and a **new**
+  campaign.
+- **No roads** (2026-12-03): people wear trails, and nobody lays a road. Erik:
+  "I don't think roads are in the game anymore", and "Yes, remove it" to the
+  code left over from them. This replaces an earlier decision to bring roads
+  back.
 - **Dropped:** wheelbarrows and sleds. Pack horses and boats replace them.
 - **Tier I stays tight**, as written: no tools or spears are made there.
 - Multiplayer keeps today's design: one server owns the world, ticks it and
@@ -204,7 +207,6 @@ the playtest where each first matters.
 ## Open questions (ask when the task reaches them)
 
 - Carrier model (1B proposes it before building it).
-- Roads: how they are laid and what they cost now that there is no research.
 - Game name, player trade.
 
 ## Tasks
@@ -282,13 +284,11 @@ debug overlay passes through as data). Still shared in practice:
   command screen's coordinates, the path scratch and the wire's size check.
   All read it from there; 1C's camera limits should too.
 - A new command or event is a contract commit (`commands.ts`, `events.ts`).
-  Roads (`layRoad`, `removeRoad`) have placeholder payloads for 1B to revise.
 
 **Progress:** all of wave 1 is merged (2026-11-30). Milestone 1 is waiting
 for Erik to play it. For that playtest: tier I has no forester, and 1B says a
-woodcutter uses up the trees in reach in about 8 minutes; paving works only as
-a speed value, and what unlocks it without research is open; the carrying,
-production and trail numbers are guesses.
+woodcutter uses up the trees in reach in about 8 minutes; the carrying, production
+and trail numbers are guesses.
 
 **Gate:** Erik plays it. The hand-off: if watching the chain is not
 satisfying, stop and fix it before anything else.

@@ -1,22 +1,20 @@
 import {seconds} from './time.ts';
 import {WALK_SPEED} from './units.ts';
 
-/** Roads and paving. Task 1B owns this; how they are laid and what they cost
- * is an open question (docs/rebuild/plan.md). */
+/** Trails: the only paths there are. Nobody lays a road. */
 
-/** Walking speed on each path level, indexed by PathLevel: bare ground,
- * trail, road (guess). A road above 1 / 0.7 would break findPath's
- * heuristic (path.ts). */
-export const PATH_SPEED: readonly number[] = [1, 1.15, 1.35];
+/** Walking speed on each path level, indexed by PathLevel: bare ground and
+ * trail (guess). A trail above 1 / 0.7 would break findPath's heuristic
+ * (path.ts). */
+export const PATH_SPEED: readonly number[] = [1, 1.15];
 
 /**
  * How much faster than bare ground a trail counts when a route is chosen
  * (routing.ts), against the 1.15 it is really walked at: at 1.25 a walker
  * goes a little out of the way to use a track somebody else has worn, which
  * is what keeps two tracks from running side by side. A step on a trail then
- * counts 8 straight and 11 aslant, bare ground 10 and 14, a road 7 and 10,
- * so a road still draws more than a trail. At 1.15 neighbouring tracks
- * joined far less often (measured on test walks).
+ * counts 8 straight and 11 aslant, bare ground 10 and 14. At 1.15
+ * neighbouring tracks joined far less often (measured on test walks).
  */
 export const TRAIL_ROUTE_PULL = 1.25;
 

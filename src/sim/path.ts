@@ -7,8 +7,8 @@ import {
   tileX,
   tileY,
 } from '../shared/grid.ts';
-import {PATH_SPEED} from './defs/roads.ts';
 import {terrainDef} from './defs/terrain.ts';
+import {PATH_SPEED} from './defs/trails.ts';
 import * as PathLevel from './ids/pathLevelEnum.ts';
 import type {GameMap} from './map.ts';
 
@@ -23,7 +23,7 @@ export type PathMap = Pick<
 
 /**
  * A* over the tile grid: 8-directional, no corner cutting, with step costs
- * from the ground and its paving, so units prefer trails and roads. Task 1B
+ * from the ground and the trails on it, so units prefer a trail. Task 1B
  * owns this file and adds travel-time fields.
  */
 
@@ -38,8 +38,8 @@ export function tileSpeed(
   const ground = ignoresSlope ? 1 : terrainDef(map.terrain[idx]!).speed;
   // A unit standing on ground it could not walk to (spawned, or the map
   // changed under it) still gets off it.
-  const paved = PATH_SPEED[map.pathLevel[idx] ?? PathLevel.none] ?? 1;
-  return (ground > 0 ? ground : 1) * paved;
+  const trodden = PATH_SPEED[map.pathLevel[idx] ?? PathLevel.none] ?? 1;
+  return (ground > 0 ? ground : 1) * trodden;
 }
 
 export function tileStepCost(map: PathMap, idx: number): number {
@@ -85,8 +85,8 @@ let generation = 0;
 const heap = new Int32Array(SCRATCH_TILES * 8);
 const heapKey = new Float32Array(SCRATCH_TILES * 8);
 // Expanded-tile stamps: with per-entry keys the first pop of a tile is its
-// best (the heuristic is consistent — 0.7 per tile under the 0.72 road
-// step), so later duplicate pops are settled work. Skipping them, without
+// best (the heuristic is consistent — 0.7 per tile under the 0.87 of a
+// trail), so later duplicate pops are settled work. Skipping them, without
 // charging the cap, is what makes `expansions` honestly "unique tiles" and
 // restores the cap's floor: only a genuinely unreachable goal can hit it.
 const closed = new Int32Array(SCRATCH_TILES);
@@ -157,7 +157,7 @@ function heapPop(): number {
 function octile(x0: number, y0: number, x1: number, y1: number): number {
   const dx = Math.abs(x1 - x0);
   const dy = Math.abs(y1 - y0);
-  // Slightly optimistic (best-case road cost) keeps the heuristic admissible.
+  // Under the cost of a trail, which keeps the heuristic admissible.
   return (Math.max(dx, dy) + (SQRT2 - 1) * Math.min(dx, dy)) * 0.7;
 }
 

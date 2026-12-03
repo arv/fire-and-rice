@@ -53,11 +53,10 @@ const NODES: Readonly<Record<number, Rgb>> = {
   [Node.ironSand]: rgb(0x6e3a28),
   [Node.fish]: rgb(0x8fc3d6),
 };
-// Paler than on screen would be exact: a road a pixel or two wide has to be
+// Paler than on screen would be exact: a trail a pixel or two wide has to be
 // picked out.
 const PATHS: Readonly<Record<number, Rgb>> = {
   [PathLevel.trail]: rgb(0x96703f),
-  [PathLevel.road]: rgb(0xb5a37c),
 };
 
 /** Buildings take their owner's colour, and people a paler one, so that a

@@ -7,10 +7,10 @@
  * the terrain nor the sea changes during a match, so a field stays good for
  * the life of the world and is still what a fresh build would give
  * (world.ts, derived()). The costs are those of walking flat ground
- * (defs/roads.ts), so that the two can be compared.
+ * (defs/trails.ts), so that the two can be compared.
  */
 import {inBounds, tileIdx} from '../shared/grid.ts';
-import {STEP_COST_DIAGONAL, STEP_COST_ORTHOGONAL} from './defs/roads.ts';
+import {STEP_COST_DIAGONAL, STEP_COST_ORTHOGONAL} from './defs/trails.ts';
 import {
   FACE_EAST,
   FACE_NORTH,

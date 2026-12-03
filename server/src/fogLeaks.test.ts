@@ -241,16 +241,6 @@ const CASES = {
       {kind: K.setSitePriority, buildingId: a.id, priority: true},
     ],
   },
-  [K.layRoad]: {
-    tile: (c, a) => [
-      {kind: K.layRoad, tiles: [a.y * c.room.world!.map.size + a.x]},
-    ],
-  },
-  [K.removeRoad]: {
-    tile: (c, a) => [
-      {kind: K.removeRoad, tiles: [a.y * c.room.world!.map.size + a.x]},
-    ],
-  },
   [K.upgrade]: {
     id: (_c, a) => [
       {kind: K.upgrade, buildingId: a.id, upgrade: Upgrade.irrigationWeir},

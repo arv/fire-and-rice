@@ -92,8 +92,6 @@ export const TRAIL_TRODDEN = 0x6a5634;
 export const TRAIL_DUSTY = 0x998760;
 /** The thin, yellowed grass beside one: laid over the grass's own paint. */
 export const TRAMPLED = 0x8d8a3c;
-/** A road's paving stone. */
-export const STONE_ROAD = 0x858070;
 /** Rivers and lakes are a dark green-blue, the sea a deeper blue. */
 export const WATER = 0x2c6a70;
 export const SEA = 0x173a55;

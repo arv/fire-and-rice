@@ -20,7 +20,7 @@
  *   of=0                   with on: look at the building, not its door (a number shifts the view that many tiles)
  *   level=1                with slope: level each footprint to its mean, as the builders do
  *   deposit=flat|slope|water  lay a deposit of iron sand (more=sulfur,rock beside) on grass, a hillside or a lake shore, and look at it
- *   nopaths=1              strip the paving, so walkers cross grass and leave prints
+ *   nopaths=1              strip the trails, so walkers cross grass and leave prints
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
  */
