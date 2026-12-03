@@ -15,7 +15,7 @@ import {footprintOf, isTurned} from '../sim/footprint.ts';
 import type {MapView} from '../sim/map.ts';
 import {FULL_FRAME, GHOST_BAD, GHOST_OK, SELECTION} from './palette.ts';
 import {angleAxes, angleTurn} from './piles.ts';
-import {patch, type Style} from './reachLayer.ts';
+import {patch, type Arrow, type Style} from './reachLayer.ts';
 import type {ReachArea} from './viewApi.ts';
 
 /** How far past the footprint the band runs. */
@@ -79,22 +79,43 @@ export interface Placing {
   ok: boolean;
 }
 
-/** A footprint to pick out: a tile corner, a side, and the turn of a
- * building that stands off the quarters. */
+/** A footprint to pick out: a tile corner, a side, the turn of a
+ * building that stands off the quarters, and the way its door faces. */
 export interface Mark {
   x: number;
   y: number;
   side: number;
   turn?: number;
+  door?: readonly [number, number];
+}
+
+/** A footprint of a building at `angle`, as a mark. */
+function markAt(f: {x: number; y: number; side: number}, angle: number): Mark {
+  const turn = isTurned(angle) ? angleTurn(angle) : 0;
+  return {x: f.x, y: f.y, side: f.side, turn, door: angleAxes(angle).out};
 }
 
 /** A building's footprint as a mark. */
 export function markOf(b: BuildingSnap): Mark {
-  const turn = isTurned(b.angle) ? angleTurn(b.angle) : 0;
-  return {...footprintOf(b), turn};
+  return markAt(footprintOf(b), b.angle);
 }
 
-const keyOf = (f: Mark): string => `${f.x},${f.y},${f.side},${f.turn ?? 0}`;
+const keyOf = (f: Mark): string =>
+  `${f.x},${f.y},${f.side},${f.turn ?? 0},${f.door?.join(',') ?? ''}`;
+
+/** The chevron out of a mark's door, if it has one: what makes a selected
+ * or placed building's band read as a speech bubble pointing the way in. */
+function doorArrow(f: Mark): Arrow | undefined {
+  if (!f.door) return undefined;
+  const [dx, dy] = f.door;
+  const reach = f.side / 2 + DOOR_ARROW;
+  return {
+    x: f.x + f.side / 2 + dx * reach,
+    y: f.y + f.side / 2 + dy * reach,
+    dx,
+    dy,
+  };
+}
 
 function area(f: Mark, pad: number): ReachArea {
   return {
@@ -127,13 +148,14 @@ export class SelectionLayer {
     this.#map = map;
   }
 
-  /** Pick out a footprint; null clears. */
+  /** Pick out a footprint, with a chevron out of its door; null clears. */
   selected(f: Mark | null): void {
-    this.#set(0, f, SELECTED);
+    this.#set(0, f, SELECTED, true);
   }
 
+  /** A quiet hint: no chevron. */
   hovered(f: Mark | null): void {
-    this.#set(1, f, HOVERED);
+    this.#set(1, f, HOVERED, false);
   }
 
   /** Pick out the buildings whose goods are waiting to be collected. Laid
@@ -164,19 +186,12 @@ export class SelectionLayer {
     if (this.#placing) drop(this.group, this.#placing);
     this.#placing = null;
     if (!p) return;
-    const turn = isTurned(p.angle) ? angleTurn(p.angle) : 0;
-    const {out} = angleAxes(p.angle);
-    const reach = p.side / 2 + DOOR_ARROW;
+    const f = markAt(p, p.angle);
     const mesh = patch(
       this.#map,
-      area({x: p.x, y: p.y, side: p.side, turn}, PAD),
+      area(f, PAD),
       {...PLACING, colour: p.ok ? GHOST_OK : GHOST_BAD},
-      {
-        x: p.x + p.side / 2 + out[0] * reach,
-        y: p.y + p.side / 2 + out[1] * reach,
-        dx: out[0],
-        dy: out[1],
-      },
+      doorArrow(f),
     );
     mesh.renderOrder = 4;
     this.group.add(mesh);
@@ -193,13 +208,13 @@ export class SelectionLayer {
   }
 
   dispose(): void {
-    this.#set(0, null, SELECTED);
-    this.#set(1, null, HOVERED);
+    this.#set(0, null, SELECTED, true);
+    this.#set(1, null, HOVERED, false);
     this.waiting([]);
     this.placing(null);
   }
 
-  #set(slot: 0 | 1, f: Mark | null, style: Style): void {
+  #set(slot: 0 | 1, f: Mark | null, style: Style, arrow: boolean): void {
     const key = f ? keyOf(f) : '';
     if (key === this.#keys[slot]) return;
     this.#keys[slot] = key;
@@ -209,7 +224,12 @@ export class SelectionLayer {
       this.#meshes[slot] = null;
     }
     if (!f) return;
-    const mesh = patch(this.#map, area(f, PAD), style);
+    const mesh = patch(
+      this.#map,
+      area(f, PAD),
+      style,
+      arrow ? doorArrow(f) : undefined,
+    );
     mesh.renderOrder = 3 - slot;
     this.group.add(mesh);
     this.#meshes[slot] = mesh;
