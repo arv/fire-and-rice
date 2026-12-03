@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {describe, expect, it} from 'vitest';
 import {paddyAt} from '../../../tools/art/designs/buildings/ricePaddy.ts';
-import {saddle} from '../../../tools/art/lib/tack.ts';
+import {bareHorse} from '../../../tools/art/lib/horse.ts';
+import {packTack, ridingTack} from '../../../tools/art/lib/horseTack.ts';
 import {partsAbove} from '../../../tools/art/lib/trim.ts';
 import {BUILDING_RECIPES} from '../../../tools/art/recipes/buildings.ts';
 import {GOOD_RECIPES} from '../../../tools/art/recipes/goods.ts';
@@ -186,16 +187,18 @@ describe('a settler’s jacket', () => {
   });
 });
 
-describe('a saddle', () => {
-  it('gives its cloth alone to the owner’s colour', () => {
-    // A barrel for a horse's back.
-    const fitted = saddle((z, turn) => {
-      const a = turn * Math.PI * 2;
-      return new THREE.Vector3(Math.cos(a) * 0.3, 1.2 + Math.sin(a) * 0.3, z);
+describe('a horse’s tack', () => {
+  it.each([
+    ['ridden', ridingTack],
+    ['pack', packTack],
+  ] as const)('gives one cloth to the owner’s colour (%s)', (_, tack) => {
+    const horse = bareHorse();
+    tack(horse);
+    const owned: THREE.Object3D[] = [];
+    horse.object.traverse(c => {
+      if (c.userData[TEAM] === true) owned.push(c);
     });
-    const owned = fitted.children.filter(c => c.userData[TEAM] === true);
     expect(owned).toHaveLength(1);
-    expect(fitted.children.length).toBeGreaterThan(3);
   });
 });
 

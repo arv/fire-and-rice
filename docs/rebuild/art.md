@@ -18,7 +18,7 @@ pnpm exec vite --config tools/art/vite.config.ts
 
 The server listens on this machine only, on port 5190 unless `PORT` is set.
 It serves `.glb`, `.gltf`, `.png` and `.json` from that folder under `/art/`
-(and [the animals](#the-horse) under `/animals/`), with no
+(and [the animals](#the-other-animals) under `/animals/`), with no
 listings, and only while developing. Nothing here is part of a build.
 
 | Address | Shows |
@@ -53,7 +53,8 @@ pnpm exec tsc -p tools/art --noEmit
 | `lib/artLibrary.ts` | loads a piece by name, binds materials by name, paints skin |
 | `lib/assemble.ts`, `lib/roof.ts`, `lib/surfaces.ts` | recipe to three.js group |
 | `paint/` | painting code copied from the `japan` branch |
-| `lib/unit.ts`, `lib/animals.ts`, `lib/horse.ts`, `lib/tack.ts` | static poses, things in hands, the horse and its tack |
+| `lib/unit.ts`, `lib/animals.ts`, `lib/tack.ts` | static poses, things in hands, the animal pack, reins and stirrups |
+| `lib/horse.ts`, `lib/horseShape.ts`, `lib/horseRig.ts`, `lib/horseTack.ts`, `lib/surfaceNet.ts` | [the horse](#the-horse): its mesh and paint, skeleton and tack |
 
 **Scale.** Recipes are in metres from the middle of the footprint, door to
 the south (+z). One tile is `METRES_PER_TILE` = 4 m, so S is 4 m, M 8 m and
@@ -264,7 +265,7 @@ are mixed.
 
 | Missing | What stands in |
 |---|---|
-| **A horse** (there are no animals at all) | Quaternius's rigged horse, [below](#the-horse) |
+| **A horse** (there are no animals at all) | our own, built in code, [below](#the-horse) |
 | Thatch and shingle roofs | our roof shape with drawn textures |
 | Charcoal kiln | code-built dome and chimney (`SM_Prop_Furnace_01` is there for the tatara later) |
 | Fishing net | the fisher holds a fish; the fishery has a rack |
@@ -317,63 +318,86 @@ which have not been searched.
 | Ashigaru | spear idle, walk, run, thrust, braced spear wall, hit, death |
 | Musketeer | idle, walk, aim, fire, reload, club or short-sword attack, hit, death |
 | Samurai | seated idle, seated slash, seated charge, fall, death |
-| Horse | none to get: [the horse](#the-horse) brings its own |
+| Horse | none to get: [the horse](#the-horse)'s are made in code |
 
 Mixamo files must be kept with the private art, not in the repository.
 
 ## The horse
 
-The samurai rides the horse from
-[Quaternius's Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimateanimatedanimals.html).
-That page gives the pack as **CC0**. Erik downloaded `Horse.gltf` from the
-official Google Drive folder on 2026-11-30, after the same folder refused our
-download for being over its limit. The pack's `License.txt` was **not**
-obtained, so the licence rests on the page.
+The samurai's mount, the pack horse and the horse as a good are one horse,
+**built in code** (2026-12-03): a stocky Japanese horse like the Kiso, with a
+deep barrel, a thick arched neck, a big head, short sturdy legs with feathered
+hooves, a standing mane and forelock and a full tail. It replaced Quaternius's
+horse, which Erik found ugly and badly moving: 2,182 flat facets cannot be
+made smooth, and its hooves hang from IK control bones outside the legs, so
+its knees and hocks could not be folded properly.
 
-Erik then sent all twelve of the pack's glTF models as a zip, "in case we want
-to use them as doodads or some other reason". Its horse is byte for byte the
-first one. They live with the private art, in
-`synty/animals` (`SERF_ANIMALS_DIR` moves it),
-and the dev server serves them under `/animals/`. CC0 would allow committing
-them; we have not. Without them, the samurai and the town do not load.
-
-| | |
-|---|---|
-| Triangles | 2,182 |
-| Skeleton | 50 joints, with IK target bones; its own, not the people's |
-| Materials | eight flat colours, no textures |
-| Clips | `Idle`, `Idle_2`, `Idle_Headlow`, `Idle_HitReact1`, `Idle_HitReact2`, `Eating`, `Walk` (1.17 s), `Gallop` (0.6 s), `Gallop_Jump`, `Jump_toIdle`, `Attack_Headbutt`, `Attack_Kick`, `Death` |
-
-`lib/animals.ts` loads any of them and `lib/horse.ts` sizes the horse so its
-back sits under the rider, and fits the saddle from `lib/tack.ts` to it.
-`?view=units&focus=samurai&clip=Gallop&time=0.15` holds any moment of a clip.
-Our earlier code-built horse is deleted (Erik, 2026-11-30); its saddle,
-stirrups and reins stayed.
+- **Shape** (`lib/horseShape.ts`): tapered capsules and ellipsoids melted into
+  one distance field, skinned by surface nets, thinned to 2,900 triangles
+  (`lib/surfaceNet.ts`) and drawn back onto the field, so its normals are
+  smooth. Hooves, mane, tail, ears and eyes are added as their own pieces:
+  3,850 triangles in all.
+- **Paint** is in vertex colours: brush strokes along the body, shade in the
+  hollows, a pale belly and muzzle, legs darkening to the points. Three coats,
+  `bay`, `black` (with a star and one sock) and `dun` (with a stripe down the
+  back). A unit's number picks its coat (`coatOf`, `peopleLayer.ts`).
+- **Skeleton** (`lib/horseRig.ts`): 34 bones, all children of the model and
+  bound with no turn of their own, so a pose is each bone's whole place. Each
+  leg is upper, middle, cannon, pastern and hoof.
+- **Tack** (`lib/horseTack.ts`): for the rider, a woven cloth in the owner's
+  colour with a fringed edge, a lacquered saddle with gilded bows, a breast
+  strap and crupper with red tassels and a bridle; for a pack horse, a straw
+  mat, the owner's cloth, a wooden pack saddle, tassels in the owner's colour
+  and a lead rope. Reins and stirrups are in `lib/tack.ts`.
 
 Its size follows `SADDLE_HEIGHT`, 1.6 m. It was 1.37 m until Erik found the
 horse a bit small for the samurai, so it is bigger than Japan's small horses
 really were.
 
-For the renderer:
+**Motion** (`src/render/art/horseGait.ts`) is all posed in code and baked once
+for the three coats. In a gait each hoof has its own path, flat on the ground
+and going back at the horse's pace while down (`horseGait.test.ts`), and the
+leg is solved to meet it: a fore leg is a straight strut while it bears and
+folds at the knee in the air; a hind leg folds at stifle and hock together.
 
-- Bake it as a second skeleton, with its own `WalkerCrowd`, and put its eight
-  colours into vertex colours so it is one draw.
-- In the preview the rider, saddle, reins and stirrups are fitted to one held
-  moment. In the game they follow the horse.
-- It suits pack horses and the stable too.
+| Clip | What moves | Tiles a cycle |
+|---|---|--:|
+| `Walk` | four beats, hind then fore on each side; quarters and forehand rise in turn, hips and shoulders swing, the head nods | 0.34 |
+| `Trot` | diagonal pairs with a moment in the air between; the body bounces, the neck stays arched, tail and mane lag behind | 0.7 |
+| `Gallop` | hind, hind, fore, fore, then nothing on the ground; the horse rocks | 1.05 |
+| `Idle` | 11 s: rests a hind leg, looks round, flicks ears and tail, lowers its head to graze, shakes it, paws | |
+| `Death` | the forehand goes first, then it rolls onto its off side | |
 
-Its gaits are made in code from the pack's clips (`src/render/art/horseGait.ts`):
-a walk, a trot and a gallop, with hooves that stay put while down
-(`horseGait.test.ts`). The pack has no trot, and its walk and gallop slide at
-any one pace: in the walk the fore hooves go back half as far as the hind ones.
-Each leg plays the pack's clip on its own clock, stretched so its time down
-falls where the gait wants it; the hoof, which is skinned to the pack's IK
-control bones, is put on the ground or on the clip's arc, and the leg is bent
-to meet it. The fore legs stand straight, so the horse goes a few centimetres
-lower than the clip while it moves, and its fore hooves are down only a moment
-in the gallop. A pack horse trots (0.64 tiles a stride, about two a second at
-its pace); a samurai's horse gallops (0.9 tiles a stride) and trots when it
-keeps the pace of the foot.
+The game picks the gait by pace (`HORSE_UP`, `HORSE_DOWN`): it walks below
+about 0.6 tiles a second and gallops above about 1.7. At the sim's paces,
+which are unchanged, a pack horse (1.35) trots at about 1.9 strides a second
+and a samurai's horse (2.16) gallops at about 2.1; with the foot it trots. So
+**the walk shows only while a horse is slow**: at a pack horse's usual pace it
+would have to take four strides a second.
+
+**Cost** (2026-12-03, one Mac, headless Chrome): the horse mesh went from
+2,182 to 3,850 triangles, the ridden horse from 3,398 to 5,776 and the loaded
+pack horse's from 4,342 to 6,332. Sixty horses drew in about the same GPU time
+as before (2.8 to 3.0 ms a frame against 2.8). Assembling the art cold takes
+about 0.8 s longer (3.0 s against 2.2), nearly all meshing the horse, and the
+pack is 144 MB against 142.
+
+Looking: `cast.html?keys=packHorse&clip=run&frames=8&wrap=4&turn=90&coat=bay`
+films a cycle side on (`walk`, `run` for the trot, `charge` on `samurai` for
+the gallop, `idle`, `death`). `?view=units&focus=samurai&clip=Gallop&time=0.15`
+holds a moment in the preview.
+
+**Quaternius's pack.** The horse used until 2026-12-03 is from
+[Quaternius's Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimateanimatedanimals.html).
+That page gives the pack as **CC0**. Erik downloaded `Horse.gltf` from the
+official Google Drive folder on 2026-11-30, after the same folder refused our
+download for being over its limit. The pack's `License.txt` was **not**
+obtained, so the licence rests on the page. Erik then sent all twelve of the
+pack's glTF models as a zip, "in case we want to use them as doodads or some
+other reason". They live with the private art, in `synty/animals`
+(`SERF_ANIMALS_DIR` moves it), and the dev server serves them under
+`/animals/`. CC0 would allow committing them; we have not. **The game no
+longer draws any of them**; only `?view=animals` loads them.
 
 ## The other animals
 
@@ -383,7 +407,7 @@ joints, four to eight flat colours, no textures.
 
 | Models | Clips |
 |---|---|
-| Horse, white horse, donkey, cow, bull, deer, stag, alpaca | the horse's 13 |
+| Horse, white horse, donkey, cow, bull, deer, stag, alpaca | 13: `Idle`, `Idle_2`, `Idle_Headlow`, two `Idle_HitReact`, `Eating`, `Walk`, `Gallop`, `Gallop_Jump`, `Jump_toIdle`, two `Attack`, `Death` |
 | Fox, wolf, husky, Shiba Inu | 12: one `Attack` in place of the two, and `Idle_2_HeadLow`, `Jump_ToIdle` spelled their own way. No kick |
 
 **They are not to one scale.** At the horse's scale the fox is nearly as tall
@@ -419,7 +443,8 @@ merged by material.
 |---|--:|
 | Workers | 2,298 – 4,150 |
 | Ashigaru, musketeer | 5,328, 5,478 |
-| Mounted samurai with horse and saddle (29 meshes, 17 materials unmerged) | 11,694 |
+| Mounted samurai with horse and saddle, as the game draws them | 16,142 (rider 10,366, horse and tack 5,776) |
+| Pack horse with its tack; a horse alone | 6,332; 3,850 |
 
 The crowd test held 60 fps with 1000 people of 3,264 triangles, and 33 M
 triangles was far too many ([crowd.md](crowd.md)). These units fit. The
@@ -459,8 +484,8 @@ from `tools/art`.
   the 26; **Erik has not seen this decided**).
 - **People** are one `WalkerCrowd` per design. The pack has no clips, so each
   is posed in code from the design's pose (`clips.ts`) and baked. The horse
-  plays its own clips, and the rider follows a bone of its back until either
-  dies. The stirrups belong to the horse.
+  has [clips of its own](#the-horse), and the rider follows a bone of its back
+  until either dies. The stirrups belong to the horse.
 - **Tools and weapons move on bones of their own** (`toolSwing.ts`): the axe,
   pick, spade, hammers, sickle, spear, matchlock and sword. A design holds each
   in the right hand, as it is carried. A clip says where it goes, and each
@@ -643,7 +668,7 @@ sickle, hammer, spear, matchlock and sword. The fish is our code fish.
 log, the straw sheaf, the lumps of charcoal and sulfur, the heaps of ash,
 saltpetre and iron sand, iron sand's tub, pig iron, the steel billet, the net,
 the powder keg, the tea jar's cloth and the gold coin (a koban, drawn larger
-than a real one). The horse is Quaternius's, standing, without a saddle.
+than a real one). The horse is [ours](#the-horse), standing, without a saddle.
 
 - **Stacks** (`piles.ts`) say how many of a good lie side by side and how high.
   Long thin things lie in one layer, so that each can be counted from above.
@@ -803,7 +828,7 @@ Ashigaru and musketeers look alike from far off; a marker would help (not
 decided). Whose they are is settled (see [In the game](#in-the-game)).
 
 Also decided that day: **keep the code-drawn thatch** for tier I, and **look
-for a rigged horse** ([found](#the-horse)).
+for a rigged horse** (found, and since replaced: [the horse](#the-horse)).
 
 **Shipping.** The licence asks that players cannot easily extract the art.
 Do not copy this preview's way of serving loose files. A build step reading the

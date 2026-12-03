@@ -23,10 +23,16 @@
  *   pitch=25&distance=4   the camera (the game's pitch is 45)
  *   good=log&count=2      what they carry
  *   cargo=rice:4,sake:2   what the boat has aboard
+ *   wrap=4                moments of a pose sheet to a line, if fewer than
+ *                         `frames`
+ *   bg=c9cdbd             another colour behind, so that dark legs show
+ *   coat=dun              the horses' coat: bay, black or dun (each its own
+ *                         by its number if left out)
  *   seat=1                whose they are, 0 to 3, for the owner's colour
  *   labels=0
  */
 import * as THREE from 'three';
+import {COATS} from '../../../tools/art/lib/horseShape.ts';
 import {SEAT_COLOURS} from '../../shared/seatColours.ts';
 import {GOOD_DEFS, NO_GOOD, type GoodAmounts} from '../../sim/defs/goods.ts';
 import {PROFESSION_DEFS} from '../../sim/defs/professions.ts';
@@ -34,7 +40,7 @@ import type {ProfessionId, UnitTypeId} from '../../sim/ids/types.ts';
 import * as Action from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
 import {loadGameArt} from '../art/gameArt.ts';
-import type {UnitSeen} from '../art/peopleLayer.ts';
+import {coatOf, type UnitSeen} from '../art/peopleLayer.ts';
 import {Fog} from '../fog.ts';
 import {GoodsLayer} from '../goodsLayer.ts';
 import {
@@ -59,7 +65,9 @@ renderer.toneMappingExposure = 1.34;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(SKY);
+scene.background = new THREE.Color(
+  query.has('bg') ? `#${query.get('bg')!}` : SKY,
+);
 const sun = new THREE.DirectionalLight(SUN_LIGHT, SUN_STRENGTH);
 sun.castShadow = true;
 sun.shadow.mapSize.set(4096, 4096);
@@ -133,6 +141,8 @@ const turn = THREE.MathUtils.degToRad(Number(query.get('turn') ?? 20));
 
 /** Moments of one clip to a row, for a pose sheet; 0 for none. */
 const frames = one ? Number(query.get('frames') ?? 0) : 0;
+const wrapAt = Number(query.get('wrap') ?? frames);
+const lines = Math.ceil(frames / Math.max(1, wrapAt));
 
 /** A column for each design with one clip asked; else a row for each design
  * and a column for each clip. With `frames`, a column for each moment. */
@@ -144,12 +154,12 @@ const spots: (Cast & {
   at?: number;
 })[] = frames
   ? chosen.flatMap((c, row) =>
-      Array.from({length: frames}, (_, column) => ({
+      Array.from({length: frames}, (_, n) => ({
         ...c,
         clip: one!,
-        row,
-        column,
-        at: ONCE.has(one!) ? column / (frames - 1) : column / frames,
+        row: row * lines + Math.floor(n / wrapAt),
+        column: n % wrapAt,
+        at: ONCE.has(one!) ? n / (frames - 1) : n / frames,
       })),
     )
   : one
@@ -255,6 +265,13 @@ const PACE: Record<string, number> = {
 const moving = (clip: string): boolean => clip in PACE;
 const asSpeed = query.get('speed');
 
+const coat = (COATS as readonly string[]).indexOf(query.get('coat') ?? '');
+/** The numbers the units go by: those of the coat asked for, if one is. */
+const ids: number[] = [];
+for (let id = 1; ids.length < spots.length; id++) {
+  if (coat < 0 || coatOf(id, COATS.length) === coat) ids.push(id);
+}
+
 function seen(spot: (typeof spots)[number], i: number): UnitSeen {
   const {clip, kind} = spot;
   const action =
@@ -268,7 +285,7 @@ function seen(spot: (typeof spots)[number], i: number): UnitSeen {
             ? Action.walk
             : Action.idle;
   return {
-    id: i + 1,
+    id: ids[i]!,
     kind,
     profession: spot.profession,
     tint,

@@ -3,19 +3,39 @@ import * as THREE from 'three';
 import {ANIMAL_SIZE, ANIMALS, loadAnimal, STANDING} from '../lib/animals.ts';
 import type {ArtLibrary} from '../lib/artLibrary.ts';
 import {countTriangles} from '../lib/assemble.ts';
-import {buildHorse} from '../lib/horse.ts';
 import type {Stage} from '../lib/stage.ts';
+import {SADDLE_HEIGHT} from '../lib/tack.ts';
 import {buildUnit} from '../lib/unit.ts';
 import {UNIT_RECIPES} from '../recipes/units.ts';
 import {TEAM_BLUE} from './buildings.ts';
+
+/** The scale at which the pack's horse has its back where a rider would
+ * sit, which the others are judged by (ANIMAL_SIZE). */
+async function horseScale(): Promise<number> {
+  const {model, pose} = await loadAnimal('Horse');
+  pose(STANDING);
+  model.updateMatrixWorld(true);
+  const meshes: THREE.SkinnedMesh[] = [];
+  model.traverse(object => {
+    if (!(object instanceof THREE.SkinnedMesh)) return;
+    object.skeleton.update();
+    object.computeBoundingSphere();
+    object.computeBoundingBox();
+    meshes.push(object);
+  });
+  const down = new THREE.Vector3(0, -1, 0);
+  const ray = new THREE.Raycaster(new THREE.Vector3(0, 20, 0), down);
+  const back = ray.intersectObjects(meshes, false)[0]!.point.y;
+  const ground = new THREE.Box3().setFromObject(model, true).min.y;
+  return (SADDLE_HEIGHT - 0.07) / (back - ground);
+}
 
 export async function showAnimals(
   stage: Stage,
   library: ArtLibrary,
   query: URLSearchParams,
 ): Promise<string> {
-  const fitted = await buildHorse(STANDING);
-  const scale = fitted.object.children[0]!.scale.x;
+  const scale = await horseScale();
   const clip = query.get('clip');
   const moment = clip ? {clip, time: Number(query.get('time') ?? 0)} : STANDING;
   const perRow = 4;

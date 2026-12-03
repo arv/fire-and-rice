@@ -1,13 +1,19 @@
 /**
  * Every kind of person, the horses and the boat, ready for the instanced
  * walkers: one skinned geometry each, with all it wears and holds bound to a
- * bone, and the bone texture of its clips (clips.ts for people; the horse
- * brings its own).
+ * bone, and the bone texture of its clips (clips.ts for people,
+ * horseGait.ts for the horse).
  */
 import * as THREE from 'three';
 import {STANDING} from '../../../tools/art/lib/animals.ts';
 import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
-import {buildHorse} from '../../../tools/art/lib/horse.ts';
+import {
+  bareHorse,
+  buildHorse,
+  holdHorse,
+  type Horse,
+} from '../../../tools/art/lib/horse.ts';
+import {COATS} from '../../../tools/art/lib/horseShape.ts';
 import {strap} from '../../../tools/art/lib/tack.ts';
 import {buildUnit, seat, stirrups} from '../../../tools/art/lib/unit.ts';
 import {UNIT_RECIPES} from '../../../tools/art/recipes/units.ts';
@@ -19,7 +25,7 @@ import {bakeBones, bakePoses, type BoneBake} from '../walker/bakeBones.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {bakeGroup, bakeMesh, merged} from './bake.ts';
 import {clipsFor, workStyle, type Mover, type Role} from './clips.ts';
-import {horseGaits} from './horseGait.ts';
+import {horseClips} from './horseGait.ts';
 import {paletteReader, tintJacket} from './jacket.ts';
 import {rigOf} from './rig.ts';
 import {heldTool} from './toolSwing.ts';
@@ -59,7 +65,8 @@ export interface HorseModel {
   triangles: number;
 }
 
-export interface HorseKit {
+/** The horses of one coat. */
+export interface HorseCoat {
   /** Saddled, for the samurai. */
   ridden: HorseModel;
   /** With its pack saddle alone: what it carries is drawn on it as goods
@@ -67,6 +74,13 @@ export interface HorseKit {
   bare: HorseModel;
   /** With nothing on it: a horse that is a good, being brought along. */
   loose: HorseModel;
+}
+
+export interface HorseKit {
+  /** One for each coat (tools/art/lib/horseShape.ts), the bay first. */
+  coats: readonly HorseCoat[];
+  /** One bake of the clips serves them all. */
+  bake: BoneBake;
   /** The bone of the back, which the rider and the packs go with. */
   back: number;
   /** Undoes the back's pose while standing, which all was fitted to. */
@@ -320,108 +334,71 @@ async function person(
   };
 }
 
-/** The bone that most moves the top of a standing horse's back, where a
- * saddle lies: what moves the triangle met coming straight down on it. */
-function backBone(meshes: readonly THREE.SkinnedMesh[]): number {
-  for (const mesh of meshes) {
-    mesh.skeleton.update();
-    // As it stands now, not as it was bound.
-    mesh.computeBoundingSphere();
-  }
-  const down = new THREE.Vector3(0, -1, 0);
-  // A few places along the saddle, in case one falls between two parts.
-  for (const z of [-0.08, 0, 0.1, -0.2, 0.2]) {
-    const ray = new THREE.Raycaster(new THREE.Vector3(0.01, 6, z), down);
-    const hit = ray.intersectObjects([...meshes], false)[0];
-    if (!hit?.face) continue;
-    const {geometry, skeleton} = hit.object as THREE.SkinnedMesh;
-    const index = geometry.getAttribute('skinIndex');
-    const amount = geometry.getAttribute('skinWeight');
-    const weight = new Map<string, number>();
-    for (const vertex of [hit.face.a, hit.face.b, hit.face.c]) {
-      for (let k = 0; k < 4; k++) {
-        const name = skeleton.bones[index.getComponent(vertex, k)]!.name;
-        weight.set(
-          name,
-          (weight.get(name) ?? 0) + amount.getComponent(vertex, k),
-        );
-      }
-    }
-    const [name] = [...weight].sort((a, b) => b[1] - a[1])[0]!;
-    return meshes[0]!.skeleton.bones.findIndex(b => b.name === name);
-  }
-  throw new Error('no back to be found on the horse');
-}
-
-/** The pack's own clips the horse plays; its gaits are made (horseGait.ts). */
-const HORSE_CLIPS = ['Idle', 'Death'];
-
 async function horses(
   library: ArtLibrary,
   atlas: ArtAtlas,
   /** The ridden horse's stirrups, placed under its rider's feet. */
   saddle: THREE.Group,
 ): Promise<HorseKit> {
-  const saddled = await buildHorse(STANDING);
-  const root = saddled.object;
-  root.updateMatrixWorld(true);
-  const meshes = skinned(root);
-  const {skeleton} = meshes[0]!;
-  const back = backBone(meshes);
-  const headAt = skeleton.bones.findIndex(b => b.name === 'Head');
-  const head = headAt < 0 ? back : headAt;
-  const bit = saddled.bit.clone().applyMatrix4(toBind(skeleton, head));
-  // On the horse, so that they stay with it when the rider falls.
-  root.add(saddle);
-  const bare = await buildPackHorse(library, STANDING, false);
-  const loose = (await buildHorse(STANDING)).object.children[0]!;
-  await library.texturesReady();
-  const geometryOf = (thing: THREE.Object3D): THREE.BufferGeometry => {
-    thing.updateMatrixWorld(true);
-    return skinnedGeometry(thing, skinned(thing)[0]!.skeleton, atlas, back);
-  };
-  // Rigid things are bound to the back as it stands, so every geometry is
-  // made before the clips move the skeleton.
-  const geometries = [geometryOf(root), geometryOf(bare), geometryOf(loose)];
+  const made: {geometries: THREE.BufferGeometry[]; horse: Horse}[] = [];
+  for (const coat of COATS) {
+    const saddled = await buildHorse(STANDING, coat);
+    // On the horse, so that they stay with it when the rider falls.
+    saddled.object.add(saddle.clone());
+    const bare = await buildPackHorse(library, STANDING, false, coat);
+    const loose = bareHorse(coat);
+    holdHorse(loose, STANDING);
+    await library.texturesReady();
+    const geometryOf = (thing: THREE.Object3D): THREE.BufferGeometry => {
+      thing.updateMatrixWorld(true);
+      const {skeleton} = skinned(thing)[0]!;
+      const back = boneNamed(skeleton, 'Body');
+      return skinnedGeometry(thing, skeleton, atlas, back);
+    };
+    // Rigid things are bound to the back as it stands, so every geometry is
+    // made before the clips move the skeleton.
+    made.push({
+      geometries: [
+        geometryOf(saddled.object),
+        geometryOf(bare),
+        geometryOf(loose.object),
+      ],
+      horse: saddled,
+    });
+  }
+  const {object, skeleton, bit: standingBit} = made[0]!.horse;
+  const back = boneNamed(skeleton, 'Body');
+  const head = boneNamed(skeleton, 'Head');
+  const bit = standingBit.clone().applyMatrix4(toBind(skeleton, head));
   // Where goods rest on the pack saddle: one against each flank and one on
   // top, where the design lashes its bales (designs/units/packHorse.ts).
   const standingPose = toBind(skeleton, back);
   const packs = (
     [
-      [0.46, 1.17, -0.08],
-      [-0.46, 1.17, -0.08],
-      [0, 1.64, -0.08],
+      [0.53, 1.2, -0.08],
+      [-0.53, 1.2, -0.08],
+      [0, 1.68, -0.08],
     ] as const
   ).map(([x, y, z]) =>
     standingPose.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)),
   );
-  const clips = HORSE_CLIPS.map(name => {
-    const clip = THREE.AnimationClip.findByName(
-      saddled.clips as THREE.AnimationClip[],
-      name,
-    );
-    if (!clip) throw new Error(`the horse has no clip called ${name}`);
-    return clip;
+  // All the horses have the same skeleton, so one bake serves them.
+  const bake = bakeBones(object, skeleton, horseClips(skeleton), FPS);
+  const coats = made.map(({geometries}) => {
+    const [ridden, bare, loose] = geometries.map(geometry => ({
+      geometry,
+      bake,
+      triangles: geometry.index!.count / 3,
+    })) as [HorseModel, HorseModel, HorseModel];
+    return {ridden, bare, loose};
   });
-  // Made while the horse stands, as they measure it so.
-  const gaits = horseGaits(root, saddled.clips);
-  // All three horses are clones of one model, so one bake serves them.
-  const bake = bakeBones(root, skeleton, [...clips, ...gaits], FPS);
-  const [ridden, packBare, free] = geometries.map(geometry => ({
-    geometry,
-    bake,
-    triangles: geometry.index!.count / 3,
-  })) as [HorseModel, HorseModel, HorseModel];
-  return {
-    ridden,
-    bare: packBare,
-    loose: free,
-    back,
-    standing: standingPose,
-    head,
-    bit,
-    packs,
-  };
+  return {coats, bake, back, standing: standingPose, head, bit, packs};
+}
+
+function boneNamed(skeleton: THREE.Skeleton, name: string): number {
+  const found = skeleton.bones.findIndex(b => b.name === name);
+  if (found < 0) throw new Error(`the horse has no bone called ${name}`);
+  return found;
 }
 
 export async function makeUnitKit(
