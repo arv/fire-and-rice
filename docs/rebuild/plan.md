@@ -93,8 +93,10 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
 - **Emptying a garrison** (2026-12-03): the player may send out every
   soldier. Asked "Why can't I take out all the soldiers from the fort?" and
   then whether to allow it, Erik answered "Yes, allow it". This replaces the
-  hand-off's "keeping at least one inside" (section 10). The computer still
-  leaves one behind.
+  hand-off's "keeping at least one inside" (section 10). The computer may do
+  the same ("Also allow the computer to send all the units out."): to defend,
+  to attack and when its wounded have healed. The guard its profile keeps at
+  home still limits its attacks.
 - **Population cap:** soldiers count against it, so the army and the economy
   compete for room.
 - **Making soldiers:** both ways. The player orders them one at a time at the

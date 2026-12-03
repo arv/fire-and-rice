@@ -145,6 +145,20 @@ describe('the computer soldiers', () => {
       expect.arrayContaining(mine),
     );
   });
+
+  it('sends out everyone inside to meet them', () => {
+    const world = field();
+    const home = put(world, B.watchtower, 0, 36, 36);
+    for (const id of muster(world, 0, 34, 40, 2)) {
+      enterGarrison(world, world.units.get(id)!, home);
+    }
+    muster(world, 1, 42, 36, 2);
+    expect(orders(world)).toContainEqual({
+      kind: K.ungarrison,
+      buildingId: home.id,
+      count: 2,
+    });
+  });
 });
 
 describe('the computer keeping out of fights nobody chose', () => {
