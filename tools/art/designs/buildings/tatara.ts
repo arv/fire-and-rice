@@ -1,54 +1,54 @@
 /**
- * The tatara, the iron village's great furnace hall (takadono): the biggest
- * and tallest workshop of the domain. One broad roof of the pack's brown
- * tiles, ridge across the front, is lifted high on great posts over the clay
- * furnace, with a raised smoke roof running along its ridge and the glow
- * showing in the gap under it. The hall is walled in dark planks on three
- * sides, with smoke vents under the eaves, and stands wide open to the south,
- * so the game camera looks in under the high eave at the fire.
+ * The tatara, the iron village's furnace yard: the biggest and hottest
+ * workshop of the domain, set apart inside its own walls. An earthen wall
+ * with a tiled coping closes the yard on the west, north and east; it is
+ * open to the south, where the game camera looks in. In the middle a tall
+ * smoke tower of great posts and braces stands over the clay furnace, its
+ * brown-tiled hood gable to the front with a smoke cap lifted on its ridge
+ * and the glow showing under it. Nothing walls the tower, so the fire is the
+ * first thing seen.
  *
  * The furnace lies east to west, its long side to the front, burning along
- * its whole top. A great treadle bellows stands at each end, blowing in
- * through bamboo pipes. Out in front lie what comes out of it, a heap of slag
- * and a raw bloom of iron with its tongs, and to the sides what goes in: iron
- * sand in a plank bin to the west, charcoal to the east.
+ * its whole top, with a great treadle bellows at each end blowing in through
+ * bamboo pipes. What goes in is heaped against the back wall, a mound of
+ * charcoal and a bale of it to the west and black iron sand to the east; what
+ * comes out lies in front, a heap of slag and a raw bloom of iron with its
+ * tongs.
  *
  * Still made by our code, because the pack has nothing for them: the fire and
  * its glow, the bellows' chests, the slag and the heaped sand.
  */
-import {block, piece, post} from '../../recipes/kit.ts';
-import {
-  charcoal,
-  charcoalBasket,
-  flames,
-  waterBucket,
-} from '../../recipes/kitCrafts.ts';
+import {block, flag, piece, post} from '../../recipes/kit.ts';
+import {charcoal, charcoalBasket, flames} from '../../recipes/kitCrafts.ts';
 import type {Flame} from '../../recipes/kitCrafts.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
-/** The hall: its posts east and west, north and south, and their height. */
-const EAST = 3.2;
-const NORTH = -3.1;
-const SOUTH = 0.9;
-const TOP = 5.0;
-/** The roof: its ridge's line, each slope's reach and the ridge's rise. */
-const RIDGE_Z = (NORTH + SOUTH) / 2;
-const HALF = (SOUTH - NORTH) / 2;
-const RUN = HALF + 0.4;
-const RISE = 2.3;
-const EAVE = eaveY(TOP, HALF, RUN, RISE);
-const RIDGE = EAVE + RISE;
-/** The smoke roof on the ridge: its length, and how high it is lifted. */
-const LOUVRE = 4.4;
-const LIFT = 1.1;
-
 /** The furnace: its middle north to south, size and the top of its charge. */
-const FURNACE_Z = 1.35;
+const FURNACE_Z = 0.3;
 const FURNACE_SCALE = 1.35;
 const CHARGE = 1.05 * FURNACE_SCALE;
 /** Each bellows' middle, east or west. */
-const BELLOWS_X = 2.35;
+const BELLOWS_X = 2.5;
+
+/** The tower: its posts east and west of the middle and north and south of
+ * the furnace, their height, and its hood's reach and rise. */
+const TOWER_X = 1.85;
+const TOWER_Z = 1.25;
+const TOWER_TOP = 6.6;
+const HOOD_RUN = TOWER_X + 0.4;
+const HOOD_RISE = 2.4;
+const HOOD_EAVE = eaveY(TOWER_TOP, TOWER_X, HOOD_RUN, HOOD_RISE);
+/** The smoke cap on the hood's ridge, and how high it is lifted. */
+const CAP_BASE = HOOD_EAVE + HOOD_RISE - 0.15;
+const CAP_LIFT = 0.9;
+
+/** The yard's wall: how far out it runs from the middle. */
+const WALL_AT = 3.6;
+/** The pack's earthen wall, lowered to a man's height and a little thinner,
+ * its white plaster and dark coping warmed to clay and brown. */
+const WALL_SCALE = [0.96, 0.72, 0.6] as const;
+const WALL_TINT = [2.0, 1.4, 1.0] as const;
 
 /** The fire along the charge, east to west: one ragged blaze. */
 const FIRE: readonly Flame[] = [
@@ -68,95 +68,124 @@ const FIRE: readonly Flame[] = [
   ['straw', 1.12, -0.09, 0.26, 0.42, 6],
 ];
 
-/** One wall of dark planks from post to post, in courses 1.5 m high, with
- * the smoke vents' latticed boards in the top course. */
-function plankWall(
+/** One straight run of the earthen wall, `count` lengths from `from`. */
+function earthWall(
   from: readonly [number, number],
-  to: readonly [number, number],
+  turn: number,
+  count: number,
 ): Part[] {
-  const dx = to[0] - from[0];
-  const dz = to[1] - from[1];
-  const length = Math.hypot(dx, dz);
-  const turn = (Math.atan2(-dz, dx) * 180) / Math.PI;
-  const count = Math.max(1, Math.round(length / 2.5));
-  const step = length / count;
-  const courses = Math.ceil(TOP / 1.5);
-  const high = TOP / courses;
+  const r = (turn * Math.PI) / 180;
+  const step = 2.52 * WALL_SCALE[0];
   const parts: Part[] = [];
   for (let i = 0; i < count; i++) {
-    const at = [from[0] + (dx * i) / count, from[1] + (dz * i) / count];
-    for (let course = 0; course < courses; course++) {
-      const vent = course === courses - 1;
-      parts.push(
-        piece(
-          vent ? 'SM_Bld_Wall_Block_Window_01' : 'SM_Bld_Wall_Block_01',
-          [at[0]!, course * high, at[1]!],
-          turn,
-          [step / 2.5, high / 1.5, 1],
-        ),
-      );
-    }
+    parts.push({
+      piece: 'SM_Bld_Fence_Dobei_01',
+      at: [
+        from[0] + Math.cos(r) * step * i,
+        0,
+        from[1] - Math.sin(r) * step * i,
+      ],
+      turn,
+      scale: WALL_SCALE,
+      tint: WALL_TINT,
+    });
   }
   return parts;
 }
 
-/** The great posts, the plank walls and the high roof. */
-function hall(): Part[] {
+/** The wall round the yard's back and sides. */
+function yardWall(): Part[] {
+  return [
+    ...earthWall([WALL_AT, -WALL_AT], 180, 3),
+    ...earthWall([-WALL_AT, -WALL_AT], -90, 3),
+    ...earthWall([WALL_AT, -WALL_AT + 3 * 2.52 * WALL_SCALE[0]], 90, 3),
+  ];
+}
+
+/** The smoke tower: four great posts braced on their sides, a hood of the
+ * pack's tiles with timber gables, and the smoke cap lifted on its ridge. */
+function tower(): Part[] {
   const parts: Part[] = [];
-  for (const x of [-EAST, 0, EAST]) {
-    for (const z of [NORTH, SOUTH]) {
-      // No post stands in the open front's middle.
-      if (x === 0 && z === SOUTH) continue;
-      parts.push(post(x, z, TOP + 0.1, 0, 0.62));
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      parts.push(
+        post(sx * TOWER_X, FURNACE_Z + sz * TOWER_Z, TOWER_TOP + 0.1, 0, 0.6),
+      );
+    }
+    // Braces along each side, low and under the hood.
+    for (const y of [2.6, TOWER_TOP - 0.5]) {
+      parts.push({
+        piece: 'SM_Gen_Bld_Beam_01',
+        at: [sx * TOWER_X, y, FURNACE_Z - TOWER_Z - 0.2],
+        scale: [1.1, 1.1, (TOWER_Z * 2 + 0.4) / 5],
+      });
     }
   }
-  parts.push(
-    ...plankWall([EAST, NORTH], [-EAST, NORTH]),
-    ...plankWall([-EAST, NORTH], [-EAST, SOUTH]),
-    ...plankWall([EAST, SOUTH], [EAST, NORTH]),
-    // A beam across the open front under the eave, to carry the roof.
-    {
+  for (const sz of [-1, 1]) {
+    // Tie beams across the front and back, high under the hood.
+    parts.push({
       piece: 'SM_Gen_Bld_Beam_01',
-      at: [-EAST - 0.2, TOP - 0.45, SOUTH],
+      at: [-TOWER_X - 0.2, TOWER_TOP - 0.5, FURNACE_Z + sz * TOWER_Z],
       turn: 90,
-      scale: [1.3, 1.3, ((EAST + 0.2) * 2) / 5],
-    },
-    ...tileGable({
-      at: [0, EAVE, RIDGE_Z],
-      length: EAST * 2 + 1.2,
-      run: RUN,
-      rise: RISE,
-      overhang: 0.8,
-      colour: 'red',
-    }),
-    ...smokeRoof(),
+      scale: [1.1, 1.1, (TOWER_X * 2 + 0.4) / 5],
+    });
+  }
+  parts.push(
+    ...timberGables(
+      tileGable({
+        at: [0, HOOD_EAVE, FURNACE_Z],
+        turn: 90,
+        length: TOWER_Z * 2 + 1.0,
+        run: HOOD_RUN,
+        rise: HOOD_RISE,
+        overhang: 0.6,
+        colour: 'red',
+      }),
+    ),
+    ...smokeCap(),
   );
   return parts;
 }
 
-/** The smoke's way out: a short roof lifted on posts over the ridge, the
- * glow of the fire showing in the gap under it. */
-function smokeRoof(): Part[] {
-  const base = RIDGE - 0.15;
+/** The roof kit closes a gable in plaster; the tower's are timber. */
+function timberGables(parts: Part[]): Part[] {
+  return parts.map(part =>
+    'piece' in part && part.piece === 'SM_Bld_Roof_End_02_Alt_01'
+      ? {...part, piece: 'SM_Bld_Roof_End_02'}
+      : part,
+  );
+}
+
+/** The smoke's way out: a short roof lifted on posts over the hood's ridge,
+ * the glow of the fire showing in the gap under it. */
+function smokeCap(): Part[] {
   const parts: Part[] = [
-    block('box', 'vermilion', [0, base, RIDGE_Z], [LOUVRE - 0.6, LIFT, 0.8]),
-    ...tileGable({
-      at: [0, base + LIFT, RIDGE_Z],
-      length: LOUVRE,
-      run: 1.0,
-      rise: 0.85,
-      overhang: 0.4,
-      colour: 'red',
-    }),
+    block(
+      'box',
+      'vermilion',
+      [0, CAP_BASE, FURNACE_Z],
+      [0.8, CAP_LIFT, TOWER_Z * 2 - 0.6],
+    ),
+    ...timberGables(
+      tileGable({
+        at: [0, CAP_BASE + CAP_LIFT, FURNACE_Z],
+        turn: 90,
+        length: TOWER_Z * 2 - 0.1,
+        run: 0.9,
+        rise: 0.8,
+        overhang: 0.4,
+        colour: 'red',
+      }),
+    ),
   ];
-  for (const x of [-1, 1]) {
-    for (const z of [-1, 1]) {
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
       parts.push(
         post(
-          x * (LOUVRE / 2 - 0.35),
-          RIDGE_Z + z * 0.45,
-          LIFT + 0.1,
-          base,
+          sx * 0.45,
+          FURNACE_Z + sz * (TOWER_Z - 0.35),
+          CAP_LIFT + 0.1,
+          CAP_BASE,
           0.22,
         ),
       );
@@ -180,7 +209,7 @@ function furnace(): Part[] {
 function bellows(side: 1 | -1): Part[] {
   const x = side * BELLOWS_X;
   const parts: Part[] = [
-    block('box', 'wood', [x, 0, FURNACE_Z], [0.95, 0.55, 2.2]),
+    block('box', 'wood', [x, 0, FURNACE_Z], [0.95, 0.55, 1.9]),
     // The log the treadle board rocks on.
     {
       block: 'drum',
@@ -214,52 +243,38 @@ function bellows(side: 1 | -1): Part[] {
   return parts;
 }
 
-/** Black iron sand heaped in a bin of the pack's dark planks. */
-function sandBin(x: number, z: number): Part[] {
-  const board = (at: [number, number], turn: number, length: number): Part =>
-    piece('SM_Bld_Wall_Block_01', [at[0], 0, at[1]], turn, [
-      length / 2.5,
-      0.22,
-      0.5,
-    ]);
-  return [
-    board([x - 0.55, z - 0.7], 0, 1.1),
-    board([x - 0.55, z + 0.7], 0, 1.1),
-    board([x - 0.55, z - 0.7], -90, 1.4),
-    board([x + 0.55, z + 0.7], 90, 1.4),
-    // The pack has no fine sand: heaps of our own.
-    block('point', 'charred', [x, 0, z - 0.2], [0.95, 0.6, 0.8]),
-    block('point', 'charred', [x + 0.05, 0, z + 0.35], [0.8, 0.36, 0.6]),
-  ];
-}
-
 const tatara: BuildingRecipe = {
   key: 'tatara',
   name: 'Tatara furnace',
   size: 2,
-  tell: 'great dark furnace hall under a high brown-tiled roof with a raised smoke roof, open to the south on its burning furnace',
+  tell: 'walled furnace yard with a tall brown-tiled smoke tower over the burning furnace',
   post: {x: 0, z: FURNACE_Z + 1.3, face: 180},
-  smoke: [0, RIDGE - 0.15 + LIFT + 0.9, RIDGE_Z],
+  smoke: [0, CAP_BASE + CAP_LIFT + 0.9, FURNACE_Z],
   parts: [
-    ...hall(),
+    ...yardWall(),
+    // The owner's banner, just inside the wall's west end.
+    flag(-2.85, 3.3, 3.4),
+    ...tower(),
     ...furnace(),
     ...bellows(1),
     ...bellows(-1),
 
-    // What comes out: slag raked from the furnace, and the raw bloom of iron
-    // with the tongs that drew it.
-    charcoal([-1.2, 0, 3.15], [0.9, 0.5, 0.7], 20),
+    // What goes in, against the back wall: a mound of charcoal and a
+    // bale to the west, iron sand heaped black to the east.
+    charcoal([-2.55, 0, -2.45], [1.6, 1.5, 1.3], 15),
+    piece('SM_Prop_StrawBag_01', [-2.75, 0.05, -1.1], 0, 0.8),
+    block('point', 'charred', [2.4, 0, -2.4], [1.7, 1.15, 1.5]),
+    block('point', 'charred', [1.3, 0, -2.6], [1.1, 0.7, 1.0]),
+
+    // What comes out, in front: slag raked from the furnace, and the raw
+    // bloom of iron with the tongs that drew it.
+    charcoal([-1.3, 0, 2.15], [0.9, 0.5, 0.7], 20),
     {
-      ...piece('SM_Env_Rock_Small_10', [0.05, 0, 3.0], 30, [1.2, 1.9, 1.2]),
+      ...piece('SM_Env_Rock_Small_10', [-0.1, 0, 2.05], 30, [1.2, 1.9, 1.2]),
       tint: [1.6, 0.7, 0.45],
     },
-    piece('SM_Prop_Tool_Tongs_01', [0.75, 0.02, 3.2], 70),
-
-    // What goes in: iron sand to the west, charcoal to the east.
-    ...sandBin(-2.6, 3.05),
-    piece('SM_Prop_StrawBag_Pile_01', [3.15, 0.06, 3.0], 90, 0.75),
-    ...charcoalBasket(2.2, 3.5, 1.0),
-    ...waterBucket(-1.6, 3.75, 20),
+    piece('SM_Prop_Tool_Tongs_01', [0.6, 0.02, 2.25], 70),
+    ...charcoalBasket(2.55, 2.7, 1.0),
   ],
 };
 
