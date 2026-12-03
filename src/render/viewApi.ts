@@ -52,7 +52,7 @@ export interface MatchViewInit {
   onProgress?: (done: number, of: number) => void;
   /** A view drawn ahead of a match, behind the menu (app/warmStart.ts): it
    * makes no start-up marks, which are the match's. It is seen in the
-   * evening, through a camera that stands still and takes no input. */
+   * evening, through a camera that takes no input of its own. */
   backdrop?: BackdropEye;
 }
 

@@ -31,6 +31,11 @@ import {WorkerSimHost} from './simHost';
 /** How often the village is drawn. A menu left open has nothing to gain from
  * more, and a battery to lose. */
 const VILLAGE_FPS = 30;
+/** And while its camera follows the mouse, which shows every step. */
+const LEANING_FPS = 60;
+/** How long the camera takes to come most of the way to the mouse, in
+ * seconds. */
+const LEAN_EASE = 0.35;
 
 /** The canvas and renderer a match may take, and the view that warmed them. */
 export interface Stage {
@@ -194,13 +199,28 @@ function show(
   const {signal} = w.still;
   canvas.classList.add('lit');
   const calmly = matchMedia('(prefers-reduced-motion: reduce)');
-  const pacer = new FramePacer(VILLAGE_FPS);
+  const pacer = new FramePacer(VILLAGE_FPS, LEANING_FPS);
   let walked = performance.now();
+  let leaned = walked;
   let drawn = false;
+  /** Where the mouse is, from the middle of the window, and how far the
+   * camera has followed it. */
+  const mouse = {x: 0, y: 0};
+  const lean = {x: 0, y: 0};
   const loop = (now: number): void => {
     if (signal.aborted) return;
     requestAnimationFrame(loop);
-    if ((drawn && calmly.matches) || !pacer.due(now)) return;
+    const leaning =
+      Math.abs(mouse.x - lean.x) + Math.abs(mouse.y - lean.y) > 0.002;
+    if ((drawn && calmly.matches) || !pacer.due(now, leaning)) return;
+    if (leaning && !calmly.matches) {
+      const dt = Math.min(0.1, (now - leaned) / 1000);
+      const share = 1 - Math.exp(-dt / LEAN_EASE);
+      lean.x += (mouse.x - lean.x) * share;
+      lean.y += (mouse.y - lean.y) * share;
+      view.lean(lean.x, lean.y);
+    }
+    leaned = now;
     if (now - walked >= PUBLISH_INTERVAL_MS) {
       walk(Math.min(0.25, (now - walked) / 1000));
       walked = now;
@@ -208,6 +228,16 @@ function show(
     drawn = view.frame(now) || drawn;
   };
   requestAnimationFrame(loop);
+  window.addEventListener(
+    'pointermove',
+    e => {
+      // A finger on the menu is pressing something, not looking round.
+      if (e.pointerType !== 'mouse') return;
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = 1 - (e.clientY / window.innerHeight) * 2;
+    },
+    {signal, passive: true},
+  );
   window.addEventListener(
     'resize',
     () => {

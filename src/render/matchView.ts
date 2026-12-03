@@ -105,6 +105,9 @@ export interface WorldView extends MatchView {
   stats(): ViewStats;
   /** Set the camera's distance, within its limits. */
   setDistance(distance: number): void;
+  /** Swing a backdrop's camera a little: -1 to 1, left to right and down to
+   * up. */
+  lean(x: number, y: number): void;
   /** Show the season of this tick, where no sim says it. */
   setYear(tick: number): void;
   /** Settles once the art is in, its shaders compiled and the first
@@ -937,6 +940,7 @@ export function createMatchView(
       ),
     }),
     setDistance: d => camera.setDistance(d),
+    lean: (x, y) => camera.lean(x, y),
     setYear(at) {
       if (setYear(at)) buildings.update(world.buildings);
     },

@@ -27,6 +27,10 @@ export const MAX_DISTANCE = 36;
 const START_DISTANCE = 20;
 /** Tiles per second per unit of camera distance, for key and edge panning. */
 const KEY_PAN = 0.9;
+/** How far a backdrop's camera swings round what it looks at, to each side
+ * and up and down, in radians. */
+const LEAN_SIDE = (3 * Math.PI) / 180;
+const LEAN_UP = (1.2 * Math.PI) / 180;
 /** How far past the play square's edge the middle of the view may go. */
 const PAN_SLACK = 4;
 
@@ -67,6 +71,7 @@ export class Camera {
   #off = new AbortController();
   #edge: ReturnType<typeof watchEdges> = () => null;
   #eye: BackdropEye | undefined;
+  #lean = {x: 0, y: 0};
 
   /** With an `eye` it stands there, and hears no keys or pointer. */
   constructor(
@@ -191,6 +196,13 @@ export class Camera {
     this.apply();
   }
 
+  /** Swing a backdrop's camera a little: -1 to 1, left to right and down to
+   * up. */
+  lean(x: number, y: number): void {
+    this.#lean = {x, y};
+    this.apply();
+  }
+
   focusOn(x: number, y: number): void {
     this.target.set(x, 0, y);
     this.apply();
@@ -241,11 +253,13 @@ export class Camera {
     const hi = playMax(this.#area) + PAN_SLACK;
     this.target.x = THREE.MathUtils.clamp(this.target.x, lo, hi);
     this.target.z = THREE.MathUtils.clamp(this.target.z, lo, hi);
-    const pitch = this.#eye?.pitch ?? PITCH;
+    const pitch = (this.#eye?.pitch ?? PITCH) + this.#lean.y * LEAN_UP;
+    const side = this.#lean.x * LEAN_SIDE;
+    const back = Math.cos(pitch) * this.distance;
     this.three.position.set(
-      this.target.x,
+      this.target.x + Math.sin(side) * back,
       Math.sin(pitch) * this.distance,
-      this.target.z + Math.cos(pitch) * this.distance,
+      this.target.z + Math.cos(side) * back,
     );
     this.three.lookAt(this.target);
     this.three.updateMatrixWorld();
