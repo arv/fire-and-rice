@@ -46,7 +46,7 @@ const HAT: Item = {
     kind: 'jingasa',
     radius: 0.28,
     height: 0.12,
-    colour: 0xe6d6ac,
+    colour: 0xd5dae0,
   },
   on: 'head',
   at: [0, 0.005, 0.02],
@@ -73,14 +73,14 @@ const BANNER_SOCKET: Item = {
 };
 
 const OUTFIT: Outfit = {
-  cloth: 0xd8ccb0,
+  cloth: 0xbfc4ca,
   collar: 0x3a3330,
-  trousers: 0x968b76,
-  sash: 0xe6dcc0,
-  wraps: 0x7a6f60,
+  trousers: 0x7b7a7a,
+  sash: 0x4a4546,
+  wraps: 0x65625f,
   bracers: 0x57504a,
   hem: 0.74,
-  armour: {lacing: 0xeadfc2, hem: 0.7},
+  armour: {lacing: 0xdce2ea, hem: 0.7},
 };
 
 const items = [HAT, SPEAR, ...SHORT_SWORD, BANNER_SOCKET];
@@ -97,8 +97,8 @@ const ashigaru: UnitRecipe = {
     {
       outfit: {
         ...OUTFIT,
-        cloth: 0xb9a684,
-        trousers: 0xa08a68,
+        cloth: 0x9a9590,
+        trousers: 0x80746a,
         skin: 0xb97a52,
         beard: 'chin',
       },
@@ -107,7 +107,7 @@ const ashigaru: UnitRecipe = {
     {
       outfit: {
         ...OUTFIT,
-        cloth: 0xc4c2b8,
+        cloth: 0xa8b2b8,
         trousers: 0x7c8482,
         skin: 0xc98c62,
         beard: 'moustache',

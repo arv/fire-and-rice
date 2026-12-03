@@ -9,21 +9,21 @@ import type {Outfit} from '../../lib/dress.ts';
 import type {Item, UnitRecipe} from '../../recipes/unitTypes.ts';
 
 const HOOD: Item = {
-  wear: {kind: 'hood', colour: 0x5b6166, band: 0xe6dcc0},
+  wear: {kind: 'hood', colour: 0x5b6166, band: 0xd3dae4},
   on: 'head',
   at: [0, 0, 0],
 };
 
 const OUTFIT: Outfit = {
-  cloth: 0x8a6a48,
+  cloth: 0x6e5a4e,
   collar: 0x33291f,
-  trousers: 0xa8926c,
-  sash: 0xd9c9a0,
-  wraps: 0x7d6a52,
+  trousers: 0x807870,
+  sash: 0x3f3b3c,
+  wraps: 0x66605a,
   bracers: 0x5a4636,
   hem: 0.66,
   beard: 'moustache',
-  armour: {lacing: 0xe0cfa2, hem: 0.76, tubes: 0xc79a58},
+  armour: {lacing: 0xd6dde6, hem: 0.76, tubes: 0xa08468},
 };
 
 const ITEMS: readonly Item[] = [
@@ -73,15 +73,15 @@ const musketeer: UnitRecipe = {
     {
       outfit: {
         ...OUTFIT,
-        cloth: 0x7b6a52,
-        trousers: 0x8c8474,
+        cloth: 0x66605c,
+        trousers: 0x8a8a8c,
         skin: 0xb97a52,
         beard: 'full',
       },
       items: ITEMS,
     },
     {
-      outfit: {...OUTFIT, cloth: 0x6f6d66, trousers: 0x8a7a5e, beard: 'none'},
+      outfit: {...OUTFIT, cloth: 0x6f6d66, trousers: 0x726c68, beard: 'none'},
       items: ITEMS,
     },
   ],

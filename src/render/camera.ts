@@ -14,7 +14,7 @@ import type {BackdropEye} from './viewApi.ts';
  * The art preview's is GAME_PITCH in tools/art/lib/stage.ts. */
 export const PITCH = (45 * Math.PI) / 180;
 export const FOV = 35;
-export const MIN_DISTANCE = 8;
+export const MIN_DISTANCE = 5;
 /**
  * The furthest the camera pulls back. People and goods are drawn at true
  * scale at every zoom, so this is where they are still easy to see. Seeing
@@ -23,8 +23,9 @@ export const MIN_DISTANCE = 8;
  * "we shouldn't be able to zoom out so far".
  */
 export const MAX_DISTANCE = 36;
-/** Where a match opens, from 34 (Erik: "zoom in a little bit more"). */
-const START_DISTANCE = 20;
+/** Where a match opens: from 34 (Erik: "zoom in a little bit more"), and from
+ * 20 on 2026-12-03 ("they look really small"). */
+const START_DISTANCE = 13;
 /** Tiles per second per unit of camera distance, for key and edge panning. */
 const KEY_PAN = 0.9;
 /** How far a backdrop's camera swings round what it looks at, to each side

@@ -57,7 +57,7 @@ const CLOTHES: readonly [Clothes, ...Clothes[]] = [
         kind: 'kasa',
         radius: 0.25,
         height: 0.14,
-        colour: 0xb5a688,
+        colour: 0xa3a3a0,
         bleached: true,
       }),
     ],
@@ -66,8 +66,8 @@ const CLOTHES: readonly [Clothes, ...Clothes[]] = [
   {
     outfit: {
       trousers: 0x6f6a62,
-      sash: 0x8a5a3a,
-      wraps: 0xa79b86,
+      sash: 0x6f4a3a,
+      wraps: 0x8c8c8c,
       beard: 'chin',
     },
     head: [worn({kind: 'headcloth', colour: 0x8496a0})],
@@ -76,9 +76,9 @@ const CLOTHES: readonly [Clothes, ...Clothes[]] = [
   {
     outfit: {
       coat: 'oneSleeve',
-      trousers: 0x8b7355,
-      sash: 0xd2c6a8,
-      wraps: 0x7d705c,
+      trousers: 0x6f665e,
+      sash: 0x4d4a4c,
+      wraps: 0x75716e,
       skin: 0xb97a52,
     },
     head: [
@@ -88,7 +88,7 @@ const CLOTHES: readonly [Clothes, ...Clothes[]] = [
         at: [0, 0.05, 0.01],
         surface: 'charred',
       },
-      worn({kind: 'headcloth', colour: 0xd9cfb8, band: true}),
+      worn({kind: 'headcloth', colour: 0xd3d9e2, band: true}),
     ],
   },
 ];
@@ -117,13 +117,11 @@ const BACK = -0.165;
 const FRAME: readonly Item[] = [
   ...[-0.16, 0.16].flatMap(x => [
     // The upright, and the arm of the ledge that sticks out behind it.
-    bar('cutwood', [x, -0.34, BACK], [0.045, 0.64, 0.045]),
-    bar('cutwood', [x, -0.34, BACK - 0.12], [0.045, 0.045, 0.28]),
+    bar('wood', [x, -0.34, BACK], [0.045, 0.64, 0.045]),
+    bar('wood', [x, -0.34, BACK - 0.12], [0.045, 0.045, 0.28]),
   ]),
-  ...[-0.2, 0.02, 0.22].map(y =>
-    bar('cutwood', [0, y, BACK], [0.4, 0.04, 0.035]),
-  ),
-  bar('cutwood', [0, -0.34, BACK - 0.25], [0.37, 0.045, 0.04]),
+  ...[-0.2, 0.02, 0.22].map(y => bar('wood', [0, y, BACK], [0.4, 0.04, 0.035])),
+  bar('wood', [0, -0.34, BACK - 0.25], [0.37, 0.045, 0.04]),
 ];
 
 const carrier: UnitRecipe = {
@@ -131,7 +129,7 @@ const carrier: UnitRecipe = {
   name: 'Carrier',
   body: WORKER,
   pose: STAND,
-  ...dressed(FRAME, {straps: 0x8a6a3c}),
+  ...dressed(FRAME, {straps: 0x5a4638}),
 };
 
 // Bar, cords and both tubs are one piece. At full size it is 1.93 m across;

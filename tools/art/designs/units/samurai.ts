@@ -32,13 +32,13 @@ const crest = (shape: Crest['shape']): Item => ({
 
 const OUTFIT: Outfit = {
   cloth: 0x4a3f38,
-  collar: 0xe6dcc0,
-  trousers: 0xd9ccaa,
-  sash: 0xe6dcc0,
+  collar: 0xd6dce6,
+  trousers: 0xb4b8be,
+  sash: 0xd6dce6,
   wraps: 0x3c3733,
   bracers: 0x4b443f,
   hem: 0.8,
-  armour: {lacing: 0xe9c468, shoulders: 0.27, hem: 0.72},
+  armour: {lacing: 0xdce2ea, shoulders: 0.27, hem: 0.72},
   cloak: true,
 };
 
@@ -103,11 +103,11 @@ const samurai: UnitRecipe = {
   items: [...ITEMS, crest('moon')],
   others: [
     {
-      outfit: {...OUTFIT, cloth: 0x3d3a44, trousers: 0xcdbf9e},
+      outfit: {...OUTFIT, cloth: 0x3d3a44, trousers: 0x8f8f98},
       items: [...ITEMS, crest('antlers')],
     },
     {
-      outfit: {...OUTFIT, cloth: 0x6a5a44, trousers: 0xb7ae9a},
+      outfit: {...OUTFIT, cloth: 0x6a5a44, trousers: 0xa39f9c},
       items: [...ITEMS, crest('rays')],
     },
   ],
