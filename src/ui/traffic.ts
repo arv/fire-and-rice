@@ -23,6 +23,7 @@ export class TrafficHeat {
   readonly heat: Float32Array;
   readonly #size: number;
   #tick = -1;
+  #viewer: Owner = -1;
 
   constructor(map: {size: number}) {
     this.#size = map.size;
@@ -31,6 +32,12 @@ export class TrafficHeat {
 
   /** Take in where the seat's carriers stand now, if it is time to. */
   add(units: SlotCopy, viewer: Owner, tick: number): void {
+    if (viewer !== this.#viewer) {
+      // A replay watched as somebody else: these are not its carriers.
+      this.#viewer = viewer;
+      this.#tick = -1;
+      this.heat.fill(0);
+    }
     const since = this.#tick < 0 ? EVERY_TICKS : tick - this.#tick;
     if (since >= 0 && since < EVERY_TICKS) return;
     this.#tick = tick;

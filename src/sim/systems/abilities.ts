@@ -5,10 +5,12 @@
  *   less damage, and its first blow on a charging enemy is trebled. Using it
  *   again, or an order to move, ends it.
  * - Charge: a samurai goes at double speed for a few seconds and its first
- *   blow in that time is doubled. Then it needs a while before the next.
- * - Volley: musketeers fire at once at a spot. Each shot spends one of the
- *   gunpowder the musketeer carries, and may miss. One out of range walks up
- *   and fires.
+ *   blow in that time is doubled. Then it needs a while before the next. It
+ *   also charges by itself as it goes for an enemy soldier (combat.ts).
+ * - Volley: musketeers fire by themselves at enemy soldiers in range
+ *   (combat.ts), or at once at a spot they are given. Each shot spends one
+ *   of the gunpowder the musketeer carries, and may miss. One sent to a spot
+ *   out of range walks up and fires.
  */
 import type {Rng} from '../../shared/rng.ts';
 import type {CommandOf} from '../commands.ts';
@@ -24,6 +26,7 @@ import {
   VOLLEY_RELOAD_DRILLED_TICKS,
   VOLLEY_RELOAD_TICKS,
   VOLLEY_SCATTER,
+  VOLLEY_STAND_TICKS,
 } from '../defs/combat.ts';
 import {unitDef} from '../defs/units.ts';
 import {footprintCentre, footprintOf} from '../footprint.ts';
@@ -33,6 +36,7 @@ import {NO_ID} from '../ids/types.ts';
 import type {Owner} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
+import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../ids/upgradeIdEnum.ts';
 import {
   findBuilding,
@@ -84,21 +88,20 @@ function toggleWall(world: World, units: readonly Unit[]): void {
   }
 }
 
-function charge(world: World, units: readonly Unit[]): void {
-  for (const unit of units) {
-    if (unit.abilityCooldown > 0) continue;
-    const state = orderState(world, unit);
-    state.chargeLeft = CHARGE_TICKS;
-    state.chargeSpent = false;
-    // A charge breaks formation.
-    state.pace = 0;
-    unit.abilityOn = true;
-    unit.abilityCooldown = CHARGE_COOLDOWN_TICKS;
-  }
+/** Set a samurai charging, if it has recovered from the last time. */
+export function startCharge(world: World, unit: Unit): void {
+  if (unit.abilityCooldown > 0) return;
+  const state = orderState(world, unit);
+  state.chargeLeft = CHARGE_TICKS;
+  state.chargeSpent = false;
+  // A charge breaks formation.
+  state.pace = 0;
+  unit.abilityOn = true;
+  unit.abilityCooldown = CHARGE_COOLDOWN_TICKS;
 }
 
 /** Whether a musketeer could fire if it were in range. */
-function loaded(unit: Unit): boolean {
+export function loaded(unit: Unit): boolean {
   return unit.ammo > 0 && unit.abilityCooldown === 0;
 }
 
@@ -137,8 +140,9 @@ export function applyAbility(
   }
   if (units.length === 0) return;
   if (cmd.ability === Ability.spearWall) toggleWall(world, units);
-  else if (cmd.ability === Ability.charge) charge(world, units);
-  else orderVolley(world, units, cmd.x, cmd.y);
+  else if (cmd.ability === Ability.charge) {
+    for (const unit of units) startCharge(world, unit);
+  } else orderVolley(world, units, cmd.x, cmd.y);
 }
 
 /** One tick of a unit's ability clocks. */
@@ -236,6 +240,47 @@ function enemiesNear(
   return out;
 }
 
+/** Fire at one of these, picked at random so that muskets side by side do
+ * not all spend their shot on the same man. */
+function shootAmong(
+  world: World,
+  rng: Rng,
+  unit: Unit,
+  targets: readonly Unit[],
+): void {
+  const target = targets[rng.int(targets.length)]!;
+  if (fireShot(world, rng, unit, target)) {
+    const damage = VOLLEY_DAMAGE * attackFactor(world, unit);
+    hurtUnit(world, target, damage, unit.owner);
+  }
+}
+
+/** A shot nobody ordered, at the soldiers around an enemy soldier in range.
+ * Never at civilians or walls: that is powder the player may be saving. */
+export function fireAtWill(
+  world: World,
+  rng: Rng,
+  unit: Unit,
+  enemy: Unit,
+): void {
+  const near = enemiesNear(world, unit.owner, enemy.x, enemy.y, VOLLEY_SCATTER);
+  shootAmong(
+    world,
+    rng,
+    unit,
+    near.filter(u => unitDef(u.kind).soldier),
+  );
+}
+
+/** Whether a musketeer fired a moment ago and is still standing to it. */
+export function isFiring(world: World, unit: Unit): boolean {
+  return (
+    unit.kind === UnitTypeId.musketeer &&
+    unit.abilityCooldown > 0 &&
+    unit.abilityCooldown > volleyReload(world, unit.owner) - VOLLEY_STAND_TICKS
+  );
+}
+
 /**
  * Carry out a unit's pending volley: walk into range, then fire at one of
  * the enemies at the spot, or at the military building there. True while the
@@ -264,13 +309,9 @@ export function pursueVolley(
   forgetIntent(state);
   stopWalking(unit);
   if (!loaded(unit)) return false;
-  const damage = VOLLEY_DAMAGE * attackFactor(world, unit);
   const targets = enemiesNear(world, unit.owner, x, y, VOLLEY_SCATTER);
   if (targets.length > 0) {
-    const target = targets[rng.int(targets.length)]!;
-    if (fireShot(world, rng, unit, target)) {
-      hurtUnit(world, target, damage, unit.owner);
-    }
+    shootAmong(world, rng, unit, targets);
     return true;
   }
   const {map} = world;
@@ -278,7 +319,12 @@ export function pursueVolley(
   const wall = findBuilding(world, map.buildingAt[aimed]!);
   if (wall && mayAssault(world, unit.owner, wall.owner) && isAttackable(wall)) {
     if (fireShot(world, rng, unit, footprintCentre(footprintOf(wall)))) {
-      hurtBuilding(world, unit, wall, damage);
+      hurtBuilding(
+        world,
+        unit,
+        wall,
+        VOLLEY_DAMAGE * attackFactor(world, unit),
+      );
     }
     return true;
   }

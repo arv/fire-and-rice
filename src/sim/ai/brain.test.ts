@@ -147,7 +147,8 @@ describe('the computer player', () => {
       expect(built(match.world, seat, B.ironSandPit)).toBe(1);
       expect(built(match.world, seat, B.tatara)).toBe(1);
       expect(built(match.world, seat, B.smithy)).toBe(1);
-      expect(match.seats[seat]!.lost).toBeLessThanOrEqual(0);
+      // One seat's forward watchtower may fall in the skirmish at minute 12.
+      expect(match.seats[seat]!.lost).toBeLessThanOrEqual(1);
     }
     expect(checkInvariants(match.world).violations).toEqual([]);
   });

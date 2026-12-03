@@ -5,7 +5,7 @@
  * JSON: the server sends it too.
  */
 import {totalGoods} from '../defs/goods.ts';
-import {TRAIL_AT} from '../defs/roads.ts';
+import {TRAIL_AT} from '../defs/trails.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';

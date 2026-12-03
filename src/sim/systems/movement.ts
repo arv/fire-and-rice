@@ -93,7 +93,7 @@ export function strideOf(world: World, unit: Unit): number {
   const def = unitDef(unit.kind);
   const here = tileIdx(Math.floor(unit.x), Math.floor(unit.y), map.size);
   // A squad on the march keeps its slowest member's pace. The ground counts
-  // after that, so that a road speeds the whole column.
+  // after that, so that a trail speeds the whole column.
   const pace = peekOrders(world, unit)?.pace ?? 0;
   let speed = pace > 0 ? Math.min(pace, def.speed) : def.speed;
   if (isCharging(unit)) speed = def.speed * CHARGE_SPEED;

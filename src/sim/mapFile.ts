@@ -1,5 +1,5 @@
 /**
- * The map file: authored ground only. Match state (buildings, paving, wear)
+ * The map file: authored ground only. Match state (buildings, trails, wear)
  * and derived state (`blocked`) are rebuilt on load. Born in the editor,
  * owned by the sim so that every host — the worker, the server, a mission —
  * reads it the same way. Task 1A owns it.

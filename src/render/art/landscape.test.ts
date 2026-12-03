@@ -133,7 +133,7 @@ describe('the small growth', () => {
     }
   });
 
-  it('keeps off nodes, buildings, paving, doorsteps and the margin', () => {
+  it('keeps off nodes, buildings, trails, doorsteps and the margin', () => {
     const i = grown.find(t => map.terrain[t] !== Terrain.water)!;
     expect(scatterAt(map, i, new Set([i]))).toEqual([]);
     for (const change of ['node', 'buildingAt', 'pathLevel'] as const) {
@@ -142,7 +142,7 @@ describe('the small growth', () => {
         change === 'node'
           ? Node.rock
           : change === 'pathLevel'
-            ? PathLevel.road
+            ? PathLevel.trail
             : 4;
       expect(scatterAt(copy, i, none), change).toEqual([]);
     }

@@ -472,7 +472,9 @@ function postStructuralOrThrow(): void {
   const stats = statsFeed.next(
     historyOf(world),
     viewer,
-    world.outcome.state === Match.over ||
+    // A replay is watched as any seat, so it tells every seat's.
+    replay !== null ||
+      world.outcome.state === Match.over ||
       world.players[viewer]?.alive === false,
   );
   const mission = missionSnap(world);

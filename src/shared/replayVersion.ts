@@ -63,7 +63,13 @@
  * garrisons that raise paddies are circles holding about as many tiles as the
  * old square rings.
  *
+ * 118: loaded musketeers fire by themselves at enemy soldiers in range, and
+ * samurai charge by themselves unless an enemy spear wall is near.
+ *
+ * 119: sending soldiers out of a building may empty it; one no longer has to
+ * stay, for the computer either.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 117;
+export const REPLAY_VERSION = 119;

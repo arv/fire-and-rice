@@ -1,9 +1,11 @@
 /**
  * The matchup Erik settled on 2026-11-30: about 3 ashigaru trade evenly with
  * a samurai. A change to the numbers or to fighting that undoes it should be
- * a decision, not an accident.
+ * a decision, not an accident. On 2026-12-03 samurai began to charge by
+ * themselves, which tips 3 marching spearmen just short; 3 braced still win.
  */
 import {describe, expect, it} from 'vitest';
+import * as Ability from '../ids/abilityIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {blankMap, playMin} from '../map.ts';
@@ -13,8 +15,12 @@ import {isDead, spawnUnit} from '../world.ts';
 
 const O = playMin(blankMap(64));
 
-/** Spearmen and one samurai attack-move into each other, at rank 0. */
-function fight(spearmen: number): {samuraiFell: boolean; lost: number} {
+/** One samurai attack-moves into spearmen, who march at him or stand braced,
+ * all at rank 0. */
+function fight(
+  spearmen: number,
+  braced = false,
+): {samuraiFell: boolean; lost: number} {
   const world = bareWorld(2);
   const foot = Array.from({length: spearmen}, (_, i) =>
     spawnUnit(
@@ -37,12 +43,19 @@ function fight(spearmen: number): {samuraiFell: boolean; lost: number} {
       half: false,
     },
   });
+  const ids = foot.map(u => u.id);
+  const wall = {
+    playerId: 0,
+    cmd: {
+      kind: K.useAbility,
+      unitIds: ids,
+      ability: Ability.spearWall,
+      x: 0,
+      y: 0,
+    },
+  };
   let orders: PlayerCommand[] = [
-    march(
-      0,
-      foot.map(u => u.id),
-      28,
-    ),
+    braced ? wall : march(0, ids, 28),
     march(1, [rider.id], 19),
   ];
   for (let t = 0; t < 20 * 120; t++) {
@@ -58,7 +71,15 @@ describe('spearmen against a samurai', () => {
     expect(fight(2)).toEqual({samuraiFell: false, lost: 2});
   });
 
-  it('three bring it down, and pay two for it', () => {
-    expect(fight(3)).toEqual({samuraiFell: true, lost: 2});
+  it('three braced bring it down, and pay two for it', () => {
+    expect(fight(3, true)).toEqual({samuraiFell: true, lost: 2});
+  });
+
+  it('three marching at its charge fall just short', () => {
+    expect(fight(3)).toEqual({samuraiFell: false, lost: 3});
+  });
+
+  it('four marching bring it down', () => {
+    expect(fight(4)).toEqual({samuraiFell: true, lost: 1});
   });
 });

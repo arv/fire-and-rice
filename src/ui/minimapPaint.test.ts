@@ -98,11 +98,11 @@ const rival = (x: number, y: number): BuildingSnap =>
   previewBuilding(9, B.woodcutter, 1, ORIGIN + x, ORIGIN + y);
 
 describe('paintMinimap', () => {
-  it('shows ground, nodes and roads', () => {
+  it('shows ground, nodes and trails', () => {
     const m = map();
     m.terrain[tile(2, 2)] = Terrain.water;
     m.node[tile(3, 2)] = Node.tree;
-    m.pathLevel[tile(4, 2)] = PathLevel.road;
+    m.pathLevel[tile(4, 2)] = PathLevel.trail;
     const pixels = paint({map: m});
     const colours = [1, 2, 3, 4].map(x => at(pixels, x, 2).join());
     expect(new Set(colours).size).toBe(4);
@@ -121,7 +121,7 @@ describe('paintMinimap', () => {
     other.terrain.fill(Terrain.water);
     other.sea.fill(1);
     other.node.fill(Node.rock);
-    other.pathLevel.fill(PathLevel.road);
+    other.pathLevel.fill(PathLevel.trail);
     const dark = paint({
       fog: fog(),
       map: other,

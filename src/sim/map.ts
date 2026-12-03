@@ -48,7 +48,7 @@ export const MAP_SHAPE = record({
   blocked: u8Array(),
   /** Id of the building covering the tile, -1 if none. */
   buildingAt: i32Array(),
-  /** PathLevel per tile: paving. */
+  /** PathLevel per tile: trails. */
   pathLevel: u8Array(),
   /** Foot traffic, for trails. */
   wear: f32Array(),

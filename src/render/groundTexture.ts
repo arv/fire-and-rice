@@ -2,7 +2,7 @@
  * The painted ground, brought over from the `japan` branch: a carpet of grass
  * blades and a bed of rough earth, painted when first wanted and laid as
  * detail over the terrain's own colours, so the paint carries the stroke work
- * and the map still says what is where. Trails and roads are painted into the
+ * and the map still says what is where. Trails are painted into the
  * same ground, from pathPaint.ts's picture of where they lie.
  */
 import * as THREE from 'three';
@@ -13,13 +13,11 @@ import {Painting, pick, random, rgb} from './paintKit.ts';
 import {
   SOIL,
   SOIL_PATCH,
-  STONE_ROAD,
   TRAIL,
   TRAIL_DUSTY,
   TRAIL_TRODDEN,
   TRAMPLED,
 } from './palette.ts';
-import {COBBLE_SPAN, cobbleTexture} from './roadTexture.ts';
 import {SNOW_BANKS, WEAR_SPAN, wearTexture} from './wearNoise.ts';
 
 const GROUND_PIXELS = 1024;
@@ -219,7 +217,6 @@ export function warmGroundTextures(): void {
   grassDetail();
   stoneDetail();
   soilDetail();
-  cobbleTexture();
   wearTexture();
 }
 
@@ -228,7 +225,7 @@ export function warmGroundTextures(): void {
  * how bare it is (x: which painting shows) and how much of a natural patch
  * of earth it is (y: which also turns the color to soil). The paint's own
  * strokes ragged both edges, so blades stand up out of the dirt. `paths` is
- * the picture of the paving, `mapSize` tiles to a side.
+ * the picture of the trails, `mapSize` tiles to a side.
  */
 export function groundMaterial(
   snow: THREE.IUniform<number>,
@@ -251,10 +248,8 @@ export function groundMaterial(
     uGrassSeason: season,
     uPaths: {value: paths},
     uMapSize: {value: mapSize},
-    uCobbles: {value: cobbleTexture()},
     uTrail: {value: new THREE.Color(TRAIL)},
     uTrodden: {value: new THREE.Color(TRAIL_TRODDEN)},
-    uStone: {value: new THREE.Color(STONE_ROAD)},
     uDusty: {value: new THREE.Color(TRAIL_DUSTY)},
     uTrampled: {value: new THREE.Color(TRAMPLED)},
     uWear: {value: wearTexture()},
@@ -274,7 +269,7 @@ export function groundMaterial(
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform sampler2D uSlab;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform vec4 uGrassSeason;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform sampler2D uCobbles;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uStone;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;\nvarying float vGroundY;\nuniform sampler2D uMeadow;\n${SNOW_UNIFORM}${SNOW_BANKS}`,
+        `#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform sampler2D uSlab;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform vec4 uGrassSeason;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;\nvarying float vGroundY;\nuniform sampler2D uMeadow;\n${SNOW_UNIFORM}${SNOW_BANKS}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -300,9 +295,8 @@ export function groundMaterial(
           float soilEdge = ragged + bays * 0.55 + lumps * 0.4;
           vec3 meadowTint = mix(vec3(1.0), meadow.rgb * ${MEADOW_RANGE.toFixed(1)}, vGround.z);
           float patchOfEarth = smoothstep(0.3, 0.7, meadow.a + soilEdge) * smoothstep(0.03, 0.3, meadow.a);
-          // It thins out toward a road, so that grass lies between the earth
-          // and the stones rather than the one meeting the other.
-          patchOfEarth *= 1.0 - smoothstep(0.0, 0.45, max(pv.g, pv.r * 0.5));
+          // It thins out toward a trail, so that grass lies between the two.
+          patchOfEarth *= 1.0 - smoothstep(0.0, 0.45, pv.r * 0.5);
           float bare = max(smoothstep(0.30, 0.70, vGround.x + ragged * 0.7), patchOfEarth);
           vec3 turf = blades * mix(vec3(1.0), sweep, 0.55);
           vec3 dirt = crumbs * mix(vec3(1.0), drifts, 0.45);
@@ -313,7 +307,6 @@ export function groundMaterial(
           slab = mix(vec3(dot(slab, vec3(0.333))), slab, 0.7);
           dirt = mix(dirt, slab, smoothstep(0.25, 0.6, vGround.w + ragged * 0.3 * (1.0 - smoothstep(0.7, 1.0, vGround.w))));
           diffuseColor.rgb *= mix(vColor.rgb * meadowTint, uPatch, patchOfEarth) * mix(turf, dirt, bare);
-          vec2 paving = pv.rg;
           // Noise that roughs the paths up. Clumps and crumbs shift their
           // edges; the broad stretches color them.
           vec3 near = texture2D(uWear, at / ${WEAR_SPAN.toFixed(1)}).rgb - 0.5;
@@ -322,16 +315,16 @@ export function groundMaterial(
           // A worn trail. The picture's cover fades out slowly, and the noise
           // pushes that fade in and out, hardly at all down the middle, so
           // that the edge breaks into bites and crumbs but the track holds.
-          float loose = min(paving.r * 5.0, 1.0) * (1.0 - paving.r * paving.r * 0.75);
-          float field = paving.r + (jag * 0.85 - max(tip, 0.0) * 0.45) * loose;
+          float loose = min(pv.r * 5.0, 1.0) * (1.0 - pv.r * pv.r * 0.75);
+          float field = pv.r + (jag * 0.85 - max(tip, 0.0) * 0.45) * loose;
           float worn = smoothstep(0.24, 0.82, field);
           // Grass that has taken root again inside it, in clumps with blades.
           float tuft = smoothstep(0.08, 0.26, broad.r + near.r * 0.45)
-            * smoothstep(-0.12, 0.30, tip) * (1.0 - smoothstep(0.93, 1.0, paving.r) * 0.45);
+            * smoothstep(-0.12, 0.30, tip) * (1.0 - smoothstep(0.93, 1.0, pv.r) * 0.45);
           worn *= 1.0 - tuft * 0.76;
           // Beside it the grass is trodden thin and yellow, further out than
           // the bare earth and in patches.
-          float trodden = smoothstep(0.0, 0.55, paving.r + (near.g + near.r * 0.6) * min(paving.r * 6.0, 1.0));
+          float trodden = smoothstep(0.0, 0.55, pv.r + (near.g + near.r * 0.6) * min(pv.r * 6.0, 1.0));
           diffuseColor.rgb = mix(diffuseColor.rgb, uTrampled * turf, trodden * 0.55 * (1.0 - worn));
           // The grain is the soil's, without its color, and held down so that
           // its stones do not show as pale spots.
@@ -342,19 +335,6 @@ export function groundMaterial(
           vec3 trail = mix(uTrail, uTrodden, clamp(worn * worn * 0.35 + broad.g * 1.3, 0.0, 1.0));
           trail = mix(trail, uDusty, smoothstep(0.05, 0.38, -broad.g + near.g * 0.5));
           diffuseColor.rgb = mix(diffuseColor.rgb, trail * grain, worn * (0.86 + near.g * 0.16));
-          // A road: a bed in the stone's color, and the stones themselves
-          // stopping a little short of its edge, so none ends in a hard cut.
-          // Its edge is ragged too, with earth and grass over the outer
-          // stones. Their courses are laid aslant, so that they never run level
-          // across the screen like a brick wall's.
-          vec3 stones = texture2D(uCobbles, turned / ${COBBLE_SPAN.toFixed(1)}).rgb;
-          float stray = min(paving.g * 5.0, 1.0) * (1.0 - paving.g * paving.g * 0.8);
-          float laid = smoothstep(0.14, 0.86, paving.g + (jag * 0.65 - max(tip, 0.0) * 0.4) * stray);
-          // Dirt lies on it in drifts, thickest toward the sides.
-          float silted = clamp((0.2 + broad.g + near.r * 0.7) * (1.35 - paving.g), 0.0, 0.75);
-          diffuseColor.rgb = mix(diffuseColor.rgb, uTrail * grain, laid);
-          diffuseColor.rgb = mix(diffuseColor.rgb, stones * (1.0 + broad.g * 0.3), clamp((laid - 0.3) / 0.5, 0.0, 1.0) * (1.0 - silted));
-          diffuseColor.rgb = mix(diffuseColor.rgb, turf * uTrampled * 0.8, tuft * smoothstep(0.1, 0.5, paving.g) * 0.7);
           // Beneath and round a building: earth packed hard, ragged at its
           // edge, the grass trodden thin beyond it, and the foot of the
           // walls in shade.
@@ -366,7 +346,7 @@ export function groundMaterial(
           vec3 yardEarth = mix(uTrodden, uEarth, clamp(0.3 + broad.g * 1.2, 0.0, 1.0)) * mix(1.0, clamp(dot(dirt, vec3(0.333)), 0.5, 1.2), 0.6);
           diffuseColor.rgb = mix(diffuseColor.rgb, yardEarth, packed * 0.9);
           diffuseColor.rgb *= 1.0 - pv.a * 0.55;
-          bare = max(bare, max(worn, laid));
+          bare = max(bare, worn);
           // The year turns the grass, and only the grass: not the soil, the
           // stone, the paths or a yard's packed earth.
           {
@@ -386,7 +366,7 @@ export function groundMaterial(
             float shore = 1.0 - smoothstep(-0.18, 0.04, vGroundY + (near.r + banks * 0.3) * 0.1);
             float thaw = banks + near.r * 0.16 + near.b * 0.08
               + smoothstep(0.1, 0.8, yardField) * 1.5
-              + max(worn * 1.4, laid * 1.1) + trodden * 0.15
+              + worn * 1.4 + trodden * 0.15
               + shore * 1.8;
             float depth = snowCover(uSnow) - thaw;
             // Blades stand out of what is thin.

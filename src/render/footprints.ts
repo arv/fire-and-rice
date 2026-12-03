@@ -9,7 +9,7 @@
  * slot's matrix and birth time once; the fade happens on the graphics chip
  * (a birth time against a clock), so a print costs nothing after it is
  * stamped. Slots are a ring reused oldest-first, so the pool is a fixed size
- * whatever the map. Prints skip paths and roads (packed earth takes no new
+ * whatever the map. Prints skip trails (packed earth takes no new
  * mark), water, and building floors; ones already there when a path or a
  * building arrives are dropped. A stranger in the fog leaves none, so the
  * prints cannot be used to scout the dark.
@@ -21,7 +21,7 @@ import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
 import {fogged, type Fog} from './fog.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
-import {ribbonCover, type PerPath} from './pathRibbon.ts';
+import {ribbonCover} from './pathRibbon.ts';
 
 /** How long a print stays on the ground, in seconds the view has run. */
 export const PRINT_LIFE_S = 30;
@@ -54,13 +54,10 @@ const FAR_PAST = -1e9;
  * no prints. */
 const CAPACITY = 32768;
 
-const cover: PerPath = {trail: 0, road: 0};
-
-/** Is this point on the drawn trail or road? The ground tints to dirt for
+/** Is this point on the drawn trail? The ground tints to dirt for
  * any cover at all, so the threshold is the painted fringe. */
 function onPath(map: MapView, x: number, z: number): boolean {
-  ribbonCover(map, x, z, cover);
-  return cover.trail > 0.05 || cover.road > 0.02;
+  return ribbonCover(map, x, z) > 0.05;
 }
 
 /** One print to place: on the march line at (x, y), heading `yaw`, foot

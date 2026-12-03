@@ -33,7 +33,8 @@ export interface MatchAudioInit {
   view: Pick<MatchView, 'viewCorners' | 'fog'>;
   units: SabReader;
   world: ViewWorld;
-  viewer: Owner;
+  /** The seat watching now. */
+  viewer: () => Owner;
 }
 
 export interface MatchAudio {
@@ -130,13 +131,13 @@ export function createMatchAudio(init: MatchAudioInit): MatchAudio {
       if (msg.weather) weather = msg.weather;
       const ear = listener();
       for (const event of msg.events) {
-        const cue = newsCue(event, viewer);
+        const cue = newsCue(event, viewer());
         if (cue) {
           engine.play(cue.id, {pan: ear && cue.at ? lean(ear, cue.at) : 0});
         }
       }
       if (!msg.buildings) return;
-      const {placed, gone} = watch.changes(world.buildings, viewer);
+      const {placed, gone} = watch.changes(world.buildings, viewer());
       // A reconnect's whole new picture is not news.
       if (msg.fullMap) return;
       if (placed.length > 0) {
@@ -146,7 +147,7 @@ export function createMatchAudio(init: MatchAudioInit): MatchAudio {
       for (const b of gone) {
         const at = footprintCentre(footprintOf(b));
         const heard = ear && place(ear, at);
-        if (heard && (b.owner === viewer || sees(at.x, at.y))) {
+        if (heard && (b.owner === viewer() || sees(at.x, at.y))) {
           engine.play('collapse', heard);
         }
       }
@@ -170,7 +171,7 @@ export function createMatchAudio(init: MatchAudioInit): MatchAudio {
       const due = cues.scan(units.latest, {
         now: nowMs / 1000,
         listener: ear,
-        viewer,
+        viewer: viewer(),
         sees,
       });
       for (const cue of due) engine.play(cue.id, cue);

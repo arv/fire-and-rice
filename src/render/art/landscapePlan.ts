@@ -510,7 +510,7 @@ const FLOWERS: Mix = [
   ['flowersPurple', 1],
 ];
 
-/** The small things on a tile: none where anything stands, is paved, is
+/** The small things on a tile: none where anything stands, a trail runs, is
  * built on or is someone's doorstep. */
 export function scatterAt(
   map: MapSnapshot,

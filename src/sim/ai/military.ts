@@ -432,13 +432,13 @@ function defend(
   let sheltered = 0;
   for (const b of ctx.census.buildings) {
     const held = field.inside.get(b.id);
-    if (!held || held.length < 2) continue;
+    if (!held) continue;
     if (between(centreOf(b), spot) > AI_HOME_RADIUS * 2) continue;
-    sheltered += total(held.slice(0, -1));
+    sheltered += total(held);
     out.push({
       kind: K.ungarrison,
       buildingId: b.id,
-      count: Math.min(16, held.length - 1),
+      count: Math.min(16, held.length),
     });
   }
   // Far from anything that matters, soldiers sent in a few at a time are
@@ -555,8 +555,8 @@ function leadStrays(field: Field, party: readonly Unit[]): SimCommand[] {
 
 /* Setting out. */
 
-/** Fit soldiers that could go now: those about home, and all but one in each
- * building. */
+/** Fit soldiers that could go now: those about home, and those in its
+ * buildings. */
 function ready(field: Field): Unit[] {
   // A musketeer with no powder is a weak spearman, and waits for a refill.
   const loaded = (u: Unit): boolean =>
@@ -570,14 +570,12 @@ function ready(field: Field): Unit[] {
       !isScouting(field, u),
   );
   for (const held of field.inside.values()) {
-    out.push(
-      ...held.slice(0, -1).filter(u => health(u) >= AI_FIT_HEALTH && loaded(u)),
-    );
+    out.push(...held.filter(u => health(u) >= AI_FIT_HEALTH && loaded(u)));
   }
   return out;
 }
 
-/** Order everyone but one out of the buildings these are in. */
+/** Order these out of the buildings they are in. */
 function turnOut(field: Field, units: readonly Unit[]): SimCommand[] {
   const out: SimCommand[] = [];
   for (const [buildingId, held] of field.inside) {
@@ -585,7 +583,8 @@ function turnOut(field: Field, units: readonly Unit[]): SimCommand[] {
     if (wanted.length === 0) continue;
     // The healthiest leave first, and those wanted are among them.
     const last = Math.max(...wanted.map(u => held.indexOf(u)));
-    out.push({kind: K.ungarrison, buildingId, count: Math.min(16, last + 1)});
+    const count = Math.min(16, last + 1);
+    out.push({kind: K.ungarrison, buildingId, count});
   }
   return out;
 }
@@ -815,7 +814,7 @@ function rest(field: Field): SimCommand[] {
     // They leave healthiest first, so only the leading run of those who are
     // done can be called out.
     let done = 0;
-    while (done < held.length - 1) {
+    while (done < held.length) {
       const u = held[done]!;
       if (health(u) < AI_HEALED || rises(u) || (empty(u) && holdsPowder(b))) {
         break;
@@ -843,8 +842,7 @@ function rest(field: Field): SimCommand[] {
         (empty(u) && shelters[0] !== undefined && holdsPowder(shelters[0])),
     )
     .sort((a, b) => health(a) - health(b) || a.id - b.id);
-  // One building is the shelter. The rules keep one soldier inside whatever
-  // has any, so each building used is a soldier that cannot be had back.
+  // One building is the shelter.
   for (const b of shelters.slice(0, 1)) {
     const door = doorOf(b);
     const coming = field.out.filter(u => {

@@ -64,8 +64,8 @@ export function keptTiles(
   return out;
 }
 
-/** Whether the ground of a tile takes a tree: open, unpaved ground trees grow
- * on. Asked of the world, and of the client's mirror of it. */
+/** Whether the ground of a tile takes a tree: open, with no trail, and of a
+ * kind trees grow on. Asked of the world, and of the client's mirror of it. */
 export function treeGround(map: MapView, idx: number): boolean {
   return (
     inPlayArea(map, idx % map.size, (idx / map.size) | 0) &&
@@ -76,8 +76,8 @@ export function treeGround(map: MapView, idx: number): boolean {
   );
 }
 
-/** Whether a tree could be planted on this tile: open, unpaved ground trees
- * grow on, and nobody's doorstep or beside a turned wall. */
+/** Whether a tree could be planted on this tile: ground that takes one, and
+ * nobody's doorstep or beside a turned wall. */
 export function canPlantTree(world: World, idx: number): boolean {
   return (
     treeGround(world.map, idx) &&
@@ -97,7 +97,7 @@ export function plantTree(world: World, idx: number): boolean {
 /**
  * One growth step for every sapling. A grown one waits to become a tree,
  * which walkers cannot pass, while somebody stands on it or it has been
- * paved or turned into a doorstep since it was planted.
+ * trodden or turned into a doorstep since it was planted.
  */
 function growSaplings(world: World): void {
   const {map} = world;

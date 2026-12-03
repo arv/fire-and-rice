@@ -13,7 +13,7 @@ import {FrameMeter} from '../render/frameMeter';
 import {warmGroundTextures} from '../render/groundTexture';
 import {createMatchView} from '../render/matchView';
 import {startMark} from '../render/startMark';
-import {tileCount} from '../shared/grid';
+import {inBounds, tileCount, tileIdx} from '../shared/grid';
 import {missionDef} from '../sim/defs/missions';
 import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
 import {EVERYONE, type GameEvent} from '../sim/events';
@@ -22,6 +22,7 @@ import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as EventKind from '../sim/ids/eventKindEnum.ts';
 import * as Match from '../sim/ids/matchStateEnum.ts';
+import type {Owner} from '../sim/ids/types';
 import {alertFor, setAlerts, withAlert, type Spot} from '../ui/alertView';
 import {TIER_NAMES} from '../ui/buildLock';
 import {markMissionComplete} from '../ui/campaign';
@@ -29,6 +30,8 @@ import {countdownNews, lapseNews, stillPlaying} from '../ui/endView';
 import {mountHud} from '../ui/mount';
 import {
   mission,
+  myPlayerId,
+  replayFog,
   setBriefing,
   setDebugLines,
   setFrameReading,
@@ -41,6 +44,7 @@ import {
   players,
   setOwnedTypes,
   setPlayers,
+  setReplayFog,
   setSimTick,
   setSpeed,
   setStandstill,
@@ -181,6 +185,7 @@ export async function runMatch(
         world: mirror,
         units: init.reader,
         viewer: config.myPlayerId,
+        ...(replay ? {seats: config.players.map((_, seat) => seat)} : {}),
         ...(explored ? {explored} : {}),
         onProgress: (done, of) => progressLoading(done, of),
         onContextLoss: lost =>
@@ -204,15 +209,13 @@ export async function runMatch(
       view,
       units: init.reader,
       world: mirror,
-      viewer: config.myPlayerId,
+      viewer: myPlayerId,
     });
     teardown.push(() => audio.dispose());
     /** The seat's headquarters, while it stands. */
     const homeSpot = (): Spot | undefined => {
       const hq = [...mirror.buildings.values()].find(
-        b =>
-          b.owner === config.myPlayerId &&
-          b.type === BuildingTypeId.headquarters,
+        b => b.owner === myPlayerId() && b.type === BuildingTypeId.headquarters,
       );
       if (!hq) return undefined;
       return {...footprintCentre(footprintOf(hq)), buildingId: hq.id};
@@ -258,9 +261,7 @@ export async function runMatch(
         new Set(
           [...mirror.buildings.values()]
             .filter(
-              b =>
-                b.owner === config.myPlayerId &&
-                b.state === BuildingState.built,
+              b => b.owner === myPlayerId() && b.state === BuildingState.built,
             )
             .map(b => b.type),
         ),
@@ -280,25 +281,50 @@ export async function runMatch(
         goto('?rewatch', {force: true});
       });
     };
+    /** Show a replay as a seat of it saw it, or without the fog. */
+    const watchAs = (seat: Owner, withFog: boolean): void => {
+      const moved = seat !== myPlayerId();
+      batch(() => {
+        setMyPlayerId(seat);
+        setReplayFog(withFog);
+        if (moved) {
+          controls.showBuilding(-1);
+          setAlerts([]);
+          publishOwned();
+        }
+      });
+      view.watch(seat, withFog);
+      // Where the camera is, the seat may never have been: go to its home.
+      const fog = view.fog();
+      const corners = view.viewCorners();
+      const mid = (of: 'x' | 'y'): number =>
+        Math.floor(corners.reduce((sum, c) => sum + c[of], 0) / corners.length);
+      const {size} = mirror.map;
+      const [x, y] = [mid('x'), mid('y')];
+      const dark =
+        fog && !(inBounds(x, y, size) && fog.explored[tileIdx(x, y, size)]);
+      const home = homeSpot();
+      if (dark && home) view.focusOn(home.x, home.y + 3);
+    };
     const hear = (event: GameEvent, tick: number): void => {
-      if (event.playerId !== EVERYONE && event.playerId !== config.myPlayerId) {
+      if (event.playerId !== EVERYONE && event.playerId !== myPlayerId()) {
         return;
       }
       const card = alertFor(event, {
-        viewer: config.myPlayerId,
+        viewer: myPlayerId(),
         buildingOf: id => mirror.buildings.get(id),
         home: homeSpot(),
         tick,
       });
       if (card) setAlerts(cards => withAlert(cards, card));
       if (event.kind === EventKind.prestigeCountdown) {
-        setNotice(countdownNews(event.leader, config.myPlayerId));
+        setNotice(countdownNews(event.leader, myPlayerId()));
       } else if (
         event.kind === EventKind.playerDefeated &&
-        event.loser !== config.myPlayerId
+        event.loser !== myPlayerId()
       ) {
         setNotice(
-          `${seatLabel(event.loser, config.myPlayerId)} is out of the match.`,
+          `${seatLabel(event.loser, myPlayerId())} is out of the match.`,
         );
       }
       if (event.kind === EventKind.tierUnlocked) {
@@ -319,7 +345,7 @@ export async function runMatch(
       view.focusOn(x, y);
       if (buildingId === undefined) return;
       const there = mirror.buildings.get(buildingId);
-      if (there?.owner === config.myPlayerId) controls.showBuilding(buildingId);
+      if (there?.owner === myPlayerId()) controls.showBuilding(buildingId);
     };
 
     // A loaded save knows its own seats and mission; the URL that loaded it
@@ -384,12 +410,21 @@ export async function runMatch(
                 charge: () => controls.charge(),
               },
             }),
+        ...(replay
+          ? {
+              watch: {
+                recorder: config.myPlayerId,
+                as: seat => watchAs(seat, replayFog()),
+                fog: on => watchAs(myPlayerId(), on),
+              },
+            }
+          : {}),
         onGroup: digit => controls.recall(digit),
         onJump: jump,
         onShowOwn: type => {
           const own = [...mirror.buildings.values()].find(
             b =>
-              b.owner === config.myPlayerId &&
+              b.owner === myPlayerId() &&
               b.type === type &&
               b.state === BuildingState.built,
           );
@@ -407,7 +442,9 @@ export async function runMatch(
             }),
         minimap: {
           world: mirror,
-          viewer: config.myPlayerId,
+          get viewer() {
+            return myPlayerId();
+          },
           units: init.reader,
           fog: () => view.fog(),
           viewCorners: () => view.viewCorners(),
@@ -431,7 +468,7 @@ export async function runMatch(
         if (news) setStats(held => applyStats(held, news));
         // Before the events, so that a new countdown's news wins over the
         // old one's end.
-        const lapsed = lapseNews(outcome(), msg.outcome, config.myPlayerId);
+        const lapsed = lapseNews(outcome(), msg.outcome, myPlayerId());
         if (lapsed) setNotice(lapsed);
         setOutcome(msg.outcome);
         // A replay stops itself at the end of its log, and says so.
@@ -440,7 +477,7 @@ export async function runMatch(
           setMission(msg.mission);
           const won =
             msg.outcome.state === Match.over &&
-            msg.outcome.winner === config.myPlayerId;
+            msg.outcome.winner === myPlayerId();
           const key = missionKey();
           if (won && key && !replay) markMissionComplete(key);
         }
@@ -450,7 +487,7 @@ export async function runMatch(
         for (const event of msg.events) hear(event, msg.tick);
         // A seat that is out has the end screen, not a pile of notices
         // about everything it has just lost.
-        if (!stillPlaying(msg.outcome, players(), config.myPlayerId)) {
+        if (!stillPlaying(msg.outcome, players(), myPlayerId())) {
           setAlerts([]);
         }
         if (msg.buildings) {

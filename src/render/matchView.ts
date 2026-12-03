@@ -3,7 +3,7 @@
  * puts the layers together and answers what is under the pointer.
  */
 import * as THREE from 'three';
-import type {BuildingSnap, StructuralUpdate} from '../protocol/messages.ts';
+import type {BuildingSnap} from '../protocol/messages.ts';
 import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {doorTile, footprintOf, isTurned} from '../sim/footprint.ts';
@@ -51,6 +51,7 @@ import {
 import {People} from './people.ts';
 import {nearestPerson} from './picking.ts';
 import {angleTurn} from './piles.ts';
+import {RainFall} from './rainFall.ts';
 import {ReachLayer} from './reachLayer.ts';
 import {yearLook} from './seasonLook.ts';
 import type {Mark} from './selectionLayer.ts';
@@ -65,7 +66,8 @@ import {WorkMarks} from './workMarks.ts';
 const PICK_RADIUS = 14;
 /** How often the fog is worked out again. */
 const FOG_MS = 200;
-const SHADOW_MAP = 2048;
+const SHADOW_MAP = 1024;
+const SHADOW_BLUR = 2.5;
 
 /** Not part of the contract: for the test scene. */
 export interface ViewStats {
@@ -130,17 +132,8 @@ function outline(colour: number): THREE.Mesh {
   return mesh;
 }
 
-/** The fog's end: the match is over, or the watching seat is out of it
- * (the server's seesAll, server/src/sync.ts). */
-function seesEverything(msg: StructuralUpdate, viewer: Owner): boolean {
-  return (
-    msg.outcome.state === Match.over ||
-    msg.players?.some(p => p.id === viewer && !p.alive) === true
-  );
-}
-
 /** The ground that wants a worn yard and shaded feet: every building's
- * square but a field's, a road's or a pier's, which are ground already, and
+ * square but a field's or a pier's, which are ground already, and
  * a fishery's, which is on piles. */
 function yardsOf(buildings: Iterable<BuildingSnap>): Mark[] {
   const out: Mark[] = [];
@@ -149,7 +142,6 @@ function yardsOf(buildings: Iterable<BuildingSnap>): Mark[] {
     if (b.type === BuildingTypeIds.teaPlantation) continue;
     const def = buildingDef(b.type);
     if ('nearWater' in def && def.nearWater) continue;
-    if ('isRoad' in def && def.isRoad) continue;
     // A fishery stands on piles at the bank, off the middle of its tile.
     if (b.type === BuildingTypeIds.fishery) continue;
     if (b.type === BuildingTypeIds.harbour) {
@@ -200,7 +192,8 @@ export function createMatchView(
   init: MatchViewInit,
   given?: THREE.WebGLRenderer,
 ): WorldView {
-  const {canvas, world, units, viewer} = init;
+  const {canvas, world, units} = init;
+  let {viewer} = init;
   // On a dense screen, edges go unsmoothed: at 5K the smoothing cost more than
   // it showed (Erik's choice). On any other the steps are twice as big.
   const renderer =
@@ -223,6 +216,9 @@ export function createMatchView(
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
   sun.shadow.bias = -0.0005;
+  // How wide the shadow's edge is blurred, in shadow-map texels
+  // (shadowEdges.ts takes four reads round it).
+  sun.shadow.radius = SHADOW_BLUR;
   sun.shadow.normalBias = 0.03;
   const sky = new THREE.HemisphereLight(SKY_LIGHT, GROUND_BOUNCE, SKY_STRENGTH);
   scene.add(sky, sun, sun.target);
@@ -270,7 +266,7 @@ export function createMatchView(
   const lightNow = new THREE.Vector3();
 
   const camera = new Camera(canvas, world.map, init.wholeMapZoom ?? false);
-  const fog = new Fog(world.map.size, viewer, init.explored);
+  const fog = new Fog(world.map.size, viewer, init.explored, init.seats);
   const ground = new Ground(world.map, fog);
   // Standing clumps of grass; ?clumps=0 leaves them out, to compare.
   const grass =
@@ -298,6 +294,7 @@ export function createMatchView(
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
   const weather = new WeatherLayer(world.map);
+  const rain = new RainFall(world);
   const reachPaint = new ReachLayer(world.map);
   const workMarks = new WorkMarks(world.map);
   let shownReach: ViewReach | null = null;
@@ -336,6 +333,7 @@ export function createMatchView(
     people.group,
     overlay.group,
     weather.group,
+    rain.group,
     reachPaint.group,
     workMarks.group,
     marks.group,
@@ -556,6 +554,13 @@ export function createMatchView(
     });
     return held;
   };
+  // The fog's end: the match is over, or the watching seat is out of it (the
+  // server's seesAll, server/src/sync.ts), or a replay's watcher wants none.
+  let over = false;
+  const out = new Set<Owner>();
+  let fogWanted = true;
+  const settleFog = (): boolean =>
+    fog.setOpen(over || out.has(viewer) || !fogWanted);
   /** Set while the view is released: the renderer is the next view's. */
   let handedOn = false;
 
@@ -564,8 +569,11 @@ export function createMatchView(
       if (msg?.explored) fog.remember(msg.explored);
       // A decided match hides nothing, and neither does being out of one:
       // the server then sends everything.
-      const lifted =
-        msg !== undefined && seesEverything(msg, viewer) && fog.lift();
+      if (msg) {
+        over ||= msg.outcome.state === Match.over;
+        for (const p of msg.players ?? []) if (!p.alive) out.add(p.id);
+      }
+      const lifted = settleFog();
       const tiles = changes.allTiles ? null : changes.tiles;
       ground.refresh(tiles);
       grass?.refresh(tiles, world.buildings);
@@ -594,6 +602,7 @@ export function createMatchView(
         // little of it while snow lingers into spring.
         winterness = Math.max(look.winterLight, look.groundSnow * 0.6);
         if (msg.weather) weather.set(msg.weather);
+        if (msg.weather) rain.set(msg.weather);
       }
       if (
         changes.buildings ||
@@ -674,6 +683,7 @@ export function createMatchView(
       buildings.frame(gameMs, goods, markers, frustum);
       landscape?.frame(gameMs, frustum, camera.target.x, camera.target.z);
       grass?.frame(frustum);
+      rain.frame(gameMs, dt, camera.target.x, camera.target.z);
       goods.end();
       markers.end();
       renderer.render(scene, camera.three);
@@ -813,6 +823,18 @@ export function createMatchView(
       ].map(([x, y]) => planeAt(x!, y!));
     },
     fog: () => fog.grids(),
+    watch(seat, withFog) {
+      viewer = seat;
+      fogWanted = withFog;
+      fog.watch(seat);
+      buildings.watch(seat);
+      people.watch(seat);
+      settleFog();
+      units.poll(performance.now());
+      fog.update(units.latest, world.buildings.values());
+      buildings.update(world.buildings);
+      showMarks();
+    },
     resize,
     dispose() {
       disposed = true;
@@ -831,6 +853,7 @@ export function createMatchView(
       markers.dispose();
       overlay.dispose();
       weather.dispose();
+      rain.dispose();
       reachPaint.dispose();
       workMarks.dispose();
       marks.dispose();

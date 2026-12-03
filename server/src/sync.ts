@@ -299,7 +299,7 @@ function seesAll(world: World, seatId: number): boolean {
 
 /** Show a seat that now sees everything (seesAll) the ground it was kept
  * from: without it the lifted fog shows rival villages that were never
- * scouted with grass through their floors and no roads between them. Once:
+ * scouted with grass through their floors and no trails between them. Once:
  * the deltas after it keep the seat current. */
 function liftFog(world: World, view: SeatView): void {
   view.liftedFog = true;

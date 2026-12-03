@@ -11,9 +11,12 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   `japan`**: merge it there when milestone 1 is ready, after asking Erik.
   `main` and `stable` are left alone.
 - **Square grid.**
-- **Kept** from the current game: roads and paving (the hand-off says there
-  are no roads; roads come back, flags do not), saves and replays, the map
-  editor, and a **new** campaign.
+- **Kept** from the current game: saves and replays, the map editor, and a **new**
+  campaign.
+- **No roads** (2026-12-03): people wear trails, and nobody lays a road. Erik:
+  "I don't think roads are in the game anymore", and "Yes, remove it" to the
+  code left over from them. This replaces an earlier decision to bring roads
+  back.
 - **Dropped:** wheelbarrows and sleds. Pack horses and boats replace them.
 - **Tier I stays tight**, as written: no tools or spears are made there.
 - Multiplayer keeps today's design: one server owns the world, ticks it and
@@ -83,6 +86,20 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   ones are goods, for samurai. As built, a stable's next horse replaces a pack
   horse it has lost.
 
+- **Abilities without orders** (2026-12-03): "Make the Musketeers automatic
+  volley", and the samurai charge too "unless there's a spear wall". As built
+  (the rest are first guesses): a loaded musketeer fires at an enemy soldier
+  in range unless it is under a plain move, and stands a second to the shot,
+  never at civilians or buildings; a samurai going after an enemy soldier
+  charges unless an enemy spear wall is within its acquire radius, and never
+  while holding. V and C still work by hand.
+- **Emptying a garrison** (2026-12-03): the player may send out every
+  soldier. Asked "Why can't I take out all the soldiers from the fort?" and
+  then whether to allow it, Erik answered "Yes, allow it". This replaces the
+  hand-off's "keeping at least one inside" (section 10). The computer may do
+  the same ("Also allow the computer to send all the units out."): to defend,
+  to attack and when its wounded have healed. The guard its profile keeps at
+  home still limits its attacks.
 - **Population cap:** soldiers count against it, so the army and the economy
   compete for room.
 - **Making soldiers:** both ways. The player orders them one at a time at the
@@ -164,7 +181,9 @@ the playtest where each first matters.
    and lose 2; 2 are not enough; a charging samurai beats 3; without the bonus
    it takes 5 (the hand-off says 6). The cost: ten musketeers volleying kill a
    fresh samurai 38% of the time, not "usually", and a samurai kills a
-   musketeer in melee in 2.6 s.
+   musketeer in melee in 2.6 s. Since samurai charge by themselves
+   (2026-12-03), 3 marching ashigaru fall just short of one (it is left with
+   30 HP); 3 braced in a spear wall still bring it down and lose 2.
 2. **Reference economy.** It needs 6 sickles (3 exist), 4 axes (3), 11
    garrison soldiers (at most 8), tier II foresters and a fort (which is tier
    II). Because tier I stays tight, treat it as an early tier II target.
@@ -188,7 +207,6 @@ the playtest where each first matters.
 ## Open questions (ask when the task reaches them)
 
 - Carrier model (1B proposes it before building it).
-- Roads: how they are laid and what they cost now that there is no research.
 - Game name, player trade.
 
 ## Tasks
@@ -266,13 +284,11 @@ debug overlay passes through as data). Still shared in practice:
   command screen's coordinates, the path scratch and the wire's size check.
   All read it from there; 1C's camera limits should too.
 - A new command or event is a contract commit (`commands.ts`, `events.ts`).
-  Roads (`layRoad`, `removeRoad`) have placeholder payloads for 1B to revise.
 
 **Progress:** all of wave 1 is merged (2026-11-30). Milestone 1 is waiting
 for Erik to play it. For that playtest: tier I has no forester, and 1B says a
-woodcutter uses up the trees in reach in about 8 minutes; paving works only as
-a speed value, and what unlocks it without research is open; the carrying,
-production and trail numbers are guesses.
+woodcutter uses up the trees in reach in about 8 minutes; the carrying, production
+and trail numbers are guesses.
 
 **Gate:** Erik plays it. The hand-off: if watching the chain is not
 satisfying, stop and fix it before anything else.
@@ -440,14 +456,18 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | A game starts in under a second (Erik) | Merged: 0.7 s from the menu (was 1.1), 1.4 s on a reload (4.0), 2.4 s on a first load (5.3), best of three. The dev server keeps the assembled art in `.cache/art-pack`, never committed; `?pack=0` builds it the old way; `tools/perf/startup.mjs` measures. Compressed textures are the next step |
 | A paused building lets its worker go (Erik) | Built: the worker leaves and takes the tool back to a store; resuming calls a new one. The opponent still counts its paused buildings as its own. Replay 111 |
 | Pack horses fetch what is near (Erik) | Built: a horse takes the loads with the least walking per good, the way to them included, not the longest haul first. Replay 111 |
-| Winter look (Erik) | Built in the cloud (`arv/winter-look`), shown to Erik on 2026-12-02; merged on the private repo by its own session (`a5f42347`). The blotchy spring snow, the flat grey bare ground and most of the dry tufts were fixed on 2026-12-03 (`SNOW_BANKS` in `src/render/wearNoise.ts`). Left: nearly bare roofs in midwinter |
+| Winter look (Erik) | Built in the cloud (`arv/winter-look`), shown to Erik on 2026-12-02; merged on the private repo by its own session (`a5f42347`). The blotchy spring snow, the flat grey bare ground and most of the dry tufts were fixed on 2026-12-03 (`SNOW_BANKS` in `src/render/wearNoise.ts`). Left: nearly bare roofs in midwinter. Bare trees had vanished whole, trunk and all; since 2026-12-03 they stand with crooked twigs and a dusting of snow |
 | Turn buildings to any angle (Erik: "add free form rotate") | Merged: press, drag and release while placing. A turned building keeps the tiles along its sides clear. Paddies, plantations, fisheries and harbours turn by quarters. Untried on a touch screen. Saves from before still load. Replay 114 |
 | Walking, turning and fighting (Erik: "it just looks very jerky", "the steps don't match the speed", "walking a little bit too fast") | Merged: eased turns and rounded corners, planted feet, people run at the normal pace and walk when slow, blows with a wind-up and recovery; `WALK_SPEED` 1.35, was 1.5. Not looked at in a real battle. Replay 115 |
 | Scarce logs build before they feed the kiln (Erik: "I feel like the logs are not being prioritized for buildings") | Done: a workshop out of a good waits behind the sites and upgrades ahead of it in that good's list. Replay 116 |
 | Round reaches for shrines, temples, scribe houses, castle towns and garrisons (Erik: true circles) | Merged: about as many tiles as the old squares. Over 160 seeds of the raid test the raided computer was overrun 19 times, 14 before: perhaps chance. Only the shrine's ring was looked at in game. Replay 117 |
+| Watch a replay as any player, and without fog (Erik) | Merged: "Watch as" and "Fog of war" stand where the build menu does (`src/ui/WatchPanel.tsx`). Each seat keeps its own explored ground. A replay that starts from a save knows only the recorder's; the others' starts empty |
 | What the smith is making (Erik) | Merged: the smithy's panel shows the good its smith is forging |
 | Get the match ready on the menu (Erik: "preload the materials and stuff from the start screen") | Merged: the menu draws a hidden rehearsal match and hands its renderer and worker to the match ([art.md](art.md#start-up-and-the-pack)). On the Mac, Start to first picture is 0.35–0.5 s after 12 s on the menu (was 2.0–2.3); no faster on a first visit after 1.5–3 s there. A second match is not measured |
-| Rain with particles (Erik) | First version on `arv/rain-particles`; not measured, shown or merged |
+| Rain with particles (Erik) | Merged (`src/render/rainFall.ts`): streaks, splashes and rings on water, driven hard under a typhoon. No clear cost in frame rate at 1440p or 5K, but the zoomed-out runs were noisy. Rain days still have hard, sunny shadows |
+| Emptying a garrison (Erik) | Merged for the player and the computer. Replay 119 |
+| Softer shadows | Merged: four reads of a shadow map half as fine, blurred together. No clear cost at 1440p or 5K, in noisy runs. The snow on trees from the same branch was left out: the winter look replaced it |
+| No roads (Erik) | Done: what was left of them is out of the rules, the drawing and the test scene |
 
 ### What is left
 
@@ -456,6 +476,10 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 
 | Task | State |
 |---|---|
+| Smoother running and fighting (Erik) | In the cloud, `arv/unit-motion` |
+| Warmer, livelier lighting (Erik: "it feels very sterile") | In the cloud, `arv/warm-light` |
+| Particle smoke for the smithy and smelter (Erik) | In the cloud, `arv/smoke-particles` |
+| A smelter that clearly looks new (Erik: "I still see the old one") | In the cloud, `arv/smelter-redesign` |
 
 Not started:
 

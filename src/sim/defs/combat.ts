@@ -31,6 +31,8 @@ export const VOLLEY_HIT_CHANCE = 0.7;
 export const VOLLEY_HIT_CHANCE_RAIN = 0.3;
 /** Gunpowder a musketeer carries; one shot uses one. */
 export const MUSKET_AMMO = 3;
+/** How long a musketeer stands to its shot before it goes on (guess). */
+export const VOLLEY_STAND_TICKS = seconds(1);
 
 export const CHARGE_SPEED = 2;
 export const CHARGE_TICKS = seconds(3);

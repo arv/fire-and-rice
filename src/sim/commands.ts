@@ -34,15 +34,12 @@ import {
 
 /** Units one order may name. */
 export const MAX_ORDER_UNITS = 1024;
-/** Tiles one road order may name. */
-export const MAX_ROAD_TILES = 512;
 /** Orders accepted from one client frame. */
 export const MAX_COMMANDS_PER_BATCH = 64;
 
 const coord = int(0, gridFor(MAX_MAP_SIZE) - 1);
 const id = int(0);
 const unitIds = list(id, MAX_ORDER_UNITS);
-const tiles = list(int(0, gridFor(MAX_MAP_SIZE) ** 2 - 1), MAX_ROAD_TILES);
 const good = oneOf(GOOD_IDS);
 const building = oneOf(BUILDING_TYPE_IDS);
 
@@ -74,7 +71,7 @@ const PAYLOADS = {
     y: coord,
   }),
   [K.garrison]: record({unitIds, buildingId: id}),
-  /** Order soldiers out (one always stays). */
+  /** Order soldiers out, as many as `count`. */
   [K.ungarrison]: record({buildingId: id, count: int(1, 16)}),
   /** `angle` turns it off the quarters: 256 steps to a turn, with `facing`
    * the side nearest it (footprint.ts). Left out, or -1, it is the facing's
@@ -90,10 +87,6 @@ const PAYLOADS = {
   [K.setPaused]: record({buildingId: id, paused: bool()}),
   /** "Supply this site first". */
   [K.setSitePriority]: record({buildingId: id, priority: bool()}),
-  /** Paving. How roads are laid and what they cost is an open question
-   * (docs/rebuild/plan.md); task 1B may change these two. */
-  [K.layRoad]: record({tiles}),
-  [K.removeRoad]: record({tiles}),
   [K.upgrade]: record({buildingId: id, upgrade: oneOf(UPGRADE_IDS)}),
   /** Who gets a contested good first: consumers, best first. */
   [K.setDistribution]: record({

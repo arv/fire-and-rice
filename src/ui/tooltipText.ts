@@ -323,8 +323,8 @@ const UNIT_WORDS: Readonly<Record<UnitTypeId, string>> = {
   [U.packHorse]: 'Carries more than a settler, and is not slowed by slopes.',
   [U.boat]: `Takes up to ${unitDef(U.boat).carry} goods between your harbours. It takes no orders and cannot be harmed.`,
   [U.ashigaru]: `Spearmen: ${SPEAR_VS_MOUNTED}× damage to mounted enemies. Can set a spear wall.`,
-  [U.musketeer]: `Gunners, weak hand to hand. Their volley uses up the ${MUSKET_AMMO} gunpowder each carries.`,
-  [U.samurai]: 'Mounted swordsmen: fast and strong. Can charge.',
+  [U.musketeer]: `Gunners, weak hand to hand. They fire by themselves, and each shot uses one of the ${MUSKET_AMMO} gunpowder they carry.`,
+  [U.samurai]: 'Mounted swordsmen: fast and strong. They charge by themselves.',
 };
 
 export function unitWords(kind: UnitTypeId): string {
@@ -345,8 +345,13 @@ export function armTip(kind: UnitTypeId, note: string | null): TipContent {
 /** The abilities, as the command card explains them. */
 export const SPEAR_WALL_WORDS =
   'Brace where they stand: less damage taken, and a trebled first blow on a charging enemy. Again, or a move order, ends it.';
-export const VOLLEY_WORDS = `Fire at a spot; those more than ${VOLLEY_RANGE} tiles off walk up first. Each shot spends one gunpowder and hits ${percent(VOLLEY_HIT_CHANCE)}% of the time, ${percent(VOLLEY_HIT_CHANCE_RAIN)}% in rain.`;
-export const CHARGE_WORDS = `Double speed for ${seconds(CHARGE_TICKS)} s and a doubled first blow. Ready again after ${seconds(CHARGE_COOLDOWN_TICKS)} s.`;
+export const VOLLEY_WORDS = `Loaded musketeers fire by themselves at enemy soldiers in range. To fire at a spot, use this: those more than ${VOLLEY_RANGE} tiles off walk up first. Each shot spends one gunpowder and hits ${percent(VOLLEY_HIT_CHANCE)}% of the time, ${percent(VOLLEY_HIT_CHANCE_RAIN)}% in rain.`;
+export const CHARGE_WORDS = `Double speed for ${seconds(CHARGE_TICKS)} s and a doubled first blow. Ready again after ${seconds(CHARGE_COOLDOWN_TICKS)} s. Samurai also charge by themselves at enemy soldiers, unless a spear wall is near or they hold.`;
+
+export const WATCH_AS_WORDS =
+  'See the match as this player did: their stores, their people and what they could see.';
+export const REPLAY_FOG_WORDS =
+  'Hide what this player could not see. Off shows the whole map.';
 
 export const ATTACK_MOVE_WORDS =
   'Then click a spot to walk there, fighting enemies on the way, or an enemy to attack it. Only soldiers fight.';
