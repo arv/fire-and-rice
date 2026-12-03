@@ -467,7 +467,7 @@ from `tools/art`.
   second row), so cadence stays near a real runner's (about 3 steps a second
   at 5.4 m/s, 3.6 on a road) and no foot slides (`gait.test.ts`). A clip
   being left goes on playing under the new one while it fades.
-- **Fighting.** Spearman and musketeer each have two blows (`fight`,
+- **Fighting.** Spearman, musketeer and rider each have two blows (`fight`,
   `fight2`) picked blow by blow; both start and end on the same guard and
   land at the same moment. Whoever is struck flinches (`hit`, blended in for
   a third of a second) as the blow lands, 0.15 s after the sim strikes. A

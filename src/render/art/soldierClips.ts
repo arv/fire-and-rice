@@ -330,6 +330,27 @@ export function slash(rig: Rig, t: number): void {
   rig.turn('lowerarm_r', 'x', 20 - 50 * cocked + 14 * through);
 }
 
+/** The rider's other cut, which can follow the first: the sword taken
+ * back across to the left shoulder, the body wound round with it, and swept
+ * down and out to the right, unwinding; then back to where the first cut
+ * starts. It lands when that one does. */
+export function sweep(rig: Rig, t: number): void {
+  const raised = ramp(t, 0.05, 0.5);
+  const cut = blow(t, 0.55, SLASH_LANDS);
+  const back = ramp(t, SLASH_LANDS + 0.06, 1);
+  const cocked = raised * (1 - cut);
+  const through = cut * (1 - back);
+  rig.turn('spine_02', 'y', -16 + 40 * cocked - 36 * through);
+  rig.turn('spine_01', 'x', 14 - 6 * cocked + 14 * through);
+  rig.turn('spine_01', 'z', -8 * cocked + 12 * through);
+  rig.turn('upperarm_r', 'x', 34 - 70 * cocked + 6 * through);
+  rig.turn('upperarm_r', 'z', -SWEEP_ACROSS * cocked - 33 * through);
+  rig.turn('lowerarm_r', 'x', 20 - 46 * cocked + 10 * through);
+}
+
+/** Degrees the sword arm is brought across the chest for the sweep. */
+const SWEEP_ACROSS = 55;
+
 /** Low over the horse's neck, the sword held out ahead, point first. */
 export function rideDown(rig: Rig, t: number, {tool}: Mover): void {
   const a = t * TAU;

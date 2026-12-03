@@ -20,6 +20,7 @@ import {
   slash,
   SLASH_SECONDS,
   spearCharge,
+  sweep,
   thrust,
   THRUST_SECONDS,
 } from './soldierClips.ts';
@@ -246,6 +247,7 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
       clip('walk', 1, t => riding(rig, t, true)),
       clip('idle', 3, t => riding(rig, t, false)),
       clip('fight', SLASH_SECONDS, t => slash(rig, t)),
+      clip('fight2', SLASH_SECONDS, t => sweep(rig, t)),
       clip('hit', 1 / 30, () => flinch(rig, mover)),
       clip('charge', 1, t => rideDown(rig, t, mover)),
       clip('death', 1, t => falling(rig, t, mover)),
