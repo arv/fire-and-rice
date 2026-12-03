@@ -1,8 +1,10 @@
 /**
  * Where the paths lie, as a picture for the ground to read
- * (groundTexture.ts): red is how much of a point a trail covers, blue how
- * packed the earth is by a building and alpha the shade at its foot, several
- * texels to the tile. Being part of the ground's
+ * (groundTexture.ts): red is how much of a point a trail covers, green how
+ * busy the ground there is (how many trails run close by, which in snow
+ * decides how far it is trodden through to the earth), blue how packed the
+ * earth is by a building and alpha the shade at its foot, several texels to
+ * the tile. Being part of the ground's
  * own paint, a path follows every slope, dims with the fog and takes the
  * snow, with no skin over the ground to float or flicker.
  */
@@ -17,6 +19,9 @@ export interface Yard {
   /** Its building's turn about its middle, where it stands off the
    * quarters. */
   turn?: number;
+  /** How busy it is, 0..1: a headquarters is trodden through to the earth
+   * in snow. */
+  busy?: number;
 }
 
 /** How far past a footprint, in tiles, the packed earth fades out. */
@@ -35,11 +40,23 @@ export const PATH_TEXELS = 8;
  * through a tile looks two tiles round for a stair, and a band spills less
  * than a tile beyond it. */
 const REACH = 3;
+/** How far, in tiles, the trails round a point count toward how busy it is;
+ * no further than REACH, which repaints what it can change. */
+const BUSY_REACH = 2.5;
+/** The weighted count of trail tiles round a point on a lone trail, and that
+ * which counts as busy through and through: a little more than ground wholly
+ * trodden (about 6.8), so that even a crossing keeps some snow. */
+const BUSY_LONE = 2.8;
+const BUSY_MOST = 7.5;
 
 export class PathPaint {
   readonly texture: THREE.DataTexture;
   readonly pixels: Uint8Array;
   #map: PathMap;
+  /** How busy each texel is by the trails round it, and by the yard it is
+   * in: green is the greater. */
+  #trailBusy: Uint8Array;
+  #yardBusy: Uint8Array;
   /** The tiles that may hold paint: those with a trail on or next to them
    * when last painted. */
   #painted: Uint8Array;
@@ -52,6 +69,8 @@ export class PathPaint {
     this.#painted = new Uint8Array(map.size * map.size);
     const side = map.size * PATH_TEXELS;
     this.pixels = new Uint8Array(side * side * 4);
+    this.#trailBusy = new Uint8Array(side * side);
+    this.#yardBusy = new Uint8Array(side * side);
     const lines: TileLines = new Map();
     for (let y = 0; y < map.size; y++) {
       for (let x = 0; x < map.size; x++) this.#bake(x, y, lines);
@@ -87,7 +106,7 @@ export class PathPaint {
   setYards(yards: readonly Yard[]): void {
     const next = new Map<string, Yard>();
     for (const y of yards)
-      next.set(`${y.x},${y.y},${y.side},${y.turn ?? 0}`, y);
+      next.set(`${y.x},${y.y},${y.side},${y.turn ?? 0},${y.busy ?? 0}`, y);
     const changed: Yard[] = [];
     for (const [key, y] of this.#yards) if (!next.has(key)) changed.push(y);
     for (const [key, y] of next) if (!this.#yards.has(key)) changed.push(y);
@@ -126,6 +145,7 @@ export class PathPaint {
           const py = (v + 0.5) / PATH_TEXELS;
           let packed = 0;
           let shade = 0;
+          let busy = 0;
           for (const y of near) {
             let qx = px;
             let qy = py;
@@ -149,13 +169,21 @@ export class PathPaint {
               y.y + y.side - qy,
             );
             const d = outside > 0 ? outside : -Math.max(inside, 0);
-            packed = Math.max(packed, 1 - smooth(0.05, YARD_FEATHER, d));
+            const yard = 1 - smooth(0.05, YARD_FEATHER, d);
+            packed = Math.max(packed, yard);
+            busy = Math.max(busy, yard * (y.busy ?? 0));
             shade = Math.max(
               shade,
               (1 - smooth(-0.1, SHADE_OUT, d)) * smooth(-SHADE_IN, -0.1, d),
             );
           }
-          const at = (v * side + u) * 4;
+          const texel = v * side + u;
+          const at = texel * 4;
+          this.#yardBusy[texel] = Math.round(busy * 255);
+          this.pixels[at + 1] = Math.max(
+            this.#trailBusy[texel]!,
+            this.#yardBusy[texel]!,
+          );
           this.pixels[at + 2] = Math.round(packed * 255);
           this.pixels[at + 3] = Math.round(shade * 255);
         }
@@ -212,18 +240,39 @@ export class PathPaint {
       const v = ty * PATH_TEXELS + row;
       for (let col = 0; col < PATH_TEXELS; col++) {
         const u = tx * PATH_TEXELS + col;
-        const cover = near
-          ? ribbonCover(
-              this.#map,
-              (u + 0.5) / PATH_TEXELS,
-              (v + 0.5) / PATH_TEXELS,
-              lines,
-            )
-          : 0;
-        this.pixels[(v * side + u) * 4] = Math.round(cover * 255);
+        const px = (u + 0.5) / PATH_TEXELS;
+        const py = (v + 0.5) / PATH_TEXELS;
+        const cover = near ? ribbonCover(this.#map, px, py, lines) : 0;
+        const texel = v * side + u;
+        this.pixels[texel * 4] = Math.round(cover * 255);
+        this.#trailBusy[texel] =
+          cover > 0 ? Math.round(this.#busy(px, py) * 255) : 0;
+        this.pixels[texel * 4 + 1] = Math.max(
+          this.#trailBusy[texel]!,
+          this.#yardBusy[texel]!,
+        );
       }
     }
     return true;
+  }
+
+  /** How busy the ground at a point is, 0 on a lone trail to 1 where many
+   * meet, smoothly from point to point. */
+  #busy(px: number, py: number): number {
+    const {size, pathLevel} = this.#map;
+    let sum = 0;
+    const r = Math.ceil(BUSY_REACH);
+    const tx = Math.floor(px);
+    const ty = Math.floor(py);
+    for (let y = ty - r; y <= ty + r; y++) {
+      for (let x = tx - r; x <= tx + r; x++) {
+        if (x < 0 || y < 0 || x >= size || y >= size) continue;
+        if (pathLevel[y * size + x] === 0) continue;
+        const d = Math.hypot(x + 0.5 - px, y + 0.5 - py);
+        sum += Math.max(0, 1 - d / BUSY_REACH);
+      }
+    }
+    return smooth(BUSY_LONE, BUSY_MOST, sum);
   }
 
   #trailNear(tx: number, ty: number): boolean {
