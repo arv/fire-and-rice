@@ -34,6 +34,7 @@ import type {BuildingTypeId} from '../../sim/ids/types.ts';
 import type {PaddyLook} from '../buildingModels.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {bakeGroup} from './bake.ts';
+import type {Hearth} from './forgeFire.ts';
 
 export interface ArtModel {
   /** In metres. */
@@ -42,6 +43,8 @@ export interface ArtModel {
   height: number;
   /** Where smoke leaves it while it works, in tiles about the middle. */
   chimney: {x: number; y: number; z: number} | null;
+  /** The fire in its hearth, in tiles about the middle (forgeFire.ts). */
+  hearth?: Hearth | null;
   /** Where its worker stands at work, in tiles about the middle and above the
    * floor, and the way it faces as the view turns people. */
   post?: {x: number; y: number; z: number; heading: number} | null;
@@ -401,7 +404,7 @@ export class BuildingKit {
     this.revision++;
   }
 
-  #build(recipe: BuildingRecipe): Promise<ArtModel> {
+  async #build(recipe: BuildingRecipe): Promise<ArtModel> {
     const side = recipe.size;
     // A field brings its own edge, bent onto the ground (tools/art/lib/
     // field.ts): it stands as a terrace, with no footing. Nor has one that
@@ -411,7 +414,14 @@ export class BuildingKit {
       ? [...recipe.parts]
       : [...recipe.parts, ...footing(side)];
     if (!recipe.parts.some(p => 'flag' in p)) parts.push(ownBanner(side));
-    return this.#parts(recipe.key, side, parts, recipe.smoke, recipe.post);
+    const made = await this.#parts(
+      recipe.key,
+      side,
+      parts,
+      recipe.smoke,
+      recipe.post,
+    );
+    return {...made, hearth: hearthOf(recipe.hearth)};
   }
 
   async #parts(
@@ -452,4 +462,20 @@ export class BuildingKit {
       triangles: geometry.index!.count / 3,
     };
   }
+}
+
+/** A recipe's hearth, in tiles. */
+function hearthOf(hearth: BuildingRecipe['hearth']): Hearth | null {
+  if (!hearth) return null;
+  const [x, y, z] = hearth.at;
+  return {
+    x: x / METRES_PER_TILE,
+    y: y / METRES_PER_TILE,
+    z: z / METRES_PER_TILE,
+    long: hearth.size[0] / 2 / METRES_PER_TILE,
+    wide: hearth.size[1] / 2 / METRES_PER_TILE,
+    flame: hearth.flame / METRES_PER_TILE,
+    tongues: hearth.tongues,
+    sparks: hearth.sparks ?? 0,
+  };
 }

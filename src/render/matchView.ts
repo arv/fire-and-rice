@@ -397,7 +397,7 @@ export function createMatchView(
     if (grown) {
       nodes.group.visible = false;
       ground.useWater(grown.water.material);
-      buildings.useSmoke(grown.smoke);
+      buildings.useSmoke(grown.smoke, grown.fire);
       scene.add(grown.group);
     }
     showMarks();

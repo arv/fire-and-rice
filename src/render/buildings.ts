@@ -36,6 +36,7 @@ import type {
 import type {MapView} from '../sim/map.ts';
 import type {ArtModel} from './art/buildingKit.ts';
 import type {BuildingLayer} from './art/buildingLayer.ts';
+import type {ForgeFire} from './art/forgeFire.ts';
 import {jettyPieces, pierPieces, type JettyPiece} from './art/jettyPieces.ts';
 import {smokeKindOf, type Smoke} from './art/smoke.ts';
 import {
@@ -290,8 +291,10 @@ export class Buildings {
   #art: BuildingLayer | null = null;
   /** The room each good takes: the stand-ins' until the art's. */
   #specs: PileSpecs | undefined;
-  /** The art's smoke, in place of the stand-in puffs. */
+  /** The art's smoke, in place of the stand-in puffs, and the fire in its
+   * hearths. */
   #plumes: Smoke | null = null;
+  #flames: ForgeFire | null = null;
   /** The art kit's, when the buildings were last made from it. */
   #artRevision = 0;
   #last: ReadonlyMap<EntityId, BuildingSnap> = new Map();
@@ -350,10 +353,11 @@ export class Buildings {
     return due;
   }
 
-  /** Chimneys smoke into the art's smoke, whose owner begins and ends it
-   * round `frame`. */
-  useSmoke(smoke: Smoke): void {
+  /** Chimneys smoke into the art's smoke, and hearths burn in its fire,
+   * whose owner begins and ends them round `frame`. */
+  useSmoke(smoke: Smoke, fire: ForgeFire): void {
     this.#plumes = smoke;
+    this.#flames = fire;
   }
 
   /** Draw the buildings with their art from now on, and lay the piles out
@@ -583,6 +587,19 @@ export class Buildings {
       } else if (chimney && working) {
         const at = this.#flue(b, chimney, entry.stance.turn);
         this.#drawSmoke(b.id, at, floor + chimney.y, nowMs);
+      }
+      const hearth = 'art' in entry.look ? entry.look.art.model.hearth : null;
+      if (hearth && this.#flames && b.state === BuildingState.built) {
+        // Asked whether or not it works: a banked fire still glows.
+        const at = this.#flue(b, hearth, entry.stance.turn);
+        this.#flames.hearth(
+          b.id,
+          hearth,
+          {x: at.x, y: floor + hearth.y, z: at.z},
+          entry.stance.turn,
+          working && b.staffed,
+          this.#plumes?.bellows(b.id) ?? 0,
+        );
       }
       if (!mine) continue;
       const marker = markerFor(b);

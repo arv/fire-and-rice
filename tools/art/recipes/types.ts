@@ -202,6 +202,19 @@ export interface BuildingRecipe {
   /** Where the smoke leaves it while it works, in metres. */
   smoke?: Vec3;
   /**
+   * The fire the game draws while it works (src/render/art/forgeFire.ts), in
+   * metres: the middle of the top of its bed of charcoal, the bed's length
+   * east to west and width, how high its tallest flames reach, and how many
+   * tongues of flame and sparks it has. The model holds only the charcoal.
+   */
+  hearth?: {
+    at: Vec3;
+    size: readonly [number, number];
+    flame: number;
+    tongues: number;
+    sparks?: number;
+  };
+  /**
    * Where the worker stands while it works, in metres about the middle (east,
    * south), and the way it faces in degrees (0 south, 180 north). The sim
    * keeps it at the door; the view walks it in to here.

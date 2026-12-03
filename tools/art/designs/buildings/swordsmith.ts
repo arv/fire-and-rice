@@ -8,8 +8,10 @@
  * folding screen.
  *
  * Still made by our code, because the pack has nothing for them: the straw
- * rope, the dark under the raised floor, the water in the pail and the gilt
- * of the ridge end (the export left the pack's gold black).
+ * rope, the dark under the raised floor, the forge's clay hearth just inside
+ * the door, the water in the pail and the gilt of the ridge end (the export
+ * left the pack's gold black). The fire in the forge is the game's
+ * (src/render/art/forgeFire.ts).
  */
 import {block, piece} from '../../recipes/kit.ts';
 import {
@@ -34,6 +36,16 @@ const ALONG = 0.3;
 const RIDGE = ridgeY(FLOOR + WALL, WIDTH / 2, RUN, RISE);
 const FRONT = MID_Z + DEPTH / 2;
 const GABLE_Z = FRONT + ALONG;
+
+/** How far in from the door the forge has room, before the dark. */
+const ROOM = 0.8;
+/** The forge, just inside the open half of the door: the middle of the top
+ * of its charcoal. */
+const FORGE: readonly [number, number, number] = [
+  MID + 0.4,
+  FLOOR + 0.1,
+  FRONT - 0.5,
+];
 
 /** In front of the door, where the rope hangs. */
 const ROPE_Z = FRONT + 0.2;
@@ -75,6 +87,16 @@ function streamers(): Part[] {
   );
 }
 
+/** A low clay hearth sunk in the floor, full of charcoal: the game draws
+ * its fire (src/render/art/forgeFire.ts). */
+function forge(): Part[] {
+  const [x, y, z] = FORGE;
+  return [
+    block('box', 'mud', [x, FLOOR, z], [0.62, y - FLOOR - 0.02, 0.44]),
+    block('box', 'charred', [x, y - 0.03, z], [0.5, 0.03, 0.32]),
+  ];
+}
+
 function house(): Part[] {
   const deck = 0.6;
   return [
@@ -99,12 +121,14 @@ function house(): Part[] {
       WALL / 3.014,
       1,
     ]),
+    // The dark inside, back from the door so that the forge shows in it.
     block(
       'box',
       'charred',
-      [MID, FLOOR + 0.02, MID_Z],
-      [WIDTH - 0.4, WALL - 0.3, DEPTH - 0.4],
+      [MID, FLOOR + 0.02, MID_Z - ROOM / 2],
+      [WIDTH - 0.4, WALL - 0.3, DEPTH - 0.4 - ROOM],
     ),
+    ...forge(),
     // A red deck along the front and steps down from the door.
     piece('SM_Bld_Floor_01', [MID - WIDTH / 2, FLOOR - 0.1, FRONT], 0, [
       WIDTH / 2.5,
@@ -139,6 +163,13 @@ const swordsmith: BuildingRecipe = {
   tell: 'small grey-blue-tiled house with a gilt ridge, sacred rope over the door, new blades before a screen',
   post: {x: 1.1, z: 1.85, face: 180},
   smoke: [MID, RIDGE + 0.3, MID_Z - 0.6],
+  hearth: {
+    at: FORGE,
+    size: [0.48, 0.3],
+    flame: 0.24,
+    tongues: 12,
+    sparks: 3,
+  },
   parts: [
     ...house(),
     // The finished blades on their stands, on a low bench before a screen.

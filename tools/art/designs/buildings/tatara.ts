@@ -15,12 +15,12 @@
  * comes out lies in front, a heap of slag and a raw bloom of iron with its
  * tongs.
  *
- * Still made by our code, because the pack has nothing for them: the fire and
- * its glow, the bellows' chests, the slag and the heaped sand.
+ * Still made by our code, because the pack has nothing for them: the bellows'
+ * chests, the slag and the heaped sand. The fire on the charge is the game's
+ * (src/render/art/forgeFire.ts).
  */
 import {block, flag, piece, post} from '../../recipes/kit.ts';
-import {charcoal, charcoalBasket, flames} from '../../recipes/kitCrafts.ts';
-import type {Flame} from '../../recipes/kitCrafts.ts';
+import {charcoal, charcoalBasket} from '../../recipes/kitCrafts.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
@@ -49,24 +49,6 @@ const WALL_AT = 3.6;
  * its white plaster and dark coping warmed to clay and brown. */
 const WALL_SCALE = [0.96, 0.72, 0.6] as const;
 const WALL_TINT = [2.0, 1.4, 1.0] as const;
-
-/** The fire along the charge, east to west: one ragged blaze. */
-const FIRE: readonly Flame[] = [
-  ['vermilion', -1.05, -0.1, 0.48, 0.54, 7],
-  ['straw', -0.92, 0.12, 0.33, 0.48, -8],
-  ['vermilion', -0.7, 0.16, 0.44, 0.74, -11],
-  ['vermilion', -0.55, -0.14, 0.5, 0.93, 8],
-  ['straw', -0.42, 0.07, 0.37, 0.8, -4],
-  ['vermilion', -0.15, 0.13, 0.55, 0.67, -10],
-  ['straw', -0.05, -0.13, 0.35, 0.64, 10],
-  ['vermilion', 0.25, -0.11, 0.53, 0.8, 11],
-  ['vermilion', 0.42, 0.11, 0.5, 1.12, -5],
-  ['straw', 0.58, -0.04, 0.4, 0.9, 4],
-  ['vermilion', 0.75, -0.16, 0.42, 0.61, 12],
-  ['straw', 0.85, 0.14, 0.31, 0.54, -11],
-  ['vermilion', 1.05, 0.02, 0.5, 0.58, -4],
-  ['straw', 1.12, -0.09, 0.26, 0.42, 6],
-];
 
 /** One straight run of the earthen wall, `count` lengths from `from`. */
 function earthWall(
@@ -157,12 +139,12 @@ function timberGables(parts: Part[]): Part[] {
 }
 
 /** The smoke's way out: a short roof lifted on posts over the hood's ridge,
- * the glow of the fire showing in the gap under it. */
+ * dark with soot in the gap under it. */
 function smokeCap(): Part[] {
   const parts: Part[] = [
     block(
       'box',
-      'vermilion',
+      'charred',
       [0, CAP_BASE, FURNACE_Z],
       [0.8, CAP_LIFT, TOWER_Z * 2 - 0.6],
     ),
@@ -199,8 +181,8 @@ function furnace(): Part[] {
   return [
     piece('SM_Prop_Furnace_01', [0, 0, FURNACE_Z], 90, FURNACE_SCALE),
     piece('SM_Prop_Furnace_01_Insert_01', [0, 0, FURNACE_Z], 90, FURNACE_SCALE),
-    block('box', 'vermilion', [0, CHARGE - 0.08, FURNACE_Z], [2.4, 0.08, 0.7]),
-    ...flames([0, CHARGE - 0.04, FURNACE_Z], FIRE),
+    // The charge of charcoal on top; the game draws its fire.
+    block('box', 'charred', [0, CHARGE - 0.08, FURNACE_Z], [2.4, 0.08, 0.7]),
   ];
 }
 
@@ -250,6 +232,13 @@ const tatara: BuildingRecipe = {
   tell: 'walled furnace yard with a tall brown-tiled smoke tower over the burning furnace',
   post: {x: 0, z: FURNACE_Z + 1.3, face: 180},
   smoke: [0, CAP_BASE + CAP_LIFT + 0.9, FURNACE_Z],
+  hearth: {
+    at: [0, CHARGE, FURNACE_Z],
+    size: [2.3, 0.62],
+    flame: 1.15,
+    tongues: 40,
+    sparks: 6,
+  },
   parts: [
     ...yardWall(),
     // The owner's banner, just inside the wall's west end.

@@ -7,18 +7,17 @@
  * whetstone and a rack of finished spears.
  *
  * Still made by our code, because the pack has nothing for them: the forge's
- * clay hearth and its fire, the box bellows, and the water in the pails.
+ * clay hearth, the box bellows, and the water in the pails. The fire in the
+ * hearth is the game's (src/render/art/forgeFire.ts).
  */
 import {block, darkRoom, piece} from '../../recipes/kit.ts';
 import {
   charcoal,
   charcoalBasket,
-  flames,
   ridgeY,
   tiledHouse,
   waterBucket,
 } from '../../recipes/kitCrafts.ts';
-import type {Flame} from '../../recipes/kitCrafts.ts';
 import {tileGable} from '../../recipes/roofKit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
@@ -36,14 +35,6 @@ const RUN = 1.15;
 const RISE = 1.0;
 const RIDGE = ridgeY(WALL, DEPTH / 2, RUN, RISE);
 
-const FIRE: readonly Flame[] = [
-  ['vermilion', -0.08, -0.04, 0.2, 0.34, 8],
-  ['straw', -0.04, 0.04, 0.11, 0.22, -6],
-  ['vermilion', 0.12, -0.02, 0.14, 0.26, -14],
-  ['vermilion', -0.25, 0.02, 0.12, 0.18, 16],
-  ['straw', 0.2, 0.06, 0.08, 0.14, 10],
-];
-
 /** The forge: a clay hearth full of burning charcoal, with its fire wall. */
 function forge(x: number, z: number): Part[] {
   return [
@@ -54,10 +45,9 @@ function forge(x: number, z: number): Part[] {
     block('box', 'clay', [x, 0.45, z + 0.33], [1.2, 0.1, 0.14]),
     block('box', 'clay', [x - 0.53, 0.45, z], [0.14, 0.1, 0.52]),
     block('box', 'clay', [x + 0.53, 0.45, z], [0.14, 0.1, 0.52]),
-    block('box', 'vermilion', [x, 0.45, z], [0.92, 0.06, 0.52]),
+    block('box', 'charred', [x, 0.45, z], [0.92, 0.06, 0.52]),
     charcoal([x - 0.22, 0.38, z + 0.1], [0.22, 0.9, 0.2], 40),
     charcoal([x + 0.25, 0.38, z - 0.1], [0.2, 0.9, 0.2], -20),
-    ...flames([x, 0.5, z], FIRE),
   ];
 }
 
@@ -131,6 +121,13 @@ const smithy: BuildingRecipe = {
   tell: 'long low brown-tiled shed, the forge under its hood and the anvil in a row before it',
   post: {x: 0.2, z: 1.45, face: 180},
   smoke: [FORGE[0], RIDGE + 0.6, SHED_Z],
+  hearth: {
+    at: [FORGE[0], 0.51, FORGE[1]],
+    size: [0.9, 0.5],
+    flame: 0.32,
+    tongues: 20,
+    sparks: 4,
+  },
   parts: [
     ...shed(),
 

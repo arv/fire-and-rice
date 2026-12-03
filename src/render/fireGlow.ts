@@ -18,10 +18,11 @@ import {roofSnow} from './art/seasonShader.ts';
 import type {Fog} from './fog.ts';
 
 /** How fast the light comes up as a fire lights, and goes as it banks, as
- * shares of what is left, a second: the smoke's (art/smoke.ts). */
-const LIGHTS = 1.6;
-const BANKS = 0.55;
-const COLD = 0.02;
+ * shares of what is left, a second: the smoke's (art/smoke.ts), and the
+ * flames' (art/forgeFire.ts). */
+export const LIGHTS = 1.6;
+export const BANKS = 0.55;
+export const COLD = 0.02;
 /** The most pools drawn at once: two a workshop. */
 const MOST = 256;
 const LONGEST_STEP = 0.1;

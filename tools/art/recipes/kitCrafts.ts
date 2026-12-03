@@ -1,13 +1,13 @@
 /**
  * Shared parts for the iron and craft workshops: the tatara, the smithy, the
  * swordsmith and the powder mill. A workshop's walls are the kit's pack
- * modules, its roof the pack's own tiles in the tier's colour, and the fire
- * that the pack has no piece for is drawn here once.
+ * modules, its roof the pack's own tiles in the tier's colour. Their fire is
+ * not in the models: the game draws it (src/render/art/forgeFire.ts).
  */
 import {block, house, piece} from './kit.ts';
 import type {HouseSpec} from './kit.ts';
 import {eaveY, tileGable, type RoofColour} from './roofKit.ts';
-import type {Part, Surface, Vec3} from './types.ts';
+import type {Part, Vec3} from './types.ts';
 
 /**
  * Walls and posts without the kit's code roof, under a gable of the pack's
@@ -53,22 +53,6 @@ export function ridgeY(
   rise: number,
 ): number {
   return eaveY(wallTop, half, run, rise) + rise;
-}
-
-/**
- * Tongues of fire: [east, north-south] from `at`, then width, height and
- * lean in degrees, in the fire's own colours. The pack has no fire.
- */
-export type Flame = readonly [Surface, number, number, number, number, number];
-
-export function flames(at: Vec3, tongues: readonly Flame[]): Part[] {
-  return tongues.map(([surface, x, z, wide, high, lean]): Part => ({
-    block: 'point',
-    surface,
-    at: [at[0] + x, at[1], at[2] + z],
-    tilt: [0, lean],
-    size: [wide, high, wide],
-  }));
 }
 
 /** Lumps of charcoal: the pack's gravel, blackened. */

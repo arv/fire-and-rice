@@ -18,6 +18,7 @@ import type {ArtAtlas} from './atlas.ts';
 import {Butterflies} from './butterflies.ts';
 import {Chunked, type Design} from './chunked.ts';
 import {FallLayer} from './fallLayer.ts';
+import {ForgeFire} from './forgeFire.ts';
 import type {LandscapeKit} from './landscapeKit.ts';
 import {
   FOUND_STAGE,
@@ -72,6 +73,7 @@ interface Sapling {
 export class LandscapeLayer {
   readonly group = new THREE.Group();
   readonly smoke: Smoke;
+  readonly fire: ForgeFire;
   readonly water: Water;
   readonly butterflies: Butterflies;
   readonly falling: FallLayer;
@@ -210,6 +212,7 @@ export class LandscapeLayer {
     this.#chunked = new Chunked(map.size, designs);
     this.#vents = Array.from({length: this.#chunked.across ** 2}, () => []);
     this.smoke = new Smoke(fog);
+    this.fire = new ForgeFire(fog);
     this.water = new Water(map, fog);
     this.butterflies = new Butterflies(map, fog);
     this.falling = new FallLayer(map, fog, this.season);
@@ -224,6 +227,7 @@ export class LandscapeLayer {
     this.group.add(
       this.#chunked.group,
       this.smoke.group,
+      this.fire.mesh,
       this.butterflies.mesh,
       this.falling.points,
       this.#probe,
@@ -294,9 +298,10 @@ export class LandscapeLayer {
     }
   }
 
-  /** Before the buildings draw their smoke. */
+  /** Before the buildings draw their smoke and fire. */
   begin(nowMs: number, frustum: THREE.Frustum): void {
     this.smoke.begin(nowMs, frustum);
+    this.fire.begin(nowMs, frustum);
   }
 
   frame(nowMs: number, frustum: THREE.Frustum, x = 0, z = 0): void {
@@ -314,6 +319,7 @@ export class LandscapeLayer {
     this.falling.frame(nowMs, x, z, this.#sheds);
     this.#fume();
     this.smoke.end();
+    this.fire.end();
   }
 
   /** The kit's geometry is shared with every view: only this view's copy of
@@ -322,6 +328,7 @@ export class LandscapeLayer {
     this.#chunked.dispose();
     this.#shoal.dispose();
     this.smoke.dispose();
+    this.fire.dispose();
     this.water.dispose();
     this.butterflies.dispose();
     this.falling.dispose();

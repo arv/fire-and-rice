@@ -129,27 +129,10 @@ function mouth(): Part[] {
       ),
       surface: 'stone',
     },
-    // The fire, burning low in the arch.
-    lying('vermilion', [X, 0.12, MOUTH_Z - 0.01], 0.56, 0.02, 0.46),
-    ...(
-      [
-        ['vermilion', -0.17, 0.22, 0.46, 12],
-        ['straw', -0.07, 0.2, 0.34, 4],
-        ['vermilion', 0.05, 0.24, 0.6, -5],
-        ['straw', 0.1, 0.17, 0.4, -9],
-        ['vermilion', 0.2, 0.18, 0.36, -16],
-      ] as const
-    ).map(([surface, east, wide, high, lean], i): Part => ({
-      block: 'point',
-      surface,
-      at: [X + east, 0.03, MOUTH_Z + 0.02 + i * 0.012],
-      tilt: [0, lean],
-      size: [wide, high, 0.07],
-    })),
     // Embers raked out in front.
     lying('charred', [X, 0, MOUTH_Z - 0.02], 0.74, 0.24, 0.1),
-    block('dome', 'vermilion', [X - 0.12, 0.02, 1.13], [0.2, 0.09, 0.14]),
-    block('dome', 'vermilion', [X + 0.16, 0.02, 1.09], [0.14, 0.07, 0.12]),
+    block('dome', 'charred', [X - 0.12, 0.02, 1.13], [0.2, 0.09, 0.14]),
+    block('dome', 'charred', [X + 0.16, 0.02, 1.09], [0.14, 0.07, 0.12]),
   ];
 }
 
@@ -326,6 +309,12 @@ const charcoalKiln: BuildingRecipe = {
   tell: 'earth kiln mound with a chimney, fire in a stone arch',
   post: {x: -0.45, z: 1.4, face: 180},
   smoke: [X, 2.55, -1.3],
+  hearth: {
+    at: [X, 0.1, MOUTH_Z + 0.08],
+    size: [0.56, 0.24],
+    flame: 0.36,
+    tongues: 10,
+  },
   parts: [
     ...mound(),
     ...chimney(),

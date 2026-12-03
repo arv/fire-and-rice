@@ -429,6 +429,20 @@ export class Smoke {
     this.#show(fire);
   }
 
+  /** How hard a fire's bellows blow now, 0..1 of its look's `pulse`: what
+   * swells the puffs it makes now, so that its flames swell in step. */
+  bellows(id: number): number {
+    const fire = this.#fires.get(id);
+    if (!fire) return 0;
+    const look = LOOKS[fire.kind];
+    if (look.pulse === 0) return 0;
+    const rate = look.puffs / look.life;
+    const births = Math.floor(fire.age * rate);
+    const swing =
+      0.5 + 0.5 * Math.sin((2 * Math.PI * births) / (rate * look.beat));
+    return look.pulse * swing * swing;
+  }
+
   /** A column that has always been there, as over a vent. `seed` sets it
    * apart from its neighbours. */
   fume(x: number, y: number, z: number, seed: number): void {
@@ -707,7 +721,7 @@ function fbm(x: number, y: number, seed: number): number {
 }
 
 /** A puff's own numbers, 0..1, from its birth and its fire's seed. */
-const HASH = /* glsl */ `
+export const HASH = /* glsl */ `
 vec4 smokeHash( int i, int seed ) {
   uvec4 v = uvec4( uint( i ), uint( seed ), uint( i ) ^ 0x9e37u, uint( seed ) * 7u );
   v = v * 1664525u + 1013904223u;
