@@ -72,10 +72,10 @@ export class GrassField {
       map: this.#sprite,
       alphaTest: 0.5,
     });
-    // Where snow lies, nearly all clumps are buried, and a few poke through it, dry
-    // and tan with a little snow caught in them. Where it has gone they are
-    // the season's own green, so each asks the ground's own snow where it
-    // stands.
+    // Where snow lies, nearly all clumps are buried out of sight, and a few
+    // poke through it, short, dry and brown with a little frost on them.
+    // Where it has gone they are the season's own green, so each asks the
+    // ground's own snow where it stands.
     material.onBeforeCompile = shader => {
       shader.uniforms['uSnow'] = snow;
       shader.uniforms['uSnowTint'] = snowTint;
@@ -97,6 +97,8 @@ ${SNOW_BANKS}`,
 #ifdef USE_INSTANCING
 vPokes = step( fract( sin( dot( instanceMatrix[3].xz, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 ), 0.1 );
 vLying = smoothstep( -0.05, 0.5, snowCover( uSnow ) - snowBanks( uWear, instanceMatrix[3].xz ) );
+// Buried where it lies, but for the few that poke through, short.
+transformed *= 1.0 - vLying * mix( 1.0, 0.45, vPokes );
 #else
 vPokes = 1.0;
 vLying = 0.0;
@@ -120,9 +122,9 @@ vLying = 0.0;
 }
 {
   float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-  vec3 straw = vec3(0.36, 0.27, 0.13) * clamp(pow(lum / 0.08, 0.7), 0.5, 1.6);
-  diffuseColor.rgb = mix(diffuseColor.rgb, straw, vLying * 0.85);
-  diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_ALBEDO}, vLying * mix(0.94, 0.3, vPokes));
+  vec3 straw = vec3(0.3, 0.21, 0.11) * clamp(pow(lum / 0.08, 0.7), 0.6, 1.5);
+  diffuseColor.rgb = mix(diffuseColor.rgb, straw, vLying * 0.9);
+  diffuseColor.rgb = mix(diffuseColor.rgb, ${SNOW_ALBEDO}, vLying * 0.18);
 }`,
         );
     };

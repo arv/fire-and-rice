@@ -117,6 +117,7 @@ export function groundMaterial(
       .replace(
         '#include <color_fragment>',
         /* glsl */ `
+        float groundBump = 0.0;
         {
           vec2 at = vGroundAt;
           vec2 turned = mat2(0.809, -0.588, 0.588, 0.809) * at;
@@ -199,18 +200,26 @@ export function groundMaterial(
             vec3 seasonal = uGrassSeason.rgb * clamp(pow(lum / 0.1, 0.8), 0.3, 2.0);
             diffuseColor.rgb = mix(c, seasonal, uGrassSeason.a * turfOnly);
           }
-          // Snow. It lies everywhere but where it thaws first: round the
-          // buildings, down the paths and along the shores, and as it melts
-          // (uSnow falls) it draws back from those in soft banks. Its edge is
-          // wide and thin, with the grass standing up through it, and the
-          // ground beside it is wet: darker and duller, but still itself.
+          // Snow. It lies everywhere but along the shores and, as it melts
+          // (uSnow falls), where it thaws first, drawing back in soft banks.
+          // People do not wear it away but tread it down: a trail is a
+          // groove of packed, bluer snow with banks thrown up at its sides,
+          // dirtier where many meet, and trodden through to wet earth down
+          // the middle only where the ground is busiest or the snow thin. A
+          // yard is the same, a trodden floor. Its edge is wide and thin and
+          // the ground beside it wet: darker and duller, but still itself.
           if (uSnow > 0.001) {
             float banks = snowBanks(uWear, at);
             float shore = 1.0 - smoothstep(-0.18, 0.04, vGroundY + (near.r + banks * 0.3) * 0.1);
+            // How thin the snow is, as it comes and as it goes.
+            float thinSnow = 1.0 - smoothstep(0.45, 0.95, uSnow);
+            float busy = pv.g;
+            float tread = smoothstep(0.26, 0.78, field);
+            float floorTread = smoothstep(0.3, 0.85, yardField + bays * 0.25 * min(pv.b * 3.0, 1.0));
+            float press = max(tread, floorTread);
             float thaw = banks + near.r * 0.16 + near.b * 0.08
-              + smoothstep(0.1, 0.8, yardField) * 1.5
-              + worn * 1.4 + trodden * 0.15
-              + shore * 1.8;
+              + press * thinSnow * (1.3 + busy)
+              + shore * (0.3 + thinSnow * 1.5);
             float depth = snowCover(uSnow) - thaw;
             // Blades stand out of what is thin.
             float lying = smoothstep(-0.12, 0.42, depth - clamp(tip, -0.4, 0.8) * 0.3 * (1.0 - bare));
@@ -218,11 +227,57 @@ export function groundMaterial(
             vec3 c = diffuseColor.rgb;
             float lum = dot(c, vec3(0.3, 0.59, 0.11));
             diffuseColor.rgb = mix(c, mix(c, vec3(lum) * vec3(1.0, 0.98, 0.94), 0.45) * 0.78, wet);
-            // White, softly uneven: bluer in the hollows of the drifts.
+            // White, softly uneven: bluer in the hollows of the drifts, and
+            // in the lee at the foot of a wall.
             vec3 snow = ${SNOW_ALBEDO} * (0.94 + broad.g * 0.08 + near.b * 0.04);
-            snow = mix(snow, snow * vec3(0.84, 0.91, 1.0), smoothstep(0.0, 0.35, broad.g) * 0.4);
-            diffuseColor.rgb = mix(diffuseColor.rgb, snow, lying);
+            snow = mix(snow, snow * vec3(0.82, 0.89, 1.0), smoothstep(-0.1, 0.35, broad.g + banks * 0.15) * 0.55);
+            snow *= mix(vec3(1.0), vec3(0.8, 0.86, 0.97), pv.a);
+            // Trodden snow: packed and broken by feet, greyer and wetter as
+            // it gets busy, and earth where it is trodden through.
+            float centre = max(pv.r, pv.b * pv.b * pv.b);
+            float through = centre * (busy * 0.8 + thinSnow * 1.1 + 0.15)
+              + (broad.r * 0.55 + near.r * 0.3 + lumps * 0.1) * min(centre * 3.0, 1.0);
+            float slush = smoothstep(0.15, 0.6, through);
+            float mud = smoothstep(0.6, 0.9, through);
+            vec3 packed = snow * vec3(0.72, 0.77, 0.87) * (0.93 + lumps * 0.14 + near.b * 0.16);
+            vec3 grey = vec3(dot(packed, vec3(0.333))) * vec3(0.7, 0.67, 0.63);
+            vec3 trodden = mix(packed, grey, slush * 0.75);
+            trodden = mix(trodden, mix(uTrodden, vec3(0.05, 0.048, 0.045), 0.45) * grain, mud);
+            // A glint here and there on fresh snow, close up only: a round
+            // dot in one cell of many, gone once a cell is under a pixel.
+            vec2 cell = at * 14.0;
+            vec2 inCell = fract(cell) - 0.5;
+            float glint = step(0.985, fract(sin(dot(floor(cell), vec2(12.9898, 78.233))) * 43758.5453))
+              * (1.0 - smoothstep(0.1, 0.3, length(inCell)))
+              * (1.0 - smoothstep(0.15, 0.5, length(fwidth(cell))));
+            snow += glint * (1.0 - press) * 0.35;
+            diffuseColor.rgb = mix(diffuseColor.rgb, mix(snow, trodden, press), lying);
+            // The lie of the snow, for the light (below): drifts several
+            // tiles across, the grooves trodden down, a bank pushed up along
+            // either side, and snow heaped against the walls.
+            // Only smooth noise here: fine grain would flicker in the light.
+            float lie = pv.r + near.g * 0.25;
+            float shoulder = smoothstep(0.08, 0.3, lie) - smoothstep(0.35, 0.7, lie);
+            groundBump = (banks * 0.6 + broad.g * 0.4 + near.g * 0.08
+              - smoothstep(0.35, 0.85, lie) * 0.03 - smoothstep(0.3, 0.85, pv.b + near.g * 0.25) * 0.01
+              + shoulder * (0.012 + max(broad.r + 0.2, 0.0) * 0.03)
+              + pv.a * 0.05) * smoothstep(-0.3, 0.6, snowCover(uSnow) - banks);
           }
+        }`,
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        /* glsl */ `#include <normal_fragment_maps>
+        // The snow's lie tilts the light it takes, as a bump map would
+        // (Mikkelsen): its slope on the screen, back on the ground.
+        if (uSnow > 0.001) {
+          vec2 dH = vec2(dFdx(groundBump), dFdy(groundBump));
+          vec3 dpx = dFdx(-vViewPosition);
+          vec3 dpy = dFdy(-vViewPosition);
+          vec3 r1 = cross(dpy, normal);
+          vec3 r2 = cross(normal, dpx);
+          float det = dot(dpx, r1);
+          normal = normalize(abs(det) * normal - sign(det) * (dH.x * r1 + dH.y * r2));
         }`,
       );
   };

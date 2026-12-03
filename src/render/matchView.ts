@@ -50,6 +50,7 @@ import {
   WINTER_SUN,
   WINTER_SUN_DIM,
 } from './palette.ts';
+import type {Yard} from './pathPaint.ts';
 import {People} from './people.ts';
 import {nearestPerson} from './picking.ts';
 import {angleTurn} from './piles.ts';
@@ -155,8 +156,8 @@ function outline(colour: number): THREE.Mesh {
 /** The ground that wants a worn yard and shaded feet: every building's
  * square but a field's or a pier's, which are ground already, and
  * a fishery's, which is on piles. */
-function yardsOf(buildings: Iterable<BuildingSnap>): Mark[] {
-  const out: Mark[] = [];
+function yardsOf(buildings: Iterable<BuildingSnap>): Yard[] {
+  const out: Yard[] = [];
   for (const b of buildings) {
     if (b.type === BuildingTypeIds.ricePaddy) continue;
     if (b.type === BuildingTypeIds.teaPlantation) continue;
@@ -170,7 +171,12 @@ function yardsOf(buildings: Iterable<BuildingSnap>): Mark[] {
       out.push({x: b.x + 0.5, y: b.y + 0.5, side: def.size - 1});
       continue;
     }
-    out.push(markOf(b));
+    const busy =
+      b.type === BuildingTypeIds.headquarters ||
+      b.type === BuildingTypeIds.castle
+        ? 0.7
+        : 0;
+    out.push({...markOf(b), busy});
   }
   return out;
 }

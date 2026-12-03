@@ -67,7 +67,7 @@ for ( int s = 0; s < 4; s ++ ) {
  * cells right and down. */
 const SAMPLE = /* glsl */ `
 vec2 artUv = vArtUv;
-if ( vArt.z > 1.5 ) artUv += vec2( mod( vSeat, 2.0 ) * 0.5, floor( vSeat * 0.5 ) * 0.5 );
+if ( vArt.z > 1.5 && vArt.z < 2.5 ) artUv += vec2( mod( vSeat, 2.0 ) * 0.5, floor( vSeat * 0.5 ) * 0.5 );
 vec4 artTexel = texture( uArt, vec3( artUv, floor( vArt.x + 0.5 ) ) );`;
 
 /** A footing's bottom, deeper than anything else of a building goes, in
@@ -181,7 +181,7 @@ diffuseColor *= artTexel;`,
       )
       .replace(
         '#include <emissivemap_fragment>',
-        `totalEmissiveRadiance += artTexel.rgb * vec3( ${LEAF_GLOW.r.toFixed(4)} ) * min( vArt.z, 1.0 );`,
+        `totalEmissiveRadiance += artTexel.rgb * vec3( ${LEAF_GLOW.r.toFixed(4)} ) * ( vArt.z < 1.5 ? vArt.z : 0.0 );`,
       );
   };
   material.customProgramCacheKey = () => `${key()}|art:${lit}:${fit}`;

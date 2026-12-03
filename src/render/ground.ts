@@ -23,7 +23,7 @@ import {
   TERRAIN_ROCK,
   WATER,
 } from './palette.ts';
-import {PathPaint} from './pathPaint.ts';
+import {PathPaint, type Yard} from './pathPaint.ts';
 
 const VERTS_PER_TILE = 6;
 /** The corners of a tile's two triangles, wound to face up and split from
@@ -109,7 +109,7 @@ export class Ground {
   }
 
   /** Pack the earth round the buildings standing, and shade their feet. */
-  setYards(yards: readonly {x: number; y: number; side: number}[]): void {
+  setYards(yards: readonly Yard[]): void {
     this.#pathPaint.setYards(yards);
   }
 
