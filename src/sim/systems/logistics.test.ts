@@ -11,7 +11,11 @@ import {
 } from '../debug/scenario.ts';
 import {BUILD_TICKS_PER_MATERIAL} from '../defs/economy.ts';
 import {goodCount, totalGoods, type GoodAmounts} from '../defs/goods.ts';
-import {CLEAR_AFTER_TICKS, MIN_CARRIERS} from '../defs/logistics.ts';
+import {
+  CLEAR_AFTER_TICKS,
+  MATCH_INTERVAL,
+  MIN_CARRIERS,
+} from '../defs/logistics.ts';
 import {doorTile, footprintOf} from '../footprint.ts';
 import * as BuildingState from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
@@ -27,6 +31,7 @@ import {travelCost} from '../routing.ts';
 import {run} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
 import {
+  destroyBuilding,
   killUnit,
   placeBuilding,
   spawnUnit,
@@ -220,6 +225,20 @@ describe('posts and tools', () => {
     expect(worker.carryGood).toBe(GoodId.axe);
     runUntil(world, MINUTE, () => goodCount(hq.stock, GoodId.axe) === 3);
     expect(checkLedger(world, mark)).toEqual([]);
+  });
+
+  it('lies where it is when there is no store left to take it to', () => {
+    const v = village();
+    const {world, hq} = v;
+    const unit = spawnUnit(world, 1, 0, v.at.x + 0.5, v.at.y + 6.5);
+    unit.carryGood = GoodId.axe;
+    unit.carryCount = 1;
+    const mark = markLedger(world);
+    destroyBuilding(world, hq);
+    run(world, MATCH_INTERVAL);
+    expect(unit.carryCount).toBe(0);
+    expect(checkLedger(world, mark)).toEqual([]);
+    clean(world);
   });
 
   it('staffs a new building after a worker dies, keeping the tool', () => {

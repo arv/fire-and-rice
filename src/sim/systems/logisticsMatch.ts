@@ -83,6 +83,7 @@ import {
   type Bookings,
   type Job,
 } from './logisticsJobs.ts';
+import {consume} from './logisticsLedger.ts';
 import {
   accepts,
   deliveredTo,
@@ -514,7 +515,8 @@ function seaJob(good: GoodId, from: Building, move: Move, count = 1): Job {
 }
 
 /** Send on whoever stands free with a good in hand (a job fell through, or
- * a trade was given up): to whoever wants it most, else to a store. */
+ * a trade was given up): to whoever wants it most, else to a store. A seat
+ * without a store leaves it behind. */
 function placeCarried(
   world: World,
   unit: Unit,
@@ -542,7 +544,15 @@ function placeCarried(
     }
   }
   const to = best?.to ?? nearestStore(world, stores, here, good);
-  if (!to) return;
+  if (!to) {
+    // With no store left it would be held for ever, and the hands with it.
+    if (stores.length === 0) {
+      consume(world, unit.owner, good, unit.carryCount);
+      unit.carryGood = NO_GOOD;
+      unit.carryCount = 0;
+    }
+    return;
+  }
   const next = job(HAUL, good, undefined, to, unit.carryCount);
   if (start(world, unit, next, to, undefined, booked) && best) {
     take(best.limits, unit.carryCount);

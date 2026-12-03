@@ -83,7 +83,10 @@
  * the sea: shallower water by the bank and the meadow sinking a little
  * towards it.
  *
+ * 124: with no store left, a carrier puts down a load nobody wants, where it
+ * was held for ever.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 123;
+export const REPLAY_VERSION = 124;
