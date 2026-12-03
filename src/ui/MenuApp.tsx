@@ -1,6 +1,6 @@
 /**
- * A plain start screen: a new game, a game with other people, the saved
- * games, replays and the map editor. The real one is a later task.
+ * The start screen: a new game, the campaign, a game with other people, the
+ * saved games, replays and the map editor, beside a picture of a village.
  *
  * The lobby is a face of this screen, so walking into a room, backing out and
  * starting the match all happen without a navigation. The address follows
@@ -298,7 +298,7 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
   };
   return (
     <main
-      class="menu"
+      class="menu start"
       classList={{dropping: over() > 0}}
       onDragEnter={e => {
         if (!fileDrag(e)) return;
@@ -313,8 +313,12 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
       }}
       onDrop={onDrop}
     >
-      <h1>Rice and Iron</h1>
+      <header>
+        <h1>Rice and Iron</h1>
+        <p>Feed the village. Arm the clan.</p>
+      </header>
       <form
+        class="new-game"
         onSubmit={e => {
           e.preventDefault();
           const how = victory() ? `&victory=${victory()}` : '';
@@ -360,7 +364,13 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
             </For>
           </select>
         </div>
-        <div class="field">
+        <small class="blurb">
+          {
+            difficultyDef(parseDifficultyId(strength()) ?? DifficultyId.normal)
+              .summary
+          }
+        </small>
+        <div class="field wide">
           <Info tip={VICTORY_WORDS}>Victory</Info>
           <select
             aria-label="Victory"
@@ -371,20 +381,20 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
             <option value="conquest">Conquest only</option>
           </select>
         </div>
-        <small class="blurb">
-          {
-            difficultyDef(parseDifficultyId(strength()) ?? DifficultyId.normal)
-              .summary
-          }
-        </small>
-        <TipButton type="submit" tip="Start a game with these settings.">
+        <TipButton
+          class="primary"
+          type="submit"
+          tip="Start a game with these settings."
+        >
           New game
         </TipButton>
+      </form>
+      <div class="tools">
         <TipButton tip="Make and change maps." onClick={() => open('?editor')}>
           Map editor
         </TipButton>
         <FullscreenButton />
-      </form>
+      </div>
       <Campaign open={open} />
       <OpenGames
         onHost={() => props.onRoom(newRoom(true))}
