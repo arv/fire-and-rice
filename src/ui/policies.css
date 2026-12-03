@@ -4,6 +4,12 @@
   color: var(--warn);
 }
 
+/* The button keeps its own width; the room after it is kept for the words
+ * a choice falling due adds (Policies.tsx). */
+.hud .policy-slot > :not(.sizer) {
+  justify-self: start;
+}
+
 /* A popover: the browser centres it and lays it over everything. Never set
  * `display` on it outside :popover-open, which would show it while closed. */
 .hud .policy-sheet {

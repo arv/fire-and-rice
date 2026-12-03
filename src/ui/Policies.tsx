@@ -13,6 +13,7 @@ import {POLICY_NAMES} from './buildLock';
 import type {HudHooks} from './hooks';
 import {Glyph} from './icons';
 import './policies.css';
+import './stack.css';
 import {
   choicesWaiting,
   chosenPolicies,
@@ -58,16 +59,33 @@ export function PolicyButton(): JSX.Element {
     }
     return names.length > 0 ? names.join(' · ') : 'Policies';
   };
+  /** The words at their longest with the policies chosen so far: a choice
+   * falling due takes room kept for it, and moves nothing after it. */
+  const longest = (): string =>
+    absent()
+      ? words()
+      : [...chosen().map(p => POLICY_NAMES[p]), 'Choose policies'].join(' · ');
   return (
-    <TipButton
-      class="policy"
-      classList={{waiting: waiting() > 0, absent: absent()}}
-      popovertarget={POLICY_SHEET_ID}
-      tip={POLICIES_WORDS}
-    >
-      <Glyph name="policy" />
-      {words()}
-    </TipButton>
+    <span class="stack policy-slot">
+      <TipButton
+        class="policy"
+        classList={{waiting: waiting() > 0, absent: absent()}}
+        popovertarget={POLICY_SHEET_ID}
+        tip={POLICIES_WORDS}
+      >
+        <Glyph name="policy" />
+        {words()}
+      </TipButton>
+      <button
+        type="button"
+        class="policy sizer"
+        tabindex="-1"
+        aria-hidden="true"
+      >
+        <Glyph name="policy" />
+        {longest()}
+      </button>
+    </span>
   );
 }
 

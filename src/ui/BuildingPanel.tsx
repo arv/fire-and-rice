@@ -230,6 +230,10 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
     b().type === BuildingTypeId.market && b().state === BuildingState.built;
   const halved = (): boolean => !!b().upgrade && b().build01 > 0;
   const isSite = (): boolean => b().state === BuildingState.site;
+  const statusShown = (): boolean =>
+    isSite() ||
+    status().tone !== 'good' ||
+    (def().workers > 0 && fieldLine(b(), simTick()) === null);
   return (
     <aside class="building-panel panel" aria-label={def().name}>
       <h2>{def().name}</h2>
@@ -284,15 +288,17 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           </div>
         </Show>
 
-        {/* A paddy's field says more than "Working" would. */}
+        {/* A paddy's field says more than "Working" would. A building that
+            can be paused keeps the line's place, unseen, for "Paused". */}
         <Show
-          when={
-            isSite() ||
-            status().tone !== 'good' ||
-            (def().workers > 0 && fieldLine(b(), simTick()) === null)
-          }
+          when={statusShown() || (props.hooks.onCommand && def().buildable)}
         >
-          <Info class={`status ${status().tone}`} tip={statusWords(b())}>
+          <Info
+            class={`status ${status().tone}`}
+            classList={{absent: !statusShown()}}
+            aria-hidden={statusShown() ? undefined : 'true'}
+            tip={statusWords(b())}
+          >
             <Show
               when={status().good}
               fallback={
