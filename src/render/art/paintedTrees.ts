@@ -571,32 +571,46 @@ function broadleaf(
       BARK_BROWN,
       0.1,
     );
-    const twigs = 4;
+    // Three to five twigs, each crooked: it turns a little at every joint,
+    // rising at first and arching over at the end, with a short side twig
+    // halfway along.
+    const twigs = 3 + Math.floor(roll() * 3);
+    const up = new THREE.Vector3(0, 1, 0);
     for (let t = 0; t < twigs; t++) {
       const a = (t / twigs) * Math.PI * 2 + roll() * 1.2;
-      const reach = r * (0.6 + roll() * 0.25);
-      const rise = 0.25 + roll() * 0.55;
-      const out = new THREE.Vector3(Math.cos(a), rise, Math.sin(a)).normalize();
+      const reach = r * (0.65 + roll() * 0.25);
+      const dir = new THREE.Vector3(
+        Math.cos(a),
+        0.35 + roll() * 0.5,
+        Math.sin(a),
+      );
       // Leaning away from the trunk, as boughs do.
-      out.x += x * 0.6;
-      out.z += z * 0.6;
-      out.normalize();
-      const end: Vec3 = [
-        tip[0] + out.x * reach,
-        tip[1] + out.y * reach,
-        tip[2] + out.z * reach,
-      ];
+      dir.x += x * 0.6;
+      dir.z += z * 0.6;
+      dir.normalize();
+      const joints = 4;
+      const path: Vec3[] = [tip];
+      const at = new THREE.Vector3(...tip);
+      for (let j = 0; j < joints; j++) {
+        dir.applyAxisAngle(up, (roll() - 0.5) * 0.9);
+        dir.y += (roll() - 0.5) * 0.4 - (j / joints) * 0.22;
+        dir.normalize();
+        at.addScaledVector(dir, reach / joints);
+        path.push([at.x, at.y, at.z]);
+      }
+      b.limb(path, [0.0065, 0.005, 0.0038, 0.0028, 0.0018], 3, BARK_BROWN, 0);
+      const fork = new THREE.Vector3(...path[2]!);
+      const side = dir
+        .clone()
+        .applyAxisAngle(up, (roll() < 0.5 ? -1 : 1) * (0.6 + roll() * 0.5));
+      side.y += 0.25;
+      side.normalize();
+      const mid = fork.clone().addScaledVector(side, reach * 0.18);
+      side.applyAxisAngle(up, (roll() - 0.5) * 0.8);
+      const end = mid.clone().addScaledVector(side, reach * 0.18);
       b.limb(
-        [
-          tip,
-          [
-            (tip[0] + end[0]) / 2,
-            (tip[1] + end[1]) / 2 + reach * 0.08,
-            (tip[2] + end[2]) / 2,
-          ],
-          end,
-        ],
-        [0.006, 0.0045, 0.0025],
+        [path[2]!, [mid.x, mid.y, mid.z], [end.x, end.y, end.z]],
+        [0.0032, 0.0024, 0.0014],
         3,
         BARK_BROWN,
         0,
