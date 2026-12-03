@@ -464,7 +464,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Watch a replay as any player, and without fog (Erik) | Merged: "Watch as" and "Fog of war" stand where the build menu does (`src/ui/WatchPanel.tsx`). Each seat keeps its own explored ground. A replay that starts from a save knows only the recorder's; the others' starts empty |
 | What the smith is making (Erik) | Merged: the smithy's panel shows the good its smith is forging |
 | Get the match ready on the menu (Erik: "preload the materials and stuff from the start screen") | Merged: the menu draws a hidden rehearsal match and hands its renderer and worker to the match ([art.md](art.md#start-up-and-the-pack)). On the Mac, Start to first picture is 0.35–0.5 s after 12 s on the menu (was 2.0–2.3); no faster on a first visit after 1.5–3 s there. A second match is not measured |
-| Rain with particles (Erik) | Merged (`src/render/rainFall.ts`): streaks, splashes and rings on water, driven hard under a typhoon. No clear cost in frame rate at 1440p or 5K, but the zoomed-out runs were noisy. Rain days still have hard, sunny shadows |
+| Rain with particles (Erik) | Merged (`src/render/rainFall.ts`): streaks, splashes and rings on water, driven hard under a typhoon. No clear cost in frame rate at 1440p or 5K, but the zoomed-out runs were noisy. A typhoon's heavy rain, wind and dark keep to its circle; a rain day is darker than it was, but its shadows are still hard |
 | Emptying a garrison (Erik) | Merged for the player and the computer. Replay 119 |
 | Softer shadows | Merged: four reads of a shadow map half as fine, blurred together. No clear cost at 1440p or 5K, in noisy runs. The snow on trees from the same branch was left out: the winter look replaced it |
 | No roads (Erik) | Done: what was left of them is out of the rules, the drawing and the test scene |
@@ -483,6 +483,11 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 
 Not started:
 
+- **Small buildings on sloped land (Erik):** woodcutters, foresters and the
+  rest should go on gently sloped ground, not only on flat. The rules allow
+  them on hillside already, so first find what refuses them.
+- **A flatter shore round the home pond (Erik):** the ground drops half a unit
+  in one tile at the water's edge.
 - **A soldier a hair over the water's edge:** seen once in a test match (seed
   1, 80 tiles, Normal against an older Hard, 39:01). Movement or separation, not
   the opponent. Not fixed.
