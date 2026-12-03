@@ -189,11 +189,9 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
     void import('./matchScreen')
       .then(match => {
         matchChunk = match;
-        // And what its first frame needs that can be made now, if the
-        // player is still here to make it for.
-        setTimeout(() => {
-          if (current?.key === 'menu') match.warmMatch();
-        }, 500);
+        // And what its first frame needs that can be made now, which is the
+        // village behind the menu too, if the player is still here to see it.
+        if (current?.key === 'menu') match.warmMatch();
       })
       .catch(() => undefined);
     // And the art, where there is any, so that the match finds it ready.

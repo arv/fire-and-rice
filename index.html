@@ -377,15 +377,20 @@
            or double-tap zoom over the world. */
         touch-action: none;
       }
-      /* Where the menu has a match drawn ahead, unseen, so that the match
-         finds its shaders made (src/app/warmStart.ts). Laid out, for the
-         window's size, but never painted. */
+      /* The village behind the menu, which is also a match drawn ahead, so
+         that the match finds its shaders made (src/app/warmStart.ts). Laid
+         out from the start, for the window's size, but not seen until it is
+         all there. */
       canvas.rehearsal {
         position: fixed;
         inset: 0;
         width: 100%;
         height: 100%;
-        visibility: hidden;
+        opacity: 0;
+      }
+      canvas.rehearsal.lit {
+        opacity: 1;
+        transition: opacity 600ms ease-out;
       }
       #ui {
         position: fixed;
@@ -443,31 +448,10 @@
         display: none;
         z-index: 10;
       }
-      /* The menu's background is the valley itself, with the signpost
-         standing in front of it (src/ui/signpost/scene.ts). It gets its own
-         canvas, inserted over #canvas and removed when the menu goes, so the
-         match that follows can take a fresh WebGL context — a canvas only
-         ever hands out one. No filter: the signpost is in the same scene,
-         and it has to read sharp. */
-      #menu-canvas {
-        display: block;
-        position: fixed;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        /* Blank until the first frame lands, so it fades up instead of
-           snapping on. The scene adds .lit once there is something to
-           show. */
-        opacity: 0;
-        transition: opacity 120ms ease-out;
-      }
-      #menu-canvas.lit {
-        opacity: 1;
-      }
-      /* The grade is the match's look. The signpost was painted without it,
-         and four blended full-screen layers over a live canvas are a cost
-         the menu has no use for. */
-      body:has(#menu-canvas)
+      /* The grade is the match's look: the village has an evening of its own,
+         and four blended full-screen layers over it are a cost the menu has
+         no use for. */
+      body:has(canvas.rehearsal)
         :is(#grade-mult, #grade-soft, #grade-glow, #vignette) {
         display: none;
       }

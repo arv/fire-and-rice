@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type {PlayArea} from '../sim/map.ts';
 import {playMax, playMin} from '../sim/map.ts';
 import {watchEdges} from './edgeScroll.ts';
+import type {BackdropEye} from './viewApi.ts';
 
 /** How far down the camera looks: 0 is level, 90 straight down. Erik chose
  * 45 of four (2026-12-02), from 55, to see the buildings' walls and fronts.
@@ -64,13 +65,26 @@ export class Camera {
   #area: PlayArea;
   #wholeMap: boolean;
   #off = new AbortController();
-  #edge: ReturnType<typeof watchEdges>;
+  #edge: ReturnType<typeof watchEdges> = () => null;
+  #eye: BackdropEye | undefined;
 
-  constructor(canvas: HTMLCanvasElement, area: PlayArea, wholeMap: boolean) {
+  /** With an `eye` it stands there, and hears no keys or pointer. */
+  constructor(
+    canvas: HTMLCanvasElement,
+    area: PlayArea,
+    wholeMap: boolean,
+    eye?: BackdropEye,
+  ) {
     this.#canvas = canvas;
     this.#area = area;
     this.#wholeMap = wholeMap;
     this.target.set(area.size / 2, 0, area.size / 2);
+    this.#eye = eye;
+    if (eye) {
+      this.distance = eye.distance;
+      this.resize();
+      return;
+    }
     const signal = this.#off.signal;
     canvas.addEventListener(
       'wheel',
@@ -186,6 +200,13 @@ export class Camera {
     this.three.aspect =
       this.#canvas.clientWidth / Math.max(1, this.#canvas.clientHeight);
     this.three.updateProjectionMatrix();
+    const eye = this.#eye;
+    if (eye) {
+      const half =
+        eye.distance * Math.tan((FOV * Math.PI) / 360) * this.three.aspect;
+      const wide = THREE.MathUtils.smoothstep(this.three.aspect, 0.8, 1.4);
+      this.target.set(eye.x - eye.aside * wide * half, 0, eye.y);
+    }
     this.apply();
   }
 
@@ -220,10 +241,11 @@ export class Camera {
     const hi = playMax(this.#area) + PAN_SLACK;
     this.target.x = THREE.MathUtils.clamp(this.target.x, lo, hi);
     this.target.z = THREE.MathUtils.clamp(this.target.z, lo, hi);
+    const pitch = this.#eye?.pitch ?? PITCH;
     this.three.position.set(
       this.target.x,
-      Math.sin(PITCH) * this.distance,
-      this.target.z + Math.cos(PITCH) * this.distance,
+      Math.sin(pitch) * this.distance,
+      this.target.z + Math.cos(pitch) * this.distance,
     );
     this.three.lookAt(this.target);
     this.three.updateMatrixWorld();

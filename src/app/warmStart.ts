@@ -1,10 +1,11 @@
+import {PUBLISH_INTERVAL_MS, SAB_BYTES} from '../protocol/sabLayout';
+import {SabReader, SabWriter} from '../protocol/sabLayout';
 import {loadGameArt} from '../render/art/gameArt';
+import {FramePacer} from '../render/framePacer';
 import {warmGroundTextures} from '../render/groundTexture';
 import {createMatchView, type WorldView} from '../render/matchView';
+import {menuVillage, VILLAGE_TICK} from '../render/menuVillage';
 import {startMark} from '../render/startMark';
-import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
-import type {GameConfig} from './gameConfig';
-import {WorldMirror} from './mirror';
 import {WorkerSimHost} from './simHost';
 
 /**
@@ -14,10 +15,10 @@ import {WorkerSimHost} from './simHost';
  *
  * Shader programs belong to the WebGL context they were compiled in, so a
  * throwaway context would teach the match nothing. Instead the menu draws a
- * rehearsal: a small world of its own (made by a worker of its own, then let
- * go), in a view made exactly as the match's is, on a canvas kept hidden
- * under the menu. The match then takes that canvas and that renderer, and
- * its own view finds the programs compiled, the art's pictures on the chip
+ * rehearsal: a village of its own (render/menuVillage.ts), in a view made
+ * exactly as the match's is, on a canvas under the menu. Once it is all there
+ * it is shown, and is the menu's backdrop. The match then takes that canvas
+ * and that renderer, and its own view finds the programs compiled, the art's pictures on the chip
  * and the shadow map made. Once the match has drawn its first frame the
  * rehearsal is taken apart, sparing what the match draws with too.
  *
@@ -27,15 +28,9 @@ import {WorkerSimHost} from './simHost';
  * doing it again.
  */
 
-/** The rehearsal's world: the smallest map, a seat and a rival, so that it
- * is made quickly and has a little of everything a match draws. */
-const REHEARSAL: GameConfig = {
-  seed: 1,
-  mapSize: 32,
-  players: [{kind: PlayerKind.human}, {kind: PlayerKind.ai}],
-  myPlayerId: 0,
-  adminEnabled: false,
-};
+/** How often the village is drawn. A menu left open has nothing to gain from
+ * more, and a battery to lose. */
+const VILLAGE_FPS = 30;
 
 /** The canvas and renderer a match may take, and the view that warmed them. */
 export interface Stage {
@@ -53,10 +48,10 @@ export interface Stage {
 interface Warming {
   cancelled: boolean;
   host: WorkerSimHost | null;
-  /** The worker making the rehearsal's world, while it does. */
-  maker: WorkerSimHost | null;
   canvas: HTMLCanvasElement | null;
   rehearsal: WorldView | null;
+  /** Stops drawing the village. */
+  still: AbortController;
 }
 
 let warming: Warming | null = null;
@@ -104,9 +99,9 @@ export function warmUp(): void {
   const w: Warming = {
     cancelled: false,
     host: null,
-    maker: null,
     canvas: null,
     rehearsal: null,
+    still: new AbortController(),
   };
   warming = w;
   void rehearse(w).catch((error: unknown) => {
@@ -126,17 +121,15 @@ async function rehearse(w: Warming): Promise<void> {
   w.host = new WorkerSimHost('sim');
   await calm();
   if (w.cancelled) return;
-  w.maker = new WorkerSimHost('sim');
-  startMark('warm-world', true);
-  const init = await w.maker.start(REHEARSAL);
-  w.maker.dispose();
-  w.maker = null;
-  if (w.cancelled) return;
   // The view takes the art in as soon as it is there, so have it first.
   await loadGameArt();
   await calm();
   if (w.cancelled) return;
-  // Laid out, so that it has the window's size, but never seen.
+  const village = menuVillage();
+  const buffer = new ArrayBuffer(SAB_BYTES);
+  const people = new SabWriter(buffer);
+  people.publish(village.step(0), 1);
+  // Laid out, so that it has the window's size, but not seen yet.
   const canvas = document.createElement('canvas');
   canvas.className = 'rehearsal';
   w.canvas = canvas;
@@ -150,11 +143,13 @@ async function rehearse(w: Warming): Promise<void> {
   startMark('warm-start', true);
   w.rehearsal = createMatchView({
     canvas,
-    world: new WorldMirror(init.map, init.buildings),
-    units: init.reader,
-    viewer: REHEARSAL.myPlayerId,
-    rehearsal: true,
+    world: village.world,
+    units: new SabReader(buffer),
+    viewer: 0,
+    backdrop: village.eye,
   });
+  w.rehearsal.watch(0, false);
+  w.rehearsal.setYear(VILLAGE_TICK);
   startMark('warm-view', true);
   const gl = w.rehearsal.renderer.getContext() as WebGL2RenderingContext;
   // The art's programs, compiled side by side where the driver can.
@@ -176,15 +171,51 @@ async function rehearse(w: Warming): Promise<void> {
   startMark('warm-uploaded', true);
   await calm();
   if (w.cancelled) return;
-  // What is left: the shadow pass's programs and the shapes' buffers. Drawn
-  // into a speck, as what it draws is never seen: the match's view sizes
-  // the canvas again.
-  w.rehearsal.renderer.setSize(1, 1, false);
+  // What is left: the shadow pass's programs and the shapes' buffers.
   w.rehearsal.frame(performance.now());
   await drained(gl);
   startMark('warm-done', true, {
     programs: w.rehearsal.renderer.info.programs?.length ?? 0,
   });
+  // The stand-in shapes are nothing to look at.
+  if (w.cancelled || w.rehearsal.stats().art !== 'on') return;
+  show(w, w.rehearsal, canvas, dt => {
+    people.publish(village.step(dt), 1);
+  });
+}
+
+/** Show the village and keep it going, until the match takes it. */
+function show(
+  w: Warming,
+  view: WorldView,
+  canvas: HTMLCanvasElement,
+  walk: (dt: number) => void,
+): void {
+  const {signal} = w.still;
+  canvas.classList.add('lit');
+  const calmly = matchMedia('(prefers-reduced-motion: reduce)');
+  const pacer = new FramePacer(VILLAGE_FPS);
+  let walked = performance.now();
+  let drawn = false;
+  const loop = (now: number): void => {
+    if (signal.aborted) return;
+    requestAnimationFrame(loop);
+    if ((drawn && calmly.matches) || !pacer.due(now)) return;
+    if (now - walked >= PUBLISH_INTERVAL_MS) {
+      walk(Math.min(0.25, (now - walked) / 1000));
+      walked = now;
+    }
+    drawn = view.frame(now) || drawn;
+  };
+  requestAnimationFrame(loop);
+  window.addEventListener(
+    'resize',
+    () => {
+      view.resize();
+      drawn = false;
+    },
+    {signal},
+  );
 }
 
 /**
@@ -199,7 +230,7 @@ export function takeWarm(kind: 'sim' | 'net'): {
   warming = null;
   if (!w) return {host: null, stage: null};
   w.cancelled = true;
-  w.maker?.dispose();
+  w.still.abort();
   const host = kind === 'sim' ? w.host : null;
   if (kind !== 'sim') w.host?.dispose();
   const {canvas, rehearsal} = w;
@@ -236,7 +267,7 @@ export function coolDown(): void {
   warming = null;
   if (!w) return;
   w.cancelled = true;
-  w.maker?.dispose();
+  w.still.abort();
   w.host?.dispose();
   w.rehearsal?.dispose();
   w.canvas?.remove();

@@ -7,9 +7,8 @@
   gap: 18px;
   padding: 32px 16px;
   box-sizing: border-box;
-  /* The picture stands still while the menu scrolls over it. The colour is
-     what shows until it is loaded. */
-  background: #161311 url('./menuVillage.avif') 70% 50% / cover no-repeat;
+  /* The village is behind it (app/warmStart.ts), and until that is there the
+     page's own dark. */
   color: #efe6d0;
 
   h1,
@@ -231,17 +230,15 @@
       rgb(22 17 14 / 0.8) 440px,
       transparent 900px
     ),
-    url('./menuVillage.avif');
-  background-position:
-    0 0,
-    70% 50%;
+    linear-gradient(rgb(30 12 20 / 0.5), transparent 35%);
 
   /* No room beside the menu: the picture is only a ground for it. */
   @media (width < 820px) {
     align-items: center;
-    background-image:
-      linear-gradient(rgb(22 17 14 / 0.55), rgb(22 17 14 / 0.85) 320px),
-      url('./menuVillage.avif');
+    background-image: linear-gradient(
+      rgb(22 17 14 / 0.55),
+      rgb(22 17 14 / 0.85) 320px
+    );
   }
 
   > * {
@@ -374,9 +371,7 @@
 }
 
 .lobby {
-  background-image:
-    linear-gradient(rgb(22 17 14 / 0.86), rgb(22 17 14 / 0.86)),
-    url('./menuVillage.avif');
+  background-image: linear-gradient(rgb(22 17 14 / 0.86), rgb(22 17 14 / 0.86));
 
   section,
   .settings,

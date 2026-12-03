@@ -30,6 +30,7 @@ import {heightAt, rayGround} from './heights.ts';
 import {Markers} from './markers.ts';
 import {Nodes} from './nodes.ts';
 import {
+  EVENING,
   GHOST_BAD,
   GHOST_OK,
   GROUND_BOUNCE,
@@ -71,6 +72,18 @@ const FOG_MS = 200;
 const SHADOW_MAP = 1024;
 const SHADOW_BLUR = 2.5;
 
+const DAY = {
+  sky: SKY,
+  haze: HAZE,
+  sun: SUN_LIGHT,
+  sunStrength: SUN_STRENGTH,
+  sunHeight: SUN_HEIGHT,
+  skyLight: SKY_LIGHT,
+  bounce: GROUND_BOUNCE,
+  skyStrength: SKY_STRENGTH,
+  exposure: 1.42,
+} as const;
+
 /** Not part of the contract: for the test scene. */
 export interface ViewStats {
   drawCalls: number;
@@ -92,6 +105,8 @@ export interface WorldView extends MatchView {
   stats(): ViewStats;
   /** Set the camera's distance, within its limits. */
   setDistance(distance: number): void;
+  /** Show the season of this tick, where no sim says it. */
+  setYear(tick: number): void;
   /** Settles once the art is in, its shaders compiled and the first
    * frames can be drawn without a stall; where there is no art, at once.
    * Never rejects. */
@@ -206,15 +221,17 @@ export function createMatchView(
     });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.42;
+  // The light of an ordinary day, or the menu's evening.
+  const day = init.backdrop ? EVENING : DAY;
+  renderer.toneMappingExposure = day.exposure;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   // For the cut across a building still going up (art/buildingLayer.ts).
   renderer.localClippingEnabled = true;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(SKY);
-  scene.fog = new THREE.Fog(HAZE, 50, 150);
-  const sun = new THREE.DirectionalLight(SUN_LIGHT, SUN_STRENGTH);
+  scene.background = new THREE.Color(day.sky);
+  scene.fog = new THREE.Fog(day.haze, 50, 150);
+  const sun = new THREE.DirectionalLight(day.sun, day.sunStrength);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
   sun.shadow.bias = -0.0005;
@@ -222,19 +239,23 @@ export function createMatchView(
   // (shadowEdges.ts takes four reads round it).
   sun.shadow.radius = SHADOW_BLUR;
   sun.shadow.normalBias = 0.03;
-  const sky = new THREE.HemisphereLight(SKY_LIGHT, GROUND_BOUNCE, SKY_STRENGTH);
+  const sky = new THREE.HemisphereLight(
+    day.skyLight,
+    day.bounce,
+    day.skyStrength,
+  );
   scene.add(sky, sun, sun.target);
   // The light at midwinter: paler and cooler, so that snow comes out white.
   const winterSun = new THREE.Color(WINTER_SUN);
   const winterSky = new THREE.Color(WINTER_SKY);
   const winterBounce = new THREE.Color(WINTER_BOUNCE);
-  const dayHaze = new THREE.Color(HAZE);
-  const daySky = new THREE.Color(SKY);
+  const dayHaze = new THREE.Color(day.haze);
+  const daySky = new THREE.Color(day.sky);
   const winterHaze = new THREE.Color(WINTER_HAZE);
   const dayLight = {
-    sun: new THREE.Color(SUN_LIGHT),
-    sky: new THREE.Color(SKY_LIGHT),
-    bounce: new THREE.Color(GROUND_BOUNCE),
+    sun: new THREE.Color(day.sun),
+    sky: new THREE.Color(day.skyLight),
+    bounce: new THREE.Color(day.bounce),
   };
   /** How far the light has turned to winter's, by the sim's tick
    * (seasonLook.ts). */
@@ -267,7 +288,12 @@ export function createMatchView(
   );
   const lightNow = new THREE.Vector3();
 
-  const camera = new Camera(canvas, world.map, init.wholeMapZoom ?? false);
+  const camera = new Camera(
+    canvas,
+    world.map,
+    init.wholeMapZoom ?? false,
+    init.backdrop,
+  );
   const fog = new Fog(world.map.size, viewer, init.explored, init.seats);
   const ground = new Ground(world.map, fog);
   // Standing clumps of grass; ?clumps=0 leaves them out, to compare.
@@ -346,7 +372,7 @@ export function createMatchView(
   );
 
   const mark = (name: string): void => {
-    if (!init.rehearsal) startMark(name);
+    if (!init.backdrop) startMark(name);
   };
   // The stand-ins are drawn until the art is ready, which in a dev server
   // with the private folder is a second or so, once for the page.
@@ -517,7 +543,7 @@ export function createMatchView(
     const reach = Math.min(world.map.size * 0.6, camera.distance * 0.75 + 4);
     const {x, z} = camera.target;
     sun.target.position.set(x, 0, z);
-    sun.position.set(x - reach * 0.8, reach * SUN_HEIGHT, z + reach * 0.55);
+    sun.position.set(x - reach * 0.8, reach * day.sunHeight, z + reach * 0.55);
     // Haze from a little past the middle of the view outward.
     const haze = scene.fog as THREE.Fog;
     haze.near = camera.distance * 1.0;
@@ -563,6 +589,22 @@ export function createMatchView(
   let fogWanted = true;
   const settleFog = (): boolean =>
     fog.setOpen(over || out.has(viewer) || !fogWanted);
+  /** Show the season of this tick. True if the buildings show it too, and
+   * must be updated. */
+  const setYear = (at: number): boolean => {
+    tick = at;
+    landscape?.setTime(tick);
+    const look = yearLook(tick);
+    ground.grass.value.set(...look.grass.colour, look.grass.amount);
+    const seasonal = buildings.setTime(at);
+    weather.setSnowfall(look.snowfall);
+    roofSnow.value = look.roofSnow;
+    ground.snow.value = look.groundSnow;
+    // The light turns with the snow, so that snow is never lit warm: a
+    // little of it while snow lingers into spring.
+    winterness = Math.max(look.winterLight, look.groundSnow * 0.6);
+    return seasonal;
+  };
   /** Set while the view is released: the renderer is the next view's. */
   let handedOn = false;
 
@@ -592,17 +634,7 @@ export function createMatchView(
       let seasonal = false;
       if (msg?.cargo) people.carrying(msg.cargo);
       if (msg) {
-        tick = msg.tick;
-        landscape?.setTime(tick);
-        const look = yearLook(tick);
-        ground.grass.value.set(...look.grass.colour, look.grass.amount);
-        seasonal = buildings.setTime(msg.tick);
-        weather.setSnowfall(look.snowfall);
-        roofSnow.value = look.roofSnow;
-        ground.snow.value = look.groundSnow;
-        // The light turns with the snow, so that snow is never lit warm: a
-        // little of it while snow lingers into spring.
-        winterness = Math.max(look.winterLight, look.groundSnow * 0.6);
+        seasonal = setYear(msg.tick);
         if (msg.weather) weather.set(msg.weather);
         if (msg.weather) rain.set(msg.weather);
       }
@@ -650,19 +682,23 @@ export function createMatchView(
       sky.color.lerpColors(dayLight.sky, winterSky, winterness);
       sky.groundColor.lerpColors(dayLight.bounce, winterBounce, winterness);
       sun.intensity =
-        SUN_STRENGTH * (1 - WINTER_SUN_DIM * winterness) * (1 - 0.55 * gloom);
+        day.sunStrength *
+        (1 - WINTER_SUN_DIM * winterness) *
+        (1 - 0.55 * gloom);
       // Snow under any light comes out as it does at midwinter.
       snowLight(
         sun.color,
-        SUN_STRENGTH * (1 - WINTER_SUN_DIM * winterness),
+        day.sunStrength * (1 - WINTER_SUN_DIM * winterness),
         sky.color,
-        SKY_STRENGTH * (1 + WINTER_SKY_LIFT * winterness),
+        day.skyStrength * (1 + WINTER_SKY_LIFT * winterness),
         1 - 0.9 * winterness,
         lightNow,
       );
       snowTint.value.copy(midwinterLight).divide(lightNow).multiply(SNOW_WHITE);
       sky.intensity =
-        SKY_STRENGTH * (1 + WINTER_SKY_LIFT * winterness) * (1 - 0.2 * gloom);
+        day.skyStrength *
+        (1 + WINTER_SKY_LIFT * winterness) *
+        (1 - 0.2 * gloom);
       // Winter's haze is pale and cold and comes nearer.
       const haze = scene.fog as THREE.Fog;
       haze.color.lerpColors(dayHaze, winterHaze, winterness);
@@ -901,6 +937,9 @@ export function createMatchView(
       ),
     }),
     setDistance: d => camera.setDistance(d),
+    setYear(at) {
+      if (setYear(at)) buildings.update(world.buildings);
+    },
     ready,
     renderer,
     holds,
