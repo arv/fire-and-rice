@@ -136,6 +136,11 @@ self.addEventListener('fetch', event => {
   // disk: range requests, and anything not ours.
   if (url.origin !== self.location.origin) return;
   if (request.headers.has('range')) return;
+  // The finished art: hundreds of MB, never kept here, named by what it is
+  // made from. Left to the browser: answered through here, its download is
+  // an event in flight on this worker, and a new version told to take over
+  // waits for that to finish, with the loading screen saying so.
+  if (url.pathname.startsWith('/art/')) return;
 
   if (request.mode === 'navigate') {
     event.respondWith(serveDocument(request));
