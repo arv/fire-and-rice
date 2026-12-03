@@ -494,7 +494,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | A better start screen (Erik: "don't overdo it") | Merged: a live village behind the menu that leans with the mouse; Campaign, Single player, Multiplayer and Replays on screens of their own, with Back and Forward; a random seed, no victory choice, one computer player by default. The map editor's nearly black grass fixed with it. Not tried on a phone |
 | Better-looking workers and fewer of them on the start screen; nobody backing into the kiln (Erik: "more Battle Realms/Northgard") | Merged: villagers with faces, clothes of their own for each trade and a sturdier build ([art.md](art.md)). Soldiers keep the old look |
 | A better horse that trots properly (Erik) | Merged: our own stocky horse in three coats, with new tack and gaits. Pack horses always trot in a match, at the sim's pace |
-| Graphics that appear within a second (Erik) | In progress, `faster-graphics` |
+| Graphics that appear within a second (Erik: "1 second is your screen budget") | Merged: the village shows 0.7 s into a first visit on the Mac (was 3.0) and 1.6 s at 50 Mbit/s (was 12.4); 26 MB sent in place of 61; a small sign in the corner past a second ([art.md](art.md#start-up-and-the-pack)) |
 | Closer to Battle Realms and Northgard: a study with trials to switch on and off | In the cloud, `look-study`; not for merging as it is |
 
 Not started:
