@@ -490,6 +490,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | A seat with no store left stood still for ever, tools in hand (found by `castleOnly.test.ts`) | Fixed: carriers put down what nobody wants (replay 124) |
 | Fire that looks like fire in the smelter, smithy and swordsmith (Erik) | Merged: particle flames over glowing charcoal, the kiln's too (`src/render/art/forgeFire.ts`); no cost at 1440p |
 | A UI where nothing jumps; updates through the service worker, with the version and Git hash on the menu and loading screen (Erik) | In the cloud, `stable-ui` |
+| Winter again: trodden snow for paths, snow with form, yards, roofs (Erik: "it just doesn't look very good") | In the cloud, `winter-paths` |
 
 Not started:
 
