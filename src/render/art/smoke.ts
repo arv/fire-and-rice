@@ -200,6 +200,12 @@ export function smokeKindOf(key: string): SmokeKind {
   }
 }
 
+/** The share of its life after which a puff is not drawn, and how thick
+ * it would have been then, which its thickness is lowered by so as to fade
+ * to nothing there. */
+const END = 0.8;
+const GONE_VALUE = (1 - END) ** 1.8;
+const GONE = GONE_VALUE.toFixed(4);
 /** The most fires drawn at once, and the most puffs a fire has. */
 const MOST = 48;
 const MOST_PUFFS = Math.max(...KINDS.map(k => LOOKS[k].puffs));
@@ -304,7 +310,7 @@ export class Smoke {
       uPixels: {value: 1},
     };
     this.#puffs = new THREE.Mesh(
-      quad(),
+      octagon(),
       fogged(
         new THREE.ShaderMaterial({
           uniforms: THREE.UniformsUtils.merge([
@@ -563,7 +569,8 @@ function livePuffs(
   return n;
 }
 
-/** Two triangles from (-1, -1) to (1, 1); the shaders place them. */
+/** Two triangles from (-1, -1) to (1, 1), for a spark; the shaders place
+ * them. */
 function quad(): THREE.InstancedBufferGeometry {
   const geometry = new THREE.InstancedBufferGeometry();
   geometry.setAttribute(
@@ -574,6 +581,25 @@ function quad(): THREE.InstancedBufferGeometry {
     ),
   );
   geometry.setIndex([0, 1, 2, 2, 1, 3]);
+  geometry.instanceCount = 0;
+  return geometry;
+}
+
+/** An octagon round the unit circle, for a puff: a puff is round, and the
+ * square's corners would cost a fifth more pixels for nothing. */
+function octagon(): THREE.InstancedBufferGeometry {
+  const geometry = new THREE.InstancedBufferGeometry();
+  const reach = 1 / Math.cos(Math.PI / 8);
+  const corners: number[] = [];
+  for (let i = 0; i < 8; i++) {
+    const angle = ((i + 0.5) * Math.PI) / 4;
+    corners.push(Math.cos(angle) * reach, Math.sin(angle) * reach, 0);
+  }
+  geometry.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute(corners, 3),
+  );
+  geometry.setIndex([0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7]);
   geometry.instanceCount = 0;
   return geometry;
 }
@@ -746,7 +772,9 @@ void main() {
   float j = float( k ) + f1.y;
   float age = j / l0.x;
   float thick = float( k ) < l0.x ? bornThick( j, f2, f1.w ) : 0.0;
-  if ( thick <= 0.0 || age >= 1.0 ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
+  // A puff is gone at END of its life: by then it is a faint wisp, and at
+  // its widest, so the rest would cost the most pixels for the least smoke.
+  if ( thick <= 0.0 || age >= ${END} ) { gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 ); return; }
   float birth = f1.x - float( k );
   vec4 r = smokeHash( int( birth ), int( f1.z ) );
   float tau = age * l0.y;
@@ -778,7 +806,7 @@ void main() {
   vAt = position.xy;
   vCell = floor( r.zw * 2.0 ) * 0.5;
   vAge = age;
-  vAlpha = l1.z * thick * smoothstep( 0.0, 0.08, age ) * pow( 1.0 - age, 1.8 ) * ( 1.0 + 0.3 * pull );
+  vAlpha = l1.z * thick * smoothstep( 0.0, 0.08, age ) * ( pow( 1.0 - age, 1.8 ) - ${GONE} ) / ${(1 - GONE_VALUE).toFixed(4)} * ( 1.0 + 0.3 * pull );
   vWarm = l3.w * pow( 1.0 - age, 14.0 ) * thick;
   // How far under the flue this corner is, in the puff's radii.
   vBelow = ( f0.y - l4.w - transformed.y ) / radius;
