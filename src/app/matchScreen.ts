@@ -23,7 +23,7 @@ import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as EventKind from '../sim/ids/eventKindEnum.ts';
 import * as Match from '../sim/ids/matchStateEnum.ts';
 import type {Owner} from '../sim/ids/types';
-import {alertFor, setAlerts, withAlert, type Spot} from '../ui/alertView';
+import {alertFor, postAlert, setAlerts, type Spot} from '../ui/alertView';
 import {TIER_NAMES} from '../ui/buildLock';
 import {markMissionComplete} from '../ui/campaign';
 import {countdownNews, lapseNews, stillPlaying} from '../ui/endView';
@@ -313,7 +313,7 @@ export async function runMatch(
         home: homeSpot(),
         tick,
       });
-      if (card) setAlerts(cards => withAlert(cards, card));
+      if (card) postAlert(card);
       if (event.kind === EventKind.prestigeCountdown) {
         setNotice(countdownNews(event.leader, myPlayerId()));
       } else if (
