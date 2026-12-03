@@ -129,14 +129,11 @@ const SITE_WORDS: Readonly<Record<SiteRule, string>> = {
 };
 
 /** What a building's ground must be, for the menu and the placing hint. Small
- * and medium buildings stand on hillside as well as flat land, and small ones
- * between the trees of a forest (footprint.ts groundTakes); a large one's
+ * and medium buildings stand on hillside as well as flat land (small ones also
+ * between the trees of a forest, which the card leaves unsaid); a large one's
  * footprint spans too much of a hillside's rise (MAX_SPREAD). */
 export function siteWords(def: BuildingDef): string {
-  if (def.site === Site.buildable && def.size === Size.S) {
-    return 'Any open ground';
-  }
-  if (def.site === Site.buildable && def.size === Size.M) {
+  if (def.site === Site.buildable && def.size !== Size.L) {
     return 'Flat or sloped';
   }
   return SITE_WORDS[def.site];
