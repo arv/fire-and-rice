@@ -204,7 +204,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           label="People and their limit"
           about={PEOPLE_WORDS}
           value={`${me()?.population ?? 0} / ${me()?.populationCap ?? 0}`}
-          digits={7}
+          digits={8}
           warn={full()}
         >
           <Glyph name="people" />

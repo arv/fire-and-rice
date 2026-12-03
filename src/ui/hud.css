@@ -353,7 +353,7 @@
 
 .hud .stats {
   display: flex;
-  gap: 10px;
+  gap: 8px;
 }
 
 .hud .stat-value {
