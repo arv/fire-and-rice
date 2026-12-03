@@ -93,13 +93,9 @@ describe('upgradeLock', () => {
 
 describe('site words', () => {
   it('tell where small, medium and large buildings go', () => {
-    expect(siteWords(buildingDef(B.woodcutter))).toBe(
-      'Flat, sloped or forest ground',
-    );
-    expect(siteWords(buildingDef(B.forester))).toBe(
-      'Flat, sloped or forest ground',
-    );
-    expect(siteWords(buildingDef(B.market))).toBe('Flat or sloped ground');
+    expect(siteWords(buildingDef(B.woodcutter))).toBe('Any open ground');
+    expect(siteWords(buildingDef(B.forester))).toBe('Any open ground');
+    expect(siteWords(buildingDef(B.market))).toBe('Flat or sloped');
     expect(siteWords(buildingDef(B.headquarters))).toBe('Flat ground');
     expect(siteWords(buildingDef(B.quarry))).toBe('By rock or sulfur');
   });

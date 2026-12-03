@@ -134,10 +134,10 @@ const SITE_WORDS: Readonly<Record<SiteRule, string>> = {
  * footprint spans too much of a hillside's rise (MAX_SPREAD). */
 export function siteWords(def: BuildingDef): string {
   if (def.site === Site.buildable && def.size === Size.S) {
-    return 'Flat, sloped or forest ground';
+    return 'Any open ground';
   }
   if (def.site === Site.buildable && def.size === Size.M) {
-    return 'Flat or sloped ground';
+    return 'Flat or sloped';
   }
   return SITE_WORDS[def.site];
 }
