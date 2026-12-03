@@ -12,7 +12,7 @@ import {
   WORK_AREA_REACH,
 } from './defs/buildings.ts';
 import {TICKS_PER_SECOND} from './defs/time.ts';
-import {WALK_SPEED} from './defs/units.ts';
+import {LOADED_SPEED, WALK_SPEED} from './defs/units.ts';
 import type {Tile} from './footprint.ts';
 import type {BuildingTypeId} from './ids/types.ts';
 import {inPlayArea, playMax, playMin, type MapView} from './map.ts';
@@ -105,7 +105,10 @@ export function walkExtraTicks(
   const beyond =
     Math.sqrt(dx * dx + dy * dy) - areaSpan(buildingDef(b.type).radius);
   if (beyond <= 0) return 0;
-  return Math.round((2 * beyond * TICKS_PER_SECOND) / WALK_SPEED);
+  // Out empty, back loaded.
+  return Math.round(
+    (beyond * (1 + 1 / LOADED_SPEED) * TICKS_PER_SECOND) / WALK_SPEED,
+  );
 }
 
 /** Whether a planted tree here would crowd nobody: off the lanes that keep

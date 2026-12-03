@@ -13,7 +13,7 @@
  *                              then goes on with the attack
  *   charge=1                   the samurai charge
  *   still=1                    the right seat stands where it is put
- *   road=1                     the ground between the lines is a road
+ *   trail=1                    the ground between the lines is a worn trail
  *   manual=1                   time stands still until window.battle.step()
  *                              moves it, for filming frame by frame
  *   bare=1                     no panel
@@ -26,6 +26,7 @@ import {SEASON_TICKS} from '../../sim/defs/seasons.ts';
 import * as Ability from '../../sim/ids/abilityIdEnum.ts';
 import * as K from '../../sim/ids/commandKindEnum.ts';
 import * as Match from '../../sim/ids/matchStateEnum.ts';
+import * as PathLevel from '../../sim/ids/pathLevelEnum.ts';
 import type {UnitTypeId} from '../../sim/ids/types.ts';
 import * as Order from '../../sim/ids/unitOrderEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
@@ -59,10 +60,10 @@ const world = bareWorld(2, 64, 3);
 const O = playMin(world.map);
 const mid = O + 32;
 const gap = Number(params.get('gap') ?? 10);
-if (params.has('road')) {
+if (params.has('trail')) {
   for (let x = mid - gap; x <= mid + gap; x++) {
     for (let y = mid - 4; y <= mid + 4; y++) {
-      world.map.pathLevel[y * world.map.size + x] = 2;
+      world.map.pathLevel[y * world.map.size + x] = PathLevel.trail;
     }
   }
 }

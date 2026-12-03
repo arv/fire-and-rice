@@ -14,6 +14,11 @@ import {minutes, seconds} from './time.ts';
  * tile is 4 m. */
 export const WALK_SPEED = 1.35;
 
+/** A person's pace with a load on their back or a yoke on their shoulders,
+ * against their pace empty (guess). Full pace is a run, and a run with a
+ * bale on the back looks wrong. */
+export const LOADED_SPEED = 0.8;
+
 export interface UnitDef {
   id: UnitTypeId;
   key: string;

@@ -4,9 +4,10 @@
  */
 import {tileIdx} from '../../shared/grid.ts';
 import {CHARGE_SPEED} from '../defs/combat.ts';
+import {NO_GOOD} from '../defs/goods.ts';
 import {isWinter, WINTER_WORK_SPEED} from '../defs/seasons.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
-import {unitDef, WALK_SPEED} from '../defs/units.ts';
+import {LOADED_SPEED, unitDef, WALK_SPEED} from '../defs/units.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
@@ -98,9 +99,23 @@ export function strideOf(world: World, unit: Unit): number {
   let speed = pace > 0 ? Math.min(pace, def.speed) : def.speed;
   if (isCharging(unit)) speed = def.speed * CHARGE_SPEED;
   const snow = isWinter(world.tick) && isHauler(unit) ? WINTER_WORK_SPEED : 1;
+  const load = isLoaded(unit) ? LOADED_SPEED : 1;
   return (
-    (WALK_SPEED * speed * snow * tileSpeed(map, here, def.ignoresSlope)) /
+    (WALK_SPEED *
+      speed *
+      snow *
+      load *
+      tileSpeed(map, here, def.ignoresSlope)) /
     TICKS_PER_SECOND
+  );
+}
+
+/** A person with something in their arms: a carrier with a good, a
+ * gatherer bringing it home, a new worker with a tool. */
+function isLoaded(unit: Unit): boolean {
+  return (
+    unit.carryGood !== NO_GOOD &&
+    (unit.kind === UnitTypeId.settler || unit.kind === UnitTypeId.worker)
   );
 }
 
