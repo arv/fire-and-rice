@@ -1,21 +1,20 @@
 import * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
-import {oneReadShadows} from './shadowEdges.ts';
+import {softShadows, SHADOW_TAPS} from './shadowEdges.ts';
 
 describe('shadow edges', () => {
-  it("reads the sun's shadow once where three reads it five times", () => {
+  it("reads the sun's shadow four times where three reads it five", () => {
     const chunk = THREE.ShaderChunk.shadowmap_pars_fragment;
     const reads = (s: string): number =>
       s.split('texture( shadowMap, ').length - 1;
-    const out = oneReadShadows(THREE.ShaderLib.lambert.fragmentShader);
+    const out = softShadows(THREE.ShaderLib.lambert.fragmentShader);
     expect(out).not.toContain('#include <shadowmap_pars_fragment>');
-    expect(out).toContain(
-      'shadow = texture( shadowMap, vec3( shadowCoord.xy, shadowCoord.z ) );',
-    );
-    expect(reads(out)).toBe(reads(chunk) - 4);
+    expect(out).toContain('shadowCoord.xy + vec2( -0.5, -0.5 ) * radius');
+    expect(SHADOW_TAPS).toBe(4);
+    expect(reads(out)).toBe(reads(chunk) - 5 + SHADOW_TAPS);
   });
 
   it('leaves a shader with no shadows alone', () => {
-    expect(oneReadShadows('void main() {}')).toBe('void main() {}');
+    expect(softShadows('void main() {}')).toBe('void main() {}');
   });
 });

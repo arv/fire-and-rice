@@ -12,7 +12,7 @@ import type {EntityId, Owner, UnitTypeId} from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {SeatVision} from '../sim/visibility.ts';
 import type {World} from '../sim/world.ts';
-import {oneReadShadows} from './shadowEdges.ts';
+import {softShadows} from './shadowEdges.ts';
 import type {ViewFog} from './viewApi.ts';
 
 /** Texel values. */
@@ -234,7 +234,7 @@ export function fogged<M extends THREE.Material>(material: M, fog: Fog): M {
   vFogAt = (modelMatrix * fogPoint).xz;
 }`,
       );
-    shader.fragmentShader = oneReadShadows(shader.fragmentShader)
+    shader.fragmentShader = softShadows(shader.fragmentShader)
       .replace(
         '#include <common>',
         `#include <common>
