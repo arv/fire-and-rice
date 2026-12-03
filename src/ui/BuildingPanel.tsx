@@ -361,6 +361,9 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
                   when={w().tool}
                   fallback={<span class="faint">No tool needed</span>}
                 >
+                  {/* The tool on a line of its own, where it can grow by
+                      "missing" and move nothing. */}
+                  <span class="line-end" />
                   <Info
                     class="tag"
                     classList={{warn: w().toolMissing}}
@@ -372,19 +375,8 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
                     }
                   >
                     <GoodIcon good={w().tool || 1} />
-                    {/* As wide missing or not, so that the line keeps its
-                        breaks as the tool comes and goes. */}
-                    <Stack
-                      words={[
-                        goodDef(w().tool || 1).name,
-                        `${goodDef(w().tool || 1).name} missing`,
-                      ]}
-                      shown={
-                        w().toolMissing
-                          ? `${goodDef(w().tool || 1).name} missing`
-                          : goodDef(w().tool || 1).name
-                      }
-                    />
+                    {goodDef(w().tool || 1).name}
+                    {w().toolMissing ? ' missing' : ''}
                   </Info>
                 </Show>
               </div>

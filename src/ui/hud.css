@@ -427,6 +427,12 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+
+  > .line-end {
+    flex-basis: 100%;
+    height: 0;
+    margin-bottom: -6px;
+  }
 }
 
 .hud .tag {
