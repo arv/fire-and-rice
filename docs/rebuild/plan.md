@@ -480,10 +480,12 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 
 | Task | State |
 |---|---|
-| Particle smoke for the smithy and smelter (Erik) | In the cloud, `arv/smoke-particles` |
-| A trot for the pack horse, hooves that stay put | In the cloud, `arv/unit-motion`, after what is merged |
-| Small buildings on sloped land (Erik) | In the cloud, `arv/slope-building` |
-| A flatter shore round the home pond (Erik) | In the cloud, `arv/flat-shore` |
+| Particle smoke for the smithy and smelter (Erik) | Merged: soft puffs on the graphics chip; no cost at 1440p |
+| A trot for the pack horse, hooves that stay put | Merged |
+| Small buildings on sloped land (Erik) | Merged: also on open forest ground, and any building over a sapling (replay 122) |
+| A flatter shore round the home pond (Erik) | Merged: rivers and the sea too, on newly made maps (replay 123) |
+| A seat with no store left stood still for ever, tools in hand (found by `castleOnly.test.ts`) | Fixed: carriers put down what nobody wants (replay 124) |
+| Fire that looks like fire in the smelter, smithy and swordsmith (Erik) | In the cloud, `forge-fire` |
 
 Not started:
 
