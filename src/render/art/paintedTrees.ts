@@ -540,26 +540,82 @@ function broadleaf(
   crown: Mass[],
 ): THREE.BufferGeometry {
   const b = new Builder(seed);
+  // A slim trunk that carries on up into the crown as a leader: what is left
+  // of the tree when it is bare, so it must read as a tree, not a stump.
   const trunk: Vec3[] = [
     [0, 0, 0],
-    [lean * 0.75 + 0.025, 0.14, 0.02],
-    [lean * 0.45 - 0.035, 0.31, -0.025],
-    [lean, 0.48, 0.01],
+    [lean * 0.75 + 0.02, 0.16, 0.015],
+    [lean * 0.45 - 0.03, 0.34, -0.02],
+    [lean, 0.52, 0.01],
+    [lean * 0.8 + 0.02, 0.72, 0],
   ];
-  const girth = [0.082, 0.06, 0.055, 0.04];
-  b.limb(trunk, girth, detail.sides, BARK_BROWN, 0.2, 0.85);
-  b.shadeStem(trunk, girth);
-  for (const [x, y, z, r] of crown) {
+  const girth = [0.05, 0.036, 0.03, 0.022, 0.009];
+  b.limb(trunk, girth, detail.sides, BARK_BROWN, 0.12, 0.55);
+  b.shadeStem(trunk.slice(0, 4), girth.slice(0, 4));
+  // The twigs' own dice, so that the leaves fall where they always have.
+  let dice = seed * 7919 + 17;
+  const roll = (): number => {
+    dice = (dice * 16807) % 2147483647;
+    return dice / 2147483647;
+  };
+  for (const [k, [x, y, z, r]] of crown.entries()) {
+    // A bough from the trunk, rising out to the middle of its mass, and
+    // there splitting into a fan of twigs out to the mass's edge.
+    const from = 0.38 + (k % 3) * 0.06;
+    const base: Vec3 = [lean * (0.55 + from * 0.5), from, 0];
+    const tip: Vec3 = [x * 0.85, y - r * 0.05, z * 0.85];
     b.limb(
-      [
-        [lean * 0.7, 0.36, 0],
-        [(lean + x) / 2 + 0.03, (0.4 + y) / 2, z / 2],
-        [x * 0.9, y - r * 0.2, z * 0.9],
-      ],
-      [0.036, 0.024, 0.01],
+      [base, [base[0] * 0.4 + x * 0.5, (from + y) / 2 - 0.02, z * 0.5], tip],
+      [0.019, 0.011, 0.006],
       3,
       BARK_BROWN,
+      0.1,
     );
+    // Three to five twigs, each crooked: it turns a little at every joint,
+    // rising at first and arching over at the end, with a short side twig
+    // halfway along.
+    const twigs = 3 + Math.floor(roll() * 3);
+    const up = new THREE.Vector3(0, 1, 0);
+    for (let t = 0; t < twigs; t++) {
+      const a = (t / twigs) * Math.PI * 2 + roll() * 1.2;
+      const reach = r * (0.65 + roll() * 0.25);
+      const dir = new THREE.Vector3(
+        Math.cos(a),
+        0.35 + roll() * 0.5,
+        Math.sin(a),
+      );
+      // Leaning away from the trunk, as boughs do.
+      dir.x += x * 0.6;
+      dir.z += z * 0.6;
+      dir.normalize();
+      const joints = 4;
+      const path: Vec3[] = [tip];
+      const at = new THREE.Vector3(...tip);
+      for (let j = 0; j < joints; j++) {
+        dir.applyAxisAngle(up, (roll() - 0.5) * 0.9);
+        dir.y += (roll() - 0.5) * 0.4 - (j / joints) * 0.22;
+        dir.normalize();
+        at.addScaledVector(dir, reach / joints);
+        path.push([at.x, at.y, at.z]);
+      }
+      b.limb(path, [0.0065, 0.005, 0.0038, 0.0028, 0.0018], 3, BARK_BROWN, 0);
+      const fork = new THREE.Vector3(...path[2]!);
+      const side = dir
+        .clone()
+        .applyAxisAngle(up, (roll() < 0.5 ? -1 : 1) * (0.6 + roll() * 0.5));
+      side.y += 0.25;
+      side.normalize();
+      const mid = fork.clone().addScaledVector(side, reach * 0.18);
+      side.applyAxisAngle(up, (roll() - 0.5) * 0.8);
+      const end = mid.clone().addScaledVector(side, reach * 0.18);
+      b.limb(
+        [path[2]!, [mid.x, mid.y, mid.z], [end.x, end.y, end.z]],
+        [0.0032, 0.0024, 0.0014],
+        3,
+        BARK_BROWN,
+        0,
+      );
+    }
     b.mass([x, y, z], r, 0.74, detail.cards, r * detail.size, colors);
   }
   return b.finish();
