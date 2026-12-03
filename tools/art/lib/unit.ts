@@ -15,7 +15,9 @@ import type {Moment} from './animals.ts';
 import {STANDING} from './animals.ts';
 import type {ArtLibrary} from './artLibrary.ts';
 import {buildBlock, buildFlag, crestMon} from './assemble.ts';
+import {dress, HEAD} from './dress.ts';
 import {buildFish} from './fish.ts';
+import {buildHeadwear} from './headwear.ts';
 import type {Horse} from './horse.ts';
 import {buildHorse} from './horse.ts';
 import {surfaceMaterial} from './surfaces.ts';
@@ -101,6 +103,15 @@ const CUPPED: Closing = {
   thumb: [
     [0.75, 0.4, 0.55],
     [0.9, 0.4, 0.15],
+  ],
+};
+
+/** An empty hand at rest. */
+const AT_REST: Closing = {
+  fingers: [22, 34, 24],
+  thumb: [
+    [0.8, 0.25, 0.5],
+    [0.95, 0.25, 0.15],
   ],
 };
 
@@ -332,6 +343,9 @@ function closeHands(body: THREE.Object3D, recipe: UnitRecipe): void {
   for (const side of ['l', 'r'] as const) {
     const grip = gripOf(recipe, side);
     if (grip !== 'open') bendFingers(body, side, GRIPS[grip].shape);
+    else if (recipe.outfit && !recipe.hands?.[`hand_${side}`]) {
+      bendFingers(body, side, AT_REST);
+    }
   }
 }
 
@@ -350,17 +364,21 @@ async function place(
   library: ArtLibrary,
   body: THREE.Object3D,
   item: Item,
+  /** How much bigger than the pack's the head is. */
+  head: number,
 ): Promise<() => void> {
   const object = item.piece
     ? await library.piece(item.piece)
     : item.fish
       ? buildFish(item.fish)
-      : buildBlock({
-          block: item.block!,
-          surface: item.surface!,
-          at: [0, 0, 0],
-          size: item.size!,
-        });
+      : item.wear
+        ? buildHeadwear(item.wear)
+        : buildBlock({
+            block: item.block!,
+            surface: item.surface!,
+            at: [0, 0, 0],
+            size: item.size!,
+          });
   if (item.above !== undefined) {
     object.updateMatrixWorld(true);
     object.traverse(child => {
@@ -381,10 +399,13 @@ async function place(
   // So that clips can find a tool (render/art/toolSwing.ts).
   holder.name = item.piece ?? '';
   holder.add(object);
-  joint.getWorldPosition(holder.position).add(new THREE.Vector3(...item.at));
+  const grown = item.on === 'head' ? head : 1;
+  joint
+    .getWorldPosition(holder.position)
+    .addScaledVector(new THREE.Vector3(...item.at), grown);
   const [x, y, z] = item.rotate ?? [0, 0, 0];
   holder.rotation.set(x * RADIANS, y * RADIANS, z * RADIANS);
-  holder.scale.setScalar(item.scale ?? 1);
+  holder.scale.setScalar((item.scale ?? 1) * grown);
   body.add(holder);
   holder.updateWorldMatrix(false, true);
   return () => joint.attach(holder);
@@ -460,12 +481,13 @@ export async function buildUnit(
   mount: MountOptions = {},
 ): Promise<THREE.Group> {
   const body = await library.piece(recipe.body);
+  if (recipe.outfit) dress(body, recipe.outfit, team);
   applyPose(body, recipe.pose);
   closeHands(body, recipe);
   // One at a time: each item is placed against the posed, unmoved body.
   const handOver: (() => void)[] = [];
   for (const item of recipe.items) {
-    handOver.push(await place(library, body, item));
+    handOver.push(await place(library, body, item, recipe.outfit ? HEAD : 1));
   }
   turnWrists(body, recipe);
   body.updateWorldMatrix(true, true);

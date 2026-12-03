@@ -26,7 +26,6 @@ import type {ArtAtlas} from './atlas.ts';
 import {bakeGroup, bakeMesh, merged} from './bake.ts';
 import {clipsFor, workStyle, type Mover, type Role} from './clips.ts';
 import {horseClips} from './horseGait.ts';
-import {paletteReader, tintJacket} from './jacket.ts';
 import {rigOf} from './rig.ts';
 import {heldTool} from './toolSwing.ts';
 
@@ -236,23 +235,6 @@ function jointAt(body: THREE.Object3D, name: string): THREE.Vector3 {
   return bone.getWorldPosition(new THREE.Vector3());
 }
 
-/** Gives a settler's jacket to its owner: the designs give only soldiers a
- * banner, and everybody's side has to show. */
-function ownJacket(
-  geometry: THREE.BufferGeometry,
-  body: THREE.SkinnedMesh,
-  atlas: ArtAtlas,
-  key: string,
-): void {
-  const palette = ([body.material].flat()[0] as THREE.MeshLambertMaterial).map!;
-  const tinted = tintJacket(
-    geometry,
-    atlas.layerOf(palette, false),
-    paletteReader(palette.image as HTMLCanvasElement),
-  );
-  if (tinted === 0) console.warn(`${key} shows no owner: no jacket found`);
-}
-
 function anchorsOf(
   body: THREE.Object3D,
   skeleton: THREE.Skeleton,
@@ -311,9 +293,6 @@ async function person(
   const hand = index('hand_l');
   const handAt = jointAt(body, 'hand_l').applyMatrix4(toBind(skeleton, hand));
   const geometry = skinnedGeometry(unit, skeleton, atlas, index('pelvis'));
-  if (role === 'civilian') {
-    ownJacket(geometry, skinned(unit)[0]!, atlas, recipe.key);
-  }
   const anchors = anchorsOf(body, skeleton, chest);
   const mover: Mover = {
     role,

@@ -35,6 +35,11 @@ export interface TownPlan {
   dy: number;
   owner?: number;
   with?: Partial<BuildingSnap>;
+  /** What is carried between it and the middle of the town; any good if
+   * left out. */
+  good?: GoodId;
+  /** The good is brought here, not taken from here. */
+  brought?: boolean;
 }
 
 interface Route {
@@ -45,6 +50,9 @@ interface Route {
   at: number[];
   length: number;
   good: GoodId;
+  /** Which way somebody at each end faces, its door: 0 to 255, as the sim's
+   * `facing`. */
+  faces: [number, number];
 }
 
 export interface FakeUnit {
@@ -56,6 +64,10 @@ export interface FakeUnit {
   /** Along the route and back, in tiles. */
   s: number;
   speed: number;
+  /** Seconds it has still to stand at a door. */
+  wait: number;
+  /** How far to the side of its way it stops, in tiles. */
+  aside: number;
   x: number;
   y: number;
   /** Sideways off the route, so that two-way traffic passes. */
@@ -64,6 +76,26 @@ export interface FakeUnit {
   count: number;
   /** A worker's trade, its building's. */
   profession?: number;
+}
+
+/** Seconds somebody stands at a door, loading or setting down. */
+const AT_DOOR = 2.6;
+/** Tiles over which it slows down to a stop there, and gets up speed again
+ * once it has turned round. */
+const SLOWING = 0.5;
+/** How near to a wall, in tiles, a way goes by it, and ends before it: clear
+ * of the eaves and of what is stacked at the door. */
+const PASSING = 0.95;
+const STOPPING = 1.15;
+
+export interface TownOptions {
+  /** Tiles a second, the slowest; the fastest are half as quick again. */
+  pace?: number;
+  /** Everybody carries what its way is for. Else every good is carried by
+   * somebody, so that each can be looked at. */
+  sensible?: boolean;
+  /** The ground is made even under each building and round it. */
+  level?: boolean;
 }
 
 export interface Town {
@@ -139,8 +171,55 @@ function place(
   return null;
 }
 
+/** Evens the ground under a building, and eases it out over the tiles round
+ * it. */
+function levelUnder(
+  map: GameMap,
+  f: ReturnType<typeof footprintOf>,
+  ease: number,
+): void {
+  const {x, y, side} = f;
+  let sum = 0;
+  forEachFootprintTile(f, (tx, ty) => {
+    sum += map.height[tileIdx(tx, ty, map.size)]!;
+  });
+  const even = sum / side ** 2;
+  for (let ty = y - ease; ty < y + side + ease; ty++) {
+    for (let tx = x - ease; tx < x + side + ease; tx++) {
+      if (tx < 0 || ty < 0 || tx >= map.size || ty >= map.size) continue;
+      const off = Math.max(
+        x - tx,
+        tx - x - side + 1,
+        y - ty,
+        ty - y - side + 1,
+      );
+      const i = tileIdx(tx, ty, map.size);
+      const keep = Math.max(0, Math.min(1, (off - 1) / ease));
+      map.height[i] = even + (map.height[i]! - even) * keep;
+    }
+  }
+}
+
+/** Moves a place off the walls near it, `clear` tiles from each. */
+function offWalls(
+  at: {x: number; y: number},
+  buildings: Iterable<BuildingSnap>,
+  clear: number,
+): void {
+  for (const b of buildings) {
+    const {x, y, side} = footprintOf(b);
+    const dx = at.x - Math.max(x, Math.min(x + side, at.x));
+    const dy = at.y - Math.max(y, Math.min(y + side, at.y));
+    const d = Math.hypot(dx, dy);
+    if (d === 0 || d >= clear) continue;
+    at.x += (dx / d) * (clear - d);
+    at.y += (dy / d) * (clear - d);
+  }
+}
+
 function routeBetween(
   map: GameMap,
+  buildings: ReadonlyMap<number, BuildingSnap>,
   a: BuildingSnap,
   b: BuildingSnap,
   good: GoodId,
@@ -150,13 +229,34 @@ function routeBetween(
   const path = findPath(map, from.x, from.y, to.x, to.y);
   if (!path) return null;
   const tiles = [tileIdx(from.x, from.y, map.size), ...path];
-  const xs = tiles.map(i => (i % map.size) + 0.5);
-  const ys = tiles.map(i => Math.floor(i / map.size) + 0.5);
+  const places = tiles.map((i, n) => {
+    const at = {x: (i % map.size) + 0.5, y: Math.floor(i / map.size) + 0.5};
+    const end = n === 0 || n === tiles.length - 1;
+    offWalls(at, buildings.values(), end ? STOPPING : PASSING);
+    return at;
+  });
+  const xs = places.map(p => p.x);
+  const ys = places.map(p => p.y);
+  /** From where somebody stops, straight at the wall. */
+  const face = (b: BuildingSnap, x: number, y: number): number => {
+    const f = footprintOf(b);
+    const dx = Math.max(f.x, Math.min(f.x + f.side, x)) - x;
+    const dy = Math.max(f.y, Math.min(f.y + f.side, y)) - y;
+    return Math.round((Math.atan2(dx, dy) / (Math.PI * 2)) * 256 + 256) % 256;
+  };
   const at = [0];
   for (let i = 1; i < tiles.length; i++) {
     at.push(at[i - 1]! + Math.hypot(xs[i]! - xs[i - 1]!, ys[i]! - ys[i - 1]!));
   }
-  return {xs, ys, at, length: at[at.length - 1]!, good};
+  const last = xs.length - 1;
+  return {
+    xs,
+    ys,
+    at,
+    length: at[last]!,
+    good,
+    faces: [face(a, xs[0]!, ys[0]!), face(b, xs[last]!, ys[last]!)],
+  };
 }
 
 /** A town of `plans`, the first of which is its middle, where every trail
@@ -166,16 +266,23 @@ export function makeTown(
   walkers: number,
   play = 112,
   seed = 7,
+  {pace = 1.25, sensible = false, level = false}: TownOptions = {},
 ): Town {
   const rng = new Rng(seed);
   const {map, starts} = generateMap(rng, play, 2);
   const centre = {x: starts[0]!.x, y: starts[0]!.y};
   const buildings = new Map<number, BuildingSnap>();
   const placed: BuildingSnap[] = [];
+  const planOf = new Map<BuildingSnap, TownPlan>();
   plans.forEach((plan, n) => {
     const b = place(map, buildings, 10_000 + n, plan, centre);
-    if (b) placed.push(b);
+    if (!b) return;
+    placed.push(b);
+    planOf.set(b, plan);
+    if (level) levelUnder(map, footprintOf(b), 4);
   });
+  // Once more close in, for where one was eased out over another.
+  if (level) for (const b of placed) levelUnder(map, footprintOf(b), 1);
   const mine = placed.filter(b => b.owner === 0);
   const hq = mine[0]!;
 
@@ -196,8 +303,11 @@ export function makeTown(
     Good.straw,
   ];
   mine.slice(1).forEach((b, n) => {
-    const good = cargo[n % cargo.length]!;
-    const route = routeBetween(map, b, hq, good);
+    const plan = planOf.get(b)!;
+    const good = plan.good ?? cargo[n % cargo.length]!;
+    const route = plan.brought
+      ? routeBetween(map, buildings, hq, b, good)
+      : routeBetween(map, buildings, b, hq, good);
     if (!route) return;
     routes.push(route);
     route.xs.forEach((x, i) => {
@@ -219,6 +329,8 @@ export function makeTown(
       route: null,
       s: 0,
       speed: 1.5,
+      wait: 0,
+      aside: (id % 3) * 0.4 - 0.4,
       x: 0,
       y: 0,
       lane: 0.2,
@@ -233,13 +345,13 @@ export function makeTown(
   for (let n = 0; n < crew; n++) {
     const route = routes[n % routes.length]!;
     const horse = n % 23 === 5;
-    const special = n < everyGood.length;
+    const special = !sensible && n < everyGood.length;
     const loaded = rng.next();
     add({
       kind: horse ? U.packHorse : U.settler,
       route,
       s: rng.next() * route.length * 2,
-      speed: 1.25 + rng.next() * 0.5,
+      speed: pace * (1 + rng.next() * 0.4),
       lane: 0.14 + rng.next() * 0.16,
       good: special ? everyGood[n]! : route.good,
       count: horse ? 3 : loaded < 0.75 ? 1 : loaded < 0.92 ? 2 : 3,
@@ -303,9 +415,33 @@ export function stepTown(town: Town, dt: number): UnitRow[] {
     let facing = 0;
     let targetDist = 0;
     const route = u.route;
-    if (route) {
-      u.s = (u.s + u.speed * dt) % (route.length * 2);
-      const back = u.s > route.length;
+    if (route && u.wait > 0) {
+      u.wait -= dt;
+      // At the far end it sets down what it brought.
+      const home = u.s < 1;
+      facing = route.faces[home ? 0 : 1];
+      targetDist = 8;
+      if (!home && u.wait < AT_DOOR / 2) {
+        good = NO_GOOD;
+        count = 0;
+      }
+      if (home && u.wait > AT_DOOR / 2) {
+        good = NO_GOOD;
+        count = 0;
+      }
+    } else if (route) {
+      const before = u.s;
+      const toEnd = Math.min(
+        u.s % route.length,
+        route.length - (u.s % route.length),
+      );
+      u.s += u.speed * Math.min(1, 0.2 + toEnd / SLOWING) * dt;
+      const ends = before < route.length ? route.length : route.length * 2;
+      if (u.s >= ends) {
+        u.s = ends % (route.length * 2);
+        u.wait = AT_DOOR;
+      }
+      const back = u.s >= route.length;
       const s = back ? route.length * 2 - u.s : u.s;
       let i = 1;
       while (i < route.at.length - 1 && route.at[i]! < s) i++;
@@ -316,9 +452,12 @@ export function stepTown(town: Town, dt: number): UnitRow[] {
       const dx = route.xs[i]! - x0;
       const dy = route.ys[i]! - y0;
       const d = Math.hypot(dx, dy) || 1;
-      const way = back ? -1 : 1;
-      u.x = x0 + dx * f - (dy / d) * u.lane * way;
-      u.y = y0 + dy * f + (dx / d) * u.lane * way;
+      // Out on one side and home on the other; at the ends, each stops at a
+      // place of its own.
+      const out = Math.min(1, Math.min(s, route.length - s) / 1.2);
+      const off = u.lane * (back ? -1 : 1) * out + u.aside * (1 - out);
+      u.x = x0 + dx * f - (dy / d) * off;
+      u.y = y0 + dy * f + (dx / d) * off;
       action = Action.walk;
       // Out loaded, home empty-handed.
       if (back) {

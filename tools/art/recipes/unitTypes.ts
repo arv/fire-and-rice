@@ -3,6 +3,8 @@
  * wears and holds. Lengths are metres in the character's own space: it
  * faces +z, +y is up, and its left hand is on the +x side.
  */
+import type {Outfit} from '../lib/dress.ts';
+import type {Headwear} from '../lib/headwear.ts';
 import type {Surface, Vec3} from './types.ts';
 
 export type BoneName =
@@ -38,6 +40,9 @@ export interface Item {
   /** A piece of the pack, a code-built block with its size, or a fish of
    * this length held by the tail. */
   fish?: number;
+  /** A hat or a head cloth made by code (lib/headwear.ts), which sits on the
+   * skull by itself: `at` is usually nothing. */
+  wear?: Headwear;
   piece?: string;
   block?: 'box' | 'drum' | 'dome' | 'point';
   size?: Vec3;
@@ -59,6 +64,8 @@ export interface UnitRecipe {
   name: string;
   body: string;
   pose: Pose;
+  /** Dresses the pack's villager (lib/dress.ts). */
+  outfit?: Outfit;
   items: readonly Item[];
   /** A hand with something on it makes a fist, and an empty one stays open,
    * unless this says otherwise. */

@@ -441,7 +441,7 @@ merged by material.
 
 | Unit | Triangles |
 |---|--:|
-| Workers | 2,298 – 4,150 |
+| Villagers, dressed (2026-12-03) | 3,500 – 4,500; the fisher, with net and cape, 7,270 |
 | Ashigaru, musketeer | 5,328, 5,478 |
 | Mounted samurai with horse and saddle, as the game draws them | 16,142 (rider 10,366, horse and tack 5,776) |
 | Pack horse with its tack; a horse alone | 6,332; 3,850 |
@@ -511,10 +511,14 @@ from `tools/art`.
   a third of a second) as the blow lands, 0.15 s after the sim strikes. A
   shot leaves a flash and a cloud where it was fired. The dead fall a little
   turned from one another.
-- **A settler's jacket** takes the owner's colour (Erik, 2026-12-01), the one
-  change to the pack's default look. The jacket is the navy part of the
-  worker's palette (`jacket.ts`), and its folds stay darker. It replaced a
-  sash, which did not show from the game camera.
+- **Villagers are dressed by code** (Erik, 2026-12-03: "more Battle
+  Realms/Northgard"). `tools/art/lib/dress.ts` takes the pack's thin body in
+  one set of clothes and gives it a sturdier build on the same skeleton,
+  bigger head and hands, a coat with a skirt to it, a sash, wound shins, and
+  painted light and dark; `face.ts` gives it a face, and `headwear.ts` plaited
+  hats and head cloths. Each trade says what it wears (`outfit` in
+  `designs/units/worker.ts`). The whole coat is the owner's colour. Soldiers
+  still have the pack's look.
 - **Soldiers fly a banner half again as big** as first designed, and both
   horses' saddle cloths take the owner's colour (Erik, 2026-12-01). Their
   navy clothing stays. Health bars sit over the banners.

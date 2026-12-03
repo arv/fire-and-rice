@@ -38,11 +38,9 @@ const POLE: Pose = {
 // High enough that the skull stays inside the crown, and the brim clears the
 // face.
 const HAT: Item = {
-  piece: 'SM_Prop_Hat_03',
+  wear: {kind: 'kasa', radius: 0.27, height: 0.15},
   on: 'head',
-  at: [0, 0.175, 0.01],
-  scale: 0.85,
-  surface: 'straw',
+  at: [0, 0, 0],
 };
 
 /** A bar of the frame or a strap: `at` is the middle of its underside, from
@@ -64,11 +62,6 @@ const FRAME: readonly Item[] = [
     bar('cutwood', [0, y, BACK], [0.4, 0.04, 0.035]),
   ),
   bar('cutwood', [0, -0.34, BACK - 0.25], [0.37, 0.045, 0.04]),
-  // A strap over each shoulder and down the chest.
-  ...[-0.11, 0.11].flatMap(x => [
-    bar('wood', [x, 0.115, -0.02], [0.05, 0.02, 0.3]),
-    bar('wood', [x, -0.1, 0.13], [0.05, 0.23, 0.018]),
-  ]),
 ];
 
 const carrier: UnitRecipe = {
@@ -76,6 +69,7 @@ const carrier: UnitRecipe = {
   name: 'Carrier',
   body: WORKER,
   pose: STAND,
+  outfit: {straps: 0x8a6a3c},
   items: [...FRAME, HAT],
 };
 
@@ -98,6 +92,7 @@ const carrierPole: UnitRecipe = {
   name: 'Carrier with a pole',
   body: WORKER,
   pose: POLE,
+  outfit: {},
   // Both close over the bar, which hangs from the spine, not from them.
   hands: {hand_l: 'bar', hand_r: 'bar'},
   items: [POLE_PIECE, HAT],
