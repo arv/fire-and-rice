@@ -6,9 +6,14 @@
  *   keys=carrier,farmer   which designs (all if left out; also packHorse,
  *                         boat)
  *   clip=walk             walk, run, haul, haulRun, idle, work, fight,
- *                         brace, charge, reload or death;
+ *                         fight2 (the other blow), hit (the flinch), brace,
+ *                         charge, reload or death;
  *                         each is given its own column if left out
  *   t=0.4                 hold this many seconds in (it plays if left out)
+ *   speed=1.35            tiles a second the moving clips go at (each its
+ *                         own if left out: the game's are 1.2 to 1.8)
+ *   manual=1              time stands still until window.scene.step(ms)
+ *                         moves it, for filming frame by frame
  *   frames=6              a pose sheet: a row for each design, with this many
  *                         moments spread over one cycle of `clip` (a death's
  *                         or a reload's runs once, to its end), seen flat on;
@@ -248,6 +253,7 @@ const PACE: Record<string, number> = {
   charge: 2.6,
 };
 const moving = (clip: string): boolean => clip in PACE;
+const asSpeed = query.get('speed');
 
 function seen(spot: (typeof spots)[number], i: number): UnitSeen {
   const {clip, kind} = spot;
@@ -256,7 +262,7 @@ function seen(spot: (typeof spots)[number], i: number): UnitSeen {
       ? Action.dead
       : clip === 'work'
         ? Action.work
-        : clip === 'fight'
+        : clip === 'fight' || clip === 'fight2' || clip === 'hit'
           ? Action.fight
           : moving(clip)
             ? Action.walk
@@ -271,7 +277,7 @@ function seen(spot: (typeof spots)[number], i: number): UnitSeen {
     z: frames ? 0 : (spot.row - (rows - 1) / 2) * GAP_Z,
     heading: turn,
     moving: moving(clip),
-    speed: PACE[clip] ?? 0,
+    speed: moving(clip) && asSpeed ? Number(asSpeed) : (PACE[clip] ?? 0),
     action,
     ability: clip === 'brace' || (clip === 'charge' && kind === U.samurai),
     cooling: clip === 'reload',
@@ -283,6 +289,7 @@ function seen(spot: (typeof spots)[number], i: number): UnitSeen {
         : good,
     count,
     ...(spot.at !== undefined && {moment: spot.at}),
+    ...((clip === 'fight2' || clip === 'hit') && {clip}),
     cargo: kind === U.boat ? cargo : undefined,
   };
 }
@@ -309,10 +316,11 @@ if (held !== null) {
   const steps = Math.round(Number(held) * 30);
   for (let i = 0; i < steps; i++) draw(1 / 30);
 }
+const manual = query.has('manual');
 let last = performance.now();
 const loop = (): void => {
   const now = performance.now();
-  draw(held === null ? Math.min(0.1, (now - last) / 1000) : 0);
+  if (!manual) draw(held === null ? Math.min(0.1, (now - last) / 1000) : 0);
   // What tools/art/bench.ts counts frames by.
   renderer.getContext().flush();
   last = now;
@@ -331,5 +339,10 @@ Object.assign(window, {
     reset: () => {},
     measured: () => ({}),
     snapshot: () => new Promise<string>(done => (wanted = done)),
+    /** With `manual`: moves the clock on and draws, with a picture. */
+    step: (ms: number): string => {
+      draw(ms / 1000);
+      return canvas.toDataURL('image/jpeg', 0.9);
+    },
   },
 });

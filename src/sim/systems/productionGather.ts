@@ -12,6 +12,7 @@ import {
   GATHER_TRIES,
   MIN_GATHER_WORK_TICKS,
 } from '../defs/production.ts';
+import {LOADED_SPEED} from '../defs/units.ts';
 import {footprintOf} from '../footprint.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
 import type {GoodId} from '../ids/types.ts';
@@ -229,7 +230,8 @@ export function gather(
     worker.lookX = (trip.node % size) + 0.5;
     worker.lookY = ((trip.node / size) | 0) + 0.5;
     trip.worked++;
-    const home = radius > 0 ? trip.walked : 0;
+    // The way back takes longer than the way out: it is walked loaded.
+    const home = radius > 0 ? Math.ceil(trip.walked / LOADED_SPEED) : 0;
     if (trip.worked < MIN_GATHER_WORK_TICKS || b.progress < length - home) {
       return 'working';
     }

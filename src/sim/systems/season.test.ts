@@ -428,7 +428,7 @@ describe('pack horses', () => {
     expect(job?.from).toBe(near.id);
     expect(job?.count).toBe(unitDef(UnitTypeId.packHorse).carry);
     const before = goodCount(v.hq.stock, GoodId.log);
-    for (let t = 0; t < 2000; t++) {
+    for (let t = 0; t < 2500; t++) {
       tickWorld(v.world, []);
       if (t % 50 === 0) {
         expect(checkInvariants(v.world).violations).toEqual([]);

@@ -372,6 +372,17 @@ export function swingTool(
   stroke: Stroke,
   up: number,
 ): void {
+  wield(rig, tool, strokePlacement(rig, tool, stroke, up), true);
+}
+
+/** Where a stroke has the tool `up` of the way from its end to the top of
+ * its backswing, from the chest as the rig now stands. */
+export function strokePlacement(
+  rig: Rig,
+  tool: HeldTool,
+  stroke: Stroke,
+  up: number,
+): Placement {
   const {down} = stroke;
   const chest = rig.where('upperarm_l').lerp(rig.where('upperarm_r'), 0.5);
   const fist = vector(down.at)
@@ -383,5 +394,5 @@ export function swingTool(
     placement(tool, fist, stroke.up.toHead, stroke.up.edge),
     up,
   ).turned;
-  wield(rig, tool, {at: fist, turned}, true);
+  return {at: fist, turned};
 }

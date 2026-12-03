@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
+import {hash2} from '../../shared/math.ts';
 import {goodEntries, NO_GOOD, type GoodAmounts} from '../../sim/defs/goods.ts';
 import {professionDef} from '../../sim/defs/professions.ts';
 import * as Good from '../../sim/ids/goodIdEnum.ts';
@@ -31,7 +32,14 @@ import {WalkerCrowd} from '../walker/walkerCrowd.ts';
 import {artDepthMaterial, artMaterial, patchArt} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {heldPhase, type ClipName} from './clips.ts';
-import {cycleTiles, RUN_FROM, WALK_UNDER} from './gait.ts';
+import {
+  cycleTiles,
+  longName,
+  longShare,
+  RUN_FROM,
+  WALK_UNDER,
+  type GaitName,
+} from './gait.ts';
 import {CLUB_LANDS, SLASH_LANDS, THRUST_LANDS} from './soldierClips.ts';
 import type {HorseModel, PersonModel, UnitKit} from './unitKit.ts';
 
@@ -63,6 +71,8 @@ const GALLOP_FROM = 0.62;
 const WALK_AGAIN = 0.52;
 /** Seconds a change of clip takes. */
 const FADE = 0.2;
+/** Seconds over which a stride lengthens or shortens with the pace. */
+const STRIDE_EASE = 0.3;
 /** Seconds after a soldier stands to fight that its first blow lands. The
  * sim strikes as it closes, and again each time the clip comes round. */
 const FIRST_BLOW = 0.15;
@@ -100,6 +110,27 @@ const DECK_PLACES: readonly (readonly [number, number])[] = [
 /** Every other one of a stack is turned this far, in radians, so that two
  * blocks of stone do not read as one. */
 const STACK_TWIST = 0.28;
+/** A shot: seconds after the sim fires that the gun kicks (the reload
+ * clip's kick, soldierClips.ts), how long its smoke hangs, how many puffs
+ * make it, and how far past the left hand on the fore-end the muzzle is,
+ * in metres along the aim. */
+const SHOT_KICK = 0.12;
+const SMOKE_LIFE = 1.8;
+const SMOKE_PUFFS = 5;
+const MUZZLE_AHEAD = 0.95;
+/** The most puffs drawn at once: 50 shots in the air. */
+const MOST_PUFFS = 250;
+const SMOKE_GREY = new THREE.Color(0xd9d4c8);
+const FLASH = new THREE.Color(0xffd27a);
+/** Seconds a blow takes to land after the sim strikes: the hit is felt
+ * then. Whoever is struck flinches for `FLINCH` seconds, as much as
+ * `FLINCH_MOST` of the way to the flinch pose. */
+const HIT_DELAY = 0.15;
+const FLINCH = 0.35;
+const FLINCH_MOST = 0.7;
+/** Degrees each way a fall may be turned from straight back, so that the
+ * dead do not all lie alike. */
+const FALL_TURN = 50;
 /** The most goods drawn on one person; a pack horse has three places. */
 const MOST_CARRIED = 3;
 const CAPACITY = 2048;
@@ -140,6 +171,9 @@ export interface UnitSeen {
   /** For a pose sheet (render/dev/cast.ts): show this share of the way
    * through the clip, whatever the time. */
   moment?: number;
+  /** For a pose sheet: show this clip, which the unit's state would not
+   * pick by itself (a second blow, a flinch). */
+  clip?: ClipName;
   /** What a boat has aboard, which no unit row says. */
   cargo?: GoodAmounts | undefined;
 }
@@ -148,9 +182,26 @@ export interface UnitSeen {
 interface Playing {
   clip: string;
   phase: number;
+  /** The rows drawn, and how much of the second. */
   row: number;
   fadeRow: number;
   fade: number;
+  /** The baked clip in the first row, and its phase there. */
+  shown: BakedClip | null;
+  shownPhase: number;
+  /** The clip being left, which goes on playing under the new one while it
+   * fades out: in step with it if both are gaits, else at its own time, or
+   * held where it was if it does not loop. */
+  leaving: BakedClip | null;
+  leavingPhase: number;
+  leavingFade: number;
+  leavingRate: number;
+  leavingInStep: boolean;
+  /** Whether the clip in the first row plays once and stays. */
+  held: boolean;
+  /** Of the way from a gait's short stride to its long one, eased; -1 until
+   * first moving. */
+  long: number;
 }
 
 interface Motion {
@@ -163,9 +214,13 @@ interface Motion {
   dead: number;
   /** Seconds since a musketeer fired, while it loads; else -1. */
   loading: number;
-  /** Health as last seen, and seconds left of a hit's jolt. */
+  /** Health as last seen, and seconds since it last dropped. */
   health: number;
-  jolt: number;
+  hurt: number;
+  /** Where the last shot's smoke was made, in the world: it stays there as
+   * the shooter goes on, along `aim`. */
+  smoke: THREE.Vector3 | null;
+  aim: THREE.Vector3;
   seen: number;
 }
 
@@ -176,34 +231,164 @@ interface Heights {
 }
 
 function start(phase: number): Playing {
-  return {clip: '', phase, row: 0, fadeRow: 0, fade: 0};
+  return {
+    clip: '',
+    phase,
+    row: 0,
+    fadeRow: 0,
+    fade: 0,
+    shown: null,
+    shownPhase: 0,
+    leaving: null,
+    leavingPhase: 0,
+    leavingFade: 0,
+    leavingRate: 0,
+    leavingInStep: false,
+    held: false,
+    long: -1,
+  };
 }
 
-/** Move a playing clip on: `cycles` is how far, and `held` stops it at that
- * share of the clip in place of looping. */
+/** A clip of walking or running, whose phase is the feet's. */
+const isGait = (name: string): boolean =>
+  cycleTiles(name.replace(/\+$/, '')) !== undefined;
+
+/**
+ * Move a playing clip on: `cycles` is how far, and `held` stops it at that
+ * share of the clip in place of looping. A gait with a long stride baked
+ * (`long`) is drawn `share` of the way to it, the two in step; that takes
+ * the second row, which a change of clip has first call on.
+ */
 function play(
   playing: Playing,
   clip: BakedClip,
   dt: number,
   cycles: number,
   held?: number,
+  long?: BakedClip,
+  share = 0,
 ): void {
   if (playing.clip !== clip.name) {
-    playing.fadeRow = playing.row;
+    const left = playing.shown;
     // Nothing to fade from the first time.
-    playing.fade = playing.clip === '' ? 0 : 1;
+    playing.leaving = left;
+    playing.leavingFade = left ? 1 : 0;
+    playing.leavingPhase = playing.shownPhase;
+    playing.leavingInStep = !!left && isGait(left.name) && isGait(clip.name);
+    // A gait left for standing has stopped; one that plays once stays.
+    playing.leavingRate =
+      left && !isGait(left.name) && playing.held === false
+        ? 1 / left.duration
+        : 0;
     playing.clip = clip.name;
   }
-  playing.fade = Math.max(0, playing.fade - dt / FADE);
   playing.phase += cycles;
-  playing.row = frameAt(
-    clip,
-    held === undefined ? playing.phase : heldPhase(held, clip.frames),
-  );
+  playing.held = held !== undefined;
+  const phase =
+    held === undefined ? playing.phase : heldPhase(held, clip.frames);
+  const far = long && share > 0.5;
+  const first = far ? long : clip;
+  playing.row = frameAt(first, phase);
+  playing.shown = first;
+  playing.shownPhase = phase;
+  playing.leavingFade = Math.max(0, playing.leavingFade - dt / FADE);
+  if (playing.leavingFade > 0 && playing.leaving) {
+    playing.leavingPhase = playing.leavingInStep
+      ? phase
+      : playing.leavingPhase + playing.leavingRate * dt;
+    playing.fadeRow = frameAt(playing.leaving, playing.leavingPhase);
+    playing.fade = playing.leavingFade;
+  } else if (long && share > 0 && share < 1) {
+    playing.fadeRow = frameAt(far ? clip : long, phase);
+    playing.fade = far ? 1 - share : share;
+  } else {
+    playing.fade = 0;
+  }
 }
 
+/** The puffs of gun smoke, one instanced ball each, drawn only while a shot
+ * hangs in the air. */
+function gunSmoke(fog: Fog): {
+  mesh: THREE.InstancedMesh;
+  fade: THREE.InstancedBufferAttribute;
+} {
+  const geometry = new THREE.IcosahedronGeometry(1, 1);
+  const fade = new THREE.InstancedBufferAttribute(
+    new Float32Array(MOST_PUFFS),
+    1,
+  );
+  fade.setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('aFade', fade);
+  const material = new THREE.MeshLambertMaterial({
+    transparent: true,
+    depthWrite: false,
+  });
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute float aFade;\nvarying float vFade;',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvFade = aFade;',
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vFade;')
+      .replace(
+        '#include <color_fragment>',
+        '#include <color_fragment>\ndiffuseColor.a *= vFade;',
+      );
+  };
+  material.customProgramCacheKey = () => 'gun-smoke';
+  const mesh = new THREE.InstancedMesh(
+    geometry,
+    fogged(material, fog),
+    MOST_PUFFS,
+  );
+  mesh.setColorAt(0, SMOKE_GREY);
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 2;
+  mesh.count = 0;
+  mesh.visible = false;
+  return {mesh, fade};
+}
+
+const isSoldier = (kind: UnitTypeId): boolean =>
+  kind === U.ashigaru || kind === U.musketeer || kind === U.samurai;
+
+/** Each bake's clips by name, and each gait's long stride by the short
+ * one's name: looked up for everyone drawn, every frame. */
+const named = new WeakMap<
+  BoneBake,
+  {clips: Map<string, BakedClip>; long: Map<string, BakedClip>}
+>();
+
+function clipsOf(bake: BoneBake): {
+  clips: Map<string, BakedClip>;
+  long: Map<string, BakedClip>;
+} {
+  let found = named.get(bake);
+  if (!found) {
+    const clips = new Map(bake.clips.map(c => [c.name, c]));
+    const long = new Map<string, BakedClip>();
+    for (const [name] of clips) {
+      const far = clips.get(longName(name));
+      if (far) long.set(name, far);
+    }
+    found = {clips, long};
+    named.set(bake, found);
+  }
+  return found;
+}
+
+/** A baked clip, if the bake has it. */
+const maybeClip = (bake: BoneBake, name: string): BakedClip | undefined =>
+  clipsOf(bake).clips.get(name);
+
 function clipOf(bake: BoneBake, name: string): BakedClip {
-  const clip = bake.clips.find(c => c.name === name);
+  const clip = maybeClip(bake, name);
   if (!clip) throw new Error(`no baked clip "${name}"`);
   return clip;
 }
@@ -251,6 +436,9 @@ export class PeopleLayer {
   #horses: {ridden: WalkerCrowd; bare: WalkerCrowd; loose: WalkerCrowd};
   #boats: Instances;
   #reins: Instances;
+  #smoke: THREE.InstancedMesh;
+  #smokeFade: THREE.InstancedBufferAttribute;
+  #puffs = 0;
   #motion = new Map<EntityId, Motion>();
   #tick = 0;
   #matrix = new THREE.Matrix4();
@@ -302,6 +490,8 @@ export class PeopleLayer {
     };
     this.#boats = solid(kit.boat);
     this.#reins = solid(kit.rein);
+    ({mesh: this.#smoke, fade: this.#smokeFade} = gunSmoke(fog));
+    this.group.add(this.#smoke);
   }
 
   /** Over the ground, for what the view draws over and picks by. */
@@ -321,6 +511,7 @@ export class PeopleLayer {
     for (const crowd of this.#crowds()) crowd.begin();
     this.#boats.begin();
     this.#reins.begin();
+    this.#puffs = 0;
   }
 
   end(living: number): void {
@@ -331,6 +522,20 @@ export class PeopleLayer {
     }
     this.#boats.end();
     this.#reins.end();
+    const n = this.#puffs;
+    this.#smoke.count = n;
+    this.#smoke.visible = n > 0;
+    if (n > 0) {
+      for (const a of [
+        this.#smoke.instanceMatrix,
+        this.#smoke.instanceColor!,
+        this.#smokeFade,
+      ]) {
+        a.clearUpdateRanges();
+        a.addUpdateRange(0, n * a.itemSize);
+        a.needsUpdate = true;
+      }
+    }
     // Forget those who are gone.
     if (this.#motion.size > living + 256) {
       for (const [id, m] of this.#motion) {
@@ -361,7 +566,9 @@ export class PeopleLayer {
         dead: 0,
         loading: -1,
         health: unit.health,
-        jolt: 0,
+        hurt: Infinity,
+        smoke: null,
+        aim: new THREE.Vector3(),
         seen: 0,
       };
       this.#motion.set(unit.id, m);
@@ -373,7 +580,9 @@ export class PeopleLayer {
       unit.kind === U.musketeer && unit.cooling
         ? Math.max(0, m.loading) + (m.loading < 0 ? 0 : dt)
         : -1;
-    m.jolt = unit.health < m.health ? JOLT_SECONDS : Math.max(0, m.jolt - dt);
+    m.hurt = unit.health < m.health ? 0 : m.hurt + dt;
+    // Felt as the blow lands, not as the sim strikes.
+    const struck = m.hurt - HIT_DELAY;
     m.health = unit.health;
     if (unit.kind === U.packHorse) {
       this.#packHorse(unit, m, world, dt, goods);
@@ -385,7 +594,8 @@ export class PeopleLayer {
     const model = this.kit.people.get(key)!;
     const crowd = this.#people.get(key)!;
     let body = world;
-    let name = clipFor(unit);
+    let name =
+      unit.clip && maybeClip(model.bake, unit.clip) ? unit.clip : clipFor(unit);
     // Quick enough, a walk is a run.
     m.running = m.running ? unit.speed > WALK_UNDER : unit.speed > RUN_FROM;
     if (m.running && name === 'walk' && unit.kind !== U.samurai) name = 'run';
@@ -409,12 +619,21 @@ export class PeopleLayer {
       if (!dead) body = this.#onBack(world, horse.row, this.#body);
       if (name === 'brace' || name === 'haul' || name === 'work') name = 'idle';
     }
-    if (m.jolt > 0 && !dead) {
+    if (struck >= 0 && struck < JOLT_SECONDS && !dead) {
       body = this.#jolted(
         body,
-        m.jolt,
+        JOLT_SECONDS - struck,
         unit.kind === U.samurai ? SADDLE_PIVOT : 0,
       );
+    }
+    if (dead && unit.kind !== U.samurai) {
+      // Each falls a little turned from the next.
+      const turn =
+        THREE.MathUtils.degToRad(FALL_TURN) *
+        (((unit.id * 0.7548776662) % 1) * 2 - 1) *
+        Math.min(1, m.dead / FALL);
+      this.#local.makeRotationY(turn);
+      body = this.#body.multiplyMatrices(body, this.#local);
     }
     const clip = clipOf(model.bake, name);
     if (name === 'fight' && m.rider.clip !== clip.name) {
@@ -428,21 +647,60 @@ export class PeopleLayer {
             : THRUST_LANDS;
       m.rider.phase = lands - FIRST_BLOW / clip.duration;
     }
+    // The stride lengthens with the pace, between the two baked.
+    const long = unit.moving ? clipsOf(model.bake).long.get(name) : undefined;
+    if (long) {
+      const wanted = longShare(name as GaitName, unit.speed);
+      m.rider.long =
+        m.rider.long < 0
+          ? wanted
+          : m.rider.long +
+            (wanted - m.rider.long) * (1 - Math.exp(-dt / STRIDE_EASE));
+    }
+    const share = long ? m.rider.long : 0;
     play(
       m.rider,
       clip,
       dt,
       unit.moving
-        ? (unit.speed * dt) / (cycleTiles(name) ?? 1)
+        ? (unit.speed * dt) / (cycleTiles(name, share) ?? 1)
         : dt / clip.duration,
       dead
         ? m.dead / FALL
         : name === 'reload'
           ? Math.max(0, m.loading) / clip.duration
           : undefined,
+      long,
+      share,
     );
     // A rider's walk is the horse's: it keeps the horse's time.
     if (unit.kind === U.samurai && unit.moving) m.rider.phase = m.horse.phase;
+    if (name === 'fight') {
+      // Blow by blow, one or the other: a line does not strike as one.
+      const other = maybeClip(model.bake, 'fight2');
+      const round = Math.floor(m.rider.phase);
+      if (other && hash2(unit.id, round) < 0.45) {
+        m.rider.row = frameAt(other, m.rider.phase);
+        m.rider.shown = other;
+      }
+    }
+    // A hit is flinched at, over a fight or anything standing, when the
+    // second row is free.
+    const flinching =
+      !dead &&
+      !unit.moving &&
+      struck >= 0 &&
+      struck < FLINCH &&
+      m.rider.fade === 0 &&
+      (name === 'fight' ||
+        (name !== 'reload' && name !== 'brace' && !isSoldier(unit.kind)));
+    if (flinching) {
+      const hit = maybeClip(model.bake, 'hit');
+      if (hit) {
+        m.rider.fadeRow = hit.start;
+        m.rider.fade = FLINCH_MOST * Math.sin((Math.PI * struck) / FLINCH);
+      }
+    }
     if (unit.moment !== undefined) {
       // A moment of 1 is the end of what plays once, not the start again.
       m.rider.row = frameAt(clip, heldPhase(unit.moment, clip.frames));
@@ -453,10 +711,61 @@ export class PeopleLayer {
     if (unit.kind === U.samurai) {
       this.#rein(model, m, world, body, unit.tint);
     }
+    const smoke = m.loading - SHOT_KICK;
+    if (unit.kind === U.musketeer && smoke >= 0 && smoke < SMOKE_LIFE) {
+      this.#shot(model, m, body, unit.id, smoke);
+    } else m.smoke = null;
     if (unit.good === Good.horse) {
       this.#lead(unit, this.#horse(unit, m, dt), world, LED_ASIDE, LED_BEHIND);
     } else if (unit.good !== NO_GOOD) {
-      this.#carried(unit, model, m.rider.row, body, goods);
+      this.#carried(unit, model, m.rider, body, goods);
+    }
+  }
+
+  /** The smoke of a shot `age` seconds old, from the muzzle as the gun was
+   * aimed: a flash, then a few puffs that swell, drift on, rise and thin,
+   * where they were made. */
+  #shot(
+    model: PersonModel,
+    m: Motion,
+    body: THREE.Matrix4,
+    id: number,
+    age: number,
+  ): void {
+    if (!m.smoke) {
+      // The muzzle: past the hand on the fore-end, along the aim.
+      boneMatrixAt(model.bake, model.hand, m.rider.row, this.#bone);
+      m.smoke = this.#end
+        .copy(model.handAt)
+        .applyMatrix4(this.#bone)
+        .add(this.#at.set(0, 0, MUZZLE_AHEAD))
+        .applyMatrix4(body)
+        .clone();
+      // Along the aim, in tiles a metre.
+      m.aim.set(0, 0, 1).transformDirection(body).divideScalar(METRES_PER_TILE);
+    }
+    const u = age / SMOKE_LIFE;
+    const side = this.#end.set(m.aim.z, 0, -m.aim.x);
+    for (let i = 0; i < SMOKE_PUFFS && this.#puffs < MOST_PUFFS; i++) {
+      const seed = hash2(id, i);
+      // Blown out along the aim, slowing, spreading and rising as it goes.
+      const out = (0.6 + 0.4 * i + 0.8 * seed) * (1 - (1 - u) ** 3);
+      const at = this.#at
+        .copy(m.smoke)
+        .addScaledVector(m.aim, out)
+        .addScaledVector(side, (seed - 0.5) * 0.9 * u);
+      at.y += (0.7 * u * u + 0.08 * i * u) / METRES_PER_TILE;
+      const size = (0.16 + 0.85 * Math.sqrt(u)) * (0.6 + 0.6 * seed);
+      this.#local.compose(
+        at,
+        this.#turn.identity(),
+        this.#scale.setScalar(size / METRES_PER_TILE),
+      );
+      const n = this.#puffs++;
+      this.#smoke.setMatrixAt(n, this.#local);
+      const flash = i === 0 && age < 0.07;
+      this.#smoke.setColorAt(n, flash ? FLASH : SMOKE_GREY);
+      this.#smokeFade.setX(n, flash ? 0.9 : 0.5 * (1 - u) ** 1.6);
     }
   }
 
@@ -497,6 +806,9 @@ export class PeopleLayer {
     for (const crowd of this.#crowds()) crowd.dispose();
     this.#boats.release();
     this.#reins.release();
+    this.#smoke.geometry.dispose();
+    (this.#smoke.material as THREE.Material).dispose();
+    this.#smoke.dispose();
     for (const material of this.#materials) material.dispose();
   }
 
@@ -627,14 +939,21 @@ export class PeopleLayer {
   #carried(
     unit: UnitSeen,
     model: PersonModel,
-    row: number,
+    playing: Playing,
     body: THREE.Matrix4,
     goods: GoodsLayer,
   ): void {
     const good = unit.good as GoodId;
     const art = goods.art(good);
     if (!art) return;
-    boneMatrixAt(model.bake, model.chest, row, this.#bone);
+    // Where the chest is drawn: the two rows blended, as the shader does.
+    boneMatrixAt(model.bake, model.chest, playing.row, this.#bone);
+    if (playing.fade > 0) {
+      boneMatrixAt(model.bake, model.chest, playing.fadeRow, this.#tilt);
+      const a = this.#bone.elements;
+      const b = this.#tilt.elements;
+      for (let i = 0; i < 12; i++) a[i]! += (b[i]! - a[i]!) * playing.fade;
+    }
     this.#bone.premultiply(body);
     const look = LOOKS.get(model.key) ?? 'back';
     const places = model.anchors[look];

@@ -360,9 +360,9 @@ describe('the walk', () => {
     expect(walkExtraTicks(b, 46, 40)).toBe(0);
     expect(walkExtraTicks(b, 44, 44)).toBe(0);
     expect(walkExtraTicks(b, 47, 40)).toBe(0);
-    expect(walkExtraTicks(b, 48, 40)).toBe(22);
-    expect(walkExtraTicks(b, 58, 40)).toBe(319);
-    expect(walkExtraTicks(b, 52, 49)).toBe(230);
+    expect(walkExtraTicks(b, 48, 40)).toBe(25);
+    expect(walkExtraTicks(b, 58, 40)).toBe(358);
+    expect(walkExtraTicks(b, 52, 49)).toBe(258);
   });
 
   it('keeps the default rate and gives less the farther the trees', () => {

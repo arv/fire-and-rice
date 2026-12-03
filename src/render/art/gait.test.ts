@@ -3,7 +3,13 @@ import * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
 import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
 import {clipsFor, type Mover, type Role} from './clips.ts';
-import {cycleTiles, GAITS} from './gait.ts';
+import {
+  cycleTiles,
+  GAITS,
+  LONG_GAITS,
+  longName,
+  type GaitName,
+} from './gait.ts';
 import {rigOf, type Rig} from './rig.ts';
 
 /** A skeleton of the pack's people, as they stand (in metres, facing +z):
@@ -56,22 +62,30 @@ const mover = (role: Role, free = 1): Mover => ({
 });
 
 /** The world place of a point fixed to the foot, `at` where it is as the
- * rig stands (`rest` undoes the foot's matrix then), while the rig is
- * posed. */
+ * rig stands (`rest` undoes the foot's matrix then), with the foot where
+ * `posed` puts it. */
 function onFoot(
-  rig: Rig,
-  side: 'l' | 'r',
+  posed: THREE.Matrix4,
   rest: THREE.Matrix4,
   at: THREE.Vector3,
 ): THREE.Vector3 {
-  return at
-    .clone()
-    .applyMatrix4(rest)
-    .applyMatrix4(rig.matrix(`foot_${side}`));
+  return at.clone().applyMatrix4(rest).applyMatrix4(posed);
+}
+
+/** `a` and `b` blended `u` of the way, element by element, as the crowd's
+ * shader blends two rows. */
+function blended(a: THREE.Matrix4, b: THREE.Matrix4, u: number): THREE.Matrix4 {
+  const out = a.clone();
+  for (let i = 0; i < 16; i++) {
+    out.elements[i] = a.elements[i]! + (b.elements[i]! - a.elements[i]!) * u;
+  }
+  return out;
 }
 
 describe('a foot on the ground', () => {
-  const cases: [Role, string][] = [
+  // Each gait at its short stride, its long one, and blended half way, as
+  // it is drawn between the two.
+  const cases: [Role, GaitName][] = [
     ['civilian', 'walk'],
     ['civilian', 'run'],
     ['civilian', 'haul'],
@@ -79,70 +93,91 @@ describe('a foot on the ground', () => {
     ['ashigaru', 'run'],
     ['ashigaru', 'charge'],
     ['musketeer', 'walk'],
+    ['musketeer', 'run'],
   ];
-  it.each(cases)('stays put in a %s’s %s', (role, name) => {
-    const rig = person();
-    rig.reset();
-    const clip = clipsFor(rig, mover(role, role === 'civilian' ? 1 : 0)).find(
-      c => c.name === name,
-    )!;
-    const cycle = cycleTiles(name)! * METRES_PER_TILE;
-    const duty = GAITS[name as keyof typeof GAITS].duty;
-    rig.reset();
-    const rests = (['l', 'r'] as const).map(side =>
-      rig.matrix(`foot_${side}`).invert(),
-    );
-    // The heel, and the ball of the foot, on the ground.
-    const sole = (['l', 'r'] as const).map(side => {
-      const ankle = rig.where(`foot_${side}`);
-      return [
-        ankle
-          .clone()
-          .setY(0)
-          .setZ(ankle.z - 0.045),
-        rig.where(`ball_${side}`).setY(0),
-      ];
-    });
-    const frames = 96;
-    // Where in the world each point of each foot's sole is, at each frame,
-    // while it is on the ground.
-    const marks = sole.map(points => points.map(() => [] as (number | null)[]));
-    for (let i = 0; i < frames; i++) {
-      const t = i / frames;
-      clip.pose(t);
-      for (const [f, side] of (['l', 'r'] as const).entries()) {
-        let low = Infinity;
-        for (const [p, at] of sole[f]!.entries()) {
-          const point = onFoot(rig, side, rests[f]!, at);
-          low = Math.min(low, point.y);
-          // The walker has come t cycles on.
-          marks[f]![p]![i] = point.y < 0.004 ? point.z + cycle * t : null;
+  const strides = cases.flatMap(([role, name]) =>
+    [0, 0.5, 1].map(long => [role, name, long] as const),
+  );
+  it.each(strides)(
+    'stays put in a %s’s %s, %s of the way to its long stride',
+    (role, name, long) => {
+      const rig = person();
+      rig.reset();
+      const clips = clipsFor(rig, mover(role, role === 'civilian' ? 1 : 0));
+      const short = clips.find(c => c.name === name)!;
+      const far = clips.find(c => c.name === longName(name))!;
+      const cycle = cycleTiles(name, long)! * METRES_PER_TILE;
+      // A blend keeps a foot down only if both strides put it down together.
+      expect(LONG_GAITS[name].duty).toBe(GAITS[name].duty);
+      const duty = GAITS[name].duty;
+      rig.reset();
+      const rests = (['l', 'r'] as const).map(side =>
+        rig.matrix(`foot_${side}`).invert(),
+      );
+      // The heel, and the ball of the foot, on the ground.
+      const sole = (['l', 'r'] as const).map(side => {
+        const ankle = rig.where(`foot_${side}`);
+        return [
+          ankle
+            .clone()
+            .setY(0)
+            .setZ(ankle.z - 0.045),
+          rig.where(`ball_${side}`).setY(0),
+        ];
+      });
+      const frames = 96;
+      // Where in the world each point of each foot's sole is, at each frame,
+      // while it is on the ground.
+      const marks = sole.map(points =>
+        points.map(() => [] as (number | null)[]),
+      );
+      for (let i = 0; i < frames; i++) {
+        const t = i / frames;
+        short.pose(t);
+        const near = (['l', 'r'] as const).map(side =>
+          rig.matrix(`foot_${side}`),
+        );
+        far.pose(t);
+        const away = (['l', 'r'] as const).map(side =>
+          rig.matrix(`foot_${side}`),
+        );
+        for (const f of [0, 1]) {
+          let low = Infinity;
+          const posed = blended(near[f]!, away[f]!, long);
+          for (const [p, at] of sole[f]!.entries()) {
+            const point = onFoot(posed, rests[f]!, at);
+            low = Math.min(low, point.y);
+            // The walker has come t cycles on.
+            marks[f]![p]![i] = point.y < 0.004 ? point.z + cycle * t : null;
+          }
+          // Nothing goes into the ground.
+          expect(low).toBeGreaterThan(-0.004);
         }
-        // Nothing goes into the ground.
-        expect(low).toBeGreaterThan(-0.004);
       }
-    }
-    for (const points of marks) {
-      const down = points[0]!.map((_, i) => points.some(p => p[i] !== null));
-      // Down for as long as the gait has it down.
-      expect(down.filter(Boolean).length / frames).toBeGreaterThan(duty - 0.06);
-      for (const at of points) {
-        // Each time it is down, from a frame it is not, round the end of the
-        // clip, which is a cycle on.
-        const from = at.findIndex(w => w === null);
-        let run: number[] = [];
-        const spreads: number[] = [];
-        for (let k = 1; k <= frames; k++) {
-          const i = (from + k) % frames;
-          const w = at[i];
-          if (w === null || w === undefined) {
-            if (run.length) spreads.push(Math.max(...run) - Math.min(...run));
-            run = [];
-          } else run.push(w + (from + k >= frames ? cycle : 0));
+      for (const points of marks) {
+        const down = points[0]!.map((_, i) => points.some(p => p[i] !== null));
+        // Down for as long as the gait has it down.
+        expect(down.filter(Boolean).length / frames).toBeGreaterThan(
+          duty - 0.06,
+        );
+        for (const at of points) {
+          // Each time it is down, from a frame it is not, round the end of the
+          // clip, which is a cycle on.
+          const from = at.findIndex(w => w === null);
+          let run: number[] = [];
+          const spreads: number[] = [];
+          for (let k = 1; k <= frames; k++) {
+            const i = (from + k) % frames;
+            const w = at[i];
+            if (w === null || w === undefined) {
+              if (run.length) spreads.push(Math.max(...run) - Math.min(...run));
+              run = [];
+            } else run.push(w + (from + k >= frames ? cycle : 0));
+          }
+          // Within a centimetre.
+          for (const spread of spreads) expect(spread).toBeLessThan(0.01);
         }
-        // Within a centimetre.
-        for (const spread of spreads) expect(spread).toBeLessThan(0.01);
       }
-    }
-  });
+    },
+  );
 });

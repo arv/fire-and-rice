@@ -69,7 +69,11 @@
  * 119: sending soldiers out of a building may empty it; one no longer has to
  * stay, for the computer either.
  *
+ * 120: a person carrying something walks at 0.8 of their pace (LOADED_SPEED),
+ * and a gatherer's cycle and the work-area preview allow for the slower walk
+ * home.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 119;
+export const REPLAY_VERSION = 120;
