@@ -362,6 +362,19 @@ For the renderer:
   moment. In the game they follow the horse.
 - It suits pack horses and the stable too.
 
+Its gaits are made in code from the pack's clips (`src/render/art/horseGait.ts`):
+a walk, a trot and a gallop, with hooves that stay put while down
+(`horseGait.test.ts`). The pack has no trot, and its walk and gallop slide at
+any one pace: in the walk the fore hooves go back half as far as the hind ones.
+Each leg plays the pack's clip on its own clock, stretched so its time down
+falls where the gait wants it; the hoof, which is skinned to the pack's IK
+control bones, is put on the ground or on the clip's arc, and the leg is bent
+to meet it. The fore legs stand straight, so the horse goes a few centimetres
+lower than the clip while it moves, and its fore hooves are down only a moment
+in the gallop. A pack horse trots (0.64 tiles a stride, about two a second at
+its pace); a samurai's horse gallops (0.9 tiles a stride) and trots when it
+keeps the pace of the foot.
+
 ## The other animals
 
 `?view=animals` shows all twelve beside a worker (`&clip=Walk&time=0.3` holds a

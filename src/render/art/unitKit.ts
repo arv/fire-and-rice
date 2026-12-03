@@ -19,6 +19,7 @@ import {bakeBones, bakePoses, type BoneBake} from '../walker/bakeBones.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {bakeGroup, bakeMesh, merged} from './bake.ts';
 import {clipsFor, workStyle, type Mover, type Role} from './clips.ts';
+import {horseGaits} from './horseGait.ts';
 import {paletteReader, tintJacket} from './jacket.ts';
 import {rigOf} from './rig.ts';
 import {heldTool} from './toolSwing.ts';
@@ -352,7 +353,8 @@ function backBone(meshes: readonly THREE.SkinnedMesh[]): number {
   throw new Error('no back to be found on the horse');
 }
 
-const HORSE_CLIPS = ['Idle', 'Walk', 'Gallop', 'Death'];
+/** The pack's own clips the horse plays; its gaits are made (horseGait.ts). */
+const HORSE_CLIPS = ['Idle', 'Death'];
 
 async function horses(
   library: ArtLibrary,
@@ -401,8 +403,10 @@ async function horses(
     if (!clip) throw new Error(`the horse has no clip called ${name}`);
     return clip;
   });
+  // Made while the horse stands, as they measure it so.
+  const gaits = horseGaits(root, saddled.clips);
   // All three horses are clones of one model, so one bake serves them.
-  const bake = bakeBones(root, skeleton, clips, FPS);
+  const bake = bakeBones(root, skeleton, [...clips, ...gaits], FPS);
   const [ridden, packBare, free] = geometries.map(geometry => ({
     geometry,
     bake,
