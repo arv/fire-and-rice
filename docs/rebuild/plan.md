@@ -464,7 +464,9 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Watch a replay as any player, and without fog (Erik) | Merged: "Watch as" and "Fog of war" stand where the build menu does (`src/ui/WatchPanel.tsx`). Each seat keeps its own explored ground. A replay that starts from a save knows only the recorder's; the others' starts empty |
 | What the smith is making (Erik) | Merged: the smithy's panel shows the good its smith is forging |
 | Get the match ready on the menu (Erik: "preload the materials and stuff from the start screen") | Merged: the menu draws a hidden rehearsal match and hands its renderer and worker to the match ([art.md](art.md#start-up-and-the-pack)). On the Mac, Start to first picture is 0.35–0.5 s after 12 s on the menu (was 2.0–2.3); no faster on a first visit after 1.5–3 s there. A second match is not measured |
-| Rain with particles (Erik) | First version on `arv/rain-particles`; not measured, shown or merged |
+| Rain with particles (Erik) | Merged (`src/render/rainFall.ts`): streaks, splashes and rings on water, driven hard under a typhoon. No clear cost in frame rate at 1440p or 5K, but the zoomed-out runs were noisy. Rain days still have hard, sunny shadows |
+| Emptying a garrison (Erik) | Merged for the player and the computer. Replay 119 |
+| No roads (Erik) | Done: what was left of them is out of the rules, the drawing and the test scene |
 
 ### What is left
 
@@ -473,6 +475,8 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 
 | Task | State |
 |---|---|
+| Smoother running and fighting (Erik) | In the cloud, `arv/unit-motion` |
+| Warmer, livelier lighting (Erik: "it feels very sterile") | In the cloud, `arv/warm-light` |
 
 Not started:
 
