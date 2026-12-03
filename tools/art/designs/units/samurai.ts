@@ -67,8 +67,7 @@ const ITEMS: readonly Item[] = [
   worn('SM_Wep_Sword_Sheath_01', [0.19, 0.1, 0.27], [-103, 0, -7]),
   worn('SM_Wep_Sword_02', SHORT_AT, SHORT_ROTATE, 0.8),
   worn('SM_Wep_Sword_Sheath_02', SHORT_AT, SHORT_ROTATE, 0.8),
-  // A lacquered socket like the foot soldiers', which holds the foot of the
-  // banner's pole to the armour; deeper, as this back lies further off.
+  // A lacquered socket that holds the foot of the flag's pole to the armour.
   {
     block: 'box',
     surface: 'charred',

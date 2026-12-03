@@ -525,12 +525,8 @@ export class PeopleLayer {
 
   /** Over the ground, for what the view draws over and picks by. */
   heights(kind: UnitTypeId): Heights {
-    // A soldier's bar clears the top of his banner, 2.6 m up on foot and
-    // 3.4 m in the saddle.
-    if (kind === U.samurai) return {bar: 0.93, middle: 0.45};
-    if (kind === U.ashigaru || kind === U.musketeer) {
-      return {bar: 0.73, middle: 0.24};
-    }
+    // A samurai's bar clears the top of the flag, 3.7 m up.
+    if (kind === U.samurai) return {bar: 1, middle: 0.45};
     if (kind === U.packHorse) return {bar: 0.68, middle: 0.28};
     return {bar: 0.62, middle: 0.24};
   }

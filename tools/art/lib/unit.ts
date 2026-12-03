@@ -14,7 +14,8 @@ import type {
 import type {Moment} from './animals.ts';
 import {STANDING} from './animals.ts';
 import type {ArtLibrary} from './artLibrary.ts';
-import {buildBlock, buildFlag, crestMon} from './assemble.ts';
+import {buildBlock} from './assemble.ts';
+import {buildBackFlag} from './backFlag.ts';
 import {dress, HEAD} from './dress.ts';
 import {buildFish} from './fish.ts';
 import {buildHeadwear} from './headwear.ts';
@@ -435,10 +436,6 @@ export function stirrups(body: THREE.Object3D): THREE.Group {
   return group;
 }
 
-/** The size of a soldier's back banner, against the flag the kit makes: big
- * enough that whose he is shows from the game camera. */
-const BANNER_SCALE = 1.275;
-
 /** How high a rider's hips sit over the ground, in metres. */
 export const SEAT_HEIGHT = SADDLE_HEIGHT + 0.1;
 
@@ -496,20 +493,13 @@ export async function buildUnit(
   body.updateWorldMatrix(true, true);
   for (const give of handOver) give();
   if (recipe.banner) {
-    const banner = buildFlag(
-      {flag: true, at: [0, 0, 0], height: 1.25},
-      team,
-      true,
-    );
-    // The seat's crest on the cloth, which is 0.55 m wide, centred at 0.32.
-    const mon = await crestMon(library, team, 0.46);
-    mon.position.set(0.32, 1.25 * 0.66, 0);
-    banner.add(mon);
+    const banner = await buildBackFlag(library, team);
     const joint = bone(body, 'spine_03');
     joint.getWorldPosition(banner.position);
-    // Clear of the armour and of the hat's brim.
+    // Clear of the armour and of the helmet.
     banner.position.add(new THREE.Vector3(-0.1, -0.28, -0.27));
-    banner.scale.setScalar(BANNER_SCALE);
+    // Leaning back a little, with the wind of the ride.
+    banner.rotation.x = -0.07;
     body.add(banner);
     banner.updateWorldMatrix(false, true);
     joint.attach(banner);

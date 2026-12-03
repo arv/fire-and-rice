@@ -4,7 +4,7 @@
  * a short sword at his hip.
  *
  * From the farthest zoom two things tell him from the musketeer: the spear
- * point standing above his banner, and the wide pale hat against the
+ * point standing over his head, and the wide pale hat against the
  * musketeer's dark hood. The shaft alone is thinner than a pixel out there.
  */
 import type {Outfit} from '../../lib/dress.ts';
@@ -40,7 +40,7 @@ const SPEAR: Item = {
   scale: SPEAR_SCALE,
 };
 
-/** A war hat of pale lacquer, a little forward, clear of the banner's pole. */
+/** A war hat of pale lacquer, a little forward. */
 const HAT: Item = {
   wear: {
     kind: 'jingasa',
@@ -63,15 +63,6 @@ const SHORT_SWORD: readonly Item[] = [
   rotate: [-115, 8, 0],
 }));
 
-/** A lacquered socket that holds the banner's pole to the armour. */
-const BANNER_SOCKET: Item = {
-  block: 'box',
-  surface: 'charred',
-  on: 'spine_03',
-  at: [-0.1, -0.267, -0.22],
-  size: [0.13, 0.09, 0.15],
-};
-
 const OUTFIT: Outfit = {
   cloth: 0xbfc4ca,
   collar: 0x3a3330,
@@ -83,14 +74,13 @@ const OUTFIT: Outfit = {
   armour: {lacing: 0xdce2ea, hem: 0.7},
 };
 
-const items = [HAT, SPEAR, ...SHORT_SWORD, BANNER_SOCKET];
+const items = [HAT, SPEAR, ...SHORT_SWORD];
 
 const ashigaru: UnitRecipe = {
   key: 'ashigaru',
   name: 'Ashigaru',
   body: 'SK_Chr_Generic_Male_01',
   pose: POSE,
-  banner: true,
   outfit: OUTFIT,
   items,
   others: [

@@ -21,6 +21,7 @@
  *                         pitch the angle looked down at
  *   turn=30               degrees round from facing the camera
  *   pitch=25&distance=4   the camera (the game's pitch is 45)
+ *   aim=1,1.7             look at a spot this many metres before them and up
  *   good=log&count=2      what they carry
  *   cargo=rice:4,sake:2   what the boat has aboard
  *   wrap=4                moments of a pose sheet to a line, if fewer than
@@ -33,6 +34,7 @@
  */
 import * as THREE from 'three';
 import {COATS} from '../../../tools/art/lib/horseShape.ts';
+import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
 import {SEAT_COLOURS} from '../../shared/seatColours.ts';
 import {GOOD_DEFS, NO_GOOD, type GoodAmounts} from '../../sim/defs/goods.ts';
 import {PROFESSION_DEFS} from '../../sim/defs/professions.ts';
@@ -204,6 +206,14 @@ const camera = frames
   ? new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200)
   : new THREE.PerspectiveCamera(35, 1, 0.1, 200);
 const target = new THREE.Vector3(0, frames ? 0.22 : 0.2, 0);
+// Close on one spot: so many metres before the person and up.
+const aim = query.get('aim')?.split(',').map(Number);
+if (aim) {
+  target
+    .set(0, aim[1] ?? 0, aim[0] ?? 0)
+    .applyAxisAngle(new THREE.Vector3(0, 1, 0), turn)
+    .divideScalar(METRES_PER_TILE);
+}
 if (frames) {
   // Each row stands on a strip of ground of its own.
   ground.visible = false;

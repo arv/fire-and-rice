@@ -28,15 +28,6 @@ const OUTFIT: Outfit = {
 
 const ITEMS: readonly Item[] = [
   HOOD,
-  // A lacquered socket that holds the foot of the banner's pole to the
-  // armour.
-  {
-    block: 'box',
-    surface: 'charred',
-    on: 'spine_03',
-    at: [-0.1, -0.267, -0.22],
-    size: [0.13, 0.09, 0.15],
-  },
   // At the pack's own size, 1.5 m. It has no shoulder stock: the short butt
   // lies along the right cheek.
   {piece: 'SM_Wep_Rifle_02', on: 'hand_r', at: [0.07, 0.035, 0.03]},
@@ -66,7 +57,6 @@ const musketeer: UnitRecipe = {
   // The pose already fits the right hand to the grip; the left goes under
   // the fore-end, palm up.
   hands: {hand_l: 'under', hand_r: 'bar'},
-  banner: true,
   outfit: OUTFIT,
   items: ITEMS,
   others: [

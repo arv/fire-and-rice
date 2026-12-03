@@ -72,7 +72,7 @@ export interface UnitRecipe {
   /** A hand with something on it makes a fist, and an empty one stays open,
    * unless this says otherwise. */
   hands?: Partial<Record<'hand_l' | 'hand_r', Grip>>;
-  /** A small owner's banner on the back, for soldiers. */
+  /** The owner's flag on the back (lib/backFlag.ts), for samurai. */
   banner?: boolean;
   /** Rides a horse. */
   mounted?: boolean;
