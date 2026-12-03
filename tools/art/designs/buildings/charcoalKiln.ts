@@ -310,10 +310,11 @@ const charcoalKiln: BuildingRecipe = {
   post: {x: -0.45, z: 1.4, face: 180},
   smoke: [X, 2.55, -1.3],
   hearth: {
-    at: [X, 0.1, MOUTH_Z + 0.08],
-    size: [0.56, 0.24],
-    flame: 0.36,
-    tongues: 10,
+    at: [X, 0.1, MOUTH_Z + 0.06],
+    size: [0.68, 0.32],
+    flame: 0.7,
+    tongues: 24,
+    sparks: 2,
   },
   parts: [
     ...mound(),
