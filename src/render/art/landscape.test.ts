@@ -152,27 +152,27 @@ describe('the small growth', () => {
   });
 });
 
-describe('trees and stones on the meadow', () => {
+describe('stones on the meadow', () => {
   const none = new Set<number>();
-  const isTree = (key: string): boolean => key.startsWith('wood');
-  const withTree = tiles.filter(i =>
-    scatterAt(map, i, none).some(p => isTree(p.key)),
-  );
   const withStones = tiles.filter(i =>
     scatterAt(map, i, none).some(p => p.key === 'fieldStones'),
   );
 
-  it('stand here and there on open flat ground', () => {
+  it('lie here and there on open flat ground, beside no scenery tree', () => {
+    expect(withStones.length).toBeGreaterThan(0);
+    // The meadow's trees are the sim's (mapGen.ts), drawn as its nodes.
     const flat = tiles.filter(
       i => map.terrain[i] === Terrain.flat && isOpen(map, i, none),
     );
-    expect(withTree.length / flat.length).toBeGreaterThan(0.02);
-    expect(withTree.length / flat.length).toBeLessThan(0.1);
-    expect(withStones.length).toBeGreaterThan(0);
+    for (const i of flat) {
+      expect(scatterAt(map, i, none).some(p => p.key.startsWith('wood'))).toBe(
+        false,
+      );
+    }
   });
 
   it('never stand in the way of a building: the sim has none of them', () => {
-    for (const i of [...withTree, ...withStones]) {
+    for (const i of withStones) {
       // Free ground to the sim: no tree, rock or building on it.
       expect(map.node[i]).toBe(Node.none);
       expect(map.buildingAt[i]).toBe(-1);
@@ -181,16 +181,6 @@ describe('trees and stones on the meadow', () => {
       built.buildingAt[i] = 4;
       expect(scatterAt(built, i, none)).toEqual([]);
       expect(scatterAt(map, i, new Set([i]))).toEqual([]);
-    }
-  });
-
-  it('keep the crown of a tree two tiles off a building', () => {
-    for (const i of withTree.slice(0, 200)) {
-      const x = i % map.size;
-      const y = (i / map.size) | 0;
-      const near = {...map, buildingAt: map.buildingAt.slice()};
-      near.buildingAt[(y + 2) * map.size + x - 2] = 4;
-      expect(scatterAt(near, i, none).some(p => isTree(p.key))).toBe(false);
     }
   });
 });

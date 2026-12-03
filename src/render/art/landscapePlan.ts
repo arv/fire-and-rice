@@ -613,7 +613,7 @@ function scatterBase(
       },
     ];
   }
-  const meadow = meadowAt(map, x, y, terrain, at);
+  const meadow = meadowAt(x, y, terrain, at);
   if (meadow) return meadow;
   const scrubby =
     terrain === Terrain.forest
@@ -647,55 +647,24 @@ function scatterBase(
   return out;
 }
 
-/** Where open meadow has a lone tree or a grove of a few (Erik: Northgard
- * "has a lot of trees and rocks and things everywhere"), and where small
- * stones lie. */
-const MEADOW_GROVE = 0.74;
-const MEADOW_GROVE_TREES = 0.35;
-const MEADOW_LONE_TREE = 0.025;
+/** Where small stones lie over open meadow (Erik: Northgard "has a lot of
+ * trees and rocks and things everywhere"; the trees are the sim's own, from
+ * mapGen.ts). */
 const MEADOW_STONES = 0.62;
 
-/** Whether anything within `reach` tiles a tall crown must not cover. */
-function nearSeen(
-  map: MapSnapshot,
-  x: number,
-  y: number,
-  reach: number,
-): boolean {
-  for (let ny = y - reach; ny <= y + reach; ny++) {
-    for (let nx = x - reach; nx <= x + reach; nx++) {
-      if (wantsSeeing(map, nx, ny)) return true;
-    }
-  }
-  return false;
-}
-
 /**
- * Trees and stones over open meadow. Scenery only: the sim knows none of
- * them, so they are never felled or quarried and never stand in a
- * building's way. They lie only where scatter may (isOpen: no node,
- * building, path or doorstep), so building on a tile clears it, and a tree's
- * crown keeps two tiles from any building or deposit (the layer redraws two
- * tiles round a change). One tree to a tile and smaller than a wood's, so a
- * meadow tree reads apart from one a woodcutter fells. Null leaves the tile
- * to the usual growth.
+ * Stones over open meadow. Scenery only: the sim knows none of them, so they
+ * are never quarried and never stand in a building's way. They lie only where
+ * scatter may (isOpen: no node, building, path or doorstep), so building on a
+ * tile clears it. Null leaves the tile to the usual growth.
  */
 function meadowAt(
-  map: MapSnapshot,
   x: number,
   y: number,
   terrain: number,
   at: (n: number, key: string, low: number, high: number) => Placed,
 ): Placed[] | null {
   if (terrain !== Terrain.flat) return null;
-  const grove = patchNoise(x, y, 9, 300);
-  const tree =
-    (grove > MEADOW_GROVE && roll(x, y, 301) < MEADOW_GROVE_TREES) ||
-    roll(x, y, 302) < MEADOW_LONE_TREE;
-  if (tree && !nearSeen(map, x, y, 2)) {
-    const [one] = treesOn(x, y);
-    return [{...one!, scale: one!.scale * (0.6 + roll(x, y, 303) * 0.25)}];
-  }
   if (patchNoise(x, y, 11, 304) > MEADOW_STONES && roll(x, y, 305) < 0.4) {
     return [at(0, 'fieldStones', 0.8, 1.2), at(1, 'pebbles', 0.8, 1.2)];
   }

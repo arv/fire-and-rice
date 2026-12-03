@@ -246,6 +246,23 @@ describe('placement', () => {
     );
   });
 
+  it('builds over a tree out of the woods, and clears it', () => {
+    const world = bareWorld();
+    const x = at(world);
+    paint(world, x, x, {node: Node.tree});
+    paint(world, x + 1, x + 1, {node: Node.tree});
+    expect(placementProblem(view(world), 0, B.market, x, x)).toBeNull();
+    placeBuilding(world, B.market, 0, x, x);
+    forEachFootprintTile({x, y: x, side: 2}, (tx, ty) =>
+      expect(world.map.node[tileIdx(tx, ty, world.map.size)]).toBe(Node.none),
+    );
+    // A rock still stands in the way.
+    paint(world, x + 4, x, {node: Node.rock});
+    expect(placementProblem(view(world), 0, B.woodcutter, x + 4, x)).toBe(
+      'occupied',
+    );
+  });
+
   it('takes a small building on any free hillside of a generated map', () => {
     for (const [seed, play, seats] of [
       [1, 80, 2],
