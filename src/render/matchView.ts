@@ -17,6 +17,7 @@ import {roofSnow, SNOW_WHITE, snowTint} from './art/seasonShader.ts';
 import {waterWinter} from './art/water.ts';
 import {Buildings, floorUnder} from './buildings.ts';
 import {Camera} from './camera.ts';
+import {setCloudTime} from './cloudShade.ts';
 import {OverlayLayer} from './debugOverlay.ts';
 import {Fog} from './fog.ts';
 import {batteryFramePacer} from './framePacer.ts';
@@ -60,6 +61,7 @@ import {tickLook} from './selectionLook.ts';
 import {startMark} from './startMark.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
 import {WeatherLayer} from './weatherLayer.ts';
+import {setWindTime} from './wind.ts';
 import {WorkMarks} from './workMarks.ts';
 
 /** How near, in screen pixels, a click must be to take a unit. */
@@ -632,6 +634,8 @@ export function createMatchView(
       );
       frustum.setFromProjectionMatrix(viewProjection);
       aimSun();
+      setCloudTime(gameMs / 1000);
+      setWindTime(gameMs / 1000);
       tickLook(nowMs);
       const gloom = weather.frame(
         gameMs,

@@ -28,9 +28,13 @@ import {Painting, blend, pick, random, rgb} from './paintKit.ts';
 import {MEADOW_SHARE, TERRAIN_COLOURS, grassOlive} from './palette.ts';
 import {ribbonCover} from './pathRibbon.ts';
 import {SNOW_BANKS, wearTexture} from './wearNoise.ts';
+import {swaying} from './wind.ts';
 
 const CLUMP = 'clump';
 const MAX_PER_TILE = 4;
+/** How a clump bends in the wind (wind.ts): its tips, a third of a tile up,
+ * lean about a twentieth of a tile in a gust. */
+const GRASS_SWAY = {bend: 0.3, top: 0.5, key: 'grass'};
 /** How far a clump's tips stand over the ground's own brightness. */
 const LIFT = 3.3;
 
@@ -123,7 +127,7 @@ vLying = 0.0;
         );
     };
     material.customProgramCacheKey = () => 'meadow-clumps-season';
-    this.#material = fogged(material, fog);
+    this.#material = fogged(swaying(material, GRASS_SWAY), fog);
     this.#chunked = new Chunked(
       map.size,
       new Map([
