@@ -150,13 +150,16 @@ describe('places', () => {
 });
 
 describe('coming out', () => {
-  it('leaves at least one inside', () => {
+  it('can empty a building', () => {
     const world = bareWorld();
     const {tower, units} = manned(world, [ashigaru, ashigaru]);
-    order(world, {kind: K.ungarrison, buildingId: tower.id, count: 16});
+    order(world, {kind: K.ungarrison, buildingId: tower.id, count: 1});
     expect(insideOf(units)).toBe(1);
     order(world, {kind: K.ungarrison, buildingId: tower.id, count: 16});
-    expect(insideOf(units)).toBe(1);
+    expect(insideOf(units)).toBe(0);
+    // They stay out until told to go back.
+    run(world, 20 * 10);
+    expect(insideOf(units)).toBe(0);
   });
 
   it('puts everyone out when the building goes', () => {

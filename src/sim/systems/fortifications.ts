@@ -4,8 +4,7 @@
  *
  * A soldier sent in walks to the walls and goes inside while there is room.
  * Inside it cannot be struck, and it heals. A musketeer inside fires on
- * enemies from further off than in the open. At least one stays when the
- * rest are sent out.
+ * enemies from further off than in the open. Sending out may empty it.
  *
  * A castle heals and repairs only while it has rice. Besieged without, it
  * wears down: that is the way to take one without storming it.
@@ -124,7 +123,7 @@ function arriveInside(world: World): void {
   }
 }
 
-/** Order soldiers out, the healthiest first. One always stays. */
+/** Order soldiers out, the healthiest first. */
 export function applyUngarrison(
   world: World,
   playerId: Owner,
@@ -133,11 +132,9 @@ export function applyUngarrison(
   const b = ownBuilding(world, playerId, cmd.buildingId);
   if (!b) return;
   const held = garrisonOf(world, b);
-  const count = Math.min(cmd.count, held.length - 1);
-  if (count <= 0) return;
   const out = [...held]
     .sort((a, z) => z.hp / z.maxHp - a.hp / a.maxHp || a.id - z.id)
-    .slice(0, count);
+    .slice(0, cmd.count);
   for (const unit of out) leaveGarrison(world, unit);
 }
 

@@ -577,7 +577,8 @@ function ready(field: Field): Unit[] {
   return out;
 }
 
-/** Order everyone but one out of the buildings these are in. */
+/** Order these out of the buildings they are in. The computer always leaves
+ * one behind. */
 function turnOut(field: Field, units: readonly Unit[]): SimCommand[] {
   const out: SimCommand[] = [];
   for (const [buildingId, held] of field.inside) {
@@ -585,7 +586,8 @@ function turnOut(field: Field, units: readonly Unit[]): SimCommand[] {
     if (wanted.length === 0) continue;
     // The healthiest leave first, and those wanted are among them.
     const last = Math.max(...wanted.map(u => held.indexOf(u)));
-    out.push({kind: K.ungarrison, buildingId, count: Math.min(16, last + 1)});
+    const count = Math.min(16, last + 1, held.length - 1);
+    if (count > 0) out.push({kind: K.ungarrison, buildingId, count});
   }
   return out;
 }

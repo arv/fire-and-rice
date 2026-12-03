@@ -66,7 +66,10 @@
  * 118: loaded musketeers fire by themselves at enemy soldiers in range, and
  * samurai charge by themselves unless an enemy spear wall is near.
  *
+ * 119: sending soldiers out of a building may empty it; one no longer has to
+ * stay.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 118;
+export const REPLAY_VERSION = 119;

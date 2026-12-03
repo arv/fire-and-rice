@@ -187,15 +187,10 @@ function InAndOut(props: Props): JSX.Element {
     <>
       <Show when={props.hooks.onCommand}>
         <Show
-          when={props.building.garrison > 1}
+          when={props.building.garrison > 0}
           fallback={
             <div class="faint">
-              <Show
-                when={props.building.garrison > 0}
-                fallback="Right-click here with soldiers to send them in."
-              >
-                The last one stays inside.
-              </Show>
+              Right-click here with soldiers to send them in.
             </div>
           }
         >
@@ -207,10 +202,10 @@ function InAndOut(props: Props): JSX.Element {
               Send one out
             </TipButton>
             <TipButton
-              tip="Empty it, but for the one who has to stay."
+              tip="Empty the building."
               onClick={() => sendOut(MOST_SENT_OUT)}
             >
-              Send all but one out
+              Send all out
             </TipButton>
           </div>
         </Show>
