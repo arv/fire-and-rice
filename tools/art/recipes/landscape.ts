@@ -307,6 +307,34 @@ export const SCATTER_RECIPES = [
       },
     ],
   },
+  // A few small stones half sunk in the meadow: low, so that they read as
+  // litter on open ground, never as a deposit or as something in the way.
+  {
+    key: 'fieldStones',
+    shadow: false,
+    parts: [
+      {
+        piece: 'SM_Gen_Env_Rock_01',
+        scale: 0.2,
+        at: [0, -0.05, 0],
+        colour: STONE,
+      },
+      {
+        piece: 'SM_Gen_Env_Rock_02',
+        scale: 0.15,
+        at: [0.32, -0.04, 0.2],
+        turn: 80,
+        colour: STONE_DARK,
+      },
+      {
+        piece: 'SM_Gen_Env_Rock_01',
+        scale: 0.11,
+        at: [-0.26, -0.03, 0.28],
+        turn: 200,
+        colour: STONE,
+      },
+    ],
+  },
   small('log', 'SM_Gen_Env_Log_01', 0.7),
   small('mushrooms', 'SM_Gen_Env_Mushroom_01', 0.7),
 ] as const;
