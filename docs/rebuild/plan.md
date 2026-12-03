@@ -468,6 +468,10 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 | Emptying a garrison (Erik) | Merged for the player and the computer. Replay 119 |
 | Softer shadows | Merged: four reads of a shadow map half as fine, blurred together. No clear cost at 1440p or 5K, in noisy runs. The snow on trees from the same branch was left out: the winter look replaced it |
 | No roads (Erik) | Done: what was left of them is out of the rules, the drawing and the test scene |
+| Smoother running and fighting (Erik) | Merged: strides that grow with pace, a second blow for each soldier, flinches as a blow lands, smoke from the guns, and a dev page with a real fight (`src/render/dev/battle.html`). People carrying something go at 0.8 of their pace. No clear cost at 1440p. Replay 120 |
+| Samurai closer to the enemy (Erik: "it needs to get closer") | Done: `SWORD_REACH` 0.75 tiles from a man on foot, 1.1 between riders, where everyone stood off at a spear's 1.3. Under a hold order and at walls the old reach stays, and a musketeer's butt stroke still has it. Replay 121 |
+| Livelier light (Erik: "it feels very sterile") | Merged: cloud shadows, wind in grass and trees, firelight at workshops that burn. No clear cost at 1440p. The sun itself is no warmer |
+| A smelter that clearly looks new (Erik) | Merged: a walled furnace yard under a smoke tower |
 
 ### What is left
 
@@ -476,18 +480,13 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 
 | Task | State |
 |---|---|
-| Smoother running and fighting (Erik) | In the cloud, `arv/unit-motion` |
-| Warmer, livelier lighting (Erik: "it feels very sterile") | In the cloud, `arv/warm-light` |
 | Particle smoke for the smithy and smelter (Erik) | In the cloud, `arv/smoke-particles` |
-| A smelter that clearly looks new (Erik: "I still see the old one") | In the cloud, `arv/smelter-redesign` |
+| A trot for the pack horse, hooves that stay put | In the cloud, `arv/unit-motion`, after what is merged |
+| Small buildings on sloped land (Erik) | In the cloud, `arv/slope-building` |
+| A flatter shore round the home pond (Erik) | In the cloud, `arv/flat-shore` |
 
 Not started:
 
-- **Small buildings on sloped land (Erik):** woodcutters, foresters and the
-  rest should go on gently sloped ground, not only on flat. The rules allow
-  them on hillside already, so first find what refuses them.
-- **A flatter shore round the home pond (Erik):** the ground drops half a unit
-  in one tile at the water's edge.
 - **A soldier a hair over the water's edge:** seen once in a test match (seed
   1, 80 tiles, Normal against an older Hard, 39:01). Movement or separation, not
   the opponent. Not fixed.
