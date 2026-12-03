@@ -188,6 +188,8 @@ export type PlacementProblem =
   | 'outOfBounds'
   | 'occupied'
   | 'badGround'
+  | 'onMountain'
+  | 'inForest'
   | 'tooSteep'
   | 'doorBlocked'
   | 'coversDoor'
@@ -250,6 +252,15 @@ function anyInArea(
   return found;
 }
 
+/** Why ground that is not buildable refuses: a mountain is too steep, forest
+ * is the woods' (open forest ground with no tree on it too), the rest is
+ * water. Flat ground and hillside take any small building. */
+function groundProblem(terrain: number): PlacementProblem {
+  if (terrain === Terrain.mountain) return 'onMountain';
+  if (terrain === Terrain.forest) return 'inForest';
+  return 'badGround';
+}
+
 /**
  * Why `type` cannot be built with its top-left tile at (x, y), or null if it
  * can. Ground and siting rules only: what a seat's tier allows is tiers.ts.
@@ -283,7 +294,9 @@ export function placementProblem(
     // Iron sand also lies on some mountains, and its pit goes where it is.
     const onSand = def.site === SiteRule.onIronSand && node === Node.ironSand;
     if (map.buildingAt[i] !== -1) problem = 'occupied';
-    else if (!terrainDef(terrain).buildable && !onSand) problem = 'badGround';
+    else if (!terrainDef(terrain).buildable && !onSand) {
+      problem = groundProblem(terrain);
+    }
     // A node under the walls would be buried; the pit stands on its sand.
     else if (node !== Node.none && !onSand) {
       problem = 'occupied';

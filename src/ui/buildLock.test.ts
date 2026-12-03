@@ -10,6 +10,7 @@ import * as U from '../sim/ids/upgradeIdEnum.ts';
 import {
   buildingLock,
   menuBuildings,
+  siteWords,
   upgradeLock,
   type Standing,
 } from './buildLock';
@@ -87,5 +88,15 @@ describe('upgradeLock', () => {
   it('lets a watchtower become a fort in tier I', () => {
     expect(upgradeLock(upgradeDef(U.fort), standing())).toBeNull();
     expect(upgradeLock(upgradeDef(U.castle), standing())).toBe('Needs a fort');
+  });
+});
+
+describe('site words', () => {
+  it('tell that small and medium buildings take a slope, large ones not', () => {
+    expect(siteWords(buildingDef(B.woodcutter))).toBe('Flat or sloped ground');
+    expect(siteWords(buildingDef(B.forester))).toBe('Flat or sloped ground');
+    expect(siteWords(buildingDef(B.market))).toBe('Flat or sloped ground');
+    expect(siteWords(buildingDef(B.headquarters))).toBe('Flat ground');
+    expect(siteWords(buildingDef(B.quarry))).toBe('By rock or sulfur');
   });
 });

@@ -14,7 +14,7 @@
  *   bare=1                 no panel, for screenshots
  *   tick=7200              the time of year the fields and snow show
  *   weather=rain|typhoon   a rain day, or a typhoon raging over the view (in summer, unless tick says otherwise)
- *   slope=0.4              tilt the ground under every mine, quarry, paddy and tea field, this much a tile
+ *   slope=0.4              tilt the ground under every small building, paddy and tea field, this much a tile
  *   cliff=1.5              step the ground down this much on the east side of each mine
  *   noease=1               with level: skip the easing of the hill round the footprint
  *   of=0                   with on: look at the building, not its door (a number shifts the view that many tiles)
@@ -53,9 +53,10 @@ const cliff = Number(params.get('cliff') ?? 0);
 if (slope > 0 || cliff > 0) {
   const {map} = town;
   for (const b of town.buildings.values()) {
-    const key = buildingDef(b.type).key;
-    const tilted = ['quarry', 'ironSandPit', 'ricePaddy', 'teaPlantation'];
-    if (!tilted.includes(key)) continue;
+    const def = buildingDef(b.type);
+    const tilted = ['ricePaddy', 'teaPlantation'];
+    // Every small building, and the fields.
+    if (def.size !== 1 && !tilted.includes(def.key)) continue;
     // A tilt that fades out over a dozen tiles, so there is a hill, not a
     // cliff, at the edge of it.
     for (let y = b.y - 12; y < b.y + 12; y++) {

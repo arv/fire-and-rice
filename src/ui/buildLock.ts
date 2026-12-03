@@ -8,6 +8,7 @@ import {BUILDING_DEFS, type BuildingDef} from '../sim/defs/buildings';
 import {missionAllows} from '../sim/defs/missions';
 import type {UpgradeDef} from '../sim/defs/upgrades';
 import type {PlacementProblem} from '../sim/footprint';
+import * as Size from '../sim/ids/footprintSizeEnum.ts';
 import * as Policy from '../sim/ids/policyIdEnum.ts';
 import * as Site from '../sim/ids/siteRuleEnum.ts';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
@@ -127,8 +128,13 @@ const SITE_WORDS: Readonly<Record<SiteRule, string>> = {
   [Site.besideCastle]: 'Beside a castle',
 };
 
-/** What a building's ground must be, for the menu and the placing hint. */
+/** What a building's ground must be, for the menu and the placing hint. Small
+ * and medium buildings stand on hillside as well as flat land; a large one's
+ * footprint spans too much of a hillside's rise (MAX_SPREAD). */
 export function siteWords(def: BuildingDef): string {
+  if (def.site === Site.buildable && def.size !== Size.L) {
+    return 'Flat or sloped ground';
+  }
   return SITE_WORDS[def.site];
 }
 
@@ -143,6 +149,8 @@ export const PLACEMENT_WORDS: Readonly<Record<PlacementProblem, string>> = {
   outOfBounds: 'Off the map',
   occupied: 'Something is in the way',
   badGround: 'This ground cannot be built on',
+  onMountain: 'The mountain is too steep to build on',
+  inForest: 'Forest ground cannot be built on',
   tooSteep: 'Too steep for this size',
   doorBlocked: 'The door would be blocked',
   coversDoor: 'It would wall in a neighbour’s door',
