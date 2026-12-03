@@ -29,7 +29,7 @@ import {
   stumpAt,
   treeRoom,
 } from './landscapePlan.ts';
-import {Smoke} from './smoke.ts';
+import {LOOKS, Smoke} from './smoke.ts';
 
 const {map} = generateMap(new Rng(7), 112, 2);
 const tiles = [...map.node.keys()];
@@ -214,24 +214,43 @@ describe('chimney smoke', () => {
     const puffs: number[] = [];
     for (let n = 1; n <= seconds * 60; n++) {
       smoke.begin(from * 1000 + (n * 1000) / 60, null);
-      smoke.chimney(7, 1, 1, 1, lit);
+      smoke.chimney(7, 1, 1, 1, lit, 'forge');
       smoke.end();
-      puffs.push(smoke.mesh.count);
+      puffs.push(smoke.puffs);
     }
     return puffs;
   }
 
   it('climbs out puff by puff, trails off, and goes out', () => {
     const smoke = new Smoke(new Fog(8, 0));
+    const {puffs, life} = LOOKS.forge;
     expect(burn(smoke, 0, 1, false).at(-1)).toBe(0);
-    const lighting = burn(smoke, 1, 4, true);
-    expect(lighting[0]).toBe(1);
-    expect(lighting.at(-1)).toBe(6);
+    const lighting = burn(smoke, 1, life + 1, true);
+    // One puff at a time, never more than one a frame, to a full column.
+    expect(lighting[0]).toBe(0);
+    expect(lighting.slice(0, 10).at(-1)).toBeLessThanOrEqual(2);
+    for (let i = 1; i < lighting.length; i++) {
+      expect(lighting[i]! - lighting[i - 1]!).toBeLessThanOrEqual(1);
+    }
+    expect(lighting.at(-1)).toBe(puffs);
     // Banked, it is still smoking a second later, and cold in the end.
-    expect(burn(smoke, 5, 1, false).at(-1)).toBe(6);
-    expect(burn(smoke, 6, 8, false).at(-1)).toBe(0);
+    expect(burn(smoke, life + 2, 1, false).at(-1)).toBe(puffs);
+    expect(burn(smoke, life + 3, 12, false).at(-1)).toBe(0);
     // And starts again from the flue.
-    expect(burn(smoke, 14, 0.1, true).at(-1)).toBe(1);
+    expect(burn(smoke, life + 15, 0.4, true).at(-1)).toBeLessThan(4);
+    smoke.dispose();
+  });
+
+  it('stands still while the clock does', () => {
+    const smoke = new Smoke(new Fog(8, 0));
+    burn(smoke, 0, 3, true);
+    const before = smoke.puffs;
+    for (let n = 0; n < 120; n++) {
+      smoke.begin(3000, null);
+      smoke.chimney(7, 1, 1, 1, false, 'forge');
+      smoke.end();
+    }
+    expect(smoke.puffs).toBe(before);
     smoke.dispose();
   });
 });

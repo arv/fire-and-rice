@@ -223,7 +223,7 @@ export class LandscapeLayer {
     this.#probe.visible = false;
     this.group.add(
       this.#chunked.group,
-      this.smoke.mesh,
+      this.smoke.group,
       this.butterflies.mesh,
       this.falling.points,
       this.#probe,
