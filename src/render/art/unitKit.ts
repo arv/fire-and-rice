@@ -49,6 +49,8 @@ export interface Anchors {
 export interface PersonModel {
   key: string;
   geometry: THREE.BufferGeometry;
+  /** The same person in other clothes, moved by the same bake. */
+  others: readonly THREE.BufferGeometry[];
   bake: BoneBake;
   chest: number;
   /** The left hand's bone, and its joint in that bone's bind space. */
@@ -274,7 +276,8 @@ async function person(
 ): Promise<PersonModel> {
   const role = roleOf(recipe.key);
   // The rider without its horse, which is a walker of its own.
-  const unit = await buildUnit(library, {...recipe, mounted: false}, 0xffffff);
+  const onFoot = {...recipe, mounted: false};
+  const unit = await buildUnit(library, onFoot, 0xffffff);
   const body = unit.children[0]!;
   if (role === 'rider') {
     seat(body);
@@ -293,6 +296,16 @@ async function person(
   const hand = index('hand_l');
   const handAt = jointAt(body, 'hand_l').applyMatrix4(toBind(skeleton, hand));
   const geometry = skinnedGeometry(unit, skeleton, atlas, index('pelvis'));
+  const others: THREE.BufferGeometry[] = [];
+  for (const clothes of recipe.others ?? []) {
+    const other = await buildUnit(library, {...onFoot, ...clothes}, 0xffffff);
+    if (role === 'rider') seat(other.children[0]!);
+    await library.texturesReady();
+    other.updateMatrixWorld(true);
+    // With the tool's bone too, so that the clips swing it alike.
+    const own = withBone(skinned(other)[0]!.skeleton, heldTool(other)?.bone);
+    others.push(skinnedGeometry(other, own, atlas, index('pelvis')));
+  }
   const anchors = anchorsOf(body, skeleton, chest);
   const mover: Mover = {
     role,
@@ -304,6 +317,7 @@ async function person(
   return {
     key: recipe.key,
     geometry,
+    others,
     bake,
     chest,
     hand,

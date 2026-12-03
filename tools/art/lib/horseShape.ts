@@ -8,11 +8,14 @@ import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   BONE_NAMES,
+  faceOf,
+  HEAD_SIZE,
   JOINT,
   jointsOf,
   legBoneNames,
   LEGS,
   isFront,
+  onFace,
   sideOf,
   type Vec,
 } from './horseRig.ts';
@@ -80,6 +83,20 @@ function ball(bone: string, c: Vec, r: Vec, blend = 0.07): Part {
   };
 }
 
+/** A ball in the head, its size given across, down the face and out from
+ * it. */
+function skull(x: number, s: number, h: number, size: Vec, blend = 0.03): Part {
+  const {distance} = ball('Head', [x, s, h], size, blend);
+  return {
+    bone: 'Head',
+    blend,
+    distance(px, py, pz) {
+      const [ps, ph] = faceOf(py, pz);
+      return distance(px / HEAD_SIZE, ps, ph) * HEAD_SIZE;
+    },
+  };
+}
+
 function parts(): Part[] {
   const out: Part[] = [
     // The barrel, deep and round, and the quarters behind it.
@@ -93,22 +110,44 @@ function parts(): Part[] {
     ball('Hips', [0, 1.42, -0.6], [0.22, 0.17, 0.24], 0.09),
     // The neck: thick at the root, its crest arched.
     limb('Neck1', [0, 1.2, 0.45], [0, 1.6, 0.76], 0.25, 0.16, 0.11, 0.78),
-    limb('Neck2', [0, 1.6, 0.76], [0, 1.88, 0.97], 0.16, 0.112, 0.06, 0.78),
+    limb('Neck2', [0, 1.6, 0.76], [0, 1.88, 0.95], 0.16, 0.1, 0.06, 0.74),
     limb('Neck1', [0, 1.47, 0.44], [0, 1.74, 0.62], 0.12, 0.11, 0.1, 0.6),
     limb('Neck2', [0, 1.74, 0.62], [0, 1.96, 0.93], 0.11, 0.07, 0.07, 0.65),
     // The throat, under the jaw.
-    limb('Neck2', [0, 1.45, 0.76], [0, 1.74, 0.99], 0.11, 0.075, 0.06, 0.75),
-    // The head: big, broad in the jaw, with a straight face.
-    ball('Head', [0, 1.9, 1.06], [0.135, 0.125, 0.14], 0.05),
-    limb('Head', [0, 1.9, 1.1], [0, 1.61, 1.33], 0.102, 0.071, 0.045, 1.05),
-    ball('Head', [0, 1.56, 1.34], [0.092, 0.085, 0.095], 0.035),
-    ball('Head', [0, 1.5, 1.31], [0.062, 0.05, 0.065], 0.03),
+    limb('Neck2', [0, 1.45, 0.74], [0, 1.72, 0.9], 0.11, 0.07, 0.06, 0.72),
+    // The head: the skull, a broad flat brow, and the long bone of the nose.
+    skull(0, 0.08, -0.03, [0.088, 0.12, 0.1], 0.05),
+    skull(0, 0.17, 0.014, [0.088, 0.13, 0.055], 0.04),
+    limb('Head', onFace(0, 0.2, 0), onFace(0, 0.5, -0.006), 0.078, 0.056, 0.04),
+    // The lower jaw, from under the cheeks to the chin.
+    limb(
+      'Head',
+      onFace(0, 0.26, -0.12),
+      onFace(0, 0.53, -0.082),
+      0.058,
+      0.04,
+      0.035,
+    ),
+    // The muzzle: nose, upper lip, and the chin under it.
+    skull(0, 0.535, -0.012, [0.066, 0.07, 0.056], 0.03),
+    skull(0, 0.59, -0.034, [0.05, 0.042, 0.042], 0.025),
+    skull(0, 0.555, -0.098, [0.042, 0.048, 0.028], 0.014),
   ];
   for (const s of [1, -1]) {
     out.push(
-      ball('Head', [0.058 * s, 1.795, 1.075], [0.068, 0.125, 0.12], 0.045),
-      ball('Head', [0.092 * s, 1.915, 1.115], [0.04, 0.032, 0.058], 0.025),
-      ball('Head', [0.047 * s, 1.575, 1.385], [0.036, 0.038, 0.034], 0.018),
+      // The great round cheek, the ridge from the eye down the face, the brow
+      // over the eye and the flare of the nostril.
+      skull(0.044 * s, 0.195, -0.1, [0.05, 0.12, 0.108], 0.028),
+      limb(
+        'Head',
+        onFace(0.08 * s, 0.2, -0.018),
+        onFace(0.05 * s, 0.37, -0.022),
+        0.029,
+        0.016,
+        0.022,
+      ),
+      skull(0.08 * s, 0.175, 0.022, [0.032, 0.058, 0.026], 0.02),
+      skull(0.044 * s, 0.553, 0.012, [0.03, 0.042, 0.03], 0.014),
     );
   }
   for (const leg of LEGS) {
@@ -254,7 +293,9 @@ interface Palette {
   belly: Rgb;
   /** Lower legs, ear tips. */
   points: Rgb;
+  /** Round the nose, and the soft dark skin of the lips and nostrils. */
   muzzle: Rgb;
+  nose: Rgb;
   hair: Rgb;
   hairLight: Rgb;
   hoof: Rgb;
@@ -262,6 +303,8 @@ interface Palette {
   stripe?: Rgb;
   /** A star on the forehead. */
   star?: Rgb;
+  /** The star runs down the nose. */
+  blaze?: boolean;
   /** Legs with a white sock, by name. */
   socks?: readonly string[];
 }
@@ -273,11 +316,13 @@ const PALETTES: Record<Coat, Palette> = {
     shade: rgb(0x553323),
     belly: rgb(0xac855f),
     points: rgb(0x35241d),
-    muzzle: rgb(0xb99472),
+    muzzle: rgb(0xa27a5a),
+    nose: rgb(0x4a3830),
     hair: rgb(0x241813),
     hairLight: rgb(0x6a4632),
     hoof: rgb(0x55453a),
     star: rgb(0xe6dac4),
+    blaze: true,
   },
   black: {
     body: rgb(0x565050),
@@ -285,7 +330,8 @@ const PALETTES: Record<Coat, Palette> = {
     shade: rgb(0x322c2d),
     belly: rgb(0x736158),
     points: rgb(0x2b2627),
-    muzzle: rgb(0x917869),
+    muzzle: rgb(0x7d6a60),
+    nose: rgb(0x3a3334),
     hair: rgb(0x1d191b),
     hairLight: rgb(0x706461),
     hoof: rgb(0x4a423e),
@@ -298,7 +344,8 @@ const PALETTES: Record<Coat, Palette> = {
     shade: rgb(0x7a634a),
     belly: rgb(0xcfbd9c),
     points: rgb(0x483425),
-    muzzle: rgb(0xe0d0b0),
+    muzzle: rgb(0xc9b48f),
+    nose: rgb(0x5c4a3e),
     hair: rgb(0x362519),
     hairLight: rgb(0xa5865c),
     hoof: rgb(0x55432f),
@@ -351,8 +398,7 @@ function noise(x: number, y: number, z: number): number {
 
 /** Where the eyes sit on the skin, found from the side. */
 function eyeAt(side: 1 | -1): THREE.Vector3 {
-  const y = 1.862;
-  const z = 1.15;
+  const [, y, z] = onFace(0, 0.2, 0.002);
   let x = 0.3;
   while (x > 0 && horseField(x * side, y, z) > 0) x -= 0.002;
   return new THREE.Vector3(x * side, y, z);
@@ -404,35 +450,45 @@ function coatAt(coat: Coat, p: THREE.Vector3, n: THREE.Vector3): Rgb {
       colour = mix(colour, look.points, 0.35);
     }
   }
-  // The muzzle, pale and soft, and its dark tip.
-  const muzzle = Math.hypot(x, y - 1.54, z - 1.37);
-  if (z > 1.05) {
-    colour = mix(colour, look.muzzle, smooth(0.2, 0.105, muzzle));
-    colour = mix(colour, look.points, smooth(0.075, 0.035, muzzle) * 0.35);
+  const [down, off] = faceOf(y, z);
+  if (z > 0.98 && down > -0.02) {
+    // Paler round the nose, then dark and soft at the lips and nostrils.
+    const nose = down + noise(x * 24, y * 24, z * 24) * 0.018;
+    colour = mix(colour, look.muzzle, smooth(0.36, 0.45, nose) * 0.45);
+    colour = mix(colour, look.nose, smooth(0.45, 0.55, nose) * 0.9);
     // The line of the mouth.
-    const mouth = Math.abs(y - 1.525 + (z - 1.35) * 0.45);
-    if (z > 1.22 && n.y < 0.5) {
-      colour = mix(colour, look.shade, smooth(0.016, 0.004, mouth) * 0.85);
+    if (down > 0.44 && n.x * x > 0) {
+      const mouth = Math.abs(off + 0.071);
+      colour = mix(colour, scale(look.nose, 0.45), smooth(0.014, 0.004, mouth));
+    }
+    // Shade under the cheek's round edge and down the hollow before it, and
+    // light along the bone over them.
+    const cheek = Math.hypot(down - 0.195, off + 0.1);
+    if (Math.abs(x) > 0.035) {
+      const edge = smooth(0.03, 0.006, Math.abs(cheek - 0.122));
+      colour = mix(colour, look.shade, edge * smooth(0.06, -0.02, off) * 0.6);
+      const ridge = Math.abs(off + 0.016 + (down - 0.2) * 0.02);
+      const along = smooth(0.22, 0.28, down) * smooth(0.42, 0.34, down);
+      colour = mix(colour, look.top, smooth(0.022, 0.006, ridge) * along * 0.8);
     }
     // Darker round the eye, with a pale brow over it.
     for (const side of [1, -1] as const) {
       const eye = EYES[side === 1 ? 0 : 1]!;
       const near = Math.hypot(x - eye.x, y - eye.y, z - eye.z);
-      colour = mix(colour, look.muzzle, smooth(0.085, 0.052, near) * 0.5);
-      colour = mix(colour, look.points, smooth(0.055, 0.038, near));
-      const brow = Math.hypot(x - eye.x, y - eye.y - 0.045, z - eye.z);
-      colour = mix(colour, look.top, smooth(0.04, 0.015, brow) * 0.9);
-    }
-    // The jaw's round edge.
-    const jaw = Math.abs(Math.hypot(y - 1.82, z - 1.06) - 0.12);
-    if (Math.abs(x) > 0.07 && y < 1.82) {
-      colour = mix(colour, look.shade, smooth(0.028, 0.006, jaw) * 0.55);
+      colour = mix(colour, look.points, smooth(0.068, 0.04, near) * 0.85);
     }
   }
-  if (look.star && z > 1.1 && n.z > 0.35) {
-    const d = Math.hypot(x * 1.3, (y - 1.885) * 0.8, z - 1.205);
-    const ragged = noise(x * 70, y * 70, z * 70) * 0.012;
-    colour = mix(colour, look.star, smooth(0.05, 0.034, d + ragged));
+  if (look.star && n.y * 0.6258 + n.z * 0.78 > 0.3 && down > 0 && z > 1) {
+    const ragged = noise(x * 60, y * 60, z * 60) * 0.008;
+    // A star between the eyes, running down the nose in a thin stripe.
+    const star = Math.hypot(x * 1.3, (down - 0.17) * 0.75) + ragged;
+    colour = mix(colour, look.star, smooth(0.05, 0.036, star));
+    if (look.blaze) {
+      const half = 0.026 - 0.02 * smooth(0.2, 0.47, down) + ragged;
+      const along = smooth(0.15, 0.19, down) * smooth(0.49, 0.44, down);
+      const line = smooth(half + 0.006, half - 0.004, Math.abs(x));
+      colour = mix(colour, look.star, line * along);
+    }
   }
   // Brushwork.
   const brush = 1 + stroke * 0.13 + noise(x * 55, y * 55, z * 55) * 0.05;
@@ -788,17 +844,17 @@ function forelock(coat: Coat): THREE.BufferGeometry[] {
   ];
   return (
     [
-      [0.0, 1.92, 1.285, 0.05],
-      [0.058, 1.94, 1.245, 0.04],
-      [-0.056, 1.935, 1.25, 0.042],
+      [0, 0.235, 0.05],
+      [0.052, 0.19, 0.036],
+      [-0.048, 0.2, 0.038],
     ] as const
-  ).map(([x, y, z, wide], i) =>
+  ).map(([x, long, wide], i) =>
     lock(
-      [x * 0.45, 2.025, 1.04],
-      [x * 0.85, 2.03 - i * 0.004, 1.16],
-      [x * 1.2, y, z + 0.01],
+      onFace(x * 0.5, -0.03, 0.06),
+      onFace(x * 0.85, 0.07, 0.1 - i * 0.004),
+      onFace(x * 1.15, long, 0.082),
       wide,
-      0.025,
+      0.024,
       [look.hair, mix(look.hair, look.hairLight, 0.7)],
       [root, mid, end],
     ),
@@ -919,9 +975,15 @@ function ear(coat: Coat, side: 1 | -1): THREE.BufferGeometry {
   return loft(
     [
       ring(-0.035, 0.042, 0.032, -0.004, look.body),
-      ring(0.055, 0.047, 0.027, 0.018, look.body),
-      ring(0.115, 0.027, 0.015, 0.031, mix(look.body, look.points, 0.6)),
-      [{at: [x + 0.038 * side, y + 0.165, z], colour: look.points, bones}],
+      ring(0.06, 0.046, 0.03, 0.014, look.body),
+      ring(0.13, 0.03, 0.018, 0.02, mix(look.body, look.points, 0.6)),
+      [
+        {
+          at: [x + 0.016 * side, y + 0.2, z + 0.006],
+          colour: look.points,
+          bones,
+        },
+      ],
     ],
     false,
   );
@@ -960,19 +1022,19 @@ function eye(coat: Coat, side: 1 | -1): THREE.BufferGeometry[] {
   const black = rgb(0x0b0807);
   return [
     loft([
-      oval(-0.008, 0.038, 0.046, scale(look.points, 0.8)),
-      oval(0.016, 0.028, 0.035, black),
-      point(0.027, black),
+      oval(-0.012, 0.036, 0.045, scale(look.points, 0.8)),
+      oval(0.005, 0.028, 0.036, black),
+      point(0.012, black),
     ]),
     loft([
-      oval(0.024, 0.01, 0.011, rgb(0xf4efe2), 0.01, 0.012),
-      point(0.032, rgb(0xffffff), 0.01, 0.012),
+      oval(0.0095, 0.009, 0.01, rgb(0xf4efe2), 0.01, 0.012),
+      point(0.014, rgb(0xffffff), 0.01, 0.012),
     ]),
     // The lid, a ridge over the eye.
     lock(
-      [at.x + 0.004 * side, at.y + 0.03, at.z - 0.048],
-      [at.x + 0.026 * side, at.y + 0.044, at.z + 0.002],
-      [at.x + 0.004 * side, at.y + 0.022, at.z + 0.056],
+      [at.x - 0.006 * side, at.y + 0.024, at.z - 0.046],
+      [at.x + 0.004 * side, at.y + 0.036, at.z + 0.002],
+      [at.x - 0.006 * side, at.y + 0.016, at.z + 0.052],
       0.014,
       0.012,
       [look.points, mix(look.body, look.points, 0.35)],
@@ -984,8 +1046,10 @@ function eye(coat: Coat, side: 1 | -1): THREE.BufferGeometry[] {
 function nostril(coat: Coat, side: 1 | -1): THREE.BufferGeometry {
   const look = PALETTES[coat];
   // Out along the muzzle's own slant until clear of the skin.
-  const from = new THREE.Vector3(0.045 * side, 1.575, 1.385);
-  const dir = new THREE.Vector3(0.5 * side, 0.12, 0.85).normalize();
+  const from = new THREE.Vector3(...onFace(0.04 * side, 0.56, 0.004));
+  const dir = new THREE.Vector3(...onFace(0.8 * side, 0.36, 0.5))
+    .sub(new THREE.Vector3(...onFace(0, 0, 0)))
+    .normalize();
   const at = from.clone();
   while (horseField(at.x, at.y, at.z) < 0) at.addScaledVector(dir, 0.002);
   const across = new THREE.Vector3(0, 1, 0).cross(dir).normalize();
@@ -1001,10 +1065,10 @@ function nostril(coat: Coat, side: 1 | -1): THREE.BufferGeometry {
         .addScaledVector(up, Math.sin(a) * h);
       return {at: [p.x, p.y, p.z], colour, bones};
     });
-  const deep = at.clone().addScaledVector(dir, 0.002);
+  const deep = at.clone().addScaledVector(dir, 0.001);
   return loft([
-    oval(-0.006, 0.021, 0.027, scale(look.muzzle, 0.75)),
-    oval(0.006, 0.012, 0.018, rgb(0x120b09)),
+    oval(-0.012, 0.021, 0.027, scale(look.nose, 1.15)),
+    oval(0.0015, 0.013, 0.019, rgb(0x120b09)),
     [{at: [deep.x, deep.y, deep.z], colour: rgb(0x120b09), bones}],
   ]);
 }
@@ -1012,7 +1076,7 @@ function nostril(coat: Coat, side: 1 | -1): THREE.BufferGeometry {
 /* ------------------------------------------------------------------ whole */
 
 /** Triangles of the body's skin. */
-const BODY_TRIANGLES = 2900;
+const BODY_TRIANGLES = 3300;
 
 let bodyShape:
   | {positions: number[]; indices: number[]; normals: number[]}
@@ -1022,11 +1086,11 @@ function body(): NonNullable<typeof bodyShape> {
   if (bodyShape) return bodyShape;
   const skin = skinOver(horseField, {
     min: [-0.42, 0.05, -0.95],
-    max: [0.42, 2.12, 1.48],
+    max: [0.42, 2.14, 1.52],
     cell: 0.019,
     triangles: BODY_TRIANGLES,
     // More where the eye looks: the head, and the joints of the legs.
-    weight: (_, y, z) => (z > 0.95 && y > 1.4 ? 4 : y < 0.75 ? 3 : 1),
+    weight: (_, y, z) => (z > 0.95 && y > 1.4 ? 5 : y < 0.75 ? 3 : 1),
   });
   const normals: number[] = [];
   for (let i = 0; i < skin.positions.length; i += 3) {

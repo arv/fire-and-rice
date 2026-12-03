@@ -6,6 +6,7 @@ import type {Mover} from './clips.ts';
 import {handTo, mix, pulse, ramp, stance, vec} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
 import {
+  aboveGround,
   between,
   placement,
   placementNow,
@@ -43,6 +44,22 @@ function blow(t: number, from: number, to: number): number {
   return u * u;
 }
 
+/**
+ * How much of a blow is out at `t`, landing at `lands`: thrown from `from`,
+ * a little past its mark as it lands, held there to be seen until `until`,
+ * and let go by `back`.
+ */
+function landed(
+  t: number,
+  from: number,
+  lands: number,
+  until: number,
+  back: number,
+): number {
+  const past = 0.1 * pulse(t, lands - 0.02, lands, lands + 0.01, lands + 0.07);
+  return (blow(t, from, lands) + past) * (1 - ramp(t, until, back));
+}
+
 /** The spear laid level from the right hip, `out` of the way through its
  * thrust, 0 on guard; both hands on it. */
 function spearFrom(
@@ -66,63 +83,155 @@ function spearFrom(
 
 /** The spearman's guard, from which both his blows start and to which
  * they come back: side on, the left foot forward, the weight low. `back`
- * and `forward` move the hips over the back foot or the front. */
+ * and `forward` move the hips over the back foot or the front, and `lift` is
+ * how high the front foot is, in metres. */
 function spearStance(
   rig: Rig,
   back: number,
   forward: number,
-  step: number,
+  lift: number,
 ): void {
   stance(rig, {
-    hips: [0, -0.12 - 0.08 * forward, -0.1 * back + 0.42 * forward],
-    yaw: -34 + 8 * back - 8 * forward,
-    l: [0.02, 0.26 + 0.38 * forward, 0.06 * step],
-    r: [-0.04, -0.24],
-    toes: [-8, -48],
+    hips: [
+      0.03 * back,
+      -0.14 - 0.04 * back - 0.14 * forward,
+      -0.17 * back + 0.5 * forward,
+    ],
+    yaw: -34 - 14 * back + 4 * forward,
+    l: [0.04, 0.28 - 0.08 * back + 0.52 * forward, lift],
+    // The back foot is dragged on after a lunge.
+    r: [-0.08, -0.28 + 0.2 * forward],
+    toes: [-8, -52],
   });
 }
 
-/** On guard; drawn back, the weight on the back foot; driven out with a
- * step and a lunge, the point rising to the chest; held a moment, and
- * brought back to guard. */
+/** On guard; drawn back, the body wound up over the back foot and the front
+ * one off the ground; driven out with a stamp and a long lunge, the point
+ * rising to the chest; held there, and brought back to guard. */
 export function thrust(rig: Rig, t: number, {tool}: Mover): void {
-  const draw = ramp(t, 0.08, 0.36) * (1 - ramp(t, 0.38, 0.46));
-  const out =
-    blow(t, 0.38, THRUST_LANDS) * (1 - ramp(t, THRUST_LANDS + 0.08, 0.95));
-  // The front foot steps as the spear goes.
-  const step = Math.sin(Math.PI * ramp(t, 0.38, THRUST_LANDS));
-  spearStance(rig, draw, out, step);
-  rig.turn('spine_01', 'x', 7 - 7 * draw + 18 * out);
-  rig.turn('spine_02', 'y', -12 * draw + 18 * out);
-  rig.turn('neck_01', 'y', 28 - 6 * out);
-  if (tool)
-    spearFrom(rig, tool, 1.15 * out - 0.45 * draw, 0.98, 0.02 + 0.05 * out);
-}
-
-/**
- * The other blow of a long spear: lifted high, the weight going back, and
- * brought down on the man in front from above, the body thrown after it
- * with a step; then back to guard. It lands when the thrust does, so either
- * can follow the other.
- */
-export function beat(rig: Rig, t: number, {tool}: Mover): void {
-  const lift = ramp(t, 0.06, 0.4) * (1 - blow(t, 0.4, THRUST_LANDS));
-  const down =
-    blow(t, 0.4, THRUST_LANDS) * (1 - ramp(t, THRUST_LANDS + 0.1, 0.95));
-  const step = Math.sin(Math.PI * ramp(t, 0.4, THRUST_LANDS));
-  spearStance(rig, lift, 0.6 * down, step);
-  rig.turn('spine_01', 'x', 7 - 9 * lift + 20 * down);
-  rig.turn('spine_02', 'y', -6 * lift + 10 * down);
-  rig.turn('neck_01', 'y', 28 - 4 * down);
-  rig.turn('neck_01', 'x', -6 * lift);
+  const draw = ramp(t, 0.02, 0.3) * (1 - ramp(t, 0.42, 0.48));
+  const out = landed(t, 0.41, THRUST_LANDS, 0.68, 0.96);
+  spearStance(rig, draw, out, 0.14 * pulse(t, 0.14, 0.34, 0.43, THRUST_LANDS));
+  rig.turn('spine_01', 'x', 8 - 16 * draw + 24 * out);
+  rig.turn('spine_02', 'y', -24 * draw + 32 * out);
+  rig.turn('neck_01', 'y', 28 + 30 * draw - 22 * out);
+  rig.turn('neck_01', 'x', 8 * draw - 16 * out);
   if (tool)
     spearFrom(
       rig,
       tool,
-      0.35 * down - 0.2 * lift,
-      0.98 + 0.3 * lift,
-      0.02 + 0.85 * lift - 0.18 * down,
+      1.15 * out - 0.62 * draw,
+      0.98 + 0.1 * draw - 0.05 * out,
+      0.02 - 0.05 * draw + 0.08 * out,
     );
+}
+
+/**
+ * The other blow of a long spear: swung up high, the weight going back and
+ * the front knee up, and brought down on the man in front from above, the
+ * body dropped after it with a stamp; then back to guard. It lands when the
+ * thrust does, so either can follow the other.
+ */
+export function beat(rig: Rig, t: number, {tool}: Mover): void {
+  const lift = ramp(t, 0.02, 0.32) * (1 - blow(t, 0.41, THRUST_LANDS));
+  const down = landed(t, 0.41, THRUST_LANDS, 0.68, 0.96);
+  spearStance(
+    rig,
+    lift,
+    0.7 * down,
+    0.2 * pulse(t, 0.12, 0.34, 0.43, THRUST_LANDS),
+  );
+  rig.turn('spine_01', 'x', 8 - 22 * lift + 32 * down);
+  rig.turn('spine_02', 'y', -14 * lift + 18 * down);
+  rig.turn('neck_01', 'y', 28 + 14 * lift - 10 * down);
+  rig.turn('neck_01', 'x', 8 * lift - 20 * down);
+  if (tool)
+    spearFrom(
+      rig,
+      tool,
+      0.4 * down - 0.1 * lift,
+      0.98 + 0.42 * lift - 0.08 * down,
+      0.02 + 1.7 * lift - 0.16 * down,
+    );
+}
+
+/** Waiting: the feet planted wide, the spear standing on its butt at arm's
+ * length and the other fist on the hip; the weight goes slowly from foot to
+ * foot and the spear stays where it is. */
+export function spearIdle(rig: Rig, t: number, {tool}: Mover): void {
+  const over = Math.sin(t * TAU);
+  const held = tool && heldAt(tool, [0, -0.37, 0]);
+  const planted = held && placementNow(rig, held);
+  stance(rig, {
+    hips: [0.035 * over, -0.045 - 0.008 * Math.abs(over), -0.01],
+    yaw: -16,
+    l: [0.1, 0.08],
+    r: [-0.06, -0.06],
+    toes: [12, -34],
+  });
+  rig.turn('pelvis', 'z', 3 * over);
+  rig.turn('spine_01', 'z', -4.5 * over);
+  rig.turn('spine_03', 'x', -4 + 1.8 * Math.sin(t * TAU * 2));
+  rig.turn('neck_01', 'x', 4);
+  rig.turn('head', 'y', 12 + 22 * Math.sin(t * TAU));
+  onHip(rig);
+  if (!held || !planted) return;
+  planted.at.add(vec(-0.05, 0, 0.06));
+  wield(rig, held, planted, false);
+}
+
+/** The same tool with the right hand at another place on it. */
+function heldAt(
+  tool: HeldTool,
+  r: readonly [number, number, number],
+): HeldTool {
+  return {...tool, shape: {...tool.shape, holds: {...tool.shape.holds, r}}};
+}
+
+/** The rider waiting: upright and broad in the saddle, the sword held low and
+ * out to the side, clear of the horse. */
+export function riderIdle(rig: Rig, t: number, {tool}: Mover): void {
+  const a = t * TAU;
+  rig.turn('spine_01', 'x', -5);
+  rig.turn('spine_03', 'x', -3 + 2 * Math.sin(a * 2));
+  rig.turn('spine_02', 'y', -8 + 3 * Math.sin(a));
+  rig.turn('neck_01', 'x', 6);
+  rig.turn('head', 'y', 8 + 24 * Math.sin(a));
+  if (!tool) return;
+  const at = rig
+    .where('upperarm_r')
+    .add(vec(-0.28, -0.4 + 0.008 * Math.sin(a * 2), 0.14));
+  wield(
+    rig,
+    tool,
+    placement(tool, at, [-0.75, -0.18, 0.62], [0, -1, 0]),
+    false,
+  );
+}
+
+/** The left fist on the hip, the elbow out. */
+function onHip(rig: Rig): void {
+  const hip = rig.where('thigh_l').add(vec(0.13, 0.2, 0.06));
+  handTo(rig, 'l', hip, 1, vec(1, 0.1, -0.5));
+}
+
+/** On the move: the spear sloped forward in the right hand, its point high
+ * ahead and its butt behind, riding each step. Run after the stride. */
+export function spearCarried(rig: Rig, t: number, {tool}: Mover): void {
+  if (!tool) return;
+  const step = Math.cos(t * TAU * 2 - 0.9);
+  const hip = rig.where('thigh_r');
+  wield(
+    rig,
+    tool,
+    placement(
+      tool,
+      vec(hip.x - 0.2, hip.y + 0.17 + 0.015 * step, hip.z + 0.16),
+      [-0.06, 0.95 + 0.05 * step, 1],
+      [1, 0, 0],
+    ),
+    false,
+  );
 }
 
 /** The spear wall: down on one knee, the butt low and the point raised to a
@@ -172,6 +281,45 @@ function atThePort(tool: HeldTool): Placement {
   );
 }
 
+/** Waiting: the gun stood on its butt by the right foot, the hand on its
+ * barrel, the weight on one leg and the other knee slack. */
+export function gunIdle(rig: Rig, t: number, {tool}: Mover): void {
+  const over = Math.sin(t * TAU);
+  stance(rig, {
+    hips: [-0.05 + 0.012 * over, -0.035, 0],
+    yaw: 12,
+    l: [0.09, 0.14],
+    r: [-0.02, -0.02],
+    toes: [24, -14],
+  });
+  rig.turn('pelvis', 'z', -5);
+  rig.turn('spine_01', 'z', 6 + over);
+  rig.turn('spine_03', 'x', 3 + 1.6 * Math.sin(t * TAU * 2));
+  rig.turn('head', 'y', -10 + 24 * Math.sin(t * TAU));
+  onHip(rig);
+  if (!tool) return;
+  // Held by the barrel, well over the lock.
+  const barrel = heldAt(tool, [0, 0.03, 0.66]);
+  const stood = aboveGround(
+    rig,
+    tool,
+    placement(tool, vec(-0.34, 0, 0.16), [-0.14, 1, -0.02], [0, 0.02, 1]),
+  );
+  stood.at = spotOn(rig, tool, stood, barrel.shape.holds.r);
+  wield(rig, barrel, stood, false);
+}
+
+/** On the move: the gun slanting up across the chest in both hands, riding
+ * each step. Run after the stride. */
+export function gunCarried(rig: Rig, t: number, {tool}: Mover): void {
+  if (!tool) return;
+  const chest = rig.where('upperarm_l').lerp(rig.where('upperarm_r'), 0.5);
+  const gun = atThePort(tool);
+  const step = Math.cos(t * TAU * 2 - 0.9);
+  gun.at.set(chest.x - 0.17, chest.y - 0.32 + 0.015 * step, chest.z + 0.26);
+  wield(rig, tool, gun, true);
+}
+
 /** The gun the wrong way round, held by its barrel: the stock is what
  * strikes. */
 function asClub(gun: HeldTool): HeldTool {
@@ -191,29 +339,35 @@ function asClub(gun: HeldTool): HeldTool {
  * with the weight thrown after it, and past; and ready again.
  */
 export function clubStrike(rig: Rig, t: number, {tool}: Mover): void {
-  const raised = ramp(t, 0.06, 0.5);
-  const down = blow(t, 0.54, CLUB_LANDS);
-  const back = ramp(t, CLUB_LANDS + 0.08, 1);
+  const raised = ramp(t, 0.04, 0.42);
+  const down = blow(t, 0.57, CLUB_LANDS);
+  const back = ramp(t, CLUB_LANDS + 0.14, 1);
   // How far up the stock is: ready, over the shoulder, down past the blow.
-  const up = mix(mix(mix(0.3, 1, raised), -0.15, down), 0.3, back);
+  const up = mix(mix(mix(0.3, 1.1, raised), -0.18, down), 0.3, back);
   const cocked = raised * (1 - down);
-  const thrown = down * (1 - back);
-  clubStance(rig, cocked, thrown);
-  rig.turn('spine_01', 'x', 6 - 10 * cocked + 24 * thrown);
-  rig.turn('spine_02', 'y', 8 - 22 * cocked + 14 * thrown);
-  rig.turn('neck_01', 'y', 14);
+  const thrown = landed(t, 0.57, CLUB_LANDS, CLUB_LANDS + 0.14, 1);
+  clubStance(rig, cocked, thrown, 0.2 * pulse(t, 0.2, 0.44, 0.58, CLUB_LANDS));
+  rig.turn('spine_01', 'x', 8 - 24 * cocked + 34 * thrown);
+  rig.turn('spine_02', 'y', 8 - 38 * cocked + 24 * thrown);
+  rig.turn('neck_01', 'y', 14 + 26 * cocked - 14 * thrown);
+  rig.turn('neck_01', 'x', 12 * cocked - 20 * thrown);
   if (tool) swingTool(rig, asClub(tool), STROKES.club, up);
 }
 
 /** The musketeer squared up to strike, the weight over the back foot as the
- * gun is drawn back and thrown on over the front with it. */
-function clubStance(rig: Rig, cocked: number, thrown: number): void {
+ * gun is drawn back, the front one `lift` metres up, and thrown on over the
+ * front with it. */
+function clubStance(rig: Rig, cocked: number, thrown: number, lift = 0): void {
   stance(rig, {
-    hips: [0, -0.1 - 0.06 * thrown, 0.04 - 0.08 * cocked + 0.24 * thrown],
-    yaw: -16,
-    l: [0.04, 0.3 + 0.1 * thrown],
-    r: [-0.04, -0.18],
-    toes: [-6, -34],
+    hips: [
+      0,
+      -0.12 - 0.02 * cocked - 0.12 * thrown,
+      0.04 - 0.16 * cocked + 0.34 * thrown,
+    ],
+    yaw: -16 - 14 * cocked + 10 * thrown,
+    l: [0.06, 0.3 - 0.06 * cocked + 0.24 * thrown, lift],
+    r: [-0.08, -0.22 + 0.06 * thrown],
+    toes: [-6, -38],
   });
 }
 
@@ -231,14 +385,20 @@ const JAB = {
  * club's, landing when it does, so either can follow the other.
  */
 export function buttStroke(rig: Rig, t: number, {tool}: Mover): void {
-  const into = ramp(t, 0.06, 0.3);
-  const drawn = ramp(t, 0.24, 0.52) * (1 - blow(t, 0.52, CLUB_LANDS));
-  const out = blow(t, 0.52, CLUB_LANDS) * (1 - ramp(t, CLUB_LANDS + 0.1, 0.96));
-  const back = ramp(t, 0.78, 1);
-  clubStance(rig, drawn, out * 1.2);
-  rig.turn('spine_01', 'x', 6 - 6 * drawn + 22 * out);
-  rig.turn('spine_02', 'y', 8 - 26 * drawn + 22 * out);
-  rig.turn('neck_01', 'y', 14);
+  const into = ramp(t, 0.04, 0.26);
+  const drawn = ramp(t, 0.16, 0.46) * (1 - blow(t, 0.57, CLUB_LANDS));
+  const out = landed(t, 0.57, CLUB_LANDS, CLUB_LANDS + 0.14, 0.98);
+  const back = ramp(t, 0.82, 1);
+  clubStance(
+    rig,
+    drawn,
+    out * 1.15,
+    0.12 * pulse(t, 0.26, 0.48, 0.58, CLUB_LANDS),
+  );
+  rig.turn('spine_01', 'x', 8 - 14 * drawn + 26 * out);
+  rig.turn('spine_02', 'y', 8 - 42 * drawn + 34 * out);
+  rig.turn('neck_01', 'y', 14 + 30 * drawn - 20 * out);
+  rig.turn('neck_01', 'x', 8 * drawn - 16 * out);
   if (!tool) return;
   const club = asClub(tool);
   const ready = strokePlacement(rig, club, STROKES.club, 0.3);
@@ -270,9 +430,10 @@ export function reload(rig: Rig, t: number, {tool}: Mover): void {
   const lower = ramp(t, 0.13, 0.25);
   const port = ramp(t, 0.78, 0.9);
   loadingStance(rig);
+  rig.turn('spine_01', 'x', -9 * kick);
   rig.turn('spine_02', 'x', -9 * kick);
-  rig.turn('upperarm_l', 'x', -9 * kick);
-  rig.turn('upperarm_r', 'x', -9 * kick);
+  rig.turn('upperarm_l', 'x', -12 * kick);
+  rig.turn('upperarm_r', 'x', -12 * kick);
   if (!tool) return;
   if (lower <= 0) return;
   const aim = placementNow(rig, tool);
@@ -314,42 +475,110 @@ export function reload(rig: Rig, t: number, {tool}: Mover): void {
   putTool(rig, tool, gun);
 }
 
-/** The long sword raised back over the right shoulder, the body turned
- * with it; cut down and across past the horse's neck, leaning out over its
- * shoulder after the blade; and brought back. */
-export function slash(rig: Rig, t: number): void {
-  const raised = ramp(t, 0.05, 0.5);
-  const cut = blow(t, 0.55, SLASH_LANDS);
-  const back = ramp(t, SLASH_LANDS + 0.06, 1);
+/** Where a rider's sword is at one moment of a cut: its grip from the right
+ * shoulder, the way the blade points and the way its edge looks. */
+type SwordAt = readonly [
+  at: readonly [number, number, number],
+  toHead: readonly [number, number, number],
+  edge: readonly [number, number, number],
+];
+
+/** On guard: held low and out, past the horse's neck. */
+const SWORD_GUARD: SwordAt = [
+  [-0.3, -0.36, 0.22],
+  [-0.5, -0.1, 0.86],
+  [0, -1, 0],
+];
+
+/** Each cut as the sword goes: wound up, half way, and through. */
+const SLASH: readonly [SwordAt, SwordAt, SwordAt] = [
+  [
+    [-0.26, 0.4, 0.02],
+    [-0.5, 0.75, -0.42],
+    [0.2, 0.5, 0.8],
+  ],
+  [
+    [-0.3, 0.12, 0.44],
+    [-0.35, 0.45, 0.82],
+    [0, -0.85, 0.5],
+  ],
+  [
+    [-0.3, -0.4, 0.26],
+    [-0.6, -0.68, 0.42],
+    [0, -0.5, -0.8],
+  ],
+];
+const SWEEP: readonly [SwordAt, SwordAt, SwordAt] = [
+  [
+    [0.28, -0.06, 0.36],
+    [0.8, 0.55, 0.22],
+    [-0.3, 0.1, 1],
+  ],
+  [
+    [-0.06, -0.08, 0.52],
+    [-0.1, 0.16, 1],
+    [-1, -0.1, 0],
+  ],
+  [
+    [-0.48, -0.12, 0.1],
+    [-0.94, -0.16, -0.1],
+    [0, 0, -1],
+  ],
+];
+
+/**
+ * One cut from the saddle: the rider winds up, tall and turned, hangs there a
+ * moment, and cuts, his whole back going after the blade; he holds it, and
+ * comes back to guard. `turn` is how far the chest winds up, in degrees, and
+ * `lean` how far out to the right he ends.
+ */
+function cutFrom(
+  rig: Rig,
+  t: number,
+  {tool}: Mover,
+  path: readonly [SwordAt, SwordAt, SwordAt],
+  turn: number,
+  lean: number,
+): void {
+  const raised = ramp(t, 0.02, 0.4);
+  const cut = blow(t, 0.59, SLASH_LANDS);
+  const back = ramp(t, SLASH_LANDS + 0.13, 1);
+  const through = landed(t, 0.59, SLASH_LANDS, SLASH_LANDS + 0.13, 1);
   const cocked = raised * (1 - cut);
-  const through = cut * (1 - back);
-  rig.turn('spine_02', 'y', -16 + 34 * cocked - 20 * through);
-  rig.turn('spine_01', 'x', 14 - 14 * cocked + 18 * through);
-  rig.turn('spine_01', 'z', 10 * through);
-  rig.turn('upperarm_r', 'x', 34 - 104 * cocked + 34 * through);
-  rig.turn('lowerarm_r', 'x', 20 - 50 * cocked + 14 * through);
+  const chest = turn * cocked - Math.sign(turn) * 20 * through;
+  rig.turn('spine_01', 'x', 8 - 18 * cocked + 24 * through);
+  rig.turn('spine_01', 'z', -6 * cocked + lean * through);
+  rig.turn('spine_02', 'y', chest);
+  rig.turn('neck_01', 'y', -0.7 * chest);
+  rig.turn('neck_01', 'x', -6 + 14 * cocked - 14 * through);
+  if (!tool) return;
+  const shoulder = rig.where('upperarm_r');
+  const at = ([from, toHead, edge]: SwordAt): Placement =>
+    placement(tool, shoulder.clone().add(vec(...from)), toHead, edge);
+  const guard = at(SWORD_GUARD);
+  const [up, half, down] = path;
+  let sword = between(guard, at(up), raised);
+  if (cut > 0) {
+    sword =
+      cut < 0.5
+        ? between(at(up), at(half), cut * 2)
+        : between(at(half), at(down), cut * 2 - 1);
+  }
+  wield(rig, tool, between(sword, guard, back), false);
 }
 
-/** The rider's other cut, which can follow the first: the sword taken
- * back across to the left shoulder, the body wound round with it, and swept
- * down and out to the right, unwinding; then back to where the first cut
- * starts. It lands when that one does. */
-export function sweep(rig: Rig, t: number): void {
-  const raised = ramp(t, 0.05, 0.5);
-  const cut = blow(t, 0.55, SLASH_LANDS);
-  const back = ramp(t, SLASH_LANDS + 0.06, 1);
-  const cocked = raised * (1 - cut);
-  const through = cut * (1 - back);
-  rig.turn('spine_02', 'y', -16 + 40 * cocked - 36 * through);
-  rig.turn('spine_01', 'x', 14 - 6 * cocked + 14 * through);
-  rig.turn('spine_01', 'z', -8 * cocked + 12 * through);
-  rig.turn('upperarm_r', 'x', 34 - 70 * cocked + 6 * through);
-  rig.turn('upperarm_r', 'z', -SWEEP_ACROSS * cocked - 33 * through);
-  rig.turn('lowerarm_r', 'x', 20 - 46 * cocked + 10 * through);
+/** The long sword raised high over the right shoulder and cut down past the
+ * horse's neck, the rider leaning far out after it. */
+export function slash(rig: Rig, t: number, mover: Mover): void {
+  cutFrom(rig, t, mover, SLASH, -26, 18);
 }
 
-/** Degrees the sword arm is brought across the chest for the sweep. */
-const SWEEP_ACROSS = 55;
+/** The rider's other cut, which can follow the first: the sword taken across
+ * to the left shoulder and swept round level to the right. It lands when that
+ * one does. */
+export function sweep(rig: Rig, t: number, mover: Mover): void {
+  cutFrom(rig, t, mover, SWEEP, 34, 12);
+}
 
 /** Low over the horse's neck, the sword held out ahead, point first. */
 export function rideDown(rig: Rig, t: number, {tool}: Mover): void {
@@ -383,16 +612,16 @@ export function rideDown(rig: Rig, t: number, {tool}: Mover): void {
 export function flinch(rig: Rig, mover: Mover): void {
   const {role, tool} = mover;
   if (role === 'rider') {
-    slash(rig, 0);
-    rig.turn('spine_01', 'x', -14);
-    rig.turn('spine_02', 'z', 8);
-    rig.turn('neck_01', 'x', -12);
+    slash(rig, 0, mover);
+    rig.turn('spine_01', 'x', -26);
+    rig.turn('spine_02', 'z', 14);
+    rig.turn('neck_01', 'x', -20);
     rig.turn('upperarm_r', 'x', -20);
     return;
   }
   if (role === 'ashigaru') {
     spearStance(rig, 1, 0, 0);
-    rig.shift(0, 0, -0.12);
+    rig.shift(0, -0.04, -0.14);
     if (tool) spearFrom(rig, tool, -0.6, 1.06, 0.3);
   } else if (role === 'musketeer') {
     clubStance(rig, 1, 0);
@@ -401,8 +630,8 @@ export function flinch(rig: Rig, mover: Mover): void {
   } else {
     stance(rig, {hips: [0, -0.06, -0.1], l: [0.02, 0.05], r: [-0.02, -0.2]});
   }
-  rig.turn('spine_01', 'x', -16);
-  rig.turn('spine_02', 'y', 10);
-  rig.turn('neck_01', 'x', -18);
-  rig.turn('neck_01', 'y', 12);
+  rig.turn('spine_01', 'x', -24);
+  rig.turn('spine_02', 'y', 22);
+  rig.turn('neck_01', 'x', -12);
+  rig.turn('neck_01', 'y', 18);
 }

@@ -14,7 +14,8 @@ import type {
 import type {Moment} from './animals.ts';
 import {STANDING} from './animals.ts';
 import type {ArtLibrary} from './artLibrary.ts';
-import {buildBlock, buildFlag, crestMon} from './assemble.ts';
+import {buildBlock} from './assemble.ts';
+import {buildBackFlag} from './backFlag.ts';
 import {dress, HEAD} from './dress.ts';
 import {buildFish} from './fish.ts';
 import {buildHeadwear} from './headwear.ts';
@@ -22,7 +23,7 @@ import type {Horse} from './horse.ts';
 import {buildHorse} from './horse.ts';
 import {surfaceMaterial} from './surfaces.ts';
 import {SADDLE_HEIGHT, stirrup, strap} from './tack.ts';
-import {partsAbove} from './trim.ts';
+import {partsWithin} from './trim.ts';
 
 const RADIANS = Math.PI / 180;
 
@@ -366,25 +367,26 @@ async function place(
   item: Item,
   /** How much bigger than the pack's the head is. */
   head: number,
+  team: number,
 ): Promise<() => void> {
   const object = item.piece
     ? await library.piece(item.piece)
     : item.fish
       ? buildFish(item.fish)
       : item.wear
-        ? buildHeadwear(item.wear)
+        ? buildHeadwear(item.wear, team)
         : buildBlock({
             block: item.block!,
             surface: item.surface!,
             at: [0, 0, 0],
             size: item.size!,
           });
-  if (item.above !== undefined) {
+  if (item.above !== undefined || item.below !== undefined) {
     object.updateMatrixWorld(true);
     object.traverse(child => {
       if (child instanceof THREE.Mesh) {
         // A copy: the library's own geometry is everyone's.
-        child.geometry = partsAbove(child.geometry, item.above!);
+        child.geometry = partsWithin(child.geometry, item);
       }
     });
   }
@@ -433,10 +435,6 @@ export function stirrups(body: THREE.Object3D): THREE.Group {
   }
   return group;
 }
-
-/** The size of a soldier's back banner, against the flag the kit makes: big
- * enough that whose he is shows from the game camera. */
-const BANNER_SCALE = 1.275;
 
 /** How high a rider's hips sit over the ground, in metres. */
 export const SEAT_HEIGHT = SADDLE_HEIGHT + 0.1;
@@ -487,25 +485,21 @@ export async function buildUnit(
   // One at a time: each item is placed against the posed, unmoved body.
   const handOver: (() => void)[] = [];
   for (const item of recipe.items) {
-    handOver.push(await place(library, body, item, recipe.outfit ? HEAD : 1));
+    handOver.push(
+      await place(library, body, item, recipe.outfit ? HEAD : 1, team),
+    );
   }
   turnWrists(body, recipe);
   body.updateWorldMatrix(true, true);
   for (const give of handOver) give();
   if (recipe.banner) {
-    const banner = buildFlag(
-      {flag: true, at: [0, 0, 0], height: 1.25},
-      team,
-      true,
-    );
-    // The seat's crest on the cloth, which is 0.55 m wide, centred at 0.32.
-    const mon = await crestMon(library, team, 0.46);
-    mon.position.set(0.32, 1.25 * 0.66, 0);
-    banner.add(mon);
+    const banner = await buildBackFlag(library, team);
     const joint = bone(body, 'spine_03');
     joint.getWorldPosition(banner.position);
-    banner.position.add(new THREE.Vector3(-0.1, -0.28, -0.17));
-    banner.scale.setScalar(BANNER_SCALE);
+    // Clear of the armour and of the helmet.
+    banner.position.add(new THREE.Vector3(-0.1, -0.28, -0.27));
+    // Leaning back a little, with the wind of the ride.
+    banner.rotation.x = -0.07;
     body.add(banner);
     banner.updateWorldMatrix(false, true);
     joint.attach(banner);

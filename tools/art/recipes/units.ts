@@ -161,7 +161,6 @@ const BASE_SOLDIERS: readonly UnitRecipe[] = [
     name: 'Ashigaru',
     body: SOLDIER,
     pose: SPEAR,
-    banner: true,
     items: [
       hat('SM_Prop_Hat_01', 'charred', 0.138),
       held('SM_Wep_Spear_02', [0, 0, 0], 1.25, [0, 0.1, 0.09]),
@@ -172,7 +171,6 @@ const BASE_SOLDIERS: readonly UnitRecipe[] = [
     name: 'Musketeer',
     body: SOLDIER,
     pose: AIM,
-    banner: true,
     items: [
       hat('SM_Prop_Hat_01', 'charred', 0.138),
       held('SM_Wep_Rifle_02', [0, 0, 0], 1.15, [0.02, 0.07, -0.02]),

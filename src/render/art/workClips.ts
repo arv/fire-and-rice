@@ -45,11 +45,11 @@ export function workSeconds(style: WorkStyle): number {
   }
 }
 
-/** 0 to 1 and back, eased: up over the first `rise` of the cycle, and down
- * fast over the rest. */
+/** 0 to 1 and back: a rest on the last blow, up by `rise` of the cycle, hung
+ * there a moment, and down faster and faster to land as the cycle ends. */
 function strike(t: number, rise: number): number {
-  const up = t < rise ? t / rise : 1 - (t - rise) / (1 - rise);
-  return up * up * (3 - 2 * up);
+  const fall = Math.max(0, (t - rise - 0.08) / (1 - rise - 0.08));
+  return ramp(t, 0.14, rise) * (1 - fall * fall);
 }
 
 /** One foot forward, as one stands to swing. */
@@ -59,6 +59,18 @@ export function stride(rig: Rig): void {
   rig.turn('thigh_r', 'x', 14);
   rig.turn('calf_r', 'x', 10);
   rig.shift(0, -0.06, 0);
+}
+
+/** The whole body behind a swing: back over the rear foot and tall with the
+ * tool up, dropped over the front one as it comes down. */
+function swinging(rig: Rig, up: number, drop: number): void {
+  stance(rig, {
+    hips: [0, -0.04 - drop * (1 - up), -0.08 * up + 0.06 * (1 - up)],
+    yaw: -10 * up + 6 * (1 - up),
+    l: [0.06, 0.24],
+    r: [-0.06, -0.2],
+    toes: [0, -30],
+  });
 }
 
 /** Knees bent and the hips lowered by `drop` metres. */
@@ -284,18 +296,19 @@ export function working(rig: Rig, t: number, mover: Mover): void {
     case 'pick': {
       // Up slowly, down fast.
       const up = strike(t, 0.68);
-      stride(rig);
-      rig.turn('spine_01', 'x', (style === 'pick' ? 34 : 18) * (1 - up) - 6);
-      rig.turn('spine_02', 'y', -18 * up + 8);
+      swinging(rig, up, style === 'pick' ? 0.16 : 0.1);
+      rig.turn('spine_01', 'x', (style === 'pick' ? 42 : 28) * (1 - up) - 12);
+      rig.turn('spine_02', 'y', -30 * up + 14);
+      rig.turn('neck_01', 'x', -14 * (1 - up) + 8 * up);
+      rig.turn('neck_01', 'y', 26 * up - 8);
       if (tool) swingTool(rig, tool, STROKES[style], up);
       return;
     }
     case 'dig': {
       const up = strike(t, 0.68);
-      stride(rig);
-      crouch(rig, 0.08, 16);
-      rig.turn('spine_01', 'x', 34 - 14 * up);
-      rig.turn('spine_02', 'y', 14 * up - 6);
+      swinging(rig, up, 0.16);
+      rig.turn('spine_01', 'x', 42 - 26 * up);
+      rig.turn('spine_02', 'y', 24 * up - 8);
       rig.turn('neck_01', 'x', -12);
       if (tool) swingTool(rig, tool, STROKES.dig, up);
       return;

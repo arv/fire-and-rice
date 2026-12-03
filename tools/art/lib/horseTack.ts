@@ -8,7 +8,7 @@
  */
 import * as THREE from 'three';
 import type {Horse} from './horse.ts';
-import {BIT, BONE_NAMES, type Vec} from './horseRig.ts';
+import {BIT, BONE_NAMES, onFace, type Vec} from './horseRig.ts';
 import {horseField, onSkin, skinNormal, weightsAt} from './horseShape.ts';
 
 type Skin = readonly (readonly [string, number])[];
@@ -468,8 +468,8 @@ function bridle(
   tassel: THREE.Color,
   cord: boolean,
 ): void {
-  const from = new THREE.Vector3(0, 1.9, 1.1);
-  const to = new THREE.Vector3(0, 1.56, 1.36);
+  const from = new THREE.Vector3(...onFace(0, 0.1, -0.04));
+  const to = new THREE.Vector3(...onFace(0, 0.55, -0.04));
   const face = to.clone().sub(from).normalize();
   const u = new THREE.Vector3(1, 0, 0);
   const v = face.clone().cross(u);
@@ -486,12 +486,12 @@ function bridle(
   };
   const wide = cord ? 0.024 : 0.03;
   const head = (): Skin => ON_HEAD;
-  into.ribbon(round(0.66), wide, strap, head, 0.008);
+  into.ribbon(round(0.68), wide, strap, head, 0.008);
   for (const side of [1, -1]) {
     const cheek = Array.from({length: 7}, (_, i) => {
       const t = i / 6;
       return meet(
-        new THREE.Vector3(0, 1.6 + t * 0.36, 1.28 - t * 0.24),
+        new THREE.Vector3(...onFace(0, 0.45 - t * 0.43, -0.05 + t * 0.02)),
         new THREE.Vector3(side, 0, 0),
         0.28,
       );
@@ -500,7 +500,7 @@ function bridle(
     const brow = Array.from({length: 5}, (_, i) => {
       const t = i / 4;
       return meet(
-        new THREE.Vector3(0, 1.9, 1.07),
+        new THREE.Vector3(...onFace(0, 0.08, -0.02)),
         new THREE.Vector3(
           side * Math.cos(t * 1.45),
           Math.sin(t * 1.45) * 0.62,
@@ -524,16 +524,16 @@ function bridle(
       3,
     );
   }
-  // On the forehead, under the forelock, and a bell at the throat.
-  const brow = meet(
-    new THREE.Vector3(0, 1.8, 1.12),
-    new THREE.Vector3(0, 0.62, 0.78),
+  // Under the jaw, where it hangs free of the face.
+  const jaw = meet(
+    new THREE.Vector3(...onFace(0, 0.24, -0.06)),
+    new THREE.Vector3(0, -1, 0),
     0.3,
   );
-  into.bead(brow.add(new THREE.Vector3(0, 0.005, 0.02)), 0.028, BRASS, ON_HEAD);
+  into.bead(jaw, 0.024, BRASS, ON_HEAD);
   into.tassel(
-    new THREE.Vector3(0, brow.y - 0.025, brow.z + 0.035),
-    0.1,
+    jaw.clone().add(new THREE.Vector3(0, -0.015, 0)),
+    0.12,
     tassel,
     ON_HEAD,
   );

@@ -52,6 +52,12 @@ export interface Gait {
   arms: number;
   elbow: number;
   twist: number;
+  /** Metres the hips go over the foot that is down, degrees they drop on the
+   * other side, and degrees the back gives as each step takes the weight: what
+   * makes a body look heavy. */
+  sway: number;
+  roll: number;
+  give: number;
 }
 
 const walk: Gait = {
@@ -60,13 +66,16 @@ const walk: Gait = {
   ahead: 0.45,
   lift: 0.07,
   tuck: 0.45,
-  bob: 0.025,
-  strike: 16,
-  push: 30,
-  lean: 4,
-  arms: 22,
-  elbow: 16,
-  twist: 7,
+  bob: 0.036,
+  strike: 18,
+  push: 34,
+  lean: 5,
+  arms: 30,
+  elbow: 18,
+  twist: 11,
+  sway: 0.032,
+  roll: 5,
+  give: 2.5,
 };
 
 /** A jog: the shortest stride a run is drawn with. Every run has the same
@@ -77,13 +86,16 @@ const run: Gait = {
   ahead: 0.36,
   lift: 0.26,
   tuck: 0.4,
-  bob: -0.045,
+  bob: -0.065,
   strike: 8,
-  push: 38,
-  lean: 8,
-  arms: 30,
-  elbow: 72,
-  twist: 9,
+  push: 42,
+  lean: 11,
+  arms: 40,
+  elbow: 74,
+  twist: 14,
+  sway: 0.026,
+  roll: 5,
+  give: 5,
 };
 
 /** The gaits, by the clip that plays each, at their shortest stride. A load
@@ -92,18 +104,31 @@ const run: Gait = {
 export const GAITS = {
   walk,
   run,
-  haul: {...walk, cycle: 1.1, duty: 0.62, lean: 11, lift: 0.06, arms: 14},
+  haul: {
+    ...walk,
+    cycle: 1.1,
+    duty: 0.62,
+    lean: 14,
+    lift: 0.06,
+    arms: 16,
+    sway: 0.045,
+    roll: 6,
+    give: 4,
+  },
   haulRun: {
     ...run,
     cycle: 2.3,
     duty: 0.27,
-    lean: 14,
+    lean: 17,
     lift: 0.17,
-    bob: -0.035,
-    arms: 16,
+    bob: -0.055,
+    arms: 20,
     elbow: 60,
+    sway: 0.036,
+    roll: 6,
+    give: 6,
   },
-  charge: {...run, lean: 10},
+  charge: {...run, lean: 14},
 } satisfies Record<string, Gait>;
 
 export type GaitName = keyof typeof GAITS;
@@ -115,20 +140,21 @@ export type GaitName = keyof typeof GAITS;
  * and a blend of the two (peopleLayer.ts) keeps it where it is put.
  */
 export const LONG_GAITS: Record<GaitName, Gait> = {
-  walk: {...walk, cycle: 1.75, ahead: 0.48, lift: 0.09, bob: 0.03, arms: 30},
+  walk: {...walk, cycle: 1.75, ahead: 0.48, lift: 0.1, bob: 0.042, arms: 38},
   run: {
     ...run,
     cycle: 4,
     ahead: 0.4,
     lift: 0.46,
     tuck: 0.36,
-    bob: -0.06,
+    bob: -0.085,
     strike: 10,
-    push: 44,
-    lean: 11,
-    arms: 40,
-    elbow: 82,
-    twist: 11,
+    push: 48,
+    lean: 15,
+    arms: 52,
+    elbow: 84,
+    twist: 17,
+    give: 7,
   },
   haul: {...GAITS.haul, cycle: 1.55, lift: 0.08},
   haulRun: {
@@ -136,8 +162,8 @@ export const LONG_GAITS: Record<GaitName, Gait> = {
     cycle: 3.4,
     ahead: 0.4,
     lift: 0.27,
-    bob: -0.045,
-    push: 42,
+    bob: -0.07,
+    push: 46,
   },
   charge: {
     ...run,
@@ -145,10 +171,12 @@ export const LONG_GAITS: Record<GaitName, Gait> = {
     ahead: 0.4,
     lift: 0.42,
     tuck: 0.36,
-    bob: -0.06,
+    bob: -0.085,
     strike: 10,
-    push: 44,
-    lean: 13,
+    push: 48,
+    lean: 18,
+    twist: 12,
+    give: 7,
   },
 };
 
@@ -316,19 +344,23 @@ export function striding(
   // and the bob under that.
   const bobAt = (t: number): number =>
     gait.bob * Math.cos(2 * TAU * (t - gait.duty / 2));
+  /** 1 as the weight is all on the left foot, -1 on the right. */
+  const overAt = (t: number): number => Math.cos(TAU * (t - gait.duty / 2));
   let base = Infinity;
   for (let i = 0; i < 64; i++) {
     const t = i / 64;
     for (const s of sides) {
       const foot = footAt(gait, s.shape, t + s.offset);
-      const dx = s.x - s.thigh.x;
+      const dx = s.x - s.thigh.x - gait.sway * overAt(t);
       const dz = foot.z - s.thigh.z;
       const up = Math.sqrt(Math.max(0, s.reach ** 2 - dx * dx - dz * dz));
       base = Math.min(base, foot.y + up - s.thigh.y - bobAt(t));
     }
   }
-  // Never up on straight legs, nor higher than standing.
-  base = Math.min(base - 0.008, hips.y - Math.abs(gait.bob) - 0.01);
+  // Never up on straight legs, even on the side that drops, nor higher than
+  // standing.
+  const dropped = 0.1 * Math.sin(THREE.MathUtils.degToRad(gait.roll));
+  base = Math.min(base - 0.004 - dropped, hips.y - Math.abs(gait.bob) - 0.01);
   const turned = new THREE.Quaternion();
   const across = vec(1, 0, 0);
   const swing = {l: mover.swing.l, r: mover.swing.r};
@@ -336,8 +368,11 @@ export function striding(
     const a = t * TAU;
     // The hips turn with the leg that leads, the shoulders against them.
     const yaw = -gait.twist * Math.cos(a);
+    const over = overAt(t);
     rig.turn('pelvis', 'y', yaw);
-    rig.shift(0, base + bobAt(t) - hips.y, 0);
+    // The side whose foot is in the air hangs lower.
+    rig.turn('pelvis', 'z', gait.roll * over);
+    rig.shift(gait.sway * over, base + bobAt(t) - hips.y, 0);
     for (const s of sides) {
       const foot = footAt(gait, s.shape, t + s.offset);
       rig.reach(
@@ -351,10 +386,17 @@ export function striding(
       turned.setFromAxisAngle(across, -THREE.MathUtils.degToRad(foot.pitch));
       rig.face(`foot_${s.side}`, turned.clone().multiply(s.flat));
     }
-    rig.turn('spine_01', 'x', gait.lean);
-    const shoulders = gait.twist * 1.4 * Math.cos(a);
+    // The back gives a moment after the weight comes on, and the head after
+    // that.
+    const bent = gait.give * Math.cos(2 * TAU * (t - gait.duty / 2 - 0.05));
+    const nod = gait.give * Math.cos(2 * TAU * (t - gait.duty / 2 - 0.12));
+    rig.turn('spine_01', 'x', gait.lean + bent);
+    // The shoulders stay level, or tip a little against the hips.
+    rig.turn('spine_01', 'z', -gait.roll * 1.5 * over);
+    const shoulders = gait.twist * 1.8 * Math.cos(a);
     rig.turn('spine_02', 'y', shoulders);
-    rig.turn('neck_01', 'x', -gait.lean * 0.7);
+    rig.turn('neck_01', 'x', -gait.lean * 0.7 - bent + nod * 0.5);
+    rig.turn('neck_01', 'z', gait.roll * 0.5 * over);
     // The head looks where it goes.
     rig.turn('neck_01', 'y', -(yaw + shoulders));
     // Each arm goes against the leg on its side: the left back as the left
@@ -373,7 +415,7 @@ export function striding(
       rig.turn(
         `lowerarm_${side}`,
         'x',
-        -(gait.elbow + 8 * (1 - sign * Math.cos(a))) * much,
+        -(gait.elbow + 0.3 * gait.arms * (1 - sign * Math.cos(a))) * much,
       );
     }
   };

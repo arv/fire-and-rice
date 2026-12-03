@@ -9,12 +9,13 @@ import * as THREE from 'three';
 const WELD = 0.0005;
 
 /**
- * The geometry without the loose parts that nowhere reach above `height`. The
- * new geometry shares the old one's vertices, which stay as they were.
+ * The geometry without the loose parts that nowhere reach above one height, or
+ * nowhere below another. The new geometry shares the old one's vertices, which
+ * stay as they were.
  */
-export function partsAbove(
+export function partsWithin(
   geometry: THREE.BufferGeometry,
-  height: number,
+  {above = -Infinity, below = Infinity}: {above?: number; below?: number},
 ): THREE.BufferGeometry {
   if (geometry.groups.length > 1) {
     throw new Error('cannot trim a piece of several materials');
@@ -49,13 +50,16 @@ export function partsAbove(
     join(index[t]!, index[t + 1]!);
     join(index[t]!, index[t + 2]!);
   }
-  const reaching = new Set<number>();
+  const high = new Set<number>();
+  const low = new Set<number>();
   for (const i of index) {
-    if (position.getY(i) > height) reaching.add(find(i));
+    if (position.getY(i) > above) high.add(find(i));
+    if (position.getY(i) < below) low.add(find(i));
   }
   const kept: number[] = [];
   for (let t = 0; t < index.length; t += 3) {
-    if (reaching.has(find(index[t]!))) {
+    const part = find(index[t]!);
+    if (high.has(part) && low.has(part)) {
       kept.push(index[t]!, index[t + 1]!, index[t + 2]!);
     }
   }

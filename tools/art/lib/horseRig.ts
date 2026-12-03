@@ -106,17 +106,46 @@ export const JOINT = {
   Mane1: [0, 1.62, 0.55],
   Mane2: [0, 1.88, 0.76],
   Forelock: [0, 2.02, 1.07],
-  EarL: [0.085, 1.99, 1.0],
-  EarR: [-0.085, 1.99, 1.0],
+  EarL: [0.07, 2.01, 1.0],
+  EarR: [-0.07, 2.01, 1.0],
   Tail1: [0, 1.43, -0.83],
   Tail2: [0, 1.28, -0.98],
   Tail3: [0, 0.94, -1.02],
 } as const satisfies Record<string, Vec>;
 
+/** The head has its own axes, from the poll between the ears: `s` metres down
+ * the face towards the lips, and `h` out from its front. */
+const POLL: Vec = [0, 1.965, 1.005];
+const DOWN_FACE: Vec = [0, -0.78, 0.6258];
+const OFF_FACE: Vec = [0, 0.6258, 0.78];
+
+/** The head is drawn this much over the size it is given in: big, to go with
+ * the strong neck. */
+export const HEAD_SIZE = 1.12;
+
+/** A spot on or in the head. */
+export function onFace(x: number, s: number, h: number): Vec {
+  return [
+    x * HEAD_SIZE,
+    POLL[1] + (DOWN_FACE[1] * s + OFF_FACE[1] * h) * HEAD_SIZE,
+    POLL[2] + (DOWN_FACE[2] * s + OFF_FACE[2] * h) * HEAD_SIZE,
+  ];
+}
+
+/** How far down the face a spot is, and how far out from it. */
+export function faceOf(y: number, z: number): [s: number, h: number] {
+  const dy = (y - POLL[1]) / HEAD_SIZE;
+  const dz = (z - POLL[2]) / HEAD_SIZE;
+  return [
+    dy * DOWN_FACE[1] + dz * DOWN_FACE[2],
+    dy * OFF_FACE[1] + dz * OFF_FACE[2],
+  ];
+}
+
 export type BodyBone = keyof typeof JOINT;
 
 /** Where the bit lies in the mouth, on the +x side, as it stands. */
-export const BIT: Vec = [0.092, 1.575, 1.285];
+export const BIT: Vec = onFace(0.078, 0.468, -0.062);
 
 export const BONE_NAMES: readonly string[] = [
   ...Object.keys(JOINT),

@@ -153,6 +153,19 @@ describe('a horse’s hooves', () => {
       expect(Math.max(...seen) - Math.min(...seen)).toBeLessThan(0.02);
     }
   });
+
+  it('stay behind where they are while its rider fights', () => {
+    for (const leg of ['BackL', 'BackR'] as const) {
+      const seen: number[] = [];
+      for (let f = 0; f < 100; f++) {
+        pose('Fight', f / 100);
+        const points = sole(leg);
+        expect(Math.abs(lowest(points))).toBeLessThan(0.01);
+        seen.push(middle(points));
+      }
+      expect(Math.max(...seen) - Math.min(...seen)).toBeLessThan(0.02);
+    }
+  });
 });
 
 describe('a falling horse', () => {

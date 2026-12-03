@@ -181,6 +181,7 @@ function kasa(
   height: number,
   bow?: number,
   colour?: number,
+  bleached?: boolean,
 ): Item {
   return {
     wear: {
@@ -189,6 +190,7 @@ function kasa(
       height,
       ...(bow !== undefined && {bow}),
       ...(colour !== undefined && {colour}),
+      ...(bleached && {bleached}),
     },
     on: 'head',
     at: [0, 0, 0],
@@ -210,7 +212,7 @@ function kerchief(colour: number): Item {
 }
 
 const RED = 0xa8321e;
-const WHITE = 0xe9dfc6;
+const WHITE = 0xd6dce6;
 
 /** A lacquered black eboshi cap, `height` tall. */
 function eboshi(height: number): Item[] {
@@ -508,7 +510,7 @@ const WORKERS: readonly UnitRecipe[] = [
       hem: 0.72,
       trousers: 0x6e704b,
       sash: 0x885937,
-      wraps: 0x8f8265,
+      wraps: 0x7e7b76,
     },
     [kerchief(0x5d3a20), AXE_ON_SHOULDER],
   ),
@@ -520,7 +522,7 @@ const WORKERS: readonly UnitRecipe[] = [
     {
       trousers: 0x554e49,
       shirt: 0x6b6156,
-      sash: 0x79694a,
+      sash: 0x5d5650,
       wraps: 0x5c5347,
       skin: 0xa06c4b,
       beard: 'full',
@@ -559,8 +561,8 @@ const WORKERS: readonly UnitRecipe[] = [
     'farmer',
     'Rice farmer',
     BOTH,
-    {hem: 0.72, trousers: 0xa6956a, sash: 0xcaad6b},
-    [kasa(0.35, 0.2, 0), SICKLE, ...RICE],
+    {hem: 0.72, trousers: 0x86827a, sash: 0x6a5a4c},
+    [kasa(0.35, 0.2, 0, 0xb4ad9c, true), SICKLE, ...RICE],
   ),
   // Brown layered hat, dip net and creel.
   worker(
@@ -569,7 +571,7 @@ const WORKERS: readonly UnitRecipe[] = [
     FISHING,
     {coat: 'vest', cape: true, hem: 0.74, trousers: 0x7b8783, beard: 'full'},
     [
-      kasa(0.29, 0.13, 0.7, 0xa87c50),
+      kasa(0.29, 0.13, 0.7, 0x80695a, true),
       ...NET,
       piece('SM_Prop_Basket_01', 'pelvis', [0.21, -0.3, -0.12], {scale: 0.58}),
     ],
@@ -616,17 +618,17 @@ const WORKERS: readonly UnitRecipe[] = [
     'forester',
     'Forester',
     SHOULDER_BOTH,
-    {beard: 'chin', trousers: 0x7c7a55, sash: 0x978852},
-    [kasa(0.27, 0.16, 0.1), SPADE_ON_SHOULDER, ...SAPLING],
+    {beard: 'chin', trousers: 0x5f6a58, sash: 0x5c5248},
+    [kasa(0.27, 0.16, 0.1, 0x8f9a86, true), SPADE_ON_SHOULDER, ...SAPLING],
   ),
   // Grey hat, spade, a dark load of sand on the back.
   worker(
     'digger',
     'Iron-sand digger',
     UPRIGHT,
-    {coat: 'oneSleeve', hem: 0.74, trousers: 0x786a59, sash: 0xa79265},
+    {coat: 'oneSleeve', hem: 0.74, trousers: 0x786a59, sash: 0x6f6862},
     [
-      kasa(0.25, 0.1, 0.6, 0xc9bda6),
+      kasa(0.25, 0.1, 0.6, 0x94989c, true),
       SPADE_AT_REST,
       piece('SM_Gen_Prop_Sack_01', 'spine_03', [0, -0.37, -0.28], {
         scale: 0.85,
@@ -692,7 +694,7 @@ const WORKERS: readonly UnitRecipe[] = [
     'brewer',
     'Sake brewer',
     CRADLE,
-    {hem: 0.7, trousers: 0x8c836e, sash: 0x49596b, apron: 0xded4bb},
+    {hem: 0.7, trousers: 0x8c836e, sash: 0x49596b, apron: 0xced4dc},
     [
       headband(WHITE),
       piece('SM_Prop_Sake_Bottle_01', 'hand_r', [0.16, -0.14, 0.09], {

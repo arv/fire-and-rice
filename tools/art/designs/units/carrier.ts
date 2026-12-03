@@ -1,5 +1,7 @@
 /**
- * The carrier: a plain settler under a flat straw hat, in three looks.
+ * The carrier: a plain settler, in three looks by what he carries, and in
+ * three sets of clothes. Most of the people on a map are carriers, and from
+ * above a hat hides the rest: under one straw hat they were all yellow dots.
  *
  * Most goods ride on a wooden back frame (a shoiko), which he wears empty
  * too: two uprights, three rails and a ledge to stand the load on, with his
@@ -12,6 +14,8 @@
  * 1.47 m up, and the middle of the pole's bar is 1.18 m above its own pivot
  * (the bottom of its tubs). The skull reaches 0.22 m above the head joint.
  */
+import type {Outfit} from '../../lib/dress.ts';
+import type {Headwear} from '../../lib/headwear.ts';
 import type {Surface, Vec3} from '../../recipes/types.ts';
 import type {Item, Pose, UnitRecipe} from '../../recipes/unitTypes.ts';
 
@@ -35,13 +39,71 @@ const POLE: Pose = {
   lowerarm_r: [-0.1, 0.55, -0.83],
 };
 
-// High enough that the skull stays inside the crown, and the brim clears the
-// face.
-const HAT: Item = {
-  wear: {kind: 'kasa', radius: 0.27, height: 0.15},
-  on: 'head',
-  at: [0, 0, 0],
-};
+/** One carrier's clothes, and what is on his head. */
+interface Clothes {
+  outfit: Outfit;
+  head: readonly Item[];
+}
+
+const worn = (wear: Headwear): Item => ({wear, on: 'head', at: [0, 0, 0]});
+
+const CLOTHES: readonly [Clothes, ...Clothes[]] = [
+  // A straw hat gone grey in the weather. High enough that the skull stays
+  // inside the crown, and the brim clears the face.
+  {
+    outfit: {},
+    head: [
+      worn({
+        kind: 'kasa',
+        radius: 0.25,
+        height: 0.14,
+        colour: 0xa3a3a0,
+        bleached: true,
+      }),
+    ],
+  },
+  // A faded cloth over the crown.
+  {
+    outfit: {
+      trousers: 0x6f6a62,
+      sash: 0x6f4a3a,
+      wraps: 0x8c8c8c,
+      beard: 'chin',
+    },
+    head: [worn({kind: 'headcloth', colour: 0x8496a0})],
+  },
+  // Bareheaded but for a band, his hair tied up.
+  {
+    outfit: {
+      coat: 'oneSleeve',
+      trousers: 0x6f665e,
+      sash: 0x4d4a4c,
+      wraps: 0x75716e,
+      skin: 0xb97a52,
+    },
+    head: [
+      {
+        piece: 'SM_Chr_Attach_Hair_09',
+        on: 'head',
+        at: [0, 0.05, 0.01],
+        surface: 'charred',
+      },
+      worn({kind: 'headcloth', colour: 0xd3d9e2, band: true}),
+    ],
+  },
+];
+
+/** A look in every set of clothes: the first is the recipe's own. */
+function dressed(
+  items: readonly Item[],
+  more: Outfit = {},
+): Pick<UnitRecipe, 'outfit' | 'items' | 'others'> {
+  const [first, ...others] = CLOTHES.map(({outfit, head}) => ({
+    outfit: {...outfit, ...more},
+    items: [...items, ...head],
+  }));
+  return {...first!, others};
+}
 
 /** A bar of the frame or a strap: `at` is the middle of its underside, from
  * the chest joint. */
@@ -55,13 +117,11 @@ const BACK = -0.165;
 const FRAME: readonly Item[] = [
   ...[-0.16, 0.16].flatMap(x => [
     // The upright, and the arm of the ledge that sticks out behind it.
-    bar('cutwood', [x, -0.34, BACK], [0.045, 0.64, 0.045]),
-    bar('cutwood', [x, -0.34, BACK - 0.12], [0.045, 0.045, 0.28]),
+    bar('wood', [x, -0.34, BACK], [0.045, 0.64, 0.045]),
+    bar('wood', [x, -0.34, BACK - 0.12], [0.045, 0.045, 0.28]),
   ]),
-  ...[-0.2, 0.02, 0.22].map(y =>
-    bar('cutwood', [0, y, BACK], [0.4, 0.04, 0.035]),
-  ),
-  bar('cutwood', [0, -0.34, BACK - 0.25], [0.37, 0.045, 0.04]),
+  ...[-0.2, 0.02, 0.22].map(y => bar('wood', [0, y, BACK], [0.4, 0.04, 0.035])),
+  bar('wood', [0, -0.34, BACK - 0.25], [0.37, 0.045, 0.04]),
 ];
 
 const carrier: UnitRecipe = {
@@ -69,8 +129,7 @@ const carrier: UnitRecipe = {
   name: 'Carrier',
   body: WORKER,
   pose: STAND,
-  outfit: {straps: 0x8a6a3c},
-  items: [...FRAME, HAT],
+  ...dressed(FRAME, {straps: 0x5a4638}),
 };
 
 // Bar, cords and both tubs are one piece. At full size it is 1.93 m across;
@@ -92,17 +151,16 @@ const carrierPole: UnitRecipe = {
   name: 'Carrier with a pole',
   body: WORKER,
   pose: POLE,
-  outfit: {},
   // Both close over the bar, which hangs from the spine, not from them.
   hands: {hand_l: 'bar', hand_r: 'bar'},
-  items: [POLE_PIECE, HAT],
+  ...dressed([POLE_PIECE]),
 };
 
 const carrierSling: UnitRecipe = {
   ...carrierPole,
   key: 'carrierSling',
   name: 'Carrier with a slung load',
-  items: [{...POLE_PIECE, above: OVER_THE_TUBS}, HAT],
+  ...dressed([{...POLE_PIECE, above: OVER_THE_TUBS}]),
 };
 
 export default [carrier, carrierPole, carrierSling];

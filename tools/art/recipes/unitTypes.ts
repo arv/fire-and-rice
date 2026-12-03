@@ -57,6 +57,8 @@ export interface Item {
   /** Cuts off the piece's loose parts that nowhere reach above this height,
    * in the piece's own metres (lib/trim.ts). */
   above?: number;
+  /** The same for parts that are nowhere below this height. */
+  below?: number;
 }
 
 export interface UnitRecipe {
@@ -70,8 +72,11 @@ export interface UnitRecipe {
   /** A hand with something on it makes a fist, and an empty one stays open,
    * unless this says otherwise. */
   hands?: Partial<Record<'hand_l' | 'hand_r', Grip>>;
-  /** A small owner's banner on the back, for soldiers. */
+  /** The owner's flag on the back (lib/backFlag.ts), for samurai. */
   banner?: boolean;
   /** Rides a horse. */
   mounted?: boolean;
+  /** Other clothes that some of these people wear instead, with all they
+   * have on them. They move alike, so the pose and the hands are the same. */
+  others?: readonly Pick<UnitRecipe, 'outfit' | 'items'>[];
 }

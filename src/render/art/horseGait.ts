@@ -91,6 +91,7 @@ export function horseStride(name: HorseGaitName): number {
 /** Seconds a cycle of each clip lasts when it plays by the clock. */
 export const HORSE_SECONDS = {
   Idle: 11,
+  Fight: 2.6,
   Death: 1.5,
   Walk: 1.1,
   Trot: 0.65,
@@ -622,6 +623,50 @@ const swish = (t: number, at: number, wide: number, beats: number): number => {
   return u > 0 && u < 1 ? Math.sin(TAU * beats * u) * Math.sin(Math.PI * u) : 0;
 };
 
+/** Standing while its rider fights: the head high, the ears back, the weight
+ * thrown onto the haunches and forward again, and one fore hoof and then the
+ * other stamped. */
+function fightPose(t: number): HorsePose {
+  const pose = standingPose();
+  const {body, chest, neck, neck2, head, ears, tail, mane} = pose;
+  const surge = wave(t, 0.1, 2);
+  body.y = -0.02 - 0.012 * surge;
+  body.z = 0.05 * surge;
+  body.x = 0.025 * wave(t, 0.2);
+  body.pitch = -0.035 + 0.03 * surge;
+  body.roll = 0.02 * wave(t, 0.25);
+  for (const [leg, at] of [
+    ['FrontL', 0.12],
+    ['FrontR', 0.62],
+  ] as const) {
+    const step = pose.legs[leg] as Step;
+    const stamp = flick(t, at, 0.2);
+    step.clear = 0.17 * stamp;
+    step.ahead = 0.12 * stamp;
+    step.pastern = -0.8 * stamp;
+    step.hoof = -0.6 * stamp;
+    step.bears = 1 - stamp;
+  }
+  chest.yaw = 0.04 * wave(t, 0.3);
+  const toss = flick(t, 0.36, 0.22);
+  neck.pitch = -0.2 + 0.07 * wave(t, 0.2, 2) - 0.14 * toss;
+  neck2.pitch = 0.04 + 0.05 * wave(t, 0.26, 2);
+  head.pitch = 0.16 + 0.07 * wave(t, 0.34, 2) - 0.2 * toss;
+  neck.yaw = 0.12 * wave(t, 0.45);
+  head.yaw = 0.1 * wave(t, 0.52);
+  head.roll = 0.14 * swish(t, 0.7, 0.22, 2);
+  for (const [i, m] of mane.entries()) {
+    m.pitch = -0.1 + 0.12 * wave(t, 0.3 + i * 0.05, 2);
+    m.roll = -0.25 * swish(t, 0.72 + i * 0.015, 0.22, 2);
+  }
+  for (const e of ears) e.pitch = -0.5 + 0.08 * wave(t, 0.4, 2);
+  for (const [i, part] of tail.entries()) {
+    part.roll = (0.16 + 0.12 * i) * wave(t, 0.1 + i * 0.07, 2);
+    part.pitch += i === 0 ? 0.25 : 0.08;
+  }
+  return pose;
+}
+
 function idlePose(t: number): HorsePose {
   const pose = standingPose();
   const {body, hips, chest, neck, neck2, head, ears, tail, mane} = pose;
@@ -873,6 +918,8 @@ export function poseHorse(
     ground(skeleton, deathPose(Math.min(1, t)));
   } else if (name === 'Idle') {
     setPose(skeleton, idlePose(wrap(t)));
+  } else if (name === 'Fight') {
+    setPose(skeleton, fightPose(wrap(t)));
   } else {
     setPose(skeleton, gaitPose(name, wrap(t)));
   }
@@ -882,6 +929,7 @@ export function poseHorse(
  * are blended between frames. */
 const BAKED: Record<HorseClipName, number> = {
   Idle: 20,
+  Fight: 30,
   Death: 30,
   Walk: 48,
   Trot: 60,

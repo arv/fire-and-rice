@@ -77,8 +77,8 @@ const FIRST_BLOW = 0.15;
 const FALL = 0.9;
 /** A blow rocks whoever takes it back this far, in radians, for this many
  * seconds. */
-const JOLT = 0.17;
-const JOLT_SECONDS = 0.28;
+const JOLT = 0.24;
+const JOLT_SECONDS = 0.36;
 /** Where a hit rocks a body about, in metres up: the feet, or the saddle. */
 const SADDLE_PIVOT = 1.7;
 /** A shot sets the action to fighting for a moment. Fighting that goes on
@@ -123,8 +123,8 @@ const FLASH = new THREE.Color(0xffd27a);
  * then. Whoever is struck flinches for `FLINCH` seconds, as much as
  * `FLINCH_MOST` of the way to the flinch pose. */
 const HIT_DELAY = 0.15;
-const FLINCH = 0.35;
-const FLINCH_MOST = 0.7;
+const FLINCH = 0.5;
+const FLINCH_MOST = 0.9;
 /** Degrees each way a fall may be turned from straight back, so that the
  * dead do not all lie alike. */
 const FALL_TURN = 50;
@@ -213,6 +213,11 @@ export function coatOf(id: number, coats: number): number {
   return Math.floor(hash2(id, 91) * coats);
 }
 
+/** Which of `sets` of clothes the person with this number wears, for good. */
+export function clothesOf(id: number, sets: number): number {
+  return Math.floor(hash2(id, 47) * sets);
+}
+
 interface Motion {
   rider: Playing;
   horse: Playing;
@@ -258,6 +263,10 @@ function start(phase: number): Playing {
     long: -1,
   };
 }
+
+/** How far back a blow has knocked somebody, `u` of the way through: at once,
+ * and slowly up again. */
+const knocked = (u: number): number => Math.sin(Math.PI * Math.sqrt(u));
 
 /** A clip of walking or running, whose phase is the feet's. */
 const isGait = (name: string): boolean =>
@@ -442,7 +451,8 @@ export class PeopleLayer {
   readonly group = new THREE.Group();
   readonly kit: UnitKit;
   #materials: THREE.Material[] = [];
-  #people = new Map<string, WalkerCrowd>();
+  /** Each design's crowds, one for each set of clothes. */
+  #people = new Map<string, WalkerCrowd[]>();
   /** The horses' crowds, for each coat. */
   #horses: HorseCrowds[];
   #boats: Instances;
@@ -464,7 +474,9 @@ export class PeopleLayer {
 
   constructor(kit: UnitKit, atlas: ArtAtlas, fog: Fog) {
     this.kit = kit;
-    const crowd = (model: PersonModel | HorseModel): WalkerCrowd => {
+    const crowd = (
+      model: Pick<PersonModel | HorseModel, 'geometry' | 'bake'>,
+    ): WalkerCrowd => {
       const material = new THREE.MeshLambertMaterial({
         vertexColors: true,
         // The cut only where there are holes: see artMaterial.ts.
@@ -484,7 +496,13 @@ export class PeopleLayer {
       this.group.add(made.mesh);
       return made;
     };
-    for (const [key, model] of kit.people) this.#people.set(key, crowd(model));
+    for (const [key, {geometry, others, bake}] of kit.people) {
+      const sets = [geometry, ...others];
+      this.#people.set(
+        key,
+        sets.map(clothes => crowd({geometry: clothes, bake})),
+      );
+    }
     this.#horses = kit.horses.coats.map(coat => ({
       ridden: crowd(coat.ridden),
       bare: crowd(coat.bare),
@@ -507,12 +525,8 @@ export class PeopleLayer {
 
   /** Over the ground, for what the view draws over and picks by. */
   heights(kind: UnitTypeId): Heights {
-    // A soldier's bar clears the top of his banner, 2.6 m up on foot and
-    // 3.4 m in the saddle.
-    if (kind === U.samurai) return {bar: 0.93, middle: 0.45};
-    if (kind === U.ashigaru || kind === U.musketeer) {
-      return {bar: 0.73, middle: 0.24};
-    }
+    // A samurai's bar clears the top of the flag, 3.7 m up.
+    if (kind === U.samurai) return {bar: 1, middle: 0.45};
     if (kind === U.packHorse) return {bar: 0.68, middle: 0.28};
     return {bar: 0.62, middle: 0.24};
   }
@@ -603,7 +617,8 @@ export class PeopleLayer {
     // changes between them keeps his place.
     const key = designOf(unit.kind, unit.profession, unit.good);
     const model = this.kit.people.get(key)!;
-    const crowd = this.#people.get(key)!;
+    const sets = this.#people.get(key)!;
+    const crowd = sets[clothesOf(unit.id, sets.length)]!;
     let body = world;
     let name =
       unit.clip && maybeClip(model.bake, unit.clip) ? unit.clip : clipFor(unit);
@@ -709,7 +724,7 @@ export class PeopleLayer {
       const hit = maybeClip(model.bake, 'hit');
       if (hit) {
         m.rider.fadeRow = hit.start;
-        m.rider.fade = FLINCH_MOST * Math.sin((Math.PI * struck) / FLINCH);
+        m.rider.fade = FLINCH_MOST * knocked(struck / FLINCH);
       }
     }
     if (unit.moment !== undefined) {
@@ -782,7 +797,7 @@ export class PeopleLayer {
 
   /** A body rocked back by a blow, `left` seconds of the jolt to go. */
   #jolted(body: THREE.Matrix4, left: number, pivot: number): THREE.Matrix4 {
-    const back = JOLT * Math.sin((left / JOLT_SECONDS) * Math.PI);
+    const back = JOLT * knocked(1 - left / JOLT_SECONDS);
     this.#local.makeRotationX(-back);
     // About a point this high.
     this.#local.setPosition(
@@ -827,7 +842,7 @@ export class PeopleLayer {
 
   #crowds(): WalkerCrowd[] {
     return [
-      ...this.#people.values(),
+      ...[...this.#people.values()].flat(),
       ...this.#horses.flatMap(c => [c.ridden, c.bare, c.loose]),
     ];
   }
@@ -845,7 +860,13 @@ export class PeopleLayer {
     const gait: HorseGaitName = unit.ability
       ? 'Gallop'
       : (['Walk', 'Trot', 'Gallop'] as const)[m.pace]!;
-    const name = dead ? 'Death' : unit.moving ? gait : 'Idle';
+    const name = dead
+      ? 'Death'
+      : unit.moving
+        ? gait
+        : unit.action === UnitAction.fight
+          ? 'Fight'
+          : 'Idle';
     const clip = clipOf(bake, name);
     play(
       m.horse,
