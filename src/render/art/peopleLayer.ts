@@ -213,6 +213,11 @@ export function coatOf(id: number, coats: number): number {
   return Math.floor(hash2(id, 91) * coats);
 }
 
+/** Which of `sets` of clothes the person with this number wears, for good. */
+export function clothesOf(id: number, sets: number): number {
+  return Math.floor(hash2(id, 47) * sets);
+}
+
 interface Motion {
   rider: Playing;
   horse: Playing;
@@ -442,7 +447,8 @@ export class PeopleLayer {
   readonly group = new THREE.Group();
   readonly kit: UnitKit;
   #materials: THREE.Material[] = [];
-  #people = new Map<string, WalkerCrowd>();
+  /** Each design's crowds, one for each set of clothes. */
+  #people = new Map<string, WalkerCrowd[]>();
   /** The horses' crowds, for each coat. */
   #horses: HorseCrowds[];
   #boats: Instances;
@@ -464,7 +470,9 @@ export class PeopleLayer {
 
   constructor(kit: UnitKit, atlas: ArtAtlas, fog: Fog) {
     this.kit = kit;
-    const crowd = (model: PersonModel | HorseModel): WalkerCrowd => {
+    const crowd = (
+      model: Pick<PersonModel | HorseModel, 'geometry' | 'bake'>,
+    ): WalkerCrowd => {
       const material = new THREE.MeshLambertMaterial({
         vertexColors: true,
         // The cut only where there are holes: see artMaterial.ts.
@@ -484,7 +492,13 @@ export class PeopleLayer {
       this.group.add(made.mesh);
       return made;
     };
-    for (const [key, model] of kit.people) this.#people.set(key, crowd(model));
+    for (const [key, {geometry, others, bake}] of kit.people) {
+      const sets = [geometry, ...others];
+      this.#people.set(
+        key,
+        sets.map(clothes => crowd({geometry: clothes, bake})),
+      );
+    }
     this.#horses = kit.horses.coats.map(coat => ({
       ridden: crowd(coat.ridden),
       bare: crowd(coat.bare),
@@ -603,7 +617,8 @@ export class PeopleLayer {
     // changes between them keeps his place.
     const key = designOf(unit.kind, unit.profession, unit.good);
     const model = this.kit.people.get(key)!;
-    const crowd = this.#people.get(key)!;
+    const sets = this.#people.get(key)!;
+    const crowd = sets[clothesOf(unit.id, sets.length)]!;
     let body = world;
     let name =
       unit.clip && maybeClip(model.bake, unit.clip) ? unit.clip : clipFor(unit);
@@ -827,7 +842,7 @@ export class PeopleLayer {
 
   #crowds(): WalkerCrowd[] {
     return [
-      ...this.#people.values(),
+      ...[...this.#people.values()].flat(),
       ...this.#horses.flatMap(c => [c.ridden, c.bare, c.loose]),
     ];
   }

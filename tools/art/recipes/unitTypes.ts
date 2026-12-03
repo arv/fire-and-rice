@@ -74,4 +74,7 @@ export interface UnitRecipe {
   banner?: boolean;
   /** Rides a horse. */
   mounted?: boolean;
+  /** Other clothes that some of these people wear instead, with all they
+   * have on them. They move alike, so the pose and the hands are the same. */
+  others?: readonly Pick<UnitRecipe, 'outfit' | 'items'>[];
 }

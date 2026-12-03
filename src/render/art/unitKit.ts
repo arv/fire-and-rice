@@ -49,6 +49,8 @@ export interface Anchors {
 export interface PersonModel {
   key: string;
   geometry: THREE.BufferGeometry;
+  /** The same person in other clothes, moved by the same bake. */
+  others: readonly THREE.BufferGeometry[];
   bake: BoneBake;
   chest: number;
   /** The left hand's bone, and its joint in that bone's bind space. */
@@ -293,6 +295,14 @@ async function person(
   const hand = index('hand_l');
   const handAt = jointAt(body, 'hand_l').applyMatrix4(toBind(skeleton, hand));
   const geometry = skinnedGeometry(unit, skeleton, atlas, index('pelvis'));
+  const others: THREE.BufferGeometry[] = [];
+  for (const clothes of recipe.others ?? []) {
+    const other = await buildUnit(library, {...recipe, ...clothes}, 0xffffff);
+    await library.texturesReady();
+    other.updateMatrixWorld(true);
+    const own = skinned(other)[0]!.skeleton;
+    others.push(skinnedGeometry(other, own, atlas, index('pelvis')));
+  }
   const anchors = anchorsOf(body, skeleton, chest);
   const mover: Mover = {
     role,
@@ -304,6 +314,7 @@ async function person(
   return {
     key: recipe.key,
     geometry,
+    others,
     bake,
     chest,
     hand,

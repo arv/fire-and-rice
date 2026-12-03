@@ -13,7 +13,10 @@ export interface Kasa {
   height: number;
   /** 0 is a plain cone; more bows its sides out, to a bowl at 1. */
   bow?: number;
+  /** Tints the straw, which is a strong yellow of its own. */
   colour?: number;
+  /** Bleached by the weather: `colour` as it is, without the yellow. */
+  bleached?: boolean;
 }
 
 /** A cloth over the crown, knotted behind. */
@@ -38,7 +41,13 @@ const smooth = (a: number, b: number, x: number): number =>
 /** How high the brim stands over the head's joint. */
 const BRIM = 0.135;
 
-function kasa({radius, height, bow = 0.25, colour}: Kasa): THREE.Object3D {
+function kasa({
+  radius,
+  height,
+  bow = 0.25,
+  colour,
+  bleached,
+}: Kasa): THREE.Object3D {
   const straw = colour ?? 0xfff3d6;
   const around = 24;
   const courses = 5;
@@ -80,7 +89,9 @@ function kasa({radius, height, bow = 0.25, colour}: Kasa): THREE.Object3D {
   );
   const group = new THREE.Group();
   for (const sheet of [over, inside]) {
-    group.add(new THREE.Mesh(sheet.geometry(), stuff('straw')));
+    group.add(
+      new THREE.Mesh(sheet.geometry(), stuff(bleached ? 'cloth' : 'straw')),
+    );
   }
   // The cord under the chin.
   const cords = new Sheet();
