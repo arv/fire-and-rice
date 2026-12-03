@@ -577,7 +577,9 @@ export function createMatchView(init: MatchViewInit): WorldView {
       buildings.frame(gameMs, goods, markers, frustum);
       landscape?.frame(gameMs, frustum, camera.target.x, camera.target.z);
       grass?.frame(frustum);
-      rain.frame(gameMs, dt, camera.target.x, camera.target.z);
+      rain.frame(gameMs, dt);
+      // Dark under a typhoon as much as it covers the view (as last drawn).
+      weather.setStormInView(rain.stormInView);
       goods.end();
       markers.end();
       renderer.render(scene, camera.three);
