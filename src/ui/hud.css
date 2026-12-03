@@ -178,6 +178,11 @@
   justify-self: start;
 }
 
+/* The warning as wide as its longest, counting down or not. */
+.hud .weather > [role='alert'] {
+  justify-self: stretch;
+}
+
 .hud .season-name {
   font-weight: 600;
   font-size: 15px;
@@ -760,7 +765,20 @@
   }
 }
 
-/* Pause, demolish and the upgrades, at the foot of the panel. */
+/* Pause, demolish and the upgrades, at the foot of the panel. Pause and
+ * Demolish share its last line whatever Demolish gives back: a long refund
+ * makes its button taller, upward, and nothing moves. */
+.hud .actions.foot-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: end;
+  justify-items: start;
+
+  .danger {
+    flex-wrap: wrap;
+  }
+}
+
 .hud .panel-foot {
   display: flex;
   flex-direction: column;

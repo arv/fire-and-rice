@@ -17,11 +17,11 @@ import * as Tier from '../sim/ids/tierIdEnum.ts';
 import {TIER_NAMES} from './buildLock';
 import {DistributionButton} from './Distribution';
 import {SURRENDER_DIALOG, useEnd} from './EndScreen';
-import {Stack} from './Stack';
 import {stillPlaying} from './endView';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph, type GlyphName} from './icons';
 import {PolicyButton, PolicySheet} from './Policies';
+import {Stack} from './Stack';
 import {useMe} from './standing';
 import {StatisticsButton} from './Statistics';
 import {

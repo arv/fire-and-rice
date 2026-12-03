@@ -4,7 +4,9 @@
 //   pnpm dev   (in another shell)
 //   node tools/ui/shiftRun.mjs [scene] [WIDTHxHEIGHT] [minutes]
 //
-// scene: game (default), menu, lobby. Needs Playwright where Node can find
+// scene: game (default), menu, lobby. Every page is opened with ?art=0:
+// the art is not the interface, and its transfer is more than Playwright's
+// pipe takes in one message. Needs Playwright where Node can find
 // it (it is not a dependency of the game). The lobby scene needs the relay
 // too (pnpm server). Writes shift-<scene>.json and screenshots to
 // SHIFT_OUT (default: the system's temporary folder).
@@ -22,7 +24,10 @@ mkdirSync(OUT, {recursive: true});
 const [scene = 'game', size = '1280x800', minutesArg = '3'] =
   process.argv.slice(2);
 const [width, height] = size.split('x').map(Number);
-const probe = readFileSync(new URL('./shiftProbe.mjs', import.meta.url), 'utf8');
+const probe = readFileSync(
+  new URL('./shiftProbe.mjs', import.meta.url),
+  'utf8',
+);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 const browser = await chromium.launch({
@@ -153,9 +158,10 @@ async function game() {
     await sleep(1200);
     await phase(`watch ${key}`);
     await sleep(2500);
-    const pause = page.locator('.building-panel .actions button', {
-      hasText: /^(Pause|Resume)$/,
-    });
+    // By its name: the words it is not showing are laid out unseen.
+    const pause = page
+      .locator('.building-panel')
+      .getByRole('button', {name: /^(Pause|Resume)$/});
     if (await pause.count()) {
       await phase(`pause ${key}`);
       await pause.first().click();
@@ -237,7 +243,7 @@ async function game() {
 }
 
 async function menu() {
-  await page.goto(BASE);
+  await page.goto(`${BASE}?art=0`);
   await page.waitForSelector('.menu h1');
   await phase('menu');
   await sleep(10_000);
@@ -265,12 +271,12 @@ async function menu() {
 
 async function lobby() {
   // Another page hosts and leaves, so that the list gains and loses rows.
-  await page.goto(BASE);
+  await page.goto(`${BASE}?art=0`);
   await page.waitForSelector('.menu h1');
   await phase('menu, server up');
   await sleep(4000);
   const other = await browser.newPage();
-  await other.goto(BASE);
+  await other.goto(`${BASE}?art=0`);
   await other.click('button:has-text("Host a game")');
   await phase('a room opens elsewhere');
   await sleep(7000);
@@ -298,7 +304,7 @@ async function lobby() {
   await sleep(1000);
   await phase('someone joins');
   const code = (await page.textContent('.lobby .code')).trim();
-  await other.goto(`${BASE}?mp=${code}`);
+  await other.goto(`${BASE}?art=0&mp=${code}`);
   await sleep(4000);
   await shot('lobby-two');
   await other.close();

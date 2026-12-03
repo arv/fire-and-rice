@@ -63,9 +63,11 @@
     justify-content: space-between;
   }
 
+  /* The count in store has room for three digits, so that the stepper
+   * after it stays put as it grows. */
   .targets li {
     display: grid;
-    grid-template-columns: auto 1fr auto auto 18px auto;
+    grid-template-columns: auto 1fr 5.5ch auto 18px auto;
     align-items: center;
     gap: 4px;
 
@@ -83,6 +85,10 @@
       color: var(--ink);
       box-shadow: -3px 0 var(--good);
     }
+  }
+
+  .targets li > .faint {
+    justify-content: flex-end;
   }
 
   .targets .item {
