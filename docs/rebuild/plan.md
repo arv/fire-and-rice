@@ -488,7 +488,8 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | Small buildings on sloped land (Erik) | Merged: also on open forest ground, and any building over a sapling (replay 122) |
 | A flatter shore round the home pond (Erik) | Merged: rivers and the sea too, on newly made maps (replay 123) |
 | A seat with no store left stood still for ever, tools in hand (found by `castleOnly.test.ts`) | Fixed: carriers put down what nobody wants (replay 124) |
-| Fire that looks like fire in the smelter, smithy and swordsmith (Erik) | In the cloud, `forge-fire` |
+| Fire that looks like fire in the smelter, smithy and swordsmith (Erik) | Merged: particle flames over glowing charcoal, the kiln's too (`src/render/art/forgeFire.ts`); no cost at 1440p |
+| A UI where nothing jumps; updates through the service worker, with the version and Git hash on the menu and loading screen (Erik) | In the cloud, `stable-ui` |
 
 Not started:
 
