@@ -14,6 +14,7 @@
  */
 import * as THREE from 'three';
 import {hash2} from '../shared/math.ts';
+import {roofSnow} from './art/seasonShader.ts';
 import type {Fog} from './fog.ts';
 
 /** How fast the light comes up as a fire lights, and goes as it banks, as
@@ -67,13 +68,18 @@ export class FireGlow {
       color: EMBER,
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      // Added to what is under it, less what its alpha takes away first.
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
       toneMapped: false,
+      // The haze is the ground's: on the pool it would show as a square.
+      fog: false,
     });
     // Light shows only on ground in sight now: not even remembered ground
     // keeps it, as a fire there is not known to burn.
     material.onBeforeCompile = shader => {
-      Object.assign(shader.uniforms, fog.uniforms);
+      Object.assign(shader.uniforms, fog.uniforms, {uSnow: roofSnow});
       shader.vertexShader = shader.vertexShader
         .replace(
           '#include <common>',
@@ -92,7 +98,8 @@ varying vec2 vGlowAt;
 varying vec2 vGlowMap;
 uniform sampler2D uFogMap;
 uniform float uFogSize;
-uniform float uFogOn;`,
+uniform float uFogOn;
+uniform float uSnow;`,
         )
         .replace(
           '#include <color_fragment>',
@@ -104,8 +111,11 @@ uniform float uFogOn;`,
   float fall = (1.0 - r * r);
   fall *= fall * fall;
   diffuseColor.rgb *= vec3(1.0, 0.85 + 0.15 * fall, 0.6 + 0.4 * fall) * fall * vFade;
+  // Snow is white already, and more light on it only burns out: there some of
+  // what is under the light goes, so that it turns warm instead.
+  diffuseColor.a = 0.75 * uSnow * fall * vFade;
   if (uFogOn > 0.5) {
-    diffuseColor.rgb *= smoothstep(0.5, 1.0, texture2D(uFogMap, vGlowMap / uFogSize).r);
+    diffuseColor *= smoothstep(0.5, 1.0, texture2D(uFogMap, vGlowMap / uFogSize).r);
   }
 }`,
         );
