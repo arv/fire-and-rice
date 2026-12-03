@@ -41,9 +41,7 @@ import {Info, TipButton} from './Tooltip';
 import {
   PEOPLE_WORDS,
   prestigeWords,
-  RESULT_WORDS,
   STANDSTILL,
-  SURRENDER_WORDS,
   RAIN_WORDS,
   riceWords,
   seasonWords,
@@ -290,8 +288,10 @@ const SHOW_FPS = new URLSearchParams(location.search).has('admin');
 
 /**
  * The Menu button and the list under it: saving, surrender or the result,
- * and leaving. A native popover placed by anchor positioning, as the sound
- * panel is, so that the top bar keeps to one line.
+ * and leaving. A native popover, opened and closed by the buttons' own
+ * commands and placed against the button by anchor positioning; it closes
+ * on Escape or a click elsewhere, and gives focus back to Menu. Opened from
+ * the keyboard, focus goes to its first item; arrows move between items.
  */
 function GameMenu(props: {hooks: HudHooks}): JSX.Element {
   const id = createUniqueId();
@@ -299,82 +299,98 @@ function GameMenu(props: {hooks: HudHooks}): JSX.Element {
   const playing = createMemo(() =>
     stillPlaying(outcome(), players(), myPlayerId()),
   );
-  let panel!: HTMLDivElement;
-  const close = (): void => panel.hidePopover();
+  /** Up and down through the items, round at the ends. */
+  const step = (event: KeyboardEvent & {currentTarget: HTMLElement}): void => {
+    const by = {ArrowDown: 1, ArrowUp: -1}[event.key];
+    if (!by) return;
+    event.preventDefault();
+    const items = [...event.currentTarget.querySelectorAll('button')];
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    items[(at + by + items.length) % items.length]?.focus();
+  };
   return (
     <>
       <TipButton
         class="menu-button"
         tip="Save, surrender, or leave for the start menu."
-        attr:popovertarget={id}
+        attr:commandfor={id}
+        attr:command="toggle-popover"
       >
         Menu
       </TipButton>
       <div
         id={id}
-        ref={panel}
         class="game-menu panel"
         attr:popover="auto"
-        role="menu"
         aria-label="Game"
+        onKeyDown={step}
+        onToggle={event => {
+          // Opened from the keyboard, the keyboard goes into the list; a
+          // click leaves no focus ring on its first item.
+          if (
+            event.newState === 'open' &&
+            document.activeElement?.matches('.menu-button:focus-visible')
+          ) {
+            event.currentTarget.querySelector('button')?.focus();
+          }
+        }}
       >
         <Show when={props.hooks.onSave}>
-          <TipButton
-            role="menuitem"
-            tip="Save this game. Load it again from the start menu."
-            onClick={() => {
-              close();
-              props.hooks.onSave?.();
-            }}
+          <button
+            type="button"
+            attr:commandfor={id}
+            attr:command="hide-popover"
+            onClick={() => props.hooks.onSave?.()}
           >
+            <Glyph name="save" />
             Save
-          </TipButton>
+          </button>
         </Show>
         <Show when={props.hooks.onSaveReplay}>
-          <TipButton
-            role="menuitem"
-            tip="Keep a replay of this match, to watch from the start menu."
-            onClick={() => {
-              close();
-              props.hooks.onSaveReplay?.();
-            }}
+          <button
+            type="button"
+            attr:commandfor={id}
+            attr:command="hide-popover"
+            onClick={() => props.hooks.onSaveReplay?.()}
           >
+            <Glyph name="replay" />
             Save replay
-          </TipButton>
-        </Show>
-        <Show when={props.hooks.onCommand && playing()}>
-          <TipButton
-            role="menuitem"
-            tip={SURRENDER_WORDS}
-            attr:command="show-modal"
-            attr:commandfor={SURRENDER_DIALOG}
-            onClick={close}
-          >
-            Surrender
-          </TipButton>
+          </button>
         </Show>
         <Show when={end() && endClosed() !== null}>
-          <TipButton
-            role="menuitem"
-            tip={RESULT_WORDS}
-            onClick={() => {
-              close();
-              setEndClosed(null);
-            }}
+          <button
+            type="button"
+            attr:commandfor={id}
+            attr:command="hide-popover"
+            onClick={() => setEndClosed(null)}
           >
+            <Glyph name="prestige" />
             Result
-          </TipButton>
+          </button>
         </Show>
-        <TipButton
-          role="menuitem"
-          tip="Leave for the start menu. Leaving does not save."
-          onClick={() => {
-            close();
-            props.hooks.onMenu();
-          }}
+        <Show when={props.hooks.onCommand && playing()}>
+          {/* The question first; showing it puts this list away. */}
+          <button
+            type="button"
+            class="danger"
+            attr:commandfor={SURRENDER_DIALOG}
+            attr:command="show-modal"
+          >
+            <Glyph name="flag" />
+            Surrender…
+          </button>
+        </Show>
+        <hr />
+        <button
+          type="button"
+          attr:commandfor={id}
+          attr:command="hide-popover"
+          onClick={() => props.hooks.onMenu()}
         >
+          <Glyph name="home" />
           Leave for the start menu
-        </TipButton>
+          <small>Not saved</small>
+        </button>
       </div>
     </>
   );

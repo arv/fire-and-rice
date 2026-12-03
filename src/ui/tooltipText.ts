@@ -119,7 +119,6 @@ export function prestigeWords(conquestOnly: boolean): string {
 
 export const COUNTDOWN_WORDS = `To stop it, pass this player’s prestige or leave them without a castle before the time is up.`;
 export const VICTORY_WORDS = `How the match is won. By conquest: be the last with a headquarters or a castle. With prestige too, ${PRESTIGE_GOAL_WORDS} of it also wins.`;
-export const SURRENDER_WORDS = 'Give up the match. You are asked first.';
 export const SURRENDER_CONFIRM_WORDS =
   'You are out of the match for good: your people and buildings are gone.';
 export const KEEP_PLAYING_WORDS = 'Close this and play on.';
@@ -134,7 +133,6 @@ export const WATCH_REPLAY_WORDS = 'Watch this match again from the start.';
 export const REPLAY_WAITS = 'A replay is ready once the match is decided';
 export const STANDSTILL = 'It is over: the game stands still';
 export const LOOK_WORDS = 'Close this and look over the whole map.';
-export const RESULT_WORDS = 'Show how the match ended.';
 export const STATISTICS_END_WORDS =
   'Your goods over the whole match, and how the towns compare.';
 export const RESULT_BACK_WORDS = 'Return to the result.';

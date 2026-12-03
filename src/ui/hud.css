@@ -156,30 +156,111 @@
   }
 }
 
-/* The list under Menu: placed as the sound panel is (audio.css). */
-.hud .game-menu {
-  position: fixed;
-  position-area: block-end span-inline-start;
-  position-try-fallbacks: flip-inline, flip-block;
-  inset: auto;
-  margin: 6px 0;
-  padding: 6px;
-  color: var(--ink);
-  pointer-events: auto;
+/* The list under Menu (TopBar.tsx): a popover held against the button by
+ * anchor positioning, its right edge under the button's, flipped where the
+ * window has no room. */
+.hud .menu-button {
+  anchor-name: --game-menu;
 
-  &:popover-open {
-    display: grid;
-    gap: 4px;
+  /* Pressed-looking while its list is open. */
+  &:has(~ .game-menu:popover-open) {
+    background: var(--lacquer);
+    border-color: var(--faint);
   }
 
-  > button {
-    justify-content: flex-start;
-    text-align: left;
+  /* Its tooltip would cover the list. */
+  &:has(~ .game-menu:popover-open) + .tip {
+    visibility: hidden;
   }
 }
 
-.hud .menu-button:has(~ .game-menu:popover-open) + .tip {
-  visibility: hidden;
+.hud .game-menu {
+  position: fixed;
+  position-anchor: --game-menu;
+  position-area: block-end span-inline-start;
+  position-try-fallbacks: flip-block;
+  inset: auto;
+  min-width: 15rem;
+  margin: 6px 0 0;
+  padding: 4px;
+  color: var(--ink);
+  pointer-events: auto;
+  /* Eases in from just above; display and overlay are kept to the end of
+   * the fade out, so that it plays. */
+  opacity: 0;
+  translate: 0 -4px;
+  transition:
+    opacity 0.12s ease,
+    translate 0.12s ease,
+    display 0.12s allow-discrete,
+    overlay 0.12s allow-discrete;
+
+  &:popover-open {
+    display: flex;
+    flex-direction: column;
+    opacity: 1;
+    translate: 0 0;
+
+    @starting-style {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+
+  > button {
+    gap: 10px;
+    width: 100%;
+    padding: 7px 10px;
+    text-align: left;
+    white-space: nowrap;
+    background: transparent;
+    border: 0;
+
+    .icon {
+      width: 18px;
+      height: 18px;
+      color: var(--faint);
+    }
+
+    small {
+      margin-left: auto;
+      padding-left: 16px;
+      color: var(--faint);
+      font-size: 11px;
+    }
+
+    &:is(:hover, :focus-visible) {
+      background: var(--raised);
+
+      .icon {
+        color: var(--ink);
+      }
+    }
+
+    &:focus-visible {
+      outline-offset: -2px;
+    }
+
+    &.danger {
+      color: var(--warn);
+
+      .icon {
+        color: inherit;
+      }
+    }
+  }
+
+  > hr {
+    margin: 4px 6px;
+    border: 0;
+    border-top: 1px solid var(--line);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud .game-menu {
+    transition: none;
+  }
 }
 
 /* As wide in every season: the name is laid over all of them. */
