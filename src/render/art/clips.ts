@@ -14,12 +14,17 @@ import {
   CLUB_SECONDS,
   clubStrike,
   flinch,
+  gunCarried,
+  gunIdle,
   reload,
   RELOAD_SECONDS,
   rideDown,
+  riderIdle,
   slash,
   SLASH_SECONDS,
+  spearCarried,
   spearCharge,
+  spearIdle,
   sweep,
   thrust,
   THRUST_SECONDS,
@@ -121,15 +126,20 @@ const TAU = Math.PI * 2;
 const GAIT_FPS = 60;
 
 /** Standing: breathing, a slow look round, and the weight going over from
- * one foot to the other. */
+ * one foot to the other, the hip of the slack leg dropping. */
 function breathing(rig: Rig, t: number): void {
   const a = t * TAU;
-  const lean = Math.sin(a);
-  rig.shift(0.014 * lean, -0.004 * Math.abs(lean), 0);
-  rig.turn('spine_01', 'z', 1.6 * lean);
-  rig.turn('spine_03', 'x', 1.4 * Math.sin(a * 2));
-  rig.turn('neck_01', 'z', -1.6 * lean);
-  rig.turn('head', 'y', 14 * Math.sin(a));
+  const over = Math.sin(a);
+  stance(rig, {
+    hips: [0.035 * over, -0.02 - 0.006 * Math.abs(over), 0],
+    l: [0.03, 0.05],
+    r: [-0.03, -0.03],
+    toes: [10, -14],
+  });
+  rig.turn('pelvis', 'z', 3.5 * over);
+  rig.turn('spine_01', 'z', -5 * over);
+  rig.turn('spine_03', 'x', 1.8 * Math.sin(a * 2));
+  rig.turn('head', 'y', 18 * Math.sin(a));
 }
 
 /** Where the dead let go of what they held: flat on the ground beside where
@@ -212,17 +222,12 @@ function falling(rig: Rig, t: number, mover: Mover): void {
   dropTool(rig, mover, Math.min(1, t * 1.15));
 }
 
-/** A rider in the saddle; the horse's own motion carries it. */
-function riding(rig: Rig, t: number, moving: boolean): void {
+/** A rider on the move; the horse's own motion carries it. */
+function riding(rig: Rig, t: number): void {
   const a = t * TAU;
-  if (moving) {
-    rig.turn('spine_01', 'x', 9 + 3 * Math.sin(a * 2));
-    rig.turn('neck_01', 'x', -7);
-    rig.turn('upperarm_r', 'x', 4 * Math.sin(a * 2));
-  } else {
-    rig.turn('spine_03', 'x', 1.4 * Math.sin(a));
-    rig.turn('head', 'y', 16 * Math.sin(a));
-  }
+  rig.turn('spine_01', 'x', 12 + 5 * Math.sin(a * 2));
+  rig.turn('neck_01', 'x', -10 - 3 * Math.sin(a * 2 - 0.7));
+  rig.turn('upperarm_r', 'x', 8 * Math.sin(a * 2 - 0.5));
 }
 
 /** The clips one design plays, over its rig. */
@@ -244,18 +249,18 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
   const {role} = mover;
   if (role === 'rider') {
     return [
-      clip('walk', 1, t => riding(rig, t, true)),
-      clip('idle', 3, t => riding(rig, t, false)),
-      clip('fight', SLASH_SECONDS, t => slash(rig, t)),
-      clip('fight2', SLASH_SECONDS, t => sweep(rig, t)),
+      clip('walk', 1, t => riding(rig, t)),
+      clip('idle', 3, t => riderIdle(rig, t, mover)),
+      clip('fight', SLASH_SECONDS, t => slash(rig, t, mover)),
+      clip('fight2', SLASH_SECONDS, t => sweep(rig, t, mover)),
       clip('hit', 1 / 30, () => flinch(rig, mover)),
       clip('charge', 1, t => rideDown(rig, t, mover)),
       clip('death', 1, t => falling(rig, t, mover)),
     ];
   }
-  // A gun is carried lowered, both arms turning together about the line
-  // through the shoulders, which keeps both hands on it. A spear stands as
-  // the design has it.
+  // A gun is let down from the aim the design has it at, both arms turning
+  // together about the line through the shoulders, which keeps both hands on
+  // it.
   const carried = (): void => {
     if (role !== 'musketeer') return;
     rig.turn('upperarm_l', 'x', 30);
@@ -283,13 +288,17 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
       );
     });
   const gait = (name: 'walk' | 'run' | 'haul' | 'haulRun'): PosedClip[] =>
-    strides(name, () => {});
+    strides(name, t => {
+      if (role === 'ashigaru') spearCarried(rig, t, mover);
+      if (role === 'musketeer') gunCarried(rig, t, mover);
+    });
   const clips = [
     ...gait('walk'),
     ...gait('run'),
     clip('idle', 3, t => {
-      carried();
-      breathing(rig, t);
+      if (role === 'ashigaru') spearIdle(rig, t, mover);
+      else if (role === 'musketeer') gunIdle(rig, t, mover);
+      else breathing(rig, t);
     }),
     clip('death', 1, t => {
       carried();
