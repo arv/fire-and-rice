@@ -88,6 +88,18 @@ if (!process.argv.includes('--go')) {
 }
 execFileSync(
   'railway',
-  ['up', '--ci', '-e', 'sengoku', '-s', 'fire-and-rice', '-m', what],
+  // --no-gitignore: the bundle sits under this checkout, whose .gitignore
+  // leaves `dist/` out; an upload without it serves a 404.
+  [
+    'up',
+    '--ci',
+    '--no-gitignore',
+    '-e',
+    'sengoku',
+    '-s',
+    'fire-and-rice',
+    '-m',
+    what,
+  ],
   {cwd: out, stdio: 'inherit'},
 );
