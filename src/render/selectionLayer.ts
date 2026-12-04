@@ -15,7 +15,7 @@ import {footprintOf, isTurned} from '../sim/footprint.ts';
 import type {MapView} from '../sim/map.ts';
 import {FULL_FRAME, GHOST_BAD, GHOST_OK, SELECTION} from './palette.ts';
 import {angleAxes, angleTurn} from './piles.ts';
-import {patch, type Arrow, type Style} from './reachLayer.ts';
+import {patch, patches, type Arrow, type Style} from './reachLayer.ts';
 import type {ReachArea} from './viewApi.ts';
 
 /** How far past the footprint the band runs. */
@@ -139,7 +139,8 @@ export class SelectionLayer {
   #map: MapView;
   #keys = ['', ''];
   #meshes: (THREE.Mesh | null)[] = [null, null];
-  #waiting = new Map<string, THREE.Mesh>();
+  #waitingKey = '';
+  #waiting: THREE.Mesh | null = null;
   #placingKey = '';
   #placingAt: Placing | null = null;
   #placing: THREE.Mesh | null = null;
@@ -158,22 +159,23 @@ export class SelectionLayer {
     this.#set(1, f, HOVERED, false);
   }
 
-  /** Pick out the buildings whose goods are waiting to be collected. Laid
-   * anew only for those that changed. */
+  /** Pick out the buildings whose goods are waiting to be collected, all
+   * in one mesh: laid anew only when the set changes. */
   waiting(marks: readonly Mark[]): void {
-    const want = new Map(marks.map(f => [keyOf(f), f]));
-    for (const [key, mesh] of this.#waiting) {
-      if (want.has(key)) continue;
-      drop(this.group, mesh);
-      this.#waiting.delete(key);
-    }
-    for (const [key, f] of want) {
-      if (this.#waiting.has(key)) continue;
-      const mesh = patch(this.#map, area(f, WAITING_PAD), WAITING);
-      mesh.renderOrder = 1;
-      this.group.add(mesh);
-      this.#waiting.set(key, mesh);
-    }
+    const key = marks.map(keyOf).join(';');
+    if (key === this.#waitingKey) return;
+    this.#waitingKey = key;
+    if (this.#waiting) drop(this.group, this.#waiting);
+    this.#waiting = null;
+    if (marks.length === 0) return;
+    const mesh = patches(
+      this.#map,
+      marks.map(f => ({area: area(f, WAITING_PAD)})),
+      WAITING,
+    );
+    mesh.renderOrder = 1;
+    this.group.add(mesh);
+    this.#waiting = mesh;
   }
 
   /** Show where a building would go, and which way its door faces; null
