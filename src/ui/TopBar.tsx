@@ -22,6 +22,7 @@ import {stillPlaying} from './endView';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph, type GlyphName} from './icons';
 import {PolicyButton, PolicySheet} from './Policies';
+import {SETTINGS_DIALOG} from './SettingsDialog.tsx';
 import {Stack} from './Stack';
 import {useMe} from './standing';
 import {StatisticsButton} from './Statistics';
@@ -49,7 +50,6 @@ import {
   TIER_WORDS,
   TYPHOON_WORDS,
 } from './tooltipText';
-import {ViewControl} from './ViewControl.tsx';
 
 const SEASON_GLYPHS: readonly GlyphName[] = [
   'spring',
@@ -244,7 +244,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
         <DistributionButton />
         <StatisticsButton />
         {/* For whoever tunes the game (?admin in the address) or asks for
-            it in the picture panel. Its room is kept from the start: the
+            it in the settings. Its room is kept from the start: the
             first reading comes a moment into the match. */}
         <Show when={ADMIN || viewSettings().showFps}>
           <Info
@@ -278,7 +278,6 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             </For>
           </div>
         </Show>
-        <ViewControl />
         <SoundControl />
         <GameMenu hooks={props.hooks} />
       </div>
@@ -315,7 +314,7 @@ function GameMenu(props: {hooks: HudHooks}): JSX.Element {
     <>
       <TipButton
         class="menu-button"
-        tip="Save, surrender, or leave for the start menu."
+        tip="Save, settings, surrender, or leave for the start menu."
         attr:commandfor={id}
         attr:command="toggle-popover"
       >
@@ -360,6 +359,15 @@ function GameMenu(props: {hooks: HudHooks}): JSX.Element {
             Save replay
           </button>
         </Show>
+        {/* Showing it puts this list away. */}
+        <button
+          type="button"
+          attr:commandfor={SETTINGS_DIALOG}
+          attr:command="show-modal"
+        >
+          <Glyph name="settings" />
+          Settings…
+        </button>
         <Show when={end() && endClosed() !== null}>
           <button
             type="button"

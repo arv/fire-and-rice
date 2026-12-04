@@ -29,6 +29,7 @@ import type {HudHooks} from './hooks';
 import {Glyph, type GlyphName} from './icons';
 import {Minimap} from './Minimap';
 import {MissionBriefing, MissionPanel} from './MissionPanel';
+import {SettingsDialog} from './SettingsDialog.tsx';
 import {useMe} from './standing';
 import {StatisticsWindow} from './Statistics';
 import {
@@ -599,6 +600,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
       </div>
       <Show when={props.hooks.onCommand && playing()}>
         <SurrenderDialog hooks={props.hooks} />
+        <SettingsDialog />
       </Show>
       <MissionBriefing hooks={props.hooks} />
       <EndScreen hooks={props.hooks} />
