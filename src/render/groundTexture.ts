@@ -22,6 +22,11 @@ import {
 } from './palette.ts';
 import {SNOW_BANKS, WEAR_SPAN, wearTexture} from './wearNoise.ts';
 
+/** How much the grass beside a trail is trodden flat and pale, and how far
+ * that turns it toward the trampled colour. */
+const TRAMPLE = 0.4;
+const TRAMPLE_TINT = 0.55;
+
 /** Tiles one repeat of each painting covers. */
 const GRASS_SPAN = 6;
 const SOIL_SPAN = 5;
@@ -77,6 +82,8 @@ export function groundMaterial(
   /** The year's tint of the grass: linear colour and how far it takes
    * (seasonLook.ts). */
   season: THREE.IUniform<THREE.Vector4>,
+  /** How wet the ground is from rain, 0..1. */
+  wet: THREE.IUniform<number> = {value: 0},
 ): THREE.MeshLambertMaterial {
   const mapSize = map.size;
   const material = new THREE.MeshLambertMaterial({vertexColors: true});
@@ -87,6 +94,7 @@ export function groundMaterial(
     uEarth: {value: new THREE.Color(SOIL)},
     uPatch: {value: new THREE.Color(SOIL_PATCH)},
     uSnow: snow,
+    uWet: wet,
     uSnowTint: snowTint,
     uGrassSeason: season,
     uPaths: {value: paths},
@@ -112,7 +120,7 @@ export function groundMaterial(
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform sampler2D uSlab;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform vec4 uGrassSeason;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;\nvarying float vGroundY;\nuniform sampler2D uMeadow;\n${SNOW_UNIFORM}${SNOW_BANKS}`,
+        `#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform sampler2D uSlab;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform float uWet;\nuniform vec4 uGrassSeason;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;\nvarying float vGroundY;\nuniform sampler2D uMeadow;\n${SNOW_UNIFORM}${SNOW_BANKS}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -159,26 +167,61 @@ export function groundMaterial(
           // A worn trail. The picture's cover fades out slowly, and the noise
           // pushes that fade in and out, hardly at all down the middle, so
           // that the edge breaks into bites and crumbs but the track holds.
+          // Where many walk it is worn wider and barer.
+          float busy = pv.g;
           float loose = min(pv.r * 5.0, 1.0) * (1.0 - pv.r * pv.r * 0.75);
-          float field = pv.r + (jag * 0.85 - max(tip, 0.0) * 0.45) * loose;
+          float field = pv.r + (jag * 0.85 - max(tip, 0.0) * 0.45) * loose + busy * 0.1 * min(pv.r * 4.0, 1.0);
           float worn = smoothstep(0.24, 0.82, field);
-          // Grass that has taken root again inside it, in clumps with blades.
-          float tuft = smoothstep(0.08, 0.26, broad.r + near.r * 0.45)
+          // Grass that has taken root again inside it, in clumps with
+          // blades: fewer where it is busy.
+          float tuft = smoothstep(0.08 + busy * 0.16, 0.26 + busy * 0.16, broad.r + near.r * 0.45)
             * smoothstep(-0.12, 0.30, tip) * (1.0 - smoothstep(0.93, 1.0, pv.r) * 0.45);
           worn *= 1.0 - tuft * 0.76;
-          // Beside it the grass is trodden thin and yellow, further out than
-          // the bare earth and in patches.
-          float trodden = smoothstep(0.0, 0.55, pv.r + (near.g + near.r * 0.6) * min(pv.r * 6.0, 1.0));
-          diffuseColor.rgb = mix(diffuseColor.rgb, uTrampled * turf, trodden * 0.55 * (1.0 - worn));
+          // Beside it the grass is trodden thin and flattened, further out
+          // than the bare earth and in patches: paler and duller, not yellow.
+          float pressed = smoothstep(0.0, 0.55, pv.r + (near.g + near.r * 0.6) * min(pv.r * 6.0, 1.0))
+            * smoothstep(-0.25, 0.2, near.g + near.b * 0.4);
+          vec3 flattened = mix(diffuseColor.rgb, uTrampled * turf, ${TRAMPLE_TINT.toFixed(2)});
+          diffuseColor.rgb = mix(diffuseColor.rgb, flattened, pressed * ${TRAMPLE.toFixed(2)} * (1.0 - worn));
           // The grain is the soil's, without its color, and held down so that
           // its stones do not show as pale spots.
           float grain = mix(1.0, clamp(dot(dirt, vec3(0.333)), 0.5, 1.2), 0.6);
           grain *= 1.0 + near.b * 0.22;
+          // Down its middle the line that is walked, single file: packed
+          // hard and darker, the more so the busier. Its shoulders are the
+          // loose dry earth kicked aside, paler.
+          float line = smoothstep(0.62, 0.97, pv.r + near.b * 0.1 + near.r * 0.06);
           // Its color wanders: darker and damp here, dry and pale there, and
           // darker where it is walked most.
-          vec3 trail = mix(uTrail, uTrodden, clamp(worn * worn * 0.35 + broad.g * 1.3, 0.0, 1.0));
-          trail = mix(trail, uDusty, smoothstep(0.05, 0.38, -broad.g + near.g * 0.5));
-          diffuseColor.rgb = mix(diffuseColor.rgb, trail * grain, worn * (0.86 + near.g * 0.16));
+          vec3 trail = mix(uTrail, uTrodden, clamp(worn * worn * 0.3 + broad.g * 1.3, 0.0, 1.0));
+          trail = mix(trail, uDusty, smoothstep(0.05, 0.38, -broad.g + near.g * 0.5) * (1.0 - line * 0.6));
+          trail = mix(trail, uDusty, (1.0 - line) * smoothstep(0.3, 0.7, worn) * 0.28);
+          trail = mix(trail, uTrodden * 0.86, line * (0.35 + busy * 0.4));
+          // Pebbles the feet have turned up, close up only: a few small
+          // stones in a cell of many, pale on top with a shadow off the sun.
+          vec2 cell = at * 11.0;
+          vec2 home = floor(cell);
+          float pick = fract(sin(dot(home, vec2(41.31, 289.17))) * 15734.27);
+          vec2 sat = vec2(fract(pick * 37.1), fract(pick * 91.7)) - 0.5;
+          vec2 off = (fract(cell) - 0.5 - sat * 0.5) / (0.1 + 0.12 * fract(pick * 13.3));
+          float pebble = step(0.72, pick) * smoothstep(0.3, 0.75, worn)
+            * (1.0 - smoothstep(0.3, 0.7, length(fwidth(cell))));
+          float stone = (1.0 - smoothstep(0.75, 1.0, length(off * vec2(1.0, 1.3)))) * pebble;
+          float under = (1.0 - smoothstep(0.6, 1.1, length((off - vec2(0.45, -0.3)) * vec2(1.0, 1.3)))) * pebble;
+          trail *= 1.0 - under * (1.0 - stone) * 0.35;
+          trail = mix(trail, vec3(0.56, 0.53, 0.47) * (0.85 + near.b * 0.5), stone * 0.85);
+          // In rain the earth goes dark and wet, and water stands in the
+          // hollows down the middle.
+          float soaked = uWet * worn;
+          trail = mix(trail, trail * vec3(0.55, 0.52, 0.5), soaked);
+          float puddle = uWet * line * smoothstep(0.24, 0.32, busy * 0.1 - broad.r * 0.7 - near.r * 0.8) * (1.0 - stone);
+          trail = mix(trail, vec3(0.085, 0.08, 0.075) + vec3(0.03, 0.04, 0.05) * smoothstep(-0.1, 0.3, near.g), puddle * 0.9);
+          diffuseColor.rgb = mix(diffuseColor.rgb, trail * mix(grain, 1.0, puddle), worn * (0.86 + near.g * 0.16));
+          // The trail's hollow, for the light (below): pressed down the
+          // middle, the more so the busier, with a low lip along either
+          // side.
+          float lip = smoothstep(0.05, 0.3, pv.r) - smoothstep(0.35, 0.7, pv.r);
+          groundBump = -smoothstep(0.3, 0.95, pv.r + near.g * 0.15) * (0.014 + busy * 0.014) + lip * 0.004;
           // Beneath and round a building: earth packed hard, ragged at its
           // edge, the grass trodden thin beyond it, and the foot of the
           // walls in shade.
@@ -213,7 +256,6 @@ export function groundMaterial(
             float shore = 1.0 - smoothstep(-0.18, 0.04, vGroundY + (near.r + banks * 0.3) * 0.1);
             // How thin the snow is, as it comes and as it goes.
             float thinSnow = 1.0 - smoothstep(0.45, 0.95, uSnow);
-            float busy = pv.g;
             float tread = smoothstep(0.26, 0.78, field);
             float floorTread = smoothstep(0.3, 0.85, yardField + bays * 0.25 * min(pv.b * 3.0, 1.0));
             float press = max(tread, floorTread);
@@ -245,11 +287,11 @@ export function groundMaterial(
             trodden = mix(trodden, mix(uTrodden, vec3(0.05, 0.048, 0.045), 0.45) * grain, mud);
             // A glint here and there on fresh snow, close up only: a round
             // dot in one cell of many, gone once a cell is under a pixel.
-            vec2 cell = at * 14.0;
-            vec2 inCell = fract(cell) - 0.5;
-            float glint = step(0.985, fract(sin(dot(floor(cell), vec2(12.9898, 78.233))) * 43758.5453))
+            vec2 sparkle = at * 14.0;
+            vec2 inCell = fract(sparkle) - 0.5;
+            float glint = step(0.985, fract(sin(dot(floor(sparkle), vec2(12.9898, 78.233))) * 43758.5453))
               * (1.0 - smoothstep(0.1, 0.3, length(inCell)))
-              * (1.0 - smoothstep(0.15, 0.5, length(fwidth(cell))));
+              * (1.0 - smoothstep(0.15, 0.5, length(fwidth(sparkle))));
             snow += glint * (1.0 - press) * 0.35;
             diffuseColor.rgb = mix(diffuseColor.rgb, mix(snow, trodden, press), lying);
             // The lie of the snow, for the light (below): drifts several
@@ -258,19 +300,20 @@ export function groundMaterial(
             // Only smooth noise here: fine grain would flicker in the light.
             float lie = pv.r + near.g * 0.25;
             float shoulder = smoothstep(0.08, 0.3, lie) - smoothstep(0.35, 0.7, lie);
-            groundBump = (banks * 0.6 + broad.g * 0.4 + near.g * 0.08
+            groundBump = mix(groundBump, banks * 0.6 + broad.g * 0.4 + near.g * 0.08
               - smoothstep(0.35, 0.85, lie) * 0.03 - smoothstep(0.3, 0.85, pv.b + near.g * 0.25) * 0.01
               + shoulder * (0.012 + max(broad.r + 0.2, 0.0) * 0.03)
-              + pv.a * 0.05) * smoothstep(-0.3, 0.6, snowCover(uSnow) - banks);
+              + pv.a * 0.05, smoothstep(-0.3, 0.6, snowCover(uSnow) - banks));
           }
         }`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         /* glsl */ `#include <normal_fragment_maps>
-        // The snow's lie tilts the light it takes, as a bump map would
-        // (Mikkelsen): its slope on the screen, back on the ground.
-        if (uSnow > 0.001) {
+        // The lie of the trails and the snow tilts the light the ground
+        // takes, as a bump map would (Mikkelsen): its slope on the screen,
+        // back on the ground.
+        {
           vec2 dH = vec2(dFdx(groundBump), dFdy(groundBump));
           vec3 dpx = dFdx(-vViewPosition);
           vec3 dpy = dFdy(-vViewPosition);

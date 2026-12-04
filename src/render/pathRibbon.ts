@@ -234,11 +234,12 @@ export function ribbonCover(
   lines?: TileLines,
 ): number {
   // The point drifts, so the track meanders, though never so far that those
-  // walking it are left on the grass...
+  // walking it, who keep to the middle of the tiles, are left on the
+  // grass...
   const driftX =
-    (noise(61, x, z, 2.7) - 0.5) * 0.28 + (noise(71, x, z, 0.8) - 0.5) * 0.12;
+    (noise(61, x, z, 2.7) - 0.5) * 0.16 + (noise(71, x, z, 0.8) - 0.5) * 0.08;
   const driftZ =
-    (noise(63, x, z, 2.7) - 0.5) * 0.28 + (noise(73, x, z, 0.8) - 0.5) * 0.12;
+    (noise(63, x, z, 2.7) - 0.5) * 0.16 + (noise(73, x, z, 0.8) - 0.5) * 0.08;
   const px = x + driftX;
   const pz = z + driftZ;
   const distance = ribbonDistance(map, px, pz, lines);

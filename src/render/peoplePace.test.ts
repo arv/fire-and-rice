@@ -38,6 +38,7 @@ function layer(
   return {
     group: new THREE.Group(),
     heights: () => ({bar: 0.6, middle: 0.24}),
+    footing: () => null,
     begin: () => {},
     end: () => {},
     add: seen,

@@ -180,11 +180,15 @@ describe('the picture of the paths', () => {
     for (const [x, y] of route) {
       map.pathLevel[y * SIZE + x] = PathLevel.trail;
       paint.repaint([y * SIZE + x]);
+      // Long enough for the change to have worn in.
+      paint.step(1e6);
     }
     expect(paint.pixels).toEqual(new PathPaint(map).pixels);
     for (const [x, y] of route.slice(2, 6)) {
       map.pathLevel[y * SIZE + x] = PathLevel.none;
       paint.repaint([y * SIZE + x]);
+      // Long enough for the change to have worn in.
+      paint.step(1e6);
     }
     expect(paint.pixels).toEqual(new PathPaint(map).pixels);
   });
@@ -204,6 +208,8 @@ describe('the picture of the paths', () => {
         ? PathLevel.none
         : PathLevel.trail;
       paint.repaint([idx]);
+      // Long enough for the change to have worn in.
+      paint.step(1e6);
       const fresh = new PathPaint(map).pixels;
       if (!paint.pixels.every((v, at) => v === fresh[at])) wrong.push(i);
     }
@@ -241,6 +247,8 @@ describe('the picture of the paths', () => {
     const idx = 8 * SIZE + 10;
     map.pathLevel[idx] = PathLevel.trail;
     paint.repaint([idx]);
+    // Long enough for the change to have worn in.
+    paint.step(1e6);
     expect(paint.pixels).toEqual(new PathPaint(map).pixels);
   });
 });
@@ -280,6 +288,8 @@ describe('how busy the ground is', () => {
     later.setYards([{x: 3, y: 3, side: 3, busy: 1}]);
     map.pathLevel[4 * SIZE + 4] = PathLevel.trail;
     later.repaint([4 * SIZE + 4]);
+    // Long enough for the change to have worn in.
+    later.step(1e6);
     expect(green(later, 4.5, 4.5)).toBe(255);
   });
 });
@@ -297,5 +307,44 @@ describe('PathPaint after a lost context', () => {
     // sent as strips either.
     paint.setYards([{x: 6, y: 6, side: 2}]);
     expect(paint.texture.updateRanges).toHaveLength(0);
+  });
+});
+
+describe('a trail wearing in', () => {
+  const red = (paint: PathPaint, x: number, y: number): number =>
+    paint.pixels[
+      (Math.floor(y * PATH_TEXELS) * SIZE * PATH_TEXELS +
+        Math.floor(x * PATH_TEXELS)) *
+        4
+    ]!;
+
+  it('is there in full on a map that starts with it', () => {
+    expect(red(new PathPaint(lane), 10.5, 10.5)).toBeGreaterThan(120);
+  });
+
+  it('eases in when the sim wears one, and out when it grows over', () => {
+    const map = mapWith([]);
+    const paint = new PathPaint(map);
+    for (const x of [8, 9, 10, 11, 12]) {
+      map.pathLevel[10 * SIZE + x] = PathLevel.trail;
+    }
+    paint.repaint([8, 9, 10, 11, 12].map(x => 10 * SIZE + x));
+    // Not there at once.
+    expect(red(paint, 10.5, 10.5)).toBe(0);
+    paint.step(2);
+    const young = red(paint, 10.5, 10.5);
+    expect(young).toBeGreaterThan(0);
+    expect(young).toBeLessThan(120);
+    for (let i = 0; i < 20; i++) paint.step(2);
+    const full = red(paint, 10.5, 10.5);
+    expect(full).toBeGreaterThan(120);
+
+    map.pathLevel.fill(PathLevel.none);
+    paint.repaint([8, 9, 10, 11, 12].map(x => 10 * SIZE + x));
+    expect(red(paint, 10.5, 10.5)).toBe(full);
+    paint.step(2);
+    expect(red(paint, 10.5, 10.5)).toBeLessThan(full);
+    for (let i = 0; i < 30; i++) paint.step(2);
+    expect(red(paint, 10.5, 10.5)).toBe(0);
   });
 });

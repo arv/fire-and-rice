@@ -882,6 +882,44 @@ four trail tiles is not filled: the paths go round it and its middle is only
 scuffed. The texture's 8 texels are too coarse for ragged edges, so keep that
 grain in the shader.
 
+**Trails and prints redone, 2026-12-04** (branch `trails-footprints`, after
+Erik: "improve the foot steps / improve the trails"; **Erik has not decided
+on it**):
+
+- A trail has a profile: a darker, packed line down the middle where people
+  walk single file, paler loose earth at its shoulders, and a shallow hollow
+  that takes the sun's light (the bump the snow already used, now for every
+  season). Where trails gather (`pathPaint.ts`'s green) it is wider, darker
+  and has fewer tufts. A few pebbles show close up.
+- The grass beside it is trodden duller and paler in patches, not yellow
+  (`TRAMPLE` and `TRAMPLE_TINT` in `groundTexture.ts`; it was 0.55 of the
+  full yellow).
+- Rain: the view soaks the ground over 40 s and dries it over 120
+  (`Ground.wet`, from `RainFall.raining`). Wet trails are dark, with water
+  standing in hollows down the middle.
+- The centre line wanders less (`pathRibbon.ts`), since walkers keep to the
+  middle of the tiles and were being left on the grass beside their own trail.
+- A trail the sim wears in or gives up eases in the paint over 14 s, and out
+  over 24 (`PathPaint.step`), thin and broken on the way. Trails there at the
+  start are full. How busy a trail is still snaps.
+- Footprints (`footprints.ts`) are dents, not stains: the picture holds a
+  straw sandal's shape (left and right, toes past the sole) and a horse's
+  straw shoe, and is multiplied over the ground, so a print is the ground's
+  own colour with a lit and a shaded wall. Dark and earthy in turf, crisp in
+  earth, deep in mud, blue-shaded in snow, where it lasts 90 s and fills in
+  as snow falls. They are drawn 1.3 times life size (`PRINT_SCALE`): at life
+  size they are lost in the turf's paint.
+- A print lands when and where the drawn foot does: `PeopleLayer.footing`
+  gives each walker's gait clock and stride, and each hoof's beat for pack
+  horses and samurai. Someone out of view keeps a guessed stride. Before,
+  prints were 1.1 m apart whatever the gait, and horses left none.
+- Prints thin out into a dry trail, which takes none; trodden snow and mud
+  take half of them. The fog map dims them as it dims the ground.
+- Not measured on a real graphics chip: the cloud machine has none. The
+  prints are still one draw call and cheaper to shade than before (no
+  lighting); the ground's shader gains no texture reads, but now always does
+  the bump's derivatives and a little more arithmetic.
+
 ### Looking and measuring
 
 | Address (dev server) | Shows |

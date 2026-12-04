@@ -482,15 +482,11 @@ export class People {
         : (spot?.heading ?? field?.heading ?? post?.heading ?? look);
       turnToward(m, dead ? null : aim, dt);
 
-      // Boots on the ground: not boats, nor hooves, nor the fallen.
-      if (
-        kind !== UnitTypeId.boat &&
-        kind !== UnitTypeId.packHorse &&
-        !def.mounted
-      ) {
-        if (moving && !dead) this.prints.walk(id, x, z, owner === this.#viewer);
-        else this.prints.stand(id, x, z);
-      }
+      // Feet and hooves on the ground, not boats, nor the fallen: marked
+      // once drawn, at the drawn feet's footfalls.
+      const shod = kind !== UnitTypeId.boat;
+      const marching = shod && moving && !dead;
+      if (shod && !marching) this.prints.stand(id, x, z);
 
       // In the paddy, in the mud under its water; out on a jetty, on its
       // planks; a boat afloat, or aground where the bed stands out of the
@@ -507,7 +503,10 @@ export class People {
                 ? post.floor
                 : ground;
       sphere.center.set(x, floor + 0.5, z);
-      if (!frustum.intersectsSphere(sphere)) continue;
+      if (!frustum.intersectsSphere(sphere)) {
+        if (marching) this.prints.walk(id, x, z, owner === this.#viewer);
+        continue;
+      }
       const heights = this.#art.heights(kind);
       if (!dead) {
         const hp = latest.aux[row + healthAt]!;
@@ -550,6 +549,16 @@ export class People {
         dt,
         goods,
       );
+      if (marching) {
+        const horse = kind === UnitTypeId.packHorse || def.mounted;
+        this.prints.walk(
+          id,
+          x,
+          z,
+          owner === this.#viewer,
+          this.#art.footing(id, horse),
+        );
+      }
       people++;
     }
 

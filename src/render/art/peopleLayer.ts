@@ -5,6 +5,13 @@
  * what it carries where it belongs.
  */
 import * as THREE from 'three';
+import {
+  BACK,
+  FRONT,
+  LEGS,
+  isFront,
+  sideOf,
+} from '../../../tools/art/lib/horseRig.ts';
 import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
 import {hash2} from '../../shared/math.ts';
 import {goodEntries, NO_GOOD, type GoodAmounts} from '../../sim/defs/goods.ts';
@@ -20,6 +27,7 @@ import type {
 import * as UnitAction from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
 import {fogged, type Fog} from '../fog.ts';
+import type {Footing} from '../footprints.ts';
 import type {GoodsLayer} from '../goodsLayer.ts';
 import {Instances} from '../instances.ts';
 import {
@@ -34,13 +42,15 @@ import type {ArtAtlas} from './atlas.ts';
 import {heldPhase, workClip, workStyle, type ClipName} from './clips.ts';
 import {
   cycleTiles,
+  GAITS,
+  LONG_GAITS,
   longName,
   longShare,
   RUN_FROM,
   WALK_UNDER,
   type GaitName,
 } from './gait.ts';
-import {horseStride, type HorseGaitName} from './horseGait.ts';
+import {HORSE_GAITS, horseStride, type HorseGaitName} from './horseGait.ts';
 import {CLUB_LANDS, SLASH_LANDS, THRUST_LANDS} from './soldierClips.ts';
 import type {HorseModel, PersonModel, UnitKit} from './unitKit.ts';
 import {HEARD, type LandStyle} from './workClipsLand.ts';
@@ -536,6 +546,52 @@ export class PeopleLayer {
     if (kind === U.samurai) return {bar: 1, middle: 0.45};
     if (kind === U.packHorse) return {bar: 0.68, middle: 0.28};
     return {bar: 0.62, middle: 0.24};
+  }
+
+  /**
+   * How the feet of the one with this number were drawn going this frame,
+   * for its prints (footprints.ts): its gait's clock and stride, or its
+   * horse's and where each hoof comes down. Null if it was not drawn on the
+   * move this frame.
+   */
+  footing(id: number, horse: boolean): Footing | null {
+    const m = this.#motion.get(id);
+    if (!m || m.seen !== this.#tick) return null;
+    if (horse) {
+      const gait = HORSE_GAITS[m.horse.clip as HorseGaitName];
+      if (!gait) return null;
+      return {
+        phase: m.horse.phase,
+        cycle: gait.stride,
+        reach: 0,
+        hooves: LEGS.map(leg => {
+          const front = isFront(leg);
+          const joints = front ? FRONT : BACK;
+          const duty = front ? gait.duty.front : gait.duty.back;
+          return {
+            lands: gait.lands[leg],
+            // A hoof comes down half its time on the ground ahead of where
+            // it stands under the horse.
+            ahead:
+              joints.coronet[2] / METRES_PER_TILE + (duty * gait.stride) / 2,
+            left: (sideOf(leg) * joints.coronet[0]) / METRES_PER_TILE,
+          };
+        }),
+      };
+    }
+    const name = m.rider.clip as GaitName;
+    const short = GAITS[name];
+    if (!short) return null;
+    const share = Math.max(0, m.rider.long);
+    const cycle = cycleTiles(name, share)!;
+    const ahead = short.ahead + (LONG_GAITS[name].ahead - short.ahead) * share;
+    return {
+      phase: m.rider.phase,
+      cycle,
+      // The heel comes down that far ahead of the hips, and the print's
+      // middle is half a sandal on.
+      reach: ahead * short.duty * cycle + 0.12 / METRES_PER_TILE,
+    };
   }
 
   begin(): void {

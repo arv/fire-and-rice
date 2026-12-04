@@ -41,6 +41,8 @@ export class Ground {
   readonly group = new THREE.Group();
   /** How much snow lies, 0..1. */
   readonly snow = {value: 0};
+  /** How wet the ground is from rain, 0..1. */
+  readonly wet = {value: 0};
   /** The year's tint of the grass: linear colour, and how far it takes. None
    * until a season is set, which the map editor never does. */
   readonly grass = {value: new THREE.Vector4(0, 0, 0, 0)};
@@ -81,7 +83,13 @@ export class Ground {
     }
     const paint = new PathPaint(map);
     this.#pathPaint = paint;
-    const material = groundMaterial(this.snow, paint.texture, map, this.grass);
+    const material = groundMaterial(
+      this.snow,
+      paint.texture,
+      map,
+      this.grass,
+      this.wet,
+    );
     // The view disposes of materials, and the paths' picture goes with it.
     material.addEventListener('dispose', () => paint.texture.dispose());
     const mesh = new THREE.Mesh(geometry, fogged(material, fog));
@@ -102,6 +110,12 @@ export class Ground {
   /** Pack the earth round the buildings standing, and shade their feet. */
   setYards(yards: readonly Yard[]): void {
     this.#pathPaint.setYards(yards);
+  }
+
+  /** Wear in the trails that are new, and let those given up grow over,
+   * `dt` seconds of game time on. */
+  step(dt: number): void {
+    this.#pathPaint.step(dt);
   }
 
   /** The graphics chip lost its pictures: send the painted ones again. */

@@ -73,6 +73,9 @@ export const VIEW_STEPS = 3;
 const PICK_RADIUS = 14;
 /** How often the fog is worked out again. */
 const FOG_MS = 200;
+/** Seconds of game time for rain to soak the ground, and for it to dry. */
+const SOAK_S = 40;
+const DRY_S = 120;
 const SHADOW_MAP = 1024;
 const SHADOW_BLUR = 2.5;
 
@@ -587,6 +590,10 @@ export function createMatchView(
   let fogWanted = true;
   const settleFog = (): boolean =>
     fog.setOpen(over || out.has(viewer) || !fogWanted);
+  /** How hard it snows, as the year last set it. */
+  let snowfall = 0;
+  /** Whether any weather has been heard of yet. */
+  let weatherSeen = false;
   /** Show the season of this tick. True if the buildings show it too, and
    * must be updated. */
   const setYear = (at: number): boolean => {
@@ -598,6 +605,7 @@ export function createMatchView(
     weather.setSnowfall(look.snowfall);
     roofSnow.value = look.roofSnow;
     ground.snow.value = look.groundSnow;
+    snowfall = look.snowfall;
     // The light turns with the snow, so that snow is never lit warm: a
     // little of it while snow lingers into spring.
     winterness = Math.max(look.winterLight, look.groundSnow * 0.6);
@@ -633,7 +641,12 @@ export function createMatchView(
       if (msg) {
         seasonal = setYear(msg.tick);
         if (msg.weather) weather.set(msg.weather);
-        if (msg.weather) rain.set(msg.weather);
+        if (msg.weather) {
+          rain.set(msg.weather);
+          // Come upon in the rain, the ground is wet already.
+          if (!weatherSeen) ground.wet.value = rain.raining;
+          weatherSeen = true;
+        }
       }
       if (
         changes.buildings ||
@@ -713,6 +726,18 @@ export function createMatchView(
         fog.update(units.latest, world.buildings.values());
         if (fog.on) fogAt = nowMs;
       }
+      // The ground soaks up the rain over a minute, and dries slower.
+      ground.wet.value += THREE.MathUtils.clamp(
+        rain.raining - ground.wet.value,
+        -dt / DRY_S,
+        dt / SOAK_S,
+      );
+      ground.step(dt);
+      people.prints.setWeather({
+        snow: ground.snow.value,
+        snowfall,
+        wet: ground.wet.value,
+      });
       goods.begin();
       markers.begin(badgePixels(camera.distance), gameMs);
       people.frame(units, nowMs, frustum, goods, pace, gameMs);

@@ -1,81 +1,136 @@
 /**
- * Footprints: the prints of those who walk, fading out over half a minute.
- * The ground remembers everyone's passing, and where an army marches the
- * width and density of the trail says how big it was. Purely a view thing:
- * prints are stamped from the same interpolated positions the people are
- * drawn at.
+ * Footprints: the prints of those who walk and the hooves of their horses,
+ * pressed into the ground and fading. The ground remembers everyone's
+ * passing, and where an army marches the width and density of the trail says
+ * how big it was. Purely a view thing: prints are stamped from the same
+ * interpolated positions the people are drawn at, and at the moments their
+ * drawn feet come down (art/gait.ts): the left heel at each whole cycle of
+ * the gait, the right half a cycle on, each hoof at its own beat.
+ *
+ * A print is a dent, not a stain. Its picture holds the dent's shape, and it
+ * is laid over the ground by multiplying what is drawn there, so it is the
+ * ground's own colour, deeper in its hollow, with the wall towards the sun
+ * lit and the other in shade. How it shows depends on the ground: faint bent
+ * grass, crisp in bare earth, deep and dark in mud after rain, and deep and
+ * blue-shaded in snow, where it lasts longest and fills in again as more
+ * snow falls (a clock of fallen snow, so a print never comes back). At the
+ * edge of a trail the prints thin out into its packed earth, which takes
+ * none; trodden snow and mud take them.
  *
  * All prints live in one instanced mesh, one draw call. A stamp writes a
- * slot's matrix and birth time once; the fade happens on the graphics chip
- * (a birth time against a clock), so a print costs nothing after it is
- * stamped. Slots are a ring reused oldest-first, so the pool is a fixed size
- * whatever the map. Prints skip trails (packed earth takes no new
- * mark), water, and building floors; ones already there when a path or a
- * building arrives are dropped. A stranger in the fog leaves none, so the
- * prints cannot be used to scout the dark.
+ * slot's matrix and its birth once; the fade happens on the graphics chip, so
+ * a print costs nothing after it is stamped. Slots are a ring reused
+ * oldest-first, so the pool is a fixed size whatever the map. A stranger in
+ * the fog leaves none, so the prints cannot be used to scout the dark, and
+ * the fog map dims every print as it dims the ground.
  */
 import * as THREE from 'three';
 import {tileIdx, tileX, tileY} from '../shared/grid.ts';
 import {hash2} from '../shared/math.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
-import {fogged, type Fog} from './fog.ts';
+import type {Fog} from './fog.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
+import {soilShare} from './meadow.ts';
+import {SUN_HEIGHT, TERRAIN_BARE} from './palette.ts';
 import {ribbonCover} from './pathRibbon.ts';
 
-/** How long a print stays on the ground, in seconds the view has run. */
-export const PRINT_LIFE_S = 30;
-/** A fresh print's strength: pressed into the ground, not stamped in ink. */
-const PRINT_ALPHA = 0.7;
-/** Tiles walked in one cycle of the walk, and so the march between
- * footfalls is half of it: about a run's (art/gait.ts), which is how most
- * walk. The prints keep their own count and do not follow the feet. */
-export const WALK_CYCLE = 0.55;
-export const STRIDE = WALK_CYCLE / 2;
+/** How long a print lasts at most, in seconds the view has run: in deep
+ * snow with none falling. On dry grass it is about a third of that. */
+export const PRINT_LIFE_S = 90;
+/** Seconds a print lasts, by what it is pressed into. */
+const LIFE_GRASS = 26;
+const LIFE_EARTH = 40;
+const LIFE_MUD = 70;
+const LIFE_SNOW = PRINT_LIFE_S;
+/** Seconds of the heaviest snowfall that fill a print in. */
+const SNOW_FILL_S = 24;
 /** Footfalls caught up in one frame at most, when a unit covers many
  * strides at once (a fast game, a hitch): past it the trail goes sparse. */
 export const MAX_PRINTS_PER_STEP = 6;
 /** Seconds without a frame past which positions are fiction (a hidden
  * page): every unit is then re-seeded where it stands. */
 const STALE_GAP_S = 5;
-/** Each foot lands this far to its side of the line of march, in tiles. */
-const FOOT_OFFSET = 0.03;
-/** The print quad, in tiles: a sandal about 30 cm long on a 4 m tile, with
- * a soft margin in the texture. */
-const PRINT_W = 0.105;
-const PRINT_L = 0.2;
+/** Tiles a gait cycle covers when the feet's own clock is not known (one
+ * walking out of sight): a carrier's run at the sim's pace. */
+export const GUESS_CYCLE = 0.75;
+/** Each foot lands this far to its side of the line of march, in tiles: a
+ * runner's feet fall nearly on one line. */
+const FOOT_OFFSET = 0.026;
+/** The print quads, in tiles (4 m): a straw sandal (waraji) about 25 cm by
+ * 10 cm, a horse's straw shoe about 14 cm round, each with a margin for the
+ * earth pushed up round it. True to the size of the feet, as the people are
+ * true to theirs. */
+/** How much larger than life a print is drawn, to be seen from the game's
+ * camera. */
+export const PRINT_SCALE = 1.3;
+const SANDAL_W = 0.04 * PRINT_SCALE;
+const SANDAL_L = 0.085 * PRINT_SCALE;
+const HOOF_W = 0.05 * PRINT_SCALE;
+const HOOF_L = 0.054 * PRINT_SCALE;
 /** Above the ground, under everything that stands on it. */
-const LIFT = 0.012;
+const LIFT = 0.01;
 /** A birth date that kills a print: the fade then holds it at nothing until
  * the ring reuses the slot. */
 const FAR_PAST = -1e9;
 /** Print slots. Busy valleys outrun it and the oldest prints fade early,
- * the graceful way to be over budget; most traffic is on paths, which take
- * no prints. */
+ * the graceful way to be over budget. */
 const CAPACITY = 32768;
+/** On a trail's packed earth only one footfall in this many is kept where
+ * it takes prints at all (snow, mud): the rest add nothing to the mush. */
+const ON_TRAIL_KEEP = 0.5;
+/** Where the sun is, as in matchView.ts: a low sun from the west-south-west. */
+const SUN = new THREE.Vector3(-0.8, SUN_HEIGHT, 0.55).normalize();
 
-/** Is this point on the drawn trail? The ground tints to dirt for
- * any cover at all, so the threshold is the painted fringe. */
-function onPath(map: MapView, x: number, z: number): boolean {
-  return ribbonCover(map, x, z) > 0.05;
+/** One hoof of a horse: when in its cycle it comes down, and where it lands
+ * from the horse's middle, in tiles: ahead, and to the left. */
+export interface Hoof {
+  lands: number;
+  ahead: number;
+  left: number;
 }
 
-/** One print to place: on the march line at (x, y), heading `yaw`, foot
- * `side` (+1 right of the march, -1 left). */
-export type StampFn = (x: number, y: number, yaw: number, side: number) => void;
+/**
+ * How a unit's feet were drawn going this frame (art/peopleLayer.ts): the
+ * clock its clip plays by, in cycles, with the left heel down at each whole
+ * one, and what one cycle covers.
+ */
+export interface Footing {
+  phase: number;
+  /** Tiles one cycle covers. */
+  cycle: number;
+  /** How far ahead of the body a foot is put down, in tiles: where the
+   * middle of its print is. */
+  reach: number;
+  /** A horse's hooves, in place of two feet. */
+  hooves?: readonly Hoof[];
+}
+
+/** One print to place: centred at (x, y), heading `yaw`, `left` foot or not,
+ * a hoof or not. */
+export type StampFn = (
+  x: number,
+  y: number,
+  yaw: number,
+  left: boolean,
+  hoof: boolean,
+) => void;
 
 interface Tracker {
   x: number;
   y: number;
-  side: number;
+  /** The gait's clock at (x, y), and whether it is the drawn one. */
+  phase: number;
+  drawn: boolean;
+  cycle: number;
   epoch: number;
 }
 
 /**
  * The stride bookkeeping, apart from three so it tests headless: per unit,
- * how far since the last footfall and which foot is next. Each pass:
- * `begin`, `advance` (or `shadow` for a move that leaves no mark) for every
- * walking unit, then `sweep` to forget the ones gone.
+ * where it was and how far through its gait. Each pass: `begin`, `advance`
+ * (or `shadow` for a move that leaves no mark) for every walking unit, then
+ * `sweep` to forget the ones gone.
  */
 export class FootprintPlanner {
   #trackers = new Map<number, Tracker>();
@@ -85,15 +140,27 @@ export class FootprintPlanner {
     this.#epoch++;
   }
 
-  /** March a unit to (x, y), stamping a print per stride crossed. */
-  advance(id: number, x: number, y: number, stamp: StampFn): void {
+  /**
+   * March a unit to (x, y), stamping each footfall its gait crossed on the
+   * way. With `footing` the feet are where they were drawn; without it (one
+   * that was not drawn), they keep the last pace known.
+   */
+  advance(
+    id: number,
+    x: number,
+    y: number,
+    footing: Footing | null,
+    stamp: StampFn,
+  ): void {
     const t = this.#trackers.get(id);
     if (!t) {
       // First sighting is a position, not a footfall: no print at spawn.
       this.#trackers.set(id, {
         x,
         y,
-        side: (id & 1) === 0 ? 1 : -1,
+        phase: footing?.phase ?? 0,
+        drawn: !!footing,
+        cycle: footing?.cycle ?? GUESS_CYCLE,
         epoch: this.#epoch,
       });
       return;
@@ -102,22 +169,48 @@ export class FootprintPlanner {
     const dx = x - t.x;
     const dy = y - t.y;
     const dist = Math.hypot(dx, dy);
-    if (dist < STRIDE) return;
+    const cycle = footing?.cycle ?? t.cycle;
+    let from = t.phase;
+    const to = footing ? footing.phase : from + dist / cycle;
+    // Coming into sight, the drawn clock takes over from the guessed one
+    // as though it had run all along.
+    if (footing && !t.drawn) from = to - dist / cycle;
+    t.x = x;
+    t.y = y;
+    t.phase = to;
+    t.drawn = !!footing;
+    t.cycle = cycle;
+    // A clip that jumped back (a fight's blow) or a step too small to aim.
+    if (to <= from || dist < 1e-4) return;
     const yaw = Math.atan2(dx, dy);
-    const sx = (dx / dist) * STRIDE;
-    const sy = (dy / dist) * STRIDE;
-    let steps = Math.floor(dist / STRIDE);
-    if (steps > MAX_PRINTS_PER_STEP) {
-      // A long hop: drop the middle rather than carpet it.
-      steps = MAX_PRINTS_PER_STEP;
-      t.x = x - sx * steps;
-      t.y = y - sy * steps;
+    const fx = dx / dist;
+    const fy = dy / dist;
+    const at = (beat: number, ahead: number, left: number): void => {
+      // Where the body was as the foot came down, between the two frames.
+      const share = (beat - from) / (to - from);
+      const bx = x - dx * (1 - share) + fx * ahead + fy * left;
+      const by = y - dy * (1 - share) + fy * ahead - fx * left;
+      stamp(bx, by, yaw, left > 0, footing?.hooves !== undefined);
+    };
+    let made = 0;
+    if (footing?.hooves) {
+      // Last first, so a long hop keeps the prints nearest the horse.
+      for (let n = Math.floor(to); n >= Math.floor(from) - 1; n--) {
+        for (const h of footing.hooves) {
+          const beat = n + h.lands;
+          if (beat <= from || beat > to) continue;
+          if (made++ >= MAX_PRINTS_PER_STEP * 2) return;
+          at(beat, h.ahead, h.left);
+        }
+      }
+      return;
     }
-    for (let k = 0; k < steps; k++) {
-      t.x += sx;
-      t.y += sy;
-      t.side = -t.side;
-      stamp(t.x, t.y, yaw, t.side);
+    const reach = footing?.reach ?? 0;
+    // A footfall at every half cycle, the left on the whole ones; the
+    // latest first, so that a long hop drops the middle, not the end.
+    for (let k = Math.floor(to * 2); k > from * 2; k--) {
+      if (made++ >= MAX_PRINTS_PER_STEP) return;
+      at(k / 2, reach, (k & 1) === 0 ? FOOT_OFFSET : -FOOT_OFFSET);
     }
   }
 
@@ -132,7 +225,9 @@ export class FootprintPlanner {
       this.#trackers.set(id, {
         x,
         y,
-        side: (id & 1) === 0 ? 1 : -1,
+        phase: 0,
+        drawn: false,
+        cycle: GUESS_CYCLE,
         epoch: this.#epoch,
       });
     }
@@ -146,45 +241,201 @@ export class FootprintPlanner {
   }
 }
 
-/** The print's picture, in a texture: a sandal's sole and heel as two soft
- * pads, dark earth colour, the toe at v = 0 which the quad maps to the
- * direction of march. Made in code so it needs no canvas. */
+/** Texels of the picture: a sandal in the left half, a hoof in the right. */
+const TEX_W = 64;
+const TEX_H = 64;
+
+/**
+ * The prints' picture, a dent's shape rather than its colour: red is its
+ * height (0.5 the ground's own, less in the hollow, more on the earth pushed
+ * up round it), green and blue its slope across and along, for the light.
+ * The left half is a left straw sandal, toe at the top (v = 0), which the
+ * quad lays toward the march: the foot's heel and ball press deepest, the
+ * straw's weave ribs the sole, and the toes, which a waraji leaves bare,
+ * press in past its front. The right half is a horse's straw shoe, deeper
+ * at the toe. Made in code, so it needs no canvas.
+ */
 export function printTexture(): THREE.DataTexture {
-  const w = 32;
-  const h = 64;
-  const data = new Uint8Array(w * h * 4);
-  const pad = (
-    px: number,
-    py: number,
+  const half = TEX_W / 2;
+  const height = new Float32Array(TEX_W * TEX_H);
+  /** How far inside a rounded box, in texels: more than 0 inside. */
+  const box = (
+    x: number,
+    y: number,
+    cx: number,
+    cy: number,
     rx: number,
     ry: number,
-    peak: number,
-  ) => {
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const d = Math.hypot((x + 0.5 - px) / rx, (y + 0.5 - py) / ry);
-        if (d >= 1) continue;
-        const a = peak * (1 - d * d) ** 1.4;
-        const at = (y * w + x) * 4;
-        const old = data[at + 3]!;
-        data[at + 3] = Math.min(255, Math.max(old, Math.round(a * 255)));
-      }
-    }
+    round: number,
+  ): number => {
+    const qx = Math.abs(x - cx) - (rx - round);
+    const qy = Math.abs(y - cy) - (ry - round);
+    const outside = Math.hypot(Math.max(qx, 0), Math.max(qy, 0));
+    return round - outside - Math.min(Math.max(qx, qy), 0);
   };
-  pad(16, 20, 12, 16, 1); // sole, toe toward the march
-  pad(16, 47, 9.5, 11, 0.9); // heel
-  for (let i = 0; i < w * h; i++) {
-    data[i * 4] = 32;
-    data[i * 4 + 1] = 22;
-    data[i * 4 + 2] = 12;
+  const smooth = (a: number, b: number, v: number): number => {
+    const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const pad = (x: number, y: number, cx: number, cy: number, r: number) =>
+    Math.max(0, 1 - Math.hypot(x - cx, y - cy) / r) ** 1.5;
+  for (let y = 0; y < TEX_H; y++) {
+    for (let x = 0; x < TEX_W; x++) {
+      const px = x + 0.5;
+      const py = y + 0.5;
+      let h: number;
+      if (x < half) {
+        // A left sandal: its inner edge (the big toe's, at -x in the
+        // quad's own space, which is the left foot's right) straighter.
+        const waist = 1 - 0.12 * Math.exp(-(((py - 38) / 9) ** 2));
+        const inner = px < 16 ? 0.97 : 1;
+        const sole = box(px, py, 16, 34, 9.6 * waist * inner, 24, 8.5);
+        const inside = smooth(-0.5, 2.2, sole);
+        const weave = 0.08 * Math.sin(py * 1.9) * smooth(1, 3, sole);
+        const heel = pad(px, py, 16, 50, 7.5);
+        const ball = pad(px, py, 14.5, 22, 8);
+        // Toes past the front of the sole: the big one at the inner edge.
+        let toes = pad(px, py, 12, 8.6, 3.4) * 0.8;
+        toes += pad(px, py, 16.6, 8.2, 2.4) * 0.6;
+        toes += pad(px, py, 19.8, 9.2, 2.2) * 0.5;
+        toes += pad(px, py, 22.4, 11, 2) * 0.4;
+        const dent = inside * (0.5 + weave + heel * 0.35 + ball * 0.25);
+        // Earth pushed up round the sole, most where the toes push off.
+        const lip =
+          smooth(-4.5, -0.5, sole) *
+          (1 - inside) *
+          (0.16 + 0.14 * smooth(30, 10, py));
+        h = lip - Math.max(dent, toes * 0.55);
+      } else {
+        // A horse's straw shoe, round with a flat heel, deepest at the toe.
+        const hx = px - half;
+        const shoe = box(hx, py, 16, 33, 13, 12, 9.5);
+        const inside = smooth(-0.5, 2.5, shoe);
+        const toe = smooth(44, 22, py);
+        const weave = 0.08 * Math.sin(hx * 1.7 + py * 0.6) * smooth(1, 3, shoe);
+        const dent = inside * (0.55 + toe * 0.35 + weave);
+        const lip =
+          smooth(-5, -0.5, shoe) *
+          (1 - inside) *
+          (0.15 + 0.15 * smooth(30, 18, py));
+        h = lip - dent;
+      }
+      height[y * TEX_W + x] = h;
+    }
   }
-  const texture = new THREE.DataTexture(data, w, h);
+  const data = new Uint8Array(TEX_W * TEX_H * 4);
+  const hAt = (x: number, y: number): number => {
+    // Each half is its own picture: its edges are the ground's level.
+    const left = x < half;
+    const cx = Math.min(
+      left ? half - 1 : TEX_W - 1,
+      Math.max(left ? 0 : half, x),
+    );
+    const cy = Math.min(TEX_H - 1, Math.max(0, y));
+    return height[cy * TEX_W + cx]!;
+  };
+  for (let y = 0; y < TEX_H; y++) {
+    for (let x = 0; x < TEX_W; x++) {
+      const at = (y * TEX_W + x) * 4;
+      // The slope in units of the dent's depth per texel: across (+x) and
+      // along toward the toe (-y, which the quad turns forward).
+      const sx = (hAt(x + 1, y) - hAt(x - 1, y)) / 2;
+      const sz = (hAt(x, y - 1) - hAt(x, y + 1)) / 2;
+      const byte = (v: number): number =>
+        Math.round(Math.min(1, Math.max(0, v)) * 255);
+      data[at] = byte(0.5 + hAt(x, y) * 0.5);
+      data[at + 1] = byte(0.5 + sx * 1.5);
+      data[at + 2] = byte(0.5 + sz * 1.5);
+      data[at + 3] = 255;
+    }
+  }
+  const texture = new THREE.DataTexture(data, TEX_W, TEX_H);
   texture.magFilter = THREE.LinearFilter;
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
   texture.needsUpdate = true;
   return texture;
 }
+
+const VERTEX = /* glsl */ `
+attribute vec4 aPrint;
+uniform float uNow;
+uniform float uSnowClock;
+uniform float uSnow;
+uniform float uWet;
+uniform vec3 uSun;
+varying vec2 vUv;
+varying vec2 vAt;
+varying vec3 vSun;
+/* x: how strongly it shows, y: snow, z: earth, w: mud. */
+varying vec4 vLook;
+void main() {
+  vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
+  vAt = world.xz;
+  float hoof = step(1.5, aPrint.z);
+  float earth = aPrint.z - hoof * 2.0;
+  vUv = vec2(uv.x * 0.5 + hoof * 0.5, uv.y);
+  // The sun as the print's own picture sees it: across, up, and toward its
+  // toe. A right foot is the left mirrored, its across turned about with it.
+  vec3 across = normalize(instanceMatrix[0].xyz);
+  vec3 up = normalize(instanceMatrix[1].xyz);
+  vec3 along = normalize(instanceMatrix[2].xyz);
+  vSun = vec3(dot(uSun, across), dot(uSun, up), dot(uSun, along));
+  float snow = smoothstep(0.25, 0.6, uSnow);
+  float mud = earth * smoothstep(0.1, 0.6, uWet);
+  float life = mix(mix(${LIFE_GRASS.toFixed(1)}, ${LIFE_EARTH.toFixed(1)}, earth), ${LIFE_MUD.toFixed(1)}, mud);
+  life = mix(life, ${LIFE_SNOW.toFixed(1)}, snow);
+  float age = (uNow - aPrint.x) / life;
+  // Full for the first third of its life, then a straight fade; in snow,
+  // filled in as much as has fallen since.
+  float fade = clamp(1.5 - age * 1.5, 0.0, 1.0);
+  fade *= 1.0 - smoothstep(0.0, 1.0, (uSnowClock - aPrint.y) / ${SNOW_FILL_S.toFixed(1)}) * snow;
+  vLook = vec4(aPrint.w * fade, snow, earth, mud);
+  gl_Position = projectionMatrix * viewMatrix * world;
+}
+`;
+
+const FRAGMENT = /* glsl */ `
+uniform sampler2D uPrint;
+uniform sampler2D uFogMap;
+uniform float uFogSize;
+uniform float uFogOn;
+varying vec2 vUv;
+varying vec2 vAt;
+varying vec3 vSun;
+varying vec4 vLook;
+void main() {
+  vec3 t = texture2D(uPrint, vUv).rgb;
+  float h = t.r * 2.0 - 1.0;
+  float dent = max(-h, 0.0);
+  float snow = vLook.y;
+  float earth = vLook.z;
+  float mud = vLook.w;
+  // How deep it is pressed: a whisper in turf, plain in earth, deep in mud
+  // and snow; and so how steep its walls are to the light.
+  float deep = mix(mix(0.6, 0.9, earth), 1.25, mud);
+  deep = mix(deep, 1.6, snow);
+  vec2 slope = (t.gb * 2.0 - 1.0) * 2.4 * deep;
+  vec3 n = normalize(vec3(-slope.x, 1.0, -slope.y));
+  float lit = clamp(dot(n, vSun) / max(vSun.y, 0.2), 0.0, 1.8);
+  // The light on its walls, darker in its hollow, and the colour of each
+  // ground: turf bent and paler, earth darker, mud darker and wetter, snow
+  // shaded blue.
+  vec3 shade = vec3(mix(1.0, min(lit, 1.25), 0.55 + 0.25 * earth));
+  shade *= 1.0 - dent * mix(0.4 * earth, 0.6, mud);
+  // In turf the blades are pressed apart and the earth under them shows:
+  // darker and browner than the grass, which is flecked dark already.
+  shade *= mix(vec3(1.0), vec3(0.5, 0.41, 0.28), smoothstep(0.0, 0.4, dent) * (1.0 - earth));
+  // In snow its floor lies in blue shade, the wall toward the sun darker
+  // still, and the far rim only just catches the light.
+  vec3 hollow = mix(vec3(1.0), vec3(0.62, 0.73, 0.95), smoothstep(0.0, 0.45, dent) * 0.85);
+  shade = mix(shade, hollow * mix(1.0, min(lit, 1.06), 0.75), snow);
+  float show = vLook.x;
+  if (uFogOn > 0.5) show *= smoothstep(0.5, 1.0, texture2D(uFogMap, vAt / uFogSize).r);
+  // Laid over the ground by multiplying it twice over: 0.5 is no change.
+  gl_FragColor = vec4(mix(vec3(0.5), shade * 0.5, show), 1.0);
+}
+`;
 
 const dummy = new THREE.Object3D();
 const slope = new THREE.Quaternion();
@@ -193,16 +444,30 @@ const normal = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 const AXIS_Y = new THREE.Vector3(0, 1, 0);
 
+/** The weather the prints are pressed in, which matchView.ts sets each
+ * frame: snow lying and falling, and how wet the ground is, 0..1. */
+export interface PrintWeather {
+  snow: number;
+  snowfall: number;
+  wet: number;
+}
+
 export class Footprints {
   readonly mesh: THREE.InstancedMesh;
   #map: MapView;
   #fog: Fog;
   #planner = new FootprintPlanner();
-  #birth: THREE.InstancedBufferAttribute;
-  /** Where each slot's print lies, for dropping it under a new path. */
+  /** Per slot: its birth, the fallen-snow clock then, the ground it is in
+   * (earth 0..1, plus 2 for a hoof) and how strongly it shows. */
+  #print: THREE.InstancedBufferAttribute;
+  /** Where each slot's print lies, for dropping it under a new building. */
   #printX = new Float32Array(CAPACITY);
   #printZ = new Float32Array(CAPACITY);
   #uNow = {value: 0};
+  #uSnowClock = {value: 0};
+  #uSnow = {value: 0};
+  #uWet = {value: 0};
+  #snowfall = 0;
   #cursor = 0;
   /** High-water mark of touched slots: what the mesh draws. */
   #high = 0;
@@ -216,55 +481,42 @@ export class Footprints {
   constructor(map: MapView, fog: Fog) {
     this.#map = map;
     this.#fog = fog;
-    const geometry = new THREE.PlaneGeometry(PRINT_W, PRINT_L);
+    const geometry = new THREE.PlaneGeometry(SANDAL_W, SANDAL_L);
     geometry.rotateX(-Math.PI / 2);
-    this.#birth = new THREE.InstancedBufferAttribute(
-      new Float32Array(CAPACITY),
-      1,
+    this.#print = new THREE.InstancedBufferAttribute(
+      new Float32Array(CAPACITY * 4),
+      4,
     );
-    this.#birth.setUsage(THREE.DynamicDrawUsage);
-    this.#birth.array.fill(FAR_PAST);
-    geometry.setAttribute('aBirth', this.#birth);
+    this.#print.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < CAPACITY; i++) this.#print.setX(i, FAR_PAST);
+    geometry.setAttribute('aPrint', this.#print);
 
-    const material = new THREE.MeshLambertMaterial({
-      map: printTexture(),
+    const material = new THREE.ShaderMaterial({
+      uniforms: {
+        uPrint: {value: printTexture()},
+        uNow: this.#uNow,
+        uSnowClock: this.#uSnowClock,
+        uSnow: this.#uSnow,
+        uWet: this.#uWet,
+        uSun: {value: SUN},
+        ...fog.uniforms,
+      },
+      vertexShader: VERTEX,
+      fragmentShader: FRAGMENT,
       transparent: true,
+      // The ground twice over, times the print: 0.5 leaves it as it was.
+      blending: THREE.CustomBlending,
+      blendEquation: THREE.AddEquation,
+      blendSrc: THREE.DstColorFactor,
+      blendDst: THREE.SrcColorFactor,
+      blendSrcAlpha: THREE.ZeroFactor,
+      blendDstAlpha: THREE.OneFactor,
       // A skin on the ground: tested against the world, never written.
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -1,
       polygonOffsetUnits: -1,
     });
-    // The fade runs on the chip from the print's birth. The cache key is
-    // load-bearing: the fog wraps every material's hook in the same text, and
-    // three keys programs by it, so without this the material could be handed
-    // a Lambert program compiled without the fade.
-    material.customProgramCacheKey = () => 'footprints-fade';
-    material.onBeforeCompile = shader => {
-      shader.uniforms.uNow = this.#uNow;
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          '#include <common>',
-          '#include <common>\nattribute float aBirth;\nuniform float uNow;\nvarying float vFade;',
-        )
-        .replace(
-          '#include <begin_vertex>',
-          /* glsl */ `#include <begin_vertex>
-          {
-            // Full strength for the first third of its life, then a
-            // straight fade to nothing.
-            float age = (uNow - aBirth) / ${PRINT_LIFE_S.toFixed(1)};
-            vFade = ${PRINT_ALPHA.toFixed(2)} * clamp(1.5 - age * 1.5, 0.0, 1.0);
-          }`,
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vFade;')
-        .replace(
-          '#include <map_fragment>',
-          '#include <map_fragment>\ndiffuseColor.a *= vFade;',
-        );
-    };
-    fogged(material, fog);
 
     this.mesh = new THREE.InstancedMesh(geometry, material, CAPACITY);
     this.mesh.count = 0;
@@ -272,7 +524,14 @@ export class Footprints {
     // The bounds describe the geometry at the origin, not the instances.
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = false;
-    this.mesh.receiveShadow = true;
+    this.mesh.receiveShadow = false;
+  }
+
+  /** The weather the next prints are pressed in, and the old ones fill. */
+  setWeather({snow, snowfall, wet}: PrintWeather): void {
+    this.#uSnow.value = snow;
+    this.#snowfall = snowfall;
+    this.#uWet.value = wet;
   }
 
   /** Start a frame: advance the fade clock. */
@@ -280,21 +539,30 @@ export class Footprints {
     const raw = this.#lastMs > 0 ? (nowMs - this.#lastMs) / 1000 : 0;
     this.#lastMs = nowMs;
     // The clamp smooths hitches and holds prints across a hidden stretch.
-    this.#now += Math.min(raw, 0.1);
+    const dt = Math.min(raw, 0.1);
+    this.#now += dt;
     this.#uNow.value = this.#now;
+    this.#uSnowClock.value += dt * this.#snowfall;
     if (raw > STALE_GAP_S) this.#stale = true;
     this.#stamped = false;
     this.#planner.begin();
   }
 
-  /** A unit walking at (x, z) this frame; `own` if it is the viewer's. */
-  walk(id: number, x: number, z: number, own: boolean): void {
+  /** A unit walking at (x, z) this frame; `own` if it is the viewer's, and
+   * how its feet were drawn, if they were. */
+  walk(
+    id: number,
+    x: number,
+    z: number,
+    own: boolean,
+    footing: Footing | null = null,
+  ): void {
     if (this.#stale) {
       this.#planner.shadow(id, x, z);
       return;
     }
     this.#foreign = !own;
-    this.#planner.advance(id, x, z, this.#stamp);
+    this.#planner.advance(id, x, z, footing, this.#stamp);
   }
 
   /** A unit that is not walking: it leaves nothing and its stride resets. */
@@ -309,12 +577,12 @@ export class Footprints {
     if (this.#stamped) {
       this.mesh.count = this.#high;
       this.mesh.instanceMatrix.needsUpdate = true;
-      this.#birth.needsUpdate = true;
+      this.#print.needsUpdate = true;
     }
   }
 
   /** Drop the prints on tiles that changed (all of them when null) and now
-   * hold a path, a building or water. */
+   * hold a building or water. */
   refresh(tiles: readonly number[] | null): void {
     if (this.#high === 0) return;
     const size = this.#map.size;
@@ -322,7 +590,6 @@ export class Footprints {
     if (tiles) {
       if (tiles.length === 0) return;
       swept = new Set();
-      // A path's ribbon reaches a tile or so past the tiles that changed.
       for (const t of tiles) {
         const tx = tileX(t, size);
         const ty = tileY(t, size);
@@ -339,17 +606,17 @@ export class Footprints {
     }
     let culled = false;
     for (let slot = 0; slot < this.#high; slot++) {
-      if (this.#uNow.value - this.#birth.getX(slot) >= PRINT_LIFE_S) continue;
+      if (this.#now - this.#print.getX(slot) >= PRINT_LIFE_S) continue;
       const x = this.#printX[slot]!;
       const z = this.#printZ[slot]!;
       if (swept && !swept.has(tileIdx(Math.floor(x), Math.floor(z), size)))
         continue;
       if (!this.#bare(x, z)) continue;
-      this.#birth.setX(slot, FAR_PAST);
-      this.#birth.addUpdateRange(slot, 1);
+      this.#print.setX(slot, FAR_PAST);
+      this.#print.addUpdateRange(slot * 4, 1);
       culled = true;
     }
-    if (culled) this.#birth.needsUpdate = true;
+    if (culled) this.#print.needsUpdate = true;
   }
 
   /** Is this ground one that takes no print? */
@@ -359,20 +626,40 @@ export class Footprints {
     return (
       map.terrain[idx] === Terrain.water ||
       map.buildingAt[idx]! >= 0 ||
-      heightAt(map, x, z) < WATER_SURFACE + 0.02 ||
-      onPath(map, x, z)
+      heightAt(map, x, z) < WATER_SURFACE + 0.02
     );
   }
 
-  #stamp: StampFn = (x, y, yaw, side) => {
-    // Feet straddle the line of march; the checks judge where the foot lands.
-    const px = x + Math.cos(yaw) * FOOT_OFFSET * side;
-    const pz = y - Math.sin(yaw) * FOOT_OFFSET * side;
-    const {size} = this.#map;
+  #stamp: StampFn = (px, pz, yaw, left, hoof) => {
+    const map = this.#map;
+    const {size} = map;
     if (px < 0 || pz < 0 || px >= size || pz >= size) return;
     if (this.#bare(px, pz)) return;
     // A stranger's footfall may land past where the fog test passed.
     if (this.#foreign && !this.#fog.canSee(px, pz)) return;
+    // A trail's packed earth takes no print, so they thin out into it; but
+    // trodden snow and mud take them, if not every one.
+    const cover = ribbonCover(map, px, pz);
+    const soft = Math.max(
+      smooth(0.25, 0.6, this.#uSnow.value),
+      smooth(0.1, 0.6, this.#uWet.value),
+    );
+    const onTrail = smooth(0.05, 0.45, cover);
+    const strength = 1 - onTrail * (1 - soft);
+    if (strength < 0.04) return;
+    if (
+      onTrail > 0.5 &&
+      hash2(Math.floor(px * 97), Math.floor(pz * 89)) > ON_TRAIL_KEEP
+    )
+      return;
+    // Earth, by how bare the ground is: a trail, a patch the meadow wore
+    // through, a hillside or a mountain.
+    const idx = tileIdx(Math.floor(px), Math.floor(pz), size);
+    const earth = Math.max(
+      onTrail,
+      TERRAIN_BARE[map.terrain[idx]!] ?? 0,
+      smooth(0.3, 0.7, soilShare(map, px, pz)),
+    );
 
     const slot = this.#cursor;
     this.#cursor = (this.#cursor + 1) % CAPACITY;
@@ -382,35 +669,52 @@ export class Footprints {
 
     // Lie in the ground's plane: its slope from the heights round the foot.
     const e = 0.08;
-    const h = heightAt(this.#map, px, pz);
+    const h = heightAt(map, px, pz);
     normal
       .set(
-        heightAt(this.#map, px - e, pz) - heightAt(this.#map, px + e, pz),
+        heightAt(map, px - e, pz) - heightAt(map, px + e, pz),
         2 * e,
-        heightAt(this.#map, px, pz - e) - heightAt(this.#map, px, pz + e),
+        heightAt(map, px, pz - e) - heightAt(map, px, pz + e),
       )
       .normalize();
     slope.setFromUnitVectors(UP, normal);
-    // A little splay and size jitter, keyed to the slot, so a column reads
-    // as many feet rather than a stencilled line.
-    turn.setFromAxisAngle(AXIS_Y, yaw + (hash2(slot, 611) - 0.5) * 0.3);
+    // A little splay, toes out, and size, keyed to the slot, so a column
+    // reads as many feet rather than a stencilled line.
+    const splay = hoof
+      ? 0
+      : (left ? 0.12 : -0.12) + (hash2(slot, 611) - 0.5) * 0.2;
+    turn.setFromAxisAngle(AXIS_Y, yaw + splay);
     dummy.position.set(px, h + LIFT, pz);
     dummy.quaternion.copy(slope).multiply(turn);
-    const s = 0.85 + hash2(slot, 613) * 0.3;
-    dummy.scale.set(s, 1, s);
+    const s = 0.9 + hash2(slot, 613) * 0.2;
+    // The picture is a left sandal: a right one is it mirrored.
+    if (hoof)
+      dummy.scale.set((s * HOOF_W) / SANDAL_W, 1, (s * HOOF_L) / SANDAL_L);
+    else dummy.scale.set(left ? s : -s, 1, s);
     dummy.updateMatrix();
     this.mesh.setMatrixAt(slot, dummy.matrix);
     this.mesh.instanceMatrix.addUpdateRange(slot * 16, 16);
-    this.#birth.setX(slot, this.#now);
-    this.#birth.addUpdateRange(slot, 1);
+    this.#print.setXYZW(
+      slot,
+      this.#now,
+      this.#uSnowClock.value,
+      earth + (hoof ? 2 : 0),
+      strength,
+    );
+    this.#print.addUpdateRange(slot * 4, 4);
     this.#stamped = true;
   };
 
   dispose(): void {
     this.mesh.geometry.dispose();
-    const material = this.mesh.material as THREE.MeshLambertMaterial;
-    material.map?.dispose();
+    const material = this.mesh.material as THREE.ShaderMaterial;
+    (material.uniforms['uPrint']!.value as THREE.Texture).dispose();
     material.dispose();
     this.mesh.dispose();
   }
+}
+
+function smooth(a: number, b: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
 }

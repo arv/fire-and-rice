@@ -188,6 +188,13 @@ export class RainFall {
     this.#weather = weather;
   }
 
+  /** Whether it rains on the ground, 0 or 1: a rain day, or a typhoon
+   * raging. */
+  get raining(): number {
+    const {rain, typhoon} = this.#weather;
+    return rain || typhoon?.raging === true ? 1 : 0;
+  }
+
   /** How much of the view lies under a raging typhoon, 0..1, as last
    * drawn: what darkens the day. */
   get stormInView(): number {
