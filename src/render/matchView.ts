@@ -222,15 +222,15 @@ export function createMatchView(
 ): WorldView {
   const {canvas, world, units, art} = init;
   let {viewer} = init;
-  // On a dense screen, edges go unsmoothed: at 5K the smoothing cost more than
-  // it showed (Erik's choice). On any other the steps are twice as big.
+  // Drawn at two pixels to the page's one, edges go unsmoothed: at 5K the
+  // smoothing cost more than it showed (Erik's choice). Drawn at any fewer
+  // the steps are bigger, the softer picture's too, and are smoothed. A
+  // renderer keeps what it was made with, so a change to the picture's
+  // setting changes its sharpness at once and its smoothing on the next load.
+  const ratio = pixelRatioOf(viewSettings(), window.devicePixelRatio);
   const renderer =
-    given ??
-    new THREE.WebGLRenderer({
-      canvas,
-      antialias: window.devicePixelRatio < 2,
-    });
-  renderer.setPixelRatio(pixelRatioOf(viewSettings(), window.devicePixelRatio));
+    given ?? new THREE.WebGLRenderer({canvas, antialias: ratio < 2});
+  renderer.setPixelRatio(ratio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   // The light of an ordinary day, or the menu's evening.
   const day = init.backdrop ? EVENING : DAY;
@@ -446,7 +446,7 @@ export function createMatchView(
     camera.resize();
   };
   resize();
-  // The picture's sharpness, changed from the top bar while it is drawn.
+  // The picture's sharpness, changed in the settings while it is drawn.
   const unwatchSettings = onViewSettings(settings => {
     renderer.setPixelRatio(pixelRatioOf(settings, window.devicePixelRatio));
     resize();
