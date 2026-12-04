@@ -96,6 +96,9 @@ const STOP_MOVING = 0.06;
 const STEADY = 0.06;
 /** Tiles in a frame past which a drawn move is a jump, not a step. */
 const JUMP = 1;
+/** Tiles to the side of its horse that a leader walks: 1.1 m, as beside a
+ * horse that is a good (LED_ASIDE in art/peopleLayer.ts). */
+const LEADS_ASIDE = 0.275;
 /** Tiles a second a fisher steps from where the sim stopped it to the water's
  * edge. While the sim walks it, what is left of that step is made up at this
  * share of the walk's own pace, so that it does not lurch off, and still
@@ -479,6 +482,14 @@ export class People {
             y: (way?.y ?? z) - (m.goX / pace) * aside,
           };
         }
+      }
+      // Whoever leads a horse walks at its shoulder with it on his left,
+      // and the horse keeps the trail.
+      if (m && this.#leads.has(id)) {
+        way = {
+          x: (way?.x ?? x) - Math.cos(m.heading) * LEADS_ASIDE,
+          y: (way?.y ?? z) + Math.sin(m.heading) * LEADS_ASIDE,
+        };
       }
       // The jetty it is on, or making for.
       let deck = boards ?? m?.deck ?? null;

@@ -100,8 +100,9 @@ const SHOT_SECONDS = 0.4;
 const IN_TUB = 0.85;
 /** This size, a cask or chest is as wide as the cords' ends are apart. */
 const IN_SLING = 0.85;
-/** A horse that is a good walks beside whoever leads it, this far to the
- * side and behind, in metres. */
+/** A horse walks beside whoever leads it, this far to his left, in metres;
+ * and one that is a good this far behind (a pack horse as the sim has it,
+ * LEAD_ROPE). */
 const LED_ASIDE = 1.1;
 const LED_BEHIND = 0.5;
 /** The rope from a pack horse's head to its leader's hand hangs this far

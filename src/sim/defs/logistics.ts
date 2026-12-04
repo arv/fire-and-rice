@@ -44,9 +44,10 @@ export const PACK_HANDLING_TICKS = seconds(1);
  * pace: a walk, a little brisker than under a load (LOADED_SPEED), as the
  * leader carries nothing. */
 export const LED_SPEED = 0.9;
-/** How far ahead of the horse's middle its leader walks, in tiles: a step
- * before its nose (a tile is 4 m). */
-export const LEAD_ROPE = 0.5;
+/** How far ahead of the horse's middle its leader walks, in tiles: half a
+ * metre (a tile is 4 m), which is at its shoulder. He is drawn beside it,
+ * not before it (render/people.ts). */
+export const LEAD_ROPE = 0.125;
 /** A led horse with nothing to fetch for this long is taken home to its
  * stable and left there, and its leader is a carrier again. */
 export const PACK_IDLE_TICKS = seconds(8);
