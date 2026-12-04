@@ -156,9 +156,23 @@ export function riceEdge(standing: number): number {
  * the sickle reaches the rest. */
 export const REAP_REACH = 0.38;
 
-/** Along the edge of the rice still standing, facing it, east and back. */
-function atEdge(id: number, seconds: number, standing: number): Place {
-  let z = riceEdge(standing) - REAP_REACH;
+/** The stretch a reaper walks: how far south it lies, and its ends. */
+interface Swathe {
+  z: number;
+  west: number;
+  east: number;
+}
+
+/** The stretches found so far, by how far south the search for each began.
+ * The rice's edge is one of a few hundred places (`HILLS_SOUTH`), and finding
+ * the stretch at one measures the plot's outline some hundreds of times:
+ * every frame, for every farmer reaping, that was most of the frame. */
+const SWATHES = new Map<number, Swathe>();
+
+function swatheFrom(start: number): Swathe {
+  let found = SWATHES.get(start);
+  if (found) return found;
+  let z = start;
   let west = 0;
   let east = 0;
   const span = (): boolean => {
@@ -170,6 +184,14 @@ function atEdge(id: number, seconds: number, standing: number): Place {
   };
   // Before the first swathe is cut they stand in the plot's north end.
   while (!span()) z += 0.05;
+  found = {z, west, east};
+  SWATHES.set(start, found);
+  return found;
+}
+
+/** Along the edge of the rice still standing, facing it, east and back. */
+function atEdge(id: number, seconds: number, standing: number): Place {
+  const {z, west, east} = swatheFrom(riceEdge(standing) - REAP_REACH);
   const s = gone(id, seconds, east - west);
   const along = s < east - west ? s : (east - west) * 2 - s;
   return {x: west + along, z, to: [0, 1], work: 'reap'};
