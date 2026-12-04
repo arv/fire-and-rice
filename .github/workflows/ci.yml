@@ -36,6 +36,11 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # Before the build, which would quietly make the art anew here: a merge
+      # whose committed art is stale cannot be built where there is no Chrome.
+      - name: The committed art is the art of these sources
+        run: node tools/art/shipArt.mjs --check
+
       - name: Typecheck and build
         run: pnpm build
 
