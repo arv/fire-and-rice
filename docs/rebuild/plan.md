@@ -499,7 +499,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | Better movement (Erik: "Fix his they move too") | Merged: walks with more weight, deeper wind-ups and harder blows, and horses that no longer graze in a fight |
 | Flags and the horse's head (Erik: "Maybe no need for the flag", "could use some more work") | Merged: no flags on foot soldiers, a tall thin one on samurai (`tools/art/lib/backFlag.ts`), and a remodelled head for every horse |
 | Rice paddies (Erik: "More organic natural") | Merged: winding, hand-dug plots drawn as outlines (`PADDY_PLOTS`, `tools/art/lib/outline.ts`), banks that fade into the ground, spider lilies in autumn, snow in winter |
-| Workers who are clearly at their work, in the right spot, for each building (Erik) | In the cloud, five sessions: the rules are in [briefs/workers.md](briefs/workers.md). Done first: a worker can go round several places, with a motion for each |
+| Workers who are clearly at their work, in the right spot, for each building (Erik) | To start in the cloud, five sessions: the rules are in [briefs/workers.md](briefs/workers.md). Done first: a worker can go round several places, with a motion for each |
 | Graphics that appear within a second (Erik: "1 second is your screen budget") | Merged: the village shows 0.7 s into a first visit on the Mac (was 3.0) and 1.6 s at 50 Mbit/s (was 12.4); 26 MB sent in place of 61; a small sign in the corner past a second ([art.md](art.md#start-up-and-the-pack)) |
 | Closer to Battle Realms and Northgard: a study with trials to switch on and off | In the cloud, `look-study`; not for merging as it is |
 
