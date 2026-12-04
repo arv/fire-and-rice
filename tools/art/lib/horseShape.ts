@@ -162,7 +162,14 @@ function parts(): Part[] {
     if (isFront(leg)) {
       out.push(
         // Shoulder muscle, upper arm, forearm.
-        ball(n.upper, [0.17 * s, 1.18, 0.46], [0.14, 0.29, 0.18], 0.08),
+        // The shoulder's mass goes half with the chest: the blade turns
+        // less than the arm under it.
+        ball(
+          `${n.upper}+Chest`,
+          [0.17 * s, 1.18, 0.46],
+          [0.14, 0.29, 0.18],
+          0.08,
+        ),
         limb(n.upper, j.pivot, j.point, 0.1, 0.12, 0.08, 0.85),
         limb(n.upper, j.point, j.mid, 0.12, 0.115, 0.06, 0.9),
         limb(n.mid, at(j.mid, -0.005, 0.01, 0), j.low, 0.116, 0.069, 0.035),
@@ -180,7 +187,12 @@ function parts(): Part[] {
     } else {
       out.push(
         // The great muscle of the haunch, thigh and gaskin.
-        ball(n.upper, [0.16 * s, 1.19, -0.6], [0.165, 0.28, 0.24], 0.09),
+        ball(
+          `${n.upper}+Hips`,
+          [0.16 * s, 1.19, -0.6],
+          [0.165, 0.28, 0.24],
+          0.09,
+        ),
         limb(n.upper, j.pivot, j.point, 0.12, 0.15, 0.09),
         limb(n.upper, j.point, j.mid, 0.17, 0.115, 0.07, 0.82),
         limb(n.mid, j.mid, j.low, 0.132, 0.07, 0.045, 0.85),
@@ -261,7 +273,11 @@ export function weightsAt(
   for (const [i, part] of PARTS.entries()) {
     const w = Math.exp(-(distances[i]! - nearest) / 0.032);
     if (w < 0.02) continue;
-    found.set(part.bone, Math.max(found.get(part.bone) ?? 0, w));
+    // A part named for two bones goes half with each.
+    const shared = part.bone.split('+');
+    for (const bone of shared) {
+      found.set(bone, Math.max(found.get(bone) ?? 0, w / shared.length));
+    }
   }
   const best = [...found].sort((a, b) => b[1] - a[1]).slice(0, 4);
   const sum = best.reduce((s, [, w]) => s + w, 0);
@@ -724,7 +740,7 @@ function mane(coat: Coat): THREE.BufferGeometry[] {
     const z = 0.34 + t * 0.66;
     const y = topOf(z);
     const rise = Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.8));
-    const ragged = (i % 2 ? 0.8 : 1) + (hash(i, 3, 5) - 0.5) * 0.32;
+    const ragged = (i % 3 === 1 ? 0.9 : 1) + (hash(i, 3, 5) - 0.5) * 0.13;
     const tall = (0.045 + 0.115 * rise) * ragged * (i === 0 ? 0.3 : 1);
     const wide = 0.045 + 0.022 * rise;
     const neck = t < 0.45 ? 'Neck1' : 'Neck2';

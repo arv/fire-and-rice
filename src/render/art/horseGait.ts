@@ -55,7 +55,7 @@ export interface HorseGait {
 
 export const HORSE_GAITS: Record<HorseGaitName, HorseGait> = {
   Walk: {
-    stride: 0.34,
+    stride: 0.42,
     lands: {BackL: 0, FrontL: 0.25, BackR: 0.5, FrontR: 0.75},
     duty: {front: 0.6, back: 0.62},
     lift: {front: 0.13, back: 0.1},
@@ -64,13 +64,13 @@ export const HORSE_GAITS: Record<HorseGaitName, HorseGait> = {
     ahead: {front: 0.0, back: 0.05},
   },
   Trot: {
-    stride: 0.7,
+    stride: 0.76,
     lands: {BackL: 0, FrontR: 0, BackR: 0.5, FrontL: 0.5},
-    duty: {front: 0.31, back: 0.31},
-    lift: {front: 0.23, back: 0.18},
-    fold: {front: 1.35, back: 0.95},
+    duty: {front: 0.34, back: 0.34},
+    lift: {front: 0.12, back: 0.11},
+    fold: {front: 1.2, back: 0.8},
     sink: 0.36,
-    ahead: {front: 0.0, back: 0.05},
+    ahead: {front: 0.0, back: 0.07},
   },
   Gallop: {
     stride: 1.05,
@@ -78,7 +78,7 @@ export const HORSE_GAITS: Record<HorseGaitName, HorseGait> = {
     duty: {front: 0.2, back: 0.22},
     lift: {front: 0.38, back: 0.32},
     fold: {front: 1.5, back: 1.15},
-    sink: 0.42,
+    sink: 0.34,
     ahead: {front: 0.03, back: 0.04},
   },
 };
@@ -274,8 +274,8 @@ function foreLeg(leg: Leg, from: P, step: Step): Solved {
   // The shoulder blade slides to let a bearing leg stay straight.
   const give = clamp(
     (far - straight) * (far > straight ? 1 : step.bears),
-    -0.07,
-    0.16,
+    -0.14,
+    0.18,
   );
   const slide = {
     z: ((foot.z - mid.z) / far) * give,
@@ -315,7 +315,7 @@ function hindLeg(leg: Leg, from: P, step: Step): Solved {
   let f = least;
   if (far > stretched) {
     // The hip gives a little.
-    const give = Math.min(0.14, far - stretched);
+    const give = Math.min(0.18, far - stretched);
     pivot = along(from, angle(minus(foot, from)), give);
   } else {
     let lo = least;
@@ -503,17 +503,19 @@ function hoofIn(gait: HorseGait, leg: Leg, t: number): Step {
     (-2 * u3 + 3 * u2) * first +
     (u3 - u2) * speed;
   // Highest early on, as the leg folds, and reaching out before it lands.
-  const high = Math.sin(Math.PI * u ** 0.8) ** 1.1;
+  const high = Math.sin(Math.PI * u ** 0.64) ** 1.25;
   const tuck =
     Math.sin(Math.PI * Math.min(1, u * 1.18) ** 0.62) * smooth(1, 0.86, u);
   const out = Math.sin(Math.PI * smooth(0.62, 1, u));
   return {
     ahead,
-    clear: gait.lift[part] * high,
+    // Up off the ground at once and down onto it at once: a hoof that
+    // hovers looks to skate.
+    clear: gait.lift[part] * high + 0.028 * Math.sin(Math.PI * u) ** 0.6,
     pastern: -gait.fold[part] * tuck + 0.12 * out,
     hoof: -gait.fold[part] * 0.85 * tuck + 0.2 * out,
     // The fore arm comes forward with the knee.
-    reach: front ? 0.4 * gait.lift.front * Math.sin(Math.PI * u) : 0,
+    reach: front ? 0.25 * gait.lift.front * Math.sin(Math.PI * u) : 0,
     bears: 0,
   };
 }
@@ -557,7 +559,7 @@ function gaitPose(name: HorseGaitName, t: number): HorsePose {
   } else if (name === 'Trot') {
     const mid = gait.duty.back / 2;
     // Down into each diagonal, up through the air between.
-    body.y = -0.035 - 0.058 * wave(t, mid, 2);
+    body.y = -0.03 - 0.036 * wave(t, mid, 2);
     body.pitch = 0.016 * wave(t, mid + 0.07, 2);
     body.roll = 0.016 * wave(t, 0.5 + mid);
     hips.roll = -0.045 * wave(t, 0.5 + mid + 0.25);
@@ -591,9 +593,10 @@ function gaitPose(name: HorseGaitName, t: number): HorsePose {
     neck.pitch = 0.22 + 0.12 * wave(t, 0.5) - body.pitch * 0.4;
     neck2.pitch = -0.03 + 0.07 * wave(t, 0.56);
     head.pitch = -0.2 - 0.07 * wave(t, 0.5);
-    tail[0].pitch = 0.76 + 0.13 * wave(t, 0.1);
-    tail[1].pitch = 0.22 + 0.17 * wave(t, 0.22);
-    tail[2].pitch = 0.04 + 0.24 * wave(t, 0.36);
+    // Streaming, its end falling away and whipping after the quarters.
+    tail[0].pitch = 0.6 + 0.12 * wave(t, 0.1);
+    tail[1].pitch = 0.02 + 0.2 * wave(t, 0.24);
+    tail[2].pitch = -0.3 + 0.3 * wave(t, 0.4);
     tail[2].roll = 0.07 * wave(t, 0.5, 2);
     for (const [i, m] of mane.entries()) {
       m.pitch = -0.38 + 0.2 * wave(t, 0.72 + i * 0.08);

@@ -362,18 +362,24 @@ folds at the knee in the air; a hind leg folds at stifle and hock together.
 
 | Clip | What moves | Tiles a cycle |
 |---|---|--:|
-| `Walk` | four beats, hind then fore on each side; quarters and forehand rise in turn, hips and shoulders swing, the head nods | 0.34 |
-| `Trot` | diagonal pairs with a moment in the air between; the body bounces, the neck stays arched, tail and mane lag behind | 0.7 |
+| `Walk` | four beats, hind then fore on each side; quarters and forehand rise in turn, hips and shoulders swing, the head nods | 0.42 |
+| `Trot` | diagonal pairs with a moment in the air between; the body bounces, the neck stays arched, tail and mane lag behind | 0.76 |
 | `Gallop` | hind, hind, fore, fore, then nothing on the ground; the horse rocks | 1.05 |
 | `Idle` | 11 s: rests a hind leg, looks round, flicks ears and tail, lowers its head to graze, shakes it, paws | |
 | `Death` | the forehand goes first, then it rolls onto its off side | |
 
 The game picks the gait by pace (`HORSE_UP`, `HORSE_DOWN`): it walks below
 about 0.6 tiles a second and gallops above about 1.7. At the sim's paces,
-which are unchanged, a pack horse (1.35) trots at about 1.9 strides a second
+which are unchanged, a pack horse (1.35) trots at about 1.8 strides a second
 and a samurai's horse (2.16) gallops at about 2.1; with the foot it trots. So
 **the walk shows only while a horse is slow**: at a pack horse's usual pace it
-would have to take four strides a second.
+would have to take over three strides a second.
+
+The strides, the share of each on the ground and how far the legs swing were
+set against measured horses (2026-12-04): legs reach about 25° either side of
+upright, the knee folds about 90° in the air and the hock about 55°, the body
+rises and falls about 7 cm in the trot, and a hoof is highest early in its
+swing and low as it reaches forward to land.
 
 **Cost** (2026-12-03, one Mac, headless Chrome): the horse mesh went from
 2,182 to 3,850 triangles, the ridden horse from 3,398 to 5,776 and the loaded

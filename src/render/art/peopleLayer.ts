@@ -63,7 +63,7 @@ const SLUNG_GOODS: ReadonlySet<number> = new Set([Good.sake, Good.tea]);
 /** Tiles a second over which a horse goes up from each gait to the next
  * (walk, trot, gallop), and under which it comes back down: a walk at a
  * pack horse's pace would be a scurry, and a gallop a horse going nowhere.
- * At these a walk takes up to 1.8 strides a second. A pack horse trots; a
+ * At these a walk takes up to 1.5 strides a second. A pack horse trots; a
  * samurai's horse gallops, and trots with the foot. */
 const HORSE_UP: readonly [number, number] = [0.62, 1.8];
 const HORSE_DOWN: readonly [number, number] = [0.52, 1.65];
