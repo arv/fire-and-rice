@@ -571,8 +571,14 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
   );
   return (
     // A mouse press must not leave a button focused, or the next Space
-    // would press it again instead of pausing. Tab still focuses.
-    <div class="hud" onMouseDown={e => e.preventDefault()}>
+    // would press it again instead of pausing. Tab still focuses. A slider
+    // or a field is left its press: without it a slider cannot be dragged.
+    <div
+      class="hud"
+      onMouseDown={e => {
+        if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
+      }}
+    >
       <TopBar hooks={props.hooks} />
       <DistributionWindow hooks={props.hooks} />
       <StatisticsWindow />
