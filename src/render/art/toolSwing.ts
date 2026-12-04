@@ -6,6 +6,7 @@
  * has a bone to itself, which hangs from the right hand.
  */
 import * as THREE from 'three';
+import {CAST_NET} from '../../../tools/art/lib/castNet.ts';
 import {closeFist, fistAxes, fistCentre} from '../../../tools/art/lib/unit.ts';
 import type {Rig} from './rig.ts';
 
@@ -84,6 +85,8 @@ const SHAPES: Readonly<Record<string, Shape>> = {
     edge: [1, 0, 0],
     holds: {r: [0, 0, 0.22]},
   },
+  // Held by its middle, the mouth hanging below.
+  [CAST_NET]: {toHead: [0, -1, 0], edge: [1, 0, 0], holds: {r: [0, 0, 0]}},
 };
 
 /** A tool as the design has put it in the right hand. */
@@ -135,6 +138,9 @@ export function heldTool(root: THREE.Object3D): HeldTool | undefined {
     const bone = new THREE.Bone();
     bone.name = 'tool';
     hand.add(bone);
+    // The bone stands as the piece does, so that a clip may also stretch
+    // the piece along its own axes (the cast net).
+    held.matrix.decompose(bone.position, bone.quaternion, bone.scale);
     bone.updateWorldMatrix(false, false);
     bone.attach(held);
     held.updateMatrix();

@@ -284,7 +284,7 @@ function sheaf(x: number, y: number, z: number): Part[] {
 }
 
 /** The hasa racks' posts, along the bank between the first two plots. */
-const RACK: readonly Point[] = [
+export const PADDY_RACK: readonly Point[] = [
   [-3.2, -1.24],
   [-1.97, -1.56],
   [-0.67, -1.26],
@@ -295,12 +295,12 @@ const RACK: readonly Point[] = [
  * twelve it holds. The plots are reaped from the north. */
 function rack(sheaves: number): Part[] {
   const parts: Part[] = [];
-  for (const [x, z] of RACK) {
+  for (const [x, z] of PADDY_RACK) {
     parts.push(block('drum', 'wood', [x, 0.1, z], [0.08, 1.45, 0.08]));
   }
-  for (let i = 1; i < RACK.length; i++) {
-    const [ax, az] = RACK[i - 1]!;
-    const [bx, bz] = RACK[i]!;
+  for (let i = 1; i < PADDY_RACK.length; i++) {
+    const [ax, az] = PADDY_RACK[i - 1]!;
+    const [bx, bz] = PADDY_RACK[i]!;
     const turn = (Math.atan2(az - bz, bx - ax) * 180) / Math.PI;
     parts.push(
       block(
@@ -319,10 +319,17 @@ function rack(sheaves: number): Part[] {
   return parts;
 }
 
+/** Where the winter's straw stacks stand, in the south-west plot, and half
+ * their width. */
+export const PADDY_STACKS: readonly {x: number; z: number; half: number}[] = [
+  {x: -2.7, z: 2.1, half: 0.35},
+  {x: -1.6, z: 2.6, half: 0.35},
+];
+
 /** A stack of straw, kept through the winter, capped with snow. */
-function strawStack(x: number, z: number): Part[] {
+function strawStack({x, z, half}: (typeof PADDY_STACKS)[number]): Part[] {
   return [
-    block('drum', 'straw', [x, BED, z], [0.7, 0.55, 0.7]),
+    block('drum', 'straw', [x, BED, z], [half * 2, 0.55, half * 2]),
     block('point', 'straw', [x, BED + 0.55, z], [0.82, 0.55, 0.82]),
     block('dome', 'cloth', [x, BED + 0.74, z], [0.48, 0.24, 0.48]),
   ];
@@ -491,7 +498,7 @@ function field(stages: readonly PaddyStage[], water: boolean): Part[] {
   }
   if (whole.field === 'stubble') parts.push(...rack(12));
   if (whole.field === 'frozen') {
-    parts.push(...strawStack(-2.7, 2.1), ...strawStack(-1.6, 2.6));
+    parts.push(...PADDY_STACKS.flatMap(strawStack));
   }
   if (whole.weir) parts.push(...weir());
   if (whole.ash) parts.push(...ash());

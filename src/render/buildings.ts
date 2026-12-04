@@ -368,6 +368,7 @@ export class Buildings {
           facing: b.facing,
           floor,
           turn: stance.turn,
+          look: paddy,
         });
       }
     }

@@ -16,6 +16,7 @@ import {STANDING} from './animals.ts';
 import type {ArtLibrary} from './artLibrary.ts';
 import {buildBlock} from './assemble.ts';
 import {buildBackFlag} from './backFlag.ts';
+import {buildCastNet, CAST_NET} from './castNet.ts';
 import {dress, HEAD} from './dress.ts';
 import {buildFish} from './fish.ts';
 import {buildHeadwear} from './headwear.ts';
@@ -373,14 +374,16 @@ async function place(
     ? await library.piece(item.piece)
     : item.fish
       ? buildFish(item.fish)
-      : item.wear
-        ? buildHeadwear(item.wear, team)
-        : buildBlock({
-            block: item.block!,
-            surface: item.surface!,
-            at: [0, 0, 0],
-            size: item.size!,
-          });
+      : item.net
+        ? buildCastNet()
+        : item.wear
+          ? buildHeadwear(item.wear, team)
+          : buildBlock({
+              block: item.block!,
+              surface: item.surface!,
+              at: [0, 0, 0],
+              size: item.size!,
+            });
   if (item.above !== undefined || item.below !== undefined) {
     object.updateMatrixWorld(true);
     object.traverse(child => {
@@ -399,7 +402,7 @@ async function place(
   const joint = bone(body, item.on);
   const holder = new THREE.Group();
   // So that clips can find a tool (render/art/toolSwing.ts).
-  holder.name = item.piece ?? '';
+  holder.name = item.piece ?? (item.net ? CAST_NET : '');
   holder.add(object);
   const grown = item.on === 'head' ? head : 1;
   joint

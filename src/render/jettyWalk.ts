@@ -22,8 +22,9 @@ export interface Place {
 
 /** How near the middle of a hut a fisher works to use its jetty. */
 const REACH = 2.2;
-/** How far short of the tip it stands: its net reaches past the end. */
-const SHORT_OF_TIP = 0.14;
+/** How far short of the tip it stands: its net is cast out past the end,
+ * and hauled up before its toes. */
+export const SHORT_OF_TIP = 0.1;
 /** How far toward the land from the bank it steps on to the planks. */
 const BEFORE_BANK = 0.2;
 /** How near the step on is near enough to be stepping on. */

@@ -23,6 +23,7 @@
  *   deposit=flat|slope|water  lay a deposit of iron sand (more=sulfur,rock beside) on grass, a hillside or a lake shore, and look at it
  *   nopaths=1              strip the trails, so walkers cross grass and leave prints
  *   noclouds=1             no cloud shadows (cloudShade.ts), for comparing pictures
+ *   shore=east|west|north|south  dig water along that side of each fishery and harbour (shore.ts)
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
  */
@@ -46,10 +47,12 @@ import {FrameMeter, type FrameReading} from '../frameMeter.ts';
 import {createMatchView} from '../matchView.ts';
 import {stepTown} from '../town.ts';
 import {makeTown} from './fakeTown.ts';
+import {carveShores, type Shore} from './shore.ts';
 
 const params = new URLSearchParams(location.search);
 const walkers = Number(params.get('walkers') ?? 500);
 const town = makeTown(walkers, Number(params.get('size') ?? 112));
+if (params.has('shore')) carveShores(town, params.get('shore') as Shore);
 const whole = params.has('whole');
 const slope = Number(params.get('slope') ?? 0);
 // A drop of this many tiles on the downhill side of each mine, a step in the

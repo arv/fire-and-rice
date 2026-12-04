@@ -48,9 +48,10 @@ const UPRIGHT: Pose = {
   lowerarm_r: [-0.1, -0.1, 1],
 };
 
-/** The net upright in the right hand, the left arm held clear of the creel. */
-const FISHING: Pose = {
-  ...UPRIGHT,
+/** The gathered net hanging from the right hand, held up before the hip,
+ * and the left arm held clear of the creel. */
+const NETTING: Pose = {
+  ...WORK,
   upperarm_l: [0.55, -1, 0.05],
   lowerarm_l: [0.25, -1, 0.4],
 };
@@ -276,7 +277,15 @@ function worker(
   items: readonly Item[],
   hands?: UnitRecipe['hands'],
 ): UnitRecipe {
-  return {key, name, body: BODY, pose, outfit, items, ...(hands && {hands})};
+  return {
+    key,
+    name,
+    body: BODY,
+    pose,
+    outfit,
+    items,
+    ...(hands && {hands}),
+  };
 }
 
 /** A load between the two hands, or lying across them. */
@@ -335,47 +344,6 @@ const SAPLING: readonly Item[] = [
   block('drum', 'straw', 'hand_l', [0, -0.17, 0.06], [0.16, 0.045, 0.16]),
 ];
 
-/** A long-handled dip net, standing upright beside the fisher. */
-const NET: readonly Item[] = (() => {
-  // Measured from the right hand's joint in the UPRIGHT pose.
-  const foot: Vec3 = [0.064, -0.72, 0.048];
-  const neck: Vec3 = [-0.056, 0.52, 0.048];
-  const radius = 0.22;
-  const lean = 20;
-  // The hoop stands on the pole's tip: its lowest point is the neck itself.
-  const tip = (lean * Math.PI) / 180;
-  const centre: Vec3 = [
-    neck[0],
-    neck[1] + radius * Math.cos(tip),
-    neck[2] + radius * Math.sin(tip),
-  ];
-  // Twelve sides, so that one corner lands at the bottom.
-  const rim = circle(centre, radius, 12, lean);
-  const tail: Vec3 = [centre[0], centre[1] - 0.12, centre[2] - 0.23];
-  const mid = rim.map((p): Vec3 => [
-    (p[0] + tail[0]) / 2,
-    (p[1] + tail[1]) / 2 - 0.03,
-    (p[2] + tail[2]) / 2 - 0.02,
-  ]);
-  return [
-    rod('wood', 'hand_r', foot, neck, 0.035),
-    // The lashing that holds the hoop to the pole.
-    rod(
-      'charred',
-      'hand_r',
-      [neck[0] + 0.004, neck[1] - 0.045, neck[2]],
-      [neck[0], neck[1] + 0.012, neck[2]],
-      0.05,
-    ),
-    ...ring('cutwood', 'hand_r', rim, 0.028),
-    ...rim.flatMap((p, i) => [
-      rod('straw', 'hand_r', p, mid[i]!, 0.008),
-      rod('straw', 'hand_r', mid[i]!, tail, 0.008),
-    ]),
-    ...ring('straw', 'hand_r', mid, 0.008),
-  ];
-})();
-
 /** The priest's purification wand: white paper zigzags on a stick. */
 const WAND: readonly Item[] = [
   rod('cutwood', 'hand_r', [0, -0.14, 0.03], [0, 0.36, 0.11], 0.025),
@@ -424,13 +392,21 @@ const PESTLE: readonly Item[] = [
   rod('cutwood', 'hand_r', [0, 0.07, 0.05], [0, 0.35, 0.05], 0.15),
 ];
 
-/** The harbour master's oar, blade up. */
-const OAR: readonly Item[] = [
-  rod('wood', 'hand_r', [0, -1.05, 0.05], [0, 0.45, 0.05], 0.045),
-  block('box', 'wood', 'hand_r', [0, 0.45, 0.05], [0.075, 0.22, 0.03]),
-  block('box', 'wood', 'hand_r', [0, 0.66, 0.05], [0.12, 0.32, 0.028]),
-  block('dome', 'wood', 'hand_r', [0, 0.975, 0.05], [0.12, 0.13, 0.028]),
-  block('drum', 'charred', 'hand_r', [0, 0.44, 0.05], [0.065, 0.045, 0.065]),
+/** The harbour master's signal flag: white with a red band, on a short
+ * pole that stands upright in the right hand. */
+const SIGNAL_FLAG: readonly Item[] = [
+  rod('wood', 'hand_r', [0, -0.3, 0.05], [0, 0.92, 0.05], 0.032),
+  block('box', 'cloth', 'hand_r', [-0.2, 0.6, 0.05], [0.38, 0.3, 0.014]),
+  block('box', 'vermilion', 'hand_r', [-0.2, 0.7, 0.05], [0.384, 0.09, 0.018]),
+];
+
+/** The tally board, lying on the left hand: pale wood, ruled and written
+ * on. */
+const TALLY_BOARD: readonly Item[] = [
+  block('box', 'cutwood', 'hand_l', [0, 0.03, 0.1], [0.19, 0.014, 0.3]),
+  ...[-0.05, 0, 0.05].map(x =>
+    block('box', 'charred', 'hand_l', [x, 0.044, 0.1], [0.012, 0.003, 0.22]),
+  ),
 ];
 
 /** Straw bound in a sheaf, under the groom's left arm. */
@@ -564,16 +540,18 @@ const WORKERS: readonly UnitRecipe[] = [
     {hem: 0.72, trousers: 0x86827a, sash: 0x6a5a4c},
     [kasa(0.35, 0.2, 0, 0xb4ad9c, true), SICKLE, ...RICE],
   ),
-  // Brown layered hat, dip net and creel.
+  // Brown layered hat, the cast net gathered in the right hand, and a creel.
   worker(
     'fisher',
     'Fisher',
-    FISHING,
+    NETTING,
     {coat: 'vest', cape: true, hem: 0.74, trousers: 0x7b8783, beard: 'full'},
     [
       kasa(0.29, 0.13, 0.7, 0x80695a, true),
-      ...NET,
-      piece('SM_Prop_Basket_01', 'pelvis', [0.21, -0.3, -0.12], {scale: 0.58}),
+      {net: true, on: 'hand_r', at: [0, 0, 0.07]},
+      piece('SM_Prop_Basket_01', 'pelvis', [0.21, -0.3, -0.12], {
+        scale: 0.58,
+      }),
     ],
   ),
   // Topknot, a tall pack frame with a bolt of red cloth on top.
@@ -652,7 +630,9 @@ const WORKERS: readonly UnitRecipe[] = [
     [
       hair('SM_Chr_Attach_Hair_09'),
       headband(RED),
-      piece('SM_Prop_Basket_02', 'hand_r', [0.16, -0.09, 0.12], {scale: 0.62}),
+      piece('SM_Prop_Basket_02', 'hand_r', [0.16, -0.09, 0.12], {
+        scale: 0.62,
+      }),
       block('dome', 'charred', 'hand_r', [0.16, -0.03, 0.12], [0.3, 0.17, 0.3]),
     ],
     CLASPING,
@@ -783,32 +763,43 @@ const WORKERS: readonly UnitRecipe[] = [
     {hem: 0.7, trousers: 0x8a8780, sash: 0x646159, mask: 0xb9b2a2},
     [kerchief(0x77736a), ...PESTLE],
   ),
-  // Flat black lacquered hat, an oar, a chart at the belt.
+  // Flat black lacquered hat, the signal flag that boats are waved in with,
+  // the tally board, and a chart at the belt.
   worker(
     'harbourMaster',
     'Harbour master',
-    UPRIGHT,
+    UPRIGHT_BOTH,
     {hem: 0.46, trousers: 0x5c6266, sash: 0x9b3c2d, beard: 'full'},
     [
       hat('SM_Prop_Hat_03', 0.176, 1, 'charred'),
-      ...OAR,
+      ...SIGNAL_FLAG,
+      ...TALLY_BOARD,
       piece('SM_Prop_Scroll_01', 'pelvis', [0.19, 0.08, 0.1], {
         rotate: [0, 0, 60],
         scale: 0.7,
       }),
     ],
+    {hand_l: 'under'},
   ),
-  // White head cloth, a basket of leaves on the back, sickle.
+  // White head cloth, a basket of leaves on the back, both hands free to
+  // pick, and the sickle through the sash behind.
   worker(
     'teaFarmer',
     'Tea farmer',
-    WORK,
+    STAND,
     {hem: 0.7, trousers: 0x888d66, sash: 0xbcab6b},
     [
       kerchief(WHITE),
-      SICKLE,
-      piece('SM_Prop_Basket_01', 'spine_03', [0, -0.34, -0.33], {scale: 0.75}),
-      piece('SM_Gen_Env_Fern_01', 'spine_03', [0, 0.09, -0.33], {scale: 0.36}),
+      piece('SM_Prop_Tool_Sickle_01', 'pelvis', [-0.01, 0.22, -0.16], {
+        rotate: [90, -30, 0],
+        scale: 0.8,
+      }),
+      piece('SM_Prop_Basket_01', 'spine_03', [0, -0.34, -0.33], {
+        scale: 0.75,
+      }),
+      piece('SM_Gen_Env_Fern_01', 'spine_03', [0, 0.09, -0.33], {
+        scale: 0.36,
+      }),
       ...straps('wood'),
     ],
   ),

@@ -40,6 +40,8 @@ export interface Item {
   /** A piece of the pack, a code-built block with its size, or a fish of
    * this length held by the tail. */
   fish?: number;
+  /** The fisher's cast net, gathered (lib/castNet.ts). */
+  net?: true;
   /** A hat or a head cloth made by code (lib/headwear.ts), which sits on the
    * skull by itself: `at` is usually nothing. */
   wear?: Headwear;

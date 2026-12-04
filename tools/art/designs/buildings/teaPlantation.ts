@@ -11,7 +11,7 @@
  * grass runs up to the field's ragged edge.
  */
 import {house, piece} from '../../recipes/kit.ts';
-import type {BuildingRecipe} from '../../recipes/types.ts';
+import type {BuildingRecipe, WorkPlace} from '../../recipes/types.ts';
 
 /** The tilled soil, a little over the ground. */
 const SOIL = 0.04;
@@ -45,13 +45,60 @@ function contour(
   return points;
 }
 
-const lines = ROWS.map(({z, west, east}, k) => contour(z, west, east, k));
+/** How far south row `k` lies where it is `x` east. */
+function rowAt(k: number, x: number): number {
+  const t = (x + 1) / 3;
+  return ROWS[k]!.z - (0.55 + 0.06 * k) * (1 - t * t) + 0.3;
+}
+
+/** The hedges' middle lines, north to south. */
+export const TEA_ROWS = ROWS.map(({z, west, east}, k) =>
+  contour(z, west, east, k),
+);
+
+/** The hedges' width and height. */
+export const TEA_HEDGE = {width: 0.95, height: 0.7} as const;
+
+/** How far from the middle of the path the picker stands, toward the hedge
+ * picked from. */
+const TOWARD = 0.05;
+
+/** A place in the earth path south of row `k`, `x` east, picking from the
+ * hedge to the south or the one to the north. */
+function picking(k: number, x: number, from: 'south' | 'north'): WorkPlace {
+  const middle = (rowAt(k, x) + rowAt(k + 1, x)) / 2;
+  const south = from === 'south';
+  return {
+    x,
+    z: middle + (south ? TOWARD : -TOWARD),
+    face: south ? 0 : 180,
+    up: SOIL,
+    seconds: 11,
+  };
+}
+
+/** The picker's round. It comes in from the door by the path along the rows'
+ * ends, picks from the end of the last hedge at the mouth of the path between
+ * the fourth and fifth rows, and goes along that path and back, picking from
+ * one hedge and then the other. The way between two places is walked
+ * straight, so each leg keeps to the earth. */
+export const TEA_ROUND: readonly WorkPlace[] = [
+  {x: 2.1, z: 2.8, face: 304, up: SOIL, seconds: 9},
+  picking(3, 0.7, 'south'),
+  picking(3, -0.4, 'north'),
+  picking(3, -1.5, 'south'),
+  picking(3, -2.6, 'north'),
+  picking(3, -1.5, 'north'),
+  picking(3, -0.4, 'south'),
+  picking(3, 0.7, 'north'),
+];
 
 const teaPlantation: BuildingRecipe = {
   key: 'teaPlantation',
   name: 'Tea plantation',
   size: 2,
   tell: 'rows of rounded, clipped tea hedges curving across the slope',
+  post: TEA_ROUND,
   parts: [
     {
       field: {
@@ -70,9 +117,8 @@ const teaPlantation: BuildingRecipe = {
         tufts: 0.5,
         rows: [],
         hedges: {
-          lines,
-          width: 0.95,
-          height: 0.7,
+          lines: TEA_ROWS,
+          ...TEA_HEDGE,
           dark: 0x1d3816,
           light: 0x34622a,
           flush: 0x8aac44,

@@ -3,9 +3,10 @@ import type {Mover, WorkStyle} from './clips.ts';
  * Each trade at its work, over the design's own pose. What a trade has in its
  * hands stays in them: only a free hand gestures.
  */
-import {handTo, mix, pulse, ramp, stance, vec} from './poseHelpers.ts';
+import {handTo, pulse, ramp, stance, vec} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
 import {between, placement, spotOn, wield} from './toolSwing.ts';
+import {fieldsSeconds, fieldsWork} from './workClipsFields.ts';
 import {LAND_SECONDS, landWork} from './workClipsLand.ts';
 
 const TAU = Math.PI * 2;
@@ -22,10 +23,6 @@ export function workSeconds(style: WorkStyle): number {
       return LAND_SECONDS[style];
     case 'pound':
       return 1.2;
-    case 'reap':
-      return 1.6;
-    case 'dip':
-      return 2.4;
     case 'tend':
       return 3.6;
     case 'trade':
@@ -34,6 +31,8 @@ export function workSeconds(style: WorkStyle): number {
       return 4.8;
     case 'read':
       return 4;
+    default:
+      return fieldsSeconds(style);
   }
 }
 
@@ -51,16 +50,6 @@ export function stride(rig: Rig): void {
   rig.turn('thigh_r', 'x', 14);
   rig.turn('calf_r', 'x', 10);
   rig.shift(0, -0.06, 0);
-}
-
-/** Knees bent and the hips lowered by `drop` metres. */
-function crouch(rig: Rig, drop: number, bend: number): void {
-  rig.shift(0, -drop, 0);
-  for (const side of ['l', 'r'] as const) {
-    rig.turn(`thigh_${side}`, 'x', -bend);
-    rig.turn(`calf_${side}`, 'x', bend * 1.9);
-    rig.turn(`foot_${side}`, 'x', -bend * 0.9);
-  }
 }
 
 /** Down on the right knee, the left foot forward. */
@@ -113,40 +102,6 @@ function hammering(rig: Rig, t: number, {tool, swing}: Mover): void {
     [0, 0.4, 0.9],
   );
   wield(rig, tool, between(down, raised, up), false);
-}
-
-/**
- * Reaping bent right over: the left hand takes a bunch of stalks low down,
- * the sickle comes round them and is drawn in, and the bunch is lifted.
- */
-function reaping(rig: Rig, t: number, {tool}: Mover): void {
-  const cut = ramp(t, 0.3, 0.55);
-  const lift = pulse(t, 0.58, 0.74, 0.82, 1);
-  stance(rig, {
-    hips: [0, -0.26 + 0.06 * lift, -0.14],
-    l: [0.08, 0.16],
-    r: [-0.08, -0.06],
-    toes: [10, -14],
-  });
-  bendOver(rig, 64 - 24 * lift, 38);
-  rig.turn('spine_02', 'y', mix(-14, 16, cut) * (1 - lift));
-  // The stalks, in front of the left foot.
-  const bunch = vec(0.08, 0.28 + 0.34 * lift, 0.56 - 0.1 * lift);
-  handTo(rig, 'l', bunch, 1, vec(1, 0.2, 0));
-  if (!tool) return;
-  const out = placement(
-    tool,
-    vec(-0.4, 0.34, 0.42),
-    [0.2, -0.1, 1],
-    [1, 0, -0.2],
-  );
-  const drawn = placement(
-    tool,
-    vec(-0.14, 0.24, 0.28),
-    [0.9, -0.08, 0.45],
-    [0.45, 0, -0.9],
-  );
-  wield(rig, tool, between(out, drawn, cut * (1 - ramp(t, 0.86, 1))), false);
 }
 
 /** Kneeling at the fire: raking at it, feeding it, and sitting back to
@@ -257,7 +212,6 @@ function reading(rig: Rig, t: number): void {
 
 export function working(rig: Rig, t: number, mover: Mover): void {
   const {work: style} = mover;
-  const wave = Math.sin(t * TAU);
   switch (style) {
     case 'chop':
     case 'pick':
@@ -266,28 +220,8 @@ export function working(rig: Rig, t: number, mover: Mover): void {
       return landWork(rig, t, mover);
     case 'hammer':
       return hammering(rig, t, mover);
-    case 'reap':
-      return reaping(rig, t, mover);
     case 'pound':
       return pounding(rig, t);
-    case 'dip': {
-      // 0 with the net held out over the water, 1 with it in.
-      const down = 0.5 + 0.5 * wave;
-      const spine = 16 + 18 * down;
-      const upper = -38 + 12 * down;
-      const lower = 6;
-      stride(rig);
-      crouch(rig, 0.08 + 0.12 * down, 14 + 14 * down);
-      rig.turn('spine_01', 'x', spine);
-      rig.turn('neck_01', 'x', -spine * 0.5);
-      rig.turn('upperarm_r', 'x', upper);
-      rig.turn('lowerarm_r', 'x', lower);
-      // About the wrist, the net from upright to out and down ahead: this
-      // many degrees forward of upright, whatever the arm and back do.
-      rig.turn('hand_r', 'x', 100 + 40 * down - spine - upper - lower);
-      rig.turn('spine_02', 'y', 8 * Math.sin(t * TAU * 2));
-      return;
-    }
     case 'tend':
       return tending(rig, t, mover);
     case 'trade':
@@ -298,5 +232,7 @@ export function working(rig: Rig, t: number, mover: Mover): void {
       return praying(rig, t);
     case 'read':
       return reading(rig, t);
+    default:
+      return fieldsWork(rig, t, mover);
   }
 }

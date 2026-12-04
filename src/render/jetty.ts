@@ -46,7 +46,7 @@ const STAGE_PAST_TILE = 0.1;
 /** The planks over the highest ground under them, and at least this far
  * over the water. */
 const CLEAR = 0.02;
-const OVER_WATER = 0.12;
+export const OVER_WATER = 0.12;
 /** How near its own tile's corner a deck may brush the land beside it: the
  * only way to water that lies cornerwise. */
 const CORNER_CENTRE = 0.1;

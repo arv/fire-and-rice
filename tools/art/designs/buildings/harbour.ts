@@ -20,7 +20,13 @@
 import {block, house, piece} from '../../recipes/kit.ts';
 import {stick} from '../../recipes/kitTrade.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
-import type {BuildingRecipe, Part, Surface, Vec3} from '../../recipes/types.ts';
+import type {
+  BuildingRecipe,
+  Part,
+  Surface,
+  Vec3,
+  WorkPlace,
+} from '../../recipes/types.ts';
 
 /** The ground the cargo and the lantern stand on. */
 const YARD = 0;
@@ -231,11 +237,15 @@ function nightLantern(x: number, z: number): Part[] {
   ];
 }
 
+/** The bales and the sake that the master checks against the tally. */
+const BALES: Vec3 = [-4.75, YARD, 2.55];
+const SAKE: Vec3 = [-2.95, YARD, 2.45];
+
 /** Rice, sake and boxed goods waiting for a boat. */
 const cargo: Part[] = [
   // Rice bales by the west end of the storehouse, and the sake beside them.
-  piece('SM_Prop_StrawBag_Pile_01', [-4.75, YARD, 2.55], 8, 0.9),
-  piece('SM_Prop_Sake_Barrel_Stack_01', [-2.95, YARD, 2.45], -6),
+  piece('SM_Prop_StrawBag_Pile_01', BALES, 8, 0.9),
+  piece('SM_Prop_Sake_Barrel_Stack_01', SAKE, -6),
   piece('SM_Gen_Prop_Rope_02', [-3.55, YARD, 3.35], 0, 0.5),
   // Under the crane, the goods it lifts.
   piece('SM_Gen_Prop_Crate_02', [1.6, YARD, 2.75], 84, 0.8),
@@ -250,12 +260,43 @@ const cargo: Part[] = [
 
 const banner: Part = {flag: true, at: [-5.35, YARD, 3.55], height: 3.6};
 
+/** The middle of what the master counts, and where it is counted from: off
+ * to one side, so that the pointing and the tally are seen side on, whichever
+ * way the storehouse is turned. */
+const COUNTED = {x: (BALES[0] + SAKE[0]) / 2, z: (BALES[2] + SAKE[2]) / 2};
+const TALLY = {x: -2.6, z: 3.85};
+
+/**
+ * The master's round: before the bales and the sake by the storehouse,
+ * counting them against the tally, and hailing a boat (the second of its
+ * motions). Where the game has laid a pier, the hailing is done from out on
+ * its planks (src/render/pierWalk.ts); the place here is for a harbour whose
+ * sea has gone, at the seaward edge of the yard.
+ */
+export const HARBOUR_ROUND: readonly WorkPlace[] = [
+  {
+    ...TALLY,
+    face:
+      (Math.atan2(COUNTED.x - TALLY.x, COUNTED.z - TALLY.z) * 180) / Math.PI +
+      360,
+    up: YARD,
+    work: 0,
+    seconds: 21,
+  },
+  {x: 0, z: 4.8, face: 0, up: YARD, work: 1, seconds: 19},
+];
+
+/** The yard before the storehouse, in metres: how far south its front wall
+ * stands, and what is counted there. */
+export const HARBOUR_YARD = {front: FRONT, cargo: [BALES, SAKE]} as const;
+
 const harbour: BuildingRecipe = {
   key: 'harbour',
   name: 'Harbour',
   size: 3,
   tell: 'a blue-roofed storehouse, a timber crane and a stone night lantern',
   noFooting: true,
+  post: HARBOUR_ROUND,
   parts: [...store, ...crane(), ...nightLantern(4.75, 2.95), ...cargo, banner],
 };
 

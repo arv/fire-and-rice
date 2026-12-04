@@ -1,3 +1,4 @@
+import {METRES_PER_TILE} from '../../tools/art/recipes/types.ts';
 /**
  * Where a fisher is drawn while it fishes. The sim stands it in the middle of
  * a tile beside the fish, half a tile or more from the water: two metres at
@@ -9,15 +10,19 @@ import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
 import {schoolAt} from './art/landscapePlan.ts';
+import {CAST_OUT, CAST_WATER, FISHER_WORKS} from './art/workClipsFields.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
 
 /** How far under the surface the bed is where it stops: the water shows
  * solid there, over the thighs. (Ground corners are means, so a bank's first
  * water tile shelves from nothing at its edge to its full depth at the far
  * side.) */
-const WADE = 0.17;
-/** How near the school it walks: the net reaches the rest. */
-const CAST = 0.24;
+const WADE = CAST_WATER.castWading / METRES_PER_TILE;
+/** How near the school it walks: the net is cast the rest of the way, and
+ * falls over the fish. */
+const CAST = CAST_OUT / METRES_PER_TILE;
+/** One who wades casts as one does who stands in water. */
+const WADING = FISHER_WORKS.indexOf('castWading');
 /** The furthest from the middle of its own tile, in tiles. */
 const MOST_FAR = 1.6;
 const STEP = 0.01;
@@ -27,6 +32,8 @@ export interface FishingSpot {
   y: number;
   /** Toward the fish, as the view turns people: 0 is south. */
   heading: number;
+  /** Which of its trade's motions is made there, if not the first. */
+  work?: number;
 }
 
 type ShoreMap = Pick<
@@ -110,5 +117,5 @@ export function fishingSpot(
   const heading = best.fish
     ? Math.atan2(goalX - sx, goalY - sy)
     : Math.atan2(ux, uy);
-  return {x: sx, y: sy, heading};
+  return {x: sx, y: sy, heading, work: WADING};
 }

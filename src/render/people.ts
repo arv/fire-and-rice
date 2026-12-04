@@ -49,6 +49,7 @@ import {
 import {SELECTION, WALL} from './palette.ts';
 import {follow, turnToward, type Follow, type Turning} from './peopleMotion.ts';
 import {pierAt, type Pier} from './pier.ts';
+import {HAILING, hailingSpot, pierDeck, pierOf} from './pierWalk.ts';
 import {postAt, postSpot, type PostSpot, type Posts} from './postSpot.ts';
 import {
   LOOK_CLOCK,
@@ -377,6 +378,16 @@ export class People {
         const at = postAt(this.#posts, x, z, profession);
         if (at) {
           post = postSpot(at, clock / 1000, action === UnitAction.work);
+          // A harbour master hails a boat from out on the pier.
+          const pier =
+            profession === Job.harbourMaster && post.work === HAILING
+              ? pierOf(this.#piers(), at)
+              : null;
+          if (pier) {
+            boards = pierDeck(pier, at, owner);
+            spot = hailingSpot(pier);
+            post = null;
+          }
         }
       }
       // The jetty it is on, or making for.
@@ -527,7 +538,7 @@ export class People {
           moving,
           speed,
           action,
-          work: post?.work ?? 0,
+          work: post?.work ?? field?.work ?? spot?.work ?? 0,
           ability: (latest.aux[row + flagsAt]! & FLAG_ABILITY) !== 0,
           cooling: (latest.aux[row + flagsAt]! & FLAG_COOLING) !== 0,
           attacking: latest.aux[row + orderAt] === Order.attack,

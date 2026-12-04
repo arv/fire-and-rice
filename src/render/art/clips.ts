@@ -38,6 +38,13 @@ import {
   type HeldTool,
 } from './toolSwing.ts';
 import {working, workSeconds} from './workClips.ts';
+import {
+  FARMER_WORKS,
+  FISHER_WORKS,
+  HARBOUR_WORKS,
+  TEA_WORKS,
+  type FieldsStyle,
+} from './workClipsFields.ts';
 
 export type ClipName =
   | 'walk'
@@ -63,15 +70,14 @@ export type WorkStyle =
   | 'pick'
   | 'dig'
   | 'hammer'
-  | 'reap'
   | 'pound'
-  | 'dip'
   | 'tend'
   | 'plant'
   | 'trade'
   | 'purify'
   | 'pray'
-  | 'read';
+  | 'read'
+  | FieldsStyle;
 
 /** The roles that have clips of their own. */
 export type Role = 'civilian' | 'ashigaru' | 'musketeer' | 'rider';
@@ -98,6 +104,14 @@ export function workClip(n: number): ClipName {
  * tools/art/recipes/types.ts). */
 export function workStyles(key: string): readonly WorkStyle[] {
   switch (key) {
+    case 'farmer':
+      return FARMER_WORKS;
+    case 'teaFarmer':
+      return TEA_WORKS;
+    case 'fisher':
+      return FISHER_WORKS;
+    case 'harbourMaster':
+      return HARBOUR_WORKS;
     default:
       return [workStyle(key)];
   }
@@ -117,18 +131,20 @@ export function workStyle(key: string): WorkStyle {
     case 'swordsmith':
       return 'hammer';
     case 'farmer':
-    case 'teaFarmer':
       return 'reap';
+    case 'teaFarmer':
+      return 'pluck';
     case 'miller':
       return 'pound';
     case 'fisher':
-      return 'dip';
+      return 'cast';
     case 'forester':
       return 'plant';
     case 'merchant':
-    case 'harbourMaster':
     case 'teaMaster':
       return 'trade';
+    case 'harbourMaster':
+      return 'tally';
     case 'priest':
       return 'purify';
     case 'monk':
