@@ -1,0 +1,18 @@
+import {describe, expect, it} from 'vitest';
+import {DEFAULT_SETTINGS, parseSettings} from './viewSettings.ts';
+
+describe('parseSettings', () => {
+  it('reads back what was stored', () => {
+    const held = {showFps: true};
+    expect(parseSettings(JSON.stringify(held))).toEqual(held);
+  });
+
+  it('takes the defaults for what is missing or wrong', () => {
+    for (const stored of [null, '', 'nonsense', 'null', '7', '{}']) {
+      expect(parseSettings(stored)).toEqual(DEFAULT_SETTINGS);
+    }
+    expect(parseSettings('{"showFps":"yes","soft":true}')).toEqual(
+      DEFAULT_SETTINGS,
+    );
+  });
+});

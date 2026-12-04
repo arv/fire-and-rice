@@ -4,7 +4,6 @@
  * people and their limit, the tier, and the chosen policies.
  */
 import {For, Show, createMemo, createUniqueId, type JSX} from 'solid-js';
-import {SoundControl} from '../audio/SoundControl';
 import {
   SEASON_NAMES,
   seasonAt,
@@ -21,6 +20,7 @@ import {stillPlaying} from './endView';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph, type GlyphName} from './icons';
 import {PolicyButton, PolicySheet} from './Policies';
+import {SETTINGS_DIALOG} from './SettingsDialog.tsx';
 import {Stack} from './Stack';
 import {useMe} from './standing';
 import {StatisticsButton} from './Statistics';
@@ -48,6 +48,7 @@ import {
   TIER_WORDS,
   TYPHOON_WORDS,
 } from './tooltipText';
+import {viewSettings} from './viewSettings.ts';
 
 const SEASON_GLYPHS: readonly GlyphName[] = [
   'spring',
@@ -241,10 +242,10 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
       <div class="controls">
         <DistributionButton />
         <StatisticsButton />
-        {/* For whoever tunes the game: ?admin in the address. Its room
-            is kept from the start: the first reading comes a moment into
-            the match. */}
-        <Show when={SHOW_FPS}>
+        {/* For whoever tunes the game (?admin in the address) or asks for
+            it in the settings. Its room is kept from the start: the
+            first reading comes a moment into the match. */}
+        <Show when={ADMIN || viewSettings().showFps}>
           <Info
             class="fps faint"
             classList={{waiting: !frameReading()}}
@@ -276,15 +277,14 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             </For>
           </div>
         </Show>
-        <SoundControl />
         <GameMenu hooks={props.hooks} />
       </div>
     </header>
   );
 }
 
-/** Whether the frame counter shows: with ?admin in the address. */
-const SHOW_FPS = new URLSearchParams(location.search).has('admin');
+/** The frame counter always shows with ?admin in the address. */
+const ADMIN = new URLSearchParams(location.search).has('admin');
 
 /**
  * The Menu button and the list under it: saving, surrender or the result,
@@ -312,7 +312,7 @@ function GameMenu(props: {hooks: HudHooks}): JSX.Element {
     <>
       <TipButton
         class="menu-button"
-        tip="Save, surrender, or leave for the start menu."
+        tip="Save, settings, surrender, or leave for the start menu."
         attr:commandfor={id}
         attr:command="toggle-popover"
       >
@@ -357,6 +357,15 @@ function GameMenu(props: {hooks: HudHooks}): JSX.Element {
             Save replay
           </button>
         </Show>
+        {/* Showing it puts this list away. */}
+        <button
+          type="button"
+          attr:commandfor={SETTINGS_DIALOG}
+          attr:command="show-modal"
+        >
+          <Glyph name="settings" />
+          Settings…
+        </button>
         <Show when={end() && endClosed() !== null}>
           <button
             type="button"

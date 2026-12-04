@@ -174,9 +174,22 @@ export function groundMaterial(
           // that the edge breaks into bites and crumbs but the track holds.
           // Where many walk it is worn wider and barer.
           float busy = pv.g;
+          // The grain is the soil's, without its color, and held down so that
+          // its stones do not show as pale spots.
+          float grain = mix(1.0, clamp(dot(dirt, vec3(0.333)), 0.5, 1.2), 0.6);
+          grain *= 1.0 + near.b * 0.22;
+          // How fine the pebbles' cells are on the screen, asked here: a
+          // slope is not to be had inside a branch.
+          vec2 cell = at * 11.0;
+          float cellWidth = length(fwidth(cell));
+          // Off the trails' picture altogether (most of the land), all of
+          // the below comes to nothing, to the bit: it is left out there.
+          float field = 0.0;
+          float worn = 0.0;
+          if (pv.r > 0.0) {
           float loose = min(pv.r * 5.0, 1.0) * (1.0 - pv.r * pv.r * 0.75);
-          float field = pv.r + (jag * 0.85 - max(tip, 0.0) * 0.45) * loose + busy * 0.1 * min(pv.r * 4.0, 1.0);
-          float worn = smoothstep(0.24, 0.82, field);
+          field = pv.r + (jag * 0.85 - max(tip, 0.0) * 0.45) * loose + busy * 0.1 * min(pv.r * 4.0, 1.0);
+          worn = smoothstep(0.24, 0.82, field);
           // Grass that has taken root again inside it, in clumps with
           // blades: fewer where it is busy.
           float tuft = smoothstep(0.08 + busy * 0.16, 0.26 + busy * 0.16, broad.r + near.r * 0.45)
@@ -188,10 +201,6 @@ export function groundMaterial(
             * smoothstep(-0.25, 0.2, near.g + near.b * 0.4);
           vec3 flattened = mix(diffuseColor.rgb, uTrampled * turf, ${TRAMPLE_TINT.toFixed(2)});
           diffuseColor.rgb = mix(diffuseColor.rgb, flattened, pressed * ${TRAMPLE.toFixed(2)} * (1.0 - worn));
-          // The grain is the soil's, without its color, and held down so that
-          // its stones do not show as pale spots.
-          float grain = mix(1.0, clamp(dot(dirt, vec3(0.333)), 0.5, 1.2), 0.6);
-          grain *= 1.0 + near.b * 0.22;
           // Down its middle the line that is walked, single file: packed
           // hard and darker, the more so the busier. Its shoulders are the
           // loose dry earth kicked aside, paler.
@@ -204,13 +213,12 @@ export function groundMaterial(
           trail = mix(trail, uTrodden * 0.86, line * (0.35 + busy * 0.4));
           // Pebbles the feet have turned up, close up only: a few small
           // stones in a cell of many, pale on top with a shadow off the sun.
-          vec2 cell = at * 11.0;
           vec2 home = floor(cell);
           float pick = fract(sin(dot(home, vec2(41.31, 289.17))) * 15734.27);
           vec2 sat = vec2(fract(pick * 37.1), fract(pick * 91.7)) - 0.5;
           vec2 off = (fract(cell) - 0.5 - sat * 0.5) / (0.1 + 0.12 * fract(pick * 13.3));
           float pebble = step(0.72, pick) * smoothstep(0.3, 0.75, worn)
-            * (1.0 - smoothstep(0.3, 0.7, length(fwidth(cell))));
+            * (1.0 - smoothstep(0.3, 0.7, cellWidth));
           float stone = (1.0 - smoothstep(0.75, 1.0, length(off * vec2(1.0, 1.3)))) * pebble;
           float under = (1.0 - smoothstep(0.6, 1.1, length((off - vec2(0.45, -0.3)) * vec2(1.0, 1.3)))) * pebble;
           trail *= 1.0 - under * (1.0 - stone) * 0.35;
@@ -227,19 +235,26 @@ export function groundMaterial(
           // side.
           float lip = smoothstep(0.05, 0.3, pv.r) - smoothstep(0.35, 0.7, pv.r);
           groundBump = -smoothstep(0.3, 0.95, pv.r + near.g * 0.15) * (0.014 + busy * 0.014) + lip * 0.004;
+          }
           // Beneath and round a building: earth packed hard, ragged at its
           // edge, the grass trodden thin beyond it, and the foot of the
           // walls in shade.
-          float yardField = pv.b + (jag * 0.9 - max(tip, 0.0) * 0.45) * min(pv.b * 4.0, 1.0) * (1.0 - pv.b * pv.b * 0.6);
-          float packed = smoothstep(0.34, 0.8, yardField);
+          // Likewise nothing where the yards' picture is empty.
+          float yardField = 0.0;
+          float packed = 0.0;
+          float thin = 0.0;
+          if (pv.b > 0.0) {
+          yardField = pv.b + (jag * 0.9 - max(tip, 0.0) * 0.45) * min(pv.b * 4.0, 1.0) * (1.0 - pv.b * pv.b * 0.6);
+          packed = smoothstep(0.34, 0.8, yardField);
           packed *= 1.0 - smoothstep(0.0, 0.4, tip) * 0.5 * (1.0 - smoothstep(0.85, 1.0, pv.b));
-          float thin = smoothstep(0.0, 0.6, pv.b + (near.g + near.r * 0.6) * min(pv.b * 6.0, 1.0));
+          thin = smoothstep(0.0, 0.6, pv.b + (near.g + near.r * 0.6) * min(pv.b * 6.0, 1.0));
           diffuseColor.rgb = mix(diffuseColor.rgb, uTrampled * turf, thin * 0.5 * (1.0 - packed));
           vec3 yardEarth = mix(uTrodden, uEarth, clamp(0.3 + broad.g * 1.2, 0.0, 1.0)) * mix(1.0, clamp(dot(dirt, vec3(0.333)), 0.5, 1.2), 0.6);
           // Paler and greyer than a trail, so that a building stands on its
           // yard as on a clearing; the foot of its walls keeps its shade.
           yardEarth = mix(yardEarth, vec3(0.5, 0.45, 0.36) * (0.92 + broad.g * 0.5) * mix(1.0, clamp(dot(dirt, vec3(0.333)), 0.7, 1.15), 0.5), 0.75);
           diffuseColor.rgb = mix(diffuseColor.rgb, yardEarth, packed * 0.9);
+          }
           diffuseColor.rgb *= 1.0 - pv.a * 0.55;
           bare = max(bare, worn);
           // The year turns the grass, and only the grass: not the soil, the

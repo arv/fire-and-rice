@@ -406,6 +406,24 @@ export function createMatchView(
     mark('art-on');
   };
 
+  // For measuring from the dev server's page (tools/art/bench.ts --eval):
+  // the parts of the view, to switch off one at a time. No build has it.
+  if (import.meta.env.DEV) {
+    Object.assign(globalThis, {
+      __match: {
+        scene,
+        renderer,
+        sun,
+        camera,
+        ground,
+        grass,
+        landscape,
+        buildings,
+        people,
+        goods,
+      },
+    });
+  }
   const frames = new FramesInFlight(
     renderer.getContext() as WebGL2RenderingContext,
   );
