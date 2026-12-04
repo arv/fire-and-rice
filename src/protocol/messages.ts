@@ -238,11 +238,14 @@ export interface MissionSnap {
   progress: {have: number; want: number}[];
 }
 
-/** What a boat has aboard, which its unit row cannot say: for drawing. */
-export interface BoatCargo {
-  /** The boat's unit id. */
+/** What a boat has aboard or a pack horse on its back, which its unit row
+ * cannot say, and who has a horse on the rope: for drawing. */
+export interface Cargo {
+  /** The boat's or the horse's unit id. */
   id: EntityId;
   goods: GoodAmounts;
+  /** The carrier leading a horse, once he has reached it. */
+  leader?: EntityId;
 }
 
 export interface StructuralUpdate {
@@ -261,8 +264,9 @@ export interface StructuralUpdate {
   /** Rain and the typhoon announced or raging. The same for every seat.
    * Absent = unchanged. */
   weather?: Weather;
-  /** Every loaded boat the seat may see. Absent = unchanged. */
-  cargo?: BoatCargo[];
+  /** Every loaded boat and every loaded or led pack horse the seat may
+   * see. Absent = unchanged. */
+  cargo?: Cargo[];
   /** New samples for the statistics screen. */
   stats?: StatsUpdate;
   events: GameEvent[];

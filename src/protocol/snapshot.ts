@@ -12,6 +12,7 @@ import type {BuildingTypeId, EntityId, Owner} from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {MIRRORED_GRIDS} from '../sim/map.ts';
 import {awayByBuilding} from '../sim/systems/harvestLeave.ts';
+import {packLoad, trainsSlice} from '../sim/systems/logisticsJobs.ts';
 import {distributionsOf} from '../sim/systems/logisticsPriorities.ts';
 import {
   buyView,
@@ -31,7 +32,7 @@ import {stipendOwed} from '../sim/systems/stipendArrears.ts';
 import {getSlice} from '../sim/systems/system.ts';
 import {isDead, type Building, type Unit, type World} from '../sim/world.ts';
 import type {
-  BoatCargo,
+  Cargo,
   BuildingSnap,
   MapSnapshot,
   PlayerSnap,
@@ -281,14 +282,20 @@ export function snapPlayers(world: World): PlayerSnap[] {
   });
 }
 
-/** What every loaded boat has aboard. */
-export function snapCargo(world: World): BoatCargo[] {
-  const out: BoatCargo[] = [];
+/** What every loaded boat has aboard, and every pack horse that is loaded
+ * or led. */
+export function snapCargo(world: World): Cargo[] {
+  const out: Cargo[] = [];
   for (const [id, lines] of getSlice(world, cargoSlice)) {
     if (lines.length === 0) continue;
     const goods: GoodAmounts = {};
     for (const line of lines) addGoods(goods, line.good, line.count);
     out.push({id, goods});
+  }
+  for (const [id, train] of getSlice(world, trainsSlice)) {
+    const goods = packLoad(world, id);
+    if (train.joined) out.push({id, goods, leader: train.leader});
+    else if (goodEntries(goods).length > 0) out.push({id, goods});
   }
   return out;
 }

@@ -26,7 +26,7 @@
 import {BuildingFeed} from '../../src/protocol/buildingFeed.ts';
 import {HotEncoder} from '../../src/protocol/hotCodec.ts';
 import type {
-  BoatCargo,
+  Cargo,
   BuildingSnap,
   MapSnapshot,
   PlayerSnap,
@@ -520,7 +520,7 @@ export function sendStruct(
   // snaps are built once for the whole room, not once per seat.
   let players: PlayerSnap[] | undefined;
   let snaps: Map<EntityId, BuildingSnap> | undefined;
-  let boats: BoatCargo[] | undefined;
+  let boats: Cargo[] | undefined;
   /** The same for every seat, wherever the storm is. */
   let weatherBody: string | undefined;
   for (const seat of room.seats) {
@@ -575,7 +575,8 @@ export function sendStruct(
     const miscChanged = miscBody !== view.lastMiscBody;
     weatherBody ??= JSON.stringify(weatherOf(world));
     const weatherChanged = weatherBody !== view.lastWeatherBody;
-    // A boat's load shows to whoever can see the boat, as a carrier's does.
+    // A boat's or a pack horse's load shows to whoever can see it, as a
+    // carrier's does.
     boats ??= snapCargo(world);
     const cargoBody = JSON.stringify(
       boats.filter(({id}) => {

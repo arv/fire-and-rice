@@ -1,19 +1,30 @@
-import {buildingDef} from '../defs/buildings.ts';
 /**
  * Jobs: what each carrier has been sent to do. A job is keyed by its
  * carrier, so it exists only while somebody is doing it, and the live jobs
  * are the only reservations there are. What is spoken for at a source, or on
  * its way to a building, is counted off them (bookings below), so there is
  * no second set of counters to fall out of step.
+ *
+ * A pack horse's trip is a list of hauls, its legs (trains below): those
+ * still to fetch are booked like a carrier's, and those aboard are the
+ * horse's load. Whoever leads it has the job of leading and nothing in his
+ * hands.
  */
-import {GOOD_IDS, NO_GOOD, goodCount} from '../defs/goods.ts';
+import {buildingDef} from '../defs/buildings.ts';
+import {
+  addGoods,
+  GOOD_IDS,
+  NO_GOOD,
+  goodCount,
+  type GoodAmounts,
+} from '../defs/goods.ts';
 import {unitDef} from '../defs/units.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {EntityId, GoodId, Owner} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
-import {dict, int, oneOf, record, type Infer} from '../schema.ts';
+import {bool, dict, int, list, oneOf, record, type Infer} from '../schema.ts';
 import {isDead, type Building, type Unit, type World} from '../world.ts';
 import {consignments} from './shippingState.ts';
 import {defineSlice, getSlice} from './system.ts';
@@ -27,6 +38,8 @@ export const ENLIST = 1;
 /** The same for the builder who installs an upgrade, whose place is apart
  * from the building's post (constructionCrew.ts). */
 export const CREW = 2;
+/** Lead a pack horse: `to` is the horse. Its hauls are the horse's legs. */
+export const LEAD = 3;
 
 /** Walking to where the good is. */
 export const TO_SOURCE = 0;
@@ -34,7 +47,7 @@ export const TO_SOURCE = 0;
 export const TO_DEST = 2;
 
 const JOB = record({
-  kind: oneOf([HAUL, ENLIST, CREW]),
+  kind: oneOf([HAUL, ENLIST, CREW, LEAD]),
   /** What it fetches; NO_GOOD for an enlistment into a trade without a
    * tool. */
   good: oneOf<GoodId | typeof NO_GOOD>([NO_GOOD, ...GOOD_IDS]),
@@ -42,6 +55,8 @@ const JOB = record({
   /** Where it picks up, or -1 when it started with the good in hand (or
    * needs none). */
   from: int(),
+  /** Where it is going. On a horse's leg, -1 while what is aboard has no
+   * home (whoever wanted it is gone) and waits for the matcher. */
   to: int(),
   phase: oneOf([TO_SOURCE, TO_DEST]),
   /** For a haul to a quay (`to` is that harbour): the harbour a boat is to
@@ -59,6 +74,72 @@ export const jobsSlice = defineSlice(
 
 export function jobOf(world: World, unitId: EntityId): Job | undefined {
   return getSlice(world, jobsSlice).get(unitId);
+}
+
+const TRAIN = record({
+  /** The carrier at its head, or -1: it stands until someone comes. */
+  leader: int(),
+  /** The leader has reached it and has the rope. */
+  joined: bool(),
+  /** Hauls: TO_SOURCE is still to fetch, TO_DEST is on its back. */
+  legs: list(JOB),
+  /** Ticks until the next good can be lashed on or taken off. */
+  handling: int(0),
+  /** The tick it last had a leg. */
+  idleSince: int(0),
+});
+export type Train = Infer<typeof TRAIN>;
+
+/** By pack horse. */
+export const trainsSlice = defineSlice(
+  'logistics.trains',
+  dict(TRAIN),
+  () => new Map<EntityId, Train>(),
+);
+
+/** A pack horse's train, made when first asked for. */
+export function trainOf(world: World, horse: Unit): Train {
+  const trains = getSlice(world, trainsSlice);
+  let train = trains.get(horse.id);
+  if (!train) {
+    train = {
+      leader: NO_ID,
+      joined: false,
+      legs: [],
+      handling: 0,
+      idleSince: world.tick,
+    };
+    trains.set(horse.id, train);
+  }
+  return train;
+}
+
+/** What a pack horse has on its back. */
+export function packLoad(world: World, horseId: EntityId): GoodAmounts {
+  const load: GoodAmounts = {};
+  for (const leg of getSlice(world, trainsSlice).get(horseId)?.legs ?? []) {
+    if (leg.phase === TO_DEST && leg.count > 0) {
+      addGoods(load, leg.good as GoodId, leg.count);
+    }
+  }
+  return load;
+}
+
+/** Whether a haul under way, a carrier's job or a pack horse's leg, is
+ * taking goods to `quay` for the harbour `bound`. */
+export function quayBound(
+  world: World,
+  quay: EntityId,
+  bound: EntityId,
+): boolean {
+  const is = (job: Job): boolean => job.to === quay && job.shipTo === bound;
+  for (const job of getSlice(world, jobsSlice).values()) {
+    if (is(job)) return true;
+  }
+  for (const train of getSlice(world, trainsSlice).values()) {
+    if (train.legs.some(is)) return true;
+  }
+  return false;
 }
 
 /** What is spoken for. `out` is at the source, `into` the destination. */
@@ -89,7 +170,7 @@ export function stillToLoad(job: Job): boolean {
 export function addBooking(bookings: Bookings, job: Job): void {
   if (job.kind === ENLIST) bookings.enlisting.add(job.to);
   if (job.kind === CREW) bookings.crewing.add(job.to);
-  if (job.good === NO_GOOD) return;
+  if (job.good === NO_GOOD || job.to === NO_ID) return;
   if (stillToLoad(job)) {
     bump(bookings.out, bookingKey(job.from, job.good), job.count);
   }
@@ -108,6 +189,9 @@ export function bookings(world: World): Bookings {
     crewing: new Set(),
   };
   for (const job of getSlice(world, jobsSlice).values()) addBooking(out, job);
+  for (const train of getSlice(world, trainsSlice).values()) {
+    for (const leg of train.legs) addBooking(out, leg);
+  }
   // What waits for a boat or is aboard one is still coming.
   for (const {good, count, dest} of consignments(world)) {
     if (dest !== NO_ID) bump(out.into, bookingKey(dest, good), count);
@@ -166,13 +250,11 @@ export function isCarrier(u: Unit): boolean {
   );
 }
 
-/** Whoever takes hauling jobs: a settler carrier or a pack horse. */
-export function isHauler(u: Unit): boolean {
-  return isCarrier(u) || (u.kind === UnitTypeId.packHorse && !isDead(u));
-}
-
-function atLeisure(world: World, u: Unit): boolean {
+/** A carrier with nothing to do and under nobody's orders: a person, who
+ * can be made something else of. */
+export function isFree(world: World, u: Unit): boolean {
   return (
+    isCarrier(u) &&
     !u.inside &&
     u.order === Order.none &&
     !getSlice(world, jobsSlice).has(u.id) &&
@@ -180,15 +262,9 @@ function atLeisure(world: World, u: Unit): boolean {
   );
 }
 
-/** A carrier with nothing to do and under nobody's orders: a person, who
- * can be made something else of. */
-export function isFree(world: World, u: Unit): boolean {
-  return isCarrier(u) && atLeisure(world, u);
-}
-
-/** A free carrier or pack horse. */
-export function isFreeHauler(world: World, u: Unit): boolean {
-  return isHauler(u) && atLeisure(world, u);
+/** A pack horse that can work. */
+export function isPackHorse(u: Unit): boolean {
+  return u.kind === UnitTypeId.packHorse && !isDead(u);
 }
 
 export function carriersOf(world: World, owner: Owner): number {

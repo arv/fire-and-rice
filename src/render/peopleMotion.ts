@@ -131,14 +131,19 @@ const ABREAST = 0.4;
  * left for one coming the other way, as on Japan's roads, and of two abreast
  * the one with the lower id.
  */
-export function stepAside(self: Passer, near: Iterable<Passer>): number {
+export function stepAside(
+  self: Passer,
+  near: Iterable<Passer>,
+  /** One it walks with, whom it does not make way for. */
+  partner?: number,
+): number {
   const pace = Math.hypot(self.goX, self.goZ);
   if (pace === 0) return 0;
   const wayX = self.goX / pace;
   const wayZ = self.goZ / pace;
   let side = 0;
   for (const other of near) {
-    if (other === self) continue;
+    if (other === self || other.id === partner) continue;
     const dx = other.drawnX - self.drawnX;
     const dz = other.drawnZ - self.drawnZ;
     const apart = Math.hypot(dx, dz);

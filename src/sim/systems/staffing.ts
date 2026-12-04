@@ -27,7 +27,7 @@ import {
   type World,
 } from '../world.ts';
 import {mealsSlice} from './heavyFood.ts';
-import type {Bookings} from './logisticsJobs.ts';
+import {TO_DEST, trainsSlice, type Bookings} from './logisticsJobs.ts';
 import {consume, loseUnitGoods} from './logisticsLedger.ts';
 import {homeStore} from './logisticsPlaces.ts';
 import {getSlice, type System} from './system.ts';
@@ -137,6 +137,20 @@ function shelve(
 function settleTheDead(world: World): void {
   for (const u of world.units.values()) {
     if (!isDead(u)) continue;
+    // A pack horse's load: the tools on its back are saved like any others.
+    const train = getSlice(world, trainsSlice).get(u.id);
+    if (train) {
+      for (const leg of train.legs) {
+        if (
+          leg.phase === TO_DEST &&
+          goodDef(leg.good as GoodId).tool &&
+          shelve(world, u.owner, leg.good as GoodId, leg.count)
+        ) {
+          leg.count = 0;
+        }
+      }
+      loseUnitGoods(world, u);
+    }
     if (u.carryGood === NO_GOOD && u.profession === Profession.none) continue;
     const {tool} = professionDef(u.profession);
     if (tool !== NO_GOOD && shelve(world, u.owner, tool, 1)) {

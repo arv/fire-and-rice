@@ -4,13 +4,15 @@
  * the menu (menuVillage.ts) and the dev pages (dev/fakeTown.ts), which say
  * what stands in it. Nothing here is the game's rules.
  */
-import type {BuildingSnap} from '../protocol/messages.ts';
+import type {BuildingSnap, Cargo} from '../protocol/messages.ts';
 import type {UnitRow} from '../protocol/sabLayout.ts';
 import {previewBuilding} from '../protocol/snapshot.ts';
 import {tileIdx} from '../shared/grid.ts';
 import {Rng} from '../shared/rng.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
-import {GOOD_IDS, NO_GOOD} from '../sim/defs/goods.ts';
+import {addGoods, GOOD_IDS, NO_GOOD} from '../sim/defs/goods.ts';
+import {LEAD_ROPE} from '../sim/defs/logistics.ts';
+import {unitDef} from '../sim/defs/units.ts';
 import {
   doorTile,
   footprintOf,
@@ -81,6 +83,13 @@ export interface FakeUnit {
   profession?: number;
   /** What a worker out on the land works at: the middle of its tile. */
   look?: {x: number; y: number};
+  /** A pack horse's leader, who walks the route with the rope in his hand
+   * and nothing on his back; `good` and `count` are the horse's load. */
+  leading?: boolean;
+  /** Whether a leader's horse is loaded just now. */
+  laden?: boolean;
+  /** A pack horse: who leads it. It has no route of its own. */
+  ledBy?: FakeUnit;
 }
 
 /** How far from its door a worker goes for a tree, a rock or sand. */
@@ -459,14 +468,22 @@ export function makeTown(
     const special = !sensible && n < everyGood.length;
     const loaded = rng.next();
     add({
-      kind: horse ? U.packHorse : U.settler,
       route,
       s: rng.next() * route.length * 2,
       speed: pace * (1 + rng.next() * 0.4),
       lane: 0.05 + rng.next() * 0.06,
       good: special ? everyGood[n]! : route.good,
-      count: horse ? 3 : loaded < 0.75 ? 1 : loaded < 0.92 ? 2 : 3,
+      count: horse
+        ? unitDef(U.packHorse).carry
+        : loaded < 0.75
+          ? 1
+          : loaded < 0.92
+            ? 2
+            : 3,
+      leading: horse,
     });
+    // A pack horse is led: it comes behind whoever walks the route.
+    if (horse) add({kind: U.packHorse, ledBy: units.at(-1)!});
   }
   for (const b of mine) {
     if (b.state !== State.built || b.status !== Status.ok) continue;
@@ -584,6 +601,18 @@ export function stepTown(town: Town, dt: number): UnitRow[] {
         good = NO_GOOD;
         count = 0;
       }
+    } else if (u.ledBy) {
+      // On the rope: straight after its leader, at the rope's length.
+      const dx = u.ledBy.x - u.x;
+      const dy = u.ledBy.y - u.y;
+      const apart = Math.hypot(dx, dy);
+      // First seen, or its leader has been put somewhere else.
+      const slack = apart > 3 ? apart - 1e-3 : apart - LEAD_ROPE;
+      if (slack > 1e-6) {
+        u.x += (dx / apart) * slack;
+        u.y += (dy / apart) * slack;
+        action = Action.walk;
+      }
     } else if (u.role === 'worker') {
       action = Action.work;
       // Facing north, at the wall.
@@ -596,6 +625,11 @@ export function stepTown(town: Town, dt: number): UnitRow[] {
         facing = Math.round((Math.atan2(dx, dy) / (2 * Math.PI)) * 256) & 255;
         targetDist = Math.round(Math.hypot(dx, dy) * 8);
       }
+    }
+    if (u.leading) {
+      u.laden = count > 0;
+      good = NO_GOOD;
+      count = 0;
     }
     return {
       id: u.id,
@@ -617,4 +651,23 @@ export function stepTown(town: Town, dt: number): UnitRow[] {
       flags: 0,
     };
   });
+}
+
+/** What the town's pack horses have on their backs and who leads each, as
+ * the sim would tell it: goods of more than one kind together. */
+export function townCargo(town: Town): Cargo[] {
+  const out: Cargo[] = [];
+  for (const u of town.units) {
+    const leader = u.ledBy;
+    if (!leader) continue;
+    const goods: Cargo['goods'] = {};
+    if (leader.laden && leader.good !== NO_GOOD) {
+      addGoods(goods, leader.good, leader.count - 4);
+      addGoods(goods, Good.rice, 2);
+      addGoods(goods, Good.log, 1);
+      addGoods(goods, Good.pigIron, 1);
+    }
+    out.push({id: u.id, goods, leader: leader.id});
+  }
+  return out;
 }

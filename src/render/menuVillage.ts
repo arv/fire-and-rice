@@ -3,13 +3,14 @@
  * autumn evening, their fires lit, with people carrying goods between them.
  * It is drawn by the match's own view, so it looks as the game does.
  */
+import type {Cargo} from '../protocol/messages.ts';
 import type {UnitRow} from '../protocol/sabLayout.ts';
 import {SEASON_TICKS} from '../sim/defs/seasons.ts';
 import {facingOfAngle} from '../sim/footprint.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
-import {makeTown, stepTown, type TownPlan} from './town.ts';
+import {makeTown, stepTown, townCargo, type TownPlan} from './town.ts';
 import type {BackdropEye, ViewWorld} from './viewApi.ts';
 
 /** The kiln's mouth looks south-west, far enough round for its door to be on
@@ -76,6 +77,8 @@ export interface MenuVillage {
   eye: BackdropEye;
   /** Its people, `dt` seconds on. */
   step(dt: number): UnitRow[];
+  /** What its pack horses carry now, and who leads them. */
+  cargo(): Cargo[];
 }
 
 export function menuVillage(): MenuVillage {
@@ -85,7 +88,9 @@ export function menuVillage(): MenuVillage {
     level: true,
   });
   const {x, y} = town.start;
-  town.units = town.units.filter(u => u.route || u.role === 'worker');
+  town.units = town.units.filter(
+    u => u.route || u.ledBy || u.role === 'worker',
+  );
   return {
     world: town,
     eye: {
@@ -96,5 +101,6 @@ export function menuVillage(): MenuVillage {
       aside: 0.42,
     },
     step: dt => stepTown(town, dt),
+    cargo: () => townCargo(town),
   };
 }

@@ -5,7 +5,7 @@ import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {tickWorld} from '../tick.ts';
 import {placeBuilding, spawnUnit, type World} from '../world.ts';
-import {isFreeHauler} from './logisticsJobs.ts';
+import {isFree} from './logisticsJobs.ts';
 import {isWalking, tileOf} from './movement.ts';
 
 const MINUTE = 20 * 60;
@@ -18,7 +18,7 @@ function runFor(world: World, ticks: number): void {
 function standing(world: World): Map<number, string> {
   const out = new Map<number, string>();
   for (const u of world.units.values()) {
-    if (!isFreeHauler(world, u) || isWalking(u)) continue;
+    if (!isFree(world, u) || isWalking(u)) continue;
     out.set(u.id, `${u.x.toFixed(2)},${u.y.toFixed(2)}`);
   }
   return out;

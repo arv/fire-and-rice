@@ -15,11 +15,14 @@ import {
   type GoodAmounts,
 } from '../defs/goods.ts';
 import {professionDef} from '../defs/professions.ts';
+import * as State from '../ids/buildingStateEnum.ts';
+import {NO_ID} from '../ids/types.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
 import {counts, record, type Infer} from '../schema.ts';
 import type {Building, Unit, World} from '../world.ts';
 import {noteMade, noteUsed} from './history.ts';
-import {cargoSlice} from './shippingState.ts';
+import {isStore, packLoad, trainsSlice, type Job} from './logisticsJobs.ts';
+import {cargoSlice, putOnQuay} from './shippingState.ts';
 import {defineSlice, getSlice} from './system.ts';
 
 const LEDGER = record({
@@ -79,6 +82,36 @@ function buildingPiles(b: Building): GoodAmounts[] {
   return [b.stock, b.inputs, b.outputs, b.quay];
 }
 
+/**
+ * Hand goods over to a building at its door. False if it no longer wants
+ * them, and whoever brought them keeps them. What reaches a site is part of
+ * the site from then on: it shows as the site's cost less what it still
+ * needs, and the ledger counts it as used.
+ */
+export function deliver(
+  world: World,
+  b: Building,
+  job: Job,
+  good: GoodId,
+  n: number,
+): boolean {
+  if (job.shipTo !== NO_ID) {
+    // To a harbour's quay, for a boat to take on.
+    putOnQuay(world, b, {good, count: n, to: job.shipTo, dest: job.dest});
+  } else if (b.state === State.site) {
+    if ((b.needs[good] ?? 0) < n) return false;
+    buildIn(world, b, good, n);
+  } else if (b.upgrade !== 0 && (b.needs[good] ?? 0) >= n) {
+    // For the upgrade going in, before the building's own use.
+    buildIn(world, b, good, n);
+  } else if (isStore(b)) {
+    addGoods(b.stock, good, n);
+  } else {
+    addGoods(b.inputs, good, n);
+  }
+  return true;
+}
+
 /** Write off what a unit has with it: its load and, in use, its tool, and
  * what a boat has aboard. (The tools of the dead are put back in store
  * first, staffing.ts.) */
@@ -87,6 +120,11 @@ export function loseUnitGoods(world: World, unit: Unit): void {
   for (const line of cargo ?? [])
     consume(world, unit.owner, line.good, line.count);
   getSlice(world, cargoSlice).delete(unit.id);
+  // A pack horse's load goes with it.
+  for (const [good, n] of goodEntries(packLoad(world, unit.id))) {
+    consume(world, unit.owner, good, n);
+  }
+  getSlice(world, trainsSlice).delete(unit.id);
   if (unit.carryGood !== NO_GOOD) {
     consume(world, unit.owner, unit.carryGood, unit.carryCount);
     unit.carryGood = NO_GOOD;
@@ -117,6 +155,11 @@ export function countGoods(world: World): GoodAmounts {
   }
   for (const lines of getSlice(world, cargoSlice).values()) {
     for (const line of lines) addGoods(total, line.good, line.count);
+  }
+  for (const id of getSlice(world, trainsSlice).keys()) {
+    for (const [good, n] of goodEntries(packLoad(world, id))) {
+      addGoods(total, good, n);
+    }
   }
   // The dead count too until what they had is written off (loseUnitGoods).
   for (const u of world.units.values()) {
