@@ -2,7 +2,8 @@
  * A building's reach laid on the ground: its outline with a faint wash
  * inside, and a bright plate under each building it helps. Each is a patch
  * of the ground's own grid, a little above it, whose shader draws a rounded
- * rectangle.
+ * rectangle. A patch carries its rectangle in its vertices, so any number in
+ * one style go out as one mesh and one draw call.
  */
 import * as THREE from 'three';
 import type {MapView} from '../sim/map.ts';
@@ -17,10 +18,30 @@ const LIFT = 0.06;
 const HELPED_PAD = 0.22;
 const HELPED_CORNER = 0.4;
 
+/** Each vertex carries its patch's shape: the same at every corner of one
+ * patch, so the varyings hold it exactly. */
 const VERTEX = /* glsl */ `
+attribute vec4 aBox;
+attribute vec3 aTurn;
+attribute vec4 aArrow;
+attribute float aArrowOn;
 varying vec2 vAt;
+varying vec2 vMiddle;
+varying vec2 vHalf;
+varying vec2 vTurn;
+varying float vCorner;
+varying vec2 vArrowAt;
+varying vec2 vArrowDir;
+varying float vArrowOn;
 void main() {
   vAt = position.xz;
+  vMiddle = aBox.xy;
+  vHalf = aBox.zw;
+  vTurn = aTurn.xy;
+  vCorner = aTurn.z;
+  vArrowAt = aArrow.xy;
+  vArrowDir = aArrow.zw;
+  vArrowOn = aArrowOn;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
@@ -31,10 +52,10 @@ void main() {
  * it swelling in and out on the shared beat, and a slow brightness that
  * travels round the band. The band is never thinner than two pixels. */
 const FRAGMENT = /* glsl */ `
-uniform vec2 uMiddle;
-uniform vec2 uHalf;
-uniform vec2 uTurn;
-uniform float uCorner;
+varying vec2 vMiddle;
+varying vec2 vHalf;
+varying vec2 vTurn;
+varying float vCorner;
 uniform float uLine;
 uniform float uWash;
 uniform float uGlow;
@@ -45,9 +66,9 @@ uniform float uSpin;
 uniform float uTravel;
 uniform float uStrength;
 uniform vec3 uColour;
-uniform vec2 uArrowAt;
-uniform vec2 uArrowDir;
-uniform float uArrowOn;
+varying vec2 vArrowAt;
+varying vec2 vArrowDir;
+varying float vArrowOn;
 varying vec2 vAt;
 float segment(vec2 p, vec2 a, vec2 b) {
   vec2 ab = b - a;
@@ -55,10 +76,10 @@ float segment(vec2 p, vec2 a, vec2 b) {
   return length(p - a - ab * t);
 }
 void main() {
-  vec2 off = vAt - uMiddle;
-  off = vec2(off.x * uTurn.x - off.y * uTurn.y, off.x * uTurn.y + off.y * uTurn.x);
-  vec2 q = abs(off) - uHalf + uCorner;
-  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uCorner;
+  vec2 off = vAt - vMiddle;
+  off = vec2(off.x * vTurn.x - off.y * vTurn.y, off.x * vTurn.y + off.y * vTurn.x);
+  vec2 q = abs(off) - vHalf + vCorner;
+  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - vCorner;
   d -= uSwell * uPulse;
   float px = max(fwidth(d), 1e-4);
   float core = max(uLine, 2.0 * px) * 0.5;
@@ -70,14 +91,14 @@ void main() {
   float halo = uHalo * exp(-h * h);
   float inside = 1.0 - smoothstep(-px, 0.0, d);
   float pool = inside * (uWash + 0.2 * smoothstep(-uGlow, 0.0, d));
-  float around = atan(vAt.y - uMiddle.y, vAt.x - uMiddle.x);
+  float around = atan(vAt.y - vMiddle.y, vAt.x - vMiddle.x);
   float travel = 1.0 - uTravel + uTravel * (0.5 + 0.5 * sin(around * 2.0 - uSpin));
   float alpha = min(1.0, band * travel + halo + pool);
   // A chevron in the same band, pointing the way a door faces.
   float arrow = 0.0;
-  if (uArrowOn > 0.5) {
-    vec2 p = vAt - uArrowAt;
-    p = vec2(dot(p, uArrowDir), dot(p, vec2(-uArrowDir.y, uArrowDir.x)));
+  if (vArrowOn > 0.5) {
+    vec2 p = vAt - vArrowAt;
+    p = vec2(dot(p, vArrowDir), dot(p, vec2(-vArrowDir.y, vArrowDir.x)));
     float a = min(
       segment(p, vec2(-0.16, -0.26), vec2(0.12, 0.0)),
       segment(p, vec2(-0.16, 0.26), vec2(0.12, 0.0))
@@ -149,44 +170,73 @@ export interface Arrow {
 /** How far round its point an arrow's paint reaches, in tiles. */
 const ARROW_ROOM = 0.6;
 
+/** One rounded rectangle to lay, and the chevron out of its door, if any. */
+export interface Shape {
+  area: ReachArea;
+  arrow?: Arrow;
+}
+
+/** One shape on its own. */
 export function patch(
   map: MapView,
   area: ReachArea,
   style: Style,
   arrow?: Arrow,
 ): THREE.Mesh {
-  // The ground's own corners and triangles, so that the two lie parallel,
-  // with a tile to spare round the edge for the rim.
-  const turn = area.turn ?? 0;
-  const cos = Math.cos(turn);
-  const sin = Math.sin(turn);
-  // How much further a turned one reaches along the grid.
-  const spread = Math.abs(cos) + Math.abs(sin) - 1;
-  const wider = (spread * (area.x1 - area.x0)) / 2;
-  const deeper = (spread * (area.y1 - area.y0)) / 2;
-  const ax = arrow?.x ?? (area.x0 + area.x1) / 2;
-  const ay = arrow?.y ?? (area.y0 + area.y1) / 2;
-  const left = Math.min(area.x0 - wider, ax - ARROW_ROOM);
-  const top = Math.min(area.y0 - deeper, ay - ARROW_ROOM);
-  const right = Math.max(area.x1 + wider, ax + ARROW_ROOM);
-  const bottom = Math.max(area.y1 + deeper, ay + ARROW_ROOM);
-  const x0 = Math.max(0, Math.floor(left) - 1);
-  const y0 = Math.max(0, Math.floor(top) - 1);
-  const x1 = Math.min(map.size, Math.ceil(right) + 1);
-  const y1 = Math.min(map.size, Math.ceil(bottom) + 1);
-  const across = x1 - x0 + 1;
+  return patches(map, [arrow ? {area, arrow} : {area}], style);
+}
+
+/** Every shape in one style, as one mesh. */
+export function patches(
+  map: MapView,
+  shapes: readonly Shape[],
+  style: Style,
+): THREE.Mesh {
   const points: number[] = [];
-  for (let y = y0; y <= y1; y++) {
-    for (let x = x0; x <= x1; x++) {
-      points.push(x, Math.max(heightAt(map, x, y), WATER_SURFACE) + LIFT, y);
-    }
-  }
+  const boxes: number[] = [];
+  const turns: number[] = [];
+  const arrows: number[] = [];
+  const arrowOn: number[] = [];
   const faces: number[] = [];
-  for (let y = 0; y < y1 - y0; y++) {
-    for (let x = 0; x < x1 - x0; x++) {
-      const at = y * across + x;
-      faces.push(at, at + across, at + 1);
-      faces.push(at + 1, at + across, at + across + 1);
+  for (const {area, arrow} of shapes) {
+    // The ground's own corners and triangles, so that the two lie parallel,
+    // with a tile to spare round the edge for the rim.
+    const turn = area.turn ?? 0;
+    const cos = Math.cos(turn);
+    const sin = Math.sin(turn);
+    // How much further a turned one reaches along the grid.
+    const spread = Math.abs(cos) + Math.abs(sin) - 1;
+    const wider = (spread * (area.x1 - area.x0)) / 2;
+    const deeper = (spread * (area.y1 - area.y0)) / 2;
+    const halfX = (area.x1 - area.x0) / 2;
+    const halfY = (area.y1 - area.y0) / 2;
+    const ax = arrow?.x ?? area.x0 + halfX;
+    const ay = arrow?.y ?? area.y0 + halfY;
+    const left = Math.min(area.x0 - wider, ax - ARROW_ROOM);
+    const top = Math.min(area.y0 - deeper, ay - ARROW_ROOM);
+    const right = Math.max(area.x1 + wider, ax + ARROW_ROOM);
+    const bottom = Math.max(area.y1 + deeper, ay + ARROW_ROOM);
+    const x0 = Math.max(0, Math.floor(left) - 1);
+    const y0 = Math.max(0, Math.floor(top) - 1);
+    const x1 = Math.min(map.size, Math.ceil(right) + 1);
+    const y1 = Math.min(map.size, Math.ceil(bottom) + 1);
+    const across = x1 - x0 + 1;
+    const first = points.length / 3;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        points.push(x, Math.max(heightAt(map, x, y), WATER_SURFACE) + LIFT, y);
+        boxes.push(area.x0 + halfX, area.y0 + halfY, halfX, halfY);
+        turns.push(cos, sin, area.corner);
+        arrows.push(ax, ay, arrow?.dx ?? 1, arrow?.dy ?? 0);
+        arrowOn.push(arrow ? 1 : 0);
+      }
+    }
+    for (let y = 0; y < y1 - y0; y++) {
+      for (let x = 0; x < x1 - x0; x++) {
+        const at = first + y * across + x;
+        faces.push(at, at + across, at + 1);
+        faces.push(at + 1, at + across, at + across + 1);
+      }
     }
   }
   const geometry = new THREE.BufferGeometry();
@@ -194,19 +244,16 @@ export function patch(
     'position',
     new THREE.Float32BufferAttribute(points, 3),
   );
-  geometry.setIndex(faces);
-  const half = new THREE.Vector2(
-    (area.x1 - area.x0) / 2,
-    (area.y1 - area.y0) / 2,
+  geometry.setAttribute('aBox', new THREE.Float32BufferAttribute(boxes, 4));
+  geometry.setAttribute('aTurn', new THREE.Float32BufferAttribute(turns, 3));
+  geometry.setAttribute('aArrow', new THREE.Float32BufferAttribute(arrows, 4));
+  geometry.setAttribute(
+    'aArrowOn',
+    new THREE.Float32BufferAttribute(arrowOn, 1),
   );
+  geometry.setIndex(faces);
   const material = new THREE.ShaderMaterial({
     uniforms: {
-      uMiddle: {
-        value: new THREE.Vector2(area.x0 + half.x, area.y0 + half.y),
-      },
-      uHalf: {value: half},
-      uTurn: {value: new THREE.Vector2(cos, sin)},
-      uCorner: {value: area.corner},
       uLine: {value: style.line},
       uWash: {value: style.wash},
       uGlow: {value: style.glow},
@@ -218,9 +265,6 @@ export function patch(
       uSpin: LOOK_CLOCK.spin,
       // A signal, not a thing in the scene: its colour is not graded.
       uColour: {value: new THREE.Color(style.colour)},
-      uArrowAt: {value: new THREE.Vector2(ax, ay)},
-      uArrowDir: {value: new THREE.Vector2(arrow?.dx ?? 1, arrow?.dy ?? 0)},
-      uArrowOn: {value: arrow ? 1 : 0},
     },
     vertexShader: VERTEX,
     fragmentShader: FRAGMENT,
@@ -253,17 +297,18 @@ export class ReachLayer {
     this.#clear();
     if (!area) return;
     this.#add(patch(this.#map, area, REACH_STYLE), 1);
-    for (const f of helped) {
-      const plate = {
+    if (helped.length === 0) return;
+    const plates = helped.map(f => ({
+      area: {
         x0: f.x - HELPED_PAD,
         y0: f.y - HELPED_PAD,
         x1: f.x + f.side + HELPED_PAD,
         y1: f.y + f.side + HELPED_PAD,
         corner: HELPED_CORNER,
         turn: f.turn ?? 0,
-      };
-      this.#add(patch(this.#map, plate, HELPED_STYLE), 2);
-    }
+      },
+    }));
+    this.#add(patches(this.#map, plates, HELPED_STYLE), 2);
   }
 
   /** The ground changed: lay it again on the next `set`. */
