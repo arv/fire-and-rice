@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest';
+import * as PathLevel from '../sim/ids/pathLevelEnum.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
 import {Fog} from './fog.ts';
@@ -191,13 +192,15 @@ describe('footprints on the ground', () => {
     floor.buildingAt.fill(3);
     expect(walk(floor, 5.5)).toBe(0);
     const trodden = world();
-    for (let x = 0; x < size; x++) trodden.pathLevel[5 * size + x] = 1;
+    for (let x = 0; x < size; x++)
+      trodden.pathLevel[5 * size + x] = PathLevel.trail;
     expect(walk(trodden, 5.5)).toBe(0);
   });
 
   it('prints on a trail under snow, where it is trodden snow', () => {
     const map = world();
-    for (let x = 0; x < size; x++) map.pathLevel[5 * size + x] = 1;
+    for (let x = 0; x < size; x++)
+      map.pathLevel[5 * size + x] = PathLevel.trail;
     const prints = new Footprints(map, new Fog(size, 0));
     prints.setWeather({snow: 1, snowfall: 0, wet: 0});
     prints.begin(1000);

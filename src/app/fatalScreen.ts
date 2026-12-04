@@ -54,7 +54,7 @@ export function showFatal(
     opts?.title ??
     (opts?.menu
       ? 'That screen could not be opened'
-      : 'Rice and Iron cannot start');
+      : 'Fire and Rice cannot start');
   const body = document.createElement('p');
   // Text, never markup. Relay error messages land here (runLobby's fail
   // rejects with them and boot's catch brings them straight in), and the

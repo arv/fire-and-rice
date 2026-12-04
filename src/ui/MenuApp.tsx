@@ -428,8 +428,8 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
           <>
             <header>
               <h1>
-                Rice and Iron
-                <Seal word="米鉄" />
+                Fire and Rice
+                <Seal word="火米" />
               </h1>
               <p>Feed the village. Arm the clan.</p>
             </header>
@@ -456,7 +456,6 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
               >
                 Replays
               </TipButton>
-              <FullscreenButton />
             </div>
           </>
         }
@@ -508,6 +507,7 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
             : '')}
       </p>
       <small class="build">{BUILD_LABEL}</small>
+      <FullscreenButton />
     </main>
   );
 }

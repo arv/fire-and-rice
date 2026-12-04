@@ -152,7 +152,7 @@ export function treeRoom(map: MapSnapshot, x: number, y: number): number {
     }
   }
   const north = (y - 1) * map.size + x;
-  if (y > 0 && map.pathLevel[north] !== PathLevel.none) {
+  if (y > 0 && map.pathLevel[north]! >= PathLevel.trail) {
     room = Math.min(room, 0.72);
   }
   return room;
@@ -413,7 +413,7 @@ export function isOpen(
   return (
     map.node[idx] === Node.none &&
     map.buildingAt[idx] === -1 &&
-    map.pathLevel[idx] === PathLevel.none &&
+    map.pathLevel[idx]! < PathLevel.trail &&
     !doors.has(idx) &&
     inPlayArea(map, idx % map.size, (idx / map.size) | 0)
   );

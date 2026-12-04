@@ -1,5 +1,5 @@
 /**
- * Which Rice and Iron a build is. Two deploys run side by side — the stable
+ * Which Fire and Rice a build is. Two deploys run side by side — the stable
  * one built from the `stable` branch and the staging one built from
  * `main` — and installed to a phone they are indistinguishable unless the
  * build says which it is: the same name, the same icon, the same title.
@@ -67,10 +67,10 @@ export interface Identity {
 }
 
 const NAMES: Record<Channel, {name: string; shortName: string}> = {
-  stable: {name: 'Rice and Iron', shortName: 'Rice & Iron'},
+  stable: {name: 'Fire and Rice', shortName: 'Fire & Rice'},
   // short_name is what a home screen prints under the icon, and it
   // truncates past about twelve characters.
-  staging: {name: 'Rice and Iron Staging', shortName: 'Rice Staging'},
+  staging: {name: 'Fire and Rice Staging', shortName: 'Fire Staging'},
 };
 
 export function identityFor(channel: Channel): Identity {

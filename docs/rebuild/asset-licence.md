@@ -23,6 +23,17 @@ packed numbers with no models or textures to open, but not encrypted. **Putting 
 build on the public web is still undecided:** verdict 2 and the question to Fab
 come first. There is no build without the art.
 
+Later decision (Erik, 2026-12-04: "Work on deploying this to railway", then
+"Yes, new environment" after being told the address is public and that Fab has
+not been asked): the build with the art is on Railway at an unlisted
+`railway.app` address, with no password. Verdict 2 is still unclear and Fab
+has still not been asked.
+
+Later decision (Erik, 2026-12-04: "commit the art to the repo"): the finished
+art a build carries is committed too, in `synty/built` (about 28 MB, replaced
+whenever the art's sources change), so that a builder with no Chrome can build
+a checkout. Like `synty/`, it is in the private repo only (verdict 3).
+
 ## Verdicts
 
 | # | Question | Verdict |

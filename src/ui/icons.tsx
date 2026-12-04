@@ -180,6 +180,9 @@ const GLYPHS = {
     'M4 8h9M17 8h3M4 16h3M11 16h9',
     'M15 6a2 2 0 1 0 .1 0M9 14a2 2 0 1 0 .1 0',
   ],
+  // Four corners pointing out: fill the screen. Pointing in: come back.
+  expand: ['M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'],
+  shrink: ['M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type GlyphName = keyof typeof GLYPHS;

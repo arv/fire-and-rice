@@ -1,9 +1,9 @@
 /** Trails: the grass wearing away where people walk (defs/trails.ts). */
 import {
-  TRAIL_AT,
   TRAIL_FADE,
-  TRAIL_GONE_BELOW,
   TRAIL_PASS_TICKS,
+  WEAR_AT,
+  WEAR_KEEPS,
 } from '../defs/trails.ts';
 import * as Node from '../ids/nodeIdEnum.ts';
 import * as PathLevel from '../ids/pathLevelEnum.ts';
@@ -21,24 +21,22 @@ export function tickTrails(world: World): void {
   if (world.tick === 0 || world.tick % TRAIL_PASS_TICKS !== 0) return;
   const {map} = world;
   for (let i = 0; i < map.wear.length; i++) {
-    if (map.wear[i] === 0 && map.pathLevel[i] !== PathLevel.trail) continue;
+    if (map.wear[i] === 0 && map.pathLevel[i] === PathLevel.none) continue;
     const wear = map.wear[i]! * TRAIL_FADE;
     map.wear[i] = wear < NOT_WORN ? 0 : wear;
     const level = map.pathLevel[i]!;
-    if (level === PathLevel.none) {
-      const open =
-        !map.blocked[i] &&
-        map.buildingAt[i] === -1 &&
-        map.node[i] === Node.none;
-      if (open && wear >= TRAIL_AT) {
-        map.pathLevel[i] = PathLevel.trail;
-        tileChanged(world, i);
+    let next = level;
+    if (map.buildingAt[i] !== -1) {
+      next = PathLevel.none;
+    } else {
+      while (next > PathLevel.none && wear < WEAR_KEEPS[next]!) next--;
+      // Ground that something stands on wears no further.
+      if (!map.blocked[i] && map.node[i] === Node.none) {
+        while (next < PathLevel.beaten && wear >= WEAR_AT[next + 1]!) next++;
       }
-    } else if (
-      level === PathLevel.trail &&
-      (wear < TRAIL_GONE_BELOW || map.buildingAt[i] !== -1)
-    ) {
-      map.pathLevel[i] = PathLevel.none;
+    }
+    if (next !== level) {
+      map.pathLevel[i] = next;
       tileChanged(world, i);
     }
   }

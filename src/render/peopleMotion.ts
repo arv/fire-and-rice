@@ -101,3 +101,60 @@ export function turnToward(t: Turning, aim: number | null, dt: number): void {
   // Kept within one turn, which changes nothing drawn.
   t.heading = angleBetween(0, t.heading);
 }
+
+/** Somebody walking, as those it meets see it: where it was last drawn and
+ * the way it is going, in tiles and tiles a second. */
+export interface Passer {
+  id: number;
+  drawnX: number;
+  drawnZ: number;
+  goX: number;
+  goZ: number;
+}
+
+/** Tiles to the side that somebody steps to let another by: with the same
+ * from the other, a body's width between them. */
+export const ASIDE = 0.14;
+/** Tiles off at which one coming the other way is first made room for, and
+ * at which the room is all made. */
+const MEETS = 1.4;
+const MEETS_CLOSE = 0.7;
+/** Tiles within which two going the same way are in each other's way. */
+const ABREAST = 0.4;
+
+/**
+ * How far to its left somebody walking steps, in tiles (to its right if
+ * negative), for those near it. The sim walks everyone down the middle of
+ * the tiles and lets those who are not soldiers through each other, so two
+ * carriers who meet on a trail would be drawn passing through one another,
+ * and one overtaking another as one body with two heads. Drawn, each keeps
+ * left for one coming the other way, as on Japan's roads, and of two abreast
+ * the one with the lower id.
+ */
+export function stepAside(self: Passer, near: Iterable<Passer>): number {
+  const pace = Math.hypot(self.goX, self.goZ);
+  if (pace === 0) return 0;
+  const wayX = self.goX / pace;
+  const wayZ = self.goZ / pace;
+  let side = 0;
+  for (const other of near) {
+    if (other === self) continue;
+    const dx = other.drawnX - self.drawnX;
+    const dz = other.drawnZ - self.drawnZ;
+    const apart = Math.hypot(dx, dz);
+    if (apart >= MEETS) continue;
+    const otherPace = Math.hypot(other.goX, other.goZ);
+    if (otherPace === 0) continue;
+    const alike = (wayX * other.goX + wayZ * other.goZ) / otherPace;
+    if (alike < -0.3) {
+      // Coming the other way, and not yet well behind.
+      if (dx * wayX + dz * wayZ < -0.3) continue;
+      const t = Math.min(1, (MEETS - apart) / (MEETS - MEETS_CLOSE));
+      side = Math.max(side, t * t * (3 - 2 * t));
+    } else if (alike > 0.3 && apart < ABREAST) {
+      const room = 1 - apart / ABREAST;
+      side += self.id < other.id ? room : -room;
+    }
+  }
+  return Math.max(-1, Math.min(1, side)) * ASIDE;
+}

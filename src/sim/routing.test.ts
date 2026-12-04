@@ -75,6 +75,60 @@ describe('travel-time fields', () => {
     expect(route.some(i => ((i / world.map.size) | 0) === m + 12)).toBe(true);
   });
 
+  it('count worn ground for more the more worn it is', () => {
+    const cost = (level: number): number => {
+      const world = bareWorld();
+      for (let x = 6; x <= 30; x++) {
+        world.map.pathLevel[at(world, x, 10)] = level;
+      }
+      return travelCost(world, at(world, 5, 10), at(world, 30, 10));
+    };
+    const costs = [
+      PathLevel.none,
+      PathLevel.faint,
+      PathLevel.trail,
+      PathLevel.beaten,
+    ].map(cost);
+    expect(costs).toEqual([...costs].sort((a, b) => b - a));
+    expect(new Set(costs).size).toBe(4);
+  });
+
+  it('bend half as sharply as the grid would have them', () => {
+    const world = bareWorld();
+    const {size} = world.map;
+    const from = at(world, 10, 10);
+    const target = at(world, 40, 16);
+    const route = routeTo(world, from, target)!;
+    // As short as any way there is: six steps aslant among thirty.
+    expect(route.length).toBe(30);
+    // Not six aslant in a row and then along, a turn of 45 degrees: every
+    // slanting step has a straight one after it, a slope of one in two.
+    const aslant = [from, ...route]
+      .slice(0, -1)
+      .map((tile, n) => ((route[n]! / size) | 0) !== ((tile / size) | 0));
+    expect(aslant.filter(Boolean).length).toBe(6);
+    expect(aslant.some((slant, n) => slant && aslant[n + 1])).toBe(false);
+  });
+
+  it('bring everybody bound for one place onto the same lines', () => {
+    const world = bareWorld();
+    const target = at(world, 40, 16);
+    const route = routeTo(world, at(world, 10, 10), target)!;
+    // From anywhere along the way, the rest of the way is the same.
+    for (const n of [3, 11, 20]) {
+      expect(routeTo(world, route[n]!, target)).toEqual(route.slice(n + 1));
+    }
+    // One who starts two tiles to the side falls in before the end, and
+    // from there walks the same tiles.
+    const beside = routeTo(world, at(world, 10, 12), target)!;
+    const joins = beside.findIndex(i => route.includes(i));
+    expect(joins).toBeGreaterThan(0);
+    expect(beside.slice(joins)).toEqual(
+      route.slice(route.indexOf(beside[joins]!)),
+    );
+    expect(beside.length - joins).toBeGreaterThan(5);
+  });
+
   it('are the same kept or rebuilt', () => {
     const world = bareWorld();
     const target = at(world, 20, 20);
@@ -133,7 +187,7 @@ describe('travel-time fields', () => {
       else if (roll < 0.8) map.terrain[i] = Terrain.hillside;
       else {
         // Trails come and go too.
-        map.pathLevel[i] = 1 - map.pathLevel[i]!;
+        map.pathLevel[i] = (map.pathLevel[i]! + 1) % (PathLevel.beaten + 1);
       }
       tileChanged(world, i);
     };

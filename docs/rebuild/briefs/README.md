@@ -31,7 +31,7 @@ and Synty's licensed POLYGON Samurai Empire pack, exported piece by piece.
 - Never `git add -A`; add files by name.
 - This repository is private because it holds licensed art. Never push it, or a
   copy of any model or texture, anywhere else, and never make anything public.
-- Branch from `arv/sengoku-rebuild` and push only your own branch to this
+- Branch from `main` and push only your own branch to this
   repository. No pull request, no merge.
 - Use they/them for Erik.
 - Battle Realms is an inspiration for the qualities in the style guide. Don't

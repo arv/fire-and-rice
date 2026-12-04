@@ -47,7 +47,16 @@ import {
   type Deck,
 } from './jettyWalk.ts';
 import {SELECTION, WALL} from './palette.ts';
-import {follow, turnToward, type Follow, type Turning} from './peopleMotion.ts';
+import type {TileLines} from './pathRibbon.ts';
+import {trailSpot} from './pathRibbon.ts';
+import {
+  follow,
+  stepAside,
+  turnToward,
+  type Follow,
+  type Passer,
+  type Turning,
+} from './peopleMotion.ts';
 import {pierAt, type Pier} from './pier.ts';
 import {HAILING, hailingSpot, pierDeck, pierOf} from './pierWalk.ts';
 import {postAt, postSpot, type PostSpot, type Posts} from './postSpot.ts';
@@ -93,7 +102,7 @@ const JUMP = 1;
  * keeps up on a faster game. */
 const SHORE_PACE = 1.1;
 const SHORE_CATCH_UP = 0.4;
-interface Motion extends Turning {
+interface Motion extends Turning, Passer {
   /** Where the sim's place is drawn, with its corners rounded. */
   path: Follow;
   /** Where it was drawn last frame, all told, and the way it went since,
@@ -105,7 +114,11 @@ interface Motion extends Turning {
   moving: boolean;
   speed: number;
   seen: number;
-  /** How far from the sim's place a fisher is drawn, towards the water. */
+  /** Walking as one who keeps to a trail and makes room for others: not a
+   * soldier, whom the sim keeps apart, nor a boat. */
+  afoot: boolean;
+  /** How far from the sim's place it is drawn: a fisher towards the water,
+   * somebody walking onto the trail and aside for those it meets. */
   offX: number;
   offZ: number;
   /** The jetty a fisher is on, or making for. */
@@ -139,6 +152,10 @@ export class People {
   readonly prints: Footprints;
   #art: PeopleLayer;
   #motion = new Map<EntityId, Motion>();
+  /** Those drawn walking last frame, by the tile they were on. */
+  #afoot = new Map<number, Motion[]>();
+  /** The lines down the middle of the trails, as far as worked out. */
+  #lines: TileLines = new Map();
   #cargo = new Map<EntityId, GoodAmounts>();
   #selected = new Set<EntityId>();
   #lastNow = 0;
@@ -238,6 +255,33 @@ export class People {
     this.#bars.add(matrix, HEALTH[left > 0.5 ? 2 : left > 0.25 ? 1 : 0]!);
   }
 
+  /** Tiles changed (all of them when null): the trails' lines round them
+   * are worked out again when next walked. */
+  refresh(tiles: readonly number[] | null): void {
+    if (!tiles) return this.#lines.clear();
+    const {size} = this.#map;
+    for (const tile of tiles) {
+      // A tile's line looks two tiles round (pathRibbon.ts).
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++)
+          this.#lines.delete(tile + dy * size + dx);
+      }
+    }
+  }
+
+  /** Those walking near enough to (x, z) to be met. */
+  *#near(x: number, z: number): Iterable<Motion> {
+    const {size} = this.#map;
+    const tx = Math.floor(x);
+    const tz = Math.floor(z);
+    // Two tiles round: they meet a tile and a half off.
+    for (let dz = -2; dz <= 2; dz++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        yield* this.#afoot.get((tz + dz) * size + tx + dx) ?? [];
+      }
+    }
+  }
+
   /** The paddies as they stand now (fieldSpot.ts). */
   useFields(fields: readonly Field[]): void {
     this.#fields = fields;
@@ -293,6 +337,14 @@ export class People {
     this.#art.begin();
     this.prints.begin(clock);
     let people = 0;
+    this.#afoot.clear();
+    for (const m of this.#motion.values()) {
+      if (!m.afoot || m.seen !== this.#tick - 1) continue;
+      const tile = Math.floor(m.drawnZ) * this.#map.size + Math.floor(m.drawnX);
+      const there = this.#afoot.get(tile);
+      if (there) there.push(m);
+      else this.#afoot.set(tile, [m]);
+    }
 
     for (let i = 0; i < latest.count; i++) {
       const id = latest.ids[i]!;
@@ -390,9 +442,33 @@ export class People {
           }
         }
       }
+      // Somebody walking keeps to the middle of a trail as it is painted,
+      // and steps aside for those it meets.
+      const afoot =
+        walking &&
+        !spot &&
+        !field &&
+        !post &&
+        kind !== UnitTypeId.boat &&
+        !unitDef(kind).soldier;
+      let way: {x: number; y: number} | null = null;
+      if (afoot) {
+        way = trailSpot(this.#map, x, z, this.#lines);
+        const aside = m ? stepAside(m, this.#near(m.drawnX, m.drawnZ)) : 0;
+        if (m && aside !== 0) {
+          const pace = Math.hypot(m.goX, m.goZ);
+          way = {
+            x: (way?.x ?? x) + (m.goZ / pace) * aside,
+            y: (way?.y ?? z) - (m.goX / pace) * aside,
+          };
+        }
+      }
       // The jetty it is on, or making for.
       let deck = boards ?? m?.deck ?? null;
-      let goal: {x: number; y: number} = spot ?? field ?? post ?? {x, y: z};
+      let goal: {x: number; y: number} = spot ??
+        field ??
+        post ??
+        way ?? {x, y: z};
       if (deck && m) {
         const from = {x: x + m.offX, y: z + m.offZ};
         goal = nextStep(deck.jetty, from, goal);
@@ -449,6 +525,8 @@ export class People {
       if (!m) {
         // Out of step with the others from the start.
         m = {
+          id,
+          afoot,
           heading: ((id * 2.399) % (Math.PI * 2)) - Math.PI,
           turning: 0,
           path: {x: x - offX, z: z - offZ},
@@ -469,6 +547,7 @@ export class People {
       m.drawnX = x;
       m.drawnZ = z;
       m.moving = moving;
+      m.afoot = afoot;
       m.speed = speed;
       m.offX = offX;
       m.offZ = offZ;
