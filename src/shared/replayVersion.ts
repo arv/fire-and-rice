@@ -86,7 +86,10 @@
  * 124: with no store left, a carrier puts down a load nobody wants, where it
  * was held for ever.
  *
+ * 125: a generated map has lone trees and small groves out on the meadow, and
+ * a building may stand over a tree off forest ground, which it clears.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 124;
+export const REPLAY_VERSION = 125;

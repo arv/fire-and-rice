@@ -266,10 +266,16 @@ export function groundTakes(side: number, terrain: number): boolean {
   );
 }
 
-/** Whether what lies on a tile gives way to a building: nothing, or a sapling
- * too young to fell, which the building clears (world.ts placeBuilding). */
-export function givesWayToBuilding(node: number): boolean {
-  return node === Node.none || node === Node.sapling;
+/** Whether what lies on a tile gives way to a building, which clears it
+ * (world.ts placeBuilding): nothing, a sapling too young to fell, or a tree
+ * standing out of the woods. A tree on forest ground stays: woods are cleared
+ * by felling. */
+export function givesWayToBuilding(node: number, terrain: number): boolean {
+  return (
+    node === Node.none ||
+    node === Node.sapling ||
+    (node === Node.tree && terrain !== Terrain.forest)
+  );
 }
 
 /** Why ground that refuses a building does: a mountain is too steep, forest
@@ -317,7 +323,7 @@ export function placementProblem(
       problem = groundProblem(terrain);
     }
     // A node under the walls would be buried; the pit stands on its sand.
-    else if (!givesWayToBuilding(node) && !onSand) {
+    else if (!givesWayToBuilding(node, terrain) && !onSand) {
       problem = 'occupied';
     } else if (def.site === SiteRule.wetFlat && terrain !== Terrain.wetFlat) {
       problem = 'needsWetFlat';

@@ -442,7 +442,10 @@ function fits(ctx: AiContext, type: BuildingTypeId, f: Footprint): boolean {
         }
         continue;
       }
-      if (!givesWayToBuilding(map.node[i]!) || !groundTakes(f.side, terrain)) {
+      if (
+        !givesWayToBuilding(map.node[i]!, terrain) ||
+        !groundTakes(f.side, terrain)
+      ) {
         return false;
       }
       if (site === SiteRule.wetFlat && terrain !== Terrain.wetFlat) {

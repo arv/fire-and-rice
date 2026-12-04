@@ -152,6 +152,39 @@ describe('the small growth', () => {
   });
 });
 
+describe('stones on the meadow', () => {
+  const none = new Set<number>();
+  const withStones = tiles.filter(i =>
+    scatterAt(map, i, none).some(p => p.key === 'fieldStones'),
+  );
+
+  it('lie here and there on open flat ground, beside no scenery tree', () => {
+    expect(withStones.length).toBeGreaterThan(0);
+    // The meadow's trees are the sim's (mapGen.ts), drawn as its nodes.
+    const flat = tiles.filter(
+      i => map.terrain[i] === Terrain.flat && isOpen(map, i, none),
+    );
+    for (const i of flat) {
+      expect(scatterAt(map, i, none).some(p => p.key.startsWith('wood'))).toBe(
+        false,
+      );
+    }
+  });
+
+  it('never stand in the way of a building: the sim has none of them', () => {
+    for (const i of withStones) {
+      // Free ground to the sim: no tree, rock or building on it.
+      expect(map.node[i]).toBe(Node.none);
+      expect(map.buildingAt[i]).toBe(-1);
+      // Built on, or a doorstep: gone.
+      const built = {...map, buildingAt: map.buildingAt.slice()};
+      built.buildingAt[i] = 4;
+      expect(scatterAt(built, i, none)).toEqual([]);
+      expect(scatterAt(map, i, new Set([i]))).toEqual([]);
+    }
+  });
+});
+
 describe('what the old game scattered', () => {
   const none = new Set<number>();
   const keys = new Set(

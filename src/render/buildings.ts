@@ -45,13 +45,12 @@ import {floorUnder} from './floor.ts';
 import type {Fog} from './fog.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
-import {Instances} from './instances.ts';
 import {JETTY_WIDTH, onJetty, type Jetty} from './jetty.ts';
 import type {Deck} from './jettyWalk.ts';
 import {markerFor} from './markerChoice.ts';
 import type {Markers} from './markers.ts';
 import {fieldCalendar, paddyLook} from './paddyLook.ts';
-import {FULL_FRAME, WALL} from './palette.ts';
+import {WALL} from './palette.ts';
 import {bodyBox} from './picking.ts';
 import type {Pier} from './pier.ts';
 import {
@@ -63,6 +62,7 @@ import {
 } from './piles.ts';
 import type {PileItem, PileShape, PileSpecs} from './piles.ts';
 import {addPost, type Posts} from './postSpot.ts';
+import {markOf, type Mark} from './selectionLayer.ts';
 import {JettyFits, stanceOf, type Stance} from './stances.ts';
 
 /** Of each good in a store, this many stand outside as a sample of it. */
@@ -220,8 +220,6 @@ function jettyBoxes(jetty: Jetty): THREE.Box3[] {
   return boxes;
 }
 
-/** How wide a frame's bars are, in tiles. */
-const FRAME_BAR = 0.09;
 /** Room round a building's sphere for the shadow it throws into view. */
 const SHADOW_ROOM = 2;
 
@@ -236,7 +234,9 @@ export class Buildings {
   #fits = new JettyFits();
   #decks: Deck[] = [];
   #piers: Pier[] = [];
-  #frames: Instances;
+  /** This frame's buildings whose goods nobody collects
+   * (selectionLayer.ts rings them). */
+  #waiting: Mark[] = [];
   /** Firelight at the workshops that burn (fireGlow.ts). */
   #glow: FireGlow;
   /** What the models are drawn with: the ghost is too. */
@@ -281,14 +281,8 @@ export class Buildings {
     this.#plumes = smoke;
     this.#flames = fire;
     this.#artRevision = art.kit.revision;
-    // One bar, a tile long; four of them make a frame of any size.
-    this.#frames = new Instances(
-      new THREE.BoxGeometry(1, 0.05, 1),
-      new THREE.MeshBasicMaterial({color: FULL_FRAME, toneMapped: false}),
-      {shadows: false},
-    );
     this.#glow = new FireGlow(fog);
-    this.group.add(art.group, this.#frames.object, this.#glow.mesh);
+    this.group.add(art.group, this.#glow.mesh);
   }
 
   /** Note the time. True if the fields are due a new look, for which
@@ -434,6 +428,11 @@ export class Buildings {
     return {id, distance};
   }
 
+  /** The buildings whose goods nobody collects, as of the last frame. */
+  get waiting(): readonly Mark[] {
+    return this.#waiting;
+  }
+
   frame(
     nowMs: number,
     goods: GoodsLayer,
@@ -445,7 +444,7 @@ export class Buildings {
       this.#artRevision = this.art.kit.revision;
       this.update(this.#last);
     }
-    this.#frames.begin();
+    this.#waiting.length = 0;
     this.#glow.begin(nowMs, frustum);
     this.art.begin();
     this.art.water.frame(nowMs);
@@ -515,10 +514,9 @@ export class Buildings {
       const marker = markerFor(b);
       if (!marker) continue;
       markers.add(marker, cx, floor + height + 0.15, cz);
-      if (marker.tone === 'full') this.#drawFullFrame(b, floor, nowMs);
+      if (marker.tone === 'full') this.#waiting.push(markOf(b));
     }
     this.art.end();
-    this.#frames.end();
     this.#glow.end();
   }
 
@@ -559,42 +557,11 @@ export class Buildings {
   dispose(): void {
     this.#shown.clear();
     this.art.dispose();
-    this.#frames.dispose();
     this.#glow.dispose();
   }
 
   /** One pulsing frame round the building and the door's tile, where the
    * goods nobody takes are standing. */
-  #drawFullFrame(b: BuildingSnap, floor: number, nowMs: number): void {
-    const {side} = footprintOf(b);
-    const {out, along} = angleAxes(b.angle);
-    const pulse = 0.12 * (1 + Math.sin(nowMs / 260));
-    const wide = side + 0.2 + pulse;
-    const deep = side + 1.2 + pulse;
-    const x = b.x + side / 2 + out[0] * 0.5;
-    const z = b.y + side / 2 + out[1] * 0.5;
-    this.#turn.setFromAxisAngle(
-      THREE.Object3D.DEFAULT_UP,
-      Math.atan2(-along[1], along[0]),
-    );
-    // Two bars along the wall, then two from front to back.
-    for (const sign of [-0.5, 0.5]) {
-      for (const lengthwise of [true, false]) {
-        const [ax, az] = lengthwise ? out : along;
-        const reach = (lengthwise ? deep : wide) * sign;
-        this.#at.set(x + ax * reach, floor + 0.08, z + az * reach);
-        this.#scale.set(
-          lengthwise ? wide + FRAME_BAR : FRAME_BAR,
-          1,
-          lengthwise ? FRAME_BAR : deep + FRAME_BAR,
-        );
-        this.#frames.add(
-          this.#matrix.compose(this.#at, this.#turn, this.#scale),
-        );
-      }
-    }
-  }
-
   #drawPile(
     pile: PileAt,
     f: Footprint,

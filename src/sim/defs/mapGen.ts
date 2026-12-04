@@ -82,6 +82,15 @@ export const SEA_FISH = 5;
 export const WILD_WOOD_THRESHOLD = 0.68;
 export const WILD_WOOD_DENSITY = 0.6;
 
+/** Trees out on the meadow, which a building may stand over: groves where
+ * smooth noise passes GROVE_THRESHOLD, a share GROVE_DENSITY of their tiles,
+ * and lone trees on a share LONE_TREE of the rest. None within HOME_ROOM of a
+ * headquarters. */
+export const MEADOW_GROVE_THRESHOLD = 0.74;
+export const MEADOW_GROVE_DENSITY = 0.35;
+export const MEADOW_LONE_TREE = 0.025;
+export const MEADOW_HOME_ROOM = 4;
+
 /** Distance from the middle to each headquarters, as a share of the playable
  * side, by number of seats. */
 export const START_DISTANCE: Readonly<Record<number, number>> = {
