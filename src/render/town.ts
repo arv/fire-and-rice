@@ -20,7 +20,9 @@ import {
 import * as State from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
+import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as PathLevel from '../sim/ids/pathLevelEnum.ts';
+import * as Job from '../sim/ids/professionIdEnum.ts';
 import type {BuildingTypeId, GoodId, UnitTypeId} from '../sim/ids/types.ts';
 import * as Action from '../sim/ids/unitActionEnum.ts';
 import * as U from '../sim/ids/unitTypeIdEnum.ts';
@@ -77,6 +79,114 @@ export interface FakeUnit {
   count: number;
   /** A worker's trade, its building's. */
   profession?: number;
+  /** What a worker out on the land works at: the middle of its tile. */
+  look?: {x: number; y: number};
+}
+
+/** How far from its door a worker goes for a tree, a rock or sand. */
+const AFIELD = 7;
+
+/** What each trade that works out on the land goes to: a forester to bare
+ * ground. */
+const GATHERS: Readonly<Record<number, number>> = {
+  [Job.woodcutter]: Node.tree,
+  [Job.quarryWorker]: Node.rock,
+  [Job.digger]: Node.ironSand,
+  [Job.forester]: Node.none,
+};
+
+/**
+ * Where a worker of this trade stands out on the land, as the sim would have
+ * it: in the middle of an open tile beside the nearest thing of its kind to
+ * the door, looking at it, with no tree to the south to hide it from the
+ * camera. Rock or sand is laid on open ground if none is near. Undefined for
+ * a trade that works at home, or with nowhere to go.
+ */
+function afield(
+  map: GameMap,
+  door: {x: number; y: number},
+  profession: number,
+): Pick<FakeUnit, 'x' | 'y' | 'look'> | undefined {
+  const wanted = GATHERS[profession];
+  if (wanted === undefined) return undefined;
+  const at = (x: number, y: number): number | null =>
+    x < 0 || y < 0 || x >= map.size || y >= map.size
+      ? null
+      : tileIdx(x, y, map.size);
+  const open = (x: number, y: number): boolean => {
+    const i = at(x, y);
+    return (
+      i !== null &&
+      map.blocked[i] === 0 &&
+      map.node[i] === Node.none &&
+      map.pathLevel[i] === PathLevel.none
+    );
+  };
+  // Nothing tall just south of it, between it and the camera.
+  const seen = (x: number, y: number): boolean => {
+    for (let oy = 1; oy <= 4; oy++) {
+      for (let ox = -1; ox <= 1; ox++) {
+        const i = at(x + ox, y + oy);
+        if (i === null) return false;
+        if (map.buildingAt[i] !== -1) return false;
+        if (oy <= 2 && map.node[i] === Node.tree) return false;
+      }
+    }
+    return true;
+  };
+  /** Open ground with open ground all round it. */
+  const bare = (x: number, y: number): boolean =>
+    [-1, 0, 1].every(oy => [-1, 0, 1].every(ox => open(x + ox, y + oy)));
+  let best: {far: number; at: Pick<FakeUnit, 'x' | 'y' | 'look'>} | undefined;
+  let empty: {far: number; x: number; y: number} | undefined;
+  for (let y = door.y - AFIELD; y <= door.y + AFIELD; y++) {
+    for (let x = door.x - AFIELD; x <= door.x + AFIELD; x++) {
+      const i = at(x, y);
+      if (i === null) continue;
+      const away = Math.hypot(x - door.x, y - door.y);
+      if (
+        away >= 3 &&
+        bare(x, y) &&
+        seen(x, y) &&
+        !(empty && empty.far <= away)
+      ) {
+        empty = {far: away, x, y};
+      }
+      if (map.node[i] !== wanted || map.buildingAt[i] !== -1) continue;
+      // Bare ground to plant has nothing else near it.
+      if (wanted === Node.none && !bare(x, y)) continue;
+      for (const [ox, oy] of [
+        [0, 1],
+        [-1, 0],
+        [1, 0],
+        [0, -1],
+      ] as const) {
+        if (!open(x + ox, y + oy) || !seen(x + ox, y + oy)) continue;
+        const far = Math.hypot(x + ox - door.x, y + oy - door.y);
+        if (far < 2 || (best && best.far <= far)) continue;
+        best = {
+          far,
+          at: {
+            x: x + ox + 0.5,
+            y: y + oy + 0.5,
+            look: {x: x + 0.5, y: y + 0.5},
+          },
+        };
+      }
+    }
+  }
+  if (best || !empty || wanted === Node.tree || wanted === Node.none) {
+    return best?.at;
+  }
+  const i = tileIdx(empty.x, empty.y, map.size);
+  map.node[i] = wanted;
+  map.nodeAmt[i] = 40;
+  recomputeTileBlocked(map, i);
+  return {
+    x: empty.x + 0.5,
+    y: empty.y + 1.5,
+    look: {x: empty.x + 0.5, y: empty.y + 0.5},
+  };
 }
 
 /** Seconds somebody stands at a door, loading or setting down. */
@@ -361,13 +471,16 @@ export function makeTown(
   for (const b of mine) {
     if (b.state !== State.built || b.status !== Status.ok) continue;
     const door = doorTile(footprintOf(b), b.facing);
+    const profession = buildingDef(b.type).worker;
     add({
       kind: U.worker,
       role: 'worker',
-      profession: buildingDef(b.type).worker,
+      profession,
       // On its door's tile, from where the view walks it in to its post.
       x: door.x + 0.5,
       y: door.y + 0.5,
+      // One who works out on the land is at it there.
+      ...afield(map, door, profession),
     });
   }
   for (let n = 0; n < idlers; n++) {
@@ -476,6 +589,13 @@ export function stepTown(town: Town, dt: number): UnitRow[] {
       // Facing north, at the wall.
       facing = 128;
       targetDist = 8;
+      if (u.look) {
+        // As the sim tells it (protocol/snapshot.ts).
+        const dx = u.look.x - u.x;
+        const dy = u.look.y - u.y;
+        facing = Math.round((Math.atan2(dx, dy) / (2 * Math.PI)) * 256) & 255;
+        targetDist = Math.round(Math.hypot(dx, dy) * 8);
+      }
     }
     return {
       id: u.id,

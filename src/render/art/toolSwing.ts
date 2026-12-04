@@ -20,7 +20,8 @@ interface Shape {
   /** Where on the handle each hand takes it to work. A one-handed thing has
    * no place for the left. */
   holds: {r: Triple; l?: Triple};
-  /** The face that strikes, for what strikes with one. */
+  /** The face, edge or point that meets the work, for what is aimed by
+   * it. */
   head?: Triple;
 }
 
@@ -30,17 +31,23 @@ const SHAPES: Readonly<Record<string, Shape>> = {
     toHead: [0, 1, 0],
     edge: [-1, 0, 0],
     holds: {r: [0.004, -0.035, 0], l: [-0.01, -0.125, 0]},
+    // The middle of the edge.
+    head: [-0.19, 0.47, 0],
   },
   SM_Gen_Wep_Pickaxe_01: {
     toHead: [0, 1, 0],
     edge: [1, 0, 0],
     holds: {r: [0, -0.055, 0], l: [0, -0.145, 0]},
+    // The point.
+    head: [0.27, 0.52, 0],
   },
   // The right hand on the grip at its top, the left down the shaft.
   SM_Gen_Wep_Spade_01: {
     toHead: [0, -1, 0],
     edge: [0, 0, 1],
     holds: {r: [0, 0.73, 0], l: [0, 0.46, 0]},
+    // The tip of the blade.
+    head: [0, -0.33, 0],
   },
   // The right hand near the butt, the left a pace up the shaft.
   SM_Wep_Spear_02: {
@@ -160,22 +167,6 @@ export interface Stroke {
 
 /** The character faces +z and its right hand is on the -x side. */
 export const STROKES = {
-  /** Over the right shoulder, and down across into the trunk. */
-  chop: {
-    down: {
-      at: [-0.04, -0.4, 0.31],
-      toHead: [0.3, -0.2, 0.93],
-      edge: [1, -1, 0],
-    },
-    up: {at: [-0.23, 0.02, 0.2], toHead: [-0.4, 0.75, -0.53], edge: [0, 1, 1]},
-    bow: [-0.04, 0, 0.08],
-  },
-  /** Over the head, and down in front. */
-  pick: {
-    down: {at: [-0.04, -0.43, 0.31], toHead: [0, -0.6, 0.8], edge: [0, -1, 0]},
-    up: {at: [-0.19, 0.15, 0.3], toHead: [-0.32, 0.84, -0.43], edge: [0, 1, 1]},
-    bow: [0, 0, 0.1],
-  },
   /** The musket's stock brought down on a head. */
   club: {
     down: {
@@ -185,16 +176,6 @@ export const STROKES = {
     },
     up: {at: [-0.2, 0.12, 0.18], toHead: [-0.3, 0.75, -0.6], edge: [0, 1, 1]},
     bow: [-0.04, 0.02, 0.1],
-  },
-  /** The blade driven into the ground, then lifted with its load. */
-  dig: {
-    down: {
-      at: [-0.13, -0.34, 0.2],
-      toHead: [0.2, -0.82, 0.54],
-      edge: [0, 1, 1],
-    },
-    up: {at: [-0.14, -0.26, 0.16], toHead: [0.25, -0.35, 0.9], edge: [0, 1, 0]},
-    bow: [0, 0, 0],
   },
 } as const satisfies Record<string, Stroke>;
 

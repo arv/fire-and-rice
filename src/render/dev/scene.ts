@@ -18,6 +18,7 @@
  *   cliff=1.5              step the ground down this much on the east side of each mine
  *   noease=1               with level: skip the easing of the hill round the footprint
  *   of=0                   with on: look at the building, not its door (a number shifts the view that many tiles)
+ *   worker=0.7             with on: look at the building's worker, who may be out at a tree or a rock: this share of the way from where the sim has it to what it works at
  *   level=1                with slope: level each footprint to its mean, as the builders do
  *   deposit=flat|slope|water  lay a deposit of iron sand (more=sulfur,rock beside) on grass, a hillside or a lake shore, and look at it
  *   nopaths=1              strip the trails, so walkers cross grass and leave prints
@@ -191,8 +192,23 @@ function show(name: string): void {
   )[Number(nth ?? 0)];
   if (on) {
     const door = doorTile(footprintOf(on), on.facing);
-    // `on` looks at the door, `of` at the building's middle.
-    if (params.has('of'))
+    // `on` looks at the door, `of` at the building's middle, `worker` at
+    // whoever works there, who may be out at a tree or a rock.
+    const trade = buildingDef(on.type).worker;
+    const near = (u: {x: number; y: number}): number =>
+      Math.hypot(u.x - door.x, u.y - door.y);
+    const [worker] = town.units
+      .filter(u => u.role === 'worker' && u.profession === trade)
+      .sort((a, b) => near(a) - near(b));
+    if (params.has('worker') && worker) {
+      // Out on the land it is walked up to what it works at.
+      const look = worker.look ?? worker;
+      const toward = Number(params.get('worker'));
+      view.focusOn(
+        worker.x + (look.x - worker.x) * toward,
+        worker.y + (look.y - worker.y) * toward,
+      );
+    } else if (params.has('of'))
       view.focusOn(on.x + 0.5, on.y + Number(params.get('of')) - 1);
     else view.focusOn(door.x + 0.5, door.y + 0.5);
   } else {

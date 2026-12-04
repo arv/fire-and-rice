@@ -5,14 +5,8 @@ import type {Mover, WorkStyle} from './clips.ts';
  */
 import {handTo, mix, pulse, ramp, stance, vec} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
-import {
-  between,
-  placement,
-  spotOn,
-  STROKES,
-  swingTool,
-  wield,
-} from './toolSwing.ts';
+import {between, placement, spotOn, wield} from './toolSwing.ts';
+import {LAND_SECONDS, landWork} from './workClipsLand.ts';
 
 const TAU = Math.PI * 2;
 
@@ -23,17 +17,15 @@ export function workSeconds(style: WorkStyle): number {
       return 0.9;
     case 'chop':
     case 'pick':
-      return 1.4;
     case 'dig':
-      return 1.8;
+    case 'plant':
+      return LAND_SECONDS[style];
     case 'pound':
       return 1.2;
     case 'reap':
       return 1.6;
     case 'dip':
       return 2.4;
-    case 'plant':
-      return 3.2;
     case 'tend':
       return 3.6;
     case 'trade':
@@ -59,18 +51,6 @@ export function stride(rig: Rig): void {
   rig.turn('thigh_r', 'x', 14);
   rig.turn('calf_r', 'x', 10);
   rig.shift(0, -0.06, 0);
-}
-
-/** The whole body behind a swing: back over the rear foot and tall with the
- * tool up, dropped over the front one as it comes down. */
-function swinging(rig: Rig, up: number, drop: number): void {
-  stance(rig, {
-    hips: [0, -0.04 - drop * (1 - up), -0.08 * up + 0.06 * (1 - up)],
-    yaw: -10 * up + 6 * (1 - up),
-    l: [0.06, 0.24],
-    r: [-0.06, -0.2],
-    toes: [0, -30],
-  });
 }
 
 /** Knees bent and the hips lowered by `drop` metres. */
@@ -192,19 +172,6 @@ function tending(rig: Rig, t: number, {swing}: Mover): void {
   }
 }
 
-/** Setting a young tree in the ground and firming the earth round it. */
-function planting(rig: Rig, t: number): void {
-  const down = pulse(t, 0.05, 0.3, 0.75, 0.95);
-  const pat =
-    pulse(t, 0.38, 0.45, 0.68, 0.74) * Math.max(0, Math.sin(t * TAU * 8));
-  const upright = rig.quaternion('hand_l');
-  kneel(rig, down);
-  bendOver(rig, 46 * down, 22 * down);
-  handTo(rig, 'l', vec(0.12, 0.26 + 0.07 * pat, 0.56), down, vec(1, 0.2, 0));
-  // The tree stays standing, whatever the arm does.
-  rig.face('hand_l', upright);
-}
-
 /** The powder miller's pestle, which stands upright in the right hand:
  * lifted with both hands and let fall into the mortar. */
 function pounding(rig: Rig, t: number): void {
@@ -289,30 +256,14 @@ function reading(rig: Rig, t: number): void {
 }
 
 export function working(rig: Rig, t: number, mover: Mover): void {
-  const {work: style, tool} = mover;
+  const {work: style} = mover;
   const wave = Math.sin(t * TAU);
   switch (style) {
     case 'chop':
-    case 'pick': {
-      // Up slowly, down fast.
-      const up = strike(t, 0.68);
-      swinging(rig, up, style === 'pick' ? 0.16 : 0.1);
-      rig.turn('spine_01', 'x', (style === 'pick' ? 42 : 28) * (1 - up) - 12);
-      rig.turn('spine_02', 'y', -30 * up + 14);
-      rig.turn('neck_01', 'x', -14 * (1 - up) + 8 * up);
-      rig.turn('neck_01', 'y', 26 * up - 8);
-      if (tool) swingTool(rig, tool, STROKES[style], up);
-      return;
-    }
-    case 'dig': {
-      const up = strike(t, 0.68);
-      swinging(rig, up, 0.16);
-      rig.turn('spine_01', 'x', 42 - 26 * up);
-      rig.turn('spine_02', 'y', 24 * up - 8);
-      rig.turn('neck_01', 'x', -12);
-      if (tool) swingTool(rig, tool, STROKES.dig, up);
-      return;
-    }
+    case 'pick':
+    case 'dig':
+    case 'plant':
+      return landWork(rig, t, mover);
     case 'hammer':
       return hammering(rig, t, mover);
     case 'reap':
@@ -339,8 +290,6 @@ export function working(rig: Rig, t: number, mover: Mover): void {
     }
     case 'tend':
       return tending(rig, t, mover);
-    case 'plant':
-      return planting(rig, t);
     case 'trade':
       return trading(rig, t, mover);
     case 'purify':

@@ -186,6 +186,61 @@ export const ROCKS: readonly LandscapeRecipe[] = [
   },
 ];
 
+/**
+ * The pack's boulders at scale 1, as someone walking up to one meets them,
+ * measured on the pieces: half its length (along its own x) and half its
+ * width, and how high it stands, in metres. They are blocks more than
+ * domes: nearly as wide at knee height as on the ground.
+ */
+const BOULDERS: Readonly<
+  Record<string, {half: readonly [number, number]; height: number}>
+> = {
+  SM_Gen_Env_Rock_01: {half: [1.2, 0.95], height: 1.15},
+  SM_Gen_Env_Rock_02: {half: [1.05, 1.05], height: 1.41},
+  SM_Gen_Env_Rock_03: {half: [0.67, 0.6], height: 1},
+  SM_Gen_Env_Rock_05: {half: [1.9, 0.95], height: 1.87},
+  SM_Gen_Env_Rock_06: {half: [1.75, 1.38], height: 2.06},
+  SM_Gen_Env_Rock_07: {half: [2.3, 2], height: 1.52},
+};
+
+/** A boulder of an outcrop from above, taken for an oval: where its middle
+ * is about the outcrop's own, half its length and width, how far its length
+ * is turned from east (radians, as three.js turns about y), and how high it
+ * stands over the ground, in metres. */
+export interface Boulder {
+  x: number;
+  z: number;
+  half: readonly [number, number];
+  turn: number;
+  height: number;
+}
+
+/** The boulders of each outcrop, for standing somebody at one
+ * (src/render/gatherSpot.ts). Its pebbles are stepped over. */
+export const OUTCROPS: ReadonlyMap<string, readonly Boulder[]> = new Map(
+  ROCKS.map(({key, parts}) => [
+    key,
+    parts.flatMap((part): Boulder[] => {
+      const size = 'piece' in part ? BOULDERS[part.piece] : undefined;
+      if (!size || !('piece' in part)) return [];
+      const [wide, high, deep] =
+        typeof part.scale === 'number'
+          ? [part.scale, part.scale, part.scale]
+          : part.scale;
+      const [x, y, z] = part.at ?? [0, 0, 0];
+      return [
+        {
+          x,
+          z,
+          half: [size.half[0] * wide, size.half[1] * deep],
+          turn: ((part.turn ?? 0) * Math.PI) / 180,
+          height: size.height * high + y,
+        },
+      ];
+    }),
+  ]),
+);
+
 /** A vent's heaps and stones: yellow crusted lumps and stained rocks about
  * its bed (`sulfurBed`). */
 const sulfur: LandscapeRecipe = {

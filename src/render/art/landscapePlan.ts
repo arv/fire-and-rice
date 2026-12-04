@@ -254,6 +254,11 @@ export function stageSince(planted: number, now: number): number {
   return saplingStage(Math.max(0, now - planted) / GROWTH_STEP_TICKS);
 }
 
+/** How far from its tile's middle a sapling may stand, and what lies
+ * flat. */
+const SAPLING_LOOSE = 0.3;
+const BED_LOOSE = 0.12;
+
 /** Where on its tile something stands, up to `loose` from the middle. */
 function spot(
   x: number,
@@ -265,6 +270,36 @@ function spot(
     z: y + 0.5 + (roll(x, y, 2) - 0.5) * loose,
     turn: roll(x, y, 3) * Math.PI * 2,
   };
+}
+
+/** Where on its tile a sapling stands, from the day it is planted. */
+export function saplingSpot(x: number, y: number): {x: number; z: number} {
+  return spot(x, y, SAPLING_LOOSE);
+}
+
+/** The middle of what lies on a tile: a rock outcrop, a bed of sand. */
+export function bedSpot(x: number, y: number): {x: number; z: number} {
+  return spot(x, y, BED_LOOSE);
+}
+
+/** A trunk's radius where an axe meets it, as a share of the tree's
+ * height (paintedTrees.ts). */
+const GIRTH = 0.045;
+
+/** The trunks on a tile, the one a woodcutter fells first, and the radius of
+ * each where the axe meets it, in tiles. */
+export function trunksOn(
+  map: MapSnapshot,
+  idx: number,
+): {x: number; z: number; radius: number}[] {
+  const x = idx % map.size;
+  const y = (idx / map.size) | 0;
+  const room = treeRoom(map, x, y);
+  return treesOn(x, y).map(({x, z, scale, wide = 1}) => ({
+    x,
+    z,
+    radius: scale * room * wide * GIRTH,
+  }));
 }
 
 /** What stands for the node on a tile. `stage` is a sapling's. Fish are
@@ -285,7 +320,7 @@ export function nodesAt(map: MapSnapshot, idx: number, stage = 3): Placed[] {
   if (node === Node.sapling) {
     return [
       {
-        ...spot(x, y, 0.3),
+        ...spot(x, y, SAPLING_LOOSE),
         key: SAPLING,
         scale: SAPLING_HEIGHTS[stage]! * (0.92 + roll(x, y, 4) * 0.16),
         wide: 0.9,
@@ -295,7 +330,7 @@ export function nodesAt(map: MapSnapshot, idx: number, stage = 3): Placed[] {
   }
   // What lies flat stays near its tile's middle, where a pit would be built
   // on it.
-  const placed = spot(x, y, 0.12);
+  const placed = spot(x, y, BED_LOOSE);
   const spread = (low: number, high: number): number =>
     low + roll(x, y, 4) * (high - low);
   switch (node) {

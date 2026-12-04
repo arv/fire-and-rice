@@ -35,6 +35,7 @@ import {fieldAt, fieldSpot, type Field, type FieldSpot} from './fieldSpot.ts';
 import {fishingSpot, type FishingSpot} from './fishingSpot.ts';
 import type {Fog} from './fog.ts';
 import {Footprints} from './footprints.ts';
+import {gatherSpot} from './gatherSpot.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
 import {Instances} from './instances.ts';
@@ -340,6 +341,12 @@ export class People {
       // A boat at its berth lies beside the pier.
       if (kind === UnitTypeId.boat && !walking) {
         spot = pierAt(this.#piers(), x, z)?.moor ?? null;
+      }
+      // One who fells, quarries, digs or plants is walked up to the trunk,
+      // the rock, the sand or the hole.
+      if (!spot && look !== null && action === UnitAction.work) {
+        const far = latest.aux[row + targetAt]! / 8;
+        spot = gatherSpot(this.#map, profession, x, z, look, far);
       }
       // A farmer at work is walked out into the paddy, and works along it.
       let field: FieldSpot | null = null;
