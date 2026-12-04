@@ -8,7 +8,15 @@ on:
 permissions:
   contents: read
 
+# A newer commit on a pull request makes the run on the one before it idle
+# talk: it is stopped. Runs on main are each a deploy's record, and stay.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
+  # What a merge into main waits for (the branch's required check): well
+  # under a minute. A merge that passes it can be built and deployed.
   ci:
     runs-on: ubuntu-latest
     steps:
@@ -44,11 +52,35 @@ jobs:
       - name: Typecheck and build
         run: pnpm build
 
+      - name: Server smoke test
+        run: pnpm smoke
+
+  # Every test, and the oracles: some eleven minutes, beside the job above
+  # and not in a merge's way (Erik, 2026-12-04: "too slow"). A red run here
+  # is still a broken main: read it.
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            server/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install server dependencies
+        run: pnpm --dir server install --frozen-lockfile
+
       - name: Test
         run: pnpm test
 
       - name: Oracles
         run: pnpm oracles
-
-      - name: Server smoke test
-        run: pnpm smoke
