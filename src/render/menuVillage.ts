@@ -5,12 +5,17 @@
  */
 import type {UnitRow} from '../protocol/sabLayout.ts';
 import {SEASON_TICKS} from '../sim/defs/seasons.ts';
+import {facingOfAngle} from '../sim/footprint.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import {makeTown, stepTown, type TownPlan} from './town.ts';
 import type {BackdropEye, ViewWorld} from './viewApi.ts';
 
+/** The kiln's mouth looks south-west, far enough round for its door to be on
+ * the west: whoever tends it, or stops at its door, is then beside its fire
+ * as the menu sees it, not in front. */
+const KILN_ANGLE = 220;
 const working = {status: Status.ok, progress01: 0.5, staffed: true};
 
 /** From the map's first start, in tiles. */
@@ -25,7 +30,13 @@ const PLANS: readonly TownPlan[] = [
     type: B.charcoalKiln,
     dx: 1,
     dy: -14,
-    with: {...working, inputs: {[Good.log]: 4}, outputs: {[Good.charcoal]: 4}},
+    with: {
+      ...working,
+      facing: facingOfAngle(KILN_ANGLE),
+      angle: KILN_ANGLE,
+      inputs: {[Good.log]: 4},
+      outputs: {[Good.charcoal]: 4},
+    },
     good: Good.charcoal,
   },
   {
