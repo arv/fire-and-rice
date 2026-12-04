@@ -428,8 +428,8 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
           <>
             <header>
               <h1>
-                Rice and Iron
-                <Seal word="米鉄" />
+                Fire and Rice
+                <Seal word="火米" />
               </h1>
               <p>Feed the village. Arm the clan.</p>
             </header>
