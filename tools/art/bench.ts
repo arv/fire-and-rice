@@ -344,8 +344,8 @@ try {
     const gpu1 = gpuTimes();
     const flushes = await evaluate<number>('window.flushes');
     const wall = (performance.now() - t0) / 1000;
-    // The game's are counted from outside (the script above); its people are
-    // not known here.
+    // The game's frames are counted from outside (the script above); its
+    // people are not known here.
     const stats = game
       ? await evaluate<Record<string, number>>(`(() => {
           const b = window.bench;
@@ -397,9 +397,10 @@ try {
     for (const e of row.errors) console.log(`  [console] ${e}`);
     if (values.trace) {
       mkdirSync(values.trace, {recursive: true});
+      // Numbered, since two queries can come to the same name.
       const file = join(
         values.trace,
-        `${query.replace(/[^a-zA-Z0-9]+/g, '-')}.json`,
+        `${queries.indexOf(query) + 1}-${query.replace(/[^a-zA-Z0-9]+/g, '-')}.json`,
       );
       await send('Tracing.start', {
         transferMode: 'ReturnAsStream',
