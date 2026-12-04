@@ -13,6 +13,7 @@ import {
   NO_GOOD,
   totalGoods,
 } from '../defs/goods.ts';
+import {unitDef} from '../defs/units.ts';
 import {footprintOf, forEachFootprintTile} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
@@ -23,10 +24,13 @@ import {isCoast, recomputeTileBlocked} from '../map.ts';
 import {
   bookingKey,
   bookings,
-  isHauler,
+  isCarrier,
+  LEAD,
   jobsSlice,
   stillToLoad,
   supplyPile,
+  TO_DEST,
+  trainsSlice,
 } from '../systems/logisticsJobs.ts';
 import {quaySlice} from '../systems/shippingState.ts';
 import {postOf} from '../systems/staffing.ts';
@@ -108,6 +112,30 @@ export function checkInvariants(world: World): InvariantReport {
  */
 function checkHauling(world: World, violations: string[]): void {
   const booked = bookings(world);
+  for (const [horseId, train] of getSlice(world, trainsSlice)) {
+    const name = `train of horse ${horseId}`;
+    const horse = world.units.get(horseId);
+    if (horse?.kind !== UnitTypeId.packHorse) {
+      violations.push(`${name}: no such pack horse`);
+      continue;
+    }
+    let aboard = 0;
+    for (const leg of train.legs) {
+      if (leg.count <= 0) violations.push(`${name}: an empty leg`);
+      if (leg.phase === TO_DEST) aboard += leg.count;
+    }
+    if (aboard > unitDef(horse.kind).carry) {
+      violations.push(`${name}: ${aboard} goods on its back`);
+    }
+    if (train.leader === NO_ID || isDead(horse)) continue;
+    const leader = world.units.get(train.leader);
+    // Let go of at the next tick, like any job of the dead or the ordered.
+    if (!leader || isDead(leader) || leader.order !== Order.none) continue;
+    const job = getSlice(world, jobsSlice).get(leader.id);
+    if (job?.kind !== LEAD || job.to !== horseId) {
+      violations.push(`${name}: led by unit ${leader.id}, who has not the job`);
+    }
+  }
   for (const [unitId, job] of getSlice(world, jobsSlice)) {
     const name = `job of unit ${unitId}`;
     const unit = world.units.get(unitId);
@@ -117,7 +145,9 @@ function checkHauling(world: World, violations: string[]): void {
     }
     // Dropped at the next tick, with its carrier's goods.
     if (isDead(unit) || unit.order !== Order.none) continue;
-    if (!isHauler(unit)) violations.push(`${name}: not a carrier`);
+    if (!isCarrier(unit)) violations.push(`${name}: not a carrier`);
+    // A leader's job names a horse, and his hands are empty.
+    if (job.kind === LEAD) continue;
     if (!findBuilding(world, job.to)) {
       violations.push(`${name}: to a building that is gone`);
     }

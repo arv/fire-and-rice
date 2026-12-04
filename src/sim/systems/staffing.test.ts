@@ -20,6 +20,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {HAUL, TO_DEST, trainOf, type Job} from './logisticsJobs.ts';
 import {checkLedger, countGoods, markLedger} from './logisticsLedger.ts';
 
 const MINUTE = 60 * TICKS_PER_SECOND;
@@ -170,8 +171,18 @@ describe('the tool of somebody who dies', () => {
     const {world, hq, at} = village(0);
     const horse = (good: number): Unit => {
       const u = spawnUnit(world, UnitTypeId.packHorse, 0, at.x - 3, at.y + 6);
-      u.carryGood = good as Unit['carryGood'];
-      u.carryCount = 3;
+      // On its back, bound for the headquarters.
+      trainOf(world, u).legs.push({
+        kind: HAUL,
+        good: good as Job['good'],
+        count: 3,
+        from: -1,
+        to: hq.id,
+        phase: TO_DEST,
+        until: 0,
+        shipTo: -1,
+        dest: -1,
+      });
       return u;
     };
     const tools = horse(GoodId.pick);

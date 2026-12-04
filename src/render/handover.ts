@@ -39,7 +39,8 @@ import {
   type PileSlot,
 } from './pileSlot.ts';
 
-/** The most goods one carrier has: a pack horse's three. */
+/** The most goods of one load that are drawn changing hands. Nobody on foot
+ * has more than one (units.ts); a pack horse's are not handed over. */
 export const MOST_HANDLED = 3;
 /** Tiles from a pile's door over which somebody coming to it is drawn off
  * the sim's way to the door and on to where it will stand, and back on

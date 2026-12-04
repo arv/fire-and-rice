@@ -3,6 +3,7 @@
  * autumn evening, their fires lit, with people carrying goods between them.
  * It is drawn by the match's own view, so it looks as the game does.
  */
+import type {Cargo} from '../protocol/messages.ts';
 import type {UnitRow} from '../protocol/sabLayout.ts';
 import {SEASON_TICKS} from '../sim/defs/seasons.ts';
 import {facingOfAngle} from '../sim/footprint.ts';
@@ -13,6 +14,7 @@ import {
   makeTown,
   stepTown,
   TOWN_TICK,
+  townCargo,
   UNHURRIED,
   type TownPlan,
 } from './town.ts';
@@ -106,6 +108,8 @@ export interface MenuVillage {
   /** Whether a pile has changed since this was last asked: the view is to
    * be told its buildings have. */
   restocked(): boolean;
+  /** What its pack horses carry now, and who leads them. */
+  cargo(): Cargo[];
 }
 
 export function menuVillage(): MenuVillage {
@@ -115,7 +119,9 @@ export function menuVillage(): MenuVillage {
     level: true,
   });
   const {x, y} = town.start;
-  town.units = town.units.filter(u => u.route || u.role === 'worker');
+  town.units = town.units.filter(
+    u => u.route || u.ledBy || u.role === 'worker',
+  );
   return {
     world: town,
     eye: {
@@ -133,5 +139,6 @@ export function menuVillage(): MenuVillage {
       town.changed = false;
       return changed;
     },
+    cargo: () => townCargo(town),
   };
 }

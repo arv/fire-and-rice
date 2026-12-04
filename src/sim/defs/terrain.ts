@@ -34,8 +34,7 @@ export const TERRAIN_DEFS: readonly TerrainDef[] = [
   ground(TerrainIdNs.flat, 'flat', 'Flat land', true, 1, true),
   ground(TerrainIdNs.wetFlat, 'wetFlat', 'Wet flat land', true, 1, true),
   ground(TerrainIdNs.hillside, 'hillside', 'Hillside', true, 0.75, true),
-  // Steep: walked slowly, at full speed by pack horses, and not built on
-  // (but for a pit on its iron sand).
+  // Steep: walked slowly, and not built on (but for a pit on its iron sand).
   ground(TerrainIdNs.mountain, 'mountain', 'Mountain', true, 0.5, false),
   ground(TerrainIdNs.forest, 'forest', 'Forest', true, 0.8, false),
   ground(TerrainIdNs.water, 'water', 'Water', false, 0, false),

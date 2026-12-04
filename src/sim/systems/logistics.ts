@@ -42,18 +42,20 @@ import {
   deliveryPile,
   ENLIST,
   HAUL,
-  isFreeHauler,
+  isFree,
+  LEAD,
   jobsSlice,
   LOADING,
   stillToLoad,
   supplyPile,
   TO_DEST,
   TO_SOURCE,
+  trainsSlice,
   UNLOADING,
   type Job,
 } from './logisticsJobs.ts';
 import {
-  buildIn,
+  deliver,
   ledgerSlice,
   loseBuildingGoods,
   loseUnitGoods,
@@ -61,9 +63,9 @@ import {
 import {matchSeat, stackSinceSlice} from './logisticsMatch.ts';
 import {doorIdx, nearestStore, storesOf} from './logisticsPlaces.ts';
 import {applySetDistribution, prioritiesSlice} from './logisticsPriorities.ts';
+import {stillLeads, tickTrains} from './logisticsTrains.ts';
 import {isWalking, tileOf, walkRoute} from './movement.ts';
 import {openHarbours} from './shipping.ts';
-import {putOnQuay} from './shippingState.ts';
 import {postOf, takeUpPost} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
 
@@ -80,6 +82,7 @@ export const idleSinceSlice = defineSlice(
  */
 function stillGood(world: World, unit: Unit | undefined, job: Job): boolean {
   if (!unit || isDead(unit) || unit.order !== Order.none) return false;
+  if (job.kind === LEAD) return stillLeads(world, unit, job);
   const to = findBuilding(world, job.to);
   if (!to) return false;
   // Shipped goods need both the harbour across and whoever wants them.
@@ -120,6 +123,8 @@ function dropBadJobs(world: World): void {
 function arrive(world: World): void {
   const jobs = getSlice(world, jobsSlice);
   for (const [unitId, job] of jobs) {
+    // Whoever leads a horse goes where its legs say (logisticsTrains.ts).
+    if (job.kind === LEAD) continue;
     // Its hands are busy: bending to the load, lifting it, lowering it.
     if (world.tick < job.until) continue;
     const unit = world.units.get(unitId)!;
@@ -128,7 +133,21 @@ function arrive(world: World): void {
       continue;
     }
     if (job.phase === UNLOADING) {
-      deliver(world, unit, findBuilding(world, job.to)!, job);
+      // Its hands leave the load. If it is no longer wanted the carrier
+      // keeps it, and the matcher finds it a home.
+      if (
+        unit.carryGood !== NO_GOOD &&
+        deliver(
+          world,
+          findBuilding(world, job.to)!,
+          job,
+          unit.carryGood,
+          unit.carryCount,
+        )
+      ) {
+        unit.carryGood = NO_GOOD;
+        unit.carryCount = 0;
+      }
       jobs.delete(unitId);
       continue;
     }
@@ -163,38 +182,6 @@ function arrive(world: World): void {
     job.phase = UNLOADING;
     job.until = setDownTick(unit.owner, world.tick, good);
   }
-}
-
-/**
- * Hand a load over to a building, as the carrier's hands leave it. False if
- * the building no longer wants it, and the carrier keeps it. What reaches a
- * site is part of the site from then on: it shows as the site's cost less
- * what it still needs, and the ledger counts it as used.
- */
-function deliver(world: World, unit: Unit, b: Building, job: Job): boolean {
-  const good = unit.carryGood;
-  if (good === NO_GOOD) return false;
-  const n = unit.carryCount;
-  switch (deliveryPile(b, job, good, n)) {
-    case Pile.none:
-      return false;
-    case Pile.quay:
-      // For a boat to take on.
-      putOnQuay(world, b, {good, count: n, to: job.shipTo, dest: job.dest});
-      break;
-    case Pile.materials:
-      // A site's, or for the upgrade going in, before the building's own use.
-      buildIn(world, b, good, n);
-      break;
-    case Pile.stock:
-      addGoods(b.stock, good, n);
-      break;
-    default:
-      addGoods(b.inputs, good, n);
-  }
-  unit.carryGood = NO_GOOD;
-  unit.carryCount = 0;
-  return true;
 }
 
 /** A carrier has hold of its load: the good leaves the pile for its hands,
@@ -328,7 +315,7 @@ function gatherIdle(world: World): void {
   const ready: {unit: Unit; here: number; store: Building}[] = [];
   const busy: number[] = [];
   for (const unit of world.units.values()) {
-    if (!isFreeHauler(world, unit) || unit.carryGood !== NO_GOOD) continue;
+    if (!isFree(world, unit) || unit.carryGood !== NO_GOOD) continue;
     seen.add(unit.id);
     const idle = since.get(unit.id);
     if (idle === undefined) {
@@ -396,6 +383,7 @@ function gatherIdle(world: World): void {
 function tickLogistics(world: World): void {
   dropBadJobs(world);
   arrive(world);
+  tickTrains(world);
   // Seats take turns, so their matching does not all land on one tick.
   for (const player of world.players) {
     if (
@@ -417,6 +405,7 @@ export function logisticsSystem(): System {
       prioritiesSlice,
       stackSinceSlice,
       idleSinceSlice,
+      trainsSlice,
     ],
     commands: {[K.setDistribution]: applySetDistribution},
     tick: tickLogistics,

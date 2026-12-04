@@ -24,6 +24,7 @@
  *   nopaths=1              strip the trails, so walkers cross grass and leave prints
  *   noclouds=1             no cloud shadows (cloudShade.ts), for comparing pictures
  *   shore=east|west|north|south  dig water along that side of each fishery and harbour (shore.ts)
+ *   follow=horse           keep the first pack horse in the middle of the view
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
  */
@@ -45,13 +46,17 @@ import {MAX_DISTANCE} from '../camera.ts';
 import {cloudUniforms} from '../cloudShade.ts';
 import {FrameMeter, type FrameReading} from '../frameMeter.ts';
 import {createMatchView} from '../matchView.ts';
-import {stepTown} from '../town.ts';
+import {stepTown, townCargo} from '../town.ts';
 import {makeTown} from './fakeTown.ts';
 import {carveShores, type Shore} from './shore.ts';
 
 const params = new URLSearchParams(location.search);
 const walkers = Number(params.get('walkers') ?? 500);
 const town = makeTown(walkers, Number(params.get('size') ?? 112));
+const followed =
+  params.get('follow') === 'horse'
+    ? town.units.find(u => u.ledBy !== undefined)
+    : undefined;
 if (params.has('shore')) carveShores(town, params.get('shore') as Shore);
 const whole = params.has('whole');
 const slope = Number(params.get('slope') ?? 0);
@@ -329,6 +334,8 @@ const measured = {ms: 0, frames: 0, worstMs: 0, last: 0};
 let wanted: ((url: string) => void) | null = null;
 const loop = (): void => {
   const now = performance.now();
+  view.carrying(townCargo(town));
+  if (followed) view.focusOn(followed.x, followed.y);
   if (view.frame(now)) {
     // Right after the draw, while the buffer still holds it.
     wanted?.(canvas.toDataURL('image/jpeg', 0.86));

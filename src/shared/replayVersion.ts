@@ -94,11 +94,16 @@
  * walker takes the one that makes for the door, so walkers go other ways.
  * A beaten trail is walked a little faster than a trail.
  *
- * 127: a load takes a moment to change hands. A carrier stands at the pile
+ * 127: a pack horse goes nowhere alone. A carrier leads it on foot, at 0.9 of
+ * a person's pace and slowed by slopes like anyone; it takes 6 goods of any
+ * kinds at once, to one door or several, a second each to put on or take
+ * off, and stands at its stable with nobody to lead it. It takes no orders.
+ *
+ * 128: a load takes a moment to change hands. A carrier stands at the pile
  * while it takes hold of its load and lifts it, and while it sets it down;
  * a gatherer does the same with what it won, out of its working time.
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 127;
+export const REPLAY_VERSION = 128;

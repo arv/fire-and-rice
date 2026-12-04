@@ -36,7 +36,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
-import {jobsSlice} from './logisticsJobs.ts';
+import {quayBound} from './logisticsJobs.ts';
 import {buildIn} from './logisticsLedger.ts';
 import {
   boatsSlice,
@@ -196,14 +196,6 @@ function load(world: World, harbour: Building, cargo: Consignment[]): void {
   if (waiting.length === 0) getSlice(world, quaySlice).delete(harbour.id);
 }
 
-/** Whether a carrier is bringing a quay more for the same harbour. */
-function moreComing(world: World, quay: EntityId, bound: EntityId): boolean {
-  for (const job of getSlice(world, jobsSlice).values()) {
-    if (job.to === quay && job.shipTo === bound) return true;
-  }
-  return false;
-}
-
 /** The harbour an empty boat should fetch from: of those where more waits
  * than the boats there or on the way can take, the one whose goods have
  * waited longest, that it can reach. */
@@ -252,7 +244,7 @@ function atQuay(
     if (
       loadOf(cargo) >= unitDef(unit.kind).carry ||
       waited >= BOAT_WAIT_TICKS ||
-      !moreComing(world, harbour.id, to.id)
+      !quayBound(world, harbour.id, to.id)
     ) {
       // With no way there by sea any more, it is put back ashore here.
       if (!setSail(world, unit, boat, to)) unload(world, harbour, cargo);

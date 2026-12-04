@@ -57,6 +57,7 @@ function catchUp(): void {
   while (walked + WALK_MS <= now) {
     walked += WALK_MS;
     writer.publish(village.step(WALK_MS / 1000), village.tick);
+    view.carrying(village.cargo());
     if (village.restocked()) {
       view.update({tiles: [], allTiles: false, buildings: true});
     }

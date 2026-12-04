@@ -25,7 +25,8 @@
  *   pitch=25&distance=4   the camera (the game's pitch is 45)
  *   aim=1,1.7             look at a spot this many metres before them and up
  *   good=log&count=2      what they carry
- *   cargo=rice:4,sake:2   what the boat has aboard
+ *   cargo=rice:4,sake:2   what the boat has aboard, or the pack horse on
+ *                         its back
  *   wrap=4                moments of a pose sheet to a line, if fewer than
  *                         `frames`
  *   bg=c9cdbd             another colour behind, so that dark legs show
@@ -345,7 +346,7 @@ function seen(spot: (typeof spots)[number], i: number): UnitSeen {
     ...((clip === 'fight2' || clip === 'hit' || /^work\d/.test(clip)) && {
       clip: clip as ClipName,
     }),
-    cargo: kind === U.boat ? cargo : undefined,
+    cargo: kind === U.boat || kind === U.packHorse ? cargo : undefined,
   };
 }
 

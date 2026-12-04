@@ -3,7 +3,7 @@
  * together and answers what is under the pointer.
  */
 import * as THREE from 'three';
-import type {BuildingSnap} from '../protocol/messages.ts';
+import type {BuildingSnap, Cargo} from '../protocol/messages.ts';
 import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {footprintOf} from '../sim/footprint.ts';
@@ -117,6 +117,9 @@ export interface WorldView extends MatchView {
   lean(x: number, y: number): void;
   /** Show the season of this tick, where no sim says it. */
   setYear(tick: number): void;
+  /** What boats and pack horses carry, and who leads each horse, where no
+   * sim says it. */
+  carrying(loads: readonly Cargo[]): void;
   /** Resolves once the shaders are compiled and the textures in, so that the
    * first frames can be drawn without a stall. Nothing is drawn before it;
    * rejects if the textures do not come. */
@@ -955,6 +958,7 @@ export function createMatchView(
     setYear(at) {
       if (setYear(at)) buildings.update(world.buildings);
     },
+    carrying: loads => people.carrying(loads),
     ready,
     renderer,
     holds,

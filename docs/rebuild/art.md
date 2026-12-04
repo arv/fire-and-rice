@@ -924,8 +924,10 @@ A load is taken out of its pile by hand and set down by hand (Erik,
   - **Pole with cords** (`slings`): the same, hung under the pole's end.
   - **A horse that is a good** is led from its place in the row and to it,
     in the coat it stood in: nobody stoops for it.
-  - **A pack horse** has no hands. It stands the same ticks while its load
-    goes on; nobody is drawn loading it. See [Not verified](#not-verified).
+  - **A pack horse's load** does not go through these hands. Whoever leads
+    it stands at its head while its goods are lashed on or taken off, one a
+    second (`logisticsTrains.ts`), and they appear on its back or leave it
+    (`cargo`); nobody is drawn loading it. See [Not verified](#not-verified).
 - **Behind the menu** the town's people handle loads the same way
   (`town.ts`: its buildings have counted piles, and a carrier's rounds take
   from one and add to the next), three times as slowly
@@ -1105,8 +1107,8 @@ stripped) and the deploy should fetch it from private storage. See
 - The harbour and its boat on a real coast: the test town puts it on grass.
 - Loads changing hands were judged frame by frame in `dev/haul.html` and
   `dev/menu.html`, at one door each way, not in a long match. Not looked at:
-  a harbour's quay pile, and an upgrade's materials. A pack horse is not
-  loaded by anybody. Carriers at one pile stand beside each other only
+  a harbour's quay pile, and an upgrade's materials. Nobody is drawn
+  loading a pack horse. Carriers at one pile stand beside each other only
   while they handle a load: walking to it and from it, and idle at a door,
   they pass through each other as before. A carrier's pole or frame is whichever its load asks for, as
   before: it changes as the load it is sent for does, which may now be

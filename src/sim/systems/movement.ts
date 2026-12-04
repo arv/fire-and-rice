@@ -5,6 +5,7 @@
 import {tileIdx} from '../../shared/grid.ts';
 import {CHARGE_SPEED} from '../defs/combat.ts';
 import {NO_GOOD} from '../defs/goods.ts';
+import {LEAD_ROPE, LED_SPEED} from '../defs/logistics.ts';
 import {isWinter, WINTER_WORK_SPEED} from '../defs/seasons.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
 import {LOADED_SPEED, unitDef, WALK_SPEED} from '../defs/units.ts';
@@ -15,10 +16,10 @@ import {findPath, nearestWalkable, tileSpeed} from '../path.ts';
 import {routeTo} from '../routing.ts';
 import {isDead, type Unit, type World} from '../world.ts';
 import {isCharging} from './combatRules.ts';
-import {isHauler} from './logisticsJobs.ts';
+import {isCarrier, trainsSlice} from './logisticsJobs.ts';
 import {tickTrails, wearTile} from './movementTrails.ts';
 import {peekOrders} from './ordersState.ts';
-import type {System} from './system.ts';
+import {getSlice, type System} from './system.ts';
 
 /** Send a unit to a tile. False if it cannot get there. */
 export function walkTo(
@@ -89,7 +90,7 @@ function routeAround(world: World, unit: Unit): boolean {
 }
 
 /** How far a unit walks in one tick from where it stands, in tiles. */
-export function strideOf(world: World, unit: Unit): number {
+export function strideOf(world: World, unit: Unit, leading = false): number {
   const {map} = world;
   const def = unitDef(unit.kind);
   const here = tileIdx(Math.floor(unit.x), Math.floor(unit.y), map.size);
@@ -98,16 +99,37 @@ export function strideOf(world: World, unit: Unit): number {
   const pace = peekOrders(world, unit)?.pace ?? 0;
   let speed = pace > 0 ? Math.min(pace, def.speed) : def.speed;
   if (isCharging(unit)) speed = def.speed * CHARGE_SPEED;
-  const snow = isWinter(world.tick) && isHauler(unit) ? WINTER_WORK_SPEED : 1;
-  const load = isLoaded(unit) ? LOADED_SPEED : 1;
+  const snow = isWinter(world.tick) && isCarrier(unit) ? WINTER_WORK_SPEED : 1;
+  const load = isLoaded(unit) ? LOADED_SPEED : leading ? LED_SPEED : 1;
   return (
-    (WALK_SPEED *
-      speed *
-      snow *
-      load *
-      tileSpeed(map, here, def.ignoresSlope)) /
-    TICKS_PER_SECOND
+    (WALK_SPEED * speed * snow * load * tileSpeed(map, here)) / TICKS_PER_SECOND
   );
+}
+
+/** A led horse comes along at the rope's length behind its leader, straight
+ * towards him, as a horse on a rope does: it rounds his corners. */
+function follow(world: World, horse: Unit, leader: Unit): void {
+  const dx = leader.x - horse.x;
+  const dy = leader.y - horse.y;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  const slack = dist - LEAD_ROPE;
+  if (slack <= 1e-6) {
+    if (horse.action === Action.walk) horse.action = Action.idle;
+    return;
+  }
+  const from = tileOf(world, horse);
+  horse.x += (dx / dist) * slack;
+  horse.y += (dy / dist) * slack;
+  horse.action = Action.walk;
+  let to = tileOf(world, horse);
+  if (world.map.blocked[to]) {
+    // Its leader was moved (out of a building going up, say) and the
+    // straight way after him is shut: it stands beside him.
+    horse.x = leader.x;
+    horse.y = leader.y;
+    to = tileOf(world, horse);
+  }
+  if (to !== from) wearTile(world, to);
 }
 
 /** A person with something in their arms: a carrier with a good, a
@@ -119,10 +141,11 @@ function isLoaded(unit: Unit): boolean {
   );
 }
 
-/** Advance one unit along its path by one tick's walk. */
-function step(world: World, unit: Unit): void {
+/** Advance one unit along its path by one tick's walk. `leading`: with a
+ * pack horse on the rope. */
+function step(world: World, unit: Unit, leading: boolean): void {
   const {map} = world;
-  let left = strideOf(world, unit);
+  let left = strideOf(world, unit, leading);
   while (left > 0 && unit.pathIdx < unit.path.length) {
     const next = unit.path[unit.pathIdx]!;
     // The ground changed under the plan. A unit under orders finds its own
@@ -155,12 +178,17 @@ function step(world: World, unit: Unit): void {
 }
 
 function tickMovement(world: World): void {
+  const trains = getSlice(world, trainsSlice);
+  const leaders = new Set<number>();
+  for (const train of trains.values()) {
+    if (train.joined) leaders.add(train.leader);
+  }
   for (const unit of world.units.values()) {
     // Boats sail (shipping.ts); the ground's rules are not theirs.
     if (isDead(unit) || unit.kind === UnitTypeId.boat) continue;
     if (isWalking(unit)) {
       unit.action = Action.walk;
-      step(world, unit);
+      step(world, unit, leaders.size > 0 && leaders.has(unit.id));
       // The march a squad's pace was set for ends with the walk. Left on, it
       // would hold back whatever walk comes next.
       if (!isWalking(unit)) {
@@ -170,6 +198,12 @@ function tickMovement(world: World): void {
     }
     // A plain move ends on arrival, also one that began on its own spot.
     if (unit.order === Order.move && !isWalking(unit)) unit.order = Order.none;
+  }
+  for (const [horseId, train] of trains) {
+    if (!train.joined) continue;
+    const horse = world.units.get(horseId);
+    const leader = world.units.get(train.leader);
+    if (horse && leader && !isDead(horse)) follow(world, horse, leader);
   }
   tickTrails(world);
 }

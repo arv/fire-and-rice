@@ -226,6 +226,7 @@ async function rehearse(w: Warming): Promise<void> {
   const view = w.rehearsal;
   const redraw = show(w, view, canvas, dt => {
     people.publish(village.step(dt), village.tick);
+    view.carrying(village.cargo());
     // A load has left a pile or joined one.
     if (village.restocked()) {
       view.update({tiles: [], allTiles: false, buildings: true});

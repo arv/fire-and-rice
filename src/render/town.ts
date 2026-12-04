@@ -4,15 +4,17 @@
  * the menu (menuVillage.ts) and the dev pages (dev/fakeTown.ts), which say
  * what stands in it. Nothing here is the game's rules.
  */
-import type {BuildingSnap} from '../protocol/messages.ts';
+import type {BuildingSnap, Cargo} from '../protocol/messages.ts';
 import {pileFlags, type UnitRow} from '../protocol/sabLayout.ts';
 import {PILE_APPROACH, previewBuilding} from '../protocol/snapshot.ts';
 import {tileIdx} from '../shared/grid.ts';
 import {Rng} from '../shared/rng.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
-import {goodCount, GOOD_IDS, NO_GOOD} from '../sim/defs/goods.ts';
+import {addGoods, goodCount, GOOD_IDS, NO_GOOD} from '../sim/defs/goods.ts';
 import {handlingOf} from '../sim/defs/handling.ts';
+import {LEAD_ROPE} from '../sim/defs/logistics.ts';
 import {TICK_MS} from '../sim/defs/time.ts';
+import {unitDef} from '../sim/defs/units.ts';
 import {
   doorTile,
   footprintOf,
@@ -120,6 +122,13 @@ export interface FakeUnit {
   profession?: number;
   /** What a worker out on the land works at: the middle of its tile. */
   look?: {x: number; y: number};
+  /** A pack horse's leader, who walks the route with the rope in his hand
+   * and nothing on his back; `good` and `count` are the horse's load. */
+  leading?: boolean;
+  /** Whether a leader's horse is loaded just now. */
+  laden?: boolean;
+  /** A pack horse: who leads it. It has no route of its own. */
+  ledBy?: FakeUnit;
 }
 
 /** How far from its door a worker goes for a tree, a rock or sand. */
@@ -592,15 +601,23 @@ export function makeTown(
     const special = !sensible && n < everyGood.length;
     const loaded = rng.next();
     add({
-      kind: horse ? U.packHorse : U.settler,
       route,
       s: rng.next() * route.length * 2,
       speed: pace * (1 + rng.next() * 0.4),
       lane: 0.05 + rng.next() * 0.06,
       good: special ? everyGood[n]! : route.good,
       // One load, as in the game, where they are to change hands.
-      count: horse ? 3 : hands || loaded < 0.75 ? 1 : loaded < 0.92 ? 2 : 3,
+      count: horse
+        ? unitDef(U.packHorse).carry
+        : hands || loaded < 0.75
+          ? 1
+          : loaded < 0.92
+            ? 2
+            : 3,
+      leading: horse,
     });
+    // A pack horse is led: it comes behind whoever walks the route.
+    if (horse) add({kind: U.packHorse, ledBy: units.at(-1)!});
   }
   const flows = hands ? flowsOf(routes, units) : [];
   for (const b of mine) {
@@ -672,7 +689,9 @@ const HANDLING = 4;
 function flowsOf(routes: readonly Route[], units: readonly FakeUnit[]): Flow[] {
   const flows: Flow[] = [];
   for (const route of routes) {
-    const crew = units.filter(u => u.route === route);
+    // Not a pack horse's leader, whose hands are empty: what the horse
+    // carries is not taken from these piles (townCargo).
+    const crew = units.filter(u => u.route === route && !u.leading);
     if (crew.length === 0) continue;
     // Loads a second.
     const rate = crew.reduce(
@@ -722,7 +741,7 @@ function endOf(u: FakeUnit, route: Route): End {
  * it is meanwhile, so that what they bend to stays where it lies. */
 function inHand(town: Town, b: BuildingSnap, pile: PileId): boolean {
   return town.units.some(u => {
-    if (!u.route || u.doing === WAITING) return false;
+    if (!u.route || u.leading || u.doing === WAITING) return false;
     const end = endOf(u, u.route);
     if (end.b !== b || end.pile !== pile) return false;
     return u.doing >= REACHING || Math.hypot(end.x - u.x, end.y - u.y) < 1;
@@ -875,7 +894,9 @@ export function stepTown(town: Town, dt: number): UnitRow[] {
     let targetDist = 0;
     let flags = 0;
     const route = u.route;
-    if (route && town.hands) {
+    // A pack horse's leader takes nothing up himself: he walks his round
+    // and stands at its doors, as below.
+    if (route && town.hands && !u.leading) {
       const row = haul(town, u, route, dt);
       action = row.action;
       good = row.carryGood;
@@ -916,6 +937,18 @@ export function stepTown(town: Town, dt: number): UnitRow[] {
         good = NO_GOOD;
         count = 0;
       }
+    } else if (u.ledBy) {
+      // On the rope: straight after its leader, at the rope's length.
+      const dx = u.ledBy.x - u.x;
+      const dy = u.ledBy.y - u.y;
+      const apart = Math.hypot(dx, dy);
+      // First seen, or its leader has been put somewhere else.
+      const slack = apart > 3 ? apart - 1e-3 : apart - LEAD_ROPE;
+      if (slack > 1e-6) {
+        u.x += (dx / apart) * slack;
+        u.y += (dy / apart) * slack;
+        action = Action.walk;
+      }
     } else if (u.role === 'worker') {
       action = Action.work;
       // Facing north, at the wall.
@@ -928,6 +961,11 @@ export function stepTown(town: Town, dt: number): UnitRow[] {
         facing = Math.round((Math.atan2(dx, dy) / (2 * Math.PI)) * 256) & 255;
         targetDist = Math.round(Math.hypot(dx, dy) * 8);
       }
+    }
+    if (u.leading) {
+      u.laden = count > 0;
+      good = NO_GOOD;
+      count = 0;
     }
     return {
       id: u.id,
@@ -949,4 +987,23 @@ export function stepTown(town: Town, dt: number): UnitRow[] {
       flags,
     };
   });
+}
+
+/** What the town's pack horses have on their backs and who leads each, as
+ * the sim would tell it: goods of more than one kind together. */
+export function townCargo(town: Town): Cargo[] {
+  const out: Cargo[] = [];
+  for (const u of town.units) {
+    const leader = u.ledBy;
+    if (!leader) continue;
+    const goods: Cargo['goods'] = {};
+    if (leader.laden && leader.good !== NO_GOOD) {
+      addGoods(goods, leader.good, leader.count - 4);
+      addGoods(goods, Good.rice, 2);
+      addGoods(goods, Good.log, 1);
+      addGoods(goods, Good.pigIron, 1);
+    }
+    out.push({id: u.id, goods, leader: leader.id});
+  }
+  return out;
 }

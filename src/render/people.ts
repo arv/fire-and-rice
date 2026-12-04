@@ -5,7 +5,7 @@
  * two newest publishes.
  */
 import * as THREE from 'three';
-import type {BoatCargo} from '../protocol/messages.ts';
+import type {Cargo} from '../protocol/messages.ts';
 import {
   AUX_FIELDS,
   AUX_STRIDE,
@@ -101,6 +101,9 @@ const STOP_MOVING = 0.06;
 const STEADY = 0.06;
 /** Tiles in a frame past which a drawn move is a jump, not a step. */
 const JUMP = 1;
+/** Tiles to the side of its horse that a leader walks: 1.1 m, as beside a
+ * horse that is a good (LED_ASIDE in art/peopleLayer.ts). */
+const LEADS_ASIDE = 0.275;
 /** Tiles a second a fisher steps from where the sim stopped it to the water's
  * edge. While the sim walks it, what is left of that step is made up at this
  * share of the walk's own pace, so that it does not lurch off, and still
@@ -171,6 +174,10 @@ export class People {
   /** The lines down the middle of the trails, as far as worked out. */
   #lines: TileLines = new Map();
   #cargo = new Map<EntityId, GoodAmounts>();
+  /** A led horse's leader and a leader's horse, each by the other. */
+  #partner = new Map<EntityId, EntityId>();
+  /** By leader: the horse on his rope. */
+  #leads = new Map<EntityId, EntityId>();
   #selected = new Set<EntityId>();
   #lastNow = 0;
   #tick = 0;
@@ -325,9 +332,18 @@ export class People {
     );
   }
 
-  /** What each loaded boat has aboard. */
-  carrying(boats: readonly BoatCargo[]): void {
-    this.#cargo = new Map(boats.map(b => [b.id, b.goods]));
+  /** What each loaded boat has aboard and each pack horse on its back, and
+   * who leads which horse. */
+  carrying(loads: readonly Cargo[]): void {
+    this.#cargo = new Map(loads.map(b => [b.id, b.goods]));
+    this.#partner.clear();
+    this.#leads.clear();
+    for (const {id, leader} of loads) {
+      if (leader === undefined) continue;
+      this.#partner.set(id, leader);
+      this.#partner.set(leader, id);
+      this.#leads.set(leader, id);
+    }
   }
 
   select(ids: readonly EntityId[]): void {
@@ -527,7 +543,11 @@ export class People {
       let way: {x: number; y: number} | null = null;
       if (afoot) {
         way = trailSpot(this.#map, x, z, this.#lines);
-        const aside = m ? stepAside(m, this.#near(m.drawnX, m.drawnZ)) : 0;
+        // A horse and its leader walk as one: neither makes way for the
+        // other.
+        const aside = m
+          ? stepAside(m, this.#near(m.drawnX, m.drawnZ), this.#partner.get(id))
+          : 0;
         if (m && aside !== 0) {
           const pace = Math.hypot(m.goX, m.goZ);
           way = {
@@ -535,6 +555,14 @@ export class People {
             y: (way?.y ?? z) - (m.goX / pace) * aside,
           };
         }
+      }
+      // Whoever leads a horse walks at its shoulder with it on his left,
+      // and the horse keeps the trail.
+      if (m && this.#leads.has(id)) {
+        way = {
+          x: (way?.x ?? x) - Math.cos(m.heading) * LEADS_ASIDE,
+          y: (way?.y ?? z) + Math.sin(m.heading) * LEADS_ASIDE,
+        };
       }
       // The jetty it is on, or making for.
       let deck = boards ?? m?.deck ?? null;
@@ -721,6 +749,8 @@ export class People {
           count: hands ? hands.count : count,
           hands,
           cargo: this.#cargo.get(id),
+          leads: this.#leads.get(id),
+          led: kind === UnitTypeId.packHorse && this.#partner.has(id),
         },
         dt,
         goods,

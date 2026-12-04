@@ -29,13 +29,9 @@ export type PathMap = Pick<
 
 const SQRT2 = Math.SQRT2;
 
-/** Speed multiplier for walking over a tile. Pack horses ignore slopes. */
-export function tileSpeed(
-  map: PathMap,
-  idx: number,
-  ignoresSlope = false,
-): number {
-  const ground = ignoresSlope ? 1 : terrainDef(map.terrain[idx]!).speed;
+/** Speed multiplier for walking over a tile. */
+export function tileSpeed(map: PathMap, idx: number): number {
+  const ground = terrainDef(map.terrain[idx]!).speed;
   // A unit standing on ground it could not walk to (spawned, or the map
   // changed under it) still gets off it.
   const trodden = PATH_SPEED[map.pathLevel[idx] ?? PathLevel.none] ?? 1;

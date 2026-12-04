@@ -118,16 +118,19 @@ const TUB_DEEP = 0.26 / METRES_PER_TILE;
 const TUB_FIT = 0.72;
 /** This size, a cask or chest is as wide as the cords' ends are apart. */
 const IN_SLING = 0.85;
-/** A horse that is a good walks beside whoever leads it, this far to the
- * side and behind, in metres. */
+/** A horse walks beside whoever leads it, this far to his left, in metres;
+ * and one that is a good this far behind (a pack horse as the sim has it,
+ * LEAD_ROPE). */
 const LED_ASIDE = 1.1;
 const LED_BEHIND = 0.5;
-/** And those a pack horse leads follow it in a string, this far apart. */
-const LED_APART = 2.6;
 /** The coat of a horse that is a good, among the kit's: the one it stands
  * in a stack in (goodsKit.ts bakes the bay), so that it is the same horse
  * led away. */
 const GOOD_COAT = 0;
+/** The rope from a pack horse's head to its leader's hand hangs this far
+ * at its middle, in metres. */
+const ROPE_SAG = 0.14;
+const HEMP = new THREE.Color(0x8a6c40);
 /** Where goods stand on the boat's deck, in metres, bow to +z: two stations
  * clear of the mast, one forward and one aft, and two sides. */
 const DECK_HEIGHT = 0.43;
@@ -161,16 +164,14 @@ const FLINCH_MOST = 0.9;
 /** Degrees each way a fall may be turned from straight back, so that the
  * dead do not all lie alike. */
 const FALL_TURN = 50;
-/** The most goods drawn on one person; a pack horse has three places. */
+/** The most goods drawn on one person. A pack horse shows every one it
+ * has: round its three places, then on top of what is there. */
 const MOST_CARRIED = 3;
 const CAPACITY = 2048;
 
 /** Metres from which a load is long: brought round to its place on the back
  * it points ahead as it passes the head. */
 const LONG = 0.6;
-/** A load on its way between a pile and a pack horse, which has no hands,
- * goes in an arc: up by this at the most, in metres. */
-const HORSE_ARC = 0.4;
 
 /** What the view knows of one unit in view. */
 export interface UnitSeen {
@@ -211,8 +212,13 @@ export interface UnitSeen {
   /** For a pose sheet: show this clip, which the unit's state would not
    * pick by itself (a second blow, a flinch). */
   clip?: ClipName;
-  /** What a boat has aboard, which no unit row says. */
+  /** What a boat has aboard or a pack horse on its back, which no unit row
+   * says. */
   cargo?: GoodAmounts | undefined;
+  /** The pack horse this carrier has on the rope. */
+  leads?: number | undefined;
+  /** A pack horse with someone at its head. */
+  led?: boolean;
 }
 
 /** One playing clip, with the one it is leaving. */
@@ -512,6 +518,9 @@ export class PeopleLayer {
   #horses: HorseCrowds[];
   #boats: Instances;
   #reins: Instances;
+  /** This frame's led horses' heads and their leaders' hands, by horse. */
+  #bits = new Map<number, THREE.Vector3>();
+  #hands = new Map<number, THREE.Vector3>();
   #smoke: THREE.InstancedMesh;
   #smokeFade: THREE.InstancedBufferAttribute;
   #puffs = 0;
@@ -640,6 +649,8 @@ export class PeopleLayer {
     for (const crowd of this.#crowds()) crowd.begin();
     this.#boats.begin();
     this.#reins.begin();
+    this.#bits.clear();
+    this.#hands.clear();
     this.#puffs = 0;
   }
 
@@ -660,6 +671,15 @@ export class PeopleLayer {
       crowd.mesh.visible = crowd.mesh.count > 0;
     }
     this.#boats.end();
+    // The lead ropes, where both ends were drawn: two lengths, hanging.
+    for (const [horse, bit] of this.#bits) {
+      const hand = this.#hands.get(horse);
+      if (!hand) continue;
+      const middle = this.#at.copy(bit).add(hand).multiplyScalar(0.5);
+      middle.y -= ROPE_SAG / METRES_PER_TILE;
+      this.#strap(bit, middle, HEMP);
+      this.#strap(middle, hand, HEMP);
+    }
     this.#reins.end();
     const n = this.#puffs;
     this.#smoke.count = n;
@@ -874,6 +894,14 @@ export class PeopleLayer {
     } else {
       this.#carried(unit, model, m.rider, body, goods);
     }
+    if (unit.leads !== undefined) {
+      // The rope is in the left hand.
+      boneMatrixAt(model.bake, model.hand, m.rider.row, this.#bone);
+      this.#hands.set(
+        unit.leads,
+        model.handAt.clone().applyMatrix4(this.#bone).applyMatrix4(body),
+      );
+    }
   }
 
   /** The smoke of a shot `age` seconds old, from the muzzle as the gun was
@@ -1054,28 +1082,50 @@ export class PeopleLayer {
       horse.fadeRow,
       horse.fade,
     );
-    if (unit.good === NO_GOOD || unit.count === 0) return;
     if (unit.action === UnitAction.dead) return;
-    if (unit.good === Good.horse) {
-      for (let n = 0; n < unit.count; n++) {
-        this.#lead(unit, horse, world, 0, (n + 1) * LED_APART, n + 1);
-      }
-      return;
+    if (unit.led) {
+      // Where the rope is made fast: under the chin, between the bit's ends.
+      boneMatrixAt(horses.bake, horses.head, horse.row, this.#bone);
+      this.#bits.set(
+        unit.id,
+        horses.bit.clone().setX(0).applyMatrix4(this.#bone).applyMatrix4(world),
+      );
     }
+    if (!unit.cargo) return;
     boneMatrixAt(horses.bake, horses.back, horse.row, this.#bone);
     this.#bone.premultiply(world);
-    const hands = unit.hands;
-    for (let n = 0; n < Math.min(MOST_CARRIED, unit.count); n++) {
-      // Along the horse, not across it.
-      this.#local.makeRotationY(Math.PI / 2);
-      this.#local.premultiply(horses.packs[n]!).premultiply(this.#bone);
-      this.#local.scale(this.#scale.setScalar(METRES_PER_TILE));
-      // Nobody's hands are on it: from the pile to the pack in an arc.
-      if (hands && hands.lift > 0) {
-        this.#fromPile(this.#local, hands.slots[n]!, hands.lift, HORSE_ARC);
+    // One for one, whatever the goods: round the places on the saddle, and
+    // then on top of what is there.
+    const high = horses.packs.map(() => 0);
+    let n = 0;
+    for (const [good, count] of goodEntries(unit.cargo)) {
+      const step = goods.art(good).pile.step * METRES_PER_TILE;
+      for (let i = 0; i < count; i++, n++) {
+        const place = n % horses.packs.length;
+        // Along the horse, not across it.
+        this.#local.makeRotationY(Math.PI / 2).setPosition(0, high[place]!, 0);
+        this.#local.premultiply(horses.packs[place]!).premultiply(this.#bone);
+        high[place]! += step;
+        this.#set(good, this.#local, goods);
       }
-      goods.add(unit.good, this.#local);
     }
+  }
+
+  /** A length of rein or rope between two points. */
+  #strap(from: THREE.Vector3, to: THREE.Vector3, tint: THREE.Color): void {
+    const along = this.#scale.copy(to).sub(from);
+    const length = along.length();
+    if (length === 0) return;
+    this.#turn.setFromUnitVectors(
+      THREE.Object3D.DEFAULT_UP,
+      along.divideScalar(length),
+    );
+    this.#local.compose(
+      from,
+      this.#turn,
+      this.#scale.set(1 / METRES_PER_TILE, length, 1 / METRES_PER_TILE),
+    );
+    this.#reins.add(this.#local, tint);
   }
 
   /** One good, whose own place (in metres) `matrix` gives: its geometry is
@@ -1086,17 +1136,10 @@ export class PeopleLayer {
   }
 
   /** Takes a good's place on its carrier, as drawn, `back` of the way to
-   * where it lies in the pile, at its true size and as it lies there, by a
-   * way that rises `arc` metres. */
-  #fromPile(
-    matrix: THREE.Matrix4,
-    slot: PileSlot,
-    back: number,
-    arc = 0,
-  ): void {
+   * where it lies in the pile, at its true size and as it lies there. */
+  #fromPile(matrix: THREE.Matrix4, slot: PileSlot, back: number): void {
     matrix.decompose(this.#at, this.#turn, this.#scale);
     this.#at.lerp(this.#from.set(slot.x, slot.y, slot.z), back);
-    this.#at.y += (arc * Math.sin(Math.PI * back)) / METRES_PER_TILE;
     this.#lying.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, slot.turn);
     this.#turn.slerp(this.#lying, back);
     this.#scale.lerp(this.#from.setScalar(1), back);
@@ -1287,18 +1330,7 @@ export class PeopleLayer {
         .setX(horses.bit.x * side)
         .applyMatrix4(this.#bone)
         .applyMatrix4(world);
-      const along = this.#scale.copy(hand).sub(bit);
-      const length = along.length();
-      this.#turn.setFromUnitVectors(
-        THREE.Object3D.DEFAULT_UP,
-        along.divideScalar(length),
-      );
-      this.#local.compose(
-        bit,
-        this.#turn,
-        this.#scale.set(1 / METRES_PER_TILE, length, 1 / METRES_PER_TILE),
-      );
-      this.#reins.add(this.#local, tint);
+      this.#strap(bit, hand, tint);
     }
   }
 }

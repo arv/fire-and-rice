@@ -89,9 +89,16 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   manned in time is harvested that autumn. This replaces section 9's "a paddy
   built after spring has started waits until next spring", under which the
   first harvest would come no sooner than minute 24.
-- **Pack horses:** each stable's first 2 horses walk out as pack horses; later
-  ones are goods, for samurai. As built, a stable's next horse replaces a pack
+- **Pack horses:** each stable's first 2 horses are pack horses; later ones
+  are goods, for samurai. As built, a stable's next horse replaces a pack
   horse it has lost.
+- **Pack horses are led** (Erik, 2026-12-04): "Pack horses need someone to
+  walk it", "the main benefit of the pack horse is that it can carry multiple
+  things, many things, and it doesn't have to be the same goods", "a pack
+  horse can carry 4 (6?)". As built: an ordinary carrier leads it, 6 goods
+  of any kinds, to one door or several; the figures are in
+  `src/sim/defs/logistics.ts` and [handoff.md](handoff.md). Replay 127, save
+  103.
 
 - **Abilities without orders** (2026-12-03): "Make the Musketeers automatic
   volley", and the samurai charge too "unless there's a spear wall". As built
@@ -514,7 +521,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | CI in two parts (Erik, 2026-12-04) | The required check `ci` is format, lint, the art check, typecheck with the build, and the smoke run: under a minute. The whole suite and the oracles run beside it as `tests`, which a merge does not wait for |
 | HUD frames line up (Erik, 2026-12-04) | The minimap is as wide as the side panel and as tall as the build palette; the palette keeps one height on every tab; the Army bar sits on the bottom edge beside it. Full screen is a corner button on the start screen |
 | Frame rate (PR 2, merged 2026-12-04) | A reaper's swathe is cached, the ground skips trail and yard paint where there is none, ground bands of one style go out in one draw. Settings (in Menu) holds the frame counter and the sound; the top bar's Sound button is gone. The softer picture was tried and dropped. 5K zoomed out still runs at 40 to 55 frames a second |
-| Workers pick up and put down what they carry (Erik) | On `pick-up-put-down` (pull request 6), not merged: every load is taken up and set down by hand, in sim time ([art.md](art.md#taking-up-and-setting-down)). Erik has seen films of every case ("looks great"), not yet a match in play; the start screen's carrier that turned left before it turned right is fixed. Replay 127 |
+| Workers pick up and put down what they carry (Erik) | On `pick-up-put-down` (pull request 6), not merged: every load is taken up and set down by hand, in sim time ([art.md](art.md#taking-up-and-setting-down)). Erik has seen films of every case ("looks great"), not yet a match in play; the start screen's carrier that turned left before it turned right is fixed. Pack horses, merged since, keep their own way of loading. Replay 128, save 104 |
 | Graphics that appear within a second (Erik: "1 second is your screen budget") | Merged: the village shows 0.7 s into a first visit on the Mac (was 3.0) and 1.6 s at 50 Mbit/s (was 12.4); 26 MB sent in place of 61; a small sign in the corner past a second ([art.md](art.md#start-up-and-the-pack)) |
 | Closer to Battle Realms and Northgard: a study with trials to switch on and off | In the cloud, `look-study`; not for merging as it is |
 
