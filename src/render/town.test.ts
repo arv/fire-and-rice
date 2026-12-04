@@ -3,14 +3,12 @@
  * neither. */
 import {describe, expect, it} from 'vitest';
 import {pileOf} from '../protocol/sabLayout.ts';
-import {goodEntries} from '../sim/defs/goods.ts';
+import {goodEntries, NO_GOOD} from '../sim/defs/goods.ts';
 import {TICK_MS} from '../sim/defs/time.ts';
 import * as Pile from '../sim/ids/pileIdEnum.ts';
 import * as Action from '../sim/ids/unitActionEnum.ts';
 import {menuVillage} from './menuVillage.ts';
 import type {Town} from './town.ts';
-
-const NO_GOOD = 255;
 
 /** How many of each good lie in the town's piles. */
 function lying(town: Town): Map<number, number> {
@@ -72,6 +70,34 @@ describe('the town behind the menu', () => {
     // Eight minutes of it: loads did change hands, both ways.
     expect(taken).toBeGreaterThan(5);
     expect(set).toBeGreaterThan(5);
+  });
+
+  it('says what a carrier came for while it waits at a pile with none to take', () => {
+    const village = menuVillage();
+    const town = village.world as Town;
+    // Nothing is made: the piles they take from run out.
+    town.flows.length = 0;
+    const dt = TICK_MS / 1000;
+    const sent = new Map<number, number>();
+    for (const u of town.units) {
+      if (u.route && !u.leading) sent.set(u.id, u.route.good);
+    }
+    expect(sent.size).toBeGreaterThan(3);
+    let waited = 0;
+    for (let t = 0; t < 20 * 60 * 8; t++) {
+      for (const row of village.step(dt)) {
+        const good = sent.get(row.id);
+        if (good === undefined) continue;
+        // What it is sent for says how it carries, its pole or its sling,
+        // with the load and without.
+        expect(row.carryGood).toBe(good);
+        if (row.action !== Action.idle) continue;
+        // Standing at the pile it came to, which its row still names.
+        expect(pileOf(row.flags)).not.toBe(Pile.none);
+        waited++;
+      }
+    }
+    expect(waited).toBeGreaterThan(20);
   });
 
   it('walks everybody round a bend on their side of the way, not across it', () => {

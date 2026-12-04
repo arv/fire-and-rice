@@ -816,7 +816,7 @@ function haul(
   UnitRow,
   'action' | 'carryCount' | 'facing' | 'targetDist' | 'flags'
 > & {
-  carryGood: GoodId | typeof NO_GOOD;
+  carryGood: GoodId;
 } {
   const [from, to] = route.ends;
   const good = route.good;
@@ -861,20 +861,19 @@ function haul(
   const near =
     Math.abs(end.x - u.x) <= PILE_APPROACH &&
     Math.abs(end.y - u.y) <= PILE_APPROACH;
-  // Standing with nothing to take, it is nobody's carrier.
-  const idle = u.doing === WAITING;
-  const pile = !idle && (handling || near) ? end.pile : Pile.none;
+  const pile = handling || near ? end.pile : Pile.none;
   return {
     action:
       u.doing === WALKING
         ? Action.walk
-        : idle
+        : u.doing === WAITING
           ? Action.idle
           : u.doing === LOWERING
             ? Action.putDown
             : Action.pickUp,
-    // What it is sent for says how it carries, before it has it.
-    carryGood: idle ? NO_GOOD : good,
+    // What it is sent for says how it carries, before it has it and while
+    // it waits for it.
+    carryGood: good,
     carryCount: loaded(u, route) ? u.count : 0,
     ...(pile === Pile.none
       ? {facing: 0, targetDist: 0}
