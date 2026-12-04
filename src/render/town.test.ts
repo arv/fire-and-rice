@@ -92,4 +92,31 @@ describe('the town behind the menu', () => {
       });
     }
   });
+
+  it('brings no kind of good to a pile of other kinds that has none of it', () => {
+    const village = menuVillage();
+    const town = village.world as Town;
+    const dt = TICK_MS / 1000;
+    // The kinds in each pile: a kind more or fewer is a column more or
+    // fewer, which moves over everything laid beside it (piles.ts).
+    const kinds = (): number[][] =>
+      [...town.buildings.values()].flatMap(b =>
+        [b.outputs, b.inputs, b.stock].map(goods =>
+          goodEntries(goods ?? {})
+            .filter(([, count]) => count > 0)
+            .map(([good]) => good),
+        ),
+      );
+    let were = kinds();
+    // The smelter's is such a pile.
+    expect(Math.max(...were.map(k => k.length))).toBeGreaterThan(1);
+    for (let t = 0; t < 20 * 60 * 8; t++) {
+      village.step(dt);
+      const now = kinds();
+      now.forEach((k, i) => {
+        if (k.length > 1 || were[i]!.length > 1) expect(k).toEqual(were[i]);
+      });
+      were = now;
+    }
+  });
 });

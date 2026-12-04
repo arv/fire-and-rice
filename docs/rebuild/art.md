@@ -919,7 +919,14 @@ A load is taken out of its pile by hand and set down by hand (Erik,
   (`MatchViewInit.unhurried`), since they walk at their ease. Each keeps to
   one side of its way and goes round a bend on that side: put across the
   bend in one step, as it was, a carrier swung 40 degrees the wrong way
-  before it turned (Erik: "turns left before turning right").
+  before it turned (Erik: "turns left before turning right"). The smelter
+  has some of everything brought to it from the start, and an odd count of
+  charcoal: a kind more in a pile, or a column more, moves over what lies
+  beside it (`layPile` centres each row), and whoever was bending to it
+  slid after its place, 1.4 m once. Two loads of charcoal close together
+  still start or end a column, there and at the kiln: a shift of 0.05
+  tiles, 30 times in five minutes, where the smelter's pile moved up to
+  0.44 tiles 61 times in two.
 - `/src/render/dev/haul.html` is one building, a store and a few carriers:
   `good=`, `n=`, `from=`, `facing=`, `manual=1` to step it. `dev/menu.html` is
   the menu's town from any eye.
@@ -1087,4 +1094,12 @@ stripped) and the deploy should fetch it from private storage. See
   they pass through each other as before. A carrier's pole or frame is whichever its load asks for, as
   before: it changes as the load it is sent for does, which may now be
   while it stands at a pile.
+- A pile whose row gains or loses a column is laid afresh about its spot,
+  and somebody bending to it is drawn after the place that moved. A match's
+  piles do this as the menu's smelter did; nothing was done about it there.
+- Somebody is drawn off its way and on to its stand by how far it is from
+  the door in a straight line. Where the way bends close to the door it is
+  turned toward the stand before the bend and back at it: at the menu's
+  kiln 16 degrees the wrong way for a second, coming and going. Going by
+  how far it has to walk would mend it, which the rows do not say.
 - Winter and damage have no art.

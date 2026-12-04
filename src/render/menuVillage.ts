@@ -32,7 +32,16 @@ const PLANS: readonly TownPlan[] = [
     dy: -20,
     with: {
       ...working,
-      inputs: {[Good.ironSand]: 6, [Good.charcoal]: 4},
+      // What is brought to it lies here already, and one load more of
+      // charcoal, two to a column, starts no column: a column more in the
+      // pile moves over everything laid beside it (piles.ts), under whoever
+      // is bending to it.
+      inputs: {
+        [Good.ironSand]: 6,
+        [Good.charcoal]: 5,
+        [Good.log]: 1,
+        [Good.rice]: 1,
+      },
       outputs: {[Good.pigIron]: 4},
     },
   },
