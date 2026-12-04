@@ -37,6 +37,8 @@ import type {WorkMark} from '../postSpot.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {bakeGroup} from './bake.ts';
 import type {Hearth} from './forgeFire.ts';
+import {heightsOf} from './massing.ts';
+import {scaffoldParts} from './scaffold.ts';
 
 export interface ArtModel {
   /** In metres. */
@@ -52,9 +54,8 @@ export interface ArtModel {
   triangles: number;
 }
 
-/** Heights of a banner and a scaffold by footprint side, in metres. */
+/** Heights of a banner by footprint side, in metres. */
 const BANNER_HEIGHT = [0, 2.6, 3.4, 4.2];
-const SCAFFOLD_HEIGHT = [0, 2.5, 3.4, 4.4];
 /** How deep the footing goes under the floor, for ground that falls away. */
 const FOOTING = 2.4;
 
@@ -76,44 +77,11 @@ function footing(side: number): Part[] {
   ];
 }
 
-/** Poles and two rails round a footprint: open enough to see what is going up
- * inside. */
-function scaffoldParts(side: number): Part[] {
-  const half = (side * METRES_PER_TILE) / 2 - 0.22;
-  const high = SCAFFOLD_HEIGHT[side]!;
-  const stops = side > 1 ? [-1, -1 / 3, 1 / 3, 1] : [-1, 1];
-  const parts: Part[] = [];
-  for (const at of stops) {
-    for (const edge of [-half, half]) {
-      parts.push(
-        block('box', 'cutwood', [at * half, 0, edge], [0.11, high, 0.11]),
-      );
-      if (Math.abs(at) < 1) {
-        parts.push(
-          block('box', 'cutwood', [edge, 0, at * half], [0.11, high, 0.11]),
-        );
-      }
-    }
-  }
-  for (const y of [high * 0.5, high - 0.16]) {
-    for (const edge of [-half, half]) {
-      parts.push(
-        block('box', 'cutwood', [0, y, edge], [half * 2, 0.08, 0.08]),
-        block('box', 'cutwood', [edge, y, 0], [0.08, 0.08, half * 2]),
-      );
-    }
-  }
-  return parts;
-}
-
-/** A site's pad of trodden earth, with the owner's banner. */
-function padParts(side: number): Part[] {
-  const wide = side * METRES_PER_TILE - 0.16;
-  return [
-    block('box', 'earth', [0, 0, 0], [wide, 0.05, wide]),
-    ...footing(side),
-    ownBanner(side),
-  ];
+/** What marks a site before anything stands on it: the owner's banner,
+ * staked in the ground as it is. There is no pad of earth under a site; the
+ * ground's own paint shows the place trodden. */
+function stakeParts(side: number): Part[] {
+  return [ownBanner(side)];
 }
 
 /** What a paddy can have on top of its stage. */
@@ -171,8 +139,7 @@ function paddyKey(look: PaddyStage): string {
 /** What the pack keeps of a BuildingKit (pack.ts). */
 export interface BuildingSnapshot {
   models: ReadonlyMap<string, ArtModel>;
-  pads: ArtModel[];
-  scaffolds: ArtModel[];
+  stakes: ArtModel[];
   jetty: {deck: ArtModel; pile: ArtModel};
   pier: {decks: ArtModel[]; post: ArtModel; shaft: ArtModel};
 }
@@ -185,8 +152,7 @@ export class BuildingKit {
   #atlas: ArtAtlas;
   #recipes = new Map<BuildingTypeId, BuildingRecipe>();
   #models: Map<string, ArtModel> = new Map<string, ArtModel>();
-  #pads: ArtModel[] = [];
-  #scaffolds: ArtModel[] = [];
+  #stakes: ArtModel[] = [];
   #jetty: {deck: ArtModel; pile: ArtModel} | null = null;
   #pier: {decks: ArtModel[]; post: ArtModel; shaft: ArtModel} | null = null;
   /** Paddy looks being made. */
@@ -202,8 +168,7 @@ export class BuildingKit {
   snapshot(): BuildingSnapshot {
     return {
       models: this.#models,
-      pads: this.#pads,
-      scaffolds: this.#scaffolds,
+      stakes: this.#stakes,
       jetty: this.#jetty!,
       pier: this.#pier!,
     };
@@ -232,8 +197,7 @@ export class BuildingKit {
       kit.#recipes.set(def.id, recipe);
     }
     kit.#models = new Map(snap.models);
-    kit.#pads = snap.pads;
-    kit.#scaffolds = snap.scaffolds;
+    kit.#stakes = snap.stakes;
     kit.#jetty = snap.jetty;
     kit.#pier = snap.pier;
     return kit;
@@ -272,11 +236,37 @@ export class BuildingKit {
       ).map(([field, grown]) => kit.#paddy({field, grown, standing: 1})),
     );
     for (const side of [1, 2, 3]) {
-      kit.#pads[side] = await kit.#parts(`pad${side}`, side, padParts(side));
-      kit.#scaffolds[side] = await kit.#parts(
-        `scaffold${side}`,
+      kit.#stakes[side] = await kit.#parts(
+        `stake${side}`,
         side,
-        scaffoldParts(side),
+        stakeParts(side),
+      );
+    }
+    // How each goes up: a field is dug stage by stage, and all else rises
+    // inside a scaffold fitted to it.
+    for (const def of BUILDING_DEFS) {
+      const recipe = kit.#recipes.get(def.id)!;
+      if (isField(recipe)) {
+        if (!recipe.dug?.length) {
+          throw new Error(`${def.key} is a field with no stages of digging`);
+        }
+        for (const [stage, parts] of recipe.dug.entries()) {
+          kit.#models.set(
+            dugName(def.id, stage),
+            await kit.#build({...recipe, parts}),
+          );
+        }
+        continue;
+      }
+      const half = (recipe.size * METRES_PER_TILE) / 2;
+      const built = kit.#models.get(String(def.id))!;
+      kit.#models.set(
+        scaffoldName(def.id),
+        await kit.#parts(
+          scaffoldName(def.id),
+          recipe.size,
+          scaffoldParts(heightsOf(built.geometry, half), half, def.id + 1),
+        ),
       );
     }
     kit.#jetty = {
@@ -319,14 +309,32 @@ export class BuildingKit {
     );
   }
 
-  /** The pad of a site, with its owner's banner. */
-  pad(side: number): ArtModel {
-    return this.#pads[side]!;
+  /** The owner's banner on a site. */
+  stake(side: number): ArtModel {
+    return this.#stakes[side]!;
   }
 
-  /** Round a building going up, or taking in an upgrade. */
-  scaffold(side: number): ArtModel {
-    return this.#scaffolds[side]!;
+  /** Whether a building is a field: laid on the ground as it lies, and dug,
+   * not raised. */
+  isField(type: BuildingTypeId): boolean {
+    return isField(this.#recipes.get(type)!);
+  }
+
+  /** Round a building going up, or taking in an upgrade, fitted to it. A
+   * field has none. */
+  scaffold(type: BuildingTypeId): ArtModel | undefined {
+    return this.#models.get(scaffoldName(type));
+  }
+
+  /** Which stage of digging a field shows when this much of it is built. */
+  dugStage(type: BuildingTypeId, build01: number): number {
+    const stages = this.#recipes.get(type)!.dug?.length ?? 1;
+    return Math.min(stages - 1, Math.max(0, Math.floor(build01 * stages)));
+  }
+
+  /** A field at a stage of being dug. */
+  dug(type: BuildingTypeId, stage: number): ArtModel | undefined {
+    return this.#models.get(dugName(type, stage));
   }
 
   /** The pieces a fishery's jetty is put together from. */
@@ -420,7 +428,7 @@ export class BuildingKit {
     // A field brings its own edge, bent onto the ground (tools/art/lib/
     // field.ts): it stands as a terrace, with no footing. Nor has one that
     // stands on piles, or on the ground as it is.
-    const bare = recipe.noFooting || recipe.parts.some(p => 'field' in p);
+    const bare = recipe.noFooting || isField(recipe);
     const parts: Part[] = bare
       ? [...recipe.parts]
       : [...recipe.parts, ...footing(side)];
@@ -466,6 +474,20 @@ export class BuildingKit {
       triangles: geometry.index!.count / 3,
     };
   }
+}
+
+/** A design whose art is a field (tools/art/lib/field.ts). */
+function isField(recipe: BuildingRecipe): boolean {
+  return recipe.parts.some(p => 'field' in p);
+}
+
+/** The names a building's scaffold and a field's stages are kept under. */
+function scaffoldName(type: BuildingTypeId): string {
+  return `scaffold:${type}`;
+}
+
+function dugName(type: BuildingTypeId, stage: number): string {
+  return `dug:${type}:${stage}`;
 }
 
 /** A recipe's work place, in tiles. */

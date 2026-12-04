@@ -32,8 +32,10 @@ function sides(layer: BuildingLayer): THREE.Side[] {
 }
 
 describe('which sides of a building are drawn', () => {
-  const pads = [model(), model(), model(), model()];
-  const kit = {pad: (side: number) => pads[side]!} as unknown as BuildingKit;
+  const stakes = [model(), model(), model(), model()];
+  const kit = {
+    stake: (side: number) => stakes[side]!,
+  } as unknown as BuildingKit;
   const white = new THREE.Color(0xffffff);
   const built = (): BuildingLayer =>
     new BuildingLayer(kit, new ArtAtlas(), new Fog(8, 0));

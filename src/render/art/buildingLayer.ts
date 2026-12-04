@@ -52,7 +52,7 @@ export class BuildingLayer {
   /** For all the rest. */
   #solid: THREE.Material;
   #pools = new Map<THREE.BufferGeometry, Instances>();
-  #rising = new Map<number, Rising>();
+  #rising = new Map<number | string, Rising>();
   /** Each model that has gone up, as both sides of it are drawn. */
   #open = new Map<THREE.BufferGeometry, THREE.BufferGeometry>();
   #ghostMaterial: THREE.MeshLambertMaterial;
@@ -79,13 +79,13 @@ export class BuildingLayer {
       alphaTest: 0.2,
       depthWrite: false,
     });
-    this.#ghost = new THREE.Mesh(kit.pad(1).geometry, this.#ghostMaterial);
+    this.#ghost = new THREE.Mesh(kit.stake(1).geometry, this.#ghostMaterial);
     this.#ghost.visible = false;
     this.water = new PaddyWater(fog);
     this.group.add(this.#ghost, this.#ghostPieces, this.water.group);
     // One of each material in the scene from the start, so that all can be
     // compiled before the layer is shown.
-    for (const side of [1, 2, 3]) this.#pool(kit.pad(side).geometry);
+    for (const side of [1, 2, 3]) this.#pool(kit.stake(side).geometry);
   }
 
   /** The matrix that stands a model, in metres, at a place in tiles. */
@@ -142,9 +142,10 @@ export class BuildingLayer {
     this.#pool(model.geometry).add(matrix, tint);
   }
 
-  /** One going up, drawn as far as `height` (world y). */
+  /** One going up, drawn as far as `height` (world y). `id` names what is
+   * cut: a building, or its scaffold. */
   addRising(
-    id: number,
+    id: number | string,
     model: ArtModel,
     matrix: THREE.Matrix4,
     tint: THREE.Color,
@@ -213,7 +214,7 @@ export class BuildingLayer {
     this.#depth.dispose();
   }
 
-  #drop(id: number, rising: Rising): void {
+  #drop(id: number | string, rising: Rising): void {
     this.group.remove(rising.mesh.object);
     rising.mesh.release();
     rising.material.dispose();
