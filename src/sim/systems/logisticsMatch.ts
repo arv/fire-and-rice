@@ -499,6 +499,7 @@ function job(
     from: from?.id ?? NO_ID,
     to: to.id,
     phase: from ? TO_SOURCE : TO_DEST,
+    until: 0,
     shipTo: NO_ID,
     dest: NO_ID,
   };

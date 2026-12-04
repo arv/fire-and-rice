@@ -454,6 +454,7 @@ describe('what a review found', () => {
       from: v.hq.id,
       to: site.id,
       phase: TO_SOURCE,
+      until: 0,
       shipTo: -1,
       dest: -1,
     });

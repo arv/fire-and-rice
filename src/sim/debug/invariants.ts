@@ -122,7 +122,7 @@ function checkHauling(world: World, violations: string[]): void {
     if (!findBuilding(world, job.to)) {
       violations.push(`${name}: to a building that is gone`);
     }
-    const loaded = job.phase === TO_DEST;
+    const loaded = !stillToLoad(job);
     const expected = loaded ? job.good : NO_GOOD;
     if (unit.carryGood !== expected) {
       violations.push(`${name}: carries ${unit.carryGood}, not ${expected}`);

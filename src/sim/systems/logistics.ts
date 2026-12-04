@@ -6,9 +6,12 @@
  *
  * A good is physical all the way: on a shelf or in a stack, then in a
  * carrier's hands, then among its destination's inputs. It changes hands
- * only at a door.
+ * only at a door, and that takes the carrier a moment of standing there
+ * (defs/handling.ts): the good is the pile's until the carrier has hold of
+ * it, and the carrier's until it lies on the pile.
  */
 import {addGoods, goodCount, NO_GOOD} from '../defs/goods.ts';
+import {handlingOf} from '../defs/handling.ts';
 import {
   GATHER_RADIUS,
   IDLE_GATHER_TICKS,
@@ -17,9 +20,10 @@ import {
 import {professionDef} from '../defs/professions.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
 import {STEP_COST_ORTHOGONAL} from '../defs/trails.ts';
-import * as State from '../ids/buildingStateEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
+import * as Pile from '../ids/pileIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
+import type {GoodId} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import {findPath} from '../path.ts';
 import {routeTo, travelCost} from '../routing.ts';
@@ -35,15 +39,17 @@ import {
 import {joinCrew, wantsCrew} from './constructionCrew.ts';
 import {
   CREW,
+  deliveryPile,
   ENLIST,
   HAUL,
   isFreeHauler,
-  isStore,
   jobsSlice,
+  LOADING,
   stillToLoad,
   supplyPile,
   TO_DEST,
   TO_SOURCE,
+  UNLOADING,
   type Job,
 } from './logisticsJobs.ts';
 import {
@@ -107,13 +113,25 @@ function dropBadJobs(world: World): void {
   }
 }
 
-/** Walkers who have arrived hand over at once, or take up their post; those
- * whose way was cut find another or give up. */
+/** Carriers at a pile take up or set down their load, each step when its
+ * hands are done with the one before; those who have walked to a door stop
+ * at its pile, or take up their post; those whose way was cut find another
+ * or give up. */
 function arrive(world: World): void {
   const jobs = getSlice(world, jobsSlice);
   for (const [unitId, job] of jobs) {
-    if (job.phase !== TO_SOURCE && job.phase !== TO_DEST) continue;
+    // Its hands are busy: bending to the load, lifting it, lowering it.
+    if (world.tick < job.until) continue;
     const unit = world.units.get(unitId)!;
+    if (job.phase === LOADING) {
+      takeUp(world, unit, job, findBuilding(world, job.from)!);
+      continue;
+    }
+    if (job.phase === UNLOADING) {
+      deliver(world, unit, findBuilding(world, job.to)!, job);
+      jobs.delete(unitId);
+      continue;
+    }
     if (isWalking(unit)) continue;
     const loading = job.phase === TO_SOURCE;
     const b = findBuilding(world, loading ? job.from : job.to)!;
@@ -122,65 +140,85 @@ function arrive(world: World): void {
       if (!walkRoute(world, unit, door)) jobs.delete(unitId);
       continue;
     }
-    if (!loading && job.kind !== HAUL) {
+    if (loading) {
+      job.phase = LOADING;
+      job.until = world.tick + handlingOf(job.good as GoodId).reach;
+      continue;
+    }
+    if (job.kind !== HAUL) {
       if (job.kind === ENLIST) takeUpPost(world, unit, b);
       else joinCrew(world, unit, b);
       jobs.delete(unitId);
       continue;
     }
-    handOver(world, unit, job, b);
+    const good = unit.carryGood;
+    // Nothing to set down, or nobody to take it: the carrier keeps it.
+    if (
+      good === NO_GOOD ||
+      deliveryPile(b, job, good, unit.carryCount) === Pile.none
+    ) {
+      jobs.delete(unitId);
+      continue;
+    }
+    job.phase = UNLOADING;
+    job.until = nextMatch(unit.owner, world.tick + handlingOf(good).lower);
   }
 }
 
+/** The first tick from `from` on which a seat's free carriers are handed
+ * work (tickLogistics). A load is set down by then and not before: the hands
+ * would only wait for that tick empty, so the time is the setting down's. */
+function nextMatch(owner: number, from: number): number {
+  const wait = (owner - from) % MATCH_INTERVAL;
+  return from + (wait < 0 ? wait + MATCH_INTERVAL : wait);
+}
+
 /**
- * Hand a load over to a building. False if it no longer wants it, and the
- * carrier keeps it. What reaches a site is part of the site from then on:
- * it shows as the site's cost less what it still needs, and the ledger
- * counts it as used.
+ * Hand a load over to a building, as the carrier's hands leave it. False if
+ * the building no longer wants it, and the carrier keeps it. What reaches a
+ * site is part of the site from then on: it shows as the site's cost less
+ * what it still needs, and the ledger counts it as used.
  */
 function deliver(world: World, unit: Unit, b: Building, job: Job): boolean {
   const good = unit.carryGood;
   if (good === NO_GOOD) return false;
   const n = unit.carryCount;
-  if (job.shipTo !== NO_ID) {
-    // To a harbour's quay, for a boat to take on.
-    putOnQuay(world, b, {good, count: n, to: job.shipTo, dest: job.dest});
-  } else if (b.state === State.site) {
-    if (goodCount(b.needs, good) < n) return false;
-    buildIn(world, b, good, n);
-  } else if (b.upgrade !== 0 && goodCount(b.needs, good) >= n) {
-    // For the upgrade going in, before the building's own use.
-    buildIn(world, b, good, n);
-  } else if (isStore(b)) {
-    addGoods(b.stock, good, n);
-  } else {
-    addGoods(b.inputs, good, n);
+  switch (deliveryPile(b, job, good, n)) {
+    case Pile.none:
+      return false;
+    case Pile.quay:
+      // For a boat to take on.
+      putOnQuay(world, b, {good, count: n, to: job.shipTo, dest: job.dest});
+      break;
+    case Pile.materials:
+      // A site's, or for the upgrade going in, before the building's own use.
+      buildIn(world, b, good, n);
+      break;
+    case Pile.stock:
+      addGoods(b.stock, good, n);
+      break;
+    default:
+      addGoods(b.inputs, good, n);
   }
   unit.carryGood = NO_GOOD;
   unit.carryCount = 0;
   return true;
 }
 
-/** A carrier is at a door: the good changes hands. */
-function handOver(world: World, unit: Unit, job: Job, b: Building): void {
-  const jobs = getSlice(world, jobsSlice);
-  if (job.phase === TO_DEST) {
-    deliver(world, unit, b, job);
-    jobs.delete(unit.id);
-    return;
-  }
-  const good = job.good as Exclude<Job['good'], typeof NO_GOOD>;
+/** A carrier has hold of its load: the good leaves the pile for its hands,
+ * and it lifts it on before it walks. */
+function takeUp(world: World, unit: Unit, job: Job, b: Building): void {
+  const good = job.good as GoodId;
   const pile = supplyPile(b);
   if (goodCount(pile, good) < job.count) {
-    jobs.delete(unit.id);
+    getSlice(world, jobsSlice).delete(unit.id);
     return;
   }
   addGoods(pile, good, -job.count);
   unit.carryGood = good;
   unit.carryCount = job.count;
   job.phase = TO_DEST;
-  const to = findBuilding(world, job.to)!;
-  if (!walkRoute(world, unit, doorIdx(world, to))) jobs.delete(unit.id);
+  job.until = world.tick + handlingOf(good).lift;
 }
 
 /** The longest walk from a gathering spot to its store's door. */

@@ -86,7 +86,11 @@
  * 124: with no store left, a carrier puts down a load nobody wants, where it
  * was held for ever.
  *
+ * 125: a load takes a moment to change hands. A carrier stands at the pile
+ * while it takes hold of its load and lifts it, and while it sets it down;
+ * a gatherer does the same with what it won, out of its working time.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 124;
+export const REPLAY_VERSION = 125;

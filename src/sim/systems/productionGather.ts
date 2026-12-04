@@ -7,6 +7,7 @@
 import {inBounds, tileIdx} from '../../shared/grid.ts';
 import type {RecipeDef} from '../defs/buildings.ts';
 import {addGoods, goodEntries, NO_GOOD, totalGoods} from '../defs/goods.ts';
+import {handlingOf} from '../defs/handling.ts';
 import {
   GATHER_RETRY_TICKS,
   GATHER_TRIES,
@@ -19,7 +20,7 @@ import type {GoodId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import {findPathToAdjacent} from '../path.ts';
 import {connected} from '../routing.ts';
-import {dict, int, oneOf, record, type Infer} from '../schema.ts';
+import {added, dict, int, oneOf, record, type Infer} from '../schema.ts';
 import {forEachReachTile, walkExtraTicks, workCentre} from '../workArea.ts';
 import type {Building, Unit, World} from '../world.ts';
 import {produce} from './logisticsLedger.ts';
@@ -32,16 +33,24 @@ import {defineSlice, getSlice} from './system.ts';
 
 const GOING = 0;
 const WORKING = 1;
-const RETURNING = 2;
+/** With the load in hand: lifting it (until `until`), then walking home. */
+export const RETURNING = 2;
+/** The work done, bending to what it won: not yet in hand. */
+export const TAKING = 3;
+/** Home, lowering the load onto the stack at the door. */
+export const SETTING = 4;
 
 const TRIP = record({
-  phase: oneOf([GOING, WORKING, RETURNING]),
+  phase: oneOf([GOING, WORKING, RETURNING, TAKING, SETTING]),
   /** The tile it went to work on. */
   node: int(0),
   /** Ticks the walk out took, which the walk home is expected to. */
   walked: int(0),
   /** Ticks worked at the node. */
   worked: int(0),
+  /** The tick its hands are busy until, taking the load up or setting it
+   * down (defs/handling.ts). */
+  until: added(int(0), 0),
 });
 type Trip = Infer<typeof TRIP>;
 
@@ -153,6 +162,7 @@ function setOut(
       node: idx,
       walked: 0,
       worked: 0,
+      until: 0,
     });
     b.recipe = recipeIndex;
     b.progress = 0;
@@ -205,8 +215,9 @@ export function gather(
   b.cycleTicks = length;
   const step = advances(world, b) ? 1 : 0;
   b.progress = Math.min(b.progress + step, length);
+  // Once the work is done the load is the worker's, whatever is left there.
   const nodeThere =
-    trip.phase === RETURNING ||
+    (trip.phase !== GOING && trip.phase !== WORKING) ||
     (world.map.node[trip.node] === node && world.map.nodeAmt[trip.node]! > 0);
   if (!nodeThere) {
     giveUp(world, b, worker);
@@ -230,8 +241,15 @@ export function gather(
     worker.lookX = (trip.node % size) + 0.5;
     worker.lookY = ((trip.node / size) | 0) + 0.5;
     trip.worked++;
-    // The way back takes longer than the way out: it is walked loaded.
-    const home = radius > 0 ? Math.ceil(trip.walked / LOADED_SPEED) : 0;
+    // The way back takes longer than the way out: it is walked loaded, and
+    // the load is taken up there and set down at the door.
+    const [good] = goodEntries(recipe.outputs)[0]!;
+    const hands = handlingOf(good, true);
+    const home =
+      (radius > 0 ? Math.ceil(trip.walked / LOADED_SPEED) : 0) +
+      hands.reach +
+      hands.lift +
+      hands.lower;
     if (trip.worked < MIN_GATHER_WORK_TICKS || b.progress < length - home) {
       return 'working';
     }
@@ -239,26 +257,42 @@ export function gather(
       giveUp(world, b, worker);
       return 'idle';
     }
-    // One load, one good, in the worker's own hands.
-    const [good] = goodEntries(recipe.outputs)[0]!;
-    produce(world, b.owner, good, 1);
-    worker.carryGood = good;
-    worker.carryCount = 1;
     worker.action = Action.idle;
-    trip.phase = RETURNING;
-    walkRoute(world, worker, doorIdx(world, b));
+    trip.phase = TAKING;
+    trip.until = world.tick + hands.reach;
     return 'working';
   }
 
-  if (isWalking(worker)) return 'working';
-  if (tileOf(world, worker) !== home) {
-    if (!walkRoute(world, worker, home)) {
-      // Cut off for good: it gives up the post, and what it carries is lost.
-      giveUp(world, b, worker);
-      leaveTrade(world, worker);
-      return 'idle';
-    }
+  // Its hands are busy with the load.
+  if (world.tick < trip.until) return 'working';
+  const [good] = goodEntries(recipe.outputs)[0]!;
+
+  if (trip.phase === TAKING) {
+    // One load, one good, in the worker's own hands.
+    produce(world, b.owner, good, 1);
+    worker.carryGood = good;
+    worker.carryCount = 1;
+    trip.phase = RETURNING;
+    trip.until = world.tick + handlingOf(good, true).lift;
     return 'working';
+  }
+
+  if (trip.phase === RETURNING) {
+    if (isWalking(worker)) return 'working';
+    if (tileOf(world, worker) !== home) {
+      if (!walkRoute(world, worker, home)) {
+        // Cut off for good: it gives up the post, and what it carries is lost.
+        giveUp(world, b, worker);
+        leaveTrade(world, worker);
+        return 'idle';
+      }
+      return 'working';
+    }
+    if (worker.carryGood !== NO_GOOD) {
+      trip.phase = SETTING;
+      trip.until = world.tick + handlingOf(good, true).lower;
+      return 'working';
+    }
   }
   if (worker.carryGood !== NO_GOOD) {
     addGoods(b.outputs, worker.carryGood as GoodId, worker.carryCount);

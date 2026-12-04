@@ -64,7 +64,8 @@ export interface UnitRow {
   order: number;
   /** ProfessionId. */
   profession: number;
-  /** The GoodId on its back, 0 for none, and how many. */
+  /** The GoodId on its back, or that it has been sent for, 0 for none; and
+   * how many of it are in its hands, 0 until it has hold of them. */
   carryGood: number;
   carryCount: number;
   rank: number;
@@ -72,10 +73,12 @@ export interface UnitRow {
   ammo: number;
   /** Which way to turn while working or fighting, 0..255 for a full turn,
    * and how far that point is in eighths of a tile. A targetDist of 0 means
-   * there is nothing to face. */
+   * there is nothing to face. For somebody taking a load up off the ground it
+   * is where the load lies, and for somebody walking the last steps to a
+   * pile (the flags say which) it is the door that pile is at. */
   facing: number;
   targetDist: number;
-  /** FLAG_* bits. */
+  /** FLAG_* bits, and the pile (`pileOf`). */
   flags: number;
 }
 
@@ -83,6 +86,19 @@ export interface UnitRow {
 export const FLAG_ABILITY = 1;
 /** Its ability cannot be used again yet. */
 export const FLAG_COOLING = 2;
+/** Above those, the PileId of the pile it takes a load from or sets one down
+ * on, while it does (`action` is pickUp or putDown) and over the last steps
+ * of its walk there; 0 otherwise. */
+const PILE_SHIFT = 2;
+const PILE_BITS = 7;
+
+export function pileFlags(pile: number): number {
+  return (pile & PILE_BITS) << PILE_SHIFT;
+}
+
+export function pileOf(flags: number): number {
+  return (flags >> PILE_SHIFT) & PILE_BITS;
+}
 
 const SLOT_BYTES =
   4 + // count
