@@ -4,7 +4,8 @@
  * (tools/crowd/bench.ts), which explains it.
  *
  *   node tools/art/bench.ts http://localhost:5173 [--seconds 8] [--uncapped]
- *       [--size 1440x900] [--setup file.js] [--shots dir] [--json file]
+ *       [--size 1440x900] [--dpr 2] [--far] [--trace dir]
+ *       [--setup file.js] [--shots dir] [--json file]
  *       <query>...
  *
  * where each query is the scene's, e.g. "view=near&walkers=500". A query
@@ -35,6 +36,13 @@ const {values, positionals} = parseArgs({
     setup: {type: 'string'},
     shots: {type: 'string'},
     json: {type: 'string'},
+    /** Device pixels per CSS pixel: 2 is a Retina screen. */
+    dpr: {type: 'string', default: '2'},
+    /** The game only: zoom all the way out before counting. */
+    far: {type: 'boolean', default: false},
+    /** A folder for one DevTools trace per query (open it in the
+     * Performance panel), taken after the counting. */
+    trace: {type: 'string'},
   },
 });
 const [base, ...queries] = positionals;
@@ -156,11 +164,14 @@ try {
   let nextId = 1;
   const pending = new Map<number, (r: Reply) => void>();
   const errors: string[] = [];
+  let tracingDone: ((stream: string) => void) | undefined;
   socket.onmessage = event => {
     const msg = JSON.parse(String(event.data)) as Reply;
     if (msg.id !== undefined) {
       pending.get(msg.id)?.(msg);
       pending.delete(msg.id);
+    } else if (msg.method === 'Tracing.tracingComplete') {
+      tracingDone?.(msg.params?.['stream'] as string);
     } else if (
       process.env['BENCH_LOG'] &&
       msg.method === 'Runtime.consoleAPICalled'
@@ -207,17 +218,59 @@ try {
   await send('Emulation.setDeviceMetricsOverride', {
     width,
     height,
-    deviceScaleFactor: 2,
+    deviceScaleFactor: Number(values.dpr),
     mobile: false,
   });
   await send('Page.addScriptToEvaluateOnNewDocument', {
     source: `
       Object.defineProperty(document, 'hidden', {get: () => false});
       window.flushes = 0;
-      const flush = WebGL2RenderingContext.prototype.flush;
-      WebGL2RenderingContext.prototype.flush = function () {
+      // What the game's own frames cost, counted from outside it: the time in
+      // its animation callbacks, the waits between frames drawn, and the draw
+      // calls and triangles of each.
+      const bench = (window.bench = {
+        ms: 0, frames: 0, worstMs: 0, last: 0, calls: 0, triangles: 0, gaps: [],
+      });
+      const proto = WebGL2RenderingContext.prototype;
+      const flush = proto.flush;
+      proto.flush = function () {
         window.flushes++;
+        const now = performance.now();
+        if (bench.frames++ > 0) {
+          bench.gaps.push(now - bench.last);
+          bench.worstMs = Math.max(bench.worstMs, now - bench.last);
+        }
+        bench.last = now;
         return flush.call(this);
+      };
+      const counted = (name, count, instances) => {
+        const draw = proto[name];
+        proto[name] = function (...args) {
+          bench.calls++;
+          if (args[0] === 4) {
+            bench.triangles += (args[count] / 3) * (instances ? args[instances] : 1);
+          }
+          return draw.apply(this, args);
+        };
+      };
+      counted('drawElements', 1);
+      counted('drawArrays', 2);
+      counted('drawElementsInstanced', 1, 4);
+      counted('drawArraysInstanced', 2, 3);
+      counted('drawRangeElements', 3);
+      const raf = window.requestAnimationFrame;
+      window.requestAnimationFrame = callback =>
+        raf.call(window, at => {
+          const t = performance.now();
+          try {
+            callback(at);
+          } finally {
+            bench.ms += performance.now() - t;
+          }
+        });
+      window.benchReset = () => {
+        window.flushes = 0;
+        Object.assign(bench, {ms: 0, frames: 0, worstMs: 0, calls: 0, triangles: 0, gaps: []});
       };`,
   });
 
@@ -257,6 +310,18 @@ try {
       throw new Error(`${query}: never ready ${state}\n${errors.join('\n')}`);
     }
     const upMs = performance.now() - started;
+    if (game && values.far) {
+      await evaluate(`(() => {
+        const canvas = document.querySelector('canvas');
+        const {left, top, width, height} = canvas.getBoundingClientRect();
+        for (let i = 0; i < 30; i++) {
+          canvas.dispatchEvent(new WheelEvent('wheel', {
+            deltaY: 400, clientX: left + width / 2, clientY: top + height / 2,
+            bubbles: true, cancelable: true,
+          }));
+        }
+      })()`);
+    }
     await sleep(Number(values.settle) * 1000);
 
     const gpuPid = processes().find(
@@ -264,15 +329,28 @@ try {
     )?.pid;
     if (gpuPid === undefined) throw new Error('no GPU process found');
 
-    await evaluate('window.flushes = 0; window.scene?.reset()');
+    await evaluate('window.benchReset(); window.scene?.reset()');
     const gpu0 = gpuTimes();
     const t0 = performance.now();
     await sleep(seconds * 1000);
     const gpu1 = gpuTimes();
     const flushes = await evaluate<number>('window.flushes');
     const wall = (performance.now() - t0) / 1000;
+    // The game's are counted from outside (the script above); its people are
+    // not known here.
     const stats = game
-      ? {}
+      ? await evaluate<Record<string, number>>(`(() => {
+          const b = window.bench;
+          const gaps = b.gaps.toSorted((x, y) => x - y);
+          return {
+            cpuMs: b.ms / Math.max(1, b.frames),
+            worstMs: b.worstMs,
+            p99Ms: gaps[Math.floor(gaps.length * 0.99)] ?? 0,
+            over20: gaps.filter(g => g > 20).length,
+            drawCalls: b.calls / Math.max(1, b.frames),
+            triangles: b.triangles / Math.max(1, b.frames),
+          };
+        })()`)
       : await evaluate<Record<string, number>>('window.scene.measured()');
 
     const busy = (pid: number) =>
@@ -303,7 +381,52 @@ try {
         `${n(stats['people'], 0)} people, distance ${n(stats['distance'], 0)}, ` +
         `ready in ${n(upMs / 1000, 2)} s; load ${n(row.load)}; ${row.busiest}`,
     );
+    if (game) {
+      console.log(
+        `  99th centile gap ${n(stats['p99Ms'])} ms, ${n(stats['over20'], 0)} of ${flushes} over 20 ms`,
+      );
+    }
     for (const e of row.errors) console.log(`  [console] ${e}`);
+    if (values.trace) {
+      mkdirSync(values.trace, {recursive: true});
+      const file = join(
+        values.trace,
+        `${query.replace(/[^a-zA-Z0-9]+/g, '-')}.json`,
+      );
+      await send('Tracing.start', {
+        transferMode: 'ReturnAsStream',
+        traceConfig: {
+          includedCategories: [
+            'devtools.timeline',
+            'disabled-by-default-devtools.timeline',
+            'disabled-by-default-devtools.timeline.frame',
+            'disabled-by-default-v8.cpu_profiler',
+            'v8.execute',
+            'v8',
+            'blink.user_timing',
+            'gpu',
+            'viz',
+            'toplevel',
+            'latencyInfo',
+          ],
+        },
+      });
+      await sleep(Number(process.env['BENCH_TRACE_S'] ?? 3) * 1000);
+      const done = new Promise<string>(resolve => {
+        tracingDone = resolve;
+      });
+      await send('Tracing.end');
+      const stream = await done;
+      const parts: string[] = [];
+      for (;;) {
+        const chunk = await send('IO.read', {handle: stream, size: 1 << 20});
+        parts.push(chunk['data'] as string);
+        if (chunk['eof']) break;
+      }
+      await send('IO.close', {handle: stream});
+      writeFileSync(file, parts.join(''));
+      console.log(`  trace: ${file}`);
+    }
     if (values.shots) {
       // As JPEG: Node's WebSocket drops a reply of more than about 4 MB,
       // which a PNG of a view this size is.
