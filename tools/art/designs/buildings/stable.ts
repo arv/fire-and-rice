@@ -16,6 +16,7 @@
  * building recipe can place only pack pieces, code blocks and roofs, and the
  * horse is a separate rigged model.
  */
+import {before, REACH} from '../../../../src/render/art/workClipsTrade.ts';
 import {block, house, piece, post} from '../../recipes/kit.ts';
 import {rail} from '../../recipes/kitMilitary.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
@@ -185,6 +186,23 @@ const row: Part[] = [
   ]),
 ];
 
+/** Straw kicked out of the stalls, which the groom rakes together: the
+ * middle of each patch. */
+export const KICKED_STRAW = [
+  [1.4, -1.0],
+  [-1.2, -0.9],
+] as const;
+
+/** The hay by the east fence, in bales one on the other: their middle, half
+ * their width and length, and how high the top one reaches. */
+export const HAY = {
+  x: 3.05,
+  z: 2.5,
+  halfX: 0.463,
+  halfZ: 0.776,
+  top: 1.43 + 0.479,
+};
+
 /** The paddock: the ground's own trodden earth inside the fence. */
 const paddock: Part[] = [
   ...railFence([-SIDE, FRONT + 0.1], [-SIDE, SOUTH], 2),
@@ -192,23 +210,41 @@ const paddock: Part[] = [
   ...railFence([-SIDE, SOUTH], [-GATE, SOUTH], 1),
   ...railFence([GATE, SOUTH], [SIDE, SOUTH], 1),
   // Straw kicked out of the stalls and spilt round the hay.
-  straw(-1.2, -0.9, 0.3, 40),
-  straw(1.4, -1.0, 0.25, 160),
+  straw(KICKED_STRAW[1][0], KICKED_STRAW[1][1], 0.3, 40),
+  straw(KICKED_STRAW[0][0], KICKED_STRAW[0][1], 0.25, 160),
   straw(2.6, 2.2, 0.32, 75),
   // The trough: the pack's wooden tub drawn out long and low, full.
   piece('SM_Prop_Bath_01', [-3.35, 0, 0.1], 0, [0.32, 0.6, 0.85]),
   piece('SM_Prop_Bath_01_Insert_01', [-3.35, 0, 0.1], 0, [0.32, 0.6, 0.85]),
   // Hay in bales by the east fence, one on the other.
-  piece('SM_Prop_StrawBag_01', [3.05, 0.48, 2.5], 0),
-  piece('SM_Prop_StrawBag_01', [3.0, 1.43, 2.45], -6),
+  piece('SM_Prop_StrawBag_01', [HAY.x, 0.48, HAY.z], 0),
+  piece('SM_Prop_StrawBag_01', [HAY.x - 0.05, 1.43, HAY.z - 0.05], -6),
 ];
+
+/** How far before the groom the middle of the straw it rakes is. */
+const RAKED = (REACH.rake.near + REACH.rake.far) / 2;
+
+/**
+ * The groom's round, all of it in the open paddock: raking together the
+ * straw before the stalls, to one side and then the other, and pulling hay
+ * down from the bales.
+ */
+export const GROOMS_ROUND = [
+  {...before(KICKED_STRAW[0], 90, RAKED), work: 0, seconds: 12},
+  {...before(KICKED_STRAW[1], 270, RAKED), work: 0, seconds: 10},
+  {
+    ...before([HAY.x - HAY.halfX, HAY.z - 0.05], 90, REACH.hay.ahead),
+    work: 1,
+    seconds: 13,
+  },
+] as const;
 
 const stable: BuildingRecipe = {
   key: 'stable',
   name: 'Stable',
   size: 2,
   tell: 'long tiled stall row, open to a fenced paddock, gear in every stall',
-  post: {x: 1.6, z: 0.9, face: 90},
+  post: GROOMS_ROUND,
   parts: [...row, ...paddock],
 };
 

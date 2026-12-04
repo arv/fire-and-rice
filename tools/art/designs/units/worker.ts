@@ -85,6 +85,13 @@ const UPRIGHT_LEFT: Pose = {
   lowerarm_l: [0.1, -0.1, 1],
 };
 
+/** The left hand held out, with something hanging from it. */
+const SCALE_OUT: Pose = {
+  ...STAND,
+  upperarm_l: [0.3, -1, 0.2],
+  lowerarm_l: [-0.12, -0.2, 1],
+};
+
 /** Something held in front of the belly with both hands. */
 const CRADLE: Pose = {
   upperarm_l: [0.25, -1, 0.2],
@@ -437,31 +444,51 @@ const TALLY_BOARD: readonly Item[] = [
   ),
 ];
 
-/** Straw bound in a sheaf, under the groom's left arm. */
-const STRAW_SHEAF: readonly Item[] = [
-  ...Array.from({length: 24}, (_, i) => {
-    const a = i * 2.4;
-    const r = 0.02 + (i % 4) * 0.017;
-    const x = Math.cos(a) * r;
-    const y = Math.sin(a) * r;
-    return rod(
+/**
+ * The merchant's hand scale, hung from the left fist by a loop of cord: a
+ * beam across the body, a pan on three cords from its outer end and an iron
+ * weight on the inner one.
+ */
+const HAND_SCALE: readonly Item[] = (() => {
+  const beam = -0.13;
+  const pan = -0.42;
+  const out = 0.24;
+  return [
+    rod('charred', 'hand_l', [0, 0.02, 0.05], [0, beam, 0.05], 0.014),
+    rod('wood', 'hand_l', [-0.24, beam, 0.05], [out + 0.02, beam, 0.05], 0.03),
+    ...circle([out, pan, 0.05], 0.1, 3).map(([x, , z]) =>
+      rod(
+        'charred',
+        'hand_l',
+        [out, beam, 0.05],
+        [x, pan, z + (x - out) * 0.6],
+        0.012,
+      ),
+    ),
+    block(
+      'dome',
       'straw',
       'hand_l',
-      [x * 0.7, -0.02 + y * 0.7, -0.32],
-      [x * 1.9, 0.04 + y * 1.9, 0.34],
-      0.036,
-    );
-  }),
-  block(
-    'drum',
-    'wood',
-    'hand_l',
-    [0, 0, -0.03],
-    [0.17, 0.05, 0.17],
-    [84, 0, 0],
-  ),
-];
-
+      [out, pan + 0.05, 0.05],
+      [0.26, 0.06, 0.26],
+      [180, 0, 0],
+    ),
+    rod(
+      'charred',
+      'hand_l',
+      [-0.19, beam, 0.05],
+      [-0.19, beam - 0.1, 0.05],
+      0.012,
+    ),
+    block(
+      'drum',
+      'charred',
+      'hand_l',
+      [-0.19, beam - 0.18, 0.05],
+      [0.07, 0.08, 0.07],
+    ),
+  ];
+})();
 /**
  * A bunch of cut rice held by its stalks: the pack's rice plant above the
  * fist, turned three ways so its ears hang all round, and the cut ends below.
@@ -577,11 +604,12 @@ const WORKERS: readonly UnitRecipe[] = [
       }),
     ],
   ),
-  // Topknot, a tall pack frame with a bolt of red cloth on top.
+  // Topknot, a tall pack frame with a bolt of red cloth on top, and the hand
+  // scale silver is weighed on.
   worker(
     'merchant',
     'Merchant',
-    STAND,
+    SCALE_OUT,
     {
       hem: 0.46,
       trousers: 0x695753,
@@ -597,6 +625,7 @@ const WORKERS: readonly UnitRecipe[] = [
         scale: 0.5,
         surface: 'vermilion',
       }),
+      ...HAND_SCALE,
     ],
   ),
   // Tall black cap and paper wand.
@@ -689,31 +718,32 @@ const WORKERS: readonly UnitRecipe[] = [
     ],
     {hand_l: 'bar'},
   ),
-  // White headband, white apron, a jar of sake.
+  // White headband, white apron, the long pole the mash is stirred with.
   worker(
     'brewer',
     'Sake brewer',
-    CRADLE,
+    UPRIGHT,
     {hem: 0.7, trousers: 0x8c836e, sash: 0x49596b, apron: 0xced4dc},
     [
       headband(WHITE),
-      piece('SM_Prop_Sake_Bottle_01', 'hand_r', [0.16, -0.14, 0.09], {
-        scale: 1.25,
-      }),
+      // Its foot on the ground.
+      piece('SM_Wep_Staff_01', 'hand_r', [0, 0, 0.05], {scale: 0.85}),
     ],
-    CLASPING,
   ),
-  // Tied-back hair, a bucket and a sheaf of straw.
+  // Tied-back hair, and a hay rake carried head up.
   worker(
     'groom',
     'Groom',
-    BOTH,
+    UPRIGHT,
     {coat: 'vest', hem: 0.72, trousers: 0x8b7857, sash: 0x9b885b},
     [
       hair('SM_Chr_Attach_Hair_05'),
       headband(0x6b4a2c),
-      piece('SM_Prop_Bucket_02', 'hand_r', [0.01, -0.38, 0.06], {scale: 0.7}),
-      ...STRAW_SHEAF,
+      // Its butt on the ground, its head fore and aft, clear of the face.
+      piece('SM_Prop_Rake_01', 'hand_r', [0, -0.57, 0.05], {
+        rotate: [180, 90, 0],
+        scale: 1.1,
+      }),
     ],
   ),
   // Flat black cap and an open survey record.

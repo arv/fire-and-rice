@@ -46,6 +46,7 @@ import {
   type FieldsStyle,
 } from './workClipsFields.ts';
 import type {FireStyle} from './workClipsFire.ts';
+import type {TradeWork} from './workClipsTrade.ts';
 
 export type ClipName =
   | 'walk'
@@ -79,7 +80,8 @@ export type WorkStyle =
   | 'pray'
   | 'read'
   | FieldsStyle
-  | FireStyle;
+  | FireStyle
+  | TradeWork;
 
 /** The roles that have clips of their own. */
 export type Role = 'civilian' | 'ashigaru' | 'musketeer' | 'rider';
@@ -124,6 +126,12 @@ export function workStyles(key: string): readonly WorkStyle[] {
       return ['bladeDraw', 'bladePolish', 'bladeSight'];
     case 'miller':
       return ['powderPound', 'powderSieve'];
+    case 'brewer':
+      return ['stir', 'mash'];
+    case 'groom':
+      return ['rake', 'hay'];
+    case 'merchant':
+      return ['weigh', 'show'];
     default:
       return [workStyle(key)];
   }

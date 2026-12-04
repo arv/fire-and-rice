@@ -7,10 +7,12 @@
  * it the brewer's cedar ball.
  *
  * From the pack: the walls, posts, both tiled roofs (`roofKit.ts`, `red`),
- * the curtain, the lamp, the vat, crock, casks and rice bales. Made by our code: the cedar ball, which the pack does not have,
- * the white mash in the vat and the pole stirring it, and the beam between
- * the storehouse's floors.
+ * the curtain, the lamp, the vat, crock, casks and rice bales. Made by our
+ * code: the cedar ball, which the pack does not have, the white mash in the
+ * vat, and the beam between the storehouse's floors. The pole the mash is
+ * stirred with is in the brewer's hands.
  */
+import {before, REACH} from '../../../../src/render/art/workClipsTrade.ts';
 import {block, house, piece} from '../../recipes/kit.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
@@ -99,27 +101,64 @@ function cedarBall(x: number, z: number): Part[] {
   ];
 }
 
-/** The open vat, full of mash, with the stirring pole left standing in it. */
-function mashVat(x: number, z: number): Part[] {
-  const scale = 0.86;
-  const rim = 1.69 * scale;
+/**
+ * The open vat of mash: where it stands, how wide its mash is and how high
+ * the mash and the rim are. It is no taller than the brewer's chest, so that
+ * the pole goes in over the rim.
+ */
+const VAT_SCALE = 0.74;
+export const VAT = {
+  x: 1.12,
+  z: 1.15,
+  rim: 1.69 * VAT_SCALE,
+  mash: REACH.stir.mash,
+  radius: 0.65 * VAT_SCALE,
+} as const;
+
+/** The crock the starter is mashed in: its middle, how wide inside and how
+ * high. */
+const CROCK_SCALE = 0.62;
+export const CROCK = {
+  x: -0.22,
+  z: 0.72,
+  radius: 0.4 * CROCK_SCALE,
+  rim: 0.794 * CROCK_SCALE,
+} as const;
+
+/** The vat, full of mash. The pole it is stirred with is the brewer's. */
+function mashVat(): Part[] {
+  const {x, z, mash, radius} = VAT;
   return [
-    piece('SM_Prop_Vat_01', [x, 0, z], 180, scale),
-    block('drum', 'cloth', [x, rim - 0.1, z], [1.12, 0.045, 1.12]),
-    // Its foot is in the mash and it leans on the rim.
-    {
-      ...block('drum', 'cutwood', [x - 0.05, rim - 0.2, z], [0.06, 1.1, 0.06]),
-      tilt: [0, -38],
-    },
+    piece('SM_Prop_Vat_01', [x, 0, z], 180, VAT_SCALE),
+    block(
+      'drum',
+      'cloth',
+      [x, mash - 0.045, z],
+      [radius * 2, 0.045, radius * 2],
+    ),
   ];
 }
+
+/**
+ * The brewer's round: stirring the vat from its south-west side, where the
+ * camera sees both, then mashing the starter in the crock from behind it,
+ * face to the camera.
+ */
+export const BREWERS_ROUND = [
+  {...before([VAT.x, VAT.z], 119, REACH.stir.ahead), work: 0, seconds: 14},
+  {
+    ...before([CROCK.x, CROCK.z], 322, REACH.mash.ahead),
+    work: 1,
+    seconds: 9,
+  },
+] as const;
 
 const sakeBrewery: BuildingRecipe = {
   key: 'sakeBrewery',
   name: 'Sake brewery',
   size: 1,
   tell: 'L of a tall storehouse and a low wing round a vat of white mash',
-  post: {x: 1.12, z: 1.75, face: 180},
+  post: BREWERS_ROUND,
   parts: [
     ...storehouse(),
     // The working wing, its west end built into the storehouse.
@@ -152,11 +191,16 @@ const sakeBrewery: BuildingRecipe = {
     ...cedarBall(-1.58, 0.82),
     // The filled casks, wrapped and stacked for the road.
     piece('SM_Prop_Sake_Barrel_Stack_01', [-1.1, 0, 1.4]),
-    piece('SM_Prop_Sake_Barrel_01', [-0.2, 0, 1.72], -15, 0.9),
+    piece('SM_Prop_Sake_Barrel_01', [-0.42, 0, 1.82], -15, 0.9),
     // The crock the mash ferments in, and rice for the next brew.
-    piece('SM_Prop_Fermentation_Crock_01', [0.0, 0, 0.75], 0, 0.62),
+    piece(
+      'SM_Prop_Fermentation_Crock_01',
+      [CROCK.x, 0, CROCK.z],
+      0,
+      CROCK_SCALE,
+    ),
     piece('SM_Prop_StrawBag_01', [1.75, 0.3, -0.05], 90, 0.55),
-    ...mashVat(1.12, 1.15),
+    ...mashVat(),
   ],
 };
 

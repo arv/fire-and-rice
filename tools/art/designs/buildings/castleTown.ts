@@ -18,6 +18,7 @@
  * (Two shops share a roof to stay within the triangle budget: each roof's
  * gable ends cost about 2,900 triangles.)
  */
+import {before, REACH} from '../../../../src/render/art/workClipsTrade.ts';
 import {darkRoom, flag, piece, post} from '../../recipes/kit.ts';
 import type {WallKind} from '../../recipes/kit.ts';
 import {walls} from '../../recipes/kitCulture.ts';
@@ -35,6 +36,9 @@ const BACK = -0.3;
 const FRONT = 3.4;
 /** Where the row's eave skirt ends over the street: wares stand past it. */
 const STALL = ROW - WIDE / 2 - 0.85;
+
+/** The rice dealer's basket, out before his shop at the way in. */
+export const RICE_BASKET = {x: -ROW + 0.9, z: FRONT + DEEP / 2 + 0.45} as const;
 
 /**
  * A shop's walls and its dark inside. `side` is -1 west of the street, 1
@@ -99,7 +103,7 @@ function riceShop(): Part[] {
     ...shop(-1, FRONT),
     piece('SM_Bld_Wall_Shop_Front_02', [x, 1.05, z + 0.05], 0, [1.05, 1, 1]),
     piece('SM_Prop_StrawBag_01', [x - 0.75, 0, z + 0.5], 10),
-    piece('SM_Prop_Basket_02', [x + 0.9, 0, z + 0.45], 0, 1.2),
+    piece('SM_Prop_Basket_02', [RICE_BASKET.x, 0, RICE_BASKET.z], 0, 1.2),
   ];
 }
 
@@ -197,13 +201,58 @@ function merchantHouse(): Part[] {
   ];
 }
 
+/** The leading merchant's low table, set out in the street before his
+ * door, west of the middle so that the potter's awning does not hide it: its
+ * middle, and half its length and depth. */
+export const SILVER_TABLE = {
+  x: -0.3,
+  z: -1.0,
+  halfX: 0.67,
+  halfZ: 0.43,
+} as const;
+
+/**
+ * The merchant's round: on his knees at the table before his door, weighing
+ * silver with his face down the street, then out at the way in, where he is
+ * seen from every side, showing the rice dealer's wares and bowing to whoever
+ * comes.
+ */
+export const TOWN_ROUND = [
+  {
+    ...before([SILVER_TABLE.x, SILVER_TABLE.z], 0, REACH.weigh.ahead),
+    work: 0,
+    seconds: 16,
+  },
+  {
+    x: RICE_BASKET.x + 0.65,
+    z: RICE_BASKET.z + 0.1,
+    face: 0,
+    work: 1,
+    seconds: 15,
+  },
+] as const;
+
 const castleTown: BuildingRecipe = {
   key: 'castleTown',
   name: 'Castle town',
   size: 3,
   tell: 'a street of tile-roofed shops, each with its own front and sign',
+  post: TOWN_ROUND,
   parts: [
     ...merchantHouse(),
+    // The table silver is weighed at, with the day's takings on it.
+    piece('SM_Prop_Table_01', [SILVER_TABLE.x, 0, SILVER_TABLE.z], 90, 0.9),
+    piece('SM_Gen_Prop_Coin_Stack_01', [
+      SILVER_TABLE.x + 0.25,
+      0.27,
+      SILVER_TABLE.z,
+    ]),
+    piece(
+      'SM_Prop_Box_01',
+      [SILVER_TABLE.x - 0.25, 0.27, SILVER_TABLE.z],
+      90,
+      0.8,
+    ),
     ...sakeShop(),
     ...riceShop(),
     ...potter(),

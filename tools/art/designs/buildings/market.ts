@@ -15,6 +15,10 @@
  * our code: the striped awnings (Erik likes them, and the pack has none in
  * stripes), the thatch (tier I keeps it) and the trodden ground.
  */
+import {
+  before,
+  REACH as WORK,
+} from '../../../../src/render/art/workClipsTrade.ts';
 import {block, house, piece, post} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
@@ -85,12 +89,39 @@ function bale(x: number, z: number, y = 0, scale = 0.65): Part {
   return piece('SM_Prop_StrawBag_01', [x, y + 0.47 * scale, z], 90, scale);
 }
 
+/** The merchant's low coin table, between the stalls: its middle, and half
+ * its length and depth. */
+export const COIN_TABLE = {x: 0, z: 0.25, halfX: 0.67, halfZ: 0.43} as const;
+
+/** The west stall's counter: its middle along the yard, and its east end. */
+export const WEST_COUNTER = {x: -2.25, z: 1.5, east: -1} as const;
+
+/**
+ * The merchant's round: on his knees at the coin table, weighing silver with
+ * his face to the way in, then at the end of the west counter, showing its
+ * goods to whoever comes and bowing. Both are out from under the awnings.
+ */
+export const MERCHANTS_ROUND = [
+  {
+    ...before([COIN_TABLE.x, COIN_TABLE.z], 0, WORK.weigh.ahead),
+    work: 0,
+    seconds: 15,
+  },
+  {
+    x: WEST_COUNTER.east + 0.65,
+    z: WEST_COUNTER.z + 0.1,
+    face: 0,
+    work: 1,
+    seconds: 11,
+  },
+] as const;
+
 const market: BuildingRecipe = {
   key: 'market',
   name: 'Market',
   size: 2,
   tell: 'red and white striped awnings over open counters',
-  post: {x: 0, z: -0.3, face: 0},
+  post: MERCHANTS_ROUND,
   parts: [
     // The market ground, trodden bare.
     block('box', 'earth', [0, 0, 0], [7.6, 0.03, 7.6]),
@@ -125,12 +156,13 @@ const market: BuildingRecipe = {
     ...stall(-2.25, 1.5, '01'),
     ...stall(2.25, 1.5, '02'),
 
-    // Between them at the back, the merchant's coin table and parasol.
-    post(0, -0.35, 1.75, 0, 0.18),
-    piece('SM_Prop_Umbrella_01', [0, 1.08, -0.35], 0, 1.1),
-    piece('SM_Prop_Table_01', [0, 0, 0.25], 90, 0.9),
-    piece('SM_Gen_Prop_Coin_Stack_01', [0.25, 0.27, 0.25]),
-    piece('SM_Prop_Box_01', [-0.25, 0.27, 0.25], 90, 0.8),
+    // Between them at the back, the merchant's coin table, and the parasol
+    // behind where he kneels: over him, it would hide him from the camera.
+    post(0, -1.15, 1.75, 0, 0.18),
+    piece('SM_Prop_Umbrella_01', [0, 1.08, -1.15], 0, 1.1),
+    piece('SM_Prop_Table_01', [COIN_TABLE.x, 0, COIN_TABLE.z], 90, 0.9),
+    piece('SM_Gen_Prop_Coin_Stack_01', [0.25, 0.27, COIN_TABLE.z]),
+    piece('SM_Prop_Box_01', [-0.25, 0.27, COIN_TABLE.z], 90, 0.8),
 
     // South west: greengrocery on a mat.
     piece('SM_Prop_Rug_02', [-2.45, 0.03, 2.9], 0, [1.15, 1, 1]),

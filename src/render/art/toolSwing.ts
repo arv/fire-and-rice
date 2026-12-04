@@ -100,6 +100,23 @@ const SHAPES: Readonly<Record<string, Shape>> = {
     edge: [0, 1, 0],
     holds: {r: [0, 0.2, -0.32]},
   },
+  // The brewer's stirring pole: its foot is the working end. The right hand
+  // above, the left a forearm's length below it.
+  SM_Wep_Staff_01: {
+    toHead: [0, -1, 0],
+    edge: [0, 0, 1],
+    holds: {r: [0, -0.28, 0], l: [0, -0.66, 0]},
+    head: [0, -1.158, 0],
+  },
+  // The groom's rake: the edge is the way its teeth point, the head the
+  // middle of their tips. The right hand a third of the way down the handle,
+  // the left below it.
+  SM_Prop_Rake_01: {
+    toHead: [0, -1, 0],
+    edge: [0, 0, -1],
+    holds: {r: [0, 0.1, 0], l: [0, -0.35, 0]},
+    head: [0, -1.03, -0.1],
+  },
 };
 
 /** A tool as the design has put it in the right hand. */
