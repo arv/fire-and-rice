@@ -58,6 +58,7 @@ function person(): Rig {
 const mover = (role: Role, free = 1): Mover => ({
   role,
   work: 'tend',
+  works: ['tend'],
   swing: {l: free, r: free},
 });
 

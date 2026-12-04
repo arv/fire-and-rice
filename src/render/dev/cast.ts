@@ -5,7 +5,8 @@
  *
  *   keys=carrier,farmer   which designs (all if left out; also packHorse,
  *                         boat)
- *   clip=walk             walk, run, haul, haulRun, idle, work, fight,
+ *   clip=walk             walk, run, haul, haulRun, idle, work, work2 to
+ *                         work4 (a trade's other ways of working), fight,
  *                         fight2 (the other blow), hit (the flinch), brace,
  *                         charge, reload or death;
  *                         each is given its own column if left out
@@ -41,6 +42,7 @@ import {PROFESSION_DEFS} from '../../sim/defs/professions.ts';
 import type {ProfessionId, UnitTypeId} from '../../sim/ids/types.ts';
 import * as Action from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
+import type {ClipName} from '../art/clips.ts';
 import {loadGameArt} from '../art/gameArt.ts';
 import {coatOf, type UnitSeen} from '../art/peopleLayer.ts';
 import {Fog} from '../fog.ts';
@@ -287,7 +289,7 @@ function seen(spot: (typeof spots)[number], i: number): UnitSeen {
   const action =
     clip === 'death'
       ? Action.dead
-      : clip === 'work'
+      : clip.startsWith('work')
         ? Action.work
         : clip === 'fight' || clip === 'fight2' || clip === 'hit'
           ? Action.fight
@@ -316,7 +318,9 @@ function seen(spot: (typeof spots)[number], i: number): UnitSeen {
         : good,
     count,
     ...(spot.at !== undefined && {moment: spot.at}),
-    ...((clip === 'fight2' || clip === 'hit') && {clip}),
+    ...((clip === 'fight2' || clip === 'hit' || /^work\d/.test(clip)) && {
+      clip: clip as ClipName,
+    }),
     cargo: kind === U.boat ? cargo : undefined,
   };
 }

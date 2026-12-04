@@ -443,7 +443,7 @@ export class Buildings {
           floor,
           turn: stance.turn,
           worker: buildingDef(b.type).worker,
-          mark: entry.post,
+          marks: entry.post,
         });
       }
       if (paddy) {

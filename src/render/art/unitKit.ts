@@ -24,7 +24,7 @@ import * as Job from '../../sim/ids/professionIdEnum.ts';
 import {bakeBones, bakePoses, type BoneBake} from '../walker/bakeBones.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {bakeGroup, bakeMesh, merged} from './bake.ts';
-import {clipsFor, workStyle, type Mover, type Role} from './clips.ts';
+import {clipsFor, workStyles, type Mover, type Role} from './clips.ts';
 import {horseClips} from './horseGait.ts';
 import {rigOf} from './rig.ts';
 import {heldTool} from './toolSwing.ts';
@@ -307,9 +307,11 @@ async function person(
     others.push(skinnedGeometry(other, own, atlas, index('pelvis')));
   }
   const anchors = anchorsOf(body, skeleton, chest);
+  const works = workStyles(recipe.key);
   const mover: Mover = {
     role,
-    work: workStyle(recipe.key),
+    work: works[0]!,
+    works,
     swing: swingOf(recipe),
     tool,
   };

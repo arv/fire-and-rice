@@ -20,8 +20,21 @@ export interface Post {
   turn: number;
   /** Who works there. */
   worker: ProfessionId;
-  /** The mark, in tiles about the middle of the model, and above its floor. */
-  mark: {x: number; y: number; z: number; heading: number};
+  /** The places it works at, in turn. */
+  marks: readonly WorkMark[];
+}
+
+/** A place a worker works at, in tiles about the middle of the model and
+ * above its floor, and the way it faces as the view turns people. */
+export interface WorkMark {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  /** Which of its trade's motions it makes there, from 0. */
+  work: number;
+  /** How long it stays before the next. */
+  seconds: number;
 }
 
 export interface PostSpot {
@@ -30,6 +43,8 @@ export interface PostSpot {
   /** The height the worker stands at, in tiles. */
   floor: number;
   heading: number;
+  /** Which of its trade's motions it makes there, from 0. */
+  work: number;
 }
 
 const key = (x: number, y: number): number => y * 65536 + x;
@@ -54,15 +69,37 @@ export function postAt(
   return post && post.worker === profession ? post : null;
 }
 
-export function postSpot(post: Post): PostSpot {
+/** The mark of its round a worker is at after `seconds`. Each building is at a
+ * moment of its own, so that neighbours are not in step. */
+function markAt(post: Post, seconds: number): WorkMark {
+  const {marks} = post;
+  if (marks.length === 1) return marks[0]!;
+  const round = marks.reduce((sum, mark) => sum + mark.seconds, 0);
+  let s = (seconds + post.x * 7.3 + post.y * 3.1) % round;
+  for (const mark of marks) {
+    if (s < mark.seconds) return mark;
+    s -= mark.seconds;
+  }
+  return marks[0]!;
+}
+
+/** Where its worker stands, `seconds` into the game's time; at the first of
+ * its places if it has nothing to do. */
+export function postSpot(
+  post: Post,
+  seconds: number,
+  working: boolean,
+): PostSpot {
+  const mark = working ? markAt(post, seconds) : post.marks[0]!;
   const c = Math.cos(post.turn);
   const n = Math.sin(post.turn);
-  const {x: mx, z: mz, heading} = post.mark;
+  const {x: mx, z: mz, heading} = mark;
   const half = post.side / 2;
   return {
     x: post.x + half + mx * c + mz * n,
     y: post.y + half + mz * c - mx * n,
-    floor: post.floor + post.mark.y,
+    floor: post.floor + mark.y,
     heading: heading + post.turn,
+    work: mark.work,
   };
 }

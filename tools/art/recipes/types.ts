@@ -192,6 +192,22 @@ export type Part =
   | FishPart
   | FieldPart;
 
+/** One place a building's worker works at (`BuildingRecipe.post`). */
+export interface WorkPlace {
+  x: number;
+  z: number;
+  /** Degrees: 0 south, 90 east, 180 north. */
+  face: number;
+  /** How high its floor is there, in metres. */
+  up?: number;
+  /** Which of its trade's motions it makes here, from 0 (`workStyles` in
+   * src/render/art/clips.ts). */
+  work?: number;
+  /** How long it stays in a round, the walk there included: 12 if left
+   * out. */
+  seconds?: number;
+}
+
 export interface BuildingRecipe {
   key: string;
   name: string;
@@ -220,8 +236,10 @@ export interface BuildingRecipe {
   /**
    * Where the worker stands while it works, in metres about the middle (east,
    * south), and the way it faces in degrees (0 south, 180 north). The sim
-   * keeps it at the door; the view walks it in to here.
+   * keeps it at the door; the view walks it in to here. Several are a round:
+   * it works at each in turn, walking straight from one to the next, so leave
+   * nothing in the way.
    */
-  post?: {x: number; z: number; face: number; up?: number};
+  post?: WorkPlace | readonly WorkPlace[];
   parts: readonly Part[];
 }

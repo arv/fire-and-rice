@@ -31,7 +31,7 @@ import {
 import {WalkerCrowd} from '../walker/walkerCrowd.ts';
 import {artDepthMaterial, artMaterial, patchArt} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
-import {heldPhase, type ClipName} from './clips.ts';
+import {heldPhase, workClip, type ClipName} from './clips.ts';
 import {
   cycleTiles,
   longName,
@@ -154,6 +154,9 @@ export interface UnitSeen {
   /** Tiles a second. */
   speed: number;
   action: number;
+  /** Which of its trade's work motions it makes, from 0 (the first if left
+   * out, or if it has not that many). */
+  work?: number;
   /** Its ability is running: a spear wall set, a charge. */
   ability: boolean;
   /** Its ability cannot be used again yet: for a musketeer, a shot has been
@@ -622,6 +625,10 @@ export class PeopleLayer {
     let body = world;
     let name =
       unit.clip && maybeClip(model.bake, unit.clip) ? unit.clip : clipFor(unit);
+    if (name === 'work' && unit.work) {
+      const other = workClip(unit.work);
+      if (maybeClip(model.bake, other)) name = other;
+    }
     // Quick enough, a walk is a run.
     m.running = m.running ? unit.speed > WALK_UNDER : unit.speed > RUN_FROM;
     if (m.running && name === 'walk' && unit.kind !== U.samurai) name = 'run';

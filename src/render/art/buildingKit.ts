@@ -27,11 +27,13 @@ import {
   METRES_PER_TILE,
   type BuildingRecipe,
   type Part,
+  type WorkPlace,
 } from '../../../tools/art/recipes/types.ts';
 import {BUILDING_DEFS} from '../../sim/defs/buildings.ts';
 import * as B from '../../sim/ids/buildingTypeIdEnum.ts';
 import type {BuildingTypeId} from '../../sim/ids/types.ts';
 import type {PaddyLook} from '../buildingModels.ts';
+import type {WorkMark} from '../postSpot.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {bakeGroup} from './bake.ts';
 import type {Hearth} from './forgeFire.ts';
@@ -45,9 +47,8 @@ export interface ArtModel {
   chimney: {x: number; y: number; z: number} | null;
   /** The fire in its hearth, in tiles about the middle (forgeFire.ts). */
   hearth?: Hearth | null;
-  /** Where its worker stands at work, in tiles about the middle and above the
-   * floor, and the way it faces as the view turns people. */
-  post?: {x: number; y: number; z: number; heading: number} | null;
+  /** The round of places its worker works at (postSpot.ts). */
+  post?: readonly WorkMark[] | null;
   triangles: number;
 }
 
@@ -461,17 +462,22 @@ export class BuildingKit {
             z: smoke[2] / METRES_PER_TILE,
           }
         : null,
-      post: post
-        ? {
-            x: post.x / METRES_PER_TILE,
-            y: (post.up ?? 0) / METRES_PER_TILE,
-            z: post.z / METRES_PER_TILE,
-            heading: (post.face * Math.PI) / 180,
-          }
-        : null,
+      post: post ? [post].flat().map(workMark) : null,
       triangles: geometry.index!.count / 3,
     };
   }
+}
+
+/** A recipe's work place, in tiles. */
+function workMark(place: WorkPlace): WorkMark {
+  return {
+    x: place.x / METRES_PER_TILE,
+    y: (place.up ?? 0) / METRES_PER_TILE,
+    z: place.z / METRES_PER_TILE,
+    heading: (place.face * Math.PI) / 180,
+    work: place.work ?? 0,
+    seconds: place.seconds ?? 12,
+  };
 }
 
 /** A recipe's hearth, in tiles. */

@@ -46,6 +46,9 @@ export type ClipName =
   | 'haulRun'
   | 'idle'
   | 'work'
+  | 'work2'
+  | 'work3'
+  | 'work4'
   | 'fight'
   | 'fight2'
   | 'hit'
@@ -76,6 +79,8 @@ export type Role = 'civilian' | 'ashigaru' | 'musketeer' | 'rider';
 export interface Mover {
   role: Role;
   work: WorkStyle;
+  /** Every way it works, the first of them `work`. */
+  works: readonly WorkStyle[];
   /** How far each arm swings as it walks, 0..1: none for an arm that holds
    * something steady. */
   swing: {l: number; r: number};
@@ -83,7 +88,22 @@ export interface Mover {
   tool?: HeldTool | undefined;
 }
 
-/** The trade's way of working, by the design's key. */
+/** The clip of the `n`th of a trade's ways of working, from 0. */
+export function workClip(n: number): ClipName {
+  return (['work', 'work2', 'work3', 'work4'] as const)[n] ?? 'work';
+}
+
+/** Every way a trade works, up to four. The places of its building's round
+ * say which is done where, by its number here (`WorkPlace.work` in
+ * tools/art/recipes/types.ts). */
+export function workStyles(key: string): readonly WorkStyle[] {
+  switch (key) {
+    default:
+      return [workStyle(key)];
+  }
+}
+
+/** The trade's main way of working, by the design's key. */
 export function workStyle(key: string): WorkStyle {
   switch (key) {
     case 'woodcutter':
@@ -314,7 +334,11 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
     clips.push(
       ...gait('haul'),
       ...gait('haulRun'),
-      clip('work', workSeconds(mover.work), t => working(rig, t, mover)),
+      ...mover.works.map((work, n) =>
+        clip(workClip(n), workSeconds(work), t =>
+          working(rig, t, {...mover, work}),
+        ),
+      ),
     );
   } else if (role === 'ashigaru') {
     clips.push(

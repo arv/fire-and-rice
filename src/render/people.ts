@@ -530,7 +530,9 @@ export class People {
         (action === UnitAction.work || action === UnitAction.idle)
       ) {
         const at = postAt(this.#posts, x, z, profession);
-        if (at) post = postSpot(at);
+        if (at) {
+          post = postSpot(at, clock / 1000, action === UnitAction.work);
+        }
       }
       // The jetty it is on, or making for.
       let deck = boards ?? m?.deck ?? null;
@@ -709,6 +711,7 @@ export class People {
             moving,
             speed,
             action,
+            work: post?.work ?? 0,
             ability: (latest.aux[row + flagsAt]! & FLAG_ABILITY) !== 0,
             cooling: (latest.aux[row + flagsAt]! & FLAG_COOLING) !== 0,
             attacking: latest.aux[row + orderAt] === Order.attack,
