@@ -61,9 +61,15 @@ Design pillars:
 This is the heart of the game; get it right before anything else.
 
 ### Pack horses and boats
-- Horses from a **stable** join the carrier pool and take the nearest
-  full load first (Erik, 2026-12-02; it was the longest delivery). A pack horse carries **3 goods** per trip and walks steep
-  ground at full speed.
+- A pack horse from a **stable** goes nowhere alone: a free carrier walks to
+  it and leads it on foot, and it stands at its stable while nobody is free
+  (Erik, 2026-12-04; it walked by itself, with 3 goods, at full speed on
+  steep ground). Its worth is the load, not the pace: **6 goods** a trip, of
+  any kinds together, fetched at one door or several and brought to one or
+  several (at most 4 doors a trip), a second each to lash on or take off.
+  Led, the pair walk at 0.9 of a person's pace, slopes and all. It still
+  takes the nearest full load first (Erik, 2026-12-02), and a horse standing
+  alone is fetched only for 3 goods or more.
 - **Harbours** let boats move goods between the player's own harbours, 10 goods
   per trip, faster than carriers over long coastal distances.
 

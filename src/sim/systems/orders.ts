@@ -82,8 +82,12 @@ function named(
   const out: Unit[] = [];
   for (const id of new Set(unitIds)) {
     const unit = ownUnit(world, playerId, id);
-    // A boat goes where its loads take it (shipping.ts).
-    if (!unit || unit.inside || unit.kind === UnitTypeId.boat) continue;
+    // A boat goes where its loads take it (shipping.ts), and a pack horse
+    // where it is led (logisticsTrains.ts).
+    if (!unit || unit.inside) continue;
+    if (unit.kind === UnitTypeId.boat || unit.kind === UnitTypeId.packHorse) {
+      continue;
+    }
     // Once ordered, a soldier is the player's: it walks into no building
     // unasked (garrisons.ts).
     takeInHand(world, unit);

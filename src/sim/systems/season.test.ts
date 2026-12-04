@@ -3,7 +3,13 @@ import {checkInvariants} from '../debug/invariants.ts';
 import {village, type Village} from '../debug/scenario.ts';
 import {BUILD_TICKS_PER_MATERIAL, SPOIL_TICKS} from '../defs/economy.ts';
 import {goodCount} from '../defs/goods.ts';
-import {PACK_HORSES_PER_STABLE} from '../defs/logistics.ts';
+import {
+  LEAD_ROPE,
+  LED_SPEED,
+  PACK_HANDLING_TICKS,
+  PACK_HORSES_PER_STABLE,
+  PACK_WORTH_LEADING,
+} from '../defs/logistics.ts';
 import {
   PADDY_LOADS,
   PADDY_PLANT_TICKS,
@@ -14,7 +20,7 @@ import {
   TYPHOON_WARNING_TICKS,
   YEAR_TICKS,
 } from '../defs/seasons.ts';
-import {unitDef} from '../defs/units.ts';
+import {WALK_SPEED} from '../defs/units.ts';
 import {doorTile, footprintOf} from '../footprint.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as Crop from '../ids/cropStageEnum.ts';
@@ -26,16 +32,29 @@ import * as UpgradeId from '../ids/upgradeIdEnum.ts';
 import {run} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
 import {
+  killUnit,
   placeBuilding,
   spawnUnit,
   type Building,
   type Unit,
   type World,
 } from '../world.ts';
-import {bookings, jobsSlice, reserved} from './logisticsJobs.ts';
+import {
+  bookings,
+  jobsSlice,
+  LEAD,
+  packLoad,
+  reserved,
+  trainOf as trainOf2,
+  trainsSlice,
+  type Train,
+} from './logisticsJobs.ts';
 import {checkLedger, markLedger} from './logisticsLedger.ts';
+import {deliveredTo} from './logisticsPlaces.ts';
+import {harness} from './logisticsTrains.ts';
 import {isWalking, walkTo} from './movement.ts';
 import {strikeFields} from './productionPaddy.ts';
+import {raisePackHorse} from './productionStable.ts';
 import {takeUpPost} from './staffing.ts';
 import {getSlice} from './system.ts';
 import {weatherOf, weatherSlice} from './weather.ts';
@@ -66,6 +85,14 @@ function man(world: World, b: Building): Unit {
   );
   takeUpPost(world, unit, b);
   return unit;
+}
+
+/** Run until a horse's leader has let go of it. */
+function runUntilIdle(v: Village, train: Train, leader: Unit): void {
+  for (let t = 0; t < 6000 && train.leader === leader.id; t++) {
+    tickWorld(v.world, []);
+  }
+  expect(train.leader).toBe(-1);
 }
 
 function mannedPaddy(v: Village, dx = 8, dy = 6): Building {
@@ -409,59 +436,251 @@ describe('winter', () => {
 });
 
 describe('pack horses', () => {
-  it('carry three at a time, taking the nearest load', () => {
+  const horseAt = (v: Village, dx = 1.5, dy = 5.5): Unit =>
+    spawnUnit(v.world, UnitTypeId.packHorse, 0, v.at.x + dx, v.at.y + dy);
+  const carrier = (v: Village, dx = 3.5, dy = 5.5): Unit =>
+    spawnUnit(v.world, UnitTypeId.settler, 0, v.at.x + dx, v.at.y + dy);
+  const trainOf = (v: Village, horse: Unit) =>
+    getSlice(v.world, trainsSlice).get(horse.id)!;
+  const far = (a: Unit, b: Unit): number => Math.hypot(a.x - b.x, a.y - b.y);
+
+  it('stand where they are while nobody is free to lead them', () => {
     const v = village(0);
-    const near = built(v, BuildingTypeId.woodcutter, 6, 6);
-    const far = built(v, BuildingTypeId.woodcutter, 24, 20);
-    near.paused = far.paused = true;
-    near.outputs = {[GoodId.log]: 6};
-    far.outputs = {[GoodId.log]: 6};
-    const horse = spawnUnit(
-      v.world,
-      UnitTypeId.packHorse,
-      0,
-      v.at.x + 1.5,
-      v.at.y + 5.5,
-    );
+    recruitNobody(v);
+    const hut = built(v, BuildingTypeId.woodcutter, 6, 6);
+    hut.paused = true;
+    hut.outputs = {[GoodId.log]: 6};
+    const horse = horseAt(v);
+    const {x, y} = horse;
+    run(v.world, 400);
+    expect(trainOf(v, horse)).toMatchObject({leader: -1, legs: []});
+    expect([horse.x, horse.y]).toEqual([x, y]);
+    expect(hut.outputs).toEqual({[GoodId.log]: 6});
+  });
+
+  it('are led by a carrier, and bring goods of several kinds in one trip', () => {
+    const v = village(0);
+    recruitNobody(v);
+    const hut = built(v, BuildingTypeId.woodcutter, 6, 6);
+    hut.paused = true;
+    hut.outputs = {[GoodId.log]: 3, [GoodId.stone]: 2, [GoodId.fish]: 1};
+    const horse = horseAt(v);
+    const leader = carrier(v);
+    const mark = markLedger(v.world);
+    const before = {...v.hq.stock};
     run(v.world, 6);
-    const job = getSlice(v.world, jobsSlice).get(horse.id);
-    expect(job?.from).toBe(near.id);
-    expect(job?.count).toBe(unitDef(UnitTypeId.packHorse).carry);
-    const before = goodCount(v.hq.stock, GoodId.log);
-    for (let t = 0; t < 2500; t++) {
+    const train = trainOf(v, horse);
+    expect(train.leader).toBe(leader.id);
+    expect(train.legs.map(l => l.count).reduce((a, n) => a + n, 0)).toBe(6);
+    let kinds = 0;
+    let apart = 0;
+    for (let t = 0; t < 1500 && train.leader === leader.id; t++) {
       tickWorld(v.world, []);
+      kinds = Math.max(kinds, Object.keys(packLoad(v.world, horse.id)).length);
+      if (train.joined) apart = Math.max(apart, far(horse, leader));
+      // Nothing is ever in the leader's own hands.
+      expect(leader.carryCount).toBe(0);
       if (t % 50 === 0) {
         expect(checkInvariants(v.world).violations).toEqual([]);
+        expect(checkLedger(v.world, mark)).toEqual([]);
       }
     }
-    expect(goodCount(v.hq.stock, GoodId.log)).toBe(before + 12);
+    expect(kinds).toBe(3);
+    // The horse is never left behind, nor does it run ahead.
+    expect(apart).toBeLessThanOrEqual(LEAD_ROPE + 0.11);
+    expect(hut.outputs).toEqual({});
+    for (const [good, n] of [
+      [GoodId.log, 3],
+      [GoodId.stone, 2],
+      [GoodId.fish, 1],
+    ] as const) {
+      expect(goodCount(v.hq.stock, good)).toBe(goodCount(before, good) + n);
+    }
+    // With nothing more to fetch the leader has let go: a carrier again.
+    expect(getSlice(v.world, jobsSlice).has(leader.id)).toBe(false);
+    expect(train.leader).toBe(-1);
+  });
+
+  it('take a moment at a door for every good put on or taken off', () => {
+    const v = village(0);
+    recruitNobody(v);
+    const hut = built(v, BuildingTypeId.woodcutter, 6, 6);
+    hut.paused = true;
+    hut.outputs = {[GoodId.log]: 6};
+    const horse = horseAt(v);
+    carrier(v);
+    let first = -1;
+    let last = -1;
+    for (let t = 0; t < 600 && last < 0; t++) {
+      tickWorld(v.world, []);
+      const aboard = goodCount(packLoad(v.world, horse.id), GoodId.log);
+      if (aboard > 0 && first < 0) first = t;
+      if (aboard === 6) last = t;
+    }
+    expect(last - first).toBe(5 * PACK_HANDLING_TICKS);
+  });
+
+  it('walk at the led pace, loaded or not', () => {
+    const v = village(0);
+    recruitNobody(v);
+    const horse = horseAt(v);
+    const leader = carrier(v, 1.5, 5.5);
+    const train = trainOf2(v.world, horse);
+    harness(v.world, horse, leader);
+    train.joined = true;
+    walkTo(v.world, leader, v.at.x + 12, v.at.y + 5);
+    const from = leader.x;
+    run(v.world, 40);
+    expect(leader.x - from).toBeCloseTo((WALK_SPEED * LED_SPEED * 40) / 20, 5);
+    expect(horse.x).toBeCloseTo(leader.x - LEAD_ROPE, 5);
   });
 
   it('pass a lone good by for a full load a little farther on', () => {
     const v = village(0);
+    recruitNobody(v);
     const near = built(v, BuildingTypeId.woodcutter, 6, 6);
-    const next = built(v, BuildingTypeId.woodcutter, 10, 6);
+    const next = built(v, BuildingTypeId.woodcutter, 16, 6);
     near.paused = next.paused = true;
     near.outputs = {[GoodId.fish]: 1};
-    next.outputs = {[GoodId.fish]: 3};
-    const at = {x: v.at.x + 1.5, y: v.at.y + 5.5};
-    const horse = spawnUnit(v.world, UnitTypeId.packHorse, 0, at.x, at.y);
+    next.outputs = {[GoodId.fish]: 6};
+    const horse = horseAt(v);
+    carrier(v);
     run(v.world, 6);
-    expect(getSlice(v.world, jobsSlice).get(horse.id)?.from).toBe(next.id);
+    expect(trainOf(v, horse).legs.map(l => l.from)).toEqual([next.id]);
+  });
+
+  it('are not fetched for a load a carrier takes as well', () => {
+    const v = village(0);
+    recruitNobody(v);
+    const hut = built(v, BuildingTypeId.woodcutter, 6, 6);
+    hut.paused = true;
+    hut.outputs = {[GoodId.fish]: PACK_WORTH_LEADING - 1};
+    const horse = horseAt(v);
+    const man = carrier(v);
+    run(v.world, 6);
+    expect(trainOf(v, horse).leader).toBe(-1);
+    expect(getSlice(v.world, jobsSlice).get(man.id)?.from).toBe(hut.id);
+  });
+
+  it('drop goods at more than one door on the way', () => {
+    const v = village(0);
+    recruitNobody(v);
+    v.hq.stock = {[GoodId.log]: 20, [GoodId.stone]: 20};
+    // Two kilns: 2 logs and a stone each.
+    const sites = [6, 10].map(dx =>
+      placeBuilding(
+        v.world,
+        BuildingTypeId.charcoalKiln,
+        0,
+        v.at.x + dx,
+        v.at.y + 7,
+      ),
+    );
+    const horse = horseAt(v);
+    const leader = carrier(v);
+    const mark = markLedger(v.world);
+    run(v.world, 6);
+    const train = trainOf(v, horse);
+    expect(new Set(train.legs.map(l => l.to))).toEqual(
+      new Set(sites.map(s => s.id)),
+    );
+    expect(new Set(train.legs.map(l => l.good)).size).toBe(2);
+    expect(train.legs.map(l => l.count).reduce((a, n) => a + n, 0)).toBe(6);
+    runUntilIdle(v, train, leader);
+    expect(sites.map(deliveredTo)).toEqual([3, 3]);
+    expect(checkLedger(v.world, mark)).toEqual([]);
+  });
+
+  it('stand with their load when the leader is lost, until another comes', () => {
+    const v = village(0);
+    recruitNobody(v);
+    const hut = built(v, BuildingTypeId.woodcutter, 10, 6);
+    hut.paused = true;
+    hut.outputs = {[GoodId.log]: 6};
+    const horse = horseAt(v);
+    const first = carrier(v);
+    const before = goodCount(v.hq.stock, GoodId.log);
+    const mark = markLedger(v.world);
+    for (let t = 0; t < 2000; t++) {
+      tickWorld(v.world, []);
+      if (goodCount(packLoad(v.world, horse.id), GoodId.log) === 6) break;
+    }
+    run(v.world, 30);
+    killUnit(v.world, first);
+    run(v.world, 2);
+    const train = trainOf(v, horse);
+    expect(train.leader).toBe(-1);
+    const {x, y} = horse;
+    run(v.world, 200);
+    expect([horse.x, horse.y]).toEqual([x, y]);
+    expect(goodCount(packLoad(v.world, horse.id), GoodId.log)).toBe(6);
+    const second = carrier(v);
+    run(v.world, 6);
+    expect(train.leader).toBe(second.id);
+    runUntilIdle(v, train, second);
+    expect(goodCount(v.hq.stock, GoodId.log)).toBe(before + 6);
+    expect(checkLedger(v.world, mark)).toEqual([]);
+    expect(checkInvariants(v.world).violations).toEqual([]);
+  });
+
+  it('lose their load with their life, and free their leader', () => {
+    const v = village(0);
+    recruitNobody(v);
+    const hut = built(v, BuildingTypeId.woodcutter, 10, 6);
+    hut.paused = true;
+    hut.outputs = {[GoodId.log]: 6};
+    const horse = horseAt(v);
+    const leader = carrier(v);
+    const mark = markLedger(v.world);
+    for (let t = 0; t < 2000; t++) {
+      tickWorld(v.world, []);
+      if (goodCount(packLoad(v.world, horse.id), GoodId.log) === 3) break;
+    }
+    killUnit(v.world, horse);
+    run(v.world, 2);
+    expect(getSlice(v.world, jobsSlice).get(leader.id)?.kind).not.toBe(LEAD);
+    expect(checkLedger(v.world, mark)).toEqual([]);
+    run(v.world, 3000);
+    // The carrier brings the rest by hand.
+    expect(hut.outputs).toEqual({});
+    expect(checkLedger(v.world, mark)).toEqual([]);
+    expect(checkInvariants(v.world).violations).toEqual([]);
+  });
+
+  it('are taken home to their stable when there is nothing to fetch', () => {
+    const v = village(0);
+    recruitNobody(v);
+    const stable = built(v, BuildingTypeId.stable, 10, 6);
+    stable.paused = true;
+    raisePackHorse(v.world, stable);
+    const horse = [...v.world.units.values()].find(
+      u => u.kind === UnitTypeId.packHorse,
+    )!;
+    const hut = built(v, BuildingTypeId.woodcutter, -8, 6);
+    hut.paused = true;
+    hut.outputs = {[GoodId.log]: 6};
+    const leader = carrier(v);
+    run(v.world, 6);
+    const train = trainOf(v, horse);
+    expect(train.leader).toBe(leader.id);
+    runUntilIdle(v, train, leader);
+    expect(hut.outputs).toEqual({});
+    const door = doorTile(footprintOf(stable), stable.facing);
+    expect(
+      Math.max(
+        Math.abs(horse.x - door.x - 0.5),
+        Math.abs(horse.y - door.y - 0.5),
+      ),
+    ).toBeLessThan(2);
   });
 
   it('never take up a trade', () => {
     const v = village(0);
     built(v, BuildingTypeId.woodcutter, 6, 6);
-    const horse = spawnUnit(
-      v.world,
-      UnitTypeId.packHorse,
-      0,
-      v.at.x + 1.5,
-      v.at.y + 5.5,
-    );
+    const horse = horseAt(v);
     run(v.world, 40);
     expect(getSlice(v.world, jobsSlice).has(horse.id)).toBe(false);
+    expect(horse.kind).toBe(UnitTypeId.packHorse);
   });
 
   it('walk out of a stable until it has its share, then horses are goods', () => {

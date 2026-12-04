@@ -30,8 +30,6 @@ export interface UnitDef {
   sight: number;
   /** Goods carried per trip. */
   carry: number;
-  /** Walks steep ground at full speed. */
-  ignoresSlope: boolean;
   soldier: boolean;
   mounted: boolean;
   /** Melee damage and the time between blows; 0 = cannot fight. */
@@ -63,7 +61,6 @@ function unit(
     hp: 40, // guess: civilians are not meant to fight
     sight: 5,
     carry: 0,
-    ignoresSlope: false,
     soldier: false,
     mounted: false,
     damage: 0,
@@ -86,8 +83,9 @@ export const UNIT_DEFS: readonly UnitDef[] = [
     id: U.packHorse,
     key: 'packHorse',
     name: 'Pack horse',
-    carry: 3,
-    ignoresSlope: true,
+    // Six carriers' worth, of any goods together. It walks at its leader's
+    // pace (LED_SPEED, defs/logistics.ts), slopes and all.
+    carry: 6,
   }),
   unit({
     id: U.boat,

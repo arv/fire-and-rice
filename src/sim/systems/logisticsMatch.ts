@@ -27,9 +27,13 @@
  * one, the crossing and walking on from the other is quicker than walking all
  * the way (shipping.ts).
  *
- * Before the carriers, the pack horses take their pick of all those moves,
- * up to three goods at a time: whatever is least walking for each good
- * brought, so that none passes a full doorstep on its way to a farther one.
+ * Before the carriers, the pack horses take their pick of all those moves:
+ * first whatever is least walking for each good brought, so that none passes
+ * a full doorstep on its way to a farther one, and then, while there is room
+ * on its back, whatever else lies at the doors it calls at or goes to them,
+ * and what a short way aside adds (planTrips). The goods need not be alike.
+ * A horse is led: one that stands alone is given the nearest free carrier,
+ * if the trip is worth fetching it for.
  */
 import {buildingDef} from '../defs/buildings.ts';
 import {
@@ -45,6 +49,8 @@ import {
   CONSUMER_OF,
   HARBOUR_HANDLING_COST,
   MIN_CARRIERS,
+  PACK_STOPS,
+  PACK_WORTH_LEADING,
   RESCUE_FOOD_TICKS,
   STORE_SOURCE_BIAS,
 } from '../defs/logistics.ts';
@@ -57,7 +63,6 @@ import * as Good from '../ids/goodIdEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {ConsumerId, GoodId, Owner, ProfessionId} from '../ids/types.ts';
-import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {travelCost, UNREACHABLE} from '../routing.ts';
 import {dict, int} from '../schema.ts';
 import {isDead, type Building, type Unit, type World} from '../world.ts';
@@ -74,14 +79,18 @@ import {
   ENLIST,
   HAUL,
   inbound,
-  isFreeHauler,
+  isFree,
+  isPackHorse,
   isStore,
   jobsSlice,
+  LEAD,
   TO_DEST,
   TO_SOURCE,
+  trainOf,
   unreserved,
   type Bookings,
   type Job,
+  type Train,
 } from './logisticsJobs.ts';
 import {consume} from './logisticsLedger.ts';
 import {
@@ -93,6 +102,7 @@ import {
   storesOf,
 } from './logisticsPlaces.ts';
 import {consumerRank} from './logisticsPriorities.ts';
+import {harness, setOut} from './logisticsTrains.ts';
 import {isMarket, marketCoinNeed, marketWants} from './market.ts';
 import {tileOf, walkRoute} from './movement.ts';
 import {peopleNeeds, riceNeed, type Need} from './peopleNeeds.ts';
@@ -441,7 +451,8 @@ function hasSpareBuilder(world: World, owner: Owner): boolean {
 function leavingOf(world: World, owner: Owner): number {
   let n = 0;
   for (const [id, j] of getSlice(world, jobsSlice)) {
-    if (j.kind !== HAUL && world.units.get(id)?.owner === owner) n++;
+    if (j.kind === HAUL || j.kind === LEAD) continue;
+    if (world.units.get(id)?.owner === owner) n++;
   }
   for (const id of getSlice(world, traineesSlice).keys()) {
     if (world.units.get(id)?.owner === owner) n++;
@@ -514,23 +525,21 @@ function seaJob(good: GoodId, from: Building, move: Move, count = 1): Job {
   };
 }
 
-/** Send on whoever stands free with a good in hand (a job fell through, or
- * a trade was given up): to whoever wants it most, else to a store. A seat
- * without a store leaves it behind. */
-function placeCarried(
+/** Where goods nobody is waiting for should go from `here`: to whoever
+ * wants the lot most, else to a store, else nowhere. */
+function homeFor(
   world: World,
-  unit: Unit,
+  here: number,
+  good: GoodId,
+  count: number,
   wants: readonly Want[],
   stores: readonly Building[],
-  booked: Bookings,
-): void {
-  const good = unit.carryGood as GoodId;
-  const here = tileOf(world, unit);
+): {to: Building | undefined; want: Want | undefined} {
   let best: Want | undefined;
   let bestCost = UNREACHABLE;
   for (const want of wants) {
-    // The whole load or none of it: a pack horse does not split one.
-    if (want.good !== good || roomIn(want.limits) < unit.carryCount) continue;
+    // The whole lot or none of it.
+    if (want.good !== good || roomIn(want.limits) < count) continue;
     const cost = travelCost(world, here, doorIdx(world, want.to));
     if (cost === UNREACHABLE) continue;
     if (
@@ -543,81 +552,220 @@ function placeCarried(
       bestCost = cost;
     }
   }
-  const to = best?.to ?? nearestStore(world, stores, here, good);
+  return {
+    to: best?.to ?? nearestStore(world, stores, here, good),
+    want: best,
+  };
+}
+
+/** Send on whoever stands free with a good in hand (a job fell through, or
+ * a trade was given up): to whoever wants it most, else to a store. A seat
+ * without a store leaves it behind. */
+function placeCarried(
+  world: World,
+  unit: Unit,
+  wants: readonly Want[],
+  stores: readonly Building[],
+  booked: Bookings,
+): void {
+  const good = unit.carryGood as GoodId;
+  const count = unit.carryCount;
+  const {to, want} = homeFor(
+    world,
+    tileOf(world, unit),
+    good,
+    count,
+    wants,
+    stores,
+  );
   if (!to) {
     // With no store left it would be held for ever, and the hands with it.
     if (stores.length === 0) {
-      consume(world, unit.owner, good, unit.carryCount);
+      consume(world, unit.owner, good, count);
       unit.carryGood = NO_GOOD;
       unit.carryCount = 0;
     }
     return;
   }
-  const next = job(HAUL, good, undefined, to, unit.carryCount);
-  if (start(world, unit, next, to, undefined, booked) && best) {
-    take(best.limits, unit.carryCount);
+  const next = job(HAUL, good, undefined, to, count);
+  if (start(world, unit, next, to, undefined, booked) && want) {
+    take(want.limits, count);
   }
 }
 
-/**
- * Each pack horse takes the haul that is least walking for each good it
- * brings, the way to the load counted too: a near load before a far one, and
- * a full one before a lone good beside it. Where a load goes is the order's
- * to say (`moves` is sorted): the walk only picks which load.
- */
-function loadHorses(
+/** The same for what a pack horse has aboard that nobody is waiting for. */
+function placeAboard(
   world: World,
-  horses: Unit[],
+  horse: Unit,
+  train: Train,
+  wants: readonly Want[],
+  stores: readonly Building[],
+  booked: Bookings,
+): void {
+  const here = tileOf(world, horse);
+  for (const leg of train.legs) {
+    if (leg.to !== NO_ID) continue;
+    const good = leg.good as GoodId;
+    const {to, want} = homeFor(world, here, good, leg.count, wants, stores);
+    if (to) {
+      leg.to = to.id;
+      addBooking(booked, leg);
+      if (want) take(want.limits, leg.count);
+    } else if (stores.length === 0) {
+      consume(world, horse.owner, good, leg.count);
+      leg.count = 0;
+    }
+  }
+  train.legs = train.legs.filter(leg => leg.count > 0);
+}
+
+/** A pack horse and its train. */
+interface Team {
+  horse: Unit;
+  train: Train;
+}
+
+/**
+ * Give each idle pack horse a trip. Its first haul is the one that is least
+ * walking for each good brought, the way to the load counted too: a near
+ * load before a far one, and a full one before a lone good beside it. Where
+ * a load goes is the order's to say (`moves` is sorted): the walk only picks
+ * which load.
+ *
+ * Then the room left on its back is filled, in the order's own order, with
+ * hauls of any goods that fit the trip: between doors it calls at anyway,
+ * or with a door more where the way aside to it is shorter than the haul
+ * itself, which a carrier would otherwise walk. No trip calls at more than
+ * PACK_STOPS doors.
+ *
+ * A horse with nobody at its head gets the free carrier nearest to it, if
+ * the trip is worth the fetching (PACK_WORTH_LEADING); those carriers are
+ * taken out of `free`.
+ */
+function planTrips(
+  world: World,
+  teams: Team[],
+  free: Unit[],
   moves: readonly Move[],
   booked: Bookings,
 ): void {
-  const load = (move: Move, horse: Unit): number =>
-    Math.min(carryOf(horse), move.source!.n, roomIn(move.limits));
+  // A horse that is a good is led by hand, not lashed on another.
+  const hauls = moves.filter(
+    m => m.kind === HAUL && m.source && m.good !== Good.horse,
+  );
+  /** The door a load is set down at: of a good going by sea, the quay. */
+  const end = (move: Move): Building => move.passage?.near ?? move.to;
   /** The walk itself, without the lean toward goods at a door: of a good
    * going by sea, the walk to the quay. */
   const length = (move: Move): number =>
     move.passage?.leg ??
     move.cost - (isStore(move.source!.at) ? STORE_SOURCE_BIAS : 0);
-  const hauls = moves.filter(m => m.kind === HAUL && m.source);
-  while (horses.length > 0) {
-    let best: {move: Move; horse: Unit; count: number} | undefined;
-    let bestWalk = Infinity;
-    // By load: where it goes, which is where it is wanted most.
+  const between = (a: Building, b: Building): number =>
+    travelCost(world, doorIdx(world, a), doorIdx(world, b));
+  /** The moves still open, each load only to where it is wanted most (a
+   * place may ask twice, for what it is short of and to top it up). */
+  const open = function* (): Generator<Move> {
     const bound = new Map<Source, Building>();
     for (const move of hauls) {
       const source = move.source!;
       if (source.n <= 0 || !room(move.limits)) continue;
-      // A place may ask twice, for what it is short of and to top it up.
       if ((bound.get(source) ?? move.to) !== move.to) continue;
       bound.set(source, move.to);
+      yield move;
+    }
+  };
+  while (teams.length > 0) {
+    let best: {move: Move; team: Team} | undefined;
+    let bestWalk = Infinity;
+    for (const move of open()) {
+      const source = move.source!;
       const door = doorIdx(world, source.at);
-      for (const horse of horses) {
-        const there = travelCost(world, tileOf(world, horse), door);
+      for (const team of teams) {
+        const there = travelCost(world, tileOf(world, team.horse), door);
         if (there === UNREACHABLE) continue;
-        const count = load(move, horse);
+        const count = Math.min(
+          carryOf(team.horse),
+          source.n,
+          roomIn(move.limits),
+        );
         const walk = (there + length(move)) / count;
         if (walk < bestWalk) {
-          best = {move, horse, count};
+          best = {move, team};
           bestWalk = walk;
         }
       }
     }
     if (!best) return;
-    const {move, horse, count} = best;
-    const source = move.source!;
-    const next = move.passage
-      ? seaJob(move.good as GoodId, source.at, move, count)
-      : job(HAUL, move.good, source.at, move.to, count);
-    const goal = move.passage?.near ?? move.to;
-    if (!start(world, horse, next, goal, source.at, booked)) {
-      // It cannot walk it after all: leave it to the carriers.
-      hauls.splice(hauls.indexOf(move), 1);
+    const {team} = best;
+    const {horse, train} = team;
+    teams.splice(teams.indexOf(team), 1);
+
+    const trip: {move: Move; count: number}[] = [];
+    let left = carryOf(horse);
+    const add = (move: Move): void => {
+      const count = Math.min(left, move.source!.n, roomIn(move.limits));
+      take(move.limits, count);
+      move.source!.n -= count;
+      left -= count;
+      trip.push({move, count});
+    };
+    add(best.move);
+    const picks = [best.move.source!.at];
+    const drops = [end(best.move)];
+    // What is passed over stays claimed by whoever wants it most.
+    const claimed = new Map<Source, Building>();
+    for (const move of hauls) {
+      if (left === 0) break;
+      const source = move.source!;
+      if (source.n <= 0 || !room(move.limits)) continue;
+      if ((claimed.get(source) ?? move.to) !== move.to) continue;
+      const from = source.at;
+      const to = end(move);
+      const newFrom = !picks.includes(from);
+      const newTo = !drops.includes(to);
+      if (newFrom || newTo) {
+        let aside = picks.length + drops.length + +newFrom + +newTo;
+        aside = aside > PACK_STOPS ? Infinity : 0;
+        if (newFrom) aside += Math.min(...picks.map(p => between(p, from)));
+        if (newTo) aside += Math.min(...drops.map(d => between(d, to)));
+        if (aside >= length(move)) {
+          claimed.set(source, move.to);
+          continue;
+        }
+      }
+      add(move);
+      if (newFrom) picks.push(from);
+      if (newTo) drops.push(to);
+    }
+
+    const worth = carryOf(horse) - left >= PACK_WORTH_LEADING;
+    const led =
+      train.leader !== NO_ID || (worth && harnessNearest(world, horse, free));
+    if (!led) {
+      for (const {move, count} of trip) {
+        take(move.limits, -count);
+        move.source!.n += count;
+      }
       continue;
     }
-    horses.splice(horses.indexOf(horse), 1);
-    take(move.limits, count);
-    source.n -= count;
+    for (const {move, count} of trip) {
+      const from = move.source!.at;
+      const good = move.good as GoodId;
+      const leg = move.passage
+        ? seaJob(good, from, move, count)
+        : job(HAUL, good, from, move.to, count);
+      train.legs.push(leg);
+      addBooking(booked, leg);
+    }
+    setOut(world, train);
   }
+}
+
+/** Send the free carrier nearest a horse to lead it. False if there is
+ * nobody who can walk to it. */
+function harnessNearest(world: World, horse: Unit, free: Unit[]): boolean {
+  const leader = takeNearest(world, free, tileOf(world, horse));
+  return leader !== undefined && harness(world, horse, leader);
 }
 
 /** Hand out work to one seat's free carriers. */
@@ -629,10 +777,13 @@ export function matchSeat(world: World, owner: Owner): void {
   ageStacks(world, owned);
 
   let free: Unit[] = [];
+  const horses: Team[] = [];
   for (const u of world.units.values()) {
-    if (u.owner === owner && isFreeHauler(world, u)) free.push(u);
+    if (u.owner !== owner) continue;
+    if (isFree(world, u)) free.push(u);
+    else if (isPackHorse(u)) horses.push({horse: u, train: trainOf(world, u)});
   }
-  if (free.length === 0) return;
+  if (free.length === 0 && horses.length === 0) return;
 
   const booked = bookings(world);
   const stores = storesOf(world, owner);
@@ -647,8 +798,20 @@ export function matchSeat(world: World, owner: Owner): void {
       placeCarried(world, unit, wants, stores, booked);
     }
   }
-  free = free.filter(u => u.carryGood === NO_GOOD && isFreeHauler(world, u));
-  if (free.length === 0) return;
+  free = free.filter(u => u.carryGood === NO_GOOD && isFree(world, u));
+  for (const {horse, train} of horses) {
+    placeAboard(world, horse, train, wants, stores, booked);
+    // What has somewhere to go needs someone to take it there.
+    if (train.leader === NO_ID && train.legs.some(leg => leg.to !== NO_ID)) {
+      harnessNearest(world, horse, free);
+    }
+  }
+  // The horses with nothing to do, that have a leader or could get one.
+  const idle = horses.filter(
+    ({train}) =>
+      train.legs.length === 0 && (train.leader !== NO_ID || free.length > 0),
+  );
+  if (free.length === 0 && idle.length === 0) return;
 
   // What there is of each good, on doorsteps and on shelves.
   const sources = new Map<GoodId, Source[]>();
@@ -774,9 +937,7 @@ export function matchSeat(world: World, owner: Owner): void {
 
   moves.sort(byOrder);
 
-  const horses = free.filter(u => u.kind === UnitTypeId.packHorse);
-  free = free.filter(u => u.kind !== UnitTypeId.packHorse);
-  loadHorses(world, horses, moves, booked);
+  planTrips(world, idle, free, moves, booked);
 
   // Those already on their way to a post are as good as gone.
   let carriers = carriersOf(world, owner) - leavingOf(world, owner);

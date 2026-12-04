@@ -224,6 +224,7 @@ async function rehearse(w: Warming): Promise<void> {
   awaited(false);
   const redraw = show(w, w.rehearsal, canvas, dt => {
     people.publish(village.step(dt), 1);
+    w.rehearsal?.carrying(village.cargo());
   });
   // Drawn again when its textures come whole, which a still village (reduced
   // motion) would else never show.

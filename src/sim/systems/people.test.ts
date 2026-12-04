@@ -27,7 +27,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
-import {HAUL, jobsSlice, type Job} from './logisticsJobs.ts';
+import {HAUL, jobsSlice, packLoad, type Job} from './logisticsJobs.ts';
 import {checkLedger, markLedger} from './logisticsLedger.ts';
 import {populationCapOf, populationOf} from './population.ts';
 import {takeUpPost} from './staffing.ts';
@@ -238,9 +238,7 @@ describe('rice for the headquarters', () => {
     let load = 0;
     for (let t = 0; t < MINUTE; t++) {
       tickWorld(world, []);
-      if (horse.carryGood === GoodId.rice) {
-        load = Math.max(load, horse.carryCount);
-      }
+      load = Math.max(load, goodCount(packLoad(world, horse.id), GoodId.rice));
       expect(goodCount(hq.stock, GoodId.rice)).toBeLessThanOrEqual(
         RECRUIT_RICE_ON_HAND,
       );

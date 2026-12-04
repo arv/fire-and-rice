@@ -31,6 +31,25 @@ export const BUILDER_LINGER_TICKS = seconds(20);
 /** Each stable keeps this many pack horses at work; later horses are goods,
  * for samurai (docs/rebuild/plan.md). */
 export const PACK_HORSES_PER_STABLE = 2;
+/** A pack horse goes nowhere alone: a carrier leads it, on foot (Erik,
+ * 2026-12-04). What it is for is the load, not the pace. The figures below
+ * are guesses. A horse standing with nobody at its head is only fetched for
+ * a trip of at least this many goods: for fewer, a carrier goes himself. */
+export const PACK_WORTH_LEADING = 3;
+/** One trip calls at no more doors than this, pick-ups and drops together. */
+export const PACK_STOPS = 4;
+/** Lashing one good on, or taking one off. */
+export const PACK_HANDLING_TICKS = seconds(1);
+/** The leader's pace with the horse on the rope, against a person's empty
+ * pace: a walk, a little brisker than under a load (LOADED_SPEED), as the
+ * leader carries nothing. */
+export const LED_SPEED = 0.9;
+/** How far ahead of the horse's middle its leader walks, in tiles: a step
+ * before its nose (a tile is 4 m). */
+export const LEAD_ROPE = 0.5;
+/** A led horse with nothing to fetch for this long is taken home to its
+ * stable and left there, and its leader is a carrier again. */
+export const PACK_IDLE_TICKS = seconds(8);
 /** Food at a door this long before it spoils is fetched ahead of ordinary
  * restocking (guess). */
 export const RESCUE_FOOD_TICKS = seconds(60);

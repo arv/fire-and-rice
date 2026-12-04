@@ -89,9 +89,16 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   manned in time is harvested that autumn. This replaces section 9's "a paddy
   built after spring has started waits until next spring", under which the
   first harvest would come no sooner than minute 24.
-- **Pack horses:** each stable's first 2 horses walk out as pack horses; later
-  ones are goods, for samurai. As built, a stable's next horse replaces a pack
+- **Pack horses:** each stable's first 2 horses are pack horses; later ones
+  are goods, for samurai. As built, a stable's next horse replaces a pack
   horse it has lost.
+- **Pack horses are led** (Erik, 2026-12-04): "Pack horses need someone to
+  walk it", "the main benefit of the pack horse is that it can carry multiple
+  things, many things, and it doesn't have to be the same goods", "a pack
+  horse can carry 4 (6?)". As built: an ordinary carrier leads it, 6 goods
+  of any kinds, to one door or several; the figures are in
+  `src/sim/defs/logistics.ts` and [handoff.md](handoff.md). Replay 127, save
+  103.
 
 - **Abilities without orders** (2026-12-03): "Make the Musketeers automatic
   volley", and the samurai charge too "unless there's a spear wall". As built

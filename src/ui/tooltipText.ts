@@ -201,7 +201,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.sakeBrewery]: () =>
     'Brews 2 rice into 1 sake. Sake brought to a garrison raises a soldier’s rank.',
   [B.stable]: () =>
-    `Raises horses from straw, 4 for each. Its first ${PACK_HORSES_PER_STABLE} work as pack horses; later ones are for samurai.`,
+    `Raises horses from straw, 4 for each. Its first ${PACK_HORSES_PER_STABLE} are pack horses: a carrier leads each on foot, with up to ${unitDef(U.packHorse).carry} goods of any kinds on its back. With no carrier free they stand at the stable. Later horses are for samurai.`,
   [B.scribeHouse]: () =>
     `The scribe surveys each paddy within ${named(B.scribeHouse).radius} tiles once. Surveyed paddies yield ${percent(SURVEY_YIELD - 1)}% more.`,
   [B.temple]: () => aura(B.temple),
@@ -318,7 +318,7 @@ export function upgradeTip(id: UpgradeId, lock: string | null): TipContent {
 const UNIT_WORDS: Readonly<Record<UnitTypeId, string>> = {
   [U.settler]: 'Carries goods, and takes up trades and arms as needed.',
   [U.worker]: 'A settler who has taken up a trade.',
-  [U.packHorse]: 'Carries more than a settler, and is not slowed by slopes.',
+  [U.packHorse]: `Led on foot by a carrier, it takes up to ${unitDef(U.packHorse).carry} goods at once, of any kinds together, to one door or several. It walks at its leader's pace, and stands when nobody is free to lead it.`,
   [U.boat]: `Takes up to ${unitDef(U.boat).carry} goods between your harbours. It takes no orders and cannot be harmed.`,
   [U.ashigaru]: `Spearmen: ${SPEAR_VS_MOUNTED}× damage to mounted enemies. Can set a spear wall.`,
   [U.musketeer]: `Gunners, weak hand to hand. They fire by themselves, and each shot uses one of the ${MUSKET_AMMO} gunpowder they carry.`,

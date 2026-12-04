@@ -5,7 +5,7 @@
  * two newest publishes.
  */
 import * as THREE from 'three';
-import type {BoatCargo} from '../protocol/messages.ts';
+import type {Cargo} from '../protocol/messages.ts';
 import {
   AUX_FIELDS,
   AUX_STRIDE,
@@ -157,6 +157,10 @@ export class People {
   /** The lines down the middle of the trails, as far as worked out. */
   #lines: TileLines = new Map();
   #cargo = new Map<EntityId, GoodAmounts>();
+  /** A led horse's leader and a leader's horse, each by the other. */
+  #partner = new Map<EntityId, EntityId>();
+  /** By leader: the horse on his rope. */
+  #leads = new Map<EntityId, EntityId>();
   #selected = new Set<EntityId>();
   #lastNow = 0;
   #tick = 0;
@@ -292,9 +296,18 @@ export class People {
     this.#posts = posts;
   }
 
-  /** What each loaded boat has aboard. */
-  carrying(boats: readonly BoatCargo[]): void {
-    this.#cargo = new Map(boats.map(b => [b.id, b.goods]));
+  /** What each loaded boat has aboard and each pack horse on its back, and
+   * who leads which horse. */
+  carrying(loads: readonly Cargo[]): void {
+    this.#cargo = new Map(loads.map(b => [b.id, b.goods]));
+    this.#partner.clear();
+    this.#leads.clear();
+    for (const {id, leader} of loads) {
+      if (leader === undefined) continue;
+      this.#partner.set(id, leader);
+      this.#partner.set(leader, id);
+      this.#leads.set(leader, id);
+    }
   }
 
   select(ids: readonly EntityId[]): void {
@@ -454,7 +467,11 @@ export class People {
       let way: {x: number; y: number} | null = null;
       if (afoot) {
         way = trailSpot(this.#map, x, z, this.#lines);
-        const aside = m ? stepAside(m, this.#near(m.drawnX, m.drawnZ)) : 0;
+        // A horse and its leader walk as one: neither makes way for the
+        // other.
+        const aside = m
+          ? stepAside(m, this.#near(m.drawnX, m.drawnZ), this.#partner.get(id))
+          : 0;
         if (m && aside !== 0) {
           const pace = Math.hypot(m.goX, m.goZ);
           way = {
@@ -624,6 +641,8 @@ export class People {
           good,
           count: latest.aux[row + countAt]!,
           cargo: this.#cargo.get(id),
+          leads: this.#leads.get(id),
+          led: kind === UnitTypeId.packHorse && this.#partner.has(id),
         },
         dt,
         goods,
