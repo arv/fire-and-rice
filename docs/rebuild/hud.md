@@ -29,7 +29,7 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
   nothing small is written over it. Cedar's grain is kept quiet for the same
   reason.
 - A seal (`Seal.tsx`) sets a word in Japanese beside a heading that says the
-  same in English: 米鉄 the game's name, 配分 Distribution, 帳 Statistics,
+  same in English: 火米 the game's name, 配分 Distribution, 帳 Statistics,
   法度 Policies, 勝 Victory, 敗 Defeat. It is ornament: hidden from screen
   readers, never needed.
 - Text is 4.5:1 or better on its ground: ink on lacquer 15:1, faint on lacquer
