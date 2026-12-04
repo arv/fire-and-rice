@@ -1031,6 +1031,9 @@
   flex: none;
   display: grid;
   padding: 4px;
+  /* The room beside the map is the dark of land not yet seen (UNKNOWN in
+     minimapPaint.ts). */
+  background: #090b0e;
 
   > :is(canvas, svg) {
     grid-area: 1 / 1;
