@@ -103,6 +103,10 @@ const SHORE_CATCH_UP = 0.4;
  * the sim walks its last steps and its first (handover.ts), which is the
  * whole of its pace made up. */
 const PILE_CATCH_UP = 1.5;
+/** Tiles a second it steps to a pile from where the sim has it standing: one
+ * handed a load at the door it stood at, which the sim gives a second to
+ * step round in (STEP_TO_PILE). */
+const PILE_PACE = 1.5;
 interface Motion extends Turning {
   /** Where the sim's place is drawn, with its corners rounded. */
   path: Follow;
@@ -388,9 +392,10 @@ export class People {
           latest.ys[i]!,
           simX,
           simZ,
+          m?.drawnX ?? simX,
+          m?.drawnZ ?? simZ,
           look,
           latest.aux[row + targetAt]! / 8,
-          m !== undefined && !m.moving,
           // The first rows that had it so.
           was >= 0 &&
             prev.aux[was + actionAt] === action &&
@@ -491,7 +496,11 @@ export class People {
         // Whoever stands at a pile stands still, while the rounded way
         // under it comes to rest.
         const most = Math.max(
-          (walking ? simSpeed * SHORE_CATCH_UP : SHORE_PACE) * dt,
+          (walking
+            ? simSpeed * SHORE_CATCH_UP
+            : hands
+              ? PILE_PACE
+              : SHORE_PACE) * dt,
           hands ? trail * PILE_CATCH_UP : 0,
         );
         const share = gap > most ? most / gap : 1;

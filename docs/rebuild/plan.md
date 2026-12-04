@@ -501,7 +501,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | Start screen: Replays as a small button, carriers on the trail, workers at their buildings (Erik) | Merged: Replays sits beside the map editor; carriers' ways run along the trail and stop on the side they came along; the kiln is turned so its burner is not in front of the fire. The village shows 0.8 to 1.0 s in (was 0.76) |
 | The horse's gaits set against measured horses | Merged; judged from frame sequences |
 | Trails and footprints (Erik) | Merged: trails with a packed middle, paler shoulders, a hollow, pebbles, and wet earth with puddles in rain; sandal and horseshoe prints stamped at the footfalls, lasting in snow. GPU time unchanged at 500 walkers. Not yet seen by Erik in daylight |
-| Workers pick up and put down what they carry (Erik) | In the cloud, `pick-up-put-down`; nothing pushed yet |
+| Workers pick up and put down what they carry (Erik) | Pushed as `pick-up-put-down`, not merged: every load is taken up and set down by hand, in sim time ([art.md](art.md#taking-up-and-setting-down)). Judged from frame strips, not yet by Erik in play |
 | Graphics that appear within a second (Erik: "1 second is your screen budget") | Merged: the village shows 0.7 s into a first visit on the Mac (was 3.0) and 1.6 s at 50 Mbit/s (was 12.4); 26 MB sent in place of 61; a small sign in the corner past a second ([art.md](art.md#start-up-and-the-pack)) |
 | Closer to Battle Realms and Northgard: a study with trials to switch on and off | In the cloud, `look-study`; not for merging as it is |
 

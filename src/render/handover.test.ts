@@ -2,7 +2,7 @@
  * pile is told when a hand closes and when it opens, and that whoever is
  * sent on at once still finishes at the pile it is at. */
 import {describe, expect, it} from 'vitest';
-import {handlingOf} from '../sim/defs/handling.ts';
+import {handlingOf, STEP_TO_PILE} from '../sim/defs/handling.ts';
 import {TICK_MS} from '../sim/defs/time.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import * as Pile from '../sim/ids/pileIdEnum.ts';
@@ -26,8 +26,15 @@ interface Told {
   delta: number;
 }
 
-/** Piles that lie a little east of their door, with whoever handles them
- * standing south of the load and facing north. */
+/** Where a pile's load lies, east of the middle of its door's tile: what a
+ * building takes in lies west of its door, and the rest east. */
+const lies = (pile: PileId): number => (pile === Pile.inputs ? -0.4 : 0.4);
+/** Tiles a second it is drawn stepping to a pile while the sim has it
+ * standing (people.ts). */
+const PACE = 1.5;
+
+/** Piles that lie a little to the side of their door, with whoever handles
+ * them standing south of the load and facing north. */
 function piles(): Piles & {told: Told[]; asked: [number, number][]} {
   const told: Told[] = [];
   const asked: [number, number][] = [];
@@ -37,7 +44,7 @@ function piles(): Piles & {told: Told[]; asked: [number, number][]} {
     slot(
       doorX,
       doorY,
-      _pile,
+      pile,
       _good,
       _index,
       _more,
@@ -46,7 +53,7 @@ function piles(): Piles & {told: Told[]; asked: [number, number][]} {
       out: PileSlot,
     ) {
       asked.push([doorX, doorY]);
-      out.x = doorX + 0.9;
+      out.x = doorX + 0.5 + lies(pile);
       out.y = 0;
       out.z = doorY + 0.5;
       out.turn = 0;
@@ -71,11 +78,17 @@ function carrier(slow = 1) {
     slow,
   );
   let tick = 100;
+  let hands: Hands | null = null;
+  // Where it is drawn: where its hands want it, as soon as it can be.
+  let drawnX = NaN;
+  let drawnZ = NaN;
   return {
     piles: p,
+    drawn: (): [number, number] => [drawnX, drawnZ],
     /** `seconds` of the game with its row as given: at (x, z), doing
      * `action` at a pile of the door (dx, dz) tiles off, with `count` in
-     * hand. The last frame's hands. */
+     * hand; `still` if the sim has it standing, and it is drawn stepping to
+     * where it is wanted at its own pace. The last frame's hands. */
     see(
       seconds: number,
       action: number,
@@ -87,11 +100,11 @@ function carrier(slow = 1) {
       doorZ: number,
       still = true,
     ): Hands | null {
-      let hands: Hands | null = null;
       const dx = doorX + 0.5 - x;
       const dz = doorZ + 0.5 - z;
       const far = Math.hypot(dx, dz);
       tick++;
+      if (Number.isNaN(drawnX)) [drawnX, drawnZ] = [x, z];
       for (let t = 0; t < seconds - 1e-9; t += FRAME) {
         handover.begin();
         hands = handover.see(
@@ -106,13 +119,21 @@ function carrier(slow = 1) {
           z,
           x,
           z,
+          drawnX,
+          drawnZ,
           far > 0 ? Math.atan2(dx, dz) : null,
           far,
-          still,
           tick,
           FRAME,
         );
         handover.end();
+        const gapX = x + (hands?.offX ?? 0) - drawnX;
+        const gapZ = z + (hands?.offZ ?? 0) - drawnZ;
+        const gap = Math.hypot(gapX, gapZ);
+        const most = still ? PACE * FRAME : Infinity;
+        const share = gap > most ? most / gap : 1;
+        drawnX += gapX * share;
+        drawnZ += gapZ * share;
       }
       return hands;
     },
@@ -277,6 +298,49 @@ describe('a load changing hands', () => {
     const steps = shares.slice(1).map((s, i) => shares[i]! - s);
     const settling = shares.findIndex(s => s <= HOIST_DOWN + 1e-3);
     expect(steps[settling]!).toBeLessThan(Math.max(...steps) / 4);
+  });
+
+  it('handed a load at the door it stands at, steps round to the pile before it bends', () => {
+    const c = carrier();
+    const at = [Pile.outputs, 0, 10.5, 10.5, 10, 10] as const;
+    // It has set a load down with what the building takes in, and is at
+    // once sent for what the building made: the same door, another pile.
+    c.see(0.6, Action.putDown, Pile.inputs, 1, 10.5, 10.5, 10, 10);
+    expect(c.drawn()[0]).toBeCloseTo(10.5 + lies(Pile.inputs), 6);
+    const stand = 10.5 + lies(Pile.outputs);
+    let rose = false;
+    let stood = 0;
+    const frames = Math.round((STEP_TO_PILE * TICK) / FRAME);
+    for (let i = 0; i < frames; i++) {
+      const before = c.drawn()[0];
+      const h = c.see(FRAME, Action.idle, ...at)!;
+      // Up from the one before it sets off, and not down again on the way.
+      if (c.drawn()[0] !== before) rose = true;
+      if (rose && Math.abs(c.drawn()[0] - stand) > 0.02) {
+        expect(h.stoop).toBe(0);
+      }
+      if (Math.abs(c.drawn()[0] - stand) < 1e-9) stood++;
+    }
+    // The first load joined its pile; the next is not in hand yet.
+    expect(c.piles.told).toEqual([
+      {doorX: 10, doorY: 10, pile: Pile.inputs, good: Good.charcoal, delta: 1},
+    ]);
+    // There in good time, and bending to it by now.
+    expect(stood).toBeGreaterThan(0);
+    const bending = c.see(FRAME, Action.idle, ...at)!;
+    expect(bending.stoop).toBeGreaterThan(0);
+    expect(bending.lift).toBeLessThan(1);
+    // Its hands are on the load as the sim says they close on it.
+    const reaching = c.see(times.reach * TICK, Action.pickUp, ...at)!;
+    expect(reaching.lift).toBeCloseTo(1, 6);
+    c.see(TICK, Action.pickUp, Pile.outputs, 1, 10.5, 10.5, 10, 10);
+    expect(c.piles.told[1]).toEqual({
+      doorX: 10,
+      doorY: 10,
+      pile: Pile.outputs,
+      good: Good.charcoal,
+      delta: -1,
+    });
   });
 
   it('takes its time behind the menu, whose people do not hurry', () => {

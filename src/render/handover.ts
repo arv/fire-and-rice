@@ -11,7 +11,12 @@
 import {METRES_PER_TILE} from '../../tools/art/recipes/types.ts';
 import {PILE_APPROACH} from '../protocol/snapshot.ts';
 import {NO_GOOD} from '../sim/defs/goods.ts';
-import {handlingOf, isHeavy, setDownTick} from '../sim/defs/handling.ts';
+import {
+  handlingOf,
+  isHeavy,
+  setDownTick,
+  STEP_TO_PILE,
+} from '../sim/defs/handling.ts';
 import {TICK_MS} from '../sim/defs/time.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import * as Pile from '../sim/ids/pileIdEnum.ts';
@@ -62,9 +67,11 @@ const BODY = 0.45;
 const BODY_HEAVY = 0.55;
 /** How far down it still is, 0..1, when it turns from the pile to go. */
 const TURNS_AWAY = 0.15;
-/** How much of the way to where it will stand it has come, 0..1, when it
- * begins to turn to the pile: over its last steps there. */
-const TURNS_TO = 0.8;
+/** Tiles from where it will stand at which it begins to turn to the pile:
+ * over its last steps there. */
+const TURNS_WITHIN = 0.35;
+/** Tiles from there within which it stands there. */
+const AT_STAND = 0.02;
 const TICK = TICK_MS / 1000;
 
 /** On its way to the pile or from it, or neither. */
@@ -142,6 +149,14 @@ interface Hand extends Hands {
    * comes to it, which says on which side of the load it stands. */
   fromX: number;
   fromZ: number;
+  /** The door and pile its rows last named, whichever it is drawn at. */
+  sentX: number;
+  sentY: number;
+  sentPile: PileId;
+  /** Seconds of game time until its hands are on a load it was handed at
+   * the very door it stood at: the sim has it step round to the pile first
+   * (STEP_TO_PILE), which is the time it is drawn doing so in. */
+  due: number;
 }
 
 function fresh(): Hand {
@@ -175,6 +190,10 @@ function fresh(): Hand {
     away: 0,
     fromX: 0,
     fromZ: 0,
+    sentX: -1,
+    sentY: -1,
+    sentPile: Pile.none,
+    due: 0,
   };
 }
 
@@ -248,9 +267,9 @@ export class Handover {
   /**
    * One unit as its row has it now: what it does (`action`), at which pile
    * (`pile`, from its flags), with what and how many in hand, where the row
-   * has it (`rx`, `rz`) and where the sim has it by now (`x`, `z`), the way
-   * to what it faces (`look`, radians, or null) and how far (`far`, tiles).
-   * `still` is whether it was drawn standing, a frame ago. `tick` is the
+   * has it (`rx`, `rz`), where the sim has it by now (`x`, `z`) and where it
+   * was drawn a frame ago (`drawnX`, `drawnZ`), the way to what it faces
+   * (`look`, radians, or null) and how far (`far`, tiles). `tick` is the
    * first tick whose rows had it so, and `dt` the seconds of game time since
    * the last frame. Null for one with no load to handle.
    */
@@ -266,9 +285,10 @@ export class Handover {
     rz: number,
     x: number,
     z: number,
+    drawnX: number,
+    drawnZ: number,
     look: number | null,
     far: number,
-    still: boolean,
     tick: number,
     dt: number,
   ): Hands | null {
@@ -282,10 +302,13 @@ export class Handover {
     const dead = action === UnitAction.dead;
     const handling =
       action === UnitAction.pickUp || action === UnitAction.putDown;
+    const slow = this.#slow;
     // Sent on to another pile while it is still coming up from this one,
     // or walking back from it to the sim's way: this one first.
     let leaving = false;
-    if (pile !== Pile.none && good !== NO_GOOD) {
+    h.due = Math.max(0, h.due - dt);
+    if (pile === Pile.none || good === NO_GOOD) h.sentPile = Pile.none;
+    else {
       // The pile it is at, or is coming to.
       let doorX = -1;
       let doorY = -1;
@@ -293,6 +316,17 @@ export class Handover {
         const to = handling || look === null ? 0 : far;
         doorX = Math.floor(rx + Math.sin(look ?? 0) * to);
         doorY = Math.floor(rz + Math.cos(look ?? 0) * to);
+      }
+      if (doorX !== h.sentX || doorY !== h.sentY || pile !== h.sentPile) {
+        h.sentX = doorX;
+        h.sentY = doorY;
+        h.sentPile = pile;
+        // Handed it where it stands, at this very door.
+        const here =
+          !handling && Math.floor(rx) === doorX && Math.floor(rz) === doorY;
+        h.due = here
+          ? (STEP_TO_PILE + handlingOf(good).reach) * TICK * slow
+          : 0;
       }
       const other = doorX !== h.doorX || doorY !== h.doorY || pile !== h.pile;
       if (other && !handling && h.pile !== Pile.none) {
@@ -311,7 +345,12 @@ export class Handover {
       if (!leaving) h.good = good;
     }
     const held = count > 0 && !dead;
-    const own = profession !== Job.none;
+    // What a gatherer won is handled in its own time: taken from the ground
+    // where it lay, and set down at its own door. (A tool it fetches for
+    // its post is taken up as a carrier takes a load.)
+    const own =
+      h.pile === Pile.ground ||
+      (profession !== Job.none && held && action !== UnitAction.pickUp);
     const times = handlingOf(h.good, own);
     const want =
       action === UnitAction.pickUp
@@ -322,7 +361,6 @@ export class Handover {
           ? LOWERING
           : AWAY;
     const was = h.phase;
-    const slow = this.#slow;
     if (want !== was && !(was === RISING && want === AWAY)) {
       h.phase = want;
       if (want === REACHING) {
@@ -358,8 +396,8 @@ export class Handover {
     const setting = h.phase === LOWERING || (h.phase === AWAY && held);
     const ground = h.pile === Pile.ground;
     if (h.near === 0 && !handling) {
-      h.fromX = x;
-      h.fromZ = z;
+      h.fromX = drawnX;
+      h.fromZ = drawnZ;
     }
     if (ground) h.found = h.laid;
     else if (h.doorX < 0) h.found = false;
@@ -420,12 +458,20 @@ export class Handover {
     }
     h.near = near;
     const there = near === 1;
+    // How far it is drawn from where it will stand.
+    const gap =
+      h.doorX < 0
+        ? Infinity
+        : Math.hypot(
+            h.doorX + 0.5 + h.standX - drawnX,
+            h.doorY + 0.5 + h.standZ - drawnZ,
+          );
     // Come to the pile to take from it or to set down on it, and standing
     // there before the sim says so: it bends already.
     const early =
       h.phase === AWAY &&
       there &&
-      (still || h.early) &&
+      (gap <= AT_STAND || h.early) &&
       found &&
       pile !== Pile.none &&
       !leaving &&
@@ -437,7 +483,8 @@ export class Handover {
       const then = held
         ? lowering(owner, own, h.good, tick + ticks)
         : times.reach;
-      h.left = (ticks + then * slow) * TICK;
+      // No sooner than the sim has it bend, having stepped round.
+      h.left = Math.max((ticks + then * slow) * TICK, h.due);
     } else if (!early && h.early && h.phase === AWAY) {
       // Not wanted there after all.
       h.left = RISE * slow;
@@ -453,7 +500,8 @@ export class Handover {
     h.busy = early || h.phase !== AWAY || h.down > 0;
     // Facing the pile from its last steps to it until it is all but up
     // again: it turns to go as it straightens.
-    const arriving = pile !== Pile.none && !leaving && near >= TURNS_TO;
+    const arriving =
+      pile !== Pile.none && !leaving && near > 0 && gap <= TURNS_WITHIN;
     const facing =
       early ||
       arriving ||

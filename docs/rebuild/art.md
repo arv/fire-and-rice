@@ -850,7 +850,11 @@ A load is taken out of its pile by hand and set down by hand (Erik,
   and kegs), and walks. At the other end it lowers it (`lower`, 2 or 3
   ticks, and until its seat's carriers are next handed work), and the good
   joins the pile as its hands leave it. A gatherer does the same with what it
-  won, out of its working time, so its cycle is no longer. A load in hand
+  won, out of its working time, so its cycle is no longer. Whoever is handed
+  a load at the very door it stands at (a new worker fetching its tool, a
+  carrier who has just set down there) first has a second to step round to
+  the pile (`STEP_TO_PILE`, 20 ticks): it has no last steps to be drawn
+  coming to the pile in. A load in hand
   when its carrier dies, is called up or loses its building is dropped or
   returned as a carried load always was; one not yet in hand is still the
   pile's (`handlingTime.test.ts`).
@@ -860,7 +864,9 @@ A load is taken out of its pile by hand and set down by hand (Erik,
   at the pile, a little ahead of the sim, and it lets it finish there a
   little after the sim has walked it off: that is the time the stoop and the
   rise are seen in, and it costs the sim nothing. One sent to another pile at
-  once finishes at this one first.
+  once finishes at this one first; if that pile is at the same door it then
+  steps round to it (`PILE_PACE` in `people.ts`) and bends as the sim has
+  it reach.
 - **One thing drawn is one good, throughout.** The pile is told the moment
   the hand closes (`Piles.correct`, one fewer) and the moment it opens (one
   more), ahead of the buildings' next slow update; the object is then drawn
@@ -873,7 +879,10 @@ A load is taken out of its pile by hand and set down by hand (Erik,
   the end it comes to, if nothing lies beyond the load there and the load is
   short enough to take by its middle from its end (a log is not); never at an
   end that asks more than about 110 degrees of turn from the way it came.
-  It begins to turn over its last steps.
+  Where neither end will do it stands before the pile after all, but 40
+  degrees round to the side it came from (`placeStand`), so that its body
+  hides neither its hands nor the load. It begins to turn over its last
+  steps.
 - **Piles grow toward one end, and are built up two abreast**
   (`piles.ts`): the last laid is the first taken, so it lies at the end of
   its row with nothing beyond it, and in a stack it has at most one of its
@@ -896,7 +905,8 @@ A load is taken out of its pile by hand and set down by hand (Erik,
     load (the basket, sack or pot stays the pile's look; what is in a tub is
     the loose good). The right tub is filled first, then the left.
   - **Pole with cords** (`slings`): the same, hung under the pole's end.
-  - **A horse that is a good** is led: nobody stoops for it.
+  - **A horse that is a good** is led from its place in the row and to it,
+    in the coat it stood in: nobody stoops for it.
   - **A pack horse** has no hands. It stands the same ticks while its load
     goes on; nobody is drawn loading it. See [Not verified](#not-verified).
 - **Behind the menu** the town's people handle loads the same way
@@ -1062,4 +1072,12 @@ stripped) and the deploy should fetch it from private storage. See
 - Footprints: nothing checks that a recipe stays inside its square. Roof
   eaves and a few props reach the edge or just past it.
 - The harbour and its boat on a real coast: the test town puts it on grass.
+- Loads changing hands were judged frame by frame in `dev/haul.html` and
+  `dev/menu.html`, at one door each way, not in a long match. Not looked at:
+  a harbour's quay pile, and an upgrade's materials. A pack horse is not
+  loaded by anybody. Several carriers at one stack still stand in each
+  other: each stands before its own load, and those of one stack share a
+  place. A carrier's pole or frame is whichever its load asks for, as
+  before: it changes as the load it is sent for does, which may now be
+  while it stands at a pile.
 - Winter and damage have no art.

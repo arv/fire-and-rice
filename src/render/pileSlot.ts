@@ -73,6 +73,53 @@ export function standSide(
   return 0;
 }
 
+/** How far round toward the side it came from somebody stands who has to
+ * stand before a pile with its back to the camera: its body then hides
+ * neither its hands nor the load. */
+const ASLANT = (40 * Math.PI) / 180;
+/** Half the room somebody takes up standing, in tiles. */
+export const BODY = 0.05;
+
+/**
+ * Where whoever handles the load at `slot` stands, and the way it faces: a
+ * hand's reach from the load, on the side `standSide` gives. `depth` is the
+ * load's, away from the wall: it stands clear of what is too deep to reach
+ * the middle of (a horse). The rest is as for `standSide`, with where it
+ * comes from in place of its way.
+ */
+export function placeStand(
+  slot: PileSlot,
+  alongX: number,
+  alongZ: number,
+  outX: number,
+  outZ: number,
+  near: boolean,
+  far: boolean,
+  depth: number,
+  fromX: number,
+  fromZ: number,
+): void {
+  const wayX = slot.x - fromX;
+  const wayZ = slot.z - fromZ;
+  const side = standSide(alongX, alongZ, outX, outZ, near, far, wayX, wayZ);
+  let dirX = side * alongX;
+  let dirZ = side * alongZ;
+  let off = REACH;
+  if (side === 0) {
+    // Before the pile; aslant where that turns its back on the camera.
+    const clear = depth / 2 + BODY;
+    const slant = outZ > BACK_TURNED ? ASLANT : 0;
+    const aside =
+      alongX * wayX + alongZ * wayZ > 0 ? -Math.sin(slant) : Math.sin(slant);
+    dirX = outX * Math.cos(slant) + alongX * aside;
+    dirZ = outZ * Math.cos(slant) + alongZ * aside;
+    if (clear > REACH) off = clear / Math.cos(slant);
+  }
+  slot.standX = slot.x + dirX * off;
+  slot.standZ = slot.z + dirZ * off;
+  slot.heading = Math.atan2(-dirX, -dirZ);
+}
+
 export interface Piles {
   /**
    * Where a good lies in the pile of the building whose door is on a tile:

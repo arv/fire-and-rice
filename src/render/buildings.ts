@@ -64,7 +64,13 @@ import {
   OUTPUT_PILE,
 } from './piles.ts';
 import type {PileItem, PileShape, PileSpecs} from './piles.ts';
-import {REACH, standSide, type PileSlot, type Piles} from './pileSlot.ts';
+import {
+  BODY,
+  placeStand,
+  REACH,
+  type PileSlot,
+  type Piles,
+} from './pileSlot.ts';
 import {addPost, type Posts} from './postSpot.ts';
 import {JettyFits, stanceOf, type Stance} from './stances.ts';
 
@@ -125,8 +131,6 @@ function endFree(
   );
 }
 
-/** Half the room somebody takes up standing, in tiles. */
-const BODY = 0.05;
 const SLACK = 1e-6;
 
 interface PileAt {
@@ -538,27 +542,18 @@ export class Buildings implements Piles {
       out.y = ground + PILE_CLEAR + item.level * spec.step;
       out.z = place.z + az * item.along + oz * item.out;
       out.turn = Math.atan2(-az, ax);
-      const side = standSide(
+      placeStand(
+        out,
         ax,
         az,
         ox,
         oz,
         laid.near,
         laid.far,
-        out.x - fromX,
-        out.z - fromZ,
+        spec.depth,
+        fromX,
+        fromZ,
       );
-      if (side !== 0) {
-        out.standX = out.x + side * ax * REACH;
-        out.standZ = out.z + side * az * REACH;
-        out.heading = Math.atan2(-side * ax, -side * az);
-      } else {
-        // Clear of what is too deep to reach the middle of: a horse.
-        const off = Math.max(REACH, spec.depth / 2 + BODY);
-        out.standX = out.x + ox * off;
-        out.standZ = out.z + oz * off;
-        out.heading = Math.atan2(-ox, -oz);
-      }
       return true;
     }
     // In at the door.
