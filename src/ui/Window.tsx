@@ -29,7 +29,7 @@ export function WindowButton(props: {
   return (
     <TipButton attr:popovertarget={props.window} tip={props.tip}>
       <Glyph name={props.glyph} />
-      {props.label}
+      <span class="label">{props.label}</span>
     </TipButton>
   );
 }

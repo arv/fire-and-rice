@@ -1274,6 +1274,51 @@
   }
 }
 
+/* A narrow window: the windows' buttons keep their signs and drop their
+ * words from sight (not from a screen reader), so that the policy button
+ * keeps its word. */
+@media (max-width: 1400px) {
+  .hud .controls [popovertarget] > .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Narrower still: the bar closes up. The policy button is its sign alone,
+ * its words kept for a screen reader, and the room kept for the longest
+ * weather warning is what gives way. */
+@media (max-width: 1200px) {
+  .hud .topbar {
+    gap: 6px;
+
+    .stats {
+      gap: 4px;
+    }
+
+    > .stats:has(.policy) {
+      flex-shrink: 0;
+    }
+
+    button.policy .words {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      clip-path: inset(50%);
+    }
+
+    .topbar-news,
+    .weather {
+      flex-shrink: 1;
+      min-width: 0;
+      overflow: clip;
+    }
+  }
+}
+
 @media (max-width: 1100px) {
   .hud .cards {
     grid-template-columns: repeat(3, minmax(0, 140px));
