@@ -1,5 +1,6 @@
-/* The look the match's interface and the start menu share
- * (docs/rebuild/hud.md): what things are made of, as tokens.
+/* The look every screen shares: the match, the start menu, the map editor
+ * and the replay list (docs/rebuild/hud.md). What things are made of, as
+ * tokens.
  *
  * - Black lacquer frames every panel, gilt at its edge, with a gilt plate
  *   on each corner of the big frames.
@@ -69,13 +70,14 @@
     linear-gradient(#b33f28, #93301d);
 }
 
-/* ——— What the match and the menu both wear ——— */
+/* ——— What the match, the menu and the editor all wear ——— */
 
 /* Washi: what is written to the player, in ink. The tokens are redefined
  * on it, so that what lies on paper (buttons, keys, faint words) is inked
  * too. Notices, a mission's orders, a rival's offer; and the tooltip on
  * every screen, the editor's and the replays' too. */
-:is(.hud, .menu) :is(.paper, .news .alert, .news .mission, .news .offer),
+:is(.hud, .menu, .editor)
+  :is(.paper, .news .alert, .news .mission, .news .offer),
 .tip {
   --ink: var(--paper-ink);
   --faint: var(--paper-faint);
@@ -117,7 +119,7 @@
 
 /* A name or a title: the display face, gilt on lacquer and ink on paper.
  * Lilita One has one weight. */
-:is(.hud, .menu) :is(h1, h2, .season-name, .card-name, .place) {
+:is(.hud, .menu, .editor) :is(h1, h2, .season-name, .card-name, .place) {
   font-family: var(--display);
   font-weight: 400;
   letter-spacing: 0.02em;
@@ -126,7 +128,7 @@
 
 /* A seal (hanko) by a heading: a word in Japanese, for ornament only. The
  * heading beside it says the same in English. */
-:is(.hud, .menu) .seal {
+:is(.hud, .menu, .editor) .seal {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -151,7 +153,7 @@
 
 /* A button is a cedar board: lit along its upper edge, lighter under the
  * pointer, and set down a hair while it is held. */
-:is(.hud, .menu) button {
+:is(.hud, .menu, .editor) button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -166,20 +168,20 @@
   cursor: pointer;
 }
 
-:is(.hud, .menu)
+:is(.hud, .menu, .editor)
   button:where(:not(.info, .locked, [aria-disabled='true'])):hover {
   background: var(--board-lit);
   border-color: var(--brass);
 }
 
-:is(.hud, .menu)
+:is(.hud, .menu, .editor)
   button:where(:not(.info, .locked, [aria-disabled='true'])):active {
   translate: 0 1px;
 }
 
 /* <Info> (Tooltip.tsx): not dressed as a button. A class of its own, such as
  * .tag or .slot, still dresses it. */
-:is(.hud, .menu) button:where(.info) {
+:is(.hud, .menu, .editor) button:where(.info) {
   padding: 0;
   font-weight: inherit;
   background: none;
@@ -189,14 +191,14 @@
   cursor: help;
 }
 
-:is(.hud, .menu) button:focus-visible {
+:is(.hud, .menu, .editor) button:focus-visible {
   outline: 2px solid var(--warn);
   outline-offset: 1px;
 }
 
 /* Chosen: vermilion lacquer with a gilt edge, pressed in. */
-:is(.hud, .menu) button[aria-pressed='true'],
-:is(.hud, .menu) button[aria-selected='true'] {
+:is(.hud, .menu, .editor) button[aria-pressed='true'],
+:is(.hud, .menu, .editor) button[aria-selected='true'] {
   background: var(--sealed);
   border-color: var(--gilt);
   color: var(--on-accent);
@@ -208,7 +210,7 @@
 }
 
 /* Not to be had yet: a bare, unlit board. */
-:is(.hud, .menu) button.locked {
+:is(.hud, .menu, .editor) button.locked {
   color: var(--faint);
   background: var(--well);
   border-color: rgb(0 0 0 / 0.55);
@@ -217,7 +219,7 @@
 }
 
 /* A key cap. Its lower edge is drawn inside, so the line keeps its height. */
-:is(.hud, .menu) kbd {
+:is(.hud, .menu, .editor) kbd {
   font: inherit;
   font-size: 0.85em;
   font-weight: 800;

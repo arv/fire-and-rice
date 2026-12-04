@@ -1,9 +1,10 @@
 # The interface's look
 
-The match's interface and the start menu wear one look: a sculpted game
+Every screen (the match, the start menu, the map editor, the replay list)
+wears one look: a sculpted game
 interface in the materials of the period, after Erik's "more game like UI and
 less finance app... more like battle realms / northgard / warcraft"
-(2026-12-04). The tokens and what both screens share are in
+(2026-12-04). The tokens and what the screens share are in
 `src/ui/theme.css`; restyle through them, not per panel.
 
 | Material | Job | Tokens and classes |
@@ -36,6 +37,8 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
   paper 5.9:1, words on vermilion 5.4:1, a sign on its medal 5.9:1.
 - The restyle moved no control and changed no size: the panels measure what
   they did (the army strip is half a pixel wider).
-- Not restyled: the map editor and the replay list, which keep Space Grotesk.
-  Only their tooltips are paper now. The phone layout is no longer looked
-  after (Erik, 2026-12-04).
+- The map editor (`src/editor/editor.css`) and the replay list
+  (`src/areas/replays/styles.ts`) wear the same tokens: lacquer panels, cedar
+  buttons, wells for fields. Space Grotesk is no longer used by any screen;
+  its files and `@font-face` are still there.
+- The phone layout is no longer looked after (Erik, 2026-12-04).

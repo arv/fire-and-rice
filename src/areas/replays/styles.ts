@@ -1,8 +1,7 @@
-/** The shelf's one accent. */
-const GOLD = '#e5c469';
-
 /**
- * The shelf's one sheet, in the HUD's glass-and-gold language. Two rules
+ * The shelf's one sheet, in the materials every screen shares
+ * (ui/theme.css, whose tokens it uses): a lacquer head with a gilt line
+ * under it, a lacquer board for each replay, cedar for what is pressed. Two rules
  * exist to undo the game's globals, for the same
  * reason DOCS_STYLE has them: index.html locks the document to
  * overflow:hidden and user-select:none because a game owns its gestures,
@@ -17,22 +16,23 @@ const GOLD = '#e5c469';
 export const SHELF_STYLE = `
 #shelf {
   position: fixed; inset: 0; z-index: 20; overflow-y: auto; overflow-x: hidden;
-  overscroll-behavior: contain; background: #0e1210; color: #e4e1d6;
-  font-family: 'Space Grotesk', system-ui, sans-serif; font-size: 14px; line-height: 1.5;
+  overscroll-behavior: contain; background: #140f0c; color: var(--ink);
+  font-family: var(--text); font-size: 14px; font-weight: 600; line-height: 1.5;
+  scrollbar-color: var(--line) transparent;
   user-select: text; -webkit-user-select: text;
 
   & * { box-sizing: border-box; }
-  & code { font-family: ui-monospace, monospace; font-size: 12.5px; color: #cbbd93; }
+  & code { font-family: ui-monospace, monospace; font-size: 12.5px; color: var(--faint); }
 
   & a {
-    color: ${GOLD}; text-decoration: none;
+    color: var(--gold); text-decoration: none;
     &:hover { text-decoration: underline; }
   }
   /* One ring for both kinds of control: the rows are anchors and the
      refresh is a button, and a keyboard walking the page must not be able
      to tell which is which. */
   & a:focus-visible, & button:focus-visible {
-    outline: 2px solid rgba(229,196,105,0.55); outline-offset: 2px; border-radius: 3px;
+    outline: 2px solid var(--gold); outline-offset: 2px; border-radius: var(--radius);
   }
 
   & .shelf-head {
@@ -42,27 +42,32 @@ export const SHELF_STYLE = `
     position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap;
     align-items: center; gap: 8px 14px;
     padding: calc(10px + var(--safe-top)) calc(18px + var(--safe-right)) 10px calc(18px + var(--safe-left));
-    background: rgba(14,16,15,0.82); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
-    border-bottom: 1px solid rgba(255,255,255,0.09);
+    background: var(--gloss), var(--speck), var(--lacquer-solid);
+    border-bottom: 1px solid var(--edge);
+    box-shadow: inset 0 -2px 0 -1px var(--brass), 0 4px 14px rgb(0 0 0 / 0.5);
 
+    /* The page's name, in the face of every title. */
     & .kicker {
-      font-size: 11px; font-weight: 600; letter-spacing: 0.3em;
-      text-transform: uppercase; color: #cbbd93; white-space: nowrap;
+      font-family: var(--display); font-size: 18px; font-weight: 400;
+      letter-spacing: 0.02em; color: var(--title); white-space: nowrap;
+      text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
     }
+    /* A cedar board, as every button is. */
     & .refresh {
-      margin-left: auto; font: inherit; font-size: 12.5px; color: #cbbd93;
-      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
-      border-radius: 8px; padding: 4px 12px; cursor: pointer;
-      &:hover { color: #f0ede4; border-color: rgba(229,196,105,0.4); }
+      margin-left: auto; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink);
+      background: var(--board); border: 1px solid var(--edge);
+      border-radius: var(--radius); padding: 4px 12px; cursor: pointer;
+      text-shadow: 0 1px 1px rgb(0 0 0 / 0.55);
+      &:hover { background: var(--board-lit); border-color: var(--brass); }
     }
-    & .back { font-size: 12.5px; white-space: nowrap; }
+    & .back { font-size: 13px; white-space: nowrap; }
   }
 
   & main {
     max-width: 1120px; margin: 0 auto;
     padding: 20px calc(18px + var(--safe-right)) calc(60px + var(--safe-bottom)) calc(18px + var(--safe-left));
 
-    & .note { margin: 0 0 16px; color: #a9a698; max-width: 70ch; text-wrap: pretty; }
+    & .note { margin: 0 0 16px; color: var(--faint); max-width: 70ch; text-wrap: pretty; }
   }
 
   & .table { display: flex; flex-direction: column; gap: 8px; }
@@ -74,8 +79,9 @@ export const SHELF_STYLE = `
        text varies in length. */
     display: grid; gap: 4px 16px; align-items: center; padding: 12px 16px;
     grid-template-columns: 1fr; grid-auto-rows: min-content;
-    background: rgba(14,16,15,0.74); border: 1px solid rgba(255,255,255,0.09);
-    border-radius: 14px;
+    background: var(--gloss), var(--speck), var(--lacquer);
+    border: 1px solid var(--edge); border-radius: var(--radius);
+    box-shadow: inset 0 0 0 1px rgb(184 147 90 / 0.4), 0 3px 10px rgb(0 0 0 / 0.4);
     @media (min-width: 720px) {
       grid-template-columns: 150px minmax(0,1fr) 92px 84px 84px 150px;
     }
@@ -84,7 +90,7 @@ export const SHELF_STYLE = `
     &.stale { opacity: 0.62; }
     /* A quit match is a quieter row than one played to a winner: still a
        game, still watchable, just the commoner event. */
-    &.quit { border-left: 3px solid rgba(229,196,105,0.22); }
+    &.quit { border-left: 3px solid var(--brass); }
 
     & .cell {
       display: flex; flex-direction: column; min-width: 0;
@@ -98,16 +104,18 @@ export const SHELF_STYLE = `
         @media (min-width: 720px) { justify-content: flex-end; }
       }
     }
-    & .strong { color: #f2efe4; font-size: 14px; overflow: hidden; text-overflow: ellipsis; }
-    & .sub { color: #85857c; font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
+    & .strong { color: var(--ink); font-size: 14px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+    & .sub { color: var(--faint); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; }
 
+    /* The one to press in a row: a cedar board with gilt words. */
     & .watch {
-      padding: 5px 14px; border-radius: 9px; font-size: 13px; font-weight: 600;
-      color: #f5e4b6; background: rgba(229,196,105,0.14); border: 1px solid rgba(229,196,105,0.3);
-      &:hover { background: rgba(229,196,105,0.22); text-decoration: none; }
+      padding: 5px 14px; border-radius: var(--radius); font-size: 13px; font-weight: 800;
+      color: var(--title); background: var(--board); border: 1px solid var(--edge);
+      text-shadow: 0 1px 1px rgb(0 0 0 / 0.55);
+      &:hover { background: var(--board-lit); border-color: var(--brass); text-decoration: none; }
     }
-    & .raw { font-size: 11.5px; color: #85857c; }
-    & .no-watch { font-size: 12px; color: #85857c; }
+    & .raw { font-size: 11.5px; color: var(--faint); }
+    & .no-watch { font-size: 12px; color: var(--faint); }
   }
 }
 `;

@@ -8,6 +8,7 @@ import {
 import {routeClick} from '../../app/router';
 import {REPLAY_VERSION} from '../../shared/replayVersion';
 import {TICK_MS} from '../../sim/defs/time';
+import '../../ui/theme.css';
 import {Info, TipButton, TipLink} from '../../ui/Tooltip';
 import {SHELF_STYLE} from './styles';
 
