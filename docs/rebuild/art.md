@@ -863,7 +863,14 @@ A load is taken out of its pile by hand and set down by hand (Erik,
   and kegs), and walks. At the other end it lowers it (`lower`, 2 or 3
   ticks, and until its seat's carriers are next handed work), and the good
   joins the pile as its hands leave it. A gatherer does the same with what it
-  won, out of its working time, so its cycle is no longer. Whoever is handed
+  won, out of its working time, so its cycle is no longer. What it won is its
+  own from the moment its work is done, as it was before loads took time:
+  only its row has none in hand until the hand closes. (For those 6 or 8
+  ticks the tree was down and the log nobody's: closing the post just then
+  lost it.) One who works under its own roof, the iron-sand pit's, then has
+  a second and a half to carry its load to the stack (`HOME_CARRY_TICKS`),
+  and is drawn standing there with it until its rows have it lower it; it
+  used to be bent over the stack 0.77 s before. Whoever is handed
   a load at the very door it stands at (a new worker fetching its tool, a
   carrier who has just set down there) first has a second to step round to
   the pile (`STEP_TO_PILE`, 20 ticks): it has no last steps to be drawn
@@ -884,7 +891,12 @@ A load is taken out of its pile by hand and set down by hand (Erik,
   the hand closes (`Piles.correct`, one fewer) and the moment it opens (one
   more), ahead of the buildings' next slow update; the object is then drawn
   with the unit, from where it lay, in the hand, to its place on the back
-  frame, in the tub or on the cord, and the other way round.
+  frame, in the tub or on the cord, and the other way round. At four times
+  speed the sim runs four ticks to each set of rows, and a reach is two: in
+  a village of 30 the rows of 47% of pick-ups and 11% of set-downs were
+  never sent (none at normal or double speed). The pile is told all the
+  same, by the load being in hand, or gone, at the door its rows named; the
+  stoop for it is not drawn.
 - **Where it stands** (`standSide` in `render/pileSlot.ts`): before the
   pile, facing the wall, a hand's reach (`STOOP_REACH`, 0.46 m) from the
   load. At a door that looks toward the camera that would turn its back on

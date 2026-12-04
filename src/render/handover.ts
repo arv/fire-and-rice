@@ -13,6 +13,7 @@ import {PILE_APPROACH} from '../protocol/snapshot.ts';
 import {NO_GOOD} from '../sim/defs/goods.ts';
 import {
   handlingOf,
+  HOME_CARRY_TICKS,
   isHeavy,
   setDownTick,
   STEP_TO_PILE,
@@ -80,6 +81,9 @@ const TURNS_AWAY = 0.15;
 const TURNS_WITHIN = 0.35;
 /** Tiles from there within which it stands there. */
 const AT_STAND = 0.02;
+/** Tiles from the middle of a door's tile within which the sim has somebody
+ * at that door, or only just off it. */
+const AT_DOOR = 1;
 const TICK = TICK_MS / 1000;
 
 /** On its way to the pile or from it, or neither. */
@@ -142,6 +146,10 @@ interface Hand extends Hands {
   order: number;
   /** How many it sets down. */
   n: number;
+  /** How many it had in hand a frame ago and of what, or -1 if it was not
+   * seen then. */
+  had: number;
+  hadGood: GoodId;
   /** Where it stands for this, less the middle of the door's tile. */
   standX: number;
   standZ: number;
@@ -167,7 +175,9 @@ interface Hand extends Hands {
   sentPile: PileId;
   /** Seconds of game time until its hands are on a load it was handed at
    * the very door it stood at: the sim has it step round to the pile first
-   * (STEP_TO_PILE), which is the time it is drawn doing so in. */
+   * (STEP_TO_PILE), which is the time it is drawn doing so in. With a load
+   * in hand that it won under that roof, until it has carried it to the
+   * stack and may lower it (HOME_CARRY_TICKS). */
   due: number;
 }
 
@@ -194,6 +204,8 @@ function fresh(): Hand {
     down: 0,
     order: 0,
     n: 1,
+    had: -1,
+    hadGood: 0 as GoodId,
     standX: 0,
     standZ: 0,
     place: -1,
@@ -318,6 +330,29 @@ export class Handover {
     const handling =
       action === UnitAction.pickUp || action === UnitAction.putDown;
     const slow = this.#slow;
+    const held = count > 0 && !dead;
+    const had = h.had;
+    // Between two rows that are drawn a load can have changed hands with no
+    // row of the hands on it: a fast game runs four ticks to each, and a
+    // light load is lowered in two. The pile its rows named has it, or has
+    // it no longer, all the same.
+    if (
+      !handling &&
+      !dead &&
+      (h.phase === AWAY || h.phase === RISING) &&
+      h.sentPile !== Pile.none &&
+      h.sentPile !== Pile.ground &&
+      Math.hypot(rx - (h.sentX + 0.5), rz - (h.sentY + 0.5)) <= AT_DOOR
+    ) {
+      const {sentX, sentY, sentPile} = h;
+      if (had > 0 && count === 0) {
+        this.#piles.correct(sentX, sentY, sentPile, h.hadGood, had, tick);
+      } else if (had === 0 && held && good !== NO_GOOD) {
+        this.#piles.correct(sentX, sentY, sentPile, good, -count, tick);
+      }
+    }
+    h.had = dead ? -1 : count;
+    if (held && good !== NO_GOOD) h.hadGood = good;
     // Sent on to another pile while it is still coming up from this one,
     // or walking back from it to the sim's way: this one first.
     let leaving = false;
@@ -336,12 +371,18 @@ export class Handover {
         h.sentX = doorX;
         h.sentY = doorY;
         h.sentPile = pile;
-        // Handed it where it stands, at this very door.
+        // Handed it where it stands, at this very door: a load to take up,
+        // which it steps round to and bends to; or the load it won under
+        // this roof, which it carries to the stack before it lowers it.
         const here =
           !handling && Math.floor(rx) === doorX && Math.floor(rz) === doorY;
-        h.due = here
-          ? (STEP_TO_PILE + handlingOf(good).reach) * TICK * slow
-          : 0;
+        h.due = !here
+          ? 0
+          : (count > 0
+              ? HOME_CARRY_TICKS
+              : STEP_TO_PILE + handlingOf(good).reach) *
+            TICK *
+            slow;
       }
       const other = doorX !== h.doorX || doorY !== h.doorY || pile !== h.pile;
       if (other && !handling && h.pile !== Pile.none) {
@@ -360,7 +401,6 @@ export class Handover {
       }
       if (!leaving) h.good = good;
     }
-    const held = count > 0 && !dead;
     // What a gatherer won is handled in its own time: taken from the ground
     // where it lay, and set down at its own door. (A tool it fetches for
     // its post is taken up as a carrier takes a load.)
@@ -383,8 +423,9 @@ export class Handover {
         h.order = ++this.#order;
         h.left = times.reach * TICK * slow;
       } else if (want === LIFTING) {
-        // Its hands have closed on it: it is the pile's no longer.
-        if (was === REACHING) this.#took(h, count, tick);
+        // Its hands have closed on it: it is the pile's no longer. (They
+        // may not have been seen to reach for it.)
+        if (had === 0) this.#took(h, count, tick);
         h.down = 1;
         h.left = (times.lift * TICK + LATE) * slow;
       } else if (want === LOWERING) {
@@ -492,7 +533,8 @@ export class Handover {
             h.doorY + 0.5 + h.standZ - drawnZ,
           );
     // Come to the pile to take from it or to set down on it, and standing
-    // there before the sim says so: it bends already.
+    // there before the sim says so: it bends already. Not with a load the
+    // sim still has it carrying there (`due`).
     const early =
       h.phase === AWAY &&
       there &&
@@ -500,7 +542,8 @@ export class Handover {
       found &&
       pile !== Pile.none &&
       !leaving &&
-      !dead;
+      !dead &&
+      !(held && h.due > 0);
     if (early && !h.early) {
       // The sim has it there at the pace it comes, and says so a tick after.
       const pace = dt > 0 ? (h.away - away) / dt : 0;

@@ -2,15 +2,30 @@
  * pile is told when a hand closes and when it opens, and that whoever is
  * sent on at once still finishes at the pile it is at. */
 import {describe, expect, it} from 'vitest';
-import {handlingOf, STEP_TO_PILE} from '../sim/defs/handling.ts';
+import {unitRow} from '../protocol/snapshot.ts';
+import {firstChain, village} from '../sim/debug/scenario.ts';
+import {
+  handlingOf,
+  HOME_CARRY_TICKS,
+  STEP_TO_PILE,
+} from '../sim/defs/handling.ts';
 import {TICK_MS} from '../sim/defs/time.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import * as Pile from '../sim/ids/pileIdEnum.ts';
 import * as Job from '../sim/ids/professionIdEnum.ts';
-import type {EntityId, GoodId, Owner, PileId} from '../sim/ids/types.ts';
+import type {
+  EntityId,
+  GoodId,
+  Owner,
+  PileId,
+  ProfessionId,
+} from '../sim/ids/types.ts';
 import * as Action from '../sim/ids/unitActionEnum.ts';
+import {handled} from '../sim/systems/handling.ts';
+import {tickWorld} from '../sim/tick.ts';
+import {isDead} from '../sim/world.ts';
 import {HOIST_DOWN} from './art/carryClips.ts';
-import {Handover, type Hands} from './handover.ts';
+import {Handover, lowering, type Hands} from './handover.ts';
 import {REACH, type Piles, type PileSlot} from './pileSlot.ts';
 
 const TICK = TICK_MS / 1000;
@@ -73,8 +88,13 @@ function piles(): Piles & {told: Told[]; asked: [number, number][]} {
   };
 }
 
-/** One carrier, seen frame by frame as its rows change. */
-function carrier(slow = 1) {
+/** One carrier, seen frame by frame as its rows change; or a worker of
+ * `profession` with `good`. */
+function carrier(
+  slow = 1,
+  profession: ProfessionId = Job.none,
+  good: GoodId = Good.charcoal,
+) {
   const p = piles();
   const handover = new Handover(
     p,
@@ -115,10 +135,10 @@ function carrier(slow = 1) {
         hands = handover.see(
           ID,
           OWNER,
-          Job.none,
+          profession,
           action,
           pile,
-          Good.charcoal,
+          good,
           count,
           x,
           z,
@@ -348,6 +368,112 @@ describe('a load changing hands', () => {
     });
   });
 
+  it('tells the piles of hands it was never shown on them, on a fast game', () => {
+    // Four ticks to each row that is drawn: the two a light load is lowered
+    // in can fall between. It is empty-handed when next seen.
+    const down = carrier();
+    down.see(0.2, Action.walk, Pile.inputs, 1, 20.5, 21.4, 20, 20, false);
+    expect(down.piles.told).toEqual([]);
+    down.see(TICK, Action.idle, Pile.none, 0, 20.5, 20.5, 20, 20);
+    const joined = {
+      doorX: 20,
+      doorY: 20,
+      pile: Pile.inputs,
+      good: Good.charcoal,
+      delta: 1,
+    };
+    expect(down.piles.told).toEqual([joined]);
+    down.see(0.5, Action.idle, Pile.none, 0, 20.5, 20.5, 20, 20);
+    expect(down.piles.told).toEqual([joined]);
+
+    // So can the two it bends to one in: it is lifting it when next seen.
+    const up = carrier();
+    up.see(0.2, Action.walk, Pile.outputs, 0, 10.5, 11.4, 10, 10, false);
+    up.see(TICK, Action.pickUp, Pile.outputs, 1, 10.5, 10.5, 10, 10);
+    const left = {
+      doorX: 10,
+      doorY: 10,
+      pile: Pile.outputs,
+      good: Good.charcoal,
+      delta: -1,
+    };
+    expect(up.piles.told).toEqual([left]);
+    up.see(0.5, Action.walk, Pile.none, 1, 10.5, 11.5, 10, 10, false);
+    expect(up.piles.told).toEqual([left]);
+
+    // Or, where a frame was long in coming, off with it already.
+    const off = carrier();
+    off.see(0.2, Action.walk, Pile.outputs, 0, 10.5, 11.4, 10, 10, false);
+    off.see(TICK, Action.walk, Pile.none, 1, 10.5, 11.0, 10, 10, false);
+    expect(off.piles.told).toEqual([left]);
+
+    // Whoever is first seen with a load in hand says nothing of a pile: the
+    // buildings may have it so already.
+    const first = carrier();
+    first.see(TICK, Action.pickUp, Pile.outputs, 1, 10.5, 10.5, 10, 10);
+    first.see(0.5, Action.walk, Pile.inputs, 1, 20.5, 21.4, 20, 20, false);
+    expect(first.piles.told).toEqual([]);
+
+    // Nor one whose load is gone while it is still on its way to the door:
+    // that was not set down there.
+    const far = carrier();
+    far.see(0.2, Action.walk, Pile.inputs, 1, 20.5, 23.5, 20, 20, false);
+    far.see(TICK, Action.idle, Pile.none, 0, 20.5, 23.5, 20, 20);
+    expect(far.piles.told).toEqual([]);
+  });
+
+  it('leaves its load on the pile the sim has it at as its hands open', () => {
+    const material = {
+      doorX: 20,
+      doorY: 20,
+      pile: Pile.materials,
+      good: Good.charcoal,
+      delta: 1,
+    };
+    // An upgrade is begun as it lowers a load for the building's own use:
+    // the sim makes it the upgrade's material, and its rows say so.
+    const lowering = carrier();
+    lowering.see(0.05, Action.putDown, Pile.inputs, 1, 20.5, 20.5, 20, 20);
+    lowering.see(0.05, Action.putDown, Pile.materials, 1, 20.5, 20.5, 20, 20);
+    lowering.see(TICK, Action.idle, Pile.none, 0, 20.5, 20.5, 20, 20);
+    expect(lowering.piles.told).toEqual([material]);
+
+    // And as it comes to the pile, bending to it already.
+    const coming = carrier();
+    coming.see(0.4, Action.walk, Pile.inputs, 1, 20.5, 20.6, 20, 20, false);
+    coming.see(0.05, Action.walk, Pile.materials, 1, 20.5, 20.5, 20, 20, false);
+    coming.see(0.1, Action.putDown, Pile.materials, 1, 20.5, 20.5, 20, 20);
+    coming.see(TICK, Action.idle, Pile.none, 0, 20.5, 20.5, 20, 20);
+    expect(coming.piles.told).toEqual([material]);
+  });
+
+  it('carries what it won under its own roof to the stack before it lowers it', () => {
+    // An iron-sand pit's digger, whom the sim has at its door throughout.
+    const c = carrier(1, Job.digger, Good.ironSand);
+    const own = handlingOf(Good.ironSand, true);
+    const at = [Pile.outputs, 1, 10.5, 10.5, 10, 10] as const;
+    const stand = 10.5 + lies(Pile.outputs);
+    // Up with its load, and the stack is where it is bound: the sim gives it
+    // the time to be seen carrying it there, and only then has it lower it.
+    const frames = Math.round((HOME_CARRY_TICKS * TICK) / FRAME);
+    let stood = 0;
+    for (let i = 0; i < frames; i++) {
+      const h = c.see(FRAME, Action.idle, ...at)!;
+      // (The frame the row changes on is either's.)
+      if (i < frames - 1) expect(h.lift).toBe(0);
+      if (Math.abs(c.drawn()[0] - stand) < 1e-9) stood++;
+    }
+    // There in good time, standing with its load.
+    expect(stood).toBeGreaterThan(frames / 4);
+    const down = c.see(own.lower * TICK, Action.putDown, ...at)!;
+    expect(down.lift).toBeCloseTo(1, 6);
+    expect(c.piles.told).toEqual([]);
+    c.see(TICK, Action.idle, Pile.none, 0, 10.5, 10.5, 10, 10);
+    expect(c.piles.told).toEqual([
+      {doorX: 10, doorY: 10, pile: Pile.outputs, good: Good.ironSand, delta: 1},
+    ]);
+  });
+
   it('stands beside whoever is at the pile already, and in that place once it has gone', () => {
     const handover = new Handover(
       piles(),
@@ -445,5 +571,57 @@ describe('a load changing hands', () => {
       10,
     )!;
     expect(b.hoist).toBeGreaterThan(a.hoist);
+  });
+});
+
+describe('how long a load is set down for', () => {
+  it('is what the rows of the sim go on to say', () => {
+    // A village at its first buildings for four minutes: carriers stopping
+    // at every tick of their seat's turn, and gatherers home with a load.
+    const v = village(30);
+    const {world} = v;
+    tickWorld(
+      world,
+      firstChain(v).map(cmd => ({playerId: 0, cmd})),
+    );
+    // By unit: the tick of the first rows to say it sets its load down, and
+    // how many have said so since.
+    const lowers = new Map<
+      EntityId,
+      {first: number; rows: number; good: GoodId}
+    >();
+    const seen = {carrier: 0, gatherer: 0};
+    const wrong: string[] = [];
+    for (let t = 0; t < 4 * 60 * 20; t++) {
+      tickWorld(world, []);
+      for (const u of world.units.values()) {
+        if (isDead(u) || u.inside) continue;
+        const row = unitRow(u, handled(world, u));
+        const run = lowers.get(u.id);
+        if (row.action === Action.putDown) {
+          if (run) run.rows++;
+          else {
+            const good = row.carryGood as GoodId;
+            lowers.set(u.id, {first: world.tick, rows: 1, good});
+          }
+          continue;
+        }
+        if (!run) continue;
+        lowers.delete(u.id);
+        // Its hands have left it, if nothing came between.
+        if (row.carryCount !== 0) continue;
+        const own = u.profession !== Job.none;
+        seen[own ? 'gatherer' : 'carrier']++;
+        const said = lowering(u.owner, own, run.good, run.first);
+        if (said !== run.rows) {
+          wrong.push(
+            `${own ? 'gatherer' : 'carrier'} at ${run.first}: said ${said}, was ${run.rows}`,
+          );
+        }
+      }
+    }
+    expect(seen.carrier).toBeGreaterThan(20);
+    expect(seen.gatherer).toBeGreaterThan(5);
+    expect(wrong).toEqual([]);
   });
 });
