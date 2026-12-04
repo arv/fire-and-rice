@@ -1,16 +1,11 @@
 /**
- * The settings, opened from the top bar's menu: the picture's sharpness and
- * the frame counter to judge it by, and the sound. A native dialog, opened
- * and closed by the browser; every choice takes hold as it is made and is
- * remembered in this browser.
+ * The settings, opened from the top bar's menu: the frame counter and the
+ * sound. A native dialog, opened and closed by the browser; every choice
+ * takes hold as it is made and is remembered in this browser.
  */
 import type {JSX} from 'solid-js';
 import {SoundOptions} from '../audio/SoundOptions.tsx';
-import {
-  changeViewSettings,
-  softens,
-  viewSettings,
-} from '../render/viewSettings.ts';
+import {changeViewSettings, viewSettings} from './viewSettings.ts';
 import './settingsDialog.css';
 
 declare module 'solid-js' {
@@ -24,9 +19,6 @@ declare module 'solid-js' {
 export const SETTINGS_DIALOG = 'settings-dialog';
 
 export function SettingsDialog(): JSX.Element {
-  // A screen with no more pixels than the soft picture draws has nothing
-  // to gain: the choice stays in its place, and cannot be made.
-  const gains = softens(window.devicePixelRatio);
   return (
     <dialog
       id={SETTINGS_DIALOG}
@@ -37,15 +29,6 @@ export function SettingsDialog(): JSX.Element {
       <h1 id="settings-title">Settings</h1>
       <fieldset>
         <legend>Picture</legend>
-        <label classList={{faint: !gains}}>
-          <input
-            type="checkbox"
-            disabled={!gains}
-            checked={gains && viewSettings().soft}
-            onChange={e => changeViewSettings({soft: e.currentTarget.checked})}
-          />
-          Softer picture, drawn faster
-        </label>
         <label>
           <input
             type="checkbox"

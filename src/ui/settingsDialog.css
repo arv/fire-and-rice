@@ -23,10 +23,6 @@
     cursor: pointer;
   }
 
-  label:has(:disabled) {
-    cursor: default;
-  }
-
   input {
     margin: 0;
     accent-color: var(--accent);

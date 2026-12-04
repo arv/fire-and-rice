@@ -61,7 +61,6 @@ import {markOf, SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
 import {startMark} from './startMark.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
-import {onViewSettings, pixelRatioOf, viewSettings} from './viewSettings.ts';
 import {WeatherLayer} from './weatherLayer.ts';
 import {setWindTime} from './wind.ts';
 import {WorkMarks} from './workMarks.ts';
@@ -222,15 +221,15 @@ export function createMatchView(
 ): WorldView {
   const {canvas, world, units, art} = init;
   let {viewer} = init;
-  // Drawn at two pixels to the page's one, edges go unsmoothed: at 5K the
-  // smoothing cost more than it showed (Erik's choice). Drawn at any fewer
-  // the steps are bigger, the softer picture's too, and are smoothed. A
-  // renderer keeps what it was made with, so a change to the picture's
-  // setting changes its sharpness at once and its smoothing on the next load.
-  const ratio = pixelRatioOf(viewSettings(), window.devicePixelRatio);
+  // On a dense screen, edges go unsmoothed: at 5K the smoothing cost more than
+  // it showed (Erik's choice). On any other the steps are twice as big.
   const renderer =
-    given ?? new THREE.WebGLRenderer({canvas, antialias: ratio < 2});
-  renderer.setPixelRatio(ratio);
+    given ??
+    new THREE.WebGLRenderer({
+      canvas,
+      antialias: window.devicePixelRatio < 2,
+    });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   // The light of an ordinary day, or the menu's evening.
   const day = init.backdrop ? EVENING : DAY;
@@ -446,11 +445,6 @@ export function createMatchView(
     camera.resize();
   };
   resize();
-  // The picture's sharpness, changed in the settings while it is drawn.
-  const unwatchSettings = onViewSettings(settings => {
-    renderer.setPixelRatio(pixelRatioOf(settings, window.devicePixelRatio));
-    resize();
-  });
 
   // A GPU process kill (a phone short of memory), a driver reset or a sleep
   // takes the context. three.js stops drawing on loss and, on restore,
@@ -902,7 +896,6 @@ export function createMatchView(
       // Before the layers dispose their materials, which forgets what each
       // was compiled with.
       const {textures, geometries} = holds();
-      unwatchSettings();
       canvas.removeEventListener('webglcontextlost', loseContext);
       canvas.removeEventListener('webglcontextrestored', restoreContext);
       camera.dispose();

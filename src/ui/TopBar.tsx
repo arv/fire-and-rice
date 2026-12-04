@@ -4,7 +4,6 @@
  * people and their limit, the tier, and the chosen policies.
  */
 import {For, Show, createMemo, createUniqueId, type JSX} from 'solid-js';
-import {viewSettings} from '../render/viewSettings.ts';
 import {
   SEASON_NAMES,
   seasonAt,
@@ -49,6 +48,7 @@ import {
   TIER_WORDS,
   TYPHOON_WORDS,
 } from './tooltipText';
+import {viewSettings} from './viewSettings.ts';
 
 const SEASON_GLYPHS: readonly GlyphName[] = [
   'spring',
