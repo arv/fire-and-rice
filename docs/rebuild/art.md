@@ -916,7 +916,10 @@ A load is taken out of its pile by hand and set down by hand (Erik,
 - **Behind the menu** the town's people handle loads the same way
   (`town.ts`: its buildings have counted piles, and a carrier's rounds take
   from one and add to the next), three times as slowly
-  (`MatchViewInit.unhurried`), since they walk at their ease.
+  (`MatchViewInit.unhurried`), since they walk at their ease. Each keeps to
+  one side of its way and goes round a bend on that side: put across the
+  bend in one step, as it was, a carrier swung 40 degrees the wrong way
+  before it turned (Erik: "turns left before turning right").
 - `/src/render/dev/haul.html` is one building, a store and a few carriers:
   `good=`, `n=`, `from=`, `facing=`, `manual=1` to step it. `dev/menu.html` is
   the menu's town from any eye.

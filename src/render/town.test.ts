@@ -73,4 +73,23 @@ describe('the town behind the menu', () => {
     expect(taken).toBeGreaterThan(5);
     expect(set).toBeGreaterThan(5);
   });
+
+  it('walks everybody round a bend on their side of the way, not across it', () => {
+    const village = menuVillage();
+    const town = village.world as Town;
+    const dt = TICK_MS / 1000;
+    const carriers = town.units.filter(u => u.route);
+    expect(carriers.length).toBeGreaterThan(5);
+    village.step(dt);
+    for (let t = 0; t < 20 * 60 * 4; t++) {
+      const were = carriers.map(u => ({x: u.x, y: u.y}));
+      village.step(dt);
+      carriers.forEach((u, i) => {
+        // No step much longer than its pace: on the outside of a bend it
+        // has a little further to go, and that is all.
+        const step = Math.hypot(u.x - were[i]!.x, u.y - were[i]!.y);
+        expect(step).toBeLessThan(u.speed * dt * 1.5);
+      });
+    }
+  });
 });

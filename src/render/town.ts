@@ -69,6 +69,11 @@ interface Route {
   /** Tile centres from one door to the other. */
   xs: number[];
   ys: number[];
+  /** A tile to the right of somebody going along the route, at each point;
+   * at a bend as much longer as keeps whoever walks beside the route as far
+   * off the piece it comes by as off the piece it leaves by. */
+  rightXs: number[];
+  rightYs: number[];
   /** The distance along the route at each point. */
   at: number[];
   length: number;
@@ -461,9 +466,26 @@ function routeBetween(
     at.push(at[i - 1]! + Math.hypot(xs[i]! - xs[i - 1]!, ys[i]! - ys[i - 1]!));
   }
   const last = xs.length - 1;
+  // To the right of the piece that ends at point `i`, or of the nearest.
+  const right = (i: number): {x: number; y: number} => {
+    const j = Math.max(1, Math.min(last, i));
+    const dx = xs[j]! - xs[j - 1]!;
+    const dy = ys[j]! - ys[j - 1]!;
+    const d = Math.hypot(dx, dy) || 1;
+    return {x: -dy / d, y: dx / d};
+  };
+  const rights = xs.map((_, i) => {
+    const a = right(i);
+    const b = right(i + 1);
+    // The mitre of the two; no more than twice as far out, however sharp.
+    const scale = 1 / Math.max(0.5, 1 + a.x * b.x + a.y * b.y);
+    return {x: (a.x + b.x) * scale, y: (a.y + b.y) * scale};
+  });
   return {
     xs,
     ys,
+    rightXs: rights.map(r => r.x),
+    rightYs: rights.map(r => r.y),
     at,
     length: at[last]!,
     good,
@@ -736,7 +758,8 @@ function lookAt(
 }
 
 /** Where somebody `s` along its way and back is, a little to the side of it
- * between its ends so that two-way traffic passes. */
+ * between its ends so that two-way traffic passes: round a bend on that
+ * side, not across it. */
 function onWay(u: FakeUnit, route: Route, aside: number): void {
   const back = u.s >= route.length;
   const s = back ? route.length * 2 - u.s : u.s;
@@ -744,11 +767,8 @@ function onWay(u: FakeUnit, route: Route, aside: number): void {
   while (i < route.at.length - 1 && route.at[i]! < s) i++;
   const a = route.at[i - 1]!;
   const f = (s - a) / Math.max(1e-6, route.at[i]! - a);
-  const x0 = route.xs[i - 1]!;
-  const y0 = route.ys[i - 1]!;
-  const dx = route.xs[i]! - x0;
-  const dy = route.ys[i]! - y0;
-  const d = Math.hypot(dx, dy) || 1;
+  const between = (at: readonly number[]): number =>
+    at[i - 1]! + (at[i]! - at[i - 1]!) * f;
   // Out on one side and home on the other; at the ends, each stops at a
   // place of its own.
   const out = Math.min(1, Math.min(s, route.length - s) / 1.2);
@@ -757,8 +777,8 @@ function onWay(u: FakeUnit, route: Route, aside: number): void {
   const side = back ? -1 : 1;
   const arriving = s > route.length / 2 !== back;
   const off = side * (u.lane * out + (arriving ? 1 : -1) * aside * (1 - out));
-  u.x = x0 + dx * f - (dy / d) * off;
-  u.y = y0 + dy * f + (dx / d) * off;
+  u.x = between(route.xs) + between(route.rightXs) * off;
+  u.y = between(route.ys) + between(route.rightYs) * off;
 }
 
 /**
