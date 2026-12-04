@@ -39,7 +39,13 @@ export class Hasher {
   /** The exact float64 bits: a world that differs in the last ulp differs. */
   num(v: number): void {
     // -0 and 0 are one number to JSON, so a save cannot keep them apart.
-    this.#scratch.setFloat64(0, v === 0 ? 0 : v, true);
+    this.cell(v === 0 ? 0 : v);
+  }
+
+  /** A float grid's cell. A grid is saved as its bytes, which do keep -0
+   * apart from 0, so here the hash keeps them apart too. */
+  cell(v: number): void {
+    this.#scratch.setFloat64(0, v, true);
     this.int32(this.#scratch.getInt32(0, true));
     this.int32(this.#scratch.getInt32(4, true));
   }
@@ -86,6 +92,21 @@ export type Infer<X> = X extends Type<infer T> ? T : never;
 
 function expect(ok: boolean, what: string): asserts ok {
   if (!ok) throw new SchemaError(`expected ${what}`);
+}
+
+/** A grid's base64 text through `read`. The codec fails in its own words
+ * (base64.ts); here that is one more value of the wrong shape. */
+function fromBase64<T>(
+  raw: unknown,
+  what: string,
+  read: (text: string) => T,
+): T {
+  expect(typeof raw === 'string', what);
+  try {
+    return read(raw);
+  } catch {
+    throw new SchemaError(`expected ${what}`);
+  }
 }
 
 function primitive<T extends number | boolean | string>(
@@ -164,10 +185,7 @@ export function u8Array(): Type<Uint8Array> {
     clone: v => v.slice(),
     hash: (h, v) => h.bytes(v),
     encode: v => bytesToBase64(v),
-    decode(raw) {
-      expect(typeof raw === 'string', 'base64 bytes');
-      return bytesFromBase64(raw);
-    },
+    decode: raw => fromBase64(raw, 'base64 bytes', bytesFromBase64),
   };
 }
 
@@ -186,8 +204,7 @@ export function i32Array(): Type<Int32Array> {
       return bytesToBase64(bytes);
     },
     decode(raw) {
-      expect(typeof raw === 'string', 'base64 int32s');
-      const bytes = bytesFromBase64(raw);
+      const bytes = fromBase64(raw, 'base64 int32s', bytesFromBase64);
       expect(bytes.length % 4 === 0, 'whole int32s');
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
       const out = new Int32Array(bytes.length / 4);
@@ -203,13 +220,10 @@ export function f32Array(): Type<Float32Array> {
     clone: v => v.slice(),
     hash(h, v) {
       h.int32(v.length);
-      for (let i = 0; i < v.length; i++) h.num(v[i]!);
+      for (let i = 0; i < v.length; i++) h.cell(v[i]!);
     },
     encode: v => float32ToBase64(v),
-    decode(raw) {
-      expect(typeof raw === 'string', 'base64 floats');
-      return float32FromBase64(raw);
-    },
+    decode: raw => fromBase64(raw, 'base64 floats', float32FromBase64),
   };
 }
 
