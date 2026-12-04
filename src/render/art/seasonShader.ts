@@ -122,8 +122,8 @@ const EAVE_HANG = 0.45;
  * to the building, so that it neither swims nor repeats from one house to the
  * next, and shrinks, the steep parts first. Its edges are soft and frosted.
  * Over a hearth that burns it is thin. It hangs in a thick, soft lip over a
- * roof's eave edge (`aArt`'s third of 3 to 4, bake.ts). A field (`aFit`) lies
- * open to it all. The owner's colour is left.
+ * roof's eave edge (`aArt`'s third of 3 to 4, bake.ts). On a field
+ * (`aFit`) it is thin enough to tell the banks. The owner's colour is left.
  *
  * `most` is the most of it that ever lies, 1 for all: less for a bed of sand
  * laid on the ground, which must still be seen under it.
@@ -158,13 +158,13 @@ if ( aArt.z > 2.5 ) transformed.y -= ( aArt.z - 3.0 ) * ${EAVE_HANG.toFixed(2)} 
   roofM = roofM * instanceMatrix;
   #endif
   vRoofUp = normalize( mat3( roofM ) * normal ).y;
-  ${fitted ? '// Banks and leaves hold a little less than a ledge.\n  if ( aFit != 0.0 ) vRoofUp *= 0.97;' : ''}
+  ${fitted ? '// A field lies thinner: its banks and some of its earth show through.\n  if ( aFit != 0.0 ) vRoofUp *= 0.63;' : ''}
   // Where on the building, in tiles across and metres up: the building's
   // own place, so that the noise goes with it.
   vRoofAt = vec3( mat3( roofM ) * vec3( transformed.x, 0.0, transformed.z ) ).xzy;
   vRoofAt.xy += roofM[3].xz;
   vRoofAt.z = transformed.y;
-  ${fitted ? '// A field lies open to it all.\n  if ( aFit != 0.0 ) vRoofAt.z = 5.0;' : ''}
+  ${fitted ? 'if ( aFit != 0.0 ) vRoofAt.z = 1.0;' : ''}
 }`,
       );
     shader.fragmentShader = shader.fragmentShader
