@@ -140,6 +140,22 @@
     opacity: 0.5;
   }
 
+  /* Full screen: a small square in the page's upper right corner, on every
+     page of the menu, out of the flow so that it moves nothing. */
+  .fullscreen {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    inline-size: 40px;
+    block-size: 40px;
+    padding: 0;
+
+    .icon {
+      inline-size: 20px;
+      block-size: 20px;
+    }
+  }
+
   /* An installed app, or an F11 window, is full screen already. Some
      browsers report our own full screen here too: then the button stays,
      being the way back. */
