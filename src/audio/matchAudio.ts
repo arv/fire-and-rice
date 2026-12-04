@@ -30,7 +30,7 @@ const STILL_MS = 400;
 const SAMPLES = 9;
 
 export interface MatchAudioInit {
-  view: Pick<MatchView, 'viewCorners' | 'fog'>;
+  view: Pick<MatchView, 'viewCorners' | 'fog' | 'workBeat'>;
   units: SabReader;
   world: ViewWorld;
   /** The seat watching now. */
@@ -173,6 +173,7 @@ export function createMatchAudio(init: MatchAudioInit): MatchAudio {
         listener: ear,
         viewer: viewer(),
         sees,
+        beat: id => view.workBeat(id),
       });
       for (const cue of due) engine.play(cue.id, cue);
     },

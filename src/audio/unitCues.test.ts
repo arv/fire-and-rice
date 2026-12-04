@@ -74,6 +74,37 @@ describe('UnitCues', () => {
     expect(heard.length).toBeLessThanOrEqual(11);
   });
 
+  it('hears a blow the view draws as it lands, and not before', () => {
+    const {hear} = setup();
+    const rows = [row({action: UnitAction.work})];
+    // The view counts the work: a whole number as the axe bites.
+    let beat: number | undefined;
+    const at = (now: number): string[] => hear(rows, now, {beat: () => beat});
+    // Walking up to the tree: at work as the sim has it, but not drawn so.
+    for (let n = 0; n < 100; n++) expect(at(n / 20)).toEqual([]);
+    const heard: number[] = [];
+    for (let n = 0; n <= 60; n++) {
+      beat = 0.4 + n / 30;
+      if (at(5 + n / 20).length > 0) heard.push(n);
+    }
+    // Past 1 and past 2, on the scan that first sees each.
+    expect(heard).toEqual([18, 48]);
+    // And silent again once it is no longer drawn at it.
+    beat = undefined;
+    for (let n = 0; n < 100; n++) expect(at(9 + n / 20)).toEqual([]);
+  });
+
+  it('keeps its own pace for a trade the view draws no blows of', () => {
+    const rows = [row({action: UnitAction.work, profession: Job.smith})];
+    const {hear} = setup();
+    const heard: string[] = [];
+    for (let n = 0; n <= 80; n++) {
+      heard.push(...hear(rows, n / 20, {beat: () => undefined}));
+    }
+    expect(heard.length).toBeGreaterThanOrEqual(2);
+    expect(new Set(heard)).toEqual(new Set(['anvil']));
+  });
+
   it('gives each trade its own sound', () => {
     for (const [profession, sound] of [
       [Job.builder, 'hammer'],

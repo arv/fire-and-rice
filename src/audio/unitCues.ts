@@ -38,6 +38,17 @@ const WORK: Partial<Record<ProfessionId, readonly [SoundId, number]>> = {
   [Job.merchant]: ['coins', 4],
 };
 
+/**
+ * The trades whose work the view draws blow by blow, and says when each
+ * lands (`beat`): they are heard then, and not while walking up to it.
+ */
+const DRAWN: ReadonlySet<ProfessionId> = new Set([
+  Job.woodcutter,
+  Job.quarryWorker,
+  Job.forester,
+  Job.digger,
+]);
+
 /** Seconds between a fighter's blows. */
 const BLOW = 1.2;
 
@@ -46,6 +57,8 @@ interface Held {
   ammo: number;
   /** When its next work stroke or blow is due, in seconds; -1 for none. */
   due: number;
+  /** Its work as the view last counted it; undefined while not drawn at it. */
+  beat?: number;
   seen: number;
 }
 
@@ -56,6 +69,12 @@ export interface CueContext {
   viewer: Owner;
   /** Whether the seat sees this ground now. */
   sees(x: number, y: number): boolean;
+  /**
+   * Cycles of work the view has drawn somebody do, a whole number as each is
+   * to be heard; undefined for one it does not draw at such work. Without
+   * it every trade is heard at its own pace.
+   */
+  beat?(id: EntityId): number | undefined;
 }
 
 export class UnitCues {
@@ -92,12 +111,16 @@ export class UnitCues {
       // Powder is only ever spent by a shot, or handed in by the living.
       const fired = known && kind === Unit.musketeer && ammo < powder && !died;
       const busy = action === UnitAction.work || action === UnitAction.fight;
-      if (!busy) held.due = -1;
+      if (!busy) {
+        held.due = -1;
+        held.beat = undefined;
+      }
       if (!busy && !died && !fired) continue;
 
+      const profession = auxByte(units, i, 'profession') as ProfessionId;
       let repeat: readonly [SoundId, number] | undefined;
       if (action === UnitAction.work) {
-        repeat = WORK[auxByte(units, i, 'profession') as ProfessionId];
+        repeat = WORK[profession];
       } else if (action === UnitAction.fight && unitDef(kind).soldier) {
         // A musketeer with powder is heard by its shots.
         if (kind !== Unit.musketeer || ammo === 0) {
@@ -105,7 +128,22 @@ export class UnitCues {
         }
       }
       let stroke: SoundId | undefined;
-      if (repeat) {
+      if (
+        repeat &&
+        context.beat &&
+        action === UnitAction.work &&
+        DRAWN.has(profession)
+      ) {
+        const beat = context.beat(id);
+        if (
+          beat !== undefined &&
+          held.beat !== undefined &&
+          Math.floor(beat) > Math.floor(held.beat)
+        ) {
+          stroke = repeat[0];
+        }
+        held.beat = beat;
+      } else if (repeat) {
         const [sound, period] = repeat;
         if (held.due < 0) {
           // Somewhere in its first stroke, so that a crew is not in step.

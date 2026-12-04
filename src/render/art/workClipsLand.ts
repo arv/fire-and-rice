@@ -53,6 +53,15 @@ export const LANDS: Readonly<Record<LandStyle, number>> = {
 };
 
 /**
+ * The moment of each cycle its work is heard: the blow, the blade going into
+ * the sand, and the forester's spade trodden into the ground.
+ */
+export const HEARD: Readonly<Record<LandStyle, number>> = {
+  ...LANDS,
+  plant: 0.14,
+};
+
+/**
  * How far a tool is from its work: 0 in it, 1 at the top of the backswing.
  * It rests in the cut, is raised slowly, hangs a moment, comes down faster
  * and faster, and is in again at `LANDS`.

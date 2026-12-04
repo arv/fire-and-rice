@@ -31,7 +31,7 @@ import {
 import {WalkerCrowd} from '../walker/walkerCrowd.ts';
 import {artDepthMaterial, artMaterial, patchArt} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
-import {heldPhase, workClip, type ClipName} from './clips.ts';
+import {heldPhase, workClip, workStyle, type ClipName} from './clips.ts';
 import {
   cycleTiles,
   longName,
@@ -43,6 +43,7 @@ import {
 import {horseStride, type HorseGaitName} from './horseGait.ts';
 import {CLUB_LANDS, SLASH_LANDS, THRUST_LANDS} from './soldierClips.ts';
 import type {HorseModel, PersonModel, UnitKit} from './unitKit.ts';
+import {HEARD, type LandStyle} from './workClipsLand.ts';
 
 /** What a carrier takes in the tubs of a pole: what is small or loose, and
  * would fill a basket. Everything else goes on the back frame. */
@@ -224,6 +225,9 @@ export function clothesOf(id: number, sets: number): number {
 interface Motion {
   rider: Playing;
   horse: Playing;
+  /** Cycles of its work done, a whole number as each is heard (`HEARD` in
+   * workClipsLand.ts); undefined while it is not at work that is. */
+  beat?: number;
   /** Going at a run. */
   running: boolean;
   /** The horse's gait: walk, trot or gallop. */
@@ -542,6 +546,16 @@ export class PeopleLayer {
     this.#puffs = 0;
   }
 
+  /**
+   * How many cycles of its work somebody drawn this frame has done, counted
+   * so that it passes a whole number as the work is heard: the axe biting,
+   * the pick landing. Undefined for one not at such work, or not drawn.
+   */
+  workBeat(id: EntityId): number | undefined {
+    const m = this.#motion.get(id);
+    return m && m.seen === this.#tick ? m.beat : undefined;
+  }
+
   end(living: number): void {
     for (const crowd of this.#crowds()) {
       crowd.end();
@@ -706,6 +720,9 @@ export class PeopleLayer {
       long,
       share,
     );
+    const heard =
+      name === 'work' ? HEARD[workStyle(key) as LandStyle] : undefined;
+    m.beat = heard === undefined ? undefined : m.rider.phase - heard;
     // A rider's walk is the horse's: it keeps the horse's time.
     if (unit.kind === U.samurai && unit.moving) m.rider.phase = m.horse.phase;
     if (name === 'fight') {

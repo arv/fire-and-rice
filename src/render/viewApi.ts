@@ -173,6 +173,12 @@ export interface MatchView {
   /** The ground under the view's four corners, in tiles, for the minimap:
    * top left, top right, bottom right, bottom left. */
   viewCorners(): {x: number; y: number}[];
+  /**
+   * Cycles of work done by somebody drawn felling, quarrying, digging or
+   * planting, a whole number at each moment that is heard: the audio's cue.
+   * Undefined for anyone else, and for one walking up to the work.
+   */
+  workBeat(id: EntityId): number | undefined;
   /** Null while the view draws no fog: everything it was told shows. */
   fog(): ViewFog | null;
   /** See as another seat, with its fog or with none. A replay's: it needs

@@ -847,6 +847,7 @@ export function createMatchView(
       pace = next;
     },
     focusOn: (x, y) => camera.focusOn(x, y),
+    workBeat: id => people.workBeat(id),
     viewCorners() {
       const r = canvas.getBoundingClientRect();
       return [

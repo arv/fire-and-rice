@@ -207,6 +207,12 @@ export class People {
     );
   }
 
+  /** Cycles of work done by somebody drawn at work that is heard, a whole
+   * number as each is (PeopleLayer.workBeat); else undefined. */
+  workBeat(id: EntityId): number | undefined {
+    return this.#art.workBeat(id);
+  }
+
   /** Which way somebody is drawn facing, in radians about y; undefined for
    * one not drawn yet. */
   headingOf(id: EntityId): number | undefined {
