@@ -422,6 +422,7 @@ export function createMatchView(
 
   const resize = (): void => {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    renderer.getDrawingBufferSize(fog.uniforms.uViewPixels.value);
     markers.resize(canvas.clientWidth, canvas.clientHeight);
     camera.resize();
   };
