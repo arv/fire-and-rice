@@ -9,6 +9,7 @@ import {between, placement, spotOn, wield} from './toolSwing.ts';
 import {fieldsSeconds, fieldsWork} from './workClipsFields.ts';
 import {fireSeconds, fireWorking, isFireStyle} from './workClipsFire.ts';
 import {LAND_SECONDS, landWork} from './workClipsLand.ts';
+import {isQuiet, quietSeconds, workingQuiet} from './workClipsQuiet.ts';
 import {isTradeWork, tradeSeconds, tradeWork} from './workClipsTrade.ts';
 
 const TAU = Math.PI * 2;
@@ -17,6 +18,7 @@ const TAU = Math.PI * 2;
 export function workSeconds(style: WorkStyle): number {
   if (isFireStyle(style)) return fireSeconds(style);
   if (isTradeWork(style)) return tradeSeconds(style);
+  if (isQuiet(style)) return quietSeconds(style);
   switch (style) {
     case 'hammer':
       return 0.9;
@@ -30,11 +32,7 @@ export function workSeconds(style: WorkStyle): number {
     case 'tend':
       return 3.6;
     case 'trade':
-    case 'pray':
-    case 'purify':
       return 4.8;
-    case 'read':
-      return 4;
     default:
       return fieldsSeconds(style);
   }
@@ -175,49 +173,11 @@ function trading(rig: Rig, t: number, {swing}: Mover): void {
   }
 }
 
-/** The shrine's priest waving the paper wand to one side and the other over
- * what is to be purified, then bowing deep. */
-function purifying(rig: Rig, t: number): void {
-  const raise = pulse(t, 0.02, 0.16, 0.55, 0.66);
-  const sweep = Math.sin(ramp(t, 0.14, 0.58) * TAU * 2) * raise;
-  const bow = pulse(t, 0.66, 0.78, 0.9, 1);
-  rig.turn('spine_01', 'x', 34 * bow);
-  rig.turn('neck_01', 'x', 12 * bow);
-  rig.turn('spine_02', 'y', 18 * sweep);
-  rig.turn('spine_02', 'z', -8 * sweep);
-  handTo(rig, 'r', vec(-0.2 + 0.34 * sweep, 1.5, 0.42), raise);
-  rig.turn('hand_r', 'z', -38 * sweep);
-}
-
-/** A monk at his sutra: swaying as he chants, the ringed staff lifted and
- * struck on the ground, and a deep bow. */
-function praying(rig: Rig, t: number): void {
-  const bow = pulse(t, 0.55, 0.7, 0.82, 0.95);
-  const knock =
-    pulse(t, 0.12, 0.22, 0.24, 0.28) + pulse(t, 0.3, 0.4, 0.42, 0.46);
-  rig.turn(
-    'spine_01',
-    'x',
-    4 + 3 * Math.sin(t * TAU * 5) * (1 - bow) + 30 * bow,
-  );
-  rig.turn('neck_01', 'x', 14 + 8 * bow);
-  rig.turn('upperarm_r', 'x', -14 * knock);
-  // The staff stays upright as the arm lifts it, and as the back bows.
-  rig.turn('hand_r', 'x', 14 * knock - 24 * bow);
-}
-
-/** Reading what is in the hands, and looking up to count it over. */
-function reading(rig: Rig, t: number): void {
-  const look = pulse(t, 0.55, 0.65, 0.82, 0.92);
-  rig.turn('spine_01', 'x', 8 - 6 * look);
-  rig.turn('neck_01', 'x', 18 - 22 * look);
-  rig.turn('head', 'y', 9 * Math.sin(t * TAU * 3) * (1 - look) + 26 * look);
-}
-
 export function working(rig: Rig, t: number, mover: Mover): void {
   const {work: style} = mover;
   if (isFireStyle(style)) return fireWorking(rig, t, mover);
   if (isTradeWork(style)) return tradeWork(rig, t, style, mover);
+  if (isQuiet(style)) return workingQuiet(rig, t, mover);
   switch (style) {
     case 'chop':
     case 'pick':
@@ -232,12 +192,6 @@ export function working(rig: Rig, t: number, mover: Mover): void {
       return tending(rig, t, mover);
     case 'trade':
       return trading(rig, t, mover);
-    case 'purify':
-      return purifying(rig, t);
-    case 'pray':
-      return praying(rig, t);
-    case 'read':
-      return reading(rig, t);
     default:
       return fieldsWork(rig, t, mover);
   }

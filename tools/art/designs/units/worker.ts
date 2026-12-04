@@ -92,14 +92,6 @@ const SCALE_OUT: Pose = {
   lowerarm_l: [-0.12, -0.2, 1],
 };
 
-/** Something held in front of the belly with both hands. */
-const CRADLE: Pose = {
-  upperarm_l: [0.25, -1, 0.2],
-  lowerarm_l: [-0.45, -0.05, 1],
-  upperarm_r: [-0.25, -1, 0.2],
-  lowerarm_r: [0.45, -0.05, 1],
-};
-
 // Things worn and held.
 
 function piece(
@@ -163,17 +155,6 @@ function circle(
       centre[2] + up * Math.sin(tip),
     ];
   });
-}
-
-function ring(
-  surface: Surface,
-  on: BoneName,
-  points: readonly Vec3[],
-  thickness: number,
-): Item[] {
-  return points.map((p, i) =>
-    rod(surface, on, p, points[(i + 1) % points.length]!, thickness),
-  );
 }
 
 // Heads. The top of the skull is 0.22 m above the head joint.
@@ -303,10 +284,6 @@ function worker(
   };
 }
 
-/** A load between the two hands, or lying across them. */
-const CLASPING = {hand_l: 'clasp', hand_r: 'clasp'} as const;
-const BEARING = {hand_l: 'under', hand_r: 'under'} as const;
-
 // Tools in hands.
 
 /**
@@ -359,33 +336,34 @@ const SAPLING: readonly Item[] = [
   block('drum', 'straw', 'hand_l', [0, -0.17, 0.06], [0.16, 0.045, 0.16]),
 ];
 
-/** The priest's purification wand: white paper zigzags on a stick. */
+/**
+ * The priest's purification wand: a long stick with paper streamers folded
+ * in zigzags hanging down both sides of it from its top. The clips know the
+ * way it points (`WAND` in src/render/art/workClipsQuiet.ts).
+ */
 const WAND: readonly Item[] = [
-  rod('cutwood', 'hand_r', [0, -0.14, 0.03], [0, 0.36, 0.11], 0.025),
+  rod('cutwood', 'hand_r', [0, -0.14, 0.03], [0, 0.56, 0.142], 0.025),
   ...[-1, 1].flatMap(side =>
-    [0, 1, 2].map(i =>
-      block(
+    [0, 1, 2, 3].map(i => {
+      const y = 0.47 - i * 0.085;
+      return block(
         'box',
         'cloth',
         'hand_r',
-        [side * (0.03 + (i % 2) * 0.035), 0.27 - i * 0.075, 0.11],
-        [0.055, 0.09, 0.012],
+        [side * (0.035 + (i % 2) * 0.04), y, 0.052 + y * 0.16],
+        [0.07, 0.1, 0.012],
         [0, 0, side * (i % 2 === 0 ? 20 : -20)],
-      ),
-    ),
+      );
+    }),
   ),
 ];
 
-/** The monk's ringed staff. */
-const MONK_STAFF: readonly Item[] = (() => {
-  const top = circle([0, 0.98, 0.05], 0.085, 10);
-  return [
-    piece('SM_Wep_Staff_02', 'hand_r', [0, -0.06, 0.05], {scale: 0.85}),
-    ...ring('straw', 'hand_r', top, 0.022),
-    ...ring('straw', 'hand_r', circle([-0.085, 0.93, 0.05], 0.035, 8), 0.012),
-    ...ring('straw', 'hand_r', circle([0.085, 0.93, 0.05], 0.035, 8), 0.012),
-  ];
-})();
+/** The monk's bamboo broom, its handle on the shoulder and its bristles up
+ * behind. */
+const BROOM = piece('SM_Prop_Broom_01', 'hand_r', [0.009, 0.031, 0.009], {
+  rotate: [113.9, -1.6, 0.3],
+  scale: 0.9,
+});
 
 /** Prayer beads, from the neck down over the chest. */
 const BEADS: readonly Item[] = Array.from({length: 15}, (_, i) => {
@@ -746,11 +724,11 @@ const WORKERS: readonly UnitRecipe[] = [
       }),
     ],
   ),
-  // Flat black cap and an open survey record.
+  // Flat black cap, a brush, and the survey record open in the left hand.
   worker(
     'scribe',
     'Scribe',
-    CRADLE,
+    BOTH,
     {hem: 0.36, trousers: 0x68645e, sash: 0x3c3734},
     [
       hair('SM_Chr_Attach_Hair_09'),
@@ -762,18 +740,22 @@ const WORKERS: readonly UnitRecipe[] = [
         [0.2, 0.075, 0.19],
         [-8, 0, 0],
       ),
-      piece('SM_Prop_Scroll_02', 'hand_r', [0, 0.04, 0.12], {
-        rotate: [30, 0, 0],
-        scale: 0.58,
+      piece('SM_Prop_Brush_01', 'hand_r', [-0.008, -0.074, 0.04], {
+        rotate: [-75, 0, 0],
+        scale: 1.4,
+      }),
+      piece('SM_Prop_Scroll_02', 'hand_l', [0, 0.04, 0.12], {
+        rotate: [30, 180, 0],
+        scale: 0.5,
       }),
     ],
-    BEARING,
+    {hand_l: 'under'},
   ),
-  // Shaved head, prayer beads, ringed staff and begging bowl.
+  // Shaved head, prayer beads, and a bamboo broom on the shoulder.
   worker(
     'monk',
     'Monk',
-    UPRIGHT_BOTH,
+    SHOULDER,
     {
       hem: 0.36,
       trousers: 0x87683e,
@@ -783,12 +765,7 @@ const WORKERS: readonly UnitRecipe[] = [
       // Shaved.
       hair: 0xa9744f,
     },
-    [
-      ...MONK_STAFF,
-      ...BEADS,
-      piece('SM_Prop_Bowl_01', 'hand_l', [-0.02, -0.04, 0.08], {scale: 0.65}),
-    ],
-    {hand_l: 'under'},
+    [BROOM, ...BEADS],
   ),
   // Short black cap, hammer and a new blade held edge down.
   worker(
@@ -855,11 +832,11 @@ const WORKERS: readonly UnitRecipe[] = [
       ...straps('wood'),
     ],
   ),
-  // The tea master's soft black cap, a grey moustache and a tea tray.
+  // The tea master's soft black cap, a grey moustache, the ladle and a bowl.
   worker(
     'teaMaster',
     'Tea master',
-    CRADLE,
+    BOTH,
     {hem: 0.3, trousers: 0x685e55, sash: 0x694b37},
     [
       block(
@@ -881,12 +858,14 @@ const WORKERS: readonly UnitRecipe[] = [
       piece('SM_Chr_Attach_Facial_Hair_02', 'head', [0, 0.05, 0.01], {
         surface: 'stone',
       }),
-      piece('SM_Prop_Tea_Set_01', 'hand_r', [0.16, -0.05, 0.1], {
-        rotate: [0, 90, 0],
-        scale: 0.48,
+      // Its cup ahead of the hand and level.
+      piece('SM_Prop_Ladle_01', 'hand_r', [-0.01, -0.175, 0.417], {
+        rotate: [0, -60, 0],
+        scale: 0.55,
       }),
+      piece('SM_Prop_Tea_Bowl_01', 'hand_l', [-0.01, 0, 0.09], {scale: 0.45}),
     ],
-    BEARING,
+    {hand_l: 'under', hand_r: 'bar'},
   ),
 ];
 

@@ -7,8 +7,10 @@
  * stone lanterns, a bronze incense burner and the graves of the parish
  * fill the yard. Wide and low, where the castle is tall on stone.
  *
- * The priest prays at the foot of the steps (the recipe's `post`), facing
- * the hall, on a spot kept clear and in view from the south.
+ * The monk works in the yard, in view from the south: sweeping the flagstone
+ * path and the ground before the hall, and kneeling to pray at the graves
+ * with the broom laid down behind him (`post`, and src/render/art/
+ * workClipsQuiet.ts).
  *
  * Still made by our code: the dark under the floor and the room behind the
  * doors, the bell tower's tie beams, and the flagstones of the path (the
@@ -180,7 +182,7 @@ function yard(): Part[] {
     ...[0.75, 1.45, 2.15, 2.85, 3.55].map(z =>
       block('box', 'stone', [0, 0, z], [0.9, 0.05, 0.55]),
     ),
-    // The incense burner on the path, behind the praying priest.
+    // The incense burner on the path.
     piece('SM_Prop_Incense_Burner_02', [0, 0, 1.6], 0, 2.2),
     piece('SM_Prop_Incense_Burner_02_Sticks__01', [0, 0, 1.6], 0, 2.2),
     // Stone lanterns either side.
@@ -206,7 +208,11 @@ const temple: BuildingRecipe = {
   name: 'Temple',
   size: 2,
   tell: 'great tile-roofed hall with a porch over red steps, and a bell tower',
-  post: {x: 0, z: 0.25, face: 180},
+  post: [
+    {x: 0.62, z: 2.6, face: 270, work: 0, seconds: 10},
+    {x: -0.6, z: 2.25, face: 270, work: 1, seconds: 12},
+    {x: 1.25, z: 2.2, face: 180, work: 0, seconds: 9},
+  ],
   parts: [...hall(), ...porch(), ...bellTower(), ...yard()],
 };
 

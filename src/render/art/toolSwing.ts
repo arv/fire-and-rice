@@ -117,6 +117,28 @@ const SHAPES: Readonly<Record<string, Shape>> = {
     holds: {r: [0, 0.1, 0], l: [0, -0.35, 0]},
     head: [0, -1.03, -0.1],
   },
+  // The cup is its head, and its mouth its edge.
+  SM_Prop_Ladle_01: {
+    toHead: [0.845, -0.22, 0.49],
+    edge: [0, 1, 0],
+    holds: {r: [-0.54, 0.26, -0.32]},
+    head: [0, 0.09, 0],
+  },
+  // The tip of the hairs is its head.
+  SM_Prop_Brush_01: {
+    toHead: [0, 0, -1],
+    edge: [0, 1, 0],
+    holds: {r: [0, 0, 0.04]},
+    head: [0, 0, -0.124],
+  },
+  // The right hand at the top of the handle, the left half way down; the
+  // ends of the bristles are its head.
+  SM_Prop_Broom_01: {
+    toHead: [0, -1, 0],
+    edge: [0, 0, 1],
+    holds: {r: [0, 0.1, 0], l: [0, -0.42, 0]},
+    head: [0, -1.3, 0],
+  },
 };
 
 /** A tool as the design has put it in the right hand. */

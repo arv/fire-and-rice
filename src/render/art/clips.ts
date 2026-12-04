@@ -46,6 +46,7 @@ import {
   type FieldsStyle,
 } from './workClipsFields.ts';
 import type {FireStyle} from './workClipsFire.ts';
+import type {QuietStyle} from './workClipsQuiet.ts';
 import type {TradeWork} from './workClipsTrade.ts';
 
 export type ClipName =
@@ -76,12 +77,10 @@ export type WorkStyle =
   | 'tend'
   | 'plant'
   | 'trade'
-  | 'purify'
-  | 'pray'
-  | 'read'
   | FieldsStyle
   | FireStyle
-  | TradeWork;
+  | TradeWork
+  | QuietStyle;
 
 /** The roles that have clips of their own. */
 export type Role = 'civilian' | 'ashigaru' | 'musketeer' | 'rider';
@@ -132,6 +131,14 @@ export function workStyles(key: string): readonly WorkStyle[] {
       return ['rake', 'hay'];
     case 'merchant':
       return ['weigh', 'show'];
+    case 'teaMaster':
+      return ['rinse', 'brew', 'serve'];
+    case 'scribe':
+      return ['reckon', 'write', 'read'];
+    case 'priest':
+      return ['purify', 'worship'];
+    case 'monk':
+      return ['sweep', 'pray'];
     default:
       return [workStyle(key)];
   }
@@ -161,16 +168,14 @@ export function workStyle(key: string): WorkStyle {
     case 'forester':
       return 'plant';
     case 'merchant':
-    case 'teaMaster':
       return 'trade';
     case 'harbourMaster':
       return 'tally';
-    case 'priest':
-      return 'purify';
-    case 'monk':
-      return 'pray';
+    case 'teaMaster':
     case 'scribe':
-      return 'read';
+    case 'priest':
+    case 'monk':
+      return workStyles(key)[0]!;
     default:
       return 'tend';
   }

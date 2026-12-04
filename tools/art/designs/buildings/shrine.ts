@@ -7,6 +7,11 @@
  * of sake barrels given by the village, a post hung with prayer papers, a
  * basin to rinse the hands and two stone lanterns.
  *
+ * The priest works out in front of the gate, where its beam and rope do not
+ * hide him: turned to whoever comes, the wand swung over them, and turned to
+ * the shrine through the gate, bowing (`post`, and src/render/art/
+ * workClipsQuiet.ts).
+ *
  * Everything is the pack's own; nothing is built by our code.
  */
 import {piece} from '../../recipes/kit.ts';
@@ -36,7 +41,10 @@ const shrine: BuildingRecipe = {
   name: 'Shrine',
   size: 1,
   tell: 'red torii gate',
-  post: {x: 0, z: -0.2, face: 180},
+  post: [
+    {x: 0, z: GATE_AT[2] + 0.45, face: 0, work: 0, seconds: 12},
+    {x: 0, z: GATE_AT[2] + 0.9, face: 180, work: 1, seconds: 10},
+  ],
   parts: [
     // The pale raked gravel of the yard.
     piece('SM_Env_Sand_Pattern_01', [0, 0.01, 0.1], 0, [1.38, 1, 1.15]),

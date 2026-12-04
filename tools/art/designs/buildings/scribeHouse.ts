@@ -6,6 +6,10 @@
  * the map of the paddies spread on a low table, the banded measuring rods in
  * their rack, the measuring rope and the boundary stakes.
  *
+ * The scribe works in the yard, facing the street: kneeling on a cushion at
+ * the map with brush and ink, and standing over the stakes to count them
+ * into the record (`post`, and src/render/art/workClipsQuiet.ts).
+ *
  * Still made by our code: the dark of the room and under its floor, the map
  * drawn on the table, the banded rods and their rack, and the red-topped
  * stakes (the pack has no surveyor's things).
@@ -25,8 +29,14 @@ const WALL_HIGH = 2;
 const FRONT = ROOM_Z + HALF_D;
 
 /** The map table's middle, and the height of its top. */
-const MAP = [-0.65, 1.15] as const;
+const MAP = [-0.65, 1.4] as const;
 const TOP = 0.39;
+
+/** Where the scribe kneels at the map, facing south over its near edge; the
+ * ink stone by the right hand; and where the stakes are counted. */
+const DESK = {x: MAP[0] + 0.1, z: MAP[1] - 0.55 - 0.32};
+const INK = [DESK.x - 0.34, DESK.z + 0.52] as const;
+const STAKES = {x: 1.58, z: 0.62};
 
 function study(): Part[] {
   const run = HALF_D + 0.35;
@@ -163,6 +173,10 @@ function survey(): Part[] {
     ink('vermilion', 0.7, -0.34, 0.1, 0.1, 0, 2),
     // A roll of paper holds one end flat.
     piece('SM_Prop_Scroll_01', [MAP[0] - 0.83, TOP, MAP[1]], 0, 1.25),
+    // The cushion the scribe kneels on, and the ink ground ready on the map.
+    piece('SM_Prop_Pillow_02', [DESK.x, 0, DESK.z - 0.08], 0, 0.9),
+    piece('SM_Prop_Inkstone_01', [INK[0], TOP + 0.012, INK[1]], 180),
+    piece('SM_Prop_Inkstone_01_Ink_01', [INK[0], TOP + 0.012, INK[1]], 180),
     // The writing things, on a stand by the table.
     piece('SM_Prop_Stand_01', [0.72, 0, 1.45], -15, [1.3, 1.5, 1.3]),
     piece('SM_Prop_Inkstone_01', [0.62, 0.23, 1.47], -15, 1.4),
@@ -188,7 +202,11 @@ const scribeHouse: BuildingRecipe = {
   name: 'Scribe house',
   size: 1,
   tell: 'a study open on its writing desk, and a survey map beside banded rods',
-  post: {x: 0.72, z: 1.9, face: 180},
+  post: [
+    {...STAKES, face: 0, work: 0, seconds: 9},
+    {...DESK, face: 0, work: 1, seconds: 16},
+    {...DESK, face: 0, work: 2, seconds: 8},
+  ],
   parts: [...study(), ...survey()],
 };
 
