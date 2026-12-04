@@ -290,7 +290,7 @@ try {
   }
 
   if (values.shots) mkdirSync(values.shots, {recursive: true});
-  for (const query of queries) {
+  for (const [nth, query] of queries.entries()) {
     errors.length = 0;
     const game = query.startsWith('/?');
     const path = query.startsWith('/')
@@ -397,10 +397,10 @@ try {
     for (const e of row.errors) console.log(`  [console] ${e}`);
     if (values.trace) {
       mkdirSync(values.trace, {recursive: true});
-      // Numbered, since two queries can come to the same name.
+      // Numbered, since two queries can come to the same name, or be the same.
       const file = join(
         values.trace,
-        `${queries.indexOf(query) + 1}-${query.replace(/[^a-zA-Z0-9]+/g, '-')}.json`,
+        `${nth + 1}-${query.replace(/[^a-zA-Z0-9]+/g, '-')}.json`,
       );
       await send('Tracing.start', {
         transferMode: 'ReturnAsStream',
