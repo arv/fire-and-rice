@@ -838,6 +838,75 @@ than a real one). The horse is [ours](#the-horse), standing, without a saddle.
   tile wide is drawn too shallow to show as water, by the water's own art;
   the jetty still runs up it. **Erik: good enough** (2026-12-01).
 
+### Taking up and setting down
+
+A load is taken out of its pile by hand and set down by hand (Erik,
+2026-12-04). The sim gives it the time (`sim/defs/handling.ts`, in
+[contracts](contracts.md#the-wire-and-the-screen)); the view draws it.
+
+- **The sim** stops whoever handles a load at the pile's door: it bends
+  (`reach`, 2 ticks; the good is still the pile's), has the load in hand
+  (`lift`, 4 ticks, 6 for what is heavy: timber, stone, metal, bales, casks
+  and kegs), and walks. At the other end it lowers it (`lower`, 2 or 3
+  ticks, and until its seat's carriers are next handed work), and the good
+  joins the pile as its hands leave it. A gatherer does the same with what it
+  won, out of its working time, so its cycle is no longer. A load in hand
+  when its carrier dies, is called up or loses its building is dropped or
+  returned as a carried load always was; one not yet in hand is still the
+  pile's (`handlingTime.test.ts`).
+- **The view** (`render/handover.ts`) follows each unit's rows through
+  bending, lifting, lowering and straightening. Over its last tile and a half
+  it draws the unit off the sim's way to the door and on to where it stands
+  at the pile, a little ahead of the sim, and it lets it finish there a
+  little after the sim has walked it off: that is the time the stoop and the
+  rise are seen in, and it costs the sim nothing. One sent to another pile at
+  once finishes at this one first.
+- **One thing drawn is one good, throughout.** The pile is told the moment
+  the hand closes (`Piles.correct`, one fewer) and the moment it opens (one
+  more), ahead of the buildings' next slow update; the object is then drawn
+  with the unit, from where it lay, in the hand, to its place on the back
+  frame, in the tub or on the cord, and the other way round.
+- **Where it stands** (`standSide` in `render/pileSlot.ts`): before the
+  pile, facing the wall, a hand's reach (`STOOP_REACH`, 0.46 m) from the
+  load. At a door that looks toward the camera that would turn its back on
+  the camera, so it stands at an end of the pile and looks along the wall: at
+  the end it comes to, if nothing lies beyond the load there and the load is
+  short enough to take by its middle from its end (a log is not); never at an
+  end that asks more than about 110 degrees of turn from the way it came.
+  It begins to turn over its last steps.
+- **Piles grow toward one end, and are built up two abreast**
+  (`piles.ts`): the last laid is the first taken, so it lies at the end of
+  its row with nothing beyond it, and in a stack it has at most one of its
+  fellows between it and whoever stands before the pile. A stack of nine logs
+  used to fill its bottom row of three first; now it is two wide to its full
+  height, then the third. Piles are where they were.
+- **Two held clips** (`art/carryClips.ts`, made in code, baked with the
+  rest): `stoop`, empty hands going down to a load at any height from the
+  ground to a stack's top, and `hoist`, the load coming from there to its
+  place. They are not played at a rate: the view says how far through each
+  is drawn (`Hands.stoop`, `Hands.hoist`), so the same clip serves a tea jar
+  and a stone, the game's pace and the menu's. The hoist is two movements:
+  the hand brings the load to its place, a beat, then the body comes up
+  under it, slower under what is heavy.
+  - **Back frame** (`frame`, and a worker's `back`): down on one knee, the
+    load from the pile over the shoulder on to the frame, up.
+  - **Pole with tubs** (`tubs`): the pole stays on the shoulder and the tubs
+    come down to the ground as it squats. The right hand takes the load by
+    its top, over the rim and into the right tub, where it becomes that tub's
+    load (the basket, sack or pot stays the pile's look; what is in a tub is
+    the loose good). The right tub is filled first, then the left.
+  - **Pole with cords** (`slings`): the same, hung under the pole's end.
+  - **A horse that is a good** is led: nobody stoops for it.
+  - **A pack horse** has no hands. It stands the same ticks while its load
+    goes on; nobody is drawn loading it. See [Not verified](#not-verified).
+- **Behind the menu** the town's people handle loads the same way
+  (`town.ts`: its buildings have counted piles, and a carrier's rounds take
+  from one and add to the next), three times as slowly
+  (`MatchViewInit.unhurried`), since they walk at their ease.
+- `/src/render/dev/haul.html` is one building, a store and a few carriers:
+  `good=`, `n=`, `from=`, `facing=`, `manual=1` to step it. `dev/menu.html` is
+  the menu's town from any eye.
+
 ### The landscape
 
 Resources, ground growth, water and smoke have art

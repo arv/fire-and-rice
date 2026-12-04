@@ -155,7 +155,7 @@ async function rehearse(w: Warming): Promise<void> {
   const buffer = new ArrayBuffer(SAB_BYTES);
   const people = new SabWriter(buffer);
   const rows = village.step(0);
-  people.publish(rows, 1);
+  people.publish(rows, village.tick);
   // The first part of the art is cut to this village (artSplit.ts). Should it
   // have gained a design since the art was made, all of it is waited for.
   if (!art.covers(village.world, rows)) await art.complete;
@@ -179,6 +179,7 @@ async function rehearse(w: Warming): Promise<void> {
     units: new SabReader(buffer),
     viewer: 0,
     backdrop: village.eye,
+    unhurried: village.unhurried,
   });
   w.rehearsal.watch(0, false);
   w.rehearsal.setYear(VILLAGE_TICK);
@@ -222,8 +223,13 @@ async function rehearse(w: Warming): Promise<void> {
   });
   if (w.cancelled) return;
   awaited(false);
-  const redraw = show(w, w.rehearsal, canvas, dt => {
-    people.publish(village.step(dt), 1);
+  const view = w.rehearsal;
+  const redraw = show(w, view, canvas, dt => {
+    people.publish(village.step(dt), village.tick);
+    // A load has left a pile or joined one.
+    if (village.restocked()) {
+      view.update({tiles: [], allTiles: false, buildings: true});
+    }
   });
   // Drawn again when its textures come whole, which a still village (reduced
   // motion) would else never show.

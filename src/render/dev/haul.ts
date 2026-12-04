@@ -7,6 +7,8 @@
  *   good=log               what lies at the source's door (a good's key)
  *   n=6                    how many
  *   from=woodcutter        the building it lies at
+ *   facing=0               the way its door looks, and the site's: 0 south,
+ *                          1 west, 2 north, 3 east
  *   site=charcoalKiln      a site that wants materials (none: site=)
  *   stock=rice:5,log:2     what the headquarters starts with (default: tools)
  *   settlers=3             carriers
@@ -14,6 +16,8 @@
  *   gather=woodcutter      a staffed gatherer with its trees, rock, sand or
  *                          fish in reach (woodcutter, quarry, ironSandPit,
  *                          fishery), in place of the source
+ *   nodes=-3:2,-2:4        where those are, in tiles from the gatherer's
+ *                          corner
  *   on=from|site|store|gather  what the camera looks at (its door)
  *   distance=9             the camera's distance
  *   speed=1                ticks a publish, as the game's speed
@@ -21,17 +25,14 @@
  *                          it, for filming frame by frame
  *   bare=1                 no panel
  */
-import type {
-  BuildingSnap,
-  StructuralUpdate,
-} from '../../protocol/messages.ts';
+import type {BuildingSnap, StructuralUpdate} from '../../protocol/messages.ts';
 import {SAB_BYTES, SabReader, SabWriter} from '../../protocol/sabLayout.ts';
 import {snapBuildings, unitRows} from '../../protocol/snapshot.ts';
 import {village} from '../../sim/debug/scenario.ts';
 import {BUILDING_DEFS} from '../../sim/defs/buildings.ts';
 import {GOOD_DEFS, type GoodAmounts} from '../../sim/defs/goods.ts';
 import {SEASON_TICKS} from '../../sim/defs/seasons.ts';
-import {doorTile, footprintOf} from '../../sim/footprint.ts';
+import {doorTile, footprintOf, type Facing} from '../../sim/footprint.ts';
 import * as Match from '../../sim/ids/matchStateEnum.ts';
 import * as Node from '../../sim/ids/nodeIdEnum.ts';
 import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
@@ -61,8 +62,8 @@ function amounts(text: string): GoodAmounts {
 }
 
 const {world, hq, at} = village(Number(params.get('settlers') ?? 3));
-world.map.node.fill(Node.none);
-world.map.nodeAmt.fill(0);
+// High summer, with no snow left.
+world.tick = Math.round(SEASON_TICKS * 1.5);
 if (params.has('stock')) hq.stock = amounts(params.get('stock')!);
 for (let i = 0; i < Number(params.get('horses') ?? 0); i++) {
   spawnUnit(world, U.packHorse, 0, at.x + 4.5 + i, at.y + 5.5);
@@ -84,12 +85,10 @@ if (gather !== undefined) {
         : key === 'fishery'
           ? Node.fish
           : Node.ironSand;
-  for (const [dx, dy] of [
-    [-3, 2],
-    [-2, 4],
-    [-4, 4],
-    [-3, 0],
-  ] as const) {
+  const spots = (params.get('nodes') ?? '-3:2,-2:4,-4:4,-3:0')
+    .split(',')
+    .map(spot => spot.split(':').map(Number) as [number, number]);
+  for (const [dx, dy] of spots) {
     const i = tile(b.x + dx, b.y + dy);
     if (node === Node.fish) world.map.terrain[i] = Terrain.water;
     world.map.node[i] = node;
@@ -97,7 +96,10 @@ if (gather !== undefined) {
   }
 } else {
   const from = typeId(params.get('from') ?? 'woodcutter')!;
-  const b = placeBuilding(world, from, 0, at.x - 5, at.y + 1, {built: true});
+  const b = placeBuilding(world, from, 0, at.x - 5, at.y + 1, {
+    built: true,
+    facing: Number(params.get('facing') ?? 0) as Facing,
+  });
   const good = goodId(params.get('good') ?? 'log')!;
   b.outputs = {[good]: Number(params.get('n') ?? 6)};
   // Nobody is sent to work it: what lies at its door is all there is.
@@ -106,7 +108,9 @@ if (gather !== undefined) {
 }
 const site = typeId(params.get('site') ?? 'charcoalKiln');
 if (site !== undefined) {
-  places.site = placeBuilding(world, site, 0, at.x + 5, at.y + 2);
+  places.site = placeBuilding(world, site, 0, at.x + 5, at.y + 2, {
+    facing: Number(params.get('facing') ?? 0) as Facing,
+  });
 }
 world.pendingDeltas.length = 0;
 
@@ -133,10 +137,9 @@ function struct(): void {
   const tiles = world.pendingDeltas.map(d => d.idx);
   world.pendingDeltas.length = 0;
   snap();
-  // High summer, with no snow left, and nothing hidden: an update that says
-  // the match is over lifts the fog.
+  // Nothing hidden: an update that says the match is over lifts the fog.
   view.update({tiles, allTiles: false, buildings: true}, {
-    tick: SEASON_TICKS * 1.5 + world.tick,
+    tick: world.tick,
     mapDeltas: [],
     admin: {enabled: false, instantBuild: false},
     events: [],
@@ -222,6 +225,8 @@ Object.assign(window, {
       view.focusOn(x, y);
       if (distance !== undefined) view.setDistance(distance);
     },
+    /** The unit rows as they would be published now. */
+    rows: () => unitRows(world),
     units: () =>
       [...world.units.values()].map(u => ({
         id: u.id,

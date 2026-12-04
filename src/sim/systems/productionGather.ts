@@ -7,7 +7,7 @@
 import {inBounds, tileIdx} from '../../shared/grid.ts';
 import type {RecipeDef} from '../defs/buildings.ts';
 import {addGoods, goodEntries, NO_GOOD, totalGoods} from '../defs/goods.ts';
-import {handlingOf} from '../defs/handling.ts';
+import {handlingOf, HOME_CARRY_TICKS} from '../defs/handling.ts';
 import {
   GATHER_RETRY_TICKS,
   GATHER_TRIES,
@@ -37,7 +37,9 @@ const WORKING = 1;
 export const RETURNING = 2;
 /** The work done, bending to what it won: not yet in hand. */
 export const TAKING = 3;
-/** Home, lowering the load onto the stack at the door. */
+/** Home, lowering the load onto the stack at the door: over the last
+ * `lower` ticks, having first carried it there if it worked under its own
+ * walls. */
 export const SETTING = 4;
 
 const TRIP = record({
@@ -246,7 +248,7 @@ export function gather(
     const [good] = goodEntries(recipe.outputs)[0]!;
     const hands = handlingOf(good, true);
     const home =
-      (radius > 0 ? Math.ceil(trip.walked / LOADED_SPEED) : 0) +
+      (radius > 0 ? Math.ceil(trip.walked / LOADED_SPEED) : HOME_CARRY_TICKS) +
       hands.reach +
       hands.lift +
       hands.lower;
@@ -290,7 +292,10 @@ export function gather(
     }
     if (worker.carryGood !== NO_GOOD) {
       trip.phase = SETTING;
-      trip.until = world.tick + handlingOf(good, true).lower;
+      trip.until =
+        world.tick +
+        (radius > 0 ? 0 : HOME_CARRY_TICKS) +
+        handlingOf(good, true).lower;
       return 'working';
     }
   }

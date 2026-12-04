@@ -5,6 +5,7 @@
  */
 import {buildingDef} from '../defs/buildings.ts';
 import {goodEntries, NO_GOOD} from '../defs/goods.ts';
+import {handlingOf} from '../defs/handling.ts';
 import * as Pile from '../ids/pileIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
 import type {GoodId, PileId} from '../ids/types.ts';
@@ -70,8 +71,9 @@ function find(world: World, unit: Unit): Found | undefined {
         at: doorIdx(world, from),
       };
     }
-    // Still lifting what it took, where it took it.
-    if (job.phase === TO_DEST && world.tick < job.until) {
+    // Still lifting what it took, where it took it: it walks from the tick
+    // after `until`, and this is asked between ticks.
+    if (job.phase === TO_DEST && world.tick <= job.until) {
       const from = findBuilding(world, job.from);
       if (!from) return undefined;
       return {
@@ -114,13 +116,15 @@ function find(world: World, unit: Unit): Found | undefined {
   if (unit.carryGood === NO_GOOD) return undefined;
   const good = unit.carryGood;
   if (trip.phase === RETURNING) {
-    return world.tick < trip.until
+    return world.tick <= trip.until
       ? {action: Action.pickUp, good, pile: Pile.ground, at: trip.node}
       : {action: undefined, good, pile: Pile.outputs, at: doorIdx(world, home)};
   }
   if (trip.phase === SETTING) {
+    // Not before it has carried the load to the stack.
+    const lowering = trip.until - world.tick < handlingOf(good, true).lower;
     return {
-      action: Action.putDown,
+      action: lowering ? Action.putDown : undefined,
       good,
       pile: Pile.outputs,
       at: doorIdx(world, home),

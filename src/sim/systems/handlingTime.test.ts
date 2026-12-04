@@ -9,13 +9,14 @@ import {pileOf} from '../../protocol/sabLayout.ts';
 import {unitRow} from '../../protocol/snapshot.ts';
 import {checkInvariants} from '../debug/invariants.ts';
 import {village, type Village} from '../debug/scenario.ts';
-import {goodCount, NO_GOOD, type GoodAmounts} from '../defs/goods.ts';
-import {handlingOf} from '../defs/handling.ts';
+import {goodCount, NO_GOOD} from '../defs/goods.ts';
+import {handlingOf, HOME_CARRY_TICKS} from '../defs/handling.ts';
 import {MATCH_INTERVAL} from '../defs/logistics.ts';
 import {hashWorld} from '../hash.ts';
 import * as BuildingState from '../ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as GoodId from '../ids/goodIdEnum.ts';
+import * as Node from '../ids/nodeIdEnum.ts';
 import * as Pile from '../ids/pileIdEnum.ts';
 import type {BuildingTypeId as BuildingType} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
@@ -40,7 +41,12 @@ import {
   UNLOADING,
   type Job,
 } from './logisticsJobs.ts';
-import {checkLedger, countGoods, markLedger} from './logisticsLedger.ts';
+import {
+  checkLedger,
+  countGoods,
+  markLedger,
+  type LedgerMark,
+} from './logisticsLedger.ts';
 import {isWalking} from './movement.ts';
 import {tripsSlice} from './productionGather.ts';
 import {takeUpPost} from './staffing.ts';
@@ -92,7 +98,7 @@ function until(world: World, phase: number): {unit: Unit; job: Job} {
   return theJob(world);
 }
 
-function sound(world: World, mark: GoodAmounts): void {
+function sound(world: World, mark: LedgerMark): void {
   expect(checkInvariants(world).violations).toEqual([]);
   expect(checkLedger(world, mark)).toEqual([]);
 }
@@ -403,6 +409,53 @@ describe('a gatherer', () => {
     expect(goodCount(countGoods(world), GoodId.log)).toBe(0);
     expect(getSlice(world, tripsSlice).has(hut.id)).toBe(false);
     expect(checkLedger(world, mark)).toEqual([]);
+  });
+
+  it('that works where it lives carries what it won to its stack', () => {
+    // An iron-sand pit digs under its own roof: there is no way home to walk.
+    const v = village(1);
+    const {world} = v;
+    const pit = built(v, BuildingTypeId.ironSandPit, -8, 1);
+    const {size} = world.map;
+    for (const [dx, dy] of [
+      [0, 0],
+      [1, 0],
+      [0, 1],
+      [1, 1],
+    ] as const) {
+      const i = (pit.y + dy) * size + pit.x + dx;
+      world.map.node[i] = Node.ironSand;
+      world.map.nodeAmt[i] = 6;
+    }
+    const worker = [...world.units.values()][0]!;
+    takeUpPost(world, worker, pit);
+    const mark = markLedger(world);
+    const own = handlingOf(GoodId.ironSand, true);
+    const hands = (): ReturnType<typeof unitRow> =>
+      unitRow(worker, handled(world, worker));
+    runUntil(world, 3000, () => hands().action === Action.pickUp);
+    const start = world.tick;
+    runUntil(world, 100, () => worker.carryCount === 1);
+    expect(world.tick - start).toBe(own.reach);
+    // Up, and then to the stack with it: no hands on a pile meanwhile, but
+    // the stack is where it is bound.
+    runUntil(world, 100, () => hands().action !== Action.pickUp);
+    expect(world.tick - start).toBe(own.reach + own.lift);
+    const carrying = world.tick;
+    let row = hands();
+    expect(row.action).not.toBe(Action.putDown);
+    expect([row.carryGood, row.carryCount]).toEqual([GoodId.ironSand, 1]);
+    expect(pileOf(row.flags)).toBe(Pile.outputs);
+    runUntil(world, 100, () => hands().action === Action.putDown);
+    expect(world.tick - carrying).toBe(HOME_CARRY_TICKS);
+    row = hands();
+    expect(pileOf(row.flags)).toBe(Pile.outputs);
+    expect(goodCount(pit.outputs, GoodId.ironSand)).toBe(0);
+    const down = world.tick;
+    runUntil(world, 100, () => worker.carryCount === 0);
+    expect(world.tick - down).toBe(own.lower);
+    expect(goodCount(pit.outputs, GoodId.ironSand)).toBe(1);
+    sound(world, mark);
   });
 
   it('saved and loaded with a load half up goes on the same', () => {

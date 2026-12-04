@@ -89,7 +89,10 @@ function harness(canOrder = true) {
   const writer = new SabWriter(buffer);
   const reader = new SabReader(buffer);
   const publish = (): void => {
-    writer.publish([...world.units.values()].map(u => unitRow(u)), 1);
+    writer.publish(
+      [...world.units.values()].map(u => unitRow(u)),
+      1,
+    );
     reader.poll(0);
   };
   const buildings = new Map<EntityId, ReturnType<typeof previewBuilding>>();

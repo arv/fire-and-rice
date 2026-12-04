@@ -363,6 +363,7 @@ export function createMatchView(
   );
   people.useFields(buildings.fields);
   people.usePosts(buildings.posts);
+  people.usePiles(buildings, good => goods.art(good).height, init.unhurried);
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
   const weather = new WeatherLayer(world.map);

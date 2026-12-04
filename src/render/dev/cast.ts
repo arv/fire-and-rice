@@ -5,7 +5,8 @@
  *
  *   keys=carrier,farmer   which designs (all if left out; also packHorse,
  *                         boat)
- *   clip=walk             walk, run, haul, haulRun, idle, work, work2 to
+ *   clip=walk             walk, run, haul, haulRun, idle, stoop and hoist
+ *                         (taking a load up: with `frames`), work, work2 to
  *                         work4 (a trade's other ways of working), fight,
  *                         fight2 (the other blow), hit (the flinch), brace,
  *                         charge, reload or death;
@@ -47,6 +48,7 @@ import {loadGameArt} from '../art/gameArt.ts';
 import {coatOf, type UnitSeen} from '../art/peopleLayer.ts';
 import {Fog} from '../fog.ts';
 import {GoodsLayer} from '../goodsLayer.ts';
+import type {Hands} from '../handover.ts';
 import {
   GROUND_BOUNCE,
   SKY,
@@ -55,6 +57,7 @@ import {
   SUN_LIGHT,
   SUN_STRENGTH,
 } from '../palette.ts';
+import {emptySlot} from '../pileSlot.ts';
 
 const query = new URLSearchParams(location.search);
 const canvas = document.getElementById('canvas') as HTMLCanvasElement;
@@ -124,7 +127,10 @@ function clipsOf(key: string): string[] {
 }
 
 /** Clips that are not loops: a sheet of one shows its end as well. */
-const ONCE = new Set(['death', 'reload']);
+const ONCE = new Set(['death', 'reload', 'stoop', 'hoist']);
+/** Those of taking a load up, which the game holds at a share of
+ * themselves: shown with the load where the hand has it. */
+const HANDLING = new Set(['stoop', 'hoist']);
 
 const asked = query.get('keys')?.split(',');
 const chosen = asked
@@ -282,6 +288,25 @@ for (let id = 1; ids.length < spots.length; id++) {
   if (coat < 0 || coatOf(id, COATS.length) === coat) ids.push(id);
 }
 
+/** Somebody `share` of the way through the stoop or the hoist, for a load
+ * that lay across its way. */
+function handling(clip: string, share: number): Hands {
+  return {
+    good: good === NO_GOOD ? GOOD_DEFS[0]!.id : good,
+    offX: 0,
+    offZ: 0,
+    near: 1,
+    heading: null,
+    busy: true,
+    lift: share,
+    stoop: clip === 'stoop' ? share : 0,
+    hoist: clip === 'hoist' ? share : 0,
+    count,
+    taken: 1,
+    slots: [{...emptySlot(), turn}],
+  };
+}
+
 function seen(spot: (typeof spots)[number], i: number): UnitSeen {
   const {clip, kind} = spot;
   const action =
@@ -315,7 +340,8 @@ function seen(spot: (typeof spots)[number], i: number): UnitSeen {
         ? GOOD_DEFS[0]!.id
         : good,
     count,
-    ...(spot.at !== undefined && {moment: spot.at}),
+    ...(spot.at !== undefined && !HANDLING.has(clip) && {moment: spot.at}),
+    ...(HANDLING.has(clip) && {hands: handling(clip, spot.at ?? 1)}),
     ...((clip === 'fight2' || clip === 'hit' || /^work\d/.test(clip)) && {
       clip: clip as ClipName,
     }),

@@ -49,9 +49,10 @@ function byte(v: number): number {
   return Math.max(0, Math.min(255, Math.round(v)));
 }
 
-/** Tiles from a pile within which a walker's row says it is coming to it,
- * so that it can be drawn making for the pile and not the door. */
-export const PILE_APPROACH = 2;
+/** Tiles from a pile's door within which the row of somebody coming to it
+ * says so, so that it can be drawn making for the pile and not the door: a
+ * store's piles lie well to the side of its door. */
+export const PILE_APPROACH = 4;
 
 /** `hands` is what it is taking up, setting down or walking to
  * (systems/handling.ts), if anything. */
@@ -67,12 +68,8 @@ export function unitRow(u: Unit, hands?: Handled): UnitRow {
     const near =
       Math.abs(hands.x - u.x) <= PILE_APPROACH &&
       Math.abs(hands.y - u.y) <= PILE_APPROACH;
-    if (hands.action !== undefined) {
-      action = hands.action;
-      pile = hands.pile;
-    } else if (u.action === UnitAction.walk && near) {
-      pile = hands.pile;
-    }
+    if (hands.action !== undefined) action = hands.action;
+    if (hands.action !== undefined || near) pile = hands.pile;
     if (pile !== 0) {
       lookX = hands.x;
       lookY = hands.y;

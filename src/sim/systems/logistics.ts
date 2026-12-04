@@ -11,7 +11,7 @@
  * it, and the carrier's until it lies on the pile.
  */
 import {addGoods, goodCount, NO_GOOD} from '../defs/goods.ts';
-import {handlingOf} from '../defs/handling.ts';
+import {handlingOf, setDownTick} from '../defs/handling.ts';
 import {
   GATHER_RADIUS,
   IDLE_GATHER_TICKS,
@@ -161,16 +161,8 @@ function arrive(world: World): void {
       continue;
     }
     job.phase = UNLOADING;
-    job.until = nextMatch(unit.owner, world.tick + handlingOf(good).lower);
+    job.until = setDownTick(unit.owner, world.tick, good);
   }
-}
-
-/** The first tick from `from` on which a seat's free carriers are handed
- * work (tickLogistics). A load is set down by then and not before: the hands
- * would only wait for that tick empty, so the time is the setting down's. */
-function nextMatch(owner: number, from: number): number {
-  const wait = (owner - from) % MATCH_INTERVAL;
-  return from + (wait < 0 ? wait + MATCH_INTERVAL : wait);
 }
 
 /**

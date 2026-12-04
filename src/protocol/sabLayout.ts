@@ -87,8 +87,8 @@ export const FLAG_ABILITY = 1;
 /** Its ability cannot be used again yet. */
 export const FLAG_COOLING = 2;
 /** Above those, the PileId of the pile it takes a load from or sets one down
- * on, while it does (`action` is pickUp or putDown) and over the last steps
- * of its walk there; 0 otherwise. */
+ * on, while it does (`action` is pickUp or putDown) and while it is within a
+ * few steps of it on its way there; 0 otherwise. */
 const PILE_SHIFT = 2;
 const PILE_BITS = 7;
 
@@ -102,6 +102,7 @@ export function pileOf(flags: number): number {
 
 const SLOT_BYTES =
   4 + // count
+  4 + // tick
   4 * MAX_UNITS + // ids
   4 * MAX_UNITS + // xs
   4 * MAX_UNITS + // ys
@@ -119,11 +120,14 @@ interface Columns {
 
 interface SlotViews extends Columns {
   count: Int32Array;
+  tick: Int32Array;
 }
 
 function slotViews(buffer: ArrayBufferLike, slot: number): SlotViews {
   let off = HEADER_INTS * 4 + slot * SLOT_BYTES;
   const count = new Int32Array(buffer, off, 1);
+  off += 4;
+  const tick = new Int32Array(buffer, off, 1);
   off += 4;
   const ids = new Int32Array(buffer, off, MAX_UNITS);
   off += 4 * MAX_UNITS;
@@ -134,7 +138,7 @@ function slotViews(buffer: ArrayBufferLike, slot: number): SlotViews {
   const maxHps = new Uint16Array(buffer, off, MAX_UNITS);
   off += 2 * MAX_UNITS;
   const aux = new Uint8Array(buffer, off, AUX_STRIDE * MAX_UNITS);
-  return {count, ids, xs, ys, maxHps, aux};
+  return {count, tick, ids, xs, ys, maxHps, aux};
 }
 
 export class SabWriter {
@@ -167,6 +171,7 @@ export class SabWriter {
       n++;
     }
     slot.count[0] = n;
+    slot.tick[0] = tick;
     Atomics.add(this.#header, lock, 1); // even: stable
     Atomics.store(this.#header, H_TICK, tick);
     Atomics.store(this.#header, H_PUBLISH_SEQ, seq);
@@ -176,6 +181,8 @@ export class SabWriter {
 /** A stable copy of one published slot. */
 export interface SlotCopy extends Columns {
   publishSeq: number;
+  /** The sim tick these rows are the state of. */
+  tick: number;
   count: number;
   /** id -> row index within this copy */
   index: Map<number, number>;
@@ -184,6 +191,7 @@ export interface SlotCopy extends Columns {
 function emptyCopy(): SlotCopy {
   return {
     publishSeq: -1,
+    tick: 0,
     count: 0,
     ids: new Int32Array(MAX_UNITS),
     xs: new Float32Array(MAX_UNITS),
@@ -256,6 +264,7 @@ export class SabReader {
       const before = Atomics.load(this.#header, lock);
       if (before & 1) continue;
       const count = slot.count[0]!;
+      const tick = slot.tick[0]!;
       // Only the live prefix: the check below proves it was stable.
       out.ids.set(slot.ids.subarray(0, count));
       out.xs.set(slot.xs.subarray(0, count));
@@ -264,6 +273,7 @@ export class SabReader {
       out.aux.set(slot.aux.subarray(0, count * AUX_STRIDE));
       if (before !== Atomics.load(this.#header, lock)) continue;
       out.publishSeq = seq;
+      out.tick = tick;
       out.count = count;
       out.index.clear();
       for (let i = 0; i < count; i++) out.index.set(out.ids[i]!, i);

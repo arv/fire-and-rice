@@ -99,19 +99,53 @@ export function layPile(
   for (const columns of rows) {
     let along = -columns.reduce((n, c) => n + c.spec.width, 0) / 2;
     for (const {spec, good, count} of columns) {
+      const layers = Math.min(spec.layers, shape.high);
       for (let n = 0; n < count; n++) {
+        const [across, level] = cellOf(n, spec.abreast, layers);
         items.push({
           good,
-          along: along + spec.width / 2,
-          level: Math.floor(n / spec.abreast),
-          out: edge + spec.depth * ((n % spec.abreast) + 0.5),
+          // From the far end of the row back: the pile grows to the end at
+          // which whoever takes from it may stand (pileSlot.ts), and the
+          // last laid is the one in reach there.
+          along: -(along + spec.width / 2),
+          level,
+          out: edge + spec.depth * (across + 0.5),
         });
       }
       along += spec.width;
     }
-    edge += deepest(columns, c => Math.min(c.count, c.spec.abreast));
+    edge += deepest(columns, c =>
+      acrossOf(c.count, c.spec.abreast, Math.min(c.spec.layers, shape.high)),
+    );
   }
   return items;
+}
+
+/** How many side by side are built up together in a column. */
+const BUILT_UP = 2;
+
+/**
+ * Where the nth thing laid in a column lies: how many are between it and the
+ * wall, and how many under it. A column is built up two abreast at a time,
+ * to its full height before the next two are begun, so that the last laid,
+ * which is the first taken, has one of its fellows at most between it and
+ * whoever stands before the pile to take it.
+ */
+function cellOf(n: number, abreast: number, layers: number): [number, number] {
+  const block = BUILT_UP * layers;
+  const first = Math.floor(n / block) * BUILT_UP;
+  const wide = Math.max(1, Math.min(BUILT_UP, abreast - first));
+  const within = n % block;
+  return [first + (within % wide), Math.floor(within / wide)];
+}
+
+/** How many side by side a column of `count` is. */
+function acrossOf(count: number, abreast: number, layers: number): number {
+  let across = 0;
+  for (let n = Math.max(0, count - BUILT_UP); n < count; n++) {
+    across = Math.max(across, cellOf(n, abreast, layers)[0] + 1);
+  }
+  return across;
 }
 
 /** How far a row reaches out, with so many side by side in each column. */

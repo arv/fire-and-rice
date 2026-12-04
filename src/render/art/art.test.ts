@@ -255,7 +255,11 @@ describe('what a unit wears and plays', () => {
 
   it('walks, hauls, works and fights by what it is doing', () => {
     expect(clipFor(unit({moving: true}))).toBe('walk');
-    expect(clipFor(unit({moving: true, good: Good.log}))).toBe('haul');
+    // Sent for a load, its hands are empty until it has hold of it.
+    expect(clipFor(unit({moving: true, good: Good.log}))).toBe('walk');
+    expect(clipFor(unit({moving: true, good: Good.log, count: 1}))).toBe(
+      'haul',
+    );
     expect(clipFor(unit({action: Action.work, kind: U.worker}))).toBe('work');
     expect(clipFor(unit({}))).toBe('idle');
     expect(clipFor(unit({action: Action.dead, moving: true}))).toBe('death');
