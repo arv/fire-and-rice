@@ -600,8 +600,9 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
       </div>
       <Show when={props.hooks.onCommand && playing()}>
         <SurrenderDialog hooks={props.hooks} />
-        <SettingsDialog />
       </Show>
+      {/* For whoever watches a replay or a finished match too. */}
+      <SettingsDialog />
       <MissionBriefing hooks={props.hooks} />
       <EndScreen hooks={props.hooks} />
     </div>
