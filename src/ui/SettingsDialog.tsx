@@ -5,7 +5,7 @@
  * remembered in this browser.
  */
 import type {JSX} from 'solid-js';
-import {SoundOptions} from '../audio/SoundControl.tsx';
+import {SoundOptions} from '../audio/SoundOptions.tsx';
 import {
   changeViewSettings,
   softens,

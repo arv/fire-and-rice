@@ -4,7 +4,6 @@
  * people and their limit, the tier, and the chosen policies.
  */
 import {For, Show, createMemo, createUniqueId, type JSX} from 'solid-js';
-import {SoundControl} from '../audio/SoundControl';
 import {viewSettings} from '../render/viewSettings.ts';
 import {
   SEASON_NAMES,
@@ -278,7 +277,6 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             </For>
           </div>
         </Show>
-        <SoundControl />
         <GameMenu hooks={props.hooks} />
       </div>
     </header>
