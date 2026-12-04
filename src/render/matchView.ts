@@ -800,14 +800,19 @@ export function createMatchView(
       const x = ghost.x + side / 2;
       const z = ghost.y + side / 2;
       const place = {type: ghost.building, x: ghost.x, y: ghost.y};
-      const floor = floorUnder(world.map, footprintOf(place));
+      const {kit} = buildingArt;
+      // On the floor it will be built on: a field's is the ground's mean.
+      const floor = floorUnder(
+        world.map,
+        footprintOf(place),
+        kit.isField(ghost.building),
+      );
       const {turn, stage, jetty, pier} = buildings.preview({
         ...place,
         facing: ghost.facing,
         angle: ghost.angle,
       });
       const lifted = stage && {...stage, level: stage.level + 0.02};
-      const {kit} = buildingArt;
       buildingArt.showGhost({
         model: kit.model(ghost.building),
         x: stage?.x ?? x,

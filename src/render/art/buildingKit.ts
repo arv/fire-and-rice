@@ -84,6 +84,12 @@ function stakeParts(side: number): Part[] {
   return [ownBanner(side)];
 }
 
+/** A paddy asked for with no look, as the ghost of one being placed is: one
+ * field full grown, its leaves closed over the water the ghost does not
+ * draw. The design's own parts are the art preview's show of several seasons
+ * at once, on the preview's flat water, and are not for the game. */
+const PLACED: PaddyStage = {field: 'green', grown: 1, standing: 1};
+
 /** What a paddy can have on top of its stage. */
 const EXTRAS = ['weir', 'ash', 'surveyed'] as const;
 
@@ -288,8 +294,9 @@ export class BuildingKit {
 
   /** A building as built. A paddy look not made yet is started, and a full
    * field of its kind stands in until it is (`revision` then rises). */
-  model(type: BuildingTypeId, paddy?: PaddyStage): ArtModel {
-    if (type !== B.ricePaddy || !paddy) return this.#models.get(String(type))!;
+  model(type: BuildingTypeId, look?: PaddyStage): ArtModel {
+    if (type !== B.ricePaddy) return this.#models.get(String(type))!;
+    const paddy = look ?? PLACED;
     const key = `paddy:${paddyKey(paddy)}`;
     const made = this.#models.get(key);
     if (made) return made;
