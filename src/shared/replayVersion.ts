@@ -89,7 +89,12 @@
  * 125: a generated map has lone trees and small groves out on the meadow, and
  * a building may stand over a tree off forest ground, which it clears.
  *
+ * 126: trails wear in by steps (a faint track, a trail, a beaten trail), each
+ * drawing routes more strongly than the last, and of equally short routes a
+ * walker takes the one that makes for the door, so walkers go other ways.
+ * A beaten trail is walked a little faster than a trail.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 125;
+export const REPLAY_VERSION = 126;

@@ -71,7 +71,7 @@ export function treeGround(map: MapView, idx: number): boolean {
     inPlayArea(map, idx % map.size, (idx / map.size) | 0) &&
     !map.blocked[idx] &&
     map.node[idx] === Node.none &&
-    map.pathLevel[idx] === PathLevel.none &&
+    map.pathLevel[idx]! < PathLevel.trail &&
     nodeFits(Node.sapling, map.terrain[idx]!)
   );
 }
@@ -113,7 +113,7 @@ function growSaplings(world: World): void {
         inTheWay.add(tileIdx(Math.floor(u.x), Math.floor(u.y), map.size));
       }
     }
-    if (inTheWay.has(i) || map.pathLevel[i] !== PathLevel.none) continue;
+    if (inTheWay.has(i) || map.pathLevel[i]! >= PathLevel.trail) continue;
     map.node[i] = Node.tree;
     map.nodeAmt[i] = nodeDef(Node.tree).amount;
     tileChanged(world, i);

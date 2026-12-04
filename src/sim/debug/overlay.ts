@@ -5,9 +5,10 @@
  * JSON: the server sends it too.
  */
 import {totalGoods} from '../defs/goods.ts';
-import {TRAIL_AT} from '../defs/trails.ts';
+import {WEAR_AT} from '../defs/trails.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
+import * as PathLevel from '../ids/pathLevelEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import type {BuildingStatus, Owner} from '../ids/types.ts';
 import {costToTicks, fieldCounts, travelCost, UNREACHABLE} from '../routing.ts';
@@ -104,7 +105,10 @@ export function debugOverlay(world: World, viewer?: Owner): DebugOverlay {
   if (viewer === undefined) {
     for (let i = 0; i < map.wear.length; i++) {
       if (map.wear[i]! >= 1) {
-        heat.set(i, Math.min(0.7, map.wear[i]! / (TRAIL_AT * 4)));
+        heat.set(
+          i,
+          Math.min(0.7, map.wear[i]! / (WEAR_AT[PathLevel.trail]! * 4)),
+        );
       }
     }
   }

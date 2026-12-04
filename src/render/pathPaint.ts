@@ -37,8 +37,8 @@ const CORNER_REACH = (Math.SQRT2 - 1) / 2;
 /** Texels along a tile's side. */
 export const PATH_TEXELS = 8;
 /** How far from a changed tile, in tiles, the picture can change: the line
- * through a tile looks two tiles round for a stair, and a band spills less
- * than a tile beyond it. */
+ * through a tile looks two tiles round for a stair and one for how worn its
+ * neighbours are, and a band spills less than a tile beyond it. */
 const REACH = 3;
 /** How far, in tiles, the trails round a point count toward how busy it is;
  * no further than REACH, which repaints what it can change. */
@@ -48,6 +48,10 @@ const BUSY_REACH = 2.5;
  * trodden (about 6.8), so that even a crossing keeps some snow. */
 const BUSY_LONE = 2.8;
 const BUSY_MOST = 7.5;
+/** How much a tile of each PathLevel counts toward that: a faint track
+ * hardly, a beaten trail for more than a trail, so that it is worn wider and
+ * barer for its own traffic too. */
+const BUSY_WEIGHT = [0, 0.1, 1, 1.5] as const;
 /** Seconds of game time for a new trail to wear in to the full, and for one
  * given up to grow over: the sim makes a tile a trail all at once, and the
  * paint eases it. Part way, a trail is thinner and more broken, since the
@@ -324,9 +328,10 @@ export class PathPaint {
     for (let y = ty - r; y <= ty + r; y++) {
       for (let x = tx - r; x <= tx + r; x++) {
         if (x < 0 || y < 0 || x >= size || y >= size) continue;
-        if (pathLevel[y * size + x] === 0) continue;
+        const weight = BUSY_WEIGHT[pathLevel[y * size + x]!] ?? 0;
+        if (weight === 0) continue;
         const d = Math.hypot(x + 0.5 - px, y + 0.5 - py);
-        sum += Math.max(0, 1 - d / BUSY_REACH);
+        sum += weight * Math.max(0, 1 - d / BUSY_REACH);
       }
     }
     return smooth(BUSY_LONE, BUSY_MOST, sum);

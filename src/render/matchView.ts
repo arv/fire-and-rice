@@ -601,6 +601,7 @@ export function createMatchView(
       ground.refresh(tiles);
       grass?.refresh(tiles, world.buildings);
       people.prints.refresh(tiles);
+      people.refresh(tiles);
       // A new map, or the editor's brush: lay the reach on it again.
       if (tiles === null) {
         reachPaint.relay();
