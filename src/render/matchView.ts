@@ -61,6 +61,7 @@ import {markOf, SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
 import {startMark} from './startMark.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
+import {onViewSettings, pixelRatioOf, viewSettings} from './viewSettings.ts';
 import {WeatherLayer} from './weatherLayer.ts';
 import {setWindTime} from './wind.ts';
 import {WorkMarks} from './workMarks.ts';
@@ -229,7 +230,7 @@ export function createMatchView(
       canvas,
       antialias: window.devicePixelRatio < 2,
     });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(pixelRatioOf(viewSettings(), window.devicePixelRatio));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   // The light of an ordinary day, or the menu's evening.
   const day = init.backdrop ? EVENING : DAY;
@@ -445,6 +446,11 @@ export function createMatchView(
     camera.resize();
   };
   resize();
+  // The picture's sharpness, changed from the top bar while it is drawn.
+  const unwatchSettings = onViewSettings(settings => {
+    renderer.setPixelRatio(pixelRatioOf(settings, window.devicePixelRatio));
+    resize();
+  });
 
   // A GPU process kill (a phone short of memory), a driver reset or a sleep
   // takes the context. three.js stops drawing on loss and, on restore,
@@ -895,6 +901,7 @@ export function createMatchView(
       // Before the layers dispose their materials, which forgets what each
       // was compiled with.
       const {textures, geometries} = holds();
+      unwatchSettings();
       canvas.removeEventListener('webglcontextlost', loseContext);
       canvas.removeEventListener('webglcontextrestored', restoreContext);
       camera.dispose();

@@ -5,6 +5,7 @@
  */
 import {For, Show, createMemo, createUniqueId, type JSX} from 'solid-js';
 import {SoundControl} from '../audio/SoundControl';
+import {viewSettings} from '../render/viewSettings.ts';
 import {
   SEASON_NAMES,
   seasonAt,
@@ -48,6 +49,7 @@ import {
   TIER_WORDS,
   TYPHOON_WORDS,
 } from './tooltipText';
+import {ViewControl} from './ViewControl.tsx';
 
 const SEASON_GLYPHS: readonly GlyphName[] = [
   'spring',
@@ -241,10 +243,10 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
       <div class="controls">
         <DistributionButton />
         <StatisticsButton />
-        {/* For whoever tunes the game: ?admin in the address. Its room
-            is kept from the start: the first reading comes a moment into
-            the match. */}
-        <Show when={SHOW_FPS}>
+        {/* For whoever tunes the game (?admin in the address) or asks for
+            it in the picture panel. Its room is kept from the start: the
+            first reading comes a moment into the match. */}
+        <Show when={ADMIN || viewSettings().showFps}>
           <Info
             class="fps faint"
             classList={{waiting: !frameReading()}}
@@ -276,6 +278,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             </For>
           </div>
         </Show>
+        <ViewControl />
         <SoundControl />
         <GameMenu hooks={props.hooks} />
       </div>
@@ -283,8 +286,8 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
   );
 }
 
-/** Whether the frame counter shows: with ?admin in the address. */
-const SHOW_FPS = new URLSearchParams(location.search).has('admin');
+/** The frame counter always shows with ?admin in the address. */
+const ADMIN = new URLSearchParams(location.search).has('admin');
 
 /**
  * The Menu button and the list under it: saving, surrender or the result,
