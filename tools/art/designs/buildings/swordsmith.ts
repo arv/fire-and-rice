@@ -4,8 +4,9 @@
  * an open yard: a steep gable of the pack's grey-blue tiles to the front with a
  * gilt ridge end, a raised floor with a red deck and steps up to the sliding
  * door, and over the door a sacred straw rope hung with the pack's paper
- * streamers. In the yard the finished blades stand on their stands before a
- * folding screen.
+ * streamers. Beside the house, under its eaves, the finished blades stand on
+ * their stands before a folding screen; in the yard in front of them are the
+ * low anvil the blade is trued on and the stone it is polished on.
  *
  * Still made by our code, because the pack has nothing for them: the straw
  * rope, the dark under the raised floor, the forge's clay hearth just inside
@@ -13,6 +14,7 @@
  * left the pack's gold black). The fire in the forge is the game's
  * (src/render/art/forgeFire.ts).
  */
+import {FIRE_WORK, fromPlace} from '../../recipes/fireWork.ts';
 import {block, piece} from '../../recipes/kit.ts';
 import {
   charcoalBasket,
@@ -20,7 +22,7 @@ import {
   tiledHouse,
   waterBucket,
 } from '../../recipes/kitCrafts.ts';
-import type {BuildingRecipe, Part} from '../../recipes/types.ts';
+import type {BuildingRecipe, Part, WorkPlace} from '../../recipes/types.ts';
 
 /** The middle of the house, east to west and north to south. */
 const MID = -0.4;
@@ -46,6 +48,21 @@ const FORGE: readonly [number, number, number] = [
   FLOOR + 0.1,
   FRONT - 0.5,
 ];
+
+/**
+ * Where the swordsmith works, out in the yard where the game camera sees it:
+ * kneeling at the low anvil to its west, side on, to true the blade with
+ * light taps; kneeling at the stone to the south-east to polish it; and
+ * standing to look along its edge against the light.
+ */
+const KNEELING: WorkPlace = {x: 1.1, z: 1.35, face: 270};
+const POLISHING: WorkPlace = {...KNEELING, face: 30};
+const SIGHTING: WorkPlace = {...KNEELING, face: 75};
+const ANVIL = fromPlace(KNEELING, FIRE_WORK.bladeAnvil);
+const STONE = fromPlace(POLISHING, FIRE_WORK.bladeStone);
+/** The whetstone, as the pack makes it, and how big it is here. */
+const STONE_SCALE = 1.2;
+const STONE_HIGH = 0.113 * STONE_SCALE;
 
 /** In front of the door, where the rope hangs. */
 const ROPE_Z = FRONT + 0.2;
@@ -161,7 +178,13 @@ const swordsmith: BuildingRecipe = {
   name: 'Swordsmith',
   size: 1,
   tell: 'small grey-blue-tiled house with a gilt ridge, sacred rope over the door, new blades before a screen',
-  post: {x: 1.1, z: 1.85, face: 180},
+  // Its trade's motions are truing, polishing and sighting, in that order.
+  post: [
+    {...KNEELING, work: 0, seconds: 6.6},
+    {...SIGHTING, work: 2, seconds: 4.4},
+    {...POLISHING, work: 1, seconds: 7.8},
+    {...SIGHTING, work: 2, seconds: 4.4},
+  ],
   smoke: [MID, RIDGE + 0.3, MID_Z - 0.6],
   hearth: {
     at: FORGE,
@@ -172,12 +195,29 @@ const swordsmith: BuildingRecipe = {
   },
   parts: [
     ...house(),
-    // The finished blades on their stands, on a low bench before a screen.
-    piece('SM_Prop_Folding_Screen_01', [1.05, 0, 0.95], -15, 0.65),
-    piece('SM_Prop_Folding_Screen_01_Door_01', [1.65, 0, 0.8], 15, 0.65),
-    piece('SM_Prop_Bench_03', [1.2, 0, 1.35], 0, [0.62, 1, 1]),
-    piece('SM_Prop_Katana_Stand_01', [0.95, 0.47, 1.35]),
-    piece('SM_Prop_Katana_Stand_02', [1.5, 0.47, 1.35]),
+    // The finished blades on their stands, on a low bench before a screen,
+    // beside the house.
+    piece('SM_Prop_Folding_Screen_01', [1.45, 0, -0.25], -15, 0.58),
+    piece('SM_Prop_Folding_Screen_01_Door_01', [1.98, 0, -0.4], 15, 0.58),
+    piece('SM_Prop_Bench_03', [1.45, 0, 0.15], 0, [0.47, 1, 1]),
+    piece('SM_Prop_Katana_Stand_01', [1.22, 0.47, 0.15], 0, 0.85),
+    piece('SM_Prop_Katana_Stand_02', [1.7, 0.47, 0.15]),
+    // The low anvil, end on to the kneeling smith, and the polishing stone
+    // on its block, lengthways to it.
+    piece('SM_Prop_Anvil_01', [ANVIL[0], 0.01, ANVIL[2]], 90, 1.5),
+    block(
+      'box',
+      'cutwood',
+      [STONE[0], 0, STONE[2]],
+      [0.24, STONE[1] - STONE_HIGH, 0.5],
+      POLISHING.face,
+    ),
+    piece(
+      'SM_Prop_Wet_Stone_01',
+      [STONE[0], STONE[1] - STONE_HIGH, STONE[2]],
+      POLISHING.face,
+      STONE_SCALE,
+    ),
     // The quench pail, and charcoal for the forge inside.
     ...waterBucket(-1.55, 1.45, 15, 0.9),
     ...charcoalBasket(-1.65, 0.8, 0.8),

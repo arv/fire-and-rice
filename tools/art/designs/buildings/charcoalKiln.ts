@@ -11,8 +11,15 @@
  * ladder, rake, tongs, bucket, turf and stones. The charcoal itself and the
  * thatch are ours too.
  */
+import {FIRE_WORK, fromPlace, placeFor} from '../../recipes/fireWork.ts';
 import {block, piece, post} from '../../recipes/kit.ts';
-import type {BuildingRecipe, Part, Surface, Vec3} from '../../recipes/types.ts';
+import type {
+  BuildingRecipe,
+  Part,
+  Surface,
+  Vec3,
+  WorkPlace,
+} from '../../recipes/types.ts';
 
 /** The middle of the mound: east to west, and north to south. */
 const X = -0.45;
@@ -23,6 +30,18 @@ const ARCH = 0.38;
 const SPRING = 0.38;
 /** The south face of the black opening. */
 const MOUTH_Z = 0.98;
+
+/**
+ * Where the burner works: a rake's length out from the fire and to the east
+ * of it, turned to the mouth, so that the mouth is never behind its back nor
+ * hidden by it, and it has no call to step nearer. Its rake reaches the foot
+ * of the fire from there, and the wood it throws in is stacked at its right
+ * hand.
+ */
+const BURNER: WorkPlace = placeFor([X, MOUTH_Z + 0.1], 242, FIRE_WORK.kilnFoot);
+const WOOD = fromPlace(BURNER, FIRE_WORK.kilnWood);
+/** Where the rake leaves what it draws out. */
+const RAKED = fromPlace(BURNER, [0, 0, 0.6]);
 
 /** A round piece lying north to south; `at` is the middle of its north end. */
 function lying(
@@ -232,12 +251,11 @@ function woodShed(): Part[] {
       piece('SM_Prop_Wood_01', [x + east, 0, -1.45], 90, 1.05),
       piece('SM_Prop_Wood_01', [x + east, 0, -0.8], 90, 1.05),
     ]),
-    // A bundle carried out, waiting by the kiln.
-    piece('SM_Prop_Wood_01', [x - 0.1, 0, 0.02], 10, 1.05),
   ];
 }
 
-/** The burner's tools: a ladder up to the chimney, rake, tongs, bucket. */
+/** The burner's tools: a ladder up to the chimney, tongs, bucket. The rake is
+ * in its hand. */
 function tools(): Part[] {
   return [
     // Leaning east against the chimney from the west side of the mound.
@@ -248,15 +266,12 @@ function tools(): Part[] {
       tilt: [26, 0],
       scale: [1, 0.82, 1],
     },
-    // The rake for the embers, leaning on the mound by the mouth.
-    {
-      piece: 'SM_Prop_Rake_01',
-      at: [X + 0.82, 1.0, 0.62],
-      turn: -20,
-      tilt: [-14, 0],
-    },
     piece('SM_Prop_Tool_Tongs_01', [X - 0.75, 0.02, 1.3], 70),
-    piece('SM_Prop_Bucket_01', [X + 0.7, 0, 1.25], 30, 0.75),
+    piece('SM_Prop_Bucket_01', [1.72, 0, 1.6], 30, 0.75),
+    // The wood to feed the fire, carried out and stacked where the burner
+    // stands, and the charcoal its rake has drawn out.
+    piece('SM_Prop_Wood_01', [WOOD[0], 0, WOOD[2]], BURNER.face - 180, 1.02),
+    block('dome', 'charred', [RAKED[0], 0, RAKED[2]], [0.34, 0.07, 0.26], 35),
   ];
 }
 
@@ -271,10 +286,10 @@ function charcoal(): Part[] {
     piece('SM_Prop_StrawBag_01', [-1.48, low, 1.7], 93, bag),
     piece('SM_Prop_StrawBag_01', [-1.49, low + 0.42, 1.45], 86, bag),
     // Fresh charcoal stacked, its ends to the south.
-    ...stack(1.45, 0.5, 0.62, 3, 5, 0.2, ['charred', 'charred']),
+    ...stack(1.5, 0.3, 0.62, 3, 4, 0.2, ['charred', 'charred']),
     // Two baskets heaped with it.
-    ...heaped(0.45, 1.55),
-    ...heaped(1.1, 1.65),
+    ...heaped(-0.95, 1.65),
+    ...heaped(1.3, 1.45),
   ];
 }
 
@@ -307,7 +322,11 @@ const charcoalKiln: BuildingRecipe = {
   name: 'Charcoal kiln',
   size: 1,
   tell: 'earth kiln mound with a chimney, fire in a stone arch',
-  post: {x: -0.45, z: 1.4, face: 180},
+  // Raking the fire's foot, then feeding it, from the one place.
+  post: [
+    {...BURNER, work: 0, seconds: 9.2},
+    {...BURNER, work: 1, seconds: 7.2},
+  ],
   smoke: [X, 2.55, -1.3],
   hearth: {
     at: [X, 0.1, MOUTH_Z + 0.06],

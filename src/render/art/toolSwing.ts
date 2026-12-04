@@ -87,6 +87,19 @@ const SHAPES: Readonly<Record<string, Shape>> = {
   },
   // Held by its middle, the mouth hanging below.
   [CAST_NET]: {toHead: [0, -1, 0], edge: [1, 0, 0], holds: {r: [0, 0, 0]}},
+  // The charcoal burner's log, held by its middle.
+  SM_Gen_Env_Log_02: {
+    toHead: [0, 0, 1],
+    edge: [0, 1, 0],
+    holds: {r: [0, 0, 0]},
+  },
+  // The powder miller's sieve, held by its near rim: its "edge" is its open
+  // top.
+  SM_Prop_Winnowing_Basket_01: {
+    toHead: [0, 0, 1],
+    edge: [0, 1, 0],
+    holds: {r: [0, 0.2, -0.32]},
+  },
 };
 
 /** A tool as the design has put it in the right hand. */

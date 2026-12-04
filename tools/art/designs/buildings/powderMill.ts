@@ -12,9 +12,10 @@
  * hammer and its mortar, the heaps drying in the baskets and the water in
  * the pails.
  */
+import {FIRE_WORK, fromPlace} from '../../recipes/fireWork.ts';
 import {block, piece} from '../../recipes/kit.ts';
 import {tiledHouse, waterBucket} from '../../recipes/kitCrafts.ts';
-import type {BuildingRecipe, Part} from '../../recipes/types.ts';
+import type {BuildingRecipe, Part, WorkPlace} from '../../recipes/types.ts';
 
 /**
  * A length of the blast wall, from its west or north end. The pack's piece is
@@ -26,6 +27,48 @@ function wall(x: number, z: number, length: number, turn = 0): Part {
     0.52,
     0.36,
   ]);
+}
+
+/**
+ * Where the miller works, in the open middle of the yard: pounding in the
+ * wooden hand mortar to its east, side on to the game camera, then turning to
+ * the south-west to sieve what it has pounded on to a tray.
+ */
+const POUNDING: WorkPlace = {x: 0.15, z: 1.3, face: 90};
+const SIEVING: WorkPlace = {...POUNDING, face: 315};
+const MORTAR = fromPlace(POUNDING, FIRE_WORK.mortar);
+const TRAY = fromPlace(SIEVING, FIRE_WORK.tray);
+
+/** The hand mortar: a hollowed log, black with powder inside. */
+function handMortar(): Part[] {
+  const [x, top, z] = MORTAR;
+  return [
+    block('drum', 'wood', [x, 0, z], [0.4, top - 0.1, 0.4]),
+    block('drum', 'cutwood', [x, top - 0.1, z], [0.44, 0.1, 0.44]),
+    block('drum', 'charred', [x, top - 0.02, z], [0.32, 0.04, 0.32]),
+  ];
+}
+
+/** The tray the powder is sieved on to: a winnowing basket on a low table,
+ * heaped in the middle. */
+function sievingTray(): Part[] {
+  const [x, top, z] = TRAY;
+  const basket = 0.75;
+  const table = top - 0.07 - 0.223 * basket;
+  return [
+    piece('SM_Prop_Table_01', [x, 0, z], SIEVING.face, [
+      0.62,
+      table / 0.308,
+      0.42,
+    ]),
+    piece('SM_Prop_Winnowing_Basket_01', [x, table, z], SIEVING.face, basket),
+    block(
+      'dome',
+      'charred',
+      [x, table + 0.05, z],
+      [0.32, top - table - 0.05, 0.28],
+    ),
+  ];
 }
 
 /** Where the hammer pivots: south of the middle of the beam. */
@@ -102,7 +145,10 @@ const powderMill: BuildingRecipe = {
   name: 'Powder mill',
   size: 1,
   tell: 'tile-capped blast wall round a stamp hammer, hand mills and drying baskets',
-  post: {x: 0.95, z: 1.55, face: 180},
+  post: [
+    {...POUNDING, work: 0, seconds: 9},
+    {...SIEVING, work: 1, seconds: 5.2},
+  ],
   parts: [
     // The blast wall: north, west and east. The south is the way in.
     wall(-1.65, -1.65, 1.65),
@@ -123,15 +169,18 @@ const powderMill: BuildingRecipe = {
       {run: 0.95, rise: 0.85, along: 0.2, overhang: 0.45, colour: 'blue'},
     ),
     // The stamp hammer, its head lifted, and the two hand mills.
-    ...stampHammer(0.35, 0.95),
-    piece('SM_Prop_Grinding_Stone_01', [1.15, 0, 0.35], -10),
-    piece('SM_Prop_Grinding_Stone_01_Insert_01', [1.15, 0, 0.35], -10),
-    piece('SM_Prop_Grinding_Stone_01', [1.2, 0, 1.0], 15),
-    piece('SM_Prop_Grinding_Stone_01_Insert_01', [1.2, 0, 1.0], 15),
+    ...stampHammer(1.22, 0.95),
+    piece('SM_Prop_Grinding_Stone_01', [0.45, 0, 0.45], -10),
+    piece('SM_Prop_Grinding_Stone_01_Insert_01', [0.45, 0, 0.45], -10),
+    piece('SM_Prop_Grinding_Stone_01', [0.3, 0, -0.2], 15),
+    piece('SM_Prop_Grinding_Stone_01_Insert_01', [0.3, 0, -0.2], 15),
+    // The miller's own mortar and tray, out in the middle.
+    ...handMortar(),
+    ...sievingTray(),
     // Saltpetre in sacks, and charcoal in a bale.
-    piece('SM_Gen_Prop_Sack_Stack_01', [-0.3, 0, 0.2], 15, 0.7),
+    piece('SM_Gen_Prop_Sack_Stack_01', [-0.35, 0, 0.2], 15, 0.7),
     piece('SM_Prop_StrawBag_01', [0.95, 0.26, -1.2], 90, 0.54),
-    ...dryingRack(-0.95, 1.2),
+    ...dryingRack(-0.95, 0.95),
     // Kegs and a crate of powder in the dry, against the north wall.
     piece('SM_Prop_Sake_Barrel_01', [0.35, 0, -1.25], 20, 0.8),
     piece('SM_Prop_Sake_Barrel_01', [0.4, 0, -0.7], -15, 0.8),
@@ -139,8 +188,8 @@ const powderMill: BuildingRecipe = {
     // Water ready everywhere.
     piece('SM_Prop_Water_Basin_01', [-1.3, 0, 0.2], 90, 0.7),
     piece('SM_Prop_Water_Basin_01_Insert_01', [-1.3, 0, 0.2], 90, 0.7),
-    ...waterBucket(1.55, 1.7, 30, 0.85),
-    ...waterBucket(-0.05, 1.65, -10, 0.85),
+    ...waterBucket(1.4, 1.8, 30, 0.85),
+    ...waterBucket(-1.3, 1.75, -10, 0.85),
   ],
 };
 

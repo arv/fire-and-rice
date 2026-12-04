@@ -7,12 +7,14 @@ import {handTo, pulse, ramp, stance, vec} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
 import {between, placement, spotOn, wield} from './toolSwing.ts';
 import {fieldsSeconds, fieldsWork} from './workClipsFields.ts';
+import {fireSeconds, fireWorking, isFireStyle} from './workClipsFire.ts';
 import {LAND_SECONDS, landWork} from './workClipsLand.ts';
 
 const TAU = Math.PI * 2;
 
 /** Seconds one stroke, or one round, of each way of working takes. */
 export function workSeconds(style: WorkStyle): number {
+  if (isFireStyle(style)) return fireSeconds(style);
   switch (style) {
     case 'hammer':
       return 0.9;
@@ -212,6 +214,7 @@ function reading(rig: Rig, t: number): void {
 
 export function working(rig: Rig, t: number, mover: Mover): void {
   const {work: style} = mover;
+  if (isFireStyle(style)) return fireWorking(rig, t, mover);
   switch (style) {
     case 'chop':
     case 'pick':

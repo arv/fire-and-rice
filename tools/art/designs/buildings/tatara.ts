@@ -19,10 +19,11 @@
  * chests, the slag and the heaped sand. The fire on the charge is the game's
  * (src/render/art/forgeFire.ts).
  */
+import {FIRE_WORK, fromPlace, placeFor} from '../../recipes/fireWork.ts';
 import {block, flag, piece, post} from '../../recipes/kit.ts';
 import {charcoal, charcoalBasket} from '../../recipes/kitCrafts.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
-import type {BuildingRecipe, Part} from '../../recipes/types.ts';
+import type {BuildingRecipe, Part, WorkPlace} from '../../recipes/types.ts';
 
 /** The furnace: its middle north to south, size and the top of its charge. */
 const FURNACE_Z = 0.3;
@@ -30,6 +31,27 @@ const FURNACE_SCALE = 1.35;
 const CHARGE = 1.05 * FURNACE_SCALE;
 /** Each bellows' middle, east or west. */
 const BELLOWS_X = 2.5;
+/** The top of the treadle's planks. */
+const TREADLE = 0.74;
+
+/**
+ * Where the smelter works. In front of the furnace, west of its middle so
+ * that the fire shows past it, shovelling the charge on to the top from the
+ * heap at its right hand; and up on the west bellows, a foot each side of
+ * the log its board rocks on, turned to the fire.
+ */
+const CHARGING: WorkPlace = placeFor(
+  [-0.9, FURNACE_Z],
+  180,
+  FIRE_WORK.furnaceTop,
+);
+const HEAP = fromPlace(CHARGING, FIRE_WORK.furnaceHeap);
+const TREADING: WorkPlace = {
+  x: -BELLOWS_X,
+  z: FURNACE_Z,
+  face: 90,
+  up: TREADLE,
+};
 
 /** The tower: its posts east and west of the middle and north and south of
  * the furnace, their height, and its hood's reach and rise. */
@@ -207,7 +229,7 @@ function bellows(side: 1 | -1): Part[] {
     parts.push(
       piece(
         'SM_Gen_Prop_Plank_01',
-        [x + across, 0.68, FURNACE_Z],
+        [x + across, TREADLE - 0.06, FURNACE_Z],
         90,
         [1.3, 1, 1],
       ),
@@ -230,7 +252,10 @@ const tatara: BuildingRecipe = {
   name: 'Tatara furnace',
   size: 2,
   tell: 'walled furnace yard with a tall brown-tiled smoke tower over the burning furnace',
-  post: {x: 0, z: FURNACE_Z + 1.3, face: 180},
+  post: [
+    {...CHARGING, work: 0, seconds: 9.6},
+    {...TREADING, work: 1, seconds: 9},
+  ],
   smoke: [0, CAP_BASE + CAP_LIFT + 0.9, FURNACE_Z],
   hearth: {
     at: [0, CHARGE, FURNACE_Z],
@@ -241,8 +266,9 @@ const tatara: BuildingRecipe = {
   },
   parts: [
     ...yardWall(),
-    // The owner's banner, just inside the wall's west end.
-    flag(-2.85, 3.3, 3.4),
+    // The owner's banner, just inside the wall's east end: the west is the
+    // bellows the smelter treads, which it would hide.
+    flag(2.85, 3.3, 3.4),
     ...tower(),
     ...furnace(),
     ...bellows(1),
@@ -255,9 +281,13 @@ const tatara: BuildingRecipe = {
     block('point', 'charred', [2.4, 0, -2.4], [1.7, 1.15, 1.5]),
     block('point', 'charred', [1.3, 0, -2.6], [1.1, 0.7, 1.0]),
 
+    // The charge to hand at the furnace's foot: charcoal and iron sand.
+    block('point', 'charred', [HEAP[0], 0, HEAP[2]], [0.8, HEAP[1], 0.62], 20),
+    charcoal([HEAP[0] + 0.3, 0, HEAP[2] + 0.12], [0.4, 0.8, 0.4], 50),
+
     // What comes out, in front: slag raked from the furnace, and the raw
     // bloom of iron with the tongs that drew it.
-    charcoal([-1.3, 0, 2.15], [0.9, 0.5, 0.7], 20),
+    charcoal([-1.75, 0, 2.3], [0.9, 0.5, 0.7], 20),
     {
       ...piece('SM_Env_Rock_Small_10', [-0.1, 0, 2.05], 30, [1.2, 1.9, 1.2]),
       tint: [1.6, 0.7, 0.45],

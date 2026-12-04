@@ -3,13 +3,14 @@
  * runs across the back, open to the south, with the workbench and the stock
  * in its shade and a raised smoke roof on its ridge. Along its front the work
  * stands in a row, left to right, where the game camera sees it under the
- * eaves: the box bellows and the forge fire, the anvil, the quench pail, the
- * whetstone and a rack of finished spears.
+ * eaves: the box bellows and the forge fire, the anvil, the whetstone and a
+ * rack of finished spears, with the quench pail in front of the fire.
  *
  * Still made by our code, because the pack has nothing for them: the forge's
  * clay hearth, the box bellows, and the water in the pails. The fire in the
  * hearth is the game's (src/render/art/forgeFire.ts).
  */
+import {FIRE_WORK, fromPlace, placeFor} from '../../recipes/fireWork.ts';
 import {block, darkRoom, piece} from '../../recipes/kit.ts';
 import {
   charcoal,
@@ -19,7 +20,7 @@ import {
   waterBucket,
 } from '../../recipes/kitCrafts.ts';
 import {tileGable} from '../../recipes/roofKit.ts';
-import type {BuildingRecipe, Part} from '../../recipes/types.ts';
+import type {BuildingRecipe, Part, WorkPlace} from '../../recipes/types.ts';
 
 /** The shed: its middle north to south, size and walls. */
 const SHED_Z = -1.15;
@@ -29,6 +30,19 @@ const WALL = 2.1;
 
 /** Where the forge's fire is. */
 const FORGE: readonly [number, number] = [-0.85, 0.05];
+
+/**
+ * Where the smith works: one place, east of the fire, with all its work an
+ * arm's reach round it, so that it only turns, and the game camera sees it
+ * from the side at each: to the fire in the west to heat the bar, to the
+ * anvil in the east to strike it, and to the pail in the south-west to
+ * quench it.
+ */
+const HEATING: WorkPlace = placeFor(FORGE, 246, FIRE_WORK.forgeFire);
+const STRIKING: WorkPlace = {...HEATING, face: 90};
+const QUENCHING: WorkPlace = {...HEATING, face: 305};
+const ANVIL = fromPlace(STRIKING, FIRE_WORK.anvil);
+const PAIL = fromPlace(QUENCHING, FIRE_WORK.quench);
 
 /** The shed's roof, and the raised smoke roof on its ridge over the forge. */
 const RUN = 1.15;
@@ -119,7 +133,15 @@ const smithy: BuildingRecipe = {
   name: 'Smithy',
   size: 1,
   tell: 'long low brown-tiled shed, the forge under its hood and the anvil in a row before it',
-  post: {x: 0.2, z: 1.45, face: 180},
+  // Two heats and two turns at the anvil, then the quench. Its trade's
+  // motions are strike, heat and quench, in that order.
+  post: [
+    {...STRIKING, work: 0, seconds: 4.8},
+    {...HEATING, work: 1, seconds: 3.6},
+    {...STRIKING, work: 0, seconds: 4.8},
+    {...QUENCHING, work: 2, seconds: 3.8},
+    {...HEATING, work: 1, seconds: 3.6},
+  ],
   smoke: [FORGE[0], RIDGE + 0.6, SHED_Z],
   hearth: {
     at: [FORGE[0], 0.51, FORGE[1]],
@@ -137,16 +159,16 @@ const smithy: BuildingRecipe = {
     piece('SM_Prop_Tool_Tongs_01', [FORGE[0] + 0.33, 0.58, FORGE[1] + 0.25]),
 
     // The anvil comes set in its own wooden block, low for a seated smith.
-    piece('SM_Prop_Anvil_01', [0.2, 0.01, 0.95], 0, 1.5),
-    piece('SM_Prop_Tool_Hammer_02', [0.22, 0.575, 0.95], 90, 1.2),
-    piece('SM_Prop_Tool_Hammer_01', [0.6, 0.05, 1.55], 70),
+    // It stands end on to the smith, whose hammer is in its hand.
+    piece('SM_Prop_Anvil_01', [ANVIL[0], 0.01, ANVIL[2]], 90, 1.5),
+    piece('SM_Prop_Tool_Hammer_01', [0.95, 0.05, 1.2], 70),
     // Lumps of pig iron from the tatara, waiting by the anvil.
-    piece('SM_Prop_Metal_Block_01', [-0.3, 0, 1.65], 20, 1.15),
-    piece('SM_Prop_Metal_Block_01', [-0.06, 0, 1.7], -35, 1.15),
+    piece('SM_Prop_Metal_Block_01', [0.75, 0, 1.6], 20, 1.15),
+    piece('SM_Prop_Metal_Block_01', [0.99, 0, 1.65], -35, 1.15),
 
     // The quench pail and the whetstone.
-    ...waterBucket(0.85, 0.75),
-    piece('SM_Prop_Wet_Stone_01', [1.05, 0, 1.45], 30, 1.4),
+    ...waterBucket(PAIL[0], PAIL[2]),
+    piece('SM_Prop_Wet_Stone_01', [1.45, 0, 1.45], 30, 1.4),
 
     // Finished spears on the pack's rack, at the east end of the row.
     piece('SM_Prop_Rack_01', [1.4, 0, 0.45], 0, 0.9),

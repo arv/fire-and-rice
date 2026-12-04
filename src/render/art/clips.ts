@@ -45,6 +45,7 @@ import {
   TEA_WORKS,
   type FieldsStyle,
 } from './workClipsFields.ts';
+import type {FireStyle} from './workClipsFire.ts';
 
 export type ClipName =
   | 'walk'
@@ -77,7 +78,8 @@ export type WorkStyle =
   | 'purify'
   | 'pray'
   | 'read'
-  | FieldsStyle;
+  | FieldsStyle
+  | FireStyle;
 
 /** The roles that have clips of their own. */
 export type Role = 'civilian' | 'ashigaru' | 'musketeer' | 'rider';
@@ -112,6 +114,16 @@ export function workStyles(key: string): readonly WorkStyle[] {
       return FISHER_WORKS;
     case 'harbourMaster':
       return HARBOUR_WORKS;
+    case 'charcoalBurner':
+      return ['kilnRake', 'kilnFeed'];
+    case 'smelter':
+      return ['furnaceCharge', 'bellowsTread'];
+    case 'smith':
+      return ['forgeStrike', 'forgeHeat', 'forgeQuench'];
+    case 'swordsmith':
+      return ['bladeDraw', 'bladePolish', 'bladeSight'];
+    case 'miller':
+      return ['powderPound', 'powderSieve'];
     default:
       return [workStyle(key)];
   }

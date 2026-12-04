@@ -77,6 +77,14 @@ const UPRIGHT_BOTH: Pose = {
   lowerarm_l: [-0.1, -0.3, 1],
 };
 
+/** An upright thing in the left hand, held clear of the body, and something
+ * carried before the right hip. */
+const UPRIGHT_LEFT: Pose = {
+  ...WORK,
+  upperarm_l: [0.4, -1, 0.1],
+  lowerarm_l: [0.1, -0.1, 1],
+};
+
 /** Something held in front of the belly with both hands. */
 const CRADLE: Pose = {
   upperarm_l: [0.25, -1, 0.2],
@@ -385,12 +393,32 @@ const BEADS: readonly Item[] = Array.from({length: 15}, (_, i) => {
   );
 });
 
-/** The powder miller's two-headed pestle, standing on the ground. */
+/** The powder miller's two-headed pestle, held upright by its waist in the
+ * left hand. Its foot comes first: the clips find it by that. */
 const PESTLE: readonly Item[] = [
-  rod('cutwood', 'hand_r', [0, -1.05, 0.05], [0, -0.73, 0.05], 0.15),
-  rod('cutwood', 'hand_r', [0, -0.73, 0.05], [0, 0.07, 0.05], 0.06),
-  rod('cutwood', 'hand_r', [0, 0.07, 0.05], [0, 0.35, 0.05], 0.15),
+  rod('cutwood', 'hand_l', [0, -0.5, 0.05], [0, -0.2, 0.05], 0.13),
+  rod('cutwood', 'hand_l', [0, -0.2, 0.05], [0, 0.26, 0.05], 0.055),
+  rod('cutwood', 'hand_l', [0, 0.26, 0.05], [0, 0.56, 0.05], 0.13),
 ];
+
+/** The miller's sieve, carried by its near rim before the right hip. */
+const SIEVE = piece(
+  'SM_Prop_Winnowing_Basket_01',
+  'hand_r',
+  [0.02, -0.12, 0.25],
+  {scale: 0.6},
+);
+
+/** The charcoal burner's rake, trailed level in the left hand with its head
+ * before him, teeth down. */
+const RAKE = piece('SM_Prop_Rake_01', 'hand_l', [0.01, -0.075, -0.2], {
+  rotate: [-90, 0, 0],
+});
+
+/** A split log for the kiln, in the right hand. */
+const LOG = piece('SM_Gen_Env_Log_02', 'hand_r', [0.012, -0.075, 0.02], {
+  scale: 0.16,
+});
 
 /** The harbour master's signal flag: white with a red band, on a short
  * pole that stands upright in the right hand. */
@@ -490,7 +518,9 @@ const WORKERS: readonly UnitRecipe[] = [
     },
     [kerchief(0x5d3a20), AXE_ON_SHOULDER],
   ),
-  // Black hat and a bale of charcoal on the back.
+  // Black hat, the rake and a log for the kiln. The charcoal it makes stands
+  // in bales in its yard: none is on its back, where it hid what the arms
+  // do.
   worker(
     'charcoalBurner',
     'Charcoal burner',
@@ -503,15 +533,8 @@ const WORKERS: readonly UnitRecipe[] = [
       skin: 0xa06c4b,
       beard: 'full',
     },
-    [
-      kerchief(0x2c2724),
-      piece('SM_Prop_StrawBag_01', 'spine_03', [0, -0.18, -0.34], {
-        rotate: [0, 90, 0],
-        scale: 0.5,
-        surface: 'charred',
-      }),
-      ...straps('wood'),
-    ],
+    [kerchief(0x2c2724), RAKE, LOG],
+    {hand_l: 'bar', hand_r: 'bar'},
   ),
   // White hat, pick.
   worker(
@@ -614,11 +637,11 @@ const WORKERS: readonly UnitRecipe[] = [
       }),
     ],
   ),
-  // Red headband, leather apron, a basket of black iron sand.
+  // Red headband, leather apron, the wooden spade that feeds the furnace.
   worker(
     'smelter',
     'Smelter',
-    CRADLE,
+    SHOULDER,
     {
       coat: 'vest',
       hem: 0.74,
@@ -630,12 +653,9 @@ const WORKERS: readonly UnitRecipe[] = [
     [
       hair('SM_Chr_Attach_Hair_09'),
       headband(RED),
-      piece('SM_Prop_Basket_02', 'hand_r', [0.16, -0.09, 0.12], {
-        scale: 0.62,
-      }),
-      block('dome', 'charred', 'hand_r', [0.16, -0.03, 0.12], [0.3, 0.17, 0.3]),
+      // Of pale wood, to show against the dark furnace.
+      {...SPADE_ON_SHOULDER, surface: 'cutwood'},
     ],
-    CLASPING,
   ),
   // White headband, apron, hammer, and hot iron in the tongs.
   worker(
@@ -755,13 +775,15 @@ const WORKERS: readonly UnitRecipe[] = [
     ],
     {hand_l: 'bar'},
   ),
-  // Head and mouth wrapped against the powder; a two-headed pestle.
+  // Head and mouth wrapped against the powder; a two-headed pestle and a
+  // sieve.
   worker(
     'miller',
     'Powder miller',
-    UPRIGHT,
+    UPRIGHT_LEFT,
     {hem: 0.7, trousers: 0x8a8780, sash: 0x646159, mask: 0xb9b2a2},
-    [kerchief(0x77736a), ...PESTLE],
+    [kerchief(0x77736a), ...PESTLE, SIEVE],
+    {hand_r: 'bar'},
   ),
   // Flat black lacquered hat, the signal flag that boats are waved in with,
   // the tally board, and a chart at the belt.
