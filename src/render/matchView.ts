@@ -50,6 +50,7 @@ import {
   WINTER_SUN,
   WINTER_SUN_DIM,
 } from './palette.ts';
+import type {Yard} from './pathPaint.ts';
 import {People} from './people.ts';
 import {nearestPerson} from './picking.ts';
 import {angleTurn} from './piles.ts';
@@ -159,8 +160,8 @@ const PADDY_YARD_IN = 0.3;
  * square but a tea field's or a pier's, which are ground already, and
  * a fishery's, which is on piles. A paddy's is smaller than its square: its
  * banks go down into worn earth that thins out into the grass. */
-function yardsOf(buildings: Iterable<BuildingSnap>): Mark[] {
-  const out: Mark[] = [];
+function yardsOf(buildings: Iterable<BuildingSnap>): Yard[] {
+  const out: Yard[] = [];
   for (const b of buildings) {
     if (b.type === BuildingTypeIds.ricePaddy) {
       const mark = markOf(b);
@@ -183,7 +184,12 @@ function yardsOf(buildings: Iterable<BuildingSnap>): Mark[] {
       out.push({x: b.x + 0.5, y: b.y + 0.5, side: def.size - 1});
       continue;
     }
-    out.push(markOf(b));
+    const busy =
+      b.type === BuildingTypeIds.headquarters ||
+      b.type === BuildingTypeIds.castle
+        ? 0.7
+        : 0;
+    out.push({...markOf(b), busy});
   }
   return out;
 }

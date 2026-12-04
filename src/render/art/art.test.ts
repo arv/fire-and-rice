@@ -402,6 +402,35 @@ describe('baking a group into one geometry', () => {
     expect([art.getY(4), colour.getX(4), colour.getY(4)]).toEqual([1, 1, 1]);
   });
 
+  it('marks a roof’s eave edge for the snow to hang from', () => {
+    const edge = triangle();
+    // The roof's mark (tools/art/lib/roof.ts): 1 up, 2 down, 0 off the edge.
+    edge.setAttribute(
+      'aEave',
+      new THREE.Float32BufferAttribute([1, 2, 0, 0], 1),
+    );
+    const geometry = bakeGroup(
+      new THREE.Mesh(edge, new THREE.MeshLambertMaterial()),
+      new ArtAtlas(),
+    );
+    const art = geometry.getAttribute('aArt');
+    const at = geometry.getAttribute('position');
+    // Each corner keeps its own mark, wherever the bake puts it.
+    const marks = new Map(
+      [0, 1, 2, 3].map(i => [
+        `${at.getX(i)},${at.getY(i)},${at.getZ(i)}`,
+        art.getZ(i),
+      ]),
+    );
+    const source = edge.getAttribute('position');
+    expect(
+      [0, 1, 2, 3].map(i =>
+        marks.get(`${source.getX(i)},${source.getY(i)},${source.getZ(i)}`),
+      ),
+    ).toEqual([3, 4, 0, 0]);
+    expect(geometry.getAttribute('aEave')).toBeUndefined();
+  });
+
   it('draws both sides of what has two', () => {
     const leaf = new THREE.Mesh(
       triangle(),
