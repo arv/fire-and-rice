@@ -91,7 +91,10 @@ import {
  * walking it; which record fields the walk passed is recorded as an input.
  *
  * Limits. A minus zero in a number field is left out: a clone keeps it and a
- * save cannot. What `decode` accepts beyond what `encode` writes is not
+ * save cannot. A float grid keeps that a cell is not a number, but not which
+ * NaN it is: every NaN is one value here, and its exact bits are the
+ * engine's business (decision by Erik Arvidsson, 2026-12-04). What `decode`
+ * accepts beyond what `encode` writes is not
  * judged: a zero, negative or fractional amount in a pile, a key written
  * twice, stray bytes after a float grid. Piles are filled with goods ids
  * below 41, so ids from 4,294,967,295 up, which no longer list in ascending
@@ -913,7 +916,7 @@ oracleProperty<History, Expected, Plan>({
     authority:
       'src/sim/schema.ts, header: "Two rules keep a save faithful"; docs/rebuild/contracts.md, the three-way test: "a loaded world ticks like the original".',
     limits:
-      'Number fields never hold minus zero here: a clone keeps it and a save cannot. Goods ids are below 41.',
+      'Number fields never hold minus zero here: a clone keeps it and a save cannot. Every NaN in a float grid is one value: its exact bits are not promised. Goods ids are below 41.',
   },
   histories,
   resolve,
@@ -983,7 +986,7 @@ oracleProperty<History, Expected, Plan>({
     authority:
       'src/sim/schema.ts, header: "a field cannot be in the save and missing from the hash"; Hasher.num: "-0 and 0 are one number to JSON, so a save cannot keep them apart."',
     limits:
-      'Two different values that collide in the 32-bit digest would fail this by chance, about once in four billion pairs. Number fields never hold minus zero.',
+      'Two different values that collide in the 32-bit digest would fail this by chance, about once in four billion pairs. Number fields never hold minus zero. Every NaN in a float grid is one value: two grids that differ only in which NaN a cell holds are not generated.',
   },
   histories,
   resolve,
