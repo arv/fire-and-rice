@@ -34,6 +34,11 @@ const OWN_HEAVY: Handling = {reach: 8, lift: 7, lower: 7};
  * the ticks it has to be seen carrying its load there. */
 export const HOME_CARRY_TICKS = 30;
 
+/** Ticks somebody handed a load at the very door it stands at has to step
+ * round to the pile before it bends to it: whoever walks to the door is
+ * drawn coming to the pile over its last steps, and this one has none. */
+export const STEP_TO_PILE = 20;
+
 /** What takes a heave: timber, stone, metal, full bales, casks and kegs. */
 const HEAVY_GOODS: ReadonlySet<number> = new Set([
   Good.log,

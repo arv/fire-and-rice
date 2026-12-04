@@ -10,7 +10,7 @@ import {unitRow} from '../../protocol/snapshot.ts';
 import {checkInvariants} from '../debug/invariants.ts';
 import {village, type Village} from '../debug/scenario.ts';
 import {goodCount, NO_GOOD} from '../defs/goods.ts';
-import {handlingOf, HOME_CARRY_TICKS} from '../defs/handling.ts';
+import {handlingOf, HOME_CARRY_TICKS, STEP_TO_PILE} from '../defs/handling.ts';
 import {MATCH_INTERVAL} from '../defs/logistics.ts';
 import {hashWorld} from '../hash.ts';
 import * as BuildingState from '../ids/buildingStateEnum.ts';
@@ -38,6 +38,7 @@ import {
   jobsSlice,
   LOADING,
   TO_DEST,
+  TO_SOURCE,
   UNLOADING,
   type Job,
 } from './logisticsJobs.ts';
@@ -47,6 +48,7 @@ import {
   markLedger,
   type LedgerMark,
 } from './logisticsLedger.ts';
+import {doorIdx} from './logisticsPlaces.ts';
 import {isWalking} from './movement.ts';
 import {tripsSlice} from './productionGather.ts';
 import {takeUpPost} from './staffing.ts';
@@ -136,6 +138,33 @@ describe('taking a load up', () => {
     tickWorld(world, []);
     expect(isWalking(unit)).toBe(true);
     expect(unitRow(unit, handled(world, unit)).action).toBe(Action.walk);
+  });
+
+  it('handed a load at the very door it stands at, steps round to the pile first', () => {
+    const {world, hut} = logsAtADoor();
+    const [unit] = [...world.units.values()] as [Unit];
+    const {size} = world.map;
+    const door = doorIdx(world, hut);
+    unit.x = (door % size) + 0.5;
+    unit.y = ((door / size) | 0) + 0.5;
+    const jobs = getSlice(world, jobsSlice);
+    runUntil(world, 100, () => jobs.size > 0);
+    const {job} = theJob(world);
+    // Not bending yet: the row says which pile it is for, and no more.
+    expect(job.until - world.tick).toBe(STEP_TO_PILE - 1);
+    while (world.tick < job.until) {
+      expect(job.phase).toBe(TO_SOURCE);
+      expect(isWalking(unit)).toBe(false);
+      const row = unitRow(unit, handled(world, unit));
+      expect(row.action).toBe(Action.idle);
+      expect([row.carryGood, row.carryCount]).toEqual([GoodId.log, 0]);
+      expect(pileOf(row.flags)).toBe(Pile.outputs);
+      expect(goodCount(hut.outputs, GoodId.log)).toBe(LOGS);
+      tickWorld(world, []);
+    }
+    tickWorld(world, []);
+    expect(job.phase).toBe(LOADING);
+    expect(unitRow(unit, handled(world, unit)).action).toBe(Action.pickUp);
   });
 
   it('says which pile a walker is coming to over its last steps', () => {
