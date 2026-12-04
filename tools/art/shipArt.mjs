@@ -53,7 +53,11 @@ const browser = [
   '/usr/bin/chromium',
 ].find(path => path && existsSync(path));
 if (!browser) {
-  console.error('Making the art needs Chrome: set CHROME to its path.');
+  console.error(
+    `The art committed in synty/built is not the art of these sources (${art.key}), ` +
+      'and making it needs Chrome: set CHROME to its path, or run this where ' +
+      'there is one and commit what it makes.',
+  );
   process.exit(1);
 }
 

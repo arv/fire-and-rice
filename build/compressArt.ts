@@ -4,8 +4,9 @@
  * (src/render/art/shipCodec.ts) and zstd, the pack in two parts (artSplit.ts)
  * and the atlas small beside it. 300 MB become about 23.
  */
-import {readFile, rename, writeFile} from 'node:fs/promises';
+import {mkdir, readFile, rename, writeFile} from 'node:fs/promises';
 import {availableParallelism} from 'node:os';
+import {dirname} from 'node:path';
 import {constants, zstdCompressSync, zstdDecompressSync} from 'node:zlib';
 import {castOf, splitKits} from '../src/render/art/artSplit.ts';
 import {LAYER_SIZE} from '../src/render/art/atlas.ts';
@@ -68,6 +69,7 @@ export async function compressArt(art: ShippedArt): Promise<number> {
   const rest = new Uint8Array(encodePack(later));
   const pixels = new Uint8Array(atlas);
   const small = smallAtlas(pixels, LAYER_SIZE, SMALL);
+  await mkdir(dirname(art.files.pack), {recursive: true});
   const sizes = [
     await pack(packed, planPack(packed), art.files.pack),
     await pack(small, [], art.files.low),

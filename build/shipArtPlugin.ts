@@ -1,8 +1,9 @@
 /**
  * Puts the finished art into a production build: compressed files under
  * /art/, named by the hash of what they are made from, and that name to the
- * page (src/render/art/shippedArt.ts). `pnpm build` makes them first when they
- * are not there (tools/art/shipArt.mjs).
+ * page (src/render/art/shippedArt.ts). They are committed in `synty/built`;
+ * `pnpm build` makes them first when the ones for this checkout's sources are
+ * not there (tools/art/shipArt.mjs), which needs a Chrome.
  *
  * The files hold licensed art, so a build that has them may only go where
  * docs/rebuild/asset-licence.md allows. There is no build without them: the
@@ -37,6 +38,15 @@ const CODEC = [
   'src/render/town.ts',
 ];
 
+/** Where the files a build carries are kept: with the art they are made
+ * from, and committed like it (Erik, 2026-12-04), so that a builder with no
+ * Chrome to make them, such as Railway's, can build what is checked out.
+ * Making them anew (tools/art/shipArt.mjs) drops the ones of other names; a
+ * change to the art's sources is not built there until that is committed. */
+export function builtFolder(root: string): string {
+  return join(artHome(root), 'built');
+}
+
 /** What a build of the checkout at `root` carries. */
 export function shippedArt(root: string): ShippedArt {
   const art = resolve(
@@ -51,10 +61,10 @@ export function shippedArt(root: string): ShippedArt {
   const hash = createHash('sha256').update(assembled);
   for (const file of CODEC) hash.update(readFileSync(join(root, file)));
   const key = hash.digest('hex').slice(0, 24);
-  const folder = packFolder(root);
   const raw = (part: string): string =>
-    join(folder, `${assembled}.ship.${part}`);
-  const sent = (part: string): string => join(folder, `${key}.${part}.bin`);
+    join(packFolder(root), `${assembled}.ship.${part}`);
+  const sent = (part: string): string =>
+    join(builtFolder(root), `${key}.${part}.bin`);
   return {
     key,
     raw: {pack: raw('pack'), atlas: raw('atlas')},
