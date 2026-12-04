@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import type {PaddyStage} from '../../tools/art/designs/buildings/ricePaddy.ts';
+import {METRES_PER_TILE} from '../../tools/art/recipes/types.ts';
 import type {BuildingSnap} from '../protocol/messages.ts';
 import {SEAT_COLOURS} from '../shared/seatColours.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
@@ -40,6 +41,7 @@ import type {ArtModel} from './art/buildingKit.ts';
 import type {BuildingLayer} from './art/buildingLayer.ts';
 import type {ForgeFire} from './art/forgeFire.ts';
 import {jettyPieces, pierPieces, type JettyPiece} from './art/jettyPieces.ts';
+import {LIFT} from './art/scaffold.ts';
 import {smokeKindOf, type Smoke} from './art/smoke.ts';
 import type {Field} from './fieldSpot.ts';
 import {FireGlow} from './fireGlow.ts';
@@ -47,13 +49,12 @@ import {floorUnder} from './floor.ts';
 import type {Fog} from './fog.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
-import {Instances} from './instances.ts';
 import {JETTY_WIDTH, onJetty, type Jetty} from './jetty.ts';
 import type {Deck} from './jettyWalk.ts';
 import {markerFor} from './markerChoice.ts';
 import type {Markers} from './markers.ts';
 import {fieldCalendar, paddyLook} from './paddyLook.ts';
-import {FULL_FRAME, WALL} from './palette.ts';
+import {WALL} from './palette.ts';
 import {bodyBox} from './picking.ts';
 import type {Pier} from './pier.ts';
 import {
@@ -73,6 +74,7 @@ import {
   type Piles,
 } from './pileSlot.ts';
 import {addPost, type Posts} from './postSpot.ts';
+import {markOf, type Mark} from './selectionLayer.ts';
 import {JettyFits, stanceOf, type Stance} from './stances.ts';
 
 /** Of each good in a store, this many stand outside as a sample of it. */
@@ -98,6 +100,8 @@ interface Shown {
   slots: Map<number, Laid | null>;
   /** A paddy's field, whose water is drawn apart from its model. */
   paddy?: PaddyStage | undefined;
+  /** A field's site: `model` is a stage of its being dug. */
+  dug: boolean;
 }
 
 /** One good's place in a pile, and whether it can be reached from the end
@@ -346,8 +350,6 @@ interface Correction {
 
 const tileKey = (x: number, y: number): number => y * 65536 + x;
 
-/** How wide a frame's bars are, in tiles. */
-const FRAME_BAR = 0.09;
 /** Room round a building's sphere for the shadow it throws into view. */
 const SHADOW_ROOM = 2;
 
@@ -362,7 +364,9 @@ export class Buildings implements Piles {
   #fits = new JettyFits();
   #decks: Deck[] = [];
   #piers: Pier[] = [];
-  #frames: Instances;
+  /** This frame's buildings whose goods nobody collects
+   * (selectionLayer.ts rings them). */
+  #waiting: Mark[] = [];
   /** Firelight at the workshops that burn (fireGlow.ts). */
   #glow: FireGlow;
   /** What the models are drawn with: the ghost is too. */
@@ -412,14 +416,8 @@ export class Buildings implements Piles {
     this.#plumes = smoke;
     this.#flames = fire;
     this.#artRevision = art.kit.revision;
-    // One bar, a tile long; four of them make a frame of any size.
-    this.#frames = new Instances(
-      new THREE.BoxGeometry(1, 0.05, 1),
-      new THREE.MeshBasicMaterial({color: FULL_FRAME, toneMapped: false}),
-      {shadows: false},
-    );
     this.#glow = new FireGlow(fog);
-    this.group.add(art.group, this.#frames.object, this.#glow.mesh);
+    this.group.add(art.group, this.#glow.mesh);
   }
 
   /** Note the time. True if the fields are due a new look, for which
@@ -582,10 +580,13 @@ export class Buildings implements Piles {
       const stance = stances.get(id) ?? stanceOf(this.#map, b);
       // A stage has its own height.
       const staged = stance.stage;
+      const field = this.art.kit.isField(b.type);
       const floor =
-        staged?.level ??
-        floorUnder(this.#map, footprintOf(b), FIELDS.has(b.type));
+        staged?.level ?? floorUnder(this.#map, footprintOf(b), field);
       const site = b.state === BuildingState.site;
+      // A field is dug in stages, each a model of its own.
+      const dug =
+        site && field ? this.art.kit.dugStage(b.type, b.build01) : undefined;
       const paddy =
         !site && b.type === BuildingTypeId.ricePaddy
           ? paddyLook(b, this.#tick)
@@ -595,7 +596,7 @@ export class Buildings implements Piles {
         b.type,
         b.owner,
         b.state,
-        site ? Math.round(b.build01 * 8) : 0,
+        dug,
         b.facing,
         b.angle,
         b.x,
@@ -614,7 +615,7 @@ export class Buildings implements Piles {
       ].join();
       let entry = this.#shown.get(id);
       if (entry?.key !== key) {
-        entry = this.#make(b, key, floor, stance, paddy);
+        entry = this.#make(b, key, floor, stance, paddy, dug);
         this.#shown.set(id, entry);
       }
       entry.snap = b;
@@ -707,6 +708,11 @@ export class Buildings implements Piles {
     return {id, distance};
   }
 
+  /** The buildings whose goods nobody collects, as of the last frame. */
+  get waiting(): readonly Mark[] {
+    return this.#waiting;
+  }
+
   frame(
     nowMs: number,
     goods: GoodsLayer,
@@ -718,7 +724,7 @@ export class Buildings implements Piles {
       this.#artRevision = this.art.kit.revision;
       this.update(this.#last);
     }
-    this.#frames.begin();
+    this.#waiting.length = 0;
     this.#glow.begin(nowMs, frustum);
     this.art.begin();
     this.art.water.frame(nowMs);
@@ -789,10 +795,9 @@ export class Buildings implements Piles {
       const marker = markerFor(b);
       if (!marker) continue;
       markers.add(marker, cx, floor + height + 0.15, cz);
-      if (marker.tone === 'full') this.#drawFullFrame(b, floor, nowMs);
+      if (marker.tone === 'full') this.#waiting.push(markOf(b));
     }
     this.art.end();
-    this.#frames.end();
     this.#glow.end();
   }
 
@@ -812,61 +817,42 @@ export class Buildings implements Piles {
     for (const piece of jetty) {
       if (piece.along <= built) art.add(piece.model, piece.matrix, tint);
     }
+    const scaffold = art.kit.scaffold(b.type);
     if (b.state === BuildingState.site) {
-      // A stage on piles has no pad of earth under it, nor has a harbour,
-      // which stands on the ground as it is.
-      if (!entry.stance.stage && b.type !== BuildingTypeId.harbour) {
-        art.add(art.kit.pad(side), matrix, tint);
+      // A field being dug is its own model (`#make`): earth, pegs and string
+      // on the ground as it is, with no pad and nothing to climb.
+      if (entry.dug) {
+        art.add(model, matrix, tint);
+        return;
       }
-      art.add(art.kit.scaffold(side), matrix, tint);
-      // The building rises inside its scaffold.
+      // A stage on piles has no ground yet to stake the banner in.
+      if (!entry.stance.stage) art.add(art.kit.stake(side), matrix, tint);
+      // The building rises inside its scaffold, which is put up a lift ahead
+      // of the walls.
+      const reached = height * b.build01;
+      if (scaffold) {
+        art.addRising(
+          `${b.id}:scaffold`,
+          scaffold,
+          matrix,
+          tint,
+          floor + reached + LIFT / METRES_PER_TILE,
+        );
+      }
       if (b.build01 > 0) {
-        art.addRising(b.id, model, matrix, tint, floor + height * b.build01);
+        art.addRising(b.id, model, matrix, tint, floor + reached);
       }
       return;
     }
     art.add(model, matrix, tint);
     if (entry.paddy) art.water.add(matrix, entry.paddy);
-    if (b.upgrade !== 0) art.add(art.kit.scaffold(side), matrix, tint);
+    if (b.upgrade !== 0 && scaffold) art.add(scaffold, matrix, tint);
   }
 
   dispose(): void {
     this.#shown.clear();
     this.art.dispose();
-    this.#frames.dispose();
     this.#glow.dispose();
-  }
-
-  /** One pulsing frame round the building and the door's tile, where the
-   * goods nobody takes are standing. */
-  #drawFullFrame(b: BuildingSnap, floor: number, nowMs: number): void {
-    const {side} = footprintOf(b);
-    const {out, along} = angleAxes(b.angle);
-    const pulse = 0.12 * (1 + Math.sin(nowMs / 260));
-    const wide = side + 0.2 + pulse;
-    const deep = side + 1.2 + pulse;
-    const x = b.x + side / 2 + out[0] * 0.5;
-    const z = b.y + side / 2 + out[1] * 0.5;
-    this.#turn.setFromAxisAngle(
-      THREE.Object3D.DEFAULT_UP,
-      Math.atan2(-along[1], along[0]),
-    );
-    // Two bars along the wall, then two from front to back.
-    for (const sign of [-0.5, 0.5]) {
-      for (const lengthwise of [true, false]) {
-        const [ax, az] = lengthwise ? out : along;
-        const reach = (lengthwise ? deep : wide) * sign;
-        this.#at.set(x + ax * reach, floor + 0.08, z + az * reach);
-        this.#scale.set(
-          lengthwise ? wide + FRAME_BAR : FRAME_BAR,
-          1,
-          lengthwise ? FRAME_BAR : deep + FRAME_BAR,
-        );
-        this.#frames.add(
-          this.#matrix.compose(this.#at, this.#turn, this.#scale),
-        );
-      }
-    }
   }
 
   #drawPile(pile: PileAt, goods: GoodsLayer): void {
@@ -917,6 +903,7 @@ export class Buildings implements Piles {
     floor: number,
     stance: Stance,
     paddy: PaddyStage | undefined,
+    dug: number | undefined,
   ): Shown {
     const {kit} = this.art;
     const side = buildingDef(b.type).size;
@@ -931,7 +918,10 @@ export class Buildings implements Piles {
       piles: [],
       slots: new Map(),
       paddy,
-      model: kit.model(b.type, paddy),
+      dug: dug !== undefined,
+      model:
+        (dug !== undefined ? kit.dug(b.type, dug) : undefined) ??
+        kit.model(b.type, paddy),
       // A site's pad and scaffold turn with it.
       matrix: this.art.placing(
         stage?.x ?? b.x + side / 2,
@@ -948,9 +938,3 @@ export class Buildings implements Piles {
     };
   }
 }
-
-/** The buildings whose art is a field laid on the ground. */
-const FIELDS: ReadonlySet<BuildingType> = new Set<BuildingType>([
-  BuildingTypeId.ricePaddy,
-  BuildingTypeId.teaPlantation,
-]);

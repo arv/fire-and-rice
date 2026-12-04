@@ -5,8 +5,9 @@
   inset: 0;
   margin: auto;
   width: min(760px, calc(100vw - 24px));
-  height: fit-content;
-  max-height: min(640px, calc(100vh - 90px));
+  /* One size, whatever page is open and however much it holds, so that
+   * the frame and its close button stay where they are. */
+  height: min(640px, calc(100vh - 90px));
   padding: 0;
   color: var(--ink);
   /* Solid lacquer: a window is read for a while. */
@@ -70,6 +71,7 @@
   padding: 12px 14px;
   overflow-y: auto;
   overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
 /* ——— Distribution ——— */

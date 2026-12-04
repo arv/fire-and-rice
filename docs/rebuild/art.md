@@ -486,7 +486,20 @@ from `tools/art`.
 - **Buildings** stand on the highest corner of their ground (raised at most
   0.3 tiles over the mean), with an earth footing below, so that flat yards and
   paddies are not buried. One going up is clipped at the height reached, inside
-  a scaffold. Designs without a banner of their own got a small one (21 of
+  a scaffold of bamboo and timber lashed with rope. The scaffold is made for
+  each design from its model (`scaffold.ts`, `massing.ts`): its poles stand a
+  step outside the widest the walls and eaves get and stop where the roof
+  closes, a tower over a hall gets a ring of its own standing on the roof
+  below, and a lift is 1.8 m. Its feet go deep enough for the shader to set
+  them on the ground of a slope. It is put up one lift ahead of the walls. A
+  site has no pad of earth: only the owner's banner, staked.
+- **Fields are dug, not raised.** A design with a field (`FieldPart`) has no
+  scaffold; it says how it looks at each stage of the work (`dug` in
+  `recipes/types.ts`, built from `recipes/earthwork.ts`): plots or rows marked
+  with pegs and string, then dug or tilled one after another, with no crop and
+  no water until it is done. A paddy's year (`paddyLook`) begins when it is
+  built.
+- Designs without a banner of their own got a small one (21 of
   the 26; **Erik has not seen this decided**).
 - **People** are one `WalkerCrowd` per design. The pack has no clips, so each
   is posed in code from the design's pose (`clips.ts`) and baked. The horse
@@ -1076,6 +1089,10 @@ stripped) and the deploy should fetch it from private storage. See
 - Memory use, in any browser. Load time away from a dev server.
 - Any browser but headless Chrome and the desktop app's built-in one, and any
   machine but one Mac.
+- The scaffolds and the fields' stages of digging were looked at in the test
+  town only (headless Chrome, software drawing), not in a played match, and
+  not for every design: the smithy, woodcutter, market, temple, castle,
+  watchtower, castle town and a fort's upgrade were.
 - Seen in the game's drawing: the paddy flooded, young, and ripe part-reaped.
   Its stubble and winter ice have not been looked at.
 - Hats were reseated by each hat's shape and checked from a few angles at

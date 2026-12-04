@@ -18,6 +18,9 @@ const SURFACE_COLOURS: Record<Surface, number> = {
   wood: 0x6e4b2e,
   stone: 0x726f64,
   cutwood: 0xc89a5c,
+  // Dried bamboo, and the dark palm rope it is lashed with.
+  bamboo: 0xa9a274,
+  rope: 0x3d2f20,
   vermilion: 0xb23a22,
   cloth: 0xe8e0cc,
   ice: 0xaebbca,

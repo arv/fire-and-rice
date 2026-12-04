@@ -65,6 +65,8 @@ export type Surface =
   | 'wood'
   | 'stone'
   | 'cutwood'
+  | 'bamboo'
+  | 'rope'
   | 'vermilion'
   | 'cloth'
   | 'ice';
@@ -241,5 +243,12 @@ export interface BuildingRecipe {
    * nothing in the way.
    */
   post?: WorkPlace | readonly WorkPlace[];
+  /**
+   * A field is dug, not raised: how it looks at each stage of that work, from
+   * the plot marked out to the last before it is done. The game shows these in
+   * place of the design rising inside a scaffold, and every design with a
+   * field has them.
+   */
+  dug?: readonly (readonly Part[])[];
   parts: readonly Part[];
 }

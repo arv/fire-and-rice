@@ -3,6 +3,7 @@
 // work needs a canvas. `pnpm build` runs it.
 //
 //   node tools/art/shipArt.mjs     (CHROME=/path/to/chrome to name the browser)
+//   node tools/art/shipArt.mjs --check    is the committed art up to date?
 import {spawn} from 'node:child_process';
 import {
   existsSync,
@@ -20,6 +21,32 @@ import {PARTS, shippedArt} from '../../build/shipArtPlugin.ts';
 
 const root = join(import.meta.dirname, '../..');
 const art = shippedArt(root);
+
+// `--check` makes nothing: it says whether what is committed in synty/built
+// is the art of these sources, and only that. CI runs it, so that a change to
+// the art's sources cannot be merged without the art made from it; a builder
+// with no Chrome (Railway's) could not build the merge otherwise.
+if (process.argv.includes('--check')) {
+  const folder = dirname(art.files.pack);
+  const there = existsSync(folder)
+    ? readdirSync(folder).filter(name => name.endsWith('.bin'))
+    : [];
+  const wanted = PARTS.map(part => `${art.key}.${part}.bin`);
+  const missing = wanted.filter(name => !there.includes(name));
+  const stray = there.filter(name => !wanted.includes(name));
+  if (missing.length === 0 && stray.length === 0) {
+    console.log(`The committed art is the art of these sources (${art.key}).`);
+    process.exit(0);
+  }
+  console.error(
+    `The art committed in synty/built is not the art of these sources (${art.key}).\n` +
+      (missing.length ? `  missing: ${missing.join(', ')}\n` : '') +
+      (stray.length ? `  of other sources: ${stray.join(', ')}\n` : '') +
+      'Run `node tools/art/shipArt.mjs` where there is a Chrome, after formatting, ' +
+      'and commit synty/built.',
+  );
+  process.exit(1);
+}
 if (PARTS.every(part => existsSync(art.files[part]))) {
   console.log(`The art for this build is made already (${art.key}).`);
   process.exit(0);
@@ -53,7 +80,11 @@ const browser = [
   '/usr/bin/chromium',
 ].find(path => path && existsSync(path));
 if (!browser) {
-  console.error('Making the art needs Chrome: set CHROME to its path.');
+  console.error(
+    `The art committed in synty/built is not the art of these sources (${art.key}), ` +
+      'and making it needs Chrome: set CHROME to its path, or run this where ' +
+      'there is one and commit what it makes.',
+  );
   process.exit(1);
 }
 

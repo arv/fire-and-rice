@@ -140,15 +140,103 @@ export function alertFor(
   }
 }
 
-/** The most cards up at once: the oldest makes way. */
+/** The most cards up at once. */
 export const MAX_ALERTS = 4;
 
-export function withAlert(cards: readonly Alert[], next: Alert): Alert[] {
-  return [...cards.filter(c => c.key !== next.key), next].slice(-MAX_ALERTS);
+/**
+ * A card's place in the column. While the pointer or the keyboard is on
+ * the column, a card that goes keeps its place, unseen, so that nothing
+ * moves under the hand; once the column is let go, those places fold away
+ * and the cards below slide up.
+ */
+export interface AlertSlot {
+  card: Alert;
+  gone: boolean;
+  /** Gone, and folding away: no card takes this place again. */
+  folding: boolean;
+  /** In the order they were put up; names the card while it is up. */
+  posted: number;
 }
 
-export const [alerts, setAlerts] = createSignal<readonly Alert[]>([]);
+/**
+ * The column with `next` put up: in the place of a card about the same
+ * thing; while the column is held, in the first free place; else at the
+ * foot, or in the oldest card's place when the column is full.
+ */
+export function withAlert(
+  slots: readonly AlertSlot[],
+  next: Alert,
+  held: boolean,
+): AlertSlot[] {
+  const posted = Math.max(0, ...slots.map(s => s.posted)) + 1;
+  const up = slots.flatMap((s, i) => (s.gone ? [] : [i]));
+  const same = up.find(i => slots[i]!.card.key === next.key);
+  const free = slots.findIndex(s => s.gone && !s.folding);
+  const oldest = up.reduce<number | undefined>(
+    (best, i) =>
+      best === undefined || slots[i]!.posted < slots[best]!.posted ? i : best,
+    undefined,
+  );
+  const at =
+    same ??
+    (held && free >= 0
+      ? free
+      : up.length < MAX_ALERTS || oldest === undefined
+        ? slots.length
+        : oldest);
+  const out = [...slots];
+  out[at] = {card: next, gone: false, folding: false, posted};
+  return out;
+}
 
-export function dismissAlert(alert: Alert): void {
-  setAlerts(cards => cards.filter(c => c !== alert));
+/** The column with this card gone: kept in place while the column is
+ * held, folding away if not. Places at its foot are let go at once: no
+ * card is below them. */
+export function withoutAlert(
+  slots: readonly AlertSlot[],
+  posted: number,
+  held: boolean,
+): AlertSlot[] {
+  const out = slots.map(s =>
+    s.posted === posted ? {...s, gone: true, folding: !held} : s,
+  );
+  while (out.at(-1)?.gone) out.pop();
+  return out;
+}
+
+/** The column let go: every place kept for a gone card folds away. */
+export function released(slots: readonly AlertSlot[]): AlertSlot[] {
+  return slots.map(s => (s.gone && !s.folding ? {...s, folding: true} : s));
+}
+
+/** The column with a place that has folded away taken out. */
+export function withoutPlace(
+  slots: readonly AlertSlot[],
+  posted: number,
+): AlertSlot[] {
+  return slots.filter(s => s.posted !== posted || !s.folding);
+}
+
+export const [alerts, setAlerts] = createSignal<readonly AlertSlot[]>([]);
+
+/** Whether the pointer or the keyboard is on the column. */
+const [held, setHeld] = createSignal(false);
+
+export function postAlert(card: Alert): void {
+  setAlerts(slots => withAlert(slots, card, held()));
+}
+
+/** A card, by when it was put up, goes. */
+export function dismissAlert(posted: number): void {
+  setAlerts(slots => withoutAlert(slots, posted, held()));
+}
+
+export function holdAlerts(on: boolean): void {
+  if (on === held()) return;
+  setHeld(on);
+  if (!on) setAlerts(released);
+}
+
+export function foldedAway(posted: number): void {
+  setAlerts(slots => withoutPlace(slots, posted));
 }

@@ -1,0 +1,7 @@
+{
+  // The oracle files, checked apart from the game: they run under node and
+  // Vitest strips their types without checking them.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {"types": ["node"]},
+  "include": [".", "../vitest.oracle.config.ts"]
+}

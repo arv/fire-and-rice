@@ -152,7 +152,7 @@ export function treeRoom(map: MapSnapshot, x: number, y: number): number {
     }
   }
   const north = (y - 1) * map.size + x;
-  if (y > 0 && map.pathLevel[north] !== PathLevel.none) {
+  if (y > 0 && map.pathLevel[north]! >= PathLevel.trail) {
     room = Math.min(room, 0.72);
   }
   return room;
@@ -413,7 +413,7 @@ export function isOpen(
   return (
     map.node[idx] === Node.none &&
     map.buildingAt[idx] === -1 &&
-    map.pathLevel[idx] === PathLevel.none &&
+    map.pathLevel[idx]! < PathLevel.trail &&
     !doors.has(idx) &&
     inPlayArea(map, idx % map.size, (idx / map.size) | 0)
   );
@@ -528,7 +528,7 @@ function besideWood(map: MapSnapshot, x: number, y: number): boolean {
 const SCRUB_BY_WOOD = 0.18;
 const SCRUB_ON_FOREST = 0.36;
 /** And the odd one strayed out on the open meadow. */
-const SCRUB_IN_MEADOW = 0.02;
+const SCRUB_IN_MEADOW = 0.08;
 
 /** Most shrubs are plain green; some are azaleas, which flower in spring, and
  * some are small maples. They too grow in patches. */
@@ -663,6 +663,8 @@ function scatterBase(
       },
     ];
   }
+  const meadow = meadowAt(x, y, terrain, at);
+  if (meadow) return meadow;
   const scrubby =
     terrain === Terrain.forest
       ? SCRUB_ON_FOREST
@@ -693,4 +695,28 @@ function scatterBase(
     );
   }
   return out;
+}
+
+/** Where small stones lie over open meadow (Erik: Northgard "has a lot of
+ * trees and rocks and things everywhere"; the trees are the sim's own, from
+ * mapGen.ts). */
+const MEADOW_STONES = 0.62;
+
+/**
+ * Stones over open meadow. Scenery only: the sim knows none of them, so they
+ * are never quarried and never stand in a building's way. They lie only where
+ * scatter may (isOpen: no node, building, path or doorstep), so building on a
+ * tile clears it. Null leaves the tile to the usual growth.
+ */
+function meadowAt(
+  x: number,
+  y: number,
+  terrain: number,
+  at: (n: number, key: string, low: number, high: number) => Placed,
+): Placed[] | null {
+  if (terrain !== Terrain.flat) return null;
+  if (patchNoise(x, y, 11, 304) > MEADOW_STONES && roll(x, y, 305) < 0.4) {
+    return [at(0, 'fieldStones', 0.8, 1.2), at(1, 'pebbles', 0.8, 1.2)];
+  }
+  return null;
 }

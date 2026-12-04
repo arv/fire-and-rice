@@ -48,3 +48,8 @@
     }
   }
 }
+
+/* The checklist and its unseen sizers (MissionPanel.tsx), the panel wide. */
+.hud .news .mission .stack {
+  display: grid;
+}

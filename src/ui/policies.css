@@ -4,12 +4,26 @@
   color: var(--warn);
 }
 
+/* The one thing in the top bar that gives way when the line is full. */
+.hud button.policy {
+  min-width: 0;
+
+  .words {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+
 /* A popover: the browser centres it and lays it over everything. Never set
  * `display` on it outside :popover-open, which would show it while closed. */
 .hud .policy-sheet {
   box-sizing: border-box;
   width: min(720px, calc(100vw - 32px));
-  max-height: calc(100vh - 32px);
+  /* One height, whatever is being chosen or asked, so that the sheet and
+   * its Close button stay put. */
+  height: min(820px, calc(100vh - 32px));
   margin: auto;
   padding: 14px 16px 16px;
   overflow-y: auto;
@@ -82,8 +96,11 @@
     border-radius: var(--radius);
     background: rgb(255 236 210 / 0.03);
 
+    /* Thicker without growing: what is inside does not move as it is
+     * chosen. */
     &.chosen {
-      border: 2px solid var(--accent);
+      border-color: var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent);
     }
 
     &.passed {
@@ -131,8 +148,10 @@
     margin-top: 10px;
   }
 
+  /* Columns of their own: a choice made does not move the others. */
   table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
     text-align: left;
   }

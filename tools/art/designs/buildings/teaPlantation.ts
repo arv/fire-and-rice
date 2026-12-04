@@ -10,8 +10,14 @@
  * ground wherever it lies: there is no terrace or slab, and the landscape's
  * grass runs up to the field's ragged edge.
  */
-import {house, piece} from '../../recipes/kit.ts';
-import type {BuildingRecipe, WorkPlace} from '../../recipes/types.ts';
+import {pegged} from '../../recipes/earthwork.ts';
+import {house, logStack, piece} from '../../recipes/kit.ts';
+import type {
+  BuildingRecipe,
+  FieldPart,
+  Part,
+  WorkPlace,
+} from '../../recipes/types.ts';
 
 /** The tilled soil, a little over the ground. */
 const SOIL = 0.04;
@@ -93,52 +99,112 @@ export const TEA_ROUND: readonly WorkPlace[] = [
   picking(3, 0.7, 'north'),
 ];
 
+/** The tilled soil's limits: west, east, north and south. */
+const TILLED = [-3.4, 2.9, -3.5, 3.5] as const;
+
+const HEDGES = {
+  ...TEA_HEDGE,
+  dark: 0x1d3816,
+  light: 0x34622a,
+  flush: 0x8aac44,
+  leaves: 38,
+};
+
+const FIELD: FieldPart['field'] = {
+  seed: 23,
+  ground: {
+    half: 4,
+    bank: 0,
+    bed: 0,
+    plots: [],
+    yard: {rect: TILLED, height: SOIL},
+  },
+  grass: 0x5c8a2a,
+  earth: 0x6b5236,
+  mud: 0x5a4430,
+  trodden: 0x7a6446,
+  tufts: 0.5,
+  rows: [],
+  hedges: {lines: TEA_ROWS, ...HEDGES},
+};
+
+/** The shed in the north-east corner, door to the south. */
+function shed(): Part[] {
+  return house({
+    at: [2.4, SOIL, -2.55],
+    size: [2.4, 1.8],
+    height: 1.85,
+    front: ['door'],
+    back: ['plain'],
+    left: ['plain'],
+    right: ['slats'],
+    roof: 'tile',
+    rise: 1.1,
+    eaves: [0.3, 0.4],
+  });
+}
+
+/** The stages the field is made in: the rows are marked out with pegs and
+ * string, the soil is tilled from the north a strip at a time, and young tea,
+ * knee high, is set along each row a stage after its soil is turned. The
+ * shed goes up while the last rows are tilled. The clipped hedges are the
+ * finished field's. */
+const TEA_DUG: readonly Part[][] = Array.from({length: 5}, (_, step) => {
+  const [west, east, north, south] = TILLED;
+  const reach = north + ((south - north) * step) / 4;
+  const tilled = (to: number): number =>
+    ROWS.filter(row => row.z + 0.6 < to).length;
+  const turned = tilled(reach);
+  const planted = tilled(reach - (south - north) / 4);
+  // The hoe and a basket of young plants, at the edge of the turned soil.
+  const front = Math.min(reach + 0.4, south - 0.5);
+  return [
+    {
+      field: {
+        ...FIELD,
+        ground: {
+          ...FIELD.ground,
+          // Before any soil is turned, only the trodden place the shed will
+          // stand on.
+          yard:
+            step === 0
+              ? {rect: [1.0, 3.7, -3.7, -1.2], height: SOIL}
+              : {rect: [west, east, north, reach], height: SOIL},
+        },
+        tufts: 0,
+        hedges:
+          planted > 0
+            ? {
+                lines: TEA_ROWS.slice(0, planted),
+                ...HEDGES,
+                width: 0.4,
+                height: 0.3,
+                leaves: 16,
+              }
+            : undefined,
+      },
+    },
+    ...TEA_ROWS.slice(turned).flatMap(line => pegged(line, 1.6, false)),
+    {
+      ...piece('SM_Prop_Rake_01', [-0.6, 0.02, front], 60),
+      tilt: [82, 0],
+    },
+    piece('SM_Prop_Basket_01', [0.5, 0, front - 0.2], 20, 0.8),
+    piece('SM_Prop_Basket_02', [-1.9, 0, front + 0.1], 70, 0.9),
+    ...(step < 3 ? logStack(1.6, -2.4, 1.8, 1, 0.16) : shed()),
+  ];
+});
+
 const teaPlantation: BuildingRecipe = {
   key: 'teaPlantation',
   name: 'Tea plantation',
   size: 2,
   tell: 'rows of rounded, clipped tea hedges curving across the slope',
   post: TEA_ROUND,
+  dug: TEA_DUG,
   parts: [
-    {
-      field: {
-        seed: 23,
-        ground: {
-          half: 4,
-          bank: 0,
-          bed: 0,
-          plots: [],
-          yard: {rect: [-3.4, 2.9, -3.5, 3.5], height: SOIL},
-        },
-        grass: 0x5c8a2a,
-        earth: 0x6b5236,
-        mud: 0x5a4430,
-        trodden: 0x7a6446,
-        tufts: 0.5,
-        rows: [],
-        hedges: {
-          lines: TEA_ROWS,
-          ...TEA_HEDGE,
-          dark: 0x1d3816,
-          light: 0x34622a,
-          flush: 0x8aac44,
-          leaves: 38,
-        },
-      },
-    },
-    // The shed in the north-east corner, door to the south.
-    ...house({
-      at: [2.4, SOIL, -2.55],
-      size: [2.4, 1.8],
-      height: 1.85,
-      front: ['door'],
-      back: ['plain'],
-      left: ['plain'],
-      right: ['slats'],
-      roof: 'tile',
-      rise: 1.1,
-      eaves: [0.3, 0.4],
-    }),
+    {field: FIELD},
+    ...shed(),
     // The pickers' baskets by the door.
     piece('SM_Prop_Basket_01', [1.35, SOIL, -1.3], 20),
     piece('SM_Prop_Basket_01', [3.35, SOIL, -1.25], 140, 0.85),

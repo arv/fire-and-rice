@@ -89,41 +89,50 @@ export function OpenGames(props: {
           </TipButton>
         )}
       </Show>
-      <Show when={rooms() === null}>
-        <small>The game server cannot be reached.</small>
-      </Show>
-      <Show when={rooms()?.length === 0}>
-        <small>No open games right now.</small>
-      </Show>
-      <Show when={rooms()?.length}>
-        <ul>
-          {/* By position: the list is fetched anew every few seconds, and
-              an open tooltip needs its button to stay. */}
-          <Index each={rooms()}>
-            {room => (
-              <li>
-                <TipButton
-                  class="open"
-                  tip={
-                    room().filled >= room().total
-                      ? 'Every seat is taken.'
-                      : 'Join this room.'
-                  }
-                  inactive={room().filled >= room().total}
-                  onClick={() => props.onJoin(room().code)}
-                >
-                  <span>{room().code}</span>
-                  <small>
-                    {room().filled} of {room().total} seats taken
-                    {room().ai > 0 ? `, ${room().ai} computer` : ''} ·{' '}
-                    {age(room().ageMs)}
-                  </small>
-                </TipButton>
-              </li>
-            )}
-          </Index>
-        </ul>
-      </Show>
+      {/* A box of its own, one size whatever the server says, so that the
+          shelves below stay put as rooms open and close. */}
+      <div class="open-games" aria-label="Open games">
+        <Show
+          when={rooms()?.length}
+          fallback={
+            <small>
+              {rooms() === undefined
+                ? 'Looking for open games…'
+                : rooms() === null
+                  ? 'The game server cannot be reached.'
+                  : 'No open games right now.'}
+            </small>
+          }
+        >
+          <ul>
+            {/* By position: the list is fetched anew every few seconds, and
+                an open tooltip needs its button to stay. */}
+            <Index each={rooms()}>
+              {room => (
+                <li>
+                  <TipButton
+                    class="open"
+                    tip={
+                      room().filled >= room().total
+                        ? 'Every seat is taken.'
+                        : 'Join this room.'
+                    }
+                    inactive={room().filled >= room().total}
+                    onClick={() => props.onJoin(room().code)}
+                  >
+                    <span>{room().code}</span>
+                    <small>
+                      {room().filled} of {room().total} seats taken
+                      {room().ai > 0 ? `, ${room().ai} computer` : ''} ·{' '}
+                      {age(room().ageMs)}
+                    </small>
+                  </TipButton>
+                </li>
+              )}
+            </Index>
+          </ul>
+        </Show>
+      </div>
     </section>
   );
 }

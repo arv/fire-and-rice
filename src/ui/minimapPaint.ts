@@ -57,6 +57,7 @@ const NODES: Readonly<Record<number, Rgb>> = {
 // picked out.
 const PATHS: Readonly<Record<number, Rgb>> = {
   [PathLevel.trail]: rgb(0x96703f),
+  [PathLevel.beaten]: rgb(0x96703f),
 };
 
 /** Buildings take their owner's colour, and people a paler one, so that a

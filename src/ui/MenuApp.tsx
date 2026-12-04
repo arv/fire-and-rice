@@ -14,6 +14,7 @@ import {
   Match,
   Show,
   Switch,
+  createEffect,
   createResource,
   createSignal,
   onCleanup,
@@ -21,6 +22,7 @@ import {
   type JSX,
 } from 'solid-js';
 import {render} from 'solid-js/web';
+import {BUILD_LABEL} from '../app/buildInfo';
 import {HEAD_BYTES} from '../app/fileStore';
 import {missionUrl} from '../app/gameConfig';
 import {dropNote, importDropped} from '../app/importDrop';
@@ -28,6 +30,7 @@ import {readReplayVersion} from '../app/replay';
 import {deleteReplayFile, listReplayFiles} from '../app/replayStore';
 import {backClick, cameFrom, goto, onAddressChange} from '../app/router';
 import {deleteSaveFile, listSaveFiles} from '../app/saveStore';
+import {setUpdateStage} from '../app/serviceWorker';
 import type {LobbyRequest, LobbyResult} from '../net/lobbyClient';
 import {defaultLobbyConfig} from '../protocol/lobby';
 import {REPLAY_VERSION} from '../shared/replayVersion';
@@ -425,8 +428,8 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
           <>
             <header>
               <h1>
-                Rice and Iron
-                <Seal word="米鉄" />
+                Fire and Rice
+                <Seal word="火米" />
               </h1>
               <p>Feed the village. Arm the clan.</p>
             </header>
@@ -453,7 +456,6 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
               >
                 Replays
               </TipButton>
-              <FullscreenButton />
             </div>
           </>
         }
@@ -504,6 +506,8 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
             ? 'Drop a saved game or a replay file here to keep it.'
             : '')}
       </p>
+      <small class="build">{BUILD_LABEL}</small>
+      <FullscreenButton />
     </main>
   );
 }
@@ -544,6 +548,15 @@ function MenuApp(props: {host: MenuHost}): JSX.Element {
   };
   window.addEventListener('popstate', onPop);
   onCleanup(() => window.removeEventListener('popstate', onPop));
+
+  // A room has other people in it, and a reload would walk out on them: no
+  // new version takes the page there. The match it starts may take one
+  // while it loads, as the seat it was given is stashed for a reload.
+  createEffect<boolean>(was => {
+    const inRoom = room() !== null;
+    if (inRoom !== was) setUpdateStage(inRoom ? 'held' : 'menu');
+    return inRoom;
+  }, false);
 
   return (
     <Show when={room()} keyed fallback={<Menu onRoom={enter} />}>

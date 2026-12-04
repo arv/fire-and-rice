@@ -41,7 +41,7 @@ import {
 import {sendInit} from './sync.ts';
 
 /**
- * The Rice and Iron server: rooms, the simulation, and per-client state frames. It
+ * The Fire and Rice server: rooms, the simulation, and per-client state frames. It
  * owns the world — clients send orders and render what they are told, and
  * never hold state their seat has not observed. Lobby traffic is JSON text
  * frames; in-match traffic is the binary protocol from

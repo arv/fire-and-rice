@@ -63,7 +63,7 @@ reading a label, you can tell what the worker is doing.
 - Never `git add -A`; add files by name.
 - This repository is private because it holds licensed art. Never push it, or a
   copy of any model or texture, anywhere else, and never make anything public.
-- Branch from `arv/sengoku-rebuild` and push only your own branch to this
+- Branch from `main` and push only your own branch to this
   repository. No pull request, no merge.
 - Use they/them for Erik.
 - Nothing in `src/sim` changes, nor the replay version: this is only how it looks.

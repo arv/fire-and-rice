@@ -23,8 +23,13 @@ import {
  * middle bank with a sluice board to each plot, fed by a bamboo pipe;
  * fertilising heaps ash on the yard; and the scribe's survey leaves marked
  * stakes at the corners.
+ *
+ * While it is built it is none of these: `dug` shows the plots marked out and
+ * dug one by one, dry and bare (the recipe's own `parts` are the preview's
+ * show of several seasons at once, and are never a site's).
  */
-import {block, house, piece} from '../../recipes/kit.ts';
+import {digging, pegged} from '../../recipes/earthwork.ts';
+import {block, house, logStack, piece} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part, PlantRows} from '../../recipes/types.ts';
 
 /** The beds' height over the ground, the water's, and the yard's: the field
@@ -506,11 +511,54 @@ function field(stages: readonly PaddyStage[], water: boolean): Part[] {
   return parts;
 }
 
+/** Fresh-turned earth: the banks before grass has taken them, and the beds
+ * before any water has stood in them. */
+const DUG = {bank: 0x86714f, bed: 0x65533a};
+
+/** The stages the paddy is dug in: the plots are marked out with pegs and
+ * string, then dug one after another from the north, each inside its new
+ * banks of bare earth, and the shed goes up while the last are dug. There is
+ * no crop and no water in any of them: the field is flooded when it is
+ * done. */
+const PADDY_DUG: readonly Part[][] = Array.from({length: 5}, (_, step) => {
+  const done = PADDY_PLOTS.slice(0, step);
+  const marked = PADDY_PLOTS.slice(step);
+  const next = marked[0];
+  return [
+    {
+      field: {
+        seed: 7,
+        ground: {
+          half: 4,
+          bank: BANK,
+          bed: BED,
+          plots: done.map(p => p.outline),
+          yard: {rect: [1.2, 3.85, -3.85, -1.0], height: YARD},
+        },
+        grass: DUG.bank,
+        earth: EARTH,
+        mud: DUG.bed,
+        trodden: TRODDEN,
+        tufts: 0,
+        rows: [],
+      },
+    },
+    ...marked.flatMap(p => pegged(p.outline, 1.5)),
+    // The diggers are at the plot they dig next, or tidying the last bank.
+    ...(next
+      ? digging(next.rows.x, next.rows.z, step * 50)
+      : digging(1.0, 2.6, 70)),
+    // Timber for the shed waits on the yard until it is put up.
+    ...(step < 3 ? logStack(SHED.x - 0.9, SHED.z + 0.2, 1.8, 1, 0.16) : shed()),
+  ];
+});
+
 const ricePaddy: BuildingRecipe = {
   key: 'ricePaddy',
   name: 'Rice paddy',
   size: 2,
   tell: 'flooded plots in winding banks, rice in rows',
+  dug: PADDY_DUG,
   parts: field(
     [
       {field: 'seedlings', grown: 0, standing: 1},

@@ -6,6 +6,7 @@ import {
   ribbonCover,
   ribbonDistance,
   TRAIL_HALF,
+  trailSpot,
   type PathMap,
 } from './pathRibbon.ts';
 
@@ -13,10 +14,13 @@ const SIZE = 24;
 
 type Trodden = readonly [x: number, y: number];
 
-function mapWith(tiles: readonly Trodden[]): PathMap {
+function mapWith(
+  tiles: readonly Trodden[],
+  level: number = PathLevel.trail,
+): PathMap {
   const pathLevel = new Uint8Array(SIZE * SIZE);
   for (const [x, y] of tiles) {
-    pathLevel[y * SIZE + x] = PathLevel.trail;
+    pathLevel[y * SIZE + x] = level;
   }
   return {size: SIZE, pathLevel};
 }
@@ -114,6 +118,101 @@ describe('path ribbons', () => {
     }
     expect(most).toBeGreaterThan(0.9);
     expect(ribbonCover(lane, 10.5, 12.5)).toBe(0);
+  });
+});
+
+describe('how worn a path is', () => {
+  const run = Array.from({length: 12}, (_, n) => [6 + n, 10] as const);
+  /** The cover over a strip across the lane, summed along it: how much
+   * earth shows. The wobble evens out over the run. */
+  const earth = (level: number): number => {
+    const map = mapWith(run, level);
+    let sum = 0;
+    for (let x = 8; x < 16; x += 0.25) {
+      for (let z = 9.8; z < 11.2; z += 0.05) sum += ribbonCover(map, x, z);
+    }
+    return sum;
+  };
+
+  it('shows: a faint track thin and hardly bare, a beaten trail widest', () => {
+    const faint = earth(PathLevel.faint);
+    const trail = earth(PathLevel.trail);
+    const beaten = earth(PathLevel.beaten);
+    expect(faint).toBeGreaterThan(0);
+    expect(faint).toBeLessThan(trail * 0.3);
+    expect(beaten).toBeGreaterThan(trail * 1.1);
+    // Still a narrow track: Erik's "sized to the people".
+    expect(beaten).toBeLessThan(trail * 1.5);
+  });
+
+  it('never bares a faint track to the earth', () => {
+    const map = mapWith(run, PathLevel.faint);
+    for (let z = 10.2; z < 10.85; z += 0.05) {
+      expect(ribbonCover(map, 10.5, z)).toBeLessThanOrEqual(0.35);
+    }
+  });
+
+  it('eases the width from a trail into a beaten stretch', () => {
+    const map = mapWith(run);
+    for (const [x, y] of run.slice(6)) {
+      map.pathLevel[y * SIZE + x] = PathLevel.beaten;
+    }
+    // Twice as far off the middle as a trail's shoulder reaches is bare
+    // only on the beaten side, and the edge between is neither.
+    const wide = (x: number): number => {
+      let sum = 0;
+      for (let dx = -0.4; dx <= 0.4; dx += 0.1) {
+        sum += ribbonCover(map, x + dx, 10.5 + 0.27);
+        sum += ribbonCover(map, x + dx, 10.5 - 0.27);
+      }
+      return sum;
+    };
+    expect(wide(8.5)).toBeLessThan(wide(12));
+    expect(wide(12)).toBeLessThan(wide(15.5));
+  });
+});
+
+describe('where a walker keeps to a path', () => {
+  it('is the middle of the track as it is painted, on a slant too', () => {
+    const stair: Trodden[] = [];
+    for (let n = 0; n < 8; n++) stair.push([4 + n, 4 + n], [5 + n, 4 + n]);
+    const bent: Trodden[] = [
+      ...Array.from({length: 6}, (_, n) => [3 + n, 16] as const),
+      ...Array.from({length: 6}, (_, n) => [9 + n, 17 + n] as const),
+    ];
+    for (const tiles of [stair, bent]) {
+      const map = mapWith(tiles);
+      const lines = new Map();
+      for (const [x, y] of tiles.slice(1, -1)) {
+        // The sim has the walker at the middle of each tile.
+        const spot = trailSpot(map, x + 0.5, y + 0.5, lines)!;
+        expect(spot).not.toBeNull();
+        expect(ribbonCover(map, spot.x, spot.y)).toBeGreaterThan(0.99);
+        // Not far from where the sim has it.
+        expect(Math.hypot(spot.x - x - 0.5, spot.y - y - 0.5)).toBeLessThan(
+          0.55,
+        );
+      }
+    }
+  });
+
+  it('is nowhere on open ground', () => {
+    expect(trailSpot(lane, 10.5, 12.5, new Map())).toBeNull();
+  });
+
+  it('parts a fork in curves, with every way out joined to the others', () => {
+    // A T: a lane, and a branch south from its middle.
+    const fork = mapWith([
+      ...[8, 9, 10, 11, 12].map(x => [x, 10] as const),
+      [10, 11],
+      [10, 12],
+    ]);
+    // From the branch a curve leads each way along the lane, inside the
+    // square corner a spoke from the tile's middle would turn.
+    expect(ribbonDistance(fork, 10.5 + 0.18, 10.5 + 0.18)).toBeLessThan(0.1);
+    expect(ribbonDistance(fork, 10.5 - 0.18, 10.5 + 0.18)).toBeLessThan(0.1);
+    // And the lane still runs straight through.
+    expect(ribbonDistance(fork, 10.5, 10.5)).toBeLessThan(1e-6);
   });
 });
 

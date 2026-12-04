@@ -109,6 +109,10 @@ const GLYPHS = {
   menu: ['M4 6h16M4 12h16M4 18h16'],
   upgrade: ['M12 20V5M6 11l6-6 6 6'],
   export: ['M12 4v11M7 10l5 5 5-5', 'M5 20h14'],
+  // A storehouse door: the game kept to come back to.
+  save: ['M5 4h11l3 3v13H5z', 'M8 4v5h7V4', 'M8 20v-6h8v6'],
+  // The match again, from the start.
+  replay: ['M4.5 12a7.5 7.5 0 1 0 2.2-5.3', 'M4 4v4h4', 'f:M10 9l5 3-5 3z'],
   demolish: ['M5 7h14M9 7V4h6v3M7 7l1 14h8l1-14M10 11v6M14 11v6'],
   flag: ['M6 21V3', 'f:M6 4h12l-3 4 3 4H6z'],
   home: ['M3 11l9-7 9 7', 'M6 10v10h12V10', 'M10 20v-6h4v6'],
@@ -171,12 +175,14 @@ const GLYPHS = {
     'f:M3 16h4v4H3zM10 16h4v4h-4zM17 16h4v4h-4z',
   ],
   statistics: ['M4 4v16h16', 'M7 15l4-5 3 3 6-7'],
-  // A loudspeaker, with its sound or crossed out.
-  sound: [
-    'M4 9h4l5-4v14l-5-4H4z',
-    'M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11',
+  // Two sliders, each with its knob.
+  settings: [
+    'M4 8h9M17 8h3M4 16h3M11 16h9',
+    'M15 6a2 2 0 1 0 .1 0M9 14a2 2 0 1 0 .1 0',
   ],
-  muted: ['M4 9h4l5-4v14l-5-4H4z', 'M16 9.5l5 5M21 9.5l-5 5'],
+  // Four corners pointing out: fill the screen. Pointing in: come back.
+  expand: ['M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'],
+  shrink: ['M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type GlyphName = keyof typeof GLYPHS;

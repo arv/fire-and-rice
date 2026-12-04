@@ -3,11 +3,10 @@
  * together and answers what is under the pointer.
  */
 import * as THREE from 'three';
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {BuildingSnap} from '../protocol/messages.ts';
 import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
-import {doorTile, footprintOf, isTurned} from '../sim/footprint.ts';
+import {footprintOf} from '../sim/footprint.ts';
 import * as BuildingTypeIds from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Match from '../sim/ids/matchStateEnum.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
@@ -26,13 +25,14 @@ import {FramesInFlight} from './framesInFlight.ts';
 import {GoodsLayer} from './goodsLayer.ts';
 import {GrassField} from './grassField.ts';
 import {Ground} from './ground.ts';
-import {heightAt, rayGround} from './heights.ts';
+import {rayGround} from './heights.ts';
 import {Markers} from './markers.ts';
 import {
   EVENING,
   GHOST_BAD,
   GHOST_OK,
   GROUND_BOUNCE,
+  RAIN_SUN,
   HAZE,
   SKY,
   SKY_LIGHT,
@@ -46,18 +46,18 @@ import {
   WINTER_HAZE,
   WINTER_SKY,
   WINTER_SKY_LIFT,
+  WINTER_SKY_STRENGTH,
   WINTER_SUN,
   WINTER_SUN_DIM,
+  WINTER_SUN_STRENGTH,
 } from './palette.ts';
 import type {Yard} from './pathPaint.ts';
 import {People} from './people.ts';
 import {nearestPerson} from './picking.ts';
-import {angleTurn} from './piles.ts';
 import {RainFall} from './rainFall.ts';
 import {ReachLayer} from './reachLayer.ts';
 import {yearLook} from './seasonLook.ts';
-import type {Mark} from './selectionLayer.ts';
-import {SelectionLayer} from './selectionLayer.ts';
+import {markOf, SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
 import {startMark} from './startMark.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
@@ -144,26 +144,6 @@ function badgePixels(distance: number): number {
   return Math.max(30, Math.min(40, 42 - distance * 0.2));
 }
 
-function outline(colour: number): THREE.Mesh {
-  const bar = (w: number, d: number, x: number, z: number) =>
-    new THREE.BoxGeometry(w, 0.04, d).translate(x, 0.02, z);
-  const bars = [
-    bar(1.04, 0.05, 0, -0.5),
-    bar(1.04, 0.05, 0, 0.5),
-    bar(0.05, 1, -0.5, 0),
-    bar(0.05, 1, 0.5, 0),
-  ];
-  const square = mergeGeometries(bars);
-  for (const b of bars) b.dispose();
-  const mesh = new THREE.Mesh(
-    square,
-    // A signal, not a thing in the scene: its colour is not graded.
-    new THREE.MeshBasicMaterial({color: colour, toneMapped: false}),
-  );
-  mesh.visible = false;
-  return mesh;
-}
-
 /** How far inside a paddy's square its worn earth begins to thin, in tiles. */
 const PADDY_YARD_IN = 0.3;
 
@@ -206,11 +186,6 @@ function yardsOf(buildings: Iterable<BuildingSnap>): Yard[] {
 }
 
 /** A building's footprint, turned as it stands. */
-function markOf(b: BuildingSnap): Mark {
-  const turn = isTurned(b.angle) ? angleTurn(b.angle) : 0;
-  return {...footprintOf(b), turn};
-}
-
 /** Every texture a material draws with: its own, its shader's uniforms and
  * the uniforms three.js compiled it with (which is where an
  * onBeforeCompile's extras end up). */
@@ -282,6 +257,7 @@ export function createMatchView(
   scene.add(sky, sun, sun.target);
   // The light at midwinter: paler and cooler, so that snow comes out white.
   const winterSun = new THREE.Color(WINTER_SUN);
+  const rainSun = new THREE.Color(RAIN_SUN);
   const winterSky = new THREE.Color(WINTER_SKY);
   const winterBounce = new THREE.Color(WINTER_BOUNCE);
   const dayHaze = new THREE.Color(day.haze);
@@ -315,9 +291,9 @@ export function createMatchView(
     );
   const midwinterLight = snowLight(
     winterSun,
-    SUN_STRENGTH * (1 - WINTER_SUN_DIM),
+    WINTER_SUN_STRENGTH * (1 - WINTER_SUN_DIM),
     winterSky,
-    SKY_STRENGTH * (1 + WINTER_SKY_LIFT),
+    WINTER_SKY_STRENGTH * (1 + WINTER_SKY_LIFT),
     0.1,
     new THREE.Vector3(),
   );
@@ -380,8 +356,6 @@ export function createMatchView(
 
   const marks = new SelectionLayer(world.map);
   let hoveredId: EntityId = -1;
-  const ghostBase = outline(GHOST_OK);
-  const ghostDoor = outline(GHOST_OK);
   let selectedId: EntityId = -1;
 
   scene.add(
@@ -398,8 +372,6 @@ export function createMatchView(
     workMarks.group,
     marks.group,
     markers.mesh,
-    ghostBase,
-    ghostDoor,
   );
 
   const mark = (name: string): void => {
@@ -435,6 +407,24 @@ export function createMatchView(
     mark('art-on');
   };
 
+  // For measuring from the dev server's page (tools/art/bench.ts --eval):
+  // the parts of the view, to switch off one at a time. No build has it.
+  if (import.meta.env.DEV) {
+    Object.assign(globalThis, {
+      __match: {
+        scene,
+        renderer,
+        sun,
+        camera,
+        ground,
+        grass,
+        landscape,
+        buildings,
+        people,
+        goods,
+      },
+    });
+  }
   const frames = new FramesInFlight(
     renderer.getContext() as WebGL2RenderingContext,
   );
@@ -451,6 +441,7 @@ export function createMatchView(
 
   const resize = (): void => {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    renderer.getDrawingBufferSize(fog.uniforms.uViewPixels.value);
     markers.resize(canvas.clientWidth, canvas.clientHeight);
     camera.resize();
   };
@@ -629,6 +620,7 @@ export function createMatchView(
       ground.refresh(tiles);
       grass?.refresh(tiles, world.buildings);
       people.prints.refresh(tiles);
+      people.refresh(tiles);
       // A new map, or the editor's brush: lay the reach on it again.
       if (tiles === null) {
         reachPaint.relay();
@@ -690,26 +682,29 @@ export function createMatchView(
       );
       fog.uniforms.uGradeWarm.value = 1 - 0.9 * winterness;
       sun.color.lerpColors(dayLight.sun, winterSun, winterness);
+      // Under rain's gloom the golden sun goes grey.
+      sun.color.lerp(rainSun, 0.6 * gloom);
       sky.color.lerpColors(dayLight.sky, winterSky, winterness);
       sky.groundColor.lerpColors(dayLight.bounce, winterBounce, winterness);
+      // The summer's strengths ease to winter's as winter comes.
+      const sunDay =
+        day.sunStrength + (WINTER_SUN_STRENGTH - day.sunStrength) * winterness;
+      const skyDay =
+        day.skyStrength + (WINTER_SKY_STRENGTH - day.skyStrength) * winterness;
       sun.intensity =
-        day.sunStrength *
-        (1 - WINTER_SUN_DIM * winterness) *
-        (1 - 0.55 * gloom);
+        sunDay * (1 - WINTER_SUN_DIM * winterness) * (1 - 0.55 * gloom);
       // Snow under any light comes out as it does at midwinter.
       snowLight(
         sun.color,
-        day.sunStrength * (1 - WINTER_SUN_DIM * winterness),
+        sunDay * (1 - WINTER_SUN_DIM * winterness),
         sky.color,
-        day.skyStrength * (1 + WINTER_SKY_LIFT * winterness),
+        skyDay * (1 + WINTER_SKY_LIFT * winterness),
         1 - 0.9 * winterness,
         lightNow,
       );
       snowTint.value.copy(midwinterLight).divide(lightNow).multiply(SNOW_WHITE);
       sky.intensity =
-        day.skyStrength *
-        (1 + WINTER_SKY_LIFT * winterness) *
-        (1 - 0.2 * gloom);
+        skyDay * (1 + WINTER_SKY_LIFT * winterness) * (1 - 0.2 * gloom);
       // Winter's haze is pale and cold and comes nearer.
       const haze = scene.fog as THREE.Fog;
       haze.color.lerpColors(dayHaze, winterHaze, winterness);
@@ -744,6 +739,7 @@ export function createMatchView(
       people.frame(units, nowMs, frustum, goods, pace, gameMs);
       landscape.begin(gameMs, frustum);
       buildings.frame(gameMs, goods, markers, frustum);
+      marks.waiting(buildings.waiting);
       landscape.frame(gameMs, frustum, camera.target.x, camera.target.z);
       grass?.frame(frustum);
       rain.frame(gameMs, dt);
@@ -815,9 +811,8 @@ export function createMatchView(
       showMarks();
     },
     setGhost(ghost: Ghost | null) {
-      ghostBase.visible = ghost !== null;
-      ghostDoor.visible = ghost !== null;
       if (!ghost) {
+        marks.placing(null);
         buildingArt.showGhost(null);
         return;
       }
@@ -826,14 +821,19 @@ export function createMatchView(
       const x = ghost.x + side / 2;
       const z = ghost.y + side / 2;
       const place = {type: ghost.building, x: ghost.x, y: ghost.y};
-      const floor = floorUnder(world.map, footprintOf(place));
+      const {kit} = buildingArt;
+      // On the floor it will be built on: a field's is the ground's mean.
+      const floor = floorUnder(
+        world.map,
+        footprintOf(place),
+        kit.isField(ghost.building),
+      );
       const {turn, stage, jetty, pier} = buildings.preview({
         ...place,
         facing: ghost.facing,
         angle: ghost.angle,
       });
       const lifted = stage && {...stage, level: stage.level + 0.02};
-      const {kit} = buildingArt;
       buildingArt.showGhost({
         model: kit.model(ghost.building),
         x: stage?.x ?? x,
@@ -847,17 +847,13 @@ export function createMatchView(
             ? pierPieces(kit, world.map, pier)
             : [],
       });
-      ghostBase.scale.set(side, 2, side);
-      ghostBase.position.set(x, floor + 0.05, z);
-      ghostBase.rotation.y = angleTurn(ghost.angle);
-      const door = doorTile(footprintOf(place), ghost.facing);
-      const dx = door.x + 0.5;
-      const dz = door.y + 0.5;
-      ghostDoor.scale.set(0.7, 2, 0.7);
-      ghostDoor.position.set(dx, heightAt(world.map, dx, dz) + 0.05, dz);
-      for (const mesh of [ghostBase, ghostDoor]) {
-        (mesh.material as THREE.MeshBasicMaterial).color.set(colour);
-      }
+      marks.placing({
+        x: ghost.x,
+        y: ghost.y,
+        side,
+        angle: ghost.angle,
+        ok: ghost.ok,
+      });
     },
     setHover(buildingId) {
       hoveredId = buildingId;

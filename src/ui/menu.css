@@ -140,6 +140,22 @@
     opacity: 0.5;
   }
 
+  /* Full screen: a small square in the page's upper right corner, on every
+     page of the menu, out of the flow so that it moves nothing. */
+  .fullscreen {
+    position: fixed;
+    top: 16px;
+    right: 16px;
+    inline-size: 40px;
+    block-size: 40px;
+    padding: 0;
+
+    .icon {
+      inline-size: 20px;
+      block-size: 20px;
+    }
+  }
+
   /* An installed app, or an F11 window, is full screen already. Some
      browsers report our own full screen here too: then the button stays,
      being the way back. */
@@ -155,6 +171,22 @@
     min-height: 1.4em;
     opacity: 0.65;
     font-size: 0.9em;
+  }
+
+  /* Which build this is: the version and the commit, small at the foot of
+     the page but plain to read over the village, whose ground there is
+     dark at dusk and pale in snow. Written with the page, so it moves
+     nothing. */
+  .build {
+    margin-top: auto;
+    font-size: 13px;
+    line-height: 16px;
+    letter-spacing: 0.02em;
+    opacity: 0.85;
+    text-shadow:
+      0 0 3px #000,
+      0 1px 2px #000;
+    white-space: nowrap;
   }
 
   &.dropping {
@@ -200,6 +232,11 @@
     opacity: 0.65;
   }
 
+  /* What is not there now keeps its place. */
+  .absent {
+    visibility: hidden;
+  }
+
   .icon {
     width: 1.2em;
     height: 1.2em;
@@ -217,6 +254,23 @@
 
     input {
       text-transform: uppercase;
+    }
+  }
+
+  /* The open games: room for four, then it scrolls. */
+  .open-games {
+    box-sizing: border-box;
+    height: 154px;
+    padding: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    border: 1px solid #4a4037;
+    border-radius: 4px;
+
+    > small {
+      display: block;
+      padding: 4px;
     }
   }
 }

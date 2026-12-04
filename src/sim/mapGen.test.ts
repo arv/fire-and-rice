@@ -219,6 +219,27 @@ describe('generated maps', () => {
     expect(bank).toBeGreaterThan(20);
   });
 
+  it('stand trees here and there on the meadow, clear of each home', () => {
+    const {map, starts} = make(2, 1);
+    let flat = 0;
+    let trees = 0;
+    for (let i = 0; i < map.node.length; i++) {
+      const x = i % map.size;
+      const y = (i / map.size) | 0;
+      if (!inPlayArea(map, x, y) || map.terrain[i] !== Terrain.flat) continue;
+      flat++;
+      if (map.node[i] !== Node.tree) continue;
+      trees++;
+      for (const s of starts) {
+        expect(
+          Math.hypot(x + 0.5 - (s.x + 1.5), y + 0.5 - (s.y + 1.5)),
+        ).toBeGreaterThan(3);
+      }
+    }
+    expect(trees / flat).toBeGreaterThan(0.02);
+    expect(trees / flat).toBeLessThan(0.12);
+  });
+
   describe.each([2, 3, 4])('for %i seats', seats => {
     it.each(SEEDS)('seed %i gives every seat what it needs', seed => {
       const {map, starts} = make(seats, seed);

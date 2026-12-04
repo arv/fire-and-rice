@@ -28,10 +28,21 @@ export const Kind = {
 export type Kind = (typeof Kind)[keyof typeof Kind];
 export const KINDS = 6;
 
-/** Where in the year a tick is: 0 at the start of spring, towards 1. */
+/** Where in spring a match's first one opens, as a share of the year: the
+ * snow is gone and the cherries are out (Erik: no snow on the first screen).
+ * Later springs come in from winter, with the snow that lingers. */
+export const FIRST_SPRING = 0.125;
+const SPRING = 0.25;
+
+/** Where in the year a tick is: 0 at the start of spring, towards 1. A
+ * match's first spring is drawn from `FIRST_SPRING` on, a little slower, so
+ * that it meets summer when the sim's does. */
 export function yearPhase(tick: number): number {
   const into = tick % YEAR_TICKS;
-  return (into < 0 ? into + YEAR_TICKS : into) / YEAR_TICKS;
+  const phase = (into < 0 ? into + YEAR_TICKS : into) / YEAR_TICKS;
+  return tick >= 0 && tick < YEAR_TICKS * SPRING
+    ? FIRST_SPRING + phase * (1 - FIRST_SPRING / SPRING)
+    : phase;
 }
 
 /**

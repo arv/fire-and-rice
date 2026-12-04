@@ -6,11 +6,15 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
 
 ## Decisions (2026-11-30)
 
-- The game is called **Rice and Iron** (Erik, 2026-12-03; a home screen's
-  label is "Rice & Iron", which fits). The repository, packages, saves and
+- The game is called **Fire and Rice** (Erik, 2026-12-04; it was Rice and
+  Iron for a day; a home screen's label is "Fire & Rice", and the seal reads
+  火米). The repository, packages, saves and
   storage keys keep their old names.
 - Only the **simulation architecture** survives from the current game.
-- Work happens on `arv/sengoku-rebuild`, cut from `japan`, and **ends up in
+- Work happens on **`main` of the private repo** `arv/serf-sengoku` (its default
+  branch since 2026-12-04, renamed from `arv/sengoku-rebuild`; the local
+  checkout's branch keeps the old name, because its own `main` is the public
+  repo's). It was cut from `japan`, and **ends up in
   `japan`**: merge it there when milestone 1 is ready, after asking Erik.
   `main` and `stable` are left alone.
 - **Square grid.**
@@ -486,7 +490,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | A flatter shore round the home pond (Erik) | Merged: rivers and the sea too, on newly made maps (replay 123) |
 | A seat with no store left stood still for ever, tools in hand (found by `castleOnly.test.ts`) | Fixed: carriers put down what nobody wants (replay 124) |
 | Fire that looks like fire in the smelter, smithy and swordsmith (Erik) | Merged: particle flames over glowing charcoal, the kiln's too (`src/render/art/forgeFire.ts`); no cost at 1440p |
-| A UI where nothing jumps; updates through the service worker, with the version and Git hash on the menu and loading screen (Erik) | In the cloud, `stable-ui` |
+| A UI where nothing jumps; updates through the service worker, with the version and Git hash on the menu and loading screen (Erik) | Merged on to the new HUD: the top bar keeps to one line, cards and numbers keep their room, the game menu is a menu, and a new version takes the page only at the menu or loading screen, never in a room with others |
 | Winter again: trodden snow for paths, snow with form, yards, roofs (Erik: "it just doesn't look very good") | Merged 2026-12-03, with snow hanging over eaves and roofs that thaw over a hearth |
 | A better start screen (Erik: "don't overdo it") | Merged: a live village behind the menu that leans with the mouse; Campaign, Single player, Multiplayer and Replays on screens of their own, with Back and Forward; a random seed, no victory choice, one computer player by default. The map editor's nearly black grass fixed with it. Not tried on a phone |
 | Better-looking workers and fewer of them on the start screen; nobody backing into the kiln (Erik: "more Battle Realms/Northgard") | Merged: villagers with faces, clothes of their own for each trade and a sturdier build ([art.md](art.md)). Soldiers keep the old look |
@@ -501,7 +505,16 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | Start screen: Replays as a small button, carriers on the trail, workers at their buildings (Erik) | Merged: Replays sits beside the map editor; carriers' ways run along the trail and stop on the side they came along; the kiln is turned so its burner is not in front of the fire. The village shows 0.8 to 1.0 s in (was 0.76) |
 | The horse's gaits set against measured horses | Merged; judged from frame sequences |
 | Trails and footprints (Erik) | Merged: trails with a packed middle, paler shoulders, a hollow, pebbles, and wet earth with puddles in rain; sandal and horseshoe prints stamped at the footfalls, lasting in snow. GPU time unchanged at 500 walkers. Not yet seen by Erik in daylight |
-| Workers pick up and put down what they carry (Erik) | Pushed as `pick-up-put-down`, not merged: every load is taken up and set down by hand, in sim time ([art.md](art.md#taking-up-and-setting-down)). Erik has seen films of every case ("looks great"), not yet a match in play; the start screen's carrier that turned left before it turned right is fixed |
+| Where trails go, and carriers on them (Erik: "improve the paths and the way that it determines where the paths go as well as making the carriers use the paths") | On `paths-carriers`, not merged: of equally short ways a walker takes the one nearest the straight line to where it is going, so trails bend at about 27 degrees where they bent at 45 and everyone bound for one door shares a line; trails come in three strengths (faint, trail, beaten) that widen with use and fade by steps; forks and bends are drawn as curves; carriers are drawn on the middle of the trail and keep left to pass. Paddies and buildings still block, so no trail crosses a field. Soldiers under orders go as before; a soldier walking to a garrison's door takes the same shared ways as everyone else. Replay 126 |
+| Scaffolds fitted to each building, fields that are dug (Erik) | Merged 2026-12-04 on the private repo: bamboo and timber scaffolds made from each model, no cage on fields, a paddy site shows no crop or water. Scaffolds seen in play on a woodcutter and a kiln; a paddy being dug not yet seen |
+| Painted colour grade (look build) | Merged 2026-12-04 on the private repo: deep greens, warm shade, a vignette |
+| First spring without snow (Erik) | Merged 2026-12-04: a match opens in late spring, cherries out; later springs keep their lingering snow |
+| Renamed to Fire and Rice (Erik, 2026-12-04) | Done: title, start screen, seal 火米, home-screen label |
+| On Railway (Erik, 2026-12-04) | Live at https://fire-and-rice-sengoku.up.railway.app: project `serf`, environment `sengoku`, service `fire-and-rice`, rooms on its own volume. **A push to `main` of the private repo deploys it** (connected 2026-12-04). Railway has no Chrome, so the finished art is committed in `synty/built`; CI's first build step (`node tools/art/shipArt.mjs --check`) fails a pull request whose committed art is not the art of its sources, and `main` requires CI to pass before a merge. After changing the art's sources: format, run `node tools/art/shipArt.mjs` where there is a Chrome, commit `synty/built`. `tools/deploy/sengoku.mjs --go` still uploads a local build by hand. The other environments are untouched |
+| CI in two parts (Erik, 2026-12-04) | The required check `ci` is format, lint, the art check, typecheck with the build, and the smoke run: under a minute. The whole suite and the oracles run beside it as `tests`, which a merge does not wait for |
+| HUD frames line up (Erik, 2026-12-04) | The minimap is as wide as the side panel and as tall as the build palette; the palette keeps one height on every tab; the Army bar sits on the bottom edge beside it. Full screen is a corner button on the start screen |
+| Frame rate (PR 2, merged 2026-12-04) | A reaper's swathe is cached, the ground skips trail and yard paint where there is none, ground bands of one style go out in one draw. Settings (in Menu) holds the frame counter and the sound; the top bar's Sound button is gone. The softer picture was tried and dropped. 5K zoomed out still runs at 40 to 55 frames a second |
+| Workers pick up and put down what they carry (Erik) | On `pick-up-put-down` (pull request 6), not merged: every load is taken up and set down by hand, in sim time ([art.md](art.md#taking-up-and-setting-down)). Erik has seen films of every case ("looks great"), not yet a match in play; the start screen's carrier that turned left before it turned right is fixed. Replay 127 |
 | Graphics that appear within a second (Erik: "1 second is your screen budget") | Merged: the village shows 0.7 s into a first visit on the Mac (was 3.0) and 1.6 s at 50 Mbit/s (was 12.4); 26 MB sent in place of 61; a small sign in the corner past a second ([art.md](art.md#start-up-and-the-pack)) |
 | Closer to Battle Realms and Northgard: a study with trials to switch on and off | In the cloud, `look-study`; not for merging as it is |
 
@@ -528,6 +541,6 @@ Needs Erik, or a person at the screen:
 - Each task runs in its own session and git worktree.
 - Stay inside the directories you own. A change to a contract is a small
   commit of its own, reported so the others can pick it up.
-- Rebase on `arv/sengoku-rebuild` before reporting done.
+- Rebase on `main` (the private repo's) before reporting done.
 - The coordinating session merges finished branches in, after Erik agrees,
   and reruns the checks on the result.

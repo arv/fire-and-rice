@@ -1,0 +1,40 @@
+/* The settings (SettingsDialog.tsx). The frame and the buttons are every
+ * dialog's (endScreen.css). */
+.hud dialog.settings {
+  min-width: 300px;
+
+  fieldset {
+    display: grid;
+    gap: 8px;
+    margin: 12px 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  legend {
+    padding: 0 0 6px;
+    font-weight: 600;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+  }
+
+  input {
+    margin: 0;
+    accent-color: var(--accent);
+  }
+
+  .sound-volume input {
+    flex: 1;
+  }
+
+  /* Room for "100%", so that the dialog keeps its width. */
+  output {
+    min-width: 4ch;
+    text-align: right;
+  }
+}

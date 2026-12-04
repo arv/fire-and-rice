@@ -10,9 +10,12 @@
  * state would give. A field is a pure function of the walking costs, so
  * dropping or keeping one changes speed, never behaviour.
  *
- * A trail counts for more than it speeds a walker up
- * (TRAIL_ROUTE_PULL), so that routes between neighbouring places
- * join one track instead of wearing their own beside it.
+ * Worn ground counts for more than it speeds a walker up (ROUTE_PULL), so
+ * that routes between neighbouring places join one track instead of wearing
+ * their own beside it. Where the ground leaves a choice of equally short
+ * ways, a route makes for where it goes (routeTo) and not along the grid
+ * first, and routes to one door from the same side of it fall into one
+ * line.
  *
  * A trail worn in or grown over moves some walker's cost in nearly every
  * field, and bringing a big town's fields up to date at once would cost most
@@ -24,12 +27,11 @@ import {tileCount} from '../shared/grid.ts';
 import {TICKS_PER_SECOND} from './defs/time.ts';
 import {
   PATH_SPEED,
+  ROUTE_PULL,
   STEP_COST_DIAGONAL,
   STEP_COST_ORTHOGONAL,
-  TRAIL_ROUTE_PULL,
 } from './defs/trails.ts';
 import {WALK_SPEED} from './defs/units.ts';
-import * as PathLevel from './ids/pathLevelEnum.ts';
 import type {GameMap} from './map.ts';
 import {tileSpeed} from './path.ts';
 import {derived, type World} from './world.ts';
@@ -81,10 +83,8 @@ export function costsOf(map: GameMap): Costs {
   const diag = new Uint8Array(tiles);
   for (let i = 0; i < tiles; i++) {
     if (map.blocked[i]) continue;
-    let speed = tileSpeed(map, i);
-    if (map.pathLevel[i] === PathLevel.trail) {
-      speed *= TRAIL_ROUTE_PULL / PATH_SPEED[PathLevel.trail]!;
-    }
+    const level = map.pathLevel[i]!;
+    const speed = (tileSpeed(map, i) * ROUTE_PULL[level]!) / PATH_SPEED[level]!;
     ortho[i] = Math.min(
       255,
       Math.max(1, Math.round(STEP_COST_ORTHOGONAL / speed)),
@@ -444,6 +444,18 @@ function stepDown(
  * The walk from tile `from` to tile `target` as tile indices without the
  * start, or null if there is no way. The same walk findPath would price, read
  * off the target's field without searching again.
+ *
+ * On open ground many walks cost the same: any order of the same straight
+ * and slanting steps. Of those this takes, at each tile, the step that keeps
+ * nearest the straight line from that tile to the target, and where two are
+ * as near, the lower tile. The choice hangs on the tile and the target
+ * alone, so everybody bound for one door falls into the same lines however
+ * they started, and wears one track. A walk is then straight along the grid
+ * while the target lies nearly ahead, and comes in to it on a slope of one
+ * in two: it bends by 27 degrees where taking the slanting steps first
+ * bends by 45. (The straight line from the start itself would bend less
+ * still, but every start would then have a line of its own, and the wear
+ * spread out between them: tried, and it gave a web of faint tracks.)
  */
 export function routeTo(
   world: World,
@@ -454,10 +466,39 @@ export function routeTo(
   const field = fieldTo(world, target);
   const {ortho, diag} = routing(world).costs;
   const {size} = world.map;
+  const targetX = target % size;
+  const targetY = (target / size) | 0;
   const out: number[] = [];
   let at = from;
   while (at !== target) {
-    const next = stepDown(size, ortho, diag, field, at);
+    const x = at % size;
+    const y = (at / size) | 0;
+    let next = -1;
+    let least = Infinity;
+    let nearest = Infinity;
+    for (let n = 0; n < 8; n++) {
+      const dx = DX[n]!;
+      const dy = DY[n]!;
+      const tx = x + dx;
+      const ty = y + dy;
+      if (tx < 0 || ty < 0 || tx >= size || ty >= size) continue;
+      const to = ty * size + tx;
+      if (field[to] === UNREACHABLE) continue;
+      const slant = dx !== 0 && dy !== 0;
+      if (slant && (ortho[y * size + tx] === 0 || ortho[ty * size + x] === 0)) {
+        continue;
+      }
+      const total = field[to]! + (slant ? diag[to]! : ortho[to]!);
+      if (total > least) continue;
+      // Twice the area of the triangle the tile makes with the line: how
+      // far off the line it is, in whole numbers.
+      const off = Math.abs(dx * (targetY - y) - dy * (targetX - x));
+      if (total < least || off < nearest) {
+        least = total;
+        nearest = off;
+        next = to;
+      }
+    }
     // From a blocked start the first step may climb; after that every step
     // goes down.
     if (next < 0 || (out.length > 0 && field[next]! >= field[at]!)) return null;

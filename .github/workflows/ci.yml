@@ -8,15 +8,25 @@ on:
 permissions:
   contents: read
 
+# A newer commit on a pull request makes the run on the one before it idle
+# talk: it is stopped. Runs on main are each a deploy's record, and stay.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
-  ci:
+  # Well under a minute. A merge that passes it can be built and deployed.
+  check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - &checkout
+        uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
+      - &pnpm
+        uses: pnpm/action-setup@v4
 
-      - uses: actions/setup-node@v4
+      - &node
+        uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: pnpm
@@ -24,10 +34,12 @@ jobs:
             pnpm-lock.yaml
             server/pnpm-lock.yaml
 
-      - name: Install dependencies
+      - &install
+        name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install server dependencies
+      - &install-server
+        name: Install server dependencies
         run: pnpm --dir server install --frozen-lockfile
 
       - name: Check formatting
@@ -36,11 +48,86 @@ jobs:
       - name: Lint
         run: pnpm lint
 
+      # Before the build, which would quietly make the art anew here: a merge
+      # whose committed art is stale cannot be built where there is no Chrome.
+      - name: The committed art is the art of these sources
+        run: node tools/art/shipArt.mjs --check
+
       - name: Typecheck and build
         run: pnpm build
 
-      - name: Test
-        run: pnpm test
-
       - name: Server smoke test
         run: pnpm smoke
+
+  # Every test. They were set beside the required check when they took
+  # eleven minutes; in shards they take three, and a merge waits for them
+  # again (Erik, 2026-12-04).
+  #
+  # A runner plays the files hardly faster than one after another, so they
+  # are dealt out to four. Vitest's own --shard deals by the hash of the
+  # path, which put most of the time in one hand; these are dealt by how
+  # long each file takes. The slowest files are named here, and the last
+  # shard takes every file that is not: a new test file is run without being
+  # listed anywhere.
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, rest]
+    env:
+      SLOW_1: >-
+        src/sim/ai/stalls.test.ts
+        src/protocol/hotCodec.test.ts
+      SLOW_2: >-
+        src/sim/ai/stallsDifficulty.test.ts
+        src/sim/ai/brain.test.ts
+        src/sim/systems/workArea.test.ts
+      SLOW_3: >-
+        src/sim/missions.test.ts
+        src/sim/systems/economyFuzz.test.ts
+        src/sim/systems/upgradesFuzz.test.ts
+        src/sim/ai/difficulty.test.ts
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - *install-server
+
+      - name: Test
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [ "$SHARD" = rest ]; then
+            pnpm test $(printf -- '--exclude %s ' $SLOW_1 $SLOW_2 $SLOW_3)
+          else
+            slow=SLOW_$SHARD
+            pnpm test ${!slow}
+          fi
+
+  oracles:
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - *install-server
+
+      - name: Oracles
+        run: pnpm oracles
+
+  # What a merge into main waits for (the branch's required check, by this
+  # name): every job above, passed.
+  ci:
+    if: always()
+    needs: [check, tests, oracles]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do [ "$result" = success ]; done

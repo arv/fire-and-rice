@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {tileIdx} from '../../shared/grid.ts';
 import {Rng} from '../../shared/rng.ts';
-import {TRAIL_PASS_TICKS} from '../defs/trails.ts';
+import {TRAIL_PASS_TICKS, WEAR_AT, WEAR_KEEPS} from '../defs/trails.ts';
 import * as PathLevel from '../ids/pathLevelEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {playMin} from '../map.ts';
@@ -48,7 +48,7 @@ function trailsPerColumn(first: Walk, second: Walk, later: number): number[] {
   for (let x = first[0] + 4; x <= first[2] - 4; x++) {
     let worn = 0;
     for (let y = 0; y < map.play; y++) {
-      if (map.pathLevel[at(x, y)] === PathLevel.trail) worn++;
+      if (map.pathLevel[at(x, y)]! >= PathLevel.trail) worn++;
     }
     columns.push(worn);
   }
@@ -73,5 +73,56 @@ describe('trails', () => {
   it('leave walkers far apart on tracks of their own', () => {
     const columns = trailsPerColumn([5, 5, 25, 5], [5, 13, 25, 13], later);
     expect(columns).toEqual(columns.map(() => 2));
+  });
+
+  /** The level of a tile walked `walks` times at once, at each fading. */
+  function levelsAfter(walks: number, fadings: number): number[] {
+    const world = bareWorld();
+    const tile = tileIdx(
+      playMin(world.map) + 5,
+      playMin(world.map) + 5,
+      world.map.size,
+    );
+    world.map.wear[tile] = walks;
+    const movement = movementSystem();
+    const levels: number[] = [];
+    for (let n = 1; n <= fadings; n++) {
+      world.tick = TRAIL_PASS_TICKS * n;
+      movement.tick!(world, new Rng(1));
+      levels.push(world.map.pathLevel[tile]!);
+    }
+    return levels;
+  }
+
+  it('show a way walked a few times as a faint track that fades', () => {
+    const levels = levelsAfter(4, 20);
+    expect(levels[0]).toBe(PathLevel.faint);
+    expect(levels.at(-1)).toBe(PathLevel.none);
+    // Once gone it does not come back.
+    expect(levels).toEqual([...levels].sort((a, b) => b - a));
+  });
+
+  it('leave one walk there and back no track at all', () => {
+    expect(levelsAfter(2, 3)).toEqual([0, 0, 0]);
+  });
+
+  it('wear a much walked trail in further, and let it go by the same steps', () => {
+    const levels = levelsAfter(WEAR_AT[PathLevel.beaten]! * 1.2, 60);
+    expect(levels[0]).toBe(PathLevel.beaten);
+    expect(new Set(levels)).toEqual(
+      new Set([
+        PathLevel.beaten,
+        PathLevel.trail,
+        PathLevel.faint,
+        PathLevel.none,
+      ]),
+    );
+    expect(levels).toEqual([...levels].sort((a, b) => b - a));
+  });
+
+  it('hold a level below the wear that earned it, so none flickers', () => {
+    for (const level of [PathLevel.faint, PathLevel.trail, PathLevel.beaten]) {
+      expect(WEAR_KEEPS[level]).toBeLessThan(WEAR_AT[level]!);
+    }
   });
 });

@@ -63,11 +63,11 @@ function List(props: {contest: Contest; hooks: HudHooks}): JSX.Element {
       <h3>
         <GoodIcon good={props.contest.good} />
         {name()}
-        <Show
-          when={props.hooks.onCommand && isChanged(props.contest, chosen())}
-        >
+        {/* Kept, unseen, while the list is as it started. */}
+        <Show when={props.hooks.onCommand}>
           <TipButton
             class="reset"
+            classList={{absent: !isChanged(props.contest, chosen())}}
             tip="Put this list back as it started."
             onClick={() => send(props.contest.good, props.contest.consumers)}
           >
@@ -135,8 +135,14 @@ export function DistributionWindow(props: {hooks: HudHooks}): JSX.Element {
         put one building site ahead of the others, use “Supply first” on its
         panel.
       </p>
-      <Show when={props.hooks.onCommand && speed() === 0 && !standstill()}>
-        <p class="warn">
+      {/* Its line is kept while the game runs, so that the lists below
+          stay put as it is paused. */}
+      <Show when={props.hooks.onCommand}>
+        <p
+          class="warn"
+          classList={{absent: speed() !== 0 || standstill()}}
+          aria-hidden={speed() !== 0 || standstill() ? 'true' : undefined}
+        >
           The game is paused: changes take effect when it runs.
         </p>
       </Show>

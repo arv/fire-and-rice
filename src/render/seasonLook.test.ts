@@ -3,6 +3,7 @@ import {SEASON_TICKS, YEAR_TICKS} from '../sim/defs/seasons.ts';
 import {
   butterflyShare,
   crownSnow,
+  FIRST_SPRING,
   grassTint,
   groundSnow,
   KINDS,
@@ -28,12 +29,24 @@ const at = (season: number, share: number): number =>
 
 describe('the year', () => {
   test('is a function of the tick alone and comes round', () => {
-    expect(yearPhase(0)).toBe(0);
     expect(yearPhase(SEASON_TICKS)).toBeCloseTo(0.25);
     expect(yearPhase(YEAR_TICKS)).toBe(0);
     expect(yearPhase(YEAR_TICKS * 3 + SEASON_TICKS * 2)).toBeCloseTo(0.5);
     expect(yearLook(12345)).toEqual(yearLook(12345));
-    expect(yearLook(77)).toEqual(yearLook(77 + YEAR_TICKS));
+    expect(yearLook(YEAR_TICKS + 77)).toEqual(yearLook(77 + YEAR_TICKS * 2));
+  });
+
+  test('a match opens in a spring with no snow, and meets summer on time', () => {
+    expect(yearPhase(0)).toBe(FIRST_SPRING);
+    expect(yearLook(0).groundSnow).toBe(0);
+    expect(yearLook(0).roofSnow).toBe(0);
+    for (let tick = 1; tick < SEASON_TICKS; tick += 97) {
+      expect(yearPhase(tick)).toBeGreaterThan(yearPhase(tick - 1));
+      expect(yearLook(tick).groundSnow).toBe(0);
+    }
+    expect(yearPhase(SEASON_TICKS - 1)).toBeCloseTo(0.25, 3);
+    // Later springs come in from winter, with the snow that lingers.
+    expect(yearLook(YEAR_TICKS).groundSnow).toBeGreaterThan(0);
   });
 
   test('every curve ends where it began', () => {

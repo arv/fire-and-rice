@@ -86,11 +86,19 @@
  * 124: with no store left, a carrier puts down a load nobody wants, where it
  * was held for ever.
  *
- * 125: a load takes a moment to change hands. A carrier stands at the pile
+ * 125: a generated map has lone trees and small groves out on the meadow, and
+ * a building may stand over a tree off forest ground, which it clears.
+ *
+ * 126: trails wear in by steps (a faint track, a trail, a beaten trail), each
+ * drawing routes more strongly than the last, and of equally short routes a
+ * walker takes the one that makes for the door, so walkers go other ways.
+ * A beaten trail is walked a little faster than a trail.
+ *
+ * 127: a load takes a moment to change hands. A carrier stands at the pile
  * while it takes hold of its load and lifts it, and while it sets it down;
  * a gatherer does the same with what it won, out of its working time.
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 125;
+export const REPLAY_VERSION = 127;

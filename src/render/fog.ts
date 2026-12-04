@@ -41,6 +41,9 @@ export class Fog {
     /** How much of the grade's warm light is left: 1 in the year, less in
      * midwinter, so that snow stays white (seasonLook.ts, `winterLight`). */
     uGradeWarm: THREE.IUniform<number>;
+    /** The drawing buffer's size in pixels, for the vignette; none while it
+     * is 0 (the asset pages, which never set it). */
+    uViewPixels: THREE.IUniform<THREE.Vector2>;
   };
 
   constructor(
@@ -74,6 +77,7 @@ export class Fog {
       uFogSize: {value: size},
       uFogOn: {value: 0},
       uGradeWarm: {value: 1},
+      uViewPixels: {value: new THREE.Vector2(0, 0)},
     };
   }
 
@@ -247,20 +251,36 @@ varying vec2 vFogAt;
 uniform sampler2D uFogMap;
 uniform float uFogSize;
 uniform float uFogOn;
-uniform float uGradeWarm;`,
+uniform float uGradeWarm;
+uniform vec2 uViewPixels;`,
       )
       .replace(
         '#include <dithering_fragment>',
         `#include <dithering_fragment>
 {
   // The grade, in the picture's own colours: the shade goes cool and deep,
-  // the light warm, a touch more colour and a gentle S in the contrast.
+  // the light warm, a touch more colour and a gentle S in the contrast;
+  // then the greens deepened, the darkest shade warmed and a vignette
+  // (Battle Realms' painted look).
   vec3 c = gl_FragColor.rgb;
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   c = mix(vec3(l), c, 1.07);
   c *= mix(vec3(0.88, 0.97, 1.03), mix(vec3(1.0), vec3(1.05, 1.0, 0.92), uGradeWarm), smoothstep(0.08, 0.7, l));
   // Softer in winter's light: the snow's shade stays open.
   c = mix(c, c * c * (3.0 - 2.0 * c), 0.3 * mix(0.55, 1.0, uGradeWarm));
+  // Grass and leaves (green above both red and blue, so not roofs, cloth or
+  // skin) from yellow-green toward a deep, cool green.
+  float green = smoothstep(0.0, 0.12, c.g - max(c.r * 0.92, c.b)) * smoothstep(0.02, 0.2, c.g - c.b);
+  c.r *= 1.0 - 0.16 * green;
+  c *= 1.0 - 0.07 * green;
+  // The darkest shade lifted a little and warm, as in a painting: deep
+  // umber, not black.
+  c = mix(vec3(0.05, 0.035, 0.02) * uGradeWarm + c * 0.94, c, smoothstep(0.0, 0.3, l));
+  // A soft, warm vignette that holds the eye in the middle; gone in winter,
+  // so that snow stays white to the corners.
+  vec2 v = gl_FragCoord.xy / max(uViewPixels, vec2(1.0)) - 0.5;
+  float edge = smoothstep(0.45, 1.0, length(v * vec2(1.0, 0.8)) * 1.3) * step(1.0, uViewPixels.x);
+  c *= mix(vec3(1.0), vec3(0.8, 0.75, 0.7), edge * uGradeWarm);
   gl_FragColor.rgb = clamp(c, 0.0, 1.0);
 }
 if (uFogOn > 0.5) {
