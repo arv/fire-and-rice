@@ -15,6 +15,7 @@ import {MATCH_INTERVAL} from '../defs/logistics.ts';
 import {hashWorld} from '../hash.ts';
 import * as BuildingState from '../ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
+import * as K from '../ids/commandKindEnum.ts';
 import * as GoodId from '../ids/goodIdEnum.ts';
 import * as Node from '../ids/nodeIdEnum.ts';
 import * as Pile from '../ids/pileIdEnum.ts';
@@ -45,6 +46,7 @@ import {
 import {
   checkLedger,
   countGoods,
+  ledgerSlice,
   markLedger,
   type LedgerMark,
 } from './logisticsLedger.ts';
@@ -390,16 +392,17 @@ describe('a gatherer', () => {
     const hands = (): ReturnType<typeof unitRow> =>
       unitRow(worker, handled(world, worker));
     runUntil(world, 3000, () => hands().action === Action.pickUp);
-    // Bending to the log where the tree stood: not in hand, not made yet.
+    // Bending to the log where the tree stood. It is the worker's own from
+    // the moment the tree gave it up; its row has it in hand when it is.
     const start = world.tick;
-    const before = goodCount(countGoods(world), GoodId.log);
+    expect(goodCount(countGoods(world), GoodId.log)).toBe(1);
     let row = hands();
     expect([row.carryGood, row.carryCount]).toEqual([GoodId.log, 0]);
     expect(pileOf(row.flags)).toBe(Pile.ground);
     expect(row.targetDist).toBeGreaterThan(0);
-    runUntil(world, 100, () => worker.carryCount === 1);
+    runUntil(world, 100, () => hands().carryCount === 1);
     expect(world.tick - start).toBe(own.reach);
-    expect(goodCount(countGoods(world), GoodId.log)).toBe(before + 1);
+    expect(goodCount(countGoods(world), GoodId.log)).toBe(1);
     // Lifting, then home, then down on the stack.
     runUntil(world, 100, () => isWalking(worker));
     expect(world.tick - start).toBe(own.reach + own.lift);
@@ -425,19 +428,43 @@ describe('a gatherer', () => {
     expect(Math.abs(world.tick - start - cycle)).toBeLessThan(20);
   });
 
-  it('killed bending to its load has made nothing', () => {
-    const {world, hut, worker} = woodcutter();
-    const mark = markLedger(world);
+  /** A woodcutter bending to the log of the tree it has just felled. */
+  function bending(): ReturnType<typeof woodcutter> {
+    const w = woodcutter();
+    const {world, worker} = w;
     runUntil(
       world,
       3000,
       () => unitRow(worker, handled(world, worker)).action === Action.pickUp,
     );
+    return w;
+  }
+
+  it('killed bending to its load loses that one load, written off', () => {
+    const {world, hut, worker} = bending();
+    const mark = markLedger(world);
+    const lost = (): number =>
+      goodCount(getSlice(world, ledgerSlice).consumed, GoodId.log);
+    const before = lost();
     killUnit(world, worker);
     for (let t = 0; t < 60; t++) tickWorld(world, []);
     expect(goodCount(countGoods(world), GoodId.log)).toBe(0);
+    expect(lost()).toBe(before + 1);
     expect(getSlice(world, tripsSlice).has(hut.id)).toBe(false);
     expect(checkLedger(world, mark)).toEqual([]);
+  });
+
+  it('whose post is closed as it bends to its load brings it home first', () => {
+    const {world, hut, worker} = bending();
+    const mark = markLedger(world);
+    tickWorld(world, [
+      {playerId: 0, cmd: {kind: K.setPaused, buildingId: hut.id, paused: true}},
+    ]);
+    runUntil(world, 3000, () => hut.workerId !== worker.id);
+    // The felled tree's log lies at the door, and nothing was written off.
+    expect(goodCount(hut.outputs, GoodId.log)).toBe(1);
+    expect(goodCount(countGoods(world), GoodId.log)).toBe(1);
+    sound(world, mark);
   });
 
   it('that works where it lives carries what it won to its stack', () => {
@@ -464,7 +491,7 @@ describe('a gatherer', () => {
       unitRow(worker, handled(world, worker));
     runUntil(world, 3000, () => hands().action === Action.pickUp);
     const start = world.tick;
-    runUntil(world, 100, () => worker.carryCount === 1);
+    runUntil(world, 100, () => hands().carryCount === 1);
     expect(world.tick - start).toBe(own.reach);
     // Up, and then to the stack with it: no hands on a pile meanwhile, but
     // the stack is where it is bound.

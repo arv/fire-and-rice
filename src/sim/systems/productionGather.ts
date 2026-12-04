@@ -35,7 +35,9 @@ const GOING = 0;
 const WORKING = 1;
 /** With the load in hand: lifting it (until `until`), then walking home. */
 export const RETURNING = 2;
-/** The work done, bending to what it won: not yet in hand. */
+/** The work done, bending to what it won. That is its own already, as on
+ * the way home: lost with it, and brought home first if its post is closed
+ * (production.ts). Only its hands are not on it yet. */
 export const TAKING = 3;
 /** Home, lowering the load onto the stack at the door: over the last
  * `lower` ticks, having first carried it there if it worked under its own
@@ -259,6 +261,11 @@ export function gather(
       giveUp(world, b, worker);
       return 'idle';
     }
+    // One load, one good, the worker's own: what the node gave up is
+    // never nobody's.
+    produce(world, b.owner, good, 1);
+    worker.carryGood = good;
+    worker.carryCount = 1;
     worker.action = Action.idle;
     trip.phase = TAKING;
     trip.until = world.tick + hands.reach;
@@ -270,10 +277,6 @@ export function gather(
   const [good] = goodEntries(recipe.outputs)[0]!;
 
   if (trip.phase === TAKING) {
-    // One load, one good, in the worker's own hands.
-    produce(world, b.owner, good, 1);
-    worker.carryGood = good;
-    worker.carryCount = 1;
     trip.phase = RETURNING;
     trip.until = world.tick + handlingOf(good, true).lift;
     return 'working';

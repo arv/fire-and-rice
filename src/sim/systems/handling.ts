@@ -3,8 +3,7 @@
  * gathering trip: for whoever draws it (protocol/snapshot.ts). Nothing here
  * changes the world.
  */
-import {buildingDef} from '../defs/buildings.ts';
-import {goodEntries, NO_GOOD} from '../defs/goods.ts';
+import {NO_GOOD} from '../defs/goods.ts';
 import {handlingOf} from '../defs/handling.ts';
 import * as Pile from '../ids/pileIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
@@ -29,8 +28,10 @@ export interface Handled {
   /** `pickUp` or `putDown` while it stands with its hands on the load;
    * undefined while it only walks to the pile. */
   action: Action.pickUp | Action.putDown | undefined;
-  /** What it handles: in hand already, or the good it is there to take. */
+  /** What it handles: in hand already, or the good it is there to take;
+   * and how many of it its hands have. */
   good: GoodId;
+  count: number;
   /** Which pile, and the middle of the tile it is at: the building's door,
    * or the tree, rock, sand or water for `ground`. */
   pile: PileId;
@@ -48,13 +49,18 @@ export function handled(world: World, unit: Unit): Handled | undefined {
   return {
     action,
     good,
+    // What a gatherer has won is its own while it still bends to it.
+    count: found.reaching ? 0 : unit.carryCount,
     pile,
     x: (at % size) + 0.5,
     y: ((at / size) | 0) + 0.5,
   };
 }
 
-type Found = Omit<Handled, 'x' | 'y'> & {at: number};
+type Found = Omit<Handled, 'x' | 'y' | 'count'> & {
+  at: number;
+  reaching?: boolean;
+};
 
 function find(world: World, unit: Unit): Found | undefined {
   const job = getSlice(world, jobsSlice).get(unit.id);
@@ -101,20 +107,17 @@ function find(world: World, unit: Unit): Found | undefined {
   if (!trip) return undefined;
   const home = findBuilding(world, unit.homeId);
   if (!home || home.workerId !== unit.id) return undefined;
-  if (trip.phase === TAKING) {
-    // Not in hand yet: what its work there wins.
-    const won = buildingDef(home.type).recipes[home.recipe]?.outputs ?? {};
-    const [first] = goodEntries(won);
-    if (!first) return undefined;
-    return {
-      action: Action.pickUp,
-      good: first[0],
-      pile: Pile.ground,
-      at: trip.node,
-    };
-  }
   if (unit.carryGood === NO_GOOD) return undefined;
   const good = unit.carryGood;
+  if (trip.phase === TAKING) {
+    return {
+      action: Action.pickUp,
+      good,
+      pile: Pile.ground,
+      at: trip.node,
+      reaching: true,
+    };
+  }
   if (trip.phase === RETURNING) {
     return world.tick <= trip.until
       ? {action: Action.pickUp, good, pile: Pile.ground, at: trip.node}
