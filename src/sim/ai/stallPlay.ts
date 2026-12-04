@@ -5,6 +5,19 @@ import type {AiMatch} from './match.ts';
 
 const SAMPLE = 100;
 
+/**
+ * How long a match is played: VITE_AI_LONG=1 plays an hour. (The test files
+ * read the variable, which only a file vite's types reach can do.)
+ */
+export const playTicks = (long: boolean): number => minutes(long ? 60 : 20);
+/** Seats and the map each is given (defs/mapGen.ts). */
+export const SIZES: readonly {seats: number; size: number}[] = [
+  {seats: 2, size: 80},
+  {seats: 3, size: 92},
+  {seats: 4, size: 100},
+];
+export const SEEDS = [1, 7, 42];
+
 export const LIMITS: StallLimits = {
   idle: minutes(3),
   building: minutes(6),
