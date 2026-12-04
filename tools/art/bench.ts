@@ -4,7 +4,8 @@
  * (tools/crowd/bench.ts), which explains it.
  *
  *   node tools/art/bench.ts http://localhost:5173 [--seconds 8] [--uncapped]
- *       [--size 1440x900] [--dpr 2] [--far] [--trace dir]
+ *       [--size 1440x900] [--dpr 2] [--far] [--trace dir] [--trace-seconds 3]
+ *       [--eval js]
  *       [--setup file.js] [--shots dir] [--json file]
  *       <query>...
  *
@@ -28,21 +29,26 @@ import {parseArgs} from 'node:util';
 const {values, positionals} = parseArgs({
   allowPositionals: true,
   options: {
-    seconds: {type: 'string', default: '8'},
-    uncapped: {type: 'boolean', default: false},
-    size: {type: 'string', default: '1440x900'},
+    'seconds': {type: 'string', default: '8'},
+    'uncapped': {type: 'boolean', default: false},
+    'size': {type: 'string', default: '1440x900'},
     /** Seconds to let the page settle before counting. */
-    settle: {type: 'string', default: '4'},
-    setup: {type: 'string'},
-    shots: {type: 'string'},
-    json: {type: 'string'},
+    'settle': {type: 'string', default: '4'},
+    'setup': {type: 'string'},
+    'shots': {type: 'string'},
+    'json': {type: 'string'},
     /** Device pixels per CSS pixel: 2 is a Retina screen. */
-    dpr: {type: 'string', default: '2'},
+    'dpr': {type: 'string', default: '2'},
     /** The game only: zoom all the way out before counting. */
-    far: {type: 'boolean', default: false},
+    'far': {type: 'boolean', default: false},
     /** A folder for one DevTools trace per query (open it in the
      * Performance panel), taken after the counting. */
-    trace: {type: 'string'},
+    'trace': {type: 'string'},
+    'trace-seconds': {type: 'string', default: '3'},
+    /** JavaScript run in each page once it is up, before the settling: on the
+     * dev server `__match` holds the view's parts (render/matchView.ts), so
+     * `__match.sun.castShadow = false` measures a frame without shadows. */
+    'eval': {type: 'string'},
   },
 });
 const [base, ...queries] = positionals;
@@ -310,6 +316,8 @@ try {
       throw new Error(`${query}: never ready ${state}\n${errors.join('\n')}`);
     }
     const upMs = performance.now() - started;
+    const script = values.eval ?? process.env['BENCH_EVAL'];
+    if (script) await evaluate(script);
     if (game && values.far) {
       await evaluate(`(() => {
         const canvas = document.querySelector('canvas');
@@ -411,7 +419,7 @@ try {
           ],
         },
       });
-      await sleep(Number(process.env['BENCH_TRACE_S'] ?? 3) * 1000);
+      await sleep(Number(values['trace-seconds']) * 1000);
       const done = new Promise<string>(resolve => {
         tracingDone = resolve;
       });
