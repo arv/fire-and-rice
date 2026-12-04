@@ -49,7 +49,8 @@ cpSync(join(root, 'dist'), join(out, 'dist'), {recursive: true});
 const sources = {recursive: true, filter: from => !from.endsWith('.test.ts')};
 cpSync(join(root, 'src'), join(out, 'src'), sources);
 cpSync(join(root, 'server/src'), join(out, 'server/src'), sources);
-for (const file of ['package.json', 'pnpm-lock.yaml']) {
+// The workspace file keeps the server's install its own, here as in the repo.
+for (const file of ['package.json', 'pnpm-lock.yaml', 'pnpm-workspace.yaml']) {
   cpSync(join(root, 'server', file), join(out, 'server', file));
 }
 
