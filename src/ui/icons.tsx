@@ -175,12 +175,11 @@ const GLYPHS = {
     'f:M3 16h4v4H3zM10 16h4v4h-4zM17 16h4v4h-4z',
   ],
   statistics: ['M4 4v16h16', 'M7 15l4-5 3 3 6-7'],
-  // A loudspeaker, with its sound or crossed out.
-  sound: [
-    'M4 9h4l5-4v14l-5-4H4z',
-    'M16.5 9a4.5 4.5 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11',
+  // Two sliders, each with its knob.
+  settings: [
+    'M4 8h9M17 8h3M4 16h3M11 16h9',
+    'M15 6a2 2 0 1 0 .1 0M9 14a2 2 0 1 0 .1 0',
   ],
-  muted: ['M4 9h4l5-4v14l-5-4H4z', 'M16 9.5l5 5M21 9.5l-5 5'],
   // Four corners pointing out: fill the screen. Pointing in: come back.
   expand: ['M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'],
   shrink: ['M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5'],

@@ -3,6 +3,10 @@
  * #ui takes no pointer events; every panel opts in. */
 .hud {
   --gap: 8px;
+  /* How tall the build palette and the minimap both stand, side by side on
+     the bottom edge: the palette's two rows of cards, less on a short
+     window. One height whatever tab is open, so that nothing above moves. */
+  --dock: clamp(170px, 34vh, 218px);
 
   position: absolute;
   inset: 0;
@@ -1018,17 +1022,25 @@
 
 /* ——— The minimap ——— */
 .hud .minimap {
-  /* A square that gives way on a short window. */
-  width: clamp(150px, 30vh, 240px);
-  aspect-ratio: 1;
+  /* As wide as the panel above it and as tall as the build palette across
+     the screen, so that the frames line up. The map is a square in its
+     middle; the help and the overlay buttons stand in the room beside it. */
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--dock);
   flex: none;
   display: grid;
   padding: 4px;
+  /* The room beside the map is the dark of land not yet seen (UNKNOWN in
+     minimapPaint.ts). */
+  background: #090b0e;
 
   > :is(canvas, svg) {
     grid-area: 1 / 1;
-    width: 100%;
+    justify-self: center;
     height: 100%;
+    aspect-ratio: 1;
+    min-width: 0;
     min-height: 0;
   }
 
@@ -1071,6 +1083,7 @@
     place-self: end start;
     z-index: 1;
     display: flex;
+    flex-direction: column;
     gap: 3px;
 
     button {
@@ -1128,17 +1141,29 @@
   min-width: 0;
 }
 
+/* On the bottom edge, beside the palette: the army's bar lowest, and what
+ * comes and goes (a placing hint, the groups) above it. The row wraps in
+ * reverse, so its cross axis runs upward and `flex-start` is the bottom. */
 .hud .bottom-middle {
+  align-self: flex-start;
   display: flex;
-  flex-direction: column;
+  flex-direction: column-reverse;
   align-items: flex-start;
   gap: var(--gap);
   flex: 1 1 200px;
+
+  .army {
+    order: -1;
+  }
 }
 
 .hud .build-menu {
+  box-sizing: border-box;
   max-width: 628px;
+  height: var(--dock);
   padding: 6px;
+  display: flex;
+  flex-direction: column;
 }
 
 .hud .tabs {
@@ -1155,8 +1180,10 @@
 .hud .cards {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 150px));
+  align-content: start;
   gap: 5px;
-  max-height: 30vh;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
 }
 
