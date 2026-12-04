@@ -42,5 +42,8 @@ jobs:
       - name: Test
         run: pnpm test
 
+      - name: Oracles
+        run: pnpm oracles
+
       - name: Server smoke test
         run: pnpm smoke
