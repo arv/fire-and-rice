@@ -157,14 +157,19 @@
     font-size: 0.9em;
   }
 
-  /* Which build this is: the version and the commit, small and quiet at
-     the foot of the page. Written with the page, so it moves nothing. */
+  /* Which build this is: the version and the commit, small at the foot of
+     the page but plain to read over the village, whose ground there is
+     dark at dusk and pale in snow. Written with the page, so it moves
+     nothing. */
   .build {
     margin-top: auto;
-    font-size: 12px;
+    font-size: 13px;
     line-height: 16px;
     letter-spacing: 0.02em;
-    opacity: 0.45;
+    opacity: 0.85;
+    text-shadow:
+      0 0 3px #000,
+      0 1px 2px #000;
     white-space: nowrap;
   }
 
