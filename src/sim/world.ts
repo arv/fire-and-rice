@@ -26,6 +26,7 @@ import {
   footprintCentre,
   footprintOf,
   forEachFootprintTile,
+  givesWayToBuilding,
   resolveAngle,
   type Facing,
 } from './footprint.ts';
@@ -473,8 +474,13 @@ export function placeBuilding(
   forEachFootprintTile(f, (tx, ty) => {
     const idx = tileIdx(tx, ty, world.map.size);
     world.map.buildingAt[idx] = building.id;
-    // A sapling is cleared for it (placementProblem lets one stand there).
-    if (world.map.node[idx] === Node.sapling) {
+    // A sapling or a tree out of the woods is cleared for it
+    // (placementProblem lets one stand there).
+    const node = world.map.node[idx]!;
+    if (
+      node !== Node.none &&
+      givesWayToBuilding(node, world.map.terrain[idx]!)
+    ) {
       world.map.node[idx] = Node.none;
       world.map.nodeAmt[idx] = 0;
     }

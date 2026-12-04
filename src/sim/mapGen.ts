@@ -524,6 +524,23 @@ function placeNodes(map: GameMap, plan: Plan, axes: readonly Vec[]): void {
       map.nodeAmt[s.idx] = nodeDef(Node.tree).amount;
     }
   }
+
+  // Lone trees and small groves out on the meadow, close to home too: they
+  // give way to a building (footprint.ts givesWayToBuilding).
+  for (const spots of sectors) {
+    for (const s of spots) {
+      if (terrain[s.idx] !== Terrain.flat || map.node[s.idx] !== Node.none) {
+        continue;
+      }
+      if (fromHome(s) <= Gen.MEADOW_HOME_ROOM) continue;
+      const grove =
+        noise(s.a, s.b, 9, plan.salt + 41) > Gen.MEADOW_GROVE_THRESHOLD &&
+        scatter(s, 13) < Gen.MEADOW_GROVE_DENSITY;
+      if (!grove && scatter(s, 14) >= Gen.MEADOW_LONE_TREE) continue;
+      map.node[s.idx] = Node.tree;
+      map.nodeAmt[s.idx] = nodeDef(Node.tree).amount;
+    }
+  }
 }
 
 /** A map for `seats` players, fair between them, and their starts. */
