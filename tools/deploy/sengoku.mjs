@@ -44,8 +44,11 @@ for (const made of ['dist', 'src', 'server/src']) {
   rmSync(join(out, made), {recursive: true, force: true});
 }
 cpSync(join(root, 'dist'), join(out, 'dist'), {recursive: true});
-cpSync(join(root, 'src'), join(out, 'src'), {recursive: true});
-cpSync(join(root, 'server/src'), join(out, 'server/src'), {recursive: true});
+// Without the tests: the server runs none, and a copy of them under .cache
+// would be found and run by this checkout's own vitest.
+const sources = {recursive: true, filter: from => !from.endsWith('.test.ts')};
+cpSync(join(root, 'src'), join(out, 'src'), sources);
+cpSync(join(root, 'server/src'), join(out, 'server/src'), sources);
 for (const file of ['package.json', 'pnpm-lock.yaml']) {
   cpSync(join(root, 'server', file), join(out, 'server', file));
 }
