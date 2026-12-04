@@ -506,6 +506,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | Painted colour grade (look build) | Merged 2026-12-04 on the private repo: deep greens, warm shade, a vignette |
 | First spring without snow (Erik) | Merged 2026-12-04: a match opens in late spring, cherries out; later springs keep their lingering snow |
 | Renamed to Fire and Rice (Erik, 2026-12-04) | Done: title, start screen, seal 火米, home-screen label |
+| On Railway (Erik, 2026-12-04) | Live at https://fire-and-rice-sengoku.up.railway.app: project `serf`, new environment `sengoku`, service `fire-and-rice`, rooms on its own volume. Built here and uploaded with `node tools/deploy/sengoku.mjs --go`, since Railway can neither see this history nor make the art. It does not update on a push. The other environments are untouched |
 | Workers pick up and put down what they carry (Erik) | In the cloud, `pick-up-put-down`; nothing pushed yet |
 | Graphics that appear within a second (Erik: "1 second is your screen budget") | Merged: the village shows 0.7 s into a first visit on the Mac (was 3.0) and 1.6 s at 50 Mbit/s (was 12.4); 26 MB sent in place of 61; a small sign in the corner past a second ([art.md](art.md#start-up-and-the-pack)) |
 | Closer to Battle Realms and Northgard: a study with trials to switch on and off | In the cloud, `look-study`; not for merging as it is |
