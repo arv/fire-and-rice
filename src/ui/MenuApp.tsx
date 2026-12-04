@@ -43,6 +43,8 @@ import {FullscreenButton} from './FullscreenButton';
 import {Glyph} from './icons';
 import {Lobby} from './Lobby';
 import {OpenGames} from './OpenGames';
+import {Seal} from './Seal';
+import './theme.css';
 import './menu.css';
 import {replayLabel, saveLabel, type ShelfLabel} from './shelfView';
 import {Info, TipButton} from './Tooltip';
@@ -422,7 +424,10 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
         fallback={
           <>
             <header>
-              <h1>Rice and Iron</h1>
+              <h1>
+                Rice and Iron
+                <Seal word="米鉄" />
+              </h1>
               <p>Feed the village. Arm the clan.</p>
             </header>
             <nav>

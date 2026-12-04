@@ -9,7 +9,8 @@
   max-height: min(640px, calc(100vh - 90px));
   padding: 0;
   color: var(--ink);
-  background: #161311;
+  /* Solid lacquer: a window is read for a while. */
+  --lacquer: var(--lacquer-solid);
 
   &:popover-open {
     display: flex;
@@ -23,11 +24,20 @@
     gap: 12px;
     padding: 8px 8px 8px 14px;
     border-bottom: 1px solid var(--line);
+    /* Faint waves, rising out of the lacquer towards the close button and
+     * clear of the title. */
+    background:
+      linear-gradient(90deg, var(--lacquer-solid) 35%, transparent 80%),
+      var(--seigaiha) 0 0 / 24px 12px;
   }
 
   h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     margin: 0;
     font-size: 17px;
+    letter-spacing: 0.02em;
   }
 
   h3 {
@@ -72,8 +82,9 @@
 
 .hud .contest {
   padding: 8px 9px;
+  background: rgb(255 236 210 / 0.03);
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: var(--radius);
 
   h3 .icon {
     width: 20px;
@@ -212,7 +223,7 @@
       height: 3px;
       margin-right: 4px;
       vertical-align: middle;
-      border-radius: 2px;
+      border-radius: 1px;
     }
   }
 

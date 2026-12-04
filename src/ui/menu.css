@@ -9,7 +9,10 @@
   box-sizing: border-box;
   /* The village is behind it (app/warmStart.ts), and until that is there the
      page's own dark. */
-  color: #efe6d0;
+  color: var(--ink);
+  font-family: var(--text);
+  font-weight: 600;
+  scrollbar-color: var(--line) transparent;
 
   h1,
   h2 {
@@ -29,15 +32,28 @@
     gap: 10px;
   }
 
-  button,
+  /* Buttons are cedar boards (theme.css), their words in the middle. */
+  button {
+    justify-content: center;
+  }
+
+  /* A field is a well cut into the lacquer. */
   input,
   select {
     font: inherit;
     color: inherit;
-    background: #2e2823;
-    border: 1px solid #4a4037;
-    border-radius: 4px;
+    background: var(--well);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+    box-shadow:
+      inset 0 2px 3px rgb(0 0 0 / 0.55),
+      0 1px 0 rgb(255 224 176 / 0.1);
     padding: 5px 10px;
+  }
+
+  :is(input, select):focus-visible {
+    outline: 2px solid var(--warn);
+    outline-offset: 1px;
   }
 
   a {
@@ -65,8 +81,7 @@
       justify-content: space-between;
 
       &:not(:disabled):hover {
-        background: #3a322b;
-        border-color: #8a7a66;
+        border-color: var(--brass);
       }
 
       &:open::picker-icon {
@@ -75,56 +90,53 @@
     }
 
     select::picker-icon {
-      color: #b7a686;
+      color: var(--brass);
       font-size: 0.7em;
     }
 
     select::picker(select) {
       margin-block: 4px;
       padding: 4px;
-      color: #efe6d0;
-      background: #211c18;
-      border: 1px solid #4a4037;
-      border-radius: 6px;
-      box-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
+      color: var(--ink);
+      background: var(--gloss), var(--lacquer-solid);
+      border: 1px solid var(--edge);
+      border-radius: var(--radius);
+      box-shadow:
+        inset 0 0 0 1px rgb(184 147 90 / 0.4),
+        0 8px 24px rgb(0 0 0 / 0.5);
     }
 
     option {
       padding: 6px 8px;
-      border-radius: 4px;
+      border-radius: var(--radius);
 
       &:hover,
       &:focus-visible {
-        background: #3a322b;
+        background: var(--raised);
         outline: none;
       }
 
       &:checked {
-        color: #f0b04a;
+        color: var(--gold);
       }
     }
   }
 
-  button:not(:disabled, [aria-disabled='true']) {
-    cursor: pointer;
-
-    &:not(.info):hover {
-      border-color: #8a7a66;
-    }
+  /* The one to press: vermilion with a gilt edge. */
+  .primary,
+  .primary:where(:not(:disabled, [aria-disabled='true'])):hover {
+    background: var(--sealed);
+    border-color: var(--gilt);
+    color: var(--on-accent);
   }
 
-  .primary {
-    background: #a83e29;
-    border-color: #c94f35;
-
-    &:not(:disabled, [aria-disabled='true']):hover {
-      background: #bb4830;
-      border-color: #e0714f;
-    }
+  .primary:where(:not(:disabled, [aria-disabled='true'])):hover {
+    filter: brightness(1.12);
   }
 
   button:disabled,
   button[aria-disabled='true']:not(.info) {
+    cursor: default;
     opacity: 0.5;
   }
 
@@ -137,14 +149,6 @@
     }
   }
 
-  /* <Info> (Tooltip.tsx): a field's name or a heading, not a button. */
-  button:where(.info) {
-    padding: 0;
-    background: none;
-    border: 0;
-    cursor: help;
-  }
-
   /* The hint under the shelves; its line is always there, so a filing
      message replaces it without moving anything. */
   .drop-note {
@@ -154,7 +158,7 @@
   }
 
   &.dropping {
-    outline: 2px dashed #8a7a66;
+    outline: 2px dashed var(--brass);
     outline-offset: -6px;
   }
 
@@ -226,8 +230,8 @@
   background-image:
     linear-gradient(
       to right,
-      rgb(22 17 14 / 0.92),
-      rgb(22 17 14 / 0.8) 440px,
+      rgb(20 14 10 / 0.92),
+      rgb(20 14 10 / 0.8) 440px,
       transparent 900px
     ),
     linear-gradient(rgb(30 12 20 / 0.5), transparent 35%);
@@ -252,8 +256,10 @@
 
     p {
       margin: 8px 0 0;
-      font-size: 16px;
-      color: #d9c7a4;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--faint);
+      text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
     }
   }
 
@@ -265,13 +271,23 @@
     }
   }
 
+  /* The name in gilt, lit from above, with its seal. */
   h1 {
-    font-size: clamp(40px, 13vw, 56px);
-    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font-size: clamp(40px, 13vw, 62px);
     line-height: 1;
-    letter-spacing: -0.03em;
     white-space: nowrap;
-    text-shadow: 0 2px 14px rgb(0 0 0 / 0.5);
+    color: var(--gilt);
+    text-shadow:
+      0 2px 0 #6b4a1c,
+      0 4px 14px rgb(0 0 0 / 0.65);
+
+    .seal {
+      font-size: 17px;
+      text-shadow: none;
+    }
   }
 
   nav {
@@ -280,30 +296,37 @@
     gap: 10px;
   }
 
+  /* A way in: a lacquer board in the gilt frame, vermilion under the
+     pointer. */
   .place {
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 12px 16px;
-    font-size: 19px;
-    font-weight: 600;
+    padding: 12px 18px;
+    font-size: 22px;
     text-decoration: none;
-    background: rgb(22 17 14 / 0.72);
-    border: 1px solid #4a4037;
-    border-radius: 6px;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+    background: var(--gloss), var(--speck), var(--lacquer);
+    border: 1px solid var(--edge);
+    border-image: var(--frame) 16 / 20px stretch;
+    box-shadow: 0 5px 16px rgb(0 0 0 / 0.5);
 
     small {
+      font-family: var(--text);
       font-size: 14px;
-      font-weight: 400;
+      font-weight: 600;
+      letter-spacing: 0;
+      color: var(--faint);
+      opacity: 1;
     }
 
     &:hover,
     &:focus-visible {
-      background: #a83e29;
-      border-color: #c94f35;
+      color: var(--on-accent);
+      background: var(--gloss), var(--sealed);
 
       small {
-        opacity: 0.9;
+        color: inherit;
       }
     }
   }
@@ -311,10 +334,11 @@
   .new-game {
     flex-direction: column;
     align-items: stretch;
-    padding: 14px;
-    background: rgb(22 17 14 / 0.72);
-    border: 1px solid #4a4037;
-    border-radius: 6px;
+    padding: 16px;
+    background: var(--gloss), var(--speck), var(--lacquer);
+    border: 1px solid var(--edge);
+    border-image: var(--frame) 16 / 20px stretch;
+    box-shadow: 0 5px 16px rgb(0 0 0 / 0.5);
 
     .field {
       display: grid;
@@ -349,9 +373,12 @@
     }
 
     .primary {
+      justify-content: center;
       padding: 10px;
-      font-size: 17px;
-      font-weight: 600;
+      font-family: var(--display);
+      font-size: 19px;
+      font-weight: 400;
+      letter-spacing: 0.03em;
     }
   }
 
@@ -371,7 +398,7 @@
 }
 
 .lobby {
-  background-image: linear-gradient(rgb(22 17 14 / 0.86), rgb(22 17 14 / 0.86));
+  background-image: linear-gradient(rgb(20 14 10 / 0.86), rgb(20 14 10 / 0.86));
 
   section,
   .settings,
@@ -387,12 +414,12 @@
   }
 
   .error {
-    color: #f0a08a;
+    color: #f4a892;
     text-align: center;
   }
 
   .notice {
-    color: #f0b04a;
+    color: var(--gold);
     text-align: center;
   }
 
@@ -424,9 +451,9 @@
       align-items: center;
       gap: 8px;
       padding: 8px 10px;
-      background: #2e2823;
-      border: 1px solid #4a4037;
-      border-radius: 4px;
+      background: var(--board);
+      border: 1px solid var(--edge);
+      border-radius: var(--radius);
     }
 
     .empty {
@@ -439,7 +466,7 @@
       width: 12px;
       height: 12px;
       border-radius: 50%;
-      border: 1px solid #a89f89;
+      border: 1px solid var(--ink);
     }
   }
 
@@ -452,9 +479,10 @@
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
     gap: 10px 20px;
     margin: 0;
-    padding: 12px;
-    border: 1px solid #4a4037;
-    border-radius: 4px;
+    padding: 14px;
+    background: var(--gloss), var(--speck), var(--lacquer);
+    border: 1px solid var(--edge);
+    border-image: var(--frame) 16 / 20px stretch;
 
     .field {
       display: flex;
@@ -482,8 +510,9 @@
     height: 7.5em;
     overflow-y: auto;
     padding: 6px 10px;
-    border: 1px solid #4a4037;
-    border-radius: 4px 4px 0 0;
+    background: var(--well);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius) var(--radius) 0 0;
     overflow-wrap: anywhere;
     user-select: text;
   }
@@ -491,7 +520,7 @@
   .chat-line {
     width: 100%;
     box-sizing: border-box;
-    border-radius: 0 0 4px 4px;
+    border-radius: 0 0 var(--radius) var(--radius);
     border-top: 0;
   }
 }

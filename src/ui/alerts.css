@@ -14,35 +14,40 @@
   }
 }
 
+/* A notice is written on paper (hud.css), its tone in the band at its
+ * left edge and in its icon. */
 .hud .news .alerts .alert {
   display: flex;
   align-items: stretch;
   padding: 0;
-  border-left: 3px solid var(--faint);
+  border-left: 4px solid var(--faint);
   /* How long a notice stays, then how it goes. The end of the fade removes
    * it (Alerts.tsx). */
   animation: alert-leave 1s 20s forwards;
 
   &.warn {
-    border-left-color: var(--warn);
+    /* The band in the gold of the lacquer's warnings; the icon in ink. */
+    border-left-color: var(--gold);
 
     .go > .icon {
       color: var(--warn);
     }
   }
 
+  /* An enemy's or the weather's doing: a vermilion band, and the title in
+   * vermilion ink. */
   &.danger {
     border-left-color: var(--accent);
-    background: rgb(74 28 20 / 0.94);
     animation-delay: 30s;
 
-    .faint {
-      color: #f0cfc3;
+    .go > .icon,
+    strong {
+      color: var(--paper-danger);
     }
   }
 
   &.good {
-    border-left-color: var(--good);
+    border-left-color: var(--leaf);
 
     .go > .icon {
       color: var(--good);

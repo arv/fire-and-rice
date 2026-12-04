@@ -22,15 +22,12 @@
   /* It never takes a click meant for what lies under it. */
   pointer-events: none;
 
-  color: #efe6d0;
-  background: rgb(22 19 17 / 0.97);
-  border: 1px solid #6a5d4f;
-  border-radius: 6px;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.5);
-  font:
-    400 12.5px/1.45 'Space Grotesk',
-    system-ui,
-    sans-serif;
+  /* A slip of washi with ink on it: theme.css gives it the paper and the
+     ink, as it does a notice. */
+  border: 1px solid;
+  border-radius: var(--radius);
+  font: 600 12.5px/1.45 var(--text);
+  text-shadow: none;
   letter-spacing: normal;
   text-align: left;
   text-transform: none;
@@ -44,6 +41,7 @@
     justify-content: space-between;
     gap: 14px;
     font-size: 13.5px;
+    font-weight: 800;
   }
 
   .tip-body {
@@ -53,21 +51,23 @@
 
   .tip-head + .tip-body {
     margin-top: 2px;
-    color: #d6ccb4;
   }
 
   .tip-note {
     display: block;
     margin-top: 4px;
-    color: #f0b04a;
+    color: var(--warn);
   }
 
   kbd {
     font: inherit;
     font-size: 11px;
+    font-weight: 800;
     padding: 0 5px;
-    border: 1px solid #8a7c6a;
-    border-radius: 3px;
+    background: var(--raised);
+    border: 1px solid #6d5a3e;
+    border-radius: var(--radius);
+    box-shadow: none;
     white-space: nowrap;
   }
 }

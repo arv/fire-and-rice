@@ -15,7 +15,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   color: var(--ink);
-  background: rgb(22 19 17 / 0.97);
+  --lacquer: var(--lacquer-solid);
 
   &::backdrop {
     background: rgb(0 0 0 / 0.4);
@@ -36,6 +36,9 @@
   }
 
   h2 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
     font-size: 18px;
   }
 
@@ -76,7 +79,8 @@
     gap: 8px;
     padding: 10px 12px;
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius);
+    background: rgb(255 236 210 / 0.03);
 
     &.chosen {
       border: 2px solid var(--accent);
@@ -118,9 +122,9 @@
   }
 
   button.yes {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff8ea;
+    background: var(--sealed);
+    border-color: var(--gilt);
+    color: var(--on-accent);
   }
 
   > .faint {

@@ -49,9 +49,9 @@
   }
 
   button.accept {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff8ea;
+    background: var(--sealed);
+    border-color: var(--gilt);
+    color: var(--on-accent);
   }
 
   button.accept:hover {

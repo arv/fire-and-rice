@@ -16,6 +16,7 @@ import './endScreen.css';
 import {endView, type EndView} from './endView';
 import type {HudHooks} from './hooks';
 import {Glyph} from './icons';
+import {Seal} from './Seal';
 import {StatisticsPages} from './Statistics';
 import {finalFigures, matchTotals, short, type MatchTotals} from './statsView';
 import {
@@ -48,6 +49,13 @@ import {
   TOTAL_RICE_WORDS,
   WATCH_REPLAY_WORDS,
 } from './tooltipText';
+
+/** The seal by the end screen's title: victory (shō) and defeat (hai). A
+ * match with no winner has none. */
+const END_SEALS: Readonly<Record<string, string>> = {
+  Victory: '勝',
+  Defeat: '敗',
+};
 
 /** What the end screen has to say, if anything. */
 export function useEnd(): () => EndView | null {
@@ -119,7 +127,10 @@ function Report(props: {hooks: HudHooks; onClose: () => void}): JSX.Element {
       onClose={() => props.onClose()}
     >
       <header>
-        <h1 id="report-title">Statistics</h1>
+        <h1 id="report-title">
+          Statistics
+          <Seal word="帳" />
+        </h1>
         <form method="dialog">
           <TipButton
             class="primary"
@@ -173,7 +184,10 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
         aria-describedby="end-reason"
         onClose={() => setEndClosed(props.end().stage)}
       >
-        <h1 id="end-title">{props.end().title}</h1>
+        <h1 id="end-title">
+          {props.end().title}
+          <Seal word={END_SEALS[props.end().title]} />
+        </h1>
         <p id="end-reason">{props.end().reason}</p>
         <Show when={props.end().length}>
           {length => <p class="faint">The match lasted {length()}.</p>}

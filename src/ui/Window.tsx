@@ -6,6 +6,7 @@
  */
 import {Show, createSignal, type JSX} from 'solid-js';
 import {Glyph, type GlyphName} from './icons';
+import {Seal} from './Seal';
 import {TipButton, type TipValue} from './Tooltip';
 import './windows.css';
 
@@ -36,6 +37,8 @@ export function WindowButton(props: {
 export function Window(props: {
   id: string;
   title: string;
+  /** A word in Japanese on a seal by the title: ornament only. */
+  seal?: string;
   children: JSX.Element;
 }): JSX.Element {
   const [open, setOpen] = createSignal(false);
@@ -50,7 +53,10 @@ export function Window(props: {
     >
       <Show when={open()}>
         <header>
-          <h2 id={heading()}>{props.title}</h2>
+          <h2 id={heading()}>
+            {props.title}
+            <Seal word={props.seal} />
+          </h2>
           <TipButton
             class="close"
             aria-label="Close"

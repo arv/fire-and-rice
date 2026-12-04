@@ -1,14 +1,7 @@
-/* The match's interface. Dark lacquer panels, paper-coloured type, vermilion
- * for what is chosen. #ui takes no pointer events; every panel opts in. */
+/* The match's interface. Its materials are tokens (theme.css): lacquer
+ * frames, cedar to press, paper to read, vermilion for what is chosen.
+ * #ui takes no pointer events; every panel opts in. */
 .hud {
-  --ink: #efe6d0;
-  --faint: #a89f89;
-  --lacquer: rgb(22 19 17 / 0.9);
-  --raised: #2e2823;
-  --line: #4a4037;
-  --accent: #c94f35;
-  --warn: #f0b04a;
-  --good: #8fbf6a;
   --gap: 8px;
 
   position: absolute;
@@ -25,17 +18,37 @@
     calc(var(--gap) + var(--safe-bottom, 0px))
     calc(var(--gap) + var(--safe-left, 0px));
   color: var(--ink);
+  font-family: var(--text);
   font-size: 13px;
+  font-weight: 600;
   line-height: 1.35;
   font-variant-numeric: tabular-nums;
+  /* Scrollbars in the lacquer's own colours, not the browser's white. */
+  scrollbar-color: var(--line) transparent;
+
+  strong,
+  b {
+    font-weight: 800;
+  }
 }
 
+/* Lacquer. A small card has a gilt hairline inside its black edge. */
 .hud .panel {
   pointer-events: auto;
-  background: var(--lacquer);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  box-shadow: 0 4px 16px rgb(0 0 0 / 0.35);
+  background: var(--gloss), var(--speck), var(--lacquer);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  box-shadow:
+    inset 0 0 0 1px rgb(184 147 90 / 0.4),
+    0 5px 16px rgb(0 0 0 / 0.5);
+}
+
+/* The big frames wear the whole frame: gilt lines and corner plates, drawn
+ * over the panel's edge as a border image, which takes no room. */
+.hud :is(.topbar, .build-menu, .building-panel, .minimap, .window, dialog),
+.hud .policy-sheet.panel {
+  border-image: var(--frame) 16 / 20px stretch;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.55);
 }
 
 .hud .icon {
@@ -58,64 +71,6 @@
   white-space: nowrap;
 }
 
-.hud button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  font: inherit;
-  color: inherit;
-  background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.hud button:hover {
-  border-color: var(--faint);
-}
-
-/* <Info> (Tooltip.tsx): not dressed as a button. A class of its own, such as
- * .tag or .slot, still dresses it. */
-.hud button:where(.info) {
-  padding: 0;
-  background: none;
-  border: 0;
-  border-radius: 0;
-  cursor: help;
-}
-
-.hud button:focus-visible {
-  outline: 2px solid var(--warn);
-  outline-offset: 1px;
-}
-
-.hud button[aria-pressed='true'],
-.hud button[aria-selected='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #fff8ea;
-
-  .faint {
-    color: inherit;
-  }
-}
-
-.hud button.locked {
-  color: var(--faint);
-  background: transparent;
-  border-style: dashed;
-  cursor: default;
-}
-
-.hud kbd {
-  font: inherit;
-  font-size: 0.85em;
-  padding: 0 4px;
-  border: 1px solid var(--line);
-  border-radius: 3px;
-}
-
 .hud .goods {
   display: inline-flex;
   flex-wrap: wrap;
@@ -134,7 +89,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 22px;
+  gap: 6px 14px;
   padding: 6px 12px;
 }
 
@@ -146,22 +101,29 @@
 }
 
 .hud .season-name {
-  font-weight: 600;
-  font-size: 15px;
+  font-size: 17px;
+  line-height: 1.15;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
 }
 
+/* The season's crest: a gilt medallion whose rim fills as the season
+ * passes. */
 .hud .ring {
   display: grid;
   place-items: center;
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: conic-gradient(var(--accent) var(--p), var(--line) 0);
+  background: conic-gradient(var(--gilt) var(--p), #4a3622 0);
+  box-shadow:
+    0 0 0 1px var(--edge),
+    0 2px 4px rgb(0 0 0 / 0.6);
 
   .icon {
     grid-area: 1 / 1;
     width: 18px;
     height: 18px;
+    color: var(--gilt);
   }
 
   &::before {
@@ -170,7 +132,10 @@
     width: 28px;
     height: 28px;
     border-radius: 50%;
-    background: #1c1815;
+    background: radial-gradient(circle at 50% 30%, #3a2618, #140d09 75%);
+    box-shadow:
+      0 0 0 1px var(--edge),
+      inset 0 1px 2px rgb(0 0 0 / 0.8);
   }
 
   .icon {
@@ -183,9 +148,10 @@
   align-items: center;
   gap: 5px;
   padding: 3px 8px;
-  border-radius: 4px;
-  background: #24405a;
-  color: #d8ecff;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: linear-gradient(#2f5173, #213a54);
+  color: #dfeeff;
 }
 
 .hud .typhoon {
@@ -193,27 +159,52 @@
   align-items: center;
   gap: 5px;
   padding: 3px 8px;
-  border-radius: 4px;
-  background: #6d2b1c;
-  color: #ffe9c9;
-  font-weight: 600;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--sealed);
+  color: var(--on-accent);
+  font-weight: 800;
 }
 
 .hud .stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 18px;
+  gap: 4px 8px;
 }
 
+/* A figure sits in a well cut into the lacquer, behind a gilt medal that
+ * carries its sign. */
 .hud .stat {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  padding: 2px 11px 2px 2px;
   font-size: 15px;
+  font-weight: 800;
+  background: var(--well);
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+  box-shadow:
+    inset 0 2px 3px rgb(0 0 0 / 0.6),
+    0 1px 0 rgb(255 224 176 / 0.1);
 
   .icon {
-    width: 20px;
-    height: 20px;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    padding: 3px;
+    border-radius: 50%;
+    color: #2a1a0a;
+    stroke-width: 2.1;
+    background: radial-gradient(
+      circle at 35% 28%,
+      #f6e2a6,
+      #c29b58 55%,
+      #8a6630
+    );
+    box-shadow:
+      0 0 0 1px var(--edge),
+      inset 0 0 0 1px rgb(255 244 210 / 0.4);
   }
 
   &.warn {
@@ -247,11 +238,11 @@
 
   /* By type: each button's tooltip is its next sibling. */
   button:first-of-type {
-    border-radius: 4px 0 0 4px;
+    border-radius: var(--radius) 0 0 var(--radius);
   }
 
   button:last-of-type {
-    border-radius: 0 4px 4px 0;
+    border-radius: 0 var(--radius) var(--radius) 0;
   }
 }
 
@@ -306,18 +297,35 @@
   flex-direction: column;
   gap: 10px;
 
+  /* The name on a gilt rule that runs out to the right. */
   h2 {
     margin: 0;
-    font-size: 17px;
+    padding-bottom: 2px;
+    font-size: 19px;
+    line-height: 1.1;
+    text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+    background: linear-gradient(90deg, var(--brass), transparent) bottom / 100%
+      1px no-repeat;
   }
 
+  /* A section's head, its rule running out beside it. */
   h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
     margin: 0 0 4px;
     font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
+    font-weight: 800;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
-    color: var(--faint);
+    color: var(--brass);
+
+    &::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, rgb(184 147 90 / 0.5), transparent);
+    }
   }
 }
 
@@ -326,16 +334,19 @@
   align-items: center;
   gap: 7px;
   padding: 6px 8px;
-  border-radius: 4px;
-  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--well);
+  box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.5);
 
   &.good .icon {
     color: var(--good);
   }
 
   &.warn {
-    background: #4a3517;
+    background: linear-gradient(#5a3f18, #453010);
     color: #ffdfa6;
+    box-shadow: inset 0 1px 0 rgb(255 224 176 / 0.2);
   }
 
   &.idle {
@@ -368,8 +379,9 @@
   align-items: center;
   gap: 4px;
   padding: 1px 6px;
+  background: var(--well);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--radius);
 
   &.warn {
     color: var(--warn);
@@ -392,9 +404,12 @@
   align-items: center;
   gap: 6px;
   padding: 5px 9px;
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  background: var(--raised);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--well);
+  box-shadow:
+    inset 0 2px 3px rgb(0 0 0 / 0.5),
+    0 1px 0 rgb(255 224 176 / 0.08);
 
   > .icon {
     width: 22px;
@@ -406,6 +421,7 @@
     color: var(--warn);
     background: transparent;
     border-style: dashed;
+    box-shadow: none;
   }
 
   .badge {
@@ -414,8 +430,8 @@
     right: -7px;
     width: 15px;
     height: 15px;
-    background: #1c1815;
-    border-radius: 3px;
+    background: var(--lacquer-solid);
+    border-radius: var(--radius);
   }
 }
 
@@ -440,13 +456,16 @@
 
 .hud .bar {
   height: 7px;
-  border-radius: 4px;
-  background: var(--line);
+  border-radius: var(--radius);
+  background: #0d0907;
+  box-shadow:
+    inset 0 1px 2px #000,
+    0 1px 0 rgb(255 224 176 / 0.14);
   overflow: hidden;
 
   > div {
     height: 100%;
-    background: var(--good);
+    background: linear-gradient(#c3e296, var(--good) 45%, #6f914a);
     /* Snapshots come in steps: this smooths them. */
     transition: width 300ms linear;
 
@@ -534,16 +553,18 @@
   label {
     display: block;
     padding: 4px;
-    border: 1px solid var(--raised);
-    border-radius: 4px;
+    font-weight: 700;
+    background: var(--well);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
     text-align: center;
     cursor: pointer;
     color: var(--faint);
 
     &:has(:checked) {
-      color: inherit;
-      background: var(--raised);
-      border-color: var(--good);
+      color: var(--on-accent);
+      background: var(--sealed);
+      border-color: var(--gilt);
     }
 
     &:has(:focus-visible) {
@@ -640,7 +661,7 @@
   list-style: none;
 
   li {
-    border-radius: 4px;
+    border-radius: var(--radius);
     color: var(--faint);
 
     & + li {
@@ -697,7 +718,7 @@
   }
 
   .danger:hover {
-    background: #6d2b1c;
+    background: var(--sealed);
   }
 
   /* What demolishing gives back. */
@@ -755,7 +776,7 @@
     > span {
       display: block;
       height: 100%;
-      background: var(--good);
+      background: linear-gradient(#c3e296, var(--good) 45%, #6f914a);
     }
   }
 }
@@ -826,11 +847,6 @@
 
     button {
       padding: 3px;
-      background: var(--lacquer);
-    }
-
-    button[aria-pressed='true'] {
-      background: var(--accent);
     }
   }
 
@@ -905,11 +921,6 @@
 
   button {
     padding: 4px 9px;
-    background: transparent;
-  }
-
-  button[aria-selected='true'] {
-    background: var(--accent);
   }
 }
 
@@ -942,7 +953,8 @@
   justify-content: space-between;
   gap: 6px;
   width: 100%;
-  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.25;
 }
 
 .hud .card-note {
@@ -955,8 +967,10 @@
 
 /* Plain figures, never boxed: a box is how a key looks. */
 .hud .footprint {
+  font-family: var(--text);
   font-size: 11px;
-  font-weight: 400;
+  font-weight: 600;
+  letter-spacing: 0;
   white-space: nowrap;
 }
 
@@ -965,7 +979,8 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 2px 10px;
-  margin: 0 3px 5px;
+  /* A pixel less than it was: the new face sets half a pixel taller. */
+  margin: 0 3px 4px;
   font-size: 12px;
 }
 
@@ -989,7 +1004,7 @@
   border-radius: 2px;
   background: var(--warn);
   box-shadow: 0 0 0 1px var(--warn);
-  color: #1c1815;
+  color: var(--lacquer-solid);
 }
 
 .hud .placing {
@@ -1026,12 +1041,8 @@
   flex-wrap: wrap;
   gap: 4px;
 
-  .group {
-    background: var(--lacquer);
-  }
-
   .group[aria-pressed='true'] {
-    background: var(--accent);
+    background: var(--sealed);
   }
 }
 

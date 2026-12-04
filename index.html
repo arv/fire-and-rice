@@ -23,20 +23,21 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <title>Rice and Iron</title>
-    <!-- Space Grotesk is served from our own origin (public/fonts, OFL): the
+    <!-- The faces are served from our own origin (public/fonts, OFL): the
          game has to look the same with the network switched off, and a
          cross-origin-isolated page has no business depending on someone
-         else's CDN for its typeface. -->
+         else's CDN for its typeface.
+         Nunito is what the menu and the match are read in, and Lilita One
+         what their names and titles are set in (src/ui/theme.css): both are
+         preloaded, since the start screen waits for them. Space Grotesk is
+         the editor's and the replay list's, and loads when they ask. -->
     <link
       rel="preload"
       as="font"
       type="font/woff2"
-      href="/fonts/space-grotesk-latin.woff2"
+      href="/fonts/nunito-latin.woff2"
       crossorigin
     />
-    <!-- Lilita One (the signpost's lettering) and Nunito (its small text),
-         OFL, self-hosted like the rest. Lilita is preloaded: it is every
-         word on the start screen, and the signpost's boards wait for it. -->
     <link
       rel="preload"
       as="font"
@@ -92,11 +93,11 @@
           U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
           U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
       }
-      /* One variable file per subset covers the 700–900 the boards use. */
+      /* One variable file per subset covers the 500–900 the interface uses. */
       @font-face {
         font-family: 'Nunito';
         font-style: normal;
-        font-weight: 700 900;
+        font-weight: 500 900;
         font-display: block;
         src: url('/fonts/nunito-latin.woff2') format('woff2');
         unicode-range:
@@ -107,7 +108,7 @@
       @font-face {
         font-family: 'Nunito';
         font-style: normal;
-        font-weight: 700 900;
+        font-weight: 500 900;
         font-display: block;
         src: url('/fonts/nunito-latin-ext.woff2') format('woff2');
         unicode-range:
@@ -336,8 +337,8 @@
         margin: 0;
         height: 100%;
         overflow: hidden;
-        background: #0e1210;
-        font-family: 'Space Grotesk', system-ui, sans-serif;
+        background: #140f0c;
+        font-family: 'Nunito', 'Space Grotesk', system-ui, sans-serif;
         /* This is a game, not a document: a drag is the camera or a
            marquee and a long-press is a command, and none of it should
            paint blue highlight across the HUD. The -webkit- twin is for
@@ -503,7 +504,7 @@
         z-index: 20;
         display: grid;
         place-items: center;
-        background: #0e1210;
+        background: #140f0c;
         color: #eddfb6;
         opacity: 0;
         visibility: hidden;
@@ -542,7 +543,8 @@
       }
       #loading .word {
         margin: 0;
-        font-size: 17px;
+        font-family: 'Lilita One', 'Nunito', system-ui, sans-serif;
+        font-size: 19px;
         line-height: 28px;
         letter-spacing: 0.04em;
       }
@@ -551,7 +553,7 @@
         width: 100%;
         height: 8px;
         border: 0;
-        border-radius: 4px;
+        border-radius: 1px;
         overflow: hidden;
         color: #eddfb6;
         background: rgba(237, 223, 182, 0.16);
@@ -582,7 +584,7 @@
         display: none;
         place-items: center;
         color: #eddfb6;
-        background: #0e1210;
+        background: #140f0c;
         text-align: center;
         padding: 2rem;
       }

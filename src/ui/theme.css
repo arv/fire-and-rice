@@ -1,0 +1,231 @@
+/* The look the match's interface and the start menu share
+ * (docs/rebuild/hud.md): what things are made of, as tokens.
+ *
+ * - Black lacquer frames every panel, gilt at its edge, with a gilt plate
+ *   on each corner of the big frames.
+ * - Cedar is what is picked up or pressed: buttons, cards, keys.
+ * - Washi paper is what is written to the player, in ink.
+ * - Vermilion is what is chosen, as a seal is.
+ */
+:root {
+  --ink: #f6ecd4;
+  --faint: #c2b596;
+  --title: #f3dfae;
+  --lacquer: rgb(27 19 14 / 0.95);
+  --lacquer-solid: #1b130e;
+  --well: rgb(0 0 0 / 0.36);
+  --raised: #3a2a1e;
+  --line: #56422f;
+  --edge: #0a0706;
+  --brass: #b8935a;
+  --gilt: #e9cf8e;
+  --accent: #b9412a;
+  --on-accent: #fff6e8;
+  --gold: #efb850;
+  --leaf: #9cc470;
+  --warn: var(--gold);
+  --good: var(--leaf);
+  --paper: #ecdfc2;
+  --paper-ink: #2b2119;
+  --paper-faint: #5f5040;
+  --paper-line: #b9a37a;
+  --paper-warn: #7d4a00;
+  --paper-danger: #9c2f1c;
+  --paper-good: #3a6126;
+  --radius: 3px;
+
+  /* Lilita One for what is a name or a title; Nunito for everything read
+   * or counted (its figures are all one width). Both are in public/fonts. */
+  --display: 'Lilita One', 'Nunito', system-ui, sans-serif;
+  --text: 'Nunito', 'Space Grotesk', system-ui, sans-serif;
+
+  /* The frame, drawn as a border image over the edge of a panel: it takes
+   * no room. */
+  --frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%23f0d795'/%3E%3Cstop offset='.5' stop-color='%23b8935a'/%3E%3Cstop offset='1' stop-color='%237d5c2a'/%3E%3C/linearGradient%3E%3Cg id='p'%3E%3Cpath d='M1 1h14v2.5H6.5L3.5 6.5V15H1z' fill='url(%23g)' stroke='%232a1a08' stroke-width='.6'/%3E%3Ccircle cx='3.6' cy='3.6' r='1' fill='%234a3212'/%3E%3Ccircle cx='3.3' cy='3.3' r='.45' fill='%23f6e2a8'/%3E%3C/g%3E%3C/defs%3E%3Crect x='.5' y='.5' width='47' height='47' fill='none' stroke='%230a0706'/%3E%3Crect x='1.75' y='1.75' width='44.5' height='44.5' fill='none' stroke='%23a8834a' stroke-width='1.5'/%3E%3Crect x='3' y='3' width='42' height='42' fill='none' stroke='%230a0706'/%3E%3Cuse href='%23p'/%3E%3Cuse href='%23p' transform='matrix(-1 0 0 1 48 0)'/%3E%3Cuse href='%23p' transform='matrix(1 0 0 -1 0 48)'/%3E%3Cuse href='%23p' transform='matrix(-1 0 0 -1 48 48)'/%3E%3C/svg%3E");
+  --speck: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .72 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  --fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .12 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .42' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0 0 0 -.15'/%3E%3C/filter%3E%3Crect width='200' height='64' filter='url(%23n)'/%3E%3C/svg%3E");
+  /* Seigaiha, the waves, for a strip with nothing small written on it. */
+  --seigaiha: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='12' fill='none' stroke='%23b8935a' stroke-opacity='.2'%3E%3Cg id='w'%3E%3Ccircle cx='12' cy='12' r='11'/%3E%3Ccircle cx='12' cy='12' r='7.5'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3C/g%3E%3Cuse href='%23w' x='-12' y='-6'/%3E%3Cuse href='%23w' x='12' y='-6'/%3E%3C/svg%3E");
+
+  /* Lacquer: light from above, dark at the foot, a little dust in it. */
+  --gloss: linear-gradient(
+    rgb(255 226 180 / 0.11),
+    rgb(255 226 180 / 0.02) 30%,
+    transparent 60%,
+    rgb(0 0 0 / 0.24)
+  );
+  /* Cedar, for a thing that is pressed: a lit upper edge, the grain, and
+   * the board. */
+  --board:
+    linear-gradient(rgb(255 224 176 / 0.28) 0 1px, transparent 1px 100%),
+    var(--grain), linear-gradient(#523b29, #35251a);
+  --board-lit:
+    linear-gradient(rgb(255 224 176 / 0.4) 0 1px, transparent 1px 100%),
+    var(--grain), linear-gradient(#5b4330, #3c2a1d);
+  /* The same thing chosen: vermilion lacquer, pressed in. */
+  --sealed:
+    linear-gradient(rgb(0 0 0 / 0.28), transparent 4px),
+    linear-gradient(#b33f28, #93301d);
+}
+
+/* ——— What the match and the menu both wear ——— */
+
+/* Washi: what is written to the player, in ink. The tokens are redefined
+ * on it, so that what lies on paper (buttons, keys, faint words) is inked
+ * too. Notices, a mission's orders, a rival's offer; and the tooltip on
+ * every screen, the editor's and the replays' too. */
+:is(.hud, .menu) :is(.paper, .news .alert, .news .mission, .news .offer),
+.tip {
+  --ink: var(--paper-ink);
+  --faint: var(--paper-faint);
+  --title: var(--paper-ink);
+  --warn: var(--paper-warn);
+  --good: var(--paper-good);
+  --raised: #dccdaa;
+  --well: rgb(90 60 20 / 0.12);
+  --line: var(--paper-line);
+  --board:
+    linear-gradient(rgb(255 255 255 / 0.6) 0 1px, transparent 1px 100%),
+    linear-gradient(#f4ead1, #d9caa5);
+  --board-lit:
+    linear-gradient(rgb(255 255 255 / 0.8) 0 1px, transparent 1px 100%),
+    linear-gradient(#fbf3de, #e3d5b2);
+
+  color: var(--ink);
+  background:
+    linear-gradient(
+      rgb(255 255 255 / 0.25),
+      transparent 40%,
+      rgb(120 85 30 / 0.1)
+    ),
+    var(--fibre), var(--paper);
+  border-color: #2e2118;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.4),
+    0 4px 12px rgb(0 0 0 / 0.45);
+
+  button {
+    border-color: #6d5a3e;
+    text-shadow: none;
+  }
+
+  button:focus-visible {
+    outline-color: var(--paper-ink);
+  }
+}
+
+/* A name or a title: the display face, gilt on lacquer and ink on paper.
+ * Lilita One has one weight. */
+:is(.hud, .menu) :is(h1, h2, .season-name, .card-name, .place) {
+  font-family: var(--display);
+  font-weight: 400;
+  letter-spacing: 0.02em;
+  color: var(--title);
+}
+
+/* A seal (hanko) by a heading: a word in Japanese, for ornament only. The
+ * heading beside it says the same in English. */
+:is(.hud, .menu) .seal {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  height: 1.6em;
+  padding: 0 0.3em;
+  box-sizing: border-box;
+  font-family:
+    'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', 'Noto Serif CJK JP',
+    serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.05em;
+  color: var(--on-accent);
+  background: var(--accent);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 0 0 1.5px rgb(255 246 232 / 0.55),
+    0 1px 2px rgb(0 0 0 / 0.5);
+  rotate: -3deg;
+}
+
+/* A button is a cedar board: lit along its upper edge, lighter under the
+ * pointer, and set down a hair while it is held. */
+:is(.hud, .menu) button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  background: var(--board);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.55);
+  cursor: pointer;
+}
+
+:is(.hud, .menu)
+  button:where(:not(.info, .locked, [aria-disabled='true'])):hover {
+  background: var(--board-lit);
+  border-color: var(--brass);
+}
+
+:is(.hud, .menu)
+  button:where(:not(.info, .locked, [aria-disabled='true'])):active {
+  translate: 0 1px;
+}
+
+/* <Info> (Tooltip.tsx): not dressed as a button. A class of its own, such as
+ * .tag or .slot, still dresses it. */
+:is(.hud, .menu) button:where(.info) {
+  padding: 0;
+  font-weight: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  text-shadow: none;
+  cursor: help;
+}
+
+:is(.hud, .menu) button:focus-visible {
+  outline: 2px solid var(--warn);
+  outline-offset: 1px;
+}
+
+/* Chosen: vermilion lacquer with a gilt edge, pressed in. */
+:is(.hud, .menu) button[aria-pressed='true'],
+:is(.hud, .menu) button[aria-selected='true'] {
+  background: var(--sealed);
+  border-color: var(--gilt);
+  color: var(--on-accent);
+
+  .faint,
+  .card-name {
+    color: inherit;
+  }
+}
+
+/* Not to be had yet: a bare, unlit board. */
+:is(.hud, .menu) button.locked {
+  color: var(--faint);
+  background: var(--well);
+  border-color: rgb(0 0 0 / 0.55);
+  text-shadow: none;
+  cursor: default;
+}
+
+/* A key cap. Its lower edge is drawn inside, so the line keeps its height. */
+:is(.hud, .menu) kbd {
+  font: inherit;
+  font-size: 0.85em;
+  font-weight: 800;
+  padding: 0 4px;
+  background: var(--raised);
+  border: 1px solid var(--edge);
+  box-shadow:
+    inset 0 1px 0 rgb(255 224 176 / 0.25),
+    inset 0 -2px 0 rgb(0 0 0 / 0.35);
+  border-radius: var(--radius);
+}

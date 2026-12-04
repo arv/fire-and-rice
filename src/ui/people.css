@@ -38,10 +38,6 @@
     margin-top: 6px;
   }
 
-  .keep[aria-pressed='true'] {
-    background: var(--accent);
-  }
-
   .step {
     min-width: 24px;
     justify-content: center;

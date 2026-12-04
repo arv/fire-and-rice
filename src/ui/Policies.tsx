@@ -20,6 +20,7 @@ import {
   POLICY_CHOICES,
   type PolicyChoice,
 } from './policyView';
+import {Seal} from './Seal';
 import {useMe} from './standing';
 import {mission, myPlayerId, players, speed, standstill} from './store';
 import {TipButton} from './Tooltip';
@@ -215,7 +216,10 @@ export function PolicySheet(props: {hooks: HudHooks}): JSX.Element {
       }}
     >
       <header>
-        <h2>Policies</h2>
+        <h2>
+          Policies
+          <Seal word="法度" />
+        </h2>
         <TipButton
           tip="Close this."
           popovertarget={POLICY_SHEET_ID}

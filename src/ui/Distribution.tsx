@@ -128,7 +128,7 @@ function SmithyLink(props: {hooks: HudHooks}): JSX.Element {
 
 export function DistributionWindow(props: {hooks: HudHooks}): JSX.Element {
   return (
-    <Window id={ID} title="Distribution">
+    <Window id={ID} title="Distribution" seal="配分">
       <p class="faint">
         Whoever has nothing to work with is served first. The order here decides
         between buildings that are equally short, and who is topped up first. To

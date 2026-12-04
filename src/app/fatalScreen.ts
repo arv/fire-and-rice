@@ -29,7 +29,7 @@ let fatalShown = false;
 const BUTTON_CSS =
   'font:inherit;font-size:15px;padding:10px 26px;margin:10px 6px 0;cursor:pointer;' +
   'color:#f7e9c0;background:rgba(229,196,105,0.13);border:1px solid rgba(229,196,105,0.5);' +
-  'border-radius:11px;';
+  'border-radius:2px;';
 
 export function showFatal(
   message: string,

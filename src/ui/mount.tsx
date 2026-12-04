@@ -1,4 +1,5 @@
 import {render} from 'solid-js/web';
+import './theme.css';
 import './hud.css';
 import type {HudHooks} from './hooks';
 import {Hud} from './Hud';

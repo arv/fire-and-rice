@@ -234,7 +234,7 @@ export function StatisticsPages(props: {first?: Page}): JSX.Element {
 
 export function StatisticsWindow(): JSX.Element {
   return (
-    <Window id={ID} title="Statistics">
+    <Window id={ID} title="Statistics" seal="帳">
       <StatisticsPages />
     </Window>
   );

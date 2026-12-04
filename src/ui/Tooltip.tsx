@@ -26,6 +26,7 @@
  *   shows no tooltips.
  */
 import {createMemo, createUniqueId, Show, splitProps, type JSX} from 'solid-js';
+import './theme.css';
 import './tooltip.css';
 
 declare module 'solid-js' {

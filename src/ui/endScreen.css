@@ -4,6 +4,8 @@
   max-width: min(460px, calc(100vw - 32px));
   padding: 18px 22px;
   color: var(--ink);
+  /* Solid lacquer: a dialog is read. */
+  --lacquer: var(--lacquer-solid);
   pointer-events: auto;
 
   &::backdrop {
@@ -17,6 +19,9 @@
   }
 
   h1 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     margin: 0 0 6px;
     font-size: 22px;
   }
@@ -33,9 +38,9 @@
   }
 
   button.primary {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff8ea;
+    background: var(--sealed);
+    border-color: var(--gilt);
+    color: var(--on-accent);
   }
 
   button.danger {
@@ -54,14 +59,9 @@
    * row. */
   min-width: min(380px, calc(100vw - 80px));
   max-width: min(560px, calc(100vw - 80px));
-  border: 2px solid var(--accent);
-
-  &.won {
-    border-color: var(--warn);
-
-    h1 {
-      color: var(--warn);
-    }
+  /* The frame is every dialog's (hud.css); a win's title is gold. */
+  &.won h1 {
+    color: var(--gold);
   }
 
   h1 {
@@ -110,7 +110,8 @@
   div {
     padding: 4px 6px;
     border: 1px solid var(--line);
-    border-radius: 5px;
+    border-radius: var(--radius);
+    background: rgb(255 236 210 / 0.03);
   }
 
   dt {
@@ -138,7 +139,6 @@
   height: min(640px, calc(100vh - 32px));
   max-height: none;
   padding: 0;
-  background: #161311;
 
   &[open] {
     display: flex;
@@ -186,7 +186,6 @@
 
 .hud dialog.briefing {
   max-width: min(520px, calc(100vw - 32px));
-  border: 2px solid var(--line);
 
   .objectives small {
     font-size: 12.5px;
