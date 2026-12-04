@@ -33,6 +33,10 @@ const lies = (pile: PileId): number => (pile === Pile.inputs ? -0.4 : 0.4);
  * standing (people.ts). */
 const PACE = 1.5;
 
+/** Tiles east of the best stand at a load that the next is, and the one
+ * after that as far again. */
+const BESIDE = 0.2;
+
 /** Piles that lie a little to the side of their door, with whoever handles
  * them standing south of the load and facing north. */
 function piles(): Piles & {told: Told[]; asked: [number, number][]} {
@@ -50,6 +54,7 @@ function piles(): Piles & {told: Told[]; asked: [number, number][]} {
       _more,
       _fromX,
       _fromZ,
+      place,
       out: PileSlot,
     ) {
       asked.push([doorX, doorY]);
@@ -57,7 +62,7 @@ function piles(): Piles & {told: Told[]; asked: [number, number][]} {
       out.y = 0;
       out.z = doorY + 0.5;
       out.turn = 0;
-      out.standX = out.x;
+      out.standX = out.x + place * BESIDE;
       out.standZ = out.z + REACH;
       out.heading = Math.PI;
       return true;
@@ -341,6 +346,66 @@ describe('a load changing hands', () => {
       good: Good.charcoal,
       delta: -1,
     });
+  });
+
+  it('stands beside whoever is at the pile already, and in that place once it has gone', () => {
+    const handover = new Handover(
+      piles(),
+      () => 0.1,
+      () => 0,
+    );
+    let tick = 100;
+    const offs = new Map<number, number>();
+    /** A tick with each of `who` at the door of (10, 10): [id, action,
+     * count in hand]. */
+    const see = (...who: [number, number, number][]): void => {
+      tick++;
+      for (let t = 0; t < TICK - 1e-9; t += FRAME) {
+        handover.begin();
+        for (const [id, action, count] of who) {
+          const going = action === Action.walk;
+          const hands = handover.see(
+            id as EntityId,
+            OWNER,
+            Job.none,
+            action,
+            going ? Pile.none : Pile.outputs,
+            Good.charcoal,
+            count,
+            10.5,
+            10.5,
+            10.5,
+            10.5,
+            10.5 + (offs.get(id) ?? 0),
+            10.5 + REACH,
+            null,
+            0,
+            tick,
+            FRAME,
+          );
+          if (hands) offs.set(id, hands.offX);
+        }
+        handover.end();
+      }
+    };
+    const east = lies(Pile.outputs);
+    // Two bend to the pile in the same tick: the second beside the first.
+    for (let i = 0; i < times.reach; i++) {
+      see([1, Action.pickUp, 0], [2, Action.pickUp, 0]);
+    }
+    expect(offs.get(1)).toBeCloseTo(east, 6);
+    expect(offs.get(2)).toBeCloseTo(east + BESIDE, 6);
+    // The first has its load and turns to go; the second stays where it is,
+    // and a third has the first's place.
+    for (let i = 0; i < times.lift; i++) {
+      see([1, Action.pickUp, 1], [2, Action.pickUp, 0]);
+    }
+    for (let i = 0; i < 20; i++) {
+      see([1, Action.walk, 1], [2, Action.pickUp, 0]);
+    }
+    see([1, Action.walk, 1], [2, Action.pickUp, 0], [3, Action.pickUp, 0]);
+    expect(offs.get(2)).toBeCloseTo(east + BESIDE, 6);
+    expect(offs.get(3)).toBeCloseTo(east, 6);
   });
 
   it('takes its time behind the menu, whose people do not hurry', () => {

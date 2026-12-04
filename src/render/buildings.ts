@@ -66,6 +66,7 @@ import {
 import type {PileItem, PileShape, PileSpecs} from './piles.ts';
 import {
   BODY,
+  placeAtDoor,
   placeStand,
   REACH,
   type PileSlot,
@@ -499,6 +500,7 @@ export class Buildings implements Piles {
     more: number,
     fromX: number,
     fromZ: number,
+    stand: number,
     out: PileSlot,
   ): boolean {
     const entry = this.#doors.get(tileKey(doorX, doorY));
@@ -553,6 +555,7 @@ export class Buildings implements Piles {
         spec.depth,
         fromX,
         fromZ,
+        stand,
       );
       return true;
     }
@@ -562,9 +565,7 @@ export class Buildings implements Piles {
     out.y = Math.max(floor, heightAt(this.#map, door.x, door.z)) + DOORWAY_UP;
     out.z = door.z;
     out.turn = Math.atan2(-door.along[1], door.along[0]);
-    out.standX = out.x + ox * REACH;
-    out.standZ = out.z + oz * REACH;
-    out.heading = Math.atan2(-ox, -oz);
+    placeAtDoor(out, ax, az, ox, oz, stand);
     return true;
   }
 

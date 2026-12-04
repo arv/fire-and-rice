@@ -79,13 +79,39 @@ export function standSide(
 const ASLANT = (40 * Math.PI) / 180;
 /** Half the room somebody takes up standing, in tiles. */
 export const BODY = 0.05;
+/** How many stands there are at a load: the best, and one to either side of
+ * it for whoever finds somebody standing there already. */
+export const STANDS = 3;
+/** Tiles apart under which two stands are one, so that whoever comes second
+ * takes the next: a little less than the room each takes up, so that two at
+ * loads side by side stand as they would alone. */
+export const STAND_ROOM = 1.8 * BODY;
+/** How far round the load from the best stand the next ones are: a body's
+ * room at a hand's reach. */
+const BESIDE = (55 * Math.PI) / 180;
+/** The furthest round from square before the pile that anybody stands
+ * beside another: further and it would stand in the pile. */
+const WIDEST = (71 * Math.PI) / 180;
+
+/** The bearing of the `place`th stand at a load from the load, round from
+ * square before the pile toward the way the pile lies, given the best
+ * (`place` 0): to either side of that in turn, as far as is before the
+ * pile. */
+function bearing(best: number, place: number): number {
+  for (let i = 1; place > 0 && i <= 4; i++) {
+    const angle = best + (i & 1 ? 1 : -1) * ((i + 1) >> 1) * BESIDE;
+    if (Math.abs(angle) <= WIDEST && --place === 0) return angle;
+  }
+  return best;
+}
 
 /**
  * Where whoever handles the load at `slot` stands, and the way it faces: a
  * hand's reach from the load, on the side `standSide` gives. `depth` is the
  * load's, away from the wall: it stands clear of what is too deep to reach
  * the middle of (a horse). The rest is as for `standSide`, with where it
- * comes from in place of its way.
+ * comes from in place of its way. `place` is which of the STANDS there:
+ * 0 the best, the others beside it, as near the load and facing it.
  */
 export function placeStand(
   slot: PileSlot,
@@ -98,25 +124,47 @@ export function placeStand(
   depth: number,
   fromX: number,
   fromZ: number,
+  place: number,
 ): void {
   const wayX = slot.x - fromX;
   const wayZ = slot.z - fromZ;
   const side = standSide(alongX, alongZ, outX, outZ, near, far, wayX, wayZ);
-  let dirX = side * alongX;
-  let dirZ = side * alongZ;
-  let off = REACH;
-  if (side === 0) {
-    // Before the pile; aslant where that turns its back on the camera.
-    const clear = depth / 2 + BODY;
-    const slant = outZ > BACK_TURNED ? ASLANT : 0;
-    const aside =
-      alongX * wayX + alongZ * wayZ > 0 ? -Math.sin(slant) : Math.sin(slant);
-    dirX = outX * Math.cos(slant) + alongX * aside;
-    dirZ = outZ * Math.cos(slant) + alongZ * aside;
-    if (clear > REACH) off = clear / Math.cos(slant);
+  // At an end of the pile; or before it, aslant where that turns its back
+  // on the camera.
+  let best = (side * Math.PI) / 2;
+  if (side === 0 && outZ > BACK_TURNED) {
+    best = alongX * wayX + alongZ * wayZ > 0 ? -ASLANT : ASLANT;
   }
+  const angle = bearing(best, place);
+  const square = Math.cos(angle);
+  const sideways = Math.sin(angle);
+  const dirX = outX * square + alongX * sideways;
+  const dirZ = outZ * square + alongZ * sideways;
+  const clear = depth / 2 + BODY;
+  const off = square > 1e-6 && clear > REACH ? clear / square : REACH;
   slot.standX = slot.x + dirX * off;
   slot.standZ = slot.z + dirZ * off;
+  slot.heading = Math.atan2(-dirX, -dirZ);
+}
+
+/**
+ * Where whoever hands the load at `slot` in at a door stands: a hand's reach
+ * out from it, square before the door; or, for `place` 1 and 2, a body's
+ * room to either side of that, turned to the door.
+ */
+export function placeAtDoor(
+  slot: PileSlot,
+  alongX: number,
+  alongZ: number,
+  outX: number,
+  outZ: number,
+  place: number,
+): void {
+  const aside = place === 0 ? 0 : (place & 1 ? 2 : -2) * BODY;
+  const dirX = outX * REACH + alongX * aside;
+  const dirZ = outZ * REACH + alongZ * aside;
+  slot.standX = slot.x + dirX;
+  slot.standZ = slot.z + dirZ;
   slot.heading = Math.atan2(-dirX, -dirZ);
 }
 
@@ -128,8 +176,8 @@ export interface Piles {
    * the first of them, as the pile will be with them all. One that is not
    * drawn in the pile (a store shows a few of each) is in the doorway.
    * Whoever handles it comes from (`fromX`, `fromZ`), which says on which
-   * side of it to stand (standSide). False if there is no such building in
-   * sight.
+   * side of it to stand (standSide), and has the `place`th of the STANDS
+   * there. False if there is no such building in sight.
    */
   slot(
     doorX: number,
@@ -140,6 +188,7 @@ export interface Piles {
     more: number,
     fromX: number,
     fromZ: number,
+    place: number,
     out: PileSlot,
   ): boolean;
   /**

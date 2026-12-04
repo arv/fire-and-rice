@@ -1,7 +1,15 @@
 /** On which side of a load in a pile somebody stands to handle it. */
 import {describe, expect, it} from 'vitest';
 import {angleAxes, doorAxes} from './piles.ts';
-import {emptySlot, placeStand, REACH, standSide} from './pileSlot.ts';
+import {
+  emptySlot,
+  placeAtDoor,
+  placeStand,
+  REACH,
+  STAND_ROOM,
+  STANDS,
+  standSide,
+} from './pileSlot.ts';
 
 /** The side for a door's pile, coming to the load the way (x, z). */
 function side(
@@ -78,6 +86,7 @@ function stand(
   depth: number,
   fromX: number,
   fromZ: number,
+  place = 0,
 ): {x: number; z: number; heading: number} {
   const slot = emptySlot();
   slot.x = slot.z = 10;
@@ -93,6 +102,7 @@ function stand(
     depth,
     fromX,
     fromZ,
+    place,
   );
   return {x: slot.standX - 10, z: slot.standZ - 10, heading: slot.heading};
 }
@@ -130,6 +140,56 @@ describe('the place to stand at a pile', () => {
     const fromWest = stand(doorAxes(0), false, false, 0.1, 6, 10.5);
     expect(fromWest.z).toBeCloseTo(fromEast.z, 6);
     expect(fromWest.x).toBeCloseTo(-fromEast.x, 6);
+  });
+
+  it('has room beside it for two more, as near the load and before the pile', () => {
+    for (const facing of [0, 1, 2, 3] as const) {
+      const axes = doorAxes(facing);
+      const [outX, outZ] = axes.out;
+      for (const ends of [true, false]) {
+        for (const fromX of [14, 6]) {
+          const all = Array.from({length: STANDS}, (_, place) =>
+            stand(axes, ends, ends, 0.1, fromX, 10.5, place),
+          );
+          for (const [i, s] of all.entries()) {
+            expect(Math.hypot(s.x, s.z)).toBeCloseTo(REACH, 6);
+            expect(Math.sin(s.heading)).toBeCloseTo(-s.x / REACH, 6);
+            expect(Math.cos(s.heading)).toBeCloseTo(-s.z / REACH, 6);
+            // Those beside the best are out from the wall, not in the pile.
+            if (i > 0) expect(s.x * outX + s.z * outZ).toBeGreaterThan(0.03);
+            for (const other of all.slice(0, i)) {
+              const apart = Math.hypot(s.x - other.x, s.z - other.z);
+              expect(apart).toBeGreaterThan(STAND_ROOM);
+            }
+          }
+        }
+      }
+    }
+  });
+
+  it('is beside the door for whoever finds somebody before it', () => {
+    const {along, out} = doorAxes(1);
+    const all = Array.from({length: STANDS}, (_, place) => {
+      const slot = emptySlot();
+      slot.x = slot.z = 10;
+      placeAtDoor(slot, along[0], along[1], out[0], out[1], place);
+      return slot;
+    });
+    for (const [i, s] of all.entries()) {
+      // As far out from the door as the first, and turned to it.
+      const outward = (s.standX - 10) * out[0] + (s.standZ - 10) * out[1];
+      expect(outward).toBeCloseTo(REACH, 6);
+      const off = Math.hypot(s.standX - 10, s.standZ - 10);
+      expect(Math.sin(s.heading)).toBeCloseTo(-(s.standX - 10) / off, 6);
+      expect(Math.cos(s.heading)).toBeCloseTo(-(s.standZ - 10) / off, 6);
+      for (const other of all.slice(0, i)) {
+        const apart = Math.hypot(
+          s.standX - other.standX,
+          s.standZ - other.standZ,
+        );
+        expect(apart).toBeGreaterThan(STAND_ROOM);
+      }
+    }
   });
 
   it('is clear of a load too deep to reach the middle of', () => {

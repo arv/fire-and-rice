@@ -882,7 +882,11 @@ A load is taken out of its pile by hand and set down by hand (Erik,
   Where neither end will do it stands before the pile after all, but 40
   degrees round to the side it came from (`placeStand`), so that its body
   hides neither its hands nor the load. It begins to turn over its last
-  steps.
+  steps, and whoever then finds somebody standing there has the next stand:
+  55 degrees round the load to one side, then the other, as near it and
+  still before the pile (`STANDS`, three to a load; in at a store's door, a
+  body's room to either side). A fourth at one load at once stands in the
+  first.
 - **Piles grow toward one end, and are built up two abreast**
   (`piles.ts`): the last laid is the first taken, so it lies at the end of
   its row with nothing beyond it, and in a stack it has at most one of its
@@ -1075,9 +1079,9 @@ stripped) and the deploy should fetch it from private storage. See
 - Loads changing hands were judged frame by frame in `dev/haul.html` and
   `dev/menu.html`, at one door each way, not in a long match. Not looked at:
   a harbour's quay pile, and an upgrade's materials. A pack horse is not
-  loaded by anybody. Several carriers at one stack still stand in each
-  other: each stands before its own load, and those of one stack share a
-  place. A carrier's pole or frame is whichever its load asks for, as
+  loaded by anybody. Carriers at one pile stand beside each other only
+  while they handle a load: walking to it and from it, and idle at a door,
+  they pass through each other as before. A carrier's pole or frame is whichever its load asks for, as
   before: it changes as the load it is sent for does, which may now be
   while it stands at a pile.
 - Winter and damage have no art.

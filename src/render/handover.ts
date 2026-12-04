@@ -30,7 +30,14 @@ import type {
 } from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {hoistFor, HOIST_DOWN, stoopFor} from './art/carryClips.ts';
-import {emptySlot, REACH, type Piles, type PileSlot} from './pileSlot.ts';
+import {
+  emptySlot,
+  REACH,
+  STAND_ROOM,
+  STANDS,
+  type Piles,
+  type PileSlot,
+} from './pileSlot.ts';
 
 /** The most goods one carrier has: a pack horse's three. */
 export const MOST_HANDLED = 3;
@@ -137,6 +144,10 @@ interface Hand extends Hands {
   /** Where it stands for this, less the middle of the door's tile. */
   standX: number;
   standZ: number;
+  /** Which of the stands at its load it has (pileSlot.ts), from when it
+   * turns to the pile until it turns to go; -1 otherwise. Whoever finds
+   * somebody at the best has the next. */
+  place: number;
   /** Whether a load on the ground has been given its place. */
   laid: boolean;
   /** Whether the pile is drawn, so that there is a place to bend to. */
@@ -184,6 +195,7 @@ function fresh(): Hand {
     n: 1,
     standX: 0,
     standZ: 0,
+    place: -1,
     laid: false,
     found: false,
     early: false,
@@ -237,6 +249,8 @@ export class Handover {
    * (town.ts). */
   #slow: number;
   #hands = new Map<EntityId, Hand>();
+  /** A stand being tried for somebody. */
+  #stand = emptySlot();
   #frame = 0;
   #order = 0;
 
@@ -341,6 +355,7 @@ export class Handover {
         h.laid = false;
         h.found = false;
         h.near = 0;
+        h.place = -1;
       }
       if (!leaving) h.good = good;
     }
@@ -399,6 +414,8 @@ export class Handover {
       h.fromX = drawnX;
       h.fromZ = drawnZ;
     }
+    // Turned to go, or not yet to the pile: its stand is nobody's.
+    if (h.heading === null && !handling) h.place = -1;
     if (ground) h.found = h.laid;
     else if (h.doorX < 0) h.found = false;
     else if (
@@ -410,16 +427,23 @@ export class Handover {
       let found = true;
       const before = this.#before(id, h, setting);
       const n = setting ? Math.max(1, count) : 1;
+      const first = setting ? before : -1 - before;
+      const more = setting ? before + n : 0;
+      // Turned to the pile: it has the stand it finds free there.
+      if (h.place < 0 && (h.heading !== null || handling)) {
+        h.place = this.#free(id, h, first, more);
+      }
       for (let i = 0; i < n && found; i++) {
         found = this.#piles.slot(
           h.doorX,
           h.doorY,
           h.pile,
           h.good,
-          setting ? before + i : -1 - before - i,
-          setting ? before + n : 0,
+          setting ? first + i : first - i,
+          more,
           h.fromX,
           h.fromZ,
+          Math.max(0, h.place),
           h.slots[i]!,
         );
       }
@@ -561,6 +585,41 @@ export class Handover {
     slot.heading = way;
   }
 
+  /** Which of the stands at its load (`index` and `more` as for
+   * `Piles.slot`) nobody has who turned to a pile at that door before it:
+   * the best, or the first beside it; and the best if they are all taken. */
+  #free(id: EntityId, h: Hand, index: number, more: number): number {
+    const at = this.#stand;
+    for (let place = 0; place < STANDS; place++) {
+      const found = this.#piles.slot(
+        h.doorX,
+        h.doorY,
+        h.pile,
+        h.good,
+        index,
+        more,
+        h.fromX,
+        h.fromZ,
+        place,
+        at,
+      );
+      if (!found) break;
+      let free = true;
+      for (const [other, o] of this.#hands) {
+        if (other === id || o.place < 0 || this.#frame - o.seen > 1) continue;
+        if (o.doorX !== h.doorX || o.doorY !== h.doorY) continue;
+        const dx = o.doorX + 0.5 + o.standX - at.standX;
+        const dz = o.doorY + 0.5 + o.standZ - at.standZ;
+        if (Math.hypot(dx, dz) < STAND_ROOM) {
+          free = false;
+          break;
+        }
+      }
+      if (free) return place;
+    }
+    return 0;
+  }
+
   /** How many of the good at its pile are for others first: for those who
    * began to bend there before it did. */
   #before(id: EntityId, h: Hand, setting: boolean): number {
@@ -593,6 +652,7 @@ export class Handover {
         count,
         h.fromX,
         h.fromZ,
+        Math.max(0, h.place),
         h.slots[i]!,
       );
     }
