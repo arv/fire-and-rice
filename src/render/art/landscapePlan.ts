@@ -1,3 +1,4 @@
+import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
 /**
  * What the landscape puts on each tile, from what the sim says is there: which
  * design a resource takes, how big a sapling has grown, and the small growth
@@ -12,6 +13,7 @@ import * as PathLevel from '../../sim/ids/pathLevelEnum.ts';
 import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
 import {inPlayArea} from '../../sim/map.ts';
 import {Kind} from '../seasonLook.ts';
+import {stemsAt, type StemCut} from './trunks.ts';
 
 /** Something to draw: a design and where on the map, in tiles. */
 export interface Placed {
@@ -282,24 +284,37 @@ export function bedSpot(x: number, y: number): {x: number; z: number} {
   return spot(x, y, BED_LOOSE);
 }
 
-/** A trunk's radius where an axe meets it, as a share of the tree's
- * height (paintedTrees.ts). */
-const GIRTH = 0.045;
-
-/** The trunks on a tile, the one a woodcutter fells first, and the radius of
- * each where the axe meets it, in tiles. */
+/**
+ * The stems of each tree on a tile, the tree a woodcutter fells first, as
+ * they stand `up` metres from the ground: where the bark of each is there,
+ * in tiles and as the map lies (`edge` takes radians from due south). A tree
+ * has the one trunk; bamboo is a clump of canes.
+ */
 export function trunksOn(
   map: MapSnapshot,
   idx: number,
-): {x: number; z: number; radius: number}[] {
+  up: number,
+): StemCut[][] {
   const x = idx % map.size;
   const y = (idx / map.size) | 0;
   const room = treeRoom(map, x, y);
-  return treesOn(x, y).map(({x, z, scale, wide = 1}) => ({
-    x,
-    z,
-    radius: scale * room * wide * GIRTH,
-  }));
+  return treesOn(x, y).map(tree => {
+    // As the layer stands it (landscapeLayer.ts): `scale` tiles high, wider
+    // by `wide`, and turned about its foot.
+    const tall = tree.scale * room;
+    const wide = tall * (tree.wide ?? 1);
+    const cos = Math.cos(tree.turn);
+    const sin = Math.sin(tree.turn);
+    const y = up / METRES_PER_TILE / tall;
+    return stemsAt(Number(tree.key.slice(4)), y).map(at => {
+      return {
+        x: tree.x + (at.x * cos + at.z * sin) * wide,
+        z: tree.z + (at.z * cos - at.x * sin) * wide,
+        radius: at.radius * wide,
+        edge: from => at.edge(from - tree.turn) * wide,
+      };
+    });
+  });
 }
 
 /** What stands for the node on a tile. `stage` is a sapling's. Fish are

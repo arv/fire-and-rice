@@ -1,6 +1,14 @@
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {Painting, random, rgb, blend, pick, type RGB} from '../paintKit.ts';
+import {
+  caneLean,
+  ringsOf,
+  STEM_SIDES,
+  STEMS,
+  type Stem,
+  type Vec3,
+} from './trunks.ts';
 
 /**
  * The woods, brought over from the `japan` branch, in the manner of the early
@@ -156,8 +164,6 @@ function paintSheet(): THREE.Texture {
 }
 
 // --- Geometry --------------------------------------------------------------
-
-type Vec3 = [number, number, number];
 
 /** What a mass of leaves is colored, underneath, at its side and on top. */
 interface Greens {
@@ -391,33 +397,18 @@ class Builder {
     knots = 0.16,
     flare = 0,
   ): void {
-    const points = path.map(p => new THREE.Vector3(...p));
-    let side = new THREE.Vector3(1, 0, 0);
-    const rings = points.map((p, i) => {
-      const along = points[Math.min(i + 1, points.length - 1)]!.clone()
-        .sub(points[Math.max(i - 1, 0)]!)
-        .normalize();
-      side = side.clone().addScaledVector(along, -side.dot(along)).normalize();
-      const other = along.clone().cross(side);
-      return Array.from({length: sides + 1}, (_, j) => {
-        const a = ((j % sides) / sides) * Math.PI * 2;
-        const out = side
-          .clone()
-          .multiplyScalar(Math.cos(a))
-          .addScaledVector(other, Math.sin(a));
-        let r = radii[i]! * (1 + Math.sin(a * 3 + i * 2.1) * knots);
-        // Roots spread where the trunk meets the ground.
-        if (i === 0 && flare > 0)
-          r *= 1 + flare * (0.6 + 0.4 * Math.cos(a * 4));
-        const shade = color.clone().multiplyScalar(i === 0 ? 0.65 : 1);
-        return this.vertex(
-          p.clone().addScaledVector(out, r),
+    const rings = ringsOf(path, radii, sides, knots, flare).map((ring, i) => {
+      const shade = color.clone().multiplyScalar(i === 0 ? 0.65 : 1);
+      // The first again at the end, where the bark's seam is.
+      return [...ring, ring[0]!].map(({at, out}, j) =>
+        this.vertex(
+          at,
           out,
           BARK[0] + 0.01 + (j / sides) * 0.44,
-          BARK[1] + 0.01 + (i / Math.max(1, points.length - 1)) * 0.43,
+          BARK[1] + 0.01 + (i / Math.max(1, path.length - 1)) * 0.43,
           shade,
-        );
-      });
+        ),
+      );
     });
     for (let i = 0; i + 1 < rings.length; i++) {
       for (let j = 0; j < sides; j++) {
@@ -530,27 +521,22 @@ interface Detail {
   sides: number;
 }
 
-const NEAR: Detail = {cards: 24, size: 1.08, sides: 5};
+const NEAR: Detail = {cards: 24, size: 1.08, sides: STEM_SIDES};
 
 function broadleaf(
   detail: Detail,
   seed: number,
-  lean: number,
+  stem: Stem,
   colors: Greens,
   crown: Mass[],
 ): THREE.BufferGeometry {
   const b = new Builder(seed);
   // A slim trunk that carries on up into the crown as a leader: what is left
   // of the tree when it is bare, so it must read as a tree, not a stump.
-  const trunk: Vec3[] = [
-    [0, 0, 0],
-    [lean * 0.75 + 0.02, 0.16, 0.015],
-    [lean * 0.45 - 0.03, 0.34, -0.02],
-    [lean, 0.52, 0.01],
-    [lean * 0.8 + 0.02, 0.72, 0],
-  ];
-  const girth = [0.05, 0.036, 0.03, 0.022, 0.009];
-  b.limb(trunk, girth, detail.sides, BARK_BROWN, 0.12, 0.55);
+  const {path: trunk, girth, flare, knots} = stem;
+  // As it was before the stems were listed apart.
+  const lean = trunk[3]![0];
+  b.limb(trunk, girth, detail.sides, BARK_BROWN, knots, flare);
   b.shadeStem(trunk.slice(0, 4), girth.slice(0, 4));
   // The twigs' own dice, so that the leaves fall where they always have.
   let dice = seed * 7919 + 17;
@@ -623,15 +609,8 @@ function broadleaf(
 
 function blackPine(detail: Detail): THREE.BufferGeometry {
   const b = new Builder(0x91e);
-  const trunk: Vec3[] = [
-    [0, 0, 0],
-    [0.11, 0.2, 0],
-    [-0.05, 0.42, 0.03],
-    [0.08, 0.63, -0.02],
-    [0, 0.86, 0],
-  ];
-  const girth = [0.07, 0.052, 0.044, 0.034, 0.018];
-  b.limb(trunk, girth, detail.sides, BARK_DARK, 0.22, 0.7);
+  const {path: trunk, girth, flare, knots} = STEMS[3]![0]!;
+  b.limb(trunk, girth, detail.sides, BARK_DARK, knots, flare);
   b.shadeStem(trunk, girth);
   const pads: Mass[] = [
     [0.26, 0.46, 0.03, 0.2],
@@ -667,18 +646,8 @@ function blackPine(detail: Detail): THREE.BufferGeometry {
 
 function cedar(detail: Detail): THREE.BufferGeometry {
   const b = new Builder(0xcedd);
-  b.limb(
-    [
-      [0, 0, 0],
-      [0.01, 0.4, 0],
-      [0, 0.82, 0],
-    ],
-    [0.062, 0.042, 0.016],
-    detail.sides,
-    BARK_DARK,
-    0.14,
-    0.6,
-  );
+  const {path, girth, flare, knots} = STEMS[4]![0]!;
+  b.limb(path, girth, detail.sides, BARK_DARK, knots, flare);
   b.shadeStem(
     [
       [0, 0, 0],
@@ -725,25 +694,11 @@ function cedar(detail: Detail): THREE.BufferGeometry {
 
 function bamboo(detail: Detail): THREE.BufferGeometry {
   const b = new Builder(0xba3b);
-  const canes: [number, number, number][] = [
-    // x, z, height
-    [-0.15, 0.05, 0.9],
-    [0.02, -0.1, 1],
-    [0.16, 0.07, 0.8],
-    [0, 0.14, 0.66],
-    [-0.07, -0.04, 0.74],
-  ];
-  for (const [i, [x, z, h]] of canes.entries()) {
-    const lean = 1.4 + (i % 2) * 0.25;
-    const tip: Vec3 = [x * lean, h, z * lean];
-    const mid: Vec3 = [x * 1.1, h * 0.55, z * 1.1];
-    b.limb(
-      [[x, 0, z], mid, tip],
-      [0.021, 0.018, 0.01],
-      Math.min(5, detail.sides),
-      CANE,
-      0.02,
-    );
+  for (const [i, stem] of STEMS[5]!.entries()) {
+    const [x, , z] = stem.path[0]!;
+    const h = stem.path[2]![1];
+    const lean = caneLean(i);
+    b.limb(stem.path, stem.girth, Math.min(5, detail.sides), CANE, 0.02);
     for (let j = 1; j < 6; j++) {
       const t = j / 6;
       const px = x * (1 + (lean - 1) * t * t);
@@ -794,21 +749,21 @@ function bamboo(detail: Detail): THREE.BufferGeometry {
 
 function woods(detail: Detail): THREE.BufferGeometry[] {
   return [
-    broadleaf(detail, 1, 0.05, OAK, [
+    broadleaf(detail, 1, STEMS[0]![0]!, OAK, [
       [0.02, 0.84, 0, 0.23],
       [-0.23, 0.66, 0.08, 0.19],
       [0.25, 0.68, -0.05, 0.19],
       [0.05, 0.62, 0.21, 0.16],
       [-0.07, 0.65, -0.21, 0.17],
     ]),
-    broadleaf(detail, 2, -0.08, SHADE, [
+    broadleaf(detail, 2, STEMS[1]![0]!, SHADE, [
       [-0.3, 0.62, 0.02, 0.21],
       [0.25, 0.65, 0.03, 0.22],
       [-0.04, 0.78, -0.06, 0.25],
       [0, 0.58, 0.23, 0.17],
       [0.03, 0.95, 0.04, 0.15],
     ]),
-    broadleaf(detail, 3, 0.09, OLIVE, [
+    broadleaf(detail, 3, STEMS[2]![0]!, OLIVE, [
       [0.14, 0.9, 0.02, 0.18],
       [-0.12, 0.76, 0.1, 0.21],
       [0.24, 0.65, -0.1, 0.18],

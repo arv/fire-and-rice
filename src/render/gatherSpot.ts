@@ -79,6 +79,8 @@ const ROUND = Array.from(
 );
 /** How near anything solid somebody stands, in tiles: half their width. */
 const BODY = 0.3 / METRES_PER_TILE;
+/** How far into the bark the axe's edge bites, in tiles. */
+const INTO_BARK = 0.03 / METRES_PER_TILE;
 /** A boulder's face leans back from its foot, and the pick's point goes a
  * little into it: this far inside its outline, in tiles. */
 const INTO_ROCK = 0.25 / METRES_PER_TILE;
@@ -140,13 +142,14 @@ function workAt(
   const y = (idx / map.size) | 0;
   switch (profession) {
     case Job.woodcutter: {
-      // The taller of the two is felled; the other is only in the way.
-      const trunks = trunksOn(map, idx).map(t => round(t, t.radius));
+      // The taller of the two trees is felled; the other is only in the
+      // way. Each is where its bark is at the height of the blow.
+      const [first = [], ...rest] = trunksOn(map, idx, WORK_SPOT.chop[1]);
       return {
         style: 'chop',
-        at: trunks.slice(0, 1),
-        solid: trunks,
-        inset: 0,
+        at: first,
+        solid: [...first, ...rest.flat()],
+        inset: INTO_BARK,
         sides: TREE_SIDES,
       };
     }

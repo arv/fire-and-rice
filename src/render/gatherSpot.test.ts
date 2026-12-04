@@ -109,36 +109,49 @@ describe('where somebody who works out on the land stands', () => {
     ).toBeNull();
   });
 
-  it('puts the axe’s edge on the bark of the taller trunk, from every side', () => {
+  it('bites the axe into the bark of the taller tree, from every side', () => {
     const map = land(Node.tree);
     each(map, Job.woodcutter, ({spot, tool}, [x, y]) => {
-      const trunks = trunksOn(map, tileIdx(x, y, map.size));
-      const [trunk] = trunks;
-      // A trunk a person could fell: 20 cm to a metre through.
-      expect(metres(trunk!.radius)).toBeGreaterThan(0.1);
-      expect(metres(trunk!.radius)).toBeLessThan(0.5);
-      const off = Math.hypot(tool.x - trunk!.x, tool.y - trunk!.z);
-      expect(Math.abs(metres(off - trunk!.radius))).toBeLessThan(0.01);
-      // And stands in neither trunk.
-      for (const t of trunks) {
-        const clear = Math.hypot(spot.x - t.x, spot.y - t.z) - t.radius;
+      const [tall, ...rest] = trunksOn(
+        map,
+        tileIdx(x, y, map.size),
+        WORK_SPOT.chop[1],
+      );
+      // 3 cm inside the bark of one of its stems, as that is drawn on the
+      // side the axe comes from.
+      const bitten = tall!.filter(t => {
+        const off = Math.hypot(tool.x - t.x, tool.y - t.z);
+        const bark = t.edge(Math.atan2(tool.x - t.x, tool.y - t.z));
+        return Math.abs(metres(bark - off) - 0.03) < 0.005;
+      });
+      expect(bitten).toHaveLength(1);
+      // And stands in no stem of either tree.
+      for (const t of [...tall!, ...rest.flat()]) {
+        const clear =
+          Math.hypot(spot.x - t.x, spot.y - t.z) -
+          t.edge(Math.atan2(spot.x - t.x, spot.y - t.z));
         expect(metres(clear)).toBeGreaterThan(0.29);
       }
     });
   });
 
-  it('fells from the camera’s side of the tree, not under its crown', () => {
+  it('fells from the camera’s side of the stem, facing it', () => {
     const map = land(Node.tree);
-    each(map, Job.woodcutter, ({spot}, [x, y]) => {
-      const [trunk] = trunksOn(map, tileIdx(x, y, map.size));
-      const far = Math.hypot(spot.x - trunk!.x, spot.y - trunk!.z);
-      // South of the trunk, and no more than 50 degrees round from there.
-      expect((spot.y - trunk!.z) / far).toBeGreaterThan(Math.cos(0.88));
-      // The trunk is before it, within a twelfth of a turn of straight
+    each(map, Job.woodcutter, ({spot, tool}, [x, y]) => {
+      const [tall] = trunksOn(map, tileIdx(x, y, map.size), WORK_SPOT.chop[1]);
+      const [stem] = [...tall!].sort(
+        (a, b) =>
+          Math.hypot(tool.x - a.x, tool.y - a.z) -
+          Math.hypot(tool.x - b.x, tool.y - b.z),
+      );
+      const far = Math.hypot(spot.x - stem!.x, spot.y - stem!.z);
+      // South of the stem, and no more than 50 degrees round from there.
+      expect((spot.y - stem!.z) / far).toBeGreaterThan(Math.cos(0.88));
+      // The stem is before it, within a twelfth of a turn of straight
       // ahead.
       const ahead =
-        (Math.sin(spot.heading) * (trunk!.x - spot.x) +
-          Math.cos(spot.heading) * (trunk!.z - spot.y)) /
+        (Math.sin(spot.heading) * (stem!.x - spot.x) +
+          Math.cos(spot.heading) * (stem!.z - spot.y)) /
         far;
       expect(ahead).toBeGreaterThan(Math.cos(Math.PI / 6));
     });
