@@ -490,7 +490,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | A seat with no store left stood still for ever, tools in hand (found by `castleOnly.test.ts`) | Fixed: carriers put down what nobody wants (replay 124) |
 | Fire that looks like fire in the smelter, smithy and swordsmith (Erik) | Merged: particle flames over glowing charcoal, the kiln's too (`src/render/art/forgeFire.ts`); no cost at 1440p |
 | A UI where nothing jumps; updates through the service worker, with the version and Git hash on the menu and loading screen (Erik) | In the cloud, `stable-ui` |
-| Winter again: trodden snow for paths, snow with form, yards, roofs (Erik: "it just doesn't look very good") | In the cloud, `winter-paths` |
+| Winter again: trodden snow for paths, snow with form, yards, roofs (Erik: "it just doesn't look very good") | Merged 2026-12-03, with snow hanging over eaves and roofs that thaw over a hearth |
 | A better start screen (Erik: "don't overdo it") | Merged: a live village behind the menu that leans with the mouse; Campaign, Single player, Multiplayer and Replays on screens of their own, with Back and Forward; a random seed, no victory choice, one computer player by default. The map editor's nearly black grass fixed with it. Not tried on a phone |
 | Better-looking workers and fewer of them on the start screen; nobody backing into the kiln (Erik: "more Battle Realms/Northgard") | Merged: villagers with faces, clothes of their own for each trade and a sturdier build ([art.md](art.md)). Soldiers keep the old look |
 | A better horse that trots properly (Erik) | Merged: our own stocky horse in three coats, with new tack and gaits. Pack horses always trot in a match, at the sim's pace |
@@ -498,6 +498,8 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | Better soldiers (Erik: "Do the warriors too") | Merged: faces, and armour in the owner's colour |
 | Better movement (Erik: "Fix his they move too") | Merged: walks with more weight, deeper wind-ups and harder blows, and horses that no longer graze in a fight |
 | Flags and the horse's head (Erik: "Maybe no need for the flag", "could use some more work") | Merged: no flags on foot soldiers, a tall thin one on samurai (`tools/art/lib/backFlag.ts`), and a remodelled head for every horse |
+| Rice paddies (Erik: "More organic natural") | Merged: winding, hand-dug plots drawn as outlines (`PADDY_PLOTS`, `tools/art/lib/outline.ts`), banks that fade into the ground, spider lilies in autumn, snow in winter |
+| Workers who are clearly at their work, in the right spot, for each building (Erik) | In the cloud, five sessions: the rules are in [briefs/workers.md](briefs/workers.md). Done first: a worker can go round several places, with a motion for each |
 | Graphics that appear within a second (Erik: "1 second is your screen budget") | Merged: the village shows 0.7 s into a first visit on the Mac (was 3.0) and 1.6 s at 50 Mbit/s (was 12.4); 26 MB sent in place of 61; a small sign in the corner past a second ([art.md](art.md#start-up-and-the-pack)) |
 | Closer to Battle Realms and Northgard: a study with trials to switch on and off | In the cloud, `look-study`; not for merging as it is |
 
