@@ -5,7 +5,16 @@ import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Event from '../sim/ids/eventKindEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
-import {alertFor, MAX_ALERTS, withAlert, type AlertContext} from './alertView';
+import {
+  alertFor,
+  MAX_ALERTS,
+  released,
+  withAlert,
+  withoutAlert,
+  withoutPlace,
+  type AlertContext,
+  type AlertSlot,
+} from './alertView';
 
 const context: AlertContext = {
   viewer: 0,
@@ -96,15 +105,55 @@ describe('the notices', () => {
     );
   });
 
+  const card = (key: string) => ({
+    ...alertFor({kind: Event.famine, playerId: 0}, context)!,
+    key,
+  });
+  /** Cards put up one after another, held or not. */
+  const put = (slots: AlertSlot[], keys: string[], held: boolean) =>
+    keys.reduce((out, key) => withAlert(out, card(key), held), slots);
+  const keys = (slots: AlertSlot[]): string[] =>
+    slots.map(s => (s.folding ? '~' : s.gone ? '-' : s.card.key));
+
   it('keeps one card to a subject, and only so many', () => {
-    const card = (key: string) => ({
-      ...alertFor({kind: Event.famine, playerId: 0}, context)!,
-      key,
-    });
-    let cards = [card('a'), card('b')];
-    cards = withAlert(cards, card('a'));
-    expect(cards.map(c => c.key)).toEqual(['b', 'a']);
-    for (let i = 0; i < 9; i++) cards = withAlert(cards, card(`n${i}`));
-    expect(cards.length).toBe(MAX_ALERTS);
+    let slots = put([], ['a', 'b'], false);
+    // News of the same thing takes its card's place.
+    slots = withAlert(slots, card('a'), false);
+    expect(keys(slots)).toEqual(['a', 'b']);
+    slots = put(slots, ['n0', 'n1', 'n2', 'n3', 'n4', 'n5'], false);
+    expect(slots.length).toBe(MAX_ALERTS);
+  });
+
+  it('moves no card under the hand, and slides them up when let go', () => {
+    let slots = put([], ['a', 'b', 'c'], false);
+    // Held, the first goes: its place stays, the others with it.
+    slots = withoutAlert(slots, slots[0]!.posted, true);
+    expect(keys(slots)).toEqual(['-', 'b', 'c']);
+    // Held, a new card takes the first free place.
+    slots = withAlert(slots, card('d'), true);
+    expect(keys(slots)).toEqual(['d', 'b', 'c']);
+    // A place at the foot is let go at once: nothing is below it.
+    slots = withoutAlert(slots, slots[2]!.posted, true);
+    expect(keys(slots)).toEqual(['d', 'b']);
+    // Let go, a kept place folds away, and no card takes it.
+    slots = withoutAlert(slots, slots[0]!.posted, true);
+    slots = released(slots);
+    expect(keys(slots)).toEqual(['~', 'b']);
+    slots = withAlert(slots, card('e'), true);
+    expect(keys(slots)).toEqual(['~', 'b', 'e']);
+    // Once folded, the place is taken out; the cards below have slid up.
+    slots = withoutPlace(slots, slots[0]!.posted);
+    expect(keys(slots)).toEqual(['b', 'e']);
+    // Not held, a card that goes folds away at once.
+    slots = withoutAlert(slots, slots[0]!.posted, false);
+    expect(keys(slots)).toEqual(['~', 'e']);
+    // A place still folding is no card's to replace when the column is full.
+    slots = put(slots, ['f', 'g', 'h', 'i'], false);
+    expect(keys(slots)).toEqual(['~', 'i', 'f', 'g', 'h']);
+  });
+
+  it('takes out only places that have folded', () => {
+    const slots = put([], ['a', 'b'], false);
+    expect(withoutPlace(slots, slots[0]!.posted)).toEqual(slots);
   });
 });

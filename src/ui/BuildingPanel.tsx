@@ -48,6 +48,7 @@ import {GoodIcon, Glyph} from './icons';
 import {Trade} from './MarketPanel';
 import {coinToSpend, goodsToSell} from './marketView';
 import {PeopleSections} from './PeoplePanel';
+import {Stack} from './Stack';
 import {useMe, useStanding} from './standing';
 import {myPlayerId, players, selectedBuilding, simTick} from './store';
 import {Info, TipButton} from './Tooltip';
@@ -126,7 +127,7 @@ function Input(props: {line: InputLine}): JSX.Element {
           <GoodIcon good={props.line.good || 1} />
         </Show>
         <span>
-          {props.line.have}
+          <span class="have">{props.line.have}</span>
           <span class="faint"> / {props.line.need}</span>
         </span>
         <Show when={props.line.missing}>
@@ -229,6 +230,10 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
     b().type === BuildingTypeId.market && b().state === BuildingState.built;
   const halved = (): boolean => !!b().upgrade && b().build01 > 0;
   const isSite = (): boolean => b().state === BuildingState.site;
+  const statusShown = (): boolean =>
+    isSite() ||
+    status().tone !== 'good' ||
+    (def().workers > 0 && fieldLine(b(), simTick()) === null);
   return (
     <aside class="building-panel panel" aria-label={def().name}>
       <h2>{def().name}</h2>
@@ -283,15 +288,17 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           </div>
         </Show>
 
-        {/* A paddy's field says more than "Working" would. */}
+        {/* A paddy's field says more than "Working" would. A building that
+            can be paused keeps the line's place, unseen, for "Paused". */}
         <Show
-          when={
-            isSite() ||
-            status().tone !== 'good' ||
-            (def().workers > 0 && fieldLine(b(), simTick()) === null)
-          }
+          when={statusShown() || (props.hooks.onCommand && def().buildable)}
         >
-          <Info class={`status ${status().tone}`} tip={statusWords(b())}>
+          <Info
+            class={`status ${status().tone}`}
+            classList={{absent: !statusShown()}}
+            aria-hidden={statusShown() ? undefined : 'true'}
+            tip={statusWords(b())}
+          >
             <Show
               when={status().good}
               fallback={
@@ -345,12 +352,18 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
                   tabindex={-1}
                   tip="Whether the worker has taken the post."
                 >
-                  {w().staffed ? 'Here' : 'Not here'}
+                  <Stack
+                    words={['Here', 'Not here']}
+                    shown={w().staffed ? 'Here' : 'Not here'}
+                  />
                 </Info>
                 <Show
                   when={w().tool}
                   fallback={<span class="faint">No tool needed</span>}
                 >
+                  {/* The tool on a line of its own, where it can grow by
+                      "missing" and move nothing. */}
+                  <span class="line-end" />
                   <Info
                     class="tag"
                     classList={{warn: w().toolMissing}}
@@ -536,85 +549,95 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           )}
         </Show>
 
+        {/* At the foot of the panel, whatever is above: Pause and Demolish
+            stay where they were from one building to the next. */}
         <Show when={props.hooks.onCommand && def().buildable}>
-          <div class="actions">
-            <For each={offers()}>
-              {offer => (
+          <div class="panel-foot">
+            <div class="actions">
+              <For each={offers()}>
+                {offer => (
+                  <TipButton
+                    class="upgrade"
+                    inactive={offer.lock !== null}
+                    classList={{locked: offer.lock !== null}}
+                    tip={upgradeTip(offer.def.id, offer.lock)}
+                    onClick={() =>
+                      props.hooks.onCommand?.({
+                        kind: CommandKind.upgrade,
+                        buildingId: b().id,
+                        upgrade: offer.def.id,
+                      })
+                    }
+                  >
+                    <Glyph name={offer.lock ? 'lock' : 'upgrade'} />
+                    <span>
+                      {offer.def.becomes ? 'Upgrade to ' : ''}
+                      {offer.def.becomes
+                        ? offer.def.name.toLowerCase()
+                        : offer.def.name}
+                    </span>
+                    <Goods amounts={offer.def.cost} />
+                    <Show when={offer.lock}>
+                      <span class="card-note">{offer.lock}</span>
+                    </Show>
+                  </TipButton>
+                )}
+              </For>
+              <Show when={isSite() || b().upgrade}>
                 <TipButton
-                  class="upgrade"
-                  inactive={offer.lock !== null}
-                  classList={{locked: offer.lock !== null}}
-                  tip={upgradeTip(offer.def.id, offer.lock)}
+                  aria-pressed={b().priority}
+                  tip={SUPPLY_FIRST_WORDS}
                   onClick={() =>
                     props.hooks.onCommand?.({
-                      kind: CommandKind.upgrade,
+                      kind: CommandKind.setSitePriority,
                       buildingId: b().id,
-                      upgrade: offer.def.id,
+                      priority: !b().priority,
                     })
                   }
                 >
-                  <Glyph name={offer.lock ? 'lock' : 'upgrade'} />
-                  <span>
-                    {offer.def.becomes ? 'Upgrade to ' : ''}
-                    {offer.def.becomes
-                      ? offer.def.name.toLowerCase()
-                      : offer.def.name}
-                  </span>
-                  <Goods amounts={offer.def.cost} />
-                  <Show when={offer.lock}>
-                    <span class="card-note">{offer.lock}</span>
-                  </Show>
+                  <Glyph name="flag" />
+                  Supply first
                 </TipButton>
-              )}
-            </For>
-            <Show when={isSite() || b().upgrade}>
+              </Show>
+            </div>
+            {/* Pause first, Demolish beside it, on the panel's last line. */}
+            <div class="actions foot-row">
               <TipButton
-                aria-pressed={b().priority}
-                tip={SUPPLY_FIRST_WORDS}
+                aria-pressed={b().paused}
+                tip={b().paused ? RESUME_WORDS : PAUSE_WORDS}
                 onClick={() =>
                   props.hooks.onCommand?.({
-                    kind: CommandKind.setSitePriority,
+                    kind: CommandKind.setPaused,
                     buildingId: b().id,
-                    priority: !b().priority,
+                    paused: !b().paused,
                   })
                 }
               >
-                <Glyph name="flag" />
-                Supply first
+                <Glyph name={b().paused ? 'play' : 'pause'} />
+                <Stack
+                  words={['Pause', 'Resume']}
+                  shown={b().paused ? 'Resume' : 'Pause'}
+                />
               </TipButton>
-            </Show>
-            <TipButton
-              aria-pressed={b().paused}
-              tip={b().paused ? RESUME_WORDS : PAUSE_WORDS}
-              onClick={() =>
-                props.hooks.onCommand?.({
-                  kind: CommandKind.setPaused,
-                  buildingId: b().id,
-                  paused: !b().paused,
-                })
-              }
-            >
-              <Glyph name={b().paused ? 'play' : 'pause'} />
-              {b().paused ? 'Resume' : 'Pause'}
-            </TipButton>
-            <TipButton
-              class="danger"
-              tip={DEMOLISH_WORDS}
-              onClick={() =>
-                props.hooks.onCommand?.({
-                  kind: CommandKind.demolish,
-                  buildingId: b().id,
-                })
-              }
-            >
-              <Glyph name="demolish" />
-              Demolish
-              <Show when={goodEntries(b().refund).length > 0}>
-                <span class="refund">
-                  +<Goods amounts={b().refund} />
-                </span>
-              </Show>
-            </TipButton>
+              <TipButton
+                class="danger"
+                tip={DEMOLISH_WORDS}
+                onClick={() =>
+                  props.hooks.onCommand?.({
+                    kind: CommandKind.demolish,
+                    buildingId: b().id,
+                  })
+                }
+              >
+                <Glyph name="demolish" />
+                Demolish
+                <Show when={goodEntries(b().refund).length > 0}>
+                  <span class="refund">
+                    +<Goods amounts={b().refund} />
+                  </span>
+                </Show>
+              </TipButton>
+            </div>
           </div>
         </Show>
       </Show>

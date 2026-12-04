@@ -51,13 +51,13 @@ export function PolicyButton(): JSX.Element {
   const chosen = createMemo(() => chosenPolicies(me()));
   const words = (): string => {
     const names = chosen().map(p => POLICY_NAMES[p]);
-    if (waiting() > 0) {
-      return [
-        ...names,
-        waiting() > 1 ? 'Choose policies' : 'Choose a policy',
-      ].join(' · ');
-    }
-    return names.length > 0 ? names.join(' · ') : 'Policies';
+    // The choice first, where the button cannot cut it off.
+    const choose =
+      waiting() > 0
+        ? [waiting() > 1 ? 'Choose policies' : 'Choose a policy']
+        : [];
+    const all = [...choose, ...names];
+    return all.length > 0 ? all.join(' · ') : 'Policies';
   };
   return (
     <TipButton
@@ -67,7 +67,9 @@ export function PolicyButton(): JSX.Element {
       tip={POLICIES_WORDS}
     >
       <Glyph name="policy" />
-      {words()}
+      {/* Grows into the bar's free room; shortened with "…" only if the
+          chosen policies are more than that room. */}
+      <span class="words">{words()}</span>
     </TipButton>
   );
 }
@@ -253,8 +255,14 @@ export function PolicySheet(props: {hooks: HudHooks}): JSX.Element {
         )}
       </For>
       <p class="faint">{STIPEND_WORDS}</p>
-      <Show when={speed() === 0 && !standstill() && props.hooks.onCommand}>
-        <p class="faint">
+      {/* Its line is kept while the game runs, so that what is below it
+          stays put as the game is paused. */}
+      <Show when={props.hooks.onCommand}>
+        <p
+          class="faint"
+          classList={{absent: speed() !== 0 || standstill()}}
+          aria-hidden={speed() !== 0 || standstill() ? 'true' : undefined}
+        >
           Paused: a choice takes effect when the game runs again.
         </p>
       </Show>

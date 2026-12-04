@@ -1,0 +1,13 @@
+/* <Stack> (Stack.tsx), and any other place that lays alternatives in one
+ * cell: what is not shown keeps its room, unseen. */
+.stack {
+  display: inline-grid;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+
+  > .sizer {
+    visibility: hidden;
+  }
+}

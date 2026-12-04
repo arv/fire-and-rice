@@ -17,9 +17,22 @@
 /* A notice is written on paper (hud.css), its tone in the band at its
  * left edge and in its icon. */
 .hud .news .alerts .alert {
-  display: flex;
-  align-items: stretch;
+  /* One row that a gone card's place folds to nothing (below). */
+  display: grid;
+  grid-template-rows: 1fr;
   padding: 0;
+  transition:
+    grid-template-rows 0.25s ease,
+    margin-top 0.25s ease,
+    border-block-width 0.25s ease;
+
+  > .fold {
+    display: flex;
+    align-items: stretch;
+    min-height: 0;
+    overflow: hidden;
+  }
+
   border-left: 4px solid var(--faint);
   /* How long a notice stays, then how it goes. The end of the fade removes
    * it (Alerts.tsx). */
@@ -90,6 +103,31 @@
       width: 12px;
       height: 12px;
     }
+  }
+}
+
+/* A card that has gone, keeping its place while the column is held, then
+ * folding away so that the cards below slide up (Alerts.tsx). The end of
+ * the fold takes the place off the list. */
+.hud .news .alerts .alert.gone {
+  /* Unseen but still under the pointer (visibility would let the pointer
+   * through, and the column would let go under the hand). Its contents
+   * are inert (Alerts.tsx). */
+  opacity: 0;
+  animation: none;
+
+  &.folding {
+    grid-template-rows: 0fr;
+    /* Gives back the column's gap above it, too. */
+    margin-top: -4px;
+    border-block-width: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud .news .alerts .alert {
+    /* No slide, but still an end to the fold. */
+    transition-duration: 1ms;
   }
 }
 

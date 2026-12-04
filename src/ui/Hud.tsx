@@ -18,6 +18,7 @@ import {unitDef} from '../sim/defs/units';
 import type {UnitTypeId as UnitType} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {Alerts} from './Alerts';
+import './stack.css';
 import {BuildingPanel} from './BuildingPanel';
 import {PLACEMENT_WORDS, footprintWords, siteWords} from './buildLock';
 import {BuildMenu} from './BuildMenu';
@@ -211,7 +212,8 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
               }}
               onClick={() => props.hooks.onSelectArmy(row().kind)}
             >
-              {total(row())} {unitDef(row().kind).name}
+              <span class="figure">{total(row())}</span>{' '}
+              {unitDef(row().kind).name}
               <Show when={ranked(row())}>
                 <span class="faint"> ({ranked(row())})</span>
               </Show>
@@ -440,6 +442,16 @@ function PlacingHint(): JSX.Element {
                   </span>
                 )}
               </Show>
+              {/* Every refusal, unseen, so that the line is as tall as
+                  the longest makes it. */}
+              <For each={Object.values(PLACEMENT_WORDS)}>
+                {words => (
+                  <span class="problem hidden" aria-hidden="true">
+                    <Glyph name="warning" />
+                    {words}
+                  </span>
+                )}
+              </For>
             </span>
           </div>
         );
@@ -469,7 +481,7 @@ function Groups(props: {hooks: HudHooks}): JSX.Element {
               fallback={
                 <>
                   <Glyph name="people" />
-                  {chip().count}
+                  <span class="figure">{chip().count}</span>
                 </>
               }
             >
@@ -521,11 +533,18 @@ function News(props: {hooks: HudHooks}): JSX.Element {
       <div class="offers" aria-live="off">
         <Offers hooks={props.hooks} />
       </div>
+      {/* Above the cards and its line kept from the start, so that it
+          stays put as the cards come and go, and they as it does. Keyed,
+          so each new line is a new element and fades on its own. */}
+      <div class="notice-line stack">
+        <Show when={notice()} keyed>
+          {line => <div class="panel notice">{line}</div>}
+        </Show>
+        <div class="panel sizer" aria-hidden="true">
+          &nbsp;
+        </div>
+      </div>
       <Alerts hooks={props.hooks} />
-      {/* Keyed, so each new line is a new element and fades on its own. */}
-      <Show when={notice()} keyed>
-        {line => <div class="panel notice">{line}</div>}
-      </Show>
       <Show when={netTrouble()}>
         {line => (
           <div class="panel" role="alert">
