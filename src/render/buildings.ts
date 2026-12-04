@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three';
 import type {PaddyStage} from '../../tools/art/designs/buildings/ricePaddy.ts';
+import {METRES_PER_TILE} from '../../tools/art/recipes/types.ts';
 import type {BuildingSnap} from '../protocol/messages.ts';
 import {SEAT_COLOURS} from '../shared/seatColours.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
@@ -38,6 +39,7 @@ import type {ArtModel} from './art/buildingKit.ts';
 import type {BuildingLayer} from './art/buildingLayer.ts';
 import type {ForgeFire} from './art/forgeFire.ts';
 import {jettyPieces, pierPieces, type JettyPiece} from './art/jettyPieces.ts';
+import {LIFT} from './art/scaffold.ts';
 import {smokeKindOf, type Smoke} from './art/smoke.ts';
 import type {Field} from './fieldSpot.ts';
 import {FireGlow} from './fireGlow.ts';
@@ -83,6 +85,8 @@ interface Shown {
   piles: PileAt[];
   /** A paddy's field, whose water is drawn apart from its model. */
   paddy?: PaddyStage | undefined;
+  /** A field's site: `model` is a stage of its being dug. */
+  dug: boolean;
 }
 
 interface PileAt {
@@ -305,10 +309,13 @@ export class Buildings {
       const stance = stances.get(id) ?? stanceOf(this.#map, b);
       // A stage has its own height.
       const staged = stance.stage;
+      const field = this.art.kit.isField(b.type);
       const floor =
-        staged?.level ??
-        floorUnder(this.#map, footprintOf(b), FIELDS.has(b.type));
+        staged?.level ?? floorUnder(this.#map, footprintOf(b), field);
       const site = b.state === BuildingState.site;
+      // A field is dug in stages, each a model of its own.
+      const dug =
+        site && field ? this.art.kit.dugStage(b.type, b.build01) : undefined;
       const paddy =
         !site && b.type === BuildingTypeId.ricePaddy
           ? paddyLook(b, this.#tick)
@@ -318,7 +325,7 @@ export class Buildings {
         b.type,
         b.owner,
         b.state,
-        site ? Math.round(b.build01 * 8) : 0,
+        dug,
         b.facing,
         b.angle,
         b.x,
@@ -337,7 +344,7 @@ export class Buildings {
       ].join();
       let entry = this.#shown.get(id);
       if (entry?.key !== key) {
-        entry = this.#make(b, key, floor, stance, paddy);
+        entry = this.#make(b, key, floor, stance, paddy, dug);
         this.#shown.set(id, entry);
       }
       entry.snap = b;
@@ -536,22 +543,36 @@ export class Buildings {
     for (const piece of jetty) {
       if (piece.along <= built) art.add(piece.model, piece.matrix, tint);
     }
+    const scaffold = art.kit.scaffold(b.type);
     if (b.state === BuildingState.site) {
-      // A stage on piles has no pad of earth under it, nor has a harbour,
-      // which stands on the ground as it is.
-      if (!entry.stance.stage && b.type !== BuildingTypeId.harbour) {
-        art.add(art.kit.pad(side), matrix, tint);
+      // A field being dug is its own model (`#make`): earth, pegs and string
+      // on the ground as it is, with no pad and nothing to climb.
+      if (entry.dug) {
+        art.add(model, matrix, tint);
+        return;
       }
-      art.add(art.kit.scaffold(side), matrix, tint);
-      // The building rises inside its scaffold.
+      // A stage on piles has no ground yet to stake the banner in.
+      if (!entry.stance.stage) art.add(art.kit.stake(side), matrix, tint);
+      // The building rises inside its scaffold, which is put up a lift ahead
+      // of the walls.
+      const reached = height * b.build01;
+      if (scaffold) {
+        art.addRising(
+          `${b.id}:scaffold`,
+          scaffold,
+          matrix,
+          tint,
+          floor + reached + LIFT / METRES_PER_TILE,
+        );
+      }
       if (b.build01 > 0) {
-        art.addRising(b.id, model, matrix, tint, floor + height * b.build01);
+        art.addRising(b.id, model, matrix, tint, floor + reached);
       }
       return;
     }
     art.add(model, matrix, tint);
     if (entry.paddy) art.water.add(matrix, entry.paddy);
-    if (b.upgrade !== 0) art.add(art.kit.scaffold(side), matrix, tint);
+    if (b.upgrade !== 0 && scaffold) art.add(scaffold, matrix, tint);
   }
 
   dispose(): void {
@@ -624,6 +645,7 @@ export class Buildings {
     floor: number,
     stance: Stance,
     paddy: PaddyStage | undefined,
+    dug: number | undefined,
   ): Shown {
     const {kit} = this.art;
     const side = buildingDef(b.type).size;
@@ -636,7 +658,10 @@ export class Buildings {
       known: false,
       piles: [],
       paddy,
-      model: kit.model(b.type, paddy),
+      dug: dug !== undefined,
+      model:
+        (dug !== undefined ? kit.dug(b.type, dug) : undefined) ??
+        kit.model(b.type, paddy),
       // A site's pad and scaffold turn with it.
       matrix: this.art.placing(
         stage?.x ?? b.x + side / 2,
@@ -653,9 +678,3 @@ export class Buildings {
     };
   }
 }
-
-/** The buildings whose art is a field laid on the ground. */
-const FIELDS: ReadonlySet<BuildingType> = new Set<BuildingType>([
-  BuildingTypeId.ricePaddy,
-  BuildingTypeId.teaPlantation,
-]);

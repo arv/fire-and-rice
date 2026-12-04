@@ -47,6 +47,29 @@ export function block(
   return {block: shape, surface, at, size, turn};
 }
 
+/** A round pole from one point to another, or a square one: a `box`. */
+export function pole(
+  from: Vec3,
+  to: Vec3,
+  thick: number,
+  surface: Surface,
+  shape: 'drum' | 'box' = 'drum',
+): BlockPart {
+  const [dx, dy, dz] = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+  const length = Math.hypot(dx, dy, dz);
+  const degrees = 180 / Math.PI;
+  return {
+    ...block(
+      shape,
+      surface,
+      from,
+      [thick, length, thick],
+      Math.atan2(dx, dz) * degrees,
+    ),
+    tilt: [Math.acos(dy / length) * degrees, 0],
+  };
+}
+
 /**
  * A block that fills a room, so that a doorway or a gap in the walls shows
  * the dark and not the grass or the sky behind. The game leaves it out while
