@@ -66,7 +66,8 @@ export interface FakeUnit {
   speed: number;
   /** Seconds it has still to stand at a door. */
   wait: number;
-  /** How far to the side of its way it stops, in tiles. */
+  /** How far to the side of its way it stops, in tiles: on the side it came
+   * along. */
   aside: number;
   x: number;
   y: number;
@@ -83,10 +84,10 @@ const AT_DOOR = 2.6;
 /** Tiles over which it slows down to a stop there, and gets up speed again
  * once it has turned round. */
 const SLOWING = 0.5;
-/** How near to a wall, in tiles, a way goes by it, and ends before it: clear
- * of the eaves and of what is stacked at the door. */
-const PASSING = 0.95;
-const STOPPING = 1.15;
+/** How near to a wall, in tiles, a way ends: clear of what is stacked at the
+ * door. Between its ends it runs through the middles of the tiles, as the
+ * game's do, and so along the trail drawn there. */
+const STOPPING = 0.85;
 
 export interface TownOptions {
   /** Tiles a second, the slowest; the fastest are half as quick again. */
@@ -232,7 +233,7 @@ function routeBetween(
   const places = tiles.map((i, n) => {
     const at = {x: (i % map.size) + 0.5, y: Math.floor(i / map.size) + 0.5};
     const end = n === 0 || n === tiles.length - 1;
-    offWalls(at, buildings.values(), end ? STOPPING : PASSING);
+    if (end) offWalls(at, buildings.values(), STOPPING);
     return at;
   });
   const xs = places.map(p => p.x);
@@ -330,10 +331,10 @@ export function makeTown(
       s: 0,
       speed: 1.5,
       wait: 0,
-      aside: (id % 3) * 0.4 - 0.4,
+      aside: 0.1 + (id % 3) * 0.14,
       x: 0,
       y: 0,
-      lane: 0.2,
+      lane: 0.08,
       good: NO_GOOD,
       count: 0,
       ...u,
@@ -352,7 +353,7 @@ export function makeTown(
       route,
       s: rng.next() * route.length * 2,
       speed: pace * (1 + rng.next() * 0.4),
-      lane: 0.14 + rng.next() * 0.16,
+      lane: 0.05 + rng.next() * 0.06,
       good: special ? everyGood[n]! : route.good,
       count: horse ? 3 : loaded < 0.75 ? 1 : loaded < 0.92 ? 2 : 3,
     });
@@ -364,8 +365,9 @@ export function makeTown(
       kind: U.worker,
       role: 'worker',
       profession: buildingDef(b.type).worker,
-      x: door.x - 0.15 + rng.next() * 0.2,
-      y: door.y + 0.75,
+      // On its door's tile, from where the view walks it in to its post.
+      x: door.x + 0.5,
+      y: door.y + 0.5,
     });
   }
   for (let n = 0; n < idlers; n++) {
@@ -455,7 +457,12 @@ export function stepTown(town: Town, dt: number): UnitRow[] {
       // Out on one side and home on the other; at the ends, each stops at a
       // place of its own.
       const out = Math.min(1, Math.min(s, route.length - s) / 1.2);
-      const off = u.lane * (back ? -1 : 1) * out + u.aside * (1 - out);
+      // It stops on the side it came along, so that it does not cross over
+      // on the way in; it crosses as it turns round to leave.
+      const side = back ? -1 : 1;
+      const arriving = s > route.length / 2 !== back;
+      const off =
+        side * (u.lane * out + (arriving ? 1 : -1) * u.aside * (1 - out));
       u.x = x0 + dx * f - (dy / d) * off;
       u.y = y0 + dy * f + (dx / d) * off;
       action = Action.walk;

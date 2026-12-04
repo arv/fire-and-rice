@@ -426,7 +426,7 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
               <p>Feed the village. Arm the clan.</p>
             </header>
             <nav>
-              <For each={PLACES}>
+              <For each={PLACES.filter(to => to.id !== 'replays')}>
                 {to => (
                   <a class="place" href={`#${to.id}`}>
                     {to.name}
@@ -441,6 +441,12 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
                 onClick={() => open('?editor')}
               >
                 Map editor
+              </TipButton>
+              <TipButton
+                tip="Watch a finished game again."
+                onClick={() => (location.hash = 'replays')}
+              >
+                Replays
               </TipButton>
               <FullscreenButton />
             </div>

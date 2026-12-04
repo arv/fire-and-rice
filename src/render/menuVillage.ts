@@ -4,7 +4,6 @@
  * It is drawn by the match's own view, so it looks as the game does.
  */
 import type {UnitRow} from '../protocol/sabLayout.ts';
-import {buildingDef} from '../sim/defs/buildings.ts';
 import {SEASON_TICKS} from '../sim/defs/seasons.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
@@ -75,11 +74,7 @@ export function menuVillage(): MenuVillage {
     level: true,
   });
   const {x, y} = town.start;
-  // The kiln's own man would stand in front of its fire.
-  const burner = buildingDef(B.charcoalKiln).worker;
-  town.units = town.units.filter(
-    u => (u.route || u.role === 'worker') && u.profession !== burner,
-  );
+  town.units = town.units.filter(u => u.route || u.role === 'worker');
   return {
     world: town,
     eye: {
