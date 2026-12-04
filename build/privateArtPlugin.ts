@@ -1,8 +1,8 @@
 /**
  * Serves the licensed Synty art, and the animals beside it, from `synty/`
  * (committed, not pushed): only from the dev server, and only to
- * this machine. Nothing here is part of a build, and a build that has no art
- * draws the stand-in shapes (docs/rebuild/asset-licence.md).
+ * this machine (docs/rebuild/asset-licence.md). A build carries finished files
+ * instead (shipArtPlugin.ts).
  *
  * A worktree cut from before the art was committed reads the main checkout's.
  * SERF_ART_DIR moves the art folder (default synty/glb), and SERF_ANIMALS_DIR

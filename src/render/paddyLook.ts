@@ -1,4 +1,5 @@
 /** Which way a paddy's field looks, from its crop and the time of year. */
+import type {PaddyStage} from '../../tools/art/designs/buildings/ricePaddy.ts';
 import type {BuildingSnap} from '../protocol/messages.ts';
 import {
   PADDY_LOADS,
@@ -9,7 +10,6 @@ import {
 import * as Crop from '../sim/ids/cropStageEnum.ts';
 import * as Season from '../sim/ids/seasonIdEnum.ts';
 import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
-import type {PaddyLook} from './buildingModels.ts';
 
 /** The green rice is redrawn taller this many times over the summer. */
 const GROWTH_STEPS = 4;
@@ -24,7 +24,7 @@ export function paddyLook(
   b: Pick<BuildingSnap, 'crop' | 'cropLoads'> &
     Partial<Pick<BuildingSnap, 'upgrades' | 'surveyed'>>,
   tick: number,
-): PaddyLook {
+): PaddyStage {
   const field = fieldLook(b, tick);
   // Only what is there, so that a plain field keeps its plain key.
   const weir = b.upgrades?.includes(Upgrade.irrigationWeir);
@@ -40,7 +40,7 @@ export function paddyLook(
 function fieldLook(
   b: Pick<BuildingSnap, 'crop' | 'cropLoads'>,
   tick: number,
-): PaddyLook {
+): PaddyStage {
   const season = seasonAt(tick);
   // A surveyed or irrigated field gives more loads than a plain full one.
   const standing = Math.min(1, b.cropLoads / PADDY_LOADS);

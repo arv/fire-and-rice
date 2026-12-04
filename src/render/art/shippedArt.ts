@@ -1,7 +1,7 @@
 /**
  * The art a production build carries (build/shipArtPlugin.ts): the name of its
- * files under /art/, or '' in a build made without it, and the way to have
- * them. The dev server has none of these and serves the art its own way.
+ * files under /art/, and the way to have them. The dev server has none of
+ * these ('') and serves the art its own way.
  *
  * This is in the page's first script, so that the download starts with the
  * page and not after the match's code; it must stay small.
@@ -12,9 +12,6 @@ declare const __ART_KEY__: string;
 
 export const SHIPPED_ART: string =
   typeof __ART_KEY__ === 'string' ? __ART_KEY__ : '';
-
-/** Whether this page can have the art at all. */
-export const ART_POSSIBLE: boolean = import.meta.env?.DEV || SHIPPED_ART !== '';
 
 /** A build's files, unpacked, each as it comes. */
 export interface ArrivingArt {

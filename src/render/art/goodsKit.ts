@@ -1,8 +1,7 @@
 /**
  * Every good as one geometry, ready to be instanced: the recipes of the art
  * preview (tools/art/recipes/goods.ts), merged and set about the middle of
- * its footprint, resting on y = 0. Geometry is in tiles, as the stand-in
- * goods are (goodShapes.ts), so that goodsLayer.ts takes either.
+ * its footprint, resting on y = 0. Geometry is in tiles.
  */
 import * as THREE from 'three';
 import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';

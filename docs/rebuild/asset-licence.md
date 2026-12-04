@@ -21,7 +21,7 @@ Later decision (Erik, 2026-12-02: "Make the prod build include the synty art"):
 `pnpm build` puts the finished art into `dist/art`, as compressed files of
 packed numbers with no models or textures to open, but not encrypted. **Putting that
 build on the public web is still undecided:** verdict 2 and the question to Fab
-come first. `SERF_ART=off pnpm build` makes one without the art.
+come first. There is no build without the art.
 
 ## Verdicts
 

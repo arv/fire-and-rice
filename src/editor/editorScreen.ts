@@ -3,12 +3,15 @@
  * no sim: paint, move starts, undo, check, save and play-test.
  */
 import {createEffect, createRoot} from 'solid-js';
+import {artFailed} from '../app/fatalScreen';
+import {hideLoading, showLoading} from '../app/loadingScreen';
 import {goto} from '../app/router';
 import type {Screen} from '../app/screen';
 import {stashSet} from '../app/stash';
 import type {BuildingSnap} from '../protocol/messages';
 import {SAB_BYTES, SabReader} from '../protocol/sabLayout';
 import {previewBuilding} from '../protocol/snapshot';
+import {loadWholeArt} from '../render/art/gameArt';
 import {createMatchView} from '../render/matchView';
 import {MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
@@ -118,6 +121,8 @@ function startNear(starts: readonly StartSpot[], x: number, y: number): number {
 }
 
 export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
+  const claim = showLoading();
+  const art = await loadWholeArt().catch(artFailed);
   const draft = loadDraft();
   let state =
     draft ?? createBlankMap({size: MAP_SIZE_BY_SEATS[2]!, players: 2});
@@ -157,6 +162,7 @@ export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
     const view = createMatchView({
       canvas: current,
       world,
+      art,
       units,
       viewer: 0,
       wholeMapZoom: true,
@@ -166,6 +172,11 @@ export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
     return view;
   };
   let view = open();
+  await view.ready.catch((error: unknown) => {
+    view.dispose();
+    artFailed(error);
+  });
+  hideLoading(claim);
 
   /** The tiles the site view marks, worked out when first wanted after the
    * map changes. */

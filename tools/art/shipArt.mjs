@@ -20,10 +20,6 @@ import {PARTS, shippedArt} from '../../build/shipArtPlugin.ts';
 
 const root = join(import.meta.dirname, '../..');
 const art = shippedArt(root);
-if (!art) {
-  console.log('No art for this build: the game will draw its stand-in shapes.');
-  process.exit(0);
-}
 if (PARTS.every(part => existsSync(art.files[part]))) {
   console.log(`The art for this build is made already (${art.key}).`);
   process.exit(0);
@@ -57,9 +53,7 @@ const browser = [
   '/usr/bin/chromium',
 ].find(path => path && existsSync(path));
 if (!browser) {
-  console.error(
-    'Making the art needs Chrome: set CHROME to its path, or build without the art with SERF_ART=off.',
-  );
+  console.error('Making the art needs Chrome: set CHROME to its path.');
   process.exit(1);
 }
 

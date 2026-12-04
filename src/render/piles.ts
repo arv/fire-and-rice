@@ -11,7 +11,6 @@ import {
   type Facing,
 } from '../sim/footprint.ts';
 import type {GoodId} from '../sim/ids/types.ts';
-import {CELL_DEPTH, CELL_WIDTH} from './goodShapes.ts';
 
 export interface PileShape {
   /** The longest row, along the building's wall, in tiles. */
@@ -24,12 +23,12 @@ export interface PileShape {
 
 /** Finished goods waiting at the door. */
 export const OUTPUT_PILE: PileShape = {
-  width: 3 * CELL_WIDTH,
+  width: 0.96,
   high: 4,
   most: 36,
 };
 /** What a building has in hand, against its front wall. */
-export const INPUT_PILE: PileShape = {width: 2 * CELL_WIDTH, high: 3, most: 24};
+export const INPUT_PILE: PileShape = {width: 0.64, high: 3, most: 24};
 
 /** The room one kind of good takes in a pile, in tiles. */
 export interface PileSpec {
@@ -43,16 +42,6 @@ export interface PileSpec {
   /** The most layers. */
   layers: number;
 }
-
-/** The stand-in goods all take one cell, one to a layer. Their height is the
- * view's to say (goodsLayer.ts). */
-export const STAND_IN_PILE: PileSpec = {
-  width: CELL_WIDTH,
-  depth: CELL_DEPTH,
-  step: 0,
-  abreast: 1,
-  layers: 4,
-};
 
 export type PileSpecs = (good: GoodId) => PileSpec;
 
@@ -72,13 +61,13 @@ interface Column {
   count: number;
 }
 
-/** Floating point leaves a row of three cells a hair over three cells wide. */
+/** Floating point leaves a full row a hair over its width. */
 const SLACK = 1e-6;
 
 export function layPile(
   goods: GoodAmounts,
   shape: PileShape,
-  specs: PileSpecs = () => STAND_IN_PILE,
+  specs: PileSpecs,
 ): PileItem[] {
   const rows: Column[][] = [];
   let row: Column[] = [];

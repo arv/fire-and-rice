@@ -47,9 +47,9 @@ export interface MatchViewInit {
    * The view stops drawing while it is gone and rebuilds its own side of
    * the GPU on return; the shell only tells the player. */
   onContextLoss?: (lost: boolean) => void;
-  /** How far the art and the shaders have come, as steps done of steps in
-   * all, for the loading screen. */
-  onProgress?: (done: number, of: number) => void;
+  /** How many of its VIEW_STEPS (matchView.ts) it has done towards its first
+   * frame, for the loading screen. */
+  onProgress?: (done: number) => void;
   /** A view drawn ahead of a match, behind the menu (app/warmStart.ts): it
    * makes no start-up marks, which are the match's. It is seen in the
    * evening, through a camera that takes no input of its own. */

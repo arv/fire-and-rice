@@ -456,17 +456,17 @@ rate was **not** measured.
 
 ## In the game
 
-The game's dev server draws this art. **Nothing else does yet:** a production
-build, the tests, CI and a machine without the private folder draw the stand-in
-shapes. A production build holds none of the art code. How the art reaches
-players is still open (see Shipping below).
+The game draws everything from this art, and cannot start without it. If it does
+not arrive, the player gets a message with a way to try again. The dev server
+reads it from the private folder; a production build carries it as finished files
+(below). The tests need none of it.
 
 ```bash
 pnpm dev
 ```
 
 The server hands `/art/` and `/animals/` to this machine only
-(`build/privateArtPlugin.ts`). `?art=0` in any address keeps the stand-ins.
+(`build/privateArtPlugin.ts`).
 macOS may ask once whether `node` may read the Documents folder. Until that is
 answered, every request to the server hangs.
 
@@ -647,8 +647,7 @@ made for the current designs, `tools/art/shipArt.mjs` makes them first: a
 headless Chrome on a dev server of its own assembles the art (about 5 s;
 `CHROME` names another browser), and `build/compressArt.ts` packs it (about
 15 s). A build has no loose pieces, so it holds every stage of a paddy and
-joins the upgrades on. With no art folder, or `SERF_ART=off`, the build draws
-the stand-in shapes.
+joins the upgrades on. Without the art folder the build fails.
 
 **What is sent** (2026-12-03), under `dist/art/`, named by a hash of the art's
 sources and of the code that packs it:
@@ -833,15 +832,12 @@ than a real one). The horse is [ours](#the-horse), standing, without a saddle.
   tile wide is drawn too shallow to show as water, by the water's own art;
   the jetty still runs up it. **Erik: good enough** (2026-12-01).
 
-Still stand-ins: the ground's shape and paint, health bars and badges.
-
 ### The landscape
 
 Resources, ground growth, water and smoke have art
 ([landscape.ts](../../tools/art/recipes/landscape.ts) holds the pieces and
 sizes; `landscape*.ts`, `chunked.ts`, `shoal.ts`, `water.ts` and `smoke.ts` in
-`src/render/art` draw them). `?landscape=0` keeps their stand-ins beside the
-rest of the art, for comparing. **Erik has not seen this decided.**
+`src/render/art` draw them).
 
 | What | Drawn as |
 |---|---|
@@ -905,22 +901,19 @@ second, then the chip's time for a frame. The 60 is the display's cap.
 | 500 people in the test town | Near | Middle | Far |
 |---|--:|--:|--:|
 | 1440×900, art | 60, 10.0 ms | 60, 11.1 ms | 60, 10.9 ms |
-| 1440×900, stand-ins (others 24%) | 60, 7.1 ms | 60, 7.6 ms | 60, 7.7 ms |
 | 2560×1440, art | 60, 11.6 ms | 60, 13.5 ms | 60, 13.9 ms |
 
 - With the frame cap off, at 1440×900: 95 frames a second near, 76 far.
 - The game itself, with 18 buildings, 130 units and a fight: 60 (others 22%).
-- **1,500 people do not hold 60** (1440×900, far): 42 to 44 with the art, 60
-  with the stand-ins. Without people's shadows it was 48. The rest of the way
+- **1,500 people do not hold 60** (1440×900, far): 42 to 44. Without people's shadows it was 48. The rest of the way
   would likely take a simpler model of each person for far off, which has not
   been built or measured. People are most of the triangles.
 - At 2560×1440, far, leaving out people's shadows gained nothing.
 
 **Loading.** The test town was ready with its art 1.6 to 1.8 s after the page
-was asked for, and in 0.5 s with stand-ins, from a dev server that had served
+was asked for, from a dev server that had served
 it before. About 1 s of that is building the models: 6.0 MB in 138 files was
-fetched in about half a second. The stand-ins are drawn until the art is ready,
-and the menu starts loading it.
+fetched in about half a second. The menu starts loading it.
 
 **Readability** (`?view=town`). People are drawn **at life size** (Erik,
 2026-11-30), and the game does not zoom out to the whole map: its camera stops

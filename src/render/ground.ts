@@ -61,7 +61,8 @@ export class Ground {
   #mesh: THREE.Mesh;
   #heightPicture: THREE.DataTexture;
 
-  constructor(map: MapSnapshot, fog: Fog) {
+  /** `water` is the art's material, which moves (art/water.ts). */
+  constructor(map: MapSnapshot, fog: Fog, water: THREE.Material) {
     this.#map = map;
     const {size} = map;
     const verts = size * size * VERTS_PER_TILE;
@@ -85,17 +86,7 @@ export class Ground {
     material.addEventListener('dispose', () => paint.texture.dispose());
     const mesh = new THREE.Mesh(geometry, fogged(material, fog));
     mesh.receiveShadow = true;
-    this.#water = new THREE.Mesh(
-      this.#waterGeometry(),
-      fogged(
-        new THREE.MeshLambertMaterial({
-          vertexColors: true,
-          transparent: true,
-          opacity: 0.82,
-        }),
-        fog,
-      ),
-    );
+    this.#water = new THREE.Mesh(this.#waterGeometry(), water);
     this.#water.receiveShadow = true;
     this.#heights = map.height.slice();
     this.#paths = map.pathLevel.slice();
@@ -116,12 +107,6 @@ export class Ground {
   /** The graphics chip lost its pictures: send the painted ones again. */
   reupload(): void {
     this.#pathPaint.reupload();
-  }
-
-  /** Draw the water with the art's material, which moves (art/water.ts). */
-  useWater(material: THREE.Material): void {
-    (this.#water.material as THREE.Material).dispose();
-    this.#water.material = material;
   }
 
   /** Redraw what changed on these tiles (all of them when null). */

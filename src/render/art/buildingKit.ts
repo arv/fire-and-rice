@@ -19,6 +19,7 @@ import {
   PADDY_EXTRAS,
   paddyAt,
 } from '../../../tools/art/designs/buildings/ricePaddy.ts';
+import type {PaddyStage} from '../../../tools/art/designs/buildings/ricePaddy.ts';
 import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
 import {buildRecipe} from '../../../tools/art/lib/assemble.ts';
 import {BUILDING_RECIPES} from '../../../tools/art/recipes/buildings.ts';
@@ -32,7 +33,6 @@ import {
 import {BUILDING_DEFS} from '../../sim/defs/buildings.ts';
 import * as B from '../../sim/ids/buildingTypeIdEnum.ts';
 import type {BuildingTypeId} from '../../sim/ids/types.ts';
-import type {PaddyLook} from '../buildingModels.ts';
 import type {WorkMark} from '../postSpot.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {bakeGroup} from './bake.ts';
@@ -155,7 +155,7 @@ export function joinGeometries(
 }
 
 /** Paddy looks that come to the same geometry share a name. */
-function paddyKey(look: PaddyLook): string {
+function paddyKey(look: PaddyStage): string {
   const {field, grown, standing} = look;
   const quarter = (n: number): number => Math.round(n * 4) / 4;
   const extras = EXTRAS.filter(k => look[k]).join('+');
@@ -298,7 +298,7 @@ export class BuildingKit {
 
   /** A building as built. A paddy look not made yet is started, and a full
    * field of its kind stands in until it is (`revision` then rises). */
-  model(type: BuildingTypeId, paddy?: PaddyLook): ArtModel {
+  model(type: BuildingTypeId, paddy?: PaddyStage): ArtModel {
     if (type !== B.ricePaddy || !paddy) return this.#models.get(String(type))!;
     const key = `paddy:${paddyKey(paddy)}`;
     const made = this.#models.get(key);
@@ -357,17 +357,17 @@ export class BuildingKit {
    * an upgrade adds, which `#joined` puts together. A part-grown field with
    * tufts missing is drawn with them. */
   async makeEveryPaddy(): Promise<void> {
-    const stages: PaddyLook[] = [
+    const stages: PaddyStage[] = [
       {field: 'water', grown: 0, standing: 1},
       {field: 'frozen', grown: 0, standing: 1},
       {field: 'stubble', grown: 0, standing: 1},
       {field: 'seedlings', grown: 0, standing: 1},
-      ...[0.25, 0.5, 0.75, 1].map((grown): PaddyLook => ({
+      ...[0.25, 0.5, 0.75, 1].map((grown): PaddyStage => ({
         field: 'green',
         grown,
         standing: 1,
       })),
-      ...[0, 0.25, 0.5, 0.75, 1].map((standing): PaddyLook => ({
+      ...[0, 0.25, 0.5, 0.75, 1].map((standing): PaddyStage => ({
         field: 'ripe',
         grown: 1,
         standing,
@@ -389,7 +389,7 @@ export class BuildingKit {
 
   /** A paddy put together from its stage and its upgrades, where there are no
    * pieces to make it from; undefined if the pack has no such stage. */
-  #joined(look: PaddyLook): ArtModel | undefined {
+  #joined(look: PaddyStage): ArtModel | undefined {
     const {field, grown, standing} = look;
     const stage =
       this.#models.get(`paddy:${paddyKey({field, grown, standing})}`) ??
@@ -402,7 +402,7 @@ export class BuildingKit {
     return {...stage, geometry, triangles: geometry.index!.count / 3};
   }
 
-  async #paddy(look: PaddyLook): Promise<void> {
+  async #paddy(look: PaddyStage): Promise<void> {
     const key = `paddy:${paddyKey(look)}`;
     this.#making.add(key);
     const recipe = this.#recipes.get(B.ricePaddy)!;

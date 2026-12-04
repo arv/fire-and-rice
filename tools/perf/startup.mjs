@@ -160,7 +160,7 @@ async function measure(s, url, press) {
   if (url) await s.send('Page.navigate', {url});
   else await s.evaluate(press);
   await s.until(
-    'window.__serfView?.stats().art === "on" && performance.getEntriesByName("serf:art-on").length > 0',
+    'window.__serfView?.stats().ready && performance.getEntriesByName("serf:art-on").length > 0',
     'first frame with art',
   );
   const after = await s.send('Performance.getMetrics');
@@ -248,7 +248,7 @@ try {
       });
       if (mode === 'reload') {
         await s.send('Page.navigate', {url: game});
-        await s.until('window.__serfView?.stats().art === "on"', 'warm-up');
+        await s.until('window.__serfView?.stats().ready', 'warm-up');
         await sleep(1500);
         result = await measure(s, game);
       } else {
@@ -273,10 +273,7 @@ try {
         await onMenu();
         if (mode === 'second') {
           await s.evaluate(press);
-          await s.until(
-            'window.__serfView?.stats().art === "on"',
-            'the first match',
-          );
+          await s.until('window.__serfView?.stats().ready', 'the first match');
           await sleep(1500);
           await s.evaluate(
             "[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Menu').click(), true",

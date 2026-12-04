@@ -129,7 +129,7 @@ try {
       "Object.defineProperty(document,'hidden',{get:()=>false});Object.defineProperty(document,'visibilityState',{get:()=>'visible'});",
   });
   await send('Page.navigate', {url: url(1)});
-  const ready = 'window.__serfView?.stats().art === "on"';
+  const ready = 'window.__serfView?.stats().ready';
   await until(ready, 'art on');
   await sleep(2500);
   await shot('1-before.png');

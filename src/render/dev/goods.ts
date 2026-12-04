@@ -47,11 +47,9 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(SKY);
 
 const art = await loadGameArt();
-if (!art) throw new Error('this sheet needs the art');
 await art.ready;
 const fog = new Fog(64, 0);
-const goods = new GoodsLayer(fog);
-goods.useArt(art.goods(fog));
+const goods = new GoodsLayer(art.goods(fog));
 const people = art.peopleLayer(fog);
 scene.add(goods.group, people.group);
 

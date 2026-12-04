@@ -4,22 +4,19 @@ import {describe, expect, it, vi} from 'vitest';
 import {SAB_BYTES, SabReader, SabWriter} from '../protocol/sabLayout.ts';
 import type {UnitRow} from '../protocol/sabLayout.ts';
 import {previewBuilding} from '../protocol/snapshot.ts';
-import {BUILDING_TYPE_IDS} from '../sim/defs/buildings.ts';
 import {GOOD_IDS} from '../sim/defs/goods.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as Type from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import * as U from '../sim/ids/unitTypeIdEnum.ts';
 import {blankMap} from '../sim/map.ts';
-import {buildingModel, siteModel} from './buildingModels.ts';
 import {delivered} from './buildings.ts';
 import {Camera, MAX_DISTANCE, wholeMapDistance} from './camera.ts';
 import {Fog} from './fog.ts';
-import {goodGeometry} from './goodShapes.ts';
 import {heightAt, heightRange, rayGround} from './heights.ts';
 import {iconOf} from './icons.ts';
 import {markerFor} from './markerChoice.ts';
-import {layPile, OUTPUT_PILE} from './piles.ts';
+import {layPile, OUTPUT_PILE, type PileSpec} from './piles.ts';
 
 /** As much of a canvas as the camera asks of it, outside a browser. */
 function fakeCanvas(): HTMLCanvasElement {
@@ -62,8 +59,17 @@ describe('ground heights', () => {
 });
 
 describe('piles', () => {
+  /** A good three to a row of the pile, four high. */
+  const plain = (): PileSpec => ({
+    width: OUTPUT_PILE.width / 3,
+    depth: 0.24,
+    step: 0.1,
+    abreast: 1,
+    layers: 4,
+  });
+
   it('draws one object for each good, each kind in its own columns', () => {
-    const items = layPile({[Good.log]: 6, [Good.stone]: 1}, OUTPUT_PILE);
+    const items = layPile({[Good.log]: 6, [Good.stone]: 1}, OUTPUT_PILE, plain);
     expect(items.filter(i => i.good === Good.log)).toHaveLength(6);
     expect(items.filter(i => i.good === Good.stone)).toHaveLength(1);
     const columns = new Set(items.map(i => `${i.good}:${i.along}:${i.out}`));
@@ -73,7 +79,7 @@ describe('piles', () => {
   });
 
   it('stops at the most a pile may show', () => {
-    expect(layPile({[Good.rice]: 500}, OUTPUT_PILE)).toHaveLength(
+    expect(layPile({[Good.rice]: 500}, OUTPUT_PILE, plain)).toHaveLength(
       OUTPUT_PILE.most,
     );
   });
@@ -114,28 +120,11 @@ describe('piles', () => {
   });
 });
 
-describe('stand-in shapes', () => {
-  it('has a shape and an icon for every good', () => {
+describe('goods', () => {
+  it('have an icon each', () => {
     for (const good of GOOD_IDS) {
-      const geometry = goodGeometry(good);
-      expect(geometry.getAttribute('position').count).toBeGreaterThan(0);
       const icon = iconOf(good);
       expect(icon.fill ?? icon.line).toBeTruthy();
-      geometry.dispose();
-    }
-  });
-
-  it('has a model and a site for every building', () => {
-    for (const type of BUILDING_TYPE_IDS) {
-      for (const model of [
-        buildingModel(type, 0xff0000),
-        siteModel(type, 0xff0000, 0.5),
-      ]) {
-        model.geometry.computeBoundingBox();
-        const {min, max} = model.geometry.boundingBox!;
-        expect(Number.isFinite(min.x + max.y)).toBe(true);
-        expect(model.height).toBeGreaterThan(0);
-      }
     }
   });
 });

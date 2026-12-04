@@ -1,8 +1,9 @@
 /**
- * The world view (viewApi.ts is the contract), in stand-in shapes. This file
- * puts the layers together and answers what is under the pointer.
+ * The world view (viewApi.ts is the contract). This file puts the layers
+ * together and answers what is under the pointer.
  */
 import * as THREE from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import type {BuildingSnap} from '../protocol/messages.ts';
 import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
@@ -10,25 +11,23 @@ import {doorTile, footprintOf, isTurned} from '../sim/footprint.ts';
 import * as BuildingTypeIds from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Match from '../sim/ids/matchStateEnum.ts';
 import type {EntityId, Owner} from '../sim/ids/types.ts';
-import {ART_STEPS, loadGameArt, watchArtProgress} from './art/gameArt.ts';
+import type {GameArt} from './art/gameArt.ts';
 import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
-import type {LandscapeLayer} from './art/landscapeLayer.ts';
 import {roofSnow, SNOW_WHITE, snowTint} from './art/seasonShader.ts';
 import {waterWinter} from './art/water.ts';
-import {Buildings, floorUnder} from './buildings.ts';
+import {Buildings} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {setCloudTime} from './cloudShade.ts';
 import {OverlayLayer} from './debugOverlay.ts';
+import {floorUnder} from './floor.ts';
 import {Fog} from './fog.ts';
 import {batteryFramePacer} from './framePacer.ts';
 import {FramesInFlight} from './framesInFlight.ts';
-import {box, merge} from './geometry.ts';
 import {GoodsLayer} from './goodsLayer.ts';
 import {GrassField} from './grassField.ts';
 import {Ground} from './ground.ts';
 import {heightAt, rayGround} from './heights.ts';
 import {Markers} from './markers.ts';
-import {Nodes} from './nodes.ts';
 import {
   EVENING,
   GHOST_BAD,
@@ -66,6 +65,10 @@ import {WeatherLayer} from './weatherLayer.ts';
 import {setWindTime} from './wind.ts';
 import {WorkMarks} from './workMarks.ts';
 
+/** The steps `onProgress` counts: the shaders of the buildings, the people and
+ * the landscape. */
+export const VIEW_STEPS = 3;
+
 /** How near, in screen pixels, a click must be to take a unit. */
 const PICK_RADIUS = 14;
 /** How often the fog is worked out again. */
@@ -92,8 +95,8 @@ export interface ViewStats {
   /** People drawn in the last frame. */
   people: number;
   distance: number;
-  /** Whether the art is drawn, still coming, or not to be had. */
-  art: 'on' | 'loading' | 'none';
+  /** Whether `ready` has resolved: until then nothing is drawn. */
+  ready: boolean;
   /** What the renderer holds on the graphics chip (the leak test's gauge). */
   geometries: number;
   textures: number;
@@ -111,9 +114,9 @@ export interface WorldView extends MatchView {
   lean(x: number, y: number): void;
   /** Show the season of this tick, where no sim says it. */
   setYear(tick: number): void;
-  /** Settles once the art is in, its shaders compiled and the first
-   * frames can be drawn without a stall; where there is no art, at once.
-   * Never rejects. */
+  /** Resolves once the shaders are compiled and the textures in, so that the
+   * first frames can be drawn without a stall. Nothing is drawn before it;
+   * rejects if the textures do not come. */
   ready: Promise<void>;
   /** What it draws with: a later view may be made on it (`release`). */
   renderer: THREE.WebGLRenderer;
@@ -139,13 +142,18 @@ function badgePixels(distance: number): number {
 }
 
 function outline(colour: number): THREE.Mesh {
+  const bar = (w: number, d: number, x: number, z: number) =>
+    new THREE.BoxGeometry(w, 0.04, d).translate(x, 0.02, z);
+  const bars = [
+    bar(1.04, 0.05, 0, -0.5),
+    bar(1.04, 0.05, 0, 0.5),
+    bar(0.05, 1, -0.5, 0),
+    bar(0.05, 1, 0.5, 0),
+  ];
+  const square = mergeGeometries(bars);
+  for (const b of bars) b.dispose();
   const mesh = new THREE.Mesh(
-    merge([
-      box(0xffffff, 1.04, 0.04, 0.05, 0, 0, -0.5),
-      box(0xffffff, 1.04, 0.04, 0.05, 0, 0, 0.5),
-      box(0xffffff, 0.05, 0.04, 1, -0.5, 0, 0),
-      box(0xffffff, 0.05, 0.04, 1, 0.5, 0, 0),
-    ]),
+    square,
     // A signal, not a thing in the scene: its colour is not graded.
     new THREE.MeshBasicMaterial({color: colour, toneMapped: false}),
   );
@@ -225,13 +233,15 @@ function texturesOf(
   return found;
 }
 
-/** `given` is the renderer of an earlier view on `init.canvas`, handed over
+/** `art` is what everything is drawn with. A match or the editor may come to
+ * need any design, so theirs is whole (gameArt.ts, `loadWholeArt`).
+ * `given` is the renderer of an earlier view on `init.canvas`, handed over
  * with the programs and uploads that view made (app/warmStart.ts). */
 export function createMatchView(
-  init: MatchViewInit,
+  init: MatchViewInit & {art: GameArt},
   given?: THREE.WebGLRenderer,
 ): WorldView {
-  const {canvas, world, units} = init;
+  const {canvas, world, units, art} = init;
   let {viewer} = init;
   // On a dense screen, edges go unsmoothed: at 5K the smoothing cost more than
   // it showed (Erik's choice). On any other the steps are twice as big.
@@ -317,7 +327,10 @@ export function createMatchView(
     init.backdrop,
   );
   const fog = new Fog(world.map.size, viewer, init.explored, init.seats);
-  const ground = new Ground(world.map, fog);
+  /** The sim's tick as last heard. */
+  let tick = 0;
+  const landscape = art.landscapeLayer(fog, world.map, world.buildings, tick);
+  const ground = new Ground(world.map, fog, landscape.water.material);
   // Standing clumps of grass; ?clumps=0 leaves them out, to compare.
   const grass =
     new URLSearchParams(location.search).get('clumps') === '0'
@@ -329,13 +342,19 @@ export function createMatchView(
           ground.grass,
           world.buildings,
         );
-  const nodes = new Nodes(world.map, fog);
-  const buildings = new Buildings(world.map, fog, viewer);
-  const goods = new GoodsLayer(fog);
+  const goods = new GoodsLayer(art.goods(fog));
+  const buildingArt = art.buildingLayer(fog);
+  const buildings = new Buildings(world.map, fog, viewer, buildingArt, {
+    piles: good => goods.pile(good),
+    smoke: landscape.smoke,
+    fire: landscape.fire,
+  });
+  const peopleArt = art.peopleLayer(fog);
   const people = new People(
     world.map,
     fog,
     viewer,
+    peopleArt,
     () => buildings.decks(),
     () => buildings.piers(),
   );
@@ -357,27 +376,14 @@ export function createMatchView(
 
   const marks = new SelectionLayer(world.map);
   let hoveredId: EntityId = -1;
-  const ghostBox = new THREE.Mesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshLambertMaterial({
-      transparent: true,
-      opacity: 0.45,
-      depthWrite: false,
-    }),
-  );
   const ghostBase = outline(GHOST_OK);
   const ghostDoor = outline(GHOST_OK);
-  ghostBox.visible = false;
   let selectedId: EntityId = -1;
-  /** The art's resources, growth, water and smoke, once it is there. */
-  let landscape: LandscapeLayer | null = null;
-  /** The sim's tick as last heard. */
-  let tick = 0;
 
   scene.add(
     ground.group,
     ...(grass ? [grass.group] : []),
-    nodes.group,
+    landscape.group,
     buildings.group,
     goods.group,
     people.group,
@@ -388,7 +394,6 @@ export function createMatchView(
     workMarks.group,
     marks.group,
     markers.mesh,
-    ghostBox,
     ghostBase,
     ghostDoor,
   );
@@ -396,77 +401,34 @@ export function createMatchView(
   const mark = (name: string): void => {
     if (!init.backdrop) startMark(name);
   };
-  // The stand-ins are drawn until the art is ready, which in a dev server
-  // with the private folder is a second or so, once for the page.
-  let artState: ViewStats['art'] = 'loading';
-  let disposed = false;
-  /** Asks for the art's whole pictures, once, after the first frame with it. */
-  let sharpen: (() => void) | null = null;
-  // The art's own steps, then the shaders of the three layers.
-  const STEPS = ART_STEPS + 3;
-  const progress = (done: number): void => init.onProgress?.(done, STEPS);
-  const takeArt = async (): Promise<void> => {
-    const unwatch = watchArtProgress(progress);
-    const art = await loadGameArt().finally(unwatch);
-    if (!art || disposed) {
-      artState = 'none';
-      return;
-    }
-    // A match may need any design; the village behind the menu only those
-    // that came first.
-    if (!init.backdrop) await art.complete;
-    if (disposed) {
-      artState = 'none';
-      return;
-    }
+  let drawable = false;
+  /** Asks for the art's whole pictures, once, after the first frame. */
+  let sharpen: (() => void) | null = () => {
+    void art.sharpen(renderer).catch((error: unknown) => {
+      console.warn('The art stays soft:', error);
+    });
+  };
+  const prepare = async (): Promise<void> => {
     mark('view-art-in');
-    const built = art.buildingLayer(fog);
-    const walking = art.peopleLayer(fog);
-    // Made now, before the shaders are compiled: it reads the map as it
-    // stands, and is told of every change from here on.
-    const grown = art.landscape
-      ? art.landscapeLayer(fog, world.map, world.buildings, tick)
-      : null;
-    landscape = grown;
+    let done = 0;
     // The three layers' shaders compile together, so that the driver works on
-    // them side by side (KHR_parallel_shader_compile), and a first frame with
-    // the art does not stall.
-    const compiled = (group: THREE.Object3D, name: string): Promise<void> =>
-      renderer.compileAsync(group, camera.three, scene).then(() => {
-        mark(name);
-      });
+    // them side by side (KHR_parallel_shader_compile).
+    const compiled = async (
+      group: THREE.Object3D,
+      name: string,
+    ): Promise<void> => {
+      await renderer.compileAsync(group, camera.three, scene);
+      mark(name);
+      init.onProgress?.(++done);
+    };
     await Promise.all([
-      compiled(built.group, 'compile-buildings'),
-      compiled(walking.group, 'compile-people'),
-      ...(grown ? [compiled(grown.group, 'compile-landscape')] : []),
+      compiled(buildingArt.group, 'compile-buildings'),
+      compiled(peopleArt.group, 'compile-people'),
+      compiled(landscape.group, 'compile-landscape'),
       art.ready,
     ]);
-    progress(ART_STEPS + 3);
-    if (disposed) {
-      built.dispose();
-      walking.dispose();
-      return;
-    }
-    // The goods first: the buildings lay their piles out by them.
-    goods.useArt(art.goods(fog));
-    buildings.useArt(built, good => goods.pile(good));
-    people.useArt(walking);
-    if (grown) {
-      nodes.group.visible = false;
-      ground.useWater(grown.water.material);
-      buildings.useSmoke(grown.smoke, grown.fire);
-      scene.add(grown.group);
-    }
-    showMarks();
-    progress(STEPS);
-    artState = 'on';
+    drawable = true;
     mark('art-on');
-    // Once a picture is drawn: until then there are only the small ones.
-    sharpen = () => {
-      void art.sharpen(renderer).catch((error: unknown) => {
-        console.warn('The art stays soft:', error);
-      });
-    };
   };
 
   const frames = new FramesInFlight(
@@ -598,10 +560,9 @@ export function createMatchView(
   const frustum = new THREE.Frustum();
   const viewProjection = new THREE.Matrix4();
 
-  const ready = takeArt().catch((error: unknown) => {
-    artState = 'none';
-    console.error('The art could not be drawn:', error);
-  });
+  const ready = prepare();
+  // Whoever waits for it is told; a view left before then has nobody waiting.
+  ready.catch(() => undefined);
 
   const holds = (): Held => {
     const held: Held = {
@@ -630,7 +591,7 @@ export function createMatchView(
    * must be updated. */
   const setYear = (at: number): boolean => {
     tick = at;
-    landscape?.setTime(tick);
+    landscape.setTime(tick);
     const look = yearLook(tick);
     ground.grass.value.set(...look.grass.colour, look.grass.amount);
     const seasonal = buildings.setTime(at);
@@ -666,8 +627,7 @@ export function createMatchView(
         showMarks();
         showReach();
       }
-      nodes.refresh(tiles);
-      landscape?.refresh(tiles, world.buildings, msg ? gameMs : null);
+      landscape.refresh(tiles, world.buildings, msg ? gameMs : null);
       let seasonal = false;
       if (msg?.cargo) people.carrying(msg.cargo);
       if (msg) {
@@ -688,7 +648,7 @@ export function createMatchView(
       }
     },
     frame(nowMs) {
-      if (contextLost) return false;
+      if (contextLost || !drawable) return false;
       if (!frames.ready() || !pacer.due(nowMs)) return false;
       const wall = Math.min(0.1, Math.max(0, (nowMs - last) / 1000));
       camera.step(wall);
@@ -756,9 +716,9 @@ export function createMatchView(
       goods.begin();
       markers.begin(badgePixels(camera.distance), gameMs);
       people.frame(units, nowMs, frustum, goods, pace, gameMs);
-      landscape?.begin(gameMs, frustum);
+      landscape.begin(gameMs, frustum);
       buildings.frame(gameMs, goods, markers, frustum);
-      landscape?.frame(gameMs, frustum, camera.target.x, camera.target.z);
+      landscape.frame(gameMs, frustum, camera.target.x, camera.target.z);
       grass?.frame(frustum);
       rain.frame(gameMs, dt);
       // Dark under a typhoon as much as it covers the view (as last drawn).
@@ -829,12 +789,10 @@ export function createMatchView(
       showMarks();
     },
     setGhost(ghost: Ghost | null) {
-      const art = buildings.art;
-      ghostBox.visible = ghost !== null && !art;
       ghostBase.visible = ghost !== null;
       ghostDoor.visible = ghost !== null;
       if (!ghost) {
-        art?.showGhost(null);
+        buildingArt.showGhost(null);
         return;
       }
       const side = buildingDef(ghost.building).size;
@@ -842,32 +800,27 @@ export function createMatchView(
       const x = ghost.x + side / 2;
       const z = ghost.y + side / 2;
       const place = {type: ghost.building, x: ghost.x, y: ghost.y};
-      const floor = floorUnder(world.map, footprintOf(place), art !== null);
-      if (art) {
-        const {turn, stage, jetty, pier} = buildings.preview({
-          ...place,
-          facing: ghost.facing,
-          angle: ghost.angle,
-        });
-        const lifted = stage && {...stage, level: stage.level + 0.02};
-        art.showGhost({
-          model: art.kit.model(ghost.building),
-          x: stage?.x ?? x,
-          y: lifted?.level ?? floor + 0.02,
-          z: stage?.z ?? z,
-          turn,
-          colour,
-          pieces: lifted
-            ? jettyPieces(art.kit, world.map, lifted, jetty)
-            : pier
-              ? pierPieces(art.kit, world.map, pier)
-              : [],
-        });
-      }
-      ghostBox.scale.set(side * 0.9, 0.6, side * 0.9);
-      ghostBox.position.set(x, floor + 0.3, z);
-      ghostBox.rotation.y = angleTurn(ghost.angle);
-      (ghostBox.material as THREE.MeshLambertMaterial).color.set(colour);
+      const floor = floorUnder(world.map, footprintOf(place));
+      const {turn, stage, jetty, pier} = buildings.preview({
+        ...place,
+        facing: ghost.facing,
+        angle: ghost.angle,
+      });
+      const lifted = stage && {...stage, level: stage.level + 0.02};
+      const {kit} = buildingArt;
+      buildingArt.showGhost({
+        model: kit.model(ghost.building),
+        x: stage?.x ?? x,
+        y: lifted?.level ?? floor + 0.02,
+        z: stage?.z ?? z,
+        turn,
+        colour,
+        pieces: lifted
+          ? jettyPieces(kit, world.map, lifted, jetty)
+          : pier
+            ? pierPieces(kit, world.map, pier)
+            : [],
+      });
       ghostBase.scale.set(side, 2, side);
       ghostBase.position.set(x, floor + 0.05, z);
       ghostBase.rotation.y = angleTurn(ghost.angle);
@@ -918,7 +871,6 @@ export function createMatchView(
     },
     resize,
     dispose() {
-      disposed = true;
       // Before the layers dispose their materials, which forgets what each
       // was compiled with.
       const {textures, geometries} = holds();
@@ -929,7 +881,7 @@ export function createMatchView(
       buildings.dispose();
       people.dispose();
       goods.dispose();
-      landscape?.dispose();
+      landscape.dispose();
       grass?.dispose();
       markers.dispose();
       overlay.dispose();
@@ -967,7 +919,7 @@ export function createMatchView(
       triangles: renderer.info.render.triangles,
       people: people.count,
       distance: camera.distance,
-      art: artState,
+      ready: drawable,
       geometries: renderer.info.memory.geometries,
       textures: renderer.info.memory.textures,
       programs: renderer.info.programs?.length ?? 0,

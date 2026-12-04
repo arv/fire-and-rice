@@ -253,12 +253,10 @@ window.addEventListener('resize', resize);
 resize();
 
 const art = await loadGameArt();
-if (!art) throw new Error('the cast needs the art');
 await art.ready;
 const fog = new Fog(64, 0);
 const layer = art.peopleLayer(fog);
-const goods = new GoodsLayer(fog);
-goods.useArt(art.goods(fog));
+const goods = new GoodsLayer(art.goods(fog));
 scene.add(layer.group, goods.group);
 
 const tint = new THREE.Color(

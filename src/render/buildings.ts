@@ -2,10 +2,10 @@
  * Everything drawn for the buildings: their models, the goods stacked beside
  * them, smoke from the ones at work, an amber frame round the ones whose
  * goods are not being collected, and a badge over each of the viewer's that
- * has stopped. The models are stand-in shapes until `useArt` brings the art
- * (art/), where there is any.
+ * has stopped.
  */
 import * as THREE from 'three';
+import type {PaddyStage} from '../../tools/art/designs/buildings/ricePaddy.ts';
 import type {BuildingSnap} from '../protocol/messages.ts';
 import {SEAT_COLOURS} from '../shared/seatColours.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
@@ -39,17 +39,10 @@ import type {BuildingLayer} from './art/buildingLayer.ts';
 import type {ForgeFire} from './art/forgeFire.ts';
 import {jettyPieces, pierPieces, type JettyPiece} from './art/jettyPieces.ts';
 import {smokeKindOf, type Smoke} from './art/smoke.ts';
-import {
-  buildingModel,
-  scaffoldModel,
-  siteModel,
-  type Model,
-  type PaddyLook,
-} from './buildingModels.ts';
 import type {Field} from './fieldSpot.ts';
 import {FireGlow} from './fireGlow.ts';
 import {floorUnder} from './floor.ts';
-import {fogged, type Fog} from './fog.ts';
+import type {Fog} from './fog.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
 import {Instances} from './instances.ts';
@@ -63,7 +56,6 @@ import {bodyBox} from './picking.ts';
 import type {Pier} from './pier.ts';
 import {
   angleAxes,
-  angleTurn,
   doorAxes,
   INPUT_PILE,
   layPile,
@@ -76,31 +68,13 @@ import {JettyFits, stanceOf, type Stance} from './stances.ts';
 /** Of each good in a store, this many stand outside as a sample of it. */
 const STORE_SAMPLE = 3;
 
-/** A stand-in's own meshes. */
-interface StandIn {
-  mesh: THREE.Mesh;
-  geometry: THREE.BufferGeometry;
-  /** Round a building an upgrade is going into. */
-  scaffold: THREE.Mesh | null;
-}
-
-/** What the art draws for a building, each frame it is in view. */
-interface InArt {
+interface Shown {
+  key: string;
+  snap: BuildingSnap;
   model: ArtModel;
   matrix: THREE.Matrix4;
   tint: THREE.Color;
   jetty: JettyPiece[];
-}
-
-interface Shown {
-  key: string;
-  snap: BuildingSnap;
-  look: {standIn: StandIn} | {art: InArt};
-  /** The top over the floor, and where smoke leaves, in tiles. */
-  height: number;
-  chimney: Model['chimney'];
-  /** Where its worker stands at work (art only). */
-  post: ArtModel['post'];
   floor: number;
   stance: Stance;
   /** Whether the seat has ever seen it: what was drawn last frame. */
@@ -108,7 +82,7 @@ interface Shown {
   /** Piles, as laid out when the building last changed. */
   piles: PileAt[];
   /** A paddy's field, whose water is drawn apart from its model. */
-  paddy?: PaddyLook | undefined;
+  paddy?: PaddyStage | undefined;
 }
 
 interface PileAt {
@@ -144,36 +118,20 @@ function sample(stock: GoodAmounts): GoodAmounts {
   return out;
 }
 
-/** From the door along the wall, and out past the wall, in tiles. */
+/** Where each pile stands: from the door along the wall, and out past the wall, in tiles. */
 type Place = readonly [sideways: number, beyond: number];
 
-type Places = Record<
-  'outputs' | 'quay' | 'inputs' | 'delivered' | 'sample',
-  Place
->;
-
-/** Waiting goods stand on the door's tile, off to the right of the way in.
- * Goods in hand, materials and a store's sample stand against the front
- * wall, inside the footprint. */
-const STAND_IN_PLACES: Places = {
-  outputs: [0.1, 0.4],
-  quay: [-1.1, 0.4],
-  inputs: [-0.34, -0.14],
-  delivered: [0.3, -0.14],
-  sample: [1.1, -0.12],
-};
-
-/** The art's yards, palisades and props fill their footprints and would hide
- * a pile inside, so all stand just outside the front. */
-const ART_PLACES: Places = {
+/** The yards, palisades and props fill their footprints and would hide a pile
+ * inside, so all stand just outside the front. */
+const PLACES = {
   outputs: [0.2, 0.5],
   quay: [-1.45, 0.4],
   inputs: [-0.65, 0.16],
   delivered: [0.2, 0.24],
   sample: [1.15, 0.16],
-};
+} as const satisfies Record<string, Place>;
 
-function pilesOf(b: BuildingSnap, specs?: PileSpecs): PileAt[] {
+function pilesOf(b: BuildingSnap, specs: PileSpecs): PileAt[] {
   const f = footprintOf(b);
   // The piles keep their places about the door as the building turns: laid
   // out by its side, and turned with its walls.
@@ -200,22 +158,19 @@ function pilesOf(b: BuildingSnap, specs?: PileSpecs): PileAt[] {
   };
   const doorSideways =
     (door.x + 0.5 - cx) * side.along[0] + (door.y + 0.5 - cz) * side.along[1];
-  // Where each pile stands: along the wall from the door, and out from the
-  // building's middle. The specs come with the art (`useArt`).
-  const places = specs ? ART_PLACES : STAND_IN_PLACES;
   const at = (
     goods: GoodAmounts,
     shape: PileShape,
     [sideways, beyond]: Place,
   ): void => add(goods, shape, doorSideways + sideways, f.side / 2 + beyond);
-  at(b.outputs, OUTPUT_PILE, places.outputs);
+  at(b.outputs, OUTPUT_PILE, PLACES.outputs);
   // What waits for a boat stands apart: carriers leave it where it is.
-  at(b.quay, OUTPUT_PILE, places.quay);
-  at(b.inputs, INPUT_PILE, places.inputs);
+  at(b.quay, OUTPUT_PILE, PLACES.quay);
+  at(b.inputs, INPUT_PILE, PLACES.inputs);
   if (b.state === BuildingState.site || b.upgrade !== 0) {
-    at(delivered(b), INPUT_PILE, places.delivered);
+    at(delivered(b), INPUT_PILE, PLACES.delivered);
   } else if (totalGoods(b.stock) > 0) {
-    at(sample(b.stock), OUTPUT_PILE, places.sample);
+    at(sample(b.stock), OUTPUT_PILE, PLACES.sample);
   }
   return piles;
 }
@@ -270,14 +225,11 @@ const FRAME_BAR = 0.09;
 /** Room round a building's sphere for the shadow it throws into view. */
 const SHADOW_ROOM = 2;
 
-export {floorUnder};
-
 export class Buildings {
   readonly group = new THREE.Group();
   #map: MapView;
   #fog: Fog;
   #viewer: Owner;
-  #material: THREE.Material;
   #shown = new Map<EntityId, Shown>();
   /** The sim's tick as last told: the time of year, for the fields. */
   #tick = 0;
@@ -285,18 +237,18 @@ export class Buildings {
   #decks: Deck[] = [];
   #piers: Pier[] = [];
   #frames: Instances;
-  #smoke: Instances;
   /** Firelight at the workshops that burn (fireGlow.ts). */
   #glow: FireGlow;
-  #art: BuildingLayer | null = null;
-  /** The room each good takes: the stand-ins' until the art's. */
-  #specs: PileSpecs | undefined;
-  /** The art's smoke, in place of the stand-in puffs, and the fire in its
-   * hearths. */
-  #plumes: Smoke | null = null;
-  #flames: ForgeFire | null = null;
+  /** What the models are drawn with: the ghost is too. */
+  readonly art: BuildingLayer;
+  /** The room each good takes. */
+  #specs: PileSpecs;
+  /** The chimneys' smoke, and the fire in the hearths, whose owner begins and
+   * ends them round `frame`. */
+  #plumes: Smoke;
+  #flames: ForgeFire;
   /** The art kit's, when the buildings were last made from it. */
-  #artRevision = 0;
+  #artRevision: number;
   #last: ReadonlyMap<EntityId, BuildingSnap> = new Map();
   #sphere = new THREE.Sphere();
   /** The built paddies, kept up to date in place, for the farmers drawn in
@@ -314,35 +266,29 @@ export class Buildings {
     this.#viewer = viewer;
   }
 
-  constructor(map: MapView, fog: Fog, viewer: Owner) {
+  constructor(
+    map: MapView,
+    fog: Fog,
+    viewer: Owner,
+    art: BuildingLayer,
+    {piles, smoke, fire}: {piles: PileSpecs; smoke: Smoke; fire: ForgeFire},
+  ) {
     this.#map = map;
     this.#fog = fog;
     this.#viewer = viewer;
-    this.#material = fogged(
-      new THREE.MeshLambertMaterial({vertexColors: true}),
-      fog,
-    );
+    this.art = art;
+    this.#specs = piles;
+    this.#plumes = smoke;
+    this.#flames = fire;
+    this.#artRevision = art.kit.revision;
     // One bar, a tile long; four of them make a frame of any size.
     this.#frames = new Instances(
       new THREE.BoxGeometry(1, 0.05, 1),
       new THREE.MeshBasicMaterial({color: FULL_FRAME, toneMapped: false}),
       {shadows: false},
     );
-    this.#smoke = new Instances(
-      new THREE.IcosahedronGeometry(0.12, 0),
-      fogged(
-        new THREE.MeshLambertMaterial({
-          color: 0xcfccc4,
-          transparent: true,
-          opacity: 0.7,
-          depthWrite: false,
-        }),
-        fog,
-      ),
-      {shadows: false},
-    );
     this.#glow = new FireGlow(fog);
-    this.group.add(this.#frames.object, this.#smoke.object, this.#glow.mesh);
+    this.group.add(art.group, this.#frames.object, this.#glow.mesh);
   }
 
   /** Note the time. True if the fields are due a new look, for which
@@ -353,52 +299,21 @@ export class Buildings {
     return due;
   }
 
-  /** Chimneys smoke into the art's smoke, and hearths burn in its fire,
-   * whose owner begins and ends them round `frame`. */
-  useSmoke(smoke: Smoke, fire: ForgeFire): void {
-    this.#plumes = smoke;
-    this.#flames = fire;
-  }
-
-  /** Draw the buildings with their art from now on, and lay the piles out
-   * for goods the size `piles` says. */
-  useArt(art: BuildingLayer, piles: PileSpecs): void {
-    this.#specs = piles;
-    for (const entry of this.#shown.values()) this.#remove(entry);
-    this.#shown.clear();
-    this.#art = art;
-    this.#artRevision = art.kit.revision;
-    this.group.add(art.group);
-    this.update(this.#last);
-  }
-
-  /** The art's layer, once there is one: the ghost is drawn from it. */
-  get art(): BuildingLayer | null {
-    return this.#art;
-  }
-
   update(buildings: ReadonlyMap<EntityId, BuildingSnap>): void {
     this.#last = buildings;
     this.fields.length = 0;
     this.posts.clear();
-    for (const [id, entry] of this.#shown) {
-      if (buildings.has(id)) continue;
-      this.#remove(entry);
-      this.#shown.delete(id);
+    for (const id of this.#shown.keys()) {
+      if (!buildings.has(id)) this.#shown.delete(id);
     }
     const stances = this.#fits.stances(this.#map, buildings);
     for (const [id, b] of buildings) {
       const stance = stances.get(id) ?? stanceOf(this.#map, b);
-      // A stage has its own height; the stand-ins know of none.
-      const staged = this.#art ? stance.stage : null;
+      // A stage has its own height.
+      const staged = stance.stage;
       const floor =
         staged?.level ??
-        floorUnder(
-          this.#map,
-          footprintOf(b),
-          this.#art !== null,
-          FIELDS.has(b.type),
-        );
+        floorUnder(this.#map, footprintOf(b), FIELDS.has(b.type));
       const site = b.state === BuildingState.site;
       const paddy =
         !site && b.type === BuildingTypeId.ricePaddy
@@ -428,13 +343,12 @@ export class Buildings {
       ].join();
       let entry = this.#shown.get(id);
       if (entry?.key !== key) {
-        if (entry) this.#remove(entry);
         entry = this.#make(b, key, floor, stance, paddy);
         this.#shown.set(id, entry);
       }
       entry.snap = b;
       entry.piles = pilesOf(b, this.#specs);
-      if (entry.post && b.state === BuildingState.built) {
+      if (entry.model.post && b.state === BuildingState.built) {
         addPost(this.posts, {
           x: b.x,
           y: b.y,
@@ -443,7 +357,7 @@ export class Buildings {
           floor,
           turn: stance.turn,
           worker: buildingDef(b.type).worker,
-          marks: entry.post,
+          marks: entry.model.post,
         });
       }
       if (paddy) {
@@ -457,17 +371,16 @@ export class Buildings {
         });
       }
     }
-    this.#decks = this.#art ? decksOf(this.#shown) : [];
+    this.#decks = decksOf(this.#shown);
     this.#piers = [];
     for (const {snap, stance} of this.#shown.values()) {
-      if (this.#art && stance.pier && snap.state === BuildingState.built) {
+      if (stance.pier && snap.state === BuildingState.built) {
         this.#piers.push(stance.pier);
       }
     }
   }
 
-  /** The jetties of the built fisheries in view, where they are drawn: only
-   * the art has them. */
+  /** The jetties of the built fisheries, where they are drawn. */
   decks(): readonly Deck[] {
     return this.#decks;
   }
@@ -494,7 +407,7 @@ export class Buildings {
     const at = new THREE.Vector3();
     let id = -1;
     let distance = Infinity;
-    for (const [key, {snap, known, height, floor, stance}] of this.#shown) {
+    for (const [key, {snap, known, model, floor, stance}] of this.#shown) {
       if (!known) continue;
       const planks = stance.jetty ?? stance.pier?.line;
       for (const spot of planks ? jettyBoxes(planks) : []) {
@@ -506,7 +419,7 @@ export class Buildings {
         }
       }
       const side = buildingDef(snap.type).size;
-      bodyBox(snap.x, snap.y, side, floor, height, box3);
+      bodyBox(snap.x, snap.y, side, floor, model.height, box3);
       const seen = isTurned(snap.angle)
         ? intoFrame(ray, snap.x + side / 2, snap.y + side / 2, stance.turn)
         : ray;
@@ -527,17 +440,17 @@ export class Buildings {
     frustum: THREE.Frustum,
   ): void {
     // A field's look that was being made is ready.
-    if (this.#art && this.#art.kit.revision !== this.#artRevision) {
-      this.#artRevision = this.#art.kit.revision;
+    if (this.art.kit.revision !== this.#artRevision) {
+      this.#artRevision = this.art.kit.revision;
       this.update(this.#last);
     }
     this.#frames.begin();
-    this.#smoke.begin();
     this.#glow.begin(nowMs, frustum);
-    this.#art?.begin();
-    this.#art?.water.frame(nowMs);
+    this.art.begin();
+    this.art.water.frame(nowMs);
     for (const entry of this.#shown.values()) {
-      const {snap: b, floor, height, chimney} = entry;
+      const {snap: b, floor} = entry;
+      const {height, chimney, hearth} = entry.model;
       const f = footprintOf(b);
       const mine = b.owner === this.#viewer;
       // A rival's building is remembered once seen, but not what lies
@@ -572,7 +485,7 @@ export class Buildings {
           working && b.staffed,
         );
       }
-      if (chimney && this.#plumes) {
+      if (chimney) {
         // Asked whether or not it works: a banked fire still trails smoke.
         const lit = working && b.staffed && b.state === BuildingState.built;
         const at = this.#flue(b, chimney, entry.stance.turn);
@@ -584,12 +497,8 @@ export class Buildings {
           lit,
           smokeKindOf(buildingDef(b.type).key),
         );
-      } else if (chimney && working) {
-        const at = this.#flue(b, chimney, entry.stance.turn);
-        this.#drawSmoke(b.id, at, floor + chimney.y, nowMs);
       }
-      const hearth = 'art' in entry.look ? entry.look.art.model.hearth : null;
-      if (hearth && this.#flames && b.state === BuildingState.built) {
+      if (hearth && b.state === BuildingState.built) {
         // Asked whether or not it works: a banked fire still glows.
         const at = this.#flue(b, hearth, entry.stance.turn);
         this.#flames.hearth(
@@ -598,7 +507,7 @@ export class Buildings {
           {x: at.x, y: floor + hearth.y, z: at.z},
           entry.stance.turn,
           working && b.staffed,
-          this.#plumes?.bellows(b.id) ?? 0,
+          this.#plumes.bellows(b.id),
         );
       }
       if (!mine) continue;
@@ -607,28 +516,22 @@ export class Buildings {
       markers.add(marker, cx, floor + height + 0.15, cz);
       if (marker.tone === 'full') this.#drawFullFrame(b, floor, nowMs);
     }
-    this.#art?.end();
+    this.art.end();
     this.#frames.end();
-    this.#smoke.end();
     this.#glow.end();
   }
 
   #draw(entry: Shown, frustum: THREE.Frustum): void {
-    const {look, known, snap: b, floor, height} = entry;
-    if ('standIn' in look) {
-      look.standIn.mesh.visible = known;
-      if (look.standIn.scaffold) look.standIn.scaffold.visible = known;
-      return;
-    }
+    const {known, snap: b, floor, model, matrix, tint, jetty} = entry;
     if (!known) return;
-    const art = this.#art!;
+    const {art} = this;
+    const {height} = model;
     const side = buildingDef(b.type).size;
     this.#sphere.center.set(b.x + side / 2, floor + height / 2, b.y + side / 2);
     const line = entry.stance.jetty ?? entry.stance.pier?.line;
     const reach = (line?.length ?? 0) + (entry.stance.pier?.arm?.length ?? 0);
     this.#sphere.radius = side * 0.75 + height / 2 + SHADOW_ROOM + reach;
     if (!frustum.intersectsSphere(this.#sphere)) return;
-    const {model, matrix, tint, jetty} = look.art;
     // A site's jetty grows out from the land with the building.
     const built = b.state === BuildingState.site ? b.build01 * reach : Infinity;
     for (const piece of jetty) {
@@ -653,12 +556,9 @@ export class Buildings {
   }
 
   dispose(): void {
-    for (const entry of this.#shown.values()) this.#remove(entry);
     this.#shown.clear();
-    this.#art?.dispose();
-    this.#material.dispose();
+    this.art.dispose();
     this.#frames.dispose();
-    this.#smoke.dispose();
     this.#glow.dispose();
   }
 
@@ -715,7 +615,7 @@ export class Buildings {
       Math.abs(dx * along[0] + dz * along[1]) < half &&
       Math.abs(dx * out[0] + dz * out[1]) < half;
     const under = heightAt(this.#map, pile.x, pile.z);
-    const ground = this.#art && inside ? Math.max(under, floor) : under;
+    const ground = inside ? Math.max(under, floor) : under;
     for (const item of pile.items) {
       this.#at.set(
         pile.x + along[0] * item.along + out[0] * item.out,
@@ -726,21 +626,6 @@ export class Buildings {
         item.good,
         this.#matrix.compose(this.#at, this.#turn, this.#scale),
       );
-    }
-  }
-
-  #drawSmoke(
-    id: EntityId,
-    from: {x: number; z: number},
-    height: number,
-    nowMs: number,
-  ): void {
-    this.#turn.identity();
-    for (let i = 0; i < 4; i++) {
-      const age = (nowMs / 2600 + i / 4 + (id % 7) / 7) % 1;
-      this.#scale.setScalar(0.5 + age * 1.5);
-      this.#at.set(from.x + age * 0.45, height + age * 1.3, from.z);
-      this.#smoke.add(this.#matrix.compose(this.#at, this.#turn, this.#scale));
     }
   }
 
@@ -770,9 +655,12 @@ export class Buildings {
     key: string,
     floor: number,
     stance: Stance,
-    paddy: PaddyLook | undefined,
+    paddy: PaddyStage | undefined,
   ): Shown {
-    const shown = {
+    const {kit} = this.art;
+    const side = buildingDef(b.type).size;
+    const {stage} = stance;
+    return {
       key,
       snap: b,
       floor,
@@ -780,85 +668,21 @@ export class Buildings {
       known: false,
       piles: [],
       paddy,
-    };
-    if (this.#art) {
-      const model = this.#art.kit.model(b.type, paddy);
-      const side = buildingDef(b.type).size;
-      const {stage} = stance;
-      const placed = (turn: number): THREE.Matrix4 =>
-        this.#art!.placing(
-          stage?.x ?? b.x + side / 2,
-          floor,
-          stage?.z ?? b.y + side / 2,
-          turn,
-        );
+      model: kit.model(b.type, paddy),
       // A site's pad and scaffold turn with it.
-      const matrix = placed(stance.turn);
-      const jetty = stage
-        ? jettyPieces(this.#art.kit, this.#map, stage, stance.jetty)
+      matrix: this.art.placing(
+        stage?.x ?? b.x + side / 2,
+        floor,
+        stage?.z ?? b.y + side / 2,
+        stance.turn,
+      ),
+      tint: new THREE.Color(SEAT_COLOURS[b.owner] ?? WALL),
+      jetty: stage
+        ? jettyPieces(kit, this.#map, stage, stance.jetty)
         : stance.pier
-          ? pierPieces(this.#art.kit, this.#map, stance.pier)
-          : [];
-      const tint = new THREE.Color(SEAT_COLOURS[b.owner] ?? WALL);
-      return {
-        ...shown,
-        look: {art: {model, matrix, tint, jetty}},
-        height: model.height,
-        chimney: model.chimney,
-        post: model.post ?? null,
-      };
-    }
-    const colour = SEAT_COLOURS[b.owner] ?? WALL;
-    const model =
-      b.state === BuildingState.site
-        ? siteModel(b.type, colour, b.build01)
-        : buildingModel(b.type, colour, paddy);
-    const mesh = new THREE.Mesh(model.geometry, this.#material);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    const side = buildingDef(b.type).size;
-    mesh.position.set(b.x + side / 2, floor, b.y + side / 2);
-    mesh.rotation.y = stance.turn;
-    mesh.updateMatrix();
-    mesh.matrixAutoUpdate = false;
-    this.group.add(mesh);
-    return {
-      ...shown,
-      look: {
-        standIn: {
-          mesh,
-          geometry: model.geometry,
-          scaffold: this.#scaffold(b, floor),
-        },
-      },
-      height: model.height,
-      chimney: model.chimney,
-      post: null,
+          ? pierPieces(kit, this.#map, stance.pier)
+          : [],
     };
-  }
-
-  #scaffold(b: BuildingSnap, floor: number): THREE.Mesh | null {
-    if (b.state !== BuildingState.built || b.upgrade === 0) return null;
-    const f = footprintOf(b);
-    const mesh = new THREE.Mesh(scaffoldModel(f.side), this.#material);
-    mesh.castShadow = true;
-    mesh.position.set(f.x + f.side / 2, floor, f.y + f.side / 2);
-    mesh.rotation.y = angleTurn(b.angle);
-    mesh.updateMatrix();
-    mesh.matrixAutoUpdate = false;
-    this.group.add(mesh);
-    return mesh;
-  }
-
-  #remove(entry: Shown): void {
-    if (!('standIn' in entry.look)) return;
-    const {mesh, geometry, scaffold} = entry.look.standIn;
-    this.group.remove(mesh);
-    geometry.dispose();
-    if (scaffold) {
-      this.group.remove(scaffold);
-      scaffold.geometry.dispose();
-    }
   }
 }
 

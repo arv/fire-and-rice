@@ -223,7 +223,7 @@ try {
 
   if (values.setup) {
     await send('Page.navigate', {
-      url: new URL('/src/render/dev/scene.html?walkers=1&art=0', base).href,
+      url: new URL('/src/render/dev/scene.html?walkers=1', base).href,
     });
     await sleep(2000);
     const made = await evaluate<unknown>(readFileSync(values.setup, 'utf8'));

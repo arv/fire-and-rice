@@ -35,9 +35,6 @@ export interface GameArt {
   /** Layers that draw one view's buildings, and its people. */
   buildingLayer(fog: Fog): BuildingLayer;
   peopleLayer(fog: Fog): PeopleLayer;
-  /** False with `?landscape=0` in the address, which keeps the ground's
-   * stand-ins beside the rest of the art, for comparing the two. */
-  landscape: boolean;
   /** And its ground's: resources, small growth, water and smoke. */
   landscapeLayer(
     fog: Fog,
@@ -291,7 +288,6 @@ export async function loadArt(
     }),
     buildingLayer: fog => new BuildingLayer(buildings, atlas, fog),
     peopleLayer: fog => new PeopleLayer(units, atlas, fog),
-    landscape: new URLSearchParams(location.search).get('landscape') !== '0',
     landscapeLayer: (fog, map, standing, tick) =>
       new LandscapeLayer(landscape, atlas, fog, map, standing, tick),
     loadMs,

@@ -22,12 +22,12 @@ import {
   PADDY_PLOTS,
   PADDY_WATER,
 } from '../../../tools/art/designs/buildings/ricePaddy.ts';
+import type {PaddyStage} from '../../../tools/art/designs/buildings/ricePaddy.ts';
 import {
   boundsOf,
   fromLine,
   fromOutline,
 } from '../../../tools/art/lib/outline.ts';
-import type {PaddyLook} from '../buildingModels.ts';
 import {fogged, type Fog} from '../fog.ts';
 import {groundHeightUniforms} from '../groundHeights.ts';
 import {Instances} from '../instances.ts';
@@ -223,7 +223,7 @@ function channelSheet(): THREE.BufferGeometry {
 
 /** How the water stands at each stage, as the instance's colour; none where
  * there is none. */
-function standing(look: PaddyLook): THREE.Color | null {
+function standing(look: PaddyStage): THREE.Color | null {
   switch (look.field) {
     case 'water':
       return new THREE.Color(0, 0.2, 1);
@@ -293,7 +293,7 @@ export class PaddyWater {
   }
 
   /** The water of a paddy placed by `matrix` (in metres, as its model). */
-  add(matrix: THREE.Matrix4, look: PaddyLook): void {
+  add(matrix: THREE.Matrix4, look: PaddyStage): void {
     const colour = standing(look);
     if (colour) this.#plots.add(matrix, this.#colour.copy(colour));
     if (look.weir) {

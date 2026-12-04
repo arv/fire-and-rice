@@ -336,12 +336,9 @@ was not Erik's choice. Mounted soldiers can still visibly overlap in crowds.
 
 **Art in the game** (merged 2026-12-01): the designs for the 26 buildings and
 the units, merged ahead of wave 5; how they are drawn and what that costs is in
-[art.md](art.md), "In the game". Only a dev server on a machine with the private
-art folder draws them: tests and production builds, so any deployed build, still
-draw stand-ins until shipping the art is built. Goods, trees and other resource
-nodes, ground, roads, water, smoke, health bars and badges are stand-ins too.
-With 1,500 people at far zoom the art session measured 42–44 fps (stand-ins
-60); with 500 it measured about 60. Both predate the jacket and banner changes.
+[art.md](art.md), "In the game". Production builds carry it too, since
+2026-12-03, and the stand-in shapes are gone: the game draws nothing else.
+With 1,500 people at far zoom the art session measured 42–44 fps; with 500 it measured about 60. Both predate the jacket and banner changes.
 Open: worker jobs and the dark tier III buildings are hard to tell apart at game
 distance (not rechecked since the art went in); `src/render/art/` imports
 recipes and builders from `tools/art/`.
@@ -499,7 +496,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | Better movement (Erik: "Fix his they move too") | Merged: walks with more weight, deeper wind-ups and harder blows, and horses that no longer graze in a fight |
 | Flags and the horse's head (Erik: "Maybe no need for the flag", "could use some more work") | Merged: no flags on foot soldiers, a tall thin one on samurai (`tools/art/lib/backFlag.ts`), and a remodelled head for every horse |
 | Rice paddies (Erik: "More organic natural") | Merged: winding, hand-dug plots drawn as outlines (`PADDY_PLOTS`, `tools/art/lib/outline.ts`), banks that fade into the ground, spider lilies in autumn, snow in winter |
-| Workers who are clearly at their work, in the right spot, for each building (Erik) | To start in the cloud, five sessions: the rules are in [briefs/workers.md](briefs/workers.md). Done first: a worker can go round several places, with a motion for each |
+| Workers who are clearly at their work, in the right spot, for each building (Erik) | In the cloud, five sessions: the rules are in [briefs/workers.md](briefs/workers.md). Done first: a worker can go round several places, with a motion for each |
 | Graphics that appear within a second (Erik: "1 second is your screen budget") | Merged: the village shows 0.7 s into a first visit on the Mac (was 3.0) and 1.6 s at 50 Mbit/s (was 12.4); 26 MB sent in place of 61; a small sign in the corner past a second ([art.md](art.md#start-up-and-the-pack)) |
 | Closer to Battle Realms and Northgard: a study with trials to switch on and off | In the cloud, `look-study`; not for merging as it is |
 

@@ -18,21 +18,14 @@ import * as Good from '../../sim/ids/goodIdEnum.ts';
 import * as Job from '../../sim/ids/professionIdEnum.ts';
 import * as Action from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
-import {floorUnder} from '../buildings.ts';
+import {floorUnder} from '../floor.ts';
 import {ArtAtlas, bleed, WHITE_LAYER} from './atlas.ts';
 import {bakeGroup, TEAM} from './bake.ts';
 import {heldPhase, workStyle} from './clips.ts';
-import {loadGameArt} from './gameArt.ts';
 import {clipFor, designOf, type UnitSeen} from './peopleLayer.ts';
 import {rigOf} from './rig.ts';
 import {heldTool} from './toolSwing.ts';
 import {personKeys} from './unitKit.ts';
-
-describe('without the art', () => {
-  it('is not to be had outside a browser, so the stand-ins are drawn', async () => {
-    expect(await loadGameArt()).toBeNull();
-  });
-});
 
 describe('the designs the game draws', () => {
   it('has one for every building, on a footprint of the same size', () => {
@@ -115,21 +108,17 @@ describe('the floor under a building', () => {
   };
   const footprint = {x: 2, y: 2, side: 2};
 
-  it('is the mean of the ground for a stand-in', () => {
-    // Nine of the sixteen corners counted touch the high tile.
-    expect(floorUnder(map(0.4), footprint, false)).toBeCloseTo(0.05625);
+  it('is the high corner, so nothing flat is buried', () => {
+    expect(floorUnder(map(0.4), footprint)).toBeCloseTo(0.1);
   });
 
-  it('is the high corner for the art, so nothing flat is buried', () => {
-    expect(floorUnder(map(0.4), footprint, true)).toBeCloseTo(0.1);
-  });
-
-  it('raises the art no further than a limit', () => {
-    expect(floorUnder(map(8), footprint, true)).toBeCloseTo(1.125 + 0.3);
+  it('is raised no further than a limit', () => {
+    expect(floorUnder(map(8), footprint)).toBeCloseTo(1.125 + 0.3);
   });
 
   it('is the mean for a field, which is laid on the ground', () => {
-    expect(floorUnder(map(0.4), footprint, true, true)).toBeCloseTo(0.05625);
+    // Nine of the sixteen corners counted touch the high tile.
+    expect(floorUnder(map(0.4), footprint, true)).toBeCloseTo(0.05625);
   });
 });
 

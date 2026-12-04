@@ -114,3 +114,12 @@ export function fatal(
 export function fatalFrom(err: unknown): void {
   showFatal(err instanceof Error ? err.message : String(err));
 }
+
+/** The art did not load, without which no village can be drawn. */
+export function artFailed(error: unknown): never {
+  console.error('The art could not be loaded:', error);
+  fatal(
+    'The pictures the village is drawn with did not arrive. Check the connection and try again.',
+    {retry: true, menu: true},
+  );
+}

@@ -34,6 +34,7 @@ import {playMin} from '../../sim/map.ts';
 import {bareWorld} from '../../sim/testUtils.ts';
 import {tickWorld, TICK_MS, type PlayerCommand} from '../../sim/tick.ts';
 import {spawnUnit, type Unit} from '../../sim/world.ts';
+import {loadWholeArt} from '../art/gameArt.ts';
 import {createMatchView} from '../matchView.ts';
 
 const params = new URLSearchParams(location.search);
@@ -139,6 +140,7 @@ const view = createMatchView({
   canvas,
   // A bare field: no buildings to draw.
   world: {map: world.map, buildings: new Map()},
+  art: await loadWholeArt(),
   units: new SabReader(buffer),
   viewer: 0,
 });
@@ -245,7 +247,7 @@ Object.assign(window, {
   battle: {
     view,
     world,
-    ready: () => view.stats().art === 'on',
+    ready: () => view.stats().ready,
     /** Moves the clock on `ms` and draws, returning a picture of the frame
      * when `picture` is set. */
     step: async (ms: number, picture = false): Promise<string | null> => {

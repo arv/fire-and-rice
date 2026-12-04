@@ -38,6 +38,7 @@ import {
 import * as Node from '../../sim/ids/nodeIdEnum.ts';
 import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
 import {easeHeights} from '../../sim/systems/construction.ts';
+import {loadWholeArt} from '../art/gameArt.ts';
 import {MAX_DISTANCE} from '../camera.ts';
 import {cloudUniforms} from '../cloudShade.ts';
 import {FrameMeter, type FrameReading} from '../frameMeter.ts';
@@ -166,6 +167,7 @@ const canvas = document.getElementById('canvas') as HTMLCanvasElement;
 const view = createMatchView({
   canvas,
   world: town,
+  art: await loadWholeArt(),
   units: new SabReader(buffer),
   viewer: 0,
   wholeMapZoom: whole,
@@ -347,7 +349,7 @@ Object.assign(window, {
     setTick,
     reading: () => reading,
     cpuMs: () => cpuMs,
-    ready: () => view.stats().art !== 'loading',
+    ready: () => view.stats().ready,
     /** A picture of the next frame drawn, as a data URL. */
     snapshot: () => new Promise<string>(done => (wanted = done)),
     reset: () => {

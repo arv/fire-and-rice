@@ -1,9 +1,5 @@
 import type {LobbyResult} from '../net/lobbyClient';
-import {
-  ART_POSSIBLE,
-  fetchShippedArt,
-  SHIPPED_ART,
-} from '../render/art/shippedArt.ts';
+import {fetchShippedArt, SHIPPED_ART} from '../render/art/shippedArt.ts';
 import {groundBytes} from '../render/groundBytes.ts';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {WORLD_SAVE_VERSION, canReadSave} from '../shared/saveVersion';
@@ -199,19 +195,17 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
         if (current?.key === 'menu') match.warmMatch();
       })
       .catch(() => undefined);
-    // And the art, where there is any, so that the match finds it ready.
-    if (ART_POSSIBLE) {
-      void import('../render/art/gameArt.ts').then(art =>
-        art
-          .loadGameArt()
-          .then(loaded => loaded?.ready)
-          .then(() => {
-            // For tools/perf/startup.mjs: the menu has the art, so Start is
-            // the second match of a visit.
-            Object.assign(window, {__serfArtReady: true});
-          }),
-      );
-    }
+    // And the art, so that the match finds it ready. A match says so if it
+    // cannot be had; the menu does without its village.
+    void import('../render/art/gameArt.ts')
+      .then(art => art.loadGameArt())
+      .then(loaded => loaded.ready)
+      .then(() => {
+        // For tools/perf/startup.mjs: the menu has the art, so Start is the
+        // second match of a visit.
+        Object.assign(window, {__serfArtReady: true});
+      })
+      .catch(() => undefined);
     return;
   }
 

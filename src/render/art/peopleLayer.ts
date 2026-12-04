@@ -961,7 +961,6 @@ export class PeopleLayer {
     let n = 0;
     for (const [good, count] of goodEntries(cargo)) {
       const art = goods.art(good);
-      if (!art) return;
       for (let i = 0; i < count; i++, n++) {
         const place = n % DECK_PLACES.length;
         const [x, z] = DECK_PLACES[place]!;
@@ -986,7 +985,6 @@ export class PeopleLayer {
   ): void {
     const good = unit.good as GoodId;
     const art = goods.art(good);
-    if (!art) return;
     // Where the chest is drawn: the two rows blended, as the shader does.
     boneMatrixAt(model.bake, model.chest, playing.row, this.#bone);
     if (playing.fade > 0) {

@@ -8,10 +8,10 @@ import {createMatchAudio} from '../audio/matchAudio';
 import {Controls} from '../input/controls';
 import type {NetInfo, StructuralUpdate} from '../protocol/messages';
 import {applyStats} from '../protocol/statsFeed';
-import {loadGameArt} from '../render/art/gameArt';
+import {ART_STEPS, loadWholeArt, watchArtProgress} from '../render/art/gameArt';
 import {FrameMeter} from '../render/frameMeter';
 import {readyGroundTextures} from '../render/groundTexture';
-import {createMatchView} from '../render/matchView';
+import {createMatchView, VIEW_STEPS} from '../render/matchView';
 import {startMark} from '../render/startMark';
 import {inBounds, tileCount, tileIdx} from '../shared/grid';
 import {missionDef} from '../sim/defs/missions';
@@ -55,7 +55,7 @@ import {
   standstill,
 } from '../ui/store';
 import {seatLabel} from '../ui/vassalView';
-import {showFatal} from './fatalScreen';
+import {artFailed, showFatal} from './fatalScreen';
 import {stampName} from './fileStore';
 import {missionUrl, type GameConfig} from './gameConfig';
 import {HiddenSync} from './hiddenSync';
@@ -86,11 +86,6 @@ function ceremonyNews(rank: number): string {
     ? `${earned}, and a samurai rose to rank ${rank}.`
     : `${earned}.`;
 }
-
-/** How long the match waits for its art before it shows the stand-in
- * shapes (which the art then replaces as it arrives). A dev server with the
- * private folder needs a couple of seconds the first time. */
-const ART_PATIENCE_MS = 20_000;
 
 export interface MatchOptions {
   loadData?: string;
@@ -158,7 +153,13 @@ export async function runMatch(
 
     // The art loads while the world is made, not after it: a page that came
     // straight here has not been to the menu, which would have started it.
-    void loadGameArt();
+    const steps = (done: number): void =>
+      progressLoading(done, ART_STEPS + VIEW_STEPS);
+    const unwatch = watchArtProgress(steps);
+    teardown.push(unwatch);
+    const loadingArt = loadWholeArt();
+    // Told where it is waited for, if the world does not fail first.
+    loadingArt.catch(() => undefined);
     const host = warm.host ?? new WorkerSimHost(net ? 'net' : 'sim');
     teardown.push(() => host.dispose());
     const started = host.start(config, loadData, net, replay);
@@ -171,6 +172,8 @@ export async function runMatch(
     if (!net) host.setSpeed(0);
     const [init] = await Promise.all([started, ground]);
     startMark('sim-ready');
+    const art = await loadingArt.catch(artFailed);
+    unwatch();
     const mirror = new WorldMirror(init.map, init.buildings);
     const explored =
       init.explored ??
@@ -182,11 +185,12 @@ export async function runMatch(
       {
         canvas,
         world: mirror,
+        art,
         units: init.reader,
         viewer: config.myPlayerId,
         ...(replay ? {seats: config.players.map((_, seat) => seat)} : {}),
         ...(explored ? {explored} : {}),
-        onProgress: (done, of) => progressLoading(done, of),
+        onProgress: done => steps(ART_STEPS + done),
         onContextLoss: lost =>
           setNotice(
             lost
@@ -523,18 +527,8 @@ export async function runMatch(
       signal: listeners.signal,
     });
 
-    // The art, its shaders compiled; or, where there is none or it is too
-    // slow, the stand-ins, which the art replaces if it does come.
-    let patience: ReturnType<typeof setTimeout> | undefined;
-    const late = new Promise<boolean>(resolve => {
-      patience = setTimeout(() => resolve(true), ART_PATIENCE_MS);
-    });
-    const slow = await Promise.race([view.ready.then(() => false), late]);
-    clearTimeout(patience);
-    if (slow) {
-      console.warn('[match] the art is slow; showing the stand-in shapes');
-      setNotice('The art is slow to load; plain shapes show until it comes.');
-    }
+    // The shaders compiled and the pictures in.
+    await view.ready.catch(artFailed);
     // A first frame drawn under the screen, so that the one the player
     // sees does not hitch on uploads.
     const programsBefore = view.stats().programs;
@@ -542,8 +536,11 @@ export async function runMatch(
     // The rehearsal has done its work. Its compiles are the match's, so they
     // are done too, or nearly; it goes once they are.
     const {stage} = warm;
-    if (stage) void stage.ready.then(() => stage.retire(view));
-    startMark(slow ? 'first-frame-standins' : 'first-frame', false, {
+    if (stage) {
+      const retire = (): void => stage.retire(view);
+      void stage.ready.then(retire, retire);
+    }
+    startMark('first-frame', false, {
       programsBefore,
       programsAfter: view.stats().programs,
     });

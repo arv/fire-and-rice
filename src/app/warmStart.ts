@@ -158,7 +158,7 @@ async function rehearse(w: Warming): Promise<void> {
   people.publish(rows, 1);
   // The first part of the art is cut to this village (artSplit.ts). Should it
   // have gained a design since the art was made, all of it is waited for.
-  if (art && !art.covers(village.world, rows)) await art.complete;
+  if (!art.covers(village.world, rows)) await art.complete;
   if (w.cancelled) return;
   // Laid out, so that it has the window's size, but not seen yet.
   const canvas = document.createElement('canvas');
@@ -175,6 +175,7 @@ async function rehearse(w: Warming): Promise<void> {
   w.rehearsal = createMatchView({
     canvas,
     world: village.world,
+    art,
     units: new SabReader(buffer),
     viewer: 0,
     backdrop: village.eye,
@@ -188,7 +189,7 @@ async function rehearse(w: Warming): Promise<void> {
   startMark('warm-art', true);
   await calm();
   if (w.cancelled) return;
-  // And the rest of the scene's: the ground, the grass, the stand-ins.
+  // And the rest of the scene's: the ground and the grass.
   await w.rehearsal.compile();
   await drained(gl);
   startMark('warm-compiled', true);
@@ -219,22 +220,19 @@ async function rehearse(w: Warming): Promise<void> {
   startMark('warm-done', true, {
     programs: w.rehearsal.renderer.info.programs?.length ?? 0,
   });
-  // The stand-in shapes are nothing to look at.
   if (w.cancelled) return;
-  // With the art or not at all: there is nothing more to wait for.
   awaited(false);
-  if (w.rehearsal.stats().art !== 'on') return;
   const redraw = show(w, w.rehearsal, canvas, dt => {
     people.publish(village.step(dt), 1);
   });
   // Drawn again when its textures come whole, which a still village (reduced
   // motion) would else never show.
-  await art?.sharpen(w.rehearsal.renderer);
+  await art.sharpen(w.rehearsal.renderer);
   redraw();
   // What the village does not show comes after it: handed to the chip now,
   // so that a match finds it there.
-  await art?.complete;
-  for (const texture of art?.laterTextures() ?? []) {
+  await art.complete;
+  for (const texture of art.laterTextures()) {
     await calm();
     if (w.cancelled) return;
     w.rehearsal.renderer.initTexture(texture);

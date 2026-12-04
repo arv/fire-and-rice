@@ -5,8 +5,8 @@
  * are not there (tools/art/shipArt.mjs).
  *
  * The files hold licensed art, so a build that has them may only go where
- * docs/rebuild/asset-licence.md allows. Without the art folder, or with
- * SERF_ART=off, the build has none and the game draws its stand-in shapes.
+ * docs/rebuild/asset-licence.md allows. There is no build without them: the
+ * game has nothing else to draw.
  */
 import {createHash} from 'node:crypto';
 import {copyFileSync, existsSync, mkdirSync, readFileSync} from 'node:fs';
@@ -37,13 +37,16 @@ const CODEC = [
   'src/render/town.ts',
 ];
 
-/** What a build of the checkout at `root` carries; null for no art. */
-export function shippedArt(root: string): ShippedArt | null {
-  if (process.env['SERF_ART'] === 'off') return null;
+/** What a build of the checkout at `root` carries. */
+export function shippedArt(root: string): ShippedArt {
   const art = resolve(
     process.env['SERF_ART_DIR'] ?? join(artHome(root), 'glb'),
   );
-  if (!existsSync(join(art, 'manifest.json'))) return null;
+  if (!existsSync(join(art, 'manifest.json'))) {
+    throw new Error(
+      `The game cannot be built without its art: none in ${art}.`,
+    );
+  }
   const assembled = packKey(root, art);
   const hash = createHash('sha256').update(assembled);
   for (const file of CODEC) hash.update(readFileSync(join(root, file)));
@@ -66,27 +69,26 @@ export function shippedArt(root: string): ShippedArt | null {
 
 export function shipArtPlugin(): Plugin {
   const root = fileURLToPath(new URL('..', import.meta.url));
-  const art = {current: null as ShippedArt | null};
+  let art: ShippedArt;
   let config: ResolvedConfig;
   return {
     name: 'serf-ship-art',
     apply: 'build',
     config() {
-      art.current = shippedArt(root);
-      if (art.current && !PARTS.every(p => existsSync(art.current!.files[p]))) {
+      art = shippedArt(root);
+      if (!PARTS.every(p => existsSync(art.files[p]))) {
         throw new Error(
           'The art for this build is not made yet: run `node tools/art/shipArt.mjs`, ' +
-            'as `pnpm build` does, or build without it with SERF_ART=off.',
+            'as `pnpm build` does.',
         );
       }
-      return {define: {__ART_KEY__: JSON.stringify(art.current?.key ?? '')}};
+      return {define: {__ART_KEY__: JSON.stringify(art.key)}};
     },
     configResolved(resolved) {
       config = resolved;
     },
     writeBundle() {
-      if (!art.current) return;
-      const {key, files} = art.current;
+      const {key, files} = art;
       const folder = join(config.root, config.build.outDir, 'art');
       mkdirSync(folder, {recursive: true});
       for (const part of PARTS) {

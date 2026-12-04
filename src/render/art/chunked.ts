@@ -37,8 +37,8 @@ export interface Design {
 const STRIDE = 19;
 const WHITE = new THREE.Color(0xffffff);
 
-/** What casts for the stand-ins' sake only: three paints the shadow map its
- * own way. */
+/** What a caster is drawn with, which casts and is never seen: three paints
+ * the shadow map its own way. */
 const unseen = new THREE.MeshBasicMaterial();
 
 interface Pool {

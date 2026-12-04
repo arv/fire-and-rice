@@ -6,8 +6,9 @@ import type {UnitRow} from '../protocol/sabLayout.ts';
 import * as Action from '../sim/ids/unitActionEnum.ts';
 import * as U from '../sim/ids/unitTypeIdEnum.ts';
 import {blankMap} from '../sim/map.ts';
+import type {PeopleLayer, UnitSeen} from './art/peopleLayer.ts';
 import {Fog} from './fog.ts';
-import {GoodsLayer} from './goodsLayer.ts';
+import type {GoodsLayer} from './goodsLayer.ts';
 import {People} from './people.ts';
 
 const row = (x: number, action: number): UnitRow => ({
@@ -30,12 +31,36 @@ const row = (x: number, action: number): UnitRow => ({
   flags: 0,
 });
 
-/** One unit drawn for a second of wall time at `pace`; its phase after. */
+/** As much of the art's people as the frame needs, telling `seen` of each. */
+function layer(
+  seen: (unit: UnitSeen, dt: number) => void = () => {},
+): PeopleLayer {
+  return {
+    group: new THREE.Group(),
+    heights: () => ({bar: 0.6, middle: 0.24}),
+    begin: () => {},
+    end: () => {},
+    add: seen,
+  } as Partial<PeopleLayer> as PeopleLayer;
+}
+/** Nobody here carries anything. */
+const goods = {} as GoodsLayer;
+
+/** One unit drawn for two seconds of wall time at `pace`. Over the second of
+ * them: the tiles its feet are told to cover, or at work the time its clip is
+ * told has passed. */
 function after(pace: number, walking: boolean): number {
   const map = blankMap(64);
   const fog = new Fog(64, 0);
-  const people = new People(map, fog, 0);
-  const goods = new GoodsLayer(fog);
+  let told = 0;
+  const people = new People(
+    map,
+    fog,
+    0,
+    layer((unit, dt) => {
+      told += unit.moving ? unit.speed * dt : dt;
+    }),
+  );
   const buffer = new ArrayBuffer(SAB_BYTES);
   const writer = new SabWriter(buffer);
   const reader = new SabReader(buffer);
@@ -52,15 +77,15 @@ function after(pace: number, walking: boolean): number {
   const x = (n: number): number => 20 + (walking ? pace : 0) * n * 0.1;
   people.frame(reader, now, frustum, goods, pace, now);
   // Measured once under way: how it sets off is the same at any pace.
-  let start = people.phaseOf(1)!;
+  let start = told;
   for (let n = 1; n <= 40; n++) {
     now += 50;
     writer.publish([row(x(n), action)], 1 + n);
     reader.poll(now);
     people.frame(reader, now, frustum, goods, pace, now * pace);
-    if (n === 20) start = people.phaseOf(1)!;
+    if (n === 20) start = told;
   }
-  return people.phaseOf(1)! - start;
+  return told - start;
 }
 
 describe('people at the game’s pace', () => {
@@ -92,8 +117,7 @@ function drive(
 ): void {
   const map = blankMap(64);
   const fog = new Fog(64, 0);
-  const people = new People(map, fog, 0);
-  const goods = new GoodsLayer(fog);
+  const people = new People(map, fog, 0, layer());
   const buffer = new ArrayBuffer(SAB_BYTES);
   const writer = new SabWriter(buffer);
   const reader = new SabReader(buffer);
