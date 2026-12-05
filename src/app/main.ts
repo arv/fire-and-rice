@@ -4,7 +4,11 @@ import {groundBytes} from '../render/groundBytes.ts';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {WORLD_SAVE_VERSION, canReadSave} from '../shared/saveVersion';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
-import {bindFullscreenKeys, bindFullscreenTouch} from '../ui/fullscreen';
+import {
+  bindFullscreenKeys,
+  bindFullscreenTouch,
+  fillScreen,
+} from '../ui/fullscreen';
 import {mountMenu, unmountMenu} from '../ui/MenuApp';
 import {coarsePointer} from '../ui/screen';
 import {resetMatchState} from '../ui/store';
@@ -106,6 +110,11 @@ async function runMatch(
   opts: MatchOptions,
   key: string,
 ): Promise<Screen> {
+  // A phone's match fills the screen from the tap that began it, so that
+  // the screen changes under the loading screen and not under the first
+  // touch of the map. A match that began otherwise (a link, a reload, the
+  // host's start) is filled by that first touch: see boot().
+  if (coarsePointer() && navigator.userActivation?.isActive) fillScreen();
   // Up before the chunk is fetched; the match takes it down when it can be
   // looked at, and so does a match that fails or is replaced.
   const claim = showLoading();
@@ -465,7 +474,14 @@ async function boot(): Promise<void> {
   });
   // Alt+Enter is for every screen, so no one screen binds it.
   bindFullscreenKeys(window, document);
-  bindFullscreenTouch(window, document, coarsePointer);
+  // A phone's match is full screen, always (Erik, 2026-12-05), and the
+  // start screen is as the player left it. A screen that was left is filled
+  // again by the next touch of the match.
+  bindFullscreenTouch(
+    window,
+    document,
+    () => coarsePointer() && current?.key.startsWith('match:') === true,
+  );
   // A new version takes over on the menu or the loading screen, never in a
   // match; route() says which the page is on as it moves.
   registerServiceWorker({

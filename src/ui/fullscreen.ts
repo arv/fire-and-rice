@@ -1,6 +1,6 @@
 /**
- * Full screen: the shortcut that toggles it, the touch that enters it on a
- * phone, and what Esc means inside it.
+ * Full screen: the shortcut that toggles it, the touch that fills the screen
+ * for a phone's match, and what Esc means inside it.
  *
  * A browser grants it only from a click or a keypress, and a reload drops it.
  * Screens change in place (app/router.ts), so it lasts from the menu into a
@@ -127,33 +127,39 @@ export function bindFullscreenKeys(
   return () => target.removeEventListener('keydown', onKey);
 }
 
+/** The pages whose browser was asked to fill the screen and has not answered. */
+const asking = new WeakSet<Document>();
+
 /**
- * A phone or a tablet plays full screen, always (Erik, 2026-12-05): its
- * browser's bars take a fifth of a small screen, and only a full screen can
- * be held sideways. The browser grants it only to a touch, so the page fills
- * the screen as the first finger is lifted, wherever that is, and again
- * should the screen have been left. `finger` says whether a finger is what
- * the page is pointed at with (ui/screen.ts). An installed app is full
- * screen already, and Safari on an iPhone cannot go full screen at all.
- * Returns the unbind.
+ * Fill the screen, unless it is full already: by an earlier call, or as an
+ * installed app's window is. The browser grants it only to a touch or a
+ * click, and to what follows from one soon enough. Where the page cannot go
+ * full screen, as in Safari on an iPhone, nothing is asked.
+ */
+export function fillScreen(doc: Document = document): void {
+  if (asking.has(doc) || !doc.fullscreenEnabled || doc.fullscreenElement) {
+    return;
+  }
+  if (doc.defaultView?.matchMedia('(display-mode: fullscreen)').matches) {
+    return;
+  }
+  // Two fingers leave the map together, and the browser is asked once.
+  asking.add(doc);
+  void enterFullscreen(doc).then(() => asking.delete(doc));
+}
+
+/**
+ * Fill the screen whenever a finger is lifted and `wanted` says so, so that
+ * a screen that was left is filled again at the next touch. Returns the
+ * unbind.
  */
 export function bindFullscreenTouch(
   target: EventTarget,
   doc: Document,
-  finger: () => boolean,
+  wanted: () => boolean,
 ): () => void {
-  // Two fingers leave the map together, and the browser is asked once.
-  let asking = false;
   const onLift = (): void => {
-    if (asking || !finger()) return;
-    if (!doc.fullscreenEnabled || doc.fullscreenElement) return;
-    if (doc.defaultView?.matchMedia('(display-mode: fullscreen)').matches) {
-      return;
-    }
-    asking = true;
-    void enterFullscreen(doc).then(() => {
-      asking = false;
-    });
+    if (wanted()) fillScreen(doc);
   };
   // Captured, as the map keeps its touches to itself.
   const capture = {capture: true};

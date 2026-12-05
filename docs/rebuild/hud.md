@@ -138,12 +138,15 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     It is opened by its button and put away by picking from it or by Back. What is selected has its panel on the side; a
     window or a dialog takes the screen, and a dialog opens at its top.
     Upright, the side column comes down under the map.
-  - A phone or a tablet plays full screen, always (Erik, 2026-12-05:
-    "Let's always go Fullscreen on mobile"). A browser grants it only to a
-    touch, so the page fills the screen as the first finger is lifted,
-    wherever that is, and again at the next touch should the screen have
-    been left (`bindFullscreenTouch`). The start screen's Full screen
-    button is not shown to a finger. An installed app is full screen by its
+  - A phone's or a tablet's match is full screen, always (Erik, 2026-12-05:
+    "Let's always go Fullscreen on mobile"; "The start screen can be non
+    fullscreen"). A browser grants it only to a touch, so the screen is
+    filled by the tap that begins the match, under the loading screen. A
+    match that began otherwise (a link, a reload, the host's start) is
+    filled as the first finger is lifted, and so is one whose full screen
+    was left (`fillScreen`, `bindFullscreenTouch`). The start screen is
+    left as it is, with its Full screen button; coming back from a match
+    it is still full screen. An installed app is full screen by its
     manifest.
   - It is held sideways where the browser can be told so (Erik,
     2026-12-05: "Can we force landscape?"): the installed app by its

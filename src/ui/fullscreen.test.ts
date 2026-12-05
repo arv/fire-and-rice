@@ -2,6 +2,7 @@ import {afterEach, describe, expect, it, vi} from 'vitest';
 import {
   bindFullscreenKeys,
   bindFullscreenTouch,
+  fillScreen,
   guardEsc,
   isFullscreenShortcut,
 } from './fullscreen';
@@ -334,6 +335,19 @@ describe('a finger', () => {
     await vi.waitFor(() => expect(page.lock).toHaveBeenCalledOnce());
     page.lift();
     expect(page.request).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks once for the tap that began a match and the touch after it', async () => {
+    const page = touched();
+    let answer = (): void => {};
+    page.request.mockImplementation(
+      () => new Promise<void>(resolve => (answer = resolve)),
+    );
+    fillScreen(page.doc as unknown as Document);
+    page.lift();
+    expect(page.request).toHaveBeenCalledOnce();
+    answer();
+    await vi.waitFor(() => expect(page.lock).toHaveBeenCalledOnce());
   });
 
   it('is let be once unbound', () => {
