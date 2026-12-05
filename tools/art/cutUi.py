@@ -48,8 +48,6 @@ def paper(texture):
 PICTURES = {
     # Crumpled washi, clear of the darker rim the texture has: paper.
     'washi': paper(cut('T_Paper_Window_01.png', (110, 110, 914, 914), (256, 256))),
-    # One coffer of the ceiling, a rosette in its frame: it tiles.
-    'coffer': cut('T_Ceiling_01.png', (0, 0, 410, 410), (96, 96)),
     # The four seats' family crests, cream on clear, 2 x 2 (cutCrests.py).
     'crests': cut('Serf_Crests_01.png', size=(256, 256)),
     # A sliding door's painting, maple and iris: a mission's orders.

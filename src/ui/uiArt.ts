@@ -1,6 +1,6 @@
 /**
- * What the interface wears from the art pack: paper, a ceiling's coffers,
- * the seats' crests, a door's painting (tools/art/cutUi.py cuts them,
+ * What the interface wears from the art pack: paper, the seats' crests, a
+ * door's painting (tools/art/cutUi.py cuts them,
  * docs/rebuild/hud.md says where they go). They come as one file of packed
  * pixels, never as pictures, and are handed to the style sheets as custom
  * properties: `--art-washi` and so on, each a `url()`. A sheet names its own

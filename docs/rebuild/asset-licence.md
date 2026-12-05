@@ -34,7 +34,7 @@ art a build carries is committed too, in `synty/built` (about 28 MB, replaced
 whenever the art's sources change), so that a builder with no Chrome can build
 a checkout. Like `synty/`, it is in the private repo only (verdict 3).
 
-The interface wears four cuts of the pack's textures (Erik, 2026-12-05: "Maybe
+The interface wears three cuts of the pack's textures (Erik, 2026-12-05: "Maybe
 use some of the resources from synty polygon?"; `docs/rebuild/hud.md` lists
 them). They go the way the rest does: `synty/ui/ui.bin`, committed in the
 private repo only, served by the dev server to this machine only, and copied

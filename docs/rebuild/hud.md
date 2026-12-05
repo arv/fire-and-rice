@@ -37,7 +37,7 @@ wears them, so they take no room and move nothing. Two things follow:
 The brocade's indigo is the cloth of the banners by the headquarters; the
 start menu's banner (nobori) is the same cloth.
 
-Four things are cut from the art pack's own textures, so that the interface
+Three things are cut from the art pack's own textures, so that the interface
 is made of what the valley is made of. `python3 tools/art/cutUi.py` cuts them
 into one file of packed pixels, `synty/ui/ui.bin`; `src/ui/uiArt.ts` fetches
 it as the page starts and names each to the style sheets as a custom
@@ -47,7 +47,6 @@ what shows until the file is here, and for good if it never comes.
 | Property | Worn by | What it is | Until it is here |
 |---|---|---|---|
 | `--art-washi` | Paper | The creases of a paper window, laid on `--paper`: the sheet's colour is the token's, and no crease goes more than 6 below it | Drawn fibre (`--fibre`) |
-| `--art-coffer` | The room beside the minimap | A coffer of a temple's ceiling, a rosette in its frame, under 66% of the dark | The dark alone |
 | `--art-crests` | A seat's mark (`Crest.tsx`) wherever a player is named | The seats' family crests, as their banners fly them, on a disc of the seat's colour | The disc alone |
 | `--art-fusuma` | A mission's orders | A sliding door's painting of maple and iris, under a wash of paper (94% to 88%), in the brocade mount: a hanging scroll | Plain paper |
 

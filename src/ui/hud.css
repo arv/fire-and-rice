@@ -1044,23 +1044,53 @@
 }
 
 /* ——— The minimap ——— */
-.hud .minimap {
-  /* As wide as the panel above it and as tall as the build palette across
-     the screen, so that the frames line up. The map is a square in its
-     middle; the help and the overlay buttons stand in the room beside it. */
-  box-sizing: border-box;
-  width: 100%;
-  height: var(--dock);
+/* The map and, beside it on the bottom edge, what is asked of it. */
+.hud .minimap-dock {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gap);
   flex: none;
+}
+
+/* The help and the overlay buttons: boards of one size, in a column. */
+.hud .minimap-tools,
+.hud .minimap-tools .overlays {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hud .minimap-tools {
+  pointer-events: auto;
+
+  button {
+    justify-content: center;
+    width: calc(1.25em + 8px);
+    aspect-ratio: 1;
+    padding: 0;
+  }
+
+  /* Nothing to press, so <Info> undresses it (theme.css): dressed again. */
+  .minimap-help {
+    font-weight: 800;
+    line-height: 1;
+    background: var(--board);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+  }
+}
+
+.hud .minimap {
+  /* A square that the map fills, as tall as the build palette across the
+     screen, so that the frames line up. */
+  box-sizing: border-box;
+  flex: none;
+  height: var(--dock);
+  aspect-ratio: 1;
   display: grid;
   padding: 4px;
-  /* The room beside the map is the dark of land not yet seen (UNKNOWN in
-     minimapPaint.ts), with a ceiling's coffers faint in it (uiArt.ts):
-     nothing is written there. */
-  background:
-    linear-gradient(rgb(9 11 14 / 0.66), rgb(9 11 14 / 0.66)),
-    var(--art-coffer, none) 0 0 / 30px 30px,
-    #090b0e;
+  /* The dark of land not yet seen (UNKNOWN in minimapPaint.ts). */
+  background: #090b0e;
 
   > :is(canvas, svg) {
     grid-area: 1 / 1;
@@ -1090,38 +1120,6 @@
     vector-effect: non-scaling-stroke;
   }
 
-  /* What the minimap does, asked for in its corner: a board the size of the
-     overlay buttons across from it, square so that it sits in the frame's
-     corner fitting as they do. (A button's words are laid out by flex, so
-     it is justify-content that centres the mark.) */
-  .minimap-help {
-    grid-area: 1 / 1;
-    place-self: start end;
-    z-index: 1;
-    justify-content: center;
-    width: calc(1.25em + 8px);
-    aspect-ratio: 1;
-    font-weight: 800;
-    line-height: 1;
-    background: var(--board);
-    border: 1px solid var(--edge);
-    border-radius: var(--radius);
-  }
-
-  /* The overlay buttons, in the lower left corner. */
-  .overlays {
-    grid-area: 1 / 1;
-    place-self: end start;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-
-    button {
-      padding: 3px;
-    }
-  }
-
   /* Where a typhoon is coming down. */
   .storm {
     fill: rgb(214 92 48 / 28%);
@@ -1139,8 +1137,8 @@
   justify-content: center;
   align-items: center;
   gap: 2px 9px;
-  /* No wider than the minimap, so that nothing beside it moves. */
-  width: clamp(150px, 30vh, 240px);
+  /* As wide as the minimap under it. */
+  width: var(--dock);
   box-sizing: border-box;
   padding: 3px 6px;
   font-size: 11px;
