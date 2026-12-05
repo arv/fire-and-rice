@@ -41,6 +41,7 @@ import {
   setOwnedTypes,
   setPlacing,
   setPlayers,
+  underWay,
   workAim,
 } from '../ui/store';
 import {WORK_AREA_FAR_WORDS} from '../ui/tooltipText';
@@ -941,6 +942,34 @@ describe('build keys', () => {
         expect(placingPin()).toBeNull();
       });
 
+      it('a larger one is its whole square, to the corners', () => {
+        const h = setup();
+        h.type('baw');
+        expect(placing()).toBe(watchtower);
+        h.tap(30, 40);
+        const pin = placingPin()!;
+        const {size} = buildingDef(watchtower);
+        expect(size).toBe(2);
+        const point = (dx: number, dy: number) => ({
+          clientX: (pin.x + dx) * PX,
+          clientY: (pin.y + dy) * PX,
+          ...touch,
+        });
+        // A fifth of a tile past its side is not on it: the pin goes there.
+        h.fire('pointerdown', point(size + 0.3, 1));
+        h.fire('pointerup', point(size + 0.3, 1));
+        expect(placingPin()).not.toEqual(pin);
+        expect(h.sent).toEqual([]);
+        h.tap(30, 40);
+        expect(placingPin()).toEqual(pin);
+        // Just inside a corner is on it: that tap builds it.
+        h.fire('pointerdown', point(size - 0.05, size - 0.05));
+        h.fire('pointerup', point(size - 0.05, size - 0.05));
+        expect(h.sent).toMatchObject([
+          {kind: K.build, building: watchtower, ...pin},
+        ]);
+      });
+
       it('a drag on the pinned one turns it where it stands', () => {
         const h = pinned();
         const finger = hold(h);
@@ -1405,6 +1434,19 @@ describe('a band armed for a finger', () => {
     expect(h.sent).toEqual([]);
   });
 
+  it('is called off by Back while it is drawn, a step before it is disarmed', () => {
+    const h = armed();
+    drag(h, [2, 2], [12, 12]);
+    expect(h.controls.back()).toBe(true);
+    expect(h.bandShown()).toBe(false);
+    expect(h.cameraHeld()).toBe(false);
+    h.fire('pointerup', {...at(12, 12), ...touch});
+    expect(selectedUnits()).toEqual([]);
+    expect(bandArm()).toBe(true);
+    expect(h.controls.back()).toBe(true);
+    expect(bandArm()).toBe(false);
+  });
+
   it('is for one drag: the next is the camera’s again', () => {
     const h = armed();
     drag(h, [2, 2], [12, 12]);
@@ -1500,23 +1542,47 @@ describe('a band armed for a finger', () => {
 describe('back', () => {
   it('goes out a step at a time, and says when there is nothing left', () => {
     const h = setup();
+    /** A step back, which the HUD's button must have said there was. */
+    const back = (): boolean => {
+      const said = underWay();
+      const went = h.controls.back();
+      expect(said).toBe(went);
+      return went;
+    };
+    expect(back()).toBe(false);
     h.man(5, 5);
     h.selectAll();
     h.key('a');
-    expect(h.controls.back()).toBe(true);
+    expect(back()).toBe(true);
     expect(orderMode()).toBeNull();
     expect(selectedUnits()).toHaveLength(1);
     h.type('bmw');
-    expect(h.controls.back()).toBe(true);
+    expect(back()).toBe(true);
     expect(placing()).toBeNull();
     expect(selectedUnits()).toHaveLength(1);
     h.controls.armBand(true);
-    expect(h.controls.back()).toBe(true);
+    expect(back()).toBe(true);
     expect(bandArm()).toBe(false);
     expect(selectedUnits()).toHaveLength(1);
+    expect(back()).toBe(true);
+    expect(selectedUnits()).toEqual([]);
+    // A chord goes a letter at a time, with nothing else under way.
+    h.type('bm');
+    expect(back()).toBe(true);
+    expect(buildChord()).toEqual({tab: null});
+    expect(back()).toBe(true);
+    expect(buildChord()).toBeNull();
+    expect(back()).toBe(false);
+  });
+
+  it('is not held up by a finger that rests on the map', () => {
+    const h = setup();
+    const soldier = h.man(5, 5);
+    h.tap(5, 5);
+    expect(selectedUnits()).toEqual([soldier]);
+    h.fire('pointerdown', {...at(30, 40), pointerType: 'touch'});
     expect(h.controls.back()).toBe(true);
     expect(selectedUnits()).toEqual([]);
-    expect(h.controls.back()).toBe(false);
   });
 
   it('lets go of a selected building', () => {

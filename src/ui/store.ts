@@ -94,6 +94,17 @@ export const [menuTab, setMenuTab] = createSignal<BuildMenuTab>(Tab.materials);
 export const [buildChord, setBuildChord] = createSignal<BuildChord | null>(
   null,
 );
+
+/** Whether there is anything to go back out of, a step at a time: what
+ * Escape and the HUD's Back button leave (Controls.back). */
+export const underWay = (): boolean =>
+  buildChord() !== null ||
+  bandArm() ||
+  orderMode() !== null ||
+  placing() !== null ||
+  selectedUnits().length > 0 ||
+  selectedBuilding() !== null;
+
 /** Why it cannot go under the pointer; null if it can, or the pointer is off
  * the map. */
 export const [placingProblem, setPlacingProblem] =

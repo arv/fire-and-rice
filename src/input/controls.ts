@@ -169,7 +169,7 @@ const MOST_FACES = 24;
 const HOVER_MS = 100;
 /** How near a work area's ring, in tiles, a press takes hold of it. */
 const RING_GRIP = 0.7;
-/** How far outside the round of a pinned building, in tiles, a finger still
+/** How far outside the square of a pinned building, in tiles, a finger still
  * has hold of it: less than would reach the middle of the next tile, where
  * a tap moves the pin. */
 const PIN_GRIP = 0.25;
@@ -418,10 +418,16 @@ export class Controls {
     setBandArm(on);
   }
 
-  /** One step back out of what is under way: a build chord, an armed band
-   * or order, the building in hand, then what is selected. False with
-   * nothing to back out of. Escape and the HUD's button both come here. */
+  /** One step back out of what is under way: a drag, a build chord, an
+   * armed band or order, the building in hand, then what is selected. False
+   * with nothing to back out of. Escape and the HUD's button both come here. */
   back(): boolean {
+    // A drag of ours is the first thing it calls off. A finger that only
+    // rests on the map, or drags it, is not in the way of the next step.
+    if (this.#press?.band || this.#moving || this.#turning) {
+      this.#abort();
+      return true;
+    }
     const chord = buildChord();
     // One step at a time: the category first, then the chord.
     if (chord) setBuildChord(chord.tab === null ? null : {tab: null});
@@ -1062,8 +1068,12 @@ export class Controls {
     const type = placing();
     const at = pin && this.#init.view.pick(px, py);
     if (!at || type === null) return null;
+    // Its footprint is a square.
     const half = buildingDef(type).size / 2;
-    const off = Math.hypot(at.x - pin.x - half, at.y - pin.y - half);
+    const off = Math.max(
+      Math.abs(at.x - pin.x - half),
+      Math.abs(at.y - pin.y - half),
+    );
     return off <= half + PIN_GRIP ? pin : null;
   }
 
@@ -1436,11 +1446,6 @@ export class Controls {
     if (e.code === 'Escape' || e.key === 'Escape') {
       // An open window takes it: the browser closes the window.
       if (windowIsOpen()) return;
-      // A band half drawn is the first thing it calls off.
-      if (this.#press || this.#aimingTouch || this.#moving || this.#turning) {
-        this.#abort();
-        return;
-      }
       // Not on a repeat: a key held down is the browser's way out.
       if (!this.back() && !e.repeat) leaveFullscreen();
     } else if (e.code === 'Space') {

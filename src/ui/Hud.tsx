@@ -48,9 +48,9 @@ import {
   placingProblem,
   rotatePlacing,
   players,
-  selectedBuilding,
   selectedUnits,
   simTick,
+  underWay,
   unitFaces,
   unitSummary,
   violations,
@@ -479,12 +479,6 @@ function PlacingHint(): JSX.Element {
  * Escape: draw a band round people, build the building that was pinned to
  * be looked at, and back out of what is under way. */
 function TouchRail(props: {hooks: HudHooks}): JSX.Element {
-  const underWay = (): boolean =>
-    bandArm() ||
-    orderMode() !== null ||
-    placing() !== null ||
-    selectedUnits().length > 0 ||
-    selectedBuilding() !== null;
   return (
     <Show when={coarsePointer()}>
       <div class="touch-rail panel" role="group" aria-label="Touch">
