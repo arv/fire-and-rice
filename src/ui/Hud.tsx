@@ -22,7 +22,6 @@ import './stack.css';
 import {BuildingPanel} from './BuildingPanel';
 import {PLACEMENT_WORDS, footprintWords, siteWords} from './buildLock';
 import {BuildMenu} from './BuildMenu';
-import {coarsePointer} from './coarsePointer';
 import {DistributionWindow} from './Distribution';
 import {EndScreen, SurrenderDialog} from './EndScreen';
 import {countdownLine, stillPlaying} from './endView';
@@ -30,12 +29,15 @@ import type {HudHooks} from './hooks';
 import {Glyph, type GlyphName} from './icons';
 import {Minimap} from './Minimap';
 import {MissionBriefing, MissionPanel} from './MissionPanel';
+import {coarsePointer, compactScreen} from './screen';
 import {SettingsDialog} from './SettingsDialog.tsx';
 import {useMe} from './standing';
 import {StatisticsWindow} from './Statistics';
 import {
   army,
   bandArm,
+  buildChord,
+  buildOpen,
   debugLines,
   groupChips,
   myPlayerId,
@@ -49,6 +51,7 @@ import {
   rotatePlacing,
   players,
   selectedUnits,
+  setBuildOpen,
   simTick,
   underWay,
   unitFaces,
@@ -76,6 +79,9 @@ import {
 import {TopBar} from './TopBar';
 import {offerNews, offersTo} from './vassalView';
 import {WatchPanel} from './WatchPanel';
+
+/** What is done to a button or a spot, in a hint: a finger taps. */
+const press = (): string => (coarsePointer() ? 'Tap' : 'Click');
 
 /** The soldiers' abilities, as the card offers them. Volley is armed like
  * an order; the others work on the spot. */
@@ -166,7 +172,7 @@ function Portraits(props: {hooks: HudHooks}): JSX.Element {
               <TipButton
                 tip={{
                   title: `${unitDef(face().kind).name}, rank ${face().rank}`,
-                  text: `${Math.round(face().health01 * 100)}% health. Click to select this one alone; Shift-click to leave it out.`,
+                  text: `${Math.round(face().health01 * 100)}% health. ${press()} to select this one alone${coarsePointer() ? '' : '; Shift-click to leave it out'}.`,
                 }}
                 onClick={e => props.hooks.onPickUnit(face().id, e.shiftKey)}
               >
@@ -213,7 +219,7 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
             <TipButton
               tip={{
                 title: unitDef(row().kind).name,
-                text: `${unitWords(row().kind)}\nClick to select all of this kind outside buildings.`,
+                text: `${unitWords(row().kind)}\n${press()} to select all of this kind outside buildings.`,
               }}
               onClick={() => props.hooks.onSelectArmy(row().kind)}
             >
@@ -263,8 +269,8 @@ const ARMED: readonly {
   mode: OrderMode;
   name: string;
   glyph: GlyphName;
-  /** What the next click does while it is armed. */
-  hint: string;
+  /** What the next click or tap does while it is armed. */
+  hint: (press: string) => string;
   about: string;
 }[] = [
   {
@@ -272,34 +278,47 @@ const ARMED: readonly {
     name: 'Attack move',
     glyph: 'soldier',
     about: ATTACK_MOVE_WORDS,
-    hint: 'Click a spot to attack-move there, or an enemy to attack it.',
+    hint: press =>
+      `${press} a spot to attack-move there, or an enemy to attack it.`,
   },
   {
     mode: 'move',
     name: 'Move',
     glyph: 'move',
     about: MOVE_WORDS,
-    hint: 'Click a spot to walk there past everything.',
+    hint: press => `${press} a spot to walk there past everything.`,
   },
   {
     mode: 'patrol',
     name: 'Patrol',
     glyph: 'patrol',
     about: PATROL_WORDS,
-    hint: 'Click the far end of the patrol.',
+    hint: press => `${press} the far end of the patrol.`,
   },
 ];
 
-/** What the next click does while a volley is armed. */
-const VOLLEY_HINT = 'Click the spot to volley.';
+/** What the next click or tap does while a volley is armed. */
+const volleyHint = (press: string): string => `${press} the spot to volley.`;
+
+/** What the keys do while an order waits for its click. */
+function KeysForArmed(): JSX.Element {
+  return (
+    <>
+      <Show when={orderMode() !== 'volley'}>
+        <kbd>Shift</kbd> queues.{' '}
+      </Show>
+      <kbd>Esc</kbd> cancels.
+    </>
+  );
+}
 
 function CommandCard(props: {
   orders: NonNullable<HudHooks['orders']>;
 }): JSX.Element {
   const hint = (): string | undefined =>
     orderMode() === 'volley'
-      ? VOLLEY_HINT
-      : ARMED.find(order => order.mode === orderMode())?.hint;
+      ? volleyHint(press())
+      : ARMED.find(order => order.mode === orderMode())?.hint(press());
   const soldiers = (): boolean =>
     unitSummary().some(row => unitDef(row.kind).soldier);
   return (
@@ -355,23 +374,31 @@ function CommandCard(props: {
           Stop <kbd>{STOP_KEY}</kbd>
         </TipButton>
       </div>
+      {/* A finger has no right button, no Shift and no Escape: its tap
+          sends, and Back calls an order off. */}
       <div class="faint">
         <Show
           when={hint()}
           fallback={
-            <>
-              Right-click to send. <kbd>Shift</kbd> queues. <kbd>Ctrl</kbd>+
-              <kbd>1</kbd>…<kbd>9</kbd> makes a group.
-            </>
+            <Show
+              when={coarsePointer()}
+              fallback={
+                <>
+                  Right-click to send. <kbd>Shift</kbd> queues. <kbd>Ctrl</kbd>+
+                  <kbd>1</kbd>…<kbd>9</kbd> makes a group.
+                </>
+              }
+            >
+              Tap the ground to send them, or an enemy to attack it.
+            </Show>
           }
         >
           {text => (
             <>
               {text()}{' '}
-              <Show when={orderMode() !== 'volley'}>
-                <kbd>Shift</kbd> queues.{' '}
+              <Show when={coarsePointer()} fallback={<KeysForArmed />}>
+                Back calls it off.
               </Show>
-              <kbd>Esc</kbd> cancels.
             </>
           )}
         </Show>
@@ -383,7 +410,10 @@ function CommandCard(props: {
 function UnitPanel(props: {hooks: HudHooks}): JSX.Element {
   return (
     <Show when={selectedUnits().length > 0}>
-      <aside class="building-panel panel" aria-label="Selected people">
+      <aside
+        class="building-panel unit-panel panel"
+        aria-label="Selected people"
+      >
         <h2>{selectedUnits().length} selected</h2>
         <ul class="unit-list">
           <Index each={unitSummary()}>
@@ -475,48 +505,66 @@ function PlacingHint(): JSX.Element {
   );
 }
 
-/** For fingers, what a mouse does with a drag or a click and a keyboard with
- * Escape: draw a band round people, build the building that was pinned to
- * be looked at, and back out of what is under way. */
-function TouchRail(props: {hooks: HudHooks}): JSX.Element {
+/** The buttons a small screen and a finger need on the map's edge. On a
+ * small screen the build menu is behind the first. For fingers, what a mouse
+ * does with a drag or a click and a keyboard with Escape: draw a band round
+ * people, build the building that was pinned to be looked at, and back out
+ * of what is under way. */
+function Rail(props: {hooks: HudHooks; builds: boolean}): JSX.Element {
+  const menu = (): boolean => compactScreen() && props.builds;
   return (
-    <Show when={coarsePointer()}>
-      <div class="touch-rail panel" role="group" aria-label="Touch">
-        <TipButton
-          aria-label="Band select"
-          aria-pressed={bandArm()}
-          tip={{
-            title: 'Band select',
-            text: 'Then drag a box round your people. The map keeps still for that one drag.',
-          }}
-          onClick={() => props.hooks.onBand(!bandArm())}
-        >
-          <Glyph name="band" />
-        </TipButton>
-        {/* These two always there, so that nothing moves when there is
-            something to build or to back out of. */}
-        <TipButton
-          aria-label="Build"
-          inactive={placingPin() === null || placingProblem() !== null}
-          tip={{
-            title: 'Build',
-            text: 'Builds the building where you have put it, as a tap on it does.',
-          }}
-          onClick={() => props.hooks.onBuildPinned()}
-        >
-          <Glyph name="check" />
-        </TipButton>
-        <TipButton
-          aria-label="Back"
-          inactive={!underWay()}
-          tip={{
-            title: 'Back',
-            text: 'Out of an order or a band that waits, then the building in hand, then what is selected.',
-          }}
-          onClick={() => props.hooks.onBack()}
-        >
-          <Glyph name="close" />
-        </TipButton>
+    <Show when={coarsePointer() || menu()}>
+      <div class="rail panel" role="group" aria-label="Quick actions">
+        <Show when={menu()}>
+          <TipButton
+            aria-label="Build menu"
+            aria-pressed={buildOpen()}
+            tip={{
+              title: 'Build',
+              text: 'Opens the list of buildings over the map. Picking one puts the list away.',
+            }}
+            onClick={() => setBuildOpen(!buildOpen())}
+          >
+            <Glyph name="build" />
+          </TipButton>
+        </Show>
+        <Show when={coarsePointer()}>
+          <TipButton
+            aria-label="Band select"
+            aria-pressed={bandArm()}
+            tip={{
+              title: 'Band select',
+              text: 'Then drag a box round your people. The map keeps still for that one drag.',
+            }}
+            onClick={() => props.hooks.onBand(!bandArm())}
+          >
+            <Glyph name="band" />
+          </TipButton>
+          {/* These two always there, so that nothing moves when there is
+              something to build or to back out of. */}
+          <TipButton
+            aria-label="Build here"
+            inactive={placingPin() === null || placingProblem() !== null}
+            tip={{
+              title: 'Build here',
+              text: 'Builds the building where you have put it, as a tap on it does.',
+            }}
+            onClick={() => props.hooks.onBuildPinned()}
+          >
+            <Glyph name="check" />
+          </TipButton>
+          <TipButton
+            aria-label="Back"
+            inactive={!underWay()}
+            tip={{
+              title: 'Back',
+              text: 'Out of an open menu, an order or a band that waits, then the building in hand, then what is selected.',
+            }}
+            onClick={() => props.hooks.onBack()}
+          >
+            <Glyph name="close" />
+          </TipButton>
+        </Show>
       </div>
     </Show>
   );
@@ -630,12 +678,19 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
   const playing = createMemo(() =>
     stillPlaying(outcome(), players(), myPlayerId()),
   );
+  const builds = (): boolean => !!props.hooks.onCommand && playing();
+  /** A small screen keeps the map clear: the menu opens when asked for, by
+   * its button or by the build key. */
+  const menuShown = (): boolean =>
+    builds() && (!compactScreen() || buildOpen() || buildChord() !== null);
   return (
     // A mouse press must not leave a button focused, or the next Space
     // would press it again instead of pausing. Tab still focuses. A slider
     // or a field is left its press: without it a slider cannot be dragged.
     <div
       class="hud"
+      data-touch={coarsePointer() ? '' : undefined}
+      data-compact={compactScreen() ? '' : undefined}
       onMouseDown={e => {
         if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
       }}
@@ -653,7 +708,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
         />
       </div>
       <div class="bottom">
-        <Show when={props.hooks.onCommand && playing()}>
+        <Show when={menuShown()}>
           <BuildMenu />
         </Show>
         <Show when={props.hooks.watch}>
@@ -661,12 +716,15 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
         </Show>
         <div class="bottom-middle">
           <PlacingHint />
-          <ArmyPanel hooks={props.hooks} />
+          {/* On the screen's edge, under the thumb. */}
+          <div class="edge">
+            <Rail hooks={props.hooks} builds={builds()} />
+            <ArmyPanel hooks={props.hooks} />
+          </div>
           <Groups hooks={props.hooks} />
         </div>
-        <TouchRail hooks={props.hooks} />
       </div>
-      <Show when={props.hooks.onCommand && playing()}>
+      <Show when={builds()}>
         <SurrenderDialog hooks={props.hooks} />
       </Show>
       {/* For whoever watches a replay or a finished match too. */}

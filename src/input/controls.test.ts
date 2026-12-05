@@ -28,6 +28,7 @@ import {spawnUnit} from '../sim/world';
 import {
   bandArm,
   buildChord,
+  buildOpen,
   menuTab,
   notice,
   orderMode,
@@ -38,6 +39,7 @@ import {
   resetMatchState,
   selectedBuilding,
   selectedUnits,
+  setBuildOpen,
   setNotice,
   setOwnedTypes,
   setPlacing,
@@ -1612,6 +1614,27 @@ describe('back', () => {
     expect(back()).toBe(true);
     expect(buildChord()).toBeNull();
     expect(back()).toBe(false);
+  });
+
+  it('puts an open build menu away before anything else', () => {
+    const h = setup();
+    h.man(5, 5);
+    h.selectAll();
+    setBuildOpen(true);
+    expect(underWay()).toBe(true);
+    expect(h.controls.back()).toBe(true);
+    expect(buildOpen()).toBe(false);
+    expect(selectedUnits()).toHaveLength(1);
+  });
+
+  it('finds the build menu put away by the building picked from it', () => {
+    setup();
+    setBuildOpen(true);
+    setPlacing(BuildingTypeId.woodcutter);
+    expect(buildOpen()).toBe(false);
+    // Putting the building back does not open it again.
+    setPlacing(null);
+    expect(buildOpen()).toBe(false);
   });
 
   it('is not held up by a finger that rests on the map', () => {

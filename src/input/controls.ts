@@ -77,6 +77,7 @@ import {standingNow} from '../ui/standing';
 import {
   bandArm,
   buildChord,
+  buildOpen,
   myPlayerId,
   orderMode,
   placing,
@@ -88,6 +89,7 @@ import {
   selectedUnits,
   setBandArm,
   setBuildChord,
+  setBuildOpen,
   setGroupChips,
   setMenuTab,
   setNotice,
@@ -412,6 +414,7 @@ export class Controls {
   armBand(on: boolean): void {
     if (on) {
       setBuildChord(null);
+      setBuildOpen(false);
       setPlacing(null);
       this.arm(null);
       this.#lastTap = null;
@@ -419,8 +422,9 @@ export class Controls {
     setBandArm(on);
   }
 
-  /** One step back out of what is under way: a drag, a build chord, an
-   * armed band or order, the building in hand, then what is selected. False
+  /** One step back out of what is under way: a drag, a build chord, the
+   * build menu where it opens over the map, an armed band or order, the
+   * building in hand, then what is selected. False
    * with nothing to back out of. Escape and the HUD's button both come here. */
   back(): boolean {
     // A drag of ours is the first thing it calls off. A finger that only
@@ -432,6 +436,7 @@ export class Controls {
     const chord = buildChord();
     // One step at a time: the category first, then the chord.
     if (chord) setBuildChord(chord.tab === null ? null : {tab: null});
+    else if (buildOpen()) setBuildOpen(false);
     else if (bandArm()) setBandArm(false);
     else if (orderMode() !== null) this.arm(null);
     else if (placing() !== null) setPlacing(null);

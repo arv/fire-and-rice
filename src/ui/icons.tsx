@@ -180,6 +180,8 @@ const GLYPHS = {
     'M4 8h9M17 8h3M4 16h3M11 16h9',
     'M15 6a2 2 0 1 0 .1 0M9 14a2 2 0 1 0 .1 0',
   ],
+  // What there is to build: the hammer, as the good is drawn.
+  build: GOODS[G.hammer],
   // A band drawn round somebody.
   band: ['M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4', 'f:M10 10h4v4h-4z'],
   // Four corners pointing out: fill the screen. Pointing in: come back.

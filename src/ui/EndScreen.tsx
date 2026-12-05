@@ -7,7 +7,7 @@
  *
  * Also the question asked before a surrender.
  */
-import {For, Show, createMemo, createSignal, onMount, type JSX} from 'solid-js';
+import {For, Show, createMemo, createSignal, type JSX} from 'solid-js';
 import {missionDef} from '../sim/defs/missions';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import {NO_ID, type Owner} from '../sim/ids/types';
@@ -16,6 +16,7 @@ import './endScreen.css';
 import {endView, type EndView} from './endView';
 import type {HudHooks} from './hooks';
 import {Glyph} from './icons';
+import {openModalOnMount} from './openModal';
 import {Seal} from './Seal';
 import {StatisticsPages} from './Statistics';
 import {finalFigures, matchTotals, short, type MatchTotals} from './statsView';
@@ -118,7 +119,7 @@ function Totals(): JSX.Element {
  * the history stays with the screen after the sim stops or the room goes. */
 function Report(props: {hooks: HudHooks; onClose: () => void}): JSX.Element {
   let dialog!: HTMLDialogElement;
-  onMount(() => queueMicrotask(() => dialog.isConnected && dialog.showModal()));
+  openModalOnMount(() => dialog);
   return (
     <dialog
       ref={dialog}
@@ -158,8 +159,7 @@ function Report(props: {hooks: HudHooks; onClose: () => void}): JSX.Element {
 
 function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
   let dialog!: HTMLDialogElement;
-  // Once it is on the page, which showModal() asks for.
-  onMount(() => queueMicrotask(() => dialog.isConnected && dialog.showModal()));
+  openModalOnMount(() => dialog);
   const [reading, setReading] = createSignal(false);
   const over = (): boolean => props.end().stage === 'over';
   const waits = (): boolean => !over() && !!props.hooks.replayWaits;
