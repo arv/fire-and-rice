@@ -388,6 +388,33 @@ const SHADOW_ROOM = 2;
 /** How far over the roof a health bar floats, in tiles. */
 const BAR_CLEAR = 0.12;
 
+/** Draw a laid pile, one object for each good, with scratch to compose in. A
+ * good's long side lies along the wall. Heaps lie on the ground with it too
+ * (heaps.ts). */
+export function drawPile(
+  pile: Pick<PileAt, 'items' | 'x' | 'z' | 'ground' | 'along' | 'out'>,
+  goods: GoodsLayer,
+  matrix: THREE.Matrix4,
+  at: THREE.Vector3,
+  turn: THREE.Quaternion,
+  scale: THREE.Vector3,
+): void {
+  const {along, out} = pile;
+  turn.setFromAxisAngle(
+    THREE.Object3D.DEFAULT_UP,
+    Math.atan2(-along[1], along[0]),
+  );
+  scale.setScalar(1);
+  for (const item of pile.items) {
+    at.set(
+      pile.x + along[0] * item.along + out[0] * item.out,
+      pile.ground + PILE_CLEAR + item.level * goods.pile(item.good).step,
+      pile.z + along[1] * item.along + out[1] * item.out,
+    );
+    goods.add(item.good, matrix.compose(at, turn, scale));
+  }
+}
+
 export class Buildings implements Piles {
   readonly group = new THREE.Group();
   #map: MapView;
@@ -1043,24 +1070,7 @@ export class Buildings implements Piles {
   }
 
   #drawPile(pile: PileAt, goods: GoodsLayer): void {
-    const {along, out} = pile;
-    // A good's long side lies along the wall.
-    this.#turn.setFromAxisAngle(
-      THREE.Object3D.DEFAULT_UP,
-      Math.atan2(-along[1], along[0]),
-    );
-    this.#scale.setScalar(1);
-    for (const item of pile.items) {
-      this.#at.set(
-        pile.x + along[0] * item.along + out[0] * item.out,
-        pile.ground + PILE_CLEAR + item.level * goods.pile(item.good).step,
-        pile.z + along[1] * item.along + out[1] * item.out,
-      );
-      goods.add(
-        item.good,
-        this.#matrix.compose(this.#at, this.#turn, this.#scale),
-      );
-    }
+    drawPile(pile, goods, this.#matrix, this.#at, this.#turn, this.#scale);
   }
 
   /** Where on the map a building's chimney opens, as it stands turned. */

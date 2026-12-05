@@ -71,6 +71,7 @@ import {isUpgrading, wantsCrew} from './constructionCrew.ts';
 import {militarySupplies} from './fortifications.ts';
 import {recruitsSettlers} from './garrisons.ts';
 import {harbourNeed, isHarbour} from './harbour.ts';
+import {heapsOf, type Place} from './logisticsHeaps.ts';
 import {
   addBooking,
   bookings,
@@ -152,7 +153,7 @@ interface Want {
 
 /** Somewhere a number of one good can be had. */
 interface Source {
-  at: Building;
+  at: Place;
   n: number;
 }
 
@@ -209,7 +210,7 @@ function crossingsOf(world: World, owner: Owner): Crossing[] {
 function bySea(
   world: World,
   crossings: readonly Crossing[],
-  from: Building,
+  from: Place,
   to: Building,
 ): Passage | undefined {
   let best: Passage | undefined;
@@ -488,7 +489,7 @@ function start(
   unit: Unit,
   job: Job,
   to: Building,
-  from: Building | undefined,
+  from: Place | undefined,
   booked: Bookings,
 ): boolean {
   const door = doorIdx(world, from ?? to);
@@ -505,7 +506,7 @@ function start(
 function job(
   kind: Job['kind'],
   good: Job['good'],
-  from: Building | undefined,
+  from: Place | undefined,
   to: Building,
   count = good === NO_GOOD ? 0 : 1,
 ): Job {
@@ -523,7 +524,7 @@ function job(
 }
 
 /** A haul by sea: to the near harbour's quay, for a boat to take across. */
-function seaJob(good: GoodId, from: Building, move: Move, count = 1): Job {
+function seaJob(good: GoodId, from: Place, move: Move, count = 1): Job {
   const {near, far} = move.passage!;
   return {
     ...job(HAUL, good, from, near, count),
@@ -667,7 +668,7 @@ function planTrips(
   const length = (move: Move): number =>
     move.passage?.leg ??
     move.cost - (isStore(move.source!.at) ? STORE_SOURCE_BIAS : 0);
-  const between = (a: Building, b: Building): number =>
+  const between = (a: Place, b: Place): number =>
     travelCost(world, doorIdx(world, a), doorIdx(world, b));
   /** The moves still open, each load only to where it is wanted most (a
    * place may ask twice, for what it is short of and to top it up). */
@@ -717,7 +718,7 @@ function planTrips(
       trip.push({move, count});
     };
     add(best.move);
-    const picks = [best.move.source!.at];
+    const picks: Place[] = [best.move.source!.at];
     const drops = [end(best.move)];
     // What is passed over stays claimed by whoever wants it most.
     const claimed = new Map<Source, Building>();
@@ -822,7 +823,7 @@ export function matchSeat(world: World, owner: Owner): void {
 
   // What there is of each good, on doorsteps and on shelves.
   const sources = new Map<GoodId, Source[]>();
-  const supply = (b: Building, good: GoodId): void => {
+  const supply = (b: Place, good: GoodId): void => {
     const n = unreserved(booked, b, good);
     if (n <= 0) return;
     let list = sources.get(good);
@@ -837,9 +838,14 @@ export function matchSeat(world: World, owner: Owner): void {
       for (const [good] of goodEntries(b.outputs)) supply(b, good);
     }
   }
+  // What lies where a building was pulled down.
+  const heaps = heapsOf(world, owner);
+  for (const heap of heaps) {
+    for (const [good] of goodEntries(heap.goods)) supply(heap, good);
+  }
 
   const moves: Move[] = [];
-  const walk = (from: Building, to: Building): number =>
+  const walk = (from: Place, to: Building): number =>
     travelCost(world, doorIdx(world, from), doorIdx(world, to));
   // A good goes by sea when that way, boat and walks together, is quicker.
   const crossings = crossingsOf(world, owner);
@@ -933,6 +939,27 @@ export function matchSeat(world: World, owner: Owner): void {
         cls: rush ? URGENT : full || spoiling ? TOP_UP : CLEAR,
         rank: rush ? RANK_WORKER : spoiling ? RANK_RESCUE : RANK_CLEAR,
         cost: walk(b, store),
+        to: store,
+        good,
+        limits: [{n: source.n}],
+        source,
+        kind: HAUL,
+      });
+    }
+  }
+
+  // What lies where a building stood goes to a store at once: it has no
+  // stack to fill and no producer to hold up.
+  for (const heap of heaps) {
+    for (const [good] of goodEntries(heap.goods)) {
+      const source = sources.get(good)?.find(s => s.at === heap);
+      if (!source) continue;
+      const store = nearestStore(world, stores, doorIdx(world, heap), good);
+      if (!store) continue;
+      moves.push({
+        cls: CLEAR,
+        rank: RANK_CLEAR,
+        cost: walk(heap, store),
         to: store,
         good,
         limits: [{n: source.n}],

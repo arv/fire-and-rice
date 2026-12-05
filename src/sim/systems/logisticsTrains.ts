@@ -25,6 +25,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {isHeap, placeOf, type Place} from './logisticsHeaps.ts';
 import {
   jobsSlice,
   LEAD,
@@ -103,7 +104,7 @@ function checkLegs(world: World, train: Train): void {
       if (leg.to !== NO_ID && !wanted) strand(leg);
       continue;
     }
-    const from = findBuilding(world, leg.from);
+    const from = placeOf(world, leg.from);
     if (
       !wanted ||
       !from ||
@@ -118,15 +119,15 @@ function checkLegs(world: World, train: Train): void {
 
 /** The door to make for: the nearest still to fetch from, and after those
  * the nearest to bring to. Legs whose door cannot be walked to are given up. */
-function nextStop(world: World, here: number, train: Train): Building | null {
+function nextStop(world: World, here: number, train: Train): Place | null {
   for (const phase of [TO_SOURCE, TO_DEST] as const) {
-    let best: Building | null = null;
+    let best: Place | null = null;
     let bestCost = UNREACHABLE;
     for (const leg of train.legs) {
       if (leg.phase !== phase || leg.count === 0) continue;
       const id = phase === TO_SOURCE ? leg.from : leg.to;
       if (id === NO_ID) continue;
-      const b = findBuilding(world, id)!;
+      const b = placeOf(world, id)!;
       const cost = travelCost(world, here, doorIdx(world, b));
       if (cost === UNREACHABLE) {
         if (phase === TO_SOURCE) leg.count = 0;
@@ -143,10 +144,11 @@ function nextStop(world: World, here: number, train: Train): Building | null {
 }
 
 /** At a door: one good off, or else one on. */
-function handle(world: World, train: Train, stop: Building): void {
+function handle(world: World, train: Train, stop: Place): void {
   const {legs} = train;
   const off = legs.find(l => l.phase === TO_DEST && l.to === stop.id);
-  if (off) {
+  // Only buildings are brought to; a heap is only fetched from.
+  if (off && !isHeap(stop)) {
     if (deliver(world, stop, off, off.good as GoodId, 1)) {
       off.count--;
       train.handling = PACK_HANDLING_TICKS;

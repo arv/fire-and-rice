@@ -343,8 +343,10 @@ Rules:
 **Progress:** all of wave 2 is merged (2026-12-01), on Erik's "merge wave 2".
 (A besieged castle recruits and receives as any other: Erik, 2026-12-05. Unpaid stipends, stone
 walls, fertilising and winning came later, in wave 4 and the playtest fixes.)
-The demolish refund goes straight to the HQ, rounded down per material, which
-was not Erik's choice. Mounted soldiers can still visibly overlap in crowds.
+The demolish refund (half of each material, rounded down) is left at the
+site's door and carried to a store like any other load, and waits there while
+no store takes it (Erik's decision, 2026-12-05; the ground is free at once).
+Mounted soldiers can still visibly overlap in crowds.
 
 **Art in the game** (merged 2026-12-01): the designs for the 26 buildings and
 the units, merged ahead of wave 5; how they are drawn and what that costs is in

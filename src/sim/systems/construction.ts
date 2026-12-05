@@ -18,7 +18,6 @@ import type {CommandOf} from '../commands.ts';
 import {BUILDING_TYPE_IDS, buildingDef} from '../defs/buildings.ts';
 import {BUILD_TICKS_PER_MATERIAL, refundOf} from '../defs/economy.ts';
 import {
-  addGoods,
   goodEntries,
   NO_GOOD,
   totalGoods,
@@ -82,15 +81,10 @@ import {
   releaseBuilder,
   setBuilder,
 } from './constructionCrew.ts';
+import {leaveGoods} from './logisticsHeaps.ts';
 import {bookings, inbound, unreserved, type Bookings} from './logisticsJobs.ts';
 import {recover} from './logisticsLedger.ts';
-import {
-  accepts,
-  doorIdx,
-  nearestStore,
-  reachableFromStore,
-  storesOf,
-} from './logisticsPlaces.ts';
+import {doorIdx, reachableFromStore, storesOf} from './logisticsPlaces.ts';
 import {isWalking, tileOf, walkRoute} from './movement.ts';
 import {seesBuilding, seesSite} from './sight.ts';
 import {leaveTrade, postOf} from './staffing.ts';
@@ -198,21 +192,15 @@ function applyDemolish(
 
 /**
  * Give back part of what went into a building its owner pulls down (one lost
- * in a fight gives nothing). It goes straight onto the shelves of the nearest
- * store that takes it: goods lie only at buildings, and this one is going.
+ * in a fight gives nothing). It is left on the tile outside the door where
+ * the building stood, and carriers take it to a store like any other load
+ * (logisticsHeaps.ts): the goods wait there for as long as no store takes
+ * them.
  */
 function salvage(world: World, b: Building): void {
-  const stores = storesOf(world, b.owner);
-  const from = doorIdx(world, b);
-  for (const [good, back] of goodEntries(refundOf(b.spent))) {
-    // A site that can no longer be walked from still gives its share back.
-    const store =
-      nearestStore(world, stores, from, good) ??
-      stores.find(s => accepts(s, good));
-    if (!store) continue;
-    addGoods(store.stock, good, back);
-    recover(world, good, back);
-  }
+  const back = refundOf(b.spent);
+  for (const [good, n] of goodEntries(back)) recover(world, good, n);
+  leaveGoods(world, b.owner, doorIdx(world, b), back);
 }
 
 function applySetPaused(

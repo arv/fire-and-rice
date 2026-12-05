@@ -251,6 +251,17 @@ export interface Cargo {
   leader?: EntityId;
 }
 
+/** Goods lying on the ground where a building was pulled down (a heap,
+ * systems/logisticsHeaps.ts): for drawing. */
+export interface HeapSnap {
+  id: EntityId;
+  owner: Owner;
+  /** The tile they lie on. */
+  x: number;
+  y: number;
+  goods: GoodAmounts;
+}
+
 export interface StructuralUpdate {
   type: WorkerToMainKindNs.structural;
   tick: number;
@@ -270,6 +281,8 @@ export interface StructuralUpdate {
   /** Every loaded boat and every loaded or led pack horse the seat may
    * see. Absent = unchanged. */
   cargo?: Cargo[];
+  /** Every heap of goods the seat may see. Absent = unchanged. */
+  heaps?: HeapSnap[];
   /** New samples for the statistics screen. */
   stats?: StatsUpdate;
   events: GameEvent[];

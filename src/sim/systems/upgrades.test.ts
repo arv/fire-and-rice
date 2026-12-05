@@ -28,6 +28,7 @@ import {
   type World,
 } from '../world.ts';
 import {crewSlice} from './constructionCrew.ts';
+import {heapsOf} from './logisticsHeaps.ts';
 import {checkLedger, markLedger} from './logisticsLedger.ts';
 import {populationCapOf} from './population.ts';
 import {takeUpPost} from './staffing.ts';
@@ -257,12 +258,23 @@ describe('demolishing', () => {
     ];
   }
 
-  /** Demolish, and say what reached the shelves. The village must be still:
-   * nothing else may be on its way to or from them. */
+  /** Let carriers take what lies where a building was pulled down to a
+   * store: taken up first, and then on the shelves a minute later. */
+  function carried(v: Village): void {
+    until(v.world, 5 * MINUTE, () => heapsOf(v.world, 0).length === 0);
+    run(v.world, MINUTE);
+  }
+
+  /** Demolish, and say what reached the shelves once it was carried there.
+   * The village must be still: nothing else may be on its way to or from
+   * them. */
   function pullDown(v: Village, b: Building): [number, number] {
     const [logs, stone] = shelves(v);
     const mark = markLedger(v.world);
     order(v.world, {kind: K.demolish, buildingId: b.id});
+    // Left at the site, not on the shelves: not yet.
+    expect(shelves(v)).toEqual([logs, stone]);
+    carried(v);
     expect(checkLedger(v.world, mark)).toEqual([]);
     const [logsNow, stoneNow] = shelves(v);
     return [logsNow - logs, stoneNow - stone];
@@ -297,6 +309,7 @@ describe('demolishing', () => {
     const [logs] = shelves(v);
     const mark = markLedger(v.world);
     order(v.world, {kind: K.demolish, buildingId: hut.id});
+    carried(v);
     expect(shelves(v)[0] - logs).toBe(1);
     expect(checkLedger(v.world, mark)).toEqual([]);
   });
@@ -324,6 +337,7 @@ describe('demolishing', () => {
     // What is still being carried there is not part of it yet.
     const before = shelves(v);
     order(v.world, {kind: K.demolish, buildingId: fort!.id});
+    carried(v);
     const [logsNow, stoneNow] = shelves(v);
     expect(logsNow - before[0]).toBeGreaterThanOrEqual(Math.floor(logs / 2));
     expect(stoneNow - before[1]).toBeGreaterThanOrEqual(Math.floor(stone / 2));
@@ -337,6 +351,7 @@ describe('demolishing', () => {
     const again: SimCommand = {kind: K.demolish, buildingId: tower.id};
     order(v.world, again, again);
     order(v.world, again);
+    carried(v);
     expect(shelves(v)[0] - logs).toBe(1);
   });
 

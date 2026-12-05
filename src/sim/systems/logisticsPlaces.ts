@@ -8,10 +8,13 @@ import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
 import {connected, travelCost, UNREACHABLE} from '../routing.ts';
 import type {Building, World} from '../world.ts';
+import {isHeap, type Place} from './logisticsHeaps.ts';
 import {isStore} from './logisticsJobs.ts';
 
-/** The tile outside a building's door, where carriers arrive. */
-export function doorIdx(world: World, b: Building): number {
+/** The tile outside a building's door, where carriers arrive; a heap's own
+ * tile. */
+export function doorIdx(world: World, b: Place): number {
+  if (isHeap(b)) return b.tile;
   const door = doorTile(footprintOf(b), b.facing);
   return tileIdx(door.x, door.y, world.map.size);
 }

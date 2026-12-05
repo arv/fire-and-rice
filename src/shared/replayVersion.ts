@@ -108,7 +108,10 @@
  * riders keep a horse's width apart whichever side each rides for, also
  * where a standing enemy holds one off.
  *
+ * 130: what a demolished building gives back is left at its door and carried
+ * to a store like any other load, not put on the shelves at once.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 129;
+export const REPLAY_VERSION = 130;

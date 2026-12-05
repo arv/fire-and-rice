@@ -41,6 +41,7 @@ import {
 import {joinCrew} from './systems/constructionCrew.ts';
 import {famineSlice} from './systems/famine.ts';
 import {awayInAutumnSlice} from './systems/harvestLeave.ts';
+import {leaveGoods} from './systems/logisticsHeaps.ts';
 import {
   castleTimeSlice,
   honouredSlice,
@@ -304,6 +305,11 @@ function busyWorld(): World {
   getSlice(world, lapsedSlice).set(1, 1);
   // Weather is summer's, which this world has not reached.
   getSlice(world, weatherSlice).typhoons = [{x: 3, y: 4, atTick: 9000}];
+  // The refund of a building pulled down, lying where it stood.
+  leaveGoods(world, 0, tileIdx(40, 44, world.map.size), {
+    [GoodId.stone]: 2,
+    [GoodId.log]: 1,
+  });
   return world;
 }
 

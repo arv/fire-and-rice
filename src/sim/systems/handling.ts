@@ -10,6 +10,7 @@ import {NO_ID} from '../ids/types.ts';
 import type {GoodId, PileId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import {findBuilding, type Unit, type World} from '../world.ts';
+import {placeOf} from './logisticsHeaps.ts';
 import {
   deliveryPile,
   HAUL,
@@ -68,7 +69,7 @@ function find(world: World, unit: Unit): Found | undefined {
     if (job.good === NO_GOOD) return undefined;
     const {good} = job;
     if (job.phase === TO_SOURCE || job.phase === LOADING) {
-      const from = findBuilding(world, job.from);
+      const from = placeOf(world, job.from);
       if (!from) return undefined;
       return {
         action: job.phase === LOADING ? Action.pickUp : undefined,
@@ -80,7 +81,7 @@ function find(world: World, unit: Unit): Found | undefined {
     // Still lifting what it took, where it took it: it walks from the tick
     // after `until`, and this is asked between ticks.
     if (job.phase === TO_DEST && world.tick <= job.until) {
-      const from = findBuilding(world, job.from);
+      const from = placeOf(world, job.from);
       if (!from) return undefined;
       return {
         action: Action.pickUp,
