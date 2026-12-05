@@ -151,6 +151,9 @@ export interface PlayerSnap {
   /** Samurai living and ordered, which warrior-farmers have a cap on (0 for
    * a rival). */
   samurai: number;
+  /** Rice in store that no carrier is on its way to lift: what recruiting
+   * and stipends can spend, and what the top bar shows. */
+  freeRice: number;
   /** Whole rice the soldiers' stipends are behind (0 for a rival). */
   stipendOwed: number;
   /** Who gets a contested good first, best first, for the goods this seat

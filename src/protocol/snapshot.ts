@@ -8,12 +8,19 @@ import {unitDef} from '../sim/defs/units.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingStatus from '../sim/ids/buildingStatusEnum.ts';
 import * as Crop from '../sim/ids/cropStageEnum.ts';
+import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import type {BuildingTypeId, EntityId, Owner} from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {MIRRORED_GRIDS} from '../sim/map.ts';
 import {handled, type Handled} from '../sim/systems/handling.ts';
 import {awayByBuilding} from '../sim/systems/harvestLeave.ts';
-import {packLoad, trainsSlice} from '../sim/systems/logisticsJobs.ts';
+import {
+  bookings,
+  packLoad,
+  trainsSlice,
+  unreserved,
+} from '../sim/systems/logisticsJobs.ts';
+import {storesOf} from '../sim/systems/logisticsPlaces.ts';
 import {distributionsOf} from '../sim/systems/logisticsPriorities.ts';
 import {
   buyView,
@@ -276,7 +283,12 @@ export function snapBuildings(world: World): BuildingSnap[] {
 }
 
 export function snapPlayers(world: World): PlayerSnap[] {
+  const booked = bookings(world);
   return world.players.map(p => {
+    let freeRice = 0;
+    for (const s of storesOf(world, p.id)) {
+      freeRice += unreserved(booked, s, GoodId.rice);
+    }
     const stock: GoodAmounts = {};
     for (const b of world.buildings.values()) {
       if (b.dead || b.owner !== p.id) continue;
@@ -300,6 +312,7 @@ export function snapPlayers(world: World): PlayerSnap[] {
       ),
       buyPrices: raisedPrices(world, p.id),
       stock: p.alive ? stock : {},
+      freeRice: p.alive ? freeRice : 0,
       population: populationOf(world, p.id),
       populationCap: populationCapOf(world, p.id),
       smithy: p.smithy.map(t => ({...t})),
