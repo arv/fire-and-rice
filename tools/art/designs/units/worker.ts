@@ -203,6 +203,11 @@ function headband(colour: number): Item {
   };
 }
 
+/** A cloth hood over head and neck, with a band round the brow. */
+function hooded(colour: number, band: number): Item {
+  return {wear: {kind: 'hood', colour, band}, on: 'head', at: [0, 0, 0]};
+}
+
 /** A cloth over the whole crown, its ends hanging behind. */
 function kerchief(colour: number): Item {
   return {wear: {kind: 'headcloth', colour}, on: 'head', at: [0, 0, 0]};
@@ -210,6 +215,8 @@ function kerchief(colour: number): Item {
 
 const RED = 0xa8321e;
 const WHITE = 0xd6dce6;
+const OCHRE = 0xd9a62e;
+const ASAGI = 0x8fb6d8;
 
 /** A lacquered black eboshi cap, `height` tall. */
 function eboshi(height: number): Item[] {
@@ -521,7 +528,7 @@ const WORKERS: readonly UnitRecipe[] = [
       sash: 0x885937,
       wraps: 0x7e7b76,
     },
-    [kerchief(0x5d3a20), AXE_ON_SHOULDER],
+    [hair('SM_Chr_Attach_Hair_09'), headband(OCHRE), AXE_ON_SHOULDER],
   ),
   // Black hat, the rake and a log for the kiln. The charcoal it makes stands
   // in bales in its yard: none is on its back, where it hid what the arms
@@ -538,7 +545,7 @@ const WORKERS: readonly UnitRecipe[] = [
       skin: 0xa06c4b,
       beard: 'full',
     },
-    [kerchief(0x2c2724), RAKE, LOG],
+    [hooded(0x2b2623, 0x9a9088), RAKE, LOG],
     {hand_l: 'bar', hand_r: 'bar'},
   ),
   // White hat, pick.
@@ -554,7 +561,7 @@ const WORKERS: readonly UnitRecipe[] = [
       beard: 'moustache',
     },
     [
-      kerchief(WHITE),
+      hooded(0x8a919a, 0x4a4f55),
       piece('SM_Gen_Wep_Pickaxe_01', 'hand_r', [0, 0.01, 0.08], {
         rotate: [37, -90, 0],
       }),
@@ -627,7 +634,7 @@ const WORKERS: readonly UnitRecipe[] = [
     'Forester',
     SHOULDER_BOTH,
     {beard: 'chin', trousers: 0x5f6a58, sash: 0x5c5248},
-    [kasa(0.27, 0.16, 0.1, 0x8f9a86, true), SPADE_ON_SHOULDER, ...SAPLING],
+    [hooded(0x4f8a3c, 0x2d4f26), SPADE_ON_SHOULDER, ...SAPLING],
   ),
   // Grey hat, spade, a dark load of sand on the back.
   worker(
@@ -715,8 +722,7 @@ const WORKERS: readonly UnitRecipe[] = [
     UPRIGHT,
     {coat: 'vest', hem: 0.72, trousers: 0x8b7857, sash: 0x9b885b},
     [
-      hair('SM_Chr_Attach_Hair_05'),
-      headband(0x6b4a2c),
+      kerchief(ASAGI),
       // Its butt on the ground, its head fore and aft, clear of the face.
       piece('SM_Prop_Rake_01', 'hand_r', [0, -0.57, 0.05], {
         rotate: [180, 90, 0],
@@ -731,15 +737,7 @@ const WORKERS: readonly UnitRecipe[] = [
     BOTH,
     {hem: 0.36, trousers: 0x68645e, sash: 0x3c3734},
     [
-      hair('SM_Chr_Attach_Hair_09'),
-      block(
-        'box',
-        'charred',
-        'head',
-        [0, 0.2, -0.01],
-        [0.2, 0.075, 0.19],
-        [-8, 0, 0],
-      ),
+      kerchief(0x6a4a96),
       piece('SM_Prop_Brush_01', 'hand_r', [-0.008, -0.074, 0.04], {
         rotate: [-75, 0, 0],
         scale: 1.4,
@@ -774,7 +772,8 @@ const WORKERS: readonly UnitRecipe[] = [
     BOTH,
     {hem: 0.5, trousers: 0xdcd4c1, sash: 0xddd5c1, collar: 0xe6dcc4},
     [
-      ...eboshi(0.1),
+      ...eboshi(0.16),
+      headband(WHITE),
       SMITHS_HAMMER,
       piece('SM_Wep_Sword_02', 'hand_l', [-0.08, -0.02, 0.09], {
         rotate: [84, -11, 60],
@@ -818,7 +817,7 @@ const WORKERS: readonly UnitRecipe[] = [
     STAND,
     {hem: 0.7, trousers: 0x888d66, sash: 0xbcab6b},
     [
-      kerchief(WHITE),
+      kasa(0.31, 0.19, 0, 0x86a24c, true),
       piece('SM_Prop_Tool_Sickle_01', 'pelvis', [-0.01, 0.22, -0.16], {
         rotate: [90, -30, 0],
         scale: 0.8,
@@ -832,29 +831,14 @@ const WORKERS: readonly UnitRecipe[] = [
       ...straps('wood'),
     ],
   ),
-  // The tea master's soft black cap, a grey moustache, the ladle and a bowl.
+  // The tea master's white zukin, a grey moustache, the ladle and a bowl.
   worker(
     'teaMaster',
     'Tea master',
     BOTH,
     {hem: 0.3, trousers: 0x685e55, sash: 0x694b37},
     [
-      block(
-        'drum',
-        'charred',
-        'head',
-        [0, 0.145, 0.006],
-        [0.24, 0.085, 0.265],
-        [-8, 0, 0],
-      ),
-      block(
-        'box',
-        'charred',
-        'head',
-        [0, 0.215, -0.03],
-        [0.2, 0.065, 0.22],
-        [-18, 0, 0],
-      ),
+      kerchief(WHITE),
       piece('SM_Chr_Attach_Facial_Hair_02', 'head', [0, 0.05, 0.01], {
         surface: 'stone',
       }),
