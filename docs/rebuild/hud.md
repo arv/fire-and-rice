@@ -131,8 +131,10 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     - Back is shown only while there is something to back out of, after
       the army's buttons, so that nothing moves under a finger.
     - Build here is beside Rotate, while a building is in hand.
-    The build menu is a sheet opened by its button and put away by picking
-    from it or by Back. What is selected has its panel on the side; a
+    The build menu is two lines of bare buttons over the bottom edge, the
+    categories and the open one's buildings, each pushed along with a
+    finger; a building's is its name and its price, or what would open it.
+    It is opened by its button and put away by picking from it or by Back. What is selected has its panel on the side; a
     window or a dialog takes the screen, and a dialog opens at its top.
     Upright, the side column comes down under the map.
   - The start menu's controls are 44px tall for a finger too (`menu.css`);

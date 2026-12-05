@@ -1596,7 +1596,7 @@
   /* Nothing is framed that need not be: the bar is no beam, and the
      buttons on the bottom edge lie on the map. */
   .topbar,
-  :is(.rail, .army).panel {
+  :is(.rail, .army, .build-menu).panel {
     background: none;
     border: 0;
     border-image: none;
@@ -1766,8 +1766,9 @@
   }
 
   /* The bottom: the rail and the army on the edge, and the build menu,
-     when it is open, in a line of its own above them. The row wraps
-     upward, so what comes first lies lowest. */
+     when it is open, above them: two lines of bare buttons on the map,
+     the categories and the open one's buildings, each pushed along with a
+     finger. The row wraps upward, so what comes first lies lowest. */
   .bottom-middle {
     order: -1;
   }
@@ -1776,12 +1777,11 @@
     flex: 1 1 100%;
     max-width: none;
     height: auto;
-    /* What the bar, the rail under it and the room between them leave. */
-    max-height: min(236px, var(--screen-h) - 142px);
+    padding: 0;
   }
 
-  /* The categories in one line, pushed along. */
-  .tabs {
+  :is(.tabs, .cards) {
+    display: flex;
     flex: none;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -1792,8 +1792,22 @@
     }
   }
 
-  .cards {
-    grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+  /* A card is a name and a price, or what would open it. Where it may
+     stand is said once it is in hand. */
+  .building-card {
+    justify-content: center;
+    padding: 5px 9px;
+
+    :is(.footprint, .card-note.faint),
+    &.locked .goods {
+      display: none;
+    }
+
+    /* An unlit board is a well in lacquer; with the map behind it, it is
+       the lacquer too. */
+    &.locked {
+      background: var(--lacquer-solid);
+    }
   }
 }
 
