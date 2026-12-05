@@ -2,7 +2,7 @@
 .hud .alerts {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sheets);
   width: min(330px, 100%);
   margin: 0;
   padding: 0;
@@ -14,8 +14,9 @@
   }
 }
 
-/* A notice is written on paper (hud.css), its tone in the band at its
- * left edge and in its icon. */
+/* A notice is written on paper (theme.css), its tone in the band at its
+ * left edge and in its icon. The band is the fold's: the card's own border
+ * is the paper's torn edge. */
 .hud .news .alerts .alert {
   /* One row that a gone card's place folds to nothing (below). */
   display: grid;
@@ -31,16 +32,16 @@
     align-items: stretch;
     min-height: 0;
     overflow: hidden;
+    border-left: 3px solid var(--band, var(--faint));
   }
 
-  border-left: 4px solid var(--faint);
   /* How long a notice stays, then how it goes. The end of the fade removes
    * it (Alerts.tsx). */
   animation: alert-leave 1s 20s forwards;
 
   &.warn {
     /* The band in the gold of the lacquer's warnings; the icon in ink. */
-    border-left-color: var(--gold);
+    --band: var(--gold);
 
     .go > .icon {
       color: var(--warn);
@@ -50,7 +51,7 @@
   /* An enemy's or the weather's doing: a vermilion band, and the title in
    * vermilion ink. */
   &.danger {
-    border-left-color: var(--accent);
+    --band: var(--accent);
     animation-delay: 30s;
 
     .go > .icon,
@@ -60,7 +61,7 @@
   }
 
   &.good {
-    border-left-color: var(--leaf);
+    --band: var(--leaf);
 
     .go > .icon {
       color: var(--good);
@@ -119,7 +120,7 @@
   &.folding {
     grid-template-rows: 0fr;
     /* Gives back the column's gap above it, too. */
-    margin-top: -4px;
+    margin-top: calc(-1 * var(--sheets));
     border-block-width: 0;
   }
 }

@@ -2,8 +2,9 @@
  * and the replay list (docs/rebuild/hud.md). What things are made of, as
  * tokens.
  *
- * - Black lacquer frames every panel, gilt at its edge, with a gilt plate
- *   on each corner of the big frames.
+ * - Black lacquer is every panel. The big ones stand in a red lacquer
+ *   frame with a gilt fitting on each corner, and what lies over
+ *   everything is mounted in brocade.
  * - Cedar is what is picked up or pressed: buttons, cards, keys.
  * - Washi paper is what is written to the player, in ink.
  * - Vermilion is what is chosen, as a seal is.
@@ -39,10 +40,25 @@
    * or counted (its figures are all one width). Both are in public/fonts. */
   --display: 'Lilita One', 'Nunito', system-ui, sans-serif;
   --text: 'Nunito', 'Space Grotesk', system-ui, sans-serif;
+  /* Japanese, written with a brush: Yuji Boku holds the seals' words
+   * (index.html), and a system Mincho stands in for any other. */
+  --brushed:
+    'Yuji Boku', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP',
+    'Noto Serif CJK JP', serif;
 
-  /* The frame, drawn as a border image over the edge of a panel: it takes
-   * no room. */
-  --frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='48'%3E%3Cdefs%3E%3ClinearGradient id='g' x2='1' y2='1'%3E%3Cstop stop-color='%23f0d795'/%3E%3Cstop offset='.5' stop-color='%23b8935a'/%3E%3Cstop offset='1' stop-color='%237d5c2a'/%3E%3C/linearGradient%3E%3Cg id='p'%3E%3Cpath d='M1 1h14v2.5H6.5L3.5 6.5V15H1z' fill='url(%23g)' stroke='%232a1a08' stroke-width='.6'/%3E%3Ccircle cx='3.6' cy='3.6' r='1' fill='%234a3212'/%3E%3Ccircle cx='3.3' cy='3.3' r='.45' fill='%23f6e2a8'/%3E%3C/g%3E%3C/defs%3E%3Crect x='.5' y='.5' width='47' height='47' fill='none' stroke='%230a0706'/%3E%3Crect x='1.75' y='1.75' width='44.5' height='44.5' fill='none' stroke='%23a8834a' stroke-width='1.5'/%3E%3Crect x='3' y='3' width='42' height='42' fill='none' stroke='%230a0706'/%3E%3Cuse href='%23p'/%3E%3Cuse href='%23p' transform='matrix(-1 0 0 1 48 0)'/%3E%3Cuse href='%23p' transform='matrix(1 0 0 -1 0 48)'/%3E%3Cuse href='%23p' transform='matrix(-1 0 0 -1 48 48)'/%3E%3C/svg%3E");
+  /* What is drawn rather than set: border images (src/ui/art), each a whole
+   * `border-image` value. They hang over and outside the edge of what wears
+   * them, so they take no room.
+   * - The frame of a panel over the map: a lacquer bar with a gilt fitting
+   *   on each corner.
+   * - The mount of what lies over everything (a window, a dialog, a sheet):
+   *   the same with a band of brocade in it.
+   * - The torn edge of a sheet of washi. */
+  --frame: url('./art/frame.svg') 26 / 26px / 3px stretch;
+  --mount: url('./art/mount.svg') 34 / 34px / 14px round;
+  --deckle: url('./art/deckle.svg') 8 / 8px / 4px round;
+  /* A rule drawn with a brush, under a name or beside a section's head. */
+  --brush: url('./art/brush.svg');
   --speck: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .9 0 0 0 0 .72 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
   --fibre: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .12 0 0 0 .1 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='64'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .42' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .55 0 0 0 -.15'/%3E%3C/filter%3E%3Crect width='200' height='64' filter='url(%23n)'/%3E%3C/svg%3E");
@@ -101,11 +117,17 @@
       transparent 40%,
       rgb(120 85 30 / 0.1)
     ),
-    var(--fibre), var(--paper);
-  border-color: #2e2118;
-  box-shadow:
-    inset 0 0 0 1px rgb(255 255 255 / 0.4),
-    0 4px 12px rgb(0 0 0 / 0.45);
+    /* The sheet itself, from the art (uiArt.ts); drawn fibre until then. */
+    var(--art-washi, none) center / 100% 100%,
+    var(--fibre),
+    var(--paper);
+  /* A torn edge, not a ruled one: the border keeps its room and is not
+   * drawn. (`border` resets `border-image`, so it comes first, and a rule
+   * after this one sets widths only.) */
+  border: 1px solid transparent;
+  border-image: var(--deckle);
+  border-radius: 0;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.45);
 
   button {
     border-color: #6d5a3e;
@@ -115,6 +137,24 @@
   button:focus-visible {
     outline-color: var(--paper-ink);
   }
+}
+
+/* A seat's mark (Crest.tsx): its family crest, as its banners fly it, on a
+ * disc of its colour. The crests are a sheet of four, 2 x 2, from the art;
+ * without them the disc alone says whose. */
+.crest {
+  display: inline-block;
+  flex: none;
+  width: 1.5em;
+  height: 1.5em;
+  padding: 1px;
+  vertical-align: -0.5em;
+  background:
+    var(--art-crests, none) var(--at) / 200% 200% content-box,
+    var(--seat);
+  border: 1px solid #0a0706;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(255 246 232 / 0.35);
 }
 
 /* A name or a title: the display face, gilt on lacquer and ink on paper.
@@ -135,11 +175,9 @@
   height: 1.6em;
   padding: 0 0.3em;
   box-sizing: border-box;
-  font-family:
-    'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', 'Noto Serif CJK JP',
-    serif;
+  font-family: var(--brushed);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 400;
   line-height: 1;
   letter-spacing: 0.05em;
   color: var(--on-accent);

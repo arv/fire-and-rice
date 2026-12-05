@@ -1,23 +1,17 @@
 /* Offers of submission and the vassals in the top bar (Submission.tsx). */
-.hud .swatch {
-  display: inline-block;
-  flex: none;
-  width: 0.85em;
-  height: 0.85em;
-  border: 1px solid var(--ink);
-  border-radius: 2px;
-}
-
 /* Several rivals may offer at once, and the news column clips: the stack
  * scrolls, or the last card's buttons would be out of reach. */
 .hud .offers {
   display: flex;
   flex-direction: column;
-  gap: var(--gap);
+  gap: var(--sheets);
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   pointer-events: auto;
+  /* Room for the cards' torn edges, which hang outside them. */
+  margin: -4px;
+  padding: 4px;
 
   &:empty {
     display: none;
@@ -27,8 +21,11 @@
 .hud .news .offer {
   max-width: 340px;
   padding: 10px 12px;
-  border-color: var(--accent);
+  /* Ruled round in vermilion, inside the torn edge. */
   border-width: 2px;
+  box-shadow:
+    inset 0 0 0 2px var(--accent),
+    0 4px 12px rgb(0 0 0 / 0.45);
 
   h2 {
     display: flex;

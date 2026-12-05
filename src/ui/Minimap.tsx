@@ -180,74 +180,78 @@ export function Minimap(props: {
   return (
     <>
       <Legend />
-      <div class="minimap panel">
-        <canvas
-          ref={canvas}
-          width={minimapSide(map())}
-          height={minimapSide(map())}
-          aria-label="Minimap: click or drag to move the camera"
-          onPointerDown={e => {
-            const secondary = e.button === 2;
-            if (!secondary && e.button !== 0) return;
-            if (secondary || props.source.orderArmed()) {
-              // Not a camera gesture: no capture, so a drag moves nothing.
-              const {x, y} = pointed(e);
-              props.source.order(
-                x,
-                y,
-                secondary,
-                e.clientX,
-                e.clientY,
-                e.shiftKey,
-              );
-              return;
-            }
-            e.currentTarget.setPointerCapture(e.pointerId);
-            go(e);
-          }}
-          onPointerMove={e => {
-            if (e.currentTarget.hasPointerCapture(e.pointerId)) go(e);
-          }}
-        />
-        <svg viewBox={`0 0 ${map().play} ${map().play}`} aria-hidden="true">
-          <polygon ref={outline} />
-          <Show when={weather().typhoon}>
-            {storm => (
-              <circle
-                class="storm"
-                cx={storm().x + 0.5 - origin()}
-                cy={storm().y + 0.5 - origin()}
-                r={storm().radius}
-              />
-            )}
-          </Show>
-        </svg>
-        <Info
-          class="minimap-help"
-          tip={{
-            title: 'Minimap',
-            text: props.orders
-              ? 'Click or drag to move the camera. Right-click sends the selected people there, as does a click while an order waits.'
-              : 'Click or drag to move the camera.',
-          }}
-        >
-          ?
-        </Info>
-        <div class="overlays" role="group" aria-label="Minimap overlay">
-          <For each={OVERLAYS}>
-            {o => (
-              <TipButton
-                aria-pressed={minimapOverlay() === o.kind}
-                aria-label={o.name}
-                tip={{title: o.name, text: o.about}}
-                onClick={() =>
-                  setMinimapOverlay(on => (on === o.kind ? null : o.kind))
-                }
-              >
-                <Glyph name={o.glyph} />
-              </TipButton>
-            )}
-          </For>
+      <div class="minimap-dock">
+        <div class="minimap-tools">
+          <Info
+            class="minimap-help"
+            tip={{
+              title: 'Minimap',
+              text: props.orders
+                ? 'Click or drag to move the camera. Right-click sends the selected people there, as does a click while an order waits.'
+                : 'Click or drag to move the camera.',
+            }}
+          >
+            ?
+          </Info>
+          <div class="overlays" role="group" aria-label="Minimap overlay">
+            <For each={OVERLAYS}>
+              {o => (
+                <TipButton
+                  aria-pressed={minimapOverlay() === o.kind}
+                  aria-label={o.name}
+                  tip={{title: o.name, text: o.about}}
+                  onClick={() =>
+                    setMinimapOverlay(on => (on === o.kind ? null : o.kind))
+                  }
+                >
+                  <Glyph name={o.glyph} />
+                </TipButton>
+              )}
+            </For>
+          </div>
+        </div>
+        <div class="minimap panel">
+          <canvas
+            ref={canvas}
+            width={minimapSide(map())}
+            height={minimapSide(map())}
+            aria-label="Minimap: click or drag to move the camera"
+            onPointerDown={e => {
+              const secondary = e.button === 2;
+              if (!secondary && e.button !== 0) return;
+              if (secondary || props.source.orderArmed()) {
+                // Not a camera gesture: no capture, so a drag moves nothing.
+                const {x, y} = pointed(e);
+                props.source.order(
+                  x,
+                  y,
+                  secondary,
+                  e.clientX,
+                  e.clientY,
+                  e.shiftKey,
+                );
+                return;
+              }
+              e.currentTarget.setPointerCapture(e.pointerId);
+              go(e);
+            }}
+            onPointerMove={e => {
+              if (e.currentTarget.hasPointerCapture(e.pointerId)) go(e);
+            }}
+          />
+          <svg viewBox={`0 0 ${map().play} ${map().play}`} aria-hidden="true">
+            <polygon ref={outline} />
+            <Show when={weather().typhoon}>
+              {storm => (
+                <circle
+                  class="storm"
+                  cx={storm().x + 0.5 - origin()}
+                  cy={storm().y + 0.5 - origin()}
+                  r={storm().radius}
+                />
+              )}
+            </Show>
+          </svg>
         </div>
       </div>
     </>

@@ -16,10 +16,10 @@
     flex-direction: column;
     gap: 8px;
     padding: 10px;
-    /* Lacquer in the gilt frame, as a panel of the match is (theme.css). */
+    /* Lacquer in the frame, as a panel of the match is (theme.css). */
     background: var(--gloss), var(--speck), var(--lacquer);
     border: 1px solid var(--edge);
-    border-image: var(--frame) 16 / 20px stretch;
+    border-image: var(--frame);
     box-shadow: 0 6px 20px rgb(0 0 0 / 0.55);
     pointer-events: auto;
     scrollbar-width: thin;
@@ -47,7 +47,7 @@
     text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
   }
 
-  /* A section's head, its rule running out beside it. */
+  /* A section's head, its rule brushed out beside it. */
   h3 {
     display: flex;
     align-items: center;
@@ -62,8 +62,9 @@
     &::after {
       content: '';
       flex: 1;
-      height: 1px;
-      background: linear-gradient(90deg, rgb(184 147 90 / 0.5), transparent);
+      height: 4px;
+      background: var(--brush) 0 / 100% 100% no-repeat;
+      opacity: 0.6;
     }
   }
 
@@ -348,7 +349,7 @@
   color: var(--ink);
   background: var(--gloss), var(--speck), var(--lacquer-solid);
   border: 1px solid var(--edge);
-  border-image: var(--frame) 16 / 20px stretch;
+  border-image: var(--mount);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.55);
   pointer-events: auto;
 

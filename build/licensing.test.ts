@@ -39,6 +39,7 @@ describe('the work that is not ours to license', () => {
       'public/fonts/OFL-SpaceGrotesk.txt',
       'public/fonts/OFL-LilitaOne.txt',
       'public/fonts/OFL-Nunito.txt',
+      'public/fonts/OFL-YujiBoku.txt',
     ]) {
       expect(() => read(path)).not.toThrow();
       expect(notice).toContain(path);

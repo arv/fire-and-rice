@@ -308,6 +308,15 @@
   header {
     margin-bottom: 6px;
 
+    /* The game's name beside its banner, which stands as tall as the name
+       and the line under it. */
+    &:has(.nobori) {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      align-content: center;
+      column-gap: 18px;
+    }
+
     p {
       margin: 8px 0 0;
       font-size: 17px;
@@ -325,22 +334,73 @@
     }
   }
 
-  /* The name in gilt, lit from above, with its seal. */
+  /* The name in gilt, lit from above. */
   h1 {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    font-size: clamp(40px, 13vw, 62px);
+    font-size: clamp(36px, 11vw, 56px);
     line-height: 1;
     white-space: nowrap;
     color: var(--gilt);
     text-shadow:
       0 2px 0 #6b4a1c,
       0 4px 14px rgb(0 0 0 / 0.65);
+  }
 
-    .seal {
-      font-size: 17px;
-      text-shadow: none;
+  /* A war banner (nobori) with the name in Japanese, written downwards:
+     indigo cloth hung from a lacquered rod and laced to its pole, as the
+     banners by the headquarters are. Ornament only (MenuApp.tsx). */
+  .nobori {
+    grid-row: span 2;
+    position: relative;
+    margin: 5px 0 0 5px;
+    padding: 10px 7px 12px;
+    writing-mode: vertical-rl;
+    font-family: var(--brushed);
+    font-size: 36px;
+    line-height: 1;
+    letter-spacing: 0.08em;
+    color: #fbf4e2;
+    text-shadow: 0 1px 1px rgb(0 0 0 / 0.5);
+    background:
+      linear-gradient(
+        90deg,
+        rgb(0 0 0 / 0.28),
+        transparent 18%,
+        rgb(255 255 255 / 0.07) 55%,
+        rgb(0 0 0 / 0.22)
+      ),
+      var(--fibre), #223d78;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 0.55);
+
+    /* The rod it hangs from, capped in gilt, and the pole it is laced to. */
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      border-radius: 2px;
+      box-shadow: 0 1px 2px rgb(0 0 0 / 0.6);
+    }
+
+    &::before {
+      inset: -4px -5px auto -7px;
+      height: 4px;
+      background: linear-gradient(
+        90deg,
+        var(--gilt) 3px,
+        #17100b 3px calc(100% - 3px),
+        var(--gilt) calc(100% - 3px)
+      );
+    }
+
+    &::after {
+      inset: -9px auto -14px -6px;
+      width: 4px;
+      background:
+        repeating-linear-gradient(
+          transparent 0 9px,
+          #fbf4e2 9px 11px,
+          transparent 11px 18px
+        ),
+        linear-gradient(90deg, #3a2a1e, #17100b);
     }
   }
 
@@ -350,7 +410,7 @@
     gap: 10px;
   }
 
-  /* A way in: a lacquer board in the gilt frame, vermilion under the
+  /* A way in: a lacquer board in the frame (theme.css), vermilion under the
      pointer. */
   .place {
     display: flex;
@@ -362,7 +422,7 @@
     text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
     background: var(--gloss), var(--speck), var(--lacquer);
     border: 1px solid var(--edge);
-    border-image: var(--frame) 16 / 20px stretch;
+    border-image: var(--frame);
     box-shadow: 0 5px 16px rgb(0 0 0 / 0.5);
 
     small {
@@ -391,7 +451,7 @@
     padding: 16px;
     background: var(--gloss), var(--speck), var(--lacquer);
     border: 1px solid var(--edge);
-    border-image: var(--frame) 16 / 20px stretch;
+    border-image: var(--frame);
     box-shadow: 0 5px 16px rgb(0 0 0 / 0.5);
 
     .field {
@@ -516,11 +576,11 @@
       background: transparent;
     }
 
-    i {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      border: 1px solid var(--ink);
+    /* An open seat has no house yet. */
+    .empty .crest {
+      background: none;
+      border-color: var(--ink);
+      box-shadow: none;
     }
   }
 
@@ -536,7 +596,7 @@
     padding: 14px;
     background: var(--gloss), var(--speck), var(--lacquer);
     border: 1px solid var(--edge);
-    border-image: var(--frame) 16 / 20px stretch;
+    border-image: var(--frame);
 
     .field {
       display: flex;

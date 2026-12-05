@@ -6,22 +6,15 @@
  * back, and takes no focus. Only its one line is announced (offerNews).
  */
 import {For, Index, Show, createMemo, type JSX} from 'solid-js';
-import {SEAT_COLOURS} from '../shared/seatColours';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {Owner} from '../sim/ids/types';
+import {Crest} from './Crest';
 import type {HudHooks} from './hooks';
 import {myPlayerId, players, speed, standstill} from './store';
 import './submission.css';
 import {Info, TipButton} from './Tooltip';
 import {ACCEPT_WORDS, REFUSE_WORDS, VASSAL_WORDS} from './tooltipText';
 import {offersTo, seatLabel, TRIBUTE_PERCENT, ties} from './vassalView';
-
-/** The seat's colour, as its roofs and its marks on the minimap have it. */
-function Swatch(props: {seat: Owner}): JSX.Element {
-  const colour = (): string =>
-    `#${(SEAT_COLOURS[props.seat] ?? 0).toString(16).padStart(6, '0')}`;
-  return <span class="swatch" style={{background: colour()}} />;
-}
 
 function Offer(props: {from: Owner; hooks: HudHooks}): JSX.Element {
   const answer = (accept: boolean): void =>
@@ -34,7 +27,7 @@ function Offer(props: {from: Owner; hooks: HudHooks}): JSX.Element {
   return (
     <section class="panel offer" aria-labelledby={title()}>
       <h2 id={title()}>
-        <Swatch seat={props.from} />
+        <Crest seat={props.from} />
         {seatLabel(props.from, myPlayerId())} offers to become your vassal
       </h2>
       <p>
@@ -91,13 +84,13 @@ export function Vassals(): JSX.Element {
           {tie => (
             <li>
               <Info tip={VASSAL_WORDS}>
-                <Swatch seat={tie().vassal} />
+                <Crest seat={tie().vassal} />
                 <Show
                   when={tie().lord === myPlayerId()}
                   fallback={
                     <>
                       {seatLabel(tie().vassal, myPlayerId())} serves{' '}
-                      <Swatch seat={tie().lord} />
+                      <Crest seat={tie().lord} />
                       {seatLabel(tie().lord, myPlayerId())}
                     </>
                   }

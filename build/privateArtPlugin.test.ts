@@ -51,7 +51,11 @@ describe('the private art server', () => {
     rmSync(root, {recursive: true, force: true});
   });
 
-  const ask = (url: string, address = '127.0.0.1'): Promise<number> =>
+  const ask = (
+    url: string,
+    address = '127.0.0.1',
+    mount = '/art',
+  ): Promise<number> =>
     new Promise(done => {
       const res = Object.assign(new PassThrough(), {
         statusCode: 200,
@@ -59,7 +63,7 @@ describe('the private art server', () => {
       });
       res.on('finish', () => done(res.statusCode));
       res.resume();
-      handlers.get('/art')!(
+      handlers.get(mount)!(
         {url, socket: {remoteAddress: address}} as unknown as IncomingMessage,
         res as unknown as ServerResponse,
       );
@@ -78,9 +82,17 @@ describe('the private art server', () => {
     expect(await ask('/%2e%2e/secret.json')).toBe(404);
   });
 
+  // No variable moves this folder: it is the checkout's own synty/ui.
+  it('serves the interface’s art the same way', async () => {
+    expect(await ask('/ui.bin', '127.0.0.1', '/uiart')).toBe(200);
+    expect(await ask('/ui.bin', '192.168.1.20', '/uiart')).toBe(403);
+    expect(await ask('/', '127.0.0.1', '/uiart')).toBe(404);
+    expect(await ask('/missing.bin', '127.0.0.1', '/uiart')).toBe(404);
+  });
+
   it('is only there while developing', () => {
     const applies = privateArtPlugins().map(p => p.apply);
-    expect(applies).toEqual(['serve', 'serve', 'serve']);
+    expect(applies).toEqual(['serve', 'serve', 'serve', 'serve']);
   });
 });
 

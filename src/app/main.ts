@@ -7,6 +7,7 @@ import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
 import {bindFullscreenKeys} from '../ui/fullscreen';
 import {mountMenu, unmountMenu} from '../ui/MenuApp';
 import {resetMatchState} from '../ui/store';
+import {loadUiArt} from '../ui/uiArt';
 import {clearFatal, fatal, showFatal} from './fatalScreen';
 import {configFromUrl, type GameConfig} from './gameConfig';
 import {hideLoading, showLoading, showLoadingNewVersion} from './loadingScreen';
@@ -456,6 +457,7 @@ function startEarly(): void {
 
 async function boot(): Promise<void> {
   startEarly();
+  void loadUiArt();
   // Right-click gives orders, and long-press will be a command gesture.
   document.addEventListener('contextmenu', e => {
     if (!isTextEntry(e.target)) e.preventDefault();

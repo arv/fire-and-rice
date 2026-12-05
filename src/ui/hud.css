@@ -7,6 +7,10 @@
      the bottom edge: the palette's two rows of cards, less on a short
      window. One height whatever tab is open, so that nothing above moves. */
   --dock: clamp(170px, 34vh, 218px);
+  /* What sheets of paper in a stack keep between them: the 4px that each
+     one's torn edge hangs out (--deckle), and a little ground to tell them
+     apart by. */
+  --sheets: 10px;
 
   position: absolute;
   inset: 0;
@@ -47,12 +51,19 @@
     0 5px 16px rgb(0 0 0 / 0.5);
 }
 
-/* The big frames wear the whole frame: gilt lines and corner plates, drawn
- * over the panel's edge as a border image, which takes no room. */
+/* The big panels wear the frame: a lacquer bar and gilt corner fittings,
+ * drawn over and outside the panel's edge as a border image, which takes no
+ * room. */
 .hud :is(.topbar, .build-menu, .building-panel, .minimap, .window, dialog),
 .hud .policy-sheet.panel {
-  border-image: var(--frame) 16 / 20px stretch;
+  border-image: var(--frame);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.55);
+}
+
+/* What lies over everything is mounted: brocade in its frame. */
+.hud :is(.window, dialog),
+.hud .policy-sheet.panel {
+  border-image: var(--mount);
 }
 
 .hud .icon {
@@ -102,7 +113,19 @@
   display: flex;
   align-items: center;
   gap: 6px 10px;
-  padding: 6px 10px;
+  /* A beam against the top of the screen, from side to side: it takes back
+     the room the HUD keeps round its edge, and keeps what a notch needs
+     inside itself. Of the frame it wears the lower bar alone; with no
+     width at the sides there are no corners for the fittings. */
+  margin: calc(-1 * (var(--gap) + var(--safe-top, 0px)))
+    calc(-1 * (var(--gap) + var(--safe-right, 0px))) 0
+    calc(-1 * (var(--gap) + var(--safe-left, 0px)));
+  padding: calc(6px + var(--safe-top, 0px)) calc(10px + var(--safe-right, 0px))
+    6px calc(10px + var(--safe-left, 0px));
+  border-width: 0 0 1px;
+  border-image-width: 0 0 26px;
+  border-image-outset: 0 0 3px;
+  border-radius: 0;
 
   /* Nothing gives way but the policy button and the vassals' room. */
   > * {
@@ -421,8 +444,11 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: var(--sheets);
   overflow: hidden;
+  /* Room for the paper cards' torn edges, which hang outside them. */
+  margin: -4px;
+  padding: 4px;
 
   .panel {
     padding: 5px 10px;
@@ -480,18 +506,18 @@
   flex-direction: column;
   gap: 10px;
 
-  /* The name on a gilt rule that runs out to the right. */
+  /* The name over a rule drawn with a brush, which hangs under it and
+   * takes no room. */
   h2 {
     margin: 0;
     padding-bottom: 2px;
     font-size: 19px;
     line-height: 1.1;
     text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
-    background: linear-gradient(90deg, var(--brass), transparent) bottom / 100%
-      1px no-repeat;
+    border-image: var(--brush) 0 0 6 0 / 0 0 6px 0 / 0 0 4px 0 stretch;
   }
 
-  /* A section's head, its rule running out beside it. */
+  /* A section's head, its rule brushed out beside it. */
   h3 {
     display: flex;
     align-items: center;
@@ -506,8 +532,9 @@
     &::after {
       content: '';
       flex: 1;
-      height: 1px;
-      background: linear-gradient(90deg, rgb(184 147 90 / 0.5), transparent);
+      height: 4px;
+      background: var(--brush) 0 / 100% 100% no-repeat;
+      opacity: 0.6;
     }
   }
 }
@@ -1021,18 +1048,52 @@
 }
 
 /* ——— The minimap ——— */
-.hud .minimap {
-  /* As wide as the panel above it and as tall as the build palette across
-     the screen, so that the frames line up. The map is a square in its
-     middle; the help and the overlay buttons stand in the room beside it. */
-  box-sizing: border-box;
-  width: 100%;
-  height: var(--dock);
+/* The map and, beside it on the bottom edge, what is asked of it. */
+.hud .minimap-dock {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gap);
   flex: none;
+}
+
+/* The help and the overlay buttons: boards of one size, in a column. */
+.hud .minimap-tools,
+.hud .minimap-tools .overlays {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.hud .minimap-tools {
+  pointer-events: auto;
+
+  button {
+    justify-content: center;
+    width: calc(1.25em + 8px);
+    aspect-ratio: 1;
+    padding: 0;
+  }
+
+  /* Nothing to press, so <Info> undresses it (theme.css): dressed again. */
+  .minimap-help {
+    font-weight: 800;
+    line-height: 1;
+    background: var(--board);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
+  }
+}
+
+.hud .minimap {
+  /* A square that the map fills, as tall as the build palette across the
+     screen, so that the frames line up. */
+  box-sizing: border-box;
+  flex: none;
+  height: var(--dock);
+  aspect-ratio: 1;
   display: grid;
   padding: 4px;
-  /* The room beside the map is the dark of land not yet seen (UNKNOWN in
-     minimapPaint.ts). */
+  /* The dark of land not yet seen (UNKNOWN in minimapPaint.ts). */
   background: #090b0e;
 
   > :is(canvas, svg) {
@@ -1063,34 +1124,6 @@
     vector-effect: non-scaling-stroke;
   }
 
-  /* What the minimap does, asked for in its corner. */
-  .minimap-help {
-    grid-area: 1 / 1;
-    place-self: start end;
-    z-index: 1;
-    width: 18px;
-    height: 18px;
-    text-align: center;
-    color: var(--faint);
-    background: var(--lacquer);
-    border: 1px solid var(--line);
-    border-radius: 50%;
-  }
-
-  /* The overlay buttons, in the lower left corner. */
-  .overlays {
-    grid-area: 1 / 1;
-    place-self: end start;
-    z-index: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-
-    button {
-      padding: 3px;
-    }
-  }
-
   /* Where a typhoon is coming down. */
   .storm {
     fill: rgb(214 92 48 / 28%);
@@ -1108,8 +1141,8 @@
   justify-content: center;
   align-items: center;
   gap: 2px 9px;
-  /* No wider than the minimap, so that nothing beside it moves. */
-  width: clamp(150px, 30vh, 240px);
+  /* As wide as the minimap under it. */
+  width: var(--dock);
   box-sizing: border-box;
   padding: 3px 6px;
   font-size: 11px;

@@ -4,6 +4,8 @@
  * this machine (docs/rebuild/asset-licence.md). A build carries finished files
  * instead (shipArtPlugin.ts).
  *
+ * The interface's own cuts of it (synty/ui, src/ui/uiArt.ts) go the same way.
+ *
  * A worktree cut from before the art was committed reads the main checkout's.
  * SERF_ART_DIR moves the art folder (default synty/glb), and SERF_ANIMALS_DIR
  * the animals' (default synty/animals).
@@ -23,6 +25,7 @@ import type {Plugin} from 'vite';
 const VITE_DENY = ['.env', '.env.*', '*.{crt,pem}', '**/.git/**'];
 
 const TYPES: Record<string, string> = {
+  '.bin': 'application/octet-stream',
   '.glb': 'model/gltf-binary',
   '.gltf': 'model/gltf+json',
   '.json': 'application/json',
@@ -93,9 +96,10 @@ export function artHome(root: string): string {
   }
 }
 
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
 function folder(variable: string, fallback: string): string {
-  const root = fileURLToPath(new URL('..', import.meta.url));
-  return resolve(process.env[variable] ?? join(artHome(root), fallback));
+  return resolve(process.env[variable] ?? join(artHome(ROOT), fallback));
 }
 
 /** The folder is inside the project, where Vite would serve its files by their
@@ -108,11 +112,19 @@ function denyByPath(): Plugin {
   };
 }
 
-/** The art under `/art/` and the animals under `/animals/`. */
+/** The interface's own cuts of the art (tools/art/cutUi.py), one packed
+ * file that a build carries too (shipArtPlugin.ts). */
+export function uiArtFile(root: string): string {
+  return join(artHome(root), 'ui', 'ui.bin');
+}
+
+/** The art under `/art/`, the animals under `/animals/` and the interface's
+ * under `/uiart/`. */
 export function privateArtPlugins(): Plugin[] {
   return [
     denyByPath(),
     privateFolder('/art', folder('SERF_ART_DIR', 'glb')),
     privateFolder('/animals', folder('SERF_ANIMALS_DIR', 'animals')),
+    privateFolder('/uiart', dirname(uiArtFile(ROOT))),
   ];
 }

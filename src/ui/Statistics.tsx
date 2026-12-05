@@ -4,10 +4,10 @@
  * what a seat may know of it (protocol/statsFeed.ts).
  */
 import {For, Show, createMemo, createSignal, type JSX} from 'solid-js';
-import {SEAT_COLOURS} from '../shared/seatColours';
 import {goodDef} from '../sim/defs/goods';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import type {GoodId, Owner} from '../sim/ids/types';
+import {seatCss} from './Crest';
 import {GoodIcon} from './icons';
 import {LineChart, type Series} from './LineChart';
 import {useMe} from './standing';
@@ -143,9 +143,6 @@ function Goods(): JSX.Element {
   );
 }
 
-const colourOf = (seat: Owner): string =>
-  `#${(SEAT_COLOURS[seat] ?? 0).toString(16).padStart(6, '0')}`;
-
 function Towns(): JSX.Element {
   const seats = createMemo(() => players().map(p => p.id), undefined, {
     equals: (a, b) => a.join() === b.join(),
@@ -159,7 +156,7 @@ function Towns(): JSX.Element {
       const name = seatLabel(seat, myPlayerId());
       const points = of(seat);
       if (points.length > 0) {
-        series.push({name, colour: colourOf(seat), points});
+        series.push({name, colour: seatCss(seat), points});
       } else hidden.push(name);
     }
     return {series, hidden};

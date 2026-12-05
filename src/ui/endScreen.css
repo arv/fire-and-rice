@@ -86,7 +86,7 @@
     color: var(--faint);
   }
 
-  tbody th .swatch {
+  tbody th .crest {
     margin-right: 6px;
   }
 
@@ -184,8 +184,19 @@
   font-weight: bold;
 }
 
+/* A mission's orders hang as a scroll: paper in the brocade mount, with a
+ * door's painting (uiArt.ts) washed out behind the words so that the
+ * faintest of them keeps its contrast. */
 .hud dialog.briefing {
   max-width: min(520px, calc(100vw - 32px));
+
+  &.paper {
+    background:
+      linear-gradient(90deg, rgb(236 223 194 / 0.94), rgb(236 223 194 / 0.88)),
+      var(--art-fusuma, none) right top / cover,
+      var(--paper);
+    border-image: var(--mount);
+  }
 
   .objectives small {
     font-size: 12.5px;

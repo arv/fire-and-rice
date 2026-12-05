@@ -30,7 +30,9 @@
          Nunito is what the menu and the match are read in, and Lilita One
          what their names and titles are set in (src/ui/theme.css): both are
          preloaded, since the start screen waits for them. Space Grotesk is
-         only a fallback now, and loads if something asks for it. -->
+         only a fallback now, and loads if something asks for it. Yuji Boku
+         is the brush the seals' Japanese is written with: cut down to the
+         characters its unicode-range names, and loaded when one is shown. -->
     <link
       rel="preload"
       as="font"
@@ -96,6 +98,19 @@
           U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
           U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
           U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+      }
+      /* The seals' brush (Seal.tsx). The file holds these characters and
+         no others: to write a new one, cut the font again and name it here
+         (docs/rebuild/hud.md). build/sealFont.test.ts holds the interface
+         to this list. */
+      @font-face {
+        font-family: 'Yuji Boku';
+        font-style: normal;
+        font-weight: 400;
+        font-display: block;
+        src: url('/fonts/yuji-boku-seals.woff2') format('woff2');
+        unicode-range:
+          U+5206, U+52DD, U+5E33, U+5EA6, U+6557, U+6CD5, U+706B, U+7C73, U+914D;
       }
       /* One variable file per subset covers the 500–900 the interface uses. */
       @font-face {

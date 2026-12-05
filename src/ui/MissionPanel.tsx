@@ -109,7 +109,7 @@ function Briefing(props: {def: MissionDef; hooks: HudHooks}): JSX.Element {
   return (
     <dialog
       ref={dialog}
-      class="briefing panel"
+      class="briefing panel paper"
       aria-labelledby="briefing-title"
       onClose={closed}
     >
