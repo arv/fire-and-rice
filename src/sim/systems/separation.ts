@@ -1,6 +1,7 @@
 import {inBounds, tileIdx, tileX, tileY} from '../../shared/grid.ts';
 import {hash2} from '../../shared/math.ts';
 import {unitDef} from '../defs/units.ts';
+import * as Terrain from '../ids/terrainIdEnum.ts';
 import {findPath} from '../path.ts';
 import {isDead, type Unit, type World} from '../world.ts';
 import {strideOf} from './movement.ts';
@@ -40,6 +41,10 @@ import {atPeace} from './peace.ts';
  * looked at first; the pair order is fixed, by x then id, so the arithmetic
  * is bit-identical run to run. Carried over from the old game, where it was
  * tuned.
+ *
+ * Two riders keep a horse's width apart (MOUNTED_SEPARATION), for or against,
+ * and no push leaves a soldier's middle nearer the water than half a body
+ * (see nudge).
  *
  * Returns who was held off by a standing enemy: the walker's id to the id of
  * the enemy it is pressed against, for combat to turn it on that one.
@@ -311,7 +316,7 @@ function holdOff(
   projX = a.x + px;
   projY = a.y + py;
   const n = bodies.length;
-  const reach = SEPARATION * 2;
+  const reach = MOUNTED_SEPARATION * 2;
   let holder = -1;
   for (let pass = 0; pass < HOLD_PASSES; pass++) {
     // Bounded by where the projection has carried him SO FAR, not where he
@@ -350,7 +355,8 @@ function project(
   const dx = projX - b.x;
   const dy = projY - b.y;
   const d2 = dx * dx + dy * dy;
-  if (d2 >= SEPARATION_SQ) return false;
+  const room = roomBetween(units[self]!, b);
+  if (d2 >= room * room) return false;
   const selfId = units[self]!.id;
   let nx: number;
   let ny: number;
@@ -365,8 +371,8 @@ function project(
     nx = dx / d;
     ny = dy / d;
   }
-  projX = b.x + nx * SEPARATION;
-  projY = b.y + ny * SEPARATION;
+  projX = b.x + nx * room;
+  projY = b.y + ny * room;
   if (slide) {
     // A waypoint under the man holding him off can never be consumed —
     // movement wants him within a stride of its center, and he is kept a
@@ -380,7 +386,7 @@ function project(
       const wp = u.path[u.pathIdx]!;
       const wx = tileX(wp, gridSize) + 0.5 - b.x;
       const wy = tileY(wp, gridSize) + 0.5 - b.y;
-      if (wx * wx + wy * wy < SEPARATION_SQ) u.pathIdx++;
+      if (wx * wx + wy * wy < room * room) u.pathIdx++;
     }
     // Slide along the line by as much as he was put back, on the side he
     // leans to — see deflect for why a walker needs somewhere to go.
@@ -394,8 +400,8 @@ function project(
         tx = -tx;
         ty = -ty;
       }
-      projX += tx * (SEPARATION - d);
-      projY += ty * (SEPARATION - d);
+      projX += tx * (room - d);
+      projY += ty * (room - d);
     }
   }
   return true;
@@ -469,28 +475,71 @@ let defY = 0;
  * each axis alone — sliding along the obstacle rather than into it — and
  * dropped when neither is open. Pathing already keeps every unit off
  * blocked tiles; this keeps a shove from undoing that.
+ *
+ * Ground he could walk to has room for the man: a push never leaves his
+ * middle closer to the water than HALF_BODY, since then part of him stands
+ * over it. Walking keeps to the middles of tiles, so only a shove can put
+ * him there — a crowd leaning on a man at the shore. One who is already
+ * that close (a walk's line cuts a corner) may still be moved, as long as
+ * the shove does not take him closer.
  */
 function nudge(world: World, unit: Unit, px: number, py: number): void {
   const map = world.map;
   const x = unit.x;
   const y = unit.y;
-  if (open(map, x + px, y + py)) {
+  const gap = shoreGap(map, x, y);
+  if (footing(map, x + px, y + py, gap)) {
     unit.x = x + px;
     unit.y = y + py;
-  } else if (px !== 0 && open(map, x + px, y)) {
+  } else if (px !== 0 && footing(map, x + px, y, gap)) {
     unit.x = x + px;
-  } else if (py !== 0 && open(map, x, y + py)) {
+  } else if (py !== 0 && footing(map, x, y + py, gap)) {
     unit.y = y + py;
   }
 }
 
-/** Whether a shove may land at (x, y). */
-function open(map: World['map'], x: number, y: number): boolean {
+/** Whether a shove may land at (x, y): on open ground, and no nearer the
+ * water than the man stands now (`gap`) unless that leaves him clear. */
+function footing(
+  map: World['map'],
+  x: number,
+  y: number,
+  gap: number,
+): boolean {
   const tx = Math.floor(x);
   const ty = Math.floor(y);
   const size = map.size;
-  return inBounds(tx, ty, size) && !map.blocked[tileIdx(tx, ty, size)];
+  if (!inBounds(tx, ty, size) || map.blocked[tileIdx(tx, ty, size)]) {
+    return false;
+  }
+  const here = shoreGap(map, x, y);
+  return here >= HALF_BODY || here >= gap;
 }
+
+/** How far (x, y) is from the nearest water tile, in tiles; Infinity when
+ * no water is within the tiles around it. */
+function shoreGap(map: World['map'], x: number, y: number): number {
+  const size = map.size;
+  const tx = Math.floor(x);
+  const ty = Math.floor(y);
+  let best = Infinity;
+  for (let ny = ty - 1; ny <= ty + 1; ny++) {
+    for (let nx = tx - 1; nx <= tx + 1; nx++) {
+      if (!inBounds(nx, ny, size)) continue;
+      if (map.terrain[tileIdx(nx, ny, size)] !== Terrain.water) continue;
+      // The nearest point of that tile to him, and how far off it is.
+      const cx = Math.max(nx, Math.min(x, nx + 1));
+      const cy = Math.max(ny, Math.min(y, ny + 1));
+      const d = Math.sqrt((cx - x) * (cx - x) + (cy - y) * (cy - y));
+      if (d < best) best = d;
+    }
+  }
+  return best;
+}
+
+/** Half a body, in tiles: a man stands no nearer the water than this, or
+ * he stands partly over it. */
+export const HALF_BODY = 0.15;
 
 /**
  * How close two men in this pass may stand, center to center, in tiles. A
@@ -503,17 +552,18 @@ function open(map: World['map'], x: number, y: number): boolean {
  * exactly as dealt.
  */
 export const SEPARATION = 0.6;
-const SEPARATION_SQ = SEPARATION * SEPARATION;
 
-/** Two riders on the same side keep further apart: a horse is drawn over a
- * tile long, and at a man's spacing horses stand in one another. Everyone
- * else keeps to SEPARATION, enemies too, so that reach is the same for all. */
+/** Two riders keep further apart: a horse is drawn over a tile long, and at
+ * a man's spacing horses stand in one another. Whoever they ride for: a
+ * horse is as wide against an enemy's as against its own, and riders strike
+ * each other from RIDERS_REACH, which is more than this. A rider and a man
+ * on foot keep to SEPARATION. */
 export const MOUNTED_SEPARATION = 0.9;
 
 function roomBetween(a: Unit, b: Unit): number {
-  const riders =
-    a.owner === b.owner && unitDef(a.kind).mounted && unitDef(b.kind).mounted;
-  return riders ? MOUNTED_SEPARATION : SEPARATION;
+  return unitDef(a.kind).mounted && unitDef(b.kind).mounted
+    ? MOUNTED_SEPARATION
+    : SEPARATION;
 }
 
 /**

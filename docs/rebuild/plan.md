@@ -73,8 +73,9 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   lie at a building.
 - **Soldiers do not stack:** "Attacking units should not stack on top of each
   other. They should stand next to each other." Soldiers keep each other off
-  (systems/separation.ts), and two riders on a side keep further apart for
-  their horses. While squeezing into place two may overlap for a second or
+  (systems/separation.ts), and two riders keep further apart for their
+  horses, whichever side each rides for, and no push leaves a soldier
+  with part of itself over the water. While squeezing into place two may overlap for a second or
   two.
 - **Building time:** 5 s per unit of material, not the design's 20 s. At the
   milestone 1 playtest Erik said "building is too slow" and "fort takes
