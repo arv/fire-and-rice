@@ -46,7 +46,6 @@ import {FullscreenButton} from './FullscreenButton';
 import {Glyph} from './icons';
 import {Lobby} from './Lobby';
 import {OpenGames} from './OpenGames';
-import {Seal} from './Seal';
 import './theme.css';
 import './menu.css';
 import {replayLabel, saveLabel, type ShelfLabel} from './shelfView';
@@ -427,10 +426,12 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
         fallback={
           <>
             <header>
-              <h1>
-                Fire and Rice
-                <Seal word="火米" />
-              </h1>
+              {/* The name in Japanese on a war banner: ornament only, and
+                  hidden from screen readers. */}
+              <span class="nobori" lang="ja" aria-hidden="true">
+                火米
+              </span>
+              <h1>Fire and Rice</h1>
               <p>Feed the village. Arm the clan.</p>
             </header>
             <nav>

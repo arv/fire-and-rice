@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="6" preserveAspectRatio="none">
+  <!-- A rule drawn with a brush: pressed down at the left, lifted as it
+       goes, the hairs parting at the end. Gilt, for lacquer. -->
+  <defs>
+    <linearGradient id="g">
+      <stop stop-color="#e9cf8e"/>
+      <stop offset=".5" stop-color="#b8935a"/>
+      <stop offset="1" stop-color="#b8935a" stop-opacity=".25"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#g)" d="M0 3.3C.6 1.4 3.5.5 8 .9C30 1.6 90 2.2 150 2.5L240 2.8V3.1L196 3.2L240 3.6V3.8C170 3.9 70 4.6 14 5.2C7 5.5 1 5.2 0 3.3z"/>
+</svg>

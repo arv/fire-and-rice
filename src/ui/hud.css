@@ -47,12 +47,19 @@
     0 5px 16px rgb(0 0 0 / 0.5);
 }
 
-/* The big frames wear the whole frame: gilt lines and corner plates, drawn
- * over the panel's edge as a border image, which takes no room. */
+/* The big panels wear the frame: a lacquer bar and gilt corner fittings,
+ * drawn over and outside the panel's edge as a border image, which takes no
+ * room. */
 .hud :is(.topbar, .build-menu, .building-panel, .minimap, .window, dialog),
 .hud .policy-sheet.panel {
-  border-image: var(--frame) 16 / 20px stretch;
+  border-image: var(--frame);
   box-shadow: 0 6px 20px rgb(0 0 0 / 0.55);
+}
+
+/* What lies over everything is mounted: brocade in its frame. */
+.hud :is(.window, dialog),
+.hud .policy-sheet.panel {
+  border-image: var(--mount);
 }
 
 .hud .icon {
@@ -423,6 +430,9 @@
   align-items: flex-start;
   gap: 4px;
   overflow: hidden;
+  /* Room for the paper cards' torn edges, which hang outside them. */
+  margin: -4px;
+  padding: 4px;
 
   .panel {
     padding: 5px 10px;
@@ -480,18 +490,18 @@
   flex-direction: column;
   gap: 10px;
 
-  /* The name on a gilt rule that runs out to the right. */
+  /* The name over a rule drawn with a brush, which hangs under it and
+   * takes no room. */
   h2 {
     margin: 0;
     padding-bottom: 2px;
     font-size: 19px;
     line-height: 1.1;
     text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
-    background: linear-gradient(90deg, var(--brass), transparent) bottom / 100%
-      1px no-repeat;
+    border-image: var(--brush) 0 0 6 0 / 0 0 6px 0 / 0 0 4px 0 stretch;
   }
 
-  /* A section's head, its rule running out beside it. */
+  /* A section's head, its rule brushed out beside it. */
   h3 {
     display: flex;
     align-items: center;
@@ -506,8 +516,9 @@
     &::after {
       content: '';
       flex: 1;
-      height: 1px;
-      background: linear-gradient(90deg, rgb(184 147 90 / 0.5), transparent);
+      height: 4px;
+      background: var(--brush) 0 / 100% 100% no-repeat;
+      opacity: 0.6;
     }
   }
 }
@@ -1032,8 +1043,10 @@
   display: grid;
   padding: 4px;
   /* The room beside the map is the dark of land not yet seen (UNKNOWN in
-     minimapPaint.ts). */
-  background: #090b0e;
+     minimapPaint.ts), with faint waves on it: nothing is written there. */
+  background:
+    var(--seigaiha) 0 0 / 24px 12px,
+    #090b0e;
 
   > :is(canvas, svg) {
     grid-area: 1 / 1;

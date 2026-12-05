@@ -22,10 +22,9 @@
   /* It never takes a click meant for what lies under it. */
   pointer-events: none;
 
-  /* A slip of washi with ink on it: theme.css gives it the paper and the
-     ink, as it does a notice. */
-  border: 1px solid;
-  border-radius: var(--radius);
+  /* A slip of washi with ink on it: theme.css gives it the paper, its torn
+     edge and the ink, as it does a notice. (No `border` here: the shorthand
+     would take the edge off.) */
   font: 600 12.5px/1.45 var(--text);
   text-shadow: none;
   letter-spacing: normal;
