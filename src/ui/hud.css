@@ -127,12 +127,19 @@
   border-image-outset: 0 0 3px;
   border-radius: 0;
 
+  /* What the bar tells (TopBar.tsx) is no box of its own where there is
+     room: its parts lie in the bar's line beside the controls. */
+  .figures {
+    display: contents;
+  }
+
   /* Nothing gives way but the policy button and the vassals' room. */
-  > * {
+  > *,
+  .figures > * {
     flex-shrink: 0;
   }
 
-  > .stats:has(.policy) {
+  .figures > .stats:has(.policy) {
     flex-shrink: 1;
     min-width: 0;
   }
@@ -1047,10 +1054,10 @@
   gap: 6px;
 }
 
-/* The fingers' own buttons (Hud.tsx), on the bottom edge by the map: each a
- * square a thumb can find. */
-.hud .touch-rail {
-  align-self: flex-start;
+/* The buttons on the bottom edge by the map (Hud.tsx): a small screen's
+ * way to the build menu, and a finger's own. Each a square a thumb can
+ * find. */
+.hud .rail {
   display: flex;
   gap: 6px;
 
@@ -1201,8 +1208,13 @@
   gap: var(--gap);
   flex: 1 1 200px;
 
-  .army {
+  /* The rail and the army, side by side. */
+  .edge {
     order: -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--gap);
   }
 }
 
@@ -1354,7 +1366,7 @@
  * words from sight (not from a screen reader), so that the policy button
  * keeps its word. */
 @media (max-width: 1400px) {
-  .hud .controls [popovertarget] > .label {
+  .hud .controls > [popovertarget] > .label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1375,11 +1387,11 @@
       gap: 4px;
     }
 
-    > .stats:has(.policy) {
+    .figures > .stats:has(.policy) {
       flex-shrink: 0;
     }
 
-    button.policy .words {
+    .figures button.policy .words {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -1520,4 +1532,312 @@
   align-items: center;
   gap: 5px;
   color: var(--warn);
+}
+
+/* ——— For a finger (data-touch: screen.ts) ———
+ * What is pressed is as large as a thumb needs, and the keys are not
+ * spoken of: a finger has none. */
+.hud[data-touch] {
+  --tap: 44px;
+
+  /* Not what only tells (<Info>): that is read, and pressed for its words
+     alone. Nor a building's card, which is larger, and which a least height
+     of its own would let its row squeeze. */
+  button:where(:not(.info, .building-card)) {
+    min-width: var(--tap);
+    min-height: var(--tap);
+  }
+
+  /* A key's cap on a button or in its tooltip. A group's number is its
+     name, and stays. */
+  button:not(.group) > kbd,
+  .tip kbd,
+  .build-head {
+    display: none;
+  }
+
+  /* The letter a key would take, in a name. */
+  .hotkey {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  /* The help is words to read; the two overlays are pressed. */
+  .minimap-tools button:where(:not(.info)) {
+    width: var(--tap);
+  }
+
+  /* The one button that gives way in the bar (policies.css) stops here,
+     and so does one that only steps a number. */
+  button:is(.policy, .step) {
+    min-width: var(--tap);
+    justify-content: center;
+  }
+}
+
+/* ——— A small screen (data-compact: screen.ts) ———
+ * A phone held sideways, or a window as small. The map is what the screen
+ * is for: the bar is one thin line, the build menu and what is selected
+ * open over the map when asked for, and the minimap is small. */
+.hud[data-compact] {
+  /* Drawn smaller than it was designed, as index.html draws it larger on a
+     large screen: a layout scale, so that a window made for a desk has the
+     room of one. What the hardware keeps for itself is not scaled with it. */
+  --scale: 0.8;
+  zoom: var(--scale);
+  --safe-top: calc(var(--safe-top-raw, 0px) / var(--scale));
+  --safe-right: calc(var(--safe-right-raw, 0px) / var(--scale));
+  --safe-bottom: calc(var(--safe-bottom-raw, 0px) / var(--scale));
+  --safe-left: calc(var(--safe-left-raw, 0px) / var(--scale));
+  /* The screen's width and height, in this scale's own pixels. */
+  --screen-w: calc(100vw / var(--scale));
+  --screen-h: calc(100dvh / var(--scale));
+  --gap: 6px;
+
+  /* Nothing is framed that need not be: the bar is no beam, and the
+     buttons on the bottom edge lie on the map. */
+  .topbar,
+  :is(.rail, .army, .build-menu).panel {
+    background: none;
+    border: 0;
+    border-image: none;
+    box-shadow: none;
+  }
+
+  /* The bar: what it tells closes up and is pushed along with a finger
+     where it does not fit; the controls keep their place at its end. */
+  .topbar {
+    gap: 6px;
+    padding-top: calc(3px + var(--safe-top, 0px));
+    padding-bottom: 3px;
+  }
+
+  .figures {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    /* The medals' shadows, which the scrolling would cut. */
+    padding: 3px 0;
+  }
+
+  .stats {
+    align-items: center;
+    gap: 5px;
+  }
+
+  /* The crest alone tells the season; its tooltip says the rest. */
+  .season > div {
+    display: none;
+  }
+
+  .stat {
+    gap: 5px;
+    padding-right: 8px;
+  }
+
+  /* The room kept for a longer figure is given up. */
+  .stat-value {
+    min-width: 0 !important;
+  }
+
+  /* No room is kept for the weather that is not there. */
+  .topbar-news {
+    flex: none;
+    gap: 6px;
+  }
+
+  .weather .sizer {
+    display: none;
+  }
+
+  .controls {
+    flex: none;
+    margin-left: 0;
+  }
+
+  /* The side: nothing, until something is selected, and then its panel,
+     as tall as there is room. */
+  .side {
+    width: auto;
+  }
+
+  .building-panel {
+    width: 232px;
+    height: auto;
+    max-height: 100%;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  /* The orders are what a squad is selected for: three to a line, each
+     its sign over its name, so that they are all in sight at once. */
+  .unit-panel .actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+
+    button {
+      flex-direction: column;
+      justify-content: center;
+      gap: 2px;
+      padding: 4px 2px;
+      font-size: 11px;
+      line-height: 1.15;
+      text-align: center;
+    }
+  }
+
+  /* A window (windows.css) takes the screen, less its mount's 14px, which
+     hang outside it. */
+  .window.panel {
+    width: calc(
+      var(--screen-w) - 28px - var(--safe-left, 0px) - var(--safe-right, 0px)
+    );
+    height: calc(
+      var(--screen-h) - 28px - var(--safe-top, 0px) - var(--safe-bottom, 0px)
+    );
+
+    > header {
+      padding: 2px 2px 2px 12px;
+    }
+  }
+
+  .window-body {
+    padding: 8px 10px;
+  }
+
+  /* A dialog (a briefing, a result, a question) is as wide as the screen
+     lets it be, so that it is short, and scrolls where it is still too
+     tall. */
+  dialog.panel {
+    box-sizing: border-box;
+    max-width: calc(
+      var(--screen-w) - 28px - var(--safe-left, 0px) - var(--safe-right, 0px)
+    );
+    max-height: calc(
+      var(--screen-h) - 28px - var(--safe-top, 0px) - var(--safe-bottom, 0px)
+    );
+    padding: 12px 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* The rail is no box of its own: its buttons stand in the army's line,
+     the build menu's first and Back last, and Back only while there is
+     something to back out of. */
+  .rail {
+    display: contents;
+
+    .back {
+      order: 1;
+
+      &[aria-disabled='true'] {
+        display: none;
+      }
+    }
+  }
+
+  /* A policy waits to be chosen in Menu's list: Menu says so. */
+  .menu-button:has(~ .game-menu .policy.waiting) {
+    border-color: var(--warn);
+    color: var(--warn);
+  }
+
+  /* What the bar was pressed for is in Menu's list: the paces in a line,
+     then the windows and the policies in another. The list is no taller
+     than the screen under its button. */
+  .game-menu {
+    max-height: calc(
+      var(--screen-h) - 70px - var(--safe-top, 0px) - var(--safe-bottom, 0px)
+    );
+    overflow-y: auto;
+
+    .segmented {
+      display: flex;
+      padding: 4px 6px;
+
+      button {
+        flex: 1;
+        justify-content: center;
+      }
+    }
+
+    hr {
+      flex: none;
+    }
+  }
+
+  /* The bottom: the rail and the army on the edge, and the build menu,
+     when it is open, above them: two lines of bare buttons on the map,
+     the categories and the open one's buildings, each pushed along with a
+     finger. The row wraps upward, so what comes first lies lowest. */
+  .bottom-middle {
+    order: -1;
+  }
+
+  .build-menu {
+    flex: 1 1 100%;
+    max-width: none;
+    height: auto;
+    padding: 0;
+  }
+
+  :is(.tabs, .cards) {
+    display: flex;
+    flex: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+
+    button {
+      flex: none;
+    }
+  }
+
+  /* A card is a name and a price, or what would open it. Where it may
+     stand is said once it is in hand. */
+  .building-card {
+    justify-content: center;
+    padding: 5px 9px;
+
+    :is(.footprint, .card-note.faint),
+    &.locked .goods {
+      display: none;
+    }
+
+    /* An unlit board is a well in lacquer; with the map behind it, it is
+       the lacquer too. */
+    &.locked {
+      background: var(--lacquer-solid);
+    }
+  }
+}
+
+/* Held upright there is height to spare and no width: the side comes down
+ * between the news and the bottom edge, and what is selected is as wide as
+ * the screen. */
+@media (orientation: portrait) {
+  .hud[data-compact] {
+    grid-template:
+      'top' auto
+      'news' minmax(0, 1fr)
+      'side' auto
+      'bottom' auto
+      / minmax(0, 1fr);
+
+    .side {
+      width: 100%;
+      max-height: calc(0.44 * var(--screen-h));
+    }
+
+    .building-panel {
+      box-sizing: border-box;
+      width: 100%;
+    }
+  }
 }

@@ -103,4 +103,45 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
   (`src/areas/replays/styles.ts`) wear the same tokens: lacquer panels, cedar
   buttons, wells for fields. Space Grotesk is no longer used by any screen;
   its files and `@font-face` are still there.
-- The phone layout is no longer looked after (Erik, 2026-12-04).
+- The phone layout is looked after again (Erik, 2026-12-05: "Now do the
+  HUD/UI", then "scale down/redo the whole UI for mobile. Stay with
+  something minimal"), by two attributes on `.hud` that `src/ui/screen.ts`
+  keeps and the end of `hud.css` reads; no other rule asks about the screen.
+  - `data-touch`, where the first pointer is a finger: every button is at
+    least 44px each way, and a button does not show the key that nobody
+    there can press.
+  - `data-compact`, where the screen is at most 540px tall or 700px wide.
+    The whole HUD is drawn at four fifths (`zoom`, as `index.html` draws it
+    larger on a large screen), so a button is 35px on the glass and a window
+    made for a desk has a quarter more room each way. What a camera hole
+    and the home bar take (`--safe-*`) is divided by the scale, so it stays
+    what the hardware says; a length of the screen is `--screen-w` or
+    `--screen-h`, never `vw` or `dvh`, which the scale would shrink.
+  - A small screen starts from nothing (Erik, 2026-12-05: "Maybe no ui at
+    all... And then add what we need"). With nothing selected it shows the
+    figures (season, rice, coin, prestige, people, and the weather when
+    there is some) in the top left corner, Menu in the top
+    right, and on the bottom edge the build menu's button and the army's.
+    Nothing is framed: no beam, no rail, no strip. What is not there:
+    - Pause and the paces are the first line of Menu's list, and Goods,
+      Statistics and Policies the second. Menu is gold while a policy
+      waits to be chosen.
+    - The minimap, its overlays and the tier's name are nowhere; the band
+      is not drawn, as a tap selects one and the army's buttons the
+      soldiers.
+    - Back is shown only while there is something to back out of, after
+      the army's buttons, so that nothing moves under a finger.
+    - Build here is beside Rotate, while a building is in hand.
+    The build menu is two lines of bare buttons over the bottom edge, the
+    categories and the open one's buildings, each pushed along with a
+    finger; a building's is its name and its price, or what would open it.
+    It is opened by its button and put away by picking from it or by Back. What is selected has its panel on the side; a
+    window or a dialog takes the screen, and a dialog opens at its top.
+    Upright, the side column comes down under the map.
+  - The start menu's controls are 44px tall for a finger too (`menu.css`);
+    it is not scaled.
+  - Measured in headless Chrome, not on a device: 844×390 with a hole's
+    insets (47px each side, 21px below), 390×844 with them above and below,
+    and 568×320 with none. No control is in the hole or under the home bar
+    in any state tried (idle, a squad, a building, the build sheet, placing,
+    the windows, the menu, a briefing).

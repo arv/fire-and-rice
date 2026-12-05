@@ -163,10 +163,11 @@
           env(safe-area-inset-left, 0px)
         );
         /* The insets as anything outside a scaled interface should read
-           them. #ui and #menu restate these four divided by --ui-scale,
-           because inside a `zoom`ed box a raw px inset is a px the browser
+           them. Inside a `zoom`ed box a raw px inset is a px the browser
            will multiply, and a notch is a fact about the hardware rather
-           than a design measurement — see the ladder below. */
+           than a design measurement: the HUD's small-screen layout, the
+           one scaled layout a notch can meet, restates these four divided
+           by its scale (src/ui/hud.css). */
         --safe-top: var(--safe-top-raw);
         --safe-right: var(--safe-right-raw);
         --safe-bottom: var(--safe-bottom-raw);
@@ -200,12 +201,11 @@
          Both directions are required, so an ultrawide gets the scale its
          height can afford and a desktop window squashed flat gets none.
 
-         Below the first rung nothing happens, deliberately: a window
-         smaller than the design's is already handled, and handled better,
-         by the NARROW and SHORT breakpoints (src/ui/breakpoints.ts), which
-         re-lay the HUD for a phone rather than shrinking it into one. Every
-         window either of those can match sits below 1584x990 and so is
-         drawn at 1:1 — the phone layouts are pixel-for-pixel as written.
+         Below the first rung nothing happens here: a window smaller than
+         the design's is the HUD's own to handle. A phone's it lays out
+         anew and draws at four fifths (`.hud[data-compact]` in
+         src/ui/hud.css), where it also restates the insets above divided
+         by its scale.
 
          What is deliberately NOT scaled is the world. The 3D view is a
          camera, not a card: more screen there means more valley, which is

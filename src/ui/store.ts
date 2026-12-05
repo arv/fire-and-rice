@@ -82,7 +82,13 @@ export function setPlacing(type: BuildingTypeId | null): void {
   if (type !== placingType()) setPlacingAngle(0);
   setPlacingPin(null);
   setPlacingType(type);
+  // On a small screen the menu lies over the ground the building goes on.
+  if (type !== null) setBuildOpen(false);
 }
+/** Whether the build menu is open, where it is not always: on a small
+ * screen it is behind a button (Hud.tsx), and picking a building puts it
+ * away. */
+export const [buildOpen, setBuildOpen] = createSignal(false);
 /** Turn the building in hand to the next quarter, clockwise as seen on
  * screen. */
 export function rotatePlacing(): void {
@@ -99,6 +105,7 @@ export const [buildChord, setBuildChord] = createSignal<BuildChord | null>(
  * Escape and the HUD's Back button leave (Controls.back). */
 export const underWay = (): boolean =>
   buildChord() !== null ||
+  buildOpen() ||
   bandArm() ||
   orderMode() !== null ||
   placing() !== null ||
@@ -209,6 +216,7 @@ export function resetMatchState(): void {
   setPlacing(null);
   setMenuTab(Tab.materials);
   setBuildChord(null);
+  setBuildOpen(false);
   setOrderMode(null);
   setBandArm(false);
   setWorkAim(null);

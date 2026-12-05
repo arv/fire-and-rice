@@ -2,17 +2,18 @@
  * A mission on the screen: the checklist that stands at the top left, and the
  * briefing, which a new mission opens on with its clock stopped.
  */
-import {For, Index, Show, createMemo, onMount, type JSX} from 'solid-js';
+import {For, Index, Show, createMemo, type JSX} from 'solid-js';
 import {MISSION_DEFS, missionDef, type MissionDef} from '../sim/defs/missions';
 import type {HudHooks} from './hooks';
 import {Glyph} from './icons';
 import './mission.css';
-import './stack.css';
 import {
   adviceForNextOnly,
   objectiveRows,
   type ObjectiveRow,
 } from './missionView';
+import './stack.css';
+import {openModalOnMount} from './openModal';
 import {briefing, mission, setBriefing, speed} from './store';
 import {TipButton} from './Tooltip';
 import {
@@ -98,7 +99,7 @@ export function MissionPanel(): JSX.Element {
 
 function Briefing(props: {def: MissionDef; hooks: HudHooks}): JSX.Element {
   let dialog!: HTMLDialogElement;
-  onMount(() => queueMicrotask(() => dialog.isConnected && dialog.showModal()));
+  openModalOnMount(() => dialog);
   const first = (): boolean => briefing() === 'start';
   /** However it is closed, the first reading starts the clock. */
   const closed = (): void => {
