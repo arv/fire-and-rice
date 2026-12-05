@@ -19,12 +19,23 @@ import {
   type GoodAmounts,
 } from '../defs/goods.ts';
 import {unitDef} from '../defs/units.ts';
+import * as State from '../ids/buildingStateEnum.ts';
+import * as Pile from '../ids/pileIdEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
-import type {EntityId, GoodId, Owner} from '../ids/types.ts';
+import type {EntityId, GoodId, Owner, PileId} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
-import {bool, dict, int, list, oneOf, record, type Infer} from '../schema.ts';
+import {
+  added,
+  bool,
+  dict,
+  int,
+  list,
+  oneOf,
+  record,
+  type Infer,
+} from '../schema.ts';
 import {isDead, type Building, type Unit, type World} from '../world.ts';
 import {consignments} from './shippingState.ts';
 import {defineSlice, getSlice} from './system.ts';
@@ -43,8 +54,13 @@ export const LEAD = 3;
 
 /** Walking to where the good is. */
 export const TO_SOURCE = 0;
-/** Walking to the destination. */
+/** At its pile, bending to take hold of it: the good is still the pile's. */
+export const LOADING = 1;
+/** The good in hand: lifting it on (until `until`), then walking to the
+ * destination. */
 export const TO_DEST = 2;
+/** At the destination's pile, lowering the load: still the carrier's. */
+export const UNLOADING = 3;
 
 const JOB = record({
   kind: oneOf([HAUL, ENLIST, CREW, LEAD]),
@@ -58,7 +74,10 @@ const JOB = record({
   /** Where it is going. On a horse's leg, -1 while what is aboard has no
    * home (whoever wanted it is gone) and waits for the matcher. */
   to: int(),
-  phase: oneOf([TO_SOURCE, TO_DEST]),
+  phase: oneOf([TO_SOURCE, LOADING, TO_DEST, UNLOADING]),
+  /** The tick its hands are busy until (defs/handling.ts): it stands where it
+   * is, and the phase moves on then. 0 when it never stood. */
+  until: added(int(0), 0),
   /** For a haul to a quay (`to` is that harbour): the harbour a boat is to
    * take the goods to, and the building wanting them. -1 otherwise. */
   shipTo: int(),
@@ -164,7 +183,7 @@ function bump(map: Map<number, number>, key: number, n: number): void {
 
 /** Whether a job still has its good to pick up at `from`. */
 export function stillToLoad(job: Job): boolean {
-  return job.from >= 0 && job.phase === TO_SOURCE;
+  return job.from >= 0 && (job.phase === TO_SOURCE || job.phase === LOADING);
 }
 
 export function addBooking(bookings: Bookings, job: Job): void {
@@ -228,6 +247,23 @@ export function isStore(b: Building): boolean {
  * else the stack at its door. */
 export function supplyPile(b: Building): Building['stock'] {
   return isStore(b) ? b.stock : b.outputs;
+}
+
+/** Which of a building's piles a load brought on a job joins, or none if the
+ * building no longer wants it. */
+export function deliveryPile(
+  b: Building,
+  job: Job,
+  good: GoodId,
+  n: number,
+): PileId {
+  // To a harbour's quay, for a boat.
+  if (job.shipTo !== NO_ID) return Pile.quay;
+  if (b.state === State.site) {
+    return goodCount(b.needs, good) >= n ? Pile.materials : Pile.none;
+  }
+  if (b.upgrade !== 0 && goodCount(b.needs, good) >= n) return Pile.materials;
+  return isStore(b) ? Pile.stock : Pile.inputs;
 }
 
 /** What a building has to give that nobody has booked. Anything else that

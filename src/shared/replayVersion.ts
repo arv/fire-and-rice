@@ -99,7 +99,11 @@
  * kinds at once, to one door or several, a second each to put on or take
  * off, and stands at its stable with nobody to lead it. It takes no orders.
  *
+ * 128: a load takes a moment to change hands. A carrier stands at the pile
+ * while it takes hold of its load and lifts it, and while it sets it down;
+ * a gatherer does the same with what it won, out of its working time.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 127;
+export const REPLAY_VERSION = 128;

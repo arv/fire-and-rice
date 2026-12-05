@@ -43,6 +43,7 @@ import {
   NO_GOOD,
   totalGoods,
 } from '../defs/goods.ts';
+import {STEP_TO_PILE} from '../defs/handling.ts';
 import {
   CLEAR_AFTER_TICKS,
   CLEAR_STACK_AT,
@@ -490,7 +491,12 @@ function start(
   from: Building | undefined,
   booked: Bookings,
 ): boolean {
-  if (!walkRoute(world, unit, doorIdx(world, from ?? to))) return false;
+  const door = doorIdx(world, from ?? to);
+  if (!walkRoute(world, unit, door)) return false;
+  // Where the load lies already: it steps round to the pile first.
+  if (from && tileOf(world, unit) === door) {
+    job.until = world.tick + STEP_TO_PILE;
+  }
   getSlice(world, jobsSlice).set(unit.id, job);
   addBooking(booked, job);
   return true;
@@ -510,6 +516,7 @@ function job(
     from: from?.id ?? NO_ID,
     to: to.id,
     phase: from ? TO_SOURCE : TO_DEST,
+    until: 0,
     shipTo: NO_ID,
     dest: NO_ID,
   };

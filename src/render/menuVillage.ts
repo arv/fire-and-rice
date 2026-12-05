@@ -10,7 +10,14 @@ import {facingOfAngle} from '../sim/footprint.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
-import {makeTown, stepTown, townCargo, type TownPlan} from './town.ts';
+import {
+  makeTown,
+  stepTown,
+  TOWN_TICK,
+  townCargo,
+  UNHURRIED,
+  type TownPlan,
+} from './town.ts';
 import type {BackdropEye, ViewWorld} from './viewApi.ts';
 
 /** The kiln's mouth looks south-west, far enough round for its door to be on
@@ -25,7 +32,20 @@ const PLANS: readonly TownPlan[] = [
     type: B.tatara,
     dx: 3,
     dy: -20,
-    with: {...working, inputs: {[Good.ironSand]: 6, [Good.charcoal]: 4}},
+    with: {
+      ...working,
+      // What is brought to it lies here already, and one load more of
+      // charcoal, two to a column, starts no column: a column more in the
+      // pile moves over everything laid beside it (piles.ts), under whoever
+      // is bending to it.
+      inputs: {
+        [Good.ironSand]: 6,
+        [Good.charcoal]: 5,
+        [Good.log]: 1,
+        [Good.rice]: 1,
+      },
+      outputs: {[Good.pigIron]: 4},
+    },
   },
   {
     type: B.charcoalKiln,
@@ -44,7 +64,11 @@ const PLANS: readonly TownPlan[] = [
     type: B.smithy,
     dx: -3,
     dy: -19,
-    with: {...working, outputs: {[Good.spear]: 3}},
+    with: {
+      ...working,
+      inputs: {[Good.pigIron]: 2},
+      outputs: {[Good.spear]: 3},
+    },
     good: Good.pigIron,
     brought: true,
   },
@@ -75,8 +99,15 @@ export const VILLAGE_TICK = SEASON_TICKS * 2.6;
 export interface MenuVillage {
   world: ViewWorld;
   eye: BackdropEye;
+  /** How its loads change hands, for the view (`MatchViewInit.unhurried`),
+   * and the tick its rows are published as. */
+  unhurried: number;
+  tick: number;
   /** Its people, `dt` seconds on. */
   step(dt: number): UnitRow[];
+  /** Whether a pile has changed since this was last asked: the view is to
+   * be told its buildings have. */
+  restocked(): boolean;
   /** What its pack horses carry now, and who leads them. */
   cargo(): Cargo[];
 }
@@ -100,7 +131,14 @@ export function menuVillage(): MenuVillage {
       pitch: (12 * Math.PI) / 180,
       aside: 0.42,
     },
+    unhurried: UNHURRIED,
+    tick: TOWN_TICK,
     step: dt => stepTown(town, dt),
+    restocked: () => {
+      const {changed} = town;
+      town.changed = false;
+      return changed;
+    },
     cargo: () => townCargo(town),
   };
 }

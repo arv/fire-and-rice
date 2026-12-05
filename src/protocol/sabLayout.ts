@@ -64,7 +64,8 @@ export interface UnitRow {
   order: number;
   /** ProfessionId. */
   profession: number;
-  /** The GoodId on its back, 0 for none, and how many. */
+  /** The GoodId on its back, or that it has been sent for, 0 for none; and
+   * how many of it are in its hands, 0 until it has hold of them. */
   carryGood: number;
   carryCount: number;
   rank: number;
@@ -72,10 +73,12 @@ export interface UnitRow {
   ammo: number;
   /** Which way to turn while working or fighting, 0..255 for a full turn,
    * and how far that point is in eighths of a tile. A targetDist of 0 means
-   * there is nothing to face. */
+   * there is nothing to face. For somebody taking a load up off the ground it
+   * is where the load lies, and for somebody walking the last steps to a
+   * pile (the flags say which) it is the door that pile is at. */
   facing: number;
   targetDist: number;
-  /** FLAG_* bits. */
+  /** FLAG_* bits, and the pile (`pileOf`). */
   flags: number;
 }
 
@@ -83,9 +86,23 @@ export interface UnitRow {
 export const FLAG_ABILITY = 1;
 /** Its ability cannot be used again yet. */
 export const FLAG_COOLING = 2;
+/** Above those, the PileId of the pile it takes a load from or sets one down
+ * on, while it does (`action` is pickUp or putDown) and while it is within a
+ * few steps of it on its way there; 0 otherwise. */
+const PILE_SHIFT = 2;
+const PILE_BITS = 7;
+
+export function pileFlags(pile: number): number {
+  return (pile & PILE_BITS) << PILE_SHIFT;
+}
+
+export function pileOf(flags: number): number {
+  return (flags >> PILE_SHIFT) & PILE_BITS;
+}
 
 const SLOT_BYTES =
   4 + // count
+  4 + // tick
   4 * MAX_UNITS + // ids
   4 * MAX_UNITS + // xs
   4 * MAX_UNITS + // ys
@@ -103,11 +120,14 @@ interface Columns {
 
 interface SlotViews extends Columns {
   count: Int32Array;
+  tick: Int32Array;
 }
 
 function slotViews(buffer: ArrayBufferLike, slot: number): SlotViews {
   let off = HEADER_INTS * 4 + slot * SLOT_BYTES;
   const count = new Int32Array(buffer, off, 1);
+  off += 4;
+  const tick = new Int32Array(buffer, off, 1);
   off += 4;
   const ids = new Int32Array(buffer, off, MAX_UNITS);
   off += 4 * MAX_UNITS;
@@ -118,7 +138,7 @@ function slotViews(buffer: ArrayBufferLike, slot: number): SlotViews {
   const maxHps = new Uint16Array(buffer, off, MAX_UNITS);
   off += 2 * MAX_UNITS;
   const aux = new Uint8Array(buffer, off, AUX_STRIDE * MAX_UNITS);
-  return {count, ids, xs, ys, maxHps, aux};
+  return {count, tick, ids, xs, ys, maxHps, aux};
 }
 
 export class SabWriter {
@@ -151,6 +171,7 @@ export class SabWriter {
       n++;
     }
     slot.count[0] = n;
+    slot.tick[0] = tick;
     Atomics.add(this.#header, lock, 1); // even: stable
     Atomics.store(this.#header, H_TICK, tick);
     Atomics.store(this.#header, H_PUBLISH_SEQ, seq);
@@ -160,6 +181,8 @@ export class SabWriter {
 /** A stable copy of one published slot. */
 export interface SlotCopy extends Columns {
   publishSeq: number;
+  /** The sim tick these rows are the state of. */
+  tick: number;
   count: number;
   /** id -> row index within this copy */
   index: Map<number, number>;
@@ -168,6 +191,7 @@ export interface SlotCopy extends Columns {
 function emptyCopy(): SlotCopy {
   return {
     publishSeq: -1,
+    tick: 0,
     count: 0,
     ids: new Int32Array(MAX_UNITS),
     xs: new Float32Array(MAX_UNITS),
@@ -240,6 +264,7 @@ export class SabReader {
       const before = Atomics.load(this.#header, lock);
       if (before & 1) continue;
       const count = slot.count[0]!;
+      const tick = slot.tick[0]!;
       // Only the live prefix: the check below proves it was stable.
       out.ids.set(slot.ids.subarray(0, count));
       out.xs.set(slot.xs.subarray(0, count));
@@ -248,6 +273,7 @@ export class SabReader {
       out.aux.set(slot.aux.subarray(0, count * AUX_STRIDE));
       if (before !== Atomics.load(this.#header, lock)) continue;
       out.publishSeq = seq;
+      out.tick = tick;
       out.count = count;
       out.index.clear();
       for (let i = 0; i < count; i++) out.index.set(out.ids[i]!, i);

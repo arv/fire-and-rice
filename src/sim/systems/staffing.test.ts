@@ -179,6 +179,7 @@ describe('the tool of somebody who dies', () => {
         from: -1,
         to: hq.id,
         phase: TO_DEST,
+        until: 0,
         shipTo: -1,
         dest: -1,
       });

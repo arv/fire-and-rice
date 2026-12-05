@@ -11,17 +11,20 @@ import {
   AUX_STRIDE,
   FLAG_ABILITY,
   FLAG_COOLING,
+  pileOf,
   PUBLISH_INTERVAL_MS,
   type SabReader,
 } from '../protocol/sabLayout.ts';
 import {SEAT_COLOURS} from '../shared/seatColours.ts';
 import {NO_GOOD, type GoodAmounts} from '../sim/defs/goods.ts';
 import {unitDef} from '../sim/defs/units.ts';
+import * as Pile from '../sim/ids/pileIdEnum.ts';
 import * as Job from '../sim/ids/professionIdEnum.ts';
 import type {
   EntityId,
   GoodId,
   Owner,
+  PileId,
   ProfessionId,
   UnitTypeId as Kind,
 } from '../sim/ids/types.ts';
@@ -37,6 +40,7 @@ import type {Fog} from './fog.ts';
 import {Footprints} from './footprints.ts';
 import {gatherSpot} from './gatherSpot.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
+import {Handover} from './handover.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
 import {Instances} from './instances.ts';
 import {
@@ -59,6 +63,7 @@ import {
 } from './peopleMotion.ts';
 import {pierAt, type Pier} from './pier.ts';
 import {HAILING, hailingSpot, pierDeck, pierOf} from './pierWalk.ts';
+import type {Piles} from './pileSlot.ts';
 import {postAt, postSpot, type PostSpot, type Posts} from './postSpot.ts';
 import {
   LOOK_CLOCK,
@@ -105,6 +110,15 @@ const LEADS_ASIDE = 0.275;
  * keeps up on a faster game. */
 const SHORE_PACE = 1.1;
 const SHORE_CATCH_UP = 0.4;
+/** For whoever is drawn off the sim's way to a pile and back, the most it
+ * steps aside for each step of the sim's: that one stands at the pile while
+ * the sim walks its last steps and its first (handover.ts), which is the
+ * whole of its pace made up. */
+const PILE_CATCH_UP = 1.5;
+/** Tiles a second it steps to a pile from where the sim has it standing: one
+ * handed a load at the door it stood at, which the sim gives a second to
+ * step round in (STEP_TO_PILE). */
+const PILE_PACE = 1.5;
 interface Motion extends Turning, Passer {
   /** Where the sim's place is drawn, with its corners rounded. */
   path: Follow;
@@ -172,6 +186,9 @@ export class People {
   #fields: readonly Field[] = [];
   /** The buildings' work places, so that a worker at its post is drawn in. */
   #posts: Posts = new Map();
+  /** Who is taking a load up or setting one down, once the piles are
+   * known (`usePiles`). */
+  #handover: Handover | null = null;
 
   /** Draw for another seat (a replay). */
   watch(viewer: Owner): void {
@@ -299,6 +316,22 @@ export class People {
     this.#posts = posts;
   }
 
+  /** The buildings' piles, and how high each good is in tiles, so that a
+   * load is taken from where it lies and set down where it will; and how
+   * many times longer than the sim's that takes (`MatchViewInit.unhurried`). */
+  usePiles(
+    piles: Piles,
+    height: (good: GoodId) => number,
+    unhurried = 1,
+  ): void {
+    this.#handover = new Handover(
+      piles,
+      height,
+      (x, z) => heightAt(this.#map, x, z),
+      unhurried,
+    );
+  }
+
   /** What each loaded boat has aboard and each pack horse on its back, and
    * who leads which horse. */
   carrying(loads: readonly Cargo[]): void {
@@ -352,6 +385,7 @@ export class People {
     this.#bars.begin();
     this.#art.begin();
     this.prints.begin(clock);
+    this.#handover?.begin();
     let people = 0;
     this.#afoot.clear();
     for (const m of this.#motion.values()) {
@@ -393,21 +427,59 @@ export class People {
       const simZ = z;
       // Drawn along the sim's path with its corners rounded. The dead fall
       // where they were drawn.
-      if (m && !dead) follow(m.path, x, z, dt);
+      let trail = 0;
       if (m) {
+        const fromX = m.path.x;
+        const fromZ = m.path.z;
+        if (!dead) follow(m.path, x, z, dt);
         x = m.path.x;
         z = m.path.z;
+        trail = Math.hypot(x - fromX, z - fromZ);
       }
       const profession = latest.aux[row + professionAt]! as ProfessionId;
       const look =
         latest.aux[row + targetAt]! > 0
           ? (latest.aux[row + facingAt]! / 256) * Math.PI * 2
           : null;
+      const good = latest.aux[row + goodAt]! as GoodId | typeof NO_GOOD;
+      const count = latest.aux[row + countAt]!;
+      const flags = latest.aux[row + flagsAt]!;
+      const pile = pileOf(flags) as PileId;
+      // Whoever has a load to take up or set down, or is about to.
+      const was = before === undefined ? -1 : before * AUX_STRIDE;
+      const hands =
+        this.#handover?.see(
+          id,
+          owner,
+          profession,
+          action,
+          pile,
+          good,
+          count,
+          latest.xs[i]!,
+          latest.ys[i]!,
+          simX,
+          simZ,
+          m?.drawnX ?? simX,
+          m?.drawnZ ?? simZ,
+          look,
+          latest.aux[row + targetAt]! / 8,
+          // The first rows that had it so.
+          was >= 0 &&
+            prev.aux[was + actionAt] === action &&
+            prev.aux[was + countAt] === count
+            ? prev.tick
+            : latest.tick,
+          dt,
+        ) ?? null;
+      // What it won lies where it worked: it takes it up there.
+      const taking = action === UnitAction.pickUp && pile === Pile.ground;
+      const atWork = action === UnitAction.work || taking;
       // A fisher at work is walked on to the water's edge, or out along its
       // jetty, and back.
       let spot: FishingSpot | null = null;
       let boards: Deck | null = null;
-      if (profession === Job.fisher && action === UnitAction.work) {
+      if (profession === Job.fisher && atWork) {
         boards = deckFor(this.#decks(), owner, {x, y: z});
         spot = boards
           ? castingSpot(boards.jetty)
@@ -419,7 +491,7 @@ export class People {
       }
       // One who fells, quarries, digs or plants is walked up to the trunk,
       // the rock, the sand or the hole.
-      if (!spot && look !== null && action === UnitAction.work) {
+      if (!spot && look !== null && atWork) {
         const far = latest.aux[row + targetAt]! / 8;
         spot = gatherSpot(this.#map, profession, x, z, look, far);
       }
@@ -439,6 +511,7 @@ export class People {
       if (
         !spot &&
         !field &&
+        !hands &&
         !walking &&
         this.#posts.size > 0 &&
         (action === UnitAction.work || action === UnitAction.idle)
@@ -493,10 +566,20 @@ export class People {
       }
       // The jetty it is on, or making for.
       let deck = boards ?? m?.deck ?? null;
-      let goal: {x: number; y: number} = spot ??
+      // On the trail, or as the sim has it.
+      const on = way ?? {x, y: z};
+      let goal: {x: number; y: number} =
+        spot ??
         field ??
         post ??
-        way ?? {x, y: z};
+        (hands
+          ? {
+              // At a pile, off the sim's way: its rounded corners too, and
+              // the trail's middle.
+              x: on.x + (simX - on.x) * hands.near + hands.offX,
+              y: on.y + (simZ - on.y) * hands.near + hands.offZ,
+            }
+          : on);
       if (deck && m) {
         const from = {x: x + m.offX, y: z + m.offZ};
         goal = nextStep(deck.jetty, from, goal);
@@ -514,7 +597,16 @@ export class People {
         const gapX = offX - m.offX;
         const gapZ = offZ - m.offZ;
         const gap = Math.hypot(gapX, gapZ);
-        const most = (walking ? simSpeed * SHORE_CATCH_UP : SHORE_PACE) * dt;
+        // Whoever stands at a pile stands still, while the rounded way
+        // under it comes to rest.
+        const most = Math.max(
+          (walking
+            ? simSpeed * SHORE_CATCH_UP
+            : hands
+              ? PILE_PACE
+              : SHORE_PACE) * dt,
+          hands ? trail * PILE_CATCH_UP : 0,
+        );
         const share = gap > most ? most / gap : 1;
         offX = m.offX + gapX * share;
         offZ = m.offZ + gapZ * share;
@@ -548,7 +640,6 @@ export class People {
       // Done with a jetty once it is off it with no call to go back.
       if (!boards && !out && Math.hypot(offX, offZ) < 0.02) deck = null;
       const def = unitDef(kind);
-      const good = latest.aux[row + goodAt]! as GoodId | typeof NO_GOOD;
 
       if (!m) {
         // Out of step with the others from the start.
@@ -582,11 +673,14 @@ export class People {
       m.deck = deck;
 
       // The way it is going, or what it works at or fights.
-      const aim = moving
-        ? Math.hypot(m.goX, m.goZ) > STOP_MOVING
-          ? Math.atan2(m.goX, m.goZ)
-          : null
-        : (spot?.heading ?? field?.heading ?? post?.heading ?? look);
+      const aim =
+        typeof hands?.heading === 'number'
+          ? hands.heading
+          : moving
+            ? Math.hypot(m.goX, m.goZ) > STOP_MOVING
+              ? Math.atan2(m.goX, m.goZ)
+              : null
+            : (spot?.heading ?? field?.heading ?? post?.heading ?? look);
       turnToward(m, dead ? null : aim, dt);
 
       // Feet and hooves on the ground, not boats, nor the fallen: marked
@@ -609,6 +703,7 @@ export class People {
               : post && Math.hypot(post.x - x, post.y - z) < 0.6
                 ? post.floor
                 : ground;
+      if (hands) this.#handover!.lay(hands, x, floor, z, m.heading);
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) {
         if (marching) this.prints.walk(id, x, z, owner === this.#viewer);
@@ -645,12 +740,14 @@ export class People {
           speed,
           action,
           work: post?.work ?? field?.work ?? spot?.work ?? 0,
-          ability: (latest.aux[row + flagsAt]! & FLAG_ABILITY) !== 0,
-          cooling: (latest.aux[row + flagsAt]! & FLAG_COOLING) !== 0,
+          ability: (flags & FLAG_ABILITY) !== 0,
+          cooling: (flags & FLAG_COOLING) !== 0,
           attacking: latest.aux[row + orderAt] === Order.attack,
           health: latest.aux[row + healthAt]!,
-          good,
-          count: latest.aux[row + countAt]!,
+          // Its look is for what it handles until it is done with it.
+          good: hands?.busy ? hands.good : good,
+          count: hands ? hands.count : count,
+          hands,
           cargo: this.#cargo.get(id),
           leads: this.#leads.get(id),
           led: kind === UnitTypeId.packHorse && this.#partner.has(id),
@@ -675,6 +772,7 @@ export class People {
     this.#bars.end();
     this.#art.end(latest.count);
     this.prints.end();
+    this.#handover?.end();
     this.count = people;
 
     // Forget those who are gone.

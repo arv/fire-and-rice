@@ -15,13 +15,17 @@ import {
   type GoodAmounts,
 } from '../defs/goods.ts';
 import {professionDef} from '../defs/professions.ts';
-import * as State from '../ids/buildingStateEnum.ts';
-import {NO_ID} from '../ids/types.ts';
+import * as Pile from '../ids/pileIdEnum.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
 import {counts, record, type Infer} from '../schema.ts';
 import type {Building, Unit, World} from '../world.ts';
 import {noteMade, noteUsed} from './history.ts';
-import {isStore, packLoad, trainsSlice, type Job} from './logisticsJobs.ts';
+import {
+  deliveryPile,
+  packLoad,
+  trainsSlice,
+  type Job,
+} from './logisticsJobs.ts';
 import {cargoSlice, putOnQuay} from './shippingState.ts';
 import {defineSlice, getSlice} from './system.ts';
 
@@ -95,19 +99,22 @@ export function deliver(
   good: GoodId,
   n: number,
 ): boolean {
-  if (job.shipTo !== NO_ID) {
-    // To a harbour's quay, for a boat to take on.
-    putOnQuay(world, b, {good, count: n, to: job.shipTo, dest: job.dest});
-  } else if (b.state === State.site) {
-    if ((b.needs[good] ?? 0) < n) return false;
-    buildIn(world, b, good, n);
-  } else if (b.upgrade !== 0 && (b.needs[good] ?? 0) >= n) {
-    // For the upgrade going in, before the building's own use.
-    buildIn(world, b, good, n);
-  } else if (isStore(b)) {
-    addGoods(b.stock, good, n);
-  } else {
-    addGoods(b.inputs, good, n);
+  switch (deliveryPile(b, job, good, n)) {
+    case Pile.none:
+      return false;
+    case Pile.quay:
+      // For a boat to take on.
+      putOnQuay(world, b, {good, count: n, to: job.shipTo, dest: job.dest});
+      break;
+    case Pile.materials:
+      // A site's, or for the upgrade going in, before the building's own use.
+      buildIn(world, b, good, n);
+      break;
+    case Pile.stock:
+      addGoods(b.stock, good, n);
+      break;
+    default:
+      addGoods(b.inputs, good, n);
   }
   return true;
 }

@@ -78,6 +78,55 @@ describe('piles', () => {
     expect(places.size).toBe(7);
   });
 
+  it('builds a column up so that the last laid is in reach from outside', () => {
+    for (const abreast of [1, 2, 3, 4, 6]) {
+      for (const layers of [1, 2, 3, 4]) {
+        const spec = {width: 0.9, depth: 0.1, step: 0.1, abreast, layers};
+        const all = layPile(
+          {[Good.log]: abreast * layers},
+          OUTPUT_PILE,
+          () => spec,
+        );
+        expect(all).toHaveLength(abreast * layers);
+        // One column, and one to a place in it.
+        const across = (i: (typeof all)[number]): number =>
+          Math.round((i.out - all[0]!.out) / spec.depth);
+        const cell = (i: (typeof all)[number]): string =>
+          `${across(i)}:${i.level}`;
+        expect(new Set(all.map(cell)).size).toBe(all.length);
+        // No higher than it may be, and no farther out.
+        expect(Math.max(...all.map(i => i.level))).toBe(layers - 1);
+        expect(Math.max(...all.map(across))).toBe(abreast - 1);
+        for (let count = 1; count <= all.length; count++) {
+          // A pile of fewer is the first of them: nothing moves as it grows.
+          const items = layPile({[Good.log]: count}, OUTPUT_PILE, () => spec);
+          expect(items.map(cell)).toEqual(all.slice(0, count).map(cell));
+          const last = items[count - 1]!;
+          // It lies on another, or on the ground.
+          expect(
+            last.level === 0 ||
+              items.some(
+                i =>
+                  i.level === last.level - 1 &&
+                  cell(i).startsWith(`${cell(last).split(':')[0]}:`),
+              ),
+          ).toBe(true);
+          // Nothing lies over it, and at most one of its fellows between it
+          // and whoever stands before the pile.
+          const beyond = items.filter(
+            i => i !== last && i.out > last.out + spec.depth / 2,
+          );
+          expect(
+            items.some(i => i.out === last.out && i.level > last.level),
+          ).toBe(false);
+          expect(
+            Math.max(last.out, ...beyond.map(i => i.out)) - last.out,
+          ).toBeLessThan(spec.depth * 1.5);
+        }
+      }
+    }
+  });
+
   it('stops at the most a pile may show', () => {
     expect(layPile({[Good.rice]: 500}, OUTPUT_PILE, plain)).toHaveLength(
       OUTPUT_PILE.most,
@@ -98,6 +147,9 @@ describe('piles', () => {
       items.map(i => `${i.along.toFixed(3)}:${i.out.toFixed(3)}:${i.level}`),
     );
     expect(places.size).toBe(14);
+    // One layer of them is one layer: a seventh would start a column.
+    const horses = items.filter(i => i.good === Good.horse);
+    expect(horses.map(i => i.level)).toEqual([0, 0, 0, 0, 0, 0]);
     for (const item of items) {
       expect(Math.abs(item.along)).toBeLessThan(OUTPUT_PILE.width / 2);
     }

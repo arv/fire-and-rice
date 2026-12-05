@@ -4,6 +4,15 @@
  * (rig.ts), from each design's own pose.
  */
 import type {PosedClip} from '../walker/bakeBones.ts';
+import {
+  HELD_FPS,
+  HOIST_SECONDS,
+  hoisting,
+  shareAt,
+  STOOP_SECONDS,
+  stooping,
+  type CarryLook,
+} from './carryClips.ts';
 import {GAITS, LONG_GAITS, longName, striding, type Gait} from './gait.ts';
 import {aimLimb, handTo, mix, pulse, stance, vec} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
@@ -54,6 +63,8 @@ export type ClipName =
   | 'run'
   | 'haul'
   | 'haulRun'
+  | 'stoop'
+  | 'hoist'
   | 'idle'
   | 'work'
   | 'work2'
@@ -95,6 +106,8 @@ export interface Mover {
   swing: {l: number; r: number};
   /** A tool or weapon in the right hand, which clips may move. */
   tool?: HeldTool | undefined;
+  /** Where it carries a load; on the back if not said. */
+  carries?: CarryLook;
 }
 
 /** The clip of the `n`th of a trade's ways of working, from 0. */
@@ -375,6 +388,18 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
     clips.push(
       ...gait('haul'),
       ...gait('haulRun'),
+      clip(
+        'stoop',
+        STOOP_SECONDS,
+        t => stooping(rig, shareAt(t, STOOP_SECONDS), mover),
+        HELD_FPS,
+      ),
+      clip(
+        'hoist',
+        HOIST_SECONDS,
+        t => hoisting(rig, shareAt(t, HOIST_SECONDS), mover),
+        HELD_FPS,
+      ),
       ...mover.works.map((work, n) =>
         clip(workClip(n), workSeconds(work), t =>
           working(rig, t, {...mover, work}),

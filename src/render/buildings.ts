@@ -22,17 +22,19 @@ import {
   doorTile,
   footprintOf,
   forEachFootprintTile,
-  type Footprint,
   type Facing,
   isTurned,
 } from '../sim/footprint.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
+import * as Pile from '../sim/ids/pileIdEnum.ts';
 import type {
   BuildingTypeId as BuildingType,
   EntityId,
+  GoodId,
   Owner,
+  PileId,
 } from '../sim/ids/types.ts';
 import type {MapView} from '../sim/map.ts';
 import type {ArtModel} from './art/buildingKit.ts';
@@ -63,6 +65,14 @@ import {
   OUTPUT_PILE,
 } from './piles.ts';
 import type {PileItem, PileShape, PileSpecs} from './piles.ts';
+import {
+  BODY,
+  placeAtDoor,
+  placeStand,
+  REACH,
+  type PileSlot,
+  type Piles,
+} from './pileSlot.ts';
 import {addPost, type Posts} from './postSpot.ts';
 import {markOf, type Mark} from './selectionLayer.ts';
 import {JettyFits, stanceOf, type Stance} from './stances.ts';
@@ -79,21 +89,64 @@ interface Shown {
   jetty: JettyPiece[];
   floor: number;
   stance: Stance;
-  /** Whether the seat has ever seen it: what was drawn last frame. */
+  /** Whether the seat has ever seen it, and sees it now: what was drawn
+   * last frame. */
   known: boolean;
-  /** Piles, as laid out when the building last changed. */
+  seen: boolean;
+  /** Piles, as laid out when the building or what is in them last
+   * changed. */
   piles: PileAt[];
+  /** The places in them asked for since, by pile, good and place. */
+  slots: Map<number, Laid | null>;
   /** A paddy's field, whose water is drawn apart from its model. */
   paddy?: PaddyStage | undefined;
   /** A field's site: `model` is a stage of its being dug. */
   dug: boolean;
 }
 
+/** One good's place in a pile, and whether it can be reached from the end
+ * the pile grows to (`near`) and from its other end. */
+interface Laid {
+  item: PileItem;
+  near: boolean;
+  far: boolean;
+}
+
+/**
+ * Whether a good can be taken from an end of its pile, or set down there:
+ * it is short enough to be reached from its end, and nothing lies beyond it
+ * on that `side` (-1 the end the pile grows to, 1 the other). `later` are
+ * those yet to come, which are in nobody's way.
+ */
+function endFree(
+  item: PileItem,
+  side: number,
+  items: readonly PileItem[],
+  later: ReadonlySet<PileItem>,
+  specs: PileSpecs,
+): boolean {
+  const spec = specs(item.good);
+  if (spec.width / 2 > REACH) return false;
+  return !items.some(
+    o =>
+      !later.has(o) &&
+      side * (o.along - item.along) > SLACK &&
+      Math.abs(o.out - item.out) <
+        (spec.depth + specs(o.good).depth) / 2 + BODY,
+  );
+}
+
+const SLACK = 1e-6;
+
 interface PileAt {
+  kind: PileId;
+  /** All that is in it; a store shows only some (`shownIn`). */
+  goods: GoodAmounts;
   items: PileItem[];
-  /** The middle of the pile's first row. */
+  /** The middle of the pile's first row, and the height it stands on. */
   x: number;
   z: number;
+  ground: number;
   /** Map directions along the wall and away from it. */
   along: [number, number];
   out: [number, number];
@@ -135,46 +188,101 @@ const PLACES = {
   sample: [1.15, 0.16],
 } as const satisfies Record<string, Place>;
 
-function pilesOf(b: BuildingSnap, specs: PileSpecs): PileAt[] {
+/** The piles a building may have, as the sim knows them: what is in each,
+ * where it stands and how it is stacked. */
+const PILES: readonly {
+  kind: PileId;
+  place: Place;
+  shape: PileShape;
+  goods(b: BuildingSnap): GoodAmounts;
+}[] = [
+  {
+    kind: Pile.outputs,
+    place: PLACES.outputs,
+    shape: OUTPUT_PILE,
+    goods: b => b.outputs,
+  },
+  // What waits for a boat stands apart: carriers leave it where it is.
+  {kind: Pile.quay, place: PLACES.quay, shape: OUTPUT_PILE, goods: b => b.quay},
+  {
+    kind: Pile.inputs,
+    place: PLACES.inputs,
+    shape: INPUT_PILE,
+    goods: b => b.inputs,
+  },
+  {
+    kind: Pile.materials,
+    place: PLACES.delivered,
+    shape: INPUT_PILE,
+    goods: b => (building(b) ? delivered(b) : NOTHING),
+  },
+  {
+    kind: Pile.stock,
+    place: PLACES.sample,
+    shape: OUTPUT_PILE,
+    goods: b => (building(b) ? NOTHING : b.stock),
+  },
+];
+const NOTHING: GoodAmounts = {};
+
+/** Being built, or having an upgrade built: its materials lie outside, and
+ * nothing of its stock shows. */
+const building = (b: BuildingSnap): boolean =>
+  b.state === BuildingState.site || b.upgrade !== 0;
+
+/** What of a pile's goods is drawn: of a store's, a sample. */
+const shownIn = (kind: PileId, goods: GoodAmounts): GoodAmounts =>
+  kind === Pile.stock ? sample(goods) : goods;
+
+/** Changes what the buildings were last told is in a pile, for what the
+ * view has seen change hands since (`Buildings.correct`). */
+type Adjust = (kind: PileId, goods: GoodAmounts) => GoodAmounts;
+
+/** Where a building's pile stands, whatever is in it. The piles keep their
+ * places about the door as the building turns: laid out by its side, and
+ * turned with its walls. */
+function placeOf(
+  b: BuildingSnap,
+  [sideways, beyond]: Place,
+): Pick<PileAt, 'x' | 'z' | 'along' | 'out'> {
   const f = footprintOf(b);
-  // The piles keep their places about the door as the building turns: laid
-  // out by its side, and turned with its walls.
   const side = doorAxes(b.facing);
   const {out, along} = angleAxes(b.angle);
   const door = doorTile(f, b.facing);
   const cx = f.x + f.side / 2;
   const cz = f.y + f.side / 2;
-  const piles: PileAt[] = [];
-  const add = (
-    goods: GoodAmounts,
-    shape: PileShape,
-    sideways: number,
-    forward: number,
-  ): void => {
-    if (totalGoods(goods) === 0) return;
-    piles.push({
-      items: layPile(goods, shape, specs),
-      x: cx + along[0] * sideways + out[0] * forward,
-      z: cz + along[1] * sideways + out[1] * forward,
-      along,
-      out,
-    });
+  const across =
+    (door.x + 0.5 - cx) * side.along[0] +
+    (door.y + 0.5 - cz) * side.along[1] +
+    sideways;
+  const forward = f.side / 2 + beyond;
+  return {
+    x: cx + along[0] * across + out[0] * forward,
+    z: cz + along[1] * across + out[1] * forward,
+    along,
+    out,
   };
-  const doorSideways =
-    (door.x + 0.5 - cx) * side.along[0] + (door.y + 0.5 - cz) * side.along[1];
-  const at = (
-    goods: GoodAmounts,
-    shape: PileShape,
-    [sideways, beyond]: Place,
-  ): void => add(goods, shape, doorSideways + sideways, f.side / 2 + beyond);
-  at(b.outputs, OUTPUT_PILE, PLACES.outputs);
-  // What waits for a boat stands apart: carriers leave it where it is.
-  at(b.quay, OUTPUT_PILE, PLACES.quay);
-  at(b.inputs, INPUT_PILE, PLACES.inputs);
-  if (b.state === BuildingState.site || b.upgrade !== 0) {
-    at(delivered(b), INPUT_PILE, PLACES.delivered);
-  } else if (totalGoods(b.stock) > 0) {
-    at(sample(b.stock), OUTPUT_PILE, PLACES.sample);
+}
+
+function pilesOf(
+  b: BuildingSnap,
+  specs: PileSpecs,
+  adjust: Adjust | null,
+  groundAt: (b: BuildingSnap, x: number, z: number) => number,
+): PileAt[] {
+  const piles: PileAt[] = [];
+  for (const pile of PILES) {
+    const {kind, place, shape} = pile;
+    const goods = adjust ? adjust(kind, pile.goods(b)) : pile.goods(b);
+    if (totalGoods(goods) === 0) continue;
+    const at = placeOf(b, place);
+    piles.push({
+      kind,
+      goods,
+      items: layPile(shownIn(kind, goods), shape, specs),
+      ground: groundAt(b, at.x, at.z),
+      ...at,
+    });
   }
   return piles;
 }
@@ -224,10 +332,28 @@ function jettyBoxes(jetty: Jetty): THREE.Box3[] {
   return boxes;
 }
 
+/** A good that is not drawn in its pile goes in and comes out at the door:
+ * this far inside the wall and above the floor, in tiles. */
+const DOORWAY_IN = 0.05;
+const DOORWAY_UP = 0.1;
+/** A pile stands this far clear of the ground, in tiles. */
+const PILE_CLEAR = 0.02;
+
+/** What has changed hands since the buildings were last told. */
+interface Correction {
+  building: EntityId;
+  pile: PileId;
+  good: GoodId;
+  delta: number;
+  tick: number;
+}
+
+const tileKey = (x: number, y: number): number => y * 65536 + x;
+
 /** Room round a building's sphere for the shadow it throws into view. */
 const SHADOW_ROOM = 2;
 
-export class Buildings {
+export class Buildings implements Piles {
   readonly group = new THREE.Group();
   #map: MapView;
   #fog: Fog;
@@ -260,6 +386,11 @@ export class Buildings {
   readonly fields: Field[] = [];
   /** Where each building's worker stands at work, by door tile. */
   readonly posts: Posts = new Map();
+  /** Each building by its door tile, for whoever comes to its piles. */
+  #doors = new Map<number, Shown>();
+  /** What the view has seen change hands that the buildings, as last told,
+   * do not have yet. */
+  #corrections: Correction[] = [];
   #matrix = new THREE.Matrix4();
   #at = new THREE.Vector3();
   #turn = new THREE.Quaternion();
@@ -294,13 +425,153 @@ export class Buildings {
   setTime(tick: number): boolean {
     const due = fieldCalendar(tick) !== fieldCalendar(this.#tick);
     this.#tick = tick;
+    // The buildings as of this tick have all that changed hands by it.
+    const stale = this.#corrections.filter(c => c.tick <= tick);
+    if (stale.length > 0) {
+      this.#corrections = this.#corrections.filter(c => c.tick > tick);
+      for (const {building} of stale) {
+        const entry = this.#shown.get(building);
+        if (entry) this.#lay(entry);
+      }
+    }
     return due;
+  }
+
+  /** Lays a building's piles out afresh. */
+  #lay(entry: Shown): void {
+    const {snap} = entry;
+    const adjust: Adjust | null = this.#corrections.some(
+      c => c.building === snap.id,
+    )
+      ? (kind, goods) => {
+          let out = goods;
+          for (const c of this.#corrections) {
+            if (c.building !== snap.id || c.pile !== kind) continue;
+            if (out === goods) out = {...goods};
+            out[c.good] = Math.max(0, goodCount(out, c.good) + c.delta);
+          }
+          return out;
+        }
+      : null;
+    entry.piles = pilesOf(snap, this.#specs, adjust, (b, x, z) =>
+      this.#groundAt(b, entry.floor, x, z),
+    );
+    entry.slots.clear();
+  }
+
+  /** The height a pile at (x, z) stands on: the ground, or the building's
+   * floor inside its walls, where that is raised. */
+  #groundAt(b: BuildingSnap, floor: number, x: number, z: number): number {
+    const f = footprintOf(b);
+    const {along, out} = angleAxes(b.angle);
+    const half = f.side / 2;
+    const dx = x - f.x - half;
+    const dz = z - f.y - half;
+    const inside =
+      Math.abs(dx * along[0] + dz * along[1]) < half &&
+      Math.abs(dx * out[0] + dz * out[1]) < half;
+    const under = heightAt(this.#map, x, z);
+    return inside ? Math.max(under, floor) : under;
+  }
+
+  correct(
+    doorX: number,
+    doorY: number,
+    pile: PileId,
+    good: GoodId,
+    delta: number,
+    tick: number,
+  ): void {
+    if (tick <= this.#tick) return;
+    const entry = this.#doors.get(tileKey(doorX, doorY));
+    if (!entry) return;
+    this.#corrections.push({building: entry.snap.id, pile, good, delta, tick});
+    this.#lay(entry);
+  }
+
+  slot(
+    doorX: number,
+    doorY: number,
+    pile: PileId,
+    good: GoodId,
+    index: number,
+    more: number,
+    fromX: number,
+    fromZ: number,
+    stand: number,
+    out: PileSlot,
+  ): boolean {
+    const entry = this.#doors.get(tileKey(doorX, doorY));
+    if (!entry?.seen) return false;
+    const {snap: b, floor} = entry;
+    const kind = PILES.find(p => p.kind === pile);
+    if (!kind) return false;
+    const at = entry.piles.find(p => p.kind === pile);
+    const here = goodCount(at?.goods ?? NOTHING, good);
+    // Which of that good it is, counting from the first laid.
+    const nth = here + index;
+    const key = ((pile * 64 + good) * 64 + index + 32) * 64 + more;
+    const place = at ?? placeOf(b, kind.place);
+    const [ax, az] = place.along;
+    const [ox, oz] = place.out;
+    let laid = entry.slots.get(key);
+    if (laid === undefined) {
+      laid = null;
+      if (nth >= 0) {
+        // The pile as it is, or as it will be with those to come.
+        const goods = {...at?.goods, [good]: here + Math.max(0, more)};
+        const items = layPile(shownIn(pile, goods), kind.shape, this.#specs);
+        const ours = items.filter(i => i.good === good);
+        const item = ours[nth];
+        if (item) {
+          const later = new Set(ours.slice(nth));
+          laid = {
+            item,
+            near: endFree(item, -1, items, later, this.#specs),
+            far: endFree(item, 1, items, later, this.#specs),
+          };
+        }
+      }
+      entry.slots.set(key, laid);
+    }
+    const spec = this.#specs(good);
+    if (laid) {
+      const {item} = laid;
+      const ground = at?.ground ?? this.#groundAt(b, floor, place.x, place.z);
+      out.x = place.x + ax * item.along + ox * item.out;
+      out.y = ground + PILE_CLEAR + item.level * spec.step;
+      out.z = place.z + az * item.along + oz * item.out;
+      out.turn = Math.atan2(-az, ax);
+      placeStand(
+        out,
+        ax,
+        az,
+        ox,
+        oz,
+        laid.near,
+        laid.far,
+        spec.depth,
+        fromX,
+        fromZ,
+        stand,
+      );
+      return true;
+    }
+    // In at the door.
+    const door = placeOf(b, [0, -DOORWAY_IN]);
+    out.x = door.x;
+    out.y = Math.max(floor, heightAt(this.#map, door.x, door.z)) + DOORWAY_UP;
+    out.z = door.z;
+    out.turn = Math.atan2(-door.along[1], door.along[0]);
+    placeAtDoor(out, ax, az, ox, oz, stand);
+    return true;
   }
 
   update(buildings: ReadonlyMap<EntityId, BuildingSnap>): void {
     this.#last = buildings;
     this.fields.length = 0;
     this.posts.clear();
+    this.#doors.clear();
     for (const id of this.#shown.keys()) {
       if (!buildings.has(id)) this.#shown.delete(id);
     }
@@ -348,7 +619,9 @@ export class Buildings {
         this.#shown.set(id, entry);
       }
       entry.snap = b;
-      entry.piles = pilesOf(b, this.#specs);
+      this.#lay(entry);
+      const door = doorTile(footprintOf(b), b.facing);
+      this.#doors.set(tileKey(door.x, door.y), entry);
       if (entry.model.post && b.state === BuildingState.built) {
         addPost(this.posts, {
           x: b.x,
@@ -471,9 +744,10 @@ export class Buildings {
         });
       }
       entry.known = known;
+      entry.seen = seen;
       this.#draw(entry, frustum);
       if (!seen) continue;
-      for (const pile of entry.piles) this.#drawPile(pile, f, floor, goods);
+      for (const pile of entry.piles) this.#drawPile(pile, goods);
       const cx = f.x + f.side / 2;
       const cz = f.y + f.side / 2;
       const working = b.status === Status.ok && b.progress01 > 0;
@@ -581,14 +855,7 @@ export class Buildings {
     this.#glow.dispose();
   }
 
-  /** One pulsing frame round the building and the door's tile, where the
-   * goods nobody takes are standing. */
-  #drawPile(
-    pile: PileAt,
-    f: Footprint,
-    floor: number,
-    goods: GoodsLayer,
-  ): void {
+  #drawPile(pile: PileAt, goods: GoodsLayer): void {
     const {along, out} = pile;
     // A good's long side lies along the wall.
     this.#turn.setFromAxisAngle(
@@ -596,19 +863,10 @@ export class Buildings {
       Math.atan2(-along[1], along[0]),
     );
     this.#scale.setScalar(1);
-    // One inside the walls stands on the floor, where that is raised.
-    const half = f.side / 2;
-    const dx = pile.x - f.x - half;
-    const dz = pile.z - f.y - half;
-    const inside =
-      Math.abs(dx * along[0] + dz * along[1]) < half &&
-      Math.abs(dx * out[0] + dz * out[1]) < half;
-    const under = heightAt(this.#map, pile.x, pile.z);
-    const ground = inside ? Math.max(under, floor) : under;
     for (const item of pile.items) {
       this.#at.set(
         pile.x + along[0] * item.along + out[0] * item.out,
-        ground + 0.02 + item.level * goods.pile(item.good).step,
+        pile.ground + PILE_CLEAR + item.level * goods.pile(item.good).step,
         pile.z + along[1] * item.along + out[1] * item.out,
       );
       goods.add(
@@ -656,7 +914,9 @@ export class Buildings {
       floor,
       stance,
       known: false,
+      seen: false,
       piles: [],
+      slots: new Map(),
       paddy,
       dug: dug !== undefined,
       model:

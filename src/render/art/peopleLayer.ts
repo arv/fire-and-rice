@@ -29,7 +29,9 @@ import * as U from '../../sim/ids/unitTypeIdEnum.ts';
 import {fogged, type Fog} from '../fog.ts';
 import type {Footing} from '../footprints.ts';
 import type {GoodsLayer} from '../goodsLayer.ts';
+import type {Hands} from '../handover.ts';
 import {Instances} from '../instances.ts';
+import type {PileSlot} from '../pileSlot.ts';
 import {
   boneMatrixAt,
   frameAt,
@@ -39,6 +41,14 @@ import {
 import {WalkerCrowd} from '../walker/walkerCrowd.ts';
 import {artDepthMaterial, artMaterial, patchArt} from './artMaterial.ts';
 import type {ArtAtlas} from './atlas.ts';
+import {
+  heldAt,
+  HOIST_SECONDS,
+  lookOf,
+  settled,
+  STOOP_SECONDS,
+  turned,
+} from './carryClips.ts';
 import {heldPhase, workClip, workStyle, type ClipName} from './clips.ts';
 import {
   cycleTiles,
@@ -98,6 +108,14 @@ const SHOT_SECONDS = 0.4;
 /** Goods are their true size on a back, and this much smaller in a tub, to
  * sit inside its rim. */
 const IN_TUB = 0.85;
+/** A tub's floor is this far under where its load is drawn, in tiles: the
+ * tubs stand 0.865 m under the chest's joint (designs/units/carrier.ts),
+ * less their floor's thickness, and the load 0.56 (unitKit.ts). */
+const TUB_DEEP = 0.26 / METRES_PER_TILE;
+/** What goes into a tub as it lay in the pile is drawn in to this share of
+ * its girth as it comes over the rim, to go in between the staves: a sack
+ * gives. */
+const TUB_FIT = 0.72;
 /** This size, a cask or chest is as wide as the cords' ends are apart. */
 const IN_SLING = 0.85;
 /** A horse walks beside whoever leads it, this far to his left, in metres;
@@ -105,6 +123,10 @@ const IN_SLING = 0.85;
  * LEAD_ROPE). */
 const LED_ASIDE = 1.1;
 const LED_BEHIND = 0.5;
+/** The coat of a horse that is a good, among the kit's: the one it stands
+ * in a stack in (goodsKit.ts bakes the bay), so that it is the same horse
+ * led away. */
+const GOOD_COAT = 0;
 /** The rope from a pack horse's head to its leader's hand hangs this far
  * at its middle, in metres. */
 const ROPE_SAG = 0.14;
@@ -147,12 +169,9 @@ const FALL_TURN = 50;
 const MOST_CARRIED = 3;
 const CAPACITY = 2048;
 
-/** Where each carrier's goods go; anyone else carries on the back. */
-const LOOKS: ReadonlyMap<string, keyof PersonModel['anchors']> = new Map([
-  ['carrier', 'frame'],
-  ['carrierPole', 'tubs'],
-  ['carrierSling', 'slings'],
-]);
+/** Metres from which a load is long: brought round to its place on the back
+ * it points ahead as it passes the head. */
+const LONG = 0.6;
 
 /** What the view knows of one unit in view. */
 export interface UnitSeen {
@@ -181,8 +200,12 @@ export interface UnitSeen {
   attacking: boolean;
   /** Health, 0..255. A drop is a hit. */
   health: number;
+  /** What it carries or is sent for, which says how it is drawn carrying;
+   * and how many of it are drawn with it. */
   good: GoodId | typeof NO_GOOD;
   count: number;
+  /** Taking a load up or setting one down, or about to (handover.ts). */
+  hands?: Hands | null;
   /** For a pose sheet (render/dev/cast.ts): show this share of the way
    * through the clip, whatever the time. */
   moment?: number;
@@ -295,6 +318,9 @@ function start(phase: number): Playing {
 const knocked = (u: number): number => Math.sin(Math.PI * Math.sqrt(u));
 
 /** A clip of walking or running, whose phase is the feet's. */
+/** The clips of taking a load up and setting it down. */
+const HELD: ReadonlySet<string> = new Set(['stoop', 'hoist']);
+
 const isGait = (name: string): boolean =>
   cycleTiles(name.replace(/\+$/, '')) !== undefined;
 
@@ -302,7 +328,8 @@ const isGait = (name: string): boolean =>
  * Move a playing clip on: `cycles` is how far, and `held` stops it at that
  * share of the clip in place of looping. A gait with a long stride baked
  * (`long`) is drawn `share` of the way to it, the two in step; that takes
- * the second row, which a change of clip has first call on.
+ * the second row, which a change of clip has first call on. A change to a
+ * clip that is in the same pose as the one left is a `cut`, with no fade.
  */
 function play(
   playing: Playing,
@@ -312,8 +339,14 @@ function play(
   held?: number,
   long?: BakedClip,
   share = 0,
+  cut = false,
 ): void {
-  if (playing.clip !== clip.name) {
+  if (playing.clip !== clip.name && cut) {
+    // The same pose in both: nothing to fade from.
+    playing.leaving = null;
+    playing.leavingFade = 0;
+    playing.clip = clip.name;
+  } else if (playing.clip !== clip.name) {
     const left = playing.shown;
     // Nothing to fade from the first time.
     playing.leaving = left;
@@ -464,8 +497,10 @@ export function clipFor(unit: UnitSeen): ClipName {
   if (unit.moving) {
     if (unit.kind === U.samurai && unit.ability) return 'charge';
     if (unit.kind === U.ashigaru && unit.attacking) return 'charge';
-    return !soldier && unit.good !== NO_GOOD ? 'haul' : 'walk';
+    return !soldier && unit.count > 0 ? 'haul' : 'walk';
   }
+  if (!soldier && unit.hands && unit.hands.hoist > 0) return 'hoist';
+  if (!soldier && unit.hands && unit.hands.stoop > 0) return 'stoop';
   if (unit.action === UnitAction.fight) return soldier ? 'fight' : 'work';
   if (unit.kind === U.ashigaru && unit.ability) return 'brace';
   if (unit.action === UnitAction.work && !soldier) return 'work';
@@ -500,6 +535,9 @@ export class PeopleLayer {
   #end = new THREE.Vector3();
   #turn = new THREE.Quaternion();
   #scale = new THREE.Vector3();
+  #from = new THREE.Vector3();
+  #grip = new THREE.Matrix4();
+  #lying = new THREE.Quaternion();
 
   constructor(kit: UnitKit, atlas: ArtAtlas, fog: Fog) {
     this.kit = kit;
@@ -795,9 +833,15 @@ export class PeopleLayer {
         ? m.dead / FALL
         : name === 'reload'
           ? Math.max(0, m.loading) / clip.duration
-          : undefined,
+          : name === 'stoop'
+            ? heldAt(unit.hands?.stoop ?? 0, STOOP_SECONDS)
+            : name === 'hoist'
+              ? heldAt(unit.hands?.hoist ?? 0, HOIST_SECONDS)
+              : undefined,
       long,
       share,
+      // The hands are on the load in both as it changes hands: one pose.
+      HELD.has(name) && HELD.has(m.rider.clip),
     );
     const heard =
       name === 'work' ? HEARD[workStyle(key) as LandStyle] : undefined;
@@ -844,9 +888,10 @@ export class PeopleLayer {
     if (unit.kind === U.musketeer && smoke >= 0 && smoke < SMOKE_LIFE) {
       this.#shot(model, m, body, unit.id, smoke);
     } else m.smoke = null;
+    if (unit.good === NO_GOOD || unit.count === 0) return;
     if (unit.good === Good.horse) {
       this.#lead(unit, this.#horse(unit, m, dt), world, LED_ASIDE, LED_BEHIND);
-    } else if (unit.good !== NO_GOOD) {
+    } else {
       this.#carried(unit, model, m.rider, body, goods);
     }
     if (unit.leads !== undefined) {
@@ -926,11 +971,22 @@ export class PeopleLayer {
     world: THREE.Matrix4,
     aside: number,
     behind: number,
-    /** Which of those this unit leads: it settles the coat. */
-    seed = 1,
+    /** Which of those this unit leads, from 1. */
+    nth = 1,
   ): void {
     this.#local.makeTranslation(aside, 0, -behind).premultiply(world);
-    this.#coat(unit.id + seed).loose.add(
+    // Led off from where it stood in the stack, and back into its place
+    // there, as it stands in it: looking out from the wall.
+    const hands = unit.hands;
+    const slot = hands?.slots[nth - 1];
+    if (slot && hands!.lift > 0) {
+      this.#local.decompose(this.#at, this.#turn, this.#scale);
+      this.#at.lerp(this.#from.set(slot.x, slot.y, slot.z), hands!.lift);
+      this.#lying.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, slot.turn);
+      this.#turn.slerp(this.#lying, hands!.lift);
+      this.#local.compose(this.#at, this.#turn, this.#scale);
+    }
+    this.#horses[GOOD_COAT]!.loose.add(
       this.#local,
       unit.tint,
       playing.row,
@@ -1074,16 +1130,77 @@ export class PeopleLayer {
 
   /** One good, whose own place (in metres) `matrix` gives: its geometry is
    * in tiles. */
-  #set(
-    good: GoodId,
+  #set(good: GoodId, matrix: THREE.Matrix4, goods: GoodsLayer): void {
+    matrix.scale(this.#scale.setScalar(METRES_PER_TILE));
+    goods.add(good, matrix);
+  }
+
+  /** Takes a good's place on its carrier, as drawn, `back` of the way to
+   * where it lies in the pile, at its true size and as it lies there. */
+  #fromPile(matrix: THREE.Matrix4, slot: PileSlot, back: number): void {
+    matrix.decompose(this.#at, this.#turn, this.#scale);
+    this.#at.lerp(this.#from.set(slot.x, slot.y, slot.z), back);
+    this.#lying.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, slot.turn);
+    this.#turn.slerp(this.#lying, back);
+    this.#scale.lerp(this.#from.setScalar(1), back);
+    matrix.compose(this.#at, this.#turn, this.#scale);
+  }
+
+  /**
+   * Takes a good's place on its carrier, as drawn, to where the hoist has
+   * it: in the hand that holds it, the hand on top of it, until that lets
+   * it go on to its place; and as it lay in the pile until it is turned to
+   * the way it is carried, which a `long` thing does by way of pointing
+   * ahead, past the head. `tall` is its height, in tiles, and `sunk` how
+   * far under its place it comes to rest, until it is drawn as carried.
+   */
+  #inHand(
     matrix: THREE.Matrix4,
-    goods: GoodsLayer,
-    size = 1,
-    inTub = false,
+    hands: Hands,
+    slot: PileSlot,
+    model: PersonModel,
+    playing: Playing,
+    body: THREE.Matrix4,
+    tall: number,
+    long: boolean,
+    sunk: number,
   ): void {
-    matrix.scale(this.#scale.setScalar(METRES_PER_TILE * size));
-    if (inTub) goods.addInTub(good, matrix);
-    else goods.add(good, matrix);
+    const on = settled(hands.hoist);
+    const round = turned(hands.hoist);
+    matrix.decompose(this.#at, this.#turn, this.#scale);
+    if (on < 1) {
+      this.#at.y -= sunk;
+      // Where the wrist is drawn: the two rows blended, as the shader does.
+      const {bone, at, aside} = model.hold;
+      boneMatrixAt(model.bake, bone, playing.row, this.#grip);
+      if (playing.fade > 0) {
+        boneMatrixAt(model.bake, bone, playing.fadeRow, this.#tilt);
+        const a = this.#grip.elements;
+        const b = this.#tilt.elements;
+        for (let i = 0; i < 12; i++) a[i]! += (b[i]! - a[i]!) * playing.fade;
+      }
+      this.#from.copy(at).applyMatrix4(this.#grip);
+      this.#from.x += aside * (1 - round);
+      this.#from.y -= tall * METRES_PER_TILE;
+      this.#at.lerp(this.#from.applyMatrix4(body), 1 - on);
+      this.#scale.lerp(this.#from.setScalar(1), 1 - on);
+      if (sunk > 0) {
+        const fit = 1 - (1 - TUB_FIT) * Math.max(0, (round - 0.6) / 0.4);
+        this.#scale.x *= fit;
+        this.#scale.z *= fit;
+      }
+    }
+    this.#lying.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, slot.turn);
+    this.#turn.slerp(this.#lying, 1 - round);
+    if (long && round > 0 && round < 1) {
+      const aside = (Math.sign(model.hold.aside) * Math.PI) / 2;
+      this.#lying.setFromAxisAngle(
+        THREE.Object3D.DEFAULT_UP,
+        aside * Math.sin(Math.PI * round),
+      );
+      this.#turn.premultiply(this.#lying);
+    }
+    matrix.compose(this.#at, this.#turn, this.#scale);
   }
 
   /** What is on the boat's deck, one for one: round the four places on it,
@@ -1126,13 +1243,19 @@ export class PeopleLayer {
       for (let i = 0; i < 12; i++) a[i]! += (b[i]! - a[i]!) * playing.fade;
     }
     this.#bone.premultiply(body);
-    const look = LOOKS.get(model.key) ?? 'back';
+    const look = lookOf(model.key);
     const places = model.anchors[look];
-    const count = Math.max(1, Math.min(MOST_CARRIED, unit.count));
+    const count = Math.min(MOST_CARRIED, unit.count);
     const inTub = look === 'tubs';
     const size = inTub ? IN_TUB : look === 'slings' ? IN_SLING : 1;
     const shape = (inTub && art.tub) || art;
     const tall = shape.height * METRES_PER_TILE * size;
+    // What goes into a tub stands in it as it lay in the pile, its top
+    // where the top of the tub's load will be, and is then that load.
+    const sunk =
+      inTub && art.tub
+        ? Math.min(TUB_DEEP, (art.height - art.tub.height) * size)
+        : 0;
     for (let n = 0; n < count; n++) {
       // Round the places there are, then on top of what is there.
       const level = Math.floor(n / places.length);
@@ -1147,7 +1270,32 @@ export class PeopleLayer {
       this.#local
         .premultiply(places[n % places.length]!)
         .premultiply(this.#bone);
-      this.#set(good, this.#local, goods, size, inTub);
+      this.#local.scale(this.#scale.setScalar(METRES_PER_TILE * size));
+      // In the hand, or between it and the pile.
+      const hands = unit.hands;
+      const slot = hands?.slots[n];
+      const handled = !!slot && (hands!.hoist > 0 || hands!.taken < 1);
+      if (handled) {
+        this.#inHand(
+          this.#local,
+          hands!,
+          slot,
+          model,
+          playing,
+          body,
+          art.height,
+          art.length * METRES_PER_TILE > LONG,
+          sunk,
+        );
+        if (hands!.taken < 1)
+          this.#fromPile(this.#local, slot, 1 - hands!.taken);
+      }
+      // Until it is in its tub it is as it lay in the pile.
+      if (inTub && !(handled && settled(hands!.hoist) < 1)) {
+        goods.addInTub(good, this.#local);
+      } else {
+        goods.add(good, this.#local);
+      }
     }
   }
 

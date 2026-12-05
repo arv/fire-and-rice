@@ -61,6 +61,7 @@ export function harness(world: World, horse: Unit, leader: Unit): boolean {
     from: NO_ID,
     to: horse.id,
     phase: TO_DEST,
+    until: 0,
     shipTo: NO_ID,
     dest: NO_ID,
   });

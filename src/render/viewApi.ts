@@ -54,6 +54,10 @@ export interface MatchViewInit {
    * makes no start-up marks, which are the match's. It is seen in the
    * evening, through a camera that takes no input of its own. */
   backdrop?: BackdropEye;
+  /** How many times longer than the sim's a load takes to change hands, for
+   * a town whose people walk at their ease (render/town.ts). A match leaves
+   * this out. */
+  unhurried?: number;
 }
 
 /** Where a view behind the menu is seen from. */

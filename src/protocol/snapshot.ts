@@ -11,6 +11,7 @@ import * as Crop from '../sim/ids/cropStageEnum.ts';
 import type {BuildingTypeId, EntityId, Owner} from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {MIRRORED_GRIDS} from '../sim/map.ts';
+import {handled, type Handled} from '../sim/systems/handling.ts';
 import {awayByBuilding} from '../sim/systems/harvestLeave.ts';
 import {packLoad, trainsSlice} from '../sim/systems/logisticsJobs.ts';
 import {distributionsOf} from '../sim/systems/logisticsPriorities.ts';
@@ -38,18 +39,47 @@ import type {
   PlayerSnap,
   TroopSnap,
 } from './messages.ts';
-import {FLAG_ABILITY, FLAG_COOLING, type UnitRow} from './sabLayout.ts';
+import {
+  FLAG_ABILITY,
+  FLAG_COOLING,
+  pileFlags,
+  type UnitRow,
+} from './sabLayout.ts';
 
 function byte(v: number): number {
   return Math.max(0, Math.min(255, Math.round(v)));
 }
 
-export function unitRow(u: Unit): UnitRow {
+/** Tiles from a pile's door within which the row of somebody coming to it
+ * says so, so that it can be drawn making for the pile and not the door: a
+ * store's piles lie well to the side of its door. */
+export const PILE_APPROACH = 4;
+
+/** `hands` is what it is taking up, setting down or walking to
+ * (systems/handling.ts), if anything. */
+export function unitRow(u: Unit, hands?: Handled): UnitRow {
   let facing = 0;
   let targetDist = 0;
-  if (u.action === UnitAction.work || u.action === UnitAction.fight) {
-    const dx = u.lookX - u.x;
-    const dy = u.lookY - u.y;
+  let action: number = u.action;
+  let pile = 0;
+  let lookX = u.lookX;
+  let lookY = u.lookY;
+  let looks = u.action === UnitAction.work || u.action === UnitAction.fight;
+  if (hands) {
+    const near =
+      Math.abs(hands.x - u.x) <= PILE_APPROACH &&
+      Math.abs(hands.y - u.y) <= PILE_APPROACH;
+    if (hands.action !== undefined) action = hands.action;
+    if (hands.action !== undefined || near) pile = hands.pile;
+    if (pile !== 0) {
+      lookX = hands.x;
+      lookY = hands.y;
+      looks = true;
+    }
+  }
+  if (looks) {
+    const dx = lookX - u.x;
+    const dy = lookY - u.y;
     const dist = Math.sqrt(dx * dx + dy * dy);
     if (dist > 0) {
       // A full turn in a byte, measured the way three.js turns about y.
@@ -66,18 +96,19 @@ export function unitRow(u: Unit): UnitRow {
     kind: u.kind,
     owner: u.owner,
     hpPct: isDead(u) ? 0 : Math.max(1, byte((u.hp / u.maxHp) * 255)),
-    action: u.action,
+    action,
     order: u.order,
     profession: u.profession,
-    carryGood: u.carryGood,
-    carryCount: byte(u.carryCount),
+    carryGood: hands?.good ?? u.carryGood,
+    carryCount: byte(hands?.count ?? u.carryCount),
     rank: byte(u.rank),
     ammo: byte(u.ammo),
     facing,
     targetDist,
     flags:
       (u.abilityOn ? FLAG_ABILITY : 0) |
-      (u.abilityCooldown > 0 ? FLAG_COOLING : 0),
+      (u.abilityCooldown > 0 ? FLAG_COOLING : 0) |
+      pileFlags(pile),
   };
 }
 
@@ -85,7 +116,8 @@ export function unitRow(u: Unit): UnitRow {
 export function unitRows(world: World): UnitRow[] {
   const rows: UnitRow[] = [];
   for (const u of world.units.values()) {
-    if (!u.inside) rows.push(unitRow(u));
+    if (!u.inside)
+      rows.push(unitRow(u, isDead(u) ? undefined : handled(world, u)));
   }
   return rows;
 }

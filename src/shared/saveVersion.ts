@@ -16,10 +16,14 @@
  * unit's hands, and a job may be the leading of a horse: a save from before
  * has horses at work alone, which no longer means anything.
  *
+ * 104: a job and a gathering trip have phases for the load changing hands,
+ * which an older build would not know what to do with (and its own saves
+ * have no carrier standing at a pile).
+ *
  * A module of its own so the menu can mark a file it cannot open without
  * pulling the serializer into the main thread's bundle.
  */
-export const WORLD_SAVE_VERSION = 103;
+export const WORLD_SAVE_VERSION = 104;
 
 /** Can this build open a file written in that format? */
 export function canReadSave(version: number): boolean {

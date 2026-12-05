@@ -24,6 +24,7 @@ import * as Job from '../../sim/ids/professionIdEnum.ts';
 import {bakeBones, bakePoses, type BoneBake} from '../walker/bakeBones.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {bakeGroup, bakeMesh, merged} from './bake.ts';
+import {holdOf, lookOf} from './carryClips.ts';
 import {clipsFor, workStyles, type Mover, type Role} from './clips.ts';
 import {horseClips} from './horseGait.ts';
 import {rigOf} from './rig.ts';
@@ -56,6 +57,10 @@ export interface PersonModel {
   /** The left hand's bone, and its joint in that bone's bind space. */
   hand: number;
   handAt: THREE.Vector3;
+  /** The hand that takes a load up (art/carryClips.ts): its bone and its
+   * wrist there, and how far to the left of the wrist the middle of the load
+   * is as the hands come down on it, in metres. */
+  hold: {bone: number; at: THREE.Vector3; aside: number};
   anchors: Anchors;
   triangles: number;
 }
@@ -257,10 +262,11 @@ function anchorsOf(
   return {
     // Both from designs/units/carrier.ts. The tubs are measured on the pole's
     // piece: their middles stand 0.58 to each side, and their rims 0.51 under
-    // the joint.
-    tubs: [at(0.58, -0.56, -0.055), at(-0.58, -0.56, -0.055)],
+    // the joint. The right is filled first: that is the hand that takes a
+    // load (carryClips.ts).
+    tubs: [at(-0.58, -0.56, -0.055), at(0.58, -0.56, -0.055)],
     // The cords end 0.48 under the joint, one 0.19 to each side of there.
-    slings: [at(0.58, -0.47, -0.055), at(-0.58, -0.47, -0.055)],
+    slings: [at(-0.58, -0.47, -0.055), at(0.58, -0.47, -0.055)],
     // The top of the frame's ledge.
     frame: [at(0, -0.295, -0.325)],
     back: [at(0, -0.14, -0.34)],
@@ -314,6 +320,16 @@ async function person(
     works,
     swing: swingOf(recipe),
     tool,
+    carries: lookOf(recipe.key),
+  };
+  const grip = holdOf(mover.swing);
+  const gripBone = index(`hand_${grip.side}`);
+  const hold = {
+    bone: gripBone,
+    at: jointAt(body, `hand_${grip.side}`).applyMatrix4(
+      toBind(skeleton, gripBone),
+    ),
+    aside: grip.side === 'r' ? grip.apart : -grip.apart,
   };
   const bake = bakePoses(unit, skeleton, clipsFor(rigOf(unit), mover), FPS);
   return {
@@ -324,6 +340,7 @@ async function person(
     chest,
     hand,
     handAt,
+    hold,
     anchors,
     triangles: geometry.index!.count / 3,
   };
