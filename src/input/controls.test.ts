@@ -1616,7 +1616,7 @@ describe('back', () => {
     expect(back()).toBe(false);
   });
 
-  it('puts an open build menu away before anything else', () => {
+  it('puts an open build menu away before it lets go of what is selected', () => {
     const h = setup();
     h.man(5, 5);
     h.selectAll();
