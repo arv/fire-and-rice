@@ -18,8 +18,8 @@
  * - A tap selects; with people selected, a tap on the ground is a half
  *   attack-move, and a second one there a full one (orders.ts). A dragging
  *   finger is the camera's, and so are two, but for one dragging a building
- *   to turn it, which holds the camera still; a second finger calls that
- *   off.
+ *   to turn it, or drawing the band it was armed for (the HUD's button),
+ *   which hold the camera still; a second finger calls either off.
  * - Ctrl+1…0 makes a control group, Shift+1…0 adds to one, 1…0 selects it,
  *   and the same number again goes there.
  * - B, a category's letter, then a building's picks it up to be placed
@@ -28,8 +28,9 @@
  *   A click puts it down; a press and a drag holds it on the spot and turns
  *   its door after the pointer, to go down at that angle when let go. Escape
  *   or the right button calls the drag off.
- * - Space pauses; Escape backs out, and with nothing left to back out of
- *   leaves full screen (ui/fullscreen.ts).
+ * - Space pauses; Escape backs out a step, as the HUD's button does for a
+ *   finger, and with nothing left to back out of leaves full screen
+ *   (ui/fullscreen.ts).
  */
 import type {WorldMirror} from '../app/mirror';
 import type {BuildingSnap} from '../protocol/messages';
@@ -70,6 +71,7 @@ import {guardEsc, leaveFullscreen} from '../ui/fullscreen';
 import {reachArea, reachOf, type ReachSubject} from '../ui/reachView';
 import {standingNow} from '../ui/standing';
 import {
+  bandArm,
   buildChord,
   myPlayerId,
   orderMode,
@@ -79,6 +81,7 @@ import {
   players,
   selectedBuilding,
   selectedUnits,
+  setBandArm,
   setBuildChord,
   setGroupChips,
   setMenuTab,
@@ -191,7 +194,10 @@ interface Turning {
 export class Controls {
   #init: ControlsInit;
   #off = new AbortController();
-  #press: {x: number; y: number} | null = null;
+  /** The left button or a finger down on the map with nothing in hand.
+   * `band` is whether its drag draws the band: a mouse's does, a finger's
+   * only when armed for it, being the camera's otherwise. */
+  #press: {x: number; y: number; band: boolean} | null = null;
   #pointer: {x: number; y: number} | null = null;
   #band = document.createElement('div');
   #groups = new ControlGroups();
@@ -268,8 +274,12 @@ export class Controls {
   /** Once a frame: keep the ghost under the pointer and drop what died. */
   frame(now: number): void {
     // A building picked from the menu takes the next click from any armed
-    // order: two things cannot both claim it.
-    if (placing() !== null && orderMode() !== null) setOrderMode(null);
+    // order, and the next drag from an armed band: two things cannot both
+    // claim it.
+    if (placing() !== null) {
+      if (orderMode() !== null) setOrderMode(null);
+      setBandArm(false);
+    }
     this.#canvasCursor();
     this.#ghost();
     this.#aimArea();
@@ -381,9 +391,38 @@ export class Controls {
       if (mode === 'volley' && this.#squad().gunners.length === 0) return;
       setBuildChord(null);
       setPlacing(null);
+      setBandArm(false);
       this.#lastTap = null;
     }
     setOrderMode(mode);
+  }
+
+  /** Arm a finger's next drag to draw the band, or disarm. It takes the
+   * place of whatever else was waiting for the map to be touched. */
+  armBand(on: boolean): void {
+    if (on) {
+      setBuildChord(null);
+      setPlacing(null);
+      this.arm(null);
+      this.#lastTap = null;
+    }
+    setBandArm(on);
+  }
+
+  /** One step back out of what is under way: a build chord, an armed band
+   * or order, the building in hand, then what is selected. False with
+   * nothing to back out of. Escape and the HUD's button both come here. */
+  back(): boolean {
+    const chord = buildChord();
+    // One step at a time: the category first, then the chord.
+    if (chord) setBuildChord(chord.tab === null ? null : {tab: null});
+    else if (bandArm()) setBandArm(false);
+    else if (orderMode() !== null) this.arm(null);
+    else if (placing() !== null) setPlacing(null);
+    else if (selectedUnits().length > 0 || selectedBuilding() !== null) {
+      this.#select([], -1);
+    } else return false;
+    return true;
   }
 
   /** The selected soldiers hold where they stand. */
@@ -1017,10 +1056,17 @@ export class Controls {
     });
   }
 
-  /** The drag that turns a building is not also the camera's. */
   #setTurning(turning: Turning | null): void {
     this.#turning = turning;
-    this.#init.view.holdCamera(turning !== null);
+    this.#claimDrag();
+  }
+
+  /** The drag that turns a building or draws the band is not also the
+   * camera's. */
+  #claimDrag(): void {
+    this.#init.view.holdCamera(
+      this.#turning !== null || this.#press?.band === true,
+    );
   }
 
   /** Once it has travelled, turn the door after the pointer. */
@@ -1127,10 +1173,11 @@ export class Controls {
     // A second button during a move is nothing.
     if (this.#moving) return;
     this.#init.canvas.setPointerCapture(e.pointerId);
-    this.#press = {x: e.clientX, y: e.clientY};
-    // A finger's drag is the camera's.
-    const grip =
-      e.pointerType === 'touch' ? null : this.#ringAt(e.clientX, e.clientY);
+    // A finger's drag is the camera's, unless the band was armed for it.
+    const finger = e.pointerType === 'touch';
+    this.#press = {x: e.clientX, y: e.clientY, band: !finger || bandArm()};
+    this.#claimDrag();
+    const grip = finger ? null : this.#ringAt(e.clientX, e.clientY);
     this.#onRing = grip && {id: this.#movable()!.id, ...grip};
   }
 
@@ -1151,13 +1198,12 @@ export class Controls {
       const {x, y} = this.#press;
       if (Math.hypot(e.clientX - x, e.clientY - y) <= CLICK_SLOP) return;
       this.#onRing = null;
-      this.#press = null;
+      this.#endBand();
       this.#lastClick = null;
       this.#startMoving(ring.id, 0, ring, e.clientX, e.clientY);
       return;
     }
-    // A dragging finger draws no band: it is the camera's.
-    if (!this.#press || e.pointerType === 'touch') return;
+    if (!this.#press?.band) return;
     const {x, y} = this.#press;
     this.#band.hidden = false;
     Object.assign(this.#band.style, {
@@ -1171,6 +1217,7 @@ export class Controls {
   #endBand(): void {
     this.#press = null;
     this.#band.hidden = true;
+    this.#claimDrag();
   }
 
   /** The gesture was taken away: nothing it was building up happens. */
@@ -1207,18 +1254,24 @@ export class Controls {
     const press = this.#press;
     if (!press) return;
     this.#endBand();
-    const travelled = Math.hypot(e.clientX - press.x, e.clientY - press.y);
-    if (e.pointerType === 'touch') {
-      if (travelled <= TOUCH_SLOP) this.#tap(e.clientX, e.clientY);
-      return;
-    }
-    if (travelled > CLICK_SLOP) {
-      // A band is not the first half of a double click.
+    const finger = e.pointerType === 'touch';
+    const still =
+      Math.hypot(e.clientX - press.x, e.clientY - press.y) <=
+      (finger ? TOUCH_SLOP : CLICK_SLOP);
+    // Armed for one drag, which this was, or a tap in its place.
+    if (finger && press.band) setBandArm(false);
+    if (!still && press.band) {
+      // A band is not the first half of a double click or a second tap.
       this.#lastClick = null;
+      this.#lastTap = null;
       const caught = this.#init.view
         .unitsInRect(press.x, press.y, e.clientX, e.clientY)
         .filter(id => this.#isOwn(id));
       this.#select(combine(selectedUnits(), caught, e.shiftKey, false), -1);
+      return;
+    }
+    if (finger) {
+      if (still) this.#tap(e.clientX, e.clientY);
       return;
     }
     const at = this.#init.view.pick(e.clientX, e.clientY);
@@ -1334,15 +1387,8 @@ export class Controls {
         this.#abort();
         return;
       }
-      const chord = buildChord();
-      // One step at a time: the category first, then the chord.
-      if (chord) setBuildChord(chord.tab === null ? null : {tab: null});
-      else if (orderMode() !== null) this.arm(null);
-      else if (placing() !== null) setPlacing(null);
-      else if (selectedUnits().length > 0 || selectedBuilding() !== null)
-        this.#select([], -1);
       // Not on a repeat: a key held down is the browser's way out.
-      else if (!e.repeat) leaveFullscreen();
+      if (!this.back() && !e.repeat) leaveFullscreen();
     } else if (e.code === 'Space') {
       // A focused button answers Space by itself.
       if (e.target instanceof HTMLButtonElement) return;

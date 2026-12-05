@@ -61,6 +61,9 @@ export const [selectedBuilding, setSelectedBuilding] =
   createSignal<BuildingSnap | null>(null);
 /** The order waiting for the click that names its spot, or null. */
 export const [orderMode, setOrderMode] = createSignal<OrderMode | null>(null);
+/** A finger's next drag draws a selection band and leaves the camera where
+ * it is (input/controls.ts). A mouse's always does. */
+export const [bandArm, setBandArm] = createSignal(false);
 /** The building the player is aiming, or null. */
 const [placingType, setPlacingType] = createSignal<BuildingTypeId | null>(null);
 export const placing = placingType;
@@ -187,6 +190,7 @@ export function resetMatchState(): void {
   setMenuTab(Tab.materials);
   setBuildChord(null);
   setOrderMode(null);
+  setBandArm(false);
   setWorkAim(null);
   setPlacingProblem(null);
   setOwnedTypes(new Set<BuildingTypeId>());

@@ -56,4 +56,9 @@ export interface HudHooks {
   onShowOwn(type: BuildingTypeId): void;
   /** Select a control group; twice in quick succession also goes there. */
   onGroup(digit: number): void;
+  /** Arm a finger's next drag to draw the selection band, or disarm. */
+  onBand(on: boolean): void;
+  /** One step back, as Escape: out of an armed band or order, the building
+   * in hand, then the selection. */
+  onBack(): void;
 }

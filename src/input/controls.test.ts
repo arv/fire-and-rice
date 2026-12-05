@@ -26,6 +26,7 @@ import {blankMap, playMin} from '../sim/map';
 import {bareWorld} from '../sim/testUtils';
 import {spawnUnit} from '../sim/world';
 import {
+  bandArm,
   buildChord,
   menuTab,
   notice,
@@ -37,6 +38,7 @@ import {
   selectedUnits,
   setNotice,
   setOwnedTypes,
+  setPlacing,
   setPlayers,
   workAim,
 } from '../ui/store';
@@ -1261,5 +1263,172 @@ describe('a work area', () => {
     h.click(20, 20);
     h.right(26, 20);
     expect(h.sent).toEqual([]);
+  });
+});
+
+describe('a band armed for a finger', () => {
+  const {woodcutter} = BuildingTypeId;
+  const touch = {pointerType: 'touch'};
+  /** Two spearmen of mine and a carrier further off, with the band armed. */
+  function armed() {
+    const h = setup();
+    const near = [h.man(5, 5), h.man(8, 6)];
+    const far = h.man(30, 30, settler);
+    h.controls.armBand(true);
+    expect(bandArm()).toBe(true);
+    return {...h, near, far};
+  }
+  const drag = (
+    h: ReturnType<typeof setup>,
+    from: [number, number],
+    to: [number, number],
+  ): void => {
+    h.fire('pointerdown', {...at(...from), ...touch});
+    h.fire('pointermove', {...at(...to), ...touch});
+  };
+
+  it('draws the band, holds the camera, and selects who is inside', () => {
+    const h = armed();
+    drag(h, [2, 2], [12, 12]);
+    expect(h.bandShown()).toBe(true);
+    expect(h.cameraHeld()).toBe(true);
+    h.fire('pointerup', {...at(12, 12), ...touch});
+    expect(selectedUnits()).toEqual(h.near);
+    expect(h.bandShown()).toBe(false);
+    expect(h.cameraHeld()).toBe(false);
+    expect(h.sent).toEqual([]);
+  });
+
+  it('is for one drag: the next is the camera’s again', () => {
+    const h = armed();
+    drag(h, [2, 2], [12, 12]);
+    h.fire('pointerup', {...at(12, 12), ...touch});
+    expect(bandArm()).toBe(false);
+    drag(h, [20, 20], [40, 40]);
+    expect(h.bandShown()).toBe(false);
+    expect(h.cameraHeld()).toBe(false);
+    h.fire('pointerup', {...at(40, 40), ...touch});
+    expect(selectedUnits()).toEqual(h.near);
+  });
+
+  it('takes the place of the people selected before', () => {
+    const h = armed();
+    h.tap(30, 30);
+    expect(selectedUnits()).toEqual([h.far]);
+    h.controls.armBand(true);
+    drag(h, [2, 2], [12, 12]);
+    h.fire('pointerup', {...at(12, 12), ...touch});
+    expect(selectedUnits()).toEqual(h.near);
+    // Nobody was sent anywhere by the drag.
+    expect(h.sent).toEqual([]);
+  });
+
+  it('is spent by a tap, which is still a tap', () => {
+    const h = armed();
+    h.tap(30, 30);
+    expect(selectedUnits()).toEqual([h.far]);
+    expect(bandArm()).toBe(false);
+  });
+
+  it('is called off by a second finger, and waits for the next drag', () => {
+    const h = armed();
+    drag(h, [2, 2], [12, 12]);
+    h.fire('pointerdown', {
+      ...at(20, 20),
+      ...touch,
+      pointerId: 2,
+      isPrimary: false,
+    });
+    expect(h.bandShown()).toBe(false);
+    // The two are a pinch.
+    expect(h.cameraHeld()).toBe(false);
+    h.fire('pointerup', {...at(12, 12), ...touch});
+    expect(selectedUnits()).toEqual([]);
+    expect(bandArm()).toBe(true);
+  });
+
+  it('puts back the building in hand and the order that waited', () => {
+    const h = setup();
+    h.man(5, 5);
+    h.selectAll();
+    h.key('a');
+    expect(orderMode()).toBe('attack');
+    h.controls.armBand(true);
+    expect(orderMode()).toBeNull();
+    h.type('bmw');
+    expect(placing()).toBe(woodcutter);
+    h.controls.armBand(true);
+    expect(placing()).toBeNull();
+    expect(bandArm()).toBe(true);
+  });
+
+  it('gives way to an order armed after it, and to a building picked up', () => {
+    const h = setup();
+    h.man(5, 5);
+    h.selectAll();
+    h.controls.armBand(true);
+    h.key('a');
+    expect(bandArm()).toBe(false);
+    expect(orderMode()).toBe('attack');
+    h.key('Escape');
+    h.controls.armBand(true);
+    // The build menu's card, which only writes the store.
+    setPlacing(woodcutter);
+    h.controls.frame(now);
+    expect(bandArm()).toBe(false);
+    expect(placing()).toBe(woodcutter);
+  });
+
+  it('leaves a mouse its band as it was', () => {
+    const h = armed();
+    h.fire('pointerdown', at(2, 2));
+    h.fire('pointermove', at(12, 12));
+    expect(h.bandShown()).toBe(true);
+    h.fire('pointerup', at(12, 12));
+    expect(selectedUnits()).toEqual(h.near);
+    // Armed for a finger, and still waiting for one.
+    expect(bandArm()).toBe(true);
+  });
+});
+
+describe('back', () => {
+  it('goes out a step at a time, and says when there is nothing left', () => {
+    const h = setup();
+    h.man(5, 5);
+    h.selectAll();
+    h.key('a');
+    expect(h.controls.back()).toBe(true);
+    expect(orderMode()).toBeNull();
+    expect(selectedUnits()).toHaveLength(1);
+    h.type('bmw');
+    expect(h.controls.back()).toBe(true);
+    expect(placing()).toBeNull();
+    expect(selectedUnits()).toHaveLength(1);
+    h.controls.armBand(true);
+    expect(h.controls.back()).toBe(true);
+    expect(bandArm()).toBe(false);
+    expect(selectedUnits()).toHaveLength(1);
+    expect(h.controls.back()).toBe(true);
+    expect(selectedUnits()).toEqual([]);
+    expect(h.controls.back()).toBe(false);
+  });
+
+  it('lets go of a selected building', () => {
+    const h = setup();
+    h.building(900, 30, 40, ME);
+    h.tap(30, 40);
+    expect(selectedBuilding()?.id).toBe(900);
+    expect(h.controls.back()).toBe(true);
+    expect(selectedBuilding()).toBeNull();
+  });
+
+  it('is how a finger lets people go, whose tap on the ground sends them', () => {
+    const h = setup();
+    const soldier = h.man(5, 5);
+    h.tap(5, 5);
+    h.tap(30, 40);
+    expect(selectedUnits()).toEqual([soldier]);
+    h.controls.back();
+    expect(selectedUnits()).toEqual([]);
   });
 });

@@ -428,6 +428,8 @@ export async function runMatch(
             }
           : {}),
         onGroup: digit => controls.recall(digit),
+        onBand: on => controls.armBand(on),
+        onBack: () => void controls.back(),
         onJump: jump,
         onShowOwn: type => {
           const own = [...mirror.buildings.values()].find(

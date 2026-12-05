@@ -22,6 +22,7 @@ import './stack.css';
 import {BuildingPanel} from './BuildingPanel';
 import {PLACEMENT_WORDS, footprintWords, siteWords} from './buildLock';
 import {BuildMenu} from './BuildMenu';
+import {coarsePointer} from './coarsePointer';
 import {DistributionWindow} from './Distribution';
 import {EndScreen, SurrenderDialog} from './EndScreen';
 import {countdownLine, stillPlaying} from './endView';
@@ -34,6 +35,7 @@ import {useMe} from './standing';
 import {StatisticsWindow} from './Statistics';
 import {
   army,
+  bandArm,
   debugLines,
   groupChips,
   myPlayerId,
@@ -45,6 +47,7 @@ import {
   placingProblem,
   rotatePlacing,
   players,
+  selectedBuilding,
   selectedUnits,
   simTick,
   unitFaces,
@@ -461,6 +464,47 @@ function PlacingHint(): JSX.Element {
   );
 }
 
+/** For fingers, what a mouse does with a drag and a keyboard with Escape:
+ * draw a band round people, and back out of what is under way. */
+function TouchRail(props: {hooks: HudHooks}): JSX.Element {
+  const underWay = (): boolean =>
+    bandArm() ||
+    orderMode() !== null ||
+    placing() !== null ||
+    selectedUnits().length > 0 ||
+    selectedBuilding() !== null;
+  return (
+    <Show when={coarsePointer()}>
+      <div class="touch-rail panel" role="group" aria-label="Touch">
+        <TipButton
+          aria-label="Band select"
+          aria-pressed={bandArm()}
+          tip={{
+            title: 'Band select',
+            text: 'Then drag a box round your people. The map keeps still for that one drag.',
+          }}
+          onClick={() => props.hooks.onBand(!bandArm())}
+        >
+          <Glyph name="band" />
+        </TipButton>
+        {/* Always there, so that nothing moves when there is something to
+            back out of. */}
+        <TipButton
+          aria-label="Back"
+          inactive={!underWay()}
+          tip={{
+            title: 'Back',
+            text: 'Out of an order or a band that waits, then the building in hand, then what is selected.',
+          }}
+          onClick={() => props.hooks.onBack()}
+        >
+          <Glyph name="close" />
+        </TipButton>
+      </div>
+    </Show>
+  );
+}
+
 function Groups(props: {hooks: HudHooks}): JSX.Element {
   return (
     <div class="groups" role="toolbar" aria-label="Control groups">
@@ -603,6 +647,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
           <ArmyPanel hooks={props.hooks} />
           <Groups hooks={props.hooks} />
         </div>
+        <TouchRail hooks={props.hooks} />
       </div>
       <Show when={props.hooks.onCommand && playing()}>
         <SurrenderDialog hooks={props.hooks} />
