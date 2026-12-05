@@ -37,6 +37,7 @@ import {
   type Infer,
 } from '../schema.ts';
 import {isDead, type Building, type Unit, type World} from '../world.ts';
+import {isHeap, type Place} from './logisticsHeaps.ts';
 import {consignments} from './shippingState.ts';
 import {defineSlice, getSlice} from './system.ts';
 import {gearOf, isTrainee, traineesSlice} from './trainees.ts';
@@ -239,13 +240,14 @@ export function reserved(
   return b.out.get(bookingKey(building, good)) ?? 0;
 }
 
-export function isStore(b: Building): boolean {
-  return buildingDef(b.type).store !== 'none';
+export function isStore(b: Place): boolean {
+  return !isHeap(b) && buildingDef(b.type).store !== 'none';
 }
 
 /** The pile a building gives goods out of: its shelves if it is a store,
- * else the stack at its door. */
-export function supplyPile(b: Building): Building['stock'] {
+ * else the stack at its door; a heap's is all it has. */
+export function supplyPile(b: Place): Building['stock'] {
+  if (isHeap(b)) return b.goods;
   return isStore(b) ? b.stock : b.outputs;
 }
 
@@ -269,11 +271,7 @@ export function deliveryPile(
 /** What a building has to give that nobody has booked. Anything else that
  * spends from a store (recruiting, soldiers) must ask this, or a carrier
  * arrives to an empty shelf. */
-export function unreserved(
-  b: Bookings,
-  building: Building,
-  good: GoodId,
-): number {
+export function unreserved(b: Bookings, building: Place, good: GoodId): number {
   return goodCount(supplyPile(building), good) - reserved(b, building.id, good);
 }
 

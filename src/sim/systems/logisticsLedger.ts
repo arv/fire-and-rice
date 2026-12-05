@@ -20,6 +20,7 @@ import type {GoodId, Owner} from '../ids/types.ts';
 import {counts, record, type Infer} from '../schema.ts';
 import type {Building, Unit, World} from '../world.ts';
 import {noteMade, noteUsed} from './history.ts';
+import {heapsSlice} from './logisticsHeaps.ts';
 import {
   deliveryPile,
   packLoad,
@@ -162,6 +163,10 @@ export function countGoods(world: World): GoodAmounts {
   }
   for (const lines of getSlice(world, cargoSlice).values()) {
     for (const line of lines) addGoods(total, line.good, line.count);
+  }
+  // Goods lying where a building was pulled down.
+  for (const heap of getSlice(world, heapsSlice).values()) {
+    for (const [good, n] of goodEntries(heap.goods)) addGoods(total, good, n);
   }
   for (const id of getSlice(world, trainsSlice).keys()) {
     for (const [good, n] of goodEntries(packLoad(world, id))) {

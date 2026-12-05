@@ -37,6 +37,7 @@ import {
   type World,
 } from '../world.ts';
 import {joinCrew, wantsCrew} from './constructionCrew.ts';
+import {placeOf, tickHeaps, heapsSlice, type Place} from './logisticsHeaps.ts';
 import {
   CREW,
   deliveryPile,
@@ -100,7 +101,7 @@ function stillGood(world: World, unit: Unit | undefined, job: Job): boolean {
   }
   if (job.kind === CREW && !wantsCrew(world, to)) return false;
   if (stillToLoad(job)) {
-    const from = findBuilding(world, job.from);
+    const from = placeOf(world, job.from);
     if (!from || goodCount(supplyPile(from), job.good as never) < job.count) {
       return false;
     }
@@ -129,7 +130,7 @@ function arrive(world: World): void {
     if (world.tick < job.until) continue;
     const unit = world.units.get(unitId)!;
     if (job.phase === LOADING) {
-      takeUp(world, unit, job, findBuilding(world, job.from)!);
+      takeUp(world, unit, job, placeOf(world, job.from)!);
       continue;
     }
     if (job.phase === UNLOADING) {
@@ -153,8 +154,10 @@ function arrive(world: World): void {
     }
     if (isWalking(unit)) continue;
     const loading = job.phase === TO_SOURCE;
-    const b = findBuilding(world, loading ? job.from : job.to)!;
-    const door = doorIdx(world, b);
+    const at = loading
+      ? placeOf(world, job.from)!
+      : findBuilding(world, job.to)!;
+    const door = doorIdx(world, at);
     if (tileOf(world, unit) !== door) {
       if (!walkRoute(world, unit, door)) jobs.delete(unitId);
       continue;
@@ -164,6 +167,8 @@ function arrive(world: World): void {
       job.until = world.tick + handlingOf(job.good as GoodId).reach;
       continue;
     }
+    // Only buildings are brought to.
+    const b = at as Building;
     if (job.kind !== HAUL) {
       if (job.kind === ENLIST) takeUpPost(world, unit, b);
       else joinCrew(world, unit, b);
@@ -186,7 +191,7 @@ function arrive(world: World): void {
 
 /** A carrier has hold of its load: the good leaves the pile for its hands,
  * and it lifts it on before it walks. */
-function takeUp(world: World, unit: Unit, job: Job, b: Building): void {
+function takeUp(world: World, unit: Unit, job: Job, b: Place): void {
   const good = job.good as GoodId;
   const pile = supplyPile(b);
   if (goodCount(pile, good) < job.count) {
@@ -383,6 +388,7 @@ function gatherIdle(world: World): void {
 function tickLogistics(world: World): void {
   dropBadJobs(world);
   arrive(world);
+  tickHeaps(world);
   tickTrains(world);
   // Seats take turns, so their matching does not all land on one tick.
   for (const player of world.players) {
@@ -404,6 +410,7 @@ export function logisticsSystem(): System {
       ledgerSlice,
       prioritiesSlice,
       stackSinceSlice,
+      heapsSlice,
       idleSinceSlice,
       trainsSlice,
     ],

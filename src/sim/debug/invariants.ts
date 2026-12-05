@@ -21,6 +21,7 @@ import {NO_ID} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {isCoast, recomputeTileBlocked} from '../map.ts';
+import {placeOf} from '../systems/logisticsHeaps.ts';
 import {
   bookingKey,
   bookings,
@@ -157,8 +158,8 @@ function checkHauling(world: World, violations: string[]): void {
       violations.push(`${name}: carries ${unit.carryGood}, not ${expected}`);
     }
     if (stillToLoad(job)) {
-      const from = findBuilding(world, job.from);
-      if (!from) violations.push(`${name}: from a building that is gone`);
+      const from = placeOf(world, job.from);
+      if (!from) violations.push(`${name}: from a place that is gone`);
     }
   }
 
