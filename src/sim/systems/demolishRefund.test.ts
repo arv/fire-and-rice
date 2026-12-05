@@ -1,6 +1,7 @@
 /** The refund for a demolished building is left where it stood and carried
  * to a store like any other load (Erik, 2026-12-05). */
 import {describe, expect, it} from 'vitest';
+import {snapHeaps} from '../../protocol/snapshot.ts';
 import {tileIdx} from '../../shared/grid.ts';
 import {checkInvariants} from '../debug/invariants.ts';
 import {spawnSettlers, village, type Village} from '../debug/scenario.ts';
@@ -165,5 +166,23 @@ describe('the demolish refund', () => {
     run(v.world, 2 * MINUTE);
     expect(heapsOf(v.world, 0)).toEqual([]);
     expect(logs(v)).toBe(before + 1);
+  });
+
+  it('is told to the view as goods on a tile, and gone from it once carried', () => {
+    const v = village();
+    const b = hut(v);
+    const door = doorIdx(v.world, b);
+    const size = v.world.map.size;
+    demolish(v, b);
+    expect(snapHeaps(v.world)).toMatchObject([
+      {
+        owner: 0,
+        x: door % size,
+        y: (door / size) | 0,
+        goods: {[GoodId.log]: 1},
+      },
+    ]);
+    run(v.world, 2 * MINUTE);
+    expect(snapHeaps(v.world)).toEqual([]);
   });
 });

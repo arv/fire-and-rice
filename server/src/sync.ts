@@ -27,6 +27,7 @@ import {BuildingFeed} from '../../src/protocol/buildingFeed.ts';
 import {HotEncoder} from '../../src/protocol/hotCodec.ts';
 import type {
   Cargo,
+  HeapSnap,
   BuildingSnap,
   MapSnapshot,
   PlayerSnap,
@@ -36,6 +37,7 @@ import {
   garrisons,
   snapBuilding,
   snapCargo,
+  snapHeaps,
   snapMap,
   snapPlayers,
   unitRows,
@@ -107,6 +109,7 @@ export class SeatView {
   lastMiscBody = '';
   lastWeatherBody = '';
   lastCargoBody = '';
+  lastHeapsBody = '';
   /** Whether the seat, now that it sees everything (seesAll), has had the
    * ground the fog held back. */
   liftedFog = false;
@@ -377,6 +380,7 @@ export function sendInit(room: Room, seat: Seat): void {
   view.lastMiscBody = '';
   view.lastWeatherBody = '';
   view.lastCargoBody = '';
+  view.lastHeapsBody = '';
   send(
     seat,
     encodeInit(world.tick, seat.playerId, view.known, view.vision.explored, {
@@ -521,6 +525,7 @@ export function sendStruct(
   let players: PlayerSnap[] | undefined;
   let snaps: Map<EntityId, BuildingSnap> | undefined;
   let boats: Cargo[] | undefined;
+  let lying: HeapSnap[] | undefined;
   /** The same for every seat, wherever the storm is. */
   let weatherBody: string | undefined;
   for (const seat of room.seats) {
@@ -590,6 +595,17 @@ export function sendStruct(
       }),
     );
     const cargoChanged = cargoBody !== view.lastCargoBody;
+    // Goods lying out in the open show to whoever can see the tile.
+    lying ??= snapHeaps(world);
+    const heapsBody = JSON.stringify(
+      lying.filter(
+        h =>
+          spectator ||
+          h.owner === seat.playerId ||
+          view.vision.canSee(h.x + 0.5, h.y + 0.5),
+      ),
+    );
+    const heapsChanged = heapsBody !== view.lastHeapsBody;
     // The debug overlay only while this seat's is open (the {t:'debug'}
     // lobby message), and then it counts as news every interval.
     const debug = seat.wantsDebug
@@ -603,6 +619,7 @@ export function sendStruct(
       !miscChanged &&
       !weatherChanged &&
       !cargoChanged &&
+      !heapsChanged &&
       !stats &&
       debug === undefined
     ) {
@@ -612,6 +629,7 @@ export function sendStruct(
     view.lastMiscBody = miscBody;
     view.lastWeatherBody = weatherBody;
     view.lastCargoBody = cargoBody;
+    view.lastHeapsBody = heapsBody;
     let body =
       `{"mapDeltas":${JSON.stringify(mapDeltas)}` +
       `,"admin":${JSON.stringify(world.admin)}` +
@@ -622,6 +640,7 @@ export function sendStruct(
     if (playersChanged) body += `,"players":${playersBody}`;
     if (weatherChanged) body += `,"weather":${weatherBody}`;
     if (cargoChanged) body += `,"cargo":${cargoBody}`;
+    if (heapsChanged) body += `,"heaps":${heapsBody}`;
     if (stats) body += `,"stats":${JSON.stringify(stats)}`;
     if (debug) body += `,"debug":${JSON.stringify(debug)}`;
     body += '}';

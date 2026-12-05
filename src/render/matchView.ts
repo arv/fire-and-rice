@@ -25,6 +25,7 @@ import {FramesInFlight} from './framesInFlight.ts';
 import {GoodsLayer} from './goodsLayer.ts';
 import {GrassField} from './grassField.ts';
 import {Ground} from './ground.ts';
+import {Heaps} from './heaps.ts';
 import {rayGround} from './heights.ts';
 import {Markers} from './markers.ts';
 import {
@@ -331,6 +332,7 @@ export function createMatchView(
     smoke: landscape.smoke,
     fire: landscape.fire,
   });
+  const heaps = new Heaps(world.map, fog, viewer, good => goods.pile(good));
   const peopleArt = art.peopleLayer(fog);
   const people = new People(
     world.map,
@@ -635,6 +637,7 @@ export function createMatchView(
       landscape.refresh(tiles, world.buildings, msg ? gameMs : null);
       let seasonal = false;
       if (msg?.cargo) people.carrying(msg.cargo);
+      if (msg?.heaps) heaps.set(msg.heaps);
       if (msg) {
         seasonal = setYear(msg.tick);
         if (msg.weather) weather.set(msg.weather);
@@ -745,6 +748,7 @@ export function createMatchView(
       people.frame(units, nowMs, frustum, goods, pace, gameMs);
       landscape.begin(gameMs, frustum);
       buildings.frame(gameMs, goods, markers, frustum);
+      heaps.frame(goods);
       marks.waiting(buildings.waiting);
       landscape.frame(gameMs, frustum, camera.target.x, camera.target.z);
       grass?.frame(frustum);
@@ -891,6 +895,7 @@ export function createMatchView(
       fogWanted = withFog;
       fog.watch(seat);
       buildings.watch(seat);
+      heaps.watch(seat);
       people.watch(seat);
       settleFog();
       units.poll(performance.now());

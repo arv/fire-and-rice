@@ -13,6 +13,7 @@ import {
   snapBuildings,
   snapMap,
   snapCargo,
+  snapHeaps,
   snapPlayers,
   unitRows,
 } from '../protocol/snapshot';
@@ -434,6 +435,7 @@ let lastPlayersBody = '';
 let lastMiscBody = '';
 let lastWeatherBody = '';
 let lastCargoBody = '';
+let lastHeapsBody = '';
 
 /**
  * Draw up and post a structural frame, and never throw out of it.
@@ -492,6 +494,9 @@ function postStructuralOrThrow(): void {
   const cargo = snapCargo(world);
   const cargoBody = JSON.stringify(cargo);
   const cargoChanged = cargoBody !== lastCargoBody;
+  const heaps = snapHeaps(world);
+  const heapsBody = JSON.stringify(heaps);
+  const heapsChanged = heapsBody !== lastHeapsBody;
   if (
     mapDeltas.length === 0 &&
     events.length === 0 &&
@@ -500,6 +505,7 @@ function postStructuralOrThrow(): void {
     !miscChanged &&
     !weatherChanged &&
     !cargoChanged &&
+    !heapsChanged &&
     !stats &&
     debug === undefined
   ) {
@@ -509,6 +515,7 @@ function postStructuralOrThrow(): void {
   lastMiscBody = miscBody;
   lastWeatherBody = weatherBody;
   lastCargoBody = cargoBody;
+  lastHeapsBody = heapsBody;
   const msg: StructuralUpdate = {
     type: WorkerToMainKind.structural,
     tick: world.tick,
@@ -521,6 +528,7 @@ function postStructuralOrThrow(): void {
     ...(playersChanged ? {players} : {}),
     ...(weatherChanged ? {weather} : {}),
     ...(cargoChanged ? {cargo} : {}),
+    ...(heapsChanged ? {heaps} : {}),
     ...(stats ? {stats} : {}),
     ...(debug ? {debug} : {}),
     ...(mission ? {mission} : {}),

@@ -51,6 +51,7 @@ import {
   isHeavyWork,
   mealsSlice,
 } from '../sim/systems/heavyFood.ts';
+import {heapsSlice} from '../sim/systems/logisticsHeaps.ts';
 import {
   isStore,
   bookings,
@@ -320,10 +321,13 @@ function checkPanels(world: World, where: string): void {
     const to = world.buildings.get(job.to);
     expect(to && !to.dead, `${where}: haul to a gone building`).toBe(true);
     if (job.from >= 0 && job.phase === 0) {
+      // From a building, or from goods lying where one was pulled down.
       const from = world.buildings.get(job.from);
-      expect(from && !from.dead, `${where}: haul from a gone building`).toBe(
-        true,
-      );
+      const lying = getSlice(world, heapsSlice).has(job.from);
+      expect(
+        (from && !from.dead) || lying,
+        `${where}: haul from a gone building`,
+      ).toBe(true);
     }
   }
   for (const b of world.buildings.values()) {

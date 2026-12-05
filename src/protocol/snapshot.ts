@@ -14,6 +14,7 @@ import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {MIRRORED_GRIDS} from '../sim/map.ts';
 import {handled, type Handled} from '../sim/systems/handling.ts';
 import {awayByBuilding} from '../sim/systems/harvestLeave.ts';
+import {heapsSlice} from '../sim/systems/logisticsHeaps.ts';
 import {
   bookings,
   packLoad,
@@ -41,6 +42,7 @@ import {getSlice} from '../sim/systems/system.ts';
 import {isDead, type Building, type Unit, type World} from '../sim/world.ts';
 import type {
   Cargo,
+  HeapSnap,
   BuildingSnap,
   MapSnapshot,
   PlayerSnap,
@@ -325,6 +327,18 @@ export function snapPlayers(world: World): PlayerSnap[] {
       offers: [...p.offers],
     };
   });
+}
+
+/** The goods lying where buildings were pulled down. */
+export function snapHeaps(world: World): HeapSnap[] {
+  const {size} = world.map;
+  return [...getSlice(world, heapsSlice).values()].map(h => ({
+    id: h.id,
+    owner: h.owner,
+    x: h.tile % size,
+    y: (h.tile / size) | 0,
+    goods: {...h.goods},
+  }));
 }
 
 /** What every loaded boat has aboard, and every pack horse that is loaded
