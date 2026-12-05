@@ -349,8 +349,9 @@ export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
       },
       {signal},
     );
-    const release = (e: PointerEvent): void => {
-      if (e.pointerId !== hand) return;
+    /** The stroke is over, however it ended: nothing if there is none. */
+    const letGo = (): void => {
+      if (hand === null) return;
       const did = stroke?.recorded === true || dragging >= 0;
       stroke = null;
       dragging = -1;
@@ -358,8 +359,22 @@ export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
       view.holdCamera(false);
       if (did) edited();
     };
+    const release = (e: PointerEvent): void => {
+      if (e.pointerId === hand) letGo();
+    };
     current.addEventListener('pointerup', release, {signal});
     current.addEventListener('pointercancel', release, {signal});
+    // The browser took the capture without a pointerup.
+    current.addEventListener('lostpointercapture', release, {signal});
+    // A pointerup never comes to a page that is no longer looked at.
+    window.addEventListener('blur', letGo, {signal});
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) letGo();
+      },
+      {signal},
+    );
     current.addEventListener(
       'pointerleave',
       () => {
