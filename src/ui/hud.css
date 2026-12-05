@@ -1799,6 +1799,13 @@
     }
   }
 
+  /* What a mission leaves out has no place to keep in a line that is
+     pushed along: it would be a gap before the one category there is, and
+     a stretch of nothing after the last building. */
+  .build-menu .absent {
+    display: none;
+  }
+
   /* A card is a name and a price, or what would open it. Where it may
      stand is said once it is in hand. */
   .building-card {
