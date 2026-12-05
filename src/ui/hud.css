@@ -1043,9 +1043,11 @@
   display: grid;
   padding: 4px;
   /* The room beside the map is the dark of land not yet seen (UNKNOWN in
-     minimapPaint.ts), with faint waves on it: nothing is written there. */
+     minimapPaint.ts), with a ceiling's coffers faint in it (uiArt.ts):
+     nothing is written there. */
   background:
-    var(--seigaiha) 0 0 / 24px 12px,
+    linear-gradient(rgb(9 11 14 / 0.66), rgb(9 11 14 / 0.66)),
+    var(--art-coffer, none) 0 0 / 30px 30px,
     #090b0e;
 
   > :is(canvas, svg) {

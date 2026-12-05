@@ -80,7 +80,7 @@ describe('the private art server', () => {
 
   it('is only there while developing', () => {
     const applies = privateArtPlugins().map(p => p.apply);
-    expect(applies).toEqual(['serve', 'serve', 'serve']);
+    expect(applies).toEqual(['serve', 'serve', 'serve', 'serve']);
   });
 });
 

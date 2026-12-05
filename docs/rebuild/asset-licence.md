@@ -34,6 +34,16 @@ art a build carries is committed too, in `synty/built` (about 28 MB, replaced
 whenever the art's sources change), so that a builder with no Chrome can build
 a checkout. Like `synty/`, it is in the private repo only (verdict 3).
 
+The interface wears four cuts of the pack's textures (Erik, 2026-12-05: "Maybe
+use some of the resources from synty polygon?"; `docs/rebuild/hud.md` lists
+them). They go the way the rest does: `synty/ui/ui.bin`, committed in the
+private repo only, served by the dev server to this machine only, and copied
+into a build's `dist/art` as one file of packed pixels. Two of them, the
+seats' crests and a door's painting, are whole textures at a lower size, and
+packing is not protection: whoever has the file has those pixels. That is no
+different in kind from the atlas a build already carries, and it stands under
+the same undecided verdict 2.
+
 ## Verdicts
 
 | # | Question | Verdict |

@@ -11,8 +11,8 @@ import {
 } from 'solid-js';
 import {render} from 'solid-js/web';
 import {MAX_MAP_SIZE, MIN_MAP_SIZE} from '../shared/grid';
-import {SEAT_COLOURS} from '../shared/seatColours';
 import {MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen';
+import {seatCss} from '../ui/Crest';
 import {Info, TipButton} from '../ui/Tooltip';
 import {editorToolWords} from '../ui/tooltipText';
 import {NEAR, type SiteKind} from './analysis';
@@ -30,9 +30,6 @@ const SITE_VIEWS: readonly {kind: SiteKind; name: string}[] = [
   {kind: 'fishery', name: 'Fisheries'},
   {kind: 'ironPit', name: 'Iron-sand pits'},
 ];
-
-const seatColour = (seat: number): string =>
-  `#${(SEAT_COLOURS[seat] ?? 0).toString(16).padStart(6, '0')}`;
 
 /** A triangle for a warning, a crossed circle for an error. */
 function CheckIcon(props: {level: 'error' | 'warning'}): JSX.Element {
@@ -123,7 +120,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
             style={{
               'left': `${at().x * 100}%`,
               'top': `${at().y * 100}%`,
-              '--seat': seatColour(seat),
+              '--seat': seatCss(seat),
             }}
           >
             P{seat + 1}
@@ -412,7 +409,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
                 <th />
                 <Index each={Array(facts().players)}>
                   {(_, seat) => (
-                    <th scope="col" style={{'--seat': seatColour(seat)}}>
+                    <th scope="col" style={{'--seat': seatCss(seat)}}>
                       P{seat + 1}
                     </th>
                   )}
@@ -464,7 +461,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
           <Index each={Array(facts().players)}>
             {(_, seat) => (
               <div class="editor-row editor-slot">
-                <i style={{background: seatColour(seat)}} />
+                <i style={{background: seatCss(seat)}} />
                 <span class="editor-slot-name">Player {seat + 1}</span>
                 <TipButton
                   tip="Bring this seat’s start to the middle of the view. Zoom with the wheel."

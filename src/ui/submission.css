@@ -1,13 +1,4 @@
 /* Offers of submission and the vassals in the top bar (Submission.tsx). */
-.hud .swatch {
-  display: inline-block;
-  flex: none;
-  width: 0.85em;
-  height: 0.85em;
-  border: 1px solid var(--ink);
-  border-radius: 2px;
-}
-
 /* Several rivals may offer at once, and the news column clips: the stack
  * scrolls, or the last card's buttons would be out of reach. */
 .hud .offers {

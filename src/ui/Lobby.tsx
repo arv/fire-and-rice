@@ -26,7 +26,6 @@ import {
 } from '../net/lobbyClient';
 import {MAX_CHAT_CHARS, sanitizeChatText} from '../protocol/chat';
 import {MAX_SEATS} from '../protocol/lobby';
-import {SEAT_COLOURS} from '../shared/seatColours';
 import {
   DIFFICULTY_DEFS,
   difficultyDef,
@@ -34,11 +33,9 @@ import {
 } from '../sim/defs/difficulty';
 import {MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
+import {Crest, seatCss} from './Crest';
 import {Stack} from './Stack';
 import {Info, TipButton} from './Tooltip';
-
-const seatColour = (seat: number): string =>
-  `#${(SEAT_COLOURS[seat % SEAT_COLOURS.length] ?? 0).toString(16).padStart(6, '0')}`;
 
 /** The sizes a host may name: the ones the seats would pick between. */
 const MAP_SIZES = [...new Set(Object.values(MAP_SIZE_BY_SEATS))];
@@ -139,11 +136,7 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
           <For each={seats()}>
             {(seat, i) => (
               <li classList={{empty: !seat.filled}}>
-                <i
-                  style={
-                    seat.filled ? {background: seatColour(i())} : undefined
-                  }
-                />
+                <Crest seat={i()} />
                 {seat.name}
               </li>
             )}
@@ -266,7 +259,7 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
           <For each={view().chat}>
             {line => (
               <div>
-                <b style={{color: seatColour(line.seat)}}>
+                <b style={{color: seatCss(line.seat)}}>
                   {seatName(line.seat, view().yourSeat)}:
                 </b>{' '}
                 {line.text}

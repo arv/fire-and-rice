@@ -37,6 +37,26 @@ wears them, so they take no room and move nothing. Two things follow:
 The brocade's indigo is the cloth of the banners by the headquarters; the
 start menu's banner (nobori) is the same cloth.
 
+Four things are cut from the art pack's own textures, so that the interface
+is made of what the valley is made of. `python3 tools/art/cutUi.py` cuts them
+into one file of packed pixels, `synty/ui/ui.bin`; `src/ui/uiArt.ts` fetches
+it as the page starts and names each to the style sheets as a custom
+property. A sheet gives its own stand-in (`var(--art-washi, none)`), which is
+what shows until the file is here, and for good if it never comes.
+
+| Property | Worn by | What it is | Until it is here |
+|---|---|---|---|
+| `--art-washi` | Paper | The creases of a paper window, laid on `--paper`: the sheet's colour is the token's, and no crease goes more than 6 below it | Drawn fibre (`--fibre`) |
+| `--art-coffer` | The room beside the minimap | A coffer of a temple's ceiling, a rosette in its frame, under 66% of the dark | The dark alone |
+| `--art-crests` | A seat's mark (`Crest.tsx`) wherever a player is named | The seats' family crests, as their banners fly them, on a disc of the seat's colour | The disc alone |
+| `--art-fusuma` | A mission's orders | A sliding door's painting of maple and iris, under a wash of paper (94% to 88%), in the brocade mount: a hanging scroll | Plain paper |
+
+Paper's inks are not far over 4.5:1 on the flat token (5.5 to 5.9, less at a
+sheet's foot), so what lies under them has little room. `src/ui/uiArt.test.ts`
+measures every pixel of the paper and of the painting under its wash against
+every ink, and fails under 4.5:1. The texture as it comes from the pack fails
+it (3.5); so does the painting under a wash of 87%.
+
 **Vermilion** (`--sealed`, with `--on-accent` for words on it) marks what is
 chosen, as a seal does: a pressed button, the open tab, the one to press in a
 dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
@@ -47,9 +67,9 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
   are not, so never set a changing number in it.
 - Corners are nearly square (`--radius`). Round only what is round: the season
   crest, a medal, the well behind a figure.
-- Pattern is seigaiha (`--seigaiha`), faint, in window headers and beside the
-  minimap, and only where nothing small is written over it. Cedar's grain is
-  kept quiet for the same reason.
+- Pattern is seigaiha (`--seigaiha`), faint, in window headers, and only
+  where nothing small is written over it. Cedar's grain is kept quiet for the
+  same reason.
 - A seal (`Seal.tsx`) sets a word in Japanese beside a heading that says the
   same in English: 配分 Distribution, 帳 Statistics, 法度 Policies, 勝
   Victory, 敗 Defeat. The game's name, 火米, is written down a war banner

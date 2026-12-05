@@ -8,10 +8,10 @@
  * Also the question asked before a surrender.
  */
 import {For, Show, createMemo, createSignal, onMount, type JSX} from 'solid-js';
-import {SEAT_COLOURS} from '../shared/seatColours';
 import {missionDef} from '../sim/defs/missions';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import {NO_ID, type Owner} from '../sim/ids/types';
+import {Crest} from './Crest';
 import './endScreen.css';
 import {endView, type EndView} from './endView';
 import type {HudHooks} from './hooks';
@@ -214,12 +214,7 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
               {row => (
                 <tr>
                   <th scope="row">
-                    <span
-                      class="swatch"
-                      style={{
-                        background: `#${(SEAT_COLOURS[row.seat] ?? 0).toString(16).padStart(6, '0')}`,
-                      }}
-                    />
+                    <Crest seat={row.seat} />
                     {row.name}
                   </th>
                   <td>{row.fate}</td>

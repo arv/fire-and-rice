@@ -4,16 +4,13 @@
  * a live match has its build menu.
  */
 import {For, type JSX} from 'solid-js';
-import {SEAT_COLOURS} from '../shared/seatColours';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
+import {Crest} from './Crest';
 import type {HudHooks} from './hooks';
 import {myPlayerId, players, replayFog} from './store';
 import {TipButton} from './Tooltip';
 import {REPLAY_FOG_WORDS, WATCH_AS_WORDS} from './tooltipText';
 import './watchPanel.css';
-
-const colour = (seat: number): string =>
-  `#${(SEAT_COLOURS[seat] ?? 0).toString(16).padStart(6, '0')}`;
 
 export function WatchPanel(props: {
   watch: NonNullable<HudHooks['watch']>;
@@ -35,7 +32,7 @@ export function WatchPanel(props: {
               tip={WATCH_AS_WORDS}
               onClick={() => props.watch.as(seat)}
             >
-              <i class="swatch" style={{background: colour(seat)}} />
+              <Crest seat={seat} />
               {who(seat, players()[seat]?.kind === PlayerKind.ai)}
             </TipButton>
           )}

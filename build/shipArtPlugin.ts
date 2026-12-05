@@ -5,6 +5,9 @@
  * `pnpm build` makes them first when the ones for this checkout's sources are
  * not there (tools/art/shipArt.mjs), which needs a Chrome.
  *
+ * The interface's cuts of the art (tools/art/cutUi.py, src/ui/uiArt.ts) go
+ * with them, one small file named by the hash of itself.
+ *
  * The files hold licensed art, so a build that has them may only go where
  * docs/rebuild/asset-licence.md allows. There is no build without them: the
  * game has nothing else to draw.
@@ -15,7 +18,7 @@ import {join, resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import type {Plugin, ResolvedConfig} from 'vite';
 import {packFolder, packKey} from './artPackPlugin.ts';
-import {artHome} from './privateArtPlugin.ts';
+import {artHome, uiArtFile} from './privateArtPlugin.ts';
 
 export const PARTS = ['pack', 'low', 'rest', 'atlas'] as const;
 
@@ -77,9 +80,22 @@ export function shippedArt(root: string): ShippedArt {
   };
 }
 
+/** The interface's file as a build names it under /art/. */
+export function shippedUiArt(root: string): {file: string; name: string} {
+  const file = uiArtFile(root);
+  if (!existsSync(file)) {
+    throw new Error(
+      `The interface's art is not cut yet: run \`python3 tools/art/cutUi.py\`.`,
+    );
+  }
+  const hash = createHash('sha256').update(readFileSync(file)).digest('hex');
+  return {file, name: `ui.${hash.slice(0, 24)}.bin`};
+}
+
 export function shipArtPlugin(): Plugin {
   const root = fileURLToPath(new URL('..', import.meta.url));
   let art: ShippedArt;
+  let ui: {file: string; name: string};
   let config: ResolvedConfig;
   return {
     name: 'serf-ship-art',
@@ -92,7 +108,13 @@ export function shipArtPlugin(): Plugin {
             'as `pnpm build` does.',
         );
       }
-      return {define: {__ART_KEY__: JSON.stringify(art.key)}};
+      ui = shippedUiArt(root);
+      return {
+        define: {
+          __ART_KEY__: JSON.stringify(art.key),
+          __UI_ART__: JSON.stringify(ui.name),
+        },
+      };
     },
     configResolved(resolved) {
       config = resolved;
@@ -104,6 +126,7 @@ export function shipArtPlugin(): Plugin {
       for (const part of PARTS) {
         copyFileSync(files[part], join(folder, `${key}.${part}.bin`));
       }
+      copyFileSync(ui.file, join(folder, ui.name));
     },
   };
 }

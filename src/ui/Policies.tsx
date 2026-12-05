@@ -5,11 +5,11 @@
  * undoes it. Every player's choices are public and listed under them.
  */
 import {For, Index, Show, createMemo, createSignal, type JSX} from 'solid-js';
-import {SEAT_COLOURS} from '../shared/seatColours';
 import {missionAllowsPolicies} from '../sim/defs/missions';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {PolicyId} from '../sim/ids/types';
 import {POLICY_NAMES} from './buildLock';
+import {Crest} from './Crest';
 import type {HudHooks} from './hooks';
 import {Glyph} from './icons';
 import './policies.css';
@@ -155,8 +155,6 @@ function Option(props: {
 
 /** Every player's choices, which all can see. */
 function Everyone(): JSX.Element {
-  const colour = (seat: number): string =>
-    `#${(SEAT_COLOURS[seat] ?? 0).toString(16).padStart(6, '0')}`;
   return (
     <section>
       <h3>Every player’s choices</h3>
@@ -174,10 +172,7 @@ function Everyone(): JSX.Element {
             {player => (
               <tr>
                 <th scope="row">
-                  <span
-                    class="swatch"
-                    style={{background: colour(player().id)}}
-                  />{' '}
+                  <Crest seat={player().id} />{' '}
                   {seatLabel(player().id, myPlayerId())}
                   {player().alive ? '' : ' (beaten)'}
                 </th>

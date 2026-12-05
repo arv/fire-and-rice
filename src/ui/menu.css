@@ -576,11 +576,11 @@
       background: transparent;
     }
 
-    i {
-      width: 12px;
-      height: 12px;
-      border-radius: 50%;
-      border: 1px solid var(--ink);
+    /* An open seat has no house yet. */
+    .empty .crest {
+      background: none;
+      border-color: var(--ink);
+      box-shadow: none;
     }
   }
 
