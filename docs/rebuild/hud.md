@@ -104,17 +104,32 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
   buttons, wells for fields. Space Grotesk is no longer used by any screen;
   its files and `@font-face` are still there.
 - The phone layout is looked after again (Erik, 2026-12-05: "Now do the
-  HUD/UI"), by two attributes on `.hud` that `src/ui/screen.ts` keeps and
-  the end of `hud.css` reads; no other rule asks about the screen.
-  `data-touch`, where the first pointer is a finger: every button is at
-  least 44px each way, and a button does not show the key that nobody
-  there can press. `data-compact`, where the screen is at most 540px tall or 700px
-  wide: the top bar is one thin line whose figures scroll sideways between
-  the season and the controls, which never leave the screen; the pace is one
-  button that goes round 1×, 2×, 4×; the build menu is a sheet over the
-  bottom edge, opened by a button on the rail and put away by picking from
-  it or by Back; the minimap gives way to what is selected; a window or a
-  dialog takes the screen, and a dialog opens at its top. Upright, the side
-  column comes down under the map. The start menu's controls are 44px tall
-  for a finger too (`menu.css`). All of it was measured in headless Chrome
-  at 568×320, 750×340, 863×360, 390×664 and 1080×810, and not on a device.
+  HUD/UI", then "scale down/redo the whole UI for mobile. Stay with
+  something minimal"), by two attributes on `.hud` that `src/ui/screen.ts`
+  keeps and the end of `hud.css` reads; no other rule asks about the screen.
+  - `data-touch`, where the first pointer is a finger: every button is at
+    least 44px each way, and a button does not show the key that nobody
+    there can press.
+  - `data-compact`, where the screen is at most 540px tall or 700px wide.
+    The whole HUD is drawn at four fifths (`zoom`, as `index.html` draws it
+    larger on a large screen), so a button is 35px on the glass and a window
+    made for a desk has a quarter more room each way. What a camera hole
+    and the home bar take (`--safe-*`) is divided by the scale, so it stays
+    what the hardware says; a length of the screen is `--screen-w` or
+    `--screen-h`, never `vw` or `dvh`, which the scale would shrink.
+  - Little is framed there. The top bar is no beam: its figures and buttons
+    lie on the map, the figures scroll sideways, and Pause, the pace (one
+    button that goes round 1×, 2×, 4×) and Menu never leave the screen. The
+    rail and the army strip are bare buttons on the bottom edge. The build
+    menu is a sheet opened from the rail and put away by picking from it or
+    by Back; Build here is beside Rotate while a building is in hand. The
+    minimap gives way to what is selected; a window or a dialog takes the
+    screen, and a dialog opens at its top. Upright, the side column comes
+    down under the map.
+  - The start menu's controls are 44px tall for a finger too (`menu.css`);
+    it is not scaled.
+  - Measured in headless Chrome, not on a device: 844×390 with a hole's
+    insets (47px each side, 21px below), 390×844 with them above and below,
+    and 568×320 with none. No control is in the hole or under the home bar
+    in any state tried (idle, a squad, a building, the build sheet, placing,
+    the windows, the menu, a briefing).

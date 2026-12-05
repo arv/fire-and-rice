@@ -1567,8 +1567,9 @@
     width: var(--tap);
   }
 
-  /* The one button that gives way in the bar (policies.css) stops here. */
-  button.policy {
+  /* The one button that gives way in the bar (policies.css) stops here,
+     and so does one that only steps a number. */
+  button:is(.policy, .step) {
     min-width: var(--tap);
   }
 }
@@ -1578,9 +1579,32 @@
  * is for: the bar is one thin line, the build menu and what is selected
  * open over the map when asked for, and the minimap is small. */
 .hud[data-compact] {
+  /* Drawn smaller than it was designed, as index.html draws it larger on a
+     large screen: a layout scale, so that a window made for a desk has the
+     room of one. What the hardware keeps for itself is not scaled with it. */
+  --scale: 0.8;
+  zoom: var(--scale);
+  --safe-top: calc(var(--safe-top-raw, 0px) / var(--scale));
+  --safe-right: calc(var(--safe-right-raw, 0px) / var(--scale));
+  --safe-bottom: calc(var(--safe-bottom-raw, 0px) / var(--scale));
+  --safe-left: calc(var(--safe-left-raw, 0px) / var(--scale));
+  /* The screen's width and height, in this scale's own pixels. */
+  --screen-w: calc(100vw / var(--scale));
+  --screen-h: calc(100dvh / var(--scale));
   --gap: 6px;
+
+  /* Nothing is framed that need not be: the bar is no beam, and the
+     buttons on the bottom edge lie on the map. */
+  .topbar,
+  :is(.rail, .army).panel {
+    background: none;
+    border: 0;
+    border-image: none;
+    box-shadow: none;
+  }
+
   /* The minimap's side, and no longer the build menu's height. */
-  --dock: clamp(96px, 30vh, 150px);
+  --dock: clamp(96px, 0.3 * var(--screen-h), 150px);
 
   /* The bar: what it tells closes up and is pushed along with a finger
      where it does not fit; the controls keep their place at its end. */
@@ -1698,9 +1722,11 @@
   /* A window (windows.css) takes the screen, less its mount's 14px, which
      hang outside it. */
   .window.panel {
-    width: calc(100vw - 28px - var(--safe-left, 0px) - var(--safe-right, 0px));
+    width: calc(
+      var(--screen-w) - 28px - var(--safe-left, 0px) - var(--safe-right, 0px)
+    );
     height: calc(
-      100dvh - 28px - var(--safe-top, 0px) - var(--safe-bottom, 0px)
+      var(--screen-h) - 28px - var(--safe-top, 0px) - var(--safe-bottom, 0px)
     );
 
     > header {
@@ -1717,8 +1743,12 @@
      tall. */
   dialog.panel {
     box-sizing: border-box;
-    max-width: calc(100vw - 28px);
-    max-height: calc(100dvh - 28px);
+    max-width: calc(
+      var(--screen-w) - 28px - var(--safe-left, 0px) - var(--safe-right, 0px)
+    );
+    max-height: calc(
+      var(--screen-h) - 28px - var(--safe-top, 0px) - var(--safe-bottom, 0px)
+    );
     padding: 12px 16px;
     overflow-y: auto;
     overscroll-behavior: contain;
@@ -1736,7 +1766,7 @@
     max-width: none;
     height: auto;
     /* What the bar, the rail under it and the room between them leave. */
-    max-height: min(236px, 100dvh - 142px);
+    max-height: min(236px, var(--screen-h) - 142px);
   }
 
   /* The categories in one line, pushed along. */
@@ -1770,7 +1800,7 @@
 
     .side {
       width: 100%;
-      max-height: 44dvh;
+      max-height: calc(0.44 * var(--screen-h));
     }
 
     .building-panel {

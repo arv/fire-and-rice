@@ -442,7 +442,7 @@ function UnitPanel(props: {hooks: HudHooks}): JSX.Element {
   );
 }
 
-function PlacingHint(): JSX.Element {
+function PlacingHint(props: {hooks: HudHooks}): JSX.Element {
   return (
     <Show when={placing()}>
       {type => {
@@ -462,6 +462,21 @@ function PlacingHint(): JSX.Element {
             >
               Rotate <kbd>{ROTATE_KEY}</kbd>
             </TipButton>
+            {/* What a mouse does with a click, a finger does with a tap on
+                the building it has pinned, or here. */}
+            <Show when={coarsePointer()}>
+              <TipButton
+                class="primary"
+                inactive={placingPin() === null || placingProblem() !== null}
+                tip={{
+                  title: 'Build here',
+                  text: 'Builds the building where you have put it, as a tap on it does.',
+                }}
+                onClick={() => props.hooks.onBuildPinned()}
+              >
+                <Glyph name="check" /> Build here
+              </TipButton>
+            </Show>
             {/* One line for both: a refusal takes the hint's place, so the
                 panel keeps its height while a drag goes in and out of room. */}
             <span class="note">
@@ -507,9 +522,8 @@ function PlacingHint(): JSX.Element {
 
 /** The buttons a small screen and a finger need on the map's edge. On a
  * small screen the build menu is behind the first. For fingers, what a mouse
- * does with a drag or a click and a keyboard with Escape: draw a band round
- * people, build the building that was pinned to be looked at, and back out
- * of what is under way. */
+ * does with a drag and a keyboard with Escape: draw a band round people, and
+ * back out of what is under way. */
 function Rail(props: {hooks: HudHooks; builds: boolean}): JSX.Element {
   const menu = (): boolean => compactScreen() && props.builds;
   return (
@@ -540,19 +554,8 @@ function Rail(props: {hooks: HudHooks; builds: boolean}): JSX.Element {
           >
             <Glyph name="band" />
           </TipButton>
-          {/* These two always there, so that nothing moves when there is
-              something to build or to back out of. */}
-          <TipButton
-            aria-label="Build here"
-            inactive={placingPin() === null || placingProblem() !== null}
-            tip={{
-              title: 'Build here',
-              text: 'Builds the building where you have put it, as a tap on it does.',
-            }}
-            onClick={() => props.hooks.onBuildPinned()}
-          >
-            <Glyph name="check" />
-          </TipButton>
+          {/* Always there, so that nothing moves when there is something
+              to back out of. */}
           <TipButton
             aria-label="Back"
             inactive={!underWay()}
@@ -715,7 +718,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
           {watch => <WatchPanel watch={watch()} />}
         </Show>
         <div class="bottom-middle">
-          <PlacingHint />
+          <PlacingHint hooks={props.hooks} />
           {/* On the screen's edge, under the thumb. */}
           <div class="edge">
             <Rail hooks={props.hooks} builds={builds()} />
