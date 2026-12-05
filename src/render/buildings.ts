@@ -18,8 +18,10 @@ import {
   type GoodAmounts,
 } from '../sim/defs/goods.ts';
 import {upgradeDef} from '../sim/defs/upgrades.ts';
+import type {GameEvent} from '../sim/events.ts';
 import {
   doorTile,
+  footprintCentre,
   footprintOf,
   forEachFootprintTile,
   type Facing,
@@ -28,6 +30,7 @@ import {
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
+import * as Event from '../sim/ids/eventKindEnum.ts';
 import * as Pile from '../sim/ids/pileIdEnum.ts';
 import type {
   BuildingTypeId as BuildingType,
@@ -39,10 +42,20 @@ import type {
 import type {MapView} from '../sim/map.ts';
 import type {ArtModel} from './art/buildingKit.ts';
 import type {BuildingLayer} from './art/buildingLayer.ts';
+import {Dust} from './art/dust.ts';
 import type {ForgeFire} from './art/forgeFire.ts';
 import {jettyPieces, pierPieces, type JettyPiece} from './art/jettyPieces.ts';
 import {LIFT} from './art/scaffold.ts';
 import {smokeKindOf, type Smoke} from './art/smoke.ts';
+import {
+  collapsePose,
+  collapseStyle,
+  demolishedAt,
+  showsCollapse,
+  type BuildingEnd,
+  type CollapsePose,
+  type CollapseStyle,
+} from './collapse.ts';
 import type {Field} from './fieldSpot.ts';
 import {FireGlow} from './fireGlow.ts';
 import {floorUnder} from './floor.ts';
@@ -103,6 +116,24 @@ interface Shown {
   /** A field's site: `model` is a stage of its being dug. */
   dug: boolean;
 }
+
+/** A building on its way into the ground: what it was drawn with, kept from
+ * the roster it has left. */
+interface Falling {
+  entry: Shown;
+  style: CollapseStyle;
+  /** Seconds, on the game's clock, when it began. */
+  start: number;
+  seed: number;
+  /** The middle of its footprint, tiles. */
+  x: number;
+  z: number;
+}
+
+/** The most buildings drawn coming down at once: a hundred lost in one
+ * stroke are not worth a hundred sets of instances, and past this they
+ * simply go, as they did before there was a fall. */
+const MOST_FALLING = 48;
 
 /** One good's place in a pile, and whether it can be reached from the end
  * the pile grows to (`near`) and from its other end. */
@@ -391,6 +422,26 @@ export class Buildings implements Piles {
   /** What the view has seen change hands that the buildings, as last told,
    * do not have yet. */
   #corrections: Correction[] = [];
+  /** Buildings coming down, and the dust they raise. */
+  #falling: Falling[] = [];
+  #dust: Dust;
+  /** The game's clock, seconds, as of the last frame. */
+  #now = 0;
+  /** How the buildings that left the roster this update ended, by the news. */
+  #ends: readonly BuildingEnd[] = [];
+  #pose: CollapsePose = {
+    sink: 0,
+    tiltX: 0,
+    tiltZ: 0,
+    squash: 1,
+    shakeX: 0,
+    shakeZ: 0,
+    done: false,
+  };
+  #fall = new THREE.Matrix4();
+  #step = new THREE.Matrix4();
+  #moved = new THREE.Matrix4();
+  #lean = new THREE.Euler();
   #matrix = new THREE.Matrix4();
   #at = new THREE.Vector3();
   #turn = new THREE.Quaternion();
@@ -417,7 +468,8 @@ export class Buildings implements Piles {
     this.#flames = fire;
     this.#artRevision = art.kit.revision;
     this.#glow = new FireGlow(fog);
-    this.group.add(art.group, this.#glow.mesh);
+    this.#dust = new Dust(fog, smoke.puff);
+    this.group.add(art.group, this.#glow.mesh, this.#dust.group);
   }
 
   /** Note the time. True if the fields are due a new look, for which
@@ -567,14 +619,33 @@ export class Buildings implements Piles {
     return true;
   }
 
-  update(buildings: ReadonlyMap<EntityId, BuildingSnap>): void {
+  /** How the buildings that are about to leave were lost, as the news tells
+   * it: a demolition looks different from a fight. Told before the roster
+   * that has them gone, each time. */
+  heardOf(events: readonly GameEvent[]): void {
+    const ends: BuildingEnd[] = [];
+    for (const e of events) {
+      if (e.kind === Event.buildingDestroyed) {
+        ends.push({x: e.x, y: e.y, demolished: e.demolished});
+      }
+    }
+    this.#ends = ends;
+  }
+
+  /** `settle` is whether buildings that have left the roster come down in
+   * view: not when the roster is a new picture of the world (a resync, a
+   * loaded save), where what is missing was gone before this view looked. */
+  update(buildings: ReadonlyMap<EntityId, BuildingSnap>, settle = true): void {
     this.#last = buildings;
     this.fields.length = 0;
     this.posts.clear();
     this.#doors.clear();
-    for (const id of this.#shown.keys()) {
-      if (!buildings.has(id)) this.#shown.delete(id);
+    for (const [id, entry] of this.#shown) {
+      if (buildings.has(id)) continue;
+      this.#shown.delete(id);
+      if (settle) this.#settle(entry);
     }
+    this.#ends = [];
     const stances = this.#fits.stances(this.#map, buildings);
     for (const [id, b] of buildings) {
       const stance = stances.get(id) ?? stanceOf(this.#map, b);
@@ -655,6 +726,99 @@ export class Buildings implements Piles {
     }
   }
 
+  /** A building that has left the roster comes down where the viewer can
+   * see it: its model kept and let into the ground (`#drawFalling`), and a
+   * cloud of dust raised at its feet. */
+  #settle(entry: Shown): void {
+    const {snap: b} = entry;
+    if (
+      !showsCollapse({
+        built: b.state === BuildingState.built,
+        field: this.art.kit.isField(b.type),
+        seen: entry.seen,
+      }) ||
+      this.#falling.length >= MOST_FALLING
+    ) {
+      return;
+    }
+    const at = footprintCentre(footprintOf(b));
+    const style = collapseStyle(demolishedAt(this.#ends, at.x, at.y));
+    this.#dust.burst(
+      at.x,
+      entry.floor,
+      at.y,
+      buildingDef(b.type).size,
+      style,
+      b.id,
+    );
+    this.#falling.push({
+      entry,
+      style,
+      start: this.#now,
+      seed: b.id,
+      x: at.x,
+      z: at.y,
+    });
+  }
+
+  /** Every building on its way down, this frame's pose of it, drawn with the
+   * rest. Its pieces keep the places they were drawn in, moved as one about
+   * the middle of the footprint: shaken, leaned, squashed and let down. */
+  #drawFalling(frustum: THREE.Frustum): void {
+    for (let i = this.#falling.length - 1; i >= 0; i--) {
+      const f = this.#falling[i]!;
+      const {entry} = f;
+      const pose = collapsePose(
+        f.style,
+        this.#now - f.start,
+        f.seed,
+        this.#pose,
+      );
+      if (pose.done) {
+        // The order they fall in is nobody's business.
+        this.#falling[i] = this.#falling[this.#falling.length - 1]!;
+        this.#falling.pop();
+        continue;
+      }
+      const {height} = entry.model;
+      const side = buildingDef(entry.snap.type).size;
+      this.#sphere.center.set(f.x, entry.floor + height / 2, f.z);
+      // A jetty reaches a good way out: room for it.
+      this.#sphere.radius = side * 0.75 + height / 2 + SHADOW_ROOM + 4;
+      if (!frustum.intersectsSphere(this.#sphere)) continue;
+      // Down past the roofline and a little more: out of sight, not through
+      // to the other side.
+      const drop = (height + 0.3) * pose.sink;
+      const {art} = this;
+      this.#fall
+        .makeTranslation(
+          f.x + pose.shakeX,
+          entry.floor - drop,
+          f.z + pose.shakeZ,
+        )
+        .multiply(
+          this.#step.makeRotationFromEuler(
+            this.#lean.set(pose.tiltX, 0, pose.tiltZ),
+          ),
+        )
+        .multiply(this.#step.makeScale(1, pose.squash, 1))
+        .multiply(this.#step.makeTranslation(-f.x, -entry.floor, -f.z));
+      const {tint} = entry;
+      for (const piece of entry.jetty) {
+        art.add(
+          piece.model,
+          this.#moved.multiplyMatrices(this.#fall, piece.matrix),
+          tint,
+        );
+      }
+      art.add(
+        entry.model,
+        this.#moved.multiplyMatrices(this.#fall, entry.matrix),
+        tint,
+      );
+    }
+  }
+
   /** The jetties of the built fisheries, where they are drawn. */
   decks(): readonly Deck[] {
     return this.#decks;
@@ -725,6 +889,8 @@ export class Buildings implements Piles {
       this.update(this.#last);
     }
     this.#waiting.length = 0;
+    this.#now = nowMs / 1000;
+    this.#dust.time(nowMs);
     this.#glow.begin(nowMs, frustum);
     this.art.begin();
     this.art.water.frame(nowMs);
@@ -797,6 +963,7 @@ export class Buildings implements Piles {
       markers.add(marker, cx, floor + height + 0.15, cz);
       if (marker.tone === 'full') this.#waiting.push(markOf(b));
     }
+    this.#drawFalling(frustum);
     this.art.end();
     this.#glow.end();
   }
@@ -851,6 +1018,8 @@ export class Buildings implements Piles {
 
   dispose(): void {
     this.#shown.clear();
+    this.#falling.length = 0;
+    this.#dust.dispose();
     this.art.dispose();
     this.#glow.dispose();
   }

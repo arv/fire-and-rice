@@ -618,6 +618,7 @@ export function createMatchView(
         over ||= msg.outcome.state === Match.over;
         for (const p of msg.players ?? []) if (!p.alive) out.add(p.id);
       }
+      buildings.heardOf(msg?.events ?? []);
       const lifted = settleFog();
       const tiles = changes.allTiles ? null : changes.tiles;
       ground.refresh(tiles);
@@ -651,7 +652,9 @@ export function createMatchView(
         tiles === null ||
         tiles.length > 0
       ) {
-        buildings.update(world.buildings);
+        // A resync or a new map is a new picture of the world, not buildings
+        // coming down in front of the viewer.
+        buildings.update(world.buildings, tiles !== null && !msg?.fullMap);
         ground.setYards(yardsOf(world.buildings.values()));
         showMarks();
       }
