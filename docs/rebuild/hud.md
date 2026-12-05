@@ -138,6 +138,11 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     It is opened by its button and put away by picking from it or by Back. What is selected has its panel on the side; a
     window or a dialog takes the screen, and a dialog opens at its top.
     Upright, the side column comes down under the map.
+  - A phone is held sideways where the browser can be told so (Erik,
+    2026-12-05: "Can we force landscape?"): the installed app by its
+    manifest (`orientation: 'landscape'`), and a browser that has
+    `screen.orientation.lock` once Full screen is on, until it is left.
+    Safari on an iPhone has neither, so the upright layout stays for it.
   - The start menu's controls are 44px tall for a finger too (`menu.css`);
     it is not scaled.
   - Measured in headless Chrome, not on a device: 844×390 with a hole's

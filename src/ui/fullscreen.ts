@@ -25,11 +25,30 @@ const REQUEST: FullscreenOptions & {keyboardLock: 'browser'} = {
   keyboardLock: 'browser',
 };
 
+/** The lock a phone's browser has, which TypeScript's DOM types leave out. */
+interface OrientationLock {
+  lock?: (orientation: 'landscape') => Promise<void>;
+}
+
+/**
+ * Hold a phone sideways, which the game is laid out for. A browser holds it
+ * only in full screen, and lets go when full screen is left. A desktop
+ * refuses and Safari on an iPhone has no such lock: neither is news, and the
+ * screen is then as the hand holds it.
+ */
+function holdLandscape(doc: Document): void {
+  const orientation: OrientationLock | undefined =
+    doc.defaultView?.screen.orientation;
+  orientation?.lock?.('landscape').catch(() => {});
+}
+
 /** Call from a click or a keypress; anywhere else the browser refuses. */
 export function toggleFullscreen(doc: Document = document): void {
   const change = doc.fullscreenElement
     ? doc.exitFullscreen()
-    : doc.documentElement.requestFullscreen(REQUEST);
+    : doc.documentElement
+        .requestFullscreen(REQUEST)
+        .then(() => holdLandscape(doc));
   change.catch((err: unknown) => console.warn('[fullscreen] refused:', err));
 }
 

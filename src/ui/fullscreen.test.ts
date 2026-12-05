@@ -9,13 +9,15 @@ function fakeDocument(enabled = true) {
   const exit = vi.fn(async () => {
     doc.fullscreenElement = null;
   });
+  const lock = vi.fn(async (_orientation: string) => {});
   const doc = {
     fullscreenEnabled: enabled,
     fullscreenElement: null as object | null,
     documentElement: {requestFullscreen: request},
     exitFullscreen: exit,
+    defaultView: {screen: {orientation: {lock}}},
   };
-  return {doc, request, exit};
+  return {doc, request, exit, lock};
 }
 
 /** The shortcut and Esc bound to a page. With a tag name, the keys come from
@@ -129,6 +131,36 @@ describe('the shortcut', () => {
     page.request.mockRejectedValue(new Error('no'));
     page.chord();
     await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    warn.mockRestore();
+  });
+
+  it('holds a phone sideways once it is full screen', async () => {
+    const page = setup();
+    page.chord();
+    expect(page.lock).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(page.lock).toHaveBeenCalledExactlyOnceWith('landscape'),
+    );
+  });
+
+  it('says nothing where the screen cannot be held', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const page = setup();
+    page.lock.mockRejectedValue(new Error('not a phone'));
+    page.chord();
+    await vi.waitFor(() => expect(page.lock).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it('holds nothing where full screen was refused', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const page = setup();
+    page.request.mockRejectedValue(new Error('no'));
+    page.chord();
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    expect(page.lock).not.toHaveBeenCalled();
     warn.mockRestore();
   });
 
