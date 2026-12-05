@@ -61,4 +61,6 @@ export interface HudHooks {
   /** One step back, as Escape: out of an armed band or order, the building
    * in hand, then the selection. */
   onBack(): void;
+  /** Build the building a finger has pinned. */
+  onBuildPinned(): void;
 }

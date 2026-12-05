@@ -44,6 +44,7 @@ import {
   orderMode,
   outcome,
   placing,
+  placingPin,
   placingProblem,
   rotatePlacing,
   players,
@@ -435,8 +436,18 @@ function PlacingHint(): JSX.Element {
                 panel keeps its height while a drag goes in and out of room. */}
             <span class="note">
               <span class="faint" classList={{hidden: !!placingProblem()}}>
-                Drag turns it. <kbd>Shift</kbd> places several. <kbd>Esc</kbd>{' '}
-                cancels.
+                <Show
+                  when={coarsePointer()}
+                  fallback={
+                    <>
+                      Drag turns it. <kbd>Shift</kbd> places several.{' '}
+                      <kbd>Esc</kbd> cancels.
+                    </>
+                  }
+                >
+                  Tap a spot to try it there. Drag the building to turn it; tap
+                  it to build.
+                </Show>
               </span>
               <Show when={placingProblem()}>
                 {why => (
@@ -464,8 +475,9 @@ function PlacingHint(): JSX.Element {
   );
 }
 
-/** For fingers, what a mouse does with a drag and a keyboard with Escape:
- * draw a band round people, and back out of what is under way. */
+/** For fingers, what a mouse does with a drag or a click and a keyboard with
+ * Escape: draw a band round people, build the building that was pinned to
+ * be looked at, and back out of what is under way. */
 function TouchRail(props: {hooks: HudHooks}): JSX.Element {
   const underWay = (): boolean =>
     bandArm() ||
@@ -487,8 +499,19 @@ function TouchRail(props: {hooks: HudHooks}): JSX.Element {
         >
           <Glyph name="band" />
         </TipButton>
-        {/* Always there, so that nothing moves when there is something to
-            back out of. */}
+        {/* These two always there, so that nothing moves when there is
+            something to build or to back out of. */}
+        <TipButton
+          aria-label="Build"
+          inactive={placingPin() === null || placingProblem() !== null}
+          tip={{
+            title: 'Build',
+            text: 'Builds the building where you have put it, as a tap on it does.',
+          }}
+          onClick={() => props.hooks.onBuildPinned()}
+        >
+          <Glyph name="check" />
+        </TipButton>
         <TipButton
           aria-label="Back"
           inactive={!underWay()}

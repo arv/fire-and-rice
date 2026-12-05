@@ -17,9 +17,12 @@
  *   building itself it goes back home. Escape leaves it where it was.
  * - A tap selects; with people selected, a tap on the ground is a half
  *   attack-move, and a second one there a full one (orders.ts). A dragging
- *   finger is the camera's, and so are two, but for one dragging a building
- *   to turn it, or drawing the band it was armed for (the HUD's button),
+ *   finger is the camera's, and so are two, but for one turning a building
+ *   it has pinned, or drawing the band it was armed for (the HUD's button),
  *   which hold the camera still; a second finger calls either off.
+ * - With a building in hand a finger's tap pins it there, to be seen before
+ *   it is built, and another tap moves it. A drag that starts on the pinned
+ *   building turns it; a tap on it, or the HUD's button, builds it.
  * - Ctrl+1…0 makes a control group, Shift+1…0 adds to one, 1…0 selects it,
  *   and the same number again goes there.
  * - B, a category's letter, then a building's picks it up to be placed
@@ -77,6 +80,7 @@ import {
   orderMode,
   placing,
   placingAngle,
+  placingPin,
   rotatePlacing,
   players,
   selectedBuilding,
@@ -89,6 +93,7 @@ import {
   setOrderMode,
   setPlacing,
   setPlacingAngle,
+  setPlacingPin,
   setPlacingProblem,
   setSelectedBuilding,
   setSelectedUnits,
@@ -164,6 +169,10 @@ const MOST_FACES = 24;
 const HOVER_MS = 100;
 /** How near a work area's ring, in tiles, a press takes hold of it. */
 const RING_GRIP = 0.7;
+/** How far outside the round of a pinned building, in tiles, a finger still
+ * has hold of it: less than would reach the middle of the next tile, where
+ * a tap moves the pin. */
+const PIN_GRIP = 0.25;
 
 export interface ControlsInit {
   canvas: HTMLCanvasElement;
@@ -205,8 +214,8 @@ export class Controls {
   /** The ground a tap last sent people to: a second tap there changes the
    * order. */
   #lastTap: MoveTap | null = null;
-  /** A finger down while an order waits for it: it takes the spot only if it
-   * lifts without having travelled. */
+  /** A finger down while an order or a building in hand waits for it: it
+   * takes the spot only if it lifts without having travelled. */
   #aimingTouch: {x: number; y: number} | null = null;
   /** The button or a finger down with a building in hand: where it will go,
    * and how it stood before. It turns once the pointer has travelled, and is
@@ -983,9 +992,10 @@ export class Controls {
     this.#ghostAt = undefined;
     // Picked up another, or put down, in the middle of a drag.
     if (this.#turning && this.#turning.type !== type) this.#setTurning(null);
-    // One being turned stays where it was pressed.
-    let site: {x: number; y: number} | null = this.#turning;
-    if (!site && type !== null && this.#pointer) {
+    // One being turned stays where it was pressed, and a pinned one where
+    // it was pinned. A finger has no pointer to keep the building under.
+    let site: {x: number; y: number} | null = this.#turning ?? placingPin();
+    if (!site && type !== null && this.#pointer && this.#hovering) {
       const at = view.pick(this.#pointer.x, this.#pointer.y);
       if (at) site = this.#siteAt(type, at);
     }
@@ -1039,16 +1049,37 @@ export class Controls {
     this.#publish();
   }
 
-  /** The button or a finger came down with a building in hand. */
-  #startTurning(e: PointerEvent): void {
+  /** Pin the building in hand to the ground under this point. */
+  #pinTo(px: number, py: number): void {
+    const type = placing();
+    const at = this.#init.view.pick(px, py);
+    if (type !== null && at) setPlacingPin(this.#siteAt(type, at));
+  }
+
+  /** The pinned building, if this point is on it. */
+  #pinAt(px: number, py: number): {x: number; y: number} | null {
+    const pin = placingPin();
+    const type = placing();
+    const at = pin && this.#init.view.pick(px, py);
+    if (!at || type === null) return null;
+    const half = buildingDef(type).size / 2;
+    const off = Math.hypot(at.x - pin.x - half, at.y - pin.y - half);
+    return off <= half + PIN_GRIP ? pin : null;
+  }
+
+  /** The button came down with a building in hand, or a finger on the one
+   * it has pinned. */
+  #startTurning(e: PointerEvent, pin: {x: number; y: number} | null): void {
     const type = placing();
     if (type === null) return;
     const at = this.#init.view.pick(e.clientX, e.clientY);
     if (!at) return;
     this.#init.canvas.setPointerCapture(e.pointerId);
+    // A mouse takes over from a pin a finger left.
+    setPlacingPin(pin);
     this.#setTurning({
       type,
-      ...this.#siteAt(type, at),
+      ...(pin ?? this.#siteAt(type, at)),
       px: e.clientX,
       py: e.clientY,
       was: placingAngle(),
@@ -1099,18 +1130,31 @@ export class Controls {
   #putDown(keepArmed: boolean): void {
     const turning = this.#turning;
     this.#setTurning(null);
-    if (!turning || placing() !== turning.type) return;
+    if (turning && placing() === turning.type) this.#build(turning, keepArmed);
+  }
+
+  /** Build the building a finger has pinned, as a tap on it does. */
+  buildPinned(): void {
+    const pin = placingPin();
+    if (pin) this.#build(pin, false);
+  }
+
+  /** Order the building in hand built on this site, as it stands now. */
+  #build(site: {x: number; y: number}, keepArmed: boolean): void {
+    const building = placing();
+    if (building === null) return;
     const angle = placingAngle();
     this.#init.send([
       {
         kind: CommandKind.build,
-        building: turning.type,
-        x: turning.x,
-        y: turning.y,
+        building,
+        x: site.x,
+        y: site.y,
         facing: facingOfAngle(angle),
         angle,
       },
     ]);
+    setPlacingPin(null);
     if (!keepArmed) setPlacing(null);
   }
 
@@ -1167,7 +1211,12 @@ export class Controls {
       return;
     }
     if (placing() !== null) {
-      this.#startTurning(e);
+      // A finger's drag is the camera's with a building in hand too, and
+      // its tap pins the building; on the one it has pinned, it turns it.
+      const finger = e.pointerType === 'touch';
+      const pin = finger ? this.#pinAt(e.clientX, e.clientY) : null;
+      if (finger && !pin) this.#aimingTouch = {x: e.clientX, y: e.clientY};
+      else this.#startTurning(e, pin);
       return;
     }
     // A second button during a move is nothing.
@@ -1239,7 +1288,11 @@ export class Controls {
     if (e.button !== 0) return;
     this.#onRing = null;
     if (this.#turning) {
-      this.#putDown(e.shiftKey);
+      // A finger that has turned its pinned building leaves it there to be
+      // seen: its tap builds it.
+      if (e.pointerType === 'touch' && this.#turning.dragged) {
+        this.#setTurning(null);
+      } else this.#putDown(e.shiftKey);
       return;
     }
     const aiming = this.#aimingTouch;
@@ -1249,6 +1302,7 @@ export class Controls {
       if (travelled > TOUCH_SLOP) return;
       const mode = orderMode();
       if (mode !== null) this.#spend(mode, e.clientX, e.clientY, false);
+      else this.#pinTo(e.clientX, e.clientY);
       return;
     }
     const press = this.#press;

@@ -33,6 +33,7 @@ import {
   orderMode,
   placing,
   placingAngle,
+  placingPin,
   resetMatchState,
   selectedBuilding,
   selectedUnits,
@@ -133,7 +134,7 @@ function harness(canOrder = true) {
     unitsInRect,
     screenOf: spot,
     setSelection: () => {},
-    setGhost: () => {},
+    setGhost: next => (ghost = next),
     setReach: () => {},
     setWorkMarks: tiles => (lit = tiles),
     setHover: () => {},
@@ -143,6 +144,8 @@ function harness(canOrder = true) {
   };
   /** Whether the controls have taken the drag from the camera. */
   let cameraHeld = false;
+  /** The building the view was last told to show in hand. */
+  let ghost: Parameters<MatchView['setGhost']>[0] = null;
   let fog: ReturnType<MatchView['fog']> = null;
   /** The tiles a work area being moved lights. */
   let lit: readonly number[] | null = null;
@@ -195,6 +198,7 @@ function harness(canOrder = true) {
     bandShown: () => made[0]!.hidden === false,
     /** Whether the camera has been told to keep still. */
     cameraHeld: () => cameraHeld,
+    ghost: () => ghost,
     /** The window loses focus, or the page is hidden. */
     blur: () => page.dispatchEvent(new Event('blur')),
     hide(): void {
@@ -878,30 +882,132 @@ describe('build keys', () => {
       expect(placingAngle()).toBe(0);
     });
 
-    it('turns under a finger too, until a second one calls it off', () => {
+    describe('under a finger', () => {
       const touch = {pointerType: 'touch'};
-      const first = press(touch);
-      first.to(0.5, 0.5);
-      // Not far enough for a finger.
-      expect(placingAngle()).toBe(0);
-      first.to(2, -2);
-      first.lift();
-      expect(first.h.sent).toMatchObject([{...tile(30, 40), angle: 96}]);
+      /** A woodcutter in hand, pinned by a tap on tile (30, 40). */
+      const pinned = () => {
+        const h = setup();
+        h.type('bmw');
+        h.tap(30, 40);
+        return h;
+      };
+      /** A finger down on the pinned building, and what it does next. */
+      const hold = (h: ReturnType<typeof setup>) => {
+        h.fire('pointerdown', {...at(30, 40), ...touch});
+        return {
+          to: (dx: number, dy: number): void =>
+            h.fire('pointermove', {...beside(30, 40, dx, dy), ...touch}),
+          lift: (): void => h.fire('pointerup', {...at(33, 43), ...touch}),
+        };
+      };
 
-      const second = press(touch);
-      second.to(2, 2);
-      expect(second.h.cameraHeld()).toBe(true);
-      second.h.fire('pointerdown', {
-        ...at(10, 10),
-        ...touch,
-        pointerId: 2,
-        isPrimary: false,
+      it('a drag is the camera’s, and pins nothing', () => {
+        const h = setup();
+        h.type('bmw');
+        h.fire('pointerdown', {...at(30, 40), ...touch});
+        expect(h.cameraHeld()).toBe(false);
+        h.fire('pointermove', {...at(36, 44), ...touch});
+        h.fire('pointerup', {...at(36, 44), ...touch});
+        expect(placingPin()).toBeNull();
+        expect(placingAngle()).toBe(0);
+        expect(h.sent).toEqual([]);
+        expect(placing()).toBe(woodcutter);
+        // And shows no building under a finger that has gone.
+        h.controls.frame(now);
+        expect(h.ghost()).toBeNull();
       });
-      // Two fingers are a pinch, and the camera is free to take it.
-      expect(second.h.cameraHeld()).toBe(false);
-      second.lift();
-      expect(second.h.sent).toEqual([]);
-      expect(placingAngle()).toBe(0);
+
+      it('a tap pins it there to be seen, and another moves it', () => {
+        const h = pinned();
+        expect(placingPin()).toEqual(tile(30, 40));
+        expect(h.sent).toEqual([]);
+        h.controls.frame(now);
+        expect(h.ghost()).toMatchObject({...tile(30, 40), ok: true});
+        // The next tile is not the building: the pin goes there.
+        h.tap(31, 40);
+        expect(placingPin()).toEqual(tile(31, 40));
+        expect(h.sent).toEqual([]);
+        h.controls.frame(now);
+        expect(h.ghost()).toMatchObject(tile(31, 40));
+      });
+
+      it('a tap on the pinned one builds it', () => {
+        const h = pinned();
+        h.tap(30, 40);
+        expect(h.sent).toMatchObject([
+          {kind: K.build, building: woodcutter, ...tile(30, 40), angle: 0},
+        ]);
+        expect(placing()).toBeNull();
+        expect(placingPin()).toBeNull();
+      });
+
+      it('a drag on the pinned one turns it where it stands', () => {
+        const h = pinned();
+        const finger = hold(h);
+        expect(h.cameraHeld()).toBe(true);
+        finger.to(0.5, 0.5);
+        // Not far enough for a finger.
+        expect(placingAngle()).toBe(0);
+        finger.to(2, -2);
+        finger.lift();
+        // Turned, still pinned, and not built yet.
+        expect(placingAngle()).toBe(96);
+        expect(placingPin()).toEqual(tile(30, 40));
+        expect(h.sent).toEqual([]);
+        expect(h.cameraHeld()).toBe(false);
+        h.tap(30, 40);
+        expect(h.sent).toMatchObject([{...tile(30, 40), angle: 96}]);
+      });
+
+      it('a second finger calls the turn off, and the two pinch', () => {
+        const h = pinned();
+        const finger = hold(h);
+        finger.to(2, 2);
+        expect(placingAngle()).toBe(32);
+        h.fire('pointerdown', {
+          ...at(10, 10),
+          ...touch,
+          pointerId: 2,
+          isPrimary: false,
+        });
+        expect(h.cameraHeld()).toBe(false);
+        finger.lift();
+        expect(placingAngle()).toBe(0);
+        expect(placingPin()).toEqual(tile(30, 40));
+        expect(h.sent).toEqual([]);
+      });
+
+      it('the HUD’s button builds the pinned one, and nothing with none', () => {
+        const h = setup();
+        h.type('bmw');
+        h.controls.buildPinned();
+        expect(h.sent).toEqual([]);
+        h.tap(30, 40);
+        h.key('r');
+        h.controls.buildPinned();
+        expect(h.sent).toMatchObject([
+          {kind: K.build, ...tile(30, 40), angle: 192},
+        ]);
+        expect(placing()).toBeNull();
+      });
+
+      it('another building, or none, is pinned nowhere', () => {
+        const h = pinned();
+        h.type('bmq');
+        expect(placingPin()).toBeNull();
+        h.tap(30, 40);
+        expect(placingPin()).toEqual(tile(30, 40));
+        h.controls.back();
+        expect(placing()).toBeNull();
+        expect(placingPin()).toBeNull();
+      });
+
+      it('a mouse builds where it clicks, whatever a finger pinned', () => {
+        const h = pinned();
+        h.click(20, 20);
+        expect(h.sent).toMatchObject([{kind: K.build, ...tile(20, 20)}]);
+        expect(placingPin()).toBeNull();
+      });
     });
 
     it('goes only by quarters for what the ground holds square', () => {

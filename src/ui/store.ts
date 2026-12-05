@@ -69,9 +69,18 @@ const [placingType, setPlacingType] = createSignal<BuildingTypeId | null>(null);
 export const placing = placingType;
 /** The way its door looks, in 256 steps to a turn (sim/footprint.ts). */
 export const [placingAngle, setPlacingAngle] = createSignal(0);
-/** Another building starts with its door to the camera again. */
+/** Where a finger has put the building in hand, to be looked at and turned
+ * before it is built: its footprint's corner. A mouse pins nothing: it has
+ * the building under its pointer. */
+export const [placingPin, setPlacingPin] = createSignal<{
+  x: number;
+  y: number;
+} | null>(null);
+/** Another building starts with its door to the camera again, and
+ * nowhere yet. */
 export function setPlacing(type: BuildingTypeId | null): void {
   if (type !== placingType()) setPlacingAngle(0);
+  setPlacingPin(null);
   setPlacingType(type);
 }
 /** Turn the building in hand to the next quarter, clockwise as seen on
