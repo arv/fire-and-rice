@@ -55,6 +55,7 @@ import {
   forEachFootprintTile,
   placementProblem,
   QUARTER_STEPS,
+  type PlacementProblem,
   turnsFreely,
 } from '../sim/footprint';
 import * as Ability from '../sim/ids/abilityIdEnum.ts';
@@ -993,7 +994,7 @@ export class Controls {
   }
 
   #ghost(): void {
-    const {view, mirror} = this.#init;
+    const {view} = this.#init;
     const type = placing();
     this.#ghostAt = undefined;
     // Picked up another, or put down, in the middle of a drag.
@@ -1012,26 +1013,36 @@ export class Controls {
     }
     const {x, y} = site;
     const angle = placingAngle();
-    const facing = facingOfAngle(angle);
-    const problem = placementProblem(
-      {map: mirror.map, buildings: mirror.buildings.values()},
-      myPlayerId(),
-      type,
-      x,
-      y,
-      facing,
-      angle,
-    );
+    const problem = this.#problemAt(type, site);
     setPlacingProblem(problem);
     this.#ghostAt = {id: -1, type, owner: myPlayerId(), x, y};
     view.setGhost({
       building: type,
       x,
       y,
-      facing,
+      facing: facingOfAngle(angle),
       angle,
       ok: problem === null,
     });
+  }
+
+  /** Why this building cannot stand on this site as it is turned now; null
+   * if it can. */
+  #problemAt(
+    type: BuildingTypeId,
+    {x, y}: {x: number; y: number},
+  ): PlacementProblem | null {
+    const {mirror} = this.#init;
+    const angle = placingAngle();
+    return placementProblem(
+      {map: mirror.map, buildings: mirror.buildings.values()},
+      myPlayerId(),
+      type,
+      x,
+      y,
+      facingOfAngle(angle),
+      angle,
+    );
   }
 
   /** A footprint centred on the pointer. */
@@ -1143,10 +1154,15 @@ export class Controls {
     if (turning && placing() === turning.type) this.#build(turning, keepArmed);
   }
 
-  /** Build the building a finger has pinned, as a tap on it does. */
+  /** Build the building a finger has pinned, if it can stand there: a tap
+   * on it and the HUD's button both come here. One that cannot stays in
+   * hand, to be moved to where it can. */
   buildPinned(): void {
     const pin = placingPin();
-    if (pin) this.#build(pin, false);
+    const type = placing();
+    if (pin && type !== null && this.#problemAt(type, pin) === null) {
+      this.#build(pin, false);
+    }
   }
 
   /** Order the building in hand built on this site, as it stands now. */
@@ -1298,10 +1314,12 @@ export class Controls {
     if (e.button !== 0) return;
     this.#onRing = null;
     if (this.#turning) {
-      // A finger that has turned its pinned building leaves it there to be
-      // seen: its tap builds it.
-      if (e.pointerType === 'touch' && this.#turning.dragged) {
+      if (e.pointerType === 'touch') {
+        // A finger that has turned its pinned building leaves it there to
+        // be seen: its tap builds it.
+        const {dragged} = this.#turning;
         this.#setTurning(null);
+        if (!dragged) this.buildPinned();
       } else this.#putDown(e.shiftKey);
       return;
     }

@@ -34,6 +34,7 @@ import {
   placing,
   placingAngle,
   placingPin,
+  placingProblem,
   resetMatchState,
   selectedBuilding,
   selectedUnits,
@@ -720,6 +721,21 @@ describe('the card', () => {
 });
 
 describe('playback', () => {
+  it('still selects and lets go by touch, which are not orders', () => {
+    const h = setup(false);
+    const man = h.man(5, 5);
+    const touch = {pointerType: 'touch'};
+    h.controls.armBand(true);
+    h.fire('pointerdown', {...at(2, 2), ...touch});
+    h.fire('pointermove', {...at(12, 12), ...touch});
+    h.fire('pointerup', {...at(12, 12), ...touch});
+    expect(selectedUnits()).toEqual([man]);
+    expect(underWay()).toBe(true);
+    expect(h.controls.back()).toBe(true);
+    expect(selectedUnits()).toEqual([]);
+    expect(h.sent).toEqual([]);
+  });
+
   it('takes no orders and arms none', () => {
     const h = setup(false);
     h.man(5, 5);
@@ -940,6 +956,29 @@ describe('build keys', () => {
         ]);
         expect(placing()).toBeNull();
         expect(placingPin()).toBeNull();
+      });
+
+      it('one that cannot stand there stays in hand, to be moved', () => {
+        const h = setup();
+        h.building(900, 30, 40, ME);
+        h.type('bmw');
+        h.tap(30, 40);
+        h.controls.frame(now);
+        expect(placingPin()).toEqual(tile(30, 40));
+        expect(h.ghost()).toMatchObject({ok: false});
+        expect(placingProblem()).not.toBeNull();
+        // Neither a tap on it nor the HUD's button builds it.
+        h.tap(30, 40);
+        h.controls.buildPinned();
+        expect(h.sent).toEqual([]);
+        expect(placing()).toBe(woodcutter);
+        expect(placingPin()).toEqual(tile(30, 40));
+        // Moved to where it can stand, a tap on it builds it.
+        h.tap(33, 40);
+        h.controls.frame(now);
+        expect(placingProblem()).toBeNull();
+        h.tap(33, 40);
+        expect(h.sent).toMatchObject([{kind: K.build, ...tile(33, 40)}]);
       });
 
       it('a larger one is its whole square, to the corners', () => {

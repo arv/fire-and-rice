@@ -182,7 +182,9 @@ export class Camera {
   }
 
   /** The shell takes the drag under way for itself, or gives it back: held,
-   * no drag or pinch moves the camera. The wheel and the keys still do. */
+   * no drag or pinch moves the camera. The wheel and the keys still do, and
+   * so does a mouse at the screen's edge: a band is dragged on past the view
+   * that way (edgeScroll.ts). */
   hold(still: boolean): void {
     this.#still = still;
   }
