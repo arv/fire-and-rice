@@ -29,8 +29,8 @@ function fontHolds(): Set<string> {
   );
 }
 
-/** The characters a WOFF2 file has glyphs for: its `cmap` table, which the
- * format leaves as it is in a font (https://www.w3.org/TR/WOFF2/). */
+/** The characters a WOFF2 file has glyphs for, by its `cmap` table, which
+ * the format leaves as it is in a font (https://www.w3.org/TR/WOFF2/). */
 function woff2Characters(file: Uint8Array): Set<string> {
   let at = 48;
   const number = (): number => {
@@ -68,29 +68,53 @@ function woff2Characters(file: Uint8Array): Set<string> {
   const tables = brotliDecompressSync(
     file.subarray(at, at + view.getUint32(20)),
   );
-  const cmap = new DataView(
-    tables.buffer,
-    tables.byteOffset + found.start,
-    found.length,
+  return cmapCharacters(
+    new DataView(tables.buffer, tables.byteOffset + found.start, found.length),
   );
+}
+
+/** The characters a `cmap` table gives a glyph to. Its subtables are
+ * segments of code points (format 4); a code point inside a segment may
+ * still have no glyph, which is glyph 0. */
+function cmapCharacters(cmap: DataView): Set<string> {
   const characters = new Set<string>();
   for (let i = 0; i < cmap.getUint16(2); i++) {
     const table = cmap.getUint32(4 + i * 8 + 4);
-    // Segments of code points, each with a first and a last (format 4).
     if (cmap.getUint16(table) !== 4) throw new Error('a cmap not of format 4');
     const segments = cmap.getUint16(table + 6) / 2;
     const ends = table + 14;
     const starts = ends + segments * 2 + 2;
+    const deltas = starts + segments * 2;
+    const offsets = deltas + segments * 2;
     for (let s = 0; s < segments; s++) {
-      const end = cmap.getUint16(ends + s * 2);
-      if (end === 0xffff) continue;
-      for (let c = cmap.getUint16(starts + s * 2); c <= end; c++) {
-        characters.add(String.fromCodePoint(c));
+      const start = cmap.getUint16(starts + s * 2);
+      const delta = cmap.getUint16(deltas + s * 2);
+      // Where the segment's glyphs are listed, from this very field; or 0,
+      // and the glyph is the code point moved by the delta.
+      const listed = cmap.getUint16(offsets + s * 2);
+      for (let c = start; c <= cmap.getUint16(ends + s * 2); c++) {
+        const named = listed
+          ? cmap.getUint16(offsets + s * 2 + listed + (c - start) * 2)
+          : c;
+        const glyph = listed && !named ? 0 : (named + delta) & 0xffff;
+        if (glyph) characters.add(String.fromCodePoint(c));
       }
     }
   }
   return characters;
 }
+
+it('reads a hole in a segment of the font as a character not held', () => {
+  // One subtable: A to C with their glyphs listed as 5, none, 7; then the
+  // segment that ends every such table.
+  const words = [
+    0, 1, 3, 1, 0, 12, 4, 38, 0, 4, 0, 0, 0, 0x43, 0xffff, 0, 0x41, 0xffff, 0,
+    1, 4, 0, 5, 0, 7,
+  ];
+  const cmap = new DataView(new ArrayBuffer(words.length * 2));
+  words.forEach((word, i) => cmap.setUint16(i * 2, word));
+  expect([...cmapCharacters(cmap)]).toEqual(['A', 'C']);
+});
 
 it('names in the face what the font file holds, and nothing else', () => {
   const file = readFileSync(join(root, 'public/fonts/yuji-boku-seals.woff2'));
