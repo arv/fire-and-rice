@@ -638,3 +638,23 @@
     border-top: 0;
   }
 }
+
+/* A finger's targets (the HUD's are in hud.css): nothing pressed is
+ * smaller than a fingertip. */
+@media (pointer: coarse) {
+  .menu :is(button, select, input:not([type='checkbox'], [type='radio'])) {
+    min-height: 44px;
+  }
+
+  .menu button {
+    min-width: 44px;
+  }
+
+  /* The way back is a link in a line of text. */
+  .menu header a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    min-height: 44px;
+  }
+}
