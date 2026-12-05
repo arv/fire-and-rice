@@ -1090,18 +1090,22 @@
     vector-effect: non-scaling-stroke;
   }
 
-  /* What the minimap does, asked for in its corner. */
+  /* What the minimap does, asked for in its corner: a board the size of the
+     overlay buttons across from it, square so that it sits in the frame's
+     corner fitting as they do. (A button's words are laid out by flex, so
+     it is justify-content that centres the mark.) */
   .minimap-help {
     grid-area: 1 / 1;
     place-self: start end;
     z-index: 1;
-    width: 18px;
-    height: 18px;
-    text-align: center;
-    color: var(--faint);
-    background: var(--lacquer);
-    border: 1px solid var(--line);
-    border-radius: 50%;
+    justify-content: center;
+    width: calc(1.25em + 8px);
+    aspect-ratio: 1;
+    font-weight: 800;
+    line-height: 1;
+    background: var(--board);
+    border: 1px solid var(--edge);
+    border-radius: var(--radius);
   }
 
   /* The overlay buttons, in the lower left corner. */
