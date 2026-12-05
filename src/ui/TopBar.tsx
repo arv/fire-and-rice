@@ -251,22 +251,26 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           </Stat>
         </div>
 
-        <div class="stats">
-          <Stat
-            label="Tier"
-            about={TIER_WORDS}
-            value={
-              <Stack
-                words={Object.values(TIER_NAMES)}
-                shown={TIER_NAMES[me()?.tier ?? Tier.village]}
-              />
-            }
-            digits={0}
-          >
-            <Glyph name="tier" />
-          </Stat>
-          <PolicyButton />
-        </div>
+        {/* A small screen does without the tier, which the build menu's
+            locks tell, and has the policies in Menu's list. */}
+        <Show when={!compactScreen()}>
+          <div class="stats">
+            <Stat
+              label="Tier"
+              about={TIER_WORDS}
+              value={
+                <Stack
+                  words={Object.values(TIER_NAMES)}
+                  shown={TIER_NAMES[me()?.tier ?? Tier.village]}
+                />
+              }
+              digits={0}
+            >
+              <Glyph name="tier" />
+            </Stat>
+            <PolicyButton />
+          </div>
+        </Show>
         <PolicySheet hooks={props.hooks} />
 
         {/* The room the bar has to spare: the vassals, and at its far end,
@@ -300,7 +304,10 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
         <GameMenu hooks={props.hooks}>
           <Show when={compactScreen()}>
             {pace()}
-            {windows()}
+            <div class="segmented">
+              {windows()}
+              <PolicyButton />
+            </div>
             <hr />
           </Show>
         </GameMenu>

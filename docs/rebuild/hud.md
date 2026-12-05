@@ -119,12 +119,13 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     `--screen-h`, never `vw` or `dvh`, which the scale would shrink.
   - A small screen starts from nothing (Erik, 2026-12-05: "Maybe no ui at
     all... And then add what we need"). With nothing selected it shows the
-    figures (season, rice, coin, prestige, people, the policies' sign, and
-    the weather when there is some) in the top left corner, Menu in the top
+    figures (season, rice, coin, prestige, people, and the weather when
+    there is some) in the top left corner, Menu in the top
     right, and on the bottom edge the build menu's button and the army's.
     Nothing is framed: no beam, no rail, no strip. What is not there:
-    - Pause, the paces and the Goods and Statistics windows are the first
-      things in Menu's list.
+    - Pause and the paces are the first line of Menu's list, and Goods,
+      Statistics and Policies the second. Menu is gold while a policy
+      waits to be chosen.
     - The minimap, its overlays and the tier's name are nowhere; the band
       is not drawn, as a tap selects one and the army's buttons the
       soldiers.

@@ -1391,7 +1391,7 @@
       flex-shrink: 0;
     }
 
-    button.policy .words {
+    .figures button.policy .words {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -1571,6 +1571,7 @@
      and so does one that only steps a number. */
   button:is(.policy, .step) {
     min-width: var(--tap);
+    justify-content: center;
   }
 }
 
@@ -1642,19 +1643,6 @@
   /* The room kept for a longer figure is given up. */
   .stat-value {
     min-width: 0 !important;
-  }
-
-  /* The policies are their sign, and the tier is what the build menu's
-     locks say. */
-  .stats:has(.policy) .stat {
-    display: none;
-  }
-
-  button.policy .words {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
   }
 
   /* No room is kept for the weather that is not there. */
@@ -1754,14 +1742,33 @@
     }
   }
 
-  /* What the bar was pressed for is in Menu's list: the paces in a line,
-     then the windows. */
-  .game-menu .segmented {
-    display: flex;
-    padding: 4px 6px 8px;
+  /* A policy waits to be chosen in Menu's list: Menu says so. */
+  .menu-button:has(~ .game-menu .policy.waiting) {
+    border-color: var(--warn);
+    color: var(--warn);
+  }
 
-    button {
-      flex: 1;
+  /* What the bar was pressed for is in Menu's list: the paces in a line,
+     then the windows and the policies in another. The list is no taller
+     than the screen under its button. */
+  .game-menu {
+    max-height: calc(
+      var(--screen-h) - 70px - var(--safe-top, 0px) - var(--safe-bottom, 0px)
+    );
+    overflow-y: auto;
+
+    .segmented {
+      display: flex;
+      padding: 4px 6px;
+
+      button {
+        flex: 1;
+        justify-content: center;
+      }
+    }
+
+    hr {
+      flex: none;
     }
   }
 
