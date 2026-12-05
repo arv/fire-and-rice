@@ -2,7 +2,7 @@
 .hud .alerts {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--sheets);
   width: min(330px, 100%);
   margin: 0;
   padding: 0;
@@ -120,7 +120,7 @@
   &.folding {
     grid-template-rows: 0fr;
     /* Gives back the column's gap above it, too. */
-    margin-top: -4px;
+    margin-top: calc(-1 * var(--sheets));
     border-block-width: 0;
   }
 }

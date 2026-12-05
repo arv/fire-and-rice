@@ -7,6 +7,10 @@
      the bottom edge: the palette's two rows of cards, less on a short
      window. One height whatever tab is open, so that nothing above moves. */
   --dock: clamp(170px, 34vh, 218px);
+  /* What sheets of paper in a stack keep between them: the 4px that each
+     one's torn edge hangs out (--deckle), and a little ground to tell them
+     apart by. */
+  --sheets: 10px;
 
   position: absolute;
   inset: 0;
@@ -440,7 +444,7 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 4px;
+  gap: var(--sheets);
   overflow: hidden;
   /* Room for the paper cards' torn edges, which hang outside them. */
   margin: -4px;

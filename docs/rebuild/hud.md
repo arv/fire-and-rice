@@ -26,6 +26,9 @@ wears them, so they take no room and move nothing. Two things follow:
 - What hangs outside is cut off by a scrolling or clipping parent. The news
   column and the offers' stack keep 4px of padding (and as much negative
   margin) for it.
+- Two sheets of paper in a stack each hang their torn edge into the room
+  between them. Under 8px the edges overlap and the two read as one sheet;
+  stacks keep `--sheets` (10px).
 
 | Token | Worn by | What it is |
 |---|---|---|
