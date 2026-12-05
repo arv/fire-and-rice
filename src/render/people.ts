@@ -41,6 +41,7 @@ import {Footprints} from './footprints.ts';
 import {gatherSpot} from './gatherSpot.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {Handover} from './handover.ts';
+import {BAR_BACK, HEALTH_COLOURS, healthBand} from './healthBar.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
 import {Instances} from './instances.ts';
 import {
@@ -87,9 +88,6 @@ const flagsAt = AUX_FIELDS.indexOf('flags');
 /** The bar over a wounded unit, in tiles. */
 const BAR_WIDE = 0.55;
 const BAR_HIGH = 0.075;
-/** The fill's colour, by how much is left: plenty, half, little. */
-const HEALTH = [0xd9432f, 0xe8b13a, 0x7fc34a].map(c => new THREE.Color(c));
-const BAR_BACK = new THREE.Color(0x15110d);
 
 /** Tiles a second over which someone on the move is drawn walking, and
  * under which it stops: apart, so that one slowing to a stop does not flick
@@ -276,7 +274,7 @@ export class People {
     this.#bars.add(matrix, BAR_BACK);
     matrix.makeScale(BAR_WIDE * left, BAR_HIGH, BAR_HIGH);
     matrix.setPosition(from, y, z);
-    this.#bars.add(matrix, HEALTH[left > 0.5 ? 2 : left > 0.25 ? 1 : 0]!);
+    this.#bars.add(matrix, HEALTH_COLOURS[healthBand(left)]);
   }
 
   /** Tiles changed (all of them when null): the trails' lines round them

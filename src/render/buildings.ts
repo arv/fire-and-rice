@@ -61,6 +61,7 @@ import {FireGlow} from './fireGlow.ts';
 import {floorUnder} from './floor.ts';
 import type {Fog} from './fog.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
+import {BuildingBars} from './healthBar.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
 import {JETTY_WIDTH, onJetty, type Jetty} from './jetty.ts';
 import type {Deck} from './jettyWalk.ts';
@@ -384,6 +385,9 @@ const tileKey = (x: number, y: number): number => y * 65536 + x;
 /** Room round a building's sphere for the shadow it throws into view. */
 const SHADOW_ROOM = 2;
 
+/** How far over the roof a health bar floats, in tiles. */
+const BAR_CLEAR = 0.12;
+
 export class Buildings implements Piles {
   readonly group = new THREE.Group();
   #map: MapView;
@@ -400,6 +404,8 @@ export class Buildings implements Piles {
   #waiting: Mark[] = [];
   /** Firelight at the workshops that burn (fireGlow.ts). */
   #glow: FireGlow;
+  /** The bars over the hurt buildings in sight (healthBar.ts). */
+  #bars = new BuildingBars();
   /** What the models are drawn with: the ghost is too. */
   readonly art: BuildingLayer;
   /** The room each good takes. */
@@ -469,7 +475,12 @@ export class Buildings implements Piles {
     this.#artRevision = art.kit.revision;
     this.#glow = new FireGlow(fog);
     this.#dust = new Dust(fog, smoke.puff);
-    this.group.add(art.group, this.#glow.mesh, this.#dust.group);
+    this.group.add(
+      art.group,
+      this.#glow.mesh,
+      this.#dust.group,
+      this.#bars.object,
+    );
   }
 
   /** Note the time. True if the fields are due a new look, for which
@@ -892,6 +903,7 @@ export class Buildings implements Piles {
     this.#now = nowMs / 1000;
     this.#dust.time(nowMs);
     this.#glow.begin(nowMs, frustum);
+    this.#bars.begin();
     this.art.begin();
     this.art.water.frame(nowMs);
     for (const entry of this.#shown.values()) {
@@ -916,6 +928,10 @@ export class Buildings implements Piles {
       for (const pile of entry.piles) this.#drawPile(pile, goods);
       const cx = f.x + f.side / 2;
       const cz = f.y + f.side / 2;
+      // Just over the roof, and narrower than the building: a quiet mark,
+      // not a lid.
+      this.#at.set(cx, floor + height + BAR_CLEAR, cz);
+      this.#bars.add(b, true, this.#at, f.side * 0.6);
       const working = b.status === Status.ok && b.progress01 > 0;
       if (chimney && b.state === BuildingState.built) {
         // Asked whether or not it works: a banked fire still glows.
@@ -966,6 +982,7 @@ export class Buildings implements Piles {
     this.#drawFalling(frustum);
     this.art.end();
     this.#glow.end();
+    this.#bars.end();
   }
 
   #draw(entry: Shown, frustum: THREE.Frustum): void {
@@ -1022,6 +1039,7 @@ export class Buildings implements Piles {
     this.#dust.dispose();
     this.art.dispose();
     this.#glow.dispose();
+    this.#bars.dispose();
   }
 
   #drawPile(pile: PileAt, goods: GoodsLayer): void {
