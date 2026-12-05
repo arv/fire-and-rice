@@ -212,6 +212,7 @@ function redactPlayers(players: PlayerSnap[], seatId: number): PlayerSnap[] {
       : {
           ...p,
           stock: {},
+          freeRice: 0,
           priceCut: {},
           buyPrices: {},
           population: 0,

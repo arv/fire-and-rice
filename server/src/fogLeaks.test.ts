@@ -597,6 +597,7 @@ describe("a rival's standing, as the seat is sent it", () => {
     priceCut: {},
     buyPrices: {},
     stock: {},
+    freeRice: 0,
     population: 0,
     populationCap: 0,
     smithy: [],
