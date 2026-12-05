@@ -89,9 +89,16 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
 - Text is 4.5:1 or better on its ground: ink on lacquer 15:1, faint on lacquer
   9:1, faint on a cedar board 5.1:1 (4.5:1 lit), ink on paper 12:1, faint on
   paper 5.9:1, words on vermilion 5.4:1, a sign on its medal 5.9:1.
-- The restyles moved no control and changed no size: the panels measure what
-  they did (the army strip is half a pixel wider). The start menu's title is
-  a little smaller, to stand beside its banner.
+- The restyles that dressed the panels (the materials, then the drawn frames,
+  paper and brush) moved no control and changed no size: the panels measure
+  what they did (the army strip is half a pixel wider). The start menu's
+  title is a little smaller, to stand beside its banner.
+- What came after does move things, on purpose. The top bar lies against the
+  top of the screen from side to side, so the rows under it stand 9px
+  higher. The minimap is a square that the map fills, with its help and its
+  overlay buttons in a column beside it and the overlay's legend as wide as
+  it is. Sheets of paper in a stack keep 10px between them where they kept
+  4px.
 - The map editor (`src/editor/editor.css`) and the replay list
   (`src/areas/replays/styles.ts`) wear the same tokens: lacquer panels, cedar
   buttons, wells for fields. Space Grotesk is no longer used by any screen;
