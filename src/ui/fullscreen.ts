@@ -1,5 +1,6 @@
 /**
- * Full screen: the shortcut that toggles it, and what Esc means inside it.
+ * Full screen: the shortcut that toggles it, the touch that enters it on a
+ * phone, and what Esc means inside it.
  *
  * A browser grants it only from a click or a keypress, and a reload drops it.
  * Screens change in place (app/router.ts), so it lasts from the menu into a
@@ -42,14 +43,22 @@ function holdLandscape(doc: Document): void {
   orientation?.lock?.('landscape').catch(() => {});
 }
 
+function refused(err: unknown): void {
+  console.warn('[fullscreen] refused:', err);
+}
+
+/** Settles once the browser has answered, whatever it said. */
+function enterFullscreen(doc: Document): Promise<void> {
+  return doc.documentElement
+    .requestFullscreen(REQUEST)
+    .then(() => holdLandscape(doc))
+    .catch(refused);
+}
+
 /** Call from a click or a keypress; anywhere else the browser refuses. */
 export function toggleFullscreen(doc: Document = document): void {
-  const change = doc.fullscreenElement
-    ? doc.exitFullscreen()
-    : doc.documentElement
-        .requestFullscreen(REQUEST)
-        .then(() => holdLandscape(doc));
-  change.catch((err: unknown) => console.warn('[fullscreen] refused:', err));
+  if (doc.fullscreenElement) doc.exitFullscreen().catch(refused);
+  else void enterFullscreen(doc);
 }
 
 export function leaveFullscreen(doc: Document = document): void {
@@ -116,4 +125,38 @@ export function bindFullscreenKeys(
   };
   target.addEventListener('keydown', onKey);
   return () => target.removeEventListener('keydown', onKey);
+}
+
+/**
+ * A phone or a tablet plays full screen, always (Erik, 2026-12-05): its
+ * browser's bars take a fifth of a small screen, and only a full screen can
+ * be held sideways. The browser grants it only to a touch, so the page fills
+ * the screen as the first finger is lifted, wherever that is, and again
+ * should the screen have been left. `finger` says whether a finger is what
+ * the page is pointed at with (ui/screen.ts). An installed app is full
+ * screen already, and Safari on an iPhone cannot go full screen at all.
+ * Returns the unbind.
+ */
+export function bindFullscreenTouch(
+  target: EventTarget,
+  doc: Document,
+  finger: () => boolean,
+): () => void {
+  // Two fingers leave the map together, and the browser is asked once.
+  let asking = false;
+  const onLift = (): void => {
+    if (asking || !finger()) return;
+    if (!doc.fullscreenEnabled || doc.fullscreenElement) return;
+    if (doc.defaultView?.matchMedia('(display-mode: fullscreen)').matches) {
+      return;
+    }
+    asking = true;
+    void enterFullscreen(doc).then(() => {
+      asking = false;
+    });
+  };
+  // Captured, as the map keeps its touches to itself.
+  const capture = {capture: true};
+  target.addEventListener('pointerup', onLift, capture);
+  return () => target.removeEventListener('pointerup', onLift, capture);
 }

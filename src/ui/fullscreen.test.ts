@@ -1,5 +1,10 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {bindFullscreenKeys, guardEsc, isFullscreenShortcut} from './fullscreen';
+import {
+  bindFullscreenKeys,
+  bindFullscreenTouch,
+  guardEsc,
+  isFullscreenShortcut,
+} from './fullscreen';
 
 /** A page that goes full screen when asked. */
 function fakeDocument(enabled = true) {
@@ -10,14 +15,21 @@ function fakeDocument(enabled = true) {
     doc.fullscreenElement = null;
   });
   const lock = vi.fn(async (_orientation: string) => {});
+  /** What the window is shown as: an installed app's is 'fullscreen'. */
+  const shown = {as: 'browser'};
   const doc = {
     fullscreenEnabled: enabled,
     fullscreenElement: null as object | null,
     documentElement: {requestFullscreen: request},
     exitFullscreen: exit,
-    defaultView: {screen: {orientation: {lock}}},
+    defaultView: {
+      screen: {orientation: {lock}},
+      matchMedia: (query: string) => ({
+        matches: query === `(display-mode: ${shown.as})`,
+      }),
+    },
   };
-  return {doc, request, exit, lock};
+  return {doc, request, exit, lock, shown};
 }
 
 /** The shortcut and Esc bound to a page. With a tag name, the keys come from
@@ -216,5 +228,118 @@ describe('Esc', () => {
     // An unhandled rejection would fail the run.
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(lock).toHaveBeenCalled();
+  });
+});
+
+describe('a finger', () => {
+  /** A page that is touched, by a finger unless told otherwise. */
+  function touched(options: {finger?: boolean; enabled?: boolean} = {}) {
+    const page = fakeDocument(options.enabled);
+    const target = new EventTarget();
+    const hand = {finger: options.finger ?? true};
+    const unbind = bindFullscreenTouch(
+      target,
+      page.doc as unknown as Document,
+      () => hand.finger,
+    );
+    const lift = (): boolean => target.dispatchEvent(new Event('pointerup'));
+    return {...page, hand, lift, unbind};
+  }
+
+  it('fills the screen when it is first lifted', () => {
+    const page = touched();
+    expect(page.request).not.toHaveBeenCalled();
+    page.lift();
+    expect(page.request).toHaveBeenCalledExactlyOnceWith({
+      keyboardLock: 'browser',
+    });
+  });
+
+  it('holds the screen sideways with it', async () => {
+    const page = touched();
+    page.lift();
+    await vi.waitFor(() =>
+      expect(page.lock).toHaveBeenCalledExactlyOnceWith('landscape'),
+    );
+  });
+
+  it('leaves a full screen as it is', () => {
+    const page = touched();
+    page.lift();
+    page.lift();
+    expect(page.request).toHaveBeenCalledOnce();
+    expect(page.exit).not.toHaveBeenCalled();
+  });
+
+  it('fills the screen again once it was left', async () => {
+    const page = touched();
+    page.lift();
+    // The browser has answered before anyone can leave.
+    await new Promise(resolve => setTimeout(resolve, 0));
+    await page.doc.exitFullscreen();
+    page.lift();
+    expect(page.request).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves an installed app alone, which is full screen already', () => {
+    const page = touched();
+    page.shown.as = 'fullscreen';
+    page.lift();
+    expect(page.request).not.toHaveBeenCalled();
+  });
+
+  it('leaves a mouse its window', () => {
+    const page = touched({finger: false});
+    page.lift();
+    expect(page.request).not.toHaveBeenCalled();
+    // A mouse is unplugged from a tablet.
+    page.hand.finger = true;
+    page.lift();
+    expect(page.request).toHaveBeenCalledOnce();
+  });
+
+  it('asks nothing of a page that cannot go full screen', () => {
+    const page = touched({enabled: false});
+    page.lift();
+    expect(page.request).not.toHaveBeenCalled();
+  });
+
+  it('is heard before anything on the page can keep it', () => {
+    const page = fakeDocument();
+    const add = vi.fn();
+    bindFullscreenTouch(
+      {addEventListener: add} as unknown as EventTarget,
+      page.doc as unknown as Document,
+      () => true,
+    );
+    expect(add).toHaveBeenCalledExactlyOnceWith(
+      'pointerup',
+      expect.any(Function),
+      {capture: true},
+    );
+  });
+
+  it('asks once of a browser that has yet to answer', async () => {
+    const page = touched();
+    let answer = (): void => {};
+    page.request.mockImplementation(
+      () => new Promise<void>(resolve => (answer = resolve)),
+    );
+    // Two fingers come off the map together.
+    page.lift();
+    page.lift();
+    expect(page.request).toHaveBeenCalledOnce();
+    // It answers, and the page is a window still: the next touch asks again.
+    answer();
+    await vi.waitFor(() => expect(page.lock).toHaveBeenCalledOnce());
+    page.lift();
+    expect(page.request).toHaveBeenCalledTimes(2);
+  });
+
+  it('is let be once unbound', () => {
+    const page = touched();
+    page.unbind();
+    page.lift();
+    expect(page.request).not.toHaveBeenCalled();
   });
 });

@@ -4,8 +4,9 @@ import {groundBytes} from '../render/groundBytes.ts';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {WORLD_SAVE_VERSION, canReadSave} from '../shared/saveVersion';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
-import {bindFullscreenKeys} from '../ui/fullscreen';
+import {bindFullscreenKeys, bindFullscreenTouch} from '../ui/fullscreen';
 import {mountMenu, unmountMenu} from '../ui/MenuApp';
+import {coarsePointer} from '../ui/screen';
 import {resetMatchState} from '../ui/store';
 import {loadUiArt} from '../ui/uiArt';
 import {clearFatal, fatal, showFatal} from './fatalScreen';
@@ -464,6 +465,7 @@ async function boot(): Promise<void> {
   });
   // Alt+Enter is for every screen, so no one screen binds it.
   bindFullscreenKeys(window, document);
+  bindFullscreenTouch(window, document, coarsePointer);
   // A new version takes over on the menu or the loading screen, never in a
   // match; route() says which the page is on as it moves.
   registerServiceWorker({
