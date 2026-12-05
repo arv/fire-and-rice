@@ -22,6 +22,7 @@ import './stack.css';
 import {BuildingPanel} from './BuildingPanel';
 import {PLACEMENT_WORDS, footprintWords, siteWords} from './buildLock';
 import {BuildMenu} from './BuildMenu';
+import {coarsePointer} from './coarsePointer';
 import {DistributionWindow} from './Distribution';
 import {EndScreen, SurrenderDialog} from './EndScreen';
 import {countdownLine, stillPlaying} from './endView';
@@ -34,6 +35,7 @@ import {useMe} from './standing';
 import {StatisticsWindow} from './Statistics';
 import {
   army,
+  bandArm,
   debugLines,
   groupChips,
   myPlayerId,
@@ -42,11 +44,13 @@ import {
   orderMode,
   outcome,
   placing,
+  placingPin,
   placingProblem,
   rotatePlacing,
   players,
   selectedUnits,
   simTick,
+  underWay,
   unitFaces,
   unitSummary,
   violations,
@@ -432,8 +436,18 @@ function PlacingHint(): JSX.Element {
                 panel keeps its height while a drag goes in and out of room. */}
             <span class="note">
               <span class="faint" classList={{hidden: !!placingProblem()}}>
-                Drag turns it. <kbd>Shift</kbd> places several. <kbd>Esc</kbd>{' '}
-                cancels.
+                <Show
+                  when={coarsePointer()}
+                  fallback={
+                    <>
+                      Drag turns it. <kbd>Shift</kbd> places several.{' '}
+                      <kbd>Esc</kbd> cancels.
+                    </>
+                  }
+                >
+                  Tap a spot to try it there. Drag the building to turn it; tap
+                  it to build.
+                </Show>
               </span>
               <Show when={placingProblem()}>
                 {why => (
@@ -457,6 +471,53 @@ function PlacingHint(): JSX.Element {
           </div>
         );
       }}
+    </Show>
+  );
+}
+
+/** For fingers, what a mouse does with a drag or a click and a keyboard with
+ * Escape: draw a band round people, build the building that was pinned to
+ * be looked at, and back out of what is under way. */
+function TouchRail(props: {hooks: HudHooks}): JSX.Element {
+  return (
+    <Show when={coarsePointer()}>
+      <div class="touch-rail panel" role="group" aria-label="Touch">
+        <TipButton
+          aria-label="Band select"
+          aria-pressed={bandArm()}
+          tip={{
+            title: 'Band select',
+            text: 'Then drag a box round your people. The map keeps still for that one drag.',
+          }}
+          onClick={() => props.hooks.onBand(!bandArm())}
+        >
+          <Glyph name="band" />
+        </TipButton>
+        {/* These two always there, so that nothing moves when there is
+            something to build or to back out of. */}
+        <TipButton
+          aria-label="Build"
+          inactive={placingPin() === null || placingProblem() !== null}
+          tip={{
+            title: 'Build',
+            text: 'Builds the building where you have put it, as a tap on it does.',
+          }}
+          onClick={() => props.hooks.onBuildPinned()}
+        >
+          <Glyph name="check" />
+        </TipButton>
+        <TipButton
+          aria-label="Back"
+          inactive={!underWay()}
+          tip={{
+            title: 'Back',
+            text: 'Out of an order or a band that waits, then the building in hand, then what is selected.',
+          }}
+          onClick={() => props.hooks.onBack()}
+        >
+          <Glyph name="close" />
+        </TipButton>
+      </div>
     </Show>
   );
 }
@@ -603,6 +664,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
           <ArmyPanel hooks={props.hooks} />
           <Groups hooks={props.hooks} />
         </div>
+        <TouchRail hooks={props.hooks} />
       </div>
       <Show when={props.hooks.onCommand && playing()}>
         <SurrenderDialog hooks={props.hooks} />

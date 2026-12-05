@@ -1047,6 +1047,22 @@
   gap: 6px;
 }
 
+/* The fingers' own buttons (Hud.tsx), on the bottom edge by the map: each a
+ * square a thumb can find. */
+.hud .touch-rail {
+  align-self: flex-start;
+  display: flex;
+  gap: 6px;
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+  }
+}
+
 /* ——— The minimap ——— */
 /* The map and, beside it on the bottom edge, what is asked of it. */
 .hud .minimap-dock {

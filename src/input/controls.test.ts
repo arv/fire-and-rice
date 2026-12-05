@@ -26,18 +26,23 @@ import {blankMap, playMin} from '../sim/map';
 import {bareWorld} from '../sim/testUtils';
 import {spawnUnit} from '../sim/world';
 import {
+  bandArm,
   buildChord,
   menuTab,
   notice,
   orderMode,
   placing,
   placingAngle,
+  placingPin,
+  placingProblem,
   resetMatchState,
   selectedBuilding,
   selectedUnits,
   setNotice,
   setOwnedTypes,
+  setPlacing,
   setPlayers,
+  underWay,
   workAim,
 } from '../ui/store';
 import {WORK_AREA_FAR_WORDS} from '../ui/tooltipText';
@@ -131,13 +136,18 @@ function harness(canOrder = true) {
     unitsInRect,
     screenOf: spot,
     setSelection: () => {},
-    setGhost: () => {},
+    setGhost: next => (ghost = next),
     setReach: () => {},
     setWorkMarks: tiles => (lit = tiles),
     setHover: () => {},
     focusOn: () => {},
+    holdCamera: held => (cameraHeld = held),
     fog: () => fog,
   };
+  /** Whether the controls have taken the drag from the camera. */
+  let cameraHeld = false;
+  /** The building the view was last told to show in hand. */
+  let ghost: Parameters<MatchView['setGhost']>[0] = null;
   let fog: ReturnType<MatchView['fog']> = null;
   /** The tiles a work area being moved lights. */
   let lit: readonly number[] | null = null;
@@ -188,6 +198,9 @@ function harness(canOrder = true) {
     key,
     /** Whether the select band is showing. */
     bandShown: () => made[0]!.hidden === false,
+    /** Whether the camera has been told to keep still. */
+    cameraHeld: () => cameraHeld,
+    ghost: () => ghost,
     /** The window loses focus, or the page is hidden. */
     blur: () => page.dispatchEvent(new Event('blur')),
     hide(): void {
@@ -573,6 +586,8 @@ describe('taps', () => {
     h.fire('pointerup', {...at(36, 40), ...touch});
     expect(h.sent).toEqual([]);
     expect(selectedUnits()).toEqual([h.soldier]);
+    // Its drag was the camera's all along.
+    expect(h.cameraHeld()).toBe(false);
   });
 
   it('an armed order takes a finger’s spot only when it lifts still', () => {
@@ -706,6 +721,21 @@ describe('the card', () => {
 });
 
 describe('playback', () => {
+  it('still selects and lets go by touch, which are not orders', () => {
+    const h = setup(false);
+    const man = h.man(5, 5);
+    const touch = {pointerType: 'touch'};
+    h.controls.armBand(true);
+    h.fire('pointerdown', {...at(2, 2), ...touch});
+    h.fire('pointermove', {...at(12, 12), ...touch});
+    h.fire('pointerup', {...at(12, 12), ...touch});
+    expect(selectedUnits()).toEqual([man]);
+    expect(underWay()).toBe(true);
+    expect(h.controls.back()).toBe(true);
+    expect(selectedUnits()).toEqual([]);
+    expect(h.sent).toEqual([]);
+  });
+
   it('takes no orders and arms none', () => {
     const h = setup(false);
     h.man(5, 5);
@@ -807,10 +837,13 @@ describe('build keys', () => {
     it('turns its door after the pointer, and builds there on release', () => {
       const {h, to, lift} = press();
       expect(h.sent).toEqual([]);
+      // The drag is the building's, not the camera's.
+      expect(h.cameraHeld()).toBe(true);
       to(2, 2);
       expect(placingAngle()).toBe(32);
       to(-3, 1);
       lift();
+      expect(h.cameraHeld()).toBe(false);
       expect(h.sent).toMatchObject([
         {kind: K.build, ...tile(30, 40), facing: 1, angle: 205},
       ]);
@@ -845,6 +878,8 @@ describe('build keys', () => {
         if (off === 'escape') h.key('Escape');
         else if (off === 'right') to(2, 2, {button: 2, buttons: 3});
         else h.blur();
+        // The camera has its drags back at once, before the button is up.
+        expect(h.cameraHeld()).toBe(false);
         lift();
         expect(h.sent).toEqual([]);
         expect(placing()).toBe(woodcutter);
@@ -864,27 +899,183 @@ describe('build keys', () => {
       expect(placingAngle()).toBe(0);
     });
 
-    it('turns under a finger too, until a second one calls it off', () => {
+    describe('under a finger', () => {
       const touch = {pointerType: 'touch'};
-      const first = press(touch);
-      first.to(0.5, 0.5);
-      // Not far enough for a finger.
-      expect(placingAngle()).toBe(0);
-      first.to(2, -2);
-      first.lift();
-      expect(first.h.sent).toMatchObject([{...tile(30, 40), angle: 96}]);
+      /** A woodcutter in hand, pinned by a tap on tile (30, 40). */
+      const pinned = () => {
+        const h = setup();
+        h.type('bmw');
+        h.tap(30, 40);
+        return h;
+      };
+      /** A finger down on the pinned building, and what it does next. */
+      const hold = (h: ReturnType<typeof setup>) => {
+        h.fire('pointerdown', {...at(30, 40), ...touch});
+        return {
+          to: (dx: number, dy: number): void =>
+            h.fire('pointermove', {...beside(30, 40, dx, dy), ...touch}),
+          lift: (): void => h.fire('pointerup', {...at(33, 43), ...touch}),
+        };
+      };
 
-      const second = press(touch);
-      second.to(2, 2);
-      second.h.fire('pointerdown', {
-        ...at(10, 10),
-        ...touch,
-        pointerId: 2,
-        isPrimary: false,
+      it('a drag is the camera’s, and pins nothing', () => {
+        const h = setup();
+        h.type('bmw');
+        h.fire('pointerdown', {...at(30, 40), ...touch});
+        expect(h.cameraHeld()).toBe(false);
+        h.fire('pointermove', {...at(36, 44), ...touch});
+        h.fire('pointerup', {...at(36, 44), ...touch});
+        expect(placingPin()).toBeNull();
+        expect(placingAngle()).toBe(0);
+        expect(h.sent).toEqual([]);
+        expect(placing()).toBe(woodcutter);
+        // And shows no building under a finger that has gone.
+        h.controls.frame(now);
+        expect(h.ghost()).toBeNull();
       });
-      second.lift();
-      expect(second.h.sent).toEqual([]);
-      expect(placingAngle()).toBe(0);
+
+      it('a tap pins it there to be seen, and another moves it', () => {
+        const h = pinned();
+        expect(placingPin()).toEqual(tile(30, 40));
+        expect(h.sent).toEqual([]);
+        h.controls.frame(now);
+        expect(h.ghost()).toMatchObject({...tile(30, 40), ok: true});
+        // The next tile is not the building: the pin goes there.
+        h.tap(31, 40);
+        expect(placingPin()).toEqual(tile(31, 40));
+        expect(h.sent).toEqual([]);
+        h.controls.frame(now);
+        expect(h.ghost()).toMatchObject(tile(31, 40));
+      });
+
+      it('a tap on the pinned one builds it', () => {
+        const h = pinned();
+        h.tap(30, 40);
+        expect(h.sent).toMatchObject([
+          {kind: K.build, building: woodcutter, ...tile(30, 40), angle: 0},
+        ]);
+        expect(placing()).toBeNull();
+        expect(placingPin()).toBeNull();
+      });
+
+      it('one that cannot stand there stays in hand, to be moved', () => {
+        const h = setup();
+        h.building(900, 30, 40, ME);
+        h.type('bmw');
+        h.tap(30, 40);
+        h.controls.frame(now);
+        expect(placingPin()).toEqual(tile(30, 40));
+        expect(h.ghost()).toMatchObject({ok: false});
+        expect(placingProblem()).not.toBeNull();
+        // Neither a tap on it nor the HUD's button builds it.
+        h.tap(30, 40);
+        h.controls.buildPinned();
+        expect(h.sent).toEqual([]);
+        expect(placing()).toBe(woodcutter);
+        expect(placingPin()).toEqual(tile(30, 40));
+        // Moved to where it can stand, a tap on it builds it.
+        h.tap(33, 40);
+        h.controls.frame(now);
+        expect(placingProblem()).toBeNull();
+        h.tap(33, 40);
+        expect(h.sent).toMatchObject([{kind: K.build, ...tile(33, 40)}]);
+      });
+
+      it('a larger one is its whole square, to the corners', () => {
+        const h = setup();
+        h.type('baw');
+        expect(placing()).toBe(watchtower);
+        h.tap(30, 40);
+        const pin = placingPin()!;
+        const {size} = buildingDef(watchtower);
+        expect(size).toBe(2);
+        const point = (dx: number, dy: number) => ({
+          clientX: (pin.x + dx) * PX,
+          clientY: (pin.y + dy) * PX,
+          ...touch,
+        });
+        // A fifth of a tile past its side is not on it: the pin goes there.
+        h.fire('pointerdown', point(size + 0.3, 1));
+        h.fire('pointerup', point(size + 0.3, 1));
+        expect(placingPin()).not.toEqual(pin);
+        expect(h.sent).toEqual([]);
+        h.tap(30, 40);
+        expect(placingPin()).toEqual(pin);
+        // Just inside a corner is on it: that tap builds it.
+        h.fire('pointerdown', point(size - 0.05, size - 0.05));
+        h.fire('pointerup', point(size - 0.05, size - 0.05));
+        expect(h.sent).toMatchObject([
+          {kind: K.build, building: watchtower, ...pin},
+        ]);
+      });
+
+      it('a drag on the pinned one turns it where it stands', () => {
+        const h = pinned();
+        const finger = hold(h);
+        expect(h.cameraHeld()).toBe(true);
+        finger.to(0.5, 0.5);
+        // Not far enough for a finger.
+        expect(placingAngle()).toBe(0);
+        finger.to(2, -2);
+        finger.lift();
+        // Turned, still pinned, and not built yet.
+        expect(placingAngle()).toBe(96);
+        expect(placingPin()).toEqual(tile(30, 40));
+        expect(h.sent).toEqual([]);
+        expect(h.cameraHeld()).toBe(false);
+        h.tap(30, 40);
+        expect(h.sent).toMatchObject([{...tile(30, 40), angle: 96}]);
+      });
+
+      it('a second finger calls the turn off, and the two pinch', () => {
+        const h = pinned();
+        const finger = hold(h);
+        finger.to(2, 2);
+        expect(placingAngle()).toBe(32);
+        h.fire('pointerdown', {
+          ...at(10, 10),
+          ...touch,
+          pointerId: 2,
+          isPrimary: false,
+        });
+        expect(h.cameraHeld()).toBe(false);
+        finger.lift();
+        expect(placingAngle()).toBe(0);
+        expect(placingPin()).toEqual(tile(30, 40));
+        expect(h.sent).toEqual([]);
+      });
+
+      it('the HUD’s button builds the pinned one, and nothing with none', () => {
+        const h = setup();
+        h.type('bmw');
+        h.controls.buildPinned();
+        expect(h.sent).toEqual([]);
+        h.tap(30, 40);
+        h.key('r');
+        h.controls.buildPinned();
+        expect(h.sent).toMatchObject([
+          {kind: K.build, ...tile(30, 40), angle: 192},
+        ]);
+        expect(placing()).toBeNull();
+      });
+
+      it('another building, or none, is pinned nowhere', () => {
+        const h = pinned();
+        h.type('bmq');
+        expect(placingPin()).toBeNull();
+        h.tap(30, 40);
+        expect(placingPin()).toEqual(tile(30, 40));
+        h.controls.back();
+        expect(placing()).toBeNull();
+        expect(placingPin()).toBeNull();
+      });
+
+      it('a mouse builds where it clicks, whatever a finger pinned', () => {
+        const h = pinned();
+        h.click(20, 20);
+        expect(h.sent).toMatchObject([{kind: K.build, ...tile(20, 20)}]);
+        expect(placingPin()).toBeNull();
+      });
     });
 
     it('goes only by quarters for what the ground holds square', () => {
@@ -1246,5 +1437,209 @@ describe('a work area', () => {
     h.click(20, 20);
     h.right(26, 20);
     expect(h.sent).toEqual([]);
+  });
+});
+
+describe('a band armed for a finger', () => {
+  const {woodcutter} = BuildingTypeId;
+  const touch = {pointerType: 'touch'};
+  /** Two spearmen of mine and a carrier further off, with the band armed. */
+  function armed() {
+    const h = setup();
+    const near = [h.man(5, 5), h.man(8, 6)];
+    const far = h.man(30, 30, settler);
+    h.controls.armBand(true);
+    expect(bandArm()).toBe(true);
+    return {...h, near, far};
+  }
+  const drag = (
+    h: ReturnType<typeof setup>,
+    from: [number, number],
+    to: [number, number],
+  ): void => {
+    h.fire('pointerdown', {...at(...from), ...touch});
+    h.fire('pointermove', {...at(...to), ...touch});
+  };
+
+  it('draws the band, holds the camera, and selects who is inside', () => {
+    const h = armed();
+    drag(h, [2, 2], [12, 12]);
+    expect(h.bandShown()).toBe(true);
+    expect(h.cameraHeld()).toBe(true);
+    h.fire('pointerup', {...at(12, 12), ...touch});
+    expect(selectedUnits()).toEqual(h.near);
+    expect(h.bandShown()).toBe(false);
+    expect(h.cameraHeld()).toBe(false);
+    expect(h.sent).toEqual([]);
+  });
+
+  it('is called off by Back while it is drawn, a step before it is disarmed', () => {
+    const h = armed();
+    drag(h, [2, 2], [12, 12]);
+    expect(h.controls.back()).toBe(true);
+    expect(h.bandShown()).toBe(false);
+    expect(h.cameraHeld()).toBe(false);
+    h.fire('pointerup', {...at(12, 12), ...touch});
+    expect(selectedUnits()).toEqual([]);
+    expect(bandArm()).toBe(true);
+    expect(h.controls.back()).toBe(true);
+    expect(bandArm()).toBe(false);
+  });
+
+  it('is for one drag: the next is the camera’s again', () => {
+    const h = armed();
+    drag(h, [2, 2], [12, 12]);
+    h.fire('pointerup', {...at(12, 12), ...touch});
+    expect(bandArm()).toBe(false);
+    drag(h, [20, 20], [40, 40]);
+    expect(h.bandShown()).toBe(false);
+    expect(h.cameraHeld()).toBe(false);
+    h.fire('pointerup', {...at(40, 40), ...touch});
+    expect(selectedUnits()).toEqual(h.near);
+  });
+
+  it('takes the place of the people selected before', () => {
+    const h = armed();
+    h.tap(30, 30);
+    expect(selectedUnits()).toEqual([h.far]);
+    h.controls.armBand(true);
+    drag(h, [2, 2], [12, 12]);
+    h.fire('pointerup', {...at(12, 12), ...touch});
+    expect(selectedUnits()).toEqual(h.near);
+    // Nobody was sent anywhere by the drag.
+    expect(h.sent).toEqual([]);
+  });
+
+  it('is spent by a tap, which is still a tap', () => {
+    const h = armed();
+    h.tap(30, 30);
+    expect(selectedUnits()).toEqual([h.far]);
+    expect(bandArm()).toBe(false);
+  });
+
+  it('is called off by a second finger, and waits for the next drag', () => {
+    const h = armed();
+    drag(h, [2, 2], [12, 12]);
+    h.fire('pointerdown', {
+      ...at(20, 20),
+      ...touch,
+      pointerId: 2,
+      isPrimary: false,
+    });
+    expect(h.bandShown()).toBe(false);
+    // The two are a pinch.
+    expect(h.cameraHeld()).toBe(false);
+    h.fire('pointerup', {...at(12, 12), ...touch});
+    expect(selectedUnits()).toEqual([]);
+    expect(bandArm()).toBe(true);
+  });
+
+  it('puts back the building in hand and the order that waited', () => {
+    const h = setup();
+    h.man(5, 5);
+    h.selectAll();
+    h.key('a');
+    expect(orderMode()).toBe('attack');
+    h.controls.armBand(true);
+    expect(orderMode()).toBeNull();
+    h.type('bmw');
+    expect(placing()).toBe(woodcutter);
+    h.controls.armBand(true);
+    expect(placing()).toBeNull();
+    expect(bandArm()).toBe(true);
+  });
+
+  it('gives way to an order armed after it, and to a building picked up', () => {
+    const h = setup();
+    h.man(5, 5);
+    h.selectAll();
+    h.controls.armBand(true);
+    h.key('a');
+    expect(bandArm()).toBe(false);
+    expect(orderMode()).toBe('attack');
+    h.key('Escape');
+    h.controls.armBand(true);
+    // The build menu's card, which only writes the store.
+    setPlacing(woodcutter);
+    h.controls.frame(now);
+    expect(bandArm()).toBe(false);
+    expect(placing()).toBe(woodcutter);
+  });
+
+  it('leaves a mouse its band as it was', () => {
+    const h = armed();
+    h.fire('pointerdown', at(2, 2));
+    h.fire('pointermove', at(12, 12));
+    expect(h.bandShown()).toBe(true);
+    h.fire('pointerup', at(12, 12));
+    expect(selectedUnits()).toEqual(h.near);
+    // Armed for a finger, and still waiting for one.
+    expect(bandArm()).toBe(true);
+  });
+});
+
+describe('back', () => {
+  it('goes out a step at a time, and says when there is nothing left', () => {
+    const h = setup();
+    /** A step back, which the HUD's button must have said there was. */
+    const back = (): boolean => {
+      const said = underWay();
+      const went = h.controls.back();
+      expect(said).toBe(went);
+      return went;
+    };
+    expect(back()).toBe(false);
+    h.man(5, 5);
+    h.selectAll();
+    h.key('a');
+    expect(back()).toBe(true);
+    expect(orderMode()).toBeNull();
+    expect(selectedUnits()).toHaveLength(1);
+    h.type('bmw');
+    expect(back()).toBe(true);
+    expect(placing()).toBeNull();
+    expect(selectedUnits()).toHaveLength(1);
+    h.controls.armBand(true);
+    expect(back()).toBe(true);
+    expect(bandArm()).toBe(false);
+    expect(selectedUnits()).toHaveLength(1);
+    expect(back()).toBe(true);
+    expect(selectedUnits()).toEqual([]);
+    // A chord goes a letter at a time, with nothing else under way.
+    h.type('bm');
+    expect(back()).toBe(true);
+    expect(buildChord()).toEqual({tab: null});
+    expect(back()).toBe(true);
+    expect(buildChord()).toBeNull();
+    expect(back()).toBe(false);
+  });
+
+  it('is not held up by a finger that rests on the map', () => {
+    const h = setup();
+    const soldier = h.man(5, 5);
+    h.tap(5, 5);
+    expect(selectedUnits()).toEqual([soldier]);
+    h.fire('pointerdown', {...at(30, 40), pointerType: 'touch'});
+    expect(h.controls.back()).toBe(true);
+    expect(selectedUnits()).toEqual([]);
+  });
+
+  it('lets go of a selected building', () => {
+    const h = setup();
+    h.building(900, 30, 40, ME);
+    h.tap(30, 40);
+    expect(selectedBuilding()?.id).toBe(900);
+    expect(h.controls.back()).toBe(true);
+    expect(selectedBuilding()).toBeNull();
+  });
+
+  it('is how a finger lets people go, whose tap on the ground sends them', () => {
+    const h = setup();
+    const soldier = h.man(5, 5);
+    h.tap(5, 5);
+    h.tap(30, 40);
+    expect(selectedUnits()).toEqual([soldier]);
+    h.controls.back();
+    expect(selectedUnits()).toEqual([]);
   });
 });

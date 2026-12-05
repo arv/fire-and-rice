@@ -133,6 +133,9 @@ export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
   /** The seat whose headquarters is being dragged, or -1. */
   let dragging = -1;
   let pointer: {x: number; y: number} | null = null;
+  /** The pointer that paints or moves a start. Another finger that comes
+   * down meanwhile has no part in it, and the camera is held from both. */
+  let hand: number | null = null;
   /** The stroke in hand: where it began, where it has got to, the height
    * the level tool keeps to, and whether undo has been given a step. */
   let stroke: {
@@ -242,6 +245,7 @@ export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
     unsaved = false;
     stroke = null;
     dragging = -1;
+    hand = null;
     sites = null;
     history.clear();
     view.dispose();
@@ -311,7 +315,7 @@ export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
     current.addEventListener(
       'pointerdown',
       e => {
-        if (e.button !== 0) return;
+        if (e.button !== 0 || hand !== null) return;
         const at = view.pick(e.clientX, e.clientY);
         if (!at) return;
         if (ui.choice().tool.kind === 'start') {
@@ -326,7 +330,10 @@ export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
             recorded: false,
           };
         }
+        hand = e.pointerId;
         current.setPointerCapture(e.pointerId);
+        // A finger that paints or moves a start does not drag the map too.
+        view.holdCamera(true);
         apply(at);
       },
       {signal},
@@ -334,6 +341,7 @@ export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
     current.addEventListener(
       'pointermove',
       e => {
+        if (hand !== null && e.pointerId !== hand) return;
         const at = view.pick(e.clientX, e.clientY);
         pointer = at;
         redrawOverlay();
@@ -341,14 +349,32 @@ export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
       },
       {signal},
     );
-    const release = (): void => {
+    /** The stroke is over, however it ended: nothing if there is none. */
+    const letGo = (): void => {
+      if (hand === null) return;
       const did = stroke?.recorded === true || dragging >= 0;
       stroke = null;
       dragging = -1;
+      hand = null;
+      view.holdCamera(false);
       if (did) edited();
+    };
+    const release = (e: PointerEvent): void => {
+      if (e.pointerId === hand) letGo();
     };
     current.addEventListener('pointerup', release, {signal});
     current.addEventListener('pointercancel', release, {signal});
+    // The browser took the capture without a pointerup.
+    current.addEventListener('lostpointercapture', release, {signal});
+    // A pointerup never comes to a page that is no longer looked at.
+    window.addEventListener('blur', letGo, {signal});
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) letGo();
+      },
+      {signal},
+    );
     current.addEventListener(
       'pointerleave',
       () => {

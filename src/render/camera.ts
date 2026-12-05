@@ -1,7 +1,8 @@
 /**
  * The camera: top-down at an angle, square to the grid, over a point on the
  * ground. The wheel zooms toward the pointer; the arrow keys, a middle drag
- * and, in full screen, the screen's edges pan.
+ * and, in full screen, the screen's edges pan. A finger drags the ground
+ * with it, and two pinch it nearer or further.
  */
 import * as THREE from 'three';
 import type {PlayArea} from '../sim/map.ts';
@@ -65,7 +66,11 @@ export class Camera {
   readonly target = new THREE.Vector3();
   distance = START_DISTANCE;
   #held = new Set<string>();
-  #drag: {x: number; y: number} | null = null;
+  /** What has hold of the ground, by pointer: the middle button and every
+   * finger on the map, each where it was last seen. */
+  #grips = new Map<number, {x: number; y: number}>();
+  /** The shell has a drag of its own: the grips move nothing. */
+  #still = false;
   #canvas: HTMLCanvasElement;
   #area: PlayArea;
   #wholeMap: boolean;
@@ -105,28 +110,42 @@ export class Camera {
     canvas.addEventListener(
       'pointerdown',
       e => {
-        if (e.button !== 1) return;
-        e.preventDefault();
-        canvas.setPointerCapture(e.pointerId);
-        this.#drag = {x: e.clientX, y: e.clientY};
+        const finger = e.pointerType === 'touch';
+        if (e.button !== 1 && !finger) return;
+        // A finger is the canvas's already, and its tap is the shell's.
+        if (!finger) {
+          e.preventDefault();
+          canvas.setPointerCapture(e.pointerId);
+        }
+        this.#grips.set(e.pointerId, {x: e.clientX, y: e.clientY});
       },
       {signal},
     );
     canvas.addEventListener(
       'pointermove',
       e => {
-        if (!this.#drag) return;
-        const was = this.#onPlane(this.#drag.x, this.#drag.y);
-        const is = this.#onPlane(e.clientX, e.clientY);
-        this.#drag = {x: e.clientX, y: e.clientY};
-        if (was && is) this.#pan(was.x - is.x, was.z - is.z);
+        const grip = this.#grips.get(e.pointerId);
+        if (!grip) return;
+        const was = this.#grasp();
+        grip.x = e.clientX;
+        grip.y = e.clientY;
+        // Followed all the same, so that nothing lurches when it is let go.
+        if (this.#still) return;
+        const is = this.#grasp();
+        if (was.spread > 0 && is.spread > 0) {
+          this.zoom(was.spread / is.spread, was.x, was.y);
+        }
+        const from = this.#onPlane(was.x, was.y);
+        const to = this.#onPlane(is.x, is.y);
+        if (from && to) this.#pan(from.x - to.x, from.z - to.z);
       },
       {signal},
     );
-    const endDrag = (): void => void (this.#drag = null);
-    canvas.addEventListener('pointerup', endDrag, {signal});
-    canvas.addEventListener('pointercancel', endDrag, {signal});
-    canvas.addEventListener('lostpointercapture', endDrag, {signal});
+    const letGo = (e: PointerEvent): void =>
+      void this.#grips.delete(e.pointerId);
+    canvas.addEventListener('pointerup', letGo, {signal});
+    canvas.addEventListener('pointercancel', letGo, {signal});
+    canvas.addEventListener('lostpointercapture', letGo, {signal});
     window.addEventListener(
       'keydown',
       e => {
@@ -141,20 +160,33 @@ export class Camera {
     window.addEventListener('keyup', e => this.#held.delete(e.code), {signal});
     // Nothing is heard from a page that is not looked at: the keyup and the
     // pointerup both go elsewhere.
-    const letGo = (): void => {
+    const away = (): void => {
       this.#held.clear();
-      this.#drag = null;
+      this.#grips.clear();
     };
-    window.addEventListener('blur', letGo, {signal});
+    window.addEventListener('blur', away, {signal});
     document.addEventListener(
       'visibilitychange',
       () => {
-        if (document.hidden) letGo();
+        if (document.hidden) away();
       },
       {signal},
     );
-    this.#edge = watchEdges(signal, () => this.#drag !== null);
+    this.#edge = watchEdges(signal, () => this.gripped);
     this.apply();
+  }
+
+  /** Whether a finger or the middle button is down on the map. */
+  get gripped(): boolean {
+    return this.#grips.size > 0;
+  }
+
+  /** The shell takes the drag under way for itself, or gives it back: held,
+   * no drag or pinch moves the camera. The wheel and the keys still do, and
+   * so does a mouse at the screen's edge: a band is dragged on past the view
+   * that way (edgeScroll.ts). */
+  hold(still: boolean): void {
+    this.#still = still;
   }
 
   /** Move by the held keys and the screen's edges. */
@@ -225,6 +257,17 @@ export class Camera {
 
   dispose(): void {
     this.#off.abort();
+  }
+
+  /** The middle of the grips, and how far from it they are on average: zero
+   * for one alone. */
+  #grasp(): {x: number; y: number; spread: number} {
+    const grips = [...this.#grips.values()];
+    const mean = (of: (grip: {x: number; y: number}) => number): number =>
+      grips.reduce((sum, grip) => sum + of(grip), 0) / grips.length;
+    const x = mean(grip => grip.x);
+    const y = mean(grip => grip.y);
+    return {x, y, spread: mean(grip => Math.hypot(grip.x - x, grip.y - y))};
   }
 
   #onPlane(clientX: number, clientY: number): THREE.Vector3 | null {

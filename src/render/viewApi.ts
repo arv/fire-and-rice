@@ -7,9 +7,11 @@
  * change their insides freely. A change here is a contract change.
  *
  * The camera's own gestures are the view's: wheel to zoom; middle-drag, the
- * arrow keys and (in full screen) edge scroll to pan; and later rotate and
- * touch. The left and right buttons and every other key belong to input/ —
- * letter keys are the orders' hotkeys (attack-move, stop, hold).
+ * arrow keys and (in full screen) edge scroll to pan; a finger's drag to pan
+ * and two fingers' pinch to zoom; and later rotate. The left and right
+ * buttons, a finger's tap and every other key belong to input/ — letter keys
+ * are the orders' hotkeys (attack-move, stop, hold). A drag the shell wants
+ * for itself it takes with `holdCamera`.
  */
 import type {
   BuildingSnap,
@@ -174,6 +176,10 @@ export interface MatchView {
   setDebugOverlay(overlay: DebugOverlay | null): void;
   /** Centre the camera on a tile. */
   focusOn(x: number, y: number): void;
+  /** The shell has a drag of its own under way (a building being turned, a
+   * stroke of the editor's brush), or has finished it: held, no drag or
+   * pinch moves the camera. The wheel and the keys still do. */
+  holdCamera(held: boolean): void;
   /** The ground under the view's four corners, in tiles, for the minimap:
    * top left, top right, bottom right, bottom left. */
   viewCorners(): {x: number; y: number}[];

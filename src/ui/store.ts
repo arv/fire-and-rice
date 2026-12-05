@@ -61,14 +61,26 @@ export const [selectedBuilding, setSelectedBuilding] =
   createSignal<BuildingSnap | null>(null);
 /** The order waiting for the click that names its spot, or null. */
 export const [orderMode, setOrderMode] = createSignal<OrderMode | null>(null);
+/** A finger's next drag draws a selection band and leaves the camera where
+ * it is (input/controls.ts). A mouse's always does. */
+export const [bandArm, setBandArm] = createSignal(false);
 /** The building the player is aiming, or null. */
 const [placingType, setPlacingType] = createSignal<BuildingTypeId | null>(null);
 export const placing = placingType;
 /** The way its door looks, in 256 steps to a turn (sim/footprint.ts). */
 export const [placingAngle, setPlacingAngle] = createSignal(0);
-/** Another building starts with its door to the camera again. */
+/** Where a finger has put the building in hand, to be looked at and turned
+ * before it is built: its footprint's corner. A mouse pins nothing: it has
+ * the building under its pointer. */
+export const [placingPin, setPlacingPin] = createSignal<{
+  x: number;
+  y: number;
+} | null>(null);
+/** Another building starts with its door to the camera again, and
+ * nowhere yet. */
 export function setPlacing(type: BuildingTypeId | null): void {
   if (type !== placingType()) setPlacingAngle(0);
+  setPlacingPin(null);
   setPlacingType(type);
 }
 /** Turn the building in hand to the next quarter, clockwise as seen on
@@ -82,6 +94,17 @@ export const [menuTab, setMenuTab] = createSignal<BuildMenuTab>(Tab.materials);
 export const [buildChord, setBuildChord] = createSignal<BuildChord | null>(
   null,
 );
+
+/** Whether there is anything to go back out of, a step at a time: what
+ * Escape and the HUD's Back button leave (Controls.back). */
+export const underWay = (): boolean =>
+  buildChord() !== null ||
+  bandArm() ||
+  orderMode() !== null ||
+  placing() !== null ||
+  selectedUnits().length > 0 ||
+  selectedBuilding() !== null;
+
 /** Why it cannot go under the pointer; null if it can, or the pointer is off
  * the map. */
 export const [placingProblem, setPlacingProblem] =
@@ -187,6 +210,7 @@ export function resetMatchState(): void {
   setMenuTab(Tab.materials);
   setBuildChord(null);
   setOrderMode(null);
+  setBandArm(false);
   setWorkAim(null);
   setPlacingProblem(null);
   setOwnedTypes(new Set<BuildingTypeId>());

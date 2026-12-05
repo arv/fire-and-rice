@@ -16,9 +16,13 @@
  *   shown first), and so does dragging the ring's edge with the left. On the
  *   building itself it goes back home. Escape leaves it where it was.
  * - A tap selects; with people selected, a tap on the ground is a half
- *   attack-move, and a second one there a full one (orders.ts). The camera
- *   has no touch gestures yet, and a dragging finger is left to it, but for
- *   one dragging a building to turn it; a second finger calls that off.
+ *   attack-move, and a second one there a full one (orders.ts). A dragging
+ *   finger is the camera's, and so are two, but for one turning a building
+ *   it has pinned, or drawing the band it was armed for (the HUD's button),
+ *   which hold the camera still; a second finger calls either off.
+ * - With a building in hand a finger's tap pins it there, to be seen before
+ *   it is built, and another tap moves it. A drag that starts on the pinned
+ *   building turns it; a tap on it, or the HUD's button, builds it.
  * - Ctrl+1…0 makes a control group, Shift+1…0 adds to one, 1…0 selects it,
  *   and the same number again goes there.
  * - B, a category's letter, then a building's picks it up to be placed
@@ -27,8 +31,9 @@
  *   A click puts it down; a press and a drag holds it on the spot and turns
  *   its door after the pointer, to go down at that angle when let go. Escape
  *   or the right button calls the drag off.
- * - Space pauses; Escape backs out, and with nothing left to back out of
- *   leaves full screen (ui/fullscreen.ts).
+ * - Space pauses; Escape backs out a step, as the HUD's button does for a
+ *   finger, and with nothing left to back out of leaves full screen
+ *   (ui/fullscreen.ts).
  */
 import type {WorldMirror} from '../app/mirror';
 import type {BuildingSnap} from '../protocol/messages';
@@ -50,6 +55,7 @@ import {
   forEachFootprintTile,
   placementProblem,
   QUARTER_STEPS,
+  type PlacementProblem,
   turnsFreely,
 } from '../sim/footprint';
 import * as Ability from '../sim/ids/abilityIdEnum.ts';
@@ -69,15 +75,18 @@ import {guardEsc, leaveFullscreen} from '../ui/fullscreen';
 import {reachArea, reachOf, type ReachSubject} from '../ui/reachView';
 import {standingNow} from '../ui/standing';
 import {
+  bandArm,
   buildChord,
   myPlayerId,
   orderMode,
   placing,
   placingAngle,
+  placingPin,
   rotatePlacing,
   players,
   selectedBuilding,
   selectedUnits,
+  setBandArm,
   setBuildChord,
   setGroupChips,
   setMenuTab,
@@ -85,6 +94,7 @@ import {
   setOrderMode,
   setPlacing,
   setPlacingAngle,
+  setPlacingPin,
   setPlacingProblem,
   setSelectedBuilding,
   setSelectedUnits,
@@ -160,6 +170,10 @@ const MOST_FACES = 24;
 const HOVER_MS = 100;
 /** How near a work area's ring, in tiles, a press takes hold of it. */
 const RING_GRIP = 0.7;
+/** How far outside the square of a pinned building, in tiles, a finger still
+ * has hold of it: less than would reach the middle of the next tile, where
+ * a tap moves the pin. */
+const PIN_GRIP = 0.25;
 
 export interface ControlsInit {
   canvas: HTMLCanvasElement;
@@ -190,7 +204,10 @@ interface Turning {
 export class Controls {
   #init: ControlsInit;
   #off = new AbortController();
-  #press: {x: number; y: number} | null = null;
+  /** The left button or a finger down on the map with nothing in hand.
+   * `band` is whether its drag draws the band: a mouse's does, a finger's
+   * only when armed for it, being the camera's otherwise. */
+  #press: {x: number; y: number; band: boolean} | null = null;
   #pointer: {x: number; y: number} | null = null;
   #band = document.createElement('div');
   #groups = new ControlGroups();
@@ -198,8 +215,8 @@ export class Controls {
   /** The ground a tap last sent people to: a second tap there changes the
    * order. */
   #lastTap: MoveTap | null = null;
-  /** A finger down while an order waits for it: it takes the spot only if it
-   * lifts without having travelled. */
+  /** A finger down while an order or a building in hand waits for it: it
+   * takes the spot only if it lifts without having travelled. */
   #aimingTouch: {x: number; y: number} | null = null;
   /** The button or a finger down with a building in hand: where it will go,
    * and how it stood before. It turns once the pointer has travelled, and is
@@ -267,8 +284,12 @@ export class Controls {
   /** Once a frame: keep the ghost under the pointer and drop what died. */
   frame(now: number): void {
     // A building picked from the menu takes the next click from any armed
-    // order: two things cannot both claim it.
-    if (placing() !== null && orderMode() !== null) setOrderMode(null);
+    // order, and the next drag from an armed band: two things cannot both
+    // claim it.
+    if (placing() !== null) {
+      if (orderMode() !== null) setOrderMode(null);
+      setBandArm(false);
+    }
     this.#canvasCursor();
     this.#ghost();
     this.#aimArea();
@@ -380,9 +401,44 @@ export class Controls {
       if (mode === 'volley' && this.#squad().gunners.length === 0) return;
       setBuildChord(null);
       setPlacing(null);
+      setBandArm(false);
       this.#lastTap = null;
     }
     setOrderMode(mode);
+  }
+
+  /** Arm a finger's next drag to draw the band, or disarm. It takes the
+   * place of whatever else was waiting for the map to be touched. */
+  armBand(on: boolean): void {
+    if (on) {
+      setBuildChord(null);
+      setPlacing(null);
+      this.arm(null);
+      this.#lastTap = null;
+    }
+    setBandArm(on);
+  }
+
+  /** One step back out of what is under way: a drag, a build chord, an
+   * armed band or order, the building in hand, then what is selected. False
+   * with nothing to back out of. Escape and the HUD's button both come here. */
+  back(): boolean {
+    // A drag of ours is the first thing it calls off. A finger that only
+    // rests on the map, or drags it, is not in the way of the next step.
+    if (this.#press?.band || this.#moving || this.#turning) {
+      this.#abort();
+      return true;
+    }
+    const chord = buildChord();
+    // One step at a time: the category first, then the chord.
+    if (chord) setBuildChord(chord.tab === null ? null : {tab: null});
+    else if (bandArm()) setBandArm(false);
+    else if (orderMode() !== null) this.arm(null);
+    else if (placing() !== null) setPlacing(null);
+    else if (selectedUnits().length > 0 || selectedBuilding() !== null) {
+      this.#select([], -1);
+    } else return false;
+    return true;
   }
 
   /** The selected soldiers hold where they stand. */
@@ -938,14 +994,15 @@ export class Controls {
   }
 
   #ghost(): void {
-    const {view, mirror} = this.#init;
+    const {view} = this.#init;
     const type = placing();
     this.#ghostAt = undefined;
     // Picked up another, or put down, in the middle of a drag.
-    if (this.#turning && this.#turning.type !== type) this.#turning = null;
-    // One being turned stays where it was pressed.
-    let site: {x: number; y: number} | null = this.#turning;
-    if (!site && type !== null && this.#pointer) {
+    if (this.#turning && this.#turning.type !== type) this.#setTurning(null);
+    // One being turned stays where it was pressed, and a pinned one where
+    // it was pinned. A finger has no pointer to keep the building under.
+    let site: {x: number; y: number} | null = this.#turning ?? placingPin();
+    if (!site && type !== null && this.#pointer && this.#hovering) {
       const at = view.pick(this.#pointer.x, this.#pointer.y);
       if (at) site = this.#siteAt(type, at);
     }
@@ -956,26 +1013,36 @@ export class Controls {
     }
     const {x, y} = site;
     const angle = placingAngle();
-    const facing = facingOfAngle(angle);
-    const problem = placementProblem(
-      {map: mirror.map, buildings: mirror.buildings.values()},
-      myPlayerId(),
-      type,
-      x,
-      y,
-      facing,
-      angle,
-    );
+    const problem = this.#problemAt(type, site);
     setPlacingProblem(problem);
     this.#ghostAt = {id: -1, type, owner: myPlayerId(), x, y};
     view.setGhost({
       building: type,
       x,
       y,
-      facing,
+      facing: facingOfAngle(angle),
       angle,
       ok: problem === null,
     });
+  }
+
+  /** Why this building cannot stand on this site as it is turned now; null
+   * if it can. */
+  #problemAt(
+    type: BuildingTypeId,
+    {x, y}: {x: number; y: number},
+  ): PlacementProblem | null {
+    const {mirror} = this.#init;
+    const angle = placingAngle();
+    return placementProblem(
+      {map: mirror.map, buildings: mirror.buildings.values()},
+      myPlayerId(),
+      type,
+      x,
+      y,
+      facingOfAngle(angle),
+      angle,
+    );
   }
 
   /** A footprint centred on the pointer. */
@@ -999,21 +1066,59 @@ export class Controls {
     this.#publish();
   }
 
-  /** The button or a finger came down with a building in hand. */
-  #startTurning(e: PointerEvent): void {
+  /** Pin the building in hand to the ground under this point. */
+  #pinTo(px: number, py: number): void {
+    const type = placing();
+    const at = this.#init.view.pick(px, py);
+    if (type !== null && at) setPlacingPin(this.#siteAt(type, at));
+  }
+
+  /** The pinned building, if this point is on it. */
+  #pinAt(px: number, py: number): {x: number; y: number} | null {
+    const pin = placingPin();
+    const type = placing();
+    const at = pin && this.#init.view.pick(px, py);
+    if (!at || type === null) return null;
+    // Its footprint is a square.
+    const half = buildingDef(type).size / 2;
+    const off = Math.max(
+      Math.abs(at.x - pin.x - half),
+      Math.abs(at.y - pin.y - half),
+    );
+    return off <= half + PIN_GRIP ? pin : null;
+  }
+
+  /** The button came down with a building in hand, or a finger on the one
+   * it has pinned. */
+  #startTurning(e: PointerEvent, pin: {x: number; y: number} | null): void {
     const type = placing();
     if (type === null) return;
     const at = this.#init.view.pick(e.clientX, e.clientY);
     if (!at) return;
     this.#init.canvas.setPointerCapture(e.pointerId);
-    this.#turning = {
+    // A mouse takes over from a pin a finger left.
+    setPlacingPin(pin);
+    this.#setTurning({
       type,
-      ...this.#siteAt(type, at),
+      ...(pin ?? this.#siteAt(type, at)),
       px: e.clientX,
       py: e.clientY,
       was: placingAngle(),
       dragged: false,
-    };
+    });
+  }
+
+  #setTurning(turning: Turning | null): void {
+    this.#turning = turning;
+    this.#claimDrag();
+  }
+
+  /** The drag that turns a building or draws the band is not also the
+   * camera's. */
+  #claimDrag(): void {
+    this.#init.view.holdCamera(
+      this.#turning !== null || this.#press?.band === true,
+    );
   }
 
   /** Once it has travelled, turn the door after the pointer. */
@@ -1045,19 +1150,37 @@ export class Controls {
   /** Put the building down where it was pressed, as it stands now. */
   #putDown(keepArmed: boolean): void {
     const turning = this.#turning;
-    this.#turning = null;
-    if (!turning || placing() !== turning.type) return;
+    this.#setTurning(null);
+    if (turning && placing() === turning.type) this.#build(turning, keepArmed);
+  }
+
+  /** Build the building a finger has pinned, if it can stand there: a tap
+   * on it and the HUD's button both come here. One that cannot stays in
+   * hand, to be moved to where it can. */
+  buildPinned(): void {
+    const pin = placingPin();
+    const type = placing();
+    if (pin && type !== null && this.#problemAt(type, pin) === null) {
+      this.#build(pin, false);
+    }
+  }
+
+  /** Order the building in hand built on this site, as it stands now. */
+  #build(site: {x: number; y: number}, keepArmed: boolean): void {
+    const building = placing();
+    if (building === null) return;
     const angle = placingAngle();
     this.#init.send([
       {
         kind: CommandKind.build,
-        building: turning.type,
-        x: turning.x,
-        y: turning.y,
+        building,
+        x: site.x,
+        y: site.y,
         facing: facingOfAngle(angle),
         angle,
       },
     ]);
+    setPlacingPin(null);
     if (!keepArmed) setPlacing(null);
   }
 
@@ -1114,16 +1237,22 @@ export class Controls {
       return;
     }
     if (placing() !== null) {
-      this.#startTurning(e);
+      // A finger's drag is the camera's with a building in hand too, and
+      // its tap pins the building; on the one it has pinned, it turns it.
+      const finger = e.pointerType === 'touch';
+      const pin = finger ? this.#pinAt(e.clientX, e.clientY) : null;
+      if (finger && !pin) this.#aimingTouch = {x: e.clientX, y: e.clientY};
+      else this.#startTurning(e, pin);
       return;
     }
     // A second button during a move is nothing.
     if (this.#moving) return;
     this.#init.canvas.setPointerCapture(e.pointerId);
-    this.#press = {x: e.clientX, y: e.clientY};
-    // A finger's drag is the camera's.
-    const grip =
-      e.pointerType === 'touch' ? null : this.#ringAt(e.clientX, e.clientY);
+    // A finger's drag is the camera's, unless the band was armed for it.
+    const finger = e.pointerType === 'touch';
+    this.#press = {x: e.clientX, y: e.clientY, band: !finger || bandArm()};
+    this.#claimDrag();
+    const grip = finger ? null : this.#ringAt(e.clientX, e.clientY);
     this.#onRing = grip && {id: this.#movable()!.id, ...grip};
   }
 
@@ -1144,13 +1273,12 @@ export class Controls {
       const {x, y} = this.#press;
       if (Math.hypot(e.clientX - x, e.clientY - y) <= CLICK_SLOP) return;
       this.#onRing = null;
-      this.#press = null;
+      this.#endBand();
       this.#lastClick = null;
       this.#startMoving(ring.id, 0, ring, e.clientX, e.clientY);
       return;
     }
-    // A dragging finger draws no band: it is the camera's.
-    if (!this.#press || e.pointerType === 'touch') return;
+    if (!this.#press?.band) return;
     const {x, y} = this.#press;
     this.#band.hidden = false;
     Object.assign(this.#band.style, {
@@ -1164,6 +1292,7 @@ export class Controls {
   #endBand(): void {
     this.#press = null;
     this.#band.hidden = true;
+    this.#claimDrag();
   }
 
   /** The gesture was taken away: nothing it was building up happens. */
@@ -1171,7 +1300,7 @@ export class Controls {
     this.#dropMove();
     if (this.#turning) {
       setPlacingAngle(this.#turning.was);
-      this.#turning = null;
+      this.#setTurning(null);
     }
     this.#aimingTouch = null;
     this.#endBand();
@@ -1185,7 +1314,13 @@ export class Controls {
     if (e.button !== 0) return;
     this.#onRing = null;
     if (this.#turning) {
-      this.#putDown(e.shiftKey);
+      if (e.pointerType === 'touch') {
+        // A finger that has turned its pinned building leaves it there to
+        // be seen: its tap builds it.
+        const {dragged} = this.#turning;
+        this.#setTurning(null);
+        if (!dragged) this.buildPinned();
+      } else this.#putDown(e.shiftKey);
       return;
     }
     const aiming = this.#aimingTouch;
@@ -1195,23 +1330,30 @@ export class Controls {
       if (travelled > TOUCH_SLOP) return;
       const mode = orderMode();
       if (mode !== null) this.#spend(mode, e.clientX, e.clientY, false);
+      else this.#pinTo(e.clientX, e.clientY);
       return;
     }
     const press = this.#press;
     if (!press) return;
     this.#endBand();
-    const travelled = Math.hypot(e.clientX - press.x, e.clientY - press.y);
-    if (e.pointerType === 'touch') {
-      if (travelled <= TOUCH_SLOP) this.#tap(e.clientX, e.clientY);
-      return;
-    }
-    if (travelled > CLICK_SLOP) {
-      // A band is not the first half of a double click.
+    const finger = e.pointerType === 'touch';
+    const still =
+      Math.hypot(e.clientX - press.x, e.clientY - press.y) <=
+      (finger ? TOUCH_SLOP : CLICK_SLOP);
+    // Armed for one drag, which this was, or a tap in its place.
+    if (finger && press.band) setBandArm(false);
+    if (!still && press.band) {
+      // A band is not the first half of a double click or a second tap.
       this.#lastClick = null;
+      this.#lastTap = null;
       const caught = this.#init.view
         .unitsInRect(press.x, press.y, e.clientX, e.clientY)
         .filter(id => this.#isOwn(id));
       this.#select(combine(selectedUnits(), caught, e.shiftKey, false), -1);
+      return;
+    }
+    if (finger) {
+      if (still) this.#tap(e.clientX, e.clientY);
       return;
     }
     const at = this.#init.view.pick(e.clientX, e.clientY);
@@ -1322,20 +1464,8 @@ export class Controls {
     if (e.code === 'Escape' || e.key === 'Escape') {
       // An open window takes it: the browser closes the window.
       if (windowIsOpen()) return;
-      // A band half drawn is the first thing it calls off.
-      if (this.#press || this.#aimingTouch || this.#moving || this.#turning) {
-        this.#abort();
-        return;
-      }
-      const chord = buildChord();
-      // One step at a time: the category first, then the chord.
-      if (chord) setBuildChord(chord.tab === null ? null : {tab: null});
-      else if (orderMode() !== null) this.arm(null);
-      else if (placing() !== null) setPlacing(null);
-      else if (selectedUnits().length > 0 || selectedBuilding() !== null)
-        this.#select([], -1);
       // Not on a repeat: a key held down is the browser's way out.
-      else if (!e.repeat) leaveFullscreen();
+      if (!this.back() && !e.repeat) leaveFullscreen();
     } else if (e.code === 'Space') {
       // A focused button answers Space by itself.
       if (e.target instanceof HTMLButtonElement) return;
