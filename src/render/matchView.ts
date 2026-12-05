@@ -664,7 +664,8 @@ export function createMatchView(
     },
     frame(nowMs) {
       if (contextLost || !drawable) return false;
-      if (!frames.ready() || !pacer.due(nowMs)) return false;
+      // A capped screen draws oftener while the ground is under a finger.
+      if (!frames.ready() || !pacer.due(nowMs, camera.gripped)) return false;
       const wall = Math.min(0.1, Math.max(0, (nowMs - last) / 1000));
       camera.step(wall);
       last = nowMs;
@@ -879,6 +880,7 @@ export function createMatchView(
       pace = next;
     },
     focusOn: (x, y) => camera.focusOn(x, y),
+    holdCamera: held => camera.hold(held),
     workBeat: id => people.workBeat(id),
     viewCorners() {
       const r = canvas.getBoundingClientRect();

@@ -16,9 +16,10 @@
  *   shown first), and so does dragging the ring's edge with the left. On the
  *   building itself it goes back home. Escape leaves it where it was.
  * - A tap selects; with people selected, a tap on the ground is a half
- *   attack-move, and a second one there a full one (orders.ts). The camera
- *   has no touch gestures yet, and a dragging finger is left to it, but for
- *   one dragging a building to turn it; a second finger calls that off.
+ *   attack-move, and a second one there a full one (orders.ts). A dragging
+ *   finger is the camera's, and so are two, but for one dragging a building
+ *   to turn it, which holds the camera still; a second finger calls that
+ *   off.
  * - Ctrl+1…0 makes a control group, Shift+1…0 adds to one, 1…0 selects it,
  *   and the same number again goes there.
  * - B, a category's letter, then a building's picks it up to be placed
@@ -942,7 +943,7 @@ export class Controls {
     const type = placing();
     this.#ghostAt = undefined;
     // Picked up another, or put down, in the middle of a drag.
-    if (this.#turning && this.#turning.type !== type) this.#turning = null;
+    if (this.#turning && this.#turning.type !== type) this.#setTurning(null);
     // One being turned stays where it was pressed.
     let site: {x: number; y: number} | null = this.#turning;
     if (!site && type !== null && this.#pointer) {
@@ -1006,14 +1007,20 @@ export class Controls {
     const at = this.#init.view.pick(e.clientX, e.clientY);
     if (!at) return;
     this.#init.canvas.setPointerCapture(e.pointerId);
-    this.#turning = {
+    this.#setTurning({
       type,
       ...this.#siteAt(type, at),
       px: e.clientX,
       py: e.clientY,
       was: placingAngle(),
       dragged: false,
-    };
+    });
+  }
+
+  /** The drag that turns a building is not also the camera's. */
+  #setTurning(turning: Turning | null): void {
+    this.#turning = turning;
+    this.#init.view.holdCamera(turning !== null);
   }
 
   /** Once it has travelled, turn the door after the pointer. */
@@ -1045,7 +1052,7 @@ export class Controls {
   /** Put the building down where it was pressed, as it stands now. */
   #putDown(keepArmed: boolean): void {
     const turning = this.#turning;
-    this.#turning = null;
+    this.#setTurning(null);
     if (!turning || placing() !== turning.type) return;
     const angle = placingAngle();
     this.#init.send([
@@ -1171,7 +1178,7 @@ export class Controls {
     this.#dropMove();
     if (this.#turning) {
       setPlacingAngle(this.#turning.was);
-      this.#turning = null;
+      this.#setTurning(null);
     }
     this.#aimingTouch = null;
     this.#endBand();

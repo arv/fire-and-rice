@@ -327,6 +327,8 @@ export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
           };
         }
         current.setPointerCapture(e.pointerId);
+        // A finger that paints or moves a start does not drag the map too.
+        view.holdCamera(true);
         apply(at);
       },
       {signal},
@@ -345,6 +347,7 @@ export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
       const did = stroke?.recorded === true || dragging >= 0;
       stroke = null;
       dragging = -1;
+      view.holdCamera(false);
       if (did) edited();
     };
     current.addEventListener('pointerup', release, {signal});

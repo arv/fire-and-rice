@@ -528,6 +528,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | Workers pick up and put down what they carry (Erik) | On `pick-up-put-down` (pull request 6), not merged: every load is taken up and set down by hand, in sim time ([art.md](art.md#taking-up-and-setting-down)). Erik has seen films of every case ("looks great"), not yet a match in play; the start screen's carrier that turned left before it turned right is fixed. Pack horses, merged since, keep their own way of loading. Replay 128, save 104 |
 | Graphics that appear within a second (Erik: "1 second is your screen budget") | Merged: the village shows 0.7 s into a first visit on the Mac (was 3.0) and 1.6 s at 50 Mbit/s (was 12.4); 26 MB sent in place of 61; a small sign in the corner past a second ([art.md](art.md#start-up-and-the-pack)) |
 | Closer to Battle Realms and Northgard: a study with trials to switch on and off | In the cloud, `look-study`; not for merging as it is |
+| Playable by touch again (Erik, 2026-12-05) | First step, on `ccr-7bc93878-i2fsy1`, not merged: a finger drags the map and two pinch it, as in the old game (`src/render/camera.ts`); the drag that turns a building holds the camera still (`holdCamera`). Tried with touch events in headless Chrome, not on a device. Still to do: a way to cancel a placement, to place several, to band-select, to make groups and to move a work area without keys or a right button; and the HUD does not fit a phone (the top bar's Menu is off the screen at 863 px wide) |
 
 Not started:
 

@@ -136,8 +136,11 @@ function harness(canOrder = true) {
     setWorkMarks: tiles => (lit = tiles),
     setHover: () => {},
     focusOn: () => {},
+    holdCamera: held => (cameraHeld = held),
     fog: () => fog,
   };
+  /** Whether the controls have taken the drag from the camera. */
+  let cameraHeld = false;
   let fog: ReturnType<MatchView['fog']> = null;
   /** The tiles a work area being moved lights. */
   let lit: readonly number[] | null = null;
@@ -188,6 +191,8 @@ function harness(canOrder = true) {
     key,
     /** Whether the select band is showing. */
     bandShown: () => made[0]!.hidden === false,
+    /** Whether the camera has been told to keep still. */
+    cameraHeld: () => cameraHeld,
     /** The window loses focus, or the page is hidden. */
     blur: () => page.dispatchEvent(new Event('blur')),
     hide(): void {
@@ -573,6 +578,8 @@ describe('taps', () => {
     h.fire('pointerup', {...at(36, 40), ...touch});
     expect(h.sent).toEqual([]);
     expect(selectedUnits()).toEqual([h.soldier]);
+    // Its drag was the camera's all along.
+    expect(h.cameraHeld()).toBe(false);
   });
 
   it('an armed order takes a finger’s spot only when it lifts still', () => {
@@ -807,10 +814,13 @@ describe('build keys', () => {
     it('turns its door after the pointer, and builds there on release', () => {
       const {h, to, lift} = press();
       expect(h.sent).toEqual([]);
+      // The drag is the building's, not the camera's.
+      expect(h.cameraHeld()).toBe(true);
       to(2, 2);
       expect(placingAngle()).toBe(32);
       to(-3, 1);
       lift();
+      expect(h.cameraHeld()).toBe(false);
       expect(h.sent).toMatchObject([
         {kind: K.build, ...tile(30, 40), facing: 1, angle: 205},
       ]);
@@ -845,6 +855,8 @@ describe('build keys', () => {
         if (off === 'escape') h.key('Escape');
         else if (off === 'right') to(2, 2, {button: 2, buttons: 3});
         else h.blur();
+        // The camera has its drags back at once, before the button is up.
+        expect(h.cameraHeld()).toBe(false);
         lift();
         expect(h.sent).toEqual([]);
         expect(placing()).toBe(woodcutter);
@@ -876,12 +888,15 @@ describe('build keys', () => {
 
       const second = press(touch);
       second.to(2, 2);
+      expect(second.h.cameraHeld()).toBe(true);
       second.h.fire('pointerdown', {
         ...at(10, 10),
         ...touch,
         pointerId: 2,
         isPrimary: false,
       });
+      // Two fingers are a pinch, and the camera is free to take it.
+      expect(second.h.cameraHeld()).toBe(false);
       second.lift();
       expect(second.h.sent).toEqual([]);
       expect(placingAngle()).toBe(0);
