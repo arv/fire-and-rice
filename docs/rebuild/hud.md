@@ -117,15 +117,24 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     and the home bar take (`--safe-*`) is divided by the scale, so it stays
     what the hardware says; a length of the screen is `--screen-w` or
     `--screen-h`, never `vw` or `dvh`, which the scale would shrink.
-  - Little is framed there. The top bar is no beam: its figures and buttons
-    lie on the map, the figures scroll sideways, and Pause, the pace (one
-    button that goes round 1×, 2×, 4×) and Menu never leave the screen. The
-    rail and the army strip are bare buttons on the bottom edge. The build
-    menu is a sheet opened from the rail and put away by picking from it or
-    by Back; Build here is beside Rotate while a building is in hand. The
-    minimap gives way to what is selected; a window or a dialog takes the
-    screen, and a dialog opens at its top. Upright, the side column comes
-    down under the map.
+  - A small screen starts from nothing (Erik, 2026-12-05: "Maybe no ui at
+    all... And then add what we need"). With nothing selected it shows the
+    figures (season, rice, coin, prestige, people, the policies' sign, and
+    the weather when there is some) in the top left corner, Menu in the top
+    right, and on the bottom edge the build menu's button and the army's.
+    Nothing is framed: no beam, no rail, no strip. What is not there:
+    - Pause, the paces and the Goods and Statistics windows are the first
+      things in Menu's list.
+    - The minimap, its overlays and the tier's name are nowhere; the band
+      is not drawn, as a tap selects one and the army's buttons the
+      soldiers.
+    - Back is shown only while there is something to back out of, after
+      the army's buttons, so that nothing moves under a finger.
+    - Build here is beside Rotate, while a building is in hand.
+    The build menu is a sheet opened by its button and put away by picking
+    from it or by Back. What is selected has its panel on the side; a
+    window or a dialog takes the screen, and a dialog opens at its top.
+    Upright, the side column comes down under the map.
   - The start menu's controls are 44px tall for a finger too (`menu.css`);
     it is not scaled.
   - Measured in headless Chrome, not on a device: 844×390 with a hole's

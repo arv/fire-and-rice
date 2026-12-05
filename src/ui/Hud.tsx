@@ -542,7 +542,9 @@ function Rail(props: {hooks: HudHooks; builds: boolean}): JSX.Element {
             <Glyph name="build" />
           </TipButton>
         </Show>
-        <Show when={coarsePointer()}>
+        {/* A small screen does without the band: a tap selects one, and
+            the army's buttons the soldiers. */}
+        <Show when={coarsePointer() && !compactScreen()}>
           <TipButton
             aria-label="Band select"
             aria-pressed={bandArm()}
@@ -554,9 +556,13 @@ function Rail(props: {hooks: HudHooks; builds: boolean}): JSX.Element {
           >
             <Glyph name="band" />
           </TipButton>
+        </Show>
+        <Show when={coarsePointer()}>
           {/* Always there, so that nothing moves when there is something
-              to back out of. */}
+              to back out of; a small screen shows it only then, after the
+              army's buttons (hud.css). */}
           <TipButton
+            class="back"
             aria-label="Back"
             inactive={!underWay()}
             tip={{
@@ -705,10 +711,13 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
       <div class="side">
         <BuildingPanel hooks={props.hooks} />
         <UnitPanel hooks={props.hooks} />
-        <Minimap
-          source={props.hooks.minimap}
-          orders={!!props.hooks.onCommand}
-        />
+        {/* A small screen is the map alone. */}
+        <Show when={!compactScreen()}>
+          <Minimap
+            source={props.hooks.minimap}
+            orders={!!props.hooks.onCommand}
+          />
+        </Show>
       </div>
       <div class="bottom">
         <Show when={menuShown()}>

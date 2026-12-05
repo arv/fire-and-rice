@@ -1366,7 +1366,7 @@
  * words from sight (not from a screen reader), so that the policy button
  * keeps its word. */
 @media (max-width: 1400px) {
-  .hud .controls [popovertarget] > .label {
+  .hud .controls > [popovertarget] > .label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1603,9 +1603,6 @@
     box-shadow: none;
   }
 
-  /* The minimap's side, and no longer the build menu's height. */
-  --dock: clamp(96px, 0.3 * var(--screen-h), 150px);
-
   /* The bar: what it tells closes up and is pushed along with a finger
      where it does not fit; the controls keep their place at its end. */
   .topbar {
@@ -1647,14 +1644,10 @@
     min-width: 0 !important;
   }
 
-  /* The tier is its medal, and the policies their sign. */
+  /* The policies are their sign, and the tier is what the build menu's
+     locks say. */
   .stats:has(.policy) .stat {
-    gap: 0;
-    padding-right: 2px;
-
-    .stat-value {
-      display: none;
-    }
+    display: none;
   }
 
   button.policy .words {
@@ -1679,14 +1672,10 @@
     margin-left: 0;
   }
 
-  /* The side: the minimap alone, until something is selected, and then
-     its panel alone, as tall as there is room. */
+  /* The side: nothing, until something is selected, and then its panel,
+     as tall as there is room. */
   .side {
     width: auto;
-  }
-
-  .side:has(.building-panel) .minimap-dock {
-    display: none;
   }
 
   .building-panel {
@@ -1695,10 +1684,6 @@
     max-height: 100%;
     padding: 8px 10px;
     gap: 8px;
-  }
-
-  .minimap-help {
-    display: none;
   }
 
   /* The orders are what a squad is selected for: three to a line, each
@@ -1752,6 +1737,32 @@
     padding: 12px 16px;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  /* The rail is no box of its own: its buttons stand in the army's line,
+     the build menu's first and Back last, and Back only while there is
+     something to back out of. */
+  .rail {
+    display: contents;
+
+    .back {
+      order: 1;
+
+      &[aria-disabled='true'] {
+        display: none;
+      }
+    }
+  }
+
+  /* What the bar was pressed for is in Menu's list: the paces in a line,
+     then the windows. */
+  .game-menu .segmented {
+    display: flex;
+    padding: 4px 6px 8px;
+
+    button {
+      flex: 1;
+    }
   }
 
   /* The bottom: the rail and the army on the edge, and the build menu,

@@ -19,7 +19,6 @@ import {SURRENDER_DIALOG, useEnd} from './EndScreen';
 import {stillPlaying} from './endView';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph, type GlyphName} from './icons';
-import {nextPace} from './pace';
 import {PolicyButton, PolicySheet} from './Policies';
 import {compactScreen} from './screen';
 import {SETTINGS_DIALOG} from './SettingsDialog.tsx';
@@ -73,13 +72,30 @@ const SPEEDS: readonly [number, GlyphName, string, string, string?][] = [
   [4, 'fastest', 'Four times as fast', 'Run the game at four times speed.'],
 ];
 
-/** What that button shows: the pace the game runs at, or the one a press
- * starts it at again. */
-function paceShown(speed: number): [number, GlyphName, string] {
-  const [value, glyph, label] = SPEEDS.find(
-    ([value]) => value === (speed || nextPace(speed)),
-  )!;
-  return [value, glyph, label];
+/** Pause and the three paces, pressed one at a time. */
+function Pace(props: {onSpeed: (speed: number) => void}): JSX.Element {
+  return (
+    <div class="segmented" role="group" aria-label="Game speed">
+      <For each={SPEEDS}>
+        {([value, glyph, label, about, key]) => (
+          <TipButton
+            aria-pressed={speed() === value}
+            aria-label={label}
+            inactive={standstill()}
+            tip={{
+              title: label,
+              text: about,
+              shortcut: key,
+              note: standstill() ? STANDSTILL : null,
+            }}
+            onClick={() => props.onSpeed(value)}
+          >
+            <Glyph name={glyph} />
+          </TipButton>
+        )}
+      </For>
+    </div>
+  );
 }
 
 function Stat(props: {
@@ -158,6 +174,17 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
     const p = me();
     return !!p && p.population >= p.populationCap;
   };
+  const windows = (): JSX.Element => (
+    <>
+      <DistributionButton />
+      <StatisticsButton />
+    </>
+  );
+  const pace = (): JSX.Element => (
+    <Show when={props.hooks.onSpeed}>
+      {onSpeed => <Pace onSpeed={onSpeed()} />}
+    </Show>
+  );
   return (
     <header class="topbar panel">
       {/* What the bar tells, apart from what it is pressed for: on a small
@@ -253,8 +280,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
       </div>
 
       <div class="controls">
-        <DistributionButton />
-        <StatisticsButton />
+        <Show when={!compactScreen()}>{windows()}</Show>
         {/* For whoever tunes the game (?admin in the address) or asks for
             it in the settings. Its room is kept from the start: the
             first reading comes a moment into the match. */}
@@ -268,55 +294,16 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             <span class="figure">{frameReading()?.fps ?? 0}</span> fps
           </Info>
         </Show>
-        <Show when={props.hooks.onSpeed}>
-          {onSpeed => {
-            const button = (
-              [value, glyph, label, about, key]: (typeof SPEEDS)[number],
-              pressed: boolean,
-              to = value,
-            ): JSX.Element => (
-              <TipButton
-                aria-pressed={pressed}
-                aria-label={label}
-                inactive={standstill()}
-                tip={{
-                  title: label,
-                  text: about,
-                  shortcut: key,
-                  note: standstill() ? STANDSTILL : null,
-                }}
-                onClick={() => onSpeed()(to)}
-              >
-                <Glyph name={glyph} />
-              </TipButton>
-            );
-            return (
-              <div class="segmented" role="group" aria-label="Game speed">
-                {/* A small screen has room for two: the pause, and one
-                    that shows the pace and goes on to the next. */}
-                <Show
-                  when={compactScreen()}
-                  fallback={
-                    <For each={SPEEDS}>
-                      {entry => button(entry, speed() === entry[0])}
-                    </For>
-                  }
-                >
-                  {button(SPEEDS[0]!, speed() === 0)}
-                  {button(
-                    [
-                      ...paceShown(speed()),
-                      'Press for the next pace: normal, twice as fast, four times.',
-                    ],
-                    speed() !== 0,
-                    nextPace(speed()),
-                  )}
-                </Show>
-              </div>
-            );
-          }}
-        </Show>
-        <GameMenu hooks={props.hooks} />
+        <Show when={!compactScreen()}>{pace()}</Show>
+        {/* A small screen keeps the map clear: what the bar is pressed for
+            is behind Menu there. */}
+        <GameMenu hooks={props.hooks}>
+          <Show when={compactScreen()}>
+            {pace()}
+            {windows()}
+            <hr />
+          </Show>
+        </GameMenu>
       </div>
     </header>
   );
@@ -332,7 +319,11 @@ const ADMIN = new URLSearchParams(location.search).has('admin');
  * on Escape or a click elsewhere, and gives focus back to Menu. Opened from
  * the keyboard, focus goes to its first item; arrows move between items.
  */
-function GameMenu(props: {hooks: HudHooks}): JSX.Element {
+function GameMenu(props: {
+  hooks: HudHooks;
+  /** What comes first in the list. */
+  children?: JSX.Element;
+}): JSX.Element {
   const id = createUniqueId();
   const end = useEnd();
   const playing = createMemo(() =>
@@ -363,6 +354,14 @@ function GameMenu(props: {hooks: HudHooks}): JSX.Element {
         attr:popover="auto"
         aria-label="Game"
         onKeyDown={step}
+        // A window opened from the list takes the list's place. The list
+        // is put away first, which a click's handler is in time for: opened
+        // from inside it the window would be its child, and close with it.
+        onClick={event => {
+          if ((event.target as Element).closest('[popovertarget]')) {
+            event.currentTarget.hidePopover();
+          }
+        }}
         onToggle={event => {
           // Opened from the keyboard, the keyboard goes into the list; a
           // click leaves no focus ring on its first item.
@@ -374,6 +373,7 @@ function GameMenu(props: {hooks: HudHooks}): JSX.Element {
           }
         }}
       >
+        {props.children}
         <Show when={props.hooks.onSave}>
           <button
             type="button"
