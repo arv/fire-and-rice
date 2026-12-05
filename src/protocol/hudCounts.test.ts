@@ -8,12 +8,12 @@
  *
  * The three words:
  * - total: everything the seat owns, wherever it lies (not shown anywhere);
- * - in store: on the shelves of finished headquarters and granaries. The top
- *   bar, the headquarters panel and the market's sale buttons mean this;
+ * - in store: on the shelves of finished headquarters and granaries. The
+ *   headquarters panel and the market's sale buttons mean this;
  * - free to use: in store and not booked by a carrier on its way to lift it
  *   (logisticsJobs.ts `unreserved`). Recruiting, stipends and carriers can
- *   spend only this. Nothing in the HUD shows it, as the snapshot carries no
- *   bookings; "in store" is always at least as much, never less.
+ *   spend only this. The top bar's rice means this (`freeRice`); "in store"
+ *   is always at least as much, never less.
  */
 import {describe, expect, it} from 'vitest';
 import {Rng} from '../shared/rng.ts';
@@ -136,6 +136,11 @@ function checkGoodsShown(world: World, where: string): void {
       goodCount(stores, good),
     );
   }
+  // Rule 1b: the top bar's rice is FREE TO USE (Erik, 2026-12-05): a sack
+  // a carrier is on its way to lift is not rice to recruit or pay with.
+  expect(me!.freeRice, `${where}: top bar rice`).toBe(
+    freeToUse(world, 0, GoodId.rice),
+  );
   // Rule 2: the headquarters and granary panels ("In store") add up to the
   // top bar, and only stores have a shelf (a granary has food alone).
   const shelves: GoodAmounts = {};

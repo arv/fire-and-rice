@@ -490,7 +490,7 @@ export const STIPEND_WORDS = `Under either army policy each samurai takes ${ever
 /** The top bar's rice figure. */
 export function riceWords(owed: number): string {
   const words =
-    'The rice in your stores. New settlers and soldiers’ stipends cost rice.';
+    'The rice in your stores that is free to use: not yet promised to a carrier. New settlers and soldiers’ stipends cost rice.';
   return owed > 0
     ? `${words}\nYour soldiers are owed ${owed} rice. ${UNPAID_WORDS}`
     : words;

@@ -73,8 +73,9 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   lie at a building.
 - **Soldiers do not stack:** "Attacking units should not stack on top of each
   other. They should stand next to each other." Soldiers keep each other off
-  (systems/separation.ts), and two riders on a side keep further apart for
-  their horses. While squeezing into place two may overlap for a second or
+  (systems/separation.ts), and two riders keep further apart for their
+  horses, whichever side each rides for, and no push leaves a soldier
+  with part of itself over the water. While squeezing into place two may overlap for a second or
   two.
 - **Building time:** 5 s per unit of material, not the design's 20 s. At the
   milestone 1 playtest Erik said "building is too slow" and "fort takes
@@ -340,7 +341,7 @@ Rules:
   changes: their own commit, reported at once.
 
 **Progress:** all of wave 2 is merged (2026-12-01), on Erik's "merge wave 2".
-Open: what a besieged castle recruits and receives. (Unpaid stipends, stone
+(A besieged castle recruits and receives as any other: Erik, 2026-12-05. Unpaid stipends, stone
 walls, fertilising and winning came later, in wave 4 and the playtest fixes.)
 The demolish refund goes straight to the HQ, rounded down per material, which
 was not Erik's choice. Mounted soldiers can still visibly overlap in crowds.
@@ -518,6 +519,7 @@ what was not checked. Running since 2026-12-02, each on its own branch:
 | First spring without snow (Erik) | Merged 2026-12-04: a match opens in late spring, cherries out; later springs keep their lingering snow |
 | Renamed to Fire and Rice (Erik, 2026-12-04) | Done: title, start screen, seal 火米, home-screen label |
 | On Railway (Erik, 2026-12-04) | Live at https://fire-and-rice-sengoku.up.railway.app: project `serf`, environment `sengoku`, service `fire-and-rice`, rooms on its own volume. **A push to `main` of the private repo deploys it** (connected 2026-12-04). Railway has no Chrome, so the finished art is committed in `synty/built`; CI's first build step (`node tools/art/shipArt.mjs --check`) fails a pull request whose committed art is not the art of its sources, and `main` requires CI to pass before a merge. After changing the art's sources: format, run `node tools/art/shipArt.mjs` where there is a Chrome, commit `synty/built`. `tools/deploy/sengoku.mjs --go` still uploads a local build by hand. The other environments are untouched |
+| Decided by Erik, 2026-12-05 | The top bar's rice is the rice free to use, without what a carrier is booked to lift (`freeRice` in the snapshot; rule 1b of `src/protocol/hudCounts.test.ts`). The market counts only what is in stores, as before. A siege cuts nothing off: carriers and recruits still walk in, and the rice inside decides healing, as before. A demolished building's refund is to lie at the site for carriers to haul (being built) |
 | CI in two parts (Erik, 2026-12-04) | The required check `ci` is format, lint, the art check, typecheck with the build, and the smoke run: under a minute. The whole suite and the oracles run beside it as `tests`, which a merge does not wait for |
 | HUD frames line up (Erik, 2026-12-04) | The minimap is as wide as the side panel and as tall as the build palette; the palette keeps one height on every tab; the Army bar sits on the bottom edge beside it. Full screen is a corner button on the start screen |
 | Frame rate (PR 2, merged 2026-12-04) | A reaper's swathe is cached, the ground skips trail and yard paint where there is none, ground bands of one style go out in one draw. Settings (in Menu) holds the frame counter and the sound; the top bar's Sound button is gone. The softer picture was tried and dropped. 5K zoomed out still runs at 40 to 55 frames a second |
@@ -530,8 +532,6 @@ Not started:
 - **A soldier a hair over the water's edge:** seen once in a test match (seed
   1, 80 tiles, Normal against an older Hard, 39:01). Movement or separation, not
   the opponent. Not fixed.
-- **Rice already booked by carriers** counts in the top bar, and goods at
-  workshop doors do not count at the market. Erik has not decided.
 - **Putting the game online.** A production build has the art now (23 MB,
   compressed), but Fab or Synty has not been asked about the web
   ([asset-licence.md](asset-licence.md)).

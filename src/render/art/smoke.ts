@@ -358,6 +358,12 @@ export class Smoke {
     };
   }
 
+  /** The painted puffs, for whatever else is made of them (dust.ts). Still
+   * the smoke's to dispose. */
+  get puff(): THREE.DataTexture {
+    return this.#u.uPuff.value;
+  }
+
   /** How many puffs are in the air, as last drawn. */
   get puffs(): number {
     return this.#live;

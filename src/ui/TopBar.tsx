@@ -176,12 +176,9 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
         <Stat
           label="Rice"
           about={riceWords(me()?.stipendOwed ?? 0)}
-          value={me()?.stock[GoodId.rice] ?? 0}
+          value={me()?.freeRice ?? 0}
           digits={4}
-          warn={
-            (me()?.stock[GoodId.rice] ?? 0) === 0 ||
-            (me()?.stipendOwed ?? 0) > 0
-          }
+          warn={(me()?.freeRice ?? 0) === 0 || (me()?.stipendOwed ?? 0) > 0}
         >
           <GoodIcon good={GoodId.rice} />
         </Stat>

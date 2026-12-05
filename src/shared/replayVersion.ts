@@ -103,7 +103,12 @@
  * while it takes hold of its load and lifts it, and while it sets it down;
  * a gatherer does the same with what it won, out of its working time.
  *
+ * 129: where soldiers stand. A push from another soldier never leaves one
+ * closer to the water than half a body (systems/separation.ts), and two
+ * riders keep a horse's width apart whichever side each rides for, also
+ * where a standing enemy holds one off.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 128;
+export const REPLAY_VERSION = 129;
