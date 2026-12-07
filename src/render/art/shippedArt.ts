@@ -32,7 +32,7 @@ export interface ArrivingArt {
 
 /** One file, fetched and unpacked on a thread of its own. */
 function unpacked(
-  part: Part,
+  name: string,
   fetched: () => void = () => {},
 ): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
@@ -54,9 +54,7 @@ function unpacked(
         resolve(message.buffer);
       }
     };
-    worker.postMessage(
-      new URL(`/art/${SHIPPED_ART![part]}`, location.href).href,
-    );
+    worker.postMessage(new URL(`/art/${name}`, location.href).href);
   });
 }
 
@@ -76,17 +74,19 @@ function told(): {fetched: Promise<void>; tell: () => void} {
  * side, and not one after the other. */
 export function fetchShippedArt(whole = false): ArrivingArt {
   if (arriving) return arriving;
+  const names = SHIPPED_ART;
+  if (!names) throw new Error('only a build carries finished art');
   /** A file asked for once `after` is fetched, and when it is itself. */
   const next = (
     part: 'rest' | 'atlas',
     after: Promise<void>,
   ): [Promise<ArrayBuffer>, Promise<void>] => {
     const {fetched, tell} = told();
-    return [after.then(() => unpacked(part, tell)), fetched];
+    return [after.then(() => unpacked(names[part], tell)), fetched];
   };
   const first = told();
-  const pack = unpacked('pack', first.tell);
-  const small = unpacked('low');
+  const pack = unpacked(names.pack, first.tell);
+  const small = unpacked(names.low);
   const [rest, restFetched] = next(
     'rest',
     whole ? Promise.resolve() : first.fetched,

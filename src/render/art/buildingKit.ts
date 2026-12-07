@@ -422,6 +422,7 @@ export class BuildingKit {
   }
 
   async #paddies(looks: readonly PaddyStage[]): Promise<void> {
+    if (looks.length === 0) return;
     const keys = looks.map(look => `paddy:${paddyKey(look)}`);
     for (const key of keys) this.#making.add(key);
     const recipe = this.#recipes.get(B.ricePaddy)!;
