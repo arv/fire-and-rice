@@ -668,6 +668,18 @@ headless Chrome on a dev server of its own assembles the art (about 5 s;
 15 s). A build has no loose pieces, so it holds every stage of a paddy and
 joins the upgrades on. Without the art folder the build fails.
 
+**The same sources make the same files, to the byte** (2026-12-07). A kit asks
+for the pieces of all its designs at once and bakes them in a fixed order
+(`BuildingKit`'s `#bake`, as `LandscapeKit` did): baking is what gives a
+texture its layer of the atlas and a model its place in the pack. Before, each
+building was baked as its pieces arrived, so both followed the network: five
+makings of one checkout gave five packs and two atlases, and every art commit
+rewrote `rest` (12 MB) whether or not a design had changed.
+`node tools/art/shipArt.mjs --remake` makes the art again, with the pieces
+handed over in a shuffled order, and says whether it is the committed art byte
+for byte (a minute and a half; it needs a Chrome, so CI's `--check` still only
+compares names).
+
 **What is sent** (2026-12-03), under `dist/art/`, named by a hash of the art's
 sources and of the code that packs it:
 

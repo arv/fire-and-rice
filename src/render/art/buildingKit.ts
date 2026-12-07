@@ -142,6 +142,10 @@ function paddyKey(look: PaddyStage): string {
   return extras ? `${stage}:${extras}` : stage;
 }
 
+/** What a model is baked from: as much of a recipe as that takes, which a
+ * thing that is no building (a stake, a scaffold, a pier's deck) has too. */
+type Design = Pick<BuildingRecipe, 'key' | 'size' | 'parts' | 'smoke' | 'post'>;
+
 /** What the pack keeps of a BuildingKit (pack.ts). */
 export interface BuildingSnapshot {
   models: ReadonlyMap<string, ArtModel>;
@@ -220,13 +224,13 @@ export class BuildingKit {
       if (!recipe) throw new Error(`no design for ${def.key}`);
       kit.#recipes.set(def.id, recipe);
     }
-    await Promise.all(
-      BUILDING_DEFS.map(async def => {
-        const recipe = kit.#recipes.get(def.id)!;
-        kit.#models.set(String(def.id), await kit.#build(recipe));
-      }),
+    const built = await kit.#build(
+      BUILDING_DEFS.map(def => kit.#recipes.get(def.id)!),
     );
-    await Promise.all(
+    for (const [i, def] of BUILDING_DEFS.entries()) {
+      kit.#models.set(String(def.id), built[i]!);
+    }
+    await kit.#paddies(
       (
         [
           ['water', 0],
@@ -239,7 +243,7 @@ export class BuildingKit {
           ['stubble', 0],
           ['frozen', 0],
         ] as const
-      ).map(([field, grown]) => kit.#paddy({field, grown, standing: 1})),
+      ).map(([field, grown]) => ({field, grown, standing: 1})),
     );
     for (const side of [1, 2, 3]) {
       kit.#stakes[side] = await kit.#parts(
@@ -256,11 +260,11 @@ export class BuildingKit {
         if (!recipe.dug?.length) {
           throw new Error(`${def.key} is a field with no stages of digging`);
         }
-        for (const [stage, parts] of recipe.dug.entries()) {
-          kit.#models.set(
-            dugName(def.id, stage),
-            await kit.#build({...recipe, parts}),
-          );
+        const stages = await kit.#build(
+          recipe.dug.map(parts => ({...recipe, parts})),
+        );
+        for (const [stage, model] of stages.entries()) {
+          kit.#models.set(dugName(def.id, stage), model);
         }
         continue;
       }
@@ -280,10 +284,12 @@ export class BuildingKit {
       pile: await kit.#parts('jettyPile', 1, jettyPile()),
     };
     kit.#pier = {
-      decks: await Promise.all(
-        Array.from({length: PIER_DECK_KINDS}, (_, kind) =>
-          kit.#parts(`pierDeck${kind}`, 1, pierDeck(kind)),
-        ),
+      decks: await kit.#bake(
+        Array.from({length: PIER_DECK_KINDS}, (_, kind) => ({
+          key: `pierDeck${kind}`,
+          size: 1,
+          parts: pierDeck(kind),
+        })),
       ),
       post: await kit.#parts('pierPost', 1, pierPost()),
       shaft: await kit.#parts('pierShaft', 1, pierShaft()),
@@ -307,7 +313,7 @@ export class BuildingKit {
         return joined;
       }
     } else if (!this.#making.has(key)) {
-      void this.#paddy(paddy);
+      void this.#paddies([paddy]);
     }
     return (
       this.#models.get(
@@ -388,11 +394,9 @@ export class BuildingKit {
         standing,
       })),
     ];
-    for (const stage of stages) {
-      if (!this.#models.has(`paddy:${paddyKey(stage)}`)) {
-        await this.#paddy(stage);
-      }
-    }
+    await this.#paddies(
+      stages.filter(stage => !this.#models.has(`paddy:${paddyKey(stage)}`)),
+    );
     for (const extra of EXTRAS) {
       this.#models.set(
         `paddy+${extra}`,
@@ -417,69 +421,95 @@ export class BuildingKit {
     return {...stage, geometry, triangles: geometry.index!.count / 3};
   }
 
-  async #paddy(look: PaddyStage): Promise<void> {
-    const key = `paddy:${paddyKey(look)}`;
-    this.#making.add(key);
+  async #paddies(looks: readonly PaddyStage[]): Promise<void> {
+    const keys = looks.map(look => `paddy:${paddyKey(look)}`);
+    for (const key of keys) this.#making.add(key);
     const recipe = this.#recipes.get(B.ricePaddy)!;
-    const made = await this.#build({...recipe, parts: paddyAt(look)});
-    this.#models.set(key, made);
-    this.#making.delete(key);
+    const made = await this.#build(
+      looks.map(look => ({...recipe, parts: paddyAt(look)})),
+    );
+    for (const [i, key] of keys.entries()) {
+      this.#models.set(key, made[i]!);
+      this.#making.delete(key);
+    }
     // A paddy uses no texture the rest did not, but nothing says it never
     // will.
     this.#atlas.commit();
     this.revision++;
   }
 
-  async #build(recipe: BuildingRecipe): Promise<ArtModel> {
-    const side = recipe.size;
-    // A field brings its own edge, bent onto the ground (tools/art/lib/
-    // field.ts): it stands as a terrace, with no footing. Nor has one that
-    // stands on piles, or on the ground as it is.
-    const bare = recipe.noFooting || isField(recipe);
-    const parts: Part[] = bare
-      ? [...recipe.parts]
-      : [...recipe.parts, ...footing(side)];
-    if (!recipe.parts.some(p => 'flag' in p)) parts.push(ownBanner(side));
-    const made = await this.#parts(
-      recipe.key,
-      side,
-      parts,
-      recipe.smoke,
-      recipe.post,
+  /** Buildings as they stand in the game: each on its footing and under its
+   * owner's banner, with its hearth. */
+  async #build(recipes: readonly BuildingRecipe[]): Promise<ArtModel[]> {
+    const made = await this.#bake(
+      recipes.map(recipe => {
+        const side = recipe.size;
+        // A field brings its own edge, bent onto the ground (tools/art/lib/
+        // field.ts): it stands as a terrace, with no footing. Nor has one
+        // that stands on piles, or on the ground as it is.
+        const bare = recipe.noFooting || isField(recipe);
+        const parts: Part[] = bare
+          ? [...recipe.parts]
+          : [...recipe.parts, ...footing(side)];
+        if (!recipe.parts.some(p => 'flag' in p)) parts.push(ownBanner(side));
+        return {...recipe, parts};
+      }),
     );
-    return {...made, hearth: hearthOf(recipe.hearth)};
+    return made.map((model, i) => ({
+      ...model,
+      hearth: hearthOf(recipes[i]!.hearth),
+    }));
   }
 
-  async #parts(
-    key: string,
-    size: number,
-    parts: readonly Part[],
-    smoke?: readonly [number, number, number],
-    post?: BuildingRecipe['post'],
-  ): Promise<ArtModel> {
+  #parts(key: string, size: number, parts: readonly Part[]): Promise<ArtModel> {
+    return this.#bake([{key, size: size as 1 | 2 | 3, parts}]).then(
+      ([model]) => model!,
+    );
+  }
+
+  /**
+   * The models of designs, in the order given. The pieces of all of them are
+   * asked for at once, and none is baked before all are here. Baking is what
+   * gives a texture its layer of the atlas, and a model its place among the
+   * others; were each baked as its pieces came, the order they arrive in
+   * would decide both, and the same sources would make another pack every
+   * time (`node tools/art/shipArt.mjs --remake` tells).
+   */
+  async #bake(designs: readonly Design[]): Promise<ArtModel[]> {
     const library = await this.#library;
-    if (!library) throw new Error(`no pieces to make ${key} from`);
-    const group = await buildRecipe(
-      library,
-      {key, name: key, size: size as 1 | 2 | 3, tell: '', parts},
-      // White: a banner's colour is the instance's (bake.ts).
-      {team: 0xffffff},
+    if (!library) {
+      throw new Error(
+        `no pieces to make ${designs.map(d => d.key).join(', ')} from`,
+      );
+    }
+    const groups = await Promise.all(
+      designs.map(({key, size, parts}) =>
+        buildRecipe(
+          library,
+          {key, name: key, size, tell: '', parts},
+          // White: a banner's colour is the instance's (bake.ts).
+          {team: 0xffffff},
+        ),
+      ),
     );
     await library.texturesReady();
-    const geometry = bakeGroup(group, this.#atlas);
-    return {
-      geometry,
-      height: geometry.boundingBox!.max.y / METRES_PER_TILE,
-      chimney: smoke
-        ? {
-            x: smoke[0] / METRES_PER_TILE,
-            y: smoke[1] / METRES_PER_TILE,
-            z: smoke[2] / METRES_PER_TILE,
-          }
-        : null,
-      post: post ? [post].flat().map(workMark) : null,
-      triangles: geometry.index!.count / 3,
-    };
+    return groups.map((group, i) => {
+      const {smoke, post} = designs[i]!;
+      const geometry = bakeGroup(group, this.#atlas);
+      return {
+        geometry,
+        height: geometry.boundingBox!.max.y / METRES_PER_TILE,
+        chimney: smoke
+          ? {
+              x: smoke[0] / METRES_PER_TILE,
+              y: smoke[1] / METRES_PER_TILE,
+              z: smoke[2] / METRES_PER_TILE,
+            }
+          : null,
+        post: post ? [post].flat().map(workMark) : null,
+        triangles: geometry.index!.count / 3,
+      };
+    });
   }
 }
 

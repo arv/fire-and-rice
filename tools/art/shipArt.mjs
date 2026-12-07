@@ -4,6 +4,7 @@
 //
 //   node tools/art/shipArt.mjs     (CHROME=/path/to/chrome to name the browser)
 //   node tools/art/shipArt.mjs --check    is the committed art up to date?
+//   node tools/art/shipArt.mjs --remake   and is it what these sources make?
 import {spawn} from 'node:child_process';
 import {
   existsSync,
@@ -14,7 +15,7 @@ import {
   unlinkSync,
 } from 'node:fs';
 import {tmpdir} from 'node:os';
-import {dirname, join} from 'node:path';
+import {basename, dirname, join} from 'node:path';
 import {createServer} from 'vite';
 import {compressArt} from '../../build/compressArt.ts';
 import {PARTS, shippedArt} from '../../build/shipArtPlugin.ts';
@@ -26,7 +27,15 @@ const art = shippedArt(root);
 // is the art of these sources, and only that. CI runs it, so that a change to
 // the art's sources cannot be merged without the art made from it; a builder
 // with no Chrome (Railway's) could not build the merge otherwise.
-if (process.argv.includes('--check')) {
+//
+// `--remake` asks more, and needs a Chrome: it makes the art again, leaving
+// synty/built alone, and says whether that is the committed art byte for byte.
+// The same sources are to make the same files every time; where they do not,
+// each making rewrites megabytes that say nothing new, and committed art can
+// be checked by nobody. The pieces are handed over in a shuffled order as it
+// makes, since it was their order of arriving that once decided the bytes.
+const remake = process.argv.includes('--remake');
+if (remake || process.argv.includes('--check')) {
   const folder = dirname(art.files.pack);
   const there = existsSync(folder)
     ? readdirSync(folder).filter(name => name.endsWith('.bin'))
@@ -34,20 +43,19 @@ if (process.argv.includes('--check')) {
   const wanted = PARTS.map(part => `${art.key}.${part}.bin`);
   const missing = wanted.filter(name => !there.includes(name));
   const stray = there.filter(name => !wanted.includes(name));
-  if (missing.length === 0 && stray.length === 0) {
-    console.log(`The committed art is the art of these sources (${art.key}).`);
-    process.exit(0);
+  if (missing.length > 0 || stray.length > 0) {
+    console.error(
+      `The art committed in synty/built is not the art of these sources (${art.key}).\n` +
+        (missing.length ? `  missing: ${missing.join(', ')}\n` : '') +
+        (stray.length ? `  of other sources: ${stray.join(', ')}\n` : '') +
+        'Run `node tools/art/shipArt.mjs` where there is a Chrome, after formatting, ' +
+        'and commit synty/built.',
+    );
+    process.exit(1);
   }
-  console.error(
-    `The art committed in synty/built is not the art of these sources (${art.key}).\n` +
-      (missing.length ? `  missing: ${missing.join(', ')}\n` : '') +
-      (stray.length ? `  of other sources: ${stray.join(', ')}\n` : '') +
-      'Run `node tools/art/shipArt.mjs` where there is a Chrome, after formatting, ' +
-      'and commit synty/built.',
-  );
-  process.exit(1);
-}
-if (PARTS.every(part => existsSync(art.files[part]))) {
+  console.log(`The committed art is the art of these sources (${art.key}).`);
+  if (!remake) process.exit(0);
+} else if (PARTS.every(part => existsSync(art.files[part]))) {
   console.log(`The art for this build is made already (${art.key}).`);
   process.exit(0);
 }
@@ -68,7 +76,7 @@ async function send() {
   );
 }
 
-if (existsSync(art.raw.pack) && existsSync(art.raw.atlas)) {
+if (!remake && existsSync(art.raw.pack) && existsSync(art.raw.atlas)) {
   await send();
   process.exit(0);
 }
@@ -87,6 +95,22 @@ if (!browser) {
   );
   process.exit(1);
 }
+
+/** Runs in the page before a remaking: every piece is handed to the one who
+ * asked for it a random while after it came, so no two makings get their
+ * pieces in the same order. */
+const shufflePieces = async () => {
+  const {ArtLibrary} = await import('/tools/art/lib/artLibrary.ts');
+  const {piece} = ArtLibrary.prototype;
+  ArtLibrary.prototype.piece = async function (name) {
+    const made = await piece.call(this, name);
+    await new Promise(done => setTimeout(done, Math.random() * 30));
+    return made;
+  };
+};
+
+const make =
+  "import('/src/render/art/loadArt.ts').then(m => m.makeShippedArt())";
 
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 const server = await createServer({
@@ -148,8 +172,9 @@ try {
   await sleep(1000);
   const start = Date.now();
   const answer = await send('Runtime.evaluate', {
-    expression:
-      "import('/src/render/art/loadArt.ts').then(m => m.makeShippedArt())",
+    expression: remake
+      ? `(${String(shufflePieces)})().then(() => ${make})`
+      : make,
     awaitPromise: true,
     returnByValue: true,
   });
@@ -174,5 +199,28 @@ if (failed) {
   console.error(failed);
   process.exit(1);
 }
-await send();
+if (!remake) {
+  await send();
+  process.exit(0);
+}
+console.log('Compressing what was made...');
+const again = mkdtempSync(join(tmpdir(), 'serf-remade-art-'));
+const files = Object.fromEntries(
+  PARTS.map(part => [part, join(again, basename(art.files[part]))]),
+);
+await compressArt({...art, files});
+const other = PARTS.filter(
+  part => !readFileSync(files[part]).equals(readFileSync(art.files[part])),
+);
+rmSync(again, {recursive: true, force: true});
+if (other.length > 0) {
+  console.error(
+    `Made again, the art of these sources is other bytes than the art committed ` +
+      `in synty/built: ${other.map(part => `${art.key}.${part}.bin`).join(', ')}.\n` +
+      'Either the committed files were not made from these sources, or the ' +
+      'making does not give the same files each time.',
+  );
+  process.exit(1);
+}
+console.log('Made again, it is the committed art byte for byte.');
 process.exit(0);
