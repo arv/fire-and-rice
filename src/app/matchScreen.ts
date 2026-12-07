@@ -293,6 +293,8 @@ export async function runMatch(
     publishOwned();
     /** How far the match got, for whether quitting it is worth filing. */
     let lastTick = 0;
+    /** The match was seen still being played, so its end happened here. */
+    let playedOut = false;
     /** The server a finished match is filed with: read now, while the
      * address bar is still this match's (see uploadReplay). */
     const uploadOrigin = apiOrigin();
@@ -300,10 +302,15 @@ export async function runMatch(
     const requestLog = (): Promise<string> =>
       // A replay that starts from a save starts with its fog.
       host.requestReplay(explored ? packExplored(explored) : undefined);
+    /** The worker's half of keeping the decided match: its log, which a
+     * screen torn down right after the end must stay up to receive. */
+    let keptLog: Promise<string> | null = null;
     /** The decided match, filed on the shelf once (keepFinishedMatch). */
     let kept: Promise<KeptMatch | null> | null = null;
-    const keep = (): Promise<KeptMatch | null> =>
-      (kept ??= requestLog().then(data =>
+    const keep = (): Promise<KeptMatch | null> => {
+      if (kept) return kept;
+      keptLog = requestLog();
+      kept = keptLog.then(data =>
         data
           ? keepFinishedMatch(data, {
               endedAt: new Date(),
@@ -311,16 +318,22 @@ export async function runMatch(
               origin: uploadOrigin,
             })
           : null,
-      ));
-    // A match walked out of goes up to the server too, like a finished one:
-    // a game people leave says where the game loses them. Not a networked
-    // one, whose relay will not hand out a live room's log, and not one
-    // bounced off before it was a game (worthUploading). Pushed after the
-    // worker's step, so it runs before it.
+      );
+      return kept;
+    };
+    // Leaving holds the worker for the recording it still owes: the
+    // decided match's, if keeping it is under way, or else the log of a
+    // match walked out of, which goes up to the server too: a game people
+    // leave says where the game loses them. Not a networked one, whose
+    // relay will not hand out a live room's log, and not one bounced off
+    // before it was a game (worthUploading). Pushed after the worker's
+    // step, so it runs before it.
     teardown.push(() => {
-      if (replay || net || kept || !worthUploading('abandoned', lastTick)) {
+      if (keptLog) {
+        quitReport = keptLog;
         return;
       }
+      if (replay || net || !worthUploading('abandoned', lastTick)) return;
       const log = requestLog();
       quitReport = log;
       void log.then(data =>
@@ -554,9 +567,12 @@ export async function runMatch(
         setOutcome(msg.outcome);
         // A live match stands still at its end and files its own replay.
         // (A replay stops itself at the end of its log, and says so.)
-        if (msg.outcome.state === Match.over && !replay) {
+        if (msg.outcome.state !== Match.over) playedOut = true;
+        else if (!replay) {
           standStill();
-          void keep();
+          // Only a match decided here: a save loaded already decided was
+          // kept when it ended, and would file a copy on every load.
+          if (playedOut) void keep();
         }
         if (msg.mission) {
           setMission(msg.mission);
