@@ -6,7 +6,15 @@
 import * as THREE from 'three';
 import {NET_GATHERED} from '../../../tools/art/lib/castNet.ts';
 import type {Mover} from './clips.ts';
-import {handTo, mix, pulse, ramp, stance, vec} from './poseHelpers.ts';
+import {
+  fromChest,
+  handTo,
+  mix,
+  pulse,
+  ramp,
+  stance,
+  vec,
+} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
 import {
   between,
@@ -271,12 +279,16 @@ function plucking(rig: Rig, t: number): void {
   const top = (x: number, lift: number): THREE.Vector3 =>
     vec(x + 0.1 * along, PLUCK.height + 0.06 * lift, PLUCK.reach + 0.05 * lift);
   handTo(rig, 'l', top(0.2, Math.max(0, nip) * picking), 1, vec(1, -0.3, -0.3));
-  // Up beside the ear and back over the shoulder, to the basket's mouth.
+  // Up beside the ear and back over the shoulder, to the basket's mouth:
+  // out round the shoulder on the way, not through it.
   const basket = rig.where('spine_03').add(vec(-0.18, 0.3, -0.16));
+  const round = 4 * toss * (1 - toss);
   handTo(
     rig,
     'r',
-    top(-0.16, Math.max(0, -nip)).lerp(basket, toss),
+    top(-0.16, Math.max(0, -nip))
+      .lerp(basket, toss)
+      .add(vec(-0.16 * round, 0, 0.14 * round)),
     1,
     vec(-1, 0.1 + 0.6 * toss, -0.3),
   );
@@ -446,7 +458,8 @@ function casting(rig: Rig, t: number, {tool, work}: Mover): void {
   const hip = vec(-0.34, 0.98, 0.16);
   const reach = (way: number): THREE.Vector3 =>
     vec(-0.07 * way, low + 0.16 * (1 - way), 0.5 + 0.1 * way).lerp(
-      vec(-0.12, low + 0.34, 0.28),
+      // Up before the belly, as he is bent: not into it.
+      fromChest(rig, -0.1 * way, -0.3, 0.24),
       0.5 - 0.5 * way * beat,
     );
   const right = hip

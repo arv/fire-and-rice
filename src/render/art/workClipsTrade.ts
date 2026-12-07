@@ -6,15 +6,17 @@
  */
 import * as THREE from 'three';
 import type {Mover} from './clips.ts';
-import {handTo, mix, pulse, ramp, stance, vec} from './poseHelpers.ts';
-import type {Rig} from './rig.ts';
 import {
-  placement,
-  spotOn,
-  wield,
-  type HeldTool,
-  type Placement,
-} from './toolSwing.ts';
+  fromChest,
+  handTo,
+  mix,
+  pulse,
+  ramp,
+  stance,
+  vec,
+} from './poseHelpers.ts';
+import type {Rig} from './rig.ts';
+import {headAt, headFrom, wield} from './toolSwing.ts';
 
 const TAU = Math.PI * 2;
 
@@ -77,20 +79,6 @@ function bendOver(rig: Rig, back: number, headUp = back * 0.45): void {
   rig.turn('neck_01', 'x', -headUp);
 }
 
-/** A tool placed by its working end: the end at `head`, the handle running
- * back from it against `toHead`. */
-function headAt(
-  rig: Rig,
-  tool: HeldTool,
-  head: THREE.Vector3,
-  toHead: Triple,
-  edge: Triple,
-): Placement {
-  const put = placement(tool, vec(0, 0, 0), toHead, edge);
-  put.at = head.clone().sub(spotOn(rig, tool, put, tool.shape.head!));
-  return put;
-}
-
 const triple = (v: THREE.Vector3): Triple => [v.x, v.y, v.z];
 
 // The brewer.
@@ -127,7 +115,8 @@ function stirring(rig: Rig, t: number, {tool}: Mover): void {
   if (!tool?.shape.head) return;
   const foot = stirFoot(t);
   // The pole turns about the hands, which go round a little the other way.
-  const hands = vec(-0.12 - 0.05 * side, 1.5, 0.4 - 0.04 * far);
+  // Off to his right, so that the top of the pole goes by his head.
+  const hands = vec(-0.26 - 0.05 * side, 1.5, 0.4 - 0.04 * far);
   wield(
     rig,
     tool,
@@ -167,7 +156,8 @@ function mashing(rig: Rig, t: number, {tool}: Mover): void {
   wield(
     rig,
     tool,
-    headAt(rig, tool, foot, [0.06, -0.95, 0.28], [0, 0, 1]),
+    // Leant to his right, to stand beside his head and not in it.
+    headAt(rig, tool, foot, [0.3, -0.91, 0.28], [0, 0, 1]),
     true,
   );
 }
@@ -193,17 +183,20 @@ function raking(rig: Rig, t: number, {tool}: Mover): void {
   const out = (teeth.z - near) / (far - near);
   stance(rig, {
     hips: [0, -0.1 - 0.06 * out, 0.16 * out - 0.06],
-    yaw: -12 + 8 * out,
+    yaw: -16 - 2 * out,
     l: [0.08, 0.26],
     r: [-0.08, -0.2],
     toes: [0, -30],
   });
-  bendOver(rig, 16 + 22 * out, 8 + 6 * out);
-  rig.turn('spine_02', 'y', -10 + 14 * out);
+  // Round to the right as he reaches, the left shoulder going after its
+  // hand: the rake is at his right side.
+  bendOver(rig, 16 + 30 * out, 8 + 10 * out);
+  rig.turn('spine_02', 'y', -24 - 4 * out);
   if (!tool?.shape.head) return;
-  // The handle comes up as the head comes in.
-  const handle: Triple = [0.1, -mix(0.8, 0.55, out), mix(0.6, 0.83, out)];
-  wield(rig, tool, headAt(rig, tool, teeth, handle, [0, -1, 0]), true);
+  // The right hand has it out beyond his right shoulder, so that the end of
+  // the handle goes back past the shoulder and not into his chest.
+  const grip = fromChest(rig, -0.36, mix(-0.1, -0.24, out), 0.2);
+  wield(rig, tool, headFrom(rig, tool, grip, teeth, [0, -1, 0]), true);
 }
 
 /** How high the rake's teeth are when they are down by the bales. */
@@ -246,12 +239,21 @@ function forking(rig: Rig, t: number, {tool}: Mover): void {
     r: [-0.08, -0.18],
     toes: [0, -28],
   });
-  bendOver(rig, 26 - 30 * up, 6 - 26 * up);
+  // Bent well over to drag along the ground, his left shoulder brought
+  // round to the handle.
+  const low = Math.max(0, 1 - up);
+  bendOver(rig, 42 * low - 4, 14 * low - 20 * (1 - low));
+  rig.turn('spine_02', 'y', -18 * low);
   if (!tool?.shape.head) return;
-  // Thrust up like a pike, and drawn down with the handle steep.
-  const handle: Triple = [0.06, mix(-0.88, 0.8, up), mix(0.47, 0.6, up)];
-  // The teeth look down, into the hay.
-  wield(rig, tool, headAt(rig, tool, teeth, handle, [0, -1, 0]), true);
+  // Always from beside his right hip: thrust up like a pike, and pointed
+  // down from there to drag along the ground. The teeth look down, into the
+  // hay.
+  const grip = rig.where('thigh_r').add(vec(-0.34, 0.06, 0.02));
+  const where = headFrom(rig, tool, grip, teeth, [0, -1, 0]);
+  // The stack is nearer than the rake is long: his hands go down the handle
+  // as the teeth come by him, and its end out behind.
+  const choked = where.at.distanceTo(teeth) - grip.distanceTo(teeth);
+  wield(rig, tool, where, true, Math.min(Math.max(0, choked), 0.55));
 }
 
 // The merchant.

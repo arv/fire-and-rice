@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import {FIRE_WORK} from '../../../tools/art/recipes/fireWork.ts';
 import type {Mover} from './clips.ts';
 import {
+  fromChest,
   handTo,
   mix,
   pulse,
@@ -26,6 +27,7 @@ import type {Rig} from './rig.ts';
 import {
   aboveGround,
   between,
+  headFrom,
   placement,
   putTool,
   spotOn,
@@ -766,8 +768,25 @@ function furnaceCharge(rig: Rig, t: number, {tool}: Mover): void {
     ],
     t,
   );
+  // Stood back while the spade is carried between the two, to have its
+  // length before him.
+  const back = track(
+    [
+      [0, 0],
+      [dug, 0],
+      [lifted, 1],
+      [cast, 0],
+      [tipped, 0],
+      [0.86, 1],
+    ],
+    t,
+  );
   stance(rig, {
-    hips: [-0.08 * low, -0.06 - 0.24 * low + 0.05 * high, -0.02 + 0.12 * high],
+    hips: [
+      -0.08 * low,
+      -0.06 - 0.24 * low + 0.05 * high,
+      -0.02 + 0.12 * high - 0.14 * back,
+    ],
     yaw: 26 * low - 8 * high,
     l: [0.08, 0.2],
     r: [-0.12, -0.14],
@@ -778,61 +797,23 @@ function furnaceCharge(rig: Rig, t: number, {tool}: Mover): void {
   if (!tool) return;
   const heap = spot(FIRE_WORK.furnaceHeap);
   const top = spot(FIRE_WORK.furnaceTop);
+  // The right hand has the grip under his chest at the heap and before it at
+  // the furnace: the spade's whole length is before his hands.
+  const under = fromChest(rig, -0.04, -0.24, 0.24);
+  const carried = fromChest(rig, -0.12, -0.3, 0.3);
+  const raised = fromChest(rig, -0.08, -0.12, 0.26);
+  const to = (
+    grip: THREE.Vector3,
+    tip: THREE.Vector3,
+    edge: Triple,
+  ): Placement => headFrom(rig, tool, grip, tip, edge);
   const keys: readonly (readonly [number, Placement])[] = [
-    [
-      0,
-      spadeTo(
-        rig,
-        tool,
-        heap.clone().add(vec(0.1, 0.25, -0.05)),
-        [-0.75, -0.6, 0.25],
-        [-0.5, 1, 0.3],
-      ),
-    ],
-    [
-      dug,
-      spadeTo(
-        rig,
-        tool,
-        heap.clone().add(vec(-0.04, -0.14, 0.02)),
-        [-0.75, -0.6, 0.25],
-        [-0.5, 1, 0.3],
-      ),
-    ],
-    [
-      lifted,
-      spadeTo(rig, tool, vec(-0.25, 0.9, 1.0), [-0.15, -0.12, 1], [0, 1, 0.1]),
-    ],
-    [
-      cast,
-      spadeTo(
-        rig,
-        tool,
-        top.clone().add(vec(0, 0.2, -0.04)),
-        [0.04, 0.3, 1],
-        [0, 1, -0.3],
-      ),
-    ],
-    [
-      tipped,
-      spadeTo(
-        rig,
-        tool,
-        top.clone().add(vec(0.02, 0.16, 0.02)),
-        [0.04, 0.22, 1],
-        [1, 0.25, 0],
-      ),
-    ],
-    [
-      0.86,
-      spadeTo(
-        rig,
-        tool,
-        vec(-0.34, 0.9, 0.7),
-        [-0.3, -0.3, 0.9],
-        [0.3, 1, 0.3],
-      ),
-    ],
+    [0, to(under, heap.clone().add(vec(0.1, 0.25, -0.05)), [-0.5, 1, 0.3])],
+    [dug, to(under, heap.clone().add(vec(-0.04, -0.14, 0.02)), [-0.5, 1, 0.3])],
+    [lifted, to(carried, vec(-0.45, 0.8, 1.1), [0, 1, 0.1])],
+    [cast, to(raised, top.clone().add(vec(0, 0.2, -0.04)), [0, 1, -0.3])],
+    [tipped, to(raised, top.clone().add(vec(0.02, 0.16, 0.02)), [1, 0.25, 0])],
+    [0.86, to(carried, vec(-0.5, 0.85, 1.06), [0.3, 1, 0.3])],
   ];
   let where = keys[0]![1];
   for (let i = 0; i < keys.length; i++) {

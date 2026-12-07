@@ -10,9 +10,10 @@ import {handTo, pulse, ramp, stance, vec} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
 import {
   between,
+  headAt,
+  headFrom,
   placement,
   putTool,
-  spotOn,
   wield,
   type HeldTool,
   type Placement,
@@ -72,19 +73,6 @@ export function raised(t: number): number {
   return t < 0.62 ? 1 : 1 - fall * fall;
 }
 
-/** A placement that has the tool's working end at `spot`. */
-export function headAt(
-  rig: Rig,
-  tool: HeldTool,
-  spot: THREE.Vector3,
-  toHead: Triple,
-  edge: Triple,
-): Placement {
-  const where = placement(tool, vec(0, 0, 0), toHead, edge);
-  where.at = spot.clone().sub(spotOn(rig, tool, where, tool.shape.head!));
-  return where;
-}
-
 /** Midway between the shoulders, as the rig now stands. */
 function chest(rig: Rig): THREE.Vector3 {
   return rig.where('upperarm_l').lerp(rig.where('upperarm_r'), 0.5);
@@ -126,7 +114,9 @@ function felling(rig: Rig, t: number, {tool}: Mover): void {
   );
   const back = placement(
     tool,
-    chest(rig).add(vec(-0.27, 0.06, -0.04)),
+    // Before the right shoulder, not behind it: the left arm comes across
+    // the chest to it, and has to stay outside.
+    chest(rig).add(vec(-0.3, 0.08, 0.16)),
     [-0.3, 0.72, -0.62],
     [0, 1, 1],
   );
@@ -144,7 +134,9 @@ function hewing(rig: Rig, t: number, {tool}: Mover): void {
   const up = raised(t);
   const bite = pulse(t, LANDS.pick - 0.01, LANDS.pick + 0.02, 0.92, 1);
   stance(rig, {
-    hips: [0, -0.2 + 0.19 * up, 0.14 - 0.2 * up],
+    // Back from the rock at the blow: the pick is short, and its butt has to
+    // come down before the belly, not in it.
+    hips: [0, -0.2 + 0.19 * up, -0.1 + 0.04 * up],
     yaw: 8 - 16 * up,
     l: [0.12, 0.24],
     r: [-0.12, -0.2],
@@ -185,7 +177,8 @@ function spade(
 /**
  * Shovelling: the blade driven into the sand with the weight behind it,
  * levered and lifted with its load, swung round to the left and tipped out,
- * and brought back for the next.
+ * and brought back for the next. The grip stays before him all the way: a
+ * spade is as long as his leg, and has nowhere to go behind his hands.
  */
 function shovelling(rig: Rig, t: number, {tool}: Mover): void {
   // 1 while the blade is in the sand, pushed deeper.
@@ -198,60 +191,49 @@ function shovelling(rig: Rig, t: number, {tool}: Mover): void {
   stance(rig, {
     hips: [
       0.05 * round,
-      -0.24 * inSand - 0.06 * lifted + 0.02 * round,
-      0.16 * inSand + 0.04 * push - 0.04 * round,
+      -0.2 * inSand - 0.1 * lifted + 0.02 * round,
+      0.02 * inSand + 0.04 * push - 0.04 * round,
     ],
     yaw: 22 * round - 6 * inSand,
     l: [0.1, 0.3],
     r: [-0.1, -0.22],
     toes: [12, -28],
   });
-  bendOver(
-    rig,
-    46 * inSand + 6 * push + 14 * lifted * (1 - round),
-    18 * inSand,
-  );
+  bendOver(rig, 34 * inSand + 6 * push + 24 * lifted, 14 * inSand);
   rig.turn('spine_02', 'y', 34 * round);
   rig.turn('neck_01', 'y', 16 * round);
   if (!tool?.shape.head) return;
   const [x, y, z] = WORK_SPOT.dig;
-  const dug = spade(
+  // Where the right hand has the grip: under the chest to drive the blade
+  // in, and before the right hip to carry what it lifts.
+  const high = chest(rig).add(vec(-0.04, -0.22, 0.25));
+  const low = rig.where('pelvis').add(vec(-0.26, 0.12, 0.2));
+  const dug = headFrom(
     rig,
     tool,
-    [x, y - 0.06 * push, z],
-    [0.05, -0.7, 0.71],
-    [0, 0.71, 0.7],
+    high,
+    vec(x, y - 0.06 * push, z),
+    [0, 0.4, 0.9],
   );
-  const loaded = spade(
+  const loaded = headFrom(rig, tool, low, vec(x, 0.46, z + 0.14), [0, 1, 0.3]);
+  const aside = headFrom(rig, tool, low, vec(0.7, 0.62, 0.5), [-0.1, 1, 0.1]);
+  const over = headFrom(
     rig,
     tool,
-    [x - 0.04, 0.44, z - 0.22],
-    [0.1, -0.1, 0.99],
-    [0, 1, 0.1],
-  );
-  const aside = spade(
-    rig,
-    tool,
-    [0.74, 0.72, 0.3],
-    [0.92, 0.06, 0.38],
-    [-0.1, 1, 0.1],
-  );
-  const over = spade(
-    rig,
-    tool,
-    [0.78, 0.6, 0.3],
-    [0.92, -0.1, 0.38],
-    [-0.36, -0.5, 0.8],
+    low,
+    vec(0.72, 0.5, 0.52),
+    [-0.5, -0.4, 0.8],
   );
   // Raised to come back in point first.
-  const poised = spade(
+  const poised = headFrom(
     rig,
     tool,
-    [x, 0.3, z - 0.08],
-    [0.05, -0.72, 0.69],
-    [0, 0.69, 0.72],
+    high,
+    vec(x, 0.3, z - 0.08),
+    [0, 0.4, 0.9],
   );
-  let now = between(dug, loaded, ramp(t, 0.12, 0.36));
+  // In the sand again from the moment it lands.
+  let now = between(dug, loaded, pulse(t, 0.12, 0.36, 0.72, 0.88));
   now = between(now, aside, round);
   now = between(now, over, tipped);
   now = between(now, poised, pulse(t, 0.72, 0.88, 0.9, LANDS.dig));
@@ -346,13 +328,15 @@ function planting(rig: Rig, t: number, {tool}: Mover): void {
       [0, lean, 1],
     );
   const [x, , z] = SLIT;
+  // Trodden deeper until it is taken out; it comes back as deep as it began.
+  const out = ramp(t, 0.38, 0.44);
   const inSlit = standing(
     [x, 0.42 * lift, z],
     0.06 - 0.3 * lever,
-    0.12 * (1 - lift) + 0.1 * press,
+    0.12 * (1 - lift) + 0.1 * press * (1 - out),
   );
   const aside = standing([PARKED[0], 0.3 * lift, PARKED[2]], -0.08, 0.16);
-  const now = between(inSlit, aside, ramp(t, 0.38, 0.44) - ramp(t, 0.9, 0.96));
+  const now = between(inSlit, aside, out - ramp(t, 0.9, 0.96));
   if (free < 1) wield(rig, tool, now, false);
   if (free > 0) {
     // Round the sapling's foot, drawing the earth in and patting it down.
