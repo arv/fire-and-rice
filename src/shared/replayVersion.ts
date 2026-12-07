@@ -114,7 +114,10 @@
  * 131: a generated map has fish only in open water under low banks, where a
  * school shows (mapGen.ts placeNodes), so some fishing grounds lie elsewhere.
  *
+ * 132: rice paddies and tea plantations may be placed at any angle, as other
+ * buildings may; only fisheries and harbours keep to quarter turns.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 131;
+export const REPLAY_VERSION = 132;
