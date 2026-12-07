@@ -62,7 +62,7 @@
   :is(
     .topbar,
     .build-menu,
-    .building-panel,
+    .building-panel:not(.unit-panel),
     .army,
     .rail,
     .groups,
@@ -95,7 +95,7 @@
   :is(
     .topbar,
     .build-menu,
-    .building-panel,
+    .building-panel:not(.unit-panel),
     .army,
     .rail,
     .groups,
@@ -481,7 +481,7 @@
  * Its name and what it says, on a dark shade that fades out at every
  * edge: no sheet. A section's head is a gold word; a good is its icon and
  * count; an order is its icon and word. */
-.hud[data-float] .building-panel {
+.hud[data-float] .building-panel:not(.unit-panel) {
   height: auto;
   max-height: 100%;
   padding: 8px 18px 14px;
@@ -530,7 +530,7 @@
 }
 
 /* What it is doing, coloured by how it goes, on no well. */
-.hud[data-float] .building-panel :is(.status, .tag, .slot) {
+.hud[data-float] .building-panel:not(.unit-panel) :is(.status, .tag, .slot) {
   padding: 0;
   color: inherit;
   background: none;
@@ -538,7 +538,7 @@
   box-shadow: none;
 }
 
-.hud[data-float] .building-panel {
+.hud[data-float] .building-panel:not(.unit-panel) {
   .status {
     font-size: 17px;
 
@@ -679,7 +679,7 @@
     height: 72px;
   }
 
-  .building-panel {
+  .building-panel:not(.unit-panel) {
     padding: 4px 12px 10px;
     gap: 6px;
     font-size: 13px;

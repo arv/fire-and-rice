@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import {SEAT_COLOURS} from '../shared/seatColours.ts';
 import {BUILDING_DEFS} from '../sim/defs/buildings.ts';
-import type {BuildingTypeId} from '../sim/ids/types.ts';
+import type {BuildingTypeId, Owner} from '../sim/ids/types.ts';
 import type {GameArt} from './art/gameArt.ts';
 import {Fog} from './fog.ts';
 import {
@@ -27,10 +27,13 @@ const PITCH = THREE.MathUtils.degToRad(32);
 const YAW = THREE.MathUtils.degToRad(-35);
 
 /**
- * Every buildable building's picture, as an image address, by type. Seat 0's
- * colours fly on the banners, as a seat's own buildings are seen.
+ * Every buildable building's picture, as an image address, by type. The
+ * seat's colours fly on the banners, as it sees its own buildings.
  */
-export function drawPortraits(art: GameArt): Map<BuildingTypeId, string> {
+export function drawPortraits(
+  art: GameArt,
+  seat: Owner,
+): Map<BuildingTypeId, string> {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = SIDE;
   const renderer = new THREE.WebGLRenderer({
@@ -65,7 +68,7 @@ export function drawPortraits(art: GameArt): Map<BuildingTypeId, string> {
   scene.add(floor);
 
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.01, 200);
-  const tint = new THREE.Color(SEAT_COLOURS[0]);
+  const tint = new THREE.Color(SEAT_COLOURS[seat]);
   const at = layer.placing(0, 0, 0, 0);
   const sphere = new THREE.Sphere();
   const out = new Map<BuildingTypeId, string>();

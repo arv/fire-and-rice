@@ -173,6 +173,12 @@ export async function runMatch(
     const [init] = await Promise.all([started, ground]);
     startMark('sim-ready');
     const art = await loadingArt.catch(artFailed);
+    /** The floating HUD's pictures of the buildings, in the colours of the
+     * seat the screen is for, drawn after what is on screen now. */
+    const drawPortraitsSoon = (): void => {
+      if (!floatHud) return;
+      setTimeout(() => setPortraits(drawPortraits(art, myPlayerId())), 0);
+    };
     unwatch();
     const mirror = new WorldMirror(init.map, init.buildings);
     const explored =
@@ -291,6 +297,7 @@ export async function runMatch(
         setMyPlayerId(seat);
         setReplayFog(withFog);
         if (moved) {
+          drawPortraitsSoon();
           controls.showBuilding(-1);
           setAlerts([]);
           publishOwned();
@@ -555,11 +562,9 @@ export async function runMatch(
       programsBefore,
       programsAfter: view.stats().programs,
     });
-    // The floating HUD's pictures of the buildings, once the first frame is
-    // up: a moment's work, after the loading screen rather than in it.
-    if (floatHud) {
-      setTimeout(() => setPortraits(drawPortraits(art)), 0);
-    }
+    // The pictures once the first frame is up: a moment's work, after the
+    // loading screen rather than in it.
+    drawPortraitsSoon();
 
     // A new version asked to take the page while this loaded reloads it
     // into the same match, from behind the loading screen; otherwise the
