@@ -102,6 +102,90 @@ export function turnToward(t: Turning, aim: number | null, dt: number): void {
   t.heading = angleBetween(0, t.heading);
 }
 
+/** Tiles to the side of its horse that a leader walks: 1.1 m, as beside a
+ * horse that is a good (LED_ASIDE in art/peopleLayer.ts). */
+export const LEADS_ASIDE = 0.275;
+/** Tiles from a horse's middle to its nose, and to its tail: 1.2 m. */
+export const HORSE_LONG = 0.3;
+/** A step on the ground, in tiles. */
+export interface Step {
+  x: number;
+  z: number;
+}
+
+/** A horse as whoever leads it sees it: where it is drawn, from his own
+ * place, and the way it faces. */
+export interface Led extends Step {
+  heading: number;
+}
+
+/**
+ * Where whoever has a horse on the rope is drawn, from his own place (where
+ * the sim has him, on the trail): `LEADS_ASIDE` from it, at the horse's
+ * shoulder with the horse on his left. The sim has him on the horse's spine,
+ * the rope's length ahead of its middle, and walks him through the horse to
+ * turn it back; drawn, he keeps that far from his own place whichever way
+ * that goes, and so clear of the horse.
+ *
+ * `from` is where he is drawn now (null if he has not been), and `most` how
+ * far he may step. He comes to the shoulder round his own place, and round
+ * the horse's head, never over its quarters: from its left the long way.
+ */
+export function atShoulder(from: Step | null, horse: Led, most: number): Step {
+  // He looks along (sin, cos) of a heading, and his right is a quarter
+  // turn back from it.
+  const want = horse.heading - Math.PI / 2;
+  let out = LEADS_ASIDE;
+  let at = want;
+  if (from) {
+    const far = Math.hypot(from.x, from.z);
+    out = far + Math.max(-most, Math.min(most, LEADS_ASIDE - far));
+    // On his own place he has no side yet: he steps away from the horse.
+    const now =
+      far > 1e-6
+        ? Math.atan2(from.x, from.z)
+        : Math.hypot(horse.x, horse.z) > 1e-6
+          ? Math.atan2(-horse.x, -horse.z)
+          : want;
+    // Round from the shoulder: the head is a quarter turn on, the tail a
+    // quarter turn back, and past the tail is the long way round.
+    let round = angleBetween(want, now);
+    if (round < -Math.PI / 2) round += 2 * Math.PI;
+    const swing = Math.max(0, most - Math.abs(out - far)) / LEADS_ASIDE;
+    at = want + round - Math.max(-swing, Math.min(swing, round));
+  }
+  return {x: Math.sin(at) * out, z: Math.cos(at) * out};
+}
+
+/**
+ * Where somebody is drawn by a horse, from his own place: there, unless
+ * that is in the horse; then out to its side, the side he is on (its right,
+ * on its spine), as far along it as he was. The horse is as wide as
+ * `LEADS_ASIDE` at its middle, for him to be clear of it, and narrows to
+ * its nose and its tail, `HORSE_LONG` each way. So one sent to lead it, whom
+ * the sim walks on to its very place, comes up beside it; one whom the sim
+ * stands in it stands at its side; and its leader, whom the sim walks
+ * through it to turn it back, keeps to the side he is on. `from` is where
+ * he is drawn now.
+ */
+export function clearOf(from: Step | null, horse: Led): Step {
+  const sin = Math.sin(horse.heading);
+  const cos = Math.cos(horse.heading);
+  // His own place as the horse has it: to its right, and ahead.
+  const right = horse.x * cos - horse.z * sin;
+  const ahead = -(horse.x * sin + horse.z * cos);
+  const wide =
+    LEADS_ASIDE * Math.sqrt(Math.max(0, 1 - (ahead / HORSE_LONG) ** 2));
+  if (Math.abs(right) >= wide) return {x: 0, z: 0};
+  // The side he is drawn on, which he keeps as the sim walks him across.
+  const drawn = from
+    ? (from.z - horse.z) * sin - (from.x - horse.x) * cos
+    : right;
+  const side = (Math.abs(drawn) > 1e-6 ? drawn : right) < 0 ? -1 : 1;
+  const out = side * wide - right;
+  return {x: -cos * out, z: sin * out};
+}
+
 /** Somebody walking, as those it meets see it: where it was last drawn and
  * the way it is going, in tiles and tiles a second. */
 export interface Passer {
