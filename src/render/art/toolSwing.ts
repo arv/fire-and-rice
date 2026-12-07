@@ -323,8 +323,11 @@ export function headAt(
 
 /**
  * The same, pointing there from `grip`. For a long handle, which goes
- * through whoever has it if only its head is said: the right hand's hold is
- * on the line from `grip` to `spot`, so `grip` says where that hand is.
+ * through whoever has it if only its head is said: the handle lies on the
+ * line from `spot` through `grip`, and the right hand's hold is on that line
+ * as far from `spot` as the tool is long. So `grip` says which side of the
+ * body the hands are on, and is where the right hand is only if it is put
+ * that far from `spot`; `wield` can bring the hands along the handle to it.
  */
 export function headFrom(
   rig: Rig,
@@ -418,11 +421,17 @@ export function aboveGround(
  * piece's own measure. */
 const FIST_FROM_END = 0.08;
 
+/** How steep a carried tool must stand to be slid all the way out of the
+ * ground along itself: the share of its length that is height. */
+const STEEP = 0.5;
+
 /**
  * Keeps a tool that is only carried out of the ground: it slides along its
  * own length in the fist that has it, as a staff's foot stays on the ground
  * while the hand on it comes down, and no further than leaves the fist on
- * it. Call it after the arms are posed.
+ * it. One that lies too flat for that, or has no more length to give, is
+ * lifted the rest of the way with the hand that has it. Call it after the
+ * arms are posed.
  */
 export function carryAboveGround(rig: Rig, tool: HeldTool): void {
   const held = placementNow(rig, tool);
@@ -437,11 +446,19 @@ export function carryAboveGround(rig: Rig, tool: HeldTool): void {
   const ends = tool.corners.map(c => c.dot(along) - hold);
   const lower = shaft.y > 0 ? -Math.min(...ends) : Math.max(...ends);
   const room = Math.max(0, lower - FIST_FROM_END) * scaleOf(rig, tool);
-  // Up along the shaft whichever way that points, and the rest of the way,
-  // for a tool that lies too flat to slide out, straight up.
-  const slide = Math.min(room, -low / Math.max(Math.abs(shaft.y), 1e-6));
-  const at = held.at.clone().addScaledVector(shaft, Math.sign(shaft.y) * slide);
-  putTool(rig, tool, aboveGround(rig, tool, {at, turned: held.turned}));
+  // Along the shaft, towards its head or away: all the way out for a steep
+  // one, and less and less for a flatter, which would go far sideways for
+  // little height.
+  const wanted = (-low * shaft.y) / Math.max(shaft.y ** 2, STEEP ** 2);
+  const slide = Math.min(Math.max(wanted, -room), room);
+  const slid = {
+    at: held.at.clone().addScaledVector(shaft, slide),
+    turned: held.turned,
+  };
+  const clear = aboveGround(rig, tool, slid);
+  if (clear === slid) putTool(rig, tool, clear);
+  // The fist is where it was on the handle, and goes up with it.
+  else wield(rig, tool, clear, false, -slide);
 }
 
 /** Puts the tool somewhere with the right hand round it, and the left too if

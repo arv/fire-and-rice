@@ -1,18 +1,115 @@
-/** Every trade with a long tool: that the tool stays outside the body of
- * whoever works with it, and out of the ground as it is carried. */
+/** Every trade at its work and going about: that its arms and what it works
+ * with stay outside its own body, and its tool out of the ground as it is
+ * carried. */
 import * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
 import WORKERS from '../../../tools/art/designs/units/worker.ts';
+import {fistCentre} from '../../../tools/art/lib/unit.ts';
 import {lookOf} from './carryClips.ts';
 import {clipsFor, swingOf, workClip, workStyles, type Mover} from './clips.ts';
-import {rigOf} from './rig.ts';
-import {clearOfBody, HANDLES, standIn} from './standIn.ts';
-import {heldTool} from './toolSwing.ts';
+import {rigOf, type Rig} from './rig.ts';
+import {clearOfBody, clearOfTrunk, HANDLES, standIn} from './standIn.ts';
+import {
+  carryAboveGround,
+  heldTool,
+  placement,
+  putTool,
+  type HeldTool,
+} from './toolSwing.ts';
 
 /** The clips a worker goes about in, with its tool only carried. */
 const CARRYING = /^(walk|run|idle|haul|haulRun|stoop|hoist)\+?$/;
 
 const MOMENTS = Array.from({length: 40}, (_, i) => i / 40);
+
+/** How deep in the trunk's taken girth the middle of a forearm may be: an
+ * arm laid against the body is in its clothes that far. */
+const AGAINST = 0.05;
+
+describe('a worker at its work', () => {
+  for (const recipe of WORKERS) {
+    const root = standIn(recipe);
+    const tool = heldTool(root);
+    const rig = rigOf(root);
+    const works = workStyles(recipe.key);
+    const mover: Mover = {
+      role: 'civilian',
+      work: works[0]!,
+      works,
+      swing: swingOf(recipe),
+      tool,
+      carries: lookOf(recipe.key),
+    };
+    const clips = clipsFor(rig, mover);
+    for (const [n, style] of works.entries()) {
+      it(`has no forearm through its own trunk: ${recipe.key} ${style}`, () => {
+        const clip = clips.find(c => c.name === workClip(n))!;
+        const through = MOMENTS.flatMap(t => {
+          clip.pose(t);
+          return (['l', 'r'] as const)
+            .filter(side => {
+              const wrist = rig.where(`hand_${side}`);
+              // The elbow is at the body's side of course: from a third of
+              // the way down the forearm.
+              const from = rig.where(`lowerarm_${side}`).lerp(wrist, 0.3);
+              return clearOfTrunk(rig, from, wrist) < -AGAINST;
+            })
+            .map(side => `${side} ${t}`);
+        });
+        expect(through).toEqual([]);
+      });
+    }
+  }
+});
+
+/** A stand-in worker with a long tool, as its design poses it. */
+function withTool(key: string): {rig: Rig; tool: HeldTool; ends: Ends} {
+  const root = standIn(WORKERS.find(w => w.key === key)!);
+  const tool = heldTool(root)!;
+  const rig = rigOf(root);
+  rig.reset();
+  const [low, high] = HANDLES[tool.piece]!;
+  return {
+    rig,
+    tool,
+    ends: () => {
+      const piece = rig.matrix('tool').multiply(tool.inBone);
+      return [low, high].map(y =>
+        new THREE.Vector3(0, y, 0).applyMatrix4(piece),
+      );
+    },
+  };
+}
+
+/** The two ends of a tool's handle as it now is. */
+type Ends = () => THREE.Vector3[];
+
+describe('a tool carried low', () => {
+  // The digger down with its hand under the ground, the spade lying along
+  // it: flat, and tipped a little either way.
+  for (const tip of [0, 0.05, -0.05, 0.3, -0.3]) {
+    it(`comes out of the ground with the hand still on it, tipped ${tip}`, () => {
+      const {rig, tool, ends} = withTool('digger');
+      rig.shift(0, -rig.where('hand_r').y - 0.1, 0);
+      const fist = fistCentre(rig.root, 'r');
+      putTool(rig, tool, placement(tool, fist, [0, tip, 1], [0, 1, 0]));
+      expect(Math.min(...ends().map(end => end.y))).toBeLessThan(-0.05);
+
+      carryAboveGround(rig, tool);
+
+      const [butt, head] = ends();
+      expect(Math.min(butt!.y, head!.y)).toBeGreaterThan(-1e-6);
+      const off = new THREE.Line3(butt, head)
+        .closestPointToPoint(
+          fistCentre(rig.root, 'r'),
+          true,
+          new THREE.Vector3(),
+        )
+        .distanceTo(fistCentre(rig.root, 'r'));
+      expect(off).toBeLessThan(0.02);
+    });
+  }
+});
 
 describe('a long tool', () => {
   for (const recipe of WORKERS) {

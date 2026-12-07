@@ -116,6 +116,36 @@ export const BONES: readonly string[] = JOINTS.flatMap(([name]) =>
  * no flesh: metres from the middle of each part to its skin. */
 const GIRTH = {trunk: 0.13, head: 0.12, thigh: 0.08, calf: 0.06, arm: 0.05};
 
+/** The points looked at along a straight thing, from one end to the other. */
+const ALONG = Array.from({length: 101}, (_, i) => i / 100);
+
+/**
+ * How far a straight thing, from `from` to `to`, is from the trunk of the
+ * body it belongs to, which goes from shoulder to shoulder and down to the
+ * hips: less than 0 where it goes through it.
+ */
+export function clearOfTrunk(
+  rig: Rig,
+  from: THREE.Vector3,
+  to: THREE.Vector3,
+): number {
+  const at = (name: string): THREE.Vector3 => rig.where(name);
+  const trunk = [
+    new THREE.Triangle(at('upperarm_l'), at('upperarm_r'), at('thigh_r')),
+    new THREE.Triangle(at('upperarm_l'), at('thigh_r'), at('thigh_l')),
+  ];
+  const near = new THREE.Vector3();
+  let clear = Infinity;
+  for (const u of ALONG) {
+    const on = from.clone().lerp(to, u);
+    for (const part of trunk) {
+      part.closestPointToPoint(on, near);
+      clear = Math.min(clear, near.distanceTo(on) - GIRTH.trunk);
+    }
+  }
+  return clear;
+}
+
 /**
  * How far a straight thing, from `from` to `to`, is from the body it belongs
  * to: less than 0 where it goes through the trunk, the head, a leg or an
@@ -128,11 +158,6 @@ export function clearOfBody(
 ): number {
   const at = (name: string): THREE.Vector3 => rig.where(name);
   const sides = ['l', 'r'] as const;
-  // From shoulder to shoulder, and down to the hips.
-  const trunk = [
-    new THREE.Triangle(at('upperarm_l'), at('upperarm_r'), at('thigh_r')),
-    new THREE.Triangle(at('upperarm_l'), at('thigh_r'), at('thigh_l')),
-  ];
   // The head's bone is at the foot of the skull.
   const crown = at('head').multiplyScalar(2).sub(at('neck_01'));
   const bones: [THREE.Line3, number][] = [
@@ -147,13 +172,9 @@ export function clearOfBody(
     ]),
   ];
   const near = new THREE.Vector3();
-  let clear = Infinity;
-  for (let i = 0; i <= 100; i++) {
-    const on = from.clone().lerp(to, i / 100);
-    for (const part of trunk) {
-      part.closestPointToPoint(on, near);
-      clear = Math.min(clear, near.distanceTo(on) - GIRTH.trunk);
-    }
+  let clear = clearOfTrunk(rig, from, to);
+  for (const u of ALONG) {
+    const on = from.clone().lerp(to, u);
     for (const [bone, girth] of bones) {
       bone.closestPointToPoint(on, true, near);
       clear = Math.min(clear, near.distanceTo(on) - girth);
