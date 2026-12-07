@@ -59,9 +59,6 @@ const followed =
     ? town.units.find(u => u.ledBy !== undefined)
     : undefined;
 if (params.has('shore')) carveShores(town, params.get('shore') as Shore);
-const bank = params.has('bank')
-  ? standAtBank(town, Number(params.get('bank')))
-  : null;
 const whole = params.has('whole');
 const slope = Number(params.get('slope') ?? 0);
 // A drop of this many tiles on the downhill side of each mine, a step in the
@@ -156,6 +153,10 @@ if (depositKind) {
     }
   }
 }
+// Once the ground is as it will be drawn: where a jetty is used hangs on it.
+const bank = params.has('bank')
+  ? standAtBank(town, Number(params.get('bank')))
+  : null;
 if (params.has('nopaths')) town.map.pathLevel.fill(0);
 if (params.has('bare')) document.body.classList.add('bare');
 if (params.has('noclouds')) cloudUniforms.uCloudDepth.value = 0;
