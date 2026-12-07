@@ -1071,30 +1071,47 @@
 }
 
 /* ——— The minimap ——— */
-/* The map and, beside it on the bottom edge, what is asked of it. */
+/* The map, a diamond in a square (Minimap.tsx), and its buttons in the
+   square's empty corners, as Age of Empires II's are (Erik, 2026-12-07). */
 .hud .minimap-dock {
-  display: flex;
-  align-items: flex-end;
-  gap: var(--gap);
+  display: grid;
   flex: none;
+
+  > * {
+    grid-area: 1 / 1;
+  }
 }
 
-/* The help and the overlay buttons: boards of one size, in a column. */
-.hud .minimap-tools,
-.hud .minimap-tools .overlays {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
+/* As big as the square, over it, and in the way of nothing but its own
+   buttons. */
 .hud .minimap-tools {
-  pointer-events: auto;
+  position: relative;
+  z-index: 1;
+  width: var(--dock);
+  height: var(--dock);
+  pointer-events: none;
 
   button {
+    position: absolute;
     justify-content: center;
     width: calc(1.25em + 8px);
     aspect-ratio: 1;
     padding: 0;
+    pointer-events: auto;
+  }
+
+  /* Resources, Traffic and the compass, in the order they are written. */
+  .overlays > button:first-of-type {
+    top: 0;
+    left: 0;
+  }
+  .overlays > button:last-of-type {
+    bottom: 0;
+    left: 0;
+  }
+  .compass {
+    right: 0;
+    bottom: 0;
   }
 
   /* The needle turns about its middle, the button stays still. */
@@ -1559,8 +1576,8 @@
     text-decoration: none;
   }
 
-  /* The help is words to read; the two overlays are pressed. */
-  .minimap-tools button:where(:not(.info)) {
+  /* The overlays and the compass are pressed. */
+  .minimap-tools button {
     width: var(--tap);
   }
 
