@@ -7,7 +7,7 @@
  *   whole=1                zoom out as far as the editor may, over the middle
  *   nofog=1                publish no units, so no fog is drawn (as the editor)
  *   view=near|mid|far      where the camera starts (far: all the way out)
- *   distance=10            or at this camera distance
+ *   distance=10            or at this camera distance (under 5 it is at 5 and lower, all the way down at 2.5)
  *   at=-10,-6              look this many tiles from the town's middle
  *   on=smithy.1            or at the door of the viewer's second smithy
  *   debug=1                a made-up debug overlay

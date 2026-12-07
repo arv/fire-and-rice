@@ -540,13 +540,17 @@ export function createMatchView(
   /** The sun's shadow covers the ground in view and no more. */
   const aimSun = (): void => {
     const reach = Math.min(world.map.size * 0.6, camera.distance * 0.75 + 4);
-    const {x, z} = camera.target;
-    sun.target.position.set(x, 0, z);
-    sun.position.set(x - reach * 0.8, reach * day.sunHeight, z + reach * 0.55);
     // Haze from a little past the middle of the view outward.
     const haze = scene.fog as THREE.Fog;
     haze.near = camera.distance * 1.0;
     haze.far = camera.distance * 3.4;
+    // Over the middle of the ground in view, which a low camera sees far
+    // beyond its target; and over the near end of more than it can cover.
+    const {from, to} = camera.groundInView(haze.far);
+    const x = camera.target.x;
+    const z = camera.target.z - Math.min((from + to) / 2, from + reach);
+    sun.target.position.set(x, 0, z);
+    sun.position.set(x - reach * 0.8, reach * day.sunHeight, z + reach * 0.55);
     const s = sun.shadow.camera;
     if (s.right !== reach) {
       s.left = s.bottom = -reach;
@@ -624,6 +628,8 @@ export function createMatchView(
       const lifted = settleFog();
       const tiles = changes.allTiles ? null : changes.tiles;
       ground.refresh(tiles);
+      // The ground may have risen under a camera that is down by it.
+      if (!tiles || tiles.length > 0) camera.apply();
       grass?.refresh(tiles, world.buildings);
       people.prints.refresh(tiles);
       people.refresh(tiles);

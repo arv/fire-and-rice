@@ -2,11 +2,19 @@ import * as THREE from 'three';
 /**
  * The camera's held keys and middle drag: whatever takes the page away from
  * the player, the camera must not keep going on its own. And a finger's
- * drag and two fingers' pinch, which keep the ground under them.
+ * drag and two fingers' pinch, which keep the ground under them. And the
+ * wheel past the nearest, which brings the camera down onto the land.
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {blankMap} from '../sim/map.ts';
-import {Camera, MAX_DISTANCE} from './camera.ts';
+import {blankMap, type GameMap} from '../sim/map.ts';
+import {
+  Camera,
+  LOW_PITCH,
+  MAX_DISTANCE,
+  MIN_DISTANCE,
+  PITCH,
+} from './camera.ts';
+import {heightAt} from './heights.ts';
 
 const W = 1600;
 const H = 900;
@@ -14,6 +22,7 @@ const H = 900;
 let win: EventTarget;
 let doc: EventTarget & {hidden: boolean};
 let canvas: HTMLCanvasElement & EventTarget;
+let map: GameMap;
 let camera: Camera;
 
 function fire(on: EventTarget, type: string, fields: object = {}): void {
@@ -35,6 +44,39 @@ function drift(): {x: number; z: number} {
   return {x: camera.target.x - x, z: camera.target.z - z};
 }
 
+/** Where a point of the screen's ray meets the level `high`, in tiles; null
+ * if it looks over it. */
+function groundAt(
+  x: number,
+  y: number,
+  high = 0,
+): {x: number; z: number} | null {
+  const ray = new THREE.Raycaster();
+  ray.setFromCamera(
+    new THREE.Vector2((x / W) * 2 - 1, -(y / H) * 2 + 1),
+    camera.three,
+  );
+  const hit = ray.ray.intersectPlane(
+    new THREE.Plane(new THREE.Vector3(0, 1, 0), -high),
+    new THREE.Vector3(),
+  );
+  return hit && {x: hit.x, z: hit.z};
+}
+function expectGround(
+  at: {x: number; z: number} | null,
+  x: number,
+  y: number,
+  high = 0,
+): void {
+  const now = groundAt(x, y, high)!;
+  expect(now.x).toBeCloseTo(at!.x, 6);
+  expect(now.z).toBeCloseTo(at!.z, 6);
+}
+const wheel = (deltaY: number, x = W / 2, y = H / 2): void =>
+  fire(canvas, 'wheel', {deltaY, deltaMode: 0, clientX: x, clientY: y});
+/** Enough turns of the wheel for any distance. */
+const ALL_THE_WAY = 1e4;
+
 beforeEach(() => {
   win = Object.assign(new EventTarget(), {
     innerWidth: W,
@@ -55,7 +97,8 @@ beforeEach(() => {
     setPointerCapture: () => {},
     getBoundingClientRect: () => ({left: 0, top: 0, width: W, height: H}),
   }) as unknown as HTMLCanvasElement & EventTarget;
-  camera = new Camera(canvas, blankMap(112), false);
+  map = blankMap(112);
+  camera = new Camera(canvas, map, false);
 });
 afterEach(() => {
   camera.dispose();
@@ -172,29 +215,6 @@ describe('a finger', () => {
       clientX: x,
       clientY: y,
     });
-  /** The ground under a point of the screen, in tiles. */
-  function groundAt(x: number, y: number): {x: number; z: number} {
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(
-      new THREE.Vector2((x / W) * 2 - 1, -(y / H) * 2 + 1),
-      camera.three,
-    );
-    const hit = ray.ray.intersectPlane(
-      new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
-      new THREE.Vector3(),
-    )!;
-    return {x: hit.x, z: hit.z};
-  }
-  function expectGround(
-    at: {x: number; z: number},
-    x: number,
-    y: number,
-  ): void {
-    const now = groundAt(x, y);
-    expect(now.x).toBeCloseTo(at.x, 6);
-    expect(now.z).toBeCloseTo(at.z, 6);
-  }
-
   it('drags the ground with it', () => {
     const held = groundAt(600, 400);
     finger('pointerdown', 1, 600, 400);
@@ -241,6 +261,18 @@ describe('a finger', () => {
     finger('pointermove', 2, 700, 300);
     expect(camera.distance).toBeCloseTo(13, 6);
     expectGround(middle, 600, 300);
+  });
+
+  it('with a second pinches the camera down, past the nearest', () => {
+    camera.setDistance(MIN_DISTANCE);
+    const middle = groundAt(800, 450);
+    finger('pointerdown', 1, 700, 450);
+    finger('pointerdown', 2, 900, 450);
+    finger('pointermove', 1, 600, 450);
+    finger('pointermove', 2, 1000, 450);
+    expect(camera.distance).toBe(MIN_DISTANCE);
+    expect(camera.pitch).toBeCloseTo(LOW_PITCH, 6);
+    expectGround(middle, 800, 450);
   });
 
   it('pinches no further out than the wheel goes', () => {
@@ -326,5 +358,174 @@ describe('a finger', () => {
       });
       expect(camera.distance).toBeLessThan(13);
     });
+  });
+});
+
+describe('the wheel, past the nearest', () => {
+  it('lowers nothing on the way in', () => {
+    expect(camera.pitch).toBe(PITCH);
+    camera.setDistance(MIN_DISTANCE);
+    expect(camera.pitch).toBe(PITCH);
+    expect(camera.three.position.y).toBeCloseTo(
+      MIN_DISTANCE * Math.sin(PITCH),
+      6,
+    );
+  });
+
+  it('brings the camera down, and no nearer', () => {
+    wheel(-ALL_THE_WAY);
+    expect(camera.distance).toBe(MIN_DISTANCE);
+    expect(camera.pitch).toBeCloseTo(LOW_PITCH, 6);
+    const eye = camera.three.position;
+    expect(eye.y).toBeCloseTo(MIN_DISTANCE * Math.sin(LOW_PITCH), 6);
+    expect(eye.distanceTo(camera.target)).toBeCloseTo(MIN_DISTANCE, 6);
+  });
+
+  it('comes down by the notch, and up again before it draws back', () => {
+    camera.setDistance(MIN_DISTANCE);
+    wheel(-100);
+    const one = camera.pitch;
+    expect(one).toBeLessThan(PITCH);
+    expect(one).toBeGreaterThan(LOW_PITCH);
+    wheel(-100);
+    expect(camera.pitch).toBeLessThan(one);
+    wheel(100);
+    expect(camera.pitch).toBeCloseTo(one, 6);
+    expect(camera.distance).toBe(MIN_DISTANCE);
+    wheel(100);
+    expect(camera.pitch).toBeCloseTo(PITCH, 6);
+    wheel(100);
+    expect(camera.pitch).toBe(PITCH);
+    expect(camera.distance).toBeGreaterThan(MIN_DISTANCE);
+  });
+
+  it('keeps the ground under the pointer as it comes down', () => {
+    camera.setDistance(MIN_DISTANCE);
+    const held = groundAt(500, 600);
+    wheel(-300, 500, 600);
+    expect(camera.pitch).toBeLessThan(PITCH);
+    expectGround(held, 500, 600);
+  });
+
+  it('never looks over the land at the sky', () => {
+    wheel(-ALL_THE_WAY);
+    expect(groundAt(0, 0)).not.toBeNull();
+    expect(groundAt(W, 0)).not.toBeNull();
+  });
+
+  it('says where the ground in view begins and ends', () => {
+    for (const distance of [MAX_DISTANCE, 13, MIN_DISTANCE, 3, 0]) {
+      camera.setDistance(distance);
+      const {x, z} = camera.target;
+      const {from, to} = camera.groundInView(Infinity);
+      expectGround({x, z: z - from}, W / 2, H);
+      expectGround({x, z: z - to}, W / 2, 0);
+      // Haze that hides the far end of it brings the end nearer.
+      const far = camera.distance * 1.5;
+      const hazed = camera.groundInView(far);
+      expect(hazed.from).toBe(from);
+      expect(hazed.to).toBeLessThan(to);
+      expect(
+        camera.three.position.distanceTo(new THREE.Vector3(x, 0, z - hazed.to)),
+      ).toBeCloseTo(far, 6);
+    }
+  });
+});
+
+describe('on a hill', () => {
+  const HIGH = 1.8;
+  /** Raise a round hill with a flat top five tiles across. */
+  function hill(x: number, z: number): void {
+    for (let ty = z - 8; ty <= z + 8; ty++) {
+      for (let tx = x - 8; tx <= x + 8; tx++) {
+        const down = Math.max(0, Math.hypot(tx - x, ty - z) - 2.5) / 4;
+        map.height[ty * map.size + tx]! += HIGH * Math.max(0, 1 - down);
+      }
+    }
+  }
+  const mid = (): number => map.size / 2;
+
+  it('the camera above looks from where it would over the sea', () => {
+    hill(mid(), mid());
+    camera.setDistance(MIN_DISTANCE);
+    expect(camera.target.y).toBe(0);
+    expect(camera.three.position.y).toBeCloseTo(
+      MIN_DISTANCE * Math.sin(PITCH),
+      6,
+    );
+  });
+
+  it('the camera come down stands on it, as far from it as from the plain', () => {
+    hill(mid(), mid());
+    expect(heightAt(map, mid(), mid())).toBeCloseTo(HIGH, 6);
+    wheel(-ALL_THE_WAY);
+    expect(camera.target.y).toBeCloseTo(HIGH, 6);
+    expect(camera.pitch).toBeCloseTo(LOW_PITCH, 6);
+    expect(camera.three.position.y).toBeCloseTo(
+      HIGH + MIN_DISTANCE * Math.sin(LOW_PITCH),
+      6,
+    );
+  });
+
+  it('is climbed by the notch', () => {
+    hill(mid(), mid());
+    camera.setDistance(MIN_DISTANCE);
+    wheel(-200);
+    expect(camera.target.y).toBeGreaterThan(0);
+    expect(camera.target.y).toBeLessThan(HIGH);
+  });
+
+  it('keeps its top under a finger that drags it', () => {
+    hill(mid(), mid());
+    wheel(-ALL_THE_WAY);
+    const held = groundAt(700, 500, HIGH);
+    fire(canvas, 'pointerdown', {
+      pointerType: 'touch',
+      button: 0,
+      pointerId: 1,
+      clientX: 700,
+      clientY: 500,
+    });
+    fire(canvas, 'pointermove', {pointerId: 1, clientX: 760, clientY: 540});
+    expect(camera.target.y).toBeCloseTo(HIGH, 6);
+    expectGround(held, 760, 540, HIGH);
+  });
+
+  it('between the camera and what it looks at is gone over, not through', () => {
+    // The camera stands south of its target, on the hill's near side: its
+    // foot is short of the target.
+    hill(mid(), mid() + 8);
+    wheel(-ALL_THE_WAY);
+    const eye = camera.three.position;
+    expect(camera.target.y).toBe(0);
+    expect(heightAt(map, eye.x, eye.z)).toBeGreaterThan(1);
+    expect(eye.y).toBeGreaterThan(MIN_DISTANCE * Math.sin(LOW_PITCH));
+    expect(eye.y - heightAt(map, eye.x, eye.z)).toBeGreaterThanOrEqual(1);
+    // And still looks at it.
+    const seen = camera.target.clone().project(camera.three);
+    expect(seen.x).toBeCloseTo(0, 6);
+    expect(seen.y).toBeCloseTo(0, 6);
+  });
+
+  it('raised under the camera lifts it when the view is told', () => {
+    wheel(-ALL_THE_WAY);
+    hill(mid(), mid());
+    camera.apply();
+    expect(camera.target.y).toBeCloseTo(HIGH, 6);
+  });
+});
+
+describe('a backdrop’s eye', () => {
+  it('stands as near and looks as far down as it says, and no lower', () => {
+    const pitch = (12 * Math.PI) / 180;
+    const eye = {x: 60, y: 60, distance: 3, pitch, aside: 0};
+    map.height.fill(0.5);
+    const backdrop = new Camera(canvas, map, false, eye);
+    expect(backdrop.distance).toBe(3);
+    expect(backdrop.pitch).toBe(pitch);
+    expect(backdrop.target.y).toBe(0);
+    // Over the ground all the same.
+    expect(backdrop.three.position.y).toBeCloseTo(1.5, 6);
+    backdrop.dispose();
   });
 });
