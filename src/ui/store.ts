@@ -210,6 +210,7 @@ export function resetMatchState(): void {
   setStandstill(false);
   setFrameReading(null);
   setMyPlayerId(0);
+  setPortraits(new Map());
   setReplayFog(true);
   setPlayers([]);
   setOutcome(null);

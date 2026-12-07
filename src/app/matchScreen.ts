@@ -175,10 +175,17 @@ export async function runMatch(
     const art = await loadingArt.catch(artFailed);
     /** The floating HUD's pictures of the buildings, in the colours of the
      * seat the screen is for, drawn after what is on screen now. */
+    let portraitTimer: ReturnType<typeof setTimeout> | undefined;
     const drawPortraitsSoon = (): void => {
       if (!floatHud) return;
-      setTimeout(() => setPortraits(drawPortraits(art, myPlayerId())), 0);
+      clearTimeout(portraitTimer);
+      portraitTimer = setTimeout(
+        () => setPortraits(drawPortraits(art, myPlayerId())),
+        0,
+      );
     };
+    // One still to come would draw into the next match's menu.
+    teardown.push(() => clearTimeout(portraitTimer));
     unwatch();
     const mirror = new WorldMirror(init.map, init.buildings);
     const explored =
