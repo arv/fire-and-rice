@@ -215,11 +215,14 @@ export class Camera {
         // Followed all the same, so that nothing lurches when it is let go.
         if (this.#still) return;
         const is = this.#grasp();
+        // Which way the ground between the fingers ran, as the view stood
+        // before the pinch moved it.
+        const from = was.pair ? this.#bearing(was.pair) : null;
         if (was.spread > 0 && is.spread > 0) {
           this.zoom(was.spread / is.spread, was.x, was.y);
         }
         const held = this.#groundAt(was.x, was.y);
-        const twist = this.#twisted(was.pair, is.pair);
+        const twist = this.#twisted(was.pair, is.pair, from);
         // Turned about what it looks at, then carried until the ground
         // between the fingers is under them again: turned about that.
         if (twist !== 0) this.#turnBy(twist);
@@ -274,8 +277,7 @@ export class Camera {
   /** Look this way at once: radians clockwise from north. */
   setHeading(heading: number): void {
     this.#goal = null;
-    this.#heading = heading;
-    this.apply();
+    this.#face(heading);
   }
 
   /** Turn by whole steps (TURN_STEP), to the right for more than nothing:
@@ -350,8 +352,7 @@ export class Camera {
           ? this.#goal
           : this.#heading + left * (1 - Math.exp(-TURN_EASE * dtSeconds));
       if (next === this.#goal) this.#goal = null;
-      this.#heading = next;
-      this.apply();
+      this.#face(next);
     }
     let x = 0;
     let z = 0;
@@ -392,10 +393,11 @@ export class Camera {
   }
 
   setDistance(distance: number): void {
-    const furthest = this.#wholeMap
-      ? wholeMapDistance(this.#area.play, this.three.aspect, this.#heading)
-      : MAX_DISTANCE;
-    this.distance = THREE.MathUtils.clamp(distance, MIN_DISTANCE, furthest);
+    this.distance = THREE.MathUtils.clamp(
+      distance,
+      MIN_DISTANCE,
+      this.#furthest(),
+    );
     this.apply();
   }
 
@@ -471,13 +473,15 @@ export class Camera {
   /** How far to turn for fingers that went from `was` to `is`: nothing
    * until they have twisted TWIST_FROM on the screen since they came down,
    * then all they have twisted on the ground at once, and as much as they go
-   * after. The ground turns with them: clockwise is to the left. */
+   * after. The ground turns with them: clockwise is to the left. `from` is
+   * the bearing of the ground under `was`, taken before a pinch moved the
+   * camera: it changes how the ground is drawn as well as how near. */
   #twisted(
     was: readonly [Point, Point] | null,
     is: readonly [Point, Point] | null,
+    from: number | null,
   ): number {
     if (!was || !is) return 0;
-    const from = this.#bearing(was);
     const to = this.#bearing(is);
     const ground = from === null || to === null ? 0 : wrap(to - from);
     const twist = this.#twist;
@@ -501,8 +505,25 @@ export class Camera {
    * way. */
   #turnBy(radians: number): void {
     this.#goal = null;
-    this.#heading += radians;
+    this.#face(this.#heading + radians);
+  }
+
+  /** Every turn comes here. The furthest out it may be depends on the
+   * heading, for the editor's whole map: all the way out stays all the way
+   * out, and no further. */
+  #face(heading: number): void {
+    const out = this.distance >= this.#furthest() - 1e-9;
+    this.#heading = heading;
+    const furthest = this.#furthest();
+    this.distance = out ? furthest : Math.min(this.distance, furthest);
     this.apply();
+  }
+
+  /** The furthest out it may be, looking the way it does. */
+  #furthest(): number {
+    return this.#wholeMap
+      ? wholeMapDistance(this.#area.play, this.three.aspect, this.#heading)
+      : MAX_DISTANCE;
   }
 
   #ray(clientX: number, clientY: number): THREE.Ray {

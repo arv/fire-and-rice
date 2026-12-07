@@ -954,6 +954,27 @@ describe('turned', () => {
       expect(lag(first, second, 40)).toBeLessThan(0.01);
     });
 
+    it('turn the ground with them as they pinch the camera down', () => {
+      // Where a pinch also brings the camera down, and so changes how the
+      // ground is drawn as well as how near.
+      camera.setDistance(8);
+      const first = groundAt(700, 450)!;
+      const second = groundAt(900, 450)!;
+      finger('pointerdown', 1, 700, 450);
+      finger('pointerdown', 2, 900, 450);
+      for (let i = 1; i <= 10; i++) {
+        const d = i * 4;
+        const spread = 100 + i * 12;
+        const c = spread * Math.cos(degrees(d));
+        const s = spread * Math.sin(degrees(d));
+        finger('pointermove', 1, 800 - c, 450 - s);
+        finger('pointermove', 2, 800 + c, 450 + s);
+        // Past the twist's dead zone, the ground keeps up with them.
+        if (d > 12) expect(lag(first, second, d), `at ${d}`).toBeLessThan(0.5);
+      }
+      expect(camera.distance).toBe(MIN_DISTANCE);
+    });
+
     it('do not turn it for the wobble of a pinch', () => {
       finger('pointerdown', 1, 700, 450);
       finger('pointerdown', 2, 900, 450);

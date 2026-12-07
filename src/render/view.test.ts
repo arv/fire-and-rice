@@ -208,6 +208,32 @@ describe('camera limits', () => {
     }
   });
 
+  it('keeps the editor’s limit as the camera turns, whichever way it turns', () => {
+    const degrees = (d: number): number => (d * Math.PI) / 180;
+    const camera = new Camera(fakeCanvas(), blankMap(144), true);
+    const limit = (heading: number): number =>
+      wholeMapDistance(144, camera.three.aspect, heading);
+    camera.focusOn(112, 112);
+    // All the way out stays all the way out: the whole map stays in view.
+    camera.setHeading(0);
+    camera.setDistance(Infinity);
+    camera.setHeading(degrees(45));
+    expect(camera.distance).toBeCloseTo(limit(degrees(45)), 9);
+    // And no further out than the new heading allows.
+    camera.setHeading(0);
+    expect(camera.distance).toBeCloseTo(limit(0), 9);
+    // A step's turn, eased, the same.
+    camera.turn(3);
+    for (let i = 0; i < 40; i++) camera.step(0.1);
+    expect(camera.heading).toBeCloseTo(degrees(45), 9);
+    expect(camera.distance).toBeCloseTo(limit(degrees(45)), 9);
+    // Short of the limit, a turn leaves the distance be.
+    camera.setDistance(60);
+    camera.setHeading(0);
+    expect(camera.distance).toBe(60);
+    camera.dispose();
+  });
+
   it('lets the editor, and only it, out to the whole map', () => {
     expect(wholeMapDistance(144, 16 / 9)).toBeGreaterThan(MAX_DISTANCE * 2);
     expect(wholeMapDistance(16, 16 / 9)).toBe(MAX_DISTANCE);
