@@ -121,6 +121,10 @@
     var(--art-washi, none) center / 100% 100%,
     var(--fibre),
     var(--paper);
+  /* The light and the creases run to the sheet's very edge, where the torn
+   * edge thins out over them; from the padding's edge they would start
+   * again in the border. */
+  background-origin: border-box;
   /* A torn edge, not a ruled one: the border keeps its room and is not
    * drawn. (`border` resets `border-image`, so it comes first, and a rule
    * after this one sets widths only.) */
