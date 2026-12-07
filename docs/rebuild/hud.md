@@ -135,8 +135,11 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     The build menu is two lines of bare buttons over the bottom edge, the
     categories and the open one's buildings, each pushed along with a
     finger; a building's is its name and its price, or what would open it.
-    What a mission leaves out is not in the lines at all, where the
-    palette of a large screen keeps its place.
+    A building a mission leaves out is not in its line at all, where the
+    palette of a large screen keeps its place. A category it leaves out
+    stays in the line, unlit and not to be opened, and says "Not in this
+    mission" (Erik, 2026-12-07: "The tabs are not visible"; "Show them,
+    dimmed"); a large screen keeps its gap.
     It is opened by its button and put away by picking from it or by Back. What is selected has its panel on the side; a
     window or a dialog takes the screen, and a dialog opens at its top.
     Upright, the side column comes down under the map.

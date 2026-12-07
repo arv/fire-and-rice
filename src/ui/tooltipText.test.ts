@@ -59,6 +59,13 @@ describe('tabTip', () => {
     });
   });
 
+  it('says of a tab a mission leaves nothing in that it is not there', () => {
+    expect(tabTip(Tab.food, 0)).toEqual({
+      text: tabTip(Tab.food).text,
+      note: 'Not in this mission',
+    });
+  });
+
   it('keeps its own words where nothing is left out', () => {
     expect(tabTip(Tab.materials)).toEqual(tabTip(Tab.materials, 5));
     expect(tabTip(Tab.materials).note).toBeUndefined();
