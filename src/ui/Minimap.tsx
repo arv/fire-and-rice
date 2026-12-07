@@ -26,7 +26,7 @@ import {
   type MinimapOverlay,
 } from './minimapPaint';
 import {minimapOverlay, setMinimapOverlay, weather} from './store';
-import {Info, TipButton} from './Tooltip';
+import {TipButton} from './Tooltip';
 import {TrafficHeat} from './traffic';
 
 /** The match screen's live handles; the minimap reads them on its own
@@ -58,10 +58,11 @@ export interface MinimapSource {
  * frame. */
 const PAINT_MS = 200;
 
-/** The picture and its outline turned to look as the camera does at the
- * start: anticlockwise, so that what the camera looks toward is up. Shrunk
- * so that the diamond's corners touch the square's sides: the box keeps its
- * size, and nothing beside it moves. */
+/** The framed box, and the picture and outline in it, turned to look as the
+ * camera does at the start: anticlockwise, so that what the camera looks
+ * toward is up. Shrunk so that the diamond's corners touch the sides of the
+ * square it was: the room it takes keeps its size, and nothing beside it
+ * moves. */
 const DIAMOND = {turn: -START_HEADING, scale: Math.SQRT1_2};
 const diamondStyle = {
   rotate: `${DIAMOND.turn}rad`,
@@ -127,11 +128,7 @@ function Legend(): JSX.Element {
   );
 }
 
-export function Minimap(props: {
-  source: MinimapSource;
-  /** Whether it takes orders: not in a playback. */
-  orders: boolean;
-}): JSX.Element {
+export function Minimap(props: {source: MinimapSource}): JSX.Element {
   let canvas!: HTMLCanvasElement;
   let outline!: SVGPolygonElement;
   let needle!: HTMLSpanElement;
@@ -192,7 +189,8 @@ export function Minimap(props: {
   });
 
   const pointed = (e: PointerEvent): {x: number; y: number} => {
-    // The box round the diamond, whose middle is the picture's.
+    // The box round the diamond, whose middle is the picture's. The picture
+    // is turned and shrunk with the frame it sits in.
     const rect = canvas.getBoundingClientRect();
     const {across, down} = unturned(
       e.clientX - (rect.left + rect.width / 2),
@@ -213,17 +211,6 @@ export function Minimap(props: {
       <Legend />
       <div class="minimap-dock">
         <div class="minimap-tools">
-          <Info
-            class="minimap-help"
-            tip={{
-              title: 'Minimap',
-              text: props.orders
-                ? 'Click or drag to move the camera. Right-click sends the selected people there, as does a click while an order waits. North-east is up, as the camera looks at the start, however it is turned after.'
-                : 'Click or drag to move the camera. North-east is up, as the camera looks at the start, however it is turned after.',
-            }}
-          >
-            ?
-          </Info>
           <div class="overlays" role="group" aria-label="Minimap overlay">
             <For each={OVERLAYS}>
               {o => (
@@ -254,10 +241,9 @@ export function Minimap(props: {
             </span>
           </TipButton>
         </div>
-        <div class="minimap panel">
+        <div class="minimap panel" style={diamondStyle}>
           <canvas
             ref={canvas}
-            style={diamondStyle}
             width={minimapSide(map())}
             height={minimapSide(map())}
             aria-label="Minimap: click or drag to move the camera"
@@ -284,11 +270,7 @@ export function Minimap(props: {
               if (e.currentTarget.hasPointerCapture(e.pointerId)) go(e);
             }}
           />
-          <svg
-            viewBox={`0 0 ${map().play} ${map().play}`}
-            style={diamondStyle}
-            aria-hidden="true"
-          >
+          <svg viewBox={`0 0 ${map().play} ${map().play}`} aria-hidden="true">
             <polygon ref={outline} />
             <Show when={weather().typhoon}>
               {storm => (
