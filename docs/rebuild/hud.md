@@ -156,6 +156,9 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     `screen.orientation.lock` while it is full screen.
     Safari on an iPhone can do neither, so there the browser's bars and
     the upright layout stay.
+    Turning the page with CSS instead was weighed and left (Erik,
+    2026-12-07: "Let's not rotate then"): dialogs and popovers do not turn
+    with the page, and every pointer position would have to be mapped.
   - The start menu's controls are 44px tall for a finger too (`menu.css`).
     On a screen no taller than 540px (a phone held sideways) it is at the
     HUD's phone scale, a page's name and its way back share a line, and
