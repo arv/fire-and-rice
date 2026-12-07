@@ -1,17 +1,21 @@
 /**
- * The art a production build carries (build/shipArtPlugin.ts): the name of its
- * files under /art/, and the way to have them. The dev server has none of
- * these ('') and serves the art its own way.
+ * The art a production build carries (build/shipArtPlugin.ts): the names of
+ * its files under /art/, and the way to have them. The dev server has none of
+ * these (null) and serves the art its own way.
  *
  * This is in the page's first script, so that the download starts with the
  * page and not after the match's code; it must stay small.
  */
 import type {ArtMessage} from './artWorker.ts';
 
-declare const __ART_KEY__: string;
+type Part = 'pack' | 'low' | 'rest' | 'atlas';
 
-export const SHIPPED_ART: string =
-  typeof __ART_KEY__ === 'string' ? __ART_KEY__ : '';
+declare const __ART__: Record<Part, string>;
+
+/** Each file's name: the hash of its bytes, so one that has not changed is
+ * the browser's to keep from build to build. */
+export const SHIPPED_ART: Record<Part, string> | null =
+  typeof __ART__ === 'object' ? __ART__ : null;
 
 /** A build's files, unpacked, each as it comes. */
 export interface ArrivingArt {
@@ -28,7 +32,7 @@ export interface ArrivingArt {
 
 /** One file, fetched and unpacked on a thread of its own. */
 function unpacked(
-  part: 'pack' | 'low' | 'rest' | 'atlas',
+  part: Part,
   fetched: () => void = () => {},
 ): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
@@ -51,7 +55,7 @@ function unpacked(
       }
     };
     worker.postMessage(
-      new URL(`/art/${SHIPPED_ART}.${part}.bin`, location.href).href,
+      new URL(`/art/${SHIPPED_ART![part]}`, location.href).href,
     );
   });
 }
