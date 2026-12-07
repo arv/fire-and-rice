@@ -63,9 +63,11 @@ const HOCKS = (0.78 + 0.2) / 4;
  * The game itself, four minutes of it: logs at a woodcutter's door, a kiln
  * to build that wants them, three carriers and a pack horse, drawn at 60
  * frames a second as the match view draws it. `facing` is the way both
- * doors look, which is the way the two come up to them.
+ * doors look, which is the way the two come up to them. `late` is to look
+ * in on it only once the horse is first led at a walk, as one who joins a
+ * game under way does: both are first seen then, he with it on the rope.
  */
-function watch(facing: Facing): Seen {
+function watch(facing: Facing, late = false): Seen {
   const {world, at} = village(3);
   // High summer: nobody is slowed by snow.
   world.tick = Math.round(SEASON_TICKS * 1.5);
@@ -109,8 +111,15 @@ function watch(facing: Facing): Seen {
   let now = 0;
   let fetching: number | undefined;
   let drawn: {x: number; z: number} | null = null;
+  let looking = !late;
   for (let tick = 0; tick < 20 * 240; tick++) {
     tickWorld(world, []);
+    if (!looking) {
+      const led = getSlice(world, trainsSlice).get(horse.id);
+      const leader = led?.joined ? world.units.get(led.leader) : undefined;
+      if (!leader || !isWalking(leader)) continue;
+      looking = true;
+    }
     writer.publish(unitRows(world), world.tick);
     // The slow frame, every fifth tick, as the game's worker sends it.
     if (world.tick % 5 === 0) people.carrying(snapCargo(world));
@@ -181,7 +190,7 @@ function watch(facing: Facing): Seen {
 }
 
 describe('a carrier who leads a pack horse', () => {
-  const games = ([0, 1, 2, 3] as const).map(watch);
+  const games = ([0, 1, 2, 3] as const).map(facing => watch(facing));
   const all = games.flatMap(game => game.stops);
 
   it('stops to load and to unload, in the game this is drawn from', () => {
@@ -222,6 +231,12 @@ describe('a carrier who leads a pack horse', () => {
       expect(game.fetched).toBeGreaterThan(2);
       expect(game.inHorse).toBe(0);
     }
+  });
+
+  it('is not drawn in it when the two are first seen on their way', () => {
+    const game = watch(0, true);
+    expect(game.stops.length).toBeGreaterThan(5);
+    expect(game.inHorse).toBe(0);
   });
 
   it('is not drawn making a dash for it, to keep out of the horse’s way', () => {

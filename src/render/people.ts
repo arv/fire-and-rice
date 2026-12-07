@@ -179,10 +179,8 @@ export class People {
   #partner = new Map<EntityId, EntityId>();
   /** By leader: the horse on his rope. */
   #leads = new Map<EntityId, EntityId>();
-  /** The living pack horses drawn last frame, and those drawn so far in
-   * this one. */
+  /** The living pack horses, as drawn this frame. */
   #horses: Motion[] = [];
-  #horsesNow: Motion[] = [];
   #selected = new Set<EntityId>();
   #lastNow = 0;
   #tick = 0;
@@ -402,11 +400,17 @@ export class People {
       else this.#afoot.set(tile, [m]);
     }
 
-    for (let i = 0; i < latest.count; i++) {
-      const id = latest.ids[i]!;
+    // The pack horses first, and then everybody else: whoever leads a horse
+    // or stands by one goes by where it is drawn, in this frame as in any.
+    this.#horses.length = 0;
+    for (let n = 0; n < latest.count * 2; n++) {
+      const i = n % latest.count;
       const row = i * AUX_STRIDE;
-      const owner = latest.aux[row + ownerAt]!;
       const kind = latest.aux[row + kindAt]! as Kind;
+      const packHorse = kind === UnitTypeId.packHorse;
+      if (packHorse === n >= latest.count) continue;
+      const id = latest.ids[i]!;
+      const owner = latest.aux[row + ownerAt]!;
       const action = latest.aux[row + actionAt]!;
       let x = latest.xs[i]!;
       let z = latest.ys[i]!;
@@ -572,8 +576,7 @@ export class People {
       // a share of its own pace, whatever else it is drawn doing.
       let wayX = (way?.x ?? x) - x;
       let wayZ = (way?.y ?? z) - z;
-      // A pack horse, and one with someone at its head.
-      const packHorse = kind === UnitTypeId.packHorse;
+      // A pack horse with someone at its head.
       const led = packHorse && this.#leads.has(this.#partner.get(id)!);
       // Tiles it may step off its way this frame.
       const aside = (walking ? simSpeed * SHORE_CATCH_UP : SHORE_PACE) * dt;
@@ -589,8 +592,8 @@ export class People {
       // Whoever leads a horse walks at its shoulder with it on his left,
       // and the horse keeps the trail; one on his way to take its rope
       // comes up beside it, and nobody stands in one. All by the horse as it
-      // was last drawn, and by nothing of his own but his place: his
-      // heading follows his feet.
+      // is drawn, and by nothing of his own but his place: his heading
+      // follows his feet.
       const leads = this.#leads.has(id);
       const fetching = !leads && !packHorse && this.#partner.has(id);
       const horse =
@@ -732,7 +735,7 @@ export class People {
       m.offX = offX;
       m.offZ = offZ;
       m.deck = deck;
-      if (packHorse && !dead) this.#horsesNow.push(m);
+      if (packHorse && !dead) this.#horses.push(m);
 
       // The way it is going, or what it works at or fights.
       const aim =
@@ -830,8 +833,6 @@ export class People {
       people++;
     }
 
-    [this.#horses, this.#horsesNow] = [this.#horsesNow, this.#horses];
-    this.#horsesNow.length = 0;
     this.#rings.end();
     this.#bars.end();
     this.#art.end(latest.count);
