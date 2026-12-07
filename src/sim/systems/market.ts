@@ -304,7 +304,7 @@ function applySetMarketBuys(
  * A purchase target is measured against this. What a workplace or a site has
  * already taken in is as good as used.
  */
-function holdings(world: World, owner: Owner): GoodAmounts {
+export function holdings(world: World, owner: Owner): GoodAmounts {
   const have: GoodAmounts = {};
   for (const b of world.buildings.values()) {
     if (b.owner !== owner || b.dead) continue;

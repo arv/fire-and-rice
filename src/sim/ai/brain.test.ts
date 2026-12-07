@@ -153,6 +153,27 @@ describe('the computer player', () => {
     expect(checkInvariants(match.world).violations).toEqual([]);
   });
 
+  it('orders the smithy only to change what it makes', () => {
+    const match = createMatch({seed: 1, seats: 2});
+    // Each seat's smithy set to make armour first: the brain wants spears.
+    for (const p of match.world.players) {
+      p.smithy = [{good: Good.armour, keep: 9}];
+    }
+    let orders = 0;
+    let idle = 0;
+    for (let t = 0; t < minutes(16); t++) {
+      const before = match.world.players.map(p => JSON.stringify(p.smithy));
+      for (const {playerId, cmd} of match.step()) {
+        if (cmd.kind !== K.setSmithyPriorities) continue;
+        orders++;
+        const after = JSON.stringify(match.world.players[playerId]!.smithy);
+        if (after === before[playerId]) idle++;
+      }
+    }
+    expect(orders).toBeGreaterThanOrEqual(2);
+    expect(idle).toBe(0);
+  });
+
   it('forges its first spear by minute 16', () => {
     // Seed 1 has its iron far off in the mountains: it has to be looked for,
     // and the shovel for it saved.

@@ -13,8 +13,10 @@ import {
   AI_BREWING_RICE,
   AI_CAP_ROOM,
   AI_CHARCOAL_BAND,
+  AI_COIN_BAND,
   AI_DANGER_RADIUS,
   AI_DANGER_TICKS,
+  AI_FISH_BAND,
   AI_IRON_SAND_BAND,
   AI_LOG_BAND,
   AI_LOG_RESERVE,
@@ -31,6 +33,7 @@ import {
 } from '../defs/ai.ts';
 import {buildingDef} from '../defs/buildings.ts';
 import {goodCount, NO_GOOD} from '../defs/goods.ts';
+import {MAX_BUY_TARGET} from '../defs/market.ts';
 import {missionAllows} from '../defs/missions.ts';
 import {professionDef} from '../defs/professions.ts';
 import {seasonAt} from '../defs/seasons.ts';
@@ -48,7 +51,9 @@ import {NO_ID} from '../ids/types.ts';
 import type {BuildingTypeId, GoodId} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../ids/upgradeIdEnum.ts';
+import {TRADE_GOODS, tradeLock} from '../market.ts';
 import {isStore, unreserved} from '../systems/logisticsJobs.ts';
+import {buyOrdersOf, holdings} from '../systems/market.ts';
 import {postOf} from '../systems/staffing.ts';
 import {mayPlace} from '../tiers.ts';
 import type {Building} from '../world.ts';
@@ -195,11 +200,16 @@ function savingRice(ctx: AiContext, share = 1): boolean {
   return amount(ctx, Good.rice) < aim;
 }
 
+/** Whether a stock is over its band, from where it stands now: `on` is
+ * whether it was over it before. */
+function over(have: number, band: AiStockBand, on: boolean): boolean {
+  return have >= band.full || (on && have > band.low);
+}
+
 /** Whether a building should rest now, given how much there is. Between
  * the two marks it stays as it is. */
 function resting(b: Building, have: number, band: AiStockBand): boolean {
-  if (have >= band.full) return true;
-  return have > band.low && b.paused;
+  return over(have, band, b.paused);
 }
 
 function amount(ctx: AiContext, good: GoodId): number {
@@ -312,12 +322,13 @@ function smithyList(ctx: AiContext): SimCommand[] {
     );
     if (guns > 0) targets.push({good: Good.matchlock, keep: guns});
   }
+  // The sim keeps every good the order left out after it, with none to keep.
   const have = ctx.world.players[ctx.owner]!.smithy;
   if (
-    have.length === targets.length &&
     targets.every(
       (t, i) => have[i]?.good === t.good && have[i]?.keep === t.keep,
-    )
+    ) &&
+    have.slice(targets.length).every(t => t.keep === 0)
   ) {
     return [];
   }
@@ -334,18 +345,100 @@ function musketeersWanted(ctx: AiContext): number {
   return Math.floor(armyTarget(ctx) * AI_MUSKETEER_SHARE) - guns;
 }
 
-/** The sale of what nothing in its town uses, at the markets it builds:
- * the steel the tatara makes beside pig iron, and horses. The coin buys
- * saltpetre. */
+/** The goods its plan's buildings, those it may put up now, are short of,
+ * each with how many more of it the neediest of them wants to spare. */
+function shortages(ctx: AiContext): Map<GoodId, number> {
+  const {census, profile, world} = ctx;
+  const player = world.players[ctx.owner]!;
+  const out = new Map<GoodId, number>();
+  for (const {building: type, count, from, sulfur} of profile.buildOrder) {
+    if (census.tier < from || countToward(ctx, type, sulfur) >= count) {
+      continue;
+    }
+    const def = buildingDef(type);
+    if (
+      !mayPlace(def, census.tier, player.warriorPolicy) ||
+      !missionAllows(world.missionId, type) ||
+      !isTimeFor(ctx, type)
+    ) {
+      continue;
+    }
+    for (const good of lacking(census, def.cost)) {
+      if (tradeLock(good, census.tier, world.missionId) !== 0) continue;
+      const short = goodCount(def.cost, good) - toSpare(census, good);
+      out.set(good, Math.max(out.get(good) ?? 0, short));
+    }
+  }
+  return out;
+}
+
+function sameGoods(a: readonly GoodId[], b: readonly GoodId[]): boolean {
+  return a.length === b.length && a.every(g => b.includes(g));
+}
+
+/**
+ * Its markets' trade. They sell what nothing in its town uses (the steel
+ * the tatara makes beside pig iron, and horses) for the coin saltpetre
+ * costs, and the fish it has over what it eats. With coin over what it
+ * keeps, the first of them buys what the plan's buildings are short of: a
+ * market buys until all the seat holds, what is promised to sites with
+ * the rest, comes to its target. An order is given only to change what a
+ * market does, and one that still reaches far enough is left standing.
+ */
 function trade(ctx: AiContext): SimCommand[] {
-  if (!ctx.profile.muskets) return [];
-  return builtOf(ctx.census, B.market)
-    .filter(m => m.sales.length === 0)
-    .map(m => ({
-      kind: K.setMarketSales,
-      buildingId: m.id,
-      goods: [Good.steel, Good.horse],
+  const {world} = ctx;
+  const out: SimCommand[] = [];
+  // A seat that makes no muskets builds no market of its own: one it has is
+  // its player's to trade at (a mission's).
+  if (!ctx.profile.muskets) return out;
+  const markets = builtOf(ctx.census, B.market);
+  if (markets.length === 0) return out;
+  // Coin taken in to buy with, and fish to sell, are the seat's still.
+  const held = (good: GoodId): number =>
+    amount(ctx, good) +
+    markets.reduce((n, m) => n + goodCount(m.inputs, good), 0);
+  const fish = held(Good.fish);
+  const coin = held(Good.coin);
+  const lacks = shortages(ctx);
+  const have = holdings(world, ctx.owner);
+  const buyer = markets[0];
+  const open = (good: GoodId): boolean =>
+    tradeLock(good, ctx.census.tier, world.missionId) === 0;
+  for (const m of markets) {
+    const sales: GoodId[] = [Good.steel, Good.horse];
+    if (over(fish, AI_FISH_BAND, m.sales.includes(Good.fish))) {
+      sales.push(Good.fish);
+    }
+    // The market takes up only what the seat may trade now: asked for the
+    // rest, it would be asked again every think.
+    const selling = sales.filter(open);
+    if (!sameGoods(m.sales, selling)) {
+      out.push({kind: K.setMarketSales, buildingId: m.id, goods: selling});
+    }
+    const had = buyOrdersOf(world, m.id);
+    const buying = m === buyer && over(coin, AI_COIN_BAND, had.length > 0);
+    // In the order the sim keeps them, and nothing it sells.
+    const orders = TRADE_GOODS.filter(
+      g => buying && lacks.has(g) && !selling.includes(g),
+    ).map(good => ({
+      good,
+      target: Math.min(
+        goodCount(have, good) + lacks.get(good)!,
+        MAX_BUY_TARGET,
+      ),
     }));
+    // What it holds moves with every load carried: an order that still
+    // reaches far enough stands.
+    if (
+      orders.length !== had.length ||
+      orders.some(
+        (o, i) => had[i]?.good !== o.good || had[i]!.target < o.target,
+      )
+    ) {
+      out.push({kind: K.setMarketBuys, buildingId: m.id, orders});
+    }
+  }
+  return out;
 }
 
 /** What a recruiting building has of a good, to arm somebody with. */

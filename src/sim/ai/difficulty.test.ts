@@ -25,7 +25,8 @@ import type {BuildingTypeId, DifficultyId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
 import {getSlice} from '../systems/system.ts';
 import {weatherSlice} from '../systems/weather.ts';
-import {bareWorld} from '../testUtils.ts';
+import {bareWorld, lookOver} from '../testUtils.ts';
+import {tickWorld} from '../tick.ts';
 import {placeBuilding, spawnUnit, type Building, type World} from '../world.ts';
 import {computerBrain} from './brain.ts';
 import {createMatch} from './match.ts';
@@ -84,6 +85,7 @@ function session(world: World): {
   think: (beats: number) => SimCommand[];
 } {
   const brain = computerBrain(world.players[0]!);
+  lookOver(world, brain, scouted.get(world) ?? []);
   return {
     think(beats) {
       const from = world.tick;
@@ -124,10 +126,17 @@ function attackMoves(commands: readonly SimCommand[]) {
   );
 }
 
-/** A rival building that a lookout of seat 0's can see. */
+/** By world: the rival buildings round which seat 0 has looked. */
+const scouted = new WeakMap<World, {x: number; y: number}[]>();
+
+/** A rival building that a lookout of seat 0's can see, and round which a
+ * scout of its has looked before each brain begins. */
 function seenRival(world: World, type: BuildingTypeId, x = 52, y = 36) {
   const b = put(world, type, 1, x, y);
   muster(world, 0, x - 6, y - 1, 1);
+  const spots = scouted.get(world) ?? [];
+  spots.push(footprintCentre(footprintOf(b)));
+  scouted.set(world, spots);
   return b;
 }
 
@@ -434,6 +443,127 @@ describe('Hard keeps rice for winter', () => {
   });
 });
 
+describe('Hard at its market', () => {
+  /** Seat 0 (Hard) with a market, its headquarters holding these goods and
+   * nothing else: no logs, so the next building of its plan waits for some.
+   */
+  function town(goods: Partial<Record<number, number>>): {
+    world: World;
+    market: Building;
+  } {
+    const world = field(Difficulty.hard);
+    const hq = [...world.buildings.values()].find(
+      b => b.owner === 0 && b.type === B.headquarters,
+    )!;
+    hq.stock = {[Good.stone]: 40, ...goods};
+    const market = put(world, B.market, 0, 40, 30);
+    return {world, market};
+  }
+
+  function buys(commands: readonly SimCommand[], market: Building) {
+    return commands
+      .filter(c => c.kind === K.setMarketBuys && c.buildingId === market.id)
+      .at(-1);
+  }
+
+  function sales(commands: readonly SimCommand[], market: Building) {
+    return commands
+      .filter(c => c.kind === K.setMarketSales && c.buildingId === market.id)
+      .at(-1);
+  }
+
+  it('buys the logs its next building lacks, with coin to spare', () => {
+    const {world, market} = town({[Good.coin]: 80});
+    const order = buys(orders(world), market);
+    expect(order?.kind === K.setMarketBuys && order.orders).toEqual([
+      {good: Good.log, target: expect.any(Number)},
+    ]);
+  });
+
+  it('keeps the coin it has for the harbour, and buys nothing', () => {
+    const {world, market} = town({[Good.coin]: 10});
+    expect(buys(orders(world), market)).toBeUndefined();
+  });
+
+  it('gives the order once, and not again while it stands', () => {
+    const {world} = town({[Good.coin]: 80});
+    const s = session(world);
+    // Two beats: one think of the town (Hard thinks of it every other beat).
+    const first = s.think(2).filter(c => c.kind === K.setMarketBuys);
+    expect(first).toHaveLength(1);
+    tickWorld(
+      world,
+      first.map(cmd => ({playerId: 0, cmd})),
+    );
+    expect(s.think(8).filter(c => c.kind === K.setMarketBuys)).toEqual([]);
+  });
+
+  // A seat that makes no muskets trades as its player has it trade: the
+  // mission player sets its markets' sales, and the town leaves them be.
+  it('leaves the trade of a market to a seat that makes no muskets', () => {
+    const world = field(Difficulty.normal);
+    const hq = [...world.buildings.values()].find(
+      b => b.owner === 0 && b.type === B.headquarters,
+    )!;
+    hq.stock = {[Good.stone]: 40, [Good.coin]: 80, [Good.fish]: 60};
+    const market = put(world, B.market, 0, 40, 30);
+    market.sales = [Good.log, Good.stone];
+    expect(
+      session(world)
+        .think(10)
+        .filter(c => c.kind === K.setMarketSales || c.kind === K.setMarketBuys),
+    ).toEqual([]);
+  });
+
+  // Steel and horses are not open to it yet: the market would drop them, and
+  // the same order would come every think.
+  it('asks its market to sell nothing it may not trade yet', () => {
+    const {world} = town({[Good.coin]: 10});
+    expect(
+      session(world)
+        .think(10)
+        .filter(c => c.kind === K.setMarketSales),
+    ).toEqual([]);
+  });
+
+  it('buys past the logs a site already waits for', () => {
+    const {world, market} = town({[Good.coin]: 80, [Good.log]: 5});
+    // A site of its own wants those 5 and more: none of them are to spare.
+    placeBuilding(world, B.fort, 0, 30, 44);
+    const order = buys(orders(world), market);
+    const log =
+      order?.kind === K.setMarketBuys
+        ? order.orders.find(o => o.good === Good.log)
+        : undefined;
+    expect(log?.target).toBeGreaterThan(5);
+  });
+
+  it("buys at one market only, the target being the whole seat's", () => {
+    const {world, market} = town({[Good.coin]: 80});
+    const other = put(world, B.market, 0, 46, 30);
+    const out = orders(world);
+    expect(buys(out, market)).toBeDefined();
+    expect(buys(out, other)).toBeUndefined();
+  });
+
+  it('counts the coin its market has taken in to buy with', () => {
+    const {world, market} = town({[Good.coin]: 30});
+    market.inputs = {[Good.coin]: 12};
+    expect(buys(orders(world), market)).toBeDefined();
+  });
+
+  it('sells fish it has over what it keeps to eat, and keeps the rest', () => {
+    const many = town({[Good.fish]: 60});
+    const sold = sales(orders(many.world), many.market);
+    expect(sold?.kind === K.setMarketSales && sold.goods).toContain(Good.fish);
+    const few = town({[Good.fish]: 10});
+    const kept = sales(orders(few.world), few.market);
+    expect(kept?.kind === K.setMarketSales && kept.goods).not.toContain(
+      Good.fish,
+    );
+  });
+});
+
 describe('Hard builds the powder line', () => {
   it('has a market, a sulfur quarry, a powder mill and a harbour by minute 30', () => {
     const match = createMatch({
@@ -455,11 +585,15 @@ describe('Hard builds the powder line', () => {
       .filter(b => b.owner === 0 && !b.dead)
       .reduce((n, b) => n + (b.stock[Good.sulfur] ?? 0), 0);
     expect(sulfur).toBeGreaterThan(0);
-    // It sells what nothing uses, for the coin saltpetre costs.
+    // It sells what nothing uses, for the coin saltpetre costs, and fish
+    // only when it has more than it keeps to eat.
     const market = [...match.world.buildings.values()].find(
       b => b.owner === 0 && b.type === B.market,
     )!;
-    expect(market.sales).toEqual([Good.steel, Good.horse]);
+    expect(market.sales.filter(g => g !== Good.fish)).toEqual([
+      Good.steel,
+      Good.horse,
+    ]);
   }, 600_000);
 });
 

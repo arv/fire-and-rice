@@ -304,6 +304,10 @@ export const AI_LEASH = 10;
 export const AI_OUTPOST_STAND = 0.8;
 /** Enemy soldiers this near a target defend it. */
 export const AI_DEFENCE_RADIUS = 14;
+/** Ground this far round a target is where the buildings that would help
+ * defend it stand. For the share of it the seat has never seen, it assumes
+ * that share of a castle there. */
+export const AI_LOOK_AROUND = 7;
 /** Spare soldiers wait within this of the rally point... */
 export const AI_RALLY_RADIUS = 7;
 /** ...which lies this far from the headquarters, towards the enemy. */
@@ -377,6 +381,13 @@ export const AI_IRON_SAND_BAND: Readonly<AiStockBand> = {full: 12, low: 5};
  * takes one in forty-five seconds. */
 export const AI_SULFUR_BAND: Readonly<AiStockBand> = {full: 10, low: 4};
 export const AI_PIG_IRON_BAND: Readonly<AiStockBand> = {full: 8, low: 4};
+/** Coin: a market buys what the plan lacks from `full` up, and stops at
+ * `low`. Below that it is kept for the harbour's saltpetre and for the
+ * buildings that cost coin. */
+export const AI_COIN_BAND: Readonly<AiStockBand> = {full: 40, low: 25};
+/** Fish: a market sells it from `full` up, and stops at `low`, which is kept
+ * to eat. */
+export const AI_FISH_BAND: Readonly<AiStockBand> = {full: 40, low: 20};
 /** Rice: below `low` the brewery rests; above `full` it works. */
 export const AI_BREWING_RICE: Readonly<AiStockBand> = {full: 20, low: 10};
 /** Rice in store before a brewery is worth building. */

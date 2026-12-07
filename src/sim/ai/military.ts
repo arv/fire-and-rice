@@ -12,7 +12,8 @@
  * building", read for a game with no territory: of the rival's military
  * buildings and headquarters that the seat knows of, the one that needs the
  * least strength to take (the soldiers in sight about it, a full garrison
- * assumed inside it and part of those near by, and a few assumed out of
+ * assumed inside it and part of those near by, part of a castle's worth for
+ * the ground round it that it has never seen, and a few assumed out of
  * sight), the nearer the better. A watchtower standing alone comes first of
  * all.
  */
@@ -26,6 +27,7 @@ import {
   AI_HOME_RADIUS,
   AI_HOME_SCOUT_RADIUS,
   AI_LEASH,
+  AI_LOOK_AROUND,
   AI_OUTPOST_RADIUS,
   AI_OUTPOST_STAND,
   AI_RALLY_DISTANCE,
@@ -109,8 +111,11 @@ interface Field {
   inside: Map<EntityId, Unit[]>;
   /** The middles of its buildings... */
   town: Point[];
-  /** ...and of those among them that can be attacked. */
+  /** ...of those among them that can be attacked... */
   strongholds: Point[];
+  /** ...and of its finished headquarters and castles, which it cannot
+   * lose. */
+  seats: Point[];
   rivals: RivalSoldier[];
   rally: Tile;
 }
@@ -149,6 +154,13 @@ function readField(ctx: AiContext): Field {
     inside,
     town: census.buildings.map(centreOf),
     strongholds: census.buildings.filter(isAttackable).map(centreOf),
+    seats: census.buildings
+      .filter(
+        b =>
+          b.state === State.built &&
+          (b.type === B.headquarters || b.type === B.castle),
+      )
+      .map(centreOf),
     rivals: ctx.sight.rivalSoldiers(world),
     rally,
   };
@@ -290,6 +302,12 @@ function defenceOf(
       defence += assumedGarrison(field.ctx, other) / 2;
     }
   }
+  // Ground it has never seen may hide anything: a castle, counted as a
+  // neighbour it knew of would be, for the share of that ground it has not
+  // seen.
+  defence +=
+    (buildingDef(B.castle).garrison / 2) *
+    (unseenAround(field.ctx, at).length / ROUND.length);
   const {profile} = field.ctx;
   return (
     defence +
@@ -441,17 +459,15 @@ function defend(
       count: Math.min(16, held.length),
     });
   }
-  // Far from anything that matters, soldiers sent in a few at a time are
-  // only lost.
-  if (
-    !group.some(f => isAtStronghold(field, f)) &&
-    total(near) + sheltered < AI_OUTPOST_STAND * total(group)
-  ) {
-    return null;
-  }
-  // Outmatched at home, it calls back whoever is away.
-  const enough = total(near) + sheltered >= total(group);
-  const defenders = enough ? near : field.out;
+  // Away from its headquarters and castles, soldiers sent in outmatched are
+  // only lost, and the building with them: it is let go.
+  const atSeat = group.some(f =>
+    field.seats.some(t => between(t, f) <= AI_THREAT_RADIUS),
+  );
+  const held = total(near) + sheltered;
+  if (!atSeat && held < AI_OUTPOST_STAND * total(group)) return null;
+  // Outmatched at a seat of its power, it calls back whoever is away.
+  const defenders = atSeat && held < total(group) ? field.out : near;
   const idle = defenders.filter(u => {
     if (u.targetId !== NO_ID) return false;
     if (between(u, spot) <= 3) return false;
@@ -533,9 +549,14 @@ function leadStrays(field: Field, party: readonly Unit[]): SimCommand[] {
     );
   }
   if (party.length > 0) {
+    // Those already there stand: sent again, they would keep the attack
+    // going after it is over, one order at a time.
     const goals = party.flatMap(u => headedFor(field, u) ?? []);
-    if (goals.length > 0) return fightTo(strays, middleOf(goals));
-    return fightTo(strays, middleOf(party));
+    const to = middleOf(goals.length > 0 ? goals : party);
+    return fightTo(
+      strays.filter(u => between(u, to) > AI_RALLY_RADIUS),
+      to,
+    );
   }
   const from = middleOf(strays);
   const next = chooseTarget(field, total(strays), 0, from);
@@ -912,6 +933,21 @@ function unseenNear(ctx: AiContext, x: number, y: number): Tile | null {
   return tile && !ctx.sight.explored(tile.x, tile.y) ? tile : null;
 }
 
+/** The ground round a rival building, one spot each way, that can be
+ * walked to and that the seat has never had in sight. */
+function unseenAround(ctx: AiContext, at: Point): Tile[] {
+  const out: Tile[] = [];
+  for (const [dx, dy] of ROUND) {
+    const x = Math.floor(at.x + dx * AI_LOOK_AROUND);
+    const y = Math.floor(at.y + dy * AI_LOOK_AROUND);
+    // A spot it has seen is seen: no need to look for ground there.
+    if (ctx.sight.explored(x, y)) continue;
+    const tile = unseenNear(ctx, x, y);
+    if (tile) out.push(tile);
+  }
+  return out;
+}
+
 /** Where the town wants a look: what it needs ground for first, then the
  * country round the headquarters. */
 function townErrand(ctx: AiContext): Tile | null {
@@ -936,8 +972,9 @@ function townErrand(ctx: AiContext): Tile | null {
   return null;
 }
 
-/** A rival worth a look: one of whose buildings it knows nothing it could
- * raid. A scout stops well short of the headquarters. */
+/** A rival worth a look: knowing nothing of his, the way to his
+ * headquarters, where a scout stops well short; then the ground it has
+ * never seen round the buildings of his it could attack. */
 function rivalErrand(ctx: AiContext): {tile: Tile; owner: number} | null {
   const {world, memory, profile} = ctx;
   if (isVassal(ctx)) return null;
@@ -951,20 +988,37 @@ function rivalErrand(ctx: AiContext): {tile: Tile; owner: number} | null {
     if (player.id === ctx.owner || !player.alive || !start) continue;
     const last = memory.looked.get(player.id);
     if (last !== undefined && world.tick - last < AI_RESCOUT_TICKS) continue;
-    if (known.some(b => b.owner === player.id && b.type !== B.headquarters)) {
-      continue;
-    }
     const at = {x: start.x + 1.5, y: start.y + 1.5};
+    const his = known
+      .filter(b => b.owner === player.id && b.type !== B.headquarters)
+      .map(centreOf)
+      .sort((a, b) => between(home, a) - between(home, b));
+    // Knowing nothing of his, it first looks his way from well off.
     const far = between(home, at);
-    if (far === 0) continue;
-    const short = Math.max(0, far - AI_SCOUT_SHORT) / far;
-    const tile = openNear(
-      ctx,
-      Math.floor(home.x + (at.x - home.x) * short),
-      Math.floor(home.y + (at.y - home.y) * short),
-      8,
-    );
-    if (tile) return {tile, owner: player.id};
+    const short = Math.max(0, far - AI_SCOUT_SHORT) / Math.max(far, 1);
+    const off =
+      his.length === 0 && far > 0
+        ? openNear(
+            ctx,
+            Math.floor(home.x + (at.x - home.x) * short),
+            Math.floor(home.y + (at.y - home.y) * short),
+            8,
+          )
+        : null;
+    if (off && !ctx.sight.explored(off.x, off.y)) {
+      return {tile: off, owner: player.id};
+    }
+    // Then at the ground it has not seen round what it could attack, his
+    // headquarters last; the nearest of that ground first, as the far side
+    // may be past his soldiers.
+    for (const spot of [...his, at]) {
+      const tile = unseenAround(ctx, spot).sort(
+        (a, b) => between(home, a) - between(home, b),
+      )[0];
+      if (tile) return {tile, owner: player.id};
+    }
+    // All seen: knowing nothing of his still, it looks again.
+    if (off) return {tile: off, owner: player.id};
   }
   return null;
 }
