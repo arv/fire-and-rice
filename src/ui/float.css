@@ -461,15 +461,9 @@
 }
 
 /* ——— Beside the minimap ———
- * The help is a bare question mark; an overlay is its icon. */
+ * An overlay and the compass are their icons. */
 .hud[data-float] .minimap-tools {
   gap: 6px;
-
-  .minimap-help {
-    font-size: 20px;
-    background: none;
-    border: 0;
-  }
 
   .icon {
     width: 22px;
