@@ -3,7 +3,7 @@
  * is to its right sounds from the right, what is further off sounds softer,
  * what is well out of view is not heard, and from far up all of the work on
  * the ground is softer. Worked out from the view's four ground corners, so
- * the camera need tell nothing more.
+ * the camera need tell nothing more, not even which way it looks.
  */
 
 export interface Point {
@@ -16,6 +16,18 @@ export interface Listener extends Point {
   halfWidth: number;
   /** Half its depth, near edge to far. */
   halfDepth: number;
+  /** The screen's right on the ground, one tile long: east for a camera
+   * that looks north. Its down is this turned a quarter clockwise. */
+  right: Point;
+}
+
+/** How far `d` goes across the screen (to the right) and along it (down,
+ * toward the camera), for a listener's `right`. */
+export function onScreen(right: Point, d: Point): Point {
+  return {
+    x: d.x * right.x + d.y * right.y,
+    y: d.y * right.x - d.x * right.y,
+  };
 }
 
 /** How far past the view's edge a sound still carries, in tiles. */
@@ -38,9 +50,21 @@ export function listenerFrom(corners: readonly Point[]): Listener | null {
   const t = ((tr.x - tl.x) * by - (tr.y - tl.y) * bx) / cross;
   const x = tl.x + ax * t;
   const y = tl.y + ay * t;
-  const halfWidth = (Math.abs(tr.x - tl.x) + Math.abs(br.x - bl.x)) / 4;
-  const halfDepth = (Math.abs(bl.y - tl.y) + Math.abs(br.y - tr.y)) / 4;
-  return {x, y, halfWidth, halfDepth};
+  // Along the far and near edges, as the camera is turned.
+  const top = Math.hypot(tr.x - tl.x, tr.y - tl.y);
+  const bottom = Math.hypot(br.x - bl.x, br.y - bl.y);
+  const along = {x: tr.x - tl.x + br.x - bl.x, y: tr.y - tl.y + br.y - bl.y};
+  const long = Math.hypot(along.x, along.y);
+  const right = {x: along.x / long, y: along.y / long};
+  const deep = (a: Point, b: Point): number =>
+    Math.abs(onScreen(right, {x: b.x - a.x, y: b.y - a.y}).y);
+  return {
+    x,
+    y,
+    halfWidth: (top + bottom) / 4,
+    halfDepth: (deep(tl, bl) + deep(tr, br)) / 4,
+    right,
+  };
 }
 
 export interface Placed {
@@ -57,23 +81,29 @@ export function heightGain(listener: Listener): number {
 
 /** How a sound at a spot is heard, or null if it is not. */
 export function place(listener: Listener, at: Point): Placed | null {
-  const dx = at.x - listener.x;
-  const dy = at.y - listener.y;
+  const d = onScreen(listener.right, {
+    x: at.x - listener.x,
+    y: at.y - listener.y,
+  });
   // 1 at the view's edge, along either axis.
-  const across = Math.abs(dx) / (listener.halfWidth + CARRY);
-  const along = Math.abs(dy) / (listener.halfDepth + CARRY);
+  const across = Math.abs(d.x) / (listener.halfWidth + CARRY);
+  const along = Math.abs(d.y) / (listener.halfDepth + CARRY);
   const far = Math.hypot(across, along);
   if (far >= 1) return null;
   return {
     gain: (1 - far * far) * heightGain(listener),
-    pan: clamp(dx / Math.max(1, listener.halfWidth), -1, 1) * MOST_PAN,
+    pan: clamp(d.x / Math.max(1, listener.halfWidth), -1, 1) * MOST_PAN,
   };
 }
 
 /** For news from anywhere on the map: never silent, and leaning the way it
  * came from. */
 export function lean(listener: Listener, at: Point): number {
-  return clamp((at.x - listener.x) / (listener.halfWidth * 2 + 1), -1, 1) * 0.5;
+  const across = onScreen(listener.right, {
+    x: at.x - listener.x,
+    y: at.y - listener.y,
+  }).x;
+  return clamp(across / (listener.halfWidth * 2 + 1), -1, 1) * 0.5;
 }
 
 function clamp(v: number, lo: number, hi: number): number {

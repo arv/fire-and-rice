@@ -31,6 +31,35 @@ export const BAR_BACK = new THREE.Color(0x15110d);
 /** How thick a building's bar is, in tiles: a line, not a plate. */
 const THICK = 0.05;
 
+/** A bar's shape: a unit square from its left edge, leant back to face a
+ * camera that looks north. `barMatrix` turns it to the camera's heading. */
+export function barGeometry(): THREE.PlaneGeometry {
+  return new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0).rotateX(-PITCH);
+}
+
+const size = new THREE.Vector3();
+
+/** Into `out`, where a bar of barGeometry goes: `wide` along the screen from
+ * `from` tiles to the right of (x, y, z), `high` high, faced to a camera
+ * looking `heading` (Camera.heading). The tilt gave the square depth, which
+ * shrinks with its height. */
+export function barMatrix(
+  out: THREE.Matrix4,
+  x: number,
+  y: number,
+  z: number,
+  from: number,
+  wide: number,
+  high: number,
+  heading: number,
+): THREE.Matrix4 {
+  // The screen's right on the ground, turned as the camera is.
+  const rightX = Math.cos(heading);
+  const rightZ = Math.sin(heading);
+  out.makeRotationY(-heading).scale(size.set(wide, high, high));
+  return out.setPosition(x + rightX * from, y, z + rightZ * from);
+}
+
 /** What a bar needs to know of a building. */
 interface Hurt {
   hp: number;
@@ -48,8 +77,7 @@ export class BuildingBars {
 
   constructor() {
     this.#bars = new Instances(
-      // A unit square from its left edge, leant back to face the camera.
-      new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0).rotateX(-PITCH),
+      barGeometry(),
       new THREE.MeshBasicMaterial({
         depthTest: false,
         depthWrite: false,
@@ -72,6 +100,9 @@ export class BuildingBars {
     return this.#bars.count;
   }
 
+  /** Which way the camera looks (Camera.heading), for the bars to face it. */
+  heading = 0;
+
   begin(): void {
     this.#bars.begin();
   }
@@ -83,12 +114,11 @@ export class BuildingBars {
     const left = healthFill(b.hp, b.maxHp);
     if (left === null) return;
     const m = this.#matrix;
-    // The tilt gave the square depth, which shrinks with its height.
-    m.makeScale(width, THICK, THICK);
-    m.setPosition(at.x - width / 2, at.y, at.z);
+    const {x, y, z} = at;
+    const from = -width / 2;
+    barMatrix(m, x, y, z, from, width, THICK, this.heading);
     this.#bars.add(m, BAR_BACK);
-    m.makeScale(width * left, THICK, THICK);
-    m.setPosition(at.x - width / 2, at.y, at.z);
+    barMatrix(m, x, y, z, from, width * left, THICK, this.heading);
     this.#bars.add(m, HEALTH_COLOURS[healthBand(left)]);
   }
 

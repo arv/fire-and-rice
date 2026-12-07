@@ -166,6 +166,8 @@ const GLYPHS = {
     'M3 7c8 0 10 10 18 10M3 17c8 0 10-10 18-10',
     'f:M12 8.8a3.2 3.2 0 1 0 .1 0z',
   ],
+  // A compass needle, its north half dark: drawn pointing up.
+  compass: ['f:M12 2.5l3.6 9.5H8.4z', 'M8.4 12L12 21.5l3.6-9.5'],
   // A doorstep piled with crates.
   full: ['M3 20h18', 'M5 20v-7h6v7M13 20v-7h6v7M9 13V6h6v7'],
   // One load, shared out.

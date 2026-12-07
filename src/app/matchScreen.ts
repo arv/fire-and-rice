@@ -236,8 +236,18 @@ export async function runMatch(
       if (!hq) return undefined;
       return {...footprintCentre(footprintOf(hq)), buildingId: hq.id};
     };
+    /** Look at a spot from three tiles nearer the camera than it, so that
+     * it stands a little above the middle of the view, whichever way the
+     * camera looks. */
+    const lookAbove = (spot: Spot): void => {
+      const heading = view.heading();
+      view.focusOn(
+        spot.x - Math.sin(heading) * 3,
+        spot.y + Math.cos(heading) * 3,
+      );
+    };
     const start = homeSpot();
-    if (start) view.focusOn(start.x, start.y + 3);
+    if (start) lookAbove(start);
 
     let resumeSpeed = 1;
     const changeSpeed = (next: number): void => {
@@ -321,7 +331,7 @@ export async function runMatch(
       const dark =
         fog && !(inBounds(x, y, size) && fog.explored[tileIdx(x, y, size)]);
       const home = homeSpot();
-      if (dark && home) view.focusOn(home.x, home.y + 3);
+      if (dark && home) lookAbove(home);
     };
     const hear = (event: GameEvent, tick: number): void => {
       if (event.playerId !== EVERYONE && event.playerId !== myPlayerId()) {
@@ -477,6 +487,8 @@ export async function runMatch(
           fog: () => view.fog(),
           viewCorners: () => view.viewCorners(),
           focusOn: (x, y) => view.focusOn(x, y),
+          heading: () => view.heading(),
+          faceStart: () => view.faceStart(),
           orderArmed: () => controls.orderArmed(),
           order: (x, y, secondary, px, py, queue) =>
             controls.orderAtMapPoint(x, y, secondary, px, py, queue),

@@ -1071,23 +1071,27 @@
 }
 
 /* ——— The minimap ——— */
-/* The map and, beside it on the bottom edge, what is asked of it. */
+/* The map, a diamond (Minimap.tsx), and its buttons in a row centred under
+   it (Erik, 2026-12-07), in the square the minimap always took: the diamond
+   gives up the row's height, so nothing beside it moves. */
 .hud .minimap-dock {
   display: flex;
-  align-items: flex-end;
-  gap: var(--gap);
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
   flex: none;
+  width: var(--dock);
+  height: var(--dock);
 }
 
-/* The help and the overlay buttons: boards of one size, in a column. */
 .hud .minimap-tools,
 .hud .minimap-tools .overlays {
   display: flex;
-  flex-direction: column;
   gap: 3px;
 }
 
 .hud .minimap-tools {
+  order: 1;
   pointer-events: auto;
 
   button {
@@ -1097,22 +1101,19 @@
     padding: 0;
   }
 
-  /* Nothing to press, so <Info> undresses it (theme.css): dressed again. */
-  .minimap-help {
-    font-weight: 800;
-    line-height: 1;
-    background: var(--board);
-    border: 1px solid var(--edge);
-    border-radius: var(--radius);
+  /* The needle turns about its middle, the button stays still. */
+  .compass .needle {
+    display: grid;
+    place-items: center;
   }
 }
 
 .hud .minimap {
-  /* A square that the map fills, as tall as the build palette across the
-     screen, so that the frames line up. */
+  /* A square that the map fills, turned into the diamond. */
   box-sizing: border-box;
-  flex: none;
-  height: var(--dock);
+  /* What the row under it leaves. */
+  flex: 1 1 0;
+  min-height: 0;
   aspect-ratio: 1;
   display: grid;
   padding: 4px;
@@ -1562,8 +1563,8 @@
     text-decoration: none;
   }
 
-  /* The help is words to read; the two overlays are pressed. */
-  .minimap-tools button:where(:not(.info)) {
+  /* The overlays and the compass are pressed. */
+  .minimap-tools button {
     width: var(--tap);
   }
 
