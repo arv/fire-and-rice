@@ -8,8 +8,8 @@
  *
  * The camera's own gestures are the view's: wheel to zoom; middle-drag, the
  * arrow keys and (in full screen) edge scroll to pan; a finger's drag to pan
- * and two fingers' pinch to zoom and twist to turn; the wheel and the
- * middle-drag with Alt (Option) held to turn. The left and right buttons, a finger's tap and every
+ * and two fingers' pinch to zoom and twist to turn; the wheel with Alt
+ * (Option) held to turn. The left and right buttons, a finger's tap and every
  * other key belong to input/ — letter keys are the orders' hotkeys
  * (attack-move, stop, hold), so the keys that turn the camera are input/'s
  * too, and it asks with `turn` and `faceNorth`. A drag the shell wants for

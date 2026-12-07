@@ -11,7 +11,6 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {blankMap, type GameMap} from '../sim/map.ts';
 import {
   Camera,
-  DRAG_TURN,
   LOW_PITCH,
   LOWER_FROM,
   MAX_DISTANCE,
@@ -781,42 +780,23 @@ describe('turned', () => {
     });
   });
 
-  describe('by an Alt middle drag', () => {
-    const drag = (alt: boolean, by: number): void => {
-      fire(canvas, 'pointerdown', {
-        button: 1,
-        pointerId: 1,
-        altKey: alt,
-        clientX: W / 2,
-        clientY: H / 2,
-      });
-      fire(canvas, 'pointermove', {
-        pointerId: 1,
-        clientX: W / 2 + by,
-        clientY: H / 2 + 40,
-      });
-      fire(canvas, 'pointerup', {button: 1, pointerId: 1});
-    };
-
-    it('turns as far as it goes across, the ground going with it', () => {
-      const looked = camera.target.clone();
-      const near = groundAt(W / 2, H * 0.8)!;
-      drag(true, 100);
-      expect(camera.heading).toBeCloseTo(100 * DRAG_TURN, 9);
-      expect(camera.target).toEqual(looked);
-      expect(toScreen(near.x, near.z).x).toBeGreaterThan(W / 2 + 20);
+  it('is not turned by a middle drag, with Alt or without: that pans', () => {
+    const held = groundAt(W / 2, H / 2);
+    fire(canvas, 'pointerdown', {
+      button: 1,
+      pointerId: 1,
+      altKey: true,
+      clientX: W / 2,
+      clientY: H / 2,
     });
-
-    it('without Alt pans and does not turn', () => {
-      drag(false, 100);
-      expect(camera.heading).toBe(0);
+    fire(canvas, 'pointermove', {
+      pointerId: 1,
+      altKey: true,
+      clientX: W / 2 + 100,
+      clientY: H / 2 + 40,
     });
-
-    it('turns nothing while the shell holds the camera', () => {
-      camera.hold(true);
-      drag(true, 100);
-      expect(camera.heading).toBe(0);
-    });
+    expect(camera.heading).toBe(0);
+    expectGround(held, W / 2 + 100, H / 2 + 40);
   });
 
   describe('by two fingers', () => {

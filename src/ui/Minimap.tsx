@@ -228,7 +228,7 @@ export function Minimap(props: {
             aria-label="Face north"
             tip={{
               title: 'Face north',
-              text: 'The needle points north in the view. Press it, or N, to turn the camera back to look north. Q and E turn it, as do the wheel with Option (Alt) held, an Option middle drag and a twist of two fingers.',
+              text: 'The needle points north in the view. Press it, or N, to turn the camera back to look north. Q and E turn it, as do the wheel with Option (Alt) held and a twist of two fingers.',
             }}
             onClick={() => props.source.faceNorth()}
           >

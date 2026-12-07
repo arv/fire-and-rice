@@ -6,8 +6,7 @@
  * the screen always being away from the camera. A finger drags the ground
  * with it, and two pinch it nearer or further and twist it round.
  *
- * It turns about the ground it looks at: the wheel with Alt (Option) held,
- * an Alt middle drag, a
+ * It turns about the ground it looks at: the wheel with Alt (Option) held, a
  * twist of two fingers, and steps of an eighth (`turn`, which the order keys'
  * owner calls: input/controls.ts). The heading is the view's alone: nothing
  * in the world or its saves knows it.
@@ -59,9 +58,6 @@ export const TURN_STEP = Math.PI / 4;
 /** How fast a step's turn is made: the share of it left after a second is
  * e to the minus this. */
 const TURN_EASE = 12;
-/** Radians a pixel of an Alt middle drag turns the camera: a turn for about
- * a thousand pixels. */
-export const DRAG_TURN = 0.006;
 /** Radians a pixel of the wheel turns the camera with Alt (Option) held: an
  * eighth of an eighth of a turn, a little under six degrees, for a mouse's
  * notch of about a hundred. */
@@ -126,12 +122,6 @@ interface Point {
   y: number;
 }
 
-/** Something that has hold of the ground: where it was last seen, and for an
- * Alt middle drag, that it turns the camera rather than pans it. */
-interface Grip extends Point {
-  turns: boolean;
-}
-
 export class Camera {
   readonly three = new THREE.PerspectiveCamera(FOV, 1, 0.5, 900);
   /** The point on the ground in the middle of the view. */
@@ -140,7 +130,7 @@ export class Camera {
   #held = new Set<string>();
   /** What has hold of the ground, by pointer: the middle button and every
    * finger on the map. */
-  #grips = new Map<number, Grip>();
+  #grips = new Map<number, Point>();
   /** Which way it looks, in radians clockwise from north as seen from above:
    * not kept to one turn, so that easing to a step never goes the long way.
    * Read it through `heading`. */
@@ -205,11 +195,7 @@ export class Camera {
           e.preventDefault();
           canvas.setPointerCapture(e.pointerId);
         }
-        this.#grips.set(e.pointerId, {
-          x: e.clientX,
-          y: e.clientY,
-          turns: !finger && e.altKey,
-        });
+        this.#grips.set(e.pointerId, {x: e.clientX, y: e.clientY});
         this.#twist = {screen: 0, ground: 0, on: false};
       },
       {signal},
@@ -219,15 +205,6 @@ export class Camera {
       e => {
         const grip = this.#grips.get(e.pointerId);
         if (!grip) return;
-        if (grip.turns) {
-          const dx = e.clientX - grip.x;
-          grip.x = e.clientX;
-          grip.y = e.clientY;
-          // A turntable: the near ground goes the way the pointer does, so
-          // a drag to the right turns the view to the right, as E does.
-          if (!this.#still) this.#turnBy(dx * DRAG_TURN);
-          return;
-        }
         const was = this.#grasp();
         grip.x = e.clientX;
         grip.y = e.clientY;
@@ -465,7 +442,7 @@ export class Camera {
     pair: readonly [Point, Point] | null;
   } {
     const grips = [...this.#grips.values()];
-    const mean = (of: (grip: Grip) => number): number =>
+    const mean = (of: (grip: Point) => number): number =>
       grips.reduce((sum, grip) => sum + of(grip), 0) / grips.length;
     const x = mean(grip => grip.x);
     const y = mean(grip => grip.y);
@@ -524,8 +501,8 @@ export class Camera {
     this.#goal = (this.#goal ?? this.#heading) + radians;
   }
 
-  /** Turn at once, by radians: a drag or a twist, which takes over from a
-   * key's step. */
+  /** Turn at once, by radians: a twist, which takes over from a step under
+   * way. */
   #turnBy(radians: number): void {
     this.#goal = null;
     this.#heading += radians;
