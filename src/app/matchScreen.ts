@@ -12,6 +12,7 @@ import {ART_STEPS, loadWholeArt, watchArtProgress} from '../render/art/gameArt';
 import {FrameMeter} from '../render/frameMeter';
 import {readyGroundTextures} from '../render/groundTexture';
 import {createMatchView, VIEW_STEPS} from '../render/matchView';
+import {drawPortraits} from '../render/portraits';
 import {startMark} from '../render/startMark';
 import {inBounds, tileCount, tileIdx} from '../shared/grid';
 import {missionDef} from '../sim/defs/missions';
@@ -28,6 +29,7 @@ import {TIER_NAMES} from '../ui/buildLock';
 import {markMissionComplete} from '../ui/campaign';
 import {countdownNews, lapseNews, stillPlaying} from '../ui/endView';
 import {mountHud} from '../ui/mount';
+import {floatHud} from '../ui/screen';
 import {
   mission,
   myPlayerId,
@@ -44,6 +46,7 @@ import {
   players,
   setOwnedTypes,
   setPlayers,
+  setPortraits,
   setReplayFog,
   setSimTick,
   setSpeed,
@@ -193,6 +196,19 @@ export async function runMatch(
     const [init] = await Promise.all([started, ground]);
     startMark('sim-ready');
     const art = await loadingArt.catch(artFailed);
+    /** The floating HUD's pictures of the buildings, in the colours of the
+     * seat the screen is for, drawn after what is on screen now. */
+    let portraitTimer: ReturnType<typeof setTimeout> | undefined;
+    const drawPortraitsSoon = (): void => {
+      if (!floatHud) return;
+      clearTimeout(portraitTimer);
+      portraitTimer = setTimeout(
+        () => setPortraits(drawPortraits(art, myPlayerId())),
+        0,
+      );
+    };
+    // One still to come would draw into the next match's menu.
+    teardown.push(() => clearTimeout(portraitTimer));
     unwatch();
     const mirror = new WorldMirror(init.map, init.buildings);
     const explored =
@@ -378,6 +394,7 @@ export async function runMatch(
         setMyPlayerId(seat);
         setReplayFog(withFog);
         if (moved) {
+          drawPortraitsSoon();
           controls.showBuilding(-1);
           setAlerts([]);
           publishOwned();
@@ -654,7 +671,6 @@ export async function runMatch(
       programsBefore,
       programsAfter: view.stats().programs,
     });
-
     // A new version asked to take the page while this loaded reloads it
     // into the same match, from behind the loading screen; otherwise the
     // match starts, and no new version takes the page until the menu.
@@ -692,6 +708,11 @@ export async function runMatch(
     };
     frame = requestAnimationFrame(loop);
     teardown.push(() => cancelAnimationFrame(frame));
+    // The pictures once the match is up: a moment's work, after the loading
+    // screen rather than in it. Asked for last, after every await, so that
+    // the draw cannot come before main.ts keeps this screen or disposes it
+    // (and with it the draw) because the player has gone elsewhere.
+    drawPortraitsSoon();
     return screen;
   } catch (err) {
     screen.dispose();

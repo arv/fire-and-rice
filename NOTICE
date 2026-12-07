@@ -13,6 +13,9 @@ License above and keeps its own terms:
     public/fonts/OFL-LilitaOne.txt
   - Nunito (The Nunito Project Authors) — SIL Open Font License 1.1; see
     public/fonts/OFL-Nunito.txt
+  - Fira Sans Condensed (The Mozilla Foundation, Telefonica S.A.,
+    Carrois Corporate GbR and bBox Type GmbH) — SIL Open Font License 1.1;
+    see public/fonts/OFL-FiraSansCondensed.txt
   - Yuji Boku (The Yuji Project Authors), cut down to the characters the
     seals use — SIL Open Font License 1.1; see public/fonts/OFL-YujiBoku.txt
 

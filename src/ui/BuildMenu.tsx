@@ -24,6 +24,7 @@ import {
 } from './buildLock';
 import {Goods} from './Cost';
 import {Glyph} from './icons';
+import {floatHud} from './screen';
 import {Hotkey} from './shortcut';
 import {useStanding} from './standing';
 import {
@@ -31,6 +32,7 @@ import {
   menuTab,
   mission,
   placing,
+  portraits,
   setBuildChord,
   setMenuTab,
   setPlacing,
@@ -103,6 +105,13 @@ export function BuildMenu(): JSX.Element {
         tip={buildingTip(def, lock(), buildShortcut(def.id).join(' '))}
         onClick={() => setPlacing(placing() === def.id ? null : def.id)}
       >
+        <Show when={floatHud}>
+          <span class="portrait">
+            <Show when={portraits().get(def.id)}>
+              {src => <img src={src()} alt="" />}
+            </Show>
+          </span>
+        </Show>
         <span class="card-name">
           <Hotkey label={def.name} k={buildKey(def.id)} />
           <span class="footprint faint">{footprintWords(def)}</span>

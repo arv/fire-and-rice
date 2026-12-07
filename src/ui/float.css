@@ -1,0 +1,693 @@
+/* The floating HUD (?hud=float, screen.ts): a prototype. No bars and no
+ * sheets: the top row, the build menu, the army's, the groups' and the
+ * minimap's buttons, and the selected building, lie on the map, as cream
+ * words and icons with a dark edge painted under them, over a shade at the
+ * top and the foot of the screen. The buildings to build are their own
+ * pictures (render/portraits.ts). One face throughout, Fira Sans Condensed.
+ *
+ * Loaded after hud.css, and every rule is under `.hud[data-float]`, so that
+ * without the flag nothing here applies. */
+.hud[data-float] {
+  --float-ink: #fff3d6;
+  --float-gold: #f0c36a;
+  --float-edge: #120b06;
+  --float-warn: #ff9a6a;
+  /* One face for names and for everything read. */
+  --display: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
+  --text: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
+
+  /* The shades are behind every child (z-index -1 in its own stacking
+     context), and take no pointer. */
+  isolation: isolate;
+
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+
+  &::before {
+    top: 0;
+    height: 90px;
+    background: linear-gradient(rgb(12 8 4 / 0.45), transparent);
+  }
+
+  &::after {
+    bottom: 0;
+    height: 240px;
+    background: linear-gradient(
+      transparent,
+      rgb(12 8 4 / 0.45) 40%,
+      rgb(12 8 4 / 0.78)
+    );
+  }
+
+  /* A name or a title is set in the same face, at its own weight. */
+  :is(h1, h2, .season-name, .card-name, .place) {
+    font-weight: 800;
+    letter-spacing: 0;
+  }
+}
+
+/* ——— Words and icons on the map ———
+ * Cream, with a dark edge painted under the letters and a soft shadow, so
+ * that they read on snow, grass and dusk alike. An icon gets the same edge
+ * from its shadows. What opens from here on paper or lacquer (a tooltip,
+ * the Menu's list, the policy sheet) is written as it always was. */
+.hud[data-float]
+  :is(
+    .topbar,
+    .build-menu,
+    .building-panel:not(.unit-panel),
+    .army,
+    .rail,
+    .groups,
+    .minimap-tools
+  ) {
+  color: var(--float-ink);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 4px var(--float-edge);
+  text-shadow: 0 2px 6px rgb(0 0 0 / 0.55);
+
+  .icon {
+    filter: drop-shadow(0 0 1px var(--float-edge))
+      drop-shadow(0 0 1px var(--float-edge))
+      drop-shadow(0 2px 2px rgb(0 0 0 / 0.5));
+  }
+
+  :is(.tip, .game-menu, .policy-sheet) {
+    -webkit-text-stroke: 0;
+    text-shadow: none;
+
+    .icon {
+      filter: none;
+    }
+  }
+}
+
+/* A button on the map is its word or its icon: no board. Under the pointer
+ * or chosen, it is gold. */
+.hud[data-float]
+  :is(
+    .topbar,
+    .build-menu,
+    .building-panel:not(.unit-panel),
+    .army,
+    .rail,
+    .groups,
+    .minimap-tools
+  )
+  button:where(:not(.info)) {
+  color: inherit;
+  background: none;
+  border: 0;
+  box-shadow: none;
+
+  &:hover,
+  &[aria-pressed='true'],
+  &[aria-selected='true'] {
+    color: var(--float-gold);
+    background: none;
+  }
+}
+
+/* ——— The top row ———
+ * Its two ends share one height and one middle, and one size of word and
+ * icon. Only what is pressed or pointed at takes the pointer; the rest of
+ * the row is the map. */
+.hud[data-float] .topbar {
+  align-items: center;
+  gap: 18px;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  pointer-events: none;
+  font-size: 20px;
+  line-height: 1;
+
+  :is(button, [popover]) {
+    pointer-events: auto;
+  }
+
+  .stats {
+    align-items: center;
+    gap: 18px;
+  }
+
+  .stat {
+    gap: 4px;
+    padding: 0;
+    font-size: 20px;
+    background: none;
+    border: 0;
+    box-shadow: none;
+
+    .icon {
+      width: 24px;
+      height: 24px;
+      padding: 0;
+      color: inherit;
+      stroke-width: 1.8;
+      background: none;
+      box-shadow: none;
+    }
+
+    &.warn {
+      color: var(--float-warn);
+    }
+  }
+
+  .controls {
+    gap: 14px;
+
+    button {
+      gap: 5px;
+      padding: 4px 2px;
+      font-size: 20px;
+    }
+
+    .icon {
+      width: 24px;
+      height: 24px;
+    }
+  }
+
+  .segmented {
+    gap: 10px;
+  }
+
+  .season-name {
+    font-size: 20px;
+    line-height: 1;
+    text-shadow: 0 2px 6px rgb(0 0 0 / 0.55);
+  }
+
+  .season .faint {
+    color: inherit;
+    font-size: 13px;
+    margin-top: 3px;
+  }
+
+  /* The weather as words, not a pill. */
+  :is(.rain, .typhoon) {
+    padding: 0;
+    color: inherit;
+    background: none;
+    border: 0;
+  }
+
+  .typhoon {
+    color: var(--float-warn);
+  }
+}
+
+/* The season's ring: its icon on a dark disc, in a gold arc that fills as
+ * the season passes. */
+.hud[data-float] .ring {
+  width: 44px;
+  height: 44px;
+  background: conic-gradient(
+    var(--float-gold) var(--p),
+    rgb(255 243 214 / 0.25) 0
+  );
+  box-shadow:
+    0 0 0 1px var(--float-edge),
+    0 2px 4px rgb(0 0 0 / 0.5);
+
+  &::before {
+    width: 36px;
+    height: 36px;
+    background: rgb(18 11 6 / 0.75);
+    box-shadow: 0 0 0 1px var(--float-edge);
+  }
+
+  .icon {
+    width: 26px;
+    height: 26px;
+    color: var(--float-ink);
+  }
+}
+
+/* ——— The build menu ———
+ * The categories as words, and each building as its picture over its name
+ * and price, or the lock and what would open it. Picked up, a building
+ * rises and glows. */
+.hud[data-float] .build-menu {
+  max-width: none;
+  height: auto;
+  padding: 0;
+  background: none;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  pointer-events: none;
+
+  button {
+    pointer-events: auto;
+  }
+
+  /* The chord is told in each tooltip. */
+  .build-head {
+    display: none;
+  }
+}
+
+.hud[data-float] .tabs {
+  gap: 24px;
+  margin: 0 0 2px;
+
+  button {
+    padding: 2px 0;
+    font-size: 19px;
+    color: #e6d6b4;
+  }
+}
+
+.hud[data-float] .cards {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 4px;
+  overflow: visible;
+}
+
+.hud[data-float] .building-card {
+  flex: none;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  width: 122px;
+  padding: 0;
+  text-align: center;
+
+  &.locked {
+    background: none;
+    border: 0;
+  }
+
+  /* A locked building tells what would open it, not its price. */
+  :is(.footprint, .card-note.faint),
+  &.locked .goods {
+    display: none;
+  }
+
+  .card-name {
+    justify-content: center;
+    font-size: 16px;
+  }
+
+  .goods {
+    justify-content: center;
+    gap: 8px;
+    font-size: 16px;
+  }
+
+  :is(.goods, .card-note) .icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* The lock and its word, laid out as a price. */
+  .card-note {
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+    font-size: 16px;
+    color: var(--float-warn);
+  }
+}
+
+/* The minimap, unframed: no edge, no fill. Ground never seen is left clear
+ * (Minimap.tsx), so that the map shows through it; what was seen has the
+ * dark edge the words and icons have. A round one would hide the map's
+ * corners. */
+.hud[data-float] .minimap {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+
+  canvas {
+    filter: drop-shadow(0 0 1px var(--float-edge))
+      drop-shadow(0 2px 3px rgb(0 0 0 / 0.5));
+  }
+
+  /* A filter lifts the picture into a layer of its own: the camera's
+     outline is lifted too, so that it stays on top. */
+  svg {
+    position: relative;
+  }
+}
+
+/* A dark pool under the picture, so that it stands out from the town. */
+.hud[data-float] .portrait {
+  display: block;
+  width: 100%;
+  height: 106px;
+  background: radial-gradient(
+    ellipse 48% 38% at 50% 62%,
+    rgb(10 6 3 / 0.7),
+    rgb(10 6 3 / 0.35) 60%,
+    transparent 100%
+  );
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 6px 6px rgb(0 0 0 / 0.6));
+    transition:
+      translate 0.12s ease,
+      scale 0.12s ease,
+      filter 0.12s ease;
+  }
+}
+
+.hud[data-float] .building-card.locked .portrait img {
+  filter: grayscale(1) brightness(0.5) drop-shadow(0 6px 6px rgb(0 0 0 / 0.6));
+}
+
+.hud[data-float]
+  .building-card:is(:hover, [aria-pressed='true']):not(.locked)
+  .portrait
+  img {
+  translate: 0 -6px;
+  scale: 1.06;
+  filter: drop-shadow(0 0 12px rgb(240 195 106 / 0.9))
+    drop-shadow(0 6px 6px rgb(0 0 0 / 0.6));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud[data-float] .portrait img {
+    transition: none;
+  }
+}
+
+/* ——— The army ———
+ * Its buttons, and a finger's on the same edge, are their icons and words
+ * on the map, like the build menu's. */
+.hud[data-float] :is(.army, .rail).panel {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+}
+
+.hud[data-float] .army {
+  gap: 4px 20px;
+  font-size: 17px;
+
+  button {
+    gap: 5px;
+    padding: 2px 0;
+  }
+
+  .icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .faint {
+    color: #e6d6b4;
+  }
+
+  .unpaid {
+    color: var(--float-warn);
+  }
+}
+
+.hud[data-float] .rail .icon {
+  width: 26px;
+  height: 26px;
+}
+
+/* ——— The groups ———
+ * A group is its number in gold, then what is in it. */
+.hud[data-float] .groups {
+  gap: 4px 18px;
+  font-size: 17px;
+
+  .group.panel {
+    gap: 5px;
+    padding: 2px 0;
+    background: none;
+    border: 0;
+    border-image: none;
+    box-shadow: none;
+  }
+
+  kbd {
+    padding: 0;
+    font-size: inherit;
+    color: var(--float-gold);
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .icon {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* ——— Beside the minimap ———
+ * An overlay and the compass are their icons. */
+.hud[data-float] .minimap-tools {
+  gap: 6px;
+
+  .icon {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* ——— The selected building ———
+ * Its name and what it says, on a dark shade that fades out at every
+ * edge: no sheet. A section's head is a gold word; a good is its icon and
+ * count; an order is its icon and word. */
+.hud[data-float] .building-panel:not(.unit-panel) {
+  height: auto;
+  max-height: 100%;
+  padding: 8px 18px 14px;
+  gap: 8px;
+  font-size: 15px;
+  -webkit-text-stroke-width: 3px;
+  /* It fades out before the box's edge, so that no edge shows. */
+  background: radial-gradient(
+    closest-side,
+    rgb(12 8 4 / 0.7),
+    rgb(12 8 4 / 0.55) 65%,
+    transparent
+  );
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  scrollbar-gutter: auto;
+
+  h2 {
+    font-size: 24px;
+    text-align: center;
+    border-image: none;
+  }
+
+  h3 {
+    margin-bottom: 3px;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--float-gold);
+
+    &::after {
+      display: none;
+    }
+  }
+
+  .faint {
+    color: #e6d6b4;
+  }
+
+  .icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* What it is doing, coloured by how it goes, on no well. */
+.hud[data-float] .building-panel:not(.unit-panel) :is(.status, .tag, .slot) {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.hud[data-float] .building-panel:not(.unit-panel) {
+  .status {
+    font-size: 17px;
+
+    &.good .icon {
+      color: #b9e08a;
+    }
+
+    &:is(.warn, .idle) {
+      color: var(--float-warn);
+    }
+  }
+
+  .tag {
+    color: var(--float-gold);
+
+    &.warn {
+      color: var(--float-warn);
+    }
+  }
+
+  .slots {
+    gap: 4px 14px;
+  }
+
+  .slot {
+    gap: 4px;
+
+    > .icon {
+      width: 24px;
+      height: 24px;
+    }
+
+    &.missing {
+      color: var(--float-warn);
+    }
+
+    .badge {
+      background: var(--float-edge);
+      border-radius: 50%;
+    }
+  }
+
+  /* A bar is a dark groove with a cream edge. */
+  .bar {
+    height: 6px;
+    background: rgb(12 8 4 / 0.8);
+    box-shadow: 0 0 0 1px var(--float-edge);
+  }
+
+  .actions {
+    gap: 4px 18px;
+  }
+
+  .actions button {
+    gap: 5px;
+    padding: 3px 0;
+    font-size: 16px;
+  }
+
+  .actions .danger:hover {
+    color: var(--float-warn);
+    background: none;
+  }
+
+  .upgrade.locked {
+    opacity: 0.7;
+  }
+}
+
+/* ——— A small screen ———
+ * The same, smaller: a phone's bar and build row. */
+.hud[data-float][data-compact] {
+  &::before {
+    height: 60px;
+  }
+
+  &::after {
+    height: 170px;
+  }
+
+  .topbar {
+    min-height: 34px;
+    font-size: 17px;
+
+    .stat,
+    .controls button {
+      font-size: 17px;
+    }
+
+    :is(.stat, .controls) .icon {
+      width: 20px;
+      height: 20px;
+    }
+  }
+
+  .ring {
+    width: 34px;
+    height: 34px;
+
+    &::before {
+      width: 28px;
+      height: 28px;
+    }
+
+    .icon {
+      width: 20px;
+      height: 20px;
+    }
+  }
+
+  .tabs {
+    gap: 16px;
+
+    button {
+      font-size: 15px;
+    }
+  }
+
+  /* As wide as its words, at least a picture's width; the row is pushed
+     along with a finger where it does not fit, as without the flag. */
+  .cards {
+    overflow-x: auto;
+    gap: 12px;
+  }
+
+  .building-card {
+    width: auto;
+    min-width: 86px;
+
+    .card-name,
+    .goods,
+    .card-note {
+      font-size: 13px;
+    }
+  }
+
+  .portrait {
+    height: 72px;
+  }
+
+  .building-panel:not(.unit-panel) {
+    padding: 4px 12px 10px;
+    gap: 6px;
+    font-size: 13px;
+
+    h2 {
+      font-size: 19px;
+    }
+
+    .status {
+      font-size: 15px;
+    }
+
+    .actions button {
+      font-size: 14px;
+    }
+  }
+}

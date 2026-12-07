@@ -25,6 +25,7 @@ import {
   unturned,
   type MinimapOverlay,
 } from './minimapPaint';
+import {floatHud} from './screen';
 import {minimapOverlay, setMinimapOverlay, weather} from './store';
 import {TipButton} from './Tooltip';
 import {TrafficHeat} from './traffic';
@@ -159,6 +160,7 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
           fog: source.fog(),
           buildings: source.world.buildings.values(),
           units: source.units.latest,
+          clearUnknown: floatHud,
           overlay:
             kind === 'traffic'
               ? {kind, heat: traffic.heat}

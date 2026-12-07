@@ -130,6 +130,8 @@ export interface MinimapScene {
   buildings: Iterable<BuildingSnap>;
   units: SlotCopy;
   overlay?: MinimapOverlay | undefined;
+  /** Ground never seen left clear, for the map to show through it. */
+  clearUnknown?: boolean | undefined;
 }
 
 /** The side of the picture for a map, in pixels. */
@@ -153,27 +155,35 @@ export function paintMinimap(
   scene: MinimapScene,
 ): void {
   const {map, fog, viewer, overlay} = scene;
+  const unknownAlpha = scene.clearUnknown ? 0 : 255;
   const side = minimapSide(map);
   const origin = playMin(map);
 
   /** A square of pixels, clipped to the picture. */
-  const fill = (px: number, py: number, size: number, colour: Rgb): void => {
+  const fill = (
+    px: number,
+    py: number,
+    size: number,
+    colour: Rgb,
+    alpha = 255,
+  ): void => {
     for (let y = Math.max(0, py); y < Math.min(side, py + size); y++) {
       for (let x = Math.max(0, px); x < Math.min(side, px + size); x++) {
         const o = (y * side + x) * 4;
         out[o] = colour[0];
         out[o + 1] = colour[1];
         out[o + 2] = colour[2];
-        out[o + 3] = 255;
+        out[o + 3] = alpha;
       }
     }
   };
-  const fillTile = (x: number, y: number, colour: Rgb): void => {
+  const fillTile = (x: number, y: number, colour: Rgb, alpha = 255): void => {
     fill(
       (x - origin) * PIXELS_PER_TILE,
       (y - origin) * PIXELS_PER_TILE,
       PIXELS_PER_TILE,
       colour,
+      alpha,
     );
   };
 
@@ -181,7 +191,7 @@ export function paintMinimap(
     for (let x = origin; x < origin + map.play; x++) {
       const i = tileIdx(x, y, map.size);
       if (fog && !fog.explored[i]) {
-        fillTile(x, y, UNKNOWN);
+        fillTile(x, y, UNKNOWN, unknownAlpha);
         continue;
       }
       const terrain = map.terrain[i]!;
