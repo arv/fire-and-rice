@@ -230,11 +230,10 @@ const GIRTH = {trunk: 0.13, head: 0.12, thigh: 0.08, calf: 0.06, arm: 0.05};
 function clearOfBody(rig: Rig, from: THREE.Vector3, to: THREE.Vector3): number {
   const at = (name: string): THREE.Vector3 => rig.where(name);
   const sides = ['l', 'r'] as const;
-  const [shoulderL, shoulderR] = sides.map(side => at(`upperarm_${side}`));
-  const [hipL, hipR] = sides.map(side => at(`thigh_${side}`));
+  // From shoulder to shoulder, and down to the hips.
   const trunk = [
-    new THREE.Triangle(shoulderL, shoulderR, hipR),
-    new THREE.Triangle(shoulderL, hipR, hipL),
+    new THREE.Triangle(at('upperarm_l'), at('upperarm_r'), at('thigh_r')),
+    new THREE.Triangle(at('upperarm_l'), at('thigh_r'), at('thigh_l')),
   ];
   // The head's bone is at the foot of the skull.
   const crown = at('head').multiplyScalar(2).sub(at('neck_01'));
