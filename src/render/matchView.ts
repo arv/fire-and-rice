@@ -547,8 +547,9 @@ export function createMatchView(
     // Over the middle of the ground in view, which a low camera sees far
     // beyond its target; and over the near end of more than it can cover.
     const {from, to} = camera.groundInView(haze.far);
-    const x = camera.target.x;
-    const z = camera.target.z - Math.min((from + to) / 2, from + reach);
+    const ahead = Math.min((from + to) / 2, from + reach);
+    const x = camera.target.x + Math.sin(camera.heading) * ahead;
+    const z = camera.target.z - Math.cos(camera.heading) * ahead;
     sun.target.position.set(x, 0, z);
     sun.position.set(x - reach * 0.8, reach * day.sunHeight, z + reach * 0.55);
     const s = sun.shadow.camera;
@@ -752,6 +753,7 @@ export function createMatchView(
       });
       goods.begin();
       markers.begin(badgePixels(camera.distance), gameMs);
+      people.heading = buildings.heading = camera.heading;
       people.frame(units, nowMs, frustum, goods, pace, gameMs);
       landscape.begin(gameMs, frustum);
       buildings.frame(gameMs, goods, markers, frustum);
@@ -886,6 +888,9 @@ export function createMatchView(
       pace = next;
     },
     focusOn: (x, y) => camera.focusOn(x, y),
+    heading: () => camera.heading,
+    turn: steps => camera.turn(steps),
+    faceNorth: () => camera.faceNorth(),
     holdCamera: held => camera.hold(held),
     workBeat: id => people.workBeat(id),
     viewCorners() {

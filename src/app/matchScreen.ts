@@ -460,6 +460,8 @@ export async function runMatch(
           fog: () => view.fog(),
           viewCorners: () => view.viewCorners(),
           focusOn: (x, y) => view.focusOn(x, y),
+          heading: () => view.heading(),
+          faceNorth: () => view.faceNorth(),
           orderArmed: () => controls.orderArmed(),
           order: (x, y, secondary, px, py, queue) =>
             controls.orderAtMapPoint(x, y, secondary, px, py, queue),

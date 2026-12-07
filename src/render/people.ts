@@ -33,7 +33,6 @@ import * as Order from '../sim/ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
 import type {PeopleLayer} from './art/peopleLayer.ts';
-import {PITCH} from './camera.ts';
 import {fieldAt, fieldSpot, type Field, type FieldSpot} from './fieldSpot.ts';
 import {fishingSpot, type FishingSpot} from './fishingSpot.ts';
 import type {Fog} from './fog.ts';
@@ -41,7 +40,13 @@ import {Footprints} from './footprints.ts';
 import {gatherSpot} from './gatherSpot.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {Handover} from './handover.ts';
-import {BAR_BACK, HEALTH_COLOURS, healthBand} from './healthBar.ts';
+import {
+  BAR_BACK,
+  barGeometry,
+  barMatrix,
+  HEALTH_COLOURS,
+  healthBand,
+} from './healthBar.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
 import {Instances} from './instances.ts';
 import {
@@ -165,6 +170,8 @@ export class People {
   #viewer: Owner;
   #rings: Instances;
   #bars: Instances;
+  /** Which way the camera looks (Camera.heading), for the bars to face it. */
+  heading = 0;
   /** The prints of those who walk. */
   readonly prints: Footprints;
   #art: PeopleLayer;
@@ -224,10 +231,9 @@ export class People {
       }),
       {shadows: false},
     );
-    // A unit square from its left edge, leant back to face the camera, and
-    // drawn over whatever stands in front.
+    // Faced to the camera, and drawn over whatever stands in front.
     this.#bars = new Instances(
-      new THREE.PlaneGeometry(1, 1).translate(0.5, 0, 0).rotateX(-PITCH),
+      barGeometry(),
       new THREE.MeshBasicMaterial({
         depthTest: false,
         depthWrite: false,
@@ -269,13 +275,12 @@ export class People {
     left: number,
     matrix: THREE.Matrix4,
   ): void {
-    const from = x - BAR_WIDE / 2;
-    // The tilt gave the square depth, which shrinks with its height.
-    matrix.makeScale(BAR_WIDE + 0.04, BAR_HIGH + 0.04, BAR_HIGH + 0.04);
-    matrix.setPosition(from - 0.02, y, z);
+    const from = -BAR_WIDE / 2;
+    const {heading} = this;
+    const [wide, high] = [BAR_WIDE + 0.04, BAR_HIGH + 0.04];
+    barMatrix(matrix, x, y, z, from - 0.02, wide, high, heading);
     this.#bars.add(matrix, BAR_BACK);
-    matrix.makeScale(BAR_WIDE * left, BAR_HIGH, BAR_HIGH);
-    matrix.setPosition(from, y, z);
+    barMatrix(matrix, x, y, z, from, BAR_WIDE * left, BAR_HIGH, heading);
     this.#bars.add(matrix, HEALTH_COLOURS[healthBand(left)]);
   }
 

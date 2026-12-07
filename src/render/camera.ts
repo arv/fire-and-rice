@@ -1,9 +1,15 @@
 /**
- * The camera: top-down at an angle, square to the grid, over a point on the
- * ground. The wheel zooms toward the pointer, and over the last of the way
- * in it brings the camera down to look along the ground; the arrow keys, a
- * middle drag and, in full screen, the screen's edges pan. A finger drags the
- * ground with it, and two pinch it nearer or further.
+ * The camera: top-down at an angle over a point on the ground, looking north
+ * until it is turned. The wheel zooms toward the pointer, and over the last
+ * of the way in it brings the camera down to look along the ground; the
+ * arrow keys, a middle drag and, in full screen, the screen's edges pan, up
+ * the screen always being away from the camera. A finger drags the ground
+ * with it, and two pinch it nearer or further and twist it round.
+ *
+ * It turns about the ground it looks at: an Alt (Option) middle drag, a
+ * twist of two fingers, and steps of an eighth (`turn`, which the order keys'
+ * owner calls: input/controls.ts). The heading is the view's alone: nothing
+ * in the world or its saves knows it.
  */
 import * as THREE from 'three';
 import {MAX_HEIGHT, WATER_BED_MIN} from '../sim/defs/terrain.ts';
@@ -47,6 +53,17 @@ const KEY_PAN = 0.9;
  * and up and down, in radians. */
 const LEAN_SIDE = (3 * Math.PI) / 180;
 const LEAN_UP = (1.2 * Math.PI) / 180;
+/** How far a key turns the camera, in radians: an eighth of a turn. */
+export const TURN_STEP = Math.PI / 4;
+/** How fast a step's turn is made: the share of it left after a second is
+ * e to the minus this. */
+const TURN_EASE = 12;
+/** Radians a pixel of an Alt middle drag turns the camera: a turn for about
+ * a thousand pixels. */
+export const DRAG_TURN = 0.006;
+/** How far two fingers twist on the screen before the ground turns with
+ * them, in radians: less is the wobble of a pinch. */
+export const TWIST_FROM = (10 * Math.PI) / 180;
 /** As low and as high as the land lies (sim/defs/terrain.ts). */
 const LAND = {low: WATER_BED_MIN, high: MAX_HEIGHT};
 /** How far past the play square's edge the middle of the view may go. */
@@ -55,10 +72,16 @@ const PAN_SLACK = 4;
 /** The camera distance at which the whole play square is in view with the
  * camera over its middle, for a view `aspect` times as wide as it is high.
  * The map editor's limit. */
-export function wholeMapDistance(play: number, aspect: number): number {
+export function wholeMapDistance(
+  play: number,
+  aspect: number,
+  heading = 0,
+): number {
   const half = Math.tan((FOV * Math.PI) / 360);
-  // Half the square's side, with a little margin.
-  const h = play * 0.52;
+  // Half the side of the square that holds the play square as turned, with
+  // a little margin.
+  const h =
+    play * 0.52 * (Math.abs(Math.cos(heading)) + Math.abs(Math.sin(heading)));
   // A point z toward the camera lies d - z·cos(pitch) deep, sits z·sin(pitch)
   // off the middle up the screen and its x across. The near corners are the
   // ones that bind, being the closest.
@@ -76,6 +99,34 @@ const PAN_KEYS: Record<string, readonly [number, number]> = {
   ArrowRight: [1, 0],
 };
 
+/** A move on the screen, `x` to the right and `z` down it, as a move over the
+ * ground seen from `heading`: down the screen is toward the camera. */
+export function screenToGround(
+  x: number,
+  z: number,
+  heading: number,
+): {x: number; z: number} {
+  const cos = Math.cos(heading);
+  const sin = Math.sin(heading);
+  return {x: x * cos - z * sin, z: x * sin + z * cos};
+}
+
+/** An angle brought into -pi..pi. */
+function wrap(angle: number): number {
+  return angle - 2 * Math.PI * Math.round(angle / (2 * Math.PI));
+}
+
+interface Point {
+  x: number;
+  y: number;
+}
+
+/** Something that has hold of the ground: where it was last seen, and for an
+ * Alt middle drag, that it turns the camera rather than pans it. */
+interface Grip extends Point {
+  turns: boolean;
+}
+
 export class Camera {
   readonly three = new THREE.PerspectiveCamera(FOV, 1, 0.5, 900);
   /** The point on the ground in the middle of the view. */
@@ -83,8 +134,17 @@ export class Camera {
   distance = START_DISTANCE;
   #held = new Set<string>();
   /** What has hold of the ground, by pointer: the middle button and every
-   * finger on the map, each where it was last seen. */
-  #grips = new Map<number, {x: number; y: number}>();
+   * finger on the map. */
+  #grips = new Map<number, Grip>();
+  /** Which way it looks, in radians clockwise from north as seen from above:
+   * not kept to one turn, so that easing to a step never goes the long way.
+   * Read it through `heading`. */
+  #heading = 0;
+  /** The heading a key's step is easing toward, or null. */
+  #goal: number | null = null;
+  /** How far two fingers have twisted since they came down, on the screen
+   * and on the ground, and whether that was far enough to turn the ground. */
+  #twist = {screen: 0, ground: 0, on: false};
   /** The shell has a drag of its own: the grips move nothing. */
   #still = false;
   #canvas: HTMLCanvasElement;
@@ -133,7 +193,12 @@ export class Camera {
           e.preventDefault();
           canvas.setPointerCapture(e.pointerId);
         }
-        this.#grips.set(e.pointerId, {x: e.clientX, y: e.clientY});
+        this.#grips.set(e.pointerId, {
+          x: e.clientX,
+          y: e.clientY,
+          turns: !finger && e.altKey,
+        });
+        this.#twist = {screen: 0, ground: 0, on: false};
       },
       {signal},
     );
@@ -142,6 +207,15 @@ export class Camera {
       e => {
         const grip = this.#grips.get(e.pointerId);
         if (!grip) return;
+        if (grip.turns) {
+          const dx = e.clientX - grip.x;
+          grip.x = e.clientX;
+          grip.y = e.clientY;
+          // A turntable: the near ground goes the way the pointer does, so
+          // a drag to the right turns the view to the right, as E does.
+          if (!this.#still) this.#turnBy(dx * DRAG_TURN);
+          return;
+        }
         const was = this.#grasp();
         grip.x = e.clientX;
         grip.y = e.clientY;
@@ -152,12 +226,18 @@ export class Camera {
           this.zoom(was.spread / is.spread, was.x, was.y);
         }
         const held = this.#groundAt(was.x, was.y);
+        const twist = this.#twisted(was.pair, is.pair);
+        // Turned about what it looks at, then carried until the ground
+        // between the fingers is under them again: turned about that.
+        if (twist !== 0) this.#turnBy(twist);
         if (held) this.#bring(held, is.x, is.y);
       },
       {signal},
     );
-    const letGo = (e: PointerEvent): void =>
-      void this.#grips.delete(e.pointerId);
+    const letGo = (e: PointerEvent): void => {
+      if (this.#grips.delete(e.pointerId))
+        this.#twist = {screen: 0, ground: 0, on: false};
+    };
     canvas.addEventListener('pointerup', letGo, {signal});
     canvas.addEventListener('pointercancel', letGo, {signal});
     canvas.addEventListener('lostpointercapture', letGo, {signal});
@@ -189,6 +269,37 @@ export class Camera {
     );
     this.#edge = watchEdges(signal, () => this.gripped);
     this.apply();
+  }
+
+  /** Which way it looks, in radians from 0 to a whole turn, clockwise from
+   * north as seen from above: 0 looks north, a quarter turn east. */
+  get heading(): number {
+    const turn = 2 * Math.PI;
+    return ((this.#heading % turn) + turn) % turn;
+  }
+
+  /** Look this way at once: radians clockwise from north. */
+  setHeading(heading: number): void {
+    this.#goal = null;
+    this.#heading = heading;
+    this.apply();
+  }
+
+  /** Turn by whole steps (TURN_STEP), to the right for more than nothing:
+   * the view swings round what it looks at over a moment. From between two
+   * steps, the first is to the next one along. */
+  turn(steps: number): void {
+    if (steps === 0) return;
+    const from = (this.#goal ?? this.#heading) / TURN_STEP;
+    // A hair's breadth either side of a step counts as on it.
+    const at = steps > 0 ? Math.floor(from + 1e-6) : Math.ceil(from - 1e-6);
+    this.#goal = (at + steps) * TURN_STEP;
+  }
+
+  /** Swing back round to look north, the short way. */
+  faceNorth(): void {
+    const turn = 2 * Math.PI;
+    this.#goal = Math.round(this.#heading / turn) * turn;
   }
 
   /** How far down it looks, in radians: PITCH, less as it comes down. */
@@ -238,8 +349,19 @@ export class Camera {
     this.#still = still;
   }
 
-  /** Move by the held keys and the screen's edges. */
+  /** Move by the held keys and the screen's edges, and turn on toward a
+   * step. */
   step(dtSeconds: number): void {
+    if (this.#goal !== null) {
+      const left = this.#goal - this.#heading;
+      const next =
+        Math.abs(left) < 1e-4
+          ? this.#goal
+          : this.#heading + left * (1 - Math.exp(-TURN_EASE * dtSeconds));
+      if (next === this.#goal) this.#goal = null;
+      this.#heading = next;
+      this.apply();
+    }
     let x = 0;
     let z = 0;
     for (const code of this.#held) {
@@ -255,7 +377,8 @@ export class Camera {
     }
     if (x !== 0 || z !== 0) {
       const speed = this.distance * KEY_PAN * dtSeconds;
-      this.#pan(x * speed, z * speed);
+      const ground = screenToGround(x * speed, z * speed, this.#heading);
+      this.#pan(ground.x, ground.z);
     }
   }
 
@@ -285,7 +408,7 @@ export class Camera {
 
   setDistance(distance: number): void {
     const furthest = this.#wholeMap
-      ? wholeMapDistance(this.#area.play, this.three.aspect)
+      ? wholeMapDistance(this.#area.play, this.three.aspect, this.#heading)
       : MAX_DISTANCE;
     this.distance = THREE.MathUtils.clamp(distance, MIN_DISTANCE, furthest);
     this.apply();
@@ -321,15 +444,74 @@ export class Camera {
     this.#off.abort();
   }
 
-  /** The middle of the grips, and how far from it they are on average: zero
-   * for one alone. */
-  #grasp(): {x: number; y: number; spread: number} {
+  /** The middle of the grips, how far from it they are on average (zero for
+   * one alone), and the first two where they are now (null for one alone). */
+  #grasp(): {
+    x: number;
+    y: number;
+    spread: number;
+    pair: readonly [Point, Point] | null;
+  } {
     const grips = [...this.#grips.values()];
-    const mean = (of: (grip: {x: number; y: number}) => number): number =>
+    const mean = (of: (grip: Grip) => number): number =>
       grips.reduce((sum, grip) => sum + of(grip), 0) / grips.length;
     const x = mean(grip => grip.x);
     const y = mean(grip => grip.y);
-    return {x, y, spread: mean(grip => Math.hypot(grip.x - x, grip.y - y))};
+    const [a, b] = grips;
+    return {
+      x,
+      y,
+      spread: mean(grip => Math.hypot(grip.x - x, grip.y - y)),
+      pair:
+        a && b
+          ? [
+              {x: a.x, y: a.y},
+              {x: b.x, y: b.y},
+            ]
+          : null,
+    };
+  }
+
+  /** Which way the ground under the second of two client points lies from
+   * the ground under the first, clockwise from east as seen from above; null
+   * if either is off the ground. On the ground, not the screen: a slanted
+   * view squashes a twist on the screen, and the ground has to keep up with
+   * the fingers. */
+  #bearing(pair: readonly [Point, Point]): number | null {
+    const a = this.#groundAt(pair[0].x, pair[0].y);
+    const b = this.#groundAt(pair[1].x, pair[1].y);
+    return a && b ? Math.atan2(b.z - a.z, b.x - a.x) : null;
+  }
+
+  /** How far to turn for fingers that went from `was` to `is`: nothing
+   * until they have twisted TWIST_FROM on the screen since they came down,
+   * then all they have twisted on the ground at once, and as much as they go
+   * after. The ground turns with them: clockwise is to the left. */
+  #twisted(
+    was: readonly [Point, Point] | null,
+    is: readonly [Point, Point] | null,
+  ): number {
+    if (!was || !is) return 0;
+    const from = this.#bearing(was);
+    const to = this.#bearing(is);
+    const ground = from === null || to === null ? 0 : wrap(to - from);
+    const twist = this.#twist;
+    if (twist.on) return -ground;
+    const screen = (pair: readonly [Point, Point]): number =>
+      Math.atan2(pair[1].y - pair[0].y, pair[1].x - pair[0].x);
+    twist.screen += wrap(screen(is) - screen(was));
+    twist.ground += ground;
+    if (Math.abs(twist.screen) < TWIST_FROM) return 0;
+    twist.on = true;
+    return -twist.ground;
+  }
+
+  /** Turn at once, by radians: a drag or a twist, which takes over from a
+   * key's step. */
+  #turnBy(radians: number): void {
+    this.#goal = null;
+    this.#heading += radians;
+    this.apply();
   }
 
   #ray(clientX: number, clientY: number): THREE.Ray {
@@ -393,12 +575,14 @@ export class Camera {
       this.#lowered *
       Math.max(0, heightAt(this.#area, this.target.x, this.target.z));
     const pitch = this.pitch + this.#lean.y * LEAN_UP;
-    const side = this.#lean.x * LEAN_SIDE;
+    // Behind what it looks at, as seen from the heading: south of it when it
+    // looks north. A backdrop leans to the side, the other way.
+    const behind = this.#heading - this.#lean.x * LEAN_SIDE;
     const back = Math.cos(pitch) * this.distance;
     const eye = this.three.position.set(
-      this.target.x + Math.sin(side) * back,
+      this.target.x - Math.sin(behind) * back,
       this.target.y + Math.sin(pitch) * this.distance,
-      this.target.z + Math.cos(side) * back,
+      this.target.z + Math.cos(behind) * back,
     );
     // And it goes over a hill that stands under it, not through it. An `eye`
     // stands where it says, and looks down as far as it says.

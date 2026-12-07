@@ -433,6 +433,8 @@ export class Buildings implements Piles {
   #glow: FireGlow;
   /** The bars over the hurt buildings in sight (healthBar.ts). */
   #bars = new BuildingBars();
+  /** Which way the camera looks (Camera.heading), for the bars to face it. */
+  heading = 0;
   /** What the models are drawn with: the ghost is too. */
   readonly art: BuildingLayer;
   /** The room each good takes. */
@@ -930,6 +932,7 @@ export class Buildings implements Piles {
     this.#now = nowMs / 1000;
     this.#dust.time(nowMs);
     this.#glow.begin(nowMs, frustum);
+    this.#bars.heading = this.heading;
     this.#bars.begin();
     this.art.begin();
     this.art.water.frame(nowMs);

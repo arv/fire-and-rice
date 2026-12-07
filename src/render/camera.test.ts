@@ -3,25 +3,29 @@ import * as THREE from 'three';
  * The camera's held keys and middle drag: whatever takes the page away from
  * the player, the camera must not keep going on its own. And a finger's
  * drag and two fingers' pinch, which keep the ground under them. And the
- * last of the way in, which brings the camera down onto the land.
+ * last of the way in, which brings the camera down onto the land. And the
+ * camera turned: up the screen is still away, and the pointer still on the
+ * ground drawn under it.
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {blankMap, type GameMap} from '../sim/map.ts';
 import {
   Camera,
+  DRAG_TURN,
   LOW_PITCH,
   LOWER_FROM,
   MAX_DISTANCE,
   MIN_DISTANCE,
   PITCH,
+  TURN_STEP,
 } from './camera.ts';
-import {heightAt} from './heights.ts';
+import {heightAt, heightRange, rayGround} from './heights.ts';
 
 const W = 1600;
 const H = 900;
 
 let win: EventTarget;
-let doc: EventTarget & {hidden: boolean};
+let doc: EventTarget & {hidden: boolean; fullscreenElement: object | null};
 let canvas: HTMLCanvasElement & EventTarget;
 let map: GameMap;
 let camera: Camera;
@@ -602,5 +606,276 @@ describe('a backdrop’s eye', () => {
     // Where it says, whatever the ground: its angle is the picture's.
     expect(backdrop.three.position.y).toBeCloseTo(3 * Math.sin(pitch), 6);
     backdrop.dispose();
+  });
+});
+
+describe('turned', () => {
+  const TURN = 2 * Math.PI;
+  const degrees = (d: number): number => (d * Math.PI) / 180;
+  /** The headings the camera is tried at: the four asked for, and west. */
+  const HEADINGS = [0, 90, 135, 180, 270].map(degrees);
+
+  /** Where a point of the ground is drawn, in pixels. */
+  function toScreen(x: number, z: number, high = 0): {x: number; y: number} {
+    const at = new THREE.Vector3(x, high, z).project(camera.three);
+    return {x: ((at.x + 1) / 2) * W, y: ((1 - at.y) / 2) * H};
+  }
+  const fromMiddle = (p: {x: number; y: number}): number =>
+    Math.hypot(p.x - W / 2, p.y - H / 2);
+  /** Step a second at a time until a turn under way is made. */
+  function settle(): void {
+    for (let i = 0; i < 20; i++) camera.step(0.1);
+  }
+
+  it('pans up the screen as away from the camera, and right as right', () => {
+    for (const heading of HEADINGS) {
+      camera.setHeading(heading);
+      for (const [code, x, y] of [
+        ['ArrowUp', 0, -1],
+        ['ArrowDown', 0, 1],
+        ['ArrowLeft', -1, 0],
+        ['ArrowRight', 1, 0],
+      ] as const) {
+        // The ground that way on the screen comes toward the middle of it,
+        // along the key's own line.
+        const there = groundAt(W / 2 + x * 200, H / 2 + y * 200)!;
+        const before = toScreen(there.x, there.z);
+        down(code);
+        camera.step(0.1);
+        up(code);
+        const after = toScreen(there.x, there.z);
+        const what = `${code} at ${heading}`;
+        expect(fromMiddle(after), what).toBeLessThan(fromMiddle(before) - 50);
+        if (x === 0) expect(after.x, what).toBeCloseTo(W / 2, 3);
+        else expect(after.y, what).toBeCloseTo(H / 2, 3);
+      }
+    }
+  });
+
+  it('is pushed by the screen’s edge the way that edge lies', () => {
+    doc.fullscreenElement = {};
+    camera.setHeading(degrees(135));
+    const there = groundAt(W / 2, H / 2 - 200)!;
+    const before = toScreen(there.x, there.z);
+    fire(win, 'pointermove', {
+      pointerType: 'mouse',
+      clientX: W / 2,
+      clientY: 2,
+    });
+    camera.step(0.2);
+    const after = toScreen(there.x, there.z);
+    expect(after.x).toBeCloseTo(W / 2, 3);
+    expect(after.y).toBeGreaterThan(before.y + 50);
+  });
+
+  it('looks the way its heading says: clockwise from north', () => {
+    for (const heading of HEADINGS) {
+      camera.setHeading(heading);
+      const ahead = groundAt(W / 2, H / 4)!;
+      const x = ahead.x - camera.target.x;
+      const z = ahead.z - camera.target.z;
+      const long = Math.hypot(x, z);
+      // North is less z, east more x.
+      expect(x / long).toBeCloseTo(Math.sin(heading), 6);
+      expect(z / long).toBeCloseTo(-Math.cos(heading), 6);
+    }
+  });
+
+  it('turns about the ground it looks at, a step over a moment', () => {
+    const middle = groundAt(W / 2, H / 2);
+    const high = camera.three.position.y;
+    camera.turn(1);
+    camera.step(1 / 60);
+    // Under way, not there at once.
+    expect(camera.heading).toBeGreaterThan(0);
+    expect(camera.heading).toBeLessThan(TURN_STEP / 2);
+    expectGround(middle, W / 2, H / 2);
+    settle();
+    expect(camera.heading).toBe(TURN_STEP);
+    expectGround(middle, W / 2, H / 2);
+    expect(camera.three.position.y).toBeCloseTo(high, 9);
+  });
+
+  it('steps by eighths, from between two to the next along', () => {
+    camera.turn(1);
+    camera.turn(1);
+    settle();
+    expect(camera.heading).toBeCloseTo(2 * TURN_STEP, 9);
+    camera.setHeading(degrees(30));
+    camera.turn(1);
+    settle();
+    expect(camera.heading).toBeCloseTo(TURN_STEP, 9);
+    camera.setHeading(degrees(30));
+    camera.turn(-1);
+    settle();
+    expect(camera.heading).toBe(0);
+    camera.turn(-1);
+    settle();
+    expect(camera.heading).toBeCloseTo(TURN - TURN_STEP, 9);
+  });
+
+  it('goes back to north the short way', () => {
+    for (const from of [degrees(350), degrees(10), degrees(135), -TURN]) {
+      camera.setHeading(from);
+      const most = Math.min(camera.heading, TURN - camera.heading);
+      camera.faceNorth();
+      for (let i = 0; i < 20; i++) {
+        camera.step(0.1);
+        const off = Math.min(camera.heading, TURN - camera.heading);
+        expect(off).toBeLessThanOrEqual(most + 1e-9);
+      }
+      expect(camera.heading).toBe(0);
+    }
+  });
+
+  describe('by an Alt middle drag', () => {
+    const drag = (alt: boolean, by: number): void => {
+      fire(canvas, 'pointerdown', {
+        button: 1,
+        pointerId: 1,
+        altKey: alt,
+        clientX: W / 2,
+        clientY: H / 2,
+      });
+      fire(canvas, 'pointermove', {
+        pointerId: 1,
+        clientX: W / 2 + by,
+        clientY: H / 2 + 40,
+      });
+      fire(canvas, 'pointerup', {button: 1, pointerId: 1});
+    };
+
+    it('turns as far as it goes across, the ground going with it', () => {
+      const looked = camera.target.clone();
+      const near = groundAt(W / 2, H * 0.8)!;
+      drag(true, 100);
+      expect(camera.heading).toBeCloseTo(100 * DRAG_TURN, 9);
+      expect(camera.target).toEqual(looked);
+      expect(toScreen(near.x, near.z).x).toBeGreaterThan(W / 2 + 20);
+    });
+
+    it('without Alt pans and does not turn', () => {
+      drag(false, 100);
+      expect(camera.heading).toBe(0);
+    });
+
+    it('turns nothing while the shell holds the camera', () => {
+      camera.hold(true);
+      drag(true, 100);
+      expect(camera.heading).toBe(0);
+    });
+  });
+
+  describe('by two fingers', () => {
+    const finger = (type: string, id: number, x: number, y: number): void =>
+      fire(canvas, type, {
+        pointerType: 'touch',
+        button: 0,
+        pointerId: id,
+        clientX: x,
+        clientY: y,
+      });
+    /** Both fingers, 100 pixels from (800, 450) either side, twisted this
+     * many degrees clockwise on the screen, one finger after the other. */
+    const twist = (d: number): void => {
+      const c = 100 * Math.cos(degrees(d));
+      const s = 100 * Math.sin(degrees(d));
+      finger('pointermove', 1, 800 - c, 450 - s);
+      finger('pointermove', 2, 800 + c, 450 + s);
+    };
+
+    /** How far, in degrees, the line from the ground that was under the
+     * first finger to the ground that was under the second is drawn turned
+     * from the line between the fingers, twisted `d` degrees. */
+    const lag = (
+      first: {x: number; z: number},
+      second: {x: number; z: number},
+      d: number,
+    ): number => {
+      const a = toScreen(first.x, first.z);
+      const b = toScreen(second.x, second.z);
+      const drawn = (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
+      return Math.abs(drawn - d);
+    };
+
+    it('turn the ground with them about their middle', () => {
+      const middle = groundAt(800, 450);
+      const first = groundAt(700, 450)!;
+      const second = groundAt(900, 450)!;
+      finger('pointerdown', 1, 700, 450);
+      finger('pointerdown', 2, 900, 450);
+      for (let d = 5; d <= 40; d += 5) twist(d);
+      // Clockwise on the screen turns the view to the left.
+      // Further on the ground than on the screen, which squashes it.
+      expect(camera.heading).toBeGreaterThan(TURN - degrees(90));
+      expect(camera.heading).toBeLessThan(TURN - degrees(40));
+      expectGround(middle, 800, 450);
+      // And the ground between them turns as far as they do. (Not quite
+      // under each: the pinch keeps their spread on the screen, and turned
+      // ground is drawn shorter.)
+      expect(lag(first, second, 40)).toBeLessThan(0.01);
+    });
+
+    it('do not turn it for the wobble of a pinch', () => {
+      finger('pointerdown', 1, 700, 450);
+      finger('pointerdown', 2, 900, 450);
+      twist(5);
+      twist(-4);
+      twist(6);
+      expect(camera.heading).toBe(0);
+    });
+
+    it('turn it from where they came down, once they twist far enough', () => {
+      const first = groundAt(700, 450)!;
+      const second = groundAt(900, 450)!;
+      finger('pointerdown', 1, 700, 450);
+      finger('pointerdown', 2, 900, 450);
+      twist(-5);
+      expect(camera.heading).toBe(0);
+      twist(-25);
+      expect(camera.heading).toBeGreaterThan(degrees(15));
+      expect(lag(first, second, -25)).toBeLessThan(0.01);
+    });
+
+    it('turn nothing while the shell holds the camera', () => {
+      camera.hold(true);
+      finger('pointerdown', 1, 700, 450);
+      finger('pointerdown', 2, 900, 450);
+      for (let d = 5; d <= 40; d += 5) twist(d);
+      expect(camera.heading).toBe(0);
+    });
+  });
+
+  it('picks the tile drawn under the pointer, whatever the heading', () => {
+    // A hill in view, to be seen over and round.
+    for (let y = 50; y < 60; y++) {
+      for (let x = 50; x < 60; x++) map.height[y * map.size + x] = 3;
+    }
+    camera.focusOn(56, 56);
+    const range = heightRange(map);
+    const ray = new THREE.Raycaster();
+    for (const heading of HEADINGS) {
+      camera.setHeading(heading);
+      // On the hill's top, which is in sight from every side.
+      for (const [tx, ty] of [
+        [52, 52],
+        [57, 51],
+        [51, 57],
+        [56, 56],
+      ] as const) {
+        const high = heightAt(map, tx + 0.5, ty + 0.5);
+        const drawn = toScreen(tx + 0.5, ty + 0.5, high);
+        ray.setFromCamera(
+          new THREE.Vector2((drawn.x / W) * 2 - 1, -(drawn.y / H) * 2 + 1),
+          camera.three,
+        );
+        const hit = rayGround(map, ray.ray.origin, ray.ray.direction, range);
+        const what = `${tx},${ty} at ${heading}`;
+        expect(hit && [Math.floor(hit.x), Math.floor(hit.y)], what).toEqual([
+          tx,
+          ty,
+        ]);
+      }
+    }
   });
 });

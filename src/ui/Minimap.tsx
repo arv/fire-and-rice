@@ -3,6 +3,10 @@
  * outline over it. A click or a drag takes the camera there. It also takes
  * orders as the map does: the right button, or any click while an order is
  * armed.
+ *
+ * It stays north up however the camera is turned: only the outline turns.
+ * Beside it a compass needle points where north is in the view, and a press
+ * on it turns the camera back to look that way.
  */
 import {For, onCleanup, onMount, Show, type JSX} from 'solid-js';
 import type {SabReader} from '../protocol/sabLayout';
@@ -32,6 +36,8 @@ export interface MinimapSource {
   fog: MatchView['fog'];
   viewCorners: MatchView['viewCorners'];
   focusOn: MatchView['focusOn'];
+  heading: MatchView['heading'];
+  faceNorth: MatchView['faceNorth'];
   /** Whether a plain click is an order just now. */
   orderArmed(): boolean;
   /** An order at a tile, given by the pointer at (px, py). */
@@ -115,6 +121,7 @@ export function Minimap(props: {
 }): JSX.Element {
   let canvas!: HTMLCanvasElement;
   let outline!: SVGPolygonElement;
+  let needle!: HTMLSpanElement;
   const map = (): MinimapSource['world']['map'] => props.source.world.map;
   const origin = (): number => playMin(map());
 
@@ -124,6 +131,7 @@ export function Minimap(props: {
     const picture = context.createImageData(side, side);
     let paintedAt = -Infinity;
     let corners = '';
+    let heading = 0;
     let frame = 0;
     // Kept whether or not it shows, so that turning it on shows the past.
     const traffic = new TrafficHeat(props.source.world.map);
@@ -158,6 +166,12 @@ export function Minimap(props: {
         corners = next;
         outline.setAttribute('points', next);
       }
+      // North is as far to the left of up as the camera has turned right.
+      const turned = source.heading();
+      if (turned !== heading) {
+        heading = turned;
+        needle.style.rotate = `${-turned}rad`;
+      }
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
@@ -187,8 +201,8 @@ export function Minimap(props: {
             tip={{
               title: 'Minimap',
               text: props.orders
-                ? 'Click or drag to move the camera. Right-click sends the selected people there, as does a click while an order waits.'
-                : 'Click or drag to move the camera.',
+                ? 'Click or drag to move the camera. Right-click sends the selected people there, as does a click while an order waits. North is up, however the camera is turned.'
+                : 'Click or drag to move the camera. North is up, however the camera is turned.',
             }}
           >
             ?
@@ -209,6 +223,19 @@ export function Minimap(props: {
               )}
             </For>
           </div>
+          <TipButton
+            class="compass"
+            aria-label="Face north"
+            tip={{
+              title: 'Face north',
+              text: 'The needle points north in the view. Press it, or N, to turn the camera back to look north. Q and E turn it, as do an Alt (Option) middle drag and a twist of two fingers.',
+            }}
+            onClick={() => props.source.faceNorth()}
+          >
+            <span ref={needle} class="needle">
+              <Glyph name="compass" />
+            </span>
+          </TipButton>
         </div>
         <div class="minimap panel">
           <canvas

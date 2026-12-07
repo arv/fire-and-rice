@@ -145,7 +145,11 @@ function harness(canOrder = true) {
     focusOn: () => {},
     holdCamera: held => (cameraHeld = held),
     fog: () => fog,
+    turn: steps => void turns.push(steps),
+    faceNorth: () => void turns.push('north'),
   };
+  /** What the camera was asked to turn by, in steps, or back to north. */
+  const turns: (number | 'north')[] = [];
   /** Whether the controls have taken the drag from the camera. */
   let cameraHeld = false;
   /** The building the view was last told to show in hand. */
@@ -198,6 +202,7 @@ function harness(canOrder = true) {
     controls,
     sent,
     key,
+    turns,
     /** Whether the select band is showing. */
     bandShown: () => made[0]!.hidden === false,
     /** Whether the camera has been told to keep still. */
@@ -747,6 +752,41 @@ describe('playback', () => {
     h.right(30, 40);
     expect(orderMode()).toBeNull();
     expect(h.sent).toEqual([]);
+  });
+});
+
+describe('the camera’s turning keys', () => {
+  it('turn it left and right a step, and back to north', () => {
+    const h = setup();
+    expect(h.key('q')).toBe(true);
+    h.key('e');
+    h.key('e', {repeat: true});
+    h.key('n');
+    expect(h.turns).toEqual([-1, 1, 1, 'north']);
+  });
+
+  it('turn it with people selected, whose orders have other letters', () => {
+    const h = mixed();
+    h.type('qen');
+    expect(h.turns).toEqual([-1, 1, 'north']);
+    expect(h.sent).toEqual([]);
+    expect(orderMode()).toBeNull();
+  });
+
+  it('are a build chord’s letters while it lasts', () => {
+    const h = setup();
+    h.type('bmq');
+    expect(placing()).toBe(BuildingTypeId.quarry);
+    expect(h.turns).toEqual([]);
+  });
+
+  it('are the browser’s with Ctrl, Meta or Alt, and a text field’s', () => {
+    const h = setup();
+    h.key('q', {ctrlKey: true});
+    h.key('e', {metaKey: true});
+    h.key('n', {altKey: true});
+    h.key('q', {}, {tagName: 'INPUT'});
+    expect(h.turns).toEqual([]);
   });
 });
 

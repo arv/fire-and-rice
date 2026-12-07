@@ -1097,6 +1097,12 @@
     padding: 0;
   }
 
+  /* The needle turns about its middle, the button stays still. */
+  .compass .needle {
+    display: grid;
+    place-items: center;
+  }
+
   /* Nothing to press, so <Info> undresses it (theme.css): dressed again. */
   .minimap-help {
     font-weight: 800;
