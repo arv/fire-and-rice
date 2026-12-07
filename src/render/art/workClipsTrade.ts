@@ -16,7 +16,7 @@ import {
   vec,
 } from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
-import {headAt, headFrom, wield} from './toolSwing.ts';
+import {chokedTo, headAt, headFrom, wield} from './toolSwing.ts';
 
 const TAU = Math.PI * 2;
 
@@ -252,8 +252,7 @@ function forking(rig: Rig, t: number, {tool}: Mover): void {
   const where = headFrom(rig, tool, grip, teeth, [0, -1, 0]);
   // The stack is nearer than the rake is long: his hands go down the handle
   // as the teeth come by him, and its end out behind.
-  const choked = where.at.distanceTo(teeth) - grip.distanceTo(teeth);
-  wield(rig, tool, where, true, Math.min(Math.max(0, choked), 0.55));
+  wield(rig, tool, where, true, Math.min(chokedTo(tool, where, grip), 0.55));
 }
 
 // The merchant.
