@@ -1071,47 +1071,34 @@
 }
 
 /* ——— The minimap ——— */
-/* The map, a diamond in a square (Minimap.tsx), and its buttons in the
-   square's empty corners, as Age of Empires II's are (Erik, 2026-12-07). */
+/* The map, a diamond (Minimap.tsx), and its buttons in a row centred under
+   it (Erik, 2026-12-07), in the square the minimap always took: the diamond
+   gives up the row's height, so nothing beside it moves. */
 .hud .minimap-dock {
-  display: grid;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
   flex: none;
-
-  > * {
-    grid-area: 1 / 1;
-  }
-}
-
-/* As big as the square, over it, and in the way of nothing but its own
-   buttons. */
-.hud .minimap-tools {
-  position: relative;
-  z-index: 1;
   width: var(--dock);
   height: var(--dock);
-  pointer-events: none;
+}
+
+.hud .minimap-tools,
+.hud .minimap-tools .overlays {
+  display: flex;
+  gap: 3px;
+}
+
+.hud .minimap-tools {
+  order: 1;
+  pointer-events: auto;
 
   button {
-    position: absolute;
     justify-content: center;
     width: calc(1.25em + 8px);
     aspect-ratio: 1;
     padding: 0;
-    pointer-events: auto;
-  }
-
-  /* Resources, Traffic and the compass, in the order they are written. */
-  .overlays > button:first-of-type {
-    top: 0;
-    left: 0;
-  }
-  .overlays > button:last-of-type {
-    bottom: 0;
-    left: 0;
-  }
-  .compass {
-    right: 0;
-    bottom: 0;
   }
 
   /* The needle turns about its middle, the button stays still. */
@@ -1122,11 +1109,11 @@
 }
 
 .hud .minimap {
-  /* A square that the map fills, as tall as the build palette across the
-     screen, so that the frames line up. */
+  /* A square that the map fills, turned into the diamond. */
   box-sizing: border-box;
-  flex: none;
-  height: var(--dock);
+  /* What the row under it leaves. */
+  flex: 1 1 0;
+  min-height: 0;
   aspect-ratio: 1;
   display: grid;
   padding: 4px;
