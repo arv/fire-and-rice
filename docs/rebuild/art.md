@@ -886,7 +886,10 @@ A load is taken out of its pile by hand and set down by hand (Erik,
   rise are seen in, and it costs the sim nothing. One sent to another pile at
   once finishes at this one first; if that pile is at the same door it then
   steps round to it (`PILE_PACE` in `people.ts`) and bends as the sim has
-  it reach.
+  it reach. Its rows name the pile from four tiles off; out there its way is
+  still the sim's, and it keeps the trail and makes room for others at a
+  walker's pace. The quicker step it has for standing at the pile
+  (`PILE_CATCH_UP`) grows with how far on to its stand it is (`Hands.near`).
 - **One thing drawn is one good, throughout.** The pile is told the moment
   the hand closes (`Piles.correct`, one fewer) and the moment it opens (one
   more), ahead of the buildings' next slow update; the object is then drawn
@@ -1019,6 +1022,14 @@ on it**):
   standing in hollows down the middle.
 - The centre line wanders less (`pathRibbon.ts`), since walkers keep to the
   middle of the tiles and were being left on the grass beside their own trail.
+- A walker keeps to a track that goes its way beside it (`trailSpot`, since
+  2026-12-07), and is moved to its side only. One it crosses, the end of one
+  and a lone worn tile leave it where it is. They used to draw it on to the
+  nearest of their line, hold it there and let it go behind the sim: at four
+  tenths over or under its pace, and at two and a half times its pace once
+  its rows named a pile, which the first worn tiles are at the doors of. It
+  steps aside for those it meets square to its own way (`people.ts`), not to
+  the way it is drawn going, which the step itself turned.
 - A trail the sim wears in or gives up eases in the paint over 14 s, and out
   over 24 (`PathPaint.step`), thin and broken on the way. Trails there at the
   start are full. How busy a trail is still snaps.

@@ -1,8 +1,16 @@
 /** The people stand still while the game is paused, and keep the game's pace. */
 import * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
-import {SAB_BYTES, SabReader, SabWriter} from '../protocol/sabLayout.ts';
+import {
+  pileFlags,
+  SAB_BYTES,
+  SabReader,
+  SabWriter,
+} from '../protocol/sabLayout.ts';
 import type {UnitRow} from '../protocol/sabLayout.ts';
+import * as Good from '../sim/ids/goodIdEnum.ts';
+import * as PathLevel from '../sim/ids/pathLevelEnum.ts';
+import * as Pile from '../sim/ids/pileIdEnum.ts';
 import * as Action from '../sim/ids/unitActionEnum.ts';
 import * as U from '../sim/ids/unitTypeIdEnum.ts';
 import {blankMap} from '../sim/map.ts';
@@ -10,6 +18,7 @@ import type {PeopleLayer, UnitSeen} from './art/peopleLayer.ts';
 import {Fog} from './fog.ts';
 import type {GoodsLayer} from './goodsLayer.ts';
 import {People} from './people.ts';
+import type {Piles} from './pileSlot.ts';
 
 const row = (x: number, action: number): UnitRow => ({
   id: 1,
@@ -109,16 +118,22 @@ describe('people at the game’s pace', () => {
   });
 });
 
-/** One unit drawn at 60 frames a second while the sim, at 20 ticks a
- * second, puts it where `at` says each tick; `seen` is told each frame. */
+/** One unit, or several, drawn at 60 frames a second while the sim, at 20
+ * ticks a second, puts each where `at` says each tick; `seen` is told each
+ * frame. The tiles of `worn` are trodden to a trail, and `piles` are the
+ * buildings' piles. */
 function drive(
   ticks: number,
-  at: (tick: number) => Partial<UnitRow>,
+  at: (tick: number) => Partial<UnitRow> | readonly Partial<UnitRow>[],
   seen: (people: People, frame: number) => void,
+  worn: readonly (readonly [x: number, y: number])[] = [],
+  piles?: Piles,
 ): void {
   const map = blankMap(64);
+  for (const [x, y] of worn) map.pathLevel[y * map.size + x] = PathLevel.trail;
   const fog = new Fog(64, 0);
   const people = new People(map, fog, 0, layer());
+  if (piles) people.usePiles(piles, () => 0.1);
   const buffer = new ArrayBuffer(SAB_BYTES);
   const writer = new SabWriter(buffer);
   const reader = new SabReader(buffer);
@@ -128,7 +143,11 @@ function drive(
   let now = 0;
   let frame = 0;
   for (let tick = 0; tick < ticks; tick++) {
-    writer.publish([{...row(20, Action.walk), ...at(tick)}], tick + 1);
+    const rows = [at(tick)].flat();
+    writer.publish(
+      rows.map(unit => ({...row(20, Action.walk), ...unit})),
+      tick + 1,
+    );
     for (let f = 0; f < 3; f++) {
       now += 50 / 3;
       reader.poll(now);
@@ -209,5 +228,183 @@ describe('a person who changes direction', () => {
       },
     );
     expect(Math.max(...headings) - Math.min(...headings)).toBeLessThan(1e-9);
+  });
+});
+
+describe('a person who walks where the ground is worn', () => {
+  // A carrier's pace a tick.
+  const step = 0.0675;
+  type Walk = (tick: number) => Partial<UnitRow>;
+  type Tiles = readonly (readonly [x: number, y: number])[];
+  const east: Walk = tick => ({x: 10.5 + tick * step, y: 20.5});
+  /** Diagonally to the middle of the tile (14, 20), and west from there. */
+  const turning: Walk = tick =>
+    tick < 40
+      ? {
+          x: 14.5 + (40 - tick) * step * Math.SQRT1_2,
+          y: 20.5 + (40 - tick) * step * Math.SQRT1_2,
+        }
+      : {x: 14.5 - (tick - 40) * step, y: 20.5};
+  const row = (from: number, to: number): Tiles =>
+    Array.from({length: to - from + 1}, (_, n) => [from + n, 20] as const);
+
+  /** Where it is drawn each frame, and how fast it is drawn going there as
+   * a share of the pace the sim walks it at. */
+  function walked(
+    walk: Walk,
+    worn: Tiles,
+  ): {x: number; z: number; pace: number}[] {
+    const out: {x: number; z: number; pace: number}[] = [];
+    drive(
+      120,
+      walk,
+      people => {
+        const {x, z} = people.drawn[0]!;
+        const last = out.at(-1);
+        const pace = last
+          ? (Math.hypot(x - last.x, z - last.z) * 60) / (step * 20)
+          : 1;
+        out.push({x, z, pace});
+      },
+      worn,
+    );
+    return out;
+  }
+
+  it('is not moved by a lone worn tile, nor by a track it crosses', () => {
+    const column: Tiles = Array.from({length: 9}, (_, n) => [14, 16 + n]);
+    for (const [walk, worn] of [
+      [east, [[14, 20]]],
+      [turning, [[14, 20]]],
+      [east, column],
+    ] as const) {
+      const open = walked(walk, []);
+      const over = walked(walk, worn);
+      for (let i = 0; i < open.length; i++) {
+        expect(over[i]!.x).toBeCloseTo(open[i]!.x, 6);
+        expect(over[i]!.z).toBeCloseTo(open[i]!.z, 6);
+      }
+    }
+  });
+
+  it('goes steadily down a track, straight or slanting', () => {
+    const slant: Tiles = Array.from({length: 14}, (_, n) => [8 + n, 18 + n]);
+    const down: Walk = tick => ({
+      x: 10.5 + tick * step * Math.SQRT1_2,
+      y: 20.5 + tick * step * Math.SQRT1_2,
+    });
+    for (const [walk, worn] of [
+      [east, row(8, 22)],
+      [down, slant],
+    ] as const) {
+      const frames = walked(walk, worn).slice(60);
+      for (let i = 1; i < frames.length; i++) {
+        const {pace} = frames[i]!;
+        expect(pace).toBeGreaterThan(0.9);
+        expect(pace).toBeLessThan(1.1);
+        // No quicker or slower from one frame to the next than a walker
+        // gets in a tenth of a second.
+        expect(Math.abs(pace - frames[i - 1]!.pace)).toBeLessThan(0.03);
+      }
+    }
+  });
+
+  it('is neither held back nor hurried where a track ends', () => {
+    // Off the end of a track, and on to the end of one. The frames of
+    // setting off are left out.
+    for (const worn of [row(8, 14), row(14, 22)]) {
+      for (const {pace} of walked(east, worn).slice(60)) {
+        expect(pace).toBeGreaterThan(0.85);
+        expect(pace).toBeLessThan(1.15);
+      }
+    }
+  });
+});
+
+describe('a carrier on its way to a pile', () => {
+  const step = 0.0675;
+  /** A pile at the door on the tile (20, 20), with a place to stand at it. */
+  const piles: Piles = {
+    slot(
+      doorX,
+      doorY,
+      _pile,
+      _good,
+      _index,
+      _more,
+      _fromX,
+      _fromZ,
+      _place,
+      out,
+    ) {
+      out.x = doorX + 0.5;
+      out.y = 0;
+      out.z = doorY + 0.2;
+      out.turn = 0;
+      out.standX = doorX + 0.5;
+      out.standZ = doorY + 0.6;
+      out.heading = Math.PI;
+      return true;
+    },
+    correct() {},
+  };
+  /** East along a row towards the door, and somebody coming the other way
+   * whom it meets at tick 50, some two and a half tiles short of the door.
+   * Its rows name the pile from four tiles off (PILE_APPROACH), if `sent`. */
+  const meeting =
+    (sent: boolean) =>
+    (tick: number): Partial<UnitRow>[] => {
+      const x = 14.5 + tick * step;
+      const far = 20.5 - x;
+      return [
+        {
+          x,
+          y: 20.5,
+          ...(sent && far <= 4
+            ? {
+                carryGood: Good.log,
+                flags: pileFlags(Pile.outputs),
+                facing: 64,
+                targetDist: Math.round(far * 8),
+              }
+            : {}),
+        },
+        {id: 2, x: 14.5 + (100 - tick) * step, y: 20.5},
+      ];
+    };
+  /** How fast it is drawn going each frame from four tiles off the door, as
+   * a share of the pace the sim walks it at. */
+  function paces(sent: boolean): number[] {
+    const out: number[] = [];
+    let last: {x: number; z: number} | undefined;
+    drive(
+      64,
+      meeting(sent),
+      (people, frame) => {
+        const at = people.drawn.find(unit => unit.id === 1)!;
+        if (last && frame >= 31 * 3) {
+          out.push(
+            (Math.hypot(at.x - last.x, at.z - last.z) * 60) / (step * 20),
+          );
+        }
+        last = {x: at.x, z: at.z};
+      },
+      [],
+      piles,
+    );
+    return out;
+  }
+
+  it('makes room for one it meets as any walker does, without a lurch', () => {
+    // Stepping to the side at four tenths of its pace (SHORE_CATCH_UP)
+    // makes it a twelfth quicker, and no more; nor is it held back.
+    for (const sent of [false, true]) {
+      const drawn = paces(sent);
+      for (let i = 1; i < drawn.length; i++) {
+        expect(drawn[i]).toBeGreaterThan(0.95);
+        expect(drawn[i]).toBeLessThan(1.1);
+        expect(Math.abs(drawn[i]! - drawn[i - 1]!)).toBeLessThan(0.1);
+      }
+    }
   });
 });

@@ -111,7 +111,9 @@ const SHORE_CATCH_UP = 0.4;
 /** For whoever is drawn off the sim's way to a pile and back, the most it
  * steps aside for each step of the sim's: that one stands at the pile while
  * the sim walks its last steps and its first (handover.ts), which is the
- * whole of its pace made up. */
+ * whole of its pace made up. So much at the pile, and the less the further
+ * from it (`Hands.near`): out where its way is still the sim's it keeps to
+ * the trail and makes room for others as anybody walking does. */
 const PILE_CATCH_UP = 1.5;
 /** Tiles a second it steps to a pile from where the sim has it standing: one
  * handed a load at the door it stood at, which the sim gives a second to
@@ -423,17 +425,20 @@ export class People {
       const dead = action === UnitAction.dead;
       const simX = x;
       const simZ = z;
-      // Drawn along the sim's path with its corners rounded. The dead fall
-      // where they were drawn.
-      let trail = 0;
+      // Drawn along the sim's path with its corners rounded, and how far
+      // along it this frame. The dead fall where they were drawn.
+      let wentX = 0;
+      let wentZ = 0;
       if (m) {
         const fromX = m.path.x;
         const fromZ = m.path.z;
         if (!dead) follow(m.path, x, z, dt);
         x = m.path.x;
         z = m.path.z;
-        trail = Math.hypot(x - fromX, z - fromZ);
+        wentX = x - fromX;
+        wentZ = z - fromZ;
       }
+      const trail = Math.hypot(wentX, wentZ);
       const profession = latest.aux[row + professionAt]! as ProfessionId;
       const look =
         latest.aux[row + targetAt]! > 0
@@ -540,17 +545,18 @@ export class People {
         !unitDef(kind).soldier;
       let way: {x: number; y: number} | null = null;
       if (afoot) {
-        way = trailSpot(this.#map, x, z, this.#lines);
+        way = trailSpot(this.#map, x, z, wentX, wentZ, this.#lines);
         // A horse and its leader walk as one: neither makes way for the
         // other.
         const aside = m
           ? stepAside(m, this.#near(m.drawnX, m.drawnZ), this.#partner.get(id))
           : 0;
-        if (m && aside !== 0) {
-          const pace = Math.hypot(m.goX, m.goZ);
+        // Square to the way it goes, which stepping aside does not turn: so
+        // it neither falls behind as it makes room nor hurries after.
+        if (aside !== 0 && trail > 0) {
           way = {
-            x: (way?.x ?? x) + (m.goZ / pace) * aside,
-            y: (way?.y ?? z) - (m.goX / pace) * aside,
+            x: (way?.x ?? x) + (wentZ / trail) * aside,
+            y: (way?.y ?? z) - (wentX / trail) * aside,
           };
         }
       }
@@ -603,7 +609,7 @@ export class People {
             : hands
               ? PILE_PACE
               : SHORE_PACE) * dt,
-          hands ? trail * PILE_CATCH_UP : 0,
+          hands ? trail * PILE_CATCH_UP * hands.near : 0,
         );
         const share = gap > most ? most / gap : 1;
         offX = m.offX + gapX * share;
