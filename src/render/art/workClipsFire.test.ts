@@ -332,17 +332,18 @@ describe('the charcoal burner', () => {
   it('rakes with both hands on the handle, a forearm apart', () => {
     for (const t of [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.66]) {
       w.pose('kilnRake', t);
-      // The left is where its design closed it on the handle.
-      const [left, right] = (['l', 'r'] as const).map(side =>
-        fistCentre(w.rig.root, side),
-      );
-      const on = new THREE.Line3(handle(1.42), handle(0)).closestPointToPoint(
-        right!,
-        true,
-        new THREE.Vector3(),
-      );
-      expect(on.distanceTo(right!), `at ${t}`).toBeLessThan(0.01);
-      expect(left!.distanceTo(right!), `at ${t}`).toBeGreaterThan(0.27);
+      const left = fistCentre(w.rig.root, 'l');
+      const right = fistCentre(w.rig.root, 'r');
+      const shaft = new THREE.Line3(handle(1.42), handle(0));
+      const off = (fist: THREE.Vector3): number =>
+        shaft
+          .closestPointToPoint(fist, true, new THREE.Vector3())
+          .distanceTo(fist);
+      // The right is brought to the handle; the left is where its design
+      // closed it round the handle, which runs through the fist.
+      expect(off(right), `right at ${t}`).toBeLessThan(0.01);
+      expect(off(left), `left at ${t}`).toBeLessThan(0.04);
+      expect(left.distanceTo(right), `at ${t}`).toBeGreaterThan(0.27);
     }
   });
 
