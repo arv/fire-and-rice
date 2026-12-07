@@ -3,6 +3,7 @@
  * trade's work, the soldiers' fighting, and falling. All made in code
  * (rig.ts), from each design's own pose.
  */
+import type {UnitRecipe} from '../../../tools/art/recipes/unitTypes.ts';
 import type {PosedClip} from '../walker/bakeBones.ts';
 import {
   HELD_FPS,
@@ -41,6 +42,7 @@ import {
 import {
   aboveGround,
   between,
+  carryAboveGround,
   placement,
   placementNow,
   putTool,
@@ -108,6 +110,17 @@ export interface Mover {
   tool?: HeldTool | undefined;
   /** Where it carries a load; on the back if not said. */
   carries?: CarryLook;
+}
+
+/** How far each arm may swing: not one that holds or steadies something. */
+export function swingOf(recipe: UnitRecipe): Mover['swing'] {
+  const free = (side: 'l' | 'r'): number => {
+    const hand = `hand_${side}` as const;
+    const grip = recipe.hands?.[hand];
+    if (grip && grip !== 'open') return 0;
+    return recipe.items.some(item => item.on === hand) ? 0 : 1;
+  };
+  return {l: free('l'), r: free('r')};
 }
 
 /** The clip of the `n`th of a trade's ways of working, from 0. */
@@ -361,10 +374,16 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
         GAIT_FPS,
       );
     });
+  // A civilian's tool, which goes with the hand that has it: out of the
+  // ground wherever that hand goes.
+  const carrying = (): void => {
+    if (role === 'civilian' && mover.tool) carryAboveGround(rig, mover.tool);
+  };
   const gait = (name: 'walk' | 'run' | 'haul' | 'haulRun'): PosedClip[] =>
     strides(name, t => {
       if (role === 'ashigaru') spearCarried(rig, t, mover);
       if (role === 'musketeer') gunCarried(rig, t, mover);
+      carrying();
     });
   const clips = [
     ...gait('walk'),
@@ -373,6 +392,7 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
       if (role === 'ashigaru') spearIdle(rig, t, mover);
       else if (role === 'musketeer') gunIdle(rig, t, mover);
       else breathing(rig, t);
+      carrying();
     }),
     clip('death', 1, t => {
       carried();
@@ -391,13 +411,19 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
       clip(
         'stoop',
         STOOP_SECONDS,
-        t => stooping(rig, shareAt(t, STOOP_SECONDS), mover),
+        t => {
+          stooping(rig, shareAt(t, STOOP_SECONDS), mover);
+          carrying();
+        },
         HELD_FPS,
       ),
       clip(
         'hoist',
         HOIST_SECONDS,
-        t => hoisting(rig, shareAt(t, HOIST_SECONDS), mover),
+        t => {
+          hoisting(rig, shareAt(t, HOIST_SECONDS), mover);
+          carrying();
+        },
         HELD_FPS,
       ),
       ...mover.works.map((work, n) =>
