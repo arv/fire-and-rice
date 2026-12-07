@@ -1,6 +1,6 @@
 /**
- * The camera: top-down at an angle over a point on the ground, looking north
- * until it is turned. The wheel zooms toward the pointer, and over the last
+ * The camera: top-down at an angle over a point on the ground, looking across
+ * the grid to the north-east (START_HEADING) until it is turned. The wheel zooms toward the pointer, and over the last
  * of the way in it brings the camera down to look along the ground; the
  * arrow keys, a middle drag and, in full screen, the screen's edges pan, up
  * the screen always being away from the camera. A finger drags the ground
@@ -17,7 +17,7 @@ import type {PlayArea} from '../sim/map.ts';
 import {playMax, playMin} from '../sim/map.ts';
 import {watchEdges} from './edgeScroll.ts';
 import {heightAt, rayGround, WATER_SURFACE, type HeightMap} from './heights.ts';
-import type {BackdropEye} from './viewApi.ts';
+import {START_HEADING, type BackdropEye} from './viewApi.ts';
 
 /** How far down the camera looks: 0 is level, 90 straight down. Erik chose
  * 45 of four (2026-12-02), from 55, to see the buildings' walls and fronts.
@@ -134,7 +134,7 @@ export class Camera {
   /** Which way it looks, in radians clockwise from north as seen from above:
    * not kept to one turn, so that easing to a step never goes the long way.
    * Read it through `heading`. */
-  #heading = 0;
+  #heading = START_HEADING;
   /** The heading a key's step is easing toward, or null. */
   #goal: number | null = null;
   /** How far two fingers have twisted since they came down, on the screen
@@ -163,6 +163,8 @@ export class Camera {
     this.target.set(area.size / 2, 0, area.size / 2);
     this.#eye = eye;
     if (eye) {
+      // A backdrop is framed square to the grid.
+      this.#heading = 0;
       this.distance = eye.distance;
       this.resize();
       return;
@@ -285,10 +287,12 @@ export class Camera {
     this.#goal = (at + steps) * TURN_STEP;
   }
 
-  /** Swing back round to look north, the short way. */
-  faceNorth(): void {
+  /** Swing back round to look as it did at the start (START_HEADING), the
+   * short way. */
+  faceStart(): void {
     const turn = 2 * Math.PI;
-    this.#goal = Math.round(this.#heading / turn) * turn;
+    const laps = Math.round((this.#heading - START_HEADING) / turn);
+    this.#goal = START_HEADING + laps * turn;
   }
 
   /** How far down it looks, in radians: PITCH, less as it comes down. */

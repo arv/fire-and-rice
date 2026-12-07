@@ -4,13 +4,15 @@
  * orders as the map does: the right button, or any click while an order is
  * armed.
  *
- * It stays north up however the camera is turned: only the outline turns.
- * Beside it a compass needle points where north is in the view, and a press
- * on it turns the camera back to look that way.
+ * It is turned as the camera is at the start (START_HEADING), a diamond with
+ * north-east up as in Age of Empires II, and stays so however the camera is
+ * turned after: only the outline turns. Beside it a compass needle points
+ * where north is in the view, and a press on it turns the camera back to
+ * look as it did at the start.
  */
 import {For, onCleanup, onMount, Show, type JSX} from 'solid-js';
 import type {SabReader} from '../protocol/sabLayout';
-import type {MatchView, ViewWorld} from '../render/viewApi';
+import {START_HEADING, type MatchView, type ViewWorld} from '../render/viewApi';
 import type {Owner} from '../sim/ids/types';
 import {playMin} from '../sim/map';
 import {Glyph, type GlyphName} from './icons';
@@ -20,6 +22,7 @@ import {
   paintMinimap,
   RESOURCES,
   tileAt,
+  unturned,
   type MinimapOverlay,
 } from './minimapPaint';
 import {minimapOverlay, setMinimapOverlay, weather} from './store';
@@ -37,7 +40,7 @@ export interface MinimapSource {
   viewCorners: MatchView['viewCorners'];
   focusOn: MatchView['focusOn'];
   heading: MatchView['heading'];
-  faceNorth: MatchView['faceNorth'];
+  faceStart: MatchView['faceStart'];
   /** Whether a plain click is an order just now. */
   orderArmed(): boolean;
   /** An order at a tile, given by the pointer at (px, py). */
@@ -54,6 +57,16 @@ export interface MinimapSource {
 /** How often the picture is painted again. The outline follows every
  * frame. */
 const PAINT_MS = 200;
+
+/** The picture and its outline turned to look as the camera does at the
+ * start: anticlockwise, so that what the camera looks toward is up. Shrunk
+ * so that the diamond's corners touch the square's sides: the box keeps its
+ * size, and nothing beside it moves. */
+const DIAMOND = {turn: -START_HEADING, scale: Math.SQRT1_2};
+const diamondStyle = {
+  rotate: `${DIAMOND.turn}rad`,
+  scale: `${DIAMOND.scale}`,
+};
 
 const OVERLAYS: readonly {
   kind: MinimapOverlay['kind'];
@@ -179,12 +192,16 @@ export function Minimap(props: {
   });
 
   const pointed = (e: PointerEvent): {x: number; y: number} => {
+    // The box round the diamond, whose middle is the picture's.
     const rect = canvas.getBoundingClientRect();
-    return tileAt(
-      map(),
-      (e.clientX - rect.left) / rect.width,
-      (e.clientY - rect.top) / rect.height,
+    const {across, down} = unturned(
+      e.clientX - (rect.left + rect.width / 2),
+      e.clientY - (rect.top + rect.height / 2),
+      canvas.offsetWidth,
+      DIAMOND.turn,
+      DIAMOND.scale,
     );
+    return tileAt(map(), across, down);
   };
   const go = (e: PointerEvent): void => {
     const {x, y} = pointed(e);
@@ -201,8 +218,8 @@ export function Minimap(props: {
             tip={{
               title: 'Minimap',
               text: props.orders
-                ? 'Click or drag to move the camera. Right-click sends the selected people there, as does a click while an order waits. North is up, however the camera is turned.'
-                : 'Click or drag to move the camera. North is up, however the camera is turned.',
+                ? 'Click or drag to move the camera. Right-click sends the selected people there, as does a click while an order waits. North-east is up, as the camera looks at the start, however it is turned after.'
+                : 'Click or drag to move the camera. North-east is up, as the camera looks at the start, however it is turned after.',
             }}
           >
             ?
@@ -225,12 +242,12 @@ export function Minimap(props: {
           </div>
           <TipButton
             class="compass"
-            aria-label="Face north"
+            aria-label="Turn back"
             tip={{
-              title: 'Face north',
-              text: 'The needle points north in the view. Press it, or N, to turn the camera back to look north. Q and E turn it, as do the wheel with Option (Alt) held and a twist of two fingers.',
+              title: 'Turn back',
+              text: 'The needle points north in the view. Press it, or N, to turn the camera back to look as it did at the start, as the minimap does. Q and E turn it, as do the wheel with Option (Alt) held and a twist of two fingers.',
             }}
-            onClick={() => props.source.faceNorth()}
+            onClick={() => props.source.faceStart()}
           >
             <span ref={needle} class="needle">
               <Glyph name="compass" />
@@ -240,6 +257,7 @@ export function Minimap(props: {
         <div class="minimap panel">
           <canvas
             ref={canvas}
+            style={diamondStyle}
             width={minimapSide(map())}
             height={minimapSide(map())}
             aria-label="Minimap: click or drag to move the camera"
@@ -266,7 +284,11 @@ export function Minimap(props: {
               if (e.currentTarget.hasPointerCapture(e.pointerId)) go(e);
             }}
           />
-          <svg viewBox={`0 0 ${map().play} ${map().play}`} aria-hidden="true">
+          <svg
+            viewBox={`0 0 ${map().play} ${map().play}`}
+            style={diamondStyle}
+            aria-hidden="true"
+          >
             <polygon ref={outline} />
             <Show when={weather().typhoon}>
               {storm => (

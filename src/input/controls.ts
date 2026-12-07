@@ -33,7 +33,8 @@
  *   its door after the pointer, to go down at that angle when let go. Escape
  *   or the right button calls the drag off.
  * - Q and E turn the camera an eighth to the left and to the right about
- *   what it looks at, and N turns it back to look north. They are here, not
+ *   what it looks at, and N turns it back to look as it did at the start
+ *   (render/viewApi.ts START_HEADING). They are here, not
  *   with the camera's other keys, because a build chord takes letters first.
  * - Space pauses; Escape backs out a step, as the HUD's button does for a
  *   finger, and with nothing left to back out of leaves full screen
@@ -164,7 +165,7 @@ const REPEAT_MS = 400;
 const DOUBLE_CLICK_PX = 8;
 const DOUBLE_TAP_PX = 24;
 /** The letters that turn the camera: steps to the right, or 0 for back to
- * north. No order has them; outside a build chord they are the camera's. */
+ * the start's heading. No order has them; outside a build chord they are the camera's. */
 export const TURN_KEYS: Readonly<Record<string, number>> = {Q: -1, E: 1, N: 0};
 
 /** The right button's bit in `PointerEvent.buttons`. */
@@ -1505,7 +1506,7 @@ export class Controls {
       if (turn !== undefined) {
         e.preventDefault();
         // Held, it goes on turning a step at a time.
-        if (turn === 0) this.#init.view.faceNorth();
+        if (turn === 0) this.#init.view.faceStart();
         else this.#init.view.turn(turn);
         return;
       }

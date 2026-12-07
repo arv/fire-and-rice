@@ -20,6 +20,7 @@ import {
   WHEEL_TURN,
 } from './camera.ts';
 import {heightAt, heightRange, rayGround} from './heights.ts';
+import {START_HEADING} from './viewApi.ts';
 
 const W = 1600;
 const H = 900;
@@ -79,6 +80,11 @@ function expectGround(
 }
 const wheel = (deltaY: number, x = W / 2, y = H / 2): void =>
   fire(canvas, 'wheel', {deltaY, deltaMode: 0, clientX: x, clientY: y});
+/** The ground `d` tiles ahead of what the camera looks at, the way it looks. */
+const ahead = (d: number): {x: number; z: number} => ({
+  x: camera.target.x + Math.sin(camera.heading) * d,
+  z: camera.target.z - Math.cos(camera.heading) * d,
+});
 /** Enough turns of the wheel for any distance. */
 const ALL_THE_WAY = 1e4;
 
@@ -451,17 +457,17 @@ describe('the last of the way in', () => {
   it('says where the ground in view begins and ends', () => {
     for (const distance of [MAX_DISTANCE, 13, LOWER_FROM, 6, MIN_DISTANCE]) {
       camera.setDistance(distance);
-      const {x, z} = camera.target;
       const {from, to} = camera.groundInView(Infinity);
-      expectGround({x, z: z - from}, W / 2, H);
-      expectGround({x, z: z - to}, W / 2, 0);
+      expectGround(ahead(from), W / 2, H);
+      expectGround(ahead(to), W / 2, 0);
       // Haze that hides the far end of it brings the end nearer.
       const far = camera.distance * 1.5;
       const hazed = camera.groundInView(far);
       expect(hazed.from).toBe(from);
       expect(hazed.to).toBeLessThan(to);
+      const end = ahead(hazed.to);
       expect(
-        camera.three.position.distanceTo(new THREE.Vector3(x, 0, z - hazed.to)),
+        camera.three.position.distanceTo(new THREE.Vector3(end.x, 0, end.z)),
       ).toBeCloseTo(far, 6);
     }
   });
@@ -565,9 +571,10 @@ describe('on a hill', () => {
   });
 
   it('between the camera and what it looks at is gone over, not through', () => {
-    // The camera stands south of its target, on the hill's near side: its
+    // The camera stands behind its target, on the hill's near side: its
     // foot is short of the target.
-    hill(mid(), mid() + 8);
+    const behind = ahead(-8);
+    hill(Math.round(behind.x), Math.round(behind.z));
     camera.setDistance(MIN_DISTANCE);
     const eye = camera.three.position;
     expect(camera.target.y).toBe(0);
@@ -580,10 +587,9 @@ describe('on a hill', () => {
     expect(seen.y).toBeCloseTo(0, 6);
     // From up there it sees less far than it would from where it asked to
     // be: the ground in view is what the screen's edges show.
-    const {x, z} = camera.target;
     const {from, to} = camera.groundInView(Infinity);
-    expectGround({x, z: z - from}, W / 2, H);
-    expectGround({x, z: z - to}, W / 2, 0);
+    expectGround(ahead(from), W / 2, H);
+    expectGround(ahead(to), W / 2, 0);
   });
 
   it('raised under the camera lifts it when the view is told', () => {
@@ -605,7 +611,22 @@ describe('a backdrop’s eye', () => {
     expect(backdrop.target.y).toBe(0);
     // Where it says, whatever the ground: its angle is the picture's.
     expect(backdrop.three.position.y).toBeCloseTo(3 * Math.sin(pitch), 6);
+    // Looking north, as its picture was drawn to be seen.
+    expect(backdrop.heading).toBe(0);
     backdrop.dispose();
+  });
+});
+
+describe('looking at the start', () => {
+  it('looks across the grid to the north-east', () => {
+    expect(START_HEADING).toBe(Math.PI / 4);
+    expect(camera.heading).toBe(START_HEADING);
+    // The ground ahead lies as far east as north of what it looks at.
+    const there = groundAt(W / 2, H / 4)!;
+    const east = there.x - camera.target.x;
+    const north = camera.target.z - there.z;
+    expect(east).toBeGreaterThan(1);
+    expect(east).toBeCloseTo(north, 6);
   });
 });
 
@@ -622,6 +643,9 @@ describe('turned', () => {
   }
   const fromMiddle = (p: {x: number; y: number}): number =>
     Math.hypot(p.x - W / 2, p.y - H / 2);
+  // From north, where these were first worked out: the start is its own test.
+  beforeEach(() => camera.setHeading(0));
+
   /** Step a second at a time until a turn under way is made. */
   function settle(): void {
     for (let i = 0; i < 20; i++) camera.step(0.1);
@@ -714,17 +738,28 @@ describe('turned', () => {
     expect(camera.heading).toBeCloseTo(TURN - TURN_STEP, 9);
   });
 
-  it('goes back to north the short way', () => {
-    for (const from of [degrees(350), degrees(10), degrees(135), -TURN]) {
+  it('goes back to look as at the start, the short way', () => {
+    /** How far round from the start, either way. */
+    const fromStart = (): number => {
+      const off = (camera.heading - START_HEADING + TURN) % TURN;
+      return Math.min(off, TURN - off);
+    };
+    for (const from of [
+      degrees(0),
+      degrees(200),
+      degrees(240),
+      degrees(350),
+      degrees(135),
+      -TURN,
+    ]) {
       camera.setHeading(from);
-      const most = Math.min(camera.heading, TURN - camera.heading);
-      camera.faceNorth();
+      const most = fromStart();
+      camera.faceStart();
       for (let i = 0; i < 20; i++) {
         camera.step(0.1);
-        const off = Math.min(camera.heading, TURN - camera.heading);
-        expect(off).toBeLessThanOrEqual(most + 1e-9);
+        expect(fromStart(), `from ${from}`).toBeLessThanOrEqual(most + 1e-9);
       }
-      expect(camera.heading).toBe(0);
+      expect(camera.heading).toBeCloseTo(START_HEADING, 9);
     }
   });
 

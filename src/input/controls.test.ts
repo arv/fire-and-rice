@@ -146,10 +146,10 @@ function harness(canOrder = true) {
     holdCamera: held => (cameraHeld = held),
     fog: () => fog,
     turn: steps => void turns.push(steps),
-    faceNorth: () => void turns.push('north'),
+    faceStart: () => void turns.push('start'),
   };
-  /** What the camera was asked to turn by, in steps, or back to north. */
-  const turns: (number | 'north')[] = [];
+  /** What the camera was asked to turn by, in steps, or back to the start. */
+  const turns: (number | 'start')[] = [];
   /** Whether the controls have taken the drag from the camera. */
   let cameraHeld = false;
   /** The building the view was last told to show in hand. */
@@ -756,19 +756,19 @@ describe('playback', () => {
 });
 
 describe('the camera’s turning keys', () => {
-  it('turn it left and right a step, and back to north', () => {
+  it('turn it left and right a step, and back to the start', () => {
     const h = setup();
     expect(h.key('q')).toBe(true);
     h.key('e');
     h.key('e', {repeat: true});
     h.key('n');
-    expect(h.turns).toEqual([-1, 1, 1, 'north']);
+    expect(h.turns).toEqual([-1, 1, 1, 'start']);
   });
 
   it('turn it with people selected, whose orders have other letters', () => {
     const h = mixed();
     h.type('qen');
-    expect(h.turns).toEqual([-1, 1, 'north']);
+    expect(h.turns).toEqual([-1, 1, 'start']);
     expect(h.sent).toEqual([]);
     expect(orderMode()).toBeNull();
   });

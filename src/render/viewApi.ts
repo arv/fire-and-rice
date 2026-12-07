@@ -12,7 +12,7 @@
  * (Option) held to turn. The left and right buttons, a finger's tap and every
  * other key belong to input/ — letter keys are the orders' hotkeys
  * (attack-move, stop, hold), so the keys that turn the camera are input/'s
- * too, and it asks with `turn` and `faceNorth`. A drag the shell wants for
+ * too, and it asks with `turn` and `faceStart`. A drag the shell wants for
  * itself it takes with `holdCamera`.
  */
 import type {
@@ -24,6 +24,12 @@ import type {SabReader} from '../protocol/sabLayout.ts';
 import type {DebugOverlay} from '../sim/debug/overlay.ts';
 import type {Facing} from '../sim/footprint.ts';
 import type {BuildingTypeId, EntityId, Owner} from '../sim/ids/types.ts';
+
+/** Which way the camera looks when a match opens, and goes back to: across
+ * the grid to the north-east, as Age of Empires II and III look, so that the
+ * map is a diamond (Erik, 2026-12-07). Radians clockwise from north as seen
+ * from above. The minimap is turned to match (ui/Minimap.tsx). */
+export const START_HEADING = Math.PI / 4;
 
 /** The shell's mirror of the slow state; the view reads it and never
  * changes it. */
@@ -185,8 +191,9 @@ export interface MatchView {
   /** Turn the camera by whole eighths of a turn about what it looks at, to
    * the right for more than nothing, over a moment. */
   turn(steps: number): void;
-  /** Swing the camera back round to look north. */
-  faceNorth(): void;
+  /** Swing the camera back round to look as it did at the start
+   * (START_HEADING), the short way. */
+  faceStart(): void;
   /** The shell has a drag of its own under way (a building being turned, a
    * stroke of the editor's brush), or has finished it: held, no drag or
    * pinch moves the camera. The wheel and the keys still do. */
