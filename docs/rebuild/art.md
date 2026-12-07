@@ -661,22 +661,53 @@ trees at the edge, which are probably the time they were drawn at (`shots.mjs`, 
 
 ### In a production build
 
-`pnpm build` carries the art (`build/shipArtPlugin.ts`). If its files are not
-made for the current designs, `tools/art/shipArt.mjs` makes them first: a
-headless Chrome on a dev server of its own assembles the art (about 5 s;
-`CHROME` names another browser), and `build/compressArt.ts` packs it (about
-15 s). A build has no loose pieces, so it holds every stage of a paddy and
-joins the upgrades on. Without the art folder the build fails.
+`pnpm build` carries the art (`build/shipArtPlugin.ts`): four files committed
+in `synty/built`, so that a builder with no Chrome (Railway's) can build what
+is checked out. A build has no loose pieces, so the art holds every stage of a
+paddy and joins the upgrades on. Without the files the build fails.
 
-**What is sent** (2026-12-03), under `dist/art/`, named by a hash of the art's
-sources and of the code that packs it:
+`node tools/art/shipArt.mjs --make` makes them: a headless Chrome on a dev
+server of its own assembles the art (about 25 s; `CHROME` names another
+browser), and `build/compressArt.ts` packs it (about 45 s).
+
+**A file is named by the hash of its own bytes** (2026-12-07), not by a hash
+of its sources as before. That name was a hash of 271 files, every one the
+kits lead to by any import: 139 of them under `src/sim`, most reached through
+`import type` alone, which the page never loads. A fix to the computer
+player's routing changed the name and nothing drawn, and had to carry the art
+again; two branches that each carried it left main, merged, with art under
+neither's name. Nor did the list hold all that matters: the split of the pack
+reads `designOf` in `peopleLayer.ts`, which was not in it. Now art that comes
+out the same keeps its name, needs no commit, and stays in the browsers that
+have it.
+
+- **Whole** is what a build asks of the folder (`node tools/art/shipArt.mjs`,
+  which `pnpm build` runs, and needs no Chrome): one file for each part, each
+  under the name of its bytes.
+- **The art of these sources** is asked by making it again:
+  `node tools/art/shipArt.mjs --remake` makes the art, with the pieces handed
+  over in a shuffled order, and says whether the files come out under the
+  committed names. CI's `remake` job runs it, and a merge waits for it (three
+  minutes, beside the tests). Where it fails, run `--make` and commit.
+
+**The same sources make the same files, to the byte** (2026-12-07), on a
+developer's machine and on CI's runner alike, which is what the above rests
+on. A kit asks for the pieces of all its designs at once and bakes them in a
+fixed order (`BuildingKit`'s `#bake`, as `LandscapeKit` did): baking is what
+gives a texture its layer of the atlas and a model its place in the pack.
+Before, each building was baked as its pieces arrived, so both followed the
+network: five makings of one checkout gave five packs and two atlases, and
+every art commit rewrote `rest` (12 MB) whether or not a design had changed.
+
+**What is sent** (2026-12-03), under `dist/art/`, each named by a hash of its
+bytes:
 
 | File | Holds | Sent | Unpacked |
 |---|---|---|---|
-| `<key>.pack.bin` | the pack, as far as the menu's village needs it, with all the goods and the landscape | 3.4 MB | |
-| `<key>.low.bin` | the atlas's 33 layers at 256² | 1.3 MB | 9 MB |
-| `<key>.rest.bin` | every other building and person | 9.3 MB | |
-| `<key>.atlas.bin` | the layers at 1024², as they were | 10.1 MB | 138 MB |
+| `<hash>.pack.bin` | the pack, as far as the menu's village needs it, with all the goods and the landscape | 3.4 MB | |
+| `<hash>.low.bin` | the atlas's 33 layers at 256² | 1.3 MB | 9 MB |
+| `<hash>.rest.bin` | every other building and person | 9.3 MB | |
+| `<hash>.atlas.bin` | the layers at 1024², as they were | 10.1 MB | 138 MB |
 
 Before, it was the two unpacked files, 302 MB (61 MB through `vite preview`,
 which gzips them as they go; the game's own server sent all of it).

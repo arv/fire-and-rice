@@ -48,11 +48,8 @@ jobs:
       - name: Lint
         run: pnpm lint
 
-      # Before the build, which would quietly make the art anew here: a merge
-      # whose committed art is stale cannot be built where there is no Chrome.
-      - name: The committed art is the art of these sources
-        run: node tools/art/shipArt.mjs --check
-
+      # The build first asks that the committed art is whole: every part
+      # there once, under the name of its bytes (tools/art/shipArt.mjs).
       - name: Typecheck and build
         run: pnpm build
 
@@ -118,11 +115,26 @@ jobs:
       - name: Oracles
         run: pnpm oracles
 
+  # Whether the committed art is the art of these sources: it is made again
+  # here, with a Chrome, and must come out the same bytes. That it does on
+  # this runner as on a developer's machine was seen before a merge was made
+  # to wait for it (arv/fire-and-rice#31).
+  remake:
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+
+      - name: The committed art is what these sources make
+        run: node tools/art/shipArt.mjs --remake
+
   # What a merge into main waits for (the branch's required check, by this
   # name): every job above, passed.
   ci:
     if: always()
-    needs: [check, tests, oracles]
+    needs: [check, tests, oracles, remake]
     runs-on: ubuntu-latest
     steps:
       - name: Every job passed

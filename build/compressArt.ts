@@ -6,7 +6,7 @@
  */
 import {mkdir, readFile, rename, writeFile} from 'node:fs/promises';
 import {availableParallelism} from 'node:os';
-import {dirname} from 'node:path';
+import {join} from 'node:path';
 import {constants, zstdCompressSync, zstdDecompressSync} from 'node:zlib';
 import {castOf, splitKits} from '../src/render/art/artSplit.ts';
 import {LAYER_SIZE} from '../src/render/art/atlas.ts';
@@ -19,16 +19,19 @@ import {
   type Rewrite,
 } from '../src/render/art/shipCodec.ts';
 import {menuVillage} from '../src/render/menuVillage.ts';
-import type {ShippedArt} from './shipArtPlugin.ts';
+import {partName, type ArtNames, type Part} from './shipArtPlugin.ts';
 
 /** How much smaller, to a side, the first picture's textures are. */
 const SMALL = 4;
 
+/** One part, rewritten and compressed, written to `folder` under the name
+ * of its bytes, which is returned. */
 async function pack(
+  part: Part,
   data: Uint8Array,
   rewrites: Rewrite[],
-  file: string,
-): Promise<number> {
+  folder: string,
+): Promise<string> {
   rewrite(data, rewrites);
   // Not the promised zstdCompress: with threads of its own it answers with
   // nothing (node 26.14).
@@ -43,19 +46,24 @@ async function pack(
     },
   });
   if (zstdDecompressSync(compressed).length !== data.length) {
-    throw new Error(`${file} did not compress whole`);
+    throw new Error(`the ${part} did not compress whole`);
   }
   const out = frame({size: data.length, rewrites}, compressed);
-  await writeFile(`${file}.tmp`, out);
-  await rename(`${file}.tmp`, file);
-  return out.length;
+  const name = partName(part, out);
+  await writeFile(join(folder, `${name}.tmp`), out);
+  await rename(join(folder, `${name}.tmp`), join(folder, name));
+  return name;
 }
 
-/** Writes the files of `art` from its raw two; returns their bytes in all. */
-export async function compressArt(art: ShippedArt): Promise<number> {
+/** Writes the files a build carries into `folder`, from the raw two the
+ * browser assembled; returns their names. */
+export async function compressArt(
+  raw: {pack: string; atlas: string},
+  folder: string,
+): Promise<ArtNames> {
   const [assembled, atlas] = await Promise.all([
-    readFile(art.raw.pack),
-    readFile(art.raw.atlas),
+    readFile(raw.pack),
+    readFile(raw.atlas),
   ]);
   const village = menuVillage();
   const {first, later} = splitKits(
@@ -69,12 +77,11 @@ export async function compressArt(art: ShippedArt): Promise<number> {
   const rest = new Uint8Array(encodePack(later));
   const pixels = new Uint8Array(atlas);
   const small = smallAtlas(pixels, LAYER_SIZE, SMALL);
-  await mkdir(dirname(art.files.pack), {recursive: true});
-  const sizes = [
-    await pack(packed, planPack(packed), art.files.pack),
-    await pack(small, [], art.files.low),
-    await pack(pixels, [], art.files.atlas),
-    await pack(rest, planPack(rest), art.files.rest),
-  ];
-  return sizes.reduce((a, b) => a + b);
+  await mkdir(folder, {recursive: true});
+  return {
+    pack: await pack('pack', packed, planPack(packed), folder),
+    low: await pack('low', small, [], folder),
+    atlas: await pack('atlas', pixels, [], folder),
+    rest: await pack('rest', rest, planPack(rest), folder),
+  };
 }

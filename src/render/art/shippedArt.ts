@@ -1,17 +1,21 @@
 /**
- * The art a production build carries (build/shipArtPlugin.ts): the name of its
- * files under /art/, and the way to have them. The dev server has none of
- * these ('') and serves the art its own way.
+ * The art a production build carries (build/shipArtPlugin.ts): the names of
+ * its files under /art/, and the way to have them. The dev server has none of
+ * these (null) and serves the art its own way.
  *
  * This is in the page's first script, so that the download starts with the
  * page and not after the match's code; it must stay small.
  */
 import type {ArtMessage} from './artWorker.ts';
 
-declare const __ART_KEY__: string;
+type Part = 'pack' | 'low' | 'rest' | 'atlas';
 
-export const SHIPPED_ART: string =
-  typeof __ART_KEY__ === 'string' ? __ART_KEY__ : '';
+declare const __ART__: Record<Part, string>;
+
+/** Each file's name: the hash of its bytes, so one that has not changed is
+ * the browser's to keep from build to build. */
+export const SHIPPED_ART: Record<Part, string> | null =
+  typeof __ART__ === 'object' ? __ART__ : null;
 
 /** A build's files, unpacked, each as it comes. */
 export interface ArrivingArt {
@@ -28,7 +32,7 @@ export interface ArrivingArt {
 
 /** One file, fetched and unpacked on a thread of its own. */
 function unpacked(
-  part: 'pack' | 'low' | 'rest' | 'atlas',
+  name: string,
   fetched: () => void = () => {},
 ): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
@@ -50,9 +54,7 @@ function unpacked(
         resolve(message.buffer);
       }
     };
-    worker.postMessage(
-      new URL(`/art/${SHIPPED_ART}.${part}.bin`, location.href).href,
-    );
+    worker.postMessage(new URL(`/art/${name}`, location.href).href);
   });
 }
 
@@ -72,17 +74,19 @@ function told(): {fetched: Promise<void>; tell: () => void} {
  * side, and not one after the other. */
 export function fetchShippedArt(whole = false): ArrivingArt {
   if (arriving) return arriving;
+  const names = SHIPPED_ART;
+  if (!names) throw new Error('only a build carries finished art');
   /** A file asked for once `after` is fetched, and when it is itself. */
   const next = (
     part: 'rest' | 'atlas',
     after: Promise<void>,
   ): [Promise<ArrayBuffer>, Promise<void>] => {
     const {fetched, tell} = told();
-    return [after.then(() => unpacked(part, tell)), fetched];
+    return [after.then(() => unpacked(names[part], tell)), fetched];
   };
   const first = told();
-  const pack = unpacked('pack', first.tell);
-  const small = unpacked('low');
+  const pack = unpacked(names.pack, first.tell);
+  const small = unpacked(names.low);
   const [rest, restFetched] = next(
     'rest',
     whole ? Promise.resolve() : first.fetched,
