@@ -132,6 +132,25 @@ describe('paintMinimap', () => {
     expect(at(dark, 5, 5)).toEqual([...UNKNOWN]);
   });
 
+  it('leaves ground never seen clear when asked, and still tells nothing', () => {
+    const other = map();
+    other.terrain.fill(Terrain.water);
+    other.node.fill(Node.rock);
+    const clear = paint({
+      fog: fog(),
+      map: other,
+      buildings: [rival(5, 5)],
+      units: slot([{owner: 1, x: ORIGIN + 8.5, y: ORIGIN + 8.5}]),
+      clearUnknown: true,
+    });
+    expect(clear).toEqual(paint({fog: fog(), clearUnknown: true}));
+    expect(clear.every((v, i) => i % 4 !== 3 || v === 0)).toBe(true);
+    // Ground seen is painted whole.
+    const seen = paint({fog: fog([tile(1, 1)]), clearUnknown: true});
+    const o = (PIXELS_PER_TILE * PLAY + 1) * PIXELS_PER_TILE * 4;
+    expect(seen[o + 3]).toBe(255);
+  });
+
   it('dims ground that is out of sight', () => {
     const pixels = paint({fog: fog([tile(1, 1)], [tile(2, 1)])});
     const lit = at(paint({}), 2, 1);

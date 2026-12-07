@@ -18,6 +18,7 @@ import {
   tileAt,
   type MinimapOverlay,
 } from './minimapPaint';
+import {floatHud} from './screen';
 import {minimapOverlay, setMinimapOverlay, weather} from './store';
 import {Info, TipButton} from './Tooltip';
 import {TrafficHeat} from './traffic';
@@ -141,6 +142,7 @@ export function Minimap(props: {
           fog: source.fog(),
           buildings: source.world.buildings.values(),
           units: source.units.latest,
+          clearUnknown: floatHud,
           overlay:
             kind === 'traffic'
               ? {kind, heat: traffic.heat}

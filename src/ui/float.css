@@ -324,11 +324,10 @@
 }
 
 /* The minimap, unframed: the square of the map, edged in dark and a gold
- * hairline, through which the map shows until the pointer is on it. A
- * round one would hide the map's corners. */
+ * hairline. Ground never seen is left clear (Minimap.tsx), so that the
+ * map shows through it. A round one would hide the map's corners. */
 .hud[data-float] .minimap {
-  opacity: 0.7;
-  transition: opacity 0.15s ease;
+  background: none;
   padding: 0;
   overflow: hidden;
   border: 2px solid var(--float-edge);
@@ -337,10 +336,6 @@
   box-shadow:
     0 0 0 1px #c99a52,
     0 8px 14px rgb(0 0 0 / 0.6);
-
-  &:is(:hover, :focus-within) {
-    opacity: 1;
-  }
 }
 
 /* A dark pool under the picture, so that it stands out from the town. */
