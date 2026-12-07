@@ -6,14 +6,15 @@
  * takes the door's tile, so the door and its worker go round to the north.
  */
 import {doorTile, footprintOf, type Facing} from '../../sim/footprint.ts';
+import * as BuildingState from '../../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../../sim/ids/buildingTypeIdEnum.ts';
 import * as Node from '../../sim/ids/nodeIdEnum.ts';
 import * as Job from '../../sim/ids/professionIdEnum.ts';
 import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
 import {recomputeBlocked} from '../../sim/map.ts';
 import {shapeHeights} from '../../sim/mapGen.ts';
-import {fitJetty} from '../jetty.ts';
 import {deckFor, type Deck} from '../jettyWalk.ts';
+import {JettyFits} from '../stances.ts';
 import type {Town} from '../town.ts';
 
 export type Shore = 'south' | 'west' | 'north' | 'east';
@@ -84,13 +85,13 @@ export function standAtBank(
     u => u.owner === 0 && u.role === 'worker' && u.profession === Job.fisher,
   );
   if (!fisher) return null;
-  // Every fishery's jetty, as the view would lay it were it the only one.
+  // The jetties of the built fisheries, as the view lays and walks them
+  // (buildings.ts).
   const decks: Deck[] = [];
-  for (const b of town.buildings.values()) {
-    if (b.type !== BuildingTypeId.fishery) continue;
-    const footprint = footprintOf(b);
-    const jetty = fitJetty(map, footprint);
-    if (jetty) decks.push({owner: b.owner, footprint, jetty});
+  for (const [id, {jetty}] of new JettyFits().stances(map, town.buildings)) {
+    const b = town.buildings.get(id)!;
+    if (!jetty || b.state !== BuildingState.built) continue;
+    decks.push({owner: b.owner, footprint: footprintOf(b), jetty});
   }
   let left = nth;
   for (let i = 0; i < map.node.length; i++) {
