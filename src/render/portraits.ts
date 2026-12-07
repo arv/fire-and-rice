@@ -27,7 +27,7 @@ const PITCH = THREE.MathUtils.degToRad(32);
 const YAW = THREE.MathUtils.degToRad(-35);
 
 /**
- * Every buildable building's picture, as an image address, by type. Seat 0's
+ * Every building's picture, as an image address, by type. Seat 0's
  * colours fly on the banners, as a seat's own buildings are seen.
  */
 export function drawPortraits(art: GameArt): Map<BuildingTypeId, string> {
@@ -70,7 +70,6 @@ export function drawPortraits(art: GameArt): Map<BuildingTypeId, string> {
   const sphere = new THREE.Sphere();
   const out = new Map<BuildingTypeId, string>();
   for (const def of BUILDING_DEFS) {
-    if (!def.buildable) continue;
     const model = layer.kit.model(def.id);
     model.geometry.computeBoundingSphere();
     sphere.copy(model.geometry.boundingSphere!).applyMatrix4(at);

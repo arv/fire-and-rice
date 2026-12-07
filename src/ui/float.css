@@ -57,7 +57,7 @@
  * that they read on snow, grass and dusk alike. An icon gets the same edge
  * from its shadows. What opens from here on paper or lacquer (a tooltip,
  * the Menu's list, the policy sheet) is written as it always was. */
-.hud[data-float] :is(.topbar, .build-menu) {
+.hud[data-float] :is(.topbar, .build-menu, .building-panel) {
   color: var(--float-ink);
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--float-edge);
@@ -81,7 +81,9 @@
 
 /* A button on the map is its word or its icon: no board. Under the pointer
  * or chosen, it is gold. */
-.hud[data-float] :is(.topbar, .build-menu) button:where(:not(.info)) {
+.hud[data-float]
+  :is(.topbar, .build-menu, .building-panel)
+  button:where(:not(.info)) {
   color: inherit;
   background: none;
   border: 0;
@@ -360,6 +362,144 @@
   }
 }
 
+/* ——— The selected building ———
+ * Its picture, its name under it, and what it says, on a dark shade that
+ * fades out at every edge: no sheet. A section's head is a gold word; a
+ * good is its icon and count; an order is its icon and word. */
+.hud[data-float] .building-panel {
+  height: auto;
+  max-height: 100%;
+  padding: 8px 18px 14px;
+  gap: 8px;
+  font-size: 15px;
+  -webkit-text-stroke-width: 3px;
+  /* It fades out before the box's edge, so that no edge shows. */
+  background: radial-gradient(
+    closest-side,
+    rgb(12 8 4 / 0.7),
+    rgb(12 8 4 / 0.55) 65%,
+    transparent
+  );
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  scrollbar-gutter: auto;
+
+  .portrait {
+    flex: none;
+    height: 150px;
+    margin-bottom: -6px;
+    background: none;
+  }
+
+  h2 {
+    font-size: 24px;
+    text-align: center;
+    border-image: none;
+  }
+
+  h3 {
+    margin-bottom: 3px;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--float-gold);
+
+    &::after {
+      display: none;
+    }
+  }
+
+  .faint {
+    color: #e6d6b4;
+  }
+
+  .icon {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* What it is doing, coloured by how it goes, on no well. */
+.hud[data-float] .building-panel :is(.status, .tag, .slot) {
+  padding: 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.hud[data-float] .building-panel {
+  .status {
+    font-size: 17px;
+
+    &.good .icon {
+      color: #b9e08a;
+    }
+
+    &:is(.warn, .idle) {
+      color: var(--float-warn);
+    }
+  }
+
+  .tag {
+    color: var(--float-gold);
+
+    &.warn {
+      color: var(--float-warn);
+    }
+  }
+
+  .slots {
+    gap: 4px 14px;
+  }
+
+  .slot {
+    gap: 4px;
+
+    > .icon {
+      width: 24px;
+      height: 24px;
+    }
+
+    &.missing {
+      color: var(--float-warn);
+    }
+
+    .badge {
+      background: var(--float-edge);
+      border-radius: 50%;
+    }
+  }
+
+  /* A bar is a dark groove with a cream edge. */
+  .bar {
+    height: 6px;
+    background: rgb(12 8 4 / 0.8);
+    box-shadow: 0 0 0 1px var(--float-edge);
+  }
+
+  .actions {
+    gap: 4px 18px;
+  }
+
+  .actions button {
+    gap: 5px;
+    padding: 3px 0;
+    font-size: 16px;
+  }
+
+  .actions .danger:hover {
+    color: var(--float-warn);
+    background: none;
+  }
+
+  .upgrade.locked {
+    opacity: 0.7;
+  }
+}
+
 /* ——— A small screen ———
  * The same, smaller: a phone's bar and build row. */
 .hud[data-float][data-compact] {
@@ -429,5 +569,27 @@
 
   .portrait {
     height: 72px;
+  }
+
+  .building-panel {
+    padding: 4px 12px 10px;
+    gap: 6px;
+    font-size: 13px;
+
+    .portrait {
+      height: 84px;
+    }
+
+    h2 {
+      font-size: 19px;
+    }
+
+    .status {
+      font-size: 15px;
+    }
+
+    .actions button {
+      font-size: 14px;
+    }
   }
 }

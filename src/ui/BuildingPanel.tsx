@@ -48,9 +48,16 @@ import {GoodIcon, Glyph} from './icons';
 import {Trade} from './MarketPanel';
 import {coinToSpend, goodsToSell} from './marketView';
 import {PeopleSections} from './PeoplePanel';
+import {floatHud} from './screen';
 import {Stack} from './Stack';
 import {useMe, useStanding} from './standing';
-import {myPlayerId, players, selectedBuilding, simTick} from './store';
+import {
+  myPlayerId,
+  players,
+  portraits,
+  selectedBuilding,
+  simTick,
+} from './store';
 import {Info, TipButton} from './Tooltip';
 import {
   castleTownReachWords,
@@ -236,6 +243,13 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
     (def().workers > 0 && fieldLine(b(), simTick()) === null);
   return (
     <aside class="building-panel panel" aria-label={def().name}>
+      <Show when={floatHud && portraits().get(b().type)}>
+        {src => (
+          <span class="portrait">
+            <img src={src()} alt="" />
+          </span>
+        )}
+      </Show>
       <h2>{def().name}</h2>
       <Show
         when={own()}
