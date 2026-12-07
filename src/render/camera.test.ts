@@ -255,12 +255,16 @@ describe('a finger', () => {
   });
 
   it('with a second carries the ground along as both move', () => {
+    // From far enough that one finger ahead of the other brings the camera
+    // no nearer than where it begins to come down.
+    camera.setDistance(26);
     const middle = groundAt(800, 450);
     finger('pointerdown', 1, 700, 450);
     finger('pointerdown', 2, 900, 450);
     finger('pointermove', 1, 500, 300);
+    expect(camera.distance).toBeGreaterThan(LOWER_FROM);
     finger('pointermove', 2, 700, 300);
-    expect(camera.distance).toBeCloseTo(13, 6);
+    expect(camera.distance).toBeCloseTo(26, 6);
     expectGround(middle, 600, 300);
   });
 
@@ -399,13 +403,40 @@ describe('the last of the way in', () => {
     expect(camera.distance).toBeCloseTo(LOWER_FROM, 6);
   });
 
-  it('keeps the ground under the pointer as it comes down', () => {
-    camera.setDistance(LOWER_FROM);
-    const held = groundAt(500, 600);
-    wheel(-300, 500, 600);
-    expect(camera.pitch).toBeLessThan(PITCH);
-    expectGround(held, 500, 600);
-  });
+  // Near the top of the view the ground is far off, and all the further the
+  // lower the camera: kept under the pointer there as the camera came down,
+  // it threw the camera ten tiles back at the last notch.
+  for (const y of [60, 450, 800]) {
+    it(`closes on the ground under a pointer ${y} down the view as it does further off`, () => {
+      const closes = (from: number, notch: number): void => {
+        camera.setDistance(from);
+        const held = groundAt(500, y)!;
+        const was = camera.target.clone();
+        wheel(notch, 500, y);
+        const nearer = camera.distance / from;
+        expect(nearer).not.toBe(1);
+        expect(camera.target.x).toBeCloseTo(
+          held.x + (was.x - held.x) * nearer,
+          6,
+        );
+        expect(camera.target.z).toBeCloseTo(
+          held.z + (was.z - held.z) * nearer,
+          6,
+        );
+      };
+      // Further off, where that keeps the ground under the pointer.
+      closes(13, -100);
+      expectGround(groundAt(500, y), 500, y);
+      const held = groundAt(500, y);
+      wheel(-100, 500, y);
+      expectGround(held, 500, y);
+      // And coming down and going up again, where the ground goes by.
+      closes(LOWER_FROM, -100);
+      expect(camera.pitch).toBeLessThan(PITCH);
+      closes(MIN_DISTANCE, 100);
+      expect(camera.pitch).toBeGreaterThan(LOW_PITCH);
+    });
+  }
 
   it('never looks over the land at the sky', () => {
     wheel(-ALL_THE_WAY);
@@ -433,12 +464,15 @@ describe('the last of the way in', () => {
 });
 
 describe('on a hill', () => {
-  const HIGH = 1.8;
-  /** Raise a round hill with a flat top five tiles across. */
-  function hill(x: number, z: number): void {
-    for (let ty = z - 8; ty <= z + 8; ty++) {
-      for (let tx = x - 8; tx <= x + 8; tx++) {
-        const down = Math.max(0, Math.hypot(tx - x, ty - z) - 2.5) / 4;
+  // A height that the map's numbers hold exactly.
+  const HIGH = 1.75;
+  /** Raise a round hill with a flat top `top` tiles in radius and sides
+   * `skirt` tiles wide. */
+  function hill(x: number, z: number, top = 2.5, skirt = 4): void {
+    const reach = Math.ceil(top + skirt) + 1;
+    for (let ty = z - reach; ty <= z + reach; ty++) {
+      for (let tx = x - reach; tx <= x + reach; tx++) {
+        const down = Math.max(0, Math.hypot(tx - x, ty - z) - top) / skirt;
         map.height[ty * map.size + tx]! += HIGH * Math.max(0, 1 - down);
       }
     }
@@ -458,7 +492,7 @@ describe('on a hill', () => {
   it('the camera come down stands on it, as far from it as from the plain', () => {
     hill(mid(), mid());
     expect(heightAt(map, mid(), mid())).toBeCloseTo(HIGH, 6);
-    wheel(-ALL_THE_WAY);
+    camera.setDistance(MIN_DISTANCE);
     expect(camera.target.y).toBeCloseTo(HIGH, 6);
     expect(camera.pitch).toBeCloseTo(LOW_PITCH, 6);
     expect(camera.three.position.y).toBeCloseTo(
@@ -475,27 +509,62 @@ describe('on a hill', () => {
     expect(camera.target.y).toBeLessThan(HIGH);
   });
 
-  it('keeps its top under a finger that drags it', () => {
-    hill(mid(), mid());
-    wheel(-ALL_THE_WAY);
-    const held = groundAt(700, 500, HIGH);
+  // Its top is as high under the finger as under the middle of the view; the
+  // sea's level, which the camera above looks at, is not.
+  for (const [where, distance] of [
+    ['above', 13],
+    ['come down', MIN_DISTANCE],
+  ] as const) {
+    it(`keeps its top under a finger that drags it, from ${where}`, () => {
+      hill(mid(), mid(), 6);
+      camera.setDistance(distance);
+      const held = groundAt(780, 430, HIGH);
+      fire(canvas, 'pointerdown', {
+        pointerType: 'touch',
+        button: 0,
+        pointerId: 1,
+        clientX: 780,
+        clientY: 430,
+      });
+      fire(canvas, 'pointermove', {pointerId: 1, clientX: 830, clientY: 465});
+      expectGround(held, 830, 465, HIGH);
+    });
+  }
+
+  it('lets the plain beyond it be dragged from on top of it', () => {
+    // A small steep one, with the plain in view past it.
+    hill(mid(), mid(), 3, 1);
+    camera.setDistance(MIN_DISTANCE);
+    // The middle of its top: a tile's number is its corner's.
+    camera.focusOn(mid() + 0.5, mid() + 0.5);
+    expect(camera.target.y).toBe(HIGH);
+    const held = groundAt(100, 150);
+    expect(heightAt(map, held!.x, held!.z)).toBe(0);
     fire(canvas, 'pointerdown', {
       pointerType: 'touch',
       button: 0,
       pointerId: 1,
-      clientX: 700,
-      clientY: 500,
+      clientX: 100,
+      clientY: 150,
     });
-    fire(canvas, 'pointermove', {pointerId: 1, clientX: 760, clientY: 540});
-    expect(camera.target.y).toBeCloseTo(HIGH, 6);
-    expectGround(held, 760, 540, HIGH);
+    fire(canvas, 'pointermove', {pointerId: 1, clientX: 106, clientY: 153});
+    expect(camera.target.y).toBe(HIGH);
+    expectGround(held, 106, 153);
+  });
+
+  it('keeps its top under the pointer as the wheel turns, from above', () => {
+    hill(mid(), mid(), 6);
+    const held = groundAt(600, 300, HIGH);
+    wheel(-200, 600, 300);
+    expect(camera.distance).toBeGreaterThan(LOWER_FROM);
+    expectGround(held, 600, 300, HIGH);
   });
 
   it('between the camera and what it looks at is gone over, not through', () => {
     // The camera stands south of its target, on the hill's near side: its
     // foot is short of the target.
     hill(mid(), mid() + 8);
-    wheel(-ALL_THE_WAY);
+    camera.setDistance(MIN_DISTANCE);
     const eye = camera.three.position;
     expect(camera.target.y).toBe(0);
     expect(heightAt(map, eye.x, eye.z)).toBeGreaterThan(1);
@@ -505,10 +574,16 @@ describe('on a hill', () => {
     const seen = camera.target.clone().project(camera.three);
     expect(seen.x).toBeCloseTo(0, 6);
     expect(seen.y).toBeCloseTo(0, 6);
+    // From up there it sees less far than it would from where it asked to
+    // be: the ground in view is what the screen's edges show.
+    const {x, z} = camera.target;
+    const {from, to} = camera.groundInView(Infinity);
+    expectGround({x, z: z - from}, W / 2, H);
+    expectGround({x, z: z - to}, W / 2, 0);
   });
 
   it('raised under the camera lifts it when the view is told', () => {
-    wheel(-ALL_THE_WAY);
+    camera.setDistance(MIN_DISTANCE);
     hill(mid(), mid());
     camera.apply();
     expect(camera.target.y).toBeCloseTo(HIGH, 6);

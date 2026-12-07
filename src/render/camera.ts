@@ -6,10 +6,11 @@
  * ground with it, and two pinch it nearer or further.
  */
 import * as THREE from 'three';
+import {MAX_HEIGHT, WATER_BED_MIN} from '../sim/defs/terrain.ts';
 import type {PlayArea} from '../sim/map.ts';
 import {playMax, playMin} from '../sim/map.ts';
 import {watchEdges} from './edgeScroll.ts';
-import {heightAt, type HeightMap} from './heights.ts';
+import {heightAt, rayGround, WATER_SURFACE, type HeightMap} from './heights.ts';
 import type {BackdropEye} from './viewApi.ts';
 
 /** How far down the camera looks: 0 is level, 90 straight down. Erik chose
@@ -46,6 +47,8 @@ const KEY_PAN = 0.9;
  * and up and down, in radians. */
 const LEAN_SIDE = (3 * Math.PI) / 180;
 const LEAN_UP = (1.2 * Math.PI) / 180;
+/** As low and as high as the land lies (sim/defs/terrain.ts). */
+const LAND = {low: WATER_BED_MIN, high: MAX_HEIGHT};
 /** How far past the play square's edge the middle of the view may go. */
 const PAN_SLACK = 4;
 
@@ -148,9 +151,8 @@ export class Camera {
         if (was.spread > 0 && is.spread > 0) {
           this.zoom(was.spread / is.spread, was.x, was.y);
         }
-        const from = this.#onPlane(was.x, was.y);
-        const to = this.#onPlane(is.x, is.y);
-        if (from && to) this.#pan(from.x - to.x, from.z - to.z);
+        const held = this.#groundAt(was.x, was.y);
+        if (held) this.#bring(held, is.x, is.y);
       },
       {signal},
     );
@@ -209,9 +211,11 @@ export class Camera {
    * further than `far` from the camera. */
   groundInView(far: number): {from: number; to: number} {
     const half = (FOV * Math.PI) / 360;
-    const {pitch, distance} = this;
-    const high = Math.sin(pitch) * distance;
-    const back = Math.cos(pitch) * distance;
+    // From where the camera is, which over a hill is higher than it asked.
+    const eye = this.three.position;
+    const high = eye.y - this.target.y;
+    const back = Math.hypot(eye.x - this.target.x, eye.z - this.target.z);
+    const pitch = Math.atan2(high, back);
     const out = Math.sqrt(Math.max(0, far * far - high * high));
     // The view's top edge looks at the sky from a camera this low.
     const top = pitch - half;
@@ -255,15 +259,28 @@ export class Camera {
     }
   }
 
-  /** Multiply the distance, keeping the ground under the given client point
-   * where it is (the middle of the view if none is given). */
+  /** Multiply the distance, toward the ground under the given client point
+   * (the middle of the view if none is given). */
   zoom(factor: number, clientX?: number, clientY?: number): void {
-    const before =
-      clientX === undefined ? null : this.#onPlane(clientX, clientY!);
-    this.setDistance(this.distance * factor);
-    if (!before) return;
-    const after = this.#onPlane(clientX!, clientY!);
-    if (after) this.#pan(before.x - after.x, before.z - after.z);
+    const held =
+      clientX === undefined ? null : this.#groundAt(clientX, clientY!);
+    const eye = this.three.position.clone();
+    const looked = this.target.clone();
+    const before = this.distance;
+    this.setDistance(before * factor);
+    if (!held) return;
+    // Looking down as it did, the camera closes on the held ground by as
+    // much as it comes nearer, which keeps that ground under the pointer.
+    // Where it also comes down, it turns about the middle of the view and
+    // the pointer's ground goes by: far-off ground kept under a pointer near
+    // the top of the view would throw the camera ten tiles back at a notch.
+    const nearer = this.distance / before;
+    const share = 1 - ((eye.y - looked.y) * (1 - nearer)) / (eye.y - held.y);
+    this.target.x =
+      held.x + (eye.x - held.x) * share - (eye.x - looked.x) * nearer;
+    this.target.z =
+      held.z + (eye.z - held.z) * share - (eye.z - looked.z) * nearer;
+    this.apply();
   }
 
   setDistance(distance: number): void {
@@ -315,7 +332,7 @@ export class Camera {
     return {x, y, spread: mean(grip => Math.hypot(grip.x - x, grip.y - y))};
   }
 
-  #onPlane(clientX: number, clientY: number): THREE.Vector3 | null {
+  #ray(clientX: number, clientY: number): THREE.Ray {
     const rect = this.#canvas.getBoundingClientRect();
     const ray = new THREE.Raycaster();
     ray.setFromCamera(
@@ -325,10 +342,37 @@ export class Camera {
       ),
       this.three,
     );
-    return ray.ray.intersectPlane(
-      new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.target.y),
+    return ray.ray;
+  }
+
+  /** Where a client point's ray comes to the height `high`. */
+  #onLevel(
+    clientX: number,
+    clientY: number,
+    high: number,
+  ): THREE.Vector3 | null {
+    return this.#ray(clientX, clientY).intersectPlane(
+      new THREE.Plane(new THREE.Vector3(0, 1, 0), -high),
       new THREE.Vector3(),
     );
+  }
+
+  /** The ground under a client point: where its ray comes to the height of
+   * the land or the water it meets; past the map's edge, to the height of
+   * what the camera looks at. */
+  #groundAt(clientX: number, clientY: number): THREE.Vector3 | null {
+    const {origin, direction} = this.#ray(clientX, clientY);
+    const hit = rayGround(this.#area, origin, direction, LAND);
+    const high = hit
+      ? Math.max(WATER_SURFACE, heightAt(this.#area, hit.x, hit.y))
+      : this.target.y;
+    return this.#onLevel(clientX, clientY, high);
+  }
+
+  /** Pan until `held`, a point of the ground, is under a client point. */
+  #bring(held: THREE.Vector3, clientX: number, clientY: number): void {
+    const now = this.#onLevel(clientX, clientY, held.y);
+    if (now) this.#pan(held.x - now.x, held.z - now.z);
   }
 
   #pan(dx: number, dz: number): void {
