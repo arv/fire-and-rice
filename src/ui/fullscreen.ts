@@ -148,17 +148,34 @@ export function fillScreen(doc: Document = document): void {
   void enterFullscreen(doc).then(() => asking.delete(doc));
 }
 
+/** The pages from which a finger was the last pointer to be lifted. */
+const fingered = new WeakSet<Document>();
+
+/**
+ * Whether the pointer last lifted from the page was a finger's or a pen's,
+ * and not a mouse's: what a tablet with a mouse beside it cannot say of
+ * itself (ui/screen.ts). Known once bindFullscreenTouch listens.
+ */
+export function fingerLifted(doc: Document = document): boolean {
+  return fingered.has(doc);
+}
+
 /**
  * Fill the screen whenever a finger is lifted and `wanted` says so, so that
- * a screen that was left is filled again at the next touch. Returns the
- * unbind.
+ * a screen that was left is filled again at the next touch. A mouse is left
+ * its window, on a tablet too. Returns the unbind.
  */
 export function bindFullscreenTouch(
   target: EventTarget,
   doc: Document,
   wanted: () => boolean,
 ): () => void {
-  const onLift = (): void => {
+  const onLift = (event: Event): void => {
+    if ((event as PointerEvent).pointerType === 'mouse') {
+      fingered.delete(doc);
+      return;
+    }
+    fingered.add(doc);
     if (wanted()) fillScreen(doc);
   };
   // Captured, as the map keeps its touches to itself.

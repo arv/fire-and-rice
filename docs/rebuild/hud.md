@@ -146,7 +146,8 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     filled by the tap that begins the match, under the loading screen. A
     match that began otherwise (a link, a reload, the host's start) is
     filled as the first finger is lifted, and so is one whose full screen
-    was left (`fillScreen`, `bindFullscreenTouch`). The start screen is
+    was left (`fillScreen`, `bindFullscreenTouch`). A mouse does none of
+    this, beside a tablet either. The start screen is
     left as it is, with its Full screen button; coming back from a match
     it is still full screen. An installed app is full screen by its
     manifest.

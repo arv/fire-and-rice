@@ -8,6 +8,7 @@ import {
   bindFullscreenKeys,
   bindFullscreenTouch,
   fillScreen,
+  fingerLifted,
 } from '../ui/fullscreen';
 import {mountMenu, unmountMenu} from '../ui/MenuApp';
 import {coarsePointer} from '../ui/screen';
@@ -113,8 +114,11 @@ async function runMatch(
   // A phone's match fills the screen from the tap that began it, so that
   // the screen changes under the loading screen and not under the first
   // touch of the map. A match that began otherwise (a link, a reload, the
-  // host's start) is filled by that first touch: see boot().
-  if (coarsePointer() && navigator.userActivation?.isActive) fillScreen();
+  // host's start) is filled by that first touch: see boot(). A mouse beside
+  // a tablet begins a match in its window.
+  if (coarsePointer() && fingerLifted() && navigator.userActivation?.isActive) {
+    fillScreen();
+  }
   // Up before the chunk is fetched; the match takes it down when it can be
   // looked at, and so does a match that fails or is replaced.
   const claim = showLoading();

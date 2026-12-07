@@ -3,6 +3,7 @@ import {
   bindFullscreenKeys,
   bindFullscreenTouch,
   fillScreen,
+  fingerLifted,
   guardEsc,
   isFullscreenShortcut,
 } from './fullscreen';
@@ -243,7 +244,10 @@ describe('a finger', () => {
       page.doc as unknown as Document,
       () => hand.finger,
     );
-    const lift = (): boolean => target.dispatchEvent(new Event('pointerup'));
+    const lift = (pointerType = 'touch'): boolean =>
+      target.dispatchEvent(
+        Object.assign(new Event('pointerup'), {pointerType}),
+      );
     return {...page, hand, lift, unbind};
   }
 
@@ -297,6 +301,27 @@ describe('a finger', () => {
     page.hand.finger = true;
     page.lift();
     expect(page.request).toHaveBeenCalledOnce();
+  });
+
+  it('leaves a mouse beside a tablet its window', () => {
+    const page = touched();
+    page.lift('mouse');
+    expect(page.request).not.toHaveBeenCalled();
+    // A pen is held as a finger is.
+    page.lift('pen');
+    expect(page.request).toHaveBeenCalledOnce();
+  });
+
+  it('is remembered as the last to be lifted, for the tap that begins a match', () => {
+    // On the start screen, which is left as it is.
+    const page = touched({finger: false});
+    const doc = page.doc as unknown as Document;
+    expect(fingerLifted(doc)).toBe(false);
+    page.lift();
+    expect(fingerLifted(doc)).toBe(true);
+    page.lift('mouse');
+    expect(fingerLifted(doc)).toBe(false);
+    expect(page.request).not.toHaveBeenCalled();
   });
 
   it('asks nothing of a page that cannot go full screen', () => {
