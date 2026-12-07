@@ -200,6 +200,16 @@ describe('a build order with an angle', () => {
     }
   });
 
+  it('keeps a fishery to quarters, where the same order straight builds', () => {
+    const world = computerWorld();
+    const i = tileIdx(AT + 1, AT + 1, world.map.size);
+    world.map.terrain[i] = Terrain.water;
+    tileChanged(world, i);
+    expect(order(world, 10, 0, B.fishery)).toBeUndefined();
+    const b = order(world, 0, 0, B.fishery)!;
+    expect([b.type, b.angle]).toEqual([B.fishery, 0]);
+  });
+
   it('is kept by an upgrade into another building', () => {
     const world = bareWorld(1);
     world.admin.instantBuild = true;
