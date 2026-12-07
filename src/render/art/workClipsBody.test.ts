@@ -118,6 +118,30 @@ describe('a tool carried low', () => {
       expect(off).toBeLessThan(0.02);
     });
   }
+
+  // The digger with its spade stood on its blade and its hand come down the
+  // height of its knee: steep enough to slide all the way out.
+  it('slides up through the fist, which stays where it is, stood steep', () => {
+    const {rig, tool, ends} = withTool('digger');
+    rig.shift(0, 0.6 - rig.where('hand_r').y, 0);
+    const fist = fistCentre(rig.root, 'r');
+    putTool(rig, tool, placement(tool, fist, [0, -1, 0.2], [0, 0.2, 1]));
+    expect(lowest(rig, tool)).toBeLessThan(-0.2);
+
+    carryAboveGround(rig, tool);
+
+    expect(lowest(rig, tool)).toBeGreaterThan(-1e-6);
+    expect(fistCentre(rig.root, 'r').distanceTo(fist)).toBeLessThan(1e-6);
+    const [butt, head] = ends();
+    const on = new THREE.Line3(butt, head).closestPointToPoint(
+      fist,
+      true,
+      new THREE.Vector3(),
+    );
+    expect(on.distanceTo(fist)).toBeLessThan(0.02);
+    // Not at its very end either: a hand's breadth of handle is left.
+    expect(on.distanceTo(head!)).toBeGreaterThan(0.05);
+  });
 });
 
 describe('a long tool', () => {
