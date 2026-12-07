@@ -87,7 +87,9 @@ export function identityFor(channel: Channel): Identity {
       scope: '/',
       display_override: ['fullscreen', 'standalone'],
       display: 'fullscreen',
-      orientation: 'any',
+      // Installed, it is held sideways, which the game is laid out for.
+      // iOS reads no orientation from a manifest.
+      orientation: 'landscape',
       background_color: '#223526',
       theme_color: '#223526',
       icons: [
