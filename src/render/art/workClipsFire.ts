@@ -526,8 +526,9 @@ const RAKE_HEAD: Hold = {
   axis: [0, -1, 0],
   side: [0, 0, -1],
 };
-/** Where the right hand takes the rake to work it: near the butt. */
-const RAKE_BUTT: Triple = [0, 0.24, 0];
+/** Where the right hand takes the rake to work it: above the left, a
+ * forearm short of the butt. */
+const RAKE_TOP: Triple = [0, 0.1, 0];
 
 /** The rake stood on its head beside the left foot, the hand resting on it. */
 function rakeStood(rig: Rig, lean = 0): Aim {
@@ -544,6 +545,10 @@ function rakeStood(rig: Rig, lean = 0): Aim {
  * foot of the mouth, then drawn back along the ground with the weight going
  * on to the back leg, twice; then the rake stood up and the brow wiped, with
  * a look up at the smoke.
+ *
+ * He rakes on his right side, the left shoulder to the kiln: the handle runs
+ * back past his right hip, the left hand low on it and the right hand above,
+ * so that the butt goes by him and never into him.
  */
 function kilnRake(rig: Rig, t: number, {tool}: Mover): void {
   // 1 with the rake's head at the mouth, 0 with it drawn back to the feet.
@@ -559,34 +564,48 @@ function kilnRake(rig: Rig, t: number, {tool}: Mover): void {
   const rest = pulse(t, 0.7, 0.78, 0.92, 1);
   const work = 1 - rest;
   stance(rig, {
-    hips: [0, (-0.2 - 0.08 * out) * work, (-0.02 + 0.32 * out) * work],
-    yaw: -12 * work,
+    hips: [0, (-0.24 - 0.06 * out) * work, (-0.1 + 0.4 * out) * work],
+    yaw: -24 * work,
     l: [0.06, 0.44],
     r: [-0.08, -0.2],
     toes: [0, -30],
   });
-  bendOver(rig, (30 + 12 * out) * work, 10 * work - 16 * rest);
-  rig.turn('spine_02', 'y', -10 * work);
+  bendOver(rig, (44 + 4 * out) * work, 12 * work - 16 * rest);
+  rig.turn('spine_02', 'y', -12 * work);
   const rake = fixedIn(rig, 'l', RAKE);
   if (rake) {
     const foot = spot(FIRE_WORK.kilnFoot);
-    const head = vec(0.02, 0.07 + 0.13 * lifted, mix(0.7, foot.z, out));
-    const raking: Aim = {
-      at: head,
-      to: vec(-0.1, mix(-0.9, -0.64, out), mix(0.45, 0.7, out)),
-      facing: vec(0, -0.7, -0.72),
-    };
-    bring(rig, 'l', rake, RAKE_HEAD, aimBetween(raking, rakeStood(rig), rest));
-    // The right hand at the butt while it rakes, and up to the brow after.
+    // Drawn back a little to his left, so that the handle clears the wood
+    // stacked at his right.
+    const head = vec(
+      mix(0.06, foot.x, out),
+      0.07 + 0.13 * lifted,
+      mix(0.7, foot.z, out),
+    );
+    // The handle runs back by this spot, a hand's breadth out from his hip.
+    const past = rig.where('thigh_r').add(vec(-0.2, 0.22, 0));
+    const aim = aimBetween(
+      {
+        at: head,
+        to: head.clone().sub(past).normalize(),
+        // The teeth down, and back at him.
+        facing: vec(0, -1, 0),
+      },
+      rakeStood(rig),
+      rest,
+    );
+    // Across to his left it goes round before him, its butt leading.
+    aim.to.z -= 0.9 * Math.sin(Math.PI * rest);
+    bring(rig, 'l', rake, RAKE_HEAD, aim);
+    // The right hand on it too, the elbow drawn back; then up to the brow.
     const now = thingNow(rig, 'l', rake);
-    if (work > 0.5) {
-      takeHold(
-        rig,
-        'r',
-        spot(RAKE_BUTT).applyMatrix4(now),
-        spot(RAKE_HEAD.axis).transformDirection(now),
-      );
-    }
+    takeHold(
+      rig,
+      'r',
+      spot(RAKE_TOP).applyMatrix4(now),
+      spot(RAKE_HEAD.axis).transformDirection(now),
+      vec(-0.6, -0.1, -1),
+    );
   }
   if (rest > 0.5) {
     const brow = rig.where('head').add(vec(-0.03, 0.1, 0.17));
