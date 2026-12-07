@@ -12,6 +12,7 @@ import * as Node from '../../sim/ids/nodeIdEnum.ts';
 import * as PathLevel from '../../sim/ids/pathLevelEnum.ts';
 import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
 import {inPlayArea} from '../../sim/map.ts';
+import {heightAt, WATER_SURFACE, type HeightMap} from '../heights.ts';
 import {Kind} from '../seasonLook.ts';
 import {stemsAt, type StemCut} from './trunks.ts';
 
@@ -369,32 +370,49 @@ export function nodesAt(map: MapSnapshot, idx: number, stage = 3): Placed[] {
   }
 }
 
-/** How far a school keeps from its tile's middle, away from the bank. */
-const OFF_BANK = 0.42;
+/** The furthest a school swims from its tile's middle, along each of the
+ * map's axes: just short of the tile's edge. */
+export const SCHOOL_REACH = 0.42;
+/** How deep the middle of its tile is where a school keeps to it: its whole
+ * circle is then in water that shows. */
+const SCHOOL_DEEP = 0.3;
+/** The places round a tile a school may make for: its sides, then its
+ * corners. */
+const SCHOOL_PLACES = [
+  [0, -1],
+  [-1, 0],
+  [1, 0],
+  [0, 1],
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+] as const;
 
-/** Where on its tile a fishing ground's school circles: the middle, or in a
- * tile on the bank a little out toward the open water. */
-export function schoolAt(
-  map: Pick<MapSnapshot, 'size' | 'terrain'>,
-  idx: number,
-): {x: number; z: number} {
-  const x = idx % map.size;
-  const y = (idx / map.size) | 0;
-  let dx = 0;
-  let dy = 0;
-  for (let oy = -1; oy <= 1; oy++) {
-    for (let ox = -1; ox <= 1; ox++) {
-      const nx = x + ox;
-      const ny = y + oy;
-      if (nx < 0 || ny < 0 || nx >= map.size || ny >= map.size) continue;
-      if (map.terrain[ny * map.size + nx] === Terrain.water) continue;
-      dx -= ox;
-      dy -= oy;
+/**
+ * Where on its tile a fishing ground's school circles: the middle where the
+ * water is deep, else the deepest of the places round it. The ground is drawn
+ * from its corners (heights.ts), so the first water tile off a bank shelves
+ * from nothing, and water hemmed in by land may show in one corner only. Of
+ * places as deep as each other, the nearest the middle.
+ */
+export function schoolAt(map: HeightMap, idx: number): {x: number; z: number} {
+  const x = (idx % map.size) + 0.5;
+  const z = ((idx / map.size) | 0) + 0.5;
+  let school = {x, z};
+  let bed = heightAt(map, x, z);
+  if (bed <= WATER_SURFACE - SCHOOL_DEEP) return school;
+  for (const [dx, dz] of SCHOOL_PLACES) {
+    const place = {x: x + dx * SCHOOL_REACH, z: z + dz * SCHOOL_REACH};
+    const there = heightAt(map, place.x, place.z);
+    // Deeper by more than the sums' rounding: a straight bank's far side is
+    // as deep at its ends as in its middle.
+    if (there < bed - 1e-6) {
+      school = place;
+      bed = there;
     }
   }
-  const long = Math.hypot(dx, dy);
-  const out = long === 0 ? 0 : OFF_BANK / long;
-  return {x: x + 0.5 + dx * out, z: y + 0.5 + dy * out};
+  return school;
 }
 
 /** Where a felled tree stood: the stump of the taller one. */
