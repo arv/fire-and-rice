@@ -561,11 +561,15 @@ export class People {
         }
       }
       // Whoever leads a horse walks at its shoulder with it on his left,
-      // and the horse keeps the trail.
-      if (m && this.#leads.has(id)) {
+      // and the horse keeps the trail. Its shoulder is where the horse was
+      // last drawn facing, not where he faces: his own heading follows his
+      // feet, so the step to a place it set moved the place, and he walked
+      // round the horse for as long as the two stood.
+      const led = this.#motion.get(this.#leads.get(id)!);
+      if (led) {
         way = {
-          x: (way?.x ?? x) - Math.cos(m.heading) * LEADS_ASIDE,
-          y: (way?.y ?? z) + Math.sin(m.heading) * LEADS_ASIDE,
+          x: (way?.x ?? x) - Math.cos(led.heading) * LEADS_ASIDE,
+          y: (way?.y ?? z) + Math.sin(led.heading) * LEADS_ASIDE,
         };
       }
       // The jetty it is on, or making for.
