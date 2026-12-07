@@ -20,6 +20,7 @@ import {
   type StoredFileInfo,
 } from './fileStore';
 import {parseReplay, readReplayVersion} from './replay';
+import {uploadReplay, type ReplaySource} from './replayUpload';
 
 const store = createFileStore('replays');
 
@@ -111,12 +112,22 @@ export interface KeptMatch {
  * from the start menu, not only the one whose end card they answered with
  * "Watch replay" before leaving. Where OPFS is missing or full the match
  * is still watched once, through the scratch slot.
+ *
+ * It goes up to the server's shelf too (app/replayUpload.ts), silently and
+ * without being waited on: a player with no network keeps the same replay.
+ * `origin` is the relay the match was played against, taken while the
+ * match's own URL was current.
  */
 export async function keepFinishedMatch(
   data: string,
-  endedAt: Date,
+  opts: {endedAt: Date; source: ReplaySource; origin: string},
 ): Promise<KeptMatch> {
-  const name = await saveReplayFile(stampName(endedAt), data);
+  void uploadReplay(data, {
+    source: opts.source,
+    ending: 'decided',
+    origin: opts.origin,
+  });
+  const name = await saveReplayFile(stampName(opts.endedAt), data);
   if (name !== null) {
     return {name, url: `?replay=${encodeURIComponent(name)}`};
   }
