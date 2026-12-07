@@ -521,8 +521,21 @@ export function travelCost(world: World, from: number, target: number): number {
     : Math.min(UNREACHABLE - 1, field[next]! + ortho[next]!);
 }
 
+/** The tiles a straight step from `at` leads to, or -1 past the grid's
+ * edge. Walkers cut no corners, so these steps alone decide what is joined
+ * to what. */
+function straight(size: number, at: number): number[] {
+  const x = at % size;
+  return [
+    x > 0 ? at - 1 : -1,
+    x < size - 1 ? at + 1 : -1,
+    at >= size ? at - size : -1,
+    at < size * (size - 1) ? at + size : -1,
+  ];
+}
+
 /** Label each walkable tile with its region, by the steps a walker can
- * take (no corner cutting, so straight neighbours decide it). */
+ * take. */
 function labelRegions(size: number, ortho: Uint8Array): Int32Array {
   const regions = new Int32Array(size * size);
   const open: number[] = [];
@@ -532,16 +545,8 @@ function labelRegions(size: number, ortho: Uint8Array): Int32Array {
     regions[start] = ++label;
     open.push(start);
     while (open.length > 0) {
-      const at = open.pop()!;
-      const x = at % size;
-      for (const to of [
-        x > 0 ? at - 1 : -1,
-        x < size - 1 ? at + 1 : -1,
-        at - size,
-        at + size,
-      ]) {
-        if (to < 0 || to >= regions.length) continue;
-        if (ortho[to] === 0 || regions[to] !== 0) continue;
+      for (const to of straight(size, open.pop()!)) {
+        if (to < 0 || ortho[to] === 0 || regions[to] !== 0) continue;
         regions[to] = label;
         open.push(to);
       }
@@ -556,6 +561,34 @@ export function connected(world: World, a: number, b: number): boolean {
   const cache = routing(world);
   cache.regions ??= labelRegions(world.map.size, cache.costs.ortho);
   return cache.regions[a] !== 0 && cache.regions[a] === cache.regions[b];
+}
+
+/**
+ * Where a walker could get to from any of `starts` with the tiles of `shut`
+ * closed, as they will be once a building stands on them: 1 for each tile
+ * that can be walked to. `connected` knows the ground only as it is, and a
+ * building may stand on the one way to its own door.
+ */
+export function reachWithout(
+  world: World,
+  starts: readonly number[],
+  shut: readonly number[],
+): Uint8Array {
+  const {ortho} = routing(world).costs;
+  const {size} = world.map;
+  const reached = new Uint8Array(ortho.length);
+  // Marked as walked already, so that nothing steps onto them.
+  for (const at of shut) reached[at] = 1;
+  const open: number[] = [];
+  const walk = (to: number): void => {
+    if (to < 0 || ortho[to] === 0 || reached[to] !== 0) return;
+    reached[to] = 1;
+    open.push(to);
+  };
+  for (const at of starts) walk(at);
+  while (open.length > 0) straight(size, open.pop()!).forEach(walk);
+  for (const at of shut) reached[at] = 0;
+  return reached;
 }
 
 /** How many fields are held, and how many have been built: to measure by. */
