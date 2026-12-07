@@ -241,8 +241,9 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
   // carries the whole world recipe, so nothing else in the URL matters.
   //
   // ?rewatch: the same screen over the scratch slot instead of the shelf —
-  // the end card's "Watch replay", which stages the match just finished and
-  // comes here without filing anything under the player's replays. It has
+  // the end card's "Watch replay" before the match is decided (a solo seat
+  // out while the computers fight on), or when the shelf would not take the
+  // finished match (app/replayStore.ts, keepFinishedMatch). It has
   // no name because there is only ever one; ?replay= wins if both are
   // somehow in the URL, since that one names a file the player kept.
   //

@@ -120,3 +120,35 @@ describe('the scratch replay slot', () => {
     expect(await store.readStagedReplay()).toBe('a recording');
   });
 });
+
+describe('a finished match', () => {
+  it('lands on the shelf by itself, and is watched from there', async () => {
+    const opfs = installOpfs();
+    const store = await freshStore();
+    const kept = await store.keepFinishedMatch(
+      'a recording',
+      new Date(2026, 11, 7, 14, 3, 9),
+    );
+    expect(kept).toEqual({
+      name: '2026-12-07 14.03.09',
+      url: '?replay=2026-12-07%2014.03.09',
+    });
+    // The Replays list is a listing of /replays, so this is the row.
+    expect((await store.listReplayFiles()).map(f => f.name)).toEqual([
+      '2026-12-07 14.03.09',
+    ]);
+    expect(await store.readReplayFile('2026-12-07 14.03.09')).toBe(
+      'a recording',
+    );
+    expect(opfs.dump('replay-scratch')).toEqual({});
+  });
+
+  it('is still watched when the shelf refuses it', async () => {
+    const opfs = installOpfs();
+    opfs.failWrites('write');
+    const store = await freshStore();
+    const kept = await store.keepFinishedMatch('a recording', new Date());
+    expect(kept).toEqual({name: null, url: '?rewatch'});
+    expect(await store.readStagedReplay()).toBe('a recording');
+  });
+});

@@ -62,7 +62,12 @@ import {HiddenSync} from './hiddenSync';
 import {hideLoading, progressLoading, showLoading} from './loadingScreen';
 import {WorldMirror} from './mirror';
 import type {ReplayData} from './replay';
-import {saveReplayFile, stageReplay} from './replayStore';
+import {
+  keepFinishedMatch,
+  saveReplayFile,
+  stageReplay,
+  type KeptMatch,
+} from './replayStore';
 import {goto} from './router';
 import {envelopeSave, packExplored, unpackExplored} from './saveEnvelope';
 import {saveWithNotice} from './saveStore';
@@ -268,17 +273,31 @@ export async function runMatch(
       );
     };
     publishOwned();
-    /** Stage this match's log and play it back. */
-    const watchReplay = (): void => {
+    /** This match's log, as far as it goes. */
+    const requestLog = (): Promise<string> =>
       // A replay that starts from a save starts with its fog.
-      const seed = explored ? packExplored(explored) : undefined;
-      void host.requestReplay(seed).then(async data => {
-        if (!data) {
-          setNotice('No replay to watch');
-          return;
-        }
-        await stageReplay(data);
-        goto('?rewatch', {force: true});
+      host.requestReplay(explored ? packExplored(explored) : undefined);
+    /** The decided match, filed on the shelf once (keepFinishedMatch). */
+    let kept: Promise<KeptMatch | null> | null = null;
+    const keep = (): Promise<KeptMatch | null> =>
+      (kept ??= requestLog().then(data =>
+        data ? keepFinishedMatch(data, new Date()) : null,
+      ));
+    const decided = (): boolean => outcome()?.state === Match.over;
+    /** Play this match back: the kept file once it is decided, and before
+     * that (a solo seat out while the computers fight on) the log so far,
+     * through the scratch slot. */
+    const watchReplay = (): void => {
+      const ready = decided()
+        ? keep().then(match => match?.url ?? null)
+        : requestLog().then(async data => {
+            if (!data) return null;
+            await stageReplay(data);
+            return '?rewatch';
+          });
+      void ready.then(url => {
+        if (url) goto(url, {force: true});
+        else setNotice('No replay to watch');
       });
     };
     /** Show a replay as a seat of it saw it, or without the fog. */
@@ -388,12 +407,14 @@ export async function runMatch(
           ? {}
           : {
               onSaveReplay: () => {
-                // A replay that starts from a save starts with its fog.
-                const seed = explored ? packExplored(explored) : undefined;
-                void host.requestReplay(seed).then(async data => {
-                  const name = data
-                    ? await saveReplayFile(stampName(new Date()), data)
-                    : null;
+                // A decided match is already on the shelf: name it rather
+                // than file a second copy.
+                const saved = decided()
+                  ? keep().then(match => match?.name ?? null)
+                  : requestLog().then(data =>
+                      data ? saveReplayFile(stampName(new Date()), data) : null,
+                    );
+                void saved.then(name => {
                   setNotice(
                     name
                       ? `Replay saved as ${name}`
@@ -482,8 +503,12 @@ export async function runMatch(
         const lapsed = lapseNews(outcome(), msg.outcome, myPlayerId());
         if (lapsed) setNotice(lapsed);
         setOutcome(msg.outcome);
-        // A replay stops itself at the end of its log, and says so.
-        if (msg.outcome.state === Match.over && !replay) standStill();
+        // A live match stands still at its end and files its own replay.
+        // (A replay stops itself at the end of its log, and says so.)
+        if (msg.outcome.state === Match.over && !replay) {
+          standStill();
+          void keep();
+        }
         if (msg.mission) {
           setMission(msg.mission);
           const won =
