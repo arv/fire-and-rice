@@ -10,19 +10,17 @@ import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
 import {schoolAt} from './art/landscapePlan.ts';
-import {CAST_OUT, CAST_WATER, FISHER_WORKS} from './art/workClipsFields.ts';
+import {CAST_OUT, castFor} from './art/workClipsFields.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
 
-/** How far under the surface the bed is where it stops: the water shows
- * solid there, over the thighs. (Ground corners are means, so a bank's first
- * water tile shelves from nothing at its edge to its full depth at the far
- * side.) */
-const WADE = CAST_WATER.castWading / METRES_PER_TILE;
+/** How far under the surface the bed is where it stops, at the deepest: the
+ * water shows solid there, over the thighs. (Ground corners are means, so a
+ * bank's first water tile shelves from nothing at its edge to its full depth
+ * at the far side.) */
+const WADE = 0.17;
 /** How near the school it walks: the net is cast the rest of the way, and
  * falls over the fish. */
 const CAST = CAST_OUT / METRES_PER_TILE;
-/** One who wades casts as one does who stands in water. */
-const WADING = FISHER_WORKS.indexOf('castWading');
 /** The furthest from the middle of its own tile, in tiles. */
 const MOST_FAR = 1.6;
 const STEP = 0.01;
@@ -32,7 +30,8 @@ export interface FishingSpot {
   y: number;
   /** Toward the fish, as the view turns people: 0 is south. */
   heading: number;
-  /** Which of its trade's motions is made there, if not the first. */
+  /** Which of its trade's motions is made there, if not the first: a
+   * fisher's cast for the water it stands in, or over. */
   work?: number;
 }
 
@@ -44,7 +43,8 @@ type ShoreMap = Pick<
 /**
  * Where a unit at (x, y) wades to: out from the middle of its tile toward the
  * fish beside it, else toward the nearest water, to where the water shows
- * about its knees, and short of the fish. `look` is the way it faces, which
+ * over its thighs, or short of that with the fish in reach of its net: on
+ * the bank itself, when they are close in. `look` is the way it faces, which
  * settles a choice between two shores. Null with no water by it.
  */
 export function fishingSpot(
@@ -97,7 +97,7 @@ export function fishingSpot(
   const long = Math.hypot(goalX - cx, goalY - cy);
   const ux = (goalX - cx) / long;
   const uy = (goalY - cy) / long;
-  // Out until the water is knee-deep, or the net would reach the fish.
+  // Out until the water is deep enough, or the net would reach the fish.
   const most = best.fish
     ? Math.min(MOST_FAR, Math.max(0, long - CAST))
     : MOST_FAR;
@@ -117,5 +117,6 @@ export function fishingSpot(
   const heading = best.fish
     ? Math.atan2(goalX - sx, goalY - sy)
     : Math.atan2(ux, uy);
-  return {x: sx, y: sy, heading, work: WADING};
+  const water = (WATER_SURFACE - heightAt(map, sx, sy)) * METRES_PER_TILE;
+  return {x: sx, y: sy, heading, work: castFor(water)};
 }

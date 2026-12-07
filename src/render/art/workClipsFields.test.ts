@@ -4,7 +4,6 @@ import {
   TEA_ROUND,
 } from '../../../tools/art/designs/buildings/teaPlantation.ts';
 import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
-import {OVER_WATER} from '../jetty.ts';
 import {SHORT_OF_TIP} from '../jettyWalk.ts';
 import {workStyles} from './clips.ts';
 import {vec} from './poseHelpers.ts';
@@ -13,7 +12,9 @@ import {
   CAST_OUT,
   CAST_SPREAD,
   CAST_WATER,
+  castFor,
   fieldsSeconds,
+  FISHER_WORKS,
   netAt,
   PLUCK,
 } from './workClipsFields.ts';
@@ -58,18 +59,26 @@ describe('the cast net', () => {
     const tip = SHORT_OF_TIP * METRES_PER_TILE;
     expect(CAST_OUT - CAST_SPREAD).toBeGreaterThan(tip + 0.3);
     // Whenever any of it is down at the planks' height it is out past their
-    // end, or under the water they stand over.
-    for (let t = CAST.thrown; t < CAST.gathered; t += 0.002) {
-      const {top, rim, near} = net(t, CAST_WATER.cast);
-      const atPlanks = rim < 0.03 && top > CAST_WATER.cast;
-      if (atPlanks) expect(near, `at ${t}`).toBeGreaterThan(tip);
+    // end, or under the water they stand over: a low jetty's and a high
+    // one's.
+    for (const water of [CAST_WATER.cast, CAST_WATER.castHigh]) {
+      for (let t = CAST.thrown; t < CAST.gathered; t += 0.002) {
+        const {top, rim, near} = net(t, water);
+        const atPlanks = rim < 0.03 && top > water;
+        if (atPlanks) expect(near, `at ${t}`).toBeGreaterThan(tip);
+      }
     }
   });
 
-  it('is cast over water where the water really stands', () => {
-    // Under a jetty's planks, which the fit keeps this far over the water.
-    expect(CAST_WATER.cast).toBeCloseTo(-OVER_WATER * METRES_PER_TILE);
-    expect(CAST_WATER.castWading).toBeGreaterThan(0);
+  it('is cast as for the nearest water a cast is made for', () => {
+    for (const [i, work] of FISHER_WORKS.entries()) {
+      for (const off of [-0.2, 0, 0.2]) {
+        expect(castFor(CAST_WATER[work] + off), `${work} ${off}`).toBe(i);
+      }
+    }
+    // Past them all, the last that way.
+    expect(FISHER_WORKS[castFor(-5)]).toBe('castHigh');
+    expect(FISHER_WORKS[castFor(5)]).toBe('castWading');
   });
 });
 
