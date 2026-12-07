@@ -249,6 +249,8 @@ export interface Cargo {
   goods: GoodAmounts;
   /** The carrier leading a horse, once he has reached it. */
   leader?: EntityId;
+  /** The carrier sent to lead a horse, until he has reached it. */
+  coming?: EntityId;
 }
 
 /** Goods lying on the ground where a building was pulled down (a heap,

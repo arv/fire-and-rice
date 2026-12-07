@@ -1,5 +1,6 @@
 /**
- * Full screen: the shortcut that toggles it, and what Esc means inside it.
+ * Full screen: the shortcut that toggles it, the touch that fills the screen
+ * for a phone's match, and what Esc means inside it.
  *
  * A browser grants it only from a click or a keypress, and a reload drops it.
  * Screens change in place (app/router.ts), so it lasts from the menu into a
@@ -25,12 +26,39 @@ const REQUEST: FullscreenOptions & {keyboardLock: 'browser'} = {
   keyboardLock: 'browser',
 };
 
+/** The lock a phone's browser has, which TypeScript's DOM types leave out. */
+interface OrientationLock {
+  lock?: (orientation: 'landscape') => Promise<void>;
+}
+
+/**
+ * Hold a phone sideways, which the game is laid out for. A browser holds it
+ * only in full screen, and lets go when full screen is left. A desktop
+ * refuses and Safari on an iPhone has no such lock: neither is news, and the
+ * screen is then as the hand holds it.
+ */
+function holdLandscape(doc: Document): void {
+  const orientation: OrientationLock | undefined =
+    doc.defaultView?.screen.orientation;
+  orientation?.lock?.('landscape').catch(() => {});
+}
+
+function refused(err: unknown): void {
+  console.warn('[fullscreen] refused:', err);
+}
+
+/** Settles once the browser has answered, whatever it said. */
+function enterFullscreen(doc: Document): Promise<void> {
+  return doc.documentElement
+    .requestFullscreen(REQUEST)
+    .then(() => holdLandscape(doc))
+    .catch(refused);
+}
+
 /** Call from a click or a keypress; anywhere else the browser refuses. */
 export function toggleFullscreen(doc: Document = document): void {
-  const change = doc.fullscreenElement
-    ? doc.exitFullscreen()
-    : doc.documentElement.requestFullscreen(REQUEST);
-  change.catch((err: unknown) => console.warn('[fullscreen] refused:', err));
+  if (doc.fullscreenElement) doc.exitFullscreen().catch(refused);
+  else void enterFullscreen(doc);
 }
 
 export function leaveFullscreen(doc: Document = document): void {
@@ -97,4 +125,61 @@ export function bindFullscreenKeys(
   };
   target.addEventListener('keydown', onKey);
   return () => target.removeEventListener('keydown', onKey);
+}
+
+/** The pages whose browser was asked to fill the screen and has not answered. */
+const asking = new WeakSet<Document>();
+
+/**
+ * Fill the screen, unless it is full already: by an earlier call, or as an
+ * installed app's window is. The browser grants it only to a touch or a
+ * click, and to what follows from one soon enough. Where the page cannot go
+ * full screen, as in Safari on an iPhone, nothing is asked.
+ */
+export function fillScreen(doc: Document = document): void {
+  if (asking.has(doc) || !doc.fullscreenEnabled || doc.fullscreenElement) {
+    return;
+  }
+  if (doc.defaultView?.matchMedia('(display-mode: fullscreen)').matches) {
+    return;
+  }
+  // Two fingers leave the map together, and the browser is asked once.
+  asking.add(doc);
+  void enterFullscreen(doc).then(() => asking.delete(doc));
+}
+
+/** The pages from which a finger was the last pointer to be lifted. */
+const fingered = new WeakSet<Document>();
+
+/**
+ * Whether the pointer last lifted from the page was a finger's or a pen's,
+ * and not a mouse's: what a tablet with a mouse beside it cannot say of
+ * itself (ui/screen.ts). Known once bindFullscreenTouch listens.
+ */
+export function fingerLifted(doc: Document = document): boolean {
+  return fingered.has(doc);
+}
+
+/**
+ * Fill the screen whenever a finger is lifted and `wanted` says so, so that
+ * a screen that was left is filled again at the next touch. A mouse is left
+ * its window, on a tablet too. Returns the unbind.
+ */
+export function bindFullscreenTouch(
+  target: EventTarget,
+  doc: Document,
+  wanted: () => boolean,
+): () => void {
+  const onLift = (event: Event): void => {
+    if ((event as PointerEvent).pointerType === 'mouse') {
+      fingered.delete(doc);
+      return;
+    }
+    fingered.add(doc);
+    if (wanted()) fillScreen(doc);
+  };
+  // Captured, as the map keeps its touches to itself.
+  const capture = {capture: true};
+  target.addEventListener('pointerup', onLift, capture);
+  return () => target.removeEventListener('pointerup', onLift, capture);
 }
