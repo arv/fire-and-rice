@@ -6,7 +6,8 @@
  * the screen always being away from the camera. A finger drags the ground
  * with it, and two pinch it nearer or further and twist it round.
  *
- * It turns about the ground it looks at: an Alt (Option) middle drag, a
+ * It turns about the ground it looks at: the wheel with Alt (Option) held,
+ * an Alt middle drag, a
  * twist of two fingers, and steps of an eighth (`turn`, which the order keys'
  * owner calls: input/controls.ts). The heading is the view's alone: nothing
  * in the world or its saves knows it.
@@ -61,6 +62,10 @@ const TURN_EASE = 12;
 /** Radians a pixel of an Alt middle drag turns the camera: a turn for about
  * a thousand pixels. */
 export const DRAG_TURN = 0.006;
+/** Radians a pixel of the wheel turns the camera with Alt (Option) held: an
+ * eighth of an eighth of a turn, a little under six degrees, for a mouse's
+ * notch of about a hundred. */
+export const WHEEL_TURN = Math.PI / 32 / 100;
 /** How far two fingers twist on the screen before the ground turns with
  * them, in radians: less is the wobble of a pinch. */
 export const TWIST_FROM = (10 * Math.PI) / 180;
@@ -178,8 +183,15 @@ export class Camera {
       e => {
         e.preventDefault();
         // Firefox reports lines, not pixels.
-        const pixels = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaY;
-        this.zoom(Math.exp(pixels * 0.0012), e.clientX, e.clientY);
+        const lines = e.deltaMode === 1 ? 40 : 1;
+        if (e.altKey) {
+          // Down (toward the player) turns right, as E does. A mouse that
+          // sends a held modifier's turn sideways is heard all the same.
+          const along = e.deltaY !== 0 ? e.deltaY : e.deltaX;
+          this.#ease(along * lines * WHEEL_TURN);
+          return;
+        }
+        this.zoom(Math.exp(e.deltaY * lines * 0.0012), e.clientX, e.clientY);
       },
       {passive: false, signal},
     );
@@ -504,6 +516,12 @@ export class Camera {
     if (Math.abs(twist.screen) < TWIST_FROM) return 0;
     twist.on = true;
     return -twist.ground;
+  }
+
+  /** Turn by radians over a moment, on from where a turn under way is going:
+   * the wheel's, whose notches come faster than the turn is made. */
+  #ease(radians: number): void {
+    this.#goal = (this.#goal ?? this.#heading) + radians;
   }
 
   /** Turn at once, by radians: a drag or a twist, which takes over from a

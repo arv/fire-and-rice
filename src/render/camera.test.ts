@@ -18,6 +18,7 @@ import {
   MIN_DISTANCE,
   PITCH,
   TURN_STEP,
+  WHEEL_TURN,
 } from './camera.ts';
 import {heightAt, heightRange, rayGround} from './heights.ts';
 
@@ -726,6 +727,58 @@ describe('turned', () => {
       }
       expect(camera.heading).toBe(0);
     }
+  });
+
+  describe('by the wheel with Alt (Option) held', () => {
+    const turnWheel = (deltaY: number, more: object = {}): void =>
+      fire(canvas, 'wheel', {
+        deltaY,
+        deltaX: 0,
+        deltaMode: 0,
+        altKey: true,
+        clientX: 1200,
+        clientY: 300,
+        ...more,
+      });
+
+    it('turns over a moment about the ground it looks at, and zooms nothing', () => {
+      const middle = groundAt(W / 2, H / 2);
+      turnWheel(100);
+      expect(camera.distance).toBe(13);
+      camera.step(1 / 60);
+      expect(camera.heading).toBeGreaterThan(0);
+      expect(camera.heading).toBeLessThan(100 * WHEEL_TURN);
+      settle();
+      expect(camera.heading).toBeCloseTo(100 * WHEEL_TURN, 9);
+      expectGround(middle, W / 2, H / 2);
+      expect(camera.distance).toBe(13);
+    });
+
+    it('turns right for down and left for up, notch on notch', () => {
+      turnWheel(100);
+      turnWheel(100);
+      settle();
+      expect(camera.heading).toBeCloseTo(200 * WHEEL_TURN, 9);
+      for (let i = 0; i < 5; i++) turnWheel(-100);
+      settle();
+      expect(camera.heading).toBeCloseTo(TURN - 300 * WHEEL_TURN, 9);
+    });
+
+    it('hears lines as the zoom does, and a sideways wheel', () => {
+      turnWheel(3, {deltaMode: 1});
+      settle();
+      expect(camera.heading).toBeCloseTo(120 * WHEEL_TURN, 9);
+      turnWheel(0, {deltaX: -120});
+      settle();
+      expect(camera.heading).toBe(0);
+    });
+
+    it('without Alt zooms and does not turn', () => {
+      turnWheel(100, {altKey: false});
+      settle();
+      expect(camera.heading).toBe(0);
+      expect(camera.distance).toBeGreaterThan(13);
+    });
   });
 
   describe('by an Alt middle drag', () => {
