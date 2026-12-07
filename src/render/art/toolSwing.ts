@@ -131,12 +131,12 @@ const SHAPES: Readonly<Record<string, Shape>> = {
     holds: {r: [0, 0, 0.04]},
     head: [0, 0, -0.124],
   },
-  // The right hand at the top of the handle, the left half way down; the
-  // ends of the bristles are its head.
+  // The right hand at the top of the handle, the left a forearm's length
+  // below it; the ends of the bristles are its head.
   SM_Prop_Broom_01: {
     toHead: [0, -1, 0],
     edge: [0, 0, 1],
-    holds: {r: [0, 0.1, 0], l: [0, -0.42, 0]},
+    holds: {r: [0, 0.1, 0], l: [0, -0.22, 0]},
     head: [0, -1.3, 0],
   },
 };
@@ -459,6 +459,20 @@ export function carryAboveGround(rig: Rig, tool: HeldTool): void {
   if (clear === slid) putTool(rig, tool, clear);
   // The fist is where it was on the handle, and goes up with it.
   else wield(rig, tool, clear, false, -slide);
+}
+
+/** How far down its handle from their holds the hands are to be for the
+ * right one to be at `grip`, with the tool at `where`: `wield`'s `choked`,
+ * for work nearer than the tool is long. Never above the holds. */
+export function chokedTo(
+  tool: HeldTool,
+  where: Placement,
+  grip: THREE.Vector3,
+): number {
+  const shaft = vector(tool.shape.toHead)
+    .normalize()
+    .applyQuaternion(where.turned);
+  return Math.max(0, grip.clone().sub(where.at).dot(shaft));
 }
 
 /** Puts the tool somewhere with the right hand round it, and the left too if

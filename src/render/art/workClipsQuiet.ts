@@ -23,6 +23,7 @@ import type {Rig} from './rig.ts';
 import {
   aboveGround,
   between,
+  chokedTo,
   headAt,
   headFrom,
   placement,
@@ -473,12 +474,13 @@ function worshipping(rig: Rig, t: number): void {
 // The monk.
 
 /**
- * Sweeping: the broom is reached out to the right and drawn across the
- * ground to the left in a wide arc, both hands on its handle and the weight
- * going over with it; then lifted and carried back.
+ * Sweeping: the broom slants across before him, from his right hand at his
+ * chest down past his left at his waist to the bristles out at his left, and
+ * is drawn over the ground in a wide arc as he turns with it; then lifted and
+ * carried back.
  */
 function sweeping(rig: Rig, t: number, {tool}: Mover): void {
-  // 0 out to the right, 1 at the end of the stroke on the left.
+  // 0 at the start of the stroke, 1 at its end, furthest to his left.
   const across = ramp(t, 0.08, 0.62) * (1 - ramp(t, 0.7, 1));
   const lifted = pulse(t, 0.62, 0.72, 0.9, 1);
   stance(rig, {
@@ -494,26 +496,27 @@ function sweeping(rig: Rig, t: number, {tool}: Mover): void {
   // Where the bristles are, round an arc before the feet.
   const angle = mix(-0.75, 0.85, across);
   const head = vec(
-    0.9 * Math.sin(angle),
+    0.4 + 0.7 * Math.sin(angle),
     0.03 + 0.14 * lifted,
-    0.45 + 0.5 * Math.cos(angle),
+    0.35 + 0.5 * Math.cos(angle),
   );
-  // The right hand has it at arm's length before his chest, so that the top
-  // of the handle, a hand's breadth above the hand, is clear of his chin
-  // even with the broom lifted until all its bristles are out of the ground.
+  // The right hand before the right of his chest, well under his chin, so
+  // that the top of the handle goes up past his shoulder and not his face.
   const grip = fromChest(
     rig,
     // Carried back at his right.
-    mix(-0.04, 0.04, across) - 0.16 * lifted,
-    -0.34,
-    0.46,
+    mix(-0.2, -0.12, across) - 0.16 * lifted,
+    -0.26,
+    0.26,
   );
   const where = aboveGround(
     rig,
     tool,
     headFrom(rig, tool, grip, head, [0, 0, 1]),
   );
-  wield(rig, tool, where, true);
+  // The broom is longer than that: his hands are down its handle, and go
+  // along it as the bristles come nearer and further.
+  wield(rig, tool, where, true, chokedTo(tool, where, grip));
 }
 
 /**
