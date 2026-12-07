@@ -395,6 +395,87 @@ describe('a carrier on its way to a pile', () => {
     return out;
   }
 
+  it('comes on to a slanting track by the pile no faster than elsewhere', () => {
+    // Worn as a town's first carriers wear it: down a slant, a step north,
+    // and west to the door on the tile (11, 18). The painted track cuts the
+    // step's corner a third of a tile from where the sim walks.
+    const worn = [
+      [15, 20],
+      [14, 19],
+      [13, 19],
+      [13, 18],
+      [12, 18],
+      [11, 18],
+    ] as const;
+    // Slanting to (14.5, 19.5), west a tile, slanting to (12.5, 18.5), west.
+    const legs = [
+      [16.5, 21.5],
+      [14.5, 19.5],
+      [13.5, 19.5],
+      [12.5, 18.5],
+      [11.5, 18.5],
+    ] as const;
+    const route: [number, number][] = [];
+    for (let leg = 1; leg < legs.length; leg++) {
+      const [fromX, fromY] = legs[leg - 1]!;
+      const [toX, toY] = legs[leg]!;
+      const steps = Math.round(Math.hypot(toX - fromX, toY - fromY) / step);
+      for (let n = 0; n < steps; n++) {
+        route.push([
+          fromX + ((toX - fromX) * n) / steps,
+          fromY + ((toY - fromY) * n) / steps,
+        ]);
+      }
+    }
+    const walk = (tick: number): Partial<UnitRow> => {
+      const [x, y] = route[tick]!;
+      const dx = 11.5 - x;
+      const dy = 18.5 - y;
+      const sent = Math.abs(dx) <= 4 && Math.abs(dy) <= 4;
+      return {
+        x,
+        y,
+        ...(sent
+          ? {
+              carryGood: Good.log,
+              flags: pileFlags(Pile.outputs),
+              facing:
+                Math.round((Math.atan2(dx, dy) / (2 * Math.PI)) * 256) & 255,
+              targetDist: Math.round(Math.hypot(dx, dy) * 8),
+            }
+          : {}),
+      };
+    };
+    // With no pile named, and with one: no more of its pace made up than
+    // anybody walking makes up (SHORE_CATCH_UP in people.ts).
+    for (const named of [undefined, piles]) {
+      let last: {x: number; z: number} | undefined;
+      let fastest = 0;
+      drive(
+        route.length,
+        walk,
+        (people, frame) => {
+          const at = people.drawn[0]!;
+          if (last && frame > 60) {
+            fastest = Math.max(
+              fastest,
+              (Math.hypot(at.x - last.x, at.z - last.z) * 60) / (step * 20),
+            );
+          }
+          last = {x: at.x, z: at.z};
+        },
+        worn,
+        named,
+      );
+      expect(fastest).toBeLessThan(1.41);
+      // And still at the pile before the sim has it at the door.
+      if (named) {
+        expect(last!.x).toBeCloseTo(11.5, 2);
+        expect(last!.z).toBeCloseTo(18.6, 2);
+      }
+    }
+  });
+
   it('makes room for one it meets as any walker does, without a lurch', () => {
     // Stepping to the side at four tenths of its pace (SHORE_CATCH_UP)
     // makes it a twelfth quicker, and no more; nor is it held back.

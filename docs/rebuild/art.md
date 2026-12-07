@@ -887,9 +887,12 @@ A load is taken out of its pile by hand and set down by hand (Erik,
   once finishes at this one first; if that pile is at the same door it then
   steps round to it (`PILE_PACE` in `people.ts`) and bends as the sim has
   it reach. Its rows name the pile from four tiles off; out there its way is
-  still the sim's, and it keeps the trail and makes room for others at a
-  walker's pace. The quicker step it has for standing at the pile
-  (`PILE_CATCH_UP`) grows with how far on to its stand it is (`Hands.near`).
+  still the sim's. All the way it keeps the trail and makes room for others
+  as any walker does, eased on its own; and with the step to its stand it is
+  drawn going no faster than 1.4 times its pace (`SHORE_CATCH_UP`), though it
+  may stand still while the sim walks it. Once turned to the pile it has its
+  stand there and stays turned, also where the best stand was taken and its
+  own is further off.
 - **One thing drawn is one good, throughout.** The pile is told the moment
   the hand closes (`Piles.correct`, one fewer) and the moment it opens (one
   more), ahead of the buildings' next slow update; the object is then drawn

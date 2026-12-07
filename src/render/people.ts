@@ -105,16 +105,12 @@ const LEADS_ASIDE = 0.275;
 /** Tiles a second a fisher steps from where the sim stopped it to the water's
  * edge. While the sim walks it, what is left of that step is made up at this
  * share of the walk's own pace, so that it does not lurch off, and still
- * keeps up on a faster game. */
+ * keeps up on a faster game. The same share is the most of its pace that
+ * anybody walking makes up: on to a trail, aside for those it meets, and to
+ * a pile and back (where it is drawn standing while the sim walks its last
+ * steps and its first, handover.ts: slower it may go, and no faster). */
 const SHORE_PACE = 1.1;
 const SHORE_CATCH_UP = 0.4;
-/** For whoever is drawn off the sim's way to a pile and back, the most it
- * steps aside for each step of the sim's: that one stands at the pile while
- * the sim walks its last steps and its first (handover.ts), which is the
- * whole of its pace made up. So much at the pile, and the less the further
- * from it (`Hands.near`): out where its way is still the sim's it keeps to
- * the trail and makes room for others as anybody walking does. */
-const PILE_CATCH_UP = 1.5;
 /** Tiles a second it steps to a pile from where the sim has it standing: one
  * handed a load at the door it stood at, which the sim gives a second to
  * step round in (STEP_TO_PILE). */
@@ -134,8 +130,12 @@ interface Motion extends Turning, Passer {
   /** Walking as one who keeps to a trail and makes room for others: not a
    * soldier, whom the sim keeps apart, nor a boat. */
   afoot: boolean;
-  /** How far from the sim's place it is drawn: a fisher towards the water,
-   * somebody walking onto the trail and aside for those it meets. */
+  /** How far off the sim's way somebody walking keeps: on to the trail, and
+   * aside for those it meets. */
+  wayX: number;
+  wayZ: number;
+  /** How far from the sim's place it is drawn, all told: so far off its
+   * way, a fisher towards the water, a carrier on to its stand at a pile. */
   offX: number;
   offZ: number;
   /** The jetty a fisher is on, or making for. */
@@ -570,8 +570,20 @@ export class People {
       }
       // The jetty it is on, or making for.
       let deck = boards ?? m?.deck ?? null;
-      // On the trail, or as the sim has it.
-      const on = way ?? {x, y: z};
+      // On the trail and aside for others, or as the sim has it: come to at
+      // a share of its own pace, whatever else it is drawn doing.
+      let wayX = (way?.x ?? x) - x;
+      let wayZ = (way?.y ?? z) - z;
+      if (m) {
+        const gapX = wayX - m.wayX;
+        const gapZ = wayZ - m.wayZ;
+        const gap = Math.hypot(gapX, gapZ);
+        const most = (walking ? simSpeed * SHORE_CATCH_UP : SHORE_PACE) * dt;
+        const share = gap > most ? most / gap : 1;
+        wayX = m.wayX + gapX * share;
+        wayZ = m.wayZ + gapZ * share;
+      }
+      const on = {x: x + wayX, y: z + wayZ};
       let goal: {x: number; y: number} =
         spot ??
         field ??
@@ -598,22 +610,26 @@ export class People {
         offX = m.offX;
         offZ = m.offZ;
       } else if (m) {
-        const gapX = offX - m.offX;
-        const gapZ = offZ - m.offZ;
-        const gap = Math.hypot(gapX, gapZ);
-        // Whoever stands at a pile stands still, while the rounded way
-        // under it comes to rest.
+        // What is held to a pace: the step off the sim's way, and for
+        // whoever comes to a pile or goes from one the whole step it is
+        // drawn taking, the sim's own with it. That one may stand still
+        // while the sim walks it, and is never drawn hurrying after.
+        const ownX = hands ? wentX : 0;
+        const ownZ = hands ? wentZ : 0;
+        const stepX = offX - m.offX + ownX;
+        const stepZ = offZ - m.offZ + ownZ;
+        const step = Math.hypot(stepX, stepZ);
         const most = Math.max(
           (walking
             ? simSpeed * SHORE_CATCH_UP
             : hands
               ? PILE_PACE
               : SHORE_PACE) * dt,
-          hands ? trail * PILE_CATCH_UP * hands.near : 0,
+          hands ? trail * (1 + SHORE_CATCH_UP) : 0,
         );
-        const share = gap > most ? most / gap : 1;
-        offX = m.offX + gapX * share;
-        offZ = m.offZ + gapZ * share;
+        const share = step > most ? most / step : 1;
+        offX = m.offX + stepX * share - ownX;
+        offZ = m.offZ + stepZ * share - ownZ;
         stepping = offX !== m.offX || offZ !== m.offZ;
       }
       x += offX;
@@ -660,6 +676,8 @@ export class People {
           moving: false,
           speed: 0,
           seen: 0,
+          wayX,
+          wayZ,
           offX,
           offZ,
           deck,
@@ -672,6 +690,8 @@ export class People {
       m.moving = moving;
       m.afoot = afoot;
       m.speed = speed;
+      m.wayX = wayX;
+      m.wayZ = wayZ;
       m.offX = offX;
       m.offZ = offZ;
       m.deck = deck;
