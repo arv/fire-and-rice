@@ -8,11 +8,15 @@ import {CAST_WATER, FISHER_WORKS} from './art/workClipsFields.ts';
 import {fishingSpot} from './fishingSpot.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
 import {fitJetty} from './jetty.ts';
-import {castingSpot} from './jettyWalk.ts';
+import {castingSpot, deckFor} from './jettyWalk.ts';
 
 /** How far the water may stand from where a cast has it, in metres: its net
  * lands a hand above that and sinks half a metre, so it still goes in. */
 const NEAR = 0.26;
+/** How near it stands to one cast or another wherever it stands between
+ * them, as they are half a metre apart: a jetty is fished from at least
+ * where it stands this near. */
+const REACHED = 0.25;
 
 const {map} = generateMap(new Rng(7), 80, 2);
 
@@ -75,11 +79,11 @@ describe('the water a fisher casts on', () => {
     expect(seen).toBeGreaterThan(20);
   });
 
-  it('is where the cast has it, for one on any jetty', () => {
-    // Planks higher over the water than this, in metres, are past any
-    // cast's reach: those of a hut under a hill.
-    const highest = 1.3;
+  it('is where the cast has it, for one on any jetty it fishes from', () => {
     let seen = 0;
+    // Those it does not fish from: the planks of a hut under a hill, higher
+    // over the water than any cast is made for.
+    let high = 0;
     for (let i = 0; i < map.terrain.length; i++) {
       const x = i % map.size;
       const y = (i / map.size) | 0;
@@ -88,14 +92,25 @@ describe('the water a fisher casts on', () => {
       const jetty = fitJetty(map, {x, y, side: 1});
       if (!jetty) continue;
       const real = realWater(jetty.level);
-      if (real < -highest) continue;
-      expect(
-        Math.abs(castWater(castingSpot(jetty).work) - real),
-        `a hut on ${x},${y}, its planks ${-real} m over the water`,
-      ).toBeLessThan(NEAR);
-      seen++;
+      const off = Math.abs(castWater(castingSpot(jetty).work) - real);
+      const hut = `a hut on ${x},${y}, its planks ${-real} m over the water`;
+      // A fisher of the hut's, at work on the hut's own tile.
+      const footprint = {x, y, side: 1};
+      const deck = deckFor([{owner: 0, footprint, jetty}], 0, {
+        x: x + 0.5,
+        y: y + 0.5,
+      });
+      if (deck) {
+        expect(off, hut).toBeLessThan(NEAR);
+        seen++;
+      } else {
+        // Left only for want of a cast, and it wades as at any bank.
+        expect(off, hut).toBeGreaterThan(REACHED);
+        high++;
+      }
     }
     expect(seen).toBeGreaterThan(100);
+    expect(high).toBeGreaterThan(10);
   });
 
   it('has a cast near it, anywhere from the lowest to the highest', () => {

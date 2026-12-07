@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest';
+import {METRES_PER_TILE} from '../../tools/art/recipes/types.ts';
 import {FISHER_WORKS} from './art/workClipsFields.ts';
 import {WATER_SURFACE} from './heights.ts';
 import {onJetty, OVER_WATER, type Jetty} from './jetty.ts';
@@ -50,6 +51,25 @@ describe('a fisher and a jetty', () => {
     expect(deckFor([DECK], 0, {x: 5.5, y: 3.5})).toBe(DECK);
     expect(deckFor([DECK], 1, {x: 5.5, y: 3.5})).toBeNull();
     expect(deckFor([DECK], 0, {x: 8.5, y: 4.5})).toBeNull();
+  });
+
+  it('does not use a jetty too high over the water to cast a net from', () => {
+    // The planks of a hut under a hill, two metres over the water.
+    const high = (deck: Deck): Deck => ({
+      ...deck,
+      jetty: {...deck.jetty, level: WATER_SURFACE + 0.5},
+    });
+    const at = {x: 5.5, y: 3.5};
+    expect(deckFor([high(DECK)], 0, at)).toBeNull();
+    // It goes to a hut farther off that it can cast from.
+    const farther = {...DECK, footprint: {x: 5, y: 2, side: 1}};
+    expect(deckFor([high(DECK), farther], 0, at)).toBe(farther);
+    // As high as the highest cast is made for, in metres, is not too high.
+    const reached = {
+      ...DECK,
+      jetty: {...JETTY, level: WATER_SURFACE + 1.05 / METRES_PER_TILE},
+    };
+    expect(deckFor([reached], 0, at)).toBe(reached);
   });
 
   it('stands on the planks near the tip', () => {
