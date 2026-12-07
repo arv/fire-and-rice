@@ -1,8 +1,9 @@
 /* The floating HUD (?hud=float, screen.ts): a prototype. No bars and no
- * sheets: the top row, the build menu, the army's buttons and the selected
- * building lie on the map, as cream words and icons with a dark edge
- * painted under them, over a shade at the top and the foot of the screen. The buildings to build are their own pictures
- * (render/portraits.ts). One face throughout, Fira Sans Condensed.
+ * sheets: the top row, the build menu, the army's, the groups' and the
+ * minimap's buttons, and the selected building, lie on the map, as cream
+ * words and icons with a dark edge painted under them, over a shade at the
+ * top and the foot of the screen. The buildings to build are their own
+ * pictures (render/portraits.ts). One face throughout, Fira Sans Condensed.
  *
  * Loaded after hud.css, and every rule is under `.hud[data-float]`, so that
  * without the flag nothing here applies. */
@@ -57,7 +58,16 @@
  * that they read on snow, grass and dusk alike. An icon gets the same edge
  * from its shadows. What opens from here on paper or lacquer (a tooltip,
  * the Menu's list, the policy sheet) is written as it always was. */
-.hud[data-float] :is(.topbar, .build-menu, .building-panel, .army, .rail) {
+.hud[data-float]
+  :is(
+    .topbar,
+    .build-menu,
+    .building-panel,
+    .army,
+    .rail,
+    .groups,
+    .minimap-tools
+  ) {
   color: var(--float-ink);
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--float-edge);
@@ -82,7 +92,15 @@
 /* A button on the map is its word or its icon: no board. Under the pointer
  * or chosen, it is gold. */
 .hud[data-float]
-  :is(.topbar, .build-menu, .building-panel, .army, .rail)
+  :is(
+    .topbar,
+    .build-menu,
+    .building-panel,
+    .army,
+    .rail,
+    .groups,
+    .minimap-tools
+  )
   button:where(:not(.info)) {
   color: inherit;
   background: none;
@@ -406,6 +424,53 @@
 .hud[data-float] .rail .icon {
   width: 26px;
   height: 26px;
+}
+
+/* ——— The groups ———
+ * A group is its number in gold, then what is in it. */
+.hud[data-float] .groups {
+  gap: 4px 18px;
+  font-size: 17px;
+
+  .group.panel {
+    gap: 5px;
+    padding: 2px 0;
+    background: none;
+    border: 0;
+    border-image: none;
+    box-shadow: none;
+  }
+
+  kbd {
+    padding: 0;
+    font-size: inherit;
+    color: var(--float-gold);
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .icon {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+/* ——— Beside the minimap ———
+ * The help is a bare question mark; an overlay is its icon. */
+.hud[data-float] .minimap-tools {
+  gap: 6px;
+
+  .minimap-help {
+    font-size: 20px;
+    background: none;
+    border: 0;
+  }
+
+  .icon {
+    width: 22px;
+    height: 22px;
+  }
 }
 
 /* ——— The selected building ———
