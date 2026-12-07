@@ -20,7 +20,7 @@ import {stillPlaying} from './endView';
 import type {HudHooks} from './hooks';
 import {GoodIcon, Glyph, type GlyphName} from './icons';
 import {PolicyButton, PolicySheet} from './Policies';
-import {compactScreen} from './screen';
+import {compactScreen, floatHud} from './screen';
 import {SETTINGS_DIALOG} from './SettingsDialog.tsx';
 import {Stack} from './Stack';
 import {useMe} from './standing';
@@ -349,11 +349,12 @@ function GameMenu(props: {
     <>
       <TipButton
         class="menu-button"
+        aria-label={floatHud ? 'Menu' : undefined}
         tip="Save, settings, surrender, or leave for the start menu."
         attr:commandfor={id}
         attr:command="toggle-popover"
       >
-        Menu
+        {floatHud ? <Glyph name="menu" /> : 'Menu'}
       </TipButton>
       <div
         id={id}

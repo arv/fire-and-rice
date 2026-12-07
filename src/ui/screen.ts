@@ -30,3 +30,11 @@ export const coarsePointer = media('(pointer: coarse)');
  * when asked.
  */
 export const compactScreen = media('(max-height: 540px), (max-width: 700px)');
+
+/**
+ * Whether the HUD floats over the map, with no bars or sheets (?hud=float in
+ * the address): a prototype of the look (src/ui/float.css).
+ */
+export const floatHud =
+  typeof location !== 'undefined' &&
+  new URLSearchParams(location.search).get('hud') === 'float';

@@ -12,6 +12,7 @@ import {ART_STEPS, loadWholeArt, watchArtProgress} from '../render/art/gameArt';
 import {FrameMeter} from '../render/frameMeter';
 import {readyGroundTextures} from '../render/groundTexture';
 import {createMatchView, VIEW_STEPS} from '../render/matchView';
+import {drawPortraits} from '../render/portraits';
 import {startMark} from '../render/startMark';
 import {inBounds, tileCount, tileIdx} from '../shared/grid';
 import {missionDef} from '../sim/defs/missions';
@@ -28,6 +29,7 @@ import {TIER_NAMES} from '../ui/buildLock';
 import {markMissionComplete} from '../ui/campaign';
 import {countdownNews, lapseNews, stillPlaying} from '../ui/endView';
 import {mountHud} from '../ui/mount';
+import {floatHud} from '../ui/screen';
 import {
   mission,
   myPlayerId,
@@ -44,6 +46,7 @@ import {
   players,
   setOwnedTypes,
   setPlayers,
+  setPortraits,
   setReplayFog,
   setSimTick,
   setSpeed,
@@ -552,6 +555,11 @@ export async function runMatch(
       programsBefore,
       programsAfter: view.stats().programs,
     });
+    // The floating HUD's pictures of the buildings, once the first frame is
+    // up: a moment's work, after the loading screen rather than in it.
+    if (floatHud) {
+      setTimeout(() => setPortraits(drawPortraits(art)), 0);
+    }
 
     // A new version asked to take the page while this loaded reloads it
     // into the same match, from behind the loading screen; otherwise the
