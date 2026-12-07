@@ -400,8 +400,11 @@ export class Camera {
       this.target.y + Math.sin(pitch) * this.distance,
       this.target.z + Math.cos(side) * back,
     );
-    // And it goes over a hill that stands between, not through it.
-    eye.y = Math.max(eye.y, heightAt(this.#area, eye.x, eye.z) + CLEARANCE);
+    // And it goes over a hill that stands under it, not through it. An `eye`
+    // stands where it says, and looks down as far as it says.
+    if (!this.#eye) {
+      eye.y = Math.max(eye.y, heightAt(this.#area, eye.x, eye.z) + CLEARANCE);
+    }
     this.three.lookAt(this.target);
     this.three.updateMatrixWorld();
   }

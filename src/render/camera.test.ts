@@ -599,8 +599,8 @@ describe('a backdrop’s eye', () => {
     expect(backdrop.distance).toBe(3);
     expect(backdrop.pitch).toBe(pitch);
     expect(backdrop.target.y).toBe(0);
-    // Over the ground all the same.
-    expect(backdrop.three.position.y).toBeCloseTo(1.5, 6);
+    // Where it says, whatever the ground: its angle is the picture's.
+    expect(backdrop.three.position.y).toBeCloseTo(3 * Math.sin(pitch), 6);
     backdrop.dispose();
   });
 });
