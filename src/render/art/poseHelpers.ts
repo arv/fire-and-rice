@@ -113,3 +113,23 @@ export function aimLimb(
   const part = new THREE.Quaternion().slerp(turn, u);
   rig.face(joint, part.multiply(rig.quaternion(joint)));
 }
+
+/**
+ * A spot from midway between the shoulders, as the body now stands and is
+ * turned: so far to its left, up, and before it. Where a hand is said to be
+ * by it, the hand is before the body however that has turned.
+ */
+export function fromChest(
+  rig: Rig,
+  left: number,
+  up: number,
+  ahead: number,
+): THREE.Vector3 {
+  const l = rig.where('upperarm_l');
+  const r = rig.where('upperarm_r');
+  const across = l.clone().sub(r).setY(0).normalize();
+  return l
+    .lerp(r, 0.5)
+    .addScaledVector(across, left)
+    .add(vec(-across.z * ahead, up, across.x * ahead));
+}

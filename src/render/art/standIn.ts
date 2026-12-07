@@ -2,11 +2,57 @@
  * A stand-in for one of the pack's people, for tests of the clips: its
  * skeleton with nothing on it, posed as a design poses it, with what the
  * design puts in its hands. The pieces themselves are licensed and are not
- * read here, so a thing in a hand is only where its pivot is.
+ * read here, so a thing in a hand is only where its pivot is, and the box
+ * round it where that has been measured (`BOXES`).
  */
 import * as THREE from 'three';
 import {applyPose, closeFist} from '../../../tools/art/lib/unit.ts';
 import type {UnitRecipe} from '../../../tools/art/recipes/unitTypes.ts';
+import type {Rig} from './rig.ts';
+
+type Triple = readonly [number, number, number];
+
+/** The long tools, measured from the pack's pieces: the two far corners of
+ * the box round each, in its own space. Such a piece's stand-in is that box. */
+const BOXES: Readonly<Record<string, readonly [Triple, Triple]>> = {
+  SM_Gen_Wep_Axe_01: [
+    [-0.21, -0.18, -0.04],
+    [0.06, 0.56, 0.04],
+  ],
+  SM_Gen_Wep_Pickaxe_01: [
+    [-0.28, -0.17, -0.04],
+    [0.25, 0.56, 0.04],
+  ],
+  SM_Gen_Wep_Spade_01: [
+    [-0.11, -0.34, -0.05],
+    [0.11, 0.78, 0.03],
+  ],
+  SM_Wep_Staff_01: [
+    [-0.03, -1.16, -0.03],
+    [0.03, 1.16, 0.02],
+  ],
+  SM_Prop_Rake_01: [
+    [-0.32, -1.04, -0.16],
+    [0.32, 0.42, 0.03],
+  ],
+  SM_Prop_Broom_01: [
+    [-0.25, -1.32, -0.26],
+    [0.27, 0.28, 0.26],
+  ],
+};
+
+/** Their handles, which lie along the pieces' own y: where the two ends of
+ * each are. A handle is as long as its piece, but for the broom's, which
+ * stops where the bristles begin. */
+export const HANDLES: Readonly<Record<string, readonly [number, number]>> = {
+  ...Object.fromEntries(
+    Object.entries(BOXES).map(([piece, [min, max]]) => [
+      piece,
+      [min[1], max[1]],
+    ]),
+  ),
+  SM_Prop_Broom_01: [-0.9, 0.28],
+};
 
 /** The pack's villager as it comes (metres, facing +z, arms straight out):
  * each joint, what it hangs from, and where it is. */
@@ -69,7 +115,25 @@ export function standIn(recipe: UnitRecipe): THREE.Group {
     for (const item of held) {
       const holder = new THREE.Group();
       holder.name = item.piece ?? '';
-      holder.add(new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.02, 0.02)));
+      const [min, max] = BOXES[holder.name] ?? [
+        [-0.01, -0.01, -0.01],
+        [0.01, 0.01, 0.01],
+      ];
+      const box = new THREE.Box3(
+        new THREE.Vector3(...min),
+        new THREE.Vector3(...max),
+      );
+      const size = box.getSize(new THREE.Vector3());
+      const middle = box.getCenter(new THREE.Vector3());
+      holder.add(
+        new THREE.Mesh(
+          new THREE.BoxGeometry(size.x, size.y, size.z).translate(
+            middle.x,
+            middle.y,
+            middle.z,
+          ),
+        ),
+      );
       hand.getWorldPosition(holder.position).add(new THREE.Vector3(...item.at));
       const [x, y, z] = (item.rotate ?? [0, 0, 0]).map(
         THREE.MathUtils.degToRad,
@@ -89,3 +153,74 @@ export function standIn(recipe: UnitRecipe): THREE.Group {
 export const BONES: readonly string[] = JOINTS.flatMap(([name]) =>
   name.endsWith('_l') ? [name, name.replace(/_l$/, '_r')] : [name],
 );
+
+/** How thick the body is taken to be about its joints, since the stand-in has
+ * no flesh: metres from the middle of each part to its skin. */
+const GIRTH = {trunk: 0.13, head: 0.12, thigh: 0.08, calf: 0.06, arm: 0.05};
+
+/** The points looked at along a straight thing, from one end to the other. */
+const ALONG = Array.from({length: 101}, (_, i) => i / 100);
+
+/**
+ * How far a straight thing, from `from` to `to`, is from the trunk of the
+ * body it belongs to, which goes from shoulder to shoulder and down to the
+ * hips: less than 0 where it goes through it.
+ */
+export function clearOfTrunk(
+  rig: Rig,
+  from: THREE.Vector3,
+  to: THREE.Vector3,
+): number {
+  const at = (name: string): THREE.Vector3 => rig.where(name);
+  const trunk = [
+    new THREE.Triangle(at('upperarm_l'), at('upperarm_r'), at('thigh_r')),
+    new THREE.Triangle(at('upperarm_l'), at('thigh_r'), at('thigh_l')),
+  ];
+  const near = new THREE.Vector3();
+  let clear = Infinity;
+  for (const u of ALONG) {
+    const on = from.clone().lerp(to, u);
+    for (const part of trunk) {
+      part.closestPointToPoint(on, near);
+      clear = Math.min(clear, near.distanceTo(on) - GIRTH.trunk);
+    }
+  }
+  return clear;
+}
+
+/**
+ * How far a straight thing, from `from` to `to`, is from the body it belongs
+ * to: less than 0 where it goes through the trunk, the head, a leg or an
+ * upper arm. The forearms are left out, for a hand is on what it holds.
+ */
+export function clearOfBody(
+  rig: Rig,
+  from: THREE.Vector3,
+  to: THREE.Vector3,
+): number {
+  const at = (name: string): THREE.Vector3 => rig.where(name);
+  const sides = ['l', 'r'] as const;
+  // The head's bone is at the foot of the skull.
+  const crown = at('head').multiplyScalar(2).sub(at('neck_01'));
+  const bones: [THREE.Line3, number][] = [
+    [new THREE.Line3(at('neck_01'), crown), GIRTH.head],
+    ...sides.flatMap((side): [THREE.Line3, number][] => [
+      [new THREE.Line3(at(`thigh_${side}`), at(`calf_${side}`)), GIRTH.thigh],
+      [new THREE.Line3(at(`calf_${side}`), at(`foot_${side}`)), GIRTH.calf],
+      [
+        new THREE.Line3(at(`upperarm_${side}`), at(`lowerarm_${side}`)),
+        GIRTH.arm,
+      ],
+    ]),
+  ];
+  const near = new THREE.Vector3();
+  let clear = clearOfTrunk(rig, from, to);
+  for (const u of ALONG) {
+    const on = from.clone().lerp(to, u);
+    for (const [bone, girth] of bones) {
+      bone.closestPointToPoint(on, true, near);
+      clear = Math.min(clear, near.distanceTo(on) - girth);
+    }
+  }
+  return clear;
+}

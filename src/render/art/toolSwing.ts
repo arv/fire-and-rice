@@ -307,6 +307,39 @@ export function placement(
   };
 }
 
+/** A placement that has the tool's working end (its `head`) at `spot`,
+ * pointing `toHead`. */
+export function headAt(
+  rig: Rig,
+  tool: HeldTool,
+  spot: THREE.Vector3,
+  toHead: Triple,
+  edge: Triple,
+): Placement {
+  const where = placement(tool, new THREE.Vector3(), toHead, edge);
+  where.at = spot.clone().sub(spotOn(rig, tool, where, tool.shape.head!));
+  return where;
+}
+
+/**
+ * The same, pointing there from `grip`. For a long handle, which goes
+ * through whoever has it if only its head is said: the handle lies on the
+ * line from `spot` through `grip`, and the right hand's hold is on that line
+ * as far from `spot` as the tool is long. So `grip` says which side of the
+ * body the hands are on, and is where the right hand is only if it is put
+ * that far from `spot`; `wield` can bring the hands along the handle to it.
+ */
+export function headFrom(
+  rig: Rig,
+  tool: HeldTool,
+  grip: THREE.Vector3,
+  spot: THREE.Vector3,
+  edge: Triple,
+): Placement {
+  const toHead = spot.clone().sub(grip).normalize();
+  return headAt(rig, tool, spot, [toHead.x, toHead.y, toHead.z], edge);
+}
+
 /** `u` of the way from one placement to another. */
 export function between(a: Placement, b: Placement, u: number): Placement {
   return {
@@ -384,24 +417,76 @@ export function aboveGround(
   };
 }
 
+/** How near either end of a tool the fist that carries it may come, in the
+ * piece's own measure. */
+const FIST_FROM_END = 0.08;
+
+/** How steep a carried tool must stand to be slid all the way out of the
+ * ground along itself: the share of its length that is height. */
+const STEEP = 0.5;
+
+/**
+ * Keeps a tool that is only carried out of the ground: it slides along its
+ * own length in the fist that has it, as a staff's foot stays on the ground
+ * while the hand on it comes down, and no further than leaves the fist on
+ * it. One that lies too flat for that, or has no more length to give, is
+ * lifted the rest of the way with the hand that has it. Call it after the
+ * arms are posed.
+ */
+export function carryAboveGround(rig: Rig, tool: HeldTool): void {
+  const held = placementNow(rig, tool);
+  const ys = tool.corners.map(c => spotOn(rig, tool, held, [c.x, c.y, c.z]).y);
+  const low = Math.min(0, ...ys);
+  if (low >= 0) return;
+  const along = vector(tool.shape.toHead).normalize();
+  const shaft = along.clone().applyQuaternion(held.turned);
+  // How far along itself the tool may go, in the world's measure: until
+  // the fist is at its lower end, which comes up to it.
+  const hold = vector(tool.shape.holds.r).dot(along);
+  const ends = tool.corners.map(c => c.dot(along) - hold);
+  const lower = shaft.y > 0 ? -Math.min(...ends) : Math.max(...ends);
+  const room = Math.max(0, lower - FIST_FROM_END) * scaleOf(rig, tool);
+  // Along the shaft, towards its head or away: all the way out for a steep
+  // one, and less and less for a flatter, which would go far sideways for
+  // little height.
+  const wanted = (-low * shaft.y) / Math.max(shaft.y ** 2, STEEP ** 2);
+  const slide = Math.min(Math.max(wanted, -room), room);
+  const slid = {
+    at: held.at.clone().addScaledVector(shaft, slide),
+    turned: held.turned,
+  };
+  const clear = aboveGround(rig, tool, slid);
+  if (clear === slid) putTool(rig, tool, clear);
+  // The fist is where it was on the handle, and goes up with it.
+  else wield(rig, tool, clear, false, -slide);
+}
+
 /** Puts the tool somewhere with the right hand round it, and the left too if
- * the tool has a place for it and `both` is asked. */
+ * the tool has a place for it and `both` is asked. Both are `choked` metres
+ * nearer its head than their holds, for work closer than the tool is long. */
 export function wield(
   rig: Rig,
   tool: HeldTool,
   where: Placement,
   both: boolean,
+  choked = 0,
 ): void {
   const {l} = tool.shape.holds;
-  const shaft = vector(tool.shape.toHead).applyQuaternion(where.turned);
-  const second = both && l ? spotOn(rig, tool, where, l) : undefined;
-  takeHold(rig, 'r', where.at, shaft);
+  const shaft = vector(tool.shape.toHead)
+    .normalize()
+    .applyQuaternion(where.turned);
+  const down = shaft.clone().multiplyScalar(choked);
+  const second = both && l ? spotOn(rig, tool, where, l).add(down) : undefined;
+  takeHold(rig, 'r', where.at.clone().add(down), shaft);
   if (second) {
     closeFist(rig.root, 'l');
     takeHold(rig, 'l', second, shaft);
   }
   // Last, since it hangs from the right hand: its grip in the right fist.
-  putTool(rig, tool, {at: fistCentre(rig.root, 'r'), turned: where.turned});
+  putTool(rig, tool, {
+    at: fistCentre(rig.root, 'r').sub(down),
+    turned: where.turned,
+  });
 }
 
 /** Puts the tool `up` of the way from the end of its blow to the top of the

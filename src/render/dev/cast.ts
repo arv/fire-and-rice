@@ -21,6 +21,8 @@
  *                         or a reload's runs once, to its end), seen flat on;
  *                         gap and tall are the cell's size in tiles, and
  *                         pitch the angle looked down at
+ *   at=0,0.3,0.55         the same, with exactly these moments of the cycle
+ *                         instead of `frames` spread evenly
  *   turn=30               degrees round from facing the camera
  *   pitch=25&distance=4   the camera (the game's pitch is 45)
  *   aim=1,1.7             look at a spot this many metres before them and up
@@ -150,8 +152,11 @@ for (const line of query.get('cargo')?.split(',') ?? []) {
 }
 const turn = THREE.MathUtils.degToRad(Number(query.get('turn') ?? 20));
 
+/** The moments asked for by `at`, if any. */
+const moments = query.get('at')?.split(',').map(Number);
+
 /** Moments of one clip to a row, for a pose sheet; 0 for none. */
-const frames = one ? Number(query.get('frames') ?? 0) : 0;
+const frames = one ? (moments?.length ?? Number(query.get('frames') ?? 0)) : 0;
 const wrapAt = Number(query.get('wrap') ?? frames);
 const lines = Math.ceil(frames / Math.max(1, wrapAt));
 
@@ -170,7 +175,7 @@ const spots: (Cast & {
         clip: one!,
         row: row * lines + Math.floor(n / wrapAt),
         column: n % wrapAt,
-        at: ONCE.has(one!) ? n / (frames - 1) : n / frames,
+        at: moments?.[n] ?? (ONCE.has(one!) ? n / (frames - 1) : n / frames),
       })),
     )
   : one
