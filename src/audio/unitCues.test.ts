@@ -48,7 +48,13 @@ function setup(): {
       return cues
         .scan(reader.latest, {
           now,
-          listener: {x: 100, y: 100, halfWidth: 20, halfDepth: 12},
+          listener: {
+            x: 100,
+            y: 100,
+            halfWidth: 20,
+            halfDepth: 12,
+            right: {x: 1, y: 0},
+          },
           viewer: 0,
           sees: () => true,
           ...over,

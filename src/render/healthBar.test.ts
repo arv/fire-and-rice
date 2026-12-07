@@ -53,6 +53,35 @@ describe('the bars over the buildings', () => {
     expect(draw([{hp: 100, maxHp: 750, seen: false}])).toBe(0);
   });
 
+  it('faces the camera whichever way it looks, centred where it was', () => {
+    for (const heading of [0, 90, 135, 180].map(d => (d * Math.PI) / 180)) {
+      const bars = new BuildingBars();
+      bars.heading = heading;
+      bars.begin();
+      bars.add({hp: 300, maxHp: 750}, true, new THREE.Vector3(10, 2, 10), 3);
+      bars.end();
+      const mesh = bars.object.children[0] as THREE.InstancedMesh;
+      const m = new THREE.Matrix4();
+      mesh.getMatrixAt(0, m);
+      // The square's face before its lean back (barGeometry), as placed:
+      // toward the camera, which stands behind what it looks at (south of
+      // it, looking north).
+      const normal = new THREE.Vector3(0, 0, 1)
+        .applyMatrix3(new THREE.Matrix3().getNormalMatrix(m))
+        .normalize();
+      const level = Math.hypot(normal.x, normal.z);
+      expect(normal.x / level).toBeCloseTo(-Math.sin(heading), 6);
+      expect(normal.z / level).toBeCloseTo(Math.cos(heading), 6);
+      // Its left end and its right, across the screen about the middle.
+      const left = new THREE.Vector3(0, 0, 0).applyMatrix4(m);
+      const right = new THREE.Vector3(1, 0, 0).applyMatrix4(m);
+      expect((left.x + right.x) / 2).toBeCloseTo(10, 6);
+      expect((left.z + right.z) / 2).toBeCloseTo(10, 6);
+      expect(right.x - left.x).toBeCloseTo(3 * Math.cos(heading), 6);
+      expect(right.z - left.z).toBeCloseTo(3 * Math.sin(heading), 6);
+    }
+  });
+
   it('is as wide as the footprint and filled to what is left', () => {
     const bars = new BuildingBars();
     bars.begin();

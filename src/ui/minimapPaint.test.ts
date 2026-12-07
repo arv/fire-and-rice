@@ -20,6 +20,7 @@ import {
   paintMinimap,
   PIXELS_PER_TILE,
   tileAt,
+  unturned,
   UNKNOWN,
   type MinimapScene,
 } from './minimapPaint';
@@ -166,6 +167,39 @@ describe('paintMinimap', () => {
     expect(pixels).not.toEqual(paint({buildings: mine, fog: fog()}));
     const dead = slot([{owner: 0, x: ORIGIN + 9, y: ORIGIN + 9, hpPct: 0}]);
     expect(paint({units: dead})).toEqual(paint({}));
+  });
+});
+
+describe('a point on the minimap turned into a diamond', () => {
+  /** As the minimap draws it: a quarter of a half turn anticlockwise, shrunk
+   * to fit its box (Minimap.tsx). */
+  const at = (dx: number, dy: number) =>
+    unturned(dx, dy, 200, -Math.PI / 4, Math.SQRT1_2);
+  const near = (
+    got: {across: number; down: number},
+    across: number,
+    down: number,
+  ): void => {
+    expect(got.across).toBeCloseTo(across, 9);
+    expect(got.down).toBeCloseTo(down, 9);
+  };
+
+  it('is the middle at the middle', () => {
+    near(at(0, 0), 0.5, 0.5);
+  });
+
+  it('has north-east at the top corner and south-west at the bottom', () => {
+    near(at(0, -100), 1, 0);
+    near(at(0, 100), 0, 1);
+  });
+
+  it('has north-west at the left corner and south-east at the right', () => {
+    near(at(-100, 0), 0, 0);
+    near(at(100, 0), 1, 1);
+  });
+
+  it('is the picture as it was when it is not turned', () => {
+    near(unturned(-100, 50, 200, 0, 1), 0, 0.75);
   });
 });
 
