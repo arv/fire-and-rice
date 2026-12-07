@@ -2,22 +2,55 @@
  * A stand-in for one of the pack's people, for tests of the clips: its
  * skeleton with nothing on it, posed as a design poses it, with what the
  * design puts in its hands. The pieces themselves are licensed and are not
- * read here, so a thing in a hand is only where its pivot is, and as long as
- * its handle where that has been measured (`HANDLES`).
+ * read here, so a thing in a hand is only where its pivot is, and the box
+ * round it where that has been measured (`BOXES`).
  */
 import * as THREE from 'three';
 import {applyPose, closeFist} from '../../../tools/art/lib/unit.ts';
 import type {UnitRecipe} from '../../../tools/art/recipes/unitTypes.ts';
 import type {Rig} from './rig.ts';
 
-/** The long tools' handles, which lie along their pieces' own y: where the
- * two ends of each are, measured from the pack's pieces. */
+type Triple = readonly [number, number, number];
+
+/** The long tools, measured from the pack's pieces: the two far corners of
+ * the box round each, in its own space. Such a piece's stand-in is that box. */
+const BOXES: Readonly<Record<string, readonly [Triple, Triple]>> = {
+  SM_Gen_Wep_Axe_01: [
+    [-0.21, -0.18, -0.04],
+    [0.06, 0.56, 0.04],
+  ],
+  SM_Gen_Wep_Pickaxe_01: [
+    [-0.28, -0.17, -0.04],
+    [0.25, 0.56, 0.04],
+  ],
+  SM_Gen_Wep_Spade_01: [
+    [-0.11, -0.34, -0.05],
+    [0.11, 0.78, 0.03],
+  ],
+  SM_Wep_Staff_01: [
+    [-0.03, -1.16, -0.03],
+    [0.03, 1.16, 0.02],
+  ],
+  SM_Prop_Rake_01: [
+    [-0.32, -1.04, -0.16],
+    [0.32, 0.42, 0.03],
+  ],
+  SM_Prop_Broom_01: [
+    [-0.25, -1.32, -0.26],
+    [0.27, 0.28, 0.26],
+  ],
+};
+
+/** Their handles, which lie along the pieces' own y: where the two ends of
+ * each are. A handle is as long as its piece, but for the broom's, which
+ * stops where the bristles begin. */
 export const HANDLES: Readonly<Record<string, readonly [number, number]>> = {
-  SM_Gen_Wep_Axe_01: [-0.17, 0.5],
-  SM_Gen_Wep_Pickaxe_01: [-0.17, 0.52],
-  SM_Gen_Wep_Spade_01: [-0.33, 0.78],
-  SM_Wep_Staff_01: [-1.15, 1.15],
-  SM_Prop_Rake_01: [-1.03, 0.42],
+  ...Object.fromEntries(
+    Object.entries(BOXES).map(([piece, [min, max]]) => [
+      piece,
+      [min[1], max[1]],
+    ]),
+  ),
   SM_Prop_Broom_01: [-0.9, 0.28],
 };
 
@@ -82,13 +115,22 @@ export function standIn(recipe: UnitRecipe): THREE.Group {
     for (const item of held) {
       const holder = new THREE.Group();
       holder.name = item.piece ?? '';
-      const [low, high] = HANDLES[holder.name] ?? [-0.01, 0.01];
+      const [min, max] = BOXES[holder.name] ?? [
+        [-0.01, -0.01, -0.01],
+        [0.01, 0.01, 0.01],
+      ];
+      const box = new THREE.Box3(
+        new THREE.Vector3(...min),
+        new THREE.Vector3(...max),
+      );
+      const size = box.getSize(new THREE.Vector3());
+      const middle = box.getCenter(new THREE.Vector3());
       holder.add(
         new THREE.Mesh(
-          new THREE.BoxGeometry(0.02, high - low, 0.02).translate(
-            0,
-            (low + high) / 2,
-            0,
+          new THREE.BoxGeometry(size.x, size.y, size.z).translate(
+            middle.x,
+            middle.y,
+            middle.z,
           ),
         ),
       );

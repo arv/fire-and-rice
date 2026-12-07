@@ -62,6 +62,15 @@ describe('a worker at its work', () => {
   }
 });
 
+/** How high the lowest corner of a tool is, of the box round all of it:
+ * the corners the game keeps out of the ground. */
+function lowest(rig: Rig, tool: HeldTool): number {
+  const piece = rig.matrix('tool').multiply(tool.inBone);
+  return Math.min(
+    ...tool.corners.map(corner => corner.clone().applyMatrix4(piece).y),
+  );
+}
+
 /** A stand-in worker with a long tool, as its design poses it. */
 function withTool(key: string): {rig: Rig; tool: HeldTool; ends: Ends} {
   const root = standIn(WORKERS.find(w => w.key === key)!);
@@ -93,12 +102,12 @@ describe('a tool carried low', () => {
       rig.shift(0, -rig.where('hand_r').y - 0.1, 0);
       const fist = fistCentre(rig.root, 'r');
       putTool(rig, tool, placement(tool, fist, [0, tip, 1], [0, 1, 0]));
-      expect(Math.min(...ends().map(end => end.y))).toBeLessThan(-0.05);
+      expect(lowest(rig, tool)).toBeLessThan(-0.05);
 
       carryAboveGround(rig, tool);
 
+      expect(lowest(rig, tool)).toBeGreaterThan(-1e-6);
       const [butt, head] = ends();
-      expect(Math.min(butt!.y, head!.y)).toBeGreaterThan(-1e-6);
       const off = new THREE.Line3(butt, head)
         .closestPointToPoint(
           fistCentre(rig.root, 'r'),
@@ -137,8 +146,7 @@ describe('a long tool', () => {
         .flatMap(clip =>
           MOMENTS.filter(t => {
             clip.pose(t);
-            const piece = rig.matrix('tool').multiply(tool.inBone);
-            return handle(piece).some(end => end.y < -0.02);
+            return lowest(rig, tool) < -0.02;
           }).map(t => `${clip.name} ${t}`),
         );
       expect(under).toEqual([]);

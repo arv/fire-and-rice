@@ -498,15 +498,15 @@ function sweeping(rig: Rig, t: number, {tool}: Mover): void {
     0.03 + 0.14 * lifted,
     0.45 + 0.5 * Math.cos(angle),
   );
-  // The right hand has it well out before his chest, so that the top of the
-  // handle, a hand's breadth above the hand, is before his chest and not in
-  // it.
+  // The right hand has it at arm's length before his chest, so that the top
+  // of the handle, a hand's breadth above the hand, is clear of his chin
+  // even with the broom lifted until all its bristles are out of the ground.
   const grip = fromChest(
     rig,
-    // Carried back at his right, clear of his chin.
+    // Carried back at his right.
     mix(-0.04, 0.04, across) - 0.16 * lifted,
-    -0.26,
-    0.34,
+    -0.34,
+    0.46,
   );
   const where = aboveGround(
     rig,
