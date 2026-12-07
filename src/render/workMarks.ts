@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import * as Node from '../sim/ids/nodeIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
+import {schoolAt} from './art/landscapePlan.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
 import {Instances} from './instances.ts';
 import {REACH_HELPED} from './palette.ts';
@@ -22,6 +23,20 @@ const LIFT: Partial<Record<number, number>> = {
 const CLEAR = 0.07;
 /** A mark's width in tiles. */
 const WIDE = 1.15;
+
+/** Where the mark of a tile lies, in tiles: over its middle, or over the
+ * school of a fishing ground, which keeps off the bank. */
+export function markAt(
+  map: Pick<MapView, 'size' | 'height' | 'terrain' | 'node'>,
+  i: number,
+): {x: number; y: number; z: number} {
+  const {x, z} =
+    map.node[i] === Node.fish
+      ? schoolAt(map, i)
+      : {x: (i % map.size) + 0.5, z: ((i / map.size) | 0) + 0.5};
+  const ground = Math.max(heightAt(map, x, z), WATER_SURFACE);
+  return {x, y: ground + (LIFT[map.node[i]!] ?? CLEAR), z};
+}
 
 export class WorkMarks {
   readonly group = new THREE.Group();
@@ -58,10 +73,7 @@ export class WorkMarks {
     const matrix = new THREE.Matrix4();
     this.#marks.begin();
     for (const i of tiles ?? []) {
-      const x = (i % map.size) + 0.5;
-      const z = ((i / map.size) | 0) + 0.5;
-      const ground = Math.max(heightAt(map, x, z), WATER_SURFACE);
-      const y = ground + (LIFT[map.node[i]!] ?? CLEAR);
+      const {x, y, z} = markAt(map, i);
       this.#marks.add(matrix.makeTranslation(x, y, z));
     }
     this.#marks.end();
