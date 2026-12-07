@@ -188,8 +188,8 @@ export interface MatchView {
    * from above, from 0 to a whole turn. The view's alone: no save or replay
    * knows it. */
   heading(): number;
-  /** Turn the camera by whole eighths of a turn about what it looks at, to
-   * the right for more than nothing, over a moment. */
+  /** Turn the camera by whole steps of fifteen degrees about what it looks
+   * at, to the right for more than nothing, over a moment. */
   turn(steps: number): void;
   /** Swing the camera back round to look as it did at the start
    * (START_HEADING), the short way. */

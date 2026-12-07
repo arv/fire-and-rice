@@ -715,27 +715,36 @@ describe('turned', () => {
     expect(camera.heading).toBeLessThan(TURN_STEP / 2);
     expectGround(middle, W / 2, H / 2);
     settle();
-    expect(camera.heading).toBe(TURN_STEP);
+    expect(camera.heading).toBeCloseTo(TURN_STEP, 12);
     expectGround(middle, W / 2, H / 2);
     expect(camera.three.position.y).toBeCloseTo(high, 9);
   });
 
-  it('steps by eighths, from between two to the next along', () => {
+  it('steps by fifteen degrees, from between two to the next along', () => {
+    // Erik, 2026-12-07: smaller than an eighth; a press is a nudge.
+    expect(TURN_STEP).toBeCloseTo(degrees(15), 12);
     camera.turn(1);
     camera.turn(1);
     settle();
-    expect(camera.heading).toBeCloseTo(2 * TURN_STEP, 9);
-    camera.setHeading(degrees(30));
+    expect(camera.heading).toBeCloseTo(degrees(30), 9);
+    camera.setHeading(degrees(20));
     camera.turn(1);
     settle();
-    expect(camera.heading).toBeCloseTo(TURN_STEP, 9);
-    camera.setHeading(degrees(30));
+    expect(camera.heading).toBeCloseTo(degrees(30), 9);
+    camera.setHeading(degrees(20));
     camera.turn(-1);
     settle();
-    expect(camera.heading).toBe(0);
+    expect(camera.heading).toBeCloseTo(degrees(15), 9);
+    camera.setHeading(0);
     camera.turn(-1);
     settle();
-    expect(camera.heading).toBeCloseTo(TURN - TURN_STEP, 9);
+    expect(camera.heading).toBeCloseTo(degrees(345), 9);
+    // Steps from the start land on it again: it is a whole number of them.
+    camera.setHeading(START_HEADING);
+    camera.turn(3);
+    camera.turn(-3);
+    settle();
+    expect(camera.heading).toBeCloseTo(START_HEADING, 9);
   });
 
   it('goes back to look as at the start, the short way', () => {

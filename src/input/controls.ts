@@ -32,7 +32,7 @@
  *   A click puts it down; a press and a drag holds it on the spot and turns
  *   its door after the pointer, to go down at that angle when let go. Escape
  *   or the right button calls the drag off.
- * - Q and E turn the camera an eighth to the left and to the right about
+ * - Q and E turn the camera fifteen degrees to the left and to the right about
  *   what it looks at, and N turns it back to look as it did at the start
  *   (render/viewApi.ts START_HEADING). They are here, not
  *   with the camera's other keys, because a build chord takes letters first.

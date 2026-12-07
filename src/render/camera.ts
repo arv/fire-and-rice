@@ -7,7 +7,7 @@
  * with it, and two pinch it nearer or further and twist it round.
  *
  * It turns about the ground it looks at: the wheel with Alt (Option) held, a
- * twist of two fingers, and steps of an eighth (`turn`, which the order keys'
+ * twist of two fingers, and steps of TURN_STEP (`turn`, which the order keys'
  * owner calls: input/controls.ts). The heading is the view's alone: nothing
  * in the world or its saves knows it.
  */
@@ -53,14 +53,15 @@ const KEY_PAN = 0.9;
  * and up and down, in radians. */
 const LEAN_SIDE = (3 * Math.PI) / 180;
 const LEAN_UP = (1.2 * Math.PI) / 180;
-/** How far a key turns the camera, in radians: an eighth of a turn. */
-export const TURN_STEP = Math.PI / 4;
+/** How far a key turns the camera, in radians: fifteen degrees, a nudge
+ * (Erik, 2026-12-07). The start (START_HEADING) is a whole number of them. */
+export const TURN_STEP = Math.PI / 12;
 /** How fast a step's turn is made: the share of it left after a second is
  * e to the minus this. */
 const TURN_EASE = 12;
-/** Radians a pixel of the wheel turns the camera with Alt (Option) held: an
- * eighth of an eighth of a turn, a little under six degrees, for a mouse's
- * notch of about a hundred. */
+/** Radians a pixel of the wheel turns the camera with Alt (Option) held: a
+ * sixty-fourth of a turn, a little under six degrees, for a mouse's notch of
+ * about a hundred. */
 export const WHEEL_TURN = Math.PI / 32 / 100;
 /** How far two fingers twist on the screen before the ground turns with
  * them, in radians: less is the wobble of a pinch. */
