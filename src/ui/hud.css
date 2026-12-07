@@ -1800,6 +1800,24 @@
     }
   }
 
+  /* What a mission leaves out has no place to keep in a line that is
+     pushed along. A building is not in the line at all. A category is, so
+     that the line is the same five in every mission, but unlit and not to
+     be opened. */
+  .cards .absent {
+    display: none;
+  }
+
+  .tabs .absent {
+    visibility: visible;
+  }
+
+  /* An unlit board is a well in lacquer; with the map behind it, it is the
+     lacquer too. */
+  .build-menu .locked {
+    background: var(--lacquer-solid);
+  }
+
   /* A card is a name and a price, or what would open it. Where it may
      stand is said once it is in hand. */
   .building-card {
@@ -1809,12 +1827,6 @@
     :is(.footprint, .card-note.faint),
     &.locked .goods {
       display: none;
-    }
-
-    /* An unlit board is a well in lacquer; with the map behind it, it is
-       the lacquer too. */
-    &.locked {
-      background: var(--lacquer-solid);
     }
   }
 }

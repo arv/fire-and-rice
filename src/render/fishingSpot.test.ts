@@ -1,8 +1,10 @@
 import {describe, expect, it} from 'vitest';
+import {METRES_PER_TILE} from '../../tools/art/recipes/types.ts';
 import {tileIdx} from '../shared/grid.ts';
 import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import {blankMap, type GameMap} from '../sim/map.ts';
+import {FISHER_WORKS} from './art/workClipsFields.ts';
 import {fishingSpot} from './fishingSpot.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
 
@@ -63,6 +65,24 @@ describe('where a fisher stands', () => {
     expect(spot.y).toBeGreaterThan(AT - 0.92);
     expect(spot.y).toBeLessThan(AT);
     expect(Math.abs(spot.heading)).toBeCloseTo(Math.PI);
+  });
+
+  it('casts as for the water it stands in, or over', () => {
+    /** How high the water stands about its feet, in metres. */
+    const water = (map: GameMap, at: {x: number; y: number}): number =>
+      (WATER_SURFACE - heightAt(map, at.x, at.y)) * METRES_PER_TILE;
+    // Out in the shallows of a lake.
+    const lake = shore(...NORTH);
+    const wading = spotOn(lake)!;
+    expect(water(lake, wading)).toBeGreaterThan(0.3);
+    expect(FISHER_WORKS[wading.work!]).toBe('castWading');
+    // At a pool with its fish close in it keeps to the bank, over the water:
+    // the net is thrown down on to it.
+    const pool = shore([0, -1]);
+    fish(pool, 0, -1);
+    const dry = spotOn(pool)!;
+    expect(water(pool, dry)).toBeLessThan(-0.3);
+    expect(FISHER_WORKS[dry.work!]).toBe('cast');
   });
 
   it('casts toward fish on the diagonal, from where it stands', () => {

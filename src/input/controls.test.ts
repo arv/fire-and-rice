@@ -1120,13 +1120,22 @@ describe('build keys', () => {
       });
     });
 
-    it('goes only by quarters for what the ground holds square', () => {
+    it('goes only by quarters for what the water holds square', () => {
+      setOwnedTypes(new Set([BuildingTypeId.castle]));
+      const {h, to, lift} = press({}, 'bff');
+      expect(placing()).toBe(BuildingTypeId.fishery);
+      to(3, 2);
+      lift();
+      expect(h.sent).toMatchObject([{facing: 3, angle: 64}]);
+    });
+
+    it('turns a field freely, as any other building', () => {
       setOwnedTypes(new Set([BuildingTypeId.castle]));
       const {h, to, lift} = press({}, 'bfr');
       expect(placing()).toBe(BuildingTypeId.ricePaddy);
       to(3, 2);
       lift();
-      expect(h.sent).toMatchObject([{facing: 3, angle: 64}]);
+      expect(h.sent).toMatchObject([{facing: 3, angle: 42}]);
     });
   });
 

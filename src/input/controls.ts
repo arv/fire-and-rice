@@ -1565,7 +1565,7 @@ export class Controls {
 
 /** The angle that turns a building's door toward a pointer this far from its
  * middle, in tiles: near a quarter turn, that quarter, and always a quarter
- * for one the ground holds square. */
+ * for one the water holds square. */
 function dragAngle(type: BuildingTypeId, dx: number, dy: number): number {
   const steps = (Math.atan2(dx, dy) / (2 * Math.PI)) * ANGLE_STEPS;
   const angle = (Math.round(steps) + ANGLE_STEPS) % ANGLE_STEPS;

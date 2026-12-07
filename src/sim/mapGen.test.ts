@@ -184,6 +184,49 @@ describe('generated maps', () => {
     }
   });
 
+  it('put fish in open water under low banks', () => {
+    let grounds = 0;
+    for (const seats of [1, 2, 3, 4]) {
+      for (const seed of SEEDS) {
+        const {map} = make(seats, seed);
+        const {size, terrain} = map;
+        const wet = (i: number): boolean => terrain[i] === Terrain.water;
+        const amid = (i: number): boolean =>
+          wet(i - 1) && wet(i + 1) && wet(i - size) && wet(i + size);
+        for (let i = 0; i < map.node.length; i++) {
+          if (map.node[i] !== Node.fish) continue;
+          grounds++;
+          const at = `${seats} seats, seed ${seed}: ${i % size},${(i / size) | 0}`;
+          // One of four water tiles in a square, one of which has water on
+          // all four sides: a river two tiles wide has no such square.
+          const squares = [-1, 1].flatMap(dx =>
+            [-size, size].map(dy => [i, i + dx, i + dy, i + dx + dy]),
+          );
+          if (!squares.some(sq => sq.every(wet) && sq.some(amid))) {
+            expect.fail(`${at} is hemmed in`);
+          }
+          // No high ground on any side, or cornerwise.
+          for (const d of [
+            -size - 1,
+            -size,
+            -size + 1,
+            -1,
+            1,
+            size - 1,
+            size,
+            size + 1,
+          ]) {
+            const beside = terrain[i + d];
+            if (beside === Terrain.hillside || beside === Terrain.mountain) {
+              expect.fail(`${at} lies under a hill`);
+            }
+          }
+        }
+      }
+    }
+    expect(grounds).toBeGreaterThan(1000);
+  });
+
   it('have sea around the edge and fresh water inland', () => {
     const {map} = make(2, 1);
     expect(map.terrain[0]).toBe(Terrain.water);
