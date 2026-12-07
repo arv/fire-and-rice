@@ -137,8 +137,11 @@ function busyWorld(): World {
     [GoodId.fish]: 2,
   };
   hand(smithy);
-  // A watchtower the starting ashigaru are walking to, and a castle a
-  // settler is walking to, to be armed.
+  // Ashigaru walking to a watchtower (a seat opens with none), and a castle
+  // a settler is walking to, to be armed.
+  for (let i = 0; i < 5; i++) {
+    spawnUnit(world, UnitTypeId.ashigaru, 0, start.x + i - 2, start.y + 8);
+  }
   place(BuildingTypeId.watchtower, -9, 10);
   const castle = place(BuildingTypeId.castle, 12, -12);
   castle.inputs = {[GoodId.spear]: 1};

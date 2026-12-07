@@ -61,7 +61,7 @@ export const START_STOCK: Readonly<GoodAmounts> = {
   [Good.spear]: 3,
 };
 export const START_SETTLERS = 20;
-export const START_ASHIGARU = 5;
+export const START_ASHIGARU = 0;
 
 /** Every consumer, in the order a distribution list starts out in (guess). */
 export const CONSUMER_IDS: readonly ConsumerId[] = [

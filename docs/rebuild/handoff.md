@@ -482,7 +482,7 @@ Reference economy at about minute 25 (late tier I), for testing the pace:
 2 fisheries, 1 market, 1 shrine, 3 watchtowers, 1 fort, ~45 population.
 
 Starting stock in the HQ: 30 logs, 20 stone, 25 rice, 10 fish, the tools listed
-in section 4, 20 settlers, 5 ashigaru (rank 0) and 3 spare spears.
+in section 4, 20 settlers, no ashigaru (Erik, 2026-12-07; was 5) and 3 spare spears.
 
 **Pacing target:** a typical player reaches tier II around minute 12–18 and
 tier III around minute 30–40, in a 45–75 minute match. Tune cycle times and

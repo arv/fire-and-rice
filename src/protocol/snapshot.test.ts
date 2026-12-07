@@ -1,6 +1,11 @@
 import {describe, expect, it} from 'vitest';
 import {createWorld} from '../sim/create.ts';
-import {BASE_POPULATION_CAP, START_STOCK} from '../sim/defs/economy.ts';
+import {
+  BASE_POPULATION_CAP,
+  START_ASHIGARU,
+  START_SETTLERS,
+  START_STOCK,
+} from '../sim/defs/economy.ts';
 import {unitDef} from '../sim/defs/units.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
@@ -63,7 +68,7 @@ describe('structural snapshots', () => {
     const world = createWorld({seed: 2, players: [{kind: PlayerKind.human}]});
     const [me] = snapPlayers(world);
     expect(me!.stock).toEqual(START_STOCK);
-    expect(me!.population).toBe(25);
+    expect(me!.population).toBe(START_SETTLERS + START_ASHIGARU);
     expect(me!.populationCap).toBe(BASE_POPULATION_CAP);
     placeBuilding(world, BuildingTypeId.fort, 0, 30, 30, {built: true});
     expect(snapPlayers(world)[0]!.populationCap).toBe(BASE_POPULATION_CAP + 10);

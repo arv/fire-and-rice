@@ -33,6 +33,12 @@ function run(world: World, ticks: number): void {
 describe('the match history', () => {
   it("samples each seat's stores and army from the first tick", () => {
     const world = newWorld();
+    // A seat opens with no soldiers: give each three to count.
+    for (const [owner, start] of world.starts.entries()) {
+      for (let i = 0; i < 3; i++) {
+        spawnUnit(world, UnitTypeId.ashigaru, owner, start.x + i, start.y + 8);
+      }
+    }
     run(world, HISTORY_EVERY_TICKS + 1);
     const {samples} = historyOf(world);
     expect(samples.map(s => s.tick % HISTORY_EVERY_TICKS)).toEqual(
@@ -41,7 +47,7 @@ describe('the match history', () => {
     expect(samples.length).toBeGreaterThanOrEqual(1);
     for (const seat of samples[0]!.seats) {
       expect(seat.stock[Good.rice]).toBeGreaterThan(0);
-      expect(seat.army).toBeCloseTo(5, 0);
+      expect(seat.army).toBeCloseTo(3, 0);
     }
   });
 

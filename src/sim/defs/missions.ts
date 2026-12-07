@@ -420,7 +420,8 @@ const PROVINCE: MissionDef = {
       [G.net]: 1,
       [G.shovel]: 3,
       [G.hammer]: 4,
-      [G.spear]: 6,
+      // No smithy here and no soldiers at the start: enough for the 10.
+      [G.spear]: 11,
     },
     buildings: [
       {type: B.fort, dx: 0, dy: -3},
