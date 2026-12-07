@@ -134,25 +134,30 @@ export function BuildMenu(): JSX.Element {
       <ChordHint />
       <div class="tabs" role="tablist">
         <For each={BUILD_TABS}>
-          {({tab, name, key}) => (
-            <TipButton
-              role="tab"
-              classList={{
-                absent: menuBuildings(tab, missionId()).length === 0,
-              }}
-              aria-selected={menuTab() === tab}
-              tip={{
-                ...tabTip(tab, missionId()),
-                shortcut: `${BUILD_CHORD_KEY} ${key}`,
-              }}
-              onClick={() => {
-                setBuildChord(null);
-                setMenuTab(tab);
-              }}
-            >
-              <Hotkey label={name} k={key} />
-            </TipButton>
-          )}
+          {({tab, name, key}) => {
+            /** Whether the mission has nothing of this category. A large
+             * screen then keeps its place; a phone shows it unlit. */
+            const absent = (): boolean =>
+              menuBuildings(tab, missionId()).length === 0;
+            return (
+              <TipButton
+                role="tab"
+                classList={{absent: absent(), locked: absent()}}
+                inactive={absent()}
+                aria-selected={menuTab() === tab}
+                tip={{
+                  ...tabTip(tab, missionId()),
+                  shortcut: `${BUILD_CHORD_KEY} ${key}`,
+                }}
+                onClick={() => {
+                  setBuildChord(null);
+                  setMenuTab(tab);
+                }}
+              >
+                <Hotkey label={name} k={key} />
+              </TipButton>
+            );
+          }}
         </For>
       </div>
       {/* A click on any card, a locked one too, ends a half-typed chord. */}

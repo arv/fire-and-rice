@@ -14,7 +14,11 @@
  * gesture every time they scroll north. So this one reaches full speed at
  * EDGE_FULL_PX and stays there: pushing further buys nothing.
  *
- * When the bar comes anyway, the cursor is over it rather than the page: the
+ * The game's own top bar lies against that edge too, and a pointer over a
+ * panel does not scroll. Its outermost pixels are the exception
+ * (EDGE_CLAIM_PX), or there would be no way north at all.
+ *
+ * When the menu bar comes anyway, the cursor is over it rather than the page: the
  * moves stop and a pointerout arrives with a null relatedTarget. A push
  * therefore outlives the pointer that left through it, for EDGE_LATCH_S:
  * long enough to cover the bar, too short to strand the camera of a player
@@ -28,6 +32,10 @@ export const EDGE_BAND_PX = 48;
 /** Where it is already at full strength, clear of the handful of pixels that
  * summon the menu bar. */
 export const EDGE_FULL_PX = 12;
+/** How much of the screen's edge stays the map's under a panel that lies
+ * against it: the top bar's own padding (hud.css), where it holds nothing
+ * to reach for. */
+export const EDGE_CLAIM_PX = 6;
 /** How long a push survives the pointer that left through it, in seconds. */
 export const EDGE_LATCH_S = 1.2;
 
@@ -125,12 +133,26 @@ function edgeScrollEnabled(): boolean {
   return window.matchMedia?.('(any-pointer: fine)').matches ?? false;
 }
 
+/** The panels that lie against the screen's edge, with no gap there for
+ * the map to show through. */
+const AGAINST_EDGE = '.topbar';
+
 /** A panel or menu, which the player is reaching for rather than scrolling
  * past. #ui itself takes no pointer events, so the gaps between the panels
- * and the screen's edge are still the map's. */
-function overInterface(target: EventTarget | null): boolean {
-  const el = target as {closest?: (selector: string) => unknown} | null;
-  return Boolean(el?.closest?.('#ui, #menu'));
+ * and the screen's edge are still the map's. The top bar leaves no gap: it
+ * is a beam from side to side that covers the whole upper band, so the
+ * outermost EDGE_CLAIM_PX of it are the map's as well. A pointer resting
+ * there is pushing against the screen, not reading the bar. */
+function overInterface(e: PointerEvent, w: number, h: number): boolean {
+  const el = e.target as {closest?: (selector: string) => unknown} | null;
+  if (!el?.closest?.('#ui, #menu')) return false;
+  const fromEdge = Math.min(
+    e.clientX,
+    e.clientY,
+    w - 1 - e.clientX,
+    h - 1 - e.clientY,
+  );
+  return fromEdge >= EDGE_CLAIM_PX || !el.closest(AGAINST_EDGE);
 }
 
 /**
@@ -157,12 +179,14 @@ export function watchEdges(
         edge.clear();
         return;
       }
+      const w = window.innerWidth;
+      const h = window.innerHeight;
       edge.moved(
         e.clientX,
         e.clientY,
-        window.innerWidth,
-        window.innerHeight,
-        panning() || overInterface(e.target),
+        w,
+        h,
+        panning() || overInterface(e, w, h),
       );
     },
     {signal},

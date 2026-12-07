@@ -185,11 +185,15 @@ function tileLine(map: PathMap, x: number, y: number): number[] {
  * stay as they were. */
 export type TileLines = Map<number, readonly number[]>;
 
-/** What the last scan found: the nearest point of any line and the square of
- * its distance, and the most any band covers the point scanned. */
+/** What the last scan found: the nearest point of any line, the square of
+ * its distance and the way the line runs there (not to scale), and the most
+ * any band covers the point scanned. A lone tile's dot is worn ground, but
+ * no line to be near. */
 let nearX = 0;
 let nearZ = 0;
 let nearSq = Infinity;
+let runX = 0;
+let runZ = 0;
 let most = 0;
 
 /**
@@ -231,10 +235,12 @@ function scan(
         const ex = wx - ax - vx * t;
         const ez = wz - az - vz * t;
         const d = ex * ex + ez * ez;
-        if (d < nearSq) {
+        if (long > 0 && d < nearSq) {
           nearSq = d;
           nearX = px - ex;
           nearZ = pz - ez;
+          runX = vx;
+          runZ = vz;
         }
         // Past the widest band's fade nothing covers.
         if (d > 0.36) continue;
@@ -250,7 +256,7 @@ function scan(
 }
 
 /** Distance from the point (px, pz) to the nearest trail's centerline;
- * Infinity when far off. */
+ * Infinity when far off, or with only a lone worn tile near. */
 export function ribbonDistance(
   map: PathMap,
   px: number,
@@ -332,22 +338,41 @@ export function ribbonCover(
  * the sim walks the middles of the tiles, which a slanting track's line
  * passes a third of a tile from. Past it they are crossing, or beside it. */
 const KEEPS_TO = 0.45;
+/** Of the way to the nearest of a track, the most that may lie along the
+ * walker's own way, for the track to be beside it: the sim walks eight ways,
+ * and this is half the turn between two of them. A track that goes its way
+ * lies at 45 degrees to it at the most (down a stair), and one that it
+ * crosses, or the end of one, straight before it or behind. */
+const BESIDE = Math.cos(Math.PI / 8);
 
 /**
- * Where somebody the sim has at (x, z) walks, if a track is there to walk:
- * the nearest place down the middle of it as it is painted. Null on open
- * ground.
+ * Where somebody at (x, z) and going (wayX, wayZ) walks, if a track goes
+ * that way beside it: the nearest place down the middle of it as it is
+ * painted. Null on open ground, and where the nearest of a track is before
+ * it or behind it: one that it crosses, or that ends there, would hold it
+ * back until it is past and then let it go. With no way to go, any track
+ * near it is its own.
  */
 export function trailSpot(
   map: PathMap,
   x: number,
   z: number,
+  wayX: number,
+  wayZ: number,
   lines: TileLines,
 ): {x: number; y: number} | null {
   scan(map, x, z, lines, 1);
   if (nearSq > KEEPS_TO * KEEPS_TO) return null;
+  const along = (nearX - x) * wayX + (nearZ - z) * wayZ;
+  const beside = BESIDE * BESIDE * nearSq * (wayX * wayX + wayZ * wayZ);
+  if (along * along > beside) return null;
   // The paint looks its cover up at a drifted point, so the track lies as
-  // far the other way.
+  // far the other way: to its side, that is, for along it the track is the
+  // same track, and nobody is moved down it.
   const [driftX, driftZ] = drift(nearX, nearZ);
-  return {x: nearX - driftX, y: nearZ - driftZ};
+  const down = (driftX * runX + driftZ * runZ) / (runX * runX + runZ * runZ);
+  return {
+    x: nearX - driftX + down * runX,
+    y: nearZ - driftZ + down * runZ,
+  };
 }

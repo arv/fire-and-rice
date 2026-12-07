@@ -5,6 +5,7 @@ import {
   EdgeScroll,
   edgePush,
   EDGE_BAND_PX,
+  EDGE_CLAIM_PX,
   EDGE_FULL_PX,
   EDGE_LATCH_S,
   watchEdges,
@@ -160,10 +161,14 @@ function fire(on: EventTarget, type: string, fields: object = {}): void {
   on.dispatchEvent(event);
 }
 
-/** Something on the page, inside the interface or not. */
-const element = (inInterface: boolean): object => ({
+/** Something on the page, inside the interface or not: a panel, or the top
+ * bar, which lies against the screen's edge. */
+const element = (inInterface: boolean, topBar = false): object => ({
   closest: (selector: string) =>
-    inInterface && selector === '#ui, #menu' ? {} : null,
+    (inInterface && selector === '#ui, #menu') ||
+    (topBar && selector === '.topbar')
+      ? {}
+      : null,
 });
 
 function moveTo(
@@ -238,6 +243,30 @@ describe('watchEdges', () => {
     expect(push(0.016)).toBeNull();
     moveTo(page, 1, H / 2);
     expect(push(0.016)).toEqual({x: -1, z: 0});
+  });
+
+  it('pushes through the top bar at the very edge it lies against', () => {
+    const bar = element(true, true);
+    // Hard against the top, and against the bar's two ends.
+    moveTo(page, W / 2, 0, {target: bar});
+    expect(push(0.016)).toEqual({x: 0, z: -1});
+    moveTo(page, W / 2, EDGE_CLAIM_PX - 1, {target: bar});
+    expect(push(0.016)).toEqual({x: 0, z: -1});
+    moveTo(page, 0, EDGE_BAND_PX, {target: bar});
+    expect(push(0.016)).toEqual({x: -1, z: 0});
+    moveTo(page, W - 1, EDGE_BAND_PX, {target: bar});
+    expect(push(0.016)).toEqual({x: 1, z: 0});
+    // Where its figures and buttons begin, the bar is being reached for.
+    moveTo(page, W / 2, EDGE_CLAIM_PX, {target: bar});
+    expect(push(0.016)).toBeNull();
+  });
+
+  it('leaves the edge under any other panel to that panel', () => {
+    // A dialog's backdrop reaches the edge too, and is no place to scroll.
+    moveTo(page, W / 2, 0, {target: element(true)});
+    expect(push(0.016)).toBeNull();
+    moveTo(page, 0, H / 2, {target: element(true)});
+    expect(push(0.016)).toBeNull();
   });
 
   it('stays out of a middle drag', () => {

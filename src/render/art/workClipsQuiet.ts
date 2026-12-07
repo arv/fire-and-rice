@@ -10,17 +10,26 @@
  */
 import * as THREE from 'three';
 import type {Mover, WorkStyle} from './clips.ts';
-import {handTo, mix, pulse, ramp, stance, vec} from './poseHelpers.ts';
+import {
+  fromChest,
+  handTo,
+  mix,
+  pulse,
+  ramp,
+  stance,
+  vec,
+} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
 import {
   aboveGround,
   between,
+  chokedTo,
+  headAt,
+  headFrom,
   placement,
   putTool,
-  spotOn,
   wield,
   type HeldTool,
-  type Placement,
 } from './toolSwing.ts';
 
 export type QuietStyle =
@@ -123,19 +132,6 @@ function bow(rig: Rig, degrees: number, headUp = 0): void {
   rig.turn('spine_02', 'x', degrees * 0.3);
   rig.turn('spine_03', 'x', degrees * 0.2);
   rig.turn('neck_01', 'x', -headUp);
-}
-
-/** The placement that has a tool's working end at `head`. */
-function headAt(
-  rig: Rig,
-  tool: HeldTool,
-  head: THREE.Vector3,
-  toHead: Triple,
-  edge: Triple,
-): Placement {
-  const where = placement(tool, vec(0, 0, 0), toHead, edge);
-  where.at = head.clone().sub(spotOn(rig, tool, where, tool.shape.head!));
-  return where;
 }
 
 /** A hand kept turned as the design has it, wherever the arm takes it: what
@@ -478,12 +474,13 @@ function worshipping(rig: Rig, t: number): void {
 // The monk.
 
 /**
- * Sweeping: the broom is reached out to the right and drawn across the
- * ground to the left in a wide arc, both hands on its handle and the weight
- * going over with it; then lifted and carried back.
+ * Sweeping: the broom slants across before him, from his right hand at his
+ * chest down past his left at his waist to the bristles out at his left, and
+ * is drawn over the ground in a wide arc as he turns with it; then lifted and
+ * carried back.
  */
 function sweeping(rig: Rig, t: number, {tool}: Mover): void {
-  // 0 out to the right, 1 at the end of the stroke on the left.
+  // 0 at the start of the stroke, 1 at its end, furthest to his left.
   const across = ramp(t, 0.08, 0.62) * (1 - ramp(t, 0.7, 1));
   const lifted = pulse(t, 0.62, 0.72, 0.9, 1);
   stance(rig, {
@@ -493,24 +490,33 @@ function sweeping(rig: Rig, t: number, {tool}: Mover): void {
     r: [-0.12, -0.12],
     toes: [16, -20],
   });
-  bow(rig, 24, 8);
+  bow(rig, 32, 12);
   rig.turn('spine_02', 'y', mix(-20, 22, across));
   if (!tool) return;
   // Where the bristles are, round an arc before the feet.
   const angle = mix(-0.75, 0.85, across);
   const head = vec(
-    0.9 * Math.sin(angle),
+    0.4 + 0.7 * Math.sin(angle),
     0.03 + 0.14 * lifted,
-    0.45 + 0.5 * Math.cos(angle),
+    0.35 + 0.5 * Math.cos(angle),
   );
-  const grip = vec(mix(-0.2, 0.12, across), 1.08, 0.2);
-  const toHead = head.clone().sub(grip).normalize();
+  // The right hand before the right of his chest, well under his chin, so
+  // that the top of the handle goes up past his shoulder and not his face.
+  const grip = fromChest(
+    rig,
+    // Carried back at his right.
+    mix(-0.2, -0.12, across) - 0.16 * lifted,
+    -0.26,
+    0.26,
+  );
   const where = aboveGround(
     rig,
     tool,
-    headAt(rig, tool, head, [toHead.x, toHead.y, toHead.z], [0, 0, 1]),
+    headFrom(rig, tool, grip, head, [0, 0, 1]),
   );
-  wield(rig, tool, where, true);
+  // The broom is longer than that: his hands are down its handle, and go
+  // along it as the bristles come nearer and further.
+  wield(rig, tool, where, true, chokedTo(tool, where, grip));
 }
 
 /**

@@ -102,11 +102,9 @@ export function isTurned(angle: number): boolean {
   return angle % QUARTER_STEPS !== 0;
 }
 
-/** The ground decides which way these lie: fields are cut into it square to
- * the grid, and a fishery's jetty and a harbour's pier go to the water. */
+/** The water decides which way these lie: a fishery's jetty and a harbour's
+ * pier go to it. */
 const SQUARE_TO_THE_GRID: ReadonlySet<BuildingType> = new Set<BuildingType>([
-  BuildingTypeId.ricePaddy,
-  BuildingTypeId.teaPlantation,
   BuildingTypeId.fishery,
   BuildingTypeId.harbour,
 ]);

@@ -34,7 +34,7 @@ wears them, so they take no room and move nothing. Two things follow:
 |---|---|---|
 | `--frame` | The panels over the map (build menu, building panel, minimap; the top bar, which lies against the top of the screen from side to side, wears the lower bar alone), the start menu's boards, the editor's panels | The bar of a folding screen in red lacquer (bengara: darker than the vermilion of what is chosen), a gilt line, and a gilt fitting (kazari-kanagu) nailed over each corner. 3px of it hangs outside |
 | `--mount` | What lies over everything: windows, dialogs, the policy sheet | The same, with a band of indigo brocade in shippo (the seven treasures) between gilt lines. All 14px hang outside, so nothing inside can cover it |
-| `--deckle` | Paper | The torn edge of a handmade sheet. `deckle.svg` was drawn by a throwaway script, not by hand: every side is the same ragged line, turned, starting and ending at one depth so that the sides tile |
+| `--deckle` | Paper | The torn edge of a handmade sheet. `deckle.svg` was drawn by a throwaway script, not by hand: every side is the same ragged line, turned, starting and ending at one depth so that the sides tile. The rim is one flat colour and the sheet is not, so the rim stops at the sheet's box and thins to nothing over the 2px inside it: no line where they meet. The paper's `background-origin` is `border-box` for the same reason |
 | `--brush` | A building's name (under it), a section's head (beside it) | A rule drawn with a brush: pressed down at the left, lifted as it goes |
 
 The brocade's indigo is the cloth of the banners by the headquarters; the
@@ -135,11 +135,43 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     The build menu is two lines of bare buttons over the bottom edge, the
     categories and the open one's buildings, each pushed along with a
     finger; a building's is its name and its price, or what would open it.
+    A building a mission leaves out is not in its line at all, where the
+    palette of a large screen keeps its place. A category it leaves out
+    stays in the line, unlit and not to be opened, and says "Not in this
+    mission" (Erik, 2026-12-07: "The tabs are not visible"; "Show them,
+    dimmed"); a large screen keeps its gap.
     It is opened by its button and put away by picking from it or by Back. What is selected has its panel on the side; a
     window or a dialog takes the screen, and a dialog opens at its top.
     Upright, the side column comes down under the map.
-  - The start menu's controls are 44px tall for a finger too (`menu.css`);
-    it is not scaled.
+  - A phone's or a tablet's match is full screen, always (Erik, 2026-12-05:
+    "Let's always go Fullscreen on mobile"; "The start screen can be non
+    fullscreen"). A browser grants it only to a touch, so the screen is
+    filled by the tap that begins the match, under the loading screen. A
+    match that began otherwise (a link, a reload, the host's start) is
+    filled as the first finger is lifted, and so is one whose full screen
+    was left (`fillScreen`, `bindFullscreenTouch`). A mouse does none of
+    this, beside a tablet either. The start screen is
+    left as it is, with its Full screen button; coming back from a match
+    it is still full screen. An installed app is full screen by its
+    manifest.
+  - It is held sideways where the browser can be told so (Erik,
+    2026-12-05: "Can we force landscape?"): the installed app by its
+    manifest (`orientation: 'landscape'`), and a browser that has
+    `screen.orientation.lock` while it is full screen.
+    Safari on an iPhone can do neither, so there the browser's bars and
+    the upright layout stay.
+    Turning the page with CSS instead was weighed and left (Erik,
+    2026-12-07: "Let's not rotate then"): dialogs and popovers do not turn
+    with the page, and every pointer position would have to be mapped.
+  - The start menu's controls are 44px tall for a finger too (`menu.css`).
+    On a screen no taller than 540px (a phone held sideways) it is at the
+    HUD's phone scale, a page's name and its way back share a line, and
+    from 640px wide the start page has the name beside the ways in (Erik,
+    2026-12-05: "The start screen does not fit on my screen"). It keeps
+    clear of the hole and the home bar, and what is still too long is
+    scrolled. Measured at 844×340, 750×340, 667×375 and 932×430: every
+    control of the start page and of Single player and Multiplayer is on
+    the screen; at 568×320 the start page is one column and is scrolled.
   - Measured in headless Chrome, not on a device: 844×390 with a hole's
     insets (47px each side, 21px below), 390×844 with them above and below,
     and 568×320 with none. No control is in the hole or under the home bar

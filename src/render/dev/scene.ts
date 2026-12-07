@@ -24,6 +24,7 @@
  *   nopaths=1              strip the trails, so walkers cross grass and leave prints
  *   noclouds=1             no cloud shadows (cloudShade.ts), for comparing pictures
  *   shore=east|west|north|south  dig water along that side of each fishery and harbour (shore.ts)
+ *   bank=0                 stand a fisher at the map's own shore beside a school, away from any jetty, and look at it: the first such place, or the one this many on
  *   follow=horse           keep the first pack horse in the middle of the view
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
@@ -48,7 +49,7 @@ import {FrameMeter, type FrameReading} from '../frameMeter.ts';
 import {createMatchView} from '../matchView.ts';
 import {stepTown, townCargo} from '../town.ts';
 import {makeTown} from './fakeTown.ts';
-import {carveShores, type Shore} from './shore.ts';
+import {carveShores, standAtBank, type Shore} from './shore.ts';
 
 const params = new URLSearchParams(location.search);
 const walkers = Number(params.get('walkers') ?? 500);
@@ -152,6 +153,10 @@ if (depositKind) {
     }
   }
 }
+// Once the ground is as it will be drawn: where a jetty is used hangs on it.
+const bank = params.has('bank')
+  ? standAtBank(town, Number(params.get('bank')))
+  : null;
 if (params.has('nopaths')) town.map.pathLevel.fill(0);
 if (params.has('bare')) document.body.classList.add('bare');
 if (params.has('noclouds')) cloudUniforms.uCloudDepth.value = 0;
@@ -198,7 +203,9 @@ function show(name: string): void {
   const on = [...town.buildings.values()].filter(
     b => b.owner === 0 && buildingDef(b.type).key === key,
   )[Number(nth ?? 0)];
-  if (on) {
+  if (bank) {
+    view.focusOn(bank.x, bank.y);
+  } else if (on) {
     const door = doorTile(footprintOf(on), on.facing);
     // `on` looks at the door, `of` at the building's middle, `worker` at
     // whoever works there, who may be out at a tree or a rock.

@@ -6,7 +6,15 @@
 import * as THREE from 'three';
 import {NET_GATHERED} from '../../../tools/art/lib/castNet.ts';
 import type {Mover} from './clips.ts';
-import {handTo, mix, pulse, ramp, stance, vec} from './poseHelpers.ts';
+import {
+  fromChest,
+  handTo,
+  mix,
+  pulse,
+  ramp,
+  stance,
+  vec,
+} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
 import {
   between,
@@ -19,15 +27,39 @@ import {
 /** What the rice farmer does, by what the field shows (fieldSpot.ts). */
 export const FARMER_WORKS = ['reap', 'transplant', 'weed', 'stack'] as const;
 export const TEA_WORKS = ['pluck'] as const;
-/** From a jetty, and standing in the shallows (fishingSpot.ts). */
-export const FISHER_WORKS = ['cast', 'castWading'] as const;
+/**
+ * The fisher's casts, and how high the water stands about its feet in each,
+ * in metres: under the planks of a low jetty and of a high one, at the
+ * water's edge, and over the bed for one who wades. The net lands on it and
+ * sinks well under, so that it goes into water that stands within a quarter
+ * of a metre of that: they are half a metre apart, and the one made for the
+ * nearest is cast (`castFor`).
+ */
+export const CAST_WATER = {
+  cast: -0.55,
+  castHigh: -1.05,
+  castShallows: -0.05,
+  castWading: 0.45,
+} as const;
+type CastStyle = keyof typeof CAST_WATER;
+export const FISHER_WORKS = Object.keys(CAST_WATER) as CastStyle[];
+
+/** Which of the fisher's casts is made where the water stands `water` metres
+ * about its feet, by its number among them: the one made for the nearest. */
+export function castFor(water: number): number {
+  const far = (work: CastStyle): number => Math.abs(CAST_WATER[work] - water);
+  return FISHER_WORKS.reduce(
+    (best, work, i) => (far(work) < far(FISHER_WORKS[best]!) ? i : best),
+    0,
+  );
+}
 /** At the cargo, and out on the pier (pierWalk.ts). */
 export const HARBOUR_WORKS = ['tally', 'hail'] as const;
 
 export type FieldsStyle =
   | (typeof FARMER_WORKS)[number]
   | (typeof TEA_WORKS)[number]
-  | (typeof FISHER_WORKS)[number]
+  | CastStyle
   | (typeof HARBOUR_WORKS)[number];
 
 const TAU = Math.PI * 2;
@@ -46,6 +78,8 @@ export function fieldsSeconds(style: FieldsStyle): number {
     case 'pluck':
       return 3.6;
     case 'cast':
+    case 'castHigh':
+    case 'castShallows':
     case 'castWading':
       return CAST_SECONDS;
     case 'tally':
@@ -271,12 +305,16 @@ function plucking(rig: Rig, t: number): void {
   const top = (x: number, lift: number): THREE.Vector3 =>
     vec(x + 0.1 * along, PLUCK.height + 0.06 * lift, PLUCK.reach + 0.05 * lift);
   handTo(rig, 'l', top(0.2, Math.max(0, nip) * picking), 1, vec(1, -0.3, -0.3));
-  // Up beside the ear and back over the shoulder, to the basket's mouth.
+  // Up beside the ear and back over the shoulder, to the basket's mouth:
+  // out round the shoulder on the way, not through it.
   const basket = rig.where('spine_03').add(vec(-0.18, 0.3, -0.16));
+  const round = 4 * toss * (1 - toss);
   handTo(
     rig,
     'r',
-    top(-0.16, Math.max(0, -nip)).lerp(basket, toss),
+    top(-0.16, Math.max(0, -nip))
+      .lerp(basket, toss)
+      .add(vec(-0.16 * round, 0, 0.14 * round)),
     1,
     vec(-1, 0.1 + 0.6 * toss, -0.3),
   );
@@ -299,12 +337,7 @@ export const CAST = {
  * half width, in metres. */
 export const CAST_OUT = 2.05;
 export const CAST_SPREAD = 1.1;
-
-/** How high the water stands about the fisher's feet, in metres: under the
- * planks of a jetty, and over the bed for one who wades. The net lands on it
- * and sinks well under, so that it goes into the water wherever the water
- * really stands. */
-export const CAST_WATER = {cast: -0.48, castWading: 0.68} as const;
+/** How far under the water it landed on the net sinks. */
 const SINKS = 0.55;
 
 /** Where the cast net is, a time `t` into a cast over water at `water`: its
@@ -392,10 +425,15 @@ function putNet(
  * sinks; then hauled in hand over hand, lifted out as a bag, and emptied
  * into the creel.
  */
-function casting(rig: Rig, t: number, {tool, work}: Mover): void {
-  const water = CAST_WATER[work === 'castWading' ? 'castWading' : 'cast'];
+function casting(
+  rig: Rig,
+  t: number,
+  work: CastStyle,
+  tool: HeldTool | undefined,
+): void {
+  const water = CAST_WATER[work];
   // How far the hauling hands reach down for the line.
-  const low = 0.72 + 0.3 * (water - CAST_WATER.cast);
+  const low = 0.86 + 0.3 * water;
   const back = pulse(t, 0, 0.09, 0.12, CAST.thrown + 0.02);
   const thrown = pulse(t, 0.12, CAST.thrown + 0.03, CAST.lands, CAST.hauled);
   const hauling = pulse(
@@ -446,7 +484,8 @@ function casting(rig: Rig, t: number, {tool, work}: Mover): void {
   const hip = vec(-0.34, 0.98, 0.16);
   const reach = (way: number): THREE.Vector3 =>
     vec(-0.07 * way, low + 0.16 * (1 - way), 0.5 + 0.1 * way).lerp(
-      vec(-0.12, low + 0.34, 0.28),
+      // Up before the belly, as he is bent: not into it.
+      fromChest(rig, -0.1 * way, -0.3, 0.24),
       0.5 - 0.5 * way * beat,
     );
   const right = hip
@@ -570,7 +609,8 @@ function hailing(rig: Rig, t: number): void {
 }
 
 export function fieldsWork(rig: Rig, t: number, mover: Mover): void {
-  switch (mover.work as FieldsStyle) {
+  const style = mover.work as FieldsStyle;
+  switch (style) {
     case 'reap':
       return reaping(rig, t, mover);
     case 'transplant':
@@ -582,8 +622,10 @@ export function fieldsWork(rig: Rig, t: number, mover: Mover): void {
     case 'pluck':
       return plucking(rig, t);
     case 'cast':
+    case 'castHigh':
+    case 'castShallows':
     case 'castWading':
-      return casting(rig, t, mover);
+      return casting(rig, t, style, mover.tool);
     case 'tally':
       return tallying(rig, t);
     case 'hail':

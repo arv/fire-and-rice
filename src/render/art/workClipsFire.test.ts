@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
 import WORKERS from '../../../tools/art/designs/units/worker.ts';
+import {fistCentre} from '../../../tools/art/lib/unit.ts';
 import {FIRE_WORK} from '../../../tools/art/recipes/fireWork.ts';
 import {clipsFor, workClip, workStyles, type Mover} from './clips.ts';
 import {rigOf, type Rig} from './rig.ts';
-import {BONES, standIn} from './standIn.ts';
+import {BONES, clearOfBody, standIn} from './standIn.ts';
 import {heldTool, placementNow, spotOn, type HeldTool} from './toolSwing.ts';
 import {
   CHARGE,
@@ -217,11 +218,18 @@ describe('the swordsmith', () => {
   });
 });
 
+/** How far each part of a body is round its bones, in metres: a stand-in has
+ * no flesh on it. */
 describe('the charcoal burner', () => {
   const w = worker('charcoalBurner');
   const foot = v(FIRE_WORK.kilnFoot);
+  const RAKE = 'SM_Prop_Rake_01';
   const head = (): THREE.Vector3 =>
-    fixedSpot(w.rig, 'l', 'SM_Prop_Rake_01', [0, -1.0, -0.02])!;
+    fixedSpot(w.rig, 'l', RAKE, [0, -1.0, -0.02])!;
+  /** A spot on the rake's handle, this far from its head towards its butt:
+   * the whole of it is 1.42 m. */
+  const handle = (along: number): THREE.Vector3 =>
+    fixedSpot(w.rig, 'l', RAKE, [0, along - 1, 0])!;
 
   it('never comes near the mouth', () => {
     for (const style of ['kilnRake', 'kilnFeed'] as const) {
@@ -247,6 +255,52 @@ describe('the charcoal burner', () => {
     }
     w.pose('kilnRake', 0.34);
     expect(foot.z - head().z).toBeGreaterThan(0.5);
+  });
+
+  it('never has the rake through him', () => {
+    for (const style of ['kilnRake', 'kilnFeed'] as const) {
+      for (const t of moments(40)) {
+        w.pose(style, t);
+        expect(
+          clearOfBody(w.rig, handle(1.42), handle(0)),
+          `${style} at ${t}`,
+        ).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('draws the rake back over the stacked wood, not through it', () => {
+    // The stack's top, and half its length and breadth as the yard sets it.
+    const wood = v(FIRE_WORK.kilnWood);
+    const HALF = [0.4, 0.21] as const;
+    for (const t of moments(40)) {
+      w.pose('kilnRake', t);
+      for (let i = 0; i <= 100; i++) {
+        const on = handle(0).lerp(handle(1.42), i / 100);
+        const over =
+          Math.abs(on.x - wood.x) < HALF[0] &&
+          Math.abs(on.z - wood.z) < HALF[1];
+        if (over) expect(on.y, `at ${t}`).toBeGreaterThan(wood.y + 0.03);
+      }
+    }
+  });
+
+  it('rakes with both hands on the handle, a forearm apart', () => {
+    for (const t of [0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.66]) {
+      w.pose('kilnRake', t);
+      const left = fistCentre(w.rig.root, 'l');
+      const right = fistCentre(w.rig.root, 'r');
+      const shaft = new THREE.Line3(handle(1.42), handle(0));
+      const off = (fist: THREE.Vector3): number =>
+        shaft
+          .closestPointToPoint(fist, true, new THREE.Vector3())
+          .distanceTo(fist);
+      // The right is brought to the handle; the left is where its design
+      // closed it round the handle, which runs through the fist.
+      expect(off(right), `right at ${t}`).toBeLessThan(0.01);
+      expect(off(left), `left at ${t}`).toBeLessThan(0.04);
+      expect(left.distanceTo(right), `at ${t}`).toBeGreaterThan(0.27);
+    }
   });
 
   it('takes a log from the stack and throws it into the mouth', () => {
