@@ -262,11 +262,12 @@ export function takeHold(
   side: 'l' | 'r',
   spot: THREE.Vector3,
   shaft: THREE.Vector3,
+  elbow = ELBOW[side],
 ): void {
   const hand = `hand_${side}` as const;
   const arm = `lowerarm_${side}`;
   const reach = (target: THREE.Vector3): void =>
-    rig.reach(`upperarm_${side}`, arm, hand, target, ELBOW[side]);
+    rig.reach(`upperarm_${side}`, arm, hand, target, elbow);
   reach(spot);
   // The hand turns with the arm and the arm's aim moves with the hand, so
   // the two are settled in turns.
