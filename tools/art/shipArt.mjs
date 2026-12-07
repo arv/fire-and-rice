@@ -68,6 +68,7 @@ if (remake || !existsSync(raw.pack) || !existsSync(raw.atlas)) {
 
 if (make) {
   console.log('Compressing the art...');
+  const before = existsSync(folder) ? readdirSync(folder) : [];
   const names = await compressArt(raw, folder);
   const kept = Object.values(names);
   for (const name of readdirSync(folder)) {
@@ -75,7 +76,8 @@ if (make) {
       unlinkSync(join(folder, name));
     }
   }
-  const same = PARTS.filter(part => committed.names[part] === names[part]);
+  // A file that was there under this name was these bytes, or the name lied.
+  const same = PARTS.filter(part => before.includes(names[part]));
   console.log(
     same.length === PARTS.length
       ? 'Made anew, it is the art that was there, byte for byte.'
