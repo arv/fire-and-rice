@@ -12,6 +12,8 @@ import * as Job from '../../sim/ids/professionIdEnum.ts';
 import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
 import {recomputeBlocked} from '../../sim/map.ts';
 import {shapeHeights} from '../../sim/mapGen.ts';
+import {fitJetty} from '../jetty.ts';
+import {deckFor, type Deck} from '../jettyWalk.ts';
 import type {Town} from '../town.ts';
 
 export type Shore = 'south' | 'west' | 'north' | 'east';
@@ -69,9 +71,9 @@ export function carveShores(town: Town, side: Shore): void {
 
 /**
  * Stand the viewer's first fisher at the map's own shore, beside a school of
- * its own, too far from any hut to use a jetty: the `nth` such place, each a
- * tile of open land and a fishing ground next to it. Returns the bank
- * between the two, or null with too few places.
+ * its own, where it uses no hut's jetty (jettyWalk.ts): the `nth` such
+ * place, each a tile of open land and a fishing ground next to it. Returns
+ * the bank between the two, or null with too few places.
  */
 export function standAtBank(
   town: Town,
@@ -82,6 +84,14 @@ export function standAtBank(
     u => u.owner === 0 && u.role === 'worker' && u.profession === Job.fisher,
   );
   if (!fisher) return null;
+  // Every fishery's jetty, as the view would lay it were it the only one.
+  const decks: Deck[] = [];
+  for (const b of town.buildings.values()) {
+    if (b.type !== BuildingTypeId.fishery) continue;
+    const footprint = footprintOf(b);
+    const jetty = fitJetty(map, footprint);
+    if (jetty) decks.push({owner: b.owner, footprint, jetty});
+  }
   let left = nth;
   for (let i = 0; i < map.node.length; i++) {
     if (map.node[i] !== Node.fish) continue;
@@ -95,6 +105,7 @@ export function standAtBank(
         const at = y * map.size + x;
         if (map.terrain[at] === Terrain.water || map.blocked[at] !== 0)
           continue;
+        if (deckFor(decks, fisher.owner, {x: x + 0.5, y: y + 0.5})) continue;
         if (left-- > 0) continue;
         fisher.x = x + 0.5;
         fisher.y = y + 0.5;
