@@ -330,13 +330,17 @@ function depthInside(
   return depth;
 }
 
+/** Whether ground rises above the lowlands: a hillside or a mountain. */
+function isHigh(terrain: number): boolean {
+  return terrain === Terrain.hillside || terrain === Terrain.mountain;
+}
+
 /** Level lowlands, gentle shores that slide into shallow water, hills that
  * rise gently and mountains that rise steeply. The editor shapes painted
  * ground with it too. */
 export function shapeHeights(map: GameMap): void {
   const {size, terrain, height} = map;
-  const high = (i: number): boolean =>
-    terrain[i] === Terrain.hillside || terrain[i] === Terrain.mountain;
+  const high = (i: number): boolean => isHigh(terrain[i]!);
   const hill = depthInside(size, high);
   const peak = depthInside(size, i => terrain[i] === Terrain.mountain);
   const bed = depthInside(size, i => terrain[i] === Terrain.water);
@@ -416,10 +420,14 @@ function placeNodes(map: GameMap, plan: Plan, axes: readonly Vec[]): void {
   const {terrain, sea, size} = map;
   const nearTo = (spot: Local, blob: {a: number; b: number}): number =>
     exactDist(spot.a - blob.a, spot.b - blob.b);
-  const waterBeside = (idx: number): boolean =>
-    [idx - 1, idx + 1, idx - size, idx + size].some(
-      n => terrain[n] === Terrain.water,
-    );
+  const wet = (idx: number): boolean => terrain[idx] === Terrain.water;
+  const beside = (idx: number): number[] => [
+    idx - 1,
+    idx + 1,
+    idx - size,
+    idx + size,
+  ];
+  const waterBeside = (idx: number): boolean => beside(idx).some(wet);
   const fromHome = (s: Spot): number => nearTo(s, plan.home);
   const clear = (s: Spot): boolean => fromHome(s) > Gen.CLEARING_RADIUS;
   const give = (
@@ -428,10 +436,29 @@ function placeNodes(map: GameMap, plan: Plan, axes: readonly Vec[]): void {
     allowed: (s: Spot) => boolean,
     score: (s: Spot) => number,
   ): void => handOut(map, sectors, node, count, allowed, score);
+  // Fish keep to open water under low banks: one of four water tiles in a
+  // square, some one of them with water on all four sides, and no hill or
+  // mountain beside the ground or cornerwise to it. Narrower or steeper, the
+  // banks are drawn closed over the water (render/heights.ts), and a school
+  // there would circle on sand.
+  const open = (idx: number): boolean =>
+    [-1, 1].some(dx =>
+      [-size, size].some(dy => {
+        const square = [idx, idx + dx, idx + dy, idx + dx + dy];
+        return square.every(wet) && square.some(i => beside(i).every(wet));
+      }),
+    ) &&
+    [-size, 0, size].every(dy =>
+      [-1, 0, 1].every(dx => !isHigh(terrain[idx + dy + dx]!)),
+    );
+  const giveFish = (
+    count: number,
+    allowed: (s: Spot) => boolean,
+    score: (s: Spot) => number,
+  ): void => give(Node.fish, count, s => open(s.idx) && allowed(s), score);
 
   // The home first, so that nothing else takes its places.
-  give(
-    Node.fish,
+  giveFish(
     Gen.HOME_POND_FISH,
     s => !sea[s.idx] && nearTo(s, plan.pond) <= plan.pond.r + 1,
     s => scatter(s, 1),
@@ -496,14 +523,12 @@ function placeNodes(map: GameMap, plan: Plan, axes: readonly Vec[]): void {
     s => clear(s) && riverside(s) && waterBeside(s.idx),
     s => scatter(s, 7),
   );
-  give(
-    Node.fish,
+  giveFish(
     Gen.RIVER_FISH,
     s => !sea[s.idx] && riverside(s),
     s => scatter(s, 8),
   );
-  give(
-    Node.fish,
+  giveFish(
     Gen.SEA_FISH,
     s =>
       sea[s.idx] === 1 &&
