@@ -4,8 +4,11 @@
  * tip, and walks back the same way. The sim never hears of it. One working
  * farther off stands at the bank (fishingSpot.ts).
  */
+import {METRES_PER_TILE} from '../../tools/art/recipes/types.ts';
 import type {Footprint} from '../sim/footprint.ts';
 import type {Owner} from '../sim/ids/types.ts';
+import {castFor} from './art/workClipsFields.ts';
+import {WATER_SURFACE} from './heights.ts';
 import {heading, JETTY_WIDTH, onJetty, type Jetty} from './jetty.ts';
 
 /** A built fishery's jetty, as it is drawn. */
@@ -55,10 +58,13 @@ export function deckFor(
   return best;
 }
 
-/** Where a fisher stands on a jetty, looking off the end of it. */
-export function castingSpot(j: Jetty): Place & {heading: number} {
+/** Where a fisher stands on a jetty, looking off the end of it, and the
+ * cast it makes there: the one for water as far under its planks as the
+ * water is. */
+export function castingSpot(j: Jetty): Place & {heading: number; work: number} {
   const at = onJetty(j, j.length - SHORT_OF_TIP);
-  return {x: at.x, y: at.z, heading: j.turn};
+  const water = (WATER_SURFACE - j.level) * METRES_PER_TILE;
+  return {x: at.x, y: at.z, heading: j.turn, work: castFor(water)};
 }
 
 /** Whether a place is out on a jetty's planks, past the step on. */

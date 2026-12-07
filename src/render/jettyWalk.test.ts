@@ -1,5 +1,7 @@
 import {describe, expect, it} from 'vitest';
-import {onJetty, type Jetty} from './jetty.ts';
+import {FISHER_WORKS} from './art/workClipsFields.ts';
+import {WATER_SURFACE} from './heights.ts';
+import {onJetty, OVER_WATER, type Jetty} from './jetty.ts';
 import {
   castingSpot,
   deckFor,
@@ -52,6 +54,15 @@ describe('a fisher and a jetty', () => {
 
   it('stands on the planks near the tip', () => {
     expect(onDeck(JETTY, castingSpot(JETTY))).toBe(true);
+  });
+
+  it('casts as for water as far under its planks as the water is', () => {
+    const cast = (over: number): string | undefined =>
+      FISHER_WORKS[castingSpot({...JETTY, level: WATER_SURFACE + over}).work];
+    // The least the fit keeps planks over the water, and over a bank that
+    // stands a metre out of it.
+    expect(cast(OVER_WATER)).toBe('cast');
+    expect(cast(0.25)).toBe('castHigh');
   });
 
   it.each([

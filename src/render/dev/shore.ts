@@ -8,6 +8,7 @@
 import {doorTile, footprintOf, type Facing} from '../../sim/footprint.ts';
 import * as BuildingTypeId from '../../sim/ids/buildingTypeIdEnum.ts';
 import * as Node from '../../sim/ids/nodeIdEnum.ts';
+import * as Job from '../../sim/ids/professionIdEnum.ts';
 import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
 import {recomputeBlocked} from '../../sim/map.ts';
 import {shapeHeights} from '../../sim/mapGen.ts';
@@ -64,4 +65,43 @@ export function carveShores(town: Town, side: Shore): void {
   }
   shapeHeights(map);
   recomputeBlocked(map);
+}
+
+/**
+ * Stand the viewer's first fisher at the map's own shore, beside a school of
+ * its own, too far from any hut to use a jetty: the `nth` such place, each a
+ * tile of open land and a fishing ground next to it. Returns the bank
+ * between the two, or null with too few places.
+ */
+export function standAtBank(
+  town: Town,
+  nth: number,
+): {x: number; y: number} | null {
+  const {map} = town;
+  const fisher = town.units.find(
+    u => u.owner === 0 && u.role === 'worker' && u.profession === Job.fisher,
+  );
+  if (!fisher) return null;
+  let left = nth;
+  for (let i = 0; i < map.node.length; i++) {
+    if (map.node[i] !== Node.fish) continue;
+    const fx = i % map.size;
+    const fy = (i / map.size) | 0;
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const x = fx + dx;
+        const y = fy + dy;
+        if (x < 0 || y < 0 || x >= map.size || y >= map.size) continue;
+        const at = y * map.size + x;
+        if (map.terrain[at] === Terrain.water || map.blocked[at] !== 0)
+          continue;
+        if (left-- > 0) continue;
+        fisher.x = x + 0.5;
+        fisher.y = y + 0.5;
+        fisher.look = {x: fx + 0.5, y: fy + 0.5};
+        return {x: (x + fx) / 2 + 0.5, y: (y + fy) / 2 + 0.5};
+      }
+    }
+  }
+  return null;
 }
