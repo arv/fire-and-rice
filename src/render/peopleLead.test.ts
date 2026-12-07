@@ -133,7 +133,8 @@ function stops(facing: Facing): Stop[] {
       stop.ahead = dx * Math.sin(it.heading) + dz * Math.cos(it.heading);
     }
   }
-  // One the run ended in the middle of says nothing of how it ended.
+  // A stop still going on when the run ends is left out: where he would
+  // have stood at the end of it is not known.
   if (stop) out.pop();
   return out;
 }
