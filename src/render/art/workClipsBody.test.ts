@@ -62,6 +62,61 @@ describe('a worker at its work', () => {
   }
 });
 
+/** How far a spot is from a worker's head, from the neck to the crown:
+ * metres from its middle line, which the skin is some 0.12 from. */
+function fromHead(rig: Rig, spot: THREE.Vector3): number {
+  const neck = rig.where('neck_01');
+  // The head's bone is at the foot of the skull.
+  const crown = rig.where('head').multiplyScalar(2).sub(neck);
+  return new THREE.Line3(neck, crown)
+    .closestPointToPoint(spot, true, new THREE.Vector3())
+    .distanceTo(spot);
+}
+
+describe('the monk sweeping', () => {
+  const {rig, tool, ends} = withTool('monk');
+  const works = workStyles('monk');
+  const sweep = clipsFor(rig, {
+    role: 'civilian',
+    work: works[0]!,
+    works,
+    swing: swingOf(WORKERS.find(w => w.key === 'monk')!),
+    tool,
+    carries: lookOf('monk'),
+  }).find(c => c.name === workClip(works.indexOf('sweep')))!;
+
+  it('has the broom before his chest, not at his chin', () => {
+    const near = MOMENTS.filter(t => {
+      sweep.pose(t);
+      return fromHead(rig, rig.where('hand_r')) < 0.3;
+    });
+    expect(near).toEqual([]);
+  });
+
+  it('has the top of its handle beside his head, not before his face', () => {
+    const near = MOMENTS.filter(t => {
+      sweep.pose(t);
+      // The top end is the second.
+      return fromHead(rig, ends()[1]!) < 0.2;
+    });
+    expect(near).toEqual([]);
+  });
+
+  it('has both arms bent to it as he draws it over the ground', () => {
+    const straight = MOMENTS.filter(t => {
+      sweep.pose(t);
+      return (['l', 'r'] as const).some(side => {
+        const [shoulder, elbow, wrist] = ['upperarm', 'lowerarm', 'hand'].map(
+          joint => rig.where(`${joint}_${side}`),
+        );
+        const arm = shoulder!.distanceTo(elbow!) + elbow!.distanceTo(wrist!);
+        return shoulder!.distanceTo(wrist!) > 0.99 * arm;
+      });
+    });
+    expect(straight).toEqual([]);
+  });
+});
+
 /** How high the lowest corner of a tool is, of the box round all of it:
  * the corners the game keeps out of the ground. */
 function lowest(rig: Rig, tool: HeldTool): number {

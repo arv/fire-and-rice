@@ -98,7 +98,12 @@ import type {
 import * as U from '../sim/ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
 import {saltpetreTenths} from '../sim/systems/harbour';
-import {siteWords, TIER_NAMES, menuBuildings} from './buildLock';
+import {
+  siteWords,
+  TIER_NAMES,
+  menuBuildings,
+  NOT_IN_MISSION,
+} from './buildLock';
 import type {TipContent} from './Tooltip';
 import {TRIBUTE_PERCENT} from './vassalView';
 
@@ -269,7 +274,8 @@ const TAB_WORDS: Readonly<Record<BuildMenuTab, string>> = {
 };
 
 /** What a tab holds. Where a mission leaves some of it out, it names what
- * is left and says why the rest is missing. */
+ * is left and says why the rest is missing; where it leaves it all out, it
+ * says so. */
 export function tabTip(
   tab: BuildMenuTab,
   mission?: number,
@@ -278,6 +284,7 @@ export function tabTip(
   if (listed.length === menuBuildings(tab).length) {
     return {text: TAB_WORDS[tab]};
   }
+  if (listed.length === 0) return {text: TAB_WORDS[tab], note: NOT_IN_MISSION};
   return {
     text: `${listed.map(d => d.name).join(', ')}.`,
     note: 'Only this mission’s buildings are listed',
