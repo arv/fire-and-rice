@@ -9,7 +9,7 @@ import {WATER_LEVEL, type MapView} from '../sim/map.ts';
 /** The height the sheet of water is drawn at. */
 export const WATER_SURFACE = WATER_LEVEL * 0.55;
 
-type HeightMap = Pick<MapView, 'size' | 'height'>;
+export type HeightMap = Pick<MapView, 'size' | 'height'>;
 
 /** The height of the corner at (x, y), which up to four tiles share. */
 export function cornerHeight(map: HeightMap, x: number, y: number): number {

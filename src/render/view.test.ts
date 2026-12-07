@@ -184,7 +184,7 @@ describe('goods', () => {
 describe('camera limits', () => {
   it('holds all four corners of the play square at the editor’s limit', () => {
     for (const aspect of [0.75, 1.6, 2.4]) {
-      const camera = new Camera(fakeCanvas(), {size: 224, play: 144}, true);
+      const camera = new Camera(fakeCanvas(), blankMap(144), true);
       camera.three.aspect = aspect;
       camera.three.updateProjectionMatrix();
       camera.focusOn(112, 112);
