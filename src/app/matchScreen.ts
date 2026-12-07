@@ -569,10 +569,6 @@ export async function runMatch(
       programsBefore,
       programsAfter: view.stats().programs,
     });
-    // The pictures once the first frame is up: a moment's work, after the
-    // loading screen rather than in it.
-    drawPortraitsSoon();
-
     // A new version asked to take the page while this loaded reloads it
     // into the same match, from behind the loading screen; otherwise the
     // match starts, and no new version takes the page until the menu.
@@ -610,6 +606,11 @@ export async function runMatch(
     };
     frame = requestAnimationFrame(loop);
     teardown.push(() => cancelAnimationFrame(frame));
+    // The pictures once the match is up: a moment's work, after the loading
+    // screen rather than in it. Asked for last, after every await, so that
+    // the draw cannot come before main.ts keeps this screen or disposes it
+    // (and with it the draw) because the player has gone elsewhere.
+    drawPortraitsSoon();
     return screen;
   } catch (err) {
     screen.dispose();
