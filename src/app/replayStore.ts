@@ -6,8 +6,10 @@
  * version stamp a row has to show, and the screening an imported file has
  * to pass.
  *
- * At the bottom sits the one replay that is not a saved replay: the
- * scratch slot the end card's "Watch replay" hands playback through.
+ * Every decided match files itself here (keepFinishedMatch); the end
+ * card's "Watch replay" opens that file. At the bottom sits the one replay
+ * that is not a saved replay: the scratch slot that watching falls back on
+ * when the shelf will not take the file.
  */
 
 import {
@@ -18,6 +20,7 @@ import {
   type StoredFileInfo,
 } from './fileStore';
 import {parseReplay, readReplayVersion} from './replay';
+import {uploadReplay, type ReplaySource} from './replayUpload';
 
 const store = createFileStore('replays');
 
@@ -96,8 +99,44 @@ export function deleteReplayFile(name: string): Promise<void> {
   return store.remove(name);
 }
 
+/** Where a finished match was kept, and the address that plays it. */
+export interface KeptMatch {
+  /** Its name on the shelf; null when only the scratch slot holds it. */
+  name: string | null;
+  url: string;
+}
+
 /**
- * The scratch slot behind the end card's "Watch replay": one recording,
+ * File a decided match's recording on the shelf, unasked, under the time
+ * it ended. Every finished match is a replay the player can come back to
+ * from the start menu, not only the one whose end card they answered with
+ * "Watch replay" before leaving. Where OPFS is missing or full the match
+ * is still watched once, through the scratch slot.
+ *
+ * It goes up to the server's shelf too (app/replayUpload.ts), silently and
+ * without being waited on: a player with no network keeps the same replay.
+ * `origin` is the relay the match was played against, taken while the
+ * match's own URL was current.
+ */
+export async function keepFinishedMatch(
+  data: string,
+  opts: {endedAt: Date; source: ReplaySource; origin: string},
+): Promise<KeptMatch> {
+  void uploadReplay(data, {
+    source: opts.source,
+    ending: 'decided',
+    origin: opts.origin,
+  });
+  const name = await saveReplayFile(stampName(opts.endedAt), data);
+  if (name !== null) {
+    return {name, url: `?replay=${encodeURIComponent(name)}`};
+  }
+  await stageReplay(data);
+  return {name: null, url: '?rewatch'};
+}
+
+/**
+ * The scratch slot behind "Watch replay" when the shelf refuses: one recording,
  * off the shelf, kept only until the next match asks for the slot. Its own
  * directory rather than a reserved name under /replays, because the shelf
  * lists whatever it finds there and this file is not a saved replay —

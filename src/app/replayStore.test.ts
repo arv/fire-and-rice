@@ -120,3 +120,72 @@ describe('the scratch replay slot', () => {
     expect(await store.readStagedReplay()).toBe('a recording');
   });
 });
+
+describe('a finished match', () => {
+  /** Where the uploads go; the fetch behind it is stubbed per test. */
+  const upload = {source: 'solo', origin: 'http://relay.test'} as const;
+  /** Every request the match sent, as URL and init. */
+  function stubFetch(): [string, RequestInit | undefined][] {
+    const calls: [string, RequestInit | undefined][] = [];
+    vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+      calls.push([url, init]);
+      return Promise.resolve(new Response('{}'));
+    });
+    return calls;
+  }
+
+  it('lands on the shelf by itself, and is watched from there', async () => {
+    stubFetch();
+    const opfs = installOpfs();
+    const store = await freshStore();
+    const kept = await store.keepFinishedMatch('a recording', {
+      endedAt: new Date(2026, 11, 7, 14, 3, 9),
+      ...upload,
+    });
+    expect(kept).toEqual({
+      name: '2026-12-07 14.03.09',
+      url: '?replay=2026-12-07%2014.03.09',
+    });
+    // The Replays list is a listing of /replays, so this is the row.
+    expect((await store.listReplayFiles()).map(f => f.name)).toEqual([
+      '2026-12-07 14.03.09',
+    ]);
+    expect(await store.readReplayFile('2026-12-07 14.03.09')).toBe(
+      'a recording',
+    );
+    expect(opfs.dump('replay-scratch')).toEqual({});
+  });
+
+  it('goes up to the server as well, as a decided match', async () => {
+    installOpfs();
+    const calls = stubFetch();
+    const store = await freshStore();
+    await store.keepFinishedMatch('a recording', {
+      endedAt: new Date(),
+      source: 'net',
+      origin: 'http://relay.test',
+    });
+    expect(calls.map(([url, init]) => [url, init?.method, init?.body])).toEqual(
+      [
+        [
+          'http://relay.test/api/all-replays?source=net&ending=decided',
+          'POST',
+          'a recording',
+        ],
+      ],
+    );
+  });
+
+  it('is still watched when the shelf refuses it', async () => {
+    stubFetch();
+    const opfs = installOpfs();
+    opfs.failWrites('write');
+    const store = await freshStore();
+    const kept = await store.keepFinishedMatch('a recording', {
+      endedAt: new Date(),
+      ...upload,
+    });
+    expect(kept).toEqual({name: null, url: '?rewatch'});
+    expect(await store.readStagedReplay()).toBe('a recording');
+  });
+});

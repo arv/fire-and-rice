@@ -62,7 +62,13 @@ import {HiddenSync} from './hiddenSync';
 import {hideLoading, progressLoading, showLoading} from './loadingScreen';
 import {WorldMirror} from './mirror';
 import type {ReplayData} from './replay';
-import {saveReplayFile, stageReplay} from './replayStore';
+import {
+  keepFinishedMatch,
+  saveReplayFile,
+  stageReplay,
+  type KeptMatch,
+} from './replayStore';
+import {apiOrigin, uploadReplay, worthUploading} from './replayUpload';
 import {goto} from './router';
 import {envelopeSave, packExplored, unpackExplored} from './saveEnvelope';
 import {saveWithNotice} from './saveStore';
@@ -86,6 +92,10 @@ function ceremonyNews(rank: number): string {
     ? `${earned}, and a samurai rose to rank ${rank}.`
     : `${earned}.`;
 }
+
+/** How long the worker waits on a quit match's recording before it goes:
+ * the point at which one that has not answered is taken not to. */
+const QUIT_GRACE_MS = 2_000;
 
 export interface MatchOptions {
   loadData?: string;
@@ -158,7 +168,20 @@ export async function runMatch(
     // Told where it is waited for, if the world does not fail first.
     loadingArt.catch(() => undefined);
     const host = warm.host ?? new WorkerSimHost(net ? 'net' : 'sim');
-    teardown.push(() => host.dispose());
+    /** The recording a match walked out of was asked for (see the quit
+     * step below), which this worker has to stay up to answer. */
+    let quitReport: Promise<unknown> | null = null;
+    teardown.push(() => {
+      if (!quitReport) {
+        host.dispose();
+        return;
+      }
+      // One postMessage round trip, and no longer: a worker that has not
+      // answered by then will not, and must not leak one per quit.
+      host.setSpeed(0);
+      const grace = new Promise(done => setTimeout(done, QUIT_GRACE_MS));
+      void Promise.race([quitReport, grace]).then(() => host.dispose());
+    });
     const started = host.start(config, loadData, net, replay);
     // And the ground's pictures are painted meanwhile.
     const ground = readyGroundTextures();
@@ -278,17 +301,74 @@ export async function runMatch(
       );
     };
     publishOwned();
-    /** Stage this match's log and play it back. */
-    const watchReplay = (): void => {
+    /** How far the match got, for whether quitting it is worth filing. */
+    let lastTick = 0;
+    /** The match was seen still being played, so its end happened here. */
+    let playedOut = false;
+    /** The server a finished match is filed with: read now, while the
+     * address bar is still this match's (see uploadReplay). */
+    const uploadOrigin = apiOrigin();
+    /** This match's log, as far as it goes. */
+    const requestLog = (): Promise<string> =>
       // A replay that starts from a save starts with its fog.
-      const seed = explored ? packExplored(explored) : undefined;
-      void host.requestReplay(seed).then(async data => {
-        if (!data) {
-          setNotice('No replay to watch');
-          return;
-        }
-        await stageReplay(data);
-        goto('?rewatch', {force: true});
+      host.requestReplay(explored ? packExplored(explored) : undefined);
+    /** The worker's half of keeping the decided match: its log, which a
+     * screen torn down right after the end must stay up to receive. */
+    let keptLog: Promise<string> | null = null;
+    /** The decided match, filed on the shelf once (keepFinishedMatch). */
+    let kept: Promise<KeptMatch | null> | null = null;
+    const keep = (): Promise<KeptMatch | null> => {
+      if (kept) return kept;
+      keptLog = requestLog();
+      kept = keptLog.then(data =>
+        data
+          ? keepFinishedMatch(data, {
+              endedAt: new Date(),
+              source: net ? 'net' : 'solo',
+              origin: uploadOrigin,
+            })
+          : null,
+      );
+      return kept;
+    };
+    // Leaving holds the worker for the recording it still owes: the
+    // decided match's, if keeping it is under way, or else the log of a
+    // match walked out of, which goes up to the server too: a game people
+    // leave says where the game loses them. Not a networked one, whose
+    // relay will not hand out a live room's log, and not one bounced off
+    // before it was a game (worthUploading). Pushed after the worker's
+    // step, so it runs before it.
+    teardown.push(() => {
+      if (keptLog) {
+        quitReport = keptLog;
+        return;
+      }
+      if (replay || net || !worthUploading('abandoned', lastTick)) return;
+      const log = requestLog();
+      quitReport = log;
+      void log.then(data =>
+        uploadReplay(data, {
+          source: 'solo',
+          ending: 'abandoned',
+          origin: uploadOrigin,
+        }),
+      );
+    });
+    const decided = (): boolean => outcome()?.state === Match.over;
+    /** Play this match back: the kept file once it is decided, and before
+     * that (a solo seat out while the computers fight on) the log so far,
+     * through the scratch slot. */
+    const watchReplay = (): void => {
+      const ready = decided()
+        ? keep().then(match => match?.url ?? null)
+        : requestLog().then(async data => {
+            if (!data) return null;
+            await stageReplay(data);
+            return '?rewatch';
+          });
+      void ready.then(url => {
+        if (url) goto(url, {force: true});
+        else setNotice('No replay to watch');
       });
     };
     /** Show a replay as a seat of it saw it, or without the fog. */
@@ -398,12 +478,14 @@ export async function runMatch(
           ? {}
           : {
               onSaveReplay: () => {
-                // A replay that starts from a save starts with its fog.
-                const seed = explored ? packExplored(explored) : undefined;
-                void host.requestReplay(seed).then(async data => {
-                  const name = data
-                    ? await saveReplayFile(stampName(new Date()), data)
-                    : null;
+                // A decided match is already on the shelf: name it rather
+                // than file a second copy.
+                const saved = decided()
+                  ? keep().then(match => match?.name ?? null)
+                  : requestLog().then(data =>
+                      data ? saveReplayFile(stampName(new Date()), data) : null,
+                    );
+                void saved.then(name => {
                   setNotice(
                     name
                       ? `Replay saved as ${name}`
@@ -486,6 +568,7 @@ export async function runMatch(
       audio.structural(msg);
       batch(() => {
         setSimTick(msg.tick);
+        lastTick = msg.tick;
         if (msg.players) setPlayers(msg.players);
         const news = msg.stats;
         if (news) setStats(held => applyStats(held, news));
@@ -494,8 +577,15 @@ export async function runMatch(
         const lapsed = lapseNews(outcome(), msg.outcome, myPlayerId());
         if (lapsed) setNotice(lapsed);
         setOutcome(msg.outcome);
-        // A replay stops itself at the end of its log, and says so.
-        if (msg.outcome.state === Match.over && !replay) standStill();
+        // A live match stands still at its end and files its own replay.
+        // (A replay stops itself at the end of its log, and says so.)
+        if (msg.outcome.state !== Match.over) playedOut = true;
+        else if (!replay) {
+          standStill();
+          // Only a match decided here: a save loaded already decided was
+          // kept when it ended, and would file a copy on every load.
+          if (playedOut) void keep();
+        }
         if (msg.mission) {
           setMission(msg.mission);
           const won =
