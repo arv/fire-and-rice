@@ -1,11 +1,21 @@
 .menu {
+  /* A phone's camera hole and home bar (index.html), in the page's own
+     pixels: nothing is laid out under them. */
+  --scale: 1;
+  --safe-top: calc(var(--safe-top-raw, 0px) / var(--scale));
+  --safe-right: calc(var(--safe-right-raw, 0px) / var(--scale));
+  --safe-bottom: calc(var(--safe-bottom-raw, 0px) / var(--scale));
+  --safe-left: calc(var(--safe-left-raw, 0px) / var(--scale));
+
   height: 100%;
   overflow: auto;
+  zoom: var(--scale);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 18px;
-  padding: 32px 16px;
+  padding: max(32px, var(--safe-top)) max(16px, var(--safe-right))
+    max(32px, var(--safe-bottom)) max(16px, var(--safe-left));
   box-sizing: border-box;
   /* The village is behind it (app/warmStart.ts), and until that is there the
      page's own dark. */
@@ -144,8 +154,8 @@
      page of the menu, out of the flow so that it moves nothing. */
   .fullscreen {
     position: fixed;
-    top: 16px;
-    right: 16px;
+    top: max(16px, var(--safe-top));
+    right: max(16px, var(--safe-right));
     inline-size: 40px;
     block-size: 40px;
     padding: 0;
@@ -279,8 +289,12 @@
 .start {
   --column: min(420px, 100%);
 
+  --side: clamp(16px, 5vw, 96px);
+
   align-items: flex-start;
-  padding: clamp(24px, 7vh, 72px) clamp(16px, 5vw, 96px) 24px;
+  padding: max(clamp(24px, 7vh, 72px), var(--safe-top))
+    max(var(--side), var(--safe-right)) max(24px, var(--safe-bottom))
+    max(var(--side), var(--safe-left));
   background-image:
     linear-gradient(
       to right,
@@ -636,6 +650,83 @@
     box-sizing: border-box;
     border-radius: 0 0 var(--radius) var(--radius);
     border-top: 0;
+  }
+}
+
+/* A phone held sideways is too short for the name over the ways in. The
+ * page is then at the HUD's phone scale (hud.css), a page's name and its way
+ * back share a line, and the start page has the name beside the ways in
+ * where there is the width. What is still too long is scrolled. */
+@media (height <= 540px) {
+  .menu {
+    --scale: 0.8;
+
+    gap: 12px;
+
+    /* The upper right corner is the ways in's. */
+    .fullscreen {
+      top: auto;
+      bottom: max(16px, var(--safe-bottom));
+    }
+  }
+
+  .start {
+    padding-top: max(16px, var(--safe-top));
+    padding-bottom: max(12px, var(--safe-bottom));
+
+    header:not(:has(.nobori)) {
+      display: flex;
+      flex-direction: row-reverse;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 18px;
+      margin: 0;
+
+      h1 {
+        font-size: 32px;
+      }
+
+      p {
+        margin: 0;
+      }
+    }
+
+    @media (width >= 640px) {
+      &:has(> nav) {
+        display: grid;
+        grid-template:
+          'name ways' auto
+          'name tools' auto
+          'build note' 1fr / auto minmax(0, 420px);
+        justify-content: start;
+        column-gap: 40px;
+
+        header {
+          grid-area: name;
+          align-self: center;
+          width: auto;
+          margin: 0;
+        }
+
+        nav {
+          grid-area: ways;
+        }
+
+        .tools {
+          grid-area: tools;
+        }
+
+        .drop-note {
+          grid-area: note;
+        }
+
+        .build {
+          grid-area: build;
+          align-self: end;
+          width: auto;
+        }
+      }
+    }
   }
 }
 
