@@ -3,13 +3,14 @@ import * as THREE from 'three';
  * The camera's held keys and middle drag: whatever takes the page away from
  * the player, the camera must not keep going on its own. And a finger's
  * drag and two fingers' pinch, which keep the ground under them. And the
- * wheel past the nearest, which brings the camera down onto the land.
+ * last of the way in, which brings the camera down onto the land.
  */
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {blankMap, type GameMap} from '../sim/map.ts';
 import {
   Camera,
   LOW_PITCH,
+  LOWER_FROM,
   MAX_DISTANCE,
   MIN_DISTANCE,
   PITCH,
@@ -263,8 +264,8 @@ describe('a finger', () => {
     expectGround(middle, 600, 300);
   });
 
-  it('with a second pinches the camera down, past the nearest', () => {
-    camera.setDistance(MIN_DISTANCE);
+  it('with a second pinches the camera down as it comes near', () => {
+    camera.setDistance(LOWER_FROM);
     const middle = groundAt(800, 450);
     finger('pointerdown', 1, 700, 450);
     finger('pointerdown', 2, 900, 450);
@@ -361,13 +362,13 @@ describe('a finger', () => {
   });
 });
 
-describe('the wheel, past the nearest', () => {
-  it('lowers nothing on the way in', () => {
+describe('the last of the way in', () => {
+  it('begins where it says, and lowers nothing before', () => {
     expect(camera.pitch).toBe(PITCH);
-    camera.setDistance(MIN_DISTANCE);
+    camera.setDistance(LOWER_FROM);
     expect(camera.pitch).toBe(PITCH);
     expect(camera.three.position.y).toBeCloseTo(
-      MIN_DISTANCE * Math.sin(PITCH),
+      LOWER_FROM * Math.sin(PITCH),
       6,
     );
   });
@@ -381,26 +382,25 @@ describe('the wheel, past the nearest', () => {
     expect(eye.distanceTo(camera.target)).toBeCloseTo(MIN_DISTANCE, 6);
   });
 
-  it('comes down by the notch, and up again before it draws back', () => {
-    camera.setDistance(MIN_DISTANCE);
+  it('brings it down as much with each notch, and nearer, and up again', () => {
+    camera.setDistance(LOWER_FROM);
     wheel(-100);
     const one = camera.pitch;
     expect(one).toBeLessThan(PITCH);
     expect(one).toBeGreaterThan(LOW_PITCH);
+    expect(camera.distance).toBeLessThan(LOWER_FROM);
     wheel(-100);
-    expect(camera.pitch).toBeLessThan(one);
+    expect(camera.pitch).toBeGreaterThan(LOW_PITCH);
+    expect(one - camera.pitch).toBeCloseTo(PITCH - one, 6);
     wheel(100);
     expect(camera.pitch).toBeCloseTo(one, 6);
-    expect(camera.distance).toBe(MIN_DISTANCE);
     wheel(100);
     expect(camera.pitch).toBeCloseTo(PITCH, 6);
-    wheel(100);
-    expect(camera.pitch).toBe(PITCH);
-    expect(camera.distance).toBeGreaterThan(MIN_DISTANCE);
+    expect(camera.distance).toBeCloseTo(LOWER_FROM, 6);
   });
 
   it('keeps the ground under the pointer as it comes down', () => {
-    camera.setDistance(MIN_DISTANCE);
+    camera.setDistance(LOWER_FROM);
     const held = groundAt(500, 600);
     wheel(-300, 500, 600);
     expect(camera.pitch).toBeLessThan(PITCH);
@@ -414,7 +414,7 @@ describe('the wheel, past the nearest', () => {
   });
 
   it('says where the ground in view begins and ends', () => {
-    for (const distance of [MAX_DISTANCE, 13, MIN_DISTANCE, 3, 0]) {
+    for (const distance of [MAX_DISTANCE, 13, LOWER_FROM, 6, MIN_DISTANCE]) {
       camera.setDistance(distance);
       const {x, z} = camera.target;
       const {from, to} = camera.groundInView(Infinity);
@@ -447,10 +447,10 @@ describe('on a hill', () => {
 
   it('the camera above looks from where it would over the sea', () => {
     hill(mid(), mid());
-    camera.setDistance(MIN_DISTANCE);
+    camera.setDistance(LOWER_FROM);
     expect(camera.target.y).toBe(0);
     expect(camera.three.position.y).toBeCloseTo(
-      MIN_DISTANCE * Math.sin(PITCH),
+      LOWER_FROM * Math.sin(PITCH),
       6,
     );
   });
@@ -469,8 +469,8 @@ describe('on a hill', () => {
 
   it('is climbed by the notch', () => {
     hill(mid(), mid());
-    camera.setDistance(MIN_DISTANCE);
-    wheel(-200);
+    camera.setDistance(LOWER_FROM);
+    wheel(-100);
     expect(camera.target.y).toBeGreaterThan(0);
     expect(camera.target.y).toBeLessThan(HIGH);
   });
