@@ -20,6 +20,8 @@ import * as B from './ids/buildingTypeIdEnum.ts';
 import * as K from './ids/commandKindEnum.ts';
 import * as Node from './ids/nodeIdEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
+import * as Terrain from './ids/terrainIdEnum.ts';
+import type {BuildingTypeId, TerrainId} from './ids/types.ts';
 import * as U from './ids/unitTypeIdEnum.ts';
 import * as Upgrade from './ids/upgradeIdEnum.ts';
 import {playMin} from './map.ts';
@@ -51,12 +53,14 @@ describe('a building’s angle', () => {
     ]);
   });
 
-  it('is checked against the side, and stays square where the ground says', () => {
-    expect(resolveAngle(B.woodcutter, 1)).toBe(192);
-    expect(resolveAngle(B.woodcutter, 0, 20)).toBe(20);
-    expect(resolveAngle(B.woodcutter, 1, 20)).toBeNull();
-    expect(resolveAngle(B.woodcutter, 0, 256)).toBeNull();
-    for (const type of [B.ricePaddy, B.teaPlantation, B.fishery, B.harbour]) {
+  it('is checked against the side, and stays square where the water says', () => {
+    for (const type of [B.woodcutter, B.ricePaddy, B.teaPlantation]) {
+      expect(resolveAngle(type, 1)).toBe(192);
+      expect(resolveAngle(type, 0, 20)).toBe(20);
+      expect(resolveAngle(type, 1, 20)).toBeNull();
+      expect(resolveAngle(type, 0, 256)).toBeNull();
+    }
+    for (const type of [B.fishery, B.harbour]) {
       expect(resolveAngle(type, 0, 20)).toBeNull();
       expect(resolveAngle(type, 3, 64)).toBe(64);
     }
@@ -118,7 +122,7 @@ function order(
   world: World,
   angle: number | undefined,
   facing: Facing = 0,
-  type: typeof B.woodcutter | typeof B.ricePaddy = B.woodcutter,
+  type: BuildingTypeId = B.woodcutter,
 ) {
   const cmd = {kind: K.build, building: type, x: AT, y: AT, facing};
   run(world, 1, [
@@ -131,6 +135,22 @@ function order(
 function computerWorld(): World {
   const world = bareWorld(1);
   world.players[0]!.kind = PlayerKind.ai;
+  return world;
+}
+
+/** A computer seat's world whose ground round (AT, AT) is all of one kind:
+ * a medium building's square and the tiles along its sides. A castle away
+ * from it opens every tier. */
+function groundWorld(terrain: TerrainId): World {
+  const world = computerWorld();
+  placeBuilding(world, B.castle, 0, AT + 8, AT + 8, {built: true});
+  for (let y = AT - 1; y <= AT + 2; y++) {
+    for (let x = AT - 1; x <= AT + 2; x++) {
+      const i = tileIdx(x, y, world.map.size);
+      world.map.terrain[i] = terrain;
+      tileChanged(world, i);
+    }
+  }
   return world;
 }
 
@@ -155,7 +175,6 @@ describe('a build order with an angle', () => {
 
   it('is refused where the angle is not the side’s, or not allowed', () => {
     expect(order(computerWorld(), 100, 0)).toBeUndefined();
-    expect(order(computerWorld(), 10, 0, B.ricePaddy)).toBeUndefined();
     for (const angle of [-2, 256, 1.5]) {
       expect(
         sanitizeCommand({
@@ -168,6 +187,27 @@ describe('a build order with an angle', () => {
         }),
       ).toBeNull();
     }
+  });
+
+  it('turns a field on its own ground, as any other building', () => {
+    for (const [type, ground] of [
+      [B.ricePaddy, Terrain.wetFlat],
+      [B.teaPlantation, Terrain.hillside],
+    ] as const) {
+      const world = groundWorld(ground);
+      const b = order(world, 10, 0, type)!;
+      expect([b.type, b.facing, b.angle]).toEqual([type, 0, 10]);
+    }
+  });
+
+  it('keeps a fishery to quarters, where the same order straight builds', () => {
+    const world = computerWorld();
+    const i = tileIdx(AT + 1, AT + 1, world.map.size);
+    world.map.terrain[i] = Terrain.water;
+    tileChanged(world, i);
+    expect(order(world, 10, 0, B.fishery)).toBeUndefined();
+    const b = order(world, 0, 0, B.fishery)!;
+    expect([b.type, b.angle]).toEqual([B.fishery, 0]);
   });
 
   it('is kept by an upgrade into another building', () => {

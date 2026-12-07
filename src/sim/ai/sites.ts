@@ -6,7 +6,8 @@
  *
  * It builds only on ground the seat has had in sight, on its own side of the
  * map and away from what it has seen of its rivals, and leaves a tile of room
- * round every building so that carriers can always get by.
+ * round every building so that carriers can always get by. A door goes only
+ * where carriers from a store could walk up to it with the building standing.
  *
  * The ground itself (trees, rock left, what stands where) it reads as it is,
  * not as the seat last saw it: the sim would turn down a build on a spot
@@ -45,8 +46,8 @@ import * as Terrain from '../ids/terrainIdEnum.ts';
 import type {BuildingTypeId, NodeId} from '../ids/types.ts';
 import {inPlayArea, isCoast, type GameMap} from '../map.ts';
 import {nearestWalkable} from '../path.ts';
-import {connected} from '../routing.ts';
-import {doorIdx} from '../systems/logisticsPlaces.ts';
+import {connected, reachWithout} from '../routing.ts';
+import {doorIdx, storesOf} from '../systems/logisticsPlaces.ts';
 import {areaSpan, forEachReachTile, inArea} from '../workArea.ts';
 import type {Building} from '../world.ts';
 import {allOf, centreOf} from './census.ts';
@@ -457,6 +458,13 @@ function fits(ctx: AiContext, type: BuildingTypeId, f: Footprint): boolean {
   return true;
 }
 
+/** The tiles a footprint covers. */
+function tilesOf(f: Footprint, size: number): number[] {
+  const out: number[] = [];
+  forEachFootprintTile(f, (x, y) => out.push(tileIdx(x, y, size)));
+  return out;
+}
+
 /** Where the rivals still in the match started: no secret. */
 function rivalStarts(ctx: AiContext): Tile[] {
   const {world} = ctx;
@@ -518,8 +526,7 @@ export function findSite(
   // The buildings it knows of: its own, and those of rivals it has seen.
   const known = [...census.buildings, ...ctx.sight.rivalBuildings(world)];
   const view = {map, buildings: known};
-  const {home} = census;
-  const from = home ? doorIdx(world, home) : -1;
+  const stores = storesOf(world, ctx.owner).map(b => doorIdx(world, b));
   for (const spot of found.slice(0, SPOTS_TRIED)) {
     const towards = homeOf(ctx);
     const f = {x: spot.x, y: spot.y, side};
@@ -530,16 +537,15 @@ export function findSite(
         return {facing, door, far: distanceTo({...door, side: 1}, towards)};
       })
       .sort((a, b) => a.far - b.far || a.facing - b.facing);
+    // Where carriers could walk to from a store with the building standing:
+    // it may stand on the only way to its own door.
+    let reach: Uint8Array | undefined;
     for (const {facing, door} of facings) {
       if (placementProblem(view, ctx.owner, type, f.x, f.y, facing) !== null) {
         continue;
       }
-      if (
-        from >= 0 &&
-        !connected(world, from, tileIdx(door.x, door.y, map.size))
-      ) {
-        continue;
-      }
+      reach ??= reachWithout(world, stores, tilesOf(f, map.size));
+      if (reach[tileIdx(door.x, door.y, map.size)] === 0) continue;
       return {x: f.x, y: f.y, facing};
     }
   }

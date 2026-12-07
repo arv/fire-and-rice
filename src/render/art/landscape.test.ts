@@ -10,13 +10,16 @@ import {
   VENTS,
 } from '../../../tools/art/recipes/landscape.ts';
 import {Rng} from '../../shared/rng.ts';
+import {MAP_SIZE_BY_SEATS} from '../../sim/defs/mapGen.ts';
 import {GROWTH_STEP_TICKS, GROWTH_STEPS} from '../../sim/defs/terrain.ts';
 import * as Node from '../../sim/ids/nodeIdEnum.ts';
 import * as PathLevel from '../../sim/ids/pathLevelEnum.ts';
 import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
-import {inPlayArea} from '../../sim/map.ts';
-import {generateMap} from '../../sim/mapGen.ts';
+import {blankMap, inPlayArea, type GameMap} from '../../sim/map.ts';
+import {generateMap, shapeHeights} from '../../sim/mapGen.ts';
 import {Fog} from '../fog.ts';
+import {heightAt, WATER_SURFACE} from '../heights.ts';
+import {SEEN} from '../jetty.ts';
 import {butterflyAnchors, wander} from './butterflies.ts';
 import {Chunked, CHUNK} from './chunked.ts';
 import {
@@ -24,6 +27,7 @@ import {
   nodesAt,
   saplingStage,
   scatterAt,
+  SCHOOL_REACH,
   schoolAt,
   stageSince,
   stumpAt,
@@ -83,6 +87,121 @@ describe('what stands on a resource tile', () => {
       x: tree.x,
       z: tree.z,
     });
+  });
+});
+
+describe('a school of fish', () => {
+  const depth = (on: GameMap, x: number, z: number): number =>
+    WATER_SURFACE - heightAt(on, x, z);
+  /** Maps as a match is played on, for one seat to four. */
+  function* generated(seeds: number) {
+    for (const seats of [1, 2, 3, 4]) {
+      for (let seed = 1; seed <= seeds; seed++) {
+        const play = MAP_SIZE_BY_SEATS[seats]!;
+        const {map: on} = generateMap(new Rng(seed), play, seats);
+        yield {on, name: `${seats} seats, seed ${seed}`};
+      }
+    }
+  }
+
+  it('swims on its own tile, in water that shows wherever the tile has some', () => {
+    // A ground on every water tile, however the land hems it in.
+    for (const {on, name} of generated(1)) {
+      for (const [i, terrain] of on.terrain.entries()) {
+        if (terrain !== Terrain.water) continue;
+        const x = (i % on.size) + 0.5;
+        const z = ((i / on.size) | 0) + 0.5;
+        const school = schoolAt(on, i);
+        const out = Math.max(Math.abs(school.x - x), Math.abs(school.z - z));
+        // The deepest water it could swim in, looked for all over the tile.
+        let deepest = -Infinity;
+        for (let k = -6; k <= 6; k++) {
+          for (let j = -6; j <= 6; j++) {
+            const px = x + (j / 6) * SCHOOL_REACH;
+            const pz = z + (k / 6) * SCHOOL_REACH;
+            deepest = Math.max(deepest, depth(on, px, pz));
+          }
+        }
+        const enough = Math.min(SEEN, deepest) - 1e-6;
+        if (
+          out > SCHOOL_REACH + 1e-9 ||
+          depth(on, school.x, school.z) < enough
+        ) {
+          expect.fail(
+            `${name}, ${x},${z}: at ${school.x},${school.z}, ` +
+              `${depth(on, school.x, school.z)} deep of ${deepest}`,
+          );
+        }
+      }
+    }
+  });
+
+  it('is in water deep enough to show, on every ground of a generated map', () => {
+    let grounds = 0;
+    for (const {on, name} of generated(12)) {
+      for (const [i, node] of on.node.entries()) {
+        if (node !== Node.fish) continue;
+        grounds++;
+        const school = schoolAt(on, i);
+        expect(
+          depth(on, school.x, school.z),
+          `${name}, ${i % on.size},${(i / on.size) | 0}`,
+        ).toBeGreaterThan(SEEN);
+      }
+    }
+    expect(grounds).toBeGreaterThan(1000);
+  });
+
+  /** Land with a lake on it, the tiles from (x0, y0) to (x1, y1), and its
+   * shores shaped as the generator shapes them. */
+  function lake(x0: number, y0: number, x1: number, y1: number): GameMap {
+    const on = blankMap(24);
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        on.terrain[y * on.size + x] = Terrain.water;
+      }
+    }
+    shapeHeights(on);
+    return on;
+  }
+  const off = (on: GameMap, x: number, y: number) => {
+    const school = schoolAt(on, y * on.size + x);
+    return {x: school.x - (x + 0.5), z: school.z - (y + 0.5)};
+  };
+
+  it('keeps to the middle of its tile out on open water', () => {
+    expect(off(lake(4, 4, 16, 16), 10, 10)).toEqual({x: 0, z: 0});
+  });
+
+  it('swims straight out from a bank, and cornerwise out of a corner', () => {
+    const on = lake(4, 4, 16, 16);
+    // The north bank, the west one, and the corner between them.
+    const north = off(on, 10, 4);
+    expect(north.x).toBeCloseTo(0, 9);
+    expect(north.z).toBeCloseTo(SCHOOL_REACH, 9);
+    const west = off(on, 4, 10);
+    expect(west.x).toBeCloseTo(SCHOOL_REACH, 9);
+    expect(west.z).toBeCloseTo(0, 9);
+    // Banks on two sides leave the far corner alone deep enough to show.
+    const corner = off(on, 4, 4);
+    expect(corner.x).toBeCloseTo(SCHOOL_REACH, 9);
+    expect(corner.z).toBeCloseTo(SCHOOL_REACH, 9);
+    expect(depth(on, 4.5 + corner.x, 4.5 + corner.z)).toBeGreaterThan(SEEN);
+  });
+
+  it('makes for the mouth of an inlet too narrow for its water to show', () => {
+    // One tile wide, opening south into the lake: the tile next its head is
+    // shallow all over, and least so along its side toward the lake.
+    const on = lake(4, 8, 16, 16);
+    on.terrain[7 * on.size + 10] = Terrain.water;
+    on.terrain[6 * on.size + 10] = Terrain.water;
+    shapeHeights(on);
+    const school = off(on, 10, 7);
+    expect(school.x).toBeCloseTo(0, 9);
+    expect(school.z).toBeCloseTo(SCHOOL_REACH, 9);
+    const there = depth(on, 10.5 + school.x, 7.5 + school.z);
+    expect(there).toBeGreaterThan(0);
+    expect(there).toBeLessThan(SEEN);
   });
 });
 

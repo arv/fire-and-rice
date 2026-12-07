@@ -104,7 +104,7 @@ south, as a unit's facing is shipped. The footprint stays square on the grid
 and `facing`, the side with the door tile, is the quarter nearest the angle:
 `resolveAngle` is the one place that derives and checks it. A build order or
 save without an angle means the quarter turn of its `facing`. The opponents
-build at quarters; paddies, tea, fisheries and harbours only turn by quarters
+build at quarters; fisheries and harbours only turn by quarters
 (`turnsFreely`). The sim does no trigonometry. A turned building's corners
 reach past its tiles, so the tiles along its four sides are kept clear of
 buildings, trees and rocks (`forEachKeptTile`; diagonals are not needed).

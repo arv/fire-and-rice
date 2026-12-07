@@ -1,9 +1,10 @@
 /**
  * The camera: top-down at an angle, square to the grid, over a point on the
- * ground. The wheel zooms toward the pointer, and over the last of the way
- * in it brings the camera down to look along the ground; the arrow keys, a
- * middle drag and, in full screen, the screen's edges pan. A finger drags the
- * ground with it, and two pinch it nearer or further.
+ * ground, and as high over a hill as over the plain. The wheel zooms toward
+ * the pointer, and over the last of the way in it brings the camera down to
+ * look along the ground; the arrow keys, a middle drag and, in full screen,
+ * the screen's edges pan. A finger drags the ground with it, and two pinch
+ * it nearer or further.
  */
 import * as THREE from 'three';
 import {MAX_HEIGHT, WATER_BED_MIN} from '../sim/defs/terrain.ts';
@@ -191,19 +192,15 @@ export class Camera {
     this.apply();
   }
 
-  /** How far down it looks, in radians: PITCH, less as it comes down. */
+  /** How far down it looks, in radians: PITCH as far off as LOWER_FROM,
+   * LOW_PITCH as near as it comes, and as much less with each notch between.
+   * An `eye` looks as far down as it says. */
   get pitch(): number {
-    return this.#eye?.pitch ?? PITCH - (PITCH - LOW_PITCH) * this.#lowered;
-  }
-
-  /** How far it has come down: 0 as far off as LOWER_FROM, 1 as near as it
-   * comes, and as much with each notch between. An `eye` is where it says. */
-  get #lowered(): number {
-    if (this.#eye) return 0;
+    if (this.#eye) return this.#eye.pitch;
     const down =
       Math.log(LOWER_FROM / this.distance) /
       Math.log(LOWER_FROM / MIN_DISTANCE);
-    return THREE.MathUtils.clamp(down, 0, 1);
+    return PITCH - (PITCH - LOW_PITCH) * THREE.MathUtils.clamp(down, 0, 1);
   }
 
   /** Where the ground in view begins and ends, in tiles beyond the target
@@ -264,22 +261,16 @@ export class Camera {
   zoom(factor: number, clientX?: number, clientY?: number): void {
     const held =
       clientX === undefined ? null : this.#groundAt(clientX, clientY!);
-    const eye = this.three.position.clone();
-    const looked = this.target.clone();
-    const before = this.distance;
-    this.setDistance(before * factor);
+    const pitch = this.pitch;
+    this.setDistance(this.distance * factor);
     if (!held) return;
-    // Looking down as it did, the camera closes on the held ground by as
-    // much as it comes nearer, which keeps that ground under the pointer.
-    // Where it also comes down, it turns about the middle of the view and
-    // the pointer's ground goes by: far-off ground kept under a pointer near
-    // the top of the view would throw the camera ten tiles back at a notch.
-    const nearer = this.distance / before;
-    const share = 1 - ((eye.y - looked.y) * (1 - nearer)) / (eye.y - held.y);
-    this.target.x =
-      held.x + (eye.x - held.x) * share - (eye.x - looked.x) * nearer;
-    this.target.z =
-      held.z + (eye.z - held.z) * share - (eye.z - looked.z) * nearer;
+    // Looking down as it did, the camera keeps the held ground under the
+    // pointer. Where it also comes down, it then turns about the middle of
+    // the view and the pointer's ground goes by: far-off ground kept under a
+    // pointer near the top of the view would throw the camera ten tiles back
+    // at a notch.
+    this.apply(pitch);
+    this.#bring(held, clientX!, clientY!, pitch);
     this.apply();
   }
 
@@ -369,10 +360,29 @@ export class Camera {
     return this.#onLevel(clientX, clientY, high);
   }
 
-  /** Pan until `held`, a point of the ground, is under a client point. */
-  #bring(held: THREE.Vector3, clientX: number, clientY: number): void {
-    const now = this.#onLevel(clientX, clientY, held.y);
-    if (now) this.#pan(held.x - now.x, held.z - now.z);
+  /** Pan until `held`, a point of the ground, is under a client point, for
+   * a camera that looks `pitch` down. The camera rises and falls with the
+   * ground it is panned over, which leaves it short on a slope: it goes
+   * again by what is left, for as long as less is left each time. On a slope
+   * steeper than the pointer's line of sight more is, and it is left there;
+   * on one nearly as steep little less is, and it stops short. */
+  #bring(
+    held: THREE.Vector3,
+    clientX: number,
+    clientY: number,
+    pitch = this.pitch,
+  ): void {
+    let left = Infinity;
+    for (let pans = 0; pans < 32; pans++) {
+      const now = this.#onLevel(clientX, clientY, held.y);
+      if (!now) return;
+      const off = Math.hypot(held.x - now.x, held.z - now.z);
+      if (off < 1e-6 || off >= left) return;
+      left = off;
+      this.target.x += held.x - now.x;
+      this.target.z += held.z - now.z;
+      this.apply(pitch);
+    }
   }
 
   #pan(dx: number, dz: number): void {
@@ -381,28 +391,32 @@ export class Camera {
     this.apply();
   }
 
-  apply(): void {
+  /** Stand where the target, the distance and the ground say; looking
+   * `pitch` down, for a zoom on its way. */
+  apply(pitch = this.pitch): void {
     const lo = playMin(this.#area) - PAN_SLACK;
     const hi = playMax(this.#area) + PAN_SLACK;
     this.target.x = THREE.MathUtils.clamp(this.target.x, lo, hi);
     this.target.z = THREE.MathUtils.clamp(this.target.z, lo, hi);
-    // From above, every height is seen from the sea's. As the camera comes
-    // down it comes to stand on the ground it looks at: a hill's top is as
-    // far off as a valley's floor.
-    this.target.y =
-      this.#lowered *
-      Math.max(0, heightAt(this.#area, this.target.x, this.target.z));
-    const pitch = this.pitch + this.#lean.y * LEAN_UP;
+    // An `eye` stands where it says, whatever the ground: its angle is the
+    // picture's.
+    const follows = !this.#eye;
+    // The camera stands on the ground it looks at, at every distance (Erik,
+    // 2026-12-07): a hill's top is as far off as a valley's floor, and the
+    // water's top as its bed.
+    this.target.y = follows
+      ? Math.max(0, heightAt(this.#area, this.target.x, this.target.z))
+      : 0;
+    const down = pitch + this.#lean.y * LEAN_UP;
     const side = this.#lean.x * LEAN_SIDE;
-    const back = Math.cos(pitch) * this.distance;
+    const back = Math.cos(down) * this.distance;
     const eye = this.three.position.set(
       this.target.x + Math.sin(side) * back,
-      this.target.y + Math.sin(pitch) * this.distance,
+      this.target.y + Math.sin(down) * this.distance,
       this.target.z + Math.cos(side) * back,
     );
-    // And it goes over a hill that stands under it, not through it. An `eye`
-    // stands where it says, and looks down as far as it says.
-    if (!this.#eye) {
+    // And it goes over a hill that stands under it, not through it.
+    if (follows) {
       eye.y = Math.max(eye.y, heightAt(this.#area, eye.x, eye.z) + CLEARANCE);
     }
     this.three.lookAt(this.target);
