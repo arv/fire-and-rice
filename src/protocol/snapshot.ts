@@ -9,7 +9,12 @@ import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingStatus from '../sim/ids/buildingStatusEnum.ts';
 import * as Crop from '../sim/ids/cropStageEnum.ts';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
-import type {BuildingTypeId, EntityId, Owner} from '../sim/ids/types.ts';
+import {
+  NO_ID,
+  type BuildingTypeId,
+  type EntityId,
+  type Owner,
+} from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {MIRRORED_GRIDS} from '../sim/map.ts';
 import {handled, type Handled} from '../sim/systems/handling.ts';
@@ -354,7 +359,9 @@ export function snapCargo(world: World): Cargo[] {
   for (const [id, train] of getSlice(world, trainsSlice)) {
     const goods = packLoad(world, id);
     if (train.joined) out.push({id, goods, leader: train.leader});
-    else if (goodEntries(goods).length > 0) out.push({id, goods});
+    else if (train.leader !== NO_ID) {
+      out.push({id, goods, coming: train.leader});
+    } else if (goodEntries(goods).length > 0) out.push({id, goods});
   }
   return out;
 }
