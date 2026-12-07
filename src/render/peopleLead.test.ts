@@ -1,4 +1,5 @@
-/** Whoever leads a pack horse stands beside it while the sim has him stand. */
+/** Whoever leads a pack horse is drawn beside it: never in it, and standing
+ * while the sim has him stand. */
 import * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
 import {SAB_BYTES, SabReader, SabWriter} from '../protocol/sabLayout.ts';
@@ -9,6 +10,7 @@ import {SEASON_TICKS} from '../sim/defs/seasons.ts';
 import type {Facing} from '../sim/footprint.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
+import {NO_ID} from '../sim/ids/types.ts';
 import * as U from '../sim/ids/unitTypeIdEnum.ts';
 import {packLoad, trainsSlice} from '../sim/systems/logisticsJobs.ts';
 import {isWalking} from '../sim/systems/movement.ts';
@@ -38,13 +40,32 @@ interface Stop {
   ahead: number;
 }
 
+/** What was drawn of one game. */
+interface Seen {
+  stops: Stop[];
+  /** Times the horse was given a leader, who walked to it. */
+  fetched: number;
+  /** Seconds its leader was drawn in the horse, from when he was sent for
+   * it: in its barrel or its quarters, to half his own width. */
+  inHorse: number;
+  /** The fastest he was drawn going in that time, in tiles a second. */
+  fastest: number;
+}
+
+/** The horse's body from its middle, in tiles (of 4 m): its barrel is 0.6 m
+ * wide, its chest 0.7 m ahead of the saddle and its hocks 0.78 m behind
+ * (tools/art/lib/horseRig.ts), and a man is 0.4 m wide. */
+const FLANK = (0.3 + 0.2) / 4;
+const CHEST = (0.7 + 0.2) / 4;
+const HOCKS = (0.78 + 0.2) / 4;
+
 /**
  * The game itself, four minutes of it: logs at a woodcutter's door, a kiln
  * to build that wants them, three carriers and a pack horse, drawn at 60
  * frames a second as the match view draws it. `facing` is the way both
  * doors look, which is the way the two come up to them.
  */
-function stops(facing: Facing): Stop[] {
+function watch(facing: Facing): Seen {
   const {world, at} = village(3);
   // High summer: nobody is slowed by snow.
   world.tick = Math.round(SEASON_TICKS * 1.5);
@@ -82,17 +103,23 @@ function stops(facing: Facing): Stop[] {
 
   const aboard = (): number =>
     goodEntries(packLoad(world, horse.id)).reduce((n, [, c]) => n + c, 0);
-  const out: Stop[] = [];
+  const out: Seen = {stops: [], fetched: 0, inHorse: 0, fastest: 0};
   let stop: Stop | null = null;
   let last: {x: number; z: number; bearing: number} | null = null;
   let now = 0;
+  let fetching: number | undefined;
+  let drawn: {x: number; z: number} | null = null;
   for (let tick = 0; tick < 20 * 240; tick++) {
     tickWorld(world, []);
     writer.publish(unitRows(world), world.tick);
     // The slow frame, every fifth tick, as the game's worker sends it.
     if (world.tick % 5 === 0) people.carrying(snapCargo(world));
     const train = getSlice(world, trainsSlice).get(horse.id);
-    const leader = train?.joined ? world.units.get(train.leader) : undefined;
+    // Whoever is sent for the horse, and from when he has reached it.
+    const sent = world.units.get(train?.leader ?? NO_ID);
+    if (sent?.id !== fetching) out.fetched += sent ? 1 : 0;
+    fetching = sent?.id;
+    const leader = train?.joined ? sent : undefined;
     const standing = leader !== undefined && !isWalking(leader);
     if (!standing) {
       if (stop) stop.loaded += aboard();
@@ -107,15 +134,32 @@ function stops(facing: Facing): Stop[] {
         right: 0,
         ahead: 0,
       };
-      out.push(stop);
+      out.stops.push(stop);
     }
     for (let f = 0; f < 3; f++) {
       now += 50 / 3;
       reader.poll(now);
       people.frame(reader, now, frustum, goods, 1, now);
-      if (!stop) continue;
-      const him = seen.get(leader!.id)!;
+      if (!sent) {
+        drawn = null;
+        continue;
+      }
+      const him = seen.get(sent.id)!;
       const it = seen.get(horse.id)!;
+      // The horse looks along (sin, cos) of its heading.
+      const dx = him.x - it.x;
+      const dz = him.z - it.z;
+      const right = dz * Math.sin(it.heading) - dx * Math.cos(it.heading);
+      const ahead = dx * Math.sin(it.heading) + dz * Math.cos(it.heading);
+      if (Math.abs(right) < FLANK && ahead < CHEST && ahead > -HOCKS) {
+        out.inHorse += 1 / 60;
+      }
+      if (drawn) {
+        const went = Math.hypot(him.x - drawn.x, him.z - drawn.z);
+        out.fastest = Math.max(out.fastest, went * 60);
+      }
+      drawn = {x: him.x, z: him.z};
+      if (!stop) continue;
       const bearing = Math.atan2(him.x - it.x, him.z - it.z);
       if (last) {
         stop.walked += Math.hypot(him.x - last.x, him.z - last.z);
@@ -126,21 +170,19 @@ function stops(facing: Facing): Stop[] {
       last = {x: him.x, z: him.z, bearing};
       stop.seconds += 1 / 60;
       if (stop.seconds > 1 && him.moving) stop.restless++;
-      // The horse looks along (sin, cos) of its heading.
-      const dx = him.x - it.x;
-      const dz = him.z - it.z;
-      stop.right = dz * Math.sin(it.heading) - dx * Math.cos(it.heading);
-      stop.ahead = dx * Math.sin(it.heading) + dz * Math.cos(it.heading);
+      stop.right = right;
+      stop.ahead = ahead;
     }
   }
   // A stop still going on when the run ends is left out: where he would
   // have stood at the end of it is not known.
-  if (stop) out.pop();
+  if (stop) out.stops.pop();
   return out;
 }
 
 describe('a carrier who leads a pack horse', () => {
-  const all = ([0, 1, 2, 3] as const).flatMap(stops);
+  const games = ([0, 1, 2, 3] as const).map(watch);
+  const all = games.flatMap(game => game.stops);
 
   it('stops to load and to unload, in the game this is drawn from', () => {
     // Enough of both for what follows to mean something.
@@ -150,10 +192,11 @@ describe('a carrier who leads a pack horse', () => {
 
   it('steps to the horse’s side and stands there, however long they stop', () => {
     for (const stop of all) {
-      // From one side of the horse to the other is 0.55 tiles
-      // (LEADS_ASIDE), and he comes to a stop over another tenth (CORNER).
-      // He used to be drawn walking round and round it, a turn a second.
-      expect(stop.walked).toBeLessThan(0.7);
+      // From one side of the horse to the other round its head is half a
+      // turn of 0.275 tiles (LEADS_ASIDE), 0.86, and he comes to a stop
+      // over another tenth (CORNER). He used to be drawn walking round and
+      // round it, a turn a second.
+      expect(stop.walked).toBeLessThan(1);
       expect(Math.abs(stop.round)).toBeLessThan(0.6);
       expect(stop.restless).toBe(0);
     }
@@ -169,5 +212,22 @@ describe('a carrier who leads a pack horse', () => {
       expect(stop.right).toBeLessThan(0.275 + 0.13);
       expect(Math.abs(stop.ahead)).toBeLessThan(0.13);
     }
+  });
+
+  it('is never drawn in the horse: not as he comes for it, nor as they turn', () => {
+    for (const game of games) {
+      // He is sent for it several times a game, and each time used to walk
+      // to its middle and out again; and setting off back the way they
+      // came he cut across its chest.
+      expect(game.fetched).toBeGreaterThan(2);
+      expect(game.inHorse).toBe(0);
+    }
+  });
+
+  it('is not drawn making a dash for it, to keep out of the horse’s way', () => {
+    // His own pace with a horse (1.35 tiles a second, less a tenth) and, on
+    // top of it, a step aside at the pace of one made standing
+    // (SHORE_PACE, 1.1): what he could be drawn at before.
+    for (const game of games) expect(game.fastest).toBeLessThan(1.215 + 1.1);
   });
 });
