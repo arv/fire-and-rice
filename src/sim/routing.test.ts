@@ -9,6 +9,7 @@ import {
   buildField,
   costsOf,
   fieldTo,
+  reachWithout,
   routeTo,
   travelCost,
   UNREACHABLE,
@@ -46,6 +47,29 @@ describe('travel-time fields', () => {
     expect(route.at(-1)).toBe(target);
     expect(route.length).toBe(star.length);
     expect(route.every(i => !world.map.blocked[i])).toBe(true);
+  });
+
+  it('tell what can still be walked to with tiles shut', () => {
+    const world = bareWorld();
+    const m = playMin(world.map);
+    // A wall of water with one gap in it.
+    for (let y = 0; y < world.map.play; y++) {
+      if (y !== 10) setTerrain(world, m + 10, m + y, Terrain.water);
+    }
+    const gap = at(world, 10, 10);
+    const near = at(world, 5, 10);
+    const far = at(world, 15, 10);
+    const open = reachWithout(world, [near], []);
+    expect([open[near], open[gap], open[far]]).toEqual([1, 1, 1]);
+    // Water is walked to with nothing shut no more than with something.
+    expect(open[at(world, 10, 5)]).toBe(0);
+    const shut = reachWithout(world, [near], [gap]);
+    expect([shut[near], shut[gap], shut[far]]).toEqual([1, 0, 0]);
+    // From either side of it.
+    const both = reachWithout(world, [near, far], [gap]);
+    expect([both[near], both[gap], both[far]]).toEqual([1, 0, 1]);
+    // Nobody sets out from a shut tile.
+    expect(reachWithout(world, [gap], [gap]).some(v => v !== 0)).toBe(false);
   });
 
   it('say when there is no way', () => {
