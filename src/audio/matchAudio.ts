@@ -54,14 +54,14 @@ function ground(
   const {size, terrain} = world.map;
   let water = 0;
   let woods = 0;
+  const {right} = listener;
   for (let i = 0; i < SAMPLES; i++) {
+    // Across the screen and down it, whichever way the camera looks.
+    const across = ((i / (SAMPLES - 1)) * 2 - 1) * listener.halfWidth;
     for (let j = 0; j < SAMPLES; j++) {
-      const x = Math.floor(
-        listener.x + ((i / (SAMPLES - 1)) * 2 - 1) * listener.halfWidth,
-      );
-      const y = Math.floor(
-        listener.y + ((j / (SAMPLES - 1)) * 2 - 1) * listener.halfDepth,
-      );
+      const down = ((j / (SAMPLES - 1)) * 2 - 1) * listener.halfDepth;
+      const x = Math.floor(listener.x + across * right.x - down * right.y);
+      const y = Math.floor(listener.y + across * right.y + down * right.x);
       if (!inBounds(x, y, size)) continue;
       const here = terrain[tileIdx(x, y, size)];
       if (here === Terrain.water) water++;

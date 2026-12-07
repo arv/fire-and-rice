@@ -184,23 +184,54 @@ describe('goods', () => {
 describe('camera limits', () => {
   it('holds all four corners of the play square at the editor’s limit', () => {
     for (const aspect of [0.75, 1.6, 2.4]) {
-      const camera = new Camera(fakeCanvas(), blankMap(144), true);
-      camera.three.aspect = aspect;
-      camera.three.updateProjectionMatrix();
-      camera.focusOn(112, 112);
-      camera.setDistance(Infinity);
-      for (const [x, z] of [
-        [40, 40],
-        [184, 40],
-        [40, 184],
-        [184, 184],
-      ]) {
-        const at = new THREE.Vector3(x, 0, z).project(camera.three);
-        expect(Math.abs(at.x)).toBeLessThanOrEqual(1);
-        expect(Math.abs(at.y)).toBeLessThanOrEqual(1);
+      for (const heading of [0, 45, 90, 135, 180].map(
+        d => (d * Math.PI) / 180,
+      )) {
+        const camera = new Camera(fakeCanvas(), blankMap(144), true);
+        camera.three.aspect = aspect;
+        camera.three.updateProjectionMatrix();
+        camera.focusOn(112, 112);
+        camera.setHeading(heading);
+        camera.setDistance(Infinity);
+        for (const [x, z] of [
+          [40, 40],
+          [184, 40],
+          [40, 184],
+          [184, 184],
+        ]) {
+          const at = new THREE.Vector3(x, 0, z).project(camera.three);
+          expect(Math.abs(at.x)).toBeLessThanOrEqual(1);
+          expect(Math.abs(at.y)).toBeLessThanOrEqual(1);
+        }
+        camera.dispose();
       }
-      camera.dispose();
     }
+  });
+
+  it('keeps the editor’s limit as the camera turns, whichever way it turns', () => {
+    const degrees = (d: number): number => (d * Math.PI) / 180;
+    const camera = new Camera(fakeCanvas(), blankMap(144), true);
+    const limit = (heading: number): number =>
+      wholeMapDistance(144, camera.three.aspect, heading);
+    camera.focusOn(112, 112);
+    // All the way out stays all the way out: the whole map stays in view.
+    camera.setHeading(0);
+    camera.setDistance(Infinity);
+    camera.setHeading(degrees(45));
+    expect(camera.distance).toBeCloseTo(limit(degrees(45)), 9);
+    // And no further out than the new heading allows.
+    camera.setHeading(0);
+    expect(camera.distance).toBeCloseTo(limit(0), 9);
+    // A step's turn, eased, the same.
+    camera.turn(3);
+    for (let i = 0; i < 40; i++) camera.step(0.1);
+    expect(camera.heading).toBeCloseTo(degrees(45), 9);
+    expect(camera.distance).toBeCloseTo(limit(degrees(45)), 9);
+    // Short of the limit, a turn leaves the distance be.
+    camera.setDistance(60);
+    camera.setHeading(0);
+    expect(camera.distance).toBe(60);
+    camera.dispose();
   });
 
   it('lets the editor, and only it, out to the whole map', () => {

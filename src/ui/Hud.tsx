@@ -713,10 +713,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
         <UnitPanel hooks={props.hooks} />
         {/* A small screen is the map alone. */}
         <Show when={!compactScreen()}>
-          <Minimap
-            source={props.hooks.minimap}
-            orders={!!props.hooks.onCommand}
-          />
+          <Minimap source={props.hooks.minimap} />
         </Show>
       </div>
       <div class="bottom">

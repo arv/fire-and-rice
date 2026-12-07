@@ -28,9 +28,14 @@
  * - B, a category's letter, then a building's picks it up to be placed
  *   (buildKeys.ts). The chord takes every letter until it ends; a locked
  *   building says what it needs instead. R turns the one in hand a quarter.
+ *   (Q, E and N do nothing in a chord: Q is the quarry's there.)
  *   A click puts it down; a press and a drag holds it on the spot and turns
  *   its door after the pointer, to go down at that angle when let go. Escape
  *   or the right button calls the drag off.
+ * - Q and E turn the camera fifteen degrees to the left and to the right about
+ *   what it looks at, and N turns it back to look as it did at the start
+ *   (render/viewApi.ts START_HEADING). They are here, not
+ *   with the camera's other keys, because a build chord takes letters first.
  * - Space pauses; Escape backs out a step, as the HUD's button does for a
  *   finger, and with nothing left to back out of leaves full screen
  *   (ui/fullscreen.ts).
@@ -159,6 +164,10 @@ const REPEAT_MS = 400;
  * finger. */
 const DOUBLE_CLICK_PX = 8;
 const DOUBLE_TAP_PX = 24;
+/** The letters that turn the camera: steps to the right, or 0 for back to
+ * the start's heading. No order has them; outside a build chord they are the camera's. */
+export const TURN_KEYS: Readonly<Record<string, number>> = {Q: -1, E: 1, N: 0};
+
 /** The right button's bit in `PointerEvent.buttons`. */
 const RIGHT_HELD = 2;
 /** How near the pointer an enemy must be drawn to be the one clicked. */
@@ -1491,6 +1500,14 @@ export class Controls {
       }
       if (letter === ROTATE_KEY && placing() !== null) {
         if (!e.repeat) rotatePlacing();
+        return;
+      }
+      const turn = TURN_KEYS[letter];
+      if (turn !== undefined) {
+        e.preventDefault();
+        // Held, it goes on turning a step at a time.
+        if (turn === 0) this.#init.view.faceStart();
+        else this.#init.view.turn(turn);
         return;
       }
       if (selectedUnits().length === 0) return;

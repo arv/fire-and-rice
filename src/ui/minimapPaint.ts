@@ -251,6 +251,27 @@ export function paintMinimap(
 }
 
 /** The tile under a point given as shares (0..1) across the picture. */
+/** Where a point of a picture `side` pixels square, drawn turned clockwise by
+ * `turn` radians about its middle and scaled by `scale`, lies on the picture
+ * as it was before, as shares of its width and height: `dx` and `dy` are
+ * how far the point is right of and below the middle, in pixels. */
+export function unturned(
+  dx: number,
+  dy: number,
+  side: number,
+  turn: number,
+  scale: number,
+): {across: number; down: number} {
+  // Turned back, anticlockwise on the screen, and grown again.
+  const cos = Math.cos(turn);
+  const sin = Math.sin(turn);
+  const size = side * scale;
+  return {
+    across: 0.5 + (dx * cos + dy * sin) / size,
+    down: 0.5 + (dy * cos - dx * sin) / size,
+  };
+}
+
 export function tileAt(
   map: {size: number; play: number},
   across: number,

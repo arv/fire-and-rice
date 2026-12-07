@@ -8,7 +8,13 @@ const corners = [
   {x: 116, y: 112},
   {x: 84, y: 112},
 ];
-const ear: Listener = {x: 100, y: 100, halfWidth: 20, halfDepth: 12};
+const ear: Listener = {
+  x: 100,
+  y: 100,
+  halfWidth: 20,
+  halfDepth: 12,
+  right: {x: 1, y: 0},
+};
 
 describe('listenerFrom', () => {
   it('stands under the middle of the screen', () => {
@@ -18,6 +24,29 @@ describe('listenerFrom', () => {
     expect(made.y).toBeCloseTo(102.4);
     expect(made.halfWidth).toBeCloseTo(20);
     expect(made.halfDepth).toBeCloseTo(12);
+  });
+
+  it('turns with the camera: the screen’s right is its right', () => {
+    // The same view turned to look east (a quarter clockwise about its
+    // middle): what was east of the middle is now south of it.
+    const quarter = corners.map(c => ({x: 200 - c.y, y: c.x}));
+    const made = listenerFrom(quarter)!;
+    expect(made.x).toBeCloseTo(200 - 102.4);
+    expect(made.y).toBeCloseTo(100);
+    expect(made.halfWidth).toBeCloseTo(20);
+    expect(made.halfDepth).toBeCloseTo(12);
+    expect(made.right.x).toBeCloseTo(0);
+    expect(made.right.y).toBeCloseTo(1);
+    // South is to the right, north to the left, and east (ahead) is
+    // straight on.
+    const south = {x: made.x, y: made.y + 18};
+    expect(place(made, south)!.pan).toBeGreaterThan(0);
+    expect(place(made, {x: made.x, y: made.y - 18})!.pan).toBeLessThan(0);
+    expect(place(made, {x: made.x + 10, y: made.y})!.pan).toBeCloseTo(0);
+    expect(lean(made, {x: made.x, y: 900})).toBe(0.5);
+    // Out of earshot as far across the view as before, not along it.
+    expect(place(made, {x: made.x, y: made.y + 40})).toBeNull();
+    expect(place(made, {x: made.x + 15, y: made.y})).not.toBeNull();
   });
 
   it('is nowhere when the corners make no view', () => {
