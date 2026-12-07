@@ -51,12 +51,14 @@ describe('a building’s angle', () => {
     ]);
   });
 
-  it('is checked against the side, and stays square where the ground says', () => {
-    expect(resolveAngle(B.woodcutter, 1)).toBe(192);
-    expect(resolveAngle(B.woodcutter, 0, 20)).toBe(20);
-    expect(resolveAngle(B.woodcutter, 1, 20)).toBeNull();
-    expect(resolveAngle(B.woodcutter, 0, 256)).toBeNull();
-    for (const type of [B.ricePaddy, B.teaPlantation, B.fishery, B.harbour]) {
+  it('is checked against the side, and stays square where the water says', () => {
+    for (const type of [B.woodcutter, B.ricePaddy, B.teaPlantation]) {
+      expect(resolveAngle(type, 1)).toBe(192);
+      expect(resolveAngle(type, 0, 20)).toBe(20);
+      expect(resolveAngle(type, 1, 20)).toBeNull();
+      expect(resolveAngle(type, 0, 256)).toBeNull();
+    }
+    for (const type of [B.fishery, B.harbour]) {
       expect(resolveAngle(type, 0, 20)).toBeNull();
       expect(resolveAngle(type, 3, 64)).toBe(64);
     }

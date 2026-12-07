@@ -111,7 +111,10 @@
  * 130: what a demolished building gives back is left at its door and carried
  * to a store like any other load, not put on the shelves at once.
  *
+ * 131: rice paddies and tea plantations may be placed at any angle, as other
+ * buildings may; only fisheries and harbours keep to quarter turns.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 130;
+export const REPLAY_VERSION = 131;
