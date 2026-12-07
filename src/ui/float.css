@@ -1,7 +1,7 @@
 /* The floating HUD (?hud=float, screen.ts): a prototype. No bars and no
- * sheets: the top row and the build menu lie on the map, as cream words and
- * icons with a dark edge painted under them, over a shade at the top and
- * the foot of the screen. The buildings to build are their own pictures
+ * sheets: the top row, the build menu, the army's buttons and the selected
+ * building lie on the map, as cream words and icons with a dark edge
+ * painted under them, over a shade at the top and the foot of the screen. The buildings to build are their own pictures
  * (render/portraits.ts). One face throughout, Fira Sans Condensed.
  *
  * Loaded after hud.css, and every rule is under `.hud[data-float]`, so that
@@ -57,7 +57,7 @@
  * that they read on snow, grass and dusk alike. An icon gets the same edge
  * from its shadows. What opens from here on paper or lacquer (a tooltip,
  * the Menu's list, the policy sheet) is written as it always was. */
-.hud[data-float] :is(.topbar, .build-menu, .building-panel) {
+.hud[data-float] :is(.topbar, .build-menu, .building-panel, .army, .rail) {
   color: var(--float-ink);
   paint-order: stroke fill;
   -webkit-text-stroke: 4px var(--float-edge);
@@ -82,7 +82,7 @@
 /* A button on the map is its word or its icon: no board. Under the pointer
  * or chosen, it is gold. */
 .hud[data-float]
-  :is(.topbar, .build-menu, .building-panel)
+  :is(.topbar, .build-menu, .building-panel, .army, .rail)
   button:where(:not(.info)) {
   color: inherit;
   background: none;
@@ -367,6 +367,45 @@
   .hud[data-float] .portrait img {
     transition: none;
   }
+}
+
+/* ——— The army ———
+ * Its buttons, and a finger's on the same edge, are their icons and words
+ * on the map, like the build menu's. */
+.hud[data-float] :is(.army, .rail).panel {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+}
+
+.hud[data-float] .army {
+  gap: 4px 20px;
+  font-size: 17px;
+
+  button {
+    gap: 5px;
+    padding: 2px 0;
+  }
+
+  .icon {
+    width: 22px;
+    height: 22px;
+  }
+
+  .faint {
+    color: #e6d6b4;
+  }
+
+  .unpaid {
+    color: var(--float-warn);
+  }
+}
+
+.hud[data-float] .rail .icon {
+  width: 26px;
+  height: 26px;
 }
 
 /* ——— The selected building ———
