@@ -323,19 +323,27 @@
   }
 }
 
-/* The minimap, unframed: the square of the map, edged in dark and a gold
- * hairline. Ground never seen is left clear (Minimap.tsx), so that the
- * map shows through it. A round one would hide the map's corners. */
+/* The minimap, unframed: no edge, no fill. Ground never seen is left clear
+ * (Minimap.tsx), so that the map shows through it; what was seen has the
+ * dark edge the words and icons have. A round one would hide the map's
+ * corners. */
 .hud[data-float] .minimap {
-  background: none;
   padding: 0;
-  overflow: hidden;
-  border: 2px solid var(--float-edge);
+  background: none;
+  border: 0;
   border-image: none;
-  border-radius: 3px;
-  box-shadow:
-    0 0 0 1px #c99a52,
-    0 8px 14px rgb(0 0 0 / 0.6);
+  box-shadow: none;
+
+  canvas {
+    filter: drop-shadow(0 0 1px var(--float-edge))
+      drop-shadow(0 2px 3px rgb(0 0 0 / 0.5));
+  }
+
+  /* A filter lifts the picture into a layer of its own: the camera's
+     outline is lifted too, so that it stays on top. */
+  svg {
+    position: relative;
+  }
 }
 
 /* A dark pool under the picture, so that it stands out from the town. */
