@@ -183,9 +183,19 @@ describe('where a walker keeps to a path', () => {
     for (const tiles of [stair, bent]) {
       const map = mapWith(tiles);
       const lines = new Map();
-      for (const [x, y] of tiles.slice(1, -1)) {
-        // The sim has the walker at the middle of each tile.
-        const spot = trailSpot(map, x + 0.5, y + 0.5, lines)!;
+      for (let i = 1; i < tiles.length - 1; i++) {
+        const [x, y] = tiles[i]!;
+        const [nextX, nextY] = tiles[i + 1]!;
+        // The sim has the walker at the middle of each tile, on its way to
+        // the next.
+        const spot = trailSpot(
+          map,
+          x + 0.5,
+          y + 0.5,
+          nextX - x,
+          nextY - y,
+          lines,
+        )!;
         expect(spot).not.toBeNull();
         expect(ribbonCover(map, spot.x, spot.y)).toBeGreaterThan(0.99);
         // Not far from where the sim has it.
@@ -197,7 +207,51 @@ describe('where a walker keeps to a path', () => {
   });
 
   it('is nowhere on open ground', () => {
-    expect(trailSpot(lane, 10.5, 12.5, new Map())).toBeNull();
+    expect(trailSpot(lane, 10.5, 12.5, 1, 0, new Map())).toBeNull();
+  });
+
+  it('is beside the walker, on a track that goes its way', () => {
+    const lines = new Map();
+    // East along the lane, a little to one side of its middle.
+    const spot = trailSpot(lane, 10.3, 10.6, 1, 0, lines)!;
+    expect(spot).not.toBeNull();
+    expect(ribbonCover(lane, spot.x, spot.y)).toBeGreaterThan(0.99);
+    // Coming on to it at a slant, as down a stair.
+    expect(trailSpot(lane, 10.3, 10.7, 1, -1, lines)).not.toBeNull();
+  });
+
+  it('is nowhere on a track the walker crosses', () => {
+    const lines = new Map();
+    // South over the lane: the track is before it, and then behind it.
+    for (const z of [10.1, 10.3, 10.45, 10.55, 10.7, 10.9]) {
+      expect(trailSpot(lane, 10.5, z, 0, 1, lines)).toBeNull();
+    }
+  });
+
+  it('is nowhere before a track begins or past its end', () => {
+    const lines = new Map();
+    // The lane ends at the middle of the tile (12, 10).
+    for (const x of [12.55, 12.7, 12.9]) {
+      // East, off its end, and west, on to it.
+      expect(trailSpot(lane, x, 10.5, 1, 0, lines)).toBeNull();
+      expect(trailSpot(lane, x, 10.5, -1, 0, lines)).toBeNull();
+    }
+    expect(trailSpot(lane, 12.3, 10.5, 1, 0, lines)).not.toBeNull();
+  });
+
+  it('is nowhere on a lone worn tile, which is no track', () => {
+    const dot = mapWith([[10, 10]]);
+    const lines = new Map();
+    for (const [x, z] of [
+      [10.2, 10.5],
+      [10.5, 10.5],
+      [10.8, 10.5],
+      // Passing a little to one side of its middle.
+      [10.45, 10.6],
+      [10.5, 10.6],
+    ] as const) {
+      expect(trailSpot(dot, x, z, 1, 0, lines)).toBeNull();
+    }
   });
 
   it('parts a fork in curves, with every way out joined to the others', () => {

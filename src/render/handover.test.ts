@@ -534,6 +534,84 @@ describe('a load changing hands', () => {
     expect(offs.get(3)).toBeCloseTo(east, 6);
   });
 
+  it('keeps the stand it turned to, where the best is taken', () => {
+    const handover = new Handover(
+      piles(),
+      () => 0.1,
+      () => 0,
+    );
+    const east = lies(Pile.outputs);
+    // One bends to the pile at the door of (10, 10), and another walks up
+    // to that door from the south, drawn as people.ts draws it: after where
+    // its hands want it, no faster than half as fast again as it walks.
+    const speed = 1;
+    let z = 12.5;
+    let drawnX = 10.5;
+    let drawnZ = z;
+    let turned = false;
+    let turnedBack = 0;
+    let hands: Hands | null = null;
+    for (let tick = 101; z > 10.5; tick++) {
+      for (let t = 0; t < TICK - 1e-9; t += FRAME) {
+        z = Math.max(10.5, z - speed * FRAME);
+        handover.begin();
+        handover.see(
+          1 as EntityId,
+          OWNER,
+          Job.none,
+          Action.pickUp,
+          Pile.outputs,
+          Good.charcoal,
+          0,
+          10.5,
+          10.5,
+          10.5,
+          10.5,
+          10.5 + east,
+          10.5 + REACH,
+          null,
+          0,
+          tick,
+          FRAME,
+        );
+        hands = handover.see(
+          2 as EntityId,
+          OWNER,
+          Job.none,
+          Action.walk,
+          Pile.outputs,
+          Good.charcoal,
+          0,
+          10.5,
+          z,
+          10.5,
+          z,
+          drawnX,
+          drawnZ,
+          Math.PI,
+          z - 10.5,
+          tick,
+          FRAME,
+        );
+        handover.end();
+        const gapX = 10.5 + hands!.offX - drawnX;
+        const gapZ = z + hands!.offZ - drawnZ;
+        const gap = Math.hypot(gapX, gapZ);
+        const most = speed * 1.5 * FRAME;
+        const share = gap > most ? most / gap : 1;
+        drawnX += gapX * share;
+        drawnZ += gapZ * share;
+        const facing = hands!.heading !== null;
+        if (turned && !facing) turnedBack++;
+        turned = facing;
+      }
+    }
+    // Once turned to the pile it stays so, and it stands beside the first.
+    expect(turned).toBe(true);
+    expect(turnedBack).toBe(0);
+    expect(hands!.offX).toBeCloseTo(east + BESIDE, 6);
+  });
+
   it('takes its time behind the menu, whose people do not hurry', () => {
     const quick = carrier();
     const slow = carrier(3);

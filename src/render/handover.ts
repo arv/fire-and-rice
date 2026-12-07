@@ -567,9 +567,14 @@ export class Handover {
     if (h.phase === RISING && h.down === 0) h.phase = AWAY;
     h.busy = early || h.phase !== AWAY || h.down > 0;
     // Facing the pile from its last steps to it until it is all but up
-    // again: it turns to go as it straightens.
+    // again: it turns to go as it straightens. Once turned to the pile it
+    // has its stand there (`place`), and that stand may be further off than
+    // the best one it turned to: it stays turned.
     const arriving =
-      pile !== Pile.none && !leaving && near > 0 && gap <= TURNS_WITHIN;
+      pile !== Pile.none &&
+      !leaving &&
+      near > 0 &&
+      (gap <= TURNS_WITHIN || h.place >= 0);
     const facing =
       early ||
       arriving ||
