@@ -7,7 +7,7 @@ import {fistCentre} from '../../../tools/art/lib/unit.ts';
 import {FIRE_WORK} from '../../../tools/art/recipes/fireWork.ts';
 import {clipsFor, workClip, workStyles, type Mover} from './clips.ts';
 import {rigOf, type Rig} from './rig.ts';
-import {BONES, standIn} from './standIn.ts';
+import {BONES, clearOfBody, standIn} from './standIn.ts';
 import {heldTool, placementNow, spotOn, type HeldTool} from './toolSwing.ts';
 import {
   CHARGE,
@@ -220,50 +220,6 @@ describe('the swordsmith', () => {
 
 /** How far each part of a body is round its bones, in metres: a stand-in has
  * no flesh on it. */
-const GIRTH = {trunk: 0.13, head: 0.12, thigh: 0.08, calf: 0.06, arm: 0.05};
-
-/**
- * How far a straight thing, from `from` to `to`, is from the body it belongs
- * to: less than 0 where it goes through the trunk, the head, a leg or an
- * upper arm. The forearms are left out, for a hand is on what it holds.
- */
-function clearOfBody(rig: Rig, from: THREE.Vector3, to: THREE.Vector3): number {
-  const at = (name: string): THREE.Vector3 => rig.where(name);
-  const sides = ['l', 'r'] as const;
-  // From shoulder to shoulder, and down to the hips.
-  const trunk = [
-    new THREE.Triangle(at('upperarm_l'), at('upperarm_r'), at('thigh_r')),
-    new THREE.Triangle(at('upperarm_l'), at('thigh_r'), at('thigh_l')),
-  ];
-  // The head's bone is at the foot of the skull.
-  const crown = at('head').multiplyScalar(2).sub(at('neck_01'));
-  const bones: [THREE.Line3, number][] = [
-    [new THREE.Line3(at('neck_01'), crown), GIRTH.head],
-    ...sides.flatMap((side): [THREE.Line3, number][] => [
-      [new THREE.Line3(at(`thigh_${side}`), at(`calf_${side}`)), GIRTH.thigh],
-      [new THREE.Line3(at(`calf_${side}`), at(`foot_${side}`)), GIRTH.calf],
-      [
-        new THREE.Line3(at(`upperarm_${side}`), at(`lowerarm_${side}`)),
-        GIRTH.arm,
-      ],
-    ]),
-  ];
-  const near = new THREE.Vector3();
-  let clear = Infinity;
-  for (let i = 0; i <= 100; i++) {
-    const on = from.clone().lerp(to, i / 100);
-    for (const part of trunk) {
-      part.closestPointToPoint(on, near);
-      clear = Math.min(clear, near.distanceTo(on) - GIRTH.trunk);
-    }
-    for (const [bone, girth] of bones) {
-      bone.closestPointToPoint(on, true, near);
-      clear = Math.min(clear, near.distanceTo(on) - girth);
-    }
-  }
-  return clear;
-}
-
 describe('the charcoal burner', () => {
   const w = worker('charcoalBurner');
   const foot = v(FIRE_WORK.kilnFoot);

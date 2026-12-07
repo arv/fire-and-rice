@@ -10,17 +10,25 @@
  */
 import * as THREE from 'three';
 import type {Mover, WorkStyle} from './clips.ts';
-import {handTo, mix, pulse, ramp, stance, vec} from './poseHelpers.ts';
+import {
+  fromChest,
+  handTo,
+  mix,
+  pulse,
+  ramp,
+  stance,
+  vec,
+} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
 import {
   aboveGround,
   between,
+  headAt,
+  headFrom,
   placement,
   putTool,
-  spotOn,
   wield,
   type HeldTool,
-  type Placement,
 } from './toolSwing.ts';
 
 export type QuietStyle =
@@ -123,19 +131,6 @@ function bow(rig: Rig, degrees: number, headUp = 0): void {
   rig.turn('spine_02', 'x', degrees * 0.3);
   rig.turn('spine_03', 'x', degrees * 0.2);
   rig.turn('neck_01', 'x', -headUp);
-}
-
-/** The placement that has a tool's working end at `head`. */
-function headAt(
-  rig: Rig,
-  tool: HeldTool,
-  head: THREE.Vector3,
-  toHead: Triple,
-  edge: Triple,
-): Placement {
-  const where = placement(tool, vec(0, 0, 0), toHead, edge);
-  where.at = head.clone().sub(spotOn(rig, tool, where, tool.shape.head!));
-  return where;
 }
 
 /** A hand kept turned as the design has it, wherever the arm takes it: what
@@ -493,7 +488,7 @@ function sweeping(rig: Rig, t: number, {tool}: Mover): void {
     r: [-0.12, -0.12],
     toes: [16, -20],
   });
-  bow(rig, 24, 8);
+  bow(rig, 32, 12);
   rig.turn('spine_02', 'y', mix(-20, 22, across));
   if (!tool) return;
   // Where the bristles are, round an arc before the feet.
@@ -503,12 +498,20 @@ function sweeping(rig: Rig, t: number, {tool}: Mover): void {
     0.03 + 0.14 * lifted,
     0.45 + 0.5 * Math.cos(angle),
   );
-  const grip = vec(mix(-0.2, 0.12, across), 1.08, 0.2);
-  const toHead = head.clone().sub(grip).normalize();
+  // The right hand has it well out before his chest, so that the top of the
+  // handle, a hand's breadth above the hand, is before his chest and not in
+  // it.
+  const grip = fromChest(
+    rig,
+    // Carried back at his right, clear of his chin.
+    mix(-0.04, 0.04, across) - 0.16 * lifted,
+    -0.26,
+    0.34,
+  );
   const where = aboveGround(
     rig,
     tool,
-    headAt(rig, tool, head, [toHead.x, toHead.y, toHead.z], [0, 0, 1]),
+    headFrom(rig, tool, grip, head, [0, 0, 1]),
   );
   wield(rig, tool, where, true);
 }

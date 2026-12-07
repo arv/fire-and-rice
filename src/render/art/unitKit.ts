@@ -25,7 +25,7 @@ import {bakeBones, bakePoses, type BoneBake} from '../walker/bakeBones.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {bakeGroup, bakeMesh, merged} from './bake.ts';
 import {holdOf, lookOf} from './carryClips.ts';
-import {clipsFor, workStyles, type Mover, type Role} from './clips.ts';
+import {clipsFor, swingOf, workStyles, type Mover, type Role} from './clips.ts';
 import {horseClips} from './horseGait.ts';
 import {rigOf} from './rig.ts';
 import {heldTool} from './toolSwing.ts';
@@ -124,17 +124,6 @@ export function personKeys(): string[] {
 function roleOf(key: string): Role {
   if (key === 'ashigaru' || key === 'musketeer') return key;
   return key === 'samurai' ? 'rider' : 'civilian';
-}
-
-/** How far each arm may swing: not one that holds or steadies something. */
-function swingOf(recipe: UnitRecipe): Mover['swing'] {
-  const free = (side: 'l' | 'r'): number => {
-    const hand = `hand_${side}` as const;
-    const grip = recipe.hands?.[hand];
-    if (grip && grip !== 'open') return 0;
-    return recipe.items.some(item => item.on === hand) ? 0 : 1;
-  };
-  return {l: free('l'), r: free('r')};
 }
 
 function skinned(root: THREE.Object3D): THREE.SkinnedMesh[] {
