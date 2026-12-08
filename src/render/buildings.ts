@@ -52,6 +52,7 @@ import {
   carriesOut,
   givesOf,
   HAUL_MOST,
+  putDown,
   settle,
   type Burn,
   type HaulPile,
@@ -424,6 +425,13 @@ export function drawPile(
   }
 }
 
+/** Where a pile slot was found: in the pile, in the doorway (not drawn in
+ * the pile), or nowhere (the building is not in sight). */
+const NOWHERE = 0;
+const AT_DOOR = 1;
+const ON_PILE = 2;
+type Placed = typeof NOWHERE | typeof AT_DOOR | typeof ON_PILE;
+
 export class Buildings implements Piles, HaulPile {
   readonly group = new THREE.Group();
   #map: MapView;
@@ -469,8 +477,8 @@ export class Buildings implements Piles, HaulPile {
   /** By building, its burn, whose goods are drawn on the pile as its worker
    * is seen to bring them out (carryOut.ts). */
   #burns = new Map<EntityId, Burn>();
-  /** By building, the tick its burn was first seen at, and how far it was. */
-  #started = new Map<EntityId, {at: number; progress01: number}>();
+  /** By burn, the tick its pace is measured from, and how far it was then. */
+  #started = new WeakMap<Burn, {at: number; progress01: number}>();
   /** Buildings coming down, and the dust they raise. */
   #falling: Falling[] = [];
   #dust: Dust;
@@ -589,11 +597,8 @@ export class Buildings implements Piles, HaulPile {
   }
 
   setDown(burn: Burn): void {
-    burn.down++;
-    // All on the pile that the sim has there: the next burn's.
-    if (burn.landed && burn.down >= burn.gives.length) {
-      burn.down = 0;
-      burn.landed = false;
+    if (putDown(burn)) {
+      this.#started.set(burn, {at: this.#tick, progress01: burn.progress01});
     }
     const entry = this.#doors.get(tileKey(burn.doorX, burn.doorY));
     if (entry) this.#lay(entry);
@@ -604,7 +609,6 @@ export class Buildings implements Piles, HaulPile {
   #burn(b: BuildingSnap, was: BuildingSnap | undefined): void {
     if (!carriesOut(b.type) || b.state !== BuildingState.built || !b.staffed) {
       this.#burns.delete(b.id);
-      this.#started.delete(b.id);
       return;
     }
     const now = this.#tick;
@@ -623,7 +627,7 @@ export class Buildings implements Piles, HaulPile {
         settles: 0,
       };
       this.#burns.set(b.id, burn);
-      this.#started.set(b.id, {at: now, progress01: b.progress01});
+      this.#started.set(burn, {at: now, progress01: b.progress01});
     }
     // Only a burn puts goods on that pile.
     let rose = false;
@@ -638,10 +642,10 @@ export class Buildings implements Piles, HaulPile {
       burn.down = 0;
     }
     // When it ends, at the pace it has gone since it began.
-    let from = this.#started.get(b.id)!;
+    let from = this.#started.get(burn)!;
     if (b.progress01 < burn.progress01) {
       from = {at: now, progress01: b.progress01};
-      this.#started.set(b.id, from);
+      this.#started.set(burn, from);
     }
     burn.progress01 = b.progress01;
     // Over a few of its steps at least: told in fortieths.
@@ -680,11 +684,62 @@ export class Buildings implements Piles, HaulPile {
     stand: number,
     out: PileSlot,
   ): boolean {
+    const placed = this.#slot(
+      doorX,
+      doorY,
+      pile,
+      good,
+      index,
+      more,
+      fromX,
+      fromZ,
+      stand,
+      out,
+    );
+    return placed !== NOWHERE;
+  }
+
+  onPile(
+    doorX: number,
+    doorY: number,
+    pile: typeof Pile.outputs,
+    good: GoodId,
+    fromX: number,
+    fromZ: number,
+    out: PileSlot,
+  ): boolean {
+    const placed = this.#slot(
+      doorX,
+      doorY,
+      pile,
+      good,
+      0,
+      1,
+      fromX,
+      fromZ,
+      0,
+      out,
+    );
+    return placed === ON_PILE;
+  }
+
+  #slot(
+    doorX: number,
+    doorY: number,
+    pile: PileId,
+    good: GoodId,
+    index: number,
+    more: number,
+    fromX: number,
+    fromZ: number,
+    stand: number,
+    out: PileSlot,
+  ): Placed {
     const entry = this.#doors.get(tileKey(doorX, doorY));
-    if (!entry?.seen) return false;
+    if (!entry?.seen) return NOWHERE;
     const {snap: b, floor} = entry;
     const kind = PILES.find(p => p.kind === pile);
-    if (!kind) return false;
+    if (!kind) return NOWHERE;
     const at = entry.piles.find(p => p.kind === pile);
     const here = goodCount(at?.goods ?? NOTHING, good);
     // Which of that good it is, counting from the first laid.
@@ -734,7 +789,7 @@ export class Buildings implements Piles, HaulPile {
         fromZ,
         stand,
       );
-      return true;
+      return ON_PILE;
     }
     // In at the door.
     const door = placeOf(b, [0, -DOORWAY_IN]);
@@ -743,7 +798,7 @@ export class Buildings implements Piles, HaulPile {
     out.z = door.z;
     out.turn = Math.atan2(-door.along[1], door.along[0]);
     placeAtDoor(out, ax, az, ox, oz, stand);
-    return true;
+    return AT_DOOR;
   }
 
   /** How the buildings that are about to leave were lost, as the news tells
@@ -771,7 +826,6 @@ export class Buildings implements Piles, HaulPile {
       if (buildings.has(id)) continue;
       this.#shown.delete(id);
       this.#burns.delete(id);
-      this.#started.delete(id);
       if (settle) this.#settle(entry);
     }
     this.#ends = [];
@@ -1028,7 +1082,7 @@ export class Buildings implements Piles, HaulPile {
         : burn.down > 0 && this.#tick - burn.endsAt > HAUL_MOST;
       if (!late) continue;
       settle(burn, this.#tick);
-      this.#started.set(id, {at: this.#tick, progress01: burn.progress01});
+      this.#started.set(burn, {at: this.#tick, progress01: burn.progress01});
       const entry = this.#shown.get(id);
       if (entry) this.#lay(entry);
     }

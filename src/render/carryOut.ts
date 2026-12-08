@@ -97,6 +97,18 @@ export function settle(burn: Burn, tick: number): void {
   burn.settles++;
 }
 
+/** One more of a burn's goods is on the pile. True once all are, and the
+ * sim has them there: then it waits for the next burn, with no end reckoned
+ * until that one's pace is measured. */
+export function putDown(burn: Burn): boolean {
+  burn.down++;
+  if (!burn.landed || burn.down < burn.gives.length) return false;
+  burn.down = 0;
+  burn.landed = false;
+  burn.endsAt = Infinity;
+  return true;
+}
+
 /** Whether a burn's worker is due to bring out what it gives at `tick`. */
 export function bringingOut(burn: Burn, tick: number): boolean {
   return (
@@ -108,16 +120,16 @@ export function bringingOut(burn: Burn, tick: number): boolean {
 /** What the pile is to its burner: where a good will lie, and that one is
  * set down there. */
 export interface HaulPile {
-  slot(
+  /** Where a good will lie on the pile before the door on that tile, its
+   * handler coming from (`fromX`, `fromZ`): false if it has no place there
+   * to be drawn, or the building is not in sight. */
+  onPile(
     doorX: number,
     doorY: number,
     pile: typeof Pile.outputs,
     good: GoodId,
-    index: number,
-    more: number,
     fromX: number,
     fromZ: number,
-    stand: number,
     out: PileSlot,
   ): boolean;
   /** The next of a burn's goods is on the pile now. */
@@ -237,16 +249,13 @@ export class CarryOut {
     const found =
       t.phase < CARRYING ||
       t.phase === RISING ||
-      this.#pile.slot(
+      this.#pile.onPile(
         burn.doorX,
         burn.doorY,
         Pile.outputs,
         t.good,
-        0,
-        1,
         at.x,
         at.y,
-        0,
         t.onPile,
       );
     const slot = t.phase < CARRYING || !found ? heap : t.onPile;

@@ -3,10 +3,12 @@ import {TICK_MS} from '../sim/defs/time.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import {
+  bringingOut,
   burnAdjust,
   CarryOut,
   CARRY_LEAD,
   givesOf,
+  putDown,
   RAKE_LEAD,
   settle,
   type Burn,
@@ -48,7 +50,7 @@ const burnOf = (endsAt: number): Burn => ({
 /** A pile half a tile out from the door that counts what is set down. */
 function pileOf(): HaulPile {
   return {
-    slot(_x, _y, _pile, _good, _index, _more, _fromX, _fromZ, _stand, out) {
+    onPile(_x, _y, _pile, _good, _fromX, _fromZ, out) {
       Object.assign(out, {
         x: 10.5,
         y: 0,
@@ -182,7 +184,7 @@ describe('CarryOut', () => {
 
   it('sets nothing down while the pile has no place for it', () => {
     const pile = pileOf();
-    pile.slot = () => false;
+    pile.onPile = () => false;
     const carry = new CarryOut(
       pile,
       () => 0.1,
@@ -203,6 +205,17 @@ describe('CarryOut', () => {
       }
     }
     expect(burn.down).toBe(0);
+  });
+
+  it('waits for the next burn once all are down', () => {
+    const burn = burnOf(100);
+    const tick = 100 * SECOND;
+    expect(putDown(burn)).toBe(false);
+    burn.landed = true;
+    expect(putDown(burn)).toBe(true);
+    expect(burn).toMatchObject({down: 0, landed: false});
+    // Not the same burn's goods again before the next is measured.
+    expect(bringingOut(burn, tick)).toBe(false);
   });
 
   it('has nothing to do while the burn is young', () => {
