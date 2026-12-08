@@ -542,6 +542,16 @@ from `tools/art`.
   between steps. Now the pace is evened out over 0.4 s, people walk up to
   2.6 m a second and run down to 2.2, and a run's shortest stride is a 1.7 m
   jog that steps at least four fifths as quick as people do there.
+- **One pace drawn as one pace** (`steadyClock.ts`, 2026-12-08, Erik: "why
+  are they changing speed"). People were placed between the two newest
+  publishes by the time since the newest was seen, which is up to a frame
+  late and by a different amount each time: a walker took one long step and
+  two short ones, over and over, and the legs sped up and slowed with it.
+  Now a clock of its own runs at the frames' pace and is drawn gently to the
+  publishes. The start screen walks its village on a steady 50 ms beat, as
+  the game's sim does; it walked by however long the frame had been. Frame
+  to frame, a start-screen walker's drawn speed changed by a median 11% (36%
+  at the 90th percentile); now 1% (5%).
 - **Fighting.** Spearman, musketeer and rider each have two blows (`fight`,
   `fight2`) picked blow by blow; both start and end on the same guard and
   land at the same moment. Whoever is struck flinches (`hit`, blended in for

@@ -279,9 +279,14 @@ function show(
       view.lean(lean.x, lean.y);
     }
     leaned = now;
-    if (now - walked >= PUBLISH_INTERVAL_MS) {
-      walk(Math.min(0.25, (now - walked) / 1000));
-      walked = now;
+    // On a steady beat, as the game's sim publishes: each walk is as long
+    // as the people layer takes it to be. Far behind (a hidden page), it
+    // goes on from now.
+    if (now - walked > 5 * PUBLISH_INTERVAL_MS)
+      walked = now - PUBLISH_INTERVAL_MS;
+    while (now - walked >= PUBLISH_INTERVAL_MS) {
+      walk(PUBLISH_INTERVAL_MS / 1000);
+      walked += PUBLISH_INTERVAL_MS;
     }
     drawn = view.frame(now) || drawn;
   };
