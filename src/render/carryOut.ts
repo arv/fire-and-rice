@@ -68,6 +68,9 @@ export interface Burn {
   /** Whether the sim has put them there, and since which tick. */
   landed: boolean;
   since: number;
+  /** How many times its goods were put on the pile without him: a trip
+   * begun before the last of them is over. */
+  settles: number;
 }
 
 /** How many more of `good` are drawn on the pile of a burn's goods than
@@ -83,17 +86,15 @@ export function burnAdjust(burn: Burn, good: GoodId): number {
   return n;
 }
 
-/** A burn whose goods are on the pile as the sim has them, nobody seen to
- * bring them out: a new one, so that any trip under way for the old one is
- * dropped, and with no end reckoned until its pace is measured again. */
-export function settled(burn: Burn, tick: number): Burn {
-  return {
-    ...burn,
-    endsAt: Infinity,
-    down: 0,
-    landed: false,
-    since: tick,
-  };
+/** Puts a burn's goods on the pile as the sim has them, nobody seen to
+ * bring them out: any trip under way for it is over, and no end is reckoned
+ * until its pace is measured again. */
+export function settle(burn: Burn, tick: number): void {
+  burn.endsAt = Infinity;
+  burn.down = 0;
+  burn.landed = false;
+  burn.since = tick;
+  burn.settles++;
 }
 
 /** Whether a burn's worker is due to bring out what it gives at `tick`. */
@@ -147,6 +148,8 @@ interface Trip extends Hands {
   burn: Burn;
   /** Which of its gives it brings. */
   nth: number;
+  /** The burn's settles when it began. */
+  settles: number;
   phase: number;
   /** Seconds of game time until the phase is due to end. */
   left: number;
@@ -205,7 +208,12 @@ export class CarryOut {
     let t = this.#trips.get(id);
     // A new burn, or this one's goods on the pile some other way.
     const set = t && t.phase === RISING ? 1 : 0;
-    if (t && (t.burn !== burn || t.nth + set < burn.down)) t = undefined;
+    if (
+      t &&
+      (t.burn !== burn || t.settles !== burn.settles || t.nth + set < burn.down)
+    ) {
+      t = undefined;
+    }
     if (!t) {
       if (!bringingOut(burn, tick)) {
         this.#trips.delete(id);
@@ -260,10 +268,15 @@ export class CarryOut {
       t.left = times.lift * TICK;
     } else if (t.phase === LIFTING && t.left === 0) {
       t.phase = CARRYING;
-    } else if (t.phase === CARRYING && (there || !found)) {
+    } else if (t.phase === CARRYING && there && found) {
       t.phase = LOWERING;
       t.left = times.lower * TICK;
-    } else if (t.phase === LOWERING && t.left === 0 && (!last || burn.landed)) {
+    } else if (
+      t.phase === LOWERING &&
+      t.left === 0 &&
+      found &&
+      (!last || burn.landed)
+    ) {
       // His hands leave it: it is the pile's.
       this.#pile.setDown(burn);
       t.phase = RISING;
@@ -322,6 +335,7 @@ function fresh(burn: Burn): Trip {
     slots: [emptySlot()],
     burn,
     nth: burn.down,
+    settles: burn.settles,
     phase: TO_HEAP,
     left: 0,
     down: 0,

@@ -8,7 +8,7 @@ import {
   CARRY_LEAD,
   givesOf,
   RAKE_LEAD,
-  settled,
+  settle,
   type Burn,
   type HaulPile,
 } from './carryOut.ts';
@@ -42,6 +42,7 @@ const burnOf = (endsAt: number): Burn => ({
   down: 0,
   landed: false,
   since: 0,
+  settles: 0,
 });
 
 /** A pile half a tile out from the door that counts what is set down. */
@@ -169,13 +170,39 @@ describe('CarryOut', () => {
     const tick = 100 * SECOND;
     const hands = carry.step(1, burn, at, tick, 10.5, 20.5, at.x, at.y, 0.1);
     expect(hands).not.toBe(null);
-    const next = settled(burn, tick);
-    expect(next).toMatchObject({down: 0, landed: false, endsAt: Infinity});
+    // The same burn, as the post that holds it has it.
+    settle(burn, tick);
+    expect(burn).toMatchObject({down: 0, landed: false, endsAt: Infinity});
     carry.begin();
-    expect(carry.step(1, next, at, tick, 10.5, 20.5, at.x, at.y, 0.1)).toBe(
+    expect(carry.step(1, burn, at, tick, 10.5, 20.5, at.x, at.y, 0.1)).toBe(
       null,
     );
-    expect(burnAdjust(next, Good.charcoal)).toBe(0);
+    expect(burnAdjust(burn, Good.charcoal)).toBe(0);
+  });
+
+  it('sets nothing down while the pile has no place for it', () => {
+    const pile = pileOf();
+    pile.slot = () => false;
+    const carry = new CarryOut(
+      pile,
+      () => 0.1,
+      () => 0,
+    );
+    const at = postSpot(post, 0, true);
+    const burn = burnOf(100);
+    burn.landed = true;
+    let x = at.x;
+    let z = at.y;
+    for (let now = 100; now < 130; now += 1 / 30) {
+      carry.begin();
+      const tick = Math.floor(now * SECOND);
+      const hands = carry.step(1, burn, at, tick, 10.5, 20.5, x, z, 1 / 30);
+      if (hands) {
+        x = 10.5 + hands.offX;
+        z = 20.5 + hands.offZ;
+      }
+    }
+    expect(burn.down).toBe(0);
   });
 
   it('has nothing to do while the burn is young', () => {
