@@ -69,13 +69,10 @@ const CLOCK_SLACK = 1.5;
  * 10 cm, a horse's straw shoe about 14 cm round, each with a margin for the
  * earth pushed up round it. True to the size of the feet, as the people are
  * true to theirs. */
-/** How much larger than life a print is drawn, to be seen from the game's
- * camera. */
-export const PRINT_SCALE = 1.3;
-const SANDAL_W = 0.04 * PRINT_SCALE;
-const SANDAL_L = 0.085 * PRINT_SCALE;
-const HOOF_W = 0.05 * PRINT_SCALE;
-const HOOF_L = 0.054 * PRINT_SCALE;
+const SANDAL_W = 0.04;
+const SANDAL_L = 0.085;
+const HOOF_W = 0.05;
+const HOOF_L = 0.054;
 /** Above the ground, under everything that stands on it. */
 const LIFT = 0.01;
 /** A birth date that kills a print: the fade then holds it at nothing until
