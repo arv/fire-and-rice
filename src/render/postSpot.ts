@@ -6,6 +6,7 @@
  */
 import {doorTile, type Facing} from '../sim/footprint.ts';
 import type {ProfessionId} from '../sim/ids/types.ts';
+import {RAKE_LEAD, type Burn} from './carryOut.ts';
 
 /** A finished building whose worker stands somewhere in it. */
 export interface Post {
@@ -22,6 +23,8 @@ export interface Post {
   worker: ProfessionId;
   /** The places it works at, in turn. */
   marks: readonly WorkMark[];
+  /** Of a building whose worker brings a burn's goods out (carryOut.ts). */
+  burn?: Burn;
 }
 
 /** A place a worker works at, in tiles about the middle of the model and
@@ -83,14 +86,18 @@ function markAt(post: Post, seconds: number): WorkMark {
   return marks[0]!;
 }
 
-/** Where its worker stands, `seconds` into the game's time; at the first of
- * its places if it has nothing to do. */
+/** Where its worker stands, `seconds` into the game's time, at `tick`; at
+ * the first of its places if it has nothing to do. */
 export function postSpot(
   post: Post,
   seconds: number,
   working: boolean,
+  tick = 0,
 ): PostSpot {
-  const mark = working ? markAt(post, seconds) : post.marks[0]!;
+  // At the end of a burn its worker rakes the mouth out: the first of its
+  // places.
+  const raking = post.burn ? tick >= post.burn.endsAt - RAKE_LEAD : false;
+  const mark = working && !raking ? markAt(post, seconds) : post.marks[0]!;
   const c = Math.cos(post.turn);
   const n = Math.sin(post.turn);
   const {x: mx, z: mz, heading} = mark;

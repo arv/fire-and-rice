@@ -33,6 +33,7 @@ import * as Order from '../sim/ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
 import type {PeopleLayer} from './art/peopleLayer.ts';
+import {CarryOut, type HaulPile} from './carryOut.ts';
 import {fieldAt, fieldSpot, type Field, type FieldSpot} from './fieldSpot.ts';
 import {fishingSpot, type FishingSpot} from './fishingSpot.ts';
 import type {Fog} from './fog.ts';
@@ -199,6 +200,8 @@ export class People {
   /** Who is taking a load up or setting one down, once the piles are
    * known (`usePiles`). */
   #handover: Handover | null = null;
+  /** The burners bringing a burn's goods out to the pile. */
+  #carryOut: CarryOut | null = null;
 
   /** Draw for another seat (a replay). */
   watch(viewer: Owner): void {
@@ -332,12 +335,12 @@ export class People {
     height: (good: GoodId) => number,
     unhurried = 1,
   ): void {
-    this.#handover = new Handover(
-      piles,
-      height,
-      (x, z) => heightAt(this.#map, x, z),
-      unhurried,
-    );
+    const ground = (x: number, z: number) => heightAt(this.#map, x, z);
+    this.#handover = new Handover(piles, height, ground, unhurried);
+    this.#carryOut =
+      'setDown' in piles
+        ? new CarryOut(piles as Piles & HaulPile, height, ground)
+        : null;
   }
 
   /** What each loaded boat has aboard and each pack horse on its back, and
@@ -395,6 +398,7 @@ export class People {
     this.#art.begin();
     this.prints.begin(clock);
     this.#handover?.begin();
+    this.#carryOut?.begin();
     let people = 0;
     this.#afoot.clear();
     for (const m of this.#motion.values()) {
@@ -465,7 +469,7 @@ export class People {
       const pile = pileOf(flags) as PileId;
       // Whoever has a load to take up or set down, or is about to.
       const was = before === undefined ? -1 : before * AUX_STRIDE;
-      const hands =
+      let hands =
         this.#handover?.see(
           id,
           owner,
@@ -526,6 +530,8 @@ export class People {
       // Anyone else at the door of the building they work in is walked in to
       // the place its design marks: the kiln's mouth, the anvil, the steps.
       let post: PostSpot | null = null;
+      // A burner bringing a burn's goods out to the pile (carryOut.ts).
+      let hauling = false;
       if (
         !spot &&
         !field &&
@@ -536,7 +542,30 @@ export class People {
       ) {
         const at = postAt(this.#posts, x, z, profession);
         if (at) {
-          post = postSpot(at, clock / 1000, action === UnitAction.work);
+          post = postSpot(
+            at,
+            clock / 1000,
+            action === UnitAction.work,
+            latest.tick,
+          );
+          const haul =
+            at.burn && m && this.#carryOut
+              ? this.#carryOut.step(
+                  id,
+                  at.burn,
+                  post,
+                  latest.tick,
+                  x,
+                  z,
+                  m.drawnX,
+                  m.drawnZ,
+                  dt,
+                )
+              : null;
+          if (haul) {
+            hands = haul;
+            hauling = true;
+          }
           // A harbour master hails a boat from out on the pier.
           const pier =
             profession === Job.harbourMaster && post.work === HAILING
@@ -634,7 +663,7 @@ export class People {
       let goal: {x: number; y: number} =
         spot ??
         field ??
-        post ??
+        (hauling ? null : post) ??
         (hands
           ? {
               // At a pile, off the sim's way: its rounded corners too, and
@@ -770,10 +799,11 @@ export class People {
             ? deck.jetty.level
             : field && Math.hypot(field.x - x, field.y - z) < 0.6
               ? ground + field.rise
-              : post && Math.hypot(post.x - x, post.y - z) < 0.6
+              : post &&
+                  Math.hypot(post.x - x, post.y - z) < (hauling ? 0.15 : 0.6)
                 ? post.floor
                 : ground;
-      if (hands) this.#handover!.lay(hands, x, floor, z, m.heading);
+      if (hands && !hauling) this.#handover!.lay(hands, x, floor, z, m.heading);
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) {
         if (marching) this.prints.walk(id, x, z, owner === this.#viewer);
@@ -808,7 +838,8 @@ export class People {
           heading: m.heading,
           moving,
           speed,
-          action,
+          // Bringing goods out is not its trade's work.
+          action: hauling ? UnitAction.idle : action,
           work: post?.work ?? field?.work ?? spot?.work ?? 0,
           ability: (flags & FLAG_ABILITY) !== 0,
           cooling: (flags & FLAG_COOLING) !== 0,

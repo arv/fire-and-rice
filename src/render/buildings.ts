@@ -48,6 +48,14 @@ import {jettyPieces, pierPieces, type JettyPiece} from './art/jettyPieces.ts';
 import {LIFT} from './art/scaffold.ts';
 import {smokeKindOf, type Smoke} from './art/smoke.ts';
 import {
+  burnAdjust,
+  carriesOut,
+  givesOf,
+  HAUL_MOST,
+  type Burn,
+  type HaulPile,
+} from './carryOut.ts';
+import {
   collapsePose,
   collapseStyle,
   demolishedAt,
@@ -415,7 +423,7 @@ export function drawPile(
   }
 }
 
-export class Buildings implements Piles {
+export class Buildings implements Piles, HaulPile {
   readonly group = new THREE.Group();
   #map: MapView;
   #fog: Fog;
@@ -457,6 +465,11 @@ export class Buildings implements Piles {
   /** What the view has seen change hands that the buildings, as last told,
    * do not have yet. */
   #corrections: Correction[] = [];
+  /** By building, its burn, whose goods are drawn on the pile as its worker
+   * is seen to bring them out (carryOut.ts). */
+  #burns = new Map<EntityId, Burn>();
+  /** By building, the tick its burn was first seen at, and how far it was. */
+  #started = new Map<EntityId, {at: number; progress01: number}>();
   /** Buildings coming down, and the dust they raise. */
   #falling: Falling[] = [];
   #dust: Dust;
@@ -532,19 +545,27 @@ export class Buildings implements Piles {
   /** Lays a building's piles out afresh. */
   #lay(entry: Shown): void {
     const {snap} = entry;
-    const adjust: Adjust | null = this.#corrections.some(
-      c => c.building === snap.id,
-    )
-      ? (kind, goods) => {
-          let out = goods;
-          for (const c of this.#corrections) {
-            if (c.building !== snap.id || c.pile !== kind) continue;
-            if (out === goods) out = {...goods};
-            out[c.good] = Math.max(0, goodCount(out, c.good) + c.delta);
+    const burn = this.#burns.get(snap.id);
+    const adjust: Adjust | null =
+      burn || this.#corrections.some(c => c.building === snap.id)
+        ? (kind, goods) => {
+            let out = goods;
+            for (const c of this.#corrections) {
+              if (c.building !== snap.id || c.pile !== kind) continue;
+              if (out === goods) out = {...goods};
+              out[c.good] = Math.max(0, goodCount(out, c.good) + c.delta);
+            }
+            if (burn && kind === Pile.outputs) {
+              for (const good of new Set(burn.gives)) {
+                const n = burnAdjust(burn, good);
+                if (n === 0) continue;
+                if (out === goods) out = {...goods};
+                out[good] = Math.max(0, goodCount(out, good) + n);
+              }
+            }
+            return out;
           }
-          return out;
-        }
-      : null;
+        : null;
     entry.piles = pilesOf(snap, this.#specs, adjust, (b, x, z) =>
       this.#groundAt(b, entry.floor, x, z),
     );
@@ -564,6 +585,70 @@ export class Buildings implements Piles {
       Math.abs(dx * out[0] + dz * out[1]) < half;
     const under = heightAt(this.#map, x, z);
     return inside ? Math.max(under, floor) : under;
+  }
+
+  setDown(burn: Burn): void {
+    burn.down++;
+    // All on the pile that the sim has there: the next burn's.
+    if (burn.landed && burn.down >= burn.gives.length) {
+      burn.down = 0;
+      burn.landed = false;
+    }
+    const entry = this.#doors.get(tileKey(burn.doorX, burn.doorY));
+    if (entry) this.#lay(entry);
+  }
+
+  /** Follows the burn of a building whose worker brings its goods out, as
+   * `b` has it against `was`. */
+  #burn(b: BuildingSnap, was: BuildingSnap | undefined): void {
+    if (!carriesOut(b.type) || b.state !== BuildingState.built || !b.staffed) {
+      this.#burns.delete(b.id);
+      this.#started.delete(b.id);
+      return;
+    }
+    const now = this.#tick;
+    let burn = this.#burns.get(b.id);
+    if (!burn) {
+      const door = doorTile(footprintOf(b), b.facing);
+      burn = {
+        doorX: door.x,
+        doorY: door.y,
+        gives: givesOf(b.type),
+        progress01: b.progress01,
+        endsAt: Infinity,
+        down: 0,
+        landed: false,
+        since: now,
+      };
+      this.#burns.set(b.id, burn);
+      this.#started.set(b.id, {at: now, progress01: b.progress01});
+    }
+    // Only a burn puts goods on that pile.
+    let rose = false;
+    for (const [good, n] of goodEntries(b.outputs)) {
+      if (was && n > goodCount(was.outputs, good)) rose = true;
+    }
+    if (rose) {
+      burn.landed = true;
+      burn.since = now;
+    } else if (b.progress01 < burn.progress01 && !burn.landed) {
+      // Begun afresh with nothing to show: nothing set down is the pile's.
+      burn.down = 0;
+    }
+    // When it ends, at the pace it has gone since it began.
+    let from = this.#started.get(b.id)!;
+    if (b.progress01 < burn.progress01) {
+      from = {at: now, progress01: b.progress01};
+      this.#started.set(b.id, from);
+    }
+    burn.progress01 = b.progress01;
+    // Over a few of its steps at least: told in fortieths.
+    const pace =
+      b.progress01 - from.progress01 >= 0.1
+        ? (b.progress01 - from.progress01) / (now - from.at)
+        : 0;
+    burn.endsAt =
+      pace > 0 && b.progress01 > 0 ? now + (1 - b.progress01) / pace : Infinity;
   }
 
   correct(
@@ -683,6 +768,8 @@ export class Buildings implements Piles {
     for (const [id, entry] of this.#shown) {
       if (buildings.has(id)) continue;
       this.#shown.delete(id);
+      this.#burns.delete(id);
+      this.#started.delete(id);
       if (settle) this.#settle(entry);
     }
     this.#ends = [];
@@ -725,6 +812,7 @@ export class Buildings implements Piles {
         paddy ? [...Object.values(paddy), this.#artRevision].join() : '',
       ].join();
       let entry = this.#shown.get(id);
+      this.#burn(b, entry?.snap);
       if (entry?.key !== key) {
         entry = this.#make(b, key, floor, stance, paddy, dug);
         this.#shown.set(id, entry);
@@ -743,6 +831,7 @@ export class Buildings implements Piles {
           turn: stance.turn,
           worker: buildingDef(b.type).worker,
           marks: entry.model.post,
+          ...(this.#burns.has(id) ? {burn: this.#burns.get(id)} : {}),
         });
       }
       if (paddy) {
@@ -930,6 +1019,17 @@ export class Buildings implements Piles {
     }
     this.#waiting.length = 0;
     this.#now = nowMs / 1000;
+    // Not seen brought out in time: on the pile as the sim has it.
+    for (const [id, burn] of this.#burns) {
+      const late = burn.landed
+        ? this.#tick - burn.since > HAUL_MOST
+        : burn.down > 0 && this.#tick - burn.endsAt > HAUL_MOST;
+      if (!late) continue;
+      burn.down = 0;
+      burn.landed = false;
+      const entry = this.#shown.get(id);
+      if (entry) this.#lay(entry);
+    }
     this.#dust.time(nowMs);
     this.#glow.begin(nowMs, frustum);
     this.#bars.heading = this.heading;
