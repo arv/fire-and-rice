@@ -963,6 +963,8 @@ export class Buildings implements Piles {
       this.#at.set(cx, floor + height + BAR_CLEAR, cz);
       this.#bars.add(b, true, this.#at, f.side * 0.6);
       const working = b.status === Status.ok && b.progress01 > 0;
+      // Where its hearth's fire burns, on the map.
+      const fire = hearth && this.#flue(b, hearth, entry.stance.turn);
       if (chimney && b.state === BuildingState.built) {
         // Asked whether or not it works: a banked fire still glows.
         const door = doorTile(f, b.facing);
@@ -973,13 +975,13 @@ export class Buildings implements Piles {
         this.#glow.fire(
           b.id,
           {x: door.x + 0.5 - dx * lean, z: door.y + 0.5 - dz * lean},
-          this.#flue(b, chimney, entry.stance.turn),
+          // Warm round the fire itself where it has one, not under the
+          // smoke's way out of the roof.
+          fire || this.#flue(b, chimney, entry.stance.turn),
           floor,
           working && b.staffed,
         );
       }
-      // Where its hearth's fire burns, on the map.
-      const fire = hearth && this.#flue(b, hearth, entry.stance.turn);
       if (chimney) {
         // Asked whether or not it works: a banked fire still trails smoke.
         const lit = working && b.staffed && b.state === BuildingState.built;
