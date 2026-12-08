@@ -98,7 +98,7 @@ export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
     puffs: 34,
     life: 7,
     rise: 2.2,
-    rush: 0.55,
+    rush: 0.85,
     born: 0.12,
     grows: 0.6,
     thick: 0.55,
@@ -112,7 +112,7 @@ export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
     glow: 0,
     drop: 0.06,
     sparks: 0,
-    side: 1.3,
+    side: 0.8,
     lengthwise: true,
   },
   // Under the smelter's open tower: a haze off the whole top of the
