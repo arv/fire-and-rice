@@ -8,6 +8,7 @@ import {
   CARRY_LEAD,
   givesOf,
   RAKE_LEAD,
+  settled,
   type Burn,
   type HaulPile,
 } from './carryOut.ts';
@@ -154,6 +155,27 @@ describe('CarryOut', () => {
     const frames = watch(burn, 0, 10, 0);
     expect(burn.down).toBe(2);
     expect(frames.some(f => f.held === Good.charcoal)).toBe(true);
+  });
+
+  it('drops the trip under way when the goods are settled without him', () => {
+    const carry = new CarryOut(
+      pileOf(),
+      () => 0.1,
+      () => 0,
+    );
+    const at = postSpot(post, 0, true);
+    const burn = burnOf(100);
+    burn.landed = true;
+    const tick = 100 * SECOND;
+    const hands = carry.step(1, burn, at, tick, 10.5, 20.5, at.x, at.y, 0.1);
+    expect(hands).not.toBe(null);
+    const next = settled(burn, tick);
+    expect(next).toMatchObject({down: 0, landed: false, endsAt: Infinity});
+    carry.begin();
+    expect(carry.step(1, next, at, tick, 10.5, 20.5, at.x, at.y, 0.1)).toBe(
+      null,
+    );
+    expect(burnAdjust(next, Good.charcoal)).toBe(0);
   });
 
   it('has nothing to do while the burn is young', () => {

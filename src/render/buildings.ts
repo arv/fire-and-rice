@@ -52,6 +52,7 @@ import {
   carriesOut,
   givesOf,
   HAUL_MOST,
+  settled,
   type Burn,
   type HaulPile,
 } from './carryOut.ts';
@@ -1025,8 +1026,8 @@ export class Buildings implements Piles, HaulPile {
         ? this.#tick - burn.since > HAUL_MOST
         : burn.down > 0 && this.#tick - burn.endsAt > HAUL_MOST;
       if (!late) continue;
-      burn.down = 0;
-      burn.landed = false;
+      this.#burns.set(id, settled(burn, this.#tick));
+      this.#started.set(id, {at: this.#tick, progress01: burn.progress01});
       const entry = this.#shown.get(id);
       if (entry) this.#lay(entry);
     }

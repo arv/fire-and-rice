@@ -846,7 +846,8 @@ export class People {
           attacking: latest.aux[row + orderAt] === Order.attack,
           health: latest.aux[row + healthAt]!,
           // Its look is for what it handles until it is done with it.
-          good: hands?.busy ? hands.good : good,
+          // What he brings out is his own load all the way to the pile.
+          good: hands && (hands.busy || hauling) ? hands.good : good,
           count: hands ? hands.count : count,
           hands,
           cargo: this.#cargo.get(id),

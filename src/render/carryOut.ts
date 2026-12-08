@@ -83,6 +83,19 @@ export function burnAdjust(burn: Burn, good: GoodId): number {
   return n;
 }
 
+/** A burn whose goods are on the pile as the sim has them, nobody seen to
+ * bring them out: a new one, so that any trip under way for the old one is
+ * dropped, and with no end reckoned until its pace is measured again. */
+export function settled(burn: Burn, tick: number): Burn {
+  return {
+    ...burn,
+    endsAt: Infinity,
+    down: 0,
+    landed: false,
+    since: tick,
+  };
+}
+
 /** Whether a burn's worker is due to bring out what it gives at `tick`. */
 export function bringingOut(burn: Burn, tick: number): boolean {
   return (
