@@ -17,6 +17,7 @@ import {
 } from '../../../tools/art/designs/buildings/harbour.ts';
 import {
   PADDY_EXTRAS,
+  PADDY_WORK,
   paddyAt,
 } from '../../../tools/art/designs/buildings/ricePaddy.ts';
 import type {PaddyStage} from '../../../tools/art/designs/buildings/ricePaddy.ts';
@@ -32,7 +33,8 @@ import {
 } from '../../../tools/art/recipes/types.ts';
 import {BUILDING_DEFS} from '../../sim/defs/buildings.ts';
 import * as B from '../../sim/ids/buildingTypeIdEnum.ts';
-import type {BuildingTypeId} from '../../sim/ids/types.ts';
+import type {BuildingTypeId, UpgradeId} from '../../sim/ids/types.ts';
+import * as Upgrade from '../../sim/ids/upgradeIdEnum.ts';
 import type {WorkMark} from '../postSpot.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {bakeGroup} from './bake.ts';
@@ -92,6 +94,23 @@ const PLACED: PaddyStage = {field: 'green', grown: 1, standing: 1};
 
 /** What a paddy can have on top of its stage. */
 const EXTRAS = ['weir', 'ash', 'surveyed'] as const;
+
+/** What a paddy's upgrade adds, and what stands on the field while it goes
+ * in, by the names their models are kept under. */
+const PADDY_UPGRADES: ReadonlyMap<
+  UpgradeId,
+  {adds: (typeof EXTRAS)[number]; work?: keyof typeof PADDY_WORK}
+> = new Map([
+  [Upgrade.irrigationWeir, {adds: 'weir', work: 'weir'}],
+  [Upgrade.fertilising, {adds: 'ash'}],
+]);
+
+/** A field taking in an upgrade: the work about it, if any, and what the
+ * upgrade adds, which rises as it is built. */
+export interface FieldUpgrade {
+  work: ArtModel | undefined;
+  adds: ArtModel;
+}
 
 /** Baked geometries in one. Their numbers may be kept in different types
  * (pack.ts), so all become plain floats. */
@@ -245,6 +264,18 @@ export class BuildingKit {
         ] as const
       ).map(([field, grown]) => ({field, grown, standing: 1})),
     );
+    for (const extra of EXTRAS) {
+      kit.#models.set(
+        `paddy+${extra}`,
+        await kit.#parts(`paddy+${extra}`, 2, PADDY_EXTRAS[extra]()),
+      );
+    }
+    for (const [name, parts] of Object.entries(PADDY_WORK)) {
+      kit.#models.set(
+        `paddy~${name}`,
+        await kit.#parts(`paddy~${name}`, 2, parts()),
+      );
+    }
     for (const side of [1, 2, 3]) {
       kit.#stakes[side] = await kit.#parts(
         `stake${side}`,
@@ -339,6 +370,19 @@ export class BuildingKit {
     return this.#models.get(scaffoldName(type));
   }
 
+  /** What a field shows while it takes in an upgrade, which a building
+   * shows in its scaffold; undefined if it shows nothing. */
+  fieldUpgrade(
+    type: BuildingTypeId,
+    upgrade: UpgradeId,
+  ): FieldUpgrade | undefined {
+    const look = type === B.ricePaddy ? PADDY_UPGRADES.get(upgrade) : undefined;
+    const adds = look && this.#models.get(`paddy+${look.adds}`);
+    if (!look || !adds) return undefined;
+    const work = look.work && this.#models.get(`paddy~${look.work}`);
+    return {work, adds};
+  }
+
   /** Which stage of digging a field shows when this much of it is built. */
   dugStage(type: BuildingTypeId, build01: number): number {
     const stages = this.#recipes.get(type)!.dug?.length ?? 1;
@@ -374,9 +418,9 @@ export class BuildingKit {
     );
   }
 
-  /** What a build needs to draw any paddy without pieces: each stage, and what
-   * an upgrade adds, which `#joined` puts together. A part-grown field with
-   * tufts missing is drawn with them. */
+  /** What a build needs to draw any paddy without pieces: each stage, which
+   * `#joined` puts together with what an upgrade adds (`make` makes those).
+   * A part-grown field with tufts missing is drawn with them. */
   async makeEveryPaddy(): Promise<void> {
     const stages: PaddyStage[] = [
       {field: 'water', grown: 0, standing: 1},
@@ -397,12 +441,6 @@ export class BuildingKit {
     await this.#paddies(
       stages.filter(stage => !this.#models.has(`paddy:${paddyKey(stage)}`)),
     );
-    for (const extra of EXTRAS) {
-      this.#models.set(
-        `paddy+${extra}`,
-        await this.#parts(`paddy+${extra}`, 2, PADDY_EXTRAS[extra]()),
-      );
-    }
     this.#atlas.commit();
   }
 

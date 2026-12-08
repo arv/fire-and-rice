@@ -20,7 +20,8 @@ import {
  * shows it as a flat colour.
  *
  * Upgrades show: an irrigation weir runs a stone-lined channel along the
- * middle bank with a sluice board to each plot, fed by a bamboo pipe;
+ * middle bank with a sluice board to each plot, let in through a timber
+ * sluice gate at the north edge, fed by a bamboo pipe;
  * fertilising heaps ash on the yard; and the scribe's survey leaves marked
  * stakes at the corners.
  *
@@ -29,7 +30,7 @@ import {
  * show of several seasons at once, and are never a site's).
  */
 import {digging, pegged} from '../../recipes/earthwork.ts';
-import {block, house, logStack, piece} from '../../recipes/kit.ts';
+import {block, house, logStack, piece, pole} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part, PlantRows} from '../../recipes/types.ts';
 
 /** The beds' height over the ground, the water's, and the yard's: the field
@@ -131,6 +132,7 @@ export const PADDY_PLOTS: readonly PaddyPlot[] = [
  * it is to each side, and its water. */
 export const PADDY_CHANNEL: readonly Point[] = smoothLine(
   [
+    [0.98, -3.9],
     [0.98, -3.55],
     [1.0, -2.4],
     [0.9, -1.2],
@@ -341,9 +343,11 @@ function strawStack({x, z, half}: (typeof PADDY_STACKS)[number]): Part[] {
 }
 
 /** The weir's channel: stones along the middle bank's top, a sluice board
- * to each plot, and the bamboo pipe at its head. */
+ * to each plot, and the gate at its head. */
 function weir(): Part[] {
-  const north = PADDY_CHANNEL[0]![1];
+  // The walls start south of the gate, which holds the channel's head: their
+  // long stones would reach past the north edge.
+  const north = GATE_Z + 0.15;
   const south = PADDY_CHANNEL[PADDY_CHANNEL.length - 1]![1];
   const parts: Part[] = [];
   // Dry-stone walls of field stones either side.
@@ -378,16 +382,135 @@ function weir(): Part[] {
       block('box', 'wood', [x, 0.16, z], [0.04, 0.2, 0.3]),
     );
   }
-  const head = PADDY_CHANNEL[0]![0];
+  parts.push(...headGate());
+  return parts;
+}
+
+/** Where the sluice gate stands across the channel's head, at the north
+ * edge beside the shed: away from the way the farmer goes in from the door
+ * to the plots and the racks. And how wide its opening is. */
+const GATE_Z = -3.68;
+const GATE_HALF = 0.26;
+/** The gate's crossbeam, a little under a person's shoulder. */
+const GATE_TOP = 1.15;
+/** Below this the art's shader brings a vertex down to the ground
+ * (FOOTING_BOTTOM in src/render/art/artMaterial.ts), so that a post planted
+ * from here stands on a slope as the scaffold's poles do. */
+const PLANTED = -2.2;
+
+/** A place `east` and `south` of the gate's middle, square to the channel,
+ * and the turn of what stands square to it there. */
+function byGate(
+  east: number,
+  south: number,
+  y = 0,
+): {at: [number, number, number]; turn: number} {
+  const {x, turn} = onChannel(GATE_Z);
+  const r = (turn * Math.PI) / 180;
+  return {
+    at: [
+      x + Math.cos(r) * east + Math.sin(r) * south,
+      y,
+      GATE_Z - Math.sin(r) * east + Math.cos(r) * south,
+    ],
+    turn,
+  };
+}
+
+/** The sluice gate where the water comes in: two timber posts either side of
+ * the channel, a beam across their tops, and boards slid down between them,
+ * held a hand off the bed by the pole through the beam. A bamboo pipe brings
+ * the water along the north bank from the west, on a prop, and pours it in
+ * above the gate. */
+function headGate(): Part[] {
+  const parts: Part[] = [];
+  for (const side of [-1, 1]) {
+    const {at, turn} = byGate(side * GATE_HALF, 0, -0.12);
+    const [px, , pz] = at;
+    parts.push(
+      piece('SM_Bld_Fence_End_01', at, turn, [0.9, 1.3, 0.9]),
+      // Its foot, down to the ground however it lies.
+      pole([px, PLANTED, pz], [px, 0, pz], 0.12, 'cutwood', 'box'),
+    );
+  }
+  const beam = byGate(0, 0, GATE_TOP);
+  const lift = byGate(0, 0.02, 0.55);
+  const grip = byGate(0, 0.02, GATE_TOP + 0.35);
+  const spout = byGate(-0.05, -0.16, 0.62).at;
+  const inlet = byGate(-0.8, -0.2, 0.74).at;
+  const [propX, , propZ] = byGate(-0.62, -0.2).at;
   parts.push(
-    // The pipe brings the water in over the north bank.
-    {
-      ...block('drum', 'cutwood', [head, 0.36, -3.6], [0.09, 0.9, 0.09]),
-      tilt: [80, 0] as const,
-    },
-    block('box', 'cutwood', [head, 0, -4.0], [0.07, 0.42, 0.07]),
+    piece('SM_Gen_Prop_Plank_01', beam.at, beam.turn, [0.42, 1.3, 0.8]),
+    // The boards, stood on edge across the channel.
+    ...[0.26, 0.5].map((y): Part => {
+      const board = byGate(0, 0, y);
+      return {
+        ...piece(
+          'SM_Gen_Prop_Plank_02',
+          board.at,
+          board.turn,
+          [0.28, 0.9, 0.9],
+        ),
+        tilt: [90, 0],
+      };
+    }),
+    // The pole that lifts them, and its grip over the beam.
+    block('box', 'cutwood', lift.at, [0.05, 0.95, 0.05], lift.turn),
+    block('box', 'cutwood', grip.at, [0.3, 0.05, 0.05], grip.turn),
+    // The pipe, on a prop.
+    pole(inlet, spout, 0.09, 'cutwood'),
+    pole([propX, PLANTED, propZ], [propX, 0.7, propZ], 0.06, 'cutwood', 'box'),
   );
   return parts;
+}
+
+/** The weir going in, on a field that stays as it was: the channel's line
+ * pegged out down the middle bank, earth dug from it heaped along the bank,
+ * field stones and boards waiting on the yard, and a frame of bamboo poles
+ * round the gate, as a building rises in its scaffold. */
+function weirWork(): Part[] {
+  // Clear of the shed's west wall to the east.
+  const corners = [
+    byGate(-0.6, -0.3).at,
+    byGate(0.32, -0.3).at,
+    byGate(0.32, 0.3).at,
+    byGate(-0.6, 0.3).at,
+  ];
+  const poles: Part[] = [];
+  for (const [i, [px, , pz]] of corners.entries()) {
+    poles.push(
+      pole([px, PLANTED, pz], [px, 1.85 + (i % 2) * 0.15, pz], 0.07, 'bamboo'),
+      block('box', 'rope', [px, 1.0, pz], [0.12, 0.1, 0.12]),
+    );
+  }
+  for (const y of [1.0, 1.7]) {
+    for (let i = 0; i < 4; i++) {
+      const [ax, , az] = corners[i]!;
+      const [bx, , bz] = corners[(i + 1) % 4]!;
+      const lift = 0.06 * (i % 2 === 0 ? 1 : -1);
+      poles.push(pole([ax, y + lift, az], [bx, y + lift, bz], 0.05, 'bamboo'));
+    }
+  }
+  const deck = byGate(-0.14, 0.3, 1.0);
+  const heap = onChannel(-2.4);
+  return [
+    ...pegged(PADDY_CHANNEL, 1.2, false),
+    ...poles,
+    // A plank to stand on, across the frame's south side.
+    piece('SM_Gen_Prop_Plank_01', deck.at, deck.turn, [0.55, 1, 0.9]),
+    // The earth dug out, heaped along the bank, and the spade in it.
+    block('dome', 'earth', [heap.x, -0.03, -2.4], [0.34, 0.22, 0.9], heap.turn),
+    {
+      ...piece('SM_Gen_Wep_Spade_01', [heap.x, 0.05, -2.2], heap.turn + 30),
+      tilt: [8, -6],
+    },
+    // Field stones for the channel's walls, boards for the gates and a
+    // basket, by the shed's open front.
+    piece('SM_Env_Wall_Rock_01', [3.3, YARD, -1.35], 80, [0.2, 0.3, 0.25]),
+    piece('SM_Gen_Prop_Plank_02', [3.0, YARD + 0.06, -1.15], 0, [0.35, 1, 1]),
+    piece('SM_Gen_Prop_Plank_02', [3.02, YARD + 0.16, -1.18], 4, [0.35, 1, 1]),
+    piece('SM_Prop_Basket_01', [1.45, YARD, -1.25], 40, 0.75),
+  ];
 }
 
 /** Ash for the fields, heaped on the yard under a straw lid. */
@@ -583,5 +706,11 @@ export function paddyAt(stage: PaddyStage, water = false): Part[] {
 export const PADDY_EXTRAS: Readonly<
   Record<'weir' | 'ash' | 'surveyed', () => Part[]>
 > = {weir, ash, surveyed: survey};
+
+/** What stands on a paddy while an upgrade goes in, besides what the upgrade
+ * adds, which rises as it is built. */
+export const PADDY_WORK: Readonly<Record<'weir', () => Part[]>> = {
+  weir: weirWork,
+};
 
 export default ricePaddy;

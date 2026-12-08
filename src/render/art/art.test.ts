@@ -1,9 +1,12 @@
 /** The parts of the art path that need neither the art nor a graphics chip. */
+import {readFileSync} from 'node:fs';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {describe, expect, it} from 'vitest';
 import {
+  PADDY_EXTRAS,
   PADDY_PLOTS,
+  PADDY_WORK,
   paddyAt,
 } from '../../../tools/art/designs/buildings/ricePaddy.ts';
 import {bareHorse} from '../../../tools/art/lib/horse.ts';
@@ -96,6 +99,77 @@ describe('the designs the game draws', () => {
       surveyed: true,
     });
     expect(improved.length).toBeGreaterThan(plain.length + 10);
+  });
+
+  it('stands the weir’s gate at the paddy’s north edge, its work planted', () => {
+    type Parts = ReturnType<typeof paddyAt>;
+    const at = (parts: Parts) => parts.flatMap(p => ('at' in p ? [p.at] : []));
+    // How far from the middle of the footprint each part reaches, on the
+    // ground plan. A block runs its height from `at`, tilted and turned as
+    // kit.ts pole() lays it, and is as wide as its size across. A piece is
+    // as big as the pack says, scaled, about its `at`, which for these
+    // pieces is its middle on the ground plan; tilted, its height may lie
+    // flat.
+    const sizes = new Map(
+      Object.entries(
+        JSON.parse(
+          readFileSync(
+            new URL('../../../synty/glb/manifest.json', import.meta.url),
+            'utf8',
+          ),
+        ) as Record<string, {size: [number, number, number]}>,
+      ).map(([path, {size}]) => [
+        path.split('/').pop()!.replace('.glb', ''),
+        size,
+      ]),
+    );
+    const reach = (parts: Parts) =>
+      parts.flatMap(p => {
+        if ('block' in p) {
+          const tilt = ((p.tilt?.[0] ?? 0) * Math.PI) / 180;
+          const turn = ((p.turn ?? 0) * Math.PI) / 180;
+          const [x, , z] = p.at;
+          const long = p.size[1] * Math.sin(tilt);
+          const half = Math.hypot(p.size[0], p.size[2]) / 2;
+          return [x, x + long * Math.sin(turn)].flatMap(ex =>
+            [z, z + long * Math.cos(turn)].map(
+              ez => Math.max(Math.abs(ex), Math.abs(ez)) + half,
+            ),
+          );
+        }
+        if ('piece' in p) {
+          const size = sizes.get(p.piece);
+          if (!size) throw new Error(`no size for ${p.piece}`);
+          const [sx, sy, sz] =
+            typeof p.scale === 'number'
+              ? [p.scale, p.scale, p.scale]
+              : (p.scale ?? [1, 1, 1]);
+          const across = p.tilt
+            ? Math.max(size[1] * sy, size[2] * sz)
+            : size[2] * sz;
+          const half = Math.hypot(size[0] * sx, across) / 2;
+          const [x, , z] = p.at;
+          return [Math.max(Math.abs(x), Math.abs(z)) + half];
+        }
+        return [];
+      });
+    const posts = PADDY_EXTRAS.weir().filter(
+      p => 'piece' in p && p.piece === 'SM_Bld_Fence_End_01',
+    );
+    expect(posts).toHaveLength(2);
+    expect(at(posts).every(([, , z]) => z < -3.4)).toBe(true);
+    // Nothing past the footprint by more than a scaffold's poles may go.
+    for (const parts of [PADDY_EXTRAS.weir(), PADDY_WORK.weir()]) {
+      for (const far of reach(parts)) {
+        expect(far).toBeLessThanOrEqual(4.15);
+      }
+    }
+    // The frame's poles stand from deep enough to be brought to the ground.
+    const bamboo = PADDY_WORK.weir().filter(
+      p => 'block' in p && p.surface === 'bamboo' && (p.tilt?.[0] ?? 0) < 1,
+    );
+    expect(bamboo.length).toBeGreaterThanOrEqual(4);
+    expect(bamboo.every(p => 'at' in p && p.at[1] < -2)).toBe(true);
   });
 });
 

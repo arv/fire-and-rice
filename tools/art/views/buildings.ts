@@ -1,5 +1,10 @@
 /** Every building on its footprint, or one of them up close. */
 import * as THREE from 'three';
+import {
+  paddyAt,
+  PADDY_WORK,
+  type PaddyStage,
+} from '../designs/buildings/ricePaddy.ts';
 import type {ArtLibrary} from '../lib/artLibrary.ts';
 import {buildRecipe, countTriangles} from '../lib/assemble.ts';
 import type {Stage} from '../lib/stage.ts';
@@ -50,6 +55,28 @@ function layout(recipes: readonly BuildingRecipe[]): [number, number][] {
   ]);
 }
 
+/** `paddy=weir,ash,surveyed` shows the paddy full grown with those, as the
+ * game draws it; `work=weir` adds what stands on it while that goes in. */
+function paddyAsAsked(
+  recipe: BuildingRecipe,
+  query: URLSearchParams,
+): BuildingRecipe {
+  const extras = query.get('paddy')?.split(',') ?? [];
+  const work = query.get('work');
+  if (extras.length === 0 && !work) return recipe;
+  const look: PaddyStage = {field: 'green', grown: 1, standing: 1};
+  for (const extra of extras) {
+    if (extra === 'weir' || extra === 'ash' || extra === 'surveyed') {
+      look[extra] = true;
+    }
+  }
+  const parts = [
+    ...paddyAt(look, true),
+    ...(work === 'weir' ? PADDY_WORK.weir() : []),
+  ];
+  return {...recipe, parts};
+}
+
 export async function showBuildings(
   stage: Stage,
   library: ArtLibrary,
@@ -57,9 +84,11 @@ export async function showBuildings(
 ): Promise<string> {
   const focus = query.get('focus');
   const roof = (query.get('roof') as RoofKind | null) ?? undefined;
-  const recipes = focus
-    ? BUILDING_RECIPES.filter(r => focus.split(',').includes(r.key))
-    : BUILDING_RECIPES;
+  const recipes = (
+    focus
+      ? BUILDING_RECIPES.filter(r => focus.split(',').includes(r.key))
+      : BUILDING_RECIPES
+  ).map(r => (r.key === 'ricePaddy' ? paddyAsAsked(r, query) : r));
   const spots: [number, number][] = focus
     ? recipes.map((_, i) => [(i - (recipes.length - 1) / 2) * 3.8, 0])
     : layout(recipes);
@@ -87,7 +116,15 @@ export async function showBuildings(
     ? Math.max(...recipes.map(r => r.size)) + (recipes.length - 1) * 3.8
     : 22;
   stage.frame({
-    target: new THREE.Vector3(0, focus ? 0.4 : 0, 0),
+    // `target=x,z` looks at that place, in tiles from the middle.
+    target: new THREE.Vector3(
+      ...((): [number, number, number] => {
+        const [x = 0, z = 0] = (query.get('target') ?? '')
+          .split(',')
+          .map(Number);
+        return [x, focus ? 0.4 : 0, z];
+      })(),
+    ),
     distance: Number(
       query.get('distance') ?? (focus ? width * 0.95 + 1.6 : 29),
     ),

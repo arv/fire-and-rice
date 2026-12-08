@@ -1060,7 +1060,25 @@ export class Buildings implements Piles {
     }
     art.add(model, matrix, tint);
     if (entry.paddy) art.water.add(matrix, entry.paddy);
-    if (b.upgrade !== 0 && scaffold) art.add(scaffold, matrix, tint);
+    if (b.upgrade === 0) return;
+    if (scaffold) {
+      art.add(scaffold, matrix, tint);
+      return;
+    }
+    // A field has no scaffold: the work stands on it, and what the upgrade
+    // adds rises as it is built.
+    const field = art.kit.fieldUpgrade(b.type, b.upgrade);
+    if (!field) return;
+    if (field.work) art.add(field.work, matrix, tint);
+    if (b.build01 > 0) {
+      art.addRising(
+        `${b.id}:upgrade`,
+        field.adds,
+        matrix,
+        tint,
+        floor + field.adds.height * b.build01,
+      );
+    }
   }
 
   dispose(): void {
