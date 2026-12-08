@@ -3,6 +3,12 @@
  * saltpetre for coin, cheaper under free markets. It buys only while the
  * seat's powder mills are short of it, so there is nothing to set.
  *
+ * Its boat fetches what it buys (Erik, 2026-12-08): it sails out as the
+ * coin is paid and lands the saltpetre when it is back, so nothing is bought
+ * while the boat is elsewhere. A voyage once begun is finished, whether or
+ * not the master stays or the harbour is paused. (A harbour with no boat, as
+ * on a map that has taken the sea away, buys at its door.)
+ *
  * Carriers bring it the coin (logisticsMatch.ts asks harbourNeed here). Like
  * a market's sale, a price rarely comes to whole coins: each harbour keeps
  * what it has paid in and not yet spent, in tenths of a coin.
@@ -17,6 +23,10 @@ import {
   SALTPETRE_PRICE,
 } from '../defs/market.ts';
 import {FREE_MARKET_SALTPETRE_DISCOUNT} from '../defs/policies.ts';
+import {TICKS_PER_SECOND} from '../defs/time.ts';
+import {STEP_COST_ORTHOGONAL} from '../defs/trails.ts';
+import {unitDef, WALK_SPEED} from '../defs/units.ts';
+import {footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
@@ -25,7 +35,9 @@ import * as Good from '../ids/goodIdEnum.ts';
 import * as PolicyId from '../ids/policyIdEnum.ts';
 import type {Owner, PolicyId as Policy} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
+import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {dict, int} from '../schema.ts';
+import {berthOf, offingRoute} from '../sea.ts';
 import {isDead, type Building, type Unit, type World} from '../world.ts';
 import {inbound, type Bookings} from './logisticsJobs.ts';
 import {consume, produce} from './logisticsLedger.ts';
@@ -33,7 +45,7 @@ import {doorIdx} from './logisticsPlaces.ts';
 import {isWalking, tileOf} from './movement.ts';
 import {advances, auraSources, pacedTicks} from './pace.ts';
 import type {Need} from './peopleNeeds.ts';
-import {aboard} from './shippingState.ts';
+import {aboard, boatsByHome, lyingAtHome} from './shippingState.ts';
 import {workerOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
 
@@ -103,13 +115,80 @@ export function harbourNeed(world: World, booked: Bookings, b: Building): Need {
   };
 }
 
+/** Coins to be handed over for one more saltpetre, beyond what is credited. */
+function coinsDue(world: World, b: Building): number {
+  const price = saltpetreTenths(world.players[b.owner]!.economyPolicy);
+  const credit = getSlice(world, creditSlice).get(b.id) ?? 0;
+  return Math.ceil(Math.max(0, price - credit) / 10);
+}
+
+function doorFull(b: Building): boolean {
+  return goodCount(b.outputs, Good.saltpetre) >= buildingDef(b.type).outputCap;
+}
+
+function masterAtDoor(world: World, b: Building): Unit | undefined {
+  const master = workerOf(world, b);
+  return master &&
+    !isWalking(master) &&
+    tileOf(world, master) === doorIdx(world, b)
+    ? master
+    : undefined;
+}
+
+/** Whether a harbour would buy this tick if its boat were there. */
+export function aboutToBuy(world: World, b: Building): boolean {
+  return (
+    !b.paused &&
+    b.cycleTicks === 0 &&
+    goodCount(b.inputs, Good.coin) >= coinsDue(world, b) &&
+    !doorFull(b) &&
+    masterAtDoor(world, b) !== undefined &&
+    saltpetreShort(world, b.owner) > 0
+  );
+}
+
+/**
+ * Put the boat where its voyage has got to: out for the first half of the
+ * harbour's cycle and back for the second, waiting at the far end if the sea
+ * gives out first. With no cycle it lies at its berth.
+ */
+function voyage(world: World, b: Building, boat: Unit): void {
+  const {size} = world.map;
+  const berth = berthOf(world.map, footprintOf(b));
+  if (berth < 0) return;
+  const speed = WALK_SPEED * unitDef(UnitTypeId.boat).speed;
+  const range = (speed * IMPORT_TICKS) / TICKS_PER_SECOND / 2;
+  const route = offingRoute(
+    world,
+    berth,
+    Math.round(range * STEP_COST_ORTHOGONAL),
+  );
+  let left =
+    (speed * Math.min(b.progress, b.cycleTicks - b.progress)) /
+    TICKS_PER_SECOND;
+  let x = (berth % size) + 0.5;
+  let y = ((berth / size) | 0) + 0.5;
+  for (let i = 0; i < route.length && left > 0; i++) {
+    const dx = (route[i]! % size) + 0.5 - x;
+    const dy = ((route[i]! / size) | 0) + 0.5 - y;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const part = Math.min(1, left / dist);
+    x += dx * part;
+    y += dy * part;
+    left -= dist;
+  }
+  boat.x = x;
+  boat.y = y;
+  boat.action = b.cycleTicks > 0 ? Action.walk : Action.idle;
+}
+
 /** Pay for one saltpetre out of the credit and as many coins more as it
  * takes. False, spending nothing, if there are not enough. */
 function pay(world: World, b: Building): boolean {
   const credits = getSlice(world, creditSlice);
   const price = saltpetreTenths(world.players[b.owner]!.economyPolicy);
   const credit = credits.get(b.id) ?? 0;
-  const coins = Math.ceil(Math.max(0, price - credit) / 10);
+  const coins = coinsDue(world, b);
   if (goodCount(b.inputs, Good.coin) < coins) return false;
   addGoods(b.inputs, Good.coin, -coins);
   consume(world, b.owner, Good.coin, coins);
@@ -133,21 +212,22 @@ function standing(
 function trade(
   world: World,
   b: Building,
-  master: Unit,
+  master: Unit | undefined,
   ticks: () => number,
+  boatAway: boolean,
 ): Trade {
   if (b.cycleTicks === 0) {
-    master.action = Action.idle;
+    if (master) master.action = Action.idle;
     if (saltpetreShort(world, b.owner) === 0) return standing(Status.ok);
     // Goods landed from a boat share the door, and do not stop the buying.
-    if (goodCount(b.outputs, Good.saltpetre) >= buildingDef(b.type).outputCap) {
-      return standing(Status.outputFull);
-    }
+    if (doorFull(b)) return standing(Status.outputFull);
+    // Its boat is away with goods.
+    if (boatAway) return standing(Status.ok);
     if (!pay(world, b)) return standing(Status.noInput, Good.coin);
     b.progress = 0;
     b.cycleTicks = ticks();
   }
-  master.action = Action.work;
+  if (master) master.action = Action.work;
   if (advances(world, b)) b.progress++;
   if (b.progress >= b.cycleTicks) {
     addGoods(b.outputs, Good.saltpetre, 1);
@@ -160,17 +240,26 @@ function trade(
 
 function tickHarbours(world: World): void {
   const auras = auraSources(world);
+  const boats = boatsByHome(world);
   for (const b of world.buildings.values()) {
-    if (b.dead || !isHarbour(b) || b.paused) continue;
-    const master = workerOf(world, b);
-    // An empty post is production's to report.
-    if (!master) continue;
-    if (isWalking(master) || tileOf(world, master) !== doorIdx(world, b)) {
-      continue;
-    }
-    const now = trade(world, b, master, () =>
-      pacedTicks(world, b, auras, IMPORT_TICKS),
+    if (b.dead || !isHarbour(b)) continue;
+    const master = b.paused ? undefined : masterAtDoor(world, b);
+    const own = boats.get(b.id);
+    // Its boat, if it is there to be sent or already out for it.
+    const boat =
+      own && lyingAtHome(world, own.unit.id, own.state) ? own : undefined;
+    // An empty post is production's to report. A boat that is out comes home
+    // whatever happens here.
+    if (!master && !(boat && b.cycleTicks > 0)) continue;
+    const now = trade(
+      world,
+      b,
+      master,
+      () => pacedTicks(world, b, auras, IMPORT_TICKS),
+      own !== undefined && boat === undefined,
     );
+    if (boat) voyage(world, b, boat.unit);
+    if (!master) continue;
     b.status = now.status;
     b.missing = now.missing;
     // Production has already let the average fall for this tick.

@@ -218,7 +218,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.powderMill]: () =>
     'Makes 2 gunpowder from 1 saltpetre, 1 sulfur and 1 charcoal. A harbour imports the saltpetre; a quarry digs the sulfur at a vent with no rock in reach.',
   [B.harbour]: () =>
-    `Imports saltpetre for ${SALTPETRE_PRICE} coin each (${saltpetreTenths(Policy.freeMarkets) / 10} under free markets), while your powder mills are short of it. With another harbour, boats take goods between them when that is quicker than walking.`,
+    `Imports saltpetre for ${SALTPETRE_PRICE} coin each (${saltpetreTenths(Policy.freeMarkets) / 10} under free markets), while your powder mills are short of it: its boat sails out to fetch each one. With another harbour, boats also take goods between them when that is quicker than walking.`,
   [B.teaPlantation]: () =>
     `Picked in spring and in summer: ${TEA_PER_YEAR} tea a year.`,
   [B.teaHouse]: () =>

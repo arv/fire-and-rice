@@ -445,10 +445,11 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             <h3>Imports</h3>
             <div>
               Saltpetre at {saltpetreTenths(me()?.economyPolicy ?? 0) / 10} coin
-              each, while your powder mills are short of it.
+              each, while your powder mills are short of it. Its boat sails out
+              to fetch each one.
             </div>
             <div class="faint">
-              Its boat carries up to {unitDef(UnitTypeId.boat).carry} goods to
+              It also carries up to {unitDef(UnitTypeId.boat).carry} goods to
               and from your other harbours, when that is quicker than walking.
             </div>
           </section>

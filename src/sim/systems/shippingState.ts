@@ -8,9 +8,10 @@
  * is of them (logisticsLedger.ts counts them).
  */
 import {addGoods, GOOD_IDS} from '../defs/goods.ts';
+import {NO_ID} from '../ids/types.ts';
 import type {EntityId, GoodId, Owner} from '../ids/types.ts';
 import {dict, int, list, oneOf, record, type Infer} from '../schema.ts';
-import type {Building, World} from '../world.ts';
+import {isDead, type Building, type Unit, type World} from '../world.ts';
 import {defineSlice, getSlice} from './system.ts';
 
 const CONSIGNMENT = record({
@@ -54,6 +55,36 @@ export const boatsSlice = defineSlice(
   dict(BOAT),
   () => new Map<EntityId, BoatState>(),
 );
+
+/** Whether a boat lies at its own harbour with nothing aboard. Only such a
+ * boat fetches imports, and while its harbour is buying it is out doing so
+ * (harbour.ts), though it is still put down as lying at home. */
+export function lyingAtHome(
+  world: World,
+  id: EntityId,
+  boat: BoatState,
+): boolean {
+  return (
+    boat.at === boat.home &&
+    boat.bound === NO_ID &&
+    !getSlice(world, cargoSlice).get(id)?.length
+  );
+}
+
+export interface OwnBoat {
+  unit: Unit;
+  state: BoatState;
+}
+
+/** Every boat that is afloat, by the harbour it belongs to. */
+export function boatsByHome(world: World): Map<EntityId, OwnBoat> {
+  const out = new Map<EntityId, OwnBoat>();
+  for (const [id, state] of getSlice(world, boatsSlice)) {
+    const unit = world.units.get(id);
+    if (unit && !isDead(unit)) out.set(state.home, {unit, state});
+  }
+  return out;
+}
 
 /** A carrier has set goods down on a harbour's quay. */
 export function putOnQuay(

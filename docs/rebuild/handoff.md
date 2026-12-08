@@ -72,6 +72,11 @@ This is the heart of the game; get it right before anything else.
   alone is fetched only for 3 goods or more.
 - **Harbours** let boats move goods between the player's own harbours, 10 goods
   per trip, faster than carriers over long coastal distances.
+- A harbour's boat also **fetches what the harbour buys** (Erik, 2026-12-08):
+  it sails out to sea as the coin is paid, about 15 s each way, and the
+  saltpetre is landed when it is back. Nothing is bought while the boat is
+  elsewhere, and a boat that has sailed comes home even if the harbour is
+  paused. Buying goes before taking on goods.
 
 ### Who decides where a good goes
 - Goods move on **demand**. Every building with inputs, every construction
@@ -226,7 +231,7 @@ Also unlocked at tier II: both **policy choices** (section 8).
 | Swordsmith | S | swordsmith + hammer (eats) | 1 steel + 1 charcoal → 1 sword | 90 s | 3 L, 3 S, 1 PI |
 | Smithy (matchlocks) | — | existing smithy | 2 pig iron + 1 charcoal → 1 matchlock | 90 s | (unlocks in existing smithies) |
 | Powder mill | S | miller | 1 saltpetre + 1 sulfur + 1 charcoal → 2 gunpowder | 90 s | 3 L, 3 S |
-| Harbour | L, coast | harbour master | boats between own harbours; **buys saltpetre** for 3 coin each | — | 6 L, 4 S |
+| Harbour | L, coast | harbour master | boats between own harbours; **buys saltpetre** for 3 coin each, which its boat sails out to fetch | — | 6 L, 4 S |
 | Tea plantation | M, hillside | farmer + sickle | seasonal: **6 tea per year** (spring + summer picks) | year | 3 L |
 | Tea house | S | tea master | 1 tea → ceremony: **+5 prestige**, promotes a samurai (rank 2→3 or 3→4) | 60 s | 3 L, 2 S, 5 C |
 | Castle town | L, next to a castle | merchants | **+2 coin/min**; market sales in its territory +25%; requires the *warrior class* policy | — | 8 L, 6 S, 20 C |

@@ -13,6 +13,10 @@ import {addGoods, goodCount} from '../defs/goods.ts';
  * nothing aboard it goes to fetch what has waited longest where no boat is
  * coming, and with nothing to fetch it goes home.
  *
+ * A boat also fetches what its own harbour imports (harbour.ts), and that
+ * comes first: with nothing aboard it makes for home when its harbour is
+ * about to buy, and takes on no goods there until it has been.
+ *
  * Only a harbour that is manned and not paused is given new goods. What is
  * already waiting or aboard is still carried.
  */
@@ -36,12 +40,15 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {aboutToBuy} from './harbour.ts';
 import {quayBound} from './logisticsJobs.ts';
 import {buildIn} from './logisticsLedger.ts';
 import {
+  boatsByHome,
   boatsSlice,
   cargoSlice,
   loadOf,
+  lyingAtHome,
   quaySlice,
   type BoatState,
   type Consignment,
@@ -97,11 +104,7 @@ export function passageCost(
 /** A new boat for each manned harbour that has none. */
 function launch(world: World): void {
   const boats = getSlice(world, boatsSlice);
-  const homes = new Set<EntityId>();
-  for (const [id, boat] of boats) {
-    const unit = world.units.get(id);
-    if (unit && !isDead(unit)) homes.add(boat.home);
-  }
+  const homes = boatsByHome(world);
   for (const b of world.buildings.values()) {
     if (!isStanding(b) || homes.has(b.id) || !workerOf(world, b)) continue;
     const at = berth(world, b);
@@ -212,7 +215,13 @@ function toFetch(world: World, unit: Unit): Building | undefined {
     for (const [other, boat] of boats) {
       if (other === unit.id) continue;
       const empty = (cargo.get(other)?.length ?? 0) === 0;
-      if (boat.at === id || (boat.bound === id && empty)) taken += carry;
+      // One that is out fetching an import takes nothing from its quay.
+      const out =
+        lyingAtHome(world, other, boat) &&
+        (harbourAt(world, boat.home)?.cycleTicks ?? 0) > 0;
+      if (!out && (boat.at === id || (boat.bound === id && empty))) {
+        taken += carry;
+      }
     }
     if (loadOf(lines) <= taken) continue;
     const since = lines[0]!.since;
@@ -235,6 +244,11 @@ function atQuay(
   cargo: Consignment[],
 ): void {
   if (cargo[0]?.to === harbour.id) unload(world, harbour, cargo);
+  const home = harbourAt(world, boat.home);
+  if (cargo.length === 0 && home && aboutToBuy(world, home)) {
+    if (home.id !== harbour.id) setSail(world, unit, boat, home);
+    return;
+  }
   load(world, harbour, cargo);
   const first = cargo[0];
   if (first) {
@@ -256,7 +270,6 @@ function atQuay(
     if (fetch.id !== harbour.id) setSail(world, unit, boat, fetch);
     return;
   }
-  const home = harbourAt(world, boat.home);
   if (home && home.id !== harbour.id) setSail(world, unit, boat, home);
 }
 
@@ -300,6 +313,8 @@ function tickBoat(world: World, unit: Unit, boat: BoatState): void {
     }
     return;
   }
+  // Out fetching an import: its harbour moves it (harbour.ts).
+  if (home.cycleTicks > 0 && lyingAtHome(world, unit.id, boat)) return;
   unit.action = Action.idle;
   const here = harbourAt(world, boat.at);
   if (here) atQuay(world, unit, boat, here, cargo);
@@ -321,13 +336,10 @@ export function boatOf(
   world: World,
   harbour: EntityId,
 ): {unit: Unit; state: BoatState; load: number} | undefined {
-  for (const [id, state] of getSlice(world, boatsSlice)) {
-    const unit = world.units.get(id);
-    if (state.home !== harbour || !unit || isDead(unit)) continue;
-    const load = loadOf(getSlice(world, cargoSlice).get(id) ?? []);
-    return {unit, state, load};
-  }
-  return undefined;
+  const own = boatsByHome(world).get(harbour);
+  if (!own) return undefined;
+  const load = loadOf(getSlice(world, cargoSlice).get(own.unit.id) ?? []);
+  return {...own, load};
 }
 
 export function shippingSystem(): System {

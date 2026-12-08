@@ -120,7 +120,10 @@
  * 133: a seat opens with no ashigaru (START_ASHIGARU 0, was 5), and the
  * House Laws mission keeps 11 spears in store for its 10 instead of 6.
  *
+ * 134: a harbour's boat fetches the saltpetre the harbour buys: it sails out
+ * and back over the buying, and buying waits for a boat that is elsewhere.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 133;
+export const REPLAY_VERSION = 134;

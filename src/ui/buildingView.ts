@@ -77,7 +77,7 @@ function recipeOf(b: BuildingSnap): RecipeDef | undefined {
 function ownWords(b: BuildingSnap, status: BuildingStatus): string | null {
   if (b.state !== BuildingState.built) return null;
   if (b.type === BuildingTypeId.harbour && status === Status.ok) {
-    return b.progress01 > 0 ? 'Buying saltpetre' : 'No saltpetre wanted';
+    return b.progress01 > 0 ? 'Boat out for saltpetre' : 'Not buying just now';
   }
   if (b.type === BuildingTypeId.forester && status === Status.noResource) {
     return 'Nowhere to plant';

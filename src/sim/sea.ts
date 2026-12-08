@@ -157,3 +157,45 @@ export function seaRoute(
   }
   return route;
 }
+
+/**
+ * The way a boat goes to fetch something from over the sea: the tiles from a
+ * berth as far out as `range` of sailing allows, and of the ends that far the
+ * one nearest the edge of the map. Empty with nowhere to go.
+ */
+export function offingRoute(
+  world: World,
+  berth: number,
+  range: number,
+): readonly number[] {
+  const routes = derived(
+    world,
+    `offing:${range}`,
+    () => new Map<number, number[]>(),
+  );
+  const known = routes.get(berth);
+  if (known) return known;
+  const {size} = world.map;
+  const field = fieldTo(world, berth);
+  let far = 0;
+  for (const cost of field) if (cost <= range && cost > far) far = cost;
+  let end = berth;
+  let nearest = Infinity;
+  for (let idx = 0; idx < field.length; idx++) {
+    const cost = field[idx]!;
+    // Ends within one step of the furthest are all as far.
+    if (cost > far || cost <= far - STEP_COST_DIAGONAL) continue;
+    const x = idx % size;
+    const y = (idx / size) | 0;
+    const toEdge = Math.min(x, y, size - 1 - x, size - 1 - y);
+    if (toEdge < nearest) {
+      end = idx;
+      nearest = toEdge;
+    }
+  }
+  // Found from the far end, and turned about: sea steps go both ways.
+  const back = seaRoute(world, end, berth) ?? [];
+  const route = back.length ? [...back.slice(0, -1).reverse(), end] : [];
+  routes.set(berth, route);
+  return route;
+}

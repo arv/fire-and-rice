@@ -6,6 +6,7 @@ import {checkInvariants} from '../debug/invariants.ts';
 import {spawnSettlers} from '../debug/scenario.ts';
 import {buildingDef} from '../defs/buildings.ts';
 import {addGoods, goodCount, totalGoods} from '../defs/goods.ts';
+import {IMPORT_TICKS} from '../defs/market.ts';
 import {unitDef} from '../defs/units.ts';
 import {footprintOf, placementProblem} from '../footprint.ts';
 import {hashWorld} from '../hash.ts';
@@ -17,7 +18,7 @@ import type {BuildingTypeId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
 import {isCoast, playMin} from '../map.ts';
 import {deserializeWorld, serializeWorld} from '../save.ts';
-import {berthOf, seaRoute, seaSide} from '../sea.ts';
+import {berthOf, offingRoute, seaRoute, seaSide} from '../sea.ts';
 import {bareWorld, run} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
 import {
@@ -130,6 +131,16 @@ describe('a harbour on the coast', () => {
     world.map.sea[lake] = 1;
     expect(seaRoute(world, a, lake)).toBeNull();
     expect(passageCost(world, west, east)).toBeGreaterThan(0);
+  });
+
+  it('finds its way out to sea as far as it is asked to', () => {
+    const {world, west} = strait();
+    const at = berthOf(world.map, footprintOf(west));
+    const short = offingRoute(world, at, 50);
+    const long = offingRoute(world, at, 200);
+    expect(short.length).toBeLessThanOrEqual(5);
+    expect(long.length).toBeGreaterThan(short.length);
+    expect(offingRoute(world, at, 50)).toEqual(short);
   });
 
   it('gets a boat once it is manned', () => {
@@ -332,5 +343,97 @@ describe('boats', () => {
       clean(s.world);
     }
     expect(checkLedger(s.world, mark)).toEqual([]);
+  });
+});
+
+describe('a boat fetching saltpetre', () => {
+  /** The strait, its harbours manned, with a powder mill and coin for it. */
+  function wanting(): Strait & {home: () => number} {
+    const s = strait();
+    run(s.world, MINUTE);
+    placeBuilding(s.world, B.powderMill, 0, s.p0 + 60, s.p0 + 26, {
+      built: true,
+    });
+    addGoods(s.hq.stock, Good.coin, 60);
+    return {...s, home: () => berthOf(s.world.map, footprintOf(s.east))};
+  }
+
+  /** How far the east harbour's boat is from its berth, in tiles. */
+  function away(s: ReturnType<typeof wanting>): number {
+    const {unit} = boatOf(s.world, s.east.id)!;
+    const {size} = s.world.map;
+    const at = s.home();
+    return Math.hypot(
+      unit.x - ((at % size) + 0.5),
+      unit.y - (((at / size) | 0) + 0.5),
+    );
+  }
+
+  /** Run until the east harbour has paid and its boat is on its way. */
+  function setOut(s: ReturnType<typeof wanting>): void {
+    for (let t = 0; t < 3 * MINUTE; t++) {
+      tickWorld(s.world, []);
+      if (s.east.cycleTicks > 0) return;
+    }
+    throw new Error('never bought');
+  }
+
+  const saltpetre = (b: Building): number =>
+    goodCount(b.outputs, Good.saltpetre);
+
+  it('sails out and back, and lands it only when home', () => {
+    const s = wanting();
+    setOut(s);
+    const mark = markLedger(s.world);
+    let furthest = 0;
+    while (s.east.cycleTicks > 0) {
+      expect(saltpetre(s.east)).toBe(0);
+      furthest = Math.max(furthest, away(s));
+      tickWorld(s.world, []);
+      clean(s.world);
+    }
+    expect(furthest).toBeGreaterThan(10);
+    expect(away(s)).toBe(0);
+    expect(saltpetre(s.east)).toBe(1);
+    expect(checkLedger(s.world, mark)).toEqual([]);
+  });
+
+  it('comes home though its harbour is paused meanwhile', () => {
+    const s = wanting();
+    setOut(s);
+    run(s.world, IMPORT_TICKS / 2);
+    s.east.paused = true;
+    run(s.world, IMPORT_TICKS);
+    expect(s.east.cycleTicks).toBe(0);
+    expect(away(s)).toBe(0);
+  });
+
+  it('is waited for: nothing is bought while it is elsewhere', () => {
+    const s = wanting();
+    const {unit, state} = boatOf(s.world, s.east.id)!;
+    // As if it lay at the other harbour with nowhere to go yet.
+    state.at = s.west.id;
+    // The coin is already there, so only the boat is to be waited for.
+    addGoods(s.east.inputs, Good.coin, 6);
+    const there = berthOf(s.world.map, footprintOf(s.west));
+    unit.x = (there % s.world.map.size) + 0.5;
+    unit.y = ((there / s.world.map.size) | 0) + 0.5;
+    for (let t = 0; t < 3 * MINUTE && s.east.cycleTicks === 0; t++) {
+      tickWorld(s.world, []);
+    }
+    expect(s.east.cycleTicks).toBeGreaterThan(0);
+    // Paid only once the boat was back at its own berth.
+    expect(state.at).toBe(s.east.id);
+    expect(away(s)).toBeLessThan(1);
+  });
+
+  it('is on the same way after a save', () => {
+    const s = wanting();
+    setOut(s);
+    run(s.world, IMPORT_TICKS / 3);
+    const copy = deserializeWorld(serializeWorld(s.world));
+    run(s.world, IMPORT_TICKS);
+    run(copy, IMPORT_TICKS);
+    expect(hashWorld(copy)).toBe(hashWorld(s.world));
   });
 });
