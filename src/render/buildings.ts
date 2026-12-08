@@ -54,6 +54,10 @@ import {
   HAUL_MOST,
   putDown,
   settle,
+  settleFeed,
+  takesOf,
+  takeUp,
+  draw,
   type Burn,
   type HaulPile,
 } from './carryOut.ts';
@@ -564,9 +568,10 @@ export class Buildings implements Piles, HaulPile {
               if (out === goods) out = {...goods};
               out[c.good] = Math.max(0, goodCount(out, c.good) + c.delta);
             }
-            if (burn && kind === Pile.outputs) {
-              for (const good of new Set(burn.gives)) {
-                const n = burnAdjust(burn, good);
+            if (burn) {
+              const its = kind === Pile.outputs ? burn.gives : burn.takes;
+              for (const good of new Set(its)) {
+                const n = burnAdjust(burn, kind, good);
                 if (n === 0) continue;
                 if (out === goods) out = {...goods};
                 out[good] = Math.max(0, goodCount(out, good) + n);
@@ -594,6 +599,12 @@ export class Buildings implements Piles, HaulPile {
       Math.abs(dx * out[0] + dz * out[1]) < half;
     const under = heightAt(this.#map, x, z);
     return inside ? Math.max(under, floor) : under;
+  }
+
+  takeUp(burn: Burn): void {
+    takeUp(burn);
+    const entry = this.#doors.get(tileKey(burn.doorX, burn.doorY));
+    if (entry) this.#lay(entry);
   }
 
   setDown(burn: Burn): void {
@@ -625,6 +636,11 @@ export class Buildings implements Piles, HaulPile {
         landed: false,
         since: now,
         settles: 0,
+        takes: takesOf(b.type),
+        drawn: false,
+        drawnAt: now,
+        fed: 0,
+        feeds: 0,
       };
       this.#burns.set(b.id, burn);
       this.#started.set(burn, {at: now, progress01: b.progress01});
@@ -633,6 +649,13 @@ export class Buildings implements Piles, HaulPile {
     let rose = false;
     for (const [good, n] of goodEntries(b.outputs)) {
       if (was && n > goodCount(was.outputs, good)) rose = true;
+    }
+    // Only a burn's beginning takes logs off the input pile.
+    for (const good of new Set(burn.takes)) {
+      if (was && goodCount(b.inputs, good) < goodCount(was.inputs, good)) {
+        draw(burn, now);
+        break;
+      }
     }
     if (rose) {
       burn.landed = true;
@@ -702,8 +725,9 @@ export class Buildings implements Piles, HaulPile {
   onPile(
     doorX: number,
     doorY: number,
-    pile: typeof Pile.outputs,
+    pile: PileId,
     good: GoodId,
+    index: number,
     fromX: number,
     fromZ: number,
     out: PileSlot,
@@ -713,8 +737,8 @@ export class Buildings implements Piles, HaulPile {
       doorY,
       pile,
       good,
-      0,
-      1,
+      index,
+      index < 0 ? 0 : 1,
       fromX,
       fromZ,
       0,
@@ -1075,14 +1099,19 @@ export class Buildings implements Piles, HaulPile {
     }
     this.#waiting.length = 0;
     this.#now = nowMs / 1000;
-    // Not seen brought out in time: on the pile as the sim has it.
+    // Not seen brought out, or taken up, in time: on the piles as the sim
+    // has them.
     for (const [id, burn] of this.#burns) {
+      const unfed = burn.drawn && this.#tick - burn.drawnAt > HAUL_MOST;
+      if (unfed) settleFeed(burn);
       const late = burn.landed
         ? this.#tick - burn.since > HAUL_MOST
         : burn.down > 0 && this.#tick - burn.endsAt > HAUL_MOST;
-      if (!late) continue;
-      settle(burn, this.#tick);
-      this.#started.set(burn, {at: this.#tick, progress01: burn.progress01});
+      if (!late && !unfed) continue;
+      if (late) {
+        settle(burn, this.#tick);
+        this.#started.set(burn, {at: this.#tick, progress01: burn.progress01});
+      }
       const entry = this.#shown.get(id);
       if (entry) this.#lay(entry);
     }

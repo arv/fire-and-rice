@@ -1,12 +1,16 @@
 /**
- * A charcoal burner bringing out what a burn gives. The sim puts a burn's
- * charcoal and ash on the kiln's pile in the tick it ends, with nobody
- * carrying them. The view has the burner rake the mouth out as the burn
- * draws to its end, and take each good up from the heap the rake leaves at
- * his feet and carry it to the pile: the first a little ahead of the sim,
- * the last held over its place on the pile until the sim has it there. The
- * sim never hears of it.
+ * A charcoal burner bringing out what a burn gives, and fetching the wood
+ * it takes. The sim puts a burn's charcoal and ash on the kiln's pile in the
+ * tick it ends, and takes its logs off the input pile in the tick it begins,
+ * with nobody carrying either. The view has the burner rake the mouth out as
+ * the burn draws to its end, and take each good up from the heap the rake
+ * leaves at his feet and carry it to the pile: the first a little ahead of
+ * the sim, the last held over its place on the pile until the sim has it
+ * there. When the next burn begins its logs stay on the input pile until he
+ * takes each up and carries it to the wood stacked where he works, which
+ * his feeding takes from. The sim never hears of it.
  */
+import {FIRE_WORK} from '../../tools/art/recipes/fireWork.ts';
 import {METRES_PER_TILE} from '../../tools/art/recipes/types.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {goodEntries} from '../sim/defs/goods.ts';
@@ -18,6 +22,7 @@ import type {
   BuildingTypeId as TypeId,
   EntityId,
   GoodId,
+  PileId,
 } from '../sim/ids/types.ts';
 import {hoistFor, stoopFor} from './art/carryClips.ts';
 import {hoistAt, smooth, type Hands} from './handover.ts';
@@ -42,6 +47,16 @@ export function givesOf(type: TypeId): GoodId[] {
   return gives;
 }
 
+/** The wood a burn of the building takes, one by one. */
+export function takesOf(type: TypeId): GoodId[] {
+  const takes: GoodId[] = [];
+  const recipe = buildingDef(type).recipes[0];
+  for (const [good, n] of goodEntries(recipe?.inputs ?? {})) {
+    for (let i = 0; i < n; i++) takes.push(good);
+  }
+  return takes;
+}
+
 const TICKS_PER_SECOND = 1000 / TICK_MS;
 /** Ticks before a burn ends at which its worker sets to raking the mouth
  * out, and at which he begins to bring out what it gives. */
@@ -49,7 +64,8 @@ export const RAKE_LEAD = 11 * TICKS_PER_SECOND;
 export const CARRY_LEAD = 6 * TICKS_PER_SECOND;
 
 /** Ticks after which a burn's goods are on the pile as the sim has them,
- * whether or not anybody was seen to bring them out. */
+ * whether or not anybody was seen to bring them out; and its logs off the
+ * input pile, whether or not anybody was seen to take them up. */
 export const HAUL_MOST = 20 * TICKS_PER_SECOND;
 
 /** A burn as the view follows it, for its worker to bring out what it gives. */
@@ -71,18 +87,34 @@ export interface Burn {
   /** How many times its goods were put on the pile without him: a trip
    * begun before the last of them is over. */
   settles: number;
+  /** What it takes, in the order fetched. */
+  takes: readonly GoodId[];
+  /** Whether the sim has taken them off the input pile, and at which tick;
+   * how many of them its worker has taken up from there since. */
+  drawn: boolean;
+  drawnAt: number;
+  fed: number;
+  /** How many times its logs left the input pile without him. */
+  feeds: number;
 }
 
-/** How many more of `good` are drawn on the pile of a burn's goods than
- * the sim has there: those set down ahead of it, less those it has that are
- * still to be brought out. */
-export function burnAdjust(burn: Burn, good: GoodId): number {
+/** How many more of `good` are drawn on a pile of a burn's building than
+ * the sim has there. On the goods' pile: those set down ahead of it, less
+ * those it has that are still to be brought out. On the input pile: the
+ * logs it has taken that are still to be taken up. */
+export function burnAdjust(burn: Burn, pile: PileId, good: GoodId): number {
   let n = 0;
-  burn.gives.forEach((g, i) => {
-    if (g !== good) return;
-    if (!burn.landed && i < burn.down) n++;
-    if (burn.landed && i >= burn.down) n--;
-  });
+  if (pile === Pile.outputs) {
+    burn.gives.forEach((g, i) => {
+      if (g !== good) return;
+      if (!burn.landed && i < burn.down) n++;
+      if (burn.landed && i >= burn.down) n--;
+    });
+  } else if (pile === Pile.inputs && burn.drawn) {
+    burn.takes.forEach((g, i) => {
+      if (g === good && i >= burn.fed) n++;
+    });
+  }
   return n;
 }
 
@@ -109,6 +141,37 @@ export function putDown(burn: Burn): boolean {
   return true;
 }
 
+/** The sim has taken a burn's logs off the input pile: there they stay
+ * until its worker takes each up. */
+export function draw(burn: Burn, tick: number): void {
+  if (burn.drawn) settleFeed(burn);
+  burn.drawn = true;
+  burn.drawnAt = tick;
+  burn.fed = 0;
+}
+
+/** Takes a burn's logs off the input pile as the sim has them, nobody seen
+ * to take them up: any trip under way for them is over. */
+export function settleFeed(burn: Burn): void {
+  burn.drawn = false;
+  burn.fed = 0;
+  burn.feeds++;
+}
+
+/** One more of a burn's logs is taken up off the input pile. */
+export function takeUp(burn: Burn): void {
+  burn.fed++;
+  if (burn.fed >= burn.takes.length) {
+    burn.drawn = false;
+    burn.fed = 0;
+  }
+}
+
+/** Whether a burn's worker has logs to fetch. */
+export function fetching(burn: Burn): boolean {
+  return burn.drawn && burn.fed < burn.takes.length;
+}
+
 /** Whether a burn's worker is due to bring out what it gives at `tick`. */
 export function bringingOut(burn: Burn, tick: number): boolean {
   return (
@@ -117,27 +180,30 @@ export function bringingOut(burn: Burn, tick: number): boolean {
   );
 }
 
-/** What the pile is to its burner: where a good will lie, and that one is
- * set down there. */
+/** What the piles are to their burner: where a good lies or will, that one
+ * is set down on the goods' pile, and that one is taken up off the input
+ * pile. */
 export interface HaulPile {
-  /** Where a good will lie on the pile before the door on that tile, its
-   * handler coming from (`fromX`, `fromZ`): false if it has no place there
-   * to be drawn, or the building is not in sight. */
+  /** Where a good lies in the pile before the door on that tile (`index`
+   * -1 the last of it there), or will (0 the next set down), its handler
+   * coming from (`fromX`, `fromZ`): false if it has no place there to be
+   * drawn, or the building is not in sight. */
   onPile(
     doorX: number,
     doorY: number,
-    pile: typeof Pile.outputs,
+    pile: PileId,
     good: GoodId,
+    index: number,
     fromX: number,
     fromZ: number,
     out: PileSlot,
   ): boolean;
-  /** The next of a burn's goods is on the pile now. */
   setDown(burn: Burn): void;
+  takeUp(burn: Burn): void;
 }
 
-/** Going to the heap, bent to a load, up with it, carrying it, bent to set
- * it down, coming up empty-handed. */
+/** Going to the load, bent to it, up with it, carrying it, bent to set it
+ * down, coming up empty-handed. */
 const TO_HEAP = 0;
 const REACHING = 1;
 const LIFTING = 2;
@@ -154,22 +220,36 @@ const TAKE = 0.06;
 const BODY = 0.45;
 const BODY_HEAVY = 0.55;
 const TICK = TICK_MS / 1000;
+/** The top of the wood stacked beside the burner, from where he works: to
+ * his left, up, ahead, in metres (FIRE_WORK.kilnWood). */
+const WOOD: readonly [number, number, number] = FIRE_WORK.kilnWood;
+
+/** Bringing a burn's goods out, or fetching its wood in. */
+const OUT = 0;
+const IN = 1;
 
 interface Trip extends Hands {
   slots: PileSlot[];
   burn: Burn;
-  /** Which of its gives it brings. */
+  kind: typeof OUT | typeof IN;
+  /** Which of its gives it brings, or of its takes it fetches. */
   nth: number;
-  /** The burn's settles when it began. */
-  settles: number;
+  /** The burn's settles, or feeds, when it began. */
+  round: number;
+  /** Over: the next is chosen afresh. */
+  done: boolean;
   phase: number;
   /** Seconds of game time until the phase is due to end. */
   left: number;
   /** How far down it is, 0..1. */
   down: number;
-  /** The heap at its feet, and where its load will lie on the pile. */
+  /** The heap at its feet, where its load lies or will on a pile, and the
+   * wood stack. */
   heap: PileSlot;
   onPile: PileSlot;
+  wood: PileSlot;
+  /** Whether the input pile has the log it fetches, as last asked. */
+  from: boolean;
   seen: number;
 }
 
@@ -218,24 +298,19 @@ export class CarryOut {
     dt: number,
   ): Hands | null {
     let t = this.#trips.get(id);
-    // A new burn, or this one's goods on the pile some other way.
-    const set = t && t.phase === RISING ? 1 : 0;
-    if (
-      t &&
-      (t.burn !== burn || t.settles !== burn.settles || t.nth + set < burn.down)
-    ) {
-      t = undefined;
-    }
+    if (t && (t.done || t.burn !== burn || stale(t))) t = undefined;
     if (!t) {
-      if (!bringingOut(burn, tick)) {
+      const kind = bringingOut(burn, tick) ? OUT : fetching(burn) ? IN : null;
+      if (kind === null) {
         this.#trips.delete(id);
         return null;
       }
-      t = fresh(burn);
+      t = fresh(burn, kind);
       this.#trips.set(id, t);
     }
     t.seen = this.#frame;
-    t.good = burn.gives[t.nth]!;
+    const out = t.kind === OUT;
+    t.good = out ? burn.gives[t.nth]! : burn.takes[t.nth]!;
     // The heap the rake leaves at his feet, before the mouth.
     const heap = t.heap;
     heap.x = at.x + Math.sin(at.heading) * REACH;
@@ -245,33 +320,70 @@ export class CarryOut {
     heap.standX = at.x;
     heap.standZ = at.y;
     heap.heading = at.heading;
-    // Where it will lie on the pile, until it lies there.
-    const found =
-      t.phase < CARRYING ||
-      t.phase === RISING ||
-      this.#pile.onPile(
-        burn.doorX,
-        burn.doorY,
-        Pile.outputs,
-        t.good,
-        at.x,
-        at.y,
-        t.onPile,
-      );
-    const slot = t.phase < CARRYING || !found ? heap : t.onPile;
+    // The wood stacked at his side, from where he works.
+    const wood = t.wood;
+    const c = Math.cos(at.heading);
+    const n = Math.sin(at.heading);
+    wood.x = at.x + (WOOD[0] * c + WOOD[2] * n) / METRES_PER_TILE;
+    wood.z = at.y + (WOOD[2] * c - WOOD[0] * n) / METRES_PER_TILE;
+    wood.y = at.floor + WOOD[1] / METRES_PER_TILE;
+    wood.turn = at.heading + Math.PI / 2;
+    wood.standX = at.x;
+    wood.standZ = at.y;
+    wood.heading = Math.atan2(wood.x - at.x, wood.z - at.y);
+    let slot: PileSlot;
+    let found: boolean;
+    if (out) {
+      // From the heap to where it will lie on the pile, until it lies there.
+      found =
+        t.phase < CARRYING ||
+        t.phase === RISING ||
+        this.#pile.onPile(
+          burn.doorX,
+          burn.doorY,
+          Pile.outputs,
+          t.good,
+          0,
+          at.x,
+          at.y,
+          t.onPile,
+        );
+      slot = t.phase < CARRYING || !found ? heap : t.onPile;
+    } else {
+      // From the top of the input pile, where it lies until he has it, to
+      // the wood stack.
+      if (t.phase === TO_HEAP) {
+        t.from = this.#pile.onPile(
+          burn.doorX,
+          burn.doorY,
+          Pile.inputs,
+          t.good,
+          -1,
+          at.x,
+          at.y,
+          t.onPile,
+        );
+      }
+      found = t.phase >= CARRYING || t.from;
+      slot = t.phase >= CARRYING ? wood : t.from ? t.onPile : heap;
+    }
     t.offX = slot.standX - simX;
     t.offZ = slot.standZ - simZ;
     const there =
       Math.hypot(drawnX - slot.standX, drawnZ - slot.standZ) <= AT_STAND;
     const times = handlingOf(t.good, true);
     t.left = Math.max(0, t.left - dt);
-    // The last of them is held over its place until the sim has it there.
-    const last = t.nth === burn.gives.length - 1;
+    // The last of its goods is held over its place until the sim has it
+    // there.
+    const last = out && t.nth === burn.gives.length - 1;
+    const many = out ? burn.gives.length : burn.takes.length;
 
     // On to the next phase when this one is done.
-    if (t.phase === TO_HEAP && there) {
+    if (t.phase === TO_HEAP && there && found) {
       t.phase = REACHING;
       t.left = times.reach * TICK;
+      // His hands are on it: it is no longer the input pile's.
+      if (!out) this.#pile.takeUp(burn);
     } else if (t.phase === REACHING && t.left === 0) {
       t.phase = LIFTING;
       t.left = times.lift * TICK;
@@ -286,18 +398,18 @@ export class CarryOut {
       found &&
       (!last || burn.landed)
     ) {
-      // His hands leave it: it is the pile's.
-      this.#pile.setDown(burn);
+      // His hands leave it: it is the pile's, or the stack's.
+      if (out) this.#pile.setDown(burn);
       t.phase = RISING;
       t.left = RISE;
     } else if (t.phase === RISING && t.left === 0) {
-      if (t.nth + 1 >= burn.gives.length) {
-        this.#trips.delete(id);
-        return null;
+      if (t.nth + 1 >= many) {
+        t.done = true;
+      } else {
+        t.nth++;
+        t.good = out ? burn.gives[t.nth]! : burn.takes[t.nth]!;
+        t.phase = TO_HEAP;
       }
-      t.nth++;
-      t.good = burn.gives[t.nth]!;
-      t.phase = TO_HEAP;
     }
 
     // Down to the load, or up from it, to be there as the phase ends.
@@ -307,7 +419,9 @@ export class CarryOut {
 
     const held = t.phase >= LIFTING && t.phase <= LOWERING;
     const feet =
-      slot === heap ? at.floor : this.#ground(slot.standX, slot.standZ);
+      slot.standX === at.x && slot.standZ === at.y
+        ? at.floor
+        : this.#ground(slot.standX, slot.standZ);
     const up = (slot.y - feet + this.#height(t.good)) * METRES_PER_TILE;
     const body = isHeavy(t.good) ? BODY_HEAVY : BODY;
     t.lift = smooth(t.down);
@@ -316,7 +430,7 @@ export class CarryOut {
     if (t.phase === REACHING) t.taken = 0;
     else if (t.phase === LOWERING) t.taken = Math.min(t.taken, t.left / TAKE);
     else if (held) t.taken = Math.min(1, t.taken + dt / TAKE);
-    t.count = held || t.phase === REACHING ? 1 : 0;
+    t.count = (held || t.phase === REACHING) && !t.done ? 1 : 0;
     t.slots[0] = slot;
     t.busy = t.phase !== TO_HEAP && t.phase !== CARRYING;
     // Faced to the load once there.
@@ -328,9 +442,21 @@ export class CarryOut {
   }
 }
 
-function fresh(burn: Burn): Trip {
+/** Whether its goods, or logs, went to their pile some other way since it
+ * began, or the one it handles is no longer to be handled. */
+function stale(t: Trip): boolean {
+  const {burn} = t;
+  if (t.kind === OUT) {
+    const set = t.phase === RISING ? 1 : 0;
+    return t.round !== burn.settles || t.nth + set < burn.down;
+  }
+  return t.round !== burn.feeds;
+}
+
+function fresh(burn: Burn, kind: typeof OUT | typeof IN): Trip {
+  const nth = kind === OUT ? burn.down : burn.fed;
   return {
-    good: burn.gives[burn.down]!,
+    good: kind === OUT ? burn.gives[nth]! : burn.takes[nth]!,
     offX: 0,
     offZ: 0,
     near: 1,
@@ -343,13 +469,17 @@ function fresh(burn: Burn): Trip {
     taken: 0,
     slots: [emptySlot()],
     burn,
-    nth: burn.down,
-    settles: burn.settles,
+    kind,
+    nth,
+    round: kind === OUT ? burn.settles : burn.feeds,
+    done: false,
     phase: TO_HEAP,
     left: 0,
     down: 0,
     heap: emptySlot(),
     onPile: emptySlot(),
+    wood: emptySlot(),
+    from: false,
     seen: 0,
   };
 }

@@ -2,15 +2,20 @@ import {describe, expect, it} from 'vitest';
 import {TICK_MS} from '../sim/defs/time.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
+import * as Pile from '../sim/ids/pileIdEnum.ts';
 import {
   bringingOut,
   burnAdjust,
   CarryOut,
   CARRY_LEAD,
+  draw,
   givesOf,
   putDown,
   RAKE_LEAD,
   settle,
+  settleFeed,
+  takesOf,
+  takeUp,
   type Burn,
   type HaulPile,
 } from './carryOut.ts';
@@ -45,18 +50,25 @@ const burnOf = (endsAt: number): Burn => ({
   landed: false,
   since: 0,
   settles: 0,
+  takes: [Good.log, Good.log],
+  drawn: false,
+  drawnAt: 0,
+  fed: 0,
+  feeds: 0,
 });
 
-/** A pile half a tile out from the door that counts what is set down. */
+/** The goods' pile half a tile out from the door, and the input pile half
+ * a tile the other way, which count what is set down and taken up. */
 function pileOf(): HaulPile {
   return {
-    onPile(_x, _y, _pile, _good, _fromX, _fromZ, out) {
+    onPile(_x, _y, pile, _good, _index, _fromX, _fromZ, out) {
+      const x = pile === Pile.outputs ? 10.5 : 9.5;
       Object.assign(out, {
-        x: 10.5,
+        x,
         y: 0,
         z: 21.3,
         turn: 0,
-        standX: 10.5,
+        standX: x,
         standZ: 21.15,
         heading: 0,
       } satisfies PileSlot);
@@ -65,6 +77,9 @@ function pileOf(): HaulPile {
     setDown(burn) {
       burn.down++;
     },
+    takeUp(burn) {
+      takeUp(burn);
+    },
   };
 }
 
@@ -72,16 +87,23 @@ interface Frame {
   now: number;
   /** In hand, or 0. */
   held: number;
-  /** How many were on the pile by then. */
+  /** How many were on the pile by then, and taken off the input pile. */
   down: number;
+  fed: number;
   x: number;
   z: number;
 }
 
 /** A burner at `post` walked to where he is told, at the pace he would be,
  * from `from` to `to` game seconds; the sim puts the goods on the pile at
- * `lands`. */
-function watch(burn: Burn, from: number, to: number, lands: number): Frame[] {
+ * `lands`, and takes the next burn's logs off the input pile at `draws`. */
+function watch(
+  burn: Burn,
+  from: number,
+  to: number,
+  lands: number,
+  draws = Infinity,
+): Frame[] {
   const carry = new CarryOut(
     pileOf(),
     () => 0.1,
@@ -93,7 +115,11 @@ function watch(burn: Burn, from: number, to: number, lands: number): Frame[] {
   const frames: Frame[] = [];
   const dt = 1 / 30;
   for (let now = from; now < to; now += dt) {
-    if (now >= lands && !burn.landed) burn.landed = true;
+    if (now >= lands && !burn.landed && burn.down < 2) burn.landed = true;
+    if (now >= draws) {
+      draw(burn, Math.floor(now * SECOND));
+      draws = Infinity;
+    }
     carry.begin();
     const tick = Math.floor(now * SECOND);
     const hands = carry.step(1, burn, at, tick, 10.5, 20.5, x, z, dt);
@@ -101,6 +127,7 @@ function watch(burn: Burn, from: number, to: number, lands: number): Frame[] {
       now,
       held: hands && hands.count > 0 && hands.taken === 1 ? hands.good : 0,
       down: burn.down,
+      fed: burn.fed,
       x,
       z,
     });
@@ -179,7 +206,7 @@ describe('CarryOut', () => {
     expect(carry.step(1, burn, at, tick, 10.5, 20.5, at.x, at.y, 0.1)).toBe(
       null,
     );
-    expect(burnAdjust(burn, Good.charcoal)).toBe(0);
+    expect(burnAdjust(burn, Pile.outputs, Good.charcoal)).toBe(0);
   });
 
   it('sets nothing down while the pile has no place for it', () => {
@@ -218,6 +245,67 @@ describe('CarryOut', () => {
     expect(bringingOut(burn, tick)).toBe(false);
   });
 
+  it('fetches each log the burn takes, after bringing its goods out', () => {
+    expect(takesOf(B.charcoalKiln)).toEqual([Good.log, Good.log]);
+    const burn = burnOf(100);
+    // The goods land, and the next burn takes its logs a tick later.
+    const frames = watch(burn, 90, 130, 100, 100.1);
+    const held = frames.map(f => f.held);
+    const runs = held.filter((g, i) => g !== held[i - 1]);
+    expect(runs).toEqual([
+      0,
+      Good.ash,
+      0,
+      Good.charcoal,
+      0,
+      Good.log,
+      0,
+      Good.log,
+      0,
+    ]);
+    // Each log is taken up at the input pile and carried to the wood stack
+    // at his side, from where he works.
+    const logs = frames.filter(f => f.held === Good.log);
+    expect(Math.hypot(logs[0]!.x - 9.5, logs[0]!.z - 21.15)).toBeLessThan(0.05);
+    const at = postSpot(post, 0, true);
+    expect(
+      Math.hypot(logs.at(-1)!.x - at.x, logs.at(-1)!.z - at.y),
+    ).toBeLessThan(0.05);
+    // None is left on the input pile for him, and none taken up twice.
+    expect(burn).toMatchObject({drawn: false, fed: 0, feeds: 0});
+    expect(Math.max(...frames.map(f => f.fed))).toBe(1);
+  });
+
+  it('draws on the input pile the logs not yet taken up', () => {
+    const burn = burnOf(Infinity);
+    expect(burnAdjust(burn, Pile.inputs, Good.log)).toBe(0);
+    draw(burn, 0);
+    expect(burnAdjust(burn, Pile.inputs, Good.log)).toBe(2);
+    takeUp(burn);
+    expect(burnAdjust(burn, Pile.inputs, Good.log)).toBe(1);
+    takeUp(burn);
+    expect(burnAdjust(burn, Pile.inputs, Good.log)).toBe(0);
+    expect(burnAdjust(burn, Pile.outputs, Good.log)).toBe(0);
+  });
+
+  it('drops the fetch under way when the logs are settled without him', () => {
+    const carry = new CarryOut(
+      pileOf(),
+      () => 0.1,
+      () => 0,
+    );
+    const at = postSpot(post, 0, true);
+    const burn = burnOf(Infinity);
+    draw(burn, 0);
+    expect(carry.step(1, burn, at, 0, 10.5, 20.5, at.x, at.y, 0.1)).not.toBe(
+      null,
+    );
+    settleFeed(burn);
+    expect(burnAdjust(burn, Pile.inputs, Good.log)).toBe(0);
+    carry.begin();
+    expect(carry.step(1, burn, at, 0, 10.5, 20.5, at.x, at.y, 0.1)).toBe(null);
+  });
+
   it('has nothing to do while the burn is young', () => {
     const carry = new CarryOut(
       pileOf(),
@@ -235,10 +323,10 @@ describe('CarryOut', () => {
   it('draws on the pile what is set down, not what is not', () => {
     const burn = burnOf(100);
     burn.down = 1;
-    expect(burnAdjust(burn, Good.ash)).toBe(1);
-    expect(burnAdjust(burn, Good.charcoal)).toBe(0);
+    expect(burnAdjust(burn, Pile.outputs, Good.ash)).toBe(1);
+    expect(burnAdjust(burn, Pile.outputs, Good.charcoal)).toBe(0);
     burn.landed = true;
-    expect(burnAdjust(burn, Good.ash)).toBe(0);
-    expect(burnAdjust(burn, Good.charcoal)).toBe(-1);
+    expect(burnAdjust(burn, Pile.outputs, Good.ash)).toBe(0);
+    expect(burnAdjust(burn, Pile.outputs, Good.charcoal)).toBe(-1);
   });
 });
