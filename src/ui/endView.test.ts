@@ -5,6 +5,7 @@ import {NO_ID} from '../sim/ids/types';
 import {
   clock,
   countdownLine,
+  countdownNews,
   endView,
   lapseNews,
   stillPlaying,
@@ -107,6 +108,15 @@ describe('the end screen', () => {
 
 describe('the countdown', () => {
   const counting = {...playing, countdownBy: 1, countdownEnd: 20 * 600};
+
+  it('tells both sides the win still needs the lead and a castle', () => {
+    expect(countdownNews(0, 0)).toBe(
+      'You reached 300 prestige. Keep the lead and a castle until the countdown ends to win.',
+    );
+    expect(countdownNews(1, 0)).toBe(
+      'Player 2 reached 300 prestige. They win if they still lead and hold a castle when the countdown ends.',
+    );
+  });
 
   it('says who wins and how long is left', () => {
     expect(countdownLine(playing, 0, 0)).toBeNull();

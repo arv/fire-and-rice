@@ -41,7 +41,7 @@ export function countdownLine(
 export function countdownNews(leader: Owner, me: Owner): string {
   return leader === me
     ? `You reached ${GOAL} prestige. Keep the lead and a castle until the countdown ends to win.`
-    : `${seatLabel(leader, me)} reached ${GOAL} prestige and wins when the countdown ends.`;
+    : `${seatLabel(leader, me)} reached ${GOAL} prestige. They win if they still lead and hold a castle when the countdown ends.`;
 }
 
 /** What to tell the player when a countdown has come to nothing between two
