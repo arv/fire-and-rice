@@ -6,6 +6,7 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
+    "art": "node tools/art/fetchArt.mjs",
     "dev": "vite",
     "build": "pnpm typecheck && node tools/art/shipArt.mjs && vite build",
     "preview": "vite preview",

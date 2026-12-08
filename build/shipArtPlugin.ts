@@ -1,8 +1,9 @@
 /**
  * Puts the finished art into a production build: compressed files under
  * /art/, each named by the hash of its own bytes, and those names to the page
- * (src/render/art/shippedArt.ts). They are committed in `synty/built`, one
- * file for each part; `node tools/art/shipArt.mjs --make` makes them, which
+ * (src/render/art/shippedArt.ts). They are in `synty/built`, one file
+ * for each part, committed in the art's own private repository
+ * (synty.lock.json); `node tools/art/shipArt.mjs --make` makes them, which
  * needs a Chrome.
  *
  * A name says what a file holds, not what it was made from: art that comes
@@ -45,8 +46,9 @@ export function partName(part: Part, bytes: Uint8Array): string {
 }
 
 /** Where the files a build carries are kept: with the art they are made
- * from, and committed like it (Erik, 2026-12-04), so that a builder with no
- * Chrome to make them, such as Railway's, can build what is checked out. */
+ * from, and committed like it in the art's repository (Erik, 2026-12-04), so
+ * that a builder with no Chrome to make them, such as Railway's, can fetch
+ * them and build what is checked out (tools/art/fetchArt.mjs). */
 export function builtFolder(root: string): string {
   return join(artHome(root), 'built');
 }

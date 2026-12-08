@@ -41,7 +41,7 @@ pnpm build
 pnpm server
 ```
 
-`pnpm build` typechecks, checks the committed art in `synty/built`, and
+`pnpm build` typechecks, checks the art in `synty/built`, and
 builds `dist/`. `pnpm server` then serves that build and the multiplayer
 rooms at `http://localhost:8787/`. The server's own notes are in
 [server/README.md](server/README.md); `tools/deploy/sengoku.mjs` puts a build
@@ -82,8 +82,21 @@ REPLAY_PIN_UPDATE=1 pnpm exec vitest run src/shared/replayVersion.test.ts
 
 On a merge conflict in the pin, take either side and pin again.
 
-**The art a build carries is committed** in `synty/built`, one file per part,
-named by the hash of its bytes, so a machine with no Chrome can build.
+**The art is in a private repository of its own**, `arv/fire-and-rice-art`,
+because its licence keeps it out of a public one. Clone it to `synty/`, which
+this repository ignores:
+
+```sh
+git clone https://github.com/arv/fire-and-rice-art synty
+```
+
+`synty.lock.json` names the commit of it that this checkout is built with. CI
+and Railway have no clone: they fetch that commit with `pnpm art`, which
+reads a token for the art repository from `ART_TOKEN` (an Actions secret, and
+a Railway variable).
+
+**The art a build carries is committed there** in `synty/built`, one file per
+part, named by the hash of its bytes, so a machine with no Chrome can build.
 
 ```sh
 node tools/art/shipArt.mjs            # is the committed art whole? (pnpm build runs it)
@@ -91,7 +104,9 @@ node tools/art/shipArt.mjs --make     # make it anew from the sources (needs Chr
 node tools/art/shipArt.mjs --remake   # does it match what the sources make? (CI runs it)
 ```
 
-When a change moves the art, run `--make` and commit `synty/built`.
+When a change moves the art, run `--make`, commit and push `synty/built` in
+the art repository, and put that commit in `synty.lock.json`
+(`git -C synty rev-parse HEAD`).
 
 ## Layout
 
@@ -163,7 +178,7 @@ The code is Apache 2.0; see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 The art is not. The models and textures in `synty/` come from Synty Studios'
 POLYGON packs, bought on Fab under its Standard License. They may be shared
-only with collaborators, in a private repository: this one. Never publish
-them, and do not extract or reuse them. The FBX exports and the Unreal
+only with collaborators, in a private repository: `arv/fire-and-rice-art`,
+not this one. Never publish them, and do not extract or reuse them. The FBX exports and the Unreal
 sources stay out of the repository. The animals are Quaternius' (CC0), and
 the fonts are under the SIL Open Font License. NOTICE has the details.

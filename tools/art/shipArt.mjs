@@ -1,4 +1,5 @@
-// The art a production build carries, committed in synty/built: one file for
+// The art a production build carries, in synty/built and committed in the
+// art's own repository (synty.lock.json, tools/art/fetchArt.mjs): one file for
 // each part, named by the hash of its own bytes (build/shipArtPlugin.ts).
 //
 //   node tools/art/shipArt.mjs            is the committed art whole? (`pnpm build`)
@@ -20,7 +21,7 @@
 // change that leaves the art as it was needs no art committed with it. The
 // pieces are handed over in a shuffled order as it makes, since it was their
 // order of arriving that once decided the bytes.
-import {spawn} from 'node:child_process';
+import {execFileSync, spawn} from 'node:child_process';
 import {
   existsSync,
   mkdtempSync,
@@ -30,7 +31,7 @@ import {
   unlinkSync,
 } from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {dirname, join} from 'node:path';
 import {createServer} from 'vite';
 import {compressArt} from '../../build/compressArt.ts';
 import {
@@ -50,14 +51,31 @@ if (!make) {
   if (committed.wrong.length > 0) {
     console.error(
       `The art in synty/built is not whole: ${committed.wrong.join('; ')}.\n` +
-        'Run `node tools/art/shipArt.mjs --make` where there is a Chrome, and ' +
-        'commit synty/built.',
+        'Run `node tools/art/shipArt.mjs --make` where there is a Chrome, ' +
+        'commit synty/built in the art repository, and name that commit in synty.lock.json.',
     );
     process.exit(1);
   }
   console.log(
     'The art in synty/built is whole, each file the bytes it is named for.',
   );
+  // A clone can be at another commit than the one this checkout is built
+  // with elsewhere; fetched art has no `.git` and is that commit.
+  const clone = dirname(folder);
+  if (existsSync(join(clone, '.git'))) {
+    const {commit} = JSON.parse(
+      readFileSync(join(root, 'synty.lock.json'), 'utf8'),
+    );
+    const head = execFileSync('git', ['-C', clone, 'rev-parse', 'HEAD'], {
+      encoding: 'utf8',
+    }).trim();
+    if (head !== commit) {
+      console.warn(
+        `Mind: ${clone} is at ${head.slice(0, 12)}, and synty.lock.json ` +
+          `names ${commit.slice(0, 12)}, which is what CI and Railway build with.`,
+      );
+    }
+  }
   if (!remake) process.exit(0);
 }
 
@@ -84,7 +102,7 @@ if (make) {
       ? 'Made anew, it is the art that was there, byte for byte.'
       : `Made anew: ${PARTS.filter(part => !same.includes(part)).join(', ')} ` +
           `${same.length ? `changed; ${same.join(', ')} did not` : 'changed'}. ` +
-          'Commit synty/built.',
+          'Now commit synty/built in the art repository, and name that commit in synty.lock.json.',
   );
   process.exit(0);
 }
@@ -100,7 +118,7 @@ if (other.length > 0) {
       other
         .map(part => `  ${committed.names[part]} came out as ${names[part]}\n`)
         .join('') +
-      'Run `node tools/art/shipArt.mjs --make` and commit synty/built. If that ' +
+      'Run `node tools/art/shipArt.mjs --make`, commit synty/built in the art repository, and name that commit in synty.lock.json. If that ' +
       'changes nothing, the making does not give the same files each time.',
   );
   process.exit(1);

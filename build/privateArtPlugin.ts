@@ -1,12 +1,13 @@
 /**
  * Serves the licensed Synty art, and the animals beside it, from `synty/`
- * (committed, not pushed): only from the dev server, and only to
+ * (a clone of the art's private repository, which this one ignores;
+ * synty.lock.json): only from the dev server, and only to
  * this machine (docs/rebuild/asset-licence.md). A build carries finished files
  * instead (shipArtPlugin.ts).
  *
  * The interface's own cuts of it (synty/ui, src/ui/uiArt.ts) go the same way.
  *
- * A worktree cut from before the art was committed reads the main checkout's.
+ * A worktree, which has no `synty/` of its own, reads the main checkout's.
  * SERF_ART_DIR moves the art folder (default synty/glb), and SERF_ANIMALS_DIR
  * the animals' (default synty/animals).
  */

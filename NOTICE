@@ -19,6 +19,9 @@ License above and keeps its own terms:
   - Yuji Boku (The Yuji Project Authors), cut down to the characters the
     seals use — SIL Open Font License 1.1; see public/fonts/OFL-YujiBoku.txt
 
+  The art is not in this repository: synty/ is a private one of its own
+  (synty.lock.json).
+
   - Everything in synty/glb: converted from Synty Studios' POLYGON packs,
     bought on Fab under its Standard License (https://www.fab.com/eula). It
     may be shared only with collaborators on this game, in a private

@@ -44,6 +44,16 @@ packing is not protection: whoever has the file has those pixels. That is no
 different in kind from the atlas a build already carries, and it stands under
 the same undecided verdict 2.
 
+Later decision (Erik, 2026-12-08: "create a privage art repo
+arv/fire-and-rice-art", then "do 2"): the game's repo, renamed
+`arv/fire-and-rice`, was made public for its CI, with `synty/` still in its
+tree and history: what verdict 3 does not allow. The art now lives in the
+private `arv/fire-and-rice-art`, and the game's repo ignores `synty/`;
+`synty.lock.json` names the commit a checkout is built with, and CI and
+Railway fetch it with a token (`tools/art/fetchArt.mjs`). **The public repo's
+history still holds the art** in every commit from 2026-12-01 to this change:
+taking `synty/` out of the tree does not take it out of those.
+
 ## Verdicts
 
 | # | Question | Verdict |

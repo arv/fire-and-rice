@@ -7,10 +7,11 @@ our own code and recipes: piece names and where to put them.
 
 ## Running it
 
-The art lives in `synty/`, committed (see the plan; not pushed). The default
+The art lives in `synty/`, a clone of the private `arv/fire-and-rice-art`
+that this repository ignores (`synty.lock.json` names the commit). The default
 is `synty/glb` (a copy of the converted export, with `manifest.json` and
-`textures/`); `SERF_ART_DIR` points somewhere else. A worktree cut from a commit
-before the art reads the main checkout's copy.
+`textures/`); `SERF_ART_DIR` points somewhere else. A worktree, which has no
+`synty/` of its own, reads the main checkout's copy.
 
 ```bash
 pnpm exec vite --config tools/art/vite.config.ts
@@ -662,8 +663,8 @@ trees at the edge, which are probably the time they were drawn at (`shots.mjs`, 
 ### In a production build
 
 `pnpm build` carries the art (`build/shipArtPlugin.ts`): four files committed
-in `synty/built`, so that a builder with no Chrome (Railway's) can build what
-is checked out. A build has no loose pieces, so the art holds every stage of a
+in the art repository's `built`, so that a builder with no Chrome (Railway's)
+can fetch them (`pnpm art`) and build what is checked out. A build has no loose pieces, so the art holds every stage of a
 paddy and joins the upgrades on. Without the files the build fails.
 
 `node tools/art/shipArt.mjs --make` makes them: a headless Chrome on a dev

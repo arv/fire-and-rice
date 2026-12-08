@@ -42,13 +42,19 @@ jobs:
         name: Install server dependencies
         run: pnpm --dir server install --frozen-lockfile
 
+      - &art
+        name: Fetch the art a build carries
+        env:
+          ART_TOKEN: ${{ secrets.ART_TOKEN }}
+        run: pnpm art
+
       - name: Check formatting
         run: pnpm format:check
 
       - name: Lint
         run: pnpm lint
 
-      # The build first asks that the committed art is whole: every part
+      # The build first asks that the fetched art is whole: every part
       # there once, under the name of its bytes (tools/art/shipArt.mjs).
       - name: Typecheck and build
         run: pnpm build
@@ -91,6 +97,8 @@ jobs:
       - *node
       - *install
       - *install-server
+      # The interface's cuts of the art are read by a test of them.
+      - *art
 
       - name: Test
         env:
@@ -115,8 +123,8 @@ jobs:
       - name: Oracles
         run: pnpm oracles
 
-  # Whether the committed art is the art of these sources: it is made again
-  # here, with a Chrome, and must come out the same bytes. That it does on
+  # Whether the art the lock names is the art of these sources: it is made
+  # again here, with a Chrome, and must come out the same bytes. That it does on
   # this runner as on a developer's machine was seen before a merge was made
   # to wait for it (arv/fire-and-rice#31).
   remake:
@@ -127,7 +135,12 @@ jobs:
       - *node
       - *install
 
-      - name: The committed art is what these sources make
+      - name: Fetch the art and what it is made from
+        env:
+          ART_TOKEN: ${{ secrets.ART_TOKEN }}
+        run: pnpm art --sources
+
+      - name: The built art is what these sources make
         run: node tools/art/shipArt.mjs --remake
 
   # What a merge into main waits for (the branch's required check, by this

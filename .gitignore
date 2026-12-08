@@ -31,9 +31,12 @@ runs/
 # aiLab scratch: one-off seed searches and probes, never committed.
 tools/aiLab/scratch/
 
-# Synty pack exports. The game's copy in synty/ is committed (Erik,
-# 2026-12-01); the FBX and Unreal sources stay out
-# (docs/rebuild/asset-licence.md).
+# The game's art: licensed, and kept in a private repository of its own
+# (synty.lock.json, docs/rebuild/asset-licence.md). A developer clones that
+# here; CI and Railway fetch it (tools/art/fetchArt.mjs).
+/synty/
+
+# Synty pack exports: the FBX and Unreal sources stay out of both.
 /fbx/
 /glb/
 *.fbx
