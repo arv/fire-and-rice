@@ -78,19 +78,24 @@ interface SmokeLook {
   /** How far over the fire a puff may show, tiles, under a roof: where it
    * fades out. None in the open. */
   ceiling?: number;
+  /** How far out to either side of its flue a puff is carried, tiles,
+   * across the building: out of a ridge vent's two sides. None from a round
+   * flue. */
+  side?: number;
 }
 
 /** The looks, by kind. A tile is four metres: a person is under half a tile
  * tall, the smelter's gable about a tile and a half. */
 export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
   // The smelter's smoke out of the smoke cap on its hood's ridge: the haze
-  // under the hood (below) going on up, as pale and as thin, leaning off on
-  // the wind.
+  // under the hood (below) going on up, as pale and as thin, let out of the
+  // gap under the cap at its two sides, under its eaves, and only then rising
+  // and leaning off on the wind.
   smelter: {
-    puffs: 30,
+    puffs: 34,
     life: 7,
     rise: 2.2,
-    rush: 1.5,
+    rush: 0.55,
     born: 0.12,
     grows: 0.6,
     thick: 0.55,
@@ -104,6 +109,7 @@ export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
     glow: 0,
     drop: 0.06,
     sparks: 0,
+    side: 0.55,
   },
   // Under the smelter's open tower: a haze off the whole top of the
   // furnace, warm from the fire underneath, with the odd spark, that rises
@@ -258,6 +264,9 @@ const FIRE_VECS = 3;
 const LOOK_VECS = 6;
 /** A ceiling over any fire in the open, tiles. */
 const OPEN_SKY = 1000;
+/** The share of a fire's kind's uniform that carries its building's turn:
+ * under one, so that the kind is still its whole part. */
+const TURN_SHARE = 0.9;
 /** Seconds over which a fire that lights reaches its full smoke, and one
  * that banks stops making any. */
 const LIGHTS = 1.2;
@@ -280,6 +289,8 @@ interface Fire {
   y: number;
   z: number;
   kind: SmokeKind;
+  /** How its building is turned, radians: which way its flue's sides face. */
+  turn: number;
   seed: number;
   /** Seconds it has been asked after, on the game's clock. */
   age: number;
@@ -344,7 +355,7 @@ export class Smoke {
           ...l.old,
           l.drop,
           l.ceiling ?? OPEN_SKY,
-          0,
+          l.side ?? 0,
           0,
           0,
         ],
@@ -443,9 +454,12 @@ export class Smoke {
     z: number,
     lit: boolean,
     kind: SmokeKind = 'forge',
+    turn = 0,
   ): void {
     const fire = this.#tend(id, x, y, z, lit, kind);
-    if (fire) this.#show(fire);
+    if (!fire) return;
+    fire.turn = turn;
+    this.#show(fire);
   }
 
   /** The smoke inside building `id` over its hearth at (x, y, z), of the
@@ -489,6 +503,7 @@ export class Smoke {
         wasOut: -Infinity,
         frame: this.#frame,
         crowded: -1,
+        turn: 0,
       };
       this.#fires.set(id, fire);
     } else {
@@ -548,6 +563,7 @@ export class Smoke {
       wasOut: -Infinity,
       frame: this.#frame,
       crowded: -1,
+      turn: 0,
     });
   }
 
@@ -577,7 +593,10 @@ export class Smoke {
           fire.x,
           fire.y,
           fire.z,
-          KINDS.indexOf(fire.kind),
+          // Its kind, and in the fraction the way its building is turned,
+          // half round (its sides are a pair).
+          KINDS.indexOf(fire.kind) +
+            TURN_SHARE * (mod(fire.turn, Math.PI) / Math.PI),
           births % 16777216,
           made - births,
           fire.seed,
@@ -632,7 +651,7 @@ export class Smoke {
     }
     const look = LOOKS[fire.kind];
     if (this.#view) {
-      const reach = look.rise + look.grows;
+      const reach = look.rise + look.grows + (look.side ?? 0);
       this.#sphere.center.set(
         fire.x + WIND_WAY.x * WIND * look.life * look.lean * 0.5,
         fire.y + look.rise / 2,
@@ -782,6 +801,11 @@ export function puffAtlas(): THREE.DataTexture {
   return texture;
 }
 
+/** `a` modulo `n`, never negative. */
+function mod(a: number, n: number): number {
+  return ((a % n) + n) % n;
+}
+
 function smooth(from: number, to: number, x: number): number {
   const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
   return t * t * (3 - 2 * t);
@@ -871,7 +895,7 @@ void main() {
   vec4 f0 = uFires[ fire * ${FIRE_VECS} ];
   vec4 f1 = uFires[ fire * ${FIRE_VECS} + 1 ];
   vec4 f2 = uFires[ fire * ${FIRE_VECS} + 2 ];
-  int kind = int( f0.w + 0.5 ) * ${LOOK_VECS};
+  int kind = int( floor( f0.w ) ) * ${LOOK_VECS};
   vec4 l0 = uLooks[ kind ];
   vec4 l1 = uLooks[ kind + 1 ];
   vec4 l2 = uLooks[ kind + 2 ];
@@ -900,7 +924,13 @@ void main() {
   vec2 part = ( sway * 0.6 + ( r.yz * 2.0 - 1.0 ) * 0.45 ) * l2.x * pow( age, 0.75 );
   float wander = l2.y * age;
   vec2 curl = vec2( sin( tau * 1.3 + r.w * 6.2832 ), cos( tau * 1.1 + r.x * 6.2832 ) ) * wander;
-  vec3 centre = f0.xyz + vec3( away.x + part.x + curl.x, up, away.y + part.y + curl.y );
+  // Out of a ridge vent's two sides, a puff to each in turn, carried out
+  // from under its eaves before it rises far: across the building as it is
+  // turned.
+  float across = fract( f0.w ) * ${(Math.PI / TURN_SHARE).toFixed(6)};
+  float outward = l5.y * ( mod( birth, 2.0 ) < 1.0 ? 1.0 : -1.0 ) * ( 0.3 + 0.7 * ( 1.0 - pow( 1.0 - age, 6.0 ) ) );
+  vec2 side = vec2( cos( across ), -sin( across ) ) * outward;
+  vec3 centre = f0.xyz + vec3( away.x + part.x + curl.x + side.x, up, away.y + part.y + curl.y + side.y );
   float radius = ( l1.x + l1.y * pow( age, 0.7 ) ) * ( 0.8 + 0.4 * r.z ) * ( 1.0 + 0.35 * pull );
   // Turned to face the camera, and slowly rolling.
   vec3 right = vec3( viewMatrix[ 0 ][ 0 ], viewMatrix[ 1 ][ 0 ], viewMatrix[ 2 ][ 0 ] );

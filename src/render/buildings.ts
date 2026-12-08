@@ -985,7 +985,15 @@ export class Buildings implements Piles {
         const lit = working && b.staffed && b.state === BuildingState.built;
         const kind = smokeKindOf(buildingDef(b.type).key);
         const at = this.#flue(b, chimney, entry.stance.turn);
-        this.#plumes.chimney(b.id, at.x, floor + chimney.y, at.z, lit, kind);
+        this.#plumes.chimney(
+          b.id,
+          at.x,
+          floor + chimney.y,
+          at.z,
+          lit,
+          kind,
+          entry.stance.turn,
+        );
         // And under an open roof, the smoke from the fire up to the flue.
         const inside = insideKindOf(kind);
         if (inside && hearth && fire) {
