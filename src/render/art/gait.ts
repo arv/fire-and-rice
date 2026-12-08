@@ -53,6 +53,10 @@ export interface Gait {
   lean: number;
   arms: number;
   elbow: number;
+  /** Degrees the arms swing further back than forward: a runner's bent arm
+   * would punch, while a walker's nearly straight one swings about as far
+   * each way. */
+  back: number;
   twist: number;
   shoulders: number;
   /** Metres the hips go over the foot that is down, degrees they drop on the
@@ -73,8 +77,9 @@ const walk: Gait = {
   strike: 18,
   push: 34,
   lean: 5,
-  arms: 30,
-  elbow: 18,
+  arms: 16,
+  elbow: 16,
+  back: 4,
   twist: 11,
   shoulders: 14,
   sway: 0.032,
@@ -96,6 +101,7 @@ const run: Gait = {
   lean: 11,
   arms: 30,
   elbow: 80,
+  back: 25,
   twist: 10,
   shoulders: 12,
   sway: 0.026,
@@ -117,6 +123,7 @@ export const GAITS = {
     lean: 14,
     lift: 0.06,
     arms: 16,
+    back: 8,
     twist: 6,
     shoulders: 3,
     sway: 0.045,
@@ -132,6 +139,7 @@ export const GAITS = {
     sink: 0.055,
     arms: 12,
     elbow: 45,
+    back: 13,
     twist: 6,
     shoulders: 3,
     sway: 0.036,
@@ -150,7 +158,7 @@ export type GaitName = keyof typeof GAITS;
  * and a blend of the two (peopleLayer.ts) keeps it where it is put.
  */
 export const LONG_GAITS: Record<GaitName, Gait> = {
-  walk: {...walk, cycle: 1.4, ahead: 0.48, lift: 0.1, sink: 0.004, arms: 38},
+  walk: {...walk, cycle: 1.4, ahead: 0.48, lift: 0.1, sink: 0.004, arms: 20},
   run: {
     ...run,
     cycle: 4,
@@ -163,6 +171,7 @@ export const LONG_GAITS: Record<GaitName, Gait> = {
     lean: 14,
     arms: 38,
     elbow: 88,
+    back: 29,
     twist: 12,
     shoulders: 14,
     give: 7,
@@ -324,6 +333,11 @@ export function footAt(gait: Gait, shape: FootShape, u: number): Foot {
 
 const TAU = Math.PI * 2;
 
+/** Radians of a cycle the arms swing behind the legs, and the forearms
+ * behind that. */
+const ARM_LAG = 0.04 * TAU;
+const FOREARM_LAG = 0.1 * TAU;
+
 /** Moments a cycle at which the hips' height is worked out. */
 const HIP_SAMPLES = 128;
 
@@ -374,6 +388,11 @@ function hipsHeights(
     }
     want[i] = most;
   }
+  // A walk rises and falls as one smooth wave, twice a cycle: lowest as the
+  // weight goes from foot to foot, highest over the foot that is down. A
+  // curve clipped to what the legs reach instead sits low through the change
+  // and then snaps up onto the straight leg, which looks like a pogo stick.
+  if (gait.duty > 0.5) return smoothest(want);
   // Rounded: the lowest within a window, then the mean of that over no
   // wider a one, which is nowhere higher than was wanted.
   const r = Math.max(1, Math.round(n * HIP_EASE));
@@ -394,12 +413,53 @@ function hipsHeights(
     }
     heights[i] = sum / weight;
   }
+  return sampled(heights);
+}
+
+/** Heights through a cycle, from `n` samples. */
+function sampled(heights: Float64Array): (t: number) => number {
+  const n = heights.length;
   return t => {
     const at = (t - Math.floor(t)) * n;
     const i = Math.floor(at);
     const a = heights[i % n]!;
     return a + (heights[(i + 1) % n]! - a) * (at - i);
   };
+}
+
+/** Most metres a walk's hips rise and fall, and the steps tried up to it. */
+const BOB_MOST = 0.08;
+const BOB_STEPS = 80;
+/** Moments a cycle tried for the lowest point of the wave. */
+const BOB_PHASES = 32;
+
+/**
+ * The wave `top - bob·(1 + cos 2·τ(t - low)) / 2`, twice a cycle, that is
+ * nowhere above `want` and stands as high as it can on the whole: the
+ * smallest rise and fall the legs allow, at the moment that suits them.
+ */
+function smoothest(want: Float64Array): (t: number) => number {
+  const n = want.length;
+  let best = {mean: -Infinity, top: 0, bob: 0, low: 0};
+  for (let p = 0; p < BOB_PHASES; p++) {
+    const low = p / BOB_PHASES / 2;
+    for (let b = 0; b <= BOB_STEPS; b++) {
+      const bob = (BOB_MOST * b) / BOB_STEPS;
+      let top = Infinity;
+      for (let i = 0; i < n; i++) {
+        const w = (1 + Math.cos(2 * TAU * (i / n - low))) / 2;
+        top = Math.min(top, want[i]! + bob * w);
+      }
+      const mean = top - bob / 2;
+      if (mean > best.mean) best = {mean, top, bob, low};
+    }
+  }
+  const heights = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const w = (1 + Math.cos(2 * TAU * (i / n - best.low))) / 2;
+    heights[i] = best.top - best.bob * w;
+  }
+  return sampled(heights);
 }
 
 /** The share of a cycle over which the hips' rise and fall is rounded. */
@@ -489,12 +549,12 @@ export function striding(
     ] as const) {
       const much = swing[side];
       if (much === 0) continue;
+      // The arm hangs from the shoulder and swings a moment after the legs,
+      // and the forearm a moment after that.
       rig.turn(
         `upperarm_${side}`,
         'x',
-        // More back than forward, so that a bent arm does not punch.
-        (sign * gait.arms * Math.cos(a) + gait.arms * 0.3 + gait.elbow * 0.2) *
-          much,
+        (sign * gait.arms * Math.cos(a - ARM_LAG) + gait.back) * much,
       );
       // Out from the sides as the elbows bend, so that the hands pass the
       // chest, not meet before it.
@@ -502,7 +562,10 @@ export function striding(
       rig.turn(
         `lowerarm_${side}`,
         'x',
-        -(gait.elbow + 0.3 * gait.arms * (1 - sign * Math.cos(a))) * much,
+        -(
+          gait.elbow +
+          0.3 * gait.arms * (1 - sign * Math.cos(a - FOREARM_LAG))
+        ) * much,
       );
     }
   };
