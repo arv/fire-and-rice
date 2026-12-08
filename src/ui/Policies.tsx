@@ -107,7 +107,7 @@ function Option(props: {
       <Show when={mine()}>
         <div class="verdict">
           <Glyph name="check" />
-          Your choice, for good
+          Your choice
         </div>
       </Show>
       <Show when={held() === 0 && props.hooks.onCommand}>

@@ -254,7 +254,7 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
           <Info
             class="faint"
             tabindex={-1}
-            tip="Ashigaru gone home to the harvest. They return to their buildings in winter."
+            tip="Ashigaru away at the harvest. Back in their buildings in winter."
           >
             {awayWords(army().away)}
           </Info>
@@ -456,7 +456,7 @@ function PlacingHint(props: {hooks: HudHooks}): JSX.Element {
               tip={{
                 title: 'Rotate',
                 shortcut: ROTATE_KEY,
-                text: 'Turn the building a quarter, or press on its spot and drag to turn it any way. Carriers come and go by its door.',
+                text: 'Turn the building a quarter. Drag on its spot to turn it any way. Carriers use its door.',
               }}
               onClick={rotatePlacing}
             >
@@ -470,7 +470,7 @@ function PlacingHint(props: {hooks: HudHooks}): JSX.Element {
                 inactive={placingPin() === null || placingProblem() !== null}
                 tip={{
                   title: 'Build here',
-                  text: 'Builds the building where you have put it, as a tap on it does.',
+                  text: 'Build where you placed it.',
                 }}
                 onClick={() => props.hooks.onBuildPinned()}
               >
@@ -535,7 +535,7 @@ function Rail(props: {hooks: HudHooks; builds: boolean}): JSX.Element {
             aria-pressed={buildOpen()}
             tip={{
               title: 'Build',
-              text: 'Opens the list of buildings over the map. Picking one puts the list away.',
+              text: 'Open the list of buildings.',
             }}
             onClick={() => setBuildOpen(!buildOpen())}
           >
@@ -550,7 +550,7 @@ function Rail(props: {hooks: HudHooks; builds: boolean}): JSX.Element {
             aria-pressed={bandArm()}
             tip={{
               title: 'Band select',
-              text: 'Then drag a box round your people. The map keeps still for that one drag.',
+              text: 'Then drag a box round your people.',
             }}
             onClick={() => props.hooks.onBand(!bandArm())}
           >
@@ -567,7 +567,7 @@ function Rail(props: {hooks: HudHooks; builds: boolean}): JSX.Element {
             inactive={!underWay()}
             tip={{
               title: 'Back',
-              text: 'Out of an open menu, an order or a band that waits, then the building in hand, then what is selected.',
+              text: 'Close the open menu or order, then the building in hand, then the selection.',
             }}
             onClick={() => props.hooks.onBack()}
           >

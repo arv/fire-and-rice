@@ -31,7 +31,7 @@ export function fieldLine(b: BuildingSnap, tick: number): string | null {
   const n = b.cropLoads;
   if (b.crop === Crop.growing) {
     return n < PADDY_LOADS
-      ? `A typhoon struck: ${n} of ${PADDY_LOADS} rice and straw left for autumn`
+      ? `Typhoon: ${n} of ${PADDY_LOADS} rice and straw left for autumn`
       : `Growing: ${n} rice and ${n} straw this autumn`;
   }
   if (b.crop === Crop.ripe) return `Harvest: ${n} rice and ${n} straw to reap`;
@@ -48,7 +48,7 @@ function teaLine(b: BuildingSnap, tick: number): string {
   const name = SEASON_NAMES[season]!;
   if (!b.staffed) return `Needs its farmer before ${name.toLowerCase()} ends`;
   const next = season === Season.spring ? 'summer' : 'spring';
-  return `${name} pick done; the next is in ${next}`;
+  return `${name} pick done. Next in ${next}`;
 }
 
 export interface AshLine {
@@ -80,11 +80,11 @@ export function ashLine(b: BuildingSnap, tick: number): AshLine | null {
   if (thisYear) {
     text = enough
       ? `This autumn’s crop will be ${bonus}% bigger`
-      : `No bonus this year unless ${need} are here by autumn`;
+      : `No bonus unless ${need} arrive by autumn`;
   } else {
     text = enough
       ? 'Ready for next year’s crop'
-      : 'Carriers are to bring it for next year’s crop';
+      : 'Carriers bring it for next year’s crop';
   }
   return {have, need, text, short: thisYear && !enough};
 }

@@ -5,6 +5,7 @@ import {NO_ID} from '../sim/ids/types';
 import {
   clock,
   countdownLine,
+  countdownNews,
   endView,
   lapseNews,
   stillPlaying,
@@ -76,11 +77,10 @@ describe('the end screen', () => {
     const players = [seat(0), seat(1)];
     expect(endView(won(1, 1), players, 0, 0)).toMatchObject({
       title: 'Defeat',
-      reason:
-        'Player 2 kept the lead to the end of the countdown and takes the shogunate.',
+      reason: 'Player 2 kept the prestige lead to the end of the countdown.',
     });
-    expect(endView(won(0, 0), players, 0, 0)!.reason).toContain(
-      'shogunate is yours',
+    expect(endView(won(0, 0), players, 0, 0)!.reason).toBe(
+      'You kept the prestige lead to the end of the countdown.',
     );
   });
 
@@ -109,6 +109,15 @@ describe('the end screen', () => {
 describe('the countdown', () => {
   const counting = {...playing, countdownBy: 1, countdownEnd: 20 * 600};
 
+  it('tells both sides the win still needs the lead and a castle', () => {
+    expect(countdownNews(0, 0)).toBe(
+      'You reached 300 prestige. Keep the lead and a castle until the countdown ends to win.',
+    );
+    expect(countdownNews(1, 0)).toBe(
+      'Player 2 reached 300 prestige. They win if they still lead and hold a castle when the countdown ends.',
+    );
+  });
+
   it('says who wins and how long is left', () => {
     expect(countdownLine(playing, 0, 0)).toBeNull();
     expect(countdownLine(counting, 0, 20 * 300)).toBe(
@@ -122,10 +131,10 @@ describe('the countdown', () => {
 
   it('tells when one is broken', () => {
     expect(lapseNews(counting, playing, 0)).toBe(
-      'The countdown of Player 2 is broken.',
+      'Player 2’s prestige countdown stopped.',
     );
     expect(lapseNews(counting, playing, 1)).toBe(
-      'Your prestige countdown is broken.',
+      'Your prestige countdown stopped.',
     );
     expect(lapseNews(counting, counting, 0)).toBeNull();
     expect(lapseNews(counting, won(1, 1), 0)).toBeNull();

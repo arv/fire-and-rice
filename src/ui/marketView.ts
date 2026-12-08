@@ -67,20 +67,20 @@ export function buyWords(market: BuildingSnap, coin: number): string {
   if (orders.length === 0) return 'Nothing to buy. Set how many to keep.';
   switch (held) {
     case 'reached':
-      return 'Target reached: you have as many as you set.';
+      return 'Target reached.';
     case 'locked':
-      return 'Not buying: what is left to buy is locked.';
+      return 'Not buying: the rest is locked.';
     case 'noMerchant':
       return 'Not buying: no merchant at the stall.';
     case 'doorFull':
-      return 'Not buying: the doorstep is full.';
+      return 'Not buying: its door is full.';
     case 'noCoin':
       return coin > 0
         ? 'Not buying: carriers are bringing coin.'
-        : 'Not buying: no coin. Sell something to earn it.';
+        : 'Not buying: no coin. Sell goods to earn some.';
     case '':
       return market.progress01 > 0
-        ? 'The merchant is selling: they take turns.'
+        ? 'The merchant is selling. Buying waits its turn.'
         : 'Buys when the merchant is free.';
   }
 }
