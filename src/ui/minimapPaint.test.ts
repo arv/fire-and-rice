@@ -117,37 +117,22 @@ describe('paintMinimap', () => {
     expect(at(pixels, 1, 1)).not.toEqual(at(pixels, 2, 1));
   });
 
-  it('tells nothing at all about ground never seen', () => {
+  it('leaves ground never seen clear, and tells nothing about it', () => {
     const other = map();
     other.terrain.fill(Terrain.water);
     other.sea.fill(1);
     other.node.fill(Node.rock);
     other.pathLevel.fill(PathLevel.trail);
-    const dark = paint({
-      fog: fog(),
-      map: other,
-      buildings: [rival(5, 5)],
-      units: slot([{owner: 1, x: ORIGIN + 8.5, y: ORIGIN + 8.5}]),
-    });
-    expect(dark).toEqual(paint({fog: fog()}));
-    expect(at(dark, 5, 5)).toEqual([...UNKNOWN]);
-  });
-
-  it('leaves ground never seen clear when asked, and still tells nothing', () => {
-    const other = map();
-    other.terrain.fill(Terrain.water);
-    other.node.fill(Node.rock);
     const clear = paint({
       fog: fog(),
       map: other,
       buildings: [rival(5, 5)],
       units: slot([{owner: 1, x: ORIGIN + 8.5, y: ORIGIN + 8.5}]),
-      clearUnknown: true,
     });
-    expect(clear).toEqual(paint({fog: fog(), clearUnknown: true}));
+    expect(clear).toEqual(paint({fog: fog()}));
     expect(clear.every((v, i) => i % 4 !== 3 || v === 0)).toBe(true);
     // Ground seen is painted whole.
-    const seen = paint({fog: fog([tile(1, 1)]), clearUnknown: true});
+    const seen = paint({fog: fog([tile(1, 1)])});
     const o = (PIXELS_PER_TILE * PLAY + 1) * PIXELS_PER_TILE * 4;
     expect(seen[o + 3]).toBe(255);
   });

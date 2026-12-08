@@ -4,11 +4,11 @@
  * orders as the map does: the right button, or any click while an order is
  * armed.
  *
- * It is turned as the camera is at the start (START_HEADING), a diamond with
- * north-east up as in Age of Empires II, and stays so however the camera is
- * turned after: only the outline turns. Beside it a compass needle points
- * where north is in the view, and a press on it turns the camera back to
- * look as it did at the start.
+ * It turns with the camera, so that up on it is always where the camera
+ * looks: at the start (START_HEADING) a diamond with north-east up, as in
+ * Age of Empires II. Ground never seen is left clear, so that the map shows
+ * through it. Beside it a compass needle points where north is in the view,
+ * and a press on it turns the camera back to look as it did at the start.
  */
 import {For, onCleanup, onMount, Show, type JSX} from 'solid-js';
 import type {SabReader} from '../protocol/sabLayout';
@@ -25,7 +25,6 @@ import {
   unturned,
   type MinimapOverlay,
 } from './minimapPaint';
-import {floatHud} from './screen';
 import {minimapOverlay, setMinimapOverlay, weather} from './store';
 import {TipButton} from './Tooltip';
 import {TrafficHeat} from './traffic';
@@ -59,9 +58,9 @@ export interface MinimapSource {
  * frame. */
 const PAINT_MS = 200;
 
-/** The framed box, and the picture and outline in it, turned to look as the
+/** The box, and the picture and outline in it, turned to look as the
  * camera does at the start: anticlockwise, so that what the camera looks
- * toward is up. Shrunk so that the diamond's corners touch the sides of the
+ * toward is up. Shrunk so that turned any way its corners stay within the
  * square it was: the room it takes keeps its size, and nothing beside it
  * moves. */
 const DIAMOND = {turn: -START_HEADING, scale: Math.SQRT1_2};
@@ -133,6 +132,9 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
   let canvas!: HTMLCanvasElement;
   let outline!: SVGPolygonElement;
   let needle!: HTMLSpanElement;
+  let box!: HTMLDivElement;
+  /** How far the minimap is turned: as the camera is. */
+  let turn = DIAMOND.turn;
   const map = (): MinimapSource['world']['map'] => props.source.world.map;
   const origin = (): number => playMin(map());
 
@@ -160,7 +162,6 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
           fog: source.fog(),
           buildings: source.world.buildings.values(),
           units: source.units.latest,
-          clearUnknown: floatHud,
           overlay:
             kind === 'traffic'
               ? {kind, heat: traffic.heat}
@@ -183,6 +184,8 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
       if (turned !== heading) {
         heading = turned;
         needle.style.rotate = `${-turned}rad`;
+        turn = -turned;
+        box.style.rotate = `${turn}rad`;
       }
       frame = requestAnimationFrame(loop);
     };
@@ -198,7 +201,7 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
       e.clientX - (rect.left + rect.width / 2),
       e.clientY - (rect.top + rect.height / 2),
       canvas.offsetWidth,
-      DIAMOND.turn,
+      turn,
       DIAMOND.scale,
     );
     return tileAt(map(), across, down);
@@ -243,7 +246,7 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
             </span>
           </TipButton>
         </div>
-        <div class="minimap panel" style={diamondStyle}>
+        <div ref={box} class="minimap panel" style={diamondStyle}>
           <canvas
             ref={canvas}
             width={minimapSide(map())}

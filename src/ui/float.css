@@ -1,17 +1,21 @@
-/* The floating HUD (?hud=float, screen.ts): a prototype. No bars and no
- * sheets: the top row, the build menu, the army's, the groups' and the
- * minimap's buttons, and the selected building, lie on the map, as cream
- * words and icons with a dark edge painted under them, over a shade at the
- * top and the foot of the screen. The buildings to build are their own
- * pictures (render/portraits.ts). One face throughout, Fira Sans Condensed.
+/* The HUD floats over the map: no bars and no sheets. The top row, the
+ * build menu, the army's, the groups' and the minimap's buttons, and what
+ * is selected lie on the map, as cream words and icons with a dark edge
+ * painted under them, over a shade at the top and the foot of the screen.
+ * The buildings to build are their own pictures (render/portraits.ts). One
+ * face throughout, Fira Sans Condensed.
  *
- * Loaded after hud.css, and every rule is under `.hud[data-float]`, so that
- * without the flag nothing here applies. */
-.hud[data-float] {
+ * Loaded after hud.css, whose boards and frames it takes away: hud.css
+ * lays the HUD out, this says how it looks. */
+.hud {
   --float-ink: #fff3d6;
   --float-gold: #f0c36a;
   --float-edge: #120b06;
   --float-warn: #ff9a6a;
+  /* A soft dark ground under what floats: its colour, and the same colour
+     blurred out past its edge, so that no edge shows. */
+  --float-shade-colour: rgb(12 8 4 / 0.6);
+  --float-shade: 0 0 28px 20px var(--float-shade-colour);
   /* One face for names and for everything read. */
   --display: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
   --text: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
@@ -58,11 +62,11 @@
  * that they read on snow, grass and dusk alike. An icon gets the same edge
  * from its shadows. What opens from here on paper or lacquer (a tooltip,
  * the Menu's list, the policy sheet) is written as it always was. */
-.hud[data-float]
+.hud
   :is(
     .topbar,
     .build-menu,
-    .building-panel:not(.unit-panel),
+    .building-panel,
     .army,
     .rail,
     .groups,
@@ -90,18 +94,20 @@
 }
 
 /* A button on the map is its word or its icon: no board. Under the pointer
- * or chosen, it is gold. */
-.hud[data-float]
+ * or chosen, it is gold. Not in what opens from here (a tooltip, the Menu's
+ * list, the policy sheet): the rules from here on keep out of those, and
+ * leave them as hud.css has them. */
+.hud
   :is(
     .topbar,
     .build-menu,
-    .building-panel:not(.unit-panel),
+    .building-panel,
     .army,
     .rail,
     .groups,
     .minimap-tools
   )
-  button:where(:not(.info)) {
+  button:where(:not(.info, :is(.tip, .game-menu, .policy-sheet) *)) {
   color: inherit;
   background: none;
   border: 0;
@@ -119,20 +125,26 @@
  * Its two ends share one height and one middle, and one size of word and
  * icon. Only what is pressed or pointed at takes the pointer; the rest of
  * the row is the map. */
-.hud[data-float] .topbar {
+.hud .topbar {
   align-items: center;
   gap: 18px;
   min-height: 44px;
   background: none;
   border: 0;
-  border-image: none;
   box-shadow: none;
   pointer-events: none;
   font-size: 20px;
   line-height: 1;
 
-  :is(button, [popover]) {
+  button {
     pointer-events: auto;
+  }
+
+  /* What opens from the row is read at the HUD's size (hud.css), not the
+     row's. */
+  :is(.game-menu, .policy-sheet) {
+    font-size: 13px;
+    line-height: 1.35;
   }
 
   .stats {
@@ -142,20 +154,10 @@
 
   .stat {
     gap: 4px;
-    padding: 0;
-    font-size: 20px;
-    background: none;
-    border: 0;
-    box-shadow: none;
 
     .icon {
       width: 24px;
       height: 24px;
-      padding: 0;
-      color: inherit;
-      stroke-width: 1.8;
-      background: none;
-      box-shadow: none;
     }
 
     &.warn {
@@ -166,40 +168,30 @@
   .controls {
     gap: 14px;
 
-    button {
+    button:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
       gap: 5px;
       padding: 4px 2px;
       font-size: 20px;
     }
 
-    .icon {
+    .icon:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
       width: 24px;
       height: 24px;
     }
   }
 
-  .segmented {
+  .segmented:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
     gap: 10px;
   }
 
   .season-name {
     font-size: 20px;
-    line-height: 1;
-    text-shadow: 0 2px 6px rgb(0 0 0 / 0.55);
   }
 
   .season .faint {
     color: inherit;
     font-size: 13px;
     margin-top: 3px;
-  }
-
-  /* The weather as words, not a pill. */
-  :is(.rain, .typhoon) {
-    padding: 0;
-    color: inherit;
-    background: none;
-    border: 0;
   }
 
   .typhoon {
@@ -209,7 +201,7 @@
 
 /* The season's ring: its icon on a dark disc, in a gold arc that fills as
  * the season passes. */
-.hud[data-float] .ring {
+.hud .ring {
   width: 44px;
   height: 44px;
   background: conic-gradient(
@@ -230,7 +222,6 @@
   .icon {
     width: 26px;
     height: 26px;
-    color: var(--float-ink);
   }
 }
 
@@ -238,27 +229,18 @@
  * The categories as words, and each building as its picture over its name
  * and price, or the lock and what would open it. Picked up, a building
  * rises and glows. */
-.hud[data-float] .build-menu {
-  max-width: none;
-  height: auto;
-  padding: 0;
+.hud .build-menu {
   background: none;
   border: 0;
-  border-image: none;
   box-shadow: none;
   pointer-events: none;
 
   button {
     pointer-events: auto;
   }
-
-  /* The chord is told in each tooltip. */
-  .build-head {
-    display: none;
-  }
 }
 
-.hud[data-float] .tabs {
+.hud .tabs {
   gap: 24px;
   margin: 0 0 2px;
 
@@ -269,22 +251,19 @@
   }
 }
 
-.hud[data-float] .cards {
+.hud .cards {
   display: flex;
   flex-wrap: nowrap;
   align-items: flex-end;
   gap: 4px;
-  overflow: visible;
 }
 
-.hud[data-float] .building-card {
+.hud .building-card {
   flex: none;
-  align-items: center;
   justify-content: flex-start;
   gap: 2px;
   width: 122px;
   padding: 0;
-  text-align: center;
 
   &.locked {
     background: none;
@@ -323,16 +302,16 @@
   }
 }
 
-/* The minimap, unframed: no edge, no fill. Ground never seen is left clear
- * (Minimap.tsx), so that the map shows through it; what was seen has the
+/* The minimap, unframed: on the same soft dark ground as the selected
+ * building, turned with the camera (Minimap.tsx). Ground never seen is left
+ * clear, so that the shaded map shows through it; what was seen has the
  * dark edge the words and icons have. A round one would hide the map's
  * corners. */
-.hud[data-float] .minimap {
-  padding: 0;
-  background: none;
+.hud .minimap {
+  background: var(--float-shade-colour);
   border: 0;
-  border-image: none;
-  box-shadow: none;
+  border-radius: 12px;
+  box-shadow: var(--float-shade);
 
   canvas {
     filter: drop-shadow(0 0 1px var(--float-edge))
@@ -347,7 +326,7 @@
 }
 
 /* A dark pool under the picture, so that it stands out from the town. */
-.hud[data-float] .portrait {
+.hud .portrait {
   display: block;
   width: 100%;
   height: 106px;
@@ -371,11 +350,11 @@
   }
 }
 
-.hud[data-float] .building-card.locked .portrait img {
+.hud .building-card.locked .portrait img {
   filter: grayscale(1) brightness(0.5) drop-shadow(0 6px 6px rgb(0 0 0 / 0.6));
 }
 
-.hud[data-float]
+.hud
   .building-card:is(:hover, [aria-pressed='true']):not(.locked)
   .portrait
   img {
@@ -386,7 +365,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .hud[data-float] .portrait img {
+  .hud .portrait img {
     transition: none;
   }
 }
@@ -394,7 +373,7 @@
 /* ——— The army ———
  * Its buttons, and a finger's on the same edge, are their icons and words
  * on the map, like the build menu's. */
-.hud[data-float] :is(.army, .rail).panel {
+.hud :is(.army, .rail).panel {
   padding: 0;
   background: none;
   border: 0;
@@ -402,7 +381,7 @@
   box-shadow: none;
 }
 
-.hud[data-float] .army {
+.hud .army {
   gap: 4px 20px;
   font-size: 17px;
 
@@ -425,14 +404,14 @@
   }
 }
 
-.hud[data-float] .rail .icon {
+.hud .rail .icon {
   width: 26px;
   height: 26px;
 }
 
 /* ——— The groups ———
  * A group is its number in gold, then what is in it. */
-.hud[data-float] .groups {
+.hud .groups {
   gap: 4px 18px;
   font-size: 17px;
 
@@ -445,7 +424,7 @@
     box-shadow: none;
   }
 
-  kbd {
+  kbd:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
     padding: 0;
     font-size: inherit;
     color: var(--float-gold);
@@ -462,7 +441,7 @@
 
 /* ——— Beside the minimap ———
  * An overlay and the compass are their icons. */
-.hud[data-float] .minimap-tools {
+.hud .minimap-tools {
   gap: 6px;
 
   .icon {
@@ -471,46 +450,31 @@
   }
 }
 
-/* ——— The selected building ———
- * Its name and what it says, on a dark shade that fades out at every
- * edge: no sheet. A section's head is a gold word; a good is its icon and
- * count; an order is its icon and word. */
-.hud[data-float] .building-panel:not(.unit-panel) {
-  height: auto;
+/* ——— The selected building, and the selected people ———
+ * (The unit panel shares the building panel's class.) Its name and what it
+ * says, on a soft dark ground with no edge (--float-shade): no sheet. A section's head is a gold word; a good is
+ * its icon and count; an order is its icon and word. */
+.hud .building-panel {
   max-height: 100%;
   padding: 8px 18px 14px;
   gap: 8px;
   font-size: 15px;
   -webkit-text-stroke-width: 3px;
-  /* It fades out before the box's edge, so that no edge shows. */
-  background: radial-gradient(
-    closest-side,
-    rgb(12 8 4 / 0.7),
-    rgb(12 8 4 / 0.55) 65%,
-    transparent
-  );
+  background: var(--float-shade-colour);
   border: 0;
-  border-image: none;
-  box-shadow: none;
-  scrollbar-gutter: auto;
+  border-radius: 20px;
+  box-shadow: var(--float-shade);
 
   h2 {
     font-size: 24px;
     text-align: center;
-    border-image: none;
   }
 
   h3 {
     margin-bottom: 3px;
     font-size: 15px;
     font-weight: 800;
-    letter-spacing: 0;
-    text-transform: none;
     color: var(--float-gold);
-
-    &::after {
-      display: none;
-    }
   }
 
   .faint {
@@ -524,7 +488,7 @@
 }
 
 /* What it is doing, coloured by how it goes, on no well. */
-.hud[data-float] .building-panel:not(.unit-panel) :is(.status, .tag, .slot) {
+.hud .building-panel :is(.status, .tag, .slot) {
   padding: 0;
   color: inherit;
   background: none;
@@ -532,7 +496,7 @@
   box-shadow: none;
 }
 
-.hud[data-float] .building-panel:not(.unit-panel) {
+.hud .building-panel {
   .status {
     font-size: 17px;
 
@@ -602,9 +566,44 @@
   }
 }
 
+/* The selected people: an order's key is a gold letter, not a cap; each
+ * one picked is a bare name over its rank and health. */
+.hud .unit-panel {
+  kbd:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+    margin-left: 3px;
+    padding: 0;
+    font-size: inherit;
+    color: var(--float-gold);
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .faces button {
+    padding: 2px 0;
+  }
+
+  .face-name {
+    font-size: 13px;
+  }
+
+  .face-rank {
+    color: var(--float-gold);
+  }
+
+  .faint kbd:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+    color: inherit;
+  }
+}
+
 /* ——— A small screen ———
  * The same, smaller: a phone's bar and build row. */
-.hud[data-float][data-compact] {
+/* A finger's top row keeps the floating gaps (hud.css closes them up). */
+.hud[data-touch] .topbar {
+  gap: 18px;
+}
+
+.hud[data-compact] {
   &::before {
     height: 60px;
   }
@@ -618,11 +617,12 @@
     font-size: 17px;
 
     .stat,
-    .controls button {
+    .controls button:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
       font-size: 17px;
     }
 
-    :is(.stat, .controls) .icon {
+    :is(.stat, .controls)
+      .icon:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
       width: 20px;
       height: 20px;
     }
@@ -652,7 +652,7 @@
   }
 
   /* As wide as its words, at least a picture's width; the row is pushed
-     along with a finger where it does not fit, as without the flag. */
+     along with a finger where it does not fit. */
   .cards {
     overflow-x: auto;
     gap: 12px;
@@ -673,7 +673,7 @@
     height: 72px;
   }
 
-  .building-panel:not(.unit-panel) {
+  .building-panel {
     padding: 4px 12px 10px;
     gap: 6px;
     font-size: 13px;

@@ -1,6 +1,6 @@
 /**
- * A picture of each building, for the floating HUD's build menu (?hud=float,
- * src/ui/float.css): its model, alone, in the day's light, on nothing (on
+ * A picture of each building, for the build menu (src/ui/float.css): its
+ * model, alone, in the day's light, on nothing (on
  * level ground at 0, for what is laid on the ground). Drawn
  * once per match from the art the match already has, on a small canvas of
  * its own, so that no picture of the art is ever stored or shipped

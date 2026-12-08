@@ -48,8 +48,7 @@ describe('key hints without a keyboard', () => {
   const hud = noKeyboardRules(SHEETS['hud']!);
   const tooltip = noKeyboardRules(SHEETS['tooltip']!);
 
-  it('drop the build chord line and the caps on buttons', () => {
-    expect(declarationsFor(hud, '.build-head')).toMatch(/display:\s*none/);
+  it('drop the caps on buttons', () => {
     expect(declarationsFor(hud, 'button:not(.group) > kbd')).toMatch(
       /display:\s*none/,
     );
@@ -71,6 +70,6 @@ describe('key hints without a keyboard', () => {
       /\.hud\[data-touch\]\s*\{[\s\S]*?\n\}/,
     )?.[0];
     expect(touch).toBeDefined();
-    expect(touch).not.toMatch(/kbd|\.hotkey|\.build-head/);
+    expect(touch).not.toMatch(/kbd|\.hotkey/);
   });
 });

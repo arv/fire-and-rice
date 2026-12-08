@@ -51,19 +51,13 @@
     0 5px 16px rgb(0 0 0 / 0.5);
 }
 
-/* The big panels wear the frame: a lacquer bar and gilt corner fittings,
- * drawn over and outside the panel's edge as a border image, which takes no
- * room. */
-.hud :is(.topbar, .build-menu, .building-panel, .minimap, .window, dialog),
-.hud .policy-sheet.panel {
-  border-image: var(--frame);
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.55);
-}
-
-/* What lies over everything is mounted: brocade in its frame. */
+/* What lies over everything is mounted: brocade in a lacquer frame with
+ * gilt corner fittings, drawn over and outside the panel's edge as a border
+ * image, which takes no room. */
 .hud :is(.window, dialog),
 .hud .policy-sheet.panel {
   border-image: var(--mount);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.55);
 }
 
 .hud .icon {
@@ -111,21 +105,14 @@
 .hud .topbar {
   grid-area: top;
   display: flex;
-  align-items: center;
-  gap: 6px 10px;
-  /* A beam against the top of the screen, from side to side: it takes back
-     the room the HUD keeps round its edge, and keeps what a notch needs
-     inside itself. Of the frame it wears the lower bar alone; with no
-     width at the sides there are no corners for the fittings. */
+  /* Against the top of the screen, from side to side: it takes back the
+     room the HUD keeps round its edge, and keeps what a notch needs inside
+     itself. */
   margin: calc(-1 * (var(--gap) + var(--safe-top, 0px)))
     calc(-1 * (var(--gap) + var(--safe-right, 0px))) 0
     calc(-1 * (var(--gap) + var(--safe-left, 0px)));
   padding: calc(6px + var(--safe-top, 0px)) calc(10px + var(--safe-right, 0px))
     6px calc(10px + var(--safe-left, 0px));
-  border-width: 0 0 1px;
-  border-image-width: 0 0 26px;
-  border-image-outset: 0 0 3px;
-  border-radius: 0;
 
   /* What the bar tells (TopBar.tsx) is no box of its own where there is
      room: its parts lie in the bar's line beside the controls. */
@@ -286,42 +273,21 @@
   justify-self: stretch;
 }
 
-.hud .season-name {
-  font-size: 17px;
-  line-height: 1.15;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
-}
-
-/* The season's crest: a gilt medallion whose rim fills as the season
- * passes. */
+/* The season's crest: its icon on a disc, in a rim that fills as the
+ * season passes (float.css). */
 .hud .ring {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
   border-radius: 50%;
-  background: conic-gradient(var(--gilt) var(--p), #4a3622 0);
-  box-shadow:
-    0 0 0 1px var(--edge),
-    0 2px 4px rgb(0 0 0 / 0.6);
 
   .icon {
     grid-area: 1 / 1;
-    width: 18px;
-    height: 18px;
-    color: var(--gilt);
   }
 
   &::before {
     content: '';
     grid-area: 1 / 1;
-    width: 28px;
-    height: 28px;
     border-radius: 50%;
-    background: radial-gradient(circle at 50% 30%, #3a2618, #140d09 75%);
-    box-shadow:
-      0 0 0 1px var(--edge),
-      inset 0 1px 2px rgb(0 0 0 / 0.8);
   }
 
   .icon {
@@ -333,68 +299,30 @@
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
-  border: 1px solid var(--edge);
   border-radius: var(--radius);
-  background: linear-gradient(#2f5173, #213a54);
-  color: #dfeeff;
 }
 
 .hud .typhoon {
   display: flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px;
-  border: 1px solid var(--edge);
   border-radius: var(--radius);
-  background: var(--sealed);
-  color: var(--on-accent);
   font-weight: 800;
 }
 
 .hud .stats {
   display: flex;
-  gap: 8px;
 }
 
 .hud .stat-value {
   text-align: left;
 }
 
-/* A figure sits in a well cut into the lacquer, behind a gilt medal that
- * carries its sign. */
 .hud .stat {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 2px 11px 2px 2px;
-  font-size: 15px;
   font-weight: 800;
-  background: var(--well);
-  border: 1px solid var(--edge);
   border-radius: 15px;
-  box-shadow:
-    inset 0 2px 3px rgb(0 0 0 / 0.6),
-    0 1px 0 rgb(255 224 176 / 0.1);
-
-  .icon {
-    box-sizing: border-box;
-    width: 24px;
-    height: 24px;
-    padding: 3px;
-    border-radius: 50%;
-    color: #2a1a0a;
-    stroke-width: 2.1;
-    background: radial-gradient(
-      circle at 35% 28%,
-      #f6e2a6,
-      #c29b58 55%,
-      #8a6630
-    );
-    box-shadow:
-      0 0 0 1px var(--edge),
-      inset 0 0 0 1px rgb(255 244 210 / 0.4);
-  }
 
   &.warn {
     color: var(--warn);
@@ -404,7 +332,6 @@
 .hud .controls {
   display: flex;
   align-items: center;
-  gap: 4px;
   margin-left: auto;
 }
 
@@ -498,51 +425,24 @@
   min-height: 0;
 }
 
-/* One size whatever is selected, and while what it says changes: as tall
- * as the window lets it be, up to a height most buildings fill. What is
- * longer scrolls, and the scrollbar's room is kept from the start. */
+/* One width whatever is selected. What is longer than the window scrolls. */
 .hud .building-panel {
   width: 272px;
-  height: 540px;
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
-  scrollbar-gutter: stable;
-  padding: 10px 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
 
-  /* The name over a rule drawn with a brush, which hangs under it and
-   * takes no room. */
   h2 {
     margin: 0;
     padding-bottom: 2px;
-    font-size: 19px;
     line-height: 1.1;
     text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
-    border-image: var(--brush) 0 0 6 0 / 0 0 6px 0 / 0 0 4px 0 stretch;
   }
 
-  /* A section's head, its rule brushed out beside it. */
   h3 {
-    display: flex;
-    align-items: center;
-    gap: 8px;
     margin: 0 0 4px;
-    font-size: 11px;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--brass);
-
-    &::after {
-      content: '';
-      flex: 1;
-      height: 4px;
-      background: var(--brush) 0 / 100% 100% no-repeat;
-      opacity: 0.6;
-    }
   }
 }
 
@@ -692,12 +592,7 @@
 }
 
 .hud .bar {
-  height: 7px;
   border-radius: var(--radius);
-  background: #0d0907;
-  box-shadow:
-    inset 0 1px 2px #000,
-    0 1px 0 rgb(255 224 176 / 0.14);
   overflow: hidden;
 
   > div {
@@ -967,7 +862,6 @@
 .hud .actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
 
   .upgrade {
     flex: 1 1 100%;
@@ -1116,9 +1010,7 @@
   min-height: 0;
   aspect-ratio: 1;
   display: grid;
-  padding: 4px;
   /* The dark of land not yet seen (UNKNOWN in minimapPaint.ts). */
-  background: #090b0e;
 
   > :is(canvas, svg) {
     grid-area: 1 / 1;
@@ -1221,9 +1113,6 @@
 
 .hud .build-menu {
   box-sizing: border-box;
-  max-width: 628px;
-  height: var(--dock);
-  padding: 6px;
   display: flex;
   flex-direction: column;
 }
@@ -1231,22 +1120,11 @@
 .hud .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 3px;
-  margin-bottom: 6px;
-
-  button {
-    padding: 4px 9px;
-  }
 }
 
 .hud .cards {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 150px));
-  align-content: start;
-  gap: 5px;
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
 }
 
 /* What a mission leaves out keeps its place. Hidden this way it also takes
@@ -1257,20 +1135,13 @@
 
 .hud .building-card {
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  gap: 4px;
-  padding: 7px 8px;
-  text-align: left;
 }
 
 .hud .card-name {
   display: flex;
   align-items: baseline;
-  justify-content: space-between;
   gap: 6px;
   width: 100%;
-  font-size: 14px;
   line-height: 1.25;
 }
 
@@ -1284,21 +1155,9 @@
 
 /* Plain figures, never boxed: a box is how a key looks. */
 .hud .footprint {
-  font-family: var(--text);
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0;
   white-space: nowrap;
-}
-
-.hud .build-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 10px;
-  /* A pixel less than it was: the new face sets half a pixel taller. */
-  margin: 0 3px 4px;
-  font-size: 12px;
 }
 
 /* A shortcut's letter in its name. The line under it says so without the
@@ -1356,7 +1215,6 @@
 .hud .groups {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
 
   .group[aria-pressed='true'] {
     background: var(--sealed);
@@ -1382,12 +1240,6 @@
  * weather warning is what gives way. */
 @media (max-width: 1200px) {
   .hud .topbar {
-    gap: 6px;
-
-    .stats {
-      gap: 4px;
-    }
-
     .figures > .stats:has(.policy) {
       flex-shrink: 0;
     }
@@ -1408,17 +1260,7 @@
   }
 }
 
-@media (max-width: 1100px) {
-  .hud .cards {
-    grid-template-columns: repeat(3, minmax(0, 140px));
-  }
-}
-
 @media (max-width: 760px) {
-  .hud .cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .hud .building-panel {
     width: 220px;
   }
@@ -1541,13 +1383,12 @@
  * has one, and keeps its keys. Where nothing points finely, a phone or a
  * tablet alone, the keys are not spoken of. Not `pointer: coarse`, which
  * asks only of the first way to point. In CSS alone, so that it follows a
- * mouse plugged in. Nothing moves: what goes is a whole line, the caps on
- * buttons, and the colour and line of a letter that keeps its width. */
+ * mouse plugged in. Nothing moves: what goes is the caps on buttons, and
+ * the colour and line of a letter that keeps its width. */
 @media not (any-pointer: fine) {
   /* A key's cap on a button. A group's number is its name, and stays. The
      tooltips' caps go in tooltip.css. */
-  .hud button:not(.group) > kbd,
-  .hud .build-head {
+  .hud button:not(.group) > kbd {
     display: none;
   }
 
@@ -1604,16 +1445,6 @@
   --screen-h: calc(100dvh / var(--scale));
   --gap: 6px;
 
-  /* Nothing is framed that need not be: the bar is no beam, and the
-     buttons on the bottom edge lie on the map. */
-  .topbar,
-  :is(.rail, .army, .build-menu).panel {
-    background: none;
-    border: 0;
-    border-image: none;
-    box-shadow: none;
-  }
-
   /* The bar: what it tells closes up and is pushed along with a finger
      where it does not fit; the controls keep their place at its end. */
   .topbar {
@@ -1635,19 +1466,9 @@
     padding: 3px 0;
   }
 
-  .stats {
-    align-items: center;
-    gap: 5px;
-  }
-
   /* The crest alone tells the season; its tooltip says the rest. */
   .season > div {
     display: none;
-  }
-
-  .stat {
-    gap: 5px;
-    padding-right: 8px;
   }
 
   /* The room kept for a longer figure is given up. */
@@ -1678,10 +1499,6 @@
 
   .building-panel {
     width: 232px;
-    height: auto;
-    max-height: 100%;
-    padding: 8px 10px;
-    gap: 8px;
   }
 
   /* The orders are what a squad is selected for: three to a line, each
@@ -1689,14 +1506,10 @@
   .unit-panel .actions {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 4px;
 
     button {
       flex-direction: column;
       justify-content: center;
-      gap: 2px;
-      padding: 4px 2px;
-      font-size: 11px;
       line-height: 1.15;
       text-align: center;
     }
@@ -1792,13 +1605,9 @@
 
   .build-menu {
     flex: 1 1 100%;
-    max-width: none;
-    height: auto;
-    padding: 0;
   }
 
   :is(.tabs, .cards) {
-    display: flex;
     flex: none;
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -1821,22 +1630,8 @@
     visibility: visible;
   }
 
-  /* An unlit board is a well in lacquer; with the map behind it, it is the
-     lacquer too. */
-  .build-menu .locked {
-    background: var(--lacquer-solid);
-  }
-
-  /* A card is a name and a price, or what would open it. Where it may
-     stand is said once it is in hand. */
   .building-card {
     justify-content: center;
-    padding: 5px 9px;
-
-    :is(.footprint, .card-note.faint),
-    &.locked .goods {
-      display: none;
-    }
   }
 }
 

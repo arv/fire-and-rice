@@ -94,8 +94,8 @@ export const [buildOpen, setBuildOpen] = createSignal(false);
 export function rotatePlacing(): void {
   setPlacingAngle(nextQuarter);
 }
-/** Each building's picture, by type, once drawn (render/portraits.ts): only
- * for the floating HUD (?hud=float), and empty until the match is up. */
+/** Each building's picture for the build menu, by type, once drawn
+ * (render/portraits.ts): empty until the match is up. */
 export const [portraits, setPortraits] = createSignal<
   ReadonlyMap<BuildingTypeId, string>
 >(new Map());

@@ -12,7 +12,6 @@ import {
   BUILD_TABS,
   buildKey,
   buildShortcut,
-  buildTab,
 } from '../input/buildKeys';
 import {BUILDING_DEFS, type BuildingDef} from '../sim/defs/buildings';
 import {
@@ -24,7 +23,6 @@ import {
 } from './buildLock';
 import {Goods} from './Cost';
 import {Glyph} from './icons';
-import {floatHud} from './screen';
 import {Hotkey} from './shortcut';
 import {useStanding} from './standing';
 import {
@@ -38,43 +36,7 @@ import {
   setPlacing,
 } from './store';
 import {TipButton} from './Tooltip';
-import {buildingTip, tabTip} from './tooltipText';
-
-/** What the chord is waiting for, or how to start one. */
-function ChordHint(): JSX.Element {
-  return (
-    <p class="build-head" aria-live="polite">
-      <strong>
-        <Hotkey label="Build" k={BUILD_CHORD_KEY} />
-      </strong>
-      <Show
-        when={buildChord()}
-        fallback={
-          <span class="faint">
-            Press <kbd>{BUILD_CHORD_KEY}</kbd>, then a category’s letter and a
-            building’s.
-          </span>
-        }
-      >
-        {chord => (
-          <Show
-            when={chord().tab !== null}
-            fallback={
-              <span>
-                Now a category’s letter. <kbd>Esc</kbd> cancels.
-              </span>
-            }
-          >
-            <span>
-              Now a letter in {buildTab(chord().tab!).name}. <kbd>Esc</kbd> goes
-              back.
-            </span>
-          </Show>
-        )}
-      </Show>
-    </p>
-  );
-}
+import {buildingTip, chordWords, tabTip} from './tooltipText';
 
 export function BuildMenu(): JSX.Element {
   const standing = useStanding();
@@ -105,13 +67,11 @@ export function BuildMenu(): JSX.Element {
         tip={buildingTip(def, lock(), buildShortcut(def.id).join(' '))}
         onClick={() => setPlacing(placing() === def.id ? null : def.id)}
       >
-        <Show when={floatHud}>
-          <span class="portrait">
-            <Show when={portraits().get(def.id)}>
-              {src => <img src={src()} alt="" />}
-            </Show>
-          </span>
-        </Show>
+        <span class="portrait">
+          <Show when={portraits().get(def.id)}>
+            {src => <img src={src()} alt="" />}
+          </Show>
+        </span>
         <span class="card-name">
           <Hotkey label={def.name} k={buildKey(def.id)} />
           <span class="footprint faint">{footprintWords(def)}</span>
@@ -131,7 +91,10 @@ export function BuildMenu(): JSX.Element {
   };
   return (
     <nav class="build-menu panel" aria-label="Build" data-wants={wants()}>
-      <ChordHint />
+      {/* What the chord waits for, for a screen reader. */}
+      <p class="sr-only" aria-live="polite">
+        {chordWords(buildChord())}
+      </p>
       <div class="tabs" role="tablist">
         <For each={BUILD_TABS}>
           {({tab, name, key}) => {

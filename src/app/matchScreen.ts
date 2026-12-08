@@ -29,7 +29,6 @@ import {TIER_NAMES} from '../ui/buildLock';
 import {markMissionComplete} from '../ui/campaign';
 import {countdownNews, lapseNews, stillPlaying} from '../ui/endView';
 import {mountHud} from '../ui/mount';
-import {floatHud} from '../ui/screen';
 import {
   mission,
   myPlayerId,
@@ -196,11 +195,10 @@ export async function runMatch(
     const [init] = await Promise.all([started, ground]);
     startMark('sim-ready');
     const art = await loadingArt.catch(artFailed);
-    /** The floating HUD's pictures of the buildings, in the colours of the
+    /** The build menu's pictures of the buildings, in the colours of the
      * seat the screen is for, drawn after what is on screen now. */
     let portraitTimer: ReturnType<typeof setTimeout> | undefined;
     const drawPortraitsSoon = (): void => {
-      if (!floatHud) return;
       clearTimeout(portraitTimer);
       portraitTimer = setTimeout(
         () => setPortraits(drawPortraits(art, myPlayerId())),

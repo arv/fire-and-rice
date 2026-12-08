@@ -7,6 +7,7 @@ import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
 import * as Policy from '../sim/ids/policyIdEnum.ts';
 import {
   buildingTip,
+  chordWords,
   tabTip,
   buildingWords,
   goodsWords,
@@ -69,5 +70,20 @@ describe('tabTip', () => {
   it('keeps its own words where nothing is left out', () => {
     expect(tabTip(Tab.materials)).toEqual(tabTip(Tab.materials, 5));
     expect(tabTip(Tab.materials).note).toBeUndefined();
+  });
+});
+
+describe('chordWords', () => {
+  it('says nothing until a chord is under way', () => {
+    expect(chordWords(null)).toBe('');
+  });
+
+  it('asks for a category, then for a building in the one chosen', () => {
+    expect(chordWords({tab: null})).toBe(
+      'Now a category’s letter. Esc cancels.',
+    );
+    expect(chordWords({tab: Tab.materials})).toBe(
+      'Now a letter in Materials and iron. Esc goes back.',
+    );
   });
 });

@@ -120,7 +120,8 @@ const DIM_ROOFS = ROOFS.map(
   ([r, g, b]) => [r * 0.55, g * 0.55, b * 0.55] as Rgb,
 );
 
-/** Ground nobody has seen. */
+/** Ground nobody has seen: its colour, where a mark has no colour of its
+ * own. Unseen ground itself is left clear (paintMinimap). */
 export const UNKNOWN: Rgb = rgb(0x090b0e);
 
 export interface MinimapScene {
@@ -130,8 +131,6 @@ export interface MinimapScene {
   buildings: Iterable<BuildingSnap>;
   units: SlotCopy;
   overlay?: MinimapOverlay | undefined;
-  /** Ground never seen left clear, for the map to show through it. */
-  clearUnknown?: boolean | undefined;
 }
 
 /** The side of the picture for a map, in pixels. */
@@ -155,7 +154,6 @@ export function paintMinimap(
   scene: MinimapScene,
 ): void {
   const {map, fog, viewer, overlay} = scene;
-  const unknownAlpha = scene.clearUnknown ? 0 : 255;
   const side = minimapSide(map);
   const origin = playMin(map);
 
@@ -191,7 +189,8 @@ export function paintMinimap(
     for (let x = origin; x < origin + map.play; x++) {
       const i = tileIdx(x, y, map.size);
       if (fog && !fog.explored[i]) {
-        fillTile(x, y, UNKNOWN, unknownAlpha);
+        // Clear, for the map behind to show through: it tells nothing.
+        fillTile(x, y, UNKNOWN, 0);
         continue;
       }
       const terrain = map.terrain[i]!;

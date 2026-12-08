@@ -4,6 +4,7 @@
  * words. Numbers come from the sim's tables, so tuning keeps them true.
  */
 import type {EditorTool} from '../editor/tools';
+import {buildTab, type BuildChord} from '../input/buildKeys';
 import type {BuildingSnap} from '../protocol/messages';
 import {
   WORK_AREA_REACH,
@@ -289,6 +290,16 @@ export function tabTip(
     text: `${listed.map(d => d.name).join(', ')}.`,
     note: 'Only this mission’s buildings are listed',
   };
+}
+
+/** What the build chord waits for next, as a screen reader is told it; the
+ * eye sees the letters light up. Nothing while no chord is under way, so
+ * that a reader without a keyboard is not told of keys. */
+export function chordWords(chord: BuildChord | null): string {
+  if (!chord) return '';
+  return chord.tab === null
+    ? 'Now a category’s letter. Esc cancels.'
+    : `Now a letter in ${buildTab(chord.tab).name}. Esc goes back.`;
 }
 
 const UPGRADE_WORDS: Readonly<Record<UpgradeId, () => string>> = {

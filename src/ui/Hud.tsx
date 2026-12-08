@@ -29,7 +29,7 @@ import type {HudHooks} from './hooks';
 import {Glyph, type GlyphName} from './icons';
 import {Minimap} from './Minimap';
 import {MissionBriefing, MissionPanel} from './MissionPanel';
-import {coarsePointer, compactScreen, floatHud} from './screen';
+import {coarsePointer, compactScreen} from './screen';
 import {SettingsDialog} from './SettingsDialog.tsx';
 import {useMe} from './standing';
 import {StatisticsWindow} from './Statistics';
@@ -700,7 +700,6 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
       class="hud"
       data-touch={coarsePointer() ? '' : undefined}
       data-compact={compactScreen() ? '' : undefined}
-      data-float={floatHud ? '' : undefined}
       onMouseDown={e => {
         if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
       }}
