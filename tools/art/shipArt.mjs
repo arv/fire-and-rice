@@ -6,7 +6,8 @@
 //   node tools/art/shipArt.mjs --remake   is it what these sources make?
 //
 // Making needs a canvas: it starts a dev server of its own and has a headless
-// Chrome assemble the art there (CHROME=/path/to/chrome to name the browser).
+// Chrome assemble the art there (CHROME=/path/to/chrome to name the browser),
+// its canvases drawn on the processor so that a Mac makes what CI makes.
 //
 // With nothing asked, it reads the folder and makes nothing: every part there
 // once, under the name of its bytes. That is all a builder with no Chrome
@@ -154,6 +155,11 @@ async function assemble(shuffled) {
       '--remote-debugging-port=0',
       `--user-data-dir=${profile}`,
       '--no-first-run',
+      // Every 2D canvas drawn on the processor, as a runner with no GPU
+      // draws them. Drawn on a GPU, the thatch's strokes and the painted
+      // textures scaled up to the atlas came out other bytes (a Mac's,
+      // 2026-12-08), and the atlas with them.
+      '--disable-accelerated-2d-canvas',
       ...(process.env.CI ? ['--no-sandbox'] : []),
       'about:blank',
     ],
