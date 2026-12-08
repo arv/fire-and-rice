@@ -50,9 +50,22 @@ arv/fire-and-rice-art", then "do 2"): the game's repo, renamed
 tree and history: what verdict 3 does not allow. The art now lives in the
 private `arv/fire-and-rice-art`, and the game's repo ignores `synty/`;
 `synty.lock.json` names the commit a checkout is built with, and CI and
-Railway fetch it with a token (`tools/art/fetchArt.mjs`). **The public repo's
-history still holds the art** in every commit from 2026-12-01 to this change:
-taking `synty/` out of the tree does not take it out of those.
+Railway fetch it with a token (`tools/art/fetchArt.mjs`). That took `synty/`
+out of the tree and left it in the history, in every commit from 2026-12-01
+on.
+
+Later the same day (Erik: "rename and changing to private first"): this
+repository is a new one. The one that held the art was renamed
+`arv/fire-and-rice-private` and made private again; it keeps the whole history
+and the pull requests up to #43. `main` was pushed here with `synty/` taken out
+of every commit, so **no commit of this repository holds the art**: nothing
+that was under `synty/` is in its history, and its last tree is the old one's.
+The art was public for some hours on 2026-12-08, in a repository that had no
+forks. Commit hashes differ from the private repository's, and a "(#N)" in a
+title up to #43 names a pull request there.
+
+Where a decision above says "the private repo", it means this game's repository
+as it was then, which is now `arv/fire-and-rice-private`.
 
 ## Verdicts
 
