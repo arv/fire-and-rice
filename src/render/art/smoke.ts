@@ -137,12 +137,12 @@ export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
     ceiling: 1.25,
   },
   // A smith's forge: a lighter plume, swelling with each pull of the
-  // bellows.
+  // bellows, let out at the two open ends of the smithy's raised ridge.
   forge: {
     puffs: 36,
     life: 5.5,
     rise: 1.8,
-    rush: 1.7,
+    rush: 1.0,
     born: 0.11,
     grows: 0.6,
     thick: 0.55,
@@ -156,6 +156,7 @@ export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
     glow: 0.3,
     drop: 0.05,
     sparks: 0,
+    side: 0.5,
   },
   // The swordsmith's forge: the same, worked a little slower.
   blade: {
