@@ -832,7 +832,7 @@ export class People {
           x,
           z,
           owner === this.#viewer,
-          this.#art.footing(id, horse),
+          this.#art.footing(id, horse, m.heading),
         );
       }
       people++;
