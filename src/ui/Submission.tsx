@@ -17,7 +17,8 @@ import {Info, TipButton} from './Tooltip';
 import {ACCEPT_WORDS, REFUSE_WORDS, VASSAL_WORDS} from './tooltipText';
 import {offersTo, seatLabel, TRIBUTE_PERCENT, ties} from './vassalView';
 
-const RATIO_PERCENT = Math.round(SUBMISSION_RATIO * 100);
+/** SUBMISSION_RATIO as the fraction it is: 1/3. */
+const RATIO_WORDS = `1/${Math.round(1 / SUBMISSION_RATIO)}`;
 
 function Offer(props: {from: Owner; hooks: HudHooks}): JSX.Element {
   const answer = (accept: boolean): void =>
@@ -34,7 +35,7 @@ function Offer(props: {from: Owner; hooks: HudHooks}): JSX.Element {
         {seatLabel(props.from, myPlayerId())} offers to become your vassal
       </h2>
       <p>
-        Its army and yearly rice have been under {RATIO_PERCENT}% of yours for{' '}
+        Its army and yearly rice have been under {RATIO_WORDS} of yours for{' '}
         {SUBMISSION_SEASONS} seasons. As your vassal it only defends its own
         town, sends you {TRIBUTE_PERCENT}% of its rice harvest and counts as
         defeated. Neither of you can attack the other.

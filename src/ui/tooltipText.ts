@@ -403,7 +403,7 @@ const SEASON_WORDS: Readonly<Record<SeasonId, string>> = {
   [Season.spring]: 'Farmers plant the paddies.',
   [Season.summer]: 'The rice grows. Rain days and typhoons come.',
   [Season.autumn]: 'Farmers reap the rice.',
-  [Season.winter]: `Carriers and building at ${percent(WINTER_WORK_SPEED)}% speed. Unreaped rice is lost.`,
+  [Season.winter]: `Carriers and construction at ${percent(WINTER_WORK_SPEED)}% speed. Unreaped rice is lost.`,
 };
 
 export function seasonWords(season: SeasonId): string {
@@ -557,7 +557,7 @@ export const REFUSE_WORDS = 'Turn it down. It may offer again later.';
 export const SUPPLY_FIRST_WORDS = 'Supply this site before others.';
 export const PAUSE_WORDS = 'Stop work. The worker and tool go back to store.';
 export const RESUME_WORDS = 'Start work again. A settler brings the tool.';
-export const DEMOLISH_WORDS = `Tear it down. ${percent(DEMOLISH_REFUND)}% of its materials come back. Goods in it or at its door are lost.`;
+export const DEMOLISH_WORDS = `Tear it down. ${percent(DEMOLISH_REFUND)}% of each material, rounded down, comes back. Goods in it or at its door are lost.`;
 
 const TERRAIN_WORDS: Readonly<Record<TerrainId, string>> = {
   [Terrain.flat]: 'Level ground, where most buildings can stand.',

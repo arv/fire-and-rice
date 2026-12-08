@@ -87,7 +87,7 @@ const SEASON_NEWS = [
   'Spring: farmers plant the paddies.',
   'Summer: rice grows. Typhoons can strike.',
   'Autumn: the harvest begins.',
-  `Winter: carriers and building at ${Math.round(WINTER_WORK_SPEED * 100)}% speed.`,
+  `Winter: carriers and construction at ${Math.round(WINTER_WORK_SPEED * 100)}% speed.`,
 ];
 
 function ceremonyNews(rank: number): string {
