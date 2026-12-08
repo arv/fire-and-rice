@@ -185,7 +185,9 @@ const swordsmith: BuildingRecipe = {
     {...POLISHING, work: 1, seconds: 7.8},
     {...SIGHTING, work: 2, seconds: 4.4},
   ],
-  smoke: [MID, RIDGE + 0.3, MID_Z - 0.6],
+  // Under the middle of the ridge: the smoke goes out at its two ends, over
+  // the front and back gables (src/render/art/smoke.ts).
+  smoke: [MID, RIDGE - 0.1, MID_Z],
   hearth: {
     at: FORGE,
     size: [0.48, 0.3],
