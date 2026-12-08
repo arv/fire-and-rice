@@ -162,12 +162,13 @@ export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
     sparks: 0,
     side: 0.5,
   },
-  // The swordsmith's forge: the same, worked a little slower.
+  // The swordsmith's forge: the same, worked a little slower, let out at the
+  // two ends of its ridge, front and back, under the ridge's ends.
   blade: {
     puffs: 32,
     life: 5.5,
     rise: 1.7,
-    rush: 1.7,
+    rush: 1.0,
     born: 0.08,
     grows: 0.45,
     thick: 0.46,
@@ -181,6 +182,8 @@ export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
     glow: 0.25,
     drop: 0.05,
     sparks: 0,
+    side: 1.4,
+    lengthwise: true,
   },
   // A charcoal kiln smoulders: pale, damp-looking smoke that creeps out
   // slowly, spreads wide and lies low on the wind.
