@@ -46,7 +46,7 @@ import {Dust} from './art/dust.ts';
 import type {ForgeFire} from './art/forgeFire.ts';
 import {jettyPieces, pierPieces, type JettyPiece} from './art/jettyPieces.ts';
 import {LIFT} from './art/scaffold.ts';
-import {smokeKindOf, smokesUnderRoof, type Smoke} from './art/smoke.ts';
+import {insideKindOf, smokeKindOf, type Smoke} from './art/smoke.ts';
 import {
   collapsePose,
   collapseStyle,
@@ -984,11 +984,20 @@ export class Buildings implements Piles {
         // Asked whether or not it works: a banked fire still trails smoke.
         const lit = working && b.staffed && b.state === BuildingState.built;
         const kind = smokeKindOf(buildingDef(b.type).key);
-        // From the hearth under an open roof, or else from the flue.
-        const roofed = smokesUnderRoof(kind) && hearth && fire;
-        const at = roofed ? fire : this.#flue(b, chimney, entry.stance.turn);
-        const y = roofed ? hearth.y : chimney.y;
-        this.#plumes.chimney(b.id, at.x, floor + y, at.z, lit, kind);
+        const at = this.#flue(b, chimney, entry.stance.turn);
+        this.#plumes.chimney(b.id, at.x, floor + chimney.y, at.z, lit, kind);
+        // And under an open roof, the smoke from the fire up to the flue.
+        const inside = insideKindOf(kind);
+        if (inside && hearth && fire) {
+          this.#plumes.inside(
+            b.id,
+            fire.x,
+            floor + hearth.y,
+            fire.z,
+            lit,
+            inside,
+          );
+        }
       }
       if (hearth && fire && b.state === BuildingState.built) {
         // Asked whether or not it works: a banked fire still glows.

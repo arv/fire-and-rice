@@ -3,8 +3,9 @@
  * underneath by the fire, rise, slow, spread and drift on the wind, curl and
  * thin into the air. Each kind of fire has its own look (`LOOKS`): the
  * smelter's haze rising off the furnace under its open tower, with the odd
- * spark, the forges' lighter plumes that puff with the bellows, the charcoal kiln's pale lazy smoke and the sulfur
- * vents' yellow fumes.
+ * spark, and going on up out of the cap on its ridge, the forges' lighter
+ * plumes that puff with the bellows, the charcoal kiln's pale lazy smoke and
+ * the sulfur vents' yellow fumes.
  *
  * It is all on the graphics chip, with no work a puff on the processor, as
  * the rain's is (rainFall.ts). The processor keeps a few numbers a fire (when
@@ -35,7 +36,13 @@ import * as THREE from 'three';
 import {hash2} from '../../shared/math.ts';
 import {fogged, type Fog} from '../fog.ts';
 
-export type SmokeKind = 'smelter' | 'forge' | 'blade' | 'kiln' | 'fumes';
+export type SmokeKind =
+  | 'smelter'
+  | 'haze'
+  | 'forge'
+  | 'blade'
+  | 'kiln'
+  | 'fumes';
 
 interface SmokeLook {
   /** Puffs in the air at once, and each one's life, seconds. */
@@ -69,21 +76,41 @@ interface SmokeLook {
   /** Sparks: how many slots a fire has, and the share of them alight. */
   sparks: number;
   /** How far over the fire a puff may show, tiles, under a roof: where it
-   * fades out. A fire under a roof smokes from its hearth, not a flue
-   * (`smokesUnderRoof`). None in the open. */
+   * fades out. None in the open. */
   ceiling?: number;
 }
 
 /** The looks, by kind. A tile is four metres: a person is under half a tile
  * tall, the smelter's gable about a tile and a half. */
 export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
-  // A big furnace of charcoal and iron sand, under the open tower's hood:
-  // a haze off the whole top of the furnace, warm from the fire underneath,
-  // that rises slowly, leans out of the open sides with the wind and gathers
-  // up under the hood. There is no chimney: the hood's smoke cap is all the
-  // way out, and the hood hides it. Its ceiling is just under the hood's
-  // eave, so that no puff shows through the tiles.
+  // The smelter's smoke out of the smoke cap on its hood's ridge: the haze
+  // under the hood (below) going on up, as pale and as thin, leaning off on
+  // the wind.
   smelter: {
+    puffs: 30,
+    life: 7,
+    rise: 2.2,
+    rush: 1.5,
+    born: 0.12,
+    grows: 0.6,
+    thick: 0.55,
+    lean: 1,
+    spread: 0.22,
+    curl: 0.14,
+    pulse: 0,
+    beat: 1,
+    young: [0.22, 0.21, 0.2],
+    old: [0.36, 0.36, 0.38],
+    glow: 0,
+    drop: 0.06,
+    sparks: 0,
+  },
+  // Under the smelter's open tower: a haze off the whole top of the
+  // furnace, warm from the fire underneath, with the odd spark, that rises
+  // slowly and straight up, sheltered from the wind, and gathers up under
+  // the hood. Its ceiling is just under the hood's eave, so that no puff
+  // shows through the tiles; the cap's smoke (above) takes it on.
+  haze: {
     puffs: 30,
     life: 7,
     rise: 1.4,
@@ -91,9 +118,9 @@ export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
     born: 0.16,
     grows: 0.45,
     thick: 0.9,
-    lean: 0.45,
-    spread: 0.3,
-    curl: 0.1,
+    lean: 0.1,
+    spread: 0.18,
+    curl: 0.07,
     pulse: 0,
     beat: 1,
     young: [0.2, 0.19, 0.18],
@@ -189,6 +216,7 @@ export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
 
 const KINDS: readonly SmokeKind[] = [
   'smelter',
+  'haze',
   'forge',
   'blade',
   'kiln',
@@ -209,10 +237,10 @@ export function smokeKindOf(key: string): SmokeKind {
   }
 }
 
-/** Whether a fire of this kind smokes under a roof, from its hearth,
- * rather than from a flue. */
-export function smokesUnderRoof(kind: SmokeKind): boolean {
-  return LOOKS[kind].ceiling !== undefined;
+/** The smoke inside a building over its hearth, if its fire makes any
+ * there: the smelter's tower is open, so its furnace is seen to smoke. */
+export function insideKindOf(kind: SmokeKind): SmokeKind | null {
+  return kind === 'smelter' ? 'haze' : null;
 }
 
 /** The share of its life after which a puff is not drawn, and how thick
@@ -261,8 +289,10 @@ interface Fire {
   out: number | null;
   wasLit: number;
   wasOut: number;
-  /** The last frame that asked after it. */
+  /** The last frame that asked after it, and the last that had no room
+   * to draw it. */
   frame: number;
+  crowded: number;
 }
 
 export class Smoke {
@@ -404,8 +434,7 @@ export class Smoke {
     this.#drawn.length = 0;
   }
 
-  /** A building's flue at (x, y, z), or its hearth for a fire under a roof
-   * (`smokesUnderRoof`), its fire lit or not: asked once a frame
+  /** A building's flue at (x, y, z), its fire lit or not: asked once a frame
    * for each one in sight, working or not, so that its smoke can trail off. */
   chimney(
     id: number,
@@ -415,9 +444,38 @@ export class Smoke {
     lit: boolean,
     kind: SmokeKind = 'forge',
   ): void {
+    const fire = this.#tend(id, x, y, z, lit, kind);
+    if (fire) this.#show(fire);
+  }
+
+  /** The smoke inside building `id` over its hearth at (x, y, z), of the
+   * inside kind of its fire (`insideKindOf`): asked as `chimney` is. */
+  inside(
+    id: number,
+    x: number,
+    y: number,
+    z: number,
+    lit: boolean,
+    kind: SmokeKind,
+  ): void {
+    // Its own fire, apart from the chimney's, in the same draw; left out
+    // with the chimney's column when there is no room for that.
+    const fire = this.#tend(~id, x, y, z, lit, kind);
+    if (fire && this.#fires.get(id)?.crowded !== this.#frame) this.#show(fire);
+  }
+
+  /** Keeps a fire's numbers this frame; null once it is cold. */
+  #tend(
+    id: number,
+    x: number,
+    y: number,
+    z: number,
+    lit: boolean,
+    kind: SmokeKind,
+  ): Fire | null {
     let fire = this.#fires.get(id);
     if (!fire) {
-      if (!lit) return;
+      if (!lit) return null;
       fire = {
         x,
         y,
@@ -430,6 +488,7 @@ export class Smoke {
         wasLit: 0,
         wasOut: -Infinity,
         frame: this.#frame,
+        crowded: -1,
       };
       this.#fires.set(id, fire);
     } else {
@@ -452,9 +511,9 @@ export class Smoke {
     // Cold once the last puff it made has risen away.
     if (fire.out !== null && fire.age - fire.out > BANKS + LOOKS[kind].life) {
       this.#fires.delete(id);
-      return;
+      return null;
     }
-    this.#show(fire);
+    return fire;
   }
 
   /** How hard a fire's bellows blow now, 0..1 of its look's `pulse`: what
@@ -488,6 +547,7 @@ export class Smoke {
       wasLit: 0,
       wasOut: -Infinity,
       frame: this.#frame,
+      crowded: -1,
     });
   }
 
@@ -563,7 +623,13 @@ export class Smoke {
   }
 
   #show(fire: Fire): void {
-    if (this.#drawn.length >= MOST) return;
+    // A fire that smokes inside too keeps a slot for that, so the two are
+    // drawn together or not at all, whichever is asked after first.
+    const slots = insideKindOf(fire.kind) ? 2 : 1;
+    if (this.#drawn.length + slots > MOST) {
+      fire.crowded = this.#frame;
+      return;
+    }
     const look = LOOKS[fire.kind];
     if (this.#view) {
       const reach = look.rise + look.grows;
