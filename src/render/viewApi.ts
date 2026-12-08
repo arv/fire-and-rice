@@ -25,11 +25,14 @@ import type {DebugOverlay} from '../sim/debug/overlay.ts';
 import type {Facing} from '../sim/footprint.ts';
 import type {BuildingTypeId, EntityId, Owner} from '../sim/ids/types.ts';
 
-/** Which way the camera looks when a match opens, and goes back to: across
- * the grid to the north-east, as Age of Empires II and III look, so that the
- * map is a diamond (Erik, 2026-12-07). Radians clockwise from north as seen
- * from above. The minimap is turned to match (ui/Minimap.tsx). */
-export const START_HEADING = Math.PI / 4;
+/** Which way the camera looks when a match opens, and goes back to: thirty
+ * degrees east of north, two of the keys' fifteen-degree steps (Erik,
+ * 2026-12-08; from 2026-12-07 it was forty-five, the north-east). Radians
+ * clockwise from north as seen from above, so the grid's lines lean up to
+ * the left on the screen. The minimap is turned to match (ui/Minimap.tsx).
+ * The camera alone holds it: nothing saves it, so a loaded save, a replay
+ * and a rejoin all open here too. */
+export const START_HEADING = Math.PI / 6;
 
 /** The shell's mirror of the slow state; the view reads it and never
  * changes it. */
@@ -192,8 +195,9 @@ export interface MatchView {
    * at, to the right for more than nothing, over a moment. */
   turn(steps: number): void;
   /** Swing the camera back round to look as it did at the start
-   * (START_HEADING), the short way. */
-  faceStart(): void;
+   * (START_HEADING), the short way; given a tile, glide the middle of the
+   * view to it over the same moment. */
+  faceStart(at?: {x: number; y: number}): void;
   /** The shell has a drag of its own under way (a building being turned, a
    * stroke of the editor's brush), or has finished it: held, no drag or
    * pinch moves the camera. The wheel and the keys still do. */

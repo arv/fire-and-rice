@@ -62,7 +62,7 @@ function at(x: number, y: number): {clientX: number; clientY: number} {
   return {clientX: (O + x + 0.5) * PX, clientY: (O + y + 0.5) * PX};
 }
 
-function harness(canOrder = true) {
+function harness(canOrder = true, faceHome?: () => void) {
   const canvas = Object.assign(new EventTarget(), {
     style: {cursor: ''},
     setPointerCapture: () => {},
@@ -163,6 +163,7 @@ function harness(canOrder = true) {
   const controls = new Controls({
     canvas: canvas as unknown as HTMLCanvasElement,
     view: view as MatchView,
+    ...(faceHome ? {faceHome} : {}),
     mirror: {map, buildings} as unknown as WorldMirror,
     units: reader,
     send: commands => sent.push(...commands),
@@ -763,6 +764,17 @@ describe('the camera’s turning keys', () => {
     h.key('e', {repeat: true});
     h.key('n');
     expect(h.turns).toEqual([-1, 1, 1, 'start']);
+  });
+
+  it('go home with N when the shell says where home is', () => {
+    let home = 0;
+    const h = harness(true, () => void home++);
+    live = h.controls;
+    h.key('e');
+    h.key('n');
+    expect(home).toBe(1);
+    // The shell's faceHome does the turn; the view is not asked twice.
+    expect(h.turns).toEqual([1]);
   });
 
   it('turn it with people selected, whose orders have other letters', () => {

@@ -33,9 +33,10 @@
  *   its door after the pointer, to go down at that angle when let go. Escape
  *   or the right button calls the drag off.
  * - Q and E turn the camera fifteen degrees to the left and to the right about
- *   what it looks at, and N turns it back to look as it did at the start
- *   (render/viewApi.ts START_HEADING). They are here, not
- *   with the camera's other keys, because a build chord takes letters first.
+ *   what it looks at, and N takes it back to look at the headquarters as it
+ *   did at the start (render/viewApi.ts START_HEADING; `faceHome`). They are
+ *   here, not with the camera's other keys, because a build chord takes
+ *   letters first.
  * - Space pauses; Escape backs out a step, as the HUD's button does for a
  *   finger, and with nothing left to back out of leaves full screen
  *   (ui/fullscreen.ts).
@@ -189,6 +190,9 @@ const PIN_GRIP = 0.25;
 export interface ControlsInit {
   canvas: HTMLCanvasElement;
   view: MatchView;
+  /** N: turn back to the start's heading and go home. Left out, N only
+   * turns (`view.faceStart`). */
+  faceHome?: () => void;
   mirror: WorldMirror;
   units: SabReader;
   send: (commands: SimCommand[]) => void;
@@ -1506,8 +1510,10 @@ export class Controls {
       if (turn !== undefined) {
         e.preventDefault();
         // Held, it goes on turning a step at a time.
-        if (turn === 0) this.#init.view.faceStart();
-        else this.#init.view.turn(turn);
+        if (turn === 0) {
+          if (this.#init.faceHome) this.#init.faceHome();
+          else this.#init.view.faceStart();
+        } else this.#init.view.turn(turn);
         return;
       }
       if (selectedUnits().length === 0) return;

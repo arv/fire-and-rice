@@ -5,10 +5,11 @@
  * armed.
  *
  * It turns with the camera, so that up on it is always where the camera
- * looks: at the start (START_HEADING) a diamond with north-east up, as in
- * Age of Empires II. Ground never seen is left clear, so that the map shows
- * through it. Beside it a compass needle points where north is in the view,
- * and a press on it turns the camera back to look as it did at the start.
+ * looks: at the start (START_HEADING) a square turned a twelfth of a turn
+ * anticlockwise, with north-north-east up. Ground never seen is left clear,
+ * so that the map shows through it. Beside it a compass needle points where
+ * north is in the view, and a press on it takes the camera back to look at
+ * the headquarters as it did at the start.
  */
 import {For, onCleanup, onMount, Show, type JSX} from 'solid-js';
 import type {SabReader} from '../protocol/sabLayout';
@@ -40,7 +41,8 @@ export interface MinimapSource {
   viewCorners: MatchView['viewCorners'];
   focusOn: MatchView['focusOn'];
   heading: MatchView['heading'];
-  faceStart: MatchView['faceStart'];
+  /** The compass: turn back to the start's heading and go home. */
+  faceHome(): void;
   /** Whether a plain click is an order just now. */
   orderArmed(): boolean;
   /** An order at a tile, given by the pointer at (px, py). */
@@ -63,10 +65,10 @@ const PAINT_MS = 200;
  * toward is up. Shrunk so that turned any way its corners stay within the
  * square it was: the room it takes keeps its size, and nothing beside it
  * moves. */
-const DIAMOND = {turn: -START_HEADING, scale: Math.SQRT1_2};
-const diamondStyle = {
-  rotate: `${DIAMOND.turn}rad`,
-  scale: `${DIAMOND.scale}`,
+const TURNED = {turn: -START_HEADING, scale: Math.SQRT1_2};
+const turnedStyle = {
+  rotate: `${TURNED.turn}rad`,
+  scale: `${TURNED.scale}`,
 };
 
 const OVERLAYS: readonly {
@@ -134,7 +136,7 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
   let needle!: HTMLSpanElement;
   let box!: HTMLDivElement;
   /** How far the minimap is turned: as the camera is. */
-  let turn = DIAMOND.turn;
+  let turn = TURNED.turn;
   const map = (): MinimapSource['world']['map'] => props.source.world.map;
   const origin = (): number => playMin(map());
 
@@ -194,15 +196,15 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
   });
 
   const pointed = (e: PointerEvent): {x: number; y: number} => {
-    // The box round the diamond, whose middle is the picture's. The picture
-    // is turned and shrunk with the frame it sits in.
+    // The box round the turned square, whose middle is the picture's. The
+    // picture is turned and shrunk with the frame it sits in.
     const rect = canvas.getBoundingClientRect();
     const {across, down} = unturned(
       e.clientX - (rect.left + rect.width / 2),
       e.clientY - (rect.top + rect.height / 2),
       canvas.offsetWidth,
       turn,
-      DIAMOND.scale,
+      TURNED.scale,
     );
     return tileAt(map(), across, down);
   };
@@ -237,16 +239,16 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
             aria-label="Turn back"
             tip={{
               title: 'Turn back',
-              text: 'The needle points north in the view. Press it, or N, to turn the camera back to look as it did at the start, as the minimap does. Q and E turn it, as do the wheel with Option (Alt) held and a twist of two fingers.',
+              text: 'The needle points north in the view. Press it, or N, to look at your headquarters as at the start, turned as the minimap is. Q and E turn it, as do the wheel with Option (Alt) held and a twist of two fingers.',
             }}
-            onClick={() => props.source.faceStart()}
+            onClick={() => props.source.faceHome()}
           >
             <span ref={needle} class="needle">
               <Glyph name="compass" />
             </span>
           </TipButton>
         </div>
-        <div ref={box} class="minimap panel" style={diamondStyle}>
+        <div ref={box} class="minimap panel" style={turnedStyle}>
           <canvas
             ref={canvas}
             width={minimapSide(map())}

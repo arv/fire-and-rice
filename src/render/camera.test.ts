@@ -679,15 +679,16 @@ describe('a backdrop’s eye', () => {
 });
 
 describe('looking at the start', () => {
-  it('looks across the grid to the north-east', () => {
-    expect(START_HEADING).toBe(Math.PI / 4);
-    expect(camera.heading).toBe(START_HEADING);
-    // The ground ahead lies as far east as north of what it looks at.
+  it('looks thirty degrees east of north', () => {
+    expect(START_HEADING).toBe(Math.PI / 6);
+    expect(camera.heading).toBeCloseTo(START_HEADING, 12);
+    // The ground ahead lies east of what it looks at by tan 30 of how far
+    // north it lies.
     const there = groundAt(W / 2, H / 4)!;
     const east = there.x - camera.target.x;
     const north = camera.target.z - there.z;
     expect(east).toBeGreaterThan(1);
-    expect(east).toBeCloseTo(north, 6);
+    expect(east).toBeCloseTo(north * Math.tan(Math.PI / 6), 6);
   });
 });
 
@@ -831,6 +832,33 @@ describe('turned', () => {
       }
       expect(camera.heading).toBeCloseTo(START_HEADING, 9);
     }
+  });
+
+  it('glides to a point given with the turn, and lets it go when moved', () => {
+    camera.setHeading(degrees(120));
+    camera.focusOn(60, 60);
+    camera.faceStart({x: 70, y: 66});
+    camera.step(0.05);
+    // On its way, not there at once.
+    expect(camera.target.x).toBeGreaterThan(60);
+    expect(camera.target.x).toBeLessThan(70);
+    for (let i = 0; i < 40; i++) camera.step(0.1);
+    expect(camera.target.x).toBeCloseTo(70, 6);
+    expect(camera.target.z).toBeCloseTo(66, 6);
+    expect(camera.heading).toBeCloseTo(START_HEADING, 9);
+
+    camera.focusOn(60, 60);
+    camera.faceStart({x: 70, y: 66});
+    camera.step(0.05);
+    // A key's pan takes the view: the glide stops where it was.
+    down('ArrowLeft');
+    camera.step(0.05);
+    up('ArrowLeft');
+    const x = camera.target.x;
+    const z = camera.target.z;
+    for (let i = 0; i < 10; i++) camera.step(0.1);
+    expect(camera.target.x).toBeCloseTo(x, 9);
+    expect(camera.target.z).toBeCloseTo(z, 9);
   });
 
   describe('by the wheel with Alt (Option) held', () => {

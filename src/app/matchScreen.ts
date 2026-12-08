@@ -14,6 +14,7 @@ import {readyGroundTextures} from '../render/groundTexture';
 import {createMatchView, VIEW_STEPS} from '../render/matchView';
 import {drawPortraits} from '../render/portraits';
 import {startMark} from '../render/startMark';
+import {START_HEADING} from '../render/viewApi';
 import {inBounds, tileCount, tileIdx} from '../shared/grid';
 import {missionDef} from '../sim/defs/missions';
 import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
@@ -257,18 +258,28 @@ export async function runMatch(
       if (!hq) return undefined;
       return {...footprintCentre(footprintOf(hq)), buildingId: hq.id};
     };
-    /** Look at a spot from three tiles nearer the camera than it, so that
-     * it stands a little above the middle of the view, whichever way the
-     * camera looks. */
+    /** Where to centre the view for a spot to stand a little above the
+     * middle: three tiles nearer the camera than it, looking `heading`. */
+    const below = (spot: Spot, heading: number): {x: number; y: number} => ({
+      x: spot.x - Math.sin(heading) * 3,
+      y: spot.y + Math.cos(heading) * 3,
+    });
+    /** Look at a spot so that it stands a little above the middle of the
+     * view, whichever way the camera looks. */
     const lookAbove = (spot: Spot): void => {
-      const heading = view.heading();
-      view.focusOn(
-        spot.x - Math.sin(heading) * 3,
-        spot.y + Math.cos(heading) * 3,
-      );
+      const at = below(spot, view.heading());
+      view.focusOn(at.x, at.y);
     };
     const start = homeSpot();
     if (start) lookAbove(start);
+    /** The compass and N: turn back to the start's heading and glide to the
+     * headquarters, where a match opens (Erik, 2026-12-08). The zoom stays
+     * as the player left it. Without a headquarters standing, only the
+     * turn. */
+    const faceHome = (): void => {
+      const home = homeSpot();
+      view.faceStart(home && below(home, START_HEADING));
+    };
 
     let resumeSpeed = 1;
     const changeSpeed = (next: number): void => {
@@ -290,6 +301,7 @@ export async function runMatch(
     const controls = new Controls({
       canvas,
       view,
+      faceHome,
       mirror,
       units: init.reader,
       // A replay's orders are all in its log.
@@ -568,7 +580,7 @@ export async function runMatch(
           viewCorners: () => view.viewCorners(),
           focusOn: (x, y) => view.focusOn(x, y),
           heading: () => view.heading(),
-          faceStart: () => view.faceStart(),
+          faceHome,
           orderArmed: () => controls.orderArmed(),
           order: (x, y, secondary, px, py, queue) =>
             controls.orderAtMapPoint(x, y, secondary, px, py, queue),

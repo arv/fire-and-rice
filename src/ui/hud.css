@@ -965,9 +965,10 @@
 }
 
 /* ——— The minimap ——— */
-/* The map, a diamond (Minimap.tsx), and its buttons in a row centred under
-   it (Erik, 2026-12-07), in the square the minimap always took: the diamond
-   gives up the row's height, so nothing beside it moves. */
+/* The map, turned with the camera (Minimap.tsx), and its buttons in a row
+   centred under it (Erik, 2026-12-07), in the square the minimap always
+   took: the turned map, shrunk so that any turn fits, gives up the row's
+   height, so nothing beside it moves. */
 .hud .minimap-dock {
   display: flex;
   flex-direction: column;
@@ -1003,7 +1004,7 @@
 }
 
 .hud .minimap {
-  /* A square that the map fills, turned into the diamond. */
+  /* A square that the map fills, turned with the camera. */
   box-sizing: border-box;
   /* What the row under it leaves. */
   flex: 1 1 0;

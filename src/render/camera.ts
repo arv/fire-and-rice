@@ -1,6 +1,6 @@
 /**
  * The camera: top-down at an angle over a point on the ground, as high over a
- * hill as over the plain, looking across the grid to the north-east
+ * hill as over the plain, looking thirty degrees east of north
  * (START_HEADING) until it is turned. The wheel zooms toward the pointer, and
  * over the last of the way in it brings the camera down to look along the
  * ground; the arrow keys, a middle drag and, in full screen, the screen's
@@ -139,6 +139,9 @@ export class Camera {
   #heading = START_HEADING;
   /** The heading a key's step is easing toward, or null. */
   #goal: number | null = null;
+  /** The ground `faceStart` is easing the middle of the view toward, with
+   * the turn, or null. Any other move of the view lets it go. */
+  #glide: {x: number; z: number} | null = null;
   /** How far two fingers have twisted since they came down, on the screen
    * and on the ground, and whether that was far enough to turn the ground. */
   #twist = {screen: 0, ground: 0, on: false};
@@ -292,11 +295,20 @@ export class Camera {
   }
 
   /** Swing back round to look as it did at the start (START_HEADING), the
-   * short way. */
-  faceStart(): void {
+   * short way; given a point on the ground, ease the middle of the view to
+   * it over the same moment. */
+  faceStart(at?: {x: number; y: number}): void {
     const turn = 2 * Math.PI;
     const laps = Math.round((this.#heading - START_HEADING) / turn);
     this.#goal = START_HEADING + laps * turn;
+    if (!at) return;
+    // Where `apply` would keep it, so that the glide can arrive.
+    const lo = playMin(this.#area) - PAN_SLACK;
+    const hi = playMax(this.#area) + PAN_SLACK;
+    this.#glide = {
+      x: THREE.MathUtils.clamp(at.x, lo, hi),
+      z: THREE.MathUtils.clamp(at.y, lo, hi),
+    };
   }
 
   /** How far down it looks, in radians: PITCH as far off as LOWER_FROM,
@@ -345,6 +357,18 @@ export class Camera {
   /** Move by the held keys and the screen's edges, and turn on toward a
    * step. */
   step(dtSeconds: number): void {
+    const glide = this.#glide;
+    if (glide) {
+      const share = 1 - Math.exp(-TURN_EASE * dtSeconds);
+      const dx = glide.x - this.target.x;
+      const dz = glide.z - this.target.z;
+      const done = Math.hypot(dx, dz) < 1e-3;
+      this.target.x = done ? glide.x : this.target.x + dx * share;
+      this.target.z = done ? glide.z : this.target.z + dz * share;
+      if (done) this.#glide = null;
+      // The turn below stands it there; without one, this does.
+      if (this.#goal === null) this.apply();
+    }
     if (this.#goal !== null) {
       const left = this.#goal - this.#heading;
       const next =
@@ -409,6 +433,7 @@ export class Camera {
   }
 
   focusOn(x: number, y: number): void {
+    this.#glide = null;
     this.target.set(x, 0, y);
     this.apply();
   }
@@ -575,6 +600,7 @@ export class Camera {
     clientY: number,
     pitch = this.pitch,
   ): void {
+    this.#glide = null;
     let left = Infinity;
     for (let pans = 0; pans < 32; pans++) {
       const now = this.#onLevel(clientX, clientY, held.y);
@@ -589,6 +615,7 @@ export class Camera {
   }
 
   #pan(dx: number, dz: number): void {
+    this.#glide = null;
     this.target.x += dx;
     this.target.z += dz;
     this.apply();

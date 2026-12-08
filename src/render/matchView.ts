@@ -890,7 +890,7 @@ export function createMatchView(
     focusOn: (x, y) => camera.focusOn(x, y),
     heading: () => camera.heading,
     turn: steps => camera.turn(steps),
-    faceStart: () => camera.faceStart(),
+    faceStart: at => camera.faceStart(at),
     holdCamera: held => camera.hold(held),
     workBeat: id => people.workBeat(id),
     viewCorners() {
