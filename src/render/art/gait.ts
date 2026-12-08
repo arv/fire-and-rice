@@ -38,20 +38,23 @@ export interface Gait {
    * early in that it is highest (0.5 half way; less, sooner). */
   lift: number;
   tuck: number;
-  /** Metres the hips rise and fall: more than 0 highest over a foot, as a
-   * walker vaults over it; less, lowest there, as a runner takes the weight.
-   * They are never higher than the legs reach. */
-  bob: number;
+  /** Metres the hips sink over a foot as it takes the weight, below as high
+   * as the legs reach: little in a walk, whose leg stays near straight so
+   * that the body vaults over it; more in a run, which lands on a bent knee
+   * and is thrown up off it. */
+  sink: number;
   /** Degrees the toes are up as the heel comes down, and the heel up as the
    * toes push off. */
   strike: number;
   push: number;
   /** Degrees leant forward, the arms swing each way and the elbows are bent,
-   * and the hips turn with the leg that leads. */
+   * the hips turn with the leg that leads and the shoulders against them. A
+   * load on the back keeps the shoulders still. */
   lean: number;
   arms: number;
   elbow: number;
   twist: number;
+  shoulders: number;
   /** Metres the hips go over the foot that is down, degrees they drop on the
    * other side, and degrees the back gives as each step takes the weight: what
    * makes a body look heavy. */
@@ -66,13 +69,14 @@ const walk: Gait = {
   ahead: 0.45,
   lift: 0.07,
   tuck: 0.45,
-  bob: 0.036,
+  sink: 0.003,
   strike: 18,
   push: 34,
   lean: 5,
   arms: 30,
   elbow: 18,
   twist: 11,
+  shoulders: 14,
   sway: 0.032,
   roll: 5,
   give: 2.5,
@@ -86,13 +90,14 @@ const run: Gait = {
   ahead: 0.36,
   lift: 0.26,
   tuck: 0.4,
-  bob: -0.065,
+  sink: 0.05,
   strike: 8,
   push: 42,
   lean: 11,
-  arms: 40,
-  elbow: 74,
-  twist: 14,
+  arms: 30,
+  elbow: 80,
+  twist: 10,
+  shoulders: 12,
   sway: 0.026,
   roll: 5,
   give: 5,
@@ -106,11 +111,14 @@ export const GAITS = {
   run,
   haul: {
     ...walk,
-    cycle: 1.1,
+    cycle: 1.0,
+    sink: 0.006,
     duty: 0.62,
     lean: 14,
     lift: 0.06,
     arms: 16,
+    twist: 6,
+    shoulders: 3,
     sway: 0.045,
     roll: 6,
     give: 4,
@@ -121,14 +129,16 @@ export const GAITS = {
     duty: 0.27,
     lean: 17,
     lift: 0.17,
-    bob: -0.055,
-    arms: 20,
-    elbow: 60,
+    sink: 0.055,
+    arms: 12,
+    elbow: 45,
+    twist: 6,
+    shoulders: 3,
     sway: 0.036,
     roll: 6,
     give: 6,
   },
-  charge: {...run, lean: 14},
+  charge: {...run, lean: 14, shoulders: 6},
 } satisfies Record<string, Gait>;
 
 export type GaitName = keyof typeof GAITS;
@@ -140,29 +150,30 @@ export type GaitName = keyof typeof GAITS;
  * and a blend of the two (peopleLayer.ts) keeps it where it is put.
  */
 export const LONG_GAITS: Record<GaitName, Gait> = {
-  walk: {...walk, cycle: 1.75, ahead: 0.48, lift: 0.1, bob: 0.042, arms: 38},
+  walk: {...walk, cycle: 1.4, ahead: 0.48, lift: 0.1, sink: 0.004, arms: 38},
   run: {
     ...run,
     cycle: 4,
-    ahead: 0.4,
-    lift: 0.46,
-    tuck: 0.36,
-    bob: -0.085,
+    ahead: 0.42,
+    lift: 0.34,
+    tuck: 0.38,
+    sink: 0.055,
     strike: 10,
-    push: 48,
-    lean: 15,
-    arms: 52,
-    elbow: 84,
-    twist: 17,
+    push: 46,
+    lean: 14,
+    arms: 38,
+    elbow: 88,
+    twist: 12,
+    shoulders: 14,
     give: 7,
   },
-  haul: {...GAITS.haul, cycle: 1.55, lift: 0.08},
+  haul: {...GAITS.haul, cycle: 1.25, lift: 0.08, sink: 0.008},
   haulRun: {
     ...GAITS.haulRun,
     cycle: 3.4,
-    ahead: 0.4,
+    ahead: 0.42,
     lift: 0.27,
-    bob: -0.07,
+    sink: 0.06,
     push: 46,
   },
   charge: {
@@ -171,11 +182,12 @@ export const LONG_GAITS: Record<GaitName, Gait> = {
     ahead: 0.4,
     lift: 0.42,
     tuck: 0.36,
-    bob: -0.085,
+    sink: 0.065,
     strike: 10,
     push: 48,
     lean: 18,
     twist: 12,
+    shoulders: 6,
     give: 7,
   },
 };
@@ -305,6 +317,87 @@ export function footAt(gait: Gait, shape: FootShape, u: number): Foot {
 
 const TAU = Math.PI * 2;
 
+/** Moments a cycle at which the hips' height is worked out. */
+const HIP_SAMPLES = 128;
+
+interface Leg {
+  shape: FootShape;
+  thigh: THREE.Vector3;
+  reach: number;
+  offset: number;
+  x: number;
+}
+
+/**
+ * How high the hips are, `t` cycles into a gait, for legs that are to reach
+ * their feet: as high as the legs reach at that moment, less what a foot
+ * that is down sinks them as it takes the weight. So a walker vaults over a
+ * leg that is near straight and is lowest as the weight goes from one foot to
+ * the other, and a runner lands on a bent knee, sinks and is thrown up again.
+ * Rounded off at the sharp low points, never higher than the legs reach,
+ * nor higher than standing.
+ */
+function hipsHeights(
+  gait: Gait,
+  legs: readonly Leg[],
+  overAt: (t: number) => number,
+  standing: number,
+): (t: number) => number {
+  const n = HIP_SAMPLES;
+  const want = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const t = i / n;
+    let most = standing - 0.005;
+    for (const leg of legs) {
+      const u = t + leg.offset;
+      const foot = footAt(gait, leg.shape, u);
+      const dx = leg.x - leg.thigh.x - gait.sway * overAt(t);
+      const dz = foot.z - leg.thigh.z;
+      const up = Math.sqrt(Math.max(0, leg.reach ** 2 - dx * dx - dz * dz));
+      // The hips tip down on the side of the foot in the air, and so up on
+      // the side of the foot that is down.
+      const tipped =
+        leg.thigh.x * Math.sin(THREE.MathUtils.degToRad(gait.roll * overAt(t)));
+      let high = foot.y + up - leg.thigh.y - Math.abs(tipped) - 0.002;
+      if (foot.down) {
+        const s = (u - Math.floor(u)) / gait.duty;
+        high -= gait.sink * Math.sin(Math.PI * s);
+      }
+      most = Math.min(most, high);
+    }
+    want[i] = most;
+  }
+  // Rounded: the lowest within a window, then the mean of that over no
+  // wider a one, which is nowhere higher than was wanted.
+  const r = Math.max(1, Math.round(n * HIP_EASE));
+  const low = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let m = Infinity;
+    for (let k = -r; k <= r; k++) m = Math.min(m, want[(i + k + n) % n]!);
+    low[i] = m;
+  }
+  const heights = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let sum = 0;
+    let weight = 0;
+    for (let k = -r; k <= r; k++) {
+      const w = r + 1 - Math.abs(k);
+      sum += w * low[(i + k + n) % n]!;
+      weight += w;
+    }
+    heights[i] = sum / weight;
+  }
+  return t => {
+    const at = (t - Math.floor(t)) * n;
+    const i = Math.floor(at);
+    const a = heights[i % n]!;
+    return a + (heights[(i + 1) % n]! - a) * (at - i);
+  };
+}
+
+/** The share of a cycle over which the hips' rise and fall is rounded. */
+const HIP_EASE = 0.04;
+
 /** The pose `t` cycles into a gait, made for one rig, from its own pose:
  * after `rig.reset()` and anything held as it goes. */
 export function striding(
@@ -340,27 +433,9 @@ export function striding(
       x: ankle.x * 0.85,
     };
   });
-  // How high the hips may be at each moment for both feet to be reached,
-  // and the bob under that.
-  const bobAt = (t: number): number =>
-    gait.bob * Math.cos(2 * TAU * (t - gait.duty / 2));
   /** 1 as the weight is all on the left foot, -1 on the right. */
   const overAt = (t: number): number => Math.cos(TAU * (t - gait.duty / 2));
-  let base = Infinity;
-  for (let i = 0; i < 64; i++) {
-    const t = i / 64;
-    for (const s of sides) {
-      const foot = footAt(gait, s.shape, t + s.offset);
-      const dx = s.x - s.thigh.x - gait.sway * overAt(t);
-      const dz = foot.z - s.thigh.z;
-      const up = Math.sqrt(Math.max(0, s.reach ** 2 - dx * dx - dz * dz));
-      base = Math.min(base, foot.y + up - s.thigh.y - bobAt(t));
-    }
-  }
-  // Never up on straight legs, even on the side that drops, nor higher than
-  // standing.
-  const dropped = 0.1 * Math.sin(THREE.MathUtils.degToRad(gait.roll));
-  base = Math.min(base - 0.004 - dropped, hips.y - Math.abs(gait.bob) - 0.01);
+  const hipsAt = hipsHeights(gait, sides, overAt, hips.y);
   const turned = new THREE.Quaternion();
   const across = vec(1, 0, 0);
   const swing = {l: mover.swing.l, r: mover.swing.r};
@@ -372,7 +447,7 @@ export function striding(
     rig.turn('pelvis', 'y', yaw);
     // The side whose foot is in the air hangs lower.
     rig.turn('pelvis', 'z', gait.roll * over);
-    rig.shift(gait.sway * over, base + bobAt(t) - hips.y, 0);
+    rig.shift(gait.sway * over, hipsAt(t) - hips.y, 0);
     for (const s of sides) {
       const foot = footAt(gait, s.shape, t + s.offset);
       rig.reach(
@@ -393,7 +468,7 @@ export function striding(
     rig.turn('spine_01', 'x', gait.lean + bent);
     // The shoulders stay level, or tip a little against the hips.
     rig.turn('spine_01', 'z', -gait.roll * 1.5 * over);
-    const shoulders = gait.twist * 1.8 * Math.cos(a);
+    const shoulders = gait.shoulders * Math.cos(a);
     rig.turn('spine_02', 'y', shoulders);
     rig.turn('neck_01', 'x', -gait.lean * 0.7 - bent + nod * 0.5);
     rig.turn('neck_01', 'z', gait.roll * 0.5 * over);
@@ -410,8 +485,13 @@ export function striding(
       rig.turn(
         `upperarm_${side}`,
         'x',
-        (sign * gait.arms * Math.cos(a) + gait.elbow * 0.2) * much,
+        // More back than forward, so that a bent arm does not punch.
+        (sign * gait.arms * Math.cos(a) + gait.arms * 0.3 + gait.elbow * 0.2) *
+          much,
       );
+      // Out from the sides as the elbows bend, so that the hands pass the
+      // chest, not meet before it.
+      rig.turn(`upperarm_${side}`, 'z', sign * gait.elbow * 0.06 * much);
       rig.turn(
         `lowerarm_${side}`,
         'x',

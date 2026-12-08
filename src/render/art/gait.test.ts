@@ -183,6 +183,47 @@ describe('a foot on the ground', () => {
   );
 });
 
+describe('a leg that is down', () => {
+  // The hips ride as high as the legs reach: a walker's leg is near straight
+  // under him, and a runner lands on a bent knee and sinks. Held lower, every
+  // gait is drawn in a crouch.
+  const gaits = (Object.keys(GAITS) as GaitName[]).filter(n => n !== 'charge');
+  const strides = gaits.flatMap(name =>
+    [name, longName(name)].map(clip => [name, clip] as const),
+  );
+  /** Degrees a knee is bent from straight. */
+  const knee = (rig: Rig, side: 'l' | 'r'): number => {
+    const hip = rig.where(`thigh_${side}`);
+    const at = rig.where(`calf_${side}`);
+    const ankle = rig.where(`foot_${side}`);
+    return 180 - THREE.MathUtils.radToDeg(hip.sub(at).angleTo(ankle.sub(at)));
+  };
+  it.each(strides)('is not crouched on in a %s (%s)', (name, clip) => {
+    const rig = person();
+    rig.reset();
+    const standing = rig.where('pelvis').y;
+    const posed = clipsFor(rig, mover('civilian', 1)).find(
+      c => c.name === clip,
+    )!;
+    const running = GAITS[name].duty < 0.5;
+    const frames = 64;
+    let bent = 0;
+    let highest = -Infinity;
+    for (let i = 0; i < frames; i++) {
+      const t = i / frames;
+      posed.pose(t);
+      highest = Math.max(highest, rig.where('pelvis').y);
+      // The left foot is down from the start of the cycle for its duty.
+      // From the heel coming down until it starts to rise: past that the knee
+      // bends to let it go.
+      if (t < GAITS[name].duty * 0.75) bent = Math.max(bent, knee(rig, 'l'));
+    }
+    expect(bent).toBeLessThan(running ? 62 : 45);
+    // Over the foot, a walker is about as tall as standing.
+    if (!running) expect(standing - highest).toBeLessThan(0.03);
+  });
+});
+
 describe('a person standing', () => {
   // Whoever has nothing to do stands still: the weight goes over from one
   // foot to the other, but the feet stay where they are, or the whole person

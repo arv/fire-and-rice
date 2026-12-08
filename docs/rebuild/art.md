@@ -525,6 +525,15 @@ from `tools/art`.
   second row), so cadence stays near a real runner's (about 3 steps a second
   at 5.4 m/s, 3.6 on a road) and no foot slides (`gait.test.ts`). A clip
   being left goes on playing under the new one while it fades.
+- **No crouch** (`gait.ts`, 2026-12-08, Erik: the walking "still does not
+  look natural"). The hips are worked out moment by moment, as high as the
+  legs reach less what a foot that is down sinks them, and rounded off: a
+  walker vaults over a near-straight leg, a runner lands on a bent knee and
+  sinks. Before, one height for the whole cycle, set by its worst moment,
+  held everyone 5 to 10 cm low with the knees bent 40 to 60 degrees over the
+  foot. A load on the back keeps the shoulders still (it swung 25 degrees a
+  step), the arms swing more back than forward (the free arm punched), and
+  the run lifts its knees less. `gait.test.ts` holds the knees and hips to it.
 - **Fighting.** Spearman, musketeer and rider each have two blows (`fight`,
   `fight2`) picked blow by blow; both start and end on the same guard and
   land at the same moment. Whoever is struck flinches (`hit`, blended in for
