@@ -534,6 +534,14 @@ from `tools/art`.
   foot. A load on the back keeps the shoulders still (it swung 25 degrees a
   step), the arms swing more back than forward (the free arm punched), and
   the run lifts its knees less. `gait.test.ts` holds the knees and hips to it.
+- **Walk or run by the pace evened out** (`peopleLayer.ts`, 2026-12-08, Erik:
+  the start screen's villagers were "half running", one "floating"). The
+  choice went by each frame's step, which jumps round bends and on trails,
+  so those at a walking pace broke into a run and back again; and a run's
+  shortest stride (2.6 m) was played at 2 m a second, hanging in the air
+  between steps. Now the pace is evened out over 0.4 s, people walk up to
+  2.6 m a second and run down to 2.2, and a run's shortest stride is a 1.7 m
+  jog that steps at least four fifths as quick as people do there.
 - **Fighting.** Spearman, musketeer and rider each have two blows (`fight`,
   `fight2`) picked blow by blow; both start and end on the same guard and
   land at the same moment. Whoever is struck flinches (`hit`, blended in for

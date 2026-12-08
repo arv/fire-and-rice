@@ -85,8 +85,8 @@ const walk: Gait = {
 /** A jog: the shortest stride a run is drawn with. Every run has the same
  * duty as its longer stride, which it is blended with (see `STRIDES`). */
 const run: Gait = {
-  cycle: 2.6,
-  duty: 0.22,
+  cycle: 1.7,
+  duty: 0.25,
   ahead: 0.36,
   lift: 0.26,
   tuck: 0.4,
@@ -125,8 +125,8 @@ export const GAITS = {
   },
   haulRun: {
     ...run,
-    cycle: 2.3,
-    duty: 0.27,
+    cycle: 1.6,
+    duty: 0.29,
     lean: 17,
     lift: 0.17,
     sink: 0.055,
@@ -208,13 +208,18 @@ const CADENCE: Record<GaitName, readonly [number, number]> = {
   haulRun: [2.6, 0.12],
 };
 
+/** Steps a second people take in a gait at `v` metres a second. */
+export function stepsAt(name: GaitName, v: number): number {
+  const [a, b] = CADENCE[name];
+  return a + b * v;
+}
+
 /** How far from its short stride to its long one a gait is drawn at a pace
  * of `speed` tiles a second, 0..1: the stride its cadence asks for, within
  * the two that are baked. */
 export function longShare(name: GaitName, speed: number): number {
   const v = speed * METRES_PER_TILE;
-  const [a, b] = CADENCE[name];
-  const cycle = (2 * v) / (a + b * v);
+  const cycle = (2 * v) / stepsAt(name, v);
   const short = GAITS[name].cycle;
   const long = LONG_GAITS[name].cycle;
   return Math.min(1, Math.max(0, (cycle - short) / (long - short)));
@@ -231,9 +236,11 @@ export function cycleTiles(clip: string, long = 0): number | undefined {
 
 /** Tiles a second over which somebody on foot runs, and under which it
  * walks again: apart, so that it does not change at every wobble in pace.
- * About where people do change, a little over 2 m a second. */
-export const RUN_FROM = 0.58;
-export const WALK_UNDER = 0.48;
+ * Walked briskly up to 2.6 m a second, run down to 2.2: people change a
+ * little over 2, but those who keep a walking pace on a trail would else
+ * break into a run at every bend. */
+export const RUN_FROM = 0.66;
+export const WALK_UNDER = 0.56;
 
 /** Where a foot is, a share `u` of the way through its own cycle (0 as its
  * heel comes down), in the walker's space: forward, up, and its pitch in

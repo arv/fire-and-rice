@@ -8,6 +8,10 @@ import {
   GAITS,
   LONG_GAITS,
   longName,
+  longShare,
+  RUN_FROM,
+  stepsAt,
+  WALK_UNDER,
   type GaitName,
 } from './gait.ts';
 import {rigOf, type Rig} from './rig.ts';
@@ -222,6 +226,25 @@ describe('a leg that is down', () => {
     // Over the foot, a walker is about as tall as standing.
     if (!running) expect(standing - highest).toBeLessThan(0.03);
   });
+});
+
+describe('the slowest run', () => {
+  // Somebody breaks into a run at RUN_FROM, and keeps running down to
+  // WALK_UNDER. A run's shortest stride played slower than people step at
+  // that pace hangs in the air between steps: it floats.
+  it.each(['run', 'haulRun'] as const)(
+    'takes at least four fifths of the steps a %s calls for there',
+    name => {
+      for (const pace of [RUN_FROM, WALK_UNDER]) {
+        const v = pace * METRES_PER_TILE;
+        const taken = (2 * pace) / cycleTiles(name, longShare(name, pace))!;
+        expect(
+          taken / stepsAt(name, v),
+          `${pace} tiles a second`,
+        ).toBeGreaterThan(0.8);
+      }
+    },
+  );
 });
 
 describe('a person standing', () => {
