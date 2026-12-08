@@ -460,7 +460,7 @@ function PlacingHint(props: {hooks: HudHooks}): JSX.Element {
               }}
               onClick={rotatePlacing}
             >
-              Rotate <kbd>{ROTATE_KEY}</kbd>
+              <Glyph name="rotate" /> Rotate <kbd>{ROTATE_KEY}</kbd>
             </TipButton>
             {/* What a mouse does with a click, a finger does with a tap on
                 the building it has pinned, or here. */}

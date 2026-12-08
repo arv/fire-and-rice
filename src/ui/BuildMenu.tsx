@@ -83,7 +83,7 @@ export function BuildMenu(): JSX.Element {
         >
           <span class="card-note">
             <Glyph name="lock" />
-            {lock()}
+            <span class="why">{lock()}</span>
           </span>
         </Show>
       </TipButton>

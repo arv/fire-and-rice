@@ -111,6 +111,8 @@ const GLYPHS = {
   export: ['M12 4v11M7 10l5 5 5-5', 'M5 20h14'],
   // A storehouse door: the game kept to come back to.
   save: ['M5 4h11l3 3v13H5z', 'M8 4v5h7V4', 'M8 20v-6h8v6'],
+  // A turn about the middle, the way a building is turned.
+  rotate: ['M19.5 12a7.5 7.5 0 1 1-2.2-5.3', 'M20 4v4h-4'],
   // The match again, from the start.
   replay: ['M4.5 12a7.5 7.5 0 1 0 2.2-5.3', 'M4 4v4h4', 'f:M10 9l5 3-5 3z'],
   demolish: ['M5 7h14M9 7V4h6v3M7 7l1 14h8l1-14M10 11v6M14 11v6'],

@@ -70,6 +70,7 @@
     .army,
     .rail,
     .groups,
+    .placing,
     .minimap-tools
   ) {
   color: var(--float-ink);
@@ -105,6 +106,7 @@
     .army,
     .rail,
     .groups,
+    .placing,
     .minimap-tools
   )
   button:where(:not(.info, :is(.tip, .game-menu, .policy-sheet) *)) {
@@ -254,15 +256,46 @@
 .hud .cards {
   display: flex;
   flex-wrap: nowrap;
-  align-items: flex-end;
-  gap: 4px;
+  /* From the top: each card's picture, name and price (or lock) at the
+     same heights as its neighbours', however long its line under them. */
+  align-items: flex-start;
+  /* A lock line ends in an ellipsis inside its own card, so 8px keeps it
+     clear of the next card and leaves the cards more room. */
+  gap: 8px;
+  /* Where the window is too narrow even for the smallest cards (below),
+     the row is pushed along (a trackpad, shift and the wheel, or the thin
+     bar under it) rather than run under the minimap. The room above is for a picked-up
+     building's rise and glow, which the scrolling box would cut off; the
+     room below is the bar's, kept whether it shows or not, and the room
+     at the end is the last lock's (.why below), so that a row that fits
+     does not scroll. */
+  overflow-x: auto;
+  scrollbar-width: thin;
+  padding: 10px 6px 12px 0;
+  margin-top: -10px;
+}
+
+/* The bottom's whole column, beside the minimap, and never wider: the
+ * cards share what there is (a card that can shrink tells its row nothing
+ * of its width, so the menu cannot size itself to them). */
+.hud .build-menu {
+  flex: 1 1 100%;
+  min-width: 0;
 }
 
 .hud .building-card {
-  flex: none;
   justify-content: flex-start;
   gap: 2px;
-  width: 122px;
+  /* A picture's width where there is room. Where there is not, the cards
+     share it, down to 78px, and all that is in them shrinks
+     with them (the clamps below, in the card's own width). The widest
+     price, three goods with a two-digit count, takes 117px of a 122px
+     card; at 78px, where the text stops shrinking at 11px, a three-good
+     price of single digits (Tatara furnace's) still fits. A card cannot
+     widen for its price: its contents give it no width. */
+  flex: 0 1 122px;
+  min-width: 78px;
+  container-type: inline-size;
   padding: 0;
 
   &.locked {
@@ -276,29 +309,66 @@
     display: none;
   }
 
+  /* A smaller card draws its picture smaller, standing on the same
+     ground; the picture's box and each line keep their height, so the
+     menu does not move as categories that fit and categories that are
+     squeezed are opened. */
+  .portrait img {
+    object-position: 50% 100%;
+  }
+
+  /* One line, as the price under it. */
   .card-name {
     justify-content: center;
-    font-size: 16px;
+    white-space: nowrap;
+    font-size: clamp(11px, 13.1cqi, 16px);
+    line-height: 20px;
   }
 
   .goods {
+    flex-wrap: nowrap;
     justify-content: center;
-    gap: 8px;
-    font-size: 16px;
+    gap: clamp(4px, 6.5cqi, 8px);
+    font-size: clamp(11px, 13.1cqi, 16px);
+  }
+
+  /* A price and a lock are one line of the same height. */
+  :is(.goods, .card-note) {
+    align-items: center;
+    line-height: 20px;
+  }
+
+  /* Smaller words, a thinner dark edge, so that they stay open. */
+  :is(.card-name, .goods, .card-note) {
+    -webkit-text-stroke-width: clamp(3px, 3.3cqi, 4px);
   }
 
   :is(.goods, .card-note) .icon {
-    width: 20px;
-    height: 20px;
+    width: 1.25em;
+    height: 1.25em;
   }
 
   /* The lock and its word, laid out as a price. */
   .card-note {
     align-items: center;
     gap: 3px;
+    max-width: 100%;
     white-space: nowrap;
-    font-size: 16px;
+    font-size: clamp(11px, 13.1cqi, 16px);
     color: var(--float-warn);
+
+    /* Two reasons are too long for a card: the second trails off, and the
+       tooltip says both. */
+    .why {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      /* The box is grown past the line on every side and pulled back by
+         as much, so the clip stays clear of the words' dark edge and
+         shadow, and cuts only what runs past the card. */
+      padding: 4px 6px 8px;
+      margin: -4px -6px -8px;
+    }
   }
 }
 
@@ -331,7 +401,7 @@
   width: 100%;
   height: 106px;
   background: radial-gradient(
-    ellipse 48% 38% at 50% 62%,
+    ellipse 48% 26% at 50% 84%,
     rgb(10 6 3 / 0.7),
     rgb(10 6 3 / 0.35) 60%,
     transparent 100%
@@ -436,6 +506,77 @@
   .icon {
     width: 22px;
     height: 22px;
+  }
+}
+
+/* ——— Placing a building ———
+ * What is in hand and how it goes down, as words on the map above the build
+ * menu's row: no lacquer. Rotate is its icon and word, and its key a gold
+ * letter, not a cap (where there is no keyboard the key goes: hud.css). The
+ * line under it is the same, smaller; a refusal takes its place. */
+.hud .placing.panel {
+  padding: 0;
+  gap: 2px 16px;
+  font-size: 17px;
+  background: none;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+
+  > strong {
+    font-size: 20px;
+    font-weight: 800;
+  }
+
+  /* hud.css sets a card's small figures; here they are a word of the line. */
+  > .footprint {
+    font-size: inherit;
+  }
+
+  .faint:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+    color: #e6d6b4;
+  }
+
+  button:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+    gap: 5px;
+    padding: 2px 0;
+    font-size: 17px;
+  }
+
+  .icon:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+    width: 22px;
+    height: 22px;
+  }
+
+  kbd:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+    padding: 0;
+    font-size: inherit;
+    color: var(--float-gold);
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+
+  /* A finger's Build here: what the panel is for, in gold. */
+  button.primary:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+    color: var(--float-gold);
+
+    /* Until there is a spot to build on, cream and faded, under the
+       pointer too. */
+    &[aria-disabled='true'] {
+      color: inherit;
+      opacity: 0.6;
+      cursor: default;
+    }
+  }
+
+  .note {
+    font-size: 15px;
+    -webkit-text-stroke-width: 3px;
+  }
+
+  .problem {
+    color: var(--float-warn);
   }
 }
 
@@ -651,16 +792,24 @@
     }
   }
 
-  /* As wide as its words, at least a picture's width; the row is pushed
-     along with a finger where it does not fit. */
+  /* A finger's row shows no bar (hud.css), so keeps no room for it. */
   .cards {
-    overflow-x: auto;
     gap: 12px;
+    padding-bottom: 0;
   }
 
+  /* As wide as its words, at least a smaller picture's width; the row is
+     pushed along with a finger where it does not fit, not shrunk. */
   .building-card {
-    width: auto;
+    flex: none;
+    container-type: normal;
     min-width: 86px;
+    max-width: 136px;
+
+    :is(.goods, .card-note) .icon {
+      width: 20px;
+      height: 20px;
+    }
 
     .card-name,
     .goods,
@@ -671,6 +820,23 @@
 
   .portrait {
     height: 72px;
+  }
+
+  .placing.panel {
+    gap: 2px 12px;
+    font-size: 15px;
+
+    > strong {
+      font-size: 17px;
+    }
+
+    button:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+      font-size: 15px;
+    }
+
+    .note {
+      font-size: 13px;
+    }
   }
 
   .building-panel {
