@@ -91,6 +91,11 @@ const HORSE_DOWN: readonly [number, number] = [0.52, 1.65];
 const FADE = 0.2;
 /** Seconds over which a stride lengthens or shortens with the pace. */
 const STRIDE_EASE = 0.3;
+/** Seconds over which the pace that picks a walk or a run is evened out: the
+ * drawn step jumps a little from frame to frame and round every corner, and
+ * somebody near the change would else break into a run and drop back to a
+ * walk again and again. From standing, a few steps are walked first. */
+const GAIT_EASE = 0.4;
 /** Seconds after a soldier stands to fight that its first blow lands. The
  * sim strikes as it closes, and again each time the clip comes round. */
 const FIRST_BLOW = 0.15;
@@ -270,8 +275,9 @@ interface Motion {
   /** Cycles of its work done, a whole number as each is heard (`HEARD` in
    * workClipsLand.ts); undefined while it is not at work that is. */
   beat?: number;
-  /** Going at a run. */
+  /** Going at a run, and the pace, evened out, that says so. */
   running: boolean;
+  steady: number;
   /** The horse's gait: walk, trot or gallop. */
   pace: number;
   /** Seconds since it died; 0 while it lives. */
@@ -721,6 +727,7 @@ export class PeopleLayer {
         rider: start((unit.id * 0.618) % 1),
         horse: start((unit.id * 0.382) % 1),
         running: false,
+        steady: 0,
         pace: 0,
         dead: 0,
         loading: -1,
@@ -761,7 +768,10 @@ export class PeopleLayer {
       if (maybeClip(model.bake, other)) name = other;
     }
     // Quick enough, a walk is a run.
-    m.running = m.running ? unit.speed > WALK_UNDER : unit.speed > RUN_FROM;
+    m.steady = unit.moving
+      ? m.steady + (unit.speed - m.steady) * (1 - Math.exp(-dt / GAIT_EASE))
+      : 0;
+    m.running = m.running ? m.steady > WALK_UNDER : m.steady > RUN_FROM;
     if (m.running && name === 'walk' && unit.kind !== U.samurai) name = 'run';
     if (m.running && name === 'haul') name = 'haulRun';
     // The shot itself reads as fighting for a moment: the kick, not a blow.
@@ -814,7 +824,7 @@ export class PeopleLayer {
     // The stride lengthens with the pace, between the two baked.
     const long = unit.moving ? clipsOf(model.bake).long.get(name) : undefined;
     if (long) {
-      const wanted = longShare(name as GaitName, unit.speed);
+      const wanted = longShare(name as GaitName, m.steady);
       m.rider.long =
         m.rider.long < 0
           ? wanted

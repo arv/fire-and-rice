@@ -525,6 +525,41 @@ from `tools/art`.
   second row), so cadence stays near a real runner's (about 3 steps a second
   at 5.4 m/s, 3.6 on a road) and no foot slides (`gait.test.ts`). A clip
   being left goes on playing under the new one while it fades.
+- **No crouch** (`gait.ts`, 2026-12-08, Erik: the walking "still does not
+  look natural"). The hips are worked out moment by moment, as high as the
+  legs reach less what a foot that is down sinks them, and rounded off: a
+  walker vaults over a near-straight leg, a runner lands on a bent knee and
+  sinks. Before, one height for the whole cycle, set by its worst moment,
+  held everyone 5 to 10 cm low with the knees bent 40 to 60 degrees over the
+  foot. A load on the back keeps the shoulders still (it swung 25 degrees a
+  step), the arms swing more back than forward (the free arm punched), and
+  the run lifts its knees less. `gait.test.ts` holds the knees and hips to it.
+- **Walk or run by the pace evened out** (`peopleLayer.ts`, 2026-12-08, Erik:
+  the start screen's villagers were "half running", one "floating"). The
+  choice went by each frame's step, which jumps round bends and on trails,
+  so those at a walking pace broke into a run and back again; and a run's
+  shortest stride (2.6 m) was played at 2 m a second, hanging in the air
+  between steps. Now the pace is evened out over 0.4 s, people walk up to
+  2.6 m a second and run down to 2.2, and a run's shortest stride is a 1.7 m
+  jog that steps at least four fifths as quick as people do there.
+- **One pace drawn as one pace** (`steadyClock.ts`, 2026-12-08, Erik: "why
+  are they changing speed"). People were placed between the two newest
+  publishes by the time since the newest was seen, which is up to a frame
+  late and by a different amount each time: a walker took one long step and
+  two short ones, over and over, and the legs sped up and slowed with it.
+  Now a clock of its own runs at the frames' pace and is drawn gently to the
+  publishes. The start screen walks its village on a steady 50 ms beat, as
+  the game's sim does; it walked by however long the frame had been. Frame
+  to frame, a start-screen walker's drawn speed changed by a median 11% (36%
+  at the 90th percentile); now 1% (5%).
+- **A walk that is not stiff** (`gait.ts`, 2026-12-08, Erik: "walking very
+  stiff", then "like a marching soldier"). The hips sat low through the
+  change of feet and then snapped up onto the straight leg, a pogo stick; a
+  walk's hips now rise and fall as one smooth wave, twice a cycle, the
+  smallest the legs allow and never above what they reach. The arms swung
+  ±30–38° about a point well behind the hip, exactly against the legs; now
+  ±16–20°, nearly even each way, a moment after the legs and the forearm a
+  moment after that (`back`, `ARM_LAG`). A run keeps its arms as they were.
 - **Fighting.** Spearman, musketeer and rider each have two blows (`fight`,
   `fight2`) picked blow by blow; both start and end on the same guard and
   land at the same moment. Whoever is struck flinches (`hit`, blended in for
