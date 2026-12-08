@@ -11,7 +11,9 @@ disagrees with it, the decision wins. **When in doubt, ask Erik.**
   火米). The repository, packages, saves and
   storage keys keep their old names.
 - Only the **simulation architecture** survives from the current game.
-- Work happens on **`main` of the private repo** `arv/serf-sengoku` (its default
+- Work happens on **`main` of `arv/fire-and-rice`**, public since 2026-12-08
+  and without the art (`docs/rebuild/asset-licence.md`). Until then it was the
+  private repo `arv/serf-sengoku` (`main` its default
   branch since 2026-12-04, renamed from `arv/sengoku-rebuild`; the local
   checkout's branch keeps the old name, because its own `main` is the public
   repo's). It was cut from `japan`, and **ends up in
@@ -551,6 +553,6 @@ Needs Erik, or a person at the screen:
 - Each task runs in its own session and git worktree.
 - Stay inside the directories you own. A change to a contract is a small
   commit of its own, reported so the others can pick it up.
-- Rebase on `main` (the private repo's) before reporting done.
+- Rebase on `main` before reporting done.
 - The coordinating session merges finished branches in, after Erik agrees,
   and reruns the checks on the result.
