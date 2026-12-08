@@ -17,9 +17,37 @@ import type {
   UnitTypeId,
 } from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
+import * as Upgrade from '../ids/upgradeIdEnum.ts';
 import type {MapFile} from '../mapFile.ts';
-import type {GoodAmounts} from './goods.ts';
-import {SEASON_TICKS, YEAR_TICKS} from './seasons.ts';
+import {buildingDef} from './buildings.ts';
+import {difficultyDef} from './difficulty.ts';
+import {RECRUIT_RICE, RECRUIT_TICKS, SPOIL_TICKS} from './economy.ts';
+import {goodDef, goodEntries, type GoodAmounts} from './goods.ts';
+import {SALE_TICKS} from './market.ts';
+import {
+  PRESTIGE_PER_CASTLE_MINUTE,
+  PRESTIGE_PER_CEREMONY,
+  PRESTIGE_PER_RANK4_SAMURAI,
+  PRESTIGE_SAMURAI_RANK,
+} from './prestige.ts';
+import {SEASON_TICKS, SEASONS_PER_YEAR, YEAR_TICKS} from './seasons.ts';
+import {TICKS_PER_SECOND} from './time.ts';
+import {upgradeDef} from './upgrades.ts';
+
+/* The words' numbers, from the tables, so that tuning keeps them true. */
+const secondsOf = (ticks: number): number => ticks / TICKS_PER_SECOND;
+const minutesOf = (ticks: number): number => secondsOf(ticks) / 60;
+/** 'log ×3, stone ×5, pig iron ×2', as the build menu writes a cost. */
+const pile = (goods: GoodAmounts): string =>
+  goodEntries(goods)
+    .map(([good, n]) => `${goodDef(good).name.toLowerCase()} ×${n}`)
+    .join(', ');
+const recipe = (building: BuildingTypeId): Readonly<GoodAmounts> =>
+  buildingDef(building).recipes[0]!.inputs;
+const kilnLogs = recipe(B.charcoalKiln)[G.log];
+const kilnCharcoal = buildingDef(B.charcoalKiln).recipes[0]!.outputs[
+  G.charcoal
+];
 
 /** The seat the player has in every mission. */
 export const MISSION_SEAT = 0;
@@ -168,35 +196,34 @@ const ROAD_ALLOWS: readonly BuildingTypeId[] = [
 const VALLEY: MissionDef = {
   key: 'valley',
   name: 'The Mountain Valley',
-  tagline: 'Raise a town in the hills: wood, stone and charcoal.',
+  tagline: 'Build a town in the hills: wood, stone and charcoal.',
   briefing:
-    'Kyoto, 1467. The great houses have taken their quarrel into the streets and the capital is burning. Your lord has led the household away to a valley in the mountains, with what could be carried.\n' +
-    'Nothing here makes itself. Your carriers walk every log and stone from where it is made to where it is wanted, and what nobody has fetched waits at the door where you can see it. Build the town’s first chain: trees into logs, logs into charcoal.',
+    'Build a town in the hills. Carriers move every good by hand. Goal: logs into charcoal.',
   seed: 1,
   players: [{kind: PlayerKind.human}],
   allows: VALLEY_ALLOWS,
   loadMap: () => mapOf(import('./maps/valley.ts')),
   objectives: [
     {
-      label: 'Raise two woodcutters',
-      advice: 'Under Materials and iron. Set each where trees stand close by.',
+      label: 'Build two woodcutters',
+      advice: 'Under Materials and iron. Place them near trees.',
       goal: {kind: 'buildings', building: B.woodcutter, count: 2},
     },
     {
-      label: 'Raise a quarry',
-      advice: 'It must stand by rock: look to the south of your headquarters.',
+      label: 'Build a quarry',
+      advice:
+        'It must stand by rock. There is rock south of your headquarters.',
       goal: {kind: 'buildings', building: B.quarry, count: 1},
     },
     {
-      label: 'Raise a charcoal kiln',
-      advice:
-        'It burns two logs into one charcoal. Near the woodcutters the walk is short.',
+      label: 'Build a charcoal kiln',
+      advice: `${kilnLogs} logs → ${kilnCharcoal} charcoal. Place it near the woodcutters.`,
       goal: {kind: 'buildings', building: B.charcoalKiln, count: 1},
     },
     {
       label: 'Have 8 charcoal in store',
       advice:
-        'Charcoal nobody asks for is carried to the headquarters. A second kiln is quicker, if the woodcutters keep up.',
+        'Unused charcoal goes to the headquarters. A second kiln is faster if the woodcutters keep up.',
       goal: {kind: 'stored', good: G.charcoal, count: 8},
     },
   ],
@@ -205,49 +232,43 @@ const VALLEY: MissionDef = {
 const LEAN: MissionDef = {
   key: 'lean',
   name: 'The Lean Years',
-  tagline: 'Feed the valley through a winter.',
-  briefing:
-    'The war has not ended, and now the harvests fail across the provinces. Starving people crowd the roads. If the valley is to take any of them in, it must grow its own rice.\n' +
-    'A year has four seasons of two minutes. Paddies are planted in spring and reaped all at once in autumn, and every new settler eats a rice. Plant before spring ends, bring the harvest in, and still have rice when the next spring comes. Then raise a fort: it makes room for more people and opens the second tier.',
+  tagline: 'Grow rice and keep some through a winter.',
+  briefing: `Grow enough rice to last a year. A year is ${SEASONS_PER_YEAR} seasons of ${minutesOf(SEASON_TICKS)} minutes. Paddies are planted in spring and reaped in autumn. Each new settler costs ${RECRUIT_RICE} rice.`,
   seed: 2,
   players: [{kind: PlayerKind.human}],
   allows: LEAN_ALLOWS,
   loadMap: () => mapOf(import('./maps/lean.ts')),
   objectives: [
     {
-      label: 'Raise three rice paddies',
+      label: 'Build three rice paddies',
       advice:
-        'Under Food, on wet flat land. One not planted by the end of spring waits a year.',
+        'Under Food, on wet flat land. A paddy not planted by the end of spring waits a year.',
       goal: {kind: 'buildings', building: B.ricePaddy, count: 3},
     },
     {
-      label: 'Raise a fishery',
+      label: 'Build a fishery',
       advice:
-        'By the water, within reach of fish. Fish feeds heavy workers and saves rice.',
+        'By water, with fish in reach. Fish feeds heavy workers and saves rice.',
       goal: {kind: 'buildings', building: B.fishery, count: 1},
     },
     {
       label: 'Harvest 24 rice',
-      advice:
-        'Autumn brings it all at once. Rice left at a door for two minutes spoils, so keep carriers free.',
+      advice: `It all comes in autumn. Rice left at a door spoils after ${minutesOf(SPOIL_TICKS)} minutes: keep carriers free.`,
       goal: {kind: 'made', good: G.rice, count: 24},
     },
     {
-      label: 'Raise a fort',
-      advice:
-        'Under Military. Or raise a watchtower first and upgrade it where it stands.',
+      label: 'Build a fort',
+      advice: 'Under Military, or upgrade a watchtower.',
       goal: {kind: 'buildings', building: B.fort, count: 1},
     },
     {
       label: 'Grow to 32 people',
-      advice:
-        'The headquarters takes in one every quarter minute while it has rice and there is room. A fort adds ten places.',
+      advice: `The headquarters takes in 1 settler every ${secondsOf(RECRUIT_TICKS)} s while it has rice and room. A fort adds ${buildingDef(B.fort).popCap} places.`,
       goal: {kind: 'population', count: 32},
     },
     {
       label: 'Reach the second spring with 15 rice in store',
-      advice:
-        'It is met once spring of year 2 has come and the stores hold 15.',
+      advice: 'Checked from the start of year 2.',
       goal: {kind: 'stored', good: G.rice, count: 15, notBefore: YEAR_TICKS},
     },
   ],
@@ -258,8 +279,8 @@ const IRON: MissionDef = {
   name: 'Iron from the River Sand',
   tagline: 'Smelt iron, forge spears and arm your people.',
   briefing:
-    'In the western mountains men smelt iron from black river sand in clay furnaces that burn day and night. Your lord wants such a furnace, and spears from it, before a neighbour thinks of the valley as easy.\n' +
-    'Your village and its fort already stand. West of it is an outcrop streaked with iron sand. A pit digs the sand, kilns burn the charcoal, the furnace gives pig iron and steel, and a smithy forges the pig iron into tools and spears. Heavy workers eat as they work.',
+    'Your village and fort already stand. Iron sand lies on the outcrop to the west.\n' +
+    'A pit digs the sand. A tatara smelts it with charcoal into pig iron and steel. A smithy forges pig iron into tools and spears.',
   seed: 3,
   players: [{kind: PlayerKind.human}],
   allows: IRON_ALLOWS,
@@ -292,32 +313,32 @@ const IRON: MissionDef = {
   loadMap: () => mapOf(import('./maps/iron.ts')),
   objectives: [
     {
-      label: 'Dig iron sand',
+      label: 'Build an iron-sand pit',
       advice:
-        'Put an iron-sand pit on the sand of the western outcrop. Foresters and two kilns will keep the charcoal coming.',
+        'On the western outcrop. Foresters and two kilns keep the charcoal coming.',
       goal: {kind: 'buildings', building: B.ironSandPit, count: 1},
     },
     {
-      label: 'Raise a tatara furnace',
-      advice: 'It takes iron sand and charcoal, two of each.',
+      label: 'Build a tatara furnace',
+      advice: `It uses ${pile(recipe(B.tatara))}.`,
       goal: {kind: 'buildings', building: B.tatara, count: 1},
     },
     {
-      label: 'Raise a smithy',
+      label: 'Build a smithy',
       advice:
-        'Its smith needs a hammer. On its panel you set how many of each thing to keep in store.',
+        'Its smith needs a hammer. Its panel sets how many of each thing to keep.',
       goal: {kind: 'buildings', building: B.smithy, count: 1},
     },
     {
       label: 'Forge 6 spears',
       advice:
-        'Raise the spears to keep on the smithy’s panel. A tool somebody is waiting for is forged first.',
+        'Keep more spears on the smithy’s panel. Tools someone waits for come first.',
       goal: {kind: 'made', good: G.spear, count: 6},
     },
     {
       label: 'Have 12 ashigaru',
       advice:
-        'Select the headquarters and order ashigaru: each takes a settler and a spear. Those inside the fort count.',
+        'Order them at the headquarters: a settler and a spear each. Those in the fort count.',
       goal: {kind: 'soldiers', count: 12, unit: U.ashigaru},
     },
   ],
@@ -326,10 +347,8 @@ const IRON: MissionDef = {
 const HARVEST: MissionDef = {
   key: 'harvest',
   name: 'Spears at Harvest',
-  tagline: 'A neighbour wants your valley. Take his instead.',
-  briefing:
-    'Word of your furnace has travelled. A lord across the mountain is raising a town and counting your spears. That town is still bare ground, and its army will not march on you for half an hour.\n' +
-    'Arm your people, hold your home and take that one. A seat with neither headquarters nor castle is out, and that is as true of yours.',
+  tagline: 'A rival builds across the mountain. Defeat them.',
+  briefing: `A rival is building a town across the mountain. It won’t attack for ${minutesOf(difficultyDef(D.easy).earliestAttackTick)} minutes. A player who loses their headquarters and every castle is out.`,
   seed: 4,
   players: [
     {kind: PlayerKind.human},
@@ -380,15 +399,15 @@ const HARVEST: MissionDef = {
       goal: {kind: 'soldiers', count: 12, unit: U.ashigaru},
     },
     {
-      label: 'Raise a watchtower',
+      label: 'Build a watchtower',
       advice:
-        'Set it where an attack would come. Soldiers never given an order walk into towers and forts: they are safe and heal there, but only musketeers fight from inside.',
+        'Where an attack would come. Idle soldiers go into towers and forts to heal; only musketeers fight from inside.',
       goal: {kind: 'buildings', building: B.watchtower, count: 1},
     },
     {
       label: 'Defeat your rival',
       advice:
-        'Select your fort to send soldiers out. A attack-moves, W sets a spear wall, and Ctrl with a number makes a group. Bring enough to take the headquarters.',
+        'Select your fort to send soldiers out. Bring enough to take their headquarters.',
       goal: {kind: 'rivalsBeaten'},
     },
   ],
@@ -397,12 +416,9 @@ const HARVEST: MissionDef = {
 const PROVINCE: MissionDef = {
   key: 'province',
   name: 'The House Laws',
-  tagline: 'Settle how your town trades and who bears arms.',
+  tagline: 'Choose your trade and army policies.',
   briefing:
-    'Your valley is more than a village now, and a lord must say how it is governed. The great houses write their laws down: your lord will have two, one for trade and one for the army. Read both before you choose, from the Policies button on the top bar. Each is made once and never undone.\n' +
-    'For trade, guilds stop your sales from lowering prices and pay more for sake, swords and tea. Free markets pay more for everything, but each sale still lowers the price, and shrines and temples help you less.\n' +
-    'For the army, warrior-farmers take no rice for ashigaru and musketeers, and garrisons raise the crops nearby, but half of each building’s ashigaru go home for the harvest and samurai are few. A warrior class costs rice, stays all year, may raise any number of samurai and can build castle towns once it has a castle.\n' +
-    'Then live by your laws: sell at a market, keep an army, and bring the town into winter with rice still in store.',
+    'Choose your trade and army policies (Policies, top bar). Both are permanent. Then sell at a market, keep an army, and have rice in store by winter.',
   seed: 6,
   players: [{kind: PlayerKind.human}],
   allows: PROVINCE_ALLOWS,
@@ -440,32 +456,27 @@ const PROVINCE: MissionDef = {
   objectives: [
     {
       label: 'Choose both policies',
-      advice:
-        'The Policies button on the top bar shows what each choice does. Neither can be undone.',
       goal: {kind: 'policies'},
     },
     {
-      label: 'Raise a market',
+      label: 'Build a market',
       advice:
-        'Under Trade and logistics. On its panel, tick the goods to sell: logs and stone will do to start.',
+        'Under Trade and logistics. On its panel, turn on goods to sell: logs and stone to start.',
       goal: {kind: 'buildings', building: B.market, count: 1},
     },
     {
       label: 'Earn 15 coin',
-      advice:
-        'A market sells one good every half minute. Without guilds each sale lowers that good’s price, so sell several kinds.',
+      advice: `A market sells 1 good every ${secondsOf(SALE_TICKS)} s. Sell several kinds to keep prices up.`,
       goal: {kind: 'made', good: G.coin, count: 15},
     },
     {
       label: 'Have 10 ashigaru',
-      advice:
-        'Order them at the headquarters. A warrior class pays them in rice; warrior-farmers inside the fort raise the crops nearby.',
+      advice: 'Order them at the headquarters.',
       goal: {kind: 'soldiers', count: 10, unit: U.ashigaru},
     },
     {
       label: 'Reach winter with 20 rice in store',
-      advice:
-        'By then the harvest has shown what your army costs you, or brings.',
+      advice: 'Checked from the start of winter.',
       goal: {
         kind: 'stored',
         good: G.rice,
@@ -479,10 +490,8 @@ const PROVINCE: MissionDef = {
 const ROAD: MissionDef = {
   key: 'road',
   name: 'The Road to Kyoto',
-  tagline: 'Build a castle and a name worth hearing in the capital.',
-  briefing:
-    'The shogun commands nothing beyond his own gates. Whoever speaks for the realm next will be heard for the strength of a castle and the polish of a tea room, as much as for the number of spears.\n' +
-    'Your domain stands and your rival’s is still to be built. Raise a castle to open the third tier, settle how your province is to be run, and earn prestige: a castle earns it by the minute, a tea ceremony all at once. Your rival will not be idle.',
+  tagline: 'Build a castle and earn prestige against a rival.',
+  briefing: `Build a castle to open tier III. Earn prestige: ${PRESTIGE_PER_CASTLE_MINUTE} a minute per castle, ${PRESTIGE_PER_CEREMONY} per tea ceremony. A rival is building too.`,
   seed: 5,
   players: [
     {kind: PlayerKind.human},
@@ -529,24 +538,23 @@ const ROAD: MissionDef = {
   objectives: [
     {
       label: 'Hold a castle',
-      advice: 'Upgrade your fort: logs, stone and 2 pig iron.',
+      advice: `Upgrade your fort: ${pile(upgradeDef(Upgrade.castle).cost)}.`,
       goal: {kind: 'buildings', building: B.castle, count: 1},
     },
     {
       label: 'Choose both policies',
-      advice:
-        'The Policies button on the top bar shows what each choice does. Neither can be undone.',
+      advice: 'The Policies button on the top bar shows what each does.',
       goal: {kind: 'policies'},
     },
     {
       label: 'Hold a tea ceremony',
       advice:
-        'A tea plantation on a hillside grows the tea. The tea house costs coin, which a market earns.',
+        'A tea plantation on a hillside grows tea. The tea house costs coin; a market earns it.',
       goal: {kind: 'used', good: G.tea, count: 1},
     },
     {
       label: 'Reach 60 prestige',
-      advice: 'A castle earns 1 a minute and each ceremony 5.',
+      advice: `A samurai reaching rank ${PRESTIGE_SAMURAI_RANK} also earns ${PRESTIGE_PER_RANK4_SAMURAI}.`,
       goal: {kind: 'prestige', count: 60},
     },
   ],

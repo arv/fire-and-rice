@@ -18,6 +18,7 @@ import {START_HEADING} from '../render/viewApi';
 import {inBounds, tileCount, tileIdx} from '../shared/grid';
 import {missionDef} from '../sim/defs/missions';
 import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
+import {WINTER_WORK_SPEED} from '../sim/defs/seasons';
 import {EVERYONE, type GameEvent} from '../sim/events';
 import {footprintCentre, footprintOf} from '../sim/footprint';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
@@ -84,9 +85,9 @@ import {coolDown, takeWarm, warmUp} from './warmStart';
 /** What each season's first day is news of, in season order. */
 const SEASON_NEWS = [
   'Spring: farmers plant the paddies.',
-  'Summer: the rice grows. Watch for typhoons.',
+  'Summer: rice grows. Typhoons can strike.',
   'Autumn: the harvest begins.',
-  'Winter: snow slows carriers and building.',
+  `Winter: carriers and building at ${Math.round(WINTER_WORK_SPEED * 100)}% speed.`,
 ];
 
 function ceremonyNews(rank: number): string {

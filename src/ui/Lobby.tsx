@@ -154,10 +154,10 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
               note: hostOnly(),
             }}
           >
-            Computer seats
+            Computer players
           </Info>
           <select
-            aria-label="Computer seats"
+            aria-label="Computer players"
             disabled={!isHost()}
             value={String(computers())}
             onChange={e =>
@@ -245,7 +245,7 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
           classList={{absent: computers() === 0}}
           aria-hidden={computers() === 0 ? 'true' : undefined}
         >
-          Computer seats do nothing yet.
+          Computer players do nothing yet.
         </small>
       </fieldset>
 

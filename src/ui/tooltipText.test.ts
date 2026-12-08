@@ -29,10 +29,16 @@ describe('tooltip words', () => {
   it('say on a build card what it does, what it costs and why not', () => {
     const card = buildingTip(buildingDef(B.charcoalKiln), 'Needs a fort', 'C');
     expect(card.title).toBe('Charcoal kiln');
-    expect(card.text).toContain('Burns 2 logs');
+    expect(card.text).toContain('log ×2 → charcoal ×1, ash ×1, 30 s.');
     expect(card.text).toContain('Cost: log ×2, stone ×1');
     expect(card.note).toBe('Needs a fort');
     expect(card.shortcut).toBe('C');
+  });
+
+  it('give the smithy’s matchlock its own recipe, not the tools’', () => {
+    expect(buildingWords(B.smithy)).toBe(
+      'Tool, spear or armour: charcoal ×1, pig iron ×1, 30 s. Matchlock (tier III): charcoal ×1, pig iron ×2, 45 s. Set how many of each to keep.',
+    );
   });
 
   it('put every policy’s effects into words', () => {

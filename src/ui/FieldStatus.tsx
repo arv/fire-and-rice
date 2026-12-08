@@ -1,12 +1,16 @@
 /** The building panel's lines about a crop and about spoiling food. */
 import {Show, createMemo, type JSX} from 'solid-js';
 import type {BuildingSnap} from '../protocol/messages';
+import {SPOIL_TICKS} from '../sim/defs/economy';
+import {TICKS_PER_SECOND} from '../sim/defs/time';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import {ashLine, fieldLine, spoilLine} from './fieldView';
 import {GoodIcon, Glyph} from './icons';
 import {simTick} from './store';
 import {Info} from './Tooltip';
+
+const SPOIL_MINUTES = SPOIL_TICKS / TICKS_PER_SECOND / 60;
 
 export function FieldStatus(props: {building: BuildingSnap}): JSX.Element {
   const field = createMemo(() => fieldLine(props.building, simTick()));
@@ -20,8 +24,8 @@ export function FieldStatus(props: {building: BuildingSnap}): JSX.Element {
             class="status idle field"
             tip={
               props.building.type === BuildingTypeId.teaPlantation
-                ? 'Tea is picked twice a year, in spring and in summer. Leaves left when the season ends are lost.'
-                : 'The field’s year: planted in spring, grown in summer, reaped in autumn.'
+                ? 'Picked in spring and summer. Leaves not picked by the end of the season are lost.'
+                : 'Planted in spring, grows in summer, reaped in autumn.'
             }
           >
             <GoodIcon
@@ -38,7 +42,7 @@ export function FieldStatus(props: {building: BuildingSnap}): JSX.Element {
       <Show when={ash()}>
         {line => (
           <section>
-            <h3>Fertiliser</h3>
+            <h3>Fertilising</h3>
             <Info
               class="status"
               classList={{
@@ -46,7 +50,7 @@ export function FieldStatus(props: {building: BuildingSnap}): JSX.Element {
                 warn: line().short,
                 idle: !line().short && line().have < line().need,
               }}
-              tip="Ash from a charcoal kiln. Carriers keep a year’s worth here; it is spread when the crop ripens."
+              tip="Ash from a charcoal kiln. Used when the crop ripens in autumn."
             >
               <GoodIcon good={GoodId.ash} />
               Ash {line().have} / {line().need}
@@ -60,7 +64,7 @@ export function FieldStatus(props: {building: BuildingSnap}): JSX.Element {
           <Info
             class="status"
             classList={{warn: line().urgent}}
-            tip="Rice and fish left outside go bad unless carriers fetch them in time."
+            tip={`Rice and fish left outside spoil after ${SPOIL_MINUTES} minutes.`}
           >
             <Glyph name="warning" />
             {line().text}

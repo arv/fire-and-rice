@@ -250,7 +250,7 @@ export function Trade(props: Props): JSX.Element {
                   const locked = lockNote(good, target(good) > 0);
                   if (locked !== null) return locked;
                   return sold(good)
-                    ? 'On sale at a market of yours: buying it stops that.'
+                    ? 'On sale at one of your markets. Buying it stops the sale.'
                     : null;
                 };
                 return (
@@ -266,7 +266,7 @@ export function Trade(props: Props): JSX.Element {
                       tabindex={-1}
                       tip={{
                         title: words(),
-                        text: `The next one costs ${buy().get(good)!.price.toFixed(2)} coin. What is left of a coin stays paid in.\nIn your stores: ${held(good)}.`,
+                        text: `Next one: ${buy().get(good)!.price.toFixed(2)} coin. Part coins carry over to the next purchase.\nIn store: ${held(good)}.`,
                         note: note(),
                       }}
                     >

@@ -317,10 +317,10 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
     >
       <div class="field">
         <Info tip="How many computer players share the map.">
-          Computer seats
+          Computer players
         </Info>
         <select
-          aria-label="Computer seats"
+          aria-label="Computer players"
           value={ai()}
           onChange={e => setAi(e.currentTarget.value)}
         >

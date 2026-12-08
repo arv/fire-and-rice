@@ -40,8 +40,8 @@ export function countdownLine(
 /** What to tell the player as a countdown starts. */
 export function countdownNews(leader: Owner, me: Owner): string {
   return leader === me
-    ? `You have ${GOAL} prestige. Keep the lead and a castle until the countdown ends to win.`
-    : `${seatLabel(leader, me)} has ${GOAL} prestige and wins when the countdown ends, unless stopped.`;
+    ? `You reached ${GOAL} prestige. Keep the lead and a castle until the countdown ends to win.`
+    : `${seatLabel(leader, me)} reached ${GOAL} prestige and wins when the countdown ends.`;
 }
 
 /** What to tell the player when a countdown has come to nothing between two
@@ -55,8 +55,8 @@ export function lapseNews(
   const was = before.countdownBy;
   if (was === NO_ID || after.countdownBy === was) return null;
   return was === me
-    ? 'Your prestige countdown is broken.'
-    : `The countdown of ${seatLabel(was, me)} is broken.`;
+    ? 'Your prestige countdown stopped.'
+    : `${seatLabel(was, me)}’s prestige countdown stopped.`;
 }
 
 export interface EndRow {
@@ -110,13 +110,13 @@ function reasonOver(
   const byPrestige = outcome.countdownBy === winner;
   if (winner === me.id) {
     return byPrestige
-      ? 'You kept the lead to the end of the countdown. The shogunate is yours.'
+      ? 'You kept the prestige lead to the end of the countdown.'
       : 'Every rival is beaten.';
   }
   if (!me.alive) return howLost(me);
   const name = seatLabel(winner, me.id);
   return byPrestige
-    ? `${name} kept the lead to the end of the countdown and takes the shogunate.`
+    ? `${name} kept the prestige lead to the end of the countdown.`
     : `${name} is the last one standing.`;
 }
 

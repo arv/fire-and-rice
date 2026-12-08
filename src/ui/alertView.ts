@@ -58,11 +58,11 @@ export function alertFor(
   const why = (id: EntityId, missing: GoodId | 0): string => {
     const b = context.buildingOf(id);
     if (missing !== NO_GOOD) {
-      return `Waiting a minute for ${goodDef(missing).name.toLowerCase()}.`;
+      return `No ${goodDef(missing).name.toLowerCase()} for a minute.`;
     }
     return b && b.status !== Status.ok
       ? `${statusLine(b).text}, for a minute.`
-      : 'It has done nothing for a minute.';
+      : 'Nothing done for a minute.';
   };
   const {home} = context;
   switch (event.kind) {
@@ -72,7 +72,7 @@ export function alertFor(
         tone: 'danger',
         glyph: 'soldier',
         title: 'Under attack',
-        text: 'Your people are being fought.',
+        text: 'Enemy soldiers are attacking.',
         at: {x: event.x, y: event.y},
       };
     case Event.buildingDestroyed:
@@ -82,7 +82,7 @@ export function alertFor(
         tone: 'danger',
         glyph: 'demolish',
         title: `${buildingDef(event.building).name} destroyed`,
-        text: 'You have lost a building.',
+        text: 'You lost a building.',
         at: {x: event.x, y: event.y},
       };
     case Event.buildingIdle:
@@ -100,7 +100,7 @@ export function alertFor(
         tone: 'warn',
         glyph: 'full',
         title: `${named(event.buildingId)}: goods not collected`,
-        text: 'It has stopped: its goods fill the doorstep.',
+        text: 'Stopped: no carriers are collecting its goods.',
         at: {x: event.x, y: event.y, buildingId: event.buildingId},
       };
     case Event.typhoonWarning: {
@@ -113,7 +113,7 @@ export function alertFor(
         tone: 'danger',
         glyph: 'typhoon',
         title: 'Typhoon coming',
-        text: `It strikes in ${away} s. The minimap shows where.`,
+        text: `Strikes in ${away} s. The minimap shows where.`,
         at: {x: event.x, y: event.y},
       };
     }
@@ -123,7 +123,7 @@ export function alertFor(
         tone: 'warn',
         glyph: 'food',
         title: 'Famine',
-        text: 'No rice left for the headquarters: no new settlers there.',
+        text: 'Out of rice. No new settlers; soldiers go unpaid.',
         at: home,
       };
     case Event.policyAvailable:
@@ -131,8 +131,8 @@ export function alertFor(
         key: 'policy',
         tone: 'good',
         glyph: 'policy',
-        title: 'Policies available',
-        text: 'Your town may now choose its ways.',
+        title: 'Policies open',
+        text: 'Choose your trade and army policies.',
         at: home,
       };
     default:

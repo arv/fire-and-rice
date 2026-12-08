@@ -76,11 +76,10 @@ describe('the end screen', () => {
     const players = [seat(0), seat(1)];
     expect(endView(won(1, 1), players, 0, 0)).toMatchObject({
       title: 'Defeat',
-      reason:
-        'Player 2 kept the lead to the end of the countdown and takes the shogunate.',
+      reason: 'Player 2 kept the prestige lead to the end of the countdown.',
     });
-    expect(endView(won(0, 0), players, 0, 0)!.reason).toContain(
-      'shogunate is yours',
+    expect(endView(won(0, 0), players, 0, 0)!.reason).toBe(
+      'You kept the prestige lead to the end of the countdown.',
     );
   });
 
@@ -122,10 +121,10 @@ describe('the countdown', () => {
 
   it('tells when one is broken', () => {
     expect(lapseNews(counting, playing, 0)).toBe(
-      'The countdown of Player 2 is broken.',
+      'Player 2’s prestige countdown stopped.',
     );
     expect(lapseNews(counting, playing, 1)).toBe(
-      'Your prestige countdown is broken.',
+      'Your prestige countdown stopped.',
     );
     expect(lapseNews(counting, counting, 0)).toBeNull();
     expect(lapseNews(counting, won(1, 1), 0)).toBeNull();

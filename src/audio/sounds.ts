@@ -496,7 +496,7 @@ export const SOUNDS = [
   {
     id: 'attack',
     name: 'Alarm: under attack',
-    when: 'Your people are being fought (conch shell and war drum)',
+    when: 'Enemy soldiers are attacking (conch shell and war drum)',
     group: 'notice',
     level: 0.5,
     seconds: 2.2,
