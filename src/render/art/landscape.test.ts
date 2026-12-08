@@ -420,6 +420,29 @@ describe('chimney smoke', () => {
     expect(smoke.puffs).toBe(LOOKS.smelter.puffs + LOOKS.haze.puffs);
     smoke.dispose();
   });
+
+  it('draws a smelter and its haze together or not at all', () => {
+    // With room for one fire more, the smelter, needing two, is left out,
+    // and its haze with it; with room for two, both are drawn.
+    for (const room of [1, 2]) {
+      const smoke = new Smoke(new Fog(8, 0));
+      const life = Math.max(LOOKS.forge.life, LOOKS.smelter.life);
+      for (let n = 1; n <= (life + 1) * 60; n++) {
+        smoke.begin((n * 1000) / 60, null);
+        for (let i = 0; i < 48 - room; i++) {
+          smoke.chimney(100 + i, i, 1, 0, true, 'forge');
+        }
+        smoke.chimney(7, 1, 3, 1, true, 'smelter');
+        smoke.inside(7, 1, 0.4, 1, true, 'haze');
+        smoke.end();
+      }
+      const forges = (48 - room) * LOOKS.forge.puffs;
+      expect(smoke.puffs).toBe(
+        room === 2 ? forges + LOOKS.smelter.puffs + LOOKS.haze.puffs : forges,
+      );
+      smoke.dispose();
+    }
+  });
 });
 
 describe('the chunks', () => {
