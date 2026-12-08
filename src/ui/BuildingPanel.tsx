@@ -8,13 +8,16 @@
 import {For, Index, Show, createMemo, type JSX} from 'solid-js';
 import type {BuildingSnap} from '../protocol/messages';
 import {buildingDef} from '../sim/defs/buildings';
+import {PRODUCTIVITY_WINDOW_TICKS} from '../sim/defs/economy';
 import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
 import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
+import {TICKS_PER_SECOND} from '../sim/defs/time';
 import {unitDef} from '../sim/defs/units';
-import {upgradeDef} from '../sim/defs/upgrades';
+import {SURVEY_YIELD, upgradeDef} from '../sim/defs/upgrades';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
+import * as GoodId from '../sim/ids/goodIdEnum.ts';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
 import {isAttackable} from '../sim/systems/combatRules';
@@ -119,7 +122,7 @@ function Input(props: {line: InputLine}): JSX.Element {
         tabindex={-1}
         tip={{
           title: name(),
-          text: `${props.line.have} here, ${props.line.need} needed for a cycle.`,
+          text: `${props.line.have} here, ${props.line.need} per job.`,
           note: props.line.missing ? 'Missing' : null,
         }}
       >
@@ -173,14 +176,21 @@ function Forge(props: {view: ForgeView}): JSX.Element {
   );
 }
 
+/** What a survey adds to a paddy's crop. */
+const SURVEYED_WORDS = `+${Math.round((SURVEY_YIELD - 1) * 100)}% crop.`;
+/** The tea a ceremony uses. */
+const CEREMONY_TEA =
+  buildingDef(BuildingTypeId.teaHouse).recipes[0]!.inputs[GoodId.tea] ?? 0;
+const WINDOW_MINUTES = PRODUCTIVITY_WINDOW_TICKS / TICKS_PER_SECOND / 60;
+
 /** What is left of a building that can be attacked. */
 function Health(props: {building: BuildingSnap}): JSX.Element {
   return (
     <section>
       <Bar
-        label="Walls"
+        label="Health"
         value={props.building.hp / props.building.maxHp}
-        about="What is left of its walls. At nothing, the building is destroyed."
+        about="At 0 the building is destroyed."
       />
     </section>
   );
@@ -263,7 +273,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           {tier => (
             <div class="faint">
               {isSite() ? 'Will unlock' : 'Unlocks'} tier {'I'.repeat(tier())}:{' '}
-              {TIER_NAMES[tier() || 1]}. Room for {def().popCap} more people.
+              {TIER_NAMES[tier() || 1]}. +{def().popCap} population limit.
             </div>
           )}
         </Show>
@@ -280,7 +290,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
               <Info
                 class="tag"
                 tabindex={-1}
-                tip="The scribe’s survey: its crops yield 25% more."
+                tip={`Surveyed by a scribe: ${SURVEYED_WORDS}`}
               >
                 Surveyed
               </Info>
@@ -350,7 +360,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
                   class="tag"
                   classList={{warn: !w().staffed}}
                   tabindex={-1}
-                  tip="Whether the worker has taken the post."
+                  tip="Whether the worker is here."
                 >
                   <Stack
                     words={['Here', 'Not here']}
@@ -434,7 +444,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           <section>
             <h3>Ceremony</h3>
             <div>
-              Each uses 1 tea and earns {PRESTIGE_PER_CEREMONY} prestige.
+              Each uses {CEREMONY_TEA} tea: +{PRESTIGE_PER_CEREMONY} prestige.
             </div>
             <div class="faint">{ceremonyLine(b(), around())}</div>
           </section>
@@ -444,13 +454,12 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           <section>
             <h3>Imports</h3>
             <div>
-              Saltpetre at {saltpetreTenths(me()?.economyPolicy ?? 0) / 10} coin
-              each, while your powder mills are short of it. Its boat sails out
-              to fetch each one.
+              Saltpetre: {saltpetreTenths(me()?.economyPolicy ?? 0) / 10} coin
+              each, bought when your powder mills need it.
             </div>
             <div class="faint">
-              It also carries up to {unitDef(UnitTypeId.boat).carry} goods to
-              and from your other harbours, when that is quicker than walking.
+              Its boat also carries up to {unitDef(UnitTypeId.boat).carry} goods
+              between your harbours.
             </div>
           </section>
         </Show>
@@ -466,10 +475,10 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           <section>
             <h3>Reach</h3>
             <div>
-              Workplaces within {def().radius} tiles work{' '}
-              {Math.round(def().speedAura * 100)}% faster
-              {b().staffed && !b().paused ? '' : ' once it is staffed'}. Paddies
-              and tea plantations keep the year’s pace.
+              +{Math.round(def().speedAura * 100)}% speed for workplaces within{' '}
+              {def().radius} tiles
+              {b().staffed && !b().paused ? '' : ' once it is staffed'}. Not
+              paddies or tea.
             </div>
             <div class="faint">
               {b().staffed && !b().paused ? 'Helping' : 'Will help'}{' '}
@@ -486,7 +495,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
               {paddyReach(b(), around()).count} paddies within {def().radius}{' '}
               tiles surveyed.
             </div>
-            <div class="faint">A surveyed paddy yields 25% more.</div>
+            <div class="faint">A surveyed paddy: {SURVEYED_WORDS}</div>
           </section>
         </Show>
 
@@ -503,15 +512,15 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           <section>
             <Show when={!forge()}>
               <Bar
-                label="This cycle"
+                label="Progress"
                 value={b().progress01}
-                about="How far the work in hand has come."
+                about="How far the current work has come."
               />
             </Show>
             <Bar
-              label="Last 5 minutes"
+              label={`Last ${WINDOW_MINUTES} minutes`}
               value={b().productivity01}
-              about="The share of the last five minutes it spent working."
+              about={`Share of the last ${WINDOW_MINUTES} minutes spent working.`}
             />
             <Show when={blessed().from}>
               {from => (

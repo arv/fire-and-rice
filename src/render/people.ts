@@ -80,6 +80,7 @@ import {
   RING_SIZE,
   RING_SWELL,
 } from './selectionLook.ts';
+import {SteadyClock} from './steadyClock.ts';
 
 const kindAt = AUX_FIELDS.indexOf('kind');
 const orderAt = AUX_FIELDS.indexOf('order');
@@ -176,6 +177,8 @@ export class People {
   readonly prints: Footprints;
   #art: PeopleLayer;
   #motion = new Map<EntityId, Motion>();
+  /** Where between the two newest publishes everybody is drawn. */
+  #steady = new SteadyClock();
   /** Those drawn walking last frame, by the tile they were on. */
   #afoot = new Map<number, Motion[]>();
   /** The lines down the middle of the trails, as far as worked out. */
@@ -375,7 +378,7 @@ export class People {
   ): void {
     units.poll(now);
     const {prev, latest} = units;
-    const t = Math.min(1, (now - units.latestObservedAt) / PUBLISH_INTERVAL_MS);
+    const t = this.#steady.at(now, latest.publishSeq, units.latestObservedAt);
     // Everything below is animated in game time: nothing moves while paused,
     // and at twice the speed everything does twice as fast. (`now` is wall
     // time and only places a unit between two snapshots.)

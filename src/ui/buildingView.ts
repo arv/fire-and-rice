@@ -2,6 +2,7 @@ import type {BuildingSnap} from '../protocol/messages';
 import {auraOn, inReach, type AuraBonus, type AuraSource} from '../sim/auras';
 import {mayBeHonoured, nearestTo} from '../sim/ceremonies';
 import {buildingDef, type RecipeDef} from '../sim/defs/buildings';
+import {CEREMONY_MAX_RANK, CEREMONY_MIN_RANK} from '../sim/defs/combat';
 import {FOOD_GOODS} from '../sim/defs/economy';
 import {
   goodDef,
@@ -58,9 +59,9 @@ const STATUS_WORDS: Readonly<Record<BuildingStatus, string>> = {
   [Status.noWorker]: 'No worker',
   [Status.noTool]: 'No tool',
   [Status.noMaterials]: 'Waiting for materials',
-  [Status.noInput]: 'Waiting for input',
+  [Status.noInput]: 'Waiting for goods',
   [Status.noFood]: 'Waiting for food',
-  [Status.outputFull]: 'Goods are not being collected',
+  [Status.outputFull]: 'Goods not collected',
   [Status.noResource]: 'Nothing left to gather',
   [Status.unreachable]: 'Carriers cannot reach it',
   [Status.paused]: 'Paused',
@@ -237,7 +238,7 @@ function usedUp(
 function usedUpWords(def: UpgradeDef): string {
   return def.shared
     ? `Going in at another ${buildingDef(def.on).name.toLowerCase()}`
-    : 'Only once a game, and you have it';
+    : 'One per game: you have it';
 }
 
 /**
@@ -399,10 +400,10 @@ export function ceremonyLine(
   );
   const at = nearestTo(house, waiting);
   if (!at) {
-    return 'No samurai at rank 2 or 3 is in a garrison: a ceremony now gives prestige only.';
+    return `No rank ${CEREMONY_MIN_RANK}–${CEREMONY_MAX_RANK - 1} samurai in a garrison: a ceremony gives prestige only.`;
   }
   const rank = Math.min(...at.troops.filter(mayBeHonoured).map(t => t.rank));
-  return `Next: a samurai in the nearest ${buildingDef(at.type).name.toLowerCase()} that has one rises from rank ${rank} to ${rank + 1}.`;
+  return `Next: a rank ${rank} samurai in the nearest ${buildingDef(at.type).name.toLowerCase()} rises to rank ${rank + 1}.`;
 }
 
 export interface SaleLine {

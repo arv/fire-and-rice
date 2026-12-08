@@ -130,10 +130,8 @@ export function DistributionWindow(props: {hooks: HudHooks}): JSX.Element {
   return (
     <Window id={ID} title="Distribution" seal="配分">
       <p class="faint">
-        Whoever has nothing to work with is served first. The order here decides
-        between buildings that are equally short, and who is topped up first. To
-        put one building site ahead of the others, use “Supply first” on its
-        panel.
+        Buildings with nothing to work with are served first. This order breaks
+        ties. To put one site ahead, use “Supply first” on its panel.
       </p>
       {/* Its line is kept while the game runs, so that the lists below
           stay put as it is paused. */}
@@ -143,7 +141,7 @@ export function DistributionWindow(props: {hooks: HudHooks}): JSX.Element {
           classList={{absent: speed() !== 0 || standstill()}}
           aria-hidden={speed() !== 0 || standstill() ? 'true' : undefined}
         >
-          The game is paused: changes take effect when it runs.
+          Paused: changes take effect when the game runs.
         </p>
       </Show>
       <div class="contests">
@@ -158,7 +156,7 @@ export function DistributionWindow(props: {hooks: HudHooks}): JSX.Element {
         <Info
           class="faint"
           tabindex={-1}
-          tip="Soldiers’ stipends are taken from the rice already at hand, so there is no place for them in a list."
+          tip="Stipends are paid from rice in store, so they are not in a list."
         >
           About stipends
         </Info>

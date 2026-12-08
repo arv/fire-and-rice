@@ -191,7 +191,8 @@ describe('a leg that is down', () => {
   // The hips ride as high as the legs reach: a walker's leg is near straight
   // under him, and a runner lands on a bent knee and sinks. Held lower, every
   // gait is drawn in a crouch.
-  const gaits = (Object.keys(GAITS) as GaitName[]).filter(n => n !== 'charge');
+  // The spearman's charge is a soldier's clip; every other gait a civilian's.
+  const gaits = Object.keys(GAITS) as GaitName[];
   const strides = gaits.flatMap(name =>
     [name, longName(name)].map(clip => [name, clip] as const),
   );
@@ -206,21 +207,21 @@ describe('a leg that is down', () => {
     const rig = person();
     rig.reset();
     const standing = rig.where('pelvis').y;
-    const posed = clipsFor(rig, mover('civilian', 1)).find(
-      c => c.name === clip,
-    )!;
+    const who = name === 'charge' ? mover('ashigaru', 0) : mover('civilian', 1);
+    const posed = clipsFor(rig, who).find(c => c.name === clip)!;
     const running = GAITS[name].duty < 0.5;
     const frames = 64;
     let bent = 0;
     let highest = -Infinity;
     for (let i = 0; i < frames; i++) {
       const t = i / frames;
-      posed.pose(t);
-      highest = Math.max(highest, rig.where('pelvis').y);
       // The left foot is down from the start of the cycle for its duty.
       // From the heel coming down until it starts to rise: past that the knee
       // bends to let it go.
-      if (t < GAITS[name].duty * 0.75) bent = Math.max(bent, knee(rig, 'l'));
+      if (t >= GAITS[name].duty * 0.75) continue;
+      posed.pose(t);
+      highest = Math.max(highest, rig.where('pelvis').y);
+      bent = Math.max(bent, knee(rig, 'l'));
     }
     expect(bent).toBeLessThan(running ? 62 : 45);
     // Over the foot, a walker is about as tall as standing.

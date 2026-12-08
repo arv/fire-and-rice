@@ -82,7 +82,7 @@ export function OpenGames(props: {
       <Show when={mine}>
         {seat => (
           <TipButton
-            tip="Take your seat in that room again."
+            tip="Rejoin that room."
             onClick={() => props.onJoin(seat().code)}
           >
             Return to your match ({seat().code})
@@ -114,7 +114,7 @@ export function OpenGames(props: {
                     class="open"
                     tip={
                       room().filled >= room().total
-                        ? 'Every seat is taken.'
+                        ? 'The room is full.'
                         : 'Join this room.'
                     }
                     inactive={room().filled >= room().total}

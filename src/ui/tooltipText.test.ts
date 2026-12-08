@@ -5,9 +5,12 @@ import {UPGRADE_IDS} from '../sim/defs/upgrades';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
 import * as Policy from '../sim/ids/policyIdEnum.ts';
+import * as Season from '../sim/ids/seasonIdEnum.ts';
 import {
   buildingTip,
   chordWords,
+  DEMOLISH_WORDS,
+  seasonWords,
   tabTip,
   buildingWords,
   goodsWords,
@@ -29,10 +32,28 @@ describe('tooltip words', () => {
   it('say on a build card what it does, what it costs and why not', () => {
     const card = buildingTip(buildingDef(B.charcoalKiln), 'Needs a fort', 'C');
     expect(card.title).toBe('Charcoal kiln');
-    expect(card.text).toContain('Burns 2 logs');
+    expect(card.text).toContain('log ×2 → charcoal ×1, ash ×1, 30 s.');
     expect(card.text).toContain('Cost: log ×2, stone ×1');
     expect(card.note).toBe('Needs a fort');
     expect(card.shortcut).toBe('C');
+  });
+
+  it('give the smithy’s matchlock its own recipe, not the tools’', () => {
+    expect(buildingWords(B.smithy)).toBe(
+      'Tool, spear or armour: charcoal ×1, pig iron ×1, 30 s. Matchlock (tier III): charcoal ×1, pig iron ×2, 45 s. Set how many of each to keep.',
+    );
+  });
+
+  it('say the demolish refund is rounded down for each material', () => {
+    expect(DEMOLISH_WORDS).toBe(
+      'Tear it down. 50% of each material, rounded down, comes back. Goods in it or at its door are lost.',
+    );
+  });
+
+  it('say winter slows carriers and construction, not production', () => {
+    expect(seasonWords(Season.winter)).toBe(
+      'Carriers and construction at 70% speed. Unreaped rice is lost.',
+    );
   });
 
   it('put every policy’s effects into words', () => {

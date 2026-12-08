@@ -60,16 +60,10 @@ const SEASON_GLYPHS: readonly GlyphName[] = [
 
 /** Speed, icon, name, what it does, and its key. */
 const SPEEDS: readonly [number, GlyphName, string, string, string?][] = [
-  [
-    0,
-    'pause',
-    'Pause',
-    'Stop the game. The key also starts it again.',
-    'Space',
-  ],
-  [1, 'play', 'Normal speed', 'Run the game at its own pace.'],
-  [2, 'faster', 'Twice as fast', 'Run the game at double speed.'],
-  [4, 'fastest', 'Four times as fast', 'Run the game at four times speed.'],
+  [0, 'pause', 'Pause', 'Pause the game.', 'Space'],
+  [1, 'play', 'Normal speed', 'Run at normal speed.'],
+  [2, 'faster', 'Twice as fast', 'Run at 2× speed.'],
+  [4, 'fastest', 'Four times as fast', 'Run at 4× speed.'],
 ];
 
 /** Pause and the three paces, pressed one at a time. */
@@ -226,7 +220,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           </Stat>
           <Stat
             label="Coin"
-            about="The coin in your stores. Markets earn it; some buildings cost it."
+            about="Coin in store. Markets earn it; some buildings cost it."
             value={me()?.stock[GoodId.coin] ?? 0}
             digits={4}
           >
