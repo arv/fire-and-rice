@@ -257,7 +257,7 @@ const tatara: BuildingRecipe = {
     {...TREADING, work: 1, seconds: 9},
   ],
   // In the smoke cap's gap, over the hood's ridge: the smoke goes out at
-  // its two sides, under the cap's eaves (src/render/art/smoke.ts).
+  // the cap's two open gable ends, front and back (src/render/art/smoke.ts).
   smoke: [0, CAP_BASE + 0.35, FURNACE_Z],
   hearth: {
     at: [0, CHARGE, FURNACE_Z],

@@ -82,6 +82,9 @@ interface SmokeLook {
    * across the building: out of a ridge vent's two sides. None from a round
    * flue. */
   side?: number;
+  /** Whether the vent's ridge runs front to back, so that `side` carries the
+   * puffs out of its open ends there rather than across the building. */
+  lengthwise?: boolean;
 }
 
 /** The looks, by kind. A tile is four metres: a person is under half a tile
@@ -89,8 +92,8 @@ interface SmokeLook {
 export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
   // The smelter's smoke out of the smoke cap on its hood's ridge: the haze
   // under the hood (below) going on up, as pale and as thin, let out of the
-  // gap under the cap at its two sides, under its eaves, and only then rising
-  // and leaning off on the wind.
+  // cap's two open gable ends, front and back, and only then rising and
+  // leaning off on the wind.
   smelter: {
     puffs: 34,
     life: 7,
@@ -109,7 +112,8 @@ export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
     glow: 0,
     drop: 0.06,
     sparks: 0,
-    side: 0.55,
+    side: 1.3,
+    lengthwise: true,
   },
   // Under the smelter's open tower: a haze off the whole top of the
   // furnace, warm from the fire underneath, with the odd spark, that rises
@@ -357,7 +361,7 @@ export class Smoke {
           l.drop,
           l.ceiling ?? OPEN_SKY,
           l.side ?? 0,
-          0,
+          l.lengthwise ? Math.PI / 2 : 0,
           0,
         ],
         i * LOOK_VECS * 4,
@@ -926,9 +930,9 @@ void main() {
   float wander = l2.y * age;
   vec2 curl = vec2( sin( tau * 1.3 + r.w * 6.2832 ), cos( tau * 1.1 + r.x * 6.2832 ) ) * wander;
   // Out of a ridge vent's two sides, a puff to each in turn, carried out
-  // from under its eaves before it rises far: across the building as it is
-  // turned.
-  float across = fract( f0.w ) * ${(Math.PI / TURN_SHARE).toFixed(6)};
+  // before it rises far: across the building as it is turned, or along it
+  // where the vent's ridge runs front to back (a quarter turn more).
+  float across = fract( f0.w ) * ${(Math.PI / TURN_SHARE).toFixed(6)} + l5.z;
   float outward = l5.y * ( mod( birth, 2.0 ) < 1.0 ? 1.0 : -1.0 ) * ( 0.3 + 0.7 * ( 1.0 - pow( 1.0 - age, 6.0 ) ) );
   vec2 side = vec2( cos( across ), -sin( across ) ) * outward;
   vec3 centre = f0.xyz + vec3( away.x + part.x + curl.x + side.x, up, away.y + part.y + curl.y + side.y );
