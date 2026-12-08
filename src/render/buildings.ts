@@ -46,7 +46,7 @@ import {Dust} from './art/dust.ts';
 import type {ForgeFire} from './art/forgeFire.ts';
 import {jettyPieces, pierPieces, type JettyPiece} from './art/jettyPieces.ts';
 import {LIFT} from './art/scaffold.ts';
-import {smokeKindOf, type Smoke} from './art/smoke.ts';
+import {insideKindOf, smokeKindOf, type Smoke} from './art/smoke.ts';
 import {
   collapsePose,
   collapseStyle,
@@ -978,26 +978,33 @@ export class Buildings implements Piles {
           working && b.staffed,
         );
       }
+      // Where its hearth's fire burns, on the map.
+      const fire = hearth && this.#flue(b, hearth, entry.stance.turn);
       if (chimney) {
         // Asked whether or not it works: a banked fire still trails smoke.
         const lit = working && b.staffed && b.state === BuildingState.built;
+        const kind = smokeKindOf(buildingDef(b.type).key);
         const at = this.#flue(b, chimney, entry.stance.turn);
-        this.#plumes.chimney(
-          b.id,
-          at.x,
-          floor + chimney.y,
-          at.z,
-          lit,
-          smokeKindOf(buildingDef(b.type).key),
-        );
+        this.#plumes.chimney(b.id, at.x, floor + chimney.y, at.z, lit, kind);
+        // And under an open roof, the smoke from the fire up to the flue.
+        const inside = insideKindOf(kind);
+        if (inside && hearth && fire) {
+          this.#plumes.inside(
+            b.id,
+            fire.x,
+            floor + hearth.y,
+            fire.z,
+            lit,
+            inside,
+          );
+        }
       }
-      if (hearth && b.state === BuildingState.built) {
+      if (hearth && fire && b.state === BuildingState.built) {
         // Asked whether or not it works: a banked fire still glows.
-        const at = this.#flue(b, hearth, entry.stance.turn);
         this.#flames.hearth(
           b.id,
           hearth,
-          {x: at.x, y: floor + hearth.y, z: at.z},
+          {x: fire.x, y: floor + hearth.y, z: fire.z},
           entry.stance.turn,
           working && b.staffed,
           this.#plumes.bellows(b.id),

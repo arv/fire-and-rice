@@ -33,7 +33,7 @@ import {
   stumpAt,
   treeRoom,
 } from './landscapePlan.ts';
-import {LOOKS, Smoke} from './smoke.ts';
+import {insideKindOf, LOOKS, Smoke} from './smoke.ts';
 
 const {map} = generateMap(new Rng(7), 112, 2);
 const tiles = [...map.node.keys()];
@@ -403,6 +403,21 @@ describe('chimney smoke', () => {
       smoke.end();
     }
     expect(smoke.puffs).toBe(before);
+    smoke.dispose();
+  });
+
+  it("smokes inside the smelter's tower too, apart from its flue", () => {
+    expect(insideKindOf('smelter')).toBe('haze');
+    expect(insideKindOf('forge')).toBeNull();
+    const smoke = new Smoke(new Fog(8, 0));
+    const life = Math.max(LOOKS.smelter.life, LOOKS.haze.life);
+    for (let n = 1; n <= (life + 1) * 60; n++) {
+      smoke.begin((n * 1000) / 60, null);
+      smoke.chimney(7, 1, 3, 1, true, 'smelter');
+      smoke.inside(7, 1, 0.4, 1, true, 'haze');
+      smoke.end();
+    }
+    expect(smoke.puffs).toBe(LOOKS.smelter.puffs + LOOKS.haze.puffs);
     smoke.dispose();
   });
 });

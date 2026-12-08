@@ -4,7 +4,9 @@
  * thin into the air. Each kind of fire has its own look (`LOOKS`): the
  * smelter's heavy column with the odd spark, the forges' lighter plumes that
  * puff with the bellows, the charcoal kiln's pale lazy smoke and the sulfur
- * vents' yellow fumes.
+ * vents' yellow fumes. Under the smelter's open tower a dim haze rises from
+ * the furnace into the hood, so that its column is seen to come up from the
+ * fire and not out of the ridge.
  *
  * It is all on the graphics chip, with no work a puff on the processor, as
  * the rain's is (rainFall.ts). The processor keeps a few numbers a fire (when
@@ -35,7 +37,13 @@ import * as THREE from 'three';
 import {hash2} from '../../shared/math.ts';
 import {fogged, type Fog} from '../fog.ts';
 
-export type SmokeKind = 'smelter' | 'forge' | 'blade' | 'kiln' | 'fumes';
+export type SmokeKind =
+  | 'smelter'
+  | 'haze'
+  | 'forge'
+  | 'blade'
+  | 'kiln'
+  | 'fumes';
 
 interface SmokeLook {
   /** Puffs in the air at once, and each one's life, seconds. */
@@ -68,6 +76,9 @@ interface SmokeLook {
   drop: number;
   /** Sparks: how many slots a fire has, and the share of them alight. */
   sparks: number;
+  /** How far over the fire a puff may show, tiles, under a roof: where it
+   * fades out. None in the open. */
+  ceiling?: number;
 }
 
 /** The looks, by kind. A tile is four metres: a person is under half a tile
@@ -93,6 +104,29 @@ export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
     glow: 0.5,
     drop: 0.06,
     sparks: 18,
+  },
+  // Under the smelter's hood: a dim haze off the whole top of the furnace,
+  // warm from the fire underneath, that rises slowly, sheltered from the
+  // wind, and gathers up under the hood, where the column takes it on.
+  haze: {
+    puffs: 30,
+    life: 7,
+    rise: 1.4,
+    rush: 1.0,
+    born: 0.16,
+    grows: 0.45,
+    thick: 0.9,
+    lean: 0.45,
+    spread: 0.3,
+    curl: 0.1,
+    pulse: 0,
+    beat: 1,
+    young: [0.2, 0.19, 0.18],
+    old: [0.34, 0.34, 0.36],
+    glow: 0.9,
+    drop: 0.04,
+    sparks: 0,
+    ceiling: 1.25,
   },
   // A smith's forge: a lighter plume, swelling with each pull of the
   // bellows.
@@ -180,6 +214,7 @@ export const LOOKS: Readonly<Record<SmokeKind, SmokeLook>> = {
 
 const KINDS: readonly SmokeKind[] = [
   'smelter',
+  'haze',
   'forge',
   'blade',
   'kiln',
@@ -200,6 +235,12 @@ export function smokeKindOf(key: string): SmokeKind {
   }
 }
 
+/** The smoke inside a building over its hearth, if its fire makes any
+ * there: the smelter's tower is open, so its furnace is seen to smoke. */
+export function insideKindOf(kind: SmokeKind): SmokeKind | null {
+  return kind === 'smelter' ? 'haze' : null;
+}
+
 /** The share of its life after which a puff is not drawn, and how thick
  * it would have been then, which its thickness is lowered by so as to fade
  * to nothing there. */
@@ -212,7 +253,9 @@ const MOST_PUFFS = Math.max(...KINDS.map(k => LOOKS[k].puffs));
 const MOST_SPARKS = Math.max(...KINDS.map(k => LOOKS[k].sparks));
 /** Uniform vectors a fire takes, and a look. */
 const FIRE_VECS = 3;
-const LOOK_VECS = 5;
+const LOOK_VECS = 6;
+/** A ceiling over any fire in the open, tiles. */
+const OPEN_SKY = 1000;
 /** Seconds over which a fire that lights reaches its full smoke, and one
  * that banks stops making any. */
 const LIGHTS = 1.2;
@@ -296,6 +339,10 @@ export class Smoke {
           l.glow,
           ...l.old,
           l.drop,
+          l.ceiling ?? OPEN_SKY,
+          0,
+          0,
+          0,
         ],
         i * LOOK_VECS * 4,
       );
@@ -433,6 +480,20 @@ export class Smoke {
       return;
     }
     this.#show(fire);
+  }
+
+  /** The smoke inside building `id` over its hearth at (x, y, z), of the
+   * inside kind of its fire (`insideKindOf`): asked as `chimney` is. */
+  inside(
+    id: number,
+    x: number,
+    y: number,
+    z: number,
+    lit: boolean,
+    kind: SmokeKind,
+  ): void {
+    // Its own fire, apart from the chimney's, in the same draw.
+    this.chimney(~id, x, y, z, lit, kind);
   }
 
   /** How hard a fire's bellows blow now, 0..1 of its look's `pulse`: what
@@ -774,6 +835,7 @@ varying float vAge;
 varying float vAlpha;
 varying float vWarm;
 varying float vBelow;
+varying float vAbove;
 varying vec3 vYoung;
 varying vec3 vOld;
 void main() {
@@ -788,6 +850,7 @@ void main() {
   vec4 l2 = uLooks[ kind + 2 ];
   vec4 l3 = uLooks[ kind + 3 ];
   vec4 l4 = uLooks[ kind + 4 ];
+  vec4 l5 = uLooks[ kind + 5 ];
   // Puff k is the k-th newest, made j puffs ago.
   float j = float( k ) + f1.y;
   float age = j / l0.x;
@@ -830,6 +893,8 @@ void main() {
   vWarm = l3.w * pow( 1.0 - age, 14.0 ) * thick;
   // How far under the flue this corner is, in the puff's radii.
   vBelow = ( f0.y - l4.w - transformed.y ) / radius;
+  // And how far over the ceiling, under a roof.
+  vAbove = ( transformed.y - f0.y - l5.x ) / radius;
   vYoung = l3.rgb;
   vOld = l4.rgb;
 }`;
@@ -846,6 +911,7 @@ varying float vAge;
 varying float vAlpha;
 varying float vWarm;
 varying float vBelow;
+varying float vAbove;
 varying vec3 vYoung;
 varying vec3 vOld;
 void main() {
@@ -857,6 +923,8 @@ void main() {
   float a = t.r * smoothstep( thin - 0.1, thin + 0.35, t.a ) * vAlpha;
   // And fades out under the flue rather than meeting the roof.
   a *= 1.0 - smoothstep( -0.4, 0.4, vBelow );
+  // Or, under a roof, into the dark under it.
+  a *= 1.0 - smoothstep( -0.6, 0.2, vAbove );
   if ( a < 0.004 ) discard;
   // The way it faces, turned back to the screen's.
   vec2 nxy = mat2( vSpin.x, -vSpin.y, vSpin.y, vSpin.x ) * ( t.gb * 2.0 - 1.0 );
