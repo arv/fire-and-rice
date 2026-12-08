@@ -55,7 +55,7 @@ describe('building panel lines', () => {
       missing: Good.log,
     });
     expect(statusLine(kiln)).toEqual({
-      text: 'Waiting for input: log',
+      text: 'Waiting for goods: log',
       good: Good.log,
       tone: 'warn',
     });
@@ -88,7 +88,7 @@ describe('building panel lines', () => {
       {...open, tier: Tier.province, owned: new Set([B.castle])},
       [drilled, other],
     ).find(o => o.def.id === U.volleyDrill);
-    expect(drill!.lock).toBe('Only once a game, and you have it');
+    expect(drill!.lock).toBe('One per game: you have it');
   });
 
   it('says where a shared upgrade is going in', () => {

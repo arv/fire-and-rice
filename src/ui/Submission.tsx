@@ -6,6 +6,7 @@
  * back, and takes no focus. Only its one line is announced (offerNews).
  */
 import {For, Index, Show, createMemo, type JSX} from 'solid-js';
+import {SUBMISSION_RATIO, SUBMISSION_SEASONS} from '../sim/defs/prestige';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {Owner} from '../sim/ids/types';
 import {Crest} from './Crest';
@@ -15,6 +16,9 @@ import './submission.css';
 import {Info, TipButton} from './Tooltip';
 import {ACCEPT_WORDS, REFUSE_WORDS, VASSAL_WORDS} from './tooltipText';
 import {offersTo, seatLabel, TRIBUTE_PERCENT, ties} from './vassalView';
+
+/** SUBMISSION_RATIO as the fraction it is: 1/3. */
+const RATIO_WORDS = `1/${Math.round(1 / SUBMISSION_RATIO)}`;
 
 function Offer(props: {from: Owner; hooks: HudHooks}): JSX.Element {
   const answer = (accept: boolean): void =>
@@ -31,10 +35,10 @@ function Offer(props: {from: Owner; hooks: HudHooks}): JSX.Element {
         {seatLabel(props.from, myPlayerId())} offers to become your vassal
       </h2>
       <p>
-        For two seasons its army and its year’s rice have been under a third of
-        yours. As your vassal it stops fighting, except to defend its town from
-        other players. It sends you {TRIBUTE_PERCENT}% of its rice harvest and
-        counts as defeated. Neither of you can attack the other.
+        Its army and yearly rice have been under {RATIO_WORDS} of yours for{' '}
+        {SUBMISSION_SEASONS} seasons. As your vassal it only defends its own
+        town, sends you {TRIBUTE_PERCENT}% of its rice harvest and counts as
+        defeated. Neither of you can attack the other.
       </p>
       <Show when={props.hooks.onCommand && !standstill()}>
         <div class="answers">
@@ -52,7 +56,7 @@ function Offer(props: {from: Owner; hooks: HudHooks}): JSX.Element {
         <p class="faint">
           <Show
             when={speed() === 0}
-            fallback="Refused, it may offer again after two more such seasons."
+            fallback={`If refused, it may offer again after ${SUBMISSION_SEASONS} more seasons.`}
           >
             Paused: your answer takes effect when the game runs again.
           </Show>

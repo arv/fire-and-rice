@@ -87,8 +87,7 @@ const OVERLAYS: readonly {
     kind: 'traffic',
     glyph: 'traffic',
     name: 'Traffic',
-    about:
-      'Show where your carriers have crowded lately. It builds up over a minute of play.',
+    about: 'Show where your carriers crowded over the last minute.',
   },
 ];
 
@@ -239,7 +238,8 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
             aria-label="Turn back"
             tip={{
               title: 'Turn back',
-              text: 'The needle points north in the view. Press it, or N, to look at your headquarters as at the start, turned as the minimap is. Q and E turn it, as do the wheel with Option (Alt) held and a twist of two fingers.',
+              shortcut: 'N',
+              text: 'The needle points north. Turn back to the starting view, centred on your headquarters.',
             }}
             onClick={() => props.source.faceHome()}
           >
