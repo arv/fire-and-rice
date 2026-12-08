@@ -97,7 +97,7 @@ jobs:
       - *node
       - *install
       - *install-server
-      # The interface's cuts of the art are read by a test of them.
+      # Tests read the interface's cuts of the art, and the pieces' manifest.
       - *art
 
       - name: Test

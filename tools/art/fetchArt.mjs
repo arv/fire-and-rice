@@ -3,7 +3,8 @@
 // repository (docs/rebuild/asset-licence.md); synty.lock.json names that
 // repository and the commit of it this checkout is built with.
 //
-//   node tools/art/fetchArt.mjs             what a build carries: built/ and ui/
+//   node tools/art/fetchArt.mjs             what a build or a test reads: built/,
+//                                           ui/ and the pieces' manifest
 //   node tools/art/fetchArt.mjs --sources   all of it, to make the art again
 //
 // ART_TOKEN is a token that may read the art repository's contents. A
@@ -22,7 +23,7 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs';
-import {join} from 'node:path';
+import {dirname, join} from 'node:path';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {artHome} from '../../build/privateArtPlugin.ts';
@@ -79,19 +80,21 @@ if (process.argv.includes('--sources')) {
   await pipeline(Readable.fromWeb(archive.body), tar.stdin);
   await done;
 } else {
-  for (const folder of ['built', 'ui']) {
+  // The pieces' manifest is small, and a test of the designs reads it.
+  for (const path of ['built', 'ui', 'glb/manifest.json']) {
     const listing = await ask(
-      `contents/${folder}?ref=${commit}`,
+      `contents/${path}?ref=${commit}`,
       'application/vnd.github+json',
     );
-    mkdirSync(join(coming, folder));
-    for (const {name, type} of await listing.json()) {
+    // A folder is listed as its files, a file as itself.
+    for (const {path: at, type} of [await listing.json()].flat()) {
       if (type !== 'file') continue;
       const file = await ask(
-        `contents/${folder}/${name}?ref=${commit}`,
+        `contents/${at}?ref=${commit}`,
         'application/vnd.github.raw+json',
       );
-      writeFileSync(join(coming, folder, name), await file.bytes());
+      mkdirSync(dirname(join(coming, at)), {recursive: true});
+      writeFileSync(join(coming, at), await file.bytes());
     }
   }
 }
