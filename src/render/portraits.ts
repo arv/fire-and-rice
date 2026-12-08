@@ -1,6 +1,7 @@
 /**
  * A picture of each building, for the floating HUD's build menu (?hud=float,
- * src/ui/float.css): its model, alone, in the day's light, on nothing. Drawn
+ * src/ui/float.css): its model, alone, in the day's light, on nothing (on
+ * level ground at 0, for what is laid on the ground). Drawn
  * once per match from the art the match already has, on a small canvas of
  * its own, so that no picture of the art is ever stored or shipped
  * (docs/rebuild/asset-licence.md).
@@ -11,6 +12,7 @@ import {BUILDING_DEFS} from '../sim/defs/buildings.ts';
 import type {BuildingTypeId, Owner} from '../sim/ids/types.ts';
 import type {GameArt} from './art/gameArt.ts';
 import {Fog} from './fog.ts';
+import {onFlatGround} from './groundHeights.ts';
 import {
   GROUND_BOUNCE,
   SKY_LIGHT,
@@ -97,7 +99,7 @@ export function drawPortraits(
     layer.begin();
     layer.add(model, at, tint);
     layer.end();
-    renderer.render(scene, camera);
+    onFlatGround(() => renderer.render(scene, camera));
     out.set(def.id, canvas.toDataURL('image/png'));
   }
   // Only this canvas's copies go: the models and the atlas are the match's.
