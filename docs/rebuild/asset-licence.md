@@ -60,8 +60,8 @@ repository is a new one. The one that held the art was renamed
 and the pull requests up to #43. `main` was pushed here with `synty/` taken out
 of every commit, so **no commit of this repository holds the art**: nothing
 that was under `synty/` is in its history, and its last tree is the old one's.
-The art was public for some hours on 2026-12-08, in a repository that had no
-forks. Commit hashes differ from the private repository's, and a "(#N)" in a
+The art was public for as long as that repository was, which had no forks
+when it was made private. Commit hashes differ from the private repository's, and a "(#N)" in a
 title up to #43 names a pull request there.
 
 Where a decision above says "the private repo", it means this game's repository
