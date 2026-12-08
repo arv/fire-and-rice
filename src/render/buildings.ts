@@ -645,8 +645,10 @@ export class Buildings implements Piles, HaulPile {
       this.#burns.set(b.id, burn);
       this.#started.set(burn, {at: now, progress01: b.progress01});
     }
-    // Only a burn puts goods on that pile.
-    let rose = false;
+    // Only a burn puts goods on that pile, in the tick it ends, when its
+    // progress goes back to nothing: that tells it even where a carrier took
+    // one off the pile in the same tick, which the count would hide.
+    let rose = b.progress01 < burn.progress01;
     for (const [good, n] of goodEntries(b.outputs)) {
       if (was && n > goodCount(was.outputs, good)) rose = true;
     }
@@ -660,9 +662,6 @@ export class Buildings implements Piles, HaulPile {
     if (rose) {
       burn.landed = true;
       burn.since = now;
-    } else if (b.progress01 < burn.progress01 && !burn.landed) {
-      // Begun afresh with nothing to show: nothing set down is the pile's.
-      burn.down = 0;
     }
     // When it ends, at the pace it has gone since it began.
     let from = this.#started.get(burn)!;
