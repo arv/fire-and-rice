@@ -165,11 +165,11 @@ export function spearIdle(rig: Rig, t: number, {tool}: Mover): void {
   stance(rig, {
     hips: [0.035 * over, -0.045 - 0.008 * Math.abs(over), -0.01],
     yaw: -16,
+    roll: 3 * over,
     l: [0.1, 0.08],
     r: [-0.06, -0.06],
     toes: [12, -34],
   });
-  rig.turn('pelvis', 'z', 3 * over);
   rig.turn('spine_01', 'z', -4.5 * over);
   rig.turn('spine_03', 'x', -4 + 1.8 * Math.sin(t * TAU * 2));
   rig.turn('neck_01', 'x', 4);
@@ -288,11 +288,11 @@ export function gunIdle(rig: Rig, t: number, {tool}: Mover): void {
   stance(rig, {
     hips: [-0.05 + 0.012 * over, -0.035, 0],
     yaw: 12,
+    roll: -5,
     l: [0.09, 0.14],
     r: [-0.02, -0.02],
     toes: [24, -14],
   });
-  rig.turn('pelvis', 'z', -5);
   rig.turn('spine_01', 'z', 6 + over);
   rig.turn('spine_03', 'x', 3 + 1.6 * Math.sin(t * TAU * 2));
   rig.turn('head', 'y', -10 + 24 * Math.sin(t * TAU));

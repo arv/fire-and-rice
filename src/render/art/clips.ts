@@ -219,11 +219,11 @@ function breathing(rig: Rig, t: number): void {
   const over = Math.sin(a);
   stance(rig, {
     hips: [0.035 * over, -0.02 - 0.006 * Math.abs(over), 0],
+    roll: 3.5 * over,
     l: [0.03, 0.05],
     r: [-0.03, -0.03],
     toes: [10, -14],
   });
-  rig.turn('pelvis', 'z', 3.5 * over);
   rig.turn('spine_01', 'z', -5 * over);
   rig.turn('spine_03', 'x', 1.8 * Math.sin(a * 2));
   rig.turn('head', 'y', 18 * Math.sin(a));

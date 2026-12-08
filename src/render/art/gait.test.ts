@@ -182,3 +182,27 @@ describe('a foot on the ground', () => {
     },
   );
 });
+
+describe('a person standing', () => {
+  // Whoever has nothing to do stands still: the weight goes over from one
+  // foot to the other, but the feet stay where they are, or the whole person
+  // is drawn sliding to and fro on the spot.
+  it.each(['civilian', 'ashigaru', 'musketeer'] as const)(
+    'keeps the feet of a waiting %s where they are',
+    role => {
+      const rig = person();
+      const idle = clipsFor(rig, mover(role)).find(c => c.name === 'idle')!;
+      const frames = 60;
+      for (const side of ['l', 'r'] as const) {
+        const at: THREE.Vector3[] = [];
+        for (let i = 0; i < frames; i++) {
+          idle.pose(i / frames);
+          at.push(rig.where(`foot_${side}`));
+        }
+        const drift = Math.max(...at.map(p => p.distanceTo(at[0]!)));
+        // Within a few millimetres.
+        expect(drift, `${side} foot`).toBeLessThan(0.003);
+      }
+    },
+  );
+});

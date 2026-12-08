@@ -37,6 +37,10 @@ export interface Stance {
   hips: readonly [number, number, number];
   /** Degrees the hips turn; less than 0 brings the left side forward. */
   yaw?: number;
+  /** Degrees the hips tip about the way it faces, the side of the slack leg
+   * dropping. Tipped here, before the feet are put down: the legs hang from
+   * the hips, and a tip after would swing the feet off the ground. */
+  roll?: number;
   /** Where each foot is: sideways, ahead, and lifted, from where it
    * stands. */
   l: readonly [number, number, number?];
@@ -51,13 +55,17 @@ const UP = vec(0, 1, 0);
  * Moves the hips and bends each leg so that its foot stays where it is put,
  * flat. Do it before the back and arms, which go with the hips.
  */
-export function stance(rig: Rig, {hips, yaw = 0, l, r, toes}: Stance): void {
+export function stance(
+  rig: Rig,
+  {hips, yaw = 0, roll = 0, l, r, toes}: Stance,
+): void {
   const feet = (['l', 'r'] as const).map(side => ({
     side,
     at: rig.where(`foot_${side}`),
     flat: rig.quaternion(`foot_${side}`),
   }));
   rig.turn('pelvis', 'y', yaw);
+  rig.turn('pelvis', 'z', roll);
   rig.shift(...hips);
   for (const [i, {side, at, flat}] of feet.entries()) {
     const [x, z, lift = 0] = side === 'l' ? l : r;
