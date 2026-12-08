@@ -69,6 +69,14 @@
     box-shadow: none;
     white-space: nowrap;
   }
+
+  /* No keyboard, no key to name: where nothing points finely (hud.css says
+     why that is the sign). */
+  @media not (any-pointer: fine) {
+    kbd {
+      display: none;
+    }
+  }
 }
 
 /* How long a pointer rests before a tooltip comes, and how long it stays

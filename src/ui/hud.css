@@ -1535,9 +1535,32 @@
   color: var(--warn);
 }
 
+/* ——— No keyboard ———
+ * No media query sees a keyboard. A mouse or a trackpad is the nearest sign
+ * of one: an iPad with its keyboard case, or a laptop with a touch screen,
+ * has one, and keeps its keys. Where nothing points finely, a phone or a
+ * tablet alone, the keys are not spoken of. Not `pointer: coarse`, which
+ * asks only of the first way to point. In CSS alone, so that it follows a
+ * mouse plugged in. Nothing moves: what goes is a whole line, the caps on
+ * buttons, and the colour and line of a letter that keeps its width. */
+@media not (any-pointer: fine) {
+  /* A key's cap on a button. A group's number is its name, and stays. The
+     tooltips' caps go in tooltip.css. */
+  .hud button:not(.group) > kbd,
+  .hud .build-head {
+    display: none;
+  }
+
+  /* The letter a key would take, in a name, on vermilion too. */
+  .hud .hotkey,
+  .hud :is([aria-pressed='true'], [aria-selected='true']) .hotkey {
+    color: inherit;
+    text-decoration: none;
+  }
+}
+
 /* ——— For a finger (data-touch: screen.ts) ———
- * What is pressed is as large as a thumb needs, and the keys are not
- * spoken of: a finger has none. */
+ * What is pressed is as large as a thumb needs. */
 .hud[data-touch] {
   --tap: 44px;
 
@@ -1547,20 +1570,6 @@
   button:where(:not(.info, .building-card)) {
     min-width: var(--tap);
     min-height: var(--tap);
-  }
-
-  /* A key's cap on a button or in its tooltip. A group's number is its
-     name, and stays. */
-  button:not(.group) > kbd,
-  .tip kbd,
-  .build-head {
-    display: none;
-  }
-
-  /* The letter a key would take, in a name. */
-  .hotkey {
-    color: inherit;
-    text-decoration: none;
   }
 
   /* The overlays and the compass are pressed. */
