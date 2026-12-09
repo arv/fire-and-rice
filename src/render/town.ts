@@ -979,6 +979,8 @@ export function stepTown(town: Town, dt: number): UnitRow[] {
       profession: u.profession ?? 0,
       carryGood: good,
       carryCount: count,
+      secondGood: NO_GOOD,
+      secondCount: 0,
       rank: 0,
       ammo: 0,
       facing,

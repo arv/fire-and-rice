@@ -10,7 +10,12 @@ import {unitRow} from '../../protocol/snapshot.ts';
 import {checkInvariants} from '../debug/invariants.ts';
 import {village, type Village} from '../debug/scenario.ts';
 import {goodCount, NO_GOOD} from '../defs/goods.ts';
-import {handlingOf, HOME_CARRY_TICKS, STEP_TO_PILE} from '../defs/handling.ts';
+import {
+  handlingOf,
+  HOME_CARRY_TICKS,
+  setDownTick,
+  STEP_TO_PILE,
+} from '../defs/handling.ts';
 import {MATCH_INTERVAL} from '../defs/logistics.ts';
 import {hashWorld} from '../hash.ts';
 import * as BuildingState from '../ids/buildingStateEnum.ts';
@@ -138,7 +143,19 @@ describe('taking a load up', () => {
       tickWorld(world, []);
     }
     tickWorld(world, []);
-    expect(isWalking(unit)).toBe(true);
+    // A hand is still free and another log lies there: it bends to that
+    // one too, on its own, the first on its other side.
+    const other = getSlice(world, jobsSlice).get(unit.id)!;
+    expect(other).not.toBe(job);
+    expect(other.phase).toBe(LOADING);
+    expect(isWalking(unit)).toBe(false);
+    expect([unit.secondGood, unit.secondCount]).toEqual([GoodId.log, 1]);
+    expect(unitRow(unit, handled(world, unit)).action).toBe(Action.pickUp);
+    runUntil(world, 20, () => other.phase === TO_DEST);
+    expect(goodCount(hut.outputs, GoodId.log)).toBe(LOGS - 2);
+    expect([unit.carryGood, unit.carryCount]).toEqual([GoodId.log, 1]);
+    runUntil(world, 20, () => isWalking(unit));
+    expect(world.tick - 1).toBe(other.until);
     expect(unitRow(unit, handled(world, unit)).action).toBe(Action.walk);
   });
 
@@ -200,8 +217,8 @@ describe('setting a load down', () => {
     const {world, hq} = logsAtADoor();
     const mark = markLedger(world);
     const {unit, job} = until(world, UNLOADING);
-    expect(job.until - world.tick).toBeGreaterThanOrEqual(LOG.lower);
-    expect(job.until - world.tick).toBeLessThan(LOG.lower + MATCH_INTERVAL);
+    // Lowered from the tick it stopped, done on a tick its seat is matched.
+    expect(job.until).toBe(setDownTick(unit.owner, world.tick - 1, GoodId.log));
     expect(job.until % MATCH_INTERVAL).toBe(unit.owner % MATCH_INTERVAL);
     while (world.tick < job.until) {
       expect(goodCount(hq.stock, GoodId.log)).toBe(0);
@@ -213,7 +230,13 @@ describe('setting a load down', () => {
     }
     tickWorld(world, []);
     expect(goodCount(hq.stock, GoodId.log)).toBe(1);
-    expect(unit.carryGood).toBe(NO_GOOD);
+    // The other log, set down on its own next.
+    expect([unit.carryGood, unit.carryCount]).toEqual([GoodId.log, 1]);
+    expect(unit.secondGood).toBe(NO_GOOD);
+    const next = getSlice(world, jobsSlice).get(unit.id)!;
+    runUntil(world, 20, () => next.phase === UNLOADING);
+    runUntil(world, 20, () => unit.carryCount === 0);
+    expect(goodCount(hq.stock, GoodId.log)).toBe(2);
     // And it has its next job already: no tick stood idle.
     expect(getSlice(world, jobsSlice).has(unit.id)).toBe(true);
     sound(world, mark);
@@ -271,7 +294,9 @@ describe('while a load changes hands', () => {
     expect(goodCount(site.spent, GoodId.log)).toBe(0);
     expect(needed).toBeGreaterThan(0);
     expect(goodCount(countGoods(world), GoodId.log)).toBe(6);
-    expect(unit.carryCount + goodCount(hq.stock, GoodId.log)).toBe(6);
+    expect(
+      unit.carryCount + unit.secondCount + goodCount(hq.stock, GoodId.log),
+    ).toBe(6);
     expect(checkLedger(world, mark)).toEqual([]);
   });
 
@@ -306,18 +331,22 @@ describe('while a load changes hands', () => {
     sound(world, mark);
   });
 
-  it('a carrier killed lifting or lowering a load loses that one load', () => {
-    for (const phase of [TO_DEST, UNLOADING]) {
+  it('a carrier killed lifting or lowering a load loses what it has', () => {
+    // Lifting the first log, it has that one; lowering, it has both.
+    for (const [phase, had] of [
+      [TO_DEST, 1],
+      [UNLOADING, 2],
+    ] as const) {
       const {world, hut, hq} = logsAtADoor();
       const mark = markLedger(world);
       const {unit} = until(world, phase);
-      expect(unit.carryCount).toBe(1);
+      expect(unit.carryCount + unit.secondCount).toBe(had);
       killUnit(world, unit);
       for (let t = 0; t < 40; t++) tickWorld(world, []);
       expect(
         goodCount(hut.outputs, GoodId.log) + goodCount(hq.stock, GoodId.log),
-      ).toBe(LOGS - 1);
-      expect(goodCount(countGoods(world), GoodId.log)).toBe(LOGS - 1);
+      ).toBe(LOGS - had);
+      expect(goodCount(countGoods(world), GoodId.log)).toBe(LOGS - had);
       sound(world, mark);
     }
   });

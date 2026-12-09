@@ -47,7 +47,7 @@ const GROUPS: readonly [number, readonly AuxField[]][] = [
   [HP, ['hpPct']],
   [ACT, ['action', 'order', 'flags']],
   [LOOK, ['facing', 'targetDist']],
-  [LOAD, ['carryGood', 'carryCount', 'ammo']],
+  [LOAD, ['carryGood', 'carryCount', 'secondGood', 'secondCount', 'ammo']],
   [WHO, ['kind', 'owner', 'profession', 'rank']],
 ];
 

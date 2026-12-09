@@ -4,8 +4,9 @@
  * a building site and some carriers, and the game's own view draws it. Dev
  * server only: /src/render/dev/haul.html. Options in the address:
  *
- *   good=log               what lies at the source's door (a good's key)
- *   n=6                    how many
+ *   good=log               what lies at the source's door (a good's key),
+ *                          or several and how many: good=charcoal:2,ash:1
+ *   n=6                    how many, of one
  *   from=woodcutter        the building it lies at
  *   facing=0               the way its door looks, and the site's: 0 south,
  *                          1 west, 2 north, 3 east
@@ -103,8 +104,11 @@ if (gather !== undefined) {
     built: true,
     facing: Number(params.get('facing') ?? 0) as Facing,
   });
-  const good = goodId(params.get('good') ?? 'log')!;
-  b.outputs = {[good]: Number(params.get('n') ?? 6)};
+  // One good and how many, or several: good=charcoal:2,ash:1.
+  const goods = params.get('good') ?? 'log';
+  b.outputs = goods.includes(':')
+    ? amounts(goods)
+    : {[goodId(goods)!]: Number(params.get('n') ?? 6)};
   // Nobody is sent to work it: what lies at its door is all there is.
   b.paused = true;
   places.from = b;

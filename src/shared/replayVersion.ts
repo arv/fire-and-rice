@@ -123,7 +123,14 @@
  * 134: a harbour's boat fetches the saltpetre the harbour buys: it sails out
  * and back over the buying, and buying waits for a boat that is elsewhere.
  *
+ * 135: a carrier carries two goods (Erik, 2026-12-09). Two of a good when
+ * two lie ready for the same door and it has room for both; and with a
+ * hand still free, a second errand of any good on the same walk, from
+ * another door to another, where that adds less walking than the errand
+ * alone would cost. It fetches at both doors, then brings to the nearer
+ * first. It waits for no second good.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 134;
+export const REPLAY_VERSION = 135;
