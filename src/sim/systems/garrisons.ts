@@ -100,14 +100,26 @@ export function enterGarrison(world: World, unit: Unit, b: Building): void {
   getSlice(world, inHandSlice).delete(unit.id);
 }
 
-/** Put a soldier back on the map at the door, in the player's hands. */
-export function leaveGarrison(world: World, unit: Unit): void {
-  const b = world.buildings.get(unit.homeId);
-  dropOrders(world, unit);
-  unit.inside = false;
-  unit.homeId = NO_ID;
-  if (b) turnOut(world, [unit], b);
-  takeInHand(world, unit);
+/** Put soldiers back on the map, each by the door of the building it was
+ * in, in the player's hands. Those of one building stand on free tiles
+ * round its door, not all on one. */
+export function leaveGarrison(world: World, units: readonly Unit[]): void {
+  const byBuilding = new Map<EntityId, Unit[]>();
+  for (const unit of units) {
+    const group = byBuilding.get(unit.homeId);
+    if (group) group.push(unit);
+    else byBuilding.set(unit.homeId, [unit]);
+  }
+  for (const [id, group] of byBuilding) {
+    const b = world.buildings.get(id);
+    for (const unit of group) {
+      dropOrders(world, unit);
+      unit.inside = false;
+      unit.homeId = NO_ID;
+    }
+    if (b) turnOut(world, group, b);
+    for (const unit of group) takeInHand(world, unit);
+  }
 }
 
 /** Stand units on free ground by a building's door. */

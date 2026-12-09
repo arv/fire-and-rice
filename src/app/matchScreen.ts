@@ -6,6 +6,7 @@
 import {batch} from 'solid-js';
 import {createMatchAudio} from '../audio/matchAudio';
 import {Controls} from '../input/controls';
+import {installMouseCapture} from '../input/mouseCapture';
 import type {NetInfo, StructuralUpdate} from '../protocol/messages';
 import {applyStats} from '../protocol/statsFeed';
 import {ART_STEPS, loadWholeArt, watchArtProgress} from '../render/art/gameArt';
@@ -443,6 +444,7 @@ export async function runMatch(
       }
     };
     teardown.push(() => controls.dispose());
+    teardown.push(installMouseCapture());
 
     const jump = (x: number, y: number, buildingId?: number): void => {
       view.focusOn(x, y);
@@ -521,6 +523,7 @@ export async function runMatch(
                 stop: () => controls.stop(),
                 spearWall: () => controls.spearWall(),
                 charge: () => controls.charge(),
+                sendOut: () => controls.sendOut(),
               },
             }),
         ...(replay

@@ -127,6 +127,7 @@ import {
   type BuildChord,
 } from './buildKeys';
 import {ControlGroups, keyDigit, type ControlGroup} from './groups';
+import {capturePointer} from './mouseCapture.ts';
 import {
   armedOrder,
   CHARGE_KEY,
@@ -134,6 +135,7 @@ import {
   keyLetter,
   ORDER_KEYS,
   rightClickOrder,
+  SEND_OUT_KEY,
   SPEAR_WALL_KEY,
   STOP_KEY,
   tapOrder,
@@ -186,6 +188,9 @@ const RING_GRIP = 0.7;
  * has hold of it: less than would reach the middle of the next tile, where
  * a tap moves the pin. */
 const PIN_GRIP = 0.25;
+/** The longest that Send out waits for its soldiers to come out, to be
+ * selected; some may never (killed inside, or the building lost). */
+const SALLY_MS = 10_000;
 
 export interface ControlsInit {
   canvas: HTMLCanvasElement;
@@ -249,6 +254,16 @@ export class Controls {
   #reachKey = '';
   #reachAt = 0;
   #refreshedAt = 0;
+  /** After Send out: the soldiers who were already outside, how many are
+   * coming out, those who have (dead since or not), the selection made of
+   * them, and until when to wait for the rest. */
+  #sally: {
+    before: Set<EntityId>;
+    coming: number;
+    out: Set<EntityId>;
+    picked: readonly EntityId[];
+    until: number;
+  } | null = null;
   /** A work area being moved, with the pointer's offset from its middle. */
   #moving: {
     id: EntityId;
@@ -313,6 +328,7 @@ export class Controls {
     const held = selectedUnits();
     const alive = held.filter(id => this.#unitRow(id) !== undefined);
     if (alive.length !== held.length) this.#select(alive, -1);
+    if (this.#sally) this.#gatherSally(now);
     if (now - this.#refreshedAt >= REFRESH_MS) {
       this.#refreshedAt = now;
       this.#prune();
@@ -489,6 +505,11 @@ export class Controls {
   /** Select every soldier of yours on the map, or all of one type. */
   selectArmy(kind?: UnitTypeId): void {
     this.#lastTap = null;
+    this.#select(this.#ownSoldiers(kind), -1);
+  }
+
+  /** Your soldiers on the map, or those of one type. */
+  #ownSoldiers(kind?: UnitTypeId): EntityId[] {
     const {latest} = this.#init.units;
     const ids: EntityId[] = [];
     for (let i = 0; i < latest.count; i++) {
@@ -499,13 +520,56 @@ export class Controls {
         ids.push(id);
       }
     }
-    this.#select(ids, -1);
+    return ids;
   }
 
   /** Everybody selected stops. */
   stop(): void {
     const ids = [...selectedUnits()];
     this.#atOnce(ids, {kind: CommandKind.stopUnits, unitIds: ids}, 'stop');
+  }
+
+  /** Every soldier of yours inside a building comes out at its door, and
+   * those who come out are selected, ready for the next order. */
+  sendOut(): void {
+    // The mirror, not the army row, which is a quarter second behind.
+    let inside = 0;
+    for (const b of this.#init.mirror.buildings.values()) {
+      if (b.owner === myPlayerId()) inside += b.garrison;
+    }
+    if (!this.#init.canOrder || inside === 0) return;
+    this.#init.send([{kind: CommandKind.ungarrisonAll}]);
+    this.#lastTap = null;
+    this.#select([], -1);
+    this.#sally = {
+      before: new Set(this.#ownSoldiers()),
+      coming: inside,
+      out: new Set(),
+      picked: selectedUnits(),
+      until: performance.now() + SALLY_MS,
+    };
+  }
+
+  /** Select the soldiers who have come out since Send out. Inside, a unit
+   * has no row; out, it has one that was not there before. It ends once
+   * they are all out; a selection the player has changed since is theirs,
+   * and ends it too. The dead drop out of the selection without that being
+   * a change (frame() takes them out). */
+  #gatherSally(now: number): void {
+    const sally = this.#sally!;
+    const living = sally.picked.filter(id => this.#unitRow(id) !== undefined);
+    if (now > sally.until || !same(selectedUnits(), living)) {
+      this.#sally = null;
+      return;
+    }
+    const before = sally.out.size;
+    for (const id of this.#ownSoldiers()) {
+      if (!sally.before.has(id)) sally.out.add(id);
+    }
+    if (sally.out.size === before) return;
+    sally.picked = [...sally.out].filter(id => this.#unitRow(id) !== undefined);
+    this.#select(sally.picked, -1);
+    if (sally.out.size >= sally.coming) this.#sally = null;
   }
 
   /** Whether a plain click is an order just now. The minimap asks before it
@@ -1114,7 +1178,7 @@ export class Controls {
     if (type === null) return;
     const at = this.#init.view.pick(e.clientX, e.clientY);
     if (!at) return;
-    this.#init.canvas.setPointerCapture(e.pointerId);
+    capturePointer(this.#init.canvas, e);
     // A mouse takes over from a pin a finger left.
     setPlacingPin(pin);
     this.#setTurning({
@@ -1233,7 +1297,7 @@ export class Controls {
       else if (placing() !== null) setPlacing(null);
       else if (this.#movable()) {
         this.#dropMove();
-        this.#init.canvas.setPointerCapture(e.pointerId);
+        capturePointer(this.#init.canvas, e);
         const b = this.#movable()!;
         this.#startMoving(b.id, 2, {dx: 0, dy: 0}, e.clientX, e.clientY);
       } else {
@@ -1266,7 +1330,7 @@ export class Controls {
     }
     // A second button during a move is nothing.
     if (this.#moving) return;
-    this.#init.canvas.setPointerCapture(e.pointerId);
+    capturePointer(this.#init.canvas, e);
     // A finger's drag is the camera's, unless the band was armed for it.
     const finger = e.pointerType === 'touch';
     this.#press = {x: e.clientX, y: e.clientY, band: !finger || bandArm()};
@@ -1515,6 +1579,10 @@ export class Controls {
           if (this.#init.faceHome) this.#init.faceHome();
           else this.#init.view.faceStart();
         } else this.#init.view.turn(turn);
+        return;
+      }
+      if (letter === SEND_OUT_KEY) {
+        if (!e.repeat) this.sendOut();
         return;
       }
       if (selectedUnits().length === 0) return;

@@ -151,6 +151,8 @@ const GLYPHS = {
   wall: ['M4 20L9 4M10 20l5-16M16 20l5-16', 'M3 14h17'],
   volley: ['M3 8h9M3 12h9M3 16h9', 'M15 8l5-2M15 12h6M15 16l5 2'],
   hold: ['M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', 'M12 7v10'],
+  // An arrow out of a house's door: send the soldiers out.
+  sendOut: ['M2 11l7-6 7 6', 'M4 10v10h10V10', 'M9 16h12M18 13l3 3-3 3'],
   // The four seasons: blossom, sun, leaf, snow.
   spring: [
     'M12 9a3 3 0 1 0 .1 0z',
