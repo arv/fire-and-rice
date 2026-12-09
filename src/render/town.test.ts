@@ -190,6 +190,34 @@ describe('the town behind the menu', () => {
     expect(goodCount(kiln.outputs, Good.charcoal)).toBe(1);
   });
 
+  it('burns nothing in a kiln with no burner', () => {
+    const town = makeTown(
+      [
+        {type: B.tatara, dx: 3, dy: -20},
+        {
+          type: B.charcoalKiln,
+          dx: 1,
+          dy: -14,
+          with: {inputs: {[Good.log]: 4}, progress01: 0.5},
+          good: Good.charcoal,
+          burn: 30,
+        },
+      ],
+      0,
+      112,
+      undefined,
+      {sensible: true, level: true},
+    );
+    const kiln = [...town.buildings.values()].find(
+      b => b.type === B.charcoalKiln,
+    )!;
+    expect(kiln.staffed).toBe(false);
+    for (let t = 0; t < 90; t++) stepTown(town, 1);
+    expect(goodCount(kiln.inputs, Good.log)).toBe(4);
+    expect(goodCount(kiln.outputs, Good.charcoal)).toBe(0);
+    expect(kiln.progress01).toBe(0.5);
+  });
+
   it('brings no kind of good to a pile of other kinds that has none of it', () => {
     const village = menuVillage();
     const town = village.world as Town;

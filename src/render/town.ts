@@ -642,6 +642,10 @@ export function makeTown(
   for (const b of mine) {
     const seconds = planOf.get(b)!.burn;
     if (seconds === undefined) continue;
+    // As the sim's: only one built, in order and with its burner.
+    if (b.state !== State.built || b.status !== Status.ok || !b.staffed) {
+      continue;
+    }
     // One laid at nothing begins as any other, with its inputs.
     const t = b.progress01 > 0 ? b.progress01 * seconds : null;
     burning.push({b, seconds, t});
