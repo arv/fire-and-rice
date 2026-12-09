@@ -69,10 +69,6 @@
     padding: 3px 0 4px;
   }
 
-  .portrait {
-    display: none;
-  }
-
   button.building-card,
   button.building-card:hover,
   button.building-card[aria-pressed='true'] {

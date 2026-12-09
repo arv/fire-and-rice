@@ -30,10 +30,6 @@
      price or what would open it. No pictures (Erik, 2026-12-09), as in the
      other looks. Under the pointer a card is washed and lifts a little off
      the paper; in hand it is a block of ink. */
-  .portrait {
-    display: none;
-  }
-
   .cards {
     flex: none;
     gap: 8px;
