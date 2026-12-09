@@ -130,7 +130,11 @@
  * alone would cost. It fetches at both doors, then brings to the nearer
  * first. It waits for no second good.
  *
+ * 136: musket volleys deal 80 damage (was 60), and a building with a
+ * garrison keeps 2 gunpowder (was 6), so that powder reaches musketeers
+ * (Erik, 2026-12-09).
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 135;
+export const REPLAY_VERSION = 136;
