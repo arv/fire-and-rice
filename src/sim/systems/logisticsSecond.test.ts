@@ -1,0 +1,144 @@
+/**
+ * A carrier has two hands' worth: with one free after its haul, it takes
+ * another errand on the same walk, of any good, where that saves walking
+ * (logisticsMatch.ts secondFor). It fetches at both doors, then brings to
+ * both, the nearer first, and nothing is lost or counted twice on the way.
+ */
+import {describe, expect, it} from 'vitest';
+import {checkInvariants} from '../debug/invariants.ts';
+import {village, type Village} from '../debug/scenario.ts';
+import {goodCount} from '../defs/goods.ts';
+import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
+import * as GoodId from '../ids/goodIdEnum.ts';
+import type {BuildingTypeId as BuildingType} from '../ids/types.ts';
+import {tickWorld} from '../tick.ts';
+import {
+  destroyBuilding,
+  killUnit,
+  placeBuilding,
+  type Building,
+  type Unit,
+  type World,
+} from '../world.ts';
+import {jobsSlice, secondsSlice, TO_DEST} from './logisticsJobs.ts';
+import {checkLedger, countGoods, markLedger} from './logisticsLedger.ts';
+import {getSlice} from './system.ts';
+
+function built(
+  v: Village,
+  type: BuildingType,
+  dx: number,
+  dy: number,
+): Building {
+  return placeBuilding(v.world, type, 0, v.at.x + dx, v.at.y + dy, {
+    built: true,
+  });
+}
+
+/** One carrier, an empty store, a log at a woodcutter's door and a stone at
+ * a quarry's beside it, and a kiln's site further on that wants both. */
+function twoDoors(): Village & {site: Building; hut: Building; pit: Building} {
+  const v = village(1);
+  v.hq.stock = {};
+  const hut = built(v, BuildingTypeId.woodcutter, -8, 1);
+  hut.paused = true;
+  hut.outputs = {[GoodId.log]: 1};
+  const pit = built(v, BuildingTypeId.quarry, -8, 5);
+  pit.paused = true;
+  pit.outputs = {[GoodId.stone]: 1};
+  const site = placeBuilding(
+    v.world,
+    BuildingTypeId.charcoalKiln,
+    0,
+    v.at.x - 14,
+    v.at.y + 3,
+  );
+  return {...v, site, hut, pit};
+}
+
+function carrierOf(world: World): Unit {
+  return [...world.units.values()][0]!;
+}
+
+function runUntil(world: World, limit: number, done: () => boolean): void {
+  for (let t = 0; t < limit; t++) {
+    if (done()) return;
+    tickWorld(world, []);
+  }
+  throw new Error(`not done after ${limit} ticks`);
+}
+
+function sound(world: World, mark: ReturnType<typeof markLedger>): void {
+  expect(checkInvariants(world).violations).toEqual([]);
+  expect(checkLedger(world, mark)).toEqual([]);
+}
+
+describe('two errands on one walk', () => {
+  it('fetches a log and a stone from two doors and brings both', () => {
+    const {world, site} = twoDoors();
+    const mark = markLedger(world);
+    const unit = carrierOf(world);
+    const seconds = getSlice(world, secondsSlice);
+    runUntil(world, 200, () => seconds.has(unit.id));
+    const legs = [
+      getSlice(world, jobsSlice).get(unit.id)!,
+      seconds.get(unit.id)!,
+    ];
+    expect(legs.map(l => l.good).sort((a, b) => a - b)).toEqual([
+      GoodId.log,
+      GoodId.stone,
+    ]);
+    // Both in hand together, one of each.
+    runUntil(world, 2000, () => unit.carryCount + unit.secondCount === 2);
+    expect([unit.carryGood, unit.secondGood].sort((a, b) => a - b)).toEqual([
+      GoodId.log,
+      GoodId.stone,
+    ]);
+    sound(world, mark);
+    runUntil(
+      world,
+      3000,
+      () =>
+        goodCount(site.spent, GoodId.log) + goodCount(site.inputs, GoodId.log) >
+          0 &&
+        goodCount(site.spent, GoodId.stone) +
+          goodCount(site.inputs, GoodId.stone) >
+          0,
+    );
+    expect(unit.carryCount + unit.secondCount).toBe(0);
+    sound(world, mark);
+  });
+
+  it('a carrier killed with both loses both, and nothing else', () => {
+    const {world} = twoDoors();
+    const mark = markLedger(world);
+    const unit = carrierOf(world);
+    runUntil(world, 2000, () => unit.carryCount + unit.secondCount === 2);
+    killUnit(world, unit);
+    for (let t = 0; t < 40; t++) tickWorld(world, []);
+    expect(goodCount(countGoods(world), GoodId.log)).toBe(0);
+    expect(goodCount(countGoods(world), GoodId.stone)).toBe(0);
+    sound(world, mark);
+  });
+
+  it('keeps the other good when the place it was for falls, and stores it', () => {
+    const v = twoDoors();
+    const {world, site} = v;
+    const mark = markLedger(world);
+    const unit = carrierOf(world);
+    runUntil(
+      world,
+      2000,
+      () =>
+        unit.carryCount + unit.secondCount === 2 &&
+        getSlice(world, jobsSlice).get(unit.id)?.phase === TO_DEST,
+    );
+    destroyBuilding(world, site);
+    for (let t = 0; t < 3000; t++) tickWorld(world, []);
+    sound(world, mark);
+    // Nobody wants them now: both went to the store.
+    expect(goodCount(v.hq.stock, GoodId.log)).toBe(1);
+    expect(goodCount(v.hq.stock, GoodId.stone)).toBe(1);
+    expect(unit.carryCount + unit.secondCount).toBe(0);
+  });
+});

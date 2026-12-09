@@ -20,10 +20,13 @@
  * which an older build would not know what to do with (and its own saves
  * have no carrier standing at a pile).
  *
+ * 105: a carrier has two hands' worth, a second good beside the first, and
+ * may have a second errand on its walk (logistics.seconds).
+ *
  * A module of its own so the menu can mark a file it cannot open without
  * pulling the serializer into the main thread's bundle.
  */
-export const WORLD_SAVE_VERSION = 104;
+export const WORLD_SAVE_VERSION = 105;
 
 /** Can this build open a file written in that format? */
 export function canReadSave(version: number): boolean {

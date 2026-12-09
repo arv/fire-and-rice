@@ -25,9 +25,11 @@ import {placeOf} from '../systems/logisticsHeaps.ts';
 import {
   bookingKey,
   bookings,
+  HAUL,
   isCarrier,
   LEAD,
   jobsSlice,
+  secondsSlice,
   stillToLoad,
   supplyPile,
   TO_DEST,
@@ -101,6 +103,15 @@ export function checkInvariants(world: World): InvariantReport {
     if ((u.carryGood === 0) !== (u.carryCount === 0)) {
       violations.push(`${name}: carries ${u.carryCount} of ${u.carryGood}`);
     }
+    if ((u.secondGood === 0) !== (u.secondCount === 0)) {
+      violations.push(`${name}: has ${u.secondCount} of ${u.secondGood} too`);
+    }
+    if (
+      u.kind === UnitTypeId.settler &&
+      u.carryCount + u.secondCount > unitDef(u.kind).carry
+    ) {
+      violations.push(`${name}: carries more than it can`);
+    }
   }
   checkHauling(world, violations);
   return {tick: world.tick, violations};
@@ -160,6 +171,26 @@ function checkHauling(world: World, violations: string[]): void {
     if (stillToLoad(job)) {
       const from = placeOf(world, job.from);
       if (!from) violations.push(`${name}: from a place that is gone`);
+    }
+  }
+  // A carrier's second errand is a haul, for the second good once fetched,
+  // and only beside a job of its own.
+  const jobs = getSlice(world, jobsSlice);
+  for (const [unitId, leg] of getSlice(world, secondsSlice)) {
+    const name = `second leg of unit ${unitId}`;
+    const unit = world.units.get(unitId);
+    if (!unit) {
+      violations.push(`${name}: no such unit`);
+      continue;
+    }
+    if (isDead(unit) || unit.order !== Order.none) continue;
+    if (leg.kind !== HAUL) violations.push(`${name}: not a haul`);
+    if (jobs.get(unitId)?.kind !== HAUL) {
+      violations.push(`${name}: beside no haul`);
+    }
+    const expected = stillToLoad(leg) ? NO_GOOD : leg.good;
+    if (unit.secondGood !== expected) {
+      violations.push(`${name}: has ${unit.secondGood}, not ${expected}`);
     }
   }
 

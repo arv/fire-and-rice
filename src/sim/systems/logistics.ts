@@ -47,6 +47,7 @@ import {
   LEAD,
   jobsSlice,
   LOADING,
+  secondsSlice,
   stillToLoad,
   supplyPile,
   TO_DEST,
@@ -115,6 +116,59 @@ function dropBadJobs(world: World): void {
     const unit = world.units.get(unitId);
     if (!stillGood(world, unit, job)) jobs.delete(unitId);
   }
+  // A second leg the same. What was fetched for it stays in hand.
+  const seconds = getSlice(world, secondsSlice);
+  for (const [unitId, job] of seconds) {
+    const unit = world.units.get(unitId);
+    if (!stillGood(world, unit, job)) seconds.delete(unitId);
+  }
+}
+
+/** The two errands of a walk change places, and their goods with them: a
+ * carrier's job is always for what is in its hands. */
+function swapLegs(world: World, unit: Unit, job: Job): void {
+  const seconds = getSlice(world, secondsSlice);
+  const other = seconds.get(unit.id)!;
+  getSlice(world, jobsSlice).set(unit.id, other);
+  seconds.set(unit.id, job);
+  [unit.carryGood, unit.secondGood] = [unit.secondGood, unit.carryGood];
+  [unit.carryCount, unit.secondCount] = [unit.secondCount, unit.carryCount];
+}
+
+/** A second leg whose first is done, or was dropped, becomes the job. What
+ * the first leaves in hand, if it could not be set down, is the second good
+ * then, with nowhere to go: the matcher finds it a home when the carrier is
+ * free. */
+function carryOn(world: World): void {
+  const jobs = getSlice(world, jobsSlice);
+  const seconds = getSlice(world, secondsSlice);
+  for (const [unitId, job] of seconds) {
+    if (jobs.has(unitId)) continue;
+    const unit = world.units.get(unitId)!;
+    jobs.set(unitId, job);
+    seconds.delete(unitId);
+    [unit.carryGood, unit.secondGood] = [unit.secondGood, unit.carryGood];
+    [unit.carryCount, unit.secondCount] = [unit.secondCount, unit.carryCount];
+  }
+}
+
+/** Which errand of a walk to see to next, as the carrier stands between
+ * doors: fetching before bringing, and of two to bring, the nearer. */
+function nextLeg(world: World, unit: Unit, job: Job): Job {
+  const other = getSlice(world, secondsSlice).get(unit.id);
+  if (!other || job.phase !== TO_DEST) return job;
+  if (other.phase === TO_SOURCE) {
+    swapLegs(world, unit, job);
+    return other;
+  }
+  const here = tileOf(world, unit);
+  const cost = (leg: Job): number =>
+    travelCost(world, here, doorIdx(world, findBuilding(world, leg.to)!));
+  if (cost(other) < cost(job)) {
+    swapLegs(world, unit, job);
+    return other;
+  }
+  return job;
 }
 
 /** Carriers at a pile take up or set down their load, each step when its
@@ -123,7 +177,8 @@ function dropBadJobs(world: World): void {
  * or give up. */
 function arrive(world: World): void {
   const jobs = getSlice(world, jobsSlice);
-  for (const [unitId, job] of jobs) {
+  for (const [unitId, first] of jobs) {
+    let job = first;
     // Whoever leads a horse goes where its legs say (logisticsTrains.ts).
     if (job.kind === LEAD) continue;
     // Its hands are busy: bending to the load, lifting it, lowering it.
@@ -153,6 +208,7 @@ function arrive(world: World): void {
       continue;
     }
     if (isWalking(unit)) continue;
+    job = nextLeg(world, unit, job);
     const loading = job.phase === TO_SOURCE;
     const at = loading
       ? placeOf(world, job.from)!
@@ -387,7 +443,9 @@ function gatherIdle(world: World): void {
 
 function tickLogistics(world: World): void {
   dropBadJobs(world);
+  carryOn(world);
   arrive(world);
+  carryOn(world);
   tickHeaps(world);
   tickTrains(world);
   // Seats take turns, so their matching does not all land on one tick.
@@ -407,6 +465,7 @@ export function logisticsSystem(): System {
     name: 'logistics',
     slices: [
       jobsSlice,
+      secondsSlice,
       ledgerSlice,
       prioritiesSlice,
       stackSinceSlice,
@@ -419,16 +478,21 @@ export function logisticsSystem(): System {
     unitRemoved(world, unit) {
       loseUnitGoods(world, unit);
       getSlice(world, jobsSlice).delete(unit.id);
+      getSlice(world, secondsSlice).delete(unit.id);
       getSlice(world, idleSinceSlice).delete(unit.id);
     },
     buildingRemoved(world, building) {
-      const jobs = getSlice(world, jobsSlice);
-      for (const [unitId, job] of jobs) {
-        if (
-          job.to === building.id ||
-          (stillToLoad(job) && job.from === building.id)
-        ) {
-          jobs.delete(unitId);
+      for (const jobs of [
+        getSlice(world, jobsSlice),
+        getSlice(world, secondsSlice),
+      ]) {
+        for (const [unitId, job] of jobs) {
+          if (
+            job.to === building.id ||
+            (stillToLoad(job) && job.from === building.id)
+          ) {
+            jobs.delete(unitId);
+          }
         }
       }
       loseBuildingGoods(world, building);

@@ -209,6 +209,10 @@ export interface UnitSeen {
    * and how many of it are drawn with it. */
   good: GoodId | typeof NO_GOOD;
   count: number;
+  /** A second good it has with it, of another errand, and how many; none
+   * if left out. */
+  second?: GoodId | typeof NO_GOOD;
+  secondCount?: number;
   /** Taking a load up or setting one down, or about to (handover.ts). */
   hands?: Hands | null;
   /** For a pose sheet (render/dev/cast.ts): show this share of the way
@@ -553,20 +557,50 @@ function clipOf(bake: BoneBake, name: string): BakedClip {
   return clip;
 }
 
+/** How a carrier carries one good: in the pole's tubs, from its cords, or
+ * on the frame. */
+function carrierFor(good: GoodId | typeof NO_GOOD): string {
+  if (SLUNG_GOODS.has(good)) return 'carrierSling';
+  return POLE_GOODS.has(good) ? 'carrierPole' : 'carrier';
+}
+
 /** Which design a unit wears: a soldier's by its kind, anyone else's by its
  * trade. A settler with none is a carrier, who takes up the pole only for
- * what goes in its tubs or hangs from it. */
+ * what goes in its tubs or hangs from it: with a second good, only if that
+ * goes there too, else the frame takes both. */
 export function designOf(
   kind: UnitTypeId,
   profession: ProfessionId,
   good: GoodId | typeof NO_GOOD = NO_GOOD,
+  second: GoodId | typeof NO_GOOD = NO_GOOD,
 ): string {
   if (kind === U.ashigaru) return 'ashigaru';
   if (kind === U.musketeer) return 'musketeer';
   if (kind === U.samurai) return 'samurai';
   if (profession !== Job.none) return professionDef(profession).key;
-  if (SLUNG_GOODS.has(good)) return 'carrierSling';
-  return POLE_GOODS.has(good) ? 'carrierPole' : 'carrier';
+  if (second === NO_GOOD) return carrierFor(good);
+  if (good === NO_GOOD) return carrierFor(second);
+  const look = carrierFor(good);
+  return carrierFor(second) === look ? look : 'carrier';
+}
+
+/** What a person has on it, the good it is about and a second, in the
+ * order of their goods; `handled` is the one its hands are about. */
+export function carriedLoads(
+  unit: Pick<UnitSeen, 'good' | 'count' | 'second' | 'secondCount'>,
+): {good: GoodId; count: number; handled: boolean}[] {
+  const loads: {good: GoodId; count: number; handled: boolean}[] = [];
+  if (unit.good !== NO_GOOD && unit.good !== Good.horse && unit.count > 0) {
+    loads.push({good: unit.good, count: unit.count, handled: true});
+  }
+  if (
+    unit.second !== undefined &&
+    unit.second !== NO_GOOD &&
+    unit.secondCount
+  ) {
+    loads.push({good: unit.second, count: unit.secondCount, handled: false});
+  }
+  return loads.sort((a, b) => a.good - b.good);
 }
 
 /** Which clip a person plays. */
@@ -579,7 +613,8 @@ export function clipFor(unit: UnitSeen): ClipName {
   if (unit.moving) {
     if (unit.kind === U.samurai && unit.ability) return 'charge';
     if (unit.kind === U.ashigaru && unit.attacking) return 'charge';
-    return !soldier && unit.count > 0 ? 'haul' : 'walk';
+    const laden = unit.count > 0 || (unit.secondCount ?? 0) > 0;
+    return !soldier && laden ? 'haul' : 'walk';
   }
   if (!soldier && unit.hands && unit.hands.hoist > 0) return 'hoist';
   if (!soldier && unit.hands && unit.hands.stoop > 0) return 'stoop';
@@ -858,7 +893,7 @@ export class PeopleLayer {
     }
     // The carriers' clips are laid out alike in their bakes, so one who
     // changes between them keeps his place.
-    const key = designOf(unit.kind, unit.profession, unit.good);
+    const key = designOf(unit.kind, unit.profession, unit.good, unit.second);
     const model = this.kit.people.get(key)!;
     m.model = model;
     const sets = this.#people.get(key)!;
@@ -1001,8 +1036,9 @@ export class PeopleLayer {
     if (unit.kind === U.musketeer && smoke >= 0 && smoke < SMOKE_LIFE) {
       this.#shot(model, m, body, unit.id, smoke);
     } else m.smoke = null;
-    if (unit.good === NO_GOOD || unit.count === 0) return;
-    if (unit.good === Good.horse) {
+    const laden = unit.good !== NO_GOOD && unit.count > 0;
+    if (!laden && !unit.secondCount) return;
+    if (laden && unit.good === Good.horse) {
       this.#lead(unit, this.#horse(unit, m, dt), world, LED_ASIDE, LED_BEHIND);
     } else {
       this.#carried(unit, model, m.rider, body, goods);
@@ -1337,7 +1373,10 @@ export class PeopleLayer {
     }
   }
 
-  /** The goods on a person, as many as are carried: one is one. */
+  /** The goods on a person, as many as are carried: one is one. A second
+   * good, of another errand, rides beside the first: the two take the
+   * places in the order of their goods, which does not change as the
+   * errands change places, so neither jumps from one side to the other. */
   #carried(
     unit: UnitSeen,
     model: PersonModel,
@@ -1345,8 +1384,6 @@ export class PeopleLayer {
     body: THREE.Matrix4,
     goods: GoodsLayer,
   ): void {
-    const good = unit.good as GoodId;
-    const art = goods.art(good);
     // Where the chest is drawn: the two rows blended, as the shader does.
     boneMatrixAt(model.bake, model.chest, playing.row, this.#bone);
     if (playing.fade > 0) {
@@ -1358,56 +1395,64 @@ export class PeopleLayer {
     this.#bone.premultiply(body);
     const look = lookOf(model.key);
     const places = model.anchors[look];
-    const count = Math.min(MOST_CARRIED, unit.count);
     const inTub = look === 'tubs';
     const size = inTub ? IN_TUB : look === 'slings' ? IN_SLING : 1;
-    const shape = (inTub && art.tub) || art;
-    const tall = shape.height * METRES_PER_TILE * size;
-    // What goes into a tub stands in it as it lay in the pile, its top
-    // where the top of the tub's load will be, and is then that load.
-    const sunk =
-      inTub && art.tub
-        ? Math.min(TUB_DEEP, (art.height - art.tub.height) * size)
-        : 0;
-    for (let n = 0; n < count; n++) {
-      // Round the places there are, then on top of what is there.
-      const level = Math.floor(n / places.length);
-      // What hangs from the cords is held by its top, and a second hangs
-      // under the first.
-      const up = (look === 'slings' ? -(level + 1) : level) * tall;
-      this.#local.makeRotationY(level % 2 === 0 ? 0 : STACK_TWIST);
-      this.#local.setPosition(0, up, 0);
-      if (art.slant > 0 && (look === 'frame' || look === 'back')) {
-        this.#slanted(art.slant, shape.length * METRES_PER_TILE, tall, up);
-      }
-      this.#local
-        .premultiply(places[n % places.length]!)
-        .premultiply(this.#bone);
-      this.#local.scale(this.#scale.setScalar(METRES_PER_TILE * size));
-      // In the hand, or between it and the pile.
-      const hands = unit.hands;
-      const slot = hands?.slots[n];
-      const handled = !!slot && (hands!.hoist > 0 || hands!.taken < 1);
-      if (handled) {
-        this.#inHand(
-          this.#local,
-          hands!,
-          slot,
-          model,
-          playing,
-          body,
-          art.height,
-          art.length * METRES_PER_TILE > LONG,
-          sunk,
-        );
-        if (hands!.taken < 1)
-          this.#fromPile(this.#local, slot, 1 - hands!.taken);
-      }
-      // Until it is in its tub it is as it lay in the pile.
-      if (inTub && !(handled && settled(hands!.hoist) < 1)) {
-        goods.addInTub(good, this.#local);
-      } else {
-        goods.add(good, this.#local);
+    const loads = carriedLoads(unit);
+    /** How high what is already at each place stands, or for what hangs
+     * from the cords, how far down it hangs. */
+    const stacked = places.map(() => 0);
+    let n = 0;
+    for (const load of loads) {
+      const art = goods.art(load.good);
+      const shape = (inTub && art.tub) || art;
+      const tall = shape.height * METRES_PER_TILE * size;
+      // What goes into a tub stands in it as it lay in the pile, its top
+      // where the top of the tub's load will be, and is then that load.
+      const sunk =
+        inTub && art.tub
+          ? Math.min(TUB_DEEP, (art.height - art.tub.height) * size)
+          : 0;
+      for (let k = 0; k < load.count && n < MOST_CARRIED; k++, n++) {
+        // Round the places there are, then on top of what is there.
+        const at = n % places.length;
+        const level = Math.floor(n / places.length);
+        // What hangs from the cords is held by its top, and a second hangs
+        // under the first.
+        const up = look === 'slings' ? -(stacked[at]! + tall) : stacked[at]!;
+        stacked[at]! += tall;
+        this.#local.makeRotationY(level % 2 === 0 ? 0 : STACK_TWIST);
+        this.#local.setPosition(0, up, 0);
+        if (art.slant > 0 && (look === 'frame' || look === 'back')) {
+          this.#slanted(art.slant, shape.length * METRES_PER_TILE, tall, up);
+        }
+        this.#local.premultiply(places[at]!).premultiply(this.#bone);
+        this.#local.scale(this.#scale.setScalar(METRES_PER_TILE * size));
+        // In the hand, or between it and the pile: only the load that is
+        // changing hands.
+        const hands = load.handled ? unit.hands : undefined;
+        const slot = hands?.slots[k];
+        const handled = !!slot && (hands!.hoist > 0 || hands!.taken < 1);
+        if (handled) {
+          this.#inHand(
+            this.#local,
+            hands!,
+            slot,
+            model,
+            playing,
+            body,
+            art.height,
+            art.length * METRES_PER_TILE > LONG,
+            sunk,
+          );
+          if (hands!.taken < 1)
+            this.#fromPile(this.#local, slot, 1 - hands!.taken);
+        }
+        // Until it is in its tub it is as it lay in the pile.
+        if (inTub && !(handled && settled(hands!.hoist) < 1)) {
+          goods.addInTub(load.good, this.#local);
+        } else {
+          goods.add(load.good, this.#local);
+        }
       }
     }
   }

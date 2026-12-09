@@ -88,6 +88,8 @@ const ownerAt = AUX_FIELDS.indexOf('owner');
 const actionAt = AUX_FIELDS.indexOf('action');
 const goodAt = AUX_FIELDS.indexOf('carryGood');
 const countAt = AUX_FIELDS.indexOf('carryCount');
+const secondAt = AUX_FIELDS.indexOf('secondGood');
+const secondCountAt = AUX_FIELDS.indexOf('secondCount');
 const facingAt = AUX_FIELDS.indexOf('facing');
 const targetAt = AUX_FIELDS.indexOf('targetDist');
 const healthAt = AUX_FIELDS.indexOf('hpPct');
@@ -820,6 +822,8 @@ export class People {
           // Its look is for what it handles until it is done with it.
           good: hands?.busy ? hands.good : good,
           count: hands ? hands.count : count,
+          second: latest.aux[row + secondAt]! as GoodId | typeof NO_GOOD,
+          secondCount: latest.aux[row + secondCountAt]!,
           hands,
           cargo: this.#cargo.get(id),
           leads: this.#leads.get(id),

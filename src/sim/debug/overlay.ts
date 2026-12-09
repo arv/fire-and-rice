@@ -22,7 +22,7 @@ import {
 import {doorIdx} from '../systems/logisticsPlaces.ts';
 import {tileOf} from '../systems/movement.ts';
 import {getSlice} from '../systems/system.ts';
-import {findBuilding, isDead, type World} from '../world.ts';
+import {findBuilding, isDead, isLaden, type World} from '../world.ts';
 
 export interface DebugOverlay {
   lines: string[];
@@ -80,7 +80,7 @@ export function debugOverlay(world: World, viewer?: Owner): DebugOverlay {
     const unit = world.units.get(unitId);
     if (!unit || !mine(unit.owner)) continue;
     jobs++;
-    if (unit.carryGood !== 0) hauling++;
+    if (isLaden(unit)) hauling++;
     if (job.phase !== TO_SOURCE && job.phase !== TO_DEST) continue;
     const b = findBuilding(world, job.phase === TO_SOURCE ? job.from : job.to);
     if (!b) continue;

@@ -10,7 +10,7 @@ import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
 import type {BuildingStatus, Owner} from '../ids/types.ts';
 import {isCarrier, isFree, isStore} from '../systems/logisticsJobs.ts';
-import {isDead, type World} from '../world.ts';
+import {isDead, isLaden, type World} from '../world.ts';
 
 /** What a seat has, right now. */
 export interface SeatCounters {
@@ -240,7 +240,7 @@ function progressOf(world: World, seat: Owner): string {
 function haulCount(world: World, seat: Owner): number {
   let n = 0;
   for (const u of world.units.values()) {
-    if (u.owner === seat && !isDead(u) && u.carryGood !== 0) n++;
+    if (u.owner === seat && !isDead(u) && isLaden(u)) n++;
   }
   return n;
 }

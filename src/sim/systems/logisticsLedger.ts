@@ -18,7 +18,7 @@ import {professionDef} from '../defs/professions.ts';
 import * as Pile from '../ids/pileIdEnum.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
 import {counts, record, type Infer} from '../schema.ts';
-import type {Building, Unit, World} from '../world.ts';
+import {type Building, loadOf, type Unit, type World} from '../world.ts';
 import {noteMade, noteUsed} from './history.ts';
 import {heapsSlice} from './logisticsHeaps.ts';
 import {
@@ -133,11 +133,11 @@ export function loseUnitGoods(world: World, unit: Unit): void {
     consume(world, unit.owner, good, n);
   }
   getSlice(world, trainsSlice).delete(unit.id);
-  if (unit.carryGood !== NO_GOOD) {
-    consume(world, unit.owner, unit.carryGood, unit.carryCount);
-    unit.carryGood = NO_GOOD;
-    unit.carryCount = 0;
-  }
+  for (const [good, n] of loadOf(unit)) consume(world, unit.owner, good, n);
+  unit.carryGood = NO_GOOD;
+  unit.carryCount = 0;
+  unit.secondGood = NO_GOOD;
+  unit.secondCount = 0;
   const {tool} = professionDef(unit.profession);
   if (tool !== NO_GOOD) consume(world, unit.owner, tool, 1);
 }
@@ -175,7 +175,7 @@ export function countGoods(world: World): GoodAmounts {
   }
   // The dead count too until what they had is written off (loseUnitGoods).
   for (const u of world.units.values()) {
-    if (u.carryGood !== NO_GOOD) addGoods(total, u.carryGood, u.carryCount);
+    for (const [good, n] of loadOf(u)) addGoods(total, good, n);
     const {tool} = professionDef(u.profession);
     if (tool !== NO_GOOD) addGoods(total, tool, 1);
   }

@@ -5,6 +5,12 @@
  * its way to a building, is counted off them (bookings below), so there is
  * no second set of counters to fall out of step.
  *
+ * A carrier may have two errands on one walk, of up to two goods together:
+ * its job is the one it is about now, and the other waits as its second leg
+ * (seconds below), whose good, once fetched, is its `secondGood`. It calls
+ * at the doors it fetches from first, then at those it brings to, the
+ * nearest first.
+ *
  * A pack horse's trip is a list of hauls, its legs (trains below): those
  * still to fetch are booked like a carrier's, and those aboard are the
  * horse's load. Whoever leads it has the job of leading and nothing in his
@@ -88,6 +94,14 @@ export type Job = Infer<typeof JOB>;
 
 export const jobsSlice = defineSlice(
   'logistics.jobs',
+  dict(JOB),
+  () => new Map<EntityId, Job>(),
+);
+
+/** By carrier: the other errand of its walk, if it has one. Always a haul,
+ * and only while it has a job. */
+export const secondsSlice = defineSlice(
+  'logistics.seconds',
   dict(JOB),
   () => new Map<EntityId, Job>(),
 );
@@ -209,6 +223,9 @@ export function bookings(world: World): Bookings {
     crewing: new Set(),
   };
   for (const job of getSlice(world, jobsSlice).values()) addBooking(out, job);
+  for (const job of getSlice(world, secondsSlice).values()) {
+    addBooking(out, job);
+  }
   for (const train of getSlice(world, trainsSlice).values()) {
     for (const leg of train.legs) addBooking(out, leg);
   }
@@ -292,6 +309,7 @@ export function isFree(world: World, u: Unit): boolean {
     !u.inside &&
     u.order === Order.none &&
     !getSlice(world, jobsSlice).has(u.id) &&
+    !getSlice(world, secondsSlice).has(u.id) &&
     !isTrainee(world, u.id)
   );
 }

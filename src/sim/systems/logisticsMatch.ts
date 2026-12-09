@@ -66,7 +66,14 @@ import {NO_ID} from '../ids/types.ts';
 import type {ConsumerId, GoodId, Owner, ProfessionId} from '../ids/types.ts';
 import {travelCost, UNREACHABLE} from '../routing.ts';
 import {dict, int} from '../schema.ts';
-import {isDead, type Building, type Unit, type World} from '../world.ts';
+import {
+  findBuilding,
+  isDead,
+  isLaden,
+  type Building,
+  type Unit,
+  type World,
+} from '../world.ts';
 import {isUpgrading, wantsCrew} from './constructionCrew.ts';
 import {militarySupplies} from './fortifications.ts';
 import {recruitsSettlers} from './garrisons.ts';
@@ -86,6 +93,7 @@ import {
   isStore,
   jobsSlice,
   LEAD,
+  secondsSlice,
   TO_DEST,
   TO_SOURCE,
   trainOf,
@@ -576,28 +584,40 @@ function placeCarried(
   stores: readonly Building[],
   booked: Bookings,
 ): void {
-  const good = unit.carryGood as GoodId;
-  const count = unit.carryCount;
-  const {to, want} = homeFor(
-    world,
-    tileOf(world, unit),
-    good,
-    count,
-    wants,
-    stores,
-  );
-  if (!to) {
+  const here = tileOf(world, unit);
+  /** For the good in each hand: a haul to where it should go, or nothing. */
+  const home = (good: GoodId | typeof NO_GOOD, count: number) => {
+    if (good === NO_GOOD) return undefined;
+    const {to, want} = homeFor(world, here, good, count, wants, stores);
+    if (to) return {leg: job(HAUL, good, undefined, to, count), want};
     // With no store left it would be held for ever, and the hands with it.
-    if (stores.length === 0) {
-      consume(world, unit.owner, good, count);
-      unit.carryGood = NO_GOOD;
-      unit.carryCount = 0;
-    }
-    return;
+    if (stores.length === 0) consume(world, unit.owner, good, count);
+    return undefined;
+  };
+  const homes = [
+    home(unit.carryGood, unit.carryCount),
+    home(unit.secondGood, unit.secondCount),
+  ];
+  if (stores.length === 0) {
+    if (!homes[0]) [unit.carryGood, unit.carryCount] = [NO_GOOD, 0];
+    if (!homes[1]) [unit.secondGood, unit.secondCount] = [NO_GOOD, 0];
   }
-  const next = job(HAUL, good, undefined, to, count);
-  if (start(world, unit, next, to, undefined, booked) && want) {
-    take(want.limits, count);
+  // A job is for what is in hand: the other good is the second's.
+  if (!homes[0] && homes[1]) {
+    homes.reverse();
+    [unit.carryGood, unit.secondGood] = [unit.secondGood, unit.carryGood];
+    [unit.carryCount, unit.secondCount] = [unit.secondCount, unit.carryCount];
+  }
+  const [now, then] = homes;
+  if (!now) return;
+  const to = findBuilding(world, now.leg.to)!;
+  if (!start(world, unit, now.leg, to, undefined, booked)) return;
+  for (const home of homes) {
+    if (home?.want) take(home.want.limits, home.leg.count);
+  }
+  if (then) {
+    getSlice(world, secondsSlice).set(unit.id, then.leg);
+    addBooking(booked, then.leg);
   }
 }
 
@@ -769,6 +789,62 @@ function planTrips(
   }
 }
 
+/** The most of the order's moves looked at for a second errand. */
+const SECOND_LOOK = 24;
+
+/**
+ * Another haul for a carrier with a hand free after `move`, of any good:
+ * the first in the order's own order whose fetching and bringing on the
+ * same walk adds less walking than the haul alone would cost whoever else
+ * took it. It calls at both doors it fetches from, the cheaper way round,
+ * then at both it brings to, the nearer first, as it will on the day
+ * (logistics.ts). `first` if its door is the one to go to first.
+ */
+function secondFor(
+  world: World,
+  unit: Unit,
+  move: Move,
+  count: number,
+  moves: readonly Move[],
+): {move: Move; leg: Job; first: boolean} | undefined {
+  const here = tileOf(world, unit);
+  const door = (p: Place): number => doorIdx(world, p);
+  const cost = (a: number, b: number): number => travelCost(world, a, b);
+  const pickA = door(move.source!.at);
+  const dropA = door(move.to);
+  const alone = cost(here, pickA) + cost(pickA, dropA);
+  if (alone >= UNREACHABLE) return undefined;
+  /** From the last pick-up, both drops, the nearer first. */
+  const drops = (from: number, dropB: number): number => {
+    const [a, b] = [cost(from, dropA), cost(from, dropB)];
+    return a <= b ? a + cost(dropA, dropB) : b + cost(dropB, dropA);
+  };
+  let looked = 0;
+  for (const other of moves) {
+    if (looked >= SECOND_LOOK) break;
+    if (other === move || other.kind !== HAUL || other.passage) continue;
+    const source = other.source;
+    // What `move` takes is already off its door and its room.
+    if (!source || source.n <= 0 || !room(other.limits)) continue;
+    const n = Math.min(carryOf(unit) - count, source.n, roomIn(other.limits));
+    looked++;
+    const pickB = door(source.at);
+    const dropB = door(other.to);
+    const own = cost(pickB, dropB);
+    if (own >= UNREACHABLE) continue;
+    const aFirst = cost(here, pickA) + cost(pickA, pickB) + drops(pickB, dropB);
+    const bFirst = cost(here, pickB) + cost(pickB, pickA) + drops(pickA, dropB);
+    const both = Math.min(aFirst, bFirst);
+    if (both - alone >= own) continue;
+    return {
+      move: other,
+      leg: job(HAUL, other.good, source.at, other.to, n),
+      first: bFirst < aFirst,
+    };
+  }
+  return undefined;
+}
+
 /** Send the free carrier nearest a horse to lead it. False if there is
  * nobody who can walk to it. */
 function harnessNearest(world: World, horse: Unit, free: Unit[]): boolean {
@@ -802,11 +878,9 @@ export function matchSeat(world: World, owner: Owner): void {
   buildFirst(wants);
 
   for (const unit of free) {
-    if (unit.carryGood !== NO_GOOD) {
-      placeCarried(world, unit, wants, stores, booked);
-    }
+    if (isLaden(unit)) placeCarried(world, unit, wants, stores, booked);
   }
-  free = free.filter(u => u.carryGood === NO_GOOD && isFree(world, u));
+  free = free.filter(u => !isLaden(u) && isFree(world, u));
   for (const {horse, train} of horses) {
     placeAboard(world, horse, train, wants, stores, booked);
     // What has somewhere to go needs someone to take it there.
@@ -993,10 +1067,44 @@ export function matchSeat(world: World, owner: Owner): void {
       const next = move.passage
         ? seaJob(move.good as GoodId, move.source!.at, move, count)
         : job(move.kind, move.good, move.source?.at, move.to, count);
-      const goal = move.passage?.near ?? move.to;
-      if (!start(world, unit, next, goal, move.source?.at, booked)) break;
       take(move.limits, count);
       if (move.source) move.source.n -= count;
+      // A hand still free: another errand on the way, if one is worth it.
+      const other =
+        count < carryOf(unit) && !move.passage && move.kind === HAUL
+          ? secondFor(world, unit, move, count, moves)
+          : undefined;
+      if (other) {
+        take(other.move.limits, other.leg.count);
+        other.move.source!.n -= other.leg.count;
+      }
+      // The same good between the same doors is one load, not two errands.
+      const same =
+        other &&
+        other.move.source === move.source &&
+        other.move.to === move.to &&
+        other.move.good === move.good;
+      if (same) next.count += other.leg.count;
+      const [now, then] =
+        other && !same && other.first
+          ? [other.leg, next]
+          : [next, same ? undefined : other?.leg];
+      const from = (now === next ? move : other!.move).source?.at;
+      if (
+        !start(world, unit, now, findBuilding(world, now.to)!, from, booked)
+      ) {
+        take(move.limits, -count);
+        if (move.source) move.source.n += count;
+        if (other) {
+          take(other.move.limits, -other.leg.count);
+          other.move.source!.n += other.leg.count;
+        }
+        break;
+      }
+      if (then) {
+        getSlice(world, secondsSlice).set(unit.id, then);
+        addBooking(booked, then);
+      }
       if (move.kind !== HAUL) carriers--;
     }
   }
