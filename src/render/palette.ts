@@ -114,6 +114,8 @@ export const SELECTION = 0xffe27a;
 /** A building's reach, and the plate under one it helps. */
 export const REACH = 0xbfe6ff;
 export const REACH_HELPED = 0x6fe0ff;
+/** The wash over the ground a building in hand needs (siteTint.ts). */
+export const SITE = 0xd8f0ff;
 /** The frame round a building whose goods are not being collected. */
 export const FULL_FRAME = 0xffb21f;
 

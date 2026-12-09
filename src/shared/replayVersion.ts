@@ -134,11 +134,18 @@
  * garrison keeps 3 gunpowder (was 6), so that powder reaches musketeers
  * (Erik, 2026-12-09).
  *
- * 137: the town tells its owner what it lost: food gone bad at doors,
+ * 137: a seat can order every soldier out of all its buildings at once (a
+ * new command, ungarrisonAll).
+ *
+ * 138: computer seats choose both policies when tier II opens them, and play
+ * to them (sim/ai/policies.ts). Playback runs no brain, but the golden
+ * match's seats now choose, so the golden changes.
+ *
+ * 139: the town tells its owner what it lost: food gone bad at doors,
  * stipends fallen into arrears, and as spring comes the year's rice. New
  * slices hold what has not been told yet and the tally's counts.
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 137;
+export const REPLAY_VERSION = 139;

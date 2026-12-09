@@ -212,3 +212,5 @@ export const SPEAR_WALL_KEY = 'W';
 export const CHARGE_KEY = 'C';
 export const HOLD_KEY = 'H';
 export const STOP_KEY = 'S';
+/** Every soldier out of every building of yours. Needs nobody selected. */
+export const SEND_OUT_KEY = 'O';
