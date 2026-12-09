@@ -60,15 +60,15 @@ const CHEST = (0.7 + 0.2) / 4;
 const HOCKS = (0.78 + 0.2) / 4;
 
 /**
- * The game itself, four minutes of it: logs at a woodcutter's door, a kiln
- * to build that wants them, one carrier and a pack horse, drawn at 60
+ * The game itself, four minutes of it: `logs` at a woodcutter's door, a kiln
+ * to build that wants them, three carriers and a pack horse, drawn at 60
  * frames a second as the match view draws it. `facing` is the way both
  * doors look, which is the way the two come up to them. `late` is to look
  * in on it only once the horse is first led at a walk, as one who joins a
  * game under way does: both are first seen then, he with it on the rope.
  */
-function watch(facing: Facing, late = false): Seen {
-  const {world, at} = village(1);
+function watch(facing: Facing, logs: number, late = false): Seen {
+  const {world, at} = village(3);
   // High summer: nobody is slowed by snow.
   world.tick = Math.round(SEASON_TICKS * 1.5);
   const horse = spawnUnit(world, U.packHorse, 0, at.x + 4.5, at.y + 5.5);
@@ -80,7 +80,7 @@ function watch(facing: Facing, late = false): Seen {
     at.y + 1,
     {built: true, facing},
   );
-  from.outputs = {[Good.log]: 12};
+  from.outputs = {[Good.log]: logs};
   from.paused = true;
   placeBuilding(world, BuildingTypeId.charcoalKiln, 0, at.x + 5, at.y + 2, {
     facing,
@@ -189,60 +189,68 @@ function watch(facing: Facing, late = false): Seen {
   return out;
 }
 
-describe('a carrier who leads a pack horse', () => {
-  const games = ([0, 1, 2, 3] as const).map(facing => watch(facing));
-  const all = games.flatMap(game => game.stops);
+/** Logs at the door, so many trips' worth: each count has the two set off,
+ * turn about and stop in other places, and with six alone they were never
+ * seen walking into the horse as they did with nine or ten. */
+const LOGS = [6, 7, 8, 9, 10, 11, 12, 13, 14];
 
-  it('stops to load and to unload, in the game this is drawn from', () => {
-    // Enough of both for what follows to mean something.
-    expect(all.filter(stop => stop.loaded > 0).length).toBeGreaterThan(15);
-    expect(all.filter(stop => stop.loaded < 0).length).toBeGreaterThan(15);
-  });
+describe.each(LOGS)(
+  'a carrier who leads a pack horse, %i logs to fetch',
+  logs => {
+    const games = ([0, 1, 2, 3] as const).map(facing => watch(facing, logs));
+    const all = games.flatMap(game => game.stops);
 
-  it('steps to the horse’s side and stands there, however long they stop', () => {
-    for (const stop of all) {
-      // From one side of the horse to the other round its head is half a
-      // turn of 0.275 tiles (LEADS_ASIDE), 0.86, and he comes to a stop
-      // over another tenth (CORNER). He used to be drawn walking round and
-      // round it, a turn a second.
-      expect(stop.walked).toBeLessThan(1);
-      expect(Math.abs(stop.round)).toBeLessThan(0.6);
-      expect(stop.restless).toBe(0);
-    }
-  });
+    it('stops to load and to unload, in the game this is drawn from', () => {
+      // Enough of both for what follows to mean something.
+      expect(all.filter(stop => stop.loaded > 0).length).toBeGreaterThan(15);
+      expect(all.filter(stop => stop.loaded < 0).length).toBeGreaterThan(15);
+    });
 
-  it('is at its shoulder then, with the horse on his left', () => {
-    for (const stop of all) {
-      // Not one he has only turned round in, between two walks.
-      if (stop.seconds < 1) continue;
-      // LEADS_ASIDE (0.275) to the right of where the sim has him, and the
-      // horse within the rope's length (LEAD_ROPE, 0.125) of that.
-      expect(stop.right).toBeGreaterThan(0.275 - 0.13);
-      expect(stop.right).toBeLessThan(0.275 + 0.13);
-      expect(Math.abs(stop.ahead)).toBeLessThan(0.13);
-    }
-  });
+    it('steps to the horse’s side and stands there, however long they stop', () => {
+      for (const stop of all) {
+        // From one side of the horse to the other round its head is half a
+        // turn of 0.275 tiles (LEADS_ASIDE), 0.86, and he comes to a stop
+        // over another tenth (CORNER). He used to be drawn walking round and
+        // round it, a turn a second.
+        expect(stop.walked).toBeLessThan(1);
+        expect(Math.abs(stop.round)).toBeLessThan(0.6);
+        expect(stop.restless).toBe(0);
+      }
+    });
 
-  it('is never drawn in the horse: not as he comes for it, nor as they turn', () => {
-    for (const game of games) {
-      // He is sent for it several times a game, and each time used to walk
-      // to its middle and out again; and setting off back the way they
-      // came he cut across its chest.
-      expect(game.fetched).toBeGreaterThan(2);
+    it('is at its shoulder then, with the horse on his left', () => {
+      for (const stop of all) {
+        // Not one he has only turned round in, between two walks.
+        if (stop.seconds < 1) continue;
+        // LEADS_ASIDE (0.275) to the right of where the sim has him, and the
+        // horse within the rope's length (LEAD_ROPE, 0.125) of that.
+        expect(stop.right).toBeGreaterThan(0.275 - 0.13);
+        expect(stop.right).toBeLessThan(0.275 + 0.13);
+        expect(Math.abs(stop.ahead)).toBeLessThan(0.13);
+      }
+    });
+
+    it('is never drawn in the horse: not as he comes for it, nor as they turn', () => {
+      // He is sent for it several times a game, more than twice on the
+      // whole (with many logs one leader may keep it from trip to trip), and
+      // each time used to walk to its middle and out again; and setting off
+      // back the way they came he cut across its chest.
+      const fetched = games.reduce((n, game) => n + game.fetched, 0);
+      expect(fetched).toBeGreaterThan(2 * games.length);
+      for (const game of games) expect(game.inHorse).toBe(0);
+    });
+
+    it('is not drawn in it when the two are first seen on their way', () => {
+      const game = watch(0, logs, true);
+      expect(game.stops.length).toBeGreaterThan(5);
       expect(game.inHorse).toBe(0);
-    }
-  });
+    });
 
-  it('is not drawn in it when the two are first seen on their way', () => {
-    const game = watch(0, true);
-    expect(game.stops.length).toBeGreaterThan(5);
-    expect(game.inHorse).toBe(0);
-  });
-
-  it('is not drawn making a dash for it, to keep out of the horse’s way', () => {
-    // His own pace with a horse (1.35 tiles a second, less a tenth) and, on
-    // top of it, a step aside at the pace of one made standing
-    // (SHORE_PACE, 1.1): what he could be drawn at before.
-    for (const game of games) expect(game.fastest).toBeLessThan(1.215 + 1.1);
-  });
-});
+    it('is not drawn making a dash for it, to keep out of the horse’s way', () => {
+      // His own pace with a horse (1.35 tiles a second, less a tenth) and, on
+      // top of it, a step aside at the pace of one made standing
+      // (SHORE_PACE, 1.1): what he could be drawn at before.
+      for (const game of games) expect(game.fastest).toBeLessThan(1.215 + 1.1);
+    });
+  },
+);

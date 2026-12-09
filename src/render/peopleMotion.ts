@@ -125,21 +125,40 @@ export interface Led extends Step {
  * shoulder with the horse on his left. The sim has him on the horse's spine,
  * the rope's length ahead of its middle, and walks him through the horse to
  * turn it back; drawn, he keeps that far from his own place whichever way
- * that goes, and so clear of the horse.
+ * that goes, and so clear of the horse. Where the horse is drawn turned
+ * off the sim's way (`body`, the way it faces, against the way it goes),
+ * that place may be in it: then he stands out at its side (`clearOf`), and
+ * not pressed against it, shuffling.
  *
  * `from` is where he is drawn now (null if he has not been), and `most` how
  * far he may step. He comes to the shoulder round his own place, and round
  * the horse's head, never over its quarters: from its left the long way.
  */
-export function atShoulder(from: Step | null, horse: Led, most: number): Step {
+export function atShoulder(
+  from: Step | null,
+  horse: Led,
+  most: number,
+  body = horse.heading,
+): Step {
   // He looks along (sin, cos) of a heading, and his right is a quarter
   // turn back from it.
-  const want = horse.heading - Math.PI / 2;
-  let out = LEADS_ASIDE;
+  let want = horse.heading - Math.PI / 2;
+  let reach = LEADS_ASIDE;
+  const spot = {x: Math.sin(want) * reach, z: Math.cos(want) * reach};
+  const clear = clearOf(null, {
+    x: horse.x - spot.x,
+    z: horse.z - spot.z,
+    heading: body,
+  });
+  if (clear.x !== 0 || clear.z !== 0) {
+    want = Math.atan2(spot.x + clear.x, spot.z + clear.z);
+    reach = Math.hypot(spot.x + clear.x, spot.z + clear.z);
+  }
+  let out = reach;
   let at = want;
   if (from) {
     const far = Math.hypot(from.x, from.z);
-    out = far + Math.max(-most, Math.min(most, LEADS_ASIDE - far));
+    out = far + Math.max(-most, Math.min(most, reach - far));
     // On his own place he has no side yet: he steps away from the horse.
     const now =
       far > 1e-6
@@ -151,7 +170,7 @@ export function atShoulder(from: Step | null, horse: Led, most: number): Step {
     // quarter turn back, and past the tail is the long way round.
     let round = angleBetween(want, now);
     if (round < -Math.PI / 2) round += 2 * Math.PI;
-    const swing = Math.max(0, most - Math.abs(out - far)) / LEADS_ASIDE;
+    const swing = Math.max(0, most - Math.abs(out - far)) / reach;
     at = want + round - Math.max(-swing, Math.min(swing, round));
   }
   return {x: Math.sin(at) * out, z: Math.cos(at) * out};
