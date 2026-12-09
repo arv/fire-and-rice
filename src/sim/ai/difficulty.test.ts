@@ -141,7 +141,7 @@ function seenRival(world: World, type: BuildingTypeId, x = 52, y = 36) {
 }
 
 describe('the difficulty profiles', () => {
-  it('leave Normal exactly as it was', () => {
+  it("pin Normal's numbers and its plan", () => {
     const normal: AiProfile = aiProfile(Difficulty.normal);
     const {buildOrder, ...numbers} = normal;
     expect(aiProfile(0)).toEqual(normal);
@@ -168,8 +168,12 @@ describe('the difficulty profiles', () => {
       autumnStrike: false,
       muskets: false,
       siege: false,
+      policyOdds: {warriorClass: 0.5, freeMarkets: 0.5},
+      stipendShare: 1,
     });
-    expect(buildOrder).toHaveLength(29);
+    // 29 for every seat, and 7 more for one policy or another.
+    expect(buildOrder).toHaveLength(36);
+    expect(buildOrder.filter(s => s.policy === undefined)).toHaveLength(29);
     expect(
       buildOrder.map(s => [s.building, s.count, s.from]).slice(0, 12),
     ).toEqual([

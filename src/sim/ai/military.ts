@@ -83,6 +83,12 @@ import {weatherOf} from '../systems/weather.ts';
 import {type Building, isLaden, type Unit} from '../world.ts';
 import {atDoors, centreOf, inStore, isManned} from './census.ts';
 import {frontPoint, homeOf, isVassal, type AiContext} from './context.ts';
+import {
+  FARM_GUARD,
+  farmPosts,
+  isHarvesting,
+  strikesInAutumn,
+} from './policies.ts';
 import type {RivalBuilding, RivalSoldier} from './sight.ts';
 
 interface Point {
@@ -269,7 +275,7 @@ function strike(
  * warrior-farmers' policy, it is autumn, and the seat plays to know it. */
 function isWeakened(ctx: AiContext, owner: number): boolean {
   return (
-    ctx.profile.autumnStrike &&
+    strikesInAutumn(ctx) &&
     seasonAt(ctx.world.tick) === Season.autumn &&
     ctx.sight.isWarriorFarmer(ctx.world, owner)
   );
@@ -725,6 +731,8 @@ function attack(field: Field): SimCommand[] | null {
   if (world.tick < profile.earliestAttackTick) return null;
   const siege = holdSiege(field);
   if (siege) return siege;
+  // Its levies are home at the harvest: it holds what it has till winter.
+  if (isHarvesting(ctx)) return null;
   let able = ready(field);
   // Muskets misfire in the rain: the seat waits for a dry day, and goes
   // without them only if what is left is enough.
@@ -809,6 +817,20 @@ function holdsPowder(b: Building): boolean {
   );
 }
 
+/** Soldiers on their way in at a building's door. */
+function comingTo(field: Field, b: Building): number {
+  const door = doorOf(b);
+  return field.out.filter(u => {
+    const goal = headedFor(field, u);
+    return (
+      u.order === Order.move &&
+      goal !== null &&
+      Math.floor(goal.x) === door.x &&
+      Math.floor(goal.y) === door.y
+    );
+  }).length;
+}
+
 /** Send the wounded in to heal and, with sake about, the unranked in to
  * rise; call out those who are done; and gather the rest at the rally
  * point. */
@@ -821,6 +843,12 @@ function rest(field: Field): SimCommand[] {
   const empty = (u: Unit): boolean =>
     ctx.profile.muskets && u.kind === U.musketeer && u.ammo < MUSKET_AMMO - 1;
   const home = homeOf(ctx);
+  // A warrior-farmer keeps ashigaru in the strongholds by its paddies.
+  const posts = farmPosts(ctx);
+  const guardOf = (b: Building, held: readonly Unit[]): number =>
+    posts.includes(b)
+      ? Math.min(FARM_GUARD, held.filter(u => u.kind === U.ashigaru).length)
+      : 0;
   const shelters = ctx.census.buildings
     .filter(b => b.state === State.built && buildingDef(b.type).garrison > 0)
     .sort(
@@ -842,6 +870,7 @@ function rest(field: Field): SimCommand[] {
       }
       done++;
     }
+    done = Math.min(done, held.length - guardOf(b, held));
     if (done > 0) {
       out.push({
         kind: K.ungarrison,
@@ -863,30 +892,37 @@ function rest(field: Field): SimCommand[] {
         (empty(u) && shelters[0] !== undefined && holdsPowder(shelters[0])),
     )
     .sort((a, b) => health(a) - health(b) || a.id - b.id);
+  const send = (b: Building, units: readonly Unit[], room: number): void => {
+    const picked = units.filter(u => !going.has(u.id)).slice(0, room);
+    if (picked.length === 0) return;
+    for (const u of picked) going.add(u.id);
+    out.push({
+      kind: K.garrison,
+      unitIds: picked.map(u => u.id),
+      buildingId: b.id,
+    });
+  };
   // One building is the shelter.
   for (const b of shelters.slice(0, 1)) {
-    const door = doorOf(b);
-    const coming = field.out.filter(u => {
-      const goal = headedFor(field, u);
-      return (
-        u.order === Order.move &&
-        goal !== null &&
-        Math.floor(goal.x) === door.x &&
-        Math.floor(goal.y) === door.y
-      );
-    }).length;
     const room =
       buildingDef(b.type).garrison -
       (field.inside.get(b.id)?.length ?? 0) -
-      coming;
-    const send = wanting.filter(u => !going.has(u.id)).slice(0, room);
-    if (send.length === 0) continue;
-    for (const u of send) going.add(u.id);
-    out.push({
-      kind: K.garrison,
-      unitIds: send.map(u => u.id),
-      buildingId: b.id,
-    });
+      comingTo(field, b);
+    send(b, wanting, room);
+  }
+  // The farm guard: fit ashigaru, the nearest first.
+  for (const b of posts) {
+    const held = field.inside.get(b.id) ?? [];
+    const short =
+      Math.min(FARM_GUARD, buildingDef(b.type).garrison) -
+      held.filter(u => u.kind === U.ashigaru).length -
+      comingTo(field, b);
+    if (short <= 0) continue;
+    const at = centreOf(b);
+    const fit = free
+      .filter(u => u.kind === U.ashigaru && health(u) >= AI_HEALED - 0.15)
+      .sort((a, z) => between(a, at) - between(z, at) || a.id - z.id);
+    send(b, fit, short);
   }
 
   const loose = free.filter(

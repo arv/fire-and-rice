@@ -130,7 +130,11 @@
  * alone would cost. It fetches at both doors, then brings to the nearer
  * first. It waits for no second good.
  *
+ * 136: computer seats choose both policies when tier II opens them, and play
+ * to them (sim/ai/policies.ts). Playback runs no brain, but the golden
+ * match's seats now choose, so the golden changes.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 135;
+export const REPLAY_VERSION = 136;

@@ -33,6 +33,7 @@ import {
   populationOf,
 } from '../../src/sim/systems/population.ts';
 import {isDead} from '../../src/sim/world.ts';
+import {policyNames} from './policies.ts';
 
 const MINUTE = TICKS_PER_SECOND * 60;
 
@@ -57,6 +58,11 @@ function clock(tick: number | undefined): string {
   if (tick === undefined) return '—';
   const seconds = Math.floor(tick / TICKS_PER_SECOND);
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+}
+
+/** The policies a seat chose, or "none". */
+function policies(match: AiMatch, seat: number): string {
+  return policyNames(match.world.players[seat]!).join(' + ') || 'none';
 }
 
 function town(match: AiMatch, seat: number): string {
@@ -85,7 +91,7 @@ function town(match: AiMatch, seat: number): string {
   return (
     `  seat ${seat}: pop ${populationOf(world, seat)}/` +
     `${populationCapOf(world, seat)}, carriers ${carriers}, ` +
-    `soldiers ${soldiers}\n    ${list(buildings)}\n    store: ${list(stock)}`
+    `soldiers ${soldiers}, ${policies(match, seat)}\n    ${list(buildings)}\n    store: ${list(stock)}`
   );
 }
 
@@ -219,7 +225,8 @@ for (const seed of seeds) {
       `${String(seed).padStart(6)} ${seat}  ` +
         MILESTONES.map(m => clock(record.milestones[m]).padStart(7)).join(' ') +
         `  attacks ${record.attacks}, retreats ${record.retreats}, ` +
-        `buildings lost ${record.lost}, soldiers lost ${record.soldiersLost}`,
+        `buildings lost ${record.lost}, soldiers lost ${record.soldiersLost}, ` +
+        policies(match, seat),
     );
     for (const [key, counts] of record.statuses) {
       let into = allStatuses.get(key);
