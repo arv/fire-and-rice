@@ -585,10 +585,13 @@ function placeCarried(
   booked: Bookings,
 ): void {
   const here = tileOf(world, unit);
-  /** For the good in each hand: a haul to where it should go, or nothing. */
+  /** For the good in each hand: a haul to where it should go, or nothing.
+   * The room it goes to is taken at once, so the other hand's good does not
+   * count on it too. */
   const home = (good: GoodId | typeof NO_GOOD, count: number) => {
     if (good === NO_GOOD) return undefined;
     const {to, want} = homeFor(world, here, good, count, wants, stores);
+    if (want) take(want.limits, count);
     if (to) return {leg: job(HAUL, good, undefined, to, count), want};
     // With no store left it would be held for ever, and the hands with it.
     if (stores.length === 0) consume(world, unit.owner, good, count);
@@ -611,9 +614,11 @@ function placeCarried(
   const [now, then] = homes;
   if (!now) return;
   const to = findBuilding(world, now.leg.to)!;
-  if (!start(world, unit, now.leg, to, undefined, booked)) return;
-  for (const home of homes) {
-    if (home?.want) take(home.want.limits, home.leg.count);
+  if (!start(world, unit, now.leg, to, undefined, booked)) {
+    for (const home of homes) {
+      if (home?.want) take(home.want.limits, -home.leg.count);
+    }
+    return;
   }
   if (then) {
     getSlice(world, secondsSlice).set(unit.id, then.leg);

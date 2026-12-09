@@ -141,4 +141,22 @@ describe('two errands on one walk', () => {
     expect(goodCount(v.hq.stock, GoodId.stone)).toBe(1);
     expect(unit.carryCount + unit.secondCount).toBe(0);
   });
+
+  it('books a place with room for one log for one of two in hand', () => {
+    const {world, site, hq} = twoDoors();
+    site.needs = {[GoodId.log]: 1};
+    const unit = carrierOf(world);
+    // Two logs in hand and no errand: both look for a home at once.
+    [unit.carryGood, unit.carryCount] = [GoodId.log, 1];
+    [unit.secondGood, unit.secondCount] = [GoodId.log, 1];
+    tickWorld(world, []);
+    expect(checkInvariants(world).violations).toEqual([]);
+    const legs = [
+      getSlice(world, jobsSlice).get(unit.id),
+      getSlice(world, secondsSlice).get(unit.id),
+    ];
+    expect(legs.map(l => l?.to).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual(
+      [site.id, hq.id].sort((a, b) => a - b),
+    );
+  });
 });
