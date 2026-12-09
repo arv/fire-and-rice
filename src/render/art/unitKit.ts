@@ -64,8 +64,18 @@ export interface PersonModel {
    * wrist there, and how far to the left of the wrist the middle of the load
    * is as the hands come down on it, in metres. */
   hold: {bone: number; at: THREE.Vector3; aside: number};
+  /** The left foot and the right: its bone, and the middle of its sole as
+   * the person stands, on the ground, where the mesh has it. Moved by the
+   * bake, it is where the foot is in any clip (peopleLayer.ts), which is
+   * where its print belongs. */
+  feet: readonly [Sole, Sole];
   anchors: Anchors;
   triangles: number;
+}
+
+export interface Sole {
+  bone: number;
+  at: THREE.Vector3;
 }
 
 export interface HorseModel {
@@ -234,6 +244,41 @@ function jointAt(body: THREE.Object3D, name: string): THREE.Vector3 {
   return bone.getWorldPosition(new THREE.Vector3());
 }
 
+/** Metres up from the lowest of a foot that still count as its sole. */
+const SOLE_DEEP = 0.04;
+
+/** The middle of the sole of the foot that `bones` move (the foot's and its
+ * toes'), on the ground: of the lowest of what they move most. */
+function soleOf(
+  geometry: THREE.BufferGeometry,
+  foot: number,
+  bones: readonly number[],
+): Sole {
+  const position = geometry.getAttribute('position');
+  const index = geometry.getAttribute('skinIndex');
+  const weight = geometry.getAttribute('skinWeight');
+  const mine: number[] = [];
+  let low = Infinity;
+  for (let i = 0; i < position.count; i++) {
+    let most = 0;
+    for (let k = 1; k < 4; k++) {
+      if (weight.getComponent(i, k) > weight.getComponent(i, most)) most = k;
+    }
+    if (!bones.includes(index.getComponent(i, most))) continue;
+    mine.push(i);
+    low = Math.min(low, position.getY(i));
+  }
+  if (mine.length === 0) throw new Error('a foot that moves nothing');
+  const box = new THREE.Box2();
+  const at = new THREE.Vector2();
+  for (const i of mine) {
+    if (position.getY(i) > low + SOLE_DEEP) continue;
+    box.expandByPoint(at.set(position.getX(i), position.getZ(i)));
+  }
+  box.getCenter(at);
+  return {bone: foot, at: new THREE.Vector3(at.x, 0, at.y)};
+}
+
 function anchorsOf(
   body: THREE.Object3D,
   skeleton: THREE.Skeleton,
@@ -306,6 +351,12 @@ async function person(
     others.push(skinnedGeometry(other, own, atlas, index('pelvis')));
   }
   const anchors = anchorsOf(body, skeleton, chest);
+  const feet = (['l', 'r'] as const).map(side =>
+    soleOf(geometry, index(`foot_${side}`), [
+      index(`foot_${side}`),
+      index(`ball_${side}`),
+    ]),
+  ) as [Sole, Sole];
   const works = workStyles(recipe.key);
   const mover: Mover = {
     role,
@@ -335,6 +386,7 @@ async function person(
     hand,
     handAt,
     hold,
+    feet,
     anchors,
     triangles: geometry.index!.count / 3,
   };

@@ -142,7 +142,9 @@ const smithy: BuildingRecipe = {
     {...QUENCHING, work: 2, seconds: 3.8},
     {...HEATING, work: 1, seconds: 3.6},
   ],
-  smoke: [FORGE[0], RIDGE + 0.6, SHED_Z],
+  // In the gap under the raised ridge, so the smoke goes out at its two
+  // open ends.
+  smoke: [FORGE[0], RIDGE + 0.15, SHED_Z],
   hearth: {
     at: [FORGE[0], 0.51, FORGE[1]],
     size: [0.9, 0.5],

@@ -27,7 +27,7 @@ import type {
 import * as UnitAction from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
 import {fogged, type Fog} from '../fog.ts';
-import type {Footing} from '../footprints.ts';
+import type {Footfall, Footing} from '../footprints.ts';
 import type {GoodsLayer} from '../goodsLayer.ts';
 import type {Hands} from '../handover.ts';
 import {Instances} from '../instances.ts';
@@ -91,6 +91,11 @@ const HORSE_DOWN: readonly [number, number] = [0.52, 1.65];
 const FADE = 0.2;
 /** Seconds over which a stride lengthens or shortens with the pace. */
 const STRIDE_EASE = 0.3;
+/** Seconds over which the pace that picks a walk or a run is evened out: the
+ * drawn step jumps a little from frame to frame and round every corner, and
+ * somebody near the change would else break into a run and drop back to a
+ * walk again and again. From standing, a few steps are walked first. */
+const GAIT_EASE = 0.4;
 /** Seconds after a soldier stands to fight that its first blow lands. The
  * sim strikes as it closes, and again each time the clip comes round. */
 const FIRST_BLOW = 0.15;
@@ -270,8 +275,9 @@ interface Motion {
   /** Cycles of its work done, a whole number as each is heard (`HEARD` in
    * workClipsLand.ts); undefined while it is not at work that is. */
   beat?: number;
-  /** Going at a run. */
+  /** Going at a run, and the pace, evened out, that says so. */
   running: boolean;
+  steady: number;
   /** The horse's gait: walk, trot or gallop. */
   pace: number;
   /** Seconds since it died; 0 while it lives. */
@@ -286,6 +292,8 @@ interface Motion {
   smoke: THREE.Vector3 | null;
   aim: THREE.Vector3;
   seen: number;
+  /** Who it was last drawn as, for where its feet come down. */
+  model: PersonModel | null;
 }
 
 interface Heights {
@@ -433,6 +441,80 @@ function gunSmoke(fog: Fog): {
   return {mesh, fade};
 }
 
+/** A share of the time a foot is down by which it is flat on the ground:
+ * past coming down on its heel, not yet up on its toes (`footAt`). */
+const FOOT_FLAT = 0.4;
+
+const footFallsOf = new WeakMap<BoneBake, Map<string, readonly Footfall[]>>();
+const soleAt = new THREE.Vector3();
+const soleBone = new THREE.Matrix4();
+const soleNext = new THREE.Matrix4();
+
+/**
+ * Where the middle of each sole is on the ground as its foot comes down in
+ * a gait's baked clip (its short stride, or its long by `longName`), from
+ * where the body is then, in tiles. Read from the bake, as the foot is drawn: where it lies flat a
+ * moment after its heel comes down, and the ground that has gone by under
+ * the body since, for a foot that is down stays where it was put.
+ */
+function footFalls(model: PersonModel, key: string): readonly Footfall[] {
+  let falls = footFallsOf.get(model.bake);
+  if (!falls) footFallsOf.set(model.bake, (falls = new Map()));
+  let found = falls.get(key);
+  if (!found) {
+    const long = key.endsWith('+');
+    const name = (long ? key.slice(0, -1) : key) as GaitName;
+    const gait = (long ? LONG_GAITS : GAITS)[name];
+    const clip = clipOf(model.bake, key);
+    const since = gait.duty * FOOT_FLAT;
+    found = model.feet.map((sole, i) => {
+      // The left heel comes down as the cycle starts, the right half on.
+      const lands = i * 0.5;
+      const frame = frameAt(clip, lands + since);
+      boneMatrixAt(model.bake, sole.bone, frame, soleBone);
+      boneMatrixAt(model.bake, sole.bone, frame + 1, soleNext);
+      const t = frame - Math.floor(frame);
+      for (let e = 0; e < 16; e++) {
+        soleBone.elements[e] =
+          soleBone.elements[e]! * (1 - t) + soleNext.elements[e]! * t;
+      }
+      soleAt.copy(sole.at).applyMatrix4(soleBone);
+      return {
+        lands,
+        ahead: (soleAt.z + gait.cycle * since) / METRES_PER_TILE,
+        left: soleAt.x / METRES_PER_TILE,
+      };
+    });
+    falls.set(key, found);
+  }
+  return found;
+}
+
+const hoofFallsOf = new Map<HorseGaitName, readonly Footfall[]>();
+
+/** When each hoof comes down in a gait and where, from the horse's middle,
+ * in tiles. */
+function hoofFalls(name: HorseGaitName): readonly Footfall[] {
+  let found = hoofFallsOf.get(name);
+  if (!found) {
+    const gait = HORSE_GAITS[name];
+    found = LEGS.map(leg => {
+      const front = isFront(leg);
+      const joints = front ? FRONT : BACK;
+      const duty = front ? gait.duty.front : gait.duty.back;
+      return {
+        lands: gait.lands[leg],
+        // A hoof comes down half its time on the ground ahead of where it
+        // stands under the horse.
+        ahead: joints.coronet[2] / METRES_PER_TILE + (duty * gait.stride) / 2,
+        left: (sideOf(leg) * joints.coronet[0]) / METRES_PER_TILE,
+      };
+    });
+    hoofFallsOf.set(name, found);
+  }
+  return found;
+}
+
 const isSoldier = (kind: UnitTypeId): boolean =>
   kind === U.ashigaru || kind === U.musketeer || kind === U.samurai;
 
@@ -538,6 +620,12 @@ export class PeopleLayer {
   #matrix = new THREE.Matrix4();
   #body = new THREE.Matrix4();
   #bone = new THREE.Matrix4();
+  /** The answer `footing` gives, and its two feet: made once. */
+  #feet: Footfall[] = [
+    {lands: 0, ahead: 0, left: 0},
+    {lands: 0.5, ahead: 0, left: 0},
+  ];
+  #footing: Footing = {phase: 0, cycle: 1, heading: 0, feet: [], hoof: false};
   #local = new THREE.Matrix4();
   #tilt = new THREE.Matrix4();
   #at = new THREE.Vector3();
@@ -609,48 +697,67 @@ export class PeopleLayer {
 
   /**
    * How the feet of the one with this number were drawn going this frame,
-   * for its prints (footprints.ts): its gait's clock and stride, or its
-   * horse's and where each hoof comes down. Null if it was not drawn on the
-   * move this frame.
+   * for its prints (footprints.ts): its gait's clock and stride and where
+   * each foot comes down, or its horse's and each hoof. `heading` is the way
+   * it was drawn facing. Null if it was not drawn on the move this frame.
+   * The answer is good until the next is asked for.
    */
-  footing(id: number, horse: boolean): Footing | null {
+  footing(id: number, horse: boolean, heading: number): Footing | null {
     const m = this.#motion.get(id);
     if (!m || m.seen !== this.#tick) return null;
+    const out = this.#footing;
+    out.heading = heading;
+    out.hoof = horse;
     if (horse) {
-      const gait = HORSE_GAITS[m.horse.clip as HorseGaitName];
+      const name = m.horse.clip as HorseGaitName;
+      const gait = HORSE_GAITS[name];
       if (!gait) return null;
-      return {
-        phase: m.horse.phase,
-        cycle: gait.stride,
-        reach: 0,
-        hooves: LEGS.map(leg => {
-          const front = isFront(leg);
-          const joints = front ? FRONT : BACK;
-          const duty = front ? gait.duty.front : gait.duty.back;
-          return {
-            lands: gait.lands[leg],
-            // A hoof comes down half its time on the ground ahead of where
-            // it stands under the horse.
-            ahead:
-              joints.coronet[2] / METRES_PER_TILE + (duty * gait.stride) / 2,
-            left: (sideOf(leg) * joints.coronet[0]) / METRES_PER_TILE,
-          };
-        }),
-      };
+      out.phase = m.horse.phase;
+      out.cycle = gait.stride;
+      out.feet = hoofFalls(name);
+      return out;
     }
     const name = m.rider.clip as GaitName;
-    const short = GAITS[name];
-    if (!short) return null;
+    const model = m.model;
+    if (!GAITS[name] || !model) return null;
     const share = Math.max(0, m.rider.long);
-    const cycle = cycleTiles(name, share)!;
-    const ahead = short.ahead + (LONG_GAITS[name].ahead - short.ahead) * share;
-    return {
-      phase: m.rider.phase,
-      cycle,
-      // The heel comes down that far ahead of the hips, and the print's
-      // middle is half a sandal on.
-      reach: ahead * short.duty * cycle + 0.12 / METRES_PER_TILE,
-    };
+    out.phase = m.rider.phase;
+    out.cycle = cycleTiles(name, share)!;
+    const {shown, leaving, leavingFade, leavingInStep, fadeRow} = m.rider;
+    const fading = leavingFade > 0 && leaving && shown;
+    // As the feet are drawn: between the two strides baked; or, coming out
+    // of another clip, between this gait's one stride then drawn and what
+    // is left of that clip: another gait's stride in step with it, or where
+    // the feet stood.
+    const from = fading ? footFalls(model, shown.name) : footFalls(model, name);
+    const to = fading
+      ? leavingInStep
+        ? footFalls(model, leaving.name)
+        : null
+      : share > 0
+        ? footFalls(model, longName(name))
+        : from;
+    const much = fading ? leavingFade : share;
+    for (const [i, foot] of this.#feet.entries()) {
+      const a = from[i]!;
+      let ahead = a.ahead;
+      let left = a.left;
+      if (to) {
+        ahead = to[i]!.ahead;
+        left = to[i]!.left;
+      } else {
+        const sole = model.feet[i]!;
+        boneMatrixAt(model.bake, sole.bone, fadeRow, soleBone);
+        soleAt.copy(sole.at).applyMatrix4(soleBone);
+        ahead = soleAt.z / METRES_PER_TILE;
+        left = soleAt.x / METRES_PER_TILE;
+      }
+      foot.lands = a.lands;
+      foot.ahead = a.ahead + (ahead - a.ahead) * much;
+      foot.left = a.left + (left - a.left) * much;
+    }
+    out.feet = this.#feet;
+    return out;
   }
 
   begin(): void {
@@ -730,6 +837,7 @@ export class PeopleLayer {
         rider: start((unit.id * 0.618) % 1),
         horse: start((unit.id * 0.382) % 1),
         running: false,
+        steady: 0,
         pace: 0,
         dead: 0,
         loading: -1,
@@ -738,6 +846,7 @@ export class PeopleLayer {
         smoke: null,
         aim: new THREE.Vector3(),
         seen: 0,
+        model: null,
       };
       this.#motion.set(unit.id, m);
     }
@@ -760,6 +869,7 @@ export class PeopleLayer {
     // changes between them keeps his place.
     const key = designOf(unit.kind, unit.profession, unit.good);
     const model = this.kit.people.get(key)!;
+    m.model = model;
     const sets = this.#people.get(key)!;
     const crowd = sets[clothesOf(unit.id, sets.length)]!;
     let body = world;
@@ -770,7 +880,10 @@ export class PeopleLayer {
       if (maybeClip(model.bake, other)) name = other;
     }
     // Quick enough, a walk is a run.
-    m.running = m.running ? unit.speed > WALK_UNDER : unit.speed > RUN_FROM;
+    m.steady = unit.moving
+      ? m.steady + (unit.speed - m.steady) * (1 - Math.exp(-dt / GAIT_EASE))
+      : 0;
+    m.running = m.running ? m.steady > WALK_UNDER : m.steady > RUN_FROM;
     if (m.running && name === 'walk' && unit.kind !== U.samurai) name = 'run';
     if (m.running && name === 'haul') name = 'haulRun';
     // A few steps with it in the arms (render/carryOut.ts).
@@ -828,7 +941,7 @@ export class PeopleLayer {
     // The stride lengthens with the pace, between the two baked.
     const long = unit.moving ? clipsOf(model.bake).long.get(name) : undefined;
     if (long) {
-      const wanted = longShare(name as GaitName, unit.speed);
+      const wanted = longShare(name as GaitName, m.steady);
       m.rider.long =
         m.rider.long < 0
           ? wanted

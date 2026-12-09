@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
 import * as PathLevel from '../sim/ids/pathLevelEnum.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
@@ -38,6 +39,24 @@ function pass(
   return out;
 }
 
+/** Two feet, each `reach` ahead of the body and 0.03 to its side, of one
+ * facing `heading` (north by default: +y). */
+const feet = (
+  phase: number,
+  reach: number,
+  heading = 0,
+  cycle = 1,
+): Footing => ({
+  phase,
+  cycle,
+  heading,
+  feet: [
+    {lands: 0, ahead: reach, left: 0.03},
+    {lands: 0.5, ahead: reach, left: -0.03},
+  ],
+  hoof: false,
+});
+
 describe('footprint planner', () => {
   it('treats first sighting as a position, not a footfall', () => {
     const planner = new FootprintPlanner();
@@ -65,7 +84,7 @@ describe('footprint planner', () => {
 
   it('puts a foot down when and where the drawn gait does', () => {
     const planner = new FootprintPlanner();
-    const footing = (phase: number): Footing => ({phase, cycle: 1, reach: 0.1});
+    const footing = (phase: number): Footing => feet(phase, 0.1);
     pass(planner, [[1, 10, 10, footing(3.8)]]);
     // A fifth of a cycle of ground brings the clock to 4.0: the left heel
     // comes down just as the unit gets there, a reach ahead of it.
@@ -86,8 +105,9 @@ describe('footprint planner', () => {
     const footing = (phase: number): Footing => ({
       phase,
       cycle: 1,
-      reach: 0,
-      hooves: [
+      heading: 0,
+      hoof: true,
+      feet: [
         {lands: 0, ahead: -0.2, left: 0.05},
         {lands: 0.25, ahead: 0.2, left: 0.05},
         {lands: 0.5, ahead: -0.2, left: -0.05},
@@ -107,9 +127,58 @@ describe('footprint planner', () => {
 
   it('leaves no print when a clip jumps back', () => {
     const planner = new FootprintPlanner();
-    const footing = (phase: number): Footing => ({phase, cycle: 1, reach: 0});
+    const footing = (phase: number): Footing => feet(phase, 0);
     pass(planner, [[1, 10, 10, footing(5.9)]]);
     expect(pass(planner, [[1, 10, 10.3, footing(0.2)]])).toHaveLength(0);
+  });
+
+  it('puts the feet where the body faces, not where it goes', () => {
+    const planner = new FootprintPlanner();
+    // Facing east (+x) and carried north: setting off, not yet turned.
+    const east = Math.PI / 2;
+    pass(planner, [[1, 10, 10, feet(3.8, 0.1, east)]]);
+    const [print] = pass(planner, [[1, 10, 10.2, feet(4, 0.1, east)]]);
+    // The left foot: ahead of the body to the east, and on its left, which
+    // is south (the left of one facing north is east, +x).
+    expect(print!.left).toBe(true);
+    expect(print!.x).toBeCloseTo(10.1);
+    expect(print!.y).toBeCloseTo(10.2 - 0.03);
+    expect(print!.yaw).toBeCloseTo(east);
+  });
+
+  it('leaves no prints for a clock that ran on while it stood', () => {
+    const planner = new FootprintPlanner();
+    pass(planner, [[1, 10, 10, feet(3.1, 0)]]);
+    pass(planner, [[1, 10, 10.1, feet(3.2, 0)]]);
+    // It stands, and its clip's clock runs on through an idle: six cycles.
+    planner.begin();
+    planner.shadow(1, 10, 10.1);
+    planner.sweep();
+    // Then a tenth of a cycle of ground, which no footfall is in.
+    expect(pass(planner, [[1, 10, 10.2, feet(9.3, 0)]])).toHaveLength(0);
+    // And walks on: the next footfall is one print.
+    expect(pass(planner, [[1, 10, 10.5, feet(9.6, 0)]])).toHaveLength(1);
+  });
+
+  it('one print a step at the stride drawn, whatever the frames', () => {
+    // Ten cycles of 0.8 tiles, in frames of uneven length.
+    const planner = new FootprintPlanner();
+    const prints: Print[] = [];
+    let y = 10;
+    let phase = 0.25;
+    pass(planner, [[1, 10, y, feet(phase, 0, 0, 0.8)]]);
+    for (let k = 0; phase < 10.25; k++) {
+      const step = 0.01 + 0.03 * ((k * 7) % 5);
+      y += step;
+      phase += step / 0.8;
+      prints.push(...pass(planner, [[1, 10, y, feet(phase, 0, 0, 0.8)]]));
+    }
+    expect(prints).toHaveLength(20);
+    for (const [k, p] of prints.entries()) {
+      // Half a cycle apart, the right first (at the half), feet in turn.
+      expect(p.y).toBeCloseTo(10 + (0.5 * (k + 1) - 0.25) * 0.8);
+      expect(p.left).toBe(k % 2 === 1);
+    }
   });
 
   it('lets a fighter shuffle in place without carpeting the ground', () => {
@@ -210,6 +279,29 @@ describe('footprints on the ground', () => {
     prints.walk(1, 10, 5.5, true);
     prints.end();
     expect(prints.mesh.count).toBeGreaterThan(0);
+  });
+
+  it('draws a right foot, which is the left mirrored, as it does a left', () => {
+    const prints = new Footprints(world(), new Fog(size, 0));
+    prints.begin(1000);
+    prints.walk(1, 2, 5.5, true);
+    prints.end();
+    prints.begin(1016);
+    prints.walk(1, 4, 5.5, true);
+    prints.end();
+    const m = new THREE.Matrix4();
+    const mirrored: boolean[] = [];
+    for (let slot = 0; slot < prints.mesh.count; slot++) {
+      prints.mesh.getMatrixAt(slot, m);
+      mirrored.push(m.determinant() < 0);
+    }
+    // A mirrored print faces the other way: only a material that draws
+    // both faces shows it.
+    expect(mirrored).toContain(true);
+    expect(mirrored).toContain(false);
+    expect((prints.mesh.material as THREE.Material).side).toBe(
+      THREE.DoubleSide,
+    );
   });
 
   it('drops the prints a building later covers', () => {
