@@ -1,0 +1,55 @@
+/**
+ * What each seat does with muskets over a match: when it first holds
+ * gunpowder, when it raises its first musketeer, how many it raises, and how
+ * many shots they fire. Sampled once a second; a musketeer reloads for at
+ * least five, so a shot is missed only when a refill lands in the same second.
+ */
+import * as Good from '../../src/sim/ids/goodIdEnum.ts';
+import * as U from '../../src/sim/ids/unitTypeIdEnum.ts';
+import type {World} from '../../src/sim/world.ts';
+import {isDead} from '../../src/sim/world.ts';
+
+export interface GunSeat {
+  firstPowder: number | undefined;
+  firstMusketeer: number | undefined;
+  raised: number;
+  shots: number;
+}
+
+export class GunTally {
+  readonly seats: GunSeat[];
+  readonly #ammo = new Map<number, number>();
+
+  constructor(seats: number) {
+    this.seats = Array.from({length: seats}, () => ({
+      firstPowder: undefined,
+      firstMusketeer: undefined,
+      raised: 0,
+      shots: 0,
+    }));
+  }
+
+  sample(world: World, tick: number): void {
+    for (const u of world.units.values()) {
+      if (u.kind !== U.musketeer || isDead(u)) continue;
+      const seat = this.seats[u.owner];
+      if (!seat) continue;
+      const before = this.#ammo.get(u.id);
+      if (before === undefined) {
+        seat.raised++;
+        seat.firstMusketeer ??= tick;
+      } else if (u.ammo < before) seat.shots += before - u.ammo;
+      this.#ammo.set(u.id, u.ammo);
+    }
+    for (const b of world.buildings.values()) {
+      const seat = this.seats[b.owner];
+      if (!seat || b.dead || seat.firstPowder !== undefined) continue;
+      if (
+        (b.stock[Good.gunpowder] ?? 0) + (b.inputs[Good.gunpowder] ?? 0) >
+        0
+      ) {
+        seat.firstPowder = tick;
+      }
+    }
+  }
+}

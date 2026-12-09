@@ -35,7 +35,7 @@ export const SPEAR_WALL_ARMOUR = 0.5;
 export const SPEAR_WALL_COUNTER = 3;
 
 export const VOLLEY_RANGE = 6;
-export const VOLLEY_DAMAGE = 60;
+export const VOLLEY_DAMAGE = 80;
 export const VOLLEY_RELOAD_TICKS = seconds(8);
 export const VOLLEY_RELOAD_DRILLED_TICKS = seconds(5);
 export const VOLLEY_HIT_CHANCE = 0.7;
