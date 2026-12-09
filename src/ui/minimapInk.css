@@ -1,0 +1,31 @@
+/* The minimap of the painted scroll (minimapInk.ts): what lies over its
+ * picture, in ink. The frame round it is scroll.css's. */
+.hud[data-look='scroll'] .minimap {
+  /* The picture has a pixel for each of the screen's: nothing to keep
+     square. */
+  canvas {
+    image-rendering: auto;
+  }
+
+  /* The camera's outline: dark ink, with paper round it. */
+  polygon {
+    stroke: #1d1915;
+    stroke-width: 1.4px;
+    stroke-linejoin: round;
+  }
+
+  polygon.halo {
+    stroke: #f4ead2;
+    stroke-width: 3.6px;
+    stroke-opacity: 0.85;
+  }
+
+  /* Where a typhoon is coming down: a ring of vermilion. */
+  .storm {
+    fill: rgb(179 52 29 / 12%);
+    stroke: #b3341d;
+    stroke-width: 2px;
+    stroke-dasharray: 5 3;
+    stroke-linecap: round;
+  }
+}

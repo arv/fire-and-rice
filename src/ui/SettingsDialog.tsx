@@ -3,9 +3,14 @@
  * sound. A native dialog, opened and closed by the browser; every choice
  * takes hold as it is made and is remembered in this browser.
  */
-import type {JSX} from 'solid-js';
+import {For, type JSX} from 'solid-js';
 import {SoundOptions} from '../audio/SoundOptions.tsx';
-import {changeViewSettings, viewSettings} from './viewSettings.ts';
+import {
+  LOOKS,
+  changeViewSettings,
+  viewSettings,
+  type Look,
+} from './viewSettings.ts';
 import './settingsDialog.css';
 
 declare module 'solid-js' {
@@ -17,6 +22,12 @@ declare module 'solid-js' {
 }
 
 export const SETTINGS_DIALOG = 'settings-dialog';
+
+const LOOK_NAMES: Record<Look, string> = {
+  float: 'Floating',
+  scroll: 'Painted scroll',
+  lacquer: 'Black lacquer',
+};
 
 export function SettingsDialog(): JSX.Element {
   return (
@@ -39,6 +50,22 @@ export function SettingsDialog(): JSX.Element {
           />
           Show frames a second
         </label>
+      </fieldset>
+      <fieldset>
+        <legend>Interface</legend>
+        <For each={LOOKS}>
+          {look => (
+            <label>
+              <input
+                type="radio"
+                name="look"
+                checked={viewSettings().look === look}
+                onChange={() => changeViewSettings({look})}
+              />
+              {LOOK_NAMES[look]}
+            </label>
+          )}
+        </For>
       </fieldset>
       <fieldset>
         <legend>Sound</legend>

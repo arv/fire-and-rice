@@ -10,6 +10,11 @@
  * so that the map shows through it. Beside it a compass needle points where
  * north is in the view, and a press on it takes the camera back to look at
  * the headquarters as it did at the start.
+ *
+ * In the painted scroll's look (viewSettings.ts) the picture is drawn in ink
+ * and wash instead (minimapInk.ts), on a canvas with as many pixels as the
+ * screen shows of it. Where it lies, how it turns and what a press on it
+ * means are the same.
  */
 import {For, onCleanup, onMount, Show, type JSX} from 'solid-js';
 import type {SabReader} from '../protocol/sabLayout';
@@ -17,6 +22,8 @@ import {START_HEADING, type MatchView, type ViewWorld} from '../render/viewApi';
 import type {Owner} from '../sim/ids/types';
 import {playMin} from '../sim/map';
 import {Glyph, type GlyphName} from './icons';
+import './minimapInk.css';
+import {INK_HEAT, INK_RESOURCES, InkMinimap} from './minimapInk';
 import {
   HEAT_STEPS,
   minimapSide,
@@ -25,10 +32,12 @@ import {
   tileAt,
   unturned,
   type MinimapOverlay,
+  type MinimapScene,
 } from './minimapPaint';
 import {minimapOverlay, setMinimapOverlay, weather} from './store';
 import {TipButton} from './Tooltip';
 import {TrafficHeat} from './traffic';
+import {viewSettings} from './viewSettings';
 
 /** The match screen's live handles; the minimap reads them on its own
  * clock. */
@@ -94,6 +103,9 @@ const OVERLAYS: readonly {
 const hex = (colour: number): string =>
   `#${colour.toString(16).padStart(6, '0')}`;
 
+/** Whether the picture is the painted scroll's, in ink on paper. */
+const inked = (): boolean => viewSettings().look === 'scroll';
+
 /** What the overlay's colours mean. */
 function Legend(): JSX.Element {
   return (
@@ -107,7 +119,15 @@ function Legend(): JSX.Element {
                 <span>Few carriers</span>
                 <span class="ramp" aria-hidden="true">
                   <For each={HEAT_STEPS}>
-                    {step => <i style={{background: hex(step.colour)}} />}
+                    {(step, at) => (
+                      <i
+                        style={{
+                          background: inked()
+                            ? INK_HEAT[at()]
+                            : hex(step.colour),
+                        }}
+                      />
+                    )}
                   </For>
                 </span>
                 <span>Crowded</span>
@@ -117,7 +137,13 @@ function Legend(): JSX.Element {
             <For each={RESOURCES}>
               {r => (
                 <span>
-                  <i style={{background: hex(r.colour)}} />
+                  <i
+                    style={{
+                      background: inked()
+                        ? INK_RESOURCES[r.node]
+                        : hex(r.colour),
+                    }}
+                  />
                   {r.name}
                 </span>
               )}
@@ -132,6 +158,9 @@ function Legend(): JSX.Element {
 export function Minimap(props: {source: MinimapSource}): JSX.Element {
   let canvas!: HTMLCanvasElement;
   let outline!: SVGPolygonElement;
+  let halo: SVGPolygonElement | undefined;
+  /** The camera's outline as it was last drawn. */
+  let corners = '';
   let needle!: HTMLSpanElement;
   let box!: HTMLDivElement;
   /** How far the minimap is turned: as the camera is. */
@@ -144,24 +173,55 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
     const side = minimapSide(map());
     const picture = context.createImageData(side, side);
     let paintedAt = -Infinity;
-    let corners = '';
     let heading = 0;
     let frame = 0;
     // Kept whether or not it shows, so that turning it on shows the past.
     const traffic = new TrafficHeat(props.source.world.map);
     let shownOverlay: MinimapOverlay['kind'] | null = null;
+    let shownInked = false;
+    const ink = new InkMinimap();
+    // The picture's side on the page, before the box is turned and shrunk.
+    let laidOut = canvas.offsetWidth;
+    const resized = new ResizeObserver(() => {
+      laidOut = canvas.offsetWidth;
+      paintedAt = -Infinity;
+    });
+    // The same side as the screen shows it, were it not turned and shrunk:
+    // the HUD may be drawn smaller than it is laid out (hud.css).
+    const shownSide = (): number => {
+      const drawn = drawnSide(canvas.getBoundingClientRect().width);
+      return drawn > 0 ? drawn / TURNED.scale : laidOut;
+    };
+    resized.observe(canvas);
+    onCleanup(() => resized.disconnect());
     const loop = (now: number): void => {
       const {source} = props;
       traffic.add(source.units.latest, source.viewer, source.units.tick);
       const kind = minimapOverlay();
-      if (now - paintedAt >= PAINT_MS || kind !== shownOverlay) {
+      const inkedNow = inked();
+      if (
+        now - paintedAt >= PAINT_MS ||
+        kind !== shownOverlay ||
+        inkedNow !== shownInked
+      ) {
         paintedAt = now;
         shownOverlay = kind;
-        paintMinimap(picture.data, {
+        shownInked = inkedNow;
+        // Ink has a pixel of its own for each of the screen's, so that its
+        // lines are fine; the other look two to a tile, enlarged.
+        const shown = inkedNow ? shownSide() : laidOut;
+        const pixels = inkedNow
+          ? Math.max(side, Math.round(shown * devicePixelRatio))
+          : side;
+        if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
+        const scene: MinimapScene = {
           map: source.world.map,
           viewer: source.viewer,
           fog: source.fog(),
-          buildings: source.world.buildings.values(),
+          // Gone through more than once by the ink.
+          buildings: {
+            [Symbol.iterator]: () => source.world.buildings.values(),
+          },
           units: source.units.latest,
           overlay:
             kind === 'traffic'
@@ -169,8 +229,21 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
               : kind === 'resources'
                 ? {kind}
                 : undefined,
-        });
-        context.putImageData(picture, 0, 0);
+        };
+        if (inkedNow) {
+          ink.paint(
+            context,
+            scene,
+            {
+              side: pixels,
+              tilePx: (shown * TURNED.scale) / source.world.map.play,
+            },
+            now,
+          );
+        } else {
+          paintMinimap(picture.data, scene);
+          context.putImageData(picture, 0, 0);
+        }
       }
       const next = source
         .viewCorners()
@@ -179,6 +252,7 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
       if (next !== corners) {
         corners = next;
         outline.setAttribute('points', next);
+        halo?.setAttribute('points', next);
       }
       // North is as far to the left of up as the camera has turned right.
       const turned = source.heading();
@@ -194,6 +268,12 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
     onCleanup(() => cancelAnimationFrame(frame));
   });
 
+  /** The turned and shrunk picture's side on the screen, from the width of
+   * the box round it: a square turned by `turn` is |cos| + |sin| of its
+   * side across. */
+  const drawnSide = (boxWidth: number): number =>
+    boxWidth / (Math.abs(Math.cos(turn)) + Math.abs(Math.sin(turn)));
+
   const pointed = (e: PointerEvent): {x: number; y: number} => {
     // The box round the turned square, whose middle is the picture's. The
     // picture is turned and shrunk with the frame it sits in.
@@ -201,9 +281,11 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
     const {across, down} = unturned(
       e.clientX - (rect.left + rect.width / 2),
       e.clientY - (rect.top + rect.height / 2),
-      canvas.offsetWidth,
+      // The side as it is drawn, in the pointer's own pixels: the HUD may be
+      // drawn smaller than it is laid out (hud.css), so not offsetWidth.
+      drawnSide(rect.width),
       turn,
-      TURNED.scale,
+      1,
     );
     return tileAt(map(), across, down);
   };
@@ -278,6 +360,17 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
             }}
           />
           <svg viewBox={`0 0 ${map().play} ${map().play}`} aria-hidden="true">
+            {/* Paper round the ink of the camera's outline, so that it
+                reads over a wash. Only where there is ink. */}
+            <Show when={inked()}>
+              <polygon
+                ref={el => {
+                  halo = el;
+                  el.setAttribute('points', corners);
+                }}
+                class="halo"
+              />
+            </Show>
             <polygon ref={outline} />
             <Show when={weather().typhoon}>
               {storm => (

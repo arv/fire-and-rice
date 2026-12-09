@@ -2,15 +2,24 @@
 import {createSignal} from 'solid-js';
 import {stashGet, stashSet} from '../app/stash.ts';
 
+/** What the match's interface is made of: words floating on the map
+ * (float.css), a painted scroll of paper and ink (scroll.css), or plates of
+ * black lacquer with a gold hairline (lacquer.css). */
+export type Look = 'float' | 'scroll' | 'lacquer';
+
+export const LOOKS: readonly Look[] = ['float', 'scroll', 'lacquer'];
+
 export interface ViewSettings {
   /** Show how many frames a second are being drawn. */
   showFps: boolean;
+  look: Look;
 }
 
 export const SETTINGS_KEY = 'serf-view';
 
 export const DEFAULT_SETTINGS: ViewSettings = {
   showFps: false,
+  look: 'float',
 };
 
 /** What was stored, with anything missing or wrong left at its default. */
@@ -22,9 +31,10 @@ export function parseSettings(stored: string | null): ViewSettings {
   } catch {
     // Not ours, or cut short: the defaults serve.
   }
-  const {showFps} = held;
+  const {showFps, look} = held;
   return {
     showFps: typeof showFps === 'boolean' ? showFps : DEFAULT_SETTINGS.showFps,
+    look: LOOKS.find(known => known === look) ?? DEFAULT_SETTINGS.look,
   };
 }
 

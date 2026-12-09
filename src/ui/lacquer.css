@@ -1,0 +1,496 @@
+/* Black lacquer: the match's third look (viewSettings.ts, `look`). Every
+ * group of controls is a made thing of black lacquer. Everything here is
+ * under `.hud[data-look='lacquer']`, so the other looks read none of it.
+ *
+ * - A plate is lacquer with depth: a body that runs from brown-black to
+ *   black, a band of sheen along its top, a bevel (a light upper edge, a
+ *   dark lower one) and a worn red-brown edge outside it. A large plate has
+ *   a second line, a gilt hairline 4px inside its edge, and its title on a
+ *   band at its head beside a small mark. The largest (a window, the
+ *   policies, a dialog) have gold dust drifting into one corner. Nothing
+ *   else is ornament: no pattern, no fitting on a corner.
+ * - A button is a raised key of lacquer with a gilt edge, which sinks when
+ *   pressed. What is on, or the one to press, is gold leaf with dark words.
+ *   A row in a list is no key: its words alone.
+ * - Words are cream; gold is for titles, icons and fills; vermilion is for
+ *   a warning and for what destroys.
+ * - A title is Shippori Mincho B1; what is read is Fira Sans Condensed, at
+ *   15px, since the whole HUD is drawn at three quarters (hud.css).
+ *
+ * This sheet: the tokens, the plate, the keys, the type, the bars. Other
+ * sheets (policies.css, alerts.css, windows.css and the rest) come after
+ * these, so a rule here wins by naming more, never by coming later. */
+@import './lacquer-top.css';
+@import './lacquer-side.css';
+@import './lacquer-bottom.css';
+@import './lacquer-sheets.css';
+
+.hud[data-look='lacquer'],
+/* Paper redefines the inks on itself (theme.css), and so would undo these
+   on a notice or a tooltip: said again there. */
+.hud[data-look='lacquer'] :is(.paper, .alert, .mission, .offer, .tip) {
+  --ink: #f0e6cc;
+  /* Words that only explain, and words that only label. */
+  --soft: #d6cbb0;
+  --faint: #b0a48a;
+  --gold: #d2ab55;
+  --gold-lit: #f2d98f;
+  --title: #ecd9a0;
+  --on-gold: #17100a;
+  --accent: var(--gold);
+  --on-accent: var(--on-gold);
+  --warn: #f58a76;
+  --vermilion: #b8361f;
+  --good: var(--gold);
+  --leaf: var(--gold);
+  --brass: var(--gold);
+  --gilt: var(--gold);
+  --lacquer: #130e0c;
+  --lacquer-solid: #130e0c;
+  /* The gilt line of a frame, and the fainter one that rules inside it. */
+  --edge: rgb(210 171 85 / 0.6);
+  --line: rgb(210 171 85 / 0.26);
+  /* Under the pointer, and a recess. */
+  --raised: rgb(210 171 85 / 0.13);
+  --well: #080605;
+  --paper: var(--lacquer);
+  --paper-ink: var(--ink);
+  --paper-faint: var(--faint);
+  --paper-warn: var(--warn);
+  --paper-danger: var(--warn);
+  --paper-good: var(--gold);
+  --paper-line: var(--line);
+  --radius: 4px;
+}
+
+.hud[data-look='lacquer'] {
+  /* What floats on the map in the floating look (float.css) lies on a
+     plate here: its inks are the plate's, and its dark edge is not drawn. */
+  --float-ink: var(--ink);
+  --float-gold: var(--gold);
+  --float-edge: transparent;
+  --float-warn: var(--warn);
+  --float-shade-colour: transparent;
+  --float-shade: none;
+
+  --display: 'Shippori Mincho B1', Georgia, serif;
+  --text: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
+
+  /* The body of a plate: a band of sheen along the top, a warm light that
+     falls on it from the upper left, and the lacquer under them. */
+  --plate:
+    linear-gradient(
+      rgb(255 236 200 / 0.1),
+      rgb(255 236 200 / 0.025) 14px,
+      transparent 44px
+    ),
+    radial-gradient(130% 90% at 18% 0%, rgb(150 72 34 / 0.16), transparent 62%),
+    linear-gradient(#1e1512, #0e0a09);
+  /* Its edges: the bevel inside, then the gilt line, the worn red-brown
+     edge and the shadow it casts. */
+  --plate-edge:
+    inset 0 1px 0 rgb(255 236 200 / 0.2), inset 0 -1px 0 rgb(0 0 0 / 0.7),
+    0 0 0 1px #46170f, 0 0 0 2px rgb(0 0 0 / 0.6), 0 10px 24px rgb(0 0 0 / 0.5);
+  /* A key: its body, and its edges up and down. */
+  --key: linear-gradient(#33261e, #1b1410 55%, #130e0b);
+  --key-edge:
+    inset 0 1px 0 rgb(255 236 200 / 0.22), inset 0 -1px 0 rgb(0 0 0 / 0.55),
+    0 1px 0 rgb(0 0 0 / 0.7), 0 2px 4px rgb(0 0 0 / 0.45);
+  --key-down:
+    inset 0 2px 4px rgb(0 0 0 / 0.75), inset 0 0 0 1px rgb(0 0 0 / 0.4);
+  --leaf-fill: linear-gradient(#f4dc93, #d6b05a 42%, #a57f2e);
+  --leaf-edge:
+    inset 0 1px 0 rgb(255 250 225 / 0.7), inset 0 -1px 0 rgb(80 52 8 / 0.55),
+    0 1px 0 rgb(0 0 0 / 0.7), 0 2px 5px rgb(0 0 0 / 0.5);
+  --emboss: 0 1px 0 rgb(0 0 0 / 0.85), 0 -1px 0 rgb(255 236 200 / 0.12);
+  --mon: url('./art/lacquer/mon.svg');
+  --dust: url('./art/lacquer/dust.svg');
+  --sheets: 8px;
+
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  scrollbar-color: var(--edge) transparent;
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+
+  /* No shade at the top and the foot of the screen: a plate needs none. */
+  &::before,
+  &::after {
+    content: none;
+  }
+
+  /* ——— The plate ———
+   * Every panel, and the things that are plates without being one: the two
+   * ends of the top bar, the minimap's mount, the tooltip. */
+  :is(.panel, .figures, .controls, .minimap-dock, .tip):not(.topbar, .minimap) {
+    color: var(--ink);
+    /* A plate that wears something more says so in --plate-body, and one
+       framed twice in --plate-line: a rule of their own would have to
+       outweigh this one. */
+    background: var(--plate-body, var(--plate));
+    border: 1px solid var(--plate-line, var(--edge));
+    border-image: none;
+    border-radius: 6px;
+    box-shadow: var(--plate-edge);
+    pointer-events: auto;
+  }
+
+  /* A large plate is framed twice: a second gilt line inside its edge. */
+  :is(
+    .building-panel,
+    .build-menu,
+    .minimap-dock,
+    .window,
+    .policy-sheet,
+    dialog.panel,
+    .news .offer,
+    .news .mission
+  ) {
+    --plate-line: rgb(0 0 0 / 0.85);
+    outline: 1px solid var(--edge);
+    outline-offset: -5px;
+  }
+
+  /* The largest: gold dust in one corner. */
+  :is(.window, .policy-sheet, dialog.panel) {
+    --plate-body:
+      var(--dust) right 6px bottom 6px / 260px 180px no-repeat, var(--plate);
+  }
+
+  /* Written on a plate, not floating: no dark edge under a letter or an
+     icon. */
+  :is(
+    .topbar,
+    .build-menu,
+    .building-panel,
+    .army,
+    .rail,
+    .groups,
+    .placing,
+    .minimap-tools
+  ) {
+    color: var(--ink);
+    paint-order: normal;
+    -webkit-text-stroke: 0 transparent;
+    text-shadow: none;
+
+    .icon {
+      filter: none;
+    }
+  }
+
+  /* An icon is gold, but where its words warn, and on gold leaf. */
+  .icon {
+    color: var(--gold);
+  }
+
+  :is(
+      .warn,
+      .danger,
+      .missing,
+      .typhoon,
+      .unpaid,
+      .problem,
+      .warning,
+      .tip-note,
+      .violation,
+      .locked,
+      [aria-pressed='true'],
+      [aria-selected='true'],
+      .primary,
+      .yes,
+      .accept,
+      .waiting
+    )
+    .icon {
+    color: inherit;
+  }
+
+  .faint {
+    color: var(--faint);
+  }
+
+  strong,
+  b {
+    font-weight: 600;
+  }
+
+  /* ——— Type ———
+   * A title in the serif, gold, pressed a little into the lacquer; a label
+   * in small capitals; the rest at the HUD's own size. */
+  :is(h1, h2, .season-name, .place) {
+    font-family: var(--display);
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    color: var(--title);
+    text-shadow: var(--emboss);
+  }
+
+  /* A plate's title stands on a band at its head, inside the frame, a
+     small mark before it and a gilt rule under it. */
+  :is(.building-panel > h2, .policy-sheet > header, .window > header),
+  dialog.panel:not(.report) > h1 {
+    margin: -7px -9px 4px;
+    padding: 9px 12px 8px 42px;
+    font-size: 22px;
+    line-height: 26px;
+    text-align: left;
+    background:
+      var(--mon) 11px 50% / 22px 22px no-repeat,
+      linear-gradient(rgb(210 171 85 / 0.16), rgb(210 171 85 / 0.04));
+    border-bottom: 1px solid var(--edge);
+    border-radius: 2px 2px 0 0;
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.75);
+  }
+
+  :is(.window, .policy-sheet) > header button {
+    font-family: var(--text);
+    font-size: 15px;
+    line-height: 20px;
+    text-shadow: none;
+  }
+
+  :is(.window, .policy-sheet) > header :is(h1, h2) {
+    margin: 0;
+    padding: 0;
+    font-size: 22px;
+    line-height: 26px;
+  }
+
+  :is(.building-panel, .policy-sheet, .window, dialog) h3,
+  legend,
+  .good-head,
+  thead th,
+  dialog.end .totals dt {
+    font-family: var(--text);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 15px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  /* No stamp: a seal would be a second colour on the plate. */
+  .seal {
+    display: none;
+  }
+
+  /* ——— Keys ———
+   * A button is raised lacquer with a gilt edge. Under the pointer the
+   * edge is brighter; pressed, it sinks. */
+  button {
+    color: inherit;
+    font-weight: 600;
+    background: var(--key);
+    border: 1px solid rgb(210 171 85 / 0.5);
+    border-image: none;
+    border-radius: 4px;
+    box-shadow: var(--key-edge);
+    text-shadow: none;
+  }
+
+  button:where(:not(.info, .locked, [aria-disabled='true'])):hover {
+    color: inherit;
+    background: linear-gradient(#3e2e24, #221913 55%, #17110d);
+    border-color: var(--gold-lit);
+  }
+
+  button:where(:not(.info, .locked, [aria-disabled='true'])):active {
+    box-shadow: var(--key-down);
+  }
+
+  /* <Info> only tells: no key. A class of its own still dresses it. */
+  button:where(.info) {
+    padding: 0;
+    font-weight: inherit;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  button:where(.info):hover {
+    background: none;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  /* A row in a list, a notice, a card, a way back: words, not a key. Under
+     the pointer it is washed with gold. */
+  :where(
+      .alert,
+      .game-menu,
+      .faces,
+      .sales,
+      .buys,
+      .orders,
+      .targets,
+      .contest ol,
+      .good-list,
+      .army,
+      .rail
+    )
+    button,
+  :where(.window, .policy-sheet) > header button,
+  button.step {
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  :where(
+      .game-menu,
+      .faces,
+      .sales,
+      .buys,
+      .orders,
+      .targets,
+      .contest ol,
+      .good-list,
+      .army,
+      .rail
+    )
+    button:where(:not(.info, .locked, [aria-disabled='true'])):hover,
+  :where(.window, .policy-sheet) > header button:hover,
+  button.step:where(:not([aria-disabled='true'])):hover {
+    background: var(--raised);
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  /* On, chosen, or the one to press: gold leaf, dark words. */
+  button:is([aria-pressed='true'], [aria-selected='true']),
+  button:is([aria-pressed='true'], [aria-selected='true']):hover,
+  :is(dialog.panel, .policy-sheet, .news .offer, .placing)
+    button:is(.primary, .yes, .accept),
+  :is(dialog.panel, .policy-sheet, .news .offer, .placing)
+    button:is(.primary, .yes, .accept):hover {
+    color: var(--on-gold);
+    font-weight: 700;
+    background: var(--leaf-fill);
+    border-color: #6d4f14;
+    box-shadow: var(--leaf-edge);
+  }
+
+  /* What is written on the gold is all dark. Named apart from the rule
+     above, whose long list would outweigh the lists that wash a pressed
+     row instead. */
+  button:is([aria-pressed='true'], [aria-selected='true'], .primary, .yes)
+    :is(.faint, kbd, .hotkey) {
+    color: inherit;
+  }
+
+  button:is([aria-pressed='true'], [aria-selected='true'], .primary, .yes) kbd {
+    background: none;
+    border-color: rgb(23 16 10 / 0.5);
+  }
+
+  /* Not to be had yet: the same raised key, with its words and its gilt
+     edge dimmed. */
+  button.locked {
+    color: var(--faint);
+    border-color: rgb(210 171 85 / 0.28);
+  }
+
+  /* What destroys: vermilion words, a vermilion edge. */
+  :is(.actions, dialog.panel) button.danger,
+  :is(.actions, dialog.panel) button.danger:hover {
+    color: var(--warn);
+    border-color: rgb(245 138 118 / 0.55);
+  }
+
+  :is(.actions, dialog.panel) button.danger:hover {
+    border-color: var(--warn);
+  }
+
+  /* A key's name: a small label sunk into the lacquer. */
+  :is(.panel, .groups, .tip, .placing.panel, .topbar) kbd {
+    padding: 0 5px;
+    font-family: var(--text);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 15px;
+    color: var(--gold);
+    background: var(--well);
+    border: 1px solid rgb(210 171 85 / 0.4);
+    border-radius: 3px;
+    box-shadow: none;
+  }
+
+  /* The letter a chord is waiting for: gold. */
+  .build-menu[data-wants='tab'] .tabs .hotkey,
+  .build-menu[data-wants='building'] .cards .hotkey {
+    color: var(--on-gold);
+    background: var(--gold);
+    box-shadow: 0 0 0 1px var(--gold);
+  }
+
+  /* ——— Bars ———
+   * A recessed well with a gilt cap at each end; the fill is gilt with a
+   * light along its top. */
+  .bar-row > :first-child:not(.bar) {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--faint);
+    white-space: nowrap;
+  }
+
+  .building-panel .bar,
+  .bar {
+    height: 10px;
+    box-sizing: border-box;
+    padding: 0 3px;
+    background:
+      linear-gradient(
+        90deg,
+        var(--gold) 2px,
+        transparent 2px calc(100% - 2px),
+        var(--gold) calc(100% - 2px)
+      ),
+      var(--well);
+    border: 1px solid #000;
+    border-radius: 2px;
+    box-shadow:
+      inset 0 2px 3px rgb(0 0 0 / 0.9),
+      0 1px 0 rgb(255 236 200 / 0.12);
+    overflow: hidden;
+
+    > :is(div, span) {
+      height: 100%;
+      background: linear-gradient(#f6e2a3, #d2ab55 45%, #94722a);
+      border-radius: 0;
+    }
+  }
+
+  .bar-value {
+    font-weight: 700;
+  }
+}
+
+/* A shortcut's letter in its name: a gold line under it. Only where there
+ * are keys: without them hud.css leaves the letter unmarked, and this must
+ * not mark it again. */
+@media (any-pointer: fine) {
+  .hud[data-look='lacquer'] .hotkey,
+  .hud[data-look='lacquer']
+    :is([aria-pressed='true'], [aria-selected='true'])
+    .hotkey {
+    color: inherit;
+    text-decoration: underline 1px;
+    text-decoration-color: var(--gold);
+    text-underline-offset: 3px;
+  }
+
+  .hud[data-look='lacquer']
+    :is([aria-pressed='true'], [aria-selected='true'])
+    .hotkey {
+    text-decoration-color: currentColor;
+  }
+}

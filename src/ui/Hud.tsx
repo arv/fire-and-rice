@@ -78,6 +78,7 @@ import {
 } from './tooltipText';
 import {TopBar} from './TopBar';
 import {offerNews, offersTo} from './vassalView';
+import {viewSettings} from './viewSettings.ts';
 import {WatchPanel} from './WatchPanel';
 
 /** What is done to a button or a spot, in a hint: a finger taps. */
@@ -698,6 +699,7 @@ export function Hud(props: {hooks: HudHooks}): JSX.Element {
     // or a field is left its press: without it a slider cannot be dragged.
     <div
       class="hud"
+      data-look={viewSettings().look}
       data-touch={coarsePointer() ? '' : undefined}
       data-compact={compactScreen() ? '' : undefined}
       onMouseDown={e => {

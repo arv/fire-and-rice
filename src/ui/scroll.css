@@ -1,0 +1,375 @@
+/* The match's other look, "Painted scroll" (viewSettings.ts, chosen in the
+ * settings): ink on cream paper, and one vermilion. Every rule of it is
+ * under `.hud[data-look='scroll']`, here and in the scroll-*.css sheets this
+ * one brings in; the floating look reads none of them (docs/rebuild/hud.md).
+ *
+ * - Every panel is a plain sheet of paper with a torn edge, a light lip
+ *   along its top and a soft shadow under it. Almost no fibre shows.
+ * - Rules are strokes of a brush, heavy where it lands and dry where it
+ *   lifts. A button's outline is a box inked by hand; what is pressed, or
+ *   the one to press, is a block of ink with the paper's colour written on
+ *   it. Under the pointer: a lighter wash, or a brushed line under a word.
+ * - Vermilion is for warnings, the one stamp of a building's trouble, the
+ *   seal on what was chosen and the sun in the season's ring. What destroys
+ *   is ink, not red.
+ * - Wood is the two rollers of the top strip, and nothing else.
+ *
+ * This sheet: the tokens, the paper, the buttons, the type. Other sheets
+ * (policies.css, alerts.css, windows.css and the rest) come after these, so
+ * a rule here wins by naming more, never by coming later. */
+@import './scroll-top.css';
+@import './scroll-side.css';
+@import './scroll-bottom.css';
+@import './scroll-sheets.css';
+
+.hud[data-look='scroll'],
+/* Paper in the floating look redefines the inks on itself (theme.css), and
+   so would undo these on a notice or a tooltip: said again there. */
+.hud[data-look='scroll'] :is(.paper, .alert, .mission, .offer, .tip) {
+  --ink: #1d1915;
+  --faint: #4a3f33;
+  --title: #1d1915;
+  /* Vermilion as a ground, and darker as an ink for words. */
+  --vermilion: #b3341d;
+  --red-ink: #9a2513;
+  --on-ink: #f6eeda;
+  --accent: var(--vermilion);
+  --on-accent: #fbf1dc;
+  --warn: var(--red-ink);
+  --good: var(--ink);
+  --gold: var(--ink);
+  --leaf: var(--ink);
+  --paper: #ebdcb9;
+  --paper-ink: var(--ink);
+  --paper-faint: var(--faint);
+  --paper-warn: var(--red-ink);
+  --paper-danger: var(--red-ink);
+  --paper-good: var(--ink);
+  --paper-line: rgb(29 25 21 / 0.3);
+  --line: rgb(29 25 21 / 0.3);
+  --edge: var(--ink);
+  --brass: var(--ink);
+  --gilt: var(--ink);
+  /* A wash of ink: under the pointer, or a row that is on. */
+  --raised: rgb(29 25 21 / 0.09);
+  --well: transparent;
+  --lacquer: var(--paper);
+  --lacquer-solid: var(--paper);
+  --radius: 2px;
+}
+
+.hud[data-look='scroll'] {
+  /* What floats on the map in the floating look (float.css) is written on
+     paper here: its inks are the paper's, and its dark edge is not drawn. */
+  --float-ink: var(--ink);
+  --float-gold: var(--ink);
+  --float-edge: transparent;
+  --float-warn: var(--red-ink);
+  --float-shade-colour: transparent;
+  --float-shade: none;
+
+  /* Serif. The faces the design was drawn with (Zen Antique for a title,
+     Shippori Mincho B1 to read, Zen Kaku Gothic New for a small label) come
+     first (public/fonts, declared in index.html, Latin only); a system
+     Mincho follows them, and Nunito for the labels. */
+  --display:
+    'Zen Antique', 'Shippori Mincho B1', 'Hiragino Mincho ProN', 'Yu Mincho',
+    'Songti SC', Georgia, serif;
+  --text:
+    'Shippori Mincho B1', 'Hiragino Mincho ProN', 'Yu Mincho', 'Songti SC',
+    Georgia, serif;
+  --label: 'Zen Kaku Gothic New', 'Nunito', system-ui, sans-serif;
+
+  /* What is drawn (src/ui/art/scroll, each from a throwaway script). The
+     torn edge hangs 6px outside the sheet and takes no room; a notice is
+     torn off along its foot. */
+  --deckle: url('./art/scroll/deckle.svg') 16 / 16px / 6px repeat;
+  --tear: url('./art/scroll/tear.svg') 16 / 16px / 6px repeat;
+  --sheet: url('./art/scroll/fibres.svg'), var(--paper);
+  --sheet-shadow:
+    0 2px 3px 2px rgb(10 7 4 / 0.36), 0 9px 14px 2px rgb(6 10 4 / 0.34);
+  --inkbox: url('./art/scroll/box.svg') 12 / 12px / 1px stretch;
+  --inkbox-paper: url('./art/scroll/box-paper.svg') 12 / 12px / 1px stretch;
+  --inkblock: url('./art/scroll/block.svg') 12 fill / 12px / 1px stretch;
+  --stamp: url('./art/scroll/stamp.svg') 12 fill / 12px / 2px stretch;
+  --rule: url('./art/scroll/rule.svg');
+  --vrule: url('./art/scroll/vrule.svg');
+  --flick: url('./art/scroll/flick.svg');
+  --under: url('./art/scroll/under.svg');
+  --brush: var(--rule);
+  /* A corner inked by hand is not quite round. */
+  --hand: 3px 2px 4px 2px / 2px 4px 2px 3px;
+  --sheets: 14px;
+
+  line-height: 1.3;
+  scrollbar-color: rgb(29 25 21 / 0.4) transparent;
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+
+  /* No shade at the top and the foot of the screen: paper needs none. */
+  &::before,
+  &::after {
+    content: none;
+  }
+
+  /* ——— Paper ———
+   * Every panel, and the few things that are sheets without being one: the
+   * two halves of the top strip, the minimap's mount, the tooltip. The bar
+   * itself and the turned map are not: they lie on those. */
+  :is(.panel, .figures, .controls, .minimap-dock, .tip):not(.topbar, .minimap) {
+    color: var(--ink);
+    background: var(--sheet);
+    border: 1px solid transparent;
+    border-image: var(--deckle);
+    border-radius: 0;
+    box-shadow: var(--sheet-shadow);
+    pointer-events: auto;
+  }
+
+  /* Written, not floating: no dark edge under a letter or an icon. */
+  :is(
+    .topbar,
+    .build-menu,
+    .building-panel,
+    .army,
+    .rail,
+    .groups,
+    .placing,
+    .minimap-tools
+  ) {
+    color: var(--ink);
+    paint-order: normal;
+    -webkit-text-stroke: 0 transparent;
+    text-shadow: none;
+
+    .icon {
+      filter: none;
+    }
+  }
+
+  .faint {
+    color: var(--faint);
+  }
+
+  strong,
+  b {
+    font-weight: 700;
+  }
+
+  /* ——— Type ———
+   * A title in the display face, large, over a short flick of the brush; a
+   * small label in the plain face, in sentence case. Everything else is the
+   * serif at the HUD's own size. */
+  :is(h1, h2, .season-name, .place) {
+    font-family: var(--display);
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    color: var(--ink);
+    text-shadow: none;
+  }
+
+  :is(.window, dialog, .policy-sheet, .building-panel) :is(h1, h2) {
+    font-size: 30px;
+    line-height: 32px;
+    padding-bottom: 8px;
+    text-align: left;
+    background: var(--flick) no-repeat 0 100% / 64px 7px;
+  }
+
+  :is(h3, legend, .card-name) {
+    font-family: var(--text);
+    letter-spacing: 0;
+    color: var(--ink);
+  }
+
+  /* A seal beside a heading would be a second red on the sheet. The end of
+     the match keeps its one: the result is stamped. */
+  .seal {
+    display: none;
+  }
+
+  dialog.end .seal {
+    display: inline-grid;
+    font-size: 15px;
+    background: var(--vermilion);
+    box-shadow: none;
+  }
+
+  /* ——— Buttons ———
+   * A box inked by hand, as a border image: it lies over the button's own
+   * edge and takes no room. */
+  button {
+    color: inherit;
+    font-weight: 700;
+    background: none;
+    border: 1px solid transparent;
+    border-image: var(--inkbox);
+    border-radius: var(--hand);
+    text-shadow: none;
+  }
+
+  button:where(:not(.info, .locked, [aria-disabled='true'])):hover {
+    color: inherit;
+    background: var(--raised);
+    border-color: transparent;
+  }
+
+  /* <Info> only tells: no box. A class of its own still dresses it. */
+  button:where(.info) {
+    padding: 0;
+    font-weight: inherit;
+    border: 0;
+    border-image: none;
+    border-radius: 0;
+  }
+
+  button:where(.info):hover {
+    background: none;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  /* A word or a sign that is pressed has no box: under the pointer a
+     brushed line is drawn under it. */
+  :where(
+      .tabs,
+      .controls,
+      .minimap-tools,
+      .army,
+      .rail,
+      .groups,
+      .alert,
+      .game-menu,
+      .faces,
+      .sales,
+      .buys,
+      .orders,
+      .targets,
+      .contest ol,
+      .good-list,
+      .pages
+    )
+    button,
+  :where(.window, .policy-sheet) > header button,
+  button.building-card {
+    border-image: none;
+  }
+
+  :is(.tabs, .controls, .minimap-tools, .army, .pages)
+    button:where(:not(.info, .locked, [aria-disabled='true'])):hover,
+  :is(.window, .policy-sheet) > header button:hover {
+    background: var(--under) no-repeat 50% calc(100% - 2px) / calc(100% - 10px)
+      3px;
+  }
+
+  /* Pressed, chosen, or the one to press: a block of ink, the paper's
+     colour written on it. */
+  button:is([aria-pressed='true'], [aria-selected='true']),
+  button:is([aria-pressed='true'], [aria-selected='true']):hover,
+  :is(dialog.panel, .policy-sheet, .news .offer, .placing)
+    button:is(.primary, .yes, .accept),
+  :is(dialog.panel, .policy-sheet, .news .offer, .placing)
+    button:is(.primary, .yes, .accept):hover {
+    color: var(--on-ink);
+    background: none;
+    border-color: transparent;
+    border-image: var(--inkblock);
+  }
+
+  /* What is written on the block is all in the paper's colour. Named
+     apart from the rule above, whose long list would outweigh the lists
+     that wash a pressed row instead. */
+  button:is([aria-pressed='true'], [aria-selected='true'], .primary, .yes)
+    :is(.faint, kbd, .hotkey) {
+    color: inherit;
+  }
+
+  button:is([aria-pressed='true'], [aria-selected='true'], .primary, .yes) kbd {
+    box-shadow: inset 0 0 0 1px rgb(246 238 218 / 0.6);
+  }
+
+  /* Not to be had yet: the same box, its words faint. */
+  button.locked {
+    color: var(--faint);
+    background: none;
+  }
+
+  /* What destroys is ink, like the rest. */
+  :is(.actions, dialog.panel, .game-menu) button.danger,
+  :is(.actions, dialog.panel) button.danger:hover {
+    color: var(--ink);
+    border-color: transparent;
+  }
+
+  .actions button.danger:hover {
+    background: var(--raised);
+  }
+
+  /* A key is a small outlined label, not a cap. */
+  :is(.panel, .groups, .tip, .placing.panel) kbd {
+    padding: 0 4px;
+    font-family: var(--label);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 14px;
+    color: var(--faint);
+    background: none;
+    border: 0;
+    border-radius: 2px;
+    box-shadow: inset 0 0 0 1px rgb(29 25 21 / 0.5);
+  }
+
+  /* The letter a chord is waiting for: a block of ink. */
+  .build-menu[data-wants='tab'] .tabs .hotkey,
+  .build-menu[data-wants='building'] .cards .hotkey {
+    color: var(--on-ink);
+    background: var(--ink);
+    box-shadow: 0 0 0 1px var(--ink);
+  }
+
+  /* ——— Bars ———
+   * One dry stroke of the brush over a faint line: solid ink, and the
+   * brush running out over its last 16px. */
+  /* What a bar measures: a small label, on one line. */
+  .bar-row > :first-child:not(.bar) {
+    font-family: var(--label);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--faint);
+    white-space: nowrap;
+  }
+
+  .building-panel .bar,
+  .bar {
+    height: 10px;
+    background: linear-gradient(rgb(29 25 21 / 0.38) 0 0) 0 55% / 100% 1.3px
+      no-repeat;
+    border-radius: 0;
+    box-shadow: none;
+
+    > div {
+      background:
+        url('./art/scroll/tail.svg') right 0 / min(16px, 100%) 100% no-repeat,
+        linear-gradient(var(--ink) 0 0) 0 2.2px / calc(100% - 15px) 5.8px
+          no-repeat;
+    }
+  }
+}
+
+/* A shortcut's letter in its name: the line under it, in the name's own
+ * ink. Only where there are keys: without them hud.css leaves the letter
+ * unmarked, and this must not mark it again. */
+@media (any-pointer: fine) {
+  .hud[data-look='scroll'] .hotkey,
+  .hud[data-look='scroll']
+    :is([aria-pressed='true'], [aria-selected='true'])
+    .hotkey {
+    color: inherit;
+    text-decoration: underline 1.5px;
+    text-underline-offset: 2px;
+  }
+}
