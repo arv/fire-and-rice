@@ -551,7 +551,7 @@ export function buildingDef(id: BuildingTypeId): BuildingDef {
 
 /** The forester plants one tree this often: 8 s, not 12.5, to make up for
  * most of the faster felling, 16 s (Erik, 2026-12-09). Headless matches still
- * ended with woods 2 to 3 points thinner at minute 25. */
+ * ended with woods 3 to 4 points thinner at minute 25. */
 export const FORESTER_PLANT_TICKS = seconds(8);
 /** A planted sapling is a mature tree after this long. */
 export const TREE_MATURE_TICKS = seconds(3 * 60);
