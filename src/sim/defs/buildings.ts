@@ -148,7 +148,7 @@ function gather(
     inputs: {},
     outputs,
     ticks,
-    gather: work ? {node, radius, work} : {node, radius},
+    gather: work === undefined ? {node, radius} : {node, radius, work},
     ...(winterTicks ? {winterTicks} : {}),
   };
 }
