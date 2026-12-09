@@ -20,6 +20,9 @@
  *                          corner
  *   on=from|site|store|gather  what the camera looks at (its door)
  *   distance=9             the camera's distance
+ *   season=1.5             the time of year it starts at, in seasons from
+ *                          the first spring: 1.5 is high summer, 3.5 deep
+ *                          winter, with snow lying
  *   speed=1                ticks a publish, as the game's speed
  *   manual=1               time stands still until window.haul.step() moves
  *                          it, for filming frame by frame
@@ -62,8 +65,8 @@ function amounts(text: string): GoodAmounts {
 }
 
 const {world, hq, at} = village(Number(params.get('settlers') ?? 3));
-// High summer, with no snow left.
-world.tick = Math.round(SEASON_TICKS * 1.5);
+// High summer, with no snow left, unless another time of year is asked for.
+world.tick = Math.round(SEASON_TICKS * Number(params.get('season') ?? 1.5));
 if (params.has('stock')) hq.stock = amounts(params.get('stock')!);
 for (let i = 0; i < Number(params.get('horses') ?? 0); i++) {
   spawnUnit(world, U.packHorse, 0, at.x + 4.5 + i, at.y + 5.5);

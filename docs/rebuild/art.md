@@ -1108,8 +1108,9 @@ on it**):
   straw shoe, and is multiplied over the ground, so a print is the ground's
   own colour with a lit and a shaded wall. Dark and earthy in turf, crisp in
   earth, deep in mud, blue-shaded in snow, where it lasts 90 s and fills in
-  as snow falls. They are drawn 1.3 times life size (`PRINT_SCALE`): at life
-  size they are lost in the turf's paint.
+  as snow falls. They are drawn at life size, the sole as long as the foot
+  that made it (Erik, 2026-12-08): faint in turf, plain in earth, mud and
+  snow.
 - A print lands when and where the drawn foot does: `PeopleLayer.footing`
   gives each walker's gait clock and stride, and each hoof's beat for pack
   horses and samurai. Someone out of view keeps a guessed stride. Before,

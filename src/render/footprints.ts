@@ -3,9 +3,12 @@
  * pressed into the ground and fading. The ground remembers everyone's
  * passing, and where an army marches the width and density of the trail says
  * how big it was. Purely a view thing: prints are stamped from the same
- * interpolated positions the people are drawn at, and at the moments their
+ * interpolated positions the people are drawn at, at the moments their
  * drawn feet come down (art/gait.ts): the left heel at each whole cycle of
- * the gait, the right half a cycle on, each hoof at its own beat.
+ * the gait, the right half a cycle on, each hoof at its own beat; and where
+ * the drawn foot is then, by the way the body is drawn facing, which is not
+ * always the way it goes: one setting off or rounding a corner is still
+ * turning.
  *
  * A print is a dent, not a stain. Its picture holds the dent's shape, and it
  * is laid over the ground by multiplying what is drawn there, so it is the
@@ -54,20 +57,22 @@ const STALE_GAP_S = 5;
 /** Tiles a gait cycle covers when the feet's own clock is not known (one
  * walking out of sight): a carrier's run at the sim's pace. */
 export const GUESS_CYCLE = 0.75;
-/** Each foot lands this far to its side of the line of march, in tiles: a
- * runner's feet fall nearly on one line. */
+/** Each foot of one that was not drawn lands this far to its side of the
+ * line of march, in tiles: a runner's feet fall nearly on one line. */
 const FOOT_OFFSET = 0.026;
+/** How much more of its gait than the ground it covered asks for a unit may
+ * be found to have gone through and still have walked it: past that the
+ * clock ran on without it (it stood, worked or fought), and only the ground
+ * covered counts. */
+const CLOCK_SLACK = 1.5;
 /** The print quads, in tiles (4 m): a straw sandal (waraji) about 25 cm by
  * 10 cm, a horse's straw shoe about 14 cm round, each with a margin for the
  * earth pushed up round it. True to the size of the feet, as the people are
  * true to theirs. */
-/** How much larger than life a print is drawn, to be seen from the game's
- * camera. */
-export const PRINT_SCALE = 1.3;
-const SANDAL_W = 0.04 * PRINT_SCALE;
-const SANDAL_L = 0.085 * PRINT_SCALE;
-const HOOF_W = 0.05 * PRINT_SCALE;
-const HOOF_L = 0.054 * PRINT_SCALE;
+const SANDAL_W = 0.04;
+const SANDAL_L = 0.085;
+const HOOF_W = 0.05;
+const HOOF_L = 0.054;
 /** Above the ground, under everything that stands on it. */
 const LIFT = 0.01;
 /** A birth date that kills a print: the fade then holds it at nothing until
@@ -82,9 +87,10 @@ const ON_TRAIL_KEEP = 0.5;
 /** Where the sun is, as in matchView.ts: a low sun from the west-south-west. */
 const SUN = new THREE.Vector3(-0.8, SUN_HEIGHT, 0.55).normalize();
 
-/** One hoof of a horse: when in its cycle it comes down, and where it lands
- * from the horse's middle, in tiles: ahead, and to the left. */
-export interface Hoof {
+/** One foot or hoof: when in its cycle it comes down, and where the middle
+ * of its print is then from the middle of the one it carries, in tiles:
+ * ahead, and to the left, by the way the body faces. */
+export interface Footfall {
   lands: number;
   ahead: number;
   left: number;
@@ -92,19 +98,27 @@ export interface Hoof {
 
 /**
  * How a unit's feet were drawn going this frame (art/peopleLayer.ts): the
- * clock its clip plays by, in cycles, with the left heel down at each whole
- * one, and what one cycle covers.
+ * clock its clip plays by, in cycles, what one cycle covers, the way its
+ * body was drawn facing, and each foot's fall.
  */
 export interface Footing {
   phase: number;
   /** Tiles one cycle covers. */
   cycle: number;
-  /** How far ahead of the body a foot is put down, in tiles: where the
-   * middle of its print is. */
-  reach: number;
-  /** A horse's hooves, in place of two feet. */
-  hooves?: readonly Hoof[];
+  /** The way the body faces, in radians from +y toward +x: what its feet
+   * are ahead and to the left by, and the way they point. */
+  heading: number;
+  /** The left foot and the right, or a horse's hooves. */
+  feet: readonly Footfall[];
+  /** They are hooves. */
+  hoof: boolean;
 }
+
+/** The feet of one that was not drawn: under it, either side of its way. */
+const UNSEEN_FEET: readonly Footfall[] = [
+  {lands: 0, ahead: 0, left: FOOT_OFFSET},
+  {lands: 0.5, ahead: 0, left: -FOOT_OFFSET},
+];
 
 /** One print to place: centred at (x, y), heading `yaw`, `left` foot or not,
  * a hoof or not. */
@@ -123,6 +137,8 @@ interface Tracker {
   phase: number;
   drawn: boolean;
   cycle: number;
+  /** It stood here: its next move starts its strides, and marks nothing. */
+  stood: boolean;
   epoch: number;
 }
 
@@ -161,20 +177,39 @@ export class FootprintPlanner {
         phase: footing?.phase ?? 0,
         drawn: !!footing,
         cycle: footing?.cycle ?? GUESS_CYCLE,
+        stood: false,
         epoch: this.#epoch,
       });
       return;
     }
     t.epoch = this.#epoch;
+    if (t.stood) {
+      // Setting off: its feet were down already where it stood, whatever
+      // its clip's clock says of this first moment.
+      t.stood = false;
+      t.x = x;
+      t.y = y;
+      if (footing) {
+        t.phase = footing.phase;
+        t.cycle = footing.cycle;
+      }
+      t.drawn = !!footing;
+      return;
+    }
     const dx = x - t.x;
     const dy = y - t.y;
     const dist = Math.hypot(dx, dy);
     const cycle = footing?.cycle ?? t.cycle;
     let from = t.phase;
     const to = footing ? footing.phase : from + dist / cycle;
-    // Coming into sight, the drawn clock takes over from the guessed one
-    // as though it had run all along.
-    if (footing && !t.drawn) from = to - dist / cycle;
+    // The feet take the ground covered and no more. Coming into sight, the
+    // drawn clock takes over from the guessed one as though it had run all
+    // along; and a clock that ran on while its owner stood, worked or
+    // fought has not walked those cycles.
+    if (footing) {
+      const walked = dist / cycle;
+      from = t.drawn ? Math.max(from, to - walked * CLOCK_SLACK) : to - walked;
+    }
     t.x = x;
     t.y = y;
     t.phase = to;
@@ -182,35 +217,34 @@ export class FootprintPlanner {
     t.cycle = cycle;
     // A clip that jumped back (a fight's blow) or a step too small to aim.
     if (to <= from || dist < 1e-4) return;
-    const yaw = Math.atan2(dx, dy);
-    const fx = dx / dist;
-    const fy = dy / dist;
-    const at = (beat: number, ahead: number, left: number): void => {
-      // Where the body was as the foot came down, between the two frames.
-      const share = (beat - from) / (to - from);
-      const bx = x - dx * (1 - share) + fx * ahead + fy * left;
-      const by = y - dy * (1 - share) + fy * ahead - fx * left;
-      stamp(bx, by, yaw, left > 0, footing?.hooves !== undefined);
-    };
+    // The feet are where the body is drawn facing; one not drawn faces the
+    // way it goes.
+    const yaw = footing ? footing.heading : Math.atan2(dx, dy);
+    const fx = Math.sin(yaw);
+    const fy = Math.cos(yaw);
+    const feet = footing?.feet ?? UNSEEN_FEET;
+    const hoof = footing?.hoof === true;
+    const most = MAX_PRINTS_PER_STEP * (hoof ? 2 : 1);
     let made = 0;
-    if (footing?.hooves) {
-      // Last first, so a long hop keeps the prints nearest the horse.
-      for (let n = Math.floor(to); n >= Math.floor(from) - 1; n--) {
-        for (const h of footing.hooves) {
-          const beat = n + h.lands;
-          if (beat <= from || beat > to) continue;
-          if (made++ >= MAX_PRINTS_PER_STEP * 2) return;
-          at(beat, h.ahead, h.left);
-        }
+    // The latest first, so that a long hop drops the middle, not the end,
+    // and keeps the prints nearest the one that made them.
+    for (let n = Math.floor(to); n >= Math.floor(from) - 1; n--) {
+      // Within a cycle the later footfall first.
+      for (let i = feet.length - 1; i >= 0; i--) {
+        const foot = feet[i]!;
+        const beat = n + foot.lands;
+        if (beat <= from || beat > to) continue;
+        if (made++ >= most) return;
+        // Where the body was as the foot came down, between the two frames.
+        const back = 1 - (beat - from) / (to - from);
+        stamp(
+          x - dx * back + fx * foot.ahead + fy * foot.left,
+          y - dy * back + fy * foot.ahead - fx * foot.left,
+          yaw,
+          foot.left > 0,
+          hoof,
+        );
       }
-      return;
-    }
-    const reach = footing?.reach ?? 0;
-    // A footfall at every half cycle, the left on the whole ones; the
-    // latest first, so that a long hop drops the middle, not the end.
-    for (let k = Math.floor(to * 2); k > from * 2; k--) {
-      if (made++ >= MAX_PRINTS_PER_STEP) return;
-      at(k / 2, reach, (k & 1) === 0 ? FOOT_OFFSET : -FOOT_OFFSET);
     }
   }
 
@@ -220,6 +254,7 @@ export class FootprintPlanner {
     if (t) {
       t.x = x;
       t.y = y;
+      t.stood = true;
       t.epoch = this.#epoch;
     } else {
       this.#trackers.set(id, {
@@ -228,6 +263,7 @@ export class FootprintPlanner {
         phase: 0,
         drawn: false,
         cycle: GUESS_CYCLE,
+        stood: true,
         epoch: this.#epoch,
       });
     }
@@ -504,6 +540,9 @@ export class Footprints {
       vertexShader: VERTEX,
       fragmentShader: FRAGMENT,
       transparent: true,
+      // A right foot's print is the left's mirrored, which turns its face
+      // about: drawn from one side only, no right foot left a print.
+      side: THREE.DoubleSide,
       // The ground twice over, times the print: 0.5 leaves it as it was.
       blending: THREE.CustomBlending,
       blendEquation: THREE.AddEquation,
@@ -678,11 +717,9 @@ export class Footprints {
       )
       .normalize();
     slope.setFromUnitVectors(UP, normal);
-    // A little splay, toes out, and size, keyed to the slot, so a column
-    // reads as many feet rather than a stencilled line.
-    const splay = hoof
-      ? 0
-      : (left ? 0.12 : -0.12) + (hash2(slot, 611) - 0.5) * 0.2;
+    // The way the foot points, a hair off, and its size, keyed to the slot,
+    // so that a column reads as many feet rather than a stencilled line.
+    const splay = hoof ? 0 : (hash2(slot, 611) - 0.5) * 0.1;
     turn.setFromAxisAngle(AXIS_Y, yaw + splay);
     dummy.position.set(px, h + LIFT, pz);
     dummy.quaternion.copy(slope).multiply(turn);
