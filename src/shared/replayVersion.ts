@@ -131,7 +131,7 @@
  * first. It waits for no second good.
  *
  * 136: musket volleys deal 80 damage (was 60), and a building with a
- * garrison keeps 2 gunpowder (was 6), so that powder reaches musketeers
+ * garrison keeps 3 gunpowder (was 6), so that powder reaches musketeers
  * (Erik, 2026-12-09).
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
