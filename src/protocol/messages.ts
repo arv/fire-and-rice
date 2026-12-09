@@ -67,6 +67,9 @@ export interface BuildingSnap {
    * building (and for a rival's). */
   workX: number;
   workY: number;
+  /** A quarry's shares of its trips: rock and sulfur vent. */
+  mixStone: number;
+  mixSulfur: number;
   upgrade: UpgradeId | 0;
   /** Upgrades installed. */
   upgrades: UpgradeId[];

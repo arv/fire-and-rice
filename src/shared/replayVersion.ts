@@ -141,8 +141,13 @@
  * to them (sim/ai/policies.ts). Playback runs no brain, but the golden
  * match's seats now choose, so the golden changes.
  *
- * 140: the prestige goal is 200, not 300 (Erik, 2026-12-09). (139 is
- * taken by the faster felling, PR #22.)
+ * 139: a quarry shares its trips between rock and sulfur vent by two whole
+ * numbers its owner sets (setQuarryMix, command 30): one to three is a trip
+ * to the rock for three to the vent. It used to take the vent only when the
+ * rock was out of reach, so a quarry in reach of both never worked sulfur;
+ * now every quarry opens at one to one (Erik, 2026-12-09).
+ *
+ * 140: the prestige goal is 200, not 300 (Erik, 2026-12-09).
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.

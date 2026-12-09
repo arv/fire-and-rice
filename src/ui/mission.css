@@ -6,7 +6,7 @@
   pointer-events: auto;
 
   summary {
-    cursor: pointer;
+    cursor: var(--cur-pointer, pointer);
     font-weight: bold;
   }
 

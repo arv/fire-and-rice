@@ -202,6 +202,11 @@ const GLYPHS = {
 
 export type GlyphName = keyof typeof GLYPHS;
 
+/** A glyph's path data, for drawing it outside a component (cursorArt.ts). */
+export function glyphPaths(name: GlyphName): readonly string[] {
+  return GLYPHS[name];
+}
+
 /** Whether the icons under it are drawn with a brush. */
 const Brushed = createContext<() => boolean>(() => false);
 
