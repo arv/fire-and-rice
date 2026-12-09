@@ -10,6 +10,7 @@
  * are sampled too: a body stays CORPSE_TICKS (five seconds), so a musketeer
  * that fires or is raised and then dies within the second still counts.
  */
+import {VOLLEY_RELOAD_DRILLED_TICKS} from '../../src/sim/defs/combat.ts';
 import * as Good from '../../src/sim/ids/goodIdEnum.ts';
 import * as U from '../../src/sim/ids/unitTypeIdEnum.ts';
 import type {World} from '../../src/sim/world.ts';
@@ -25,6 +26,7 @@ export class GunTally {
   readonly seats: GunSeat[];
   /** Each musketeer's ability clock at the last sample. */
   readonly #clock = new Map<number, number>();
+  #lastTick: number | undefined;
 
   constructor(seats: number) {
     this.seats = Array.from({length: seats}, () => ({
@@ -36,6 +38,14 @@ export class GunTally {
   }
 
   sample(world: World, tick: number): void {
+    // Two shots between samples would show as one rise of the clock.
+    if (
+      this.#lastTick !== undefined &&
+      tick - this.#lastTick >= VOLLEY_RELOAD_DRILLED_TICKS
+    ) {
+      throw new Error(`samples ${tick - this.#lastTick} ticks apart`);
+    }
+    this.#lastTick = tick;
     for (const u of world.units.values()) {
       if (u.kind !== U.musketeer) continue;
       const seat = this.seats[u.owner];
