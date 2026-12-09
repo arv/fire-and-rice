@@ -845,10 +845,7 @@ function rest(field: Field): SimCommand[] {
   const home = homeOf(ctx);
   // A warrior-farmer keeps ashigaru in the strongholds by its paddies.
   const posts = farmPosts(ctx);
-  const guardOf = (b: Building, held: readonly Unit[]): number =>
-    posts.includes(b)
-      ? Math.min(FARM_GUARD, held.filter(u => u.kind === U.ashigaru).length)
-      : 0;
+  const isGuard = (u: Unit): boolean => u.kind === U.ashigaru;
   const shelters = ctx.census.buildings
     .filter(b => b.state === State.built && buildingDef(b.type).garrison > 0)
     .sort(
@@ -861,16 +858,17 @@ function rest(field: Field): SimCommand[] {
   for (const b of shelters) {
     const held = field.inside.get(b.id) ?? [];
     // They leave healthiest first, so only the leading run of those who are
-    // done can be called out.
+    // done can be called out, and it ends at the first of the farm guard.
+    let guards = posts.includes(b) ? held.filter(isGuard).length : Infinity;
     let done = 0;
     while (done < held.length) {
       const u = held[done]!;
       if (health(u) < AI_HEALED || rises(u) || (empty(u) && holdsPowder(b))) {
         break;
       }
+      if (isGuard(u) && guards-- <= FARM_GUARD) break;
       done++;
     }
-    done = Math.min(done, held.length - guardOf(b, held));
     if (done > 0) {
       out.push({
         kind: K.ungarrison,

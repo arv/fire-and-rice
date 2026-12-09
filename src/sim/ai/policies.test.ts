@@ -233,6 +233,26 @@ describe('warrior-farmers', () => {
     expect(calledOut(Policy.warriorClass)).toBe(7);
   });
 
+  it('calls out no ashigaru of the five, whoever else is in with them', () => {
+    const {world, fort, ids} = farm(Policy.warriorFarmers, Policy.guilds);
+    const guest = muster(world, 0, 34, 40, 1, U.samurai);
+    // All are fit, so they leave by id: the ashigaru first.
+    const inside = [...ids.slice(0, 5), ...guest].map(id => {
+      const u = world.units.get(id)!;
+      u.inside = true;
+      u.homeId = fort.id;
+      return u;
+    });
+    const count = Math.max(
+      0,
+      ...orders(world).map(c =>
+        c.kind === K.ungarrison && c.buildingId === fort.id ? c.count : 0,
+      ),
+    );
+    const leaving = inside.slice(0, count);
+    expect(leaving.filter(u => u.kind === U.ashigaru)).toEqual([]);
+  });
+
   it('is left to warrior-farmers: a warrior class keeps its army in the field', () => {
     const {world, fort} = farm(Policy.warriorClass, Policy.guilds);
     expect(garrisoned(orders(world), fort)).toEqual([]);
