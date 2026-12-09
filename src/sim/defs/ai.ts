@@ -236,14 +236,15 @@ const HARD_BUILD_ORDER: readonly AiPlanStep[] = [
   domain(B.shrine, 1),
   domain(B.sakeBrewery, 1),
   // The line for muskets, once a castle has opened the third tier: a quarry
-  // on a sulfur vent, a powder mill, and a harbour to buy saltpetre from with
-  // the coin the market has made.
+  // on a sulfur vent, a harbour to buy saltpetre from with the coin the
+  // market has made, and a powder mill. The harbour goes before the mill:
+  // saltpetre comes last of the three, by boat (Erik, 2026-12-09).
   province(B.woodcutter, 6),
   province(B.forester, 4),
   province(B.charcoalKiln, 3),
   province(B.quarry, 3, true),
-  province(B.powderMill, 1),
   province(B.harbour, 1),
+  province(B.powderMill, 1),
 ];
 
 /**

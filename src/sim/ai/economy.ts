@@ -623,10 +623,12 @@ function isTimeFor(ctx: AiContext, type: BuildingTypeId): boolean {
       return census.workers >= 10;
     case B.sakeBrewery:
       return amount(ctx, Good.rice) >= AI_BREWERY_RICE;
-    case B.powderMill:
-      return isManned(census, B.quarry) && allOf(census, B.market).length > 0;
+    // Saltpetre comes last of the mill's three goods, by boat: the harbour
+    // that buys it goes first.
     case B.harbour:
-      return allOf(census, B.powderMill).length > 0;
+      return isManned(census, B.quarry) && allOf(census, B.market).length > 0;
+    case B.powderMill:
+      return allOf(census, B.harbour).length > 0;
     default:
       return true;
   }
