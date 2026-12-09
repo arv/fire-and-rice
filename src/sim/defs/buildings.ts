@@ -189,7 +189,8 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     cost: logs(2),
     movableArea: true,
     radius: 6,
-    recipes: [gather(Node.tree, 6, {[Good.log]: 1}, seconds(20))],
+    // 16 s, not 20: wood held every economy back (Erik, 2026-12-09).
+    recipes: [gather(Node.tree, 6, {[Good.log]: 1}, seconds(16))],
   }),
   building({
     id: B.charcoalKiln,
@@ -540,8 +541,9 @@ export function buildingDef(id: BuildingTypeId): BuildingDef {
   return BUILDING_DEFS[id - 1]!;
 }
 
-/** The forester plants one tree this often. */
-export const FORESTER_PLANT_TICKS = seconds(12.5);
+/** The forester plants one tree this often: 8 s, not 12.5, to keep the
+ * woods as thick as before when felling became 16 s (Erik, 2026-12-09). */
+export const FORESTER_PLANT_TICKS = seconds(8);
 /** A planted sapling is a mature tree after this long. */
 export const TREE_MATURE_TICKS = seconds(3 * 60);
 /** The scribe surveys one paddy in this long, once. */

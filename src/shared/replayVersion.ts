@@ -134,7 +134,11 @@
  * garrison keeps 3 gunpowder (was 6), so that powder reaches musketeers
  * (Erik, 2026-12-09).
  *
+ * 137: a woodcutter fells a tree in 16 s (was 20), and a forester plants
+ * one every 8 s (was 12.5), so that wood holds back less without thinning
+ * the woods (Erik, 2026-12-09).
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 136;
+export const REPLAY_VERSION = 137;
