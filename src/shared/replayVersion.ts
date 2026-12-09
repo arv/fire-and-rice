@@ -130,11 +130,15 @@
  * alone would cost. It fetches at both doors, then brings to the nearer
  * first. It waits for no second good.
  *
- * 136: computer seats choose both policies when tier II opens them, and play
+ * 136: musket volleys deal 80 damage (was 60), and a building with a
+ * garrison keeps 3 gunpowder (was 6), so that powder reaches musketeers
+ * (Erik, 2026-12-09).
+ *
+ * 137: computer seats choose both policies when tier II opens them, and play
  * to them (sim/ai/policies.ts). Playback runs no brain, but the golden
  * match's seats now choose, so the golden changes.
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 136;
+export const REPLAY_VERSION = 137;

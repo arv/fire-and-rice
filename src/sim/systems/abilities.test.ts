@@ -22,7 +22,13 @@ import * as UpgradeId from '../ids/upgradeIdEnum.ts';
 import {blankMap, playMin} from '../map.ts';
 import {bareWorld, run} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
-import {placeBuilding, spawnUnit, type Unit, type World} from '../world.ts';
+import {
+  isDead,
+  placeBuilding,
+  spawnUnit,
+  type Unit,
+  type World,
+} from '../world.ts';
 import {volleyReload} from './abilities.ts';
 import {getSlice} from './system.ts';
 import {weatherSlice} from './weather.ts';
@@ -364,6 +370,48 @@ describe('musketeers fire by themselves', () => {
     run(world, 20);
     expect(gunner.x).toBeGreaterThan(stood);
     expect(gunner.order).toBe(Order.attackMove);
+  });
+});
+
+describe('a line of musketeers against as many spears', () => {
+  /** 12 musketeers in a line, holding, and 12 ashigaru sent at them. Whether
+   * the guns are left standing with every spear down. */
+  function holds(seed: number): boolean {
+    const world = bareWorld(2, 64, seed);
+    const guns: Unit[] = [];
+    const spears: Unit[] = [];
+    for (let i = 0; i < 12; i++) {
+      guns.push(man(world, 20, 20 + i, musketeer));
+      spears.push(man(world, 34, 20 + i, ashigaru, 1));
+    }
+    tickWorld(world, [
+      {playerId: 0, cmd: {kind: K.holdPosition, unitIds: guns.map(u => u.id)}},
+      {
+        playerId: 1,
+        cmd: {
+          kind: K.attackMove,
+          unitIds: spears.map(u => u.id),
+          x: O + 21,
+          y: O + 26,
+          queue: false,
+          half: false,
+        },
+      },
+    ]);
+    for (let t = 0; t < 20 * 180; t++) {
+      tickWorld(world, []);
+      if (guns.every(isDead) || spears.every(isDead)) break;
+    }
+    return spears.every(isDead) && !guns.every(isDead);
+  }
+
+  // Erik (2026-12-09): the volley hits hard enough that such a line holds
+  // about half the time. At 60 damage it held a quarter of the time.
+  it('holds about half the time', () => {
+    const seeds = Array.from({length: 60}, (_, i) => i + 1);
+    const held = seeds.filter(holds).length / seeds.length;
+    expect(held).toBeGreaterThan(0.4);
+    expect(held).toBeLessThan(0.7);
   });
 });
 

@@ -33,6 +33,7 @@ import {
   populationOf,
 } from '../../src/sim/systems/population.ts';
 import {isDead} from '../../src/sim/world.ts';
+import {GunTally} from './guns.ts';
 import {policyNames} from './policies.ts';
 
 const MINUTE = TICKS_PER_SECOND * 60;
@@ -189,6 +190,7 @@ for (const seed of seeds) {
   console.log(`\nseed ${seed}, ${seatCount} seats, ${minutes} minutes`);
   const started = performance.now();
   const broken = new Set<string>();
+  const guns = new GunTally(seatCount);
   for (let t = 0; t < minutes * MINUTE; t++) {
     // An odd tick, so that restarts do not all fall on a seat's own beat.
     if (restore > 0 && t % (restore * MINUTE) === restore * MINUTE - 7) {
@@ -200,6 +202,7 @@ for (const seed of seeds) {
     const whole = performance.now() - from;
     cost.thinks.push(thought);
     cost.sim.push(whole - thought);
+    if (t % TICKS_PER_SECOND === 0) guns.sample(match.world, t);
     if (t % (MINUTE * 1) === 0) {
       for (const v of checkInvariants(match.world).violations) {
         if (broken.size < 20) broken.add(v);
@@ -226,7 +229,11 @@ for (const seed of seeds) {
         MILESTONES.map(m => clock(record.milestones[m]).padStart(7)).join(' ') +
         `  attacks ${record.attacks}, retreats ${record.retreats}, ` +
         `buildings lost ${record.lost}, soldiers lost ${record.soldiersLost}, ` +
-        policies(match, seat),
+        policies(match, seat) +
+        ', ' +
+        `powder ${clock(guns.seats[seat]!.firstPowder)}, ` +
+        `1st musketeer ${clock(guns.seats[seat]!.firstMusketeer)}, ` +
+        `musketeers ${guns.seats[seat]!.raised}, shots ${guns.seats[seat]!.shots}`,
     );
     for (const [key, counts] of record.statuses) {
       let into = allStatuses.get(key);
