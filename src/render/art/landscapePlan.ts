@@ -81,29 +81,34 @@ function any<T>(of: readonly T[], r: number): T {
 /** The painted species (paintedTrees.ts, in this order): three broad-leaved,
  * a black pine, a cedar and bamboo. */
 const BROAD = ['wood0', 'wood1', 'wood2'];
-const CONIFERS = ['wood3', 'wood4', 'wood4'];
+const PINE = 'wood3';
+const CEDAR = 'wood4';
 const BAMBOO = 'wood5';
 
-/** The species of the `k`th tree on a tile: woods grow in groves, of leaves,
- * of conifers or of bamboo, with a few strangers among them. */
+/** The species of the `k`th tree on a tile. A Japanese wood is groves of
+ * leaves (cherry, maple, ginkgo; about half of it), tall cedar groves and
+ * stands of black pine, with patches of bamboo between them. */
 function species(x: number, y: number, k: number): string {
   const r = roll(x, y, 5 + k * 100);
-  const pick = roll(x, y, 7 + k * 100);
-  if (patchNoise(x, y, 6, 8) > 0.74 && r < 0.8) return BAMBOO;
-  const conifers = patchNoise(x, y, 8, 5) > 0.52;
-  return any((r < 0.16 ? !conifers : conifers) ? CONIFERS : BROAD, pick);
+  if (patchNoise(x, y, 6, 8) > 0.7 && r < 0.85) return BAMBOO;
+  const leaves = patchNoise(x, y, 8, 5);
+  if (leaves > 0.4) return any(BROAD, roll(x, y, 7 + k * 100));
+  // Cedar groves and pine stands, each mostly its own.
+  const cedar = patchNoise(x, y, 7, 6) > 0.45;
+  return (r < 0.15 ? !cedar : cedar) ? CEDAR : PINE;
 }
 
 /** The kinds of a painted tree. The conifers and bamboo are evergreens; the
- * broadleaves are cherries, maples and ginkgos in groves of their own, the
- * rest (most of the wood) plain green leaves, which are olive and russet in
- * autumn. A few strays stand away from their groves. */
+ * broadleaves are cherries, maples and ginkgos in groves of their own, so
+ * that spring and autumn show in every wood, and the rest plain green
+ * leaves, which are olive and russet in autumn. A few strays stand away from
+ * their groves. */
 export function broadKind(x: number, y: number, k: number): Kind {
   const grove = patchNoise(x, y, 9, 201);
   const maples = patchNoise(x, y, 8, 202);
   const r = roll(x, y, 203 + k * 100);
-  if (grove > 0.74 && r < 0.88) return Kind.cherry;
-  if (maples > 0.74 && r < 0.9) return Kind.maple;
+  if (grove > 0.62 && r < 0.88) return Kind.cherry;
+  if (maples > 0.6 && r < 0.9) return Kind.maple;
   if (grove < 0.2 && r < 0.8) return Kind.ginkgo;
   if (r > 0.985) return Kind.cherry;
   if (r > 0.965) return Kind.maple;
@@ -181,8 +186,12 @@ function treesOn(x: number, y: number): Placed[] {
       x: x + dx,
       z: y + dz,
       turn: roll(x, y, 3 + k * 100) * Math.PI * 2,
-      scale: (k === 0 ? 1.45 : 1) + roll(x, y, 4 + k * 100) * 0.65,
-      wide: 0.85 + roll(x, y, 11 + k * 100) * 0.35,
+      // Cedars stand tall and slim over the rest of the wood.
+      scale:
+        ((k === 0 ? 1.45 : 1) + roll(x, y, 4 + k * 100) * 0.65) *
+        (key === CEDAR ? 1.35 : 1),
+      wide:
+        (0.85 + roll(x, y, 11 + k * 100) * 0.35) * (key === CEDAR ? 0.8 : 1),
       season: seedOf(
         BROAD.includes(key) ? broadKind(x, y, k) : Kind.evergreen,
         x,
