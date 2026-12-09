@@ -51,6 +51,8 @@ interface Row {
   result: 'a' | 'b' | 'open';
   ahead: 'a' | 'b' | 'even';
   end: number;
+  /** The first soldier either seat lost, if any did. */
+  firstDeath: number | undefined;
 }
 const rows: Row[] = [];
 const times = new Map<DifficultyId, {fort: number[]; castle: number[]}>();
@@ -109,7 +111,11 @@ for (const size of sizes) {
       const theirs = power[1 - seatA]!;
       const ahead: Row['ahead'] =
         mine > theirs * 1.1 ? 'a' : theirs > mine * 1.1 ? 'b' : 'even';
-      rows.push({a, b, result, ahead, end: t});
+      const deaths = match.seats
+        .map(s => s.milestones.firstSoldierLost)
+        .filter(x => x !== undefined);
+      const firstDeath = deaths.length > 0 ? Math.min(...deaths) : undefined;
+      rows.push({a, b, result, ahead, end: t, firstDeath});
       guns += mostGuns[0]! + mostGuns[1]!;
       for (const [seat, d] of difficulties.entries()) {
         const m = match.seats[seat]!.milestones;
@@ -124,7 +130,7 @@ for (const size of sizes) {
         `size ${size} seed ${seed} ${swap ? 'swapped' : 'plain  '}: ` +
           `${difficultyDef(difficulties[0]!).key} v ${difficultyDef(difficulties[1]!).key}  ` +
           `${result === 'open' ? 'open ' : result === 'a' ? `${difficultyDef(a).key} wins` : `${difficultyDef(b).key} wins`} ` +
-          `at ${clock(t)}  [${ms.join(' | ')}]  guns ${mostGuns.join('/')} famines ${match.seats.map(s => s.famines).join('/')} soldiers lost ${match.seats.map(s => s.soldiersLost).join('/')}` +
+          `at ${clock(t)} (seat ${winner}) first death ${clock(firstDeath)}  [${ms.join(' | ')}]  guns ${mostGuns.join('/')} famines ${match.seats.map(s => s.famines).join('/')} soldiers lost ${match.seats.map(s => s.soldiersLost).join('/')} rice stolen ${match.seats.map(s => s.riceTaken).join('/')} (home ${match.seats.map(s => s.riceHome).join('/')}, dropped ${match.seats.map(s => s.riceDropped).join('/')})` +
           (broken.size > 0 ? `  INVARIANTS: ${[...broken].join('; ')}` : ''),
       );
     }
@@ -153,4 +159,11 @@ for (const d of [a, b]) {
       `castle median ${median(t.castle)} (${t.castle.length} seats)`,
   );
 }
+const deathTimes = rows.flatMap(r =>
+  r.firstDeath === undefined ? [] : [r.firstDeath],
+);
+console.log(
+  `first soldier death: ${median(deathTimes)} median (${deathTimes.length} of ${rows.length} matches); ` +
+    `every match ended at ${median(rows.map(r => r.end))} median`,
+);
 console.log(`musketeers at most, summed over seats and matches: ${guns}`);

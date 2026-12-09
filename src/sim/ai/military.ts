@@ -49,7 +49,7 @@ import {
 import {buildingDef} from '../defs/buildings.ts';
 import {MUSKET_AMMO, SAKE_MAX_RANK} from '../defs/combat.ts';
 import {FARMER_AUTUMN_LEAVE} from '../defs/policies.ts';
-import {seasonAt} from '../defs/seasons.ts';
+import {seasonAt, yearAt} from '../defs/seasons.ts';
 import {
   doorTile,
   FACE_SOUTH,
@@ -202,6 +202,8 @@ function isAttacking(field: Field, u: Unit): boolean {
 function hasRunOff(field: Field, u: Unit): boolean {
   const goal = marchGoal(field, u);
   if (goal === null || !isAtHome(field, goal)) return false;
+  // A raider with rice on its back is run down, however far.
+  if (field.rivals.some(r => r.id === u.targetId && r.laden)) return false;
   // On the way there it may be anywhere; after somebody it may not stray.
   return (
     !isAtHome(field, u) || (u.targetId !== NO_ID && between(u, goal) > AI_LEASH)
@@ -357,6 +359,7 @@ function targets(ctx: AiContext): RivalBuilding[] {
       state: State.built,
       hp,
       maxHp: hp,
+      rice: 0,
     });
   }
   return known;
@@ -788,6 +791,163 @@ function attack(field: Field): SimCommand[] | null {
   return strike(ctx, force, aim.target);
 }
 
+/* Raids for rice. */
+
+/** Where a raid for rice goes: the most rice it has seen stacked at a rival
+ * paddy (of two alike, the nearer); with none in sight, the nearest store
+ * it knows of, where the harvest has gone; knowing none, the nearest rival
+ * headquarters, whose place is no secret. */
+function riceTarget(ctx: AiContext, from: Point): RivalBuilding | null {
+  const known = [
+    ...ctx.sight.rivalBuildings(ctx.world),
+    // The headquarters it has never seen.
+    ...targets(ctx).filter(b => b.id === NO_ID),
+  ];
+  const far = (b: RivalBuilding): number => between(from, centreOf(b));
+  const best = (
+    list: RivalBuilding[],
+    better: (a: RivalBuilding, b: RivalBuilding) => boolean,
+  ): RivalBuilding | null =>
+    list.reduce<RivalBuilding | null>(
+      (top, b) => (top === null || better(b, top) ? b : top),
+      null,
+    );
+  return (
+    best(
+      known.filter(b => b.type === B.ricePaddy && b.rice > 0),
+      (a, b) => a.rice > b.rice || (a.rice === b.rice && far(a) < far(b)),
+    ) ??
+    best(
+      known.filter(
+        b => b.state === State.built && buildingDef(b.type).store !== 'none',
+      ),
+      (a, b) => far(a) < far(b),
+    )
+  );
+}
+
+/** Send raiders at a target: to take its rice if it is in sight, else to
+ * walk to its door past everything (those already on the way are left to
+ * it). */
+function raidAt(
+  field: Field,
+  units: readonly Unit[],
+  target: RivalBuilding,
+): SimCommand[] {
+  const {ctx} = field;
+  if (units.length === 0) return [];
+  if (ctx.world.buildings.has(target.id) && ctx.sight.seesNow(target)) {
+    const raid = ctx.memory.riceRaid;
+    if (raid) raid.target = target.id;
+    return [
+      {
+        kind: K.plunder,
+        unitIds: units.map(u => u.id),
+        buildingId: target.id,
+      },
+    ];
+  }
+  const door = doorOf(target);
+  const there = {x: door.x + 0.5, y: door.y + 0.5};
+  return moveTo(
+    units.filter(u => {
+      const goal = headedFor(field, u);
+      return goal === null || between(goal, there) > AI_RALLY_RADIUS;
+    }),
+    door,
+  );
+}
+
+/** Whether a soldier is set on taking rice up or setting it down. */
+function isPlundering(ctx: AiContext, u: Unit): boolean {
+  const state = peekOrders(ctx.world, u);
+  return (
+    isLaden(u) ||
+    (state !== undefined && (state.raidId !== NO_ID || state.stashId !== NO_ID))
+  );
+}
+
+/**
+ * See the raid for rice under way through. Its soldiers are taken out of
+ * `field.out`: they are no part of what the rest of a think orders about.
+ * With rice on its back a soldier is left to the sim, which takes it home.
+ */
+function seeRaidThrough(field: Field): SimCommand[] {
+  const {ctx} = field;
+  const raid = ctx.memory.riceRaid;
+  const out: SimCommand[] = [];
+  const members = new Set(raid?.party ?? []);
+  const party = field.out.filter(u => members.has(u.id));
+  field.out = field.out.filter(
+    u => !members.has(u.id) && !isPlundering(ctx, u),
+  );
+  if (raid) {
+    // With rice it is the sim's to take home. Standing idle with none, after
+    // the order to take some was given or with nowhere to go, it is done.
+    const target = riceTarget(
+      ctx,
+      middleOf(party.length > 0 ? party : [homeOf(ctx)]),
+    );
+    const sent = raid.target !== NO_ID;
+    const done = party.filter(
+      u =>
+        isLaden(u) ||
+        (!isPlundering(ctx, u) &&
+          u.order !== Order.move &&
+          (sent || target === null)),
+    );
+    // The rest make for the best it knows of, and take from it once it is in
+    // sight.
+    const going = party.filter(u => !done.includes(u) && !isPlundering(ctx, u));
+    if (target) out.push(...raidAt(field, going, target));
+    out.push(
+      ...moveTo(
+        done.filter(u => !isLaden(u) && !isAtHome(field, u)),
+        field.rally,
+      ),
+    );
+    raid.party = party.filter(u => !done.includes(u)).map(u => u.id);
+  }
+  return out;
+}
+
+/** Send a raid for rice out, in autumn, one a year, when nothing threatens
+ * the town and no attack is going out: its soldiers are what can be spared
+ * then, but one, who stays at home. */
+function setOutForRice(field: Field): SimCommand[] {
+  const {ctx} = field;
+  const {world, memory, profile} = ctx;
+  const raid = memory.riceRaid;
+  if (
+    profile.riceRaiders <= 0 ||
+    isVassal(ctx) ||
+    seasonAt(world.tick) !== Season.autumn ||
+    raid?.year === yearAt(world.tick) ||
+    (raid?.party.length ?? 0) > 0
+  ) {
+    return [];
+  }
+  const target = riceTarget(ctx, homeOf(ctx));
+  if (!target) return [];
+  const able = ready(field).filter(u => !u.inside);
+  const at = centreOf(target);
+  const goers = able
+    .sort((a, b) => between(a, at) - between(b, at) || a.id - b.id)
+    .slice(0, Math.min(profile.riceRaiders, able.length - 1));
+  if (goers.length === 0) return [];
+  memory.riceRaid = {
+    year: yearAt(world.tick),
+    party: goers.map(u => u.id),
+    target: NO_ID,
+  };
+  field.out = field.out.filter(u => !goers.includes(u));
+  ctx.note(
+    `raid for rice at a ${buildingDef(target.type).key} of seat ` +
+      `${target.owner} with ${goers.length}`,
+  );
+  return raidAt(field, goers, target);
+}
+
 /* At peace. */
 
 /** Whether soldiers inside a building would be raised a rank: there is
@@ -1111,6 +1271,7 @@ function named(commands: readonly SimCommand[]): Set<EntityId> {
 export function runMilitary(ctx: AiContext): SimCommand[] {
   const field = readField(ctx);
   const out = takeInHand(field);
+  out.push(...seeRaidThrough(field));
   const runOff = field.out.filter(u => hasRunOff(field, u));
   if (runOff.length > 0) {
     out.push(...moveTo(runOff, field.rally));
@@ -1140,6 +1301,7 @@ export function runMilitary(ctx: AiContext): SimCommand[] {
   if (strays.length > 0) return [...out, ...strays];
   const setOut = attack(field);
   if (setOut) return [...out, ...setOut];
+  const raid = setOutForRice(field);
   const peace = rest(field);
-  return [...out, ...peace, ...scout(field, named(peace))];
+  return [...out, ...raid, ...peace, ...scout(field, named(peace))];
 }

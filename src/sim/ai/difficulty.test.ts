@@ -166,6 +166,8 @@ describe('the difficulty profiles', () => {
       economyBeats: 2,
       winterRice: 0,
       autumnStrike: false,
+      // Raids for rice each autumn (Erik, 2026-12-09).
+      riceRaiders: 2,
       muskets: false,
       siege: false,
     });
@@ -197,10 +199,11 @@ describe('the difficulty profiles', () => {
     expect(easy.economyBeats).toBeGreaterThan(normal.economyBeats);
     expect(easy.armyMax).toBeLessThan(normal.armyMax);
     expect(easy.buildOrder.length).toBeLessThan(normal.buildOrder.length);
-    // No planning for the seasons, no muskets, no siege.
+    // No planning for the seasons, no raids, no muskets, no siege.
     expect(easy).toMatchObject({
       winterRice: 0,
       autumnStrike: false,
+      riceRaiders: 0,
       muskets: false,
       siege: false,
     });

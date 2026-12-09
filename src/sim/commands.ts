@@ -71,6 +71,9 @@ const PAYLOADS = {
     y: coord,
   }),
   [K.garrison]: record({unitIds, buildingId: id}),
+  /** Soldiers go to a rival's building, take up the rice there, and bring
+   * it home. */
+  [K.plunder]: record({unitIds, buildingId: id}),
   /** Order soldiers out, as many as `count`. */
   [K.ungarrison]: record({buildingId: id, count: int(1, 16)}),
   /** `angle` turns it off the quarters: 256 steps to a turn, with `facing`

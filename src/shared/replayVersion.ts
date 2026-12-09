@@ -130,7 +130,13 @@
  * alone would cost. It fetches at both doors, then brings to the nearer
  * first. It waits for no second good.
  *
+ * 136: raids for rice. A new order, `plunder` (29), sends soldiers to a
+ * rival's paddy or store to take up its rice, two bags each, and bring it
+ * home; a soldier with rice on its back walks at a loaded pace, and one
+ * killed drops it for the seat that killed it. The computer seat at Normal
+ * and Hard sends a party each autumn, and runs raiders with its rice down.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 135;
+export const REPLAY_VERSION = 136;

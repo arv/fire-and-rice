@@ -208,6 +208,9 @@ const CASES = {
       {kind: K.garrison, unitIds: [a.id], buildingId: c.home.id},
     ],
   },
+  [K.plunder]: {
+    id: (c, a) => [{kind: K.plunder, unitIds: [c.soldier], buildingId: a.id}],
+  },
   [K.ungarrison]: {
     id: (_c, a) => [{kind: K.ungarrison, buildingId: a.id, count: 1}],
   },

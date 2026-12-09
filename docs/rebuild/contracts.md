@@ -30,8 +30,8 @@ runs once per process and every world shares the result.
 | Id enums | `src/sim/ids/` | One module per enum; types in `ids/types.ts`. Command values are replay format: append only. |
 
 Handled today: `moveUnits`, `attackMove`, `attackTarget`, `patrol`,
-`holdPosition`, `stopUnits`, `useAbility`, `garrison`, `ungarrison`
-(orders.ts), `build`, `demolish` (construction),
+`holdPosition`, `stopUnits`, `useAbility`, `garrison`, `ungarrison`,
+`plunder` (orders.ts; the raid itself is systems/plunder.ts), `build`, `demolish` (construction),
 `answerSubmission` (victory.ts), `choosePolicy` (policies.ts), `admin`. Other commands nobody lists in a system's `commands` are accepted and
 ignored.
 
@@ -153,10 +153,13 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
   rival's countdown. A networked match whose people are all eliminated goes
   on until one computer seat is left, and only then is there a replay.
 - **Computer seats play at three difficulties** (replay 109). Each is a
-  profile in `sim/defs/ai.ts` (`aiProfile`); Normal's is unchanged. Easy builds
+  profile in `sim/defs/ai.ts` (`aiProfile`); Normal's is the baseline the others are tuned against. Easy builds
   slowly and attacks only from minute 30. Hard plans for the seasons, attacks
   warrior-farmers in autumn, fields muskets and fires them on dry days, and
-  besieges castles before storming them; it has no resource advantage. What a
+  besieges castles before storming them; it has no resource advantage.
+  Normal and Hard send a few soldiers each autumn, from the first, to take
+  up a rival's rice (`plunder`, replay 136), and run down a raider that
+  carries theirs off (Easy too); Easy does not raid. What a
   brain knows of its rivals comes through `sim/ai/sight.ts` alone, which keeps
   to what the server would send that seat (`server/src/sync.ts`): a change
   there to what is hidden is a change here too. A rival's policy and the
