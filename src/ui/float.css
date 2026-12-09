@@ -513,7 +513,7 @@
     &[aria-disabled='true'] {
       color: inherit;
       opacity: 0.6;
-      cursor: default;
+      cursor: var(--cur-default, default);
     }
   }
 

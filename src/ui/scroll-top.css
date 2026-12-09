@@ -152,7 +152,7 @@
     flex: none;
     font-weight: 700;
     border-radius: 0;
-    cursor: help;
+    cursor: var(--cur-help, help);
 
     .icon {
       grid-area: sign;
