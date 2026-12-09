@@ -9,13 +9,13 @@ import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {EntityId} from '../sim/ids/types';
 
 /** An order armed on a key or a button, waiting for the click that names its
- * spot: attack-move (A), move (M), patrol (P) or the musketeers' volley
- * (V). */
-export type OrderMode = 'attack' | 'move' | 'patrol' | 'volley';
+ * spot: attack-move (A), move (M), patrol (P), the musketeers' volley (V) or
+ * a raid for rice (T). */
+export type OrderMode = 'attack' | 'move' | 'patrol' | 'volley' | 'raid';
 
 /** How people are sent to a spot. `half` is the tap's: it walks the first
  * half of the way past everything and fights for the rest. */
-export type Gait = Exclude<OrderMode, 'volley'> | 'half';
+export type Gait = Exclude<OrderMode, 'volley' | 'raid'> | 'half';
 
 /** The look of the ring that says an order went out: its shape differs too,
  * for those who cannot tell the colours apart. */
@@ -42,6 +42,9 @@ export interface Aim {
   /** The building of yours under the pointer that soldiers can go into, or
    * -1. */
   shelterId: EntityId;
+  /** The rival paddy or store in sight under the pointer, whose rice
+   * soldiers can take, or -1. */
+  riceId: EntityId;
 }
 
 export interface Order {
@@ -138,6 +141,18 @@ export function armedOrder(
       pulse: 'volley',
     };
   }
+  if (mode === 'raid') {
+    // Taking rice cannot wait in a route, and needs somewhere to take it.
+    if (squad.soldiers.length === 0 || aim.riceId < 0) return null;
+    return {
+      command: {
+        kind: CommandKind.plunder,
+        unitIds: [...squad.soldiers],
+        buildingId: aim.riceId,
+      },
+      pulse: 'raid',
+    };
+  }
   if (mode === 'attack' && aimed(squad, aim)) {
     return aimedOrder(squad, aim, queue);
   }
@@ -206,6 +221,7 @@ export const ORDER_KEYS: Readonly<Record<OrderMode, string>> = {
   move: 'M',
   patrol: 'P',
   volley: 'V',
+  raid: 'T',
 };
 /** The abilities used on the spot, without a click to aim them. */
 export const SPEAR_WALL_KEY = 'W';

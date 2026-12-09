@@ -66,6 +66,7 @@ import {
 } from '../sim/footprint';
 import * as Ability from '../sim/ids/abilityIdEnum.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
+import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {
   BuildingTypeId,
@@ -116,7 +117,7 @@ import {
   type UnitSummary,
 } from '../ui/store';
 import {WORK_AREA_FAR_WORDS} from '../ui/tooltipText';
-import {isVassalOf} from '../ui/vassalView';
+import {isVassal, isVassalOf} from '../ui/vassalView';
 import {windowIsOpen} from '../ui/Window';
 import {aimedBuilding, workPreview, type WorkAim} from '../ui/workAreaView';
 import {
@@ -414,6 +415,7 @@ export class Controls {
     if (mode !== null) {
       if (!this.#init.canOrder || selectedUnits().length === 0) return;
       if (mode === 'volley' && this.#squad().gunners.length === 0) return;
+      if (mode === 'raid' && this.#squad().soldiers.length === 0) return;
       setBuildChord(null);
       setPlacing(null);
       setBandArm(false);
@@ -537,6 +539,7 @@ export class Controls {
       enemyId: -1,
       remembered: false,
       shelterId: -1,
+      riceId: -1,
     };
     const squad = this.#squad();
     if (secondary) {
@@ -680,7 +683,18 @@ export class Controls {
       building.state === BuildingState.built &&
       buildingDef(building.type).garrison > 0;
     const shelterId = shelter ? building.id : -1;
-    return {...tile, enemyId, remembered, shelterId};
+    // Rice is taken only from what is in sight, and a vassal takes none
+    // (sim/systems/peace.ts).
+    const rice =
+      building !== undefined &&
+      this.#isFoe(building.owner) &&
+      !isVassal(players(), myPlayerId()) &&
+      building.state === BuildingState.built &&
+      (building.type === B.ricePaddy ||
+        buildingDef(building.type).store !== 'none') &&
+      this.#covers(building, 'visible');
+    const riceId = rice ? building.id : -1;
+    return {...tile, enemyId, remembered, shelterId, riceId};
   }
 
   /** Whether any of a building's ground is in this part of the fog: ground
