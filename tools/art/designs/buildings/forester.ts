@@ -11,7 +11,7 @@
  * tools. Still ours: the tilled ridges and the straw round the root balls
  * (the pack has neither).
  */
-import {block, house, piece} from '../../recipes/kit.ts';
+import {bare, block, house, piece} from '../../recipes/kit.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
@@ -102,19 +102,21 @@ const hut: Part[] = [
       [0.42, 0.72, 1],
     ),
   ),
-  // Tools leaning on the front wall, east of the door.
-  {
-    piece: 'SM_Prop_Rake_01',
-    at: [HUT_X + 0.45, 1.02, FRONT + 0.2],
-    tilt: [-12, 0],
-  },
-  {
-    piece: 'SM_Gen_Wep_Spade_01',
-    at: [HUT_X + 0.68, 0.34, FRONT + 0.14],
-    tilt: [-10, 4],
-  },
-  // The water yoke set down in front of the door.
-  piece('SM_Prop_Bucket_Carrying_01', [HUT_X - 0.15, 0, FRONT + 0.5], 0, 0.6),
+  ...bare([
+    // Tools leaning on the front wall, east of the door.
+    {
+      piece: 'SM_Prop_Rake_01',
+      at: [HUT_X + 0.45, 1.02, FRONT + 0.2],
+      tilt: [-12, 0],
+    },
+    {
+      piece: 'SM_Gen_Wep_Spade_01',
+      at: [HUT_X + 0.68, 0.34, FRONT + 0.14],
+      tilt: [-10, 4],
+    },
+    // The water yoke set down in front of the door.
+    piece('SM_Prop_Bucket_Carrying_01', [HUT_X - 0.15, 0, FRONT + 0.5], 0, 0.6),
+  ]),
 ];
 
 const nursery: Part[] = [
@@ -146,7 +148,7 @@ const forester: BuildingRecipe = {
   name: 'Forester',
   size: 1,
   tell: 'tiled hut among young trees, rows of seedlings stepped to the back',
-  parts: [...hut, ...nursery, ...yard],
+  parts: [...hut, ...nursery, ...bare(yard)],
 };
 
 export default forester;

@@ -12,6 +12,21 @@
      apart by. */
   --sheets: 10px;
 
+  /* The HUD's own scale, on top of the window's (--ui-scale, index.html):
+     three quarters of the size it is written at, in every look (Erik,
+     2026-12-09: "The HUD is too big"), so that it lies lighter on the map.
+     A finger needs the full size (the rule after this one), and a small
+     screen has a scale of its own (data-compact, below). A layout scale, as
+     the window's is; what the hardware keeps for itself is not scaled with
+     it, and what measures itself against the pointer allows for it
+     (Minimap.tsx). */
+  --scale: 0.75;
+  zoom: var(--scale);
+  --safe-top: calc(var(--safe-top-raw, 0px) / var(--scale));
+  --safe-right: calc(var(--safe-right-raw, 0px) / var(--scale));
+  --safe-bottom: calc(var(--safe-bottom-raw, 0px) / var(--scale));
+  --safe-left: calc(var(--safe-left-raw, 0px) / var(--scale));
+
   position: absolute;
   inset: 0;
   display: grid;
@@ -38,6 +53,12 @@
   b {
     font-weight: 800;
   }
+}
+
+/* A finger needs the full size. A small screen has a scale of its own
+ * (data-compact, below), which comes later and so wins there. */
+.hud[data-touch] {
+  --scale: 1;
 }
 
 /* Lacquer. A small card has a gilt hairline inside its black edge. */

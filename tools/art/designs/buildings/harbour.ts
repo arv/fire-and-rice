@@ -17,7 +17,7 @@
  * down where the ground falls away), the crane's winding drum and the
  * jetty, where the pack has nothing of the kind.
  */
-import {block, house, piece} from '../../recipes/kit.ts';
+import {bare, block, house, piece} from '../../recipes/kit.ts';
 import {stick} from '../../recipes/kitTrade.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {
@@ -169,7 +169,9 @@ function crane(): Part[] {
     // The hoisting rope down to the crate, and back to the drum.
     stick('rope', [BOOM_TIP[0], LOAD + 0.9, BOOM_TIP[2]], BOOM_TIP, 1.8),
     stick('rope', BOOM_TIP, [x + 0.65, 0.75, z + 0.55], 1.6),
-    piece('SM_Gen_Prop_Crate_02', [BOOM_TIP[0], LOAD, BOOM_TIP[2]], 25, 0.7),
+    ...bare([
+      piece('SM_Gen_Prop_Crate_02', [BOOM_TIP[0], LOAD, BOOM_TIP[2]], 25, 0.7),
+    ]),
     stick(
       'rope',
       [BOOM_TIP[0] - 0.28, LOAD + 0.62, BOOM_TIP[2] - 0.05],
@@ -297,7 +299,13 @@ const harbour: BuildingRecipe = {
   tell: 'a blue-roofed storehouse, a timber crane and a stone night lantern',
   noFooting: true,
   post: HARBOUR_ROUND,
-  parts: [...store, ...crane(), ...nightLantern(4.75, 2.95), ...cargo, banner],
+  parts: [
+    ...store,
+    ...crane(),
+    ...nightLantern(4.75, 2.95),
+    ...bare(cargo),
+    banner,
+  ],
 };
 
 export default harbour;

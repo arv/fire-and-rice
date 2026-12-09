@@ -11,7 +11,7 @@
  * hearth is the game's (src/render/art/forgeFire.ts).
  */
 import {FIRE_WORK, fromPlace, placeFor} from '../../recipes/fireWork.ts';
-import {block, darkRoom, piece} from '../../recipes/kit.ts';
+import {bare, block, darkRoom, piece} from '../../recipes/kit.ts';
 import {
   charcoal,
   charcoalBasket,
@@ -122,9 +122,11 @@ function shed(): Part[] {
     ...smokeRoof(FORGE[0]),
     darkRoom([0, 0.02, SHED_Z - 0.1], [WIDTH - 0.4, WALL - 0.3, DEPTH - 0.6]),
     // In its shade: the bench with the small tools, and the spare iron.
-    piece('SM_Prop_Workbench_01', [0.55, 0, SHED_Z + 0.1], 0, 0.9),
-    piece('SM_Prop_Tool_Chisel_01', [0.4, 0.76, SHED_Z + 0.25], 80),
-    piece('SM_Prop_Tool_Hammer_02', [0.85, 0.76, SHED_Z + 0.2], 100),
+    ...bare([
+      piece('SM_Prop_Workbench_01', [0.55, 0, SHED_Z + 0.1], 0, 0.9),
+      piece('SM_Prop_Tool_Chisel_01', [0.4, 0.76, SHED_Z + 0.25], 80),
+      piece('SM_Prop_Tool_Hammer_02', [0.85, 0.76, SHED_Z + 0.2], 100),
+    ]),
   ];
 }
 
@@ -155,29 +157,32 @@ const smithy: BuildingRecipe = {
   parts: [
     ...shed(),
 
-    // The forge at the front of the shed, its fire wall under the eaves.
-    ...forge(FORGE[0], FORGE[1]),
-    ...boxBellows(FORGE[0] - 0.9, FORGE[1]),
-    piece('SM_Prop_Tool_Tongs_01', [FORGE[0] + 0.33, 0.58, FORGE[1] + 0.25]),
+    // All of the work, which the snow leaves bare.
+    ...bare([
+      // The forge at the front of the shed, its fire wall under the eaves.
+      ...forge(FORGE[0], FORGE[1]),
+      ...boxBellows(FORGE[0] - 0.9, FORGE[1]),
+      piece('SM_Prop_Tool_Tongs_01', [FORGE[0] + 0.33, 0.58, FORGE[1] + 0.25]),
 
-    // The anvil comes set in its own wooden block, low for a seated smith.
-    // It stands end on to the smith, whose hammer is in its hand.
-    piece('SM_Prop_Anvil_01', [ANVIL[0], 0.01, ANVIL[2]], 90, 1.5),
-    piece('SM_Prop_Tool_Hammer_01', [0.95, 0.05, 1.2], 70),
-    // Lumps of pig iron from the tatara, waiting by the anvil.
-    piece('SM_Prop_Metal_Block_01', [0.75, 0, 1.6], 20, 1.15),
-    piece('SM_Prop_Metal_Block_01', [0.99, 0, 1.65], -35, 1.15),
+      // The anvil comes set in its own wooden block, low for a seated smith.
+      // It stands end on to the smith, whose hammer is in its hand.
+      piece('SM_Prop_Anvil_01', [ANVIL[0], 0.01, ANVIL[2]], 90, 1.5),
+      piece('SM_Prop_Tool_Hammer_01', [0.95, 0.05, 1.2], 70),
+      // Lumps of pig iron from the tatara, waiting by the anvil.
+      piece('SM_Prop_Metal_Block_01', [0.75, 0, 1.6], 20, 1.15),
+      piece('SM_Prop_Metal_Block_01', [0.99, 0, 1.65], -35, 1.15),
 
-    // The quench pail and the whetstone.
-    ...waterBucket(PAIL[0], PAIL[2]),
-    piece('SM_Prop_Wet_Stone_01', [1.45, 0, 1.45], 30, 1.4),
+      // The quench pail and the whetstone.
+      ...waterBucket(PAIL[0], PAIL[2]),
+      piece('SM_Prop_Wet_Stone_01', [1.45, 0, 1.45], 30, 1.4),
 
-    // Finished spears on the pack's rack, at the east end of the row.
-    piece('SM_Prop_Rack_01', [1.4, 0, 0.45], 0, 0.9),
-    piece('SM_Prop_Rack_01_Insert_06', [1.4, 0, 0.45], 0, 0.9),
+      // Finished spears on the pack's rack, at the east end of the row.
+      piece('SM_Prop_Rack_01', [1.4, 0, 0.45], 0, 0.9),
+      piece('SM_Prop_Rack_01_Insert_06', [1.4, 0, 0.45], 0, 0.9),
 
-    // Charcoal for the fire.
-    ...charcoalBasket(-1.65, 1.55, 0.9),
+      // Charcoal for the fire.
+      ...charcoalBasket(-1.65, 1.55, 0.9),
+    ]),
   ],
 };
 

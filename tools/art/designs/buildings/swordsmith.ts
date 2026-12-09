@@ -15,7 +15,7 @@
  * (src/render/art/forgeFire.ts).
  */
 import {FIRE_WORK, fromPlace} from '../../recipes/fireWork.ts';
-import {block, piece} from '../../recipes/kit.ts';
+import {bare, block, piece} from '../../recipes/kit.ts';
 import {
   charcoalBasket,
   ridgeY,
@@ -197,32 +197,34 @@ const swordsmith: BuildingRecipe = {
   },
   parts: [
     ...house(),
-    // The finished blades on their stands, on a low bench before a screen,
-    // beside the house.
-    piece('SM_Prop_Folding_Screen_01', [1.45, 0, -0.25], -15, 0.58),
-    piece('SM_Prop_Folding_Screen_01_Door_01', [1.98, 0, -0.4], 15, 0.58),
-    piece('SM_Prop_Bench_03', [1.45, 0, 0.15], 0, [0.47, 1, 1]),
-    piece('SM_Prop_Katana_Stand_01', [1.22, 0.47, 0.15], 0, 0.85),
-    piece('SM_Prop_Katana_Stand_02', [1.7, 0.47, 0.15]),
-    // The low anvil, end on to the kneeling smith, and the polishing stone
-    // on its block, lengthways to it.
-    piece('SM_Prop_Anvil_01', [ANVIL[0], 0.01, ANVIL[2]], 90, 1.5),
-    block(
-      'box',
-      'cutwood',
-      [STONE[0], 0, STONE[2]],
-      [0.24, STONE[1] - STONE_HIGH, 0.5],
-      POLISHING.face,
-    ),
-    piece(
-      'SM_Prop_Wet_Stone_01',
-      [STONE[0], STONE[1] - STONE_HIGH, STONE[2]],
-      POLISHING.face,
-      STONE_SCALE,
-    ),
-    // The quench pail, and charcoal for the forge inside.
-    ...waterBucket(-1.55, 1.45, 15, 0.9),
-    ...charcoalBasket(-1.65, 0.8, 0.8),
+    ...bare([
+      // The finished blades on their stands, on a low bench before a screen,
+      // beside the house.
+      piece('SM_Prop_Folding_Screen_01', [1.45, 0, -0.25], -15, 0.58),
+      piece('SM_Prop_Folding_Screen_01_Door_01', [1.98, 0, -0.4], 15, 0.58),
+      piece('SM_Prop_Bench_03', [1.45, 0, 0.15], 0, [0.47, 1, 1]),
+      piece('SM_Prop_Katana_Stand_01', [1.22, 0.47, 0.15], 0, 0.85),
+      piece('SM_Prop_Katana_Stand_02', [1.7, 0.47, 0.15]),
+      // The low anvil, end on to the kneeling smith, and the polishing stone
+      // on its block, lengthways to it.
+      piece('SM_Prop_Anvil_01', [ANVIL[0], 0.01, ANVIL[2]], 90, 1.5),
+      block(
+        'box',
+        'cutwood',
+        [STONE[0], 0, STONE[2]],
+        [0.24, STONE[1] - STONE_HIGH, 0.5],
+        POLISHING.face,
+      ),
+      piece(
+        'SM_Prop_Wet_Stone_01',
+        [STONE[0], STONE[1] - STONE_HIGH, STONE[2]],
+        POLISHING.face,
+        STONE_SCALE,
+      ),
+      // The quench pail, and charcoal for the forge inside.
+      ...waterBucket(-1.55, 1.45, 15, 0.9),
+      ...charcoalBasket(-1.65, 0.8, 0.8),
+    ]),
   ],
 };
 

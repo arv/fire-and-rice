@@ -13,7 +13,7 @@
  * stirred with is in the brewer's hands.
  */
 import {before, REACH} from '../../../../src/render/art/workClipsTrade.ts';
-import {block, house, piece} from '../../recipes/kit.ts';
+import {bare, block, house, piece} from '../../recipes/kit.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
@@ -189,18 +189,20 @@ const sakeBrewery: BuildingRecipe = {
     ...curtain,
     piece('SM_Prop_Lantern_Wall_01', [STORE_X + 0.55, 1.95, FRONT + 0.2]),
     ...cedarBall(-1.58, 0.82),
-    // The filled casks, wrapped and stacked for the road.
-    piece('SM_Prop_Sake_Barrel_Stack_01', [-1.1, 0, 1.4]),
-    piece('SM_Prop_Sake_Barrel_01', [-0.42, 0, 1.82], -15, 0.9),
-    // The crock the mash ferments in, and rice for the next brew.
-    piece(
-      'SM_Prop_Fermentation_Crock_01',
-      [CROCK.x, 0, CROCK.z],
-      0,
-      CROCK_SCALE,
-    ),
-    piece('SM_Prop_StrawBag_01', [1.75, 0.3, -0.05], 90, 0.55),
-    ...mashVat(),
+    ...bare([
+      // The filled casks, wrapped and stacked for the road.
+      piece('SM_Prop_Sake_Barrel_Stack_01', [-1.1, 0, 1.4]),
+      piece('SM_Prop_Sake_Barrel_01', [-0.42, 0, 1.82], -15, 0.9),
+      // The crock the mash ferments in, and rice for the next brew.
+      piece(
+        'SM_Prop_Fermentation_Crock_01',
+        [CROCK.x, 0, CROCK.z],
+        0,
+        CROCK_SCALE,
+      ),
+      piece('SM_Prop_StrawBag_01', [1.75, 0.3, -0.05], 90, 0.55),
+      ...mashVat(),
+    ]),
   ],
 };
 

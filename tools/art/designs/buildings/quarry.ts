@@ -13,7 +13,7 @@
  * the sledge and its rollers (the pack has no squared stone or rollers), and
  * the thatch.
  */
-import {block, flag, piece, post} from '../../recipes/kit.ts';
+import {bare, block, flag, piece, post} from '../../recipes/kit.ts';
 import type {
   BlockPart,
   BuildingRecipe,
@@ -262,12 +262,8 @@ const quarry: BuildingRecipe = {
   parts: [
     ...face,
     ...steps,
-    ...tools,
-    ...stack,
-    ...sledge,
     ...rubble,
-    ...shed,
-    ...hoist,
+    ...bare([...tools, ...stack, ...sledge, ...shed, ...hoist]),
     ladder,
     banner,
   ],

@@ -1,5 +1,6 @@
 /** Turns a building recipe into a three.js group, in metres. */
 import * as THREE from 'three';
+import {BARE} from '../../../src/render/art/bake.ts';
 import {SEAT_COLOURS} from '../../../src/shared/seatColours.ts';
 import type {
   BlockPart,
@@ -105,6 +106,14 @@ async function piece(
   return holder;
 }
 
+/** Mark every mesh of a part as one that snow does not lie on
+ * (src/render/art/bake.ts). */
+function keepBare(object: THREE.Object3D): void {
+  object.traverse(child => {
+    if (child instanceof THREE.Mesh) child.userData[BARE] = true;
+  });
+}
+
 export function buildBlock(part: BlockPart, paint = false): THREE.Object3D {
   const mesh = new THREE.Mesh(
     blocks[part.block],
@@ -120,6 +129,7 @@ export function buildBlock(part: BlockPart, paint = false): THREE.Object3D {
   mesh.scale.set(...part.size);
   // The game keeps these apart (src/render/art/bake.ts).
   if (part.darkRoom) mesh.userData['darkRoom'] = true;
+  if (part.bare) keepBare(mesh);
   mesh.castShadow = part.surface !== 'water';
   mesh.receiveShadow = true;
   return mesh;
@@ -280,6 +290,7 @@ async function build(
   if ('piece' in part) {
     const object = await piece(library, part, options.roof);
     if (options.painted && !part.surface) paintOver(object);
+    if (part.bare) keepBare(object);
     return object;
   }
   if ('block' in part) return buildBlock(part, options.painted);
@@ -288,6 +299,7 @@ async function build(
   if ('fish' in part) {
     const fish = buildFish(part.fish);
     fish.position.set(...part.at);
+    if (part.bare) keepBare(fish);
     fish.rotation.order = 'YXZ';
     fish.rotation.set(
       (part.tilt?.[0] ?? 0) * RADIANS,

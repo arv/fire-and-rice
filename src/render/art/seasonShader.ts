@@ -19,6 +19,7 @@ import {
   type YearLook,
 } from '../seasonLook.ts';
 import {SNOW_BANKS, WEAR_SPAN, wearTexture} from '../wearNoise.ts';
+import {BARE_STEP} from './bake.ts';
 
 /** What every seasonal material reads. One set to a view. */
 export interface SeasonUniforms {
@@ -118,9 +119,10 @@ const EAVE_HANG = 0.45;
  *
  * At its deepest it covers whatever faces the sky but what is steep, every
  * roof alike, with only the raised strokes of the roof's paint showing
- * through here and there. As it melts it breaks into patches by noise fixed
- * to the building, so that it neither swims nor repeats from one house to the
- * next, and shrinks, the steep parts first. Its edges are soft and frosted.
+ * through here and there, and none on the parts marked bare (bake.ts). As it
+ * melts it breaks into patches by noise fixed to the building, so that it
+ * neither swims nor repeats from one house to the next, and shrinks, the
+ * steep parts first. Its edges are soft and frosted.
  * Over a hearth that burns it is thin. It hangs in a thick, soft lip over a
  * roof's eave edge (`aArt`'s third of 3 to 4, bake.ts). On a field
  * (`aFit`) it is thin enough to tell the banks. The owner's colour is left.
@@ -151,7 +153,7 @@ export function snowyRoofs(
         '#include <begin_vertex>',
         `#include <begin_vertex>
 // The lip of snow over an eave hangs below its edge.
-if ( aArt.z > 2.5 ) transformed.y -= ( aArt.z - 3.0 ) * ${EAVE_HANG.toFixed(2)} * uRoofSnow;
+if ( aArt.z > 2.5 && aArt.z < ${BARE_STEP - 0.5} ) transformed.y -= ( aArt.z - 3.0 ) * ${EAVE_HANG.toFixed(2)} * uRoofSnow;
 {
   mat4 roofM = modelMatrix;
   #ifdef USE_INSTANCING
@@ -182,7 +184,8 @@ ${SNOW_UNIFORM}`,
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-if ( uRoofSnow > 0.001 && ( vRoofUp > 0.3 || vArt.z > 2.5 ) ) {
+// A part marked bare (the work of a trade) has none, whatever it faces.
+if ( uRoofSnow > 0.001 && vArt.z < ${BARE_STEP - 0.5} && ( vRoofUp > 0.3 || vArt.z > 2.5 ) ) {
   float eave = step( 2.5, vArt.z );
   vec3 grain = texture2D( uRoofNoise, vRoofAt.xy / ${(WEAR_SPAN * 0.8).toFixed(1)} ).rgb;
   // Broad patches, ragged at their edges, crumbs at the edge of that.

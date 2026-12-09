@@ -94,6 +94,9 @@ function Pace(props: {onSpeed: (speed: number) => void}): JSX.Element {
 
 function Stat(props: {
   label: string;
+  /** The label as the painted scroll writes it under the figure
+   * (scroll-top.css), where it is not `label` itself. */
+  short?: string;
   about: string;
   value: JSX.Element;
   /** Room kept for the figure, in digits: it grows into it, and nothing
@@ -113,6 +116,11 @@ function Stat(props: {
         {props.value}
       </span>
       <span class="sr-only">{props.label}</span>
+      {/* Hidden by its attribute; the painted scroll alone shows it, to the
+          eye only: a screen reader has the line above. */}
+      <span class="stat-label" hidden aria-hidden="true">
+        {props.short ?? props.label}
+      </span>
     </Info>
   );
 }
@@ -236,6 +244,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
           </Stat>
           <Stat
             label="People and their limit"
+            short="People"
             about={PEOPLE_WORDS}
             value={`${me()?.population ?? 0} / ${me()?.populationCap ?? 0}`}
             digits={8}

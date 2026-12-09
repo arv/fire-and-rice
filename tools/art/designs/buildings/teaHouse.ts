@@ -16,7 +16,7 @@
  * the red felt on the bench and the parasol's red cloth and pole (the pack's
  * parasol is white and navy; this red is the tea house's own accent).
  */
-import {block, darkRoom, piece} from '../../recipes/kit.ts';
+import {bare, block, darkRoom, piece} from '../../recipes/kit.ts';
 import {shoji, walls} from '../../recipes/kitCulture.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
@@ -86,9 +86,11 @@ function room(): Part[] {
       colour: 'blue',
     }),
     // The tea things on a mat at the veranda's edge, a cushion by them.
-    piece('SM_Prop_Tea_Mat_01', [ROOM_X - 0.45, FLOOR, FRONT + 0.3], 90, 1.1),
-    piece('SM_Prop_Tea_Set_01', [ROOM_X - 0.45, FLOOR, FRONT + 0.3], 90, 1.1),
-    piece('SM_Prop_Pillow_04', [ROOM_X + 0.45, FLOOR, FRONT + 0.3], 6, 0.8),
+    ...bare([
+      piece('SM_Prop_Tea_Mat_01', [ROOM_X - 0.45, FLOOR, FRONT + 0.3], 90, 1.1),
+      piece('SM_Prop_Tea_Set_01', [ROOM_X - 0.45, FLOOR, FRONT + 0.3], 90, 1.1),
+      piece('SM_Prop_Pillow_04', [ROOM_X + 0.45, FLOOR, FRONT + 0.3], 6, 0.8),
+    ]),
     // A lantern hung under the eave, at the corner of the veranda.
     piece('SM_Prop_Lantern_07', [ROOM_X + HALF_W - 0.15, 1.55, FRONT + 0.3]),
   ];
@@ -102,9 +104,11 @@ function garden(): Part[] {
     block('drum', 'stone', [-0.5, 0, 0.68], [0.5, 0.07, 0.38], -15),
     block('drum', 'stone', [-0.42, 0, 1.78], [0.46, 0.07, 0.4], 30),
     // The hearth in the open: a mat to kneel on, and the kettle on its stand.
-    piece('SM_Prop_Tea_Mat_01', [HEARTH.x, 0, HEARTH.z - 0.03], 0, 1.15),
-    piece('SM_Prop_Kettle_Stand_01', [KETTLE.x, 0, KETTLE.z], 180),
-    piece('SM_Prop_Kettle_01', [KETTLE.x, 0.2, KETTLE.z], 180),
+    ...bare([
+      piece('SM_Prop_Tea_Mat_01', [HEARTH.x, 0, HEARTH.z - 0.03], 0, 1.15),
+      piece('SM_Prop_Kettle_Stand_01', [KETTLE.x, 0, KETTLE.z], 180),
+      piece('SM_Prop_Kettle_01', [KETTLE.x, 0.2, KETTLE.z], 180),
+    ]),
     // Where guests rinse their hands, a lantern and moss by it.
     piece('SM_Env_Moss_05', [-1.3, 0, 1.75], 30, [0.35, 0.3, 0.35]),
     piece('SM_Prop_Water_Basin_01', [BASIN.x, 0, BASIN.z], 0, 0.95),
@@ -128,11 +132,13 @@ function teaBench(): Part[] {
   // Behind the bench, low and far enough out that the eave never meets it.
   const pole = z - 0.37;
   return [
-    piece('SM_Prop_Bench_03', [x, 0, z], 0, [0.75, 0.85, 1.1]),
-    block('box', 'vermilion', [x, 0.4, z], [1.62, 0.04, 0.66]),
-    block('box', 'vermilion', [x, 0.2, z + 0.32], [1.62, 0.22, 0.02]),
-    piece('SM_Prop_Tea_Set_01', [x - 0.33, 0.42, z], 90, 1.1),
-    piece('SM_Prop_Pillow_01', [x + 0.43, 0.42, z], 8, 0.85),
+    ...bare([
+      piece('SM_Prop_Bench_03', [x, 0, z], 0, [0.75, 0.85, 1.1]),
+      block('box', 'vermilion', [x, 0.4, z], [1.62, 0.04, 0.66]),
+      block('box', 'vermilion', [x, 0.2, z + 0.32], [1.62, 0.22, 0.02]),
+      piece('SM_Prop_Tea_Set_01', [x - 0.33, 0.42, z], 90, 1.1),
+      piece('SM_Prop_Pillow_01', [x + 0.43, 0.42, z], 8, 0.85),
+    ]),
     block('drum', 'wood', [x + 0.03, 0, pole], [0.09, 2.18, 0.09]),
     {
       ...piece('SM_Prop_Umbrella_Top_01', [x + 0.03, 1.8, pole], 0, 0.9),

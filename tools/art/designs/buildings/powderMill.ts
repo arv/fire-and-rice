@@ -13,7 +13,7 @@
  * the pails.
  */
 import {FIRE_WORK, fromPlace} from '../../recipes/fireWork.ts';
-import {block, piece} from '../../recipes/kit.ts';
+import {bare, block, piece} from '../../recipes/kit.ts';
 import {tiledHouse, waterBucket} from '../../recipes/kitCrafts.ts';
 import type {BuildingRecipe, Part, WorkPlace} from '../../recipes/types.ts';
 
@@ -168,28 +168,30 @@ const powderMill: BuildingRecipe = {
       },
       {run: 0.95, rise: 0.85, along: 0.2, overhang: 0.45, colour: 'blue'},
     ),
-    // The stamp hammer, its head lifted, and the two hand mills.
-    ...stampHammer(1.22, 0.95),
-    piece('SM_Prop_Grinding_Stone_01', [0.45, 0, 0.45], -10),
-    piece('SM_Prop_Grinding_Stone_01_Insert_01', [0.45, 0, 0.45], -10),
-    piece('SM_Prop_Grinding_Stone_01', [0.3, 0, -0.2], 15),
-    piece('SM_Prop_Grinding_Stone_01_Insert_01', [0.3, 0, -0.2], 15),
-    // The miller's own mortar and tray, out in the middle.
-    ...handMortar(),
-    ...sievingTray(),
-    // Saltpetre in sacks, and charcoal in a bale.
-    piece('SM_Gen_Prop_Sack_Stack_01', [-0.35, 0, 0.2], 15, 0.7),
-    piece('SM_Prop_StrawBag_01', [0.95, 0.26, -1.2], 90, 0.54),
-    ...dryingRack(-0.95, 0.95),
-    // Kegs and a crate of powder in the dry, against the north wall.
-    piece('SM_Prop_Sake_Barrel_01', [0.35, 0, -1.25], 20, 0.8),
-    piece('SM_Prop_Sake_Barrel_01', [0.4, 0, -0.7], -15, 0.8),
-    piece('SM_Prop_Ammo_Crate_02', [1.3, 0, -0.45], -90, 0.8),
-    // Water ready everywhere.
-    piece('SM_Prop_Water_Basin_01', [-1.3, 0, 0.2], 90, 0.7),
-    piece('SM_Prop_Water_Basin_01_Insert_01', [-1.3, 0, 0.2], 90, 0.7),
-    ...waterBucket(1.4, 1.8, 30, 0.85),
-    ...waterBucket(-1.3, 1.75, -10, 0.85),
+    ...bare([
+      // The stamp hammer, its head lifted, and the two hand mills.
+      ...stampHammer(1.22, 0.95),
+      piece('SM_Prop_Grinding_Stone_01', [0.45, 0, 0.45], -10),
+      piece('SM_Prop_Grinding_Stone_01_Insert_01', [0.45, 0, 0.45], -10),
+      piece('SM_Prop_Grinding_Stone_01', [0.3, 0, -0.2], 15),
+      piece('SM_Prop_Grinding_Stone_01_Insert_01', [0.3, 0, -0.2], 15),
+      // The miller's own mortar and tray, out in the middle.
+      ...handMortar(),
+      ...sievingTray(),
+      // Saltpetre in sacks, and charcoal in a bale.
+      piece('SM_Gen_Prop_Sack_Stack_01', [-0.35, 0, 0.2], 15, 0.7),
+      piece('SM_Prop_StrawBag_01', [0.95, 0.26, -1.2], 90, 0.54),
+      ...dryingRack(-0.95, 0.95),
+      // Kegs and a crate of powder in the dry, against the north wall.
+      piece('SM_Prop_Sake_Barrel_01', [0.35, 0, -1.25], 20, 0.8),
+      piece('SM_Prop_Sake_Barrel_01', [0.4, 0, -0.7], -15, 0.8),
+      piece('SM_Prop_Ammo_Crate_02', [1.3, 0, -0.45], -90, 0.8),
+      // Water ready everywhere.
+      piece('SM_Prop_Water_Basin_01', [-1.3, 0, 0.2], 90, 0.7),
+      piece('SM_Prop_Water_Basin_01_Insert_01', [-1.3, 0, 0.2], 90, 0.7),
+      ...waterBucket(1.4, 1.8, 30, 0.85),
+      ...waterBucket(-1.3, 1.75, -10, 0.85),
+    ]),
   ],
 };
 

@@ -23,7 +23,7 @@ import * as Action from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
 import {floorUnder} from '../floor.ts';
 import {ArtAtlas, bleed, WHITE_LAYER} from './atlas.ts';
-import {bakeGroup, TEAM} from './bake.ts';
+import {BARE, BARE_STEP, bakeGroup, TEAM} from './bake.ts';
 import {heldPhase, workStyle} from './clips.ts';
 import {clipFor, cradleClip, designOf, type UnitSeen} from './peopleLayer.ts';
 import {rigOf} from './rig.ts';
@@ -478,6 +478,17 @@ describe('baking a group into one geometry', () => {
     expect([colour.getX(0), colour.getY(0)]).toEqual([1, 0]);
     // The cloth is white, for the owner's colour to fill.
     expect([art.getY(4), colour.getX(4), colour.getY(4)]).toEqual([1, 1, 1]);
+  });
+
+  it('marks the work of a trade, which snow does not lie on', () => {
+    const group = new THREE.Group();
+    const roof = new THREE.Mesh(triangle(), new THREE.MeshLambertMaterial());
+    const anvil = new THREE.Mesh(triangle(), new THREE.MeshLambertMaterial());
+    anvil.position.set(2, 0, 0);
+    anvil.userData[BARE] = true;
+    group.add(roof, anvil);
+    const art = bakeGroup(group, new ArtAtlas()).getAttribute('aArt');
+    expect([art.getZ(0), art.getZ(art.count - 1)]).toEqual([0, BARE_STEP]);
   });
 
   it('marks a roof’s eave edge for the snow to hang from', () => {

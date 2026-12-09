@@ -3,7 +3,7 @@ import {DEFAULT_SETTINGS, parseSettings} from './viewSettings.ts';
 
 describe('parseSettings', () => {
   it('reads back what was stored', () => {
-    const held = {showFps: true};
+    const held = {showFps: true, look: 'scroll'};
     expect(parseSettings(JSON.stringify(held))).toEqual(held);
   });
 
@@ -11,8 +11,8 @@ describe('parseSettings', () => {
     for (const stored of [null, '', 'nonsense', 'null', '7', '{}']) {
       expect(parseSettings(stored)).toEqual(DEFAULT_SETTINGS);
     }
-    expect(parseSettings('{"showFps":"yes","soft":true}')).toEqual(
-      DEFAULT_SETTINGS,
-    );
+    expect(
+      parseSettings('{"showFps":"yes","look":"neon","soft":true}'),
+    ).toEqual(DEFAULT_SETTINGS);
   });
 });

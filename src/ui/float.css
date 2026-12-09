@@ -857,3 +857,119 @@
     }
   }
 }
+
+/* ——— No pictures of the buildings (Erik, 2026-12-09) ———
+ * In this look the buildings to build are their names, with a price or a
+ * lock under each, in one row along the foot of the screen under their
+ * categories. The other looks say for themselves what a card is. */
+.hud[data-look='float'] .portrait {
+  display: none;
+}
+
+/* A small screen keeps its own sizes for the row (above): the cards and the
+ * bar under the open category are for where there is room. */
+.hud[data-look='float']:not([data-compact]) {
+  .build-menu {
+    justify-content: flex-end;
+  }
+
+  .cards {
+    flex: none;
+    gap: 8px;
+  }
+
+  /* The categories: words in a row, the open one gold with a gold bar
+     under it; under the pointer a word brightens and a faint bar shows. */
+  .tabs {
+    gap: 6px;
+    margin: 0 0 8px;
+
+    button {
+      padding: 2px 10px 4px;
+      /* Cream, well apart from the open one's gold. */
+      color: var(--float-ink);
+      border-bottom: 3px solid transparent;
+      border-radius: 0;
+    }
+
+    button:hover {
+      color: var(--float-ink);
+      border-bottom-color: rgb(240 195 106 / 0.45);
+    }
+
+    button[aria-selected='true'],
+    button[aria-selected='true']:hover {
+      color: var(--float-gold);
+      border-bottom-color: var(--float-gold);
+    }
+  }
+
+  /* A card: a soft dark ground of its own under the name and the price,
+     all of one width so that the row reads as a hand of cards. */
+  .building-card {
+    flex: 0 1 164px;
+    min-width: 104px;
+    container-type: normal;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 6px;
+    min-height: 78px;
+    padding: 12px 14px;
+    background: rgb(12 8 4 / 0.55);
+    border: 1px solid rgb(255 243 214 / 0.14);
+    border-radius: 8px;
+    transition:
+      background-color 0.12s ease,
+      border-color 0.12s ease,
+      translate 0.12s ease;
+
+    &.locked {
+      background: rgb(12 8 4 / 0.4);
+      border: 1px solid rgb(255 243 214 / 0.08);
+    }
+
+    :is(.card-name, .goods, .card-note) {
+      justify-content: flex-start;
+      font-size: 16px;
+      -webkit-text-stroke-width: 0;
+      text-shadow: none;
+    }
+
+    .card-name {
+      font-size: 18px;
+    }
+
+    .goods {
+      gap: 8px;
+    }
+  }
+
+  /* Under the pointer or in hand the card is lit: a gold edge, a warmer
+     ground, and it rises a little. A locked one is lit too, more quietly,
+     so that the pointer is seen to be on it. */
+  .building-card:is(:hover, [aria-pressed='true']) {
+    background: rgb(52 36 16 / 0.82);
+    border-color: var(--float-gold);
+    translate: 0 -2px;
+
+    .card-name {
+      color: var(--float-gold);
+    }
+  }
+
+  .building-card.locked:hover {
+    background: rgb(12 8 4 / 0.6);
+    border-color: rgb(255 243 214 / 0.35);
+    translate: none;
+  }
+
+  .building-card.locked .card-name {
+    opacity: 0.6;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .building-card {
+      transition: none;
+    }
+  }
+}

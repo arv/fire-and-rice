@@ -1,0 +1,343 @@
+/* Black lacquer (lacquer.css): the side of the screen. What is selected, a
+ * building or people, is one framed plate with its name on a band; the
+ * minimap lies in a gilt-lined well in another, small keys along its foot. */
+.hud[data-look='lacquer'] {
+  .side {
+    width: 320px;
+  }
+
+  /* ——— The selected building, and the selected people ——— */
+  .building-panel {
+    box-sizing: border-box;
+    width: 100%;
+    max-height: 100%;
+    padding: 12px 14px 14px;
+    gap: 8px;
+    font-size: 15px;
+    line-height: 20px;
+    -webkit-text-stroke-width: 0;
+
+    h3 {
+      margin: 0 0 4px;
+    }
+
+    .faint {
+      color: var(--faint);
+    }
+
+    .icon {
+      width: 17px;
+      height: 17px;
+    }
+
+    /* A gilt rule over its foot; the sections above are told apart by
+       their labels. */
+    .panel-foot::before {
+      content: '';
+      display: block;
+      height: 1px;
+      margin: 2px 0 4px;
+      background: linear-gradient(90deg, var(--edge), transparent);
+    }
+
+    .note {
+      font-size: 13px;
+      line-height: 17px;
+      color: var(--faint);
+
+      &.warn {
+        font-weight: 600;
+        color: var(--warn);
+      }
+    }
+  }
+
+  /* What it is doing: a line under the band. Trouble is vermilion. */
+  .building-panel .status {
+    padding: 0;
+    gap: 6px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--soft);
+    background: none;
+    border: 0;
+    box-shadow: none;
+
+    &.idle {
+      color: var(--faint);
+    }
+
+    &.warn {
+      color: var(--warn);
+    }
+  }
+
+  /* A word about a worker or a good: a small pill. */
+  .building-panel .tag {
+    padding: 0 7px;
+    font-size: 12.5px;
+    line-height: 17px;
+    color: var(--gold);
+    background: var(--well);
+    border: 1px solid rgb(210 171 85 / 0.45);
+    border-radius: 9px;
+    white-space: nowrap;
+
+    &.warn {
+      color: var(--warn);
+      border-color: rgb(245 138 118 / 0.55);
+    }
+  }
+
+  .building-panel .slots {
+    gap: 5px 14px;
+  }
+
+  .building-panel .slot {
+    gap: 6px;
+    padding: 0;
+    font-weight: 600;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    box-shadow: none;
+
+    > .icon {
+      width: 17px;
+      height: 17px;
+    }
+
+    .faint {
+      font-weight: 500;
+    }
+
+    &.missing {
+      color: var(--warn);
+
+      .faint {
+        color: inherit;
+      }
+    }
+
+    .badge {
+      background: none;
+    }
+  }
+
+  /* What is in store: the number is the bolder. */
+  .building-panel .goods .good {
+    font-weight: 700;
+  }
+
+  /* The good the smith has in hand: its line is gold. */
+  .building-panel .targets li.now .item {
+    color: var(--gold-lit);
+    box-shadow: none;
+  }
+
+  /* A stepper is its sign alone. */
+  .step {
+    width: 24px;
+    min-width: 24px;
+    height: 22px;
+    padding: 0;
+    justify-content: center;
+    color: var(--gold);
+
+    &[aria-disabled='true'] {
+      color: var(--faint);
+    }
+  }
+
+  .building-panel .orders .order {
+    padding: 1px 4px;
+    font-weight: 600;
+  }
+
+  /* Pause, demolish, the upgrades, an order: keys 30px tall. */
+  .building-panel .actions {
+    gap: 8px;
+
+    button {
+      gap: 7px;
+      min-height: 30px;
+      padding: 0 12px;
+      font-size: 15px;
+    }
+
+    .icon {
+      width: 14px;
+      height: 14px;
+    }
+
+    .refund {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--faint);
+      opacity: 1;
+
+      .icon {
+        color: var(--faint);
+      }
+    }
+
+    .upgrade.locked {
+      opacity: 1;
+    }
+  }
+
+  .building-panel .keep {
+    min-height: 30px;
+    justify-content: center;
+  }
+
+  /* A market's two sides: the open one is gold leaf. */
+  .trade-tabs label {
+    color: var(--ink);
+    background: var(--key);
+    border: 1px solid rgb(210 171 85 / 0.5);
+    border-radius: 4px;
+    box-shadow: var(--key-edge);
+
+    &:has(:checked) {
+      color: var(--on-gold);
+      font-weight: 700;
+      background: var(--leaf-fill);
+      border-color: #6d4f14;
+      box-shadow: var(--leaf-edge);
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+  }
+
+  /* A long list of goods: the ones that are on are washed, not gilt, so
+     that the list stays quiet. */
+  .building-panel .sale,
+  .building-panel .sale:hover {
+    &[aria-pressed='true'] {
+      color: var(--ink);
+      font-weight: 600;
+      background: var(--raised);
+      border-color: var(--edge);
+      box-shadow: none;
+
+      .faint {
+        color: var(--faint);
+      }
+
+      .icon {
+        color: var(--gold);
+      }
+    }
+
+    &.bought {
+      border: 1px dashed var(--faint);
+    }
+  }
+
+  /* The selected people. */
+  .unit-panel {
+    kbd:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+      margin-left: 4px;
+      padding: 0 5px;
+      font-size: 11.5px;
+      color: var(--gold);
+      box-shadow: none;
+    }
+
+    .faces button {
+      padding: 3px 2px;
+    }
+
+    .face-name {
+      font-size: 13px;
+    }
+
+    .face-rank {
+      color: var(--gold);
+    }
+
+    .faces .bar {
+      height: 5px;
+      margin-inline: 6px;
+      padding: 0;
+      background: var(--well);
+    }
+  }
+
+  /* ——— The minimap ———
+   * Its mount is the plate. The map lies in a recessed well lined with
+   * gilt, turned with the camera, and the keys stand along its foot. */
+  .minimap-dock {
+    position: relative;
+    isolation: isolate;
+    box-sizing: border-box;
+    gap: 0;
+    padding: 11px 11px 9px;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 10px 10px 45px;
+      z-index: -1;
+      background: radial-gradient(#14100c, #050403 85%);
+      border: 1px solid #000;
+      border-radius: 3px;
+      box-shadow:
+        inset 0 3px 9px rgb(0 0 0 / 0.95),
+        0 0 0 1px var(--gold),
+        0 0 0 2px rgb(0 0 0 / 0.8),
+        0 1px 0 2px rgb(255 236 200 / 0.12);
+    }
+  }
+
+  .minimap {
+    background: none;
+    border: 0;
+    border-image: none;
+    border-radius: 2px;
+    box-shadow: none;
+  }
+
+  .minimap-tools {
+    align-self: stretch;
+    gap: 6px;
+    margin-top: 9px;
+
+    .overlays {
+      gap: 6px;
+      margin-right: auto;
+    }
+
+    button {
+      width: auto;
+      height: 26px;
+      aspect-ratio: auto;
+      padding: 0 10px;
+      font-size: 13px;
+    }
+
+    /* An overlay is its name, as its label says it. */
+    .overlays button .icon {
+      display: none;
+    }
+
+    .overlays button::after {
+      content: attr(aria-label);
+      white-space: nowrap;
+    }
+
+    .compass {
+      width: 28px;
+      padding: 0;
+    }
+
+    .icon {
+      width: 15px;
+      height: 15px;
+    }
+  }
+}

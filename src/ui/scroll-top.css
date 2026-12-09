@@ -1,0 +1,390 @@
+/* The painted scroll (scroll.css): the top of the screen. What the bar tells
+ * is a strip of paper between two wooden rollers; what it is pressed for is
+ * a sheet of its own at the other end. The bar itself is not drawn. */
+.hud[data-look='scroll'] {
+  .topbar {
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 0;
+    /* Inside the room the HUD keeps round its edge, not against the glass. */
+    margin: 0;
+    padding: 4px 4px 0;
+    font-size: 13px;
+    line-height: 16px;
+    background: none;
+    border: 0;
+    border-image: none;
+    box-shadow: none;
+  }
+
+  /* ——— The strip ——— */
+  .topbar .figures {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 0 1 auto;
+    min-width: 0;
+    height: 52px;
+    box-sizing: border-box;
+    /* The rollers stand 7px over the strip at its top and foot, and 10px
+       out at each end. */
+    margin: 7px 10px 0;
+    padding: 0 18px 0 16px;
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      top: -8px;
+      bottom: -8px;
+      width: 16px;
+      background: url('./art/scroll/roller.svg') center / 100% 100% no-repeat;
+      filter: drop-shadow(0 2px 2px rgb(10 7 4 / 0.5));
+      pointer-events: none;
+    }
+
+    &::before {
+      left: -11px;
+    }
+
+    &::after {
+      right: -11px;
+    }
+  }
+
+  /* The clan's mark, in ink, at the head of the strip. */
+  .season {
+    gap: 8px;
+
+    &::before {
+      content: '';
+      flex: none;
+      width: 20px;
+      height: 20px;
+      margin-right: 10px;
+      background: url('./art/scroll/mon.svg') center / contain no-repeat;
+    }
+  }
+
+  .topbar .season-name {
+    font-size: 22px;
+    line-height: 24px;
+  }
+
+  /* A small label: under the season, and under each figure. */
+  .topbar .season .faint,
+  .stat-label {
+    margin: 0;
+    font-family: var(--label);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 16px;
+    letter-spacing: 0.02em;
+    color: var(--faint);
+    white-space: nowrap;
+  }
+
+  /* The season's ring (ensō): a faint circle, one turn of the brush inked
+     as far as the season has run (--p), and the sun, a disc of vermilion.
+     The season's own sign is not drawn: its name stands beside the ring. */
+  .ring {
+    width: 40px;
+    height: 40px;
+    background: radial-gradient(
+      closest-side,
+      transparent calc(80% - 1px),
+      rgb(29 25 21 / 0.3) calc(80% - 0.5px) 80%,
+      transparent calc(80% + 0.5px)
+    );
+    box-shadow: none;
+
+    &::before {
+      width: 100%;
+      height: 100%;
+      background: conic-gradient(
+        from -10deg,
+        var(--ink) calc(var(--p) - 1.5%),
+        transparent var(--p)
+      );
+      border-radius: 0;
+      box-shadow: none;
+      mask: url('./art/scroll/enso.svg') center / 100% 100% no-repeat;
+    }
+
+    &::after {
+      content: '';
+      grid-area: 1 / 1;
+      width: 16px;
+      height: 16px;
+      background: url('./art/scroll/sun.svg') center / contain no-repeat;
+    }
+
+    .icon {
+      display: none;
+    }
+  }
+
+  /* The figures: each a sign, its number, and its name under the number. A
+     stroke of the brush stands before each run of them. */
+  .topbar .stats {
+    align-items: center;
+    gap: 12px;
+
+    &::before {
+      content: '';
+      flex: none;
+      align-self: stretch;
+      width: 5px;
+      background: var(--vrule) center / 100% 100% no-repeat;
+    }
+  }
+
+  .topbar .stat {
+    display: grid;
+    grid-template:
+      'sign value' 24px
+      'sign name' 16px
+      / auto auto;
+    align-items: center;
+    column-gap: 6px;
+    flex: none;
+    font-weight: 700;
+    border-radius: 0;
+    cursor: help;
+
+    .icon {
+      grid-area: sign;
+      width: 18px;
+      height: 18px;
+    }
+
+    .stat-value {
+      grid-area: value;
+      font-size: 20px;
+      line-height: 24px;
+    }
+
+    .stat-label {
+      display: block;
+      grid-area: name;
+    }
+
+    /* A name, not a number: the tier. */
+    &:has(.stack) .stat-value {
+      font-size: 15px;
+      font-weight: 800;
+    }
+
+    &.warn {
+      color: var(--red-ink);
+    }
+  }
+
+  /* The policies: a slip of its own hung under the strip's end, its words
+     boxed in ink. It is out of the strip's line, so that it is never cut
+     short. A dot of vermilion stands in it while a policy waits to be
+     chosen. */
+  .topbar button.policy {
+    position: absolute;
+    top: calc(100% + 1px);
+    right: 28px;
+    height: 34px;
+    padding: 0 16px;
+    gap: 6px;
+    color: var(--ink);
+    background: var(--sheet);
+    border-image: var(--deckle);
+    border-radius: 0;
+    box-shadow: var(--sheet-shadow);
+    pointer-events: auto;
+
+    &::after {
+      content: '';
+      position: absolute;
+      inset: 3px 5px;
+      border: 1px solid transparent;
+      border-image: var(--inkbox);
+      pointer-events: none;
+    }
+
+    &:hover {
+      background: var(--sheet);
+
+      .words {
+        text-decoration: underline 1.5px;
+        text-underline-offset: 3px;
+      }
+    }
+
+    .words {
+      overflow: visible;
+    }
+
+    .icon {
+      width: 14px;
+      height: 14px;
+    }
+
+    &.waiting {
+      color: var(--ink);
+
+      &::before {
+        content: '';
+        flex: none;
+        width: 7px;
+        height: 7px;
+        background: var(--vermilion);
+        border-radius: 50% 45% 55% 40%;
+      }
+    }
+  }
+
+  /* The room at the strip's end: the vassals and the weather, as wide as
+     the longest warning, and no wider. */
+  .topbar .topbar-news {
+    flex: none;
+  }
+
+  .topbar .typhoon {
+    color: var(--red-ink);
+    font-weight: 700;
+  }
+
+  .topbar :is(.rain, .typhoon) .icon {
+    width: 16px;
+    height: 16px;
+  }
+
+  /* ——— The controls ——— */
+  .topbar .controls {
+    gap: 4px;
+    height: 40px;
+    box-sizing: border-box;
+    margin: 13px 4px 0 auto;
+    padding: 0 8px;
+
+    button {
+      gap: 6px;
+      height: 32px;
+      padding: 0 6px;
+      font-size: 13px;
+      pointer-events: auto;
+    }
+
+    .icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    .fps {
+      padding: 0 6px;
+      font-family: var(--label);
+      font-weight: 500;
+    }
+  }
+
+  /* Pause and the paces, between two strokes of the brush. */
+  .topbar .segmented {
+    align-items: center;
+    gap: 0;
+
+    &::before,
+    &::after {
+      content: '';
+      flex: none;
+      width: 5px;
+      height: 30px;
+      margin: 0 4px;
+      background: var(--vrule) center / 100% 100% no-repeat;
+    }
+
+    button {
+      justify-content: center;
+      width: 32px;
+      padding: 0;
+      border-radius: var(--hand);
+    }
+  }
+
+  /* Menu is pressed while its list is open. */
+  .menu-button:has(~ .game-menu:popover-open) {
+    color: var(--on-ink);
+    background: none;
+    border-image: var(--inkblock);
+  }
+}
+
+/* A narrower window: the strip closes up, the clan's mark is left off, and
+ * the room kept for the weather is what gives way, as in the floating look
+ * (hud.css). */
+@media (max-width: 1200px) {
+  .hud[data-look='scroll'] .topbar {
+    gap: 8px;
+
+    .figures {
+      gap: 8px;
+      padding: 0 12px;
+    }
+
+    .season::before {
+      content: none;
+    }
+
+    .stats {
+      gap: 8px;
+    }
+
+    .stat .stat-value {
+      font-size: 17px;
+    }
+
+    .topbar-news {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: clip;
+    }
+
+    .controls {
+      margin-right: 0;
+      padding: 0 4px;
+    }
+  }
+}
+
+/* Narrower still: a figure is its sign and its number alone. */
+@media (max-width: 1000px) {
+  .hud[data-look='scroll'] .topbar {
+    .figures {
+      gap: 6px;
+      padding: 0 8px;
+    }
+
+    .stats {
+      gap: 6px;
+    }
+
+    .stat {
+      grid-template: 'sign value' 24px / auto auto;
+      column-gap: 4px;
+    }
+
+    .stat .stat-label {
+      display: none;
+    }
+
+    .stat .stat-value {
+      font-size: 15px;
+    }
+
+    .season-name {
+      font-size: 17px;
+    }
+
+    .ring {
+      width: 32px;
+      height: 32px;
+    }
+  }
+}

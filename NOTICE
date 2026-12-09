@@ -18,6 +18,12 @@ License above and keeps its own terms:
     see public/fonts/OFL-FiraSansCondensed.txt
   - Yuji Boku (The Yuji Project Authors), cut down to the characters the
     seals use — SIL Open Font License 1.1; see public/fonts/OFL-YujiBoku.txt
+  - Zen Antique (The Zen Antique Project Authors) — SIL Open Font License
+    1.1; see public/fonts/OFL-ZenAntique.txt
+  - Shippori Mincho B1 (The Shippori Mincho Project Authors) — SIL Open
+    Font License 1.1; see public/fonts/OFL-ShipporiMinchoB1.txt
+  - Zen Kaku Gothic New (The Zen Kaku Gothic Project Authors) — SIL Open
+    Font License 1.1; see public/fonts/OFL-ZenKakuGothicNew.txt
 
   The art is not in this repository: synty/ is a private one of its own
   (synty.lock.json).

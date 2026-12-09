@@ -14,7 +14,7 @@
  * by our code, where the pack has nothing: the footing stones and rat guards,
  * and the winnowing machine (the pack has only the basket).
  */
-import {block, darkRoom, piece, post} from '../../recipes/kit.ts';
+import {bare, block, darkRoom, piece, post} from '../../recipes/kit.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
@@ -204,28 +204,30 @@ const granary: BuildingRecipe = {
     ...store(OFFSET, 'east'),
     ...stair(-OFFSET),
     ladder(OFFSET),
-    // The bale stack between them, four, three and two, round ends to the
-    // door side.
-    bale(-1.0, 0.34, 2.75, 2),
-    bale(-0.33, 0.34, 2.82, 1),
-    bale(0.34, 0.34, 2.76, 2),
-    bale(1.01, 0.34, 2.8, 1),
-    bale(-0.67, 0.92, 2.78, 1),
-    bale(0, 0.92, 2.74, 2),
-    bale(0.67, 0.92, 2.8, 1),
-    bale(-0.34, 1.5, 2.79, 2),
-    bale(0.34, 1.5, 2.75, 1),
-    // West: the rice is cleaned here before it goes up.
-    ...winnower(-3.05, 3.3),
-    piece('SM_Prop_Winnowing_Basket_01', [-1.75, 0, 3.55], 25),
-    piece('SM_Prop_Threshing_Comb_01', [-3.55, 0, 1.75], 80, 0.9),
-    piece('SM_Gen_Prop_Sack_03', [-2.35, 0, 3.6], 30),
-    // East: bales and sacks waiting under the store, and its baskets.
-    piece('SM_Prop_StrawBag_Pile_01', [2.6, 0, 3.05], -90, 0.7),
-    piece('SM_Gen_Prop_Sack_Stack_01', [3.55, 0, 1.6], -12, 0.85),
-    piece('SM_Prop_Basket_01', [1.35, 0, 1.25]),
-    piece('SM_Prop_Basket_04', [3.65, 0, 2.55], -30),
-    piece('SM_Prop_Broom_01', [-0.75, 1.32, 0.3], 0, 1),
+    ...bare([
+      // The bale stack between them, four, three and two, round ends to the
+      // door side.
+      bale(-1.0, 0.34, 2.75, 2),
+      bale(-0.33, 0.34, 2.82, 1),
+      bale(0.34, 0.34, 2.76, 2),
+      bale(1.01, 0.34, 2.8, 1),
+      bale(-0.67, 0.92, 2.78, 1),
+      bale(0, 0.92, 2.74, 2),
+      bale(0.67, 0.92, 2.8, 1),
+      bale(-0.34, 1.5, 2.79, 2),
+      bale(0.34, 1.5, 2.75, 1),
+      // West: the rice is cleaned here before it goes up.
+      ...winnower(-3.05, 3.3),
+      piece('SM_Prop_Winnowing_Basket_01', [-1.75, 0, 3.55], 25),
+      piece('SM_Prop_Threshing_Comb_01', [-3.55, 0, 1.75], 80, 0.9),
+      piece('SM_Gen_Prop_Sack_03', [-2.35, 0, 3.6], 30),
+      // East: bales and sacks waiting under the store, and its baskets.
+      piece('SM_Prop_StrawBag_Pile_01', [2.6, 0, 3.05], -90, 0.7),
+      piece('SM_Gen_Prop_Sack_Stack_01', [3.55, 0, 1.6], -12, 0.85),
+      piece('SM_Prop_Basket_01', [1.35, 0, 1.25]),
+      piece('SM_Prop_Basket_04', [3.65, 0, 2.55], -30),
+      piece('SM_Prop_Broom_01', [-0.75, 1.32, 0.3], 0, 1),
+    ]),
   ],
 };
 

@@ -14,7 +14,7 @@
  * drawn on the table, the banded rods and their rack, and the red-topped
  * stakes (the pack has no surveyor's things).
  */
-import {block, darkRoom, piece, post} from '../../recipes/kit.ts';
+import {bare, block, darkRoom, piece, post} from '../../recipes/kit.ts';
 import {shoji, walls} from '../../recipes/kitCulture.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {BuildingRecipe, Part, Surface} from '../../recipes/types.ts';
@@ -84,34 +84,40 @@ function study(): Part[] {
       overhang: 0.4,
       colour: 'red',
     }),
-    // Inside: shelves of scrolls against the back wall, the desk in front.
-    piece('SM_Prop_Shelf_02', [ROOM_X - 0.35, FLOOR, ROOM_Z - 0.4], 0, 0.75),
-    piece('SM_Prop_Desk_01', [ROOM_X - 0.3, FLOOR, ROOM_Z + 0.25], 0, 1.4),
-    piece('SM_Prop_Inkstone_01', [ROOM_X - 0.55, FLOOR + 0.25, ROOM_Z + 0.25]),
-    piece('SM_Prop_Inkstone_01_Ink_01', [
-      ROOM_X - 0.55,
-      FLOOR + 0.25,
-      ROOM_Z + 0.25,
+    ...bare([
+      // Inside: shelves of scrolls against the back wall, the desk in front.
+      piece('SM_Prop_Shelf_02', [ROOM_X - 0.35, FLOOR, ROOM_Z - 0.4], 0, 0.75),
+      piece('SM_Prop_Desk_01', [ROOM_X - 0.3, FLOOR, ROOM_Z + 0.25], 0, 1.4),
+      piece('SM_Prop_Inkstone_01', [
+        ROOM_X - 0.55,
+        FLOOR + 0.25,
+        ROOM_Z + 0.25,
+      ]),
+      piece('SM_Prop_Inkstone_01_Ink_01', [
+        ROOM_X - 0.55,
+        FLOOR + 0.25,
+        ROOM_Z + 0.25,
+      ]),
+      piece('SM_Prop_Brush_Holder_01', [
+        ROOM_X - 0.85,
+        FLOOR + 0.25,
+        ROOM_Z + 0.2,
+      ]),
+      piece(
+        'SM_Prop_Scroll_02',
+        [ROOM_X - 0.15, FLOOR + 0.25, ROOM_Z + 0.25],
+        90,
+        0.6,
+      ),
+      piece('SM_Prop_Pillow_02', [ROOM_X - 0.3, FLOOR, ROOM_Z + 0.75], 0, 0.75),
+      // Paper in a box and rolled scrolls by the door.
+      piece('SM_Prop_Box_01', [ROOM_X + 0.75, FLOOR, ROOM_Z + 0.35], -10),
+      piece(
+        'SM_Prop_Scroll_01',
+        [ROOM_X + 0.75, FLOOR + 0.21, ROOM_Z + 0.35],
+        80,
+      ),
     ]),
-    piece('SM_Prop_Brush_Holder_01', [
-      ROOM_X - 0.85,
-      FLOOR + 0.25,
-      ROOM_Z + 0.2,
-    ]),
-    piece(
-      'SM_Prop_Scroll_02',
-      [ROOM_X - 0.15, FLOOR + 0.25, ROOM_Z + 0.25],
-      90,
-      0.6,
-    ),
-    piece('SM_Prop_Pillow_02', [ROOM_X - 0.3, FLOOR, ROOM_Z + 0.75], 0, 0.75),
-    // Paper in a box and rolled scrolls by the door.
-    piece('SM_Prop_Box_01', [ROOM_X + 0.75, FLOOR, ROOM_Z + 0.35], -10),
-    piece(
-      'SM_Prop_Scroll_01',
-      [ROOM_X + 0.75, FLOOR + 0.21, ROOM_Z + 0.35],
-      80,
-    ),
   ];
 }
 
@@ -207,7 +213,7 @@ const scribeHouse: BuildingRecipe = {
     {...DESK, face: 0, work: 1, seconds: 16},
     {...DESK, face: 0, work: 2, seconds: 8},
   ],
-  parts: [...study(), ...survey()],
+  parts: [...study(), ...bare(survey())],
 };
 
 export default scribeHouse;
