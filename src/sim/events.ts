@@ -33,6 +33,14 @@ export type GameEvent = {playerId: Owner} & (
   | ({kind: E.buildingIdle; buildingId: number; missing: GoodId | 0} & At)
   | ({kind: E.goodsNotCollected; buildingId: number} & At)
   | {kind: E.famine}
+  /** `n` of a food went bad at doors since the seat was last told, the
+   * last of it at (x, y) by `buildingId`. */
+  | ({kind: E.foodSpoiled; good: GoodId; n: number; buildingId: number} & At)
+  /** The seat's soldiers are owed `owed` whole rice. */
+  | {kind: E.stipendsUnpaid; owed: number}
+  /** The year's rice, told as spring comes: reaped and rotted since the
+   * last tally, and on the store shelves now. */
+  | {kind: E.harvestTally; reaped: number; rotted: number; stored: number}
   | ({kind: E.typhoonWarning; radius: number; atTick: number} & At)
   | {kind: E.seasonChanged; season: SeasonId}
   | {kind: E.tierUnlocked; tier: TierId}

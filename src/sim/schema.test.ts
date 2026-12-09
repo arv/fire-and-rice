@@ -41,6 +41,7 @@ import {
 import {joinCrew} from './systems/constructionCrew.ts';
 import {famineSlice} from './systems/famine.ts';
 import {awayInAutumnSlice} from './systems/harvestLeave.ts';
+import {harvestTallySlice} from './systems/harvestTally.ts';
 import {leaveGoods} from './systems/logisticsHeaps.ts';
 import {
   castleTimeSlice,
@@ -50,8 +51,9 @@ import {
 import {raisePackHorse} from './systems/productionStable.ts';
 import {boatOf} from './systems/shipping.ts';
 import {cargoSlice, putOnQuay} from './systems/shippingState.ts';
+import {spoilNewsSlice} from './systems/spoilage.ts';
 import {leaveTrade, takeUpPost} from './systems/staffing.ts';
-import {stipendSlice} from './systems/stipendArrears.ts';
+import {arrearsNewsSlice, stipendSlice} from './systems/stipendArrears.ts';
 import {
   harvestsSlice,
   streaksSlice,
@@ -300,6 +302,17 @@ function busyWorld(): World {
   getSlice(world, awayInAutumnSlice).set(harvester.id, damaged.id);
   // A seat told of a famine.
   getSlice(world, famineSlice).set(1, {tick: 20, hungry: true});
+  // Rice reaped and some of it rotted, part of that not yet told, and a
+  // seat told its soldiers are owed.
+  getSlice(world, harvestTallySlice).set(0, {reaped: 12, rotted: 3});
+  getSlice(world, spoilNewsSlice).set(0, {
+    due: 1200,
+    pending: {[GoodId.rice]: 2},
+    buildingId: damaged.id,
+    x: 4.5,
+    y: 6,
+  });
+  getSlice(world, arrearsNewsSlice).set(1, {tick: 30, unpaid: true});
   world.players[0]!.offers = [1];
   // A samurai counted, a castle part way to its next point, and a countdown
   // that came to nothing. (The headquarters have seated both seats.)
