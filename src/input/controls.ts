@@ -127,6 +127,7 @@ import {
   type BuildChord,
 } from './buildKeys';
 import {ControlGroups, keyDigit, type ControlGroup} from './groups';
+import {capturePointer} from './mouseCapture.ts';
 import {
   armedOrder,
   CHARGE_KEY,
@@ -1113,7 +1114,7 @@ export class Controls {
     if (type === null) return;
     const at = this.#init.view.pick(e.clientX, e.clientY);
     if (!at) return;
-    this.#init.canvas.setPointerCapture(e.pointerId);
+    capturePointer(this.#init.canvas, e);
     // A mouse takes over from a pin a finger left.
     setPlacingPin(pin);
     this.#setTurning({
@@ -1232,7 +1233,7 @@ export class Controls {
       else if (placing() !== null) setPlacing(null);
       else if (this.#movable()) {
         this.#dropMove();
-        this.#init.canvas.setPointerCapture(e.pointerId);
+        capturePointer(this.#init.canvas, e);
         const b = this.#movable()!;
         this.#startMoving(b.id, 2, {dx: 0, dy: 0}, e.clientX, e.clientY);
       } else {
@@ -1265,7 +1266,7 @@ export class Controls {
     }
     // A second button during a move is nothing.
     if (this.#moving) return;
-    this.#init.canvas.setPointerCapture(e.pointerId);
+    capturePointer(this.#init.canvas, e);
     // A finger's drag is the camera's, unless the band was armed for it.
     const finger = e.pointerType === 'touch';
     this.#press = {x: e.clientX, y: e.clientY, band: !finger || bandArm()};

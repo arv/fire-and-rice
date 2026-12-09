@@ -13,6 +13,7 @@
  * in the world or its saves knows it.
  */
 import * as THREE from 'three';
+import {capturePointer} from '../input/mouseCapture.ts';
 import {MAX_HEIGHT, WATER_BED_MIN} from '../sim/defs/terrain.ts';
 import type {PlayArea} from '../sim/map.ts';
 import {playMax, playMin} from '../sim/map.ts';
@@ -200,7 +201,7 @@ export class Camera {
         // A finger is the canvas's already, and its tap is the shell's.
         if (!finger) {
           e.preventDefault();
-          canvas.setPointerCapture(e.pointerId);
+          capturePointer(canvas, e);
         }
         this.#grips.set(e.pointerId, {x: e.clientX, y: e.clientY});
         this.#twist = {screen: 0, ground: 0, on: false};
