@@ -96,7 +96,9 @@ export function postSpot(
 ): PostSpot {
   // At the end of a burn its worker rakes the mouth out: the first of its
   // places.
-  const raking = post.burn ? tick >= post.burn.endsAt - RAKE_LEAD : false;
+  const raking = post.burn?.rakes
+    ? tick >= post.burn.endsAt - RAKE_LEAD
+    : false;
   const mark = working && !raking ? markAt(post, seconds) : post.marks[0]!;
   const c = Math.cos(post.turn);
   const n = Math.sin(post.turn);
