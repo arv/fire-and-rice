@@ -279,6 +279,8 @@ const CASES = {
   // A seat is named by its number, which every table knows.
   [K.answerSubmission]: {none: true},
   [K.surrender]: {none: true},
+  // Names nothing: every building of the seat's own.
+  [K.ungarrisonAll]: {none: true},
   [K.admin]: {
     // Honoured nowhere in a networked match; named anyway, at a tile.
     tile: (_c, a) => [

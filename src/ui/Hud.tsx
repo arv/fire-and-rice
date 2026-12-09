@@ -8,6 +8,7 @@ import {
   CHARGE_KEY,
   HOLD_KEY,
   ORDER_KEYS,
+  SEND_OUT_KEY,
   SPEAR_WALL_KEY,
   STOP_KEY,
   type OrderMode,
@@ -71,6 +72,7 @@ import {
   MOVE_WORDS,
   PATROL_WORDS,
   riceWords,
+  SEND_OUT_WORDS,
   SPEAR_WALL_WORDS,
   STOP_WORDS,
   unitWords,
@@ -215,6 +217,40 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
           <Glyph name="soldier" />
           Army
         </TipButton>
+        {/* Those inside, and the way to send them out: there whether or
+            not anyone is inside, so that the row keeps its place. Playback
+            only counts them. */}
+        <Show
+          when={props.hooks.orders}
+          fallback={
+            <Show when={army().inside > 0}>
+              <Info
+                class="faint"
+                tabindex={-1}
+                tip="Soldiers inside your buildings. Open one to see them."
+              >
+                {army().inside} in buildings
+              </Info>
+            </Show>
+          }
+        >
+          {orders => (
+            <TipButton
+              inactive={army().inside === 0}
+              tip={{
+                title: 'Send out',
+                text: SEND_OUT_WORDS,
+                shortcut: SEND_OUT_KEY,
+                note: army().inside === 0 ? 'Nobody is inside' : null,
+              }}
+              onClick={() => orders().sendOut()}
+            >
+              <Glyph name="sendOut" />
+              <span class="figure">{army().inside}</span> in buildings{' '}
+              <kbd>{SEND_OUT_KEY}</kbd>
+            </TipButton>
+          )}
+        </Show>
         <Index each={army().rows}>
           {row => (
             <TipButton
@@ -240,15 +276,6 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
           >
             <Glyph name="warning" />
             Unpaid: fighting weaker
-          </Info>
-        </Show>
-        <Show when={army().inside > 0}>
-          <Info
-            class="faint"
-            tabindex={-1}
-            tip="Soldiers inside your buildings. Open one to see them."
-          >
-            {army().inside} in buildings
           </Info>
         </Show>
         <Show when={army().away > 0}>

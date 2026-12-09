@@ -521,6 +521,7 @@ export async function runMatch(
                 stop: () => controls.stop(),
                 spearWall: () => controls.spearWall(),
                 charge: () => controls.charge(),
+                sendOut: () => controls.sendOut(),
               },
             }),
         ...(replay
