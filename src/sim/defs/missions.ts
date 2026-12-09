@@ -233,7 +233,7 @@ const LEAN: MissionDef = {
   key: 'lean',
   name: 'The Lean Years',
   tagline: 'Grow rice and keep some through a winter.',
-  briefing: `Grow enough rice to last a year. A year is ${SEASONS_PER_YEAR} seasons of ${minutesOf(SEASON_TICKS)} minutes. Paddies are planted in spring and reaped in autumn. Each new settler costs ${RECRUIT_RICE} rice.`,
+  briefing: `Grow enough rice to last a year. A year is ${SEASONS_PER_YEAR} seasons of ${minutesOf(SEASON_TICKS)} minutes. Paddies are planted in spring and reaped in autumn. Each new carrier costs ${RECRUIT_RICE} rice.`,
   seed: 2,
   players: [{kind: PlayerKind.human}],
   allows: LEAN_ALLOWS,
@@ -263,7 +263,7 @@ const LEAN: MissionDef = {
     },
     {
       label: 'Grow to 32 people',
-      advice: `The headquarters takes in 1 settler every ${secondsOf(RECRUIT_TICKS)} s while it has rice and room. A fort adds ${buildingDef(B.fort).popCap} places.`,
+      advice: `The headquarters takes in 1 carrier every ${secondsOf(RECRUIT_TICKS)} s while it has rice and room. A fort adds ${buildingDef(B.fort).popCap} places.`,
       goal: {kind: 'population', count: 32},
     },
     {
@@ -338,7 +338,7 @@ const IRON: MissionDef = {
     {
       label: 'Have 12 ashigaru',
       advice:
-        'Order them at the headquarters: a settler and a spear each. Those in the fort count.',
+        'Order them at the headquarters: a carrier and a spear each. Those in the fort count.',
       goal: {kind: 'soldiers', count: 12, unit: U.ashigaru},
     },
   ],

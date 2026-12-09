@@ -10,6 +10,10 @@ import {seconds} from './time.ts';
  */
 export const MIN_GATHER_WORK_TICKS = seconds(8);
 
+/** The most a quarry's stone or sulfur share can be set to: the share is a
+ * whole number, and 0 means never that one. */
+export const QUARRY_MIX_MAX = 9;
+
 /** How many of the nearest nodes a gatherer tries to find a way to. */
 export const GATHER_TRIES = 6;
 

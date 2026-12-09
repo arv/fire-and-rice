@@ -207,7 +207,7 @@
   border: 1px solid var(--edge);
   border-radius: var(--radius);
   text-shadow: 0 1px 1px rgb(0 0 0 / 0.55);
-  cursor: pointer;
+  cursor: var(--cur-pointer, pointer);
 }
 
 :is(.hud, .menu, .editor)
@@ -230,7 +230,7 @@
   border: 0;
   border-radius: 0;
   text-shadow: none;
-  cursor: help;
+  cursor: var(--cur-help, help);
 }
 
 :is(.hud, .menu, .editor) button:focus-visible {
@@ -257,7 +257,7 @@
   background: var(--well);
   border-color: rgb(0 0 0 / 0.55);
   text-shadow: none;
-  cursor: default;
+  cursor: var(--cur-default, default);
 }
 
 /* A key cap. Its lower edge is drawn inside, so the line keeps its height. */

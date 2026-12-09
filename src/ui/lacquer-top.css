@@ -112,7 +112,7 @@
     align-items: baseline;
     gap: 6px;
     font-weight: 500;
-    cursor: help;
+    cursor: var(--cur-help, help);
 
     .icon {
       align-self: center;

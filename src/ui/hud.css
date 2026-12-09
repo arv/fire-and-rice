@@ -371,7 +371,7 @@
 }
 
 .hud .segmented button[aria-disabled='true'] {
-  cursor: default;
+  cursor: var(--cur-default, default);
   opacity: 0.4;
 }
 
@@ -711,7 +711,7 @@
     border: 1px solid var(--edge);
     border-radius: var(--radius);
     text-align: center;
-    cursor: pointer;
+    cursor: var(--cur-pointer, pointer);
     color: var(--faint);
 
     &:has(:checked) {
@@ -973,7 +973,7 @@
  * but faded. */
 .hud .army button[aria-disabled='true'] {
   opacity: 0.5;
-  cursor: default;
+  cursor: var(--cur-default, default);
 }
 
 /* The buttons on the bottom edge by the map (Hud.tsx): a small screen's
@@ -1052,7 +1052,7 @@
 
   canvas {
     image-rendering: pixelated;
-    cursor: crosshair;
+    cursor: var(--cur-crosshair, crosshair);
     touch-action: none;
   }
 
@@ -1685,5 +1685,38 @@
       box-sizing: border-box;
       width: 100%;
     }
+  }
+}
+
+/* A quarry's two shares (QuarryMixSection.tsx). Its words keep their room,
+   so that nothing below shifts as the numbers change. */
+.hud .quarry-mix {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  h3 {
+    margin: 0;
+  }
+
+  .shares {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+    b {
+      min-width: 1ch;
+      text-align: center;
+    }
+
+    .sep {
+      margin-inline: 2px;
+    }
+  }
+
+  .words {
+    font-size: 12px;
+    line-height: 1.35;
+    min-height: 2.7em;
   }
 }
