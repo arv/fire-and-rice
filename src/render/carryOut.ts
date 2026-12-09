@@ -477,6 +477,7 @@ function fresh(burn: Burn, kind: typeof OUT | typeof IN): Trip {
     hoist: 0,
     count: 0,
     taken: 0,
+    empty: false,
     slots: [emptySlot()],
     arms: true,
     burn,

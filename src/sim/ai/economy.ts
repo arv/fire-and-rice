@@ -56,7 +56,7 @@ import {isStore, unreserved} from '../systems/logisticsJobs.ts';
 import {buyOrdersOf, holdings} from '../systems/market.ts';
 import {postOf} from '../systems/staffing.ts';
 import {mayPlace} from '../tiers.ts';
-import type {Building} from '../world.ts';
+import {type Building, carrying} from '../world.ts';
 import {
   allOf,
   atDoors,
@@ -163,7 +163,7 @@ function shovelFrom(ctx: AiContext): Building | undefined {
   if (!stuck || isForging(ctx) || amount(ctx, Good.shovel) > 0) return;
   // A shovel in somebody's hands is on its way to a shelf.
   for (const u of ctx.world.units.values()) {
-    if (u.owner === ctx.owner && u.carryGood === Good.shovel) return;
+    if (u.owner === ctx.owner && carrying(u, Good.shovel) > 0) return;
   }
   return builtOf(census, B.forester)
     .filter(b => b.workerId !== NO_ID)

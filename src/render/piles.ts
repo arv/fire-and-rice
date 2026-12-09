@@ -64,40 +64,77 @@ interface Column {
 /** Floating point leaves a full row a hair over its width. */
 const SLACK = 1e-6;
 
+/**
+ * Lays a pile out. Without `kept` each row is centred on the pile's spot,
+ * which suits a heap laid once. With it the pile is one that things join
+ * and leave one at a time, and nothing moves for that: `kept` is the kinds
+ * of its columns in the order they were begun, which this brings up to
+ * date. A column keeps its place, empty or not, while any begun after it
+ * is still there; a new one is begun after the last, at the end where
+ * whoever takes from the pile stands; and the rows run from the far end of
+ * the pile's room, each as deep as its columns may grow.
+ */
 export function layPile(
   goods: GoodAmounts,
   shape: PileShape,
   specs: PileSpecs,
+  kept?: GoodId[],
 ): PileItem[] {
+  const holds = (spec: PileSpec): number =>
+    spec.abreast * Math.min(spec.layers, shape.high);
+  const order: Column[] = [];
+  let drawn = 0;
+  const left = new Map<GoodId, number>();
+  for (const [good, count] of goodEntries(goods)) left.set(good, count);
+  const fill = (good: GoodId): Column => {
+    const spec = specs(good);
+    const count = Math.min(
+      left.get(good) ?? 0,
+      holds(spec),
+      shape.most - drawn,
+    );
+    left.set(good, (left.get(good) ?? 0) - count);
+    drawn += count;
+    return {spec, good, count};
+  };
+  for (const good of kept ?? []) order.push(fill(good));
+  for (const [good] of goodEntries(goods)) {
+    // Each kind starts its own column.
+    while ((left.get(good) ?? 0) > 0 && drawn < shape.most) {
+      order.push(fill(good));
+      kept?.push(good);
+    }
+  }
+  if (kept) {
+    while (order.length > 0 && order.at(-1)!.count === 0) order.pop();
+    kept.length = order.length;
+  }
+
   const rows: Column[][] = [];
   let row: Column[] = [];
   let used = 0;
-  let drawn = 0;
-  for (const [good, count] of goodEntries(goods)) {
-    const spec = specs(good);
-    const holds = spec.abreast * Math.min(spec.layers, shape.high);
-    // Each kind starts its own column.
-    for (let left = count; left > 0 && drawn < shape.most;) {
-      const take = Math.min(left, holds, shape.most - drawn);
-      if (row.length > 0 && used + spec.width > shape.width + SLACK) {
-        rows.push(row);
-        row = [];
-        used = 0;
-      }
-      row.push({spec, good, count: take});
-      used += spec.width;
-      left -= take;
-      drawn += take;
+  for (const column of order) {
+    const {width} = column.spec;
+    if (row.length > 0 && used + width > shape.width + SLACK) {
+      rows.push(row);
+      row = [];
+      used = 0;
     }
+    row.push(column);
+    used += width;
   }
   if (row.length > 0) rows.push(row);
 
   const items: PileItem[] = [];
   // The wall side of the row being laid: the first row's deepest thing is
   // centred on the pile's own spot.
-  let edge = -deepest(rows[0] ?? [], () => 1) / 2;
+  let edge = kept
+    ? -(order[0] ? order[0].spec.depth : 0) / 2
+    : -deepest(rows[0] ?? [], () => 1) / 2;
   for (const columns of rows) {
-    let along = -columns.reduce((n, c) => n + c.spec.width, 0) / 2;
+    let along = kept
+      ? -shape.width / 2
+      : -columns.reduce((n, c) => n + c.spec.width, 0) / 2;
     for (const {spec, good, count} of columns) {
       const layers = Math.min(spec.layers, shape.high);
       for (let n = 0; n < count; n++) {
@@ -115,7 +152,13 @@ export function layPile(
       along += spec.width;
     }
     edge += deepest(columns, c =>
-      acrossOf(c.count, c.spec.abreast, Math.min(c.spec.layers, shape.high)),
+      kept
+        ? c.spec.abreast
+        : acrossOf(
+            c.count,
+            c.spec.abreast,
+            Math.min(c.spec.layers, shape.high),
+          ),
     );
   }
   return items;

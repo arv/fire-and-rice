@@ -115,6 +115,8 @@ export function unitRow(u: Unit, hands?: Handled): UnitRow {
     profession: u.profession,
     carryGood: hands?.good ?? u.carryGood,
     carryCount: byte(hands?.count ?? u.carryCount),
+    secondGood: u.secondGood,
+    secondCount: byte(u.secondCount),
     rank: byte(u.rank),
     ammo: byte(u.ammo),
     facing,

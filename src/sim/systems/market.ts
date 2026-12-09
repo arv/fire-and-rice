@@ -69,9 +69,10 @@ import {
 } from '../schema.ts';
 import {tierHeld} from '../tiers.ts';
 import {
-  isDead,
-  ownBuilding,
   type Building,
+  isDead,
+  loadOf,
+  ownBuilding,
   type Unit,
   type World,
 } from '../world.ts';
@@ -316,7 +317,7 @@ export function holdings(world: World, owner: Owner): GoodAmounts {
   }
   for (const u of world.units.values()) {
     if (u.owner !== owner || isDead(u)) continue;
-    if (u.carryGood !== NO_GOOD) addGoods(have, u.carryGood, u.carryCount);
+    for (const [good, n] of loadOf(u)) addGoods(have, good, n);
   }
   for (const [id, lines] of getSlice(world, cargoSlice)) {
     if (world.units.get(id)?.owner !== owner) continue;

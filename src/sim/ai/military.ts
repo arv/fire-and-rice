@@ -80,7 +80,7 @@ import {peekOrders} from '../systems/ordersState.ts';
 import {atPeace} from '../systems/peace.ts';
 import {getSlice} from '../systems/system.ts';
 import {weatherOf} from '../systems/weather.ts';
-import type {Building, Unit} from '../world.ts';
+import {type Building, isLaden, type Unit} from '../world.ts';
 import {atDoors, centreOf, inStore, isManned} from './census.ts';
 import {frontPoint, homeOf, isVassal, type AiContext} from './context.ts';
 import type {RivalBuilding, RivalSoldier} from './sight.ts';
@@ -1079,7 +1079,7 @@ function idleCarrier(ctx: AiContext): Unit | undefined {
       u.owner === ctx.owner &&
       isCarrier(u) &&
       u.order === Order.none &&
-      u.carryGood === 0 &&
+      !isLaden(u) &&
       !jobs.has(u.id)
     ) {
       return u;

@@ -12,7 +12,7 @@ import * as Event from '../ids/eventKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import {connected} from '../routing.ts';
 import {bool, dict, int, record} from '../schema.ts';
-import {emit, isDead, type Building, type World} from '../world.ts';
+import {type Building, carrying, emit, isDead, type World} from '../world.ts';
 import {doorIdx, storesOf} from './logisticsPlaces.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
 
@@ -39,9 +39,7 @@ function riceFor(world: World, hq: Building): number {
     }
   }
   for (const u of world.units.values()) {
-    if (u.owner === hq.owner && !isDead(u) && u.carryGood === Good.rice) {
-      rice += u.carryCount;
-    }
+    if (u.owner === hq.owner && !isDead(u)) rice += carrying(u, Good.rice);
   }
   return rice;
 }

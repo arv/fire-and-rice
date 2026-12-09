@@ -40,7 +40,13 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
-import {ENLIST, isCarrier, jobsSlice, TO_SOURCE} from './logisticsJobs.ts';
+import {
+  ENLIST,
+  isCarrier,
+  jobsSlice,
+  secondsSlice,
+  TO_SOURCE,
+} from './logisticsJobs.ts';
 import {checkLedger, countGoods, markLedger} from './logisticsLedger.ts';
 import {doorIdx} from './logisticsPlaces.ts';
 import {isWalking, tileOf} from './movement.ts';
@@ -334,9 +340,12 @@ describe('who is served first', () => {
     stack.paused = true;
     built(v, BuildingTypeId.charcoalKiln, -6, 4);
     run(v.world, 5);
-    expect([...getSlice(v.world, jobsSlice).values()].map(j => j.from)).toEqual(
-      [stack.id],
-    );
+    // With a hand free it brings one from the store too, on the same walk.
+    const legs = [
+      ...getSlice(v.world, jobsSlice).values(),
+      ...getSlice(v.world, secondsSlice).values(),
+    ];
+    expect(legs.map(j => j.from)).toContain(stack.id);
   });
 });
 

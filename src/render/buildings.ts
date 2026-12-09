@@ -124,6 +124,9 @@ interface Shown {
   /** Piles, as laid out when the building or what is in them last
    * changed. */
   piles: PileAt[];
+  /** The kinds of each pile's columns, in the order they were begun, so
+   * that what joins or leaves a pile moves nothing else in it (layPile). */
+  kept: Map<PileId, GoodId[]>;
   /** The places in them asked for since, by pile, good and place. */
   slots: Map<number, Laid | null>;
   /** A paddy's field, whose water is drawn apart from its model. */
@@ -313,6 +316,7 @@ function placeOf(
 function pilesOf(
   b: BuildingSnap,
   specs: PileSpecs,
+  kept: Map<PileId, GoodId[]>,
   adjust: Adjust | null,
   groundAt: (b: BuildingSnap, x: number, z: number) => number,
 ): PileAt[] {
@@ -320,12 +324,17 @@ function pilesOf(
   for (const pile of PILES) {
     const {kind, place, shape} = pile;
     const goods = adjust ? adjust(kind, pile.goods(b)) : pile.goods(b);
-    if (totalGoods(goods) === 0) continue;
+    if (totalGoods(goods) === 0) {
+      kept.delete(kind);
+      continue;
+    }
     const at = placeOf(b, place);
+    let columns = kept.get(kind);
+    if (!columns) kept.set(kind, (columns = []));
     piles.push({
       kind,
       goods,
-      items: layPile(shownIn(kind, goods), shape, specs),
+      items: layPile(shownIn(kind, goods), shape, specs, columns),
       ground: groundAt(b, at.x, at.z),
       ...at,
     });
@@ -582,7 +591,7 @@ export class Buildings implements Piles, HaulPile {
             return out;
           }
         : null;
-    entry.piles = pilesOf(snap, this.#specs, adjust, (b, x, z) =>
+    entry.piles = pilesOf(snap, this.#specs, entry.kept, adjust, (b, x, z) =>
       this.#groundAt(b, entry.floor, x, z),
     );
     entry.slots.clear();
@@ -785,7 +794,9 @@ export class Buildings implements Piles, HaulPile {
       if (nth >= 0) {
         // The pile as it is, or as it will be with those to come.
         const goods = {...at?.goods, [good]: here + Math.max(0, more)};
-        const items = layPile(shownIn(pile, goods), kind.shape, this.#specs);
+        const items = layPile(shownIn(pile, goods), kind.shape, this.#specs, [
+          ...(entry.kept.get(pile) ?? []),
+        ]);
         const ours = items.filter(i => i.good === good);
         const item = ours[nth];
         if (item) {
@@ -1346,6 +1357,7 @@ export class Buildings implements Piles, HaulPile {
       known: false,
       seen: false,
       piles: [],
+      kept: new Map(),
       slots: new Map(),
       paddy,
       dug: dug !== undefined,

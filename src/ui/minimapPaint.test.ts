@@ -45,6 +45,8 @@ function slot(
         profession: 0,
         carryGood: 0,
         carryCount: 0,
+        secondGood: 0,
+        secondCount: 0,
         rank: 0,
         ammo: 0,
         facing: 0,

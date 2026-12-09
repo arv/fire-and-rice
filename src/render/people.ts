@@ -91,6 +91,8 @@ const ownerAt = AUX_FIELDS.indexOf('owner');
 const actionAt = AUX_FIELDS.indexOf('action');
 const goodAt = AUX_FIELDS.indexOf('carryGood');
 const countAt = AUX_FIELDS.indexOf('carryCount');
+const secondAt = AUX_FIELDS.indexOf('secondGood');
+const secondCountAt = AUX_FIELDS.indexOf('secondCount');
 const facingAt = AUX_FIELDS.indexOf('facing');
 const targetAt = AUX_FIELDS.indexOf('targetDist');
 const healthAt = AUX_FIELDS.indexOf('hpPct');
@@ -502,6 +504,7 @@ export class People {
             ? prev.tick
             : latest.tick,
           dt,
+          count + latest.aux[row + secondCountAt]!,
         ) ?? null;
       // What it won lies where it worked: it takes it up there.
       const taking = action === UnitAction.pickUp && pile === Pile.ground;
@@ -872,6 +875,8 @@ export class People {
           // What he brings out is his own load all the way to the pile.
           good: hands && (hands.busy || hauling) ? hands.good : good,
           count: hands ? hands.count : count,
+          second: latest.aux[row + secondAt]! as GoodId | typeof NO_GOOD,
+          secondCount: latest.aux[row + secondCountAt]!,
           hands,
           cargo: this.#cargo.get(id),
           leads: this.#leads.get(id),

@@ -15,7 +15,7 @@ import {
   AUTO_ARM_UNITS,
   MAX_TRAINING_QUEUE,
 } from '../defs/economy.ts';
-import {addGoods, goodCount, NO_GOOD} from '../defs/goods.ts';
+import {addGoods, goodCount} from '../defs/goods.ts';
 import {MIN_CARRIERS} from '../defs/logistics.ts';
 import {FARMER_SAMURAI_CAP} from '../defs/policies.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
@@ -28,12 +28,13 @@ import * as UnitType from '../ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../ids/upgradeIdEnum.ts';
 import {travelCost, UNREACHABLE} from '../routing.ts';
 import {
+  type Building,
   findBuilding,
   isDead,
+  isLaden,
   ownBuilding,
-  walkableTilesNear,
-  type Building,
   type Unit,
+  walkableTilesNear,
   type World,
 } from '../world.ts';
 import {dropOrders, recruitsSettlers, unmanned} from './garrisons.ts';
@@ -126,7 +127,7 @@ function nearestFree(
   let best: Unit | undefined;
   let bestCost = UNREACHABLE;
   for (const u of world.units.values()) {
-    if (u.owner !== owner || u.carryGood !== NO_GOOD || !isFree(world, u)) {
+    if (u.owner !== owner || isLaden(u) || !isFree(world, u)) {
       continue;
     }
     const cost = travelCost(world, tileOf(world, u), target);
