@@ -729,10 +729,11 @@ function attack(field: Field): SimCommand[] | null {
   const {ctx} = field;
   const {profile, world, memory} = ctx;
   if (world.tick < profile.earliestAttackTick) return null;
+  // Its levies are home at the harvest: it sends nobody out, not even to a
+  // camp it already has, till winter.
+  if (isHarvesting(ctx)) return null;
   const siege = holdSiege(field);
   if (siege) return siege;
-  // Its levies are home at the harvest: it holds what it has till winter.
-  if (isHarvesting(ctx)) return null;
   let able = ready(field);
   // Muskets misfire in the rain: the seat waits for a dry day, and goes
   // without them only if what is left is enough.
@@ -890,31 +891,35 @@ function rest(field: Field): SimCommand[] {
         (empty(u) && shelters[0] !== undefined && holdsPowder(shelters[0])),
     )
     .sort((a, b) => health(a) - health(b) || a.id - b.id);
+  /** By building: those sent in this beat. */
+  const sent = new Map<EntityId, Unit[]>();
   const send = (b: Building, units: readonly Unit[], room: number): void => {
     const picked = units.filter(u => !going.has(u.id)).slice(0, room);
     if (picked.length === 0) return;
     for (const u of picked) going.add(u.id);
+    sent.set(b.id, [...(sent.get(b.id) ?? []), ...picked]);
     out.push({
       kind: K.garrison,
       unitIds: picked.map(u => u.id),
       buildingId: b.id,
     });
   };
+  /** Room left in a building: what it holds, less those in, on their way,
+   * and sent this beat. */
+  const roomIn = (b: Building): number =>
+    buildingDef(b.type).garrison -
+    (field.inside.get(b.id)?.length ?? 0) -
+    comingTo(field, b) -
+    (sent.get(b.id)?.length ?? 0);
   // One building is the shelter.
-  for (const b of shelters.slice(0, 1)) {
-    const room =
-      buildingDef(b.type).garrison -
-      (field.inside.get(b.id)?.length ?? 0) -
-      comingTo(field, b);
-    send(b, wanting, room);
-  }
+  for (const b of shelters.slice(0, 1)) send(b, wanting, roomIn(b));
   // The farm guard: fit ashigaru, the nearest first.
   for (const b of posts) {
-    const held = field.inside.get(b.id) ?? [];
-    const short =
-      Math.min(FARM_GUARD, buildingDef(b.type).garrison) -
-      held.filter(u => u.kind === U.ashigaru).length -
-      comingTo(field, b);
+    const guards = [
+      ...(field.inside.get(b.id) ?? []),
+      ...(sent.get(b.id) ?? []),
+    ].filter(u => u.kind === U.ashigaru).length;
+    const short = Math.min(FARM_GUARD - guards - comingTo(field, b), roomIn(b));
     if (short <= 0) continue;
     const at = centreOf(b);
     const fit = free

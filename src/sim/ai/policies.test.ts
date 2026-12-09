@@ -238,6 +238,17 @@ describe('warrior-farmers', () => {
     expect(garrisoned(out, far)).toEqual([]);
   });
 
+  it('sends no more into the stronghold by its paddies than it holds, with the wounded going in too', () => {
+    const {world, fort, ids} = farm(Policy.warriorFarmers, Policy.guilds);
+    // The fort is also where the wounded go: three of them.
+    for (const id of ids.slice(0, 3)) {
+      const u = world.units.get(id)!;
+      u.hp = u.maxHp * 0.2;
+    }
+    const sent = new Set(garrisoned(orders(world), fort));
+    expect(sent.size).toBeLessThanOrEqual(buildingDef(fort.type).garrison);
+  });
+
   it('calls out only those over the five once they are in', () => {
     const calledOut = (policy: PolicyId): number => {
       const {world, fort, ids} = farm(policy, Policy.guilds);

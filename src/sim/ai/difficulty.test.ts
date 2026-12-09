@@ -21,6 +21,7 @@ import * as Difficulty from '../ids/difficultyEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import * as PlayerKind from '../ids/playerKindEnum.ts';
 import * as Policy from '../ids/policyIdEnum.ts';
+import * as Tier from '../ids/tierIdEnum.ts';
 import type {BuildingTypeId, DifficultyId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
 import {getSlice} from '../systems/system.ts';
@@ -411,6 +412,22 @@ describe('Hard at a castle', () => {
     }
     world.tick += AI_SIEGE_PATIENCE;
     expect(strikes(s.think(8), castle)).toBe(true);
+  });
+
+  it('sends nobody to its camp in autumn under warrior-farmers', () => {
+    const {world, s} = besiege(Difficulty.hard);
+    const seat = world.players[0]!;
+    seat.tier = Tier.domain;
+    seat.warriorPolicy = Policy.warriorFarmers;
+    seat.economyPolicy = Policy.guilds;
+    // Camped in summer...
+    world.tick = minutes(18);
+    expect(attackMoves(s.think(8))).not.toEqual([]);
+    // ...and in autumn more come home, but stay there.
+    world.tick = minutes(20);
+    const late = new Set(muster(world, 0, 33, 40, 10));
+    const sent = attackMoves(s.think(8)).flatMap(c => c.unitIds);
+    expect(sent.filter(id => late.has(id))).toEqual([]);
   });
 
   it('is what Normal skips: it storms the castle at once', () => {
