@@ -85,16 +85,16 @@ export const UNIT_DEFS: readonly UnitDef[] = [
     id: U.packHorse,
     key: 'packHorse',
     name: 'Pack horse',
-    // Three carriers' worth, of any goods together. It walks at its leader's
+    // Four carriers' worth, of any goods together. It walks at its leader's
     // pace (LED_SPEED, defs/logistics.ts), slopes and all.
-    carry: 6,
+    carry: 8,
   }),
   unit({
     id: U.boat,
     key: 'boat',
     name: 'Boat',
     speed: 2, // guess: "faster than carriers"
-    carry: 10,
+    carry: 12,
   }),
   unit({
     id: U.ashigaru,

@@ -423,17 +423,23 @@ async function horses(
   const back = boneNamed(skeleton, 'Body');
   const head = boneNamed(skeleton, 'Head');
   const bit = standingBit.clone().applyMatrix4(toBind(skeleton, head));
-  // Where goods rest on the pack saddle: one against each flank and one on
-  // top, where the design lashes its bales (designs/units/packHorse.ts).
+  // Where goods rest on the pack saddle: one against each flank, where the
+  // design lashes its bales (designs/units/packHorse.ts), and two on top,
+  // one before the other, lying across the back, so that a full load is
+  // two high all round.
   const standingPose = toBind(skeleton, back);
   const packs = (
     [
-      [0.53, 1.2, -0.08],
-      [-0.53, 1.2, -0.08],
-      [0, 1.68, -0.08],
+      [0.53, 1.2, -0.08, 0],
+      [-0.53, 1.2, -0.08, 0],
+      [0, 1.68, 0.2, Math.PI / 2],
+      [0, 1.68, -0.36, Math.PI / 2],
     ] as const
-  ).map(([x, y, z]) =>
-    standingPose.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)),
+  ).map(([x, y, z, across]) =>
+    standingPose
+      .clone()
+      .multiply(new THREE.Matrix4().makeTranslation(x, y, z))
+      .multiply(new THREE.Matrix4().makeRotationY(across)),
   );
   // All the horses have the same skeleton, so one bake serves them.
   const bake = bakeBones(object, skeleton, horseClips(skeleton), FPS);
