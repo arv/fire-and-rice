@@ -1,12 +1,12 @@
 /* The painted scroll (scroll.css): the foot of the screen. The build menu is
- * one long sheet, its buildings painted on it; the army, the groups and the
+ * one long sheet, its buildings a row of inked cards; the army, the groups and the
  * building in hand are each a slip of paper. */
 .hud[data-look='scroll'] {
   /* ——— The build menu ——— */
   .build-menu {
     box-sizing: border-box;
-    /* No wider than its widest row of buildings needs. */
-    max-width: 1120px;
+    /* As wide as its longest row of cards (eight), and no wider. */
+    max-width: 1402px;
     padding: 10px 16px 4px;
   }
 
@@ -26,53 +26,50 @@
     }
   }
 
-  .cards {
-    scrollbar-color: rgb(29 25 21 / 0.4) transparent;
-  }
-
-  /* A building is its picture, painted on the sheet, over its name and its
-     price. No pool of shadow under it and no glow: under the pointer, or in
-     hand, it lifts a little off the paper. */
+  /* A building is a card: a box inked by hand, with its name over its
+     price or what would open it. No pictures (Erik, 2026-12-09), as in the
+     other looks. Under the pointer a card is washed and lifts a little off
+     the paper; in hand it is a block of ink. */
   .portrait {
-    height: 100px;
-    background: none;
-
-    img {
-      filter: drop-shadow(0 3px 2px rgb(10 7 4 / 0.3));
-    }
+    display: none;
   }
 
-  .building-card:is(:hover, [aria-pressed='true']):not(.locked) .portrait img {
-    translate: 0 -4px;
-    scale: 1.04;
-    filter: drop-shadow(0 7px 4px rgb(10 7 4 / 0.32));
-  }
-
-  /* Not to be had yet: a drawing in faint ink. */
-  .building-card.locked .portrait img {
-    filter: grayscale(1) contrast(0.85);
-    opacity: 0.5;
+  .cards {
+    flex: none;
+    gap: 8px;
+    margin: 0;
+    padding: 4px 0 8px;
   }
 
   button.building-card,
   button.building-card:hover,
   button.building-card[aria-pressed='true'] {
-    padding: 0;
+    flex: 0 1 164px;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 6px;
+    min-width: 104px;
+    min-height: 78px;
+    padding: 12px 14px;
+    container-type: normal;
     color: var(--ink);
     background: none;
-    border: 0;
-    border-image: none;
+    border: 1px solid transparent;
+    border-image: var(--inkbox);
+    transition: translate 0.12s ease;
 
     :is(.card-name, .goods, .card-note) {
+      justify-content: flex-start;
       -webkit-text-stroke-width: 0;
-      font-size: clamp(11px, 11cqi, 13px);
+      font-size: 14px;
+      line-height: 19px;
     }
 
     .card-name {
-      justify-content: center;
-      padding: 0 6px;
       box-sizing: border-box;
+      font-size: 16px;
       font-weight: 700;
+      line-height: 21px;
       color: var(--ink);
     }
 
@@ -88,16 +85,42 @@
     }
   }
 
-  button.building-card:where(:not(.locked)):hover .card-name {
-    background: var(--under) no-repeat 50% 100% / calc(100% - 16px) 3px;
+  button.building-card:where(:not(.locked)):hover {
+    background: var(--raised);
+    translate: 0 -2px;
   }
 
-  /* In hand: its name is a block of ink. */
-  button.building-card[aria-pressed='true']:not(.locked) .card-name,
-  button.building-card[aria-pressed='true']:not(.locked):hover .card-name {
+  /* Not to be had yet: a faint line for a box, and faint words. */
+  button.building-card.locked,
+  button.building-card.locked:hover {
+    border: 1px solid rgb(29 25 21 / 0.22);
+    border-image: none;
+
+    .card-name {
+      color: var(--faint);
+    }
+  }
+
+  button.building-card.locked:hover {
+    border-color: rgb(29 25 21 / 0.45);
+  }
+
+  /* In hand: a block of ink, with the paper's colour written on it. */
+  button.building-card[aria-pressed='true']:not(.locked),
+  button.building-card[aria-pressed='true']:not(.locked):hover {
     color: var(--on-ink);
-    background: var(--ink);
-    border-radius: var(--hand);
+    background: none;
+    border-image: var(--inkblock);
+
+    :is(.card-name, .goods, .card-note, .icon) {
+      color: var(--on-ink);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button.building-card {
+      transition: none;
+    }
   }
 
   /* ——— The army, a finger's buttons, the groups ——— */
