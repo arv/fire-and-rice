@@ -207,7 +207,7 @@ function winterPace(id: BuildingTypeId): number {
 
 const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.headquarters]: () =>
-    `Your main store. New settlers cost ${RECRUIT_RICE} rice each. Soldiers are armed here.`,
+    `Your main store. New carriers cost ${RECRUIT_RICE} rice each. Soldiers are armed here.`,
   [B.woodcutter]: () =>
     `Fells trees within ${gatherRadius(B.woodcutter)} tiles for logs.`,
   [B.charcoalKiln]: () =>
@@ -237,7 +237,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
     `Surveys each paddy within ${named(B.scribeHouse).radius} tiles once: +${percent(SURVEY_YIELD - 1)}% crop.`,
   [B.temple]: () => aura(B.temple),
   [B.castle]: () =>
-    `${holds(B.castle)} Settlers appear and soldiers are armed here. ${opens(B.castle)} Heals and repairs only while it has rice.`,
+    `${holds(B.castle)} Carriers appear and soldiers are armed here. ${opens(B.castle)} Heals and repairs only while it has rice.`,
   [B.swordsmith]: () => `${recipeOf(B.swordsmith)} A sword arms a samurai.`,
   [B.powderMill]: () =>
     `${recipeOf(B.powderMill)} A harbour buys the saltpetre; a quarry digs sulfur at a vent.`,
@@ -358,7 +358,7 @@ export function upgradeTip(id: UpgradeId, lock: string | null): TipContent {
 
 const UNIT_WORDS: Readonly<Record<UnitTypeId, string>> = {
   [U.settler]: 'Carries goods. Takes up trades and arms as needed.',
-  [U.worker]: 'A settler with a trade.',
+  [U.worker]: 'A carrier who took up a trade.',
   [U.packHorse]: `Carries up to ${unitDef(U.packHorse).carry} goods, led by a carrier. Waits when no carrier is free.`,
   [U.boat]: `Carries up to ${unitDef(U.boat).carry} goods between your harbours. Takes no orders; cannot be harmed.`,
   [U.ashigaru]: `Spearmen: ${SPEAR_VS_MOUNTED}× damage to mounted enemies. Can set a spear wall.`,
@@ -375,7 +375,7 @@ export function unitWords(kind: UnitTypeId): string {
 export function armTip(kind: UnitTypeId, note: string | null): TipContent {
   const def = unitDef(kind);
   return {
-    text: `${unitWords(kind)}\nArms a settler with: ${goodsWords(def.equipment ?? {})}`,
+    text: `${unitWords(kind)}\nArms a carrier with: ${goodsWords(def.equipment ?? {})}`,
     title: `Arm one more ${def.name.toLowerCase()}`,
     note,
   };
@@ -426,7 +426,7 @@ export const WORK_AREA_FAR_WORDS = `The limit: ${WORK_AREA_REACH} tiles from the
 /** What to do about a building's status, under its few words. */
 const STATUS_ADVICE: Readonly<Record<BuildingStatus, string>> = {
   [Status.ok]: 'Nothing is holding it up.',
-  [Status.noWorker]: 'Waits for a free settler to work here.',
+  [Status.noWorker]: 'Waits for a free carrier to work here.',
   [Status.noTool]: 'Its worker’s tool is not in store. A smithy makes tools.',
   [Status.noMaterials]: 'Waits for carriers to bring its materials.',
   [Status.noInput]: 'Waits for carriers to bring what it uses.',
@@ -526,7 +526,7 @@ export const STIPEND_WORDS = `Each samurai costs ${every(U.samurai)}, under eith
 /** The top bar's rice figure. */
 export function riceWords(owed: number): string {
   const words =
-    'Rice in store and free to use. Pays for new settlers and stipends.';
+    'Rice in store and free to use. Pays for new carriers and stipends.';
   return owed > 0
     ? `${words}\nOwed to soldiers: ${owed} rice. ${UNPAID_WORDS}`
     : words;
@@ -558,7 +558,7 @@ export const REFUSE_WORDS = 'Turn it down. It may offer again later.';
 
 export const SUPPLY_FIRST_WORDS = 'Supply this site before others.';
 export const PAUSE_WORDS = 'Stop work. The worker and tool go back to store.';
-export const RESUME_WORDS = 'Start work again. A settler brings the tool.';
+export const RESUME_WORDS = 'Start work again. A carrier brings the tool.';
 export const DEMOLISH_WORDS = `Tear it down. ${percent(DEMOLISH_REFUND)}% of each material, rounded down, comes back. Goods in it or at its door are lost.`;
 
 const TERRAIN_WORDS: Readonly<Record<TerrainId, string>> = {

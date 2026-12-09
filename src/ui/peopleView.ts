@@ -4,7 +4,7 @@ import {RECRUIT_RICE, type SmithyTarget} from '../sim/defs/economy';
 import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
 /**
  * What the panel says about people, worked out from snapshots and defs
- * (PeoplePanel.tsx draws it): new settlers, soldiers on order, who is in a
+ * (PeoplePanel.tsx draws it): new carriers, soldiers on order, who is in a
  * garrison, and what the smithies keep.
  */
 import {FARMER_SAMURAI_CAP} from '../sim/defs/policies';
@@ -22,7 +22,7 @@ export const SOLDIER_TYPES: readonly UnitTypeId[] = UNIT_DEFS.filter(
   u => u.soldier,
 ).map(u => u.id);
 
-/** Settlers appear here and soldiers are armed here. */
+/** Carriers appear here and soldiers are armed here. */
 export function isRecruiting(b: BuildingSnap): boolean {
   return b.state === BuildingState.built && buildingDef(b.type).recruits;
 }
@@ -45,7 +45,7 @@ export function atSamuraiCap(
   );
 }
 
-/** Why the next settler is or is not on the way. */
+/** Why the next carrier is or is not on the way. */
 export function recruitLine(
   b: BuildingSnap,
   me: PlayerSnap | undefined,
@@ -57,7 +57,7 @@ export function recruitLine(
   if ((armoury(b)[GoodId.rice] ?? 0) < RECRUIT_RICE) {
     return {text: 'Waiting for rice', waiting: true};
   }
-  return {text: `A settler costs ${RECRUIT_RICE} rice`, waiting: false};
+  return {text: `A carrier costs ${RECRUIT_RICE} rice`, waiting: false};
 }
 
 export function queued(b: BuildingSnap, unit: UnitTypeId): number {
