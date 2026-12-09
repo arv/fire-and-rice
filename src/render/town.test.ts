@@ -5,13 +5,14 @@ import {describe, expect, it} from 'vitest';
 import {pileOf} from '../protocol/sabLayout.ts';
 import {goodCount, goodEntries, NO_GOOD} from '../sim/defs/goods.ts';
 import {TICK_MS} from '../sim/defs/time.ts';
+import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import * as Pile from '../sim/ids/pileIdEnum.ts';
 import type {GoodId} from '../sim/ids/types.ts';
 import * as Action from '../sim/ids/unitActionEnum.ts';
 import {menuVillage} from './menuVillage.ts';
-import type {Town} from './town.ts';
+import {makeTown, stepTown, type Town} from './town.ts';
 
 /** How many of each good lie in the town's piles. */
 function lying(town: Town): Map<number, number> {
@@ -156,6 +157,37 @@ describe('the town behind the menu', () => {
     expect(ends).toBeGreaterThan(5);
     // The first was half done as the village was laid.
     expect(begins).toBeGreaterThanOrEqual(ends - 1);
+  });
+
+  it('begins a burn laid at nothing only with its inputs, and takes them', () => {
+    const town = makeTown(
+      [
+        {type: B.tatara, dx: 3, dy: -20},
+        {
+          type: B.charcoalKiln,
+          dx: 1,
+          dy: -14,
+          with: {status: Status.ok, staffed: true, progress01: 0},
+          good: Good.charcoal,
+          burn: 30,
+        },
+      ],
+      0,
+      112,
+      undefined,
+      {sensible: true, level: true},
+    );
+    const kiln = [...town.buildings.values()].find(
+      b => b.type === B.charcoalKiln,
+    )!;
+    for (let t = 0; t < 60; t++) stepTown(town, 1);
+    expect(goodCount(kiln.outputs, Good.charcoal)).toBe(0);
+    expect(kiln.progress01).toBe(0);
+    kiln.inputs = {[Good.log]: 2};
+    stepTown(town, 1);
+    expect(goodCount(kiln.inputs, Good.log)).toBe(0);
+    for (let t = 0; t < 31; t++) stepTown(town, 1);
+    expect(goodCount(kiln.outputs, Good.charcoal)).toBe(1);
   });
 
   it('brings no kind of good to a pile of other kinds that has none of it', () => {

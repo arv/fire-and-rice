@@ -642,7 +642,9 @@ export function makeTown(
   for (const b of mine) {
     const seconds = planOf.get(b)!.burn;
     if (seconds === undefined) continue;
-    burning.push({b, seconds, t: b.progress01 * seconds});
+    // One laid at nothing begins as any other, with its inputs.
+    const t = b.progress01 > 0 ? b.progress01 * seconds : null;
+    burning.push({b, seconds, t});
   }
   // What a burn makes is made by it, not by a flow.
   const flows = (hands ? flowsOf(routes, units) : []).filter(

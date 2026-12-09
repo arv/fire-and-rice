@@ -848,6 +848,9 @@ export class Buildings implements Piles, HaulPile {
    * loaded save), where what is missing was gone before this view looked. */
   update(buildings: ReadonlyMap<EntityId, BuildingSnap>, settle = true): void {
     this.#last = buildings;
+    // A new picture of the world says nothing of what happened between it
+    // and the last: each burn is followed afresh from it.
+    if (!settle) this.#burns.clear();
     this.fields.length = 0;
     this.posts.clear();
     this.#doors.clear();
