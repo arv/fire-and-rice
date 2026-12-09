@@ -134,11 +134,14 @@
  * garrison keeps 3 gunpowder (was 6), so that powder reaches musketeers
  * (Erik, 2026-12-09).
  *
- * 137: computer seats choose both policies when tier II opens them, and play
+ * 137: a seat can order every soldier out of all its buildings at once (a
+ * new command, ungarrisonAll).
+ *
+ * 138: computer seats choose both policies when tier II opens them, and play
  * to them (sim/ai/policies.ts). Playback runs no brain, but the golden
  * match's seats now choose, so the golden changes.
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 137;
+export const REPLAY_VERSION = 138;
