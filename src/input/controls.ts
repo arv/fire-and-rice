@@ -77,6 +77,7 @@ import {playMax, playMin} from '../sim/map';
 import {isAttackable} from '../sim/systems/combatRules';
 import {clampWorkCentre, workCentre} from '../sim/workArea';
 import {buildingLock, menuBuildings, NOT_IN_MISSION} from '../ui/buildLock';
+import {cursorArt, type CursorName} from '../ui/cursorArt.ts';
 import {guardEsc, leaveFullscreen} from '../ui/fullscreen';
 import {reachArea, reachOf, type ReachSubject} from '../ui/reachView';
 import {standingNow} from '../ui/standing';
@@ -903,16 +904,23 @@ export class Controls {
     this.#init.view.setWorkMarks(preview?.tiles ?? null);
   }
 
+  /** The canvas's cursor (ui/cursorArt.ts): the armed order's own, or the
+   * work area's while it can be moved. Named in data-cursor too, since an
+   * order's CSS falls back to a plain crosshair and the drawn cursor has to
+   * tell the four apart. */
   #canvasCursor(): void {
-    const cursor = this.#moving
+    const name: CursorName | null = this.#moving
       ? 'grabbing'
-      : orderMode() !== null
-        ? 'crosshair'
-        : this.#overRing && this.#movable()
-          ? 'grab'
-          : '';
-    const {style} = this.#init.canvas;
-    if (style.cursor !== cursor) style.cursor = cursor;
+      : (orderMode() ?? (this.#overRing && this.#movable() ? 'grab' : null));
+    const {canvas} = this.#init;
+    if ((canvas.dataset.cursor ?? null) === name) return;
+    if (name === null) {
+      delete canvas.dataset.cursor;
+      canvas.style.cursor = '';
+    } else {
+      canvas.dataset.cursor = name;
+      canvas.style.cursor = `var(--cur-${name}, ${cursorArt(name).fallback})`;
+    }
   }
 
   /** Where a living unit is in the newest publish. */

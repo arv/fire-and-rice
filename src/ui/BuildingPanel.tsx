@@ -51,6 +51,7 @@ import {GoodIcon, Glyph} from './icons';
 import {Trade} from './MarketPanel';
 import {coinToSpend, goodsToSell} from './marketView';
 import {PeopleSections} from './PeoplePanel';
+import {QuarryMixSection} from './QuarryMixSection';
 import {Stack} from './Stack';
 import {useMe, useStanding} from './standing';
 import {myPlayerId, players, selectedBuilding, simTick} from './store';
@@ -393,6 +394,8 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             </section>
           )}
         </Show>
+
+        <QuarryMixSection building={b()} hooks={props.hooks} />
 
         <WorkAreaSection building={b()} hooks={props.hooks} />
 

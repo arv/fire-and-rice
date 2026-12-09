@@ -56,7 +56,7 @@ export const SHELF_STYLE = `
     & .refresh {
       margin-left: auto; font: inherit; font-size: 13px; font-weight: 700; color: var(--ink);
       background: var(--board); border: 1px solid var(--edge);
-      border-radius: var(--radius); padding: 4px 12px; cursor: pointer;
+      border-radius: var(--radius); padding: 4px 12px; cursor: var(--cur-pointer, pointer);
       text-shadow: 0 1px 1px rgb(0 0 0 / 0.55);
       &:hover { background: var(--board-lit); border-color: var(--brass); }
     }

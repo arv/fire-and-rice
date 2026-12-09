@@ -4,6 +4,7 @@ import {groundBytes} from '../render/groundBytes.ts';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {WORLD_SAVE_VERSION, canReadSave} from '../shared/saveVersion';
 import * as PlayerKind from '../sim/ids/playerKindEnum.ts';
+import {installCursors} from '../ui/cursorArt.ts';
 import {
   bindFullscreenKeys,
   bindFullscreenTouch,
@@ -473,6 +474,7 @@ function startEarly(): void {
 async function boot(): Promise<void> {
   startEarly();
   void loadUiArt();
+  installCursors(document.documentElement);
   // Right-click gives orders, and long-press will be a command gesture.
   document.addEventListener('contextmenu', e => {
     if (!isTextEntry(e.target)) e.preventDefault();
