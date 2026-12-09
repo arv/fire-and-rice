@@ -618,8 +618,8 @@ export class Buildings implements Piles, HaulPile {
   }
 
   /** Follows the burn of a building whose worker brings its goods out, as
-   * `b` has it against `was`. */
-  #burn(b: BuildingSnap, was: BuildingSnap | undefined): void {
+   * `b` has it. */
+  #burn(b: BuildingSnap): void {
     if (!carriesOut(b.type) || b.state !== BuildingState.built || !b.staffed) {
       this.#burns.delete(b.id);
       return;
@@ -650,9 +650,11 @@ export class Buildings implements Piles, HaulPile {
     // Only a burn puts goods on that pile, in the tick it ends, when its
     // progress goes back to nothing: that tells it even where a carrier took
     // one off the pile in the same tick, which the count would hide.
-    // Against the piles as this last saw them: a snapshot changed where it
-    // lies (the menu's village) is its own `was`.
-    const seen = this.#seen.get(burn) ?? was;
+    // Against the piles as this burn last saw them, never another's view: a
+    // burn begun afresh (a resync, a burner come) infers nothing from a jump
+    // it did not see; and a snapshot changed where it lies (the menu's
+    // village) is no record of what it was.
+    const seen = this.#seen.get(burn);
     this.#seen.set(burn, {inputs: b.inputs, outputs: b.outputs});
     let rose = b.progress01 < burn.progress01;
     for (const [good, n] of goodEntries(b.outputs)) {
@@ -900,7 +902,7 @@ export class Buildings implements Piles, HaulPile {
         paddy ? [...Object.values(paddy), this.#artRevision].join() : '',
       ].join();
       let entry = this.#shown.get(id);
-      this.#burn(b, entry?.snap);
+      this.#burn(b);
       if (entry?.key !== key) {
         entry = this.#make(b, key, floor, stance, paddy, dug);
         this.#shown.set(id, entry);
