@@ -309,6 +309,7 @@ function handling(clip: string, share: number): Hands {
     hoist: clip === 'hoist' ? share : 0,
     count,
     taken: 1,
+    empty: false,
     slots: [{...emptySlot(), turn}],
   };
 }

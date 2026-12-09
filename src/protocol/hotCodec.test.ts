@@ -28,6 +28,8 @@ function row(id: number, patch: Partial<UnitRow> = {}): UnitRow {
     profession: 2,
     carryGood: 27,
     carryCount: 10,
+    secondGood: 0,
+    secondCount: 0,
     rank: 4,
     ammo: 3,
     facing: 255,

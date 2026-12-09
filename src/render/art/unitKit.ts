@@ -21,10 +21,11 @@ import type {UnitRecipe} from '../../../tools/art/recipes/unitTypes.ts';
 import {buildPackHorse, buildBoat} from '../../../tools/art/views/fleet.ts';
 import {PROFESSION_DEFS} from '../../sim/defs/professions.ts';
 import * as Job from '../../sim/ids/professionIdEnum.ts';
+import {cradles} from '../carryOut.ts';
 import {bakeBones, bakePoses, type BoneBake} from '../walker/bakeBones.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {bakeGroup, bakeMesh, merged} from './bake.ts';
-import {holdOf, lookOf} from './carryClips.ts';
+import {CRADLE_SEAT, holdOf, lookOf} from './carryClips.ts';
 import {clipsFor, swingOf, workStyles, type Mover, type Role} from './clips.ts';
 import {horseClips} from './horseGait.ts';
 import {rigOf} from './rig.ts';
@@ -45,6 +46,8 @@ export interface Anchors {
   frame: THREE.Matrix4[];
   /** On the back of anyone else. */
   back: THREE.Matrix4[];
+  /** In both arms before the belly. */
+  arms: THREE.Matrix4[];
 }
 
 export interface PersonModel {
@@ -61,8 +64,18 @@ export interface PersonModel {
    * wrist there, and how far to the left of the wrist the middle of the load
    * is as the hands come down on it, in metres. */
   hold: {bone: number; at: THREE.Vector3; aside: number};
+  /** The left foot and the right: its bone, and the middle of its sole as
+   * the person stands, on the ground, where the mesh has it. Moved by the
+   * bake, it is where the foot is in any clip (peopleLayer.ts), which is
+   * where its print belongs. */
+  feet: readonly [Sole, Sole];
   anchors: Anchors;
   triangles: number;
+}
+
+export interface Sole {
+  bone: number;
+  at: THREE.Vector3;
 }
 
 export interface HorseModel {
@@ -231,6 +244,41 @@ function jointAt(body: THREE.Object3D, name: string): THREE.Vector3 {
   return bone.getWorldPosition(new THREE.Vector3());
 }
 
+/** Metres up from the lowest of a foot that still count as its sole. */
+const SOLE_DEEP = 0.04;
+
+/** The middle of the sole of the foot that `bones` move (the foot's and its
+ * toes'), on the ground: of the lowest of what they move most. */
+function soleOf(
+  geometry: THREE.BufferGeometry,
+  foot: number,
+  bones: readonly number[],
+): Sole {
+  const position = geometry.getAttribute('position');
+  const index = geometry.getAttribute('skinIndex');
+  const weight = geometry.getAttribute('skinWeight');
+  const mine: number[] = [];
+  let low = Infinity;
+  for (let i = 0; i < position.count; i++) {
+    let most = 0;
+    for (let k = 1; k < 4; k++) {
+      if (weight.getComponent(i, k) > weight.getComponent(i, most)) most = k;
+    }
+    if (!bones.includes(index.getComponent(i, most))) continue;
+    mine.push(i);
+    low = Math.min(low, position.getY(i));
+  }
+  if (mine.length === 0) throw new Error('a foot that moves nothing');
+  const box = new THREE.Box2();
+  const at = new THREE.Vector2();
+  for (const i of mine) {
+    if (position.getY(i) > low + SOLE_DEEP) continue;
+    box.expandByPoint(at.set(position.getX(i), position.getZ(i)));
+  }
+  box.getCenter(at);
+  return {bone: foot, at: new THREE.Vector3(at.x, 0, at.y)};
+}
+
 function anchorsOf(
   body: THREE.Object3D,
   skeleton: THREE.Skeleton,
@@ -259,6 +307,7 @@ function anchorsOf(
     // The top of the frame's ledge.
     frame: [at(0, -0.295, -0.325)],
     back: [at(0, -0.14, -0.34)],
+    arms: [at(0, CRADLE_SEAT.up, CRADLE_SEAT.ahead)],
   };
 }
 
@@ -302,6 +351,12 @@ async function person(
     others.push(skinnedGeometry(other, own, atlas, index('pelvis')));
   }
   const anchors = anchorsOf(body, skeleton, chest);
+  const feet = (['l', 'r'] as const).map(side =>
+    soleOf(geometry, index(`foot_${side}`), [
+      index(`foot_${side}`),
+      index(`ball_${side}`),
+    ]),
+  ) as [Sole, Sole];
   const works = workStyles(recipe.key);
   const mover: Mover = {
     role,
@@ -310,6 +365,7 @@ async function person(
     swing: swingOf(recipe),
     tool,
     carries: lookOf(recipe.key),
+    cradles: cradles(recipe.key),
   };
   const grip = holdOf(mover.swing);
   const gripBone = index(`hand_${grip.side}`);
@@ -330,6 +386,7 @@ async function person(
     hand,
     handAt,
     hold,
+    feet,
     anchors,
     triangles: geometry.index!.count / 3,
   };
@@ -371,17 +428,23 @@ async function horses(
   const back = boneNamed(skeleton, 'Body');
   const head = boneNamed(skeleton, 'Head');
   const bit = standingBit.clone().applyMatrix4(toBind(skeleton, head));
-  // Where goods rest on the pack saddle: one against each flank and one on
-  // top, where the design lashes its bales (designs/units/packHorse.ts).
+  // Where goods rest on the pack saddle: one against each flank, where the
+  // design lashes its bales (designs/units/packHorse.ts), and two on top,
+  // one before the other, lying across the back, so that a full load is
+  // two high all round.
   const standingPose = toBind(skeleton, back);
   const packs = (
     [
-      [0.53, 1.2, -0.08],
-      [-0.53, 1.2, -0.08],
-      [0, 1.68, -0.08],
+      [0.53, 1.2, -0.08, 0],
+      [-0.53, 1.2, -0.08, 0],
+      [0, 1.68, 0.2, Math.PI / 2],
+      [0, 1.68, -0.36, Math.PI / 2],
     ] as const
-  ).map(([x, y, z]) =>
-    standingPose.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)),
+  ).map(([x, y, z, across]) =>
+    standingPose
+      .clone()
+      .multiply(new THREE.Matrix4().makeTranslation(x, y, z))
+      .multiply(new THREE.Matrix4().makeRotationY(across)),
   );
   // All the horses have the same skeleton, so one bake serves them.
   const bake = bakeBones(object, skeleton, horseClips(skeleton), FPS);

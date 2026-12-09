@@ -38,7 +38,13 @@ import * as Action from '../ids/unitActionEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {dict, int} from '../schema.ts';
 import {berthOf, offingRoute} from '../sea.ts';
-import {isDead, type Building, type Unit, type World} from '../world.ts';
+import {
+  type Building,
+  carrying,
+  isDead,
+  type Unit,
+  type World,
+} from '../world.ts';
 import {inbound, type Bookings} from './logisticsJobs.ts';
 import {consume, produce} from './logisticsLedger.ts';
 import {doorIdx} from './logisticsPlaces.ts';
@@ -87,9 +93,7 @@ export function saltpetreShort(world: World, owner: Owner): number {
     if (isHarbour(b) && b.cycleTicks > 0) have++;
   }
   for (const u of world.units.values()) {
-    if (u.owner === owner && !isDead(u) && u.carryGood === Good.saltpetre) {
-      have += u.carryCount;
-    }
+    if (u.owner === owner && !isDead(u)) have += carrying(u, Good.saltpetre);
   }
   have += aboard(world, owner, Good.saltpetre);
   return Math.max(0, wanted - have);

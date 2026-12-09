@@ -314,6 +314,11 @@ ${SEEDS}
   vSeasonFrost.rgb = mix( ${SNOW_ALBEDO}, vSeasonFrost.rgb, vSeasonLeafy );
 }`;
 
+/** How much of the cover one card takes to come or go, and how much of the
+ * second colour's share one card takes to turn. */
+const CARD_FADE = 0.2;
+const TINT_FADE = 0.3;
+
 /** `solid` is a leaf mass's dark heart, `cards` come away with the cover. */
 const LEAF_FRAGMENT = (cards: boolean): string => /* glsl */ `
 #include <color_fragment>
@@ -324,13 +329,21 @@ const LEAF_FRAGMENT = (cards: boolean): string => /* glsl */ `
   // Bark (the sheet's lower right quarter) stays whatever the cover: a bare
   // tree keeps its trunk and boughs.
   bool bark = !heart && vMapUv.x > 0.5 && vMapUv.y > 0.5;
-  if ( !bark && ( vSeasonCard >= vSeasonC.x || ( heart && vSeasonC.x < 0.62 ) ) ) discard;`
+  if ( heart && vSeasonC.x < 0.62 ) discard;
+  // A card comes and goes a leaf at a time over a share of the cover, not
+  // all at once: small patches of the sheet, fixed to it, so it never swims.
+  if ( !bark && !heart ) {
+    float grow = clamp( ( vSeasonC.x - vSeasonCard * ${(1 - CARD_FADE).toFixed(2)} ) / ${CARD_FADE.toFixed(2)}, 0.0, 1.0 );
+    if ( seasonHash( floor( vMapUv * 96.0 ) ) >= grow ) discard;
+  }`
       : ''
   }
   vec3 base = diffuseColor.rgb * mix( vec3( 1.0 ), vSeasonShade, vSeasonLeafy );
   float lum = dot( base, vec3( 0.3, 0.59, 0.11 ) );
   float rel = clamp( pow( lum / 0.12, 0.62 ), 0.5, 1.9 );
-  float second = step( fract( vSeasonCard * 13.7 + 0.31 ), vSeasonC.y );
+  // Each card turns to the second colour over a share of the mix, so that a
+  // crown shifts colour card by card, softly, and none flips.
+  float second = clamp( ( vSeasonC.y - fract( vSeasonCard * 13.7 + 0.31 ) * ${(1 - TINT_FADE).toFixed(2)} ) / ${TINT_FADE.toFixed(2)}, 0.0, 1.0 );
   vec3 tint = mix( vSeasonA, vSeasonB, second );
   base = mix( base, min( tint * rel, vec3( 1.5 ) ), vSeasonC.z * vSeasonLeafy );
   // Frost, over the whole crown, keeping the sprig's own strokes.

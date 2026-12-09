@@ -41,7 +41,7 @@ import {
 } from './pileSlot.ts';
 
 /** The most goods of one load that are drawn changing hands. Nobody on foot
- * has more than one (units.ts); a pack horse's are not handed over. */
+ * has more than two (units.ts); a pack horse's are not handed over. */
 export const MOST_HANDLED = 3;
 /** Tiles from a pile's door over which somebody coming to it is drawn off
  * the sim's way to the door and on to where it will stand, and back on
@@ -124,8 +124,14 @@ export interface Hands {
    * in its place on the carrier. */
   count: number;
   taken: number;
+  /** Its hands go back with nothing in them for the next load it sets
+   * down: what it carries stays in its place until they are on it. */
+  empty: boolean;
   /** Where each lies in the pile. */
   slots: readonly PileSlot[];
+  /** Brought a few steps in the arm, not on its carrier's back
+   * (carryOut.ts). */
+  arms?: boolean;
 }
 
 interface Hand extends Hands {
@@ -150,6 +156,8 @@ interface Hand extends Hands {
    * seen then. */
   had: number;
   hadGood: GoodId;
+  /** All it had with it a frame ago: the load in hand and any other. */
+  aboard: number;
   /** Where it stands for this, less the middle of the door's tile. */
   standX: number;
   standZ: number;
@@ -194,6 +202,7 @@ function fresh(): Hand {
     hoist: 0,
     count: 0,
     taken: 1,
+    empty: false,
     slots: Array.from({length: MOST_HANDLED}, emptySlot),
     seen: 0,
     doorX: -1,
@@ -206,6 +215,7 @@ function fresh(): Hand {
     n: 1,
     had: -1,
     hadGood: 0 as GoodId,
+    aboard: 0,
     standX: 0,
     standZ: 0,
     place: -1,
@@ -222,7 +232,7 @@ function fresh(): Hand {
   };
 }
 
-const smooth = (u: number): number => u * u * (3 - 2 * u);
+export const smooth = (u: number): number => u * u * (3 - 2 * u);
 
 /**
  * The share of the hoist (art/carryClips.ts) for one `down` of the way from
@@ -231,7 +241,7 @@ const smooth = (u: number): number => u * u * (3 - 2 * u);
  * with the load over the rest, each at its own ease, so that it is still
  * for a moment with the load on its place.
  */
-function hoistAt(top: number, down: number, body: number): number {
+export function hoistAt(top: number, down: number, body: number): number {
   return down <= body
     ? HOIST_DOWN * smooth(down / body)
     : HOIST_DOWN + (top - HOIST_DOWN) * smooth((down - body) / (1 - body));
@@ -298,7 +308,8 @@ export class Handover {
    * was drawn a frame ago (`drawnX`, `drawnZ`), the way to what it faces
    * (`look`, radians, or null) and how far (`far`, tiles). `tick` is the
    * first tick whose rows had it so, and `dt` the seconds of game time since
-   * the last frame. Null for one with no load to handle.
+   * the last frame. `aboard` is all it has with it, the load in hand and a
+   * second, of another errand. Null for one with no load to handle.
    */
   see(
     id: EntityId,
@@ -318,6 +329,7 @@ export class Handover {
     far: number,
     tick: number,
     dt: number,
+    aboard = count,
   ): Hands | null {
     let h = this.#hands.get(id);
     if (!h) {
@@ -326,6 +338,7 @@ export class Handover {
       this.#hands.set(id, h);
     }
     h.seen = this.#frame;
+    const lowered = h.good;
     const dead = action === UnitAction.dead;
     const handling =
       action === UnitAction.pickUp || action === UnitAction.putDown;
@@ -416,9 +429,22 @@ export class Handover {
         : action === UnitAction.putDown
           ? LOWERING
           : AWAY;
+    // Two loads set down one after the other: the first is on the pile once
+    // there is one fewer with it, though its hands were never seen empty
+    // between them. Still bent to the pile, its hands go back for the other
+    // where it is carried, and bring that down in its turn.
+    if (h.phase === LOWERING && held && aboard < h.aboard) {
+      this.#piles.correct(h.doorX, h.doorY, h.pile, lowered, h.n, tick);
+      h.phase = AWAY;
+      h.taken = 1;
+      h.empty = true;
+      h.left = TICK * slow;
+    }
+    h.aboard = dead ? 0 : aboard;
     const was = h.phase;
     if (want !== was && !(was === RISING && want === AWAY)) {
       h.phase = want;
+      h.empty = false;
       if (want === REACHING) {
         h.order = ++this.#order;
         h.left = times.reach * TICK * slow;
@@ -537,6 +563,7 @@ export class Handover {
     // sim still has it carrying there (`due`).
     const early =
       h.phase === AWAY &&
+      !h.empty &&
       there &&
       (gap <= AT_STAND || h.early) &&
       found &&
@@ -560,7 +587,13 @@ export class Handover {
     h.early = early;
     h.away = away;
     // Down to the load, or up from it, to be there as the phase ends.
-    const to = early || h.phase === REACHING || h.phase === LOWERING ? 1 : 0;
+    const to = h.empty
+      ? isHeavy(h.good)
+        ? BODY_HEAVY
+        : BODY
+      : early || h.phase === REACHING || h.phase === LOWERING
+        ? 1
+        : 0;
     if (h.left <= dt) h.down = to;
     else h.down += ((to - h.down) * dt) / h.left;
     h.left = Math.max(0, h.left - dt);

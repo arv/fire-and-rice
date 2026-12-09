@@ -20,8 +20,9 @@ import {handTo, mix, ramp, stance, vec, type Side} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
 
 /** Where a load rides on whoever carries it: on the ledge of the back frame,
- * in the tubs of the pole or slung from its cords, or on the bare back. */
-export type CarryLook = 'frame' | 'tubs' | 'slings' | 'back';
+ * in the tubs of the pole or slung from its cords, on the bare back, or in
+ * the arm before the belly, for a few steps. */
+export type CarryLook = 'frame' | 'tubs' | 'slings' | 'back' | 'arms';
 
 const LOOKS: ReadonlyMap<string, CarryLook> = new Map([
   ['carrier', 'frame'],
@@ -34,6 +35,14 @@ const LOOKS: ReadonlyMap<string, CarryLook> = new Map([
 export function lookOf(key: string): CarryLook {
   return LOOKS.get(key) ?? 'back';
 }
+
+/** Where the hand holds a load in the arm, from the chest's joint in
+ * metres (up, ahead): low before the belly, the elbow bent, and as far to
+ * its side as that hand holds a load from its middle (`holdOf`); and where
+ * the load sits there, its foot a little under the hand. The other hand
+ * keeps what it has, the burner's rake. */
+export const CRADLE_HANDS = {up: -0.34, ahead: 0.27} as const;
+export const CRADLE_SEAT = {up: -0.44, ahead: 0.27} as const;
 
 /** Metres ahead of where somebody stands that its hands meet a load. */
 export const STOOP_REACH = 0.46;
@@ -120,6 +129,52 @@ export function holdOf(swing: Mover['swing']): Hold {
 
 const poled = (mover: Mover): boolean =>
   mover.carries === 'tubs' || mover.carries === 'slings';
+
+const cradled = (mover: Mover): boolean => mover.carries === 'arms';
+
+/** A spot given from the chest's joint, turned as the chest is turned from
+ * how it was standing (`stood`). */
+function fromChest(
+  rig: Rig,
+  stood: THREE.Quaternion,
+  x: number,
+  y: number,
+  z: number,
+): THREE.Vector3 {
+  const turned = rig.quaternion('spine_03').multiply(stood.clone().invert());
+  return vec(x, y, z).applyQuaternion(turned).add(rig.where('spine_03'));
+}
+
+/** The hand of `side` where it holds a load in the arms. */
+function cradleSpot(
+  rig: Rig,
+  {side, apart}: Hold,
+  stood: THREE.Quaternion,
+): THREE.Vector3 {
+  const {up, ahead} = CRADLE_HANDS;
+  return fromChest(rig, stood, sign(side) * apart, up, ahead);
+}
+
+/** The elbow back and down, out a little, under a load held before one. */
+const elbowUnder = (side: Side): THREE.Vector3 =>
+  vec(sign(side) * 0.5, -0.8, -0.35);
+
+/** The hand that takes a load on it held in the arm, as the body is now:
+ * `stood` is how the chest was turned standing. */
+export function cradling(
+  rig: Rig,
+  stood: THREE.Quaternion,
+  swing: Mover['swing'],
+): void {
+  const hold = holdOf(swing);
+  handTo(
+    rig,
+    hold.side,
+    cradleSpot(rig, hold, stood),
+    1,
+    elbowUnder(hold.side),
+  );
+}
 
 /**
  * Down `k` of the way, and bent over as for hands `t` of the way down the
@@ -213,6 +268,10 @@ function places(
   stood: THREE.Quaternion,
 ): {place: THREE.Vector3; by: THREE.Vector3} {
   const s = sign(side);
+  if (cradled(mover)) {
+    const place = cradleSpot(rig, holdOf(mover.swing), stood);
+    return {place, by: place.clone().add(vec(0, 0.02, 0.08))};
+  }
   if (poled(mover)) {
     const chest = rig.where('spine_03');
     // The pole turns with the chest it lies on: `stood` is how the chest
@@ -247,7 +306,17 @@ export function hoisting(rig: Rig, v: number, mover: Mover): void {
   const u = ramp(v, HOIST_HELD, HOIST_ROUND);
   const back = ramp(v, 0, HOIST_DOWN);
   const stood = rig.quaternion('spine_03').clone();
-  getDown(rig, mover, back, t, back * (1 - u), Math.sin(Math.PI * u));
+  // Held in the arms it comes straight down before one, turned nowhere and
+  // by no head.
+  const arms = cradled(mover);
+  getDown(
+    rig,
+    mover,
+    back,
+    t,
+    arms ? 0 : back * (1 - u),
+    arms ? 0 : Math.sin(Math.PI * u),
+  );
   const hold = holdOf(mover.swing);
   const {side} = hold;
   const {place, by} = places(rig, mover, side, stood);
@@ -265,9 +334,12 @@ export function hoisting(rig: Rig, v: number, mover: Mover): void {
   // The elbow up and forward for what is behind the shoulder.
   const elbow = poled(mover)
     ? elbowDown(side)
-    : vec(s, mix(0.5, -0.6, u), mix(0.7, -0.4, u));
-  handTo(rig, side, spot, back, elbow);
-  if (!hold.both) return;
+    : arms
+      ? elbowUnder(side)
+      : vec(s, mix(0.5, -0.6, u), mix(0.7, -0.4, u));
+  handTo(rig, side, spot, arms ? 1 : back, elbow);
+  // Into the arm it is the one hand's: the other keeps what it has.
+  if (!hold.both || arms) return;
   // The other hand helps it up, and leaves it as it goes over the shoulder.
   const other: Side = side === 'l' ? 'r' : 'l';
   const helps = v >= HOIST_ROUND ? 1 : ramp(u, 0.35, 0.8);

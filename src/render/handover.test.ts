@@ -124,6 +124,10 @@ function carrier(
       doorX: number,
       doorZ: number,
       still = true,
+      /** What it has in hand, if not the carrier's own good, and all it has
+       * with it, the load in hand and a second. */
+      what: GoodId = good,
+      aboard = count,
     ): Hands | null {
       const dx = doorX + 0.5 - x;
       const dz = doorZ + 0.5 - z;
@@ -138,7 +142,7 @@ function carrier(
           profession,
           action,
           pile,
-          good,
+          what,
           count,
           x,
           z,
@@ -150,6 +154,7 @@ function carrier(
           far,
           tick,
           FRAME,
+          aboard,
         );
         handover.end();
         const gapX = x + (hands?.offX ?? 0) - drawnX;
@@ -216,6 +221,91 @@ describe('a load changing hands', () => {
       doorY: 20,
       pile: Pile.inputs,
       good: Good.charcoal,
+      delta: 1,
+    });
+  });
+
+  it('sets two loads down one after the other, the second from its place', () => {
+    const c = carrier();
+    const {ash, charcoal} = Good;
+    // Ash in hand and charcoal beside it, brought to one door.
+    c.see(1, Action.walk, Pile.none, 1, 30.5, 30.5, 30, 30, false, ash, 2);
+    c.see(
+      0.2,
+      Action.putDown,
+      Pile.inputs,
+      1,
+      20.5,
+      20.5,
+      20,
+      20,
+      true,
+      ash,
+      2,
+    );
+    expect(c.piles.told).toHaveLength(0);
+    // The next rows have the charcoal in hand: its hands were never seen
+    // empty, but the ash is on the pile.
+    const back = c.see(
+      TICK,
+      Action.idle,
+      Pile.none,
+      1,
+      20.5,
+      20.5,
+      20,
+      20,
+      true,
+      charcoal,
+      1,
+    )!;
+    expect(c.piles.told[0]).toEqual({
+      doorX: 20,
+      doorY: 20,
+      pile: Pile.inputs,
+      good: ash,
+      delta: 1,
+    });
+    // Still bent to the pile, its empty hands back where the charcoal is
+    // carried, which has not moved.
+    expect(back.empty).toBe(true);
+    expect(back.taken).toBe(1);
+    expect(back.hoist).toBeGreaterThan(0);
+    expect(back.hoist).toBeLessThanOrEqual(HOIST_DOWN + 0.01);
+    // Then down with the charcoal, from there.
+    const lowering = c.see(
+      0.1,
+      Action.putDown,
+      Pile.inputs,
+      1,
+      20.5,
+      20.5,
+      20,
+      20,
+      true,
+      charcoal,
+      1,
+    )!;
+    expect(lowering.empty).toBe(false);
+    expect(lowering.hoist).toBeGreaterThan(HOIST_DOWN);
+    c.see(
+      TICK,
+      Action.idle,
+      Pile.none,
+      0,
+      20.5,
+      20.5,
+      20,
+      20,
+      true,
+      charcoal,
+      0,
+    );
+    expect(c.piles.told[1]).toEqual({
+      doorX: 20,
+      doorY: 20,
+      pile: Pile.inputs,
+      good: charcoal,
       delta: 1,
     });
   });

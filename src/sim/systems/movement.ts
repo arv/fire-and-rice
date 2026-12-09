@@ -4,7 +4,6 @@
  */
 import {tileIdx} from '../../shared/grid.ts';
 import {CHARGE_SPEED} from '../defs/combat.ts';
-import {NO_GOOD} from '../defs/goods.ts';
 import {LEAD_ROPE, LED_SPEED} from '../defs/logistics.ts';
 import {isWinter, WINTER_WORK_SPEED} from '../defs/seasons.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
@@ -14,7 +13,7 @@ import * as Order from '../ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {findPath, nearestWalkable, tileSpeed} from '../path.ts';
 import {routeTo} from '../routing.ts';
-import {isDead, type Unit, type World} from '../world.ts';
+import {isDead, isLaden, type Unit, type World} from '../world.ts';
 import {isCharging} from './combatRules.ts';
 import {isCarrier, trainsSlice} from './logisticsJobs.ts';
 import {tickTrails, wearTile} from './movementTrails.ts';
@@ -136,7 +135,7 @@ function follow(world: World, horse: Unit, leader: Unit): void {
  * gatherer bringing it home, a new worker with a tool. */
 function isLoaded(unit: Unit): boolean {
   return (
-    unit.carryGood !== NO_GOOD &&
+    isLaden(unit) &&
     (unit.kind === UnitTypeId.settler || unit.kind === UnitTypeId.worker)
   );
 }

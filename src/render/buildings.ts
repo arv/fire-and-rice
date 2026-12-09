@@ -48,6 +48,20 @@ import {jettyPieces, pierPieces, type JettyPiece} from './art/jettyPieces.ts';
 import {LIFT} from './art/scaffold.ts';
 import {insideKindOf, smokeKindOf, type Smoke} from './art/smoke.ts';
 import {
+  burnAdjust,
+  carriesOut,
+  givesOf,
+  HAUL_MOST,
+  putDown,
+  settle,
+  settleFeed,
+  takesOf,
+  takeUp,
+  draw,
+  type Burn,
+  type HaulPile,
+} from './carryOut.ts';
+import {
   collapsePose,
   collapseStyle,
   demolishedAt,
@@ -110,6 +124,9 @@ interface Shown {
   /** Piles, as laid out when the building or what is in them last
    * changed. */
   piles: PileAt[];
+  /** The kinds of each pile's columns, in the order they were begun, so
+   * that what joins or leaves a pile moves nothing else in it (layPile). */
+  kept: Map<PileId, GoodId[]>;
   /** The places in them asked for since, by pile, good and place. */
   slots: Map<number, Laid | null>;
   /** A paddy's field, whose water is drawn apart from its model. */
@@ -299,6 +316,7 @@ function placeOf(
 function pilesOf(
   b: BuildingSnap,
   specs: PileSpecs,
+  kept: Map<PileId, GoodId[]>,
   adjust: Adjust | null,
   groundAt: (b: BuildingSnap, x: number, z: number) => number,
 ): PileAt[] {
@@ -306,12 +324,17 @@ function pilesOf(
   for (const pile of PILES) {
     const {kind, place, shape} = pile;
     const goods = adjust ? adjust(kind, pile.goods(b)) : pile.goods(b);
-    if (totalGoods(goods) === 0) continue;
+    if (totalGoods(goods) === 0) {
+      kept.delete(kind);
+      continue;
+    }
     const at = placeOf(b, place);
+    let columns = kept.get(kind);
+    if (!columns) kept.set(kind, (columns = []));
     piles.push({
       kind,
       goods,
-      items: layPile(shownIn(kind, goods), shape, specs),
+      items: layPile(shownIn(kind, goods), shape, specs, columns),
       ground: groundAt(b, at.x, at.z),
       ...at,
     });
@@ -415,7 +438,14 @@ export function drawPile(
   }
 }
 
-export class Buildings implements Piles {
+/** Where a pile slot was found: in the pile, in the doorway (not drawn in
+ * the pile), or nowhere (the building is not in sight). */
+const NOWHERE = 0;
+const AT_DOOR = 1;
+const ON_PILE = 2;
+type Placed = typeof NOWHERE | typeof AT_DOOR | typeof ON_PILE;
+
+export class Buildings implements Piles, HaulPile {
   readonly group = new THREE.Group();
   #map: MapView;
   #fog: Fog;
@@ -457,6 +487,13 @@ export class Buildings implements Piles {
   /** What the view has seen change hands that the buildings, as last told,
    * do not have yet. */
   #corrections: Correction[] = [];
+  /** By building, its burn, whose goods are drawn on the pile as its worker
+   * is seen to bring them out (carryOut.ts). */
+  #burns = new Map<EntityId, Burn>();
+  /** By burn, its building's piles as last seen. */
+  #seen = new WeakMap<Burn, Pick<BuildingSnap, 'inputs' | 'outputs'>>();
+  /** By burn, the tick its pace is measured from, and how far it was then. */
+  #started = new WeakMap<Burn, {at: number; progress01: number}>();
   /** Buildings coming down, and the dust they raise. */
   #falling: Falling[] = [];
   #dust: Dust;
@@ -532,20 +569,29 @@ export class Buildings implements Piles {
   /** Lays a building's piles out afresh. */
   #lay(entry: Shown): void {
     const {snap} = entry;
-    const adjust: Adjust | null = this.#corrections.some(
-      c => c.building === snap.id,
-    )
-      ? (kind, goods) => {
-          let out = goods;
-          for (const c of this.#corrections) {
-            if (c.building !== snap.id || c.pile !== kind) continue;
-            if (out === goods) out = {...goods};
-            out[c.good] = Math.max(0, goodCount(out, c.good) + c.delta);
+    const burn = this.#burns.get(snap.id);
+    const adjust: Adjust | null =
+      burn || this.#corrections.some(c => c.building === snap.id)
+        ? (kind, goods) => {
+            let out = goods;
+            for (const c of this.#corrections) {
+              if (c.building !== snap.id || c.pile !== kind) continue;
+              if (out === goods) out = {...goods};
+              out[c.good] = Math.max(0, goodCount(out, c.good) + c.delta);
+            }
+            if (burn) {
+              const its = kind === Pile.outputs ? burn.gives : burn.takes;
+              for (const good of new Set(its)) {
+                const n = burnAdjust(burn, kind, good);
+                if (n === 0) continue;
+                if (out === goods) out = {...goods};
+                out[good] = Math.max(0, goodCount(out, good) + n);
+              }
+            }
+            return out;
           }
-          return out;
-        }
-      : null;
-    entry.piles = pilesOf(snap, this.#specs, adjust, (b, x, z) =>
+        : null;
+    entry.piles = pilesOf(snap, this.#specs, entry.kept, adjust, (b, x, z) =>
       this.#groundAt(b, entry.floor, x, z),
     );
     entry.slots.clear();
@@ -564,6 +610,90 @@ export class Buildings implements Piles {
       Math.abs(dx * out[0] + dz * out[1]) < half;
     const under = heightAt(this.#map, x, z);
     return inside ? Math.max(under, floor) : under;
+  }
+
+  takeUp(burn: Burn): void {
+    takeUp(burn);
+    const entry = this.#doors.get(tileKey(burn.doorX, burn.doorY));
+    if (entry) this.#lay(entry);
+  }
+
+  setDown(burn: Burn): void {
+    if (putDown(burn)) {
+      this.#started.set(burn, {at: this.#tick, progress01: burn.progress01});
+    }
+    const entry = this.#doors.get(tileKey(burn.doorX, burn.doorY));
+    if (entry) this.#lay(entry);
+  }
+
+  /** Follows the burn of a building whose worker brings its goods out, as
+   * `b` has it. */
+  #burn(b: BuildingSnap): void {
+    if (!carriesOut(b.type) || b.state !== BuildingState.built || !b.staffed) {
+      this.#burns.delete(b.id);
+      return;
+    }
+    const now = this.#tick;
+    let burn = this.#burns.get(b.id);
+    if (!burn) {
+      const door = doorTile(footprintOf(b), b.facing);
+      burn = {
+        doorX: door.x,
+        doorY: door.y,
+        gives: givesOf(b.type),
+        progress01: b.progress01,
+        endsAt: Infinity,
+        down: 0,
+        landed: false,
+        since: now,
+        settles: 0,
+        takes: takesOf(b.type),
+        drawn: false,
+        drawnAt: now,
+        fed: 0,
+        feeds: 0,
+      };
+      this.#burns.set(b.id, burn);
+      this.#started.set(burn, {at: now, progress01: b.progress01});
+    }
+    // Only a burn puts goods on that pile, in the tick it ends, when its
+    // progress goes back to nothing: that tells it even where a carrier took
+    // one off the pile in the same tick, which the count would hide.
+    // Against the piles as this burn last saw them, never another's view: a
+    // burn begun afresh (a resync, a burner come) infers nothing from a jump
+    // it did not see; and a snapshot changed where it lies (the menu's
+    // village) is no record of what it was.
+    const seen = this.#seen.get(burn);
+    this.#seen.set(burn, {inputs: b.inputs, outputs: b.outputs});
+    let rose = b.progress01 < burn.progress01;
+    for (const [good, n] of goodEntries(b.outputs)) {
+      if (seen && n > goodCount(seen.outputs, good)) rose = true;
+    }
+    // Only a burn's beginning takes logs off the input pile.
+    for (const good of new Set(burn.takes)) {
+      if (seen && goodCount(b.inputs, good) < goodCount(seen.inputs, good)) {
+        draw(burn, now);
+        break;
+      }
+    }
+    if (rose) {
+      burn.landed = true;
+      burn.since = now;
+    }
+    // When it ends, at the pace it has gone since it began.
+    let from = this.#started.get(burn)!;
+    if (b.progress01 < burn.progress01) {
+      from = {at: now, progress01: b.progress01};
+      this.#started.set(burn, from);
+    }
+    burn.progress01 = b.progress01;
+    // Over a few of its steps at least: told in fortieths.
+    const pace =
+      b.progress01 - from.progress01 >= 0.1
+        ? (b.progress01 - from.progress01) / (now - from.at)
+        : 0;
+    burn.endsAt =
+      pace > 0 && b.progress01 > 0 ? now + (1 - b.progress01) / pace : Infinity;
   }
 
   correct(
@@ -593,11 +723,63 @@ export class Buildings implements Piles {
     stand: number,
     out: PileSlot,
   ): boolean {
+    const placed = this.#slot(
+      doorX,
+      doorY,
+      pile,
+      good,
+      index,
+      more,
+      fromX,
+      fromZ,
+      stand,
+      out,
+    );
+    return placed !== NOWHERE;
+  }
+
+  onPile(
+    doorX: number,
+    doorY: number,
+    pile: PileId,
+    good: GoodId,
+    index: number,
+    fromX: number,
+    fromZ: number,
+    out: PileSlot,
+  ): boolean {
+    const placed = this.#slot(
+      doorX,
+      doorY,
+      pile,
+      good,
+      index,
+      index < 0 ? 0 : 1,
+      fromX,
+      fromZ,
+      0,
+      out,
+    );
+    return placed === ON_PILE;
+  }
+
+  #slot(
+    doorX: number,
+    doorY: number,
+    pile: PileId,
+    good: GoodId,
+    index: number,
+    more: number,
+    fromX: number,
+    fromZ: number,
+    stand: number,
+    out: PileSlot,
+  ): Placed {
     const entry = this.#doors.get(tileKey(doorX, doorY));
-    if (!entry?.seen) return false;
+    if (!entry?.seen) return NOWHERE;
     const {snap: b, floor} = entry;
     const kind = PILES.find(p => p.kind === pile);
-    if (!kind) return false;
+    if (!kind) return NOWHERE;
     const at = entry.piles.find(p => p.kind === pile);
     const here = goodCount(at?.goods ?? NOTHING, good);
     // Which of that good it is, counting from the first laid.
@@ -612,7 +794,9 @@ export class Buildings implements Piles {
       if (nth >= 0) {
         // The pile as it is, or as it will be with those to come.
         const goods = {...at?.goods, [good]: here + Math.max(0, more)};
-        const items = layPile(shownIn(pile, goods), kind.shape, this.#specs);
+        const items = layPile(shownIn(pile, goods), kind.shape, this.#specs, [
+          ...(entry.kept.get(pile) ?? []),
+        ]);
         const ours = items.filter(i => i.good === good);
         const item = ours[nth];
         if (item) {
@@ -647,7 +831,7 @@ export class Buildings implements Piles {
         fromZ,
         stand,
       );
-      return true;
+      return ON_PILE;
     }
     // In at the door.
     const door = placeOf(b, [0, -DOORWAY_IN]);
@@ -656,7 +840,7 @@ export class Buildings implements Piles {
     out.z = door.z;
     out.turn = Math.atan2(-door.along[1], door.along[0]);
     placeAtDoor(out, ax, az, ox, oz, stand);
-    return true;
+    return AT_DOOR;
   }
 
   /** How the buildings that are about to leave were lost, as the news tells
@@ -677,12 +861,16 @@ export class Buildings implements Piles {
    * loaded save), where what is missing was gone before this view looked. */
   update(buildings: ReadonlyMap<EntityId, BuildingSnap>, settle = true): void {
     this.#last = buildings;
+    // A new picture of the world says nothing of what happened between it
+    // and the last: each burn is followed afresh from it.
+    if (!settle) this.#burns.clear();
     this.fields.length = 0;
     this.posts.clear();
     this.#doors.clear();
     for (const [id, entry] of this.#shown) {
       if (buildings.has(id)) continue;
       this.#shown.delete(id);
+      this.#burns.delete(id);
       if (settle) this.#settle(entry);
     }
     this.#ends = [];
@@ -725,6 +913,7 @@ export class Buildings implements Piles {
         paddy ? [...Object.values(paddy), this.#artRevision].join() : '',
       ].join();
       let entry = this.#shown.get(id);
+      this.#burn(b);
       if (entry?.key !== key) {
         entry = this.#make(b, key, floor, stance, paddy, dug);
         this.#shown.set(id, entry);
@@ -743,6 +932,7 @@ export class Buildings implements Piles {
           turn: stance.turn,
           worker: buildingDef(b.type).worker,
           marks: entry.model.post,
+          ...(this.#burns.has(id) ? {burn: this.#burns.get(id)} : {}),
         });
       }
       if (paddy) {
@@ -930,6 +1120,22 @@ export class Buildings implements Piles {
     }
     this.#waiting.length = 0;
     this.#now = nowMs / 1000;
+    // Not seen brought out, or taken up, in time: on the piles as the sim
+    // has them.
+    for (const [id, burn] of this.#burns) {
+      const unfed = burn.drawn && this.#tick - burn.drawnAt > HAUL_MOST;
+      if (unfed) settleFeed(burn);
+      const late = burn.landed
+        ? this.#tick - burn.since > HAUL_MOST
+        : burn.down > 0 && this.#tick - burn.endsAt > HAUL_MOST;
+      if (!late && !unfed) continue;
+      if (late) {
+        settle(burn, this.#tick);
+        this.#started.set(burn, {at: this.#tick, progress01: burn.progress01});
+      }
+      const entry = this.#shown.get(id);
+      if (entry) this.#lay(entry);
+    }
     this.#dust.time(nowMs);
     this.#glow.begin(nowMs, frustum);
     this.#bars.heading = this.heading;
@@ -1151,6 +1357,7 @@ export class Buildings implements Piles {
       known: false,
       seen: false,
       piles: [],
+      kept: new Map(),
       slots: new Map(),
       paddy,
       dug: dug !== undefined,

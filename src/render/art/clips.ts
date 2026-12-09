@@ -8,6 +8,7 @@ import type {PosedClip} from '../walker/bakeBones.ts';
 import {
   HELD_FPS,
   HOIST_SECONDS,
+  cradling,
   hoisting,
   shareAt,
   STOOP_SECONDS,
@@ -67,6 +68,9 @@ export type ClipName =
   | 'haulRun'
   | 'stoop'
   | 'hoist'
+  | 'cradle'
+  | 'cradleHoist'
+  | 'cradleIdle'
   | 'idle'
   | 'work'
   | 'work2'
@@ -110,6 +114,9 @@ export interface Mover {
   tool?: HeldTool | undefined;
   /** Where it carries a load; on the back if not said. */
   carries?: CarryLook;
+  /** It also brings loads a few steps in its arms (render/carryOut.ts),
+   * and has the clips for that. */
+  cradles?: boolean;
 }
 
 /** How far each arm may swing: not one that holds or steadies something. */
@@ -358,7 +365,7 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
   // baked finer than the rest: the second of two rows the shader blends is
   // not smoothed between frames.
   const strides = (
-    name: 'walk' | 'run' | 'haul' | 'haulRun' | 'charge',
+    name: 'walk' | 'run' | 'haul' | 'haulRun' | 'charge' | 'cradle',
     over: (t: number) => void,
   ): PosedClip[] =>
     ([GAITS[name], LONG_GAITS[name]] as Gait[]).map((g, i) => {
@@ -426,6 +433,7 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
         },
         HELD_FPS,
       ),
+      ...(mover.cradles ? cradleClips(rig, mover, clip, strides) : []),
       ...mover.works.map((work, n) =>
         clip(workClip(n), workSeconds(work), t =>
           working(rig, t, {...mover, work}),
@@ -449,6 +457,36 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
     );
   }
   return clips;
+}
+
+/** Walking, standing and taking a load up with it held in the arm. */
+function cradleClips(
+  rig: Rig,
+  mover: Mover,
+  clip: (
+    name: ClipName,
+    seconds: number,
+    pose: (t: number) => void,
+    fps?: number,
+  ) => PosedClip,
+  strides: (name: 'cradle', over: (t: number) => void) => PosedClip[],
+): PosedClip[] {
+  rig.reset();
+  const stood = rig.quaternion('spine_03').clone();
+  const arms: Mover = {...mover, carries: 'arms'};
+  return [
+    ...strides('cradle', () => cradling(rig, stood, mover.swing)),
+    clip('cradleIdle', 3, t => {
+      breathing(rig, t);
+      cradling(rig, stood, mover.swing);
+    }),
+    clip(
+      'cradleHoist',
+      HOIST_SECONDS,
+      t => hoisting(rig, shareAt(t, HOIST_SECONDS), arms),
+      HELD_FPS,
+    ),
+  ];
 }
 
 /** The row to show for a clip that plays once and stays, `done` of the way

@@ -4,8 +4,9 @@
  * a building site and some carriers, and the game's own view draws it. Dev
  * server only: /src/render/dev/haul.html. Options in the address:
  *
- *   good=log               what lies at the source's door (a good's key)
- *   n=6                    how many
+ *   good=log               what lies at the source's door (a good's key),
+ *                          or several and how many: good=charcoal:2,ash:1
+ *   n=6                    how many, of one
  *   from=woodcutter        the building it lies at
  *   facing=0               the way its door looks, and the site's: 0 south,
  *                          1 west, 2 north, 3 east
@@ -20,6 +21,9 @@
  *                          corner
  *   on=from|site|store|gather  what the camera looks at (its door)
  *   distance=9             the camera's distance
+ *   season=1.5             the time of year it starts at, in seasons from
+ *                          the first spring: 1.5 is high summer, 3.5 deep
+ *                          winter, with snow lying
  *   speed=1                ticks a publish, as the game's speed
  *   manual=1               time stands still until window.haul.step() moves
  *                          it, for filming frame by frame
@@ -62,8 +66,8 @@ function amounts(text: string): GoodAmounts {
 }
 
 const {world, hq, at} = village(Number(params.get('settlers') ?? 3));
-// High summer, with no snow left.
-world.tick = Math.round(SEASON_TICKS * 1.5);
+// High summer, with no snow left, unless another time of year is asked for.
+world.tick = Math.round(SEASON_TICKS * Number(params.get('season') ?? 1.5));
 if (params.has('stock')) hq.stock = amounts(params.get('stock')!);
 for (let i = 0; i < Number(params.get('horses') ?? 0); i++) {
   spawnUnit(world, U.packHorse, 0, at.x + 4.5 + i, at.y + 5.5);
@@ -100,8 +104,11 @@ if (gather !== undefined) {
     built: true,
     facing: Number(params.get('facing') ?? 0) as Facing,
   });
-  const good = goodId(params.get('good') ?? 'log')!;
-  b.outputs = {[good]: Number(params.get('n') ?? 6)};
+  // One good and how many, or several: good=charcoal:2,ash:1.
+  const goods = params.get('good') ?? 'log';
+  b.outputs = goods.includes(':')
+    ? amounts(goods)
+    : {[goodId(goods)!]: Number(params.get('n') ?? 6)};
   // Nobody is sent to work it: what lies at its door is all there is.
   b.paused = true;
   places.from = b;

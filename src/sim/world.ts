@@ -113,9 +113,14 @@ export const UNIT = record({
   homeId: int(),
   /** Inside `homeId`: not on the map, not drawn. */
   inside: bool(),
-  /** In its hands or on its back: NO_GOOD and 0 when empty. */
+  /** In its hands or on its back: NO_GOOD and 0 when empty. A carrier's
+   * job is for these (logisticsJobs.ts). */
   carryGood: goodOrNone,
   carryCount: int(0),
+  /** A second good a carrier has with it, of another errand on the same
+   * walk: what the other leg of its trip is bringing, once it has it. */
+  secondGood: goodOrNone,
+  secondCount: int(0),
   /** Veterancy. */
   rank: int(0),
   /** Gunpowder a musketeer carries. */
@@ -357,6 +362,25 @@ export function emit(world: World, event: GameEvent): void {
   world.pendingEvents.push(event);
 }
 
+/** How many of `good` a unit has in its hands or on its back. */
+export function carrying(u: Unit, good: GoodId): number {
+  return (
+    (u.carryGood === good ? u.carryCount : 0) +
+    (u.secondGood === good ? u.secondCount : 0)
+  );
+}
+
+/** What a unit has with it, a good and how many at a time. */
+export function* loadOf(u: Unit): Generator<[GoodId, number]> {
+  if (u.carryGood !== NO_GOOD) yield [u.carryGood, u.carryCount];
+  if (u.secondGood !== NO_GOOD) yield [u.secondGood, u.secondCount];
+}
+
+/** Whether a unit has anything with it. */
+export function isLaden(u: Unit): boolean {
+  return u.carryGood !== NO_GOOD || u.secondGood !== NO_GOOD;
+}
+
 export function isDead(u: Unit): boolean {
   return u.deadTick >= 0;
 }
@@ -389,6 +413,8 @@ export function spawnUnit(
     inside: false,
     carryGood: NO_GOOD,
     carryCount: 0,
+    secondGood: NO_GOOD,
+    secondCount: 0,
     rank: 0,
     ammo: 0,
     abilityOn: false,

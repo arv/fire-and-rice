@@ -36,6 +36,8 @@ export const AUX_FIELDS = [
   'profession',
   'carryGood',
   'carryCount',
+  'secondGood',
+  'secondCount',
   'rank',
   'ammo',
   'facing',
@@ -68,6 +70,10 @@ export interface UnitRow {
    * how many of it are in its hands, 0 until it has hold of them. */
   carryGood: number;
   carryCount: number;
+  /** A second good it has with it, of another errand, and how many: 0 and 0
+   * for none. Already in its hands: it is the first that changes hands. */
+  secondGood: number;
+  secondCount: number;
   rank: number;
   /** Gunpowder carried. */
   ammo: number;

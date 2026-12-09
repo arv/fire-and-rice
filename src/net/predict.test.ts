@@ -27,6 +27,8 @@ function unit(id: number, x: number, y: number, owner = 0): UnitRow {
     profession: 0,
     carryGood: 0,
     carryCount: 0,
+    secondGood: 0,
+    secondCount: 0,
     rank: 0,
     ammo: 0,
     facing: 0,

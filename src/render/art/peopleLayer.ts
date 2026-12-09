@@ -27,7 +27,7 @@ import type {
 import * as UnitAction from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
 import {fogged, type Fog} from '../fog.ts';
-import type {Footing} from '../footprints.ts';
+import type {Footfall, Footing} from '../footprints.ts';
 import type {GoodsLayer} from '../goodsLayer.ts';
 import type {Hands} from '../handover.ts';
 import {Instances} from '../instances.ts';
@@ -209,6 +209,10 @@ export interface UnitSeen {
    * and how many of it are drawn with it. */
   good: GoodId | typeof NO_GOOD;
   count: number;
+  /** A second good it has with it, of another errand, and how many; none
+   * if left out. */
+  second?: GoodId | typeof NO_GOOD;
+  secondCount?: number;
   /** Taking a load up or setting one down, or about to (handover.ts). */
   hands?: Hands | null;
   /** For a pose sheet (render/dev/cast.ts): show this share of the way
@@ -292,6 +296,10 @@ interface Motion {
   smoke: THREE.Vector3 | null;
   aim: THREE.Vector3;
   seen: number;
+  /** Who it was last drawn as, for where its feet come down. */
+  model: PersonModel | null;
+  /** The goods on it by place, as last drawn (placeCarried). */
+  carried: (GoodId | typeof NO_GOOD)[];
 }
 
 interface Heights {
@@ -325,7 +333,7 @@ const knocked = (u: number): number => Math.sin(Math.PI * Math.sqrt(u));
 
 /** A clip of walking or running, whose phase is the feet's. */
 /** The clips of taking a load up and setting it down. */
-const HELD: ReadonlySet<string> = new Set(['stoop', 'hoist']);
+const HELD: ReadonlySet<string> = new Set(['stoop', 'hoist', 'cradleHoist']);
 
 const isGait = (name: string): boolean =>
   cycleTiles(name.replace(/\+$/, '')) !== undefined;
@@ -439,6 +447,80 @@ function gunSmoke(fog: Fog): {
   return {mesh, fade};
 }
 
+/** A share of the time a foot is down by which it is flat on the ground:
+ * past coming down on its heel, not yet up on its toes (`footAt`). */
+const FOOT_FLAT = 0.4;
+
+const footFallsOf = new WeakMap<BoneBake, Map<string, readonly Footfall[]>>();
+const soleAt = new THREE.Vector3();
+const soleBone = new THREE.Matrix4();
+const soleNext = new THREE.Matrix4();
+
+/**
+ * Where the middle of each sole is on the ground as its foot comes down in
+ * a gait's baked clip (its short stride, or its long by `longName`), from
+ * where the body is then, in tiles. Read from the bake, as the foot is drawn: where it lies flat a
+ * moment after its heel comes down, and the ground that has gone by under
+ * the body since, for a foot that is down stays where it was put.
+ */
+function footFalls(model: PersonModel, key: string): readonly Footfall[] {
+  let falls = footFallsOf.get(model.bake);
+  if (!falls) footFallsOf.set(model.bake, (falls = new Map()));
+  let found = falls.get(key);
+  if (!found) {
+    const long = key.endsWith('+');
+    const name = (long ? key.slice(0, -1) : key) as GaitName;
+    const gait = (long ? LONG_GAITS : GAITS)[name];
+    const clip = clipOf(model.bake, key);
+    const since = gait.duty * FOOT_FLAT;
+    found = model.feet.map((sole, i) => {
+      // The left heel comes down as the cycle starts, the right half on.
+      const lands = i * 0.5;
+      const frame = frameAt(clip, lands + since);
+      boneMatrixAt(model.bake, sole.bone, frame, soleBone);
+      boneMatrixAt(model.bake, sole.bone, frame + 1, soleNext);
+      const t = frame - Math.floor(frame);
+      for (let e = 0; e < 16; e++) {
+        soleBone.elements[e] =
+          soleBone.elements[e]! * (1 - t) + soleNext.elements[e]! * t;
+      }
+      soleAt.copy(sole.at).applyMatrix4(soleBone);
+      return {
+        lands,
+        ahead: (soleAt.z + gait.cycle * since) / METRES_PER_TILE,
+        left: soleAt.x / METRES_PER_TILE,
+      };
+    });
+    falls.set(key, found);
+  }
+  return found;
+}
+
+const hoofFallsOf = new Map<HorseGaitName, readonly Footfall[]>();
+
+/** When each hoof comes down in a gait and where, from the horse's middle,
+ * in tiles. */
+function hoofFalls(name: HorseGaitName): readonly Footfall[] {
+  let found = hoofFallsOf.get(name);
+  if (!found) {
+    const gait = HORSE_GAITS[name];
+    found = LEGS.map(leg => {
+      const front = isFront(leg);
+      const joints = front ? FRONT : BACK;
+      const duty = front ? gait.duty.front : gait.duty.back;
+      return {
+        lands: gait.lands[leg],
+        // A hoof comes down half its time on the ground ahead of where it
+        // stands under the horse.
+        ahead: joints.coronet[2] / METRES_PER_TILE + (duty * gait.stride) / 2,
+        left: (sideOf(leg) * joints.coronet[0]) / METRES_PER_TILE,
+      };
+    });
+    hoofFallsOf.set(name, found);
+  }
+  return found;
+}
+
 const isSoldier = (kind: UnitTypeId): boolean =>
   kind === U.ashigaru || kind === U.musketeer || kind === U.samurai;
 
@@ -477,20 +559,88 @@ function clipOf(bake: BoneBake, name: string): BakedClip {
   return clip;
 }
 
+/** How a carrier carries one good: in the pole's tubs, from its cords, or
+ * on the frame. */
+function carrierFor(good: GoodId | typeof NO_GOOD): string {
+  if (SLUNG_GOODS.has(good)) return 'carrierSling';
+  return POLE_GOODS.has(good) ? 'carrierPole' : 'carrier';
+}
+
 /** Which design a unit wears: a soldier's by its kind, anyone else's by its
  * trade. A settler with none is a carrier, who takes up the pole only for
- * what goes in its tubs or hangs from it. */
+ * what goes in its tubs or hangs from it: with a second good, only if that
+ * goes there too, else the frame takes both. */
 export function designOf(
   kind: UnitTypeId,
   profession: ProfessionId,
   good: GoodId | typeof NO_GOOD = NO_GOOD,
+  second: GoodId | typeof NO_GOOD = NO_GOOD,
 ): string {
   if (kind === U.ashigaru) return 'ashigaru';
   if (kind === U.musketeer) return 'musketeer';
   if (kind === U.samurai) return 'samurai';
   if (profession !== Job.none) return professionDef(profession).key;
-  if (SLUNG_GOODS.has(good)) return 'carrierSling';
-  return POLE_GOODS.has(good) ? 'carrierPole' : 'carrier';
+  if (second === NO_GOOD) return carrierFor(good);
+  if (good === NO_GOOD) return carrierFor(second);
+  const look = carrierFor(good);
+  return carrierFor(second) === look ? look : 'carrier';
+}
+
+/** One good on a person: which of its load it is (for the hands' slots),
+ * and whether the hands are about that load. */
+export interface Carried {
+  good: GoodId;
+  handled: boolean;
+  k: number;
+}
+
+/**
+ * What a person has on it, one good to a place, by place: round the places
+ * there are, then on top. Each keeps the place it had (`before`, the goods
+ * by place as last drawn, made the goods by place now), so the good of one
+ * errand stays on its side as the other is taken up or set down; a new one
+ * goes to the first place free. What is aboard already is placed before
+ * what the hands are about, so of two of a good, the one in hand moves.
+ */
+export function placeCarried(
+  unit: Pick<UnitSeen, 'good' | 'count' | 'second' | 'secondCount'>,
+  before: (GoodId | typeof NO_GOOD)[],
+  places: number,
+): (Carried | undefined)[] {
+  const rest: Carried[] = [];
+  const second = unit.second ?? NO_GOOD;
+  for (let k = 0; second !== NO_GOOD && k < (unit.secondCount ?? 0); k++) {
+    rest.push({good: second, handled: false, k});
+  }
+  if (unit.good !== NO_GOOD && unit.good !== Good.horse) {
+    for (let k = 0; k < unit.count; k++) {
+      rest.push({good: unit.good, handled: true, k});
+    }
+  }
+  let at: (Carried | undefined)[] = [];
+  before.forEach((good, i) => {
+    const j = rest.findIndex(c => c.good === good);
+    if (j >= 0) at[i] = rest.splice(j, 1)[0];
+  });
+  for (const c of rest) {
+    let i = 0;
+    while (at[i]) i++;
+    at[i] = c;
+  }
+  // One place: what is left settles down onto what is under it.
+  if (places === 1) at = at.filter(c => c);
+  before.length = 0;
+  for (let i = 0; i < at.length; i++) before.push(at[i]?.good ?? NO_GOOD);
+  return at;
+}
+
+/** The clip of the same for a load brought a few steps in the arm, if it
+ * has one: walking, taking it up or setting it down, and standing with it. */
+export function cradleClip(name: ClipName, count: number): ClipName | null {
+  if (name === 'hoist') return 'cradleHoist';
+  if (count === 0) return null;
+  if (name === 'haul' || name === 'haulRun') return 'cradle';
+  return name === 'idle' ? 'cradleIdle' : null;
 }
 
 /** Which clip a person plays. */
@@ -503,7 +653,8 @@ export function clipFor(unit: UnitSeen): ClipName {
   if (unit.moving) {
     if (unit.kind === U.samurai && unit.ability) return 'charge';
     if (unit.kind === U.ashigaru && unit.attacking) return 'charge';
-    return !soldier && unit.count > 0 ? 'haul' : 'walk';
+    const laden = unit.count > 0 || (unit.secondCount ?? 0) > 0;
+    return !soldier && laden ? 'haul' : 'walk';
   }
   if (!soldier && unit.hands && unit.hands.hoist > 0) return 'hoist';
   if (!soldier && unit.hands && unit.hands.stoop > 0) return 'stoop';
@@ -535,6 +686,12 @@ export class PeopleLayer {
   #matrix = new THREE.Matrix4();
   #body = new THREE.Matrix4();
   #bone = new THREE.Matrix4();
+  /** The answer `footing` gives, and its two feet: made once. */
+  #feet: Footfall[] = [
+    {lands: 0, ahead: 0, left: 0},
+    {lands: 0.5, ahead: 0, left: 0},
+  ];
+  #footing: Footing = {phase: 0, cycle: 1, heading: 0, feet: [], hoof: false};
   #local = new THREE.Matrix4();
   #tilt = new THREE.Matrix4();
   #at = new THREE.Vector3();
@@ -606,48 +763,67 @@ export class PeopleLayer {
 
   /**
    * How the feet of the one with this number were drawn going this frame,
-   * for its prints (footprints.ts): its gait's clock and stride, or its
-   * horse's and where each hoof comes down. Null if it was not drawn on the
-   * move this frame.
+   * for its prints (footprints.ts): its gait's clock and stride and where
+   * each foot comes down, or its horse's and each hoof. `heading` is the way
+   * it was drawn facing. Null if it was not drawn on the move this frame.
+   * The answer is good until the next is asked for.
    */
-  footing(id: number, horse: boolean): Footing | null {
+  footing(id: number, horse: boolean, heading: number): Footing | null {
     const m = this.#motion.get(id);
     if (!m || m.seen !== this.#tick) return null;
+    const out = this.#footing;
+    out.heading = heading;
+    out.hoof = horse;
     if (horse) {
-      const gait = HORSE_GAITS[m.horse.clip as HorseGaitName];
+      const name = m.horse.clip as HorseGaitName;
+      const gait = HORSE_GAITS[name];
       if (!gait) return null;
-      return {
-        phase: m.horse.phase,
-        cycle: gait.stride,
-        reach: 0,
-        hooves: LEGS.map(leg => {
-          const front = isFront(leg);
-          const joints = front ? FRONT : BACK;
-          const duty = front ? gait.duty.front : gait.duty.back;
-          return {
-            lands: gait.lands[leg],
-            // A hoof comes down half its time on the ground ahead of where
-            // it stands under the horse.
-            ahead:
-              joints.coronet[2] / METRES_PER_TILE + (duty * gait.stride) / 2,
-            left: (sideOf(leg) * joints.coronet[0]) / METRES_PER_TILE,
-          };
-        }),
-      };
+      out.phase = m.horse.phase;
+      out.cycle = gait.stride;
+      out.feet = hoofFalls(name);
+      return out;
     }
     const name = m.rider.clip as GaitName;
-    const short = GAITS[name];
-    if (!short) return null;
+    const model = m.model;
+    if (!GAITS[name] || !model) return null;
     const share = Math.max(0, m.rider.long);
-    const cycle = cycleTiles(name, share)!;
-    const ahead = short.ahead + (LONG_GAITS[name].ahead - short.ahead) * share;
-    return {
-      phase: m.rider.phase,
-      cycle,
-      // The heel comes down that far ahead of the hips, and the print's
-      // middle is half a sandal on.
-      reach: ahead * short.duty * cycle + 0.12 / METRES_PER_TILE,
-    };
+    out.phase = m.rider.phase;
+    out.cycle = cycleTiles(name, share)!;
+    const {shown, leaving, leavingFade, leavingInStep, fadeRow} = m.rider;
+    const fading = leavingFade > 0 && leaving && shown;
+    // As the feet are drawn: between the two strides baked; or, coming out
+    // of another clip, between this gait's one stride then drawn and what
+    // is left of that clip: another gait's stride in step with it, or where
+    // the feet stood.
+    const from = fading ? footFalls(model, shown.name) : footFalls(model, name);
+    const to = fading
+      ? leavingInStep
+        ? footFalls(model, leaving.name)
+        : null
+      : share > 0
+        ? footFalls(model, longName(name))
+        : from;
+    const much = fading ? leavingFade : share;
+    for (const [i, foot] of this.#feet.entries()) {
+      const a = from[i]!;
+      let ahead = a.ahead;
+      let left = a.left;
+      if (to) {
+        ahead = to[i]!.ahead;
+        left = to[i]!.left;
+      } else {
+        const sole = model.feet[i]!;
+        boneMatrixAt(model.bake, sole.bone, fadeRow, soleBone);
+        soleAt.copy(sole.at).applyMatrix4(soleBone);
+        ahead = soleAt.z / METRES_PER_TILE;
+        left = soleAt.x / METRES_PER_TILE;
+      }
+      foot.lands = a.lands;
+      foot.ahead = a.ahead + (ahead - a.ahead) * much;
+      foot.left = a.left + (left - a.left) * much;
+    }
+    out.feet = this.#feet;
+    return out;
   }
 
   begin(): void {
@@ -736,6 +912,8 @@ export class PeopleLayer {
         smoke: null,
         aim: new THREE.Vector3(),
         seen: 0,
+        model: null,
+        carried: [],
       };
       this.#motion.set(unit.id, m);
     }
@@ -756,8 +934,9 @@ export class PeopleLayer {
     }
     // The carriers' clips are laid out alike in their bakes, so one who
     // changes between them keeps his place.
-    const key = designOf(unit.kind, unit.profession, unit.good);
+    const key = designOf(unit.kind, unit.profession, unit.good, unit.second);
     const model = this.kit.people.get(key)!;
+    m.model = model;
     const sets = this.#people.get(key)!;
     const crowd = sets[clothesOf(unit.id, sets.length)]!;
     let body = world;
@@ -774,6 +953,11 @@ export class PeopleLayer {
     m.running = m.running ? m.steady > WALK_UNDER : m.steady > RUN_FROM;
     if (m.running && name === 'walk' && unit.kind !== U.samurai) name = 'run';
     if (m.running && name === 'haul') name = 'haulRun';
+    // A few steps with it in the arms (render/carryOut.ts).
+    if (unit.hands?.arms) {
+      const arms = cradleClip(name, unit.count);
+      if (arms && maybeClip(model.bake, arms)) name = arms;
+    }
     // The shot itself reads as fighting for a moment: the kick, not a blow.
     if (name === 'fight' && m.loading >= 0 && m.loading < SHOT_SECONDS) {
       name = 'reload';
@@ -845,7 +1029,7 @@ export class PeopleLayer {
           ? Math.max(0, m.loading) / clip.duration
           : name === 'stoop'
             ? heldAt(unit.hands?.stoop ?? 0, STOOP_SECONDS)
-            : name === 'hoist'
+            : name === 'hoist' || name === 'cradleHoist'
               ? heldAt(unit.hands?.hoist ?? 0, HOIST_SECONDS)
               : undefined,
       long,
@@ -898,11 +1082,15 @@ export class PeopleLayer {
     if (unit.kind === U.musketeer && smoke >= 0 && smoke < SMOKE_LIFE) {
       this.#shot(model, m, body, unit.id, smoke);
     } else m.smoke = null;
-    if (unit.good === NO_GOOD || unit.count === 0) return;
-    if (unit.good === Good.horse) {
+    const laden = unit.good !== NO_GOOD && unit.count > 0;
+    if (!laden && !unit.secondCount) {
+      m.carried.length = 0;
+      return;
+    }
+    if (laden && unit.good === Good.horse) {
       this.#lead(unit, this.#horse(unit, m, dt), world, LED_ASIDE, LED_BEHIND);
     } else {
-      this.#carried(unit, model, m.rider, body, goods);
+      this.#carried(unit, model, m, body, goods);
     }
     if (unit.leads !== undefined) {
       // The rope is in the left hand.
@@ -1234,16 +1422,16 @@ export class PeopleLayer {
     }
   }
 
-  /** The goods on a person, as many as are carried: one is one. */
+  /** The goods on a person, as many as are carried: one is one. Each stays
+   * in its place as another is taken up or set down (placeCarried). */
   #carried(
     unit: UnitSeen,
     model: PersonModel,
-    playing: Playing,
+    m: Motion,
     body: THREE.Matrix4,
     goods: GoodsLayer,
   ): void {
-    const good = unit.good as GoodId;
-    const art = goods.art(good);
+    const playing = m.rider;
     // Where the chest is drawn: the two rows blended, as the shader does.
     boneMatrixAt(model.bake, model.chest, playing.row, this.#bone);
     if (playing.fade > 0) {
@@ -1253,37 +1441,45 @@ export class PeopleLayer {
       for (let i = 0; i < 12; i++) a[i]! += (b[i]! - a[i]!) * playing.fade;
     }
     this.#bone.premultiply(body);
-    const look = lookOf(model.key);
+    const look = unit.hands?.arms ? 'arms' : lookOf(model.key);
     const places = model.anchors[look];
-    const count = Math.min(MOST_CARRIED, unit.count);
     const inTub = look === 'tubs';
     const size = inTub ? IN_TUB : look === 'slings' ? IN_SLING : 1;
-    const shape = (inTub && art.tub) || art;
-    const tall = shape.height * METRES_PER_TILE * size;
-    // What goes into a tub stands in it as it lay in the pile, its top
-    // where the top of the tub's load will be, and is then that load.
-    const sunk =
-      inTub && art.tub
-        ? Math.min(TUB_DEEP, (art.height - art.tub.height) * size)
-        : 0;
-    for (let n = 0; n < count; n++) {
+    const carried = placeCarried(unit, m.carried, places.length);
+    /** How high what is already at each place stands, or for what hangs
+     * from the cords, how far down it hangs. */
+    const stacked = places.map(() => 0);
+    const most = Math.min(MOST_CARRIED, carried.length);
+    for (let n = 0; n < most; n++) {
+      const load = carried[n];
+      if (!load) continue;
+      const art = goods.art(load.good);
+      const shape = (inTub && art.tub) || art;
+      const tall = shape.height * METRES_PER_TILE * size;
+      // What goes into a tub stands in it as it lay in the pile, its top
+      // where the top of the tub's load will be, and is then that load.
+      const sunk =
+        inTub && art.tub
+          ? Math.min(TUB_DEEP, (art.height - art.tub.height) * size)
+          : 0;
       // Round the places there are, then on top of what is there.
+      const at = n % places.length;
       const level = Math.floor(n / places.length);
       // What hangs from the cords is held by its top, and a second hangs
       // under the first.
-      const up = (look === 'slings' ? -(level + 1) : level) * tall;
+      const up = look === 'slings' ? -(stacked[at]! + tall) : stacked[at]!;
+      stacked[at]! += tall;
       this.#local.makeRotationY(level % 2 === 0 ? 0 : STACK_TWIST);
       this.#local.setPosition(0, up, 0);
       if (art.slant > 0 && (look === 'frame' || look === 'back')) {
         this.#slanted(art.slant, shape.length * METRES_PER_TILE, tall, up);
       }
-      this.#local
-        .premultiply(places[n % places.length]!)
-        .premultiply(this.#bone);
+      this.#local.premultiply(places[at]!).premultiply(this.#bone);
       this.#local.scale(this.#scale.setScalar(METRES_PER_TILE * size));
-      // In the hand, or between it and the pile.
-      const hands = unit.hands;
-      const slot = hands?.slots[n];
+      // In the hand, or between it and the pile: only the load that is
+      // changing hands.
+      const hands = load.handled && !unit.hands?.empty ? unit.hands : undefined;
+      const slot = hands?.slots[load.k];
       const handled = !!slot && (hands!.hoist > 0 || hands!.taken < 1);
       if (handled) {
         this.#inHand(
@@ -1294,7 +1490,8 @@ export class PeopleLayer {
           playing,
           body,
           art.height,
-          art.length * METRES_PER_TILE > LONG,
+          // Into the arms it comes straight up, not round past the head.
+          look !== 'arms' && art.length * METRES_PER_TILE > LONG,
           sunk,
         );
         if (hands!.taken < 1)
@@ -1302,9 +1499,9 @@ export class PeopleLayer {
       }
       // Until it is in its tub it is as it lay in the pile.
       if (inTub && !(handled && settled(hands!.hoist) < 1)) {
-        goods.addInTub(good, this.#local);
+        goods.addInTub(load.good, this.#local);
       } else {
-        goods.add(good, this.#local);
+        goods.add(load.good, this.#local);
       }
     }
   }

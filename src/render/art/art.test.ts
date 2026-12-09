@@ -25,7 +25,7 @@ import {floorUnder} from '../floor.ts';
 import {ArtAtlas, bleed, WHITE_LAYER} from './atlas.ts';
 import {bakeGroup, TEAM} from './bake.ts';
 import {heldPhase, workStyle} from './clips.ts';
-import {clipFor, designOf, type UnitSeen} from './peopleLayer.ts';
+import {clipFor, cradleClip, designOf, type UnitSeen} from './peopleLayer.ts';
 import {rigOf} from './rig.ts';
 import {heldTool} from './toolSwing.ts';
 import {personKeys} from './unitKit.ts';
@@ -325,6 +325,17 @@ describe('what a unit wears and plays', () => {
     }
     // A trade keeps its own look whatever it carries.
     expect(designOf(U.worker, Job.fisher, Good.fish)).toBe('fisher');
+  });
+
+  it('brings a load a few steps in the arm as it would on its back', () => {
+    expect(cradleClip('haul', 1)).toBe('cradle');
+    expect(cradleClip('haulRun', 1)).toBe('cradle');
+    expect(cradleClip('hoist', 1)).toBe('cradleHoist');
+    expect(cradleClip('idle', 1)).toBe('cradleIdle');
+    // Empty-handed it walks, stoops and stands as anyone.
+    expect(cradleClip('walk', 0)).toBe(null);
+    expect(cradleClip('stoop', 0)).toBe(null);
+    expect(cradleClip('idle', 0)).toBe(null);
   });
 
   it('walks, hauls, works and fights by what it is doing', () => {

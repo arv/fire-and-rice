@@ -12,7 +12,7 @@ import * as State from '../ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import type * as K from '../ids/commandKindEnum.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
-import {isDead, type Building, type World} from '../world.ts';
+import {type Building, carrying, isDead, type World} from '../world.ts';
 import {isStore} from './logisticsJobs.ts';
 import {aboard} from './shippingState.ts';
 import {wantedTools} from './staffing.ts';
@@ -104,9 +104,7 @@ function onTheWay(
     if (b.id !== except.id && b.progress > 0 && madeBy(b.recipe) === good) n++;
   }
   for (const u of world.units.values()) {
-    if (u.owner === owner && !isDead(u) && u.carryGood === good) {
-      n += u.carryCount;
-    }
+    if (u.owner === owner && !isDead(u)) n += carrying(u, good);
   }
   // Waiting on a quay, or at sea.
   for (const b of world.buildings.values()) {

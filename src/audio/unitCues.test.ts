@@ -24,6 +24,8 @@ function row(over: Partial<UnitRow> = {}): UnitRow {
     profession: Job.woodcutter,
     carryGood: 0,
     carryCount: 0,
+    secondGood: 0,
+    secondCount: 0,
     rank: 0,
     ammo: 0,
     facing: 0,
