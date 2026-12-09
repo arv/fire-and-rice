@@ -135,6 +135,8 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     The build menu is two lines of bare buttons over the bottom edge, the
     categories and the open one's buildings, each pushed along with a
     finger; a building's is its name and its price, or what would open it.
+    The painted scroll and black lacquer keep their cards there, each as
+    wide as its words and a little lower than on a large screen.
     A building a mission leaves out is not in its line at all, where the
     palette of a large screen keeps its place. A category it leaves out
     stays in the line, unlit and not to be opened, and says "Not in this
