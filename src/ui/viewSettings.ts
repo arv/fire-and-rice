@@ -13,6 +13,9 @@ export interface ViewSettings {
   /** Show how many frames a second are being drawn. */
   showFps: boolean;
   look: Look;
+  /** Lock the mouse to the game in full screen, and draw its cursor
+   * (input/mouseCapture.ts). */
+  captureMouse: boolean;
 }
 
 export const SETTINGS_KEY = 'serf-view';
@@ -20,6 +23,7 @@ export const SETTINGS_KEY = 'serf-view';
 export const DEFAULT_SETTINGS: ViewSettings = {
   showFps: false,
   look: 'float',
+  captureMouse: true,
 };
 
 /** What was stored, with anything missing or wrong left at its default. */
@@ -31,10 +35,14 @@ export function parseSettings(stored: string | null): ViewSettings {
   } catch {
     // Not ours, or cut short: the defaults serve.
   }
-  const {showFps, look} = held;
+  const {showFps, look, captureMouse} = held;
   return {
     showFps: typeof showFps === 'boolean' ? showFps : DEFAULT_SETTINGS.showFps,
     look: LOOKS.find(known => known === look) ?? DEFAULT_SETTINGS.look,
+    captureMouse:
+      typeof captureMouse === 'boolean'
+        ? captureMouse
+        : DEFAULT_SETTINGS.captureMouse,
   };
 }
 

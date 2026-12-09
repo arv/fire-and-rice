@@ -44,6 +44,8 @@ export interface HudHooks {
     stop(): void;
     spearWall(): void;
     charge(): void;
+    /** Every soldier out of every building of the seat's. */
+    sendOut(): void;
   };
   /** Pick one of the selected from its portrait; Shift drops it. */
   onPickUnit(id: EntityId, shift: boolean): void;

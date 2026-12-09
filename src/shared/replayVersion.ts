@@ -134,9 +134,12 @@
  * garrison keeps 3 gunpowder (was 6), so that powder reaches musketeers
  * (Erik, 2026-12-09).
  *
- * 137: the prestige goal is 100, not 300 (Erik, 2026-12-09).
+ * 137: a seat can order every soldier out of all its buildings at once (a
+ * new command, ungarrisonAll).
+ *
+ * 138: the prestige goal is 100, not 300 (Erik, 2026-12-09).
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 137;
+export const REPLAY_VERSION = 138;
