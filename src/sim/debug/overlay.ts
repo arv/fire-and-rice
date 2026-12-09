@@ -58,6 +58,8 @@ export function debugOverlay(world: World, viewer?: Owner): DebugOverlay {
   let units = 0;
   let carriers = 0;
   let idle = 0;
+  // With goods in hand, whether or not an errand says where they go.
+  let hauling = 0;
   let builders = 0;
   let workers = 0;
   for (const u of world.units.values()) {
@@ -67,20 +69,19 @@ export function debugOverlay(world: World, viewer?: Owner): DebugOverlay {
     if (isCarrier(u)) {
       carriers++;
       if (isIdle(world, u)) idle++;
+      if (isLaden(u)) hauling++;
     } else if (u.profession === Profession.builder) builders++;
     else if (u.profession !== Profession.none) workers++;
   }
 
   // Where the hands are going, and how far the walks are.
   let jobs = 0;
-  let hauling = 0;
   let walk = 0;
   let walks = 0;
   for (const [unitId, job] of getSlice(world, jobsSlice)) {
     const unit = world.units.get(unitId);
     if (!unit || !mine(unit.owner)) continue;
     jobs++;
-    if (isLaden(unit)) hauling++;
     if (job.phase !== TO_SOURCE && job.phase !== TO_DEST) continue;
     const b = findBuilding(world, job.phase === TO_SOURCE ? job.from : job.to);
     if (!b) continue;

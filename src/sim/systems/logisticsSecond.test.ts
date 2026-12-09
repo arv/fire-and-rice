@@ -191,9 +191,10 @@ describe('two errands on one walk', () => {
     expect(getSlice(world, idleSinceSlice).has(unit.id)).toBe(false);
     // Nor do the stall watch and the debug overlay count it idle.
     expect(seatCounters(world, unit.owner).idleCarriers).toBe(0);
-    expect(debugOverlay(world, unit.owner).lines.join('\n')).toContain(
-      'idle carriers 0',
-    );
+    const overlay = debugOverlay(world, unit.owner).lines.join('\n');
+    expect(overlay).toContain('idle carriers 0');
+    // It is counted with goods in hand, errand or not.
+    expect(overlay).toContain('1 with goods in hand');
   });
 
   it('books a place with room for one log for one of two in hand', () => {
