@@ -133,7 +133,7 @@ export function alertFor(
         tone: 'warn',
         glyph: 'food',
         title: `${good} rotted`,
-        text: `${event.n} ${good.toLowerCase()} went bad at the door before carriers took it.`,
+        text: `${event.n} ${good.toLowerCase()} went bad at doors before carriers took it.`,
         at: {x: event.x, y: event.y, buildingId: event.buildingId},
       };
     }

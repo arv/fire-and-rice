@@ -82,6 +82,7 @@ function noteSpoiled(world: World, b: Building, good: GoodId, n: number) {
 /** Tell each seat what has gone bad, if it is time. */
 function tellSpoiled(world: World): void {
   for (const [owner, news] of getSlice(world, spoilNewsSlice)) {
+    if (!world.players[owner]?.alive) news.pending = [];
     if (news.pending.length === 0 || world.tick < news.due) continue;
     for (const loss of news.pending) {
       emit(world, {kind: Event.foodSpoiled, playerId: owner, ...loss});

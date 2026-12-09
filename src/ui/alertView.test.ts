@@ -92,7 +92,7 @@ describe('the notices', () => {
     )!;
     expect([card.title, card.text, card.tone]).toEqual([
       'Rice rotted',
-      '6 rice went bad at the door before carriers took it.',
+      '6 rice went bad at doors before carriers took it.',
       'warn',
     ]);
     expect(card.at).toEqual({x: 3, y: 3, buildingId: 9});

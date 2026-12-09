@@ -142,6 +142,20 @@ describe('news of food gone bad', () => {
     expect({x: told[1]!.x, y: told[1]!.y}).toEqual(centre(paddy));
   });
 
+  it('tells a seat that is out of the match nothing', () => {
+    const v = noCarriers();
+    const paddy = built(v, B.ricePaddy, 8, 6);
+    // A first loss, then a second held for the gap.
+    paddy.outputs = {[Good.rice]: 1};
+    const told = listen(v.world, Event.foodSpoiled, 10 * TICKS_PER_SECOND);
+    paddy.outputs[Good.rice] = 2;
+    listen(v.world, Event.foodSpoiled, SPOIL_TICKS, told);
+    expect(told.map(e => e.n)).toEqual([1]);
+    v.world.players[0]!.alive = false;
+    listen(v.world, Event.foodSpoiled, SPOIL_NEWS_GAP_TICKS, told);
+    expect(told.map(e => e.n)).toEqual([1]);
+  });
+
   it('tells nobody when nothing went bad', () => {
     const v = village(4);
     const paddy = built(v, B.ricePaddy, 8, 6);
