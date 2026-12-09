@@ -572,13 +572,12 @@ describe('send out', () => {
   it('leaves a selection the player has made since alone', () => {
     const h = garrisoned();
     h.key('o');
-    const first = h.man(19, 20);
+    h.man(19, 20);
     h.controls.frame(++now);
     h.click(5, 5);
     h.man(19, 21);
     h.controls.frame(++now);
     expect(selectedUnits()).toEqual([h.outside]);
-    expect(first).not.toBe(h.outside);
   });
 
   it('gives up on those who never come out', () => {

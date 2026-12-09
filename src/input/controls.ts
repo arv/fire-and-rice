@@ -81,7 +81,6 @@ import {guardEsc, leaveFullscreen} from '../ui/fullscreen';
 import {reachArea, reachOf, type ReachSubject} from '../ui/reachView';
 import {standingNow} from '../ui/standing';
 import {
-  army,
   bandArm,
   buildChord,
   buildOpen,
@@ -531,13 +530,18 @@ export class Controls {
   /** Every soldier of yours inside a building comes out at its door, and
    * those who come out are selected, ready for the next order. */
   sendOut(): void {
-    if (!this.#init.canOrder || army().inside === 0) return;
+    // The mirror, not the army row, which is a quarter second behind.
+    let inside = 0;
+    for (const b of this.#init.mirror.buildings.values()) {
+      if (b.owner === myPlayerId()) inside += b.garrison;
+    }
+    if (!this.#init.canOrder || inside === 0) return;
     this.#init.send([{kind: CommandKind.ungarrisonAll}]);
     this.#lastTap = null;
     this.#select([], -1);
     this.#sally = {
       before: new Set(this.#ownSoldiers()),
-      coming: army().inside,
+      coming: inside,
       picked: selectedUnits(),
       until: performance.now() + SALLY_MS,
     };
