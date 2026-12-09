@@ -896,9 +896,12 @@ export function runEconomy(ctx: AiContext): SimCommand[] {
     const market = giveUpMarket(ctx);
     return market.length > 0 ? market : reviveHands(ctx);
   }
+  // What it does next turns on what it chose: the choice holds from the
+  // next beat.
+  const choices = choosePolicies(ctx);
+  if (choices.length > 0) return choices;
   checkAsked(ctx);
   const out = [
-    ...choosePolicies(ctx),
     ...pullDown(ctx),
     ...restAndWake(ctx),
     ...smithyList(ctx),

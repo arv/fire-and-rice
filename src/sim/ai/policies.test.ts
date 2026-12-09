@@ -144,6 +144,31 @@ describe('choosing', () => {
     expect(chosen(orders(world))).toEqual([]);
   });
 
+  it('gives no other order in the beat it chooses, before the choice holds', () => {
+    // No rice and no paddies: a warrior class could pay nobody, though a
+    // seat with no army policy yet pays no stipend.
+    const world = field(Difficulty.normal, Policy.guilds);
+    const hq = [...world.buildings.values()].find(
+      b => b.owner === 0 && b.type === B.headquarters,
+    )!;
+    put(world, B.fort, 0, 40, 22);
+    muster(world, 0, 30, 36, 24, U.settler);
+    addGoods(hq.stock, Good.spear, 4);
+    const brain = computerBrain(world.players[0]!, {profile: odds(1, 1)});
+    lookOver(world, brain, []);
+    const from = world.tick;
+    const beats: SimCommand[][] = [];
+    for (let i = 0; i < AI_BEAT_TICKS * 8; i++) {
+      world.tick = from + i;
+      beats.push(brain.decide(world));
+    }
+    const choosing = beats.filter(b => b.some(c => c.kind === K.choosePolicy));
+    expect(choosing).not.toEqual([]);
+    for (const beat of choosing) {
+      expect(beat.filter(c => c.kind !== K.choosePolicy)).toEqual([]);
+    }
+  });
+
   it('asks again only for what the sim has not taken', () => {
     const world = field(Difficulty.normal, Policy.warriorFarmers);
     expect(chosen(orders(world, 8, odds(1, 1)))).toEqual([Policy.freeMarkets]);
