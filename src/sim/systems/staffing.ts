@@ -22,6 +22,7 @@ import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import {
   findBuilding,
   isDead,
+  isLaden,
   type Building,
   type Unit,
   type World,
@@ -151,7 +152,7 @@ function settleTheDead(world: World): void {
       }
       loseUnitGoods(world, u);
     }
-    if (u.carryGood === NO_GOOD && u.profession === Profession.none) continue;
+    if (!isLaden(u) && u.profession === Profession.none) continue;
     const {tool} = professionDef(u.profession);
     if (tool !== NO_GOOD && shelve(world, u.owner, tool, 1)) {
       u.profession = Profession.none;

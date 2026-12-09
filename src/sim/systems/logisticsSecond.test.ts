@@ -142,6 +142,19 @@ describe('two errands on one walk', () => {
     expect(unit.carryCount + unit.secondCount).toBe(0);
   });
 
+  it('a carrier killed with only the second good loses it', () => {
+    const {world, hut} = twoDoors();
+    const unit = carrierOf(world);
+    // Its haul delivered and the other good left over, with no errand yet.
+    hut.outputs = {};
+    [unit.secondGood, unit.secondCount] = [GoodId.log, 1];
+    const mark = markLedger(world);
+    killUnit(world, unit);
+    for (let t = 0; t < 40; t++) tickWorld(world, []);
+    expect(goodCount(countGoods(world), GoodId.log)).toBe(0);
+    sound(world, mark);
+  });
+
   it('books a place with room for one log for one of two in hand', () => {
     const {world, site, hq} = twoDoors();
     site.needs = {[GoodId.log]: 1};
