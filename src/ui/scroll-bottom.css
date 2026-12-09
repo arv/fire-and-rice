@@ -119,6 +119,21 @@
     }
   }
 
+  /* A small screen: a card is as wide as its words and a little lower,
+     and the row is pushed along with a finger where it does not fit
+     (hud.css), not squeezed until the names are cut. */
+  &[data-compact] {
+    button.building-card,
+    button.building-card:hover,
+    button.building-card[aria-pressed='true'] {
+      flex: none;
+      max-width: none;
+      min-height: 60px;
+      padding: 8px 12px;
+      white-space: nowrap;
+    }
+  }
+
   /* ——— The army, a finger's buttons, the groups ——— */
   .army.panel {
     gap: 4px 14px;

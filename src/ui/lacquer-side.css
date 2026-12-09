@@ -6,6 +6,12 @@
     width: 320px;
   }
 
+  /* A small screen's side is nothing until something is selected
+     (hud.css): no column is kept for it. */
+  &[data-compact] .side {
+    width: auto;
+  }
+
   /* ——— The selected building, and the selected people ——— */
   .building-panel {
     box-sizing: border-box;
