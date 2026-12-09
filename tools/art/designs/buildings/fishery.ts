@@ -15,7 +15,7 @@
  * jetty (approved as they are), the fish (lib/fish.ts; the pack's do not read
  * as fish) and the net, which the pack does not have.
  */
-import {block, flag, house, piece, post} from '../../recipes/kit.ts';
+import {bare, block, flag, house, piece, post} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
 /** The stage, in metres about the middle of the model: its width, and how
@@ -183,19 +183,21 @@ const fishery: BuildingRecipe = {
       rise: 1.05,
       eaves: [0.1, 0.22],
     }),
-    piece('SM_Prop_Drying_Rack_01', [RACK.x, 0, RACK.z], 90, [0.88, 1, 1]),
-    // The top rail, then the lower rail on the outer side.
-    ...catchRow(1.73, 0.115, 0.58, [-0.76, -0.38, 0, 0.38, 0.76]),
-    ...catchRow(1.26, 0.33, 0.64, [-0.57, -0.19, 0.19, 0.57]),
-    // West of the hut: the rail with the net over it, a tray of fresh fish,
-    // a creel and a bucket.
-    piece('SM_Bld_Fence_01', [-1.62, 0, -0.1], 90, [0.45, 1.05, 1]),
-    ...dryingNet(-1.62, -0.2, -1.2),
-    piece('SM_Prop_Basket_02', [-1.0, 0, 0.55], 0, 1.1),
-    {fish: 0.5, at: [-1.2, 0.18, 0.47], turn: 100, tilt: [-90, 0]},
-    {fish: 0.46, at: [-0.8, 0.2, 0.63], turn: -78, tilt: [-90, 0]},
-    piece('SM_Prop_Basket_04', [-1.45, 0, 0.35], 20, 0.9),
-    piece('SM_Prop_Bucket_02', [-0.55, 0, 0.72], 0, 0.85),
+    ...bare([
+      piece('SM_Prop_Drying_Rack_01', [RACK.x, 0, RACK.z], 90, [0.88, 1, 1]),
+      // The top rail, then the lower rail on the outer side.
+      ...catchRow(1.73, 0.115, 0.58, [-0.76, -0.38, 0, 0.38, 0.76]),
+      ...catchRow(1.26, 0.33, 0.64, [-0.57, -0.19, 0.19, 0.57]),
+      // West of the hut: the rail with the net over it, a tray of fresh fish,
+      // a creel and a bucket.
+      piece('SM_Bld_Fence_01', [-1.62, 0, -0.1], 90, [0.45, 1.05, 1]),
+      ...dryingNet(-1.62, -0.2, -1.2),
+      piece('SM_Prop_Basket_02', [-1.0, 0, 0.55], 0, 1.1),
+      {fish: 0.5, at: [-1.2, 0.18, 0.47], turn: 100, tilt: [-90, 0]},
+      {fish: 0.46, at: [-0.8, 0.2, 0.63], turn: -78, tilt: [-90, 0]},
+      piece('SM_Prop_Basket_04', [-1.45, 0, 0.35], 20, 0.9),
+      piece('SM_Prop_Bucket_02', [-0.55, 0, 0.72], 0, 0.85),
+    ]),
     ...lampPole(-1.58, 0.78),
     // East, by the jetty: the rope the boats tie up with.
     piece('SM_Gen_Prop_Rope_02', [0.82, 0, 0.6], 30, 0.28),

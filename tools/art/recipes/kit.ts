@@ -47,6 +47,19 @@ export function block(
   return {block: shape, surface, at, size, turn};
 }
 
+/**
+ * The work of a trade: its anvil, kettle, tools and what it works on. Snow
+ * lies on a building's roof and what else faces the sky, but not on these, or
+ * the winter would bury the very things the worker handles.
+ */
+export function bare<T extends Part>(parts: readonly T[]): T[] {
+  return parts.map(part =>
+    'piece' in part || 'block' in part || 'fish' in part
+      ? {...part, bare: true as const}
+      : part,
+  );
+}
+
 /** A round pole from one point to another, or a square one: a `box`. */
 export function pole(
   from: Vec3,

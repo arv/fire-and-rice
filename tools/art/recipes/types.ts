@@ -30,6 +30,8 @@ export interface PiecePart {
   /** Cover the tiled roof of a ready-made structure in this instead, to
    * suit a lower tier. */
   roofing?: RoofKind;
+  /** Work is done at this: snow does not lie on it (kit.ts `bare`). */
+  bare?: true;
 }
 
 /** Tier I is thatch, II wooden shingles, III ceramic tile. */
@@ -83,6 +85,8 @@ export interface BlockPart {
   surface: Surface;
   /** A room's dark inside (kit.ts darkRoom). */
   darkRoom?: boolean;
+  /** Work is done at this: snow does not lie on it (kit.ts `bare`). */
+  bare?: true;
 }
 
 /** A blue banner takes the owner's colour in the game. */
@@ -104,6 +108,8 @@ export interface FishPart {
   turn?: number;
   /** Degrees about its own x and z axes, after the turn. */
   tilt?: readonly [number, number];
+  /** Work is done at this: snow does not lie on it (kit.ts `bare`). */
+  bare?: true;
 }
 
 /** West, east, north and south limits, in metres. */

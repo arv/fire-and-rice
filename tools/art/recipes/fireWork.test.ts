@@ -176,6 +176,11 @@ describe('the smithy', () => {
     expect(flat(water, pail.at)).toBeLessThan(0.02);
   });
 
+  it('keeps the snow off its anvil and the rest of its work', () => {
+    const face = fromPlace(markOf(smithy, 0), FIRE_WORK.anvil);
+    expect(nearest(smithy, 'SM_Prop_Anvil_01', face).bare).toBe(true);
+  });
+
   it('turns the smith side on to the camera at the anvil', () => {
     expect(markOf(smithy, 0).face % 180).toBe(90);
   });

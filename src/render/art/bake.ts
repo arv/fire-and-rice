@@ -6,7 +6,8 @@
  * A vertex keeps only position, normal, uv (as `aUv`), colour, `aArt`: its
  * atlas layer, 1 where the owner's colour goes, and 1 where it lights itself
  * like a leaf (its third, which is 2 for a banner's crest, and 3 at the
- * upper and 4 at the lower corners of a roof's eave edge, `EAVE`); and
+ * upper and 4 at the lower corners of a roof's eave edge, `EAVE`, with
+ * `BARE_STEP` added where snow does not lie); and
  * `aFit`, how far it is bent onto the ground under it (artMaterial.ts), 0 for
  * all but a field's edge.
  */
@@ -22,6 +23,11 @@ export const TEAM = 'team';
 export const DARK_ROOM = 'darkRoom';
 /** The attribute that says how far a vertex is bent onto the ground. */
 export const FIT = 'aFit';
+/** Marks a mesh as work that snow does not lie on: `mesh.userData[BARE]`. */
+export const BARE = 'bare';
+/** What a bare vertex adds to the third of its `aArt`, whose kinds are 0 to
+ * 4 (seasonShader.ts and artMaterial.ts read it back). */
+export const BARE_STEP = 8;
 /** The attribute a roof marks its eave edge with (tools/art/lib/roof.ts):
  * 1 at the edge's upper corners, 2 at its lower. */
 const EAVE = 'aEave';
@@ -38,6 +44,8 @@ interface Look {
   /** The mesh's own colour at each vertex shows, as the code-built fish's
    * does. */
   perVertex: boolean;
+  /** Snow does not lie on it. */
+  bare: boolean;
 }
 
 function lookOf(mesh: THREE.Mesh, material: THREE.Material, atlas: ArtAtlas) {
@@ -54,6 +62,7 @@ function lookOf(mesh: THREE.Mesh, material: THREE.Material, atlas: ArtAtlas) {
     flat: flatShading === true,
     doubleSided: material.side === THREE.DoubleSide,
     perVertex: material.vertexColors === true,
+    bare: mesh.userData[BARE] === true,
   };
   return look;
 }
@@ -185,7 +194,8 @@ function paint(geometry: THREE.BufferGeometry, look: Look): void {
     art[i * 3] = look.layer;
     art[i * 3 + 1] = look.team ? 1 : 0;
     const edge = eave?.getX(i) ?? 0;
-    art[i * 3 + 2] = edge > 0 ? 2 + edge : look.crest ? 2 : look.glow ? 1 : 0;
+    const kind = edge > 0 ? 2 + edge : look.crest ? 2 : look.glow ? 1 : 0;
+    art[i * 3 + 2] = kind + (look.bare ? BARE_STEP : 0);
   }
   geometry.deleteAttribute(EAVE);
   geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3));
