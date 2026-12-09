@@ -39,6 +39,7 @@ import {
   type Footprint,
   type Tile,
 } from '../footprint.ts';
+import * as State from '../ids/buildingStateEnum.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as Node from '../ids/nodeIdEnum.ts';
 import * as SiteRule from '../ids/siteRuleEnum.ts';
@@ -405,6 +406,17 @@ function searchFor(
         around: front,
         reach: 16,
         score: f => -distanceTo(f, front) - near(f) * 0.3,
+      };
+    }
+    case B.castleTown: {
+      // It must touch a castle of the seat's: the ground round its first.
+      const castle = allOf(census, B.castle).find(b => b.state === State.built);
+      if (!castle) return close();
+      const at = centreOf(castle);
+      return {
+        around: {x: Math.floor(at.x), y: Math.floor(at.y)},
+        reach: buildingDef(B.castle).size + buildingDef(type).size + 1,
+        score: f => -distanceTo(f, at),
       };
     }
     default:

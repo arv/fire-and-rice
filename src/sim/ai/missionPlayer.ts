@@ -2,7 +2,8 @@
  * A stand-in for a person playing a campaign mission, so that every mission
  * can be shown winnable with nobody watching. It is the computer player
  * (brain.ts) in the player's seat, with a build order for the mission and the
- * few orders the computer never gives: policies, market sales, a tea garden.
+ * few orders the computer never gives: market sales, a tea garden. Its
+ * policies are always guilds and warrior-farmers.
  * It sees and orders only what a player could. Nothing in the game uses it.
  */
 import {AiSeats} from '../aiSeats.ts';
@@ -18,7 +19,6 @@ import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import * as Match from '../ids/matchStateEnum.ts';
-import * as Policy from '../ids/policyIdEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
 import type {BuildingTypeId, GoodId, TierId} from '../ids/types.ts';
 import {tickWorld, type PlayerCommand} from '../tick.ts';
@@ -39,6 +39,19 @@ const step = (
   count: number,
   from: TierId = Tier.village,
 ): AiPlanStep => ({building, count, from});
+
+/** The same two policies every time, and none of the buildings the
+ * computer player raises to play to its own: the market is the mission's.
+ * Under a warrior class it arms the soldiers a mission asks for, as a
+ * player would, whether or not its paddies pay for them. */
+function settled(profile: AiProfile): AiProfile {
+  return {
+    ...profile,
+    buildOrder: profile.buildOrder.filter(s => s.policy === undefined),
+    policyOdds: {warriorClass: 0, freeMarkets: 0},
+    stipendShare: Infinity,
+  };
+}
 
 /** A town that stays at home: the lessons without a rival. */
 function homebody(
@@ -83,20 +96,6 @@ function nearestSpot(
   return undefined;
 }
 
-/** Both policies, as soon as they are open. */
-function governed(world: World): SimCommand[] {
-  const seat = world.players[MISSION_SEAT]!;
-  if (seat.tier < Tier.domain) return [];
-  const out: SimCommand[] = [];
-  if (!seat.economyPolicy) {
-    out.push({kind: K.choosePolicy, policy: Policy.guilds});
-  }
-  if (!seat.warriorPolicy) {
-    out.push({kind: K.choosePolicy, policy: Policy.warriorFarmers});
-  }
-  return out;
-}
-
 /** One new site at a time, of those wanted and not yet there. */
 function raiseNext(
   world: World,
@@ -115,17 +114,16 @@ function trade(world: World, goods: readonly GoodId[]): SimCommand[] {
     .map(m => ({kind: K.setMarketSales, buildingId: m.id, goods: [...goods]}));
 }
 
-/** The house laws' own work: the policies, then a market. */
+/** The house laws' own work: a market. */
 function lawful(world: World): SimCommand[] {
   if (world.players[MISSION_SEAT]!.tier < Tier.domain) return [];
   return [
-    ...governed(world),
     ...raiseNext(world, [B.market]),
     ...trade(world, [Good.log, Good.stone]),
   ];
 }
 
-/** The road to Kyoto's own work: policies at once, then a market, and from
+/** The road to Kyoto's own work: a market, and from
  * tier III a tea garden and a tea house. */
 function courtly(world: World): SimCommand[] {
   const {tier} = world.players[MISSION_SEAT]!;
@@ -133,7 +131,6 @@ function courtly(world: World): SimCommand[] {
   const wanted: BuildingTypeId[] = [B.market];
   if (tier >= Tier.province) wanted.push(B.teaPlantation, B.teaHouse);
   return [
-    ...governed(world),
     ...raiseNext(world, wanted),
     // What a domain has more of than it uses.
     ...trade(world, [Good.straw, Good.charcoal]),
@@ -224,7 +221,7 @@ export async function playMission(id: number): Promise<MissionRun> {
   });
   const player = PLAYERS[def.key]!();
   const brain = computerBrain(world.players[MISSION_SEAT]!, {
-    profile: player.profile,
+    profile: settled(player.profile),
   });
   const rivals = new AiSeats(world);
   const metAt: (number | undefined)[] = def.objectives.map(() => undefined);

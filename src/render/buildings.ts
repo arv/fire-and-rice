@@ -51,6 +51,7 @@ import {
   burnAdjust,
   carriesOut,
   givesOf,
+  haulOf,
   HAUL_MOST,
   putDown,
   settle,
@@ -637,17 +638,21 @@ export class Buildings implements Piles, HaulPile {
     let burn = this.#burns.get(b.id);
     if (!burn) {
       const door = doorTile(footprintOf(b), b.facing);
+      const haul = haulOf(b.type);
       burn = {
+        recipe: Math.max(0, b.recipe),
+        rakes: haul.rakes,
+        feed: haul.feed,
         doorX: door.x,
         doorY: door.y,
-        gives: givesOf(b.type),
+        gives: givesOf(b.type, Math.max(0, b.recipe)),
         progress01: b.progress01,
         endsAt: Infinity,
         down: 0,
         landed: false,
         since: now,
         settles: 0,
-        takes: takesOf(b.type),
+        takes: takesOf(b.type, Math.max(0, b.recipe)),
         drawn: false,
         drawnAt: now,
         fed: 0,
@@ -656,6 +661,8 @@ export class Buildings implements Piles, HaulPile {
       this.#burns.set(b.id, burn);
       this.#started.set(burn, {at: now, progress01: b.progress01});
     }
+    const recipe = Math.max(0, b.recipe);
+    const next = takesOf(b.type, recipe);
     // Only a burn puts goods on that pile, in the tick it ends, when its
     // progress goes back to nothing: that tells it even where a carrier took
     // one off the pile in the same tick, which the count would hide.
@@ -670,15 +677,26 @@ export class Buildings implements Piles, HaulPile {
       if (seen && n > goodCount(seen.outputs, good)) rose = true;
     }
     // Only a burn's beginning takes logs off the input pile.
-    for (const good of new Set(burn.takes)) {
+    for (const good of new Set([...burn.takes, ...next])) {
       if (seen && goodCount(b.inputs, good) < goodCount(seen.inputs, good)) {
+        burn.takes = next;
         draw(burn, now);
         break;
       }
     }
-    if (rose) {
+    if (rose && burn.gives.length > 0) {
       burn.landed = true;
       burn.since = now;
+    }
+    // A building with several recipes gives the one in hand, once what the
+    // last gave is all brought out: after the output seen to rise above is
+    // told as the last recipe's, even if the next cycle began in the same
+    // update. What it takes is the one in hand when the inputs leave the pile
+    // (above): the next cycle begins before the last one's goods are all
+    // brought, so the two are not told together.
+    if (recipe !== burn.recipe && !burn.landed && burn.down === 0) {
+      burn.recipe = recipe;
+      burn.gives = givesOf(b.type, recipe);
     }
     // When it ends, at the pace it has gone since it began.
     let from = this.#started.get(burn)!;
