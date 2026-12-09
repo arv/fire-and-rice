@@ -137,11 +137,15 @@
  * 137: a seat can order every soldier out of all its buildings at once (a
  * new command, ungarrisonAll).
  *
- * 138: a woodcutter fells a tree in 4 s (was 8) and its cycle is 16 s (was
+ * 138: computer seats choose both policies when tier II opens them, and play
+ * to them (sim/ai/policies.ts). Playback runs no brain, but the golden
+ * match's seats now choose, so the golden changes.
+ *
+ * 139: a woodcutter fells a tree in 4 s (was 8) and its cycle is 16 s (was
  * 20), and a forester plants one every 8 s (was 12.5), which makes up for
  * most, not all, of the faster felling (Erik, 2026-12-09).
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 138;
+export const REPLAY_VERSION = 139;

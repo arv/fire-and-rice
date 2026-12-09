@@ -25,8 +25,10 @@ import {
   AI_MATCHLOCKS_AHEAD,
   AI_MUSKETEER_SHARE,
   AI_POWDER_TO_ARM,
+  AI_SAKE_BAND,
   AI_SPEARS_AHEAD,
   AI_STONE_BAND,
+  AI_SWORD_BAND,
   AI_SULFUR_BAND,
   AI_WEIR_SPARE,
   type AiStockBand,
@@ -44,11 +46,12 @@ import * as Status from '../ids/buildingStatusEnum.ts';
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
+import * as Policy from '../ids/policyIdEnum.ts';
 import * as Profession from '../ids/professionIdEnum.ts';
 import * as Season from '../ids/seasonIdEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
 import {NO_ID} from '../ids/types.ts';
-import type {BuildingTypeId, GoodId} from '../ids/types.ts';
+import type {BuildingTypeId, GoodId, UnitTypeId as Kind} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../ids/upgradeIdEnum.ts';
 import {TRADE_GOODS, tradeLock} from '../market.ts';
@@ -70,6 +73,13 @@ import {
   toSpare,
 } from './census.ts';
 import type {AiContext} from './context.ts';
+import {
+  canPay,
+  choosePolicies,
+  holds,
+  isPlanned,
+  tradesAtMarket,
+} from './policies.ts';
 import {
   findSite,
   rockWithin,
@@ -238,6 +248,9 @@ function shouldRest(ctx: AiContext, b: Building): boolean | undefined {
       return resting(b, amount(ctx, Good.ironSand), AI_IRON_SAND_BAND);
     case B.tatara:
       return resting(b, amount(ctx, Good.pigIron), AI_PIG_IRON_BAND);
+    case B.swordsmith:
+      // Its charcoal is the tatara's too.
+      return resting(b, amount(ctx, Good.sword), AI_SWORD_BAND);
     case B.sakeBrewery: {
       const rice = amount(ctx, Good.rice);
       if (rice <= AI_BREWING_RICE.low || savingRice(ctx)) return true;
@@ -314,7 +327,10 @@ function smithyList(ctx: AiContext): SimCommand[] {
   const short =
     armyTarget(ctx) - ctx.census.soldiers.length - ctx.census.training;
   const keep = Math.max(1, Math.min(AI_SPEARS_AHEAD, short));
-  const targets: {good: GoodId; keep: number}[] = [{good: Good.spear, keep}];
+  const targets: {good: GoodId; keep: number}[] = [];
+  // A samurai's armour comes before a spear.
+  if (samuraiWanted(ctx) > 0) targets.push({good: Good.armour, keep: 1});
+  targets.push({good: Good.spear, keep});
   if (hasPowderLine(ctx)) {
     const guns = Math.min(
       AI_MATCHLOCKS_AHEAD,
@@ -345,18 +361,45 @@ function musketeersWanted(ctx: AiContext): number {
   return Math.floor(armyTarget(ctx) * AI_MUSKETEER_SHARE) - guns;
 }
 
+/** Whether it means to arm samurai: a warrior class whose plan has a
+ * swordsmith. It holds their gear from the day it chooses. */
+function plansSamurai(ctx: AiContext): boolean {
+  return (
+    holds(ctx, Policy.warriorClass) &&
+    ctx.profile.buildOrder.some(
+      s => s.building === B.swordsmith && isPlanned(ctx, s),
+    )
+  );
+}
+
+/** Whether it arms samurai: that, in the third tier. */
+function makesSamurai(ctx: AiContext): boolean {
+  return ctx.census.tier >= Tier.province && plansSamurai(ctx);
+}
+
+/** How many more samurai it would have. A samurai is worth three ashigaru
+ * and draws the stipend of two: a warrior class arms as many as it has the
+ * gear for. */
+function samuraiWanted(ctx: AiContext): number {
+  if (!makesSamurai(ctx)) return 0;
+  const {census} = ctx;
+  return armyTarget(ctx) - census.soldiers.length - census.training;
+}
+
 /** The goods its plan's buildings, those it may put up now, are short of,
  * each with how many more of it the neediest of them wants to spare. */
 function shortages(ctx: AiContext): Map<GoodId, number> {
   const {census, profile, world} = ctx;
   const player = world.players[ctx.owner]!;
   const out = new Map<GoodId, number>();
-  for (const {building: type, count, from, sulfur} of profile.buildOrder) {
+  for (const step of profile.buildOrder) {
+    const {building: type, count, from, sulfur} = step;
     if (census.tier < from || countToward(ctx, type, sulfur) >= count) {
       continue;
     }
     const def = buildingDef(type);
     if (
+      !isPlanned(ctx, step) ||
       !mayPlace(def, census.tier, player.warriorPolicy) ||
       !missionAllows(world.missionId, type) ||
       !isTimeFor(ctx, type)
@@ -388,9 +431,9 @@ function sameGoods(a: readonly GoodId[], b: readonly GoodId[]): boolean {
 function trade(ctx: AiContext): SimCommand[] {
   const {world} = ctx;
   const out: SimCommand[] = [];
-  // A seat that makes no muskets builds no market of its own: one it has is
-  // its player's to trade at (a mission's).
-  if (!ctx.profile.muskets) return out;
+  // A market its plan did not build is its player's to trade at (a
+  // mission's).
+  if (!tradesAtMarket(ctx)) return out;
   const markets = builtOf(ctx.census, B.market);
   if (markets.length === 0) return out;
   // Coin taken in to buy with, and fish to sell, are the seat's still.
@@ -398,16 +441,24 @@ function trade(ctx: AiContext): SimCommand[] {
     amount(ctx, good) +
     markets.reduce((n, m) => n + goodCount(m.inputs, good), 0);
   const fish = held(Good.fish);
+  const sake = held(Good.sake);
   const coin = held(Good.coin);
+  // What samurai are armed with is not for sale.
+  const spare: GoodId[] = plansSamurai(ctx) ? [] : [Good.steel, Good.horse];
+  const guilds = holds(ctx, Policy.guilds);
   const lacks = shortages(ctx);
   const have = holdings(world, ctx.owner);
   const buyer = markets[0];
   const open = (good: GoodId): boolean =>
     tradeLock(good, ctx.census.tier, world.missionId) === 0;
   for (const m of markets) {
-    const sales: GoodId[] = [Good.steel, Good.horse];
+    const sales = [...spare];
     if (over(fish, AI_FISH_BAND, m.sales.includes(Good.fish))) {
       sales.push(Good.fish);
+    }
+    // The guilds pay more for what is crafted, and never less.
+    if (guilds && over(sake, AI_SAKE_BAND, m.sales.includes(Good.sake))) {
+      sales.push(Good.sake);
     }
     // The market takes up only what the seat may trade now: asked for the
     // rest, it would be asked again every think.
@@ -458,21 +509,35 @@ function arm(ctx: AiContext): SimCommand[] {
   if (census.training > 0) return [];
   if (census.soldiers.length >= armyTarget(ctx)) return [];
   if (spareHands(ctx) < 1) return [];
-  // A musketeer where there is a matchlock and powder for the first loads;
-  // otherwise an ashigaru, where there is a spear.
-  const musket =
+  const unit = recruit(ctx, home);
+  if (unit === undefined) return [];
+  // Nobody it could not pay: a soldier owed his stipend fights weaker.
+  if (!canPay(ctx, unit, amount(ctx, Good.rice))) return [];
+  return [{kind: K.assembleSoldier, buildingId: home.id, unit}];
+}
+
+/** Who to arm next: a samurai where there is all he takes; a musketeer
+ * where there is a matchlock and powder for the first loads; otherwise an
+ * ashigaru, where there is a spear. */
+function recruit(ctx: AiContext, home: Building): Kind | undefined {
+  const has = (good: GoodId): boolean => gearIn(ctx, home, good) >= 1;
+  if (
+    samuraiWanted(ctx) > 0 &&
+    has(Good.sword) &&
+    has(Good.armour) &&
+    has(Good.horse)
+  ) {
+    return UnitTypeId.samurai;
+  }
+  if (
     hasPowderLine(ctx) &&
     musketeersWanted(ctx) > 0 &&
-    gearIn(ctx, home, Good.matchlock) >= 1 &&
-    amount(ctx, Good.gunpowder) >= AI_POWDER_TO_ARM;
-  if (!musket && gearIn(ctx, home, Good.spear) < 1) return [];
-  return [
-    {
-      kind: K.assembleSoldier,
-      buildingId: home.id,
-      unit: musket ? UnitTypeId.musketeer : UnitTypeId.ashigaru,
-    },
-  ];
+    has(Good.matchlock) &&
+    amount(ctx, Good.gunpowder) >= AI_POWDER_TO_ARM
+  ) {
+    return UnitTypeId.musketeer;
+  }
+  return has(Good.spear) ? UnitTypeId.ashigaru : undefined;
 }
 
 /* Improving. */
@@ -627,6 +692,15 @@ function isTimeFor(ctx: AiContext, type: BuildingTypeId): boolean {
       return isManned(census, B.quarry) && allOf(census, B.market).length > 0;
     case B.harbour:
       return allOf(census, B.powderMill).length > 0;
+    case B.swordsmith:
+      return isManned(census, B.tatara);
+    case B.castleTown:
+      // Its coin is the last of its cost to come in: the logs and stone are
+      // not held for it before that.
+      return (
+        amount(ctx, Good.coin) >=
+        goodCount(buildingDef(B.castleTown).cost, Good.coin)
+      );
     default:
       return true;
   }
@@ -681,10 +755,12 @@ function construct(ctx: AiContext): SimCommand | null {
     if (tool !== NO_GOOD) kept.set(tool, (kept.get(tool) ?? 0) + 1);
     ctx.note(`${buildingDef(type).key}: ${why}`);
   };
-  for (const {building: type, count, from, sulfur} of profile.buildOrder) {
+  for (const step of profile.buildOrder) {
+    const {building: type, count, from, sulfur} = step;
     if (census.tier < from || countToward(ctx, type, sulfur) >= count) {
       continue;
     }
+    if (!isPlanned(ctx, step)) continue;
     const def = buildingDef(type);
     if (!mayPlace(def, census.tier, player.warriorPolicy)) continue;
     if (!missionAllows(world.missionId, type)) continue;
@@ -800,13 +876,30 @@ function reviveHands(ctx: AiContext): SimCommand[] {
   return [{kind: K.demolish, buildingId: victim.id}];
 }
 
+/** With no store, what a market sells for has nowhere to go: it is pulled
+ * down, and its merchant hauls instead. */
+function giveUpMarket(ctx: AiContext): SimCommand[] {
+  const market = allOf(ctx.census, B.market)[0];
+  if (!market) return [];
+  ctx.note('no store: demolish market');
+  return [{kind: K.demolish, buildingId: market.id}];
+}
+
 export function runEconomy(ctx: AiContext): SimCommand[] {
   // With nowhere to keep goods there is no town left to run: a site could
   // not even be reached.
   const stores = ctx.census.buildings.some(
     b => b.state === State.built && isStore(b),
   );
-  if (!stores) return reviveHands(ctx);
+  if (!stores) {
+    // Pulling the market down frees its merchant too: one thing at a time.
+    const market = giveUpMarket(ctx);
+    return market.length > 0 ? market : reviveHands(ctx);
+  }
+  // What it does next turns on what it chose: the choice holds from the
+  // next beat.
+  const choices = choosePolicies(ctx);
+  if (choices.length > 0) return choices;
   checkAsked(ctx);
   const out = [
     ...pullDown(ctx),
