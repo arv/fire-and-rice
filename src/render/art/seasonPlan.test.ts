@@ -19,14 +19,21 @@ describe('the kind of a broadleaf tree', () => {
     expect(broadKind(31, 77, 1)).toBe(broadKind(31, 77, 1));
   });
 
-  test('keeps most of the forest calm, with colour in a minority', () => {
+  // Erik, 2026-12-09: more cherry and maple, so that spring and autumn show
+  // in the woods; plain green is still the largest kind.
+  test('shows the year in every wood, with plain green the largest kind', () => {
     const c = counts();
     const total = 120 * 120;
-    expect((c[Kind.other] ?? 0) / total).toBeGreaterThan(0.55);
+    const share = (kind: Kind): number => (c[kind] ?? 0) / total;
+    expect(share(Kind.other)).toBeGreaterThan(0.3);
     for (const kind of [Kind.cherry, Kind.maple, Kind.ginkgo]) {
-      expect((c[kind] ?? 0) / total).toBeGreaterThan(0.04);
-      expect((c[kind] ?? 0) / total).toBeLessThan(0.22);
+      expect(share(kind)).toBeLessThan(share(Kind.other));
     }
+    for (const kind of [Kind.cherry, Kind.maple]) {
+      expect(share(kind)).toBeGreaterThan(0.15);
+    }
+    expect(share(Kind.ginkgo)).toBeGreaterThan(0.04);
+    expect(share(Kind.ginkgo)).toBeLessThan(0.15);
   });
 
   test('grows in groves, not as confetti', () => {

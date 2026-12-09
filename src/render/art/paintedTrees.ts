@@ -183,12 +183,14 @@ function greens(deep: number, mid: number, sun: number): Greens {
 const OAK = greens(0x112110, 0x3f6022, 0x98b040);
 const OLIVE = greens(0x1b240f, 0x566020, 0xaca844);
 const SHADE = greens(0x0b1a13, 0x274722, 0x688532);
-const PINE = greens(0x0b1c18, 0x264933, 0x668a50);
-const CEDAR = greens(0x0d1f16, 0x294a2c, 0x6a8740);
+const PINE = greens(0x0e2420, 0x2f5a3e, 0x82a865);
+const CEDAR = greens(0x0b201a, 0x285240, 0x6f9c5e);
 const BAMBOO = greens(0x1d2d12, 0x4c6a24, 0x9fac48);
 const SHRUB = greens(0x10200f, 0x31501f, 0x77903a);
 const BARK_BROWN = new THREE.Color(0x6e503a);
 const BARK_DARK = new THREE.Color(0x4a3a30);
+/** A Japanese pine's bark, red-brown and plated. */
+const PINE_BARK = new THREE.Color(0x5e4134);
 const CANE = new THREE.Color(0x8fa044);
 const CANE_JOINT = new THREE.Color(0x4a5222);
 
@@ -602,7 +604,9 @@ function broadleaf(
         0,
       );
     }
-    b.mass([x, y, z], r, 0.74, detail.cards, r * detail.size, colors);
+    // Flat layers, as the leaves of a cherry or a maple lie open to the
+    // sky, not a ball.
+    b.mass([x, y, z], r, 0.5, detail.cards, r * detail.size, colors);
   }
   return b.finish();
 }
@@ -610,14 +614,14 @@ function broadleaf(
 function blackPine(detail: Detail): THREE.BufferGeometry {
   const b = new Builder(0x91e);
   const {path: trunk, girth, flare, knots} = STEMS[3]![0]!;
-  b.limb(trunk, girth, detail.sides, BARK_DARK, knots, flare);
+  b.limb(trunk, girth, detail.sides, PINE_BARK, knots, flare);
   b.shadeStem(trunk, girth);
   const pads: Mass[] = [
-    [0.26, 0.46, 0.03, 0.2],
-    [-0.25, 0.58, -0.06, 0.19],
-    [0.2, 0.71, -0.07, 0.17],
-    [-0.13, 0.81, 0.11, 0.16],
-    [0.01, 0.93, 0, 0.17],
+    [0.42, 0.46, 0.06, 0.16],
+    [-0.4, 0.6, -0.1, 0.15],
+    [0.3, 0.74, -0.2, 0.14],
+    [-0.18, 0.82, 0.24, 0.13],
+    [0.04, 0.95, 0, 0.24],
   ];
   for (const [x, y, z, r] of pads) {
     b.limb(
@@ -626,17 +630,19 @@ function blackPine(detail: Detail): THREE.BufferGeometry {
         [x * 0.55, y - 0.03, z * 0.55],
         [x, y - 0.02, z],
       ],
-      [0.026, 0.016, 0.008],
+      [0.028, 0.018, 0.009],
       3,
-      BARK_DARK,
+      PINE_BARK,
     );
     // Needle clouds lie flat, the way the pruned pines of a garden do.
     b.mass(
       [x, y, z],
       r,
-      0.38,
-      Math.round(detail.cards * 0.8),
-      r * detail.size * 1.05,
+      // Flatter still: the cloud pads of a Japanese black pine, sky between.
+      0.27,
+      // Small sprigs, many of them, so that a pad stays a thin plate.
+      Math.round(detail.cards * 1.2),
+      r * detail.size * 0.66,
       PINE,
       NEEDLES,
     );
@@ -656,12 +662,13 @@ function cedar(detail: Detail): THREE.BufferGeometry {
     [0.062, 0.042],
   );
   // The tiers throw one pointed shadow between them.
-  b.shade(new THREE.ConeGeometry(0.32, 0.82, 7).translate(0, 0.6, 0));
-  const tiers = 7;
+  b.shade(new THREE.ConeGeometry(0.24, 0.86, 7).translate(0, 0.58, 0));
+  // Slim, as the tall sugi of a temple wood.
+  const tiers = 8;
   for (let i = 0; i < tiers; i++) {
     const t = i / (tiers - 1);
-    const r = 0.27 - t * 0.2;
-    const y = 0.24 + t * 0.7;
+    const r = 0.2 - t * 0.15;
+    const y = 0.2 + t * 0.74;
     b.heart(
       new THREE.Vector3(0, y + 0.02, 0),
       new THREE.Vector3(r * 0.55, 0.075, r * 0.55),
@@ -749,26 +756,29 @@ function bamboo(detail: Detail): THREE.BufferGeometry {
 
 function woods(detail: Detail): THREE.BufferGeometry[] {
   return [
+    // A spreading umbrella, wider than it is tall, as a cherry stands.
     broadleaf(detail, 1, STEMS[0]![0]!, OAK, [
-      [0.02, 0.84, 0, 0.23],
-      [-0.23, 0.66, 0.08, 0.19],
-      [0.25, 0.68, -0.05, 0.19],
-      [0.05, 0.62, 0.21, 0.16],
-      [-0.07, 0.65, -0.21, 0.17],
+      [0.02, 0.86, 0, 0.24],
+      [-0.31, 0.72, 0.07, 0.2],
+      [0.33, 0.74, -0.05, 0.2],
+      [0.06, 0.7, 0.3, 0.18],
+      [-0.06, 0.73, -0.31, 0.18],
     ]),
+    // Two tiers with air between, as a maple's branches lie.
     broadleaf(detail, 2, STEMS[1]![0]!, SHADE, [
-      [-0.3, 0.62, 0.02, 0.21],
-      [0.25, 0.65, 0.03, 0.22],
-      [-0.04, 0.78, -0.06, 0.25],
-      [0, 0.58, 0.23, 0.17],
-      [0.03, 0.95, 0.04, 0.15],
+      [-0.33, 0.6, 0.04, 0.19],
+      [0.3, 0.62, 0.02, 0.2],
+      [0.02, 0.58, 0.3, 0.17],
+      [-0.02, 0.6, -0.28, 0.17],
+      [0.03, 0.9, 0.02, 0.24],
     ]),
+    // A vase, narrow low and broad high, as a zelkova grows.
     broadleaf(detail, 3, STEMS[2]![0]!, OLIVE, [
-      [0.14, 0.9, 0.02, 0.18],
-      [-0.12, 0.76, 0.1, 0.21],
-      [0.24, 0.65, -0.1, 0.18],
-      [-0.2, 0.57, -0.1, 0.15],
-      [0.07, 0.7, 0.17, 0.17],
+      [0.12, 0.92, 0.03, 0.21],
+      [-0.2, 0.86, 0.12, 0.2],
+      [0.3, 0.78, -0.12, 0.18],
+      [-0.24, 0.74, -0.16, 0.17],
+      [0.06, 0.64, 0.2, 0.15],
     ]),
     blackPine(detail),
     cedar(detail),
