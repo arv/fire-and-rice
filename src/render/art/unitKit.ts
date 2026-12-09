@@ -21,10 +21,11 @@ import type {UnitRecipe} from '../../../tools/art/recipes/unitTypes.ts';
 import {buildPackHorse, buildBoat} from '../../../tools/art/views/fleet.ts';
 import {PROFESSION_DEFS} from '../../sim/defs/professions.ts';
 import * as Job from '../../sim/ids/professionIdEnum.ts';
+import {cradles} from '../carryOut.ts';
 import {bakeBones, bakePoses, type BoneBake} from '../walker/bakeBones.ts';
 import type {ArtAtlas} from './atlas.ts';
 import {bakeGroup, bakeMesh, merged} from './bake.ts';
-import {holdOf, lookOf} from './carryClips.ts';
+import {CRADLE_SEAT, holdOf, lookOf} from './carryClips.ts';
 import {clipsFor, swingOf, workStyles, type Mover, type Role} from './clips.ts';
 import {horseClips} from './horseGait.ts';
 import {rigOf} from './rig.ts';
@@ -45,6 +46,8 @@ export interface Anchors {
   frame: THREE.Matrix4[];
   /** On the back of anyone else. */
   back: THREE.Matrix4[];
+  /** In both arms before the belly. */
+  arms: THREE.Matrix4[];
 }
 
 export interface PersonModel {
@@ -259,6 +262,7 @@ function anchorsOf(
     // The top of the frame's ledge.
     frame: [at(0, -0.295, -0.325)],
     back: [at(0, -0.14, -0.34)],
+    arms: [at(0, CRADLE_SEAT.up, CRADLE_SEAT.ahead)],
   };
 }
 
@@ -310,6 +314,7 @@ async function person(
     swing: swingOf(recipe),
     tool,
     carries: lookOf(recipe.key),
+    cradles: cradles(recipe.key),
   };
   const grip = holdOf(mover.swing);
   const gripBone = index(`hand_${grip.side}`);

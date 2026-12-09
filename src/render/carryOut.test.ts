@@ -8,6 +8,7 @@ import {
   burnAdjust,
   CarryOut,
   CARRY_LEAD,
+  cradles,
   draw,
   givesOf,
   putDown,
@@ -142,6 +143,12 @@ function watch(
 }
 
 describe('CarryOut', () => {
+  it('has the charcoal burner, and nobody else, bring them in his arms', () => {
+    expect(cradles('charcoalBurner')).toBe(true);
+    expect(cradles('smith')).toBe(false);
+    expect(cradles('carrier')).toBe(false);
+  });
+
   it('brings out the main good last', () => {
     expect(givesOf(B.charcoalKiln)).toEqual([Good.ash, Good.charcoal]);
   });
@@ -199,6 +206,8 @@ describe('CarryOut', () => {
     const tick = 100 * SECOND;
     const hands = carry.step(1, burn, at, tick, 10.5, 20.5, at.x, at.y, 0.1);
     expect(hands).not.toBe(null);
+    // A few steps: in the arm, not on the back.
+    expect(hands!.arms).toBe(true);
     // The same burn, as the post that holds it has it.
     settle(burn, tick);
     expect(burn).toMatchObject({down: 0, landed: false, endsAt: Infinity});

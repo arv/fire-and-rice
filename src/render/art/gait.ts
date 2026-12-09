@@ -129,6 +129,19 @@ export const GAITS = {
     give: 6,
   },
   charge: {...run, lean: 14},
+  // A load held in the arm before the belly, a few steps to a pile: the
+  // haul's short steps, upright under it, the arms still.
+  cradle: {
+    ...walk,
+    cycle: 1.0,
+    duty: 0.62,
+    lean: 3,
+    lift: 0.05,
+    arms: 0,
+    sway: 0.04,
+    roll: 5,
+    give: 4,
+  },
 } satisfies Record<string, Gait>;
 
 export type GaitName = keyof typeof GAITS;
@@ -157,6 +170,7 @@ export const LONG_GAITS: Record<GaitName, Gait> = {
     give: 7,
   },
   haul: {...GAITS.haul, cycle: 1.55, lift: 0.08},
+  cradle: {...GAITS.cradle, cycle: 1.35, lift: 0.07},
   haulRun: {
     ...GAITS.haulRun,
     cycle: 3.4,
@@ -191,6 +205,7 @@ export const longName = (name: string): string => `${name}+`;
 const CADENCE: Record<GaitName, readonly [number, number]> = {
   walk: [1.35, 0.55],
   haul: [1.45, 0.55],
+  cradle: [1.5, 0.55],
   run: [2.45, 0.115],
   charge: [2.45, 0.115],
   haulRun: [2.6, 0.12],

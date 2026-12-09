@@ -319,7 +319,7 @@ const knocked = (u: number): number => Math.sin(Math.PI * Math.sqrt(u));
 
 /** A clip of walking or running, whose phase is the feet's. */
 /** The clips of taking a load up and setting it down. */
-const HELD: ReadonlySet<string> = new Set(['stoop', 'hoist']);
+const HELD: ReadonlySet<string> = new Set(['stoop', 'hoist', 'cradleHoist']);
 
 const isGait = (name: string): boolean =>
   cycleTiles(name.replace(/\+$/, '')) !== undefined;
@@ -485,6 +485,15 @@ export function designOf(
   if (profession !== Job.none) return professionDef(profession).key;
   if (SLUNG_GOODS.has(good)) return 'carrierSling';
   return POLE_GOODS.has(good) ? 'carrierPole' : 'carrier';
+}
+
+/** The clip of the same for a load brought a few steps in the arm, if it
+ * has one: walking, taking it up or setting it down, and standing with it. */
+export function cradleClip(name: ClipName, count: number): ClipName | null {
+  if (name === 'hoist') return 'cradleHoist';
+  if (count === 0) return null;
+  if (name === 'haul' || name === 'haulRun') return 'cradle';
+  return name === 'idle' ? 'cradleIdle' : null;
 }
 
 /** Which clip a person plays. */
@@ -764,6 +773,11 @@ export class PeopleLayer {
     m.running = m.running ? unit.speed > WALK_UNDER : unit.speed > RUN_FROM;
     if (m.running && name === 'walk' && unit.kind !== U.samurai) name = 'run';
     if (m.running && name === 'haul') name = 'haulRun';
+    // A few steps with it in the arms (render/carryOut.ts).
+    if (unit.hands?.arms) {
+      const arms = cradleClip(name, unit.count);
+      if (arms && maybeClip(model.bake, arms)) name = arms;
+    }
     // The shot itself reads as fighting for a moment: the kick, not a blow.
     if (name === 'fight' && m.loading >= 0 && m.loading < SHOT_SECONDS) {
       name = 'reload';
@@ -835,7 +849,7 @@ export class PeopleLayer {
           ? Math.max(0, m.loading) / clip.duration
           : name === 'stoop'
             ? heldAt(unit.hands?.stoop ?? 0, STOOP_SECONDS)
-            : name === 'hoist'
+            : name === 'hoist' || name === 'cradleHoist'
               ? heldAt(unit.hands?.hoist ?? 0, HOIST_SECONDS)
               : undefined,
       long,
@@ -1243,7 +1257,7 @@ export class PeopleLayer {
       for (let i = 0; i < 12; i++) a[i]! += (b[i]! - a[i]!) * playing.fade;
     }
     this.#bone.premultiply(body);
-    const look = lookOf(model.key);
+    const look = unit.hands?.arms ? 'arms' : lookOf(model.key);
     const places = model.anchors[look];
     const count = Math.min(MOST_CARRIED, unit.count);
     const inTub = look === 'tubs';
@@ -1284,7 +1298,8 @@ export class PeopleLayer {
           playing,
           body,
           art.height,
-          art.length * METRES_PER_TILE > LONG,
+          // Into the arms it comes straight up, not round past the head.
+          look !== 'arms' && art.length * METRES_PER_TILE > LONG,
           sunk,
         );
         if (hands!.taken < 1)

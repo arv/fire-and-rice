@@ -126,6 +126,9 @@ export interface Hands {
   taken: number;
   /** Where each lies in the pile. */
   slots: readonly PileSlot[];
+  /** Brought a few steps in the arm, not on its carrier's back
+   * (carryOut.ts). */
+  arms?: boolean;
 }
 
 interface Hand extends Hands {

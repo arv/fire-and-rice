@@ -15,6 +15,7 @@ import {METRES_PER_TILE} from '../../tools/art/recipes/types.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {goodEntries} from '../sim/defs/goods.ts';
 import {handlingOf, isHeavy} from '../sim/defs/handling.ts';
+import {professionDef} from '../sim/defs/professions.ts';
 import {TICK_MS} from '../sim/defs/time.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Pile from '../sim/ids/pileIdEnum.ts';
@@ -34,6 +35,15 @@ const CARRIED_OUT: ReadonlySet<TypeId> = new Set([BuildingTypeId.charcoalKiln]);
 
 export function carriesOut(type: TypeId): boolean {
   return CARRIED_OUT.has(type);
+}
+
+/** Whether a trade, by its design's key, is the worker of such a building:
+ * it brings those few steps in its arms. */
+export function cradles(key: string): boolean {
+  for (const type of CARRIED_OUT) {
+    if (professionDef(buildingDef(type).worker).key === key) return true;
+  }
+  return false;
 }
 
 /** What a burn of the building gives, one by one, in the order it is
@@ -468,6 +478,7 @@ function fresh(burn: Burn, kind: typeof OUT | typeof IN): Trip {
     count: 0,
     taken: 0,
     slots: [emptySlot()],
+    arms: true,
     burn,
     kind,
     nth,
