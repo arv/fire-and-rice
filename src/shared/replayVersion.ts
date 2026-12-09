@@ -137,7 +137,7 @@
  * 137: a seat can order every soldier out of all its buildings at once (a
  * new command, ungarrisonAll).
  *
- * 138: the prestige goal is 100, not 300 (Erik, 2026-12-09).
+ * 138: the prestige goal is 200, not 300 (Erik, 2026-12-09).
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.

@@ -208,7 +208,7 @@ the playtest where each first matters.
    (30 + 10 for its fort). Soldiers count against the cap (decided
    2026-11-30, see above), so the reference economy needs a second fort or a
    higher cap: check at the playtest.
-4. **Prestige. Settled (Erik, 2026-12-09): the goal is 100.** It was 300
+4. **Prestige. Settled (Erik, 2026-12-09): the goal is 200** for a start. It was 300
    (2026-12-01), down from the hand-off's 1,000, but headless matches ended
    with seats at 12 to 19 prestige, so the race never opened.
 5. **Pacing.** The design aims for tier II at minute 12 to 18 and tier III at
@@ -392,7 +392,7 @@ Erik: "start wave 4". Five sessions, Sonnet, each on its own branch.
 |---|---|
 | Tier III economy: harbour, boats, saltpetre (with free markets' discount), powder, matchlocks, musketeers, tea | Merged 2026-12-01. Boats choose loads automatically (Erik: "Automatically"); not tried in multiplayer |
 | Policies, and the castle town | Merged 2026-12-01. Unpaid stipend (Erik: "Army fights weaker"): −25% damage, no healing or ranks until paid |
-| Winning: conquest, prestige and its countdown, surrender, end screen, server-decided matches | Merged 2026-12-01. Prestige goal 300 (Erik), lowered to 100 on 2026-12-09 |
+| Winning: conquest, prestige and its countdown, surrender, end screen, server-decided matches | Merged 2026-12-01. Prestige goal 300 (Erik), lowered to 200 on 2026-12-09 |
 | Replay pin and determinism golden (old-fixes lesson L1) | Merged. `src/shared/replayVersion.test.ts` pins a hash of the git-tracked sim files and the world hash of a scripted 20-minute three-seat match, in `src/shared/replayPin.json`. After a merge that touches the sim, re-pin: `REPLAY_PIN_UPDATE=1 pnpm exec vitest run src/shared/replayVersion.test.ts`; never hand-merge the hashes |
 | Screens: distribution, statistics, clickable notifications, minimap overlays | Merged 2026-12-01. Rivals' army and rice stay hidden until the match ends (Erik: "Keep them hidden"); only prestige compares live. Known: the top bar wraps to two rows at 1280 px |
 | Map editor finish | Merged 2026-12-01: map checks, fairness table, buildable-room view, new brushes, safe saving |

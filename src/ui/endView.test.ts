@@ -111,10 +111,10 @@ describe('the countdown', () => {
 
   it('tells both sides the win still needs the lead and a castle', () => {
     expect(countdownNews(0, 0)).toBe(
-      'You reached 100 prestige. Keep the lead and a castle until the countdown ends to win.',
+      'You reached 200 prestige. Keep the lead and a castle until the countdown ends to win.',
     );
     expect(countdownNews(1, 0)).toBe(
-      'Player 2 reached 100 prestige. They win if they still lead and hold a castle when the countdown ends.',
+      'Player 2 reached 200 prestige. They win if they still lead and hold a castle when the countdown ends.',
     );
   });
 
