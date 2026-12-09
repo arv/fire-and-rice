@@ -254,7 +254,8 @@ export function gather(
       hands.reach +
       hands.lift +
       hands.lower;
-    if (trip.worked < MIN_GATHER_WORK_TICKS || b.progress < length - home) {
+    const work = recipe.gather!.work ?? MIN_GATHER_WORK_TICKS;
+    if (trip.worked < work || b.progress < length - home) {
       return 'working';
     }
     if (!takeLoad(world, trip.node)) {

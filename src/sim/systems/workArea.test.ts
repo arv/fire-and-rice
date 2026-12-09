@@ -371,9 +371,9 @@ describe('the walk', () => {
       rate: measured(BuildingTypeId.woodcutter, Node.tree, d),
     }));
     note('woodcutter', rates);
-    // A load every 20 s.
-    expect(rates[0]!.rate).toBeCloseTo(3, 1);
-    expect(rates[1]!.rate).toBeCloseTo(3, 1);
+    // A load every 16 s.
+    expect(rates[0]!.rate).toBeCloseTo(3.75, 1);
+    expect(rates[1]!.rate).toBeCloseTo(3.75, 1);
     for (let i = 2; i < rates.length; i++) {
       expect(rates[i]!.rate).toBeLessThan(rates[i - 1]!.rate);
     }

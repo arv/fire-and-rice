@@ -65,7 +65,8 @@ describe('a forester', () => {
     run(v.world, 3 * MINUTE);
     const {size} = v.world.map;
     const planted = saplings(v);
-    // One about every 8 seconds: at most 22 in 3 minutes, fewer for walking.
+    // One about every 8 seconds: at most 23 in 3 minutes (22.5),
+    // fewer for walking.
     expect(planted.length).toBeGreaterThanOrEqual(16);
     expect(planted.length).toBeLessThanOrEqual(23);
     for (const i of planted) {

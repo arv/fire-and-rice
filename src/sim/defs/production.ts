@@ -5,7 +5,8 @@ import {seconds} from './time.ts';
 /**
  * A gatherer's cycle covers the walk out, the work at the node and the walk
  * home, so that a building keeps the hand-off's rate wherever its trees
- * stand. However far they are, the work itself takes at least this long.
+ * stand. However far they are, the work itself takes at least this long,
+ * unless the recipe's gather says otherwise (the woodcutter's 4 s).
  */
 export const MIN_GATHER_WORK_TICKS = seconds(8);
 
