@@ -12,7 +12,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc -p build --noEmit && tsc -p server --noEmit && tsc -p tools/crowd --noEmit && tsc -p tools/art --noEmit && tsc -p tools/ai --noEmit && tsc -p tools/campaign --noEmit && tsc -p oracles --noEmit",
     "test": "vitest run",
-    "oracles": "oracle-gaps --package . --source src/sim/schema.ts --seed 7 --config vitest.oracle.config.ts",
+    "oracles": "oracle-gaps --package . --source src/sim/schema.ts --source src/sim/systems/quarryMix.ts --seed 7 --config vitest.oracle.config.ts",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "lint": "oxlint --type-aware --deny-warnings",
