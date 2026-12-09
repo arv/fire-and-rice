@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import {SEAT_COLOURS} from '../../shared/seatColours.ts';
 import {groundHeightUniforms} from '../groundHeights.ts';
 import type {ArtAtlas} from './atlas.ts';
-import {FIT as FIT_ATTRIBUTE} from './bake.ts';
+import {BARE_STEP, FIT as FIT_ATTRIBUTE} from './bake.ts';
 
 /** The preview's leaves light themselves by this grey: flat cards under a
  * low sun are nearly black otherwise (tools/art/lib/artLibrary.ts). */
@@ -62,12 +62,14 @@ for ( int s = 0; s < 4; s ++ ) {
 }
 #endif`;
 
-/** A crest (vArt.z of 2) is the first of four in a two by two sheet
+/** A crest (`artKind` of 2) is the first of four in a two by two sheet
  * (tools/art/cutCrests.py), whose rows run down: the seat's is that many
  * cells right and down. */
 const SAMPLE = /* glsl */ `
 vec2 artUv = vArtUv;
-if ( vArt.z > 1.5 && vArt.z < 2.5 ) artUv += vec2( mod( vSeat, 2.0 ) * 0.5, floor( vSeat * 0.5 ) * 0.5 );
+// What it is, without the step a part that snow does not lie on adds.
+float artKind = vArt.z - ${BARE_STEP}.0 * step( ${BARE_STEP - 0.5}, vArt.z );
+if ( artKind > 1.5 && artKind < 2.5 ) artUv += vec2( mod( vSeat, 2.0 ) * 0.5, floor( vSeat * 0.5 ) * 0.5 );
 vec4 artTexel = texture( uArt, vec3( artUv, floor( vArt.x + 0.5 ) ) );`;
 
 /** A footing's bottom, deeper than anything else of a building goes, in
@@ -181,7 +183,7 @@ diffuseColor *= artTexel;`,
       )
       .replace(
         '#include <emissivemap_fragment>',
-        `totalEmissiveRadiance += artTexel.rgb * vec3( ${LEAF_GLOW.r.toFixed(4)} ) * ( vArt.z < 1.5 ? vArt.z : 0.0 );`,
+        `totalEmissiveRadiance += artTexel.rgb * vec3( ${LEAF_GLOW.r.toFixed(4)} ) * ( artKind < 1.5 ? artKind : 0.0 );`,
       );
   };
   material.customProgramCacheKey = () => `${key()}|art:${lit}:${fit}`;

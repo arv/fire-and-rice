@@ -20,7 +20,7 @@
  * (src/render/art/forgeFire.ts).
  */
 import {FIRE_WORK, fromPlace, placeFor} from '../../recipes/fireWork.ts';
-import {block, flag, piece, post} from '../../recipes/kit.ts';
+import {bare, block, flag, piece, post} from '../../recipes/kit.ts';
 import {charcoal, charcoalBasket} from '../../recipes/kitCrafts.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {BuildingRecipe, Part, WorkPlace} from '../../recipes/types.ts';
@@ -272,30 +272,38 @@ const tatara: BuildingRecipe = {
     // bellows the smelter treads, which it would hide.
     flag(2.85, 3.3, 3.4),
     ...tower(),
-    ...furnace(),
-    ...bellows(1),
-    ...bellows(-1),
+    ...bare([
+      ...furnace(),
+      ...bellows(1),
+      ...bellows(-1),
 
-    // What goes in, against the back wall: a mound of charcoal and a
-    // bale to the west, iron sand heaped black to the east.
-    charcoal([-2.55, 0, -2.45], [1.6, 1.5, 1.3], 15),
-    piece('SM_Prop_StrawBag_01', [-2.75, 0.05, -1.1], 0, 0.8),
-    block('point', 'charred', [2.4, 0, -2.4], [1.7, 1.15, 1.5]),
-    block('point', 'charred', [1.3, 0, -2.6], [1.1, 0.7, 1.0]),
+      // What goes in, against the back wall: a mound of charcoal and a
+      // bale to the west, iron sand heaped black to the east.
+      charcoal([-2.55, 0, -2.45], [1.6, 1.5, 1.3], 15),
+      piece('SM_Prop_StrawBag_01', [-2.75, 0.05, -1.1], 0, 0.8),
+      block('point', 'charred', [2.4, 0, -2.4], [1.7, 1.15, 1.5]),
+      block('point', 'charred', [1.3, 0, -2.6], [1.1, 0.7, 1.0]),
 
-    // The charge to hand at the furnace's foot: charcoal and iron sand.
-    block('point', 'charred', [HEAP[0], 0, HEAP[2]], [0.8, HEAP[1], 0.62], 20),
-    charcoal([HEAP[0] + 0.3, 0, HEAP[2] + 0.12], [0.4, 0.8, 0.4], 50),
+      // The charge to hand at the furnace's foot: charcoal and iron sand.
+      block(
+        'point',
+        'charred',
+        [HEAP[0], 0, HEAP[2]],
+        [0.8, HEAP[1], 0.62],
+        20,
+      ),
+      charcoal([HEAP[0] + 0.3, 0, HEAP[2] + 0.12], [0.4, 0.8, 0.4], 50),
 
-    // What comes out, in front: slag raked from the furnace, and the raw
-    // bloom of iron with the tongs that drew it.
-    charcoal([-1.75, 0, 2.3], [0.9, 0.5, 0.7], 20),
-    {
-      ...piece('SM_Env_Rock_Small_10', [-0.1, 0, 2.05], 30, [1.2, 1.9, 1.2]),
-      tint: [1.6, 0.7, 0.45],
-    },
-    piece('SM_Prop_Tool_Tongs_01', [0.6, 0.02, 2.25], 70),
-    ...charcoalBasket(2.55, 2.7, 1.0),
+      // What comes out, in front: slag raked from the furnace, and the raw
+      // bloom of iron with the tongs that drew it.
+      charcoal([-1.75, 0, 2.3], [0.9, 0.5, 0.7], 20),
+      {
+        ...piece('SM_Env_Rock_Small_10', [-0.1, 0, 2.05], 30, [1.2, 1.9, 1.2]),
+        tint: [1.6, 0.7, 0.45],
+      },
+      piece('SM_Prop_Tool_Tongs_01', [0.6, 0.02, 2.25], 70),
+      ...charcoalBasket(2.55, 2.7, 1.0),
+    ]),
   ],
 };
 

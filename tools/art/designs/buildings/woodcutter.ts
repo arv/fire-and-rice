@@ -11,7 +11,7 @@
  * Still ours: the thatch (the pack has none), the sawn logs in the shed (its
  * only logs are whole trunks with branches) and the saw (it has none).
  */
-import {block, house, piece, post} from '../../recipes/kit.ts';
+import {bare, block, house, piece, post} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
 /** The hut's middle, and the height of its deck. */
@@ -200,7 +200,7 @@ const woodcutter: BuildingRecipe = {
   name: 'Woodcutter',
   size: 1,
   tell: 'trunk on trestles with the saw in it, axe in a chopping stump',
-  parts: [...hut, ...shed(), ...sawing, ...chopping],
+  parts: [...hut, ...bare([...shed(), ...sawing, ...chopping])],
 };
 
 export default woodcutter;

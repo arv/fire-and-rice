@@ -12,7 +12,7 @@
  * thatch are ours too.
  */
 import {FIRE_WORK, fromPlace, placeFor} from '../../recipes/fireWork.ts';
-import {block, piece, post} from '../../recipes/kit.ts';
+import {bare, block, piece, post} from '../../recipes/kit.ts';
 import type {
   BuildingRecipe,
   Part,
@@ -247,10 +247,12 @@ function woodShed(): Part[] {
     ),
     {roof: 'thatch', at: [x, 1.25, -1.1], turn: 90, size: [1.95, 1.35, 0.55]},
     // The pack's bundles of split wood, two on two.
-    ...[-0.22, 0.22].flatMap(east => [
-      piece('SM_Prop_Wood_01', [x + east, 0, -1.45], 90, 1.05),
-      piece('SM_Prop_Wood_01', [x + east, 0, -0.8], 90, 1.05),
-    ]),
+    ...bare(
+      [-0.22, 0.22].flatMap(east => [
+        piece('SM_Prop_Wood_01', [x + east, 0, -1.45], 90, 1.05),
+        piece('SM_Prop_Wood_01', [x + east, 0, -0.8], 90, 1.05),
+      ]),
+    ),
   ];
 }
 
@@ -338,10 +340,10 @@ const charcoalKiln: BuildingRecipe = {
   parts: [
     ...mound(),
     ...chimney(),
-    ...mouth(),
+    ...bare(mouth()),
     ...woodShed(),
-    ...tools(),
-    ...charcoal(),
+    ...bare(tools()),
+    ...bare(charcoal()),
   ],
 };
 

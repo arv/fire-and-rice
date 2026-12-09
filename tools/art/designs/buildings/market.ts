@@ -19,7 +19,7 @@ import {
   before,
   REACH as WORK,
 } from '../../../../src/render/art/workClipsTrade.ts';
-import {block, house, piece, post} from '../../recipes/kit.ts';
+import {bare, block, house, piece, post} from '../../recipes/kit.ts';
 import type {BuildingRecipe, Part} from '../../recipes/types.ts';
 
 /** An awning: this wide, in an odd number of stripes so both ends are red. */
@@ -78,8 +78,11 @@ function stall(x: number, z: number, goods: '01' | '02'): Part[] {
   // they lie on it, so both go in the same place.
   const corner = [x - 1.25, 0.07, z - 0.42] as const;
   return [
-    piece('SM_Prop_Market_Stand_01', corner),
-    piece(`SM_Prop_Market_Stand_01_Insert_${goods}`, corner),
+    ...bare([
+      piece('SM_Prop_Market_Stand_01', corner),
+      piece(`SM_Prop_Market_Stand_01_Insert_${goods}`, corner),
+    ]),
+    // The awning keeps its snow.
     ...awning(x, z),
   ];
 }
@@ -138,20 +141,19 @@ const market: BuildingRecipe = {
       rise: 1.2,
       eaves: [0.35, 0.4],
     }),
-    bale(-3, -1.45),
-    bale(-1.95, -1.45),
-    bale(-2.48, -1.45, 0.52),
+    ...bare([bale(-3, -1.45), bale(-1.95, -1.45), bale(-2.48, -1.45, 0.52)]),
     // Its shop curtains and lanterns along the eave.
     piece('SM_Bld_Wall_Shop_Front_02', [-2.5, -0.62, -2.75], 0, [0.82, 1, 1]),
     piece('SM_Bld_Wall_Shop_Front_02', [-0.4, -0.62, -2.75], 0, [0.82, 1, 1]),
 
-    // North east: a wagon just in, still loaded.
-    piece('SM_Veh_Wagon_01', [2.15, 0.53, -2.55], 90),
-    piece('SM_Veh_Wagon_01_Wheels_01', [2.15, 0.53, -2.55], 90),
-    bale(1.85, -2.85, 0.6),
-    bale(1.85, -2.2, 0.6),
-    bale(1.85, -2.52, 1.12),
-
+    ...bare([
+      // North east: a wagon just in, still loaded.
+      piece('SM_Veh_Wagon_01', [2.15, 0.53, -2.55], 90),
+      piece('SM_Veh_Wagon_01_Wheels_01', [2.15, 0.53, -2.55], 90),
+      bale(1.85, -2.85, 0.6),
+      bale(1.85, -2.2, 0.6),
+      bale(1.85, -2.52, 1.12),
+    ]),
     // The two stalls, either side of the way in.
     ...stall(-2.25, 1.5, '01'),
     ...stall(2.25, 1.5, '02'),
@@ -160,29 +162,31 @@ const market: BuildingRecipe = {
     // behind where he kneels: over him, it would hide him from the camera.
     post(0, -1.15, 1.75, 0, 0.18),
     piece('SM_Prop_Umbrella_01', [0, 1.08, -1.15], 0, 1.1),
-    piece('SM_Prop_Table_01', [COIN_TABLE.x, 0, COIN_TABLE.z], 90, 0.9),
-    piece('SM_Gen_Prop_Coin_Stack_01', [0.25, 0.27, COIN_TABLE.z]),
-    piece('SM_Prop_Box_01', [-0.25, 0.27, COIN_TABLE.z], 90, 0.8),
+    ...bare([
+      piece('SM_Prop_Table_01', [COIN_TABLE.x, 0, COIN_TABLE.z], 90, 0.9),
+      piece('SM_Gen_Prop_Coin_Stack_01', [0.25, 0.27, COIN_TABLE.z]),
+      piece('SM_Prop_Box_01', [-0.25, 0.27, COIN_TABLE.z], 90, 0.8),
 
-    // South west: greengrocery on a mat.
-    piece('SM_Prop_Rug_02', [-2.45, 0.03, 2.9], 0, [1.15, 1, 1]),
-    piece('SM_Prop_Basket_02', [-3.25, 0.08, 2.75], 0, 1.2),
-    piece('SM_Prop_Basket_Insert_01', [-3.28, 0.16, 2.75]),
-    piece('SM_Prop_Basket_02', [-2.45, 0.08, 3.15], 0, 1.2),
-    piece('SM_Prop_Basket_Insert_02', [-2.43, 0.17, 3.15]),
-    piece('SM_Prop_Food_Raddish_02', [-1.65, 0.1, 2.9], 25, 1.2),
-    piece('SM_Gen_Prop_Sack_03', [-1.2, 0.05, 2.55], 30, 1.1),
+      // South west: greengrocery on a mat.
+      piece('SM_Prop_Rug_02', [-2.45, 0.03, 2.9], 0, [1.15, 1, 1]),
+      piece('SM_Prop_Basket_02', [-3.25, 0.08, 2.75], 0, 1.2),
+      piece('SM_Prop_Basket_Insert_01', [-3.28, 0.16, 2.75]),
+      piece('SM_Prop_Basket_02', [-2.45, 0.08, 3.15], 0, 1.2),
+      piece('SM_Prop_Basket_Insert_02', [-2.43, 0.17, 3.15]),
+      piece('SM_Prop_Food_Raddish_02', [-1.65, 0.1, 2.9], 25, 1.2),
+      piece('SM_Gen_Prop_Sack_03', [-1.2, 0.05, 2.55], 30, 1.1),
 
-    // South east: the potter's mat.
-    piece('SM_Prop_Rug_02', [2.45, 0.03, 2.9], 0, [1.15, 1, 1]),
-    piece('SM_Prop_Vase_06', [1.55, 0.09, 2.65]),
-    piece('SM_Prop_Pot_03', [2.2, 0.09, 3.1]),
-    piece('SM_Prop_Vase_03', [2.85, 0.09, 2.7]),
-    piece('SM_Prop_Pot_01', [3.35, 0.09, 3.15]),
+      // South east: the potter's mat.
+      piece('SM_Prop_Rug_02', [2.45, 0.03, 2.9], 0, [1.15, 1, 1]),
+      piece('SM_Prop_Vase_06', [1.55, 0.09, 2.65]),
+      piece('SM_Prop_Pot_03', [2.2, 0.09, 3.1]),
+      piece('SM_Prop_Vase_03', [2.85, 0.09, 2.7]),
+      piece('SM_Prop_Pot_01', [3.35, 0.09, 3.15]),
 
-    piece('SM_Prop_Sign_01', [0.75, 0.03, 3.5], -12),
-    piece('SM_Prop_Lantern_Post_02', [-0.75, 0.03, 3.5], 15),
-    piece('SM_Prop_Rug_Roll_01', [3.45, 0.17, 2.3], 10),
+      piece('SM_Prop_Sign_01', [0.75, 0.03, 3.5], -12),
+      piece('SM_Prop_Lantern_Post_02', [-0.75, 0.03, 3.5], 15),
+      piece('SM_Prop_Rug_Roll_01', [3.45, 0.17, 2.3], 10),
+    ]),
   ],
 };
 

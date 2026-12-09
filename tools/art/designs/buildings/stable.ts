@@ -17,7 +17,7 @@
  * horse is a separate rigged model.
  */
 import {before, REACH} from '../../../../src/render/art/workClipsTrade.ts';
-import {block, house, piece, post} from '../../recipes/kit.ts';
+import {bare, block, house, piece, post} from '../../recipes/kit.ts';
 import {rail} from '../../recipes/kitMilitary.ts';
 import {eaveY, tileGable} from '../../recipes/roofKit.ts';
 import type {
@@ -171,19 +171,23 @@ const row: Part[] = [
     post(x, FRONT, HIGH + 0.1, 0, 0.4),
     rail([x, RAIL, FRONT], [x, RAIL, BACK], 0.12),
     rail([x, 0.65, FRONT], [x, 0.65, BACK], 0.12),
-    ...saddle(x, RAIL + 0.06, ROW_Z + 0.25),
-    {
-      piece: 'SM_Gen_Prop_Rope_03',
-      at: [x, 1.75, FRONT + 0.24] as const,
-      tilt: [90, 0] as const,
-      scale: 0.45,
-    },
+    ...bare([
+      ...saddle(x, RAIL + 0.06, ROW_Z + 0.25),
+      {
+        piece: 'SM_Gen_Prop_Rope_03',
+        at: [x, 1.75, FRONT + 0.24] as const,
+        tilt: [90, 0] as const,
+        scale: 0.45,
+      },
+    ]),
   ]),
-  ...STALLS.flatMap((x, i) => [
-    straw(x, ROW_Z + 0.2, 0.5, i * 125),
-    ...hayRack(x),
-    piece('SM_Prop_Bucket_02', [x + 0.65, 0, FRONT - 0.45], 30 * i),
-  ]),
+  ...STALLS.flatMap((x, i) =>
+    bare([
+      straw(x, ROW_Z + 0.2, 0.5, i * 125),
+      ...hayRack(x),
+      piece('SM_Prop_Bucket_02', [x + 0.65, 0, FRONT - 0.45], 30 * i),
+    ]),
+  ),
 ];
 
 /** Straw kicked out of the stalls, which the groom rakes together: the
@@ -209,16 +213,18 @@ const paddock: Part[] = [
   ...railFence([SIDE, FRONT + 0.1], [SIDE, SOUTH], 2),
   ...railFence([-SIDE, SOUTH], [-GATE, SOUTH], 1),
   ...railFence([GATE, SOUTH], [SIDE, SOUTH], 1),
-  // Straw kicked out of the stalls and spilt round the hay.
-  straw(KICKED_STRAW[1][0], KICKED_STRAW[1][1], 0.3, 40),
-  straw(KICKED_STRAW[0][0], KICKED_STRAW[0][1], 0.25, 160),
-  straw(2.6, 2.2, 0.32, 75),
-  // The trough: the pack's wooden tub drawn out long and low, full.
-  piece('SM_Prop_Bath_01', [-3.35, 0, 0.1], 0, [0.32, 0.6, 0.85]),
-  piece('SM_Prop_Bath_01_Insert_01', [-3.35, 0, 0.1], 0, [0.32, 0.6, 0.85]),
-  // Hay in bales by the east fence, one on the other.
-  piece('SM_Prop_StrawBag_01', [HAY.x, 0.48, HAY.z], 0),
-  piece('SM_Prop_StrawBag_01', [HAY.x - 0.05, 1.43, HAY.z - 0.05], -6),
+  ...bare([
+    // Straw kicked out of the stalls and spilt round the hay.
+    straw(KICKED_STRAW[1][0], KICKED_STRAW[1][1], 0.3, 40),
+    straw(KICKED_STRAW[0][0], KICKED_STRAW[0][1], 0.25, 160),
+    straw(2.6, 2.2, 0.32, 75),
+    // The trough: the pack's wooden tub drawn out long and low, full.
+    piece('SM_Prop_Bath_01', [-3.35, 0, 0.1], 0, [0.32, 0.6, 0.85]),
+    piece('SM_Prop_Bath_01_Insert_01', [-3.35, 0, 0.1], 0, [0.32, 0.6, 0.85]),
+    // Hay in bales by the east fence, one on the other.
+    piece('SM_Prop_StrawBag_01', [HAY.x, 0.48, HAY.z], 0),
+    piece('SM_Prop_StrawBag_01', [HAY.x - 0.05, 1.43, HAY.z - 0.05], -6),
+  ]),
 ];
 
 /** How far before the groom the middle of the straw it rakes is. */
