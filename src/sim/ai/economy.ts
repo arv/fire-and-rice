@@ -34,7 +34,7 @@ import {
   type AiStockBand,
 } from '../defs/ai.ts';
 import {buildingDef} from '../defs/buildings.ts';
-import {goodCount, NO_GOOD} from '../defs/goods.ts';
+import {goodCount, NO_GOOD, totalGoods} from '../defs/goods.ts';
 import {MAX_BUY_TARGET} from '../defs/market.ts';
 import {missionAllows} from '../defs/missions.ts';
 import {professionDef} from '../defs/professions.ts';
@@ -229,6 +229,20 @@ function amount(ctx: AiContext, good: GoodId): number {
 /** Whether this building should be paused, or undefined if it is not one the
  * brain rests. */
 function shouldRest(ctx: AiContext, b: Building): boolean | undefined {
+  const rest = restForStock(ctx, b);
+  return rest === undefined ? undefined : rest || doorFull(b);
+}
+
+/** Whether its door is full: what it makes has nowhere to go (a town with no
+ * store left, or ash nobody fetches), so it rests until the door is half
+ * empty rather than hold the inputs a builder could use. */
+function doorFull(b: Building): boolean {
+  const cap = buildingDef(b.type).outputCap;
+  return over(totalGoods(b.outputs), {full: cap - 1, low: cap / 2}, b.paused);
+}
+
+/** shouldRest, by the stock of what it makes. */
+function restForStock(ctx: AiContext, b: Building): boolean | undefined {
   switch (b.type) {
     case B.woodcutter:
       return resting(b, amount(ctx, Good.log), AI_LOG_BAND);
@@ -893,8 +907,12 @@ export function runEconomy(ctx: AiContext): SimCommand[] {
   );
   if (!stores) {
     // Pulling the market down frees its merchant too: one thing at a time.
+    // What fills its door meanwhile rests (doorFull).
     const market = giveUpMarket(ctx);
-    return market.length > 0 ? market : reviveHands(ctx);
+    return [
+      ...(market.length > 0 ? market : reviveHands(ctx)),
+      ...restAndWake(ctx),
+    ];
   }
   // What it does next turns on what it chose: the choice holds from the
   // next beat.
