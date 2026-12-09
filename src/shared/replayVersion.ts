@@ -130,7 +130,9 @@
  * alone would cost. It fetches at both doors, then brings to the nearer
  * first. It waits for no second good.
  *
+ * 136: the prestige goal is 100, not 300 (Erik, 2026-12-09).
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 135;
+export const REPLAY_VERSION = 136;
