@@ -1014,6 +1014,7 @@ export class Controls {
   #ghost(): void {
     const {view} = this.#init;
     const type = placing();
+    view.setPlacing(type);
     this.#ghostAt = undefined;
     // Picked up another, or put down, in the middle of a drag.
     if (this.#turning && this.#turning.type !== type) this.#setTurning(null);

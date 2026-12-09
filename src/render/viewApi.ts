@@ -178,6 +178,9 @@ export interface MatchView {
    * click would take. */
   setHover(buildingId: EntityId): void;
   setGhost(ghost: Ghost | null): void;
+  /** The building in hand, null for none: while it is held, the ground it
+   * needs is tinted (siteTint.ts), wherever the pointer is. */
+  setPlacing(building: BuildingTypeId | null): void;
   /** Draw a reach on the ground; null clears it. */
   setReach(reach: ViewReach | null): void;
   /** Light up these tiles, which a work area being moved would cover; null

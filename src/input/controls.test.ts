@@ -139,6 +139,7 @@ function harness(canOrder = true, faceHome?: () => void) {
     screenOf: spot,
     setSelection: () => {},
     setGhost: next => (ghost = next),
+    setPlacing: () => {},
     setReach: () => {},
     setWorkMarks: tiles => (lit = tiles),
     setHover: () => {},
