@@ -61,14 +61,14 @@ const HOCKS = (0.78 + 0.2) / 4;
 
 /**
  * The game itself, four minutes of it: logs at a woodcutter's door, a kiln
- * to build that wants them, three carriers and a pack horse, drawn at 60
+ * to build that wants them, one carrier and a pack horse, drawn at 60
  * frames a second as the match view draws it. `facing` is the way both
  * doors look, which is the way the two come up to them. `late` is to look
  * in on it only once the horse is first led at a walk, as one who joins a
  * game under way does: both are first seen then, he with it on the rope.
  */
 function watch(facing: Facing, late = false): Seen {
-  const {world, at} = village(3);
+  const {world, at} = village(1);
   // High summer: nobody is slowed by snow.
   world.tick = Math.round(SEASON_TICKS * 1.5);
   const horse = spawnUnit(world, U.packHorse, 0, at.x + 4.5, at.y + 5.5);
@@ -80,7 +80,7 @@ function watch(facing: Facing, late = false): Seen {
     at.y + 1,
     {built: true, facing},
   );
-  from.outputs = {[Good.log]: 6};
+  from.outputs = {[Good.log]: 12};
   from.paused = true;
   placeBuilding(world, BuildingTypeId.charcoalKiln, 0, at.x + 5, at.y + 2, {
     facing,

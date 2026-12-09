@@ -77,13 +77,15 @@ function unit(
 
 /** In id order. */
 export const UNIT_DEFS: readonly UnitDef[] = [
-  unit({id: U.settler, key: 'settler', name: 'Settler', carry: 1}),
+  // Two when two are ready for the same door, one on each end of the pole
+  // or one on the other on the frame (Erik, 2026-12-09); else one.
+  unit({id: U.settler, key: 'settler', name: 'Settler', carry: 2}),
   unit({id: U.worker, key: 'worker', name: 'Worker', carry: 1}),
   unit({
     id: U.packHorse,
     key: 'packHorse',
     name: 'Pack horse',
-    // Six carriers' worth, of any goods together. It walks at its leader's
+    // Three carriers' worth, of any goods together. It walks at its leader's
     // pace (LED_SPEED, defs/logistics.ts), slopes and all.
     carry: 6,
   }),

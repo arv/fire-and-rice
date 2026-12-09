@@ -984,13 +984,19 @@ export function matchSeat(world: World, owner: Owner): void {
       const first = move.source?.at ?? move.to;
       const unit = takeNearest(world, free, doorIdx(world, first));
       if (!unit) break;
+      // A haul takes as many as are ready, up to what one person carries,
+      // that its door has room for: it waits for no more.
+      const count =
+        move.kind === HAUL && move.source
+          ? Math.min(carryOf(unit), move.source.n, roomIn(move.limits))
+          : 1;
       const next = move.passage
-        ? seaJob(move.good as GoodId, move.source!.at, move)
-        : job(move.kind, move.good, move.source?.at, move.to);
+        ? seaJob(move.good as GoodId, move.source!.at, move, count)
+        : job(move.kind, move.good, move.source?.at, move.to, count);
       const goal = move.passage?.near ?? move.to;
       if (!start(world, unit, next, goal, move.source?.at, booked)) break;
-      take(move.limits, 1);
-      if (move.source) move.source.n--;
+      take(move.limits, count);
+      if (move.source) move.source.n -= count;
       if (move.kind !== HAUL) carriers--;
     }
   }

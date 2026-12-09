@@ -59,6 +59,8 @@ import {getSlice} from './system.ts';
 const LOG = handlingOf(GoodId.log);
 /** Enough at a door to be cleared to a store at once, load after load. */
 const LOGS = 8;
+/** What one carrier takes of them: two, as two lie ready (units.ts). */
+const LOAD = 2;
 
 function built(
   v: Village,
@@ -125,9 +127,9 @@ describe('taking a load up', () => {
       tickWorld(world, []);
     }
     tickWorld(world, []);
-    // In hand, and one fewer on the pile, on the same tick.
-    expect(goodCount(hut.outputs, GoodId.log)).toBe(LOGS - 1);
-    expect([unit.carryGood, unit.carryCount]).toEqual([GoodId.log, 1]);
+    // In hand, and fewer on the pile, on the same tick.
+    expect(goodCount(hut.outputs, GoodId.log)).toBe(LOGS - LOAD);
+    expect([unit.carryGood, unit.carryCount]).toEqual([GoodId.log, LOAD]);
     expect(job.phase).toBe(TO_DEST);
     // Lifting it on: it has not moved off yet.
     const lifted = job.until;
@@ -205,14 +207,14 @@ describe('setting a load down', () => {
     expect(job.until % MATCH_INTERVAL).toBe(unit.owner % MATCH_INTERVAL);
     while (world.tick < job.until) {
       expect(goodCount(hq.stock, GoodId.log)).toBe(0);
-      expect(unit.carryCount).toBe(1);
+      expect(unit.carryCount).toBe(LOAD);
       const row = unitRow(unit, handled(world, unit));
       expect(row.action).toBe(Action.putDown);
       expect(pileOf(row.flags)).toBe(Pile.stock);
       tickWorld(world, []);
     }
     tickWorld(world, []);
-    expect(goodCount(hq.stock, GoodId.log)).toBe(1);
+    expect(goodCount(hq.stock, GoodId.log)).toBe(LOAD);
     expect(unit.carryGood).toBe(NO_GOOD);
     // And it has its next job already: no tick stood idle.
     expect(getSlice(world, jobsSlice).has(unit.id)).toBe(true);
@@ -244,7 +246,7 @@ describe('while a load changes hands', () => {
     const {unit} = until(world, UNLOADING);
     destroyBuilding(world, hq);
     tickWorld(world, []);
-    expect([unit.carryGood, unit.carryCount]).toEqual([GoodId.log, 1]);
+    expect([unit.carryGood, unit.carryCount]).toEqual([GoodId.log, LOAD]);
     sound(world, mark);
     for (let t = 0; t < 400; t++) tickWorld(world, []);
     sound(world, mark);
@@ -306,18 +308,18 @@ describe('while a load changes hands', () => {
     sound(world, mark);
   });
 
-  it('a carrier killed lifting or lowering a load loses that one load', () => {
+  it('a carrier killed lifting or lowering a load loses that load', () => {
     for (const phase of [TO_DEST, UNLOADING]) {
       const {world, hut, hq} = logsAtADoor();
       const mark = markLedger(world);
       const {unit} = until(world, phase);
-      expect(unit.carryCount).toBe(1);
+      expect(unit.carryCount).toBe(LOAD);
       killUnit(world, unit);
       for (let t = 0; t < 40; t++) tickWorld(world, []);
       expect(
         goodCount(hut.outputs, GoodId.log) + goodCount(hq.stock, GoodId.log),
-      ).toBe(LOGS - 1);
-      expect(goodCount(countGoods(world), GoodId.log)).toBe(LOGS - 1);
+      ).toBe(LOGS - LOAD);
+      expect(goodCount(countGoods(world), GoodId.log)).toBe(LOGS - LOAD);
       sound(world, mark);
     }
   });
