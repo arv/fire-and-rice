@@ -874,6 +874,7 @@ export function createMatchView(
         ok: ghost.ok,
       });
     },
+    setPlacing: building => ground.hold(building),
     setHover(buildingId) {
       hoveredId = buildingId;
       showMarks();

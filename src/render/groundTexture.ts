@@ -18,14 +18,23 @@ import {
   TRAIL,
   TRAIL_DUSTY,
   TRAIL_TRODDEN,
+  SITE,
   TRAMPLED,
 } from './palette.ts';
+import type {SiteTint} from './siteTint.ts';
 import {SNOW_BANKS, WEAR_SPAN, wearTexture} from './wearNoise.ts';
 
 /** How much the grass beside a trail is trodden flat and pale, and how far
  * that turns it toward the trampled colour. */
 const TRAMPLE = 0.4;
 const TRAMPLE_TINT = 0.55;
+
+/** The wash over the ground a building in hand needs: how much of the
+ * ground's colour it keeps, how much of its light it gives back in the
+ * wash's colour, and how far it goes. */
+const SITE_KEEP = 0.5;
+const SITE_LIFT = 1.6;
+const SITE_STRENGTH = 0.8;
 
 /** Tiles one repeat of each painting covers. */
 const GRASS_SPAN = 6;
@@ -83,7 +92,9 @@ export function groundMaterial(
    * (seasonLook.ts). */
   season: THREE.IUniform<THREE.Vector4>,
   /** How wet the ground is from rain, 0..1. */
-  wet: THREE.IUniform<number> = {value: 0},
+  wet: THREE.IUniform<number>,
+  /** The ground the building in hand needs (siteTint.ts). */
+  site: SiteTint['uniforms'],
 ): THREE.MeshLambertMaterial {
   const mapSize = map.size;
   const material = new THREE.MeshLambertMaterial({vertexColors: true});
@@ -105,6 +116,8 @@ export function groundMaterial(
     uTrampled: {value: new THREE.Color(TRAMPLED)},
     uWear: {value: wearTexture()},
     uMeadow: {value: meadowTexture(map)},
+    uSiteColour: {value: new THREE.Color(SITE)},
+    ...site,
   };
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, uniforms);
@@ -120,7 +133,7 @@ export function groundMaterial(
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
-        `#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform sampler2D uSlab;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform float uWet;\nuniform vec4 uGrassSeason;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;\nvarying float vGroundY;\nuniform sampler2D uMeadow;\n${SNOW_UNIFORM}${SNOW_BANKS}`,
+        `#include <common>\nuniform sampler2D uGrass;\nuniform sampler2D uSoil;\nuniform sampler2D uSlab;\nuniform vec3 uEarth;\nuniform vec3 uPatch;\nuniform float uSnow;\nuniform float uWet;\nuniform vec4 uGrassSeason;\nuniform sampler2D uPaths;\nuniform float uMapSize;\nuniform vec3 uTrail;\nuniform vec3 uTrodden;\nuniform vec3 uDusty;\nuniform vec3 uTrampled;\nuniform sampler2D uWear;\nvarying vec4 vGround;\nvarying vec2 vGroundAt;\nvarying float vGroundY;\nuniform sampler2D uMeadow;\nuniform sampler2D uSite;\nuniform float uSiteShow;\nuniform vec3 uSiteColour;\n${SNOW_UNIFORM}${SNOW_BANKS}`,
       )
       .replace(
         '#include <color_fragment>',
@@ -327,6 +340,14 @@ export function groundMaterial(
               - smoothstep(0.35, 0.85, lie) * 0.03 - smoothstep(0.3, 0.85, pv.b + near.g * 0.25) * 0.01
               + shoulder * (0.012 + max(broad.r + 0.2, 0.0) * 0.03)
               + pv.a * 0.05, smoothstep(-0.3, 0.6, snowCover(uSnow) - banks));
+          }
+          // The ground the building in hand needs: a pale wash that keeps
+          // the ground's own grain, its edge bitten as an earth patch's is.
+          if (uSiteShow > 0.0) {
+            vec2 site = texture2D(uSite, at / uMapSize).rg;
+            float lay = smoothstep(0.35, 0.65, site.r + soilEdge * 0.25) * site.g * uSiteShow;
+            vec3 c = diffuseColor.rgb;
+            diffuseColor.rgb = mix(c, c * ${SITE_KEEP.toFixed(2)} + uSiteColour * dot(c, vec3(0.3, 0.59, 0.11)) * ${SITE_LIFT.toFixed(2)}, lay * ${SITE_STRENGTH.toFixed(2)});
           }
         }`,
       )
