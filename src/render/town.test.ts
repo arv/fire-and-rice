@@ -3,9 +3,12 @@
  * neither. */
 import {describe, expect, it} from 'vitest';
 import {pileOf} from '../protocol/sabLayout.ts';
-import {goodEntries, NO_GOOD} from '../sim/defs/goods.ts';
+import {goodCount, goodEntries, NO_GOOD} from '../sim/defs/goods.ts';
 import {TICK_MS} from '../sim/defs/time.ts';
+import * as B from '../sim/ids/buildingTypeIdEnum.ts';
+import * as Good from '../sim/ids/goodIdEnum.ts';
 import * as Pile from '../sim/ids/pileIdEnum.ts';
+import type {GoodId} from '../sim/ids/types.ts';
 import * as Action from '../sim/ids/unitActionEnum.ts';
 import {menuVillage} from './menuVillage.ts';
 import type {Town} from './town.ts';
@@ -30,6 +33,7 @@ describe('the town behind the menu', () => {
     const town = village.world as Town;
     // Nothing is made or used up meanwhile.
     town.flows.length = 0;
+    town.burning.length = 0;
     const dt = TICK_MS / 1000;
     let rows = village.step(dt);
     const total = (): Map<number, number> => {
@@ -117,6 +121,41 @@ describe('the town behind the menu', () => {
         expect(step).toBeLessThan(u.speed * dt * 1.5);
       });
     }
+  });
+
+  it("makes the kiln's charcoal only as a burn ends, of logs its start took", () => {
+    const village = menuVillage();
+    const town = village.world as Town;
+    const kiln = [...town.buildings.values()].find(
+      b => b.type === B.charcoalKiln,
+    )!;
+    const dt = TICK_MS / 1000;
+    const count = (pile: 'inputs' | 'outputs', good: GoodId): number =>
+      goodCount(kiln[pile], good);
+    let ends = 0;
+    let begins = 0;
+    for (let t = 0; t < 20 * 60 * 8; t++) {
+      const was = {
+        charcoal: count('outputs', Good.charcoal),
+        logs: count('inputs', Good.log),
+        progress: kiln.progress01,
+      };
+      village.step(dt);
+      const ended = kiln.progress01 < was.progress;
+      if (count('outputs', Good.charcoal) > was.charcoal) {
+        expect(ended).toBe(true);
+        expect(count('outputs', Good.charcoal)).toBe(was.charcoal + 1);
+      }
+      if (ended) ends++;
+      // Only a beginning takes logs, both at once; a carrier brings them
+      // one at a time, and none is used up otherwise but over the stock.
+      if (count('inputs', Good.log) === was.logs - 2) begins++;
+    }
+    // Eight minutes: a burn about a minute, as fast as the woodcutter's
+    // carrier brings two logs.
+    expect(ends).toBeGreaterThan(5);
+    // The first was half done as the village was laid.
+    expect(begins).toBeGreaterThanOrEqual(ends - 1);
   });
 
   it('brings no kind of good to a pile of other kinds that has none of it', () => {

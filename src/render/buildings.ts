@@ -481,6 +481,8 @@ export class Buildings implements Piles, HaulPile {
   /** By building, its burn, whose goods are drawn on the pile as its worker
    * is seen to bring them out (carryOut.ts). */
   #burns = new Map<EntityId, Burn>();
+  /** By burn, its building's piles as last seen. */
+  #seen = new WeakMap<Burn, Pick<BuildingSnap, 'inputs' | 'outputs'>>();
   /** By burn, the tick its pace is measured from, and how far it was then. */
   #started = new WeakMap<Burn, {at: number; progress01: number}>();
   /** Buildings coming down, and the dust they raise. */
@@ -648,13 +650,17 @@ export class Buildings implements Piles, HaulPile {
     // Only a burn puts goods on that pile, in the tick it ends, when its
     // progress goes back to nothing: that tells it even where a carrier took
     // one off the pile in the same tick, which the count would hide.
+    // Against the piles as this last saw them: a snapshot changed where it
+    // lies (the menu's village) is its own `was`.
+    const seen = this.#seen.get(burn) ?? was;
+    this.#seen.set(burn, {inputs: b.inputs, outputs: b.outputs});
     let rose = b.progress01 < burn.progress01;
     for (const [good, n] of goodEntries(b.outputs)) {
-      if (was && n > goodCount(was.outputs, good)) rose = true;
+      if (seen && n > goodCount(seen.outputs, good)) rose = true;
     }
     // Only a burn's beginning takes logs off the input pile.
     for (const good of new Set(burn.takes)) {
-      if (was && goodCount(b.inputs, good) < goodCount(was.inputs, good)) {
+      if (seen && goodCount(b.inputs, good) < goodCount(seen.inputs, good)) {
         draw(burn, now);
         break;
       }
