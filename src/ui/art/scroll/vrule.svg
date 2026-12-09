@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="5" height="100" viewBox="0 0 5 100" preserveAspectRatio="none">
+  <!-- The same, drawn downward, between two things in a strip. -->
+  <defs><filter id="i" x="-8%" y="-30%" width="116%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="19" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" xChannelSelector="R" yChannelSelector="G" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="3" result="r"/><feColorMatrix in="r" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 3.3" result="m"/><feComposite in="d" in2="m" operator="in"/></filter></defs>
+  <path d="M2 2C1.2 30 2.8 60 2.2 80L3.4 80C3.9 55 2.8 30 3.6 2z" fill="#1d1915" opacity=".7" filter="url(#i)"/><path d="M2.2 78 2.6 99 3.4 78z" fill="#1d1915" opacity=".7"/>
+</svg>

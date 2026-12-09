@@ -1,0 +1,383 @@
+/* The painted scroll (scroll.css): the side of the screen. What is selected,
+ * a building or people, is written on one sheet; the minimap is mounted on
+ * another, with its buttons under it. */
+.hud[data-look='scroll'] {
+  /* ——— The selected building, and the selected people ——— */
+  .building-panel {
+    box-sizing: border-box;
+    width: 292px;
+    max-height: 100%;
+    padding: 18px 22px 18px;
+    gap: 10px;
+    font-size: 13px;
+    -webkit-text-stroke-width: 0;
+
+    h2 {
+      margin-bottom: 2px;
+    }
+
+    /* A section's head is a small label. */
+    h3 {
+      margin: 0 0 3px;
+      font-family: var(--label);
+      font-size: 11px;
+      font-weight: 500;
+      line-height: 16px;
+      letter-spacing: 0.02em;
+      color: var(--faint);
+    }
+
+    .faint {
+      color: var(--faint);
+    }
+
+    .icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    /* A stroke of the brush under what the building says of itself, where
+       it says anything, and over its foot; the sections between them are
+       told apart by their room and their labels alone. */
+    > :not(h2) + section:first-of-type::before,
+    .panel-foot::before {
+      content: '';
+      display: block;
+      height: 6px;
+      margin-bottom: 8px;
+      background: var(--rule) center / 100% 100% no-repeat;
+    }
+
+    .panel-foot::before {
+      margin-bottom: 2px;
+      scale: -1 1;
+    }
+
+    .note {
+      font-size: 11px;
+      font-style: italic;
+      color: var(--faint);
+
+      &.warn {
+        font-style: normal;
+        font-weight: 700;
+        color: var(--red-ink);
+      }
+    }
+  }
+
+  /* What it is doing. Trouble is the one stamp on the sheet: a mark in
+     vermilion, set down a little askew. */
+  .building-panel .status {
+    padding: 0;
+    font-size: 13px;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    box-shadow: none;
+
+    &.good .icon {
+      color: var(--ink);
+    }
+
+    &.idle {
+      font-style: italic;
+      color: var(--faint);
+    }
+
+    &.warn {
+      align-self: flex-start;
+      gap: 5px;
+      padding: 2px 9px 2px 7px;
+      font-family: var(--label);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 18px;
+      color: var(--on-accent);
+      border: 1px solid transparent;
+      border-image: var(--stamp);
+      rotate: -2deg;
+
+      .icon {
+        width: 12px;
+        height: 12px;
+      }
+    }
+  }
+
+  .building-panel .tag {
+    padding: 0;
+    font-size: 11px;
+    color: var(--ink);
+    background: none;
+    border: 0;
+
+    &.warn {
+      font-weight: 700;
+      color: var(--red-ink);
+    }
+  }
+
+  .building-panel .slots {
+    gap: 4px 16px;
+  }
+
+  .building-panel .slot {
+    gap: 6px;
+    padding: 0;
+    font-weight: 700;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    box-shadow: none;
+
+    > .icon {
+      width: 20px;
+      height: 20px;
+    }
+
+    .faint {
+      font-weight: 600;
+    }
+
+    &.missing {
+      color: var(--red-ink);
+
+      .faint {
+        color: inherit;
+      }
+    }
+
+    .badge {
+      top: -5px;
+      right: -9px;
+      width: 12px;
+      height: 12px;
+      background: none;
+    }
+  }
+
+  /* The good the smith has in hand: a dot of vermilion before its line. */
+  .building-panel .targets li.now {
+    position: relative;
+
+    .item {
+      box-shadow: none;
+    }
+
+    &::before {
+      content: '';
+      position: absolute;
+      left: -13px;
+      top: calc(50% - 3.5px);
+      width: 7px;
+      height: 7px;
+      background: var(--vermilion);
+      border-radius: 50% 45% 55% 40%;
+    }
+  }
+
+  /* A stepper is its sign alone, boxed under the pointer. */
+  .step {
+    width: 22px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0;
+    justify-content: center;
+    font-size: 15px;
+    line-height: 1;
+    border-radius: var(--hand);
+
+    &:where(:not([aria-disabled='true'])):hover {
+      background: none;
+      border-image: var(--inkbox);
+    }
+  }
+
+  .building-panel .orders .order {
+    padding: 2px 4px;
+  }
+
+  /* Pause, demolish, the upgrades, an order: boxes 28px tall. */
+  .building-panel .actions {
+    gap: 8px;
+
+    button {
+      gap: 6px;
+      min-height: 28px;
+      padding: 3px 10px;
+      font-size: 13px;
+    }
+
+    .icon {
+      width: 12px;
+      height: 12px;
+    }
+
+    .refund {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--faint);
+      opacity: 1;
+    }
+
+    .upgrade.locked {
+      opacity: 1;
+    }
+  }
+
+  .building-panel .keep {
+    min-height: 28px;
+    justify-content: center;
+  }
+
+  /* A market's two sides: the open one is a block of ink. */
+  .trade-tabs label {
+    color: var(--ink);
+    background: none;
+    border: 1px solid transparent;
+    border-image: var(--inkbox);
+    border-radius: var(--hand);
+
+    &:has(:checked) {
+      color: var(--on-ink);
+      background: none;
+      border-image: var(--inkblock);
+    }
+
+    &:has(:focus-visible) {
+      outline: 2px solid var(--ink);
+      outline-offset: 2px;
+    }
+  }
+
+  /* A long list of goods: the ones that are on are washed, not blocked,
+     so that the list stays quiet. */
+  .building-panel .sale,
+  .building-panel .sale:hover {
+    border-image: none;
+
+    &[aria-pressed='true'] {
+      color: var(--ink);
+      background: var(--raised);
+      border-color: transparent;
+      border-image: none;
+
+      .faint {
+        color: var(--faint);
+      }
+    }
+
+    &.bought {
+      border: 1px dashed var(--faint);
+    }
+  }
+
+  .building-panel .buys li.on {
+    border-color: transparent;
+  }
+
+  /* The selected people. */
+  .unit-panel {
+    kbd:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+      margin-left: 3px;
+      padding: 0 4px;
+      font-size: 11px;
+      color: var(--faint);
+      box-shadow: inset 0 0 0 1px rgb(29 25 21 / 0.5);
+    }
+
+    .faces button {
+      padding: 3px 2px;
+    }
+
+    .face-name {
+      font-size: 11px;
+    }
+
+    .face-rank {
+      color: var(--faint);
+    }
+
+    .faces .bar {
+      height: 3px;
+      margin-inline: 6px;
+      background: rgb(29 25 21 / 0.2);
+
+      > span {
+        background: var(--ink);
+      }
+    }
+  }
+
+  /* ——— The minimap ———
+   * Its mount is the sheet: the map lies on it, turned with the camera, in
+   * a frame inked by hand, and the buttons are written under the frame. */
+  .minimap-dock {
+    position: relative;
+    box-sizing: border-box;
+    gap: 0;
+    padding: 8px 8px 3px;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 7px 7px 29px;
+      border: 1px solid transparent;
+      border-image: var(--inkbox);
+      pointer-events: none;
+    }
+  }
+
+  .minimap {
+    background: none;
+    border: 0;
+    border-image: none;
+    border-radius: 0;
+    box-shadow: none;
+
+    canvas {
+      filter: none;
+    }
+  }
+
+  .minimap-tools {
+    align-self: stretch;
+    justify-content: space-between;
+    gap: 2px;
+    margin-top: 3px;
+
+    button {
+      width: auto;
+      height: 22px;
+      aspect-ratio: auto;
+      padding: 0 5px;
+      font-size: 11px;
+    }
+
+    /* A button here is its name, as its label says it; the compass keeps
+       its needle before the words. */
+    .overlays button .icon {
+      display: none;
+    }
+
+    button::after {
+      content: attr(aria-label);
+      white-space: nowrap;
+    }
+
+    .compass {
+      gap: 4px;
+    }
+
+    .icon {
+      width: 14px;
+      height: 14px;
+    }
+  }
+
+  .map-legend {
+    font-family: var(--label);
+    font-weight: 500;
+  }
+}

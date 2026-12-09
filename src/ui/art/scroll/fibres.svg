@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360" viewBox="0 0 480 360">
+  <!-- The few fibres that show in a sheet: nine in a tile this large. More of them read as wood grain. -->
+  <g fill="none" stroke-width=".7" stroke-linecap="round"><path d="M296.5 262.2l-7 5.2" stroke="#b9a67a" stroke-opacity=".5"/><path d="M350.4 323.6l6.3 .6" stroke="#f8f1dd" stroke-opacity=".8"/><path d="M443.9 230.7l-4.3 1.4" stroke="#b9a67a" stroke-opacity=".5"/><path d="M225.8 93.8l-.9 6.8" stroke="#f8f1dd" stroke-opacity=".8"/><path d="M16 83.7l5.5 6.6" stroke="#b9a67a" stroke-opacity=".5"/><path d="M362.2 64.3l-3.8 2.8" stroke="#f8f1dd" stroke-opacity=".8"/><path d="M294 53.1l8.4 0" stroke="#b9a67a" stroke-opacity=".5"/><path d="M106.3 83.3l-8.3 .5" stroke="#f8f1dd" stroke-opacity=".8"/><path d="M143.1 336.9l-.9 7.3" stroke="#b9a67a" stroke-opacity=".5"/></g>
+</svg>

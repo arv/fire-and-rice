@@ -12,6 +12,13 @@
      apart by. */
   --sheets: 10px;
 
+  /* Three quarters of the size it is written at, in both looks (Erik,
+     2026-12-09: "The HUD is too big"), so that it lies lighter on the map.
+     A finger and a small screen need the full size (the rule after this
+     one). What measures itself against the pointer allows for it
+     (Minimap.tsx). */
+  zoom: 0.75;
+
   position: absolute;
   inset: 0;
   display: grid;
@@ -38,6 +45,10 @@
   b {
     font-weight: 800;
   }
+}
+
+.hud:is([data-touch], [data-compact]) {
+  zoom: 1;
 }
 
 /* Lacquer. A small card has a gilt hairline inside its black edge. */

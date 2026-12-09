@@ -148,6 +148,39 @@ function remembered([r, g, b]: Rgb): Rgb {
   ];
 }
 
+/** Whether a building may show: the seat's own always, and anyone else's
+ * once any of its ground has been seen. */
+export function buildingShows(
+  b: BuildingSnap,
+  map: MapSnapshot,
+  fog: ViewFog | null,
+  viewer: Owner,
+): boolean {
+  if (b.owner === viewer || !fog) return true;
+  let known = false;
+  forEachFootprintTile(footprintOf(b), (x, y) => {
+    known ||= fog.explored[tileIdx(x, y, map.size)] === 1;
+  });
+  return known;
+}
+
+/** Whether somebody standing at (x, y) may show: the seat's own always,
+ * and anyone else only on ground in sight now. */
+export function personShows(
+  owner: number,
+  x: number,
+  y: number,
+  map: MapSnapshot,
+  fog: ViewFog | null,
+  viewer: Owner,
+): boolean {
+  return (
+    owner === viewer ||
+    !fog ||
+    fog.visible[tileIdx(Math.floor(x), Math.floor(y), map.size)] === 1
+  );
+}
+
 /** Paint the scene into RGBA pixels, minimapSide() square. */
 export function paintMinimap(
   out: Uint8ClampedArray,
@@ -221,14 +254,8 @@ export function paintMinimap(
   }
 
   for (const b of scene.buildings) {
+    if (!buildingShows(b, map, fog, viewer)) continue;
     const f = footprintOf(b);
-    let known = b.owner === viewer || !fog;
-    if (!known) {
-      forEachFootprintTile(f, (x, y) => {
-        known ||= fog!.explored[tileIdx(x, y, map.size)] === 1;
-      });
-    }
-    if (!known) continue;
     // Under an overlay roofs step back, so that its marks lead.
     const colour = (overlay ? DIM_ROOFS : ROOFS)[b.owner] ?? UNKNOWN;
     forEachFootprintTile(f, (x, y) => fillTile(x, y, colour));
@@ -242,13 +269,7 @@ export function paintMinimap(
     const owner = auxByte(units, i, 'owner');
     const x = units.xs[i]!;
     const y = units.ys[i]!;
-    if (
-      owner !== viewer &&
-      fog &&
-      !fog.visible[tileIdx(Math.floor(x), Math.floor(y), map.size)]
-    ) {
-      continue;
-    }
+    if (!personShows(owner, x, y, map, fog, viewer)) continue;
     // A mark as wide as a tile, centred where the person stands.
     fill(
       Math.round((x - origin) * PIXELS_PER_TILE) - 1,

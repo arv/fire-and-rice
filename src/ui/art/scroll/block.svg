@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <!-- A block of ink: what is pressed, or the one to press. A border image with its middle filled. -->
+  <defs><filter id="i" x="-8%" y="-30%" width="116%" height="160%"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="19" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.8" xChannelSelector="R" yChannelSelector="G" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="3" result="r"/><feColorMatrix in="r" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -3 3.3" result="m"/><feComposite in="d" in2="m" operator="in"/></filter></defs>
+  <path fill="#1d1915" filter="url(#i)" d="M4 1.2Q1.2 1.2 1.2 3.4V43Q1.2 46.8 4.8 46.8H44Q46.8 46.8 46.8 44.4V4.6Q46.8 1.4 43.6 1.2z"/>
+</svg>
