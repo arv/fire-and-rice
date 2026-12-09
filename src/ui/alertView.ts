@@ -123,7 +123,7 @@ export function alertFor(
         tone: 'warn',
         glyph: 'food',
         title: 'Famine',
-        text: 'Out of rice. No new settlers; stipends go unpaid.',
+        text: 'Out of rice. No new carriers; stipends go unpaid.',
         at: home,
       };
     case Event.foodSpoiled: {

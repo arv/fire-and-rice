@@ -1,10 +1,10 @@
 # Fire and Rice
 
 An economy and war game in the browser, set in Sengoku-era Japan
-(c. 1467–1615). You start with a headquarters and a handful of settlers.
-Settlers become carriers or, with a tool, workers; every good is carried by a
+(c. 1467–1615). You start with a headquarters and a handful of carriers.
+With a tool, a carrier becomes a worker; every good is carried by a
 person, a led pack horse or a boat, so you can see on the map why something is
-stuck. Rice feeds the workers, recruits settlers and pays the army; the
+stuck. Rice feeds the workers, recruits carriers and pays the army; the
 seasons bring an autumn harvest and a lean winter. Most of a match is the
 economy, and the army is what the economy makes.
 

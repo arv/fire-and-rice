@@ -1,5 +1,5 @@
 /**
- * The building panel's sections about people (task 2B): new settlers and
+ * The building panel's sections about people (task 2B): new carriers and
  * soldiers on order at the headquarters and castles, who is in a garrison,
  * and what the smithies keep in store.
  */
@@ -50,15 +50,15 @@ function Recruits(props: Props): JSX.Element {
   const percent = (): number => Math.round(props.building.progress01 * 100);
   return (
     <section>
-      <h3>New settlers</h3>
+      <h3>New carriers</h3>
       <div class="bar-row">
-        <Info tabindex={-1} tip="How near the next settler is.">
+        <Info tabindex={-1} tip="How near the next carrier is.">
           Next one
         </Info>
         <div
           class="bar"
           role="progressbar"
-          aria-label="Next settler"
+          aria-label="Next carrier"
           aria-valuenow={percent()}
         >
           <div style={{width: `${percent()}%`}} />

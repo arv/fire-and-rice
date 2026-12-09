@@ -79,7 +79,7 @@ function unit(
 export const UNIT_DEFS: readonly UnitDef[] = [
   // Two when two are ready for the same door, one on each end of the pole
   // or one on the other on the frame (Erik, 2026-12-09); else one.
-  unit({id: U.settler, key: 'settler', name: 'Settler', carry: 2}),
+  unit({id: U.settler, key: 'settler', name: 'Carrier', carry: 2}),
   unit({id: U.worker, key: 'worker', name: 'Worker', carry: 1}),
   unit({
     id: U.packHorse,

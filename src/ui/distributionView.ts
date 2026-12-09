@@ -23,7 +23,7 @@ export const CONSUMER_NAMES: Readonly<Record<ConsumerId, string>> = {
   [C.swordsmith]: 'Swordsmiths',
   [C.powderMill]: 'Powder mills',
   [C.upgrade]: 'Upgrades',
-  [C.recruitment]: 'New settlers',
+  [C.recruitment]: 'New carriers',
   [C.brewery]: 'Sake breweries',
   [C.workerFood]: 'Heavy workers’ food',
   [C.stipends]: 'Stipends',
