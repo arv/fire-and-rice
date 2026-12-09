@@ -245,10 +245,11 @@ function harness(canOrder = true, faceHome?: () => void) {
       y: number,
       owner: number,
       type: BuildingType = BuildingTypeId.watchtower,
-    ): void {
+    ): ReturnType<typeof previewBuilding> {
       const b = previewBuilding(id, type, owner, O + x, O + y);
       buildings.set(id, b);
       map.buildingAt[(O + y) * map.size + O + x] = id;
+      return b;
     },
     click(x: number, y: number, props: object = {}): void {
       fire('pointerdown', {...at(x, y), ...props});
@@ -533,6 +534,73 @@ describe('hold and stop', () => {
     expect(keyLetter({key: 'a', code: 'KeyA'})).toBe('A');
     expect(keyLetter({key: 's', code: 'Semicolon'})).toBe('S');
     expect(keyLetter({key: 'Dead', code: 'KeyP'})).toBe('P');
+  });
+});
+
+describe('send out', () => {
+  /** Two of mine inside a tower, one outside, the army counted. */
+  function garrisoned() {
+    const h = setup();
+    const outside = h.man(5, 5);
+    h.building(100, 20, 20, ME).garrison = 2;
+    now += 1000;
+    h.controls.frame(now);
+    return {...h, outside};
+  }
+
+  it('O orders everyone out, and selects only those who come out', () => {
+    const h = garrisoned();
+    h.click(5, 5);
+    expect(selectedUnits()).toEqual([h.outside]);
+    h.key('o');
+    expect(h.sent).toEqual([{kind: K.ungarrisonAll}]);
+    expect(selectedUnits()).toEqual([]);
+    // They come out over the next frames, at the door.
+    const first = h.man(19, 20);
+    h.controls.frame(++now);
+    expect(selectedUnits()).toEqual([first]);
+    const second = h.man(19, 21);
+    h.controls.frame(++now);
+    expect(selectedUnits()).toEqual([first, second]);
+    // All out: a soldier who turns up later is nobody's business.
+    h.man(30, 30);
+    h.controls.frame(++now);
+    expect(selectedUnits()).toEqual([first, second]);
+  });
+
+  it('leaves a selection the player has made since alone', () => {
+    const h = garrisoned();
+    h.key('o');
+    const first = h.man(19, 20);
+    h.controls.frame(++now);
+    h.click(5, 5);
+    h.man(19, 21);
+    h.controls.frame(++now);
+    expect(selectedUnits()).toEqual([h.outside]);
+    expect(first).not.toBe(h.outside);
+  });
+
+  it('gives up on those who never come out', () => {
+    const h = garrisoned();
+    h.key('o');
+    now += 60_000;
+    h.controls.frame(now);
+    h.man(19, 20);
+    h.controls.frame(++now);
+    expect(selectedUnits()).toEqual([]);
+  });
+
+  it('orders nothing with nobody inside, or in playback', () => {
+    const h = setup();
+    h.man(5, 5);
+    h.key('o');
+    expect(h.sent).toEqual([]);
+    const replay = setup(false);
+    replay.building(100, 20, 20, ME).garrison = 2;
+    now += 1000;
+    replay.controls.frame(now);
+    replay.key('o');
+    expect(replay.sent).toEqual([]);
   });
 });
 

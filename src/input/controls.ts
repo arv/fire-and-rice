@@ -81,6 +81,7 @@ import {guardEsc, leaveFullscreen} from '../ui/fullscreen';
 import {reachArea, reachOf, type ReachSubject} from '../ui/reachView';
 import {standingNow} from '../ui/standing';
 import {
+  army,
   bandArm,
   buildChord,
   buildOpen,
@@ -134,6 +135,7 @@ import {
   keyLetter,
   ORDER_KEYS,
   rightClickOrder,
+  SEND_OUT_KEY,
   SPEAR_WALL_KEY,
   STOP_KEY,
   tapOrder,
@@ -186,6 +188,9 @@ const RING_GRIP = 0.7;
  * has hold of it: less than would reach the middle of the next tile, where
  * a tap moves the pin. */
 const PIN_GRIP = 0.25;
+/** The longest that Send out waits for its soldiers to come out, to be
+ * selected; some may never (killed inside, or the building lost). */
+const SALLY_MS = 10_000;
 
 export interface ControlsInit {
   canvas: HTMLCanvasElement;
@@ -249,6 +254,15 @@ export class Controls {
   #reachKey = '';
   #reachAt = 0;
   #refreshedAt = 0;
+  /** After Send out: the soldiers who were already outside, how many are
+   * coming out, the selection made of those out so far, and until when to
+   * wait for the rest. */
+  #sally: {
+    before: Set<EntityId>;
+    coming: number;
+    picked: readonly EntityId[];
+    until: number;
+  } | null = null;
   /** A work area being moved, with the pointer's offset from its middle. */
   #moving: {
     id: EntityId;
@@ -313,6 +327,7 @@ export class Controls {
     const held = selectedUnits();
     const alive = held.filter(id => this.#unitRow(id) !== undefined);
     if (alive.length !== held.length) this.#select(alive, -1);
+    if (this.#sally) this.#gatherSally(now);
     if (now - this.#refreshedAt >= REFRESH_MS) {
       this.#refreshedAt = now;
       this.#prune();
@@ -489,6 +504,11 @@ export class Controls {
   /** Select every soldier of yours on the map, or all of one type. */
   selectArmy(kind?: UnitTypeId): void {
     this.#lastTap = null;
+    this.#select(this.#ownSoldiers(kind), -1);
+  }
+
+  /** Your soldiers on the map, or those of one type. */
+  #ownSoldiers(kind?: UnitTypeId): EntityId[] {
     const {latest} = this.#init.units;
     const ids: EntityId[] = [];
     for (let i = 0; i < latest.count; i++) {
@@ -499,13 +519,45 @@ export class Controls {
         ids.push(id);
       }
     }
-    this.#select(ids, -1);
+    return ids;
   }
 
   /** Everybody selected stops. */
   stop(): void {
     const ids = [...selectedUnits()];
     this.#atOnce(ids, {kind: CommandKind.stopUnits, unitIds: ids}, 'stop');
+  }
+
+  /** Every soldier of yours inside a building comes out at its door, and
+   * those who come out are selected, ready for the next order. */
+  sendOut(): void {
+    if (!this.#init.canOrder || army().inside === 0) return;
+    this.#init.send([{kind: CommandKind.ungarrisonAll}]);
+    this.#lastTap = null;
+    this.#select([], -1);
+    this.#sally = {
+      before: new Set(this.#ownSoldiers()),
+      coming: army().inside,
+      picked: selectedUnits(),
+      until: performance.now() + SALLY_MS,
+    };
+  }
+
+  /** Select the soldiers who have come out since Send out. Inside, a unit
+   * has no row; out, it has one that was not there before. It ends once
+   * they are all out; a selection the player has changed since is theirs,
+   * and ends it too. */
+  #gatherSally(now: number): void {
+    const sally = this.#sally!;
+    if (now > sally.until || !same(selectedUnits(), sally.picked)) {
+      this.#sally = null;
+      return;
+    }
+    const out = this.#ownSoldiers().filter(id => !sally.before.has(id));
+    if (out.length === sally.picked.length) return;
+    this.#select(out, -1);
+    sally.picked = out;
+    if (out.length >= sally.coming) this.#sally = null;
   }
 
   /** Whether a plain click is an order just now. The minimap asks before it
@@ -1514,6 +1566,10 @@ export class Controls {
           if (this.#init.faceHome) this.#init.faceHome();
           else this.#init.view.faceStart();
         } else this.#init.view.turn(turn);
+        return;
+      }
+      if (letter === SEND_OUT_KEY) {
+        if (!e.repeat) this.sendOut();
         return;
       }
       if (selectedUnits().length === 0) return;
