@@ -381,8 +381,12 @@ describe('the markets', () => {
   });
 
   /** A seat with a market and `sake` in store. */
-  function sales(policy: PolicyId, sake: number): number[] {
-    const world = field(Difficulty.normal, Policy.warriorFarmers, policy);
+  function sales(
+    policy: PolicyId,
+    sake: number,
+    army: PolicyId = Policy.warriorFarmers,
+  ): number[] {
+    const world = field(Difficulty.normal, army, policy);
     put(world, B.fort, 0, 40, 22);
     const market = put(world, B.market, 0, 40, 30);
     const hq = [...world.buildings.values()].find(
@@ -400,5 +404,14 @@ describe('the markets', () => {
     expect(sales(Policy.guilds, 20)).toContain(Good.sake);
     expect(sales(Policy.guilds, 4)).not.toContain(Good.sake);
     expect(sales(Policy.freeMarkets, 20)).not.toContain(Good.sake);
+  });
+
+  it('a warrior class holds its steel and horses for samurai from the day it is chosen', () => {
+    const farmers = sales(Policy.freeMarkets, 0);
+    expect(farmers).toContain(Good.steel);
+    expect(farmers).toContain(Good.horse);
+    const warriors = sales(Policy.freeMarkets, 0, Policy.warriorClass);
+    expect(warriors).not.toContain(Good.steel);
+    expect(warriors).not.toContain(Good.horse);
   });
 });

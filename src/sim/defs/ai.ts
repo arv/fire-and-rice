@@ -282,8 +282,9 @@ const HARD_BUILD_ORDER: readonly AiPlanStep[] = [
   domain(B.ricePaddy, 4),
   domain(B.scribeHouse, 1),
   domain(B.fishery, 2),
-  // A market early, to sell the steel and horses nothing else uses: the coin
-  // waits in the store for the harbour.
+  // A market early, to sell the steel and horses nothing else uses (a
+  // warrior class keeps them for samurai): the coin waits in the store for
+  // the harbour.
   domain(B.market, 1),
   domain(B.ricePaddy, 5),
   domain(B.forester, 3),

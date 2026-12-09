@@ -361,16 +361,20 @@ function musketeersWanted(ctx: AiContext): number {
   return Math.floor(armyTarget(ctx) * AI_MUSKETEER_SHARE) - guns;
 }
 
-/** Whether it arms samurai: a warrior class in the third tier, whose plan
- * has a swordsmith. */
-function makesSamurai(ctx: AiContext): boolean {
+/** Whether it means to arm samurai: a warrior class whose plan has a
+ * swordsmith. It holds their gear from the day it chooses. */
+function plansSamurai(ctx: AiContext): boolean {
   return (
-    ctx.census.tier >= Tier.province &&
     holds(ctx, Policy.warriorClass) &&
     ctx.profile.buildOrder.some(
       s => s.building === B.swordsmith && isPlanned(ctx, s),
     )
   );
+}
+
+/** Whether it arms samurai: that, in the third tier. */
+function makesSamurai(ctx: AiContext): boolean {
+  return ctx.census.tier >= Tier.province && plansSamurai(ctx);
 }
 
 /** How many more samurai it would have. A samurai is worth three ashigaru
@@ -440,7 +444,7 @@ function trade(ctx: AiContext): SimCommand[] {
   const sake = held(Good.sake);
   const coin = held(Good.coin);
   // What samurai are armed with is not for sale.
-  const spare: GoodId[] = makesSamurai(ctx) ? [] : [Good.steel, Good.horse];
+  const spare: GoodId[] = plansSamurai(ctx) ? [] : [Good.steel, Good.horse];
   const guilds = holds(ctx, Policy.guilds);
   const lacks = shortages(ctx);
   const have = holdings(world, ctx.owner);
