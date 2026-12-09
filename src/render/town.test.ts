@@ -3,12 +3,16 @@
  * neither. */
 import {describe, expect, it} from 'vitest';
 import {pileOf} from '../protocol/sabLayout.ts';
-import {goodEntries, NO_GOOD} from '../sim/defs/goods.ts';
+import {goodCount, goodEntries, NO_GOOD} from '../sim/defs/goods.ts';
 import {TICK_MS} from '../sim/defs/time.ts';
+import * as Status from '../sim/ids/buildingStatusEnum.ts';
+import * as B from '../sim/ids/buildingTypeIdEnum.ts';
+import * as Good from '../sim/ids/goodIdEnum.ts';
 import * as Pile from '../sim/ids/pileIdEnum.ts';
+import type {GoodId} from '../sim/ids/types.ts';
 import * as Action from '../sim/ids/unitActionEnum.ts';
 import {menuVillage} from './menuVillage.ts';
-import type {Town} from './town.ts';
+import {makeTown, stepTown, type Town} from './town.ts';
 
 /** How many of each good lie in the town's piles. */
 function lying(town: Town): Map<number, number> {
@@ -30,6 +34,7 @@ describe('the town behind the menu', () => {
     const town = village.world as Town;
     // Nothing is made or used up meanwhile.
     town.flows.length = 0;
+    town.burning.length = 0;
     const dt = TICK_MS / 1000;
     let rows = village.step(dt);
     const total = (): Map<number, number> => {
@@ -117,6 +122,100 @@ describe('the town behind the menu', () => {
         expect(step).toBeLessThan(u.speed * dt * 1.5);
       });
     }
+  });
+
+  it("makes the kiln's charcoal only as a burn ends, of logs its start took", () => {
+    const village = menuVillage();
+    const town = village.world as Town;
+    const kiln = [...town.buildings.values()].find(
+      b => b.type === B.charcoalKiln,
+    )!;
+    const dt = TICK_MS / 1000;
+    const count = (pile: 'inputs' | 'outputs', good: GoodId): number =>
+      goodCount(kiln[pile], good);
+    let ends = 0;
+    let begins = 0;
+    for (let t = 0; t < 20 * 60 * 8; t++) {
+      const was = {
+        charcoal: count('outputs', Good.charcoal),
+        logs: count('inputs', Good.log),
+        progress: kiln.progress01,
+      };
+      village.step(dt);
+      const ended = kiln.progress01 < was.progress;
+      if (count('outputs', Good.charcoal) > was.charcoal) {
+        expect(ended).toBe(true);
+        expect(count('outputs', Good.charcoal)).toBe(was.charcoal + 1);
+      }
+      if (ended) ends++;
+      // Only a beginning takes logs, both at once; a carrier brings them
+      // one at a time, and none is used up otherwise but over the stock.
+      if (count('inputs', Good.log) === was.logs - 2) begins++;
+    }
+    // Eight minutes: a burn about a minute, as fast as the woodcutter's
+    // carrier brings two logs.
+    expect(ends).toBeGreaterThan(5);
+    // The first was half done as the village was laid.
+    expect(begins).toBeGreaterThanOrEqual(ends - 1);
+  });
+
+  it('begins a burn laid at nothing only with its inputs, and takes them', () => {
+    const town = makeTown(
+      [
+        {type: B.tatara, dx: 3, dy: -20},
+        {
+          type: B.charcoalKiln,
+          dx: 1,
+          dy: -14,
+          with: {status: Status.ok, staffed: true, progress01: 0},
+          good: Good.charcoal,
+          burn: 30,
+        },
+      ],
+      0,
+      112,
+      undefined,
+      {sensible: true, level: true},
+    );
+    const kiln = [...town.buildings.values()].find(
+      b => b.type === B.charcoalKiln,
+    )!;
+    for (let t = 0; t < 60; t++) stepTown(town, 1);
+    expect(goodCount(kiln.outputs, Good.charcoal)).toBe(0);
+    expect(kiln.progress01).toBe(0);
+    kiln.inputs = {[Good.log]: 2};
+    stepTown(town, 1);
+    expect(goodCount(kiln.inputs, Good.log)).toBe(0);
+    for (let t = 0; t < 31; t++) stepTown(town, 1);
+    expect(goodCount(kiln.outputs, Good.charcoal)).toBe(1);
+  });
+
+  it('burns nothing in a kiln with no burner', () => {
+    const town = makeTown(
+      [
+        {type: B.tatara, dx: 3, dy: -20},
+        {
+          type: B.charcoalKiln,
+          dx: 1,
+          dy: -14,
+          with: {inputs: {[Good.log]: 4}, progress01: 0.5},
+          good: Good.charcoal,
+          burn: 30,
+        },
+      ],
+      0,
+      112,
+      undefined,
+      {sensible: true, level: true},
+    );
+    const kiln = [...town.buildings.values()].find(
+      b => b.type === B.charcoalKiln,
+    )!;
+    expect(kiln.staffed).toBe(false);
+    for (let t = 0; t < 90; t++) stepTown(town, 1);
+    expect(goodCount(kiln.inputs, Good.log)).toBe(4);
+    expect(goodCount(kiln.outputs, Good.charcoal)).toBe(0);
+    expect(kiln.progress01).toBe(0.5);
   });
 
   it('brings no kind of good to a pile of other kinds that has none of it', () => {

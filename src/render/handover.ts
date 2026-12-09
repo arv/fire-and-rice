@@ -129,6 +129,9 @@ export interface Hands {
   empty: boolean;
   /** Where each lies in the pile. */
   slots: readonly PileSlot[];
+  /** Brought a few steps in the arm, not on its carrier's back
+   * (carryOut.ts). */
+  arms?: boolean;
 }
 
 interface Hand extends Hands {
@@ -229,7 +232,7 @@ function fresh(): Hand {
   };
 }
 
-const smooth = (u: number): number => u * u * (3 - 2 * u);
+export const smooth = (u: number): number => u * u * (3 - 2 * u);
 
 /**
  * The share of the hoist (art/carryClips.ts) for one `down` of the way from
@@ -238,7 +241,7 @@ const smooth = (u: number): number => u * u * (3 - 2 * u);
  * with the load over the rest, each at its own ease, so that it is still
  * for a moment with the load on its place.
  */
-function hoistAt(top: number, down: number, body: number): number {
+export function hoistAt(top: number, down: number, body: number): number {
   return down <= body
     ? HOIST_DOWN * smooth(down / body)
     : HOIST_DOWN + (top - HOIST_DOWN) * smooth((down - body) / (1 - body));

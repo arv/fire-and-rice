@@ -207,7 +207,11 @@ describe('a leg that is down', () => {
     const rig = person();
     rig.reset();
     const standing = rig.where('pelvis').y;
-    const who = name === 'charge' ? mover('ashigaru', 0) : mover('civilian', 1);
+    // The arm's carry is baked only for a trade that brings loads in it.
+    const who =
+      name === 'charge'
+        ? mover('ashigaru', 0)
+        : {...mover('civilian', 1), cradles: name === 'cradle'};
     const posed = clipsFor(rig, who).find(c => c.name === clip)!;
     const running = GAITS[name].duty < 0.5;
     const frames = 64;

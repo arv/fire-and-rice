@@ -56,9 +56,12 @@ const PLANS: readonly TownPlan[] = [
       facing: facingOfAngle(KILN_ANGLE),
       angle: KILN_ANGLE,
       inputs: {[Good.log]: 4},
-      outputs: {[Good.charcoal]: 4},
+      outputs: {[Good.charcoal]: 4, [Good.ash]: 2},
     },
     good: Good.charcoal,
+    // Its charcoal comes of a burn, as in the game, which its burner brings
+    // out to the pile and feeds with logs he fetches from the other.
+    burn: 30,
   },
   {
     type: B.smithy,
@@ -78,6 +81,8 @@ const PLANS: readonly TownPlan[] = [
     dy: -16,
     with: {...working, outputs: {[Good.log]: 6}},
     good: Good.log,
+    // To the kiln, which burns them.
+    other: 1,
   },
   {
     type: B.granary,

@@ -9,8 +9,14 @@ import {pileFlags, type UnitRow} from '../protocol/sabLayout.ts';
 import {PILE_APPROACH, previewBuilding} from '../protocol/snapshot.ts';
 import {tileIdx} from '../shared/grid.ts';
 import {Rng} from '../shared/rng.ts';
-import {buildingDef} from '../sim/defs/buildings.ts';
-import {addGoods, goodCount, GOOD_IDS, NO_GOOD} from '../sim/defs/goods.ts';
+import {buildingDef, type RecipeDef} from '../sim/defs/buildings.ts';
+import {
+  addGoods,
+  goodCount,
+  goodEntries,
+  GOOD_IDS,
+  NO_GOOD,
+} from '../sim/defs/goods.ts';
 import {handlingOf} from '../sim/defs/handling.ts';
 import {LEAD_ROPE} from '../sim/defs/logistics.ts';
 import {TICK_MS} from '../sim/defs/time.ts';
@@ -56,6 +62,18 @@ export interface TownPlan {
   /** The plan it trades with, in place of the middle of the town: its place
    * among the plans. */
   other?: number;
+  /** It burns as in the game, a burn this many seconds long: its recipe's
+   * inputs leave their pile as one begins and its outputs join theirs as it
+   * ends, with its progress told between. What it makes is made only so. */
+  burn?: number;
+}
+
+/** A building that burns (`TownPlan.burn`) and how far its burn is. */
+interface Burning {
+  b: BuildingSnap;
+  seconds: number;
+  /** Seconds into the burn, or null between burns, waiting for its inputs. */
+  t: number | null;
 }
 
 /** One end of a way: the building, which of its piles the good is taken
@@ -276,6 +294,7 @@ export interface Town {
   /** A pile has changed since `stepTown` was last asked: the buildings are
    * to be shown afresh. */
   changed: boolean;
+  burning: Burning[];
 }
 
 /** One good in one pile of a building, kept near `level`: one more every
@@ -619,7 +638,47 @@ export function makeTown(
     // A pack horse is led: it comes behind whoever walks the route.
     if (horse) add({kind: U.packHorse, ledBy: units.at(-1)!});
   }
-  const flows = hands ? flowsOf(routes, units) : [];
+  const burning: Burning[] = [];
+  for (const b of mine) {
+    const seconds = planOf.get(b)!.burn;
+    if (seconds === undefined) continue;
+    // As the sim's: only one built, in order and with its burner.
+    if (b.state !== State.built || b.status !== Status.ok || !b.staffed) {
+      continue;
+    }
+    // One laid at nothing begins as any other, with its inputs.
+    const t = b.progress01 > 0 ? b.progress01 * seconds : null;
+    burning.push({b, seconds, t});
+  }
+  // What a burn makes is made by it, not by a flow.
+  const flows = (hands ? flowsOf(routes, units) : []).filter(
+    f =>
+      f.dir < 0 ||
+      !burning.some(
+        k =>
+          k.b === f.b &&
+          f.pile === Pile.outputs &&
+          goodCount(recipeOf(k.b).outputs, f.good) > 0,
+      ),
+  );
+  // And what nobody carries off it, the ash, is used up slowly where it
+  // lies, so that the pile stays about as it was laid.
+  for (const k of burning) {
+    for (const [good] of goodEntries(recipeOf(k.b).outputs)) {
+      if (routes.some(r => r.ends[0].b === k.b && r.good === good)) continue;
+      const level = inPile(k.b, Pile.outputs, good);
+      const every = k.seconds;
+      flows.push({
+        b: k.b,
+        pile: Pile.outputs,
+        good,
+        level,
+        dir: -1,
+        every,
+        due: every,
+      });
+    }
+  }
   for (const b of mine) {
     if (b.state !== State.built || b.status !== Status.ok) continue;
     const door = doorTile(footprintOf(b), b.facing);
@@ -673,6 +732,7 @@ export function makeTown(
     hands,
     flows,
     changed: false,
+    burning,
   };
 }
 
@@ -760,6 +820,46 @@ function flow(town: Town, dt: number): void {
   }
 }
 
+function recipeOf(b: BuildingSnap): RecipeDef {
+  return buildingDef(b.type).recipes[0]!;
+}
+
+/** As the sim burns: the inputs taken as a burn begins, the outputs given
+ * and the progress gone back to nothing in the step it ends, so that each
+ * is a change of its own. */
+function burn(town: Town, dt: number): void {
+  for (const k of town.burning) {
+    const {b} = k;
+    const {inputs, outputs} = recipeOf(b);
+    if (k.t === null) {
+      const short = goodEntries(inputs).some(
+        ([good, n]) => inPile(b, Pile.inputs, good) < n,
+      );
+      if (short) continue;
+      for (const [good, n] of goodEntries(inputs)) {
+        addToPile(town, b, Pile.inputs, good, -n);
+      }
+      k.t = 0;
+      continue;
+    }
+    k.t += dt;
+    if (k.t >= k.seconds) {
+      for (const [good, n] of goodEntries(outputs)) {
+        addToPile(town, b, Pile.outputs, good, n);
+      }
+      b.progress01 = 0;
+      k.t = null;
+      continue;
+    }
+    // Told in fortieths, as the snapshot tells it.
+    const told = Math.floor((k.t / k.seconds) * 40) / 40;
+    if (told !== b.progress01) {
+      b.progress01 = told;
+      town.changed = true;
+    }
+  }
+}
+
 /** The way to a place and how far, as a row tells it (protocol/snapshot.ts). */
 function lookAt(
   u: FakeUnit,
@@ -841,7 +941,11 @@ function haul(
       const theirs = o.route.ends[0];
       if (theirs.b === from.b && theirs.pile === from.pile) taken += o.count;
     }
-    if (inPile(from.b, from.pile, good) - taken >= u.count) {
+    // The last of a kind is left where others lie beside it: a column
+    // fewer moves over all of them (piles.ts), as only a burn refills it.
+    const pile = from.b[GOODS_OF[from.pile]!] ?? {};
+    const keep = goodEntries(pile).filter(([, n]) => n > 0).length > 1 ? 1 : 0;
+    if (inPile(from.b, from.pile, good) - taken - keep >= u.count) {
       u.doing = REACHING;
       u.wait = times.reach * slow;
     }
@@ -885,6 +989,7 @@ function haul(
 /** Walk the town on by `dt` seconds and describe it as the sim would. */
 export function stepTown(town: Town, dt: number): UnitRow[] {
   flow(town, dt);
+  burn(town, dt);
   return town.units.map(u => {
     let action: number = Action.idle;
     let good = u.good;
