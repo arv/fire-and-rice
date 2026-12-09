@@ -24,6 +24,7 @@ import type {DifficultyId} from '../../src/sim/ids/types.ts';
 import * as U from '../../src/sim/ids/unitTypeIdEnum.ts';
 import {strengthOf} from '../../src/sim/strength.ts';
 import {isDead} from '../../src/sim/world.ts';
+import {GunTally} from './guns.ts';
 
 const MINUTE = TICKS_PER_SECOND * 60;
 
@@ -56,6 +57,12 @@ const rows: Row[] = [];
 const times = new Map<DifficultyId, {fort: number[]; castle: number[]}>();
 for (const d of [a, b]) times.set(d, {fort: [], castle: []});
 let guns = 0;
+const gunTotals = {
+  raised: 0,
+  shots: 0,
+  powder: [] as number[],
+  first: [] as number[],
+};
 
 for (const size of sizes) {
   for (const seed of seeds) {
@@ -69,11 +76,13 @@ for (const size of sizes) {
         difficulties,
       });
       const mostGuns = [0, 0];
+      const tally = new GunTally(2);
       const broken = new Set<string>();
       let t = 0;
       for (; t < limit * MINUTE; t++) {
         match.step();
         if (t % TICKS_PER_SECOND === 0) {
+          tally.sample(match.world, t);
           const now = [0, 0];
           for (const u of match.world.units.values()) {
             if (!isDead(u) && u.kind === U.musketeer) now[u.owner]!++;
@@ -111,6 +120,13 @@ for (const size of sizes) {
         mine > theirs * 1.1 ? 'a' : theirs > mine * 1.1 ? 'b' : 'even';
       rows.push({a, b, result, ahead, end: t});
       guns += mostGuns[0]! + mostGuns[1]!;
+      for (const g of tally.seats) {
+        gunTotals.raised += g.raised;
+        gunTotals.shots += g.shots;
+        if (g.firstPowder !== undefined) gunTotals.powder.push(g.firstPowder);
+        if (g.firstMusketeer !== undefined)
+          gunTotals.first.push(g.firstMusketeer);
+      }
       for (const [seat, d] of difficulties.entries()) {
         const m = match.seats[seat]!.milestones;
         if (m.tierII !== undefined) times.get(d)!.fort.push(m.tierII);
@@ -154,3 +170,8 @@ for (const d of [a, b]) {
   );
 }
 console.log(`musketeers at most, summed over seats and matches: ${guns}`);
+console.log(
+  `musketeers raised ${gunTotals.raised}, shots fired ${gunTotals.shots}; ` +
+    `first powder median ${median(gunTotals.powder)} (${gunTotals.powder.length} seats), ` +
+    `first musketeer median ${median(gunTotals.first)} (${gunTotals.first.length} seats)`,
+);
