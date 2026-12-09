@@ -260,6 +260,21 @@ describe('the year’s rice', () => {
     );
   });
 
+  it('counts rice that goes bad on the turn of the year itself', () => {
+    const v = noCarriers();
+    const paddy = built(v, B.ricePaddy, 8, 6);
+    // Reaped in autumn's last second: it goes bad on spring's first tick.
+    v.world.tick = YEAR_TICKS - SPOIL_TICKS - 5;
+    paddy.outputs = {[Good.rice]: 2};
+    const told = listen(
+      v.world,
+      Event.harvestTally,
+      YEAR_TICKS - v.world.tick + 1,
+    );
+    expect(goodCount(paddy.outputs, Good.rice)).toBe(0);
+    expect(told.map(e => e.rotted)).toEqual([2]);
+  });
+
   it('is not told to a seat that reaped and lost nothing', () => {
     const v = noCarriers();
     v.world.tick = YEAR_TICKS - 1;
