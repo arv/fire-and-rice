@@ -17,7 +17,8 @@ import {
 } from '../protocol/sabLayout.ts';
 import {SEAT_COLOURS} from '../shared/seatColours.ts';
 import {NO_GOOD, type GoodAmounts} from '../sim/defs/goods.ts';
-import {unitDef} from '../sim/defs/units.ts';
+import {LED_SPEED} from '../sim/defs/logistics.ts';
+import {unitDef, WALK_SPEED} from '../sim/defs/units.ts';
 import * as Pile from '../sim/ids/pileIdEnum.ts';
 import * as Job from '../sim/ids/professionIdEnum.ts';
 import type {
@@ -586,8 +587,18 @@ export class People {
       let wayZ = (way?.y ?? z) - z;
       // A pack horse with someone at its head.
       const led = packHorse && this.#leads.has(this.#partner.get(id)!);
-      // Tiles it may step off its way this frame.
-      const aside = (walking ? simSpeed * SHORE_CATCH_UP : SHORE_PACE) * dt;
+      // Whoever leads a horse, or is on his way to take its rope.
+      const leads = this.#leads.has(id);
+      const fetching = !leads && !packHorse && this.#partner.has(id);
+      // Tiles it may step off its way this frame. One who leads a horse is
+      // never drawn going faster than a horse is led on open ground with the
+      // step of one standing on top: when the sim stops him he is still
+      // drawn coming to his place, and that step waits on it.
+      let aside = (walking ? simSpeed * SHORE_CATCH_UP : SHORE_PACE) * dt;
+      if (leads) {
+        const most = (WALK_SPEED * LED_SPEED + SHORE_PACE) * dt - trail;
+        aside = Math.min(aside, Math.max(0, most));
+      }
       if (m) {
         const gapX = wayX - m.wayX;
         const gapZ = wayZ - m.wayZ;
@@ -599,15 +610,14 @@ export class People {
       const on = {x: x + wayX, y: z + wayZ};
       // Whoever leads a horse walks at its shoulder with it on his left,
       // and the horse keeps the trail; one on his way to take its rope
-      // comes up beside it, and nobody stands in one. All by the horse as it
-      // is drawn, and by nothing of his own but his place: his heading
-      // follows his feet.
-      const leads = this.#leads.has(id);
-      const fetching = !leads && !packHorse && this.#partner.has(id);
+      // comes up beside it, and nobody stands in one, nor walks through one:
+      // not even its last leader, whom the sim walks off through it. All by
+      // the horse as it is drawn, and by nothing of his own but his place:
+      // his heading follows his feet.
       const horse =
         leads || fetching
           ? this.#motion.get(this.#partner.get(id)!)
-          : walking || packHorse || kind === UnitTypeId.boat
+          : packHorse || kind === UnitTypeId.boat
             ? undefined
             : this.#horses.find(
                 h => Math.hypot(h.drawnX - on.x, h.drawnZ - on.y) < HORSE_LONG,
@@ -622,7 +632,12 @@ export class People {
             horse.moving && Math.hypot(horse.goX, horse.goZ) > STOP_MOVING
               ? Math.atan2(horse.goX, horse.goZ)
               : horse.heading;
-          const step = atShoulder(from, {...at, heading: going}, aside);
+          const step = atShoulder(
+            from,
+            {...at, heading: going},
+            aside,
+            horse.heading,
+          );
           for (const it of from ? [at, from] : [at]) {
             it.x -= step.x;
             it.z -= step.z;
