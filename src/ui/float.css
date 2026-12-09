@@ -862,11 +862,13 @@
  * In this look the buildings to build are their names, with a price or a
  * lock under each, in one row along the foot of the screen under their
  * categories. The other looks say for themselves what a card is. */
-.hud[data-look='float'] {
-  .portrait {
-    display: none;
-  }
+.hud[data-look='float'] .portrait {
+  display: none;
+}
 
+/* A small screen keeps its own sizes for the row (above): the cards and the
+ * bar under the open category are for where there is room. */
+.hud[data-look='float']:not([data-compact]) {
   .build-menu {
     justify-content: flex-end;
   }

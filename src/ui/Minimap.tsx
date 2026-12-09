@@ -186,6 +186,12 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
       laidOut = canvas.offsetWidth;
       paintedAt = -Infinity;
     });
+    // The same side as the screen shows it, were it not turned and shrunk:
+    // the HUD may be drawn smaller than it is laid out (hud.css).
+    const shownSide = (): number => {
+      const drawn = drawnSide(canvas.getBoundingClientRect().width);
+      return drawn > 0 ? drawn / TURNED.scale : laidOut;
+    };
     resized.observe(canvas);
     onCleanup(() => resized.disconnect());
     const loop = (now: number): void => {
@@ -203,8 +209,9 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
         shownInked = inkedNow;
         // Ink has a pixel of its own for each of the screen's, so that its
         // lines are fine; the other look two to a tile, enlarged.
+        const shown = inkedNow ? shownSide() : laidOut;
         const pixels = inkedNow
-          ? Math.max(side, Math.round(laidOut * devicePixelRatio))
+          ? Math.max(side, Math.round(shown * devicePixelRatio))
           : side;
         if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
         const scene: MinimapScene = {
@@ -229,7 +236,7 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
             scene,
             {
               side: pixels,
-              tilePx: (laidOut * TURNED.scale) / source.world.map.play,
+              tilePx: (shown * TURNED.scale) / source.world.map.play,
             },
             now,
           );
@@ -261,6 +268,12 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
     onCleanup(() => cancelAnimationFrame(frame));
   });
 
+  /** The turned and shrunk picture's side on the screen, from the width of
+   * the box round it: a square turned by `turn` is |cos| + |sin| of its
+   * side across. */
+  const drawnSide = (boxWidth: number): number =>
+    boxWidth / (Math.abs(Math.cos(turn)) + Math.abs(Math.sin(turn)));
+
   const pointed = (e: PointerEvent): {x: number; y: number} => {
     // The box round the turned square, whose middle is the picture's. The
     // picture is turned and shrunk with the frame it sits in.
@@ -268,11 +281,11 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
     const {across, down} = unturned(
       e.clientX - (rect.left + rect.width / 2),
       e.clientY - (rect.top + rect.height / 2),
-      // The pointer is in the page's pixels and the side in the picture's
-      // own: a look may be drawn smaller than it is laid out (scroll.css).
-      canvas.offsetWidth * canvas.currentCSSZoom,
+      // The side as it is drawn, in the pointer's own pixels: the HUD may be
+      // drawn smaller than it is laid out (hud.css), so not offsetWidth.
+      drawnSide(rect.width),
       turn,
-      TURNED.scale,
+      1,
     );
     return tileAt(map(), across, down);
   };
