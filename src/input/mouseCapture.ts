@@ -152,6 +152,13 @@ function immersive(doc: Document): boolean {
  * the returned function stops listening. Escape is left out on purpose: it
  * is the key that means "get me out of here", and answering it by taking
  * the pointer would trap the player with the one key they reached for.
+ *
+ * A button's release, not its press. The press is also the start of
+ * whatever the player meant by it: a drag on the map has already taken the
+ * platform's pointer capture by the time a window listener hears the press,
+ * and a lock taken then would start relaying that drag's moves to whatever
+ * the cursor crosses instead of to the map holding it. After the release
+ * there is no press for the lock to land in the middle of.
  */
 function onGesture(target: EventTarget, fire: () => void): () => void {
   const onPointer = (e: Event): void => {
@@ -161,10 +168,10 @@ function onGesture(target: EventTarget, fire: () => void): () => void {
     const key = (e as KeyboardEvent).key;
     if (e.isTrusted && key !== 'Escape' && key !== 'Unidentified') fire();
   };
-  target.addEventListener('pointerdown', onPointer);
+  target.addEventListener('pointerup', onPointer);
   target.addEventListener('keydown', onKey);
   return () => {
-    target.removeEventListener('pointerdown', onPointer);
+    target.removeEventListener('pointerup', onPointer);
     target.removeEventListener('keydown', onKey);
   };
 }
@@ -255,9 +262,9 @@ function splitList(selector: string): string[] {
 
 /**
  * The drawn cursor, in the three shapes a match asks for through `cursor:`
- * — the arrow, the hand over anything clickable, and the crosshair over
- * the minimap. (`grab` and `grabbing` exist too, in the docs area, which is
- * not a match and never captured; a fourth shape would be one entry here.)
+ * — the arrow, the hand over anything clickable, the arrow with a question
+ * mark over a figure that explains itself, and the crosshair over the
+ * minimap. Another shape would be one entry here.
  *
  * Drawn to read as the system's rather than as the game's: white body,
  * black outline, the platform's own proportions, and the shadow that
@@ -285,6 +292,16 @@ const SHAPES: Record<string, {hot: [number, number]; svg: string}> = {
       <path d="M7 12.6V3.9a1.55 1.55 0 0 1 3.1 0v4.9a1.5 1.5 0 0 1 3 0v1a1.5 1.5 0 0 1 3 0v5.4
         c0 3.4-2.2 5.8-5.6 5.8-2.9 0-4.5-1.2-5.6-3.2l-2.2-3.9a1.5 1.5 0 0 1 2.5-1.7l1.8 2.5"
         fill="#fff" stroke="#000" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
+  },
+  help: {
+    hot: [1, 1],
+    svg: `<svg width="24" height="21" viewBox="0 0 24 21" fill="none">
+      <path d="M1 1 1 16.7 4.9 13.1 7.4 19.7 10 18.6 7.6 12.3 12.1 12.1Z"
+        fill="#fff" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/>
+      <circle cx="17.5" cy="14" r="5.5" fill="#fff" stroke="#000" stroke-width="1.1"/>
+      <path d="M15.6 12.6a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.7.6-.7 1.1v.4"
+        stroke="#000" stroke-width="1.2" stroke-linecap="round"/>
+      <circle cx="17.5" cy="17.6" r=".7" fill="#000"/></svg>`,
   },
   crosshair: {
     hot: [8.5, 8.5],
