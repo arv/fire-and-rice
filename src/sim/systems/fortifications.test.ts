@@ -182,6 +182,9 @@ describe('coming out', () => {
     order(world, {kind: K.ungarrisonAll});
     expect(insideOf(mine)).toBe(0);
     expect(insideOf(theirs)).toBe(2);
+    // The two of one tower stand on tiles of their own by its door.
+    const tiles = mine.map(u => `${Math.floor(u.x)},${Math.floor(u.y)}`);
+    expect(new Set(tiles).size).toBe(mine.length);
     // Another seat's order empties only its own.
     order(world, {kind: K.ungarrisonAll}, 1);
     expect(insideOf(theirs)).toBe(0);
