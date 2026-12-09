@@ -298,6 +298,8 @@ interface Motion {
   seen: number;
   /** Who it was last drawn as, for where its feet come down. */
   model: PersonModel | null;
+  /** The goods on it by place, as last drawn (placeCarried). */
+  carried: (GoodId | typeof NO_GOOD)[];
 }
 
 interface Heights {
@@ -584,23 +586,52 @@ export function designOf(
   return carrierFor(second) === look ? look : 'carrier';
 }
 
-/** What a person has on it, the good it is about and a second, in the
- * order of their goods; `handled` is the one its hands are about. */
-export function carriedLoads(
+/** One good on a person: which of its load it is (for the hands' slots),
+ * and whether the hands are about that load. */
+export interface Carried {
+  good: GoodId;
+  handled: boolean;
+  k: number;
+}
+
+/**
+ * What a person has on it, one good to a place, by place: round the places
+ * there are, then on top. Each keeps the place it had (`before`, the goods
+ * by place as last drawn, made the goods by place now), so the good of one
+ * errand stays on its side as the other is taken up or set down; a new one
+ * goes to the first place free. What is aboard already is placed before
+ * what the hands are about, so of two of a good, the one in hand moves.
+ */
+export function placeCarried(
   unit: Pick<UnitSeen, 'good' | 'count' | 'second' | 'secondCount'>,
-): {good: GoodId; count: number; handled: boolean}[] {
-  const loads: {good: GoodId; count: number; handled: boolean}[] = [];
-  if (unit.good !== NO_GOOD && unit.good !== Good.horse && unit.count > 0) {
-    loads.push({good: unit.good, count: unit.count, handled: true});
+  before: (GoodId | typeof NO_GOOD)[],
+  places: number,
+): (Carried | undefined)[] {
+  const rest: Carried[] = [];
+  const second = unit.second ?? NO_GOOD;
+  for (let k = 0; second !== NO_GOOD && k < (unit.secondCount ?? 0); k++) {
+    rest.push({good: second, handled: false, k});
   }
-  if (
-    unit.second !== undefined &&
-    unit.second !== NO_GOOD &&
-    unit.secondCount
-  ) {
-    loads.push({good: unit.second, count: unit.secondCount, handled: false});
+  if (unit.good !== NO_GOOD && unit.good !== Good.horse) {
+    for (let k = 0; k < unit.count; k++) {
+      rest.push({good: unit.good, handled: true, k});
+    }
   }
-  return loads.sort((a, b) => a.good - b.good);
+  let at: (Carried | undefined)[] = [];
+  before.forEach((good, i) => {
+    const j = rest.findIndex(c => c.good === good);
+    if (j >= 0) at[i] = rest.splice(j, 1)[0];
+  });
+  for (const c of rest) {
+    let i = 0;
+    while (at[i]) i++;
+    at[i] = c;
+  }
+  // One place: what is left settles down onto what is under it.
+  if (places === 1) at = at.filter(c => c);
+  before.length = 0;
+  for (let i = 0; i < at.length; i++) before.push(at[i]?.good ?? NO_GOOD);
+  return at;
 }
 
 /** Which clip a person plays. */
@@ -873,6 +904,7 @@ export class PeopleLayer {
         aim: new THREE.Vector3(),
         seen: 0,
         model: null,
+        carried: [],
       };
       this.#motion.set(unit.id, m);
     }
@@ -1037,11 +1069,14 @@ export class PeopleLayer {
       this.#shot(model, m, body, unit.id, smoke);
     } else m.smoke = null;
     const laden = unit.good !== NO_GOOD && unit.count > 0;
-    if (!laden && !unit.secondCount) return;
+    if (!laden && !unit.secondCount) {
+      m.carried.length = 0;
+      return;
+    }
     if (laden && unit.good === Good.horse) {
       this.#lead(unit, this.#horse(unit, m, dt), world, LED_ASIDE, LED_BEHIND);
     } else {
-      this.#carried(unit, model, m.rider, body, goods);
+      this.#carried(unit, model, m, body, goods);
     }
     if (unit.leads !== undefined) {
       // The rope is in the left hand.
@@ -1373,17 +1408,16 @@ export class PeopleLayer {
     }
   }
 
-  /** The goods on a person, as many as are carried: one is one. A second
-   * good, of another errand, rides beside the first: the two take the
-   * places in the order of their goods, which does not change as the
-   * errands change places, so neither jumps from one side to the other. */
+  /** The goods on a person, as many as are carried: one is one. Each stays
+   * in its place as another is taken up or set down (placeCarried). */
   #carried(
     unit: UnitSeen,
     model: PersonModel,
-    playing: Playing,
+    m: Motion,
     body: THREE.Matrix4,
     goods: GoodsLayer,
   ): void {
+    const playing = m.rider;
     // Where the chest is drawn: the two rows blended, as the shader does.
     boneMatrixAt(model.bake, model.chest, playing.row, this.#bone);
     if (playing.fade > 0) {
@@ -1397,12 +1431,14 @@ export class PeopleLayer {
     const places = model.anchors[look];
     const inTub = look === 'tubs';
     const size = inTub ? IN_TUB : look === 'slings' ? IN_SLING : 1;
-    const loads = carriedLoads(unit);
+    const carried = placeCarried(unit, m.carried, places.length);
     /** How high what is already at each place stands, or for what hangs
      * from the cords, how far down it hangs. */
     const stacked = places.map(() => 0);
-    let n = 0;
-    for (const load of loads) {
+    const most = Math.min(MOST_CARRIED, carried.length);
+    for (let n = 0; n < most; n++) {
+      const load = carried[n];
+      if (!load) continue;
       const art = goods.art(load.good);
       const shape = (inTub && art.tub) || art;
       const tall = shape.height * METRES_PER_TILE * size;
@@ -1412,47 +1448,45 @@ export class PeopleLayer {
         inTub && art.tub
           ? Math.min(TUB_DEEP, (art.height - art.tub.height) * size)
           : 0;
-      for (let k = 0; k < load.count && n < MOST_CARRIED; k++, n++) {
-        // Round the places there are, then on top of what is there.
-        const at = n % places.length;
-        const level = Math.floor(n / places.length);
-        // What hangs from the cords is held by its top, and a second hangs
-        // under the first.
-        const up = look === 'slings' ? -(stacked[at]! + tall) : stacked[at]!;
-        stacked[at]! += tall;
-        this.#local.makeRotationY(level % 2 === 0 ? 0 : STACK_TWIST);
-        this.#local.setPosition(0, up, 0);
-        if (art.slant > 0 && (look === 'frame' || look === 'back')) {
-          this.#slanted(art.slant, shape.length * METRES_PER_TILE, tall, up);
-        }
-        this.#local.premultiply(places[at]!).premultiply(this.#bone);
-        this.#local.scale(this.#scale.setScalar(METRES_PER_TILE * size));
-        // In the hand, or between it and the pile: only the load that is
-        // changing hands.
-        const hands = load.handled ? unit.hands : undefined;
-        const slot = hands?.slots[k];
-        const handled = !!slot && (hands!.hoist > 0 || hands!.taken < 1);
-        if (handled) {
-          this.#inHand(
-            this.#local,
-            hands!,
-            slot,
-            model,
-            playing,
-            body,
-            art.height,
-            art.length * METRES_PER_TILE > LONG,
-            sunk,
-          );
-          if (hands!.taken < 1)
-            this.#fromPile(this.#local, slot, 1 - hands!.taken);
-        }
-        // Until it is in its tub it is as it lay in the pile.
-        if (inTub && !(handled && settled(hands!.hoist) < 1)) {
-          goods.addInTub(load.good, this.#local);
-        } else {
-          goods.add(load.good, this.#local);
-        }
+      // Round the places there are, then on top of what is there.
+      const at = n % places.length;
+      const level = Math.floor(n / places.length);
+      // What hangs from the cords is held by its top, and a second hangs
+      // under the first.
+      const up = look === 'slings' ? -(stacked[at]! + tall) : stacked[at]!;
+      stacked[at]! += tall;
+      this.#local.makeRotationY(level % 2 === 0 ? 0 : STACK_TWIST);
+      this.#local.setPosition(0, up, 0);
+      if (art.slant > 0 && (look === 'frame' || look === 'back')) {
+        this.#slanted(art.slant, shape.length * METRES_PER_TILE, tall, up);
+      }
+      this.#local.premultiply(places[at]!).premultiply(this.#bone);
+      this.#local.scale(this.#scale.setScalar(METRES_PER_TILE * size));
+      // In the hand, or between it and the pile: only the load that is
+      // changing hands.
+      const hands = load.handled ? unit.hands : undefined;
+      const slot = hands?.slots[load.k];
+      const handled = !!slot && (hands!.hoist > 0 || hands!.taken < 1);
+      if (handled) {
+        this.#inHand(
+          this.#local,
+          hands!,
+          slot,
+          model,
+          playing,
+          body,
+          art.height,
+          art.length * METRES_PER_TILE > LONG,
+          sunk,
+        );
+        if (hands!.taken < 1)
+          this.#fromPile(this.#local, slot, 1 - hands!.taken);
+      }
+      // Until it is in its tub it is as it lay in the pile.
+      if (inTub && !(handled && settled(hands!.hoist) < 1)) {
+        goods.addInTub(load.good, this.#local);
+      } else {
+        goods.add(load.good, this.#local);
       }
     }
   }

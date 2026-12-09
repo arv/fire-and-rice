@@ -8,13 +8,17 @@
  * Whatever creates or destroys a good goes through produce() or consume().
  * Moving one needs neither.
  */
+import {buildingDef} from '../defs/buildings.ts';
 import {
   addGoods,
+  goodCount,
   goodEntries,
   NO_GOOD,
   type GoodAmounts,
 } from '../defs/goods.ts';
 import {professionDef} from '../defs/professions.ts';
+import * as Status from '../ids/buildingStatusEnum.ts';
+import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as Pile from '../ids/pileIdEnum.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
 import {counts, record, type Infer} from '../schema.ts';
@@ -116,8 +120,26 @@ export function deliver(
       break;
     default:
       addGoods(b.inputs, good, n);
+      if (b.status === Status.noInput && b.missing === good) stillShort(b);
   }
   return true;
+}
+
+/** A building waiting for the good just brought names the next its recipe
+ * still lacks, or none: it no longer waits for that one, though it starts
+ * work only on its next tick (production runs before logistics). A smithy
+ * names what it lacks by its own lights (smithing.ts). */
+function stillShort(b: Building): void {
+  if (b.type === BuildingTypeId.smithy) return;
+  const recipe = buildingDef(b.type).recipes.find(r => !r.gather);
+  const short = goodEntries(recipe?.inputs ?? {}).find(
+    ([good, need]) => goodCount(b.inputs, good) < need,
+  );
+  if (short) b.missing = short[0];
+  else {
+    b.status = Status.ok;
+    b.missing = NO_GOOD;
+  }
 }
 
 /** Write off what a unit has with it: its load and, in use, its tool, and

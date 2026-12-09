@@ -1069,38 +1069,42 @@ export function matchSeat(world: World, owner: Owner): void {
         move.kind === HAUL && move.source
           ? Math.min(carryOf(unit), move.source.n, roomIn(move.limits))
           : 1;
+      // Each hand's good is taken up and set down on its own: two of one
+      // good are two errands between the same doors, one for each side.
+      const split = count > 1 && !move.passage;
       const next = move.passage
         ? seaJob(move.good as GoodId, move.source!.at, move, count)
-        : job(move.kind, move.good, move.source?.at, move.to, count);
+        : job(
+            move.kind,
+            move.good,
+            move.source?.at,
+            move.to,
+            split ? 1 : count,
+          );
       take(move.limits, count);
       if (move.source) move.source.n -= count;
       // A hand still free: another errand on the way, if one is worth it.
-      const other =
-        count < carryOf(unit) && !move.passage && move.kind === HAUL
+      const other = split
+        ? {
+            move,
+            leg: job(HAUL, move.good, move.source!.at, move.to, count - 1),
+            first: false,
+          }
+        : count < carryOf(unit) && !move.passage && move.kind === HAUL
           ? secondFor(world, unit, move, count, moves)
           : undefined;
-      if (other) {
+      if (other && !split) {
         take(other.move.limits, other.leg.count);
         other.move.source!.n -= other.leg.count;
       }
-      // The same good between the same doors is one load, not two errands.
-      const same =
-        other &&
-        other.move.source === move.source &&
-        other.move.to === move.to &&
-        other.move.good === move.good;
-      if (same) next.count += other.leg.count;
-      const [now, then] =
-        other && !same && other.first
-          ? [other.leg, next]
-          : [next, same ? undefined : other?.leg];
+      const [now, then] = other?.first ? [other.leg, next] : [next, other?.leg];
       const from = (now === next ? move : other!.move).source?.at;
       if (
         !start(world, unit, now, findBuilding(world, now.to)!, from, booked)
       ) {
         take(move.limits, -count);
         if (move.source) move.source.n += count;
-        if (other) {
+        if (other && !split) {
           take(other.move.limits, -other.leg.count);
           other.move.source!.n += other.leg.count;
         }
