@@ -130,7 +130,13 @@
  * alone would cost. It fetches at both doors, then brings to the nearer
  * first. It waits for no second good.
  *
+ * 136: a quarry shares its trips between rock and sulfur vent by two whole
+ * numbers its owner sets (setQuarryMix, command 29): one to three is a trip
+ * to the rock for three to the vent. It used to take the vent only when the
+ * rock was out of reach, so a quarry in reach of both never worked sulfur;
+ * now every quarry opens at one to one (Erik, 2026-12-09).
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 135;
+export const REPLAY_VERSION = 136;

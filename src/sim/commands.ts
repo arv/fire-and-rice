@@ -12,6 +12,7 @@ import {BUILDING_TYPE_IDS} from './defs/buildings.ts';
 import {CONSUMER_IDS, MAX_SMITHY_KEEP} from './defs/economy.ts';
 import {GOOD_IDS} from './defs/goods.ts';
 import {MAX_BUY_TARGET} from './defs/market.ts';
+import {QUARRY_MIX_MAX} from './defs/production.ts';
 import {UNIT_TYPE_IDS} from './defs/units.ts';
 import {UPGRADE_IDS} from './defs/upgrades.ts';
 import {ANGLE_STEPS} from './footprint.ts';
@@ -123,6 +124,13 @@ const PAYLOADS = {
   /** Centre a building's work area on a tile; its own tile takes the area
    * back home. */
   [K.setWorkArea]: record({buildingId: id, x: coord, y: coord}),
+  /** How a quarry shares its trips between rock and sulfur vent, as whole
+   * numbers: 1 and 3 is one trip to the rock for three to the vent. */
+  [K.setQuarryMix]: record({
+    buildingId: id,
+    stone: int(0, QUARRY_MIX_MAX),
+    sulfur: int(0, QUARRY_MIX_MAX),
+  }),
   [K.choosePolicy]: record({
     policy: oneOf([
       Policy.guilds,
