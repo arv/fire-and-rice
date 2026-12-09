@@ -41,6 +41,7 @@ export const arrearsNewsSlice = defineSlice(
   'policies.arrearsNews',
   dict(TOLD),
   () => new Map<Owner, {tick: number; unpaid: boolean}>(),
+  {addedLater: true},
 );
 
 /** Tell each seat that has started to owe since it was last told. */

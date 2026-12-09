@@ -13,22 +13,13 @@
  * Rice is also counted toward the year's harvest tally (harvestTally.ts).
  */
 import {SPOIL_NEWS_GAP_TICKS, SPOIL_TICKS} from '../defs/economy.ts';
-import {addGoods, GOOD_DEFS, goodCount, goodEntries} from '../defs/goods.ts';
+import {addGoods, GOOD_DEFS, goodCount} from '../defs/goods.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
 import {footprintCentre, footprintOf} from '../footprint.ts';
 import * as Event from '../ids/eventKindEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
-import {
-  counts,
-  dict,
-  int,
-  list,
-  num,
-  oneOf,
-  record,
-  type Infer,
-} from '../schema.ts';
+import {dict, int, list, num, oneOf, record, type Infer} from '../schema.ts';
 import {emit, type Building, type World} from '../world.ts';
 import {noteRotted} from './harvestTally.ts';
 import {bookings, isStore, reserved, type Bookings} from './logisticsJobs.ts';
@@ -52,14 +43,20 @@ export const spoilageSlice = defineSlice(
   () => new Map<number, Batch[]>(),
 );
 
-const NEWS = record({
-  /** The tick from which what is pending may be told. */
-  due: int(0),
-  pending: counts<GoodId>(),
+const LOSS = record({
+  good: oneOf(FOOD),
+  n: int(1),
   /** Where the last of it went bad. */
   buildingId: int(),
   x: num(),
   y: num(),
+});
+
+const NEWS = record({
+  /** The tick from which what is pending may be told. */
+  due: int(0),
+  /** One for each food gone bad since the seat was last told. */
+  pending: list(LOSS),
 });
 type News = Infer<typeof NEWS>;
 
@@ -68,40 +65,28 @@ export const spoilNewsSlice = defineSlice(
   'spoilage.news',
   dict(NEWS),
   () => new Map<Owner, News>(),
+  {addedLater: true},
 );
 
 function noteSpoiled(world: World, b: Building, good: GoodId, n: number) {
   const all = getSlice(world, spoilNewsSlice);
   let news = all.get(b.owner);
-  if (!news) {
-    all.set(b.owner, (news = {due: 0, pending: {}, buildingId: 0, x: 0, y: 0}));
-  }
-  addGoods(news.pending, good, n);
-  const at = footprintCentre(footprintOf(b));
-  news.buildingId = b.id;
-  news.x = at.x;
-  news.y = at.y;
+  if (!news) all.set(b.owner, (news = {due: 0, pending: []}));
+  const {x, y} = footprintCentre(footprintOf(b));
+  const loss = news.pending.find(l => l.good === good);
+  if (loss) Object.assign(loss, {n: loss.n + n, buildingId: b.id, x, y});
+  else news.pending.push({good, n, buildingId: b.id, x, y});
   if (good === Good.rice) noteRotted(world, b.owner, n);
 }
 
 /** Tell each seat what has gone bad, if it is time. */
 function tellSpoiled(world: World): void {
   for (const [owner, news] of getSlice(world, spoilNewsSlice)) {
-    const goods = goodEntries(news.pending);
-    if (goods.length === 0 || world.tick < news.due) continue;
-    const {buildingId, x, y} = news;
-    for (const [good, n] of goods) {
-      emit(world, {
-        kind: Event.foodSpoiled,
-        playerId: owner,
-        good,
-        n,
-        buildingId,
-        x,
-        y,
-      });
+    if (news.pending.length === 0 || world.tick < news.due) continue;
+    for (const loss of news.pending) {
+      emit(world, {kind: Event.foodSpoiled, playerId: owner, ...loss});
     }
-    news.pending = {};
+    news.pending = [];
     news.due = world.tick + SPOIL_NEWS_GAP_TICKS;
   }
 }

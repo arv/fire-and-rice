@@ -24,6 +24,7 @@ import * as Good from '../ids/goodIdEnum.ts';
 import * as PolicyId from '../ids/policyIdEnum.ts';
 import type {BuildingTypeId, EventKind} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
+import {deserializeWorld, serializeWorld} from '../save.ts';
 import {bareWorld} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
 import {placeBuilding, spawnUnit, type Building, type World} from '../world.ts';
@@ -85,11 +86,13 @@ describe('news of food gone bad', () => {
       [0, Good.rice, 7],
       [0, Good.fish, 2],
     ]);
-    // Both from the last door food went bad at, in the same second.
-    const last = told[0]!;
-    expect(told[1]!.buildingId).toBe(last.buildingId);
-    const at = [a, b, fishery].find(x => x.id === last.buildingId)!;
-    expect({x: last.x, y: last.y}).toEqual(centre(at));
+    // Each at a door it went bad at.
+    const [rice, fish] = told;
+    expect([a.id, b.id]).toContain(rice!.buildingId);
+    const paddy = rice!.buildingId === a.id ? a : b;
+    expect({x: rice!.x, y: rice!.y}).toEqual(centre(paddy));
+    expect(fish!.buildingId).toBe(fishery.id);
+    expect({x: fish!.x, y: fish!.y}).toEqual(centre(fishery));
     expect(fishery.outputs).toEqual({[Good.log]: 1});
     expect(checkLedger(v.world, mark)).toEqual([]);
   });
@@ -112,6 +115,31 @@ describe('news of food gone bad', () => {
     expect(goodCount(paddy.outputs, Good.rice)).toBe(0);
     expect(told.map(e => e.n)).toEqual([2, 2]);
     expect(told[1]!.tick).toBe(told[0]!.tick + SPOIL_NEWS_GAP_TICKS);
+  });
+
+  it('leads each food to the door it last went bad at', () => {
+    const v = noCarriers();
+    const paddy = built(v, B.ricePaddy, 8, 6);
+    const fishery = built(v, B.fishery, 8, -12);
+    // Rice and fish go bad a few seconds apart, both within the gap after
+    // a first loss, so they are told together.
+    paddy.outputs = {[Good.rice]: 1};
+    const told = listen(v.world, Event.foodSpoiled, 10 * TICKS_PER_SECOND);
+    paddy.outputs[Good.rice] = 2;
+    listen(v.world, Event.foodSpoiled, 5 * TICKS_PER_SECOND, told);
+    fishery.outputs = {[Good.fish]: 1};
+    listen(
+      v.world,
+      Event.foodSpoiled,
+      SPOIL_TICKS + SPOIL_NEWS_GAP_TICKS,
+      told,
+    );
+    expect(told.map(e => [e.good, e.n, e.buildingId])).toEqual([
+      [Good.rice, 1, paddy.id],
+      [Good.rice, 1, paddy.id],
+      [Good.fish, 1, fishery.id],
+    ]);
+    expect({x: told[1]!.x, y: told[1]!.y}).toEqual(centre(paddy));
   });
 
   it('tells nobody when nothing went bad', () => {
@@ -222,5 +250,24 @@ describe('the year’s rice', () => {
     const v = noCarriers();
     v.world.tick = YEAR_TICKS - 1;
     expect(listen(v.world, Event.harvestTally, 2)).toEqual([]);
+  });
+});
+
+describe('a save from before the news', () => {
+  it('loads, with nothing yet to tell and nothing counted', () => {
+    const {world} = unpaidArmy();
+    listen(world, Event.stipendsUnpaid, minutes(1));
+    const file = JSON.parse(serializeWorld(world)) as {
+      world: {slices: Record<string, unknown>};
+    };
+    const added = ['harvestTally', 'spoilage.news', 'policies.arrearsNews'];
+    for (const name of added) {
+      expect(file.world.slices[name]).toBeDefined();
+      delete file.world.slices[name];
+    }
+    const loaded = deserializeWorld(JSON.stringify(file));
+    for (const name of added) {
+      expect(loaded.slices.get(name)).toEqual(new Map());
+    }
   });
 });

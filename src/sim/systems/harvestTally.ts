@@ -20,6 +20,7 @@ export const harvestTallySlice = defineSlice(
   'harvestTally',
   dict(TALLY),
   () => new Map<Owner, Infer<typeof TALLY>>(),
+  {addedLater: true},
 );
 
 function tallyOf(world: World, owner: Owner): Infer<typeof TALLY> {
