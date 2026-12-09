@@ -40,6 +40,9 @@ export const HEAVY_FOOD_ON_HAND = 2;
 
 /** Food waiting outside a storehouse longer than this spoils. */
 export const SPOIL_TICKS = minutes(2);
+/** Food that spoils within this of the last news of it is told in one
+ * piece when the time is up. */
+export const SPOIL_NEWS_GAP_TICKS = seconds(60);
 
 /** A building idle this long raises an alert. */
 export const IDLE_ALERT_TICKS = seconds(60);

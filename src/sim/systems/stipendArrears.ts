@@ -5,12 +5,15 @@
  * so that none of those has to import policies.ts.
  *
  * While a seat owes a whole rice, all its soldiers deal less damage, do not
- * heal and gain no ranks (Erik, 2026-12-01: "Army fights weaker").
+ * heal and gain no ranks (Erik, 2026-12-01: "Army fights weaker"). The seat
+ * is told when it starts to owe: once each time, and not again until a
+ * while after the last.
  */
-import {STIPEND_SHARES} from '../defs/policies.ts';
+import {STIPEND_NEWS_GAP_TICKS, STIPEND_SHARES} from '../defs/policies.ts';
+import * as Event from '../ids/eventKindEnum.ts';
 import type {Owner} from '../ids/types.ts';
-import {dict, int} from '../schema.ts';
-import type {World} from '../world.ts';
+import {bool, dict, int, record} from '../schema.ts';
+import {emit, type World} from '../world.ts';
 import {defineSlice, getSlice} from './system.ts';
 
 /** By seat: stipends earned and not yet paid, in shares of a rice. */
@@ -29,4 +32,33 @@ export function stipendOwed(world: World, owner: Owner): number {
 
 export function isUnpaid(world: World, owner: Owner): boolean {
   return stipendOwed(world, owner) > 0;
+}
+
+const TOLD = record({tick: int(0), unpaid: bool()});
+
+/** By seat: when it was last told of arrears, and whether it still owes. */
+export const arrearsNewsSlice = defineSlice(
+  'policies.arrearsNews',
+  dict(TOLD),
+  () => new Map<Owner, {tick: number; unpaid: boolean}>(),
+  {addedLater: true},
+);
+
+/** Tell each seat that has started to owe since it was last told. */
+export function tellArrears(world: World): void {
+  const told = getSlice(world, arrearsNewsSlice);
+  for (const owner of getSlice(world, stipendSlice).keys()) {
+    if (!world.players[owner]?.alive) continue;
+    const owed = stipendOwed(world, owner);
+    const last = told.get(owner);
+    if (owed === 0) {
+      if (last) last.unpaid = false;
+    } else if (
+      !last ||
+      (!last.unpaid && world.tick - last.tick >= STIPEND_NEWS_GAP_TICKS)
+    ) {
+      told.set(owner, {tick: world.tick, unpaid: true});
+      emit(world, {kind: Event.stipendsUnpaid, playerId: owner, owed});
+    }
+  }
 }

@@ -42,6 +42,7 @@ import * as Upgrade from '../ids/upgradeIdEnum.ts';
 import {farmerBonus, type Post} from '../policies.ts';
 import type {Building, Unit, World} from '../world.ts';
 import {garrisonOf, isMilitary} from './garrisons.ts';
+import {noteReaped} from './harvestTally.ts';
 import {consume, produce} from './logisticsLedger.ts';
 import {reapedRice} from './submission.ts';
 
@@ -171,6 +172,7 @@ export function farm(world: World, b: Building, farmer: Unit): boolean {
   for (const [good, n] of goodEntries(PADDY_LOAD)) {
     // A vassal's lord takes its share of the rice from the field.
     const stays = good === Good.rice ? reapedRice(world, b.owner, n) : n;
+    if (good === Good.rice) noteReaped(world, b.owner, n);
     addGoods(b.outputs, good, stays);
     produce(world, b.owner, good, n);
   }

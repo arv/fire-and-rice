@@ -7,13 +7,21 @@
  * batches, oldest first, and squares them with the count as goods come and
  * go: what has gone is taken to be the oldest. A load a carrier is on the
  * way to fetch is not spoiled under its hands.
+ *
+ * The owner is told what went bad: at once, and what spoils soon after in
+ * one piece when SPOIL_NEWS_GAP_TICKS have passed, never a grain at a time.
+ * Rice is also counted toward the year's harvest tally (harvestTally.ts).
  */
-import {SPOIL_TICKS} from '../defs/economy.ts';
+import {SPOIL_NEWS_GAP_TICKS, SPOIL_TICKS} from '../defs/economy.ts';
 import {addGoods, GOOD_DEFS, goodCount} from '../defs/goods.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
-import type {GoodId} from '../ids/types.ts';
-import {dict, int, list, oneOf, record, type Infer} from '../schema.ts';
-import type {Building, World} from '../world.ts';
+import {footprintCentre, footprintOf} from '../footprint.ts';
+import * as Event from '../ids/eventKindEnum.ts';
+import * as Good from '../ids/goodIdEnum.ts';
+import type {GoodId, Owner} from '../ids/types.ts';
+import {dict, int, list, num, oneOf, record, type Infer} from '../schema.ts';
+import {emit, type Building, type World} from '../world.ts';
+import {noteRotted} from './harvestTally.ts';
 import {bookings, isStore, reserved, type Bookings} from './logisticsJobs.ts';
 import {consume} from './logisticsLedger.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
@@ -34,6 +42,55 @@ export const spoilageSlice = defineSlice(
   dict(list(BATCH)),
   () => new Map<number, Batch[]>(),
 );
+
+const LOSS = record({
+  good: oneOf(FOOD),
+  n: int(1),
+  /** Where the last of it went bad. */
+  buildingId: int(),
+  x: num(),
+  y: num(),
+});
+
+const NEWS = record({
+  /** The tick from which what is pending may be told. */
+  due: int(0),
+  /** One for each food gone bad since the seat was last told. */
+  pending: list(LOSS),
+});
+type News = Infer<typeof NEWS>;
+
+/** By seat: food gone bad that it has not yet been told of. */
+export const spoilNewsSlice = defineSlice(
+  'spoilage.news',
+  dict(NEWS),
+  () => new Map<Owner, News>(),
+  {addedLater: true},
+);
+
+function noteSpoiled(world: World, b: Building, good: GoodId, n: number) {
+  const all = getSlice(world, spoilNewsSlice);
+  let news = all.get(b.owner);
+  if (!news) all.set(b.owner, (news = {due: 0, pending: []}));
+  const {x, y} = footprintCentre(footprintOf(b));
+  const loss = news.pending.find(l => l.good === good);
+  if (loss) Object.assign(loss, {n: loss.n + n, buildingId: b.id, x, y});
+  else news.pending.push({good, n, buildingId: b.id, x, y});
+  if (good === Good.rice) noteRotted(world, b.owner, n);
+}
+
+/** Tell each seat what has gone bad, if it is time. */
+function tellSpoiled(world: World): void {
+  for (const [owner, news] of getSlice(world, spoilNewsSlice)) {
+    if (!world.players[owner]?.alive) news.pending = [];
+    if (news.pending.length === 0 || world.tick < news.due) continue;
+    for (const loss of news.pending) {
+      emit(world, {kind: Event.foodSpoiled, playerId: owner, ...loss});
+    }
+    news.pending = [];
+    news.due = world.tick + SPOIL_NEWS_GAP_TICKS;
+  }
+}
 
 /** Add what has been put out since last looked, and take what has gone off
  * the oldest. */
@@ -76,6 +133,7 @@ function spoil(
     batch.n -= lost;
     addGoods(b.outputs, batch.good, -lost);
     consume(world, b.owner, batch.good, lost);
+    noteSpoiled(world, b, batch.good, lost);
   }
   for (let i = batches.length - 1; i >= 0; i--) {
     if (batches[i]!.n === 0) batches.splice(i, 1);
@@ -101,12 +159,13 @@ function tickSpoilage(world: World): void {
     else ages.delete(b.id);
     b.spoilTick = batches.length > 0 ? batches[0]!.since + SPOIL_TICKS : -1;
   }
+  if (second) tellSpoiled(world);
 }
 
 export function spoilageSystem(): System {
   return {
     name: 'spoilage',
-    slices: [spoilageSlice],
+    slices: [spoilageSlice, spoilNewsSlice],
     tick: tickSpoilage,
     buildingRemoved(world, building) {
       getSlice(world, spoilageSlice).delete(building.id);

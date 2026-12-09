@@ -14,6 +14,9 @@ export const submissionOffered = 12 as const;
 export const playerDefeated = 13 as const;
 export const matchOver = 14 as const;
 export const teaCeremony = 15 as const;
+export const foodSpoiled = 16 as const;
+export const stipendsUnpaid = 17 as const;
+export const harvestTally = 18 as const;
 
 export type underAttack = typeof underAttack;
 export type buildingCompleted = typeof buildingCompleted;
@@ -30,3 +33,6 @@ export type submissionOffered = typeof submissionOffered;
 export type playerDefeated = typeof playerDefeated;
 export type matchOver = typeof matchOver;
 export type teaCeremony = typeof teaCeremony;
+export type foodSpoiled = typeof foodSpoiled;
+export type stipendsUnpaid = typeof stipendsUnpaid;
+export type harvestTally = typeof harvestTally;
