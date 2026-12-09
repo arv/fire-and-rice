@@ -172,8 +172,8 @@ export class Ground {
       // neighbours change too.
       for (const n of around(map, i)) this.#paint(n);
     }
+    this.#site.refresh(tiles);
     if (list.length === 0) return;
-    this.#site.refresh();
     this.#colours.needsUpdate = true;
     this.#bare.needsUpdate = true;
     if (moved) {

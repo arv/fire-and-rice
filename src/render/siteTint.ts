@@ -9,7 +9,6 @@
  * wet tile, too small for a paddy, is not.
  */
 import * as THREE from 'three';
-import {inBounds, tileIdx} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {MAX_SPREAD, ROCK_REACH} from '../sim/defs/terrain.ts';
 import {givesWayToBuilding, groundTakes} from '../sim/footprint.ts';
@@ -18,7 +17,7 @@ import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Site from '../sim/ids/siteRuleEnum.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import type {BuildingTypeId as BuildingType} from '../sim/ids/types.ts';
-import {inPlayArea, isCoast, type MapView} from '../sim/map.ts';
+import {playMax, playMin, type MapView} from '../sim/map.ts';
 import {forEachReachTile} from '../sim/workArea.ts';
 
 /** Bytes a tile: whether a footprint the ground takes covers it, and how
@@ -29,44 +28,20 @@ const YES = 255;
 /** How good a place is a shore with no fish in reach. */
 const POOR = 90;
 
-type Matches = (i: number) => boolean;
+/** More than there are kinds of ground or of what lies on it. */
+const KINDS = 16;
 
-/** What a footprint's ground must be: each of its tiles, and the tile it is
- * placed by (its top-left). */
-interface Rule {
-  each?: Matches;
-  anchor?: Matches;
-}
+const TERRAINS: readonly number[] = Object.values(Terrain);
+const NODES: readonly number[] = Object.values(Node);
 
-function ruleOf(map: MapView, type: BuildingType): Rule | null {
-  const {site, size: side} = buildingDef(type);
-  const {terrain, node} = map;
-  switch (site) {
-    case Site.wetFlat:
-      return {each: i => terrain[i] === Terrain.wetFlat};
-    case Site.hillside:
-      return {each: i => terrain[i] === Terrain.hillside};
-    case Site.onIronSand:
-      return {each: i => node[i] === Node.ironSand};
-    // Water, or the coast, on a tile along any side of it or on a corner.
-    case Site.byWater:
-      return {
-        anchor: ring(map, side, i => terrain[i] === Terrain.water),
-      };
-    case Site.coast:
-      return {anchor: ring(map, side, i => isCoast(map, i))};
-    // In the area the quarry works, round its tile.
-    case Site.onRock:
-      return {
-        anchor: inArea(
-          map,
-          ROCK_REACH,
-          i => node[i] === Node.rock || node[i] === Node.sulfurVent,
-        ),
-      };
-    default:
-      return null;
-  }
+/** Scratch grids, a byte a tile, kept from one call to the next. */
+let takesGrid: Uint8Array = new Uint8Array(0);
+let reachGrid: Uint8Array = new Uint8Array(0);
+let fishGrid: Uint8Array = new Uint8Array(0);
+let wetSums: Int32Array = new Int32Array(0);
+
+function scratch(grid: Uint8Array, tiles: number): Uint8Array {
+  return grid.length === tiles ? grid : new Uint8Array(tiles);
 }
 
 /**
@@ -79,52 +54,109 @@ export function siteGround(
   type: BuildingType,
   out: Uint8Array,
 ): boolean {
-  const rule = ruleOf(map, type);
-  if (!rule) return false;
   const def = buildingDef(type);
+  const {site} = def;
+  if (
+    site !== Site.wetFlat &&
+    site !== Site.hillside &&
+    site !== Site.onIronSand &&
+    site !== Site.byWater &&
+    site !== Site.coast &&
+    site !== Site.onRock
+  ) {
+    return false;
+  }
   const side = def.size;
   const spread = MAX_SPREAD[side]!;
-  const {size, terrain, node, height} = map;
-  const sand = def.site === Site.onIronSand;
-  const takes = (x: number, y: number): boolean => {
-    if (!inPlayArea(map, x, y)) return false;
-    const i = tileIdx(x, y, size);
-    if (map.buildingAt[i] !== -1) return false;
-    // A pit stands on its sand, wherever it lies.
-    if (sand && node[i] === Node.ironSand) return true;
-    return (
-      groundTakes(side, terrain[i]!) &&
-      givesWayToBuilding(node[i]!, terrain[i]!) &&
-      (rule.each?.(i) ?? true)
+  const {size, terrain, node, height, buildingAt} = map;
+  const tiles = size * size;
+  const lo = playMin(map);
+  const hi = playMax(map);
+
+  // What each ground and what lies on it allow, asked once rather than a
+  // tile at a time: the answers depend on the kinds alone.
+  const ground = new Uint8Array(KINDS);
+  const givesWay = new Uint8Array(KINDS * KINDS);
+  for (const t of TERRAINS) {
+    ground[t] = groundTakes(side, t) ? 1 : 0;
+    for (const n of NODES) {
+      givesWay[n * KINDS + t] = givesWayToBuilding(n, t) ? 1 : 0;
+    }
+  }
+  if (site === Site.wetFlat || site === Site.hillside) {
+    const wanted = site === Site.wetFlat ? Terrain.wetFlat : Terrain.hillside;
+    for (let t = 0; t < KINDS; t++) if (t !== wanted) ground[t] = 0;
+  }
+
+  // Which tiles take it: in play, free, and the ground its rule asks for
+  // under every tile.
+  const takes = (takesGrid = scratch(takesGrid, tiles));
+  takes.fill(0);
+  for (let y = lo; y < hi; y++) {
+    for (let x = lo; x < hi; x++) {
+      const i = y * size + x;
+      if (buildingAt[i] !== -1) continue;
+      const t = terrain[i]!;
+      const n = node[i]!;
+      // A pit stands on its sand, wherever it lies.
+      const ok =
+        site === Site.onIronSand
+          ? n === Node.ironSand
+          : ground[t] === 1 && givesWay[n * KINDS + t] === 1;
+      if (ok) takes[i] = 1;
+    }
+  }
+
+  // The rule round it: rock in the quarry's area (spread out from each rock,
+  // as rocks are few: an area is symmetric), fish in a fishery's.
+  const rock = site === Site.onRock;
+  const reach = rock ? (reachGrid = scratch(reachGrid, tiles)) : null;
+  if (reach) {
+    stamp(
+      map,
+      ROCK_REACH,
+      reach,
+      n => n === Node.rock || n === Node.sulfurVent,
     );
-  };
+  }
   const fish =
     type === BuildingTypeId.fishery
-      ? inArea(map, def.radius, i => node[i] === Node.fish)
+      ? (fishGrid = scratch(fishGrid, tiles))
       : null;
+  if (fish) stamp(map, def.radius, fish, n => n === Node.fish);
+  const shore =
+    site === Site.byWater || site === Site.coast
+      ? (wetSums = waterSums(map, site === Site.coast, wetSums))
+      : null;
+
   out.fill(0);
   for (let y = 0; y + side <= size; y++) {
     for (let x = 0; x + side <= size; x++) {
-      const at = tileIdx(x, y, size);
-      if (rule.anchor && !rule.anchor(at)) continue;
+      const at = y * size + x;
+      if (reach && reach[at] === 0) continue;
       let ok = true;
       let low = Infinity;
       let high = -Infinity;
       for (let ty = y; ok && ty < y + side; ty++) {
         for (let tx = x; ok && tx < x + side; tx++) {
-          ok = takes(tx, ty);
-          const h = height[tileIdx(tx, ty, size)]!;
-          low = Math.min(low, h);
-          high = Math.max(high, h);
+          const i = ty * size + tx;
+          ok = takes[i] === 1;
+          const h = height[i]!;
+          if (h < low) low = h;
+          if (h > high) high = h;
         }
       }
       if (!ok || high - low > spread) continue;
-      const good = fish && !fish(at) ? POOR : YES;
+      // Water, or the coast, under it or on a tile along a side or a corner.
+      if (shore && !boxHas(shore, size, x - 1, y - 1, x + side, y + side)) {
+        continue;
+      }
+      const good = fish && fish[at] === 0 ? POOR : YES;
       for (let ty = y; ty < y + side; ty++) {
         for (let tx = x; tx < x + side; tx++) {
-          const i = tileIdx(tx, ty, size) * SITE_BYTES;
+          const i = (ty * size + tx) * SITE_BYTES;
           out[i] = YES;
-          out[i + 1] = Math.max(out[i + 1]!, good);
+          if (good > out[i + 1]!) out[i + 1] = good;
         }
       }
     }
@@ -132,38 +164,67 @@ export function siteGround(
   return true;
 }
 
-/** Whether a match lies in the ring of tiles round a footprint of `side`
- * placed by a tile, or under it. Worked out once for the whole map, by
- * spreading out from each match to the footprints that have it so. */
-function ring(map: MapView, side: number, matches: Matches): Matches {
-  const {size} = map;
-  const reached = new Uint8Array(size * size);
-  for (let i = 0; i < reached.length; i++) {
-    if (!matches(i)) continue;
-    const x = i % size;
-    const y = (i / size) | 0;
-    for (let ay = y - side; ay <= y + 1; ay++) {
-      for (let ax = x - side; ax <= x + 1; ax++) {
-        if (inBounds(ax, ay, size)) reached[tileIdx(ax, ay, size)] = 1;
-      }
+/**
+ * How many tiles of water (or, for `coast`, of the sea) lie above and left of
+ * each corner: (size + 1)² sums, so that any square's count is four reads.
+ */
+function waterSums(map: MapView, coast: boolean, sums: Int32Array): Int32Array {
+  const {size, terrain, sea} = map;
+  const across = size + 1;
+  const out =
+    sums.length === across * across ? sums : new Int32Array(across * across);
+  for (let y = 0; y < size; y++) {
+    let row = 0;
+    for (let x = 0; x < size; x++) {
+      const i = y * size + x;
+      if (terrain[i] === Terrain.water && (!coast || sea[i] === 1)) row++;
+      out[(y + 1) * across + x + 1] = out[y * across + x + 1]! + row;
     }
   }
-  return i => reached[i] === 1;
+  return out;
 }
 
-/** Whether a match lies in the work area of `radius` round a tile
- * (workArea.ts). Worked out the same way: an area is symmetric. */
-function inArea(map: MapView, radius: number, matches: Matches): Matches {
-  const {size} = map;
-  const reached = new Uint8Array(size * size);
-  for (let i = 0; i < reached.length; i++) {
-    if (!matches(i)) continue;
+/** Whether any is counted in the square from (x0, y0) to (x1, y1), corners
+ * included, clipped to the map. */
+function boxHas(
+  sums: Int32Array,
+  size: number,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+): boolean {
+  const across = size + 1;
+  const left = Math.max(0, x0);
+  const top = Math.max(0, y0);
+  const right = Math.min(size, x1 + 1);
+  const bottom = Math.min(size, y1 + 1);
+  return (
+    sums[bottom * across + right]! -
+      sums[top * across + right]! -
+      sums[bottom * across + left]! +
+      sums[top * across + left]! >
+    0
+  );
+}
+
+/** Mark in `grid` every tile within the work area of `radius` (workArea.ts)
+ * of a tile whose node matches. */
+function stamp(
+  map: MapView,
+  radius: number,
+  grid: Uint8Array,
+  matches: (node: number) => boolean,
+): void {
+  const {size, node} = map;
+  grid.fill(0);
+  for (let i = 0; i < grid.length; i++) {
+    if (!matches(node[i]!)) continue;
     const centre = {x: i % size, y: (i / size) | 0};
     forEachReachTile(size, centre, radius, (_x, _y, at) => {
-      reached[at] = 1;
+      grid[at] = 1;
     });
   }
-  return i => reached[i] === 1;
 }
 
 /** The picture the ground's shader reads the wash from (groundTexture.ts),
@@ -178,10 +239,19 @@ export class SiteTint {
   #map: MapView;
   #bytes: Uint8Array<ArrayBuffer>;
   #type: BuildingType | null = null;
+  /** The grids the picture was worked out from, as they were then. */
+  #terrain: Uint8Array;
+  #node: Uint8Array;
+  #buildingAt: Int32Array;
+  #height: Float32Array;
 
   constructor(map: MapView) {
     this.#map = map;
     this.#bytes = new Uint8Array(map.size * map.size * SITE_BYTES);
+    this.#terrain = map.terrain.slice();
+    this.#node = map.node.slice();
+    this.#buildingAt = map.buildingAt.slice();
+    this.#height = map.height.slice();
     const texture = new THREE.DataTexture(
       this.#bytes,
       map.size,
@@ -200,18 +270,46 @@ export class SiteTint {
   hold(type: BuildingType | null): void {
     if (type === this.#type) return;
     this.#type = type;
-    this.refresh();
+    this.#work();
   }
 
-  /** The map changed: work the picture out again, if one is shown. */
-  refresh(): void {
-    const shown =
-      this.#type !== null && siteGround(this.#map, this.#type, this.#bytes);
-    this.uniforms.uSiteShow.value = shown ? 1 : 0;
-    if (shown) this.uniforms.uSite.value.needsUpdate = true;
+  /** These tiles changed (all of them when null): work the picture out
+   * again if one is shown and they changed what it is made from. Trails
+   * and the like do not. */
+  refresh(tiles: readonly number[] | null): void {
+    if (this.#type === null) return;
+    if (tiles === null || this.#moved(tiles)) this.#work();
   }
 
   dispose(): void {
     this.uniforms.uSite.value.dispose();
+  }
+
+  #moved(tiles: readonly number[]): boolean {
+    const map = this.#map;
+    for (const i of tiles) {
+      if (
+        map.terrain[i] !== this.#terrain[i] ||
+        map.node[i] !== this.#node[i] ||
+        map.buildingAt[i] !== this.#buildingAt[i] ||
+        map.height[i] !== this.#height[i]
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  #work(): void {
+    const map = this.#map;
+    const shown =
+      this.#type !== null && siteGround(map, this.#type, this.#bytes);
+    this.uniforms.uSiteShow.value = shown ? 1 : 0;
+    if (!shown) return;
+    this.uniforms.uSite.value.needsUpdate = true;
+    this.#terrain.set(map.terrain);
+    this.#node.set(map.node);
+    this.#buildingAt.set(map.buildingAt);
+    this.#height.set(map.height);
   }
 }

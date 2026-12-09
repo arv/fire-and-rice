@@ -14,7 +14,7 @@ import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import type {BuildingTypeId as BuildingType} from '../sim/ids/types.ts';
 import {generateMap} from '../sim/mapGen.ts';
 import {forEachReachTile} from '../sim/workArea.ts';
-import {SITE_BYTES, siteGround} from './siteTint.ts';
+import {SITE_BYTES, siteGround, SiteTint} from './siteTint.ts';
 
 const {map} = generateMap(new Rng(7), 112, 2);
 // Some ground taken, as by buildings standing.
@@ -115,5 +115,27 @@ describe('the ground a building in hand needs', () => {
     const out = new Uint8Array(map.size * map.size * SITE_BYTES);
     expect(siteGround(map, B.woodcutter, out)).toBe(false);
     expect(out.every(b => b === 0)).toBe(true);
+  });
+
+  it('is worked out again when the ground changes, not when a trail does', () => {
+    const own = generateMap(new Rng(7), 112, 2).map;
+    const tint = new SiteTint(own);
+    tint.hold(B.ricePaddy);
+    const {uSite, uSiteShow} = tint.uniforms;
+    expect(uSiteShow.value).toBe(1);
+    const bytes = uSite.value.image.data as Uint8Array;
+    const i = bytes.findIndex((b, at) => at % SITE_BYTES === 0 && b === 255);
+    const tile = i / SITE_BYTES;
+    const version = uSite.value.version;
+    own.pathLevel[tile] = 3;
+    tint.refresh([tile]);
+    expect(uSite.value.version).toBe(version);
+    own.buildingAt[tile] = 1;
+    tint.refresh([tile]);
+    expect(uSite.value.version).toBeGreaterThan(version);
+    expect(bytes[i]).toBe(0);
+    tint.hold(null);
+    expect(uSiteShow.value).toBe(0);
+    tint.dispose();
   });
 });
