@@ -23,7 +23,7 @@ export const SETTINGS_KEY = 'serf-view';
 export const DEFAULT_SETTINGS: ViewSettings = {
   showFps: false,
   look: 'float',
-  captureMouse: false,
+  captureMouse: true,
 };
 
 /** What was stored, with anything missing or wrong left at its default. */

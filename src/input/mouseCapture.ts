@@ -88,11 +88,12 @@ if (import.meta.hot) {
  * and that is measured off the real cursor before the lock (see
  * #calibrate) rather than guessed at.
  *
- * So it is the player's choice, in the settings (viewSettings.ts,
- * captureMouse), and off until they make it: the system's own cursor never
- * lags, and this one can. Turned on, full screen is when it applies: asking
- * for the whole screen is asking to play with the whole screen, and in a
- * window the pointer has somewhere else to be.
+ * So it is on by default and the player may turn it off, in the settings
+ * (viewSettings.ts, captureMouse): with a GPU to spare it plays as well as
+ * the real cursor, and on a machine that cannot keep the frame rate up the
+ * system's own cursor, which never lags, is one checkbox away. Full screen
+ * is when it applies: asking for the whole screen is asking to play with the
+ * whole screen, and in a window the pointer has somewhere else to be.
  *
  * Esc is the other platform question, and it is already answered: the
  * browser exits a pointer lock on Esc the way it exits fullscreen, and
