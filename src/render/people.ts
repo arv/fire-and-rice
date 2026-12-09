@@ -495,6 +495,7 @@ export class People {
             ? prev.tick
             : latest.tick,
           dt,
+          count + latest.aux[row + secondCountAt]!,
         ) ?? null;
       // What it won lies where it worked: it takes it up there.
       const taking = action === UnitAction.pickUp && pile === Pile.ground;

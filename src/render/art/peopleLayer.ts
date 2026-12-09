@@ -1464,7 +1464,7 @@ export class PeopleLayer {
       this.#local.scale(this.#scale.setScalar(METRES_PER_TILE * size));
       // In the hand, or between it and the pile: only the load that is
       // changing hands.
-      const hands = load.handled ? unit.hands : undefined;
+      const hands = load.handled && !unit.hands?.empty ? unit.hands : undefined;
       const slot = hands?.slots[load.k];
       const handled = !!slot && (hands!.hoist > 0 || hands!.taken < 1);
       if (handled) {
