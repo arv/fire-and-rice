@@ -477,7 +477,7 @@ class MouseCapture {
       },
       {signal},
     );
-    doc.defaultView?.addEventListener('resize', () => this.#measure(), {
+    doc.defaultView?.addEventListener('resize', () => this.#resized(), {
       signal,
     });
     doc.addEventListener('pointerlockchange', () => this.#lockChanged(), {
@@ -766,8 +766,13 @@ class MouseCapture {
       }
       case 'pointerup': {
         const target = this.#held ?? this.#aim();
+        const wasHeld = this.#held !== null;
         this.#held = null;
         this.#send(raw, 'pointerup', target);
+        // A held press crossed nothing (see #hover), so the cursor may have
+        // been dragged well away from what it last hovered. Catch up now,
+        // not on a move that may not come.
+        if (wasHeld && this.#on) this.#hover();
         break;
       }
       case 'mousedown': {
@@ -882,6 +887,17 @@ class MouseCapture {
     this.#owedX += travelX;
     this.#owedY += travelY;
     this.#place();
+  }
+
+  /** A window that shrank under the cursor leaves it outside: bring it back
+   * in, and say what it now stands over. */
+  #resized(): void {
+    this.#measure();
+    this.#x = slide(this.#x, 0, this.#w);
+    this.#y = slide(this.#y, 0, this.#h);
+    if (!this.#on) return;
+    this.#place();
+    this.#hover();
   }
 
   /** The window's size, taken once rather than per move. */
