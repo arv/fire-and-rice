@@ -37,7 +37,17 @@ const KEYS = [
 ];
 const keys = query.get('keys')?.split(',') ?? KEYS;
 const columns = Number(query.get('columns') ?? 6);
-const rows = Math.ceil(keys.length / columns);
+const painted = query.has('painted');
+/** The game's painted woods, in the order makePaintedWoods gives them. */
+const NAMES = [
+  'broad 0',
+  'broad 1',
+  'broad 2',
+  'black pine',
+  'cedar',
+  'bamboo',
+];
+const rows = Math.ceil((painted ? NAMES.length : keys.length) / columns);
 const gap = Number(query.get('gap') ?? 9);
 
 const canvas = document.getElementById('canvas') as HTMLCanvasElement;
@@ -115,7 +125,7 @@ const loader = new GLTFLoader();
 const facts: Record<string, unknown>[] = [];
 const labels: [HTMLElement, THREE.Vector3][] = [];
 await Promise.all(
-  (query.has('painted') ? [] : keys).map(async (key, i) => {
+  (painted ? [] : keys).map(async (key, i) => {
     const gltf = await loader.loadAsync(
       `/art/PolygonSamuraiEmpire/Models/ENV/${key}.glb`,
     );
@@ -165,15 +175,7 @@ await Promise.all(
   }),
 );
 
-const NAMES = [
-  'broad 0',
-  'broad 1',
-  'broad 2',
-  'black pine',
-  'cedar',
-  'bamboo',
-];
-if (query.has('painted')) {
+if (painted) {
   const woods = makePaintedWoods();
   const material = leafMaterial(woods.sheet);
   for (const [i, geometry] of woods.trees.entries()) {
