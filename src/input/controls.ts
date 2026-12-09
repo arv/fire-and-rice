@@ -254,11 +254,12 @@ export class Controls {
   #reachAt = 0;
   #refreshedAt = 0;
   /** After Send out: the soldiers who were already outside, how many are
-   * coming out, the selection made of those out so far, and until when to
-   * wait for the rest. */
+   * coming out, those who have (dead since or not), the selection made of
+   * them, and until when to wait for the rest. */
   #sally: {
     before: Set<EntityId>;
     coming: number;
+    out: Set<EntityId>;
     picked: readonly EntityId[];
     until: number;
   } | null = null;
@@ -542,6 +543,7 @@ export class Controls {
     this.#sally = {
       before: new Set(this.#ownSoldiers()),
       coming: inside,
+      out: new Set(),
       picked: selectedUnits(),
       until: performance.now() + SALLY_MS,
     };
@@ -550,18 +552,23 @@ export class Controls {
   /** Select the soldiers who have come out since Send out. Inside, a unit
    * has no row; out, it has one that was not there before. It ends once
    * they are all out; a selection the player has changed since is theirs,
-   * and ends it too. */
+   * and ends it too. The dead drop out of the selection without that being
+   * a change (frame() takes them out). */
   #gatherSally(now: number): void {
     const sally = this.#sally!;
-    if (now > sally.until || !same(selectedUnits(), sally.picked)) {
+    const living = sally.picked.filter(id => this.#unitRow(id) !== undefined);
+    if (now > sally.until || !same(selectedUnits(), living)) {
       this.#sally = null;
       return;
     }
-    const out = this.#ownSoldiers().filter(id => !sally.before.has(id));
-    if (out.length === sally.picked.length) return;
-    this.#select(out, -1);
-    sally.picked = out;
-    if (out.length >= sally.coming) this.#sally = null;
+    const before = sally.out.size;
+    for (const id of this.#ownSoldiers()) {
+      if (!sally.before.has(id)) sally.out.add(id);
+    }
+    if (sally.out.size === before) return;
+    sally.picked = [...sally.out].filter(id => this.#unitRow(id) !== undefined);
+    this.#select(sally.picked, -1);
+    if (sally.out.size >= sally.coming) this.#sally = null;
   }
 
   /** Whether a plain click is an order just now. The minimap asks before it

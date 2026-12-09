@@ -237,6 +237,11 @@ function harness(canOrder = true, faceHome?: () => void) {
       };
     },
     unit: (id: EntityId) => world.units.get(id)!,
+    /** A unit is gone from the map: dead and buried. */
+    gone(id: EntityId): void {
+      world.units.delete(id);
+      publish();
+    },
     lit: () => lit,
     map,
     publish,
@@ -578,6 +583,18 @@ describe('send out', () => {
     h.man(19, 21);
     h.controls.frame(++now);
     expect(selectedUnits()).toEqual([h.outside]);
+  });
+
+  it('goes on gathering when one who came out dies', () => {
+    const h = garrisoned();
+    h.key('o');
+    const first = h.man(19, 20);
+    h.controls.frame(++now);
+    h.gone(first);
+    h.controls.frame(++now);
+    const second = h.man(19, 21);
+    h.controls.frame(++now);
+    expect(selectedUnits()).toEqual([second]);
   });
 
   it('gives up on those who never come out', () => {
