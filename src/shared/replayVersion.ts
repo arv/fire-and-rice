@@ -147,7 +147,11 @@
  * rock was out of reach, so a quarry in reach of both never worked sulfur;
  * now every quarry opens at one to one (Erik, 2026-12-09).
  *
+ * 140: the town tells its owner what it lost: food gone bad at doors,
+ * stipends fallen into arrears, and as spring comes the year's rice. New
+ * slices hold what has not been told yet and the tally's counts.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 139;
+export const REPLAY_VERSION = 140;
