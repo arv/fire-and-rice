@@ -48,6 +48,7 @@ export function QuarryMixSection(props: {
         <div class="shares">
           <span>Stone</span>
           <TipButton
+            aria-label="Stone share: one less"
             tip="One less to the rock."
             inactive={stone() === 0 || (stone() === 1 && sulfur() === 0)}
             onClick={() => set(stone() - 1, sulfur())}
@@ -56,6 +57,7 @@ export function QuarryMixSection(props: {
           </TipButton>
           <b>{stone()}</b>
           <TipButton
+            aria-label="Stone share: one more"
             tip="One more to the rock."
             inactive={stone() === QUARRY_MIX_MAX}
             onClick={() => set(stone() + 1, sulfur())}
@@ -65,6 +67,7 @@ export function QuarryMixSection(props: {
           <span class="sep">:</span>
           <span>Sulfur</span>
           <TipButton
+            aria-label="Sulfur share: one less"
             tip="One less to the vent."
             inactive={sulfur() === 0 || (sulfur() === 1 && stone() === 0)}
             onClick={() => set(stone(), sulfur() - 1)}
@@ -73,6 +76,7 @@ export function QuarryMixSection(props: {
           </TipButton>
           <b>{sulfur()}</b>
           <TipButton
+            aria-label="Sulfur share: one more"
             tip="One more to the vent."
             inactive={sulfur() === QUARRY_MIX_MAX}
             onClick={() => set(stone(), sulfur() + 1)}
