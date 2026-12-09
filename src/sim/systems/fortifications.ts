@@ -55,6 +55,7 @@ import {
   enterGarrison,
   garrisonOf,
   isMilitary,
+  isSoldier,
   leaveGarrison,
 } from './garrisons.ts';
 import {consume} from './logisticsLedger.ts';
@@ -136,6 +137,21 @@ export function applyUngarrison(
     .sort((a, z) => z.hp / z.maxHp - a.hp / a.maxHp || a.id - z.id)
     .slice(0, cmd.count);
   for (const unit of out) leaveGarrison(world, unit);
+}
+
+/** Order every soldier out of every building of the seat's, as
+ * applyUngarrison would one building at a time. */
+export function applyUngarrisonAll(world: World, playerId: Owner): void {
+  for (const unit of world.units.values()) {
+    if (
+      unit.inside &&
+      isSoldier(unit) &&
+      !isDead(unit) &&
+      ownBuilding(world, playerId, unit.homeId)
+    ) {
+      leaveGarrison(world, unit);
+    }
+  }
 }
 
 /** A building is gone, and with it what its rice still fed. */

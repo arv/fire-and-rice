@@ -34,7 +34,7 @@ import {
   type World,
 } from '../world.ts';
 import {hurtUnit} from './damage.ts';
-import {unmanned} from './garrisons.ts';
+import {enterGarrison, unmanned} from './garrisons.ts';
 import {checkLedger, markLedger} from './logisticsLedger.ts';
 
 const {ashigaru, samurai, musketeer, settler} = UnitTypeId;
@@ -160,6 +160,34 @@ describe('coming out', () => {
     // They stay out until told to go back.
     run(world, 20 * 10);
     expect(insideOf(units)).toBe(0);
+  });
+
+  it('can empty every building of the seat’s at once', () => {
+    const world = bareWorld(2);
+    const garrisoned = (b: Building, owner: number, n: number): Unit[] =>
+      Array.from({length: n}, (_, i) => {
+        const u = man(world, 5 + i, 30 + owner, ashigaru, owner);
+        enterGarrison(world, u, b);
+        return u;
+      });
+    const mine = [
+      ...garrisoned(house(world, BuildingTypeId.watchtower, 10, 10), 0, 2),
+      ...garrisoned(house(world, BuildingTypeId.watchtower, 30, 10), 0, 1),
+    ];
+    const theirs = garrisoned(
+      house(world, BuildingTypeId.watchtower, 10, 30, 1),
+      1,
+      2,
+    );
+    order(world, {kind: K.ungarrisonAll});
+    expect(insideOf(mine)).toBe(0);
+    expect(insideOf(theirs)).toBe(2);
+    // Another seat's order empties only its own.
+    order(world, {kind: K.ungarrisonAll}, 1);
+    expect(insideOf(theirs)).toBe(0);
+    // They stay out until told to go back.
+    run(world, 20 * 10);
+    expect(insideOf([...mine, ...theirs])).toBe(0);
   });
 
   it('puts everyone out when the building goes', () => {
