@@ -130,10 +130,14 @@
  * alone would cost. It fetches at both doors, then brings to the nearer
  * first. It waits for no second good.
  *
- * 136: a seat can order every soldier out of all its buildings at once (a
+ * 136: musket volleys deal 80 damage (was 60), and a building with a
+ * garrison keeps 3 gunpowder (was 6), so that powder reaches musketeers
+ * (Erik, 2026-12-09).
+ *
+ * 137: a seat can order every soldier out of all its buildings at once (a
  * new command, ungarrisonAll).
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 136;
+export const REPLAY_VERSION = 137;
