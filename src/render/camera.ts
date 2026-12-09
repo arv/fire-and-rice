@@ -386,7 +386,7 @@ export class Camera {
       z += dz;
     }
     // In the same units as a held key.
-    const push = this.#edge(dtSeconds);
+    const push = this.#edge();
     if (push) {
       x += push.x;
       z += push.z;
