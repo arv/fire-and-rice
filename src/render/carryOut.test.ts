@@ -148,7 +148,7 @@ function watch(
 }
 
 describe('CarryOut', () => {
-  it('has the charcoal burner, and nobody else, bring them in his arms', () => {
+  it('has the workers of the carrying buildings, and nobody else, bring them in their arms', () => {
     expect(cradles('charcoalBurner')).toBe(true);
     expect(cradles('smelter')).toBe(true);
     expect(cradles('brewer')).toBe(true);

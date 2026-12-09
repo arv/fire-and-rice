@@ -661,19 +661,16 @@ export class Buildings implements Piles, HaulPile {
       this.#burns.set(b.id, burn);
       this.#started.set(burn, {at: now, progress01: b.progress01});
     }
-    // A building with several recipes works the one in hand, once what the
-    // last gave and took is all brought.
+    // A building with several recipes gives the one in hand, once what the
+    // last gave is all brought out. What it takes is the one in hand when the
+    // inputs leave the pile (below): the next cycle begins before the last
+    // one's goods are all brought, so the two are not told together.
     const recipe = Math.max(0, b.recipe);
-    if (
-      recipe !== burn.recipe &&
-      !burn.landed &&
-      burn.down === 0 &&
-      !burn.drawn
-    ) {
+    if (recipe !== burn.recipe && !burn.landed && burn.down === 0) {
       burn.recipe = recipe;
       burn.gives = givesOf(b.type, recipe);
-      burn.takes = takesOf(b.type, recipe);
     }
+    const next = takesOf(b.type, recipe);
     // Only a burn puts goods on that pile, in the tick it ends, when its
     // progress goes back to nothing: that tells it even where a carrier took
     // one off the pile in the same tick, which the count would hide.
@@ -688,8 +685,9 @@ export class Buildings implements Piles, HaulPile {
       if (seen && n > goodCount(seen.outputs, good)) rose = true;
     }
     // Only a burn's beginning takes logs off the input pile.
-    for (const good of new Set(burn.takes)) {
+    for (const good of new Set([...burn.takes, ...next])) {
       if (seen && goodCount(b.inputs, good) < goodCount(seen.inputs, good)) {
+        burn.takes = next;
         draw(burn, now);
         break;
       }
