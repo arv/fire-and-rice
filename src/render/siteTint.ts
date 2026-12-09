@@ -241,6 +241,7 @@ export class SiteTint {
   #type: BuildingType | null = null;
   /** The grids the picture was worked out from, as they were then. */
   #terrain: Uint8Array;
+  #sea: Uint8Array;
   #node: Uint8Array;
   #buildingAt: Int32Array;
   #height: Float32Array;
@@ -249,6 +250,7 @@ export class SiteTint {
     this.#map = map;
     this.#bytes = new Uint8Array(map.size * map.size * SITE_BYTES);
     this.#terrain = map.terrain.slice();
+    this.#sea = map.sea.slice();
     this.#node = map.node.slice();
     this.#buildingAt = map.buildingAt.slice();
     this.#height = map.height.slice();
@@ -274,8 +276,8 @@ export class SiteTint {
   }
 
   /** These tiles changed (all of them when null): work the picture out
-   * again if one is shown and they changed what it is made from. Trails
-   * and the like do not. */
+   * again if one is shown and they changed what it is made from: ground,
+   * sea, what lies there, buildings and heights. Trails do not. */
   refresh(tiles: readonly number[] | null): void {
     if (this.#type === null) return;
     if (tiles === null || this.#moved(tiles)) this.#work();
@@ -290,6 +292,7 @@ export class SiteTint {
     for (const i of tiles) {
       if (
         map.terrain[i] !== this.#terrain[i] ||
+        map.sea[i] !== this.#sea[i] ||
         map.node[i] !== this.#node[i] ||
         map.buildingAt[i] !== this.#buildingAt[i] ||
         map.height[i] !== this.#height[i]
@@ -308,6 +311,7 @@ export class SiteTint {
     if (!shown) return;
     this.uniforms.uSite.value.needsUpdate = true;
     this.#terrain.set(map.terrain);
+    this.#sea.set(map.sea);
     this.#node.set(map.node);
     this.#buildingAt.set(map.buildingAt);
     this.#height.set(map.height);

@@ -134,6 +134,13 @@ describe('the ground a building in hand needs', () => {
     tint.refresh([tile]);
     expect(uSite.value.version).toBeGreaterThan(version);
     expect(bytes[i]).toBe(0);
+    // The coast is the sea's: a harbour's ground moves with it alone.
+    tint.hold(B.harbour);
+    const harbour = uSite.value.version;
+    const fresh = [...own.sea.keys()].find(at => own.sea[at] === 1)!;
+    own.sea[fresh] = 0;
+    tint.refresh([fresh]);
+    expect(uSite.value.version).toBeGreaterThan(harbour);
     tint.hold(null);
     expect(uSiteShow.value).toBe(0);
     tint.dispose();
