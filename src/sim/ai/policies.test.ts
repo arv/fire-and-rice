@@ -350,6 +350,25 @@ describe('a warrior class', () => {
 });
 
 describe('the markets', () => {
+  it('a seat down to its castle pulls its market down once', () => {
+    const world = bareWorld(2, 96);
+    const seat = world.players[0]!;
+    seat.kind = PlayerKind.ai;
+    seat.difficulty = Difficulty.normal;
+    seat.economyPolicy = Policy.freeMarkets;
+    put(world, B.headquarters, 1, 80, 80);
+    const castle = put(world, B.castle, 0, 30, 30);
+    castle.inputs = {[Good.rice]: 5};
+    const market = put(world, B.market, 0, 40, 30);
+    const [merchant] = muster(world, 0, 41, 34, 1, U.settler);
+    market.workerId = merchant!;
+    world.tick = minutes(18);
+    const pulled = orders(world, 1).filter(
+      c => c.kind === K.demolish && c.buildingId === market.id,
+    );
+    expect(pulled).toHaveLength(1);
+  });
+
   it('free markets build a market early, guilds late, and Easy none', () => {
     const order = aiProfile(Difficulty.normal).buildOrder;
     const at = (policy: PolicyId) =>

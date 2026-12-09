@@ -887,7 +887,11 @@ export function runEconomy(ctx: AiContext): SimCommand[] {
   const stores = ctx.census.buildings.some(
     b => b.state === State.built && isStore(b),
   );
-  if (!stores) return [...reviveHands(ctx), ...giveUpMarket(ctx)];
+  if (!stores) {
+    // Pulling the market down frees its merchant too: one thing at a time.
+    const market = giveUpMarket(ctx);
+    return market.length > 0 ? market : reviveHands(ctx);
+  }
   checkAsked(ctx);
   const out = [
     ...choosePolicies(ctx),
