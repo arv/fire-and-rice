@@ -1,21 +1,19 @@
 /**
- * The game's cursors: a forged arrowhead on a lacquered shaft, gilded over
- * a button and sealed in vermilion over a figure that explains itself;
- * four arrowheads round a ring for moving a work area; and a tsuba seen
- * face on for an armed order, its four openings the reticle and a gold
- * diamond where the order lands, with the order's own HUD glyph on a
- * lacquer disc beside it.
+ * The game's cursors. The everyday ones keep the platform's shapes (the
+ * arrow, the hand over anything clickable, the arrow with a question mark
+ * over a figure that explains itself, the open and closed hand for moving
+ * a work area) in black lacquer with a gold rim. An armed order has a
+ * tsuba seen face on, its four openings the reticle and a gold diamond
+ * where the order lands, with the order's HUD glyph on a lacquer disc
+ * beside it, so the player can see which order the next click gives.
  *
  * One picture serves both cursors the game can have. The drawn one, while
  * the mouse is locked in full screen (input/mouseCapture.ts), puts the SVG
  * in the page. The system's own, everywhere else, takes it as a CSS cursor
  * through the --cur-* properties installCursors sets on the document:
- * stylesheets ask for `var(--cur-pointer, pointer)`, and the keyword after
- * the comma is both the fallback and how the drawn cursor tells which
- * shape a computed cursor meant.
- *
- * A strong dark outline round everything, so each reads on sand, on grass
- * and in a tree's shadow alike.
+ * stylesheets ask for `var(--cur-pointer, pointer)`, and the keyword that
+ * closes the value is how the drawn cursor tells which shape a computed
+ * cursor meant.
  */
 import {glyphPaths, type GlyphName} from './icons.tsx';
 
@@ -24,99 +22,95 @@ export interface CursorArt {
   svg: string;
   /** The pixel that is the pointer, from the picture's top left. */
   hot: readonly [number, number];
-  /** What a browser that cannot show the picture shows instead. */
+  /** The CSS keyword it stands for, and falls back to. */
   fallback: string;
 }
 
 const OUTLINE = '#090706';
 const GOLD = '#c99a3e';
 const GOLD_LIGHT = '#e7c06a';
-const SEAL = '#b3261e';
 const IVORY = '#f6e7c4';
 
-/** A willow-leaf blade pointing up, its tip at the origin, and its left face. */
-const BLADE =
-  'M0 0C2 4 3.8 7.4 3.7 10.2 3.6 12.2 2.3 13.9 1.5 15.2L-1.5 15.2' +
-  'C-2.3 13.9-3.6 12.2-3.7 10.2-3.8 7.4-2 4 0 0Z';
-const BLADE_LEFT =
-  'M0 0C-2 4-3.8 7.4-3.7 10.2-3.6 12.2-2.3 13.9-1.5 15.2L0 15.2Z';
-const SHAFT = 'M-1.35 17.2h2.7v9.6a1.35 1.35 0 0 1-2.7 0Z';
-const COLLAR = 'M-1.7 15h3.4v2.4h-3.4Z';
+/**
+ * The everyday shapes keep the platform's proportions, so the hand reads
+ * as a hand at a glance, but in black lacquer with a gold rim: a black
+ * outline outside the gold, so the edge holds on dark ground and light.
+ * Each part is drawn as a layer at a time across all its paths (outline,
+ * rim, body), so overlapping paths merge into one silhouette.
+ */
+const LACQUER = '#1a120d';
+const RIM = '#d9b25e';
 
-interface Metal {
-  light: string;
-  mid: string;
-  dark: string;
+interface Part {
+  d: string;
+  /** A stroked line of this width rather than a filled shape. */
+  line?: number;
 }
-const STEEL: Metal = {light: '#f4f6f7', mid: '#b9c2c8', dark: '#5d676e'};
-const GILT: Metal = {light: '#fff1c2', mid: '#e2b85a', dark: '#8f6320'};
 
-/** The arrowhead's picture is drawn at 24 by 30 and shown this much larger:
- * a slim blade reads smaller than the system's arrow at the same size. */
-const ARROW_SCALE = 7 / 6;
-
-/** The tip, in the picture's own units: (0.2, 0.3) inside a view box that
- * starts at (-6, -1.5). */
-const ARROW_HOT = [6.2 * ARROW_SCALE, 1.8 * ARROW_SCALE] as const;
-
-function arrowhead(id: string, metal: Metal, extra = ''): string {
-  const w = 24 * ARROW_SCALE;
-  const h = 30 * ARROW_SCALE;
+function lacquer(
+  w: number,
+  h: number,
+  parts: readonly Part[],
+  extra = '',
+): string {
+  const layer = (stroke: string, grow: number, fill: string): string =>
+    parts
+      .map(({d, line}) =>
+        line === undefined
+          ? `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${grow}" stroke-linejoin="round"/>`
+          : `<path d="${d}" stroke="${stroke}" stroke-width="${line + grow}" stroke-linecap="round"/>`,
+      )
+      .join('');
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="-6 -1.5 24 30" fill="none">` +
-    '<defs>' +
-    `<linearGradient id="${id}l" x1="-4" y1="2" x2="0" y2="14" gradientUnits="userSpaceOnUse">` +
-    `<stop offset="0" stop-color="${metal.light}"/><stop offset="1" stop-color="${metal.mid}"/></linearGradient>` +
-    `<linearGradient id="${id}r" x1="0" y1="2" x2="4" y2="14" gradientUnits="userSpaceOnUse">` +
-    `<stop offset="0" stop-color="${metal.mid}"/><stop offset="1" stop-color="${metal.dark}"/></linearGradient>` +
-    `<linearGradient id="${id}s" x1="-1.4" x2="1.4" gradientUnits="userSpaceOnUse">` +
-    '<stop offset="0" stop-color="#4a2a1c"/><stop offset=".45" stop-color="#2a150d"/><stop offset="1" stop-color="#140a06"/></linearGradient>' +
-    '</defs>' +
-    '<g transform="translate(0.2 0.3) rotate(-27)">' +
-    `<path d="${BLADE}${COLLAR}${SHAFT}" stroke="${OUTLINE}" stroke-width="2.4" stroke-linejoin="round"/>` +
-    `<path d="${SHAFT}" fill="url(#${id}s)"/>` +
-    // The binding: two turns of red silk.
-    `<path d="M-1.35 20.4h2.7v1.3h-2.7zM-1.35 23.4h2.7v1.3h-2.7z" fill="#a3281d"/>` +
-    `<path d="${BLADE}" fill="url(#${id}r)"/>` +
-    `<path d="${BLADE_LEFT}" fill="url(#${id}l)"/>` +
-    // The ridge down the middle, and the glint on the lit edge.
-    `<path d="M0 .8V15" stroke="${metal.dark}" stroke-width=".5" stroke-opacity=".8"/>` +
-    '<path d="M-1.5 4.6C-2.6 6.8-3.1 8.6-3 10.4" stroke="#fff" stroke-opacity=".85" stroke-width=".7" stroke-linecap="round"/>' +
-    `<rect x="-1.7" y="15" width="3.4" height="2.4" rx=".4" fill="${GOLD}"/>` +
-    '<path d="M-1.7 15.5h3.4" stroke="#f3d690" stroke-width=".5"/>' +
-    '</g>' +
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none">` +
+    layer(OUTLINE, 3.4, OUTLINE) +
+    layer(RIM, 1.6, RIM) +
+    layer(LACQUER, 0, LACQUER) +
     extra +
     '</svg>'
   );
 }
 
-/** A vermilion seal with a question mark, pressed beside the arrowhead. */
-const QUESTION_SEAL =
-  '<g transform="rotate(-6 12 20.4)">' +
-  `<rect x="7.2" y="15.6" width="9.6" height="9.6" rx="1.3" fill="${SEAL}" stroke="${OUTLINE}" stroke-width="1.2"/>` +
-  '<path d="M10.4 18.6a1.75 1.75 0 1 1 2.5 1.6c-.5.2-.75.55-.75 1v.35" stroke="#fbefd8" stroke-width="1.25" stroke-linecap="round"/>' +
-  '<circle cx="12.15" cy="23.3" r=".72" fill="#fbefd8"/>' +
-  '</g>';
+const ARROW: Part = {
+  d: 'M3 2 3 24.5 8.6 19.3 12.4 28 16.2 26.4 12.5 17.9 19.8 17.5Z',
+};
+/** A glint down the lit edge, as on a lacquered surface. */
+const GLINT =
+  '<path d="M4.7 6.4V16" stroke="#fff3d6" stroke-opacity=".5" stroke-width=".9" stroke-linecap="round"/>';
 
-/** Four arrowheads pointing out from a gold ring; drawn in closer while
- * the work area is held. */
-function spread(id: string, held: boolean): string {
-  const r = held ? 8.6 : 10;
-  const head = (turn: number): string =>
-    `<g transform="translate(16 16) rotate(${turn}) translate(0 ${-r - 5.5})">` +
-    `<path d="M0 0l4 5.2H-4Z" stroke="${OUTLINE}" stroke-width="2.2" stroke-linejoin="round"/>` +
-    `<path d="M0 0l4 5.2H-4Z" fill="url(#${id})"/>` +
-    `<path d="M0 .6V5" stroke="${STEEL.dark}" stroke-width=".5"/>` +
-    '</g>';
-  return (
-    '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">' +
-    `<defs><linearGradient id="${id}" x1="-4" x2="4" gradientUnits="userSpaceOnUse">` +
-    `<stop offset="0" stop-color="${STEEL.light}"/><stop offset=".5" stop-color="${STEEL.mid}"/><stop offset="1" stop-color="${STEEL.dark}"/></linearGradient></defs>` +
-    `<circle cx="16" cy="16" r="4.2" stroke="${OUTLINE}" stroke-width="3.4"/>` +
-    `<circle cx="16" cy="16" r="4.2" stroke="${GOLD}" stroke-width="1.4"/>` +
-    [0, 90, 180, 270].map(head).join('') +
-    '</svg>'
-  );
+const HAND: Part = {
+  d:
+    'M8.5 16.5V4.6a2.1 2.1 0 0 1 4.2 0v7.2a2 2 0 0 1 4 0v1.4a2 2 0 0 1 4 0v1.2a2 2 0 0 1 4 0v6.4' +
+    'c0 4.8-3.1 8.2-7.9 8.2-4 0-6.2-1.6-7.7-4.4l-3.1-5.4a2.05 2.05 0 0 1 3.5-2.2z',
+};
+/** The creases between the fingers. */
+const KNUCKLES =
+  '<path d="M12.7 11.8v5M16.7 13.2v4M20.7 14.4v3.2" stroke="' +
+  RIM +
+  '" stroke-opacity=".7" stroke-width=".8" stroke-linecap="round"/>';
+
+/** A vermilion seal with a question mark, pressed beside the arrow. */
+const QUESTION =
+  '<circle cx="20.5" cy="23.5" r="5.6" fill="#b3261e" stroke="' +
+  OUTLINE +
+  '" stroke-width="1.4"/>' +
+  '<path d="M18.6 22.2a1.95 1.95 0 1 1 2.7 1.8c-.5.2-.8.6-.8 1.1v.4" stroke="#fbf3e0" stroke-width="1.3" stroke-linecap="round"/>' +
+  '<circle cx="20.5" cy="27" r=".75" fill="#fbf3e0"/>';
+
+/** An open hand, fingers spread, or a closed one holding on. */
+function grip(closed: boolean): Part[] {
+  const fingers = closed
+    ? ['M9 13v2', 'M12.5 12v2.6', 'M16 12v2.6', 'M19.3 13v2.4']
+    : ['M8.2 8v8', 'M11.8 5.2v9.5', 'M15.4 5.6v9.5', 'M19 8.4v7.4'];
+  const thumb = closed ? 'M6 16.6l2 2.2' : 'M4.4 14.4l3.4 4.2';
+  const palm = closed
+    ? 'M6.7 14h14.5v5.4c0 3.3-2.6 5.9-5.9 5.9h-2.8c-3.2 0-5.8-2.6-5.8-5.8z'
+    : 'M6.4 14.2h14.4v5.4c0 3.3-2.6 5.9-5.9 5.9h-2.7c-3.2 0-5.8-2.6-5.8-5.8z';
+  return [
+    ...fingers.map(d => ({d, line: 3.2})),
+    {d: thumb, line: 3.2},
+    {d: palm},
+  ];
 }
 
 /** The tsuba's four arcs, round the point at (16, 16). */
@@ -161,24 +155,33 @@ function tsuba(id: string, lacquer: boolean, glyph?: GlyphName): string {
 }
 
 const CENTRE = [16, 16] as const;
+const TIP = [3, 2] as const;
 
 /** Every cursor, by the name a stylesheet or the canvas asks for it by. The
  * first six are CSS's own keywords; the rest are the armed orders
  * (input/orders.ts). */
 const CURSORS = {
   default: {
-    svg: arrowhead('cur-a', STEEL),
-    hot: ARROW_HOT,
+    svg: lacquer(22, 31, [ARROW], GLINT),
+    hot: TIP,
     fallback: 'default',
   },
-  pointer: {svg: arrowhead('cur-p', GILT), hot: ARROW_HOT, fallback: 'pointer'},
+  pointer: {
+    svg: lacquer(30, 32, [HAND], KNUCKLES),
+    hot: [11, 3],
+    fallback: 'pointer',
+  },
   help: {
-    svg: arrowhead('cur-h', STEEL, QUESTION_SEAL),
-    hot: ARROW_HOT,
+    svg: lacquer(28, 31, [ARROW], GLINT + QUESTION),
+    hot: TIP,
     fallback: 'help',
   },
-  grab: {svg: spread('cur-g', false), hot: CENTRE, fallback: 'grab'},
-  grabbing: {svg: spread('cur-gg', true), hot: CENTRE, fallback: 'grabbing'},
+  grab: {svg: lacquer(28, 28, grip(false)), hot: [14, 14], fallback: 'grab'},
+  grabbing: {
+    svg: lacquer(28, 28, grip(true)),
+    hot: [14, 18],
+    fallback: 'grabbing',
+  },
   crosshair: {svg: tsuba('cur-c', false), hot: CENTRE, fallback: 'crosshair'},
   attack: {
     svg: tsuba('cur-at', true, 'soldier'),
@@ -213,13 +216,13 @@ export function cursorArt(name: CursorName): CursorArt {
 export function cursorCss(name: CursorName): string {
   const {svg, hot, fallback} = CURSORS[name];
   const url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
-  return `url("${url}") ${Math.round(hot[0])} ${Math.round(hot[1])}, ${fallback}`;
+  return `url("${url}") ${hot[0]} ${hot[1]}, ${fallback}`;
 }
 
 /**
  * The cursor a computed `cursor` value names, or null for one that is not
- * ours. The fallback keyword closes the value, so the last word names the
- * shape: `url("…") 7 2, pointer` is the pointer, as is plain `pointer`.
+ * ours. The keyword closes the value, so the last word names the shape:
+ * `url("…") 16 16, crosshair` is the crosshair, as is plain `crosshair`.
  */
 export function cursorNamed(computed: string): CursorName | null {
   const word = computed.slice(computed.lastIndexOf(',') + 1).trim();

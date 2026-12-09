@@ -58,6 +58,9 @@ describe('cursorCss', () => {
       const {svg, hot} = cursorArt(name);
       const w = Number(/width="([\d.]+)"/.exec(svg)![1]);
       const h = Number(/height="([\d.]+)"/.exec(svg)![1]);
+      // Whole pixels, so the system's cursor and the drawn one point at
+      // the same place.
+      expect(Number.isInteger(hot[0]) && Number.isInteger(hot[1])).toBe(true);
       expect(hot[0]).toBeGreaterThanOrEqual(0);
       expect(hot[1]).toBeGreaterThanOrEqual(0);
       expect(hot[0]).toBeLessThan(w);
