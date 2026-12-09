@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest';
+import {FIRE_WORK} from '../../tools/art/recipes/fireWork.ts';
 import {TICK_MS} from '../sim/defs/time.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
@@ -11,6 +12,7 @@ import {
   cradles,
   draw,
   givesOf,
+  haulOf,
   putDown,
   RAKE_LEAD,
   settle,
@@ -42,6 +44,9 @@ const SECOND = 1000 / TICK_MS;
 
 /** A burn that ends `endsAt` game seconds in. */
 const burnOf = (endsAt: number): Burn => ({
+  recipe: 0,
+  rakes: true,
+  feed: FIRE_WORK.kilnWood,
   doorX: 10,
   doorY: 21,
   gives: [Good.ash, Good.charcoal],
@@ -145,7 +150,13 @@ function watch(
 describe('CarryOut', () => {
   it('has the charcoal burner, and nobody else, bring them in his arms', () => {
     expect(cradles('charcoalBurner')).toBe(true);
-    expect(cradles('smith')).toBe(false);
+    expect(cradles('smelter')).toBe(true);
+    expect(cradles('brewer')).toBe(true);
+    expect(cradles('smith')).toBe(true);
+    expect(cradles('groom')).toBe(true);
+    expect(cradles('teaFarmer')).toBe(true);
+    expect(cradles('teaMaster')).toBe(true);
+    expect(cradles('farmer')).toBe(false);
     expect(cradles('carrier')).toBe(false);
   });
 
@@ -256,6 +267,29 @@ describe('CarryOut', () => {
 
   it('fetches each log the burn takes, after bringing its goods out', () => {
     expect(takesOf(B.charcoalKiln)).toEqual([Good.log, Good.log]);
+    expect(takesOf(B.sakeBrewery)).toEqual([Good.rice, Good.rice]);
+    expect(givesOf(B.tatara)).toEqual([Good.steel, Good.pigIron, Good.pigIron]);
+    expect(haulOf(B.tatara).rakes).toBe(false);
+    // A smithy brings what the recipe in hand gives; a horse is no load.
+    expect(new Set(takesOf(B.smithy, 0))).toEqual(
+      new Set([Good.pigIron, Good.charcoal]),
+    );
+    expect(givesOf(B.smithy, 1)).toEqual([Good.shovel]);
+    const matchlock = takesOf(B.smithy, 8);
+    expect(matchlock.filter(g => g === Good.pigIron)).toHaveLength(2);
+    expect(matchlock.filter(g => g === Good.charcoal)).toHaveLength(1);
+    expect(givesOf(B.stable)).toEqual([]);
+    // A plantation's load is a good of its crop; a tea house only takes in.
+    expect(givesOf(B.teaPlantation)).toEqual([Good.tea]);
+    expect(takesOf(B.teaPlantation)).toEqual([]);
+    expect(givesOf(B.teaHouse)).toEqual([]);
+    expect(takesOf(B.teaHouse)).toEqual([Good.tea]);
+    expect(takesOf(B.stable)).toEqual([
+      Good.straw,
+      Good.straw,
+      Good.straw,
+      Good.straw,
+    ]);
     const burn = burnOf(100);
     // The goods land, and the next burn takes its logs a tick later.
     const frames = watch(burn, 90, 130, 100, 100.1);

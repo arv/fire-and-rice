@@ -51,6 +51,7 @@ import {
   burnAdjust,
   carriesOut,
   givesOf,
+  haulOf,
   HAUL_MOST,
   putDown,
   settle,
@@ -637,17 +638,21 @@ export class Buildings implements Piles, HaulPile {
     let burn = this.#burns.get(b.id);
     if (!burn) {
       const door = doorTile(footprintOf(b), b.facing);
+      const haul = haulOf(b.type);
       burn = {
+        recipe: Math.max(0, b.recipe),
+        rakes: haul.rakes,
+        feed: haul.feed,
         doorX: door.x,
         doorY: door.y,
-        gives: givesOf(b.type),
+        gives: givesOf(b.type, Math.max(0, b.recipe)),
         progress01: b.progress01,
         endsAt: Infinity,
         down: 0,
         landed: false,
         since: now,
         settles: 0,
-        takes: takesOf(b.type),
+        takes: takesOf(b.type, Math.max(0, b.recipe)),
         drawn: false,
         drawnAt: now,
         fed: 0,
@@ -655,6 +660,19 @@ export class Buildings implements Piles, HaulPile {
       };
       this.#burns.set(b.id, burn);
       this.#started.set(burn, {at: now, progress01: b.progress01});
+    }
+    // A building with several recipes works the one in hand, once what the
+    // last gave and took is all brought.
+    const recipe = Math.max(0, b.recipe);
+    if (
+      recipe !== burn.recipe &&
+      !burn.landed &&
+      burn.down === 0 &&
+      !burn.drawn
+    ) {
+      burn.recipe = recipe;
+      burn.gives = givesOf(b.type, recipe);
+      burn.takes = takesOf(b.type, recipe);
     }
     // Only a burn puts goods on that pile, in the tick it ends, when its
     // progress goes back to nothing: that tells it even where a carrier took
@@ -676,7 +694,7 @@ export class Buildings implements Piles, HaulPile {
         break;
       }
     }
-    if (rose) {
+    if (rose && burn.gives.length > 0) {
       burn.landed = true;
       burn.since = now;
     }
