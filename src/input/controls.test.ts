@@ -65,6 +65,7 @@ function at(x: number, y: number): {clientX: number; clientY: number} {
 function harness(canOrder = true, faceHome?: () => void) {
   const canvas = Object.assign(new EventTarget(), {
     style: {cursor: ''},
+    dataset: {} as DOMStringMap,
     setPointerCapture: () => {},
   });
   const page = Object.assign(new EventTarget(), {
@@ -202,6 +203,7 @@ function harness(canOrder = true, faceHome?: () => void) {
   };
   return {
     controls,
+    canvas,
     sent,
     key,
     turns,
@@ -1810,5 +1812,24 @@ describe('back', () => {
     expect(selectedUnits()).toEqual([soldier]);
     h.controls.back();
     expect(selectedUnits()).toEqual([]);
+  });
+});
+
+describe('the canvas cursor', () => {
+  it('names the armed order, and lets it go when the order is', () => {
+    const h = mixed();
+    h.controls.arm('attack');
+    h.controls.frame(0);
+    // The name is what the drawn cursor reads; the style is what the
+    // system's own cursor shows, falling back to a plain crosshair.
+    expect(h.canvas.dataset.cursor).toBe('attack');
+    expect(h.canvas.style.cursor).toBe('var(--cur-attack, crosshair)');
+    h.controls.arm('move');
+    h.controls.frame(0);
+    expect(h.canvas.dataset.cursor).toBe('move');
+    h.controls.arm(null);
+    h.controls.frame(0);
+    expect(h.canvas.dataset.cursor).toBeUndefined();
+    expect(h.canvas.style.cursor).toBe('');
   });
 });

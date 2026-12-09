@@ -1,3 +1,4 @@
+import {cursorArt, cursorNamed, type CursorName} from '../ui/cursorArt.ts';
 import {viewSettings} from '../ui/viewSettings.ts';
 
 // Same escalation as ui/store.ts: the installed capture below is
@@ -260,57 +261,6 @@ function splitList(selector: string): string[] {
   return parts.filter(p => p !== '');
 }
 
-/**
- * The drawn cursor, in the three shapes a match asks for through `cursor:`
- * — the arrow, the hand over anything clickable, the arrow with a question
- * mark over a figure that explains itself, and the crosshair over the
- * minimap. Another shape would be one entry here.
- *
- * Drawn to read as the system's rather than as the game's: white body,
- * black outline, the platform's own proportions, and the shadow that
- * separates every one of them from what it is over. It cannot be the real
- * cursor — a locked pointer has none, and nothing hands out the bitmap —
- * so the next best thing is a cursor nobody looks at twice. The game's own
- * palette was tried here first and was the wrong instinct: a cream arrow
- * with a brown edge reads as a game object, and a game object is something
- * the eye keeps checking instead of pointing with.
- *
- * Each entry carries its hotspot — the pixel that is actually the pointer,
- * and what the sprite is offset by so its tip sits where the hit test
- * samples.
- */
-const SHAPES: Record<string, {hot: [number, number]; svg: string}> = {
-  default: {
-    hot: [1, 1],
-    svg: `<svg width="14" height="21" viewBox="0 0 14 21" fill="none">
-      <path d="M1 1 1 16.7 4.9 13.1 7.4 19.7 10 18.6 7.6 12.3 12.1 12.1Z"
-        fill="#fff" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/></svg>`,
-  },
-  pointer: {
-    hot: [8, 1],
-    svg: `<svg width="19" height="23" viewBox="0 0 19 23" fill="none">
-      <path d="M7 12.6V3.9a1.55 1.55 0 0 1 3.1 0v4.9a1.5 1.5 0 0 1 3 0v1a1.5 1.5 0 0 1 3 0v5.4
-        c0 3.4-2.2 5.8-5.6 5.8-2.9 0-4.5-1.2-5.6-3.2l-2.2-3.9a1.5 1.5 0 0 1 2.5-1.7l1.8 2.5"
-        fill="#fff" stroke="#000" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"/></svg>`,
-  },
-  help: {
-    hot: [1, 1],
-    svg: `<svg width="24" height="21" viewBox="0 0 24 21" fill="none">
-      <path d="M1 1 1 16.7 4.9 13.1 7.4 19.7 10 18.6 7.6 12.3 12.1 12.1Z"
-        fill="#fff" stroke="#000" stroke-width="1.1" stroke-linejoin="round"/>
-      <circle cx="17.5" cy="14" r="5.5" fill="#fff" stroke="#000" stroke-width="1.1"/>
-      <path d="M15.6 12.6a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.7.6-.7 1.1v.4"
-        stroke="#000" stroke-width="1.2" stroke-linecap="round"/>
-      <circle cx="17.5" cy="17.6" r=".7" fill="#000"/></svg>`,
-  },
-  crosshair: {
-    hot: [8.5, 8.5],
-    svg: `<svg width="17" height="17" viewBox="0 0 17 17" fill="none">
-      <path d="M8.5 0.5v6M8.5 10.5v6M0.5 8.5h6M10.5 8.5h6" stroke="#fff" stroke-width="2.4"/>
-      <path d="M8.5 0.5v6M8.5 10.5v6M0.5 8.5h6M10.5 8.5h6" stroke="#000" stroke-width="1"/></svg>`,
-  },
-};
-
 /** Events that carry a position and have to be re-aimed. */
 const RELAYED = [
   'pointermove',
@@ -348,11 +298,21 @@ function chainOf(el: Element | null): Element[] {
   return chain;
 }
 
-/** What the browser would have shown here, as one of the three shapes. */
-function shapeAt(el: Element | null): string {
+/**
+ * The cursor the browser would have shown over `el`, as one of the game's
+ * (ui/cursorArt.ts). An armed order names itself in `data-cursor` on the
+ * element that shows it, since its CSS falls back to a plain crosshair;
+ * anything else is read off the computed `cursor`, and whatever is not one
+ * of ours (text, auto) is the arrow.
+ */
+function shapeAt(el: Element | null): CursorName {
   if (el === null) return 'default';
-  const named = getComputedStyle(el).cursor;
-  return named in SHAPES ? named : 'default';
+  const marked = el.closest<HTMLElement>('[data-cursor]')?.dataset.cursor;
+  if (marked !== undefined) {
+    const named = cursorNamed(marked);
+    if (named !== null) return named;
+  }
+  return cursorNamed(getComputedStyle(el).cursor) ?? 'default';
 }
 
 /**
@@ -380,7 +340,10 @@ class MouseCapture {
   #gain = 1;
   #travelled = 0;
   #reported = 0;
-  #shape = '';
+  #shape: CursorName | null = null;
+  /** Watches what the cursor stands over for a change of cursor, which
+   * moves nothing: an order armed from the keyboard, a drag taking hold. */
+  readonly #watch = new MutationObserver(() => this.#reshape());
   /** The hovered chain, innermost first, and where the last press landed. */
   #chain: Element[] = [];
   #pressed: Element[] = [];
@@ -601,9 +564,8 @@ class MouseCapture {
       // Painted here rather than left to the first hover pass, which only
       // repaints when the shape under the cursor changes: without this the
       // very first frame of a capture draws nothing at all.
-      this.#shape = 'default';
-      this.#cursor.innerHTML = SHAPES.default!.svg;
-      this.#place();
+      this.#shape = null;
+      this.#draw('default');
       this.#cursor.style.display = 'block';
       this.#promote();
       this.#hover();
@@ -955,8 +917,7 @@ class MouseCapture {
   }
 
   #place(): void {
-    const shape = SHAPES[this.#shape] ?? SHAPES.default!;
-    const [hx, hy] = shape.hot;
+    const [hx, hy] = cursorArt(this.#shape ?? 'default').hot;
     // translate3d, not translate: the z keeps the sprite on its own
     // compositor layer, so moving it is a composite rather than a paint.
     this.#cursor.style.transform = `translate3d(${this.#x - hx}px, ${this.#y - hy}px, 0)`;
@@ -1000,12 +961,26 @@ class MouseCapture {
         this.#boundary('mouseenter', el, from, false);
       }
     }
-    const shape = shapeAt(under);
-    if (shape !== this.#shape) {
-      this.#shape = shape;
-      this.#cursor.innerHTML = (SHAPES[shape] ?? SHAPES.default!).svg;
-      this.#place();
+    this.#watch.disconnect();
+    if (under !== null) {
+      this.#watch.observe(under, {
+        attributes: true,
+        attributeFilter: ['style', 'class', 'data-cursor'],
+      });
     }
+    this.#reshape();
+  }
+
+  /** Draw what the element under the cursor asks for. */
+  #reshape(): void {
+    if (this.#on) this.#draw(shapeAt(this.#aim()));
+  }
+
+  #draw(shape: CursorName): void {
+    if (shape === this.#shape) return;
+    this.#shape = shape;
+    this.#cursor.innerHTML = cursorArt(shape).svg;
+    this.#place();
   }
 
   #boundary(
@@ -1176,6 +1151,7 @@ class MouseCapture {
     if (this.#on) this.#doc.exitPointerLock();
     this.#disarm?.();
     this.#off.abort();
+    this.#watch.disconnect();
     this.#lapse();
     this.#cursor.remove();
     this.#sheet.remove();
