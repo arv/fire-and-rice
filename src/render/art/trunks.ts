@@ -135,11 +135,11 @@ export const STEMS: readonly (readonly Stem[])[] = [
  * the bark as drawn, and fails when a tree is changed and these are not.
  */
 const STOOD: readonly (readonly [floor: number, size: number])[] = [
-  [-0.025995, 1.073231],
-  [-0.012727, 1.123593],
-  [-0.036899, 1.091168],
-  [-0.057348, 1.13704],
-  [-0.002479, 1.055789],
+  [-0.025995, 1.067257],
+  [-0.012727, 1.133211],
+  [-0.036899, 1.117367],
+  [-0.057348, 1.138671],
+  [-0.002479, 1.053665],
   [-0.000779, 1.091483],
 ];
 
