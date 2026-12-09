@@ -31,6 +31,7 @@ import {dict, int} from '../schema.ts';
 import {
   findBuilding,
   isDead,
+  isLaden,
   walkableTilesNear,
   type Building,
   type Unit,
@@ -376,7 +377,7 @@ function gatherIdle(world: World): void {
   const ready: {unit: Unit; here: number; store: Building}[] = [];
   const busy: number[] = [];
   for (const unit of world.units.values()) {
-    if (!isFree(world, unit) || unit.carryGood !== NO_GOOD) continue;
+    if (!isFree(world, unit) || isLaden(unit)) continue;
     seen.add(unit.id);
     const idle = since.get(unit.id);
     if (idle === undefined) {

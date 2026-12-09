@@ -6,20 +6,25 @@
  */
 import {describe, expect, it} from 'vitest';
 import {checkInvariants} from '../debug/invariants.ts';
-import {village, type Village} from '../debug/scenario.ts';
+import {spawnSettlers, village, type Village} from '../debug/scenario.ts';
 import {goodCount} from '../defs/goods.ts';
+import {TICKS_PER_SECOND} from '../defs/time.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
 import * as GoodId from '../ids/goodIdEnum.ts';
 import type {BuildingTypeId as BuildingType} from '../ids/types.ts';
+import {playMin} from '../map.ts';
+import {bareWorld} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
 import {
   destroyBuilding,
+  isLaden,
   killUnit,
   placeBuilding,
   type Building,
   type Unit,
   type World,
 } from '../world.ts';
+import {idleSinceSlice} from './logistics.ts';
 import {jobsSlice, secondsSlice, TO_DEST} from './logisticsJobs.ts';
 import {checkLedger, countGoods, markLedger} from './logisticsLedger.ts';
 import {getSlice} from './system.ts';
@@ -153,6 +158,23 @@ describe('two errands on one walk', () => {
     for (let t = 0; t < 40; t++) tickWorld(world, []);
     expect(goodCount(countGoods(world), GoodId.log)).toBe(0);
     sound(world, mark);
+  });
+
+  it('a carrier with only the second good in hand is not idle', () => {
+    // The second seat: its matching (every MATCH_INTERVAL ticks, by seat)
+    // does not fall on the tick the idle are counted.
+    const world = bareWorld(2);
+    const at = playMin(world.map) + 32;
+    placeBuilding(world, BuildingTypeId.headquarters, 1, at, at, {built: true});
+    spawnSettlers(world, 1, at + 1, at + 5, 1);
+    const unit = carrierOf(world);
+    tickWorld(world, []);
+    while (world.tick % TICKS_PER_SECOND !== 0) tickWorld(world, []);
+    // Its errand gone after it fetched, the good left over in the other hand.
+    [unit.secondGood, unit.secondCount] = [GoodId.log, 1];
+    tickWorld(world, []);
+    expect(isLaden(unit)).toBe(true);
+    expect(getSlice(world, idleSinceSlice).has(unit.id)).toBe(false);
   });
 
   it('books a place with room for one log for one of two in hand', () => {
