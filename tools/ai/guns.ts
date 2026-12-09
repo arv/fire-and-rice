@@ -52,10 +52,10 @@ export class GunTally {
     for (const b of world.buildings.values()) {
       const seat = this.seats[b.owner];
       if (!seat || b.dead || seat.firstPowder !== undefined) continue;
-      if (
-        (b.stock[Good.gunpowder] ?? 0) + (b.inputs[Good.gunpowder] ?? 0) >
-        0
-      ) {
+      // At a mill's door too: the brain counts what lies there.
+      const {stock, inputs, outputs} = b;
+      const g = Good.gunpowder;
+      if ((stock[g] ?? 0) + (inputs[g] ?? 0) + (outputs[g] ?? 0) > 0) {
         seat.firstPowder = tick;
       }
     }
