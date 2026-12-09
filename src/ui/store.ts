@@ -94,11 +94,6 @@ export const [buildOpen, setBuildOpen] = createSignal(false);
 export function rotatePlacing(): void {
   setPlacingAngle(nextQuarter);
 }
-/** Each building's picture for the build menu, by type, once drawn
- * (render/portraits.ts): empty until the match is up. */
-export const [portraits, setPortraits] = createSignal<
-  ReadonlyMap<BuildingTypeId, string>
->(new Map());
 /** The build menu's open tab, which a build chord turns too. */
 export const [menuTab, setMenuTab] = createSignal<BuildMenuTab>(Tab.materials);
 /** The build chord part way typed, or null. */
@@ -210,7 +205,6 @@ export function resetMatchState(): void {
   setStandstill(false);
   setFrameReading(null);
   setMyPlayerId(0);
-  setPortraits(new Map());
   setReplayFog(true);
   setPlayers([]);
   setOutcome(null);

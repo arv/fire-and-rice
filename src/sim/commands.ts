@@ -74,6 +74,8 @@ const PAYLOADS = {
   [K.garrison]: record({unitIds, buildingId: id}),
   /** Order soldiers out, as many as `count`. */
   [K.ungarrison]: record({buildingId: id, count: int(1, 16)}),
+  /** Order every soldier out of every building of the seat's. */
+  [K.ungarrisonAll]: record({}),
   /** `angle` turns it off the quarters: 256 steps to a turn, with `facing`
    * the side nearest it (footprint.ts). Left out, or -1, it is the facing's
    * quarter turn. */

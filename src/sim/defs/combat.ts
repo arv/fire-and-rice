@@ -35,7 +35,7 @@ export const SPEAR_WALL_ARMOUR = 0.5;
 export const SPEAR_WALL_COUNTER = 3;
 
 export const VOLLEY_RANGE = 6;
-export const VOLLEY_DAMAGE = 60;
+export const VOLLEY_DAMAGE = 80;
 export const VOLLEY_RELOAD_TICKS = seconds(8);
 export const VOLLEY_RELOAD_DRILLED_TICKS = seconds(5);
 export const VOLLEY_HIT_CHANCE = 0.7;
@@ -72,8 +72,10 @@ export const VOLLEY_SCATTER = 1.5;
 /** A musketeer this near the walls of a military building that holds
  * gunpowder fills up (guess). */
 export const AMMO_REFILL_REACH = 2;
-/** Gunpowder a building with a garrison asks carriers to keep it (guess). */
-export const GARRISON_POWDER_STOCK = 6;
+/** Gunpowder a building with a garrison asks carriers to keep it: one full
+ * pouch. Low, so that the store gathers the powder that arms new musketeers
+ * (Erik, 2026-12-09; it was 6). */
+export const GARRISON_POWDER_STOCK = MUSKET_AMMO;
 
 /** Siege (section 10): a castle heals its garrison and repairs itself only
  * while it has rice, and one that is besieged without wears down. The rates

@@ -253,8 +253,7 @@
       .pages
     )
     button,
-  :where(.window, .policy-sheet) > header button,
-  button.building-card {
+  :where(.window, .policy-sheet) > header button {
     border-image: none;
   }
 

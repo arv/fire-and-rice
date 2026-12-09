@@ -398,6 +398,8 @@ export const PATROL_WORDS =
   'Then click the far end to walk back and forth, fighting on the way.';
 export const HOLD_WORDS = 'Stay put and fight only what comes within reach.';
 export const STOP_WORDS = 'Stop walking and forget queued orders.';
+export const SEND_OUT_WORDS =
+  'Order every soldier out of all your buildings, and select them as they come out at the doors. They stay out until sent back in.';
 
 const SEASON_WORDS: Readonly<Record<SeasonId, string>> = {
   [Season.spring]: 'Farmers plant the paddies.',

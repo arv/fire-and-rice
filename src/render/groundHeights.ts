@@ -38,34 +38,3 @@ export function paintHeights(
   texture.needsUpdate = true;
   return texture;
 }
-
-/** Ground of height 0 everywhere, as far as `groundAt` reads it: its
- * coordinates are clamped to the picture, so two by two corners will do. */
-let flat: THREE.DataTexture | undefined;
-
-/**
- * Draws with the ground level at 0 under everything, then gives the map's
- * back. For a picture drawn away from the map (portraits.ts): a field is laid
- * on the ground under it, and the map's ground under its corner is the sea's
- * floor, which would sink the field below its shed.
- */
-export function onFlatGround<T>(draw: () => T): T {
-  flat ??= new THREE.DataTexture(
-    new Float32Array(4),
-    2,
-    2,
-    THREE.RedFormat,
-    THREE.FloatType,
-  );
-  flat.needsUpdate = true;
-  const {uGroundH, uGroundSide} = groundHeightUniforms;
-  const was = {texture: uGroundH.value, side: uGroundSide.value};
-  uGroundH.value = flat;
-  uGroundSide.value = 1;
-  try {
-    return draw();
-  } finally {
-    uGroundH.value = was.texture;
-    uGroundSide.value = was.side;
-  }
-}

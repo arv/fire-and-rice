@@ -17,12 +17,13 @@
  * means are the same.
  */
 import {For, onCleanup, onMount, Show, type JSX} from 'solid-js';
+import {capturePointer, pointerHeld} from '../input/mouseCapture.ts';
 import type {SabReader} from '../protocol/sabLayout';
 import {START_HEADING, type MatchView, type ViewWorld} from '../render/viewApi';
 import type {Owner} from '../sim/ids/types';
 import {playMin} from '../sim/map';
-import {Glyph, type GlyphName} from './icons';
 import './minimapInk.css';
+import {Glyph, type GlyphName} from './icons';
 import {INK_HEAT, INK_RESOURCES, InkMinimap} from './minimapInk';
 import {
   HEAT_STEPS,
@@ -352,11 +353,11 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
                 );
                 return;
               }
-              e.currentTarget.setPointerCapture(e.pointerId);
+              capturePointer(e.currentTarget, e);
               go(e);
             }}
             onPointerMove={e => {
-              if (e.currentTarget.hasPointerCapture(e.pointerId)) go(e);
+              if (pointerHeld(e.currentTarget, e)) go(e);
             }}
           />
           <svg viewBox={`0 0 ${map().play} ${map().play}`} aria-hidden="true">

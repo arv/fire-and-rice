@@ -969,6 +969,13 @@
   gap: 6px;
 }
 
+/* Send out, with nobody inside: still there, so the row keeps its place,
+ * but faded. */
+.hud .army button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: default;
+}
+
 /* The buttons on the bottom edge by the map (Hud.tsx): a small screen's
  * way to the build menu, and a finger's own. Each a square a thumb can
  * find. */
