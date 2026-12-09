@@ -5,6 +5,7 @@
  * two newest publishes.
  */
 import * as THREE from 'three';
+import {METRES_PER_TILE} from '../../tools/art/recipes/types.ts';
 import type {Cargo} from '../protocol/messages.ts';
 import {
   AUX_FIELDS,
@@ -123,6 +124,10 @@ const SHORE_CATCH_UP = 0.4;
  * handed a load at the door it stood at, which the sim gives a second to
  * step round in (STEP_TO_PILE). */
 const PILE_PACE = 1.5;
+/** Tiles a second a burner walks his few steps between the kiln's mouth,
+ * its piles and its wood (carryOut.ts): a man's walk with a load in his
+ * arm, 1.5 m a second, not a step round to a pile at the sim's pace. */
+const HAUL_PACE = 1.5 / METRES_PER_TILE;
 interface Motion extends Turning, Passer {
   /** Where the sim's place is drawn, with its corners rounded. */
   path: Follow;
@@ -716,7 +721,7 @@ export class People {
         const stepZ = offZ - m.offZ + ownZ;
         const step = Math.hypot(stepX, stepZ);
         const most = Math.max(
-          walking || !hands ? aside : PILE_PACE * dt,
+          walking || !hands ? aside : (hauling ? HAUL_PACE : PILE_PACE) * dt,
           whole ? trail * (1 + SHORE_CATCH_UP) : 0,
         );
         const share = step > most ? most / step : 1;
