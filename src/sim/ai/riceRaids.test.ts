@@ -17,6 +17,7 @@ import * as PlayerKind from '../ids/playerKindEnum.ts';
 import type {BuildingTypeId, DifficultyId, EntityId} from '../ids/types.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
+import {enterGarrison} from '../systems/garrisons.ts';
 import {orderState} from '../systems/ordersState.ts';
 import {bareWorld} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
@@ -179,6 +180,29 @@ describe('raids for rice', () => {
     expect(setOut[1]).toBeGreaterThanOrEqual(minutes(12));
   });
 
+  it('turns soldiers out of their posts to raid, when none are about', () => {
+    const world = field(minutes(3.9));
+    const fort = put(world, B.fort, 0, 36, 36);
+    const posted = muster(world, 0, 34, 40, 3);
+    for (const id of posted) enterGarrison(world, world.units.get(id)!, fort);
+    const setOut: number[] = [];
+    const brain = computerBrain(world.players[0]!, {
+      note: (tick, text) => {
+        if (text.startsWith('raid for rice')) setOut.push(tick);
+      },
+    });
+    while (world.tick < minutes(5)) {
+      const cmds = brain.decide(world).map(cmd => ({playerId: 0, cmd}));
+      tickWorld(world, cmds);
+    }
+    expect(setOut).toHaveLength(1);
+    const raiding = posted.filter(id => {
+      const u = world.units.get(id)!;
+      return !u.inside && orderState(world, u).raidId === rivalHq(world).id;
+    });
+    expect(raiding).toHaveLength(aiProfile(D.normal).riceRaiders);
+  });
+
   it('runs a raider with its rice down past the leash, and nobody else', () => {
     for (const laden of [true, false]) {
       const world = field(minutes(9));
@@ -201,6 +225,29 @@ describe('raids for rice', () => {
       );
       expect(recalled).toBe(!laden);
     }
+  });
+
+  it('keeps after a raider it saw with rice, when it draws out of sight but not out of reach', () => {
+    const world = field(minutes(9));
+    muster(world, 0, 34, 36, 2);
+    const raider = spawnUnit(world, U.ashigaru, 1, 60.5, 60.5);
+    raider.carryGood = Good.rice;
+    raider.carryCount = 2;
+    const chaser = spawnUnit(world, U.ashigaru, 0, 58.5, 58.5);
+    const state = orderState(world, chaser);
+    state.destX = 34;
+    state.destY = 34;
+    chaser.order = Order.attackMove;
+    chaser.targetId = raider.id;
+    const brain = computerBrain(world.players[0]!);
+    const recalled = (): boolean =>
+      orders(world, brain).some(
+        c => c.kind === K.moveUnits && c.unitIds.includes(chaser.id),
+      );
+    expect(recalled()).toBe(false);
+    // Past the chaser's sight (7), short of where the sim lets go (9.6).
+    raider.x = raider.y = 58.5 + 8.5 / Math.SQRT2;
+    expect(recalled()).toBe(false);
   });
 
   it('brings a rival’s rice home in a match, every bag counted', () => {

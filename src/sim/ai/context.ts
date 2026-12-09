@@ -36,6 +36,9 @@ export interface AiMemory {
    * on it, and the building they were sent to take from once it was in
    * sight (-1 before). */
   riceRaid: {year: number; party: EntityId[]; target: EntityId} | null;
+  /** Rival soldiers last seen with rice on their backs, that one of its own
+   * is after: it keeps after them when they draw out of sight. */
+  laden: Set<EntityId>;
   /** The castle it has camped before, and where, since when, and whether
    * it has turned to storming it. */
   siege: {
@@ -58,6 +61,7 @@ export function newMemory(): AiMemory {
     released: -Infinity,
     repulsed: new Map(),
     riceRaid: null,
+    laden: new Set(),
     siege: null,
   };
 }

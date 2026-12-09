@@ -120,6 +120,19 @@ interface Field {
   rally: Tile;
 }
 
+/** Remember the rivals seen with rice on their backs, for as long as one of
+ * its own is after them: out of sight, it is the last it saw of them. */
+function noteLaden(ctx: AiContext, rivals: readonly RivalSoldier[]): void {
+  const {laden} = ctx.memory;
+  for (const r of rivals) {
+    if (r.laden) laden.add(r.id);
+    else laden.delete(r.id);
+  }
+  for (const id of laden) {
+    if (!ctx.census.soldiers.some(u => u.targetId === id)) laden.delete(id);
+  }
+}
+
 function readField(ctx: AiContext): Field {
   const {world, census} = ctx;
   const out: Unit[] = [];
@@ -136,6 +149,8 @@ function readField(ctx: AiContext): Field {
   for (const list of inside.values()) {
     list.sort((a, b) => health(b) - health(a) || a.id - b.id);
   }
+  const rivals = ctx.sight.rivalSoldiers(world);
+  noteLaden(ctx, rivals);
   const {size} = world.map;
   const at = frontPoint(ctx, AI_RALLY_DISTANCE);
   const open = nearestWalkable(
@@ -161,7 +176,7 @@ function readField(ctx: AiContext): Field {
           (b.type === B.headquarters || b.type === B.castle),
       )
       .map(centreOf),
-    rivals: ctx.sight.rivalSoldiers(world),
+    rivals,
     rally,
   };
 }
@@ -203,7 +218,7 @@ function hasRunOff(field: Field, u: Unit): boolean {
   const goal = marchGoal(field, u);
   if (goal === null || !isAtHome(field, goal)) return false;
   // A raider with rice on its back is run down, however far.
-  if (field.rivals.some(r => r.id === u.targetId && r.laden)) return false;
+  if (field.ctx.memory.laden.has(u.targetId)) return false;
   // On the way there it may be anywhere; after somebody it may not stray.
   return (
     !isAtHome(field, u) || (u.targetId !== NO_ID && between(u, goal) > AI_LEASH)
