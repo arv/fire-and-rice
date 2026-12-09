@@ -147,6 +147,10 @@
  * rock was out of reach, so a quarry in reach of both never worked sulfur;
  * now every quarry opens at one to one (Erik, 2026-12-09).
  *
+ * 140: the town tells its owner what it lost: food gone bad at doors,
+ * stipends fallen into arrears, and as spring comes the year's rice. New
+ * slices hold what has not been told yet and the tally's counts.
+ *
  * 141: a woodcutter fells a tree in 4 s (was 8) and its cycle is 16 s (was
  * 20), and a forester plants one every 8 s (was 12.5), which makes up for
  * most, not all, of the faster felling (Erik, 2026-12-09).

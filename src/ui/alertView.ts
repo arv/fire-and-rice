@@ -126,6 +126,35 @@ export function alertFor(
         text: 'Out of rice. No new carriers; stipends go unpaid.',
         at: home,
       };
+    case Event.foodSpoiled: {
+      const good = goodDef(event.good).name;
+      return {
+        key: `spoiled:${event.good}`,
+        tone: 'warn',
+        glyph: 'food',
+        title: `${good} rotted`,
+        text: `${event.n} ${good.toLowerCase()} went bad at doors before carriers took it.`,
+        at: {x: event.x, y: event.y, buildingId: event.buildingId},
+      };
+    }
+    case Event.stipendsUnpaid:
+      return {
+        key: 'stipends',
+        tone: 'warn',
+        glyph: 'soldier',
+        title: 'Stipends unpaid',
+        text: `Soldiers are owed ${event.owed} rice. Until paid they fight weaker, do not heal and gain no ranks.`,
+        at: home,
+      };
+    case Event.harvestTally:
+      return {
+        key: 'harvest',
+        tone: event.rotted > 0 ? 'warn' : 'good',
+        glyph: 'autumn',
+        title: "The year's rice",
+        text: `${event.reaped} reaped, ${event.rotted} rotted. ${event.stored} in store.`,
+        at: home,
+      };
     case Event.policyAvailable:
       return {
         key: 'policy',
