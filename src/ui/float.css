@@ -2,7 +2,7 @@
  * build menu, the army's, the groups' and the minimap's buttons, and what
  * is selected lie on the map, as cream words and icons with a dark edge
  * painted under them, over a shade at the top and the foot of the screen.
- * The buildings to build are their own pictures (render/portraits.ts). One
+ * The buildings to build are cards of words (the end of this sheet). One
  * face throughout, Fira Sans Condensed.
  *
  * Loaded after hud.css, whose boards and frames it takes away: hud.css
@@ -228,7 +228,7 @@
 }
 
 /* ——— The build menu ———
- * The categories as words, and each building as its picture over its name
+ * The categories as words, and each building as its name over its
  * and price, or the lock and what would open it. Picked up, a building
  * rises and glows. */
 .hud .build-menu {
@@ -256,7 +256,7 @@
 .hud .cards {
   display: flex;
   flex-wrap: nowrap;
-  /* From the top: each card's picture, name and price (or lock) at the
+  /* From the top: each card's name and price (or lock) at the
      same heights as its neighbours', however long its line under them. */
   align-items: flex-start;
   /* A lock line ends in an ellipsis inside its own card, so 8px keeps it
@@ -286,7 +286,7 @@
 .hud .building-card {
   justify-content: flex-start;
   gap: 2px;
-  /* A picture's width where there is room. Where there is not, the cards
+  /* 122px wide where there is room. Where there is not, the cards
      share it, down to 78px, and all that is in them shrinks
      with them (the clamps below, in the card's own width). The widest
      price, three goods with a two-digit count, takes 117px of a 122px
@@ -307,14 +307,6 @@
   :is(.footprint, .card-note.faint),
   &.locked .goods {
     display: none;
-  }
-
-  /* A smaller card draws its picture smaller, standing on the same
-     ground; the picture's box and each line keep their height, so the
-     menu does not move as categories that fit and categories that are
-     squeezed are opened. */
-  .portrait img {
-    object-position: 50% 100%;
   }
 
   /* One line, as the price under it. */
@@ -392,51 +384,6 @@
      outline is lifted too, so that it stays on top. */
   svg {
     position: relative;
-  }
-}
-
-/* A dark pool under the picture, so that it stands out from the town. */
-.hud .portrait {
-  display: block;
-  width: 100%;
-  height: 106px;
-  background: radial-gradient(
-    ellipse 48% 26% at 50% 84%,
-    rgb(10 6 3 / 0.7),
-    rgb(10 6 3 / 0.35) 60%,
-    transparent 100%
-  );
-
-  img {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    filter: drop-shadow(0 6px 6px rgb(0 0 0 / 0.6));
-    transition:
-      translate 0.12s ease,
-      scale 0.12s ease,
-      filter 0.12s ease;
-  }
-}
-
-.hud .building-card.locked .portrait img {
-  filter: grayscale(1) brightness(0.5) drop-shadow(0 6px 6px rgb(0 0 0 / 0.6));
-}
-
-.hud
-  .building-card:is(:hover, [aria-pressed='true']):not(.locked)
-  .portrait
-  img {
-  translate: 0 -6px;
-  scale: 1.06;
-  filter: drop-shadow(0 0 12px rgb(240 195 106 / 0.9))
-    drop-shadow(0 6px 6px rgb(0 0 0 / 0.6));
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hud .portrait img {
-    transition: none;
   }
 }
 
@@ -798,7 +745,7 @@
     padding-bottom: 0;
   }
 
-  /* As wide as its words, at least a smaller picture's width; the row is
+  /* As wide as its words, and no narrower than its least width; the row is
      pushed along with a finger where it does not fit, not shrunk. */
   .building-card {
     flex: none;
@@ -816,10 +763,6 @@
     .card-note {
       font-size: 13px;
     }
-  }
-
-  .portrait {
-    height: 72px;
   }
 
   .placing.panel {
@@ -858,15 +801,11 @@
   }
 }
 
-/* ——— No pictures of the buildings (Erik, 2026-12-09) ———
- * In this look the buildings to build are their names, with a price or a
- * lock under each, in one row along the foot of the screen under their
- * categories. The other looks say for themselves what a card is. */
-.hud[data-look='float'] .portrait {
-  display: none;
-}
-
-/* A small screen keeps its own sizes for the row (above): the cards and the
+/* ——— The build menu's cards ———
+ * No look shows a picture of a building (Erik, 2026-12-09). In this one the
+ * buildings to build are cards with their names, a price or a lock under
+ * each, in one row along the foot of the screen under their categories. A
+ * small screen keeps its own sizes for the row (above): the cards and the
  * bar under the open category are for where there is room. */
 .hud[data-look='float']:not([data-compact]) {
   .build-menu {

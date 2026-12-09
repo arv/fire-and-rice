@@ -135,6 +135,8 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     The build menu is two lines of bare buttons over the bottom edge, the
     categories and the open one's buildings, each pushed along with a
     finger; a building's is its name and its price, or what would open it.
+    The painted scroll and black lacquer keep their cards there, each as
+    wide as its words and a little lower than on a large screen.
     A building a mission leaves out is not in its line at all, where the
     palette of a large screen keeps its place. A category it leaves out
     stays in the line, unlit and not to be opened, and says "Not in this
@@ -215,6 +217,10 @@ a rule there wins by naming more, never by coming later.
   in `icons.tsx`), and `Glyph` and `GoodIcon` draw the brushed shape while
   the look is on. Outside that provider, and in the floating look, they draw
   as they always did.
+- **The build menu.** Each building is a card: a box inked by hand with its
+  name over its price or what would open it, and no picture. Under the
+  pointer a card is washed and lifts; in hand it is a block of ink; one not
+  to be had yet has a faint line for a box.
 - **Markup.** One addition: a figure of the top bar carries a short name
   (`.stat-label`, `hidden` and `aria-hidden`) that only this look shows
   under the number.
