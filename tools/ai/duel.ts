@@ -50,7 +50,14 @@ const limit = Number(flag('minutes') ?? 60);
 const odds = (side: string): AiPolicyOdds | undefined => {
   const raw = flag(`odds-${side}`);
   if (raw === undefined) return undefined;
-  const [warriorClass, freeMarkets] = raw.split(',').map(Number);
+  const parts = raw.split(',').map(Number);
+  const [warriorClass, freeMarkets] = parts;
+  if (
+    parts.length !== 2 ||
+    !parts.every(p => Number.isFinite(p) && p >= 0 && p <= 1)
+  ) {
+    throw new Error(`--odds-${side} takes two odds from 0 to 1, as 1,0`);
+  }
   return {warriorClass: warriorClass!, freeMarkets: freeMarkets!};
 };
 const oddsA = odds('a');
