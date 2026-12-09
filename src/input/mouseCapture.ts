@@ -341,8 +341,11 @@ class MouseCapture {
   #travelled = 0;
   #reported = 0;
   #shape: CursorName | null = null;
-  /** Watches what the cursor stands over for a change of cursor, which
-   * moves nothing: an order armed from the keyboard, a drag taking hold. */
+  /** Watches what the cursor stands over, and everything it is inside, for
+   * a change of cursor that moves nothing: an order armed from the keyboard,
+   * a drag taking hold, a button going disabled. Not their style: HUD
+   * elements rewrite inline styles every frame, and the one inline cursor
+   * there is (the canvas's) changes with data-cursor. */
   readonly #watch = new MutationObserver(() => this.#reshape());
   /** The hovered chain, innermost first, and where the last press landed. */
   #chain: Element[] = [];
@@ -961,11 +964,13 @@ class MouseCapture {
         this.#boundary('mouseenter', el, from, false);
       }
     }
+    // The whole chain, not just the innermost: a cursor is inherited, so a
+    // parent's class or a button going disabled changes it as surely.
     this.#watch.disconnect();
-    if (under !== null) {
-      this.#watch.observe(under, {
+    for (const el of next) {
+      this.#watch.observe(el, {
         attributes: true,
-        attributeFilter: ['style', 'class', 'data-cursor'],
+        attributeFilter: ['class', 'data-cursor', 'disabled', 'aria-disabled'],
       });
     }
     this.#reshape();
