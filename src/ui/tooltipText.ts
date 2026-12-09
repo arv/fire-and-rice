@@ -420,6 +420,10 @@ export const TIER_WORDS =
 
 export const WORK_AREA_RATE_WORDS =
   'Average output. Areas farther out mean longer trips.';
+/** The quarry's two shares, set with a plus and a minus on each side. */
+export const QUARRY_MIX_WORDS =
+  'How the quarry shares its trips. Stone 1 and sulfur 3 is one trip to the rock for three to the vent. A zero is never that one.';
+
 export const WORK_AREA_HOME_WORDS = 'Centre the work area on the building.';
 export const WORK_AREA_FAR_WORDS = `The limit: ${WORK_AREA_REACH} tiles from the building.`;
 
