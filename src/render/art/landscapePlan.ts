@@ -85,9 +85,9 @@ const PINE = 'wood3';
 const CEDAR = 'wood4';
 const BAMBOO = 'wood5';
 
-/** The species of the `k`th tree on a tile. A Japanese wood is mostly
- * conifers: tall cedar groves, stands of black pine, with groves of leaves
- * (cherry, maple, ginkgo) and patches of bamboo between them. */
+/** The species of the `k`th tree on a tile. A Japanese wood is groves of
+ * leaves (cherry, maple, ginkgo; about half of it), tall cedar groves and
+ * stands of black pine, with patches of bamboo between them. */
 function species(x: number, y: number, k: number): string {
   const r = roll(x, y, 5 + k * 100);
   if (patchNoise(x, y, 6, 8) > 0.7 && r < 0.85) return BAMBOO;
