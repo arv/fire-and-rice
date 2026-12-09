@@ -160,6 +160,18 @@ describe('two errands on one walk', () => {
     sound(world, mark);
   });
 
+  it('a carrier killed with a tool as its second good saves the tool', () => {
+    const {world, hut} = twoDoors();
+    const unit = carrierOf(world);
+    hut.outputs = {};
+    [unit.secondGood, unit.secondCount] = [GoodId.axe, 1];
+    const axes = goodCount(countGoods(world), GoodId.axe);
+    killUnit(world, unit);
+    for (let t = 0; t < 40; t++) tickWorld(world, []);
+    // Taken back to a store, as one in the hand that has its errand is.
+    expect(goodCount(countGoods(world), GoodId.axe)).toBe(axes);
+  });
+
   it('a carrier with only the second good in hand is not idle', () => {
     // The second seat: its matching (every MATCH_INTERVAL ticks, by seat)
     // does not fall on the tick the idle are counted.

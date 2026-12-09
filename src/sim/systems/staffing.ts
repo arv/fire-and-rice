@@ -157,19 +157,28 @@ function settleTheDead(world: World): void {
     if (tool !== NO_GOOD && shelve(world, u.owner, tool, 1)) {
       u.profession = Profession.none;
     }
-    const load = u.carryGood;
+    // Tools in either hand are saved too, the other errand's as well.
     if (
-      load !== NO_GOOD &&
-      goodDef(load).tool &&
-      shelve(world, u.owner, load, u.carryCount)
+      isTool(u.carryGood) &&
+      shelve(world, u.owner, u.carryGood, u.carryCount)
     ) {
       u.carryGood = NO_GOOD;
       u.carryCount = 0;
+    }
+    if (
+      isTool(u.secondGood) &&
+      shelve(world, u.owner, u.secondGood, u.secondCount)
+    ) {
+      u.secondGood = NO_GOOD;
+      u.secondCount = 0;
     }
     loseUnitGoods(world, u);
     u.profession = Profession.none;
   }
 }
+
+const isTool = (good: GoodId | typeof NO_GOOD): good is GoodId =>
+  good !== NO_GOOD && goodDef(good).tool;
 
 /** Posts whose holder is gone stand empty again. */
 function dropMissing(world: World): void {
