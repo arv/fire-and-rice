@@ -4,6 +4,8 @@ import {
   capturePointer,
   commonAncestor,
   hoverAlias,
+  mirrorRules,
+  type RuleLike,
   relayable,
   slide,
 } from './mouseCapture.ts';
@@ -196,5 +198,65 @@ describe('capturePointer', () => {
     } as unknown as Element;
 
     expect(() => capturePointer(el, mouse)).not.toThrow();
+  });
+});
+
+describe('mirrorRules', () => {
+  const style = (
+    selectorText: string,
+    cssText: string,
+    cssRules: RuleLike[] = [],
+  ): RuleLike => ({selectorText, style: {cssText}, cssRules});
+
+  it('copies a flat hover rule and nothing else', () => {
+    expect(
+      mirrorRules([
+        style('#ui button', 'color: red;'),
+        style('#ui button:hover', 'color: blue;'),
+      ]),
+    ).toBe('#ui button.vhover{color: blue;}');
+  });
+
+  it('finds a hover nested inside a rule that does not hover', () => {
+    // hud.css and menu.css nest their hovers; a mirror that stopped at the
+    // outer rule left every one of them dark under the drawn cursor.
+    expect(
+      mirrorRules([
+        style('.tab', 'padding: 4px;', [
+          style('&:is(:hover, :focus-visible)', 'background: grey;'),
+        ]),
+      ]),
+    ).toBe('.tab{&:is(.vhover, :focus-visible){background: grey;}}');
+  });
+
+  it('copies the whole of what a hovering rule styles inside it', () => {
+    // `.icon` here is styled only while the row is hovered, so it has to
+    // come along once the row is rewritten.
+    expect(
+      mirrorRules([
+        style('.row:hover', 'background: grey;', [
+          style('.icon', 'color: ink;'),
+          {style: {cssText: 'outline: none;'}},
+        ]),
+      ]),
+    ).toBe('.row.vhover{background: grey;.icon{color: ink;}outline: none;}');
+  });
+
+  it('keeps a nested hover inside its media query', () => {
+    expect(
+      mirrorRules([
+        {
+          conditionText: '(hover: hover)',
+          media: {},
+          cssRules: [style('.a', '', [style('&:hover', 'color: red;')])],
+        },
+      ]),
+    ).toBe('@media (hover: hover){.a{&.vhover{color: red;}}}');
+  });
+
+  it('says nothing for a sheet with no hover in it', () => {
+    expect(
+      mirrorRules([style('.a', 'color: red;', [style('.b', 'color: blue;')])]),
+    ).toBe('');
   });
 });

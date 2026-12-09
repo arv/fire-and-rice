@@ -370,6 +370,7 @@ class MouseCapture {
   /** An element that took the pointer with setPointerCapture during a
    * press (the rig's middle-drag does), and the slider being dragged. */
   #held: Element | null = null;
+  #heldId = 1;
   #slider: HTMLInputElement | null = null;
   /** The move that is owed to the page: the last event to stand as its
    * template, the travel to report on it, when the last one went out, and
@@ -508,8 +509,9 @@ class MouseCapture {
    * here instead because it will not grant one while it is locked. See
    * capturePointer, the only caller.
    */
-  hold(el: Element): void {
+  hold(el: Element, pointerId: number): void {
     this.#held = el;
+    this.#heldId = pointerId;
   }
 
   /** Whether `el` is what hold was last given, for this press. */
@@ -613,7 +615,7 @@ class MouseCapture {
     this.#pending = null;
     this.#owedX = 0;
     this.#owedY = 0;
-    this.#held = null;
+    this.#cancelHeld();
     this.#slider = null;
     this.#pressed = [];
     this.#cross([], null);
@@ -623,6 +625,32 @@ class MouseCapture {
     } catch {
       /* never shown */
     }
+  }
+
+  /**
+   * End the press under way, the way the platform ends one it takes away: a
+   * pointercancel, then the capture going. Esc with a button down releases
+   * the lock mid-drag, and the release never reaches the page, so whoever
+   * held the press (a selection band, a building being turned, the
+   * middle-drag pan) would wait for a pointerup that is not coming and
+   * ignore the next press as a second button.
+   */
+  #cancelHeld(): void {
+    const el = this.#held;
+    this.#held = null;
+    if (el === null) return;
+    const init: PointerEventInit = {
+      bubbles: true,
+      composed: true,
+      pointerId: this.#heldId,
+      pointerType: 'mouse',
+      isPrimary: true,
+      clientX: this.#x,
+      clientY: this.#y,
+      view: this.#doc.defaultView,
+    };
+    el.dispatchEvent(new PointerEvent('pointercancel', init));
+    el.dispatchEvent(new PointerEvent('lostpointercapture', init));
   }
 
   /** Drop both pending collections of the owed move. */
@@ -713,8 +741,10 @@ class MouseCapture {
         // release, exactly as the platform would have given it to them —
         // the rig's middle-drag pan asks for this, and without it the pan
         // would stall the moment the cursor crossed a HUD strip.
-        if (this.#held === null && target !== null && held(target, raw))
+        if (this.#held === null && target !== null && held(target, raw)) {
           this.#held = target;
+          this.#heldId = (raw as PointerEvent).pointerId;
+        }
         break;
       }
       case 'pointerup': {
@@ -1101,10 +1131,11 @@ class MouseCapture {
       } catch {
         continue; // another origin's; not ours to read
       }
-      collect(rules, out);
+      out.push(mirrorRules(rules as Iterable<RuleLike>));
     }
-    if (out.length === 0) return;
-    this.#sheet.textContent = (this.#sheet.textContent ?? '') + out.join('\n');
+    const added = out.join('\n');
+    if (added.trim() === '') return;
+    this.#sheet.textContent = (this.#sheet.textContent ?? '') + added;
     this.#doc.body.appendChild(this.#sheet);
   }
 
@@ -1172,25 +1203,74 @@ function held(target: Element, raw: MouseEvent): boolean {
   }
 }
 
-/** Every hover rule in `rules`, rewritten, with the conditions it sits
- * under kept around it. */
-function collect(rules: CSSRuleList, out: string[]): void {
+/** As much of a CSSRule as the mirror reads: a style rule (selectorText,
+ * style, and the rules nested in it), a conditional group (conditionText,
+ * and `media` or `containerName` to tell the at-rules apart), or the
+ * declarations that follow a nested rule (style alone). */
+export interface RuleLike {
+  readonly selectorText?: string;
+  readonly style?: {readonly cssText: string};
+  readonly cssRules?: Iterable<RuleLike>;
+  readonly conditionText?: string;
+  readonly media?: unknown;
+  readonly containerName?: unknown;
+}
+
+/**
+ * Every hover rule in `rules`, rewritten onto `.vhover`, with the
+ * conditions and the parent rules it sits under kept around it. The
+ * stylesheets nest (`button { &:hover { … } }`), and a nested rule's
+ * selector means something only inside its parent, so a parent is
+ * re-emitted as a wrapper — its selector without its declarations — around
+ * whatever hovers inside it, and native nesting resolves the rest.
+ *
+ * `forced` is a rule under a hovering ancestor: `.row:hover { .icon {…} }`
+ * styles the icon only while the row is hovered, so once the row is
+ * rewritten everything inside it is copied whole.
+ */
+export function mirrorRules(rules: Iterable<RuleLike>, forced = false): string {
+  let out = '';
   for (const rule of rules) {
-    if (rule instanceof CSSStyleRule) {
-      const alias = hoverAlias(rule.selectorText);
-      if (alias !== null) out.push(`${alias}{${rule.style.cssText}}`);
-    } else if (
-      rule instanceof CSSMediaRule ||
-      rule instanceof CSSSupportsRule
-    ) {
-      const inner: string[] = [];
-      collect(rule.cssRules, inner);
-      if (inner.length > 0) {
-        const at = rule instanceof CSSMediaRule ? '@media' : '@supports';
-        out.push(`${at} ${rule.conditionText}{${inner.join('')}}`);
-      }
+    if (rule.selectorText !== undefined) {
+      out += mirrorStyle(rule, rule.selectorText, forced);
+    } else if (rule.conditionText !== undefined && rule.cssRules) {
+      const inner = mirrorRules(rule.cssRules, forced);
+      if (inner === '') continue;
+      const at =
+        rule.media !== undefined
+          ? '@media'
+          : rule.containerName !== undefined
+            ? '@container'
+            : '@supports';
+      out += `${at} ${rule.conditionText}{${inner}}`;
+    } else if (forced && rule.style !== undefined) {
+      out += rule.style.cssText;
     }
   }
+  return out;
+}
+
+function mirrorStyle(
+  rule: RuleLike,
+  selector: string,
+  forced: boolean,
+): string {
+  const own = rule.style?.cssText ?? '';
+  const nested = (copy: boolean): string =>
+    rule.cssRules ? mirrorRules(rule.cssRules, copy) : '';
+  if (forced) {
+    return `${selector.replaceAll(':hover', `.${VHOVER}`)}{${own}${nested(true)}}`;
+  }
+  let out = '';
+  const alias = hoverAlias(selector);
+  if (alias !== null) out += `${alias}{${own}${nested(true)}}`;
+  // The branches that do not hover still wrap whatever hovers inside them.
+  const resting = splitList(selector).filter(b => !b.includes(':hover'));
+  if (resting.length > 0) {
+    const inner = nested(false);
+    if (inner !== '') out += `${resting.join(', ')}{${inner}}`;
+  }
+  return out;
 }
 
 // --- Where it applies -----------------------------------------------------
@@ -1238,7 +1318,7 @@ export function capturePointer(el: Element, e: PointerEvent): void {
     e.pointerType !== 'touch' &&
     e.pointerType !== 'pen'
   ) {
-    live.hold(el);
+    live.hold(el, e.pointerId);
     return;
   }
   try {
