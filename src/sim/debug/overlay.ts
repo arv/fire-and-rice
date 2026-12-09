@@ -14,7 +14,7 @@ import type {BuildingStatus, Owner} from '../ids/types.ts';
 import {costToTicks, fieldCounts, travelCost, UNREACHABLE} from '../routing.ts';
 import {
   isCarrier,
-  isFree,
+  isIdle,
   jobsSlice,
   TO_DEST,
   TO_SOURCE,
@@ -66,7 +66,7 @@ export function debugOverlay(world: World, viewer?: Owner): DebugOverlay {
     if (isDead(u)) continue;
     if (isCarrier(u)) {
       carriers++;
-      if (isFree(world, u)) idle++;
+      if (isIdle(world, u)) idle++;
     } else if (u.profession === Profession.builder) builders++;
     else if (u.profession !== Profession.none) workers++;
   }

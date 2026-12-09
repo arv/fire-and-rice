@@ -9,7 +9,7 @@ import {totalGoods} from '../defs/goods.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as Status from '../ids/buildingStatusEnum.ts';
 import type {BuildingStatus, Owner} from '../ids/types.ts';
-import {isCarrier, isFree, isStore} from '../systems/logisticsJobs.ts';
+import {isCarrier, isIdle, isStore} from '../systems/logisticsJobs.ts';
 import {isDead, isLaden, type World} from '../world.ts';
 
 /** What a seat has, right now. */
@@ -36,7 +36,7 @@ export function seatCounters(world: World, seat: Owner): SeatCounters {
   for (const u of world.units.values()) {
     if (u.owner !== seat || !isCarrier(u)) continue;
     c.carriers++;
-    if (isFree(world, u)) c.idleCarriers++;
+    if (isIdle(world, u)) c.idleCarriers++;
   }
   for (const b of world.buildings.values()) {
     if (b.dead || b.owner !== seat) continue;

@@ -6,7 +6,9 @@
  */
 import {describe, expect, it} from 'vitest';
 import {checkInvariants} from '../debug/invariants.ts';
+import {debugOverlay} from '../debug/overlay.ts';
 import {spawnSettlers, village, type Village} from '../debug/scenario.ts';
+import {seatCounters} from '../debug/stalls.ts';
 import {goodCount} from '../defs/goods.ts';
 import {TICKS_PER_SECOND} from '../defs/time.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
@@ -187,6 +189,11 @@ describe('two errands on one walk', () => {
     tickWorld(world, []);
     expect(isLaden(unit)).toBe(true);
     expect(getSlice(world, idleSinceSlice).has(unit.id)).toBe(false);
+    // Nor do the stall watch and the debug overlay count it idle.
+    expect(seatCounters(world, unit.owner).idleCarriers).toBe(0);
+    expect(debugOverlay(world, unit.owner).lines.join('\n')).toContain(
+      'idle carriers 0',
+    );
   });
 
   it('books a place with room for one log for one of two in hand', () => {

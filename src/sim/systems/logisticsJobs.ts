@@ -42,7 +42,13 @@ import {
   record,
   type Infer,
 } from '../schema.ts';
-import {isDead, type Building, type Unit, type World} from '../world.ts';
+import {
+  isDead,
+  isLaden,
+  type Building,
+  type Unit,
+  type World,
+} from '../world.ts';
 import {isHeap, type Place} from './logisticsHeaps.ts';
 import {consignments} from './shippingState.ts';
 import {defineSlice, getSlice} from './system.ts';
@@ -312,6 +318,12 @@ export function isFree(world: World, u: Unit): boolean {
     !getSlice(world, secondsSlice).has(u.id) &&
     !isTrainee(world, u.id)
   );
+}
+
+/** A carrier free and with nothing in hand: one that waits for work, not
+ * one that is still to find a home for what it has. */
+export function isIdle(world: World, u: Unit): boolean {
+  return isFree(world, u) && !isLaden(u);
 }
 
 /** A pack horse that can work. */
