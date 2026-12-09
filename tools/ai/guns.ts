@@ -1,11 +1,14 @@
 /**
  * What each seat does with muskets over a match: when it first holds
  * gunpowder, when it raises its first musketeer, how many it raises, and how
- * many shots they fire. Sampled once a second; a musketeer reloads for at
- * least five, so a shot is missed only when a refill lands in the same second.
- * The dead are sampled too: a body stays CORPSE_TICKS (five seconds), so a
- * musketeer that fires or is raised and then dies within a second still
- * counts.
+ * many shots they fire. Sample it once a second.
+ *
+ * A shot starts the reload (fireShot), at least five seconds, and nothing
+ * else winds a musketeer's ability clock up; so between two samples a
+ * musketeer fired if and only if its clock went up, and at most once. (Its
+ * ammo would not say: a refill in the same second hides the shot.) The dead
+ * are sampled too: a body stays CORPSE_TICKS (five seconds), so a musketeer
+ * that fires or is raised and then dies within the second still counts.
  */
 import * as Good from '../../src/sim/ids/goodIdEnum.ts';
 import * as U from '../../src/sim/ids/unitTypeIdEnum.ts';
@@ -20,7 +23,8 @@ export interface GunSeat {
 
 export class GunTally {
   readonly seats: GunSeat[];
-  readonly #ammo = new Map<number, number>();
+  /** Each musketeer's ability clock at the last sample. */
+  readonly #clock = new Map<number, number>();
 
   constructor(seats: number) {
     this.seats = Array.from({length: seats}, () => ({
@@ -36,12 +40,14 @@ export class GunTally {
       if (u.kind !== U.musketeer) continue;
       const seat = this.seats[u.owner];
       if (!seat) continue;
-      const before = this.#ammo.get(u.id);
+      const before = this.#clock.get(u.id);
       if (before === undefined) {
         seat.raised++;
         seat.firstMusketeer ??= tick;
-      } else if (u.ammo < before) seat.shots += before - u.ammo;
-      this.#ammo.set(u.id, u.ammo);
+      }
+      // A musketeer starts with its clock at 0.
+      if (u.abilityCooldown > (before ?? 0)) seat.shots++;
+      this.#clock.set(u.id, u.abilityCooldown);
     }
     for (const b of world.buildings.values()) {
       const seat = this.seats[b.owner];
