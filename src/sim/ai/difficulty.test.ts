@@ -21,6 +21,7 @@ import * as Difficulty from '../ids/difficultyEnum.ts';
 import * as Good from '../ids/goodIdEnum.ts';
 import * as PlayerKind from '../ids/playerKindEnum.ts';
 import * as Policy from '../ids/policyIdEnum.ts';
+import * as Tier from '../ids/tierIdEnum.ts';
 import type {BuildingTypeId, DifficultyId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
 import {getSlice} from '../systems/system.ts';
@@ -141,7 +142,7 @@ function seenRival(world: World, type: BuildingTypeId, x = 52, y = 36) {
 }
 
 describe('the difficulty profiles', () => {
-  it('leave Normal exactly as it was', () => {
+  it("pin Normal's numbers and its plan", () => {
     const normal: AiProfile = aiProfile(Difficulty.normal);
     const {buildOrder, ...numbers} = normal;
     expect(aiProfile(0)).toEqual(normal);
@@ -163,13 +164,19 @@ describe('the difficulty profiles', () => {
       unseenGuard: 2,
       headquartersGuard: 5,
       homeGuard: 3,
+      lossBelief: 0.5,
+      lossTicks: minutes(2),
       economyBeats: 2,
       winterRice: 0,
       autumnStrike: false,
       muskets: false,
       siege: false,
+      policyOdds: {warriorClass: 0.5, freeMarkets: 0.5},
+      stipendShare: 1,
     });
-    expect(buildOrder).toHaveLength(29);
+    // 29 for every seat, and 7 more for one policy or another.
+    expect(buildOrder).toHaveLength(36);
+    expect(buildOrder.filter(s => s.policy === undefined)).toHaveLength(29);
     expect(
       buildOrder.map(s => [s.building, s.count, s.from]).slice(0, 12),
     ).toEqual([
@@ -407,6 +414,22 @@ describe('Hard at a castle', () => {
     }
     world.tick += AI_SIEGE_PATIENCE;
     expect(strikes(s.think(8), castle)).toBe(true);
+  });
+
+  it('sends nobody to its camp in autumn under warrior-farmers', () => {
+    const {world, s} = besiege(Difficulty.hard);
+    const seat = world.players[0]!;
+    seat.tier = Tier.domain;
+    seat.warriorPolicy = Policy.warriorFarmers;
+    seat.economyPolicy = Policy.guilds;
+    // Camped in summer...
+    world.tick = minutes(18);
+    expect(attackMoves(s.think(8))).not.toEqual([]);
+    // ...and in autumn more come home, but stay there.
+    world.tick = minutes(20);
+    const late = new Set(muster(world, 0, 33, 40, 10));
+    const sent = attackMoves(s.think(8)).flatMap(c => c.unitIds);
+    expect(sent.filter(id => late.has(id))).toEqual([]);
   });
 
   it('is what Normal skips: it storms the castle at once', () => {

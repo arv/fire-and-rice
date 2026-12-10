@@ -18,6 +18,7 @@ import {handlingOf, isHeavy} from '../sim/defs/handling.ts';
 import {professionDef} from '../sim/defs/professions.ts';
 import {TICK_MS} from '../sim/defs/time.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
+import * as Good from '../sim/ids/goodIdEnum.ts';
 import * as Pile from '../sim/ids/pileIdEnum.ts';
 import type {
   BuildingTypeId as TypeId,
@@ -30,37 +31,73 @@ import {hoistAt, smooth, type Hands} from './handover.ts';
 import {emptySlot, REACH, type PileSlot} from './pileSlot.ts';
 import type {PostSpot} from './postSpot.ts';
 
-/** The buildings whose worker brings a burn's goods out to the pile. */
-const CARRIED_OUT: ReadonlySet<TypeId> = new Set([BuildingTypeId.charcoalKiln]);
+type Spot = readonly [number, number, number];
+
+/** How the worker of a building brings its goods out and its inputs in. */
+interface Haul {
+  /** Whether it rakes its work out as a cycle draws to its end: the kiln's
+   * mouth, which the burner clears before anything is brought out. */
+  rakes: boolean;
+  /** Where what it takes in is set down, from where it works (FIRE_WORK):
+   * the wood stacked beside the burner, the heap that feeds the furnace.
+   * Without one, at the heap at its feet. */
+  feed: Spot | null;
+}
+
+/** The buildings whose worker brings what a cycle gives out to the pile, and
+ * fetches what it takes in from the pile. */
+const CARRIED_OUT: ReadonlyMap<TypeId, Haul> = new Map<TypeId, Haul>([
+  [BuildingTypeId.charcoalKiln, {rakes: true, feed: FIRE_WORK.kilnWood}],
+  [BuildingTypeId.tatara, {rakes: false, feed: FIRE_WORK.furnaceHeap}],
+  [BuildingTypeId.sakeBrewery, {rakes: false, feed: null}],
+  [BuildingTypeId.swordsmith, {rakes: false, feed: null}],
+  [BuildingTypeId.powderMill, {rakes: false, feed: null}],
+  [BuildingTypeId.smithy, {rakes: false, feed: null}],
+  [BuildingTypeId.stable, {rakes: false, feed: null}],
+  [BuildingTypeId.teaHouse, {rakes: false, feed: null}],
+  [BuildingTypeId.teaPlantation, {rakes: false, feed: null}],
+]);
 
 export function carriesOut(type: TypeId): boolean {
   return CARRIED_OUT.has(type);
 }
 
+/** The way a building's worker hauls, for the burn that follows it. */
+export function haulOf(type: TypeId): Haul {
+  return CARRIED_OUT.get(type)!;
+}
+
 /** Whether a trade, by its design's key, is the worker of such a building:
  * it brings those few steps in its arms. */
 export function cradles(key: string): boolean {
-  for (const type of CARRIED_OUT) {
+  for (const type of CARRIED_OUT.keys()) {
     if (professionDef(buildingDef(type).worker).key === key) return true;
   }
   return false;
 }
 
-/** What a burn of the building gives, one by one, in the order it is
- * brought out: its main good last, to be on the pile as the sim has it. */
-export function givesOf(type: TypeId): GoodId[] {
+/** What a cycle of the building's recipe `index` gives, one by one, in the
+ * order it is brought out: its main good last, to be on the pile as the sim
+ * has it. A horse is no load to carry: it is led off, or stands at the door. */
+export function givesOf(type: TypeId, index = 0): GoodId[] {
   const gives: GoodId[] = [];
-  const recipe = buildingDef(type).recipes[0];
-  for (const [good, n] of goodEntries(recipe?.outputs ?? {})) {
+  const def = buildingDef(type);
+  const recipe = def.recipes[index];
+  // A plantation has no recipe: each load of its crop is one good.
+  const outputs = recipe
+    ? recipe.outputs
+    : Object.fromEntries((def.crops ?? []).map(good => [good, 1]));
+  for (const [good, n] of goodEntries(outputs)) {
+    if (good === Good.horse) continue;
     for (let i = 0; i < n; i++) gives.unshift(good);
   }
   return gives;
 }
 
-/** The wood a burn of the building takes, one by one. */
-export function takesOf(type: TypeId): GoodId[] {
+/** What a cycle of the building's recipe `index` takes, one by one. */
+export function takesOf(type: TypeId, index = 0): GoodId[] {
   const takes: GoodId[] = [];
-  const recipe = buildingDef(type).recipes[0];
+  const recipe = buildingDef(type).recipes[index];
   for (const [good, n] of goodEntries(recipe?.inputs ?? {})) {
     for (let i = 0; i < n; i++) takes.push(good);
   }
@@ -80,6 +117,13 @@ export const HAUL_MOST = 20 * TICKS_PER_SECOND;
 
 /** A burn as the view follows it, for its worker to bring out what it gives. */
 export interface Burn {
+  /** The recipe `gives` and `takes` are of, for a building that has several
+   * (a smithy's cycle is the tool it forges). */
+  recipe: number;
+  /** Whether its worker rakes the work out before bringing anything out, and
+   * where he sets what he takes in (null: at his feet). */
+  rakes: boolean;
+  feed: Spot | null;
   /** The tile of the building's door. */
   doorX: number;
   doorY: number;
@@ -230,9 +274,6 @@ const TAKE = 0.06;
 const BODY = 0.45;
 const BODY_HEAVY = 0.55;
 const TICK = TICK_MS / 1000;
-/** The top of the wood stacked beside the burner, from where he works: to
- * his left, up, ahead, in metres (FIRE_WORK.kilnWood). */
-const WOOD: readonly [number, number, number] = FIRE_WORK.kilnWood;
 
 /** Bringing a burn's goods out, or fetching its wood in. */
 const OUT = 0;
@@ -332,15 +373,20 @@ export class CarryOut {
     heap.heading = at.heading;
     // The wood stacked at his side, from where he works.
     const wood = t.wood;
-    const c = Math.cos(at.heading);
-    const n = Math.sin(at.heading);
-    wood.x = at.x + (WOOD[0] * c + WOOD[2] * n) / METRES_PER_TILE;
-    wood.z = at.y + (WOOD[2] * c - WOOD[0] * n) / METRES_PER_TILE;
-    wood.y = at.floor + WOOD[1] / METRES_PER_TILE;
-    wood.turn = at.heading + Math.PI / 2;
-    wood.standX = at.x;
-    wood.standZ = at.y;
-    wood.heading = Math.atan2(wood.x - at.x, wood.z - at.y);
+    const feed = burn.feed;
+    if (feed) {
+      const c = Math.cos(at.heading);
+      const n = Math.sin(at.heading);
+      wood.x = at.x + (feed[0] * c + feed[2] * n) / METRES_PER_TILE;
+      wood.z = at.y + (feed[2] * c - feed[0] * n) / METRES_PER_TILE;
+      wood.y = at.floor + feed[1] / METRES_PER_TILE;
+      wood.turn = at.heading + Math.PI / 2;
+      wood.standX = at.x;
+      wood.standZ = at.y;
+      wood.heading = Math.atan2(wood.x - at.x, wood.z - at.y);
+    } else {
+      Object.assign(wood, heap);
+    }
     let slot: PileSlot;
     let found: boolean;
     if (out) {

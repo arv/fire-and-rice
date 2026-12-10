@@ -26,6 +26,8 @@ export const cancelSoldier = 25 as const;
 export const setKeepGarrisons = 26 as const;
 export const setMarketBuys = 27 as const;
 export const setWorkArea = 28 as const;
+export const ungarrisonAll = 29 as const;
+export const setQuarryMix = 30 as const;
 
 export type moveUnits = typeof moveUnits;
 export type attackMove = typeof attackMove;
@@ -53,3 +55,5 @@ export type cancelSoldier = typeof cancelSoldier;
 export type setKeepGarrisons = typeof setKeepGarrisons;
 export type setMarketBuys = typeof setMarketBuys;
 export type setWorkArea = typeof setWorkArea;
+export type ungarrisonAll = typeof ungarrisonAll;
+export type setQuarryMix = typeof setQuarryMix;

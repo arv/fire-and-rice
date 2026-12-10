@@ -2,12 +2,22 @@
  * The match's interface: the top bar, the build menu, the panel for what is
  * selected, the control groups and the lines of news.
  */
-import {For, Index, Show, createMemo, type JSX} from 'solid-js';
+import {
+  For,
+  Index,
+  Show,
+  createEffect,
+  createMemo,
+  on,
+  onCleanup,
+  type JSX,
+} from 'solid-js';
 import {ROTATE_KEY} from '../input/buildKeys';
 import {
   CHARGE_KEY,
   HOLD_KEY,
   ORDER_KEYS,
+  SEND_OUT_KEY,
   SPEAR_WALL_KEY,
   STOP_KEY,
   type OrderMode,
@@ -71,6 +81,7 @@ import {
   MOVE_WORDS,
   PATROL_WORDS,
   riceWords,
+  SEND_OUT_WORDS,
   SPEAR_WALL_WORDS,
   STOP_WORDS,
   unitWords,
@@ -118,16 +129,26 @@ const ABILITIES: readonly {
 
 function AbilityButton(props: {
   ability: (typeof ABILITIES)[number];
-  row: UnitSummary;
+  /** Undefined with none of its kind selected: its place is kept, unseen. */
+  row: UnitSummary | undefined;
   orders: NonNullable<HudHooks['orders']>;
 }): JSX.Element {
+  const row = (): UnitSummary =>
+    props.row ?? {
+      kind: props.ability.kind,
+      count: 0,
+      health01: 0,
+      active: 0,
+      ready: 0,
+      ammo: 0,
+    };
   const kind = (): UnitType => props.ability.kind;
   const volley = (): boolean => kind() === UnitTypeId.musketeer;
   const braced = (): boolean =>
-    kind() === UnitTypeId.ashigaru && props.row.active === props.row.count;
+    kind() === UnitTypeId.ashigaru && row().active === row().count;
   /** A spear wall can always be set or taken down. */
   const waiting = (): boolean =>
-    kind() !== UnitTypeId.ashigaru && props.row.ready === 0;
+    kind() !== UnitTypeId.ashigaru && row().ready === 0;
   const use = (): void => {
     if (volley()) {
       props.orders.arm(orderMode() === 'volley' ? null : 'volley');
@@ -138,7 +159,8 @@ function AbilityButton(props: {
     <TipButton
       aria-pressed={volley() ? orderMode() === 'volley' : braced()}
       inactive={waiting()}
-      classList={{locked: waiting()}}
+      classList={{locked: waiting(), absent: !props.row}}
+      aria-hidden={props.row ? undefined : 'true'}
       tip={{
         title: props.ability.name,
         text: props.ability.help,
@@ -154,7 +176,7 @@ function AbilityButton(props: {
       <Glyph name={props.ability.glyph} />
       {props.ability.name} <kbd>{props.ability.key}</kbd>
       <Show when={volley()}>
-        <span class="faint">{props.row.ammo} shot</span>
+        <span class="faint">{row().ammo} shot</span>
       </Show>
     </TipButton>
   );
@@ -215,6 +237,40 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
           <Glyph name="soldier" />
           Army
         </TipButton>
+        {/* Those inside, and the way to send them out: there whether or
+            not anyone is inside, so that the row keeps its place. Playback
+            only counts them. */}
+        <Show
+          when={props.hooks.orders}
+          fallback={
+            <Show when={army().inside > 0}>
+              <Info
+                class="faint"
+                tabindex={-1}
+                tip="Soldiers inside your buildings. Open one to see them."
+              >
+                {army().inside} in buildings
+              </Info>
+            </Show>
+          }
+        >
+          {orders => (
+            <TipButton
+              inactive={army().inside === 0}
+              tip={{
+                title: 'Send out',
+                text: SEND_OUT_WORDS,
+                shortcut: SEND_OUT_KEY,
+                note: army().inside === 0 ? 'Nobody is inside' : null,
+              }}
+              onClick={() => orders().sendOut()}
+            >
+              <Glyph name="sendOut" />
+              <span class="figure">{army().inside}</span> in buildings{' '}
+              <kbd>{SEND_OUT_KEY}</kbd>
+            </TipButton>
+          )}
+        </Show>
         <Index each={army().rows}>
           {row => (
             <TipButton
@@ -240,15 +296,6 @@ function ArmyPanel(props: {hooks: HudHooks}): JSX.Element {
           >
             <Glyph name="warning" />
             Unpaid: fighting weaker
-          </Info>
-        </Show>
-        <Show when={army().inside > 0}>
-          <Info
-            class="faint"
-            tabindex={-1}
-            tip="Soldiers inside your buildings. Open one to see them."
-          >
-            {army().inside} in buildings
           </Info>
         </Show>
         <Show when={army().away > 0}>
@@ -324,21 +371,21 @@ function CommandCard(props: {
     unitSummary().some(row => unitDef(row.kind).soldier);
   return (
     <>
-      <div class="actions">
-        <For each={ABILITIES}>
-          {ability => (
-            <Show when={unitSummary().find(row => row.kind === ability.kind)}>
-              {row => (
-                <AbilityButton
-                  ability={ability}
-                  row={row()}
-                  orders={props.orders}
-                />
-              )}
-            </Show>
-          )}
-        </For>
-      </div>
+      {/* With soldiers selected, every kind's ability keeps its place, so
+          that the last musketeer falling moves nothing. */}
+      <Show when={soldiers()}>
+        <div class="actions">
+          <For each={ABILITIES}>
+            {ability => (
+              <AbilityButton
+                ability={ability}
+                row={unitSummary().find(row => row.kind === ability.kind)}
+                orders={props.orders}
+              />
+            )}
+          </For>
+        </div>
+      </Show>
       <div class="actions">
         <For each={ARMED}>
           {order => (
@@ -408,10 +455,56 @@ function CommandCard(props: {
   );
 }
 
+/**
+ * Keeps a box as tall as it has been since it came. What it holds may
+ * shrink; the box does not, so that its head, at the foot of the side
+ * column, stays where it is. A new layout lets go of it, where the height
+ * held would be wrong and could keep the box from shrinking to its room:
+ * a resized window, another look, a small screen, or a finger for a mouse.
+ */
+function holdHeight(box: HTMLElement): void {
+  let most = 0;
+  const watch = new ResizeObserver(([entry]) => {
+    const size =
+      getComputedStyle(box).boxSizing === 'border-box'
+        ? entry!.borderBoxSize[0]!
+        : entry!.contentBoxSize[0]!;
+    if (size.blockSize > most) {
+      most = size.blockSize;
+      box.style.minHeight = `${most}px`;
+    }
+  });
+  // Watched anew, the box reports its own height at once, even one the
+  // same as the height held.
+  const letGo = (): void => {
+    most = 0;
+    box.style.minHeight = '';
+    watch.unobserve(box);
+    watch.observe(box);
+  };
+  watch.observe(box);
+  createEffect(
+    on(
+      [(): string => viewSettings().look, coarsePointer, compactScreen],
+      letGo,
+      {defer: true},
+    ),
+  );
+  window.addEventListener('resize', letGo);
+  onCleanup(() => {
+    watch.disconnect();
+    window.removeEventListener('resize', letGo);
+  });
+}
+
+/** As tall as the most it has shown since something was selected: a
+ * selection narrowed to fewer people moves neither its head nor its
+ * orders. */
 function UnitPanel(props: {hooks: HudHooks}): JSX.Element {
   return (
     <Show when={selectedUnits().length > 0}>
       <aside
+        ref={holdHeight}
         class="building-panel unit-panel panel"
         aria-label="Selected people"
       >
@@ -639,16 +732,22 @@ function News(props: {hooks: HudHooks}): JSX.Element {
           </p>
         )}
       </For>
-      <Show when={countdown()}>
-        {line => (
-          // The news line announces it; this one only keeps the time.
-          <div class="panel countdown" aria-live="off">
-            <Info tip={COUNTDOWN_WORDS}>
-              <Glyph name="prestige" />
-              {line()}
-            </Info>
-          </div>
-        )}
+      {/* Its line kept, unseen, from the start of any match that prestige
+          can win, so that the notices under it stay put as a countdown
+          starts and ends. The news line announces it; this one only keeps
+          the time. */}
+      <Show when={outcome() && !outcome()!.conquestOnly}>
+        <div
+          class="panel countdown"
+          classList={{absent: !countdown()}}
+          aria-live="off"
+          aria-hidden={countdown() ? undefined : 'true'}
+        >
+          <Info tip={COUNTDOWN_WORDS}>
+            <Glyph name="prestige" />
+            {countdown() ?? 'You win by prestige in 0:00'}
+          </Info>
+        </div>
       </Show>
       <div class="offers" aria-live="off">
         <Offers hooks={props.hooks} />

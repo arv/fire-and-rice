@@ -1,6 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import type {BuildingSnap} from '../protocol/messages';
 import {previewBuilding} from '../protocol/snapshot';
+import {GOOD_IDS, goodDef} from '../sim/defs/goods';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as B from '../sim/ids/buildingTypeIdEnum.ts';
@@ -16,6 +17,7 @@ import {
   paddyReach,
   produces,
   saleLines,
+  shelves,
   statusLine,
   upgradeOffers,
   workerLine,
@@ -213,5 +215,22 @@ describe("the smith's line", () => {
   it('does not call a smith walking to his next good resting', () => {
     const next = {recipe: SHOVEL, inHand: false};
     expect(statusLine(smithy({forge: next})).text).toBe('Working');
+  });
+});
+
+describe('the shelves of a store', () => {
+  it('keeps a place for every good the headquarters takes', () => {
+    const hq = make(B.headquarters, {stock: {[Good.rice]: 4}});
+    expect(shelves(hq).length).toBe(GOOD_IDS.length);
+    expect(shelves(hq).find(([g]) => g === Good.rice)).toEqual([Good.rice, 4]);
+    expect(shelves(hq).find(([g]) => g === Good.log)).toEqual([Good.log, 0]);
+  });
+
+  it('keeps a place for food alone in a granary, and shows what else is there', () => {
+    const granary = make(B.granary, {stock: {[Good.log]: 2}});
+    const goods = shelves(granary).map(([g]) => g);
+    expect(goods.slice(0, -1).every(g => goodDef(g).food)).toBe(true);
+    expect(goods).toContain(Good.rice);
+    expect(shelves(granary).at(-1)).toEqual([Good.log, 2]);
   });
 });

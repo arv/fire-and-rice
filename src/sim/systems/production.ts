@@ -39,6 +39,7 @@ import {gather, tripsSlice} from './productionGather.ts';
 import {farm} from './productionPaddy.ts';
 import {raisePackHorse, stableSlice} from './productionStable.ts';
 import {flushSlice, pickTea} from './productionTea.ts';
+import {applySetQuarryMix, noteTrip, quarryOrder} from './quarryMix.ts';
 import {nextToForge} from './smithing.ts';
 import {leaveTrade, postOf, workerOf} from './staffing.ts';
 import {defineSlice, getSlice, type System} from './system.ts';
@@ -207,9 +208,14 @@ function work(world: World, b: Building, pass: Pass): Work | null {
     return crop(world, b, worker) ? WORKING : standing(Status.ok);
   }
   if (b.type === BuildingTypeId.smithy) return forge(world, b, worker, pass);
-  // The first recipe it can work.
+  // The first recipe it can work: in the order of its def, or a quarry's own.
   let blocked: Work | null = null;
-  for (let i = 0; i < def.recipes.length; i++) {
+  const trip = getSlice(world, tripsSlice).get(b.id);
+  const quarry = b.type === BuildingTypeId.quarry;
+  const order = quarry ? quarryOrder(b, trip !== undefined) : null;
+  for (let n = 0; n < (order ? order.length : def.recipes.length); n++) {
+    const i = order ? order[n]! : n;
+    if (!quarry && trip && b.recipe !== i) continue;
     const recipe = def.recipes[i]!;
     if (!recipe.gather) return convert(world, b, worker, recipe, i, pass);
     const ticks = pacedTicks(
@@ -220,8 +226,6 @@ function work(world: World, b: Building, pass: Pass): Work | null {
         ? recipe.winterTicks
         : recipe.ticks,
     );
-    const trip = getSlice(world, tripsSlice).get(b.id);
-    if (trip && b.recipe !== i) continue;
     if (!trip && !canStartCycle(world, b)) {
       if (atPost(world, b, worker)) worker.action = Action.idle;
       return standing(Status.noFood);
@@ -229,7 +233,10 @@ function work(world: World, b: Building, pass: Pass): Work | null {
     const result = gather(world, b, worker, recipe, def.outputCap, i, ticks);
     if (result === 'working') {
       // It has just set out: that is the start of a cycle.
-      if (!trip) startCycle(world, b);
+      if (!trip) {
+        startCycle(world, b);
+        if (quarry) noteTrip(b, i);
+      }
       return WORKING;
     }
     if (result === 'idle') return standing(Status.ok);
@@ -310,7 +317,10 @@ function applySetWorkArea(
 export function productionSystem(): System {
   return {
     name: 'production',
-    commands: {[K.setWorkArea]: applySetWorkArea},
+    commands: {
+      [K.setWorkArea]: applySetWorkArea,
+      [K.setQuarryMix]: applySetQuarryMix,
+    },
     slices: [tripsSlice, stuckSlice, stableSlice, flushSlice],
     tick: tickProduction,
     buildingRemoved(world, building) {

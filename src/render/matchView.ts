@@ -57,6 +57,7 @@ import {People} from './people.ts';
 import {nearestPerson} from './picking.ts';
 import {RainFall} from './rainFall.ts';
 import {ReachLayer} from './reachLayer.ts';
+import {RenderScale} from './renderScale.ts';
 import {yearLook} from './seasonLook.ts';
 import {markOf, SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
@@ -233,7 +234,8 @@ export function createMatchView(
       canvas,
       antialias: window.devicePixelRatio < 2,
     });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  const fullRatio = Math.min(window.devicePixelRatio, 2);
+  renderer.setPixelRatio(fullRatio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   // The light of an ordinary day, or the menu's evening.
   const day = init.backdrop ? EVENING : DAY;
@@ -435,6 +437,16 @@ export function createMatchView(
     renderer.getContext() as WebGL2RenderingContext,
   );
   const pacer = batteryFramePacer();
+  // The pixel count follows the load: a loaded GPU turns sixty a second into
+  // thirty, and the ratio is the one cost to hand back at once. Not on the
+  // menu's backdrop, nor on a screen that is capped to thirty on purpose,
+  // nor where the address says (?renderscale=off) for measuring.
+  const renderScale =
+    init.backdrop ||
+    window.matchMedia?.('(pointer: coarse)').matches ||
+    new URLSearchParams(location.search).get('renderscale') === 'off'
+      ? null
+      : new RenderScale(fullRatio);
   let last = performance.now();
   /** How fast the game runs: 0 paused, 1 normal, 2 and 4 faster. */
   let pace = 1;
@@ -445,7 +457,11 @@ export function createMatchView(
   let gameLast = last;
   let fogAt = -Infinity;
 
+  /** Counts the times the canvas was sized, so that what depends on its
+   * place can tell without asking the page for it (a layout). */
+  let sizeVersion = 0;
   const resize = (): void => {
+    sizeVersion++;
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     renderer.getDrawingBufferSize(fog.uniforms.uViewPixels.value);
     markers.resize(canvas.clientWidth, canvas.clientHeight);
@@ -508,6 +524,12 @@ export function createMatchView(
     );
     return hit ? {x: hit.x, y: hit.z} : {x: 0, y: 0};
   };
+
+  // viewCorners' last answer and what it was for.
+  let cornersOf: {x: number; y: number}[] | null = null;
+  let cornersSize = -1;
+  const cornersView = new THREE.Matrix4();
+  const cornersProjection = new THREE.Matrix4();
 
   const projected = new THREE.Vector3();
   const toScreen = (
@@ -769,6 +791,11 @@ export function createMatchView(
       markers.end();
       renderer.render(scene, camera.three);
       frames.drawn();
+      const ratio = renderScale?.drawn(nowMs);
+      if (ratio != null) {
+        renderer.setPixelRatio(ratio);
+        resize();
+      }
       sharpen?.();
       sharpen = null;
       return true;
@@ -896,13 +923,28 @@ export function createMatchView(
     holdCamera: held => camera.hold(held),
     workBeat: id => people.workBeat(id),
     viewCorners() {
+      // The minimap asks every frame, and the answer only changes when the
+      // camera or the canvas does: the same view matrix and the same size
+      // give the same four points, with no layout read to find the size.
+      if (
+        cornersOf !== null &&
+        cornersSize === sizeVersion &&
+        cornersView.equals(camera.three.matrixWorldInverse) &&
+        cornersProjection.equals(camera.three.projectionMatrix)
+      ) {
+        return cornersOf;
+      }
       const r = canvas.getBoundingClientRect();
-      return [
+      cornersSize = sizeVersion;
+      cornersView.copy(camera.three.matrixWorldInverse);
+      cornersProjection.copy(camera.three.projectionMatrix);
+      cornersOf = [
         [r.left, r.top],
         [r.right, r.top],
         [r.right, r.bottom],
         [r.left, r.bottom],
       ].map(([x, y]) => planeAt(x!, y!));
+      return cornersOf;
     },
     fog: () => fog.grids(),
     watch(seat, withFog) {

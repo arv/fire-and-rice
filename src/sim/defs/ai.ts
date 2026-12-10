@@ -8,8 +8,14 @@
  */
 import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as D from '../ids/difficultyEnum.ts';
+import * as Policy from '../ids/policyIdEnum.ts';
 import * as Tier from '../ids/tierIdEnum.ts';
-import type {BuildingTypeId, DifficultyId, TierId} from '../ids/types.ts';
+import type {
+  BuildingTypeId,
+  DifficultyId,
+  PolicyId,
+  TierId,
+} from '../ids/types.ts';
 import {difficultyDef} from './difficulty.ts';
 import {minutes, seconds} from './time.ts';
 
@@ -34,6 +40,17 @@ export interface AiPlanStep {
   /** A quarry that is to work a sulfur vent, not rock: it stands where
    * vents are, and counts only for those. */
   sulfur?: boolean;
+  /** Only under this policy: what the seat builds to play to its choice. */
+  policy?: PolicyId;
+}
+
+/** The odds, from 0 to 1, that a seat takes the second of each pair of
+ * policies when tier II opens them (hand-off section 8). */
+export interface AiPolicyOdds {
+  /** A warrior class, over warrior-farmers. */
+  warriorClass: number;
+  /** Free markets, over guilds. */
+  freeMarkets: number;
 }
 
 export interface AiProfile {
@@ -72,6 +89,12 @@ export interface AiProfile {
   headquartersGuard: number;
   /** Soldiers that stay at home while a raid goes out. */
   homeGuard: number;
+  /** The share of a rival's soldiers it saw fall that it takes to be
+   * missing from his garrisons (0: it never counts on them gone)... */
+  lossBelief: number;
+  /** ...and for how long: the time it gives him to arm and send out
+   * more. At most AI_LOSS_MEMORY_TICKS. */
+  lossTicks: number;
   /** Beats between two thinks about the town: a slower seat builds slower. */
   economyBeats: number;
   /** Rice it means to hold when winter comes (0: it does not plan for the
@@ -87,7 +110,30 @@ export interface AiProfile {
   /** It besieges a castle, camped on the way its rice comes, before it
    * storms it. */
   siege: boolean;
+  /** How it chooses its two policies. Whatever it chose, it plays to it:
+   * see sim/ai/policies.ts. */
+  policyOdds: AiPolicyOdds;
+  /** It arms no soldier who draws a stipend while its army's stipends would
+   * come to more than this share of the rice its paddies grow (Infinity:
+   * it arms whom it can, and lets what it cannot pay be owed). */
+  stipendShare: number;
 }
+
+/** A warrior class pays its soldiers a stipend in rice: more paddies and a
+ * fishery to feed them. */
+const STIPEND_RICE: readonly AiPlanStep[] = [
+  under(Policy.warriorClass, domain(B.ricePaddy, 7)),
+  under(Policy.warriorClass, domain(B.fishery, 3)),
+  under(Policy.warriorClass, domain(B.ricePaddy, 8)),
+];
+
+/** A warrior class may arm samurai without limit: from the third tier, a
+ * swordsmith for their swords, and a castle town by the castle for room
+ * and coin. */
+const SAMURAI_LINE: readonly AiPlanStep[] = [
+  under(Policy.warriorClass, province(B.swordsmith, 1)),
+  under(Policy.warriorClass, province(B.castleTown, 1)),
+];
 
 const NORMAL_BUILD_ORDER: readonly AiPlanStep[] = [
   village(B.woodcutter, 1),
@@ -109,6 +155,10 @@ const NORMAL_BUILD_ORDER: readonly AiPlanStep[] = [
   domain(B.charcoalKiln, 2),
   domain(B.tatara, 1),
   domain(B.smithy, 1),
+  // Free markets put every price up by half: a market early, to sell what
+  // the town has over and buy what it lacks.
+  under(Policy.freeMarkets, domain(B.market, 1)),
+  ...STIPEND_RICE,
   domain(B.forester, 2),
   domain(B.woodcutter, 4),
   domain(B.scribeHouse, 1),
@@ -121,7 +171,15 @@ const NORMAL_BUILD_ORDER: readonly AiPlanStep[] = [
   domain(B.ricePaddy, 6),
   domain(B.shrine, 1),
   domain(B.sakeBrewery, 1),
+  // Guilds sell what is crafted for more, and never for less: a market to
+  // sell the sake.
+  under(Policy.guilds, domain(B.market, 1)),
+  ...SAMURAI_LINE,
 ];
+
+function under(policy: PolicyId, step: AiPlanStep): AiPlanStep {
+  return {...step, policy};
+}
 
 function village(building: BuildingTypeId, count: number): AiPlanStep {
   return {building, count, from: Tier.village};
@@ -159,11 +217,17 @@ function normal(): AiProfile {
     unseenGuard: 2,
     headquartersGuard: 5,
     homeGuard: 3,
+    // Half of what it saw fall, for a short while: it pushes back after a
+    // rout, not after an even trade.
+    lossBelief: 0.5,
+    lossTicks: minutes(2),
     economyBeats: 2,
     winterRice: 0,
     autumnStrike: false,
     muskets: false,
     siege: false,
+    policyOdds: {warriorClass: 0.5, freeMarkets: 0.5},
+    stipendShare: 1,
   };
 }
 
@@ -213,19 +277,26 @@ function easy(): AiProfile {
     attackRatio: 2,
     economyBeats: 6,
     homeGuard: 4,
+    // A player who throws an army away against it is not punished for it.
+    lossBelief: 0,
+    // The simple choices, and always the same: no stipend to plan for, and
+    // no market it would need.
+    policyOdds: {warriorClass: 0, freeMarkets: 0},
   };
 }
 
 /** Normal's town, with the rice and the powder for winter and for muskets. */
 const HARD_BUILD_ORDER: readonly AiPlanStep[] = [
   ...NORMAL_BUILD_ORDER.slice(0, 17),
+  ...STIPEND_RICE,
   domain(B.forester, 2),
   domain(B.woodcutter, 4),
   domain(B.ricePaddy, 4),
   domain(B.scribeHouse, 1),
   domain(B.fishery, 2),
-  // A market early, to sell the steel and horses nothing else uses: the coin
-  // waits in the store for the harbour.
+  // A market early, to sell the steel and horses nothing else uses (a
+  // warrior class keeps them for samurai): the coin waits in the store for
+  // the harbour.
   domain(B.market, 1),
   domain(B.ricePaddy, 5),
   domain(B.forester, 3),
@@ -244,6 +315,7 @@ const HARD_BUILD_ORDER: readonly AiPlanStep[] = [
   province(B.quarry, 3, true),
   province(B.powderMill, 1),
   province(B.harbour, 1),
+  ...SAMURAI_LINE,
 ];
 
 /**
@@ -266,8 +338,15 @@ function hard(): AiProfile {
     maxForts: 5,
     winterRice: 40,
     autumnStrike: true,
+    // Whoever it saw fall is gone, and it storms the walls they left before
+    // they are filled again.
+    lossBelief: 1,
+    lossTicks: minutes(3),
     muskets: true,
     siege: true,
+    // A warrior class loses most of its matches against warrior-farmers
+    // (tools/ai/duel.ts): Hard takes it less often.
+    policyOdds: {warriorClass: 0.25, freeMarkets: 0.5},
   };
 }
 
@@ -359,6 +438,9 @@ export const AI_HEALED = 0.95;
  * has just been made does not know when the last one was. */
 export const AI_RAID_GAP_TICKS = minutes(3);
 export const AI_RESCOUT_TICKS = minutes(4);
+/** How long the brain's sight keeps the rival soldiers it saw fall: no
+ * profile's lossTicks may be longer. */
+export const AI_LOSS_MEMORY_TICKS = minutes(10);
 /** How long it remembers what turned it back from a building. */
 export const AI_REPULSED_TICKS = minutes(8);
 /* An empty building with enemy soldiers this near gets no new worker, nor
@@ -381,6 +463,8 @@ export const AI_IRON_SAND_BAND: Readonly<AiStockBand> = {full: 12, low: 5};
  * takes one in forty-five seconds. */
 export const AI_SULFUR_BAND: Readonly<AiStockBand> = {full: 10, low: 4};
 export const AI_PIG_IRON_BAND: Readonly<AiStockBand> = {full: 8, low: 4};
+/** Swords: one samurai at a time takes one. */
+export const AI_SWORD_BAND: Readonly<AiStockBand> = {full: 2, low: 1};
 /** Coin: a market buys what the plan lacks from `full` up, and stops at
  * `low`. Below that it is kept for the harbour's saltpetre and for the
  * buildings that cost coin. */
@@ -407,6 +491,12 @@ export const AI_MATCHLOCKS_AHEAD = 2;
 export const AI_MUSKETEER_SHARE = 0.4;
 /** Gunpowder in store before it arms a musketeer: the first loads. */
 export const AI_POWDER_TO_ARM = 3;
+/** A seat arms no soldier who draws a stipend while its store holds less
+ * than this many minutes of its army's stipends. */
+export const AI_STIPEND_MINUTES = 1;
+/** Sake: a seat under the guilds sells it from `full` up, and stops at
+ * `low`, which is kept to raise its soldiers' ranks. */
+export const AI_SAKE_BAND: Readonly<AiStockBand> = {full: 12, low: 6};
 
 /** A build the sim turned down is not asked for again at that spot for this
  * long. */

@@ -1,10 +1,11 @@
 /**
- * The settings, opened from the top bar's menu: the frame counter and the
- * sound. A native dialog, opened and closed by the browser; every choice
+ * The settings, opened from the top bar's menu: the frame counter, the
+ * interface's look, the mouse and the sound. A native dialog, opened and closed by the browser; every choice
  * takes hold as it is made and is remembered in this browser.
  */
 import {For, type JSX} from 'solid-js';
 import {SoundOptions} from '../audio/SoundOptions.tsx';
+import {syncMouseCapture} from '../input/mouseCapture.ts';
 import {
   LOOKS,
   changeViewSettings,
@@ -66,6 +67,20 @@ export function SettingsDialog(): JSX.Element {
             </label>
           )}
         </For>
+      </fieldset>
+      <fieldset>
+        <legend>Mouse</legend>
+        <label>
+          <input
+            type="checkbox"
+            checked={viewSettings().captureMouse}
+            onChange={e => {
+              changeViewSettings({captureMouse: e.currentTarget.checked});
+              syncMouseCapture();
+            }}
+          />
+          Keep the mouse inside the game in full screen
+        </label>
       </fieldset>
       <fieldset>
         <legend>Sound</legend>

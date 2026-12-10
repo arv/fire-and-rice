@@ -20,7 +20,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    cursor: pointer;
+    cursor: var(--cur-pointer, pointer);
   }
 
   input {

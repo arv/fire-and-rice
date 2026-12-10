@@ -233,6 +233,11 @@ const CASES = {
       {kind: K.setWorkArea, buildingId: ownWoodcutter(c), x: a.x, y: a.y},
     ],
   },
+  [K.setQuarryMix]: {
+    id: (_c, a) => [
+      {kind: K.setQuarryMix, buildingId: a.id, stone: 1, sulfur: 3},
+    ],
+  },
   [K.setPaused]: {
     id: (_c, a) => [{kind: K.setPaused, buildingId: a.id, paused: true}],
   },
@@ -279,6 +284,8 @@ const CASES = {
   // A seat is named by its number, which every table knows.
   [K.answerSubmission]: {none: true},
   [K.surrender]: {none: true},
+  // Names nothing: every building of the seat's own.
+  [K.ungarrisonAll]: {none: true},
   [K.admin]: {
     // Honoured nowhere in a networked match; named anyway, at a tile.
     tile: (_c, a) => [
@@ -448,6 +455,8 @@ describe("a rival's building, as the seat is sent it", () => {
     priority: false,
     workX: -1,
     workY: -1,
+    mixStone: 1,
+    mixSulfur: 1,
     sales: [],
     buying: {orders: [], deal: 0, held: ''},
     needs: {},
@@ -478,6 +487,8 @@ describe("a rival's building, as the seat is sent it", () => {
     keep.priority = true;
     keep.workX = keep.x + 2;
     keep.workY = keep.y + 2;
+    keep.mixStone = 4;
+    keep.mixSulfur = 7;
     keep.sales = [GoodId.rice];
     keep.recipe = 1;
     keep.keepGarrisons = true;

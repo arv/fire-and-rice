@@ -134,7 +134,24 @@
  * garrison keeps 3 gunpowder (was 6), so that powder reaches musketeers
  * (Erik, 2026-12-09).
  *
- * 137: a watchtower keeps bows (Erik, 2026-12-10). An enemy soldier within
+ * 137: a seat can order every soldier out of all its buildings at once (a
+ * new command, ungarrisonAll).
+ *
+ * 138: computer seats choose both policies when tier II opens them, and play
+ * to them (sim/ai/policies.ts). Playback runs no brain, but the golden
+ * match's seats now choose, so the golden changes.
+ *
+ * 139: a quarry shares its trips between rock and sulfur vent by two whole
+ * numbers its owner sets (setQuarryMix, command 30): one to three is a trip
+ * to the rock for three to the vent. It used to take the vent only when the
+ * rock was out of reach, so a quarry in reach of both never worked sulfur;
+ * now every quarry opens at one to one (Erik, 2026-12-09).
+ *
+ * 140: the town tells its owner what it lost: food gone bad at doors,
+ * stipends fallen into arrears, and as spring comes the year's rice. New
+ * slices hold what has not been told yet and the tally's counts.
+ *
+ * 141: a watchtower keeps bows (Erik, 2026-12-10). An enemy soldier within
  * 12 tiles sends the nearest workers running to it while it has places;
  * everyone inside but a musketeer shoots 12 every 2 s within 8 tiles. A
  * tower that falls kills nobody inside: its workers run to the
@@ -143,4 +160,4 @@
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 137;
+export const REPLAY_VERSION = 141;

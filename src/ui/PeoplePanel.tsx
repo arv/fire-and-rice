@@ -1,5 +1,5 @@
 /**
- * The building panel's sections about people (task 2B): new settlers and
+ * The building panel's sections about people (task 2B): new carriers and
  * soldiers on order at the headquarters and castles, who is in a garrison,
  * and what the smithies keep in store.
  */
@@ -26,6 +26,7 @@ import './people.css';
 import {
   atSamuraiCap,
   isRecruiting,
+  MOST_LACKING,
   movedUp,
   queued,
   recruitLine,
@@ -35,6 +36,7 @@ import {
   troopRows,
   withKeep,
 } from './peopleView';
+import {Stack} from './Stack';
 import {useMe} from './standing';
 import {Info, TipButton} from './Tooltip';
 import {armTip, awayWords, SAMURAI_CAP_WORDS, unitWords} from './tooltipText';
@@ -50,15 +52,15 @@ function Recruits(props: Props): JSX.Element {
   const percent = (): number => Math.round(props.building.progress01 * 100);
   return (
     <section>
-      <h3>New settlers</h3>
+      <h3>New carriers</h3>
       <div class="bar-row">
-        <Info tabindex={-1} tip="How near the next settler is.">
+        <Info tabindex={-1} tip="How near the next carrier is.">
           Next one
         </Info>
         <div
           class="bar"
           role="progressbar"
-          aria-label="Next settler"
+          aria-label="Next carrier"
           aria-valuenow={percent()}
         >
           <div style={{width: `${percent()}%`}} />
@@ -100,8 +102,15 @@ function Order(props: Props & {unit: UnitTypeId}): JSX.Element {
         <span>{def().name}</span>
         <Goods amounts={def().equipment ?? {}} />
       </TipButton>
-      <Info class="count" tabindex={-1} tip="How many are on order here.">
-        {count() > 0 ? count() : ''}
+      {/* The figure is there, unseen, with nothing on order: the line keeps
+          its height as the first order comes in. */}
+      <Info
+        class="count"
+        classList={{none: count() === 0}}
+        tabindex={-1}
+        tip="How many are on order here."
+      >
+        {count()}
       </Info>
       <TipButton
         class="step"
@@ -132,9 +141,10 @@ function Soldiers(props: Props): JSX.Element {
           {unit => <Order {...props} unit={unit} />}
         </For>
       </ul>
-      <Show when={lacks()}>
-        {text => <div class="note warn">{text()}</div>}
-      </Show>
+      {/* Its room kept, for the longest it can say, while nothing lacks. */}
+      <div class="note warn">
+        <Stack words={[MOST_LACKING]} shown={lacks() ?? ''} />
+      </div>
       <TipButton
         class="keep"
         aria-pressed={props.building.keepGarrisons}
@@ -183,18 +193,25 @@ function InAndOut(props: Props): JSX.Element {
       count,
     });
   };
+  const empty = (): boolean => props.building.garrison === 0;
   return (
     <>
+      {/* The way in and the ways out in one place, as tall as the taller:
+          the first soldier in or the last out moves nothing. */}
       <Show when={props.hooks.onCommand}>
-        <Show
-          when={props.building.garrison > 0}
-          fallback={
-            <div class="faint">
-              Right-click here with soldiers to send them in.
-            </div>
-          }
-        >
-          <div class="actions">
+        <div class="stack in-out">
+          <div
+            class="faint"
+            classList={{sizer: !empty()}}
+            aria-hidden={empty() ? undefined : 'true'}
+          >
+            Right-click here with soldiers to send them in.
+          </div>
+          <div
+            class="actions"
+            classList={{sizer: empty()}}
+            aria-hidden={empty() ? 'true' : undefined}
+          >
             <TipButton
               tip="Send the healthiest one out of the door."
               onClick={() => sendOut(1)}
@@ -208,7 +225,7 @@ function InAndOut(props: Props): JSX.Element {
               Send all out
             </TipButton>
           </div>
-        </Show>
+        </div>
       </Show>
       <Show when={props.building.type === BuildingTypeId.castle}>
         <div class="faint">
@@ -233,17 +250,23 @@ function Garrison(props: Props): JSX.Element {
         <Glyph name="soldier" />
         {props.building.garrison} / {buildingDef(props.building.type).garrison}
       </Info>
-      <Show when={props.building.away > 0}>
-        <div class="note">{awayWords(props.building.away)}.</div>
-      </Show>
+      {/* Kept, unseen, while nobody is away. */}
+      <div
+        class="note"
+        classList={{absent: props.building.away === 0}}
+        aria-hidden={props.building.away === 0 ? 'true' : undefined}
+      >
+        {awayWords(Math.max(1, props.building.away))}.
+      </div>
       <ul class="troops">
         <Index each={rows()}>
           {row => (
-            <li>
+            <li classList={{none: row().count === 0}}>
               <Info tabindex={-1} tip={unitWords(row().kind)}>
-                {row().count} × {unitDef(row().kind).name}
+                <span class="figure">{row().count}</span> ×{' '}
+                {unitDef(row().kind).name}
               </Info>
-              <span class="faint">rank {row().rank}</span>
+              <span class="faint">{row().ranks}</span>
             </li>
           )}
         </Index>
