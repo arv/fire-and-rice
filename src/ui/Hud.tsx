@@ -2,7 +2,16 @@
  * The match's interface: the top bar, the build menu, the panel for what is
  * selected, the control groups and the lines of news.
  */
-import {For, Index, Show, createMemo, type JSX} from 'solid-js';
+import {
+  For,
+  Index,
+  Show,
+  createEffect,
+  createMemo,
+  on,
+  onCleanup,
+  type JSX,
+} from 'solid-js';
 import {ROTATE_KEY} from '../input/buildKeys';
 import {
   CHARGE_KEY,
@@ -446,10 +455,56 @@ function CommandCard(props: {
   );
 }
 
+/**
+ * Keeps a box as tall as it has been since it came. What it holds may
+ * shrink; the box does not, so that its head, at the foot of the side
+ * column, stays where it is. A new layout lets go of it, where the height
+ * held would be wrong and could keep the box from shrinking to its room:
+ * a resized window, another look, a small screen, or a finger for a mouse.
+ */
+function holdHeight(box: HTMLElement): void {
+  let most = 0;
+  const watch = new ResizeObserver(([entry]) => {
+    const size =
+      getComputedStyle(box).boxSizing === 'border-box'
+        ? entry!.borderBoxSize[0]!
+        : entry!.contentBoxSize[0]!;
+    if (size.blockSize > most) {
+      most = size.blockSize;
+      box.style.minHeight = `${most}px`;
+    }
+  });
+  // Watched anew, the box reports its own height at once, even one the
+  // same as the height held.
+  const letGo = (): void => {
+    most = 0;
+    box.style.minHeight = '';
+    watch.unobserve(box);
+    watch.observe(box);
+  };
+  watch.observe(box);
+  createEffect(
+    on(
+      [(): string => viewSettings().look, coarsePointer, compactScreen],
+      letGo,
+      {defer: true},
+    ),
+  );
+  window.addEventListener('resize', letGo);
+  onCleanup(() => {
+    watch.disconnect();
+    window.removeEventListener('resize', letGo);
+  });
+}
+
+/** As tall as the most it has shown since something was selected: a
+ * selection narrowed to fewer people moves neither its head nor its
+ * orders. */
 function UnitPanel(props: {hooks: HudHooks}): JSX.Element {
   return (
     <Show when={selectedUnits().length > 0}>
       <aside
+        ref={holdHeight}
         class="building-panel unit-panel panel"
         aria-label="Selected people"
       >
