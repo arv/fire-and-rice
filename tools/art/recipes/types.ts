@@ -250,6 +250,15 @@ export interface BuildingRecipe {
    */
   post?: WorkPlace | readonly WorkPlace[];
   /**
+   * Where those at a watchtower's bows stand, one place each: on its deck at
+   * the rail, facing out. The sim keeps them inside; the view stands them
+   * here (src/render/lookouts.ts).
+   */
+  lookouts?: readonly WorkPlace[];
+  /** The way up to them: where a climber stands at the ladder's foot and
+   * where at its top, facing it (src/render/climbs.ts). */
+  ladder?: readonly [WorkPlace, WorkPlace];
+  /**
    * A field is dug, not raised: how it looks at each stage of that work, from
    * the plot marked out to the last before it is done. The game shows these in
    * place of the design rising inside a scaffold, and every design with a

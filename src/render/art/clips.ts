@@ -1,10 +1,6 @@
-/**
- * The clips every kind of person plays: walking, carrying, standing, each
- * trade's work, the soldiers' fighting, and falling. All made in code
- * (rig.ts), from each design's own pose.
- */
 import type {UnitRecipe} from '../../../tools/art/recipes/unitTypes.ts';
 import type {PosedClip} from '../walker/bakeBones.ts';
+import {bowIdle, shoot, SHOOT_SECONDS} from './archerClips.ts';
 import {
   HELD_FPS,
   HOIST_SECONDS,
@@ -15,6 +11,12 @@ import {
   stooping,
   type CarryLook,
 } from './carryClips.ts';
+/**
+ * The clips every kind of person plays: walking, carrying, standing, each
+ * trade's work, the soldiers' fighting, and falling. All made in code
+ * (rig.ts), from each design's own pose.
+ */
+import {climbing} from './climbClips.ts';
 import {GAITS, LONG_GAITS, longName, striding, type Gait} from './gait.ts';
 import {aimLimb, handTo, mix, pulse, stance, vec} from './poseHelpers.ts';
 import type {Rig} from './rig.ts';
@@ -82,6 +84,7 @@ export type ClipName =
   | 'brace'
   | 'charge'
   | 'reload'
+  | 'climb'
   | 'death';
 
 /** How a trade moves while it works. */
@@ -100,7 +103,7 @@ export type WorkStyle =
   | QuietStyle;
 
 /** The roles that have clips of their own. */
-export type Role = 'civilian' | 'ashigaru' | 'musketeer' | 'rider';
+export type Role = 'civilian' | 'ashigaru' | 'musketeer' | 'rider' | 'archer';
 
 export interface Mover {
   role: Role;
@@ -356,6 +359,8 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
   // together about the line through the shoulders, which keeps both hands on
   // it.
   const carried = (): void => {
+    // The bow is let down from the design's full draw.
+    if (role === 'archer') bowIdle(rig, 0);
     if (role !== 'musketeer') return;
     rig.turn('upperarm_l', 'x', 30);
     rig.turn('upperarm_r', 'x', 30);
@@ -398,7 +403,10 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
     clip('idle', 3, t => {
       if (role === 'ashigaru') spearIdle(rig, t, mover);
       else if (role === 'musketeer') gunIdle(rig, t, mover);
-      else breathing(rig, t);
+      else if (role === 'archer') {
+        breathing(rig, t);
+        bowIdle(rig, t);
+      } else breathing(rig, t);
       carrying();
     }),
     clip('death', 1, t => {
@@ -411,6 +419,10 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
       flinch(rig, mover);
     }),
   ];
+  // Up a watchtower's ladder: anyone it lets in, who takes a bow up there.
+  if (role !== 'archer') {
+    clips.push(clip('climb', 1, t => climbing(rig, t, mover)));
+  }
   if (role === 'civilian') {
     clips.push(
       ...gait('haul'),
@@ -449,6 +461,8 @@ export function clipsFor(rig: Rig, mover: Mover): PosedClip[] {
       clip('brace', 2, t => braced(rig, t, mover)),
       ...strides('charge', t => spearCharge(rig, t, mover)),
     );
+  } else if (role === 'archer') {
+    clips.push(clip('fight', SHOOT_SECONDS, t => shoot(rig, t)));
   } else {
     clips.push(
       clip('fight', CLUB_SECONDS, t => clubStrike(rig, t, mover)),

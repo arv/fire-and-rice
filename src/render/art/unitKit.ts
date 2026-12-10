@@ -8,6 +8,12 @@ import * as THREE from 'three';
 import {STANDING} from '../../../tools/art/lib/animals.ts';
 import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
 import {
+  atNock,
+  BOW_STRING,
+  buildArrow,
+  NOCK,
+} from '../../../tools/art/lib/bow.ts';
+import {
   bareHorse,
   buildHorse,
   holdHorse,
@@ -118,6 +124,9 @@ export interface UnitKit {
   boat: THREE.BufferGeometry;
   /** One rein: a metre of strap up the y axis. */
   rein: THREE.BufferGeometry;
+  /** An arrow from a watchtower, in metres, its nock at the middle and its
+   * head to +z. */
+  arrow: THREE.BufferGeometry;
 }
 
 /** The design keys the game draws: the carrier's three looks, a worker for each
@@ -131,11 +140,12 @@ export function personKeys(): string[] {
     'ashigaru',
     'musketeer',
     'samurai',
+    'archer',
   ];
 }
 
 function roleOf(key: string): Role {
-  if (key === 'ashigaru' || key === 'musketeer') return key;
+  if (key === 'ashigaru' || key === 'musketeer' || key === 'archer') return key;
   return key === 'samurai' ? 'rider' : 'civilian';
 }
 
@@ -148,15 +158,49 @@ function skinned(root: THREE.Object3D): THREE.SkinnedMesh[] {
 }
 
 /** The skeleton with one bone more, bound as it stands now. */
-function withBone(
+/** The skeleton with the bones a design adds to the pack's: the tool's in
+ * the right hand (toolSwing.ts) and the bow's nock (lib/bow.ts). */
+function withBones(
   skeleton: THREE.Skeleton,
-  bone: THREE.Bone | undefined,
+  root: THREE.Object3D,
+  tool: THREE.Bone | undefined,
 ): THREE.Skeleton {
-  if (!bone) return skeleton;
-  return new THREE.Skeleton(
-    [...skeleton.bones, bone],
-    [...skeleton.boneInverses, bone.matrixWorld.clone().invert()],
+  const nock = root.getObjectByName(NOCK);
+  const more = [tool, nock instanceof THREE.Bone ? nock : undefined].filter(
+    (b): b is THREE.Bone => b !== undefined,
   );
+  if (more.length === 0) return skeleton;
+  return new THREE.Skeleton(
+    [...skeleton.bones, ...more],
+    [
+      ...skeleton.boneInverses,
+      ...more.map(b => b.matrixWorld.clone().invert()),
+    ],
+  );
+}
+
+/** A bowstring goes with the bow but at its nocking point, which goes with
+ * the nock's bone: so the string is drawn as the bone is. `matrix` took the
+ * string's own space into its bone's bind space. */
+function drawString(
+  part: THREE.BufferGeometry,
+  string: THREE.Object3D,
+  matrix: THREE.Matrix4,
+  skeleton: THREE.Skeleton,
+  nock: number,
+): void {
+  const position = part.getAttribute('position') as THREE.BufferAttribute;
+  const index = part.getAttribute('skinIndex') as THREE.BufferAttribute;
+  const local = matrix.clone().invert();
+  const toNock = toBind(skeleton, nock).multiply(string.matrixWorld);
+  const p = new THREE.Vector3();
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i).applyMatrix4(local);
+    if (!atNock(p.y)) continue;
+    p.applyMatrix4(toNock);
+    position.setXYZ(i, p.x, p.y, p.z);
+    index.setX(i, nock);
+  }
 }
 
 /** Binds every vertex of a rigid part to one bone alone. */
@@ -224,8 +268,10 @@ function skinnedGeometry(
     let bone = boneAbove(skeleton, object);
     if (bone < 0) bone = fallback;
     const matrix = toBind(skeleton, bone).multiply(object.matrixWorld);
+    const nock = object.name === BOW_STRING ? names.indexOf(NOCK) : -1;
     for (const part of bakeMesh(object, matrix, atlas)) {
       bindTo(part, bone);
+      if (nock >= 0) drawString(part, object, matrix, skeleton, nock);
       parts.push(part);
     }
   });
@@ -330,7 +376,7 @@ async function person(
   await library.texturesReady();
   unit.updateMatrixWorld(true);
   const tool = heldTool(unit);
-  const skeleton = withBone(skinned(unit)[0]!.skeleton, tool?.bone);
+  const skeleton = withBones(skinned(unit)[0]!.skeleton, unit, tool?.bone);
   const index = (name: string): number => {
     const found = skeleton.bones.findIndex(b => b.name === name);
     if (found < 0) throw new Error(`no bone called ${name}`);
@@ -347,7 +393,11 @@ async function person(
     await library.texturesReady();
     other.updateMatrixWorld(true);
     // With the tool's bone too, so that the clips swing it alike.
-    const own = withBone(skinned(other)[0]!.skeleton, heldTool(other)?.bone);
+    const own = withBones(
+      skinned(other)[0]!.skeleton,
+      other,
+      heldTool(other)?.bone,
+    );
     others.push(skinnedGeometry(other, own, atlas, index('pelvis')));
   }
   const anchors = anchorsOf(body, skeleton, chest);
@@ -486,6 +536,9 @@ export async function makeUnitKit(
   const line = new THREE.Group();
   line.add(strap(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0), 0.03));
   const rein = bakeGroup(line, atlas);
+  const flight = new THREE.Group();
+  flight.add(await buildArrow());
+  const arrow = bakeGroup(flight, atlas);
   atlas.commit();
-  return {people, horses: horseKit, boat, rein};
+  return {people, horses: horseKit, boat, rein, arrow};
 }

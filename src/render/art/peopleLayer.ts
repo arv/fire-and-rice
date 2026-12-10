@@ -26,6 +26,7 @@ import type {
 } from '../../sim/ids/types.ts';
 import * as UnitAction from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
+import {arrowAt, type Point} from '../arrows.ts';
 import {fogged, type Fog} from '../fog.ts';
 import type {Footfall, Footing} from '../footprints.ts';
 import type {GoodsLayer} from '../goodsLayer.ts';
@@ -228,6 +229,12 @@ export interface UnitSeen {
   leads?: number | undefined;
   /** A pack horse with someone at its head. */
   led?: boolean;
+  /** Up on a watchtower's deck, at its bows: drawn with one, but for a
+   * musketeer, who keeps his gun. */
+  aloft?: boolean;
+  /** On a watchtower's ladder, `moment` of the way through a cycle of the
+   * climb (climbs.ts). */
+  climbing?: boolean;
 }
 
 /** One playing clip, with the one it is leaving. */
@@ -566,6 +573,12 @@ function carrierFor(good: GoodId | typeof NO_GOOD): string {
   return POLE_GOODS.has(good) ? 'carrierPole' : 'carrier';
 }
 
+/** Whether one up at a watchtower's bows draws one: all but a musketeer, who
+ * keeps his gun. */
+function drawsBow(kind: UnitTypeId, aloft = false): boolean {
+  return aloft && kind !== U.musketeer && kind !== U.samurai;
+}
+
 /** Which design a unit wears: a soldier's by its kind, anyone else's by its
  * trade. A settler with none is a carrier, who takes up the pole only for
  * what goes in its tubs or hangs from it: with a second good, only if that
@@ -575,7 +588,9 @@ export function designOf(
   profession: ProfessionId,
   good: GoodId | typeof NO_GOOD = NO_GOOD,
   second: GoodId | typeof NO_GOOD = NO_GOOD,
+  aloft = false,
 ): string {
+  if (drawsBow(kind, aloft)) return 'archer';
   if (kind === U.ashigaru) return 'ashigaru';
   if (kind === U.musketeer) return 'musketeer';
   if (kind === U.samurai) return 'samurai';
@@ -643,9 +658,21 @@ export function cradleClip(name: ClipName, count: number): ClipName | null {
   return name === 'idle' ? 'cradleIdle' : null;
 }
 
+/** An arrow's length in metres (tools/art/blender/bowAndArrow.py), and how
+ * much bigger it is drawn each way, thick and long: true to size it is a
+ * hair from the game's camera. */
+const ARROW_LENGTH = 0.95;
+const ARROW_SEEN = [4, 4, 1.4] as const;
+const FORWARD = new THREE.Vector3(0, 0, 1);
+const WHITE = new THREE.Color(0xffffff);
+
 /** Which clip a person plays. */
 export function clipFor(unit: UnitSeen): ClipName {
   if (unit.action === UnitAction.dead) return 'death';
+  if (unit.climbing) return 'climb';
+  if (drawsBow(unit.kind, unit.aloft)) {
+    return unit.action === UnitAction.fight ? 'fight' : 'idle';
+  }
   const soldier =
     unit.kind === U.ashigaru ||
     unit.kind === U.musketeer ||
@@ -675,6 +702,7 @@ export class PeopleLayer {
   #horses: HorseCrowds[];
   #boats: Instances;
   #reins: Instances;
+  #arrows: Instances;
   /** This frame's led horses' heads and their leaders' hands, by horse. */
   #bits = new Map<number, THREE.Vector3>();
   #hands = new Map<number, THREE.Vector3>();
@@ -749,6 +777,7 @@ export class PeopleLayer {
     };
     this.#boats = solid(kit.boat);
     this.#reins = solid(kit.rein);
+    this.#arrows = solid(kit.arrow);
     ({mesh: this.#smoke, fade: this.#smokeFade} = gunSmoke(fog));
     this.group.add(this.#smoke);
   }
@@ -831,6 +860,7 @@ export class PeopleLayer {
     for (const crowd of this.#crowds()) crowd.begin();
     this.#boats.begin();
     this.#reins.begin();
+    this.#arrows.begin();
     this.#bits.clear();
     this.#hands.clear();
     this.#puffs = 0;
@@ -863,6 +893,7 @@ export class PeopleLayer {
       this.#strap(middle, hand, HEMP);
     }
     this.#reins.end();
+    this.#arrows.end();
     const n = this.#puffs;
     this.#smoke.count = n;
     this.#smoke.visible = n > 0;
@@ -883,6 +914,25 @@ export class PeopleLayer {
         if (this.#tick - m.seen > 120) this.#motion.delete(id);
       }
     }
+  }
+
+  /** An arrow loosed from a watchtower's deck at `from` at whoever is at
+   * `to`, in tiles, `moment` of the way through its shot (arrows.ts). */
+  arrow(from: Point, to: Point, moment: number): void {
+    const flight = arrowAt(from, to, moment);
+    if (!flight) return;
+    const {at, way} = flight;
+    const ahead = this.#end.set(way.x, way.y, way.z).normalize();
+    this.#turn.setFromUnitVectors(FORWARD, ahead);
+    // Its middle where the flight has got to.
+    this.#at
+      .set(at.x, at.y, at.z)
+      .addScaledVector(ahead, -(ARROW_LENGTH * ARROW_SEEN[2]) / 2);
+    this.#scale.set(...ARROW_SEEN).multiplyScalar(1 / METRES_PER_TILE);
+    this.#arrows.add(
+      this.#matrix.compose(this.#at, this.#turn, this.#scale),
+      WHITE,
+    );
   }
 
   add(unit: UnitSeen, dt: number, goods: GoodsLayer): void {
@@ -934,7 +984,18 @@ export class PeopleLayer {
     }
     // The carriers' clips are laid out alike in their bakes, so one who
     // changes between them keeps his place.
-    const key = designOf(unit.kind, unit.profession, unit.good, unit.second);
+    // The archer is in the art that comes after the first part: until it
+    // has come, one at the bows is drawn as itself.
+    if (unit.aloft && !this.#people.has('archer')) {
+      unit = {...unit, aloft: false};
+    }
+    const key = designOf(
+      unit.kind,
+      unit.profession,
+      unit.good,
+      unit.second,
+      unit.aloft,
+    );
     const model = this.kit.people.get(key)!;
     m.model = model;
     const sets = this.#people.get(key)!;
@@ -1199,6 +1260,7 @@ export class PeopleLayer {
     for (const crowd of this.#crowds()) crowd.dispose();
     this.#boats.release();
     this.#reins.release();
+    this.#arrows.release();
     this.#smoke.geometry.dispose();
     (this.#smoke.material as THREE.Material).dispose();
     this.#smoke.dispose();

@@ -42,7 +42,7 @@ describe('the designs the game draws', () => {
     const keys = new Set(UNIT_RECIPES.map(r => r.key));
     expect(personKeys().filter(key => !keys.has(key))).toEqual([]);
     // The carrier's three looks, 21 trades and 3 soldiers.
-    expect(personKeys()).toHaveLength(27);
+    expect(personKeys()).toHaveLength(28);
   });
 
   it('has one for every good but the horse, which is the animal', () => {
