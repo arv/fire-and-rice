@@ -16,6 +16,7 @@ import {STANDING} from './animals.ts';
 import type {ArtLibrary} from './artLibrary.ts';
 import {buildBlock} from './assemble.ts';
 import {buildBackFlag} from './backFlag.ts';
+import {BOW, buildBow} from './bow.ts';
 import {buildCastNet, CAST_NET} from './castNet.ts';
 import {dress, HEAD} from './dress.ts';
 import {buildFish} from './fish.ts';
@@ -376,14 +377,16 @@ async function place(
       ? buildFish(item.fish)
       : item.net
         ? buildCastNet()
-        : item.wear
-          ? buildHeadwear(item.wear, team)
-          : buildBlock({
-              block: item.block!,
-              surface: item.surface!,
-              at: [0, 0, 0],
-              size: item.size!,
-            });
+        : item.bow
+          ? await buildBow()
+          : item.wear
+            ? buildHeadwear(item.wear, team)
+            : buildBlock({
+                block: item.block!,
+                surface: item.surface!,
+                at: [0, 0, 0],
+                size: item.size!,
+              });
   if (item.above !== undefined || item.below !== undefined) {
     object.updateMatrixWorld(true);
     object.traverse(child => {
@@ -402,7 +405,7 @@ async function place(
   const joint = bone(body, item.on);
   const holder = new THREE.Group();
   // So that clips can find a tool (render/art/toolSwing.ts).
-  holder.name = item.piece ?? (item.net ? CAST_NET : '');
+  holder.name = item.piece ?? (item.net ? CAST_NET : item.bow ? BOW : '');
   holder.add(object);
   const grown = item.on === 'head' ? head : 1;
   joint
@@ -411,6 +414,7 @@ async function place(
   const [x, y, z] = item.rotate ?? [0, 0, 0];
   holder.rotation.set(x * RADIANS, y * RADIANS, z * RADIANS);
   holder.scale.setScalar((item.scale ?? 1) * grown);
+  holder.scale.x *= item.squeeze ?? 1;
   body.add(holder);
   holder.updateWorldMatrix(false, true);
   return () => joint.attach(holder);
