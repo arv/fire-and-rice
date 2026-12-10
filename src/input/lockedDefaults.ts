@@ -216,6 +216,17 @@ export function wheelPixels(delta: number, mode: number, page: number): number {
 }
 
 /**
+ * The CSS zoom `el` is drawn at, the HUD's included (hud.css zooms it by
+ * --scale). The cursor and the wheel move in the window's pixels and a
+ * scroller counts its own, which are that many times larger on screen: a
+ * 100px wheel over a list at zoom 0.8 scrolls it 125 (measured).
+ */
+function zoomOf(el: Element): number {
+  const z = el.currentCSSZoom;
+  return z > 0 ? z : 1;
+}
+
+/**
  * Scroll whatever the wheel event `e` would have scrolled, starting from
  * the chain under the drawn cursor. True if anything scrolled.
  */
@@ -239,8 +250,209 @@ export function scrollFor(chain: readonly Element[], e: WheelEvent): boolean {
       e.deltaMode,
       axis === 'y' ? el.clientHeight : el.clientWidth,
     );
-    el.scrollBy(axis === 'y' ? {top: px} : {left: px});
+    const local = px / zoomOf(el);
+    el.scrollBy(axis === 'y' ? {top: local} : {left: local});
     moved = true;
   }
   return moved;
+}
+
+// --- Scrollbars -------------------------------------------------------------
+
+/** What a scrollbar is made of, along its axis: arrow, track, thumb. */
+export type BarPart =
+  | 'back'
+  | 'forward'
+  | 'page-back'
+  | 'page-forward'
+  | 'thumb';
+
+/** The box scrollbarHit reads: the scroller's scroll state, where it is on
+ * screen, its borders, and its outer size. */
+export interface BarBox extends ScrollBox {
+  readonly rect: {readonly left: number; readonly top: number};
+  readonly border: {
+    readonly top: number;
+    readonly right: number;
+    readonly bottom: number;
+    readonly left: number;
+  };
+  readonly offsetWidth: number;
+  readonly offsetHeight: number;
+}
+
+/** A press on a scrollbar: which one, which part of it, and how far the
+ * scroller moves for each pixel the thumb is dragged. */
+export interface BarHit {
+  readonly axis: 'x' | 'y';
+  readonly part: BarPart;
+  readonly ratio: number;
+}
+
+/**
+ * Which part of `box`'s scrollbar the point (x, y) is on, or null if none.
+ *
+ * The DOM does not tell where the thumb is, so this is the browser's
+ * geometry, measured on Chromium (Linux, a 15px bar with
+ * `scrollbar-color`): an arrow button at each end `arrow` px long, a thumb
+ * as long as the track times the visible share (never shorter than the bar
+ * is thick), and the thumb's travel matching the scroll range. A 50px drag
+ * there scrolled 227px, which is what this ratio gives. A scroller with no
+ * room to scroll has no part to press.
+ */
+export function scrollbarHit(
+  box: BarBox,
+  x: number,
+  y: number,
+  arrow: number,
+): BarHit | null {
+  const inner = {
+    left: box.rect.left + box.border.left,
+    top: box.rect.top + box.border.top,
+  };
+  const vThick =
+    box.offsetWidth - box.clientWidth - box.border.left - box.border.right;
+  const hThick =
+    box.offsetHeight - box.clientHeight - box.border.top - box.border.bottom;
+  const inV =
+    vThick > 0 &&
+    x >= inner.left + box.clientWidth &&
+    x < inner.left + box.clientWidth + vThick &&
+    y >= inner.top &&
+    y < inner.top + box.clientHeight;
+  const inH =
+    hThick > 0 &&
+    y >= inner.top + box.clientHeight &&
+    y < inner.top + box.clientHeight + hThick &&
+    x >= inner.left &&
+    x < inner.left + box.clientWidth;
+  if (!inV && !inH) return null;
+  const axis = inV ? 'y' : 'x';
+  const thick = inV ? vThick : hThick;
+  const view = inV ? box.clientHeight : box.clientWidth;
+  const range = (inV ? box.scrollHeight : box.scrollWidth) - view;
+  if (range <= 0) return null;
+  const pos = inV ? box.scrollTop : box.scrollLeft;
+  const at = inV ? y - inner.top : x - inner.left;
+  const track = Math.max(view - 2 * arrow, 0);
+  const thumb = Math.min(
+    Math.max((track * view) / (view + range), thick),
+    track,
+  );
+  const travel = track - thumb;
+  const ratio = travel > 0 ? range / travel : 0;
+  const thumbStart = arrow + (travel * pos) / range;
+  let part: BarPart;
+  if (at < arrow) part = 'back';
+  else if (at >= view - arrow) part = 'forward';
+  else if (at < thumbStart) part = 'page-back';
+  else if (at >= thumbStart + thumb) part = 'page-forward';
+  else part = 'thumb';
+  return {axis, part, ratio};
+}
+
+/** How far a press on an arrow or the track scrolls: a line, or a page
+ * (Chromium's 7/8 of what is in view: 262px of 300, measured). */
+export function barStep(part: BarPart, view: number): number {
+  switch (part) {
+    case 'back':
+      return -LINE_PX;
+    case 'forward':
+      return LINE_PX;
+    case 'page-back':
+      return -Math.floor(view * 0.875);
+    case 'page-forward':
+      return Math.floor(view * 0.875);
+    case 'thumb':
+      return 0;
+  }
+}
+
+/** Arrow buttons: Chromium draws them on Linux and Windows (18px on a 15px
+ * bar, measured on Linux), and not on macOS. */
+function arrowLength(el: Element, thick: number): number {
+  const nav = el.ownerDocument.defaultView?.navigator;
+  if (nav?.platform.startsWith('Mac')) return 0;
+  return Math.round((thick * 18) / 15);
+}
+
+/** A thumb being dragged: start from the scroll it had, and move it by the
+ * cursor's travel along the bar (window pixels) times the ratio (scroll
+ * per window pixel, the zoom taken into it). */
+export interface ThumbDrag {
+  readonly el: Element;
+  readonly axis: 'x' | 'y';
+  readonly ratio: number;
+  readonly from: number;
+  readonly start: number;
+}
+
+/**
+ * Press `el`'s scrollbar at (x, y), if that is where the point is: an arrow
+ * or the track scrolls at once, and the thumb returns the drag it starts.
+ * Null when the point is not on a scrollbar (or on a thumb with nowhere to
+ * go), so the press is an ordinary one.
+ */
+export function pressScrollbar(
+  el: Element,
+  x: number,
+  y: number,
+): ThumbDrag | 'stepped' | null {
+  const view = el.ownerDocument.defaultView;
+  if (!view) return null;
+  const s = view.getComputedStyle(el);
+  const r = el.getBoundingClientRect();
+  // Everything below is in the scroller's own pixels: the point too.
+  const zoom = zoomOf(el);
+  const lx = (x - r.left) / zoom;
+  const ly = (y - r.top) / zoom;
+  const border = {
+    top: parseFloat(s.borderTopWidth) || 0,
+    right: parseFloat(s.borderRightWidth) || 0,
+    bottom: parseFloat(s.borderBottomWidth) || 0,
+    left: parseFloat(s.borderLeftWidth) || 0,
+  };
+  const h = el as HTMLElement;
+  const box: BarBox = {
+    rect: {left: 0, top: 0},
+    border,
+    offsetWidth: h.offsetWidth,
+    offsetHeight: h.offsetHeight,
+    scrollTop: el.scrollTop,
+    scrollLeft: el.scrollLeft,
+    scrollHeight: el.scrollHeight,
+    scrollWidth: el.scrollWidth,
+    clientHeight: el.clientHeight,
+    clientWidth: el.clientWidth,
+  };
+  const thick = Math.max(
+    h.offsetWidth - el.clientWidth - border.left - border.right,
+    h.offsetHeight - el.clientHeight - border.top - border.bottom,
+    0,
+  );
+  const hit = scrollbarHit(box, lx, ly, arrowLength(el, thick));
+  if (hit === null) return null;
+  if (hit.part === 'thumb') {
+    return {
+      el,
+      axis: hit.axis,
+      ratio: hit.ratio / zoom,
+      from: hit.axis === 'y' ? y : x,
+      start: hit.axis === 'y' ? el.scrollTop : el.scrollLeft,
+    };
+  }
+  const step = barStep(
+    hit.part,
+    hit.axis === 'y' ? el.clientHeight : el.clientWidth,
+  );
+  el.scrollBy(hit.axis === 'y' ? {top: step} : {left: step});
+  return 'stepped';
+}
+
+/** Where a thumb drag puts the scroller with the cursor at `at` along the
+ * bar's axis. */
+export function dragThumb(drag: ThumbDrag, at: number): void {
+  const to = drag.start + (at - drag.from) * drag.ratio;
+  if (drag.axis === 'y') drag.el.scrollTop = to;
+  else drag.el.scrollLeft = to;
 }

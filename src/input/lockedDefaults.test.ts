@@ -1,10 +1,13 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
+  barStep,
+  type BarBox,
   delayMs,
   Interest,
   interestInvoker,
   type ScrollBox,
   type ScrollStyle,
+  scrollbarHit,
   scrollerFor,
   wheelPixels,
 } from './lockedDefaults.ts';
@@ -299,5 +302,77 @@ describe('Interest', () => {
     expect(tip.open).toBe(false);
     vi.advanceTimersByTime(2000);
     expect(tip.open).toBe(false);
+  });
+});
+
+describe('scrollbarHit', () => {
+  // The list measured in headed Chromium on Linux: 200x300 inside a 2px
+  // border at (50, 50), 1200px of rows, a 15px bar with 18px arrows,
+  // scrolled to 300. Real presses there: y 53-68 the up arrow, 72-100 the
+  // track above the thumb, 150 the thumb, 250 the track below, 340 the
+  // down arrow; a 50px drag of the thumb scrolled 227px.
+  const list = (over: Partial<BarBox> = {}): BarBox => ({
+    rect: {left: 50, top: 50},
+    border: {top: 2, right: 2, bottom: 2, left: 2},
+    offsetWidth: 204,
+    offsetHeight: 304,
+    clientWidth: 185,
+    clientHeight: 300,
+    scrollWidth: 185,
+    scrollHeight: 1200,
+    scrollTop: 300,
+    scrollLeft: 0,
+    ...over,
+  });
+  const bar = 245; // the middle of the bar, across
+  const part = (y: number, box = list()) =>
+    scrollbarHit(box, bar, y, 18)?.part ?? null;
+
+  it('finds each part where Chromium has it', () => {
+    expect([53, 60, 68].map(y => part(y))).toEqual(['back', 'back', 'back']);
+    expect([72, 100].map(y => part(y))).toEqual(['page-back', 'page-back']);
+    expect(part(150)).toBe('thumb');
+    expect(part(250)).toBe('page-forward');
+    expect([340, 345].map(y => part(y))).toEqual(['forward', 'forward']);
+  });
+
+  it('drags the thumb at the measured rate', () => {
+    const hit = scrollbarHit(list(), bar, 150, 18);
+    expect(Math.round(50 * (hit?.ratio ?? 0))).toBe(227);
+  });
+
+  it('is nothing off the bar, or with nothing to scroll', () => {
+    expect(scrollbarHit(list(), 200, 150, 18)).toBe(null); // the rows
+    expect(scrollbarHit(list(), 254, 150, 18)).toBe(null); // the border
+    expect(part(150, list({scrollHeight: 300}))).toBe(null);
+  });
+
+  it('has no arrows where the platform draws none', () => {
+    // macOS: the track runs the whole height, so its top pages.
+    expect(scrollbarHit(list(), bar, 53, 0)?.part).toBe('page-back');
+  });
+
+  it('finds a horizontal bar too', () => {
+    const wide = list({
+      scrollWidth: 800,
+      scrollHeight: 285,
+      offsetWidth: 204,
+      clientWidth: 200,
+      clientHeight: 285,
+      scrollTop: 0,
+    });
+    const hit = scrollbarHit(wide, 100, 344, 18);
+    expect(hit?.axis).toBe('x');
+    expect(hit?.part).toBe('thumb');
+  });
+});
+
+describe('barStep', () => {
+  it('scrolls a line for an arrow and 7/8 of the view for the track', () => {
+    // Measured: 40px per arrow press, 262px of a 300px view per page.
+    expect(barStep('back', 300)).toBe(-40);
+    expect(barStep('forward', 300)).toBe(40);
+    expect(barStep('page-back', 300)).toBe(-262);
+    expect(barStep('page-forward', 300)).toBe(262);
   });
 });

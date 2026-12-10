@@ -1,6 +1,12 @@
 import {cursorArt, cursorNamed, type CursorName} from '../ui/cursorArt.ts';
 import {viewSettings} from '../ui/viewSettings.ts';
-import {Interest, scrollFor} from './lockedDefaults.ts';
+import {
+  dragThumb,
+  Interest,
+  pressScrollbar,
+  scrollFor,
+  type ThumbDrag,
+} from './lockedDefaults.ts';
 
 // Same escalation as ui/store.ts: the installed capture below is
 // module-level state, and a hot swap would strand it — a locked pointer, a
@@ -57,8 +63,8 @@ if (import.meta.hot) {
  *   scroller the browser would have picked under the drawn cursor is
  *   scrolled from here (lockedDefaults.ts, scrollFor).
  * - A synthetic press does not drive a native control the way a real one
- *   does. The only such control in a match is the menu's volume slider,
- *   and it gets driven from the virtual position directly.
+ *   does. In a match those are the menu's volume slider and the
+ *   scrollbars, and both get driven from the virtual position directly.
  *
  * Two rates matter, and they are not the same rate. A locked pointer is
  * not coalesced to the frame the way a loose one is: measured on Chrome
@@ -366,6 +372,8 @@ class MouseCapture {
   #held: Element | null = null;
   #heldId = 1;
   #slider: HTMLInputElement | null = null;
+  /** The scrollbar thumb being dragged, from the press to the release. */
+  #thumb: ThumbDrag | null = null;
   /** The move that is owed to the page: the last event to stand as its
    * template, the travel to report on it, when the last one went out, and
    * the timer that pays the tail if the mouse stops. Same shape as
@@ -611,6 +619,7 @@ class MouseCapture {
     this.#owedY = 0;
     this.#cancelHeld();
     this.#slider = null;
+    this.#thumb = null;
     this.#pressed = [];
     this.#cross([], null);
     this.#interest.clear();
@@ -757,7 +766,8 @@ class MouseCapture {
         const target = this.#aim();
         this.#pressed = this.#chain.slice();
         this.#send(raw, 'mousedown', target);
-        this.#focus(target);
+        // A press on a scrollbar moves no focus, as with the real mouse.
+        if (!this.#scrollbar(target, raw)) this.#focus(target);
         this.#grip(target, raw);
         break;
       }
@@ -765,6 +775,11 @@ class MouseCapture {
         this.#send(raw, 'mouseup', this.#held ?? this.#aim());
         this.#slide(raw, true);
         this.#slider = null;
+        if (this.#thumb !== null) {
+          // The bar held the pointer for the drag; catch the hover up.
+          this.#thumb = null;
+          if (this.#on) this.#hover();
+        }
         break;
       }
       case 'click':
@@ -959,7 +974,8 @@ class MouseCapture {
     // matters — the hover about to be handed out is the first that could
     // want them.
     if (this.#doc.styleSheets.length !== this.#sheetCount) this.#mirror();
-    if (this.#held !== null) return; // a captured pointer crosses nothing
+    // A captured pointer crosses nothing, and a dragged thumb holds it too.
+    if (this.#held !== null || this.#thumb !== null) return;
     const under = this.#doc.elementFromPoint(this.#x, this.#y);
     if (under === this.#aim()) return;
     this.#cross(chainOf(under), under);
@@ -1125,6 +1141,21 @@ class MouseCapture {
 
   #drag(): void {
     if (this.#slider !== null) this.#slide(null, false);
+    const thumb = this.#thumb;
+    if (thumb !== null)
+      dragThumb(thumb, thumb.axis === 'y' ? this.#y : this.#x);
+  }
+
+  /** A scrollbar is the engine's too, and a synthetic press does not move
+   * it either: its arrows, track and thumb are worked from here (see
+   * lockedDefaults.ts, pressScrollbar). The element under the cursor is
+   * the scroller itself; whether the press is on its bar is geometry. */
+  #scrollbar(target: Element | null, raw: MouseEvent): boolean {
+    this.#thumb = null;
+    if (target === null || raw.button !== 0) return false;
+    const pressed = pressScrollbar(target, this.#x, this.#y);
+    if (pressed !== null && pressed !== 'stepped') this.#thumb = pressed;
+    return pressed !== null;
   }
 
   #slide(raw: MouseEvent | null, settle: boolean): void {

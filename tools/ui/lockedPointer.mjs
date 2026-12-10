@@ -1,8 +1,9 @@
 // Drives a match with the mouse locked (input/mouseCapture.ts) and checks
 // what the drawn cursor can do: the hit test and hover under it, a tooltip
 // opening after its delay and closing when the cursor leaves, the wheel
-// scrolling the market's list and not zooming the camera, and the wheel
-// over the map zooming the camera and scrolling nothing. Exits 1 on the
+// scrolling the market's list and not zooming the camera, the wheel over
+// the map zooming the camera and scrolling nothing, and the list's
+// scrollbar thumb and track working under the drawn cursor. Exits 1 on the
 // first check that fails.
 //
 //   pnpm dev   (in another shell)
@@ -362,6 +363,66 @@ check(
     () => document.querySelector('.hud .buys').scrollTop,
   )) === 0 && (await page.evaluate(() => window.__wheels.length)) === 0,
 );
+
+// --- The market list's scrollbar -----------------------------------------
+
+// Where the bar is, from the list's own boxes, which count in the list's
+// own pixels: the HUD is zoomed (hud.css, --scale), the window is not. At
+// the top the thumb starts just past the up arrow, which Chromium draws on
+// Linux.
+const bar = await page.evaluate(() => {
+  const l = document.querySelector('.hud .buys');
+  const z = l.currentCSSZoom;
+  const r = l.getBoundingClientRect();
+  const s = getComputedStyle(l);
+  const bt = parseFloat(s.borderTopWidth);
+  const br = parseFloat(s.borderRightWidth);
+  const bl = parseFloat(s.borderLeftWidth);
+  const thick = l.offsetWidth - bl - br - l.clientWidth;
+  return {
+    x: r.right - (br + thick / 2) * z,
+    top: r.top + bt * z,
+    bottom: r.top + (bt + l.clientHeight) * z,
+    thick: thick * z,
+  };
+});
+check('the buy list has a scrollbar', bar.thick > 0, `${bar.thick}px`);
+const listTop = () =>
+  page.evaluate(() => document.querySelector('.hud .buys').scrollTop);
+
+await to(bar.x, bar.top + bar.thick * 1.2 + 6);
+await page.mouse.down();
+for (let i = 0; i < 4; i++) {
+  await page.mouse.move(real.x, real.y + 10 * (i + 1));
+  await sleep(60);
+}
+real = {x: real.x, y: real.y + 40};
+await sleep(150);
+const dragged = await listTop();
+await page.mouse.up();
+await sleep(150);
+// The thumb travels a short track for a long list, so the list moves
+// further than the hand.
+check(
+  'dragging the thumb scrolls the list, further than the cursor moved',
+  dragged > 40,
+  `0 -> ${Math.round(dragged)}`,
+);
+const afterDrag = await listTop();
+check('and the release lets it go', afterDrag === dragged);
+
+// A press on the track below the thumb pages down.
+await to(bar.x, bar.bottom - bar.thick * 1.2 - 4);
+await page.mouse.down();
+await page.mouse.up();
+await sleep(300);
+const paged = await listTop();
+check(
+  'a press on the track pages the list',
+  paged > afterDrag,
+  `${Math.round(afterDrag)} -> ${Math.round(paged)}`,
+);
+await shot('market-thumb-dragged');
 
 await browser.close();
 console.log(failed === 0 ? 'all passed' : `${failed} failed`);
