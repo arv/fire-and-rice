@@ -1,9 +1,11 @@
 /** Damage, however it is dealt: blows, volleys and fire from the walls. */
+import {tileIdx} from '../../shared/grid.ts';
 import {
   ALERT_GAP_TICKS,
   MUSKET_VS_BUILDING,
   SPEAR_WALL_ARMOUR,
 } from '../defs/combat.ts';
+import {addGoods, NO_GOOD, type GoodAmounts} from '../defs/goods.ts';
 import {UNPAID_DAMAGE_PENALTY} from '../defs/policies.ts';
 import {unitDef} from '../defs/units.ts';
 import {STONE_WALLS_HP} from '../defs/upgrades.ts';
@@ -16,13 +18,16 @@ import {
   destroyBuilding,
   emit,
   isDead,
+  isLaden,
   killUnit,
+  loadOf,
   type Building,
   type Unit,
   type World,
 } from '../world.ts';
 import {behindStoneWalls, isBraced} from './combatRules.ts';
 import {noteFallen} from './history.ts';
+import {leaveGoods} from './logisticsHeaps.ts';
 import {atRank} from './ranks.ts';
 import {isUnpaid} from './stipendArrears.ts';
 import {defineSlice, getSlice} from './system.ts';
@@ -34,7 +39,9 @@ export const alertsSlice = defineSlice(
   () => new Map<Owner, number>(),
 );
 
-function alert(world: World, owner: Owner, x: number, y: number): void {
+/** Tell a seat it is under attack there, unless it was told a moment
+ * ago. */
+export function alert(world: World, owner: Owner, x: number, y: number): void {
   const told = getSlice(world, alertsSlice);
   const last = told.get(owner);
   if (last !== undefined && world.tick - last < ALERT_GAP_TICKS) return;
@@ -66,9 +73,32 @@ export function hurtUnit(
   unit.hp -= taken;
   alert(world, unit.owner, unit.x, unit.y);
   if (unit.hp > 0) return false;
-  if (!isDead(unit)) noteFallen(world, unit, by);
+  if (!isDead(unit)) {
+    noteFallen(world, unit, by);
+    dropLoad(world, unit, by);
+  }
   killUnit(world, unit);
   return true;
+}
+
+/** What a soldier carries falls where it falls, and is the goods of the seat
+ * that brought it down: its carriers come for them as for any heap. (A
+ * soldier carries only what it took in a raid, plunder.ts.) */
+function dropLoad(world: World, unit: Unit, by: Owner): void {
+  if (!unitDef(unit.kind).soldier || !isLaden(unit)) return;
+  const goods: GoodAmounts = {};
+  for (const [good, n] of loadOf(unit)) addGoods(goods, good, n);
+  unit.carryGood = NO_GOOD;
+  unit.carryCount = 0;
+  unit.secondGood = NO_GOOD;
+  unit.secondCount = 0;
+  const {size} = world.map;
+  leaveGoods(
+    world,
+    by,
+    tileIdx(Math.floor(unit.x), Math.floor(unit.y), size),
+    goods,
+  );
 }
 
 /** Hurt a building with a unit's attack. True if that brought it down: it

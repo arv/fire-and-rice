@@ -1415,8 +1415,13 @@
 
   &.attack,
   &.half,
-  &.patrol {
+  &.patrol,
+  &.raid {
     border-color: #bf4342;
+  }
+
+  &.raid {
+    border-width: 4px;
   }
 
   &.move {

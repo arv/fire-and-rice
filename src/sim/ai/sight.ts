@@ -6,8 +6,9 @@
  * - the land and what lies on it are known from the start;
  * - a rival's people are seen while they stand in the seat's sight, and not
  *   at all inside a building;
- * - a rival's buildings are remembered as last seen, without what is behind
- *   their walls (who is inside, what is in store);
+ * - a rival's buildings are remembered as last seen, with the rice stacked
+ *   outside and without what is behind their walls (who is inside, what is
+ *   in store);
  * - a rival's policy is public, and so is the weather;
  * - a rival soldier seen to fall is known to be gone: it was watched, and
  *   its body lies in sight.
@@ -17,8 +18,10 @@
  * see right then and learns the rest again.
  */
 import {AI_LOSS_MEMORY_TICKS} from '../defs/ai.ts';
+import {goodCount} from '../defs/goods.ts';
 import {unitDef} from '../defs/units.ts';
 import {footprintOf, forEachFootprintTile, type Facing} from '../footprint.ts';
+import * as Good from '../ids/goodIdEnum.ts';
 import * as PolicyId from '../ids/policyIdEnum.ts';
 import type {
   BuildingState,
@@ -30,7 +33,7 @@ import type {
 import {strengthOf} from '../strength.ts';
 import {atPeace} from '../systems/peace.ts';
 import {SeatVision} from '../visibility.ts';
-import {isDead, type World} from '../world.ts';
+import {isDead, isLaden, type World} from '../world.ts';
 
 export interface RivalBuilding {
   id: EntityId;
@@ -43,6 +46,8 @@ export interface RivalBuilding {
   state: BuildingState;
   hp: number;
   maxHp: number;
+  /** Rice stacked outside its door, which is in the open. */
+  rice: number;
 }
 
 export interface RivalSoldier {
@@ -54,6 +59,9 @@ export interface RivalSoldier {
   hp: number;
   maxHp: number;
   rank: number;
+  /** It has goods on its back, which is in plain view: rice taken in a
+   * raid. */
+  laden: boolean;
 }
 
 /** A rival soldier it has watched: whose, and what it was worth whole. */
@@ -98,6 +106,7 @@ export class AiSight {
         state,
         hp,
         maxHp,
+        rice: goodCount(b.outputs, Good.rice),
       });
     }
     // Looking right at the spot, and it is gone. Destroyed out of sight,
@@ -175,7 +184,7 @@ export class AiSight {
       }
       if (!unitDef(u.kind).soldier || !this.#vision.canSee(u.x, u.y)) continue;
       const {id, kind, owner, x, y, hp, maxHp, rank} = u;
-      out.push({id, kind, owner, x, y, hp, maxHp, rank});
+      out.push({id, kind, owner, x, y, hp, maxHp, rank, laden: isLaden(u)});
     }
     return out;
   }

@@ -135,7 +135,8 @@ the art repository, and put that commit in `synty.lock.json`
   selects all of its kind in view. Click a building to open its panel.
 - Right-click to send the selected units, attack an enemy, or put soldiers
   into a military building of yours. Shift queues the order.
-- A attack-moves, M moves and P patrols on the next click. S stops, H holds.
+- A attack-moves, M moves and P patrols on the next click. R raids the rival
+  rice paddy or store clicked next. S stops, H holds.
   W braces spearmen, C charges samurai, V fires a volley.
 - Ctrl+1…0 makes a control group, Shift+1…0 adds to one, 1…0 selects it.
 - B, then a category's letter, then a building's picks a building up; R

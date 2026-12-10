@@ -39,7 +39,7 @@ import {
   type World,
 } from '../world.ts';
 import {applyAbility, leaveWall} from './abilities.ts';
-import {isAttackable} from './combatRules.ts';
+import {isAttackable, isRaidable} from './combatRules.ts';
 import {applyUngarrison, applyUngarrisonAll} from './fortifications.ts';
 import {isMilitary, takeInHand} from './garrisons.ts';
 import {stopWalking, walkTo} from './movement.ts';
@@ -56,6 +56,7 @@ import {
   type Waypoint,
 } from './ordersState.ts';
 import {mayAssault, mayStrike} from './peace.ts';
+import {sendToPlunder} from './plunder.ts';
 import {seesBuilding, seesTile} from './sight.ts';
 import {getSlice, type System} from './system.ts';
 
@@ -593,6 +594,27 @@ function applyGarrison(
   }
 }
 
+/** Soldiers go to a rival's building they can see and take its rice home
+ * (plunder.ts). */
+function applyPlunder(
+  world: World,
+  playerId: Owner,
+  cmd: CommandOf<typeof K.plunder>,
+): void {
+  const b = findBuilding(world, cmd.buildingId);
+  if (
+    !b ||
+    !isRaidable(b) ||
+    !mayAssault(world, playerId, b.owner) ||
+    !seesBuilding(world, playerId, b)
+  ) {
+    return;
+  }
+  for (const unit of named(world, playerId, cmd.unitIds)) {
+    if (isSoldier(unit) && sendToPlunder(world, unit, b)) leaveWall(unit);
+  }
+}
+
 /**
  * End the march, the assault and the chase, and drop the route. A hold
  * stays: Stop must not quietly undo it. A carrier on an errand of its own
@@ -654,6 +676,7 @@ export function ordersSystem(): System {
       [K.stopUnits]: applyStop,
       [K.useAbility]: applyAbility,
       [K.garrison]: applyGarrison,
+      [K.plunder]: applyPlunder,
       [K.ungarrison]: applyUngarrison,
       [K.ungarrisonAll]: applyUngarrisonAll,
     },
