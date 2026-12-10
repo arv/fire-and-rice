@@ -80,20 +80,25 @@ export function trainingLacks(b: BuildingSnap): string | null {
   return lackWords(lacking);
 }
 
-const lackWords = (names: Iterable<string>): string =>
-  `Waiting for ${[...names].join(', ')}`;
-
-/** The most `trainingLacks` can say: every soldier on order, and nothing to
- * arm any of them with. The panel keeps its room. */
-export const MOST_LACKING = lackWords(
-  new Set(
+/** Every good a soldier is armed with, by name, in one order: what is
+ * lacking is named in it, so that a shorter list never breaks into more
+ * lines than the longest, whose room the panel keeps. */
+const ARMS: readonly string[] = [
+  ...new Set(
     SOLDIER_TYPES.flatMap(unit =>
       goodEntries(unitDef(unit).equipment ?? {}).map(([good]) =>
         goodDef(good).name.toLowerCase(),
       ),
     ),
   ),
-);
+];
+
+const lackWords = (names: ReadonlySet<string>): string =>
+  `Waiting for ${ARMS.filter(name => names.has(name)).join(', ')}`;
+
+/** The most `trainingLacks` can say: every soldier on order, and nothing to
+ * arm any of them with. The panel keeps its room. */
+export const MOST_LACKING = lackWords(new Set(ARMS));
 
 export interface TroopRow {
   kind: UnitTypeId;

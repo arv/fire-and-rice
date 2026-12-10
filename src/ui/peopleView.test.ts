@@ -43,7 +43,7 @@ describe('the headquarters', () => {
       training: [UnitTypeId.samurai, UnitTypeId.ashigaru],
       stock: {[GoodId.sword]: 1},
     };
-    expect(trainingLacks(ordered)).toBe('Waiting for armour, horse, spear');
+    expect(trainingLacks(ordered)).toBe('Waiting for spear, armour, horse');
     expect(trainingLacks({...ordered, stock: {[GoodId.spear]: 1}})).toBeNull();
     expect(trainingLacks(headquarters)).toBeNull();
   });
