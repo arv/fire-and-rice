@@ -109,18 +109,19 @@ export class AiSight {
     this.#watch(world);
   }
 
-  /** Soldiers it watched that now lie dead in sight are counted as fallen;
-   * those that died out of sight are only forgotten. */
+  /** Soldiers it watched that now lie dead out in the open and in sight are
+   * counted as fallen. Those that died out of sight or inside a building
+   * are only forgotten, so a body come upon later is not taken for a death
+   * it saw. */
   #watch(world: World): void {
     const horizon = world.tick - AI_LOSS_MEMORY_TICKS;
     this.#fallen = this.#fallen.filter(f => f.tick >= horizon);
     for (const [id, w] of this.#watched) {
       const u = world.units.get(id);
-      if (!u) {
-        this.#watched.delete(id);
-      } else if (isDead(u) && this.#vision.canSee(u.x, u.y)) {
+      if (u && !isDead(u)) continue;
+      this.#watched.delete(id);
+      if (u && !u.inside && this.#vision.canSee(u.x, u.y)) {
         this.#fallen.push({...w, tick: world.tick});
-        this.#watched.delete(id);
       }
     }
     for (const r of this.rivalSoldiers(world)) {

@@ -142,6 +142,29 @@ describe('the computer soldiers', () => {
     orders(world, brain);
     for (const id of fallen) killUnit(world, world.units.get(id)!);
     expect(marchesOn(orders(world, brain), castle)).toBe(false);
+    // Their bodies come upon later, back in sight, are no death it saw.
+    for (const id of fallen) {
+      const u = world.units.get(id)!;
+      u.x = 40.5;
+      u.y = 36.5;
+    }
+    expect(marchesOn(orders(world, brain), castle)).toBe(false);
+  });
+
+  it('counts no loss inside a building', () => {
+    const world = field();
+    const castle = put(world, B.castle, 1, 56, 40);
+    muster(world, 0, 34, 36, 14);
+    const brain = lookedOver(world, [centreOf(castle)]);
+    const fallen = muster(world, 1, 40, 36, 10);
+    orders(world, brain);
+    // Gone in, and dead in there, where nobody outside sees.
+    for (const id of fallen) {
+      const u = world.units.get(id)!;
+      u.inside = true;
+      killUnit(world, u);
+    }
+    expect(marchesOn(orders(world, brain), castle)).toBe(false);
   });
 
   // Against a watchtower with nobody to be seen it expects the garrison of 2

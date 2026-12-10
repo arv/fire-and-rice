@@ -289,6 +289,18 @@ function lossesOf(ctx: AiContext, owner: number): number {
   return lossBelief * ctx.sight.losses(owner, ctx.world.tick - lossTicks);
 }
 
+/** For a note: the share of his fallen it counts, of those it saw fall, or
+ * nothing when it counts none. */
+function lossNote(ctx: AiContext, owner: number): string {
+  const counted = lossesOf(ctx, owner);
+  if (counted === 0) return '';
+  const seen = ctx.sight.losses(owner, ctx.world.tick - ctx.profile.lossTicks);
+  return (
+    `, counting ${counted.toFixed(1)} of the ${seen.toFixed(1)} ` +
+    `of his seen to fall`
+  );
+}
+
 /** Whether it counts half a castle's garrison of his gone: his walls are
  * taken for bare, to be stormed before he fills them, not besieged. */
 function isRouted(ctx: AiContext, owner: number): boolean {
@@ -810,21 +822,15 @@ function attack(field: Field): SimCommand[] | null {
     ctx.note(
       `attack castle of seat ${aim.target.owner} by siege with ` +
         `${force.length} (need ${aim.need.toFixed(1)}, ` +
-        `have ${taken.toFixed(1)})`,
+        `have ${taken.toFixed(1)}${lossNote(ctx, aim.target.owner)})`,
     );
     return fightTo(force, camp);
   }
   if (aim.raid) memory.raided = world.tick;
-  const counted = lossesOf(ctx, aim.target.owner);
-  const seen = ctx.sight.losses(
-    aim.target.owner,
-    world.tick - profile.lossTicks,
-  );
   ctx.note(
     `attack ${buildingDef(aim.target.type).key} of seat ${aim.target.owner} ` +
       `with ${force.length} (need ${aim.need.toFixed(1)}, ` +
-      `have ${taken.toFixed(1)}` +
-      `${counted > 0 ? `, counting ${counted.toFixed(1)} of the ${seen.toFixed(1)} of his seen to fall` : ''})`,
+      `have ${taken.toFixed(1)}${lossNote(ctx, aim.target.owner)})`,
   );
   return strike(ctx, force, aim.target);
 }
