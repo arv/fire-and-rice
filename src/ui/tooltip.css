@@ -80,9 +80,16 @@
 }
 
 /* How long a pointer rests before a tooltip comes, and how long it stays
- * once the pointer has gone. */
+ * once the pointer has gone: long enough to cross the gap to the next
+ * button, so that its tooltip comes at once (below). */
 :where(button, a)[interestfor] {
-  interest-delay: 400ms 0s;
+  interest-delay: 400ms 150ms;
+}
+
+/* While one tooltip is up, the next comes without waiting: a player reading
+ * along the build menu sees each one as the pointer gets there. */
+:root:has(.tip:popover-open) :where(button, a)[interestfor] {
+  interest-delay-start: 0s;
 }
 
 /* <Info>: a button that looks like what it holds. No specificity, so that a
