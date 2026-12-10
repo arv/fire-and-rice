@@ -46,13 +46,22 @@
   const box = r =>
     [r.x, r.y, r.width, r.height].map(n => Math.round(n * 10) / 10);
   const column = () => document.querySelector('#ui .alerts');
+  // Only the cards slide: a column that moved itself was pushed, and what
+  // moved with it counts.
+  let columnTop = null;
+  const columnStill = col => {
+    const top = col.getBoundingClientRect().top;
+    return columnTop === null || Math.abs(top - columnTop) < 0.6;
+  };
   const letGo = el => {
     const col = column();
     return (
       col !== null &&
       el?.nodeType === 1 &&
+      el !== col &&
       col.contains(el) &&
-      !col.matches(':hover, :focus-within')
+      !col.matches(':hover, :focus-within') &&
+      columnStill(col)
     );
   };
   try {
@@ -131,6 +140,8 @@
         to: now,
       });
     }
+    const col = column();
+    columnTop = col === null ? null : col.getBoundingClientRect().top;
   };
   setInterval(sample, 100);
   state.sample = sample;

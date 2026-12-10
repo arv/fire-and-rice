@@ -114,6 +114,14 @@ const ui = (action, arg) =>
           });
         },
         noCountdown: () => s.setOutcome(window.__savedOutcome),
+        // An offer of submission from these seats (paused: the next frame
+        // puts the match's own players back).
+        offers: () =>
+          s.setPlayers(
+            s
+              .players()
+              .map(p => (p.id === s.myPlayerId() ? {...p, offers: arg} : p)),
+          ),
       };
       return actions[action]();
     },
@@ -463,6 +471,31 @@ const cases = [
       await sleep(1000);
       await ui('noCountdown');
       await sleep(800);
+      await speed('Normal speed');
+    },
+  },
+  {
+    name: 'offers of submission',
+    async run() {
+      // A notice and a card up, to be pushed if anything pushes them.
+      await speed('Pause');
+      await ui('notice', 'Saved.');
+      await ui('alerts', [['Out of rice', 'warn']]);
+      await see('.alert', 'Out of rice');
+      await sleep(800);
+      const rival = await page.evaluate(async () => {
+        const s = await import('/src/ui/store.ts');
+        return s.players().find(p => p.id !== s.myPlayerId()).id;
+      });
+      await ui('offers', [rival]);
+      await see('.offer');
+      await sleep(800);
+      await snap();
+      await ui('offers', []);
+      await sleep(800);
+      await ui('clearAlerts');
+      await ui('notice', '');
+      await sleep(500);
       await speed('Normal speed');
     },
   },

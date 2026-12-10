@@ -1,7 +1,19 @@
 /* Offers of submission and the vassals in the top bar (Submission.tsx). */
-/* Several rivals may offer at once, and the news column clips: the stack
- * scrolls, or the last card's buttons would be out of reach. */
+/* Laid over the map beside the notices, out of the news column's flow: an
+ * offer that comes or goes moves neither the notice line nor the cards
+ * below it. Beside the column of notices (alerts.css, 330px wide) where
+ * the window has the room, else as far to the right as it does. Several
+ * rivals may offer at once, and the news column clips: the stack scrolls,
+ * or the last card's buttons would be out of reach. */
+.hud .news {
+  position: relative;
+}
+
 .hud .offers {
+  position: absolute;
+  top: 0;
+  left: clamp(0px, 100% - 348px, 330px + var(--gap));
+  max-height: 100%;
   display: flex;
   flex-direction: column;
   gap: var(--sheets);
