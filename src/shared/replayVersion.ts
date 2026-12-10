@@ -151,11 +151,7 @@
  * stipends fallen into arrears, and as spring comes the year's rice. New
  * slices hold what has not been told yet and the tally's counts.
  *
- * 141: a woodcutter fells a tree in 4 s (was 8) and its cycle is 16 s (was
- * 20), and a forester plants one every 8 s (was 12.5), which makes up for
- * most, not all, of the faster felling (Erik, 2026-12-09).
- *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 141;
+export const REPLAY_VERSION = 140;

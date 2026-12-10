@@ -36,9 +36,7 @@ export interface RecipeDef {
   ticks: number;
   /** Cycle length in winter, where it differs. */
   winterTicks?: number;
-  /** `work`: the least time spent at the node, where it is not
-   * MIN_GATHER_WORK_TICKS. */
-  gather?: {node: NodeId; radius: number; work?: number};
+  gather?: {node: NodeId; radius: number};
   /** The recipe unlocks at this tier, where later than the building. */
   tier?: TierId;
 }
@@ -142,13 +140,12 @@ function gather(
   outputs: GoodAmounts,
   ticks: number,
   winterTicks?: number,
-  work?: number,
 ): RecipeDef {
   return {
     inputs: {},
     outputs,
     ticks,
-    gather: work === undefined ? {node, radius} : {node, radius, work},
+    gather: {node, radius},
     ...(winterTicks ? {winterTicks} : {}),
   };
 }
@@ -192,13 +189,7 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     cost: logs(2),
     movableArea: true,
     radius: 6,
-    // Wood held every economy back (Erik, 2026-12-09): felling takes 4 s,
-    // not 8, so a cycle is 16 s, not 20, and a load comes 25% sooner
-    // wherever the trees stand within the area. The 16 s still covers the
-    // walk to the area's edge and back.
-    recipes: [
-      gather(Node.tree, 6, {[Good.log]: 1}, seconds(16), undefined, seconds(4)),
-    ],
+    recipes: [gather(Node.tree, 6, {[Good.log]: 1}, seconds(20))],
   }),
   building({
     id: B.charcoalKiln,
@@ -549,10 +540,8 @@ export function buildingDef(id: BuildingTypeId): BuildingDef {
   return BUILDING_DEFS[id - 1]!;
 }
 
-/** The forester plants one tree this often: 8 s, not 12.5, to make up for
- * most of the faster felling, 16 s (Erik, 2026-12-09). Headless matches still
- * ended with woods 3 to 4 points thinner at minute 25. */
-export const FORESTER_PLANT_TICKS = seconds(8);
+/** The forester plants one tree this often. */
+export const FORESTER_PLANT_TICKS = seconds(12.5);
 /** A planted sapling is a mature tree after this long. */
 export const TREE_MATURE_TICKS = seconds(3 * 60);
 /** The scribe surveys one paddy in this long, once. */
