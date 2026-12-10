@@ -21,6 +21,7 @@ import {marketSystem} from './market.ts';
 import {movementSystem} from './movement.ts';
 import {natureSystem} from './nature.ts';
 import {ordersSystem} from './orders.ts';
+import {plunderSystem} from './plunder.ts';
 import {policiesSystem} from './policies.ts';
 import {populationSystem} from './population.ts';
 import {productionSystem} from './production.ts';
@@ -55,6 +56,8 @@ export const SYSTEMS: readonly System[] = [
   harbourSystem(),
   combatSystem(),
   movementSystem(),
+  // On arrival, before a unit that is done takes its next queued leg.
+  plunderSystem(),
   ordersSystem(),
   victorySystem(),
   // Last, so that they read the tick as it ended.

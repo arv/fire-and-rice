@@ -208,6 +208,9 @@ const CASES = {
       {kind: K.garrison, unitIds: [a.id], buildingId: c.home.id},
     ],
   },
+  [K.plunder]: {
+    id: (c, a) => [{kind: K.plunder, unitIds: [c.soldier], buildingId: a.id}],
+  },
   [K.ungarrison]: {
     id: (_c, a) => [{kind: K.ungarrison, buildingId: a.id, count: 1}],
   },
@@ -372,6 +375,22 @@ describe('the seat is never told what its fog hides', () => {
         const b = placeBuilding(
           c.room.world!,
           BuildingTypeId.watchtower,
+          1,
+          at.x,
+          at.y,
+          {built: true},
+        );
+        return {id: b.id, ...at};
+      },
+    },
+    {
+      // What a raid is sent at: a watchtower is no target for it at all.
+      name: "a rival's hidden store",
+      aim: (c: World1, far: boolean): Aim => {
+        const at = {x: c.keep.x + (far ? -8 : 6), y: c.keep.y + 1};
+        const b = placeBuilding(
+          c.room.world!,
+          BuildingTypeId.granary,
           1,
           at.x,
           at.y,

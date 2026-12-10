@@ -80,6 +80,7 @@ import {
   HOLD_WORDS,
   MOVE_WORDS,
   PATROL_WORDS,
+  RAID_WORDS,
   riceWords,
   SEND_OUT_WORDS,
   SPEAR_WALL_WORDS,
@@ -320,6 +321,8 @@ const ARMED: readonly {
   /** What the next click or tap does while it is armed. */
   hint: (press: string) => string;
   about: string;
+  /** Offered only when soldiers are among those selected. */
+  soldiers?: true;
 }[] = [
   {
     mode: 'attack',
@@ -343,6 +346,14 @@ const ARMED: readonly {
     about: PATROL_WORDS,
     hint: press => `${press} the far end of the patrol.`,
   },
+  {
+    mode: 'raid',
+    name: 'Raid',
+    glyph: 'autumn',
+    about: RAID_WORDS,
+    hint: press => `${press} a rival's rice paddy or store in sight.`,
+    soldiers: true,
+  },
 ];
 
 /** What the next click or tap does while a volley is armed. */
@@ -352,7 +363,7 @@ const volleyHint = (press: string): string => `${press} the spot to volley.`;
 function KeysForArmed(): JSX.Element {
   return (
     <>
-      <Show when={orderMode() !== 'volley'}>
+      <Show when={orderMode() !== 'volley' && orderMode() !== 'raid'}>
         <kbd>Shift</kbd> queues.{' '}
       </Show>
       <kbd>Esc</kbd> cancels.
@@ -387,7 +398,7 @@ function CommandCard(props: {
         </div>
       </Show>
       <div class="actions">
-        <For each={ARMED}>
+        <For each={ARMED.filter(order => !order.soldiers || soldiers())}>
           {order => (
             <TipButton
               aria-pressed={orderMode() === order.mode}
