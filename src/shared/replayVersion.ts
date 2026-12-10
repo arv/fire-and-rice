@@ -168,7 +168,9 @@
  * worker whose workplace burns while it is at the bows stays there, and
  * gives up its trade when it comes down.
  *
+ * 144: the prestige goal is 200, not 300 (Erik, 2026-12-09).
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 143;
+export const REPLAY_VERSION = 144;
