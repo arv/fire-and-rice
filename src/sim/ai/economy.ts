@@ -237,8 +237,15 @@ function shouldRest(ctx: AiContext, b: Building): boolean | undefined {
  * store left, or ash nobody fetches), so it rests until the door is half
  * empty rather than hold the inputs a builder could use. */
 function doorFull(b: Building): boolean {
-  const cap = buildingDef(b.type).outputCap;
-  return over(totalGoods(b.outputs), {full: cap - 1, low: cap / 2}, b.paused);
+  const {outputCap, recipes} = buildingDef(b.type);
+  // Full where production stops: when a cycle's goods no longer fit.
+  let made = 1;
+  for (const r of recipes) made = Math.max(made, totalGoods(r.outputs));
+  return over(
+    totalGoods(b.outputs),
+    {full: outputCap - made + 1, low: outputCap / 2},
+    b.paused,
+  );
 }
 
 /** shouldRest, by the stock of what it makes. */
