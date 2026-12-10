@@ -193,6 +193,27 @@
   rotate: -3deg;
 }
 
+/* The browser gives some things a cursor of its own, whatever they sit in,
+ * and that one is the system's. What is pressed takes the game's hand, as a
+ * button does: a link, a list, a box to tick, a choice, a slider, a file to
+ * pick. A label takes the cursor of what it sits in. None of these rules
+ * has any weight, so any other rule can say otherwise. */
+:where(
+  :any-link,
+  select,
+  input:is([type='checkbox'], [type='radio'], [type='range'], [type='file'])
+) {
+  cursor: var(--cur-pointer, pointer);
+}
+
+:where(select, input):where(:disabled) {
+  cursor: var(--cur-default, default);
+}
+
+:where(label) {
+  cursor: inherit;
+}
+
 /* A button is a cedar board: lit along its upper edge, lighter under the
  * pointer, and set down a hair while it is held. */
 :is(.hud, .menu, .editor) button {

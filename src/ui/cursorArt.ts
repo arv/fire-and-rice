@@ -2,7 +2,8 @@
  * The game's cursors. The everyday ones keep the platform's shapes (the
  * arrow, the hand over anything clickable, the arrow with a question mark
  * over a figure that explains itself, the open and closed hand for moving
- * a work area) in black lacquer with a gold rim. An armed order has a
+ * a work area) in washi paper drawn round in ink, the arrow's point and
+ * the hand's fingertip dipped in vermilion. An armed order has a
  * tsuba seen face on, its four openings the reticle and a gold diamond
  * where the order lands, with the order's HUD glyph on a lacquer disc
  * beside it, so the player can see which order the next click gives.
@@ -30,16 +31,8 @@ const OUTLINE = '#090706';
 const GOLD = '#c99a3e';
 const GOLD_LIGHT = '#e7c06a';
 const IVORY = '#f6e7c4';
-
-/**
- * The everyday shapes keep the platform's proportions, so the hand reads
- * as a hand at a glance, but in black lacquer with a gold rim: a black
- * outline outside the gold, so the edge holds on dark ground and light.
- * Each part is drawn as a layer at a time across all its paths (outline,
- * rim, body), so overlapping paths merge into one silhouette.
- */
-const LACQUER = '#1a120d';
-const RIM = '#d9b25e';
+const INK = '#15100c';
+const VERMILION = '#c2402b';
 
 interface Part {
   d: string;
@@ -47,25 +40,49 @@ interface Part {
   line?: number;
 }
 
-function lacquer(
+/**
+ * The everyday shapes keep the platform's proportions, so the hand reads
+ * as a hand at a glance, but cut from washi: paper, lit from the upper
+ * left, drawn round in ink and lying on a faint shadow, so the edge holds
+ * on dark ground and light. Each layer is drawn across all the parts at
+ * once (shadow, ink, paper), so overlapping parts merge into one
+ * silhouette. `dip` is the region that was dipped in vermilion, which
+ * shows only where the shape is.
+ */
+function washi(
+  id: string,
   w: number,
   h: number,
   parts: readonly Part[],
-  extra = '',
+  {dip, extra = ''}: {dip?: string; extra?: string} = {},
 ): string {
-  const layer = (stroke: string, grow: number, fill: string): string =>
+  const layer = (paint: string, grow: number): string =>
     parts
       .map(({d, line}) =>
         line === undefined
-          ? `<path d="${d}" fill="${fill}" stroke="${stroke}" stroke-width="${grow}" stroke-linejoin="round"/>`
-          : `<path d="${d}" stroke="${stroke}" stroke-width="${line + grow}" stroke-linecap="round"/>`,
+          ? `<path d="${d}" fill="${paint}" stroke="${paint}" stroke-width="${grow}" stroke-linejoin="round"/>`
+          : `<path d="${d}" stroke="${paint}" stroke-width="${line + grow}" stroke-linecap="round"/>`,
       )
       .join('');
+  const shape = parts
+    .filter(({line}) => line === undefined)
+    .map(({d}) => `<path d="${d}"/>`)
+    .join('');
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" fill="none">` +
-    layer(OUTLINE, 3.4, OUTLINE) +
-    layer(RIM, 1.6, RIM) +
-    layer(LACQUER, 0, LACQUER) +
+    // The light falls the same way across every picture, whatever its
+    // size: the arrow is the same paper with a seal beside it or without.
+    `<defs><linearGradient id="${id}" x1="3" y1="3" x2="20" y2="28" gradientUnits="userSpaceOnUse">` +
+    '<stop offset="0" stop-color="#fffaeb"/><stop offset=".5" stop-color="#f3e7cb"/><stop offset="1" stop-color="#dccaa2"/>' +
+    '</linearGradient>' +
+    (dip === undefined ? '' : `<clipPath id="${id}-dip">${shape}</clipPath>`) +
+    '</defs>' +
+    `<g transform="translate(.9 1.3)" opacity=".3">${layer('#000', 2.6)}</g>` +
+    layer(INK, 2.6) +
+    layer(`url(#${id})`, 0) +
+    (dip === undefined
+      ? ''
+      : `<path d="${dip}" fill="${VERMILION}" clip-path="url(#${id}-dip)"/>`) +
     extra +
     '</svg>'
   );
@@ -74,28 +91,31 @@ function lacquer(
 const ARROW: Part = {
   d: 'M3 2 3 24.5 8.6 19.3 12.4 28 16.2 26.4 12.5 17.9 19.8 17.5Z',
 };
-/** A glint down the lit edge, as on a lacquered surface. */
-const GLINT =
-  '<path d="M4.7 6.4V16" stroke="#fff3d6" stroke-opacity=".5" stroke-width=".9" stroke-linecap="round"/>';
+/** The arrow's point, cut square to the arrow's own axis. */
+const ARROW_DIP = 'M-5 13.85 20 2.9V-5H-5Z';
 
 const HAND: Part = {
   d:
     'M8.5 16.5V4.6a2.1 2.1 0 0 1 4.2 0v7.2a2 2 0 0 1 4 0v1.4a2 2 0 0 1 4 0v1.2a2 2 0 0 1 4 0v6.4' +
     'c0 4.8-3.1 8.2-7.9 8.2-4 0-6.2-1.6-7.7-4.4l-3.1-5.4a2.05 2.05 0 0 1 3.5-2.2z',
 };
+/** The tip of the finger that points. */
+const HAND_DIP = 'M0 0H31V7.4H0Z';
 /** The creases between the fingers. */
 const KNUCKLES =
   '<path d="M12.7 11.8v5M16.7 13.2v4M20.7 14.4v3.2" stroke="' +
-  RIM +
-  '" stroke-opacity=".7" stroke-width=".8" stroke-linecap="round"/>';
+  INK +
+  '" stroke-opacity=".45" stroke-width=".8" stroke-linecap="round"/>';
 
 /** A vermilion seal with a question mark, pressed beside the arrow. */
 const QUESTION =
-  '<circle cx="20.5" cy="23.5" r="5.6" fill="#b3261e" stroke="' +
-  OUTLINE +
+  '<circle cx="20.5" cy="23.5" r="5.6" fill="' +
+  VERMILION +
+  '" stroke="' +
+  INK +
   '" stroke-width="1.4"/>' +
-  '<path d="M18.6 22.2a1.95 1.95 0 1 1 2.7 1.8c-.5.2-.8.6-.8 1.1v.4" stroke="#fbf3e0" stroke-width="1.3" stroke-linecap="round"/>' +
-  '<circle cx="20.5" cy="27" r=".75" fill="#fbf3e0"/>';
+  '<path d="M18.6 22.2a1.95 1.95 0 1 1 2.7 1.8c-.5.2-.8.6-.8 1.1v.4" stroke="#fff6e2" stroke-width="1.3" stroke-linecap="round"/>' +
+  '<circle cx="20.5" cy="27" r=".75" fill="#fff6e2"/>';
 
 /** An open hand, fingers spread, or a closed one holding on. */
 function grip(closed: boolean): Part[] {
@@ -162,23 +182,27 @@ const TIP = [3, 2] as const;
  * (input/orders.ts). */
 const CURSORS = {
   default: {
-    svg: lacquer(22, 31, [ARROW], GLINT),
+    svg: washi('cur-d', 23, 32, [ARROW], {dip: ARROW_DIP}),
     hot: TIP,
     fallback: 'default',
   },
   pointer: {
-    svg: lacquer(30, 32, [HAND], KNUCKLES),
+    svg: washi('cur-p', 31, 32, [HAND], {dip: HAND_DIP, extra: KNUCKLES}),
     hot: [11, 3],
     fallback: 'pointer',
   },
   help: {
-    svg: lacquer(28, 31, [ARROW], GLINT + QUESTION),
+    svg: washi('cur-h', 29, 32, [ARROW], {dip: ARROW_DIP, extra: QUESTION}),
     hot: TIP,
     fallback: 'help',
   },
-  grab: {svg: lacquer(28, 28, grip(false)), hot: [14, 14], fallback: 'grab'},
+  grab: {
+    svg: washi('cur-g', 29, 29, grip(false)),
+    hot: [14, 14],
+    fallback: 'grab',
+  },
   grabbing: {
-    svg: lacquer(28, 28, grip(true)),
+    svg: washi('cur-gg', 29, 29, grip(true)),
     hot: [14, 18],
     fallback: 'grabbing',
   },

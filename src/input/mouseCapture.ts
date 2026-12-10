@@ -427,11 +427,13 @@ class MouseCapture {
     this.#cursor.setAttribute('aria-hidden', 'true');
     // Fixed, unhittable, and above the HUD's whole z scale. It cannot
     // outrank the top layer a tooltip's popover lives in by number alone,
-    // so it is a popover itself — see #promote.
+    // so it is a popover itself — see #promote. No shadow of its own: a
+    // picture that has one carries it (ui/cursorArt.ts), so the drawn
+    // cursor and the system's look the same.
     this.#cursor.style.cssText =
       'position:fixed; left:0; top:0; margin:0; padding:0; border:0; background:transparent;' +
       ' pointer-events:none; display:none; will-change:transform; overflow:visible;' +
-      ' filter:drop-shadow(0 1px 2px rgba(0,0,0,0.45)); z-index:2147483647;';
+      ' z-index:2147483647;';
     this.#cursor.popover = 'manual';
     doc.body.appendChild(this.#cursor);
 
