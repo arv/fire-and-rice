@@ -89,6 +89,12 @@ export interface AiProfile {
   headquartersGuard: number;
   /** Soldiers that stay at home while a raid goes out. */
   homeGuard: number;
+  /** The share of a rival's soldiers it saw fall that it takes to be
+   * missing from his garrisons (0: it never counts on them gone)... */
+  lossBelief: number;
+  /** ...and for how long: the time it gives him to arm and send out
+   * more. */
+  lossTicks: number;
   /** Beats between two thinks about the town: a slower seat builds slower. */
   economyBeats: number;
   /** Rice it means to hold when winter comes (0: it does not plan for the
@@ -211,6 +217,10 @@ function normal(): AiProfile {
     unseenGuard: 2,
     headquartersGuard: 5,
     homeGuard: 3,
+    // Half of what it saw fall, for a short while: it pushes back after a
+    // rout, not after an even trade.
+    lossBelief: 0.5,
+    lossTicks: minutes(2),
     economyBeats: 2,
     winterRice: 0,
     autumnStrike: false,
@@ -267,6 +277,8 @@ function easy(): AiProfile {
     attackRatio: 2,
     economyBeats: 6,
     homeGuard: 4,
+    // A player who throws an army away against it is not punished for it.
+    lossBelief: 0,
     // The simple choices, and always the same: no stipend to plan for, and
     // no market it would need.
     policyOdds: {warriorClass: 0, freeMarkets: 0},
@@ -326,6 +338,10 @@ function hard(): AiProfile {
     maxForts: 5,
     winterRice: 40,
     autumnStrike: true,
+    // Whoever it saw fall is gone, and it storms the walls they left before
+    // they are filled again.
+    lossBelief: 1,
+    lossTicks: minutes(3),
     muskets: true,
     siege: true,
     // A warrior class loses most of its matches against warrior-farmers

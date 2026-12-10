@@ -8,7 +8,9 @@
  *   at all inside a building;
  * - a rival's buildings are remembered as last seen, without what is behind
  *   their walls (who is inside, what is in store);
- * - a rival's policy is public, and so is the weather.
+ * - a rival's policy is public, and so is the weather;
+ * - a rival soldier seen to fall is known to be gone: it was watched, and
+ *   its body lies in sight.
  *
  * It is the brain's memory and no part of the world. A brain that starts in
  * the middle of a match, after a server restart, begins with what its people
@@ -24,6 +26,7 @@ import type {
   Owner,
   UnitTypeId,
 } from '../ids/types.ts';
+import {strengthOf} from '../strength.ts';
 import {atPeace} from '../systems/peace.ts';
 import {SeatVision} from '../visibility.ts';
 import {isDead, type World} from '../world.ts';
@@ -52,10 +55,25 @@ export interface RivalSoldier {
   rank: number;
 }
 
+/** A rival soldier it has watched: whose, and what it was worth whole. */
+interface Watched {
+  owner: Owner;
+  strength: number;
+}
+
+/** One it saw fall, and when. */
+interface Fallen {
+  owner: Owner;
+  strength: number;
+  tick: number;
+}
+
 export class AiSight {
   readonly #owner: Owner;
   readonly #vision: SeatVision;
   readonly #seen = new Map<EntityId, RivalBuilding>();
+  readonly #watched = new Map<EntityId, Watched>();
+  #fallen: Fallen[] = [];
 
   constructor(world: World, owner: Owner) {
     this.#owner = owner;
@@ -87,6 +105,36 @@ export class AiSight {
       const live = world.buildings.get(id);
       if ((!live || live.dead) && this.#inSight(b)) this.#seen.delete(id);
     }
+    this.#watch(world);
+  }
+
+  /** Soldiers it watched that now lie dead in sight are counted as fallen;
+   * those that died out of sight are only forgotten. */
+  #watch(world: World): void {
+    for (const [id, w] of this.#watched) {
+      const u = world.units.get(id);
+      if (!u) {
+        this.#watched.delete(id);
+      } else if (isDead(u) && this.#vision.canSee(u.x, u.y)) {
+        this.#fallen.push({...w, tick: world.tick});
+        this.#watched.delete(id);
+      }
+    }
+    for (const r of this.rivalSoldiers(world)) {
+      this.#watched.set(r.id, {
+        owner: r.owner,
+        strength: strengthOf({kind: r.kind, hp: r.maxHp, rank: r.rank}),
+      });
+    }
+  }
+
+  /** The strength of a rival's soldiers it has seen fall since a tick. What
+   * fell before the oldest tick asked about is let go. */
+  losses(owner: Owner, since: number): number {
+    this.#fallen = this.#fallen.filter(f => f.tick >= since);
+    return this.#fallen
+      .filter(f => f.owner === owner)
+      .reduce((sum, f) => sum + f.strength, 0);
   }
 
   #inSight(b: {type: BuildingTypeId; x: number; y: number}): boolean {

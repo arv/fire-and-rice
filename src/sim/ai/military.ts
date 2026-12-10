@@ -281,12 +281,25 @@ function isWeakened(ctx: AiContext, owner: number): boolean {
   );
 }
 
+/** The strength of a rival's soldiers it has lately seen fall, as much of
+ * it as its profile counts on. */
+function lossesOf(ctx: AiContext, owner: number): number {
+  const {lossBelief, lossTicks} = ctx.profile;
+  if (lossBelief === 0) return 0;
+  return lossBelief * ctx.sight.losses(owner, ctx.world.tick - lossTicks);
+}
+
 /** Soldiers a rival building may hold: a seat cannot see inside it, so it
- * is taken to be full, less those away at the autumn harvest. */
+ * is taken to be full, less those away at the autumn harvest, and less
+ * those of his it has lately seen fall. They came out of his walls, and
+ * which ones it cannot tell, so each is taken to be short of them all. */
 function assumedGarrison(ctx: AiContext, b: RivalBuilding): number {
   if (b.state !== State.built) return 0;
   const full = buildingDef(b.type).garrison;
-  return isWeakened(ctx, b.owner) ? full * (1 - FARMER_AUTUMN_LEAVE) : full;
+  const held = isWeakened(ctx, b.owner)
+    ? full * (1 - FARMER_AUTUMN_LEAVE)
+    : full;
+  return Math.max(0, held - lossesOf(ctx, b.owner));
 }
 
 /** The strength it expects to meet at a building. */
@@ -767,10 +780,13 @@ function attack(field: Field): SimCommand[] | null {
     taken += strengthOf(u);
   }
   if (force.some(u => u.inside)) return turnOut(field, force);
+  // A castle whose garrison it has just seen cut down is stormed at once:
+  // a siege would give him the time to fill it again.
   const camp =
     profile.siege &&
     aim.target.type === B.castle &&
     aim.target.state === State.built &&
+    assumedGarrison(ctx, aim.target) >= buildingDef(B.castle).garrison / 2 &&
     !(memory.siege?.storm && memory.siege.target === aim.target.id)
       ? siegeCamp(ctx, aim.target)
       : null;
@@ -789,10 +805,12 @@ function attack(field: Field): SimCommand[] | null {
     return fightTo(force, camp);
   }
   if (aim.raid) memory.raided = world.tick;
+  const lost = lossesOf(ctx, aim.target.owner);
   ctx.note(
     `attack ${buildingDef(aim.target.type).key} of seat ${aim.target.owner} ` +
       `with ${force.length} (need ${aim.need.toFixed(1)}, ` +
-      `have ${taken.toFixed(1)})`,
+      `have ${taken.toFixed(1)}` +
+      `${lost > 0 ? `, he lost ${lost.toFixed(1)}` : ''})`,
   );
   return strike(ctx, force, aim.target);
 }
