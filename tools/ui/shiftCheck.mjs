@@ -485,7 +485,9 @@ const cases = [
       await sleep(800);
       const rival = await page.evaluate(async () => {
         const s = await import('/src/ui/store.ts');
-        return s.players().find(p => p.id !== s.myPlayerId()).id;
+        const rival = s.players().find(p => p.id !== s.myPlayerId());
+        if (rival === undefined) throw new Error('no rival to offer');
+        return rival.id;
       });
       await ui('offers', [rival]);
       await see('.offer');

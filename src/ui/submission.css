@@ -5,24 +5,21 @@
  * the window has the room, else as far to the right as it does. Several
  * rivals may offer at once, and the news column clips: the stack scrolls,
  * or the last card's buttons would be out of reach. */
-.hud .news {
-  position: relative;
-}
-
 .hud .offers {
   position: absolute;
   top: 0;
   left: clamp(0px, 100% - 348px, 330px + var(--gap));
+  /* Within the column's padding, which its own padding matches: the cards
+   * sit where the column's own cards would, their edges clear of the clip. */
+  box-sizing: border-box;
   max-height: 100%;
   display: flex;
   flex-direction: column;
   gap: var(--sheets);
-  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   pointer-events: auto;
   /* Room for the cards' torn edges, which hang outside them. */
-  margin: -4px;
   padding: 4px;
 
   &:empty {

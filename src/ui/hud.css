@@ -416,6 +416,8 @@
   /* Room for the paper cards' torn edges, which hang outside them. */
   margin: -4px;
   padding: 4px;
+  /* The offers of submission are laid over it (submission.css). */
+  position: relative;
 
   .panel {
     padding: 5px 10px;
