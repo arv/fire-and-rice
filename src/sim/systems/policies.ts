@@ -11,7 +11,6 @@
  * stipendArrears.ts's.
  */
 import type {CommandOf} from '../commands.ts';
-import {buildingDef} from '../defs/buildings.ts';
 import {addGoods} from '../defs/goods.ts';
 import {missionAllowsPolicies} from '../defs/missions.ts';
 import {FARMER_AUTUMN_LEAVE, STIPEND_SHARES} from '../defs/policies.ts';
@@ -32,7 +31,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
-import {enterGarrison, garrisonOf, isMilitary} from './garrisons.ts';
+import {enterGarrison, garrisonOf, hasRoom, isMilitary} from './garrisons.ts';
 import {awayInAutumnSlice} from './harvestLeave.ts';
 import {bookings, unreserved, type Bookings} from './logisticsJobs.ts';
 import {consume} from './logisticsLedger.ts';
@@ -134,12 +133,7 @@ function comeBack(world: World): void {
     const unit = world.units.get(unitId);
     if (!unit || isDead(unit)) continue;
     const b = findBuilding(world, buildingId);
-    if (
-      b &&
-      isMilitary(b) &&
-      b.owner === unit.owner &&
-      garrisonOf(world, b).length < buildingDef(b.type).garrison
-    ) {
+    if (b && isMilitary(b) && b.owner === unit.owner && hasRoom(world, b)) {
       enterGarrison(world, unit, b);
     } else {
       standOutside(world, unit);

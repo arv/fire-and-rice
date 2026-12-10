@@ -17,13 +17,17 @@
  *   manual=1                   time stands still until window.battle.step()
  *                              moves it, for filming frame by frame
  *   bare=1                     no panel
+ *   tower=1                    a raid on a watchtower's bows: the left seat is
+ *                              a watchtower and woodcutters at their huts, and
+ *                              holds its ground; the right seat raids them
  */
 import type {StructuralUpdate} from '../../protocol/messages.ts';
 import {SAB_BYTES, SabReader, SabWriter} from '../../protocol/sabLayout.ts';
-import {unitRows} from '../../protocol/snapshot.ts';
+import {snapBuildings, unitRows} from '../../protocol/snapshot.ts';
 import {VOLLEY_RANGE} from '../../sim/defs/combat.ts';
 import {SEASON_TICKS} from '../../sim/defs/seasons.ts';
 import * as Ability from '../../sim/ids/abilityIdEnum.ts';
+import * as B from '../../sim/ids/buildingTypeIdEnum.ts';
 import * as K from '../../sim/ids/commandKindEnum.ts';
 import * as Match from '../../sim/ids/matchStateEnum.ts';
 import * as PathLevel from '../../sim/ids/pathLevelEnum.ts';
@@ -31,9 +35,10 @@ import type {UnitTypeId} from '../../sim/ids/types.ts';
 import * as Order from '../../sim/ids/unitOrderEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
 import {playMin} from '../../sim/map.ts';
+import {takeUpPost} from '../../sim/systems/staffing.ts';
 import {bareWorld} from '../../sim/testUtils.ts';
 import {tickWorld, TICK_MS, type PlayerCommand} from '../../sim/tick.ts';
-import {spawnUnit, type Unit} from '../../sim/world.ts';
+import {placeBuilding, spawnUnit, type Unit} from '../../sim/world.ts';
 import {loadWholeArt} from '../art/gameArt.ts';
 import {createMatchView} from '../matchView.ts';
 
@@ -100,6 +105,25 @@ const right = line(
   1,
 );
 
+/** The left seat's watchtower, and its woodcutters at work beside it. */
+const tower = params.has('tower');
+if (tower) {
+  placeBuilding(world, B.watchtower, 0, mid - gap / 2 - 1, mid - 1, {
+    built: true,
+  });
+  for (const [dx, dy] of [
+    [-9, -4],
+    [-9, 2],
+    [-13, -1],
+  ] as const) {
+    const hut = placeBuilding(world, B.woodcutter, 0, mid + dx, mid + dy, {
+      built: true,
+    });
+    const u = spawnUnit(world, U.settler, 0, mid + dx + 0.5, mid + dy + 2.5);
+    takeUpPost(world, u, hut);
+  }
+}
+
 const orders: PlayerCommand[] = [];
 const ids = (units: Unit[], kind?: UnitTypeId): number[] =>
   units.filter(u => kind === undefined || u.kind === kind).map(u => u.id);
@@ -108,6 +132,7 @@ for (const [playerId, units, toward] of [
   [1, right, -1],
 ] as const) {
   if (playerId === 1 && params.has('still')) continue;
+  if (playerId === 0 && tower) continue;
   orders.push({
     playerId,
     cmd: {
@@ -138,8 +163,10 @@ const writer = new SabWriter(buffer);
 const canvas = document.getElementById('canvas') as HTMLCanvasElement;
 const view = createMatchView({
   canvas,
-  // A bare field: no buildings to draw.
-  world: {map: world.map, buildings: new Map()},
+  world: {
+    map: world.map,
+    buildings: new Map(snapBuildings(world).map(b => [b.id, b])),
+  },
   art: await loadWholeArt(),
   units: new SabReader(buffer),
   viewer: 0,
@@ -155,7 +182,9 @@ view.update({tiles: [], allTiles: false, buildings: true}, {
   invariantViolations: [],
 } as unknown as StructuralUpdate);
 view.resize();
-view.focusOn(mid + 0.5, mid + 0.5);
+// A raid on the tower is watched with its deck, high up, in the middle.
+if (tower) view.focusOn(mid - gap / 2 + 1, mid - 1);
+else view.focusOn(mid + 0.5, mid + 0.5);
 view.setDistance(Number(params.get('distance') ?? 14));
 window.addEventListener('resize', () => view.resize());
 

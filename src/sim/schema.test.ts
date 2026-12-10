@@ -38,6 +38,7 @@ import {
   SchemaError,
   type Type,
 } from './schema.ts';
+import {bowmenSlice, fleeingSlice} from './systems/bowmen.ts';
 import {joinCrew} from './systems/constructionCrew.ts';
 import {famineSlice} from './systems/famine.ts';
 import {awayInAutumnSlice} from './systems/harvestLeave.ts';
@@ -142,7 +143,7 @@ function busyWorld(): World {
   for (let i = 0; i < 5; i++) {
     spawnUnit(world, UnitTypeId.ashigaru, 0, start.x + i - 2, start.y + 8);
   }
-  place(BuildingTypeId.watchtower, -9, 10);
+  const lookout = place(BuildingTypeId.watchtower, -9, 10);
   const castle = place(BuildingTypeId.castle, 12, -12);
   castle.inputs = {[GoodId.spear]: 1};
   castle.training = [UnitTypeId.ashigaru];
@@ -298,6 +299,17 @@ function busyWorld(): World {
   const harvester = soldier(0, -12);
   harvester.inside = true;
   getSlice(world, awayInAutumnSlice).set(harvester.id, damaged.id);
+  // A worker at a watchtower's bows, and one running home from a tower that
+  // fell.
+  const [archer, runner] = [...world.units.values()].filter(
+    u => u.owner === 0 && u.kind === UnitTypeId.worker,
+  );
+  archer!.inside = true;
+  getSlice(world, bowmenSlice).set(archer!.id, lookout.id);
+  const hq = [...world.buildings.values()].find(
+    b => b.owner === 0 && b.type === BuildingTypeId.headquarters,
+  )!;
+  getSlice(world, fleeingSlice).set(runner!.id, hq.id);
   // A seat told of a famine.
   getSlice(world, famineSlice).set(1, {tick: 20, hungry: true});
   world.players[0]!.offers = [1];

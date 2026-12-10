@@ -26,6 +26,8 @@ import {
   SIEGE_RADIUS,
   SPEAR_VS_MOUNTED,
   SPEAR_WALL_COUNTER,
+  TOWER_ALARM_RADIUS,
+  TOWER_BOW_RANGE,
   VOLLEY_HIT_CHANCE,
   VOLLEY_HIT_CHANCE_RAIN,
   VOLLEY_RANGE,
@@ -221,7 +223,8 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.market]: () =>
     `Sells and buys goods for coin, one trade every ${seconds(SALE_TICKS)} s. A sale lowers that good’s price for a while; a purchase raises it.`,
   [B.shrine]: () => aura(B.shrine),
-  [B.watchtower]: () => `${holds(B.watchtower)} Sees far. Upgrades to a fort.`,
+  [B.watchtower]: () =>
+    `${holds(B.watchtower)} Bows are kept inside: when enemies come within ${TOWER_ALARM_RADIUS} tiles, the nearest workers run in, and everyone inside shoots at enemies within ${TOWER_BOW_RANGE} tiles. Sees far. Upgrades to a fort.`,
   [B.fort]: () => `${holds(B.fort)} ${opens(B.fort)}`,
   [B.forester]: () =>
     `Plants 1 tree every ${seconds(FORESTER_PLANT_TICKS)} s within ${named(B.forester).radius} tiles. Ready to fell after ${seconds(TREE_MATURE_TICKS) / 60} minutes.`,

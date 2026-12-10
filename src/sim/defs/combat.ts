@@ -50,6 +50,17 @@ export const CHARGE_TICKS = seconds(3);
 export const CHARGE_DAMAGE_BONUS = 1;
 export const CHARGE_COOLDOWN_TICKS = seconds(20);
 
+/** A watchtower's bows (Erik, 2026-12-10). An enemy soldier this near a
+ * watchtower's middle, a true circle, sends the nearest workers inside that
+ * circle running to it, while it has room. */
+export const TOWER_ALARM_RADIUS = 12;
+/** Everybody inside a watchtower but a musketeer, who has his own gun, takes
+ * up one of the bows kept there and shoots the nearest enemy soldier within
+ * this of its middle, a true circle. Rain does not wet a bow. */
+export const TOWER_BOW_RANGE = 8;
+export const TOWER_ARROW_DAMAGE = 12;
+export const TOWER_ARROW_TICKS = seconds(2);
+
 export const MUSKET_VS_BUILDING = 0.5;
 export const GARRISON_MUSKET_RANGE_BONUS = 2;
 export const GARRISON_HEAL_PER_SECOND = 2;

@@ -134,7 +134,13 @@
  * garrison keeps 3 gunpowder (was 6), so that powder reaches musketeers
  * (Erik, 2026-12-09).
  *
+ * 137: a watchtower keeps bows (Erik, 2026-12-10). An enemy soldier within
+ * 12 tiles sends the nearest workers running to it while it has places;
+ * everyone inside but a musketeer shoots 12 every 2 s within 8 tiles. A
+ * tower that falls kills nobody inside: its workers run to the
+ * headquarters. A watchtower has 600 hit points (was 300).
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 136;
+export const REPLAY_VERSION = 137;

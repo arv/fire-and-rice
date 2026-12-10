@@ -92,6 +92,9 @@ export interface UnitRow {
 export const FLAG_ABILITY = 1;
 /** Its ability cannot be used again yet. */
 export const FLAG_COOLING = 2;
+/** Up on a watchtower's deck, at its bows: published at the middle of the
+ * tower, for the view to stand on the deck. */
+export const FLAG_ALOFT = 32;
 /** Above those, the PileId of the pile it takes a load from or sets one down
  * on, while it does (`action` is pickUp or putDown) and while it is within a
  * few steps of it on its way there; 0 otherwise. */

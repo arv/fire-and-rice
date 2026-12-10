@@ -54,6 +54,7 @@ import {
   startCharge,
   tickAbility,
 } from './abilities.ts';
+import {bowmenSlice, fleeingSlice} from './bowmen.ts';
 import {distance, isAttackable, isBraced, wallDistance} from './combatRules.ts';
 import {alertsSlice, hurtBuilding, hurtUnit, attackFactor} from './damage.ts';
 import {
@@ -66,6 +67,7 @@ import {orderState, type OrderState} from './ordersState.ts';
 import {mayAssault, mayStrike} from './peace.ts';
 import {separate} from './separation.ts';
 import type {System} from './system.ts';
+import {forgetBowman} from './watchtower.ts';
 
 /** A chase keeps its path while the target is this near its end. */
 const CHASE_SLACK = 1.6;
@@ -566,8 +568,9 @@ function tickCombat(world: World, rng: Rng): void {
 export function combatSystem(): System {
   return {
     name: 'combat',
-    slices: [alertsSlice, rationsSlice],
+    slices: [alertsSlice, rationsSlice, bowmenSlice, fleeingSlice],
     tick: tickCombat,
+    unitRemoved: forgetBowman,
     buildingRemoved: forgetRations,
   };
 }

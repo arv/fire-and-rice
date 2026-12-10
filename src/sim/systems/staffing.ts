@@ -27,6 +27,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {isAtTheBows} from './bowmen.ts';
 import {mealsSlice} from './heavyFood.ts';
 import {TO_DEST, trainsSlice, type Bookings} from './logisticsJobs.ts';
 import {consume, loseUnitGoods} from './logisticsLedger.ts';
@@ -53,11 +54,18 @@ export function isVacant(b: Building, booked: Bookings): boolean {
   );
 }
 
-/** Whether somebody holds this building's post and has arrived. */
-export function workerOf(world: World, b: Building): Unit | undefined {
+/** Who holds this building's post, wherever it is. */
+function holderOf(world: World, b: Building): Unit | undefined {
   if (b.workerId === NO_ID) return undefined;
   const u = world.units.get(b.workerId);
   return u && !isDead(u) ? u : undefined;
+}
+
+/** Whether somebody holds this building's post and has arrived. One who
+ * ran to a watchtower's bows keeps the post, but is not at work. */
+export function workerOf(world: World, b: Building): Unit | undefined {
+  const u = holderOf(world, b);
+  return u && !isAtTheBows(world, u.id) ? u : undefined;
 }
 
 /**
@@ -184,7 +192,7 @@ const isTool = (good: GoodId | typeof NO_GOOD): good is GoodId =>
 function dropMissing(world: World): void {
   for (const b of world.buildings.values()) {
     if (b.workerId === NO_ID) continue;
-    const u = workerOf(world, b);
+    const u = holderOf(world, b);
     if (!u || u.homeId !== b.id) b.workerId = NO_ID;
   }
 }
