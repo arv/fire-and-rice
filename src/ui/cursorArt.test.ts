@@ -17,6 +17,7 @@ const NAMES: CursorName[] = [
   'move',
   'patrol',
   'volley',
+  'raid',
 ];
 
 describe('cursorNamed', () => {

@@ -151,6 +151,12 @@
  * stipends fallen into arrears, and as spring comes the year's rice. New
  * slices hold what has not been told yet and the tally's counts.
  *
+ * 141: raids for rice. A new order, `plunder` (31), sends soldiers to a
+ * rival's paddy or store to take up its rice, two bags each, and bring it
+ * home; a soldier with rice on its back walks at a loaded pace, and one
+ * killed drops it for the seat that killed it. The computer seat at Normal
+ * and Hard sends a party each autumn, and runs raiders with its rice down.
+ *
  * 142: the prestige goal is 200, not 300 (Erik, 2026-12-09).
  *
  * Lives in shared/ because both recorders read it: the client bundles it and

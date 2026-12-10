@@ -203,6 +203,11 @@ const CURSORS = {
     hot: CENTRE,
     fallback: 'crosshair',
   },
+  raid: {
+    svg: tsuba('cur-rd', true, 'autumn'),
+    hot: CENTRE,
+    fallback: 'crosshair',
+  },
 } as const satisfies Record<string, CursorArt>;
 
 export type CursorName = keyof typeof CURSORS;
