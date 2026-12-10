@@ -101,24 +101,21 @@ describe('RenderScale', () => {
 
   it('waits twice as long after a step up fails', () => {
     const rig = new Rig();
-    rig.play(20, 1, 2);
-    const down1 = rig.changes.length;
-    // Quiet until it tries the higher ratio, then bad again at once.
-    let first = 0;
-    for (let s = 0; s < 40 && rig.changes.length === down1; s++) rig.play(1);
-    first = rig.now;
-    rig.play(12, 1, 2); // the higher ratio fails
-    const afterFail = rig.changes.length;
-    let tries = 0;
-    const start = rig.now;
-    while (rig.changes.length === afterFail && tries < 80) {
-      rig.play(1);
-      tries++;
-    }
-    const waited = (rig.now - start) / 1000;
-    expect(first).toBeGreaterThan(0);
-    // The second wait is longer than the first hold of ten seconds.
-    expect(waited).toBeGreaterThan(15);
+    rig.play(20, 1, 2); // down to the floor
+    /** Quiet seconds until the next change. */
+    const quietUntilChange = (): number => {
+      const before = rig.changes.length;
+      const start = rig.now;
+      for (let s = 0; s < 400 && rig.changes.length === before; s++) {
+        rig.play(1);
+      }
+      return (rig.now - start) / 1000;
+    };
+    const firstHold = quietUntilChange(); // a step up
+    rig.play(12, 1, 2); // the higher ratio fails: a step down
+    const secondHold = quietUntilChange();
+    expect(firstHold).toBeGreaterThanOrEqual(10);
+    expect(secondHold).toBeGreaterThanOrEqual(firstHold + 8);
   });
 
   it('leaves sixty alone on a 120 Hz screen', () => {

@@ -4,14 +4,14 @@
  * At 5K a frame costs most of the sixteen milliseconds, so anything else that
  * wants the GPU (another window, the window server, a video) turns sixty
  * pictures a second into thirty: the picture is late by a hair and vsync
- * makes it a whole refresh late. The pixel count is the one cost that can be
+ * makes it a whole frame late. The pixel count is the one cost that can be
  * handed back on the spot, so when frames keep arriving late the canvas is
  * drawn at a lower pixel ratio, and when it has been quiet for a good while
  * the ratio goes back up.
  *
  * It reads only when frames were drawn, as the count of sixtieths of a second that went by without one. A handful of long frames (a shader compiled, a save
  * written) is no trend and moves nothing; a processor that is busy makes a
- * few more of them and moves nothing either. A eighth of them lost
+ * few more of them and moves nothing either. An eighth of them lost
  * for a second and a half does.
  *
  * Going up is tried again and again if it keeps failing: each time a step up
