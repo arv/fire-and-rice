@@ -81,19 +81,30 @@
   // A card that rises under the pointer, a list that eases in: motion that
   // a transform makes, on the element or round it, is meant, and moves
   // nothing else. (The browser's layout-shift entries leave it out too.)
-  const transformed = el => {
-    for (let e = el; e; e = e.parentElement) {
-      const cs = getComputedStyle(e);
-      if (cs.translate !== 'none' || cs.transform !== 'none') return true;
-      if (
-        /\b(translate|transform|all)\b/.test(cs.transitionProperty) &&
-        cs.transitionDuration.split(',').some(d => parseFloat(d) > 0)
-      ) {
-        return true;
+  // Only motion a transform makes now: a transform that changed since the
+  // last sample, or a transition or animation of one that is running. A
+  // transform that stands still, or one only declared, hides nothing.
+  const MOVERS = /\b(translate|transform)\b/;
+  const moving = e =>
+    e.getAnimations().some(a => {
+      if (a.playState !== 'running') return false;
+      if (a.transitionProperty !== undefined) {
+        return MOVERS.test(a.transitionProperty);
       }
+      return a.effect
+        .getKeyframes()
+        .some(k => 'transform' in k || 'translate' in k);
+    });
+  const transforms = el => {
+    const parts = [];
+    for (let e = el; e; e = e.parentElement) {
+      if (moving(e)) return null;
+      const cs = getComputedStyle(e);
+      parts.push(`${cs.transform}|${cs.translate}`);
     }
-    return false;
+    return parts.join(' ');
   };
+  const lastTransforms = new WeakMap();
   const sample = () => {
     for (const el of document.querySelectorAll(WATCH)) {
       if (skip(el)) continue;
@@ -101,13 +112,16 @@
       const now = box(r);
       const was = last.get(el);
       last.set(el, now);
+      const t = transforms(el);
+      const tWas = lastTransforms.get(el);
+      lastTransforms.set(el, t);
       if (!was) continue;
       // Hidden, or just shown: not a move of something that was there.
       if ((was[2] === 0 && was[3] === 0) || (now[2] === 0 && now[3] === 0))
         continue;
       const d = now.map((n, i) => n - was[i]);
       if (d.every(n => Math.abs(n) < 0.6)) continue;
-      if (transformed(el)) continue;
+      if (t === null || tWas === null || t !== tWas) continue;
       state.moves.push({
         t: Math.round(performance.now()),
         phase: state.phase,
