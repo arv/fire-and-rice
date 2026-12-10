@@ -7,6 +7,8 @@ import {
   type FrameClock,
   Interest,
   interestInvoker,
+  pressScrollbar,
+  repeatPress,
   type ScrollBox,
   type ScrollStyle,
   scrollbarHit,
@@ -423,14 +425,10 @@ describe('BarRepeat', () => {
     performance: {now: () => Date.now()},
   };
 
-  function held(under: () => string | null = () => 'page-forward') {
+  function held(at: FrameClock = clock) {
     let pages = 0;
-    const repeat = new BarRepeat(clock);
-    repeat.start(
-      'page-forward',
-      under as () => 'page-forward' | null,
-      share => (pages += share),
-    );
+    const repeat = new BarRepeat(at);
+    repeat.start(share => (pages += share));
     return {repeat, pages: () => pages};
   }
 
@@ -451,14 +449,9 @@ describe('BarRepeat', () => {
       requestAnimationFrame: f =>
         setTimeout(() => f(Date.now()), 600) as unknown as number,
     };
-    let pages = 0;
-    new BarRepeat(slow).start(
-      'page-forward',
-      () => 'page-forward',
-      share => (pages += share),
-    );
+    const h = held(slow);
     vi.advanceTimersByTime(250 + 600);
-    expect(pages).toBeCloseTo(600 / 50, 5);
+    expect(h.pages()).toBeCloseTo(600 / 50, 5);
   });
 
   it('catches up when its timer fires late', () => {
@@ -468,14 +461,9 @@ describe('BarRepeat', () => {
       ...clock,
       setTimeout: (f, ms) => setTimeout(f, ms + 500) as unknown as number,
     };
-    let pages = 0;
-    new BarRepeat(late).start(
-      'page-forward',
-      () => 'page-forward',
-      share => (pages += share),
-    );
+    const h = held(late);
     vi.advanceTimersByTime(750);
-    expect(pages).toBeCloseTo(500 / 50, 5);
+    expect(h.pages()).toBeCloseTo(500 / 50, 5);
   });
 
   it('counts the time since the last frame on the release', () => {
@@ -485,31 +473,10 @@ describe('BarRepeat', () => {
       ...clock,
       requestAnimationFrame: () => 0,
     };
-    let pages = 0;
-    const repeat = new BarRepeat(none);
-    repeat.start(
-      'page-forward',
-      () => 'page-forward',
-      share => (pages += share),
-    );
+    const h = held(none);
     vi.advanceTimersByTime(250 + 300);
-    repeat.stop();
-    expect(pages).toBeCloseTo(300 / 50, 5);
-  });
-
-  it('stops once the cursor is no longer on the part pressed', () => {
-    // On the track that is the thumb coming under the cursor.
-    let part: string | null = 'page-forward';
-    const h = held(() => part);
-    vi.advanceTimersByTime(250 + 16 + 200);
-    const at = h.pages();
-    part = 'thumb';
-    vi.advanceTimersByTime(500);
-    expect(h.pages()).toBe(at);
-    // Back on it (the cursor moved on down the track): it goes on.
-    part = 'page-forward';
-    vi.advanceTimersByTime(100);
-    expect(h.pages()).toBeGreaterThan(at);
+    h.repeat.stop();
+    expect(h.pages()).toBeCloseTo(300 / 50, 5);
   });
 
   it('stops on the release, before or after it started repeating', () => {
@@ -526,5 +493,91 @@ describe('BarRepeat', () => {
     expect(at).toBeCloseTo(150 / 50, 5);
     vi.advanceTimersByTime(1000);
     expect(late.pages()).toBe(at);
+  });
+});
+
+describe('repeatPress', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const clock: FrameClock = {
+    setTimeout: (f, ms) => setTimeout(f, ms) as unknown as number,
+    clearTimeout: id => clearTimeout(id),
+    requestAnimationFrame: f =>
+      setTimeout(() => f(Date.now()), 16) as unknown as number,
+    cancelAnimationFrame: id => clearTimeout(id),
+    performance: {now: () => Date.now()},
+  };
+
+  /** The list scrollbarHit is measured on, as an element: 900px of
+   * scroll, the thumb 66px long on a 264px track. */
+  function scroller(overflowY = 'auto') {
+    const style = {
+      borderTopWidth: '2px',
+      borderRightWidth: '2px',
+      borderBottomWidth: '2px',
+      borderLeftWidth: '2px',
+      overflowX: 'hidden',
+      overflowY,
+    };
+    const el = {
+      ownerDocument: {
+        defaultView: {
+          getComputedStyle: () => style,
+          navigator: {platform: 'Linux x86_64'},
+        },
+      },
+      currentCSSZoom: 1,
+      getBoundingClientRect: () => ({left: 50, top: 50}),
+      offsetWidth: 204,
+      offsetHeight: 304,
+      clientWidth: 185,
+      clientHeight: 300,
+      scrollWidth: 185,
+      scrollHeight: 1200,
+      scrollLeft: 0,
+      scrollTop: 0,
+      scrollBy({top = 0}: {top?: number}) {
+        el.scrollTop = Math.min(Math.max(el.scrollTop + top, 0), 900);
+      },
+    };
+    return el;
+  }
+
+  it('pages until the thumb reaches the cursor, and no further', () => {
+    const el = scroller();
+    const cursor = {x: 245, y: 250};
+    const repeat = new BarRepeat(clock);
+    repeatPress(
+      repeat,
+      {
+        kind: 'step',
+        el: el as unknown as Element,
+        axis: 'y',
+        part: 'page-forward',
+      },
+      () => cursor,
+    );
+    vi.advanceTimersByTime(3000);
+    // The thumb's far edge at the cursor: (198 - 18 - 66) x 900/198.
+    expect(el.scrollTop).toBeCloseTo((114 * 900) / 198, 5);
+    // On the arrow below, a track press does not go on.
+    cursor.y = 340;
+    vi.advanceTimersByTime(500);
+    expect(el.scrollTop).toBeCloseTo((114 * 900) / 198, 5);
+    // Back on the track further down, it does, to there.
+    cursor.y = 330;
+    vi.advanceTimersByTime(3000);
+    expect(el.scrollTop).toBeCloseTo((194 * 900) / 198, 5);
+    repeat.stop();
+  });
+
+  it('is no bar on a box that only keeps a gutter', () => {
+    // overflow: hidden with scrollbar-gutter: stable has the same shape.
+    const el = scroller('hidden') as unknown as Element;
+    expect(pressScrollbar(el, 245, 250)).toBe(null);
+    expect(pressScrollbar(scroller() as unknown as Element, 245, 250)).not.toBe(
+      null,
+    );
   });
 });

@@ -377,8 +377,9 @@ export function barStep(part: BarPart, view: number): number {
   }
 }
 
-/** Arrow buttons: Chromium draws them on Linux and Windows (18px on a 15px
- * bar, measured on Linux), and not on macOS. */
+/** Arrow buttons: 18px on a 15px bar, measured in Chromium on Linux.
+ * Windows is assumed to draw the same, and macOS draws none (neither
+ * measured). */
 function arrowLength(el: Element, thick: number): number {
   const nav = el.ownerDocument.defaultView?.navigator;
   if (nav?.platform.startsWith('Mac')) return 0;
@@ -438,7 +439,11 @@ export function barAt(
     (y - r.top) / zoom,
     arrowLength(el, thick),
   );
-  return hit === null ? null : {hit, zoom};
+  if (hit === null) return null;
+  // Only a scroll container draws a bar: a gutter (scrollbar-gutter) on a
+  // clipped box is the same shape and empty.
+  const overflow = hit.axis === 'y' ? s.overflowY : s.overflowX;
+  return overflow === 'auto' || overflow === 'scroll' ? {hit, zoom} : null;
 }
 
 /** How far a repeating track press may scroll `el` now: `by`, cut short
@@ -518,11 +523,9 @@ export interface FrameClock {
 }
 
 /**
- * A held arrow or track, repeating. `under` says which part of the same
- * bar the cursor is on now, and the repeat goes on only while that is the
- * part pressed: as natively, the track stops once the thumb has come under
- * the cursor, and moving off the part pauses it until the cursor returns.
- * `scroll` moves the scroller by a share of one press.
+ * A held arrow or track, repeating: after REPEAT_DELAY_MS, `step` is
+ * told every frame what share of one press the time since the last one
+ * is worth (see repeatPress for what it does with it).
  */
 export class BarRepeat {
   readonly #clock: FrameClock;
@@ -534,11 +537,7 @@ export class BarRepeat {
     this.#clock = clock;
   }
 
-  start(
-    part: BarPart,
-    under: () => BarPart | null,
-    scroll: (share: number) => void,
-  ): void {
+  start(step: (share: number) => void): void {
     this.stop();
     // Timed from when the repeat is due, not from the timer or the first
     // frame: a late timer or a slow frame then scrolls the whole time it
@@ -547,7 +546,7 @@ export class BarRepeat {
     const tick = (now: number): void => {
       const dt = now - last;
       last = now;
-      if (dt > 0 && under() === part) scroll(dt / REPEAT_STEP_MS);
+      if (dt > 0) step(dt / REPEAT_STEP_MS);
     };
     const frame = (now: number): void => {
       tick(now);
@@ -572,35 +571,28 @@ export class BarRepeat {
   }
 }
 
-/** Repeat a step press of `press` while held, with the cursor's position
- * read from `cursor` each frame. */
+/**
+ * Repeat a step press of `press` while held, with the cursor's position
+ * read from `cursor` each frame. As natively, it goes on only while the
+ * cursor is on the part pressed: the track stops once the thumb has come
+ * under the cursor (and never runs past it), and moving off the part
+ * pauses it until the cursor returns.
+ */
 export function repeatPress(
   repeat: BarRepeat,
   press: Extract<BarPress, {kind: 'step'}>,
   cursor: () => {x: number; y: number},
 ): void {
   const {el, axis, part} = press;
-  const hit = (): BarHit | null => {
+  repeat.start(share => {
     const {x, y} = cursor();
-    const at = barAt(el, x, y);
-    return at !== null && at.hit.axis === axis ? at.hit : null;
-  };
-  repeat.start(
-    part,
-    () => hit()?.part ?? null,
-    share => {
-      const h = hit();
-      const view = axis === 'y' ? el.clientHeight : el.clientWidth;
-      const pos = axis === 'y' ? el.scrollTop : el.scrollLeft;
-      const by = trackStep(
-        part,
-        barStep(part, view) * share,
-        pos,
-        h?.reach ?? pos,
-      );
-      el.scrollBy(axis === 'y' ? {top: by} : {left: by});
-    },
-  );
+    const hit = barAt(el, x, y)?.hit;
+    if (hit?.axis !== axis || hit.part !== part) return;
+    const view = axis === 'y' ? el.clientHeight : el.clientWidth;
+    const pos = axis === 'y' ? el.scrollTop : el.scrollLeft;
+    const by = trackStep(part, barStep(part, view) * share, pos, hit.reach);
+    el.scrollBy(axis === 'y' ? {top: by} : {left: by});
+  });
 }
 
 /** Where a thumb drag puts the scroller with the cursor at `at` along the
