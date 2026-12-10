@@ -346,6 +346,7 @@ export function createMatchView(
   );
   people.useFields(buildings.fields);
   people.usePosts(buildings.posts);
+  people.useLookouts(buildings.lookouts);
   people.usePiles(buildings, good => goods.art(good).height, init.unhurried);
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);

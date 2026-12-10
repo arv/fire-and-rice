@@ -42,6 +42,8 @@ export interface Item {
   fish?: number;
   /** The fisher's cast net, gathered (lib/castNet.ts). */
   net?: true;
+  /** A watchtower's longbow, strung (lib/bow.ts). */
+  bow?: true;
   /** A hat or a head cloth made by code (lib/headwear.ts), which sits on the
    * skull by itself: `at` is usually nothing. */
   wear?: Headwear;

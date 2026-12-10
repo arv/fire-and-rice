@@ -53,6 +53,10 @@ export interface ArtModel {
   hearth?: Hearth | null;
   /** The round of places its worker works at (postSpot.ts). */
   post?: readonly WorkMark[] | null;
+  /** Where those at its bows stand (lookouts.ts). */
+  lookouts?: readonly WorkMark[] | null;
+  /** The way up to them: its foot and its top (climbs.ts). */
+  ladder?: readonly [WorkMark, WorkMark] | null;
   triangles: number;
 }
 
@@ -163,7 +167,10 @@ function paddyKey(look: PaddyStage): string {
 
 /** What a model is baked from: as much of a recipe as that takes, which a
  * thing that is no building (a stake, a scaffold, a pier's deck) has too. */
-type Design = Pick<BuildingRecipe, 'key' | 'size' | 'parts' | 'smoke' | 'post'>;
+type Design = Pick<
+  BuildingRecipe,
+  'key' | 'size' | 'parts' | 'smoke' | 'post' | 'lookouts' | 'ladder'
+>;
 
 /** What the pack keeps of a BuildingKit (pack.ts). */
 export interface BuildingSnapshot {
@@ -533,7 +540,7 @@ export class BuildingKit {
     );
     await library.texturesReady();
     return groups.map((group, i) => {
-      const {smoke, post} = designs[i]!;
+      const {smoke, post, lookouts, ladder} = designs[i]!;
       const geometry = bakeGroup(group, this.#atlas);
       return {
         geometry,
@@ -546,6 +553,8 @@ export class BuildingKit {
             }
           : null,
         post: post ? [post].flat().map(workMark) : null,
+        lookouts: lookouts ? lookouts.map(workMark) : null,
+        ladder: ladder ? [workMark(ladder[0]), workMark(ladder[1])] : null,
         triangles: geometry.index!.count / 3,
       };
     });

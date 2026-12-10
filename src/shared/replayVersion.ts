@@ -157,7 +157,18 @@
  * killed drops it for the seat that killed it. The computer seat at Normal
  * and Hard sends a party each autumn, and runs raiders with its rice down.
  *
+ * 142: a watchtower keeps bows (Erik, 2026-12-10). An enemy soldier within
+ * 12 tiles sends the nearest workers running to it while it has places;
+ * everyone inside but a musketeer shoots 12 every 2 s within 8 tiles. A
+ * tower that falls kills nobody inside: its workers run to the
+ * headquarters. A watchtower has 600 hit points (was 300).
+ *
+ * 143: the computer counts the workers at a tower's bows against its
+ * places, so it no longer sends soldiers to shelter in a manned tower. A
+ * worker whose workplace burns while it is at the bows stays there, and
+ * gives up its trade when it comes down.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 141;
+export const REPLAY_VERSION = 143;

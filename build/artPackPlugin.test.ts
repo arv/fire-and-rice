@@ -52,6 +52,20 @@ describe('the art pack key', () => {
     expect(key()).not.toBe(before);
   });
 
+  it('changes when a model the kit imports by its address changes', () => {
+    write(
+      'src/kit.ts',
+      "import {design} from './design.ts';\nconst bow = new URL('./bow.glb', import.meta.url).href;\nexport const k = [design, bow];\n",
+    );
+    write('src/bow.glb', 'glTF one');
+    expect(
+      sourcesOf(root, ['src/kit.ts']).map(f => f.slice(root.length)),
+    ).toEqual(['/src/bow.glb', '/src/design.ts', '/src/kit.ts']);
+    const before = key();
+    write('src/bow.glb', 'glTF two');
+    expect(key()).not.toBe(before);
+  });
+
   it('changes with the pack of pieces: a manifest, a texture of another size', () => {
     const before = key();
     writeFileSync(join(art, 'textures', 'T_One.png'), 'one, but longer');
@@ -74,6 +88,12 @@ describe('the real art', () => {
         expect(files).toContain(join(ROOT, 'tools/art/designs', folder, name));
       }
     }
+  });
+
+  it('has the models made in Blender', () => {
+    const files = sourcesOf(ROOT).map(f => f.slice(ROOT.length));
+    expect(files).toContain('/tools/art/models/yumi.glb');
+    expect(files).toContain('/tools/art/models/ya.glb');
   });
 
   it('has the designs and recipes among its sources', () => {

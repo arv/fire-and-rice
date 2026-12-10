@@ -2,7 +2,8 @@
  * Soldiers inside military buildings (task 2B). A soldier the player has
  * never given an order walks into a watchtower, fort or castle that has
  * room. Once ordered he is the player's, and goes only where he is told.
- * A building that is destroyed or demolished turns its garrison out.
+ * A building that is destroyed or demolished turns its garrison out. Workers
+ * at a watchtower's bows fill its places too (watchtower.ts).
  *
  * The player's own garrison and ungarrison orders are task 2D's; they move
  * soldiers with enterGarrison() and leaveGarrison().
@@ -24,6 +25,7 @@ import {
   type Unit,
   type World,
 } from '../world.ts';
+import {bowmenSlice} from './bowmen.ts';
 import {awayInAutumnSlice} from './harvestLeave.ts';
 import {doorIdx} from './logisticsPlaces.ts';
 import {isWalking, stopWalking, tileOf, walkRoute} from './movement.ts';
@@ -89,6 +91,16 @@ export function takeInHand(world: World, unit: Unit): void {
   if (!isSoldier(unit)) return;
   getSlice(world, postingsSlice).delete(unit.id);
   getSlice(world, inHandSlice).set(unit.id, 1);
+}
+
+/** Whether a building has a place for one more soldier: those inside, and
+ * workers at or on the way to a watchtower's bows, fill them. */
+export function hasRoom(world: World, b: Building): boolean {
+  let n = garrisonOf(world, b).length;
+  for (const tower of getSlice(world, bowmenSlice).values()) {
+    if (tower === b.id) n++;
+  }
+  return n < buildingDef(b.type).garrison;
 }
 
 /** Take a soldier in off the map. The caller has found there is room. */
@@ -176,6 +188,8 @@ function openPlaces(world: World, owner: Owner): Map<EntityId, number> {
   for (const [unitId, from] of getSlice(world, awayInAutumnSlice)) {
     if (world.units.get(unitId)?.owner === owner) take(from);
   }
+  // So do workers at a watchtower's bows.
+  for (const tower of getSlice(world, bowmenSlice).values()) take(tower);
   return out;
 }
 
@@ -229,7 +243,7 @@ function walkIn(world: World): void {
     const door = doorIdx(world, b);
     if (tileOf(world, unit) !== door) {
       if (!walkRoute(world, unit, door)) postings.delete(unit.id);
-    } else if (garrisonOf(world, b).length < buildingDef(b.type).garrison) {
+    } else if (hasRoom(world, b)) {
       enterGarrison(world, unit, b);
     } else {
       postings.delete(unit.id);

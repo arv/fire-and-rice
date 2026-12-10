@@ -5,6 +5,7 @@
 import {refundOf} from '../sim/defs/economy.ts';
 import {addGoods, goodEntries, type GoodAmounts} from '../sim/defs/goods.ts';
 import {unitDef} from '../sim/defs/units.ts';
+import {footprintCentre, footprintOf} from '../sim/footprint.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingStatus from '../sim/ids/buildingStatusEnum.ts';
 import * as Crop from '../sim/ids/cropStageEnum.ts';
@@ -44,6 +45,7 @@ import {
 import {samuraiOf} from '../sim/systems/soldiers.ts';
 import {stipendOwed} from '../sim/systems/stipendArrears.ts';
 import {getSlice} from '../sim/systems/system.ts';
+import {deckOf} from '../sim/systems/watchtower.ts';
 import {isDead, type Building, type Unit, type World} from '../sim/world.ts';
 import type {
   Cargo,
@@ -55,6 +57,7 @@ import type {
 } from './messages.ts';
 import {
   FLAG_ABILITY,
+  FLAG_ALOFT,
   FLAG_COOLING,
   pileFlags,
   type UnitRow,
@@ -128,12 +131,21 @@ export function unitRow(u: Unit, hands?: Handled): UnitRow {
   };
 }
 
-/** Everyone on the map. A unit inside a building is not published. */
+/** Everyone on the map. A unit inside a building is not published, but
+ * for those up on a watchtower's deck: at the tower's middle, flagged. */
 export function unitRows(world: World): UnitRow[] {
   const rows: UnitRow[] = [];
   for (const u of world.units.values()) {
-    if (!u.inside)
+    if (!u.inside) {
       rows.push(unitRow(u, isDead(u) ? undefined : handled(world, u)));
+      continue;
+    }
+    const tower = deckOf(world, u);
+    if (!tower) continue;
+    const middle = footprintCentre(footprintOf(tower));
+    const row = unitRow({...u, x: middle.x, y: middle.y});
+    row.flags |= FLAG_ALOFT;
+    rows.push(row);
   }
   return rows;
 }

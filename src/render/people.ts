@@ -11,12 +11,14 @@ import {
   AUX_FIELDS,
   AUX_STRIDE,
   FLAG_ABILITY,
+  FLAG_ALOFT,
   FLAG_COOLING,
   pileOf,
   PUBLISH_INTERVAL_MS,
   type SabReader,
 } from '../protocol/sabLayout.ts';
 import {SEAT_COLOURS} from '../shared/seatColours.ts';
+import {TOWER_ARROW_TICKS} from '../sim/defs/combat.ts';
 import {NO_GOOD, type GoodAmounts} from '../sim/defs/goods.ts';
 import {LED_SPEED} from '../sim/defs/logistics.ts';
 import {unitDef, WALK_SPEED} from '../sim/defs/units.ts';
@@ -34,8 +36,10 @@ import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import * as Order from '../sim/ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
-import type {PeopleLayer} from './art/peopleLayer.ts';
+import {CLIMB_RISE} from './art/climbClips.ts';
+import {bowmanKind, type PeopleLayer} from './art/peopleLayer.ts';
 import {CarryOut, type HaulPile} from './carryOut.ts';
+import {climbAt} from './climbs.ts';
 import {fieldAt, fieldSpot, type Field, type FieldSpot} from './fieldSpot.ts';
 import {fishingSpot, type FishingSpot} from './fishingSpot.ts';
 import type {Fog} from './fog.ts';
@@ -59,6 +63,7 @@ import {
   onDeck,
   type Deck,
 } from './jettyWalk.ts';
+import {deckKey, lookoutsAt, type Lookouts} from './lookouts.ts';
 import {SELECTION, WALL} from './palette.ts';
 import type {TileLines} from './pathRibbon.ts';
 import {trailSpot} from './pathRibbon.ts';
@@ -208,6 +213,16 @@ export class People {
   #fields: readonly Field[] = [];
   /** The buildings' work places, so that a worker at its post is drawn in. */
   #posts: Posts = new Map();
+  /** The watchtowers' decks, so that those at the bows are drawn up there. */
+  #lookouts: Lookouts = new Map();
+  /** Those at each tower's bows this frame, by its middle, in order. */
+  #aloft = new Map<number, EntityId[]>();
+  /** Those on their way up a tower's ladder to their place on its deck, by
+   * how long they have been climbing, in seconds (climbs.ts). */
+  #climbs = new Map<EntityId, number>();
+  #ringAt = new THREE.Vector3();
+  #ringTurn = new THREE.Quaternion();
+  #ringScale = new THREE.Vector3();
   /** Who is taking a load up or setting one down, once the piles are
    * known (`usePiles`). */
   #handover: Handover | null = null;
@@ -338,6 +353,11 @@ export class People {
     this.#posts = posts;
   }
 
+  /** Where those at a watchtower's bows stand (lookouts.ts). */
+  useLookouts(lookouts: Lookouts): void {
+    this.#lookouts = lookouts;
+  }
+
   /** The buildings' piles, and how high each good is in tiles, so that a
    * load is taken from where it lies and set down where it will; and how
    * many times longer than the sim's that takes (`MatchViewInit.unhurried`). */
@@ -400,9 +420,6 @@ export class People {
     this.drawn.length = 0;
 
     const matrix = new THREE.Matrix4();
-    const at = new THREE.Vector3();
-    const turn = new THREE.Quaternion();
-    const scale = new THREE.Vector3();
     const sphere = new THREE.Sphere(new THREE.Vector3(), 1.2);
     this.#rings.begin();
     this.#bars.begin();
@@ -419,6 +436,22 @@ export class People {
       if (there) there.push(m);
       else this.#afoot.set(tile, [m]);
     }
+
+    // Up on a tower, each has a place of its own on the deck, in turn.
+    this.#aloft.clear();
+    for (let i = 0; i < latest.count; i++) {
+      if ((latest.aux[i * AUX_STRIDE + flagsAt]! & FLAG_ALOFT) === 0) continue;
+      const deck = deckKey(latest.xs[i]!, latest.ys[i]!);
+      const there = this.#aloft.get(deck);
+      if (there) there.push(latest.ids[i]!);
+      else this.#aloft.set(deck, [latest.ids[i]!]);
+    }
+    for (const ids of this.#aloft.values()) ids.sort((a, b) => a - b);
+    for (const id of this.#climbs.keys()) {
+      if (!latest.index.has(id)) this.#climbs.delete(id);
+    }
+    // The sim's tick as drawn, for the bows' beat.
+    const simTick = prev.tick + (latest.tick - prev.tick) * t;
 
     // The pack horses first, and then everybody else: whoever leads a horse
     // or stands by one goes by where it is drawn, in this frame as in any.
@@ -437,13 +470,33 @@ export class People {
       const before = prev.index.get(id);
       let dx = 0;
       let dz = 0;
-      if (before !== undefined) {
+      // Down from a tower's deck, it was published at the tower's middle:
+      // not a place it went from.
+      if (
+        before !== undefined &&
+        (prev.aux[before * AUX_STRIDE + flagsAt]! & FLAG_ALOFT) === 0
+      ) {
         dx = x - prev.xs[before]!;
         dz = z - prev.ys[before]!;
         x = prev.xs[before]! + dx * t;
         z = prev.ys[before]! + dz * t;
       }
       if (owner !== this.#viewer && !this.#fog.canSee(x, z)) continue;
+      if ((latest.aux[row + flagsAt]! & FLAG_ALOFT) !== 0) {
+        this.#upTheTower(
+          latest,
+          i,
+          simTick,
+          dt,
+          frustum,
+          sphere,
+          matrix,
+          goods,
+        );
+        continue;
+      }
+      // Back on the ground, done with any climb.
+      this.#climbs.delete(id);
       // A jump is a unit that came out of a building, not a step.
       const per = PUBLISH_INTERVAL_MS / 1000;
       const raw = Math.hypot(dx, dz) / per;
@@ -843,13 +896,7 @@ export class People {
         }
         this.drawn.push({id, x, y: floor + heights.middle, z});
         if (this.#selected.has(id)) {
-          at.set(x, floor + 0.06, z);
-          scale.setScalar(
-            (def.mounted ? 0.9 : 0.7) *
-              (1 + RING_SWELL * LOOK_CLOCK.pulse.value),
-          );
-          // A true circle: turning it would show nothing.
-          this.#rings.add(matrix.compose(at, turn.identity(), scale));
+          this.#ring(x, floor, z, def.mounted, matrix);
         }
       }
       this.#art.add(
@@ -911,6 +958,179 @@ export class People {
         if (this.#tick - m.seen > 120) this.#motion.delete(id);
       }
     }
+  }
+
+  /**
+   * One at a tower's bows, at its place on the deck: facing out, or drawing
+   * on whoever it shoots at, in time with the sim's beat, and its arrow in
+   * the air from the loose to the strike.
+   */
+  /** The ring under one selected, swelling with the look's pulse. */
+  #ring(
+    x: number,
+    floor: number,
+    z: number,
+    mounted: boolean,
+    matrix: THREE.Matrix4,
+  ): void {
+    const scale =
+      (mounted ? 0.9 : 0.7) * (1 + RING_SWELL * LOOK_CLOCK.pulse.value);
+    // A true circle: turning it would show nothing.
+    matrix.compose(
+      this.#ringAt.set(x, floor + 0.06, z),
+      this.#ringTurn,
+      this.#ringScale.setScalar(scale),
+    );
+    this.#rings.add(matrix);
+  }
+
+  #upTheTower(
+    latest: SabReader['latest'],
+    i: number,
+    simTick: number,
+    dt: number,
+    frustum: THREE.Frustum,
+    sphere: THREE.Sphere,
+    matrix: THREE.Matrix4,
+    goods: GoodsLayer,
+  ): void {
+    const row = i * AUX_STRIDE;
+    const id = latest.ids[i]!;
+    const middleX = latest.xs[i]!;
+    const middleZ = latest.ys[i]!;
+    // Out of step with whatever it was doing on the ground, but for having
+    // been there: it climbs up.
+    const fromGround = this.#motion.get(id)?.seen === this.#tick - 1;
+    this.#motion.delete(id);
+    const order = this.#aloft.get(deckKey(middleX, middleZ)) ?? [id];
+    const n = order.indexOf(id);
+    const deck = lookoutsAt(this.#lookouts, middleX, middleZ);
+    const places = deck?.places;
+    const place = places?.[n % places.length];
+    // More than the deck has places, or a tower not drawn yet: by the rail
+    // of the middle.
+    const spare = place ? Math.floor(n / places!.length) * 0.12 : 0;
+    const x = (place?.x ?? middleX) + spare;
+    const z = (place?.y ?? middleZ) + spare;
+    const floor = place?.floor ?? heightAt(this.#map, middleX, middleZ);
+    const action = latest.aux[row + actionAt]!;
+    const far = latest.aux[row + targetAt]! / 8;
+    const look = (latest.aux[row + facingAt]! / 256) * Math.PI * 2;
+    const target =
+      far > 0
+        ? {x: middleX + Math.sin(look) * far, z: middleZ + Math.cos(look) * far}
+        : null;
+    const heading = target
+      ? Math.atan2(target.x - x, target.z - z)
+      : (place?.heading ?? 0);
+    const kind = bowmanKind(latest.aux[row + kindAt]! as Kind, true);
+    const hp = latest.aux[row + healthAt]!;
+    const flags = latest.aux[row + flagsAt]!;
+    const seen = {
+      id,
+      kind,
+      profession: latest.aux[row + professionAt]! as ProfessionId,
+      tint: this.#tint(latest.aux[row + ownerAt]!),
+      ability: (flags & FLAG_ABILITY) !== 0,
+      cooling: (flags & FLAG_COOLING) !== 0,
+      attacking: false,
+      health: hp,
+      good: NO_GOOD,
+      count: 0,
+    } as const;
+    const ladder = deck?.ladder;
+    if (fromGround && ladder) {
+      this.#climbs.set(id, 0);
+    }
+    const went = this.#climbs.get(id);
+    if (went !== undefined) {
+      const pose =
+        ladder && place && action !== UnitAction.dead
+          ? climbAt(ladder, {x, y: z, floor, heading}, went + dt)
+          : null;
+      if (pose) {
+        this.#climbs.set(id, went + dt);
+        sphere.center.set(pose.x, pose.floor + 0.5, pose.y);
+        if (!frustum.intersectsSphere(sphere)) return;
+        const heights = this.#art.heights(kind);
+        if (hp < 255) {
+          this.#bar(pose.x, pose.floor + heights.bar, pose.y, hp / 255, matrix);
+        }
+        if (this.#selected.has(id)) {
+          this.#ring(pose.x, pose.floor, pose.y, false, matrix);
+        }
+        this.drawn.push({
+          id,
+          x: pose.x,
+          y: pose.floor + heights.middle,
+          z: pose.y,
+        });
+        this.#art.add(
+          {
+            ...seen,
+            x: pose.x,
+            floor: pose.floor,
+            z: pose.y,
+            heading: pose.heading,
+            moving: !pose.onLadder,
+            speed: pose.speed,
+            action: UnitAction.idle,
+            ...(pose.onLadder && {
+              climbing: true,
+              moment: (pose.risen / CLIMB_RISE) % 1,
+            }),
+          },
+          dt,
+          goods,
+        );
+        return;
+      }
+      this.#climbs.delete(id);
+    }
+    // A musketeer up there keeps his gun: its shot and loading are drawn by
+    // its cooling, as anywhere.
+    const shooting =
+      action === UnitAction.fight &&
+      target !== null &&
+      kind !== UnitTypeId.musketeer;
+    const beat =
+      (((simTick + id) % TOWER_ARROW_TICKS) + TOWER_ARROW_TICKS) %
+      TOWER_ARROW_TICKS;
+    const moment = beat / TOWER_ARROW_TICKS;
+    if (shooting) {
+      const heights = this.#art.heights(kind);
+      this.#art.arrow(
+        {x, y: floor + heights.middle * 1.25, z},
+        {
+          x: target.x,
+          y: heightAt(this.#map, target.x, target.z) + heights.middle,
+          z: target.z,
+        },
+        moment,
+      );
+    }
+    sphere.center.set(x, floor + 0.5, z);
+    if (!frustum.intersectsSphere(sphere)) return;
+    const heights = this.#art.heights(kind);
+    if (hp < 255) this.#bar(x, floor + heights.bar, z, hp / 255, matrix);
+    if (this.#selected.has(id)) this.#ring(x, floor, z, false, matrix);
+    this.drawn.push({id, x, y: floor + heights.middle, z});
+    this.#art.add(
+      {
+        ...seen,
+        x,
+        floor,
+        z,
+        heading,
+        moving: false,
+        speed: 0,
+        action: shooting ? UnitAction.fight : UnitAction.idle,
+        aloft: true,
+        ...(shooting && {moment}),
+      },
+      dt,
+      goods,
+    );
   }
 
   dispose(): void {
