@@ -411,6 +411,7 @@ async function place(
   const [x, y, z] = item.rotate ?? [0, 0, 0];
   holder.rotation.set(x * RADIANS, y * RADIANS, z * RADIANS);
   holder.scale.setScalar((item.scale ?? 1) * grown);
+  holder.scale.x *= item.squeeze ?? 1;
   body.add(holder);
   holder.updateWorldMatrix(false, true);
   return () => joint.attach(holder);

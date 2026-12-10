@@ -49,11 +49,13 @@ const ITEMS: readonly Item[] = [
     at: [0, 0.05, 0.01],
     // Without the small crest on its crown.
     below: 0.29,
+    squeeze: 0.88,
   },
   {
     piece: 'SM_Chr_Attach_Mask_02',
     on: 'head',
     at: [0, -0.005, 0.015],
+    squeeze: 0.86,
   },
   // Up and forward, clear of the head, edge leading. The fist closes just
   // under the guard; the angles come from the posed hand.
