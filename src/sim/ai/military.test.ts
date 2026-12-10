@@ -5,6 +5,7 @@ import {
   AI_BEAT_TICKS,
   AI_HOME_SCOUT_RADIUS,
   AI_LOOK_AROUND,
+  AI_LOSS_MEMORY_TICKS,
   aiProfile,
 } from '../defs/ai.ts';
 import {minutes} from '../defs/time.ts';
@@ -12,12 +13,18 @@ import * as B from '../ids/buildingTypeIdEnum.ts';
 import * as K from '../ids/commandKindEnum.ts';
 import * as Difficulty from '../ids/difficultyEnum.ts';
 import * as PlayerKind from '../ids/playerKindEnum.ts';
-import type {BuildingTypeId} from '../ids/types.ts';
+import type {BuildingTypeId, DifficultyId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
 import {enterGarrison} from '../systems/garrisons.ts';
 import {bareWorld, lookOver} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
-import {placeBuilding, spawnUnit, type Building, type World} from '../world.ts';
+import {
+  killUnit,
+  placeBuilding,
+  spawnUnit,
+  type Building,
+  type World,
+} from '../world.ts';
 import {computerBrain} from './brain.ts';
 import {centreOf} from './census.ts';
 
@@ -109,7 +116,57 @@ function tower(world: World): Building {
   return b;
 }
 
+/** Whether it sets out against a building out of its sight: a fighting
+ * march to near it. */
+function marchesOn(commands: readonly SimCommand[], target: Building): boolean {
+  const at = centreOf(target);
+  return commands.some(
+    c => c.kind === K.attackMove && Math.hypot(c.x - at.x, c.y - at.y) <= 6,
+  );
+}
+
 describe('the computer soldiers', () => {
+  it('counts no loss it did not see', () => {
+    const world = field();
+    const castle = put(world, B.castle, 1, 56, 40);
+    muster(world, 0, 34, 36, 14);
+    const brain = lookedOver(world, [centreOf(castle)]);
+    // Watched, then gone out of sight before they fell.
+    const fallen = muster(world, 1, 40, 36, 10);
+    orders(world, brain);
+    for (const id of fallen) {
+      const u = world.units.get(id)!;
+      u.x = 90.5;
+      u.y = 90.5;
+    }
+    orders(world, brain);
+    for (const id of fallen) killUnit(world, world.units.get(id)!);
+    expect(marchesOn(orders(world, brain), castle)).toBe(false);
+    // Their bodies come upon later, back in sight, are no death it saw.
+    for (const id of fallen) {
+      const u = world.units.get(id)!;
+      u.x = 40.5;
+      u.y = 36.5;
+    }
+    expect(marchesOn(orders(world, brain), castle)).toBe(false);
+  });
+
+  it('counts no loss inside a building', () => {
+    const world = field();
+    const castle = put(world, B.castle, 1, 56, 40);
+    muster(world, 0, 34, 36, 14);
+    const brain = lookedOver(world, [centreOf(castle)]);
+    const fallen = muster(world, 1, 40, 36, 10);
+    orders(world, brain);
+    // Gone in, and dead in there, where nobody outside sees.
+    for (const id of fallen) {
+      const u = world.units.get(id)!;
+      u.inside = true;
+      killUnit(world, u);
+    }
+    expect(marchesOn(orders(world, brain), castle)).toBe(false);
+  });
+
   // Against a watchtower with nobody to be seen it expects the garrison of 2
   // and 2 more out of sight, and wants 1.5 times that, 6. It keeps 3 at
   // home, so it needs 9 soldiers: these and the lookout.
@@ -347,9 +404,78 @@ describe('the computer as a vassal', () => {
   });
 });
 
+/** Seat 0, playing at a difficulty, with `n` soldiers at home and a rival
+ * castle it has looked round; `fall` of his soldiers are then cut down in
+ * its sight. Whether it sets out against the castle, just after and
+ * `later` ticks on. */
+function afterRout(
+  difficulty: DifficultyId,
+  n: number,
+  fall: number,
+  later: number,
+): {before: boolean; after: boolean; later: boolean} {
+  const world = field();
+  world.players[0]!.difficulty = difficulty;
+  world.tick = minutes(31);
+  const castle = put(world, B.castle, 1, 56, 40);
+  muster(world, 0, 34, 36, n);
+  const brain = lookedOver(world, [centreOf(castle)]);
+  const before = marchesOn(orders(world, brain), castle);
+  const fallen = muster(world, 1, 40, 36, fall);
+  orders(world, brain);
+  for (const id of fallen) killUnit(world, world.units.get(id)!);
+  const after = marchesOn(orders(world, brain), castle);
+  world.tick += later;
+  return {before, after, later: marchesOn(orders(world, brain), castle)};
+}
+
+describe('pressing on after a rout', () => {
+  // The castle looked round: a garrison of 10 assumed and 2 out of sight,
+  // 12. Hard wants twice that, 24, and has 11 beyond the 3 it keeps home.
+  // Ten of his seen to fall, it takes the castle for empty: it wants only
+  // the 10 it never assaults with less than, and goes, storming rather than
+  // camping before walls it thinks bare. Three minutes on he could have
+  // armed as many again, and it waits once more.
+  it('Hard counts all it saw fall, for three minutes', () => {
+    expect(afterRout(Difficulty.hard, 14, 10, minutes(3) + 20)).toEqual({
+      before: false,
+      after: true,
+      later: false,
+    });
+  });
+
+  // Normal wants 1.5 times 12, 18. It counts half of the ten, so the
+  // castle holds 5 and 2 out of sight, and it wants 10.5 of its 11. For
+  // two minutes.
+  it('Normal counts half of a rout, for two minutes', () => {
+    expect(afterRout(Difficulty.normal, 14, 10, minutes(2) + 20)).toEqual({
+      before: false,
+      after: true,
+      later: false,
+    });
+  });
+
+  // Four fallen are two to Normal: it would want 15, and waits.
+  it('Normal waits after an even trade', () => {
+    expect(afterRout(Difficulty.normal, 14, 4, 0).after).toBe(false);
+  });
+
+  // Easy keeps 4 home and would have 11 to send: enough for the castle had
+  // it counted the ten gone. It never does.
+  it('Easy never counts on the fallen', () => {
+    expect(afterRout(Difficulty.easy, 15, 10, 0).after).toBe(false);
+  });
+});
+
 describe('difficulty', () => {
   it('plays Normal where none is named', () => {
     expect(aiProfile(0)).toEqual(aiProfile(Difficulty.normal));
+  });
+
+  it('remembers the fallen for as long as any profile counts them', () => {
+    for (const d of [Difficulty.easy, Difficulty.normal, Difficulty.hard]) {
+      expect(aiProfile(d).lossTicks).toBeLessThanOrEqual(AI_LOSS_MEMORY_TICKS);
+    }
   });
 
   it('keeps Easy from attacking before minute 30', () => {

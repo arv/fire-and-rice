@@ -164,6 +164,8 @@ describe('the difficulty profiles', () => {
       unseenGuard: 2,
       headquartersGuard: 5,
       homeGuard: 3,
+      lossBelief: 0.5,
+      lossTicks: minutes(2),
       economyBeats: 2,
       winterRice: 0,
       autumnStrike: false,
