@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type {MapSnapshot} from '../protocol/messages.ts';
 import {hash2} from '../shared/math.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
+import type {BuildingTypeId} from '../sim/ids/types.ts';
 import {inPlayArea} from '../sim/map.ts';
 import {fogged, type Fog} from './fog.ts';
 import {groundHeightUniforms, paintHeights} from './groundHeights.ts';
@@ -24,6 +25,7 @@ import {
   WATER,
 } from './palette.ts';
 import {PathPaint, type Yard} from './pathPaint.ts';
+import {SiteTint} from './siteTint.ts';
 
 const VERTS_PER_TILE = 6;
 /** The corners of a tile's two triangles, wound to face up and split from
@@ -59,6 +61,7 @@ export class Ground {
   /** Each tile's waterKind, as the water was last built. */
   #kinds: Uint8Array;
   #pathPaint: PathPaint;
+  #site: SiteTint;
   #water: THREE.Mesh;
   #mesh: THREE.Mesh;
   #heightPicture: THREE.DataTexture;
@@ -83,15 +86,21 @@ export class Ground {
     }
     const paint = new PathPaint(map);
     this.#pathPaint = paint;
+    const site = new SiteTint(map);
+    this.#site = site;
     const material = groundMaterial(
       this.snow,
       paint.texture,
       map,
       this.grass,
       this.wet,
+      site.uniforms,
     );
-    // The view disposes of materials, and the paths' picture goes with it.
-    material.addEventListener('dispose', () => paint.texture.dispose());
+    // The view disposes of materials, and the pictures go with them.
+    material.addEventListener('dispose', () => {
+      paint.texture.dispose();
+      site.dispose();
+    });
     const mesh = new THREE.Mesh(geometry, fogged(material, fog));
     mesh.receiveShadow = true;
     this.#water = new THREE.Mesh(this.#waterGeometry(), water);
@@ -110,6 +119,11 @@ export class Ground {
   /** Pack the earth round the buildings standing, and shade their feet. */
   setYards(yards: readonly Yard[]): void {
     this.#pathPaint.setYards(yards);
+  }
+
+  /** Show the ground the building in hand needs; null for none in hand. */
+  hold(type: BuildingTypeId | null): void {
+    this.#site.hold(type);
   }
 
   /** Wear in the trails that are new, and let those given up grow over,
@@ -158,6 +172,7 @@ export class Ground {
       // neighbours change too.
       for (const n of around(map, i)) this.#paint(n);
     }
+    this.#site.refresh(tiles);
     if (list.length === 0) return;
     this.#colours.needsUpdate = true;
     this.#bare.needsUpdate = true;

@@ -5,6 +5,7 @@ import {buildingDef, type RecipeDef} from '../sim/defs/buildings';
 import {CEREMONY_MAX_RANK, CEREMONY_MIN_RANK} from '../sim/defs/combat';
 import {FOOD_GOODS} from '../sim/defs/economy';
 import {
+  GOOD_IDS,
   goodDef,
   goodEntries,
   NO_GOOD,
@@ -422,4 +423,23 @@ export function saleLines(
     good,
     price: salePrice(good, priceCut, economyPolicy, town),
   }));
+}
+
+/**
+ * A store's shelves: every good it takes, at the count it holds, nothing
+ * left out at zero, and anything else it happens to hold after them. The
+ * panel shows them all, so that a good running out or coming in takes or
+ * leaves a place that was already there, and nothing else moves.
+ */
+export function shelves(b: BuildingSnap): [Good, number][] {
+  const kind = buildingDef(b.type).store;
+  const takes = (good: Good): boolean =>
+    kind === 'all' || (kind === 'food' && goodDef(good).food);
+  return [
+    ...GOOD_IDS.filter(takes).map((good): [Good, number] => [
+      good,
+      b.stock[good] ?? 0,
+    ]),
+    ...goodEntries(b.stock).filter(([good, n]) => n > 0 && !takes(good)),
+  ];
 }

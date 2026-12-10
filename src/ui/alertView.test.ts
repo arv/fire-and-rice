@@ -77,6 +77,66 @@ describe('the notices', () => {
     expect(idle.text).toBe('Nothing left to gather, for a minute.');
   });
 
+  it('tells what went bad, and leads to the door it went bad at', () => {
+    const card = alertFor(
+      {
+        kind: Event.foodSpoiled,
+        playerId: 0,
+        good: Good.rice,
+        n: 6,
+        buildingId: 9,
+        x: 3,
+        y: 3,
+      },
+      context,
+    )!;
+    expect([card.title, card.text, card.tone]).toEqual([
+      'Rice rotted',
+      '6 rice went bad at doors before carriers took it.',
+      'warn',
+    ]);
+    expect(card.at).toEqual({x: 3, y: 3, buildingId: 9});
+    // Rice and fish are news of their own; a rival's is not told.
+    const fish = {
+      kind: Event.foodSpoiled,
+      good: Good.fish,
+      n: 1,
+      buildingId: 9,
+      x: 3,
+      y: 3,
+    } as const;
+    expect(alertFor({...fish, playerId: 0}, context)!.key).not.toBe(card.key);
+    expect(alertFor({...fish, playerId: 1}, context)).toBeNull();
+  });
+
+  it('tells what the army is owed, and what that costs it', () => {
+    const card = alertFor(
+      {kind: Event.stipendsUnpaid, playerId: 0, owed: 3},
+      context,
+    )!;
+    expect(card.title).toBe('Stipends unpaid');
+    expect(card.text).toBe(
+      'Soldiers are owed 3 rice. Until paid they fight weaker, do not heal and gain no ranks.',
+    );
+    expect(card.at).toEqual(context.home);
+    expect(
+      alertFor({kind: Event.stipendsUnpaid, playerId: 1, owed: 3}, context),
+    ).toBeNull();
+  });
+
+  it('tallies the year’s rice, as a warning when some rotted', () => {
+    const tally = {kind: Event.harvestTally, playerId: 0, stored: 120} as const;
+    const lost = alertFor({...tally, reaped: 48, rotted: 6}, context)!;
+    expect(lost.text).toBe('48 reaped, 6 rotted. 120 in store.');
+    expect(lost.tone).toBe('warn');
+    const kept = alertFor({...tally, reaped: 48, rotted: 0}, context)!;
+    expect(kept.tone).toBe('good');
+    expect(kept.key).toBe(lost.key);
+    expect(
+      alertFor({...tally, playerId: 1, reaped: 48, rotted: 6}, context),
+    ).toBeNull();
+  });
+
   it('leads news with no place to the headquarters', () => {
     for (const kind of [Event.famine, Event.policyAvailable] as const) {
       expect(alertFor({kind, playerId: 0}, context)!.at).toEqual(context.home);

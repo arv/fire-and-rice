@@ -158,7 +158,7 @@ movement prediction in `net/predict.ts` uses them), and `populationOf` /
   warrior-farmers in autumn, fields muskets and fires them on dry days, and
   besieges castles before storming them; it has no resource advantage.
   Normal and Hard send a few soldiers each autumn, from the first, to take
-  up a rival's rice (`plunder`, replay 136), and run down a raider that
+  up a rival's rice (`plunder`, replay 141), and run down a raider that
   carries theirs off (Easy too); Easy does not raid. What a
   brain knows of its rivals comes through `sim/ai/sight.ts` alone, which keeps
   to what the server would send that seat (`server/src/sync.ts`): a change

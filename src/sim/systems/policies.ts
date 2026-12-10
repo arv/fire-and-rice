@@ -38,7 +38,7 @@ import {bookings, unreserved, type Bookings} from './logisticsJobs.ts';
 import {consume} from './logisticsLedger.ts';
 import {storesOf} from './logisticsPlaces.ts';
 import {trimSamuraiOrders} from './soldiers.ts';
-import {stipendSlice} from './stipendArrears.ts';
+import {arrearsNewsSlice, stipendSlice, tellArrears} from './stipendArrears.ts';
 import {getSlice, type System} from './system.ts';
 
 function applyChoosePolicy(
@@ -174,11 +174,12 @@ function turnSeason(world: World): void {
 export function policiesSystem(): System {
   return {
     name: 'policies',
-    slices: [stipendSlice, awayInAutumnSlice],
+    slices: [stipendSlice, arrearsNewsSlice, awayInAutumnSlice],
     commands: {[K.choosePolicy]: applyChoosePolicy},
     tick(world) {
       turnSeason(world);
       payStipends(world);
+      tellArrears(world);
     },
     unitRemoved(world, unit) {
       getSlice(world, awayInAutumnSlice).delete(unit.id);

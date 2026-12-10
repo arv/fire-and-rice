@@ -1,18 +1,26 @@
 /**
  * Two difficulties of the computer player against each other, over seeds and
- * map sizes, each pairing played twice with the seats swapped. A long run:
+ * map sizes, each pairing played twice with the seats swapped (once, for a
+ * difficulty against itself). A long run:
  * it is not part of the test suite.
  *
  *   node tools/ai/duel.ts --a hard --b normal [--seeds 1,7,42]
- *     [--sizes 80,112] [--minutes 60]
+ *     [--sizes 80,112] [--minutes 60] [--odds-a 1,0] [--odds-b 0,0]
+ *
+ * `--odds-a` and `--odds-b` set a side's policy odds in place of its
+ * profile's: the chance of a warrior class, then of free markets. 1,0 is a
+ * warrior class and guilds every time.
  *
  * Prints one line a match, then the win table. A match is won by the seat
  * that is left with a headquarters or a castle when the other has neither;
  * one still open at the end is "open", and goes to the seat with more
- * strength and buildings under "ahead".
+ * strength and buildings under "ahead". Last come the policies each seat
+ * chose, and how the seats that chose each one did.
  */
+import {computerBrain} from '../../src/sim/ai/brain.ts';
 import {createMatch} from '../../src/sim/ai/match.ts';
 import {checkInvariants} from '../../src/sim/debug/invariants.ts';
+import {aiProfile, type AiPolicyOdds} from '../../src/sim/defs/ai.ts';
 import {buildingDef} from '../../src/sim/defs/buildings.ts';
 import {
   parseDifficultyId,
@@ -24,6 +32,8 @@ import type {DifficultyId} from '../../src/sim/ids/types.ts';
 import * as U from '../../src/sim/ids/unitTypeIdEnum.ts';
 import {strengthOf} from '../../src/sim/strength.ts';
 import {isDead} from '../../src/sim/world.ts';
+import {GunTally} from './guns.ts';
+import {policyNames} from './policies.ts';
 
 const MINUTE = TICKS_PER_SECOND * 60;
 
@@ -38,6 +48,21 @@ if (!a || !b) throw new Error('--a and --b name a difficulty');
 const seeds = (flag('seeds') ?? '1,7,42').split(',').map(Number);
 const sizes = (flag('sizes') ?? '80,112').split(',').map(Number);
 const limit = Number(flag('minutes') ?? 60);
+const odds = (side: string): AiPolicyOdds | undefined => {
+  const raw = flag(`odds-${side}`);
+  if (raw === undefined) return undefined;
+  const parts = raw.split(',').map(Number);
+  const [warriorClass, freeMarkets] = parts;
+  if (
+    parts.length !== 2 ||
+    !parts.every(p => Number.isFinite(p) && p >= 0 && p <= 1)
+  ) {
+    throw new Error(`--odds-${side} takes two odds from 0 to 1, as 1,0`);
+  }
+  return {warriorClass: warriorClass!, freeMarkets: freeMarkets!};
+};
+const oddsA = odds('a');
+const oddsB = odds('b');
 
 function clock(tick: number | undefined): string {
   if (tick === undefined) return '   —  ';
@@ -54,14 +79,35 @@ interface Row {
   /** The first soldier either seat lost, if any did. */
   firstDeath: number | undefined;
 }
+
+/** By policy, and by a seat's difficulty: how the seats that held it did. */
+interface Tally {
+  won: number;
+  lost: number;
+  open: number;
+}
+const byPolicy = new Map<string, Tally>();
+const record = (key: string, how: keyof Tally): void => {
+  const t = byPolicy.get(key) ?? {won: 0, lost: 0, open: 0};
+  t[how]++;
+  byPolicy.set(key, t);
+};
 const rows: Row[] = [];
 const times = new Map<DifficultyId, {fort: number[]; castle: number[]}>();
 for (const d of [a, b]) times.set(d, {fort: [], castle: []});
 let guns = 0;
+const gunTotals = {
+  raised: 0,
+  shots: 0,
+  powder: [] as number[],
+  first: [] as number[],
+};
 
 for (const size of sizes) {
   for (const seed of seeds) {
-    for (const swap of [false, true]) {
+    // Two seats alike play the same match swapped.
+    const alike = a === b && !oddsA && !oddsB;
+    for (const swap of alike ? [false] : [false, true]) {
       const seatA = swap ? 1 : 0;
       const difficulties = swap ? [b, a] : [a, b];
       const match = createMatch({
@@ -69,13 +115,26 @@ for (const size of sizes) {
         seats: 2,
         mapSize: size,
         difficulties,
+        ...(oddsA || oddsB
+          ? {
+              brainFor: player => {
+                const policyOdds = player.id === seatA ? oddsA : oddsB;
+                const own = aiProfile(player.difficulty);
+                return computerBrain(player, {
+                  profile: policyOdds ? {...own, policyOdds} : own,
+                });
+              },
+            }
+          : {}),
       });
       const mostGuns = [0, 0];
+      const tally = new GunTally(2);
       const broken = new Set<string>();
       let t = 0;
       for (; t < limit * MINUTE; t++) {
         match.step();
         if (t % TICKS_PER_SECOND === 0) {
+          tally.sample(match.world, t);
           const now = [0, 0];
           for (const u of match.world.units.values()) {
             if (!isDead(u) && u.kind === U.musketeer) now[u.owner]!++;
@@ -116,7 +175,28 @@ for (const size of sizes) {
         .filter(x => x !== undefined);
       const firstDeath = deaths.length > 0 ? Math.min(...deaths) : undefined;
       rows.push({a, b, result, ahead, end: t, firstDeath});
+      const chose = world.players.slice(0, 2).map(policyNames);
+      for (const [seat, d] of difficulties.entries()) {
+        const victor =
+          world.outcome.state === Match.over ? world.outcome.winner : -1;
+        const how: keyof Tally =
+          victor < 0 ? 'open' : victor === seat ? 'won' : 'lost';
+        const names = chose[seat]!.length > 0 ? chose[seat]! : ['none'];
+        for (const name of names) {
+          record(`${name}`, how);
+          record(`${difficultyDef(d).key} ${name}`, how);
+        }
+        if (names.length === 2)
+          record(`${difficultyDef(d).key} ${names.join(' + ')}`, how);
+      }
       guns += mostGuns[0]! + mostGuns[1]!;
+      for (const g of tally.seats) {
+        gunTotals.raised += g.raised;
+        gunTotals.shots += g.shots;
+        if (g.firstPowder !== undefined) gunTotals.powder.push(g.firstPowder);
+        if (g.firstMusketeer !== undefined)
+          gunTotals.first.push(g.firstMusketeer);
+      }
       for (const [seat, d] of difficulties.entries()) {
         const m = match.seats[seat]!.milestones;
         if (m.tierII !== undefined) times.get(d)!.fort.push(m.tierII);
@@ -129,8 +209,9 @@ for (const size of sizes) {
       console.log(
         `size ${size} seed ${seed} ${swap ? 'swapped' : 'plain  '}: ` +
           `${difficultyDef(difficulties[0]!).key} v ${difficultyDef(difficulties[1]!).key}  ` +
-          `${result === 'open' ? 'open ' : result === 'a' ? `${difficultyDef(a).key} wins` : `${difficultyDef(b).key} wins`} ` +
-          `at ${clock(t)} (seat ${winner}) first death ${clock(firstDeath)}  [${ms.join(' | ')}]  guns ${mostGuns.join('/')} famines ${match.seats.map(s => s.famines).join('/')} soldiers lost ${match.seats.map(s => s.soldiersLost).join('/')} rice stolen ${match.seats.map(s => s.riceTaken).join('/')} (home ${match.seats.map(s => s.riceHome).join('/')}, dropped ${match.seats.map(s => s.riceDropped).join('/')})` +
+          `${result === 'open' ? 'open ' : `seat ${world.outcome.winner} (${difficultyDef(result === 'a' ? a : b).key}) wins`} ` +
+          `at ${clock(t)} first death ${clock(firstDeath)}  [${ms.join(' | ')}]  guns ${mostGuns.join('/')} famines ${match.seats.map(s => s.famines).join('/')} soldiers lost ${match.seats.map(s => s.soldiersLost).join('/')} rice stolen ${match.seats.map(s => s.riceTaken).join('/')} (home ${match.seats.map(s => s.riceHome).join('/')}, dropped ${match.seats.map(s => s.riceDropped).join('/')})` +
+          `  policies ${chose.map(c => c.join('+') || 'none').join(' | ')}` +
           (broken.size > 0 ? `  INVARIANTS: ${[...broken].join('; ')}` : ''),
       );
     }
@@ -167,3 +248,17 @@ console.log(
     `every match ended at ${median(rows.map(r => r.end))} median`,
 );
 console.log(`musketeers at most, summed over seats and matches: ${guns}`);
+console.log('\nBy policy (seats that chose it: won - lost, open):');
+for (const [key, t] of [...byPolicy].sort(([x], [y]) => x.localeCompare(y))) {
+  const decidedN = t.won + t.lost;
+  const share =
+    decidedN === 0 ? '—' : `${Math.round((100 * t.won) / decidedN)}%`;
+  console.log(
+    `  ${key.padEnd(44)} ${String(t.won).padStart(3)} - ${String(t.lost).padEnd(3)} open ${String(t.open).padStart(3)}  won ${share} of decided`,
+  );
+}
+console.log(
+  `musketeers raised ${gunTotals.raised}, shots fired ${gunTotals.shots}; ` +
+    `first powder median ${median(gunTotals.powder)} (${gunTotals.powder.length} seats), ` +
+    `first musketeer median ${median(gunTotals.first)} (${gunTotals.first.length} seats)`,
+);

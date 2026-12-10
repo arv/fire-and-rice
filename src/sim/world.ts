@@ -155,6 +155,13 @@ const BUILDING_FIELDS = record({
    * from the building, else -1 (sim/workArea.ts). */
   workX: added(int(-1), -1),
   workY: added(int(-1), -1),
+  /** A quarry's shares of its trips, rock and sulfur vent (sim/systems/
+   * quarryMix.ts), and the trips of each it has set out on since they were
+   * last set. */
+  mixStone: added(int(0), 1),
+  mixSulfur: added(int(0), 1),
+  tripsStone: added(int(0), 0),
+  tripsSulfur: added(int(0), 0),
   /** The upgrade being installed, or 0. */
   upgrade: oneOf([0, ...UPGRADE_IDS]),
   /** The upgrades installed that did not make it another type, in order. */
@@ -468,6 +475,10 @@ export function placeBuilding(
     priority: false,
     workX: -1,
     workY: -1,
+    mixStone: 1,
+    mixSulfur: 1,
+    tripsStone: 0,
+    tripsSulfur: 0,
     upgrade: 0,
     upgrades: [],
     surveyed: false,

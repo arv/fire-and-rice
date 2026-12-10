@@ -31,5 +31,9 @@ export const FARMER_PADDY_REACH: Partial<Record<BuildingTypeId, number>> = {
  * the count stays whole whatever the rates in defs/units.ts. */
 export const STIPEND_SHARES = minutes(4);
 
+/** Stipends that fall into arrears again within this of the last news of
+ * it are told only when the time is up. */
+export const STIPEND_NEWS_GAP_TICKS = minutes(2);
+
 /** An army whose stipends are owed deals this share less damage. */
 export const UNPAID_DAMAGE_PENALTY = 0.25;

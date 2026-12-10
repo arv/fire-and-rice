@@ -95,7 +95,7 @@
   text-align: left;
   background: none;
   border: 0;
-  cursor: help;
+  cursor: var(--cur-help, help);
 }
 
 @starting-style {

@@ -12,6 +12,7 @@ import {BUILDING_TYPE_IDS} from './defs/buildings.ts';
 import {CONSUMER_IDS, MAX_SMITHY_KEEP} from './defs/economy.ts';
 import {GOOD_IDS} from './defs/goods.ts';
 import {MAX_BUY_TARGET} from './defs/market.ts';
+import {QUARRY_MIX_MAX} from './defs/production.ts';
 import {UNIT_TYPE_IDS} from './defs/units.ts';
 import {UPGRADE_IDS} from './defs/upgrades.ts';
 import {ANGLE_STEPS} from './footprint.ts';
@@ -76,6 +77,8 @@ const PAYLOADS = {
   [K.plunder]: record({unitIds, buildingId: id}),
   /** Order soldiers out, as many as `count`. */
   [K.ungarrison]: record({buildingId: id, count: int(1, 16)}),
+  /** Order every soldier out of every building of the seat's. */
+  [K.ungarrisonAll]: record({}),
   /** `angle` turns it off the quarters: 256 steps to a turn, with `facing`
    * the side nearest it (footprint.ts). Left out, or -1, it is the facing's
    * quarter turn. */
@@ -126,6 +129,13 @@ const PAYLOADS = {
   /** Centre a building's work area on a tile; its own tile takes the area
    * back home. */
   [K.setWorkArea]: record({buildingId: id, x: coord, y: coord}),
+  /** How a quarry shares its trips between rock and sulfur vent, as whole
+   * numbers: 1 and 3 is one trip to the rock for three to the vent. */
+  [K.setQuarryMix]: record({
+    buildingId: id,
+    stone: int(0, QUARRY_MIX_MAX),
+    sulfur: int(0, QUARRY_MIX_MAX),
+  }),
   [K.choosePolicy]: record({
     policy: oneOf([
       Policy.guilds,

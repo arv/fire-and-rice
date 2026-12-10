@@ -111,6 +111,11 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
+
+  /* A shelf with none on it (Goods, `entries`): kept, and faint. */
+  &.none {
+    opacity: 0.45;
+  }
 }
 
 /* ——— Top bar ———
@@ -192,9 +197,9 @@
     display 0.12s allow-discrete,
     overlay 0.12s allow-discrete;
 
+  /* Its items are blocks that stack on their own, so that the list is laid
+   * out the same while it fades out, when :popover-open has gone. */
   &:popover-open {
-    display: flex;
-    flex-direction: column;
     opacity: 1;
     translate: 0 0;
 
@@ -205,6 +210,7 @@
   }
 
   > button {
+    display: flex;
     gap: 10px;
     width: 100%;
     padding: 7px 10px;
@@ -329,6 +335,12 @@
   gap: 5px;
   border-radius: var(--radius);
   font-weight: 800;
+
+  .figure {
+    display: inline-block;
+    min-width: 2ch;
+    text-align: right;
+  }
 }
 
 .hud .stats {
@@ -371,7 +383,7 @@
 }
 
 .hud .segmented button[aria-disabled='true'] {
-  cursor: default;
+  cursor: var(--cur-default, default);
   opacity: 0.4;
 }
 
@@ -431,10 +443,10 @@
 
 /* ——— The side panel ——— */
 /* As wide as the panel it holds, selected or not, so that the column beside
- * it keeps its width. */
+ * it keeps its width; and as tall as its rows, with what it holds at its
+ * foot, so that a panel that comes, goes or grows moves only itself. */
 .hud .side {
   grid-area: side;
-  align-self: end;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -711,7 +723,7 @@
     border: 1px solid var(--edge);
     border-radius: var(--radius);
     text-align: center;
-    cursor: pointer;
+    cursor: var(--cur-pointer, pointer);
     color: var(--faint);
 
     &:has(:checked) {
@@ -903,6 +915,13 @@
   }
 }
 
+/* The room the panel keeps (Hud.tsx, holdHeight) lies between who is
+ * selected and the orders: the head stays at the top and the orders at the
+ * foot. */
+.hud .unit-panel > :is(.unit-list, .faces):not(:has(+ .faces)) {
+  margin-bottom: auto;
+}
+
 .hud .unit-list {
   margin: 0;
   padding: 0;
@@ -967,6 +986,13 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+/* Send out, with nobody inside: still there, so the row keeps its place,
+ * but faded. */
+.hud .army button[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: var(--cur-default, default);
 }
 
 /* The buttons on the bottom edge by the map (Hud.tsx): a small screen's
@@ -1045,7 +1071,7 @@
 
   canvas {
     image-rendering: pixelated;
-    cursor: crosshair;
+    cursor: var(--cur-crosshair, crosshair);
     touch-action: none;
   }
 
@@ -1110,6 +1136,32 @@
   align-items: flex-end;
   gap: var(--gap);
   min-width: 0;
+}
+
+/* From the top bar down, with its lines at its foot: a placing hint or the
+ * army's bar that comes or goes moves nothing, not even this box. Only a
+ * small screen, whose rows are its own, keeps it to its row. (It takes no
+ * pointer: #ui gives none, and its buttons opt in.) */
+.hud:not([data-compact]) .bottom {
+  grid-row: news-start / bottom-end;
+  align-content: flex-start;
+}
+
+/* Where the build menu is a line of its own (float.css), what comes and goes
+ * above it has all the room up to the top bar, and lies at its foot: the
+ * box it is in stays put too. */
+.hud[data-look='float']:not([data-compact]) .bottom:not(:has(> .watch)) {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+
+  > .bottom-middle {
+    grid-row: 1;
+    align-self: stretch;
+  }
+
+  > .build-menu {
+    grid-row: 2;
+  }
 }
 
 /* On the bottom edge, beside the palette: the army's bar lowest, and what
@@ -1683,5 +1735,38 @@
       box-sizing: border-box;
       width: 100%;
     }
+  }
+}
+
+/* A quarry's two shares (QuarryMixSection.tsx). Its words keep their room,
+   so that nothing below shifts as the numbers change. */
+.hud .quarry-mix {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  h3 {
+    margin: 0;
+  }
+
+  .shares {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+
+    b {
+      min-width: 1ch;
+      text-align: center;
+    }
+
+    .sep {
+      margin-inline: 2px;
+    }
+  }
+
+  .words {
+    font-size: 12px;
+    line-height: 1.35;
+    min-height: 2.7em;
   }
 }

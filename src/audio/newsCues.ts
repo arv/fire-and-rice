@@ -29,7 +29,10 @@ export function newsCue(event: GameEvent, viewer: Owner): NewsCue | null {
       return event.demolished ? null : {id: 'lost', at: event};
     case Event.buildingIdle:
     case Event.goodsNotCollected:
+    case Event.foodSpoiled:
       return {id: 'stuck', at: event};
+    case Event.stipendsUnpaid:
+      return {id: 'stuck'};
     case Event.famine:
       return {id: 'famine'};
     case Event.typhoonWarning:
@@ -49,6 +52,7 @@ export function newsCue(event: GameEvent, viewer: Owner): NewsCue | null {
     case Event.matchOver:
       return {id: event.winner === viewer ? 'victory' : 'defeat'};
     case Event.seasonChanged:
+    case Event.harvestTally:
       return {id: 'season'};
     default:
       return null;

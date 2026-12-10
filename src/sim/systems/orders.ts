@@ -40,7 +40,7 @@ import {
 } from '../world.ts';
 import {applyAbility, leaveWall} from './abilities.ts';
 import {isAttackable} from './combatRules.ts';
-import {applyUngarrison} from './fortifications.ts';
+import {applyUngarrison, applyUngarrisonAll} from './fortifications.ts';
 import {isMilitary, takeInHand} from './garrisons.ts';
 import {stopWalking, walkTo} from './movement.ts';
 import {
@@ -677,6 +677,7 @@ export function ordersSystem(): System {
       [K.garrison]: applyGarrison,
       [K.plunder]: applyPlunder,
       [K.ungarrison]: applyUngarrison,
+      [K.ungarrisonAll]: applyUngarrisonAll,
     },
     tick: takeDueLegs,
     unitRemoved: (world, unit) => {

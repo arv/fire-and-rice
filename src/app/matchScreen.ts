@@ -6,6 +6,7 @@
 import {batch} from 'solid-js';
 import {createMatchAudio} from '../audio/matchAudio';
 import {Controls} from '../input/controls';
+import {installMouseCapture} from '../input/mouseCapture';
 import type {NetInfo, StructuralUpdate} from '../protocol/messages';
 import {applyStats} from '../protocol/statsFeed';
 import {ART_STEPS, loadWholeArt, watchArtProgress} from '../render/art/gameArt';
@@ -35,6 +36,7 @@ import {
   myPlayerId,
   replayFog,
   setBriefing,
+  debugLines,
   setDebugLines,
   setFrameReading,
   setMission,
@@ -52,6 +54,7 @@ import {
   setStandstill,
   setStats,
   setViolations,
+  violations,
   setWeather,
   speed,
   standstill,
@@ -443,6 +446,7 @@ export async function runMatch(
       }
     };
     teardown.push(() => controls.dispose());
+    teardown.push(installMouseCapture());
 
     const jump = (x: number, y: number, buildingId?: number): void => {
       view.focusOn(x, y);
@@ -521,6 +525,7 @@ export async function runMatch(
                 stop: () => controls.stop(),
                 spearWall: () => controls.spearWall(),
                 charge: () => controls.charge(),
+                sendOut: () => controls.sendOut(),
               },
             }),
         ...(replay
@@ -608,8 +613,13 @@ export async function runMatch(
           if (won && key && !replay) markMissionComplete(key);
         }
         if (msg.weather) setWeather(msg.weather);
-        setViolations(msg.invariantViolations);
-        setDebugLines(msg.debug?.lines ?? []);
+        // Almost always empty both times: a new empty array is a change to
+        // everything that reads it, and this runs four times a second.
+        if (msg.invariantViolations.length > 0 || violations().length > 0) {
+          setViolations(msg.invariantViolations);
+        }
+        const lines = msg.debug?.lines ?? [];
+        if (lines.length > 0 || debugLines().length > 0) setDebugLines(lines);
         for (const event of msg.events) hear(event, msg.tick);
         // A seat that is out has the end screen, not a pile of notices
         // about everything it has just lost.

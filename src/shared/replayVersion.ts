@@ -130,7 +130,28 @@
  * alone would cost. It fetches at both doors, then brings to the nearer
  * first. It waits for no second good.
  *
- * 136: raids for rice. A new order, `plunder` (29), sends soldiers to a
+ * 136: musket volleys deal 80 damage (was 60), and a building with a
+ * garrison keeps 3 gunpowder (was 6), so that powder reaches musketeers
+ * (Erik, 2026-12-09).
+ *
+ * 137: a seat can order every soldier out of all its buildings at once (a
+ * new command, ungarrisonAll).
+ *
+ * 138: computer seats choose both policies when tier II opens them, and play
+ * to them (sim/ai/policies.ts). Playback runs no brain, but the golden
+ * match's seats now choose, so the golden changes.
+ *
+ * 139: a quarry shares its trips between rock and sulfur vent by two whole
+ * numbers its owner sets (setQuarryMix, command 30): one to three is a trip
+ * to the rock for three to the vent. It used to take the vent only when the
+ * rock was out of reach, so a quarry in reach of both never worked sulfur;
+ * now every quarry opens at one to one (Erik, 2026-12-09).
+ *
+ * 140: the town tells its owner what it lost: food gone bad at doors,
+ * stipends fallen into arrears, and as spring comes the year's rice. New
+ * slices hold what has not been told yet and the tally's counts.
+ *
+ * 141: raids for rice. A new order, `plunder` (31), sends soldiers to a
  * rival's paddy or store to take up its rice, two bags each, and bring it
  * home; a soldier with rice on its back walks at a loaded pace, and one
  * killed drops it for the seat that killed it. The computer seat at Normal
@@ -139,4 +160,4 @@
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 136;
+export const REPLAY_VERSION = 141;

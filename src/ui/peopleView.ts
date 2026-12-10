@@ -4,7 +4,7 @@ import {RECRUIT_RICE, type SmithyTarget} from '../sim/defs/economy';
 import {goodDef, goodEntries, type GoodAmounts} from '../sim/defs/goods';
 /**
  * What the panel says about people, worked out from snapshots and defs
- * (PeoplePanel.tsx draws it): new settlers, soldiers on order, who is in a
+ * (PeoplePanel.tsx draws it): new carriers, soldiers on order, who is in a
  * garrison, and what the smithies keep.
  */
 import {FARMER_SAMURAI_CAP} from '../sim/defs/policies';
@@ -22,7 +22,7 @@ export const SOLDIER_TYPES: readonly UnitTypeId[] = UNIT_DEFS.filter(
   u => u.soldier,
 ).map(u => u.id);
 
-/** Settlers appear here and soldiers are armed here. */
+/** Carriers appear here and soldiers are armed here. */
 export function isRecruiting(b: BuildingSnap): boolean {
   return b.state === BuildingState.built && buildingDef(b.type).recruits;
 }
@@ -45,7 +45,7 @@ export function atSamuraiCap(
   );
 }
 
-/** Why the next settler is or is not on the way. */
+/** Why the next carrier is or is not on the way. */
 export function recruitLine(
   b: BuildingSnap,
   me: PlayerSnap | undefined,
@@ -57,7 +57,7 @@ export function recruitLine(
   if ((armoury(b)[GoodId.rice] ?? 0) < RECRUIT_RICE) {
     return {text: 'Waiting for rice', waiting: true};
   }
-  return {text: `A settler costs ${RECRUIT_RICE} rice`, waiting: false};
+  return {text: `A carrier costs ${RECRUIT_RICE} rice`, waiting: false};
 }
 
 export function queued(b: BuildingSnap, unit: UnitTypeId): number {
@@ -77,24 +77,55 @@ export function trainingLacks(b: BuildingSnap): string | null {
     if (short.length === 0) return null;
     for (const name of short) lacking.add(name);
   }
-  return `Waiting for ${[...lacking].join(', ')}`;
+  return lackWords(lacking);
 }
+
+/** Every good a soldier is armed with, by name, in one order: what is
+ * lacking is named in it, so that a shorter list never breaks into more
+ * lines than the longest, whose room the panel keeps. */
+const ARMS: readonly string[] = [
+  ...new Set(
+    SOLDIER_TYPES.flatMap(unit =>
+      goodEntries(unitDef(unit).equipment ?? {}).map(([good]) =>
+        goodDef(good).name.toLowerCase(),
+      ),
+    ),
+  ),
+];
+
+const lackWords = (names: ReadonlySet<string>): string =>
+  `Waiting for ${ARMS.filter(name => names.has(name)).join(', ')}`;
+
+/** The most `trainingLacks` can say: every soldier on order, and nothing to
+ * arm any of them with. The panel keeps its room. */
+export const MOST_LACKING = lackWords(new Set(ARMS));
 
 export interface TroopRow {
   kind: UnitTypeId;
-  rank: number;
   count: number;
+  /** Their ranks as words, '' with none of them inside. */
+  ranks: string;
 }
 
-/** A garrison by type and rank. */
+/** A garrison by type: a line for every kind of soldier, those with nobody
+ * inside too, so that the lines stay where they are as soldiers come and
+ * go. */
 export function troopRows(troops: readonly TroopSnap[]): TroopRow[] {
-  const rows: TroopRow[] = [];
-  for (const {kind, rank} of troops) {
-    const row = rows.find(r => r.kind === kind && r.rank === rank);
-    if (row) row.count++;
-    else rows.push({kind, rank, count: 1});
-  }
-  return rows.sort((a, z) => a.kind - z.kind || z.rank - a.rank);
+  return SOLDIER_TYPES.map(kind => {
+    const ranks = troops.filter(t => t.kind === kind).map(t => t.rank);
+    const low = Math.min(...ranks);
+    const high = Math.max(...ranks);
+    return {
+      kind,
+      count: ranks.length,
+      ranks:
+        ranks.length === 0
+          ? ''
+          : low === high
+            ? `rank ${low}`
+            : `ranks ${low}–${high}`,
+    };
+  });
 }
 
 /** The tier at which smithies can make a good, if later than the smithy. */

@@ -14,6 +14,7 @@ import {constructionSystem} from './construction.ts';
 import {famineSystem} from './famine.ts';
 import {fieldworkSystem} from './fieldwork.ts';
 import {harbourSystem} from './harbour.ts';
+import {harvestTallySystem} from './harvestTally.ts';
 import {historySystem} from './history.ts';
 import {logisticsSystem} from './logistics.ts';
 import {marketSystem} from './market.ts';
@@ -49,6 +50,8 @@ export const SYSTEMS: readonly System[] = [
   logisticsSystem(),
   constructionSystem(),
   spoilageSystem(),
+  // After spoilage: rice that goes bad on spring's first tick is last year's.
+  harvestTallySystem(),
   marketSystem(),
   harbourSystem(),
   combatSystem(),
