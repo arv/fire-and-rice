@@ -43,6 +43,7 @@ import {garrisonOf} from './garrisons.ts';
 import {doorIdx} from './logisticsPlaces.ts';
 import {isWalking, stopWalking, walkRoute} from './movement.ts';
 import {mayStrike} from './peace.ts';
+import {leaveTrade} from './staffing.ts';
 import {getSlice} from './system.ts';
 
 function isTower(b: Building): boolean {
@@ -92,6 +93,15 @@ function comeOut(u: Unit): void {
   u.action = Action.idle;
 }
 
+/** Off the bows, out of the tower or from the way to it. One whose workplace
+ * burned while it was there gives up the trade now (staffing.ts waits). */
+function standDown(world: World, u: Unit): void {
+  getSlice(world, bowmenSlice).delete(u.id);
+  if (u.inside) comeOut(u);
+  else stopWalking(u);
+  if (!findBuilding(world, u.homeId)) leaveTrade(world, u);
+}
+
 /** Off to the headquarters, out of a tower that fell. */
 function runHome(world: World, u: Unit): void {
   for (const hq of world.buildings.values()) {
@@ -117,13 +127,9 @@ function settle(world: World): void {
     }
     const b = findBuilding(world, towerId);
     if (b && isTower(b)) continue;
-    bowmen.delete(id);
-    if (!u.inside) {
-      stopWalking(u);
-      continue;
-    }
-    comeOut(u);
-    if (!b) runHome(world, u);
+    const wasInside = u.inside;
+    standDown(world, u);
+    if (wasInside && !b) runHome(world, u);
   }
   const fleeing = getSlice(world, fleeingSlice);
   for (const [id, hqId] of fleeing) {
@@ -139,11 +145,7 @@ function watch(world: World, tower: Building, mine: Unit[]): void {
   const at = footprintCentre(footprintOf(tower));
   const bowmen = getSlice(world, bowmenSlice);
   if (!nearestFoe(world, tower, at, TOWER_ALARM_RADIUS)) {
-    for (const u of mine) {
-      bowmen.delete(u.id);
-      if (u.inside) comeOut(u);
-      else stopWalking(u);
-    }
+    for (const u of mine) standDown(world, u);
     return;
   }
   const door = doorIdx(world, tower);
@@ -153,7 +155,7 @@ function watch(world: World, tower: Building, mine: Unit[]): void {
       stopWalking(u);
       u.inside = true;
     } else if (!isWalking(u) && !walkRoute(world, u, door)) {
-      bowmen.delete(u.id);
+      standDown(world, u);
     }
   }
   let room =

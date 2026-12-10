@@ -164,7 +164,9 @@
  * headquarters. A watchtower has 600 hit points (was 300).
  *
  * 143: the computer counts the workers at a tower's bows against its
- * places, so it no longer sends soldiers to shelter in a manned tower.
+ * places, so it no longer sends soldiers to shelter in a manned tower. A
+ * worker whose workplace burns while it is at the bows stays there, and
+ * gives up its trade when it comes down.
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.

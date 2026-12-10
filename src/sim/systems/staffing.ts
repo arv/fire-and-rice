@@ -219,6 +219,9 @@ export function staffingSystem(): System {
           u.homeId = NO_ID;
           continue;
         }
+        // One at a tower's bows keeps its place there, and gives up the
+        // trade when it comes down (watchtower.ts).
+        if (isAtTheBows(world, u.id)) continue;
         leaveTrade(world, u);
       }
     },

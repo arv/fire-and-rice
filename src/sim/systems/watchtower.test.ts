@@ -263,6 +263,24 @@ describe('the all-clear', () => {
   });
 });
 
+describe('a workplace that burns', () => {
+  it('leaves its worker at the bows, who gives up the trade on coming down', () => {
+    const {world, tower, near} = town();
+    const e = foe(world, tower, 10);
+    run(world, 10 * SECOND);
+    destroyBuilding(world, near.hut);
+    run(world, 5 * SECOND);
+    expect(near.u.inside).toBe(true);
+    expect(isAtTheBows(world, near.u.id)).toBe(true);
+    expect(near.u.kind).toBe(U.worker);
+    killUnit(world, e);
+    run(world, 1);
+    expect(near.u.inside).toBe(false);
+    expect(isAtTheBows(world, near.u.id)).toBe(false);
+    expect(near.u.kind).toBe(U.settler);
+  });
+});
+
 describe('a falling tower', () => {
   it('kills nobody: its workers run to the headquarters and its soldiers come out', () => {
     const {world, tower, near} = town();
