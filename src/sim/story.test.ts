@@ -3,7 +3,8 @@
  * standing still, and can be won with the rules as they are by a stand-in
  * that gives only orders a player could (ai/storyPlayer.ts). The rules the
  * story brought with it are tried here too: a script's arrivals and levy,
- * plunder, and a band that marches on the nearest of its prey.
+ * raids for rice by a band with no town, and a band that marches on the
+ * nearest of its prey.
  * `node tools/campaign/story.ts --play` shows the same runs with their times.
  */
 import {describe, expect, it} from 'vitest';
@@ -33,12 +34,17 @@ import {NO_ID} from './ids/types.ts';
 import * as U from './ids/unitTypeIdEnum.ts';
 import {parseMapData} from './mapFile.ts';
 import {muster} from './muster.ts';
-import {deserializeWorld, serializeWorld} from './save.ts';
+import {progressOf} from './systems/objectives.ts';
 import {mayStrike} from './systems/peace.ts';
-import {PLUNDER_SECONDS, plunderLost, plunderTaken} from './systems/plunder.ts';
 import {run} from './testUtils.ts';
 import {tickWorld, type PlayerCommand} from './tick.ts';
-import {isDead, type Building, type Unit, type World} from './world.ts';
+import {
+  isDead,
+  isLaden,
+  type Building,
+  type Unit,
+  type World,
+} from './world.ts';
 
 /** Whole chapters: some seconds each, more on a busy machine. */
 const LONG = 300_000;
@@ -244,32 +250,68 @@ describe('a script', () => {
   });
 });
 
-describe('plunder', () => {
-  it('lets idle soldiers at a granary carry its rice off', async () => {
-    const world = await boot(chapter('crow-raid'));
-    const granary = granaryOf(world, 1);
-    const had = goodCount(granary.stock, Good.rice);
-    const men = muster(world, U.ashigaru, 0, granary.x - 1, granary.y, 4);
-    tickWorld(world, [
-      {
-        playerId: 0,
-        cmd: {kind: K.holdPosition, unitIds: men.map(u => u.id)},
-      },
-    ]);
-    run(world, seconds(PLUNDER_SECONDS));
-    const taken = plunderTaken(world, 0);
-    expect(taken).toBeGreaterThanOrEqual(3);
-    expect(taken).toBeLessThanOrEqual(4);
-    // Kurose's own carriers fetch from it too.
-    expect(goodCount(granary.stock, Good.rice)).toBeLessThanOrEqual(
-      had - taken,
-    );
-    expect(plunderLost(world, 1)).toBe(taken);
-    expect(checkInvariants(world).violations).toEqual([]);
-    // Kept through a save.
-    const loaded = deserializeWorld(serializeWorld(world));
-    expect(plunderTaken(loaded, 0)).toBe(taken);
-  });
+describe('a raid for rice', () => {
+  it(
+    'brings a band with no town its rice home to the hideout',
+    async () => {
+      const def = chapter('crow-raid');
+      const world = await boot(def);
+      const granary = granaryOf(world, 1);
+      const cache = granaryOf(world, 0);
+      const had = goodCount(granary.stock, Good.rice);
+      const men = muster(world, U.ashigaru, 0, granary.x - 1, granary.y, 4);
+      // The watch is out of it: this is about the rice.
+      for (const u of world.units.values()) {
+        if (u.owner === 1 && unitDef(u.kind).soldier) u.hp = 0;
+      }
+      tickWorld(world, []);
+      tickWorld(world, [
+        {
+          playerId: 0,
+          cmd: {
+            kind: K.plunder,
+            unitIds: men.map(u => u.id),
+            buildingId: granary.id,
+          },
+        },
+      ]);
+      const until = world.tick + minutes(2);
+      while (world.tick < until && men.some(u => u.order !== 0 || isLaden(u))) {
+        run(world, seconds(1));
+      }
+      // Two bags a man, off the granary's floor and onto the store's.
+      expect(goodCount(cache.stock, Good.rice)).toBe(2 * men.length);
+      expect(goodCount(granary.stock, Good.rice)).toBeLessThanOrEqual(
+        had - 2 * men.length,
+      );
+      expect(progressOf(world, def.objectives[0]!.goal).have).toBe(
+        2 * men.length,
+      );
+      expect(checkInvariants(world).violations).toEqual([]);
+    },
+    LONG,
+  );
+
+  it(
+    'loses the last chapter to a band left alone, and burns nothing',
+    async () => {
+      const def = chapter('crow-harvest');
+      const {world} = await play(def, minutes(24), false);
+      expect(world.outcome).toMatchObject({state: Match.over, winner: NO_ID});
+      // By the rule, not by fire: the town stands, and the rice is in the
+      // band's store.
+      expect(world.players[0]!.alive).toBe(true);
+      expect(
+        [...world.buildings.values()].some(
+          b => b.owner === 0 && b.type === B.headquarters && !b.dead,
+        ),
+      ).toBe(true);
+      expect(
+        goodCount(granaryOf(world, 2).stock, Good.rice),
+      ).toBeGreaterThanOrEqual(60);
+    },
+    LONG,
+  );
 
   it('spares whoever cannot fight, where a mission has it', async () => {
     const raid = await boot(chapter('crow-raid'));

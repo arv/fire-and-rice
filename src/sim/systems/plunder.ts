@@ -1,127 +1,166 @@
 /**
- * Plunder, where a mission allows it (defs/missions.ts, `plunder`): soldiers
- * who stand at an enemy granary with nobody to fight carry its rice off. A
- * raid takes rice and burns nothing: the granary stands, emptier.
+ * Raids for rice. Soldiers sent at a rival's building (the `plunder` order,
+ * orders.ts) walk to its door and take up the rice there: what is stacked
+ * outside a paddy, or what a store holds, less what a carrier of the owner's
+ * is already coming for. Each takes as many bags as a
+ * person carries (RAID_CARRY), and the bags leave the pile for its hands:
+ * nothing is made or lost, so the ledger has nothing to write down. A
+ * soldier with rice in its hands and no order brings it to the nearest of
+ * its seat's stores that takes it, and sets it down there. Killed on the
+ * way, it drops what it carries where it falls (damage.ts).
  *
- * Each soldier at the wall does a second's work a second, and
- * PLUNDER_SECONDS of work between them is one rice gone. It is gone for
- * good: the men have it on their backs, and nobody gets it back by killing
- * them. Rice a carrier of the granary's own seat is on its way to fetch is
- * left for that carrier.
- *
- * What each seat has taken and lost is kept for the mission's goals.
+ * The rice goes on its back, so it walks at a loaded pace, and under a plain
+ * move it fights nobody: a raider is caught by running after it.
  */
-import {addGoods} from '../defs/goods.ts';
-import {missionDef} from '../defs/missions.ts';
-import {TICKS_PER_SECOND} from '../defs/time.ts';
+import {RAID_CARRY, WALL_REACH} from '../defs/combat.ts';
+import {addGoods, NO_GOOD} from '../defs/goods.ts';
 import {unitDef} from '../defs/units.ts';
-import {footprintOf} from '../footprint.ts';
-import * as State from '../ids/buildingStateEnum.ts';
-import * as B from '../ids/buildingTypeIdEnum.ts';
+import {footprintCentre, footprintOf} from '../footprint.ts';
 import * as Good from '../ids/goodIdEnum.ts';
-import type {Owner} from '../ids/types.ts';
+import {NO_ID} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
-import {dict, int} from '../schema.ts';
-import {isDead, type Building, type World} from '../world.ts';
+import * as Order from '../ids/unitOrderEnum.ts';
+import {
+  findBuilding,
+  isDead,
+  isLaden,
+  type Building,
+  type Unit,
+  type World,
+} from '../world.ts';
 import {wallDistance} from './combatRules.ts';
-import {bookings, unreserved, type Bookings} from './logisticsJobs.ts';
-import {consume} from './logisticsLedger.ts';
+import {alert} from './damage.ts';
+import {bookings, supplyPile, unreserved} from './logisticsJobs.ts';
+import {accepts, doorIdx, nearestStore, storesOf} from './logisticsPlaces.ts';
+import {isWalking, stopWalking, tileOf, walkRoute} from './movement.ts';
+import {
+  forgetIntent,
+  orderState,
+  peekOrders,
+  type OrderState,
+} from './ordersState.ts';
 import {mayAssault} from './peace.ts';
-import {defineSlice, getSlice, type System} from './system.ts';
+import type {System} from './system.ts';
 
-/** A soldier's seconds at the wall for each rice (guess). */
-export const PLUNDER_SECONDS = 20;
-/** How near the wall a soldier has to stand, in tiles. */
-export const PLUNDER_REACH = 2.5;
+/** The good raids are for. */
+export const RAID_GOOD = Good.rice;
 
-/** By seat: the rice it has carried off from others. */
-export const plunderTakenSlice = defineSlice(
-  'plunder.taken',
-  dict(int(0)),
-  () => new Map<Owner, number>(),
-  {addedLater: true},
-);
-
-/** By seat: the rice others have carried off from it. */
-export const plunderLostSlice = defineSlice(
-  'plunder.lost',
-  dict(int(0)),
-  () => new Map<Owner, number>(),
-  {addedLater: true},
-);
-
-/** By granary: the seconds of work done toward its next rice. */
-export const plunderWorkSlice = defineSlice(
-  'plunder.work',
-  dict(int(0)),
-  () => new Map<number, number>(),
-  {addedLater: true},
-);
-
-export function plunderTaken(world: World, seat: Owner): number {
-  return getSlice(world, plunderTakenSlice).get(seat) ?? 0;
+/** Set a soldier walking to a building's door under a plain move, meaning
+ * to do something there. False if it cannot get there. */
+function walkToDoor(world: World, unit: Unit, b: Building): boolean {
+  if (!walkRoute(world, unit, doorIdx(world, b))) return false;
+  unit.order = Order.move;
+  unit.targetId = NO_ID;
+  if (unit.action === Action.fight) unit.action = Action.idle;
+  return true;
 }
 
-export function plunderLost(world: World, seat: Owner): number {
-  return getSlice(world, plunderLostSlice).get(seat) ?? 0;
+/** Send a soldier at a rival's building for its rice, in place of what it
+ * was doing and meant to do after. False if it cannot get there, and then
+ * nothing changes. The caller has checked the order. */
+export function sendToPlunder(world: World, unit: Unit, b: Building): boolean {
+  if (!walkToDoor(world, unit, b)) return false;
+  const state = orderState(world, unit);
+  state.queue.length = 0;
+  forgetIntent(state);
+  state.assaultId = NO_ID;
+  state.engageIdx = 0;
+  state.pace = 0;
+  state.raidId = b.id;
+  return true;
 }
 
-function add(tally: Map<Owner, number>, seat: Owner, n: number): void {
-  tally.set(seat, (tally.get(seat) ?? 0) + n);
+/** The order is done, or cannot be: the soldier stands where it is. */
+function stand(world: World, unit: Unit, state: OrderState): void {
+  state.raidId = NO_ID;
+  state.stashId = NO_ID;
+  stopWalking(unit);
+  if (unit.order === Order.move) unit.order = Order.none;
 }
 
-/** The seats with idle hands at this granary's wall, a soldier each. */
-function handsAt(world: World, granary: Building): Owner[] {
-  const wall = footprintOf(granary);
-  const hands: Owner[] = [];
-  for (const u of world.units.values()) {
-    if (u.owner === granary.owner || isDead(u) || u.inside) continue;
-    if (!unitDef(u.kind).soldier || u.action === Action.fight) continue;
-    if (wallDistance(u, wall) > PLUNDER_REACH) continue;
-    if (mayAssault(world, u.owner, granary.owner)) hands.push(u.owner);
-  }
-  return hands;
+/** Whether the unit is at the building's walls; if it is not and has
+ * stopped short, it is set walking again. False also when it cannot get
+ * there, and then it stands. */
+function reached(
+  world: World,
+  unit: Unit,
+  state: OrderState,
+  b: Building,
+): boolean {
+  if (wallDistance(unit, footprintOf(b)) <= WALL_REACH) return true;
+  if (!isWalking(unit) && !walkToDoor(world, unit, b))
+    stand(world, unit, state);
+  return false;
+}
+
+/** Take up what rice there is, as much as one person carries. */
+function takeRice(world: World, unit: Unit, state: OrderState, b: Building) {
+  stand(world, unit, state);
+  const held = unit.carryGood === RAID_GOOD ? unit.carryCount : 0;
+  if (unit.carryGood !== NO_GOOD && held === 0) return;
+  // What a carrier of the owner's is already coming for is left for it, as
+  // spoilage leaves it (spoilage.ts).
+  const n = Math.min(
+    RAID_CARRY - held,
+    unreserved(bookings(world), b, RAID_GOOD),
+  );
+  if (n <= 0) return;
+  addGoods(supplyPile(b), RAID_GOOD, -n);
+  unit.carryGood = RAID_GOOD;
+  unit.carryCount = held + n;
+  const at = footprintCentre(footprintOf(b));
+  alert(world, b.owner, at.x, at.y);
+}
+
+/** Send a laden soldier to the nearest store of its seat's that takes what
+ * it carries. It keeps the load if there is none it can reach. */
+function bringHome(world: World, unit: Unit): void {
+  const stores = storesOf(world, unit.owner);
+  const store = nearestStore(
+    world,
+    stores,
+    tileOf(world, unit),
+    unit.carryGood,
+  );
+  if (!store || !walkToDoor(world, unit, store)) return;
+  orderState(world, unit).stashId = store.id;
+}
+
+/** Set the load down in the store, if the store takes it. */
+function stash(world: World, unit: Unit, state: OrderState, store: Building) {
+  stand(world, unit, state);
+  const good = unit.carryGood;
+  if (good === NO_GOOD || !accepts(store, good)) return;
+  addGoods(store.stock, good, unit.carryCount);
+  unit.carryGood = NO_GOOD;
+  unit.carryCount = 0;
 }
 
 function tickPlunder(world: World): void {
-  if (world.tick % TICKS_PER_SECOND !== 0) return;
-  if (!missionDef(world.missionId)?.plunder) return;
-  const work = getSlice(world, plunderWorkSlice);
-  let booked: Bookings | undefined;
-  for (const b of world.buildings.values()) {
-    if (b.dead || b.type !== B.granary || b.state !== State.built) continue;
-    const hands = handsAt(world, b);
-    if (hands.length === 0) {
-      work.delete(b.id);
-      continue;
+  for (const unit of world.units.values()) {
+    if (isDead(unit) || unit.inside || !unitDef(unit.kind).soldier) continue;
+    const state = peekOrders(world, unit);
+    if (state && state.raidId !== NO_ID) {
+      const b = findBuilding(world, state.raidId);
+      if (!b || !mayAssault(world, unit.owner, b.owner)) {
+        stand(world, unit, state);
+      } else if (reached(world, unit, state, b)) {
+        takeRice(world, unit, state, b);
+        if (isLaden(unit)) bringHome(world, unit);
+      }
+    } else if (state && state.stashId !== NO_ID) {
+      const store = findBuilding(world, state.stashId);
+      if (!store || store.owner !== unit.owner || !isLaden(unit)) {
+        stand(world, unit, state);
+      } else if (reached(world, unit, state, store)) {
+        stash(world, unit, state, store);
+      }
+    } else if (isLaden(unit) && unit.order === Order.none) {
+      bringHome(world, unit);
     }
-    booked ??= bookings(world);
-    let done = (work.get(b.id) ?? 0) + hands.length;
-    const rice = Math.min(
-      Math.floor(done / PLUNDER_SECONDS),
-      Math.max(0, unreserved(booked, b, Good.rice)),
-    );
-    if (rice > 0) {
-      addGoods(b.stock, Good.rice, -rice);
-      consume(world, b.owner, Good.rice, rice);
-      add(getSlice(world, plunderLostSlice), b.owner, rice);
-      // The seat with most hands there has it; ties to the lower seat.
-      const by = [...new Set(hands)].sort(
-        (p, q) =>
-          hands.filter(h => h === q).length -
-            hands.filter(h => h === p).length || p - q,
-      )[0]!;
-      add(getSlice(world, plunderTakenSlice), by, rice);
-    }
-    done %= PLUNDER_SECONDS;
-    work.set(b.id, done);
   }
 }
 
 export function plunderSystem(): System {
-  return {
-    name: 'plunder',
-    slices: [plunderTakenSlice, plunderLostSlice, plunderWorkSlice],
-    tick: tickPlunder,
-  };
+  return {name: 'plunder', tick: tickPlunder};
 }

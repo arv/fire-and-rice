@@ -14,8 +14,14 @@ import * as Tier from '../ids/tierIdEnum.ts';
 import type {BuildingTypeId, TierId} from '../ids/types.ts';
 import * as Action from '../ids/unitActionEnum.ts';
 import * as Order from '../ids/unitOrderEnum.ts';
-import {plunderTaken} from '../systems/plunder.ts';
-import {isDead, type Unit, type World} from '../world.ts';
+import {seesBuilding} from '../systems/sight.ts';
+import {
+  isDead,
+  isLaden,
+  type Building,
+  type Unit,
+  type World,
+} from '../world.ts';
 /**
  * Stand-ins for a person playing the story's chapters (defs/crow.ts), as
  * missionPlayer.ts is for the lessons: the computer player in the player's
@@ -40,6 +46,9 @@ function town(more: Partial<AiProfile>): AiProfile {
   return {
     ...aiProfile(0),
     earliestAttackTick: NEVER,
+    // Nobody is sent for a neighbour's rice: no chapter's town is won that
+    // way, and one is lost by it.
+    riceRaiders: 0,
     weirs: false,
     policyOdds: {warriorClass: 0, freeMarkets: 0},
     stipendShare: Infinity,
@@ -59,48 +68,41 @@ function band(world: World): Unit[] {
 const idle = (u: Unit): boolean =>
   u.order === Order.none && u.action !== Action.fight;
 
-/** Chapter 1: stand at the nearer granary that has rice until 50 is taken,
- * then home, fighting whoever catches up. It sets no spear wall and fires no
- * volley: whoever does will lose fewer. */
+/** Chapter 1: every man with empty hands raids the nearer granary that has
+ * rice, and the game walks him home with it. Nobody is kept back to guard
+ * the road, no spear wall is set and no volley fired: whoever does will lose
+ * fewer. */
 function raider(world: World): SimCommand[] {
   if (world.tick % BEAT !== 0) return [];
-  const men = band(world);
+  const men = band(world).filter(u => idle(u) && !isLaden(u));
   if (men.length === 0) return [];
   const at = men[0]!;
-  let target: {x: number; y: number} | undefined;
-  if (plunderTaken(world, MISSION_SEAT) < 50) {
-    for (const b of world.buildings.values()) {
-      if (b.owner !== 1 || b.dead || b.type !== B.granary) continue;
-      if (goodCount(b.stock, Good.rice) === 0) continue;
-      const c = footprintCentre(footprintOf(b));
-      if (
-        !target ||
-        exactDist(c.x - at.x, c.y - at.y) <
-          exactDist(target.x - at.x, target.y - at.y)
-      ) {
-        target = c;
-      }
-    }
-  }
-  const out: SimCommand[] = [];
-  const goal = target ?? {
-    x: world.starts[MISSION_SEAT]!.x + 1,
-    y: world.starts[MISSION_SEAT]!.y + 1,
+  const far = (b: Building): number => {
+    const c = footprintCentre(footprintOf(b));
+    return exactDist(c.x - at.x, c.y - at.y);
   };
-  const away = men.filter(
-    u => idle(u) && exactDist(u.x - goal.x, u.y - goal.y) > 2.5,
-  );
-  if (away.length > 0) {
-    out.push({
+  let target: Building | undefined;
+  for (const b of world.buildings.values()) {
+    if (b.owner !== 1 || b.dead || b.type !== B.granary) continue;
+    if (goodCount(b.stock, Good.rice) === 0) continue;
+    if (!target || far(b) < far(target)) target = b;
+  }
+  if (!target) return [];
+  const unitIds = men.map(u => u.id);
+  if (seesBuilding(world, MISSION_SEAT, target)) {
+    return [{kind: K.plunder, unitIds, buildingId: target.id}];
+  }
+  const c = footprintCentre(footprintOf(target));
+  return [
+    {
       kind: K.attackMove,
-      unitIds: away.map(u => u.id),
-      x: Math.floor(goal.x),
-      y: Math.floor(goal.y),
+      unitIds,
+      x: Math.floor(c.x),
+      y: Math.floor(c.y),
       queue: false,
       half: false,
-    });
-  }
-  return out;
+    },
+  ];
 }
 
 /** The computer player in the player's seat, and what else is ordered. */

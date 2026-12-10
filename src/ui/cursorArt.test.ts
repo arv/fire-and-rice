@@ -17,6 +17,7 @@ const NAMES: CursorName[] = [
   'move',
   'patrol',
   'volley',
+  'raid',
 ];
 
 describe('cursorNamed', () => {
@@ -67,6 +68,20 @@ describe('cursorCss', () => {
       expect(hot[1]).toBeLessThan(h);
       // And within what a browser will take as a cursor at all.
       expect(Math.max(w, h)).toBeLessThanOrEqual(128);
+    }
+  });
+
+  it('keeps the everyday cursors within 32 pixels', () => {
+    // A browser drops a custom cursor larger than 32 by 32 wherever it
+    // would reach past the viewport, and shows the keyword's own instead:
+    // the hand over a button at the foot of the screen would be the
+    // system's. (An order's reticle is larger, for its glyph.)
+    for (const name of NAMES) {
+      const {svg, fallback} = cursorArt(name);
+      if (fallback === 'crosshair' && name !== 'crosshair') continue;
+      const w = Number(/width="([\d.]+)"/.exec(svg)![1]);
+      const h = Number(/height="([\d.]+)"/.exec(svg)![1]);
+      expect(Math.max(w, h), name).toBeLessThanOrEqual(32);
     }
   });
 });

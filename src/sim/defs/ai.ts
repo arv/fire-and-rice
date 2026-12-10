@@ -104,6 +104,11 @@ export interface AiProfile {
   /** In autumn it counts the ashigaru of a warrior-farmer rival who are
    * away at the harvest, and strikes at his weakened garrisons. */
   autumnStrike: boolean;
+  /** Soldiers it sends each autumn, from the first, to take up a rival's
+   * harvest: the rice stacked at a paddy it has seen, else what is in his
+   * store (0: it does not raid for rice). They go before it may attack: a
+   * raid is for rice, and fights nobody. */
+  riceRaiders: number;
   /** It makes muskets (the powder and matchlock line), arms musketeers,
    * fires their volleys and sets out with them on dry days only. */
   muskets: boolean;
@@ -224,6 +229,7 @@ function normal(): AiProfile {
     economyBeats: 2,
     winterRice: 0,
     autumnStrike: false,
+    riceRaiders: 2,
     muskets: false,
     siege: false,
     policyOdds: {warriorClass: 0.5, freeMarkets: 0.5},
@@ -277,6 +283,7 @@ function easy(): AiProfile {
     attackRatio: 2,
     economyBeats: 6,
     homeGuard: 4,
+    riceRaiders: 0,
     // A player who throws an army away against it is not punished for it.
     lossBelief: 0,
     // The simple choices, and always the same: no stipend to plan for, and
@@ -338,6 +345,7 @@ function hard(): AiProfile {
     maxForts: 5,
     winterRice: 40,
     autumnStrike: true,
+    riceRaiders: 3,
     // Whoever it saw fall is gone, and it storms the walls they left before
     // they are filled again.
     lossBelief: 1,

@@ -79,9 +79,6 @@ export type ObjectiveGoal = (
   | {kind: 'prestige'; count: number}
   /** Every other seat out of the running. */
   | {kind: 'rivalsBeaten'}
-  /** The player's soldiers have carried off this much rice from other
-   * seats' granaries (systems/plunder.ts). */
-  | {kind: 'plundered'; count: number}
   /** The mission has gone on until this tick, with the player still in
    * it. */
   | {kind: 'survive'; until: number}
@@ -105,8 +102,9 @@ export type ObjectiveGoal = (
 export type FailRule =
   /** Fewer of the player's soldiers alive than this. */
   | {kind: 'soldiersBelow'; count: number}
-  /** This much rice has been carried off from the player's granaries. */
-  | {kind: 'plunderLost'; count: number}
+  /** A seat's stores hold this much of a good: what its raids have brought
+   * home, where it has no other way to come by it (systems/plunder.ts). */
+  | {kind: 'seatStores'; seat: number; good: GoodId; count: number}
   /** A seat the player was to spare is out of the match. */
   | {kind: 'seatFell'; seat: number};
 
@@ -177,8 +175,9 @@ export interface MissionSetup extends Band {
   /** The whole of the headquarters' opening stock. */
   stock?: Readonly<GoodAmounts>;
   buildings?: readonly PrebuiltBuilding[];
-  /** No headquarters: a band in the open, with what it carries. Conquest
-   * cannot put such a seat out (systems/conquest.ts). */
+  /** No headquarters: a band in the open, with what it carries, and at
+   * most a store to bring what it takes home to. Conquest cannot put such a
+   * seat out (systems/conquest.ts). */
   camp?: true;
 }
 
@@ -199,8 +198,9 @@ export interface MissionSeat {
   /** The seats a hunter marches on: each of its soldiers on whichever is
    * nearest to him. The player's, where not said. */
   prey?: readonly number[];
-  /** A hunter that comes for the rice in its prey's granaries, and stands
-   * at them while there is any (systems/plunder.ts). */
+  /** A hunter that comes for its prey's rice and nothing else: it raids
+   * the paddies and stores that have any (systems/plunder.ts), for as long
+   * as any has. */
   loots?: boolean;
 }
 
@@ -240,10 +240,9 @@ export interface MissionDef {
   rivals?: Readonly<Record<number, MissionSetup>>;
   /** Pairs of seats that do each other no harm (systems/peace.ts). */
   truces?: readonly (readonly [number, number])[];
-  /** Soldiers at an enemy granary carry its rice off (systems/plunder.ts),
-   * and nobody strikes anybody who cannot fight (systems/peace.ts): a raid
-   * is for rice. */
-  plunder?: true;
+  /** Nobody strikes anybody who cannot fight (systems/peace.ts): the
+   * mission is about raids, and a raid is for rice. */
+  sparesCivilians?: true;
   script?: readonly ScriptStep[];
   fails?: readonly MissionFail[];
   /** Loads the authored map, as its own chunk. */

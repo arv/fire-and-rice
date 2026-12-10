@@ -19,7 +19,6 @@ import {NO_ID} from '../ids/types.ts';
 import type {GoodId, Owner} from '../ids/types.ts';
 import {isDead, type World} from '../world.ts';
 import {flowSlice} from './history.ts';
-import {plunderLost, plunderTaken} from './plunder.ts';
 import {populationOf} from './population.ts';
 import {countsAsDefeated} from './submission.ts';
 import {getSlice} from './system.ts';
@@ -38,10 +37,14 @@ function standingBuildings(world: World, type: number): number {
   return n;
 }
 
-function stored(world: World, good: GoodId): number {
+function stored(
+  world: World,
+  good: GoodId,
+  owner: Owner = MISSION_SEAT,
+): number {
   let n = 0;
   for (const b of world.buildings.values()) {
-    if (b.owner !== MISSION_SEAT || b.dead) continue;
+    if (b.owner !== owner || b.dead) continue;
     for (const [id, amount] of goodEntries(b.stock)) {
       if (id === good) n += amount;
     }
@@ -113,8 +116,6 @@ function measure(world: World, goal: ObjectiveGoal): Progress {
         want: rivals.length,
       };
     }
-    case 'plundered':
-      return {have: plunderTaken(world, MISSION_SEAT), want: goal.count};
     case 'survive': {
       // Counted in seconds, so that the screen can say how long is left.
       const from = missionDef(world.missionId)?.startTick ?? 0;
@@ -178,8 +179,8 @@ export function hasFailed(world: World, rule: FailRule): boolean {
   switch (rule.kind) {
     case 'soldiersBelow':
       return soldiers(world, undefined) < rule.count;
-    case 'plunderLost':
-      return plunderLost(world, MISSION_SEAT) >= rule.count;
+    case 'seatStores':
+      return stored(world, rule.good, rule.seat) >= rule.count;
     case 'seatFell':
       return world.players[rule.seat]?.alive === false;
   }

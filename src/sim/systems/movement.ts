@@ -132,11 +132,14 @@ function follow(world: World, horse: Unit, leader: Unit): void {
 }
 
 /** A person with something in their arms: a carrier with a good, a
- * gatherer bringing it home, a new worker with a tool. */
+ * gatherer bringing it home, a new worker with a tool, a soldier with the
+ * rice it took in a raid (plunder.ts). */
 function isLoaded(unit: Unit): boolean {
   return (
     isLaden(unit) &&
-    (unit.kind === UnitTypeId.settler || unit.kind === UnitTypeId.worker)
+    (unit.kind === UnitTypeId.settler ||
+      unit.kind === UnitTypeId.worker ||
+      unitDef(unit.kind).soldier)
   );
 }
 

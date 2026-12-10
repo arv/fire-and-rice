@@ -64,9 +64,12 @@ export function mayStrike(
   // Boats keep out of fights: nobody may harm one (guess).
   if (target.kind === UnitTypeId.boat) return false;
   if (atPeace(world, attacker, target.owner)) return false;
-  // A raid is for rice (defs/missions.ts, `plunder`): where a mission has
-  // them, nobody is struck who cannot fight.
-  if (!unitDef(target.kind).soldier && missionDef(world.missionId)?.plunder) {
+  // A raid is for rice: where a mission says so (defs/missions.ts,
+  // `sparesCivilians`), nobody is struck who cannot fight.
+  if (
+    !unitDef(target.kind).soldier &&
+    missionDef(world.missionId)?.sparesCivilians
+  ) {
     return false;
   }
   if (lordOf(world, attacker) === NO_ID) return true;

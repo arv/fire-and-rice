@@ -58,9 +58,9 @@ export const SYSTEMS: readonly System[] = [
   marketSystem(),
   harbourSystem(),
   combatSystem(),
-  // After the fighting: only hands that have nobody to fight carry rice off.
-  plunderSystem(),
   movementSystem(),
+  // On arrival, before a unit that is done takes its next queued leg.
+  plunderSystem(),
   ordersSystem(),
   victorySystem(),
   // Last, so that they read the tick as it ended.

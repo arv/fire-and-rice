@@ -31,6 +31,7 @@ import {
   type Weights,
 } from './cloth.ts';
 import {face, type Beard} from './face.ts';
+import {head as roundHead} from './head.ts';
 
 /** What a villager wears. Colours are 0xRRGGBB. */
 export interface Outfit {
@@ -160,7 +161,9 @@ function build(p: THREE.Vector3, part: Part): void {
     // The head, about its joint, and the neck run into it.
     const k = lerp(1, HEAD, smoothstep(p.y, 1.5, 1.57));
     p.set(p.x * k, 1.569 + (p.y - 1.569) * k, -0.005 + (p.z + 0.005) * k);
-    if (p.y < 1.56) p.x *= 1.12;
+    // The collar stands wide of the neck; the neck's own top stays inside
+    // the head made for it (head.ts).
+    if (p.y < 1.56 && part !== 'skin' && part !== 'scalp') p.x *= 1.12;
     return;
   }
   if (x > SHOULDER + 0.04 && p.y > 1.2) {
@@ -301,8 +304,19 @@ export function dress(
   const bare = (side: number): boolean =>
     wears.coat === 'vest' || (wears.coat === 'oneSleeve' && side < 0);
 
+  // The head is made here (head.ts): the pack's own goes, down to where its
+  // neck starts to bend.
+  const headBone = bone('head');
+  const ofHead = (j: number): boolean => {
+    const [first] = corners[j]!.weights;
+    return first![0] === headBone && first![1] > 0.99;
+  };
+  const head = roundHead(sheets.skin, only('head'), (at, hair) =>
+    skinColour(at, wears, hair),
+  );
+  face(sheets.skin, head, wears, only('head'), at => skinColour(at, wears, 0));
+
   // The body itself.
-  const head: THREE.Vector3[][] = [];
   const trunk: THREE.Vector3[][] = [];
   const index = source.index!;
   for (let i = 0; i < index.count; i += 3) {
@@ -317,6 +331,7 @@ export function dress(
     const y = mid(j => corners[j]!.at.y);
     // The pack's brows and eyes are bars, and read as dark glasses.
     if (part === 'belt' || part === 'brow' || part === 'eye') continue;
+    if ((part === 'skin' || part === 'scalp') && ids.every(ofHead)) continue;
     const onArm = Math.abs(x) > SHOULDER && y > 1.2;
     const isCoat =
       part === 'coat' || part === 'collar' || (part === 'white' && y > 1);
@@ -362,7 +377,12 @@ export function dress(
       switch (part) {
         case 'skin':
         case 'scalp':
-          colour = skinColour(part, at, wears);
+          colour = skinColour(
+            at,
+            wears,
+            // Cropped hair runs down the nape.
+            part === 'scalp' ? under(at.z, 0.03, -0.02) : 0,
+          );
           break;
         case 'coat':
           colour = tone(dyed, lerp(0.74, 1.08, smoothstep(at.y, 1, 1.42)));
@@ -394,11 +414,8 @@ export function dress(
           ? sheets.skin
           : sheets.cloth;
     into.triangle(points[0]!, points[1]!, points[2]!);
-    if (into === sheets.skin && y > 1.54) head.push(points.map(p => p.at));
     if (isCoat) trunk.push(points.map(p => p.at));
   }
-  face(sheets.skin, head, wears, only('head'));
-
   // Arms bare to the shoulder.
   for (const side of [-1, 1]) {
     if (!bare(side)) continue;
@@ -515,25 +532,39 @@ export function dress(
   return {meshes};
 }
 
-function skinColour(part: Part, at: THREE.Vector3, wears: Wears): THREE.Color {
+/** The skin at a place, `hair` of it under cropped hair. */
+function skinColour(
+  at: THREE.Vector3,
+  wears: Wears,
+  hair: number,
+): THREE.Color {
   const colour = tone(wears.skin, 1);
-  if (part === 'scalp') {
-    // Cropped hair over the skull and the nape.
-    const crop = Math.max(
-      smoothstep(at.y, 1.71, 1.75),
-      under(at.z, 0.03, -0.02),
-    );
-    colour.lerp(new THREE.Color(wears.hair), 0.94 * crop);
-  }
+  colour.lerp(new THREE.Color(wears.hair), 0.94 * hair);
   if (at.y > 1.5 && Math.abs(at.x) < 0.2) {
-    // A face lit from over it, ruddy on the cheeks and dark under the jaw.
-    const cheek =
-      Math.exp(-(((at.y - 1.645) / 0.035) ** 2)) * smoothstep(at.z, 0.03, 0.1);
-    colour.lerp(new THREE.Color(0xb5573a), 0.3 * cheek);
-    const jaw = under(at.y, 1.63, 1.58) * smoothstep(at.z, -0.02, 0.06);
-    colour.lerp(new THREE.Color(0x5a3d2e), 0.3 * jaw);
+    // A face lit from over it and weathered: a little colour on the
+    // cheekbones, shade in the cheeks under them, and dark under the jaw.
+    const bump = (v: number, to: number, wide: number): number =>
+      Math.exp(-(((v - to) / wide) ** 2));
+    const side = Math.abs(at.x);
+    const front = smoothstep(at.z, 0.03, 0.1);
+    const cheek = bump(at.y, 1.64, 0.022) * bump(side, 0.067, 0.03) * front;
+    colour.lerp(new THREE.Color(0xa8553a), 0.12 * cheek);
+    const hollow = bump(at.y, 1.598, 0.024) * bump(side, 0.058, 0.022) * front;
+    colour.lerp(tone(wears.skin, 0.62), 0.4 * hollow);
+    // The eyes lie in the shade of the brow.
+    const socket = bump(side, 0.044, 0.027) * bump(at.y, 1.674, 0.014) * front;
+    colour.lerp(tone(wears.skin, 0.45), 0.58 * socket);
+    // A shaven jaw and lip, never quite clean.
+    const shaven =
+      under(at.y, 1.61, 1.582) *
+      smoothstep(at.y, 1.5, 1.52) *
+      smoothstep(at.z, 0, 0.06) *
+      (1 - hair);
+    colour.lerp(new THREE.Color(0x2e2925), 0.17 * shaven);
+    const jaw = under(at.y, 1.528, 1.503) * smoothstep(at.z, -0.02, 0.06);
+    colour.lerp(new THREE.Color(0x5a3d2e), 0.18 * jaw);
     return colour.multiplyScalar(
-      lerp(0.62, 1.14, smoothstep(at.y, 1.51, 1.65)),
+      lerp(0.92, 1.06, smoothstep(at.y, 1.49, 1.54)),
     );
   }
   // Hands that have worked.

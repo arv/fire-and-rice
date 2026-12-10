@@ -45,6 +45,7 @@ export type Milestone =
   | 'castle'
   | 'firstAttack'
   | 'firstBuildingRazed'
+  | 'firstSoldierLost'
   | 'defeated';
 
 export interface SeatRecord {
@@ -54,6 +55,11 @@ export interface SeatRecord {
   /** Buildings it lost to the others. */
   lost: number;
   soldiersLost: number;
+  /** Rice its soldiers took up in raids, set down in its stores, and
+   * dropped where they were killed. */
+  riceTaken: number;
+  riceHome: number;
+  riceDropped: number;
   /** Times its headquarters ran out of rice. */
   famines: number;
   /** Counts of samples by building type name and status, finished buildings
@@ -91,6 +97,9 @@ export function createMatch(setup: MatchSetup): AiMatch {
     retreats: 0,
     lost: 0,
     soldiersLost: 0,
+    riceTaken: 0,
+    riceHome: 0,
+    riceDropped: 0,
     famines: 0,
     statuses: new Map(),
   }));
@@ -114,6 +123,8 @@ export function createMatch(setup: MatchSetup): AiMatch {
   let ai = new AiSeats(world, brainFor);
   const firstId = world.nextId;
   const fallen = new Set<number>();
+  /** What each soldier had in its hands at the last look. */
+  const held = new Map<number, number>();
 
   const watch = (): void => {
     for (const event of world.pendingEvents) {
@@ -131,10 +142,23 @@ export function createMatch(setup: MatchSetup): AiMatch {
       }
     }
     for (const u of world.units.values()) {
+      if (unitDef(u.kind).soldier) {
+        // A soldier carries only what it took in a raid: more is taken, less
+        // is set down at home, or dropped where it fell.
+        const now = u.carryCount;
+        const was = held.get(u.id) ?? 0;
+        const record = seats[u.owner]!;
+        if (now > was) record.riceTaken += now - was;
+        else if (now < was && isDead(u)) record.riceDropped += was - now;
+        else if (now < was) record.riceHome += was - now;
+        if (now > 0) held.set(u.id, now);
+        else held.delete(u.id);
+      }
       if (isDead(u)) {
         if (unitDef(u.kind).soldier && !fallen.has(u.id)) {
           fallen.add(u.id);
           seats[u.owner]!.soldiersLost++;
+          reach(u.owner, 'firstSoldierLost');
         }
       } else if (u.id >= firstId && u.kind === UnitType.settler) {
         reach(u.owner, 'firstRecruit');

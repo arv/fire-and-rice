@@ -28,10 +28,12 @@ async function mapOf(module: Promise<{default: MapFile}>): Promise<MapFile> {
 const NEVER = Number.MAX_SAFE_INTEGER;
 
 /** A village that keeps to itself: it raises nothing new, arms nobody and
- * sends nobody out. It still turns out to defend what it has. */
+ * sends nobody out, for rice or for anything. It still turns out to defend
+ * what it has. */
 const KEEPS_HOME: Partial<AiProfile> = {
   buildOrder: [],
   armyMax: 0,
+  riceRaiders: 0,
   earliestAttackTick: NEVER,
   fortFromTick: NEVER,
   castleFromTick: NEVER,
@@ -58,6 +60,9 @@ const KUROSE_FARMS: readonly PrebuiltBuilding[] = [
 ];
 /** Where the hideout lies from Kurose's headquarters, and Kurose from it. */
 const HIDEOUT = {dx: 47, dy: 47};
+/** The band's rice store at the hideout, counted from it: where a raid's
+ * rice is brought home to, whoever's band it is (chapters 1 and 5). */
+const CACHE: PrebuiltBuilding = {type: B.granary, dx: 4, dy: -3};
 
 /* What a seat may build, chapter by chapter. The raid has no town at all. */
 const HOLLOW_ALLOWS: readonly BuildingTypeId[] = [
@@ -89,6 +94,10 @@ const EVERYTHING: readonly BuildingTypeId[] = BUILDING_DEFS.filter(
   d => d.buildable,
 ).map(d => d.id);
 
+/** The rice the band has to bring home for the raid to have been worth
+ * it. */
+const RICE_TO_TAKE = 40;
+
 /** The lord's riders come back from the hunt by the north road, 22 tiles
  * above the village, and make for the band wherever it is. */
 const riders = (after: number, samurai: number, line: number): ScriptStep => ({
@@ -98,9 +107,10 @@ const riders = (after: number, samurai: number, line: number): ScriptStep => ({
 });
 
 /**
- * Chapter 1. A game with no town in it: fourteen men, two granaries to break
- * open, and the way home. The village defends itself, and its lord's riders
- * come back from the hunt before long.
+ * Chapter 1. A game with no town in it: fourteen men, a village's rice to
+ * raid (systems/plunder.ts) and a store in the hills to carry it home to,
+ * two bags a man. The village defends itself, and its lord's riders come
+ * back from the hunt before long.
  */
 const RAID: MissionDef = {
   key: 'crow-raid',
@@ -108,8 +118,8 @@ const RAID: MissionDef = {
   name: 'Other People’s Rice',
   tagline: 'A night raid. No town, no carriers: fourteen men and a way home.',
   briefing:
-    'You have no town here: only the band. Stand your men at Kurose’s two granaries and they carry the rice off; then get home to the hideout. ' +
-    'Men who are fighting carry nothing. Spears set in a wall stop riders. Each musketeer has three shots and no more.',
+    'You have no town here: only the band, and a store at the hideout. Press R and click one of Kurose’s granaries once it is in sight: each man takes two bags of rice and carries them home. ' +
+    'A man with rice on his back walks slowly and fights nobody, and if he is killed the rice is lost: keep some hands free to guard the road. Each musketeer has three shots and no more.',
   seed: 101,
   players: [
     {kind: PlayerKind.human},
@@ -131,12 +141,18 @@ const RAID: MissionDef = {
   // riders have no ground of their own.
   starts: [1, 0, 0],
   truces: [[1, 2]],
-  plunder: true,
+  sparesCivilians: true,
   // Autumn: the paddies are being reaped as the band comes down.
   startTick: 2 * SEASON_TICKS + seconds(20),
   conquestOnly: true,
   allows: [],
-  setup: {camp: true, ashigaru: 10, musketeers: 3, samurai: 1},
+  setup: {
+    camp: true,
+    ashigaru: 10,
+    musketeers: 3,
+    samurai: 1,
+    buildings: [CACHE],
+  },
   rivals: {
     1: {
       settlers: 16,
@@ -169,16 +185,10 @@ const RAID: MissionDef = {
   loadMap: () => mapOf(import('./maps/kurose.ts')),
   objectives: [
     {
-      label: 'Carry off 50 rice',
+      label: 'Bring 40 rice home to the hideout',
       advice:
-        'The two granaries stand out by the paddies and hold 30 each. The more men at the wall, the faster it goes. The fort’s men will come out for you.',
-      goal: {kind: 'plundered', count: 50},
-    },
-    {
-      label: 'Bring 6 of the band home to the hideout',
-      advice:
-        'Back the way you came, to where you set out. Riders are faster than men on foot: turn and set the spears.',
-      goal: {kind: 'gathered', dx: 0, dy: 0, radius: 7, count: 6, after: 0},
+        'The two granaries stand out by the paddies and hold 30 each. Two bags a man: it takes more than one trip. The fort’s men will come out for you, and riders are faster than men on foot.',
+      goal: {kind: 'stored', good: G.rice, count: RICE_TO_TAKE},
     },
   ],
   fails: [
@@ -524,7 +534,8 @@ const STUBBORN: MissionDef = {
   fails: [{label: 'Hinoki falls', rule: {kind: 'seatFell', seat: 1}}],
 };
 
-/** The rice the band may carry off before the village cannot go on. */
+/** The rice the band may get home to its store before the village cannot
+ * go on. */
 const RICE_TO_LOSE = 60;
 
 /** The band's raid on the harvest of the chapter's nth autumn: down from
@@ -557,8 +568,8 @@ const HARVEST: MissionDef = {
   name: 'The Crow’s Harvest',
   tagline: 'The first raid, from the other side. Keep the granaries.',
   briefing:
-    'Kurose is yours now, and the whole game with it. The band in the hills comes for the granaries at every harvest, the way you once did: ' +
-    'its men stand at the wall and the rice goes. Bring the harvest in, lose fewer than 60 rice to them, and end it at their camp.',
+    'Kurose is yours now, and the whole game with it. The band in the hills comes for the rice at every harvest, the way you once did: ' +
+    'two bags a man from the paddies and the granaries, and home with it. A raider killed on the road drops his rice for you. Bring the harvest in, keep them from getting 60 rice home, and end it at their camp.',
   seed: 105,
   players: [
     {kind: PlayerKind.human},
@@ -569,7 +580,7 @@ const HARVEST: MissionDef = {
       difficulty: D.easy,
       profile: {...KEEPS_HOME, armyMax: 7, maxForts: 1},
     },
-    // The band's raiders, who come for the granaries and nothing else.
+    // The band's raiders, who come for the rice and nothing else.
     {
       kind: PlayerKind.ai,
       name: 'The band’s raiders',
@@ -580,7 +591,7 @@ const HARVEST: MissionDef = {
   ],
   starts: [0, 1, 1],
   truces: [[1, 2]],
-  plunder: true,
+  sparesCivilians: true,
   // Summer: the first harvest, and the first raid, are a season off.
   startTick: SEASON_TICKS,
   conquestOnly: true,
@@ -616,7 +627,12 @@ const HARVEST: MissionDef = {
       {type: B.ironSandPit, dx: 17, dy: -8},
     ],
   },
-  rivals: {1: {settlers: 14, ashigaru: 6}, 2: {camp: true}},
+  // The raiders bring what they take to the store the Crow's own band
+  // once filled.
+  rivals: {
+    1: {settlers: 14, ashigaru: 6},
+    2: {camp: true, buildings: [CACHE]},
+  },
   script: [
     {at: SEASON_TICKS + seconds(8), line: 0},
     // Every autumn, when the granaries are filling.
@@ -643,8 +659,8 @@ const HARVEST: MissionDef = {
   ],
   fails: [
     {
-      label: 'The band carries off 60 rice',
-      rule: {kind: 'plunderLost', count: RICE_TO_LOSE},
+      label: 'The band has 60 rice in its store at the camp',
+      rule: {kind: 'seatStores', seat: 2, good: G.rice, count: RICE_TO_LOSE},
     },
   ],
 };

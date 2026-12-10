@@ -169,6 +169,8 @@ describe('the difficulty profiles', () => {
       economyBeats: 2,
       winterRice: 0,
       autumnStrike: false,
+      // Raids for rice each autumn (Erik, 2026-12-09).
+      riceRaiders: 2,
       muskets: false,
       siege: false,
       policyOdds: {warriorClass: 0.5, freeMarkets: 0.5},
@@ -204,10 +206,11 @@ describe('the difficulty profiles', () => {
     expect(easy.economyBeats).toBeGreaterThan(normal.economyBeats);
     expect(easy.armyMax).toBeLessThan(normal.armyMax);
     expect(easy.buildOrder.length).toBeLessThan(normal.buildOrder.length);
-    // No planning for the seasons, no muskets, no siege.
+    // No planning for the seasons, no raids, no muskets, no siege.
     expect(easy).toMatchObject({
       winterRice: 0,
       autumnStrike: false,
+      riceRaiders: 0,
       muskets: false,
       siege: false,
     });
@@ -463,6 +466,45 @@ describe('Hard keeps rice for winter', () => {
   it('leaves the brewery to Normal', () => {
     expect(pauses(Difficulty.normal, minutes(18))).toBe(false);
     expect(pauses(Difficulty.normal, minutes(20))).toBe(false);
+  });
+});
+
+describe('a building whose door is full', () => {
+  /** What the brain orders seat 0's building of this type, holding `goods`
+   * at its door, paused or not, with logs to spare at the headquarters. */
+  function order(
+    type: BuildingTypeId,
+    goods: Partial<Record<number, number>>,
+    paused: boolean,
+    logs = 0,
+  ): boolean | undefined {
+    const world = field(Difficulty.normal);
+    const hq = [...world.buildings.values()].find(
+      b => b.owner === 0 && b.type === B.headquarters,
+    )!;
+    hq.stock = {[Good.log]: logs};
+    const b = put(world, type, 0, 40, 30);
+    b.outputs = {...goods};
+    b.paused = paused;
+    const c = orders(world, 6).find(
+      o => o.kind === K.setPaused && o.buildingId === b.id,
+    );
+    return c?.kind === K.setPaused ? c.paused : undefined;
+  }
+
+  it('rests where production stops, and wakes at half', () => {
+    // A kiln makes a charcoal and an ash a cycle: it stops at 7 of 8.
+    const ash = (n: number) => ({[Good.charcoal]: 1, [Good.ash]: n - 1});
+    expect(order(B.charcoalKiln, ash(6), false, 30)).toBeUndefined();
+    expect(order(B.charcoalKiln, ash(7), false, 30)).toBe(true);
+    // Paused, it stays so until the door is down to half.
+    expect(order(B.charcoalKiln, ash(5), true, 30)).toBeUndefined();
+    expect(order(B.charcoalKiln, ash(4), true, 30)).toBe(false);
+  });
+
+  it('leaves one that takes no inputs to work as soon as a cycle fits', () => {
+    // Resting a woodcutter frees nothing; it stops on its own at 8.
+    expect(order(B.woodcutter, {[Good.log]: 8}, false)).toBeUndefined();
   });
 });
 

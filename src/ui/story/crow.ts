@@ -58,7 +58,7 @@ export const CROW_STORY: Readonly<Record<string, ChapterStory>> = {
       },
     ],
     won: [
-      'Fifty sacks and half a night’s walk. In the hideout they sang until morning.',
+      'Forty sacks, two to a back, and half a night’s walk. In the hideout they sang until morning.',
       'An old woman had stood on the paddy dike the whole time and never run. “Thieves,” she said as I passed her, “always think rice comes from granaries.” I laughed. It was a good line. It kept me awake for a week.',
     ],
     lost: 'The riders left what remained of the band along the north road. The crows had the rest, which somebody must have found funny.',
@@ -183,7 +183,7 @@ export const CROW_STORY: Readonly<Record<string, ChapterStory>> = {
       },
       {
         who: KANE,
-        text: 'There, by the paddies: men at the granary walls with sacks. Now you know what it looks like from this side.',
+        text: 'There, by the paddies: men at the granary doors, two sacks to a back. Now you know what it looks like from this side.',
       },
       {
         who: TSUNA,

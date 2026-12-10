@@ -46,11 +46,45 @@
   const box = r =>
     [r.x, r.y, r.width, r.height].map(n => Math.round(n * 10) / 10);
   const column = () => document.querySelector('#ui .alerts');
-  const letGo = el => {
+  // Only the cards slide: a column that moved or was narrowed or widened
+  // was pushed, and what moved with it counts. Its height is the cards':
+  // a fold shortens it. Watched every frame, so that a move is judged by
+  // where the column was when it happened, not by the last sample.
+  const columnMoves = [];
+  let columnAt = null;
+  const watchColumn = () => {
+    const col = column();
+    const r = col?.getBoundingClientRect();
+    const at = r === undefined ? null : [r.left, r.top, r.width];
+    if (
+      at !== null &&
+      columnAt !== null &&
+      at.some((n, i) => Math.abs(n - columnAt[i]) >= 0.6)
+    )
+      columnMoves.push(performance.now());
+    columnAt = at;
+    requestAnimationFrame(watchColumn);
+  };
+  requestAnimationFrame(watchColumn);
+  // Still from `from` to `to`. A move is seen at the frame after the one
+  // it happened in, and a software-rendered frame can take a few hundred
+  // milliseconds.
+  const columnStill = (from, to) =>
+    !columnMoves.some(m => m >= from - 50 && m <= to + 500);
+  // Whether it was let go waits on the column's moves, which are seen a
+  // frame or more late: read when the report is.
+  const withLetGo = (record, loose, from, to) =>
+    Object.defineProperty(record, 'letGo', {
+      enumerable: true,
+      get: () => loose && columnStill(from, to),
+    });
+  // A card of the column, the column not held.
+  const cardLoose = el => {
     const col = column();
     return (
       col !== null &&
       el?.nodeType === 1 &&
+      el !== col &&
       col.contains(el) &&
       !col.matches(':hover, :focus-within')
     );
@@ -58,19 +92,23 @@
   try {
     new PerformanceObserver(list => {
       for (const e of list.getEntries()) {
-        state.layoutShifts.push({
+        const shift = {
           t: Math.round(e.startTime),
           phase: state.phase,
           value: +e.value.toFixed(5),
           recentInput: e.hadRecentInput,
-          letGo:
-            (e.sources ?? []).length > 0 && e.sources.every(s => letGo(s.node)),
           sources: (e.sources ?? []).map(s => ({
             node: describe(s.node),
             from: box(s.previousRect),
             to: box(s.currentRect),
           })),
-        });
+        };
+        const loose =
+          (e.sources ?? []).length > 0 &&
+          e.sources.every(s => cardLoose(s.node));
+        state.layoutShifts.push(
+          withLetGo(shift, loose, e.startTime, e.startTime),
+        );
       }
     }).observe({type: 'layout-shift', buffered: true});
   } catch {}
@@ -105,7 +143,9 @@
     return parts.join(' ');
   };
   const lastTransforms = new WeakMap();
+  let sampledAt = performance.now();
   const sample = () => {
+    const at = performance.now();
     for (const el of document.querySelectorAll(WATCH)) {
       if (skip(el)) continue;
       const r = el.getBoundingClientRect();
@@ -122,15 +162,16 @@
       const d = now.map((n, i) => n - was[i]);
       if (d.every(n => Math.abs(n) < 0.6)) continue;
       if (t === null || tWas === null || t !== tWas) continue;
-      state.moves.push({
-        t: Math.round(performance.now()),
+      const move = {
+        t: Math.round(at),
         phase: state.phase,
         el: describe(el),
-        letGo: letGo(el),
         from: was,
         to: now,
-      });
+      };
+      state.moves.push(withLetGo(move, cardLoose(el), sampledAt, at));
     }
+    sampledAt = at;
   };
   setInterval(sample, 100);
   state.sample = sample;

@@ -6,7 +6,10 @@ import type {Footprint} from '../footprint.ts';
 import {footprintOf} from '../footprint.ts';
 import * as State from '../ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../ids/buildingTypeIdEnum.ts';
-import type {BuildingTypeId as BuildingType} from '../ids/types.ts';
+import type {
+  BuildingState,
+  BuildingTypeId as BuildingType,
+} from '../ids/types.ts';
 import * as UnitTypeId from '../ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../ids/upgradeIdEnum.ts';
 import type {Unit, World} from '../world.ts';
@@ -15,6 +18,19 @@ import type {Unit, World} from '../world.ts';
 export function isAttackable(b: {type: BuildingType}): boolean {
   return (
     b.type === BuildingTypeId.headquarters || buildingDef(b.type).garrison > 0
+  );
+}
+
+/** What a raid for rice may be sent at: a built paddy, for what is stacked
+ * at its door, or a built store, for what it holds (plunder.ts). */
+export function isRaidable(b: {
+  type: BuildingType;
+  state: BuildingState;
+}): boolean {
+  return (
+    b.state === State.built &&
+    (b.type === BuildingTypeId.ricePaddy ||
+      buildingDef(b.type).store !== 'none')
   );
 }
 

@@ -151,13 +151,18 @@
  * stipends fallen into arrears, and as spring comes the year's rice. New
  * slices hold what has not been told yet and the tally's counts.
  *
- * 141: the story campaign (sim/defs/crow.ts). A mission can script arrivals
- * and a levy, give a seat a band with no town, and allow plunder: soldiers
- * at an enemy granary carry its rice off, and nobody there strikes whoever
- * cannot fight. Matches that are no such mission tick as before, but three
- * new slices (plunder's tallies) are in every world's hash.
+ * 141: raids for rice. A new order, `plunder` (31), sends soldiers to a
+ * rival's paddy or store to take up its rice, two bags each, and bring it
+ * home; a soldier with rice on its back walks at a loaded pace, and one
+ * killed drops it for the seat that killed it. The computer seat at Normal
+ * and Hard sends a party each autumn, and runs raiders with its rice down.
+ *
+ * 142: the story campaign (sim/defs/crow.ts). A mission can script arrivals
+ * and a levy, give a seat a band with no town, open two seats in a truce,
+ * and spare whoever cannot fight. A new system (scenario.ts) runs a mission's
+ * script. Matches that are no such mission tick as before.
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 141;
+export const REPLAY_VERSION = 142;
