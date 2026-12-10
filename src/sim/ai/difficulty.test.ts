@@ -493,19 +493,18 @@ describe('a building whose door is full', () => {
   }
 
   it('rests where production stops, and wakes at half', () => {
-    // A woodcutter makes one log a cycle: full at its cap of 8.
-    expect(order(B.woodcutter, {[Good.log]: 7}, false)).toBeUndefined();
-    expect(order(B.woodcutter, {[Good.log]: 8}, false)).toBe(true);
-    // Paused, it stays so until the door is down to half.
-    expect(order(B.woodcutter, {[Good.log]: 5}, true)).toBeUndefined();
-    expect(order(B.woodcutter, {[Good.log]: 4}, true)).toBe(false);
-  });
-
-  it('counts both goods of a two-good cycle', () => {
-    // A kiln makes a charcoal and an ash a cycle: it stops at 7.
+    // A kiln makes a charcoal and an ash a cycle: it stops at 7 of 8.
     const ash = (n: number) => ({[Good.charcoal]: 1, [Good.ash]: n - 1});
     expect(order(B.charcoalKiln, ash(6), false, 30)).toBeUndefined();
     expect(order(B.charcoalKiln, ash(7), false, 30)).toBe(true);
+    // Paused, it stays so until the door is down to half.
+    expect(order(B.charcoalKiln, ash(5), true, 30)).toBeUndefined();
+    expect(order(B.charcoalKiln, ash(4), true, 30)).toBe(false);
+  });
+
+  it('leaves one that takes no inputs to work as soon as a cycle fits', () => {
+    // Resting a woodcutter frees nothing; it stops on its own at 8.
+    expect(order(B.woodcutter, {[Good.log]: 8}, false)).toBeUndefined();
   });
 });
 
