@@ -15,7 +15,9 @@ import * as Difficulty from '../ids/difficultyEnum.ts';
 import * as PlayerKind from '../ids/playerKindEnum.ts';
 import type {BuildingTypeId, DifficultyId} from '../ids/types.ts';
 import * as U from '../ids/unitTypeIdEnum.ts';
+import {bowmenSlice} from '../systems/bowmen.ts';
 import {enterGarrison} from '../systems/garrisons.ts';
+import {getSlice} from '../systems/system.ts';
 import {bareWorld, lookOver} from '../testUtils.ts';
 import {tickWorld} from '../tick.ts';
 import {
@@ -370,6 +372,29 @@ describe('the computer keeping out of fights nobody chose', () => {
     put(world, B.woodcutter, 0, 60, 30);
     muster(world, 1, 66, 34, 3);
     expect(orders(world).some(c => c.kind === K.attackMove)).toBe(false);
+  });
+
+  it('sends nobody to shelter in a watchtower whose bows are manned', () => {
+    const sheltered = (manned: boolean): boolean => {
+      const world = field();
+      const b = put(world, B.watchtower, 0, 34, 30);
+      const [hurt] = muster(world, 0, 33, 34, 1);
+      const u = world.units.get(hurt!)!;
+      u.hp = u.maxHp * 0.3;
+      if (manned) {
+        for (const x of [36, 37]) {
+          const w = spawnUnit(world, U.worker, 0, x + 0.5, 33.5);
+          getSlice(world, bowmenSlice).set(w.id, b.id);
+        }
+      }
+      return orders(world).some(
+        c => c.kind === K.garrison && c.buildingId === b.id,
+      );
+    };
+    // With its places free it goes in; with workers at both bows it is
+    // turned away at the door (hasRoom), so it is not sent.
+    expect(sheltered(false)).toBe(true);
+    expect(sheltered(true)).toBe(false);
   });
 
   it('sends nobody new into an outlying building under guard', () => {

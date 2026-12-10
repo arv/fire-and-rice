@@ -163,7 +163,10 @@
  * tower that falls kills nobody inside: its workers run to the
  * headquarters. A watchtower has 600 hit points (was 300).
  *
+ * 143: the computer counts the workers at a tower's bows against its
+ * places, so it no longer sends soldiers to shelter in a manned tower.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 142;
+export const REPLAY_VERSION = 143;
