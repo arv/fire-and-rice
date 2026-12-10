@@ -570,10 +570,13 @@ from `tools/art`.
   Realms/Northgard"). `tools/art/lib/dress.ts` takes the pack's thin body in
   one set of clothes and gives it a sturdier build on the same skeleton,
   bigger head and hands, a coat with a skirt to it, a sash, wound shins, and
-  painted light and dark; `face.ts` gives it a face, and `headwear.ts` plaited
-  hats and head cloths. Each trade says what it wears (`outfit` in
+  painted light and dark; `head.ts` gives it a lean sculpted head in place of
+  the pack's box, `face.ts` a face on that, and `headwear.ts` plaited hats and
+  head cloths. Each trade says what it wears (`outfit` in
   `designs/units/worker.ts`). The whole coat is the owner's colour. Soldiers
-  still have the pack's look.
+  are dressed the same way, with armour over the coat (`armour.ts`); what the
+  pack made for its own wider head, such as hair and the samurai's helmet, is
+  drawn in to fit (`squeeze` on an item).
 - **Soldiers fly a banner half again as big** as first designed, and both
   horses' saddle cloths take the owner's colour (Erik, 2026-12-01). Their
   navy clothing stays. Health bars sit over the banners.

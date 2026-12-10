@@ -169,7 +169,10 @@ function hat(name: string, y: number, scale = 1, surface?: Surface): Item {
 
 /** The pack's hair is untinted white as exported, so it is painted dark. */
 function hair(name: string): Item {
-  return piece(name, 'head', [0, 0.05, 0.01], {surface: 'charred'});
+  return {
+    ...piece(name, 'head', [0, 0.05, 0.01], {surface: 'charred'}),
+    squeeze: 0.82,
+  };
 }
 
 /** A hat plaited of straw: how wide, how high and how bowed its sides. */
@@ -227,7 +230,7 @@ function eboshi(height: number): Item[] {
       'charred',
       'head',
       [0, 0.14, 0.006],
-      [0.235, 0.06, 0.262],
+      [0.212, 0.06, 0.262],
       [-8, 0, 0],
     ),
     block(
@@ -839,7 +842,7 @@ const WORKERS: readonly UnitRecipe[] = [
     {hem: 0.3, trousers: 0x685e55, sash: 0x694b37},
     [
       kerchief(WHITE),
-      piece('SM_Chr_Attach_Facial_Hair_02', 'head', [0, 0.05, 0.01], {
+      piece('SM_Chr_Attach_Facial_Hair_02', 'head', [0, 0.008, 0.012], {
         surface: 'stone',
       }),
       // Its cup ahead of the hand and level.

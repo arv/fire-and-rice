@@ -55,6 +55,10 @@ export interface Item {
   /** Degrees about x, y and z, in the character's space. */
   rotate?: Vec3;
   scale?: number;
+  /** How much of its width it keeps along its own x, which is from side to
+   * side for a piece that is not turned (`rotate`): what the pack made for
+   * its own wide head, drawn in to the one a villager has (lib/head.ts). */
+  squeeze?: number;
   surface?: Surface;
   /** Cuts off the piece's loose parts that nowhere reach above this height,
    * in the piece's own metres (lib/trim.ts). */

@@ -120,10 +120,10 @@ function kasa({
   const cord = shade(0x4a2c20, 1);
   for (const side of [-1, 1]) {
     const run = [
-      [0.104, 0.14, 0.02],
-      [0.1, 0.04, 0.045],
-      [0.066, -0.03, 0.075],
-      [0, -0.052, 0.088],
+      [0.095, 0.14, 0.02],
+      [0.09, 0.04, 0.045],
+      [0.052, -0.032, 0.1],
+      [0, -0.064, 0.097],
     ].map(([x, y, z]) => new THREE.Vector3(x! * side, y!, z!));
     const flat = (p: THREE.Vector3, d: number): Point => ({
       at: new THREE.Vector3(p.x, p.y, p.z + d),
@@ -140,6 +140,10 @@ function kasa({
 
 /** A skull is squarer than a circle. */
 const square = (v: number): number => Math.sign(v) * Math.abs(v) ** 0.72;
+/** And narrower from ear to ear than from brow to nape (head.ts): how much
+ * of a cloth's reach to the front is its reach to the side, at a height over
+ * the head's joint. Down at the collar it is as wide as it is deep. */
+const narrow = (y: number): number => 1 - 0.21 * smooth(-0.05, 0.01, y);
 
 function headCloth({colour, band}: HeadCloth): THREE.Object3D {
   const sheet = new Sheet();
@@ -160,7 +164,7 @@ function headCloth({colour, band}: HeadCloth): THREE.Object3D {
       const fold = Math.sin(a * 5 + y * 40) * 0.0035;
       return {
         at: new THREE.Vector3(
-          square(Math.sin(a)) * (0.126 * r + out + fold),
+          square(Math.sin(a)) * (0.126 * r + out + fold) * narrow(h),
           h,
           square(Math.cos(a)) * (0.126 * r + out + fold) + 0.006,
         ),
@@ -247,7 +251,7 @@ function hood({colour, band}: Hood): THREE.Object3D {
       const back = (1 - Math.cos(a)) / 2;
       return {
         at: new THREE.Vector3(
-          square(Math.sin(a)) * (0.128 * r + out + fold),
+          square(Math.sin(a)) * (0.128 * r + out + fold) * narrow(y),
           y - (y < 0.12 ? 0.05 * back : 0),
           square(Math.cos(a)) * (0.13 * r + out + fold) + 0.004,
         ),

@@ -87,6 +87,7 @@ const CLOTHES: readonly [Clothes, ...Clothes[]] = [
         on: 'head',
         at: [0, 0.05, 0.01],
         surface: 'charred',
+        squeeze: 0.82,
       },
       worn({kind: 'headcloth', colour: 0xd3d9e2, band: true}),
     ],
