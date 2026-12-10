@@ -28,6 +28,7 @@ export const setMarketBuys = 27 as const;
 export const setWorkArea = 28 as const;
 export const ungarrisonAll = 29 as const;
 export const setQuarryMix = 30 as const;
+export const plunder = 31 as const;
 
 export type moveUnits = typeof moveUnits;
 export type attackMove = typeof attackMove;
@@ -57,3 +58,4 @@ export type setMarketBuys = typeof setMarketBuys;
 export type setWorkArea = typeof setWorkArea;
 export type ungarrisonAll = typeof ungarrisonAll;
 export type setQuarryMix = typeof setQuarryMix;
+export type plunder = typeof plunder;

@@ -151,7 +151,13 @@
  * stipends fallen into arrears, and as spring comes the year's rice. New
  * slices hold what has not been told yet and the tally's counts.
  *
- * 141: a watchtower keeps bows (Erik, 2026-12-10). An enemy soldier within
+ * 141: raids for rice. A new order, `plunder` (31), sends soldiers to a
+ * rival's paddy or store to take up its rice, two bags each, and bring it
+ * home; a soldier with rice on its back walks at a loaded pace, and one
+ * killed drops it for the seat that killed it. The computer seat at Normal
+ * and Hard sends a party each autumn, and runs raiders with its rice down.
+ *
+ * 142: a watchtower keeps bows (Erik, 2026-12-10). An enemy soldier within
  * 12 tiles sends the nearest workers running to it while it has places;
  * everyone inside but a musketeer shoots 12 every 2 s within 8 tiles. A
  * tower that falls kills nobody inside: its workers run to the
@@ -160,4 +166,4 @@
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 141;
+export const REPLAY_VERSION = 142;

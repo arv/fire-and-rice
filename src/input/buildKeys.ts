@@ -19,7 +19,7 @@ import * as Tab from '../sim/ids/buildMenuTabEnum.ts';
 import type {BuildMenuTab, BuildingTypeId} from '../sim/ids/types';
 
 export const BUILD_CHORD_KEY = 'B';
-/** Turns the building being placed. No order has this letter. */
+/** Turns the building being placed. Otherwise it arms a raid (orders.ts). */
 export const ROTATE_KEY = 'R';
 
 export interface BuildTab {

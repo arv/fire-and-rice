@@ -74,7 +74,7 @@ import type {
   UnitTypeId,
 } from '../sim/ids/types';
 import {playMax, playMin} from '../sim/map';
-import {isAttackable} from '../sim/systems/combatRules';
+import {isAttackable, isRaidable} from '../sim/systems/combatRules';
 import {clampWorkCentre, workCentre} from '../sim/workArea';
 import {buildingLock, menuBuildings, NOT_IN_MISSION} from '../ui/buildLock';
 import {cursorArt, type CursorName} from '../ui/cursorArt.ts';
@@ -117,7 +117,7 @@ import {
   type UnitSummary,
 } from '../ui/store';
 import {WORK_AREA_FAR_WORDS} from '../ui/tooltipText';
-import {isVassalOf} from '../ui/vassalView';
+import {isVassal, isVassalOf} from '../ui/vassalView';
 import {windowIsOpen} from '../ui/Window';
 import {aimedBuilding, workPreview, type WorkAim} from '../ui/workAreaView';
 import {
@@ -431,6 +431,7 @@ export class Controls {
     if (mode !== null) {
       if (!this.#init.canOrder || selectedUnits().length === 0) return;
       if (mode === 'volley' && this.#squad().gunners.length === 0) return;
+      if (mode === 'raid' && this.#squad().soldiers.length === 0) return;
       setBuildChord(null);
       setPlacing(null);
       setBandArm(false);
@@ -602,6 +603,7 @@ export class Controls {
       enemyId: -1,
       remembered: false,
       shelterId: -1,
+      riceId: -1,
     };
     const squad = this.#squad();
     if (secondary) {
@@ -745,7 +747,16 @@ export class Controls {
       building.state === BuildingState.built &&
       buildingDef(building.type).garrison > 0;
     const shelterId = shelter ? building.id : -1;
-    return {...tile, enemyId, remembered, shelterId};
+    // Rice is taken only from what is in sight, and a vassal takes none
+    // (sim/systems/peace.ts).
+    const rice =
+      building !== undefined &&
+      this.#isFoe(building.owner) &&
+      !isVassal(players(), myPlayerId()) &&
+      isRaidable(building) &&
+      this.#covers(building, 'visible');
+    const riceId = rice ? building.id : -1;
+    return {...tile, enemyId, remembered, shelterId, riceId};
   }
 
   /** Whether any of a building's ground is in this part of the fog: ground

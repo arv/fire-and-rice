@@ -98,3 +98,7 @@ export const SIEGE_REPAIR_PER_SECOND = 2;
 export const CASTLE_RICE_TICKS = seconds(60);
 /** An enemy soldier this near its walls besieges a castle (guess). */
 export const SIEGE_RADIUS = 10;
+
+/** Raids for rice (systems/plunder.ts): bags of rice a soldier takes up at a
+ * rival's door, a person's load (a settler carries two; guess). */
+export const RAID_CARRY = 2;

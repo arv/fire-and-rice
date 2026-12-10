@@ -23,6 +23,7 @@ import {
   CHARGE_TICKS,
   FOLDED_STEEL_START_RANK,
   MUSKET_AMMO,
+  RAID_CARRY,
   SIEGE_RADIUS,
   SPEAR_VS_MOUNTED,
   SPEAR_WALL_COUNTER,
@@ -399,6 +400,7 @@ export const ATTACK_MOVE_WORDS =
 export const MOVE_WORDS = 'Then click a spot to walk there without fighting.';
 export const PATROL_WORDS =
   'Then click the far end to walk back and forth, fighting on the way.';
+export const RAID_WORDS = `Then click a rival's rice paddy or store in sight: soldiers take ${RAID_CARRY} bags of rice each and carry them home, walking slowly while laden.`;
 export const HOLD_WORDS = 'Stay put and fight only what comes within reach.';
 export const STOP_WORDS = 'Stop walking and forget queued orders.';
 export const SEND_OUT_WORDS =

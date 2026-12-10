@@ -7,6 +7,7 @@
 import {NO_ID} from '../ids/types.ts';
 import type {EntityId} from '../ids/types.ts';
 import {
+  added,
   bool,
   dict,
   int,
@@ -62,6 +63,11 @@ export const ORDER_STATE = record({
   assaultId: int(),
   /** The building it is walking to go inside, or -1. */
   enterId: int(),
+  /** The rival building it is walking to take rice from, or -1... */
+  raidId: added(int(), NO_ID),
+  /** ...and its own store it is bringing what it carries to, or -1
+   * (plunder.ts). */
+  stashId: added(int(), NO_ID),
   /** The tile it is to volley at once it is in range, or -1. */
   volleyX: int(),
   volleyY: int(),
@@ -105,6 +111,8 @@ export function orderState(world: World, unit: Unit): OrderState {
       pace: 0,
       assaultId: NO_ID,
       enterId: NO_ID,
+      raidId: NO_ID,
+      stashId: NO_ID,
       volleyX: NO_ID,
       volleyY: NO_ID,
       chargeLeft: 0,
@@ -120,9 +128,11 @@ export function orderState(world: World, unit: Unit): OrderState {
 }
 
 /** A new order takes back what the unit meant to do on arrival: going
- * inside, or loosing a volley. */
+ * inside, taking rice up or setting it down, or loosing a volley. */
 export function forgetIntent(state: OrderState): void {
   state.enterId = NO_ID;
+  state.raidId = NO_ID;
+  state.stashId = NO_ID;
   state.volleyX = NO_ID;
   state.volleyY = NO_ID;
 }

@@ -5,9 +5,12 @@
   /* ——— News ———
    * Room for the torn edges and the shadows, which hang outside the
    * sheets. */
-  .news,
-  .offers {
+  .news {
     margin: -10px;
+    padding: 10px;
+  }
+
+  .offers {
     padding: 10px;
   }
 
