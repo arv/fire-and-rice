@@ -11,6 +11,7 @@ import {
   type ScrollStyle,
   scrollbarHit,
   scrollerFor,
+  trackStep,
   wheelPixels,
 } from './lockedDefaults.ts';
 
@@ -349,6 +350,22 @@ describe('scrollbarHit', () => {
     expect(part(150, list({scrollHeight: 300}))).toBe(null);
   });
 
+  it('knows the scroll at which the thumb comes under the point', () => {
+    // Scrolled there, the thumb's edge is at the point; short of it, the
+    // point is still on the track.
+    for (const [y, part, toward] of [
+      [250, 'page-forward', -1],
+      [72, 'page-back', 1],
+    ] as const) {
+      const {reach} = scrollbarHit(list(), bar, y, 18)!;
+      expect(part2(y, reach - toward * 0.01)).toBe('thumb');
+      expect(part2(y, reach + toward * 2)).toBe(part);
+    }
+    function part2(y: number, scrollTop: number) {
+      return scrollbarHit(list({scrollTop}), bar, y, 18)?.part;
+    }
+  });
+
   it('has no arrows where the platform draws none', () => {
     // macOS: the track runs the whole height, so its top pages.
     expect(scrollbarHit(list(), bar, 53, 0)?.part).toBe('page-back');
@@ -376,6 +393,19 @@ describe('barStep', () => {
     expect(barStep('forward', 300)).toBe(40);
     expect(barStep('page-back', 300)).toBe(-262);
     expect(barStep('page-forward', 300)).toBe(262);
+  });
+});
+
+describe('trackStep', () => {
+  it('stops the track where the thumb reaches the cursor', () => {
+    // However long the frame, the thumb does not run past the cursor.
+    expect(trackStep('page-forward', 3000, 100, 518)).toBe(418);
+    expect(trackStep('page-forward', 50, 100, 518)).toBe(50);
+    expect(trackStep('page-forward', 50, 600, 518)).toBe(0);
+    expect(trackStep('page-back', -3000, 300, 9)).toBe(-291);
+    expect(trackStep('page-back', -50, 300, 9)).toBe(-50);
+    // An arrow goes on to the end.
+    expect(trackStep('forward', 3000, 100, 100)).toBe(3000);
   });
 });
 

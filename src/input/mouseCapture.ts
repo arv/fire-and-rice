@@ -781,8 +781,8 @@ class MouseCapture {
         this.#send(raw, 'mouseup', this.#held ?? this.#aim());
         this.#slide(raw, true);
         this.#slider = null;
-        this.#repeat.stop();
-        if (this.#thumb !== null) {
+        if (raw.button === 0) this.#repeat.stop();
+        if (raw.button === 0 && this.#thumb !== null) {
           // The bar held the pointer for the drag; catch the hover up.
           this.#thumb = null;
           if (this.#on) this.#hover();
@@ -1158,9 +1158,11 @@ class MouseCapture {
    * lockedDefaults.ts, pressScrollbar). The element under the cursor is
    * the scroller itself; whether the press is on its bar is geometry. */
   #scrollbar(target: Element | null, raw: MouseEvent): boolean {
+    // Another button leaves a held bar alone.
+    if (raw.button !== 0) return false;
     this.#thumb = null;
     this.#repeat.stop();
-    if (target === null || raw.button !== 0) return false;
+    if (target === null) return false;
     const pressed = pressScrollbar(target, this.#x, this.#y);
     if (pressed?.kind === 'thumb') this.#thumb = pressed.drag;
     else if (pressed?.kind === 'step') {

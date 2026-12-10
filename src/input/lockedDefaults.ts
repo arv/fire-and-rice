@@ -250,7 +250,9 @@ export function scrollFor(chain: readonly Element[], e: WheelEvent): boolean {
       e.deltaMode,
       axis === 'y' ? el.clientHeight : el.clientWidth,
     );
-    const local = px / zoomOf(el);
+    // A page is the scroller's own already; pixels and lines are the
+    // window's.
+    const local = e.deltaMode === 2 ? px : px / zoomOf(el);
     el.scrollBy(axis === 'y' ? {top: local} : {left: local});
     moved = true;
   }
@@ -281,12 +283,14 @@ export interface BarBox extends ScrollBox {
   readonly offsetHeight: number;
 }
 
-/** A press on a scrollbar: which one, which part of it, and how far the
- * scroller moves for each pixel the thumb is dragged. */
+/** A press on a scrollbar: which one, which part of it, how far the
+ * scroller moves for each pixel the thumb is dragged, and, on the track,
+ * the scroll at which the thumb's near edge reaches the point. */
 export interface BarHit {
   readonly axis: 'x' | 'y';
   readonly part: BarPart;
   readonly ratio: number;
+  readonly reach: number;
 }
 
 /**
@@ -343,12 +347,17 @@ export function scrollbarHit(
   const ratio = travel > 0 ? range / travel : 0;
   const thumbStart = arrow + (travel * pos) / range;
   let part: BarPart;
+  let edge = pos;
   if (at < arrow) part = 'back';
   else if (at >= view - arrow) part = 'forward';
-  else if (at < thumbStart) part = 'page-back';
-  else if (at >= thumbStart + thumb) part = 'page-forward';
-  else part = 'thumb';
-  return {axis, part, ratio};
+  else if (at < thumbStart) {
+    part = 'page-back';
+    edge = (at - arrow) * ratio;
+  } else if (at >= thumbStart + thumb) {
+    part = 'page-forward';
+    edge = (at - arrow - thumb) * ratio;
+  } else part = 'thumb';
+  return {axis, part, ratio, reach: Math.min(Math.max(edge, 0), range)};
 }
 
 /** How far a press on an arrow or the track scrolls: a line, or a page
@@ -432,17 +441,18 @@ export function barAt(
   return hit === null ? null : {hit, zoom};
 }
 
-/** Scroll `el` along `axis` by a press of `part`, scaled by `share` (1 for
- * the press itself, less for a frame of a repeat). */
-function stepBar(
-  el: Element,
-  axis: 'x' | 'y',
+/** How far a repeating track press may scroll `el` now: `by`, cut short
+ * where the thumb's edge reaches the cursor, which is where the native
+ * track stops however long the frame was. */
+export function trackStep(
   part: BarPart,
-  share: number,
-): void {
-  const by =
-    barStep(part, axis === 'y' ? el.clientHeight : el.clientWidth) * share;
-  el.scrollBy(axis === 'y' ? {top: by} : {left: by});
+  by: number,
+  pos: number,
+  reach: number,
+): number {
+  if (part === 'page-forward') return Math.max(Math.min(by, reach - pos), 0);
+  if (part === 'page-back') return Math.min(Math.max(by, reach - pos), 0);
+  return by;
 }
 
 /** A press on a scrollbar: the thumb starts a drag, an arrow or the track
@@ -481,7 +491,11 @@ export function pressScrollbar(
       },
     };
   }
-  stepBar(el, hit.axis, hit.part, 1);
+  const by = barStep(
+    hit.part,
+    hit.axis === 'y' ? el.clientHeight : el.clientWidth,
+  );
+  el.scrollBy(hit.axis === 'y' ? {top: by} : {left: by});
   return {kind: 'step', el, axis: hit.axis, part: hit.part};
 }
 
@@ -565,14 +579,27 @@ export function repeatPress(
   press: Extract<BarPress, {kind: 'step'}>,
   cursor: () => {x: number; y: number},
 ): void {
+  const {el, axis, part} = press;
+  const hit = (): BarHit | null => {
+    const {x, y} = cursor();
+    const at = barAt(el, x, y);
+    return at !== null && at.hit.axis === axis ? at.hit : null;
+  };
   repeat.start(
-    press.part,
-    () => {
-      const {x, y} = cursor();
-      const at = barAt(press.el, x, y);
-      return at !== null && at.hit.axis === press.axis ? at.hit.part : null;
+    part,
+    () => hit()?.part ?? null,
+    share => {
+      const h = hit();
+      const view = axis === 'y' ? el.clientHeight : el.clientWidth;
+      const pos = axis === 'y' ? el.scrollTop : el.scrollLeft;
+      const by = trackStep(
+        part,
+        barStep(part, view) * share,
+        pos,
+        h?.reach ?? pos,
+      );
+      el.scrollBy(axis === 'y' ? {top: by} : {left: by});
     },
-    share => stepBar(press.el, press.axis, press.part, share),
   );
 }
 
