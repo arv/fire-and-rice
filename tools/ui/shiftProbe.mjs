@@ -46,17 +46,23 @@
   const box = r =>
     [r.x, r.y, r.width, r.height].map(n => Math.round(n * 10) / 10);
   const column = () => document.querySelector('#ui .alerts');
-  // Only the cards slide: a column that moved itself was pushed, and what
-  // moved with it counts. Watched every frame, so that a move is judged by
+  // Only the cards slide: a column that moved or was narrowed or widened
+  // was pushed, and what moved with it counts. Its height is the cards':
+  // a fold shortens it. Watched every frame, so that a move is judged by
   // where the column was when it happened, not by the last sample.
   const columnMoves = [];
-  let columnTop = null;
+  let columnAt = null;
   const watchColumn = () => {
     const col = column();
-    const top = col === null ? null : col.getBoundingClientRect().top;
-    if (top !== null && columnTop !== null && Math.abs(top - columnTop) >= 0.6)
+    const r = col?.getBoundingClientRect();
+    const at = r === undefined ? null : [r.left, r.top, r.width];
+    if (
+      at !== null &&
+      columnAt !== null &&
+      at.some((n, i) => Math.abs(n - columnAt[i]) >= 0.6)
+    )
       columnMoves.push(performance.now());
-    columnTop = top;
+    columnAt = at;
     requestAnimationFrame(watchColumn);
   };
   requestAnimationFrame(watchColumn);
