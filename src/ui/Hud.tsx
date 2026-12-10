@@ -449,22 +449,43 @@ function CommandCard(props: {
 /**
  * Keeps a box as tall as it has been since it came. What it holds may
  * shrink; the box does not, so that its head, at the foot of the side
- * column, stays where it is.
+ * column, stays where it is. A new layout lets go of it: a resized window,
+ * or another width or box model (a look or a breakpoint), where the height
+ * held would be wrong and could keep the box from shrinking to its room.
  */
 function holdHeight(box: HTMLElement): void {
   let most = 0;
+  let layout = '';
+  const letGo = (): void => {
+    most = 0;
+    box.style.minHeight = '';
+  };
   const watch = new ResizeObserver(([entry]) => {
-    const size =
-      getComputedStyle(box).boxSizing === 'border-box'
-        ? entry!.borderBoxSize[0]!
-        : entry!.contentBoxSize[0]!;
+    const borderBox = getComputedStyle(box).boxSizing === 'border-box';
+    const size = borderBox
+      ? entry!.borderBoxSize[0]!
+      : entry!.contentBoxSize[0]!;
+    const now = `${borderBox} ${size.inlineSize}`;
+    if (now !== layout) {
+      layout = now;
+      if (most > 0) {
+        // Measured with the old hold in place: the box's own height comes
+        // in the next entry.
+        letGo();
+        return;
+      }
+    }
     if (size.blockSize > most) {
       most = size.blockSize;
       box.style.minHeight = `${most}px`;
     }
   });
   watch.observe(box);
-  onCleanup(() => watch.disconnect());
+  window.addEventListener('resize', letGo);
+  onCleanup(() => {
+    watch.disconnect();
+    window.removeEventListener('resize', letGo);
+  });
 }
 
 /** As tall as the most it has shown since something was selected: a
