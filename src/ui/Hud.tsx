@@ -2,7 +2,16 @@
  * The match's interface: the top bar, the build menu, the panel for what is
  * selected, the control groups and the lines of news.
  */
-import {For, Index, Show, createMemo, onCleanup, type JSX} from 'solid-js';
+import {
+  For,
+  Index,
+  Show,
+  createEffect,
+  createMemo,
+  on,
+  onCleanup,
+  type JSX,
+} from 'solid-js';
 import {ROTATE_KEY} from '../input/buildKeys';
 import {
   CHARGE_KEY,
@@ -449,38 +458,38 @@ function CommandCard(props: {
 /**
  * Keeps a box as tall as it has been since it came. What it holds may
  * shrink; the box does not, so that its head, at the foot of the side
- * column, stays where it is. A new layout lets go of it: a resized window,
- * or another width or box model (a look or a breakpoint), where the height
- * held would be wrong and could keep the box from shrinking to its room.
+ * column, stays where it is. A new layout lets go of it, where the height
+ * held would be wrong and could keep the box from shrinking to its room:
+ * a resized window, another look, a small screen, or a finger for a mouse.
  */
 function holdHeight(box: HTMLElement): void {
   let most = 0;
-  let layout = '';
-  const letGo = (): void => {
-    most = 0;
-    box.style.minHeight = '';
-  };
   const watch = new ResizeObserver(([entry]) => {
-    const borderBox = getComputedStyle(box).boxSizing === 'border-box';
-    const size = borderBox
-      ? entry!.borderBoxSize[0]!
-      : entry!.contentBoxSize[0]!;
-    const now = `${borderBox} ${size.inlineSize}`;
-    if (now !== layout) {
-      layout = now;
-      if (most > 0) {
-        // Measured with the old hold in place: the box's own height comes
-        // in the next entry.
-        letGo();
-        return;
-      }
-    }
+    const size =
+      getComputedStyle(box).boxSizing === 'border-box'
+        ? entry!.borderBoxSize[0]!
+        : entry!.contentBoxSize[0]!;
     if (size.blockSize > most) {
       most = size.blockSize;
       box.style.minHeight = `${most}px`;
     }
   });
+  // Watched anew, the box reports its own height at once, even one the
+  // same as the height held.
+  const letGo = (): void => {
+    most = 0;
+    box.style.minHeight = '';
+    watch.unobserve(box);
+    watch.observe(box);
+  };
   watch.observe(box);
+  createEffect(
+    on(
+      [(): string => viewSettings().look, coarsePointer, compactScreen],
+      letGo,
+      {defer: true},
+    ),
+  );
   window.addEventListener('resize', letGo);
   onCleanup(() => {
     watch.disconnect();
