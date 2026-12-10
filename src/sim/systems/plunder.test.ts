@@ -6,6 +6,7 @@
 import {describe, expect, it} from 'vitest';
 import {tileIdx} from '../../shared/grid.ts';
 import type {SimCommand} from '../commands.ts';
+import {checkInvariants} from '../debug/invariants.ts';
 import {buildingDef} from '../defs/buildings.ts';
 import {RAID_CARRY} from '../defs/combat.ts';
 import {goodCount, totalGoods} from '../defs/goods.ts';
@@ -29,6 +30,7 @@ import {
 } from '../world.ts';
 import {hurtUnit} from './damage.ts';
 import {heapsOf} from './logisticsHeaps.ts';
+import {bookings, reserved} from './logisticsJobs.ts';
 import {checkLedger, markLedger} from './logisticsLedger.ts';
 import {peekOrders} from './ordersState.ts';
 
@@ -120,6 +122,26 @@ describe('plunder', () => {
     expect(rice(home.stock)).toBe(2 * RAID_CARRY);
     expect(rice(rival.stock)).toBe(9 - 2 * RAID_CARRY);
     expect(checkLedger(world, mark)).toEqual([]);
+  });
+
+  it("leaves the rice a carrier of the owner's is coming for", () => {
+    const {world, home, paddy} = field(4);
+    // Seat 1's carrier, by its granary and far from the paddy, is sent for
+    // what is stacked there.
+    man(world, 52, 52, U.settler, 1);
+    until(world, () => reserved(bookings(world), paddy.id, Good.rice) > 0);
+    const booked = reserved(bookings(world), paddy.id, Good.rice);
+    expect(booked).toBeGreaterThan(0);
+    const party = raiders(world);
+    run(world, 1, [{playerId: 0, cmd: plunder(party, paddy)}]);
+    // Through the raid, nothing booked is missing from the stack.
+    for (let t = 0; t < 600; t++) {
+      expect(checkInvariants(world).violations).toEqual([]);
+      if (party.every(u => u.order === Order.none)) break;
+      run(world, 1);
+    }
+    const held = party.reduce((n, u) => n + u.carryCount, 0);
+    expect(rice(home.stock) + held).toBe(4 - booked);
   });
 
   it('leaves a soldier standing at the door when there is nothing to take', () => {
@@ -229,12 +251,13 @@ describe('plunder', () => {
   it("drops a killed raider's load where it falls, for the seat that killed it", () => {
     const {world, rival, paddy} = field(5);
     const party = raiders(world);
-    // A carrier of seat 1's, to fetch what falls.
-    man(world, 53, 50, U.settler, 1);
     const mark = markLedger(world);
     run(world, 1, [{playerId: 0, cmd: plunder(party, paddy)}]);
     until(world, () => rice(paddy.outputs) === 0);
     run(world, 20);
+    // A carrier of seat 1's, to fetch what falls. (Here before, it would have
+    // come for the stack, which a raid leaves to it.)
+    man(world, 53, 50, U.settler, 1);
     for (const u of party) {
       const load = u.carryCount;
       expect(hurtUnit(world, u, u.hp, 1)).toBe(true);

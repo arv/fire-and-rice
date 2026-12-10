@@ -1,7 +1,8 @@
 /**
  * Raids for rice. Soldiers sent at a rival's building (the `plunder` order,
  * orders.ts) walk to its door and take up the rice there: what is stacked
- * outside a paddy, or what a store holds. Each takes as many bags as a
+ * outside a paddy, or what a store holds, less what a carrier of the owner's
+ * is already coming for. Each takes as many bags as a
  * person carries (RAID_CARRY), and the bags leave the pile for its hands:
  * nothing is made or lost, so the ledger has nothing to write down. A
  * soldier with rice in its hands and no order brings it to the nearest of
@@ -12,7 +13,7 @@
  * move it fights nobody: a raider is caught by running after it.
  */
 import {RAID_CARRY, WALL_REACH} from '../defs/combat.ts';
-import {addGoods, goodCount, NO_GOOD} from '../defs/goods.ts';
+import {addGoods, NO_GOOD} from '../defs/goods.ts';
 import {unitDef} from '../defs/units.ts';
 import {footprintCentre, footprintOf} from '../footprint.ts';
 import * as Good from '../ids/goodIdEnum.ts';
@@ -29,7 +30,7 @@ import {
 } from '../world.ts';
 import {wallDistance} from './combatRules.ts';
 import {alert} from './damage.ts';
-import {supplyPile} from './logisticsJobs.ts';
+import {bookings, supplyPile, unreserved} from './logisticsJobs.ts';
 import {accepts, doorIdx, nearestStore, storesOf} from './logisticsPlaces.ts';
 import {isWalking, stopWalking, tileOf, walkRoute} from './movement.ts';
 import {
@@ -97,10 +98,14 @@ function takeRice(world: World, unit: Unit, state: OrderState, b: Building) {
   stand(world, unit, state);
   const held = unit.carryGood === RAID_GOOD ? unit.carryCount : 0;
   if (unit.carryGood !== NO_GOOD && held === 0) return;
-  const pile = supplyPile(b);
-  const n = Math.min(RAID_CARRY - held, goodCount(pile, RAID_GOOD));
+  // What a carrier of the owner's is already coming for is left for it, as
+  // spoilage leaves it (spoilage.ts).
+  const n = Math.min(
+    RAID_CARRY - held,
+    unreserved(bookings(world), b, RAID_GOOD),
+  );
   if (n <= 0) return;
-  addGoods(pile, RAID_GOOD, -n);
+  addGoods(supplyPile(b), RAID_GOOD, -n);
   unit.carryGood = RAID_GOOD;
   unit.carryCount = held + n;
   const at = footprintCentre(footprintOf(b));
