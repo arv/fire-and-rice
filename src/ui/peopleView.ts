@@ -77,24 +77,50 @@ export function trainingLacks(b: BuildingSnap): string | null {
     if (short.length === 0) return null;
     for (const name of short) lacking.add(name);
   }
-  return `Waiting for ${[...lacking].join(', ')}`;
+  return lackWords(lacking);
 }
+
+const lackWords = (names: Iterable<string>): string =>
+  `Waiting for ${[...names].join(', ')}`;
+
+/** The most `trainingLacks` can say: every soldier on order, and nothing to
+ * arm any of them with. The panel keeps its room. */
+export const MOST_LACKING = lackWords(
+  new Set(
+    SOLDIER_TYPES.flatMap(unit =>
+      goodEntries(unitDef(unit).equipment ?? {}).map(([good]) =>
+        goodDef(good).name.toLowerCase(),
+      ),
+    ),
+  ),
+);
 
 export interface TroopRow {
   kind: UnitTypeId;
-  rank: number;
   count: number;
+  /** Their ranks as words, '' with none of them inside. */
+  ranks: string;
 }
 
-/** A garrison by type and rank. */
+/** A garrison by type: a line for every kind of soldier, those with nobody
+ * inside too, so that the lines stay where they are as soldiers come and
+ * go. */
 export function troopRows(troops: readonly TroopSnap[]): TroopRow[] {
-  const rows: TroopRow[] = [];
-  for (const {kind, rank} of troops) {
-    const row = rows.find(r => r.kind === kind && r.rank === rank);
-    if (row) row.count++;
-    else rows.push({kind, rank, count: 1});
-  }
-  return rows.sort((a, z) => a.kind - z.kind || z.rank - a.rank);
+  return SOLDIER_TYPES.map(kind => {
+    const ranks = troops.filter(t => t.kind === kind).map(t => t.rank);
+    const low = Math.min(...ranks);
+    const high = Math.max(...ranks);
+    return {
+      kind,
+      count: ranks.length,
+      ranks:
+        ranks.length === 0
+          ? ''
+          : low === high
+            ? `rank ${low}`
+            : `ranks ${low}–${high}`,
+    };
+  });
 }
 
 /** The tier at which smithies can make a good, if later than the smithy. */

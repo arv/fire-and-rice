@@ -60,6 +60,22 @@
   // Inside a tooltip or a list that scrolls, things move for reasons of
   // their own.
   const skip = el => el.closest('.tip, [popover]:not(:popover-open)') !== null;
+  // A card that rises under the pointer, a list that eases in: motion that
+  // a transform makes, on the element or round it, is meant, and moves
+  // nothing else. (The browser's layout-shift entries leave it out too.)
+  const transformed = el => {
+    for (let e = el; e; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.translate !== 'none' || cs.transform !== 'none') return true;
+      if (
+        /\b(translate|transform|all)\b/.test(cs.transitionProperty) &&
+        cs.transitionDuration.split(',').some(d => parseFloat(d) > 0)
+      ) {
+        return true;
+      }
+    }
+    return false;
+  };
   const sample = () => {
     for (const el of document.querySelectorAll(WATCH)) {
       if (skip(el)) continue;
@@ -73,6 +89,7 @@
         continue;
       const d = now.map((n, i) => n - was[i]);
       if (d.every(n => Math.abs(n) < 0.6)) continue;
+      if (transformed(el)) continue;
       state.moves.push({
         t: Math.round(performance.now()),
         phase: state.phase,

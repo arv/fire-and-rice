@@ -143,14 +143,22 @@ function Weather(props: {seconds: number | null}): JSX.Element {
         {/* The longest the warning says, for its room. */}
         <span class="typhoon">
           <Glyph name="typhoon" />
-          Typhoon in 20 s
+          <span>
+            Typhoon in <span class="figure">20</span> s
+          </span>
         </span>
       </div>
       <div role="alert" classList={{sizer: props.seconds === null}}>
         <Show when={props.seconds !== null}>
           <Info class="typhoon" tip={{title: 'Typhoon', text: TYPHOON_WORDS}}>
             <Glyph name="typhoon" />
-            {props.seconds! > 0 ? `Typhoon in ${props.seconds} s` : 'Typhoon'}
+            {/* The seconds in a figure of their own, as wide as two
+                digits, so that the word after it stays put. */}
+            <Show when={props.seconds! > 0} fallback="Typhoon">
+              <span>
+                Typhoon in <span class="figure">{props.seconds}</span> s
+              </span>
+            </Show>
           </Info>
         </Show>
       </div>
@@ -221,7 +229,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             label="Rice"
             about={riceWords(me()?.stipendOwed ?? 0)}
             value={me()?.freeRice ?? 0}
-            digits={4}
+            digits={5}
             warn={(me()?.freeRice ?? 0) === 0 || (me()?.stipendOwed ?? 0) > 0}
           >
             <GoodIcon good={GoodId.rice} />
@@ -230,7 +238,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             label="Coin"
             about="Coin in store. Markets earn it; some buildings cost it."
             value={me()?.stock[GoodId.coin] ?? 0}
-            digits={4}
+            digits={5}
           >
             <GoodIcon good={GoodId.coin} />
           </Stat>
@@ -247,7 +255,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
             short="People"
             about={PEOPLE_WORDS}
             value={`${me()?.population ?? 0} / ${me()?.populationCap ?? 0}`}
-            digits={8}
+            digits={9}
             warn={full()}
           >
             <Glyph name="people" />
