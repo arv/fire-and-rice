@@ -10,7 +10,7 @@ import type {EntityId} from '../sim/ids/types';
 
 /** An order armed on a key or a button, waiting for the click that names its
  * spot: attack-move (A), move (M), patrol (P), the musketeers' volley (V) or
- * a raid for rice (T). */
+ * a raid for rice (R, which turns a building while one is being placed). */
 export type OrderMode = 'attack' | 'move' | 'patrol' | 'volley' | 'raid';
 
 /** How people are sent to a spot. `half` is the tap's: it walks the first
@@ -221,7 +221,7 @@ export const ORDER_KEYS: Readonly<Record<OrderMode, string>> = {
   move: 'M',
   patrol: 'P',
   volley: 'V',
-  raid: 'T',
+  raid: 'R',
 };
 /** The abilities used on the spot, without a click to aim them. */
 export const SPEAR_WALL_KEY = 'W';

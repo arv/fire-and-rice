@@ -447,15 +447,15 @@ describe('armed orders', () => {
     ]);
   });
 
-  it('T, then a click on a rival paddy or store in sight, sends the soldiers to take its rice', () => {
+  it('R, then a click on a rival paddy or store in sight, sends the soldiers to take its rice', () => {
     const h = mixed();
     h.building(900, 20, 20, THEM, BuildingTypeId.ricePaddy);
     h.building(901, 30, 30, THEM, BuildingTypeId.granary);
-    h.key('t');
+    h.key('r');
     expect(orderMode()).toBe('raid');
     h.click(20, 20);
     expect(orderMode()).toBeNull();
-    h.key('t');
+    h.key('r');
     h.click(30, 30, {shiftKey: true});
     expect(h.sent).toEqual([
       {kind: K.plunder, unitIds: [h.soldier], buildingId: 900},
@@ -463,7 +463,7 @@ describe('armed orders', () => {
     ]);
   });
 
-  it('T takes from nothing but a rival paddy or store in sight', () => {
+  it('R takes from nothing but a rival paddy or store in sight', () => {
     const h = mixed();
     h.building(900, 20, 20, THEM);
     h.building(901, 30, 30, ME, BuildingTypeId.granary);
@@ -475,31 +475,31 @@ describe('armed orders', () => {
       [50, 50],
       [10, 40],
     ] as const) {
-      h.key('t');
+      h.key('r');
       h.click(x, y);
       expect(orderMode()).toBeNull();
     }
     h.fogOver();
-    h.key('t');
+    h.key('r');
     h.click(40, 40);
     expect(h.sent).toEqual([]);
   });
 
-  it('T arms only for soldiers', () => {
+  it('R arms only for soldiers', () => {
     const h = setup();
     h.man(7, 5, settler);
     h.selectAll();
-    h.key('t');
+    h.key('r');
     expect(orderMode()).toBeNull();
   });
 
-  it('T takes nothing for a vassal', () => {
+  it('R takes nothing for a vassal', () => {
     const v = mixed();
     const world = bareWorld(2);
     world.players[ME]!.lord = THEM;
     setPlayers(snapPlayers(world));
     v.building(900, 20, 20, THEM, BuildingTypeId.granary);
-    v.key('t');
+    v.key('r');
     v.click(20, 20);
     expect(v.sent).toEqual([]);
   });
@@ -925,6 +925,17 @@ describe('build keys', () => {
     h.type('rbmq');
     expect(placing()).toBe(BuildingTypeId.quarry);
     expect(placingAngle()).toBe(0);
+  });
+
+  it('turns the building in hand with R even with soldiers selected, and raids once it is put away', () => {
+    const h = mixed();
+    h.type('bmw');
+    h.key('r');
+    expect(placingAngle()).not.toBe(0);
+    expect(orderMode()).toBeNull();
+    setPlacing(null);
+    h.key('r');
+    expect(orderMode()).toBe('raid');
   });
 
   describe('dragged', () => {
