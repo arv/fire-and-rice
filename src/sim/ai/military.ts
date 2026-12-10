@@ -289,6 +289,12 @@ function lossesOf(ctx: AiContext, owner: number): number {
   return lossBelief * ctx.sight.losses(owner, ctx.world.tick - lossTicks);
 }
 
+/** Whether it counts half a castle's garrison of his gone: his walls are
+ * taken for bare, to be stormed before he fills them, not besieged. */
+function isRouted(ctx: AiContext, owner: number): boolean {
+  return lossesOf(ctx, owner) >= buildingDef(B.castle).garrison / 2;
+}
+
 /** Soldiers a rival building may hold: a seat cannot see inside it, so it
  * is taken to be full, less those away at the autumn harvest, and less
  * those of his it has lately seen fall. They came out of his walls, and
@@ -681,7 +687,11 @@ function holdSiege(field: Field): SimCommand[] | null {
   }
   if (!siege.storm) {
     const worn = target.hp <= target.maxHp * AI_SIEGE_STORM_HP;
-    if (worn || world.tick - siege.since >= AI_SIEGE_PATIENCE) {
+    if (
+      worn ||
+      world.tick - siege.since >= AI_SIEGE_PATIENCE ||
+      isRouted(ctx, target.owner)
+    ) {
       siege.storm = true;
       ctx.note(`storm castle of seat ${target.owner} after the siege`);
     }
@@ -786,7 +796,7 @@ function attack(field: Field): SimCommand[] | null {
     profile.siege &&
     aim.target.type === B.castle &&
     aim.target.state === State.built &&
-    assumedGarrison(ctx, aim.target) >= buildingDef(B.castle).garrison / 2 &&
+    !isRouted(ctx, aim.target.owner) &&
     !(memory.siege?.storm && memory.siege.target === aim.target.id)
       ? siegeCamp(ctx, aim.target)
       : null;
@@ -805,12 +815,16 @@ function attack(field: Field): SimCommand[] | null {
     return fightTo(force, camp);
   }
   if (aim.raid) memory.raided = world.tick;
-  const lost = lossesOf(ctx, aim.target.owner);
+  const counted = lossesOf(ctx, aim.target.owner);
+  const seen = ctx.sight.losses(
+    aim.target.owner,
+    world.tick - profile.lossTicks,
+  );
   ctx.note(
     `attack ${buildingDef(aim.target.type).key} of seat ${aim.target.owner} ` +
       `with ${force.length} (need ${aim.need.toFixed(1)}, ` +
       `have ${taken.toFixed(1)}` +
-      `${lost > 0 ? `, he lost ${lost.toFixed(1)}` : ''})`,
+      `${counted > 0 ? `, counting ${counted.toFixed(1)} of the ${seen.toFixed(1)} of his seen to fall` : ''})`,
   );
   return strike(ctx, force, aim.target);
 }

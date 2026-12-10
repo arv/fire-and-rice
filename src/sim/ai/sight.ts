@@ -16,6 +16,7 @@
  * the middle of a match, after a server restart, begins with what its people
  * see right then and learns the rest again.
  */
+import {AI_LOSS_MEMORY_TICKS} from '../defs/ai.ts';
 import {unitDef} from '../defs/units.ts';
 import {footprintOf, forEachFootprintTile, type Facing} from '../footprint.ts';
 import * as PolicyId from '../ids/policyIdEnum.ts';
@@ -111,6 +112,8 @@ export class AiSight {
   /** Soldiers it watched that now lie dead in sight are counted as fallen;
    * those that died out of sight are only forgotten. */
   #watch(world: World): void {
+    const horizon = world.tick - AI_LOSS_MEMORY_TICKS;
+    this.#fallen = this.#fallen.filter(f => f.tick >= horizon);
     for (const [id, w] of this.#watched) {
       const u = world.units.get(id);
       if (!u) {
@@ -128,13 +131,14 @@ export class AiSight {
     }
   }
 
-  /** The strength of a rival's soldiers it has seen fall since a tick. What
-   * fell before the oldest tick asked about is let go. */
+  /** The strength of a rival's soldiers it has seen fall since a tick (no
+   * further back than AI_LOSS_MEMORY_TICKS). */
   losses(owner: Owner, since: number): number {
-    this.#fallen = this.#fallen.filter(f => f.tick >= since);
-    return this.#fallen
-      .filter(f => f.owner === owner)
-      .reduce((sum, f) => sum + f.strength, 0);
+    let sum = 0;
+    for (const f of this.#fallen) {
+      if (f.owner === owner && f.tick >= since) sum += f.strength;
+    }
+    return sum;
   }
 
   #inSight(b: {type: BuildingTypeId; x: number; y: number}): boolean {

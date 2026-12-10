@@ -5,6 +5,7 @@ import {
   AI_BEAT_TICKS,
   AI_HOME_SCOUT_RADIUS,
   AI_LOOK_AROUND,
+  AI_LOSS_MEMORY_TICKS,
   aiProfile,
 } from '../defs/ai.ts';
 import {minutes} from '../defs/time.ts';
@@ -143,6 +144,9 @@ describe('the computer soldiers', () => {
     expect(marchesOn(orders(world, brain), castle)).toBe(false);
   });
 
+  // Against a watchtower with nobody to be seen it expects the garrison of 2
+  // and 2 more out of sight, and wants 1.5 times that, 6. It keeps 3 at
+  // home, so it needs 9 soldiers: these and the lookout.
   it('raids a watchtower with 1.5 times what it expects there', () => {
     const world = field();
     const target = tower(world);
@@ -443,6 +447,12 @@ describe('pressing on after a rout', () => {
 describe('difficulty', () => {
   it('plays Normal where none is named', () => {
     expect(aiProfile(0)).toEqual(aiProfile(Difficulty.normal));
+  });
+
+  it('remembers the fallen for as long as any profile counts them', () => {
+    for (const d of [Difficulty.easy, Difficulty.normal, Difficulty.hard]) {
+      expect(aiProfile(d).lossTicks).toBeLessThanOrEqual(AI_LOSS_MEMORY_TICKS);
+    }
   });
 
   it('keeps Easy from attacking before minute 30', () => {

@@ -93,7 +93,7 @@ export interface AiProfile {
    * missing from his garrisons (0: it never counts on them gone)... */
   lossBelief: number;
   /** ...and for how long: the time it gives him to arm and send out
-   * more. */
+   * more. At most AI_LOSS_MEMORY_TICKS. */
   lossTicks: number;
   /** Beats between two thinks about the town: a slower seat builds slower. */
   economyBeats: number;
@@ -438,6 +438,9 @@ export const AI_HEALED = 0.95;
  * has just been made does not know when the last one was. */
 export const AI_RAID_GAP_TICKS = minutes(3);
 export const AI_RESCOUT_TICKS = minutes(4);
+/** How long the brain's sight keeps the rival soldiers it saw fall: no
+ * profile's lossTicks may be longer. */
+export const AI_LOSS_MEMORY_TICKS = minutes(10);
 /** How long it remembers what turned it back from a building. */
 export const AI_REPULSED_TICKS = minutes(8);
 /* An empty building with enemy soldiers this near gets no new worker, nor
