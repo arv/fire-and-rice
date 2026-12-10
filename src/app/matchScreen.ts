@@ -618,8 +618,8 @@ export async function runMatch(
         if (msg.invariantViolations.length > 0 || violations().length > 0) {
           setViolations(msg.invariantViolations);
         }
-        const lines = msg.debug?.lines;
-        if (lines || debugLines().length > 0) setDebugLines(lines ?? []);
+        const lines = msg.debug?.lines ?? [];
+        if (lines.length > 0 || debugLines().length > 0) setDebugLines(lines);
         for (const event of msg.events) hear(event, msg.tick);
         // A seat that is out has the end screen, not a pile of notices
         // about everything it has just lost.
