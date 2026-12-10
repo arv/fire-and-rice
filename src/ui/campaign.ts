@@ -2,8 +2,8 @@
  * Campaign progress: which missions this browser has won. It is a fact about
  * the player, not about a world, so it is kept apart from the saved games and
  * outlives every one of them. By mission key, so that reordering the campaign
- * loses nothing. The menu opens the missions in order; a ?mission= address
- * opens any of them.
+ * loses nothing. The menu opens each campaign's missions in order; a
+ * ?mission= address opens any of them.
  */
 import {stashGet, stashSet} from '../app/stash';
 import type {MissionDef} from '../sim/defs/missions';
@@ -32,8 +32,10 @@ export function markMissionComplete(key: string): void {
 }
 
 export interface CampaignRow {
-  /** The mission's id: its place in the campaign. */
+  /** The mission's id, which its address names. */
   id: number;
+  /** Its place in its campaign, from 1. */
+  chapter: number;
   name: string;
   tagline: string;
   done: boolean;
@@ -42,18 +44,20 @@ export interface CampaignRow {
   open: boolean;
 }
 
+/** One campaign's missions, in its order, with the ids they go by. */
 export function campaignRows(
-  defs: readonly MissionDef[],
+  missions: readonly {id: number; def: MissionDef}[],
   completed: ReadonlySet<string>,
 ): CampaignRow[] {
-  return defs.map((def, id) => {
+  return missions.map(({id, def}, at) => {
     const done = completed.has(def.key);
     return {
       id,
+      chapter: at + 1,
       name: def.name,
       tagline: def.tagline,
       done,
-      open: done || id === 0 || completed.has(defs[id - 1]!.key),
+      open: done || at === 0 || completed.has(missions[at - 1]!.def.key),
     };
   });
 }

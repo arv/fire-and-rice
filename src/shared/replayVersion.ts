@@ -151,7 +151,13 @@
  * stipends fallen into arrears, and as spring comes the year's rice. New
  * slices hold what has not been told yet and the tally's counts.
  *
+ * 141: the story campaign (sim/defs/crow.ts). A mission can script arrivals
+ * and a levy, give a seat a band with no town, and allow plunder: soldiers
+ * at an enemy granary carry its rice off, and nobody there strikes whoever
+ * cannot fight. Matches that are no such mission tick as before, but three
+ * new slices (plunder's tallies) are in every world's hash.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 140;
+export const REPLAY_VERSION = 141;

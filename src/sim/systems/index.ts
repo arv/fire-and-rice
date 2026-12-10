@@ -21,9 +21,11 @@ import {marketSystem} from './market.ts';
 import {movementSystem} from './movement.ts';
 import {natureSystem} from './nature.ts';
 import {ordersSystem} from './orders.ts';
+import {plunderSystem} from './plunder.ts';
 import {policiesSystem} from './policies.ts';
 import {populationSystem} from './population.ts';
 import {productionSystem} from './production.ts';
+import {scenarioSystem} from './scenario.ts';
 import {seasonSystem} from './season.ts';
 import {shippingSystem} from './shipping.ts';
 import {spoilageSystem} from './spoilage.ts';
@@ -35,6 +37,8 @@ import {weatherSystem} from './weather.ts';
 
 export const SYSTEMS: readonly System[] = [
   adminSystem(),
+  // A mission's script, before anything reads who is on the map.
+  scenarioSystem(),
   seasonSystem(),
   weatherSystem(),
   natureSystem(),
@@ -54,6 +58,8 @@ export const SYSTEMS: readonly System[] = [
   marketSystem(),
   harbourSystem(),
   combatSystem(),
+  // After the fighting: only hands that have nobody to fight carry rice off.
+  plunderSystem(),
   movementSystem(),
   ordersSystem(),
   victorySystem(),

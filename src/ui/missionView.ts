@@ -21,6 +21,11 @@ function counted(
   if (!progress || progress.want <= 1 || objective.goal.kind === 'tier') {
     return null;
   }
+  // Time to hold out is counted in seconds, and read as what is left.
+  if (objective.goal.kind === 'survive') {
+    const left = Math.max(0, progress.want - progress.have);
+    return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left`;
+  }
   const waits =
     objective.goal.notBefore !== undefined && progress.have >= progress.want;
   return waits ? 'enough so far' : `${progress.have} / ${progress.want}`;

@@ -44,6 +44,11 @@ import {awayInAutumnSlice} from './systems/harvestLeave.ts';
 import {harvestTallySlice} from './systems/harvestTally.ts';
 import {leaveGoods} from './systems/logisticsHeaps.ts';
 import {
+  plunderLostSlice,
+  plunderTakenSlice,
+  plunderWorkSlice,
+} from './systems/plunder.ts';
+import {
   castleTimeSlice,
   honouredSlice,
   lapsedSlice,
@@ -295,6 +300,10 @@ function busyWorld(): World {
   getSlice(world, harvestsSlice).set(0, [3, 0]);
   getSlice(world, streaksSlice).set(4, 2);
   getSlice(world, tributeSlice).set(1, 40);
+  // Rice carried off from a granary, and a sack part filled at another.
+  getSlice(world, plunderTakenSlice).set(1, 4);
+  getSlice(world, plunderLostSlice).set(0, 4);
+  getSlice(world, plunderWorkSlice).set(damaged.id, 7);
   // Stipends part earned, and a soldier away at the harvest.
   getSlice(world, stipendSlice).set(0, 5000);
   const harvester = soldier(0, -12);

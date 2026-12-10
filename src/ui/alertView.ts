@@ -13,6 +13,7 @@ import * as Event from '../sim/ids/eventKindEnum.ts';
 import type {EntityId, GoodId, Owner} from '../sim/ids/types';
 import {statusLine} from './buildingView';
 import type {GlyphName} from './icons';
+import {storyLine} from './story/crow';
 
 export interface Spot {
   x: number;
@@ -24,8 +25,9 @@ export interface Spot {
 export interface Alert {
   /** News of the same thing takes the card that is up. */
   key: string;
-  /** 'danger' is an enemy's or the weather's doing. */
-  tone: 'danger' | 'warn' | 'good';
+  /** 'danger' is an enemy's or the weather's doing. 'story' is somebody
+   * in a mission's story speaking. */
+  tone: 'danger' | 'warn' | 'good' | 'story';
   glyph: GlyphName;
   title: string;
   text: string;
@@ -40,6 +42,8 @@ export interface AlertContext {
   /** Where news with no place of its own leads: the headquarters. */
   home: Spot | undefined;
   tick: number;
+  /** The mission being played, whose story a line belongs to. */
+  missionKey?: string | undefined;
 }
 
 /** The card for one piece of news, or null for news with none. */
@@ -155,6 +159,19 @@ export function alertFor(
         text: `${event.reaped} reaped, ${event.rotted} rotted. ${event.stored} in store.`,
         at: home,
       };
+    case Event.story: {
+      const line = storyLine(context.missionKey, event.line);
+      return (
+        line && {
+          key: `story:${event.line}`,
+          tone: 'story',
+          glyph: 'people',
+          title: line.who,
+          text: line.text,
+          at: undefined,
+        }
+      );
+    }
     case Event.policyAvailable:
       return {
         key: 'policy',

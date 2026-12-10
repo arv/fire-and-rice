@@ -15,9 +15,11 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-const defs = ['one', 'two', 'three'].map(
-  key => ({key, name: key, tagline: ''}) as MissionDef,
-);
+// Ids as a second campaign's would be: not from 0.
+const defs = ['one', 'two', 'three'].map((key, at) => ({
+  id: at + 6,
+  def: {key, name: key, tagline: ''} as MissionDef,
+}));
 
 const open = (): boolean[] =>
   campaignRows(defs, completedMissions()).map(r => r.open);

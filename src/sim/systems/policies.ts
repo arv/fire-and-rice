@@ -13,7 +13,7 @@
 import type {CommandOf} from '../commands.ts';
 import {buildingDef} from '../defs/buildings.ts';
 import {addGoods} from '../defs/goods.ts';
-import {missionAllowsPolicies} from '../defs/missions.ts';
+import {isCamp, missionAllowsPolicies} from '../defs/missions.ts';
 import {FARMER_AUTUMN_LEAVE, STIPEND_SHARES} from '../defs/policies.ts';
 import {seasonAt, SEASON_TICKS} from '../defs/seasons.ts';
 import * as K from '../ids/commandKindEnum.ts';
@@ -84,6 +84,9 @@ function payStipends(world: World): void {
     if (isDead(unit)) continue;
     const player = world.players[unit.owner];
     if (!player?.alive) continue;
+    // A band with no town (a mission's camp) has no store to be paid from,
+    // and is owed nothing.
+    if (isCamp(world.missionId, unit.owner)) continue;
     const rate = stipendRate(unit.kind, player.warriorPolicy);
     if (rate > 0) owed.set(unit.owner, (owed.get(unit.owner) ?? 0) + rate);
   }

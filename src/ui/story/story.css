@@ -1,0 +1,273 @@
+/* The story's pictures (StoryArt.tsx) and the pages that carry them: the
+ * chapter list on the start screen, the chapter's first page, the lines said
+ * during play and the page it ends on.
+ *
+ * The pictures are woodblock prints, and say their own colours (print.tsx):
+ * what is here is the sheet, the key block's line, and the lettering. */
+.story-plate,
+.story-map {
+  --paper: #efe3c8;
+  --key: #1b1920;
+  --beni: #c23f2a;
+  --gofun: #f8f3e5;
+
+  display: block;
+  width: 100%;
+  height: auto;
+  background: var(--paper);
+  box-shadow:
+    0 0 0 1px rgb(26 24 32 / 0.5),
+    0 2px 6px rgb(0 0 0 / 0.25);
+
+  .paper {
+    fill: var(--paper);
+  }
+
+  /* The line round the picture, with the sheet's margin outside it. */
+  .border {
+    fill: none;
+    stroke: var(--key);
+    stroke-width: 1.6;
+  }
+
+  /* The rub of the baren, the plank's grain, and the paper's tooth. */
+  .mottle {
+    mix-blend-mode: soft-light;
+    opacity: 0.7;
+    pointer-events: none;
+  }
+
+  .grain {
+    mix-blend-mode: soft-light;
+    opacity: 0.85;
+    pointer-events: none;
+  }
+
+  .tooth {
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+
+  /* The key block: `k` round a coloured shape, heavier (`k2`) on what is
+   * near and lighter (`k0`) on what is far; `kl` a line alone, `kt` a fine
+   * one inside a shape. */
+  .k,
+  .k0,
+  .k2,
+  .kl,
+  .kt {
+    stroke: var(--key);
+    stroke-width: 1.1;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+
+  .k0 {
+    stroke-width: 0.6;
+  }
+
+  .k2 {
+    stroke-width: 1.7;
+  }
+
+  .kl,
+  .kt {
+    fill: none;
+  }
+
+  .kt {
+    stroke-width: 0.55;
+    opacity: 0.75;
+  }
+
+  .slip text {
+    font:
+      700 12.5px 'Shippori Mincho B1',
+      'Hiragino Mincho ProN',
+      'Yu Mincho',
+      serif;
+  }
+
+  .seal {
+    rect {
+      fill: var(--paper);
+      stroke: var(--beni);
+      stroke-width: 1.6;
+    }
+
+    text {
+      fill: var(--beni);
+      font:
+        700 12px 'Shippori Mincho B1',
+        'Hiragino Mincho ProN',
+        serif;
+    }
+  }
+
+  .stamp {
+    rect {
+      fill: var(--beni);
+    }
+
+    text {
+      fill: var(--gofun);
+      font:
+        700 21px 'Shippori Mincho B1',
+        'Hiragino Mincho ProN',
+        serif;
+    }
+  }
+
+  /* A place's name, on a slip of its own. */
+  .label {
+    rect {
+      fill: var(--gofun);
+      stroke: var(--key);
+      stroke-width: 0.8;
+    }
+
+    text {
+      fill: var(--key);
+      font:
+        700 9.5px 'Shippori Mincho B1',
+        Georgia,
+        serif;
+      letter-spacing: 0.03em;
+    }
+  }
+
+  /* A chapter's mark on the map: faint until it can be played, a bold ring
+   * when it is next, the seal's red once it is won. */
+  .stop {
+    circle {
+      fill: var(--gofun);
+      stroke: var(--key);
+      stroke-width: 1.2;
+    }
+
+    text {
+      fill: var(--key);
+      font:
+        700 11px Georgia,
+        serif;
+    }
+
+    &:not(.open, .done) {
+      opacity: 0.55;
+    }
+
+    &.open circle {
+      stroke-width: 2.4;
+    }
+
+    &.done circle {
+      fill: var(--beni);
+    }
+
+    &.done text {
+      fill: var(--gofun);
+    }
+  }
+}
+
+/* A chapter's first page (MissionPanel.tsx): the picture, where and when,
+ * and the Crow telling it, before the orders. */
+.hud dialog.briefing.story {
+  max-width: min(600px, calc(100vw - 32px));
+
+  .story-plate {
+    margin-bottom: 10px;
+  }
+
+  h1 {
+    margin-top: 2px;
+  }
+
+  .telling {
+    margin: 10px 0 14px;
+    padding-left: 12px;
+    border-left: 2px solid rgb(43 33 25 / 0.3);
+    font-family: 'Shippori Mincho', Georgia, serif;
+    font-size: 15.5px;
+    line-height: 1.55;
+
+    p {
+      margin: 0 0 8px;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  h2 {
+    margin: 12px 0 4px;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  .fails {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    color: var(--paper-danger, #9c2f1c);
+  }
+}
+
+/* What the Crow says when a chapter is over (EndScreen.tsx). */
+.hud dialog.end .telling {
+  max-width: 520px;
+  margin: 8px 0 12px;
+  font-family: 'Shippori Mincho', Georgia, serif;
+  font-size: 15.5px;
+  line-height: 1.55;
+
+  p {
+    margin: 0 0 8px;
+  }
+}
+
+/* A line said during play (alertView.ts): a slip like any notice, that
+ * stays longer and reads as speech. */
+.hud .news .alerts .alert.story {
+  --band: var(--paper-ink, #2b2119);
+  animation-delay: 45s;
+
+  .go .faint {
+    color: var(--ink);
+    font-family: 'Shippori Mincho', Georgia, serif;
+    font-size: 13.5px;
+    line-height: 1.4;
+  }
+
+  strong {
+    font-size: 12px;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+}
+
+/* The start screen's campaign page (MenuApp.tsx): the story with its map,
+ * then the lessons. */
+.menu .campaign {
+  h2 {
+    margin: 0 0 2px;
+    font-size: 1.15em;
+  }
+
+  > p {
+    margin: 0 0 8px;
+    opacity: 0.75;
+  }
+
+  .story-map {
+    margin-bottom: 8px;
+  }
+
+  & + .campaign {
+    margin-top: 18px;
+  }
+}

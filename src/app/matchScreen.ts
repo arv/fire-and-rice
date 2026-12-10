@@ -8,6 +8,7 @@ import {createMatchAudio} from '../audio/matchAudio';
 import {Controls} from '../input/controls';
 import {installMouseCapture} from '../input/mouseCapture';
 import type {NetInfo, StructuralUpdate} from '../protocol/messages';
+import {readRow} from '../protocol/sabLayout';
 import {applyStats} from '../protocol/statsFeed';
 import {ART_STEPS, loadWholeArt, watchArtProgress} from '../render/art/gameArt';
 import {FrameMeter} from '../render/frameMeter';
@@ -245,8 +246,19 @@ export async function runMatch(
       const hq = [...mirror.buildings.values()].find(
         b => b.owner === myPlayerId() && b.type === BuildingTypeId.headquarters,
       );
-      if (!hq) return undefined;
-      return {...footprintCentre(footprintOf(hq)), buildingId: hq.id};
+      if (hq) return {...footprintCentre(footprintOf(hq)), buildingId: hq.id};
+      // A band with no town (a mission's camp): where its people stand.
+      let n = 0;
+      let x = 0;
+      let y = 0;
+      const people = init.reader.latest;
+      for (let i = 0; i < people.count; i++) {
+        if (readRow(people, i).owner !== myPlayerId()) continue;
+        n++;
+        x += people.xs[i]!;
+        y += people.ys[i]!;
+      }
+      return n > 0 ? {x: x / n, y: y / n} : undefined;
     };
     /** Where to centre the view for a spot to stand a little above the
      * middle: three tiles nearer the camera than it, looking `heading`. */
@@ -262,6 +274,9 @@ export async function runMatch(
     };
     const start = homeSpot();
     if (start) lookAbove(start);
+    /** A band with no town is not known of until the first word of its
+     * people is in: the view opens on it then (the loop, below). */
+    let opened = !!start;
     /** The compass and N: turn back to the start's heading and glide to the
      * headquarters, where a match opens (Erik, 2026-12-08). The zoom stays
      * as the player left it. Without a headquarters standing, only the
@@ -421,6 +436,7 @@ export async function runMatch(
         buildingOf: id => mirror.buildings.get(id),
         home: homeSpot(),
         tick,
+        missionKey: missionDef(mission()?.id ?? -1)?.key,
       });
       if (card) postAlert(card);
       if (event.kind === EventKind.prestigeCountdown) {
@@ -710,6 +726,13 @@ export async function runMatch(
         if (reading) setFrameReading(reading);
       }
       setSimTick(init.reader.tick);
+      if (!opened) {
+        const at = homeSpot();
+        if (at) {
+          lookAbove(at);
+          opened = true;
+        }
+      }
       frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
