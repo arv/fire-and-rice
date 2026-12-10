@@ -7,11 +7,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-
-  /* A card being read stays. */
-  &:is(:hover, :focus-within) .alert {
-    animation-play-state: paused;
-  }
 }
 
 /* A notice is written on paper (theme.css), its tone in the band at its
@@ -38,6 +33,13 @@
   /* How long a notice stays, then how it goes. The end of the fade removes
    * it (Alerts.tsx). */
   animation: alert-leave 1s 20s forwards;
+
+  /* A card being read stays: the column under the pointer or the focus
+   * holds every card's stay. (Here, after the shorthand above, which would
+   * set it running again.) */
+  .alerts:is(:hover, :focus-within) & {
+    animation-play-state: paused;
+  }
 
   &.warn {
     /* The band in the gold of the lacquer's warnings; the icon in ink. */

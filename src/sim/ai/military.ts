@@ -281,12 +281,43 @@ function isWeakened(ctx: AiContext, owner: number): boolean {
   );
 }
 
+/** The strength of a rival's soldiers it has lately seen fall, as much of
+ * it as its profile counts on. */
+function lossesOf(ctx: AiContext, owner: number): number {
+  const {lossBelief, lossTicks} = ctx.profile;
+  if (lossBelief === 0) return 0;
+  return lossBelief * ctx.sight.losses(owner, ctx.world.tick - lossTicks);
+}
+
+/** For a note: the share of his fallen it counts, of those it saw fall, or
+ * nothing when it counts none. */
+function lossNote(ctx: AiContext, owner: number): string {
+  const counted = lossesOf(ctx, owner);
+  if (counted === 0) return '';
+  const seen = ctx.sight.losses(owner, ctx.world.tick - ctx.profile.lossTicks);
+  return (
+    `, counting ${counted.toFixed(1)} of the ${seen.toFixed(1)} ` +
+    `of his seen to fall`
+  );
+}
+
+/** Whether it counts half a castle's garrison of his gone: his walls are
+ * taken for bare, to be stormed before he fills them, not besieged. */
+function isRouted(ctx: AiContext, owner: number): boolean {
+  return lossesOf(ctx, owner) >= buildingDef(B.castle).garrison / 2;
+}
+
 /** Soldiers a rival building may hold: a seat cannot see inside it, so it
- * is taken to be full, less those away at the autumn harvest. */
+ * is taken to be full, less those away at the autumn harvest, and less
+ * those of his it has lately seen fall. They came out of his walls, and
+ * which ones it cannot tell, so each is taken to be short of them all. */
 function assumedGarrison(ctx: AiContext, b: RivalBuilding): number {
   if (b.state !== State.built) return 0;
   const full = buildingDef(b.type).garrison;
-  return isWeakened(ctx, b.owner) ? full * (1 - FARMER_AUTUMN_LEAVE) : full;
+  const held = isWeakened(ctx, b.owner)
+    ? full * (1 - FARMER_AUTUMN_LEAVE)
+    : full;
+  return Math.max(0, held - lossesOf(ctx, b.owner));
 }
 
 /** The strength it expects to meet at a building. */
@@ -668,7 +699,11 @@ function holdSiege(field: Field): SimCommand[] | null {
   }
   if (!siege.storm) {
     const worn = target.hp <= target.maxHp * AI_SIEGE_STORM_HP;
-    if (worn || world.tick - siege.since >= AI_SIEGE_PATIENCE) {
+    if (
+      worn ||
+      world.tick - siege.since >= AI_SIEGE_PATIENCE ||
+      isRouted(ctx, target.owner)
+    ) {
       siege.storm = true;
       ctx.note(`storm castle of seat ${target.owner} after the siege`);
     }
@@ -767,10 +802,13 @@ function attack(field: Field): SimCommand[] | null {
     taken += strengthOf(u);
   }
   if (force.some(u => u.inside)) return turnOut(field, force);
+  // A castle whose garrison it has just seen cut down is stormed at once:
+  // a siege would give him the time to fill it again.
   const camp =
     profile.siege &&
     aim.target.type === B.castle &&
     aim.target.state === State.built &&
+    !isRouted(ctx, aim.target.owner) &&
     !(memory.siege?.storm && memory.siege.target === aim.target.id)
       ? siegeCamp(ctx, aim.target)
       : null;
@@ -784,7 +822,7 @@ function attack(field: Field): SimCommand[] | null {
     ctx.note(
       `attack castle of seat ${aim.target.owner} by siege with ` +
         `${force.length} (need ${aim.need.toFixed(1)}, ` +
-        `have ${taken.toFixed(1)})`,
+        `have ${taken.toFixed(1)}${lossNote(ctx, aim.target.owner)})`,
     );
     return fightTo(force, camp);
   }
@@ -792,7 +830,7 @@ function attack(field: Field): SimCommand[] | null {
   ctx.note(
     `attack ${buildingDef(aim.target.type).key} of seat ${aim.target.owner} ` +
       `with ${force.length} (need ${aim.need.toFixed(1)}, ` +
-      `have ${taken.toFixed(1)})`,
+      `have ${taken.toFixed(1)}${lossNote(ctx, aim.target.owner)})`,
   );
   return strike(ctx, force, aim.target);
 }

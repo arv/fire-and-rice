@@ -8,6 +8,13 @@
     &.warn {
       color: var(--warn);
     }
+
+    /* A <Stack> alone in it takes the whole line as a block, so that the
+     * line is as tall whether it says something or nothing: inline, an
+     * empty one would sit on another baseline. */
+    &:has(> .stack:only-child) {
+      display: grid;
+    }
   }
 
   .orders,
@@ -52,11 +59,32 @@
     min-width: 16px;
     text-align: center;
     font-variant-numeric: tabular-nums;
+
+    &.none {
+      visibility: hidden;
+    }
   }
 
+  /* The way in and the ways out, in one cell (Stack's way). */
+  .in-out {
+    display: grid;
+  }
+
+  /* A line for every kind, kept faint with nobody of it inside; a count
+   * with room for two digits. */
   .troops li {
     display: flex;
     justify-content: space-between;
+
+    &.none {
+      opacity: 0.45;
+    }
+
+    .figure {
+      display: inline-block;
+      min-width: 2ch;
+      text-align: right;
+    }
   }
 
   /* The count in store has room for three digits, so that the stepper
