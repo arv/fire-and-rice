@@ -1,5 +1,6 @@
 import {cursorArt, cursorNamed, type CursorName} from '../ui/cursorArt.ts';
 import {viewSettings} from '../ui/viewSettings.ts';
+import {Interest, scrollFor} from './lockedDefaults.ts';
 
 // Same escalation as ui/store.ts: the installed capture below is
 // module-level state, and a hot swap would strand it — a locked pointer, a
@@ -40,12 +41,21 @@ if (import.meta.hot) {
  * all read the same fields off the same event types as ever and never
  * learn the difference.
  *
- * Two seams are not free, and both are handled rather than hidden:
+ * The seams are the browser's default actions, which no synthetic event
+ * gets. Each is handled rather than hidden:
  *
  * - `:hover` is the browser's own, and no synthetic event sets it. Every
  *   hover rule in the document is mirrored onto a `.vhover` class this
  *   module puts on the hovered chain, so the HUD lights up under the drawn
  *   cursor the way it does under the real one. (See hoverAlias and #mirror.)
+ * - Hover interest: a synthetic hover opens no `interestfor` tooltip. The
+ *   hovered chain drives lockedDefaults.ts's Interest instead, with the
+ *   button's own delays.
+ * - A synthetic wheel scrolls nothing, and the real one scrolls whatever
+ *   lies under the frozen OS cursor. The real one is cancelled, and unless
+ *   a listener takes the synthetic one (the camera over the map does), the
+ *   scroller the browser would have picked under the drawn cursor is
+ *   scrolled from here (lockedDefaults.ts, scrollFor).
  * - A synthetic press does not drive a native control the way a real one
  *   does. The only such control in a match is the menu's volume slider,
  *   and it gets driven from the virtual position directly.
@@ -326,6 +336,7 @@ class MouseCapture {
   readonly #off = new AbortController();
   readonly #cursor: HTMLDivElement;
   readonly #sheet: HTMLStyleElement;
+  readonly #interest: Interest;
   readonly #mirrored = new WeakSet<CSSStyleSheet>();
   /** How many stylesheets the last mirror pass saw — a panel mounting
    * brings its own, and this is how we notice cheaply. */
@@ -410,6 +421,7 @@ class MouseCapture {
     doc.body.appendChild(this.#cursor);
 
     this.#sheet = doc.createElement('style');
+    this.#interest = new Interest(doc.defaultView ?? window);
 
     const signal = this.#off.signal;
     for (const type of RELAYED) {
@@ -601,6 +613,7 @@ class MouseCapture {
     this.#slider = null;
     this.#pressed = [];
     this.#cross([], null);
+    this.#interest.clear();
     this.#cursor.style.display = 'none';
     try {
       this.#cursor.hidePopover();
@@ -766,9 +779,20 @@ class MouseCapture {
         break;
       }
       case 'contextmenu':
-      case 'wheel':
         this.#send(raw, raw.type, this.#aim());
         break;
+      case 'wheel': {
+        // Ctrl with the wheel is the browser's zoom, the browser's to do
+        // or not. Any other wheel the browser would scroll at the real
+        // cursor, frozen wherever the lock began, so it never may: what
+        // scrolls is what the drawn cursor is over, unless a listener
+        // there takes the wheel (the camera does over the map).
+        const unclaimed = this.#send(raw, raw.type, this.#aim());
+        if (raw.ctrlKey) break;
+        raw.preventDefault();
+        if (unclaimed) scrollFor(this.#chain, raw as WheelEvent);
+        break;
+      }
     }
   }
 
@@ -948,6 +972,7 @@ class MouseCapture {
     this.#chain = next;
     for (const el of left) el.classList.remove(VHOVER);
     for (const el of entered) el.classList.add(VHOVER);
+    this.#interest.point(next);
     if (from !== null) {
       this.#boundary('pointerout', from, under, true);
       this.#boundary('mouseout', from, under, true);
@@ -1017,15 +1042,16 @@ class MouseCapture {
    * The same event, aimed where the player is looking. A refusal travels
    * back the other way: the real event is still live and still cancelable
    * at this point, and the wheel over the map is the one that needs it —
-   * unprevented, the browser zooms the page instead of the camera.
+   * unprevented, the browser zooms the page instead of the camera. False
+   * when nobody heard it or a listener refused it.
    */
   #send(
     raw: MouseEvent,
     type: string,
     target: Element | null,
     travel?: {x: number; y: number},
-  ): void {
-    if (target === null) return;
+  ): boolean {
+    if (target === null) return false;
     const init: PointerEventInit & WheelEventInit = {
       bubbles: true,
       cancelable: raw.cancelable,
@@ -1068,7 +1094,9 @@ class MouseCapture {
     } else {
       event = new MouseEvent(type, init);
     }
-    if (!target.dispatchEvent(event)) raw.preventDefault();
+    if (target.dispatchEvent(event)) return true;
+    raw.preventDefault();
+    return false;
   }
 
   /** What a real press does to focus, which a synthetic one does not: the
