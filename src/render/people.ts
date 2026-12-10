@@ -37,7 +37,7 @@ import * as Order from '../sim/ids/unitOrderEnum.ts';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
 import {CLIMB_RISE} from './art/climbClips.ts';
-import type {PeopleLayer} from './art/peopleLayer.ts';
+import {bowmanKind, type PeopleLayer} from './art/peopleLayer.ts';
 import {CarryOut, type HaulPile} from './carryOut.ts';
 import {climbAt} from './climbs.ts';
 import {fieldAt, fieldSpot, type Field, type FieldSpot} from './fieldSpot.ts';
@@ -1003,7 +1003,7 @@ export class People {
     const heading = target
       ? Math.atan2(target.x - x, target.z - z)
       : (place?.heading ?? 0);
-    const kind = latest.aux[row + kindAt]! as Kind;
+    const kind = bowmanKind(latest.aux[row + kindAt]! as Kind, true);
     const hp = latest.aux[row + healthAt]!;
     const flags = latest.aux[row + flagsAt]!;
     const seen = {
@@ -1019,8 +1019,7 @@ export class People {
       count: 0,
     } as const;
     const ladder = deck?.ladder;
-    // Not a rider, who has no hands free for it.
-    if (fromGround && ladder && kind !== UnitTypeId.samurai) {
+    if (fromGround && ladder) {
       this.#climbs.set(id, 0);
     }
     const went = this.#climbs.get(id);

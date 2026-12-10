@@ -25,7 +25,13 @@ import {floorUnder} from '../floor.ts';
 import {ArtAtlas, bleed, WHITE_LAYER} from './atlas.ts';
 import {BARE, BARE_STEP, bakeGroup, TEAM} from './bake.ts';
 import {heldPhase, workStyle} from './clips.ts';
-import {clipFor, cradleClip, designOf, type UnitSeen} from './peopleLayer.ts';
+import {
+  bowmanKind,
+  clipFor,
+  cradleClip,
+  designOf,
+  type UnitSeen,
+} from './peopleLayer.ts';
 import {rigOf} from './rig.ts';
 import {heldTool} from './toolSwing.ts';
 import {personKeys} from './unitKit.ts';
@@ -362,6 +368,23 @@ describe('what a unit wears and plays', () => {
     expect(clipFor(unit({...gun, moving: true}))).toBe('walk');
     expect(clipFor(unit({...gun, action: Action.fight}))).toBe('fight');
     expect(clipFor(unit({kind: U.samurai, cooling: true}))).toBe('idle');
+  });
+
+  it('draws whoever shoots from a watchtower with a bow, as the sim has all but a musketeer shoot', () => {
+    for (const kind of [U.worker, U.ashigaru, U.samurai]) {
+      // A samurai leaves his horse below.
+      const drawn = bowmanKind(kind, true);
+      expect(drawn).toBe(kind === U.samurai ? U.worker : kind);
+      expect(designOf(drawn, Job.none, NO_GOOD, NO_GOOD, true)).toBe('archer');
+      const up = unit({kind: drawn, aloft: true, action: Action.fight});
+      expect(clipFor(up)).toBe('fight');
+    }
+    expect(bowmanKind(U.musketeer, true)).toBe(U.musketeer);
+    expect(designOf(U.musketeer, Job.none, NO_GOOD, NO_GOOD, true)).toBe(
+      'musketeer',
+    );
+    // On the ground a samurai rides.
+    expect(bowmanKind(U.samurai, false)).toBe(U.samurai);
   });
 
   it('gives each trade a way of working', () => {

@@ -574,9 +574,15 @@ function carrierFor(good: GoodId | typeof NO_GOOD): string {
 }
 
 /** Whether one up at a watchtower's bows draws one: all but a musketeer, who
- * keeps his gun. */
+ * keeps his gun, as the sim has them shoot (sim/systems/watchtower.ts). */
 function drawsBow(kind: UnitTypeId, aloft = false): boolean {
-  return aloft && kind !== U.musketeer && kind !== U.samurai;
+  return aloft && kind !== U.musketeer;
+}
+
+/** What one is drawn as: a samurai up at the bows has left his horse below
+ * and is drawn on foot, as any bowman is. */
+export function bowmanKind(kind: UnitTypeId, aloft: boolean): UnitTypeId {
+  return aloft && kind === U.samurai ? U.worker : kind;
 }
 
 /** Which design a unit wears: a soldier's by its kind, anyone else's by its
