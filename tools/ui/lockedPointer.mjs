@@ -153,6 +153,10 @@ const target = await page.evaluate(sel => {
   return null;
 }, BUTTON);
 check('a HUD button with a tooltip to hover', target !== null);
+if (target === null) {
+  await browser.close();
+  process.exit(1);
+}
 
 // When the hover on each probed button began and when its tooltip opened,
 // timed in the page: the steering takes time of its own.
@@ -187,7 +191,8 @@ check(
   ),
 );
 await sleep(700);
-check('the tooltip opens on hover', await tipOpen());
+const firstOpened = await tipOpen();
+check('the tooltip opens on hover', firstOpened);
 const waited = await waitedFor('tip');
 // tooltip.css: interest-delay 400ms, as for the real cursor.
 check(
@@ -224,7 +229,7 @@ check(
   nextWaited < 100,
   `${Math.round(nextWaited)}ms`,
 );
-check('and the first one has gone', !(await tipOpen()));
+check('and replaces the first one', firstOpened && !(await tipOpen()));
 
 await to(900, 330);
 // tooltip.css: 150ms to cross a gap, then it goes.

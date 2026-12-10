@@ -132,6 +132,7 @@ class FakeEl {
     return this.attrs.has(n);
   }
   matches(sel: string): boolean {
+    if (sel === ':disabled') return this.disabled;
     return sel === ':popover-open' && this.open;
   }
   showPopover(o: {source: unknown}): void {
@@ -275,6 +276,18 @@ describe('Interest', () => {
     expect(a.tip.open).toBe(false);
     vi.advanceTimersByTime(400);
     expect(b.tip.open).toBe(true);
+  });
+
+  it('closes a tooltip that a press opened before the delay ran out', () => {
+    // The press focuses the button, and focus opens its tooltip.
+    const w = world();
+    const {button, tip} = w.tipped('t');
+    w.point(button);
+    vi.advanceTimersByTime(100);
+    tip.open = true;
+    w.point();
+    vi.advanceTimersByTime(0);
+    expect(tip.open).toBe(false);
   });
 
   it('closes at once on clear', () => {

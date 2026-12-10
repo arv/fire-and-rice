@@ -38,8 +38,8 @@ export function delayMs(css: string): number {
  * Like the browser, this ignores a disabled button and any other element. */
 export function interestTarget(el: Element): HTMLElement | null {
   if (el.localName !== 'button' && el.localName !== 'a') return null;
-  if (el.localName === 'button' && (el as HTMLButtonElement).disabled)
-    return null;
+  // :disabled, not the property: a disabled fieldset disables it too.
+  if (el.localName === 'button' && el.matches(':disabled')) return null;
   const id = el.getAttribute('interestfor');
   if (id === null || id === '') return null;
   const target = el.ownerDocument.getElementById(id);
@@ -77,7 +77,18 @@ export class Interest {
   point(chain: readonly Element[]): void {
     const invoker = interestInvoker(chain);
     if (invoker === this.#invoker) return;
+    const prev = this.#invoker;
     this.#invoker = invoker;
+    // A press on the button focuses it (mouseCapture.ts, #focus), and focus
+    // opens its tooltip too, sometimes before the delay here has run out.
+    // It is the mouse's tooltip all the same, and goes when the mouse does.
+    if (prev !== null && this.#shownBy === null) {
+      const tip = interestTarget(prev);
+      if (tip?.matches(':popover-open')) {
+        this.#shownBy = prev;
+        this.#showing = tip;
+      }
+    }
     this.#clear('show');
     if (invoker !== null && invoker === this.#shownBy) {
       // Back over the button whose tooltip is still up: it stays.

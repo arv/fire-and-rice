@@ -782,11 +782,12 @@ class MouseCapture {
         this.#send(raw, raw.type, this.#aim());
         break;
       case 'wheel': {
-        // Ctrl with the wheel is the browser's zoom, the browser's to do
-        // or not. Any other wheel the browser would scroll at the real
+        // A listener under the drawn cursor may take the wheel (the camera
+        // does over the map, Ctrl or not), and #send has then cancelled the
+        // real one. Otherwise Ctrl with the wheel is the browser's zoom,
+        // left to it. Any other wheel the browser would scroll at the real
         // cursor, frozen wherever the lock began, so it never may: what
-        // scrolls is what the drawn cursor is over, unless a listener
-        // there takes the wheel (the camera does over the map).
+        // scrolls is what the drawn cursor is over.
         const unclaimed = this.#send(raw, raw.type, this.#aim());
         if (raw.ctrlKey) break;
         raw.preventDefault();
