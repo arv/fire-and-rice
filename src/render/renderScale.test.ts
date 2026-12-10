@@ -118,6 +118,26 @@ describe('RenderScale', () => {
     expect(secondHold).toBeGreaterThanOrEqual(firstHold + 8);
   });
 
+  it('steps down on a steady fifty', () => {
+    const scale = new RenderScale(2);
+    const changes: number[] = [];
+    for (let now = 0; now < 30_000; now += 20) {
+      const next = scale.drawn(now);
+      if (next !== null) changes.push(next);
+    }
+    expect(changes[0]).toBe(1.5);
+  });
+
+  it('does not count time away toward the quiet needed to step up', () => {
+    const rig = new Rig();
+    rig.play(20, 1, 2); // down to the floor
+    const downs = rig.changes.length;
+    rig.play(8); // most of the first hold, quiet
+    rig.now += 60_000; // the page is away
+    rig.play(3);
+    expect(rig.changes.length).toBe(downs);
+  });
+
   it('leaves sixty alone on a 120 Hz screen', () => {
     const scale = new RenderScale(2);
     for (let now = 0; now < 30_000; now += 1000 / 60) {

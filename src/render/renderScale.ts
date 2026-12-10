@@ -104,11 +104,14 @@ export class RenderScale {
       // First frame, or the page was away: start the window over.
       this.#frames = 0;
       this.#lost = 0;
+      // The time away was not a quiet stretch of good frames.
+      this.#cleanSince = NaN;
       return null;
     }
     if (now - this.#startedAt < SETTLE_S * 1000) return null;
     this.#frames++;
-    this.#lost += Math.max(0, Math.round(gap / FRAME_MS) - 1);
+    // Fractions count: a steady 50 a second loses a sixth of the slots.
+    this.#lost += Math.max(0, gap / FRAME_MS - 1);
     if (this.#frames < WINDOW_FRAMES) return null;
     const share = this.#lost / (this.#lost + this.#frames);
     this.#frames = 0;
