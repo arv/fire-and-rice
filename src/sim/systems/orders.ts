@@ -39,7 +39,7 @@ import {
   type World,
 } from '../world.ts';
 import {applyAbility, leaveWall} from './abilities.ts';
-import {isAttackable} from './combatRules.ts';
+import {isAttackable, isRaidable} from './combatRules.ts';
 import {applyUngarrison, applyUngarrisonAll} from './fortifications.ts';
 import {isMilitary, takeInHand} from './garrisons.ts';
 import {stopWalking, walkTo} from './movement.ts';
@@ -604,6 +604,7 @@ function applyPlunder(
   const b = findBuilding(world, cmd.buildingId);
   if (
     !b ||
+    !isRaidable(b) ||
     !mayAssault(world, playerId, b.owner) ||
     !seesBuilding(world, playerId, b)
   ) {

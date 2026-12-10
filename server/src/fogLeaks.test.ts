@@ -383,6 +383,22 @@ describe('the seat is never told what its fog hides', () => {
         return {id: b.id, ...at};
       },
     },
+    {
+      // What a raid is sent at: a watchtower is no target for it at all.
+      name: "a rival's hidden store",
+      aim: (c: World1, far: boolean): Aim => {
+        const at = {x: c.keep.x + (far ? -8 : 6), y: c.keep.y + 1};
+        const b = placeBuilding(
+          c.room.world!,
+          BuildingTypeId.granary,
+          1,
+          at.x,
+          at.y,
+          {built: true},
+        );
+        return {id: b.id, ...at};
+      },
+    },
   ];
 
   for (const [kindId, entry] of Object.entries(CASES)) {

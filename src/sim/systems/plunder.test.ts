@@ -6,6 +6,7 @@
 import {describe, expect, it} from 'vitest';
 import {tileIdx} from '../../shared/grid.ts';
 import type {SimCommand} from '../commands.ts';
+import {buildingDef} from '../defs/buildings.ts';
 import {RAID_CARRY} from '../defs/combat.ts';
 import {goodCount, totalGoods} from '../defs/goods.ts';
 import {hashWorld} from '../hash.ts';
@@ -160,6 +161,23 @@ describe('plunder', () => {
     run(world, 600);
     expect(rice(paddy.outputs)).toBe(4);
     expect(party.every(u => u.carryCount === 0)).toBe(true);
+  });
+
+  it('is refused for anything but a built paddy or store', () => {
+    const {world} = field(0);
+    // In sight of the party, by the paddy.
+    const tower = placeBuilding(world, B.watchtower, 1, O + 30, O + 16, {
+      built: true,
+    });
+    const site = placeBuilding(world, B.granary, 1, O + 21, O + 12);
+    for (const b of [tower, site]) {
+      const party = raiders(world);
+      run(world, 1, [{playerId: 0, cmd: plunder(party, b)}]);
+      for (const u of party) {
+        expect(u.order, buildingDef(b.type).key).toBe(Order.none);
+        expect(peekOrders(world, u)?.raidId ?? NO_ID).toBe(NO_ID);
+      }
+    }
   });
 
   it('is called off by the next order', () => {

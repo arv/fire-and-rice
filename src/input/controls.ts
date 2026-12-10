@@ -66,7 +66,6 @@ import {
 } from '../sim/footprint';
 import * as Ability from '../sim/ids/abilityIdEnum.ts';
 import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
-import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import type {
   BuildingTypeId,
@@ -75,7 +74,7 @@ import type {
   UnitTypeId,
 } from '../sim/ids/types';
 import {playMax, playMin} from '../sim/map';
-import {isAttackable} from '../sim/systems/combatRules';
+import {isAttackable, isRaidable} from '../sim/systems/combatRules';
 import {clampWorkCentre, workCentre} from '../sim/workArea';
 import {buildingLock, menuBuildings, NOT_IN_MISSION} from '../ui/buildLock';
 import {cursorArt, type CursorName} from '../ui/cursorArt.ts';
@@ -754,9 +753,7 @@ export class Controls {
       building !== undefined &&
       this.#isFoe(building.owner) &&
       !isVassal(players(), myPlayerId()) &&
-      building.state === BuildingState.built &&
-      (building.type === B.ricePaddy ||
-        buildingDef(building.type).store !== 'none') &&
+      isRaidable(building) &&
       this.#covers(building, 'visible');
     const riceId = rice ? building.id : -1;
     return {...tile, enemyId, remembered, shelterId, riceId};

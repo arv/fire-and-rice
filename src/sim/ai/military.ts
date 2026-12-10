@@ -72,7 +72,7 @@ import {inPlayArea} from '../map.ts';
 import {nearestWalkable} from '../path.ts';
 import {connected} from '../routing.ts';
 import {strengthOf} from '../strength.ts';
-import {isAttackable} from '../systems/combatRules.ts';
+import {isAttackable, isRaidable} from '../systems/combatRules.ts';
 import {inHandSlice} from '../systems/garrisons.ts';
 import {isCarrier, jobsSlice} from '../systems/logisticsJobs.ts';
 import {doorIdx} from '../systems/logisticsPlaces.ts';
@@ -864,7 +864,7 @@ function riceTarget(ctx: AiContext, from: Point): RivalBuilding | null {
     ...ctx.sight.rivalBuildings(ctx.world),
     // The headquarters it has never seen.
     ...targets(ctx).filter(b => b.id === NO_ID),
-  ];
+  ].filter(isRaidable);
   const far = (b: RivalBuilding): number => between(from, centreOf(b));
   const best = (
     list: RivalBuilding[],
@@ -880,9 +880,7 @@ function riceTarget(ctx: AiContext, from: Point): RivalBuilding | null {
       (a, b) => a.rice > b.rice || (a.rice === b.rice && far(a) < far(b)),
     ) ??
     best(
-      known.filter(
-        b => b.state === State.built && buildingDef(b.type).store !== 'none',
-      ),
+      known.filter(b => b.type !== B.ricePaddy),
       (a, b) => far(a) < far(b),
     )
   );
