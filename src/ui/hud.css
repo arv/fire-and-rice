@@ -915,6 +915,13 @@
   }
 }
 
+/* The room the panel keeps (Hud.tsx, holdHeight) lies between who is
+ * selected and the orders: the head stays at the top and the orders at the
+ * foot. */
+.hud .unit-panel > :is(.unit-list, .faces):not(:has(+ .faces)) {
+  margin-bottom: auto;
+}
+
 .hud .unit-list {
   margin: 0;
   padding: 0;

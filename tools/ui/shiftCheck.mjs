@@ -339,14 +339,18 @@ const cases = [
   },
   {
     name: 'narrowing a selection to one of its portraits',
-    // The panel then shows another selection, and is as tall as that one
-    // needs: its head moves.
-    open: 'the unit panel is as tall as the selection it shows',
+    // The panel keeps the height it had: neither its head nor its orders
+    // move as the selection narrows.
     async run() {
+      // A few soldiers of its own, so that it runs alone as well.
+      await admin(ADMIN.spawn, U.ashigaru, 4);
+      await see('.army');
       await page.locator('.army button').first().click();
       await see('.unit-panel .faces');
       await page.locator('.unit-panel .faces button').first().click();
       await see('.unit-panel h2', '1 selected');
+      await sleep(500);
+      await snap();
       await deselect();
       await sleep(800);
     },

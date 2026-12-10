@@ -2,7 +2,7 @@
  * The match's interface: the top bar, the build menu, the panel for what is
  * selected, the control groups and the lines of news.
  */
-import {For, Index, Show, createMemo, type JSX} from 'solid-js';
+import {For, Index, Show, createMemo, onCleanup, type JSX} from 'solid-js';
 import {ROTATE_KEY} from '../input/buildKeys';
 import {
   CHARGE_KEY,
@@ -446,10 +446,35 @@ function CommandCard(props: {
   );
 }
 
+/**
+ * Keeps a box as tall as it has been since it came. What it holds may
+ * shrink; the box does not, so that its head, at the foot of the side
+ * column, stays where it is.
+ */
+function holdHeight(box: HTMLElement): void {
+  let most = 0;
+  const watch = new ResizeObserver(([entry]) => {
+    const size =
+      getComputedStyle(box).boxSizing === 'border-box'
+        ? entry!.borderBoxSize[0]!
+        : entry!.contentBoxSize[0]!;
+    if (size.blockSize > most) {
+      most = size.blockSize;
+      box.style.minHeight = `${most}px`;
+    }
+  });
+  watch.observe(box);
+  onCleanup(() => watch.disconnect());
+}
+
+/** As tall as the most it has shown since something was selected: a
+ * selection narrowed to fewer people moves neither its head nor its
+ * orders. */
 function UnitPanel(props: {hooks: HudHooks}): JSX.Element {
   return (
     <Show when={selectedUnits().length > 0}>
       <aside
+        ref={holdHeight}
         class="building-panel unit-panel panel"
         aria-label="Selected people"
       >
