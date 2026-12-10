@@ -1,9 +1,11 @@
 import {cursorArt, cursorNamed, type CursorName} from '../ui/cursorArt.ts';
 import {viewSettings} from '../ui/viewSettings.ts';
 import {
+  BarRepeat,
   dragThumb,
   Interest,
   pressScrollbar,
+  repeatPress,
   scrollFor,
   type ThumbDrag,
 } from './lockedDefaults.ts';
@@ -374,6 +376,8 @@ class MouseCapture {
   #slider: HTMLInputElement | null = null;
   /** The scrollbar thumb being dragged, from the press to the release. */
   #thumb: ThumbDrag | null = null;
+  /** A held arrow or track, repeating until the release. */
+  readonly #repeat: BarRepeat;
   /** The move that is owed to the page: the last event to stand as its
    * template, the travel to report on it, when the last one went out, and
    * the timer that pays the tail if the mouse stops. Same shape as
@@ -430,6 +434,7 @@ class MouseCapture {
 
     this.#sheet = doc.createElement('style');
     this.#interest = new Interest(doc.defaultView ?? window);
+    this.#repeat = new BarRepeat(doc.defaultView ?? window);
 
     const signal = this.#off.signal;
     for (const type of RELAYED) {
@@ -620,6 +625,7 @@ class MouseCapture {
     this.#cancelHeld();
     this.#slider = null;
     this.#thumb = null;
+    this.#repeat.stop();
     this.#pressed = [];
     this.#cross([], null);
     this.#interest.clear();
@@ -775,6 +781,7 @@ class MouseCapture {
         this.#send(raw, 'mouseup', this.#held ?? this.#aim());
         this.#slide(raw, true);
         this.#slider = null;
+        this.#repeat.stop();
         if (this.#thumb !== null) {
           // The bar held the pointer for the drag; catch the hover up.
           this.#thumb = null;
@@ -1152,9 +1159,13 @@ class MouseCapture {
    * the scroller itself; whether the press is on its bar is geometry. */
   #scrollbar(target: Element | null, raw: MouseEvent): boolean {
     this.#thumb = null;
+    this.#repeat.stop();
     if (target === null || raw.button !== 0) return false;
     const pressed = pressScrollbar(target, this.#x, this.#y);
-    if (pressed !== null && pressed !== 'stepped') this.#thumb = pressed;
+    if (pressed?.kind === 'thumb') this.#thumb = pressed.drag;
+    else if (pressed?.kind === 'step') {
+      repeatPress(this.#repeat, pressed, () => ({x: this.#x, y: this.#y}));
+    }
     return pressed !== null;
   }
 

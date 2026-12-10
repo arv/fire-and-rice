@@ -387,25 +387,18 @@ export interface ThumbDrag {
   readonly start: number;
 }
 
-/**
- * Press `el`'s scrollbar at (x, y), if that is where the point is: an arrow
- * or the track scrolls at once, and the thumb returns the drag it starts.
- * Null when the point is not on a scrollbar (or on a thumb with nowhere to
- * go), so the press is an ordinary one.
- */
-export function pressScrollbar(
+/** What part of `el`'s scrollbar is at the window point (x, y), worked in
+ * the scroller's own pixels, and the zoom between the two; null off it. */
+export function barAt(
   el: Element,
   x: number,
   y: number,
-): ThumbDrag | 'stepped' | null {
+): {hit: BarHit; zoom: number} | null {
   const view = el.ownerDocument.defaultView;
   if (!view) return null;
   const s = view.getComputedStyle(el);
   const r = el.getBoundingClientRect();
-  // Everything below is in the scroller's own pixels: the point too.
   const zoom = zoomOf(el);
-  const lx = (x - r.left) / zoom;
-  const ly = (y - r.top) / zoom;
   const border = {
     top: parseFloat(s.borderTopWidth) || 0,
     right: parseFloat(s.borderRightWidth) || 0,
@@ -430,23 +423,157 @@ export function pressScrollbar(
     h.offsetHeight - el.clientHeight - border.top - border.bottom,
     0,
   );
-  const hit = scrollbarHit(box, lx, ly, arrowLength(el, thick));
-  if (hit === null) return null;
+  const hit = scrollbarHit(
+    box,
+    (x - r.left) / zoom,
+    (y - r.top) / zoom,
+    arrowLength(el, thick),
+  );
+  return hit === null ? null : {hit, zoom};
+}
+
+/** Scroll `el` along `axis` by a press of `part`, scaled by `share` (1 for
+ * the press itself, less for a frame of a repeat). */
+function stepBar(
+  el: Element,
+  axis: 'x' | 'y',
+  part: BarPart,
+  share: number,
+): void {
+  const by =
+    barStep(part, axis === 'y' ? el.clientHeight : el.clientWidth) * share;
+  el.scrollBy(axis === 'y' ? {top: by} : {left: by});
+}
+
+/** A press on a scrollbar: the thumb starts a drag, an arrow or the track
+ * steps at once and then repeats while held (BarRepeat). */
+export type BarPress =
+  | {readonly kind: 'thumb'; readonly drag: ThumbDrag}
+  | {
+      readonly kind: 'step';
+      readonly el: Element;
+      readonly axis: 'x' | 'y';
+      readonly part: BarPart;
+    };
+
+/**
+ * Press `el`'s scrollbar at (x, y), if that is where the point is. Null
+ * when it is not on a scrollbar (or on one with nowhere to go), so the
+ * press is an ordinary one.
+ */
+export function pressScrollbar(
+  el: Element,
+  x: number,
+  y: number,
+): BarPress | null {
+  const at = barAt(el, x, y);
+  if (at === null) return null;
+  const {hit, zoom} = at;
   if (hit.part === 'thumb') {
     return {
-      el,
-      axis: hit.axis,
-      ratio: hit.ratio / zoom,
-      from: hit.axis === 'y' ? y : x,
-      start: hit.axis === 'y' ? el.scrollTop : el.scrollLeft,
+      kind: 'thumb',
+      drag: {
+        el,
+        axis: hit.axis,
+        ratio: hit.ratio / zoom,
+        from: hit.axis === 'y' ? y : x,
+        start: hit.axis === 'y' ? el.scrollTop : el.scrollLeft,
+      },
     };
   }
-  const step = barStep(
-    hit.part,
-    hit.axis === 'y' ? el.clientHeight : el.clientWidth,
+  stepBar(el, hit.axis, hit.part, 1);
+  return {kind: 'step', el, axis: hit.axis, part: hit.part};
+}
+
+/** How long a held arrow or track waits before it repeats, and how fast it
+ * then goes: a step per 50ms, scrolled a little every frame. Measured in
+ * headed Chromium: the first step, then from 250ms on 87px a frame on a
+ * 300px track (a 262px page per three frames) and 13px a frame on an
+ * arrow (a 40px line per three). */
+export const REPEAT_DELAY_MS = 250;
+export const REPEAT_STEP_MS = 50;
+
+/** As much of a window as BarRepeat uses. */
+export interface FrameClock {
+  setTimeout(f: () => void, ms: number): number;
+  clearTimeout(id: number): void;
+  requestAnimationFrame(f: (now: number) => void): number;
+  cancelAnimationFrame(id: number): void;
+  /** The clock the frames are timed by. */
+  readonly performance: {now(): number};
+}
+
+/**
+ * A held arrow or track, repeating. `under` says which part of the same
+ * bar the cursor is on now, and the repeat goes on only while that is the
+ * part pressed: as natively, the track stops once the thumb has come under
+ * the cursor, and moving off the part pauses it until the cursor returns.
+ * `scroll` moves the scroller by a share of one press.
+ */
+export class BarRepeat {
+  readonly #clock: FrameClock;
+  #timer: number | null = null;
+  #frame: number | null = null;
+  #tick: ((now: number) => void) | null = null;
+
+  constructor(clock: FrameClock) {
+    this.#clock = clock;
+  }
+
+  start(
+    part: BarPart,
+    under: () => BarPart | null,
+    scroll: (share: number) => void,
+  ): void {
+    this.stop();
+    // Timed from when the repeat is due, not from the timer or the first
+    // frame: a late timer or a slow frame then scrolls the whole time it
+    // took, as the native repeat does, rather than nothing.
+    let last = this.#clock.performance.now() + REPEAT_DELAY_MS;
+    const tick = (now: number): void => {
+      const dt = now - last;
+      last = now;
+      if (dt > 0 && under() === part) scroll(dt / REPEAT_STEP_MS);
+    };
+    const frame = (now: number): void => {
+      tick(now);
+      this.#frame = this.#clock.requestAnimationFrame(frame);
+    };
+    this.#timer = this.#clock.setTimeout(() => {
+      this.#timer = null;
+      this.#tick = tick;
+      frame(this.#clock.performance.now());
+    }, REPEAT_DELAY_MS);
+  }
+
+  /** The button came up, or the lock went: the time since the last frame
+   * still counts. */
+  stop(): void {
+    this.#tick?.(this.#clock.performance.now());
+    if (this.#timer !== null) this.#clock.clearTimeout(this.#timer);
+    if (this.#frame !== null) this.#clock.cancelAnimationFrame(this.#frame);
+    this.#timer = null;
+    this.#frame = null;
+    this.#tick = null;
+  }
+}
+
+/** Repeat a step press of `press` while held, with the cursor's position
+ * read from `cursor` each frame. */
+export function repeatPress(
+  repeat: BarRepeat,
+  press: Extract<BarPress, {kind: 'step'}>,
+  cursor: () => {x: number; y: number},
+): void {
+  repeat.start(
+    press.part,
+    () => {
+      const {x, y} = cursor();
+      const at = barAt(press.el, x, y);
+      return at !== null && at.hit.axis === press.axis ? at.hit.part : null;
+    },
+    share => stepBar(press.el, press.axis, press.part, share),
   );
-  el.scrollBy(hit.axis === 'y' ? {top: step} : {left: step});
-  return 'stepped';
 }
 
 /** Where a thumb drag puts the scroller with the cursor at `at` along the

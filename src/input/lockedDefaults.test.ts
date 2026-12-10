@@ -1,8 +1,10 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
+  BarRepeat,
   barStep,
   type BarBox,
   delayMs,
+  type FrameClock,
   Interest,
   interestInvoker,
   type ScrollBox,
@@ -374,5 +376,125 @@ describe('barStep', () => {
     expect(barStep('forward', 300)).toBe(40);
     expect(barStep('page-back', 300)).toBe(-262);
     expect(barStep('page-forward', 300)).toBe(262);
+  });
+});
+
+describe('BarRepeat', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  /** Frames every 16ms on the fake clock, each told the time. */
+  const clock: FrameClock = {
+    setTimeout: (f, ms) => setTimeout(f, ms) as unknown as number,
+    clearTimeout: id => clearTimeout(id),
+    requestAnimationFrame: f =>
+      setTimeout(() => f(Date.now()), 16) as unknown as number,
+    cancelAnimationFrame: id => clearTimeout(id),
+    performance: {now: () => Date.now()},
+  };
+
+  function held(under: () => string | null = () => 'page-forward') {
+    let pages = 0;
+    const repeat = new BarRepeat(clock);
+    repeat.start(
+      'page-forward',
+      under as () => 'page-forward' | null,
+      share => (pages += share),
+    );
+    return {repeat, pages: () => pages};
+  }
+
+  it('waits 250ms, then repeats a step per 50ms', () => {
+    // Measured: from 250ms on, a 262px page per three 16.7ms frames.
+    const h = held();
+    vi.advanceTimersByTime(249);
+    expect(h.pages()).toBe(0);
+    vi.advanceTimersByTime(1 + 496);
+    // 496ms of repeating, in 16ms frames: just under ten steps.
+    expect(h.pages()).toBeCloseTo(496 / 50, 5);
+  });
+
+  it('scrolls the whole time a slow frame took', () => {
+    // A renderer at a few frames a second must not stall the repeat.
+    const slow: FrameClock = {
+      ...clock,
+      requestAnimationFrame: f =>
+        setTimeout(() => f(Date.now()), 600) as unknown as number,
+    };
+    let pages = 0;
+    new BarRepeat(slow).start(
+      'page-forward',
+      () => 'page-forward',
+      share => (pages += share),
+    );
+    vi.advanceTimersByTime(250 + 600);
+    expect(pages).toBeCloseTo(600 / 50, 5);
+  });
+
+  it('catches up when its timer fires late', () => {
+    // A busy main thread runs the 250ms timer late; the time since the
+    // repeat was due still counts.
+    const late: FrameClock = {
+      ...clock,
+      setTimeout: (f, ms) => setTimeout(f, ms + 500) as unknown as number,
+    };
+    let pages = 0;
+    new BarRepeat(late).start(
+      'page-forward',
+      () => 'page-forward',
+      share => (pages += share),
+    );
+    vi.advanceTimersByTime(750);
+    expect(pages).toBeCloseTo(500 / 50, 5);
+  });
+
+  it('counts the time since the last frame on the release', () => {
+    // With no frame between the timer and the release, the hold still
+    // scrolled for as long as it repeated.
+    const none: FrameClock = {
+      ...clock,
+      requestAnimationFrame: () => 0,
+    };
+    let pages = 0;
+    const repeat = new BarRepeat(none);
+    repeat.start(
+      'page-forward',
+      () => 'page-forward',
+      share => (pages += share),
+    );
+    vi.advanceTimersByTime(250 + 300);
+    repeat.stop();
+    expect(pages).toBeCloseTo(300 / 50, 5);
+  });
+
+  it('stops once the cursor is no longer on the part pressed', () => {
+    // On the track that is the thumb coming under the cursor.
+    let part: string | null = 'page-forward';
+    const h = held(() => part);
+    vi.advanceTimersByTime(250 + 16 + 200);
+    const at = h.pages();
+    part = 'thumb';
+    vi.advanceTimersByTime(500);
+    expect(h.pages()).toBe(at);
+    // Back on it (the cursor moved on down the track): it goes on.
+    part = 'page-forward';
+    vi.advanceTimersByTime(100);
+    expect(h.pages()).toBeGreaterThan(at);
+  });
+
+  it('stops on the release, before or after it started repeating', () => {
+    const early = held();
+    vi.advanceTimersByTime(100);
+    early.repeat.stop();
+    vi.advanceTimersByTime(1000);
+    expect(early.pages()).toBe(0);
+
+    const late = held();
+    vi.advanceTimersByTime(400);
+    late.repeat.stop();
+    const at = late.pages();
+    expect(at).toBeCloseTo(150 / 50, 5);
+    vi.advanceTimersByTime(1000);
+    expect(late.pages()).toBe(at);
   });
 });

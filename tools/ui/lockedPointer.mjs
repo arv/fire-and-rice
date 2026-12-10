@@ -3,7 +3,8 @@
 // opening after its delay and closing when the cursor leaves, the wheel
 // scrolling the market's list and not zooming the camera, the wheel over
 // the map zooming the camera and scrolling nothing, and the list's
-// scrollbar thumb and track working under the drawn cursor. Exits 1 on the
+// scrollbar thumb and track working under the drawn cursor, the track
+// repeating while held. Exits 1 on the
 // first check that fails.
 //
 //   pnpm dev   (in another shell)
@@ -423,6 +424,26 @@ check(
   `${Math.round(afterDrag)} -> ${Math.round(paged)}`,
 );
 await shot('market-thumb-dragged');
+
+// Held on the track, it goes on paging, and stops with the release.
+await page.evaluate(() => (document.querySelector('.hud .buys').scrollTop = 0));
+await sleep(100);
+const page1 = await page.evaluate(() =>
+  Math.floor(document.querySelector('.hud .buys').clientHeight * 0.875),
+);
+// Two seconds: the repeat is driven by frames, and the software renderer
+// this runs under manages two or three a second.
+await page.mouse.down();
+await sleep(2000);
+await page.mouse.up();
+const heldTo = await listTop();
+await sleep(300);
+check(
+  'held on the track, it keeps paging',
+  heldTo > page1 * 1.5,
+  `0 -> ${Math.round(heldTo)} (a page is ${page1})`,
+);
+check('and stops on the release', (await listTop()) === heldTo);
 
 await browser.close();
 console.log(failed === 0 ? 'all passed' : `${failed} failed`);
