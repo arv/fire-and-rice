@@ -220,6 +220,9 @@ export class People {
   /** Those on their way up a tower's ladder to their place on its deck, by
    * how long they have been climbing, in seconds (climbs.ts). */
   #climbs = new Map<EntityId, number>();
+  #ringAt = new THREE.Vector3();
+  #ringTurn = new THREE.Quaternion();
+  #ringScale = new THREE.Vector3();
   /** Who is taking a load up or setting one down, once the piles are
    * known (`usePiles`). */
   #handover: Handover | null = null;
@@ -417,9 +420,6 @@ export class People {
     this.drawn.length = 0;
 
     const matrix = new THREE.Matrix4();
-    const at = new THREE.Vector3();
-    const turn = new THREE.Quaternion();
-    const scale = new THREE.Vector3();
     const sphere = new THREE.Sphere(new THREE.Vector3(), 1.2);
     this.#rings.begin();
     this.#bars.begin();
@@ -470,7 +470,12 @@ export class People {
       const before = prev.index.get(id);
       let dx = 0;
       let dz = 0;
-      if (before !== undefined) {
+      // Down from a tower's deck, it was published at the tower's middle:
+      // not a place it went from.
+      if (
+        before !== undefined &&
+        (prev.aux[before * AUX_STRIDE + flagsAt]! & FLAG_ALOFT) === 0
+      ) {
         dx = x - prev.xs[before]!;
         dz = z - prev.ys[before]!;
         x = prev.xs[before]! + dx * t;
@@ -490,6 +495,8 @@ export class People {
         );
         continue;
       }
+      // Back on the ground, done with any climb.
+      this.#climbs.delete(id);
       // A jump is a unit that came out of a building, not a step.
       const per = PUBLISH_INTERVAL_MS / 1000;
       const raw = Math.hypot(dx, dz) / per;
@@ -889,13 +896,7 @@ export class People {
         }
         this.drawn.push({id, x, y: floor + heights.middle, z});
         if (this.#selected.has(id)) {
-          at.set(x, floor + 0.06, z);
-          scale.setScalar(
-            (def.mounted ? 0.9 : 0.7) *
-              (1 + RING_SWELL * LOOK_CLOCK.pulse.value),
-          );
-          // A true circle: turning it would show nothing.
-          this.#rings.add(matrix.compose(at, turn.identity(), scale));
+          this.#ring(x, floor, z, def.mounted, matrix);
         }
       }
       this.#art.add(
@@ -964,6 +965,25 @@ export class People {
    * on whoever it shoots at, in time with the sim's beat, and its arrow in
    * the air from the loose to the strike.
    */
+  /** The ring under one selected, swelling with the look's pulse. */
+  #ring(
+    x: number,
+    floor: number,
+    z: number,
+    mounted: boolean,
+    matrix: THREE.Matrix4,
+  ): void {
+    const scale =
+      (mounted ? 0.9 : 0.7) * (1 + RING_SWELL * LOOK_CLOCK.pulse.value);
+    // A true circle: turning it would show nothing.
+    matrix.compose(
+      this.#ringAt.set(x, floor + 0.06, z),
+      this.#ringTurn,
+      this.#ringScale.setScalar(scale),
+    );
+    this.#rings.add(matrix);
+  }
+
   #upTheTower(
     latest: SabReader['latest'],
     i: number,
@@ -1036,6 +1056,9 @@ export class People {
         if (hp < 255) {
           this.#bar(pose.x, pose.floor + heights.bar, pose.y, hp / 255, matrix);
         }
+        if (this.#selected.has(id)) {
+          this.#ring(pose.x, pose.floor, pose.y, false, matrix);
+        }
         this.drawn.push({
           id,
           x: pose.x,
@@ -1090,6 +1113,7 @@ export class People {
     if (!frustum.intersectsSphere(sphere)) return;
     const heights = this.#art.heights(kind);
     if (hp < 255) this.#bar(x, floor + heights.bar, z, hp / 255, matrix);
+    if (this.#selected.has(id)) this.#ring(x, floor, z, false, matrix);
     this.drawn.push({id, x, y: floor + heights.middle, z});
     this.#art.add(
       {
