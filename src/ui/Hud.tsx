@@ -120,16 +120,26 @@ const ABILITIES: readonly {
 
 function AbilityButton(props: {
   ability: (typeof ABILITIES)[number];
-  row: UnitSummary;
+  /** Undefined with none of its kind selected: its place is kept, unseen. */
+  row: UnitSummary | undefined;
   orders: NonNullable<HudHooks['orders']>;
 }): JSX.Element {
+  const row = (): UnitSummary =>
+    props.row ?? {
+      kind: props.ability.kind,
+      count: 0,
+      health01: 0,
+      active: 0,
+      ready: 0,
+      ammo: 0,
+    };
   const kind = (): UnitType => props.ability.kind;
   const volley = (): boolean => kind() === UnitTypeId.musketeer;
   const braced = (): boolean =>
-    kind() === UnitTypeId.ashigaru && props.row.active === props.row.count;
+    kind() === UnitTypeId.ashigaru && row().active === row().count;
   /** A spear wall can always be set or taken down. */
   const waiting = (): boolean =>
-    kind() !== UnitTypeId.ashigaru && props.row.ready === 0;
+    kind() !== UnitTypeId.ashigaru && row().ready === 0;
   const use = (): void => {
     if (volley()) {
       props.orders.arm(orderMode() === 'volley' ? null : 'volley');
@@ -140,7 +150,8 @@ function AbilityButton(props: {
     <TipButton
       aria-pressed={volley() ? orderMode() === 'volley' : braced()}
       inactive={waiting()}
-      classList={{locked: waiting()}}
+      classList={{locked: waiting(), absent: !props.row}}
+      aria-hidden={props.row ? undefined : 'true'}
       tip={{
         title: props.ability.name,
         text: props.ability.help,
@@ -156,7 +167,7 @@ function AbilityButton(props: {
       <Glyph name={props.ability.glyph} />
       {props.ability.name} <kbd>{props.ability.key}</kbd>
       <Show when={volley()}>
-        <span class="faint">{props.row.ammo} shot</span>
+        <span class="faint">{row().ammo} shot</span>
       </Show>
     </TipButton>
   );
@@ -351,21 +362,21 @@ function CommandCard(props: {
     unitSummary().some(row => unitDef(row.kind).soldier);
   return (
     <>
-      <div class="actions">
-        <For each={ABILITIES}>
-          {ability => (
-            <Show when={unitSummary().find(row => row.kind === ability.kind)}>
-              {row => (
-                <AbilityButton
-                  ability={ability}
-                  row={row()}
-                  orders={props.orders}
-                />
-              )}
-            </Show>
-          )}
-        </For>
-      </div>
+      {/* With soldiers selected, every kind's ability keeps its place, so
+          that the last musketeer falling moves nothing. */}
+      <Show when={soldiers()}>
+        <div class="actions">
+          <For each={ABILITIES}>
+            {ability => (
+              <AbilityButton
+                ability={ability}
+                row={unitSummary().find(row => row.kind === ability.kind)}
+                orders={props.orders}
+              />
+            )}
+          </For>
+        </div>
+      </Show>
       <div class="actions">
         <For each={ARMED}>
           {order => (
@@ -666,16 +677,22 @@ function News(props: {hooks: HudHooks}): JSX.Element {
           </p>
         )}
       </For>
-      <Show when={countdown()}>
-        {line => (
-          // The news line announces it; this one only keeps the time.
-          <div class="panel countdown" aria-live="off">
-            <Info tip={COUNTDOWN_WORDS}>
-              <Glyph name="prestige" />
-              {line()}
-            </Info>
-          </div>
-        )}
+      {/* Its line kept, unseen, from the start of any match that prestige
+          can win, so that the notices under it stay put as a countdown
+          starts and ends. The news line announces it; this one only keeps
+          the time. */}
+      <Show when={outcome() && !outcome()!.conquestOnly}>
+        <div
+          class="panel countdown"
+          classList={{absent: !countdown()}}
+          aria-live="off"
+          aria-hidden={countdown() ? undefined : 'true'}
+        >
+          <Info tip={COUNTDOWN_WORDS}>
+            <Glyph name="prestige" />
+            {countdown() ?? 'You win by prestige in 0:00'}
+          </Info>
+        </div>
       </Show>
       <div class="offers" aria-live="off">
         <Offers hooks={props.hooks} />

@@ -18,6 +18,7 @@ import * as BuildingState from '../sim/ids/buildingStateEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import * as GoodId from '../sim/ids/goodIdEnum.ts';
+import type {GoodId as Good} from '../sim/ids/types';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../sim/ids/upgradeIdEnum.ts';
 import {isAttackable} from '../sim/systems/combatRules';
@@ -34,6 +35,7 @@ import {
   townBonus,
   townReach,
   produces,
+  shelves,
   statusLine,
   stillNeeded,
   upgradeOffers,
@@ -142,15 +144,20 @@ function Input(props: {line: InputLine}): JSX.Element {
   );
 }
 
-function Pile(props: {title: string; amounts: GoodAmounts}): JSX.Element {
+function Pile(props: {
+  title: string;
+  amounts: GoodAmounts;
+  /** Every place, as `shelves` gives them, empty ones too. */
+  entries?: readonly [Good, number][];
+}): JSX.Element {
   return (
     <section>
       <h3>{props.title}</h3>
       <Show
-        when={goodEntries(props.amounts).length > 0}
+        when={(props.entries ?? goodEntries(props.amounts)).length > 0}
         fallback={<div class="faint">Nothing</div>}
       >
-        <Goods amounts={props.amounts} tips />
+        <Goods amounts={props.amounts} entries={props.entries} tips />
       </Show>
     </section>
   );
@@ -420,7 +427,7 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
           <Pile title="Waiting outside" amounts={b().outputs} />
         </Show>
         <Show when={!isSite() && def().store !== 'none'}>
-          <Pile title="In store" amounts={b().stock} />
+          <Pile title="In store" amounts={b().stock} entries={shelves(b())} />
           <Show when={goodEntries(b().outputs).length > 0}>
             <Pile title="Waiting outside" amounts={b().outputs} />
           </Show>

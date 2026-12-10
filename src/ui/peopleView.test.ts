@@ -7,6 +7,7 @@ import * as Tier from '../sim/ids/tierIdEnum.ts';
 import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import {statusLine} from './buildingView';
 import {
+  MOST_LACKING,
   movedUp,
   recruitLine,
   smithingTier,
@@ -42,19 +43,29 @@ describe('the headquarters', () => {
       training: [UnitTypeId.samurai, UnitTypeId.ashigaru],
       stock: {[GoodId.sword]: 1},
     };
-    expect(trainingLacks(ordered)).toBe('Waiting for armour, horse, spear');
+    expect(trainingLacks(ordered)).toBe('Waiting for spear, armour, horse');
     expect(trainingLacks({...ordered, stock: {[GoodId.spear]: 1}})).toBeNull();
     expect(trainingLacks(headquarters)).toBeNull();
+  });
+
+  it('keeps room for the longest it can say', () => {
+    const all = {...headquarters, training: [...SOLDIER_TYPES].reverse()};
+    expect(trainingLacks(all)?.length).toBe(MOST_LACKING.length);
   });
 });
 
 describe('a garrison', () => {
-  it('is told by type, the highest rank first', () => {
+  it('is told by type, a line for every kind, with the range of ranks', () => {
     const ashigaru = (rank: number) => ({kind: UnitTypeId.ashigaru, rank});
-    expect(troopRows([ashigaru(0), ashigaru(2), ashigaru(0)])).toEqual([
-      {kind: UnitTypeId.ashigaru, rank: 2, count: 1},
-      {kind: UnitTypeId.ashigaru, rank: 0, count: 2},
-    ]);
+    const samurai = {kind: UnitTypeId.samurai, rank: 1};
+    expect(troopRows([ashigaru(0), ashigaru(2), samurai, ashigaru(0)])).toEqual(
+      [
+        {kind: UnitTypeId.ashigaru, count: 3, ranks: 'ranks 0–2'},
+        {kind: UnitTypeId.musketeer, count: 0, ranks: ''},
+        {kind: UnitTypeId.samurai, count: 1, ranks: 'rank 1'},
+      ],
+    );
+    expect(troopRows([]).map(r => r.count)).toEqual([0, 0, 0]);
   });
 });
 
