@@ -2,7 +2,8 @@
 // Chromium against the dev server, and says how much the interface moved in
 // each: the layout-shift entries the browser reports (every one, those just
 // after input included: a shift under the hand is still a shift), and what
-// shiftProbe.mjs saw move. Exits non-zero when any case moved, but for the
+// shiftProbe.mjs saw move. Notices sliding up in a column let go are
+// the design, and are counted apart. Exits non-zero when any case moved, but for the
 // cases marked open, which are told apart and named with their reason.
 //
 //   pnpm dev   (in another shell)
@@ -37,7 +38,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const K = {ungarrison: 9, build: 10, assemble: 19, admin: 24};
 const ADMIN = {instantBuild: 1, grant: 2, spawn: 3};
 const B = {hq: 1, woodcutter: 2, watchtower: 9, fort: 10};
-const U = {ashigaru: 5};
+const U = {worker: 2, ashigaru: 5};
 const GOOD = {rice: 5, coin: 27};
 
 const browser = await chromium.launch({
@@ -271,6 +272,9 @@ const cases = [
     name: 'recruiting soldiers, the queue growing and emptying',
     async run() {
       await equip();
+      // Free carriers to arm (soldiers.ts): by now the village is at its
+      // cap and every carrier it has is at work.
+      await admin(ADMIN.spawn, U.worker, 6);
       await select(hq);
       await see('.building-panel .orders');
       const order = panel().locator('.orders button.order').first();
@@ -385,14 +389,20 @@ const cases = [
       await sleep(500);
       await ui('notice', 'Saved.');
       await see('.notice', 'Saved.');
+      // The pointer where the first card comes: the column is held from
+      // then on, and a card being read stays (alerts.css).
+      const col = await page.locator('.alerts').boundingBox();
+      await page.mouse.move(col.x + col.width / 2, col.y + 12);
       await ui('alerts', [
         ['Under attack', 'danger'],
         ['Out of rice', 'warn'],
         ['A new tier', 'good'],
       ]);
-      // The pointer on the column: a card being read stays (alerts.css).
-      await page.locator('.alerts .alert').first().hover();
       await see('.alert', 'A new tier');
+      // Held past a card's stay (alerts.css: 20 s), none of them leaves.
+      await sleep(21_000);
+      const up = await page.locator('.alerts .alert:not(.gone)').count();
+      if (up < 3) throw new Error(`held, ${3 - up} of 3 cards left`);
       await ui('notice', 'Saved again, a longer line this time.');
       await sleep(1500);
       await snap();
@@ -412,8 +422,7 @@ const cases = [
   {
     name: 'alerts folding away once let go',
     // alertView.ts: once the pointer leaves the column, the places of the
-    // cards that went fold away and the cards below slide up.
-    open: 'alertView.ts folds a gone card away once the column is let go',
+    // cards that went fold away and the cards below slide up: the design.
     async run() {
       await page.mouse.move(640, 500);
       await sleep(1500);
@@ -513,6 +522,7 @@ for (const c of cases) {
     await c.run();
   } catch (err) {
     error = err.message.split('\n')[0];
+    console.error(err.message.split('\n').slice(-8).join('\n'));
   }
   await sleep(600);
   const got = await page.evaluate(
@@ -520,7 +530,10 @@ for (const c of cases) {
       window.__shift.sample();
       window.__shift.phase = `after ${n}`;
       return {
-        entries: window.__shift.layoutShifts.slice(from),
+        entries: window.__shift.layoutShifts.slice(from).filter(e => !e.letGo),
+        letGo:
+          window.__shift.layoutShifts.slice(from).filter(e => e.letGo).length +
+          window.__shift.moves.filter(m => m.phase === n && m.letGo).length,
         // What moved, not what only grew or shrank where it stands: a
         // figure's own width is its news. One line per element.
         moves: [
@@ -528,6 +541,7 @@ for (const c of cases) {
             window.__shift.moves.filter(
               m =>
                 m.phase === n &&
+                !m.letGo &&
                 (Math.abs(m.from[0] - m.to[0]) >= 0.6 ||
                   Math.abs(m.from[1] - m.to[1]) >= 0.6),
             ),
@@ -549,7 +563,7 @@ for (const c of cases) {
   });
   const moved = score > TOLERANCE || got.moves.length > 0;
   console.log(
-    `${error ? 'ERROR' : moved ? (c.open ? 'open ' : 'MOVED') : 'still'}  ${score.toFixed(4).padStart(7)}  ${String(got.moves.length).padStart(3)} moved  ${c.name}${error ? `  (error: ${error})` : ''}`,
+    `${error ? 'ERROR' : moved ? (c.open ? 'open ' : 'MOVED') : 'still'}  ${score.toFixed(4).padStart(7)}  ${String(got.moves.length).padStart(3)} moved  ${c.name}${got.letGo ? `  (${got.letGo} notice moves, column let go)` : ''}${error ? `  (error: ${error})` : ''}`,
   );
   const nodes = new Map();
   for (const e of got.entries) {

@@ -132,7 +132,9 @@ export function TipButton(props: ButtonProps): JSX.Element {
 /** Words or a figure with a tooltip and nothing to press. */
 export function Info(props: ButtonProps): JSX.Element {
   const [own, rest] = splitProps(props, ['class']);
-  return <TipButton {...rest} class={`info ${own.class ?? ''}`.trim()} />;
+  // The class before the rest: Solid sets props in order, and the class,
+  // set after a classList, would wipe what the classList turned on.
+  return <TipButton class={`info ${own.class ?? ''}`.trim()} {...rest} />;
 }
 
 /** A link with a tooltip. */

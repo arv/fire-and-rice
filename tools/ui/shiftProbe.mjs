@@ -8,6 +8,12 @@
 //    a shift, whatever caused it. `window.__shift.phase` names what the
 //    driver is doing, so each one can be put down to it.
 //
+// Notices are the one thing let move: a card that goes while the pointer is
+// off their column folds away and the cards below slide up into its place
+// (alertView.ts). While the column is held, under the pointer or the focus,
+// they stay. What moves in a column let go is marked `letGo`; held, it
+// counts.
+//
 // The driver reads `window.__shift.report()`.
 (() => {
   const WATCH = [
@@ -39,6 +45,16 @@
   };
   const box = r =>
     [r.x, r.y, r.width, r.height].map(n => Math.round(n * 10) / 10);
+  const column = () => document.querySelector('#ui .alerts');
+  const letGo = el => {
+    const col = column();
+    return (
+      col !== null &&
+      el?.nodeType === 1 &&
+      col.contains(el) &&
+      !col.matches(':hover, :focus-within')
+    );
+  };
   try {
     new PerformanceObserver(list => {
       for (const e of list.getEntries()) {
@@ -47,6 +63,8 @@
           phase: state.phase,
           value: +e.value.toFixed(5),
           recentInput: e.hadRecentInput,
+          letGo:
+            (e.sources ?? []).length > 0 && e.sources.every(s => letGo(s.node)),
           sources: (e.sources ?? []).map(s => ({
             node: describe(s.node),
             from: box(s.previousRect),
@@ -94,6 +112,7 @@
         t: Math.round(performance.now()),
         phase: state.phase,
         el: describe(el),
+        letGo: letGo(el),
         from: was,
         to: now,
       });
