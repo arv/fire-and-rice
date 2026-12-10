@@ -350,6 +350,25 @@ check(
   `${before.top} -> ${after.top}`,
 );
 check('and does not zoom the camera', after.camera === 0);
+// The rows moved under a cursor that did not: what it hovers, and what a
+// press there lands on, is the row under it now, as with the real mouse.
+const hovered = await page.evaluate(
+  ({x, y}) => {
+    const under = document.elementFromPoint(x, y);
+    const lit = [...document.querySelectorAll('.hud .buys .vhover')];
+    return {
+      ok: under !== null && under.classList.contains('vhover'),
+      under: under?.textContent?.trim().slice(0, 20),
+      lit: lit.at(-1)?.textContent?.trim().slice(0, 20),
+    };
+  },
+  await cursorAt(),
+);
+check(
+  'and the hover follows the rows to what is under the cursor now',
+  hovered.ok,
+  `under ${JSON.stringify(hovered.under)}, lit ${JSON.stringify(hovered.lit)}`,
+);
 await shot('market-list-scrolled');
 
 // Upward past the top stops there (overscroll-behavior: contain).
@@ -414,10 +433,21 @@ check('and the release lets it go', afterDrag === dragged);
 
 // A press on the track below the thumb pages down.
 await to(bar.x, bar.bottom - bar.thick * 1.2 - 4);
+await page.evaluate(() => {
+  window.__clicks = 0;
+  document.addEventListener('click', () => window.__clicks++, {capture: true});
+});
 await page.mouse.down();
 await page.mouse.up();
 await sleep(300);
 const paged = await listTop();
+// As natively (measured: a real press on a scrollbar fires the down and
+// up events and no click), the press clicks nothing.
+check(
+  'and clicks nothing',
+  (await page.evaluate(() => window.__clicks)) === 0,
+  `${await page.evaluate(() => window.__clicks)} clicks`,
+);
 check(
   'a press on the track pages the list',
   paged > afterDrag,

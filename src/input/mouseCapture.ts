@@ -376,6 +376,9 @@ class MouseCapture {
   #slider: HTMLInputElement | null = null;
   /** The scrollbar thumb being dragged, from the press to the release. */
   #thumb: ThumbDrag | null = null;
+  /** The last primary press was on a scrollbar, so its click is none: a
+   * real press there fires the down and the up and no click (measured). */
+  #onBar = false;
   /** A held arrow or track, repeating until the release. */
   readonly #repeat: BarRepeat;
   /** The move that is owed to the page: the last event to stand as its
@@ -497,6 +500,17 @@ class MouseCapture {
     // everything already in it, the drawn cursor included. Toggles do not
     // bubble, so this listens where every event passes: the capture phase
     // at the document.
+    // Content scrolled under a cursor that stayed put (the wheel, a
+    // scrollbar, the game) puts something else under it, and the browser
+    // moves the hover there without a move; so does this. Scroll events do
+    // not bubble either, and come at most once a frame.
+    doc.addEventListener(
+      'scroll',
+      () => {
+        if (this.#on) this.#hover();
+      },
+      {capture: true, passive: true, signal},
+    );
     doc.addEventListener(
       'toggle',
       e => {
@@ -625,6 +639,7 @@ class MouseCapture {
     this.#cancelHeld();
     this.#slider = null;
     this.#thumb = null;
+    this.#onBar = false;
     this.#repeat.stop();
     this.#pressed = [];
     this.#cross([], null);
@@ -773,7 +788,9 @@ class MouseCapture {
         this.#pressed = this.#chain.slice();
         this.#send(raw, 'mousedown', target);
         // A press on a scrollbar moves no focus, as with the real mouse.
-        if (!this.#scrollbar(target, raw)) this.#focus(target);
+        const onBar = this.#scrollbar(target, raw);
+        if (raw.button === 0) this.#onBar = onBar;
+        if (!onBar) this.#focus(target);
         this.#grip(target, raw);
         break;
       }
@@ -792,6 +809,7 @@ class MouseCapture {
       case 'click':
       case 'auxclick':
       case 'dblclick': {
+        if (raw.button === 0 && this.#onBar) break;
         // A click belongs to the nearest ancestor of both ends of the
         // press, which is the DOM's own rule and the reason a button
         // pressed on its label and released on its border still fires.
