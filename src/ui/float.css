@@ -386,9 +386,11 @@
   border-radius: 12px;
   box-shadow: var(--float-shade);
 
+  /* One shadow, dark and close, for the edge and the lift at once: the
+     canvas is drawn again every frame, and each filter chained on it is
+     worked out again with it. */
   canvas {
-    filter: drop-shadow(0 0 1px var(--float-edge))
-      drop-shadow(0 2px 3px rgb(0 0 0 / 0.5));
+    filter: drop-shadow(0 1px 2px var(--float-edge));
   }
 
   /* A filter lifts the picture into a layer of its own: the camera's
