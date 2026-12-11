@@ -383,4 +383,57 @@ describe('fog', () => {
     expect(fog.hasSeen(40, 20)).toBe(true);
     expect(fog.hasSeen(40, 70)).toBe(false);
   });
+  it('sees a rival’s building while any of its ground is in sight, and knows of it from then on', () => {
+    const buffer = new ArrayBuffer(SAB_BYTES);
+    const writer = new SabWriter(buffer);
+    const reader = new SabReader(buffer);
+    const fog = new Fog(96, 0);
+    const mine = previewBuilding(1, Type.woodcutter, 0, 20, 20);
+    const theirs = previewBuilding(2, Type.headquarters, 1, 60, 30);
+    const far = previewBuilding(3, Type.headquarters, 1, 80, 80);
+    // No sim has published: nothing is hidden.
+    expect([fog.sees(far), fog.knows(far)]).toEqual([true, true]);
+    let seq = 0;
+    const scoutAt = (x: number, y: number): void => {
+      writer.publish([unit(x, y, 0)], ++seq);
+      reader.poll(seq);
+      // Without the buildings, so that mine lights nothing.
+      fog.update(reader.latest, []);
+    };
+    // Near enough to see its west wall and no further in.
+    scoutAt(theirs.x - 4, theirs.y + 1.5);
+    expect(fog.canSee(theirs.x + 1, theirs.y + 1)).toBe(false);
+    expect([fog.sees(theirs), fog.knows(theirs)]).toEqual([true, true]);
+    expect([fog.sees(far), fog.knows(far)]).toEqual([false, false]);
+    scoutAt(40, 60);
+    expect([fog.sees(theirs), fog.knows(theirs)]).toEqual([false, true]);
+    // Its own it sees and knows, on ground it has never lit.
+    expect(fog.hasSeen(mine.x, mine.y)).toBe(false);
+    expect([fog.sees(mine), fog.knows(mine)]).toEqual([true, true]);
+  });
+
+  it('counts no ground beyond the grid as a building’s', () => {
+    const buffer = new ArrayBuffer(SAB_BYTES);
+    const writer = new SabWriter(buffer);
+    const reader = new SabReader(buffer);
+    const size = 96;
+    const fog = new Fog(size, 0);
+    // Over the east edge: the tiles past it are not the next rows' first.
+    const east = previewBuilding(1, Type.headquarters, 1, size - 1, 40);
+    // Over the west edge: nor are those before it the rows' last above.
+    const west = previewBuilding(2, Type.headquarters, 1, -3, 70);
+    // Over the north and south edges, where there are no rows at all.
+    const north = previewBuilding(3, Type.headquarters, 1, 50, -9);
+    const south = previewBuilding(4, Type.headquarters, 1, 50, size + 4);
+    writer.publish([unit(1.5, 42.5, 0), unit(size - 1.5, 70.5, 0)], 1);
+    reader.poll(1);
+    fog.update(reader.latest, []);
+    expect(fog.canSee(0, 41)).toBe(true);
+    expect(fog.canSee(size - 1, 40)).toBe(false);
+    expect(fog.canSee(size - 1, 69)).toBe(true);
+    expect(fog.canSee(0, 70)).toBe(false);
+    for (const over of [east, west, north, south]) {
+      expect([fog.sees(over), fog.knows(over)]).toEqual([false, false]);
+    }
+  });
 });
