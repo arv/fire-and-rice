@@ -8,12 +8,12 @@
  * Also the question asked before a surrender.
  */
 import {For, Show, createMemo, createSignal, type JSX} from 'solid-js';
-import {missionDef} from '../sim/defs/missions';
+import {missionDef, nextMissionId} from '../sim/defs/missions';
 import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import {NO_ID, type Owner} from '../sim/ids/types';
 import {Crest} from './Crest';
 import './endScreen.css';
-import {endView, type EndView} from './endView';
+import {endView, lostByRule, type EndView} from './endView';
 import type {HudHooks} from './hooks';
 import {Glyph} from './icons';
 import {openModalOnMount} from './openModal';
@@ -31,6 +31,7 @@ import {
   speed,
   stats,
 } from './store';
+import {storyOf, type ChapterStory} from './story/crow';
 import {Info, TipButton} from './Tooltip';
 import {
   KEEP_PLAYING_WORDS,
@@ -60,15 +61,21 @@ const END_SEALS: Readonly<Record<string, string>> = {
 
 /** What the end screen has to say, if anything. */
 export function useEnd(): () => EndView | null {
-  return createMemo(() =>
-    endView(
+  return createMemo(() => {
+    const def = missionDef(mission()?.id ?? NO_ID);
+    return endView(
       outcome(),
       players(),
       myPlayerId(),
       simTick(),
-      !!missionDef(mission()?.id ?? NO_ID)?.objectives.length,
-    ),
-  );
+      !!def?.objectives.length,
+      {
+        since: def?.startTick,
+        names: def?.players.map(p => p.name),
+        lostBy: lostByRule(def?.fails, players()),
+      },
+    );
+  });
 }
 
 /** A seat's army and rice from the match's history, which shows every
@@ -163,6 +170,14 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
   const [reading, setReading] = createSignal(false);
   const over = (): boolean => props.end().stage === 'over';
   const waits = (): boolean => !over() && !!props.hooks.replayWaits;
+  /** What the story has to say of how its chapter ended. */
+  const story = (): ChapterStory | null =>
+    storyOf(missionDef(mission()?.id ?? NO_ID)?.key);
+  const telling = (): readonly string[] => {
+    const told = story();
+    if (!told || !over()) return [];
+    return props.end().title === 'Victory' ? told.won : [told.lost];
+  };
   /** A mission's way on: the next one after a win, or this one again. */
   const onward = createMemo(() => {
     const id = mission()?.id;
@@ -170,9 +185,14 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
     if (props.end().title !== 'Victory') {
       return {id, name: 'Try again', tip: RETRY_MISSION_WORDS};
     }
-    return missionDef(id + 1)
-      ? {id: id + 1, name: 'Next mission', tip: NEXT_MISSION_WORDS}
-      : null;
+    const next = nextMissionId(id);
+    return next === undefined
+      ? null
+      : {
+          id: next,
+          name: story() ? 'Next chapter' : 'Next mission',
+          tip: NEXT_MISSION_WORDS,
+        };
   });
   return (
     <>
@@ -189,6 +209,11 @@ function End(props: {end: () => EndView; hooks: HudHooks}): JSX.Element {
           <Seal word={END_SEALS[props.end().title]} />
         </h1>
         <p id="end-reason">{props.end().reason}</p>
+        <Show when={telling().length > 0}>
+          <div class="telling">
+            <For each={telling()}>{line => <p>{line}</p>}</For>
+          </div>
+        </Show>
         <Show when={props.end().length}>
           {length => <p class="faint">The match lasted {length()}.</p>}
         </Show>

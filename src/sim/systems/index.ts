@@ -25,6 +25,7 @@ import {plunderSystem} from './plunder.ts';
 import {policiesSystem} from './policies.ts';
 import {populationSystem} from './population.ts';
 import {productionSystem} from './production.ts';
+import {scenarioSystem} from './scenario.ts';
 import {seasonSystem} from './season.ts';
 import {shippingSystem} from './shipping.ts';
 import {spoilageSystem} from './spoilage.ts';
@@ -36,6 +37,8 @@ import {weatherSystem} from './weather.ts';
 
 export const SYSTEMS: readonly System[] = [
   adminSystem(),
+  // A mission's script, before anything reads who is on the map.
+  scenarioSystem(),
   seasonSystem(),
   weatherSystem(),
   natureSystem(),

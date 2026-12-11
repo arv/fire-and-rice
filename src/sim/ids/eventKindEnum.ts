@@ -17,6 +17,7 @@ export const teaCeremony = 15 as const;
 export const foodSpoiled = 16 as const;
 export const stipendsUnpaid = 17 as const;
 export const harvestTally = 18 as const;
+export const story = 19 as const;
 
 export type underAttack = typeof underAttack;
 export type buildingCompleted = typeof buildingCompleted;
@@ -36,3 +37,4 @@ export type teaCeremony = typeof teaCeremony;
 export type foodSpoiled = typeof foodSpoiled;
 export type stipendsUnpaid = typeof stipendsUnpaid;
 export type harvestTally = typeof harvestTally;
+export type story = typeof story;

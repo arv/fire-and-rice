@@ -36,6 +36,7 @@ import {clipsFor, swingOf, workStyles, type Mover, type Role} from './clips.ts';
 import {horseClips} from './horseGait.ts';
 import {rigOf} from './rig.ts';
 import {heldTool} from './toolSwing.ts';
+import {makeWildlifeKit, type WildlifeKit} from './wildlifeKit.ts';
 
 /** Baked frames a second: plenty for people this small on screen. */
 const FPS = 24;
@@ -127,6 +128,9 @@ export interface UnitKit {
   /** An arrow from a watchtower, in metres, its nock at the middle and its
    * head to +z. */
   arrow: THREE.BufferGeometry;
+  /** The deer and the fox that wander the map (wildlifeKit.ts). Absent from
+   * a pack made before they were. */
+  wildlife?: WildlifeKit;
 }
 
 /** The design keys the game draws: the carrier's three looks, a worker for each
@@ -539,6 +543,7 @@ export async function makeUnitKit(
   const flight = new THREE.Group();
   flight.add(await buildArrow());
   const arrow = bakeGroup(flight, atlas);
+  const wildlife = await makeWildlifeKit(atlas);
   atlas.commit();
-  return {people, horses: horseKit, boat, rein, arrow};
+  return {people, horses: horseKit, boat, rein, arrow, wildlife};
 }

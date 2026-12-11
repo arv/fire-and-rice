@@ -11,15 +11,53 @@ export const WATER_SURFACE = WATER_LEVEL * 0.55;
 
 export type HeightMap = Pick<MapView, 'size' | 'height'>;
 
-/** The height of the corner at (x, y), which up to four tiles share. */
-export function cornerHeight(map: HeightMap, x: number, y: number): number {
+/**
+ * Where a ford is drawn as the river running on over it (fords.ts): the
+ * sim's ground there is flat land. The view lays the river's bed in, a
+ * shallow one a person wades. By map, as a mask over its tiles: a map has
+ * none until the view is told.
+ */
+const FORD_WATER = new WeakMap<HeightMap, Uint8Array>();
+
+/** The bed of a ford as it is walked on, and as the water's colour reads
+ * it (art/water.ts), which is deeper: a ford drawn as shallow as it is
+ * waded would show no water at all. */
+export const FORD_BED = WATER_SURFACE - 0.09;
+export const FORD_SEEN = WATER_SURFACE - 0.19;
+
+/** Draw the tiles of the mask as water over a shallow bed; null for none. */
+export function setFordWater(map: HeightMap, mask: Uint8Array | null): void {
+  if (mask) FORD_WATER.set(map, mask);
+  else FORD_WATER.delete(map);
+}
+
+/** Whether a tile is drawn as the river over a ford. */
+export function fordWater(map: HeightMap, idx: number): boolean {
+  return FORD_WATER.get(map)?.[idx] === 1;
+}
+
+/** The height a tile is drawn at. */
+export function tileHeight(map: HeightMap, idx: number): number {
+  return fordWater(map, idx) ? FORD_BED : map.height[idx]!;
+}
+
+/** The height of the corner at (x, y), which up to four tiles share. With
+ * `ford`, a ford's bed is the one the water's colour reads. */
+export function cornerHeight(
+  map: HeightMap,
+  x: number,
+  y: number,
+  ford = FORD_BED,
+): number {
   const {size, height} = map;
+  const mask = FORD_WATER.get(map);
   let sum = 0;
   let n = 0;
   for (let ty = y - 1; ty <= y; ty++) {
     for (let tx = x - 1; tx <= x; tx++) {
       if (tx < 0 || ty < 0 || tx >= size || ty >= size) continue;
-      sum += height[ty * size + tx]!;
+      const i = ty * size + tx;
+      sum += mask?.[i] === 1 ? ford : height[i]!;
       n++;
     }
   }

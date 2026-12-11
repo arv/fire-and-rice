@@ -170,7 +170,12 @@
  *
  * 144: the prestige goal is 200, not 300 (Erik, 2026-12-09).
  *
+ * 145: the story campaign (sim/defs/crow.ts). A mission can script arrivals
+ * and a levy, give a seat a band with no town, open two seats in a truce,
+ * and spare whoever cannot fight. A new system (scenario.ts) runs a mission's
+ * script. Matches that are no such mission tick as before.
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 144;
+export const REPLAY_VERSION = 145;

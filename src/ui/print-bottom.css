@@ -1,0 +1,353 @@
+/* The woodblock print (print.css): the foot of the screen. The build menu is one
+ * long plate with its categories as tabs on its head; each building stands
+ * in a well of its own. The army, the groups and the building in hand are
+ * each a small plate. */
+.hud[data-look='print'] {
+  /* ——— The build menu ——— */
+  .build-menu {
+    box-sizing: border-box;
+    /* As wide as its longest row of cards (eight), and no wider. */
+    flex: 0 1 auto;
+    width: 1398px;
+    max-width: 100%;
+    align-self: flex-end;
+    padding: 12px 14px 8px;
+  }
+
+  /* The categories: words in a row over a faint rule, with no boxes. The
+     open one is lit, with a vermilion bar under it on the rule; under the
+     pointer a word brightens. */
+  .tabs {
+    align-items: stretch;
+    gap: 6px;
+    margin: 0 0 10px;
+    padding: 0 2px;
+    border-bottom: 1px solid var(--line);
+
+    button,
+    button:hover,
+    button[aria-selected='true'],
+    button[aria-selected='true']:hover {
+      height: 32px;
+      margin-bottom: -1px;
+      padding: 0 12px;
+      font-family: var(--display);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--soft);
+      background: none;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    button:hover {
+      color: var(--ink);
+      border-bottom-color: var(--line);
+    }
+
+    button[aria-selected='true'],
+    button[aria-selected='true']:hover {
+      color: var(--on-gold);
+      font-weight: 700;
+      background: #b33a24;
+      border-bottom-color: transparent;
+    }
+
+    /* A thin rule between one tab and the next. */
+    button {
+      position: relative;
+    }
+
+    button + button::before {
+      content: '';
+      position: absolute;
+      left: -4px;
+      top: 8px;
+      bottom: 8px;
+      width: 1px;
+      background: var(--line);
+    }
+
+    button[aria-selected='true'] .hotkey {
+      color: inherit;
+    }
+  }
+
+  /* The open category's buildings: one row of cards, each a sheet of washi
+     of one size with the building's name over its price or what would open
+     it. No pictures (Erik, 2026-12-09: the pictures "don't make much sense
+     in this UI"). */
+  .cards {
+    flex: none;
+    gap: 8px;
+    margin: 0;
+    padding: 3px 0 4px;
+  }
+
+  button.building-card,
+  button.building-card:hover,
+  button.building-card[aria-pressed='true'] {
+    flex: 0 1 164px;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 6px;
+    min-width: 104px;
+    min-height: 78px;
+    padding: 12px 10px;
+    /* Its words are sized by its width (cqi), so a long name stays on its
+       sheet when the row is squeezed. */
+    container-type: inline-size;
+    transition:
+      border-color 0.12s ease,
+      translate 0.12s ease;
+    color: var(--ink);
+    font-weight: 500;
+    background: var(--sheet);
+    border: 1px solid transparent;
+    border-image: var(--card);
+    border-radius: 0;
+    box-shadow:
+      1px 2px 0 rgb(8 14 34 / 0.5),
+      0 4px 8px rgb(0 0 0 / 0.25);
+
+    :is(.card-name, .goods, .card-note) {
+      -webkit-text-stroke-width: 0;
+      font-size: clamp(10px, 10.6cqi, 15px);
+      line-height: 20px;
+      white-space: nowrap;
+    }
+
+    .card-name {
+      justify-content: center;
+      box-sizing: border-box;
+      font-family: var(--display);
+      font-size: clamp(11px, 12.4cqi, 17px);
+      font-weight: 800;
+      line-height: 22px;
+      white-space: nowrap;
+      letter-spacing: 0;
+      color: var(--ink);
+    }
+
+    .goods {
+      justify-content: center;
+      font-weight: 600;
+      color: var(--soft);
+    }
+
+    :is(.goods, .card-note) .icon {
+      width: 14px;
+      height: 14px;
+    }
+
+    /* What would open it is a reason, not a warning: quiet. */
+    .card-note {
+      justify-content: center;
+      font-weight: 500;
+      color: var(--faint);
+
+      .icon {
+        color: var(--faint);
+      }
+    }
+  }
+
+  /* Under the pointer the card is lit: a paler sheet, and it rises a
+     little. */
+  .build-menu .cards button.building-card:hover:not(.locked) {
+    background: var(--sheet-lit);
+    translate: 0 -2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button.building-card {
+      transition: none;
+    }
+  }
+
+  .build-menu .cards button.building-card:active:not(.locked) {
+    translate: 0 0;
+    box-shadow: none;
+  }
+
+  /* In hand: the card is printed in vermilion, its words in paper. */
+  .build-menu .cards button.building-card[aria-pressed='true'] {
+    background: var(--leaf-fill);
+    border-image: var(--card-lit);
+
+    :is(.card-name, .goods, .card-note, .icon) {
+      color: var(--on-gold);
+    }
+  }
+
+  /* Not to be had yet: the same card, a dimmer sheet. */
+  .build-menu .cards button.building-card.locked {
+    background:
+      var(--fibre-washi) 0 0 / 720px 480px,
+      linear-gradient(#cdbf9b, #bdae88);
+    box-shadow: none;
+
+    .card-name {
+      color: var(--faint);
+    }
+  }
+
+  /* A small screen: a card is as wide as its words and a little lower,
+     and the row is pushed along with a finger where it does not fit
+     (hud.css), not squeezed until the names are cut. */
+  &[data-compact] {
+    .build-menu {
+      flex: 1 1 100%;
+      width: auto;
+    }
+
+    button.building-card,
+    button.building-card:hover,
+    button.building-card[aria-pressed='true'] {
+      flex: none;
+      max-width: none;
+      min-height: 60px;
+      padding: 8px 12px;
+      white-space: nowrap;
+      container-type: normal;
+
+      .card-name {
+        font-size: 17px;
+      }
+
+      :is(.goods, .card-note) {
+        font-size: 15px;
+      }
+    }
+  }
+
+  /* ——— The army, a finger's buttons, the groups ——— */
+  .army.panel {
+    gap: 4px 12px;
+    min-height: 38px;
+    box-sizing: border-box;
+    padding: 3px 12px;
+    font-size: 15px;
+
+    button {
+      gap: 6px;
+      padding: 3px 7px;
+    }
+
+    .icon {
+      width: 17px;
+      height: 17px;
+    }
+
+    .figure {
+      font-size: 17px;
+      font-weight: 700;
+    }
+
+    .faint {
+      color: var(--faint);
+    }
+
+    .unpaid {
+      font-weight: 600;
+      color: var(--warn);
+    }
+  }
+
+  .rail.panel {
+    padding: 3px 5px;
+
+    .icon {
+      width: 22px;
+      height: 22px;
+    }
+  }
+
+  .groups {
+    gap: 8px;
+    font-size: 15px;
+
+    .group.panel {
+      gap: 7px;
+      padding: 5px 11px;
+      color: var(--ink);
+      background: var(--key);
+      border: 1px solid #1b2650;
+      border-radius: 2px;
+      box-shadow:
+        var(--key-edge),
+        0 6px 14px rgb(0 0 0 / 0.45);
+    }
+
+    /* The one that is selected: a block of vermilion. */
+    .group.panel[aria-pressed='true'] {
+      color: var(--on-gold);
+      background: var(--leaf-fill);
+      border-color: #c4432b;
+      box-shadow: var(--leaf-edge);
+    }
+
+    .icon {
+      width: 17px;
+      height: 17px;
+    }
+  }
+
+  /* ——— Placing a building ——— */
+  .placing.panel {
+    gap: 4px 12px;
+    padding: 9px 14px 10px;
+    font-size: 15px;
+    background: var(--plate);
+    box-shadow: var(--plate-edge);
+
+    > strong {
+      font-family: var(--display);
+      font-size: 19px;
+      font-weight: 800;
+      line-height: 24px;
+      color: var(--title);
+      text-shadow: var(--emboss);
+    }
+
+    > .footprint {
+      font-size: 13px;
+    }
+
+    .faint:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+      color: var(--faint);
+    }
+
+    button:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+      gap: 7px;
+      min-height: 30px;
+      padding: 0 12px;
+      font-size: 15px;
+      background: var(--key);
+      border: 1px solid #1b2650;
+      box-shadow: var(--key-edge);
+    }
+
+    .icon:where(:not(:is(.tip, .game-menu, .policy-sheet) *)) {
+      width: 15px;
+      height: 15px;
+    }
+
+    .note {
+      font-size: 13px;
+      -webkit-text-stroke-width: 0;
+    }
+
+    .problem {
+      font-weight: 600;
+      color: var(--warn);
+    }
+  }
+
+  .watch.panel {
+    padding: 7px 12px;
+  }
+}

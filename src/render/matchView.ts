@@ -14,6 +14,7 @@ import type {GameArt} from './art/gameArt.ts';
 import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
 import {roofSnow, SNOW_WHITE, snowTint} from './art/seasonShader.ts';
 import {waterWinter} from './art/water.ts';
+import {Fords} from './bridge.ts';
 import {Buildings} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {setCloudTime} from './cloudShade.ts';
@@ -26,7 +27,7 @@ import {GoodsLayer} from './goodsLayer.ts';
 import {GrassField} from './grassField.ts';
 import {Ground} from './ground.ts';
 import {Heaps} from './heaps.ts';
-import {rayGround} from './heights.ts';
+import {heightAt, rayGround} from './heights.ts';
 import {Markers} from './markers.ts';
 import {
   EVENING,
@@ -55,6 +56,13 @@ import {
 import type {Yard} from './pathPaint.ts';
 import {People} from './people.ts';
 import {buildingOn, nearestPerson} from './picking.ts';
+import {
+  PRINT_DAY_HAZE,
+  PRINT_DAY_SKY,
+  PRINT_HAZE,
+  PRINT_SKY,
+  printLook,
+} from './printLook.ts';
 import {RainFall} from './rainFall.ts';
 import {ReachLayer} from './reachLayer.ts';
 import {RenderScale} from './renderScale.ts';
@@ -64,6 +72,7 @@ import {tickLook} from './selectionLook.ts';
 import {startMark} from './startMark.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
 import {WeatherLayer} from './weatherLayer.ts';
+import {Wildlife, type Walkers} from './wildlife/wander.ts';
 import {setWindTime} from './wind.ts';
 import {WorkMarks} from './workMarks.ts';
 
@@ -238,7 +247,16 @@ export function createMatchView(
   renderer.setPixelRatio(fullRatio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   // The light of an ordinary day, or the menu's evening.
-  const day = init.backdrop ? EVENING : DAY;
+  const print = init.look === 'print';
+  const menuPrint = print && !!init.backdrop;
+  const day = !print
+    ? init.backdrop
+      ? EVENING
+      : DAY
+    : menuPrint
+      ? {...EVENING, sky: PRINT_SKY, haze: PRINT_HAZE}
+      : {...DAY, sky: PRINT_DAY_SKY, haze: PRINT_DAY_HAZE};
+  if (print) renderer.toneMapping = THREE.NoToneMapping;
   renderer.toneMappingExposure = day.exposure;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -246,7 +264,9 @@ export function createMatchView(
   renderer.localClippingEnabled = true;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(day.sky);
-  scene.fog = new THREE.Fog(day.haze, 50, 150);
+  scene.fog = menuPrint
+    ? new THREE.Fog(day.haze, 24, 70)
+    : new THREE.Fog(day.haze, 50, 150);
   const sun = new THREE.DirectionalLight(day.sun, day.sunStrength);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
@@ -305,6 +325,8 @@ export function createMatchView(
   );
   const lightNow = new THREE.Vector3();
 
+  // The rivers' fords are drawn as water, and bridged: view only.
+  const fords = new Fords(world.map);
   const camera = new Camera(
     canvas,
     world.map,
@@ -315,6 +337,7 @@ export function createMatchView(
   /** The sim's tick as last heard. */
   let tick = 0;
   const landscape = art.landscapeLayer(fog, world.map, world.buildings, tick);
+  landscape.setBridges(fords.bridges);
   const ground = new Ground(world.map, fog, landscape.water.material);
   // Standing clumps of grass; ?clumps=0 leaves them out, to compare.
   const grass =
@@ -344,7 +367,18 @@ export function createMatchView(
     () => buildings.decks(),
     () => buildings.piers(),
   );
+  // Deer and foxes for company: scenery the sim never hears of.
+  const wildArt = art.wildlifeLayer(fog);
+  const wildlife = wildArt.any ? new Wildlife(world.map) : null;
+  const walkers: Walkers = {
+    get count() {
+      return units.latest.count;
+    },
+    x: i => units.latest.xs[i]!,
+    z: i => units.latest.ys[i]!,
+  };
   people.useFields(buildings.fields);
+  people.useBridges(() => fords.bridges);
   people.usePosts(buildings.posts);
   people.useLookouts(buildings.lookouts);
   people.usePiles(buildings, good => goods.art(good).height, init.unhurried);
@@ -373,6 +407,7 @@ export function createMatchView(
     buildings.group,
     goods.group,
     people.group,
+    wildArt.group,
     overlay.group,
     weather.group,
     rain.group,
@@ -381,6 +416,24 @@ export function createMatchView(
     marks.group,
     markers.mesh,
   );
+
+  // The print look (printLook.ts) teaches the layers' materials
+  // before anything is compiled, and draws a sky and paper round them.
+  const printed = print
+    ? printLook({
+        scene,
+        renderer,
+        camera: camera.three,
+        mode: menuPrint ? 'menu' : 'game',
+        inked: menuPrint
+          ? [buildings.group, goods.group, people.group]
+          : [buildings.group],
+        crowd: menuPrint ? [] : [goods.group, people.group, wildArt.group],
+        distance: () => camera.distance,
+        lights: {sun, sky},
+        height: (x, z) => heightAt(world.map, x, z),
+      })
+    : null;
 
   const mark = (name: string): void => {
     if (!init.backdrop) startMark(name);
@@ -408,6 +461,7 @@ export function createMatchView(
     await Promise.all([
       compiled(buildingArt.group, 'compile-buildings'),
       compiled(peopleArt.group, 'compile-people'),
+      renderer.compileAsync(wildArt.group, camera.three, scene),
       compiled(landscape.group, 'compile-landscape'),
       art.ready,
     ]);
@@ -430,6 +484,9 @@ export function createMatchView(
         buildings,
         people,
         goods,
+        wildlife,
+        wildArt,
+        walkers,
       },
     });
   }
@@ -565,8 +622,8 @@ export function createMatchView(
     const reach = Math.min(world.map.size * 0.6, camera.distance * 0.75 + 4);
     // Haze from a little past the middle of the view outward.
     const haze = scene.fog as THREE.Fog;
-    haze.near = camera.distance * 1.0;
-    haze.far = camera.distance * 3.4;
+    haze.near = camera.distance * (menuPrint ? 0.95 : 1.0);
+    haze.far = camera.distance * (menuPrint ? 3 : 3.4);
     // Over the middle of the ground in view, which a low camera sees far
     // beyond its target; and over the near end of more than it can cover.
     const {from, to} = camera.groundInView(haze.far);
@@ -650,7 +707,9 @@ export function createMatchView(
       }
       buildings.heardOf(msg?.events ?? []);
       const lifted = settleFog();
-      const tiles = changes.allTiles ? null : changes.tiles;
+      const bridges = fords.version;
+      const tiles = fords.refresh(changes.allTiles ? null : changes.tiles);
+      if (fords.version !== bridges) landscape.setBridges(fords.bridges);
       ground.refresh(tiles);
       // The ground may have risen under a camera that is down by it.
       if (!tiles || tiles.length > 0) camera.apply();
@@ -778,6 +837,10 @@ export function createMatchView(
       markers.begin(badgePixels(camera.distance), gameMs);
       people.heading = buildings.heading = camera.heading;
       people.frame(units, nowMs, frustum, goods, pace, gameMs);
+      if (wildlife) {
+        wildlife.step(dt, walkers);
+        wildArt.frame(wildlife.animals, world.map, fog, frustum);
+      }
       landscape.begin(gameMs, frustum);
       buildings.frame(gameMs, goods, markers, frustum);
       heaps.frame(goods);
@@ -789,6 +852,7 @@ export function createMatchView(
       weather.setStormInView(rain.stormInView);
       goods.end();
       markers.end();
+      printed?.frame(nowMs);
       renderer.render(scene, camera.three);
       frames.drawn();
       const ratio = renderScale?.drawn(nowMs);
@@ -970,6 +1034,10 @@ export function createMatchView(
       frames.dispose();
       buildings.dispose();
       people.dispose();
+      wildArt.dispose();
+      // The art's materials are given back untaught, for whoever has them
+      // next.
+      printed?.dispose();
       goods.dispose();
       landscape.dispose();
       grass?.dispose();
@@ -1027,6 +1095,7 @@ export function createMatchView(
     renderer,
     holds,
     compile: async () => {
+      printed?.scan();
       await renderer.compileAsync(scene, camera.three);
     },
     release(next) {

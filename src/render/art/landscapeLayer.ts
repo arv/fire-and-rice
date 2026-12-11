@@ -9,6 +9,7 @@ import type {BuildingSnap, MapSnapshot} from '../../protocol/messages.ts';
 import {inBounds, tileIdx} from '../../shared/grid.ts';
 import {forEachKeptTile} from '../../sim/footprint.ts';
 import * as Node from '../../sim/ids/nodeIdEnum.ts';
+import type {Bridge} from '../bridge.ts';
 import {fogged, type Fog} from '../fog.ts';
 import {heightAt, WATER_SURFACE} from '../heights.ts';
 import {yearLook} from '../seasonLook.ts';
@@ -86,6 +87,8 @@ export class LandscapeLayer {
   #kit: LandscapeKit;
   #chunked: Chunked;
   #shoal: Shoal;
+  /** The bridges over the fords, drawn with the chunk they stand in. */
+  #bridges: readonly Bridge[] = [];
   /** Never drawn: it holds the water's material, which the ground's sheet
    * takes, so that compiling `group` compiles that too. */
   #probe: THREE.Mesh;
@@ -285,6 +288,21 @@ export class LandscapeLayer {
     if (moved) this.water.sound();
   }
 
+  /** The bridges over the rivers' fords (bridge.ts), now. */
+  setBridges(bridges: readonly Bridge[]): void {
+    for (const list of [this.#bridges, bridges]) {
+      for (const b of list) this.#stale.add(this.#chunkAt(b.x, b.z));
+    }
+    this.#bridges = bridges;
+  }
+
+  #chunkAt(x: number, z: number): number {
+    const {size} = this.#map;
+    const tx = Math.min(size - 1, Math.max(0, Math.floor(x)));
+    const tz = Math.min(size - 1, Math.max(0, Math.floor(z)));
+    return this.#chunked.chunkOf(tileIdx(tx, tz, size));
+  }
+
   /** The sim's clock, by which saplings grow. */
   setTime(tick: number): void {
     this.#tick = tick;
@@ -387,7 +405,26 @@ export class LandscapeLayer {
         this.#add(chunk, placed);
       }
     }
+    for (const b of this.#bridges) {
+      if (this.#chunkAt(b.x, b.z) === chunk) this.#addBridge(chunk, b);
+    }
     this.#chunked.close(chunk);
+  }
+
+  /** A bridge: the pack's piece, as long as the banks need, turned along the
+   * river's crossing, with its ends on the ground. */
+  #addBridge(chunk: number, b: Bridge): void {
+    const small = 1 / METRES_PER_TILE;
+    this.#at.set(b.x, b.level, b.z);
+    this.#turn.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, b.turn);
+    this.#scale.set(small * b.stretch, small, small);
+    this.#tint.set(0xffffff);
+    this.#chunked.add(
+      chunk,
+      b.key,
+      this.#matrix.compose(this.#at, this.#turn, this.#scale),
+      this.#tint,
+    );
   }
 
   #addFish(chunk: number, i: number): void {

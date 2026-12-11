@@ -71,6 +71,9 @@ export interface MatchViewInit {
    * a town whose people walk at their ease (render/town.ts). A match leaves
    * this out. */
   unhurried?: number;
+  /** A backdrop drawn as a woodblock print (render/printLook.ts): an
+   * experiment, off unless asked for (`?look=print`). */
+  look?: 'print';
 }
 
 /** Where a view behind the menu is seen from. */

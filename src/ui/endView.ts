@@ -1,6 +1,7 @@
 /** What the interface says about the end of a match and the prestige
  * countdown. Pure, so that the words can be tested without a page. */
 import type {OutcomeSnap, PlayerSnap} from '../protocol/messages';
+import type {MissionFail} from '../sim/defs/missions';
 import {PRESTIGE_GOAL} from '../sim/defs/prestige';
 import {TICKS_PER_SECOND} from '../sim/defs/time';
 import * as Match from '../sim/ids/matchStateEnum.ts';
@@ -76,11 +77,38 @@ export interface EndView {
   rows: EndRow[];
 }
 
-function fate(p: PlayerSnap, winner: Owner, me: Owner): string {
+/** What a mission adds to how its end is told. */
+export interface MissionEnd {
+  /** The tick the mission opened at: its clock is counted from there. */
+  since?: number;
+  /** The seats' names in its story, by seat. */
+  names?: readonly (string | undefined)[];
+  /** What it says of how it is lost with the player still standing. */
+  lostBy?: string;
+}
+
+/**
+ * What a mission says of how it was lost, from its losing rules. A seat that
+ * was to be spared and has fallen is the one rule the screen can see
+ * holding, and then it alone is named; otherwise every rule is.
+ */
+export function lostByRule(
+  fails: readonly MissionFail[] | undefined,
+  players: readonly PlayerSnap[],
+): string | undefined {
+  if (!fails?.length) return undefined;
+  const sparing = (f: MissionFail): number =>
+    f.rule.kind === 'seatFell' ? f.rule.seat : NO_ID;
+  const fell = fails.filter(f => players[sparing(f)]?.alive === false);
+  const said = fell.length > 0 ? fell : fails.filter(f => sparing(f) === NO_ID);
+  return (said.length > 0 ? said : fails).map(f => f.label).join('; ');
+}
+
+function fate(p: PlayerSnap, winner: Owner, me: Owner, since: number): string {
   if (p.id === winner) return 'Winner';
   if (!p.alive) {
     const how = p.surrendered ? 'Surrendered' : 'Eliminated';
-    return `${how} at ${clock(p.fallenTick)}`;
+    return `${how} at ${clock(p.fallenTick - since)}`;
   }
   if (p.lord !== NO_ID) {
     return p.lord === me ? 'Your vassal' : `Vassal of ${seatLabel(p.lord, me)}`;
@@ -98,12 +126,15 @@ function reasonOver(
   outcome: OutcomeSnap,
   me: PlayerSnap,
   checklist: boolean,
+  lostBy: string | undefined,
 ): string {
   const {winner} = outcome;
   if (checklist && winner === me.id && outcome.countdownBy !== winner) {
     return 'Every objective is met.';
   }
   if (checklist && winner === NO_ID && !me.alive) return howLost(me);
+  // Lost by the mission's own rule, with the seat still standing.
+  if (checklist && winner === NO_ID && lostBy) return `${lostBy}.`;
   if (winner === NO_ID) {
     return me.surrendered ? 'You surrendered.' : 'Nobody is left standing.';
   }
@@ -129,7 +160,9 @@ export function endView(
   tick: number,
   /** The match is a mission with a checklist, which is how it is won. */
   checklist = false,
+  mission: MissionEnd = {},
 ): EndView | null {
+  const since = mission.since ?? 0;
   const mine = players.find(p => p.id === me);
   if (!outcome || !mine) return null;
   const over = outcome.state === Match.over;
@@ -137,8 +170,8 @@ export function endView(
   const winner = over ? outcome.winner : NO_ID;
   const rows = players.map(p => ({
     seat: p.id,
-    name: seatLabel(p.id, me),
-    fate: fate(p, winner, me),
+    name: (p.id !== me && mission.names?.[p.id]) || seatLabel(p.id, me),
+    fate: fate(p, winner, me, since),
     prestige: p.prestige,
   }));
   if (!over) {
@@ -159,8 +192,8 @@ export function endView(
         : winner === NO_ID && !checklist
           ? 'No winner'
           : 'Defeat',
-    reason: reasonOver(outcome, mine, checklist),
-    length: clock(tick),
+    reason: reasonOver(outcome, mine, checklist, mission.lostBy),
+    length: clock(tick - since),
     rows,
   };
 }

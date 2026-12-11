@@ -1,5 +1,5 @@
 /**
- * The campaign's missions: each map loads and passes the editor's checks,
+ * The lessons (the story's chapters are in story.test.ts): each map loads and passes the editor's checks,
  * each opens as its recipe says, and each can be won with the rules as they
  * are, by a stand-in that gives only orders a player could
  * (ai/missionPlayer.ts). `node tools/campaign/play.ts` shows the same runs
@@ -14,7 +14,7 @@ import {checkInvariants} from './debug/invariants.ts';
 import {BUILDING_DEFS, buildingDef} from './defs/buildings.ts';
 import {START_STOCK} from './defs/economy.ts';
 import {
-  MISSION_DEFS,
+  LESSON_DEFS,
   missionAllows,
   missionAllowsPolicies,
   parseMissionId,
@@ -46,16 +46,16 @@ function boot(def: MissionDef): Promise<World> {
   return createWorldAsync({
     seed: def.seed,
     players: def.players.map(p => ({...p})),
-    mission: MISSION_DEFS.indexOf(def),
+    mission: LESSON_DEFS.indexOf(def),
     ...(def.conquestOnly ? {conquestOnly: true} : {}),
   });
 }
 
-const cases = MISSION_DEFS.map(def => [def.key, def] as const);
+const cases = LESSON_DEFS.map(def => [def.key, def] as const);
 
-describe('the campaign', () => {
+describe('the lessons', () => {
   it('has six missions with keys of their own, found by key', () => {
-    expect(MISSION_DEFS.map(d => d.key)).toEqual([
+    expect(LESSON_DEFS.map(d => d.key)).toEqual([
       'valley',
       'lean',
       'iron',
@@ -63,26 +63,26 @@ describe('the campaign', () => {
       'province',
       'road',
     ]);
-    MISSION_DEFS.forEach((def, id) => {
+    LESSON_DEFS.forEach((def, id) => {
       expect(parseMissionId(def.key)).toBe(id);
       expect(def.objectives.length).toBeGreaterThan(0);
     });
   });
 
   it('allows more with each mission, and the whole game in the last', () => {
-    MISSION_DEFS.forEach((def, id) => {
+    LESSON_DEFS.forEach((def, id) => {
       expect(new Set(def.allows).size, def.key).toBe(def.allows.length);
-      for (const type of MISSION_DEFS[id - 1]?.allows ?? []) {
+      for (const type of LESSON_DEFS[id - 1]?.allows ?? []) {
         expect(def.allows, def.key).toContain(type);
       }
     });
-    expect([...MISSION_DEFS.at(-1)!.allows].sort((a, z) => a - z)).toEqual(
+    expect([...LESSON_DEFS.at(-1)!.allows].sort((a, z) => a - z)).toEqual(
       BUILDING_DEFS.filter(d => d.buildable).map(d => d.id),
     );
   });
 
   it('allows what each mission opens with and asks for', () => {
-    for (const def of MISSION_DEFS) {
+    for (const def of LESSON_DEFS) {
       const needed = [
         ...(def.setup?.buildings ?? []).map(b => b.type),
         ...def.objectives.flatMap(({goal}) =>
@@ -98,7 +98,7 @@ describe('the campaign', () => {
   });
 
   it('has policies from the mission that teaches them on', () => {
-    expect(MISSION_DEFS.map((_, id) => missionAllowsPolicies(id))).toEqual([
+    expect(LESSON_DEFS.map((_, id) => missionAllowsPolicies(id))).toEqual([
       false,
       false,
       false,
@@ -106,7 +106,7 @@ describe('the campaign', () => {
       true,
       true,
     ]);
-    for (const def of MISSION_DEFS) {
+    for (const def of LESSON_DEFS) {
       if (def.objectives.some(o => o.goal.kind === 'policies')) {
         expect(def.policies, def.key).toBe(true);
       }
@@ -161,7 +161,7 @@ describe.each(cases)('mission %s', (_, def) => {
   it(
     'can be won with the rules as they are',
     async () => {
-      const mission = await playMission(MISSION_DEFS.indexOf(def));
+      const mission = await playMission(LESSON_DEFS.indexOf(def));
       const {world} = mission;
       while (world.outcome.state !== Match.over && world.tick < minutes(90)) {
         mission.step();
@@ -198,7 +198,7 @@ function order(world: World, building: TypeId): boolean {
 
 describe('what a mission does not allow', () => {
   it('cannot be placed', async () => {
-    const world = await boot(MISSION_DEFS[0]!);
+    const world = await boot(LESSON_DEFS[0]!);
     expect(order(world, BuildingTypeId.watchtower)).toBe(false);
     expect(order(world, BuildingTypeId.shrine)).toBe(false);
     expect(order(world, BuildingTypeId.woodcutter)).toBe(true);
@@ -214,7 +214,7 @@ describe('what a mission does not allow', () => {
     ['iron', false],
     ['road', true],
   ] as const)('cannot be upgraded into on %s: %s', async (key, allowed) => {
-    const world = await boot(MISSION_DEFS[parseMissionId(key)!]!);
+    const world = await boot(LESSON_DEFS[parseMissionId(key)!]!);
     const fort: Building = [...world.buildings.values()].find(
       b => b.owner === 0 && b.type === BuildingTypeId.fort,
     )!;
@@ -233,7 +233,7 @@ describe.each([
   ['road', true],
 ] as const)('the policies on %s: %s', (key, open) => {
   it('are offered and can be chosen only where the mission has them', async () => {
-    const world = await boot(MISSION_DEFS[parseMissionId(key)!]!);
+    const world = await boot(LESSON_DEFS[parseMissionId(key)!]!);
     // Its fort stands already, so the first tick opens tier II.
     tickWorld(world, []);
     expect(
@@ -299,7 +299,7 @@ describe('the rival of a mission', () => {
   ] as const)(
     'builds only what %s allows and beats a player who does nothing',
     async (key, raisesCastle) => {
-      const world = await boot(MISSION_DEFS[parseMissionId(key)!]!);
+      const world = await boot(LESSON_DEFS[parseMissionId(key)!]!);
       const rivals = new AiSeats(world);
       let castleAt = 0;
       let fell = false;
@@ -322,7 +322,7 @@ describe('the rival of a mission', () => {
       }
       expect(castleAt > 0).toBe(raisesCastle);
       built.delete(BuildingTypeId.headquarters);
-      const {allows} = MISSION_DEFS[world.missionId]!;
+      const {allows} = LESSON_DEFS[world.missionId]!;
       expect([...built].filter(t => !allows.includes(t))).toEqual([]);
       expect(fell).toBe(true);
       expect(world.outcome.winner).toBe(1);

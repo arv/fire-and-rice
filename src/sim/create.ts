@@ -8,30 +8,27 @@ import {
   START_STOCK,
 } from './defs/economy.ts';
 import {MAP_SIZE_BY_SEATS} from './defs/mapGen.ts';
-import {MISSION_SEAT, missionDef, type MissionSetup} from './defs/missions.ts';
+import {
+  MISSION_SEAT,
+  missionDef,
+  type MissionDef,
+  type MissionSetup,
+} from './defs/missions.ts';
 import {doorTile, FACE_SOUTH, placementProblem} from './footprint.ts';
 import * as BuildingTypeId from './ids/buildingTypeIdEnum.ts';
 import * as Match from './ids/matchStateEnum.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
 import * as Tier from './ids/tierIdEnum.ts';
 import {NO_ID} from './ids/types.ts';
-import type {
-  DifficultyId,
-  PlayerKind as Kind,
-  UnitTypeId as UnitType,
-} from './ids/types.ts';
+import type {DifficultyId, PlayerKind as Kind} from './ids/types.ts';
 import * as UnitTypeId from './ids/unitTypeIdEnum.ts';
 import type {StartSpot, GameMap} from './map.ts';
 import {parseMapData, type MapFile} from './mapFile.ts';
 import {generateMap} from './mapGen.ts';
+import {muster, musterBand} from './muster.ts';
+import {enterGarrison} from './systems/garrisons.ts';
 import {SYSTEMS} from './systems/index.ts';
-import {
-  placeBuilding,
-  spawnUnit,
-  walkableTilesNear,
-  type Building,
-  type World,
-} from './world.ts';
+import {placeBuilding, type World} from './world.ts';
 
 export interface WorldConfig {
   seed: number;
@@ -68,7 +65,7 @@ export function emptyWorld(
   const mission =
     config.mission === undefined ? undefined : missionDef(config.mission);
   return {
-    tick: 0,
+    tick: mission?.startTick ?? 0,
     rngState,
     nextId: 1,
     map,
@@ -112,29 +109,6 @@ export function emptyWorld(
   };
 }
 
-/** Stand `count` units on free tiles near (x, y). */
-function muster(
-  world: World,
-  kind: UnitType,
-  owner: number,
-  x: number,
-  y: number,
-  count: number,
-): void {
-  const {size} = world.map;
-  // Skip tiles somebody already stands on, so the opening reads as a crowd.
-  const taken = new Set<number>();
-  for (const u of world.units.values()) {
-    taken.add(Math.floor(u.y) * size + Math.floor(u.x));
-  }
-  const free = walkableTilesNear(world.map, x, y, count + taken.size).filter(
-    idx => !taken.has(idx),
-  );
-  for (const idx of free.slice(0, count)) {
-    spawnUnit(world, kind, owner, (idx % size) + 0.5, ((idx / size) | 0) + 0.5);
-  }
-}
-
 /**
  * What a mission has standing when it opens. A map that has changed under
  * its mission must not boot with a building on water or in a wall, so a bad
@@ -146,7 +120,8 @@ function prebuild(
   owner: number,
   start: StartSpot,
 ): void {
-  for (const {type, dx, dy, facing = FACE_SOUTH} of setup.buildings ?? []) {
+  for (const spec of setup.buildings ?? []) {
+    const {type, dx, dy, facing = FACE_SOUTH} = spec;
     const x = start.x + dx;
     const y = start.y + dy;
     const view = {map: world.map, buildings: world.buildings.values()};
@@ -154,18 +129,28 @@ function prebuild(
     if (problem) {
       throw new Error(`building ${type} at ${dx},${dy}: ${problem}`);
     }
-    placeBuilding(world, type, owner, x, y, {built: true, facing});
+    const b = placeBuilding(world, type, owner, x, y, {built: true, facing});
+    if (spec.stock) b.stock = {...spec.stock};
+    for (const unit of musterBand(world, spec.garrison ?? {}, owner, x, y)) {
+      enterGarrison(world, unit, b);
+    }
   }
 }
 
 /** A seat's opening: the headquarters with its stock, settlers and
- * ashigaru in front of it, and in a mission whatever else stands. */
+ * ashigaru in front of it, and in a mission whatever else stands. A camp
+ * has no headquarters: its band stands where one would. */
 function settle(
   world: World,
   owner: number,
   start: StartSpot,
   setup: MissionSetup = {},
-): Building {
+): void {
+  if (setup.camp) {
+    prebuild(world, setup, owner, start);
+    musterBand(world, setup, owner, start.x + 1, start.y + 1);
+    return;
+  }
   const hq = placeBuilding(
     world,
     BuildingTypeId.headquarters,
@@ -179,8 +164,21 @@ function settle(
   const door = doorTile({x: start.x, y: start.y, side: 3}, FACE_SOUTH);
   const {settlers = START_SETTLERS, ashigaru = START_ASHIGARU} = setup;
   muster(world, UnitTypeId.settler, owner, door.x, door.y + 2, settlers);
-  muster(world, UnitTypeId.ashigaru, owner, door.x, door.y + 5, ashigaru);
-  return hq;
+  musterBand(
+    world,
+    {ashigaru, musketeers: setup.musketeers, samurai: setup.samurai},
+    owner,
+    door.x,
+    door.y + 5,
+  );
+}
+
+/** The opening a mission gives a seat: the player's, or a rival's. */
+function setupOf(
+  mission: MissionDef | undefined,
+  owner: number,
+): MissionSetup | undefined {
+  return owner === MISSION_SEAT ? mission?.setup : mission?.rivals?.[owner];
 }
 
 /**
@@ -206,12 +204,15 @@ export function createWorld(
   }
   if (mapFile) {
     const authored = parseMapData(mapFile);
-    if (authored.players !== config.players.length) {
-      throw new Error(
-        `the map seats ${authored.players}, not ${config.players.length}`,
-      );
+    // A mission may seat its players at the map's starts in its own order,
+    // and more than one at the same start: a camp needs no ground.
+    const order = missionDef(config.mission ?? NO_ID)?.starts;
+    const seats = order?.length ?? authored.players;
+    if (seats !== config.players.length) {
+      throw new Error(`the map seats ${seats}, not ${config.players.length}`);
     }
     ({map, starts} = authored);
+    if (order) starts = order.map(at => starts[at]!);
   } else {
     ({map, starts} = generateMap(
       rng,
@@ -222,9 +223,9 @@ export function createWorld(
     ));
   }
   const world = emptyWorld(config, map, starts, rng.state);
-  const setup = missionDef(world.missionId)?.setup;
+  const mission = missionDef(world.missionId);
   starts.forEach((start, owner) =>
-    settle(world, owner, start, owner === MISSION_SEAT ? setup : undefined),
+    settle(world, owner, start, setupOf(mission, owner)),
   );
   // Nobody has a mirror yet; the first snapshot carries the whole map.
   world.pendingDeltas.length = 0;

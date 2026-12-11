@@ -36,6 +36,7 @@ import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
 import {Crest, seatCss} from './Crest';
 import {Stack} from './Stack';
 import {Info, TipButton} from './Tooltip';
+import {viewSettings} from './viewSettings.ts';
 
 /** The sizes a host may name: the ones the seats would pick between. */
 const MAP_SIZES = [...new Set(Object.values(MAP_SIZE_BY_SEATS))];
@@ -342,7 +343,7 @@ export function Lobby(props: {
   });
 
   return (
-    <main class="menu lobby">
+    <main class="menu lobby" data-look={viewSettings().look}>
       <h1>Multiplayer</h1>
       <Show when={hooks()?.view().notice}>
         {notice => <p class="notice">{notice()}</p>}

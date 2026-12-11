@@ -38,6 +38,7 @@ import * as UnitTypeId from '../sim/ids/unitTypeIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
 import {CLIMB_RISE} from './art/climbClips.ts';
 import {bowmanKind, type PeopleLayer} from './art/peopleLayer.ts';
+import {floorOn, type Bridge} from './bridge.ts';
 import {CarryOut, type HaulPile} from './carryOut.ts';
 import {climbAt} from './climbs.ts';
 import {fieldAt, fieldSpot, type Field, type FieldSpot} from './fieldSpot.ts';
@@ -213,6 +214,7 @@ export class People {
   #fields: readonly Field[] = [];
   /** The buildings' work places, so that a worker at its post is drawn in. */
   #posts: Posts = new Map();
+  #bridges: () => readonly Bridge[] = () => [];
   /** The watchtowers' decks, so that those at the bows are drawn up there. */
   #lookouts: Lookouts = new Map();
   /** Those at each tower's bows this frame, by its middle, in order. */
@@ -346,6 +348,11 @@ export class People {
   /** The paddies as they stand now (fieldSpot.ts). */
   useFields(fields: readonly Field[]): void {
     this.#fields = fields;
+  }
+
+  /** The bridges over the fords, whose decks are walked on (bridge.ts). */
+  useBridges(bridges: () => readonly Bridge[]): void {
+    this.#bridges = bridges;
   }
 
   /** Where each building's worker stands at work (postSpot.ts). */
@@ -881,7 +888,7 @@ export class People {
               : post &&
                   Math.hypot(post.x - x, post.y - z) < (hauling ? 0.15 : 0.6)
                 ? post.floor
-                : ground;
+                : floorOn(this.#bridges(), x, z, ground);
       if (hands && !hauling) this.#handover!.lay(hands, x, floor, z, m.heading);
       sphere.center.set(x, floor + 0.5, z);
       if (!frustum.intersectsSphere(sphere)) {

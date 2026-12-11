@@ -21,7 +21,7 @@ import {Chunked} from './art/chunked.ts';
 import {isOpen} from './art/landscapePlan.ts';
 import {SNOW_ALBEDO, SNOW_UNIFORM, snowTint} from './art/seasonShader.ts';
 import {fogged, type Fog} from './fog.ts';
-import {heightAt} from './heights.ts';
+import {fordWater, heightAt} from './heights.ts';
 import {meadowAt, meadowColour, soilShare} from './meadow.ts';
 import {vnoise} from './noise.ts';
 import {Painting, blend, pick, random, rgb} from './paintKit.ts';
@@ -249,6 +249,8 @@ vLying = 0.0;
     const map = this.#map;
     const terrain = map.terrain[i]!;
     if (terrain !== Terrain.flat && terrain !== Terrain.wetFlat) return false;
+    // Nor in the river over a ford.
+    if (fordWater(map, i)) return false;
     if (!isOpen(map, i, this.#kept)) return false;
     // Nor on the packed earth round a building, which reaches most of a
     // tile past its footprint.

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480">
+  <!-- Aged washi: soft darker blotches where the sheet has taken the damp, a fine speckle, and a few long fibres. A big tile, so that it does not repeat on a card. -->
+  <filter id="b" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".006 .009" numOctaves="4" seed="5" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .45 0 0 0 0 .3 0 0 0 0 .1 0 0 0 2.2 -.8"/></filter>
+  <filter id="f" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85 .45" numOctaves="2" seed="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .38 0 0 0 0 .26 0 0 0 0 .12 0 0 0 .17 0"/></filter>
+  <filter id="l" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".02 .5" numOctaves="2" seed="9" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .3 0 0 0 0 .2 0 0 0 0 .1 0 0 0 1.6 -.82"/></filter>
+  <rect width="720" height="480" filter="url(#b)"/>
+  <rect width="720" height="480" filter="url(#f)"/>
+  <rect width="720" height="480" filter="url(#l)" opacity=".16"/>
+</svg>

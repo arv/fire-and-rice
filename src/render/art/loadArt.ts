@@ -21,6 +21,7 @@ import {decodePack, encodePack} from './pack.ts';
 import {PeopleLayer} from './peopleLayer.ts';
 import {fetchShippedArt, SHIPPED_ART} from './shippedArt.ts';
 import {makeUnitKit, type PersonModel, type UnitKit} from './unitKit.ts';
+import {WildlifeLayer} from './wildlifeLayer.ts';
 
 /** What goodsLayer.ts draws one view's goods with. */
 export interface GoodsArt {
@@ -35,6 +36,8 @@ export interface GameArt {
   /** Layers that draw one view's buildings, and its people. */
   buildingLayer(fog: Fog): BuildingLayer;
   peopleLayer(fog: Fog): PeopleLayer;
+  /** The deer and foxes that wander the ground, as scenery. */
+  wildlifeLayer(fog: Fog): WildlifeLayer;
   /** And its ground's: resources, small growth, water and smoke. */
   landscapeLayer(
     fog: Fog,
@@ -288,6 +291,7 @@ export async function loadArt(
     }),
     buildingLayer: fog => new BuildingLayer(buildings, atlas, fog),
     peopleLayer: fog => new PeopleLayer(units, atlas, fog),
+    wildlifeLayer: fog => new WildlifeLayer(units.wildlife, atlas, fog),
     landscapeLayer: (fog, map, standing, tick) =>
       new LandscapeLayer(landscape, atlas, fog, map, standing, tick),
     loadMs,

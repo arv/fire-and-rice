@@ -39,18 +39,28 @@ import {
   difficultyDef,
   parseDifficultyId,
 } from '../sim/defs/difficulty';
-import {MISSION_DEFS, missionDef, parseMissionId} from '../sim/defs/missions';
+import {
+  CAMPAIGN_DEFS,
+  campaignMissions,
+  missionDef,
+  parseMissionId,
+  type CampaignDef,
+} from '../sim/defs/missions';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
 import {campaignRows, completedMissions} from './campaign';
 import {FullscreenButton} from './FullscreenButton';
 import {Glyph} from './icons';
 import {Lobby} from './Lobby';
 import {OpenGames} from './OpenGames';
+import {replayLabel, saveLabel, type ShelfLabel} from './shelfView';
 import './theme.css';
 import './menu.css';
-import {replayLabel, saveLabel, type ShelfLabel} from './shelfView';
+import './print-tokens.css';
+import './print-menu.css';
+import {ProvinceMap} from './story/StoryArt';
 import {Info, TipButton} from './Tooltip';
 import {LOCKED_MISSION_WORDS} from './tooltipText';
+import {viewSettings} from './viewSettings.ts';
 
 interface Row {
   name: string;
@@ -204,12 +214,25 @@ function Shelf(props: {
   );
 }
 
-/** The missions in order, each open once the one before it is won. */
-function Campaign(props: {open(url: string): void}): JSX.Element {
-  const rows = campaignRows(MISSION_DEFS, completedMissions());
+/** One campaign: its missions in order, each open once the one before it
+ * is won. The story has the map of its province above them. */
+function Campaign(props: {
+  campaign: CampaignDef;
+  open(url: string): void;
+}): JSX.Element {
+  const rows = campaignRows(
+    campaignMissions(props.campaign.key),
+    completedMissions(),
+  );
+  const titleId = `campaign-${props.campaign.key}`;
   return (
     <Show when={rows.length > 0}>
-      <section class="campaign" aria-label="Missions">
+      <section class="campaign" aria-labelledby={titleId}>
+        <h2 id={titleId}>{props.campaign.name}</h2>
+        <p>{props.campaign.about}</p>
+        <Show when={props.campaign.key === 'crow'}>
+          <ProvinceMap stops={rows} />
+        </Show>
         <ol>
           <For each={rows}>
             {row => (
@@ -225,7 +248,7 @@ function Campaign(props: {open(url: string): void}): JSX.Element {
                   onClick={() => props.open(missionUrl(row.id))}
                 >
                   <span>
-                    {row.id + 1}. {row.name}
+                    {row.chapter}. {row.name}
                   </span>
                   <small>
                     <Show when={row.done || !row.open}>
@@ -259,7 +282,7 @@ function newRoom(open: boolean): LobbyRequest {
 
 /** The start screen's other screens, by their fragment. */
 const PLACES = [
-  {id: 'campaign', name: 'Campaign', about: 'Missions, one after another.'},
+  {id: 'campaign', name: 'Campaign', about: 'A story, and the lessons.'},
   {
     id: 'single-player',
     name: 'Single player',
@@ -407,6 +430,7 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
   return (
     <main
       class="menu start"
+      data-look={viewSettings().look}
       classList={{dropping: over() > 0}}
       onDragEnter={e => {
         if (!fileDrag(e)) return;
@@ -474,7 +498,9 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
       </Show>
       <Switch>
         <Match when={place()?.id === 'campaign'}>
-          <Campaign open={open} />
+          <For each={CAMPAIGN_DEFS}>
+            {campaign => <Campaign campaign={campaign} open={open} />}
+          </For>
           {savedGames(true)}
         </Match>
         <Match when={place()?.id === 'single-player'}>

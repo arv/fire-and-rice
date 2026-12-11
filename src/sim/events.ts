@@ -54,4 +54,7 @@ export type GameEvent = {playerId: Owner} & (
   | {kind: E.playerDefeated; loser: Owner}
   /** `winner` is -1 when nobody won. */
   | {kind: E.matchOver; winner: Owner}
+  /** A mission's script has told a line of its story (ui/story has the
+   * words, by the mission). */
+  | {kind: E.story; line: number}
 );

@@ -8,6 +8,7 @@ import {
   countdownNews,
   endView,
   lapseNews,
+  lostByRule,
   stillPlaying,
 } from './endView';
 
@@ -103,6 +104,25 @@ describe('the end screen', () => {
     expect(endView(won(NO_ID), [seat(0, fallen)], 0, 0)!.title).toBe(
       'No winner',
     );
+  });
+
+  it('names the losing rule it can see holding, else every other', () => {
+    const fails = [
+      {label: 'Hinoki falls', rule: {kind: 'seatFell', seat: 1}},
+      {
+        label: 'The band gets 20 rice home',
+        rule: {kind: 'seatStores', seat: 3, good: 5, count: 20},
+      },
+    ] as const;
+    expect(lostByRule(fails, [seat(0), seat(1, fallen)])).toBe('Hinoki falls');
+    expect(lostByRule(fails, [seat(0), seat(1)])).toBe(
+      'The band gets 20 rice home',
+    );
+    // With nothing else to say, the rule it has.
+    expect(lostByRule(fails.slice(0, 1), [seat(0), seat(1)])).toBe(
+      'Hinoki falls',
+    );
+    expect(lostByRule(undefined, [seat(0)])).toBeUndefined();
   });
 });
 

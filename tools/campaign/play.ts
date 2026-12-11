@@ -1,6 +1,7 @@
 /**
- * Every mission played headless by the stand-in (sim/ai/missionPlayer.ts):
- * when each objective is met and how the mission ends.
+ * Every lesson played headless by the stand-in (sim/ai/missionPlayer.ts):
+ * when each objective is met and how the mission ends. The story's chapters
+ * have their own stand-in and tool (story.ts).
  *
  *   node tools/campaign/play.ts [--only road] [--minutes 90] [--every 10]
  *     [--check]
@@ -12,7 +13,7 @@ import {playMission} from '../../src/sim/ai/missionPlayer.ts';
 import {checkInvariants} from '../../src/sim/debug/invariants.ts';
 import {buildingDef} from '../../src/sim/defs/buildings.ts';
 import {goodDef, goodEntries} from '../../src/sim/defs/goods.ts';
-import {MISSION_DEFS} from '../../src/sim/defs/missions.ts';
+import {LESSON_DEFS} from '../../src/sim/defs/missions.ts';
 import {TICKS_PER_SECOND} from '../../src/sim/defs/time.ts';
 import {unitDef} from '../../src/sim/defs/units.ts';
 import * as State from '../../src/sim/ids/buildingStateEnum.ts';
@@ -67,7 +68,8 @@ function town(world: World, seat: number): string {
   );
 }
 
-for (const [id, def] of MISSION_DEFS.entries()) {
+// The lessons come first in the missions, so their place is their id.
+for (const [id, def] of LESSON_DEFS.entries()) {
   if (only && def.key !== only) continue;
   const run = await playMission(id);
   const {world} = run;

@@ -3,7 +3,13 @@
  * briefing, which a new mission opens on with its clock stopped.
  */
 import {For, Index, Show, createMemo, type JSX} from 'solid-js';
-import {MISSION_DEFS, missionDef, type MissionDef} from '../sim/defs/missions';
+import {
+  CAMPAIGN_DEFS,
+  campaignOf,
+  chapterOf,
+  missionDef,
+  type MissionDef,
+} from '../sim/defs/missions';
 import type {HudHooks} from './hooks';
 import {Glyph} from './icons';
 import './mission.css';
@@ -15,6 +21,8 @@ import {
 import './stack.css';
 import {openModalOnMount} from './openModal';
 import {briefing, mission, setBriefing, speed} from './store';
+import {storyOf, type ChapterStory} from './story/crow';
+import {ChapterPlate} from './story/StoryArt';
 import {TipButton} from './Tooltip';
 import {
   BEGIN_WORDS,
@@ -107,19 +115,48 @@ function Briefing(props: {def: MissionDef; hooks: HudHooks}): JSX.Element {
     setBriefing(null);
     if (start) props.hooks.onSpeed?.(1);
   };
+  const story = (): ChapterStory | null => storyOf(props.def.key);
+  /** 'Chapter 2 of 5 · The hollow, in the snow', or 'Mission 3 of 6'. */
+  const place = (): string => {
+    const {chapter, of} = chapterOf(mission()?.id ?? 0);
+    const told = story();
+    return told
+      ? `Chapter ${chapter} of ${of} · ${told.place}`
+      : `Mission ${chapter} of ${of}`;
+  };
+  const campaign = (): string =>
+    CAMPAIGN_DEFS.find(c => c.key === campaignOf(props.def))!.name;
   return (
     <dialog
       ref={dialog}
       class="briefing panel paper"
+      classList={{story: !!story()}}
       aria-labelledby="briefing-title"
       onClose={closed}
     >
+      <Show when={story()}>
+        <ChapterPlate missionKey={props.def.key} />
+      </Show>
       <p class="faint">
-        Mission {(mission()?.id ?? 0) + 1} of {MISSION_DEFS.length}
+        <Show when={story()}>{campaign()} · </Show>
+        {place()}
       </p>
       <h1 id="briefing-title">{props.def.name}</h1>
+      <Show when={story()}>
+        {told => (
+          <div class="telling">
+            <For each={told().intro}>{line => <p>{line}</p>}</For>
+          </div>
+        )}
+      </Show>
       <For each={props.def.briefing.split('\n')}>{line => <p>{line}</p>}</For>
       <Objectives rows={objectiveRows(props.def, mission())} />
+      <Show when={props.def.fails?.length}>
+        <h2>It is lost if</h2>
+        <ul class="fails">
+          <For each={props.def.fails}>{fail => <li>{fail.label}</li>}</For>
+        </ul>
+      </Show>
       <form method="dialog">
         <TipButton
           class="primary"

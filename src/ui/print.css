@@ -1,0 +1,572 @@
+/* The woodblock print: the match's fourth look (viewSettings.ts, `look`),
+ * after an Edo print in Hiroshige's manner. Everything here is under
+ * `.hud[data-look='print']`, so the other looks read none of it. It lays
+ * the interface out as black lacquer does (print-top.css, -side, -bottom
+ * and -sheets are that look's sheets, re-inked), so that a button, a plate
+ * and a line of text are where they are in every look.
+ *
+ * - The key block is indigo. A plate is a flat block of it, shaded as a
+ *   printer shades it (bokashi: darker at its head, fading lighter down),
+ *   with the grain of the wood in it, a hand-cut line of paper colour a
+ *   hand's width inside its edge, and on the large ones a thin vermilion
+ *   rule inside that (print/cut.svg).
+ * - Paper is what is picked up and what is read: building cards, notices
+ *   and tooltips are aged washi, inked in indigo, framed by the block's
+ *   line and a vermilion rule that was printed a hair out of register
+ *   (print/card.svg). A key is a lighter block of the same indigo.
+ * - Vermilion is the one red: what is chosen, the rule, the seal on a
+ *   title, the ghost of a title's second printing. Nothing is gilt, nothing
+ *   is gloss: every colour is flat.
+ * - A title is Shippori Mincho B1; what is read is Fira Sans Condensed, at
+ *   15px, since the whole HUD is drawn at three quarters (hud.css).
+ *
+ * This sheet: the plate, the keys, the type, the bars; the inks and the
+ * materials are print-tokens.css, which mount.tsx loads before it and the
+ * menu, the editor and the replay shelf share. Other sheets (policies.css, alerts.css, windows.css and the rest) come after
+ * these, so a rule here wins by naming more, never by coming later. */
+@import './print-top.css';
+@import './print-side.css';
+@import './print-bottom.css';
+@import './print-sheets.css';
+
+/* Where the indigo block shows (the tab strip, the minimap, a block that is
+   chosen), the inks are the paper's. */
+.hud[data-look='print']
+  :is(
+    .build-menu .tabs,
+    .minimap-dock,
+    .building-panel > h2,
+    .policy-sheet > header,
+    .window > header,
+    dialog.panel:not(.report) > h1,
+    dialog.report header,
+    .building-panel h3,
+    button:is(
+      [aria-pressed='true'],
+      [aria-selected='true'],
+      .primary,
+      .yes,
+      .accept,
+      .waiting
+    )
+  ) {
+  --ink: #f3e8c8;
+  --soft: #dccfae;
+  --faint: #b4bdd4;
+  --title: #f8edcb;
+  --gold: #ecdcaa;
+  --gold-lit: #fff3cc;
+  --warn: #f7a086;
+  --edge: rgb(240 226 184 / 0.62);
+  --line: rgb(240 226 184 / 0.3);
+  --raised: rgb(240 226 184 / 0.12);
+  --well: #0d1731;
+}
+
+/* Washi, inked in indigo: a card, a notice, a tooltip. */
+.hud[data-look='print'] :is(.tip, .alert, button.building-card) {
+  --ink: #1b2650;
+  --soft: #2c3862;
+  --faint: #4f587a;
+  --title: #1b2650;
+  --gold: #1b2650;
+  --gold-lit: #1b2650;
+  --warn: #a3281a;
+  --good: #1b2650;
+  --on-gold: #fbf0d8;
+  --edge: rgb(27 38 80 / 0.55);
+  --line: rgb(27 38 80 / 0.28);
+  --raised: rgb(27 38 80 / 0.08);
+  --well: rgb(27 38 80 / 0.1);
+}
+
+.hud[data-look='print'] {
+  /* What floats on the map in the floating look (float.css) lies on a
+     plate here: its inks are the plate's, and its dark edge is not drawn. */
+  --float-ink: var(--ink);
+  --float-gold: var(--gold);
+  --float-edge: transparent;
+  --float-shade-colour: transparent;
+  --float-shade: none;
+  --float-warn: var(--warn);
+
+  --display: var(--serif);
+  --text: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
+  --dust: none;
+  --sheets: 8px;
+
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  scrollbar-color: var(--edge) transparent;
+  font-variant-numeric: tabular-nums lining-nums;
+  -webkit-font-smoothing: antialiased;
+
+  /* No shade at the top and the foot of the screen: a plate needs none. */
+  &::before,
+  &::after {
+    content: none;
+  }
+
+  /* ——— The plate ———
+   * Every panel, and the things that are plates without being one: the two
+   * ends of the top bar and the minimap's mount. */
+  :is(.panel, .figures, .controls, .minimap-dock):not(.topbar, .minimap) {
+    color: var(--ink);
+    /* A plate that wears something more says so in --plate-body. */
+    background: var(--plate-body, var(--plate));
+    border: 1px solid transparent;
+    border-image: var(--cut);
+    border-radius: 5px;
+    box-shadow: var(--plate-edge);
+    pointer-events: auto;
+  }
+
+  /* The minimap lies on the indigo block. */
+  .minimap-dock {
+    --plate-body: var(--plate-indigo);
+  }
+
+  /* A paper tooltip is a card: a sheet with the block's line and the
+     vermilion rule. */
+  .tip {
+    color: var(--ink);
+    border: 1px solid transparent;
+    border-image: var(--card);
+    border-radius: 0;
+    box-shadow:
+      2px 3px 0 rgb(8 14 34 / 0.35),
+      0 8px 18px rgb(0 0 0 / 0.4);
+  }
+
+  /* One accent on a panel, and only one: a corner of ochre waves that fade
+     away from the edge. It lies under the words. */
+  :is(.topbar .figures, .building-panel, .build-menu .tabs, .minimap-dock) {
+    isolation: isolate;
+  }
+
+  .building-panel {
+    position: relative;
+  }
+
+  .tabs {
+    position: relative;
+  }
+
+  :is(.topbar .figures, .build-menu .tabs)::after {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--waves) 0 0 / 36px 18px;
+    mask-image: linear-gradient(90deg, transparent, #000 70%);
+  }
+
+  .topbar .figures::after {
+    inset: 3px 3px 3px auto;
+    width: 96px;
+    mask-image: linear-gradient(90deg, transparent, #000 35%);
+  }
+
+  .building-panel::after {
+    content: '';
+    position: absolute;
+    pointer-events: none;
+    background: var(--waves) 0 0 / 36px 18px;
+    mask-image:
+      linear-gradient(90deg, transparent, #000 60%),
+      linear-gradient(#000 55%, transparent);
+    mask-composite: intersect;
+    z-index: 0;
+    inset: 0 0 auto auto;
+    width: 108px;
+    height: 24px;
+    margin: 4px;
+  }
+
+  .build-menu .tabs::after {
+    inset: -6px -8px auto auto;
+    width: 220px;
+    height: 36px;
+    mask-image:
+      linear-gradient(90deg, transparent, #000 70%),
+      linear-gradient(#000 60%, transparent);
+    mask-composite: intersect;
+  }
+
+  /* The minimap's two upper corners. */
+  .minimap-dock::after {
+    content: '';
+    position: absolute;
+    inset: 4px 4px auto;
+    height: 24px;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--waves) 0 0 / 36px 18px;
+    mask-image: linear-gradient(
+      90deg,
+      #000,
+      transparent 26%,
+      transparent 74%,
+      #000
+    );
+  }
+
+  /* The tab strip is indigo, across the head of the build menu. */
+  .build-menu {
+    --plate-body:
+      linear-gradient(#142245, #1d3262) 0 0 / 100% 46px no-repeat, var(--sheet);
+  }
+
+  /* Written on a plate, not floating: no dark edge under a letter or an
+     icon. */
+  :is(
+    .topbar,
+    .build-menu,
+    .building-panel,
+    .army,
+    .rail,
+    .groups,
+    .placing,
+    .minimap-tools
+  ) {
+    color: var(--ink);
+    paint-order: normal;
+    -webkit-text-stroke: 0 transparent;
+    text-shadow: none;
+
+    .icon {
+      filter: none;
+    }
+  }
+
+  /* An icon is inked like the words, but where they warn, and on a block. */
+  .icon {
+    color: var(--gold);
+  }
+
+  :is(
+      .warn,
+      .danger,
+      .missing,
+      .typhoon,
+      .unpaid,
+      .problem,
+      .warning,
+      .tip-note,
+      .violation,
+      .locked,
+      [aria-pressed='true'],
+      [aria-selected='true'],
+      .primary,
+      .yes,
+      .accept,
+      .waiting
+    )
+    .icon {
+    color: inherit;
+  }
+
+  .faint {
+    color: var(--faint);
+  }
+
+  strong,
+  b {
+    font-weight: 600;
+  }
+
+  /* ——— Type ———
+   * A title in the serif, gold, pressed a little into the lacquer; a label
+   * in small capitals; the rest at the HUD's own size. */
+  :is(h1, h2, .season-name, .place) {
+    font-family: var(--display);
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    color: var(--title);
+    text-shadow: var(--emboss);
+  }
+
+  /* A plate's title stands on a band at its head, inside the frame, a
+     vermilion seal before it and a vermilion rule under it. */
+  :is(.building-panel > h2, .policy-sheet > header, .window > header),
+  dialog.panel:not(.report) > h1 {
+    margin: -7px -9px 4px;
+    padding: 9px 12px 8px 42px;
+    font-size: 22px;
+    line-height: 26px;
+    text-align: left;
+    background:
+      var(--mon) 11px 50% / 22px 22px no-repeat,
+      linear-gradient(#142245, #1d3262);
+    border-bottom: 1.5px solid var(--vermilion);
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  /* A section's head: a bar of indigo, its words in paper capitals. The
+     bar takes no height the words did not. */
+  .building-panel h3 {
+    padding-inline: 6px;
+    background: linear-gradient(#142245, #1d3262);
+  }
+
+  :is(.window, .policy-sheet) > header button {
+    font-family: var(--text);
+    font-size: 15px;
+    line-height: 20px;
+    text-shadow: none;
+  }
+
+  :is(.window, .policy-sheet) > header :is(h1, h2) {
+    margin: 0;
+    padding: 0;
+    font-size: 22px;
+    line-height: 26px;
+  }
+
+  :is(.building-panel, .policy-sheet, .window, dialog) h3,
+  legend,
+  .good-head,
+  thead th,
+  dialog.end .totals dt {
+    font-family: var(--text);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 15px;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--faint);
+  }
+
+  /* No second seal: the mark at the head of a plate is the seal. */
+  .seal {
+    display: none;
+  }
+
+  /* ——— Keys ———
+   * A button is a small card of paper with an ink edge. Under the pointer it
+   * is paler, with a vermilion edge; pressed, it sinks. A block of indigo
+   * says it is on. */
+  button {
+    color: inherit;
+    font-weight: 600;
+    background: var(--key);
+    border: 1px solid #1b2650;
+    border-image: none;
+    border-radius: 2px;
+    box-shadow: var(--key-edge);
+    text-shadow: none;
+  }
+
+  button:where(:not(.info, .locked, [aria-disabled='true'])):hover {
+    color: inherit;
+    background: var(--key-hover);
+    border-color: var(--gold-lit);
+  }
+
+  button:where(:not(.info, .locked, [aria-disabled='true'])):active {
+    box-shadow: var(--key-down);
+  }
+
+  /* On the minimap's indigo the keys are still paper. */
+  .minimap-dock
+    button:where(:not(.info, [aria-pressed='true'], [aria-selected='true'])) {
+    --ink: #1b2650;
+    --soft: #2c3862;
+    --faint: #4f587a;
+    --gold: #1b2650;
+    --warn: #a3281a;
+    color: var(--ink);
+  }
+
+  /* <Info> only tells: no key. A class of its own still dresses it. */
+  button:where(.info) {
+    padding: 0;
+    font-weight: inherit;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  button:where(.info):hover {
+    background: none;
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  /* A row in a list, a notice, a card, a way back: words, not a key. Under
+     the pointer it is washed with paper. */
+  :where(
+      .alert,
+      .game-menu,
+      .faces,
+      .sales,
+      .buys,
+      .orders,
+      .targets,
+      .contest ol,
+      .good-list,
+      .army,
+      .rail
+    )
+    button,
+  :where(.window, .policy-sheet) > header button,
+  button.step {
+    background: none;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  :where(
+      .game-menu,
+      .faces,
+      .sales,
+      .buys,
+      .orders,
+      .targets,
+      .contest ol,
+      .good-list,
+      .army,
+      .rail
+    )
+    button:where(:not(.info, .locked, [aria-disabled='true'])):hover,
+  :where(.window, .policy-sheet) > header button:hover,
+  button.step:where(:not([aria-disabled='true'])):hover {
+    background: var(--raised);
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  /* On, chosen, or the one to press: a block of vermilion, paper words. */
+  button:is([aria-pressed='true'], [aria-selected='true']),
+  button:is([aria-pressed='true'], [aria-selected='true']):hover,
+  :is(dialog.panel, .policy-sheet, .news .offer, .placing)
+    button:is(.primary, .yes, .accept),
+  :is(dialog.panel, .policy-sheet, .news .offer, .placing)
+    button:is(.primary, .yes, .accept):hover {
+    color: var(--on-gold);
+    font-weight: 700;
+    background: var(--leaf-fill);
+    border-color: #c4432b;
+    box-shadow: var(--leaf-edge);
+  }
+
+  /* What is written on the vermilion is all paper. Named apart from the
+     rule above, whose long list would outweigh the lists that wash a
+     pressed row instead. */
+  button:is([aria-pressed='true'], [aria-selected='true'], .primary, .yes)
+    :is(.faint, kbd, .hotkey) {
+    color: inherit;
+  }
+
+  button:is([aria-pressed='true'], [aria-selected='true'], .primary, .yes) kbd {
+    background: none;
+    border-color: rgb(251 240 216 / 0.55);
+  }
+
+  /* Not to be had yet: the same key, with its words and its edge dimmed. */
+  button.locked {
+    color: var(--faint);
+    border-color: var(--line);
+  }
+
+  /* What destroys: vermilion words, a vermilion edge. */
+  :is(.actions, dialog.panel) button.danger,
+  :is(.actions, dialog.panel) button.danger:hover {
+    color: var(--warn);
+    border-color: rgb(245 138 118 / 0.55);
+  }
+
+  :is(.actions, dialog.panel) button.danger:hover {
+    border-color: var(--warn);
+  }
+
+  /* A key's name: a small label sunk into the block. */
+  :is(.panel, .groups, .tip, .placing.panel, .topbar) kbd {
+    padding: 0 5px;
+    font-family: var(--text);
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 15px;
+    color: var(--gold);
+    background: var(--well);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    box-shadow: none;
+  }
+
+  /* The letter a chord is waiting for: vermilion. */
+  .build-menu[data-wants='tab'] .tabs .hotkey,
+  .build-menu[data-wants='building'] .cards .hotkey {
+    color: var(--on-gold);
+    background: var(--vermilion);
+    box-shadow: 0 0 0 1px var(--vermilion);
+  }
+
+  /* ——— Bars ———
+   * A recessed well with a paper cap at each end; the fill is one flat
+   * block of paper. */
+  .bar-row > :first-child:not(.bar) {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--faint);
+    white-space: nowrap;
+  }
+
+  .building-panel .bar,
+  .bar {
+    height: 10px;
+    box-sizing: border-box;
+    padding: 0 3px;
+    background:
+      linear-gradient(
+        90deg,
+        var(--gold) 2px,
+        transparent 2px calc(100% - 2px),
+        var(--gold) calc(100% - 2px)
+      ),
+      var(--well);
+    border: 1px solid #1b2650;
+    border-radius: 0;
+    box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.7);
+    overflow: hidden;
+
+    > :is(div, span) {
+      height: 100%;
+      background: #1b2650;
+      border-radius: 0;
+    }
+  }
+
+  .bar-value {
+    font-weight: 700;
+  }
+}
+
+/* A shortcut's letter in its name: a line under it. Only where there
+ * are keys: without them hud.css leaves the letter unmarked, and this must
+ * not mark it again. */
+@media (any-pointer: fine) {
+  .hud[data-look='print'] .hotkey,
+  .hud[data-look='print']
+    :is([aria-pressed='true'], [aria-selected='true'])
+    .hotkey {
+    color: inherit;
+    text-decoration: underline 1px;
+    text-decoration-color: var(--gold);
+    text-underline-offset: 3px;
+  }
+
+  .hud[data-look='print']
+    :is([aria-pressed='true'], [aria-selected='true'])
+    .hotkey {
+    text-decoration-color: currentColor;
+  }
+}

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="12" viewBox="0 0 24 12" fill="none" stroke="#b8892e" stroke-width="1.4">
+  <!-- Seigaiha, the waves, in ochre: one tile, the scales in two rows. Worn as one accent on a panel, faded out at its inner edge. -->
+  <g id="w"><circle cx="12" cy="12" r="11"/><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="4"/></g>
+  <use href="#w" x="-12" y="-6"/><use href="#w" x="12" y="-6"/>
+</svg>

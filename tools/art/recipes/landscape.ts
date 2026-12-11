@@ -294,6 +294,45 @@ const sulfurBed: LandscapeRecipe = {
 /** Beds laid on the ground. */
 export const SANDS: readonly LandscapeRecipe[] = [ironSand, sulfurBed];
 
+/**
+ * The bridges over the rivers' fords (src/render/bridge.ts): arched, with
+ * rails, the pack's own. The long one spans a river as the map generator
+ * makes them; the short one a narrow stream. Each is laid with its length
+ * along the pack's x axis, and as the pack made it, but for a stretch along
+ * its length to fit the banks.
+ */
+export interface BridgeDesign {
+  key: string;
+  /** The pack's length and width, and how high the planks stand over its
+   * ends at the top of the arch, in metres. */
+  length: number;
+  width: number;
+  rise: number;
+  /** How far the planks stand over the foot of the piece at its ends. */
+  foot: number;
+}
+
+export const BRIDGES: readonly (LandscapeRecipe & BridgeDesign)[] = [
+  {
+    key: 'bridgeLong',
+    shadow: true,
+    parts: [{piece: 'SM_Bld_Bridge_01', scale: 1}],
+    length: 15.82,
+    width: 4.92,
+    rise: 1.4,
+    foot: 0.1,
+  },
+  {
+    key: 'bridgeShort',
+    shadow: true,
+    parts: [{piece: 'SM_Bld_Bridge_02', scale: 1}],
+    length: 7.6,
+    width: 2.56,
+    rise: 0.8,
+    foot: 0.1,
+  },
+];
+
 /** The small growth. None of it casts a shadow, and none of it is bigger
  * than a person's waist but for the reeds, so that no resource hides in it or
  * is taken for it. */

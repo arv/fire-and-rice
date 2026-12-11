@@ -24,6 +24,7 @@
  */
 import type {CommandOf} from '../commands.ts';
 import {addGoods} from '../defs/goods.ts';
+import {isCamp} from '../defs/missions.ts';
 import {
   SUBMISSION_RATIO,
   SUBMISSION_SEASONS,
@@ -149,7 +150,8 @@ function judge(world: World): void {
   for (const human of world.players) {
     if (human.kind !== PlayerKind.human) continue;
     for (const ai of world.players) {
-      if (ai.kind !== PlayerKind.ai) continue;
+      // A band with no town has nothing to swear with.
+      if (ai.kind !== PlayerKind.ai || isCamp(world.missionId, ai.id)) continue;
       const key = pairKey(ai.id, human.id);
       if (
         countsAsDefeated(ai) ||

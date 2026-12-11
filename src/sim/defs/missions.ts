@@ -19,7 +19,9 @@ import type {
 import * as U from '../ids/unitTypeIdEnum.ts';
 import * as Upgrade from '../ids/upgradeIdEnum.ts';
 import type {MapFile} from '../mapFile.ts';
+import type {AiProfile} from './ai.ts';
 import {buildingDef} from './buildings.ts';
+import {CROW_DEFS} from './crow.ts';
 import {difficultyDef} from './difficulty.ts';
 import {RECRUIT_RICE, RECRUIT_TICKS, SPOIL_TICKS} from './economy.ts';
 import {goodDef, goodEntries, type GoodAmounts} from './goods.ts';
@@ -77,10 +79,73 @@ export type ObjectiveGoal = (
   | {kind: 'prestige'; count: number}
   /** Every other seat out of the running. */
   | {kind: 'rivalsBeaten'}
+  /** The mission has gone on until this tick, with the player still in
+   * it. */
+  | {kind: 'survive'; until: number}
+  /** Soldiers of the player's alive and outside within `radius` tiles of a
+   * spot, counted like a building's from the player's start. */
+  | {kind: 'gathered'; dx: number; dy: number; radius: number; count: number}
+  /** A seat has sworn itself the player's vassal. */
+  | {kind: 'vassal'; seat: number}
+  /** A seat has no soldier left alive. */
+  | {kind: 'armyGone'; seat: number}
 ) & {
   /** It cannot be met before this tick. */
   notBefore?: number;
+  /** It cannot be met before the objective at this place in the list. */
+  after?: number;
 };
+
+/** What loses a mission the moment it holds, however the checklist
+ * stands. A player with no headquarters and no castle left has lost
+ * without one. */
+export type FailRule =
+  /** Fewer of the player's soldiers alive than this. */
+  | {kind: 'soldiersBelow'; count: number}
+  /** A seat's stores hold this much of a good: what its raids have brought
+   * home, where it has no other way to come by it (systems/plunder.ts). */
+  | {kind: 'seatStores'; seat: number; good: GoodId; count: number}
+  /** A seat the player was to spare is out of the match. */
+  | {kind: 'seatFell'; seat: number};
+
+export interface MissionFail {
+  /** One line, as the briefing lists it. */
+  label: string;
+  rule: FailRule;
+}
+
+/** Soldiers and settlers by kind, for a muster. */
+export interface Band {
+  settlers?: number;
+  ashigaru?: number;
+  musketeers?: number;
+  samurai?: number;
+}
+
+/** People who walk onto the map: a seat's, at a spot counted from the
+ * player's start. */
+export interface Arrival extends Band {
+  seat: number;
+  dx: number;
+  dy: number;
+}
+
+/**
+ * Something a mission makes happen at a tick. The sim does it
+ * (systems/scenario.ts) and tells the player's screen the line of the story
+ * that goes with it (ui/story has the words, by the mission's key).
+ */
+export interface ScriptStep {
+  at: number;
+  arrive?: Arrival;
+  /**
+   * A levy on the player's stores: taken if it is all there. If it is not,
+   * nothing is taken and `orElse` comes for it.
+   */
+  levy?: {good: GoodId; count: number; orElse: Arrival; lineElse?: number};
+  /** A line of the story, told as it happens. */
+  line?: number;
+}
 
 export interface MissionObjective {
   /** One line of the checklist. */
@@ -98,17 +163,49 @@ export interface PrebuiltBuilding {
   dy: number;
   /** The side its door is on; south where not said. */
   facing?: 0 | 1 | 2 | 3;
+  /** What a store has on its shelves. */
+  stock?: Readonly<GoodAmounts>;
+  /** Soldiers inside it as the mission opens. */
+  garrison?: Band;
 }
 
 /** How the player's opening differs from any match's. What is not named
  * stays as defs/economy.ts has it. */
-export interface MissionSetup {
-  settlers?: number;
-  ashigaru?: number;
+export interface MissionSetup extends Band {
   /** The whole of the headquarters' opening stock. */
   stock?: Readonly<GoodAmounts>;
   buildings?: readonly PrebuiltBuilding[];
+  /** No headquarters: a band in the open, with what it carries, and at
+   * most a store to bring what it takes home to. Conquest cannot put such a
+   * seat out (systems/conquest.ts). */
+  camp?: true;
 }
+
+/** Who gives a computer seat its orders: the computer player
+ * (sim/ai/brain.ts), or a war band that only marches on its prey
+ * (sim/ai/hunter.ts). */
+export type SeatBrain = 'computer' | 'hunter';
+
+export interface MissionSeat {
+  kind: Kind;
+  /** What the seat is called in the mission's story, for the screen. */
+  name?: string;
+  difficulty?: DifficultyId;
+  /** The computer player, where not said. */
+  brain?: SeatBrain;
+  /** Where the computer player differs from its difficulty's own. */
+  profile?: Partial<AiProfile>;
+  /** The seats a hunter marches on: each of its soldiers on whichever is
+   * nearest to him. The player's, where not said. */
+  prey?: readonly number[];
+  /** A hunter that comes for its prey's rice and nothing else: it raids
+   * the paddies and stores that have any (systems/plunder.ts), for as long
+   * as any has. */
+  loots?: boolean;
+}
+
+/** The campaign a mission belongs to. */
+export type CampaignKey = 'lessons' | 'crow';
 
 export interface MissionDef {
   /** Stable word for the ?mission= URL parameter and the saved progress. */
@@ -118,8 +215,15 @@ export interface MissionDef {
   tagline: string;
   /** What the player reads before the clock starts. */
   briefing: string;
+  /** The lessons, where not said. */
+  campaign?: CampaignKey;
   seed: number;
-  players: {kind: Kind; difficulty?: DifficultyId}[];
+  players: MissionSeat[];
+  /** The map's start each seat opens at, where the map's own order is not
+   * the mission's. */
+  starts?: readonly number[];
+  /** The tick the clock opens at: the season the mission begins in. */
+  startTick?: number;
   /** Prestige cannot win the match (WorldConfig.conquestOnly). */
   conquestOnly?: boolean;
   /** The buildings the mission is about: no seat may place another, nor
@@ -129,8 +233,18 @@ export interface MissionDef {
   /** The mission teaches the two permanent policies: in any other, no seat
    * may choose one. */
   policies?: true;
-  /** The player's seat only: the others open as in any match. */
+  /** The player's seat only: the others open as in any match, or as
+   * `rivals` has them. */
   setup?: MissionSetup;
+  /** The other seats' openings, by seat. */
+  rivals?: Readonly<Record<number, MissionSetup>>;
+  /** Pairs of seats that do each other no harm (systems/peace.ts). */
+  truces?: readonly (readonly [number, number])[];
+  /** Nobody strikes anybody who cannot fight (systems/peace.ts): the
+   * mission is about raids, and a raid is for rice. */
+  sparesCivilians?: true;
+  script?: readonly ScriptStep[];
+  fails?: readonly MissionFail[];
   /** Loads the authored map, as its own chunk. */
   loadMap: () => Promise<MapFile>;
   /** All of them, met at one time or another, win the mission. With none,
@@ -560,8 +674,8 @@ const ROAD: MissionDef = {
   ],
 };
 
-/** Indexed by mission id, which is also the campaign's order. */
-export const MISSION_DEFS: readonly MissionDef[] = [
+/** The lessons: each teaches a part of the game. */
+export const LESSON_DEFS: readonly MissionDef[] = [
   VALLEY,
   LEAN,
   IRON,
@@ -569,6 +683,66 @@ export const MISSION_DEFS: readonly MissionDef[] = [
   PROVINCE,
   ROAD,
 ];
+
+/** Indexed by mission id: a campaign's missions follow one another, and a
+ * new campaign goes at the end, so that an id in a save or a replay keeps
+ * its mission. */
+export const MISSION_DEFS: readonly MissionDef[] = [
+  ...LESSON_DEFS,
+  ...CROW_DEFS,
+];
+
+export interface CampaignDef {
+  key: CampaignKey;
+  name: string;
+  /** One line about it, for the menu. */
+  about: string;
+}
+
+/** In the menu's order. */
+export const CAMPAIGN_DEFS: readonly CampaignDef[] = [
+  {
+    key: 'crow',
+    name: 'The Crow’s Harvest',
+    about: 'A story in five chapters. A rice thief learns what rice costs.',
+  },
+  {
+    key: 'lessons',
+    name: 'The Lessons',
+    about: 'Six missions that teach the game, a part at a time.',
+  },
+];
+
+export function campaignOf(def: MissionDef): CampaignKey {
+  return def.campaign ?? 'lessons';
+}
+
+/** A campaign's missions with their ids, in its order. */
+export function campaignMissions(
+  key: CampaignKey,
+): {id: number; def: MissionDef}[] {
+  return MISSION_DEFS.map((def, id) => ({id, def})).filter(
+    m => campaignOf(m.def) === key,
+  );
+}
+
+/** A mission's place in its campaign, from 1, and how many the campaign
+ * has. */
+export function chapterOf(id: number): {chapter: number; of: number} {
+  const def = missionDef(id);
+  if (!def) return {chapter: 0, of: 0};
+  const all = campaignMissions(campaignOf(def));
+  return {chapter: all.findIndex(m => m.id === id) + 1, of: all.length};
+}
+
+/** The mission that follows this one in its campaign, if one does. */
+export function nextMissionId(id: number): number | undefined {
+  const def = missionDef(id);
+  const next = missionDef(id + 1);
+  return def && next && campaignOf(next) === campaignOf(def)
+    ? id + 1
+    : undefined;
+}
 
 export function missionDef(id: number): MissionDef | undefined {
   return MISSION_DEFS[id];
@@ -588,6 +762,13 @@ export function missionAllows(
 export function missionAllowsPolicies(missionId: number): boolean {
   const def = missionDef(missionId);
   return !def || def.policies === true;
+}
+
+/** Whether the mission opens this seat as a band with no headquarters. */
+export function isCamp(missionId: number, seat: number): boolean {
+  const def = missionDef(missionId);
+  const setup = seat === MISSION_SEAT ? def?.setup : def?.rivals?.[seat];
+  return setup?.camp === true;
 }
 
 export function parseMissionId(raw: unknown): number | undefined {

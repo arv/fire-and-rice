@@ -1,0 +1,316 @@
+/* The woodblock print (print.css): the top of the screen. Not a strip from side
+ * to side: what the match tells is one plate, rounded at its head round the
+ * season's medallion, and what it is pressed for is another at the far
+ * end. The bar itself is not drawn. */
+.hud[data-look='print'] {
+  .topbar {
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    min-height: 62px;
+    /* Inside the room the HUD keeps round its edge, not against the
+       glass. */
+    margin: 0;
+    padding: 0;
+    font-size: 15px;
+    line-height: 20px;
+    background: none;
+    border: 0;
+    box-shadow: none;
+    pointer-events: none;
+  }
+
+  /* ——— What the match tells ——— */
+  .topbar .figures {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex: 0 1 auto;
+    min-width: 0;
+    height: 48px;
+    box-sizing: border-box;
+    margin: 7px 0 0 6px;
+    padding: 0 12px 0 74px;
+    border-radius: 5px;
+  }
+
+  /* The season's medallion: a round seal standing proud of the plate's
+     head, a paper rim round it. The rim's inner band fills with ochre while
+     the season runs (--p); the season's sign, in paper, is on vermilion. */
+  .ring {
+    position: absolute;
+    left: -7px;
+    top: 50%;
+    translate: 0 -50%;
+    width: 62px;
+    height: 62px;
+    border-radius: 50%;
+    background: conic-gradient(var(--ochre) var(--p), #0f1938 0);
+    box-shadow:
+      0 0 0 2px #1b2650,
+      0 0 0 3.5px #c9a24b,
+      0 0 0 4.5px #1b2650,
+      0 5px 12px rgb(0 0 0 / 0.5);
+
+    &::before {
+      width: 52px;
+      height: 52px;
+      background: linear-gradient(#18274f, #274176);
+      box-shadow: inset 0 0 0 1px #0a1230;
+    }
+
+    .icon {
+      width: 26px;
+      height: 26px;
+      color: #fbf0d8;
+    }
+  }
+
+  .topbar .season-name {
+    font-size: 19px;
+    line-height: 21px;
+  }
+
+  .topbar .season .faint {
+    margin: 0;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 15px;
+    color: var(--faint);
+  }
+
+  /* The figures: a sign, its number, and its name after it. The number is
+     the larger and the bolder. A cut rule stands before each run. */
+  .topbar .stats {
+    align-items: center;
+    gap: 16px;
+
+    &::before {
+      content: '';
+      flex: none;
+      width: 1px;
+      height: 28px;
+      background: linear-gradient(
+        transparent,
+        var(--edge) 30% 70%,
+        transparent
+      );
+    }
+  }
+
+  .topbar .stat {
+    position: relative;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 6px;
+    font-weight: 500;
+    cursor: var(--cur-help, help);
+
+    .icon {
+      align-self: center;
+      width: 19px;
+      height: 19px;
+    }
+
+    /* A thin ink rule between one figure and the next. */
+    & + .stat::before {
+      content: '';
+      position: absolute;
+      left: -9px;
+      top: 2px;
+      bottom: 2px;
+      width: 1px;
+      background: var(--line);
+    }
+
+    /* The room kept for a longer number is before it, so that the number
+       stays beside its name. */
+    .stat-value {
+      font-size: 21px;
+      font-weight: 700;
+      line-height: 22px;
+      text-align: right;
+      color: var(--ink);
+    }
+
+    .stat-label {
+      display: inline;
+      font-size: 13px;
+      color: var(--faint);
+      white-space: nowrap;
+    }
+
+    /* A name, not a number: the tier, in the serif. */
+    &:has(.stack) {
+      .stat-value {
+        font-family: var(--display);
+        font-size: 16px;
+        font-weight: 700;
+        text-align: left;
+        color: var(--title);
+      }
+
+      .stat-label,
+      .icon {
+        display: none;
+      }
+    }
+
+    &.warn,
+    &.warn .stat-value {
+      color: var(--warn);
+    }
+  }
+
+  /* The policies: a key in the plate. While a policy waits to be chosen it
+     is the one to press: a block of vermilion. */
+  .topbar button.policy {
+    height: 32px;
+    padding: 0 13px;
+    gap: 7px;
+    --ink: #f3e8c8;
+    --gold: #ecdcaa;
+    color: var(--on-gold);
+    background: var(--leaf-fill);
+    border-color: #c4432b;
+    box-shadow: var(--leaf-edge);
+    pointer-events: auto;
+
+    .icon {
+      width: 15px;
+      height: 15px;
+    }
+
+    &.waiting,
+    &.waiting:hover {
+      color: var(--on-gold);
+      font-weight: 700;
+      background: #b33a24;
+      border-color: #c4432b;
+      box-shadow: var(--leaf-edge);
+    }
+  }
+
+  .topbar .topbar-news {
+    flex: none;
+  }
+
+  .topbar .typhoon {
+    color: var(--warn);
+    font-weight: 600;
+  }
+
+  .topbar :is(.rain, .typhoon) .icon {
+    width: 17px;
+    height: 17px;
+  }
+
+  /* ——— What it is pressed for ———
+   * Goods, Stats and Menu are keys; pause and the paces are one row of
+   * keys joined edge to edge. */
+  .topbar .controls {
+    gap: 6px;
+    height: 48px;
+    box-sizing: border-box;
+    margin: 7px 6px 0 auto;
+    padding: 0 12px 0 10px;
+    border-radius: 5px;
+
+    button {
+      gap: 7px;
+      height: 32px;
+      padding: 0 11px;
+      font-size: 15px;
+      pointer-events: auto;
+    }
+
+    .icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    .fps {
+      padding: 0 6px;
+      font-size: 13px;
+      color: var(--faint);
+    }
+
+    .menu-button {
+      width: 34px;
+      padding: 0;
+      justify-content: center;
+      border-radius: 4px 16px 16px 4px;
+    }
+  }
+
+  .topbar .segmented {
+    align-items: center;
+    gap: 0;
+    margin: 0 4px;
+
+    button {
+      justify-content: center;
+      width: 34px;
+      padding: 0;
+      border-radius: 0;
+
+      & + button {
+        margin-left: -1px;
+      }
+
+      &:first-child {
+        border-radius: 4px 0 0 4px;
+      }
+
+      &:last-child {
+        border-radius: 0 4px 4px 0;
+      }
+
+      /* The one that is on stands over its neighbours' edges. */
+      &:is([aria-pressed='true'], :hover) {
+        position: relative;
+        z-index: 1;
+      }
+    }
+  }
+
+  /* Menu is on while its list is open. */
+  .menu-button:has(~ .game-menu:popover-open) {
+    color: var(--on-gold);
+    background: var(--leaf-fill);
+    border-color: #c4432b;
+    box-shadow: var(--leaf-edge);
+
+    .icon {
+      color: inherit;
+    }
+  }
+}
+
+/* A narrower window: the names after the figures are left off, and the
+ * room kept for the weather is what gives way, as in the floating look
+ * (hud.css). */
+@media (max-width: 1250px) {
+  .hud[data-look='print'] .topbar {
+    gap: 8px;
+
+    .figures {
+      gap: 10px;
+    }
+
+    .stats {
+      gap: 10px;
+    }
+
+    .stat .stat-label {
+      display: none;
+    }
+
+    .topbar-news {
+      flex: 0 1 auto;
+      min-width: 0;
+      overflow: clip;
+    }
+  }
+}

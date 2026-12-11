@@ -25,6 +25,10 @@
  *   noclouds=1             no cloud shadows (cloudShade.ts), for comparing pictures
  *   shore=east|west|north|south  dig water along that side of each fishery and harbour (shore.ts)
  *   bank=0                 stand a fisher at the map's own shore beside a school, away from any jetty, and look at it: the first such place, or the one this many on
+ *   ford=0                 look at the nth ford of the map: the river over it, its bridge and people crossing along it and beside it (lanes=0,1.5,-1.5 says how far along the river each crosses)
+ *   turn=1                 turn the camera this many steps
+ *   explored=14            only the ground this far round the town is explored: the fog of war shows round it
+ *   look=print             draw it as a woodblock print (printLook.ts)
  *   follow=horse           keep the first pack horse in the middle of the view
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
@@ -49,6 +53,7 @@ import {FrameMeter, type FrameReading} from '../frameMeter.ts';
 import {createMatchView} from '../matchView.ts';
 import {stepTown, townCargo} from '../town.ts';
 import {makeTown} from './fakeTown.ts';
+import {crossTheFord, fordOf} from './ford.ts';
 import {carveShores, standAtBank, type Shore} from './shore.ts';
 
 const params = new URLSearchParams(location.search);
@@ -59,6 +64,15 @@ const followed =
     ? town.units.find(u => u.ledBy !== undefined)
     : undefined;
 if (params.has('shore')) carveShores(town, params.get('shore') as Shore);
+const ford = params.has('ford')
+  ? fordOf(town, Number(params.get('ford')))
+  : null;
+if (ford) {
+  const lanes = (params.get('lanes') ?? '0,0.3,-0.3,1.3,-1.3,2,-2')
+    .split(',')
+    .map(Number);
+  crossTheFord(town, ford, lanes);
+}
 const whole = params.has('whole');
 const slope = Number(params.get('slope') ?? 0);
 // A drop of this many tiles on the downhill side of each mine, a step in the
@@ -177,6 +191,21 @@ if (!params.has('nofog')) {
   }, PUBLISH_INTERVAL_MS);
 }
 
+/** With explored=14: only the ground this many tiles round the town has been
+ * seen, so the fog of war shows round it. */
+function exploredAround(radius: number): Uint8Array {
+  const {size} = town.map;
+  const c = town.centre;
+  const out = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const ragged = 1 + 0.25 * Math.sin(x * 0.7) * Math.cos(y * 0.5);
+      if (Math.hypot(x - c.x, y - c.y) < radius * ragged) out[y * size + x] = 1;
+    }
+  }
+  return out;
+}
+
 const canvas = document.getElementById('canvas') as HTMLCanvasElement;
 const view = createMatchView({
   canvas,
@@ -185,7 +214,13 @@ const view = createMatchView({
   units: new SabReader(buffer),
   viewer: 0,
   wholeMapZoom: whole,
+  ...(params.has('explored')
+    ? {explored: exploredAround(Number(params.get('explored')))}
+    : {}),
+  ...(params.get('look') === 'print' ? {look: 'print' as const} : {}),
 });
+
+if (params.has('explored')) view.watch(0, true);
 
 const DISTANCES: Record<string, number> = {
   near: 16,
@@ -203,7 +238,9 @@ function show(name: string): void {
   const on = [...town.buildings.values()].filter(
     b => b.owner === 0 && buildingDef(b.type).key === key,
   )[Number(nth ?? 0)];
-  if (bank) {
+  if (ford) {
+    view.focusOn(ford.x, ford.y);
+  } else if (bank) {
     view.focusOn(bank.x, bank.y);
   } else if (on) {
     const door = doorTile(footprintOf(on), on.facing);
@@ -264,6 +301,7 @@ function setTick(at: number): void {
 
 view.resize();
 show(params.get('view') ?? 'mid');
+if (params.has('turn')) view.turn(Number(params.get('turn')));
 if (params.has('tick') || weatherKind) {
   // The middle of summer, when it rains and the paddies stand in water.
   setTick(Number(params.get('tick') ?? SEASON_TICKS * 1.5));

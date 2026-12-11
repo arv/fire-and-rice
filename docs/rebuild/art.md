@@ -403,8 +403,9 @@ obtained, so the licence rests on the page. Erik then sent all twelve of the
 pack's glTF models as a zip, "in case we want to use them as doodads or some
 other reason". They live with the private art, in `synty/animals`
 (`SERF_ANIMALS_DIR` moves it), and the dev server serves them under
-`/animals/`. CC0 would allow committing them; we have not. **The game no
-longer draws any of them**; only `?view=animals` loads them.
+`/animals/`. CC0 would allow committing them; we have not. **The game draws only the
+deer, the stag and the fox**, as wandering scenery ("Wildlife" below);
+`?view=animals` loads all twelve.
 
 ## The other animals
 
@@ -421,10 +422,22 @@ joints, four to eight flat colours, no textures.
 as the deer, so `ANIMAL_SIZE` in `lib/animals.ts` shrinks some. Those numbers
 were judged by eye.
 
-Possible uses, none decided and none in the design: deer, stag, fox and wolf as
-wildlife; the Shiba Inu around villages; donkey, ox (the bull) or white horse
-as pack and cart animals. The alpaca and husky do not belong in this setting.
+Decided (Erik, 2026-12-10): deer, stag and fox as wildlife, below. Possible
+uses, none decided and none in the design: the wolf as wildlife; the Shiba Inu
+around villages; donkey, ox (the bull) or white horse as pack and cart animals.
+The alpaca and husky do not belong in this setting.
 Skeletons differ (at least by joint count), so expect one bake per kind used.
+
+**Wildlife.** View only: the sim never hears of them, they block nobody and
+nobody can target them. `render/wildlife/wander.ts` is the pure logic (groups
+of deer with the odd stag, lone foxes; on open ground off trails, buildings and
+water; they graze, stand, amble, and bolt at a gallop when a person is within a
+few tiles), `kinds.ts` their sizes and gaits (true scale: backs 0.95, 1.1 and
+0.40 m), `art/wildlifeKit.ts` bakes the three models into the unit kit
+(`UnitKit.wildlife`: one geometry and one bone bake each, 1.8 to 2.1 thousand
+triangles, about 3 MB in the pack) and `art/wildlifeLayer.ts` draws them as
+instanced crowds like the people, only those in view and on ground the viewer
+has seen. A pack made before them has no `wildlife`, and the map has none.
 
 ## Triangle counts
 

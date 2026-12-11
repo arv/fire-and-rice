@@ -9,7 +9,10 @@
  * The brain itself is sim/ai/; this is the seam it plugs into.
  */
 import {computerBrain} from './ai/brain.ts';
+import {hunterBrain} from './ai/hunter.ts';
 import type {SimCommand} from './commands.ts';
+import {aiProfile} from './defs/ai.ts';
+import {missionDef} from './defs/missions.ts';
 import * as PlayerKind from './ids/playerKindEnum.ts';
 import type {Owner} from './ids/types.ts';
 import type {PlayerCommand} from './tick.ts';
@@ -20,13 +23,25 @@ export interface AiBrain {
   decide(world: World): SimCommand[];
 }
 
+/** The brain a seat has where nobody says otherwise: the computer player,
+ * or what the world's mission gives the seat (defs/missions.ts). */
+export function seatBrain(player: PlayerState, world: World): AiBrain {
+  const seat = missionDef(world.missionId)?.players[player.id];
+  if (seat?.brain === 'hunter') {
+    return hunterBrain(player.id, {prey: seat.prey, loots: seat.loots});
+  }
+  if (!seat?.profile) return computerBrain(player);
+  return computerBrain(player, {
+    profile: {...aiProfile(player.difficulty), ...seat.profile},
+  });
+}
+
 export class AiSeats {
   #brains: AiBrain[];
 
   constructor(
     world: World,
-    brainFor: (player: PlayerState, world: World) => AiBrain = player =>
-      computerBrain(player),
+    brainFor: (player: PlayerState, world: World) => AiBrain = seatBrain,
   ) {
     this.#brains = world.players
       .filter(p => p.kind === PlayerKind.ai)

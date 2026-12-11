@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type {ArtLibrary} from '../../../tools/art/lib/artLibrary.ts';
 import {sandBed} from '../../../tools/art/lib/sandBed.ts';
 import {
+  BRIDGES,
   ROCKS,
   SANDS,
   SCATTER_RECIPES,
@@ -221,6 +222,7 @@ export class LandscapeKit {
       ...VENTS.map(r => [r, true] as const),
       ...SANDS.map(r => [r, false] as const),
       ...SCATTER_RECIPES.map(r => [r, r.key === 'lilypads'] as const),
+      ...BRIDGES.map(r => [r, false] as const),
     ];
     const groups = await Promise.all(
       recipes.map(async ([recipe, flat]) => {
