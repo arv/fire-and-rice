@@ -181,7 +181,7 @@ export function bridgeOver(map: BridgeMap, ford: Ford): Bridge | null {
 
 /**
  * The fords of a map as the view draws them: the river over each, and a
- * bridge across where one fits. A ford is given up (as the sim's land again)
+ * bridge across it. Where no bridge fits, the ford stays land. A ford is given up (as the sim's land again)
  * where something is built on it, and found again when that is gone.
  */
 export class Fords {
@@ -280,10 +280,14 @@ export class Fords {
     }
     setFordWater(map, this.#mask);
     // The bridges stand on the ground as it is drawn with the river laid.
+    // A ford no bridge fits (none is its length, or something stands in
+    // every place it would go) is not drawn as water: nobody would be seen
+    // to walk across a river.
     this.#bridges = [];
     for (const ford of drawn) {
       const bridge = bridgeOver(map, ford);
       if (bridge) this.#bridges.push(bridge);
+      else for (const i of ford.tiles) this.#mask[i] = 0;
     }
     this.version++;
   }

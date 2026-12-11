@@ -16,11 +16,11 @@ const SIZE = 24;
 
 /** A river down x = 10..12 with a ford at y = 10..14, land at 0.1 and the
  * river's bed at -0.5. */
-function valley(): BridgeMap {
+function valley(river: readonly number[] = [10, 11, 12]): BridgeMap {
   const terrain = new Uint8Array(SIZE * SIZE).fill(Terrain.flat);
   const height = new Float32Array(SIZE * SIZE).fill(0.1);
   for (let y = 0; y < SIZE; y++) {
-    for (const x of [10, 11, 12]) {
+    for (const x of river) {
       if (y >= 10 && y < 15) continue;
       terrain[y * SIZE + x] = Terrain.water;
       height[y * SIZE + x] = -0.5;
@@ -144,6 +144,25 @@ describe('Fords', () => {
     expect(fords.bridges.length).toBe(1);
     expect(fordWater(map, i)).toBe(true);
     setFordWater(map, null);
+  });
+
+  it('draws no river where no bridge fits, so nobody walks on water', () => {
+    // Too short a ford for the short bridge, too long for the long one.
+    const narrow = valley([10, 11]);
+    const [short] = findFords(narrow);
+    expect(short).toBeDefined();
+    expect(bridgeOver(narrow, short!)).toBeNull();
+    const fords = new Fords(narrow);
+    expect(fords.bridges).toHaveLength(0);
+    expect(short!.tiles.some(i => fordWater(narrow, i))).toBe(false);
+    // A ford a bridge fits, with trees wherever it would stand.
+    const wooded = valley();
+    for (let y = 9; y < 16; y++) {
+      for (let x = 8; x < 16; x++) wooded.node[y * SIZE + x] = Node.tree;
+    }
+    const [ford] = findFords(wooded);
+    new Fords(wooded);
+    expect(ford!.tiles.some(i => fordWater(wooded, i))).toBe(false);
   });
 
   it('leaves a change far from any ford alone', () => {
