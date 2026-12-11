@@ -15,6 +15,7 @@ import {MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen';
 import {seatCss} from '../ui/Crest';
 import {Info, TipButton} from '../ui/Tooltip';
 import {editorToolWords} from '../ui/tooltipText';
+import {viewSettings} from '../ui/viewSettings.ts';
 import {NEAR, type SiteKind} from './analysis';
 import type {EditorHooks, PlayOptions} from './editorScreen';
 import {hasMap, listMaps} from './storage';
@@ -22,6 +23,8 @@ import {MAX_RADIUS, TOOL_GROUPS} from './tools';
 import type {EditorUi} from './uiState';
 import '../ui/theme.css';
 import './editor.css';
+import '../ui/print-tokens.css';
+import '../ui/print-editor.css';
 
 const SITE_VIEWS: readonly {kind: SiteKind; name: string}[] = [
   {kind: 'paddy', name: 'Rice paddies'},
@@ -112,7 +115,11 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
   };
 
   return (
-    <div class="editor" classList={{'editor-hidden': ui.hidden()}}>
+    <div
+      class="editor"
+      classList={{'editor-hidden': ui.hidden()}}
+      data-look={viewSettings().look}
+    >
       <Index each={ui.labels()}>
         {(at, seat) => (
           <div

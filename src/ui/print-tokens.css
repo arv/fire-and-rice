@@ -1,0 +1,98 @@
+/* The woodblock print's inks and materials, shared by every screen that
+ * wears the look: the match (`.hud`, print.css), the start menu and the
+ * lobby (`.menu`, print-menu.css), the map editor (`.editor`,
+ * print-editor.css) and the replay shelf (`.shelf`, print-replays.css). Each
+ * carries `data-look` from the saved look (viewSettings.ts); the menu also
+ * wears it under a root that says so.
+ *
+ * Imported once, from the script of each screen and before its own sheet,
+ * never with @import: that would copy these rules into every sheet that
+ * imports them, and a copy loaded later would undo what a screen says
+ * otherwise at the same weight (the menu's plate, its frame, its chosen).
+ *
+ * The inks are for paper, indigo on it: the match's, the editor's and the
+ * shelf's. The menu is the indigo block and inks itself. The materials are
+ * everyone's. */
+:is(.hud, .editor, .shelf)[data-look='print'],
+/* Paper redefines the inks on itself (theme.css), and so would undo these
+   on a plate that lies on it: said again there. */
+.hud[data-look='print'] :is(.paper, .mission, .offer) {
+  /* Words on the paper are inked in indigo. */
+  --ink: #1b2650;
+  /* Words that only explain, and words that only label. */
+  --soft: #2c3862;
+  --faint: #4f587a;
+  --title: #1b2650;
+  --gold: #1b2650;
+  --gold-lit: #b83a22;
+  --on-gold: #fbf0d8;
+  --accent: var(--vermilion);
+  --on-accent: var(--on-gold);
+  --warn: #a3281a;
+  --vermilion: #c4432b;
+  --ochre: #c9a24b;
+  --good: #2f5a2b;
+  --leaf: #2f5a2b;
+  --brass: var(--ochre);
+  --gilt: var(--ochre);
+  --lacquer: #e4d3a6;
+  --lacquer-solid: #e4d3a6;
+  --edge: rgb(27 38 80 / 0.55);
+  --line: rgb(27 38 80 / 0.3);
+  /* Under the pointer, and a recess. */
+  --raised: rgb(27 38 80 / 0.08);
+  --well: rgb(27 38 80 / 0.1);
+  --paper: var(--lacquer);
+  --paper-ink: var(--ink);
+  --paper-faint: var(--faint);
+  --paper-warn: var(--warn);
+  --paper-danger: var(--warn);
+  --paper-good: var(--good);
+  --paper-line: var(--line);
+  --radius: 2px;
+}
+
+:is(.hud, .menu, .editor, .shelf)[data-look='print'],
+:root[data-look='print'] .menu {
+  /* The print's serif. Each screen says what it sets in it: the match and
+     the editor their titles and heads (print.css, print-editor.css), the
+     menu everything, the shelf its name. */
+  --serif: 'Shippori Mincho B1', Georgia, serif;
+
+  /* What is drawn (src/ui/art/print, each from a throwaway script). */
+  --grain-wood: url('./art/print/grain.svg');
+  --fibre-washi: url('./art/print/paper.svg');
+  --mon: url('./art/print/mon.svg');
+  --waves: url('./art/print/waves.svg');
+  /* The frame of a panel hangs 4px outside it and takes no room. */
+  --cut: url('./art/print/frame.svg') 14 / 14px / 4px stretch;
+  --card: url('./art/print/card.svg') 10 / 10px / 0 stretch;
+  --card-lit: url('./art/print/card-lit.svg') 10 / 10px / 0 stretch;
+
+  /* A sheet of aged washi: soft darker blotches and fibre, on tan. */
+  --sheet:
+    var(--fibre-washi) 0 0 / 720px 480px, linear-gradient(#e8d8ab, #dcc896);
+  --sheet-lit:
+    var(--fibre-washi) 0 0 / 720px 480px, linear-gradient(#f1e4bb, #e6d3a3);
+  /* The body of a panel is that sheet; the indigo block shows where a panel
+     says so (--plate-indigo). */
+  --plate: var(--sheet);
+  --plate-indigo:
+    var(--grain-wood) 0 0 / 1280px 720px,
+    linear-gradient(#111d40, #1b2f5f 50%, #2b4a86);
+  --plate-edge: 0 3px 0 rgb(8 14 34 / 0.3), 0 10px 22px rgb(0 0 0 / 0.38);
+  /* A key: a card of paper, its edge in ink. */
+  --key:
+    var(--fibre-washi) 0 0 / 720px 480px, linear-gradient(#f0e4bf, #e0cf9f);
+  --key-edge: 0 1px 0 rgb(8 14 34 / 0.4), 0 2px 3px rgb(0 0 0 / 0.18);
+  --key-hover:
+    var(--fibre-washi) 0 0 / 720px 480px, linear-gradient(#f9f0d3, #ecdcb0);
+  --key-down: inset 0 2px 3px rgb(27 38 80 / 0.3);
+  /* What is chosen: a block of indigo with a vermilion edge. */
+  --leaf-fill: linear-gradient(#233a72, #17285a);
+  --leaf-edge:
+    inset 0 0 0 1px rgb(201 162 75 / 0.75), 0 1px 0 rgb(8 14 34 / 0.45),
+    0 2px 3px rgb(0 0 0 / 0.2);
+  /* A title is printed twice, the second time a hair out of register. */
+  --emboss: 0.6px 0.6px 0 rgb(196 67 43 / 0.45);
+}
