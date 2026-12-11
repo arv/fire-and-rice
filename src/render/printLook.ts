@@ -21,6 +21,11 @@
  * off none of this runs and no shader differs.
  */
 import * as THREE from 'three';
+import {
+  SCREEN_GRADE_APPLY,
+  SCREEN_GRADE_HEAD,
+  type ScreenGradeUniforms,
+} from './screenGrade.ts';
 
 /** Print inks, in sRGB. */
 const INK = {
@@ -499,6 +504,10 @@ export interface PrintLookInit {
   lights?: {sun: THREE.DirectionalLight; sky: THREE.HemisphereLight};
   /** The ground's height at a point, in tiles, for the stream laid on it. */
   height(x: number, z: number): number;
+  /** The match's grade across the screen (screenGrade.ts), for the sky,
+   * which no lit material draws. The paper is left out: it only multiplies,
+   * by nearly 1. */
+  grade?: ScreenGradeUniforms;
 }
 
 const SKY_VERTEX = /* glsl */ `
@@ -537,6 +546,7 @@ uniform vec3 uTop; uniform vec3 uUpper; uniform vec3 uMauve; uniform vec3 uOrang
 uniform vec3 uHaze; uniform vec3 uCloudLit; uniform vec3 uCloudUnder; uniform vec3 uRidgeFar; uniform vec3 uRidgeNear; uniform vec3 uRidgeMid;
 uniform float uTopE; uniform float uBaseE; uniform float uTime; uniform float uRidgeScale;
 varying vec3 vDir;
+${SCREEN_GRADE_HEAD}
 ${NOISE}
 float cloud( float t, float az, float c, float seed, float lean ) {
   float run = vnoise( vec2( az * 2.4 + seed * 7.0, seed ) );
@@ -579,6 +589,7 @@ void main() {
   if ( tr < tl ) col = mix( vec3( 0.07, 0.09, 0.2 ), uHaze, 0.55 - 0.4 * smoothstep( tl, 0.0, tr ) );
   gl_FragColor = vec4( col, 1.0 );
   #include <colorspace_fragment>
+  ${SCREEN_GRADE_APPLY}
 }`;
 
 /** Paper laid over the whole frame: its fibres, the grain of the block, and
@@ -789,6 +800,8 @@ export function printLook(init: PrintLookInit): PrintLook {
         uBaseE: baseE,
         uTime: clock,
         uRidgeScale: {value: game ? 0.5 : 1},
+        uViewPixels: init.grade?.uViewPixels ?? {value: new THREE.Vector2()},
+        uScreenGrade: init.grade?.uScreenGrade ?? {value: 0},
       },
       depthWrite: false,
       fog: false,

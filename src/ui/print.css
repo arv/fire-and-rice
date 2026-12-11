@@ -253,6 +253,10 @@
 
     .icon {
       filter: none;
+
+      .icon-edge {
+        display: none;
+      }
     }
   }
 

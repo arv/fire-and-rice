@@ -21,6 +21,7 @@ import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {SeatVision} from '../sim/visibility.ts';
 import type {World} from '../sim/world.ts';
 import {cloudShaded, cloudUniforms} from './cloudShade.ts';
+import {SCREEN_GRADE_APPLY, SCREEN_GRADE_HEAD} from './screenGrade.ts';
 import {softShadows} from './shadowEdges.ts';
 import type {ViewFog} from './viewApi.ts';
 
@@ -82,6 +83,10 @@ export class Fog {
     /** The drawing buffer's size in pixels, for the vignette; none while it
      * is 0 (the asset pages, which never set it). */
     uViewPixels: THREE.IUniform<THREE.Vector2>;
+    /** 1 where the match's grade across the screen is drawn
+     * (screenGrade.ts): a match, a replay and the editor, not the menu's
+     * village, which has an evening of its own. */
+    uScreenGrade: THREE.IUniform<number>;
   };
 
   constructor(
@@ -121,6 +126,7 @@ export class Fog {
       uFogOn: {value: 0},
       uGradeWarm: {value: 1},
       uViewPixels: {value: new THREE.Vector2(0, 0)},
+      uScreenGrade: {value: 0},
     };
   }
 
@@ -387,7 +393,7 @@ uniform sampler2D uFogMap;
 uniform float uFogSize;
 uniform float uFogOn;
 uniform float uGradeWarm;
-uniform vec2 uViewPixels;`,
+${SCREEN_GRADE_HEAD}`,
       )
       .replace(
         '#include <dithering_fragment>',
@@ -426,7 +432,8 @@ if (uFogOn > 0.5) {
   vec3 dim = mix(gl_FragColor.rgb, vec3(grey), 0.45) * 0.52;
   vec3 dark = vec3(0.035, 0.045, 0.055);
   gl_FragColor.rgb = mix(mix(dark, dim, known), gl_FragColor.rgb, lit);
-}`,
+}
+${SCREEN_GRADE_APPLY}`,
       );
   };
   material.customProgramCacheKey = () => `${key()}|fogged|one-read|cloud`;
