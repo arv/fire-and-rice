@@ -97,6 +97,8 @@ class Solo {
   ended = false;
   /** The last frame that answered a `watch`. */
   watched?: StructuralUpdate;
+  /** How many frames since the first brought the whole of the ground. */
+  wholes = 0;
   saved?: Saved;
 
   private constructor(
@@ -127,6 +129,7 @@ class Solo {
         const copy = structuredClone(msg);
         this.mirror.apply(copy);
         if (copy.watch) this.watched = copy;
+        if (copy.fullMap) this.wholes++;
       } else if (msg.type === WorkerToMainKind.fatal) {
         throw new Error(msg.message);
       } else if (msg.type === WorkerToMainKind.replayEnded) {
@@ -485,6 +488,18 @@ describe('what the solo sim tells a seat of its rivals', () => {
     expect(new Set(solo.mirror.buildings.keys())).toEqual(
       new Set(live(now).map(b => b.id)),
     );
+    expectGround(solo, snapMap(now));
+  });
+
+  it('lifts the fog by the ground that is news, as a server does', async () => {
+    const {solo} = await scouted();
+    solo.order(ME, {kind: K.surrender});
+    solo.run(10);
+    const now = solo.truth();
+    expect(now.players[ME]!.alive).toBe(false);
+    // The whole of the ground is a new picture to the screen: what came down
+    // in that frame would be neither heard nor let down.
+    expect(solo.wholes).toBe(0);
     expectGround(solo, snapMap(now));
   });
 

@@ -30,9 +30,8 @@ export interface Shown {
   buildings: BuildingSnap[];
   /** The ground that is news to the seat. */
   mapDeltas: MapDelta[];
-  /** The whole of the ground, where what the screen holds is not what this
-   * seat knows with news missing: at the start, on another seat, and when
-   * the fog goes or comes back. */
+  /** The whole of the ground, where the screen holds nothing to go on from:
+   * at the start, and in answer to `watch`. */
   fullMap?: MapSnapshot;
   /** With `fullMap`, the ground the seat has ever seen. None where it is
    * shown everything. */
@@ -75,9 +74,10 @@ export class SoloWatch {
   readonly #memories = new Map<Owner, SeatMemory>();
   #seat: Owner;
   #fog = true;
-  /** Whose ground the screen holds, and whether it is all the ground there
-   * is. Null until it has been shown any. */
-  #held: {seat: Owner; open: boolean} | null = null;
+  /** What the screen holds of the ground: all there is, or the watched
+   * seat's memory of it. Null where it holds nothing to go on from: until it
+   * has been shown any, and after `watch`. */
+  #holdsAll: boolean | null = null;
   /** For a screen that holds all the ground: what has changed of it since
    * it was last shown. */
   #changed: MapDelta[] = [];
@@ -121,7 +121,7 @@ export class SoloWatch {
       memory.look(world, seat, tell);
       memory.observeChanges(world, deltas);
     }
-    if (this.#held?.open) this.#changed.push(...deltas);
+    if (this.#holdsAll) this.#changed.push(...deltas);
   }
 
   /** The ground a seat has ever seen, for a save to take up again. */
@@ -131,7 +131,7 @@ export class SoloWatch {
 
   /** Whether there is ground to show that the screen has not been shown. */
   get owes(): boolean {
-    return this.#held?.open
+    return this.#holdsAll
       ? this.#changed.length > 0
       : this.#memories.get(this.#seat)!.owedTiles.size > 0;
   }
@@ -144,7 +144,7 @@ export class SoloWatch {
     if (!this.#memories.has(seat)) return false;
     this.#seat = seat;
     this.#fog = fog;
-    this.#held = null;
+    this.#holdsAll = null;
     return true;
   }
 
@@ -156,25 +156,32 @@ export class SoloWatch {
     // The fog's end, as the server has it: nothing is hidden from a seat
     // that is out of the match, or once the match is decided.
     const open = !this.#fog || seesAll(world, seat);
-    const whole = this.#held?.seat !== seat || this.#held.open !== open;
-    this.#held = {seat, open};
+    const held = this.#holdsAll;
+    this.#holdsAll = open;
+    const whole = held === null;
+    // Where the fog lifts over what the screen holds, the ground the seat
+    // was kept from is news like any other, as a server sends it: the whole
+    // of the ground is a new picture, in which nothing is seen or heard to
+    // fall. A fog that lifts by itself never comes back, so the seat's
+    // memory is not wanted as it was.
+    if (held === false && open) memory.observeAll(world);
     const news = memory.takeTiles();
     const changed = this.#changed;
     this.#changed = [];
     const snaps = buildingsById(world);
-    if (open) {
+    if (!open) {
       return {
-        buildings: [...snaps.values()],
-        mapDeltas: whole ? [] : changed,
-        ...(whole ? {fullMap: snapMap(world)} : {}),
+        buildings: memory.shownBuildings(seat, snaps),
+        mapDeltas: whole ? [] : news,
+        ...(whole
+          ? {fullMap: memory.known, explored: memory.vision.explored}
+          : {}),
       };
     }
     return {
-      buildings: memory.shownBuildings(seat, snaps),
-      mapDeltas: whole ? [] : news,
-      ...(whole
-        ? {fullMap: memory.known, explored: memory.vision.explored}
-        : {}),
+      buildings: [...snaps.values()],
+      mapDeltas: whole ? [] : held ? changed : news,
+      ...(whole ? {fullMap: snapMap(world)} : {}),
     };
   }
 }

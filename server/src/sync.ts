@@ -45,7 +45,6 @@ import {
 } from '../../src/protocol/snapshot.ts';
 import {encodeInit, encodeStructBody} from '../../src/protocol/state.ts';
 import {StatsFeed} from '../../src/protocol/statsFeed.ts';
-import {tileCount} from '../../src/shared/grid.ts';
 import {debugOverlay} from '../../src/sim/debug/overlay.ts';
 import {EVERYONE, type GameEvent} from '../../src/sim/events.ts';
 import * as BuildingStatus from '../../src/sim/ids/buildingStatusEnum.ts';
@@ -217,9 +216,7 @@ function eventsFor(events: GameEvent[], seatId: number): GameEvent[] {
  * the deltas after it keep the seat current. */
 function liftFog(world: World, view: SeatView): void {
   view.liftedFog = true;
-  for (let i = 0; i < tileCount(world.map.size); i++) {
-    view.observeTile(world, i);
-  }
+  view.observeAll(world);
 }
 
 /** Buildings this seat may see: its own live, rivals' as it last saw them. */
@@ -402,7 +399,12 @@ export function sendStruct(
     const spectator = seesAll(world, seat.playerId);
     if (spectator && !view.liftedFog) liftFog(world, view);
     if (spectator) for (const d of deltas) view.observeTile(world, d.idx);
-    else view.observeChanges(world, deltas);
+    else {
+      view.observeChanges(world, deltas);
+      // By the sight the ground was just learnt by, whoever is there to be
+      // told: a seat that is away is told no roster in this pump.
+      view.forgetGone(world);
+    }
     if (!seat.connected || !seat.ws || seat.hidden) {
       // Nothing to hold: a reconnect — and an unhide, which works the same
       // way — is answered with a fresh init frame carrying everything the

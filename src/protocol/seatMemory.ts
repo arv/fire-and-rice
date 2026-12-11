@@ -81,6 +81,13 @@ export class SeatMemory {
     if (news) this.owedTiles.add(idx);
   }
 
+  /** The fog lifts: the seat is looking at all the ground there is. */
+  observeAll(world: World): void {
+    for (let idx = 0; idx < tileCount(world.map.size); idx++) {
+      this.observeTile(world, idx);
+    }
+  }
+
   /** Of the ground that has changed, remember what the seat can see: ground
    * it has just walked into came in with `look`. And the ground that names a
    * building the seat is shown no more, in sight or not: its own, come down,
@@ -101,18 +108,25 @@ export class SeatMemory {
   }
 
   /** Keep the memory of rival buildings: one in sight is remembered as this
-   * seat is told it, and one remembered whose ground is in sight and that
-   * stands no more is forgotten. Destroyed out of sight, the memory holds
-   * until the seat looks again. */
+   * seat is told it, and one seen to be gone is forgotten. */
   observeBuildings(world: World, seatId: Owner, tell: BuildingTeller): void {
-    const {lastSeen} = this;
     for (const b of world.buildings.values()) {
       if (b.owner !== seatId && this.#inSight(b)) {
-        lastSeen.set(b.id, this.#keep(tell(b)));
+        this.lastSeen.set(b.id, this.#keep(tell(b)));
       }
     }
-    for (const [id, b] of lastSeen) {
-      if (!world.buildings.has(id) && this.#inSight(b)) lastSeen.delete(id);
+    this.forgetGone(world);
+  }
+
+  /** Forget the rival buildings remembered whose ground is in sight and that
+   * stand no more. Destroyed out of sight, the memory holds until the seat
+   * looks again. Wherever the ground is learnt by a sight, this must be
+   * asked by the same sight, or the seat knows a building on ground it
+   * knows to be bare. */
+  forgetGone(world: World): void {
+    for (const [id, b] of this.lastSeen) {
+      if (!world.buildings.has(id) && this.#inSight(b))
+        this.lastSeen.delete(id);
     }
   }
 

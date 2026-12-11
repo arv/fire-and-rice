@@ -623,6 +623,75 @@ describe('a seat knows only what it has seen', () => {
     expect(tile()).toBe(-1);
   });
 
+  it('knows a rival building and its ground alike when it falls as its watcher does', () => {
+    const {room, seat, frames} = rig();
+    const world = room.world!;
+    const idx = farTree(world, seat);
+    const {size} = world.map;
+    const x = idx % size;
+    const y = (idx / size) | 0;
+    world.map.node[idx] = NodeId.none;
+    const hut = placeBuilding(world, BuildingTypeId.woodcutter, 1, x, y, {
+      built: true,
+    });
+    const scout = spawnUnit(
+      world,
+      UnitTypeId.settler,
+      seat.playerId,
+      x + 0.5,
+      y - 0.5,
+    );
+    publish(room);
+    // Whichever the seat is held to have seen, the roster and the ground
+    // must say the same.
+    destroyBuilding(world, hut);
+    world.buildings.delete(hut.id);
+    world.units.delete(scout.id);
+    publish(room);
+    sendInit(room, seat);
+    const init = lastInit(frames);
+    expect(init.json.buildings.some(b => b.id === hut.id)).toBe(
+      init.map.buildingAt[idx] === hut.id,
+    );
+  });
+
+  it('knows a rival building gone with its ground, though nobody is there to tell', () => {
+    const {room, seat, frames} = rig();
+    const world = room.world!;
+    const idx = farTree(world, seat);
+    const {size} = world.map;
+    const x = idx % size;
+    const y = (idx / size) | 0;
+    world.map.node[idx] = NodeId.none;
+    const hut = placeBuilding(world, BuildingTypeId.woodcutter, 1, x, y, {
+      built: true,
+    });
+    const scout = spawnUnit(
+      world,
+      UnitTypeId.settler,
+      seat.playerId,
+      x + 0.5,
+      y - 0.5,
+    );
+    publish(room);
+    // The seat's player is away. The hut falls as the scout leaves, in a
+    // pump between two workings of the sight: the ground is learnt by the
+    // sight there was, and so must the building be.
+    seat.connected = false;
+    destroyBuilding(world, hut);
+    world.buildings.delete(hut.id);
+    world.units.delete(scout.id);
+    sendStruct(room, world.pendingDeltas.splice(0), []);
+    publish(room);
+    seat.connected = true;
+    sendInit(room, seat);
+    const init = lastInit(frames);
+    expect({
+      there: init.json.buildings.some(b => b.id === hut.id),
+      tile: init.map.buildingAt[idx],
+    }).toEqual({there: false, tile: -1});
+  });
+
   it("is told nothing of what goes on inside a rival's walls", () => {
     const {room, seat, frames} = rig();
     const keep = rivalKeep(room, seat);
