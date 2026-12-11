@@ -628,6 +628,18 @@ export function createMatchView(
     reachPaint.set(shownReach?.area ?? null, helped);
   };
 
+  /** What the seat knows of the buildings has changed with no news from the
+   * sim: lay them again, and the yards, grass and trees kept clear about
+   * them. */
+  const learnt = (): void => {
+    const shown = known();
+    buildings.update(world.buildings);
+    ground.setYards(yardsOf(shown.values()));
+    grass?.refresh([], shown);
+    landscape.refresh([], shown, gameMs);
+    showMarks();
+  };
+
   /** The sun's shadow covers the ground in view and no more. */
   const aimSun = (): void => {
     const reach = Math.min(world.map.size * 0.6, camera.distance * 0.75 + 4);
@@ -830,11 +842,7 @@ export function createMatchView(
       if (nowMs - fogAt >= FOG_MS) {
         units.poll(nowMs);
         // A rival's building come into sight, or seen to be gone.
-        if (fog.update(units.latest, world.buildings.values())) {
-          buildings.update(world.buildings);
-          ground.setYards(yardsOf(known().values()));
-          showMarks();
-        }
+        if (fog.update(units.latest, world.buildings.values())) learnt();
         if (fog.on) fogAt = nowMs;
       }
       // The ground soaks up the rain over a minute, and dries slower.
@@ -1037,9 +1045,7 @@ export function createMatchView(
       settleFog();
       units.poll(performance.now());
       fog.update(units.latest, world.buildings.values());
-      buildings.update(world.buildings);
-      ground.setYards(yardsOf(known().values()));
-      showMarks();
+      learnt();
     },
     resize,
     dispose() {
