@@ -1,12 +1,25 @@
-/* The fades at a menu page's edges (.menu > .page), as lengths that can be
- * run along its scroll. */
-@property --fade-top {
+/* A menu page's fade at each edge (.menu > .page): where its words are gone
+ * and where they are whole again, run along its scroll. At rest both are
+ * at the edge, and nothing is masked. */
+@property --top-gone {
   syntax: '<length>';
   inherits: false;
   initial-value: 0px;
 }
 
-@property --fade-bottom {
+@property --top-whole {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --bottom-gone {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --bottom-whole {
   syntax: '<length>';
   inherits: false;
   initial-value: 0px;
@@ -14,13 +27,15 @@
 
 @keyframes menu-fade-top {
   to {
-    --fade-top: var(--fade);
+    --top-gone: var(--fade-edge);
+    --top-whole: calc(var(--fade-edge) + var(--fade));
   }
 }
 
 @keyframes menu-fade-bottom {
   from {
-    --fade-bottom: var(--fade);
+    --bottom-gone: var(--fade-edge);
+    --bottom-whole: calc(var(--fade-edge) + var(--fade));
   }
 }
 
@@ -63,11 +78,13 @@
     box-sizing: border-box;
     scrollbar-color: var(--line) transparent;
     mask-image: linear-gradient(
-      transparent var(--fade-edge),
-      #000 calc(var(--fade-edge) + var(--fade-top)),
-      #000 calc(100% - var(--fade-edge) - var(--fade-bottom)),
-      transparent calc(100% - var(--fade-edge))
+      transparent var(--top-gone),
+      #000 var(--top-whole),
+      #000 calc(100% - var(--bottom-whole)),
+      transparent calc(100% - var(--bottom-gone))
     );
+    /* What is reached by the keyboard is brought in clear of the fades. */
+    scroll-padding-block: calc(var(--fade-edge) + var(--fade));
 
     /* Without a scroll to run along, these would run once in no time and
        leave the top faded for good: a browser that has none keeps no fade. */
