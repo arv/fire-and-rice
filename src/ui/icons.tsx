@@ -250,14 +250,14 @@ function Drawing(props: {
     >
       {brushed() ? (
         <>
-          <g class="edge" display="none">
+          <g class="icon-edge" display="none">
             <path d={props.brush} fill="currentColor" stroke-width={EDGE} />
           </g>
           <path d={props.brush} fill="currentColor" stroke="none" />
         </>
       ) : (
         <>
-          <g class="edge" display="none">
+          <g class="icon-edge" display="none">
             {props.paths.map(d =>
               d.startsWith('f:') ? (
                 <path d={d.slice(2)} fill="currentColor" stroke-width={EDGE} />

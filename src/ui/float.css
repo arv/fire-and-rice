@@ -60,8 +60,9 @@
 /* ——— Words and icons on the map ———
  * Cream, with a dark edge painted under the letters and a soft shadow, so
  * that they read on snow, grass and dusk alike. An icon gets the same edge
- * from its shadows. What opens from here on paper or lacquer (a tooltip,
- * the Menu's list, the policy sheet) is written as it always was. */
+ * from a wider copy of its own lines drawn under them (icons.tsx). What
+ * opens from here on paper or lacquer (a tooltip, the Menu's list, the
+ * policy sheet) is written as it always was. */
 .hud
   :is(
     .topbar,
@@ -85,7 +86,7 @@
   .icon {
     filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.5));
 
-    .edge {
+    .icon-edge {
       display: inline;
       color: var(--float-edge);
     }
@@ -98,7 +99,7 @@
     .icon {
       filter: none;
 
-      .edge {
+      .icon-edge {
         display: none;
       }
     }
