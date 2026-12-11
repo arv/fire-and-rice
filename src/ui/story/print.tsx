@@ -58,58 +58,6 @@ export function rng(seed: number): () => number {
 /** A number as a path wants it: one decimal, no trailing zero. */
 const n = (v: number): number => Math.round(v * 10) / 10;
 
-function lattice(i: number, seed: number): number {
-  let h = Math.imul(i ^ Math.imul(seed, 0x9e3779b1), 0x85ebca6b) >>> 0;
-  h ^= h >>> 13;
-  h = Math.imul(h, 0xc2b2ae35) >>> 0;
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967296;
-}
-
-function value(x: number, seed: number): number {
-  const i = Math.floor(x);
-  const t = x - i;
-  const u = t * t * (3 - 2 * t);
-  return lattice(i, seed) * (1 - u) + lattice(i + 1, seed) * u;
-}
-
-/** Smooth noise between -1 and 1: a few waves, each finer and fainter. */
-export function fbm(x: number, seed: number, octaves = 3, gain = 0.5): number {
-  let sum = 0;
-  let amp = 1;
-  let norm = 0;
-  let freq = 1;
-  for (let o = 0; o < octaves; o++) {
-    sum += (value(x * freq, seed + o * 101) * 2 - 1) * amp;
-    norm += amp;
-    amp *= gain;
-    freq *= 2.1;
-  }
-  return sum / norm;
-}
-
-/** The line of a hill from x0 to x1, wandering `amp` about `y`. */
-export function ridge(
-  x0: number,
-  x1: number,
-  y: number,
-  amp: number,
-  seed: number,
-  o: {span?: number; step?: number; gain?: number; slope?: number} = {},
-): Pt[] {
-  const out: Pt[] = [];
-  const step = o.step ?? 5;
-  for (let x = x0; x <= x1 + 0.01; x += step) {
-    out.push([
-      x,
-      y +
-        (o.slope ?? 0) * (x - x0) -
-        amp * fbm(x / (o.span ?? 90), seed, 3, o.gain ?? 0.5),
-    ]);
-  }
-  return out;
-}
-
 export function poly(pts: readonly Pt[]): string {
   return pts.map(([x, y], i) => `${i ? 'L' : 'M'}${n(x)} ${n(y)}`).join('');
 }
@@ -127,6 +75,48 @@ export function heightAt(pts: readonly Pt[], x: number): number {
     if (x <= bx) return ay + ((by - ay) * (x - ax)) / (bx - ax || 1);
   }
   return pts[pts.length - 1]![1];
+}
+
+/** A line drawn through points in one movement of the hand: no corners. */
+export function curve(pts: readonly Pt[], close = false): string {
+  const at = (i: number): Pt =>
+    close
+      ? pts[(i + pts.length) % pts.length]!
+      : pts[Math.max(0, Math.min(pts.length - 1, i))]!;
+  const last = close ? pts.length : pts.length - 1;
+  let d = `M${n(pts[0]![0])} ${n(pts[0]![1])}`;
+  for (let i = 0; i < last; i++) {
+    const [ax, ay] = at(i - 1);
+    const [bx, by] = at(i);
+    const [cx, cy] = at(i + 1);
+    const [dx, dy] = at(i + 2);
+    d += `C${n(bx + (cx - ax) / 6)} ${n(by + (cy - ay) / 6)} ${n(cx - (dx - bx) / 6)} ${n(cy - (dy - by) / 6)} ${n(cx)} ${n(cy)}`;
+  }
+  return close ? `${d}Z` : d;
+}
+
+/** The same line as ground: closed down to `floor`. */
+export function slope(pts: readonly Pt[], floor: number): string {
+  return `${curve(pts)}L${n(pts[pts.length - 1]![0])} ${floor}L${n(pts[0]![0])} ${floor}Z`;
+}
+
+/** A point `t` of the way along a line of points. */
+export function along(pts: readonly Pt[], t: number): Pt {
+  const lens = pts
+    .slice(1)
+    .map(([x, y], i) => Math.hypot(x - pts[i]![0], y - pts[i]![1]));
+  let left = t * lens.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < lens.length; i++) {
+    if (left <= lens[i]! || i === lens.length - 1) {
+      const k = left / (lens[i]! || 1);
+      return [
+        pts[i]![0] + (pts[i + 1]![0] - pts[i]![0]) * k,
+        pts[i]![1] + (pts[i + 1]![1] - pts[i]![1]) * k,
+      ];
+    }
+    left -= lens[i]!;
+  }
+  return pts[0]!;
 }
 
 /** Trees as a far hill wears them: a row of small pointed dabs. */
@@ -152,29 +142,6 @@ export function dabs(
     const s = (o.size ?? 4) * (0.7 + r() * 0.6);
     const y = heightAt(pts, x) + (o.sink ?? 1);
     d += `M${n(x - s * 0.55)} ${n(y)}Q${n(x - s * 0.5)} ${n(y - s * 0.9)} ${n(x)} ${n(y - s * 1.6)}Q${n(x + s * 0.5)} ${n(y - s * 0.9)} ${n(x + s * 0.55)} ${n(y)}Z`;
-  }
-  return d;
-}
-
-/** Short strokes thrown over a field: stubble, grass, the marks of a slope. */
-export function ticks(
-  x0: number,
-  x1: number,
-  y0: number,
-  y1: number,
-  count: number,
-  seed: number,
-  len = 3,
-  lean = 0.3,
-): string {
-  const r = rng(seed);
-  let d = '';
-  for (let i = 0; i < count; i++) {
-    const t = r();
-    const x = x0 + (x1 - x0) * r();
-    const y = y0 + (y1 - y0) * t * t;
-    const l = len * (0.5 + t);
-    d += `M${n(x)} ${n(y)}l${n((r() - 0.5) * 2 * lean * l)} ${n(-l)}`;
   }
   return d;
 }
@@ -292,214 +259,6 @@ export interface Tree {
   tips: Pt[];
 }
 
-/** A bare tree, grown: each limb bends a little and forks into finer ones. */
-export function tree(
-  x: number,
-  y: number,
-  len: number,
-  seed: number,
-  o: {angle?: number; levels?: number; spread?: number} = {},
-): Tree {
-  const r = rng(seed);
-  const levels = o.levels ?? 4;
-  const limbs = Array.from({length: levels + 1}, () => '');
-  const tips: Pt[] = [];
-  let snow = '';
-  const up = -Math.PI / 2;
-  const grow = (
-    ax: number,
-    ay: number,
-    a: number,
-    l: number,
-    lv: number,
-  ): void => {
-    const ex = ax + Math.cos(a) * l;
-    const ey = ay + Math.sin(a) * l;
-    const k = (r() - 0.5) * 0.4 * l;
-    const mx = (ax + ex) / 2 - Math.sin(a) * k;
-    const my = (ay + ey) / 2 + Math.cos(a) * k;
-    limbs[lv] += `M${n(ax)} ${n(ay)}Q${n(mx)} ${n(my)} ${n(ex)} ${n(ey)}`;
-    if (lv > 0 && Math.abs(Math.cos(a)) > 0.3) {
-      const lift = 0.9 + (levels - lv) * 0.45;
-      snow += `M${n(ax)} ${n(ay - lift)}Q${n(mx)} ${n(my - lift)} ${n(ex)} ${n(ey - lift)}`;
-    }
-    if (lv === levels) {
-      tips.push([ex, ey]);
-      return;
-    }
-    const kids = lv === 0 || r() < 0.4 ? 3 : 2;
-    const spread = o.spread ?? 0.62;
-    for (let i = 0; i < kids; i++) {
-      const off = (i / (kids - 1) - 0.5) * 2 * spread + (r() - 0.5) * 0.3;
-      grow(ex, ey, (a + off) * 0.9 + up * 0.1, l * (0.6 + r() * 0.22), lv + 1);
-    }
-    if (lv > 0 && r() < 0.5) {
-      const side = r() < 0.5 ? -1 : 1;
-      grow(
-        mx,
-        my,
-        a + side * (0.5 + r() * 0.4),
-        l * 0.5,
-        Math.min(levels, lv + 2),
-      );
-    }
-  };
-  grow(x, y, o.angle ?? up, len, 0);
-  return {limbs, snow, tips};
-}
-
-export function BareTree(props: {
-  tree: Tree;
-  width: number;
-  stroke?: string;
-  snow?: boolean;
-}): JSX.Element {
-  return (
-    <g
-      fill="none"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      stroke={props.stroke ?? INK.key}
-    >
-      <For each={props.tree.limbs}>
-        {(d, i) => <path d={d} stroke-width={n(props.width * 0.6 ** i())} />}
-      </For>
-      <Show when={props.snow}>
-        <path
-          d={props.tree.snow}
-          stroke={INK.gofun}
-          stroke-width={n(props.width * 0.36)}
-        />
-      </Show>
-    </g>
-  );
-}
-
-/** Blades of long grass standing on a line, and where each one ends. */
-export function blades(
-  x0: number,
-  x1: number,
-  y: number,
-  count: number,
-  h: number,
-  seed: number,
-  lean = 0,
-): {d: string; tips: {x: number; y: number; side: number}[]} {
-  const r = rng(seed);
-  let d = '';
-  const tips: {x: number; y: number; side: number}[] = [];
-  for (let i = 0; i < count; i++) {
-    const x = x0 + (x1 - x0) * r();
-    const hh = h * (0.5 + r() * 0.6);
-    const l = lean + (r() - 0.5) * 0.9;
-    const tx = x + l * hh * 0.6;
-    const ty = y - hh;
-    d += `M${n(x)} ${n(y)}Q${n(x + l * hh * 0.04)} ${n(y - hh * 0.78)} ${n(tx)} ${n(ty)}`;
-    tips.push({x: tx, y: ty, side: l < 0 ? -1 : 1});
-  }
-  return {d, tips};
-}
-
-/** The plumes of pampas stalks, each a spray of hairs from the tip: a line
- * to be stroked. */
-export function plumes(
-  tips: readonly {x: number; y: number; side: number}[],
-  size = 1,
-): string {
-  let d = '';
-  for (const t of tips) {
-    const s = t.side * size;
-    for (let j = 0; j < 6; j++) {
-      d += `M${n(t.x)} ${n(t.y)}q${n(s * (5 + j))} ${n(size * (-6 + j * 2))} ${n(s * (17 + j * 1.4))} ${n(size * (-5 + j * 4))}`;
-    }
-  }
-  return d;
-}
-
-/** Points that look thrown. */
-export function scatter(
-  count: number,
-  width: number,
-  height: number,
-  seed: number,
-): {x: number; y: number; r: number}[] {
-  const next = rng(seed);
-  return Array.from({length: count}, () => ({
-    x: next() * width,
-    y: next() * height,
-    r: next(),
-  }));
-}
-
-/** Snow falling or stars out. */
-export function Flecks(props: {
-  n: number;
-  height: number;
-  seed: number;
-  fill?: string;
-  size?: number;
-  opacity?: number;
-}): JSX.Element {
-  return (
-    <g fill={props.fill ?? INK.gofun} opacity={props.opacity ?? 1}>
-      <For each={scatter(props.n, W, props.height, props.seed)}>
-        {d => (
-          <circle
-            cx={n(d.x)}
-            cy={n(d.y)}
-            r={n((props.size ?? 1) * (0.5 + d.r * d.r * 1.6))}
-          />
-        )}
-      </For>
-    </g>
-  );
-}
-
-/** A colour rubbed from one tone to another down the sheet. */
-export function Fade(props: {
-  id: string;
-  y0: number;
-  y1: number;
-  stops: readonly (readonly [number, string])[];
-}): JSX.Element {
-  return (
-    <linearGradient
-      id={props.id}
-      gradientUnits="userSpaceOnUse"
-      x1="0"
-      y1={props.y0}
-      x2="0"
-      y2={props.y1}
-    >
-      <For each={props.stops}>
-        {([at, colour]) => <stop offset={at} stop-color={colour} />}
-      </For>
-    </linearGradient>
-  );
-}
-
-/** A strip of cloud or mist: flat above and below, fading at both ends. */
-export function Band(props: {
-  x: number;
-  y: number;
-  w: number;
-  h?: number;
-  fill: string;
-  opacity?: number;
-}): JSX.Element {
-  return (
-    <rect
-      x={props.x}
-      y={props.y}
-      width={props.w}
-      height={props.h ?? 5}
-      fill={props.fill}
-      opacity={props.opacity ?? 1}
-      mask="url(#uk-ends)"
-    />
-  );
-}
-
 /**
  * What every picture is printed with, by id: the knife's unsteadiness in a
  * cut line, the paper's tooth, the plank's grain, the unevenness of a rubbed
@@ -509,14 +268,91 @@ export function Band(props: {
 export function Kit(): JSX.Element {
   return (
     <defs>
-      <filter id="uk-cut" x="-2%" y="-2%" width="104%" height="104%">
+      {/* The press. The picture wanders a little, as a knife does; the key
+       * block's black is lifted out of it, swells and thins as cut lines do,
+       * and is laid back over the colour, which sits a hair off register. */}
+      <filter
+        id="uk-press"
+        x="-2%"
+        y="-2%"
+        width="104%"
+        height="104%"
+        color-interpolation-filters="sRGB"
+      >
         <feTurbulence
           type="fractalNoise"
-          baseFrequency="0.06"
+          baseFrequency="0.028"
           numOctaves="2"
           seed="11"
+          result="slow"
         />
-        <feDisplacementMap in="SourceGraphic" scale="1" />
+        <feDisplacementMap
+          in="SourceGraphic"
+          in2="slow"
+          scale="2.4"
+          xChannelSelector="R"
+          yChannelSelector="G"
+          result="hand"
+        />
+        <feMorphology in="hand" operator="dilate" radius="0.42" result="flat" />
+        <feOffset in="flat" dx="0.7" dy="0.4" result="colour" />
+        <feColorMatrix
+          in="hand"
+          type="matrix"
+          values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  -9 -9 -9 4.6 0"
+          result="dark"
+        />
+        <feGaussianBlur in="dark" stdDeviation="0.3" result="soft" />
+        <feTurbulence
+          type="fractalNoise"
+          baseFrequency="0.16"
+          numOctaves="2"
+          seed="4"
+          result="bite"
+        />
+        <feComposite
+          in="soft"
+          in2="bite"
+          operator="arithmetic"
+          k1="0"
+          k2="1"
+          k3="0.4"
+          k4="-0.2"
+          result="bitten"
+        />
+        <feColorMatrix
+          in="bitten"
+          type="matrix"
+          values="0 0 0 0 0.105  0 0 0 0 0.098  0 0 0 0 0.125  0 0 0 8 -3.2"
+          result="key"
+        />
+        <feMerge>
+          <feMergeNode in="colour" />
+          <feMergeNode in="key" />
+        </feMerge>
+      </filter>
+      {/* The same knife on the lettering, which has to stay read. */}
+      <filter id="uk-cut" x="-4%" y="-4%" width="108%" height="108%">
+        <feTurbulence
+          type="fractalNoise"
+          baseFrequency="0.09"
+          numOctaves="2"
+          seed="7"
+        />
+        <feDisplacementMap in="SourceGraphic" scale="1.1" />
+      </filter>
+      {/* Where the block did not take the colour: flecks of bare paper. */}
+      <filter id="uk-skip" x="0" y="0" width="100%" height="100%">
+        <feTurbulence
+          type="fractalNoise"
+          baseFrequency="0.06 1.1"
+          numOctaves="2"
+          seed="31"
+        />
+        <feColorMatrix
+          type="matrix"
+          values="0 0 0 0 0.94  0 0 0 0 0.89  0 0 0 0 0.78  -13 0 0 0 4.3"
+        />
       </filter>
       <filter id="uk-tooth" x="0" y="0" width="100%" height="100%">
         <feTurbulence
@@ -648,8 +484,18 @@ export function Print(props: {
         <rect x="5" y="5" width={props.width - 10} height={props.height - 10} />
       </clipPath>
       <rect class="paper" width={props.width} height={props.height} />
+      <g filter="url(#uk-press)">
+        <g clip-path={`url(#${clip})`}>{props.children}</g>
+        <rect
+          class="border"
+          x="5"
+          y="5"
+          width={props.width - 10}
+          height={props.height - 10}
+        />
+      </g>
+      <g filter="url(#uk-cut)">{props.over}</g>
       <g clip-path={`url(#${clip})`}>
-        <g filter="url(#uk-cut)">{props.children}</g>
         <rect
           class="mottle"
           width={props.width}
@@ -662,15 +508,13 @@ export function Print(props: {
           height={props.height}
           filter="url(#uk-grain)"
         />
+        <rect
+          class="skip"
+          width={props.width}
+          height={props.height}
+          filter="url(#uk-skip)"
+        />
       </g>
-      <rect
-        class="border"
-        x="5"
-        y="5"
-        width={props.width - 10}
-        height={props.height - 10}
-      />
-      {props.over}
       <rect
         class="tooth"
         width={props.width}
@@ -727,58 +571,6 @@ export function Slip(props: {
   );
 }
 
-/** The red seal of whoever cut it. */
-export function Seal(props: {x: number; y: number; mark: string}): JSX.Element {
-  return (
-    <g class="seal" transform={`translate(${props.x} ${props.y})`}>
-      <rect x="-8.5" y="-8.5" width="17" height="17" rx="2.5" />
-      <text lang="ja" y="5" text-anchor="middle">
-        {props.mark}
-      </text>
-    </g>
-  );
-}
-
-/** A crow standing, beak to the right, its feet at (x, y): about 100 by 58. */
-export function Crow(props: {
-  x: number;
-  y: number;
-  s?: number;
-  flip?: boolean;
-}): JSX.Element {
-  const s = (): number => props.s ?? 1;
-  return (
-    <g
-      transform={`translate(${props.x} ${props.y}) scale(${props.flip ? -s() : s()} ${s()}) translate(-54 -64)`}
-    >
-      <path
-        fill="none"
-        stroke="#121018"
-        stroke-width="1.8"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        d="M50 54v9m-6 2.5 6-2.5 6 2.5M60 52v11m-6 2.5 6-2.5 6 2.5"
-      />
-      <path
-        fill="#121018"
-        stroke="#121018"
-        stroke-width="0.8"
-        stroke-linejoin="round"
-        d="M100 26C96 19 91 15.5 85 15.5C82.5 9.5 75 6.5 68 8.5C61 10.5 55 17 49 22C38 28 24 37 10 47L-4 57L0 61L22 54C30 57 40 58 48 56C60 54 72 48 78 38L76 44 81 36 80 41 85 31C90 30.5 96 28.5 100 26Z"
-      />
-      <path
-        fill="none"
-        stroke="#4b5f86"
-        stroke-width="1.1"
-        stroke-linecap="round"
-        d="M45 29C52 37 61 41 72 39M38 33C45 41 54 45 64 45M31 38C37 45 45 49 54 50M24 43C30 49 37 52 45 53M10 50 28 43M4 56l24-9M-1 58.5l20-5M86 22.5l11 2.8M60 20c4 4 9 6 14 6"
-      />
-      <circle cx="78" cy="16.5" r="1.9" fill={INK.kiPale} />
-      <circle cx="78.4" cy="16.5" r="0.8" fill="#121018" />
-    </g>
-  );
-}
-
 /** Wild geese going over, far off: a skein of small bent strokes. */
 export function Geese(props: {
   x: number;
@@ -820,156 +612,6 @@ const stand = (p: Stand): string => {
   return `translate(${n(p.x)} ${n(p.y)}) scale(${p.flip ? -s : s} ${s})`;
 };
 
-/** Somebody on the road in a sedge hat, about 40 tall. */
-export function Traveller(
-  props: Stand & {
-    robe?: string;
-    hat?: string;
-    legs?: string;
-    cape?: boolean;
-    pack?: boolean;
-    staff?: boolean;
-    spear?: boolean;
-    pole?: boolean;
-    snow?: boolean;
-  },
-): JSX.Element {
-  return (
-    <g transform={stand(props)}>
-      <Show when={props.spear}>
-        <path class="kl" d="M7 1 10.5-47" />
-        <path class="k" fill={INK.gofun} d="M10.5-47l-1.2-7.5 2.8 7z" />
-      </Show>
-      <Show when={props.staff}>
-        <path class="kl" d="M9 0 7-31" />
-      </Show>
-      <path
-        class="k"
-        fill={props.legs ?? INK.aiDeep}
-        d="M-3.5-12-6.5-1.5-8.5 0H-4L-.5-12zM0-12 4-1.5 3 0H8L6.5-1.5 3.5-12z"
-      />
-      <Show when={props.pack}>
-        <path class="k" fill={INK.waraDeep} d="M-12.5-29h7v12h-7z" />
-        <path class="kt" d="M-12.5-23h7M-9-29v12" />
-      </Show>
-      <Show
-        when={props.cape}
-        fallback={
-          <path
-            class="k"
-            fill={props.robe ?? INK.ai}
-            d="M-4.5-30C-7-23-7.5-17-6.5-11H5.5C6.5-17 5.5-24 3-30z"
-          />
-        }
-      >
-        <path
-          class="k"
-          fill={INK.wara}
-          d="M-5-30.5-9.5-13l2.2-1.2 1 2.4 2-2.6 1.2 2.6 2-2.6 1.2 2.6 2-2.6 1.2 2.4 2.4-1.6L4-30.5z"
-        />
-        <path
-          class="kt"
-          d="M-4.5-27l-2 11M-1.5-28l-1 13M1.5-28v13M3.5-27l1 11"
-        />
-      </Show>
-      <path
-        class="k"
-        fill={props.cape ? INK.wara : (props.robe ?? INK.ai)}
-        d="M1-25.5 7.5-20 6.5-18 0-21.5z"
-      />
-      <Show when={props.pole}>
-        <path class="kl" d="M-16-27.5 16-30" />
-        <path class="k" fill={INK.kome} d="M-16-27.5l-3 11h6zM16-30l-3 11h6z" />
-        <path class="kt" d="M-16-24v6M16-26.5v6" />
-      </Show>
-      <path class="k" fill={INK.hada} d="M-2-33.5h4.5v4h-4.5z" />
-      <path
-        class="k"
-        fill={props.hat ?? INK.wara}
-        d="M-10-32.5 0-40 10-32.5C4-31-4-31-10-32.5z"
-      />
-      <path class="kt" d="M0-40-4-31.6M0-40 4-31.6M0-40v8.7" />
-      <Show when={props.snow}>
-        <path
-          fill={INK.gofun}
-          d="M-7.5-34.6 0-40.5 7.5-34.6C3-36.4-3-36.4-7.5-34.6z"
-        />
-      </Show>
-    </g>
-  );
-}
-
-/** A foot soldier in a flat war hat, with a spear, and a banner if he
- * carries his lord's. About 40 tall without them. */
-export function Soldier(
-  props: Stand & {banner?: boolean; cloth?: string; armour?: string},
-): JSX.Element {
-  const armour = (): string => props.armour ?? INK.sumi;
-  return (
-    <g transform={stand(props)}>
-      <Show when={props.banner}>
-        <path class="kl" d="M-3-26v-36M-3-61.5h9" />
-        <path
-          class="k"
-          fill={props.cloth ?? INK.beni}
-          d="M-2.4-60.5h8.4v19h-8.4z"
-        />
-        <circle cx="1.8" cy="-54" r="2.1" fill={INK.gofun} />
-      </Show>
-      <path class="kl" d="M7 1 10.5-47" />
-      <path class="k" fill={INK.gofun} d="M10.5-47l-1.2-7.5 2.8 7z" />
-      <path
-        class="k"
-        fill={INK.aiDeep}
-        d="M-3.5-12-6.5-1.5-8.5 0H-4L-.5-12zM0-12 4-1.5 3 0H8L6.5-1.5 3.5-12z"
-      />
-      <path class="k" fill={armour()} d="M-5-29.5-6.5-13H5.5L4.5-29.5z" />
-      <path class="k" fill={armour()} d="M-7.5-14.5H6.5L8-8H-9z" />
-      <path
-        fill="none"
-        stroke={INK.ki}
-        stroke-width="0.6"
-        d="M-6-24h11M-6.3-19.5h11.5M-5-14.5l-.8 6.5M-1.5-14.5l-.3 6.5M2-14.5l.4 6.5"
-      />
-      <path class="k" fill={INK.ai} d="M1-25.5 7.5-20 6.5-18 0-21.5z" />
-      <path class="k" fill={INK.hada} d="M-2-33.5h4.5v4h-4.5z" />
-      <path
-        class="k"
-        fill={INK.sumi}
-        d="M-10-32.5 0-38 10-32.5C4-31.2-4-31.2-10-32.5z"
-      />
-      <circle cx="0" cy="-34.6" r="1.1" fill={INK.ki} />
-    </g>
-  );
-}
-
-/** Somebody bent to the rice with a sickle. */
-export function Reaper(props: Stand & {robe?: string}): JSX.Element {
-  return (
-    <g transform={stand(props)}>
-      <path
-        class="k"
-        fill={INK.aiDeep}
-        d="M-6 0-4.5-12H-1L-2 0zM3 0 2-12H5.5L7 0z"
-      />
-      <path
-        class="k"
-        fill={props.robe ?? INK.ai}
-        d="M-6.5-11C-8-20 0-25 10-23L11-17C5-17.5 2-15 2-11z"
-      />
-      <path class="k" fill={props.robe ?? INK.ai} d="M8-21 13-10 11-9 6-17z" />
-      <path class="kl" d="M12-9.5q5-1 6-6" />
-      <path class="k" fill={INK.kome} d="M13-6l7-3 1.5 3-7 3z" />
-      <path
-        class="k"
-        fill={INK.wara}
-        d="M3-25 15-31.5 19-19.5C14-20.5 8-22.5 3-25z"
-      />
-      <path class="kt" d="M15-31.5 10-22M15-31.5l-.5 11" />
-    </g>
-  );
-}
-
 /** What a building is painted in: by day, or under a moon. */
 export interface Tone {
   thatch: string;
@@ -989,16 +631,6 @@ export const DAY: Tone = {
   wood: INK.cha,
   paper: INK.gofun,
   lit: INK.ki,
-};
-
-export const NIGHT: Tone = {
-  thatch: '#8399a6',
-  shade: '#4f6c86',
-  wall: '#315073',
-  wallShade: '#1e3759',
-  wood: '#0f1f38',
-  paper: '#56748f',
-  lit: '#f4c95e',
 };
 
 /** A farmhouse under thatch, seen from a little to one side, its sill at
@@ -1085,28 +717,6 @@ export function Granary(props: Stand & {tone?: Tone}): JSX.Element {
         class="kl"
         stroke-width="1.1"
         d="M23 0 13-21M30 0 20-21M25-5h7M22.5-10h7M20-15h7"
-      />
-    </g>
-  );
-}
-
-/** Sheaves drying on a rail, the rail's foot at (x, y): about 30 wide. */
-export function Rack(
-  props: Stand & {sheaf?: string; line?: string},
-): JSX.Element {
-  return (
-    <g transform={stand(props)} stroke={props.line ?? INK.key}>
-      <path
-        fill="none"
-        stroke-width="1.1"
-        stroke-linecap="round"
-        d="M-15 0-13-11M15 0 13-11M-12 0-14-11M12 0 14-11M-16-10.5h32"
-      />
-      <path
-        fill={props.sheaf ?? INK.kome}
-        stroke-width="0.8"
-        stroke-linejoin="round"
-        d="M-12.5-10.5l-2 8.5h5.5l-1.5-8.5zM-6.5-10.5l-2 8.5h5.5l-1.5-8.5zM-.5-10.5l-2 8.5H3L1.5-10.5zM5.5-10.5l-2 8.5H9L7.5-10.5zM11-10.5 9.5-2H14l-1-8.5z"
       />
     </g>
   );

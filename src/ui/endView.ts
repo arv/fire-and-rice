@@ -1,6 +1,7 @@
 /** What the interface says about the end of a match and the prestige
  * countdown. Pure, so that the words can be tested without a page. */
 import type {OutcomeSnap, PlayerSnap} from '../protocol/messages';
+import type {MissionFail} from '../sim/defs/missions';
 import {PRESTIGE_GOAL} from '../sim/defs/prestige';
 import {TICKS_PER_SECOND} from '../sim/defs/time';
 import * as Match from '../sim/ids/matchStateEnum.ts';
@@ -84,6 +85,23 @@ export interface MissionEnd {
   names?: readonly (string | undefined)[];
   /** What it says of how it is lost with the player still standing. */
   lostBy?: string;
+}
+
+/**
+ * What a mission says of how it was lost, from its losing rules. A seat that
+ * was to be spared and has fallen is the one rule the screen can see
+ * holding, and then it alone is named; otherwise every rule is.
+ */
+export function lostByRule(
+  fails: readonly MissionFail[] | undefined,
+  players: readonly PlayerSnap[],
+): string | undefined {
+  if (!fails?.length) return undefined;
+  const sparing = (f: MissionFail): number =>
+    f.rule.kind === 'seatFell' ? f.rule.seat : NO_ID;
+  const fell = fails.filter(f => players[sparing(f)]?.alive === false);
+  const said = fell.length > 0 ? fell : fails.filter(f => sparing(f) === NO_ID);
+  return (said.length > 0 ? said : fails).map(f => f.label).join('; ');
 }
 
 function fate(p: PlayerSnap, winner: Owner, me: Owner, since: number): string {

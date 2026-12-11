@@ -33,13 +33,18 @@
   /* The rub of the baren, the plank's grain, and the paper's tooth. */
   .mottle {
     mix-blend-mode: soft-light;
-    opacity: 0.7;
+    opacity: 0.45;
     pointer-events: none;
   }
 
   .grain {
     mix-blend-mode: soft-light;
     opacity: 0.85;
+    pointer-events: none;
+  }
+
+  .skip {
+    opacity: 0.3;
     pointer-events: none;
   }
 
@@ -63,7 +68,7 @@
   }
 
   .k0 {
-    stroke-width: 0.6;
+    stroke-width: 0.8;
   }
 
   .k2 {
@@ -76,8 +81,7 @@
   }
 
   .kt {
-    stroke-width: 0.55;
-    opacity: 0.75;
+    stroke-width: 0.7;
   }
 
   .slip text {
@@ -270,4 +274,16 @@
   & + .campaign {
     margin-top: 18px;
   }
+}
+
+/* A chapter's print, and whose it is. */
+.story-print {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  margin: 0 0 10px;
+  box-shadow:
+    0 0 0 1px rgb(26 24 32 / 0.5),
+    0 2px 6px rgb(0 0 0 / 0.25);
 }

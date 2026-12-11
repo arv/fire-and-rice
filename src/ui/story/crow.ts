@@ -68,7 +68,7 @@ export const CROW_STORY: Readonly<Record<string, ChapterStory>> = {
     seal: '冬',
     sealMeaning: 'winter',
     intro: [
-      'Stolen rice has one fault: it can be eaten only once. By midwinter the sacks were going down, and Kurose, with its granaries empty, could not be robbed a second time.',
+      'Stolen rice has one fault: it can be eaten only once. Forty sacks had looked like a great deal on fourteen backs. By midwinter they were going down, and Kurose, with its granaries empty, could not be robbed a second time.',
       'So I did the thing no crow does. I looked at the frozen hollow below the hideout and asked what it would take to grow rice in it. “A farmer,” said O-Tsuna. We did not have one. We had me.',
     ],
     lines: [
@@ -90,7 +90,7 @@ export const CROW_STORY: Readonly<Record<string, ChapterStory>> = {
       },
       {
         who: 'The collector',
-        text: 'Twenty, and honestly measured. Lord Uesaka did not know he had a village here. He does now.',
+        text: 'Twenty, and honestly measured. Lord Uesaka did not know he had a village here. He does now, and he comes every autumn.',
       },
       {
         who: 'The collector',
@@ -114,7 +114,7 @@ export const CROW_STORY: Readonly<Record<string, ChapterStory>> = {
     lines: [
       {
         who: KANE,
-        text: 'They will come down by the fort. Give a spear to anyone with two hands, Crow. I would take one myself, but somebody has to mind the rice.',
+        text: 'They will come down by the fort. Give a spear to anyone with two hands, Crow. I would take one myself, but somebody has to mind the rice. I know what happens to a granary nobody is minding.',
       },
       {
         who: CROW,
@@ -142,7 +142,7 @@ export const CROW_STORY: Readonly<Record<string, ChapterStory>> = {
     sealMeaning: 'oath',
     intro: [
       'A headman has duties, and Uesaka’s first was this: the village of Hinoki, across the plain, has paid no tax in living memory. Bring it in. He added, kindly, that he had no use for ashes.',
-      'Hinoki will swear to nobody weaker than itself, and to nobody hungrier. Neither would I. Meanwhile somebody else has noticed its harvest. I know their tracks. I taught them to walk that way.',
+      'Hinoki will swear to nobody weaker than itself, and to nobody hungrier. Neither would I. Meanwhile somebody else has noticed its harvest, and mine. I know their tracks. I taught them to walk that way, and to come back down it with two sacks each.',
     ],
     lines: [
       {
@@ -155,18 +155,18 @@ export const CROW_STORY: Readonly<Record<string, ChapterStory>> = {
       },
       {
         who: CROW,
-        text: 'Raiders on the west road, coming down on Hinoki. They walk like my band. They are my band.',
+        text: 'Spears on the west road, coming down on Hinoki. They walk like my band. They are my band.',
       },
       {
         who: TSUNA,
-        text: 'Nothing owed between us, Crow. But a full granary and a soft headman? You taught me that one yourself. East road. Mind your own door.',
+        text: 'Nothing owed between us, Crow. But a full store and a soft headman? You taught me that one yourself. East road, empty-handed, and home with two sacks a back. Mind your own door.',
       },
     ],
     won: [
       'Gonroku came across the plain at the end of winter with the whole village behind him, and swore his oath as though he were doing me a favour. He was.',
       'That night O-Kane poured the sake. “Now you have two villages to lose,” she said. “That is called being rich.”',
     ],
-    lost: 'Hinoki fell in a night. Lord Uesaka had said he had no use for ashes, and it turned out he had none for the man who brought them.',
+    lost: 'I could not keep Hinoki standing and my own rice in its store, and O-Tsuna had only ever needed me to lose one of them. Lord Uesaka had said he had no use for ashes. It turned out he had none for the headman either.',
   },
   'crow-harvest': {
     place: 'Kurose again, in summer',
@@ -174,7 +174,7 @@ export const CROW_STORY: Readonly<Record<string, ChapterStory>> = {
     sealMeaning: 'the ripening',
     intro: [
       'Uesaka gave me Kurose. He thought it a reward. O-Kane thought it the funniest thing she had ever heard, and walked me round its two granaries the way you show a dog what it did.',
-      'O-Tsuna’s band winters in my old hideout, over the mountain. Every autumn, when the granaries fill, they will come down the way I came down. I know exactly how it is done. I have never once had to stop it.',
+      'O-Tsuna’s band winters in my old hideout, over the mountain, and keeps its rice in the store I once filled. Every autumn, when the granaries fill, they will come down the way I came down. I know exactly how it is done. I have never once had to stop it.',
     ],
     lines: [
       {

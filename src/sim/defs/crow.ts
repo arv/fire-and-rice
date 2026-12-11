@@ -406,12 +406,26 @@ const raid = (
   ...(line === undefined ? {} : {line}),
 });
 
+/** The rice the band may get home before nobody on the plain believes the
+ * Crow can keep what is his. */
+const RICE_TO_HINOKI = 20;
+
+/** A party of the band down the east road for the player's rice, and
+ * nothing else (systems/plunder.ts). */
+const riceRaid = (at: number, ashigaru: number, line?: number): ScriptStep => ({
+  at,
+  arrive: {seat: 3, ashigaru, ...EAST_ROAD},
+  ...(line === undefined ? {} : {line}),
+});
+
 /**
  * Chapter 4. A village to be won, not beaten: it swears itself to whoever
  * has three times its spears and three times its rice at the end of two
  * seasons running. Meanwhile it has to be kept alive, and so does home: the
  * band the Crow used to lead comes down both roads, and one army cannot
- * stand in two places.
+ * stand in two places. At harvest the east road brings raiders for the
+ * player's rice (systems/plunder.ts), who fight nobody and burn nothing:
+ * what they get home to the band's store is counted against him.
  */
 const STUBBORN: MissionDef = {
   key: 'crow-hinoki',
@@ -421,7 +435,7 @@ const STUBBORN: MissionDef = {
   briefing:
     'Hinoki pays no tax. The lord wants its oath, not its ashes: you are at peace with it, and it must not fall. ' +
     'It offers its oath once your army and your year’s rice have both been three times its own at the end of two seasons running. ' +
-    'Raiders come down two roads meanwhile, one to Hinoki and one to you.',
+    'The band comes down two roads meanwhile: spears on the west road for Hinoki, and at harvest raiders on the east road for your rice, two bags a man.',
   seed: 104,
   players: [
     {kind: PlayerKind.human},
@@ -438,13 +452,24 @@ const STUBBORN: MissionDef = {
       brain: 'hunter',
       prey: [0, 1],
     },
+    // Those of the band who come at harvest for rice and nothing else.
+    {
+      kind: PlayerKind.ai,
+      name: 'The band’s raiders',
+      difficulty: D.normal,
+      brain: 'hunter',
+      loots: true,
+    },
   ],
-  // The player in the south-east, Hinoki in the south-west. The raiders
-  // have no ground of their own.
-  starts: [1, 2, 0],
+  // The player in the south-east, Hinoki in the south-west. The band has
+  // no ground of its own, only a store in the hills between the roads.
+  starts: [1, 2, 0, 0],
   conquestOnly: true,
   allows: HINOKI_ALLOWS,
-  truces: [[0, 1]],
+  truces: [
+    [0, 1],
+    [2, 3],
+  ],
   setup: {
     settlers: 26,
     ashigaru: 6,
@@ -487,14 +512,18 @@ const STUBBORN: MissionDef = {
       ],
     },
     2: {camp: true},
+    // Where the harvest's raiders bring what they take: in the hills the
+    // two roads come down from.
+    3: {camp: true, buildings: [{type: B.granary, dx: 0, dy: 0}]},
   },
   script: [
     {at: seconds(8), line: 0},
     {at: minutes(2.5), line: 1},
     raid(minutes(3.5), WEST_ROAD, 5, 0, 2),
-    raid(minutes(5), EAST_ROAD, 5, 0, 3),
+    // Autumn: the paddies are stacked, and the east road is for rice.
+    riceRaid(minutes(5), 6, 3),
     raid(minutes(6.5), WEST_ROAD, 6, 1),
-    raid(minutes(6.5), EAST_ROAD, 4),
+    riceRaid(minutes(6.5), 6),
     // For whoever was not three times as strong when autumn ended: every
     // season after, both roads again, and heavier.
     raid(minutes(9), WEST_ROAD, 8, 2),
@@ -509,7 +538,7 @@ const STUBBORN: MissionDef = {
     {
       label: 'Stand 6 soldiers at Hinoki',
       advice:
-        'West, across the plain. Its people will not fight you, and the raiders’ west road ends at its headquarters.',
+        'West, across the plain. Its people will not fight you, and the band’s west road ends at its headquarters.',
       goal: {kind: 'gathered', ...HINOKI, radius: 10, count: 6},
     },
     {
@@ -521,7 +550,8 @@ const STUBBORN: MissionDef = {
     {
       label: 'Reap 40 rice',
       advice:
-        'Hinoki reaps 12 from its one paddy. Your four bring in 48, if their farmers live to autumn.',
+        'Hinoki reaps 12 from its one paddy. Your four bring in 48, if their farmers live to autumn. ' +
+        'The raiders take it from the store and the paddies’ doors. One killed with rice on his back drops it for you, and what reaches their store in the northern hills can be raided back: R, and click it.',
       goal: {kind: 'made', good: G.rice, count: 40},
     },
     {
@@ -531,7 +561,13 @@ const STUBBORN: MissionDef = {
       goal: {kind: 'vassal', seat: 1},
     },
   ],
-  fails: [{label: 'Hinoki falls', rule: {kind: 'seatFell', seat: 1}}],
+  fails: [
+    {label: 'Hinoki falls', rule: {kind: 'seatFell', seat: 1}},
+    {
+      label: `The band gets ${RICE_TO_HINOKI} rice home to its store`,
+      rule: {kind: 'seatStores', seat: 3, good: G.rice, count: RICE_TO_HINOKI},
+    },
+  ],
 };
 
 /** The rice the band may get home to its store before the village cannot
@@ -647,13 +683,14 @@ const HARVEST: MissionDef = {
     {
       label: 'Bring in 60 rice',
       advice:
-        'Four paddies stand. The harvest swamps the carriers: keep some free.',
+        'Four paddies stand. The harvest swamps the carriers: keep some free. Rice left stacked at a paddy’s door is there for the band to take.',
       goal: {kind: 'made', good: G.rice, count: 60},
     },
     {
       label: 'Break the band’s camp in the hills',
       advice:
-        'South-east, over the mountain: the hideout you once set out from. It falls with its headquarters.',
+        'South-east, over the mountain: the hideout you once set out from. It falls with its headquarters. ' +
+        'The band’s store stands by it, and what is in it can be raided back: R, and click it.',
       goal: {kind: 'rivalsBeaten'},
     },
   ],

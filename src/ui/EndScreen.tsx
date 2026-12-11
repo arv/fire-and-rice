@@ -13,7 +13,7 @@ import * as CommandKind from '../sim/ids/commandKindEnum.ts';
 import {NO_ID, type Owner} from '../sim/ids/types';
 import {Crest} from './Crest';
 import './endScreen.css';
-import {endView, type EndView} from './endView';
+import {endView, lostByRule, type EndView} from './endView';
 import type {HudHooks} from './hooks';
 import {Glyph} from './icons';
 import {openModalOnMount} from './openModal';
@@ -72,7 +72,7 @@ export function useEnd(): () => EndView | null {
       {
         since: def?.startTick,
         names: def?.players.map(p => p.name),
-        lostBy: def?.fails?.map(f => f.label).join('; '),
+        lostBy: lostByRule(def?.fails, players()),
       },
     );
   });

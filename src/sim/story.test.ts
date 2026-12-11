@@ -35,12 +35,13 @@ import * as U from './ids/unitTypeIdEnum.ts';
 import {parseMapData} from './mapFile.ts';
 import {muster} from './muster.ts';
 import {progressOf} from './systems/objectives.ts';
-import {mayStrike} from './systems/peace.ts';
+import {atPeace, mayStrike} from './systems/peace.ts';
 import {run} from './testUtils.ts';
 import {tickWorld, type PlayerCommand} from './tick.ts';
 import {
   isDead,
   isLaden,
+  killUnit,
   type Building,
   type Unit,
   type World,
@@ -262,7 +263,7 @@ describe('a raid for rice', () => {
       const men = muster(world, U.ashigaru, 0, granary.x - 1, granary.y, 4);
       // The watch is out of it: this is about the rice.
       for (const u of world.units.values()) {
-        if (u.owner === 1 && unitDef(u.kind).soldier) u.hp = 0;
+        if (u.owner === 1 && unitDef(u.kind).soldier) killUnit(world, u);
       }
       tickWorld(world, []);
       tickWorld(world, [
@@ -312,6 +313,69 @@ describe('a raid for rice', () => {
     },
     LONG,
   );
+
+  it(
+    'comes down the east road at harvest for the Crow’s rice, and is counted',
+    async () => {
+      const def = chapter('crow-hinoki');
+      const world = await boot(def);
+      const home = world.starts[0]!;
+      const hq = [...world.buildings.values()].find(
+        b => b.owner === 0 && b.type === B.headquarters,
+      )!;
+      const store = granaryOf(world, 3);
+      // The home guard is out of it: this is about the rice.
+      for (const u of world.units.values()) {
+        if (u.owner === 0 && unitDef(u.kind).soldier) killUnit(world, u);
+      }
+      muster(world, U.ashigaru, 3, home.x + 2, home.y + 7, 3);
+      const rivals = new AiSeats(world);
+      const until = world.tick + minutes(4);
+      while (world.tick < until && goodCount(store.stock, Good.rice) < 6) {
+        tickWorld(world, rivals.decide(world));
+        world.pendingEvents.length = 0;
+        world.pendingDeltas.length = 0;
+      }
+      // Two bags a man, home to the hills, and the town not touched.
+      expect(goodCount(store.stock, Good.rice)).toBe(6);
+      expect(hq.hp).toBe(hq.maxHp);
+      expect(world.outcome.state).not.toBe(Match.over);
+      // The raiders and the band's spears are one band.
+      expect(atPeace(world, 2, 3)).toBe(true);
+      const {rule} = def.fails!.find(f => f.rule.kind === 'seatStores')!;
+      if (rule.kind !== 'seatStores') throw new Error('not the store rule');
+      expect(rule.seat).toBe(3);
+      store.stock[Good.rice] = rule.count;
+      tickWorld(world, []);
+      expect(world.outcome).toMatchObject({state: Match.over, winner: NO_ID});
+    },
+    LONG,
+  );
+
+  it('can be turned on the band’s own store', async () => {
+    const world = await boot(chapter('crow-harvest'));
+    const store = granaryOf(world, 2);
+    store.stock[Good.rice] = 10;
+    // The camp's guard is out of it: this is about the rice.
+    for (const u of world.units.values()) {
+      if (u.owner === 1 && unitDef(u.kind).soldier) killUnit(world, u);
+    }
+    const men = muster(world, U.ashigaru, 0, store.x - 1, store.y, 2);
+    tickWorld(world, []);
+    tickWorld(world, [
+      {
+        playerId: 0,
+        cmd: {
+          kind: K.plunder,
+          unitIds: men.map(u => u.id),
+          buildingId: store.id,
+        },
+      },
+    ]);
+    run(world, seconds(15));
+    expect(men.every(isLaden)).toBe(true);
+    expect(goodCount(store.stock, Good.rice)).toBe(10 - 2 * men.length);
+  });
 
   it('spares whoever cannot fight, where a mission has it', async () => {
     const raid = await boot(chapter('crow-raid'));

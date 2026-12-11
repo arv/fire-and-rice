@@ -7,15 +7,13 @@
  * Ornament only: each is hidden from a screen reader, and the words beside
  * it say what it shows.
  */
-import {For, Match, Show, Switch, type JSX} from 'solid-js';
-import {Harvest, Hinoki, Hollow, Pass, Raid} from './plates.tsx';
+import {For, Show, type JSX} from 'solid-js';
 import {
   Banner,
   Cedar,
   dabs,
   Geese,
   Granary,
-  H,
   INK,
   Minka,
   mountain,
@@ -23,72 +21,49 @@ import {
   Pine,
   Print,
   type Pt,
-  Seal,
   Slip,
-  W,
 } from './print.tsx';
+import harvest from './prints/harvest.jpg';
+import hinoki from './prints/hinoki.jpg';
+import hollow from './prints/hollow.jpg';
+import pass from './prints/pass.jpg';
+import raid from './prints/raid.jpg';
 import './story.css';
 
-/** What is cut in each chapter's slip. */
-const TITLES: Readonly<Record<string, string>> = {
-  'crow-raid': '夜盗',
-  'crow-hollow': '冬の里',
-  'crow-pass': '雪の峠',
-  'crow-hinoki': '誓い',
-  'crow-harvest': '稔りの秋',
-};
-
-/** The name of the set, on every sheet of it. */
+/** The name of the set, on its map. */
 const SERIES = '烏の稔り';
 
-/** A chapter's picture, with the set's slip, its own, and its seal. */
-export function ChapterPlate(props: {
-  missionKey: string;
-  seal: string;
-}): JSX.Element {
+/** Each chapter's picture: our own, in the manner of an Edo woodblock print
+ * (prints/README.md), and what it shows for those who cannot see it. */
+const PLATES: Readonly<Record<string, {src: string; alt: string}>> = {
+  'crow-raid': {
+    src: raid,
+    alt: 'Under a harvest moon a great crow flies off with an ear of rice, over full granaries and rice drying on racks, two watchmen looking up.',
+  },
+  'crow-hollow': {
+    src: hollow,
+    alt: 'A village in a snowbound valley under a mountain, smoke from its roofs, three people under straw capes and umbrellas carrying rice in.',
+  },
+  'crow-pass': {
+    src: pass,
+    alt: 'Past the legs of a loaded packhorse, a column of foot soldiers with red pennants climbs a windy autumn slope to a gate on the pass, snow on the far peaks.',
+  },
+  'crow-hinoki': {
+    src: hinoki,
+    alt: 'Two samurai kneel facing each other on a mat between great cypress trunks, a stone lantern and sake cups between them, the sun rising over fields and a village.',
+  },
+  'crow-harvest': {
+    src: harvest,
+    alt: 'A summer evening: a ragged scarecrow with two crows on its arms stands in the green rice, farmers weed the flooded paddies, and crows come down from the mountains.',
+  },
+};
+
+/** A chapter's picture, above its briefing. */
+export function ChapterPlate(props: {missionKey: string}): JSX.Element {
   return (
-    <Print
-      class="story-plate"
-      width={W}
-      height={H}
-      over={
-        <>
-          <Slip
-            x={W - 36}
-            y={13}
-            text={SERIES}
-            fill={INK.beni}
-            ink={INK.gofun}
-          />
-          <Slip
-            x={W - 61}
-            y={13}
-            text={TITLES[props.missionKey] ?? ''}
-            fill={INK.kiPale}
-            ink={INK.key}
-          />
-          <Seal x={W - 25.5} y={97} mark={props.seal} />
-        </>
-      }
-    >
-      <Switch>
-        <Match when={props.missionKey === 'crow-raid'}>
-          <Raid />
-        </Match>
-        <Match when={props.missionKey === 'crow-hollow'}>
-          <Hollow />
-        </Match>
-        <Match when={props.missionKey === 'crow-pass'}>
-          <Pass />
-        </Match>
-        <Match when={props.missionKey === 'crow-hinoki'}>
-          <Hinoki />
-        </Match>
-        <Match when={props.missionKey === 'crow-harvest'}>
-          <Harvest />
-        </Match>
-      </Switch>
-    </Print>
+    <Show when={PLATES[props.missionKey]}>
+      {p => <img class="story-print" src={p().src} alt={p().alt} />}
+    </Show>
   );
 }
 

@@ -135,7 +135,7 @@ function Briefing(props: {def: MissionDef; hooks: HudHooks}): JSX.Element {
       onClose={closed}
     >
       <Show when={story()}>
-        {told => <ChapterPlate missionKey={props.def.key} seal={told().seal} />}
+        <ChapterPlate missionKey={props.def.key} />
       </Show>
       <p class="faint">
         <Show when={story()}>{campaign()} · </Show>
