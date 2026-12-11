@@ -100,7 +100,9 @@ function Stat(props: {
   about: string;
   value: JSX.Element;
   /** Room kept for the figure, in digits: it grows into it, and nothing
-   * beside it moves. */
+   * after it moves. Its sign stays put too, but in the woodblock print,
+   * where the sign stands against the figure and steps with it
+   * (print-top.css). */
   digits: number;
   children: JSX.Element;
   warn?: boolean;
@@ -111,14 +113,13 @@ function Stat(props: {
       classList={{warn: props.warn}}
       tip={{title: props.label, text: props.about}}
     >
-      {/* The sign and its figure. No box of its own (hud.css) but where a
-          look keeps the figure's room before the sign, so that the sign
-          stands against its figure (print-top.css). */}
+      {/* The sign and its figure, and the room the figure keeps
+          (`--digits`, hud.css). No box of its own but where a look keeps
+          that room before the sign, so that the sign stands against its
+          figure (print-top.css). */}
       <span class="stat-figure" style={{'--digits': `${props.digits}`}}>
         {props.children}
-        <span class="stat-value" style={{'min-width': `${props.digits}ch`}}>
-          {props.value}
-        </span>
+        <span class="stat-value">{props.value}</span>
       </span>
       <span class="sr-only">{props.label}</span>
       {/* Hidden by its attribute; the painted scroll alone shows it, to the

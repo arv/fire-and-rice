@@ -18,11 +18,13 @@
 
   /* The line that comes and goes is under the controls, its right edge
      theirs, and out of the column: kept in it, its room was a hole between
-     the orders and the notices under them. Fixed, since the column clips;
-     62px is the top bar (print-top.css). */
-  .notice-line {
+     the orders and the notices under them. Fixed, since the column clips.
+     Its room is kept at the head of the side column instead
+     (print-side.css). A small screen keeps the line in its column: its
+     rows and its room are its own (hud.css). */
+  &:not([data-compact]) .news .notice-line {
     position: fixed;
-    top: calc(8px + var(--safe-top, 0px) + 62px + var(--between));
+    top: calc(8px + var(--safe-top, 0px) + var(--bar) + var(--between));
     right: calc(8px + var(--safe-right, 0px));
 
     > * {
@@ -38,6 +40,11 @@
     --sheets: 4px;
     width: min(338px, 100% + 8px);
     margin: -4px;
+
+    /* With no card it is no box, and keeps no second gap in the column. */
+    &:not(:has(> *)) {
+      display: none;
+    }
   }
 
   .news .panel {

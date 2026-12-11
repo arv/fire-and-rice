@@ -227,11 +227,12 @@
   }
 
   /* ——— The army, a finger's buttons, the groups ———
-   * Beside the build menu where the army's bar fits there in one line, and
-   * else over it: never squeezed into a tower of short lines. A small
+   * A line of their own over the build menu, at every width: never squeezed
+   * beside it into a tower of short lines, and never moved from beside it
+   * to over it by a placing hint that is wider than the army's bar. A small
    * screen's rows are its own (hud.css). */
   &:not([data-compact]) .bottom-middle {
-    flex: 1 1 max-content;
+    flex: 1 1 100%;
 
     /* With no army and no rail the edge holds nothing, and keeps no room
        under what lies over it: a placing hint is then as far from the

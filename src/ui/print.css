@@ -97,7 +97,9 @@
      (--cut), so plates 12px apart show the 4px of map between their frames
      that a plate 8px from the glass shows at the edge of the screen. */
   --between: 12px;
-  --sheets: var(--between);
+  --sheets: 8px;
+  /* How tall the top bar stands: its medallion (print-top.css). */
+  --bar: 62px;
 
   font-size: 15px;
   font-weight: 500;
@@ -114,6 +116,7 @@
 
   /* A small screen keeps the rows and the room of its own (hud.css). */
   &:not([data-compact]) {
+    --sheets: var(--between);
     gap: var(--between);
 
     :is(.side, .bottom, .bottom-middle, .bottom-middle .edge) {
