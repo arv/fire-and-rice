@@ -119,6 +119,21 @@
     box-shadow: none;
   }
 
+  /* Full screen stands inside the page's frame, clear of its lines and of
+     the mark at its corner. A plain key of washi edged with the block's
+     line: the card's vermilion rule, at this size, framed the glyph's own
+     corners a second time. */
+  .fullscreen {
+    --corner: calc(var(--rim) + 17px);
+    border: 1px solid #1b2650;
+    border-image: none;
+
+    &[aria-pressed='true'] {
+      border-color: #1b2650;
+      border-image: none;
+    }
+  }
+
   /* <Info> only tells: no card, and its words are the page's. */
   .tools button {
     height: 34px;
