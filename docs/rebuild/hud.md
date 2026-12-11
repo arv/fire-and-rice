@@ -195,6 +195,11 @@ only be 2 different options for the UI"):
 these two were the only ones (the painted scroll, black lacquer, both taken
 out) reads as the default.
 
+The materials at the head of this page (lacquer, gilt, cedar, washi and
+their tokens in `theme.css`) are not the black lacquer look: they are the
+base theme, which the floating look wears as it is and the print inks again
+(`print-tokens.css`).
+
 ## The woodblock print look
 
 The second look, "Woodblock print" (`print` in `viewSettings.ts`, offered
