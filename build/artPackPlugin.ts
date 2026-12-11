@@ -48,6 +48,11 @@ const MAX_BYTES = 1.5 * 1024 ** 3;
 const IMPORT =
   /(?:^|\n)\s*(?:import|export)\s[^'"`;]*?from\s*['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"]+)['"]\s*\)|(?:^|\n)\s*import\s*['"](\.[^'"]+)['"]/g;
 
+/** A file brought in by its address, Vite's \`new URL(path, import.meta.url)\`:
+ * the models made in Blender come in by it. */
+const BY_ADDRESS =
+  /new URL\(\s*['"](\.[^'"]+)['"]\s*,\s*import\.meta\.url\s*\)/g;
+
 /** Vite's way to import every file of a folder: the designs come in by it. */
 const GLOB = /import\.meta\.glob\(\s*['"](\.[^'"*]*)\*(\.tsx?)['"]/g;
 
@@ -80,11 +85,17 @@ export function sourcesOf(root: string, entries = ENTRIES): string[] {
   const walk = (file: string): void => {
     if (seen.has(file)) return;
     seen.add(file);
+    if (!/\.tsx?$/.test(file)) return;
     const text = readFileSync(file, 'utf8');
     for (const match of text.matchAll(IMPORT)) {
       const spec = match[1] ?? match[2] ?? match[3]!;
       const target = resolveImport(file, spec);
       if (target) walk(target);
+    }
+    // Its bytes are part of the art.
+    for (const match of text.matchAll(BY_ADDRESS)) {
+      const target = resolve(dirname(file), match[1]!);
+      if (existsSync(target)) walk(target);
     }
     for (const match of text.matchAll(GLOB)) {
       for (const target of resolveGlob(file, match[1]!, match[2]!))

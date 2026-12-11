@@ -72,6 +72,7 @@ import {inPlayArea} from '../map.ts';
 import {nearestWalkable} from '../path.ts';
 import {connected} from '../routing.ts';
 import {strengthOf} from '../strength.ts';
+import {bowmenByTower} from '../systems/bowmen.ts';
 import {isAttackable, isRaidable} from '../systems/combatRules.ts';
 import {inHandSlice} from '../systems/garrisons.ts';
 import {isCarrier, jobsSlice} from '../systems/logisticsJobs.ts';
@@ -1115,11 +1116,14 @@ function rest(field: Field): SimCommand[] {
       buildingId: b.id,
     });
   };
-  /** Room left in a building: what it holds, less those in, on their way,
-   * and sent this beat. */
+  /** Room left in a building: what it holds, less those in, the workers at
+   * its bows (who take a tower's places, as hasRoom counts them), those on
+   * their way, and sent this beat. */
+  const atBows = bowmenByTower(field.ctx.world);
   const roomIn = (b: Building): number =>
     buildingDef(b.type).garrison -
     (field.inside.get(b.id)?.length ?? 0) -
+    (atBows.get(b.id) ?? 0) -
     comingTo(field, b) -
     (sent.get(b.id)?.length ?? 0);
   // One building is the shelter.

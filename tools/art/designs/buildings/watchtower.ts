@@ -5,7 +5,7 @@
  * hood stands high on its own posts, with knee braces under its beams and
  * its gable and crossed timbers turned to the front, so the tower
  * reads tall and slim. The war drum stands on the deck, the alarm bell
- * hangs at the front, and the yard below is fenced with sharpened stakes
+ * hangs at the back, and the yard below is fenced with sharpened stakes
  * and mantlets, with a watch fire by the owner's banner. Nothing is walled, so it stays unlike the fort it upgrades
  * into, and it has no tiles or stone, so it stays unlike the castle.
  *
@@ -47,6 +47,8 @@ const EAVES = 8.4;
 /** The ladder: where its foot stands, and how far it leans for each metre. */
 const LADDER_FOOT = NORTH + 3.2;
 const LADDER_LEAN = (LADDER_FOOT - (NORTH + EDGE + 0.07)) / FLOOR;
+/** How far behind the rungs a climber's middle is, in metres. */
+const CLIMBER = 0.25;
 
 const DEGREES = 180 / Math.PI;
 
@@ -173,10 +175,11 @@ function deck(): Part[] {
     // front rail, turned to face the camera.
     piece('SM_Prop_Drum_Stand_01', [-0.95, FLOOR, NORTH - 0.95], 90, 0.85),
     piece('SM_Prop_Drum_01', [-0.95, FLOOR + 0.22, NORTH - 0.95], 90, 0.85),
-    // The alarm bell, hung from the front beam beside the way up.
+    // The alarm bell, hung from the back beam: the front is the archers'
+    // (lookouts), and a bell there hid one of them from the game's camera.
     piece(
       'SM_Bld_Shrine_02_Bell_01',
-      [0.75, EAVES - 0.22, NORTH + HOOD],
+      [0.75, EAVES - 0.22, NORTH - HOOD],
       0,
       0.42,
     ),
@@ -216,6 +219,22 @@ const watchtower: BuildingRecipe = {
   name: 'Watchtower',
   size: 2,
   tell: 'tall lookout under a wide high hood, on braced leaning legs',
+  // The two at its bows, at the front rail either side of the way up.
+  lookouts: [
+    {x: -0.8, z: NORTH + 0.9, face: 0, up: FLOOR},
+    {x: 0.8, z: NORTH + 0.9, face: 0, up: FLOOR},
+  ],
+  // Who climbs the ladder: on its rungs, facing it, and up onto the deck
+  // through the gap in the rail.
+  ladder: [
+    {x: 0, z: LADDER_FOOT + CLIMBER, face: 180},
+    {
+      x: 0,
+      z: LADDER_FOOT - FLOOR * LADDER_LEAN + CLIMBER,
+      face: 180,
+      up: FLOOR,
+    },
+  ],
   parts: [
     ...tower(),
     ...deck(),

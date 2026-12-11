@@ -9,7 +9,7 @@
  *                         (taking a load up: with `frames`), work, work2 to
  *                         work4 (a trade's other ways of working), fight,
  *                         fight2 (the other blow), hit (the flinch), brace,
- *                         charge, reload or death;
+ *                         charge, reload, climb (up a ladder) or death;
  *                         each is given its own column if left out
  *   t=0.4                 hold this many seconds in (it plays if left out)
  *   speed=1.35            tiles a second the moving clips go at (each its
@@ -99,6 +99,8 @@ interface Cast {
   key: string;
   kind: UnitTypeId;
   profession: ProfessionId;
+  /** At a watchtower's bows. */
+  aloft?: boolean;
 }
 
 const people: Cast[] = [
@@ -111,6 +113,7 @@ const people: Cast[] = [
   {key: 'ashigaru', kind: U.ashigaru, profession: 0 as ProfessionId},
   {key: 'musketeer', kind: U.musketeer, profession: 0 as ProfessionId},
   {key: 'samurai', kind: U.samurai, profession: 0 as ProfessionId},
+  {key: 'archer', kind: U.worker, profession: 1 as ProfessionId, aloft: true},
   {key: 'packHorse', kind: U.packHorse, profession: 0 as ProfessionId},
   {key: 'boat', kind: U.boat, profession: 0 as ProfessionId},
 ];
@@ -120,13 +123,23 @@ function clipsOf(key: string): string[] {
   if (key === 'boat') return ['idle'];
   if (key === 'samurai') return ['idle', 'walk', 'charge', 'fight', 'death'];
   if (key === 'ashigaru') {
-    return ['idle', 'walk', 'run', 'charge', 'fight', 'brace', 'death'];
+    return [
+      'idle',
+      'walk',
+      'run',
+      'charge',
+      'fight',
+      'brace',
+      'climb',
+      'death',
+    ];
   }
   if (key === 'musketeer') {
-    return ['idle', 'walk', 'run', 'reload', 'fight', 'death'];
+    return ['idle', 'walk', 'run', 'reload', 'fight', 'climb', 'death'];
   }
   if (key === 'packHorse') return ['idle', 'walk', 'run', 'death'];
-  return ['idle', 'walk', 'run', 'haul', 'haulRun', 'work', 'death'];
+  if (key === 'archer') return ['idle', 'fight'];
+  return ['idle', 'walk', 'run', 'haul', 'haulRun', 'work', 'climb', 'death'];
 }
 
 /** Clips that are not loops: a sheet of one shows its end as well. */
@@ -330,6 +343,8 @@ function seen(spot: (typeof spots)[number], i: number): UnitSeen {
     id: ids[i]!,
     kind,
     profession: spot.profession,
+    ...(spot.aloft && {aloft: true}),
+    ...(clip === 'climb' && {climbing: true}),
     tint,
     x: (spot.column - (columns - 1) / 2) * GAP_X,
     floor: frames ? sheetFloor(spot.row) : 0,

@@ -289,7 +289,8 @@ export const BUILDING_DEFS: readonly BuildingDef[] = [
     tier: Tier.village,
     tab: Tab.military,
     cost: logs(2, 1),
-    hp: 300,
+    // 600, not 300, so that its bows have time to tell (Erik, 2026-12-10).
+    hp: 600,
     garrison: 2,
     sight: 9, // guess
   }),
