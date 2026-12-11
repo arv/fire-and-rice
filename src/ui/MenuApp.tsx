@@ -535,12 +535,11 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
             : '')}
       </p>
       <small class="build">
-        {BUILD_LABEL}
+        <span>{BUILD_LABEL}</span>
         {/* The village behind the menu, as the match's top bar counts its
             frames: kept from the start, shown once there is a reading. */}
         <Show when={fpsShown()}>
           <span class="fps" classList={{waiting: !frameReading()}}>
-            {' · '}
             <span class="figure">{frameReading()?.fps ?? 0}</span> fps
           </span>
         </Show>

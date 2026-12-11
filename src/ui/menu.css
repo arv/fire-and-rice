@@ -186,8 +186,12 @@
   /* Which build this is: the version and the commit, small at the foot of
      the page but plain to read over the village, whose ground there is
      dark at dusk and pale in snow. Written with the page, so it moves
-     nothing. */
+     nothing. The frame counter, when it is on, follows on the same line,
+     or on the next where the line is too narrow for both. */
   .build {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1em;
     margin-top: auto;
     font-size: 13px;
     line-height: 16px;
