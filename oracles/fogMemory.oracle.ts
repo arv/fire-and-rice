@@ -195,7 +195,12 @@ const stepArb: fc.Arbitrary<Step> = fc.record({
   fallen: plotArb,
   rivals: fc.array(standingArb, {minLength: PLOTS, maxLength: PLOTS}),
   own: standingArb,
-  lift: fc.boolean(),
+  // Seldom: a fog that lifts early leaves the rest of a history with nothing
+  // to remember.
+  lift: fc.oneof(
+    {weight: 7, arbitrary: fc.constant(false)},
+    {weight: 1, arbitrary: fc.constant(true)},
+  ),
   shown: fc.boolean(),
 });
 
