@@ -57,10 +57,11 @@ import './theme.css';
 import './menu.css';
 import './print-tokens.css';
 import './print-menu.css';
+import {frameReading} from './store';
 import {ProvinceMap} from './story/StoryArt';
 import {Info, TipButton} from './Tooltip';
 import {LOCKED_MISSION_WORDS} from './tooltipText';
-import {viewSettings} from './viewSettings.ts';
+import {fpsShown, viewSettings} from './viewSettings.ts';
 
 interface Row {
   name: string;
@@ -533,7 +534,16 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
             ? 'Drop a saved game or a replay file here to keep it.'
             : '')}
       </p>
-      <small class="build">{BUILD_LABEL}</small>
+      <small class="build">
+        <span>{BUILD_LABEL}</span>
+        {/* The village behind the menu, as the match's top bar counts its
+            frames: kept from the start, shown once there is a reading. */}
+        <Show when={fpsShown()}>
+          <span class="fps" classList={{waiting: !frameReading()}}>
+            <span class="figure">{frameReading()?.fps ?? 0}</span> fps
+          </span>
+        </Show>
+      </small>
       <FullscreenButton />
     </main>
   );

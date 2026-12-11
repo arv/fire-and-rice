@@ -58,3 +58,9 @@ export function changeViewSettings(change: Partial<ViewSettings>): void {
   setSignal(next);
   stashSet('local', SETTINGS_KEY, JSON.stringify(next));
 }
+
+/** The frame counter always shows with ?admin in the address. */
+const ADMIN = new URLSearchParams(globalThis.location?.search).has('admin');
+
+/** Whether the frame counter is shown, in a match and on the start screen. */
+export const fpsShown = (): boolean => ADMIN || settings().showFps;

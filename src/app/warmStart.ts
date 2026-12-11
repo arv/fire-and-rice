@@ -1,11 +1,13 @@
 import {PUBLISH_INTERVAL_MS, SAB_BYTES} from '../protocol/sabLayout';
 import {SabReader, SabWriter} from '../protocol/sabLayout';
 import {loadGameArt} from '../render/art/gameArt';
+import {FrameMeter} from '../render/frameMeter';
 import {FramePacer} from '../render/framePacer';
 import {readyGroundTextures} from '../render/groundTexture';
 import {createMatchView, type WorldView} from '../render/matchView';
 import {menuVillage, VILLAGE_TICK} from '../render/menuVillage';
 import {startMark} from '../render/startMark';
+import {setFrameReading} from '../ui/store';
 import {printAsked, wantsPrint} from './printSwitch';
 import {WorkerSimHost} from './simHost';
 
@@ -265,6 +267,10 @@ function show(
   canvas.classList.add('lit');
   const calmly = matchMedia('(prefers-reduced-motion: reduce)');
   const pacer = new FramePacer(VILLAGE_FPS, LEANING_FPS);
+  // The start screen's frame counter reads the village; it is not the
+  // match's once the village stops.
+  const meter = new FrameMeter();
+  signal.addEventListener('abort', () => setFrameReading(null));
   let walked = performance.now();
   let leaned = walked;
   let drawn = false;
@@ -295,7 +301,11 @@ function show(
       walk(PUBLISH_INTERVAL_MS / 1000);
       walked += PUBLISH_INTERVAL_MS;
     }
-    drawn = view.frame(now) || drawn;
+    if (view.frame(now)) {
+      drawn = true;
+      const reading = meter.drawn(now);
+      if (reading) setFrameReading(reading);
+    }
   };
   requestAnimationFrame(loop);
   window.addEventListener(
