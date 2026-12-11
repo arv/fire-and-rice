@@ -67,6 +67,7 @@ import {missionUrl, type GameConfig} from './gameConfig';
 import {HiddenSync} from './hiddenSync';
 import {hideLoading, progressLoading, showLoading} from './loadingScreen';
 import {WorldMirror} from './mirror';
+import {wantsPrint} from './printSwitch';
 import type {ReplayData} from './replay';
 import {
   keepFinishedMatch,
@@ -216,6 +217,8 @@ export async function runMatch(
         viewer: config.myPlayerId,
         ...(replay ? {seats: config.players.map((_, seat) => seat)} : {}),
         ...(explored ? {explored} : {}),
+        // The saved interface look, or ?look=print, read as the view is made.
+        ...(wantsPrint() ? {look: 'print' as const} : {}),
         onProgress: done => steps(ART_STEPS + done),
         onContextLoss: lost =>
           setNotice(

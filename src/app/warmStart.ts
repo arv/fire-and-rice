@@ -6,6 +6,7 @@ import {readyGroundTextures} from '../render/groundTexture';
 import {createMatchView, type WorldView} from '../render/matchView';
 import {menuVillage, VILLAGE_TICK} from '../render/menuVillage';
 import {startMark} from '../render/startMark';
+import {wantsPrint} from './printSwitch';
 import {WorkerSimHost} from './simHost';
 
 /**
@@ -172,6 +173,9 @@ async function rehearse(w: Warming): Promise<void> {
     setTimeout(warmUp, 1000);
   });
   startMark('warm-start', true);
+  // The print look's hook for the menu's styling (render/printLook.ts).
+  const print = wantsPrint();
+  if (print) document.documentElement.dataset['look'] = 'print';
   w.rehearsal = createMatchView({
     canvas,
     world: village.world,
@@ -180,6 +184,8 @@ async function rehearse(w: Warming): Promise<void> {
     viewer: 0,
     backdrop: village.eye,
     unhurried: village.unhurried,
+    // An experiment: ?look=print draws the menu as a woodblock print.
+    look: print ? 'print' : undefined,
   });
   w.rehearsal.watch(0, false);
   w.rehearsal.setYear(VILLAGE_TICK);

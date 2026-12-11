@@ -10,6 +10,7 @@
  *   manual=1               time stands still until window.menu.step() moves
  *                          it, for filming frame by frame
  *   bare=1                 no panel
+ *   look=print             as a woodblock print (render/printLook.ts)
  */
 import {SAB_BYTES, SabReader, SabWriter} from '../../protocol/sabLayout.ts';
 import {loadWholeArt} from '../art/gameArt.ts';
@@ -20,6 +21,10 @@ const params = new URLSearchParams(location.search);
 if (params.has('bare')) document.body.classList.add('bare');
 const number = (name: string, or: number): number =>
   params.has(name) ? Number(params.get(name)) : or;
+
+if (params.get('look') === 'print') {
+  document.documentElement.dataset['look'] = 'print';
+}
 
 const village = menuVillage();
 const {eye} = village;
@@ -41,6 +46,7 @@ const view = createMatchView({
     aside: number('aside', eye.aside),
   },
   unhurried: village.unhurried,
+  look: params.get('look') === 'print' ? 'print' : undefined,
 });
 view.watch(0, false);
 view.setYear(VILLAGE_TICK);

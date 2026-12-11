@@ -27,6 +27,8 @@
  *   bank=0                 stand a fisher at the map's own shore beside a school, away from any jetty, and look at it: the first such place, or the one this many on
  *   ford=0                 look at the nth ford of the map: the river over it, its bridge and people crossing along it and beside it (lanes=0,1.5,-1.5 says how far along the river each crosses)
  *   turn=1                 turn the camera this many steps
+ *   explored=14            only the ground this far round the town is explored: the fog of war shows round it
+ *   look=print             draw it as a woodblock print (printLook.ts)
  *   follow=horse           keep the first pack horse in the middle of the view
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
@@ -189,6 +191,21 @@ if (!params.has('nofog')) {
   }, PUBLISH_INTERVAL_MS);
 }
 
+/** With explored=14: only the ground this many tiles round the town has been
+ * seen, so the fog of war shows round it. */
+function exploredAround(radius: number): Uint8Array {
+  const {size} = town.map;
+  const c = town.centre;
+  const out = new Uint8Array(size * size);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const ragged = 1 + 0.25 * Math.sin(x * 0.7) * Math.cos(y * 0.5);
+      if (Math.hypot(x - c.x, y - c.y) < radius * ragged) out[y * size + x] = 1;
+    }
+  }
+  return out;
+}
+
 const canvas = document.getElementById('canvas') as HTMLCanvasElement;
 const view = createMatchView({
   canvas,
@@ -197,7 +214,13 @@ const view = createMatchView({
   units: new SabReader(buffer),
   viewer: 0,
   wholeMapZoom: whole,
+  ...(params.has('explored')
+    ? {explored: exploredAround(Number(params.get('explored')))}
+    : {}),
+  ...(params.get('look') === 'print' ? {look: 'print' as const} : {}),
 });
+
+if (params.has('explored')) view.watch(0, true);
 
 const DISTANCES: Record<string, number> = {
   near: 16,
