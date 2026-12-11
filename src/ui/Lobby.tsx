@@ -344,51 +344,53 @@ export function Lobby(props: {
 
   return (
     <main class="menu lobby" data-look={viewSettings().look}>
-      <h1>Multiplayer</h1>
-      <Show when={hooks()?.view().notice}>
-        {notice => <p class="notice">{notice()}</p>}
-      </Show>
-      <Show
-        when={error() === null}
-        fallback={
-          <>
-            <p class="error" role="alert">
-              {error()}
-            </p>
-            <div class="actions">
-              <TipButton
-                tip="Try the server again."
-                onClick={() => props.onRetry()}
-              >
-                Try again
-              </TipButton>
-              <TipButton
-                tip="Back to the start screen."
-                onClick={() => props.onLeave()}
-              >
-                Back
-              </TipButton>
-            </div>
-          </>
-        }
-      >
+      <div class="page">
+        <h1>Multiplayer</h1>
+        <Show when={hooks()?.view().notice}>
+          {notice => <p class="notice">{notice()}</p>}
+        </Show>
         <Show
-          when={seated()}
+          when={error() === null}
           fallback={
             <>
-              <p>Reaching the server…</p>
-              <TipButton
-                tip="Back to the start screen."
-                onClick={() => props.onLeave()}
-              >
-                Back
-              </TipButton>
+              <p class="error" role="alert">
+                {error()}
+              </p>
+              <div class="actions">
+                <TipButton
+                  tip="Try the server again."
+                  onClick={() => props.onRetry()}
+                >
+                  Try again
+                </TipButton>
+                <TipButton
+                  tip="Back to the start screen."
+                  onClick={() => props.onLeave()}
+                >
+                  Back
+                </TipButton>
+              </div>
             </>
           }
         >
-          {room => <Room hooks={room()} onLeave={props.onLeave} />}
+          <Show
+            when={seated()}
+            fallback={
+              <>
+                <p>Reaching the server…</p>
+                <TipButton
+                  tip="Back to the start screen."
+                  onClick={() => props.onLeave()}
+                >
+                  Back
+                </TipButton>
+              </>
+            }
+          >
+            {room => <Room hooks={room()} onLeave={props.onLeave} />}
+          </Show>
         </Show>
-      </Show>
+      </div>
     </main>
   );
 }

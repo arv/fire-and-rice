@@ -1,3 +1,44 @@
+/* A menu page's fade at each edge (.menu > .page): where its words are gone
+ * and where they are whole again, run along its scroll. At rest both are
+ * at the edge, and nothing is masked. */
+@property --top-gone {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --top-whole {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --bottom-gone {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --bottom-whole {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes menu-fade-top {
+  to {
+    --top-gone: var(--fade-edge);
+    --top-whole: calc(var(--fade-edge) + var(--fade));
+  }
+}
+
+@keyframes menu-fade-bottom {
+  from {
+    --bottom-gone: var(--fade-edge);
+    --bottom-whole: calc(var(--fade-edge) + var(--fade));
+  }
+}
+
 .menu {
   /* A phone's camera hole and home bar (index.html), in the page's own
      pixels: nothing is laid out under them. */
@@ -7,22 +48,56 @@
   --safe-bottom: calc(var(--safe-bottom-raw, 0px) / var(--scale));
   --safe-left: calc(var(--safe-left-raw, 0px) / var(--scale));
 
+  /* Where a page's words fade out at the top and bottom when they are
+     scrolled under its edge, and how far the fade runs. */
+  --fade-edge: 0px;
+  --fade: 40px;
+
   height: 100%;
-  overflow: auto;
   zoom: var(--scale);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 18px;
-  padding: max(32px, var(--safe-top)) max(16px, var(--safe-right))
-    max(32px, var(--safe-bottom)) max(16px, var(--safe-left));
-  box-sizing: border-box;
   /* The village is behind it (app/warmStart.ts), and until that is there the
      page's own dark. */
   color: var(--ink);
   font-family: var(--text);
   font-weight: 600;
-  scrollbar-color: var(--line) transparent;
+
+  /* What scrolls is the page inside: the shade and any frame painted on the
+     menu stay put, and the words fade out under the edges rather than being
+     cut off. Each fade grows only as far as there is something past that
+     edge, over the first or last --fade of the scroll, so a page that is
+     not scrolled, or that fits, has none. */
+  > .page {
+    height: 100%;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    padding: max(32px, var(--safe-top)) max(16px, var(--safe-right))
+      max(32px, var(--safe-bottom)) max(16px, var(--safe-left));
+    box-sizing: border-box;
+    scrollbar-color: var(--line) transparent;
+    mask-image: linear-gradient(
+      transparent var(--top-gone),
+      #000 var(--top-whole),
+      #000 calc(100% - var(--bottom-whole)),
+      transparent calc(100% - var(--bottom-gone))
+    );
+    /* What is reached by the keyboard is brought in clear of the fades. */
+    scroll-padding-block: calc(var(--fade-edge) + var(--fade));
+
+    /* Without a scroll to run along, these would run once in no time and
+       leave the top faded for good: a browser that has none keeps no fade. */
+    @supports (animation-timeline: scroll()) {
+      animation:
+        menu-fade-top linear both,
+        menu-fade-bottom linear both;
+      animation-timeline: scroll(self), scroll(self);
+      animation-range:
+        0 var(--fade),
+        calc(100% - var(--fade)) 100%;
+    }
+  }
 
   h1,
   h2 {
@@ -304,10 +379,6 @@
 
   --side: clamp(16px, 5vw, 96px);
 
-  align-items: flex-start;
-  padding: max(clamp(24px, 7vh, 72px), var(--safe-top))
-    max(var(--side), var(--safe-right)) max(24px, var(--safe-bottom))
-    max(var(--side), var(--safe-left));
   background-image:
     linear-gradient(
       to right,
@@ -319,17 +390,27 @@
 
   /* No room beside the menu: the picture is only a ground for it. */
   @media (width < 820px) {
-    align-items: center;
     background-image: linear-gradient(
       rgb(22 17 14 / 0.55),
       rgb(22 17 14 / 0.85) 320px
     );
   }
 
-  > * {
-    flex-shrink: 0;
-    box-sizing: border-box;
-    width: var(--column);
+  > .page {
+    align-items: flex-start;
+    padding: max(clamp(24px, 7vh, 72px), var(--safe-top))
+      max(var(--side), var(--safe-right)) max(24px, var(--safe-bottom))
+      max(var(--side), var(--safe-left));
+
+    @media (width < 820px) {
+      align-items: center;
+    }
+
+    > * {
+      flex-shrink: 0;
+      box-sizing: border-box;
+      width: var(--column);
+    }
   }
 
   header {
@@ -713,7 +794,9 @@
   .menu {
     --scale: 0.8;
 
-    gap: 12px;
+    > .page {
+      gap: 12px;
+    }
 
     /* The upper right corner is the ways in's. */
     .fullscreen {
@@ -722,7 +805,7 @@
     }
   }
 
-  .start {
+  .start > .page {
     padding-top: max(16px, var(--safe-top));
     padding-bottom: max(12px, var(--safe-bottom));
 
