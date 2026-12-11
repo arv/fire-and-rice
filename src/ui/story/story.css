@@ -2,9 +2,8 @@
  * chapter list on the start screen, the chapter's first page, the lines said
  * during play and the page it ends on.
  *
- * The pictures are woodblock prints, and say their own colours (print.tsx):
- * what is here is the sheet, the key block's line, and the lettering. */
-.story-plate,
+ * The pictures are woodblock prints and say their own colours: what is here
+ * is the marks the story sets on its map, and their lettering. */
 .story-map {
   --paper: #efe3c8;
   --key: #1b1920;
@@ -19,93 +18,50 @@
     0 0 0 1px rgb(26 24 32 / 0.5),
     0 2px 6px rgb(0 0 0 / 0.25);
 
-  .paper {
-    fill: var(--paper);
-  }
-
-  /* The line round the picture, with the sheet's margin outside it. */
-  .border {
-    fill: none;
-    stroke: var(--key);
-    stroke-width: 1.6;
-  }
-
-  /* The rub of the baren, the plank's grain, and the paper's tooth. */
-  .mottle {
-    mix-blend-mode: soft-light;
-    opacity: 0.45;
-    pointer-events: none;
-  }
-
-  .grain {
-    mix-blend-mode: soft-light;
-    opacity: 0.85;
-    pointer-events: none;
-  }
-
-  .skip {
-    opacity: 0.3;
-    pointer-events: none;
-  }
-
-  .tooth {
-    mix-blend-mode: multiply;
-    pointer-events: none;
-  }
-
-  /* The key block: `k` round a coloured shape, heavier (`k2`) on what is
-   * near and lighter (`k0`) on what is far; `kl` a line alone, `kt` a fine
-   * one inside a shape. */
-  .k,
-  .k0,
-  .k2,
-  .kl,
-  .kt {
-    stroke: var(--key);
-    stroke-width: 1.1;
-    stroke-linejoin: round;
-    stroke-linecap: round;
-  }
-
-  .k0 {
-    stroke-width: 0.8;
-  }
-
-  .k2 {
-    stroke-width: 1.7;
-  }
-
-  .kl,
-  .kt {
-    fill: none;
-  }
-
-  .kt {
-    stroke-width: 0.7;
-  }
-
-  .slip text {
-    font:
-      700 12.5px 'Shippori Mincho B1',
-      'Hiragino Mincho ProN',
-      'Yu Mincho',
-      serif;
-  }
-
-  .seal {
+  /* The set's name, on a red slip read downward. */
+  .slip {
     rect {
-      fill: var(--paper);
-      stroke: var(--beni);
-      stroke-width: 1.6;
+      fill: var(--beni);
+      stroke: var(--key);
+      stroke-width: 0.8;
     }
 
     text {
-      fill: var(--beni);
+      fill: var(--gofun);
+      writing-mode: vertical-rl;
       font:
-        700 12px 'Shippori Mincho B1',
+        700 12.5px 'Shippori Mincho B1',
         'Hiragino Mincho ProN',
+        'Yu Mincho',
         serif;
     }
+  }
+
+  /* The way the story walks to a chapter, in dots: under a light edge so it
+   * reads on grass, water and snow alike. Inked once won; marching toward
+   * its place while it is next. */
+  .way {
+    fill: none;
+    stroke: var(--key);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-dasharray: 0 2.2;
+    filter: drop-shadow(0 0 0.6px var(--gofun))
+      drop-shadow(0 0 0.6px var(--gofun));
+
+    &.open {
+      stroke: var(--beni);
+      animation: way-march 1.2s linear infinite;
+    }
+  }
+
+  /* Draws the next chapter's way in, from where the story stands. */
+  .reveal {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 10;
+    stroke-dasharray: 100 100;
+    animation: way-draw 2.4s ease-out both;
   }
 
   .stamp {
@@ -286,4 +242,28 @@
   box-shadow:
     0 0 0 1px rgb(26 24 32 / 0.5),
     0 2px 6px rgb(0 0 0 / 0.25);
+}
+
+/* The next chapter's way is drawn in from where the story stands, and then
+ * its dots walk on toward the place. */
+@keyframes way-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes way-march {
+  to {
+    stroke-dashoffset: -2.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .story-map :is(.way.open, .reveal) {
+    animation: none;
+  }
 }
