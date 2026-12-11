@@ -94,6 +94,27 @@ export type ServerLobbyMsg =
   | {t: 'replay'; data: string | null}
   | {t: 'error'; message: string};
 
+/** Where the relay answers. The Worker routes its sockets on this path,
+ * and hands every other one to the game's static files; the Node server
+ * answers on any path. */
+export const RELAY_PATH = '/relay';
+
+/**
+ * A relay address as someone wrote it (?relay=, VITE_RELAY_URL), sent to
+ * the relay's own path when it names only a host. An address with a path
+ * of its own is taken as it is.
+ */
+export function relayEndpoint(raw: string): string {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return raw;
+  }
+  if (url.pathname === '/' || url.pathname === '') url.pathname = RELAY_PATH;
+  return url.href;
+}
+
 /**
  * The socket address of the match a 'begin' named, from the relay's own.
  * The room id is the server's word, so it is held to the shape the server

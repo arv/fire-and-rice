@@ -15,6 +15,8 @@ import {
   defaultLobbyConfig,
   matchRelayUrl,
   MAX_SEATS,
+  RELAY_PATH,
+  relayEndpoint,
   sanitizeLobbyConfig,
   type ClientLobbyMsg,
   type LobbyConfig,
@@ -105,22 +107,22 @@ function allowedRelay(raw: string): boolean {
 export function relayUrl(search: string): string {
   const params = new URLSearchParams(search);
   const fromParam = params.get('relay');
-  if (fromParam && allowedRelay(fromParam)) return fromParam;
+  if (fromParam && allowedRelay(fromParam)) return relayEndpoint(fromParam);
   if (fromParam)
     console.warn(
       '[lobby] ignoring ?relay= pointing off this origin:',
       fromParam,
     );
   const fromEnv = import.meta.env.VITE_RELAY_URL as string | undefined;
-  if (fromEnv) return fromEnv;
+  if (fromEnv) return relayEndpoint(fromEnv);
   // Production is served by the game's own server: same origin, same port,
   // upgraded in place. Dev runs vite and the server side by side. The path
   // is what the Worker routes on (the Node server answers on any path); it
   // keeps the relay apart from the game's own pages.
   if (import.meta.env.PROD) {
-    return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/relay`;
+    return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${RELAY_PATH}`;
   }
-  return `ws://${location.hostname}:8787/relay`;
+  return `ws://${location.hostname}:8787${RELAY_PATH}`;
 }
 
 function parse(data: unknown): ServerLobbyMsg | null {

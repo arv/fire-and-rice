@@ -1,5 +1,11 @@
 import {describe, expect, it} from 'vitest';
-import {MAX_SEATS, defaultLobbyConfig, sanitizeLobbyConfig} from './lobby';
+import {
+  MAX_SEATS,
+  defaultLobbyConfig,
+  matchRelayUrl,
+  relayEndpoint,
+  sanitizeLobbyConfig,
+} from './lobby';
 
 /**
  * The lobby config sanitizer is the trust boundary for match settings: the
@@ -79,5 +85,39 @@ describe('sanitizeLobbyConfig', () => {
     expect(sanitizeLobbyConfig(base, {seed: 1.7}).seed).toBe(1);
     expect(sanitizeLobbyConfig(base, {seed: 2 ** 40}).seed).toBe((2 ** 40) | 0);
     expect(sanitizeLobbyConfig(base, {seed: Infinity}).seed).toBe(base.seed);
+  });
+});
+
+const room = 'a'.repeat(64);
+
+describe('relayEndpoint', () => {
+  it("sends an address that names only a host to the relay's path", () => {
+    expect(relayEndpoint('wss://game.example')).toBe(
+      'wss://game.example/relay',
+    );
+    expect(relayEndpoint('ws://localhost:8787/')).toBe(
+      'ws://localhost:8787/relay',
+    );
+  });
+
+  it('keeps a path someone wrote, and a query after it', () => {
+    expect(relayEndpoint('wss://h/relay')).toBe('wss://h/relay');
+    expect(relayEndpoint('wss://h/other?x=1')).toBe('wss://h/other?x=1');
+    expect(relayEndpoint('wss://h?x=1')).toBe('wss://h/relay?x=1');
+  });
+});
+
+describe('matchRelayUrl', () => {
+  it('puts the room on the path, ahead of any query', () => {
+    expect(matchRelayUrl('wss://h/relay?x=1', room)).toBe(
+      `wss://h/relay/room/${room}?x=1`,
+    );
+  });
+
+  it('ignores a room that is not an object id', () => {
+    expect(matchRelayUrl('wss://h/relay', 'x/../../evil')).toBe(
+      'wss://h/relay',
+    );
+    expect(matchRelayUrl('wss://h/relay', undefined)).toBe('wss://h/relay');
   });
 });
