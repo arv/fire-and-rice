@@ -734,11 +734,10 @@ export class Controls {
       enemyId < 0 &&
       building &&
       this.#isFoe(building.owner) &&
-      isAttackable(building) &&
-      this.#covers(building, 'explored')
+      isAttackable(building)
     ) {
       enemyId = building.id;
-      remembered = !this.#covers(building, 'visible');
+      remembered = !this.#inSight(building);
     }
     const shelter =
       enemyId < 0 &&
@@ -754,23 +753,20 @@ export class Controls {
       this.#isFoe(building.owner) &&
       !isVassal(players(), myPlayerId()) &&
       isRaidable(building) &&
-      this.#covers(building, 'visible');
+      this.#inSight(building);
     const riceId = rice ? building.id : -1;
     return {...tile, enemyId, remembered, shelterId, riceId};
   }
 
-  /** Whether any of a building's ground is in this part of the fog: ground
-   * never seen holds nothing a click may name. */
-  #covers(
-    building: {type: BuildingTypeId; x: number; y: number},
-    part: 'visible' | 'explored',
-  ): boolean {
+  /** Whether any of a building's ground is in sight now. One a pick names
+   * has been seen at least (viewApi.ts, `Picked`). */
+  #inSight(building: {type: BuildingTypeId; x: number; y: number}): boolean {
     const fog = this.#init.view.fog();
     if (!fog) return true;
     const {size} = this.#init.mirror.map;
     let found = false;
     forEachFootprintTile(footprintOf(building), (x, y) => {
-      found ||= fog[part][y * size + x] === 1;
+      found ||= fog.visible[y * size + x] === 1;
     });
     return found;
   }

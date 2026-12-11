@@ -8,7 +8,14 @@
 import * as THREE from 'three';
 import type {BuildingSnap} from '../protocol/messages.ts';
 import {auxByte, type SlotCopy} from '../protocol/sabLayout.ts';
-import type {EntityId, Owner, UnitTypeId} from '../sim/ids/types.ts';
+import {tileIdx} from '../shared/grid.ts';
+import {footprintOf} from '../sim/footprint.ts';
+import type {
+  BuildingTypeId,
+  EntityId,
+  Owner,
+  UnitTypeId,
+} from '../sim/ids/types.ts';
 import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {SeatVision} from '../sim/visibility.ts';
 import type {World} from '../sim/world.ts';
@@ -21,8 +28,18 @@ const DARK = 0;
 const REMEMBERED = 128;
 const SEEN = 255;
 
+/** As much of a building as the fog asks after. */
+interface Standing {
+  owner: Owner;
+  type: BuildingTypeId;
+  x: number;
+  y: number;
+}
+
 export class Fog {
   readonly #size: number;
+  /** The seat seen as. */
+  #viewer: Owner;
   #vision: SeatVision;
   /** What each seat kept track of has seen: the viewer, and in a replay
    * everybody, so that another can be watched with its own memory. */
@@ -54,6 +71,7 @@ export class Fog {
     others: readonly Owner[] = [],
   ) {
     this.#size = size;
+    this.#viewer = viewer;
     this.#visions = new Map(
       [viewer, ...others].map(seat => [seat, new SeatVision(size)]),
     );
@@ -111,6 +129,7 @@ export class Fog {
   watch(viewer: Owner): void {
     const vision = this.#visions.get(viewer) ?? new SeatVision(this.#size);
     this.#visions.set(viewer, vision);
+    this.#viewer = viewer;
     this.#vision = vision;
   }
 
@@ -150,6 +169,30 @@ export class Fog {
 
   hasSeen(x: number, y: number): boolean {
     return !this.on || this.#vision.hasExplored(x, y);
+  }
+
+  /** Whether the seat sees a building now: its own, or one with any of its
+   * ground in sight. What lies about a rival's shows only then. */
+  sees(b: Standing): boolean {
+    return this.#covers(b, this.#vision.visible);
+  }
+
+  /** Whether the seat knows of a building: its own, or one any of whose
+   * ground it has ever seen. A camp does not walk away, so from then on it
+   * is drawn and may be pointed at; before, it is neither. */
+  knows(b: Standing): boolean {
+    return this.#covers(b, this.#vision.explored);
+  }
+
+  #covers(b: Standing, lit: Uint8Array): boolean {
+    if (!this.on || b.owner === this.#viewer) return true;
+    const {x, y, side} = footprintOf(b);
+    for (let ty = y; ty < y + side; ty++) {
+      for (let tx = x; tx < x + side; tx++) {
+        if (lit[tileIdx(tx, ty, this.#size)]) return true;
+      }
+    }
+    return false;
   }
 
   dispose(): void {
