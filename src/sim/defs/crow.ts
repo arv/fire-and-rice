@@ -170,7 +170,10 @@ const RAID: MissionDef = {
       buildings: [
         {type: B.fort, dx: -4, dy: -5, garrison: {ashigaru: 4}},
         ...KUROSE_GRANARIES.map(g => ({...g, stock: {[G.rice]: 30}})),
-        {type: B.watchtower, dx: 10, dy: 9, garrison: {ashigaru: 2}},
+        // The towers' bows reach 8 tiles and the granaries stand well beyond
+        // them, by the paddies: the towers guard the fort and the big house,
+        // so a raid that goes for the rice and no further never meets them.
+        {type: B.watchtower, dx: -3, dy: -1, garrison: {ashigaru: 2}},
         {type: B.watchtower, dx: -8, dy: 3, garrison: {ashigaru: 2}},
         ...KUROSE_FARMS,
       ],
@@ -504,8 +507,9 @@ const STUBBORN: MissionDef = {
       settlers: 10,
       ashigaru: 0,
       buildings: [
-        {type: B.watchtower, dx: -4, dy: -4, garrison: {ashigaru: 2}},
-        {type: B.watchtower, dx: 6, dy: 4, garrison: {ashigaru: 2}},
+        // One tower, unmanned: its workers run to the bows when the band
+        // comes (watchtower.ts), and it is not enough to hold the village.
+        {type: B.watchtower, dx: -4, dy: -4},
         {type: B.ricePaddy, dx: -8, dy: -5},
         {type: B.woodcutter, dx: -6, dy: 5},
         {type: B.fishery, dx: -6, dy: -5},
@@ -652,8 +656,11 @@ const HARVEST: MissionDef = {
     buildings: [
       {type: B.fort, dx: -4, dy: -5, garrison: {ashigaru: 4}},
       ...KUROSE_GRANARIES,
-      {type: B.watchtower, dx: 10, dy: 9, garrison: {ashigaru: 2}},
-      {type: B.watchtower, dx: -8, dy: 3},
+      // The towers guard the big house, out of bow range of the granaries
+      // and paddies: the raiders go for the rice, and are met on the road
+      // by the soldiers, not by the bows.
+      {type: B.watchtower, dx: -3, dy: -1, garrison: {ashigaru: 2}},
+      {type: B.watchtower, dx: -8, dy: 3, garrison: {ashigaru: 2}},
       ...KUROSE_FARMS,
       {type: B.smithy, dx: -5, dy: 1, facing: 2},
       {type: B.tatara, dx: 5, dy: 4},
