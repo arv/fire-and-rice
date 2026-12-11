@@ -383,7 +383,7 @@ describe('fog', () => {
     expect(fog.hasSeen(40, 20)).toBe(true);
     expect(fog.hasSeen(40, 70)).toBe(false);
   });
-  it('sees a rival’s building while any of its ground is in sight, and knows of it from then on', () => {
+  it('sees a rival’s building while any of its ground is in sight, and remembers it from then on', () => {
     const buffer = new ArrayBuffer(SAB_BYTES);
     const writer = new SabWriter(buffer);
     const reader = new SabReader(buffer);
@@ -397,8 +397,8 @@ describe('fog', () => {
     const scoutAt = (x: number, y: number): void => {
       writer.publish([unit(x, y, 0)], ++seq);
       reader.poll(seq);
-      // Without the buildings, so that mine lights nothing.
-      fog.update(reader.latest, []);
+      // Without mine, so that it lights nothing.
+      fog.update(reader.latest, [theirs, far]);
     };
     // Near enough to see its west wall and no further in.
     scoutAt(theirs.x - 4, theirs.y + 1.5);

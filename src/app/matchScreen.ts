@@ -224,6 +224,7 @@ export async function runMatch(
         viewer: config.myPlayerId,
         ...(replay ? {seats: config.players.map((_, seat) => seat)} : {}),
         ...(explored ? {explored} : {}),
+        ...(net ? {told: true} : {}),
         // The saved interface look, or ?look=print, read as the view is made.
         ...(wantsPrint() ? {look: 'print' as const} : {}),
         onProgress: done => steps(ART_STEPS + done),
@@ -601,6 +602,7 @@ export async function runMatch(
           },
           units: init.reader,
           fog: () => view.fog(),
+          buildings: () => view.buildings(),
           viewCorners: () => view.viewCorners(),
           focusOn: (x, y) => view.focusOn(x, y),
           heading: () => view.heading(),

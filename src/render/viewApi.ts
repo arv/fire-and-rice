@@ -53,6 +53,9 @@ export interface MatchViewInit {
   seats?: readonly Owner[];
   /** Multiplayer or a loaded save: the ground this seat has already seen. */
   explored?: Uint8Array;
+  /** Multiplayer: the buildings come as the server lets this seat know them
+   * (server/src/sync.ts), so the view keeps no memory of its own. */
+  told?: boolean;
   /** The map editor's: the wheel may zoom out until the whole play square is
    * in view. A match leaves this out and keeps the game's zoom limit. */
   wholeMapZoom?: boolean;
@@ -221,6 +224,9 @@ export interface MatchView {
   workBeat(id: EntityId): number | undefined;
   /** Null while the view draws no fog: everything it was told shows. */
   fog(): ViewFog | null;
+  /** The buildings as the watching seat knows them: a rival's out of sight
+   * as it was last seen, and none it has not seen (Fog.known). */
+  buildings(): ReadonlyMap<EntityId, BuildingSnap>;
   /** See as another seat, with its fog or with none. A replay's: it needs
    * `seats`, and a world that holds everything. */
   watch(seat: Owner, withFog: boolean): void;

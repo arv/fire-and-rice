@@ -24,6 +24,7 @@
  */
 
 import {BuildingFeed} from '../../src/protocol/buildingFeed.ts';
+import {remember} from '../../src/protocol/buildingMemory.ts';
 import {HotEncoder} from '../../src/protocol/hotCodec.ts';
 import type {
   Cargo,
@@ -63,7 +64,7 @@ import {buyView, NOT_BUYING} from '../../src/sim/systems/market.ts';
 import {forgePlan, noForgePlan} from '../../src/sim/systems/smithing.ts';
 import {weatherOf} from '../../src/sim/systems/weather.ts';
 import {SeatVision} from '../../src/sim/visibility.ts';
-import type {MapDelta, World} from '../../src/sim/world.ts';
+import type {Building, MapDelta, World} from '../../src/sim/world.ts';
 import type {Room, Seat} from './rooms.ts';
 
 /** Ticks between structural-frame *checks* — a cadence cap, not a schedule:
@@ -327,8 +328,8 @@ function inSight(
   return seen;
 }
 
-/** Keep the seat's memory of rival buildings: those in sight as they are,
- * and the ones that turn out to be gone forgotten. */
+/** Keep the seat's memory of rival buildings (buildingMemory.ts), as it may
+ * see them: redacted. Only those in sight are snapped. */
 function observeBuildings(
   world: World,
   view: SeatView,
@@ -336,19 +337,21 @@ function observeBuildings(
   snaps?: Map<EntityId, BuildingSnap>,
 ): void {
   let inside: ReturnType<typeof garrisons> | undefined;
-  for (const b of world.buildings.values()) {
-    if (b.dead || b.owner === seatId || !inSight(view, b)) continue;
-    const snap =
-      snaps?.get(b.id) ??
-      snapBuilding(b, (inside ??= garrisons(world)).get(b.id));
-    view.lastSeen.set(b.id, redactBuilding(snap));
-  }
-  for (const [id, snap] of view.lastSeen) {
-    const live = world.buildings.get(id);
-    // We are looking right at it and the world says it is gone. Destroyed
-    // out of sight, the memory holds until we look again.
-    if ((!live || live.dead) && inSight(view, snap)) view.lastSeen.delete(id);
-  }
+  remember(
+    view.lastSeen,
+    standing(world),
+    seatId,
+    b => inSight(view, b),
+    b =>
+      redactBuilding(
+        snaps?.get(b.id) ??
+          snapBuilding(b, (inside ??= garrisons(world)).get(b.id)),
+      ),
+  );
+}
+
+function* standing(world: World): Generator<Building> {
+  for (const b of world.buildings.values()) if (!b.dead) yield b;
 }
 
 /** Buildings this seat may see: its own live, rivals' as it last saw them. */
