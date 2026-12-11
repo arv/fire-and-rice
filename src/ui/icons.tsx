@@ -218,6 +218,15 @@ export function BrushIcons(props: {
   return <Brushed.Provider value={props.on}>{props.children}</Brushed.Provider>;
 }
 
+/**
+ * How wide the dark edge under a floating icon is, in the icon's units: a
+ * pixel each side at the size the HUD draws them. Drawn by the icon itself,
+ * under its strokes, where a stylesheet shows it (float.css): as two more
+ * CSS drop-shadows chained on every icon, it cost a MacBook Air more than
+ * half the match's frame rate.
+ */
+const EDGE = 2.4;
+
 function Drawing(props: {
   paths: readonly string[];
   /** The same thing as one filled shape, for the brush. */
@@ -240,15 +249,31 @@ function Drawing(props: {
       aria-hidden={props.label ? undefined : 'true'}
     >
       {brushed() ? (
-        <path d={props.brush} fill="currentColor" stroke="none" />
+        <>
+          <g class="edge" display="none">
+            <path d={props.brush} fill="currentColor" stroke-width={EDGE} />
+          </g>
+          <path d={props.brush} fill="currentColor" stroke="none" />
+        </>
       ) : (
-        props.paths.map(d =>
-          d.startsWith('f:') ? (
-            <path d={d.slice(2)} fill="currentColor" stroke="none" />
-          ) : (
-            <path d={d} />
-          ),
-        )
+        <>
+          <g class="edge" display="none">
+            {props.paths.map(d =>
+              d.startsWith('f:') ? (
+                <path d={d.slice(2)} fill="currentColor" stroke-width={EDGE} />
+              ) : (
+                <path d={d} stroke-width={1.8 + EDGE} />
+              ),
+            )}
+          </g>
+          {props.paths.map(d =>
+            d.startsWith('f:') ? (
+              <path d={d.slice(2)} fill="currentColor" stroke="none" />
+            ) : (
+              <path d={d} />
+            ),
+          )}
+        </>
       )}
     </svg>
   );

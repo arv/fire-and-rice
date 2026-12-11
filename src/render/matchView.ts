@@ -334,6 +334,7 @@ export function createMatchView(
     init.backdrop,
   );
   const fog = new Fog(world.map.size, viewer, init.explored, init.seats);
+  fog.uniforms.uScreenGrade.value = init.backdrop ? 0 : 1;
   /** The sim's tick as last heard. */
   let tick = 0;
   const landscape = art.landscapeLayer(fog, world.map, world.buildings, tick);
