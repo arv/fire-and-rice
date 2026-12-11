@@ -132,10 +132,42 @@ export function startRouter(onRoute: RouteHandler): void {
 }
 
 /**
- * Go to a screen, in this document. `url` is a query string or path — the
- * same string that used to be assigned to `location`.
+ * The parameters that say how the whole session looks rather than which
+ * screen is up, so a screen change keeps them: `?look=print` asked for on
+ * the menu is still asked for in the mission started from it.
  */
-export function goto(url: string, opts: {force?: boolean} = {}): void {
+const SESSION_PARAMS = ['look'];
+
+/**
+ * `url` with the session's parameters from `from` (a query string) added,
+ * where `url` does not set them itself.
+ */
+export function keepSession(url: string, from: string): string {
+  // A fragment alone stays on this very address, session and all.
+  if (url.startsWith('#')) return url;
+  const cut = url.indexOf('#');
+  const [head, hash] =
+    cut < 0 ? [url, ''] : [url.slice(0, cut), url.slice(cut)];
+  const query = head.indexOf('?');
+  const own = new URLSearchParams(query < 0 ? '' : head.slice(query));
+  const kept = new URLSearchParams(from);
+  const add = new URLSearchParams();
+  for (const name of SESSION_PARAMS) {
+    const value = kept.get(name);
+    if (value !== null && !own.has(name)) add.set(name, value);
+  }
+  if (add.size === 0) return url;
+  const join = query < 0 ? '?' : query === head.length - 1 ? '' : '&';
+  return `${head}${join}${add}${hash}`;
+}
+
+/**
+ * Go to a screen, in this document. `url` is a query string or path — the
+ * same string that used to be assigned to `location`. The session's
+ * parameters (SESSION_PARAMS) come along.
+ */
+export function goto(rawUrl: string, opts: {force?: boolean} = {}): void {
+  const url = keepSession(rawUrl, location.search);
   const force = opts.force === true;
   forceNext = force;
   // "Again" replaces rather than pushes: the match being restarted is not a
