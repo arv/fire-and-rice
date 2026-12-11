@@ -1,4 +1,5 @@
 import {describe, expect, it} from 'vitest';
+import {keepSession} from './router';
 
 /**
  * The router itself is DOM plumbing (a Navigation API listener, or
@@ -137,5 +138,40 @@ describe('which screen a URL names', () => {
     // explicitly instead (goto's `force`), which is why it cannot be
     // inferred from the URL.
     expect(screenKey('?ai=2&seed=1')).toBe(screenKey('?ai=2&seed=1'));
+  });
+});
+
+describe('what a screen change keeps of the address', () => {
+  it('keeps ?look=print into a mission started from the menu', () => {
+    expect(keepSession('?mission=other-peoples-rice', '?look=print')).toBe(
+      '?mission=other-peoples-rice&look=print',
+    );
+  });
+
+  it('keeps it on the way back to the menu', () => {
+    expect(keepSession('/', '?mission=the-raid&look=print')).toBe(
+      '/?look=print',
+    );
+    expect(keepSession('/all-replays?key=k#top', '?look=print')).toBe(
+      '/all-replays?key=k&look=print#top',
+    );
+  });
+
+  it('leaves the rest of the old address behind', () => {
+    // A launch parameter carried over would start the wrong screen.
+    expect(keepSession('/', '?mission=the-raid&seed=3')).toBe('/');
+    expect(keepSession('?rewatch', '?replay=a.json&look=print')).toBe(
+      '?rewatch&look=print',
+    );
+  });
+
+  it('lets the new address say its own look', () => {
+    expect(keepSession('?ai=1&look=plain', '?look=print')).toBe(
+      '?ai=1&look=plain',
+    );
+  });
+
+  it('leaves a fragment alone, which keeps the address it is on', () => {
+    expect(keepSession('#multiplayer', '?look=print')).toBe('#multiplayer');
   });
 });
