@@ -105,15 +105,14 @@
       stroke-width: 1.2;
     }
 
-    /* Lining figures, centred on the ring: Georgia's old-style ones sit
-     * high or low by the digit. */
+    /* The chapter's number in kanji, centred on the ring. */
     text {
       fill: var(--key);
       font:
-        700 11px 'Shippori Mincho B1',
-        Georgia,
+        800 10.5px 'Shippori Mincho B1',
+        'Hiragino Mincho ProN',
+        'Yu Mincho',
         serif;
-      font-variant-numeric: lining-nums;
     }
 
     &.open circle {

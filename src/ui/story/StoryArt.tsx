@@ -138,6 +138,9 @@ const CHAPTERS: readonly {place: Pt; stop: Pt; way: readonly Pt[]}[] = [
   {place: [300, 215], stop: [345, 120], way: HINOKI_KUROSE},
 ];
 
+/** The chapters' numbers, as the print would write them. */
+const KANJI = ['一', '二', '三', '四', '五'];
+
 /** The places' names, under them (picture pixels). */
 const NAMES: readonly {at: Pt; text: string}[] = [
   {at: [300, 300], text: 'Kurose'},
@@ -229,8 +232,12 @@ export function ProvinceMap(props: {stops: readonly MapStop[]}): JSX.Element {
                 transform={`translate(${x} ${y})`}
               >
                 <circle r="9" />
-                <text text-anchor="middle" dominant-baseline="central">
-                  {stop.chapter}
+                <text
+                  lang="ja"
+                  text-anchor="middle"
+                  dominant-baseline="central"
+                >
+                  {KANJI[stop.chapter - 1] ?? stop.chapter}
                 </text>
               </g>
             </Show>
