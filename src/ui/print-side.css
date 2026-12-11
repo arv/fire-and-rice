@@ -2,14 +2,19 @@
  * building or people, is one framed plate with its name on a band; the
  * minimap lies in a well lined with a cut line in another, small keys along its foot. */
 .hud[data-look='print'] {
+  /* Its head is kept for the line that comes and goes there
+     (print-sheets.css), so that what is selected, however long, stops under
+     it: 38px is that line, its words and the plate round them. */
   .side {
     width: 320px;
+    padding-top: calc(38px + var(--between));
   }
 
   /* A small screen's side is nothing until something is selected
      (hud.css): no column is kept for it. */
   &[data-compact] .side {
     width: auto;
+    padding-top: 0;
   }
 
   /* ——— The selected building, and the selected people ——— */
@@ -314,10 +319,12 @@
     box-shadow: none;
   }
 
+  /* The keys stand on the well's outer line, 9px from the plate's edge at
+     each side and at its foot, and 9px under the well. */
   .minimap-tools {
     align-self: stretch;
     gap: 6px;
-    margin-top: 9px;
+    margin: 9px -3px -1px;
 
     .overlays {
       gap: 6px;

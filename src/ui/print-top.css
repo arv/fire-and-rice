@@ -7,7 +7,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 14px;
-    min-height: 62px;
+    min-height: var(--bar);
     /* Inside the room the HUD keeps round its edge, not against the
        glass. */
     margin: 0;
@@ -124,12 +124,30 @@
       background: var(--line);
     }
 
-    /* The room kept for a longer number is before it, so that the number
-       stays beside its name. */
-    .stat-value {
+    /* The room kept for a longer number is before its sign, so that the
+       sign stands against its number and the number beside its name: kept
+       between the two, it set the sign nearer the name before it than its
+       own number. The room is in the number's digits, so it is measured in
+       the number's type. */
+    .stat-figure {
+      display: inline-flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: 6px;
+      min-width: calc(19px + 6px + var(--digits) * 1ch);
       font-size: 21px;
       font-weight: 700;
       line-height: 22px;
+    }
+
+    /* A small screen gives the room up (hud.css). */
+    [data-compact] & .stat-figure {
+      min-width: 0;
+    }
+
+    .stat-value {
+      /* Its room is the figure's, above. */
+      min-width: 0;
       text-align: right;
       color: var(--ink);
     }
@@ -213,8 +231,10 @@
     gap: 6px;
     height: 48px;
     box-sizing: border-box;
-    margin: 7px 6px 0 auto;
-    padding: 0 12px 0 10px;
+    /* Its right edge is the minimap's, at the foot of the screen; its keys
+       keep 8px from its edge on every side. */
+    margin: 7px 0 0 auto;
+    padding: 0 7px;
     border-radius: 5px;
 
     button {

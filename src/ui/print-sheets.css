@@ -10,8 +10,41 @@
     padding: 10px;
   }
 
+  /* Beside the column, as far from it as one plate is from another. */
   .offers {
+    left: clamp(0px, 100% - 348px, 330px + var(--between));
     padding: 10px;
+  }
+
+  /* The line that comes and goes is under the controls, its right edge
+     theirs, and out of the column: kept in it, its room was a hole between
+     the orders and the notices under them. Fixed, since the column clips.
+     Its room is kept at the head of the side column instead
+     (print-side.css). A small screen keeps the line in its column: its
+     rows and its room are its own (hud.css). */
+  &:not([data-compact]) .news .notice-line {
+    position: fixed;
+    top: calc(8px + var(--safe-top, 0px) + var(--bar) + var(--between));
+    right: calc(8px + var(--safe-right, 0px));
+
+    > * {
+      justify-self: end;
+    }
+  }
+
+  /* A notice is a card, whose line is its own edge; a plate's frame hangs
+     4px outside it. So the column of cards is 4px the wider on every side:
+     a card's edge is then where a plate's frame is, and a card is as far
+     from the next as a plate is. */
+  .alerts {
+    --sheets: 4px;
+    width: min(338px, 100% + 8px);
+    margin: -4px;
+
+    /* With no card it is no box, and keeps no second gap in the column. */
+    &:not(:has(> *)) {
+      display: none;
+    }
   }
 
   .news .panel {
@@ -101,7 +134,11 @@
     }
   }
 
+  /* As wide as the column of notices under it (alerts.css). */
   .news .mission {
+    box-sizing: border-box;
+    width: 330px;
+    max-width: 100%;
     padding: 13px 16px;
   }
 

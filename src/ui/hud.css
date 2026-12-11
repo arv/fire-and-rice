@@ -347,8 +347,17 @@
   display: flex;
 }
 
+/* The room a figure keeps for more digits (`--digits`, TopBar.tsx), in its
+ * own type. */
 .hud .stat-value {
+  min-width: calc(var(--digits, 0) * 1ch);
   text-align: left;
+}
+
+/* A figure's sign and its number (TopBar.tsx): no box, so they lie in the
+ * figure's own line. */
+.hud .stat-figure {
+  display: contents;
 }
 
 .hud .stat {
