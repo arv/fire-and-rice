@@ -6,7 +6,7 @@ import {WebSocketServer} from 'ws';
 import {logEvent} from './event.ts';
 import {clientFields} from './log.ts';
 import {persistRooms, restorePersistedRooms} from './persist.ts';
-import {logMatchStart, Relay} from './relay.ts';
+import {logMatchStart, MAX_CLIENT_FRAME, Relay} from './relay.ts';
 import {REPLAY_API_PREFIX, handleReplayApi} from './replayApi.ts';
 import {RoomTable, TICK_MS, pumpRoom} from './rooms.ts';
 
@@ -183,15 +183,13 @@ const http = createServer((req, res) => {
   createReadStream(file).pipe(res);
 });
 
-/** The largest frame a client may send. The biggest honest one is a full
- * frame of orders each naming an army; ws would otherwise take 100 MB. */
-const MAX_CLIENT_FRAME = 256 * 1024;
-
 // No permessage-deflate: at 20 Hz of small binary frames the zlib contexts
 // cost far more in CPU and per-socket memory than the bytes they save.
 const wss = new WebSocketServer({
   server: http,
   perMessageDeflate: false,
+  // relay.ts's limit, held here by ws itself, which would otherwise take a
+  // 100 MB frame before the relay could look at it.
   maxPayload: MAX_CLIENT_FRAME,
 });
 wss.on('error', err => console.error('[serf] websocket server error:', err));

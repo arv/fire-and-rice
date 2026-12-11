@@ -84,6 +84,12 @@ export interface RelayHost {
   seatsChanged?(room: Room): void;
 }
 
+/** The largest frame a client may send. The biggest honest one is a full
+ * frame of orders each naming an army. The Node server has ws enforce it
+ * (index.ts); the relay checks it again for hosts whose sockets do not. A
+ * text frame is measured in characters, which at most triples in bytes. */
+export const MAX_CLIENT_FRAME = 256 * 1024;
+
 /** Minimum gap between {t:'list'} requests on one socket. The menu polls at
  * 3s; this only bites on a client that is misbehaving. */
 const LIST_MIN_GAP_MS = 1000;
@@ -168,6 +174,9 @@ export class Relay {
    * an error message and the connection. */
   message(conn: Conn, data: string | Uint8Array): void {
     try {
+      if (data.length > MAX_CLIENT_FRAME) {
+        throw new Error('frame too large');
+      }
       if (typeof data === 'string') {
         this.#lobby(conn, JSON.parse(data) as ClientLobbyMsg);
       } else {
@@ -536,6 +545,22 @@ export class Relay {
     const conns = room.seats.map(s => s.ws);
     const settle = (begun: Begun): void => {
       this.#starting.delete(room);
+      // Someone left while the match was being handed over: they would
+      // never be told their seat, and their village would stand in the
+      // match with nobody to come back for it. So the table goes back to
+      // gathering without them, and the host starts again. The room object
+      // already made is never reached, and sweeps itself as any room
+      // nobody comes to.
+      const gone = room.seats.filter(s => s.kind === 'human' && !s.connected);
+      if (begun.route !== undefined && gone.length > 0) {
+        for (const s of gone) this.table.removeSeat(room, s);
+        console.warn(
+          `[serf] room ${room.code}: ${gone.length} left during the start; back to the lobby`,
+        );
+        this.#broadcastRoomState(room);
+        this.table.deleteRoomIfDead(room);
+        return;
+      }
       for (const s of room.seats) {
         if (s.kind === 'human' && s.connected && s.ws) {
           sendJson(s.ws, {
