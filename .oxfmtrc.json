@@ -11,5 +11,10 @@
     "partitionByNewline": true
   },
   "sortPackageJson": true,
-  "ignorePatterns": ["**/*.md", "**/*.map.json", "synty/**"]
+  "ignorePatterns": [
+    "**/*.md",
+    "**/*.map.json",
+    "synty/**",
+    "server/worker/worker-configuration.d.ts"
+  ]
 }

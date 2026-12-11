@@ -39,18 +39,17 @@ import {
   walkableTilesNear,
   type World,
 } from '../../src/sim/world.ts';
-import {roomFromRecord, roomToRecord} from './persist.ts';
+import {roomFromRecord, roomToRecord} from './roomRecord.ts';
 import {
-  TICK_MS,
-  addSeat,
-  createRoom,
   pumpRoom,
   queueCommands,
-  startMatch,
   type Room,
+  RoomTable,
+  TICK_MS,
 } from './rooms.ts';
 import {SeatView, recomputeVision, sendInit} from './sync.ts';
 
+const table = new RoomTable();
 const args = new Map(
   process.argv.slice(2).map(a => {
     const [key, value] = a.replace(/^--/, '').split('=');
@@ -173,7 +172,7 @@ function countingSocket(wire: Wire): WebSocket {
 }
 
 function busyRoom(n: number): {room: Room; wires: Wire[]} {
-  const room = createRoom('closed', {
+  const room = table.createRoom('closed', {
     ai: 0,
     seed: 100 + n,
     size: PLAY,
@@ -183,9 +182,9 @@ function busyRoom(n: number): {room: Room; wires: Wire[]} {
   for (let i = 0; i < SEATS; i++) {
     const wire: Wire = new Map();
     wires.push(wire);
-    addSeat(room, 'human', countingSocket(wire));
+    table.addSeat(room, 'human', countingSocket(wire));
   }
-  startMatch(room);
+  table.startMatch(room);
   // The towns in place of the match that was started.
   room.world = fourTowns(5 + n);
   room.replay = undefined;

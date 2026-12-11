@@ -9,6 +9,9 @@ dist/
 # local room persistence (the deploy uses a Railway volume instead)
 server/.data/
 
+# wrangler dev's local Durable Object storage and build output
+.wrangler/
+
 # build artifacts — sources are TypeScript only
 *.js
 *.js.map

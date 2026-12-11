@@ -37,17 +37,16 @@ import {forgePlan} from '../../src/sim/systems/smithing.ts';
 import {getSlice} from '../../src/sim/systems/system.ts';
 import {placeBuilding, spawnUnit, type Building} from '../../src/sim/world.ts';
 import {
-  addSeat,
-  createRoom,
   pumpRoom,
   queueCommands,
-  startMatch,
-  TICK_MS,
   type Room,
+  RoomTable,
   type Seat,
+  TICK_MS,
 } from './rooms.ts';
 import {recomputeVision, sendInit} from './sync.ts';
 
+const table = new RoomTable();
 /** Kinds known to leak, and so expected to fail until fixed (each fix
  * removes its entry). */
 const KNOWN_LEAKS = new Set<string>();
@@ -70,7 +69,7 @@ interface World1 {
 /** A match with one human, an ashigaru of theirs by their headquarters, and
  * the rival's headquarters out of sight. */
 function match(): World1 {
-  const room = createRoom('closed', {
+  const room = table.createRoom('closed', {
     ai: 1,
     seed: 7,
     size: DEFAULT_MAP_SIZE,
@@ -82,8 +81,8 @@ function match(): World1 {
     send: (f: Uint8Array) => frames.push(f.slice()),
     terminate: () => {},
   } as unknown as WebSocket;
-  const seat = addSeat(room, 'human', ws);
-  startMatch(room);
+  const seat = table.addSeat(room, 'human', ws);
+  table.startMatch(room);
   const world = room.world!;
   const home = [...world.buildings.values()].find(b => b.owner === 0)!;
   const keep = [...world.buildings.values()].find(

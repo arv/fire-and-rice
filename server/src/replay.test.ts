@@ -13,20 +13,19 @@ import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
 import {deserializeWorld, serializeWorld} from '../../src/sim/save.ts';
 import {tickWorld, type PlayerCommand} from '../../src/sim/tick.ts';
 import type {World} from '../../src/sim/world.ts';
-import {roomFromRecord, roomToRecord} from './persist.ts';
+import {roomFromRecord, roomToRecord} from './roomRecord.ts';
 import {
-  TICK_MS,
-  addSeat,
-  createRoom,
   pumpRoom,
   queueCommands,
   recordChat,
   replayFor,
-  startMatch,
   type Room,
+  RoomTable,
   type Seat,
+  TICK_MS,
 } from './rooms.ts';
 
+const table = new RoomTable();
 /** Pump exactly `ticks` ticks, one per call, on the room's own clock. */
 function advance(room: Room, ticks: number): void {
   for (let i = 0; i < ticks; i++) {
@@ -99,9 +98,13 @@ describe('server replay recording', () => {
    * from a cache is what a fresh build would give.
    */
   it('replays a four-seat match that built things across a restart', () => {
-    const room = createRoom('closed', {ai: 0, seed: 5150, difficulty: 'hard'});
-    for (let i = 0; i < 4; i++) addSeat(room, 'human', null);
-    startMatch(room);
+    const room = table.createRoom('closed', {
+      ai: 0,
+      seed: 5150,
+      difficulty: 'hard',
+    });
+    for (let i = 0; i < 4; i++) table.addSeat(room, 'human', null);
+    table.startMatch(room);
     for (const seat of room.seats) {
       order(room, seat, buildNearby(room.world!, seat.playerId));
       advance(room, 1);
@@ -132,14 +135,14 @@ describe('server replay recording', () => {
   }, 120_000);
 
   it('is withheld while the match is undecided', () => {
-    const room = createRoom('closed', {
+    const room = table.createRoom('closed', {
       ai: 1,
       seed: 555,
       size: DEFAULT_MAP_SIZE,
       difficulty: 'normal',
     });
-    const seat = addSeat(room, 'human', null);
-    startMatch(room);
+    const seat = table.addSeat(room, 'human', null);
+    table.startMatch(room);
     advance(room, 20);
     expect(replayFor(room, seat)).toBeNull();
   });
@@ -149,16 +152,16 @@ describe('server replay recording', () => {
     // the whole world at every tick, so a replay handed to a beaten player
     // while their rivals play on is a maphack by proxy — their game being
     // over is not the game being over.
-    const room = createRoom('closed', {
+    const room = table.createRoom('closed', {
       ai: 0,
       seed: 21,
       size: DEFAULT_MAP_SIZE,
       difficulty: 'normal',
     });
-    const winner = addSeat(room, 'human', null);
-    addSeat(room, 'human', null);
-    const fallen = addSeat(room, 'human', null);
-    startMatch(room);
+    const winner = table.addSeat(room, 'human', null);
+    table.addSeat(room, 'human', null);
+    const fallen = table.addSeat(room, 'human', null);
+    table.startMatch(room);
     advance(room, 50);
     // Seat 2's castle falls; seats 0 and 1 fight on, so the match is
     // still undecided — victory waits for a single banner.
@@ -176,17 +179,17 @@ describe('server replay recording', () => {
   });
 
   it('records what the table said under the tick it was said on', () => {
-    const room = createRoom('closed', {
+    const room = table.createRoom('closed', {
       ai: 0,
       seed: 77,
       size: DEFAULT_MAP_SIZE,
       difficulty: 'normal',
     });
-    const host = addSeat(room, 'human', null);
-    const ally = addSeat(room, 'human', null);
+    const host = table.addSeat(room, 'human', null);
+    const ally = table.addSeat(room, 'human', null);
     // Said in the lobby: not part of the match, so not in its replay.
     recordChat(room, host.playerId, 'ready?');
-    startMatch(room);
+    table.startMatch(room);
     advance(room, 30);
     recordChat(room, host.playerId, 'raid on the east road');
     advance(room, 20);
@@ -211,14 +214,14 @@ describe('server replay recording', () => {
   });
 
   it('reproduces the pumped match without re-running the AI', () => {
-    const room = createRoom('closed', {
+    const room = table.createRoom('closed', {
       ai: 1,
       seed: 900,
       size: DEFAULT_MAP_SIZE,
       difficulty: 'normal',
     });
-    const seat = addSeat(room, 'human', null);
-    startMatch(room);
+    const seat = table.addSeat(room, 'human', null);
+    table.startMatch(room);
     // A brain that gives an order now and then, standing in for wave 3's.
     room.ai = new AiSeats(room.world!, player => ({
       playerId: player.id,
@@ -271,14 +274,14 @@ describe('server replay recording', () => {
   });
 
   it('carries the log across a same-version restore, whole match intact', () => {
-    const room = createRoom('closed', {
+    const room = table.createRoom('closed', {
       ai: 1,
       seed: 4141,
       size: DEFAULT_MAP_SIZE,
       difficulty: 'normal',
     });
-    const seat = addSeat(room, 'human', null);
-    startMatch(room);
+    const seat = table.addSeat(room, 'human', null);
+    table.startMatch(room);
     advance(room, 60);
     order(room, seat, {kind: CommandKind.surrender});
     advance(room, 60);
@@ -316,14 +319,14 @@ describe('server replay recording', () => {
   });
 
   it('rebases onto the snapshot when the version changed across the deploy', () => {
-    const room = createRoom('closed', {
+    const room = table.createRoom('closed', {
       ai: 1,
       seed: 660,
       size: DEFAULT_MAP_SIZE,
       difficulty: 'normal',
     });
-    const seat = addSeat(room, 'human', null);
-    startMatch(room);
+    const seat = table.addSeat(room, 'human', null);
+    table.startMatch(room);
     advance(room, 80);
     order(room, seat, {kind: CommandKind.surrender});
     advance(room, 40);

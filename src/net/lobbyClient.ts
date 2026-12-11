@@ -13,7 +13,10 @@
 import {createSignal, type Accessor} from 'solid-js';
 import {
   defaultLobbyConfig,
+  matchRelayUrl,
   MAX_SEATS,
+  RELAY_PATH,
+  relayEndpoint,
   sanitizeLobbyConfig,
   type ClientLobbyMsg,
   type LobbyConfig,
@@ -104,20 +107,22 @@ function allowedRelay(raw: string): boolean {
 export function relayUrl(search: string): string {
   const params = new URLSearchParams(search);
   const fromParam = params.get('relay');
-  if (fromParam && allowedRelay(fromParam)) return fromParam;
+  if (fromParam && allowedRelay(fromParam)) return relayEndpoint(fromParam);
   if (fromParam)
     console.warn(
       '[lobby] ignoring ?relay= pointing off this origin:',
       fromParam,
     );
   const fromEnv = import.meta.env.VITE_RELAY_URL as string | undefined;
-  if (fromEnv) return fromEnv;
+  if (fromEnv) return relayEndpoint(fromEnv);
   // Production is served by the game's own server: same origin, same port,
-  // upgraded in place. Dev runs vite and the server side by side.
+  // upgraded in place. Dev runs vite and the server side by side. The path
+  // is what the Worker routes on (the Node server answers on any path); it
+  // keeps the relay apart from the game's own pages.
   if (import.meta.env.PROD) {
-    return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`;
+    return `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${RELAY_PATH}`;
   }
-  return `ws://${location.hostname}:8787`;
+  return `ws://${location.hostname}:8787${RELAY_PATH}`;
 }
 
 function parse(data: unknown): ServerLobbyMsg | null {
@@ -194,6 +199,8 @@ export interface SeatStash {
   token: string;
   playerId: number;
   seats: {kind: SeatKind}[];
+  /** Where the match is played, when 'begin' named a room of its own. */
+  room?: string;
 }
 
 /** One store, one guard: where site data is blocked, touching storage
@@ -259,9 +266,10 @@ export function runLobby(
   ui: LobbyUi,
 ): Promise<LobbyResult> {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url);
     const isHost = req.mp === 'new';
     const stash = isHost ? null : seatIn(req.mp);
+    // A stashed seat knocks where its match is played.
+    const ws = new WebSocket(stash ? matchRelayUrl(url, stash.room) : url);
     /** Done with this socket: nothing it says matters any more. */
     let over = false;
 
@@ -322,10 +330,11 @@ export function runLobby(
       token: string,
       playerId: number,
       seats: {kind: SeatKind}[],
+      room: string | undefined,
     ): void => {
       finish();
       resolve({
-        net: {relayUrl: url, token, playerId},
+        net: {relayUrl: matchRelayUrl(url, room), token, playerId},
         seats,
         myPlayerId: playerId,
       });
@@ -371,14 +380,15 @@ export function runLobby(
             token: msg.token,
             playerId: msg.playerId,
             seats: msg.seats,
+            ...(typeof msg.room === 'string' ? {room: msg.room} : {}),
           };
           stashWrite('session', seat);
           stashWrite('local', seat);
-          begin(msg.token, msg.playerId, msg.seats);
+          begin(msg.token, msg.playerId, msg.seats, seat.room);
           return;
         }
         case 'rejoined':
-          if (stash) begin(stash.token, msg.playerId, msg.seats);
+          if (stash) begin(stash.token, msg.playerId, msg.seats, stash.room);
           return;
         case 'error':
           if (!stash) {

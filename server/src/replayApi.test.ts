@@ -12,8 +12,8 @@ import {
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
 import * as CommandKind from '../../src/sim/ids/commandKindEnum.ts';
 import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
+import {setLogSink} from './event.ts';
 import {setGeoLookup} from './geo.ts';
-import {setLogSink} from './log.ts';
 import {REPLAY_API_PREFIX, handleReplayApi} from './replayApi.ts';
 import {MAX_UPLOAD_BYTES, resetUploadBudgets} from './replayUploads.ts';
 

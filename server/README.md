@@ -50,6 +50,37 @@ towns over as they find them.
 Single player does the same thing inside its own worker. Neither holds a
 replica world, and there is no AI-specific netcode.
 
+## Cloudflare (Worker + Durable Objects)
+
+The same relay (`src/relay.ts`) also runs on Cloudflare, in `worker/`:
+
+- **The game** is static assets (`../dist`); `public/_headers` gives it the
+  cross-origin isolation the Node server sets by hand.
+- **`/relay`** goes to the one lobby object (`worker/lobbyObject.ts`): the
+  room list, gathering tables, chat, settings.
+- **At the word go** the lobby creates a room object of the match's own
+  (`worker/roomObject.ts`) in the region nearest the players
+  (`worker/region.ts`: the region that keeps the farthest player closest).
+  `begin` tells the clients its id, and their match sockets go to
+  `/relay/room/<id>`.
+- **There is no SIGTERM.** A deploy resets every object with no warning, so
+  a room object writes its match into its own storage every ten seconds and
+  whenever a seat comes or goes, and comes back from that copy. An empty
+  room is deleted by an alarm five minutes after its last player left.
+
+```sh
+pnpm --dir server worker                # wrangler dev on :8787, next to `pnpm dev`
+node tools/deploy/cloudflare.mjs        # check the bundle (after `pnpm build`)
+node tools/deploy/cloudflare.mjs --go   # deploy
+```
+
+`pnpm --dir server worker:types` regenerates `worker/worker-configuration.d.ts`
+after a change to `wrangler.jsonc`.
+
+Not ported yet: the replay shelf (`/api/`, off during the rebuild anyway)
+and the `page_view` line, which the Node server writes when it serves the
+document and which static assets never reach the Worker for.
+
 ## Deploy (Railway — one service)
 
 Deploy the repo root as a single service:
