@@ -341,9 +341,10 @@ export async function runMatch(
       );
     };
     publishOwned();
-    /** The seat may build a rice paddy and has placed none. */
-    const needsPaddy = (): boolean =>
-      missionAllows(mission()?.id ?? -1, BuildingTypeId.ricePaddy) &&
+    /** The seat may build a rice paddy in this mission (-1: none) and has
+     * placed none. */
+    const needsPaddy = (missionId: number): boolean =>
+      missionAllows(missionId, BuildingTypeId.ricePaddy) &&
       ![...mirror.buildings.values()].some(
         b => b.owner === myPlayerId() && b.type === BuildingTypeId.ricePaddy,
       );
@@ -616,10 +617,12 @@ export async function runMatch(
       view.setDebugOverlay(msg.debug ?? null);
       audio.structural(msg);
       batch(() => {
+        // The first frame brings the mission with it: ask of that one.
+        const missionId = (msg.mission ?? mission())?.id ?? -1;
         const planting = plantingAlert(
           lastTick,
           msg.tick,
-          needsPaddy(),
+          needsPaddy(missionId),
           homeSpot(),
         );
         if (planting) postAlert(planting);
