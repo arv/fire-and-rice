@@ -27,10 +27,7 @@ const relay = new Relay(table, {
   lobby: true,
   begin(room, conns) {
     table.startMatch(room);
-    logMatchStart(room, table, {
-      conn: conns[0]?.id,
-      ip: conns[0]?.client.ip,
-    });
+    logMatchStart(room, {conn: conns[0]?.id, ip: conns[0]?.client.ip}, table);
     return {seats: room.seats.map(s => ({kind: s.kind}))};
   },
 });

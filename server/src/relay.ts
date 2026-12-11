@@ -102,21 +102,23 @@ export function sendJson(ws: SeatSocket, msg: ServerLobbyMsg): void {
   ws.send(JSON.stringify(msg));
 }
 
-/** The 'match_start' line, written where the world is built. */
+/** The 'match_start' line, written where the world is built. `table`, for
+ * a host that plays many matches, adds how many it has started; a room
+ * object only ever starts one, so it passes none. */
 export function logMatchStart(
   room: Room,
-  table: RoomTable,
   fields: Record<string, unknown> = {},
+  table?: RoomTable,
 ): void {
   const humans = room.seats.filter(s => s.kind === 'human').length;
-  const stats = table.serverStats();
+  const stats = table?.serverStats();
   // Off the built world, not off the lobby's config: an unknown tier or
   // playbook name is resolved when the world is made, and the line must
   // say what is being played.
   const played = matchSummary(room);
   logEvent(
     'match_start',
-    `match #${stats.matchesStarted} started in room ${room.code}: ` +
+    `${stats ? `match #${stats.matchesStarted}` : 'match'} started in room ${room.code}: ` +
       `${humans} human(s), ${room.seats.length - humans} ai`,
     {
       ...fields,
@@ -129,8 +131,9 @@ export function logMatchStart(
       size: room.world!.map.play,
       difficulty: played.difficulty,
       // Since this host booted — the log is the durable count.
-      matchesStarted: stats.matchesStarted,
-      runningRooms: stats.running,
+      ...(stats
+        ? {matchesStarted: stats.matchesStarted, runningRooms: stats.running}
+        : {}),
     },
   );
 }

@@ -82,6 +82,8 @@ export class RoomObject extends DurableObject<Env> {
   #room: Room | undefined;
   #clock: ReturnType<typeof setInterval> | undefined;
   #lastSaveMs = 0;
+  /** The world tick the last save wrote down. */
+  #lastSaveTick = -1;
   /** Whether the snapshot taken since the match was decided is written, so
    * the decision itself is never what a reset loses. */
   #savedDecided = false;
@@ -114,7 +116,7 @@ export class RoomObject extends DurableObject<Env> {
     // A room nobody reaches is swept like any other.
     this.#table.deleteRoomIfDead(room);
     this.#room = room;
-    logMatchStart(room, this.#table, {region: init.region ?? null});
+    logMatchStart(room, {region: init.region ?? null});
     await this.#save();
     await this.#scheduleSweep(room);
     this.#run();
@@ -143,8 +145,12 @@ export class RoomObject extends DurableObject<Env> {
       await this.#scheduleSweep(room);
       return;
     }
+    // Nothing may write the room back after it is deleted: the clock
+    // stops, a save already under way lands first, and any later one finds
+    // no room to write.
     this.#stop();
     this.#room = undefined;
+    await this.#saving;
     await this.ctx.storage.deleteAll();
     console.log(`[serf] room ${room.code} swept`);
   }
@@ -211,7 +217,10 @@ export class RoomObject extends DurableObject<Env> {
       const decided = room.world?.outcome.state === MatchState.over;
       if (
         (decided && !this.#savedDecided) ||
-        now - this.#lastSaveMs >= SAVE_EVERY_MS
+        // Only when the world has moved: a decided match, or one whose
+        // clock is stalled, has nothing new to write down.
+        (now - this.#lastSaveMs >= SAVE_EVERY_MS &&
+          room.world?.tick !== this.#lastSaveTick)
       ) {
         if (decided) this.#savedDecided = true;
         void this.#save();
@@ -264,6 +273,7 @@ export class RoomObject extends DurableObject<Env> {
     const room = this.#room;
     if (!room) return;
     this.#lastSaveMs = Date.now();
+    this.#lastSaveTick = room.world?.tick ?? -1;
     let record: PersistedRoom | undefined;
     try {
       record = roomToRecord(room);
@@ -276,10 +286,9 @@ export class RoomObject extends DurableObject<Env> {
     const parts = Math.ceil(bytes.byteLength / PART_BYTES);
     const entries: Record<string, unknown> = {};
     for (let i = 0; i < parts; i++) {
-      entries[partKey(i)] = bytes.subarray(
-        i * PART_BYTES,
-        (i + 1) * PART_BYTES,
-      );
+      // A copy, not a view: storage clones a view's whole buffer, so
+      // every part would hold the entire snapshot.
+      entries[partKey(i)] = bytes.slice(i * PART_BYTES, (i + 1) * PART_BYTES);
     }
     const head: SnapshotHead = {
       version: 1,

@@ -104,7 +104,10 @@ export function matchRelayUrl(
   room: string | undefined,
 ): string {
   if (room === undefined || !/^[0-9a-f]{64}$/.test(room)) return relayUrl;
-  return `${relayUrl.replace(/\/+$/, '')}/room/${room}`;
+  // Onto the path, wherever a query or fragment sits after it.
+  const url = new URL(relayUrl);
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}/room/${room}`;
+  return url.href;
 }
 
 /** Seats at the table, people and computers together. */

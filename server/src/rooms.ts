@@ -250,6 +250,9 @@ export function pumpRoom(room: Room, nowMs: number): void {
   if (world.outcome.state === MatchState.over) return;
   const target = Math.floor((nowMs - room.matchStartMs) / TICK_MS);
   if (target <= world.tick) return;
+  // In a Worker the clock stands still while code runs, so this reads 0
+  // there and the slow-pump warning never fires: Cloudflare's own CPU
+  // metrics are the measure of a room object.
   const startedAt = performance.now();
 
   const ticks = Math.min(target - world.tick, MAX_CATCHUP);
