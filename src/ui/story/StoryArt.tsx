@@ -89,34 +89,54 @@ function trail(points: readonly Pt[]): string {
   return d;
 }
 
-/** The ways the story walks, on the picture's roads (picture pixels). */
+/** The ways the story walks, traced along the picture's roads where it has
+ * them (picture pixels). From Kurose the road runs into the hills and stops,
+ * so the way crosses them to the hollow. */
 const KUROSE_HOLLOW: readonly Pt[] = [
-  [335, 238],
-  [430, 262],
-  [470, 318],
-  [560, 388],
-  [680, 448],
-  [790, 498],
+  [330, 240],
+  [392, 248],
+  [432, 262],
+  [440, 300],
+  [462, 330],
+  [500, 346],
+  [560, 380],
+  [640, 425],
+  [720, 475],
+  [790, 515],
 ];
 const HOLLOW_PASS: readonly Pt[] = [
-  [805, 505],
-  [860, 560],
-  [962, 505],
-  [1000, 422],
-  [1060, 370],
-  [1200, 320],
-  [1310, 255],
-  [1368, 200],
+  [820, 535],
+  [855, 555],
+  [870, 578],
+  [910, 582],
+  [950, 565],
+  [968, 530],
+  [990, 480],
+  [1000, 432],
+  [1040, 400],
+  [1110, 370],
+  [1180, 350],
+  [1230, 330],
+  [1262, 290],
+  [1292, 250],
+  [1322, 225],
+  [1370, 195],
 ];
 const HOLLOW_HINOKI: readonly Pt[] = [
-  [800, 510],
-  [852, 566],
-  [750, 600],
-  [620, 640],
-  [540, 700],
-  [470, 742],
-  [405, 728],
+  [820, 535],
+  [855, 555],
+  [860, 575],
+  [835, 592],
+  [790, 605],
+  [720, 620],
+  [640, 648],
+  [590, 668],
+  [555, 695],
+  [525, 725],
+  [480, 748],
+  [430, 745],
 ];
+/** Kurose again: no road, so up the coastal plain. */
 const HINOKI_KUROSE: readonly Pt[] = [
   [345, 722],
   [282, 640],
