@@ -605,7 +605,7 @@ export const SOUNDS = [
   {
     id: 'offer',
     name: 'News: a choice waits',
-    when: 'Policies open to you, or a lord offers submission',
+    when: 'Policies open to you, a lord offers submission, or the story goes on',
     group: 'notice',
     level: 0.4,
     seconds: 1.6,
