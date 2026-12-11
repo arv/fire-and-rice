@@ -10,7 +10,7 @@
 //   node tools/ui/shiftCheck.mjs [case-name-substring ...]
 //
 // BASE is the dev server (default http://localhost:5173/). LOOK is the HUD's
-// look (float, the default, scroll or lacquer). SHIFT_OUT is where
+// look (float, the default, or print). SHIFT_OUT is where
 // the report (shift-check.json) and a screenshot of each case go (default:
 // the system's temporary folder). Needs Playwright where Node can find it,
 // and the art (synty/): the match does not start without it.
@@ -46,8 +46,8 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({viewport: {width: 1280, height: 800}});
 await page.addInitScript(probe);
-// The HUD's look (src/ui/viewSettings.ts): LOOK=float (the default), scroll
-// or lacquer.
+// The HUD's look (src/ui/viewSettings.ts): LOOK=float (the default) or
+// print.
 if (process.env.LOOK) {
   await page.addInitScript(look => {
     localStorage.setItem('serf-view', JSON.stringify({look}));

@@ -135,8 +135,8 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     The build menu is two lines of bare buttons over the bottom edge, the
     categories and the open one's buildings, each pushed along with a
     finger; a building's is its name and its price, or what would open it.
-    The painted scroll and black lacquer keep their cards there, each as
-    wide as its words and a little lower than on a large screen.
+    The woodblock print keeps its cards there, each as wide as its words
+    and a little lower than on a large screen.
     A building a mission leaves out is not in its line at all, where the
     palette of a large screen keeps its place. A category it leaves out
     stays in the line, unlit and not to be opened, and says "Not in this
@@ -180,126 +180,27 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
     in any state tried (idle, a squad, a building, the build sheet, placing,
     the windows, the menu, a briefing).
 
-## The painted scroll
+## Two looks
 
-The match has a second look, chosen under Interface in the settings
-(`viewSettings.ts`, `look: 'scroll'`): ink on cream paper, and one vermilion.
-`Hud.tsx` writes the choice on its root as `data-look`, and every rule of the
-look is under `.hud[data-look='scroll']` in `scroll.css` and the four sheets
-it brings in (`scroll-top.css`, `scroll-side.css`, `scroll-bottom.css`,
-`scroll-sheets.css`). The floating look reads none of them, and the start
-menu and the map editor are outside `.hud`. Other sheets load after these, so
-a rule there wins by naming more, never by coming later.
+The match is offered in two looks, chosen under Interface in the settings
+(`viewSettings.ts`, `look`), and no more (Erik, 2026-12-11: "There should
+only be 2 different options for the UI"):
 
-- **Tokens.** The look sets the inks again (`--ink`, `--faint`, `--paper`,
-  `--accent`, `--warn` and the rest), on `.hud` and once more on what the
-  lacquer look calls paper (a notice, a tooltip), which sets them on itself.
-- **Paper.** Every panel is a plain sheet: `art/scroll/deckle.svg` as a
-  border image hung 6px outside the box (`tear.svg` for a notice), a light
-  lip along its top, a soft shadow. The two rollers of the top strip are the
-  only wood.
-- **Ink.** Rules are brushed strokes (`rule.svg`, `vrule.svg`); a title has
-  a short flick under it (`flick.svg`); a button's outline is `box.svg` as a
-  border image, and what is pressed, or the one to press, is `block.svg`
-  with the paper's colour written on it. A bar is one dry stroke
-  (`tail.svg`) over a faint line. What destroys is ink, not red.
-- **Vermilion** is for warnings, the stamp of a building's trouble
-  (`stamp.svg`), the seal on a chosen policy (`seal.svg`) and the sun in the
-  season's ring (`enso.svg` as a mask over a conic gradient that follows
-  `--p`).
-- **Type.** `--display`, `--text` and `--label` name the faces the design
-  was drawn with first (Zen Antique, Shippori Mincho B1, Zen Kaku Gothic
-  New). Their Latin subsets are in `public/fonts` and declared in
-  `index.html`; none is preloaded, so they load only when this look is
-  worn. A system Mincho and Nunito follow them in the stack.
-- **Icons.** `brushIcons.ts` has a brush-drawn shape for every glyph and
-  every good. `mount.tsx` wraps the HUD in `<BrushIcons>` (a Solid context
-  in `icons.tsx`), and `Glyph` and `GoodIcon` draw the brushed shape while
-  the look is on. Outside that provider, and in the floating look, they draw
-  as they always did.
-- **The build menu.** Each building is a card: a box inked by hand with its
-  name over its price or what would open it, and no picture. Under the
-  pointer a card is washed and lifts; in hand it is a block of ink; one not
-  to be had yet has a faint line for a box.
-- **Markup.** One addition: a figure of the top bar carries a short name
-  (`.stat-label`, `hidden` and `aria-hidden`) that only this look shows
-  under the number.
+- **Floating** (`float`, the default): the 3D view with its own lights and
+  filters, and the HUD's words floating on the map (`float.css`).
+- **Woodblock print** (`print`): the view in flat shaders
+  (`render/printLook.ts`) and the HUD in the woodblock art (below).
 
-## Black lacquer
-
-The third look (`look: 'lacquer'`, "Black lacquer" in the settings): every
-group of controls is a made thing of black lacquer, with the depth of the
-material and a few gilt features, so that it reads over bright grass and
-snow. Every rule of it is under `.hud[data-look='lacquer']` in `lacquer.css`
-and the four sheets it brings in (`lacquer-top.css`, `lacquer-side.css`,
-`lacquer-bottom.css`, `lacquer-sheets.css`); the other two looks read none of
-them. Two earlier forms were turned down, and it stays between them: fittings
-and pattern on every edge were too busy, and a flat plate with one hairline
-was too plain.
-
-- **Tokens.** The look sets the theme's own tokens again (`--ink`, `--faint`,
-  `--lacquer`, `--edge`, `--line`, `--well`, `--raised`, `--accent`, `--warn`
-  and the paper ones), on `.hud` and once more on what the base theme calls
-  paper. It adds the inks `--gold`, `--gold-lit`, `--title`, `--on-gold` and
-  `--soft`, and the makes `--plate`, `--plate-edge`, `--key`, `--key-edge`,
-  `--key-down`, `--leaf-fill` and `--leaf-edge`. Most of the look is these,
-  not rules for each panel.
-- **The plate.** A body from brown-black to black, a band of sheen along its
-  top, a warm light from the upper left, a bevel (light upper edge, dark
-  lower), a worn red-brown edge outside and a shadow. A large plate (the
-  selected building, the build menu, the minimap, a window, the policies, a
-  dialog, an offer, a mission) is framed twice: a dark edge, and a gilt
-  hairline 4px inside it. A plate that wears more says so in `--plate-body`
-  or `--plate-line`, which the one plate rule reads. A notice, a tooltip, a
-  mission's orders and an offer are plates too: nothing is paper in this
-  look, and no seal is stamped.
-- **What is gilt.** Few things, each on purpose. The season's medallion at
-  the head of the top bar, whose rim fills as the season runs. The band at
-  the head of a titled plate, with a small mark (`art/lacquer/mon.svg`)
-  before the title and a gilt rule under it. The open tab of the build menu.
-  Gold dust (`art/lacquer/dust.svg`) in the bottom right corner of a window,
-  the policies and a dialog only. No pattern across a plate and no fitting
-  on a corner.
-- **The top bar.** Not a strip from side to side: what the match tells is
-  one plate, rounded at its head round the medallion, and what it is pressed
-  for is another at the far end. A number is larger and bolder than the name
-  after it. Below 1250px of width the names are left off.
-- **Keys.** A button is raised lacquer with a gilt edge and sinks when
-  pressed. What is on, or the one to press, is gold leaf with dark words.
-  Pause and the paces are one row of keys joined edge to edge. A row in a
-  list (the menu, orders, goods, a notice) is words alone, washed under the
-  pointer. What destroys has vermilion words and a vermilion edge.
-- **The build menu.** Its categories are words over a faint rule, the open one gold with a gilt bar under it. Each
-  building is a key with its name and its price (or what would open it), in
-  one row of cards of one size; the plate is as wide as the longest row.
-  Under the pointer a card is lit and rises. There are
-  no pictures of the buildings in this look. The one in hand is gold leaf; one
-  not to be had yet is the same key, dimmed.
-- **Bars.** A recessed well with a gilt cap at each end; the fill is gilt
-  with a light along its top.
-- **Notices and tooltips.** Small plates with a tab of coloured lacquer at
-  the left for the kind: vermilion for trouble (a warning notice, a tooltip
-  with a note), gold for the rest.
-- **Ink.** Cream to read, a quieter cream to explain, small capitals for a
-  section's label. Gold for titles, icons and fills. Vermilion for a warning
-  and for what destroys. Every ink is at least 4.5:1 on the lightest part of
-  what it is written on.
-- **Type.** Titles in Shippori Mincho B1 800, gold, pressed a little into the
-  lacquer; everything read in Fira Sans Condensed at 15px, since the whole
-  HUD is drawn at three quarters.
-- **Icons.** The stroked glyphs, as in the floating look; the brushed set
-  stays with the painted scroll.
-- **Minimap.** The default painter, in a recessed well lined with gilt on its
-  own framed plate; its keys stand along the foot, the two overlays written
-  out from their labels.
+`Hud.tsx` writes the choice on its root as `data-look`. A look saved before
+these two were the only ones (the painted scroll, black lacquer, both taken
+out) reads as the default.
 
 ## The woodblock print look
 
-A fourth look, "Woodblock print" (`print` in `viewSettings.ts`, offered in
-Settings), after an Edo print in Hiroshige's manner (Erik, 2026-12-11: "Make
-the menu and the UI elements use block art."). `print.css` and its four
-sheets lay the match out exactly as black lacquer does (the boxes measure the
-same, to the pixel) and ink it again: indigo plates shaded as a printer
+The second look, "Woodblock print" (`print` in `viewSettings.ts`, offered
+in Settings), after an Edo print in Hiroshige's manner (Erik, 2026-12-11:
+"Make the menu and the UI elements use block art."). `print.css` and its four
+sheets lay the match out in plates and ink it: indigo plates shaded as a printer
 shades a block (darker at the head), the grain of the wood in them, a
 hand-cut paper line a hand's width inside the edge and, on the large plates,
 a thin vermilion rule inside that; keys are a lighter block of the indigo;
@@ -315,5 +216,5 @@ takes the look's materials from `print-tokens.css`, loaded once from each
 screen's script, never with `@import`, so that a copy loaded later cannot
 undo what a screen says of its own (the menu's vermilion chosen, its indigo
 plates); the match, the editor and the shelf take its paper inks too. Their boxes measure what
-they do in every other look: what is read there keeps its face, since it
+they do in the floating look: what is read there keeps its face, since it
 sizes their keys, and only titles and section labels take the print's.

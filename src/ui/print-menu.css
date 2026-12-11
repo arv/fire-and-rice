@@ -319,7 +319,7 @@
       --soft: #2c3862;
       --faint: #2c3862;
       color: var(--ink);
-      /* Larger and heavier type, in the box the other looks have. */
+      /* Larger and heavier type, in the box the floating look has. */
       height: 72px;
       box-sizing: border-box;
       justify-content: center;

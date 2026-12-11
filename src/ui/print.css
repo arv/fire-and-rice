@@ -1,9 +1,7 @@
-/* The woodblock print: the match's fourth look (viewSettings.ts, `look`),
+/* The woodblock print: the match's second look (viewSettings.ts, `look`),
  * after an Edo print in Hiroshige's manner. Everything here is under
- * `.hud[data-look='print']`, so the other looks read none of it. It lays
- * the interface out as black lacquer does (print-top.css, -side, -bottom
- * and -sheets are that look's sheets, re-inked), so that a button, a plate
- * and a line of text are where they are in every look.
+ * `.hud[data-look='print']`, so the floating look reads none of it
+ * (print-top.css, -side, -bottom and -sheets lay out its plates).
  *
  * - The key block is indigo. A plate is a flat block of it, shaded as a
  *   printer shades it (bokashi: darker at its head, fading lighter down),

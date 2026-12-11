@@ -1,5 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
-  <!-- A mark stamped in vermilion, worn where the stamp did not take: a border image with its middle filled. -->
-  <defs><filter id="s" x="-10%" y="-10%" width="120%" height="120%"><feTurbulence type="fractalNoise" baseFrequency=".09" numOctaves="2" seed="3" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="1.6" xChannelSelector="R" yChannelSelector="G" result="d"/><feTurbulence type="fractalNoise" baseFrequency=".4" numOctaves="2" seed="8" result="s"/><feColorMatrix in="s" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -4.5 3.75" result="m"/><feComposite in="d" in2="m" operator="in"/></filter></defs>
-  <path fill="#b3341d" filter="url(#s)" d="M5 1.5Q1.5 1.5 1.5 4.5V43Q1.5 46.5 5.5 46.5H43Q46.5 46.5 46.5 43.5V5Q46.5 1.5 42.5 1.5z"/>
-</svg>

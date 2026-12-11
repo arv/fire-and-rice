@@ -94,8 +94,8 @@ function Pace(props: {onSpeed: (speed: number) => void}): JSX.Element {
 
 function Stat(props: {
   label: string;
-  /** The label as the painted scroll writes it under the figure
-   * (scroll-top.css), where it is not `label` itself. */
+  /** The label as the woodblock print writes it beside the figure
+   * (print-top.css), where it is not `label` itself. */
   short?: string;
   about: string;
   value: JSX.Element;
@@ -122,8 +122,8 @@ function Stat(props: {
         <span class="stat-value">{props.value}</span>
       </span>
       <span class="sr-only">{props.label}</span>
-      {/* Hidden by its attribute; the painted scroll alone shows it, to the
-          eye only: a screen reader has the line above. */}
+      {/* Hidden by its attribute; the woodblock print alone shows it, to
+          the eye only: a screen reader has the line above. */}
       <span class="stat-label" hidden aria-hidden="true">
         {props.short ?? props.label}
       </span>
