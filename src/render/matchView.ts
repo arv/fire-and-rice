@@ -391,7 +391,13 @@ export function createMatchView(
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
   const weather = new WeatherLayer(world.map);
-  const rain = new RainFall(world);
+  // The paddies the rain splashes on are those the seat knows (Fog.known).
+  const rain = new RainFall({
+    map: world.map,
+    get buildings() {
+      return fog.known(world.buildings);
+    },
+  });
   const reachPaint = new ReachLayer(world.map);
   const workMarks = new WorkMarks(world.map);
   let shownReach: ViewReach | null = null;
