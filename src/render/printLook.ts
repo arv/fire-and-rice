@@ -295,17 +295,66 @@ function kindOf(material: THREE.Material, key: string): Kind {
   return material.transparent ? 'skip' : 'plain';
 }
 
-/** Teach a material the look, after whatever it was taught before. Returns
- * what it was before, for the ink line's twin to be made of. */
+/** A material as it was before a print look taught it, and the look that
+ * did. The art kit's materials outlive a view: the menu's is handed on to
+ * the match, which may be printed with its own uniforms or not at all. */
+interface Untaught {
+  /** The material's own hooks, if it had any: else its class's are used. */
+  onBeforeCompile: PropertyDescriptor | undefined;
+  customProgramCacheKey: PropertyDescriptor | undefined;
+  by: object;
+}
+const UNTAUGHT = new WeakMap<THREE.Material, Untaught>();
+
+/** Give a material back as it was, if the look `by` is the one that taught
+ * it last. */
+function unteach(material: THREE.Material, by: object): void {
+  const was = UNTAUGHT.get(material);
+  if (!was || was.by !== by) return;
+  restore(material, was);
+  material.needsUpdate = true;
+  UNTAUGHT.delete(material);
+}
+
+/** Put a material's own hooks back as they were, the very functions: the
+ * default program key is made of the hook's source. */
+function restore(material: THREE.Material, was: Untaught): void {
+  for (const name of ['onBeforeCompile', 'customProgramCacheKey'] as const) {
+    const own = was[name];
+    if (own) Object.defineProperty(material, name, own);
+    else Reflect.deleteProperty(material, name);
+  }
+}
+
+/** Teach a material the look `by`, after whatever it was taught before but
+ * in place of another print look's lesson. Returns what it was before, for
+ * the ink line's twin to be made of. */
 function printed(
   material: THREE.Material,
   uniforms: Uniforms,
   creased: boolean,
+  by: object,
 ): {chain: THREE.Material['onBeforeCompile']; key: string; kind: Kind} {
+  const was = UNTAUGHT.get(material);
+  if (was) restore(material, was);
   const chain = material.onBeforeCompile.bind(material);
   const key = material.customProgramCacheKey();
   const kind = kindOf(material, key);
-  if (kind === 'skip') return {chain, key, kind};
+  if (kind === 'skip') {
+    UNTAUGHT.delete(material);
+    return {chain, key, kind};
+  }
+  UNTAUGHT.set(material, {
+    onBeforeCompile: Object.getOwnPropertyDescriptor(
+      material,
+      'onBeforeCompile',
+    ),
+    customProgramCacheKey: Object.getOwnPropertyDescriptor(
+      material,
+      'customProgramCacheKey',
+    ),
+    by,
+  });
   material.onBeforeCompile = (shader, renderer) => {
     chain(shader, renderer);
     Object.assign(shader.uniforms, uniforms);
@@ -598,7 +647,9 @@ export function printLook(init: PrintLookInit): PrintLook {
   const height = (x: number, z: number): number => init.height(x, z);
   const u = makeUniforms(game ? 'game' : 'menu');
   if (import.meta.env.DEV) Object.assign(globalThis, {__print: u});
-  const taught = new WeakMap<THREE.Material, ReturnType<typeof printed>>();
+  const taught = new Map<THREE.Material, ReturnType<typeof printed>>();
+  /** Who this look is, to the materials it teaches. */
+  const self = {};
   const lines: Line[] = [];
   if (import.meta.env.DEV) Object.assign(globalThis, {__printLines: lines});
   const lined = new WeakSet<THREE.Object3D>();
@@ -697,7 +748,7 @@ export function printLook(init: PrintLookInit): PrintLook {
       for (const material of materials) {
         let before = taught.get(material);
         if (!before) {
-          before = printed(material, u, inkedUnder(mesh));
+          before = printed(material, u, inkedUnder(mesh), self);
           taught.set(material, before);
         }
         if (
@@ -934,6 +985,8 @@ export function printLook(init: PrintLookInit): PrintLook {
       }
     },
     dispose() {
+      for (const material of taught.keys()) unteach(material, self);
+      taught.clear();
       for (const {hull} of lines) (hull.material as THREE.Material).dispose();
       scene.remove(lineGroup, sky, paper, stream);
       stream.geometry.dispose();

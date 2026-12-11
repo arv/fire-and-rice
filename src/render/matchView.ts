@@ -1035,6 +1035,9 @@ export function createMatchView(
       buildings.dispose();
       people.dispose();
       wildArt.dispose();
+      // The art's materials are given back untaught, for whoever has them
+      // next.
+      printed?.dispose();
       goods.dispose();
       landscape.dispose();
       grass?.dispose();
