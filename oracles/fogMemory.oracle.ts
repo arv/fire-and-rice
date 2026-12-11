@@ -72,8 +72,7 @@ import {
  * only in sight, by other code. Buildings that leave the roster are not let
  * down (`settle` off), so a collapse is not judged. The fog lifts at most
  * once and never closes again, and the seat watched never changes: a
- * replay's switch between seats is not generated. Each step works the fog
- * out before the buildings are laid. Nothing is judged before the sim's
+ * replay's switch between seats is not generated. Nothing is judged before the sim's
  * first units are published, nor in a multiplayer view, which is told its
  * buildings as the server lets it know them. The map is flat and empty.
  */
@@ -119,6 +118,11 @@ interface Step {
   /** The fog lifts at this step, for good (the match decided, or the seat
    * out of it). */
   lift: boolean;
+  /** The fog is worked out at this step. The view does it on its own clock,
+   * not with each new roster: between two, the buildings are laid by the
+   * sight last worked out. The first step always works it out, as the view
+   * does when it opens. */
+  sample: boolean;
 }
 
 interface History {
@@ -131,6 +135,13 @@ interface History {
 const PLOTS = 4;
 const SIZE = 64;
 /** Rivals' plots, twenty tiles apart: a scout on one sees no other. */
+/** The plot in sight at step k: the scout's, as the fog last worked it out. */
+function sightAt(plan: History, k: number): number {
+  let j = k;
+  while (j > 0 && !plan.steps[j]!.sample) j--;
+  return plan.steps[j]!.scout;
+}
+
 const RIVAL_AT: readonly (readonly [number, number])[] = [
   [10, 10],
   [30, 10],
@@ -156,6 +167,7 @@ const stepArb: fc.Arbitrary<Step> = fc.record({
   rivals: fc.array(standingArb, {minLength: PLOTS, maxLength: PLOTS}),
   own: standingArb,
   lift: fc.boolean(),
+  sample: fc.boolean(),
 });
 
 const historyArb: fc.Arbitrary<History> = fc.record({
@@ -233,11 +245,12 @@ const plotOf = (b: BuildingSnap): number =>
 function expectation(plan: History): Expected {
   const memory = new Map<EntityId, BuildingSnap>();
   let lifted = false;
-  const rosters = plan.steps.map(step => {
+  const rosters = plan.steps.map((step, k) => {
     lifted ||= step.lift;
     const now = live(step);
     if (lifted) return now;
-    const inSight = (b: BuildingSnap): boolean => plotOf(b) === step.scout;
+    const sight = sightAt(plan, k);
+    const inSight = (b: BuildingSnap): boolean => plotOf(b) === sight;
     const alive = new Set(now.map(b => b.id));
     for (const b of now) {
       if (b.owner !== 0 && inSight(b)) memory.set(b.id, b);
@@ -448,7 +461,8 @@ function run(
     // the fog says what the seat knows of them may have.
     const lifted = step.lift && fog.setOpen(true);
     const now = new Map(live(step).map(b => [b.id, b]));
-    const learnt = fog.update(reader.latest, now.values());
+    const learnt =
+      (k === 0 || step.sample) && fog.update(reader.latest, now.values());
     if (lifted || learnt || changed(shown, now)) {
       seat.buildings.update(now, false);
     }
@@ -558,7 +572,7 @@ const livesOf = (plan: History, k: number, plot: number): (number | null)[] =>
 function seenBefore(plan: History, k: number, plot: number): boolean {
   const lives = livesOf(plan, k, plot);
   for (let j = k - 1; j >= 0 && lives[j] === lives[k]; j--) {
-    if (plan.steps[j]!.scout === plot) return true;
+    if (sightAt(plan, j) === plot) return true;
   }
   return false;
 }
@@ -568,14 +582,14 @@ function seenBefore(plan: History, k: number, plot: number): boolean {
 function seenBy(plan: History, j: number, plot: number): boolean {
   const lives = livesOf(plan, j, plot);
   for (let i = j; i >= 0 && lives[i] === lives[j]; i--) {
-    if (plan.steps[i]!.scout === plot) return true;
+    if (sightAt(plan, i) === plot) return true;
   }
   return false;
 }
 
 const rival = (plot: number): boolean => plot < PLOTS;
 const inSightAt = (plan: History, k: number, plot: number): boolean =>
-  plan.steps[k]!.scout === plot;
+  sightAt(plan, k) === plot;
 const stands = (plan: History, k: number, plot: number): boolean =>
   plan.steps[k]!.rivals[plot]!.kind !== 'none';
 
@@ -619,6 +633,8 @@ const speaks: Record<string, Speaks> = {
 
 const S_FROZEN = 'a rival building out of sight, seen before';
 const S_FROZEN_CHANGED = 'a remembered building that changed out of sight';
+const S_CHANGED_BETWEEN =
+  'a building changed in sight between two workings of the fog';
 const S_UNKNOWN = 'a rival building never in sight, on explored ground';
 const S_GONE_HIDDEN = 'a building lost out of sight, its ground unseen';
 const S_GONE_SEEN = 'a building lost out of sight, its ground seen again';
@@ -628,7 +644,7 @@ const S_UNLIT = 'a rival’s man, or the seat’s fallen, on a plot not in sight
 
 /** Whether the scout has stood on a plot at or before step k. */
 const explored = (plan: History, k: number, plot: number): boolean =>
-  plan.steps.slice(0, k + 1).some(s => s.scout === plot);
+  plan.steps.slice(0, k + 1).some((_, j) => sightAt(plan, j) === plot);
 
 function reached(plan: History): string[] {
   const states = new Set<string>();
@@ -639,13 +655,27 @@ function reached(plan: History): string[] {
       if (
         !lifted &&
         plot >= 0 &&
-        plot !== step.scout &&
+        plot !== sightAt(plan, k) &&
         stands(plan, k, plot)
       ) {
         states.add(S_UNLIT);
       }
     }
     RIVAL_AT.forEach((_, plot) => {
+      const prev = plan.steps[k - 1]?.rivals[plot];
+      const now = step.rivals[plot]!;
+      if (
+        !lifted &&
+        !step.sample &&
+        prev &&
+        inSightAt(plan, k, plot) &&
+        now.kind !== 'none' &&
+        (prev.kind !== now.kind ||
+          prev.quarters !== now.quarters ||
+          prev.life !== now.life)
+      ) {
+        states.add(S_CHANGED_BETWEEN);
+      }
       if (lifted) {
         if (stands(plan, k, plot) && seenBefore(plan, k, plot)) {
           states.add(S_LIFTED);
@@ -654,9 +684,7 @@ function reached(plan: History): string[] {
       }
       if (speaks[FROZEN]!(plan, k, plot)) {
         states.add(S_FROZEN);
-        const prev = plan.steps[k - 1]!.rivals[plot]!;
-        const now = step.rivals[plot]!;
-        if (prev.kind !== now.kind || prev.quarters !== now.quarters) {
+        if (prev!.kind !== now.kind || prev!.quarters !== now.quarters) {
           states.add(S_FROZEN_CHANGED);
         }
       }
@@ -664,7 +692,7 @@ function reached(plan: History): string[] {
         states.add(S_UNKNOWN);
       }
       if (speaks[GONE]!(plan, k, plot)) {
-        states.add(step.scout === plot ? S_GONE_SEEN : S_GONE_HIDDEN);
+        states.add(inSightAt(plan, k, plot) ? S_GONE_SEEN : S_GONE_HIDDEN);
       }
     });
   });
@@ -678,6 +706,7 @@ const away = (rivals: Standing[], own: Standing = NONE): Step => ({
   rivals,
   own,
   lift: false,
+  sample: true,
 });
 const at = (plot: number, rivals: Standing[]): Step => ({
   ...away(rivals),
@@ -697,6 +726,7 @@ const histories: GeneratedHistories<History> = {
   states: [
     S_FROZEN,
     S_FROZEN_CHANGED,
+    S_CHANGED_BETWEEN,
     S_UNKNOWN,
     S_GONE_HIDDEN,
     S_GONE_SEEN,
@@ -718,6 +748,19 @@ const histories: GeneratedHistories<History> = {
           away(only(site(1))),
           away(only(site(3))),
           away(only(BUILT)),
+        ],
+      }),
+    },
+    {
+      name: 'a site built up in sight just before the scout left',
+      enters: [S_CHANGED_BETWEEN, S_FROZEN, S_FROZEN_CHANGED],
+      build: (): History => ({
+        replay: false,
+        steps: [
+          at(0, only(site(1))),
+          {...at(0, only(site(2))), sample: false},
+          away(only(site(2))),
+          {...away(only(site(3))), sample: false},
         ],
       }),
     },
@@ -852,6 +895,14 @@ oracleProperty<History, Expected>({
         [],
         [],
       ]),
+    },
+    {
+      name: 'the site drawn as it was before its last change in sight',
+      law: FROZEN,
+      history: {
+        constructed: 'a site built up in sight just before the scout left',
+      },
+      corrupt: drawnOf(3, 0),
     },
   ],
 });

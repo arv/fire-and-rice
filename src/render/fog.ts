@@ -229,6 +229,16 @@ export class Fog {
     buildings: ReadonlyMap<EntityId, BuildingSnap>,
   ): ReadonlyMap<EntityId, BuildingSnap> {
     if (!this.on || this.#told) return buildings;
+    // A building may change between two workings of the fog: what is drawn
+    // of it in sight is what the seat keeps once it goes out of sight.
+    const {vision, memory} = this.#seat;
+    remember(
+      memory,
+      buildings.values(),
+      this.#viewer,
+      b => covers(b, vision.visible, this.#size),
+      b => b,
+    );
     const out = new Map<EntityId, BuildingSnap>();
     const add = (id: EntityId): void => {
       const b = this.knownAs(id, buildings);
