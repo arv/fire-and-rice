@@ -96,8 +96,10 @@
     gap: 6px;
     min-width: 104px;
     min-height: 78px;
-    padding: 12px 14px;
-    container-type: normal;
+    padding: 12px 10px;
+    /* Its words are sized by its width (cqi), so a long name stays on its
+       sheet when the row is squeezed. */
+    container-type: inline-size;
     transition:
       border-color 0.12s ease,
       translate 0.12s ease;
@@ -113,17 +115,19 @@
 
     :is(.card-name, .goods, .card-note) {
       -webkit-text-stroke-width: 0;
-      font-size: 15px;
+      font-size: clamp(10px, 10.6cqi, 15px);
       line-height: 20px;
+      white-space: nowrap;
     }
 
     .card-name {
       justify-content: center;
       box-sizing: border-box;
       font-family: var(--display);
-      font-size: 17px;
+      font-size: clamp(11px, 12.4cqi, 17px);
       font-weight: 800;
       line-height: 22px;
+      white-space: nowrap;
       letter-spacing: 0;
       color: var(--ink);
     }
@@ -208,6 +212,15 @@
       min-height: 60px;
       padding: 8px 12px;
       white-space: nowrap;
+      container-type: normal;
+
+      .card-name {
+        font-size: 17px;
+      }
+
+      :is(.goods, .card-note) {
+        font-size: 15px;
+      }
     }
   }
 
