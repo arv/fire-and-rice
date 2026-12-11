@@ -309,4 +309,8 @@ chosen. The textures are small SVGs in `src/ui/art/print`, drawn by a
 throwaway script. The start menu (`print-menu.css`) wears it when the saved
 look is print or when the root has `data-look='print'`, which the village
 behind it sets for `?look=print`; the menu and lobby carry `data-look` from
-the saved look.
+the saved look. The map editor (`print-editor.css`) and the replay shelf
+(`print-replays.css`) wear it too, from the same `data-look`, and share the
+match's inks and materials (`print-tokens.css`). Their boxes measure what
+they do in every other look: what is read there keeps its face, since it
+sizes their keys, and only titles and section labels take the print's.

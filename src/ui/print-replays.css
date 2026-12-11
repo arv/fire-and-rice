@@ -1,0 +1,118 @@
+/* The woodblock print (print.css) on the uploaded-replay shelf
+ * (areas/replays). mountUploadedReplays gives `#shelf` the class `.shelf`
+ * and the saved look; the inks and materials are print-tokens.css. The
+ * shelf's own sheet (replays/styles.ts) names `#shelf`, so these do too.
+ *
+ * The page is the indigo block, its head a band of it with a vermilion
+ * rule under it, and every recording a card of aged washi in the print's
+ * ink line and vermilion rule. The one to press is a block of indigo with
+ * a vermilion edge; a refresh is a paper key.
+ *
+ * Nothing moves. What is read keeps the face every other look gives it,
+ * since it sizes the keys and the note's measure; only the page's name is
+ * printed in the print's serif, over the box its usual face gives it. */
+@import './print-tokens.css';
+
+#shelf[data-look='print'] {
+  /* The block, inked deep: its grain shows faintly through. */
+  background:
+    linear-gradient(rgb(13 23 49 / 0.78) 0 0),
+    var(--grain-wood) 0 0 / 1280px 720px,
+    #0d1731;
+  scrollbar-color: rgb(240 226 184 / 0.3) transparent;
+
+  /* What lies on the indigo is inked in paper. */
+  & :is(.shelf-head, main > .note) {
+    --ink: #f3e8c8;
+    --faint: #b4bdd4;
+    --title: #f8edcb;
+    --gold: #ecdcaa;
+  }
+
+  & .shelf-head {
+    background: linear-gradient(#142245, #1d3262);
+    border-bottom-color: var(--vermilion);
+    box-shadow:
+      inset 0 -1px 0 var(--vermilion),
+      0 4px 14px rgb(0 0 0 / 0.5);
+
+    /* The page's name keeps the box its words take in every look, since
+       the head wraps round it; those words are not drawn, and the name is
+       printed over them in the serif, a size smaller, so that it fits. */
+    & .kicker {
+      position: relative;
+      color: transparent;
+      text-shadow: none;
+
+      &::after {
+        content: attr(data-name) / '';
+        position: absolute;
+        inset: 0;
+        font: 800 15px/27px var(--serif);
+        color: var(--title);
+        text-shadow: var(--emboss);
+      }
+    }
+
+    & .refresh {
+      color: #1b2650;
+      background: var(--key);
+      border-color: #1b2650;
+      border-radius: 2px;
+      box-shadow: var(--key-edge);
+      text-shadow: none;
+
+      &:hover {
+        background: var(--key-hover);
+        border-color: var(--vermilion);
+      }
+
+      &:active {
+        box-shadow: var(--key-down);
+      }
+    }
+  }
+
+  /* A recording: a card of washi. Its border keeps its widths; the card's
+     lines are drawn over it. */
+  & .row {
+    background: var(--sheet);
+    border-image: var(--card);
+    border-radius: 0;
+    box-shadow: 2px 3px 0 rgb(8 14 34 / 0.55);
+
+    /* A quit match lies flat, an ochre line printed down its edge. */
+    &.quit {
+      box-shadow: -3px 0 0 var(--ochre);
+    }
+
+    & .watch,
+    & .watch:hover {
+      color: var(--on-gold);
+      background: var(--leaf-fill);
+      border-color: var(--vermilion);
+      border-radius: 2px;
+      box-shadow: var(--leaf-edge);
+      text-shadow: none;
+    }
+
+    & .watch:hover {
+      filter: brightness(1.15);
+    }
+  }
+
+  & .tip {
+    color: var(--ink);
+    background: var(--sheet);
+    border: 1px solid transparent;
+    border-image: var(--card);
+    border-radius: 0;
+    box-shadow:
+      2px 3px 0 rgb(8 14 34 / 0.45),
+      0 8px 18px rgb(0 0 0 / 0.4);
+
+    & kbd {
+      border-color: var(--line);
+    }
+  }
+}

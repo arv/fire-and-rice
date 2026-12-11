@@ -1,0 +1,162 @@
+/* The woodblock print (print.css) on the map editor's panels (editor.css).
+ * EditorPanel.tsx gives `.editor` the saved look; the inks and materials
+ * are print-tokens.css, the same the match is printed with.
+ *
+ * A panel is a sheet of aged washi in the print's frame; its title stands
+ * on a band of indigo with the seal before it and one patch of ochre waves
+ * at its end; a section's head is a bar of indigo in paper capitals; a key
+ * is a card of paper with an ink edge, and what is chosen is a block of
+ * indigo with a vermilion edge.
+ *
+ * Nothing moves. What is read keeps the face every other look gives it,
+ * since it is what sizes the keys and wraps the notes; only the titles and
+ * the labels, whose boxes do not follow their words, take the print's
+ * faces. Bands are drawn behind a
+ * title rather than padded round it, and a frame hangs outside its panel. */
+@import './print-tokens.css';
+
+.editor[data-look='print'] {
+  --display: var(--serif);
+
+  aside {
+    background: var(--sheet);
+    border: 1px solid transparent;
+    border-image: var(--cut);
+    box-shadow: var(--plate-edge);
+  }
+
+  /* The panel's title: a band of indigo from frame to frame, behind it. */
+  h2 {
+    position: relative;
+    isolation: isolate;
+    font-weight: 800;
+    color: #f8edcb;
+    text-indent: 30px;
+    text-shadow: var(--emboss);
+
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      z-index: -1;
+      inset: -9px -9px -4px;
+      pointer-events: none;
+    }
+
+    &::before {
+      background:
+        var(--mon) 11px 50% / 22px 22px no-repeat,
+        linear-gradient(#142245, #1d3262);
+      border-bottom: 1.5px solid var(--vermilion);
+    }
+
+    /* The one accent on the editor: waves at the band's far end. */
+    &::after {
+      left: auto;
+      width: 96px;
+      bottom: calc(-4px + 1.5px);
+      background: var(--waves) 0 0 / 36px 18px;
+      mask-image: linear-gradient(90deg, transparent, #000 70%);
+    }
+  }
+
+  /* A section's head: a bar of indigo, paper capitals, no rule. */
+  h3 {
+    padding-inline: 6px;
+    font-family: 'Fira Sans Condensed', var(--text);
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    color: #f3e8c8;
+    background: linear-gradient(#142245, #1d3262);
+
+    &::after {
+      content: none;
+    }
+  }
+
+  summary {
+    font-family: var(--display);
+    font-weight: 800;
+  }
+
+  /* ——— Keys ——— */
+  button:where(:not(.info)),
+  input::file-selector-button {
+    color: var(--ink);
+    background: var(--key);
+    border: 1px solid #1b2650;
+    border-radius: 2px;
+    box-shadow: var(--key-edge);
+    text-shadow: none;
+  }
+
+  button:where(:not(.info, [aria-disabled='true'])):hover,
+  input:hover::file-selector-button {
+    background: var(--key-hover);
+    border-color: var(--vermilion);
+  }
+
+  button:where(:not(.info, [aria-disabled='true'])):active {
+    box-shadow: var(--key-down);
+  }
+
+  /* Chosen, and the one to press: a block of indigo, a vermilion edge. */
+  :is(button[aria-pressed='true'], .editor-play),
+  :is(button[aria-pressed='true'], .editor-play):where(
+      :not([aria-disabled='true'])
+    ):hover {
+    color: var(--on-gold);
+    background: var(--leaf-fill);
+    border-color: var(--vermilion);
+    box-shadow: var(--leaf-edge);
+  }
+
+  :is(button, input, select):focus-visible {
+    outline-color: var(--ink);
+  }
+
+  /* ——— Fields: a well pressed into the paper ——— */
+  :is(input, select) {
+    box-shadow: inset 0 1px 2px rgb(27 38 80 / 0.25);
+  }
+
+  .editor-field input[type='range'] {
+    accent-color: var(--ink);
+  }
+
+  /* ——— What the checks say ——— */
+  .editor-checks li[data-level='error'],
+  table td[data-short] {
+    color: var(--warn);
+  }
+
+  .editor-current {
+    color: var(--vermilion);
+  }
+
+  /* What is said, and the question asked: slips of washi. */
+  :is(.editor-message, .tip) {
+    color: var(--ink);
+    background: var(--sheet);
+    border: 1px solid transparent;
+    border-image: var(--card);
+    border-radius: 0;
+    box-shadow:
+      2px 3px 0 rgb(8 14 34 / 0.35),
+      0 8px 18px rgb(0 0 0 / 0.4);
+  }
+
+  .tip kbd {
+    border-color: var(--line);
+  }
+
+  .editor-dialog {
+    background: var(--sheet);
+    border-image: var(--cut);
+    box-shadow: var(--plate-edge);
+
+    &::backdrop {
+      background: rgb(11 18 42 / 0.5);
+    }
+  }
+}

@@ -9,7 +9,9 @@ import {routeClick} from '../../app/router';
 import {REPLAY_VERSION} from '../../shared/replayVersion';
 import {TICK_MS} from '../../sim/defs/time';
 import '../../ui/theme.css';
+import '../../ui/print-replays.css';
 import {Info, TipButton, TipLink} from '../../ui/Tooltip';
+import {viewSettings} from '../../ui/viewSettings.ts';
 import {SHELF_STYLE} from './styles';
 
 /**
@@ -215,6 +217,8 @@ function Row(props: {
   );
 }
 
+const SHELF_NAME = 'Fire and Rice · Uploaded replays';
+
 function ShelfApp(props: {key: string | null; carry: string}): JSX.Element {
   // A counter the resource refetches on, so "Refresh" is one signal write
   // rather than a second copy of the fetch.
@@ -227,7 +231,11 @@ function ShelfApp(props: {key: string | null; carry: string}): JSX.Element {
     <>
       <style>{SHELF_STYLE}</style>
       <header class="shelf-head">
-        <span class="kicker">Fire and Rice · Uploaded replays</span>
+        {/* The name twice: the woodblock print draws it from data-name over
+            the box the words give it (ui/print-replays.css). */}
+        <span class="kicker" data-name={SHELF_NAME}>
+          {SHELF_NAME}
+        </span>
         <TipButton
           class="refresh"
           tip="Fetch the list again."
@@ -294,6 +302,11 @@ export function mountUploadedReplays(): {dispose(): void} {
   // game's DOM.
   const root = document.createElement('div');
   root.id = 'shelf';
+  // The class is what the woodblock print's sheets name (print-tokens.css),
+  // and the look is the one the player chose for the game. Nothing on this
+  // page changes it.
+  root.className = 'shelf';
+  root.dataset.look = viewSettings().look;
   document.body.appendChild(root);
   const priorTitle = document.title;
   document.title = 'Uploaded replays · Fire and Rice';
