@@ -137,11 +137,14 @@ export class SoloWatch {
   }
 
   /** Show the match as another seat knows it, with its fog or with none.
-   * False for a seat whose memory is not kept. */
+   * False for a seat whose memory is not kept. The next showing is of the
+   * whole of it, even of the seat already shown: the screen starts that
+   * seat's fog over when it is answered. */
   watch(seat: Owner, fog: boolean): boolean {
     if (!this.#memories.has(seat)) return false;
     this.#seat = seat;
     this.#fog = fog;
+    this.#held = null;
     return true;
   }
 

@@ -488,6 +488,87 @@ describe('what the solo sim tells a seat of its rivals', () => {
     expectGround(solo, snapMap(now));
   });
 
+  it('shows the ground where its own building came down far from its people', async () => {
+    const solo = await Solo.boot();
+    solo.order(ME, {
+      kind: K.admin,
+      action: Admin.toggleInstantBuild,
+      arg: 0,
+      count: 0,
+      x: 0,
+      y: 0,
+    });
+    // An outpost by the rival's village, raised under a scout's eyes.
+    const theirs = headquarters(solo.truth(), RIVAL);
+    const scout = scoutAt(solo, ME, theirs.x - 2, theirs.y + 6);
+    const world = solo.truth();
+    const from = world.units.get(scout)!;
+    const type = BuildingTypeId.woodcutter;
+    const view = {map: world.map, buildings: live(world)};
+    let outpost: Building | undefined;
+    for (let r = 1; r <= 6 && !outpost; r++) {
+      for (let dy = -r; dy <= r && !outpost; dy++) {
+        for (let dx = -r; dx <= r && !outpost; dx++) {
+          const [x, y] = [Math.floor(from.x) + dx, Math.floor(from.y) + dy];
+          if (
+            placementProblem(view, ME, type, x, y) !== null ||
+            !seesSite(world, ME, type, x, y, 0, 0)
+          ) {
+            continue;
+          }
+          solo.order(ME, {kind: K.build, building: type, x, y, facing: 0});
+          solo.run(1);
+          outpost = live(solo.truth()).find(
+            b => b.owner === ME && b.type === type && b.x === x && b.y === y,
+          );
+        }
+      }
+    }
+    if (!outpost) throw new Error('nowhere for an outpost');
+    const {size} = world.map;
+    const tiles: number[] = [];
+    forEachFootprintTile(footprintOf(outpost), (x, y) => {
+      tiles.push(tileIdx(x, y, size));
+    });
+    solo.run(5);
+    for (const idx of tiles) {
+      expect(solo.mirror.map.buildingAt[idx]).toBe(outpost.id);
+    }
+
+    // The scout goes home: the outpost alone now watches its own ground.
+    const home = headquarters(world, ME);
+    solo.order(ME, {
+      kind: K.moveUnits,
+      unitIds: [scout],
+      x: home.x,
+      y: home.y + 5,
+      queue: false,
+    });
+    const centre = footprintCentre(footprintOf(outpost));
+    const watched = (): boolean =>
+      [...solo.truth().units.values()].some(
+        u =>
+          u.owner === ME &&
+          u.deadTick < 0 &&
+          Math.hypot(u.x - centre.x, u.y - centre.y) <=
+            unitDef(u.kind).sight + 3,
+      );
+    for (let i = 0; i < 60 && watched(); i++) solo.run(20);
+    expect(watched()).toBe(false);
+
+    solo.order(ME, {kind: K.demolish, buildingId: outpost.id});
+    solo.run(5);
+    const now = solo.truth();
+    expect(live(now).some(b => b.id === outpost.id)).toBe(false);
+    expect(solo.mirror.buildings.has(outpost.id)).toBe(false);
+    // The seat was looking at it when it fell: its ground is free again.
+    for (const idx of tiles) {
+      expect(now.map.buildingAt[idx]).toBe(-1);
+      expect(solo.mirror.map.buildingAt[idx]).toBe(-1);
+      expect(solo.mirror.map.blocked[idx]).toBe(now.map.blocked[idx]);
+    }
+  });
+
   it('shows a match being played as no seat but its own', async () => {
     const {solo} = await scouted();
     const before = structuredClone(solo.rivals());
@@ -599,5 +680,27 @@ describe('what a replay tells of the seat it is watched as', () => {
     expect(again.watched?.watch).toEqual({seat: ME, fog: true});
     expect(again.mirror.buildings).toEqual(mine);
     expectGround(again, ground);
+  });
+
+  it('answers with the whole of it when asked for the seat it shows', async () => {
+    const {solo} = await scouted();
+    const again = await Solo.boot({replay: solo.replay()});
+    again.post({type: MainToWorkerKind.setSpeed, speed: 20});
+    for (let i = 0; i < 200 && !again.ended; i++) again.run(1);
+    const theirs = headquarters(again.truth(), RIVAL);
+    const at = tileIdx(theirs.x, theirs.y, again.mirror.map.size);
+
+    // The screen starts the seat's fog over at every answer (Fog.watch), so
+    // each one must say again what the seat has explored.
+    let last: StructuralUpdate | undefined;
+    for (const seat of [RIVAL, RIVAL, ME, ME]) {
+      again.post({type: MainToWorkerKind.watch, seat, fog: true});
+      const answer = again.watched;
+      expect(answer).not.toBe(last);
+      last = answer;
+      expect(answer?.watch).toEqual({seat, fog: true});
+      expect(answer?.fullMap).toBeDefined();
+      expect(answer?.explored?.[at]).toBe(1);
+    }
   });
 });

@@ -71,8 +71,9 @@ import {
  * the match screen does. `Buildings` draws the mirror with the art stubbed
  * to record it, and a second `Buildings` draws a world that holds exactly
  * what the model says the seat knows: the check compares the two drawings,
- * the two picks on the walls, and the two picks on the ground, so a drawing
- * is never restated here. Order is free: draws are compared as sorted lists.
+ * the two picks on the walls, the two picks on the ground, and the building
+ * each ground names (the scenery is drawn by it), so a drawing is never
+ * restated here. Order is free: draws are compared as sorted lists.
  *
  * The scout is the only thing that lights ground: a rival's man, or one of
  * the seat's lying dead, on a plot lights nothing. The fog lifts as it does
@@ -82,7 +83,7 @@ import {
  *
  * Limits. Only walls and picks are compared: piles, bars, smoke and glow
  * are drawn only in sight, by other code, and of the ground the seat is
- * shown only which building stands on a tile. Buildings that leave the
+ * shown only which building a tile names. Buildings that leave the
  * roster are not let down (`settle` off), so a collapse is not judged. The
  * fog lifts at most once and never closes again, and the seat watched never
  * changes: a replay's switch between seats is not generated. Nor is a match
@@ -101,6 +102,7 @@ import {Buildings} from '../src/render/buildings.ts';
 import {Fog} from '../src/render/fog.ts';
 import {buildingOn} from '../src/render/picking.ts';
 import type {ViewWorld} from '../src/render/viewApi.ts';
+import {tileIdx} from '../src/shared/grid.ts';
 import {emptyWorld} from '../src/sim/create.ts';
 import * as BuildingState from '../src/sim/ids/buildingStateEnum.ts';
 import * as Type from '../src/sim/ids/buildingTypeIdEnum.ts';
@@ -454,6 +456,11 @@ function picks(buildings: Buildings): EntityId[] {
 const ground = (world: ViewWorld): EntityId[] =>
   AT.map(([x, y]) => buildingOn(world, x, y));
 
+/** The building each plot's ground names, shown or not: the scenery is
+ * drawn by it. */
+const names = ({map}: ViewWorld): EntityId[] =>
+  AT.map(([x, y]) => map.buildingAt[tileIdx(x, y, map.size)]!);
+
 function driver(
   plan: History,
   observe: (checkpoint: string, value: unknown) => void,
@@ -557,6 +564,7 @@ function run(
     );
     observe(`step ${k} picks`, picks(seat.buildings));
     observe(`step ${k} ground`, ground(mirror));
+    observe(`step ${k} names`, names(mirror));
     const known = worldOf(rosters[k]!);
     all.buildings.update(known.buildings, false);
     all.buildings.frame(
@@ -571,6 +579,7 @@ function run(
     );
     observe(`step ${k} known picks`, picks(all.buildings));
     observe(`step ${k} known ground`, ground(known));
+    observe(`step ${k} known names`, names(known));
   });
 }
 
@@ -636,6 +645,12 @@ function judge(
               law,
               atPlot(seen(trace, `step ${k} ground`), plot),
               atPlot(seen(trace, `step ${k} known ground`), plot),
+            ) ??
+            differs(
+              `step ${k} names`,
+              law,
+              atPlot(seen(trace, `step ${k} names`), plot),
+              atPlot(seen(trace, `step ${k} known names`), plot),
             ))
           : undefined);
       if (v) return v;
@@ -729,6 +744,7 @@ const S_LIFTED = 'the fog lifted over a remembered building';
 const S_WATCHER_LIFTED = 'a replay’s fog turned off by its watcher';
 const S_OUT_LIFTED = 'the fog lifted for a seat out of the match';
 const S_DECIDED_LIFTED = 'the fog lifted by the match being decided';
+const S_OWN_FELL = 'the seat’s own building gone, its ground out of sight';
 const S_UNLIT = 'a rival’s man, or the seat’s fallen, on a plot not in sight';
 
 /** Whether the scout has stood on a plot at or before step k. */
@@ -739,6 +755,16 @@ function reached(plan: History): string[] {
   const states = new Set<string>();
   plan.steps.forEach((step, k) => {
     const lifted = liftedBy(plan, k);
+    // Its own building was all that lit the seat's plot.
+    const before = plan.steps[k - 1]?.own;
+    if (
+      !lifted &&
+      before &&
+      before.kind !== 'none' &&
+      keyOf(before) !== keyOf(step.own)
+    ) {
+      states.add(S_OWN_FELL);
+    }
     if (lifted) {
       states.add(
         {
@@ -831,6 +857,7 @@ const histories: GeneratedHistories<History> = {
     S_WATCHER_LIFTED,
     S_OUT_LIFTED,
     S_DECIDED_LIFTED,
+    S_OWN_FELL,
     S_UNLIT,
   ],
   runs: 60,
@@ -937,6 +964,15 @@ const histories: GeneratedHistories<History> = {
           {...away(only(site(3)), BUILT), lift: true},
           away(only(BUILT)),
         ],
+      }),
+    },
+    {
+      name: 'the seat’s own building comes down with none of its people near',
+      enters: [S_OWN_FELL],
+      build: (): History => ({
+        replay: false,
+        lifts: 'decided',
+        steps: [away(only(NONE), BUILT), away(only(NONE)), away(only(NONE))],
       }),
     },
     {
@@ -1121,6 +1157,15 @@ oracleProperty<History, Expected>({
       law: LIVE,
       history: {constructed: 'the fog lifts over a remembered site'},
       corrupt: drawnOf(2, 1),
+    },
+    {
+      name: 'the ground still naming the seat’s own fallen building',
+      law: LIVE,
+      history: {
+        constructed:
+          'the seat’s own building comes down with none of its people near',
+      },
+      corrupt: swap('step 1 names', [-1, -1, -1, -1, idOf(OWN_PLOT, 0)]),
     },
     {
       name: 'the remembered site kept by a seat out of the match',

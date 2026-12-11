@@ -82,11 +82,22 @@ export class SeatMemory {
   }
 
   /** Of the ground that has changed, remember what the seat can see: ground
-   * it has just walked into came in with `look`. */
+   * it has just walked into came in with `look`. And the ground that names a
+   * building the seat is shown no more, in sight or not: its own, come down,
+   * may have been all that watched there. */
   observeChanges(world: World, deltas: readonly MapDelta[]): void {
     for (const d of deltas) {
-      if (this.vision.visible[d.idx]) this.observeTile(world, d.idx);
+      if (this.vision.visible[d.idx] || this.#bereft(world, d.idx)) {
+        this.observeTile(world, d.idx);
+      }
     }
+  }
+
+  /** Whether the seat knows a building on a tile that neither stands nor is
+   * one it remembers. */
+  #bereft(world: World, idx: number): boolean {
+    const id = this.known.buildingAt[idx]!;
+    return id !== -1 && !world.buildings.has(id) && !this.lastSeen.has(id);
   }
 
   /** Keep the memory of rival buildings: one in sight is remembered as this

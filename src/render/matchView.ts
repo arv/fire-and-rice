@@ -1028,7 +1028,13 @@ export function createMatchView(
       settleFog();
       units.poll(performance.now());
       fog.update(units.latest, world.buildings.values());
-      buildings.update(world.buildings);
+      // What this seat has explored comes with the frame that follows
+      // (`update`): draw the fog again before the next picture, not a fifth
+      // of a second into it.
+      fogAt = -Infinity;
+      // The roster is that seat's by now: what the other was shown and this
+      // one is not has not come down in front of the viewer.
+      buildings.update(world.buildings, false);
       showMarks();
     },
     resize,

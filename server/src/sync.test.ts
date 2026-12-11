@@ -595,6 +595,34 @@ describe('a seat knows only what it has seen', () => {
     expect(known()).toEqual({there: false, tile: -1});
   });
 
+  it('sees its own building come down with none of its people near', () => {
+    const {room, seat, frames} = rig();
+    const world = room.world!;
+    const idx = farTree(world, seat);
+    const {size} = world.map;
+    world.map.node[idx] = NodeId.none;
+    const hut = placeBuilding(
+      world,
+      BuildingTypeId.woodcutter,
+      seat.playerId,
+      idx % size,
+      (idx / size) | 0,
+      {built: true},
+    );
+    const tile = () => {
+      sendInit(room, seat);
+      return lastInit(frames).map.buildingAt[idx];
+    };
+    publish(room);
+    expect(tile()).toBe(hut.id);
+
+    // Its own building was all that watched that ground.
+    destroyBuilding(world, hut);
+    world.buildings.delete(hut.id);
+    publish(room);
+    expect(tile()).toBe(-1);
+  });
+
   it("is told nothing of what goes on inside a rival's walls", () => {
     const {room, seat, frames} = rig();
     const keep = rivalKeep(room, seat);
