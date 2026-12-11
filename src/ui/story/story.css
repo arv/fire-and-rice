@@ -43,9 +43,9 @@
   .way {
     fill: none;
     stroke: var(--key);
-    stroke-width: 2.6;
+    stroke-width: 4;
     stroke-linecap: round;
-    stroke-dasharray: 0 2.2;
+    stroke-dasharray: 0 3.2;
     filter: drop-shadow(0 0 0.6px var(--gofun))
       drop-shadow(0 0 0.6px var(--gofun));
 
@@ -105,15 +105,15 @@
       stroke-width: 1.2;
     }
 
+    /* Lining figures, centred on the ring: Georgia's old-style ones sit
+     * high or low by the digit. */
     text {
       fill: var(--key);
       font:
-        700 11px Georgia,
+        700 11px 'Shippori Mincho B1',
+        Georgia,
         serif;
-    }
-
-    &:not(.open, .done) {
-      opacity: 0.55;
+      font-variant-numeric: lining-nums;
     }
 
     &.open circle {
@@ -258,7 +258,7 @@
 
 @keyframes way-march {
   to {
-    stroke-dashoffset: -2.2;
+    stroke-dashoffset: -3.2;
   }
 }
 

@@ -165,8 +165,8 @@ function Label(props: {x: number; y: number; text: string}): JSX.Element {
  * plain, the hideout in the hills, the pass under the snows and Lord
  * Uesaka's castle beyond it. Each chapter's way is dotted in once it can be
  * played: inked when won, and marching toward its place while it is next. A
- * red seal is on each chapter won, a bold ring on the next, a faint one on
- * the rest.
+ * red seal is on each chapter won and a bold ring on the next; the rest
+ * are not shown yet.
  */
 export function ProvinceMap(props: {stops: readonly MapStop[]}): JSX.Element {
   return (
@@ -219,17 +219,21 @@ export function ProvinceMap(props: {stops: readonly MapStop[]}): JSX.Element {
       <For each={props.stops}>
         {stop => {
           const [x, y] = at(CHAPTERS[stop.chapter - 1]!.stop);
+          // A chapter not yet open is not on the map: the story has not
+          // gone there.
           return (
-            <g
-              class="stop"
-              classList={{done: stop.done, open: stop.open && !stop.done}}
-              transform={`translate(${x} ${y})`}
-            >
-              <circle r="9" />
-              <text y="4.2" text-anchor="middle">
-                {stop.chapter}
-              </text>
-            </g>
+            <Show when={stop.done || stop.open}>
+              <g
+                class="stop"
+                classList={{done: stop.done, open: stop.open && !stop.done}}
+                transform={`translate(${x} ${y})`}
+              >
+                <circle r="9" />
+                <text text-anchor="middle" dominant-baseline="central">
+                  {stop.chapter}
+                </text>
+              </g>
+            </Show>
           );
         }}
       </For>
