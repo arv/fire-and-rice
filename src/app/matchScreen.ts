@@ -615,8 +615,10 @@ export async function runMatch(
       view.setDebugOverlay(msg.debug ?? null);
       audio.structural(msg);
       batch(() => {
-        // The first frame brings the mission with it: ask of that one.
+        // The first frame brings the mission with it: ask of that one. A
+        // replay's watcher can build nothing, so is not told to.
         if (
+          !replay &&
           plantingDue(lastTick, msg.tick) &&
           needsPaddy((msg.mission ?? mission())?.id ?? -1)
         ) {
