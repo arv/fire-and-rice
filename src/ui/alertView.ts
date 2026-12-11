@@ -193,24 +193,21 @@ export function alertFor(
  * computer matches, so a quarter in leaves room to act on it. */
 export const PLANTING_REMINDER_AT = Math.round(SEASON_TICKS / 4);
 
-/**
- * The card that tells a seat with no rice paddy that spring's planting is
- * passing: once a spring, as the screen's tick goes from `from` past a
- * quarter of the way in to `to`. `needsPaddy` is that the seat may build
- * one and has placed none, not even a site.
- */
-export function plantingAlert(
-  from: number,
-  to: number,
-  needsPaddy: boolean,
-  home: Spot | undefined,
-): Alert | null {
-  if (!needsPaddy || seasonAt(to) !== Season.spring) return null;
+/** Whether the screen's tick, going from `from` to `to`, passes the
+ * planting reminder: once a spring, a quarter of the way in. A jump that
+ * lands later in that spring (a save loaded) passes it too. */
+export function plantingDue(from: number, to: number): boolean {
+  if (seasonAt(to) !== Season.spring) return false;
   const remindAt =
     Math.floor(to / YEAR_TICKS) * YEAR_TICKS + PLANTING_REMINDER_AT;
-  if (from >= remindAt || to < remindAt) return null;
+  return from < remindAt && remindAt <= to;
+}
+
+/** The card that tells a seat with no rice paddy at `tick` that spring's
+ * planting is passing. */
+export function plantingAlert(tick: number, home: Spot | undefined): Alert {
   const left = Math.round(
-    (SEASON_TICKS - (to % SEASON_TICKS)) / TICKS_PER_SECOND,
+    (SEASON_TICKS - (tick % SEASON_TICKS)) / TICKS_PER_SECOND,
   );
   return {
     key: 'planting',

@@ -30,6 +30,7 @@ import type {Owner} from '../sim/ids/types';
 import {
   alertFor,
   plantingAlert,
+  plantingDue,
   postAlert,
   setAlerts,
   type Spot,
@@ -618,14 +619,12 @@ export async function runMatch(
       audio.structural(msg);
       batch(() => {
         // The first frame brings the mission with it: ask of that one.
-        const missionId = (msg.mission ?? mission())?.id ?? -1;
-        const planting = plantingAlert(
-          lastTick,
-          msg.tick,
-          needsPaddy(missionId),
-          homeSpot(),
-        );
-        if (planting) postAlert(planting);
+        if (
+          plantingDue(lastTick, msg.tick) &&
+          needsPaddy((msg.mission ?? mission())?.id ?? -1)
+        ) {
+          postAlert(plantingAlert(msg.tick, homeSpot()));
+        }
         setSimTick(msg.tick);
         lastTick = msg.tick;
         if (msg.players) setPlayers(msg.players);
