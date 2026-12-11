@@ -12,7 +12,12 @@ import * as Node from '../../sim/ids/nodeIdEnum.ts';
 import * as PathLevel from '../../sim/ids/pathLevelEnum.ts';
 import * as Terrain from '../../sim/ids/terrainIdEnum.ts';
 import {inPlayArea} from '../../sim/map.ts';
-import {heightAt, WATER_SURFACE, type HeightMap} from '../heights.ts';
+import {
+  fordWater,
+  heightAt,
+  WATER_SURFACE,
+  type HeightMap,
+} from '../heights.ts';
 import {Kind} from '../seasonLook.ts';
 import {stemsAt, type StemCut} from './trunks.ts';
 
@@ -456,7 +461,8 @@ function besideWater(map: MapSnapshot, x: number, y: number): boolean {
     const nx = x + dx;
     const ny = y + dy;
     if (nx < 0 || ny < 0 || nx >= map.size || ny >= map.size) continue;
-    if (map.terrain[ny * map.size + nx] === Terrain.water) return true;
+    const at = ny * map.size + nx;
+    if (map.terrain[at] === Terrain.water || fordWater(map, at)) return true;
   }
   return false;
 }
@@ -594,6 +600,8 @@ export function scatterAt(
   idx: number,
   doors: ReadonlySet<number>,
 ): Placed[] {
+  // Nothing lies in the river over a ford.
+  if (fordWater(map, idx)) return [];
   const base = scatterBase(map, idx, doors);
   const spring = springFlowersAt(map, idx, doors);
   return spring.length > 0 ? [...spring, ...base] : base;

@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import type {MapSnapshot} from '../../protocol/messages.ts';
 import {fogged, type Fog} from '../fog.ts';
-import {cornerHeight, WATER_SURFACE} from '../heights.ts';
+import {cornerHeight, FORD_SEEN, WATER_SURFACE} from '../heights.ts';
 
 const VERTEX_PARS = /* glsl */ `
 varying vec2 vWaterAt;`;
@@ -140,7 +140,7 @@ vWaterAt = (modelMatrix * vec4(transformed, 1.0)).xz;`,
     for (let y = 0; y < corners; y++) {
       for (let x = 0; x < corners; x++) {
         this.#heights[y * corners + x] = THREE.DataUtils.toHalfFloat(
-          cornerHeight(this.#map, x, y),
+          cornerHeight(this.#map, x, y, FORD_SEEN),
         );
       }
     }

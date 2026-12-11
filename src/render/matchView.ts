@@ -14,6 +14,7 @@ import type {GameArt} from './art/gameArt.ts';
 import {jettyPieces, pierPieces} from './art/jettyPieces.ts';
 import {roofSnow, SNOW_WHITE, snowTint} from './art/seasonShader.ts';
 import {waterWinter} from './art/water.ts';
+import {Fords} from './bridge.ts';
 import {Buildings} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {setCloudTime} from './cloudShade.ts';
@@ -64,6 +65,7 @@ import {tickLook} from './selectionLook.ts';
 import {startMark} from './startMark.ts';
 import type {Ghost, MatchView, MatchViewInit, ViewReach} from './viewApi.ts';
 import {WeatherLayer} from './weatherLayer.ts';
+import {Wildlife, type Walkers} from './wildlife/wander.ts';
 import {setWindTime} from './wind.ts';
 import {WorkMarks} from './workMarks.ts';
 
@@ -305,6 +307,8 @@ export function createMatchView(
   );
   const lightNow = new THREE.Vector3();
 
+  // The rivers' fords are drawn as water, and bridged: view only.
+  const fords = new Fords(world.map);
   const camera = new Camera(
     canvas,
     world.map,
@@ -315,6 +319,7 @@ export function createMatchView(
   /** The sim's tick as last heard. */
   let tick = 0;
   const landscape = art.landscapeLayer(fog, world.map, world.buildings, tick);
+  landscape.setBridges(fords.bridges);
   const ground = new Ground(world.map, fog, landscape.water.material);
   // Standing clumps of grass; ?clumps=0 leaves them out, to compare.
   const grass =
@@ -344,7 +349,18 @@ export function createMatchView(
     () => buildings.decks(),
     () => buildings.piers(),
   );
+  // Deer and foxes for company: scenery the sim never hears of.
+  const wildArt = art.wildlifeLayer(fog);
+  const wildlife = wildArt.any ? new Wildlife(world.map) : null;
+  const walkers: Walkers = {
+    get count() {
+      return units.latest.count;
+    },
+    x: i => units.latest.xs[i]!,
+    z: i => units.latest.ys[i]!,
+  };
   people.useFields(buildings.fields);
+  people.useBridges(() => fords.bridges);
   people.usePosts(buildings.posts);
   people.usePiles(buildings, good => goods.art(good).height, init.unhurried);
   const markers = new Markers();
@@ -372,6 +388,7 @@ export function createMatchView(
     buildings.group,
     goods.group,
     people.group,
+    wildArt.group,
     overlay.group,
     weather.group,
     rain.group,
@@ -407,6 +424,7 @@ export function createMatchView(
     await Promise.all([
       compiled(buildingArt.group, 'compile-buildings'),
       compiled(peopleArt.group, 'compile-people'),
+      renderer.compileAsync(wildArt.group, camera.three, scene),
       compiled(landscape.group, 'compile-landscape'),
       art.ready,
     ]);
@@ -429,6 +447,9 @@ export function createMatchView(
         buildings,
         people,
         goods,
+        wildlife,
+        wildArt,
+        walkers,
       },
     });
   }
@@ -649,7 +670,9 @@ export function createMatchView(
       }
       buildings.heardOf(msg?.events ?? []);
       const lifted = settleFog();
-      const tiles = changes.allTiles ? null : changes.tiles;
+      const bridges = fords.version;
+      const tiles = fords.refresh(changes.allTiles ? null : changes.tiles);
+      if (fords.version !== bridges) landscape.setBridges(fords.bridges);
       ground.refresh(tiles);
       // The ground may have risen under a camera that is down by it.
       if (!tiles || tiles.length > 0) camera.apply();
@@ -777,6 +800,10 @@ export function createMatchView(
       markers.begin(badgePixels(camera.distance), gameMs);
       people.heading = buildings.heading = camera.heading;
       people.frame(units, nowMs, frustum, goods, pace, gameMs);
+      if (wildlife) {
+        wildlife.step(dt, walkers);
+        wildArt.frame(wildlife.animals, world.map, fog, frustum);
+      }
       landscape.begin(gameMs, frustum);
       buildings.frame(gameMs, goods, markers, frustum);
       heaps.frame(goods);
@@ -970,6 +997,7 @@ export function createMatchView(
       frames.dispose();
       buildings.dispose();
       people.dispose();
+      wildArt.dispose();
       goods.dispose();
       landscape.dispose();
       grass?.dispose();

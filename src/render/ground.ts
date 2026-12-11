@@ -12,7 +12,13 @@ import {inPlayArea} from '../sim/map.ts';
 import {fogged, type Fog} from './fog.ts';
 import {groundHeightUniforms, paintHeights} from './groundHeights.ts';
 import {groundMaterial} from './groundTexture.ts';
-import {cornerHeight, heightRange, WATER_SURFACE} from './heights.ts';
+import {
+  cornerHeight,
+  fordWater,
+  heightRange,
+  tileHeight,
+  WATER_SURFACE,
+} from './heights.ts';
 import {
   BANK_MOSS,
   MARGIN_SHADE,
@@ -105,7 +111,7 @@ export class Ground {
     mesh.receiveShadow = true;
     this.#water = new THREE.Mesh(this.#waterGeometry(), water);
     this.#water.receiveShadow = true;
-    this.#heights = map.height.slice();
+    this.#heights = Float32Array.from(map.height, (_, i) => tileHeight(map, i));
     this.#paths = map.pathLevel.slice();
     this.#kinds = Uint8Array.from(map.terrain, (_, i) => waterKind(map, i));
     this.range = heightRange(map);
@@ -145,8 +151,8 @@ export class Ground {
     let wet = false;
     const trails: number[] = [];
     for (const i of list) {
-      if (map.height[i] !== this.#heights[i]) {
-        this.#heights[i] = map.height[i]!;
+      if (tileHeight(map, i) !== this.#heights[i]) {
+        this.#heights[i] = tileHeight(map, i);
         moved = true;
         // A corner is shared with the eight tiles around, and its normal
         // reads the corners beside it, so two tiles out.
@@ -255,7 +261,7 @@ export class Ground {
     const fresh = new THREE.Color(WATER);
     const salt = new THREE.Color(SEA);
     for (let i = 0; i < map.terrain.length; i++) {
-      if (map.terrain[i] !== Terrain.water) continue;
+      if (terrainOf(map, i) !== Terrain.water) continue;
       const x = i % map.size;
       const y = (i / map.size) | 0;
       const colour = isSea(map, i) ? salt : fresh;
@@ -300,7 +306,7 @@ function beside(
   for (let ny = y - 1; ny <= y + 1; ny++) {
     for (let nx = x - 1; nx <= x + 1; nx++) {
       if (nx < 0 || ny < 0 || nx >= map.size || ny >= map.size) continue;
-      if (map.terrain[ny * map.size + nx] === ground) return true;
+      if (terrainOf(map, ny * map.size + nx) === ground) return true;
     }
   }
   return false;
@@ -322,14 +328,15 @@ function cornerColour(
       if (x < 0 || y < 0 || x >= map.size || y >= map.size) continue;
       const idx = y * map.size + x;
       const sea = isSea(map, idx);
-      tint.set(sea ? SEA_BED : TERRAIN_COLOURS[map.terrain[idx]!]!);
+      const terrain = terrainOf(map, idx);
+      tint.set(sea ? SEA_BED : TERRAIN_COLOURS[terrain]!);
       tint.multiplyScalar(0.93 + hash2(x, y) * 0.14);
       // The sea runs on past the play square; only land out there is marked.
       if (!sea && beside(map, x, y, Terrain.water)) tint.lerp(moss, 0.5);
       if (!sea && !inPlayArea(map, x, y)) tint.multiplyScalar(MARGIN_SHADE);
       out.colour.add(tint);
-      out.bare += TERRAIN_BARE[map.terrain[idx]!]!;
-      const share = MEADOW_SHARE[map.terrain[idx]!];
+      out.bare += TERRAIN_BARE[terrain]!;
+      const share = MEADOW_SHARE[terrain];
       if (share && !sea) out.meadow += share[0];
       n++;
     }
@@ -379,8 +386,13 @@ function isSea(map: MapSnapshot, idx: number): boolean {
   return map.terrain[idx] === Terrain.water && map.sea[idx] === 1;
 }
 
+/** What a tile is drawn as: a ford has the river running on over it. */
+function terrainOf(map: MapSnapshot, idx: number): number {
+  return fordWater(map, idx) ? Terrain.water : map.terrain[idx]!;
+}
+
 /** 0 for land, 1 for fresh water, 2 for the sea. */
 function waterKind(map: MapSnapshot, idx: number): number {
-  if (map.terrain[idx] !== Terrain.water) return 0;
+  if (terrainOf(map, idx) !== Terrain.water) return 0;
   return map.sea[idx] === 1 ? 2 : 1;
 }

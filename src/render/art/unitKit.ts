@@ -30,6 +30,7 @@ import {clipsFor, swingOf, workStyles, type Mover, type Role} from './clips.ts';
 import {horseClips} from './horseGait.ts';
 import {rigOf} from './rig.ts';
 import {heldTool} from './toolSwing.ts';
+import {makeWildlifeKit, type WildlifeKit} from './wildlifeKit.ts';
 
 /** Baked frames a second: plenty for people this small on screen. */
 const FPS = 24;
@@ -118,6 +119,9 @@ export interface UnitKit {
   boat: THREE.BufferGeometry;
   /** One rein: a metre of strap up the y axis. */
   rein: THREE.BufferGeometry;
+  /** The deer and the fox that wander the map (wildlifeKit.ts). Absent from
+   * a pack made before they were. */
+  wildlife?: WildlifeKit;
 }
 
 /** The design keys the game draws: the carrier's three looks, a worker for each
@@ -486,6 +490,7 @@ export async function makeUnitKit(
   const line = new THREE.Group();
   line.add(strap(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0), 0.03));
   const rein = bakeGroup(line, atlas);
+  const wildlife = await makeWildlifeKit(atlas);
   atlas.commit();
-  return {people, horses: horseKit, boat, rein};
+  return {people, horses: horseKit, boat, rein, wildlife};
 }
