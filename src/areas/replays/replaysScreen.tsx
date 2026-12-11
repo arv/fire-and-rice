@@ -5,7 +5,7 @@ import {
   fetchUploadedReplays,
   type UploadedReplay,
 } from '../../app/replayUpload';
-import {routeClick} from '../../app/router';
+import {keepSession, routeClick} from '../../app/router';
 import {REPLAY_VERSION} from '../../shared/replayVersion';
 import {TICK_MS} from '../../sim/defs/time';
 import '../../ui/theme.css';
@@ -128,9 +128,13 @@ function Row(props: {
   carry: string;
 }): JSX.Element {
   const playable = (): boolean => props.row.replayVersion === REPLAY_VERSION;
+  // The session's look too, so a Watch opened in a new tab keeps it.
   const href = (): string =>
-    `/?uploaded=${encodeURIComponent(props.row.id)}` +
-    (props.carry !== '' ? `&${props.carry}` : '');
+    keepSession(
+      `/?uploaded=${encodeURIComponent(props.row.id)}` +
+        (props.carry !== '' ? `&${props.carry}` : ''),
+      location.search,
+    );
   return (
     <div
       class="row"
@@ -247,7 +251,7 @@ function ShelfApp(props: {key: string | null; carry: string}): JSX.Element {
         <TipLink
           class="back"
           tip="Back to the start screen."
-          href="/"
+          href={keepSession('/', location.search)}
           onClick={e => routeClick(e, '/')}
         >
           ← Back to the game
