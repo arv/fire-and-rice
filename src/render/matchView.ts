@@ -730,13 +730,15 @@ export function createMatchView(
       }
       buildings.heardOf(msg?.events ?? []);
       const lifted = settleFog();
+      // Worked out once: the fog does not change until the next frame.
+      const shown = known();
       const bridges = fords.version;
       const tiles = fords.refresh(changes.allTiles ? null : changes.tiles);
       if (fords.version !== bridges) landscape.setBridges(fords.bridges);
       ground.refresh(tiles);
       // The ground may have risen under a camera that is down by it.
       if (!tiles || tiles.length > 0) camera.apply();
-      grass?.refresh(tiles, known());
+      grass?.refresh(tiles, shown);
       people.prints.refresh(tiles);
       people.refresh(tiles);
       // A new map, or the editor's brush: lay the reach on it again.
@@ -746,7 +748,7 @@ export function createMatchView(
         showMarks();
         showReach();
       }
-      landscape.refresh(tiles, known(), msg ? gameMs : null);
+      landscape.refresh(tiles, shown, msg ? gameMs : null);
       let seasonal = false;
       if (msg?.cargo) people.carrying(msg.cargo);
       if (msg?.heaps) heaps.set(msg.heaps);
@@ -770,7 +772,7 @@ export function createMatchView(
         // A resync or a new map is a new picture of the world, not buildings
         // coming down in front of the viewer.
         buildings.update(world.buildings, tiles !== null && !msg?.fullMap);
-        ground.setYards(yardsOf(known().values()));
+        ground.setYards(yardsOf(shown.values()));
         showMarks();
       }
     },
