@@ -375,6 +375,8 @@ export function coolDown(): void {
   w.host?.dispose();
   w.rehearsal?.dispose();
   w.canvas?.remove();
+  // No village, no print behind the menu.
+  delete document.documentElement.dataset['look'];
 }
 
 if (import.meta.env.DEV) {

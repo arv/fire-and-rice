@@ -1,6 +1,7 @@
 /**
- * The settings, opened from the top bar's menu: the frame counter, the
- * interface's look, the mouse and the sound. A native dialog, opened and closed by the browser; every choice
+ * The settings, opened from the top bar's menu and from the start menu's
+ * Settings: the frame counter (shown in a match), the interface's look, the
+ * mouse and the sound. A native dialog, opened and closed by the browser; every choice
  * takes hold as it is made and is remembered in this browser.
  */
 import {For, type JSX} from 'solid-js';

@@ -52,6 +52,7 @@ import {FullscreenButton} from './FullscreenButton';
 import {Glyph} from './icons';
 import {Lobby} from './Lobby';
 import {OpenGames} from './OpenGames';
+import {SETTINGS_DIALOG, SettingsDialog} from './SettingsDialog.tsx';
 import {replayLabel, saveLabel, type ShelfLabel} from './shelfView';
 import './theme.css';
 import './menu.css';
@@ -481,6 +482,13 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
               >
                 Replays
               </TipButton>
+              <TipButton
+                tip="The frame counter, the interface's look, the mouse and the sound."
+                attr:commandfor={SETTINGS_DIALOG}
+                attr:command="show-modal"
+              >
+                Settings
+              </TipButton>
             </div>
           </>
         }
@@ -535,6 +543,9 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
       </p>
       <small class="build">{BUILD_LABEL}</small>
       <FullscreenButton />
+      {/* The match's own settings (SettingsDialog.tsx): a choice made here
+          holds there, and the look takes the menu at once. */}
+      <SettingsDialog />
     </main>
   );
 }
