@@ -187,9 +187,14 @@ export class Fog {
   #covers(b: Standing, lit: Uint8Array): boolean {
     if (!this.on || b.owner === this.#viewer) return true;
     const {x, y, side} = footprintOf(b);
+    const size = this.#size;
+    // Held to the grid's columns: past a row's end lies the start of the
+    // next. A row off the grid reads as unlit by itself.
+    const x0 = Math.max(x, 0);
+    const x1 = Math.min(x + side, size);
     for (let ty = y; ty < y + side; ty++) {
-      for (let tx = x; tx < x + side; tx++) {
-        if (lit[tileIdx(tx, ty, this.#size)]) return true;
+      for (let tx = x0; tx < x1; tx++) {
+        if (lit[tileIdx(tx, ty, size)]) return true;
       }
     }
     return false;

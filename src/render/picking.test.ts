@@ -199,7 +199,11 @@ describe('a building on the ground under the pointer', () => {
     const reader = new SabReader(buffer);
     const fog = new Fog(map.size, ME);
     let seq = 0;
-    const scoutAt = (x: number, y: number): void => {
+    const scoutAt = (
+      x: number,
+      y: number,
+      standing: Iterable<BuildingSnap> = buildings.values(),
+    ): void => {
       writer.publish(
         [
           {
@@ -227,7 +231,7 @@ describe('a building on the ground under the pointer', () => {
         ++seq,
       );
       reader.poll(seq);
-      fog.update(reader.latest, buildings.values());
+      fog.update(reader.latest, standing);
     };
     const world = {map, buildings};
     /** What a pointer on the middle of its ground names. */
@@ -259,7 +263,9 @@ describe('a building on the ground under the pointer', () => {
 
   it('is named if it is the seat’s own, and where there is no building, none is', () => {
     const {mine, on, scoutAt, world, fog} = scene();
-    scoutAt(60, 20);
+    // Told of no building, so that mine lights nothing: it is still mine.
+    scoutAt(60, 20, []);
+    expect(fog.hasSeen(mine.x, mine.y)).toBe(false);
     expect(on(mine)).toBe(mine.id);
     expect(buildingOn(world, 40, 40, fog)).toBe(-1);
   });
