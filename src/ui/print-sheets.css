@@ -1,0 +1,489 @@
+/* The woodblock print (print.css): what is laid over the map to be read. The
+ * notices, a mission's orders and a rival's offer; the tooltip; the list
+ * under Menu; the policies; the windows; the dialogs. Plates of the indigo
+ * block, but for the two that are paper: a notice and the tooltip. */
+.hud[data-look='print'] {
+  /* ——— News ———
+   * Room for the shadows, which fall outside the plates. */
+  .news {
+    margin: -10px;
+    padding: 10px;
+  }
+
+  .offers {
+    padding: 10px;
+  }
+
+  .news .panel {
+    padding: 8px 13px;
+  }
+
+  .news .countdown {
+    font-weight: 700;
+    color: var(--warn);
+  }
+
+  .news .violation {
+    color: var(--warn);
+  }
+
+  /* A notice: a card of washi with a tab of ink at its left for its kind,
+     vermilion for trouble and indigo for the rest; then its sign, its title
+     in the serif, and what it says. */
+  .news .alerts .alert {
+    --tab: linear-gradient(#2c3f78, #1b2650);
+    --plate-body: var(--tab) 0 0 / 6px 100% no-repeat, var(--sheet);
+    padding: 0 0 0 6px;
+    border-image: var(--card);
+    box-shadow:
+      2px 3px 0 rgb(8 14 34 / 0.4),
+      0 8px 16px rgb(0 0 0 / 0.3);
+
+    &:is(.warn, .danger) {
+      --tab: linear-gradient(#cc4a30, #a63520);
+    }
+
+    > .fold {
+      border-left: 1px solid rgb(27 38 80 / 0.35);
+    }
+
+    .go {
+      gap: 9px;
+      padding: 7px 4px 7px 10px;
+      font-weight: 500;
+
+      > .icon {
+        width: 18px;
+        height: 18px;
+      }
+
+      > span {
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+      }
+
+      strong {
+        font-family: var(--display);
+        font-size: 15.5px;
+        font-weight: 700;
+        color: var(--ink);
+      }
+
+      .faint {
+        font-size: 14.5px;
+        font-weight: 500;
+        color: var(--soft);
+      }
+    }
+
+    &:is(.warn, .danger) .go > .icon {
+      color: var(--warn);
+    }
+
+    .dismiss {
+      padding: 7px 9px;
+      color: var(--faint);
+
+      .icon {
+        width: 10px;
+        height: 10px;
+        color: var(--faint);
+      }
+    }
+
+    :is(.go, .dismiss):hover {
+      background: none;
+    }
+
+    .go:hover strong {
+      color: var(--vermilion);
+    }
+  }
+
+  .news .mission {
+    padding: 13px 16px;
+  }
+
+  /* A rival's offer: a framed plate, its title in the serif, the answer to
+     press vermilion. */
+  .news .offer {
+    padding: 13px 16px 14px;
+    border-width: 1px;
+    box-shadow: var(--plate-edge);
+
+    h2 {
+      font-size: 19px;
+      line-height: 24px;
+    }
+
+    button {
+      min-height: 30px;
+    }
+  }
+
+  /* ——— The tooltip ———
+   * A card of washi with a tab of ink; vermilion where it warns. */
+  .tip {
+    padding: 8px 12px 9px 16px;
+    font: 500 14px/19px var(--text);
+    color: var(--soft);
+    background:
+      linear-gradient(#2c3f78, #1b2650) 0 0 / 5px 100% no-repeat,
+      var(--sheet);
+
+    &:has(.tip-note) {
+      background:
+        linear-gradient(#cc4a30, #a63520) 0 0 / 5px 100% no-repeat,
+        var(--sheet);
+    }
+
+    .tip-head {
+      font-family: var(--display);
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--title);
+    }
+
+    .tip-note {
+      font-weight: 600;
+      color: var(--warn);
+    }
+  }
+
+  /* ——— The list under Menu ——— */
+  .game-menu {
+    margin-top: 10px;
+    padding: 7px;
+    font-size: 15px;
+    line-height: 20px;
+
+    > button {
+      font-weight: 600;
+      border-radius: 4px;
+
+      .icon {
+        width: 16px;
+        height: 16px;
+        color: var(--gold);
+      }
+
+      small {
+        font-weight: 500;
+        color: var(--faint);
+      }
+
+      &.danger {
+        color: var(--warn);
+        border-color: transparent;
+
+        .icon {
+          color: inherit;
+        }
+      }
+    }
+
+    > hr {
+      height: 1px;
+      margin: 6px 6px;
+      border: 0;
+      background: linear-gradient(90deg, var(--edge), transparent);
+    }
+  }
+
+  /* ——— The policies ——— */
+  .policy-sheet {
+    padding: 12px 20px 18px;
+    font-size: 15px;
+    line-height: 20px;
+
+    &::backdrop {
+      background: rgb(0 0 0 / 0.4);
+    }
+
+    > header {
+      margin: -7px -15px 4px;
+    }
+
+    .warning {
+      margin-top: 10px;
+      font-weight: 600;
+      color: var(--warn);
+    }
+
+    h3 {
+      margin-block: 16px 5px;
+    }
+
+    h4 {
+      font-family: var(--display);
+      font-size: 19px;
+      font-weight: 800;
+      line-height: 24px;
+      color: var(--title);
+
+      .faint {
+        font-family: var(--text);
+        font-size: 13px;
+        font-weight: 500;
+      }
+    }
+
+    /* The two to choose from, side by side with a cut rule between them:
+       no boxes. */
+    .options {
+      gap: 0;
+    }
+
+    .option {
+      gap: 7px;
+      padding: 0 18px 4px 0;
+      background: none;
+      border: 0;
+      border-radius: 0;
+
+      & + .option {
+        padding: 0 0 4px 18px;
+        border-left: 1px solid var(--line);
+      }
+
+      /* Chosen: its name is lit. */
+      &.chosen {
+        box-shadow: none;
+
+        h4 {
+          color: var(--gold-lit);
+        }
+      }
+
+      /* Passed over: struck through, and quiet. */
+      &.passed {
+        opacity: 1;
+        color: var(--faint);
+
+        h4 {
+          font-weight: 700;
+          color: var(--faint);
+          text-decoration: line-through 1px;
+          text-shadow: none;
+        }
+      }
+    }
+
+    .effects {
+      padding: 0;
+      list-style: none;
+      color: var(--soft);
+
+      li {
+        padding-left: 13px;
+        text-indent: -13px;
+
+        &::before {
+          content: '\00B7';
+          display: inline-block;
+          width: 13px;
+          text-indent: 0;
+          font-weight: 800;
+          color: var(--gold);
+        }
+      }
+    }
+
+    .passed .effects {
+      color: var(--faint);
+    }
+
+    /* Chosen: a small block of vermilion says so. */
+    .verdict {
+      align-self: flex-start;
+      padding: 1px 10px;
+      font-size: 13px;
+      font-weight: 700;
+      line-height: 17px;
+      color: var(--on-gold);
+      background: var(--leaf-fill);
+      border-radius: 9px;
+      box-shadow: var(--leaf-edge);
+
+      .icon {
+        display: none;
+      }
+    }
+
+    .confirm {
+      color: var(--ink);
+
+      strong {
+        color: var(--warn);
+      }
+    }
+
+    :is(.pick, .answers button) {
+      min-height: 32px;
+      padding: 0 14px;
+      justify-content: center;
+    }
+
+    tbody :is(th, td) {
+      font-weight: 500;
+      border-color: var(--line);
+    }
+  }
+
+  /* ——— Windows ——— */
+  .window.panel {
+    padding: 12px 14px 0;
+    font-size: 15px;
+    line-height: 20px;
+
+    &::backdrop {
+      background: rgb(0 0 0 / 0.4);
+    }
+
+    > header {
+      margin: -7px -9px 0;
+    }
+
+    .warn {
+      color: var(--warn);
+    }
+
+    .close {
+      padding: 6px;
+
+      .icon {
+        width: 13px;
+        height: 13px;
+        color: var(--gold);
+      }
+    }
+  }
+
+  .window-body {
+    padding: 12px 6px 18px;
+  }
+
+  /* Who comes first for a good: a list under its name, no box round it. */
+  .contest {
+    padding: 0 0 8px;
+    background: none;
+    border: 0;
+    border-radius: 0;
+
+    h3 {
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h3 .icon {
+      width: 16px;
+      height: 16px;
+    }
+
+    .rank {
+      color: var(--gold);
+    }
+
+    .reset {
+      min-height: 0;
+      padding: 0 8px;
+      font-size: 11.5px;
+    }
+  }
+
+  .pages button {
+    min-height: 28px;
+    padding: 0 12px;
+  }
+
+  /* The good whose graphs are shown: washed, in a list that stays quiet. */
+  button.good-row,
+  button.good-row:hover {
+    &[aria-pressed='true'] {
+      color: var(--ink);
+      font-weight: 600;
+      background: var(--raised);
+      border-color: transparent;
+      box-shadow: inset 3px 0 0 var(--gold);
+
+      .faint {
+        color: var(--faint);
+      }
+
+      .icon {
+        color: var(--gold);
+      }
+    }
+  }
+
+  .chart text {
+    font-family: var(--text);
+    font-weight: 500;
+  }
+
+  /* ——— Dialogs ——— */
+  dialog.panel {
+    padding: 12px 20px 20px;
+    font-size: 15px;
+    line-height: 20px;
+
+    &::backdrop {
+      background: rgb(0 0 0 / 0.5);
+    }
+
+    > h1 {
+      margin: -7px -15px 10px;
+    }
+
+    form button {
+      min-height: 32px;
+      padding: 0 15px;
+    }
+  }
+
+  dialog.end {
+    tbody :is(th, td) {
+      border-color: var(--line);
+    }
+  }
+
+  dialog.end .totals div {
+    background: none;
+    border: 0;
+    border-radius: 0;
+
+    dd {
+      font-size: 21px;
+      font-weight: 700;
+    }
+  }
+
+  dialog.report {
+    padding: 12px 14px 0;
+
+    header {
+      margin: -7px -9px 0;
+      padding: 9px 12px 8px 42px;
+      background:
+        var(--mon) 11px 50% / 22px 22px no-repeat,
+        linear-gradient(#142245, #1d3262);
+      border-bottom: 1.5px solid var(--vermilion);
+    }
+  }
+
+  /* A mission's orders: the same plate, no painting behind them. */
+  dialog.briefing.paper {
+    background: var(--plate);
+  }
+
+  dialog.settings {
+    fieldset {
+      margin-top: 14px;
+    }
+
+    input {
+      accent-color: var(--gold);
+    }
+  }
+}

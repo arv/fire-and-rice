@@ -4,10 +4,11 @@ import {stashGet, stashSet} from '../app/stash.ts';
 
 /** What the match's interface is made of: words floating on the map
  * (float.css), a painted scroll of paper and ink (scroll.css), or plates of
- * black lacquer with a gold hairline (lacquer.css). */
-export type Look = 'float' | 'scroll' | 'lacquer';
+ * black lacquer with a gold hairline (lacquer.css), or an Edo woodblock
+ * print: indigo blocks, washi cards and one vermilion (print.css). */
+export type Look = 'float' | 'scroll' | 'lacquer' | 'print';
 
-export const LOOKS: readonly Look[] = ['float', 'scroll', 'lacquer'];
+export const LOOKS: readonly Look[] = ['float', 'scroll', 'lacquer', 'print'];
 
 export interface ViewSettings {
   /** Show how many frames a second are being drawn. */

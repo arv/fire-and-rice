@@ -55,9 +55,11 @@ import {OpenGames} from './OpenGames';
 import {replayLabel, saveLabel, type ShelfLabel} from './shelfView';
 import './theme.css';
 import './menu.css';
+import './print-menu.css';
 import {ProvinceMap} from './story/StoryArt';
 import {Info, TipButton} from './Tooltip';
 import {LOCKED_MISSION_WORDS} from './tooltipText';
+import {viewSettings} from './viewSettings.ts';
 
 interface Row {
   name: string;
@@ -427,6 +429,7 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
   return (
     <main
       class="menu start"
+      data-look={viewSettings().look}
       classList={{dropping: over() > 0}}
       onDragEnter={e => {
         if (!fileDrag(e)) return;

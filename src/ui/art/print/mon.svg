@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24">
+  <!-- The mark at the head of a plate: a vermilion seal with four rice grains cut out of it, pressed a little crooked. -->
+  <g transform="rotate(-3 12 12)"><rect x="2" y="2" width="20" height="20" rx="1.5" fill="#c4432b"/>
+  <g fill="#f3e6c4"><path transform="rotate(0 12 12)" d="M12 4.8c1.8 1.4 1.8 3.7 0 5.2c-1.8-1.5-1.8-3.8 0-5.2z"/><path transform="rotate(90 12 12)" d="M12 4.8c1.8 1.4 1.8 3.7 0 5.2c-1.8-1.5-1.8-3.8 0-5.2z"/><path transform="rotate(180 12 12)" d="M12 4.8c1.8 1.4 1.8 3.7 0 5.2c-1.8-1.5-1.8-3.8 0-5.2z"/><path transform="rotate(270 12 12)" d="M12 4.8c1.8 1.4 1.8 3.7 0 5.2c-1.8-1.5-1.8-3.8 0-5.2z"/></g></g>
+</svg>

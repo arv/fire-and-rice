@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="72" viewBox="0 0 72 72">
+  <!-- The large card when chosen: the rule in paper. -->
+  <rect x="1.0" y="1.0" width="70" height="70" fill="none" stroke="#1b2650" stroke-width="2"/>
+  <path d="M13 6 H59 V9.5 H66 V13 V59 H62.5 V66 H59 H13 V62.5 H6 V59 V13 H9.5 V6 Z" fill="none" stroke="#f3e6c4" stroke-opacity="0.85" stroke-width="1.5" stroke-linejoin="miter"/>
+  <rect x="8.5" y="8.5" width="4" height="4" fill="none" stroke="#f3e6c4" stroke-opacity="0.85" stroke-width="1.5"/><rect x="59.5" y="8.5" width="4" height="4" fill="none" stroke="#f3e6c4" stroke-opacity="0.85" stroke-width="1.5"/><rect x="8.5" y="59.5" width="4" height="4" fill="none" stroke="#f3e6c4" stroke-opacity="0.85" stroke-width="1.5"/><rect x="59.5" y="59.5" width="4" height="4" fill="none" stroke="#f3e6c4" stroke-opacity="0.85" stroke-width="1.5"/>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 56 56">
+  <!-- A card on the chosen button: the same, the rule in paper on vermilion. -->
+  <rect x="0.8" y="0.8" width="54.4" height="54.4" fill="none" stroke="#1b2650" stroke-width="1.6"/>
+  <path d="M9 4 H47 V6.5 H52 V9 V47 H49.5 V52 H47 H9 V49.5 H4 V47 V9 H6.5 V4 Z" fill="none" stroke="#f3e6c4" stroke-opacity="0.85" stroke-width="1" stroke-linejoin="miter"/>
+  <rect x="6.5" y="6.5" width="2.5" height="2.5" fill="none" stroke="#f3e6c4" stroke-opacity="0.85" stroke-width="1"/><rect x="47.0" y="6.5" width="2.5" height="2.5" fill="none" stroke="#f3e6c4" stroke-opacity="0.85" stroke-width="1"/><rect x="6.5" y="47.0" width="2.5" height="2.5" fill="none" stroke="#f3e6c4" stroke-opacity="0.85" stroke-width="1"/><rect x="47.0" y="47.0" width="2.5" height="2.5" fill="none" stroke="#f3e6c4" stroke-opacity="0.85" stroke-width="1"/>
+</svg>

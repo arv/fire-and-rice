@@ -28,6 +28,7 @@ const LOOK_NAMES: Record<Look, string> = {
   float: 'Floating',
   scroll: 'Painted scroll',
   lacquer: 'Black lacquer',
+  print: 'Woodblock print',
 };
 
 export function SettingsDialog(): JSX.Element {

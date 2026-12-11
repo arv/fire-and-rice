@@ -292,3 +292,21 @@ was too plain.
 - **Minimap.** The default painter, in a recessed well lined with gilt on its
   own framed plate; its keys stand along the foot, the two overlays written
   out from their labels.
+
+## The woodblock print look
+
+A fourth look, "Woodblock print" (`print` in `viewSettings.ts`, offered in
+Settings), after an Edo print in Hiroshige's manner (Erik, 2026-12-11: "Make
+the menu and the UI elements use block art."). `print.css` and its four
+sheets lay the match out exactly as black lacquer does (the boxes measure the
+same, to the pixel) and ink it again: indigo plates shaded as a printer
+shades a block (darker at the head), the grain of the wood in them, a
+hand-cut paper line a hand's width inside the edge and, on the large plates,
+a thin vermilion rule inside that; keys are a lighter block of the indigo;
+building cards, notices and tooltips are aged washi framed by an ink line and
+a vermilion rule printed a hair out of register; vermilion is what is
+chosen. The textures are small SVGs in `src/ui/art/print`, drawn by a
+throwaway script. The start menu (`print-menu.css`) wears it when the saved
+look is print or when the root has `data-look='print'`, which the village
+behind it sets for `?look=print`; the menu and lobby carry `data-look` from
+the saved look.

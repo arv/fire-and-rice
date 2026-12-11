@@ -4,6 +4,7 @@ import './hud.css';
 import './float.css';
 import './scroll.css';
 import './lacquer.css';
+import './print.css';
 import type {HudHooks} from './hooks';
 import {Hud} from './Hud';
 import {BrushIcons} from './icons';
