@@ -78,13 +78,11 @@
   -webkit-text-stroke: 4px var(--float-edge);
   text-shadow: 0 2px 6px rgb(0 0 0 / 0.55);
 
-  /* The edge is drawn by the icon (icons.tsx), the shadow is one filter:
-     each filter chained on an icon is drawn again for every frame of the
-     map, and three on every icon took a MacBook Air from 50 frames a
-     second to 25. */
+  /* The edge is drawn by the icon (icons.tsx), and an icon has no filter:
+     a filter on an icon is drawn again for every frame of the map, and
+     three chained on every icon took a MacBook Air from 50 frames a second
+     to 25. */
   .icon {
-    filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.5));
-
     .edge {
       display: inline;
       color: var(--float-edge);
@@ -96,8 +94,6 @@
     text-shadow: none;
 
     .icon {
-      filter: none;
-
       .edge {
         display: none;
       }
