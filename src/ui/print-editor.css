@@ -13,7 +13,6 @@
  * the labels, whose boxes do not follow their words, take the print's
  * faces. Bands are drawn behind a
  * title rather than padded round it, and a frame hangs outside its panel. */
-@import './print-tokens.css';
 
 .editor[data-look='print'] {
   --display: var(--serif);

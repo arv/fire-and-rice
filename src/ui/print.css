@@ -21,15 +21,13 @@
  *   15px, since the whole HUD is drawn at three quarters (hud.css).
  *
  * This sheet: the plate, the keys, the type, the bars; the inks and the
- * materials are print-tokens.css, which the editor and the replay shelf
- * share (print-editor.css, print-replays.css). Other
- * sheets (policies.css, alerts.css, windows.css and the rest) come after
+ * materials are print-tokens.css, which mount.tsx loads before it and the
+ * menu, the editor and the replay shelf share. Other sheets (policies.css, alerts.css, windows.css and the rest) come after
  * these, so a rule here wins by naming more, never by coming later. */
 @import './print-top.css';
 @import './print-side.css';
 @import './print-bottom.css';
 @import './print-sheets.css';
-@import './print-tokens.css';
 
 /* Where the indigo block shows (the tab strip, the minimap, a block that is
    chosen), the inks are the paper's. */

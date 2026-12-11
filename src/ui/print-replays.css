@@ -11,7 +11,6 @@
  * Nothing moves. What is read keeps the face every other look gives it,
  * since it sizes the keys and the note's measure; only the page's name is
  * printed in the print's serif, over the box its usual face gives it. */
-@import './print-tokens.css';
 
 #shelf[data-look='print'] {
   /* The block, inked deep: its grain shows faintly through. */

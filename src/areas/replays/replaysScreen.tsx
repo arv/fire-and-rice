@@ -9,6 +9,7 @@ import {routeClick} from '../../app/router';
 import {REPLAY_VERSION} from '../../shared/replayVersion';
 import {TICK_MS} from '../../sim/defs/time';
 import '../../ui/theme.css';
+import '../../ui/print-tokens.css';
 import '../../ui/print-replays.css';
 import {Info, TipButton, TipLink} from '../../ui/Tooltip';
 import {viewSettings} from '../../ui/viewSettings.ts';

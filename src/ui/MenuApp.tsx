@@ -55,6 +55,7 @@ import {OpenGames} from './OpenGames';
 import {replayLabel, saveLabel, type ShelfLabel} from './shelfView';
 import './theme.css';
 import './menu.css';
+import './print-tokens.css';
 import './print-menu.css';
 import {ProvinceMap} from './story/StoryArt';
 import {Info, TipButton} from './Tooltip';

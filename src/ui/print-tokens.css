@@ -1,11 +1,18 @@
 /* The woodblock print's inks and materials, shared by every screen that
- * wears the look: the match (`.hud`, print.css), the map editor (`.editor`,
+ * wears the look: the match (`.hud`, print.css), the start menu and the
+ * lobby (`.menu`, print-menu.css), the map editor (`.editor`,
  * print-editor.css) and the replay shelf (`.shelf`, print-replays.css). Each
- * carries `data-look` from the saved look (viewSettings.ts). The selectors
- * weigh what `.hud[data-look='print']` weighs, and print.css imports this
- * sheet after its others, where these rules stood before they were shared,
- * so the match reads them exactly as it did. Ink is indigo on paper; a
- * surface of the indigo block says its own inks where it lies. */
+ * carries `data-look` from the saved look (viewSettings.ts); the menu also
+ * wears it under a root that says so.
+ *
+ * Imported once, from the script of each screen and before its own sheet,
+ * never with @import: that would copy these rules into every sheet that
+ * imports them, and a copy loaded later would undo what a screen says
+ * otherwise at the same weight (the menu's plate, its frame, its chosen).
+ *
+ * The inks are for paper, indigo on it: the match's, the editor's and the
+ * shelf's. The menu is the indigo block and inks itself. The materials are
+ * everyone's. */
 :is(.hud, .editor, .shelf)[data-look='print'],
 /* Paper redefines the inks on itself (theme.css), and so would undo these
    on a plate that lies on it: said again there. */
@@ -45,10 +52,11 @@
   --radius: 2px;
 }
 
-:is(.hud, .editor, .shelf)[data-look='print'] {
-  /* The print's serif. Each screen says what it sets in it: the match its
-     titles (print.css), the editor its titles and heads, the shelf its
-     name. What is read is each screen's own face. */
+:is(.hud, .menu, .editor, .shelf)[data-look='print'],
+:root[data-look='print'] .menu {
+  /* The print's serif. Each screen says what it sets in it: the match and
+     the editor their titles and heads (print.css, print-editor.css), the
+     menu everything, the shelf its name. */
   --serif: 'Shippori Mincho B1', Georgia, serif;
 
   /* What is drawn (src/ui/art/print, each from a throwaway script). */

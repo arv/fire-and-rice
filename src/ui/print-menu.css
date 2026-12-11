@@ -30,25 +30,18 @@
   --raised: rgb(240 226 184 / 0.12);
   --well: #0d1731;
   --radius: 2px;
-  --display: 'Shippori Mincho B1', Georgia, serif;
-  --text: 'Shippori Mincho B1', Georgia, serif;
+  --display: var(--serif);
+  --text: var(--serif);
 
-  --grain-wood: url('./art/print/grain.svg');
-  --fibre-washi: url('./art/print/paper.svg');
+  /* The materials are the match's (print-tokens.css), but for what the
+     indigo block wants of its own: a plate is the block, cut with a paper
+     line; a way in is a larger card; what is chosen is vermilion; and a
+     title's second printing is bolder on the dark. */
+  --plate: var(--plate-indigo);
   --cut: url('./art/print/cut.svg') 12 / 12px / 0 round;
-  --card: url('./art/print/card.svg') 10 / 10px / 0 stretch;
-  --card-lit: url('./art/print/card-lit.svg') 10 / 10px / 0 stretch;
   --card-lg: url('./art/print/card-lg.svg') 14 / 14px / 0 stretch;
   --card-lg-lit: url('./art/print/card-lg-lit.svg') 14 / 14px / 0 stretch;
-  --plate:
-    var(--grain-wood) 0 0 / 1280px 720px,
-    linear-gradient(#111d40, #1b2f5f 50%, #2b4a86);
-  --sheet:
-    var(--fibre-washi) 0 0 / 720px 480px, linear-gradient(#e8d8ab, #dcc896);
-  --sheet-lit:
-    var(--fibre-washi) 0 0 / 720px 480px, linear-gradient(#f1e4bb, #e6d3a3);
   --leaf-fill: linear-gradient(#cb4a31, #b93c26);
-  /* A title is printed twice, the second time a hair out of register. */
   --emboss: 1px 1px 0 rgb(196 67 43 / 0.8);
 
   font-weight: 500;

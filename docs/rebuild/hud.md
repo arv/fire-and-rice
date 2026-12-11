@@ -310,7 +310,10 @@ throwaway script. The start menu (`print-menu.css`) wears it when the saved
 look is print or when the root has `data-look='print'`, which the village
 behind it sets for `?look=print`; the menu and lobby carry `data-look` from
 the saved look. The map editor (`print-editor.css`) and the replay shelf
-(`print-replays.css`) wear it too, from the same `data-look`, and share the
-match's inks and materials (`print-tokens.css`). Their boxes measure what
+(`print-replays.css`) wear it too, from the same `data-look`. Every screen
+takes the look's materials from `print-tokens.css`, loaded once from each
+screen's script, never with `@import`, so that a copy loaded later cannot
+undo what a screen says of its own (the menu's vermilion chosen, its indigo
+plates); the match, the editor and the shelf take its paper inks too. Their boxes measure what
 they do in every other look: what is read there keeps its face, since it
 sizes their keys, and only titles and section labels take the print's.

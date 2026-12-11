@@ -23,6 +23,7 @@ import {MAX_RADIUS, TOOL_GROUPS} from './tools';
 import type {EditorUi} from './uiState';
 import '../ui/theme.css';
 import './editor.css';
+import '../ui/print-tokens.css';
 import '../ui/print-editor.css';
 
 const SITE_VIEWS: readonly {kind: SiteKind; name: string}[] = [
