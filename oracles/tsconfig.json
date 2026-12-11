@@ -1,7 +1,8 @@
 {
   // The oracle files, checked apart from the game: they run under node and
-  // Vitest strips their types without checking them.
+  // Vitest strips their types without checking them. The view they reach
+  // into reads Vite's `import.meta`.
   "extends": "../tsconfig.json",
-  "compilerOptions": {"types": ["node"]},
+  "compilerOptions": {"types": ["node", "vite/client"]},
   "include": [".", "../vitest.oracle.config.ts"]
 }

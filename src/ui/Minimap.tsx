@@ -48,6 +48,9 @@ export interface MinimapSource {
   /** Polled by the view; the minimap only reads what it holds. */
   units: SabReader;
   fog: MatchView['fog'];
+  /** The buildings as the seat knows them, which the fog may leave behind
+   * the world's. */
+  buildings: MatchView['buildings'];
   viewCorners: MatchView['viewCorners'];
   focusOn: MatchView['focusOn'];
   heading: MatchView['heading'];
@@ -220,9 +223,7 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
           viewer: source.viewer,
           fog: source.fog(),
           // Gone through more than once by the ink.
-          buildings: {
-            [Symbol.iterator]: () => source.world.buildings.values(),
-          },
+          buildings: [...source.buildings().values()],
           units: source.units.latest,
           overlay:
             kind === 'traffic'
