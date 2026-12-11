@@ -23,7 +23,6 @@ import {
   doorTile,
   footprintCentre,
   footprintOf,
-  forEachFootprintTile,
   type Facing,
   isTurned,
 } from '../sim/footprint.ts';
@@ -1180,18 +1179,10 @@ export class Buildings implements Piles, HaulPile {
       const mine = b.owner === this.#viewer;
       // A rival's building is remembered once seen, but not what lies
       // about it now.
-      let seen = mine;
-      let known = mine;
-      if (!mine) {
-        forEachFootprintTile(f, (x, y) => {
-          seen ||= this.#fog.canSee(x, y);
-          known ||= this.#fog.hasSeen(x, y);
-        });
-      }
-      entry.known = known;
-      entry.seen = seen;
+      entry.known = this.#fog.knows(b);
+      entry.seen = this.#fog.sees(b);
       this.#draw(entry, frustum);
-      if (!seen) continue;
+      if (!entry.seen) continue;
       for (const pile of entry.piles) this.#drawPile(pile, goods);
       const cx = f.x + f.side / 2;
       const cz = f.y + f.side / 2;

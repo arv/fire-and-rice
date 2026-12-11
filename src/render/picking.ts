@@ -1,8 +1,13 @@
 /**
- * The parts of a click's pick that need only a camera: the box a building is
- * picked by, and which of the people under the pointer a click reaches.
+ * The parts of a click's pick that need no graphics chip: the box a building
+ * is picked by, which of the people under the pointer a click reaches, and
+ * the building whose ground it is on.
  */
 import * as THREE from 'three';
+import {tileIdx} from '../shared/grid.ts';
+import type {EntityId} from '../sim/ids/types.ts';
+import type {Fog} from './fog.ts';
+import type {ViewWorld} from './viewApi.ts';
 
 /** Of its footprint, how much a building is picked across. */
 const BODY_WIDTH = 0.84;
@@ -69,4 +74,23 @@ export function nearestPerson(
     }
   }
   return id;
+}
+
+/**
+ * The building standing on a tile, for a pointer on its ground and not on
+ * its walls, or -1. Only one the seat knows of (fog.ts, `knows`): ground it
+ * has never seen holds nothing a pointer may name. The shell's mirror is no
+ * guard, since a solo sim tells it of every building on the map.
+ */
+export function buildingOn(
+  world: ViewWorld,
+  tileX: number,
+  tileY: number,
+  fog: Fog,
+): EntityId {
+  const {map, buildings} = world;
+  const standing = buildings.get(
+    map.buildingAt[tileIdx(tileX, tileY, map.size)]!,
+  );
+  return standing && fog.knows(standing) ? standing.id : -1;
 }

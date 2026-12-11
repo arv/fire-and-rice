@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import type {BuildingSnap, Cargo} from '../protocol/messages.ts';
-import {inBounds, tileIdx} from '../shared/grid.ts';
+import {inBounds} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {footprintOf} from '../sim/footprint.ts';
 import * as BuildingTypeIds from '../sim/ids/buildingTypeIdEnum.ts';
@@ -54,7 +54,7 @@ import {
 } from './palette.ts';
 import type {Yard} from './pathPaint.ts';
 import {People} from './people.ts';
-import {nearestPerson} from './picking.ts';
+import {buildingOn, nearestPerson} from './picking.ts';
 import {RainFall} from './rainFall.ts';
 import {ReachLayer} from './reachLayer.ts';
 import {RenderScale} from './renderScale.ts';
@@ -809,8 +809,7 @@ export function createMatchView(
       at ??= planeAt(clientX, clientY);
       const tileX = Math.floor(at.x);
       const tileY = Math.floor(at.y);
-      const {map} = world;
-      if (!inBounds(tileX, tileY, map.size)) return null;
+      if (!inBounds(tileX, tileY, world.map.size)) return null;
       const unitId = nearestPerson(
         people.drawn,
         camera.three,
@@ -829,7 +828,7 @@ export function createMatchView(
         buildingId:
           hitBuilding.id >= 0
             ? hitBuilding.id
-            : map.buildingAt[tileIdx(tileX, tileY, map.size)]!,
+            : buildingOn(world, tileX, tileY, fog),
       };
     },
     screenOf(unitId) {
