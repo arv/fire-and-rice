@@ -230,13 +230,25 @@ export class Fog {
   ): ReadonlyMap<EntityId, BuildingSnap> {
     if (!this.on || this.#told) return buildings;
     const out = new Map<EntityId, BuildingSnap>();
-    for (const b of buildings.values()) {
-      if (this.sees(b)) out.set(b.id, b);
-    }
-    for (const b of this.#seat.memory.values()) {
-      if (!out.has(b.id) && !this.sees(b)) out.set(b.id, b);
-    }
+    const add = (id: EntityId): void => {
+      const b = this.knownAs(id, buildings);
+      if (b) out.set(id, b);
+    };
+    for (const id of buildings.keys()) add(id);
+    // And those gone out of sight.
+    for (const id of this.#seat.memory.keys()) if (!buildings.has(id)) add(id);
     return out;
+  }
+
+  /** One building as the seat knows it (`known`), or undefined. */
+  knownAs(
+    id: EntityId,
+    buildings: ReadonlyMap<EntityId, BuildingSnap>,
+  ): BuildingSnap | undefined {
+    const b = buildings.get(id);
+    if (!this.on || this.#told || (b && this.sees(b))) return b;
+    const kept = this.#seat.memory.get(id);
+    return kept && !this.sees(kept) ? kept : undefined;
   }
 
   /** Whether the seat knows of a building that stands: its own, one in

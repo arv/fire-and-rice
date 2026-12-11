@@ -147,6 +147,8 @@ function harness(canOrder = true, faceHome?: () => void) {
     focusOn: () => {},
     holdCamera: held => (cameraHeld = held),
     fog: () => fog,
+    // The mirror's, as no fog of the view's own cuts it here.
+    building: id => buildings.get(id),
     turn: steps => void turns.push(steps),
     faceStart: () => void turns.push('start'),
   };

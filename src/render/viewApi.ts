@@ -227,6 +227,8 @@ export interface MatchView {
   /** The buildings as the watching seat knows them: a rival's out of sight
    * as it was last seen, and none it has not seen (Fog.known). */
   buildings(): ReadonlyMap<EntityId, BuildingSnap>;
+  /** One building as the watching seat knows it, or undefined. */
+  building(id: EntityId): BuildingSnap | undefined;
   /** See as another seat, with its fog or with none. A replay's: it needs
    * `seats`, and a world that holds everything. */
   watch(seat: Owner, withFog: boolean): void;

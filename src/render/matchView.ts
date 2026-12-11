@@ -1045,6 +1045,7 @@ export function createMatchView(
     },
     fog: () => fog.grids(),
     buildings: known,
+    building: id => fog.knownAs(id, world.buildings),
     watch(seat, withFog) {
       viewer = seat;
       fogWanted = withFog;
