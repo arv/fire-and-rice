@@ -49,7 +49,7 @@ import {
   TIER_WORDS,
   TYPHOON_WORDS,
 } from './tooltipText';
-import {viewSettings} from './viewSettings.ts';
+import {fpsShown} from './viewSettings.ts';
 
 const SEASON_GLYPHS: readonly GlyphName[] = [
   'spring',
@@ -299,7 +299,7 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
         {/* For whoever tunes the game (?admin in the address) or asks for
             it in the settings. Its room is kept from the start: the
             first reading comes a moment into the match. */}
-        <Show when={ADMIN || viewSettings().showFps}>
+        <Show when={fpsShown()}>
           <Info
             class="fps faint"
             classList={{waiting: !frameReading()}}
@@ -326,9 +326,6 @@ export function TopBar(props: {hooks: HudHooks}): JSX.Element {
     </header>
   );
 }
-
-/** The frame counter always shows with ?admin in the address. */
-const ADMIN = new URLSearchParams(location.search).has('admin');
 
 /**
  * The Menu button and the list under it: saving, surrender or the result,
