@@ -8,8 +8,13 @@ import {viewSettings} from '../ui/viewSettings';
  * with and the next one takes the new.
  */
 export function wantsPrint(): boolean {
-  if (new URLSearchParams(location.search).get('look') === 'print') return true;
-  return viewSettings().look === 'print';
+  return printAsked() || viewSettings().look === 'print';
+}
+
+/** Whether the address asks for the print (`?look=print`), whatever look is
+ * saved. */
+export function printAsked(): boolean {
+  return new URLSearchParams(location.search).get('look') === 'print';
 }
 
 /**

@@ -23,7 +23,6 @@ import {
   doorTile,
   footprintCentre,
   footprintOf,
-  forEachFootprintTile,
   type Facing,
   isTurned,
 } from '../sim/footprint.ts';
@@ -80,6 +79,7 @@ import {BuildingBars} from './healthBar.ts';
 import {heightAt, WATER_SURFACE} from './heights.ts';
 import {JETTY_WIDTH, onJetty, type Jetty} from './jetty.ts';
 import type {Deck} from './jettyWalk.ts';
+import {addLookouts, type Lookouts} from './lookouts.ts';
 import {markerFor} from './markerChoice.ts';
 import type {Markers} from './markers.ts';
 import {fieldCalendar, paddyLook} from './paddyLook.ts';
@@ -483,6 +483,8 @@ export class Buildings implements Piles, HaulPile {
   readonly fields: Field[] = [];
   /** Where each building's worker stands at work, by door tile. */
   readonly posts: Posts = new Map();
+  /** Where those at a tower's bows stand, by its middle (lookouts.ts). */
+  readonly lookouts: Lookouts = new Map();
   /** Each building by its door tile, for whoever comes to its piles. */
   #doors = new Map<number, Shown>();
   /** What the view has seen change hands that the buildings, as last told,
@@ -884,6 +886,7 @@ export class Buildings implements Piles, HaulPile {
     if (!settle) this.#burns.clear();
     this.fields.length = 0;
     this.posts.clear();
+    this.lookouts.clear();
     this.#doors.clear();
     for (const [id, entry] of this.#shown) {
       if (buildings.has(id)) continue;
@@ -952,6 +955,15 @@ export class Buildings implements Piles, HaulPile {
           marks: entry.model.post,
           ...(this.#burns.has(id) ? {burn: this.#burns.get(id)} : {}),
         });
+      }
+      if (entry.model.lookouts && b.state === BuildingState.built) {
+        const side = buildingDef(b.type).size;
+        addLookouts(
+          this.lookouts,
+          {x: b.x, y: b.y, side, floor, turn: stance.turn},
+          entry.model.lookouts,
+          entry.model.ladder,
+        );
       }
       if (paddy) {
         this.fields.push({
@@ -1167,18 +1179,10 @@ export class Buildings implements Piles, HaulPile {
       const mine = b.owner === this.#viewer;
       // A rival's building is remembered once seen, but not what lies
       // about it now.
-      let seen = mine;
-      let known = mine;
-      if (!mine) {
-        forEachFootprintTile(f, (x, y) => {
-          seen ||= this.#fog.canSee(x, y);
-          known ||= this.#fog.hasSeen(x, y);
-        });
-      }
-      entry.known = known;
-      entry.seen = seen;
+      entry.known = this.#fog.knows(b);
+      entry.seen = this.#fog.sees(b);
       this.#draw(entry, frustum);
-      if (!seen) continue;
+      if (!entry.seen) continue;
       for (const pile of entry.piles) this.#drawPile(pile, goods);
       const cx = f.x + f.side / 2;
       const cz = f.y + f.side / 2;

@@ -6,9 +6,9 @@ export const PRESTIGE_PER_RANK4_SAMURAI = 20;
 /** The rank that earns it. */
 export const PRESTIGE_SAMURAI_RANK = 4;
 export const PRESTIGE_PER_CASTLE_MINUTE = 1;
-/** Erik, 2026-12-01: 300, not the hand-off's 1,000, which a 30 to 60 minute
- * match does not reach. */
-export const PRESTIGE_GOAL = 300;
+/** Erik, 2026-12-09: "use prestige 200 to start with". The 300 of 2026-12-01
+ * was out of reach: seats ended 30-minute matches at 12 to 19. */
+export const PRESTIGE_GOAL = 200;
 export const PRESTIGE_COUNTDOWN_TICKS = minutes(5);
 
 /** An AI offers submission when its army and yearly rice are both under

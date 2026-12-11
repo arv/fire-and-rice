@@ -6,7 +6,7 @@ import {readyGroundTextures} from '../render/groundTexture';
 import {createMatchView, type WorldView} from '../render/matchView';
 import {menuVillage, VILLAGE_TICK} from '../render/menuVillage';
 import {startMark} from '../render/startMark';
-import {wantsPrint} from './printSwitch';
+import {printAsked, wantsPrint} from './printSwitch';
 import {WorkerSimHost} from './simHost';
 
 /**
@@ -173,9 +173,10 @@ async function rehearse(w: Warming): Promise<void> {
     setTimeout(warmUp, 1000);
   });
   startMark('warm-start', true);
-  // The print look's hook for the menu's styling (render/printLook.ts).
+  // The menu reads the saved look from its own data-look, which follows
+  // Settings; the root's is for an address that asks for the print.
   const print = wantsPrint();
-  if (print) document.documentElement.dataset['look'] = 'print';
+  if (printAsked()) document.documentElement.dataset['look'] = 'print';
   w.rehearsal = createMatchView({
     canvas,
     world: village.world,

@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import type {BuildingSnap, Cargo} from '../protocol/messages.ts';
-import {inBounds, tileIdx} from '../shared/grid.ts';
+import {inBounds} from '../shared/grid.ts';
 import {buildingDef} from '../sim/defs/buildings.ts';
 import {footprintOf} from '../sim/footprint.ts';
 import * as BuildingTypeIds from '../sim/ids/buildingTypeIdEnum.ts';
@@ -55,7 +55,7 @@ import {
 } from './palette.ts';
 import type {Yard} from './pathPaint.ts';
 import {People} from './people.ts';
-import {nearestPerson} from './picking.ts';
+import {buildingOn, nearestPerson} from './picking.ts';
 import {
   PRINT_DAY_HAZE,
   PRINT_DAY_SKY,
@@ -380,6 +380,7 @@ export function createMatchView(
   people.useFields(buildings.fields);
   people.useBridges(() => fords.bridges);
   people.usePosts(buildings.posts);
+  people.useLookouts(buildings.lookouts);
   people.usePiles(buildings, good => goods.art(good).height, init.unhurried);
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
@@ -872,8 +873,7 @@ export function createMatchView(
       at ??= planeAt(clientX, clientY);
       const tileX = Math.floor(at.x);
       const tileY = Math.floor(at.y);
-      const {map} = world;
-      if (!inBounds(tileX, tileY, map.size)) return null;
+      if (!inBounds(tileX, tileY, world.map.size)) return null;
       const unitId = nearestPerson(
         people.drawn,
         camera.three,
@@ -892,7 +892,7 @@ export function createMatchView(
         buildingId:
           hitBuilding.id >= 0
             ? hitBuilding.id
-            : map.buildingAt[tileIdx(tileX, tileY, map.size)]!,
+            : buildingOn(world, tileX, tileY, fog),
       };
     },
     screenOf(unitId) {
@@ -1035,6 +1035,9 @@ export function createMatchView(
       buildings.dispose();
       people.dispose();
       wildArt.dispose();
+      // The art's materials are given back untaught, for whoever has them
+      // next.
+      printed?.dispose();
       goods.dispose();
       landscape.dispose();
       grass?.dispose();

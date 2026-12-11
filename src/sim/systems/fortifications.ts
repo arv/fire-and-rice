@@ -11,7 +11,6 @@
  */
 import type {Rng} from '../../shared/rng.ts';
 import type {CommandOf} from '../commands.ts';
-import {buildingDef} from '../defs/buildings.ts';
 import {
   AMMO_REFILL_REACH,
   CASTLE_RICE_TICKS,
@@ -54,6 +53,7 @@ import {hurtUnit, attackFactor} from './damage.ts';
 import {
   enterGarrison,
   garrisonOf,
+  hasRoom,
   isMilitary,
   isSoldier,
   leaveGarrison,
@@ -64,6 +64,7 @@ import {peekOrders} from './ordersState.ts';
 import {mayAssault, mayStrike} from './peace.ts';
 import {isUnpaid} from './stipendArrears.ts';
 import {defineSlice, getSlice} from './system.ts';
+import {tickWatchtowers} from './watchtower.ts';
 
 /** Ticks each castle's last rice still feeds it. */
 export const rationsSlice = defineSlice(
@@ -109,7 +110,7 @@ function arriveInside(world: World): void {
     if (!b || b.owner !== unit.owner || !isMilitary(b)) {
       giveUp();
     } else if (wallDistance(unit, footprintOf(b)) <= WALL_REACH) {
-      if (garrisonOf(world, b).length >= buildingDef(b.type).garrison) {
+      if (!hasRoom(world, b)) {
         giveUp();
         continue;
       }
@@ -287,5 +288,6 @@ function tickSecond(world: World): void {
 export function tickFortifications(world: World, rng: Rng): void {
   arriveInside(world);
   fireFromWalls(world, rng);
+  tickWatchtowers(world);
   if (world.tick % TICKS_PER_SECOND === 0) tickSecond(world);
 }

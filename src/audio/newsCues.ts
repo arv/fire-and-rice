@@ -39,6 +39,8 @@ export function newsCue(event: GameEvent, viewer: Owner): NewsCue | null {
       return {id: 'typhoon', at: event};
     case Event.policyAvailable:
     case Event.submissionOffered:
+    // A line of a mission's story: somebody has come with word.
+    case Event.story:
       return {id: 'offer'};
     case Event.tierUnlocked:
       return {id: 'tier'};
