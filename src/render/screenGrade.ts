@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 /**
  * The match's colour grade across the screen: a cool-to-warm multiply, a
  * soft light, a warm glow a little above the middle and a dark vignette.
@@ -65,3 +67,56 @@ if (uScreenGrade > 0.5 && uViewPixels.x >= 1.0) {
   gl_FragColor.rgb = screenGrade(gl_FragColor.rgb, onScreen, uViewPixels);
 }
 `;
+
+/** The uniforms the grade reads: the fog's own (fog.ts), shared by every
+ * material that draws it. */
+export interface ScreenGradeUniforms {
+  uViewPixels: THREE.IUniform<THREE.Vector2>;
+  uScreenGrade: THREE.IUniform<number>;
+}
+
+/** Declares those uniforms and the grade's functions, for a shader of its
+ * own that is not built on three's lit materials. */
+export const SCREEN_GRADE_HEAD = /* glsl */ `
+uniform vec2 uViewPixels;
+uniform float uScreenGrade;
+${SCREEN_GRADE_FUNCTIONS}`;
+
+/**
+ * The sky behind a match, graded: one quad on the far plane, in `colour`,
+ * drawn first. A cleared background is not drawn by any shader, so it would
+ * miss the grade and leave a hard step at the horizon whenever the camera
+ * tilts up far enough to show it. `colour` is held, not copied, so that
+ * changes to it (winter's haze) show at once.
+ */
+export function gradedSky(
+  colour: THREE.Color,
+  grade: ScreenGradeUniforms,
+): THREE.Mesh {
+  const sky = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      vertexShader:
+        'void main() { gl_Position = vec4( position.xy, 1.0, 1.0 ); }',
+      fragmentShader: /* glsl */ `
+uniform vec3 uSky;
+${SCREEN_GRADE_HEAD}
+void main() {
+  gl_FragColor = vec4( uSky, 1.0 );
+  #include <colorspace_fragment>
+  ${SCREEN_GRADE_APPLY}
+}`,
+      uniforms: {
+        uSky: {value: colour},
+        uViewPixels: grade.uViewPixels,
+        uScreenGrade: grade.uScreenGrade,
+      },
+      depthWrite: false,
+      fog: false,
+      toneMapped: false,
+    }),
+  );
+  sky.frustumCulled = false;
+  sky.renderOrder = -100;
+  return sky;
+}

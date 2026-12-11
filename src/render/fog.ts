@@ -20,7 +20,7 @@ import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {SeatVision} from '../sim/visibility.ts';
 import type {World} from '../sim/world.ts';
 import {cloudShaded, cloudUniforms} from './cloudShade.ts';
-import {SCREEN_GRADE_APPLY, SCREEN_GRADE_FUNCTIONS} from './screenGrade.ts';
+import {SCREEN_GRADE_APPLY, SCREEN_GRADE_HEAD} from './screenGrade.ts';
 import {softShadows} from './shadowEdges.ts';
 import type {ViewFog} from './viewApi.ts';
 
@@ -306,9 +306,7 @@ uniform sampler2D uFogMap;
 uniform float uFogSize;
 uniform float uFogOn;
 uniform float uGradeWarm;
-uniform vec2 uViewPixels;
-uniform float uScreenGrade;
-${SCREEN_GRADE_FUNCTIONS}`,
+${SCREEN_GRADE_HEAD}`,
       )
       .replace(
         '#include <dithering_fragment>',

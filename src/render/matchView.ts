@@ -66,6 +66,7 @@ import {
 import {RainFall} from './rainFall.ts';
 import {ReachLayer} from './reachLayer.ts';
 import {RenderScale} from './renderScale.ts';
+import {gradedSky} from './screenGrade.ts';
 import {yearLook} from './seasonLook.ts';
 import {markOf, SelectionLayer} from './selectionLayer.ts';
 import {tickLook} from './selectionLook.ts';
@@ -335,6 +336,11 @@ export function createMatchView(
   );
   const fog = new Fog(world.map.size, viewer, init.explored, init.seats);
   fog.uniforms.uScreenGrade.value = init.backdrop ? 0 : 1;
+  // The plain sky is a cleared colour, which no shader grades; draw it
+  // instead (the print look draws a sky of its own).
+  if (!print && !init.backdrop) {
+    scene.add(gradedSky(scene.background as THREE.Color, fog.uniforms));
+  }
   /** The sim's tick as last heard. */
   let tick = 0;
   const landscape = art.landscapeLayer(fog, world.map, world.buildings, tick);
@@ -433,6 +439,7 @@ export function createMatchView(
         distance: () => camera.distance,
         lights: {sun, sky},
         height: (x, z) => heightAt(world.map, x, z),
+        grade: fog.uniforms,
       })
     : null;
 
