@@ -68,13 +68,18 @@
       #000 calc(100% - var(--fade-edge) - var(--fade-bottom)),
       transparent calc(100% - var(--fade-edge))
     );
-    animation:
-      menu-fade-top linear both,
-      menu-fade-bottom linear both;
-    animation-timeline: scroll(self), scroll(self);
-    animation-range:
-      0 var(--fade),
-      calc(100% - var(--fade)) 100%;
+
+    /* Without a scroll to run along, these would run once in no time and
+       leave the top faded for good: a browser that has none keeps no fade. */
+    @supports (animation-timeline: scroll()) {
+      animation:
+        menu-fade-top linear both,
+        menu-fade-bottom linear both;
+      animation-timeline: scroll(self), scroll(self);
+      animation-range:
+        0 var(--fade),
+        calc(100% - var(--fade)) 100%;
+    }
   }
 
   h1,
