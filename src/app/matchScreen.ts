@@ -17,7 +17,7 @@ import {createMatchView, VIEW_STEPS} from '../render/matchView';
 import {startMark} from '../render/startMark';
 import {START_HEADING} from '../render/viewApi';
 import {inBounds, tileCount, tileIdx} from '../shared/grid';
-import {missionDef} from '../sim/defs/missions';
+import {missionAllows, missionDef} from '../sim/defs/missions';
 import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
 import {WINTER_WORK_SPEED} from '../sim/defs/seasons';
 import {EVERYONE, type GameEvent} from '../sim/events';
@@ -27,7 +27,14 @@ import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as EventKind from '../sim/ids/eventKindEnum.ts';
 import * as Match from '../sim/ids/matchStateEnum.ts';
 import type {Owner} from '../sim/ids/types';
-import {alertFor, postAlert, setAlerts, type Spot} from '../ui/alertView';
+import {
+  alertFor,
+  plantingAlert,
+  plantingDue,
+  postAlert,
+  setAlerts,
+  type Spot,
+} from '../ui/alertView';
 import {TIER_NAMES} from '../ui/buildLock';
 import {markMissionComplete} from '../ui/campaign';
 import {countdownNews, lapseNews, stillPlaying} from '../ui/endView';
@@ -335,6 +342,13 @@ export async function runMatch(
       );
     };
     publishOwned();
+    /** The seat may build a rice paddy in this mission (-1: none) and has
+     * placed none. */
+    const needsPaddy = (missionId: number): boolean =>
+      missionAllows(missionId, BuildingTypeId.ricePaddy) &&
+      ![...mirror.buildings.values()].some(
+        b => b.owner === myPlayerId() && b.type === BuildingTypeId.ricePaddy,
+      );
     /** How far the match got, for whether quitting it is worth filing. */
     let lastTick = 0;
     /** The match was seen still being played, so its end happened here. */
@@ -604,6 +618,13 @@ export async function runMatch(
       view.setDebugOverlay(msg.debug ?? null);
       audio.structural(msg);
       batch(() => {
+        // The first frame brings the mission with it: ask of that one.
+        if (
+          plantingDue(lastTick, msg.tick) &&
+          needsPaddy((msg.mission ?? mission())?.id ?? -1)
+        ) {
+          postAlert(plantingAlert(msg.tick, homeSpot()));
+        }
         setSimTick(msg.tick);
         lastTick = msg.tick;
         if (msg.players) setPlayers(msg.players);
