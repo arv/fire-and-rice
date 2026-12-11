@@ -174,9 +174,11 @@ async function rehearse(w: Warming): Promise<void> {
   });
   startMark('warm-start', true);
   // The menu reads the saved look from its own data-look, which follows
-  // Settings; the root's is for an address that asks for the print.
+  // Settings; the root's is for an address that asks for the print, and
+  // the address may have stopped asking since the last village.
   const print = wantsPrint();
   if (printAsked()) document.documentElement.dataset['look'] = 'print';
+  else delete document.documentElement.dataset['look'];
   w.rehearsal = createMatchView({
     canvas,
     world: village.world,
@@ -370,14 +372,15 @@ export function coolDown(): void {
   const w = warming;
   warming = null;
   awaited(false);
+  // No village, no print behind the menu: also when a match took the
+  // village and left the mark.
+  delete document.documentElement.dataset['look'];
   if (!w) return;
   w.cancelled = true;
   w.still.abort();
   w.host?.dispose();
   w.rehearsal?.dispose();
   w.canvas?.remove();
-  // No village, no print behind the menu.
-  delete document.documentElement.dataset['look'];
 }
 
 if (import.meta.env.DEV) {
