@@ -53,8 +53,8 @@ export interface RoomInit {
  * cost. */
 const SAVE_EVERY_MS = 10_000;
 
-/** The storage value limit is 2 MiB; a snapshot is stored in parts under
- * it. */
+/** A SQLite-backed object takes up to 8 MB per key and value; a snapshot is
+ * stored in parts well under that, so no one match can outgrow it. */
 const PART_BYTES = 1 << 20;
 
 /** How the snapshot sits in storage: this record, then its parts. */
@@ -216,13 +216,14 @@ export class RoomObject extends DurableObject<Env> {
       }
       const decided = room.world?.outcome.state === MatchState.over;
       if (
-        (decided && !this.#savedDecided) ||
+        // The decision is written down at once, and again a second later
+        // for as long as that keeps failing.
+        (decided && !this.#savedDecided && now - this.#lastSaveMs >= 1000) ||
         // Only when the world has moved: a decided match, or one whose
         // clock is stalled, has nothing new to write down.
         (now - this.#lastSaveMs >= SAVE_EVERY_MS &&
           room.world?.tick !== this.#lastSaveTick)
       ) {
-        if (decided) this.#savedDecided = true;
         void this.#save();
       }
     }, 10);
@@ -273,7 +274,10 @@ export class RoomObject extends DurableObject<Env> {
     const room = this.#room;
     if (!room) return;
     this.#lastSaveMs = Date.now();
-    this.#lastSaveTick = room.world?.tick ?? -1;
+    // What this save holds, counted as saved only once it is written: a
+    // failed write leaves the next one due.
+    const tick = room.world?.tick ?? -1;
+    const decided = room.world?.outcome.state === MatchState.over;
     let record: PersistedRoom | undefined;
     try {
       record = roomToRecord(room);
@@ -308,6 +312,8 @@ export class RoomObject extends DurableObject<Env> {
       await this.ctx.storage.delete(stale);
     }
     this.#parts = parts;
+    this.#lastSaveTick = tick;
+    if (decided) this.#savedDecided = true;
   }
 }
 
