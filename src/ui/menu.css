@@ -151,11 +151,12 @@
   }
 
   /* Full screen: a small square in the page's upper right corner, on every
-     page of the menu, out of the flow so that it moves nothing. */
+     page of the menu, out of the flow so that it moves nothing. A look
+     that frames the page sets it further in (--corner). */
   .fullscreen {
     position: fixed;
-    top: max(16px, var(--safe-top));
-    right: max(16px, var(--safe-right));
+    top: max(var(--corner, 16px), var(--safe-top));
+    right: max(var(--corner, 16px), var(--safe-right));
     inline-size: 40px;
     block-size: 40px;
     padding: 0;
@@ -717,7 +718,7 @@
     /* The upper right corner is the ways in's. */
     .fullscreen {
       top: auto;
-      bottom: max(16px, var(--safe-bottom));
+      bottom: max(var(--corner, 16px), var(--safe-bottom));
     }
   }
 
