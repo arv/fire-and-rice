@@ -403,7 +403,14 @@ export function createMatchView(
   const known = (): ReadonlyMap<EntityId, BuildingSnap> =>
     fog.known(world.buildings);
   buildings.update(world.buildings);
-  ground.setYards(yardsOf(known().values()));
+  {
+    // The grass and the trees were laid by every building: keep clear only
+    // about those the seat knows.
+    const shown = known();
+    ground.setYards(yardsOf(shown.values()));
+    grass?.refresh([], shown);
+    landscape.refresh([], shown, null);
+  }
 
   const marks = new SelectionLayer(world.map);
   let hoveredId: EntityId = -1;
@@ -629,8 +636,8 @@ export function createMatchView(
   };
 
   /** What the seat knows of the buildings has changed with no news from the
-   * sim: lay them again, and the yards, grass and trees kept clear about
-   * them. */
+   * sim: lay them again, the yards, grass and trees kept clear about them,
+   * and the marks on them. */
   const learnt = (): void => {
     const shown = known();
     buildings.update(world.buildings);
@@ -638,6 +645,7 @@ export function createMatchView(
     grass?.refresh([], shown);
     landscape.refresh([], shown, gameMs);
     showMarks();
+    showReach();
   };
 
   /** The sun's shadow covers the ground in view and no more. */
