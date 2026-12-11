@@ -128,7 +128,8 @@
     border: 1px solid #1b2650;
     border-image: none;
 
-    &[aria-pressed='true'] {
+    /* A button's hover and its pressed state each draw their own edge. */
+    &:is(:hover, [aria-pressed='true']) {
       border-color: #1b2650;
       border-image: none;
     }
