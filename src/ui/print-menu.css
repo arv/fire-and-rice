@@ -51,6 +51,8 @@
      It lies over everything and takes no room. */
   --rim: 11px;
   --ochre: #c9a24b;
+  /* What scrolls fades out before the ochre line, not under the paper. */
+  --fade-edge: calc(var(--rim) + 7px);
 
   &::after {
     content: '';

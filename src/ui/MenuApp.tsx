@@ -446,104 +446,106 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
       }}
       onDrop={onDrop}
     >
-      <Show
-        when={place()}
-        fallback={
-          <>
-            <header>
-              {/* The name in Japanese on a war banner: ornament only, and
+      <div class="page">
+        <Show
+          when={place()}
+          fallback={
+            <>
+              <header>
+                {/* The name in Japanese on a war banner: ornament only, and
                   hidden from screen readers. */}
-              <span class="nobori" lang="ja" aria-hidden="true">
-                火米
-              </span>
-              <h1>Fire and Rice</h1>
-              <p>Feed the village. Arm the clan.</p>
+                <span class="nobori" lang="ja" aria-hidden="true">
+                  火米
+                </span>
+                <h1>Fire and Rice</h1>
+                <p>Feed the village. Arm the clan.</p>
+              </header>
+              <nav>
+                <For each={PLACES.filter(to => to.id !== 'replays')}>
+                  {to => (
+                    <a class="place" href={`#${to.id}`}>
+                      {to.name}
+                      <small>{to.about}</small>
+                    </a>
+                  )}
+                </For>
+              </nav>
+              <div class="tools">
+                <TipButton
+                  tip="Make and change maps."
+                  onClick={() => open('?editor')}
+                >
+                  Map editor
+                </TipButton>
+                <TipButton
+                  tip="Watch a finished game again."
+                  onClick={() => (location.hash = 'replays')}
+                >
+                  Replays
+                </TipButton>
+              </div>
+            </>
+          }
+        >
+          {at => (
+            <header>
+              <h1>{at().name}</h1>
+              <p>
+                <a href="#" onClick={backClick}>
+                  <Glyph name="back" /> Back
+                </a>
+              </p>
             </header>
-            <nav>
-              <For each={PLACES.filter(to => to.id !== 'replays')}>
-                {to => (
-                  <a class="place" href={`#${to.id}`}>
-                    {to.name}
-                    <small>{to.about}</small>
-                  </a>
-                )}
-              </For>
-            </nav>
-            <div class="tools">
-              <TipButton
-                tip="Make and change maps."
-                onClick={() => open('?editor')}
-              >
-                Map editor
-              </TipButton>
-              <TipButton
-                tip="Watch a finished game again."
-                onClick={() => (location.hash = 'replays')}
-              >
-                Replays
-              </TipButton>
-            </div>
-          </>
-        }
-      >
-        {at => (
-          <header>
-            <h1>{at().name}</h1>
-            <p>
-              <a href="#" onClick={backClick}>
-                <Glyph name="back" /> Back
-              </a>
-            </p>
-          </header>
-        )}
-      </Show>
-      <Switch>
-        <Match when={place()?.id === 'campaign'}>
-          <For each={CAMPAIGN_DEFS}>
-            {campaign => <Campaign campaign={campaign} open={open} />}
-          </For>
-          {savedGames(true)}
-        </Match>
-        <Match when={place()?.id === 'single-player'}>
-          <NewGame open={open} />
-          {savedGames(false)}
-        </Match>
-        <Match when={place()?.id === 'multiplayer'}>
-          <OpenGames
-            onHost={() => props.onRoom(newRoom(true))}
-            onJoin={mp => props.onRoom({...newRoom(true), mp})}
-          />
-        </Match>
-        <Match when={place()?.id === 'replays'}>
-          <Show when={replays()?.length === 0}>
-            <p class="none">No replays yet.</p>
-          </Show>
-          <Shelf
-            title="Saved replays"
-            rows={replays()}
-            open={name => open(`?replay=${encodeURIComponent(name)}`)}
-            remove={name =>
-              void deleteReplayFile(name).then(() => replaysActions.refetch())
-            }
-          />
-        </Match>
-      </Switch>
-      <p class="drop-note" role="status">
-        {note() ||
-          (place() && place()!.id !== 'multiplayer'
-            ? 'Drop a saved game or a replay file here to keep it.'
-            : '')}
-      </p>
-      <small class="build">
-        <span>{BUILD_LABEL}</span>
-        {/* The village behind the menu, as the match's top bar counts its
-            frames: kept from the start, shown once there is a reading. */}
-        <Show when={fpsShown()}>
-          <span class="fps" classList={{waiting: !frameReading()}}>
-            <span class="figure">{frameReading()?.fps ?? 0}</span> fps
-          </span>
+          )}
         </Show>
-      </small>
+        <Switch>
+          <Match when={place()?.id === 'campaign'}>
+            <For each={CAMPAIGN_DEFS}>
+              {campaign => <Campaign campaign={campaign} open={open} />}
+            </For>
+            {savedGames(true)}
+          </Match>
+          <Match when={place()?.id === 'single-player'}>
+            <NewGame open={open} />
+            {savedGames(false)}
+          </Match>
+          <Match when={place()?.id === 'multiplayer'}>
+            <OpenGames
+              onHost={() => props.onRoom(newRoom(true))}
+              onJoin={mp => props.onRoom({...newRoom(true), mp})}
+            />
+          </Match>
+          <Match when={place()?.id === 'replays'}>
+            <Show when={replays()?.length === 0}>
+              <p class="none">No replays yet.</p>
+            </Show>
+            <Shelf
+              title="Saved replays"
+              rows={replays()}
+              open={name => open(`?replay=${encodeURIComponent(name)}`)}
+              remove={name =>
+                void deleteReplayFile(name).then(() => replaysActions.refetch())
+              }
+            />
+          </Match>
+        </Switch>
+        <p class="drop-note" role="status">
+          {note() ||
+            (place() && place()!.id !== 'multiplayer'
+              ? 'Drop a saved game or a replay file here to keep it.'
+              : '')}
+        </p>
+        <small class="build">
+          <span>{BUILD_LABEL}</span>
+          {/* The village behind the menu, as the match's top bar counts its
+            frames: kept from the start, shown once there is a reading. */}
+          <Show when={fpsShown()}>
+            <span class="fps" classList={{waiting: !frameReading()}}>
+              <span class="figure">{frameReading()?.fps ?? 0}</span> fps
+            </span>
+          </Show>
+        </small>
+      </div>
       <FullscreenButton />
     </main>
   );
