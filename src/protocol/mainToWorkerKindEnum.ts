@@ -22,3 +22,7 @@ export type requestReplay = typeof requestReplay;
  * nobody to relay it to and drops it. */
 export const chat = 9 as const;
 export type chat = typeof chat;
+/** See a replay as another seat, or without its fog — the solo worker's
+ * only: a networked seat is shown what the server sends it. */
+export const watch = 10 as const;
+export type watch = typeof watch;

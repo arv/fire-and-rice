@@ -7,16 +7,12 @@
  * reveal and a debugger attached to the browser finds only what that seat
  * has legitimately observed.
  *
- * Two rules:
- * - units by *current* visibility — a raider you saw a minute ago is gone
- * - ground and buildings by *memory*, frozen at last sight — a camp does not
- *   walk away, but nor do you watch it being built from across the map
- *
- * Each seat's memory of the ground is a copy of the map's mirrored grids
- * (SeatView.known): the landscape as the match began, changed only where the
- * seat has looked. Every tile that reaches a client comes out of that copy,
- * a rejoin's whole map included, so felled trees, levelled sites and rival
- * walls stay unknown until somebody goes and sees them.
+ * What a seat has seen, and so may be sent, is its memory
+ * (src/protocol/seatMemory.ts, which a solo match keeps the same way): units
+ * by current visibility, ground and buildings as last seen. On top of that
+ * this file holds back what a client may not be told even of what its seat
+ * sees (redactPlayers, redactBuilding, and the bearing of a unit turned
+ * toward the dark).
  *
  * `pendingDeltas` and `pendingEvents` on the world are drain-once outboxes,
  * so they are emptied a single time per pump and then distributed. Draining
@@ -34,11 +30,16 @@ import type {
 } from '../../src/protocol/messages.ts';
 import type {UnitRow} from '../../src/protocol/sabLayout.ts';
 import {
+  buildingsById,
+  SeatMemory,
+  seesAll,
+  type BuildingTeller,
+} from '../../src/protocol/seatMemory.ts';
+import {
   garrisons,
   snapBuilding,
   snapCargo,
   snapHeaps,
-  snapMap,
   snapPlayers,
   unitRows,
 } from '../../src/protocol/snapshot.ts';
@@ -47,22 +48,14 @@ import {StatsFeed} from '../../src/protocol/statsFeed.ts';
 import {tileCount} from '../../src/shared/grid.ts';
 import {debugOverlay} from '../../src/sim/debug/overlay.ts';
 import {EVERYONE, type GameEvent} from '../../src/sim/events.ts';
-import {
-  footprintOf,
-  forEachFootprintTile,
-  type Facing,
-} from '../../src/sim/footprint.ts';
 import * as BuildingStatus from '../../src/sim/ids/buildingStatusEnum.ts';
 import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
-import type {BuildingTypeId, EntityId} from '../../src/sim/ids/types.ts';
+import type {EntityId} from '../../src/sim/ids/types.ts';
 import * as UnitOrder from '../../src/sim/ids/unitOrderEnum.ts';
-import {inPlayArea, MIRRORED_GRIDS, tileBlocks} from '../../src/sim/map.ts';
-import {awayByBuilding} from '../../src/sim/systems/harvestLeave.ts';
 import {historyOf} from '../../src/sim/systems/history.ts';
-import {buyView, NOT_BUYING} from '../../src/sim/systems/market.ts';
-import {forgePlan, noForgePlan} from '../../src/sim/systems/smithing.ts';
+import {NOT_BUYING} from '../../src/sim/systems/market.ts';
+import {noForgePlan} from '../../src/sim/systems/smithing.ts';
 import {weatherOf} from '../../src/sim/systems/weather.ts';
-import {SeatVision} from '../../src/sim/visibility.ts';
 import type {MapDelta, World} from '../../src/sim/world.ts';
 import type {Room, Seat} from './rooms.ts';
 
@@ -81,21 +74,15 @@ const MIN_STRUCT_GAP = 5;
 const HOT_DROP_BUFFERED = 64 * 1024;
 const STALLED_BUFFERED = 1024 * 1024;
 
-/** Per-seat filtering state, sized to the room's world. */
-export class SeatView {
-  readonly vision: SeatVision;
-  /** The map as this seat knows it: see the top of this file. */
-  readonly known: MapSnapshot;
+/** Per-seat filtering state, sized to the room's world: the seat's memory,
+ * and what its client has been sent of it. */
+export class SeatView extends SeatMemory {
   /** What the seat has been told about units, which the next hot frame is
    * a delta from. Replaced by sendInit: a new socket knows nothing. */
   hot = new HotEncoder();
-  /** Enemy buildings as this seat last saw them, by id. */
-  readonly lastSeen = new Map<EntityId, BuildingSnap>();
-  /** Tiles whose news in `known` the client has yet to be sent. */
-  readonly owedTiles = new Set<number>();
-  /** Events owed likewise. They are drained from the world once per pump,
-   * so a seat that is between structural frames has to keep its own copy
-   * or the raid warning is simply lost. */
+  /** Events owed, as tiles are. They are drained from the world once per
+   * pump, so a seat that is between structural frames has to keep its own
+   * copy or the raid warning is simply lost. */
   readonly owedEvents: GameEvent[] = [];
   lastStructTick = -1;
   /** Which buildings the seat is up to date on. Replaced by sendInit. */
@@ -117,55 +104,8 @@ export class SeatView {
   /** `known` is landscapeMemory() of a match that is starting, or what a
    * snapshot kept of one that is resuming. */
   constructor(known: MapSnapshot) {
-    this.known = known;
-    this.vision = new SeatVision(known.size);
+    super(known, redactBuilding);
   }
-}
-
-/**
- * What every seat knows before it has looked anywhere: the shape of the
- * land and what grows or lies on it, without which the map reads as a void,
- * and nothing anybody has built. Only a world that has not ticked may be
- * asked: later the landscape itself tells a rival's story.
- *
- * `blocked` is rebuilt rather than copied, because a tile blocked on open
- * ground is a building by elimination.
- */
-export function landscapeMemory(world: World): MapSnapshot {
-  const map = snapMap(world);
-  for (let i = 0; i < tileCount(map.size); i++) {
-    map.buildingAt[i] = -1;
-    map.pathLevel[i] = 0;
-    const x = i % map.size;
-    const y = (i / map.size) | 0;
-    map.blocked[i] =
-      !inPlayArea(map, x, y) || tileBlocks(map.terrain[i]!, map.node[i]!)
-        ? 1
-        : 0;
-  }
-  return map;
-}
-
-function knownDelta(known: MapSnapshot, idx: number): MapDelta {
-  const delta = {idx} as MapDelta;
-  for (const grid of MIRRORED_GRIDS) delta[grid] = known[grid][idx]!;
-  return delta;
-}
-
-/** The seat is looking at this tile: remember it, and owe the client any
- * news in it. Ground that is as the seat remembers owes nothing, so wandering
- * sight circles cost no frames in a quiet match. */
-function observeTile(world: World, view: SeatView, idx: number): void {
-  const {map} = world;
-  const {known} = view;
-  let news = false;
-  for (const grid of MIRRORED_GRIDS) {
-    if (known[grid][idx] !== map[grid][idx]) {
-      known[grid][idx] = map[grid][idx]!;
-      news = true;
-    }
-  }
-  if (news) view.owedTiles.add(idx);
 }
 
 /** Whether the seat is too far behind to be sent a hot frame this time. */
@@ -196,11 +136,7 @@ export function recomputeVision(room: Room): void {
   for (const seat of room.seats) {
     const view = seat.view;
     if (!view) continue;
-    view.vision.recompute(world, seat.playerId);
-    // Newly lit ground: a delta only fires when a tile *changes*, so land
-    // built on while we were not looking would stay wrong forever.
-    for (const idx of view.vision.revealed) observeTile(world, view, idx);
-    observeBuildings(world, view, seat.playerId);
+    view.look(world, seat.playerId, fromOutside(world));
   }
 }
 
@@ -263,44 +199,16 @@ function redactBuilding(b: BuildingSnap): BuildingSnap {
   };
 }
 
+/** Tells a rival's building between structural frames, when nobody has
+ * snapped them all: as much of it as redactBuilding leaves. Who is inside
+ * is counted only once a rival's building is in sight. */
+function fromOutside(world: World): BuildingTeller {
+  let inside: ReturnType<typeof garrisons> | undefined;
+  return b => snapBuilding(b, (inside ??= garrisons(world)).get(b.id));
+}
+
 function eventsFor(events: GameEvent[], seatId: number): GameEvent[] {
   return events.filter(e => e.playerId === EVERYONE || e.playerId === seatId);
-}
-
-/** Every live building snapped once, shared by all seats in a pump. */
-function snapLiveBuildings(world: World): Map<EntityId, BuildingSnap> {
-  const inside = garrisons(world);
-  const away = awayByBuilding(world);
-  const out = new Map<EntityId, BuildingSnap>();
-  for (const b of world.buildings.values()) {
-    if (!b.dead) {
-      out.set(
-        b.id,
-        snapBuilding(
-          b,
-          inside.get(b.id),
-          away.get(b.id),
-          buyView(world, b),
-          forgePlan(world, b),
-        ),
-      );
-    }
-  }
-  return out;
-}
-
-/**
- * The fallen see everything: an eliminated seat can act on nothing, so
- * there is nothing left to hide — and spectating a black map is no
- * consolation prize. A decided match is the same case for every seat at
- * once, and the one where it matters most: a seat beaten by a monument it
- * never scouted is owed a look at the thing that beat it.
- */
-function seesAll(world: World, seatId: number): boolean {
-  return (
-    world.outcome.state === MatchState.over ||
-    world.players[seatId]?.alive === false
-  );
 }
 
 /** Show a seat that now sees everything (seesAll) the ground it was kept
@@ -310,44 +218,7 @@ function seesAll(world: World, seatId: number): boolean {
 function liftFog(world: World, view: SeatView): void {
   view.liftedFog = true;
   for (let i = 0; i < tileCount(world.map.size); i++) {
-    observeTile(world, view, i);
-  }
-}
-
-/** A building shows as soon as any tile under it does: its walls reach the
- * seat's map tile by tile, and the two must agree. */
-function inSight(
-  view: SeatView,
-  b: {type: BuildingTypeId; x: number; y: number; facing: Facing},
-): boolean {
-  let seen = false;
-  forEachFootprintTile(footprintOf(b), (x, y) => {
-    seen ||= view.vision.canSee(x, y);
-  });
-  return seen;
-}
-
-/** Keep the seat's memory of rival buildings: those in sight as they are,
- * and the ones that turn out to be gone forgotten. */
-function observeBuildings(
-  world: World,
-  view: SeatView,
-  seatId: number,
-  snaps?: Map<EntityId, BuildingSnap>,
-): void {
-  let inside: ReturnType<typeof garrisons> | undefined;
-  for (const b of world.buildings.values()) {
-    if (b.dead || b.owner === seatId || !inSight(view, b)) continue;
-    const snap =
-      snaps?.get(b.id) ??
-      snapBuilding(b, (inside ??= garrisons(world)).get(b.id));
-    view.lastSeen.set(b.id, redactBuilding(snap));
-  }
-  for (const [id, snap] of view.lastSeen) {
-    const live = world.buildings.get(id);
-    // We are looking right at it and the world says it is gone. Destroyed
-    // out of sight, the memory holds until we look again.
-    if ((!live || live.dead) && inSight(view, snap)) view.lastSeen.delete(id);
+    view.observeTile(world, i);
   }
 }
 
@@ -359,12 +230,8 @@ function buildingsFor(
   snaps: Map<EntityId, BuildingSnap>,
 ): BuildingSnap[] {
   if (seesAll(world, seatId)) return [...snaps.values()];
-  observeBuildings(world, view, seatId, snaps);
-  const own: BuildingSnap[] = [];
-  for (const snap of snaps.values()) {
-    if (snap.owner === seatId) own.push(snap);
-  }
-  return [...own, ...view.lastSeen.values()];
+  view.observeBuildings(world, seatId, b => snaps.get(b.id)!);
+  return view.shownBuildings(seatId, snaps);
 }
 
 export function sendInit(room: Room, seat: Seat): void {
@@ -387,12 +254,7 @@ export function sendInit(room: Room, seat: Seat): void {
   send(
     seat,
     encodeInit(world.tick, seat.playerId, view.known, view.vision.explored, {
-      buildings: buildingsFor(
-        world,
-        seat.playerId,
-        view,
-        snapLiveBuildings(world),
-      ),
+      buildings: buildingsFor(world, seat.playerId, view, buildingsById(world)),
       players: redactPlayers(snapPlayers(world), seat.playerId),
       admin: {...world.admin},
       outcome: world.outcome,
@@ -539,11 +401,8 @@ export function sendStruct(
     // decided match) see all of it.
     const spectator = seesAll(world, seat.playerId);
     if (spectator && !view.liftedFog) liftFog(world, view);
-    for (const d of deltas) {
-      if (spectator || view.vision.visible[d.idx]) {
-        observeTile(world, view, d.idx);
-      }
-    }
+    if (spectator) for (const d of deltas) view.observeTile(world, d.idx);
+    else view.observeChanges(world, deltas);
     if (!seat.connected || !seat.ws || seat.hidden) {
       // Nothing to hold: a reconnect — and an unhide, which works the same
       // way — is answered with a fresh init frame carrying everything the
@@ -558,15 +417,9 @@ export function sendStruct(
     if (!due && view.owedTiles.size === 0 && view.owedEvents.length === 0)
       continue;
     players ??= snapPlayers(world);
-    snaps ??= snapLiveBuildings(world);
+    snaps ??= buildingsById(world);
     view.lastStructTick = world.tick;
-    const mapDeltas: MapDelta[] = [];
-    // From the seat's memory: ground that went dark while owed is sent as
-    // it was seen, not as it is.
-    for (const idx of view.owedTiles) {
-      mapDeltas.push(knownDelta(view.known, idx));
-    }
-    view.owedTiles.clear();
+    const mapDeltas = view.takeTiles();
     const owedEvents = view.owedEvents.splice(0);
     // Each roster ships only when it differs from what this seat already
     // has: a frame carrying two tiles of trail wear used to drag the whole

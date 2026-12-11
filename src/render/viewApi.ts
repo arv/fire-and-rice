@@ -48,10 +48,7 @@ export interface MatchViewInit {
   units: SabReader;
   /** The seat watching: fog and colours. */
   viewer: Owner;
-  /** A replay: every seat, for `watch`. What each has seen is kept from the
-   * start. */
-  seats?: readonly Owner[];
-  /** Multiplayer or a loaded save: the ground this seat has already seen. */
+  /** The ground this seat has already seen. */
   explored?: Uint8Array;
   /** The map editor's: the wheel may zoom out until the whole play square is
    * in view. A match leaves this out and keeps the game's zoom limit. */
@@ -221,8 +218,9 @@ export interface MatchView {
   workBeat(id: EntityId): number | undefined;
   /** Null while the view draws no fog: everything it was told shows. */
   fog(): ViewFog | null;
-  /** See as another seat, with its fog or with none. A replay's: it needs
-   * `seats`, and a world that holds everything. */
+  /** See as another seat, with its fog or with none. A replay's: the world
+   * must hold what that seat is shown, and the next `update` say what it has
+   * explored (StructuralUpdate.watch). */
   watch(seat: Owner, withFog: boolean): void;
   resize(): void;
   dispose(): void;

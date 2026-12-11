@@ -16,6 +16,7 @@
 import {performance} from 'node:perf_hooks';
 import type {WebSocket} from 'ws';
 import {STATE_HOT} from '../../src/protocol/hotCodec.ts';
+import {landscapeMemory} from '../../src/protocol/seatMemory.ts';
 import {STATE_INIT, STATE_STRUCT} from '../../src/protocol/state.ts';
 import {Rng} from '../../src/shared/rng.ts';
 import {plantGrove, spawnSettlers} from '../../src/sim/debug/scenario.ts';
@@ -48,7 +49,7 @@ import {
   startMatch,
   type Room,
 } from './rooms.ts';
-import {SeatView, landscapeMemory, recomputeVision, sendInit} from './sync.ts';
+import {SeatView, recomputeVision, sendInit} from './sync.ts';
 
 const args = new Map(
   process.argv.slice(2).map(a => {

@@ -10,8 +10,6 @@ import type {
 import {missionSnap} from '../protocol/missionSnap';
 import {SAB_BYTES, SabWriter} from '../protocol/sabLayout';
 import {
-  snapBuildings,
-  snapMap,
   snapCargo,
   snapHeaps,
   snapPlayers,
@@ -19,6 +17,7 @@ import {
 } from '../protocol/snapshot';
 import {StatsFeed} from '../protocol/statsFeed';
 import * as WorkerToMainKind from '../protocol/workerToMainKindEnum.ts';
+import {tileCount} from '../shared/grid';
 import {REPLAY_VERSION} from '../shared/replayVersion';
 import {AiSeats} from '../sim/aiSeats';
 import {createWorldAsync, type WorldConfig} from '../sim/create';
@@ -31,13 +30,19 @@ import {weatherOf} from '../sim/systems/weather';
 import {TICK_MS, tickWorld, type PlayerCommand} from '../sim/tick';
 import type {World} from '../sim/world';
 import {REPLAY_FORMAT, serializeReplay, type ReplayData} from './replay';
+import {packExplored, unpackExplored} from './saveEnvelope';
+import {SoloWatch} from './soloWatch';
 
-/** Ticks between structural frames when nothing on the map changed. */
+/** Ticks between structural frames when the seat watching has no news of
+ * the ground. */
 const STRUCT_INTERVAL = 5;
 
 /**
  * Single player: owns the World and the fixed-timestep loop, publishes unit
- * state to the SAB and structural state over postMessage.
+ * state to the SAB and structural state over postMessage. Of the ground and
+ * the buildings it posts what the seat watching has seen (soloWatch.ts), as
+ * the server does; every unit is published, and the view hides those out of
+ * the seat's sight.
  *
  * Multiplayer does not come through here at all — the server owns that
  * world and netWorker.ts renders what it sends. The two speak the same
@@ -50,8 +55,13 @@ let speed = 1; // ticks per interval; 0 = paused
 let pendingCommands: PlayerCommand[] = [];
 let lastInvariantViolations: string[] = [];
 let ai: AiSeats | null = null;
-/** The seat watching. */
+/** The seat the match was started as. */
 let viewer = 0;
+/** What the seat watching has seen of the world, which is what it is shown. */
+let watch: SoloWatch | null = null;
+/** A replay's watcher asked to see as another seat, or without the fog, and
+ * has not been answered. */
+let asked: {seat: number; fog: boolean} | null = null;
 /** Debug overlay open on the main thread — only then send debug lines. */
 let debugEnabled = false;
 
@@ -68,6 +78,8 @@ let debugEnabled = false;
 let recording: {
   config: ReplayData['config'];
   loadData?: string;
+  /** The ground the seat had seen when `loadData` was saved. */
+  explored?: Uint8Array;
   commands: ReplayData['commands'];
 } | null = null;
 
@@ -95,11 +107,13 @@ self.onmessage = (e: MessageEvent<MainToWorker>) => {
       // before the world exists are safe: commands queue, and every pump
       // path guards on a null world.
       viewer = msg.viewer;
-      init(msg.config, msg.loadData, msg.replay).catch((err: unknown) => {
-        setTimeout(() => {
-          throw err instanceof Error ? err : new Error(String(err));
-        });
-      });
+      init(msg.config, msg.loadData, msg.explored, msg.replay).catch(
+        (err: unknown) => {
+          setTimeout(() => {
+            throw err instanceof Error ? err : new Error(String(err));
+          });
+        },
+      );
       break;
     case MainToWorkerKind.commands:
       // A replay's diet is the log, nothing else: a stray order clicked
@@ -117,6 +131,15 @@ self.onmessage = (e: MessageEvent<MainToWorker>) => {
       // Fill the overlay at once instead of waiting for the next matcher
       // interval to ship a structural frame.
       if (debugEnabled) postStructural();
+      break;
+    case MainToWorkerKind.watch:
+      // Answered at once, with the whole of what that seat is shown: a
+      // replay may be standing still. Only a replay keeps the memory of
+      // every seat; a match being played is seen as the seat that plays it.
+      if (replay && watch?.watch(msg.seat, msg.fog)) {
+        asked = {seat: msg.seat, fog: msg.fog};
+        postStructural();
+      }
       break;
     case MainToWorkerKind.setHidden:
       // Backgrounded: freeze the world where it stands. The timer goes too —
@@ -156,11 +179,10 @@ self.onmessage = (e: MessageEvent<MainToWorker>) => {
             ...(recording.loadData !== undefined
               ? {loadData: recording.loadData}
               : {}),
-            // The fog the match booted with, from the main thread (this
-            // worker has no notion of what a seat has seen). Only rides a
-            // replay that resumes from a save — the world it belongs to.
-            ...(recording.loadData !== undefined && msg.explored
-              ? {explored: msg.explored}
+            // The fog the match booted with. Only rides a replay that
+            // resumes from a save — the world it belongs to.
+            ...(recording.loadData !== undefined && recording.explored
+              ? {explored: packExplored(recording.explored)}
               : {}),
             commands: recording.commands,
             endTick: world.tick,
@@ -176,6 +198,7 @@ self.onmessage = (e: MessageEvent<MainToWorker>) => {
 async function init(
   config: WorldConfig,
   loadData?: string,
+  fogSeed?: string,
   replayData?: ReplayData,
 ): Promise<void> {
   if (replayData) {
@@ -184,12 +207,17 @@ async function init(
     replay = replayData;
     config = replayData.config;
     loadData = replayData.loadData;
+    fogSeed = replayData.explored;
   }
   world =
     loadData !== undefined
       ? deserializeWorld(loadData)
       : await createWorldAsync(config);
-  if (!replay) recording = {config, loadData, commands: []};
+  const explored =
+    fogSeed !== undefined
+      ? unpackExplored(fogSeed, tileCount(world.map.size))
+      : undefined;
+  if (!replay) recording = {config, loadData, explored, commands: []};
   // AI seats think next to the world, the same way the server runs them —
   // live only. Playback never boots the brains: the log already holds
   // every move they made, which is exactly what lets their algorithm
@@ -198,11 +226,22 @@ async function init(
   const sab = new SharedArrayBuffer(SAB_BYTES);
   writer = new SabWriter(sab);
 
+  // A replay can be watched as any seat of it, so every seat's memory is
+  // kept from the start.
+  watch = new SoloWatch(
+    world,
+    viewer,
+    explored,
+    replay ? world.players.map((_, seat) => seat) : [],
+  );
+  const shown = watch.show(world);
   post({
     type: WorkerToMainKind.ready,
     sab,
-    map: snapMap(world),
-    buildings: snapBuildings(world),
+    // The first showing is of the whole ground.
+    map: shown.fullMap!,
+    buildings: shown.buildings,
+    ...(shown.explored ? {explored: shown.explored} : {}),
   });
 
   publish();
@@ -311,6 +350,9 @@ function pump(): void {
         recording.commands.push({tick: world.tick, commands: executed.slice()});
       }
       tickWorld(world, executed);
+      // At every tick, so that what the seat remembers is the match's and
+      // not this pump's.
+      watch?.look(world, world.pendingDeltas.splice(0));
       // Per tick, not per quantum: the replay's end can break out of the
       // middle of a quantum, and the ticks that ran before it still owe
       // the SAB their final positions.
@@ -345,11 +387,7 @@ function pump(): void {
       reportFatal(err);
     }
     // Guards itself — see postStructural.
-    if (
-      world.tick % STRUCT_INTERVAL === 0 ||
-      world.pendingDeltas.length > 0 ||
-      decided()
-    ) {
+    if (world.tick % STRUCT_INTERVAL === 0 || watch?.owes || decided()) {
       postStructural();
     }
   }
@@ -456,7 +494,7 @@ function postStructural(): void {
 }
 
 function postStructuralOrThrow(): void {
-  if (!world) return;
+  if (!world || !watch) return;
   // A village changes its rosters far less often than the struct cadence,
   // yet each full frame made the main thread — the battery-relevant one —
   // rebuild its building mirror, re-key the roster and republish the
@@ -464,9 +502,11 @@ function postStructuralOrThrow(): void {
   // and events are one-shot news and always do, and an entirely news-less
   // frame is not posted at all. (Stringifying to compare costs this worker
   // about what the structured clone would have.)
-  const buildings = buildingFeed.next(snapBuildings(world));
+  const {mapDeltas, fullMap, explored, ...shown} = watch.show(world);
+  const buildings = buildingFeed.next(shown.buildings);
   const players = snapPlayers(world);
-  const mapDeltas = world.pendingDeltas.splice(0);
+  const watching = asked;
+  asked = null;
   const events = world.pendingEvents.splice(0);
   // While the debug overlay is open it counts as news every interval.
   const debug = debugEnabled ? debugOverlay(world) : undefined;
@@ -499,6 +539,8 @@ function postStructuralOrThrow(): void {
   const heapsChanged = heapsBody !== lastHeapsBody;
   if (
     mapDeltas.length === 0 &&
+    !fullMap &&
+    !watching &&
     events.length === 0 &&
     !buildings &&
     !playersChanged &&
@@ -520,6 +562,9 @@ function postStructuralOrThrow(): void {
     type: WorkerToMainKind.structural,
     tick: world.tick,
     mapDeltas,
+    ...(fullMap ? {fullMap} : {}),
+    ...(explored ? {explored} : {}),
+    ...(watching ? {watch: watching} : {}),
     admin: {...world.admin},
     events,
     outcome: world.outcome,

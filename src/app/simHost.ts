@@ -11,6 +11,7 @@ import type {NetInfo} from '../protocol/messages';
 import {SabReader} from '../protocol/sabLayout';
 import * as WorkerToMainKind from '../protocol/workerToMainKindEnum.ts';
 import type {SimCommand} from '../sim/commands';
+import type {Owner} from '../sim/ids/types';
 import type {GameConfig} from './gameConfig';
 import type {ReplayData} from './replay';
 
@@ -18,7 +19,7 @@ export interface SimInit {
   reader: SabReader;
   map: MapSnapshot;
   buildings: BuildingSnap[];
-  /** Multiplayer: the seat's ever-seen grid, seeding the fog's memory. */
+  /** The seat's ever-seen grid, seeding the fog's memory. */
   explored?: Uint8Array;
 }
 
@@ -28,11 +29,13 @@ export interface SimInit {
  * same interface later because the sim is pure.
  */
 export interface SimHost {
+  /** `explored` is the packed fog a save carries beside `loadData`. */
   start(
     config: GameConfig,
     loadData?: string,
     net?: NetInfo,
     replay?: ReplayData,
+    explored?: string,
   ): Promise<SimInit>;
   sendCommands(commands: SimCommand[]): void;
   setSpeed(speed: number): void;
@@ -41,10 +44,11 @@ export interface SimHost {
   /** Tell the worker whether the page is hidden (freezes the solo sim). */
   setHidden(hidden: boolean): void;
   requestSave(): Promise<string>;
-  /** The match's replay log, serialized (solo sim only). `explored` is
-   * the packed fog memory the match booted with, for a replay that will
-   * resume from a save. */
-  requestReplay?(explored?: string): Promise<string>;
+  /** The match's replay log, serialized (solo sim only). */
+  requestReplay?(): Promise<string>;
+  /** A replay: show the match as this seat knows it, with its fog or with
+   * none. The structural frame that does so says so (`watch`). */
+  watch?(seat: Owner, fog: boolean): void;
   onStructural(cb: (msg: StructuralUpdate) => void): void;
   /** Playback reached the recording's end and the sim paused itself. */
   onReplayEnded?(cb: () => void): void;
@@ -145,6 +149,7 @@ export class WorkerSimHost implements SimHost {
     loadData?: string,
     net?: NetInfo,
     replay?: ReplayData,
+    explored?: string,
   ): Promise<SimInit> {
     this.playerId = config.myPlayerId;
     return new Promise((resolve, reject) => {
@@ -213,6 +218,7 @@ export class WorkerSimHost implements SimHost {
         config,
         viewer: config.myPlayerId,
         loadData,
+        explored,
         net,
         replay,
       } satisfies MainToWorker);
@@ -250,11 +256,15 @@ export class WorkerSimHost implements SimHost {
     });
   }
 
-  requestReplay(explored?: string): Promise<string> {
+  requestReplay(): Promise<string> {
     return new Promise(resolve => {
       this.#replayCbs.push(resolve);
-      this.#post({type: MainToWorkerKind.requestReplay, explored});
+      this.#post({type: MainToWorkerKind.requestReplay});
     });
+  }
+
+  watch(seat: Owner, fog: boolean): void {
+    this.#post({type: MainToWorkerKind.watch, seat, fog});
   }
 
   onReplayEnded(cb: () => void): void {

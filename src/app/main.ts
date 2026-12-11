@@ -322,14 +322,9 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
           ...replay.config,
           myPlayerId: replay.config.myPlayerId ?? 0,
         },
-        {
-          replay,
-          // A replay that resumes from a save resumes its fog too, or the
-          // playback would darken ground the player had already scouted.
-          // Kept packed: the world's size — and so the grid's length — is
-          // only known once the init frame arrives.
-          fogSeed: replay.explored,
-        },
+        // A replay that resumes from a save resumes its fog too
+        // (ReplayData.explored), which the sim reads off the log.
+        {replay},
         key,
       ),
     );

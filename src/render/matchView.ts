@@ -333,7 +333,7 @@ export function createMatchView(
     init.wholeMapZoom ?? false,
     init.backdrop,
   );
-  const fog = new Fog(world.map.size, viewer, init.explored, init.seats);
+  const fog = new Fog(world.map.size, viewer, init.explored);
   /** The sim's tick as last heard. */
   let tick = 0;
   const landscape = art.landscapeLayer(fog, world.map, world.buildings, tick);

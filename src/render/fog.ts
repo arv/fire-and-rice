@@ -41,9 +41,6 @@ export class Fog {
   /** The seat seen as. */
   #viewer: Owner;
   #vision: SeatVision;
-  /** What each seat kept track of has seen: the viewer, and in a replay
-   * everybody, so that another can be watched with its own memory. */
-  readonly #visions: Map<Owner, SeatVision>;
   readonly #texture: THREE.DataTexture;
   #open = false;
   /** Rises each time the grids are worked out again. */
@@ -63,19 +60,10 @@ export class Fog {
     uViewPixels: THREE.IUniform<THREE.Vector2>;
   };
 
-  constructor(
-    size: number,
-    viewer: Owner,
-    explored?: Uint8Array,
-    /** Other seats whose sight is kept too, for `watch`. */
-    others: readonly Owner[] = [],
-  ) {
+  constructor(size: number, viewer: Owner, explored?: Uint8Array) {
     this.#size = size;
     this.#viewer = viewer;
-    this.#visions = new Map(
-      [viewer, ...others].map(seat => [seat, new SeatVision(size)]),
-    );
-    this.#vision = this.#visions.get(viewer)!;
+    this.#vision = new SeatVision(size);
     if (explored) this.#vision.explored.set(explored);
     this.#texels = new Uint8Array(size * size);
     this.#raw = new Uint8Array(size * size);
@@ -124,26 +112,21 @@ export class Fog {
     return true;
   }
 
-  /** See as another seat from the next `update`: one that was named to the
-   * constructor, or it starts knowing nothing. */
+  /** See as another seat from the next `update`. It starts knowing nothing:
+   * whoever holds that seat's memory says what it has explored (`remember`). */
   watch(viewer: Owner): void {
-    const vision = this.#visions.get(viewer) ?? new SeatVision(this.#size);
-    this.#visions.set(viewer, vision);
     this.#viewer = viewer;
-    this.#vision = vision;
+    this.#vision = new SeatVision(this.#size);
   }
 
   /** Recompute from the newest units and the buildings. */
   update(units: SlotCopy, buildings: Iterable<BuildingSnap>): void {
-    // Where nobody else is kept, an open fog has nothing to keep up with.
-    if (units.publishSeq <= 0 || (this.#open && this.#visions.size === 1)) {
-      return;
-    }
-    const standing = [...buildings];
-    for (const [seat, vision] of this.#visions) {
-      vision.recompute(sightOf(seat, units, standing), seat);
-    }
-    if (this.#open) return;
+    // An open fog has nothing to keep up with.
+    if (units.publishSeq <= 0 || this.#open) return;
+    this.#vision.recompute(
+      sightOf(this.#viewer, units, buildings),
+      this.#viewer,
+    );
     const {visible, explored} = this.#vision;
     const raw = this.#raw;
     for (let i = 0; i < raw.length; i++) {
