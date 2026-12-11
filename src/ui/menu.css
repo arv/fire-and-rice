@@ -595,6 +595,45 @@
     }
   }
 
+  /* The settings (SettingsDialog.tsx; its fields are settingsDialog.css):
+     lacquer in the mount of what lies over everything, as the match's
+     dialogs are; solid, since it is read. */
+  dialog.settings {
+    max-width: min(460px, calc(100vw - 32px));
+    box-sizing: border-box;
+    padding: 18px 22px;
+    color: var(--ink);
+    background: var(--gloss), var(--speck), var(--lacquer-solid);
+    border: 1px solid var(--edge);
+    border-image: var(--mount);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.55);
+
+    &::backdrop {
+      background: rgb(10 8 6 / 0.35);
+    }
+
+    /* A dialog's title, not the page's name. */
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      line-height: normal;
+      color: var(--title);
+      text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+    }
+
+    /* Its boxes to tick and its slider are the browser's, not wells. */
+    input {
+      padding: 0;
+      background: none;
+      border: 0;
+      box-shadow: none;
+    }
+
+    form {
+      margin-top: 14px;
+    }
+  }
+
   .none,
   .drop-note {
     margin: 0;

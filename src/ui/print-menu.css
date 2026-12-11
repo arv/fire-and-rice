@@ -337,7 +337,10 @@
       }
     }
 
-    .new-game {
+    /* A plate of the indigo block, cut with a paper line, a vermilion rule
+       inside it: the new game's, and the settings'. */
+    .new-game,
+    dialog.settings {
       background: var(--plate);
       border: 1px solid #0a1230;
       border-image: var(--cut);
@@ -347,6 +350,28 @@
         0 10px 24px rgb(0 0 0 / 0.42);
       outline: 1px solid rgb(196 67 43 / 0.92);
       outline-offset: -7px;
+    }
+
+    dialog.settings {
+      &::backdrop {
+        background: rgb(11 18 42 / 0.5);
+      }
+
+      /* A dialog's title: no rule run out under it, as the page's has. */
+      h1 {
+        font-weight: 800;
+        text-shadow: var(--emboss);
+
+        &::after {
+          content: none;
+        }
+      }
+
+      input {
+        background: none;
+        border: 0;
+        box-shadow: none;
+      }
     }
 
     .primary {
