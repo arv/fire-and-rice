@@ -17,7 +17,7 @@ import {createMatchView, VIEW_STEPS} from '../render/matchView';
 import {startMark} from '../render/startMark';
 import {START_HEADING} from '../render/viewApi';
 import {inBounds, tileCount, tileIdx} from '../shared/grid';
-import {missionDef} from '../sim/defs/missions';
+import {missionAllows, missionDef} from '../sim/defs/missions';
 import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
 import {WINTER_WORK_SPEED} from '../sim/defs/seasons';
 import {EVERYONE, type GameEvent} from '../sim/events';
@@ -27,7 +27,13 @@ import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
 import * as EventKind from '../sim/ids/eventKindEnum.ts';
 import * as Match from '../sim/ids/matchStateEnum.ts';
 import type {Owner} from '../sim/ids/types';
-import {alertFor, postAlert, setAlerts, type Spot} from '../ui/alertView';
+import {
+  alertFor,
+  plantingAlert,
+  postAlert,
+  setAlerts,
+  type Spot,
+} from '../ui/alertView';
 import {TIER_NAMES} from '../ui/buildLock';
 import {markMissionComplete} from '../ui/campaign';
 import {countdownNews, lapseNews, stillPlaying} from '../ui/endView';
@@ -335,6 +341,12 @@ export async function runMatch(
       );
     };
     publishOwned();
+    /** The seat may build a rice paddy and has placed none. */
+    const needsPaddy = (): boolean =>
+      missionAllows(mission()?.id ?? -1, BuildingTypeId.ricePaddy) &&
+      ![...mirror.buildings.values()].some(
+        b => b.owner === myPlayerId() && b.type === BuildingTypeId.ricePaddy,
+      );
     /** How far the match got, for whether quitting it is worth filing. */
     let lastTick = 0;
     /** The match was seen still being played, so its end happened here. */
@@ -604,6 +616,13 @@ export async function runMatch(
       view.setDebugOverlay(msg.debug ?? null);
       audio.structural(msg);
       batch(() => {
+        const planting = plantingAlert(
+          lastTick,
+          msg.tick,
+          needsPaddy(),
+          homeSpot(),
+        );
+        if (planting) postAlert(planting);
         setSimTick(msg.tick);
         lastTick = msg.tick;
         if (msg.players) setPlayers(msg.players);

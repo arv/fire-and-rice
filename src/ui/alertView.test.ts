@@ -1,5 +1,6 @@
 import {describe, expect, it} from 'vitest';
 import {previewBuilding} from '../protocol/snapshot';
+import {SEASON_TICKS, YEAR_TICKS} from '../sim/defs/seasons';
 import {EVERYONE} from '../sim/events';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as BuildingTypeId from '../sim/ids/buildingTypeIdEnum.ts';
@@ -8,6 +9,8 @@ import * as Good from '../sim/ids/goodIdEnum.ts';
 import {
   alertFor,
   MAX_ALERTS,
+  PLANTING_REMINDER_AT,
+  plantingAlert,
   released,
   withAlert,
   withoutAlert,
@@ -215,5 +218,41 @@ describe('the notices', () => {
   it('takes out only places that have folded', () => {
     const slots = put([], ['a', 'b'], false);
     expect(withoutPlace(slots, slots[0]!.posted)).toEqual(slots);
+  });
+});
+
+describe('the planting reminder', () => {
+  const home = {x: 4, y: 5};
+  const at = PLANTING_REMINDER_AT;
+  /** Whether the reminder is up as the tick goes from `from` to `to`. */
+  const told = (from: number, to: number, needsPaddy = true): boolean =>
+    plantingAlert(from, to, needsPaddy, home) !== null;
+
+  it('comes once a spring, a quarter of the way in', () => {
+    expect(at).toBe(SEASON_TICKS / 4);
+    expect(told(at - 1, at)).toBe(true);
+    expect(told(at - 10, at + 5)).toBe(true);
+    expect(told(at - 2, at - 1)).toBe(false);
+    expect(told(at, at + 1)).toBe(false);
+    expect(told(YEAR_TICKS + at - 1, YEAR_TICKS + at)).toBe(true);
+  });
+
+  it('is not for a seat that has a paddy or may not build one', () => {
+    expect(told(at - 1, at, false)).toBe(false);
+  });
+
+  it('is not told out of spring, even by a jump over spring', () => {
+    expect(told(0, SEASON_TICKS + at)).toBe(false);
+    expect(told(at - 1, SEASON_TICKS)).toBe(false);
+  });
+
+  it('comes on loading a match already past it in spring', () => {
+    expect(told(0, YEAR_TICKS + SEASON_TICKS / 2)).toBe(true);
+  });
+
+  it('says how long spring has left, and leads home', () => {
+    const card = plantingAlert(at - 1, at, true, home)!;
+    expect(card.text).toContain('Spring ends in 90 s.');
+    expect(card.at).toBe(home);
   });
 });

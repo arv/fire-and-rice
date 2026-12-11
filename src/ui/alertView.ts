@@ -6,10 +6,12 @@ import {createSignal} from 'solid-js';
 import type {BuildingSnap} from '../protocol/messages';
 import {buildingDef} from '../sim/defs/buildings';
 import {goodDef, NO_GOOD} from '../sim/defs/goods';
+import {seasonAt, SEASON_TICKS, YEAR_TICKS} from '../sim/defs/seasons';
 import {TICKS_PER_SECOND} from '../sim/defs/time';
 import {EVERYONE, type GameEvent} from '../sim/events';
 import * as Status from '../sim/ids/buildingStatusEnum.ts';
 import * as Event from '../sim/ids/eventKindEnum.ts';
+import * as Season from '../sim/ids/seasonIdEnum.ts';
 import type {EntityId, GoodId, Owner} from '../sim/ids/types';
 import {statusLine} from './buildingView';
 import type {GlyphName} from './icons';
@@ -184,6 +186,40 @@ export function alertFor(
     default:
       return null;
   }
+}
+
+/** How far into spring a seat with no rice paddy is reminded to build one.
+ * Paddies placed in the first two thirds of spring were planted in time in
+ * computer matches, so a quarter in leaves room to act on it. */
+export const PLANTING_REMINDER_AT = Math.round(SEASON_TICKS / 4);
+
+/**
+ * The card that tells a seat with no rice paddy that spring's planting is
+ * passing: once a spring, as the screen's tick goes from `from` past a
+ * quarter of the way in to `to`. `needsPaddy` is that the seat may build
+ * one and has placed none, not even a site.
+ */
+export function plantingAlert(
+  from: number,
+  to: number,
+  needsPaddy: boolean,
+  home: Spot | undefined,
+): Alert | null {
+  if (!needsPaddy || seasonAt(to) !== Season.spring) return null;
+  const remindAt =
+    Math.floor(to / YEAR_TICKS) * YEAR_TICKS + PLANTING_REMINDER_AT;
+  if (from >= remindAt || to < remindAt) return null;
+  const left = Math.round(
+    (SEASON_TICKS - (to % SEASON_TICKS)) / TICKS_PER_SECOND,
+  );
+  return {
+    key: 'planting',
+    tone: 'warn',
+    glyph: 'spring',
+    title: 'Plant rice this spring',
+    text: `Spring ends in ${left} s. A paddy not planted by then waits a year: build one on wet, flat land now.`,
+    at: home,
+  };
 }
 
 /** The most cards up at once. */
