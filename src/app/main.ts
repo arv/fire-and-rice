@@ -19,6 +19,7 @@ import {clearFatal, fatal, showFatal} from './fatalScreen';
 import {configFromUrl, type GameConfig} from './gameConfig';
 import {hideLoading, showLoading, showLoadingNewVersion} from './loadingScreen';
 import type {MatchOptions} from './matchScreen';
+import {onPrintTurn} from './printSwitch';
 import {parseReplay} from './replay';
 import {readReplayFile, readStagedReplay} from './replayStore';
 import {fetchUploadedReplay} from './replayUpload';
@@ -213,7 +214,20 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
   }
   if (key === 'menu') {
     mountMenu({onBegin: result => void startNetMatch(result)});
-    present({key, dispose: unmountMenu});
+    // The village is drawn in the look it was made in: a turn to or from
+    // the print in the menu's settings makes it again.
+    const stopRemaking = onPrintTurn(() => {
+      if (current?.key !== 'menu' || !matchChunk) return;
+      matchChunk.coolMatch();
+      matchChunk.warmMatch();
+    });
+    present({
+      key,
+      dispose: () => {
+        stopRemaking();
+        unmountMenu();
+      },
+    });
     // Fetch the match's chunk behind the menu, so Play starts no download.
     void import('./matchScreen')
       .then(match => {

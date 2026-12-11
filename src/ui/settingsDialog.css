@@ -1,6 +1,7 @@
-/* The settings (SettingsDialog.tsx). The frame and the buttons are every
- * dialog's (endScreen.css). */
-.hud dialog.settings {
+/* The settings (SettingsDialog.tsx), in the match and on the start menu.
+ * The frame and the buttons are every dialog's there (endScreen.css, and
+ * menu.css for the menu). */
+:is(.hud, .menu) dialog.settings {
   min-width: 300px;
 
   fieldset {
