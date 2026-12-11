@@ -1,4 +1,3 @@
-import type {WebSocket} from 'ws';
 import {
   REPLAY_FORMAT,
   serializeReplay,
@@ -25,7 +24,7 @@ import * as PlayerKind from '../../src/sim/ids/playerKindEnum.ts';
 import {wonByPrestige} from '../../src/sim/systems/prestige.ts';
 import {tickWorld, type PlayerCommand} from '../../src/sim/tick.ts';
 import type {MapDelta, World} from '../../src/sim/world.ts';
-import {logEvent} from './log.ts';
+import {logEvent} from './event.ts';
 import {
   SeatView,
   landscapeMemory,
@@ -52,11 +51,30 @@ const MAX_CATCHUP = 10;
  */
 const VISION_INTERVAL = 2;
 
+/**
+ * What a seat needs of its socket. Node's `ws` and the Workers runtime's
+ * WebSocket both fit it (the Worker wraps its own, see worker/socket.ts),
+ * so nothing that sends frames knows which one it is talking to.
+ */
+export interface SeatSocket {
+  /** 1 is OPEN in both runtimes. */
+  readonly readyState: number;
+  /** Bytes queued and not yet sent. The Workers runtime does not say, and
+   * reports 0. */
+  readonly bufferedAmount: number;
+  send(data: string | Uint8Array): void;
+  /** Cut it now, without the closing handshake: what a stalled client
+   * gets (see sync.ts). */
+  terminate(): void;
+}
+
+export const SOCKET_OPEN = 1;
+
 export interface Seat {
   playerId: number;
   kind: SeatKind;
   token: string;
-  ws: WebSocket | null;
+  ws: SeatSocket | null;
   lastSeq: number;
   connected: boolean;
   /** The page behind this socket reports itself hidden (a backgrounded
@@ -73,11 +91,6 @@ export interface Seat {
    * then do its struct frames carry the overlay. */
   wantsDebug?: boolean;
 }
-
-/** Matches begun since this process booted. Resets with every deploy, so
- * it is a health-check curiosity; the durable count is the log's
- * match_start lines. */
-let matchesStarted = 0;
 
 /** Cap on a listing response — the browser has no pagination. */
 const LIST_LIMIT = 20;
@@ -158,106 +171,6 @@ export interface Room {
   emptySinceMs?: number;
 }
 
-const rooms = new Map<string, Room>();
-
-/** Every seat by its token. Rejoins spike exactly when the process is
- * busiest (every client reconnect-loops through a deploy), and the token is
- * client-controlled — a scan over rooms × seats per attempt was both the
- * slow path and the cheap way to make the server walk it. */
-const seatsByToken = new Map<string, {room: Room; seat: Seat}>();
-
-/** The one door out of the room map, so the token index can never leak a
- * deleted room's seats. */
-function dropRoom(room: Room): void {
-  rooms.delete(room.code);
-  for (const seat of room.seats) seatsByToken.delete(seat.token);
-}
-
-const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
-
-function makeCode(): string {
-  let code = '';
-  for (let i = 0; i < 5; i++) {
-    code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
-  }
-  return rooms.has(code) ? makeCode() : code;
-}
-
-export function createRoom(
-  visibility: 'open' | 'closed',
-  config: LobbyConfig,
-): Room {
-  const room: Room = {
-    code: makeCode(),
-    state: 'lobby',
-    visibility,
-    createdMs: Date.now(),
-    config,
-    seats: [],
-    closedTick: -1,
-    queued: [],
-    lastVisionTick: -1,
-    pumpMsAvg: 0,
-    pumpMsPeak: 0,
-  };
-  rooms.set(room.code, room);
-  return room;
-}
-
-export function getRoom(code: string): Room | undefined {
-  return rooms.get(code.toUpperCase());
-}
-
-/**
- * Seat a room rebuilt from a persistence record (see persist.ts). Refused
- * when the code is already live: the snapshot is data off disk, and two
- * rooms under one code would cross their seat tokens.
- */
-export function adoptRoom(room: Room): boolean {
-  if (rooms.has(room.code)) return false;
-  rooms.set(room.code, room);
-  for (const seat of room.seats) seatsByToken.set(seat.token, {room, seat});
-  return true;
-}
-
-export function findSeatByToken(
-  token: string,
-): {room: Room; seat: Seat} | undefined {
-  return seatsByToken.get(token);
-}
-
-export function addSeat(
-  room: Room,
-  kind: 'human' | 'ai',
-  ws: WebSocket | null,
-): Seat {
-  const seat: Seat = {
-    playerId: room.seats.length,
-    kind,
-    token: crypto.randomUUID(),
-    ws,
-    lastSeq: -1,
-    connected: ws !== null,
-  };
-  room.seats.push(seat);
-  seatsByToken.set(seat.token, {room, seat});
-  return seat;
-}
-
-/**
- * Take a chair away again — a lobby seat whose occupant left for another
- * room. Only ever a lobby operation: playerId is the index into the world
- * the match will build, so the remaining seats renumber, which a running
- * room could not survive.
- */
-export function removeSeat(room: Room, seat: Seat): void {
-  const at = room.seats.indexOf(seat);
-  if (at < 0) return;
-  room.seats.splice(at, 1);
-  seatsByToken.delete(seat.token);
-  room.seats.forEach((s, i) => (s.playerId = i));
-}
-
 /**
  * The exact WorldConfig this room's match is built from — one function so
  * the world and its replay log can never describe two different matches.
@@ -281,44 +194,6 @@ export function matchWorldConfig(room: Room): WorldConfig {
     // Cheats are a single-player affair; a networked world never honors them.
     adminEnabled: false,
   };
-}
-
-/** Build the world and start the clock. The server generates it from the
- * room's own sanitized settings: with one simulator there is no
- * cross-engine worldgen risk, and no blob to ship. */
-export function startMatch(room: Room): void {
-  matchesStarted++;
-  // The computer seats the host asked for, minus the chairs humans took —
-  // AI fills in, it never holds a seat against a person.
-  const aiFill = Math.max(
-    0,
-    Math.min(room.config.ai, MAX_SEATS - room.seats.length),
-  );
-  for (let i = 0; i < aiFill; i++) addSeat(room, 'ai', null);
-  const config = matchWorldConfig(room);
-  room.world = createWorld(config);
-  room.replay = {
-    replayVersion: REPLAY_VERSION,
-    // Asked again now that there is a world: the log names the size the
-    // match was built at, whoever chose it.
-    config: matchWorldConfig(room),
-    commands: [],
-  };
-  room.ai = new AiSeats(room.world);
-  room.state = 'running';
-  room.closedTick = 0;
-  room.matchStartMs = Date.now();
-  // Human seats only: recomputing vision is the most expensive thing the
-  // server does per room, and an AI seat would never consume its view — the
-  // brain reads the world directly, and no socket ever asks for its frames.
-  for (const seat of room.seats) {
-    if (seat.kind === 'human') {
-      seat.view = new SeatView(landscapeMemory(room.world));
-    }
-  }
-  // Seats must be able to see their own starting village before the first
-  // frame goes out, or the opening init would arrive with an empty map.
-  recomputeVision(room);
 }
 
 /**
@@ -375,6 +250,9 @@ export function pumpRoom(room: Room, nowMs: number): void {
   if (world.outcome.state === MatchState.over) return;
   const target = Math.floor((nowMs - room.matchStartMs) / TICK_MS);
   if (target <= world.tick) return;
+  // In a Worker the clock stands still while code runs, so this reads 0
+  // there and the slow-pump warning never fires: Cloudflare's own CPU
+  // metrics are the measure of a room object.
   const startedAt = performance.now();
 
   const ticks = Math.min(target - world.tick, MAX_CATCHUP);
@@ -491,36 +369,6 @@ export function recordChat(room: Room, playerId: number, text: string): void {
   (room.replay.chat ??= []).push({tick: world.tick, playerId, text});
 }
 
-/** A snapshot for /health: is this process comfortable? */
-export function serverStats(): {
-  rooms: number;
-  running: number;
-  seats: number;
-  matchesStarted: number;
-  pumpMsAvg: number;
-  pumpMsPeak: number;
-} {
-  let running = 0;
-  let seats = 0;
-  let avg = 0;
-  let peak = 0;
-  for (const room of rooms.values()) {
-    seats += room.seats.length;
-    if (room.state !== 'running') continue;
-    running++;
-    avg += room.pumpMsAvg;
-    peak = Math.max(peak, room.pumpMsPeak);
-  }
-  return {
-    rooms: rooms.size,
-    running,
-    seats,
-    matchesStarted,
-    pumpMsAvg: running > 0 ? Number((avg / running).toFixed(3)) : 0,
-    pumpMsPeak: Number(peak.toFixed(3)),
-  };
-}
-
 /**
  * What the match actually plays at, for the log. The lobby screens the
  * difficulty's shape only, so a word no tier answers to reads as what the
@@ -536,60 +384,261 @@ export function matchSummary(room: Room): {difficulty: string; ai: number} {
   };
 }
 
-export function deleteRoomIfDead(room: Room): void {
-  const allGone = room.seats
-    .filter(s => s.kind === 'human')
-    .every(s => !s.connected);
-  if (!allGone) {
-    room.emptySinceMs = undefined;
-    return;
-  }
-  // Lobby rooms die at once; running matches linger — there is a window
-  // where every lobby socket has closed and no worker socket has bound
-  // yet (match start), and disconnected players may rejoin by token.
-  if (room.state === 'lobby') dropRoom(room);
-  else room.emptySinceMs ??= Date.now();
-}
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
 
-/** Sweep long-abandoned running rooms. */
-export function sweepRooms(nowMs: number): void {
-  for (const room of rooms.values()) {
-    if (
-      room.emptySinceMs !== undefined &&
-      nowMs - room.emptySinceMs > 5 * 60_000
-    ) {
-      dropRoom(room);
-    }
-  }
-}
-
-export function roomsIterable(): Iterable<Room> {
-  return rooms.values();
-}
+/** How long a running room with nobody connected is kept for a rejoin. */
+export const EMPTY_ROOM_TTL_MS = 5 * 60_000;
 
 /**
- * Rooms a stranger may join: still in the lobby, and open. A room that has
- * started drops out of the list by construction — its state is 'running' —
- * which is what keeps the browser self-cleaning alongside deleteRoomIfDead.
- *
- * The room code is the identity. There are no player names anywhere in the
- * sim, and inventing one here would be inventing a whole social feature.
+ * The rooms one server holds, and the seat tokens that lead into them. The
+ * Node relay keeps one table for the whole process; on Cloudflare the lobby
+ * object keeps one for the rooms still gathering, and each room object one
+ * holding its single match. A table is plain state: several of them can
+ * share an isolate, which Durable Objects of one script do, without seeing
+ * each other's rooms.
  */
-export function listOpenRooms(nowMs: number): RoomListing[] {
-  const out: RoomListing[] = [];
-  for (const room of rooms.values()) {
-    if (room.state !== 'lobby' || room.visibility !== 'open') continue;
-    out.push({
-      code: room.code,
-      // Lobby seats are all human, and AI only fills what stays empty, so
-      // a human can always join until the table itself is full.
-      filled: room.seats.length,
-      total: MAX_SEATS,
-      ai: room.config.ai,
-      ageMs: Math.max(0, nowMs - room.createdMs),
-    });
+export class RoomTable {
+  readonly #rooms = new Map<string, Room>();
+  /** Every seat by its token. Rejoins spike exactly when the server is
+   * busiest (every client reconnect-loops through a deploy), and the token
+   * is client-controlled — a scan over rooms × seats per attempt was both
+   * the slow path and the cheap way to make the server walk it. */
+  readonly #seatsByToken = new Map<string, {room: Room; seat: Seat}>();
+  /** Matches begun since this table was made. Resets with every deploy, so
+   * it is a health-check curiosity; the durable count is the log's
+   * match_start lines. */
+  #matchesStarted = 0;
+
+  [Symbol.iterator](): IterableIterator<Room> {
+    return this.#rooms.values();
   }
-  // Newest first, then capped — a player wants the room someone just made.
-  out.sort((a, z) => a.ageMs - z.ageMs);
-  return out.slice(0, LIST_LIMIT);
+
+  get size(): number {
+    return this.#rooms.size;
+  }
+
+  /** A room code no room in this table has. Codes are only unique within
+   * a table: the Cloudflare lobby hands its rooms over to room objects at
+   * 'begin', and from then on the code is a label and the object id the
+   * address. */
+  #makeCode(): string {
+    for (;;) {
+      let code = '';
+      for (let i = 0; i < 5; i++) {
+        code += CODE_ALPHABET[Math.floor(Math.random() * CODE_ALPHABET.length)];
+      }
+      if (!this.#rooms.has(code)) return code;
+    }
+  }
+
+  createRoom(
+    visibility: 'open' | 'closed',
+    config: LobbyConfig,
+    code = this.#makeCode(),
+  ): Room {
+    const room: Room = {
+      code,
+      state: 'lobby',
+      visibility,
+      createdMs: Date.now(),
+      config,
+      seats: [],
+      closedTick: -1,
+      queued: [],
+      lastVisionTick: -1,
+      pumpMsAvg: 0,
+      pumpMsPeak: 0,
+    };
+    this.#rooms.set(room.code, room);
+    return room;
+  }
+
+  getRoom(code: string): Room | undefined {
+    return this.#rooms.get(code.toUpperCase());
+  }
+
+  /**
+   * Seat a room rebuilt from a persistence record (see persist.ts). Refused
+   * when the code is already live: the snapshot is data off disk, and two
+   * rooms under one code would cross their seat tokens.
+   */
+  adoptRoom(room: Room): boolean {
+    if (this.#rooms.has(room.code)) return false;
+    this.#rooms.set(room.code, room);
+    for (const seat of room.seats) {
+      this.#seatsByToken.set(seat.token, {room, seat});
+    }
+    return true;
+  }
+
+  findSeatByToken(token: string): {room: Room; seat: Seat} | undefined {
+    return this.#seatsByToken.get(token);
+  }
+
+  /** A new chair at the end of the table. `token` is for a seat that was
+   * already promised one elsewhere: the lobby object's, handed on with the
+   * room to the object that plays the match. */
+  addSeat(
+    room: Room,
+    kind: SeatKind,
+    ws: SeatSocket | null,
+    token: string = crypto.randomUUID(),
+  ): Seat {
+    const seat: Seat = {
+      playerId: room.seats.length,
+      kind,
+      token,
+      ws,
+      lastSeq: -1,
+      connected: ws !== null,
+    };
+    room.seats.push(seat);
+    this.#seatsByToken.set(seat.token, {room, seat});
+    return seat;
+  }
+
+  /**
+   * Take a chair away again — a lobby seat whose occupant left for another
+   * room. Only ever a lobby operation: playerId is the index into the world
+   * the match will build, so the remaining seats renumber, which a running
+   * room could not survive.
+   */
+  removeSeat(room: Room, seat: Seat): void {
+    const at = room.seats.indexOf(seat);
+    if (at < 0) return;
+    room.seats.splice(at, 1);
+    this.#seatsByToken.delete(seat.token);
+    room.seats.forEach((s, i) => (s.playerId = i));
+  }
+
+  /** The one door out of the table, so the token index can never leak a
+   * deleted room's seats. */
+  dropRoom(room: Room): void {
+    if (this.#rooms.get(room.code) !== room) return;
+    this.#rooms.delete(room.code);
+    for (const seat of room.seats) this.#seatsByToken.delete(seat.token);
+  }
+
+  /** Build the world and start the clock. The server generates it from the
+   * room's own sanitized settings: with one simulator there is no
+   * cross-engine worldgen risk, and no blob to ship. */
+  startMatch(room: Room): void {
+    this.#matchesStarted++;
+    // The computer seats the host asked for, minus the chairs humans took —
+    // AI fills in, it never holds a seat against a person.
+    const aiFill = Math.max(
+      0,
+      Math.min(room.config.ai, MAX_SEATS - room.seats.length),
+    );
+    for (let i = 0; i < aiFill; i++) this.addSeat(room, 'ai', null);
+    const config = matchWorldConfig(room);
+    room.world = createWorld(config);
+    room.replay = {
+      replayVersion: REPLAY_VERSION,
+      // Asked again now that there is a world: the log names the size the
+      // match was built at, whoever chose it.
+      config: matchWorldConfig(room),
+      commands: [],
+    };
+    room.ai = new AiSeats(room.world);
+    room.state = 'running';
+    room.closedTick = 0;
+    room.matchStartMs = Date.now();
+    // Human seats only: recomputing vision is the most expensive thing the
+    // server does per room, and an AI seat would never consume its view —
+    // the brain reads the world directly, and no socket ever asks for its
+    // frames.
+    for (const seat of room.seats) {
+      if (seat.kind === 'human') {
+        seat.view = new SeatView(landscapeMemory(room.world));
+      }
+    }
+    // Seats must be able to see their own starting village before the first
+    // frame goes out, or the opening init would arrive with an empty map.
+    recomputeVision(room);
+  }
+
+  /** Lobby rooms die at once when the last human leaves; running matches
+   * linger — there is a window where every lobby socket has closed and no
+   * worker socket has bound yet (match start), and disconnected players may
+   * rejoin by token. */
+  deleteRoomIfDead(room: Room): void {
+    if (room.seats.some(s => s.kind === 'human' && s.connected)) {
+      room.emptySinceMs = undefined;
+      return;
+    }
+    if (room.state === 'lobby') this.dropRoom(room);
+    else room.emptySinceMs ??= Date.now();
+  }
+
+  /** Sweep long-abandoned running rooms. */
+  sweepRooms(nowMs: number): void {
+    for (const room of this.#rooms.values()) {
+      if (
+        room.emptySinceMs !== undefined &&
+        nowMs - room.emptySinceMs > EMPTY_ROOM_TTL_MS
+      ) {
+        this.dropRoom(room);
+      }
+    }
+  }
+
+  /**
+   * Rooms a stranger may join: still in the lobby, and open. A room that
+   * has started drops out of the list by construction — its state is
+   * 'running' — which is what keeps the browser self-cleaning alongside
+   * deleteRoomIfDead.
+   *
+   * The room code is the identity. There are no player names anywhere in
+   * the sim, and inventing one here would be inventing a whole social
+   * feature.
+   */
+  listOpenRooms(nowMs: number): RoomListing[] {
+    const out: RoomListing[] = [];
+    for (const room of this.#rooms.values()) {
+      if (room.state !== 'lobby' || room.visibility !== 'open') continue;
+      out.push({
+        code: room.code,
+        // Lobby seats are all human, and AI only fills what stays empty, so
+        // a human can always join until the table itself is full.
+        filled: room.seats.length,
+        total: MAX_SEATS,
+        ai: room.config.ai,
+        ageMs: Math.max(0, nowMs - room.createdMs),
+      });
+    }
+    // Newest first, then capped — a player wants the room someone just made.
+    out.sort((a, z) => a.ageMs - z.ageMs);
+    return out.slice(0, LIST_LIMIT);
+  }
+
+  /** A snapshot for /health: is this server comfortable? */
+  serverStats(): {
+    rooms: number;
+    running: number;
+    seats: number;
+    matchesStarted: number;
+    pumpMsAvg: number;
+    pumpMsPeak: number;
+  } {
+    let running = 0;
+    let seats = 0;
+    let avg = 0;
+    let peak = 0;
+    for (const room of this.#rooms.values()) {
+      seats += room.seats.length;
+      if (room.state !== 'running') continue;
+      running++;
+      avg += room.pumpMsAvg;
+      peak = Math.max(peak, room.pumpMsPeak);
+    }
+    return {
+      rooms: this.#rooms.size,
+      running,
+      seats,
+      matchesStarted: this.#matchesStarted,
+      pumpMsAvg: running > 0 ? Number((avg / running).toFixed(3)) : 0,
+      pumpMsPeak: Number(peak.toFixed(3)),
+    };
+  }
 }

@@ -15,21 +15,20 @@ import * as CommandKind from '../../src/sim/ids/commandKindEnum.ts';
 import * as EventKind from '../../src/sim/ids/eventKindEnum.ts';
 import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
 import {tickWorld} from '../../src/sim/tick.ts';
-import {setLogSink} from './log.ts';
-import {roomFromRecord, roomToRecord} from './persist.ts';
+import {setLogSink} from './event.ts';
+import {roomFromRecord, roomToRecord} from './roomRecord.ts';
 import {
-  addSeat,
-  createRoom,
   pumpRoom,
   queueCommands,
   replayFor,
-  startMatch,
-  TICK_MS,
   type Room,
+  RoomTable,
   type Seat,
+  TICK_MS,
 } from './rooms.ts';
 import {sendInit} from './sync.ts';
 
+const table = new RoomTable();
 const lines: string[] = [];
 beforeAll(() => setLogSink(line => lines.push(line)));
 afterAll(() => setLogSink(null));
@@ -53,7 +52,7 @@ function advance(room: Room, ticks: number): void {
 }
 
 function match(humans: number, conquestOnly = false) {
-  const room = createRoom('closed', {
+  const room = table.createRoom('closed', {
     ai: 0,
     seed: 7,
     size: DEFAULT_MAP_SIZE,
@@ -63,9 +62,9 @@ function match(humans: number, conquestOnly = false) {
   const seats: {seat: Seat; frames: Uint8Array[]}[] = [];
   for (let i = 0; i < humans; i++) {
     const {ws, frames} = socket();
-    seats.push({seat: addSeat(room, 'human', ws), frames});
+    seats.push({seat: table.addSeat(room, 'human', ws), frames});
   }
-  startMatch(room);
+  table.startMatch(room);
   advance(room, 30);
   return {room, seats};
 }

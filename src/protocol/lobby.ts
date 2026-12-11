@@ -77,12 +77,59 @@ export type ServerLobbyMsg =
       config: LobbyConfig;
       open: boolean;
     }
-  | {t: 'begin'; playerId: number; token: string; seats: {kind: SeatKind}[]}
+  | {
+      t: 'begin';
+      playerId: number;
+      token: string;
+      seats: {kind: SeatKind}[];
+      /** Where the match is played, when that is not the server that
+       * seated the table: on Cloudflare a room object of its own, placed
+       * near the players (see matchRelayUrl). Absent on the Node server,
+       * which plays every match itself. */
+      room?: string;
+    }
   | {t: 'rejoined'; playerId: number; seats: {kind: SeatKind}[]}
   | {t: 'peer'; playerId: number; connected: boolean}
   | {t: 'chat'; playerId: number; text: string}
   | {t: 'replay'; data: string | null}
   | {t: 'error'; message: string};
+
+/** Where the relay answers. The Worker routes its sockets on this path,
+ * and hands every other one to the game's static files; the Node server
+ * answers on any path. */
+export const RELAY_PATH = '/relay';
+
+/**
+ * A relay address as someone wrote it (?relay=, VITE_RELAY_URL), sent to
+ * the relay's own path when it names only a host. An address with a path
+ * of its own is taken as it is.
+ */
+export function relayEndpoint(raw: string): string {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return raw;
+  }
+  if (url.pathname === '/' || url.pathname === '') url.pathname = RELAY_PATH;
+  return url.href;
+}
+
+/**
+ * The socket address of the match a 'begin' named, from the relay's own.
+ * The room id is the server's word, so it is held to the shape the server
+ * makes (a Durable Object id) before it goes into a URL.
+ */
+export function matchRelayUrl(
+  relayUrl: string,
+  room: string | undefined,
+): string {
+  if (room === undefined || !/^[0-9a-f]{64}$/.test(room)) return relayUrl;
+  // Onto the path, wherever a query or fragment sits after it.
+  const url = new URL(relayUrl);
+  url.pathname = `${url.pathname.replace(/\/+$/, '')}/room/${room}`;
+  return url.href;
+}
 
 /** Seats at the table, people and computers together. */
 export const MAX_SEATS = 4;

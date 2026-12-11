@@ -1,0 +1,21 @@
+{
+  // The Worker, checked against the Workers runtime's own types
+  // (worker-configuration.d.ts, from `wrangler types`) rather than Node's.
+  // @types/node rides along for what nodejs_compat provides: the room
+  // records use Buffer and node:zlib.
+  "compilerOptions": {
+    "target": "es2023",
+    "lib": ["es2023", "esnext.typedarrays"],
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "noEmit": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "erasableSyntaxOnly": true
+  },
+  "include": ["."],
+  "exclude": ["*.test.ts"]
+}

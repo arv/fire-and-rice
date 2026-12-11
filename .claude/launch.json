@@ -14,6 +14,12 @@
       "port": 8787
     },
     {
+      "name": "serf-worker",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--dir", "server", "worker"],
+      "port": 8787
+    },
+    {
       "name": "serf-mp",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [

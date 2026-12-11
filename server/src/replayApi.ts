@@ -19,8 +19,9 @@
  */
 
 import type {IncomingMessage, ServerResponse} from 'node:http';
+import {logEvent} from './event.ts';
 import {cloudflareLocation, locate} from './geo.ts';
-import {cameThroughCloudflare, clientIp, logEvent} from './log.ts';
+import {cameThroughCloudflare, clientIp} from './log.ts';
 import {
   MAX_UPLOAD_BYTES,
   claimUploadSlot,
