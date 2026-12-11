@@ -124,6 +124,11 @@ export class SoloWatch {
     if (this.#held?.open) this.#changed.push(...deltas);
   }
 
+  /** The ground a seat has ever seen, for a save to take up again. */
+  explored(seat: Owner): Uint8Array {
+    return this.#memories.get(seat)!.vision.explored;
+  }
+
   /** Whether there is ground to show that the screen has not been shown. */
   get owes(): boolean {
     return this.#held?.open
@@ -153,9 +158,6 @@ export class SoloWatch {
     const news = memory.takeTiles();
     const changed = this.#changed;
     this.#changed = [];
-    // Nobody is shown the others' news: a seat that is watched later is
-    // shown the whole of its ground.
-    for (const other of this.#memories.values()) other.owedTiles.clear();
     const snaps = buildingsById(world);
     if (open) {
       return {

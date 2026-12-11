@@ -118,9 +118,7 @@ interface Shown {
   jetty: JettyPiece[];
   floor: number;
   stance: Stance;
-  /** Whether the seat has ever seen it, and sees it now: what was drawn
-   * last frame. */
-  known: boolean;
+  /** Whether the seat sees it now: what was drawn last frame. */
   seen: boolean;
   /** Piles, as laid out when the building or what is in them last
    * changed. */
@@ -1106,8 +1104,7 @@ export class Buildings implements Piles, HaulPile {
     const at = new THREE.Vector3();
     let id = -1;
     let distance = Infinity;
-    for (const [key, {snap, known, model, floor, stance}] of this.#shown) {
-      if (!known) continue;
+    for (const [key, {snap, model, floor, stance}] of this.#shown) {
       const planks = stance.jetty ?? stance.pier?.line;
       for (const spot of planks ? jettyBoxes(planks) : []) {
         if (!ray.intersectBox(spot, at)) continue;
@@ -1177,9 +1174,7 @@ export class Buildings implements Piles, HaulPile {
       const {height, chimney, hearth} = entry.model;
       const f = footprintOf(b);
       const mine = b.owner === this.#viewer;
-      // A rival's building is remembered once seen, but not what lies
-      // about it now.
-      entry.known = this.#fog.knows(b);
+      // What lies about a rival's building shows only while it is in sight.
       entry.seen = this.#fog.sees(b);
       this.#draw(entry, frustum);
       if (!entry.seen) continue;
@@ -1261,8 +1256,7 @@ export class Buildings implements Piles, HaulPile {
   }
 
   #draw(entry: Shown, frustum: THREE.Frustum): void {
-    const {known, snap: b, floor, model, matrix, tint, jetty} = entry;
-    if (!known) return;
+    const {snap: b, floor, model, matrix, tint, jetty} = entry;
     const {art} = this;
     const {height} = model;
     const side = buildingDef(b.type).size;
@@ -1376,7 +1370,6 @@ export class Buildings implements Piles, HaulPile {
       snap: b,
       floor,
       stance,
-      known: false,
       seen: false,
       piles: [],
       kept: new Map(),

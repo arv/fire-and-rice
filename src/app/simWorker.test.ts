@@ -61,6 +61,7 @@ const CONFIG: WorldConfig = {
 };
 
 type Ready = Extract<WorkerToMain, {type: typeof WorkerToMainKind.ready}>;
+type Saved = Extract<WorkerToMain, {type: typeof WorkerToMainKind.saved}>;
 type Init = Extract<MainToWorker, {type: typeof MainToWorkerKind.init}>;
 
 /** A worker, and the mirror a screen would hold of it. */
@@ -96,6 +97,7 @@ class Solo {
   ended = false;
   /** The last frame that answered a `watch`. */
   watched?: StructuralUpdate;
+  saved?: Saved;
 
   private constructor(
     deliver: (e: {data: MainToWorker}) => void,
@@ -129,10 +131,9 @@ class Solo {
         throw new Error(msg.message);
       } else if (msg.type === WorkerToMainKind.replayEnded) {
         this.ended = true;
-      } else if (
-        msg.type === WorkerToMainKind.saved ||
-        msg.type === WorkerToMainKind.replayData
-      ) {
+      } else if (msg.type === WorkerToMainKind.saved) {
+        this.saved = msg;
+      } else if (msg.type === WorkerToMainKind.replayData) {
         other.push(msg.data);
       }
     }
@@ -155,12 +156,14 @@ class Solo {
 
   /** The world as the sim holds it. */
   truth(): World {
-    return deserializeWorld(this.save());
+    return deserializeWorld(this.save().data);
   }
 
-  save(): string {
+  /** What a save is made of: the world, and the ground the seat has seen. */
+  save(): Saved {
     this.#deliver({data: {type: MainToWorkerKind.requestSave}});
-    return this.#take()[0]!;
+    this.#take();
+    return this.saved!;
   }
 
   replay(): ReplayData {
@@ -504,22 +507,18 @@ describe('what a seat is shown of a match taken up from a save', () => {
     solo.run(5);
     expect(solo.rivals().has(woodcutter.id)).toBe(true);
     const saved = solo.save();
-    const world = deserializeWorld(saved);
+    const world = deserializeWorld(saved.data);
     const theirs = headquarters(world, RIVAL);
+    const far = headquarters(world, THIRD);
     const {size} = world.map;
-    // What the screen's fog would have kept: where the scout looked.
-    const explored = new Uint8Array(size * size);
-    const sight = unitDef(UnitTypeId.ashigaru).sight;
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        if (Math.hypot(x + 0.5 - post.x, y + 0.5 - post.y) <= sight) {
-          explored[tileIdx(x, y, size)] = 1;
-        }
-      }
-    }
+    // The save is told where the seat has looked by the sim, which knows.
+    const {explored} = saved;
+    expect(explored[tileIdx(theirs.x, theirs.y, size)]).toBe(1);
+    expect(explored[tileIdx(woodcutter.x, woodcutter.y, size)]).toBe(1);
+    expect(explored[tileIdx(far.x, far.y, size)]).toBe(0);
 
     const again = await Solo.boot({
-      loadData: saved,
+      loadData: saved.data,
       explored: packExplored(explored),
     });
     // No memory was saved: what stands on explored ground is what is known.
@@ -528,7 +527,6 @@ describe('what a seat is shown of a match taken up from a save', () => {
     expect(again.mirror.map.buildingAt[tileIdx(theirs.x, theirs.y, size)]).toBe(
       theirs.id,
     );
-    const far = headquarters(world, THIRD);
     expect(again.mirror.map.buildingAt[tileIdx(far.x, far.y, size)]).toBe(-1);
 
     // From there on it is remembered as any other.

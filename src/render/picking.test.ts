@@ -5,7 +5,6 @@
 import * as THREE from 'three';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {BuildingSnap} from '../protocol/messages.ts';
-import {SAB_BYTES, SabReader, SabWriter} from '../protocol/sabLayout.ts';
 import {previewBuilding} from '../protocol/snapshot.ts';
 import {
   footprintCentre,
@@ -13,10 +12,8 @@ import {
   forEachFootprintTile,
 } from '../sim/footprint.ts';
 import * as Type from '../sim/ids/buildingTypeIdEnum.ts';
-import * as U from '../sim/ids/unitTypeIdEnum.ts';
 import {blankMap} from '../sim/map.ts';
 import {Camera} from './camera.ts';
-import {Fog} from './fog.ts';
 import {bodyBox, buildingOn, nearestPerson, type Placed} from './picking.ts';
 
 const W = 1600;
@@ -178,10 +175,7 @@ describe('people near a tall building', () => {
 });
 
 describe('a building on the ground under the pointer', () => {
-  const ME = 0;
-  const THEM = 1;
-  /** A world with my woodcutter, a rival's camp far from it, and one scout
-   * of mine, whom `scoutAt` moves; `fog` is what I have seen of it. */
+  /** The world as a view was given it: my woodcutter and a rival's camp. */
   function scene() {
     const map = blankMap(96);
     const buildings = new Map<number, BuildingSnap>();
@@ -192,104 +186,27 @@ describe('a building on the ground under the pointer', () => {
       });
       return b;
     };
-    const mine = stand(previewBuilding(1, Type.woodcutter, ME, 20, 20));
-    const theirs = stand(previewBuilding(2, Type.headquarters, THEM, 70, 70));
-    const buffer = new ArrayBuffer(SAB_BYTES);
-    const writer = new SabWriter(buffer);
-    const reader = new SabReader(buffer);
-    const fog = new Fog(map.size, ME);
-    let seq = 0;
-    const scoutAt = (
-      x: number,
-      y: number,
-      standing: Iterable<BuildingSnap> = buildings.values(),
-    ): void => {
-      writer.publish(
-        [
-          {
-            id: 9,
-            x,
-            y,
-            maxHp: 40,
-            kind: U.settler,
-            owner: ME,
-            hpPct: 255,
-            action: 0,
-            order: 0,
-            profession: 0,
-            carryGood: 0,
-            carryCount: 0,
-            secondGood: 0,
-            secondCount: 0,
-            rank: 0,
-            ammo: 0,
-            facing: 0,
-            targetDist: 0,
-            flags: 0,
-          },
-        ],
-        ++seq,
-      );
-      reader.poll(seq);
-      fog.update(reader.latest, standing);
-    };
+    const mine = stand(previewBuilding(1, Type.woodcutter, 0, 20, 20));
+    const theirs = stand(previewBuilding(2, Type.headquarters, 1, 70, 70));
     const world = {map, buildings};
     /** What a pointer on the middle of its ground names. */
     const on = (b: BuildingSnap): number => {
       const {x, y} = footprintCentre(footprintOf(b));
-      return buildingOn(world, Math.floor(x), Math.floor(y), fog);
+      return buildingOn(world, Math.floor(x), Math.floor(y));
     };
-    return {fog, mine, theirs, on, scoutAt, world};
+    return {mine, theirs, on, world};
   }
 
-  it('is not named while the seat has never seen its ground', () => {
-    const {fog, theirs, on, scoutAt} = scene();
-    scoutAt(22, 26);
-    expect(fog.hasSeen(theirs.x + 1, theirs.y + 1)).toBe(false);
-    expect(on(theirs)).toBe(-1);
-  });
-
-  it('is named once any of its ground has been seen, and from then on', () => {
-    const {fog, theirs, on, scoutAt} = scene();
-    // Near enough to see its west wall and no further in.
-    scoutAt(theirs.x - 4, theirs.y + 1.5);
-    expect(fog.canSee(theirs.x, theirs.y + 1)).toBe(true);
-    expect(fog.canSee(theirs.x + 1, theirs.y + 1)).toBe(false);
-    expect(on(theirs)).toBe(theirs.id);
-    scoutAt(22, 26);
-    expect(fog.canSee(theirs.x, theirs.y + 1)).toBe(false);
-    expect(on(theirs)).toBe(theirs.id);
-  });
-
-  it('is named if it is the seat’s own, and where there is no building, none is', () => {
-    const {mine, on, scoutAt, world, fog} = scene();
-    // Told of no building, so that mine lights nothing: it is still mine.
-    scoutAt(60, 20, []);
-    expect(fog.hasSeen(mine.x, mine.y)).toBe(false);
+  it('is named, whoever owns it, and where there is no building, none is', () => {
+    const {mine, theirs, on, world} = scene();
     expect(on(mine)).toBe(mine.id);
-    expect(buildingOn(world, 40, 40, fog)).toBe(-1);
+    expect(on(theirs)).toBe(theirs.id);
+    expect(buildingOn(world, 40, 40)).toBe(-1);
   });
 
-  it('is named wherever it stands while no fog is drawn', () => {
-    const {fog, theirs, on, scoutAt} = scene();
-    // The editor's: no sim has published.
-    expect(on(theirs)).toBe(theirs.id);
-    scoutAt(22, 26);
+  it('is not named when the view was told of the ground and not of it', () => {
+    const {theirs, on, world} = scene();
+    world.buildings.delete(theirs.id);
     expect(on(theirs)).toBe(-1);
-    // A match that is over.
-    fog.setOpen(true);
-    expect(on(theirs)).toBe(theirs.id);
-  });
-
-  it('follows the seat being watched', () => {
-    const {fog, mine, theirs, on, scoutAt} = scene();
-    scoutAt(22, 26);
-    // Its own before it has seen anything, and nothing of mine.
-    fog.watch(THEM);
-    expect(on(theirs)).toBe(theirs.id);
-    expect(on(mine)).toBe(-1);
-    scoutAt(22, 26);
-    expect(on(theirs)).toBe(theirs.id);
-    expect(on(mine)).toBe(-1);
   });
 });

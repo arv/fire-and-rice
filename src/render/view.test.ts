@@ -387,7 +387,7 @@ describe('fog', () => {
     expect(fog.hasSeen(40, 20)).toBe(false);
     expect(fog.hasSeen(40, 70)).toBe(false);
   });
-  it('sees a rival’s building while any of its ground is in sight, and knows of it from then on', () => {
+  it('sees a rival’s building while any of its ground is in sight, and its own always', () => {
     const buffer = new ArrayBuffer(SAB_BYTES);
     const writer = new SabWriter(buffer);
     const reader = new SabReader(buffer);
@@ -396,7 +396,7 @@ describe('fog', () => {
     const theirs = previewBuilding(2, Type.headquarters, 1, 60, 30);
     const far = previewBuilding(3, Type.headquarters, 1, 80, 80);
     // No sim has published: nothing is hidden.
-    expect([fog.sees(far), fog.knows(far)]).toEqual([true, true]);
+    expect(fog.sees(far)).toBe(true);
     let seq = 0;
     const scoutAt = (x: number, y: number): void => {
       writer.publish([unit(x, y, 0)], ++seq);
@@ -407,13 +407,13 @@ describe('fog', () => {
     // Near enough to see its west wall and no further in.
     scoutAt(theirs.x - 4, theirs.y + 1.5);
     expect(fog.canSee(theirs.x + 1, theirs.y + 1)).toBe(false);
-    expect([fog.sees(theirs), fog.knows(theirs)]).toEqual([true, true]);
-    expect([fog.sees(far), fog.knows(far)]).toEqual([false, false]);
+    expect(fog.sees(theirs)).toBe(true);
+    expect(fog.sees(far)).toBe(false);
     scoutAt(40, 60);
-    expect([fog.sees(theirs), fog.knows(theirs)]).toEqual([false, true]);
-    // Its own it sees and knows, on ground it has never lit.
+    expect(fog.sees(theirs)).toBe(false);
+    // Its own it sees, on ground it has never lit.
     expect(fog.hasSeen(mine.x, mine.y)).toBe(false);
-    expect([fog.sees(mine), fog.knows(mine)]).toEqual([true, true]);
+    expect(fog.sees(mine)).toBe(true);
   });
 
   it('counts no ground beyond the grid as a building’s', () => {
@@ -437,7 +437,7 @@ describe('fog', () => {
     expect(fog.canSee(size - 1, 69)).toBe(true);
     expect(fog.canSee(0, 70)).toBe(false);
     for (const over of [east, west, north, south]) {
-      expect([fog.sees(over), fog.knows(over)]).toEqual([false, false]);
+      expect(fog.sees(over)).toBe(false);
     }
   });
 });

@@ -151,8 +151,13 @@ self.onmessage = (e: MessageEvent<MainToWorker>) => {
       else startPump();
       break;
     case MainToWorkerKind.requestSave:
-      if (world)
-        post({type: WorkerToMainKind.saved, data: serializeWorld(world)});
+      if (world && watch) {
+        post({
+          type: WorkerToMainKind.saved,
+          data: serializeWorld(world),
+          explored: watch.explored(viewer),
+        });
+      }
       break;
     case MainToWorkerKind.chat:
       // Nobody at a solo table to say it to; the HUD never opens the chat

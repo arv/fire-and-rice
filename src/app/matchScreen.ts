@@ -16,7 +16,7 @@ import {readyGroundTextures} from '../render/groundTexture';
 import {createMatchView, VIEW_STEPS} from '../render/matchView';
 import {startMark} from '../render/startMark';
 import {START_HEADING} from '../render/viewApi';
-import {inBounds, tileCount, tileIdx} from '../shared/grid';
+import {inBounds, tileIdx} from '../shared/grid';
 import {missionAllows, missionDef} from '../sim/defs/missions';
 import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
 import {WINTER_WORK_SPEED} from '../sim/defs/seasons';
@@ -506,18 +506,13 @@ export async function runMatch(
           ? {}
           : {
               onSave: () => {
-                void saveWithNotice(async () =>
-                  envelopeSave(
-                    await host.requestSave(),
-                    view.fog()?.explored ??
-                      explored ??
-                      new Uint8Array(tileCount(init.map.size)),
-                    {
-                      opponents: opponents(),
-                      ...(missionKey() ? {mission: missionKey()} : {}),
-                    },
-                  ),
-                ).then(setNotice);
+                void saveWithNotice(async () => {
+                  const {world, explored} = await host.requestSave();
+                  return envelopeSave(world, explored, {
+                    opponents: opponents(),
+                    ...(missionKey() ? {mission: missionKey()} : {}),
+                  });
+                }).then(setNotice);
               },
             }),
         ...(replay ? {} : {onWatchReplay: watchReplay, replayWaits: !!net}),

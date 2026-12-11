@@ -526,47 +526,6 @@
         zoom: var(--ui-scale);
         pointer-events: none; /* children opt back in */
       }
-      /* Atmosphere pass: color grade over the 3D view, under the UI — a
-         light warm daylight polish: sunny stylized RTS. */
-      #grade-mult,
-      #grade-soft,
-      #grade-glow,
-      #vignette {
-        position: fixed;
-        inset: 0;
-        pointer-events: none;
-      }
-      #grade-mult {
-        mix-blend-mode: multiply;
-        background: linear-gradient(
-          155deg,
-          rgba(180, 195, 150, 0.1) 0%,
-          rgba(95, 130, 125, 0.16) 100%
-        );
-      }
-      #grade-soft {
-        mix-blend-mode: soft-light;
-        background: linear-gradient(
-          200deg,
-          rgba(255, 224, 156, 0.5) 0%,
-          rgba(110, 150, 165, 0.3) 85%
-        );
-      }
-      #grade-glow {
-        mix-blend-mode: overlay;
-        background: radial-gradient(
-          ellipse 62% 52% at 52% 40%,
-          rgba(255, 234, 175, 0.32),
-          transparent 70%
-        );
-      }
-      #vignette {
-        background: radial-gradient(
-          ellipse 80% 72% at 50% 44%,
-          transparent 62%,
-          rgba(10, 18, 12, 0.3) 100%
-        );
-      }
       /* Pre-boot screen — the signpost and its War Council (src/ui/MenuApp.tsx).
          Above #ui, and unlike #ui it takes pointer events; hidden until
          something is actually on it. */
@@ -575,13 +534,6 @@
         inset: 0;
         display: none;
         z-index: 10;
-      }
-      /* The grade is the match's look: the village has an evening of its own,
-         and four blended full-screen layers over it are a cost the menu has
-         no use for. */
-      body:has(canvas.rehearsal)
-        :is(#grade-mult, #grade-soft, #grade-glow, #vignette) {
-        display: none;
       }
       /* The loading screen: in front of everything while a match gathers
          its art (src/app/loadingScreen.ts). It is the page's own colour, so
@@ -851,10 +803,6 @@
   </head>
   <body>
     <canvas id="canvas"></canvas>
-    <div id="grade-mult"></div>
-    <div id="grade-soft"></div>
-    <div id="grade-glow"></div>
-    <div id="vignette"></div>
     <div id="ui"></div>
     <div id="menu"></div>
     <!-- Shown by src/app/warmStart.ts while the village is on its way. -->

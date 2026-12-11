@@ -89,18 +89,19 @@ export class SeatMemory {
     }
   }
 
-  /** Keep the memory of rival buildings: those in sight as they are, and
-   * the ones that turn out to be gone forgotten. */
+  /** Keep the memory of rival buildings: one in sight is remembered as this
+   * seat is told it, and one remembered whose ground is in sight and that
+   * stands no more is forgotten. Destroyed out of sight, the memory holds
+   * until the seat looks again. */
   observeBuildings(world: World, seatId: Owner, tell: BuildingTeller): void {
+    const {lastSeen} = this;
     for (const b of world.buildings.values()) {
-      if (b.dead || b.owner === seatId || !this.#inSight(b)) continue;
-      this.lastSeen.set(b.id, this.#keep(tell(b)));
+      if (b.owner !== seatId && this.#inSight(b)) {
+        lastSeen.set(b.id, this.#keep(tell(b)));
+      }
     }
-    for (const [id, snap] of this.lastSeen) {
-      const live = world.buildings.get(id);
-      // The seat is looking right at it and the world says it is gone.
-      // Destroyed out of sight, the memory holds until the seat looks again.
-      if ((!live || live.dead) && this.#inSight(snap)) this.lastSeen.delete(id);
+    for (const [id, b] of lastSeen) {
+      if (!world.buildings.has(id) && this.#inSight(b)) lastSeen.delete(id);
     }
   }
 
@@ -185,8 +186,8 @@ export function buildingsById(world: World): Map<EntityId, BuildingSnap> {
  * never scouted is owed a look at the thing that beat it.
  */
 export function seesAll(world: World, seatId: Owner): boolean {
+  // Every seat is a player of its world.
   return (
-    world.outcome.state === MatchState.over ||
-    world.players[seatId]?.alive === false
+    world.outcome.state === MatchState.over || !world.players[seatId]!.alive
   );
 }

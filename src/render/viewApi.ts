@@ -103,8 +103,7 @@ export interface Picked {
   tileY: number;
   /** The nearest unit under the pointer, or -1. */
   unitId: EntityId;
-  /** The building under the pointer, of those the seat knows of (fog.ts,
-   * `knows`), or -1. */
+  /** The building under the pointer, of those the view was told of, or -1. */
   buildingId: EntityId;
 }
 

@@ -318,7 +318,9 @@ export type WorkerToMain =
       explored?: Uint8Array;
     }
   | StructuralUpdate
-  | {type: WorkerToMainKindNs.saved; data: string}
+  /** A solo save: the world, and the ground the seat it is played as has
+   * seen, which the world does not hold. */
+  | {type: WorkerToMainKindNs.saved; data: string; explored: Uint8Array}
   | {type: WorkerToMainKindNs.replayData; data: string}
   | {type: WorkerToMainKindNs.replayEnded}
   | {type: WorkerToMainKindNs.netStatus; status: NetStatus}

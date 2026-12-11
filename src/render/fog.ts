@@ -20,6 +20,7 @@ import * as UnitAction from '../sim/ids/unitActionEnum.ts';
 import {SeatVision} from '../sim/visibility.ts';
 import type {World} from '../sim/world.ts';
 import {cloudShaded, cloudUniforms} from './cloudShade.ts';
+import {SCREEN_GRADE_APPLY, SCREEN_GRADE_HEAD} from './screenGrade.ts';
 import {softShadows} from './shadowEdges.ts';
 import type {ViewFog} from './viewApi.ts';
 
@@ -58,6 +59,10 @@ export class Fog {
     /** The drawing buffer's size in pixels, for the vignette; none while it
      * is 0 (the asset pages, which never set it). */
     uViewPixels: THREE.IUniform<THREE.Vector2>;
+    /** 1 where the match's grade across the screen is drawn
+     * (screenGrade.ts): a match, a replay and the editor, not the menu's
+     * village, which has an evening of its own. */
+    uScreenGrade: THREE.IUniform<number>;
   };
 
   constructor(size: number, viewer: Owner, explored?: Uint8Array) {
@@ -84,6 +89,7 @@ export class Fog {
       uFogOn: {value: 0},
       uGradeWarm: {value: 1},
       uViewPixels: {value: new THREE.Vector2(0, 0)},
+      uScreenGrade: {value: 0},
     };
   }
 
@@ -160,32 +166,28 @@ export class Fog {
     return this.#covers(b, this.#vision.visible);
   }
 
-  /** Whether the seat knows of a building: its own, or one any of whose
-   * ground it has ever seen. A camp does not walk away, so from then on it
-   * is drawn and may be pointed at; before, it is neither. */
-  knows(b: Standing): boolean {
-    return this.#covers(b, this.#vision.explored);
-  }
-
   #covers(b: Standing, lit: Uint8Array): boolean {
-    if (!this.on || b.owner === this.#viewer) return true;
-    const {x, y, side} = footprintOf(b);
-    const size = this.#size;
-    // Held to the grid's columns: past a row's end lies the start of the
-    // next. A row off the grid reads as unlit by itself.
-    const x0 = Math.max(x, 0);
-    const x1 = Math.min(x + side, size);
-    for (let ty = y; ty < y + side; ty++) {
-      for (let tx = x0; tx < x1; tx++) {
-        if (lit[tileIdx(tx, ty, size)]) return true;
-      }
-    }
-    return false;
+    return !this.on || b.owner === this.#viewer || covers(b, lit, this.#size);
   }
 
   dispose(): void {
     this.#texture.dispose();
   }
+}
+
+/** Whether any of a building's ground is lit. */
+function covers(b: Standing, lit: Uint8Array, size: number): boolean {
+  const {x, y, side} = footprintOf(b);
+  // Held to the grid's columns: past a row's end lies the start of the
+  // next. A row off the grid reads as unlit by itself.
+  const x0 = Math.max(x, 0);
+  const x1 = Math.min(x + side, size);
+  for (let ty = y; ty < y + side; ty++) {
+    for (let tx = x0; tx < x1; tx++) {
+      if (lit[tileIdx(tx, ty, size)]) return true;
+    }
+  }
+  return false;
 }
 
 /** The part of a World that SeatVision reads, made from what the view has:
@@ -283,7 +285,7 @@ uniform sampler2D uFogMap;
 uniform float uFogSize;
 uniform float uFogOn;
 uniform float uGradeWarm;
-uniform vec2 uViewPixels;`,
+${SCREEN_GRADE_HEAD}`,
       )
       .replace(
         '#include <dithering_fragment>',
@@ -322,7 +324,8 @@ if (uFogOn > 0.5) {
   vec3 dim = mix(gl_FragColor.rgb, vec3(grey), 0.45) * 0.52;
   vec3 dark = vec3(0.035, 0.045, 0.055);
   gl_FragColor.rgb = mix(mix(dark, dim, known), gl_FragColor.rgb, lit);
-}`,
+}
+${SCREEN_GRADE_APPLY}`,
       );
   };
   material.customProgramCacheKey = () => `${key()}|fogged|one-read|cloud`;

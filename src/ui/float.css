@@ -60,8 +60,9 @@
 /* ——— Words and icons on the map ———
  * Cream, with a dark edge painted under the letters and a soft shadow, so
  * that they read on snow, grass and dusk alike. An icon gets the same edge
- * from its shadows. What opens from here on paper or lacquer (a tooltip,
- * the Menu's list, the policy sheet) is written as it always was. */
+ * from a wider copy of its own lines drawn under them (icons.tsx). What
+ * opens from here on paper or lacquer (a tooltip, the Menu's list, the
+ * policy sheet) is written as it always was. */
 .hud
   :is(
     .topbar,
@@ -78,10 +79,17 @@
   -webkit-text-stroke: 4px var(--float-edge);
   text-shadow: 0 2px 6px rgb(0 0 0 / 0.55);
 
+  /* The edge is drawn by the icon (icons.tsx), the shadow is one filter:
+     each filter chained on an icon is drawn again for every frame of the
+     map, and three on every icon took a MacBook Air from 50 frames a
+     second to 25. */
   .icon {
-    filter: drop-shadow(0 0 1px var(--float-edge))
-      drop-shadow(0 0 1px var(--float-edge))
-      drop-shadow(0 2px 2px rgb(0 0 0 / 0.5));
+    filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.5));
+
+    .icon-edge {
+      display: inline;
+      color: var(--float-edge);
+    }
   }
 
   :is(.tip, .game-menu, .policy-sheet) {
@@ -90,6 +98,10 @@
 
     .icon {
       filter: none;
+
+      .icon-edge {
+        display: none;
+      }
     }
   }
 }
@@ -375,9 +387,11 @@
   border-radius: 12px;
   box-shadow: var(--float-shade);
 
+  /* One shadow, dark and close, for the edge and the lift at once: the
+     canvas is drawn again every frame, and each filter chained on it is
+     worked out again with it. */
   canvas {
-    filter: drop-shadow(0 0 1px var(--float-edge))
-      drop-shadow(0 2px 3px rgb(0 0 0 / 0.5));
+    filter: drop-shadow(0 1px 2px var(--float-edge));
   }
 
   /* A filter lifts the picture into a layer of its own: the camera's
