@@ -10,7 +10,9 @@
     flex: 0 1 auto;
     width: 1398px;
     max-width: 100%;
-    align-self: flex-end;
+    /* On the bottom edge: the row wraps in reverse (hud.css), so the start
+       of its cross axis is its foot. */
+    align-self: flex-start;
     padding: 12px 14px 8px;
   }
 
@@ -224,7 +226,21 @@
     }
   }
 
-  /* ——— The army, a finger's buttons, the groups ——— */
+  /* ——— The army, a finger's buttons, the groups ———
+   * Beside the build menu where the army's bar fits there in one line, and
+   * else over it: never squeezed into a tower of short lines. A small
+   * screen's rows are its own (hud.css). */
+  &:not([data-compact]) .bottom-middle {
+    flex: 1 1 max-content;
+
+    /* With no army and no rail the edge holds nothing, and keeps no room
+       under what lies over it: a placing hint is then as far from the
+       build menu as the army's bar is. */
+    .edge:not(:has(> *)) {
+      display: none;
+    }
+  }
+
   .army.panel {
     gap: 4px 12px;
     min-height: 38px;

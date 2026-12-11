@@ -351,6 +351,12 @@
   text-align: left;
 }
 
+/* A figure's sign and its number (TopBar.tsx): no box, so they lie in the
+ * figure's own line. */
+.hud .stat-figure {
+  display: contents;
+}
+
 .hud .stat {
   display: flex;
   align-items: center;

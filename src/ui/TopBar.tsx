@@ -111,9 +111,14 @@ function Stat(props: {
       classList={{warn: props.warn}}
       tip={{title: props.label, text: props.about}}
     >
-      {props.children}
-      <span class="stat-value" style={{'min-width': `${props.digits}ch`}}>
-        {props.value}
+      {/* The sign and its figure. No box of its own (hud.css) but where a
+          look keeps the figure's room before the sign, so that the sign
+          stands against its figure (print-top.css). */}
+      <span class="stat-figure" style={{'--digits': `${props.digits}`}}>
+        {props.children}
+        <span class="stat-value" style={{'min-width': `${props.digits}ch`}}>
+          {props.value}
+        </span>
       </span>
       <span class="sr-only">{props.label}</span>
       {/* Hidden by its attribute; the painted scroll alone shows it, to the

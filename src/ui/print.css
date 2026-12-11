@@ -93,7 +93,11 @@
   --display: var(--serif);
   --text: 'Fira Sans Condensed', 'Nunito', system-ui, sans-serif;
   --dust: none;
-  --sheets: 8px;
+  /* What two plates keep between them. A plate's frame hangs 4px outside it
+     (--cut), so plates 12px apart show the 4px of map between their frames
+     that a plate 8px from the glass shows at the edge of the screen. */
+  --between: 12px;
+  --sheets: var(--between);
 
   font-size: 15px;
   font-weight: 500;
@@ -106,6 +110,15 @@
   &::before,
   &::after {
     content: none;
+  }
+
+  /* A small screen keeps the rows and the room of its own (hud.css). */
+  &:not([data-compact]) {
+    gap: var(--between);
+
+    :is(.side, .bottom, .bottom-middle, .bottom-middle .edge) {
+      gap: var(--between);
+    }
   }
 
   /* ——— The plate ———

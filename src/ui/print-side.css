@@ -314,10 +314,12 @@
     box-shadow: none;
   }
 
+  /* The keys stand on the well's outer line, 9px from the plate's edge at
+     each side and at its foot, and 9px under the well. */
   .minimap-tools {
     align-self: stretch;
     gap: 6px;
-    margin-top: 9px;
+    margin: 9px -3px -1px;
 
     .overlays {
       gap: 6px;
