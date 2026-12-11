@@ -6,35 +6,22 @@ import {DEFAULT_MAP_SIZE} from '../../src/shared/grid.ts';
 import {MIRRORED_GRIDS} from '../../src/sim/map.ts';
 import {serializeWorld} from '../../src/sim/save.ts';
 import {tickWorld} from '../../src/sim/tick.ts';
-import {
-  persistRooms,
-  restorePersistedRooms,
-  roomFromRecord,
-  roomToRecord,
-} from './persist.ts';
-import {
-  TICK_MS,
-  addSeat,
-  adoptRoom,
-  createRoom,
-  deleteRoomIfDead,
-  getRoom,
-  pumpRoom,
-  startMatch,
-  sweepRooms,
-} from './rooms.ts';
+import {persistRooms, restorePersistedRooms} from './persist.ts';
+import {roomFromRecord, roomToRecord} from './roomRecord.ts';
+import {pumpRoom, RoomTable, TICK_MS} from './rooms.ts';
 import {recomputeVision} from './sync.ts';
 
+const table = new RoomTable();
 /** A running two-seat match (one human, one AI), a few hundred ticks in. */
 function runningRoom(seed: number) {
-  const room = createRoom('closed', {
+  const room = table.createRoom('closed', {
     ai: 1,
     seed,
     size: DEFAULT_MAP_SIZE,
     difficulty: 'normal',
   });
-  const seat = addSeat(room, 'human', null);
-  startMatch(room);
+  const seat = table.addSeat(room, 'human', null);
+  table.startMatch(room);
   for (let i = 0; i < 200; i++) tickWorld(room.world!, []);
   room.closedTick = room.world!.tick;
   recomputeVision(room);
@@ -89,49 +76,49 @@ describe('room persistence', () => {
   });
 
   it('lobby rooms have no record — their tokens were never dealt', () => {
-    const lobby = createRoom('open', {
+    const lobby = table.createRoom('open', {
       ai: 0,
       seed: 1,
       size: DEFAULT_MAP_SIZE,
       difficulty: 'normal',
     });
-    addSeat(lobby, 'human', null);
+    table.addSeat(lobby, 'human', null);
     expect(roomToRecord(lobby)).toBeUndefined();
   });
 
   it('adoption refuses a code that is already live', () => {
     const {room} = runningRoom(77);
     const revived = roomFromRecord(roomToRecord(room)!, Date.now());
-    expect(adoptRoom(revived)).toBe(false);
+    expect(table.adoptRoom(revived)).toBe(false);
   });
 
   it('a restored room nobody reclaims is swept like any other', () => {
     const {room} = runningRoom(31);
     const record = roomToRecord(room)!;
     // The old process's copy goes away (all humans gone, five minutes pass).
-    deleteRoomIfDead(room);
-    sweepRooms(Date.now() + 6 * 60_000);
-    expect(getRoom(room.code)).toBeUndefined();
+    table.deleteRoomIfDead(room);
+    table.sweepRooms(Date.now() + 6 * 60_000);
+    expect(table.getRoom(room.code)).toBeUndefined();
 
     const bootMs = Date.now();
-    expect(adoptRoom(roomFromRecord(record, bootMs))).toBe(true);
-    expect(getRoom(room.code)).toBeDefined();
-    sweepRooms(bootMs + 6 * 60_000);
-    expect(getRoom(room.code)).toBeUndefined();
+    expect(table.adoptRoom(roomFromRecord(record, bootMs))).toBe(true);
+    expect(table.getRoom(room.code)).toBeDefined();
+    table.sweepRooms(bootMs + 6 * 60_000);
+    expect(table.getRoom(room.code)).toBeUndefined();
   });
 
   it('rooms round-trip through the snapshot file', () => {
     process.env.SERF_STATE_DIR = mkdtempSync(join(tmpdir(), 'serf-persist-'));
     const {room, seat} = runningRoom(1234);
-    expect(persistRooms()).toBeGreaterThanOrEqual(1);
+    expect(persistRooms(table)).toBeGreaterThanOrEqual(1);
 
     // The old process dies; its room goes with it.
-    deleteRoomIfDead(room);
-    sweepRooms(Date.now() + 6 * 60_000);
-    expect(getRoom(room.code)).toBeUndefined();
+    table.deleteRoomIfDead(room);
+    table.sweepRooms(Date.now() + 6 * 60_000);
+    expect(table.getRoom(room.code)).toBeUndefined();
 
-    expect(restorePersistedRooms(Date.now())).toBeGreaterThanOrEqual(1);
-    const revived = getRoom(room.code)!;
+    expect(restorePersistedRooms(table, Date.now())).toBeGreaterThanOrEqual(1);
+    const revived = table.getRoom(room.code)!;
     expect(revived.state).toBe('running');
     expect(revived.seats[0]!.token).toBe(seat.token);
     expect(revived.world!.tick).toBe(room.world!.tick);

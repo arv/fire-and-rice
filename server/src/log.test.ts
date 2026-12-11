@@ -1,13 +1,7 @@
 import type {IncomingMessage} from 'node:http';
 import {afterEach, beforeEach, describe, expect, it} from 'vitest';
-import {
-  cameThroughCloudflare,
-  clientFields,
-  clientIp,
-  formatLogLine,
-  logEvent,
-  setLogSink,
-} from './log.ts';
+import {formatLogLine, logEvent, setLogSink} from './event.ts';
+import {cameThroughCloudflare, clientFields, clientIp} from './log.ts';
 
 function request(
   headers: Record<string, string | string[]>,

@@ -1,3 +1,8 @@
 # The server installs on its own, with its own lockfile: this file keeps pnpm
 # from treating the root pnpm-workspace.yaml as its workspace.
 packages: []
+# wrangler's bundler and the local Workers runtime fetch their binaries in
+# install scripts.
+allowBuilds:
+  esbuild: true
+  workerd: true

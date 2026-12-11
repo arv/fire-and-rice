@@ -1,0 +1,30 @@
+// Fire and Rice on Cloudflare: the game as static assets, the multiplayer
+// relay as a Worker and Durable Objects (worker/index.ts). Railway's
+// equivalent is ../railway.json.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fire-and-rice",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Buffer and node:zlib, which the room records (src/roomRecord.ts) use.
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    // The vite build, made locally (`pnpm build` at the root) and uploaded
+    // as it is: see tools/deploy/cloudflare.mjs.
+    "directory": "../dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // The relay's paths never name a file; everything else is the game.
+    "run_worker_first": ["/relay", "/relay/*", "/health"],
+  },
+  "durable_objects": {
+    "bindings": [
+      {"name": "LOBBY", "class_name": "LobbyObject"},
+      {"name": "ROOM", "class_name": "RoomObject"},
+    ],
+  },
+  "migrations": [
+    {"tag": "v1", "new_sqlite_classes": ["LobbyObject", "RoomObject"]},
+  ],
+  "observability": {"enabled": true},
+}

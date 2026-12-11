@@ -77,12 +77,35 @@ export type ServerLobbyMsg =
       config: LobbyConfig;
       open: boolean;
     }
-  | {t: 'begin'; playerId: number; token: string; seats: {kind: SeatKind}[]}
+  | {
+      t: 'begin';
+      playerId: number;
+      token: string;
+      seats: {kind: SeatKind}[];
+      /** Where the match is played, when that is not the server that
+       * seated the table: on Cloudflare a room object of its own, placed
+       * near the players (see matchRelayUrl). Absent on the Node server,
+       * which plays every match itself. */
+      room?: string;
+    }
   | {t: 'rejoined'; playerId: number; seats: {kind: SeatKind}[]}
   | {t: 'peer'; playerId: number; connected: boolean}
   | {t: 'chat'; playerId: number; text: string}
   | {t: 'replay'; data: string | null}
   | {t: 'error'; message: string};
+
+/**
+ * The socket address of the match a 'begin' named, from the relay's own.
+ * The room id is the server's word, so it is held to the shape the server
+ * makes (a Durable Object id) before it goes into a URL.
+ */
+export function matchRelayUrl(
+  relayUrl: string,
+  room: string | undefined,
+): string {
+  if (room === undefined || !/^[0-9a-f]{64}$/.test(room)) return relayUrl;
+  return `${relayUrl.replace(/\/+$/, '')}/room/${room}`;
+}
 
 /** Seats at the table, people and computers together. */
 export const MAX_SEATS = 4;

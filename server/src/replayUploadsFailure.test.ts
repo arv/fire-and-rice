@@ -60,7 +60,7 @@ vi.mock('node:fs/promises', async importOriginal => {
 const {listStoredReplays, replayDir, storeReplay} =
   await import('./replayUploads.ts');
 const {REPLAY_API_PREFIX, handleReplayApi} = await import('./replayApi.ts');
-const {setLogSink} = await import('./log.ts');
+const {setLogSink} = await import('./event.ts');
 
 let dir: string;
 let priorStateDir: string | undefined;

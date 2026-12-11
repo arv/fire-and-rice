@@ -35,14 +35,12 @@ import {
   type World,
 } from '../../src/sim/world.ts';
 import {
-  addSeat,
-  createRoom,
   pumpRoom,
   queueCommands,
-  startMatch,
-  TICK_MS,
   type Room,
+  RoomTable,
   type Seat,
+  TICK_MS,
 } from './rooms.ts';
 import {
   facedPoint,
@@ -52,11 +50,12 @@ import {
   sendStruct,
 } from './sync.ts';
 
+const rooms = new RoomTable();
 type Sent = {stats?: StatsUpdate};
 
 /** A two-seat match with one human whose socket keeps what is written. */
 function rig(): {room: Room; seat: Seat; frames: Uint8Array[]} {
-  const room = createRoom('closed', {
+  const room = rooms.createRoom('closed', {
     ai: 1,
     seed: 7,
     size: DEFAULT_MAP_SIZE,
@@ -68,8 +67,8 @@ function rig(): {room: Room; seat: Seat; frames: Uint8Array[]} {
     send: (f: Uint8Array) => frames.push(f),
     terminate: () => {},
   } as unknown as WebSocket;
-  const seat = addSeat(room, 'human', ws);
-  startMatch(room);
+  const seat = rooms.addSeat(room, 'human', ws);
+  rooms.startMatch(room);
   return {room, seat, frames};
 }
 
@@ -187,7 +186,7 @@ describe('an offer of submission, over the wire', () => {
   /** Two people and a computer seat. The first has four times its army and
    * a harvest to its none; the second has no harvest. */
   function table(): {room: Room; clients: [Client, Client]} {
-    const room = createRoom('closed', {
+    const room = rooms.createRoom('closed', {
       ai: 1,
       seed: 7,
       size: DEFAULT_MAP_SIZE,
@@ -200,10 +199,10 @@ describe('an offer of submission, over the wire', () => {
         send: (f: Uint8Array) => frames.push(f),
         terminate: () => {},
       } as unknown as WebSocket;
-      return {seat: addSeat(room, 'human', ws), frames};
+      return {seat: rooms.addSeat(room, 'human', ws), frames};
     };
     const clients: [Client, Client] = [join(), join()];
-    startMatch(room);
+    rooms.startMatch(room);
     const world = room.world!;
     // The computer seat keeps one soldier.
     const theirs = [...world.units.values()].filter(

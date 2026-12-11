@@ -1,0 +1,15 @@
+# Cloudflare's static assets read this file (the Node server sets the same
+# headers itself, in server/src/index.ts). The game needs cross-origin
+# isolation for SharedArrayBuffer.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  X-Content-Type-Options: nosniff
+
+# Only what is named by a hash is truly immutable — vite's bundle files and
+# the art: a new build writes new names. Everything else revalidates, which
+# Cloudflare does by default (ETag, max-age=0).
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/art/*
+  Cache-Control: public, max-age=31536000, immutable

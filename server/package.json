@@ -6,7 +6,9 @@
     "dev": "node --watch src/index.ts",
     "start": "node src/index.ts",
     "smoke": "node src/smoke.ts",
-    "bench": "node --expose-gc src/bench.ts"
+    "bench": "node --expose-gc src/bench.ts",
+    "worker": "wrangler dev",
+    "worker:types": "wrangler types worker/worker-configuration.d.ts"
   },
   "dependencies": {
     "geoip-lite": "^2.0.3",
@@ -15,6 +17,7 @@
   "devDependencies": {
     "@types/geoip-lite": "^1.4.4",
     "@types/node": "^24.0.0",
-    "@types/ws": "^8.5.0"
+    "@types/ws": "^8.5.0",
+    "wrangler": "^4.173.0"
   }
 }
