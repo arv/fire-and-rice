@@ -74,8 +74,10 @@ node tools/deploy/cloudflare.mjs        # check the bundle (after `pnpm build`)
 node tools/deploy/cloudflare.mjs --go   # deploy
 ```
 
-CI deploys every push to `main` once all of its jobs pass: the `deploy` job in
-`.github/workflows/ci.yml` ships the build the `check` job made. It needs two
+CI deploys the newest push to `main` whose jobs all pass: the `deploy` job in
+`.github/workflows/ci.yml` ships the build the `check` job made. A run whose
+commit is no longer `main`'s tip when it gets to deploy stands down, so `main`
+never goes back to an older build. It needs two
 repository secrets: `CLOUDFLARE_API_TOKEN`, a token made from the "Edit
 Cloudflare Workers" template and limited to the account, and
 `CLOUDFLARE_ACCOUNT_ID`. Railway is still deployed by hand.
