@@ -74,6 +74,12 @@ node tools/deploy/cloudflare.mjs        # check the bundle (after `pnpm build`)
 node tools/deploy/cloudflare.mjs --go   # deploy
 ```
 
+CI deploys every push to `main` once all of its jobs pass: the `deploy` job in
+`.github/workflows/ci.yml` ships the build the `check` job made. It needs two
+repository secrets: `CLOUDFLARE_API_TOKEN`, a token made from the "Edit
+Cloudflare Workers" template and limited to the account, and
+`CLOUDFLARE_ACCOUNT_ID`. Railway is still deployed by hand.
+
 The Worker is configured in `cloudflare.config.ts` and driven with Cloudflare's
 `cf` CLI (`pnpm --dir server exec cf auth login` once per machine before the
 first deploy). `cf` supports only the even Node lines, from 22.23, 24.22 and

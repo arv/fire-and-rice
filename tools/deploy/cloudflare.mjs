@@ -10,7 +10,8 @@
 //   node tools/deploy/cloudflare.mjs --go    deploys it
 //
 // Run `pnpm build` first. The first deploy from a machine needs, once,
-// `pnpm --dir server exec cf auth login`.
+// `pnpm --dir server exec cf auth login`. CI deploys every push to main
+// that passes (.github/workflows/ci.yml) with an API token instead.
 //
 // A deploy resets every running room object. Each one comes back from its
 // last snapshot (at most ten seconds old) and its players reconnect on their
@@ -30,7 +31,7 @@ const git = (...args) =>
   execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim();
 const commit = git('rev-parse', '--short', 'HEAD');
 const dirty = git('status', '--porcelain', '--untracked-files=no') !== '';
-const what = `Fire and Rice ${commit}${dirty ? ' with local changes' : ''}, built locally`;
+const what = `Fire and Rice ${commit}${dirty ? ' with local changes' : ''}, built ${process.env.CI ? 'by CI' : 'locally'}`;
 
 const go = process.argv.includes('--go');
 execFileSync(
