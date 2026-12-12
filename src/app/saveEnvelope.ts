@@ -3,9 +3,11 @@
  * plus the renderer's fog memory, under a head of metadata the saves list
  * can read without opening the world. The world alone used to be the whole
  * save, and reloading one left everything the player had scouted dark —
- * the sim has no notion of what a seat has *seen* (solo fog is entirely
- * render-side), so the explored grid has to ride along here, at the one
- * layer that can see both halves.
+ * the world has no notion of what a seat has *seen*, so the explored grid
+ * has to ride along here, at the one layer that can see both halves. Only
+ * *where* the seat has seen: what it remembers standing there is not
+ * saved, and the worker takes that ground as it stands at the load
+ * (app/soloWatch.ts, resumedMemory).
  *
  * The envelope is assembled and split on the main thread only; the worker
  * keeps receiving exactly the world string it produced. Saves from before

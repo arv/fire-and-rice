@@ -9,6 +9,7 @@ import {
   type RoomListing,
   type SeatKind,
 } from '../../src/protocol/lobby.ts';
+import {landscapeMemory} from '../../src/protocol/seatMemory.ts';
 import {REPLAY_VERSION} from '../../src/shared/replayVersion.ts';
 import {AiSeats} from '../../src/sim/aiSeats.ts';
 import type {SimCommand} from '../../src/sim/commands.ts';
@@ -25,13 +26,7 @@ import {wonByPrestige} from '../../src/sim/systems/prestige.ts';
 import {tickWorld, type PlayerCommand} from '../../src/sim/tick.ts';
 import type {MapDelta, World} from '../../src/sim/world.ts';
 import {logEvent} from './event.ts';
-import {
-  SeatView,
-  landscapeMemory,
-  recomputeVision,
-  sendHot,
-  sendStruct,
-} from './sync.ts';
+import {SeatView, recomputeVision, sendHot, sendStruct} from './sync.ts';
 
 export {TICK_MS};
 

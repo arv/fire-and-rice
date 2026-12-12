@@ -287,22 +287,26 @@ export function previewBuilding(
   };
 }
 
+/** Tells a building of this world whole, as its owner is told it. What it
+ * must count over the whole world for that, it counts when first asked. */
+export function buildingTeller(world: World): (b: Building) => BuildingSnap {
+  let inside: ReturnType<typeof garrisons> | undefined;
+  let away: ReturnType<typeof awayByBuilding> | undefined;
+  return b =>
+    snapBuilding(
+      b,
+      (inside ??= garrisons(world)).get(b.id),
+      (away ??= awayByBuilding(world)).get(b.id),
+      buyView(world, b),
+      forgePlan(world, b),
+    );
+}
+
 export function snapBuildings(world: World): BuildingSnap[] {
-  const inside = garrisons(world);
-  const away = awayByBuilding(world);
+  const tell = buildingTeller(world);
   const out: BuildingSnap[] = [];
   for (const b of world.buildings.values()) {
-    if (!b.dead) {
-      out.push(
-        snapBuilding(
-          b,
-          inside.get(b.id),
-          away.get(b.id),
-          buyView(world, b),
-          forgePlan(world, b),
-        ),
-      );
-    }
+    if (!b.dead) out.push(tell(b));
   }
   return out;
 }

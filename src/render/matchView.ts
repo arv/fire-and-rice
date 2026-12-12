@@ -334,13 +334,7 @@ export function createMatchView(
     init.wholeMapZoom ?? false,
     init.backdrop,
   );
-  const fog = new Fog(
-    world.map.size,
-    viewer,
-    init.explored,
-    init.seats,
-    init.told,
-  );
+  const fog = new Fog(world.map.size, viewer, init.explored);
   fog.uniforms.uScreenGrade.value = init.backdrop ? 0 : 1;
   // The plain sky is a cleared colour, which no shader grades; draw it
   // instead (the print look draws a sky of its own).
@@ -398,32 +392,16 @@ export function createMatchView(
   const markers = new Markers();
   const overlay = new OverlayLayer(world.map);
   const weather = new WeatherLayer(world.map);
-  // The paddies the rain splashes on are those the seat knows (Fog.known).
-  const rain = new RainFall({
-    map: world.map,
-    get buildings() {
-      return fog.known(world.buildings);
-    },
-  });
+  const rain = new RainFall(world);
   const reachPaint = new ReachLayer(world.map);
   const workMarks = new WorkMarks(world.map);
   let shownReach: ViewReach | null = null;
+  buildings.update(world.buildings);
+  ground.setYards(yardsOf(world.buildings.values()));
   // At once if the sim has spoken, so that nobody who asks for the fog before
   // the first frame (the minimap) is told there is none.
   units.poll(performance.now());
   fog.update(units.latest, world.buildings.values());
-  /** The buildings as the seat knows them (Fog.known). */
-  const known = (): ReadonlyMap<EntityId, BuildingSnap> =>
-    fog.known(world.buildings);
-  buildings.update(world.buildings);
-  {
-    // The grass and the trees were laid by every building: keep clear only
-    // about those the seat knows.
-    const shown = known();
-    ground.setYards(yardsOf(shown.values()));
-    grass?.refresh([], shown);
-    landscape.refresh([], shown, null);
-  }
 
   const marks = new SelectionLayer(world.map);
   let hoveredId: EntityId = -1;
@@ -631,9 +609,8 @@ export function createMatchView(
   };
 
   const showMarks = (): void => {
-    const shown = known();
     const own = (id: EntityId) => {
-      const b = shown.get(id);
+      const b = world.buildings.get(id);
       return b ? markOf(b) : null;
     };
     marks.selected(own(selectedId));
@@ -641,25 +618,11 @@ export function createMatchView(
   };
 
   const showReach = (): void => {
-    const shown = known();
     const helped = (shownReach?.helped ?? []).flatMap(id => {
-      const b = shown.get(id);
+      const b = world.buildings.get(id);
       return b ? [markOf(b)] : [];
     });
     reachPaint.set(shownReach?.area ?? null, helped);
-  };
-
-  /** What the seat knows of the buildings has changed with no news from the
-   * sim: lay them again, the yards, grass and trees kept clear about them,
-   * and the marks on them. */
-  const learnt = (): void => {
-    const shown = known();
-    buildings.update(world.buildings);
-    ground.setYards(yardsOf(shown.values()));
-    grass?.refresh([], shown);
-    landscape.refresh([], shown, gameMs);
-    showMarks();
-    showReach();
   };
 
   /** The sun's shadow covers the ground in view and no more. */
@@ -710,8 +673,8 @@ export function createMatchView(
     });
     return held;
   };
-  // The fog's end: the match is over, or the watching seat is out of it (the
-  // server's seesAll, server/src/sync.ts), or a replay's watcher wants none.
+  // The fog's end: the match is over, or the watching seat is out of it
+  // (seesAll, protocol/seatMemory.ts), or a replay's watcher wants none.
   let over = false;
   const out = new Set<Owner>();
   let fogWanted = true;
@@ -752,15 +715,13 @@ export function createMatchView(
       }
       buildings.heardOf(msg?.events ?? []);
       const lifted = settleFog();
-      // Worked out once: the fog does not change until the next frame.
-      const shown = known();
       const bridges = fords.version;
       const tiles = fords.refresh(changes.allTiles ? null : changes.tiles);
       if (fords.version !== bridges) landscape.setBridges(fords.bridges);
       ground.refresh(tiles);
       // The ground may have risen under a camera that is down by it.
       if (!tiles || tiles.length > 0) camera.apply();
-      grass?.refresh(tiles, shown);
+      grass?.refresh(tiles, world.buildings);
       people.prints.refresh(tiles);
       people.refresh(tiles);
       // A new map, or the editor's brush: lay the reach on it again.
@@ -770,7 +731,7 @@ export function createMatchView(
         showMarks();
         showReach();
       }
-      landscape.refresh(tiles, shown, msg ? gameMs : null);
+      landscape.refresh(tiles, world.buildings, msg ? gameMs : null);
       let seasonal = false;
       if (msg?.cargo) people.carrying(msg.cargo);
       if (msg?.heaps) heaps.set(msg.heaps);
@@ -794,7 +755,7 @@ export function createMatchView(
         // A resync or a new map is a new picture of the world, not buildings
         // coming down in front of the viewer.
         buildings.update(world.buildings, tiles !== null && !msg?.fullMap);
-        ground.setYards(yardsOf(shown.values()));
+        ground.setYards(yardsOf(world.buildings.values()));
         showMarks();
       }
     },
@@ -865,8 +826,7 @@ export function createMatchView(
 
       if (nowMs - fogAt >= FOG_MS) {
         units.poll(nowMs);
-        // A rival's building come into sight, or seen to be gone.
-        if (fog.update(units.latest, world.buildings.values())) learnt();
+        fog.update(units.latest, world.buildings.values());
         if (fog.on) fogAt = nowMs;
       }
       // The ground soaks up the rain over a minute, and dries slower.
@@ -940,7 +900,7 @@ export function createMatchView(
         buildingId:
           hitBuilding.id >= 0
             ? hitBuilding.id
-            : buildingOn(world, tileX, tileY, fog),
+            : buildingOn(world, tileX, tileY),
       };
     },
     screenOf(unitId) {
@@ -1058,8 +1018,6 @@ export function createMatchView(
       return cornersOf;
     },
     fog: () => fog.grids(),
-    buildings: known,
-    building: id => fog.knownAs(id, world.buildings),
     watch(seat, withFog) {
       viewer = seat;
       fogWanted = withFog;
@@ -1070,7 +1028,14 @@ export function createMatchView(
       settleFog();
       units.poll(performance.now());
       fog.update(units.latest, world.buildings.values());
-      learnt();
+      // What this seat has explored comes with the frame that follows
+      // (`update`): draw the fog again before the next picture, not a fifth
+      // of a second into it.
+      fogAt = -Infinity;
+      // The roster is that seat's by now: what the other was shown and this
+      // one is not has not come down in front of the viewer.
+      buildings.update(world.buildings, false);
+      showMarks();
     },
     resize,
     dispose() {

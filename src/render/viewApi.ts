@@ -48,14 +48,8 @@ export interface MatchViewInit {
   units: SabReader;
   /** The seat watching: fog and colours. */
   viewer: Owner;
-  /** A replay: every seat, for `watch`. What each has seen is kept from the
-   * start. */
-  seats?: readonly Owner[];
-  /** Multiplayer or a loaded save: the ground this seat has already seen. */
+  /** The ground this seat has already seen. */
   explored?: Uint8Array;
-  /** Multiplayer: the buildings come as the server lets this seat know them
-   * (server/src/sync.ts), so the view keeps no memory of its own. */
-  told?: boolean;
   /** The map editor's: the wheel may zoom out until the whole play square is
    * in view. A match leaves this out and keeps the game's zoom limit. */
   wholeMapZoom?: boolean;
@@ -109,8 +103,7 @@ export interface Picked {
   tileY: number;
   /** The nearest unit under the pointer, or -1. */
   unitId: EntityId;
-  /** The building under the pointer, of those the seat knows of (fog.ts,
-   * `knows`), or -1. */
+  /** The building under the pointer, of those the view was told of, or -1. */
   buildingId: EntityId;
 }
 
@@ -224,13 +217,9 @@ export interface MatchView {
   workBeat(id: EntityId): number | undefined;
   /** Null while the view draws no fog: everything it was told shows. */
   fog(): ViewFog | null;
-  /** The buildings as the watching seat knows them: a rival's out of sight
-   * as it was last seen, and none it has not seen (Fog.known). */
-  buildings(): ReadonlyMap<EntityId, BuildingSnap>;
-  /** One building as the watching seat knows it, or undefined. */
-  building(id: EntityId): BuildingSnap | undefined;
-  /** See as another seat, with its fog or with none. A replay's: it needs
-   * `seats`, and a world that holds everything. */
+  /** See as another seat, with its fog or with none. A replay's: the world
+   * must hold what that seat is shown, and the next `update` say what it has
+   * explored (StructuralUpdate.watch). */
   watch(seat: Owner, withFog: boolean): void;
   resize(): void;
   dispose(): void;

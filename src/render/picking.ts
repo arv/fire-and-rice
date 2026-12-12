@@ -6,7 +6,6 @@
 import * as THREE from 'three';
 import {tileIdx} from '../shared/grid.ts';
 import type {EntityId} from '../sim/ids/types.ts';
-import type {Fog} from './fog.ts';
 import type {ViewWorld} from './viewApi.ts';
 
 /** Of its footprint, how much a building is picked across. */
@@ -78,19 +77,17 @@ export function nearestPerson(
 
 /**
  * The building standing on a tile, for a pointer on its ground and not on
- * its walls, or -1. Only one the seat knows of (fog.ts, `knows`): ground it
- * has never seen holds nothing a pointer may name. The shell's mirror is no
- * guard, since a solo sim tells it of every building on the map.
+ * its walls, or -1. The world the view was given is the guard: it holds a
+ * rival's building, and the ground under it, only as the seat has seen them
+ * (protocol/seatMemory.ts).
  */
 export function buildingOn(
   world: ViewWorld,
   tileX: number,
   tileY: number,
-  fog: Fog,
 ): EntityId {
   const {map, buildings} = world;
-  const standing = buildings.get(
-    map.buildingAt[tileIdx(tileX, tileY, map.size)]!,
+  return (
+    buildings.get(map.buildingAt[tileIdx(tileX, tileY, map.size)]!)?.id ?? -1
   );
-  return standing && fog.knows(standing) ? standing.id : -1;
 }

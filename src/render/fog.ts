@@ -6,7 +6,6 @@
  * dimmed where it has.
  */
 import * as THREE from 'three';
-import {remember} from '../protocol/buildingMemory.ts';
 import type {BuildingSnap} from '../protocol/messages.ts';
 import {auxByte, type SlotCopy} from '../protocol/sabLayout.ts';
 import {tileIdx} from '../shared/grid.ts';
@@ -38,34 +37,11 @@ interface Standing {
   y: number;
 }
 
-/** What a seat has seen: its sight, and its rivals' buildings as it last saw
- * them (buildingMemory.ts). */
-interface Seat {
-  vision: SeatVision;
-  memory: Map<EntityId, BuildingSnap>;
-}
-
-const seatOf = (size: number): Seat => ({
-  vision: new SeatVision(size),
-  memory: new Map(),
-});
-
 export class Fog {
   readonly #size: number;
   /** The seat seen as. */
   #viewer: Owner;
-  #seat: Seat;
-  /** What each seat kept track of has seen: the viewer, and in a replay
-   * everybody, so that another can be watched with its own memory. */
-  readonly #seats: Map<Owner, Seat>;
-  /** Whether the buildings come as the seat may know them already (a
-   * multiplayer server's, server/src/sync.ts): then the fog keeps no memory
-   * of them, and shows them as they come. */
-  readonly #told: boolean;
-  /** The rivals' buildings on ground that was explored before this view
-   * began (a loaded save) are taken as they stand at the first look, there
-   * being no memory of them to go by. */
-  #begun: boolean;
+  #vision: SeatVision;
   readonly #texture: THREE.DataTexture;
   #open = false;
   /** Rises each time the grids are worked out again. */
@@ -89,23 +65,10 @@ export class Fog {
     uScreenGrade: THREE.IUniform<number>;
   };
 
-  constructor(
-    size: number,
-    viewer: Owner,
-    explored?: Uint8Array,
-    /** Other seats whose sight is kept too, for `watch`. */
-    others: readonly Owner[] = [],
-    /** The buildings come as the seat may know them (multiplayer). */
-    told = false,
-  ) {
+  constructor(size: number, viewer: Owner, explored?: Uint8Array) {
     this.#size = size;
     this.#viewer = viewer;
-    this.#told = told;
-    this.#seats = new Map(
-      [viewer, ...others].map(seat => [seat, seatOf(size)]),
-    );
-    this.#seat = this.#seats.get(viewer)!;
-    this.#begun = !explored;
+    this.#vision = new SeatVision(size);
     if (explored) this.#vision.explored.set(explored);
     this.#texels = new Uint8Array(size * size);
     this.#raw = new Uint8Array(size * size);
@@ -136,10 +99,6 @@ export class Fog {
     return this.uniforms.uFogOn.value === 1;
   }
 
-  get #vision(): SeatVision {
-    return this.#seat.vision;
-  }
-
   /** Explored ground a resync brought along. */
   remember(explored: Uint8Array): void {
     const mine = this.#vision.explored;
@@ -159,40 +118,21 @@ export class Fog {
     return true;
   }
 
-  /** See as another seat from the next `update`: one that was named to the
-   * constructor, or it starts knowing nothing. */
+  /** See as another seat from the next `update`. It starts knowing nothing:
+   * whoever holds that seat's memory says what it has explored (`remember`). */
   watch(viewer: Owner): void {
-    const seat = this.#seats.get(viewer) ?? seatOf(this.#size);
-    this.#seats.set(viewer, seat);
     this.#viewer = viewer;
-    this.#seat = seat;
+    this.#vision = new SeatVision(this.#size);
   }
 
-  /** Recompute from the newest units and the buildings. True if the
-   * buildings as the seat knows them (`known`) may have changed. */
-  update(units: SlotCopy, buildings: Iterable<BuildingSnap>): boolean {
-    // Where nobody else is kept, an open fog has nothing to keep up with.
-    if (units.publishSeq <= 0 || (this.#open && this.#seats.size === 1)) {
-      return false;
-    }
-    const standing = [...buildings];
-    let changed = !this.on;
-    for (const [owner, seat] of this.#seats) {
-      seat.vision.recompute(sightOf(owner, units, standing), owner);
-      if (this.#told) continue;
-      // At the first look, what was explored before stands as it is.
-      const lit = this.#begun ? seat.vision.visible : seat.vision.explored;
-      const kept = remember(
-        seat.memory,
-        standing,
-        owner,
-        b => covers(b, lit, this.#size),
-        b => b,
-      );
-      changed ||= kept && seat === this.#seat;
-    }
-    this.#begun = true;
-    if (this.#open) return false;
+  /** Recompute from the newest units and the buildings. */
+  update(units: SlotCopy, buildings: Iterable<BuildingSnap>): void {
+    // An open fog has nothing to keep up with.
+    if (units.publishSeq <= 0 || this.#open) return;
+    this.#vision.recompute(
+      sightOf(this.#viewer, units, buildings),
+      this.#viewer,
+    );
     const {visible, explored} = this.#vision;
     const raw = this.#raw;
     for (let i = 0; i < raw.length; i++) {
@@ -202,7 +142,6 @@ export class Fog {
     this.#texture.needsUpdate = true;
     this.uniforms.uFogOn.value = 1;
     this.#revision++;
-    return changed;
   }
 
   /** The grids the fog is drawn by, for the minimap and a solo save; null
@@ -225,53 +164,6 @@ export class Fog {
    * ground in sight. What lies about a rival's shows only then. */
   sees(b: Standing): boolean {
     return this.#covers(b, this.#vision.visible);
-  }
-
-  /** The buildings as the seat knows them: its own, and those in sight, as
-   * they stand; its rivals' out of sight as it last saw them, those that
-   * are gone among them; none it has not seen. All of them while no fog is
-   * drawn. */
-  known(
-    buildings: ReadonlyMap<EntityId, BuildingSnap>,
-  ): ReadonlyMap<EntityId, BuildingSnap> {
-    if (!this.on || this.#told) return buildings;
-    // A building may change between two workings of the fog: what is drawn
-    // of it in sight is what the seat keeps once it goes out of sight.
-    const {vision, memory} = this.#seat;
-    remember(
-      memory,
-      buildings.values(),
-      this.#viewer,
-      b => covers(b, vision.visible, this.#size),
-      b => b,
-    );
-    const out = new Map<EntityId, BuildingSnap>();
-    const add = (id: EntityId): void => {
-      const b = this.knownAs(id, buildings);
-      if (b) out.set(id, b);
-    };
-    for (const id of buildings.keys()) add(id);
-    // And those gone out of sight.
-    for (const id of this.#seat.memory.keys()) if (!buildings.has(id)) add(id);
-    return out;
-  }
-
-  /** One building as the seat knows it (`known`), or undefined. */
-  knownAs(
-    id: EntityId,
-    buildings: ReadonlyMap<EntityId, BuildingSnap>,
-  ): BuildingSnap | undefined {
-    const b = buildings.get(id);
-    if (!this.on || this.#told || (b && this.sees(b))) return b;
-    const kept = this.#seat.memory.get(id);
-    return kept && !this.sees(kept) ? kept : undefined;
-  }
-
-  /** Whether the seat knows of a building that stands: its own, one in
-   * sight, or one it remembers. A camp does not walk away, so once seen it
-   * is drawn and may be pointed at; before, it is neither. */
-  knows(b: Standing & {id: EntityId}): boolean {
-    return this.#told || this.sees(b) || this.#seat.memory.has(b.id);
   }
 
   #covers(b: Standing, lit: Uint8Array): boolean {

@@ -353,37 +353,41 @@ describe('fog', () => {
     expect(fog.hasSeen(80, 80)).toBe(true);
   });
 
-  it('watches another seat with its own memory, and with no fog', () => {
+  it('watches another seat by what it is told of it, and with no fog', () => {
     const buffer = new ArrayBuffer(SAB_BYTES);
     const writer = new SabWriter(buffer);
     const reader = new SabReader(buffer);
-    const fog = new Fog(96, 0, undefined, [0, 1]);
+    const fog = new Fog(96, 0);
     const at = (x: number): void => {
       writer.publish([unit(x, 20, 0), unit(x, 70, 1)], x);
       reader.poll(x);
       fog.update(reader.latest, []);
     };
     at(20);
-    // Both go on being kept while nothing is hidden.
     expect(fog.setOpen(true)).toBe(true);
     at(40);
     expect(fog.grids()).toBeNull();
     expect(fog.canSee(80, 5)).toBe(true);
+    // The other seat's memory is its keeper's (the sim's), not the fog's.
     fog.watch(1);
     expect(fog.setOpen(false)).toBe(true);
     at(60);
     expect(fog.canSee(60, 70)).toBe(true);
     expect(fog.canSee(60, 20)).toBe(false);
-    for (const x of [20, 40]) {
-      expect(fog.hasSeen(x, 70)).toBe(true);
-      expect(fog.hasSeen(x, 20)).toBe(false);
-    }
+    expect(fog.hasSeen(40, 70)).toBe(false);
+    const explored = new Uint8Array(96 * 96);
+    explored[70 * 96 + 40] = 1;
+    fog.remember(explored);
+    expect(fog.hasSeen(40, 70)).toBe(true);
+    expect(fog.hasSeen(40, 20)).toBe(false);
+    // Nor is the first seat's kept for its return.
     fog.watch(0);
     at(61);
-    expect(fog.hasSeen(40, 20)).toBe(true);
+    expect(fog.canSee(61, 20)).toBe(true);
+    expect(fog.hasSeen(40, 20)).toBe(false);
     expect(fog.hasSeen(40, 70)).toBe(false);
   });
-  it('sees a rival’s building while any of its ground is in sight, and remembers it from then on', () => {
+  it('sees a rival’s building while any of its ground is in sight, and its own always', () => {
     const buffer = new ArrayBuffer(SAB_BYTES);
     const writer = new SabWriter(buffer);
     const reader = new SabReader(buffer);
@@ -392,24 +396,24 @@ describe('fog', () => {
     const theirs = previewBuilding(2, Type.headquarters, 1, 60, 30);
     const far = previewBuilding(3, Type.headquarters, 1, 80, 80);
     // No sim has published: nothing is hidden.
-    expect([fog.sees(far), fog.knows(far)]).toEqual([true, true]);
+    expect(fog.sees(far)).toBe(true);
     let seq = 0;
     const scoutAt = (x: number, y: number): void => {
       writer.publish([unit(x, y, 0)], ++seq);
       reader.poll(seq);
-      // Without mine, so that it lights nothing.
-      fog.update(reader.latest, [theirs, far]);
+      // Without the buildings, so that mine lights nothing.
+      fog.update(reader.latest, []);
     };
     // Near enough to see its west wall and no further in.
     scoutAt(theirs.x - 4, theirs.y + 1.5);
     expect(fog.canSee(theirs.x + 1, theirs.y + 1)).toBe(false);
-    expect([fog.sees(theirs), fog.knows(theirs)]).toEqual([true, true]);
-    expect([fog.sees(far), fog.knows(far)]).toEqual([false, false]);
+    expect(fog.sees(theirs)).toBe(true);
+    expect(fog.sees(far)).toBe(false);
     scoutAt(40, 60);
-    expect([fog.sees(theirs), fog.knows(theirs)]).toEqual([false, true]);
-    // Its own it sees and knows, on ground it has never lit.
+    expect(fog.sees(theirs)).toBe(false);
+    // Its own it sees, on ground it has never lit.
     expect(fog.hasSeen(mine.x, mine.y)).toBe(false);
-    expect([fog.sees(mine), fog.knows(mine)]).toEqual([true, true]);
+    expect(fog.sees(mine)).toBe(true);
   });
 
   it('counts no ground beyond the grid as a building’s', () => {
@@ -433,7 +437,7 @@ describe('fog', () => {
     expect(fog.canSee(size - 1, 69)).toBe(true);
     expect(fog.canSee(0, 70)).toBe(false);
     for (const over of [east, west, north, south]) {
-      expect([fog.sees(over), fog.knows(over)]).toEqual([false, false]);
+      expect(fog.sees(over)).toBe(false);
     }
   });
 });

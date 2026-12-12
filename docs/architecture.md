@@ -160,12 +160,15 @@ flowchart TB
   style rooms stroke:#b8891a,stroke-width:2px
 ```
 
-A client is never given what it may not see. The solo worker publishes a
-full snapshot because the only seat is the player's. The server publishes
-through `sync.ts`: units by current visibility, buildings by exploration
-frozen at last sight, and a visible enemy's facing and range blanked when
-the point they aim at lies on ground the seat cannot see, so an arrow never
-points into the fog. The netWorker's one liberty is `net/predict.ts`, which
+A client is never given what it may not see. The server publishes through
+`sync.ts`: units by current visibility, ground and buildings by exploration
+frozen at last sight (`protocol/seatMemory.ts`), and a visible enemy's
+facing and range blanked when the point they aim at lies on ground the seat
+cannot see, so an arrow never points into the fog. The solo worker has
+nobody to keep a secret from, so it publishes every unit and redacts
+nothing, but it keeps the same memory (`app/soloWatch.ts`): a rival's
+building, and the ground under it, reach the mirror as the seat last saw
+them, which is what the panel and the screen then show. The netWorker's one liberty is `net/predict.ts`, which
 walks the player's own units along the path they were sent until the
 server's frames take over, then decays the offset. Both owners run the same
 `sim/` files; AI brains sit beside the World, never in a replica, and there

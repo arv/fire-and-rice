@@ -9,34 +9,37 @@ import {
 } from '@tanstack/oracles';
 /**
  * This oracle owns what a solo seat is shown of its rivals' buildings under
- * the fog: the walls the view draws, and the building a pointer picks,
- * checked frame by frame on `Buildings` drawing with a seat's `Fog`. It owns
- * the fog's memory of buildings (`src/render/fog.ts`) and the rule it shares
- * with the server (`src/protocol/buildingMemory.ts`).
+ * the fog: the walls the view draws, and the building a pointer picks on its
+ * walls or its ground, checked at each frame the sim worker shows the seat.
+ * It owns the worker's memory for a seat (`src/app/soloWatch.ts`), which is
+ * the server's (`src/protocol/seatMemory.ts`).
  *
  * ```ts
  * // a rival's site seen at a fifth built, then out of sight
- * fog.update(units, live); buildings.update(live) // → still drawn a fifth built, however far it has gone up since
+ * watch.look(world, deltas); watch.show(world) // → still drawn a fifth built, however far it has gone up since
  * // a rival's site laid on ground seen before, never in sight since
- * buildings.update(live) // → not drawn, and a pointer on it picks nothing
+ * watch.show(world) // → not drawn, and a pointer on it picks nothing
  * // a rival's building burnt down out of sight
- * buildings.update(live) // → still standing, until its ground is in sight again
+ * watch.show(world) // → still standing, until its ground is in sight again
  * // in sight, the seat's own, or the fog lifted
- * buildings.update(live) // → drawn as it is now
+ * watch.show(world) // → drawn as it is now
  * ```
  *
  * Why does a building drawn on ground the seat has seen not show what the
  * game says it is? In a multiplayer match the server never sends it: each
  * seat is told its rivals' buildings as it last saw them. A solo game runs
- * the sim beside the view, and the view is handed every building as it is.
- * Ground that is explored but out of sight is the gap between those two: the
- * fog draws it, and whatever stands on it must be the seat's memory, not the
- * world.
+ * the sim in a worker beside the view, with the whole world at hand. Ground
+ * that is explored but out of sight is the gap between those two: the fog
+ * draws it, and whatever stands on it must be the seat's memory, not the
+ * world. The worker keeps that memory and shows the view nothing else, so
+ * the view draws what it is shown, as it does of a server.
  *
- * Two parts carry the laws. *In sight* is a building with any tile of its
+ * Three parts carry the laws. *In sight* is a building with any tile of its
  * ground lit by the seat now. The *memory* is, for each rival building, the
  * building as it stood the last time it was in sight; it is forgotten when
- * its ground is in sight and the building is gone.
+ * its ground is in sight and the building is gone. A *frame* is what the
+ * worker shows the seat: it looks at every tick of the world, and shows a
+ * frame of what the seat then knows only now and then.
  *
  * Frozen. For every rival building out of sight that the seat has seen, the
  * view draws it, and a pointer picks it, as it stood when last in sight.
@@ -46,49 +49,76 @@ import {
  * it until its ground is in sight again, and then nothing. Live. For every
  * building in sight, every one of the seat's own, and every one once the fog
  * has lifted, the view draws it as it is now. The authority is the rule the
- * server keeps for every seat (`server/src/sync.ts`): "ground and buildings
- * by *memory*, frozen at last sight: a camp does not walk away, but nor do
- * you watch it being built from across the map"; and "destroyed out of
- * sight, the memory holds until we look again". Decision by Erik Arvidsson
- * (GitHub arv), 2026-12-11: a solo game and a replay keep the same rule.
+ * server keeps for every seat (`src/protocol/seatMemory.ts`): "ground and
+ * buildings by *memory*, frozen at last sight: a camp does not walk away,
+ * but nor do you watch it being built from across the map"; and "destroyed
+ * out of sight, the memory holds until the seat looks again". Decision by
+ * Erik Arvidsson (GitHub arv), 2026-12-11: a solo game and a replay keep the
+ * same rule.
+ *
+ * The edge that is easy to get wrong is the tick with no frame: a site that
+ * goes up in sight between two frames, and is out of sight at the next, is
+ * remembered as it stood at that tick, not as the last frame showed it. A
+ * match and its replay, which run at different speeds, would otherwise
+ * remember different things.
  *
  * The model reads the history alone: which building stands in each of four
  * plots at each step, and where the seat's scout stands, on one plot or far
  * from all of them, so that what is in sight is never a question of
- * distances. It works out the roster the seat may know. The driver runs the
- * real `Fog` and `Buildings`, with the art stubbed to record what is drawn,
- * and runs a second `Buildings` with no fog over the model's roster: the
- * check compares the two drawings and the two picks, so a drawing is never
+ * distances. It works out what the seat may know, by plot. The driver keeps
+ * a real world to the history, has the real `SoloWatch` look at each step
+ * and show a frame at some, and applies each frame to the shell's mirror as
+ * the match screen does. `Buildings` draws the mirror with the art stubbed
+ * to record it, and a second `Buildings` draws a world that holds exactly
+ * what the model says the seat knows: the check compares the two drawings,
+ * the two picks on the walls, the two picks on the ground, and the building
+ * each ground names (the scenery is drawn by it), so a drawing is never
  * restated here. Order is free: draws are compared as sorted lists.
  *
  * The scout is the only thing that lights ground: a rival's man, or one of
- * the seat's lying dead, on a plot lights nothing. A replay's fog, which
- * keeps a second seat's sight beside the first, is generated too. The
- * driver lays the buildings again as the match view does: when the roster
- * changed, the fog lifted, or the fog's update says the seat's knowledge
- * may have changed.
+ * the seat's lying dead, on a plot lights nothing. The fog lifts as it does
+ * in the game: the match is decided, the seat is out of it, or a replay's
+ * watcher turns the fog off; a replay keeps the other seat's memory beside
+ * the first.
  *
- * Limits. Only walls are compared: piles, bars, smoke and glow are drawn
- * only in sight, by other code. Buildings that leave the roster are not let
- * down (`settle` off), so a collapse is not judged. The fog lifts at most
- * once and never closes again, and the seat watched never changes: a
- * replay's switch between seats is not generated. Nothing is judged before the sim's
- * first units are published, nor in a multiplayer view, which is told its
- * buildings as the server lets it know them. The map is flat and empty.
+ * Limits. Only walls and picks are compared: piles, bars, smoke and glow
+ * are drawn only in sight, by other code, and of the ground the seat is
+ * shown only which building a tile names. Buildings that leave the
+ * roster are not let down (`settle` off), so a collapse is not judged. The
+ * fog lifts at most once and never closes again, and the seat watched never
+ * changes: a replay's switch between seats is not generated. Nor is a match
+ * taken up from a save, whose seat is given the ground it had explored and
+ * no memory of what stood there. Nothing is judged between two frames, nor
+ * in a multiplayer view, which the server tells. The map is flat and empty.
  */
 import fc from 'fast-check';
 import * as THREE from 'three';
-import type {BuildingSnap} from '../src/protocol/messages.ts';
-import {SAB_BYTES, SabReader, SabWriter} from '../src/protocol/sabLayout.ts';
-import type {UnitRow} from '../src/protocol/sabLayout.ts';
-import {previewBuilding} from '../src/protocol/snapshot.ts';
+import {WorldMirror} from '../src/app/mirror.ts';
+import {SoloWatch} from '../src/app/soloWatch.ts';
+import {BuildingFeed} from '../src/protocol/buildingFeed.ts';
+import type {BuildingSnap, StructuralUpdate} from '../src/protocol/messages.ts';
+import {snapBuilding} from '../src/protocol/snapshot.ts';
 import {Buildings} from '../src/render/buildings.ts';
 import {Fog} from '../src/render/fog.ts';
+import {buildingOn} from '../src/render/picking.ts';
+import type {ViewWorld} from '../src/render/viewApi.ts';
+import {tileIdx} from '../src/shared/grid.ts';
+import {emptyWorld} from '../src/sim/create.ts';
+import * as BuildingState from '../src/sim/ids/buildingStateEnum.ts';
 import * as Type from '../src/sim/ids/buildingTypeIdEnum.ts';
-import type {BuildingTypeId, EntityId} from '../src/sim/ids/types.ts';
-import * as UnitAction from '../src/sim/ids/unitActionEnum.ts';
+import * as MatchState from '../src/sim/ids/matchStateEnum.ts';
+import * as PlayerKind from '../src/sim/ids/playerKindEnum.ts';
+import type {EntityId} from '../src/sim/ids/types.ts';
 import * as U from '../src/sim/ids/unitTypeIdEnum.ts';
 import {blankMap} from '../src/sim/map.ts';
+import {
+  destroyBuilding,
+  killUnit,
+  placeBuilding,
+  spawnUnit,
+  type Building,
+  type World,
+} from '../src/sim/world.ts';
 
 // ---------------------------------------------------------------------------
 // Histories
@@ -115,33 +145,34 @@ interface Step {
   rivals: Standing[];
   /** The seat's own plot. */
   own: Standing;
-  /** The fog lifts at this step, for good (the match decided, or the seat
-   * out of it). */
+  /** The fog lifts at this step, for good, as the history's `lifts` has
+   * it. */
   lift: boolean;
-  /** The fog is worked out at this step. The view does it on its own clock,
-   * not with each new roster: between two, the buildings are laid by the
-   * sight last worked out. The first step always works it out, as the view
-   * does when it opens. */
-  sample: boolean;
+  /** The seat is shown a frame at this step. The worker looks at every
+   * step and shows only at some; the first is always shown, as a match
+   * opens with one. */
+  shown: boolean;
 }
 
 interface History {
-  /** A replay's view, which keeps every seat's sight so that another can be
-   * watched: the seat watched is the same. */
+  /** A replay, whose worker keeps every seat's memory so that another can
+   * be watched: the seat watched is the same. */
   replay: boolean;
+  /** What lifts the fog: the match is decided, the seat is out of it, or
+   * (of a replay only) its watcher turns the fog off. */
+  lifts: 'decided' | 'out' | 'watcher';
   steps: Step[];
 }
 
 const PLOTS = 4;
 const SIZE = 64;
-/** Rivals' plots, twenty tiles apart: a scout on one sees no other. */
-/** The plot in sight at step k: the scout's, as the fog last worked it out. */
-function sightAt(plan: History, k: number): number {
-  let j = k;
-  while (j > 0 && !plan.steps[j]!.sample) j--;
-  return plan.steps[j]!.scout;
-}
+/** The plot in sight at step k: the scout's. */
+const sightAt = (plan: History, k: number): number => plan.steps[k]!.scout;
+/** Whether the seat is shown a frame at step k. */
+const shownAt = (plan: History, k: number): boolean =>
+  k === 0 || plan.steps[k]!.shown;
 
+/** Rivals' plots, twenty tiles apart: a scout on one sees no other. */
 const RIVAL_AT: readonly (readonly [number, number])[] = [
   [10, 10],
   [30, 10],
@@ -166,99 +197,71 @@ const stepArb: fc.Arbitrary<Step> = fc.record({
   fallen: plotArb,
   rivals: fc.array(standingArb, {minLength: PLOTS, maxLength: PLOTS}),
   own: standingArb,
-  lift: fc.boolean(),
-  sample: fc.boolean(),
+  // Seldom: a fog that lifts early leaves the rest of a history with nothing
+  // to remember.
+  lift: fc.oneof(
+    {weight: 7, arbitrary: fc.constant(false)},
+    {weight: 1, arbitrary: fc.constant(true)},
+  ),
+  shown: fc.boolean(),
 });
 
-const historyArb: fc.Arbitrary<History> = fc.record({
-  replay: fc.boolean(),
-  steps: fc.array(stepArb, {minLength: 1, maxLength: 8}),
-});
+const stepsArb = fc.array(stepArb, {minLength: 1, maxLength: 8});
+
+// Only a replay has a watcher who can turn the fog off.
+const historyArb: fc.Arbitrary<History> = fc.oneof(
+  fc.record({
+    replay: fc.constant(false),
+    lifts: fc.constantFrom<History['lifts']>('decided', 'out'),
+    steps: stepsArb,
+  }),
+  fc.record({
+    replay: fc.constant(true),
+    lifts: fc.constantFrom<History['lifts']>('decided', 'out', 'watcher'),
+    steps: stepsArb,
+  }),
+);
 
 // ---------------------------------------------------------------------------
-// The roster as the game has it (live), shared by the model and the driver
+// The model: what the seat may know, step by step
 // ---------------------------------------------------------------------------
 
-/** Each building as it stands, made once: a building that has not changed
- * is the same object from one step to the next, as in the shell's mirror,
- * whose roster changes only by the buildings that do. */
-const made = new Map<string, BuildingSnap>();
-
-function snapOf(
-  s: Standing,
-  id: EntityId,
-  owner: number,
-  [x, y]: readonly [number, number],
-  type: BuildingTypeId,
-): BuildingSnap | null {
-  if (s.kind === 'none') return null;
-  const key = `${id} ${s.kind} ${s.quarters}`;
-  let b = made.get(key);
-  if (!b) {
-    b = previewBuilding(id, type, owner, x, y);
-    if (s.kind === 'site') b = {...b, state: 0, build01: s.quarters / 4};
-    made.set(key, b);
-  }
-  return b;
-}
-
-/** A plot's building's id: its plot and its life. */
-const idOf = (plot: number, life: number): EntityId => 100 + plot * 10 + life;
+/** The seat's own plot, after the rivals'. */
 const OWN_PLOT = PLOTS;
 
-/** Every building the game has at a step, the seat's own first. */
-function live(step: Step): BuildingSnap[] {
-  const out: BuildingSnap[] = [];
-  const own = snapOf(
-    step.own,
-    idOf(OWN_PLOT, step.own.life),
-    0,
-    OWN_AT,
-    Type.woodcutter,
-  );
-  if (own) out.push(own);
-  step.rivals.forEach((s, plot) => {
-    const b = snapOf(s, idOf(plot, s.life), 1, RIVAL_AT[plot]!, Type.quarry);
-    if (b) out.push(b);
-  });
-  return out;
+/** A building as the seat may know it: the plot it stands on, and what
+ * stood there. */
+interface Known {
+  plot: number;
+  standing: Standing;
 }
-
-// ---------------------------------------------------------------------------
-// The model: the roster the seat may know, step by step
-// ---------------------------------------------------------------------------
 
 interface Expected {
-  /** By step, the buildings the view may show, by id. */
-  rosters: BuildingSnap[][];
+  /** By step, the buildings the view may show. */
+  rosters: Known[][];
 }
-
-/** The plot a rival building stands on. */
-const plotOf = (b: BuildingSnap): number =>
-  RIVAL_AT.findIndex(([x, y]) => x === b.x && y === b.y);
 
 /**
  * The server's rule: a rival building in sight is remembered as it is, one
  * remembered whose ground is in sight and is gone is forgotten, and the rest
  * of the memory holds. The seat's own, and all once the fog lifts, are live.
+ * The seat looks at every step, whether it is shown a frame of it or not.
  */
 function expectation(plan: History): Expected {
-  const memory = new Map<EntityId, BuildingSnap>();
+  // By plot: a new building on a plot is seen only with the plot in sight,
+  // where the one remembered there is seen to be gone.
+  const memory = new Map<number, Standing>();
   let lifted = false;
-  const rosters = plan.steps.map((step, k) => {
+  const rosters = plan.steps.map((step, k): Known[] => {
     lifted ||= step.lift;
-    const now = live(step);
-    if (lifted) return now;
+    const own = [{plot: OWN_PLOT, standing: step.own}];
+    const rivals = step.rivals.map((standing, plot) => ({plot, standing}));
     const sight = sightAt(plan, k);
-    const inSight = (b: BuildingSnap): boolean => plotOf(b) === sight;
-    const alive = new Set(now.map(b => b.id));
-    for (const b of now) {
-      if (b.owner !== 0 && inSight(b)) memory.set(b.id, b);
-    }
-    for (const [id, b] of memory) {
-      if (!alive.has(id) && inSight(b)) memory.delete(id);
-    }
-    return [...now.filter(b => b.owner === 0), ...memory.values()];
+    if (sight >= 0) memory.set(sight, step.rivals[sight]!);
+    const known = lifted
+      ? rivals
+      : [...memory].map(([plot, standing]) => ({plot, standing}));
+    return [...own, ...known].filter(b => b.standing.kind !== 'none');
   });
   return {rosters};
 }
@@ -359,12 +362,17 @@ const everywhere = new THREE.Frustum(
   ),
 );
 
-/** One view of the buildings: the art it draws with, and what it drew. */
-function viewOf(fog: Fog): {buildings: Buildings; drawn: string[][]} {
+/** One view of the buildings on a map: the art it draws with, and what it
+ * drew. Its fog is never worked out, so it is never on: it hides nothing,
+ * as of a world that holds only what the seat may be shown. */
+function viewOf(map: ViewWorld['map']): {
+  buildings: Buildings;
+  drawn: string[][];
+} {
   const drawn: string[][] = [];
   const buildings = new Buildings(
-    blankMap(SIZE),
-    fog,
+    map,
+    new Fog(SIZE, 0),
     0,
     stubArt(drawn) as ConstructorParameters<typeof Buildings>[3],
     {
@@ -376,35 +384,65 @@ function viewOf(fog: Fog): {buildings: Buildings; drawn: string[][]} {
   return {buildings, drawn};
 }
 
-/** A man standing at a plot's middle, or far from every plot. */
-function man(id: number, plot: number, owner: number, action = 0): UnitRow {
-  const [x, y] = plot < 0 ? AWAY : RIVAL_AT[plot]!.map(n => n + 1);
-  return {
-    id,
-    x: x!,
-    y: y!,
-    maxHp: 40,
-    kind: U.settler,
-    owner,
-    hpPct: 255,
-    action,
-    order: 0,
-    profession: 0,
-    carryGood: 0,
-    carryCount: 0,
-    secondGood: 0,
-    secondCount: 0,
-    rank: 0,
-    ammo: 0,
-    facing: 0,
-    targetDist: 0,
-    flags: 0,
-  };
+/** Where each plot's building stands: the rivals', then the seat's own. */
+const AT = [...RIVAL_AT, OWN_AT];
+
+/** A plot's building's id: its plot and its life. */
+const idOf = (plot: number, life: number): EntityId => 100 + plot * 10 + life;
+
+/** A flat, empty world of two seats. */
+const newWorld = (): World =>
+  emptyWorld(
+    {
+      seed: 1,
+      players: [{kind: PlayerKind.human}, {kind: PlayerKind.human}],
+    },
+    blankMap(SIZE),
+    [OWN_AT, RIVAL_AT[0]!].map(([x, y]) => ({x, y})),
+  );
+
+/** Stand a building in a world as the history has it: the seat's
+ * woodcutter on its own plot, a rival's quarry on any other. */
+function stand(world: World, {plot, standing}: Known): Building {
+  const [x, y] = AT[plot]!;
+  const own = plot === OWN_PLOT;
+  world.nextId = idOf(plot, standing.life);
+  const b = placeBuilding(
+    world,
+    own ? Type.woodcutter : Type.quarry,
+    own ? 0 : 1,
+    x,
+    y,
+    {built: standing.kind === 'built'},
+  );
+  if (b.state === BuildingState.site) {
+    b.buildTotal = 4;
+    b.buildTicks = standing.quarters;
+  }
+  return b;
 }
 
-/** What a pointer straight down on each plot picks. */
+/** What tells two standings of a plot apart. A finished building has no
+ * quarters. */
+const keyOf = (s: Standing): string =>
+  s.kind === 'none'
+    ? ''
+    : `${s.kind} ${s.kind === 'site' ? s.quarters : 0} ${s.life}`;
+
+/** A world that holds exactly these buildings, as a view is given one. */
+function worldOf(roster: Known[]): ViewWorld {
+  const world = newWorld();
+  const buildings = new Map<EntityId, BuildingSnap>();
+  for (const known of roster) {
+    const b = stand(world, known);
+    buildings.set(b.id, snapBuilding(b));
+  }
+  return {map: world.map, buildings};
+}
+
+/** What a pointer straight down on each plot picks by its walls. */
 function picks(buildings: Buildings): EntityId[] {
-  return [...RIVAL_AT, OWN_AT].map(([x, y]) => {
+  return AT.map(([x, y]) => {
     const ray = new THREE.Ray(
       new THREE.Vector3(x + 1, 50, y + 1),
       new THREE.Vector3(0, -1, 0),
@@ -413,16 +451,15 @@ function picks(buildings: Buildings): EntityId[] {
   });
 }
 
-/** Whether a roster differs from the last: a building come, gone, or made
- * anew. */
-function changed(
-  was: ReadonlyMap<EntityId, BuildingSnap>,
-  now: ReadonlyMap<EntityId, BuildingSnap>,
-): boolean {
-  if (was.size !== now.size) return true;
-  for (const [id, b] of now) if (was.get(id) !== b) return true;
-  return false;
-}
+/** What a pointer on each plot's ground picks, where no wall is hit: a
+ * building of these kinds stands on one tile. */
+const ground = (world: ViewWorld): EntityId[] =>
+  AT.map(([x, y]) => buildingOn(world, x, y));
+
+/** The building each plot's ground names, shown or not: the scenery is
+ * drawn by it. */
+const names = ({map}: ViewWorld): EntityId[] =>
+  AT.map(([x, y]) => map.buildingAt[tileIdx(x, y, map.size)]!);
 
 function driver(
   plan: History,
@@ -442,31 +479,79 @@ function run(
   plan: History,
   observe: (checkpoint: string, value: unknown) => void,
 ): void {
-  const buffer = new ArrayBuffer(SAB_BYTES);
-  const writer = new SabWriter(buffer);
-  const reader = new SabReader(buffer);
-  const fog = new Fog(SIZE, 0, undefined, plan.replay ? [1] : []);
-  const seat = viewOf(fog);
-  // Never updated, so never on: it hides nothing.
-  const all = viewOf(new Fog(SIZE, 0));
+  const world = newWorld();
+  const scout = spawnUnit(world, U.settler, 0, ...AWAY);
+  const rival = spawnUnit(world, U.settler, 1, ...AWAY);
+  const fallen = spawnUnit(world, U.settler, 0, ...AWAY);
+  killUnit(world, fallen);
+  const put = (man: {x: number; y: number}, plot: number): void => {
+    const [x, y] = plot < 0 ? AWAY : RIVAL_AT[plot]!.map(n => n + 1);
+    man.x = x!;
+    man.y = y!;
+  };
+  /** Bring the world to a step of the history. */
+  const standing = new Map<number, {key: string; b: Building}>();
+  const keep = (step: Step): void => {
+    [...step.rivals, step.own].forEach((s, plot) => {
+      const was = standing.get(plot);
+      if ((was?.key ?? '') === keyOf(s)) return;
+      if (was) {
+        // As the end of a tick clears away a building that came down in it.
+        destroyBuilding(world, was.b);
+        world.buildings.delete(was.b.id);
+        standing.delete(plot);
+      }
+      if (s.kind !== 'none') {
+        standing.set(plot, {
+          key: keyOf(s),
+          b: stand(world, {plot, standing: s}),
+        });
+      }
+    });
+    put(scout, step.scout);
+    put(rival, step.rival);
+    put(fallen, step.fallen);
+  };
+
   const {rosters} = expectation(plan);
-  let shown = new Map<EntityId, BuildingSnap>();
+  const feed = new BuildingFeed();
+  const all = viewOf(blankMap(SIZE));
+  let watch: SoloWatch | undefined;
+  let mirror: WorldMirror | undefined;
+  let seat: ReturnType<typeof viewOf> | undefined;
   plan.steps.forEach((step, k) => {
-    const men = [man(1, step.scout, 0), man(2, step.rival, 1)];
-    if (step.fallen >= 0) men.push(man(3, step.fallen, 0, UnitAction.dead));
-    writer.publish(men, k + 1);
-    reader.poll(k + 1);
-    // As the match view goes about it: the fog is worked out again, and the
-    // buildings are laid again when the roster changed, the fog lifted, or
-    // the fog says what the seat knows of them may have.
-    const lifted = step.lift && fog.setOpen(true);
-    const now = new Map(live(step).map(b => [b.id, b]));
-    const learnt =
-      (k === 0 || step.sample) && fog.update(reader.latest, now.values());
-    if (lifted || learnt || changed(shown, now)) {
-      seat.buildings.update(now, false);
+    keep(step);
+    // As the sim worker goes about it: a match opens with a look, every
+    // tick after it is looked at with the ground that changed in it, and a
+    // frame is shown only at some.
+    const deltas = world.pendingDeltas.splice(0);
+    if (watch) watch.look(world, deltas);
+    else watch = new SoloWatch(world, 0, undefined, plan.replay ? [1] : []);
+    if (step.lift) {
+      if (plan.lifts === 'watcher') watch.watch(0, false);
+      else if (plan.lifts === 'out') world.players[0]!.alive = false;
+      else world.outcome.state = MatchState.over;
     }
-    shown = now;
+    if (!shownAt(plan, k)) return;
+    const shown = watch.show(world);
+    // As the match screen goes about it: the frame comes as a copy, the
+    // mirror takes it, and the buildings are laid again when it brought any.
+    if (!mirror || !seat) {
+      const first = structuredClone(shown);
+      mirror = new WorldMirror(first.fullMap!, first.buildings);
+      seat = viewOf(mirror.map);
+      seat.buildings.update(mirror.buildings, false);
+    } else {
+      const buildings = feed.next(shown.buildings);
+      const changes = mirror.apply(
+        structuredClone({
+          mapDeltas: shown.mapDeltas,
+          ...(shown.fullMap ? {fullMap: shown.fullMap} : {}),
+          ...(buildings ? {buildings} : {}),
+        }) as StructuralUpdate,
+      );
+      if (changes.buildings) seat.buildings.update(mirror.buildings, false);
+    }
     seat.buildings.frame(
       (k + 1) * 1000,
       nothing as never,
@@ -478,7 +563,10 @@ function run(
       seat.drawn.map(d => [...d].sort()),
     );
     observe(`step ${k} picks`, picks(seat.buildings));
-    all.buildings.update(new Map(rosters[k]!.map(b => [b.id, b])), false);
+    observe(`step ${k} ground`, ground(mirror));
+    observe(`step ${k} names`, names(mirror));
+    const known = worldOf(rosters[k]!);
+    all.buildings.update(known.buildings, false);
     all.buildings.frame(
       (k + 1) * 1000,
       nothing as never,
@@ -490,6 +578,8 @@ function run(
       all.drawn.map(d => [...d].sort()),
     );
     observe(`step ${k} known picks`, picks(all.buildings));
+    observe(`step ${k} known ground`, ground(known));
+    observe(`step ${k} known names`, names(known));
   });
 }
 
@@ -515,9 +605,9 @@ const atPlot = (value: unknown, plot: number): unknown =>
   Array.isArray(value) ? value[plot] : value;
 
 /**
- * Compare, at each plot and step a law speaks to, what the seat's view drew
- * and picked with what a view with no fog drew and picked of the roster the
- * seat may know.
+ * Compare, at each plot and frame a law speaks to, what the view drew and
+ * picked of what the seat was shown with what a view drew and picked of a
+ * world that holds only what the seat may know.
  */
 function judge(
   plan: History,
@@ -533,6 +623,7 @@ function judge(
     });
   }
   for (let k = 0; k < plan.steps.length; k++) {
+    if (!shownAt(plan, k)) continue;
     for (let plot = 0; plot < PLOTS + 2; plot++) {
       if (!speaks(plan, k, plot)) continue;
       const v =
@@ -543,12 +634,24 @@ function judge(
           atPlot(seen(trace, `step ${k} known drawn`), plot),
         ) ??
         (plot <= PLOTS
-          ? differs(
+          ? (differs(
               `step ${k} picks`,
               law,
               atPlot(seen(trace, `step ${k} picks`), plot),
               atPlot(seen(trace, `step ${k} known picks`), plot),
-            )
+            ) ??
+            differs(
+              `step ${k} ground`,
+              law,
+              atPlot(seen(trace, `step ${k} ground`), plot),
+              atPlot(seen(trace, `step ${k} known ground`), plot),
+            ) ??
+            differs(
+              `step ${k} names`,
+              law,
+              atPlot(seen(trace, `step ${k} names`), plot),
+              atPlot(seen(trace, `step ${k} known names`), plot),
+            ))
           : undefined);
       if (v) return v;
     }
@@ -633,13 +736,15 @@ const speaks: Record<string, Speaks> = {
 
 const S_FROZEN = 'a rival building out of sight, seen before';
 const S_FROZEN_CHANGED = 'a remembered building that changed out of sight';
-const S_CHANGED_BETWEEN =
-  'a building changed in sight between two workings of the fog';
+const S_CHANGED_BETWEEN = 'a building changed in sight with no frame shown';
 const S_UNKNOWN = 'a rival building never in sight, on explored ground';
 const S_GONE_HIDDEN = 'a building lost out of sight, its ground unseen';
 const S_GONE_SEEN = 'a building lost out of sight, its ground seen again';
 const S_LIFTED = 'the fog lifted over a remembered building';
-const S_REPLAY_LIFTED = 'a replay’s fog lifted';
+const S_WATCHER_LIFTED = 'a replay’s fog turned off by its watcher';
+const S_OUT_LIFTED = 'the fog lifted for a seat out of the match';
+const S_DECIDED_LIFTED = 'the fog lifted by the match being decided';
+const S_OWN_FELL = 'the seat’s own building gone, its ground out of sight';
 const S_UNLIT = 'a rival’s man, or the seat’s fallen, on a plot not in sight';
 
 /** Whether the scout has stood on a plot at or before step k. */
@@ -650,7 +755,25 @@ function reached(plan: History): string[] {
   const states = new Set<string>();
   plan.steps.forEach((step, k) => {
     const lifted = liftedBy(plan, k);
-    if (lifted && plan.replay) states.add(S_REPLAY_LIFTED);
+    // Its own building was all that lit the seat's plot.
+    const before = plan.steps[k - 1]?.own;
+    if (
+      !lifted &&
+      before &&
+      before.kind !== 'none' &&
+      keyOf(before) !== keyOf(step.own)
+    ) {
+      states.add(S_OWN_FELL);
+    }
+    if (lifted) {
+      states.add(
+        {
+          watcher: S_WATCHER_LIFTED,
+          out: S_OUT_LIFTED,
+          decided: S_DECIDED_LIFTED,
+        }[plan.lifts],
+      );
+    }
     for (const plot of [step.rival, step.fallen]) {
       if (
         !lifted &&
@@ -666,7 +789,7 @@ function reached(plan: History): string[] {
       const now = step.rivals[plot]!;
       if (
         !lifted &&
-        !step.sample &&
+        !shownAt(plan, k) &&
         prev &&
         inSightAt(plan, k, plot) &&
         now.kind !== 'none' &&
@@ -706,7 +829,7 @@ const away = (rivals: Standing[], own: Standing = NONE): Step => ({
   rivals,
   own,
   lift: false,
-  sample: true,
+  shown: true,
 });
 const at = (plot: number, rivals: Standing[]): Step => ({
   ...away(rivals),
@@ -731,7 +854,10 @@ const histories: GeneratedHistories<History> = {
     S_GONE_HIDDEN,
     S_GONE_SEEN,
     S_LIFTED,
-    S_REPLAY_LIFTED,
+    S_WATCHER_LIFTED,
+    S_OUT_LIFTED,
+    S_DECIDED_LIFTED,
+    S_OWN_FELL,
     S_UNLIT,
   ],
   runs: 60,
@@ -743,6 +869,7 @@ const histories: GeneratedHistories<History> = {
       enters: [S_FROZEN, S_FROZEN_CHANGED],
       build: (): History => ({
         replay: false,
+        lifts: 'decided',
         steps: [
           at(0, only(site(1))),
           away(only(site(1))),
@@ -752,15 +879,16 @@ const histories: GeneratedHistories<History> = {
       }),
     },
     {
-      name: 'a site built up in sight just before the scout left',
+      name: 'a site built up in sight between two frames',
       enters: [S_CHANGED_BETWEEN, S_FROZEN, S_FROZEN_CHANGED],
       build: (): History => ({
         replay: false,
+        lifts: 'decided',
         steps: [
           at(0, only(site(1))),
-          {...at(0, only(site(2))), sample: false},
+          {...at(0, only(site(2))), shown: false},
           away(only(site(2))),
-          {...away(only(site(3))), sample: false},
+          away(only(site(3))),
         ],
       }),
     },
@@ -769,6 +897,7 @@ const histories: GeneratedHistories<History> = {
       enters: [S_UNKNOWN],
       build: (): History => ({
         replay: false,
+        lifts: 'decided',
         steps: [at(0, only(NONE)), away(only(site(0))), away(only(site(2)))],
       }),
     },
@@ -777,6 +906,7 @@ const histories: GeneratedHistories<History> = {
       enters: [S_FROZEN, S_GONE_HIDDEN, S_GONE_SEEN],
       build: (): History => ({
         replay: false,
+        lifts: 'decided',
         steps: [
           at(0, only(BUILT)),
           away(only(BUILT)),
@@ -791,6 +921,7 @@ const histories: GeneratedHistories<History> = {
       enters: [S_FROZEN, S_UNKNOWN, S_GONE_HIDDEN],
       build: (): History => ({
         replay: false,
+        lifts: 'decided',
         steps: [at(0, only(BUILT)), away(only(BUILT)), away(only(site(1, 1)))],
       }),
     },
@@ -799,6 +930,7 @@ const histories: GeneratedHistories<History> = {
       enters: [S_UNLIT, S_UNKNOWN],
       build: (): History => ({
         replay: false,
+        lifts: 'decided',
         steps: [
           at(0, [NONE, NONE, NONE, NONE]),
           at(1, [NONE, NONE, NONE, NONE]),
@@ -807,10 +939,11 @@ const histories: GeneratedHistories<History> = {
       }),
     },
     {
-      name: 'a replay’s fog lifts over a remembered site',
-      enters: [S_FROZEN, S_LIFTED, S_REPLAY_LIFTED],
+      name: 'a replay’s watcher turns the fog off over a remembered site',
+      enters: [S_FROZEN, S_LIFTED, S_WATCHER_LIFTED],
       build: (): History => ({
         replay: true,
+        lifts: 'watcher',
         steps: [
           at(0, only(site(1))),
           away(only(site(2))),
@@ -821,13 +954,37 @@ const histories: GeneratedHistories<History> = {
     },
     {
       name: 'the fog lifts over a remembered site',
-      enters: [S_FROZEN, S_LIFTED],
+      enters: [S_FROZEN, S_LIFTED, S_DECIDED_LIFTED],
       build: (): History => ({
         replay: false,
+        lifts: 'decided',
         steps: [
           at(0, only(site(1))),
           away(only(site(2))),
           {...away(only(site(3)), BUILT), lift: true},
+          away(only(BUILT)),
+        ],
+      }),
+    },
+    {
+      name: 'the seat’s own building comes down with none of its people near',
+      enters: [S_OWN_FELL],
+      build: (): History => ({
+        replay: false,
+        lifts: 'decided',
+        steps: [away(only(NONE), BUILT), away(only(NONE)), away(only(NONE))],
+      }),
+    },
+    {
+      name: 'the seat falls out of the match over a remembered site',
+      enters: [S_FROZEN, S_LIFTED, S_OUT_LIFTED],
+      build: (): History => ({
+        replay: false,
+        lifts: 'out',
+        steps: [
+          at(0, only(site(1))),
+          away(only(site(2))),
+          {...away(only(site(3))), lift: true},
           away(only(BUILT)),
         ],
       }),
@@ -840,9 +997,9 @@ const histories: GeneratedHistories<History> = {
 // ---------------------------------------------------------------------------
 
 const AUTHORITY =
-  'server/src/sync.ts: "ground and buildings by memory, frozen at last sight — a camp does not walk away, but nor do you watch it being built from across the map"; "Destroyed out of sight, the memory holds until we look again." Decision by Erik Arvidsson (GitHub arv), 2026-12-11: a solo game and a replay keep the same rule.';
+  'src/protocol/seatMemory.ts: "ground and buildings by memory, frozen at last sight: a camp does not walk away, but nor do you watch it being built from across the map"; "Destroyed out of sight, the memory holds until the seat looks again." Decision by Erik Arvidsson (GitHub arv), 2026-12-11: a solo game and a replay keep the same rule.';
 const LIMITS =
-  'Walls and picks only; no collapse (settle off); the fog lifts at most once; one seat watched, no replay switch; a flat, empty map.';
+  'Walls and picks only; no collapse (settle off); the fog lifts at most once; one seat watched, no replay switch; no match taken up from a save; a flat, empty map.';
 
 const swap =
   (checkpoint: string, value: unknown) =>
@@ -866,11 +1023,13 @@ oracleProperty<History, Expected>({
   id: 'fogMemory.frozen',
   // Remembering the seat's own buildings too would change no drawing, only
   // the work: the memory is of rivals.
-  work: {ratio: 1.29},
+  work: {ratio: 1.0},
+  // The worker's memory for a seat, and what it shows of it.
   owns: [
-    'src/render/fog.ts#Fog.update',
-    'src/render/fog.ts#Fog.known',
-    'src/protocol/buildingMemory.ts',
+    'src/app/soloWatch.ts#SoloWatch.look',
+    'src/app/soloWatch.ts#SoloWatch.show',
+    'src/protocol/seatMemory.ts#SeatMemory.look',
+    'src/protocol/seatMemory.ts#SeatMemory.shownBuildings',
   ],
   law: {
     statement:
@@ -897,10 +1056,10 @@ oracleProperty<History, Expected>({
       ]),
     },
     {
-      name: 'the site drawn as it was before its last change in sight',
+      name: 'the site drawn as the last frame in sight showed it',
       law: FROZEN,
       history: {
-        constructed: 'a site built up in sight just before the scout left',
+        constructed: 'a site built up in sight between two frames',
       },
       corrupt: drawnOf(3, 0),
     },
@@ -909,10 +1068,12 @@ oracleProperty<History, Expected>({
 
 oracleProperty<History, Expected>({
   id: 'fogMemory.unknown',
+  // The worker's memory for a seat, and what it shows of it.
   owns: [
-    'src/render/fog.ts#Fog.update',
-    'src/render/fog.ts#Fog.known',
-    'src/protocol/buildingMemory.ts',
+    'src/app/soloWatch.ts#SoloWatch.look',
+    'src/app/soloWatch.ts#SoloWatch.show',
+    'src/protocol/seatMemory.ts#SeatMemory.look',
+    'src/protocol/seatMemory.ts#SeatMemory.shownBuildings',
   ],
   law: {
     statement:
@@ -929,15 +1090,23 @@ oracleProperty<History, Expected>({
       history: {constructed: 'a site laid on ground seen before'},
       corrupt: swap('step 1 picks', [idOf(0, 0), -1, -1, -1, -1]),
     },
+    {
+      name: 'a pick on the new site’s ground',
+      law: UNKNOWN,
+      history: {constructed: 'a site laid on ground seen before'},
+      corrupt: swap('step 1 ground', [idOf(0, 0), -1, -1, -1, -1]),
+    },
   ],
 });
 
 oracleProperty<History, Expected>({
   id: 'fogMemory.gone',
+  // The worker's memory for a seat, and what it shows of it.
   owns: [
-    'src/render/fog.ts#Fog.update',
-    'src/render/fog.ts#Fog.known',
-    'src/protocol/buildingMemory.ts',
+    'src/app/soloWatch.ts#SoloWatch.look',
+    'src/app/soloWatch.ts#SoloWatch.show',
+    'src/protocol/seatMemory.ts#SeatMemory.look',
+    'src/protocol/seatMemory.ts#SeatMemory.shownBuildings',
   ],
   law: {
     statement:
@@ -955,15 +1124,24 @@ oracleProperty<History, Expected>({
       corrupt: trace =>
         swap('step 2 drawn', seen(trace, 'step 3 drawn'))(trace),
     },
+    {
+      name: 'the burnt building’s ground bare before it was looked at',
+      law: GONE,
+      history: {constructed: 'burnt down out of sight, then looked at'},
+      corrupt: trace =>
+        swap('step 2 ground', seen(trace, 'step 3 ground'))(trace),
+    },
   ],
 });
 
 oracleProperty<History, Expected>({
   id: 'fogMemory.live',
+  // The worker's memory for a seat, and what it shows of it.
   owns: [
-    'src/render/fog.ts#Fog.update',
-    'src/render/fog.ts#Fog.known',
-    'src/protocol/buildingMemory.ts',
+    'src/app/soloWatch.ts#SoloWatch.look',
+    'src/app/soloWatch.ts#SoloWatch.show',
+    'src/protocol/seatMemory.ts#SeatMemory.look',
+    'src/protocol/seatMemory.ts#SeatMemory.shownBuildings',
   ],
   law: {
     statement:
@@ -978,6 +1156,32 @@ oracleProperty<History, Expected>({
       name: 'the remembered site kept after the fog lifted',
       law: LIVE,
       history: {constructed: 'the fog lifts over a remembered site'},
+      corrupt: drawnOf(2, 1),
+    },
+    {
+      name: 'the ground still naming the seat’s own fallen building',
+      law: LIVE,
+      history: {
+        constructed:
+          'the seat’s own building comes down with none of its people near',
+      },
+      corrupt: swap('step 1 names', [-1, -1, -1, -1, idOf(OWN_PLOT, 0)]),
+    },
+    {
+      name: 'the remembered site kept by a seat out of the match',
+      law: LIVE,
+      history: {
+        constructed: 'the seat falls out of the match over a remembered site',
+      },
+      corrupt: drawnOf(2, 1),
+    },
+    {
+      name: 'the remembered site kept with a replay’s fog turned off',
+      law: LIVE,
+      history: {
+        constructed:
+          'a replay’s watcher turns the fog off over a remembered site',
+      },
       corrupt: drawnOf(2, 1),
     },
   ],

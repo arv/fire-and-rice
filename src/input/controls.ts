@@ -394,7 +394,7 @@ export class Controls {
   refreshSelection(): void {
     const selected = selectedBuilding();
     if (!selected) return;
-    const now = this.#init.view.building(selected.id);
+    const now = this.#init.mirror.buildings.get(selected.id);
     if (!now) this.#select([], -1);
     else if (now !== selected) setSelectedBuilding(now);
   }
@@ -720,10 +720,10 @@ export class Controls {
    * a wall is the one meant. A building anywhere on its walls is aimed at
    * its middle. */
   #aimAt(px: number, py: number): Aim | null {
-    const {view} = this.#init;
+    const {view, mirror} = this.#init;
     const at = view.pick(px, py);
     if (!at) return null;
-    const building = view.building(at.buildingId);
+    const building = mirror.buildings.get(at.buildingId);
     const centre = building
       ? footprintCentre(footprintOf(building))
       : {x: at.tileX, y: at.tileY};
@@ -1157,8 +1157,7 @@ export class Controls {
 
   #select(unitIds: readonly EntityId[], buildingId: EntityId): void {
     setSelectedUnits(unitIds);
-    // A rival's as the seat last saw it.
-    setSelectedBuilding(this.#init.view.building(buildingId) ?? null);
+    setSelectedBuilding(this.#init.mirror.buildings.get(buildingId) ?? null);
     this.#init.view.setSelection({unitIds, buildingId});
     // Nobody left for an armed order to command.
     if (unitIds.length === 0) setOrderMode(null);
@@ -1471,7 +1470,7 @@ export class Controls {
     if (e.shiftKey) return;
     this.#select(
       [],
-      at && this.#init.view.building(at.buildingId) ? at.buildingId : -1,
+      at && this.#init.mirror.buildings.has(at.buildingId) ? at.buildingId : -1,
     );
   }
 

@@ -216,6 +216,9 @@ export type MainToWorker =
       /** The seat watching: whose statistics the sim worker sends. */
       viewer: Owner;
       loadData?: string;
+      /** With `loadData`: the ground the seat had seen when it was saved,
+       * packed as a save packs it. */
+      explored?: string;
       net?: NetInfo;
       /** Play back a recorded match: the sim feeds itself from the log and
        * ignores incoming commands. config and loadData are ignored. */
@@ -228,9 +231,12 @@ export type MainToWorker =
   /** A hidden page freezes the single-player sim. */
   | {type: MainToWorkerKindNs.setHidden; hidden: boolean}
   | {type: MainToWorkerKindNs.requestSave}
-  /** Single player: answered with `replayData`. `explored` is the fog
-   * memory the match booted with, which only the main thread knows. */
-  | {type: MainToWorkerKindNs.requestReplay; explored?: string}
+  /** Single player: answered with `replayData`. */
+  | {type: MainToWorkerKindNs.requestReplay}
+  /** A replay: show the match as this seat knows it, with its fog or with
+   * none; what is left out stays as it was last asked. Answered with a
+   * structural frame that says both (`watch`). */
+  | {type: MainToWorkerKindNs.watch; seat?: Owner; fog?: boolean}
   /** Multiplayer: one line to every seat, already sanitized. */
   | {type: MainToWorkerKindNs.chat; text: string};
 
@@ -274,11 +280,15 @@ export interface StructuralUpdate {
   buildings?: BuildingsUpdate;
   players?: PlayerSnap[];
   mapDeltas: MapDelta[];
-  /** The whole map's changing grids, for a client that reconnected and
-   * missed deltas. */
+  /** The whole map's changing grids, where the deltas do not lead from
+   * what the screen holds: a client that reconnected and missed some, or a
+   * solo screen that is shown another seat's ground, or all of it. */
   fullMap?: MapSnapshot;
   /** The seat's ever-seen grid, riding the same resync. */
   explored?: Uint8Array;
+  /** A replay's answer to `watch`: from this frame, which holds the whole
+   * of it, the match is shown as this seat knows it. */
+  watch?: {seat: Owner; fog: boolean};
   admin: {enabled: boolean; instantBuild: boolean};
   /** Rain and the typhoon announced or raging. The same for every seat.
    * Absent = unchanged. */
@@ -305,11 +315,13 @@ export type WorkerToMain =
       sab: SharedArrayBuffer;
       map: MapSnapshot;
       buildings: BuildingSnap[];
-      /** Multiplayer: the seat's ever-seen grid. */
+      /** The seat's ever-seen grid, where it has one. */
       explored?: Uint8Array;
     }
   | StructuralUpdate
-  | {type: WorkerToMainKindNs.saved; data: string}
+  /** A solo save: the world, and the ground the seat it is played as has
+   * seen, which the world does not hold. */
+  | {type: WorkerToMainKindNs.saved; data: string; explored: Uint8Array}
   | {type: WorkerToMainKindNs.replayData; data: string}
   | {type: WorkerToMainKindNs.replayEnded}
   | {type: WorkerToMainKindNs.netStatus; status: NetStatus}

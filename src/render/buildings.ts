@@ -874,16 +874,11 @@ export class Buildings implements Piles, HaulPile {
     this.#ends = ends;
   }
 
-  /** `world` is every building the view was handed, which the fog cuts to
-   * those the seat knows (`Fog.known`). `settle` is whether buildings that
-   * have left the roster come down in view: not when the roster is a new
-   * picture of the world (a resync, a loaded save), where what is missing
-   * was gone before this view looked. */
-  update(world: ReadonlyMap<EntityId, BuildingSnap>, settle = true): void {
-    this.#last = world;
-    // A rival's building is drawn as the seat last saw it, and not at all
-    // before it has.
-    const buildings = this.#fog.known(world);
+  /** `settle` is whether buildings that have left the roster come down in
+   * view: not when the roster is a new picture of the world (a resync, a
+   * loaded save), where what is missing was gone before this view looked. */
+  update(buildings: ReadonlyMap<EntityId, BuildingSnap>, settle = true): void {
+    this.#last = buildings;
     // A new picture of the world says nothing of what happened between it
     // and the last: each burn is followed afresh from it.
     if (!settle) this.#burns.clear();

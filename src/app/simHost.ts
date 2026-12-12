@@ -11,6 +11,7 @@ import type {NetInfo} from '../protocol/messages';
 import {SabReader} from '../protocol/sabLayout';
 import * as WorkerToMainKind from '../protocol/workerToMainKindEnum.ts';
 import type {SimCommand} from '../sim/commands';
+import type {Owner} from '../sim/ids/types';
 import type {GameConfig} from './gameConfig';
 import type {ReplayData} from './replay';
 
@@ -18,7 +19,7 @@ export interface SimInit {
   reader: SabReader;
   map: MapSnapshot;
   buildings: BuildingSnap[];
-  /** Multiplayer: the seat's ever-seen grid, seeding the fog's memory. */
+  /** The seat's ever-seen grid, seeding the fog's memory. */
   explored?: Uint8Array;
 }
 
@@ -27,12 +28,21 @@ export interface SimInit {
  * thing; a LocalSimHost (sim inline, for step-debugging) can implement the
  * same interface later because the sim is pure.
  */
+/** What a solo save is made of (saveEnvelope.ts). */
+export interface Save {
+  world: string;
+  /** The ground the seat has seen, as the sim knows it. */
+  explored: Uint8Array;
+}
+
 export interface SimHost {
+  /** `explored` is the packed fog a save carries beside `loadData`. */
   start(
     config: GameConfig,
     loadData?: string,
     net?: NetInfo,
     replay?: ReplayData,
+    explored?: string,
   ): Promise<SimInit>;
   sendCommands(commands: SimCommand[]): void;
   setSpeed(speed: number): void;
@@ -40,11 +50,14 @@ export interface SimHost {
   setDebug(enabled: boolean): void;
   /** Tell the worker whether the page is hidden (freezes the solo sim). */
   setHidden(hidden: boolean): void;
-  requestSave(): Promise<string>;
-  /** The match's replay log, serialized (solo sim only). `explored` is
-   * the packed fog memory the match booted with, for a replay that will
-   * resume from a save. */
-  requestReplay?(explored?: string): Promise<string>;
+  /** The world serialized, and the ground the seat has seen (solo sim only). */
+  requestSave(): Promise<Save>;
+  /** The match's replay log, serialized (solo sim only). */
+  requestReplay?(): Promise<string>;
+  /** A replay: show the match as this seat knows it, with its fog or with
+   * none; what is left out stays as it was last asked. The structural frame
+   * that does so says both (`watch`). */
+  watch?(as: {seat?: Owner; fog?: boolean}): void;
   onStructural(cb: (msg: StructuralUpdate) => void): void;
   /** Playback reached the recording's end and the sim paused itself. */
   onReplayEnded?(cb: () => void): void;
@@ -82,7 +95,7 @@ export class WorkerSimHost implements SimHost {
    * changed and events are one-shot, so a later partial frame must not
    * replace the full first one — every missed frame replays, in order. */
   #pendingStructural: StructuralUpdate[] = [];
-  #saveCb: ((data: string) => void) | null = null;
+  #saveCb: ((save: Save) => void) | null = null;
   /** Waiting requestReplay callers, oldest first. A queue rather than one
    * slot: both Save replay buttons stay clickable while a request is in
    * flight, and a second click used to overwrite the first's resolver —
@@ -145,6 +158,7 @@ export class WorkerSimHost implements SimHost {
     loadData?: string,
     net?: NetInfo,
     replay?: ReplayData,
+    explored?: string,
   ): Promise<SimInit> {
     this.playerId = config.myPlayerId;
     return new Promise((resolve, reject) => {
@@ -192,7 +206,7 @@ export class WorkerSimHost implements SimHost {
           if (this.#structuralCb) this.#structuralCb(msg);
           else this.#pendingStructural.push(msg);
         } else if (msg.type === WorkerToMainKind.saved) {
-          this.#saveCb?.(msg.data);
+          this.#saveCb?.({world: msg.data, explored: msg.explored});
           this.#saveCb = null;
         } else if (msg.type === WorkerToMainKind.replayData) {
           this.#replayCbs.shift()?.(msg.data);
@@ -213,6 +227,7 @@ export class WorkerSimHost implements SimHost {
         config,
         viewer: config.myPlayerId,
         loadData,
+        explored,
         net,
         replay,
       } satisfies MainToWorker);
@@ -243,18 +258,22 @@ export class WorkerSimHost implements SimHost {
     this.#worker.terminate();
   }
 
-  requestSave(): Promise<string> {
+  requestSave(): Promise<Save> {
     return new Promise(resolve => {
       this.#saveCb = resolve;
       this.#post({type: MainToWorkerKind.requestSave});
     });
   }
 
-  requestReplay(explored?: string): Promise<string> {
+  requestReplay(): Promise<string> {
     return new Promise(resolve => {
       this.#replayCbs.push(resolve);
-      this.#post({type: MainToWorkerKind.requestReplay, explored});
+      this.#post({type: MainToWorkerKind.requestReplay});
     });
+  }
+
+  watch(as: {seat?: Owner; fog?: boolean}): void {
+    this.#post({type: MainToWorkerKind.watch, ...as});
   }
 
   onReplayEnded(cb: () => void): void {

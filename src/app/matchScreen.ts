@@ -16,7 +16,7 @@ import {readyGroundTextures} from '../render/groundTexture';
 import {createMatchView, VIEW_STEPS} from '../render/matchView';
 import {startMark} from '../render/startMark';
 import {START_HEADING} from '../render/viewApi';
-import {inBounds, tileCount, tileIdx} from '../shared/grid';
+import {inBounds, tileIdx} from '../shared/grid';
 import {missionAllows, missionDef} from '../sim/defs/missions';
 import {PRESTIGE_PER_CEREMONY} from '../sim/defs/prestige';
 import {WINTER_WORK_SPEED} from '../sim/defs/seasons';
@@ -42,7 +42,6 @@ import {mountHud} from '../ui/mount';
 import {
   mission,
   myPlayerId,
-  replayFog,
   setBriefing,
   debugLines,
   setDebugLines,
@@ -84,7 +83,7 @@ import {
 } from './replayStore';
 import {apiOrigin, uploadReplay, worthUploading} from './replayUpload';
 import {goto} from './router';
-import {envelopeSave, packExplored, unpackExplored} from './saveEnvelope';
+import {envelopeSave} from './saveEnvelope';
 import {saveWithNotice} from './saveStore';
 import type {Screen} from './screen';
 import {matchReady} from './serviceWorker';
@@ -113,7 +112,7 @@ const QUIT_GRACE_MS = 2_000;
 
 export interface MatchOptions {
   loadData?: string;
-  /** The packed explored grid a save or replay carries. */
+  /** The packed explored grid a save carries, beside `loadData`. */
   fogSeed?: string;
   net?: NetInfo;
   replay?: ReplayData;
@@ -196,7 +195,7 @@ export async function runMatch(
       const grace = new Promise(done => setTimeout(done, QUIT_GRACE_MS));
       void Promise.race([quitReport, grace]).then(() => host.dispose());
     });
-    const started = host.start(config, loadData, net, replay);
+    const started = host.start(config, loadData, net, replay, fogSeed);
     // And the ground's pictures are painted meanwhile.
     const ground = readyGroundTextures();
     // A solo world (new, loaded or replayed) holds its clock while the art
@@ -209,11 +208,7 @@ export async function runMatch(
     const art = await loadingArt.catch(artFailed);
     unwatch();
     const mirror = new WorldMirror(init.map, init.buildings);
-    const explored =
-      init.explored ??
-      (fogSeed !== undefined
-        ? unpackExplored(fogSeed, tileCount(init.map.size))
-        : undefined);
+    const {explored} = init;
 
     const view = createMatchView(
       {
@@ -222,9 +217,7 @@ export async function runMatch(
         art,
         units: init.reader,
         viewer: config.myPlayerId,
-        ...(replay ? {seats: config.players.map((_, seat) => seat)} : {}),
         ...(explored ? {explored} : {}),
-        ...(net ? {told: true} : {}),
         // The saved interface look, or ?look=print, read as the view is made.
         ...(wantsPrint() ? {look: 'print' as const} : {}),
         onProgress: done => steps(ART_STEPS + done),
@@ -358,9 +351,7 @@ export async function runMatch(
      * address bar is still this match's (see uploadReplay). */
     const uploadOrigin = apiOrigin();
     /** This match's log, as far as it goes. */
-    const requestLog = (): Promise<string> =>
-      // A replay that starts from a save starts with its fog.
-      host.requestReplay(explored ? packExplored(explored) : undefined);
+    const requestLog = (): Promise<string> => host.requestReplay();
     /** The worker's half of keeping the decided match: its log, which a
      * screen torn down right after the end must stay up to receive. */
     let keptLog: Promise<string> | null = null;
@@ -420,7 +411,8 @@ export async function runMatch(
         else setNotice('No replay to watch');
       });
     };
-    /** Show a replay as a seat of it saw it, or without the fog. */
+    /** A replay is shown, from the frame the mirror has just taken, as a
+     * seat of it saw it, or without the fog (StructuralUpdate.watch). */
     const watchAs = (seat: Owner, withFog: boolean): void => {
       const moved = seat !== myPlayerId();
       batch(() => {
@@ -433,7 +425,10 @@ export async function runMatch(
         }
       });
       view.watch(seat, withFog);
-      // Where the camera is, the seat may never have been: go to its home.
+    };
+    /** Where the camera is, the seat now watched may never have been: go to
+     * its home. */
+    const lookWhereSeen = (): void => {
       const fog = view.fog();
       const corners = view.viewCorners();
       const mid = (of: 'x' | 'y'): number =>
@@ -510,18 +505,13 @@ export async function runMatch(
           ? {}
           : {
               onSave: () => {
-                void saveWithNotice(async () =>
-                  envelopeSave(
-                    await host.requestSave(),
-                    view.fog()?.explored ??
-                      explored ??
-                      new Uint8Array(tileCount(init.map.size)),
-                    {
-                      opponents: opponents(),
-                      ...(missionKey() ? {mission: missionKey()} : {}),
-                    },
-                  ),
-                ).then(setNotice);
+                void saveWithNotice(async () => {
+                  const {world, explored} = await host.requestSave();
+                  return envelopeSave(world, explored, {
+                    opponents: opponents(),
+                    ...(missionKey() ? {mission: missionKey()} : {}),
+                  });
+                }).then(setNotice);
               },
             }),
         ...(replay ? {} : {onWatchReplay: watchReplay, replayWaits: !!net}),
@@ -566,8 +556,12 @@ export async function runMatch(
           ? {
               watch: {
                 recorder: config.myPlayerId,
-                as: seat => watchAs(seat, replayFog()),
-                fog: on => watchAs(myPlayerId(), on),
+                // The sim answers with what that seat is shown, and the
+                // screen changes with it (onStructural). Each is asked
+                // alone: the sim knows what was last asked of the other,
+                // which the screen may not show yet.
+                as: seat => host.watch({seat}),
+                fog: fog => host.watch({fog}),
               },
             }
           : {}),
@@ -602,7 +596,6 @@ export async function runMatch(
           },
           units: init.reader,
           fog: () => view.fog(),
-          buildings: () => view.buildings(),
           viewCorners: () => view.viewCorners(),
           focusOn: (x, y) => view.focusOn(x, y),
           heading: () => view.heading(),
@@ -616,7 +609,10 @@ export async function runMatch(
 
     host.onStructural((msg: StructuralUpdate) => {
       const changes = mirror.apply(msg);
+      // Before the view takes the frame: its ground is that seat's.
+      if (msg.watch) watchAs(msg.watch.seat, msg.watch.fog);
       view.update(changes, msg);
+      if (msg.watch) lookWhereSeen();
       view.setDebugOverlay(msg.debug ?? null);
       audio.structural(msg);
       batch(() => {
