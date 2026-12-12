@@ -1,16 +1,11 @@
 /**
  * Monochrome line icons, drawn by hand on a 24-unit grid in the text's own
  * colour. No colour emoji and no image assets.
- *
- * Under <BrushIcons> (the match, in its painted scroll look) each is drawn
- * with a brush instead, as one filled shape (brushIcons.ts). Everywhere else
- * (the start menu, the editor, the floating look) they are the lines below.
  */
-import {createContext, useContext, type JSX} from 'solid-js';
+import type {JSX} from 'solid-js';
 import {goodDef} from '../sim/defs/goods';
 import * as G from '../sim/ids/goodIdEnum.ts';
 import type {GoodId} from '../sim/ids/types';
-import {BRUSH_GLYPHS, BRUSH_GOODS} from './brushIcons.ts';
 
 /** Path data per good. A `f:` prefix fills the path instead of stroking. */
 const GOODS: Readonly<Record<GoodId, readonly string[]>> = {
@@ -207,17 +202,6 @@ export function glyphPaths(name: GlyphName): readonly string[] {
   return GLYPHS[name];
 }
 
-/** Whether the icons under it are drawn with a brush. */
-const Brushed = createContext<() => boolean>(() => false);
-
-/** Everything inside draws its icons with a brush while `on` says so. */
-export function BrushIcons(props: {
-  on: () => boolean;
-  children: JSX.Element;
-}): JSX.Element {
-  return <Brushed.Provider value={props.on}>{props.children}</Brushed.Provider>;
-}
-
 /**
  * How wide the dark edge under a floating icon is, in the icon's units: a
  * pixel each side at the size the HUD draws them. Drawn by the icon itself,
@@ -229,12 +213,9 @@ const EDGE = 2.4;
 
 function Drawing(props: {
   paths: readonly string[];
-  /** The same thing as one filled shape, for the brush. */
-  brush: string;
   label?: string;
   class?: string;
 }): JSX.Element {
-  const brushed = useContext(Brushed);
   return (
     <svg
       viewBox="0 0 24 24"
@@ -248,32 +229,21 @@ function Drawing(props: {
       aria-label={props.label}
       aria-hidden={props.label ? undefined : 'true'}
     >
-      {brushed() ? (
-        <>
-          <g class="icon-edge" display="none">
-            <path d={props.brush} fill="currentColor" stroke-width={EDGE} />
-          </g>
-          <path d={props.brush} fill="currentColor" stroke="none" />
-        </>
-      ) : (
-        <>
-          <g class="icon-edge" display="none">
-            {props.paths.map(d =>
-              d.startsWith('f:') ? (
-                <path d={d.slice(2)} fill="currentColor" stroke-width={EDGE} />
-              ) : (
-                <path d={d} stroke-width={1.8 + EDGE} />
-              ),
-            )}
-          </g>
-          {props.paths.map(d =>
-            d.startsWith('f:') ? (
-              <path d={d.slice(2)} fill="currentColor" stroke="none" />
-            ) : (
-              <path d={d} />
-            ),
-          )}
-        </>
+      <g class="icon-edge" display="none">
+        {props.paths.map(d =>
+          d.startsWith('f:') ? (
+            <path d={d.slice(2)} fill="currentColor" stroke-width={EDGE} />
+          ) : (
+            <path d={d} stroke-width={1.8 + EDGE} />
+          ),
+        )}
+      </g>
+      {props.paths.map(d =>
+        d.startsWith('f:') ? (
+          <path d={d.slice(2)} fill="currentColor" stroke="none" />
+        ) : (
+          <path d={d} />
+        ),
       )}
     </svg>
   );
@@ -288,12 +258,7 @@ export function Glyph(props: {
   return (
     <>
       {((name: GlyphName) => (
-        <Drawing
-          paths={GLYPHS[name]}
-          brush={BRUSH_GLYPHS[name]}
-          label={props.label}
-          class={props.class}
-        />
+        <Drawing paths={GLYPHS[name]} label={props.label} class={props.class} />
       ))(props.name)}
     </>
   );
@@ -303,7 +268,6 @@ export function GoodIcon(props: {good: GoodId; class?: string}): JSX.Element {
   return (
     <Drawing
       paths={GOODS[props.good]}
-      brush={BRUSH_GOODS[props.good]}
       label={goodDef(props.good).name}
       class={props.class}
     />
