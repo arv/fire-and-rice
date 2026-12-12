@@ -10,7 +10,7 @@
  * to the start screen, as a Node restart always has; the matches already
  * playing are in their own objects and carry on.
  */
-import {DurableObject} from 'cloudflare:workers';
+import {DurableObject, exports} from 'cloudflare:workers';
 import {Relay, type Begun, type Conn} from '../src/relay.ts';
 import {RoomTable, type Room} from '../src/rooms.ts';
 import {pickRegion, type Place} from './region.ts';
@@ -42,8 +42,8 @@ export class LobbyObject extends DurableObject<Env> {
       .map(c => placeOf(c.client as WorkerClient))
       .filter((p): p is Place => p !== undefined);
     const region = pickRegion(places);
-    const id = this.env.ROOM.newUniqueId();
-    const stub = this.env.ROOM.get(
+    const id = exports.RoomObject.newUniqueId();
+    const stub = exports.RoomObject.get(
       id,
       region !== undefined ? {locationHint: region} : undefined,
     );

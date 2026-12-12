@@ -9,8 +9,11 @@ dist/
 # local room persistence (the deploy uses a Railway volume instead)
 server/.data/
 
-# wrangler dev's local Durable Object storage and build output
+# cf dev's local Durable Object storage and build output (its generated
+# types, server/.cloudflare/types, are kept)
 .wrangler/
+server/.cloudflare/*
+!server/.cloudflare/types/
 
 # build artifacts — sources are TypeScript only
 *.js

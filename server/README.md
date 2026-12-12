@@ -69,13 +69,17 @@ The same relay (`src/relay.ts`) also runs on Cloudflare, in `worker/`:
   room is deleted by an alarm five minutes after its last player left.
 
 ```sh
-pnpm --dir server worker                # wrangler dev on :8787, next to `pnpm dev`
+pnpm --dir server worker                # cf dev on :8787, next to `pnpm dev`
 node tools/deploy/cloudflare.mjs        # check the bundle (after `pnpm build`)
 node tools/deploy/cloudflare.mjs --go   # deploy
 ```
 
-`pnpm --dir server worker:types` regenerates `worker/worker-configuration.d.ts`
-after a change to `wrangler.jsonc`.
+The Worker is configured in `cloudflare.config.ts` and driven with Cloudflare's
+`cf` CLI (`pnpm --dir server exec cf auth login` once per machine before the
+first deploy). `cf` still bundles with Wrangler, which needs
+`wrangler.config.ts` for where the built game is. `pnpm --dir server
+worker:types` regenerates `.cloudflare/types` after a change to the config or
+to what `worker/index.ts` exports.
 
 Not ported yet: the replay shelf (`/api/`, off during the rebuild anyway)
 and the `page_view` line, which the Node server writes when it serves the

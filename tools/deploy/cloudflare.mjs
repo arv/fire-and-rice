@@ -1,16 +1,16 @@
 // Puts this checkout's build on Cloudflare: the Worker `fire-and-rice`
-// (server/wrangler.jsonc), serving `dist` as static assets, with the
+// (server/cloudflare.config.ts), serving `dist` as static assets, with the
 // multiplayer relay in its lobby and room Durable Objects.
 //
 // As with Railway (sengoku.mjs), the game is built here, not by Cloudflare:
-// making the art needs a Chrome with a canvas. Wrangler uploads `dist` as it
-// is and bundles the Worker from the server's sources.
+// making the art needs a Chrome with a canvas. cf uploads `dist` as it is
+// and bundles the Worker from the server's sources.
 //
 //   node tools/deploy/cloudflare.mjs         checks the bundle, uploads nothing
 //   node tools/deploy/cloudflare.mjs --go    deploys it
 //
 // Run `pnpm build` first. The first deploy from a machine needs, once,
-// `pnpm --dir server exec wrangler login`.
+// `pnpm --dir server exec cf auth login`.
 //
 // A deploy resets every running room object. Each one comes back from its
 // last snapshot (at most ten seconds old) and its players reconnect on their
@@ -35,7 +35,7 @@ const what = `Fire and Rice ${commit}${dirty ? ' with local changes' : ''}, buil
 const go = process.argv.includes('--go');
 execFileSync(
   'pnpm',
-  ['exec', 'wrangler', 'deploy', ...(go ? ['--message', what] : ['--dry-run'])],
+  ['exec', 'cf', 'deploy', ...(go ? ['--message', what] : ['--dry-run'])],
   {cwd: join(root, 'server'), stdio: 'inherit'},
 );
 console.log(

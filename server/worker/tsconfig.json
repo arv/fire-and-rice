@@ -1,6 +1,6 @@
 {
   // The Worker, checked against the Workers runtime's own types
-  // (worker-configuration.d.ts, from `wrangler types`) rather than Node's.
+  // (../.cloudflare/types, from `cf workers types`) rather than Node's.
   // @types/node rides along for what nodejs_compat provides: the room
   // records use Buffer and node:zlib.
   "compilerOptions": {
@@ -16,6 +16,6 @@
     "types": ["node"],
     "erasableSyntaxOnly": true
   },
-  "include": ["."],
+  "include": [".", "../.cloudflare/types"],
   "exclude": ["*.test.ts"]
 }
