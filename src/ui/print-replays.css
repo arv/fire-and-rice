@@ -8,7 +8,7 @@
  * ink line and vermilion rule. The one to press is a block of indigo with
  * a vermilion edge; a refresh is a paper key.
  *
- * Nothing moves. What is read keeps the face every other look gives it,
+ * Nothing moves. What is read keeps the face the floating look gives it,
  * since it sizes the keys and the note's measure; only the page's name is
  * printed in the print's serif, over the box its usual face gives it. */
 
@@ -35,7 +35,7 @@
       inset 0 -1px 0 var(--vermilion),
       0 4px 14px rgb(0 0 0 / 0.5);
 
-    /* The page's name keeps the box its words take in every look, since
+    /* The page's name keeps the box its words take in both looks, since
        the head wraps round it; those words are not drawn, and the name is
        printed over them in the serif, a size smaller, so that it fits. */
     & .kicker {

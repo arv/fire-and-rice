@@ -10,11 +10,6 @@
  * so that the map shows through it. Beside it a compass needle points where
  * north is in the view, and a press on it takes the camera back to look at
  * the headquarters as it did at the start.
- *
- * In the painted scroll's look (viewSettings.ts) the picture is drawn in ink
- * and wash instead (minimapInk.ts), on a canvas with as many pixels as the
- * screen shows of it. Where it lies, how it turns and what a press on it
- * means are the same.
  */
 import {For, onCleanup, onMount, Show, type JSX} from 'solid-js';
 import {capturePointer, pointerHeld} from '../input/mouseCapture.ts';
@@ -22,9 +17,7 @@ import type {SabReader} from '../protocol/sabLayout';
 import {START_HEADING, type MatchView, type ViewWorld} from '../render/viewApi';
 import type {Owner} from '../sim/ids/types';
 import {playMin} from '../sim/map';
-import './minimapInk.css';
 import {Glyph, type GlyphName} from './icons';
-import {INK_HEAT, INK_RESOURCES, InkMinimap} from './minimapInk';
 import {
   HEAT_STEPS,
   minimapSide,
@@ -38,7 +31,6 @@ import {
 import {minimapOverlay, setMinimapOverlay, weather} from './store';
 import {TipButton} from './Tooltip';
 import {TrafficHeat} from './traffic';
-import {viewSettings} from './viewSettings';
 
 /** The match screen's live handles; the minimap reads them on its own
  * clock. */
@@ -104,9 +96,6 @@ const OVERLAYS: readonly {
 const hex = (colour: number): string =>
   `#${colour.toString(16).padStart(6, '0')}`;
 
-/** Whether the picture is the painted scroll's, in ink on paper. */
-const inked = (): boolean => viewSettings().look === 'scroll';
-
 /** What the overlay's colours mean. */
 function Legend(): JSX.Element {
   return (
@@ -120,12 +109,10 @@ function Legend(): JSX.Element {
                 <span>Few carriers</span>
                 <span class="ramp" aria-hidden="true">
                   <For each={HEAT_STEPS}>
-                    {(step, at) => (
+                    {step => (
                       <i
                         style={{
-                          background: inked()
-                            ? INK_HEAT[at()]
-                            : hex(step.colour),
+                          background: hex(step.colour),
                         }}
                       />
                     )}
@@ -140,9 +127,7 @@ function Legend(): JSX.Element {
                 <span>
                   <i
                     style={{
-                      background: inked()
-                        ? INK_RESOURCES[r.node]
-                        : hex(r.colour),
+                      background: hex(r.colour),
                     }}
                   />
                   {r.name}
@@ -159,7 +144,6 @@ function Legend(): JSX.Element {
 export function Minimap(props: {source: MinimapSource}): JSX.Element {
   let canvas!: HTMLCanvasElement;
   let outline!: SVGPolygonElement;
-  let halo: SVGPolygonElement | undefined;
   /** The camera's outline as it was last drawn. */
   let corners = '';
   let needle!: HTMLSpanElement;
@@ -179,50 +163,18 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
     // Kept whether or not it shows, so that turning it on shows the past.
     const traffic = new TrafficHeat(props.source.world.map);
     let shownOverlay: MinimapOverlay['kind'] | null = null;
-    let shownInked = false;
-    const ink = new InkMinimap();
-    // The picture's side on the page, before the box is turned and shrunk.
-    let laidOut = canvas.offsetWidth;
-    const resized = new ResizeObserver(() => {
-      laidOut = canvas.offsetWidth;
-      paintedAt = -Infinity;
-    });
-    // The same side as the screen shows it, were it not turned and shrunk:
-    // the HUD may be drawn smaller than it is laid out (hud.css).
-    const shownSide = (): number => {
-      const drawn = drawnSide(canvas.getBoundingClientRect().width);
-      return drawn > 0 ? drawn / TURNED.scale : laidOut;
-    };
-    resized.observe(canvas);
-    onCleanup(() => resized.disconnect());
     const loop = (now: number): void => {
       const {source} = props;
       traffic.add(source.units.latest, source.viewer, source.units.tick);
       const kind = minimapOverlay();
-      const inkedNow = inked();
-      if (
-        now - paintedAt >= PAINT_MS ||
-        kind !== shownOverlay ||
-        inkedNow !== shownInked
-      ) {
+      if (now - paintedAt >= PAINT_MS || kind !== shownOverlay) {
         paintedAt = now;
         shownOverlay = kind;
-        shownInked = inkedNow;
-        // Ink has a pixel of its own for each of the screen's, so that its
-        // lines are fine; the other look two to a tile, enlarged.
-        const shown = inkedNow ? shownSide() : laidOut;
-        const pixels = inkedNow
-          ? Math.max(side, Math.round(shown * devicePixelRatio))
-          : side;
-        if (canvas.width !== pixels) canvas.width = canvas.height = pixels;
         const scene: MinimapScene = {
           map: source.world.map,
           viewer: source.viewer,
           fog: source.fog(),
-          // Gone through more than once by the ink.
-          buildings: {
-            [Symbol.iterator]: () => source.world.buildings.values(),
-          },
+          buildings: source.world.buildings.values(),
           units: source.units.latest,
           overlay:
             kind === 'traffic'
@@ -231,20 +183,8 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
                 ? {kind}
                 : undefined,
         };
-        if (inkedNow) {
-          ink.paint(
-            context,
-            scene,
-            {
-              side: pixels,
-              tilePx: (shown * TURNED.scale) / source.world.map.play,
-            },
-            now,
-          );
-        } else {
-          paintMinimap(picture.data, scene);
-          context.putImageData(picture, 0, 0);
-        }
+        paintMinimap(picture.data, scene);
+        context.putImageData(picture, 0, 0);
       }
       const next = source
         .viewCorners()
@@ -253,7 +193,6 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
       if (next !== corners) {
         corners = next;
         outline.setAttribute('points', next);
-        halo?.setAttribute('points', next);
       }
       // North is as far to the left of up as the camera has turned right.
       const turned = source.heading();
@@ -361,17 +300,6 @@ export function Minimap(props: {source: MinimapSource}): JSX.Element {
             }}
           />
           <svg viewBox={`0 0 ${map().play} ${map().play}`} aria-hidden="true">
-            {/* Paper round the ink of the camera's outline, so that it
-                reads over a wash. Only where there is ink. */}
-            <Show when={inked()}>
-              <polygon
-                ref={el => {
-                  halo = el;
-                  el.setAttribute('points', corners);
-                }}
-                class="halo"
-              />
-            </Show>
             <polygon ref={outline} />
             <Show when={weather().typhoon}>
               {storm => (
