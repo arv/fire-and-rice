@@ -234,8 +234,9 @@ export type MainToWorker =
   /** Single player: answered with `replayData`. */
   | {type: MainToWorkerKindNs.requestReplay}
   /** A replay: show the match as this seat knows it, with its fog or with
-   * none. Answered with a structural frame that says so (`watch`). */
-  | {type: MainToWorkerKindNs.watch; seat: Owner; fog: boolean}
+   * none; what is left out stays as it was last asked. Answered with a
+   * structural frame that says both (`watch`). */
+  | {type: MainToWorkerKindNs.watch; seat?: Owner; fog?: boolean}
   /** Multiplayer: one line to every seat, already sanitized. */
   | {type: MainToWorkerKindNs.chat; text: string};
 

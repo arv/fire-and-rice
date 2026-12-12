@@ -697,6 +697,40 @@ describe('what a replay tells of the seat it is watched as', () => {
     expectGround(again, ground);
   });
 
+  it('is asked of the seat or of the fog alone, and keeps the other as last asked', async () => {
+    const {solo} = await scouted();
+    const again = await Solo.boot({replay: solo.replay()});
+    again.post({type: MainToWorkerKind.setSpeed, speed: 20});
+    for (let i = 0; i < 200 && !again.ended; i++) again.run(1);
+    const now = again.truth();
+    // What the seat is shown where the replay stands, asked in full.
+    again.post({type: MainToWorkerKind.watch, seat: ME, fog: true});
+    const mine = structuredClone(again.mirror.buildings);
+    const ground = structuredClone(again.mirror.map);
+    const wholes = again.wholes;
+
+    // One upon the other, before the screen has taken an answer: the second
+    // is of the seat the first asked for, not of the one the screen shows.
+    again.post({type: MainToWorkerKind.watch, seat: RIVAL});
+    again.post({type: MainToWorkerKind.watch, fog: false});
+    expect(again.wholes).toBe(wholes + 2);
+    expect(again.watched?.watch).toEqual({seat: RIVAL, fog: false});
+    expect(again.watched?.explored).toBeUndefined();
+    expect(again.mirror.buildings).toEqual(byId(snapBuildings(now)));
+    expectGround(again, snapMap(now));
+
+    // And the other way about: the seat alone keeps the fog off.
+    again.post({type: MainToWorkerKind.watch, seat: ME});
+    expect(again.watched?.watch).toEqual({seat: ME, fog: false});
+    expect(again.mirror.buildings).toEqual(byId(snapBuildings(now)));
+    again.post({type: MainToWorkerKind.watch, fog: true});
+    expect(again.wholes).toBe(wholes + 4);
+    expect(again.watched?.watch).toEqual({seat: ME, fog: true});
+    expect(again.watched?.explored).toBeDefined();
+    expect(again.mirror.buildings).toEqual(mine);
+    expectGround(again, ground);
+  });
+
   it('answers with the whole of it when asked for the seat it shows', async () => {
     const {solo} = await scouted();
     const again = await Solo.boot({replay: solo.replay()});

@@ -55,8 +55,9 @@ export interface SimHost {
   /** The match's replay log, serialized (solo sim only). */
   requestReplay?(): Promise<string>;
   /** A replay: show the match as this seat knows it, with its fog or with
-   * none. The structural frame that does so says so (`watch`). */
-  watch?(seat: Owner, fog: boolean): void;
+   * none; what is left out stays as it was last asked. The structural frame
+   * that does so says both (`watch`). */
+  watch?(as: {seat?: Owner; fog?: boolean}): void;
   onStructural(cb: (msg: StructuralUpdate) => void): void;
   /** Playback reached the recording's end and the sim paused itself. */
   onReplayEnded?(cb: () => void): void;
@@ -271,8 +272,8 @@ export class WorkerSimHost implements SimHost {
     });
   }
 
-  watch(seat: Owner, fog: boolean): void {
-    this.#post({type: MainToWorkerKind.watch, seat, fog});
+  watch(as: {seat?: Owner; fog?: boolean}): void {
+    this.#post({type: MainToWorkerKind.watch, ...as});
   }
 
   onReplayEnded(cb: () => void): void {

@@ -411,8 +411,6 @@ export async function runMatch(
         else setNotice('No replay to watch');
       });
     };
-    /** How a replay's watcher last asked to see it (host.watch). */
-    const asking = {seat: config.myPlayerId, fog: true};
     /** A replay is shown, from the frame the mirror has just taken, as a
      * seat of it saw it, or without the fog (StructuralUpdate.watch). */
     const watchAs = (seat: Owner, withFog: boolean): void => {
@@ -559,17 +557,11 @@ export async function runMatch(
               watch: {
                 recorder: config.myPlayerId,
                 // The sim answers with what that seat is shown, and the
-                // screen changes with it (onStructural). Asked by what was
-                // last asked for, not by what the screen shows: an answer
-                // may still be on its way.
-                as: seat => {
-                  asking.seat = seat;
-                  host.watch(asking.seat, asking.fog);
-                },
-                fog: on => {
-                  asking.fog = on;
-                  host.watch(asking.seat, asking.fog);
-                },
+                // screen changes with it (onStructural). Each is asked
+                // alone: the sim knows what was last asked of the other,
+                // which the screen may not show yet.
+                as: seat => host.watch({seat}),
+                fog: fog => host.watch({fog}),
               },
             }
           : {}),

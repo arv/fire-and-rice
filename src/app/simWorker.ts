@@ -136,10 +136,8 @@ self.onmessage = (e: MessageEvent<MainToWorker>) => {
       // Answered at once, with the whole of what that seat is shown: a
       // replay may be standing still. Only a replay keeps the memory of
       // every seat; a match being played is seen as the seat that plays it.
-      if (replay && watch?.watch(msg.seat, msg.fog)) {
-        asked = {seat: msg.seat, fog: msg.fog};
-        postStructural();
-      }
+      asked = (replay && watch?.watch(msg.seat, msg.fog)) || null;
+      if (asked) postStructural();
       break;
     case MainToWorkerKind.setHidden:
       // Backgrounded: freeze the world where it stands. The timer goes too —

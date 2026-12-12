@@ -136,16 +136,20 @@ export class SoloWatch {
       : this.#memories.get(this.#seat)!.owedTiles.size > 0;
   }
 
-  /** Show the match as another seat knows it, with its fog or with none.
-   * False for a seat whose memory is not kept. The next showing is of the
-   * whole of it, even of the seat already shown: the screen starts that
-   * seat's fog over when it is answered. */
-  watch(seat: Owner, fog: boolean): boolean {
-    if (!this.#memories.has(seat)) return false;
+  /** Show the match as another seat knows it, with its fog or with none:
+   * each as it was last asked, where it is left out. Says what is now
+   * shown, or null for a seat whose memory is not kept. The next showing is
+   * of the whole of it, even of the seat already shown: the screen starts
+   * that seat's fog over when it is answered. */
+  watch(
+    seat = this.#seat,
+    fog = this.#fog,
+  ): {seat: Owner; fog: boolean} | null {
+    if (!this.#memories.has(seat)) return null;
     this.#seat = seat;
     this.#fog = fog;
     this.#holdsAll = null;
-    return true;
+    return {seat, fog};
   }
 
   /** What the screen is owed, to hold the match as the seat watching knows
