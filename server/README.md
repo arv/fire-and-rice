@@ -76,7 +76,9 @@ node tools/deploy/cloudflare.mjs --go   # deploy
 
 The Worker is configured in `cloudflare.config.ts` and driven with Cloudflare's
 `cf` CLI (`pnpm --dir server exec cf auth login` once per machine before the
-first deploy). `cf` still bundles with Wrangler, which needs
+first deploy). `cf` supports only the even Node lines, from 22.23, 24.22 and
+26.12 on, narrower than the game's own Node 23 or later, so this package
+declares that range. `cf` still bundles with Wrangler, which needs
 `wrangler.config.ts` for where the built game is. `pnpm --dir server
 worker:types` regenerates `.cloudflare/types` after a change to the config or
 to what `worker/index.ts` exports.
