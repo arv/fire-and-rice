@@ -34,8 +34,14 @@ const script = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
   .scripts.oracles;
 const [bin, ...args] = script.split(/\s+/);
 const sources = args[args.indexOf('--source') + 1].split(',');
-// Authored mutants are named by their own ids, which a share would leave out.
-if (args.includes('--mutants')) {
+// The share picks the mutants itself, from package.json's sources. Authored
+// mutants are named by their own ids, which a share would leave out.
+const taken = extra.find(arg => /^--(source|only)(=|$)/.test(arg));
+if (taken) {
+  console.error(`A share picks its own mutants: drop ${taken}.`);
+  process.exit(2);
+}
+if ([...args, ...extra].some(arg => /^--mutants(=|$)/.test(arg))) {
   console.error('Shares judge numbered mutants only: name authored ones too.');
   process.exit(2);
 }
