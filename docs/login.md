@@ -177,7 +177,10 @@ sign-in, so nothing of one account is ever shown to, or uploaded into,
 another. (A shared computer can remove it with "Sign out and forget this
 device".)
 
-- **Settings:** the newest write wins, using `updated_at`.
+- **Settings:** the newest write wins. `updated_at` is the server's clock
+  when the write arrives, never the device's, so a device with a wrong
+  clock cannot win or lose unfairly. A device that changed a setting while
+  offline sends it when it reconnects, and that send counts as the newest.
   `PUT /api/settings/:key`, and `GET /api/settings` on start.
 - **Campaign progress:** a union. A mission finished on any device is done
   everywhere. `PUT /api/campaign/:mission`, `GET /api/campaign`.
@@ -198,6 +201,11 @@ device".)
     (a new `created_at`). This only happens when the same bytes really are
     saved again, because a device applies tombstones before it uploads
     anything, so an offline device cannot undo another device's delete.
+  - **Tombstones expire** after 180 days, when the cleanup pass removes
+    `deleted` rows. Each device remembers when it last synced; one that has
+    been away longer than that does not upload files the server no longer
+    lists, but asks the player whether to put them back, since they may have
+    been deleted elsewhere.
 - **First sign-in on a device that already has guest data:** ask once,
   "Keep this device's saves, progress and settings in your account?" Yes
   copies the guest store into the account's local copy, which then uploads;
