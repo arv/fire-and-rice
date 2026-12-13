@@ -1,9 +1,8 @@
 /* The settings (SettingsDialog.tsx), in the match and on the start menu: a
  * sheet of washi in an ink frame, a painting at its head, its groups boxed
  * under tabs of slate, one vermilion for what is chosen. The frame, the
- * tabs and Done share a cartouche whose corners are scooped
- * (art/settings). The same in
- * either look, since the look is chosen here.
+ * tabs and Done share a cartouche whose corners are scooped (art/settings).
+ * The same in either look, since the look is chosen here.
  *
  * Every rule hangs from the dialog's id: the screens around it style
  * buttons, inputs and titles in general (theme.css, float.css,

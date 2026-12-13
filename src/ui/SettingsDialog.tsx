@@ -51,8 +51,10 @@ export function SettingsDialog(): JSX.Element {
     >
       <header>
         <h1 id="settings-title">Settings</h1>
+        {/* Focus starts here, at the top, so that a short screen opens on
+            the title rather than scrolled down to Done. */}
         <form method="dialog">
-          <button type="submit" class="close" aria-label="Close">
+          <button type="submit" class="close" aria-label="Close" autofocus>
             <Glyph name="close" />
           </button>
         </form>
@@ -113,9 +115,7 @@ export function SettingsDialog(): JSX.Element {
       </div>
       <form method="dialog" class="done">
         <p>Changes take effect immediately.</p>
-        <button type="submit" autofocus>
-          Done
-        </button>
+        <button type="submit">Done</button>
       </form>
     </dialog>
   );
