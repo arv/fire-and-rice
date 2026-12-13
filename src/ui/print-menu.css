@@ -633,10 +633,8 @@
     }
 
     /* A plate of the indigo block, cut with a paper line, a vermilion rule
-       inside it: the new game's, the account's menu and its name form. */
-    .new-game,
-    .account-menu,
-    dialog.name-dialog {
+       inside it: the new game's. */
+    .new-game {
       background: var(--plate);
       border: 1px solid #0a1230;
       border-image: var(--cut);
@@ -648,15 +646,32 @@
       outline-offset: -7px;
     }
 
-    dialog.name-dialog {
+    /* The account's menu and its name form lie over the sheet, printed on
+       the same paper in its inks (they are the page's), ruled in ink as the
+       cards on it are. */
+    > .page :is(.account-menu, dialog.name-dialog) {
+      background: var(--sheet);
+      border: var(--ruled);
+      border-image: none;
+      border-radius: 9px;
+      corner-shape: scoop;
+      box-shadow: 0 10px 24px rgb(8 14 34 / 0.42);
+    }
+
+    > .page dialog.name-dialog {
       &::backdrop {
         background: rgb(11 18 42 / 0.5);
       }
 
-      /* A dialog's title: no rule run out under it, as the page's has. */
+      /* A dialog's title, not the page's name: smaller, and no rule run
+         out under it. */
       h1 {
+        margin: 0 0 6px;
+        padding: 0;
+        font-size: 28px;
+        line-height: 1.2;
         font-weight: 800;
-        text-shadow: var(--emboss);
+        text-shadow: none;
 
         &::after {
           content: none;
