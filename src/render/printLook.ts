@@ -280,13 +280,24 @@ uniform vec3 uMassLit;
 uniform vec3 uInkColour;`;
 
 /** What a material is to the look. */
-type Kind = 'plain' | 'leaf' | 'grass' | 'ground' | 'glow' | 'smoke' | 'skip';
+type Kind =
+  | 'plain'
+  | 'leaf'
+  | 'grass'
+  | 'ground'
+  | 'glow'
+  | 'fire'
+  | 'smoke'
+  | 'skip';
 
 function kindOf(material: THREE.Material, key: string): Kind {
   if (key.includes('fire-glow')) return 'glow';
   const shaded = material as THREE.ShaderMaterial;
   if (shaded.isShaderMaterial && shaded.fragmentShader.includes('uPuff')) {
     return 'smoke';
+  }
+  if (shaded.isShaderMaterial && shaded.fragmentShader.includes('fireColour')) {
+    return 'fire';
   }
   if (!(material as THREE.MeshLambertMaterial).isMeshLambertMaterial) {
     return 'skip';
@@ -374,6 +385,15 @@ function printed(
   vec3 pc = mix( vec3( 0.46, 0.4, 0.42 ), vec3( 0.92, 0.82, 0.64 ), pup );
   pc = mix( pc, vec3( 0.3, 0.26, 0.32 ), prim * 0.55 );
   gl_FragColor = vec4( pc, pe * clamp( vAlpha * 3.0, 0.0, 0.94 ) );`,
+      );
+      return;
+    }
+    if (kind === 'fire') {
+      // The hearth's flames, quieter: on the print's flat tones the full
+      // fire burns out to white and glares through the smoke.
+      shader.fragmentShader = shader.fragmentShader.replace(
+        'light *= vAlpha;',
+        'light *= vAlpha * 0.6;',
       );
       return;
     }

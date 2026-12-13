@@ -51,6 +51,9 @@ const MOST_SPARKS = 8;
 const SLOTS = 1 + MOST_TONGUES + MOST_SPARKS;
 const FIRE_VECS = 4;
 const LONGEST_STEP = 0.1;
+/** The share of a fire's light drawn over the smoke, not under it: all that
+ * shows of it through a puff that hides everything behind. */
+const THROUGH = 0.3;
 
 interface Fire {
   level: number;
@@ -90,37 +93,64 @@ export class ForgeFire {
     );
     geometry.setIndex([0, 1, 2, 2, 1, 3]);
     geometry.instanceCount = 0;
-    const material = new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([
-        THREE.UniformsLib.lights,
-        THREE.UniformsLib.fog,
-      ]),
-      vertexShader: VERTEX,
-      fragmentShader: FRAGMENT,
-      transparent: true,
-      depthWrite: false,
-      // Its colour added, less what its alpha covers first.
-      blending: THREE.CustomBlending,
-      blendSrc: THREE.OneFactor,
-      blendDst: THREE.OneMinusSrcAlphaFactor,
-      blendSrcAlpha: THREE.ZeroFactor,
-      blendDstAlpha: THREE.OneFactor,
-      lights: true,
-      fog: true,
-      // The bed is seen from above, the tongues from the front.
-      side: THREE.DoubleSide,
-    });
-    // The merged uniforms are copies: these and the fog of war's are shared.
-    Object.assign(material.uniforms, this.#u, fog.uniforms);
-    this.mesh = new THREE.Mesh(geometry, material);
+    // Drawn in three passes about the smoke (art/smoke.ts) and the other
+    // drifting things at order 2: most of its light before them, so that a
+    // puff drifting in front of the hearth hides it; then its depth where it
+    // is dense, so that a puff behind it does not; and the rest of its light
+    // after them, so that a fire still glows through its smoke a little.
+    // Where no smoke is the two lights add up to the whole fire.
+    type Pass = 'under' | 'depth' | 'over';
+    const fire = (pass: Pass): THREE.ShaderMaterial => {
+      const depth = pass === 'depth';
+      const material = new THREE.ShaderMaterial({
+        uniforms: THREE.UniformsUtils.merge([
+          THREE.UniformsLib.lights,
+          THREE.UniformsLib.fog,
+        ]),
+        defines: {
+          SHARE: (pass === 'over' ? THROUGH : 1 - THROUGH).toFixed(3),
+          ...(pass === 'over' ? {OVER: ''} : depth ? {DEPTH: ''} : {}),
+        },
+        vertexShader: VERTEX,
+        fragmentShader: FRAGMENT,
+        transparent: true,
+        depthWrite: depth,
+        colorWrite: !depth,
+        // Its colour added, less what its alpha covers first.
+        blending: THREE.CustomBlending,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneMinusSrcAlphaFactor,
+        blendSrcAlpha: THREE.ZeroFactor,
+        blendDstAlpha: THREE.OneFactor,
+        lights: true,
+        fog: true,
+        // The bed is seen from above, the tongues from the front.
+        side: THREE.DoubleSide,
+      });
+      // The merged uniforms are copies: these and the fog of war's are
+      // shared.
+      Object.assign(material.uniforms, this.#u, fog.uniforms);
+      return material;
+    };
+    this.mesh = new THREE.Mesh(geometry, fire('under'));
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 2;
+    this.mesh.renderOrder = 1.5;
     this.mesh.visible = false;
     this.mesh.onBeforeRender = (renderer, _scene, camera) => {
       renderer.getDrawingBufferSize(this.#size);
       this.#u.uPixels.value =
         (camera.projectionMatrix.elements[5]! * this.#size.y) / 2;
     };
+    // Shown and hidden with the fire they are part of.
+    for (const [pass, order] of [
+      ['depth', 1.6],
+      ['over', 2.5],
+    ] as const) {
+      const mesh = new THREE.Mesh(geometry, fire(pass));
+      mesh.frustumCulled = false;
+      mesh.renderOrder = order;
+      this.mesh.add(mesh);
+    }
   }
 
   /** Start a frame on the game's clock; fires outside `view` are not
@@ -206,7 +236,9 @@ export class ForgeFire {
 
   dispose(): void {
     this.mesh.geometry.dispose();
-    (this.mesh.material as THREE.Material).dispose();
+    for (const mesh of [this.mesh, ...this.mesh.children]) {
+      ((mesh as THREE.Mesh).material as THREE.Material).dispose();
+    }
   }
 }
 
@@ -444,6 +476,17 @@ void main() {
   }
   light *= vAlpha;
   cover *= vAlpha;
+  #ifdef DEPTH
+    // Only the bed and the thick of the tongues hide what is behind them.
+    if ( vMode == 2 || ( cover < 0.5 && max( light.r, max( light.g, light.b ) ) < 0.35 ) ) discard;
+    gl_FragColor = vec4( 0.0 );
+    return;
+  #endif
+  // This pass's share of the light; only the first covers what is behind.
+  light *= SHARE;
+  #ifdef OVER
+    cover = 0.0;
+  #endif
   if ( cover < 0.003 && max( light.r, max( light.g, light.b ) ) < 0.003 ) discard;
   // Tone mapped and in the screen's colours as everything else is, then laid
   // over what is behind.

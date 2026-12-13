@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {describe, expect, it} from 'vitest';
+import {ForgeFire} from './art/forgeFire.ts';
+import type {Fog} from './fog.ts';
 import {printLook} from './printLook.ts';
 
 /** A scene with one plain material, as the art kit's are. */
@@ -59,5 +61,42 @@ describe('printLook', () => {
     expect(taughtTimes(compiled(material))).toBe(1);
     match.dispose();
     expect(taughtTimes(compiled(material))).toBe(0);
+  });
+
+  it("quiets every pass of a hearth's fire", () => {
+    const scene = new THREE.Scene();
+    const fire = new ForgeFire({uniforms: {}} as unknown as Fog);
+    scene.add(fire.mesh);
+    const passes = [fire.mesh, ...fire.mesh.children].map(
+      mesh => (mesh as THREE.Mesh).material as THREE.ShaderMaterial,
+    );
+    expect(passes).toHaveLength(3);
+    const own = (material: THREE.ShaderMaterial): string => {
+      const shader = {
+        uniforms: {},
+        vertexShader: material.vertexShader,
+        fragmentShader: material.fragmentShader,
+      } as unknown as THREE.WebGLProgramParametersWithUniforms;
+      material.onBeforeCompile(shader, {} as THREE.WebGLRenderer);
+      return shader.fragmentShader;
+    };
+    const look = printLook({
+      scene,
+      renderer: {
+        compileAsync: () => Promise.resolve(),
+      } as unknown as THREE.WebGLRenderer,
+      camera: new THREE.PerspectiveCamera(),
+      mode: 'menu',
+      inked: [],
+      height: () => 0,
+    });
+    for (const material of passes) {
+      expect(own(material)).toContain('light *= vAlpha * 0.6;');
+    }
+    look.dispose();
+    for (const material of passes) {
+      expect(own(material)).not.toContain('vAlpha * 0.6');
+    }
+    fire.dispose();
   });
 });
