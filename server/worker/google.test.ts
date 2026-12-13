@@ -251,6 +251,20 @@ describe('GET /auth/google/callback', () => {
     expect(done).toMatchObject({ok: false, error: 'token endpoint said 400'});
   });
 
+  it.each([null, [], 'id_token', 42, {}, {id_token: 7}])(
+    'gives up when the token endpoint answers %j',
+    async body => {
+      const {to, cookie} = await start();
+      const done = await finishGoogle(
+        callback(cookie, {state: to.searchParams.get('state')!, code: 'c0de'}),
+        CLIENT,
+        NOW,
+        google(body),
+      );
+      expect(done).toMatchObject({ok: false, error: 'no id token'});
+    },
+  );
+
   it.each([
     ['a wrong issuer', {iss: 'https://evil.example'}, 'another issuer'],
     ['a wrong audience', {aud: 'someone-else'}, 'another client'],

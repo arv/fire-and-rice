@@ -65,6 +65,10 @@ describe('checkName', () => {
       'Ken­ji', // soft hyphen
       'Kenji‮', // right-to-left override
       'Ken\u0000ji',
+      // Whitespace that is not a space is refused, not made one.
+      'Ken\nji',
+      'Ken\tji',
+      '\uFEFFKenji', // a byte-order mark
       'ㅤㅤ', // Hangul fillers: letters that draw nothing
       'Ken️ji', // variation selector
     ])
@@ -72,6 +76,20 @@ describe('checkName', () => {
         ok: false,
         reason: 'No invisible characters.',
       });
+  });
+
+  it('makes any space one plain space', () => {
+    expect(checkName('  Ken\u00A0\u3000 ji ')).toMatchObject({
+      ok: true,
+      name: 'Ken ji',
+    });
+  });
+
+  it('refuses a paste far past the limit before reading it', () => {
+    expect(checkName('a'.repeat(100_000))).toEqual({
+      ok: false,
+      reason: `At most ${NAME_MAX} characters.`,
+    });
   });
 
   it('refuses symbols, emoji and other punctuation', () => {

@@ -50,6 +50,12 @@ export interface ChatLine {
   id: number;
   /** The seat that said it, which is also its colour. */
   seat: number;
+  /** Who said it, as the table stood when it was said: seats are numbered
+   * again when someone leaves, so the seat alone would put an old line
+   * under whoever moved up into it. */
+  mine: boolean;
+  /** The speaker's display name; absent for a guest. */
+  name?: string;
   text: string;
 }
 
@@ -370,8 +376,19 @@ export function runLobby(
           return;
         case 'chat': {
           if (typeof msg.text !== 'string') return;
-          const line = {id: ++chatId, seat: msg.playerId, text: msg.text};
-          setView(v => ({...v, chat: [...v.chat, line].slice(-CHAT_LOG_MAX)}));
+          const text = msg.text;
+          const seat = msg.playerId;
+          setView(v => {
+            const name = v.seats[seat]?.name;
+            const line: ChatLine = {
+              id: ++chatId,
+              seat,
+              mine: seat === v.yourSeat,
+              ...(name !== undefined ? {name} : {}),
+              text,
+            };
+            return {...v, chat: [...v.chat, line].slice(-CHAT_LOG_MAX)};
+          });
           return;
         }
         case 'begin': {

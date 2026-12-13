@@ -30,7 +30,7 @@ import {
   signUp,
   type Named,
 } from '../net/account';
-import {checkName, NAME_MAX, type NameCheck} from '../protocol/account';
+import {checkName, NAME_INPUT_MAX, type NameCheck} from '../protocol/account';
 import {Glyph} from './icons';
 import {TipButton} from './Tooltip';
 
@@ -144,7 +144,7 @@ function NameDialog(props: {
           aria-label="Name"
           autocomplete="nickname"
           spellcheck={false}
-          maxLength={NAME_MAX * 2}
+          maxLength={NAME_INPUT_MAX}
           value={typed()}
           onInput={e => setTyped(e.currentTarget.value)}
           aria-describedby="name-verdict"

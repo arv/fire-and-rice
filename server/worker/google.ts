@@ -196,14 +196,18 @@ export async function finishGoogle(
     return fail('token endpoint unreachable');
   }
   if (!response.ok) return fail(`token endpoint said ${response.status}`);
-  let body: {id_token?: unknown};
+  let body: unknown;
   try {
     body = await response.json();
   } catch {
     return fail('token endpoint sent no json');
   }
-  if (typeof body.id_token !== 'string') return fail('no id token');
-  const sub = subjectOf(body.id_token, client.clientId, now);
+  const idToken =
+    typeof body === 'object' && body !== null && 'id_token' in body
+      ? body.id_token
+      : undefined;
+  if (typeof idToken !== 'string') return fail('no id token');
+  const sub = subjectOf(idToken, client.clientId, now);
   return typeof sub === 'string' ? {ok: true, sub, returnTo} : fail(sub.error);
 }
 

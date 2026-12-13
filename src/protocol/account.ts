@@ -30,13 +30,18 @@ export type NameCheck =
 
 export const NAME_MIN = 2;
 export const NAME_MAX = 20;
+/** The most UTF-16 units a name as typed may run to: past any name of
+ * NAME_MAX characters, however many marks each holds, so that the server
+ * refuses a huge paste before it costs a look, and the form's input stops
+ * there rather than cutting a real name short. */
+export const NAME_INPUT_MAX = NAME_MAX * 16;
 
 /** What a name may be made of: letters of any script with their marks,
  * digits, spaces and a little punctuation. */
 const NAME_CHAR = /^[\p{L}\p{M}\p{N} \-_.'・･]$/u;
 /** Characters that draw nothing, which would let two names look alike:
  * zero-width spaces and joiners, variation selectors, Hangul fillers. */
-const INVISIBLE = /\p{Default_Ignorable_Code_Point}/u;
+const INVISIBLE_OR_CONTROL = /[\p{Default_Ignorable_Code_Point}\p{C}]/u;
 /** More marks than this on one letter is a pile-up, not a script. */
 const MAX_MARKS = 4;
 
@@ -70,6 +75,11 @@ export function nameKey(name: string): string {
 export function checkName(
   typed: string,
 ): {ok: true; name: string; key: string} | {ok: false; reason: string} {
+  if (typed.length > NAME_INPUT_MAX)
+    return {ok: false, reason: `At most ${NAME_MAX} characters.`};
+  // Before spaces are tidied, which would make a tab or a newline one.
+  if (INVISIBLE_OR_CONTROL.test(typed))
+    return {ok: false, reason: 'No invisible characters.'};
   const name = squeeze(typed.normalize('NFC'));
   const length = charactersOf(name).length;
   if (length < NAME_MIN)
@@ -83,8 +93,6 @@ export function checkName(
   let base = false;
   // Code point by code point: a mark is judged by what it sits on.
   for (const c of name) {
-    if (INVISIBLE.test(c) || /\p{C}/u.test(c))
-      return {ok: false, reason: 'No invisible characters.'};
     if (!NAME_CHAR.test(c))
       return {ok: false, reason: `"${c}" cannot be in a name.`};
     if (/\p{M}/u.test(c)) {

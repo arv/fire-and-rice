@@ -266,7 +266,7 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
             {line => (
               <div>
                 <b style={{color: seatCss(line.seat)}}>
-                  {seatName(view().seats, line.seat, view().yourSeat)}:
+                  {line.mine ? 'You' : (line.name ?? 'Guest')}:
                 </b>{' '}
                 {line.text}
               </div>
