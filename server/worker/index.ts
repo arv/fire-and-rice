@@ -1,21 +1,25 @@
 /**
  * Fire and Rice on Cloudflare: the Worker in front of everything.
  *
- * The game itself is static assets, served by Cloudflare before this code
- * runs (cloudflare.config.ts; dist/_headers adds the cross-origin isolation the
- * game needs). This Worker answers only what assets cannot:
+ * Every request comes here first (cloudflare.config.ts), so that workers.dev
+ * can send page loads on to fireandrice.app. The game itself is static
+ * assets, handed on to ASSETS (dist/_headers adds the cross-origin isolation
+ * the game needs). This Worker answers only what assets cannot:
  *
  *   /relay                  the lobby object's socket: room list, tables
  *   /relay/room/<id>        a match's socket, in its own room object
  *   /health                 the lobby's numbers
+ *   /auth/*, /api/*         accounts (accountRoutes.ts)
  *
  * Objects are reached only through here, so what the Worker tells them
  * about a client (socket.ts) is the only account of it they get.
  */
 import {exports} from 'cloudflare:workers';
+import {accountRoute, relayName} from './accountRoutes.ts';
 import {LobbyObject} from './lobbyObject.ts';
+import {HOME, movedHome, relayOriginAllowed} from './origin.ts';
 import {RoomObject} from './roomObject.ts';
-import {CLIENT_HEADER, workerClient} from './socket.ts';
+import {CLIENT_HEADER, NAME_HEADER, workerClient} from './socket.ts';
 
 export {LobbyObject, RoomObject};
 
@@ -28,18 +32,32 @@ function lobby(): DurableObjectStub<LobbyObject> {
 export default {
   async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
+    if (movedHome(url)) {
+      return Response.redirect(HOME + url.pathname + url.search, 301);
+    }
     if (url.pathname === '/health') {
       return Response.json({ok: true, lobby: await lobby().stats()});
     }
     if (url.pathname !== '/relay' && !url.pathname.startsWith('/relay/')) {
-      // Not ours after all (run_worker_first matched loosely): the game.
-      return env.ASSETS.fetch(request);
+      return (await accountRoute(request, env)) ?? env.ASSETS.fetch(request);
     }
     if (request.headers.get('upgrade') !== 'websocket') {
       return new Response('expected a websocket', {status: 426});
     }
+    // A socket handshake carries the session cookie whatever page opened
+    // it: only the game's own pages may, before the cookie is looked at.
+    if (!relayOriginAllowed(request)) {
+      return new Response('not from a page of the game', {status: 403});
+    }
     const headers = new Headers(request.headers);
     headers.set(CLIENT_HEADER, JSON.stringify(workerClient(request)));
+    // The account behind a lobby socket, read once now, for its seat; as
+    // with the client, the Worker's word and never the caller's. A match
+    // socket shows no names, so it costs no read.
+    const name =
+      url.pathname === '/relay' ? await relayName(request, env) : undefined;
+    if (name !== undefined) headers.set(NAME_HEADER, encodeURIComponent(name));
+    else headers.delete(NAME_HEADER);
     const forwarded = new Request(request, {headers});
     if (url.pathname === '/relay') return lobby().fetch(forwarded);
     const match = ROOM_PATH.exec(url.pathname);

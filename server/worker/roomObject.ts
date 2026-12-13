@@ -109,7 +109,7 @@ export class RoomObject extends DurableObject<Env> {
     );
     room.createdMs = init.createdMs;
     for (const token of init.tokens) {
-      this.#table.addSeat(room, 'human', null, token);
+      this.#table.addSeat(room, 'human', null, undefined, token);
     }
     this.#table.startMatch(room);
     // Nobody is connected yet: the clients come over from the lobby next.

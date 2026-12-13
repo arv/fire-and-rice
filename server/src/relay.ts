@@ -16,6 +16,7 @@ import {
   defaultLobbyConfig,
   sanitizeLobbyConfig,
   type ClientLobbyMsg,
+  type LobbySeat,
   type SeatKind,
   type ServerLobbyMsg,
 } from '../../src/protocol/lobby.ts';
@@ -52,6 +53,10 @@ export interface Conn {
   readonly id: number;
   /** Where the socket came from, as logged with every action it takes. */
   readonly client: ClientFields;
+  /** The display name of the account behind the socket, as the host read
+   * it when the socket opened (the Worker, from the session cookie).
+   * Absent for a guest, and always on the Node server. */
+  readonly name?: string;
   readonly openedMs: number;
   /** Last time this socket asked for the room list (rate limiting). */
   lastListMs?: number;
@@ -160,8 +165,19 @@ export class Relay {
     this.#host = host;
   }
 
-  open(ws: RelaySocket, client: ClientFields, nowMs = Date.now()): Conn {
-    const conn: Conn = {ws, id: this.#nextConnId++, client, openedMs: nowMs};
+  open(
+    ws: RelaySocket,
+    client: ClientFields,
+    name?: string,
+    nowMs = Date.now(),
+  ): Conn {
+    const conn: Conn = {
+      ws,
+      id: this.#nextConnId++,
+      client,
+      openedMs: nowMs,
+      ...(name !== undefined ? {name} : {}),
+    };
     this.#conns.set(ws, conn);
     logEvent('connect', `ws #${conn.id} connected from ${client.ip}`, {
       conn: conn.id,
@@ -232,7 +248,11 @@ export class Relay {
   }
 
   #broadcastRoomState(room: Room): void {
-    const seats = room.seats.map(s => ({kind: s.kind, connected: s.connected}));
+    const seats = room.seats.map((s): LobbySeat => ({
+      kind: s.kind,
+      connected: s.connected,
+      ...(s.name !== undefined ? {name: s.name} : {}),
+    }));
     for (const s of room.seats) {
       if (s.connected && s.ws) {
         sendJson(s.ws, {
@@ -318,7 +338,7 @@ export class Relay {
           msg.open === false ? 'closed' : 'open',
           sanitizeLobbyConfig(defaultLobbyConfig(), msg.config),
         );
-        const seat = this.table.addSeat(room, 'human', ws);
+        const seat = this.table.addSeat(room, 'human', ws, conn.name);
         conn.room = room;
         conn.seat = seat;
         logEvent(
@@ -353,7 +373,7 @@ export class Relay {
         if (room.seats.length >= MAX_SEATS)
           throw new Error('That room is full.');
         this.#releaseRoom(conn);
-        const seat = this.table.addSeat(room, 'human', ws);
+        const seat = this.table.addSeat(room, 'human', ws, conn.name);
         conn.room = room;
         conn.seat = seat;
         logEvent(

@@ -13,12 +13,18 @@
 // `pnpm --dir server exec cf auth login`. CI deploys every push to main
 // that passes (.github/workflows/ci.yml) with an API token instead.
 //
+// A deploy first applies the accounts database's new migrations
+// (server/migrate.mjs), so the Worker never goes up ahead of its tables.
+// Migrations only ever add, so the Worker still running meanwhile is
+// unharmed.
+//
 // A deploy resets every running room object. Each one comes back from its
 // last snapshot (at most ten seconds old) and its players reconnect on their
 // own; see server/worker/roomObject.ts.
 import {execFileSync} from 'node:child_process';
 import {existsSync} from 'node:fs';
 import {join} from 'node:path';
+import {migrate} from '../../server/migrate.mjs';
 
 const root = join(import.meta.dirname, '../..');
 
@@ -34,6 +40,7 @@ const dirty = git('status', '--porcelain', '--untracked-files=no') !== '';
 const what = `Fire and Rice ${commit}${dirty ? ' with local changes' : ''}, built ${process.env.CI ? 'by CI' : 'locally'}`;
 
 const go = process.argv.includes('--go');
+if (go) migrate();
 execFileSync(
   'pnpm',
   ['exec', 'cf', 'deploy', ...(go ? ['--message', what] : ['--dry-run'])],

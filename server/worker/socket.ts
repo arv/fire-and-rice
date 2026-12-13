@@ -11,6 +11,12 @@ import type {Place} from './region.ts';
  * reached through the Worker, so the header is always its word. */
 export const CLIENT_HEADER = 'x-serf-client';
 
+/** The display name of the account behind a lobby socket, URI-encoded,
+ * handed to the lobby object in this header. Absent for a guest. Like
+ * CLIENT_HEADER, the Worker sets or deletes it on every socket. Kept out of
+ * the client fields, which are logged. */
+export const NAME_HEADER = 'x-serf-name';
+
 /** What the Worker knows about a client: Cloudflare's reading of the
  * request, never anything the client claimed about itself. */
 export interface WorkerClient extends ClientFields {
@@ -68,6 +74,17 @@ export function clientFromHeader(request: Request): WorkerClient {
     }
   }
   return {ip: 'unknown', ua: request.headers.get('user-agent') ?? ''};
+}
+
+/** The name an object was handed, if any. */
+export function nameFromHeader(request: Request): string | undefined {
+  const raw = request.headers.get(NAME_HEADER);
+  if (raw === null) return undefined;
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return undefined;
+  }
 }
 
 export function placeOf(client: WorkerClient): Place | undefined {
@@ -139,7 +156,11 @@ export function acceptRelaySocket(
   server.binaryType = 'arraybuffer';
   server.accept();
   const socket = new WorkerSocket(server);
-  const conn = relay.open(socket, clientFromHeader(request));
+  const conn = relay.open(
+    socket,
+    clientFromHeader(request),
+    nameFromHeader(request),
+  );
   server.addEventListener('message', event => {
     const data = event.data;
     relay.message(

@@ -114,3 +114,41 @@ describe('a frame off the wire', () => {
     expect(ws.closed).toBe(true);
   });
 });
+
+describe('names at the table', () => {
+  it('shows a signed-in player by name and a guest without one', () => {
+    const relay = new Relay(new RoomTable(), {
+      lobby: true,
+      begin: () => ({seats: []}),
+    });
+    const hostWs = socket();
+    const guestWs = socket();
+    const host = relay.open(hostWs, client, 'Kenji');
+    const guest = relay.open(guestWs, client);
+    relay.message(host, JSON.stringify({t: 'create', config: {ai: 1}}));
+    const code = (hostWs.said.at(-1) as {code: string}).code;
+    relay.message(guest, JSON.stringify({t: 'join', code}));
+    for (const ws of [hostWs, guestWs]) {
+      expect(ws.said.at(-1)).toMatchObject({
+        t: 'room',
+        seats: [
+          {kind: 'human', connected: true, name: 'Kenji'},
+          {kind: 'human', connected: true},
+        ],
+      });
+      const seats = (ws.said.at(-1) as {seats: object[]}).seats;
+      expect(seats[1]).not.toHaveProperty('name');
+    }
+    // The name goes with the seat when the host leaves and the guest moves
+    // up: nobody is shown under another's name.
+    relay.close(host);
+    expect(guestWs.said.at(-1)).toMatchObject({
+      t: 'room',
+      yourSeat: 0,
+      seats: [{kind: 'human', connected: true}],
+    });
+    expect(
+      (guestWs.said.at(-1) as {seats: object[]}).seats[0],
+    ).not.toHaveProperty('name');
+  });
+});

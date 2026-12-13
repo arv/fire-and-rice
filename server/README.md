@@ -63,12 +63,18 @@ The same relay (`src/relay.ts`) also runs on Cloudflare, in `worker/`:
   (`worker/region.ts`: the region that keeps the farthest player closest).
   `begin` tells the clients its id, and their match sockets go to
   `/relay/room/<id>`.
+- **Every request reaches the Worker first**, the game's files included, so
+  that page loads on workers.dev can be sent on to `fireandrice.app` (301,
+  path and query kept): the session cookie belongs to one host. The relay
+  and `/health` still answer on workers.dev, since a socket cannot follow a
+  redirect. Everything that is not the Worker's goes on to the static files.
 - **There is no SIGTERM.** A deploy resets every object with no warning, so
   a room object writes its match into its own storage every ten seconds and
   whenever a seat comes or goes, and comes back from that copy. An empty
   room is deleted by an alarm five minutes after its last player left.
 
 ```sh
+pnpm --dir server db:local              # once: the accounts tables, for cf dev
 pnpm --dir server worker                # cf dev on :8787, next to `pnpm dev`
 node tools/deploy/cloudflare.mjs        # check the bundle (after `pnpm build`)
 node tools/deploy/cloudflare.mjs --go   # deploy
@@ -90,6 +96,35 @@ declares that range. `cf` still bundles with Wrangler, which needs
 `wrangler.config.ts` for where the built game is. `pnpm --dir server
 worker:types` regenerates `.cloudflare/types` after a change to the config or
 to what `worker/index.ts` exports.
+
+### Accounts
+
+Signing in is optional (`../docs/login.md` is the design). The Worker answers
+`/auth/*` and `/api/*` (`worker/accountRoutes.ts`): Google's OAuth code flow
+with PKCE, sessions in an `__Host-session` cookie, and display names. They
+live in a D1 database, `DB`, whose id is in `database.json` and whose tables
+are `migrations/`. `node migrate.mjs` applies what the database has not had
+yet; the deploy script runs it before every deploy, so the Worker never goes
+up ahead of its tables. Only ever add a migration; never edit one that ran.
+
+The Google client's ID is `GOOGLE_CLIENT_ID` in `cloudflare.config.ts`; its
+secret is the Worker secret `GOOGLE_CLIENT_SECRET`
+(`pnpm exec cf workers secrets update GOOGLE_CLIENT_SECRET --worker
+fire-and-rice`). With either missing, the start screen offers no sign-in and
+nothing else changes. For `cf dev`, put both in `server/.dev.vars` (ignored by
+git):
+
+```sh
+GOOGLE_CLIENT_ID=…apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=…
+```
+
+`pnpm --dir server worker` runs cf dev with `--local-upstream
+localhost:8787`: otherwise the Worker sees its requests as
+`http://fireandrice.app`, and Google would be sent back there instead of to
+`http://localhost:8787/auth/google/callback`. Accounts need the page and the
+Worker on one origin, so sign in on `http://localhost:8787` (a build in
+`../dist`), not on Vite's port.
 
 Not ported yet: the replay shelf (`/api/`, off during the rebuild anyway)
 and the `page_view` line, which the Node server writes when it serves the

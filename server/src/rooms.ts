@@ -68,6 +68,9 @@ export const SOCKET_OPEN = 1;
 export interface Seat {
   playerId: number;
   kind: SeatKind;
+  /** The display name of the account sitting here; absent for a guest
+   * and a computer. */
+  name?: string;
   token: string;
   ws: SeatSocket | null;
   lastSeq: number;
@@ -477,11 +480,13 @@ export class RoomTable {
     room: Room,
     kind: SeatKind,
     ws: SeatSocket | null,
+    name?: string,
     token: string = crypto.randomUUID(),
   ): Seat {
     const seat: Seat = {
       playerId: room.seats.length,
       kind,
+      ...(name !== undefined ? {name} : {}),
       token,
       ws,
       lastSeq: -1,
