@@ -65,7 +65,7 @@ const near = results.filter(
 console.log(`oracles share ${k}/${n}: ${results.length} mutants judged`);
 if (near.length > 0) {
   console.error(
-    `${near[0].id} is within ${n} of the limit of ${LIMIT} mutants a source: raise LIMIT in tools/oracles/shard.mjs.`,
+    `${near[0].id} is within ${n} of the limit of ${LIMIT} mutants per source: raise LIMIT in tools/oracles/shard.mjs.`,
   );
   process.exit(1);
 }
