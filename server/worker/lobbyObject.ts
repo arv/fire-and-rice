@@ -5,14 +5,17 @@
  * in the region nearest the players. The relay is the Node server's; only
  * what 'start' does differs.
  *
- * It keeps nothing in storage. A gathering table is a few people looking
+ * It keeps no table in storage. A gathering table is a few people looking
  * at a settings screen, and a deploy that resets the lobby sends them back
  * to the start screen, as a Node restart always has; the matches already
- * playing are in their own objects and carry on.
+ * playing are in their own objects and carry on. What it does keep is
+ * which rooms each account has sockets in (accountRooms.ts), so that
+ * signing out closes them all.
  */
 import {DurableObject, exports} from 'cloudflare:workers';
-import {Relay, type Begun, type Conn} from '../src/relay.ts';
+import {Relay, type Begun, type Conn, type SocketsOf} from '../src/relay.ts';
 import {RoomTable, type Room} from '../src/rooms.ts';
+import {AccountRooms} from './accountRooms.ts';
 import {pickRegion, type Place} from './region.ts';
 import type {RoomInit} from './roomObject.ts';
 import {acceptRelaySocket, placeOf, type WorkerClient} from './socket.ts';
@@ -23,6 +26,7 @@ export class LobbyObject extends DurableObject<Env> {
     lobby: true,
     begin: (room, conns) => this.#handOver(room, conns),
   });
+  readonly #rooms = new AccountRooms(this.ctx.storage);
 
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get('upgrade') !== 'websocket') {
@@ -34,6 +38,25 @@ export class LobbyObject extends DurableObject<Env> {
   /** For /health. */
   stats(): ReturnType<RoomTable['serverStats']> {
     return this.#table.serverStats();
+  }
+
+  /** An account opened a socket to a match room (the Worker says so). */
+  async enter(userId: string, route: string): Promise<void> {
+    await this.#rooms.enter(userId, route, Date.now());
+  }
+
+  /** Close the sockets of an account, or of one session of it: here, and
+   * in every room it has been in lately. */
+  async closeSockets(of: SocketsOf): Promise<void> {
+    this.#relay.closeSockets(of);
+    const routes = await this.#rooms.rooms(of.userId, Date.now());
+    await Promise.all(
+      routes.map(route =>
+        exports.RoomObject.get(
+          exports.RoomObject.idFromString(route),
+        ).closeSockets(of),
+      ),
+    );
   }
 
   /** Create the match's own object near the table, and give it the table. */

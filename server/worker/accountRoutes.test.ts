@@ -1,8 +1,9 @@
 import {describe, expect, it} from 'vitest';
 import type {Me, NameCheck} from '../../src/protocol/account.ts';
+import type {SocketsOf} from '../src/relay.ts';
 import {accountRoute, type AccountEnv} from './accountRoutes.ts';
 import {NAME_HOLD_MS, SIGNUP_COOKIE, SIGNUP_MS} from './accounts.ts';
-import {base64url, SESSION_COOKIE} from './session.ts';
+import {base64url, hashToken, SESSION_COOKIE} from './session.ts';
 import {TestD1} from './testD1.ts';
 
 const ORIGIN = 'https://fireandrice.app';
@@ -496,6 +497,54 @@ describe('signing in again', () => {
     );
     expect(count(db, 'sessions')).toBe(0);
     expect(await me(env, cookie)).toEqual({signedIn: false, canSignIn: true});
+  });
+
+  it('signs out: that session’s sockets are closed, once its row is gone', async () => {
+    const {db, env} = setUp();
+    const cookie = await signIn(env, 'g1');
+    await signIn(env, 'g1'); // another device, another session
+    const asked: {of: SocketsOf; sessions: number}[] = [];
+    const logout = (closeSockets: (of: SocketsOf) => Promise<void>) =>
+      accountRoute(
+        new Request(`${ORIGIN}/auth/logout`, {
+          method: 'POST',
+          headers: {cookie, origin: ORIGIN},
+        }),
+        env,
+        {closeSockets},
+      );
+    const res = await logout(async of => {
+      asked.push({of, sessions: count(db, 'sessions')});
+    });
+    expect(res!.status).toBe(204);
+    const session = await hashToken(cookie.split('=')[1]!);
+    const userId = (
+      db.sqlite.prepare('SELECT id FROM users').get() as {id: string}
+    ).id;
+    expect(asked).toEqual([{of: {userId, session}, sessions: 1}]);
+    // An ended session has no sockets left to close.
+    expect(
+      (await logout(async of => void asked.push({of, sessions: -1})))!.status,
+    ).toBe(204);
+    expect(asked).toHaveLength(1);
+  });
+
+  it('signs out even when the sockets cannot be reached', async () => {
+    const {db, env} = setUp();
+    const cookie = await signIn(env, 'g1');
+    const res = await accountRoute(
+      new Request(`${ORIGIN}/auth/logout`, {
+        method: 'POST',
+        headers: {cookie, origin: ORIGIN},
+      }),
+      env,
+      {
+        closeSockets: () => Promise.reject(new Error('lobby away')),
+      },
+    );
+    expect(res!.status).toBe(204);
+    expect(res!.headers.get('set-cookie')).toMatch(/^__Host-session=;/);
+    expect(count(db, 'sessions')).toBe(0);
   });
 
   it('sends the cookie again when using the session renewed it', async () => {

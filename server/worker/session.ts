@@ -89,6 +89,8 @@ export async function createSession(
 export interface Session {
   userId: string;
   name: string;
+  /** The SHA-256 of the cookie's token: the session's key. */
+  tokenHash: string;
   /** The session was pushed back out: send the cookie again, so the
    * browser's copy lasts as long. */
   renewed: boolean;
@@ -127,15 +129,17 @@ export async function readSession(
       .bind(now + SESSION_MS, hash)
       .run();
   }
-  return {userId: row.userId, name: row.name, renewed};
+  return {userId: row.userId, name: row.name, tokenHash: hash, renewed};
 }
 
+/** End a session. Answers the account it was of, if it was one. */
 export async function deleteSession(
   db: D1Database,
   tokenHash: string,
-): Promise<void> {
-  await db
-    .prepare('DELETE FROM sessions WHERE token_hash = ?')
+): Promise<string | null> {
+  const row = await db
+    .prepare('DELETE FROM sessions WHERE token_hash = ? RETURNING user_id')
     .bind(tokenHash)
-    .run();
+    .first<{user_id: string}>();
+  return row?.user_id ?? null;
 }

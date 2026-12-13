@@ -22,7 +22,7 @@
 import {DurableObject} from 'cloudflare:workers';
 import type {LobbyConfig, SeatKind} from '../../src/protocol/lobby.ts';
 import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
-import {logMatchStart, Relay} from '../src/relay.ts';
+import {logMatchStart, Relay, type SocketsOf} from '../src/relay.ts';
 import {
   roomFromRecord,
   roomToRecord,
@@ -131,6 +131,12 @@ export class RoomObject extends DurableObject<Env> {
     // answered, with the relay's own refusal: the client's rejoin finds
     // no seat and is told the match is over.
     return acceptRelaySocket(request, this.#relay);
+  }
+
+  /** Close the sockets of an account, or of one session of it, at sign-out
+   * (the lobby asks). Their seats wait, as for any socket gone. */
+  closeSockets(of: SocketsOf): void {
+    this.#relay.closeSockets(of);
   }
 
   /** The countdown on an empty table. */

@@ -3,7 +3,7 @@
  * the Worker tells its objects about the client behind one.
  */
 import type {ClientFields} from '../src/event.ts';
-import type {Conn, Relay, RelaySocket} from '../src/relay.ts';
+import type {Conn, ConnAccount, Relay, RelaySocket} from '../src/relay.ts';
 import type {Place} from './region.ts';
 
 /** The client as the Worker saw it, handed to an object in this header. The
@@ -11,11 +11,16 @@ import type {Place} from './region.ts';
  * reached through the Worker, so the header is always its word. */
 export const CLIENT_HEADER = 'x-serf-client';
 
-/** The display name of the account behind a lobby socket, URI-encoded,
- * handed to the lobby object in this header. Absent for a guest. Like
- * CLIENT_HEADER, the Worker sets or deletes it on every socket. Kept out of
- * the client fields, which are logged. */
-export const NAME_HEADER = 'x-serf-name';
+/** The account behind a socket (ConnAccount), as URI-encoded JSON, handed
+ * to an object in this header: the seat's name, and what signing out finds
+ * the socket by. Absent for a guest. Like CLIENT_HEADER, the Worker sets or
+ * deletes it on every socket. Kept out of the client fields, which are
+ * logged. */
+export const ACCOUNT_HEADER = 'x-serf-account';
+
+export function accountHeader(account: ConnAccount): string {
+  return encodeURIComponent(JSON.stringify(account));
+}
 
 /** What the Worker knows about a client: Cloudflare's reading of the
  * request, never anything the client claimed about itself. */
@@ -76,15 +81,24 @@ export function clientFromHeader(request: Request): WorkerClient {
   return {ip: 'unknown', ua: request.headers.get('user-agent') ?? ''};
 }
 
-/** The name an object was handed, if any. */
-export function nameFromHeader(request: Request): string | undefined {
-  const raw = request.headers.get(NAME_HEADER);
+/** The account an object was handed, if any. */
+export function accountFromHeader(request: Request): ConnAccount | undefined {
+  const raw = request.headers.get(ACCOUNT_HEADER);
   if (raw === null) return undefined;
   try {
-    return decodeURIComponent(raw);
+    const {userId, session, name} = JSON.parse(
+      decodeURIComponent(raw),
+    ) as Partial<ConnAccount>;
+    if (
+      typeof userId === 'string' &&
+      typeof session === 'string' &&
+      typeof name === 'string'
+    )
+      return {userId, session, name};
   } catch {
-    return undefined;
+    // A guest, then.
   }
+  return undefined;
 }
 
 export function placeOf(client: WorkerClient): Place | undefined {
@@ -159,7 +173,7 @@ export function acceptRelaySocket(
   const conn = relay.open(
     socket,
     clientFromHeader(request),
-    nameFromHeader(request),
+    accountFromHeader(request),
   );
   server.addEventListener('message', event => {
     const data = event.data;

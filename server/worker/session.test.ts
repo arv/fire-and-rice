@@ -4,6 +4,7 @@ import {
   SESSION_MS,
   clearSessionCookie,
   createSession,
+  deleteSession,
   hashToken,
   randomToken,
   readCookie,
@@ -101,6 +102,7 @@ describe('sessions in D1', () => {
     expect(await readSession(db.d1, withCookie(cookie), T0 + 1)).toEqual({
       userId: 'u1',
       name: 'Kenji',
+      tokenHash: await hashToken(token),
       renewed: false,
     });
     expect(
@@ -141,5 +143,19 @@ describe('sessions in D1', () => {
     const req = withCookie(`${SESSION_COOKIE}=${token}`);
     expect(await readSession(db.d1, req, T0 + SESSION_MS)).toBe(null);
     expect(db.sqlite.prepare('SELECT * FROM sessions').all()).toEqual([]);
+  });
+});
+
+describe('ending a session', () => {
+  it('answers whose it was, once', async () => {
+    const db = new TestD1();
+    newUser(db);
+    const token = await createSession(db.d1, 'u1', T0);
+    const hash = await hashToken(token);
+    expect(await deleteSession(db.d1, hash)).toBe('u1');
+    expect(await deleteSession(db.d1, hash)).toBe(null);
+    expect(
+      await readSession(db.d1, withCookie(`${SESSION_COOKIE}=${token}`), T0),
+    ).toBe(null);
   });
 });

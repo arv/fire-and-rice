@@ -5,6 +5,7 @@ import {
   MAX_CLIENT_FRAME,
   Relay,
   type Begun,
+  type ConnAccount,
   type RelaySocket,
 } from './relay.ts';
 import {RoomTable, SOCKET_OPEN} from './rooms.ts';
@@ -37,6 +38,10 @@ function socket(): Fake {
 }
 
 const client = {ip: '127.0.0.1', ua: 'test'};
+
+function account(userId: string, session: string, name = userId): ConnAccount {
+  return {userId, session, name};
+}
 
 /** A lobby whose 'start' hands the table to somewhere else, and answers
  * only when the test says so. */
@@ -123,7 +128,7 @@ describe('names at the table', () => {
     });
     const hostWs = socket();
     const guestWs = socket();
-    const host = relay.open(hostWs, client, 'Kenji');
+    const host = relay.open(hostWs, client, account('u1', 's1', 'Kenji'));
     const guest = relay.open(guestWs, client);
     relay.message(host, JSON.stringify({t: 'create', config: {ai: 1}}));
     const code = (hostWs.said.at(-1) as {code: string}).code;
@@ -150,5 +155,100 @@ describe('names at the table', () => {
     expect(
       (guestWs.said.at(-1) as {seats: object[]}).seats[0],
     ).not.toHaveProperty('name');
+  });
+});
+
+describe('signing out', () => {
+  function lobby(): Relay {
+    return new Relay(new RoomTable(), {
+      lobby: true,
+      begin: () => ({seats: []}),
+    });
+  }
+
+  it('closes that session’s sockets at a gathering table, and takes their chairs', () => {
+    const relay = lobby();
+    const hostWs = socket();
+    const otherTabWs = socket();
+    const otherDeviceWs = socket();
+    const guestWs = socket();
+    const host = relay.open(hostWs, client, account('u1', 's1', 'Kenji'));
+    const otherTab = relay.open(otherTabWs, client, account('u1', 's1'));
+    relay.open(otherDeviceWs, client, account('u1', 's2'));
+    const guest = relay.open(guestWs, client);
+    relay.message(host, JSON.stringify({t: 'create', config: {ai: 1}}));
+    const code = (hostWs.said.at(-1) as {code: string}).code;
+    relay.message(guest, JSON.stringify({t: 'join', code}));
+    expect(relay.closeSockets({userId: 'u1', session: 's1'})).toBe(2);
+    expect(
+      [hostWs, otherTabWs, otherDeviceWs, guestWs].map(w => w.closed),
+    ).toEqual([true, true, false, false]);
+    // The guest is the table now, and nobody is shown under the name.
+    expect(guestWs.said.at(-1)).toMatchObject({
+      t: 'room',
+      yourSeat: 0,
+      seats: [{kind: 'human', connected: true}],
+    });
+    expect(
+      (guestWs.said.at(-1) as {seats: object[]}).seats[0],
+    ).not.toHaveProperty('name');
+    // The socket's own close event, when it comes, changes nothing more.
+    const heard = guestWs.said.length;
+    relay.close(host);
+    relay.close(otherTab);
+    expect(guestWs.said).toHaveLength(heard);
+    expect(relay.table.getRoom(code)?.seats).toHaveLength(1);
+    // Closed once: a second sign-out finds nothing.
+    expect(relay.closeSockets({userId: 'u1', session: 's1'})).toBe(0);
+  });
+
+  it('closes every session’s sockets when no session is named', () => {
+    const relay = lobby();
+    const sockets = [socket(), socket(), socket()];
+    relay.open(sockets[0]!, client, account('u1', 's1'));
+    relay.open(sockets[1]!, client, account('u1', 's2'));
+    relay.open(sockets[2]!, client, account('u2', 's3'));
+    expect(relay.closeSockets({userId: 'u1'})).toBe(2);
+    expect(sockets.map(w => w.closed)).toEqual([true, true, false]);
+  });
+
+  it('leaves a seat in a match as a disconnected guest, for its token to take back', () => {
+    const table = new RoomTable();
+    const room = table.createRoom(
+      'closed',
+      {ai: 0, seed: 1, difficulty: 'normal'},
+      'ROOMA',
+    );
+    table.addSeat(room, 'human', null, undefined, 'token-a');
+    table.addSeat(room, 'human', null, undefined, 'token-b');
+    table.startMatch(room);
+    const relay = new Relay(table, {
+      lobby: false,
+      begin() {
+        throw new Error('no');
+      },
+    });
+    const aWs = socket();
+    const bWs = socket();
+    const a = relay.open(aWs, client, account('u1', 's1'));
+    const b = relay.open(bWs, client);
+    relay.message(a, JSON.stringify({t: 'rejoin', token: 'token-a'}));
+    relay.message(b, JSON.stringify({t: 'rejoin', token: 'token-b'}));
+    expect(relay.closeSockets({userId: 'u1', session: 's1'})).toBe(1);
+    expect(aWs.closed).toBe(true);
+    expect(room.seats[0]).toMatchObject({connected: false, ws: null});
+    expect(bWs.said.at(-1)).toMatchObject({
+      t: 'peer',
+      playerId: 0,
+      connected: false,
+    });
+    // Signed out, the same browser comes back to its seat as a guest.
+    const againWs = socket();
+    const again = relay.open(againWs, client);
+    relay.message(again, JSON.stringify({t: 'rejoin', token: 'token-a'}));
+    expect(againWs.said.find(m => m.t === 'rejoined')).toMatchObject({
+      playerId: 0,
+    });
+    expect(room.seats[0]).toMatchObject({connected: true});
   });
 });

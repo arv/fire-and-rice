@@ -15,11 +15,16 @@
  * about a client (socket.ts) is the only account of it they get.
  */
 import {exports} from 'cloudflare:workers';
-import {accountRoute, relayName} from './accountRoutes.ts';
+import {accountRoute, relayAccount} from './accountRoutes.ts';
 import {LobbyObject} from './lobbyObject.ts';
 import {HOME, movedHome, relayOriginAllowed} from './origin.ts';
 import {RoomObject} from './roomObject.ts';
-import {CLIENT_HEADER, NAME_HEADER, workerClient} from './socket.ts';
+import {
+  ACCOUNT_HEADER,
+  CLIENT_HEADER,
+  accountHeader,
+  workerClient,
+} from './socket.ts';
 
 export {LobbyObject, RoomObject};
 
@@ -30,7 +35,7 @@ function lobby(): DurableObjectStub<LobbyObject> {
 }
 
 export default {
-  async fetch(request, env): Promise<Response> {
+  async fetch(request, env, ctx): Promise<Response> {
     const url = new URL(request.url);
     if (movedHome(url)) {
       return Response.redirect(HOME + url.pathname + url.search, 301);
@@ -39,7 +44,11 @@ export default {
       return Response.json({ok: true, lobby: await lobby().stats()});
     }
     if (url.pathname !== '/relay' && !url.pathname.startsWith('/relay/')) {
-      return (await accountRoute(request, env)) ?? env.ASSETS.fetch(request);
+      return (
+        (await accountRoute(request, env, {
+          closeSockets: of => lobby().closeSockets(of),
+        })) ?? env.ASSETS.fetch(request)
+      );
     }
     if (request.headers.get('upgrade') !== 'websocket') {
       return new Response('expected a websocket', {status: 426});
@@ -51,13 +60,13 @@ export default {
     }
     const headers = new Headers(request.headers);
     headers.set(CLIENT_HEADER, JSON.stringify(workerClient(request)));
-    // The account behind a lobby socket, read once now, for its seat; as
-    // with the client, the Worker's word and never the caller's. A match
-    // socket shows no names, so it costs no read.
-    const name =
-      url.pathname === '/relay' ? await relayName(request, env) : undefined;
-    if (name !== undefined) headers.set(NAME_HEADER, encodeURIComponent(name));
-    else headers.delete(NAME_HEADER);
+    // The account behind the socket, read once now: the lobby seats it by
+    // name, and signing out finds it by its session. As with the client,
+    // the Worker's word and never the caller's. A guest has no cookie, so
+    // costs no read.
+    const account = await relayAccount(request, env);
+    if (account) headers.set(ACCOUNT_HEADER, accountHeader(account));
+    else headers.delete(ACCOUNT_HEADER);
     const forwarded = new Request(request, {headers});
     if (url.pathname === '/relay') return lobby().fetch(forwarded);
     const match = ROOM_PATH.exec(url.pathname);
@@ -69,6 +78,9 @@ export default {
       // Not an id this namespace ever made.
       return new Response('no such room', {status: 404});
     }
+    // The lobby keeps where an account plays, for signing out to reach;
+    // the socket does not wait for it.
+    if (account) ctx.waitUntil(lobby().enter(account.userId, id.toString()));
     return exports.RoomObject.get(id).fetch(forwarded);
   },
 } satisfies ExportedHandler<Env>;

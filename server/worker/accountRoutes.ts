@@ -14,6 +14,7 @@
  * cross-site request nothing to ride on.
  */
 import type {Me, NameCheck, SignedUp} from '../../src/protocol/account.ts';
+import type {ConnAccount, SocketsOf} from '../src/relay.ts';
 import {
   SIGNUP_COOKIE,
   SIGNUP_MS,
@@ -56,11 +57,15 @@ export interface AccountEnv {
   NAME_LIMIT: RateLimit;
 }
 
-/** What tests swap: the clock, the dice and the way out to Google. */
+/** What the Worker hands in, and tests swap: the clock, the dice, the way
+ * out to Google, and the way to the relay's sockets. */
 export interface AccountDeps {
   now?: number;
   random?: Random;
   fetch?: typeof fetch;
+  /** Close the relay sockets of a session that has just ended (the lobby
+   * object's, which reaches the rooms). */
+  closeSockets?: (of: SocketsOf) => Promise<void>;
 }
 
 const NO_STORE = {'cache-control': 'no-store'};
@@ -175,7 +180,19 @@ export async function accountRoute(
 
   if (path === '/auth/logout' && method === 'POST') {
     const token = readCookie(request, SESSION_COOKIE);
-    if (token) await deleteSession(db, await hashToken(token));
+    if (token) {
+      const session = await hashToken(token);
+      // The row goes first, so no socket opened from now on is the
+      // session's; then those already open are closed.
+      const userId = await deleteSession(db, session);
+      if (userId !== null && deps.closeSockets) {
+        try {
+          await deps.closeSockets({userId, session});
+        } catch (err) {
+          console.log(`[auth] sockets not closed at sign-out: ${String(err)}`);
+        }
+      }
+    }
     return new Response(null, {
       status: 204,
       headers: {'set-cookie': clearSessionCookie(), ...NO_STORE},
@@ -246,14 +263,17 @@ export async function accountRoute(
   return json({error: 'no such route'}, 404);
 }
 
-/** The display name of the player behind a relay socket's request, read
- * once as the socket opens. Never fails the socket: a guest, then. */
-export async function relayName(
+/** The account behind a relay socket's request, read once as the socket
+ * opens. Never fails the socket: a guest, then. */
+export async function relayAccount(
   request: Request,
   env: AccountEnv,
-): Promise<string | undefined> {
+): Promise<ConnAccount | undefined> {
   try {
-    return (await readSession(env.DB, request, Date.now(), false))?.name;
+    const session = await readSession(env.DB, request, Date.now(), false);
+    return session
+      ? {userId: session.userId, session: session.tokenHash, name: session.name}
+      : undefined;
   } catch (err) {
     console.log(`[auth] session unreadable at the relay: ${String(err)}`);
     return undefined;

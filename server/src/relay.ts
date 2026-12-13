@@ -43,6 +43,24 @@ export interface RelaySocket extends SeatSocket {
   close(): void;
 }
 
+/** The account behind a socket, as the host read it from the session
+ * cookie when the socket opened (the Worker's; never on the Node server). */
+export interface ConnAccount {
+  userId: string;
+  /** The SHA-256 of the session's token, as `sessions` keys it. */
+  session: string;
+  /** The display name, for the seat. */
+  name: string;
+}
+
+/** Which sockets to close: an account's, or only one session's of it. */
+export interface SocketsOf {
+  userId: string;
+  /** Only this session's sockets (signing out); every session's if absent
+   * (the account's deletion). */
+  session?: string;
+}
+
 /** One client connection and what it holds. */
 export interface Conn {
   readonly ws: RelaySocket;
@@ -53,10 +71,8 @@ export interface Conn {
   readonly id: number;
   /** Where the socket came from, as logged with every action it takes. */
   readonly client: ClientFields;
-  /** The display name of the account behind the socket, as the host read
-   * it when the socket opened (the Worker, from the session cookie).
-   * Absent for a guest, and always on the Node server. */
-  readonly name?: string;
+  /** Absent for a guest, and always on the Node server. */
+  readonly account?: ConnAccount;
   readonly openedMs: number;
   /** Last time this socket asked for the room list (rate limiting). */
   lastListMs?: number;
@@ -159,6 +175,8 @@ export class Relay {
   /** The connection behind each socket, so the host can read what each
    * client at a starting table said about itself. */
   readonly #conns = new WeakMap<SeatSocket, Conn>();
+  /** The connections not yet closed. */
+  readonly #open = new Set<Conn>();
 
   constructor(table: RoomTable, host: RelayHost) {
     this.table = table;
@@ -168,7 +186,7 @@ export class Relay {
   open(
     ws: RelaySocket,
     client: ClientFields,
-    name?: string,
+    account?: ConnAccount,
     nowMs = Date.now(),
   ): Conn {
     const conn: Conn = {
@@ -176,9 +194,10 @@ export class Relay {
       id: this.#nextConnId++,
       client,
       openedMs: nowMs,
-      ...(name !== undefined ? {name} : {}),
+      ...(account !== undefined ? {account} : {}),
     };
     this.#conns.set(ws, conn);
+    this.#open.add(conn);
     logEvent('connect', `ws #${conn.id} connected from ${client.ip}`, {
       conn: conn.id,
       ...client,
@@ -203,7 +222,10 @@ export class Relay {
     }
   }
 
+  /** A socket gone, once: a close the relay made itself is not undone
+   * again when the socket's own close event follows. */
   close(conn: Conn): void {
+    if (!this.#open.delete(conn)) return;
     const {room, seat, ws} = conn;
     logEvent('disconnect', `ws #${conn.id} closed`, {
       conn: conn.id,
@@ -237,6 +259,24 @@ export class Relay {
     }
     this.table.deleteRoomIfDead(room);
     this.#host.seatsChanged?.(room);
+  }
+
+  /**
+   * Close the sockets of an account, or of one of its sessions, as though
+   * each had gone: a gathering table loses the chair, a match keeps the
+   * seat for whoever comes back with its token. Answers how many closed.
+   */
+  closeSockets(of: SocketsOf): number {
+    let closed = 0;
+    for (const conn of this.#open) {
+      const account = conn.account;
+      if (account?.userId !== of.userId) continue;
+      if (of.session !== undefined && account.session !== of.session) continue;
+      conn.ws.close();
+      this.close(conn);
+      closed++;
+    }
+    return closed;
   }
 
   #refuse(conn: Conn, err: unknown): void {
@@ -338,7 +378,7 @@ export class Relay {
           msg.open === false ? 'closed' : 'open',
           sanitizeLobbyConfig(defaultLobbyConfig(), msg.config),
         );
-        const seat = this.table.addSeat(room, 'human', ws, conn.name);
+        const seat = this.table.addSeat(room, 'human', ws, conn.account?.name);
         conn.room = room;
         conn.seat = seat;
         logEvent(
@@ -373,7 +413,7 @@ export class Relay {
         if (room.seats.length >= MAX_SEATS)
           throw new Error('That room is full.');
         this.#releaseRoom(conn);
-        const seat = this.table.addSeat(room, 'human', ws, conn.name);
+        const seat = this.table.addSeat(room, 'human', ws, conn.account?.name);
         conn.room = room;
         conn.seat = seat;
         logEvent(
