@@ -35,12 +35,10 @@
 
   /* The materials are the match's (print-tokens.css), but for what the
      indigo block wants of its own: a plate is the block, cut with a paper
-     line; a way in is a larger card; what is chosen is vermilion; and a
-     title's second printing is bolder on the dark. */
+     line; what is chosen is vermilion; and a title's second printing is
+     bolder on the dark. */
   --plate: var(--plate-indigo);
   --cut: url('./art/print/cut.svg') 12 / 12px / 0 round;
-  --card-lg: url('./art/print/card-lg.svg') 14 / 14px / 0 stretch;
-  --card-lg-lit: url('./art/print/card-lg-lit.svg') 14 / 14px / 0 stretch;
   --leaf-fill: linear-gradient(#cb4a31, #b93c26);
   --emboss: 1px 1px 0 rgb(196 67 43 / 0.8);
 
@@ -308,11 +306,12 @@
         max(calc(var(--rim) + var(--frame)), var(--safe-bottom))
         max(calc(var(--rim) + var(--pad)), var(--safe-left));
 
-      /* The page is only as wide as the sheet, so that what scrolls is
-         scrolled at its edge. */
+      /* The page ends at the frame's inner line, so that what scrolls is
+         scrolled there and a scroll bar does not lie on the band. */
       @media (width >= 820px) and (height > 540px) {
-        width: calc(var(--rim) + var(--sheet-width));
-        padding-right: var(--pad);
+        --to-line: 18px;
+        width: calc(var(--rim) + var(--sheet-width) - var(--to-line));
+        padding-right: calc(var(--pad) - var(--to-line));
       }
 
       @media (height <= 540px) {
@@ -320,11 +319,12 @@
       }
     }
 
-    h1 {
+    /* The page's title, not the settings dialog's. */
+    > .page h1 {
       position: relative;
       justify-self: start;
       width: fit-content;
-      font-size: clamp(28px, 8vw, 46px);
+      font-size: clamp(24px, 7.5vw, 46px);
       font-weight: 800;
       color: var(--ink);
       text-shadow: none;
@@ -351,6 +351,10 @@
 
       &:has(.nobori) {
         column-gap: 22px;
+
+        @media (width < 480px) {
+          column-gap: 14px;
+        }
       }
     }
 
@@ -439,8 +443,9 @@
       }
     }
 
+    /* In the paper's ink, also round a button whose own ink is paper. */
     > .page button:focus-visible {
-      outline-color: var(--ink);
+      outline-color: var(--ink-on-paper);
     }
 
     > .page button:where(.info) {
@@ -526,11 +531,12 @@
       padding-top: 28px;
       border-top: var(--rule);
 
+      /* A name too long for a narrow phone takes a second line. */
       button {
-        height: 48px;
+        min-height: 48px;
+        height: auto;
         font-size: 18px;
         font-weight: 600;
-        white-space: nowrap;
 
         @media (width < 480px) {
           padding-inline: 4px;
@@ -564,6 +570,14 @@
 
     > .page :is(input, select):focus-visible {
       outline-color: var(--ink);
+    }
+
+    /* A select's list is printed on the paper too, so that the inks it
+       takes from the sheet show on it. */
+    > .page select::picker(select) {
+      color: var(--ink);
+      background: var(--sheet);
+      border: 1px solid var(--edge);
     }
 
     > .page .open-games {
