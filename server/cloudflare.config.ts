@@ -16,6 +16,11 @@ export default defineConfig({
     compatibilityFlags: ['nodejs_compat'],
     entrypoint,
     observability: {enabled: true},
+    // Named here so each deploy keeps the domain on this Worker. The game finds
+    // its relay on whatever host served the page, so no client change follows.
+    domains: ['fireandrice.app'],
+    // Naming a domain turns workers.dev off by default; keep the old links up.
+    workersDev: true,
     assets: {
       notFoundHandling: 'single-page-application',
       // Everything else is a file of the game, served without the Worker.
