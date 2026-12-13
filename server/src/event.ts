@@ -38,7 +38,7 @@ export type LogEvent =
 export type LogFields = Record<string, unknown>;
 
 /** One line on stdout, in Node and in a Worker alike (whose console is
- * what `wrangler tail` and the dashboard's logs read). */
+ * what `cf` tails and the dashboard's logs read). */
 const stdout = (line: string): void => console.log(line);
 
 /** Swappable for tests; production writes to stdout. */

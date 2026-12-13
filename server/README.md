@@ -69,13 +69,27 @@ The same relay (`src/relay.ts`) also runs on Cloudflare, in `worker/`:
   room is deleted by an alarm five minutes after its last player left.
 
 ```sh
-pnpm --dir server worker                # wrangler dev on :8787, next to `pnpm dev`
+pnpm --dir server worker                # cf dev on :8787, next to `pnpm dev`
 node tools/deploy/cloudflare.mjs        # check the bundle (after `pnpm build`)
 node tools/deploy/cloudflare.mjs --go   # deploy
 ```
 
-`pnpm --dir server worker:types` regenerates `worker/worker-configuration.d.ts`
-after a change to `wrangler.jsonc`.
+CI deploys the newest push to `main` whose jobs all pass: the `deploy` job in
+`.github/workflows/ci.yml` ships the build the `check` job made. A run whose
+commit is no longer `main`'s tip when it gets to deploy stands down, so `main`
+never goes back to an older build. It needs two
+repository secrets: `CLOUDFLARE_API_TOKEN`, a token made from the "Edit
+Cloudflare Workers" template and limited to the account, and
+`CLOUDFLARE_ACCOUNT_ID`. Railway is still deployed by hand.
+
+The Worker is configured in `cloudflare.config.ts` and driven with Cloudflare's
+`cf` CLI (`pnpm --dir server exec cf auth login` once per machine before the
+first deploy). `cf` supports only the even Node lines, from 22.23, 24.22 and
+26.12 on, narrower than the game's own Node 23 or later, so this package
+declares that range. `cf` still bundles with Wrangler, which needs
+`wrangler.config.ts` for where the built game is. `pnpm --dir server
+worker:types` regenerates `.cloudflare/types` after a change to the config or
+to what `worker/index.ts` exports.
 
 Not ported yet: the replay shelf (`/api/`, off during the rebuild anyway)
 and the `page_view` line, which the Node server writes when it serves the
