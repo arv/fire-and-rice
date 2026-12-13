@@ -54,6 +54,16 @@ CREATE TABLE name_holds (
   until      INTEGER NOT NULL
 );
 
+-- A first Google sign-in that has not chosen a name yet. The user row is made
+-- only when the name is, so every user has one. Rows expire after 30 min.
+CREATE TABLE signups (
+  token_hash TEXT PRIMARY KEY,            -- SHA-256 of a random token in a short cookie
+  kind       TEXT NOT NULL,               -- 'google'
+  subject    TEXT NOT NULL,               -- Google `sub`
+  return_to  TEXT NOT NULL,               -- the validated path to land on afterwards
+  expires_at INTEGER NOT NULL
+);
+
 -- One row per way to sign in: a Google identity now, passkeys later.
 CREATE TABLE credentials (
   id           TEXT PRIMARY KEY,
@@ -99,8 +109,9 @@ CREATE TABLE files (
   name       TEXT NOT NULL,               -- the OPFS name it was uploaded under, for display
   size       INTEGER NOT NULL,
   meta       TEXT,                        -- the head a list row shows
+  state      TEXT NOT NULL,               -- 'uploading' | 'ready' | 'deleting' | 'deleted'
   created_at INTEGER NOT NULL,
-  deleted_at INTEGER,                     -- tombstone, so other devices delete too
+  deleted_at INTEGER,                     -- tombstone time, so other devices delete too
   PRIMARY KEY (user_id, kind, hash)
 );
 ```
@@ -112,9 +123,13 @@ address or the Google name.
 
 Server-side OAuth 2.0 authorization-code flow with PKCE, all in the Worker:
 
-1. **`GET /auth/google`** makes a random `state` and PKCE verifier, keeps
-   them in a short-lived (10 min) HttpOnly cookie, and redirects to Google
-   asking only for `openid`.
+1. **`GET /auth/google?return=/path`** makes a random `state` and PKCE
+   verifier and keeps them, with the return path, in a short-lived (10 min)
+   HttpOnly cookie, then redirects to Google asking only for `openid`. The
+   return path is checked here: it must start with a single `/` (not `//` or
+   `/\`), and anything else becomes `/`. The callback never reads a return
+   address from its own query or from `Referer`, so it cannot be turned into
+   an open redirect.
 2. **`GET /auth/google/callback`** checks `state`, trades the code (with the
    verifier and the client secret) for tokens at Google's token endpoint, and
    checks the ID token before reading `sub`: `iss` is
@@ -123,10 +138,16 @@ Server-side OAuth 2.0 authorization-code flow with PKCE, all in the Worker:
    Google's token endpoint over TLS, which OpenID Connect accepts in place of
    checking its signature against Google's keys; if the token ever arrives
    any other way, the signature must be checked too.
-3. It finds the `credentials` row for `('google', sub)`, or makes a new user
-   and row, creates a session, sets the cookie and redirects back to the page
-   the player came from.
-4. **`GET /api/me`** answers `{signedIn: false}` or the account summary.
+3. If a `credentials` row for `('google', sub)` exists, it creates a
+   session, sets the cookie and redirects to the stored return path.
+   Otherwise this is a first sign-in: it writes a `signups` row (and a
+   30-minute cookie holding its token) and redirects to the name form.
+   Nothing is in `users` yet.
+4. **`POST /api/signup`** with the chosen name makes the user, the Google
+   credential and a session in one D1 batch, deletes the `signups` row and
+   lands on the return path. If the name was just taken, nothing is written
+   and the form says so. A sign-up abandoned at the form simply expires.
+5. **`GET /api/me`** answers `{signedIn: false}` or the account summary.
    **`POST /auth/logout`** deletes the session row and clears the cookie.
 
 The session cookie: `__Host-session`, `HttpOnly; Secure; SameSite=Lax;
@@ -146,31 +167,71 @@ The local copy stays the one the game reads and writes, so play never waits
 on the network and works offline. A small sync module in the client mirrors
 it while signed in.
 
+**Each account has its own local copy.** localStorage and OPFS belong to the
+origin, not to a player, so they are split by owner. Signed out, the game
+uses the guest store, exactly today's keys and directories. Signed in, it
+uses the account's: OPFS under `/u/<userId>/saves` and `/u/<userId>/replays`,
+and localStorage keys prefixed `u:<userId>:`. Signing out switches back to
+the guest store and leaves the account's local copy in place for the next
+sign-in, so nothing of one account is ever shown to, or uploaded into,
+another. (A shared computer can remove it with "Sign out and forget this
+device".)
+
 - **Settings:** the newest write wins, using `updated_at`.
   `PUT /api/settings/:key`, and `GET /api/settings` on start.
 - **Campaign progress:** a union. A mission finished on any device is done
   everywhere. `PUT /api/campaign/:mission`, `GET /api/campaign`.
 - **Saves and replays:** files are never edited, so there is nothing to
-  merge. On start the client lists `GET /api/files?kind=save` and copies
-  whatever one side has and the other lacks, matching by hash. A new local
-  file is uploaded with `PUT /api/files/:kind/:hash` (the name and size in
-  headers); the server checks the hash of what it stored, and deleting one
-  sets a tombstone so the other devices delete it too. The upload streams
-  straight into R2. A file downloaded under a name the device already uses
-  for different bytes gets the local store's usual suffix.
-- **First sign-in on a device that already has data:** ask once,
+  merge. Each sync lists `GET /api/files?kind=save` (ready files and
+  tombstones), first deletes locally every file whose hash is tombstoned,
+  then copies whatever one side has and the other lacks, matching by hash.
+  - **Download:** `GET /api/files/:kind/:hash` streams the bytes. It looks
+    only under the signed-in user's own rows and R2 prefix, and answers 404
+    for another account's hash, a tombstone or a file still uploading. A
+    file downloaded under a name the device already uses for different bytes
+    gets the local store's usual suffix.
+  - **Upload:** `PUT /api/files/:kind/:hash`, the name and size in headers;
+    see "Uploads and quota". The server checks the hash of what it stored.
+  - **Delete:** `DELETE /api/files/:kind/:hash` tombstones the row, so the
+    other devices delete it too.
+  - **Same bytes again:** a `PUT` of a tombstoned hash brings the file back
+    (a new `created_at`). This only happens when the same bytes really are
+    saved again, because a device applies tombstones before it uploads
+    anything, so an offline device cannot undo another device's delete.
+- **First sign-in on a device that already has guest data:** ask once,
   "Keep this device's saves, progress and settings in your account?" Yes
-  uploads it all; no leaves it local.
+  copies the guest store into the account's local copy, which then uploads;
+  no leaves it as guest data. Only guest data is ever offered, never another
+  account's.
 
-**Quota.** A per-account quota of 500 MB caps R2 use. Before an upload
-starts streaming, the server reserves its declared size in one D1 statement,
-`UPDATE users SET used_bytes = used_bytes + ?size WHERE id = ? AND
-used_bytes + ?size <= 500 MB`. If no row changes, the upload is refused and
-the game says so. Two devices uploading at once therefore cannot both pass.
-A stream longer than its declared size is cut off; a failed or short upload
-gives its bytes back, and deleting a file gives back its size. A periodic
-pass recomputes `used_bytes` from `files` to repair any drift from a crash
-between the two steps.
+**Uploads and quota.** A per-account quota of 500 MB caps R2 use. The
+`files` row is the record of every byte in R2, and it is written before the
+bytes, so R2 never holds an object D1 does not know about:
+
+1. **Reserve.** One D1 batch inserts the row as `uploading` and adds its
+   declared size to `used_bytes`, but only if the new total stays within
+   500 MB and the user is not being deleted. If the row already exists as
+   `ready` or `uploading`, the request answers "already have it" and
+   reserves nothing, so two devices uploading the same bytes cannot charge
+   twice. If no row was written for lack of room, the upload is refused and
+   the game says so.
+2. **Stream** into R2 at the row's key. A stream longer than its declared
+   size is cut off, and so is one still running after 30 minutes.
+3. **Finish.** If the stored hash and size match, the row becomes `ready`.
+   If not, or if the write failed, the object is deleted, then the row is
+   deleted and its size given back.
+
+Deleting a file sets the row to `deleting` (a tombstone the other devices
+see), deletes the R2 object, and only once R2 confirms sets it to `deleted`
+and gives the size back. Quota is therefore never freed for bytes that still
+exist.
+
+A cleanup pass on the cron trigger repairs anything a crash left between the
+steps: an `uploading` row older than an hour is finished if its R2 object is
+complete and dropped (with its refund) if not; a `deleting` row has its
+delete retried. Now and then the pass also lists the user's R2 prefix
+against the rows, deletes any object with no row, and recomputes
+`used_bytes` from the rows that still hold bytes.
 
 The anonymous replay upload stays as it is: it is a training set, not the
 player's shelf. A signed-in player's replays also go to their account.
@@ -178,8 +239,12 @@ player's shelf. A signed-in player's replays also go to their account.
 ## Multiplayer
 
 The relay WebSocket is on the same origin, so the browser sends the session
-cookie with the upgrade request. The lobby reads it once, when the socket
-opens, and knows which account sits in each seat without the client sending
+cookie with the upgrade request. Because a WebSocket is not covered by
+`SameSite` the way a fetch is, the Worker first checks the handshake's
+`Origin`: it must be `https://fireandrice.app`, the workers.dev host, or a
+local dev origin. Any other origin is refused before the cookie is read, so
+another site cannot open a relay socket as a signed-in player. The lobby
+then reads the cookie once, when the socket opens, and knows which account sits in each seat without the client sending
 anything new. `LobbySeat` gains a `name`: the player's display name, or none
 for a guest, whom the lobby shows as "Guest".
 
@@ -220,17 +285,24 @@ reach R2 and deleting many R2 objects can stop partway.
    `deleted_at`, deletes the account's credentials and sessions (so the
    player is signed out everywhere), and frees the display name (its
    `name_key` becomes `deleted:<id>`). The player sees the account as gone.
-2. **A cron trigger** finds users with `deleted_at` set and deletes their R2
-   objects under `u/<userId>/`, one page of the listing at a time. It is safe
-   to run again after any failure, since it only ever lists what is left.
-3. When the prefix is empty, the same pass deletes the `users` row, and the
+2. **A cron trigger** finds users with `deleted_at` set. It first waits for
+   their uploads to settle: no new upload can start (step 1 of an upload
+   refuses a deleted user, and the sessions are gone), and it moves on only
+   when no row is `uploading`. An upload cut short after the hour is dropped
+   as the cleanup pass describes. The Worker aborts any upload still
+   streaming after 30 minutes, so once the hour has passed no late write can
+   land.
+3. It then deletes the R2 objects under `u/<userId>/`, one page of the
+   listing at a time. It is safe to run again after any failure, since it
+   only ever lists what is left.
+4. When the prefix is empty, the same pass deletes the `users` row, and the
    cascade removes the rest.
 
 The account cannot come back to life: its credentials are gone, so signing in
 again with the same Google account makes a new user, with a new id and a new
 R2 prefix that never overlaps the old one.
 
-Signing out on a device leaves its local data in place.
+Signing out on a device leaves that account's local copy in place (see "Each account has its own local copy").
 
 ## Build order
 
