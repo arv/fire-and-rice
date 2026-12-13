@@ -32,7 +32,7 @@ That makes syncing simple: files are copied, never merged.
 - **D1** (SQLite) for accounts, sessions, settings, campaign progress and the
   list of each player's files.
 - **R2** for the save and replay files themselves (a big village is
-  megabytes), at `u/<userId>/<kind>/<hash>`.
+  megabytes), at `u/<userId>/<kind>/<fileId>`.
 
 ### Tables
 
@@ -41,17 +41,19 @@ CREATE TABLE users (
   id           TEXT PRIMARY KEY,          -- random, never shown
   created_at   INTEGER NOT NULL,
   display_name TEXT NOT NULL,             -- as typed; see "Display names"
-  name_key     TEXT NOT NULL UNIQUE,      -- the folded form that must be unique
   used_bytes   INTEGER NOT NULL DEFAULT 0, -- R2 bytes reserved; see "Quota"
   deleted_at   INTEGER                    -- set when deletion starts; see "Account deletion"
 );
 
--- Old names kept from others for 30 days after a rename. Taking a name
--- checks both users.name_key and this table (its owner may take it back).
-CREATE TABLE name_holds (
-  name_key   TEXT PRIMARY KEY,
+-- Every name that is taken, current or held, in one namespace: the primary
+-- key alone makes two claims on a name impossible. A user's current name
+-- has held_until NULL; an old name kept for 30 days after a rename has the
+-- time it frees. Taking a name is one INSERT; a held name that has expired is
+-- deleted first in the same batch.
+CREATE TABLE names (
+  name_key   TEXT PRIMARY KEY,            -- the folded form; see "Display names"
   user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  until      INTEGER NOT NULL
+  held_until INTEGER                      -- NULL for the current name
 );
 
 -- A first Google sign-in that has not chosen a name yet. The user row is made
@@ -99,20 +101,23 @@ CREATE TABLE campaign (
   PRIMARY KEY (user_id, mission)
 );
 
--- A file is known by the SHA-256 of its bytes, not its name: names are
--- stamped to the second, so two devices can make the same name for
--- different files. The same bytes are the same file, whatever its name.
+-- A file is known by a random id the device gives it when the file is
+-- written, not by its name (names are stamped to the second, so two devices
+-- can make the same one) and not by its bytes (the same bytes saved twice
+-- are two files on the shelf, deleted one at a time). A deleted file's id is
+-- never used again.
 CREATE TABLE files (
   user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   kind       TEXT NOT NULL,               -- 'save' | 'replay'
-  hash       TEXT NOT NULL,               -- SHA-256 of the bytes, hex; the R2 key's last part
+  id         TEXT NOT NULL,               -- random UUID; the R2 key's last part
+  hash       TEXT NOT NULL,               -- SHA-256 of the bytes, to check uploads and downloads
   name       TEXT NOT NULL,               -- the OPFS name it was uploaded under, for display
   size       INTEGER NOT NULL,
   meta       TEXT,                        -- the head a list row shows
   state      TEXT NOT NULL,               -- 'uploading' | 'ready' | 'deleting' | 'deleted'
   created_at INTEGER NOT NULL,
   deleted_at INTEGER,                     -- tombstone time, so other devices delete too
-  PRIMARY KEY (user_id, kind, hash)
+  PRIMARY KEY (user_id, kind, id)
 );
 ```
 
@@ -177,27 +182,36 @@ sign-in, so nothing of one account is ever shown to, or uploaded into,
 another. (A shared computer can remove it with "Sign out and forget this
 device".)
 
-- **Settings:** the newest write wins, using `updated_at`.
+- **Settings:** the newest write wins. `updated_at` is the server's clock
+  when the write arrives, never the device's, so a device with a wrong
+  clock cannot win or lose unfairly. A device that changed a setting while
+  offline sends it when it reconnects, and that send counts as the newest.
   `PUT /api/settings/:key`, and `GET /api/settings` on start.
 - **Campaign progress:** a union. A mission finished on any device is done
   everywhere. `PUT /api/campaign/:mission`, `GET /api/campaign`.
 - **Saves and replays:** files are never edited, so there is nothing to
-  merge. Each sync lists `GET /api/files?kind=save` (ready files and
-  tombstones), first deletes locally every file whose hash is tombstoned,
-  then copies whatever one side has and the other lacks, matching by hash.
-  - **Download:** `GET /api/files/:kind/:hash` streams the bytes. It looks
+  merge. Each local file has a random id, given when it is written and kept
+  in the account's local sync index beside the files (a downloaded file
+  keeps the id it came with). Each sync lists `GET /api/files?kind=save`
+  (live files and tombstones), first deletes locally every file whose id is
+  tombstoned, then copies whatever one side has and the other lacks,
+  matching by id.
+  - **Download:** `GET /api/files/:kind/:id` streams the bytes. It looks
     only under the signed-in user's own rows and R2 prefix, and answers 404
-    for another account's hash, a tombstone or a file still uploading. A
-    file downloaded under a name the device already uses for different bytes
-    gets the local store's usual suffix.
-  - **Upload:** `PUT /api/files/:kind/:hash`, the name and size in headers;
-    see "Uploads and quota". The server checks the hash of what it stored.
-  - **Delete:** `DELETE /api/files/:kind/:hash` tombstones the row, so the
-    other devices delete it too.
-  - **Same bytes again:** a `PUT` of a tombstoned hash brings the file back
-    (a new `created_at`). This only happens when the same bytes really are
-    saved again, because a device applies tombstones before it uploads
-    anything, so an offline device cannot undo another device's delete.
+    for another account's id, a tombstone or a file still uploading. The
+    client checks the bytes against the listed hash. A file downloaded under
+    a name the device already uses gets the local store's usual suffix.
+  - **Upload:** `PUT /api/files/:kind/:id`, with the name, hash and size in
+    headers; see "Uploads and quota".
+  - **Delete:** `DELETE /api/files/:kind/:id` tombstones the row, so the
+    other devices delete it too. A tombstoned id stays deleted: a `PUT` of
+    it is refused, so a deleted file never comes back. Saving the same bytes
+    again makes a new file with a new id.
+  - **Tombstones expire** after 180 days, when the cleanup pass removes
+    `deleted` rows. Each device remembers when it last synced; one that has
+    been away longer than that does not upload files the server no longer
+    lists, but asks the player whether to put them back, since they may have
+    been deleted elsewhere.
 - **First sign-in on a device that already has guest data:** ask once,
   "Keep this device's saves, progress and settings in your account?" Yes
   copies the guest store into the account's local copy, which then uploads;
@@ -208,23 +222,32 @@ device".)
 `files` row is the record of every byte in R2, and it is written before the
 bytes, so R2 never holds an object D1 does not know about:
 
+0. **Check the request.** The declared size must be a whole number from 1
+   to 500 MB, and the hash 64 hex digits; anything else is refused before D1
+   is touched.
 1. **Reserve.** One D1 batch inserts the row as `uploading` and adds its
    declared size to `used_bytes`, but only if the new total stays within
-   500 MB and the user is not being deleted. If the row already exists as
-   `ready` or `uploading`, the request answers "already have it" and
-   reserves nothing, so two devices uploading the same bytes cannot charge
-   twice. If no row was written for lack of room, the upload is refused and
-   the game says so.
-2. **Stream** into R2 at the row's key. A stream longer than its declared
-   size is cut off, and so is one still running after 30 minutes.
-3. **Finish.** If the stored hash and size match, the row becomes `ready`.
-   If not, or if the write failed, the object is deleted, then the row is
-   deleted and its size given back.
+   500 MB and the user is not being deleted. If a row with that id already
+   exists, nothing is reserved: `ready` answers "already have it",
+   `uploading` answers "busy, try later", and `deleting` or `deleted`
+   answers "deleted". If no row was written for lack of room, the upload is
+   refused and the game says so.
+2. **Stream** into R2 at the row's key. Exactly the declared number of
+   bytes must arrive: a longer stream is cut off and a shorter one fails, as
+   does one still running after 30 minutes.
+3. **Finish.** If the stored hash and size match, the row becomes `ready`
+   with `UPDATE ... WHERE state = 'uploading'`. If not, or if the write
+   failed, the object is deleted, then the row is deleted and its size given
+   back.
 
-Deleting a file sets the row to `deleting` (a tombstone the other devices
+**Deleting a file** moves the row from `ready` to `deleting` with a
+conditional `UPDATE ... WHERE state = 'ready'` (a tombstone the other devices
 see), deletes the R2 object, and only once R2 confirms sets it to `deleted`
-and gives the size back. Quota is therefore never freed for bytes that still
-exist.
+and gives the size back. A delete of a row still `uploading` is refused with
+"busy, try later", and the device retries on its next sync; so a delete
+never runs while bytes for that id are being written, and quota is never
+freed for bytes that still exist. Because ids are never reused, there is no
+way back from `deleting` or `deleted`.
 
 A cleanup pass on the cron trigger repairs anything a crash left between the
 steps: an `uploading` row older than an hour is finished if its R2 object is
@@ -256,17 +279,22 @@ for a guest, whom the lobby shows as "Guest".
 - **Rules:** 2 to 20 characters after trimming; letters from any script
   (Japanese included), digits, spaces and a little punctuation; no control
   or invisible characters. The server checks; the client only helps.
-- **Unique** (decided). No two accounts share a name. Uniqueness is
-  checked on a folded form, `name_key`: Unicode NFKC, then case-folded, with
-  runs of spaces made one. So "Kenji", "kenji" and "ＫＥＮＪＩ" are the same
+- **Unique** (decided). No two accounts share a name, and no one can take a
+  name another account holds. Uniqueness is checked on a folded form,
+  `name_key`: Unicode NFKC, then case-folded, with runs of spaces made one.
+  Current and held names share the `names` table, so its primary key alone
+  settles every claim. So "Kenji", "kenji" and "ＫＥＮＪＩ" are the same
   name, while the name shows as typed.
 - **Taking a name:** the form checks as the player types
   (`GET /api/names/:name` answers free or taken) and offers a free variant
-  when one is taken. The unique index decides a race between two players;
-  the loser is told the name was just taken.
+  when one is taken. Taking a name is one `INSERT` into `names` in the same
+  batch that makes the user or renames them, so when two players race for a
+  name the primary key lets exactly one in; the other is told it was just
+  taken.
 - **The suggestion** prefilled at first sign-in is always a free name.
 - **Freeing names:** deleting an account frees its name at once. Changing a
-  name frees the old one after 30 days, so nobody can take a name the moment
+  name keeps the old one in `names` with `held_until` 30 days ahead (its
+  owner may take it back), so nobody can take a name the moment
   its owner renames to impersonate them. Abandoned accounts keep their names
   for now; reclaiming them can wait until it matters.
 - The free-or-taken check reveals that a name exists and nothing else, and
@@ -283,8 +311,8 @@ reach R2 and deleting many R2 objects can stop partway.
 
 1. **`DELETE /api/me`** does the quick part in one D1 batch: it sets
    `deleted_at`, deletes the account's credentials and sessions (so the
-   player is signed out everywhere), and frees the display name (its
-   `name_key` becomes `deleted:<id>`). The player sees the account as gone.
+   player is signed out everywhere), and frees the display name (its rows in
+   `names` are deleted). The player sees the account as gone.
 2. **A cron trigger** finds users with `deleted_at` set. It first waits for
    their uploads to settle: no new upload can start (step 1 of an upload
    refuses a deleted user, and the sessions are gone), and it moves on only
