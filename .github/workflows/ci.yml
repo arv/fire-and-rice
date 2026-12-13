@@ -122,9 +122,10 @@ jobs:
             pnpm test ${!slow}
           fi
 
-  # The gap check, its mutants dealt out to three runners: each runs every
-  # oracle once against the unchanged code, then judges every third mutant
-  # (tools/oracles/shard.mjs). Whole, it took seven and a half minutes.
+  # The gap check, its mutants dealt out to three runners: each runs the
+  # oracles that own its mutants against the unchanged code (twice, about two
+  # minutes), then judges every third mutant (tools/oracles/shard.mjs).
+  # Whole, it took seven and a half minutes.
   oracles:
     runs-on: ubuntu-latest
     strategy:
