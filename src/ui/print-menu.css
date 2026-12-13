@@ -625,6 +625,10 @@
         &:is(:hover, [aria-pressed='true']) {
           background: rgb(27 38 80 / 0.1);
         }
+
+        &:focus-visible {
+          outline-color: var(--ink-on-paper);
+        }
       }
     }
 
