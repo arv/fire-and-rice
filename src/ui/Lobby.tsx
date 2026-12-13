@@ -25,7 +25,7 @@ import {
   type LobbyResult,
 } from '../net/lobbyClient';
 import {MAX_CHAT_CHARS, sanitizeChatText} from '../protocol/chat';
-import {MAX_SEATS} from '../protocol/lobby';
+import {MAX_SEATS, type LobbySeat} from '../protocol/lobby';
 import {
   DIFFICULTY_DEFS,
   difficultyDef,
@@ -41,10 +41,15 @@ import {viewSettings} from './viewSettings.ts';
 /** The sizes a host may name: the ones the seats would pick between. */
 const MAP_SIZES = [...new Set(Object.values(MAP_SIZE_BY_SEATS))];
 
-/** What a seat is called at this table. There are no player names. */
-function seatName(seat: number, yourSeat: number): string {
+/** What a seat is called at this table: its player's display name, or
+ * "Guest" for one who is not signed in. */
+function seatName(
+  seats: readonly LobbySeat[],
+  seat: number,
+  yourSeat: number,
+): string {
   if (seat === yourSeat) return 'You';
-  return seat === 0 ? 'Host' : `Player ${seat + 1}`;
+  return seats[seat]?.name ?? 'Guest';
 }
 
 function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
@@ -58,10 +63,10 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
   const computers = (): number =>
     Math.max(0, Math.min(view().config.ai, free()));
   const seats = createMemo(() => {
-    const out: {name: string; filled: boolean}[] = view().seats.map((_, i) => ({
-      name: seatName(i, view().yourSeat),
-      filled: true,
-    }));
+    const out: {name: string; filled: boolean}[] = view().seats.map((_, i) => {
+      const name = seatName(view().seats, i, view().yourSeat);
+      return {name: i === 0 ? `${name} (host)` : name, filled: true};
+    });
     for (let i = 0; i < computers(); i++) {
       out.push({name: 'Computer', filled: true});
     }
@@ -261,7 +266,7 @@ function Room(props: {hooks: LobbyHooks; onLeave: () => void}): JSX.Element {
             {line => (
               <div>
                 <b style={{color: seatCss(line.seat)}}>
-                  {seatName(line.seat, view().yourSeat)}:
+                  {seatName(view().seats, line.seat, view().yourSeat)}:
                 </b>{' '}
                 {line.text}
               </div>

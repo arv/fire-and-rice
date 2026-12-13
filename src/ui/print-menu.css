@@ -356,7 +356,8 @@
     /* A plate of the indigo block, cut with a paper line, a vermilion rule
        inside it: the new game's, and the settings'. */
     .new-game,
-    dialog.settings {
+    .account-menu,
+    dialog:is(.settings, .name-dialog) {
       background: var(--plate);
       border: 1px solid #0a1230;
       border-image: var(--cut);
@@ -368,7 +369,7 @@
       outline-offset: -7px;
     }
 
-    dialog.settings {
+    dialog:is(.settings, .name-dialog) {
       &::backdrop {
         background: rgb(11 18 42 / 0.5);
       }
@@ -383,7 +384,7 @@
         }
       }
 
-      input {
+      &.settings input {
         background: none;
         border: 0;
         box-shadow: none;
