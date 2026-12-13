@@ -18,6 +18,8 @@ export function SoundOptions(): JSX.Element {
           max="100"
           step="5"
           value={percent()}
+          // How far the groove is filled (settingsDialog.css).
+          style={{'--fill': `${percent()}%`}}
           // Moving the slider is asking to hear it.
           onInput={e =>
             changeAudioSettings({

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+  <!-- The edge of the settings' sheet: a band of ink with rounded corners, a pale line inside it, and an ink line whose corners are each a loop like a grain of rice. Drawn by the border image, 20 from each side. -->
+  <rect x="2.1" y="2.1" width="59.8" height="59.8" rx="6.9" fill="none" stroke="#1e1d27" stroke-width="4.2"/>
+  <rect x="4.9" y="4.9" width="54.2" height="54.2" rx="4.4" fill="none" stroke="#f6e7cc" stroke-width="1.4"/>
+  <g fill="none" stroke="#1e1d27" stroke-width="1.4">
+    <path d="M16.9 7.3H47.1A9.6 9.6 0 0 0 56.7 16.9V47.1A9.6 9.6 0 0 0 47.1 56.7H16.9A9.6 9.6 0 0 0 7.3 47.1V16.9A9.6 9.6 0 0 0 16.9 7.3Z"/>
+    <path d="M7.3 16.9A9.6 9.6 0 0 1 16.9 7.3M47.1 7.3A9.6 9.6 0 0 1 56.7 16.9M56.7 47.1A9.6 9.6 0 0 1 47.1 56.7M16.9 56.7A9.6 9.6 0 0 1 7.3 47.1"/>
+  </g>
+</svg>

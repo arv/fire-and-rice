@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">
+  <!-- A tab of slate over each group: its corners scooped, a line of paper inside. Drawn by the border image, 12 from each side. -->
+  <path d="M5.2 0.75H34.8A5.25 5.25 0 0 0 39.25 5.2V34.8A5.25 5.25 0 0 0 34.8 39.25H5.2A5.25 5.25 0 0 0 0.75 34.8V5.2A5.25 5.25 0 0 0 5.2 0.75Z" fill="#2b3547" stroke="#161b26" stroke-width="1.5"/>
+  <path d="M7.26 3.6H32.74A8.1 8.1 0 0 0 36.4 7.26V32.74A8.1 8.1 0 0 0 32.74 36.4H7.26A8.1 8.1 0 0 0 3.6 32.74V7.26A8.1 8.1 0 0 0 7.26 3.6Z" fill="none" stroke="#efe3cb" stroke-width="1.1"/>
+</svg>

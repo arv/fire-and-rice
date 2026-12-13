@@ -513,14 +513,4 @@
   dialog.briefing.paper {
     background: var(--plate);
   }
-
-  dialog.settings {
-    fieldset {
-      margin-top: 14px;
-    }
-
-    input {
-      accent-color: var(--gold);
-    }
-  }
 }
