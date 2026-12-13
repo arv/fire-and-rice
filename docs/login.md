@@ -129,8 +129,8 @@ address or the Google name.
 Server-side OAuth 2.0 authorization-code flow with PKCE, all in the Worker:
 
 1. **`GET /auth/google?return=/path`** makes a random `state` and PKCE
-   verifier and keeps them, with the return path, in a short-lived (10 min)
-   HttpOnly cookie, then redirects to Google asking only for `openid`. The
+   verifier and keeps them, with the return path, in a 10-minute
+   `__Host-oauth` cookie, then redirects to Google asking only for `openid`. The
    return path is checked here: it must start with a single `/` (not `//` or
    `/\`), and anything else becomes `/`. The callback never reads a return
    address from its own query or from `Referer`, so it cannot be turned into
@@ -145,9 +145,9 @@ Server-side OAuth 2.0 authorization-code flow with PKCE, all in the Worker:
    any other way, the signature must be checked too.
 3. If a `credentials` row for `('google', sub)` exists, it creates a
    session, sets the cookie and redirects to the stored return path.
-   Otherwise this is a first sign-in: it writes a `signups` row (and a
-   30-minute cookie holding its token) and redirects to the name form.
-   Nothing is in `users` yet.
+   Otherwise this is a first sign-in: it writes a `signups` row and a
+   30-minute `__Host-signup` cookie holding its token, then redirects to the
+   name form. Nothing is in `users` yet.
 4. **`POST /api/signup`** with the chosen name makes the user, the Google
    credential and a session in one D1 batch, deletes the `signups` row and
    lands on the return path. If the name was just taken, nothing is written
@@ -155,8 +155,11 @@ Server-side OAuth 2.0 authorization-code flow with PKCE, all in the Worker:
 5. **`GET /api/me`** answers `{signedIn: false}` or the account summary.
    **`POST /auth/logout`** deletes the session row and clears the cookie.
 
-The session cookie: `__Host-session`, `HttpOnly; Secure; SameSite=Lax;
-Path=/`, 90 days, renewed when used. Every state-changing `/api/*` request
+All three cookies (`__Host-session`, `__Host-oauth`, `__Host-signup`) are
+`HttpOnly; Secure; SameSite=Lax; Path=/` with no `Domain`, so scripts cannot
+read them and no other host receives them. The signup token, like the
+session token, is a random secret stored in D1 only as its SHA-256, and is
+deleted when used. The session lasts 90 days, renewed when used. Every state-changing `/api/*` request
 must carry an `Origin` header that matches the site, which with
 `SameSite=Lax` blocks cross-site forgery.
 
@@ -211,7 +214,8 @@ device".)
     `deleted` rows. Each device remembers when it last synced; one that has
     been away longer than that does not upload files the server no longer
     lists, but asks the player whether to put them back, since they may have
-    been deleted elsewhere.
+    been deleted elsewhere. A file put back gets a new id and is uploaded as
+    a new file, so an old id is still never reused.
 - **First sign-in on a device that already has guest data:** ask once,
   "Keep this device's saves, progress and settings in your account?" Yes
   copies the guest store into the account's local copy, which then uploads;
@@ -253,8 +257,11 @@ A cleanup pass on the cron trigger repairs anything a crash left between the
 steps: an `uploading` row older than an hour is finished if its R2 object is
 complete and dropped (with its refund) if not; a `deleting` row has its
 delete retried. Now and then the pass also lists the user's R2 prefix
-against the rows, deletes any object with no row, and recomputes
-`used_bytes` from the rows that still hold bytes.
+against the rows and deletes any object with no row. It recomputes
+`used_bytes` in a single statement, `UPDATE users SET used_bytes = (SELECT
+SUM(size) FROM files WHERE user_id = ? AND state IN ('uploading', 'ready',
+'deleting')) WHERE id = ?`. D1 runs each statement alone, so no reservation
+or refund can land between the sum and the write and be lost.
 
 The anonymous replay upload stays as it is: it is a training set, not the
 player's shelf. A signed-in player's replays also go to their account.
@@ -312,7 +319,12 @@ reach R2 and deleting many R2 objects can stop partway.
 1. **`DELETE /api/me`** does the quick part in one D1 batch: it sets
    `deleted_at`, deletes the account's credentials and sessions (so the
    player is signed out everywhere), and frees the display name (its rows in
-   `names` are deleted). The player sees the account as gone.
+   `names` are deleted). It then tells the lobby, which closes every relay
+   socket of that account, in the lobby and in any room it sits in, before
+   the request answers. The seat is left as a disconnected guest. So no open
+   socket can go on playing or chatting under a name that is now free. The
+   player sees the account as gone. Signing out closes that session's
+   sockets the same way.
 2. **A cron trigger** finds users with `deleted_at` set. It first waits for
    their uploads to settle: no new upload can start (step 1 of an upload
    refuses a deleted user, and the sessions are gone), and it moves on only
