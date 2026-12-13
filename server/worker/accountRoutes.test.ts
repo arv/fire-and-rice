@@ -41,6 +41,55 @@ function dice(): (n: number) => number {
   return n => (i++ * 7919) % n;
 }
 
+/** The names table as rows of key, owner and whether it is held. */
+function names(
+  db: TestD1,
+): {name_key: string; user_id: string; held: boolean}[] {
+  return (
+    db.sqlite
+      .prepare(
+        'SELECT name_key, user_id, held_until IS NOT NULL AS held FROM names ORDER BY name_key',
+      )
+      .all() as {name_key: string; user_id: string; held: number}[]
+  ).map(r => ({...r, held: r.held === 1}));
+}
+
+function userId(db: TestD1, name: string): string {
+  return (
+    db.sqlite
+      .prepare('SELECT id FROM users WHERE display_name = ?')
+      .get(name) as {id: string}
+  ).id;
+}
+
+/**
+ * The database with its first `n` batches held until all `n` have been
+ * asked for, so that racing requests have each looked before any of them
+ * writes: the worst order, every time.
+ */
+function racing(db: TestD1, n: number): D1Database {
+  let waiting: (() => void)[] = [];
+  const d1 = db.d1;
+  return new Proxy(d1, {
+    get(target, key) {
+      if (key !== 'batch') return Reflect.get(target, key, target) as unknown;
+      return async (statements: D1PreparedStatement[]) => {
+        if (n > 0) {
+          n--;
+          await new Promise<void>(go => {
+            waiting.push(go);
+            if (n === 0) {
+              for (const g of waiting) g();
+              waiting = [];
+            }
+          });
+        }
+        return target.batch(statements);
+      };
+    },
+  });
+}
+
 function count(db: TestD1, table: string): number {
   return (
     db.sqlite.prepare(`SELECT count(*) AS n FROM ${table}`).get() as {n: number}
@@ -282,6 +331,33 @@ describe('a first sign-in', () => {
     expect((await signUp(env, signup!, 'Hiro')).status).toBe(200);
   });
 
+  it('lets exactly one of two sign-ups racing for a name in', async () => {
+    const {db, env} = setUp();
+    const one = await viaGoogle(env, 'g1');
+    const two = await viaGoogle(env, 'g2');
+    env.DB = racing(db, 2);
+    const results = await Promise.all([
+      signUp(env, one.signup!, 'Kenji'),
+      signUp(env, two.signup!, 'ｋｅｎｊｉ'),
+    ]);
+    expect(results.map(r => r.status).sort((x, y) => x - y)).toEqual([
+      200, 409,
+    ]);
+    expect(count(db, 'users')).toBe(1);
+    expect(count(db, 'credentials')).toBe(1);
+    expect(count(db, 'sessions')).toBe(1);
+    expect(count(db, 'signups')).toBe(1);
+    expect(names(db)).toEqual([
+      {
+        name_key: 'kenji',
+        user_id: (
+          db.sqlite.prepare('SELECT id FROM users').get() as {id: string}
+        ).id,
+        held: false,
+      },
+    ]);
+  });
+
   it('writes nothing over a name held from a rename', async () => {
     const {db, env} = setUp();
     const a = await signIn(env, 'g1', 'Kenji');
@@ -290,6 +366,19 @@ describe('a first sign-in', () => {
     expect((await signUp(env, signup!, 'Kenji')).status).toBe(409);
     expect(count(db, 'users')).toBe(1);
     expect(count(db, 'sessions')).toBe(1);
+  });
+
+  it('takes a name whose hold has run out', async () => {
+    const {db, env} = setUp();
+    const a = await signIn(env, 'g1', 'Kenji');
+    await rename(env, a, 'Hiro');
+    const late = T0 + NAME_HOLD_MS;
+    const {signup} = await viaGoogle(env, 'g2', late);
+    expect((await signUp(env, signup!, 'kenji', late)).status).toBe(200);
+    expect(names(db)).toEqual([
+      {name_key: 'hiro', user_id: userId(db, 'Hiro'), held: false},
+      {name_key: 'kenji', user_id: userId(db, 'kenji'), held: false},
+    ]);
   });
 
   it('refuses a name that breaks the rules, on the server', async () => {
@@ -475,7 +564,9 @@ describe('display names', () => {
       body: {status: 'free'},
     });
     expect(await rename(env, a, 'Kenji')).toMatchObject({status: 200});
-    expect(count(db, 'name_holds')).toBe(0);
+    expect(names(db)).toEqual([
+      {name_key: 'kenji', user_id: userId(db, 'Kenji'), held: false},
+    ]);
   });
 
   it('let go by a rename are held for the old owner for 30 days', async () => {
@@ -505,16 +596,11 @@ describe('display names', () => {
     expect(await rename(env, a, 'KENJI', T0 + DAY)).toMatchObject({
       status: 200,
     });
-    // Hiro is held now, Kenji no more.
-    expect(
-      db.sqlite.prepare('SELECT name_key, user_id FROM name_holds').all(),
-    ).toEqual([
-      {
-        name_key: 'hiro',
-        user_id: (
-          db.sqlite.prepare('SELECT id FROM users').get() as {id: string}
-        ).id,
-      },
+    // Hiro is held now, Kenji current again.
+    const id = userId(db, 'KENJI');
+    expect(names(db)).toEqual([
+      {name_key: 'hiro', user_id: id, held: true},
+      {name_key: 'kenji', user_id: id, held: false},
     ]);
   });
 
@@ -522,14 +608,116 @@ describe('display names', () => {
     const {db, env} = setUp();
     const a = await signIn(env, 'g1', 'Hiro');
     // Another account takes the name between the look and the leap.
-    db.sqlite
-      .prepare(
-        "INSERT INTO users (id, created_at, display_name, name_key) VALUES ('x', 0, 'Kenji', 'kenji')",
-      )
-      .run();
+    db.sqlite.exec(
+      `INSERT INTO users (id, created_at, display_name) VALUES ('x', 0, 'Kenji');
+       INSERT INTO names (name_key, user_id) VALUES ('kenji', 'x');`,
+    );
     expect(await rename(env, a, 'Kenji')).toMatchObject({status: 409});
     expect(await me(env, a)).toEqual({signedIn: true, name: 'Hiro'});
-    expect(count(db, 'name_holds')).toBe(0);
+    expect(names(db)).toEqual([
+      {name_key: 'hiro', user_id: userId(db, 'Hiro'), held: false},
+      {name_key: 'kenji', user_id: 'x', held: false},
+    ]);
+  });
+
+  it('raced for by two renames go to exactly one', async () => {
+    const {db, env} = setUp();
+    const a = await signIn(env, 'g1', 'Hiro');
+    const b = await signIn(env, 'g2', 'Taro');
+    env.DB = racing(db, 2);
+    const results = await Promise.all([
+      rename(env, a, 'Kenji'),
+      rename(env, b, 'ＫＥＮＪＩ'),
+    ]);
+    expect(results.map(r => r.status).sort((x, y) => x - y)).toEqual([
+      200, 409,
+    ]);
+    const winner = results[0]!.status === 200 ? 'Kenji' : 'ＫＥＮＪＩ';
+    const loser = winner === 'Kenji' ? b : a;
+    expect(await me(env, loser)).toMatchObject({signedIn: true});
+    expect(names(db).filter(n => n.name_key === 'kenji')).toEqual([
+      {name_key: 'kenji', user_id: userId(db, winner), held: false},
+    ]);
+    // The loser keeps its name, and holds nothing.
+    expect(names(db).filter(n => n.held)).toEqual([
+      {
+        name_key: winner === 'Kenji' ? 'hiro' : 'taro',
+        user_id: userId(db, winner),
+        held: true,
+      },
+    ]);
+  });
+
+  it('raced for by two renames of one account leave it one name', async () => {
+    const {db, env} = setUp();
+    const a = await signIn(env, 'g1', 'Hiro');
+    env.DB = racing(db, 2);
+    const results = await Promise.all([
+      rename(env, a, 'Kenji'),
+      rename(env, a, 'Taro'),
+    ]);
+    expect(results.map(r => r.status)).toEqual([200, 200]);
+    // Whichever came last is its name; the other two are held for it.
+    const {name} = (await me(env, a)) as {name: string};
+    const id = userId(db, name);
+    expect(names(db)).toEqual(
+      ['hiro', 'kenji', 'taro'].map(key => ({
+        name_key: key,
+        user_id: id,
+        held: key !== name.toLowerCase(),
+      })),
+    );
+  });
+
+  it('held by one account stay its own against a rename and a sign-up racing for it', async () => {
+    const {db, env} = setUp();
+    const a = await signIn(env, 'g1', 'Kenji');
+    const b = await signIn(env, 'g2', 'Taro');
+    await rename(env, a, 'Hiro');
+    const {signup} = await viaGoogle(env, 'g3');
+    env.DB = racing(db, 3);
+    const results = await Promise.all([
+      rename(env, b, 'kenji'),
+      signUp(env, signup!, 'KENJI'),
+      rename(env, a, 'Kenji'),
+    ]);
+    expect(results.map(r => r.status)).toEqual([409, 409, 200]);
+    const id = userId(db, 'Kenji');
+    expect(names(db)).toEqual([
+      {name_key: 'hiro', user_id: id, held: true},
+      {name_key: 'kenji', user_id: id, held: false},
+      {name_key: 'taro', user_id: userId(db, 'Taro'), held: false},
+    ]);
+  });
+
+  it('held and run out go to exactly one of two claims', async () => {
+    const {db, env} = setUp();
+    const a = await signIn(env, 'g1', 'Kenji');
+    const b = await signIn(env, 'g2', 'Taro');
+    await rename(env, a, 'Hiro');
+    const {signup} = await viaGoogle(env, 'g3', T0 + NAME_HOLD_MS);
+    env.DB = racing(db, 2);
+    const results = await Promise.all([
+      signUp(env, signup!, 'Kenji', T0 + NAME_HOLD_MS),
+      rename(env, b, 'kenji', T0 + NAME_HOLD_MS),
+    ]);
+    expect(results.map(r => r.status).sort((x, y) => x - y)).toEqual([
+      200, 409,
+    ]);
+    const kenji = names(db).filter(n => n.name_key === 'kenji');
+    expect(kenji).toHaveLength(1);
+    expect(kenji[0]!.held).toBe(false);
+    expect(kenji[0]!.user_id).not.toBe(userId(db, 'Hiro'));
+  });
+
+  it('go with the account that has them, held ones too', async () => {
+    const {db, env} = setUp();
+    const a = await signIn(env, 'g1', 'Kenji');
+    const b = await signIn(env, 'g2', 'Taro');
+    await rename(env, a, 'Hiro');
+    db.sqlite.prepare('DELETE FROM users WHERE id = ?').run(userId(db, 'Hiro'));
+    expect(names(db).map(n => n.name_key)).toEqual(['taro']);
+    expect(await rename(env, b, 'Kenji')).toMatchObject({status: 200});
   });
 
   it('are looked up only while choosing one, and only so often', async () => {

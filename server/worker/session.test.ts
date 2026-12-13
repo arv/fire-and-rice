@@ -22,9 +22,12 @@ function withCookie(cookie: string): Request {
 function newUser(db: TestD1, id = 'u1', name = 'Kenji'): void {
   db.sqlite
     .prepare(
-      'INSERT INTO users (id, created_at, display_name, name_key) VALUES (?, ?, ?, ?)',
+      'INSERT INTO users (id, created_at, display_name) VALUES (?, ?, ?)',
     )
-    .run(id, T0, name, name.toLowerCase());
+    .run(id, T0, name);
+  db.sqlite
+    .prepare('INSERT INTO names (name_key, user_id) VALUES (?, ?)')
+    .run(name.toLowerCase(), id);
 }
 
 describe('the session cookie', () => {

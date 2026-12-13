@@ -6,18 +6,22 @@ CREATE TABLE users (
   id           TEXT PRIMARY KEY,          -- random, never shown
   created_at   INTEGER NOT NULL,
   display_name TEXT NOT NULL,             -- as typed; see "Display names"
-  name_key     TEXT NOT NULL UNIQUE,      -- the folded form that must be unique
   used_bytes   INTEGER NOT NULL DEFAULT 0, -- R2 bytes reserved; see "Quota"
   deleted_at   INTEGER                    -- set when deletion starts; see "Account deletion"
 );
 
--- Old names kept from others for 30 days after a rename. Taking a name
--- checks both users.name_key and this table (its owner may take it back).
-CREATE TABLE name_holds (
-  name_key   TEXT PRIMARY KEY,
+-- Every name that is taken, current or held, in one namespace: the primary
+-- key alone makes two claims on a name impossible. A user's current name
+-- has held_until NULL; an old name kept for 30 days after a rename has the
+-- time it frees. Taking a name is one INSERT; a held name that has expired is
+-- deleted first in the same batch.
+CREATE TABLE names (
+  name_key   TEXT PRIMARY KEY,            -- the folded form; see "Display names"
   user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  until      INTEGER NOT NULL
+  held_until INTEGER                      -- NULL for the current name
 );
+-- One current name per user; also the index ON DELETE CASCADE looks up by.
+CREATE UNIQUE INDEX names_current ON names (user_id) WHERE held_until IS NULL;
 
 -- A first Google sign-in that has not chosen a name yet. The user row is made
 -- only when the name is, so every user has one. Rows expire after 30 min.

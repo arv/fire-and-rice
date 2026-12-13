@@ -1,8 +1,10 @@
 /**
  * Accounts in D1 (docs/login.md, migrations/): who a Google identity is,
- * and the display names, which are unique on their folded key. A name left
- * by a rename is held for its old owner for 30 days, so nobody can take it
- * the moment it is let go.
+ * and the display names. Every taken name, current or held, is one row of
+ * `names`, keyed by its folded form, so the primary key alone settles who
+ * gets a name: taking one is a single INSERT in the batch that makes or
+ * renames the user. A name left by a rename is held for its old owner for
+ * 30 days, so nobody can take it the moment it is let go.
  */
 import {
   checkName,
@@ -46,10 +48,15 @@ export type Random = (n: number) => number;
 export const cryptoRandom: Random = n =>
   crypto.getRandomValues(new Uint32Array(1))[0]! % n;
 
-/** D1 and SQLite word a broken UNIQUE constraint alike. */
+/** D1 and SQLite word a broken UNIQUE or PRIMARY KEY constraint alike. */
 function isUniqueViolation(err: unknown): boolean {
   return err instanceof Error && /UNIQUE constraint failed/.test(err.message);
 }
+
+/** Drops a hold on `key` that has run out, so the INSERT after it may take
+ * the name. Binds ?1 = key, ?2 = now. */
+const DROP_EXPIRED_HOLD =
+  'DELETE FROM names WHERE name_key = ?1 AND held_until <= ?2';
 
 /**
  * Whether a name, by its key, is someone else's: an account's, or held
@@ -64,10 +71,8 @@ export async function nameTaken(
 ): Promise<boolean> {
   const row = await db
     .prepare(
-      `SELECT 1 FROM users WHERE name_key = ?1 AND id IS NOT ?2
-       UNION ALL
-       SELECT 1 FROM name_holds WHERE name_key = ?1 AND user_id IS NOT ?2 AND until > ?3
-       LIMIT 1`,
+      `SELECT 1 FROM names WHERE name_key = ?1 AND user_id IS NOT ?2
+       AND (held_until IS NULL OR held_until > ?3)`,
     )
     .bind(key, self ?? null, now)
     .first();
@@ -212,35 +217,44 @@ export async function finishSignup(
   const {name, key} = checked;
   const userId = crypto.randomUUID();
   const token = randomToken();
-  const made = 'EXISTS (SELECT 1 FROM users WHERE id = ?1)';
   try {
-    const [user] = await db.batch([
-      // Not over a name someone holds; a name another account has breaks
-      // the unique key and with it the whole batch.
+    // All or nothing: a name someone has, or a Google account another tab
+    // just signed up, breaks a key and with it the whole batch.
+    await db.batch([
+      db.prepare(DROP_EXPIRED_HOLD).bind(key, now),
       db
         .prepare(
-          `INSERT INTO users (id, created_at, display_name, name_key)
-           SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS (
-             SELECT 1 FROM name_holds WHERE name_key = ?4 AND until > ?2)`,
+          'INSERT INTO users (id, created_at, display_name) VALUES (?, ?, ?)',
         )
-        .bind(userId, now, name, key),
+        .bind(userId, now, name),
+      db
+        .prepare(
+          'INSERT INTO names (name_key, user_id, held_until) VALUES (?, ?, NULL)',
+        )
+        .bind(key, userId),
       db
         .prepare(
           `INSERT INTO credentials (id, user_id, kind, subject, data, created_at, last_used_at)
-           SELECT ?2, ?1, ?3, ?4, NULL, ?5, ?5 WHERE ${made}`,
+           VALUES (?, ?, ?, ?, NULL, ?, ?)`,
         )
-        .bind(userId, crypto.randomUUID(), signup.kind, signup.subject, now),
+        .bind(
+          crypto.randomUUID(),
+          userId,
+          signup.kind,
+          signup.subject,
+          now,
+          now,
+        ),
       db
         .prepare(
-          `INSERT INTO sessions (token_hash, user_id, created_at, expires_at)
-           SELECT ?2, ?1, ?3, ?4 WHERE ${made}`,
+          'INSERT INTO sessions (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)',
         )
-        .bind(userId, await hashToken(token), now, now + SESSION_MS),
+        .bind(await hashToken(token), userId, now, now + SESSION_MS),
       db
-        .prepare(`DELETE FROM signups WHERE token_hash = ?2 AND ${made}`)
-        .bind(userId, signup.tokenHash),
+        .prepare('DELETE FROM signups WHERE token_hash = ?')
+        .bind(signup.tokenHash),
     ]);
-    if ((user!.meta.changes ?? 0) === 1) return {ok: true, token, name};
+    return {ok: true, token, name};
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;
     // The same Google account finished signing up in another tab: this one
@@ -269,10 +283,14 @@ export async function finishSignup(
   };
 }
 
+/** How often a rename starts over when another rename of the same account
+ * got in first. */
+const RENAME_TRIES = 3;
+
 /**
- * Rename an account. The old name is held for it for NAME_HOLD_MS; a name
- * the account itself holds is taken back. Answers the stored name, or why
- * not, with a free name near the one asked for when it was taken.
+ * Rename an account. The old name stays its own, held for NAME_HOLD_MS; a
+ * name the account itself holds is taken back. Answers the stored name, or
+ * why not, with a free name near the one asked for when it was taken.
  */
 export async function renameUser(
   db: D1Database,
@@ -284,42 +302,52 @@ export async function renameUser(
   const checked = checkName(typed);
   if (!checked.ok)
     return {ok: false, check: {status: 'invalid', reason: checked.reason}};
-  const current = await db
-    .prepare('SELECT name_key AS key FROM users WHERE id = ?')
-    .bind(userId)
-    .first<{key: string}>();
-  if (!current) throw new Error('no such user');
   const {name, key} = checked;
-  const renamed =
-    'EXISTS (SELECT 1 FROM users WHERE id = ?1 AND name_key = ?2)';
-  try {
-    const [, update] = await db.batch([
-      db.prepare('DELETE FROM name_holds WHERE until <= ?').bind(now),
-      // Only if nobody else holds the name: one statement, so no rename
-      // can slip in between the look and the leap.
-      db
-        .prepare(
-          `UPDATE users SET display_name = ?1, name_key = ?2
-           WHERE id = ?3 AND name_key = ?4 AND NOT EXISTS (
-             SELECT 1 FROM name_holds WHERE name_key = ?2 AND user_id <> ?3)`,
-        )
-        .bind(name, key, userId, current.key),
-      // A new key lets the old one go: held for its owner.
-      db
-        .prepare(
-          `INSERT OR REPLACE INTO name_holds (name_key, user_id, until)
-           SELECT ?3, ?1, ?4 WHERE ?3 <> ?2 AND ${renamed}`,
-        )
-        .bind(userId, key, current.key, now + NAME_HOLD_MS),
-      db
-        .prepare(
-          `DELETE FROM name_holds WHERE name_key = ?2 AND user_id = ?1 AND ${renamed}`,
-        )
-        .bind(userId, key),
-    ]);
-    if ((update!.meta.changes ?? 0) === 1) return {ok: true, name};
-  } catch (err) {
-    if (!isUniqueViolation(err)) throw err;
+  const setName = db
+    .prepare('UPDATE users SET display_name = ? WHERE id = ?')
+    .bind(name, userId);
+  for (let i = 0; i < RENAME_TRIES; i++) {
+    const current = await db
+      .prepare(
+        'SELECT name_key AS key FROM names WHERE user_id = ? AND held_until IS NULL',
+      )
+      .bind(userId)
+      .first<{key: string}>();
+    if (!current) throw new Error('no such user');
+    if (current.key === key) {
+      // The same name, written another way.
+      await setName.run();
+      return {ok: true, name};
+    }
+    try {
+      await db.batch([
+        // A hold of its own on the new name is taken back; one that ran out
+        // is anybody's.
+        db
+          .prepare(
+            'DELETE FROM names WHERE name_key = ?1 AND (held_until <= ?2 OR user_id = ?3)',
+          )
+          .bind(key, now, userId),
+        db
+          .prepare(
+            'UPDATE names SET held_until = ? WHERE name_key = ? AND user_id = ? AND held_until IS NULL',
+          )
+          .bind(now + NAME_HOLD_MS, current.key, userId),
+        // Someone else's name, current or held, breaks the primary key; a
+        // rename of this account that got in first leaves it a current name
+        // and breaks names_current. Either undoes the whole batch.
+        db
+          .prepare(
+            'INSERT INTO names (name_key, user_id, held_until) VALUES (?, ?, NULL)',
+          )
+          .bind(key, userId),
+        setName,
+      ]);
+      return {ok: true, name};
+    } catch (err) {
+      if (!isUniqueViolation(err)) throw err;
+      if (await nameTaken(db, key, now, userId)) break;
+    }
   }
   const suggestion = await freeVariant(db, name, now, random, userId);
   return {
