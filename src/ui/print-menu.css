@@ -35,12 +35,10 @@
 
   /* The materials are the match's (print-tokens.css), but for what the
      indigo block wants of its own: a plate is the block, cut with a paper
-     line; a way in is a larger card; what is chosen is vermilion; and a
-     title's second printing is bolder on the dark. */
+     line; what is chosen is vermilion; and a title's second printing is
+     bolder on the dark. */
   --plate: var(--plate-indigo);
   --cut: url('./art/print/cut.svg') 12 / 12px / 0 round;
-  --card-lg: url('./art/print/card-lg.svg') 14 / 14px / 0 stretch;
-  --card-lg-lit: url('./art/print/card-lg-lit.svg') 14 / 14px / 0 stretch;
   --leaf-fill: linear-gradient(#cb4a31, #b93c26);
   --emboss: 1px 1px 0 rgb(196 67 43 / 0.8);
 
@@ -228,128 +226,409 @@
     border-radius: 0;
   }
 
-  /* ——— The start page ——— */
+  /* ——— The start page ———
+     A sheet of washi hung down the left, inside the page's margin and
+     framed in the indigo block, with the village left clear beside it: the
+     words are printed in indigo on the paper, as the match's are, and what
+     is to be pressed is ruled in ink with its corners scooped out. Where
+     there is no room beside it, the sheet is the whole page. */
   &.start {
-    /* Over the village, a shade of indigo, deepest at the left where the
-       words are. */
-    background-image:
-      linear-gradient(
-        to right,
-        rgb(11 18 42 / 0.84),
-        rgb(11 18 42 / 0.72) 420px,
-        rgb(11 18 42 / 0.3) 760px,
-        transparent 1100px
-      ),
-      linear-gradient(rgb(14 22 50 / 0.35), transparent 35%);
+    --ink-on-paper: #1b2650;
+    --column: min(440px, 100%);
+    /* How far the sheet's frame reaches in, and the room beside the words
+       inside it. */
+    --frame: 40px;
+    --pad: 40px;
+    --sheet-width: calc(var(--column) + 2 * var(--pad));
+    /* What scrolls fades out before the sheet's frame. */
+    --fade-edge: calc(var(--rim) + var(--frame) - 10px);
 
-    @media (width < 820px) {
-      background-image: linear-gradient(
-        rgb(12 19 44 / 0.6),
-        rgb(12 19 44 / 0.88) 320px
-      );
+    @media (width < 480px) {
+      --frame: 32px;
+      --pad: 24px;
     }
 
-    h1 {
-      font-weight: 800;
-      color: var(--title);
-      text-shadow: var(--emboss);
-    }
+    background-image: none;
+    /* The sheet (::before) lies under the page and over nothing else. */
+    isolation: isolate;
 
-    /* A thin gold rule under the name, running out to the right. */
-    h1 {
-      position: relative;
-      justify-self: start;
+    /* The sheet, in place of the line inside the margin. It lies under what
+       scrolls, so that the paper stays put while the words move over it. */
+    &::before {
+      inset: var(--rim) auto var(--rim) var(--rim);
+      z-index: -1;
+      box-sizing: border-box;
+      width: var(--sheet-width);
+      border: 32px solid transparent;
+      border-image: url('./art/print/sheet.svg') 32 / var(--frame) / 0 stretch;
+      /* The washi of the cards, its blotches faded: on a sheet this large
+         they would be all that is seen. */
+      background:
+        linear-gradient(rgb(243 233 207 / 0.72)),
+        var(--fibre-washi) 0 0 / 720px 480px,
+        linear-gradient(#f1e5c8, #e8d8b2);
+      background-clip: border-box;
+      box-shadow: 4px 0 14px rgb(8 14 34 / 0.35);
 
-      &::after {
-        content: '';
-        position: absolute;
-        inset: auto 0 -5px;
-        height: 1.5px;
-        background: linear-gradient(90deg, var(--ochre) 85%, transparent);
+      @media (width < 820px), (height <= 540px) {
+        width: auto;
+        right: var(--rim);
       }
     }
 
-    header p {
-      font-weight: 500;
-      color: var(--cream-soft);
+    > .page {
+      /* The paper's inks (print-tokens.css), and none of the shadows that
+         lift words off the village. */
+      --ink: var(--ink-on-paper);
+      --soft: #2c3862;
+      --faint: #4f587a;
+      --title: var(--ink-on-paper);
+      --gold: var(--ink-on-paper);
+      --gilt: var(--ochre);
+      --brass: var(--ochre);
+      --warn: #a3281a;
+      --good: #2f5a2b;
+      --edge: rgb(27 38 80 / 0.55);
+      --line: rgb(27 38 80 / 0.3);
+      --raised: rgb(27 38 80 / 0.08);
+      --well: rgb(27 38 80 / 0.07);
+      --rule: 2px solid var(--vermilion);
+      /* Ruled in ink, its corners scooped out (as the cards on the sheet
+         are). Where corners cannot be scooped they are rounded. */
+      --ruled: 2px solid var(--ink-on-paper);
+
+      color: var(--ink);
       text-shadow: none;
+
+      /* Clear of the sheet's frame. */
+      padding: max(calc(var(--rim) + var(--frame) + 12px), var(--safe-top))
+        max(calc(var(--rim) + var(--pad)), var(--safe-right))
+        max(calc(var(--rim) + var(--frame)), var(--safe-bottom))
+        max(calc(var(--rim) + var(--pad)), var(--safe-left));
+
+      /* The page ends at the frame's inner line, so that what scrolls is
+         scrolled there and a scroll bar does not lie on the band. */
+      @media (width >= 820px) and (height > 540px) {
+        --to-line: 18px;
+        width: calc(var(--rim) + var(--sheet-width) - var(--to-line));
+        padding-right: calc(var(--pad) - var(--to-line));
+      }
+
+      @media (height <= 540px) {
+        padding-top: max(calc(var(--rim) + var(--frame)), var(--safe-top));
+      }
     }
 
-    /* The banner is a cartouche: a block of indigo cut with a paper line,
-       the name written down it. */
+    /* The page's title, not the settings dialog's. */
+    > .page h1 {
+      position: relative;
+      justify-self: start;
+      width: fit-content;
+      font-size: clamp(24px, 7.5vw, 46px);
+      font-weight: 800;
+      color: var(--ink);
+      text-shadow: none;
+
+      /* A vermilion rule under the name. */
+      &::after {
+        content: '';
+        position: absolute;
+        inset: auto 0 -14px;
+        border-top: 3px solid var(--vermilion);
+      }
+    }
+
+    header {
+      margin-bottom: 14px;
+
+      p {
+        margin-top: 26px;
+        font-size: 19px;
+        font-weight: 500;
+        color: var(--ink);
+        text-shadow: none;
+      }
+
+      &:has(.nobori) {
+        column-gap: 22px;
+
+        @media (width < 480px) {
+          column-gap: 14px;
+        }
+      }
+    }
+
+    /* The banner is a cartouche: a block of indigo, a paper line inside it
+       with a small mark turned in at each corner, the name written down
+       it. */
     .nobori {
-      color: var(--cream);
+      margin: 0;
+      padding: 14px 12px;
+      font-size: 38px;
+      color: #f6ecd2;
       text-shadow: none;
       background:
         var(--grain-wood) 0 0 / 640px 360px,
-        linear-gradient(#18274f, #274176);
+        linear-gradient(#18264c, #1f3262);
       box-shadow:
-        inset 0 0 0 1px var(--ochre),
-        2px 3px 0 rgb(8 14 34 / 0.55);
+        0 0 0 1.5px #0d1633,
+        inset 0 0 0 4px #1b2a55,
+        inset 0 0 0 5px rgb(246 236 210 / 0.75);
 
-      /* Small marks turned in at its corners. */
       &::before {
         content: '';
         position: absolute;
-        inset: 3px;
+        inset: 8px;
         height: auto;
         border-radius: 0;
         box-shadow: none;
-        --mark: linear-gradient(var(--ochre) 0 0);
+        --mark: linear-gradient(rgb(246 236 210 / 0.85) 0 0);
         background:
-          var(--mark) left top / 5px 1px no-repeat,
-          var(--mark) left top / 1px 5px no-repeat,
-          var(--mark) right top / 5px 1px no-repeat,
-          var(--mark) right top / 1px 5px no-repeat,
-          var(--mark) left bottom / 5px 1px no-repeat,
-          var(--mark) left bottom / 1px 5px no-repeat,
-          var(--mark) right bottom / 5px 1px no-repeat,
-          var(--mark) right bottom / 1px 5px no-repeat;
+          var(--mark) left top / 6px 1.5px no-repeat,
+          var(--mark) left top / 1.5px 6px no-repeat,
+          var(--mark) right top / 6px 1.5px no-repeat,
+          var(--mark) right top / 1.5px 6px no-repeat,
+          var(--mark) left bottom / 6px 1.5px no-repeat,
+          var(--mark) left bottom / 1.5px 6px no-repeat,
+          var(--mark) right bottom / 6px 1.5px no-repeat,
+          var(--mark) right bottom / 1.5px 6px no-repeat;
       }
 
       &::after {
         content: none;
       }
+
+      @media (width < 480px) {
+        padding: 10px 9px;
+        font-size: 30px;
+      }
     }
 
-    /* A way in: a card of washi, ruled in ink and vermilion, which turns
-       vermilion under the pointer. */
-    .place {
-      --ink: #1b2650;
-      --soft: #2c3862;
-      --faint: #2c3862;
+    nav {
+      gap: 14px;
+    }
+
+    /* What is pressed on the sheet: no card of its own, the paper ruled in
+       ink. The one to press, and what is chosen, a block of vermilion. */
+    > .page button:where(:not(.info)) {
       color: var(--ink);
-      /* Larger and heavier type, in the box the floating look has. */
-      height: 72px;
+      background: none;
+      border: var(--ruled);
+      border-image: none;
+      border-radius: 7px;
+      corner-shape: scoop;
+      box-shadow: none;
+
+      &:where(:not(.locked, [aria-disabled='true'], :disabled)):hover {
+        background: var(--raised);
+        border: var(--ruled);
+        border-image: none;
+      }
+
+      &:where(:not(.locked, [aria-disabled='true'], :disabled)):active {
+        translate: 0 1px;
+      }
+
+      &:is(.primary, [aria-pressed='true']) {
+        --ink: #fbf0d8;
+        --soft: #fbf0d8;
+        --faint: #fbf0d8;
+        color: var(--ink);
+        background: var(--leaf-fill);
+      }
+
+      &.primary:where(:not(:disabled, [aria-disabled='true'])):hover {
+        background: var(--leaf-fill);
+        filter: brightness(1.08);
+      }
+    }
+
+    /* In the paper's ink, also round a button whose own ink is paper. */
+    > .page button:focus-visible {
+      outline-color: var(--ink-on-paper);
+    }
+
+    > .page button:where(.info) {
+      --ink: var(--ink-on-paper);
+      --soft: #2c3862;
+      --faint: #4f587a;
+    }
+
+    /* A way in: a large card ruled in ink, its name marked off by a stroke
+       of vermilion, which turns vermilion under the pointer. */
+    .place {
+      position: relative;
+      color: var(--ink);
+      min-height: 88px;
+      height: auto;
       box-sizing: border-box;
       justify-content: center;
-      padding-block: 0;
-      font-size: 25px;
+      padding: 12px 20px 12px 58px;
+      font-size: 30px;
       font-weight: 800;
+      line-height: 1.15;
       text-shadow: none;
-      background: var(--sheet);
-      border: 1px solid transparent;
-      border-image: var(--card-lg);
-      box-shadow: 3px 4px 0 rgb(8 14 34 / 0.55);
+      background: none;
+      border: var(--ruled);
+      border-image: none;
+      border-radius: 9px;
+      corner-shape: scoop;
+      box-shadow: none;
+
+      &::before {
+        content: '';
+        position: absolute;
+        top: 20px;
+        left: 28px;
+        width: 3px;
+        height: 30px;
+        background: var(--vermilion);
+      }
 
       small {
-        font-size: 16px;
+        font-size: 17px;
         font-weight: 500;
-        color: var(--soft);
+        color: var(--ink);
       }
 
       &:hover,
       &:focus-visible {
         --ink: #fbf0d8;
-        --soft: #fbf0d8;
         color: var(--ink);
         background: var(--leaf-fill);
-        border-image: var(--card-lg-lit);
+
+        &::before {
+          background: currentcolor;
+        }
       }
 
       &:focus-visible {
-        outline: 2px solid var(--cream);
+        outline: 2px solid var(--ink-on-paper);
         outline-offset: 3px;
+      }
+
+      @media (width < 480px) {
+        min-height: 76px;
+        padding-left: 44px;
+        font-size: 24px;
+
+        &::before {
+          top: 17px;
+          left: 20px;
+          height: 24px;
+        }
+
+        small {
+          font-size: 15px;
+        }
+      }
+    }
+
+    /* The tools, under a vermilion rule. */
+    .tools {
+      gap: 14px;
+      margin-top: 10px;
+      padding-top: 28px;
+      border-top: var(--rule);
+
+      /* A name too long for a narrow phone takes a second line. */
+      button {
+        min-height: 48px;
+        height: auto;
+        font-size: 18px;
+        font-weight: 600;
+
+        @media (width < 480px) {
+          padding-inline: 4px;
+          font-size: 15px;
+        }
+      }
+    }
+
+    /* The new game is ruled on the sheet, not a plate of its own; its
+       fields are the paper's wells. */
+    > .page .new-game {
+      background: none;
+      border: var(--ruled);
+      border-image: none;
+      border-radius: 9px;
+      corner-shape: scoop;
+      box-shadow: none;
+      outline: none;
+    }
+
+    > .page
+      :is(
+        input:not([type='checkbox'], [type='radio'], [type='range']),
+        select
+      ) {
+      color: var(--ink);
+      background: var(--well);
+      border: 1px solid var(--edge);
+      box-shadow: inset 0 1px 2px rgb(27 38 80 / 0.25);
+    }
+
+    > .page :is(input, select):focus-visible {
+      outline-color: var(--ink);
+    }
+
+    /* A select's list is printed on the paper too, so that the inks it
+       takes from the sheet show on it. */
+    > .page select::picker(select) {
+      color: var(--ink);
+      background: var(--sheet);
+      border: 1px solid var(--edge);
+    }
+
+    > .page .open-games {
+      border-color: var(--line);
+    }
+
+    > .page .build {
+      color: var(--soft);
+      text-shadow: none;
+      opacity: 1;
+
+      span:first-child {
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
+      /* Clear of full screen, which is beside it there. */
+      @media (width < 820px) {
+        padding-right: 48px;
+      }
+    }
+
+    /* Full screen stands over the village: the glyph alone, in paper. */
+    .fullscreen {
+      color: #f6ecd2;
+      background: none;
+      border-color: transparent;
+      box-shadow: none;
+      filter: drop-shadow(0 1px 2px rgb(8 14 34 / 0.8));
+
+      &:is(:hover, [aria-pressed='true']) {
+        background: rgb(8 14 34 / 0.35);
+        border-color: transparent;
+      }
+
+      /* Where the sheet is the whole page, the glyph is on the paper, in its
+         lower right corner inside the frame. */
+      @media (width < 820px), (height <= 540px) {
+        --corner: calc(var(--rim) + var(--frame) - 4px);
+        top: auto;
+        bottom: max(var(--corner), var(--safe-bottom));
+        color: var(--ink-on-paper);
+        filter: none;
+
+        &:is(:hover, [aria-pressed='true']) {
+          background: rgb(27 38 80 / 0.1);
+        }
+
+        &:focus-visible {
+          outline-color: var(--ink-on-paper);
+        }
       }
     }
 
