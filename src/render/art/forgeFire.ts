@@ -482,6 +482,10 @@ void main() {
     gl_FragColor = vec4( 0.0 );
     return;
   #endif
+  // How strong the flames burn in this look (printLook.ts quiets them):
+  // after the depth pass, which hides by what the fire is, not its look.
+  float strength = 1.0;
+  light *= strength;
   // Only the first pass covers what is behind.
   #ifdef OVER
     float covers = 0.0;

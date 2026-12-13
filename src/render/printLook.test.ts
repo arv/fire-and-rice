@@ -91,11 +91,20 @@ describe('printLook', () => {
       height: () => 0,
     });
     for (const material of passes) {
-      expect(own(material)).toContain('light *= vAlpha * 0.6;');
+      const source = own(material);
+      expect(source).toContain('float strength = 0.6;');
+      // Not in what the depth pass hides by: a quieter flame is no thinner.
+      const depthEnds = source.indexOf(
+        '#endif',
+        source.indexOf('#ifdef DEPTH'),
+      );
+      expect(source.indexOf('float strength = 0.6;')).toBeGreaterThan(
+        depthEnds,
+      );
     }
     look.dispose();
     for (const material of passes) {
-      expect(own(material)).not.toContain('vAlpha * 0.6');
+      expect(own(material)).not.toContain('strength = 0.6');
     }
     fire.dispose();
   });

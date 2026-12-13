@@ -392,8 +392,8 @@ function printed(
       // The hearth's flames, quieter: on the print's flat tones the full
       // fire burns out to white and glares through the smoke.
       shader.fragmentShader = shader.fragmentShader.replace(
-        'light *= vAlpha;',
-        'light *= vAlpha * 0.6;',
+        'float strength = 1.0;',
+        'float strength = 0.6;',
       );
       return;
     }
