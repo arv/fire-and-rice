@@ -482,12 +482,13 @@ void main() {
     gl_FragColor = vec4( 0.0 );
     return;
   #endif
-  // This pass's share of the light; only the first covers what is behind.
-  light *= SHARE;
+  // Only the first pass covers what is behind.
   #ifdef OVER
-    cover = 0.0;
+    float covers = 0.0;
+  #else
+    float covers = cover;
   #endif
-  if ( cover < 0.003 && max( light.r, max( light.g, light.b ) ) < 0.003 ) discard;
+  if ( covers < 0.003 && max( light.r, max( light.g, light.b ) ) * SHARE < 0.003 ) discard;
   // Tone mapped and in the screen's colours as everything else is, then laid
   // over what is behind.
   gl_FragColor = vec4( light, 1.0 );
@@ -502,5 +503,7 @@ void main() {
     #endif
     shown = mix( shown, fogColor * cover, hazed );
   #endif
-  gl_FragColor = vec4( shown, cover );
+  // This pass's share of the whole fire as the screen shows it: split after
+  // the tone mapping, so that the passes add up to the fire drawn once.
+  gl_FragColor = vec4( shown * SHARE, covers );
 }`;
