@@ -32,7 +32,7 @@ That makes syncing simple: files are copied, never merged.
 - **D1** (SQLite) for accounts, sessions, settings, campaign progress and the
   list of each player's files.
 - **R2** for the save and replay files themselves (a big village is
-  megabytes), at `u/<userId>/<kind>/<name>`.
+  megabytes), at `u/<userId>/<kind>/<hash>`.
 
 ### Tables
 
@@ -41,7 +41,9 @@ CREATE TABLE users (
   id           TEXT PRIMARY KEY,          -- random, never shown
   created_at   INTEGER NOT NULL,
   display_name TEXT NOT NULL,             -- as typed; see "Display names"
-  name_key     TEXT NOT NULL UNIQUE       -- the folded form that must be unique
+  name_key     TEXT NOT NULL UNIQUE,      -- the folded form that must be unique
+  used_bytes   INTEGER NOT NULL DEFAULT 0, -- R2 bytes reserved; see "Quota"
+  deleted_at   INTEGER                    -- set when deletion starts; see "Account deletion"
 );
 
 -- Old names kept from others for 30 days after a rename. Taking a name
@@ -87,15 +89,19 @@ CREATE TABLE campaign (
   PRIMARY KEY (user_id, mission)
 );
 
+-- A file is known by the SHA-256 of its bytes, not its name: names are
+-- stamped to the second, so two devices can make the same name for
+-- different files. The same bytes are the same file, whatever its name.
 CREATE TABLE files (
   user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   kind       TEXT NOT NULL,               -- 'save' | 'replay'
-  name       TEXT NOT NULL,               -- the OPFS file name
+  hash       TEXT NOT NULL,               -- SHA-256 of the bytes, hex; the R2 key's last part
+  name       TEXT NOT NULL,               -- the OPFS name it was uploaded under, for display
   size       INTEGER NOT NULL,
   meta       TEXT,                        -- the head a list row shows
   created_at INTEGER NOT NULL,
   deleted_at INTEGER,                     -- tombstone, so other devices delete too
-  PRIMARY KEY (user_id, kind, name)
+  PRIMARY KEY (user_id, kind, hash)
 );
 ```
 
@@ -111,8 +117,12 @@ Server-side OAuth 2.0 authorization-code flow with PKCE, all in the Worker:
    asking only for `openid`.
 2. **`GET /auth/google/callback`** checks `state`, trades the code (with the
    verifier and the client secret) for tokens at Google's token endpoint, and
-   reads `sub` from the ID token. The token comes straight from Google over
-   TLS, so no signature check against Google's keys is needed.
+   checks the ID token before reading `sub`: `iss` is
+   `https://accounts.google.com` (or `accounts.google.com`), `aud` is our
+   client ID, and `exp` has not passed. The token comes straight from
+   Google's token endpoint over TLS, which OpenID Connect accepts in place of
+   checking its signature against Google's keys; if the token ever arrives
+   any other way, the signature must be checked too.
 3. It finds the `credentials` row for `('google', sub)`, or makes a new user
    and row, creates a session, sets the cookie and redirects back to the page
    the player came from.
@@ -142,15 +152,25 @@ it while signed in.
   everywhere. `PUT /api/campaign/:mission`, `GET /api/campaign`.
 - **Saves and replays:** files are never edited, so there is nothing to
   merge. On start the client lists `GET /api/files?kind=save` and copies
-  whatever one side has and the other lacks. A new local file is uploaded
-  with `PUT /api/files/:kind/:name`, and deleting one sets a tombstone so the
-  other devices delete it too. The upload streams straight into R2.
+  whatever one side has and the other lacks, matching by hash. A new local
+  file is uploaded with `PUT /api/files/:kind/:hash` (the name and size in
+  headers); the server checks the hash of what it stored, and deleting one
+  sets a tombstone so the other devices delete it too. The upload streams
+  straight into R2. A file downloaded under a name the device already uses
+  for different bytes gets the local store's usual suffix.
 - **First sign-in on a device that already has data:** ask once,
   "Keep this device's saves, progress and settings in your account?" Yes
   uploads it all; no leaves it local.
 
-A per-account quota of 500 MB caps R2 use. Uploads past it are refused,
-and the game says so.
+**Quota.** A per-account quota of 500 MB caps R2 use. Before an upload
+starts streaming, the server reserves its declared size in one D1 statement,
+`UPDATE users SET used_bytes = used_bytes + ?size WHERE id = ? AND
+used_bytes + ?size <= 500 MB`. If no row changes, the upload is refused and
+the game says so. Two devices uploading at once therefore cannot both pass.
+A stream longer than its declared size is cut off; a failed or short upload
+gives its bytes back, and deleting a file gives back its size. A periodic
+pass recomputes `used_bytes` from `files` to repair any drift from a crash
+between the two steps.
 
 The anonymous replay upload stays as it is: it is a training set, not the
 player's shelf. A signed-in player's replays also go to their account.
@@ -193,9 +213,24 @@ for a guest, whom the lobby shows as "Guest".
 
 ## Account deletion
 
-`DELETE /api/me` deletes the user (the database cascades to every table) and
-everything under the user's R2 prefix. Signing out on a device leaves its
-local data in place.
+Deleting an account is a job, not one request, because D1's cascade cannot
+reach R2 and deleting many R2 objects can stop partway.
+
+1. **`DELETE /api/me`** does the quick part in one D1 batch: it sets
+   `deleted_at`, deletes the account's credentials and sessions (so the
+   player is signed out everywhere), and frees the display name (its
+   `name_key` becomes `deleted:<id>`). The player sees the account as gone.
+2. **A cron trigger** finds users with `deleted_at` set and deletes their R2
+   objects under `u/<userId>/`, one page of the listing at a time. It is safe
+   to run again after any failure, since it only ever lists what is left.
+3. When the prefix is empty, the same pass deletes the `users` row, and the
+   cascade removes the rest.
+
+The account cannot come back to life: its credentials are gone, so signing in
+again with the same Google account makes a new user, with a new id and a new
+R2 prefix that never overlaps the old one.
+
+Signing out on a device leaves its local data in place.
 
 ## Build order
 
@@ -214,8 +249,13 @@ Each step ships on its own and leaves signed-out play untouched.
 - **No email address is stored.** Only Google's `sub` identifies the
   Google credential; "Signed in as …" shows the display name. Email can be
   added later if support ever needs it.
-- **One host.** Once login ships, `fire-and-rice.erik-arvidsson.workers.dev`
-  redirects (301, path and query kept) to `fireandrice.app`, since the
-  session cookie belongs to one host and Google only returns to registered
-  addresses. The relay and `/health` follow the same redirect rule.
+- **One host.** Once login ships, page loads on
+  `fire-and-rice.erik-arvidsson.workers.dev` redirect (301, path and query
+  kept) to `fireandrice.app`, since the session cookie belongs to one host
+  and Google only returns to registered addresses. Only navigations and
+  static files redirect. A browser cannot follow a redirect when opening a
+  WebSocket, and a page loaded before the switch still dials the relay on
+  its own host, so `/relay` (and `/health`) keep answering on workers.dev.
+  Both hosts reach the same Durable Objects, so such a player stays in their
+  room; they are simply a guest until they reload onto the new host.
 - **Quota:** 500 MB of saves and replays per account. Easy to raise.
