@@ -122,8 +122,15 @@ jobs:
             pnpm test ${!slow}
           fi
 
+  # The gap check, its mutants dealt out to three runners: each runs every
+  # oracle once against the unchanged code, then judges every third mutant
+  # (tools/oracles/shard.mjs). Whole, it took seven and a half minutes.
   oracles:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        share: [1/3, 2/3, 3/3]
     steps:
       - *checkout
       - *pnpm
@@ -132,7 +139,7 @@ jobs:
       - *install-server
 
       - name: Oracles
-        run: pnpm oracles
+        run: node tools/oracles/shard.mjs ${{ matrix.share }}
 
   # Whether the art the lock names is the art of these sources: it is made
   # again here, with a Chrome, and must come out the same bytes. That it does on
