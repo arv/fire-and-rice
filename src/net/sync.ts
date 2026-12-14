@@ -111,6 +111,17 @@ async function syncAs(account: string): Promise<void> {
   mergeMissions(campaign.missions.map(m => m.mission));
 }
 
+/** Run `sync` while no other tab of this browser syncs `account`: two
+ * tabs pushing one setting at once could reach the server out of order,
+ * and the older value win. Where there is no lock manager, at once. */
+function oneTabAtATime(
+  account: string,
+  sync: () => Promise<void>,
+): Promise<void> {
+  const locks = globalThis.navigator?.locks;
+  return locks ? locks.request(`sync:${account}`, sync) : sync();
+}
+
 let stopped = false;
 /** What a signed-out sync does: by default reload, as the guest. */
 let onSignedOut = (): void => location.reload();
@@ -130,7 +141,7 @@ export function syncNow(): Promise<SyncResult> {
     try {
       do {
         again = false;
-        await syncAs(account);
+        await oneTabAtATime(account, () => syncAs(account));
       } while (again);
       return 'done';
     } catch (err) {

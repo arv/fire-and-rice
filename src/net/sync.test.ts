@@ -521,6 +521,35 @@ describe('another tab of this browser', () => {
     expect(a.view.viewSettings().look).toBe('float');
   });
 
+  it('syncs one tab at a time, so pushes reach the server in order', async () => {
+    const {server, a, b} = await tabs();
+    // The browser's lock manager, shared by its tabs: one holder at a time.
+    let held = Promise.resolve();
+    vi.stubGlobal('navigator', {
+      locks: {
+        request<T>(_name: string, run: () => Promise<T>): Promise<T> {
+          const turn = held.then(run);
+          held = turn.then(
+            () => undefined,
+            () => undefined,
+          );
+          return turn;
+        },
+      },
+    });
+    b.view.changeViewSettings({look: 'print'});
+    const both = [a.sync.syncNow(), b.sync.syncNow()];
+    expect(await Promise.all(both)).toEqual(['done', 'done']);
+    // A pushed the change and pulled; B, after it, owed nothing.
+    expect(server.asked).toEqual([
+      `PUT /api/settings/${VIEW}`,
+      'GET /api/settings',
+      'GET /api/campaign',
+      'GET /api/settings',
+      'GET /api/campaign',
+    ]);
+  });
+
   it('sends what a tab that closed before its sync left owed', async () => {
     vi.useFakeTimers();
     const {server, local, a, b} = await tabs();

@@ -163,12 +163,14 @@ export async function syncRoute(
     } catch {
       return json(400, {error: 'not JSON'});
     }
-    // The newest write wins, and this one is the newest: by the server's
-    // clock, as it arrives.
+    // The newest write wins: by the server's clock, as it arrives. One that
+    // arrived earlier but commits later (it was slow to send its body) is
+    // not the newest, and leaves the row as it is.
     await db
       .prepare(
         `INSERT INTO settings (user_id, key, value, updated_at) VALUES (?, ?, ?, ?)
-         ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
+         ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at
+         WHERE excluded.updated_at >= settings.updated_at`,
       )
       .bind(user, name, text, now)
       .run();

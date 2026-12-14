@@ -299,6 +299,32 @@ describe('settings', () => {
     } satisfies SettingsBody);
   });
 
+  it('keeps the latest arrival where an earlier one commits after it', async () => {
+    const {db, env, kenji} = await setUp();
+    const put = (value: unknown, now: number) =>
+      ask(
+        env,
+        `/api/settings/${VIEW}`,
+        {method: 'PUT', as: kenji, body: JSON.stringify(value)},
+        now,
+      );
+    // B arrived at T0 + 20 and committed first; A, which arrived at
+    // T0 + 10, was slow reading its body and commits last.
+    expect((await put({look: 'print'}, T0 + 20)).status).toBe(204);
+    expect((await put({look: 'float'}, T0 + 10)).status).toBe(204);
+    // One arriving at the same moment still lands.
+    const body = (await (
+      await ask(env, '/api/settings', {as: kenji}, T0 + 30)
+    ).json()) as SettingsBody;
+    expect(body.settings).toEqual([
+      {key: VIEW, value: '{"look":"print"}', updatedAt: T0 + 20},
+    ]);
+    expect((await put({look: 'float'}, T0 + 20)).status).toBe(204);
+    expect(rows(db, 'settings')).toMatchObject([
+      {value: '{"look":"float"}', updated_at: T0 + 20},
+    ]);
+  });
+
   it('lets a later arrival win whatever the device thinks the time is', async () => {
     const {env, kenji} = await setUp();
     // The routes take no time from the request: a date header from a
