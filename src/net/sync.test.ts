@@ -38,10 +38,12 @@ class Server {
   refuse = new Set<string>();
   /** Called as a PUT arrives, before it is answered. */
   onPut: (path: string) => void = () => {};
+  /** Who /api/me says is signed in. */
+  me: Me = KENJI;
 
   fetch = async (url: string, init: RequestInit = {}): Promise<Response> => {
     const method = init.method ?? 'GET';
-    if (url === '/api/me') return Response.json(KENJI);
+    if (url === '/api/me') return Response.json(this.me);
     this.asked.push(`${method} ${url}`);
     if (this.down) throw new TypeError('offline');
     if (this.status !== null) return new Response(null, {status: this.status});
@@ -534,6 +536,22 @@ describe('when it syncs', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(p.store.queuedMissions()).toEqual([]);
     expect(server.missions.has('valley')).toBe(true);
+  });
+
+  it('never where the server names another account the page could not switch to', async () => {
+    vi.useFakeTimers();
+    const server = new Server();
+    server.me = {signedIn: true, id: 'k2', name: 'Hana'};
+    const local = new MemoryStorage();
+    const p = await page(server, local);
+    // Storage full: the switch to k2 cannot be noted, so the page stays k1.
+    local.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+    p.sync.startSync();
+    await vi.advanceTimersByTimeAsync(p.sync.RETRY_MAX_MS);
+    expect(server.asked).toEqual([]);
+    expect(p.reload).not.toHaveBeenCalled();
   });
 
   it('tries a failed sync again, waiting longer after each failure in a row', async () => {

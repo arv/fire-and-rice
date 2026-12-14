@@ -181,7 +181,10 @@ export function startSync(): () => void {
   const confirm = (): void => {
     activeAccount().then(
       me => {
-        if (!me?.signedIn) return;
+        // Only as the account this page runs as: where the server names
+        // another and the page could not switch to it, a sync would be
+        // refused, reload, and be refused again, forever.
+        if (!me?.signedIn || me.id !== activeAccountId()) return;
         started = true;
         sync();
       },

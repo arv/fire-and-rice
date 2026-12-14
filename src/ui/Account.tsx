@@ -209,8 +209,8 @@ function NameDialog(props: {
 
 /** Asked once, at the first sign-in on a device a guest has played on:
  * whether the guest's data goes into the account (net/guestData.ts).
- * Dismissed without an answer, it asks again next time. */
-function GuestDataDialog(): JSX.Element {
+ * Dismissed without an answer, it asks again on the next visit. */
+function GuestDataDialog(props: {onClose(): void}): JSX.Element {
   let dialog!: HTMLDialogElement;
   const answer = (keep: boolean): void => {
     answerGuestData(keep);
@@ -220,6 +220,7 @@ function GuestDataDialog(): JSX.Element {
   return (
     <dialog
       ref={dialog}
+      onClose={() => props.onClose()}
       class="account-dialog panel"
       aria-labelledby="guest-data-title"
       aria-describedby="guest-data-about"
@@ -277,6 +278,9 @@ export function accountControl(): {
   /** The last sign-out could not close this account's sockets, and so did
    * not happen: the player is still signed in. */
   const [signOutFailed, setSignOutFailed] = createSignal(false);
+  /** Whether to ask about the guest's data: once a visit, outside the
+   * panels a rename redraws. */
+  const [offerGuestData, setOfferGuestData] = createSignal(guestDataOffered());
 
   const signedIn = (): SignedIn | false => {
     const m = me();
@@ -383,8 +387,8 @@ export function accountControl(): {
               send={rename}
               onNamed={named => mutate(named.me)}
             />
-            <Show when={guestDataOffered()}>
-              <GuestDataDialog />
+            <Show when={offerGuestData()}>
+              <GuestDataDialog onClose={() => setOfferGuestData(false)} />
             </Show>
           </>
         )}
