@@ -1,5 +1,11 @@
 import {describe, expect, it, vi} from 'vitest';
-import {AVATAR_MAX_BYTES, avatarSource, fetchAvatar} from './avatar.ts';
+import {
+  AVATAR_MAX_BYTES,
+  avatarSource,
+  fetchAvatar,
+  refreshAvatar,
+} from './avatar.ts';
+import {TestD1} from './testD1.ts';
 
 const SOURCE = 'https://lh3.googleusercontent.com/a/ACg8ocK=s96-c';
 
@@ -174,5 +180,39 @@ describe('fetchAvatar', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('refreshAvatar', () => {
+  /** Two sign-ins of one player at once: what each brings, at its time. */
+  async function race(
+    later: number,
+  ): Promise<{type: string; updated_at: number} | undefined> {
+    const db = new TestD1();
+    db.sqlite
+      .prepare(
+        "INSERT INTO users (id, created_at, display_name) VALUES ('u1', 0, 'Kenji')",
+      )
+      .run();
+    const as = (type: string): typeof fetch =>
+      serving(
+        () =>
+          new Response(new Uint8Array(8), {headers: {'content-type': type}}),
+      );
+    // The later sign-in finishes first; the earlier one lands after it.
+    await refreshAvatar(db.d1, 'u1', SOURCE, later, as('image/png'));
+    await refreshAvatar(db.d1, 'u1', SOURCE, 1000, as('image/jpeg'));
+    await refreshAvatar(db.d1, 'u1', undefined, 1000);
+    return db.sqlite.prepare('SELECT type, updated_at FROM avatars').get() as
+      | {type: string; updated_at: number}
+      | undefined;
+  }
+
+  it('lets the later of two sign-ins stand, whichever finishes last', async () => {
+    expect(await race(2000)).toEqual({type: 'image/png', updated_at: 2000});
+  });
+
+  it('lets one at the same moment replace it', async () => {
+    expect(await race(1000)).toBe(undefined);
   });
 });

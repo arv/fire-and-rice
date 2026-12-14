@@ -108,8 +108,9 @@ async function hashOf(bytes: Uint8Array): Promise<string> {
  * Bring a user's picture up to date with what Google says at sign-in: no
  * picture, and theirs is deleted; a new one replaces it. One that cannot
  * be had this time (an address not on Google's picture host, a fetch that
- * fails) leaves the old one, which is still theirs. Never fails: the
- * picture is not worth a sign-in.
+ * fails) leaves the old one, which is still theirs. Of two sign-ins
+ * at once, the later one's word stands, whichever finishes last. Never
+ * fails: the picture is not worth a sign-in.
  */
 export async function refreshAvatar(
   db: D1Database,
@@ -121,8 +122,8 @@ export async function refreshAvatar(
   try {
     if (picture === undefined) {
       await db
-        .prepare('DELETE FROM avatars WHERE user_id = ?')
-        .bind(userId)
+        .prepare('DELETE FROM avatars WHERE user_id = ? AND updated_at <= ?')
+        .bind(userId, now)
         .run();
       return;
     }
@@ -137,7 +138,8 @@ export async function refreshAvatar(
         `INSERT INTO avatars (user_id, type, data, hash, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT (user_id) DO UPDATE SET
-           type = ?2, data = ?3, hash = ?4, updated_at = ?5`,
+           type = ?2, data = ?3, hash = ?4, updated_at = ?5
+         WHERE updated_at <= ?5`,
       )
       .bind(
         userId,
