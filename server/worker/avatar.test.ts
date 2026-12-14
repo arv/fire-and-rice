@@ -27,9 +27,12 @@ describe('avatarSource', () => {
       'https://lh3.googleusercontent.com/a/ACg8ocK=s96-c?x=1#y',
     ])
       expect(avatarSource(picture)).toBe(SOURCE);
-    expect(avatarSource('https://lh5.googleusercontent.com/-x/photo.jpg')).toBe(
-      'https://lh5.googleusercontent.com/-x/photo.jpg=s96-c',
-    );
+    // An older address names a file, which takes no size options.
+    expect(
+      avatarSource(
+        'https://lh5.googleusercontent.com/-x/s96-c/photo.jpg?sz=50',
+      ),
+    ).toBe('https://lh5.googleusercontent.com/-x/s96-c/photo.jpg');
   });
 
   it('refuses any other address', () => {

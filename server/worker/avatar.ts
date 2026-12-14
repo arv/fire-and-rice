@@ -44,7 +44,10 @@ export function avatarSource(picture: string | undefined): string | null {
     !url.hostname.endsWith('.googleusercontent.com')
   )
     return null;
-  url.pathname = `${url.pathname.replace(/=[\w-]*$/, '')}=s${AVATAR_PX}-c`;
+  // An older address names a file (`.../photo.jpg`), which takes no size
+  // options: it is fetched as it is.
+  if (!/\.\w+$/.test(url.pathname))
+    url.pathname = `${url.pathname.replace(/=[\w-]*$/, '')}=s${AVATAR_PX}-c`;
   url.search = '';
   url.hash = '';
   return url.href;
