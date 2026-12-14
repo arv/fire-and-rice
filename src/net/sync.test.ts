@@ -554,6 +554,46 @@ describe('when it syncs', () => {
     expect(server.asked.length).toBe(settled);
   });
 
+  /** A page whose server answers each sync request 503, `delayMs` late. */
+  async function slowFailing(delayMs: number) {
+    vi.useFakeTimers();
+    const server = new Server();
+    server.status = 503;
+    const p = await page(server);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url !== '/api/me') await new Promise(r => setTimeout(r, delayMs));
+        return server.fetch(url, init);
+      }),
+    );
+    const tries = (): number =>
+      server.asked.filter(a => a === 'GET /api/settings').length;
+    return {p, tries};
+  }
+
+  it('counts a sync joined while it ran as one failure, not two', async () => {
+    const {p, tries} = await slowFailing(100);
+    p.sync.startSync();
+    await vi.advanceTimersByTimeAsync(10);
+    // Back online while the first sync is still out: it joins that one.
+    p.online();
+    await vi.advanceTimersByTimeAsync(90);
+    expect(tries()).toBe(1);
+    // The retry 5 s on, which the server hears 100 ms later.
+    await vi.advanceTimersByTimeAsync(p.sync.RETRY_FIRST_MS + 100);
+    expect(tries()).toBe(2);
+  });
+
+  it('tries nothing more once stopped, even a sync that fails after', async () => {
+    const {p, tries} = await slowFailing(100);
+    const stop = p.sync.startSync();
+    await vi.advanceTimersByTimeAsync(10);
+    stop();
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(tries()).toBe(1);
+  });
+
   it('asks /api/me again when back online, where it could not at start', async () => {
     const server = new Server();
     const p = await page(server);

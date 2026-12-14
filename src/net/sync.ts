@@ -155,8 +155,15 @@ export function startSync(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let retryIn = RETRY_FIRST_MS;
+  let ended = false;
+  /** The last sync whose outcome was counted: a sync asked for while one
+   * runs joins it, and its one outcome must count once. */
+  let counted: Promise<SyncResult> | undefined;
   const sync = (): void => {
-    void syncNow().then(result => {
+    const run = syncNow();
+    void run.then(result => {
+      if (ended || run === counted) return;
+      counted = run;
       clearTimeout(retryTimer);
       if (result !== 'failed') {
         retryIn = RETRY_FIRST_MS;
@@ -191,6 +198,7 @@ export function startSync(): () => void {
   addEventListener('online', online);
   confirm();
   return () => {
+    ended = true;
     unwatch();
     removeEventListener('online', online);
     clearTimeout(timer);
