@@ -11,7 +11,11 @@ type Handler = (event: {
 
 /** A service worker served from `origin`, loaded as a browser would load
  * it: its handlers, and what it did to its caches and registration. */
-async function serviceWorker(origin: string) {
+async function serviceWorker(
+  origin: string,
+  /** What the shell cache holds as the document. */
+  document?: () => Response,
+) {
   const handlers = new Map<string, Handler>();
   const deleted: string[] = [];
   const unregister = vi.fn(async () => true);
@@ -19,6 +23,7 @@ async function serviceWorker(origin: string) {
   vi.stubGlobal('fetch', fetched);
   vi.stubGlobal('caches', {
     keys: async () => ['serf-shell-1', 'serf-assets-1', 'other'],
+    open: async () => ({match: async () => document?.()}),
     delete: async (name: string) => {
       deleted.push(name);
       return true;
@@ -40,23 +45,28 @@ async function serviceWorker(origin: string) {
     handlers.get(type)!({waitUntil: p => work.push(p)});
     await Promise.allSettled(work);
   };
-  /** Whether the worker answers a request itself; one it leaves alone
-   * goes to the network as if there were no worker. */
-  const answers = (path: string, mode: RequestMode): boolean => {
+  /** What the worker answers a request with, or null for one it leaves
+   * alone, which goes to the network as if there were no worker. */
+  const answer = (
+    path: string,
+    mode: RequestMode,
+  ): Promise<Response> | null => {
     const request = new Request(origin + path);
     Object.defineProperty(request, 'mode', {value: mode});
-    let took = false;
+    let answered: Promise<Response> | null = null;
     handlers.get('fetch')!({
       request,
       respondWith: response => {
-        took = true;
-        // What it answers with is not what this asks.
+        answered = response;
+        // Not every caller reads the answer.
         response.catch(() => undefined);
       },
     });
-    return took;
+    return answered;
   };
-  return {run, answers, deleted, unregister, fetched};
+  const answers = (path: string, mode: RequestMode): boolean =>
+    answer(path, mode) !== null;
+  return {run, answer, answers, deleted, unregister, fetched};
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -66,6 +76,33 @@ describe('the service worker', () => {
     expect((await serviceWorker(HOME)).answers('/?seed=7', 'navigate')).toBe(
       true,
     );
+  });
+
+  it('answers a page load with the document it keeps', async () => {
+    const sw = await serviceWorker(HOME, () => new Response('<!doctype html>'));
+    const served = await sw.answer('/?seed=7', 'navigate')!;
+    expect(await served.text()).toBe('<!doctype html>');
+    expect(sw.fetched).not.toHaveBeenCalled();
+  });
+
+  it('answers a page load with a document the browser accepts, though the host redirected it', async () => {
+    // Cloudflare answers the precache's /index.html with a redirect to /,
+    // and a redirected response to a navigation fails it: ERR_FAILED.
+    const document = (): Response => {
+      const kept = new Response('<!doctype html>', {
+        headers: {'cross-origin-embedder-policy': 'require-corp'},
+      });
+      Object.defineProperty(kept, 'redirected', {value: true});
+      return kept;
+    };
+    const sw = await serviceWorker(HOME, document);
+    const served = await sw.answer('/', 'navigate')!;
+    expect(served.redirected).toBe(false);
+    expect(served.status).toBe(200);
+    expect(served.headers.get('cross-origin-embedder-policy')).toBe(
+      'require-corp',
+    );
+    expect(await served.text()).toBe('<!doctype html>');
   });
 
   it('leaves signing in to the server: Google round trips are navigations', async () => {
