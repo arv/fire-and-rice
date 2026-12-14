@@ -4,8 +4,24 @@ import type {Subject} from './scene';
 
 /** Loaded with the first picture, so a page of text comes without three.js. */
 let diorama: Promise<Diorama> | null = null;
-const theDiorama = (): Promise<Diorama> =>
-  (diorama ??= import('./diorama').then(m => new m.Diorama()));
+const theDiorama = (): Promise<Diorama> => {
+  if (diorama) return diorama;
+  const loading = import('./diorama').then(m => new m.Diorama());
+  // A load that failed (the network, say) is tried again by the next page
+  // with a picture, not remembered.
+  loading.catch(() => {
+    if (diorama === loading) diorama = null;
+  });
+  return (diorama = loading);
+};
+
+/** Do `act` with the diorama if it came; a picture code that never came has
+ * nothing to hide or give back. */
+const withDiorama = (act: (d: Diorama) => void): void => {
+  // The load's own failure was told where it happened (Picture); an error
+  // in `act` is not caught here.
+  void diorama?.then(act, () => {});
+};
 
 /** The page's subject, drawn live as the game draws it. */
 export function Picture(props: {subject: Subject; label: string}): JSX.Element {
@@ -19,7 +35,7 @@ export function Picture(props: {subject: Subject; label: string}): JSX.Element {
         slot.dataset['state'] = 'bare';
       });
   });
-  onCleanup(() => void diorama?.then(d => d.hide(slot)));
+  onCleanup(() => withDiorama(d => d.hide(slot)));
   return (
     <figure
       class="diorama"
@@ -33,6 +49,6 @@ export function Picture(props: {subject: Subject; label: string}): JSX.Element {
 
 /** The guide is closing: give the picture's context back for the match. */
 export function disposePictures(): void {
-  void diorama?.then(d => d.dispose());
+  withDiorama(d => d.dispose());
   diorama = null;
 }
