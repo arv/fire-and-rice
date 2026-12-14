@@ -156,6 +156,49 @@ describe('printLook', () => {
     }
   });
 
+  it('lets a line go only once three has compiled it', async () => {
+    const scene = new THREE.Scene();
+    const layer = new THREE.Group();
+    scene.add(layer);
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshLambertMaterial(),
+    );
+    layer.add(mesh);
+    let compiled = (): void => {};
+    const look = printLook({
+      scene,
+      renderer: {
+        compileAsync: () =>
+          new Promise<void>(resolve => {
+            compiled = resolve;
+          }),
+        getDrawingBufferSize: (v: THREE.Vector2) => v.set(800, 600),
+      } as unknown as THREE.WebGLRenderer,
+      camera: new THREE.PerspectiveCamera(),
+      mode: 'game',
+      inked: [layer],
+      height: () => 0,
+    });
+    look.scan();
+    const [line] = linesIn(scene);
+    let disposed = false;
+    (line!.material as THREE.Material).addEventListener('dispose', () => {
+      disposed = true;
+    });
+    // Taken away while three still asks after its program, which a
+    // disposed material no longer has.
+    layer.remove(mesh);
+    look.frame(0);
+    expect(linesIn(scene)).toHaveLength(0);
+    await Promise.resolve();
+    expect(disposed).toBe(false);
+    compiled();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(disposed).toBe(true);
+    look.dispose();
+  });
+
   it("cuts a site's line where the site is cut, as it rises", () => {
     const scene = new THREE.Scene();
     const top = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0.5);
