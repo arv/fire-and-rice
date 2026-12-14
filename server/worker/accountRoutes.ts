@@ -291,7 +291,11 @@ export async function accountRoute(
   if (path === '/api/me/avatar' && method === 'GET') {
     const session = await readSession(db, request, now, false);
     if (!session) return json({error: 'not signed in'}, 401);
-    return avatarResponse(db, session.userId, url.searchParams.get('v'));
+    return avatarResponse(
+      db,
+      session.userId,
+      request.headers.get('if-none-match'),
+    );
   }
 
   return json({error: 'no such route'}, 404);

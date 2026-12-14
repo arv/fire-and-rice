@@ -152,18 +152,24 @@ export async function refreshAvatar(
   }
 }
 
-/** Where the page finds a user's picture: versioned by its bytes, so the
- * browser may keep it as long as it likes. */
+/** Where the page finds a user's picture: named by its bytes, so a new
+ * picture is a new address and the page loads it afresh. */
 export function avatarPath(hash: string): string {
   return `/api/me/avatar?v=${hash}`;
 }
 
-/** GET /api/me/avatar for this user: the picture, or 404. Only from this
- * site (Cross-Origin-Resource-Policy), and kept by this browser alone. */
+/**
+ * GET /api/me/avatar for this user: the picture, or 404. Only from this
+ * site (Cross-Origin-Resource-Policy). The browser may keep a copy but
+ * must ask before each use (`no-cache`), and the asking takes the session:
+ * a copy left behind by a signed-out player is never shown, since the
+ * server answers that browser 401. A copy that is still current costs
+ * only a 304, matched on its ETag, the hash of its bytes.
+ */
 export async function avatarResponse(
   db: D1Database,
   userId: string,
-  version: string | null,
+  ifNoneMatch: string | null,
 ): Promise<Response> {
   const row = await db
     .prepare('SELECT type, data, hash FROM avatars WHERE user_id = ?')
@@ -175,18 +181,18 @@ export async function avatarResponse(
       headers: {'cache-control': 'no-store'},
     });
   }
+  const etag = `"${row.hash}"`;
+  const headers = {
+    'etag': etag,
+    'cache-control': 'private, no-cache',
+    'cross-origin-resource-policy': 'same-origin',
+    'x-content-type-options': 'nosniff',
+  };
+  const held = ifNoneMatch?.split(',').map(t => t.trim().replace(/^W\//, ''));
+  if (held?.includes(etag) || held?.includes('*'))
+    return new Response(null, {status: 304, headers});
   const bytes = Uint8Array.from(atob(row.data), c => c.charCodeAt(0));
   return new Response(bytes, {
-    headers: {
-      'content-type': row.type,
-      'cross-origin-resource-policy': 'same-origin',
-      'x-content-type-options': 'nosniff',
-      // The version names these bytes: they never change under it. Any
-      // other asks again each time.
-      'cache-control':
-        version === row.hash
-          ? 'private, max-age=31536000, immutable'
-          : 'private, no-cache',
-    },
+    headers: {...headers, 'content-type': row.type},
   });
 }

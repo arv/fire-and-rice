@@ -914,9 +914,13 @@ describe('the picture', () => {
     env: AccountEnv,
     cookie: string | undefined,
     path = '/api/me/avatar',
+    etag?: string,
   ): Promise<Response> {
+    const headers: Record<string, string> = {};
+    if (cookie) headers.cookie = cookie;
+    if (etag) headers['if-none-match'] = etag;
     return (await accountRoute(
-      new Request(`${ORIGIN}${path}`, cookie ? {headers: {cookie}} : {}),
+      new Request(`${ORIGIN}${path}`, {headers}),
       env,
       {now: T0},
     ))!;
@@ -954,14 +958,26 @@ describe('the picture', () => {
     expect(res.headers.get('content-type')).toBe('image/png');
     expect(res.headers.get('cross-origin-resource-policy')).toBe('same-origin');
     expect(res.headers.get('x-content-type-options')).toBe('nosniff');
-    expect(res.headers.get('cache-control')).toBe(
-      'private, max-age=31536000, immutable',
-    );
-    // Asked for without its version, or an old one, it is not kept.
-    for (const other of ['/api/me/avatar', '/api/me/avatar?v=old'])
-      expect(
-        (await avatar(env, made.session, other)).headers.get('cache-control'),
-      ).toBe('private, no-cache');
+    // Kept by the browser, but asked about before each use.
+    expect(res.headers.get('cache-control')).toBe('private, no-cache');
+    const etag = res.headers.get('etag')!;
+    expect(etag).toMatch(/^"[\w-]{16}"$/);
+    expect(path).toBe(`/api/me/avatar?v=${etag.slice(1, -1)}`);
+
+    // A copy that is still current: 304, no bytes again.
+    for (const held of [etag, `W/${etag}`, `"other", ${etag}`]) {
+      const again = await avatar(env, made.session, path, held);
+      expect(again.status).toBe(304);
+      expect(again.body).toBe(null);
+      expect(again.headers.get('etag')).toBe(etag);
+      expect(again.headers.get('cache-control')).toBe('private, no-cache');
+    }
+    // An old copy gets the picture whole.
+    const stale = await avatar(env, made.session, path, '"old"');
+    expect(stale.status).toBe(200);
+    expect(new Uint8Array(await stale.arrayBuffer())).toEqual(png(3));
+    // Signed out, a copy left in the browser is never confirmed.
+    expect((await avatar(env, undefined, path, etag)).status).toBe(401);
 
     // Of the Google profile, only the picture: never the name or address,
     // and the picture's own address only while the sign-up waited.

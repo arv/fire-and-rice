@@ -234,9 +234,12 @@ it (`server/worker/avatar.ts`):
   JPEG, PNG or WebP of at most 32 KB, counted as it streams.
 - **Served** at **`GET /api/me/avatar?v=<hash>`**, the signed-in player's
   own picture only (401 signed out, 404 none), with
-  `Cross-Origin-Resource-Policy: same-origin` and `nosniff`. The version is
-  a hash of the bytes, so the address with the current version is
-  `private, max-age=31536000, immutable`; any other is `no-cache`.
+  `Cross-Origin-Resource-Policy: same-origin` and `nosniff`. The service
+  worker leaves `/api/` alone, so it is never in Cache Storage. The browser's
+  HTTP cache may hold it, as `private, no-cache` with an `ETag` (the hash of
+  the bytes, as in `v`): every use asks the server first, which answers 304
+  for a current copy, and only with the session. So a copy left behind after
+  signing out is never shown again; the server answers that browser 401.
 - **No picture**, or one that will not load: the start screen's account
   button shows its person glyph, which lies under the picture.
 
