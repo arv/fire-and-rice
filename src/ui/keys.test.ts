@@ -1,3 +1,4 @@
+import {readdirSync, readFileSync} from 'node:fs';
 import {describe, expect, it} from 'vitest';
 import {keys, onMac} from './keys';
 
@@ -36,4 +37,22 @@ describe('keys', () => {
     }
     expect(onMac(undefined)).toBe(false);
   });
+});
+
+/** The .ts and .tsx files under src, but tests, as paths from src. */
+function sources(): string[] {
+  return readdirSync(SRC, {recursive: true, encoding: 'utf8'}).filter(
+    f => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f),
+  );
+}
+const SRC = new URL('../', import.meta.url);
+
+it('is the only place a shortcut is spelled for one keyboard', () => {
+  // A shortcut is written as on a PC, with Mod for Ctrl or ⌘, so that a Mac
+  // and a PC each see only their own keys.
+  const spelled = /shortcut:\s*['`"][^'`"]*(?:[⌃⌥⇧⌘↩]|Ctrl\/)/;
+  const offenders = sources().filter(f =>
+    spelled.test(readFileSync(new URL(f, SRC), 'utf8')),
+  );
+  expect(offenders).toEqual([]);
 });
