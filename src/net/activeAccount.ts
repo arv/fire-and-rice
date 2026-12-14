@@ -32,6 +32,23 @@ const ACTIVE = 'active-account';
 
 const CHANNEL = 'active-account';
 
+/** This page's end of the switch channel, opened once: the same one tells
+ * the other tabs and hears them, because a channel never hears its own
+ * messages, and the tab that switches reloads (or navigates) on its own.
+ * Null where there is no BroadcastChannel. */
+let channel: BroadcastChannel | null | undefined;
+
+function switchChannel(): BroadcastChannel | null {
+  if (channel === undefined) {
+    try {
+      channel = new BroadcastChannel(CHANNEL);
+    } catch {
+      channel = null;
+    }
+  }
+  return channel;
+}
+
 /** Whose data this page reads and writes: a user id, null for a guest. */
 const activeId: string | null = read(ACTIVE);
 
@@ -85,7 +102,7 @@ export async function switchAccount(next: string | null): Promise<boolean> {
   }
   if (read(ACTIVE) !== next) return false;
   try {
-    new BroadcastChannel(CHANNEL).postMessage(next);
+    switchChannel()?.postMessage(next);
   } catch {
     // No channel here: the other tabs find out when they next ask the
     // server.
@@ -97,16 +114,14 @@ export async function switchAccount(next: string | null): Promise<boolean> {
  * as the new account. Call once at startup. Answers how to stop
  * following. */
 export function followAccountSwitches(): () => void {
-  try {
-    const channel = new BroadcastChannel(CHANNEL);
-    channel.onmessage = () => {
-      void clearShortLived().then(() => location.reload());
-    };
-    return () => channel.close();
-  } catch {
-    // No channel here.
-    return () => {};
-  }
+  const heard = switchChannel();
+  // No channel here: nothing to follow.
+  if (!heard) return () => {};
+  const follow = (): void => {
+    void clearShortLived().then(() => location.reload());
+  };
+  heard.addEventListener('message', follow);
+  return () => heard.removeEventListener('message', follow);
 }
 
 /** Clear the stores no account may inherit: before a switch, and before
