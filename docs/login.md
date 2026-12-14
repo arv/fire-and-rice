@@ -154,7 +154,10 @@ Worker unless a path is listed in `runWorkerFirst` in
 and `/health`. Login adds `/auth/*` and `/api/*` there, and
 `server/worker/index.ts` dispatches them to the auth and API handlers
 before its fall-through to `ASSETS`; an unknown `/api/*` path answers 404
-JSON, never the app shell.
+JSON, never the app shell. `/api/all-replays` stays reserved for the
+anonymous replay shelf (`src/app/replayUpload.ts`, `server/src/replayApi.ts`),
+which ran on Railway and has no Cloudflare route yet; the account routes
+must not take it over.
 
 Server-side OAuth 2.0 authorization-code flow with PKCE, all in the Worker:
 
