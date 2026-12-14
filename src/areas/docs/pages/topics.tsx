@@ -1,5 +1,5 @@
 import {For, Show, type JSX} from 'solid-js';
-import {BUILDING_DEFS} from '../../../sim/defs/buildings';
+import {BUILDING_DEFS, buildingDef} from '../../../sim/defs/buildings';
 import {
   CEREMONY_MAX_RANK,
   CEREMONY_MIN_RANK,
@@ -77,6 +77,7 @@ import {LOADED_SPEED, UNIT_DEFS, unitDef} from '../../../sim/defs/units';
 import {UPGRADE_DEFS, UPGRADING_SPEED} from '../../../sim/defs/upgrades';
 import * as B from '../../../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../../../sim/ids/goodIdEnum.ts';
+import * as Policy from '../../../sim/ids/policyIdEnum.ts';
 import * as Season from '../../../sim/ids/seasonIdEnum.ts';
 import * as Tier from '../../../sim/ids/tierIdEnum.ts';
 import type {SeasonId, TierId} from '../../../sim/ids/types';
@@ -119,6 +120,9 @@ const TIERS: readonly TierId[] = [Tier.village, Tier.domain, Tier.province];
 const List = (props: {children: JSX.Element}): JSX.Element => (
   <span class="list">{props.children}</span>
 );
+
+/** A list in prose: "a, b and c". */
+const AND = new Intl.ListFormat('en', {type: 'conjunction'});
 
 /* -------------------------------------------------------------------- tiers */
 
@@ -427,10 +431,10 @@ function SeasonsPage(): JSX.Element {
         <p>
           Each summer brings {TYPHOONS_PER_SUMMER.min} or{' '}
           {TYPHOONS_PER_SUMMER.max} typhoons, announced{' '}
-          {fmtTicks(TYPHOON_WARNING_TICKS)} ahead. One strikes a circle{' '}
-          {TYPHOON_RADIUS} tiles across and takes {percent(TYPHOON_LOSS)} of
-          each growing crop it hits ({percent(TYPHOON_LOSS_IRRIGATED)} with an
-          irrigation weir).
+          {fmtTicks(TYPHOON_WARNING_TICKS)} ahead. One strikes every field
+          within {TYPHOON_RADIUS} tiles of its eye and takes{' '}
+          {percent(TYPHOON_LOSS)} of each growing crop it hits (
+          {percent(TYPHOON_LOSS_IRRIGATED)} with an irrigation weir).
         </p>
         <p>
           A summer day is a rain day {percent(RAIN_CHANCE)} of the time. In the
@@ -525,7 +529,8 @@ function MarketPage(): JSX.Element {
           Free markets pay +{percent(FREE_MARKET_PRICE_BONUS)} on every sale;
           guilds pay +{percent(GUILD_CRAFTED_BONUS)} on crafted goods and keep
           prices from falling. A <BuildingLink lower id={B.castleTown} /> adds +
-          {percent(CASTLE_TOWN_SALE_BONUS)} to its markets’ sales. See{' '}
+          {percent(CASTLE_TOWN_SALE_BONUS)} to the sales of its owner’s markets
+          within {buildingDef(B.castleTown).radius} tiles of it. See{' '}
           <DocLink href={topicHref('policies')}>Policies</DocLink>.
         </p>
         <table class="recipes">
@@ -574,13 +579,22 @@ function MarketPage(): JSX.Element {
 
 function WarPage(): JSX.Element {
   const soldiers = UNIT_DEFS.filter(d => d.soldier);
+  // Who is paid in rice under either army policy, and who only under the
+  // warrior class (unitDef's stipendOnlyWarriorClass).
+  const paid = soldiers.filter(d => d.stipendTicks > 0);
+  const always = paid.filter(d => !d.stipendOnlyWarriorClass);
+  const classOnly = paid.filter(d => d.stipendOnlyWarriorClass);
+  const names = (defs: readonly {name: string}[]): string =>
+    AND.format(defs.map(d => d.name.toLowerCase()));
+  const lead =
+    'Soldiers are carriers armed at the headquarters or a castle. ' +
+    `Each ${names(always)} is paid in rice under either army policy` +
+    (classOnly.length
+      ? `, each ${names(classOnly)} only under the ${POLICY_NAMES[Policy.warriorClass].toLowerCase()}.`
+      : '.');
   return (
     <>
-      <PageHead
-        kicker="How it works"
-        title="War"
-        lead="Soldiers are carriers armed at the headquarters or a castle, and paid in rice."
-      />
+      <PageHead kicker="How it works" title="War" lead={lead} />
       <table class="recipes">
         <thead>
           <tr>
@@ -637,7 +651,8 @@ function WarPage(): JSX.Element {
           Soldiers inside a building heal {GARRISON_HEAL_PER_SECOND} hit points
           a second. When an enemy comes within {TOWER_ALARM_RADIUS} tiles of a{' '}
           <BuildingLink lower id={B.watchtower} />, the nearest workers run in,
-          and everyone inside shoots the kept bows at enemies within{' '}
+          and everyone inside but a <UnitLink lower id={U.musketeer} />, who
+          fires his own gun, shoots the kept bows at enemies within{' '}
           {TOWER_BOW_RANGE} tiles: {TOWER_ARROW_DAMAGE} damage every{' '}
           {fmtTicks(TOWER_ARROW_TICKS)}.
         </p>
