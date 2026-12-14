@@ -980,8 +980,9 @@ export class PeopleLayer {
     m.seen = this.#tick;
     const dead = unit.action === UnitAction.dead;
     m.dead = dead ? m.dead + dt : 0;
-    // The body goes into the ground before the sim lets it go, rider, horse
-    // and load alike (corpseSink.ts).
+    // The body goes into the ground before the sim lets it go, rider and
+    // horse alike (corpseSink.ts). What it carried is not drawn: the sim
+    // writes off the goods of the dead the tick after (staffing.ts).
     if (dead) world.elements[13]! -= corpseSink(unit.deadTicks ?? 0);
     m.loading =
       unit.kind === U.musketeer && unit.cooling
