@@ -141,6 +141,12 @@ self.addEventListener('fetch', event => {
   // an event in flight on this worker, and a new version told to take over
   // waits for that to finish, with the loading screen saying so.
   if (url.pathname.startsWith('/art/')) return;
+  // The server's own routes: signing in (a navigation, which would
+  // otherwise get the app's document and never reach the server) and the
+  // account API. Never answered from, or kept in, a cache.
+  if (url.pathname.startsWith('/auth/') || url.pathname.startsWith('/api/')) {
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith(serveDocument(request));
