@@ -251,7 +251,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.teaPlantation]: () =>
     `${TEA_PER_YEAR} tea a year, picked in spring and summer.`,
   [B.teaHouse]: () =>
-    `Ceremony: ${takes(named(B.teaHouse).recipes[0]!)}. +${PRESTIGE_PER_CEREMONY} prestige, and +1 rank for a samurai of rank ${CEREMONY_MIN_RANK}–${CEREMONY_MAX_RANK - 1} in the nearest garrison that has one.`,
+    `Ceremony: ${takes(named(B.teaHouse).recipes[0]!)}. +${PRESTIGE_PER_CEREMONY} prestige, and +1 rank for a samurai of rank ${CEREMONY_MIN_RANK}–${CEREMONY_MAX_RANK - 1} in the nearest garrison that has one, unless rice is owed.`,
   [B.castleTown]: () =>
     `+${CASTLE_TOWN_COIN_PER_MINUTE} coin a minute while a merchant works. Your markets within ${named(B.castleTown).radius} tiles sell for +${percent(CASTLE_TOWN_SALE_BONUS)}%. Towns do not stack. +${named(B.castleTown).popCap} population limit.`,
 };

@@ -456,7 +456,13 @@ function Panel(props: {building: BuildingSnap; hooks: HudHooks}): JSX.Element {
             <div>
               Each uses {CEREMONY_TEA} tea: +{PRESTIGE_PER_CEREMONY} prestige.
             </div>
-            <div class="faint">{ceremonyLine(b(), around())}</div>
+            <div class="faint">
+              {ceremonyLine(
+                b(),
+                around(),
+                (players().find(p => p.id === b().owner)?.stipendOwed ?? 0) > 0,
+              )}
+            </div>
           </section>
         </Show>
 

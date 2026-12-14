@@ -391,11 +391,15 @@ export function paddyReach(
   return {count: paddies.length, done: paddies.filter(p => p.surveyed).length};
 }
 
-/** Whom the next tea ceremony here would raise, as the sim will judge it. */
+/** Whom the next tea ceremony here would raise, as the sim will judge it
+ * (systems/ceremony.ts): nobody while the house's seat owes its soldiers
+ * rice. */
 export function ceremonyLine(
   house: BuildingSnap,
   buildings: Iterable<BuildingSnap>,
+  owed: boolean,
 ): string {
+  if (owed) return 'Rice is owed: a ceremony gives prestige only.';
   const waiting = [...buildings].filter(
     b => b.owner === house.owner && b.troops.some(mayBeHonoured),
   );

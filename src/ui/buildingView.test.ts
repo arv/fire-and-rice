@@ -8,9 +8,11 @@ import * as B from '../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../sim/ids/goodIdEnum.ts';
 import * as Tier from '../sim/ids/tierIdEnum.ts';
 import type {BuildingTypeId} from '../sim/ids/types';
+import * as Unit from '../sim/ids/unitTypeIdEnum.ts';
 import * as U from '../sim/ids/upgradeIdEnum.ts';
 import {
   auraBonus,
+  ceremonyLine,
   auraReach,
   forgeView,
   inputLines,
@@ -232,5 +234,26 @@ describe('the shelves of a store', () => {
     expect(goods.slice(0, -1).every(g => goodDef(g).food)).toBe(true);
     expect(goods).toContain(Good.rice);
     expect(shelves(granary).at(-1)).toEqual([Good.log, 2]);
+  });
+});
+
+describe('the tea house line', () => {
+  const house = make(B.teaHouse, {x: 0, y: 0});
+  const fort = make(B.fort, {
+    x: 6,
+    y: 0,
+    troops: [{kind: Unit.samurai, rank: 2}],
+  });
+
+  it('names whom the next ceremony raises', () => {
+    expect(ceremonyLine(house, [house, fort], false)).toMatch(
+      /rank 2 samurai .* rises to rank 3/,
+    );
+  });
+
+  it('raises nobody while rice is owed, as the sim judges it', () => {
+    expect(ceremonyLine(house, [house, fort], true)).toMatch(
+      /rice is owed.*prestige only/i,
+    );
   });
 });
