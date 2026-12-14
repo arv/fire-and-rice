@@ -6,8 +6,8 @@
  */
 import type {Me, NameCheck, SignedIn, SignedUp} from '../protocol/account';
 
-/** How long the page waits to learn who is signed in: its first screen
- * waits for it (activeAccount.ts). */
+/** How long the page waits to learn who is signed in: the account control
+ * and the check of the active account (activeAccount.ts) wait for it. */
 const ME_TIMEOUT_MS = 5000;
 
 /** Who is signed in, or null where this server has no accounts: it has no
