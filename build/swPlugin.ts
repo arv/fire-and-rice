@@ -33,8 +33,14 @@ const isAsset = (f: string): boolean =>
 
 /** Never worth a place in the cache: licence texts and sourcemaps are
  * developer-facing, and nothing offline reads them. The finished art is far too
- * big to fetch ahead; the browser keeps it as it keeps any file. */
-const SKIP = /\.(map|txt)$|^\/art\//;
+ * big to fetch ahead; the browser keeps it as it keeps any file. Cloudflare
+ * reads _headers and _redirects as its own settings and never serves them,
+ * so fetching one fails the all-or-nothing shell install. */
+const SKIP = /\.(map|txt)$|^\/art\/|^\/_(headers|redirects)$/;
+
+/** Whether the worker precaches this file of the build. */
+export const precached = (file: string): boolean =>
+  file !== '/sw.js' && !SKIP.test(file);
 
 function walk(dir: string, root: string, out: string[]): string[] {
   for (const entry of readdirSync(dir)) {
@@ -71,9 +77,7 @@ export function serviceWorkerPlugin(): Plugin {
     // plugin — neither is visible in the in-memory bundle.
     closeBundle() {
       const dist = join(config.root, config.build.outDir);
-      const files = walk(dist, dist, [])
-        .filter(f => f !== '/sw.js' && !SKIP.test(f))
-        .sort();
+      const files = walk(dist, dist, []).filter(precached).sort();
       const assets = files.filter(isAsset);
       const shell = files.filter(f => !isAsset(f));
       if (!shell.includes('/index.html')) {
