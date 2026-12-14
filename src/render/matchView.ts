@@ -528,7 +528,8 @@ export function createMatchView(
   /** Sizing the drawing buffer clears it, and the page shows the cleared
    * one, black, until a picture is drawn into it. So the buffer is sized
    * only in a frame that goes on to draw: asked for between pictures, the
-   * old one stays up, stretched, until the next. */
+   * old one stays up, stretched, until the next. The camera follows the
+   * page at once, as what is aimed at the canvas reads its place there. */
   let fitted = false;
   /** The pixel ratio the next picture is drawn at. */
   let ratio = renderer.getPixelRatio();
@@ -538,13 +539,14 @@ export function createMatchView(
     if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     renderer.getDrawingBufferSize(fog.uniforms.uViewPixels.value);
-    markers.resize(canvas.clientWidth, canvas.clientHeight);
-    camera.resize();
   };
   const resize = (): void => {
     sizeVersion++;
     fitted = false;
+    markers.resize(canvas.clientWidth, canvas.clientHeight);
+    camera.resize();
   };
+  resize();
   fit();
 
   // A GPU process kill (a phone short of memory), a driver reset or a sleep
