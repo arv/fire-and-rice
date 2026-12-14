@@ -44,7 +44,8 @@ CREATE TABLE users (
   used_bytes   INTEGER NOT NULL DEFAULT 0, -- R2 bytes reserved; see "Quota"
   deleted_at   INTEGER,                   -- set when deletion starts; see "Account deletion"
   sockets_closed_at INTEGER,              -- when the relay confirmed closing them; see there
-  file_seq     INTEGER NOT NULL DEFAULT 0 -- last change number given to a files row
+  file_seq     INTEGER NOT NULL DEFAULT 0, -- last change number given to a files row
+  purged_seq   INTEGER NOT NULL DEFAULT 0 -- highest seq of a tombstone the cleanup removed
 );
 
 -- Every name that is taken, current or held, in one namespace: the primary
@@ -154,10 +155,14 @@ Worker unless a path is listed in `runWorkerFirst` in
 and `/health`. Login adds `/auth/*` and `/api/*` there, and
 `server/worker/index.ts` dispatches them to the auth and API handlers
 before its fall-through to `ASSETS`; an unknown `/api/*` path answers 404
-JSON, never the app shell. `/api/all-replays` stays reserved for the
-anonymous replay shelf (`src/app/replayUpload.ts`, `server/src/replayApi.ts`),
-which ran on Railway and has no Cloudflare route yet; the account routes
-must not take it over.
+JSON, never the app shell. The exception is `/api/all-replays` and below,
+the anonymous replay shelf (`src/app/replayUpload.ts`,
+`server/src/replayApi.ts`). It ran on Railway and has no Cloudflare route
+yet; today those requests fail silently, which the upload is built to
+tolerate. The Worker dispatches that prefix to its own replay handler, ahead
+of the account API, never to the account routes' 404; until the shelf is
+ported, that handler answers 503, which the client treats like any failed
+upload.
 
 Server-side OAuth 2.0 authorization-code flow with PKCE, all in the Worker:
 
@@ -260,16 +265,25 @@ an account's seat).
 
 - **Settings:** the newest write wins. `updated_at` is the server's clock
   when the write arrives, never the device's, so a device with a wrong
-  clock cannot win or lose unfairly. A device that changed a setting while
-  offline sends it when it reconnects, and that send counts as the newest.
-  `PUT /api/settings/:key`, and `GET /api/settings` on start.
+  clock cannot win or lose unfairly. A setting changed while offline is
+  marked dirty locally. Each sync **pushes first, then pulls**: it sends
+  every dirty setting (`PUT /api/settings/:key`, which then counts as the
+  newest), clears the mark only when the server accepts it, and only then
+  applies `GET /api/settings`. So an offline change is never overwritten by
+  the pull that follows it.
 - **Campaign progress:** a union. A mission finished on any device is done
-  everywhere. `PUT /api/campaign/:mission`, `GET /api/campaign`.
+  everywhere. `PUT /api/campaign/:mission`, `GET /api/campaign`. Finishing
+  offline is queued and pushed the same way, before the pull.
+- **Bounds.** Settings keys must be one of the client's known settings keys
+  (an allowlist in shared code, today the view and audio settings), each
+  value at most 4 KB of JSON. Mission ids must be ones the campaign defines.
+  Anything else is refused before D1 is written, so settings and campaign
+  rows are bounded by those lists.
 - **Saves and replays:** files are never edited, so there is nothing to
   merge. Each local file has a random id, given when it is written and kept
   in the account's local sync index beside the files (a downloaded file
-  keeps the id it came with). Each sync lists `GET /api/files?kind=save`
-  (live files and tombstones), paged by change number: `?since=<seq>`
+  keeps the id it came with). Each sync lists `GET /api/files` (both kinds,
+  live files and tombstones), paged by change number: `?since=<seq>`
   answers the rows with a larger `seq`, at most 500, in `seq` order, and the
   device stores the last `seq` it saw. Every change to a `files` row
   (insert, state change, tombstone) takes the next number in the same D1
@@ -295,10 +309,13 @@ an account's seat).
     it is refused, so a deleted file never comes back. Saving the same bytes
     again makes a new file with a new id.
   - **Tombstones expire** after 180 days, when the cleanup pass removes
-    `deleted` rows. Each device remembers when it last synced; one that has
-    been away longer than that does not upload files the server no longer
-    lists, but asks the player whether to put them back, since they may have
-    been deleted elsewhere. A file put back gets a new id and is uploaded as
+    `deleted` rows and raises `users.purged_seq` to the highest `seq` it
+    removed. A listing whose `since` is below `purged_seq` cannot be trusted
+    to show every delete, so the server answers it with `full: true` and the
+    complete list of live files instead. The device then reconciles fully:
+    it downloads what it lacks and, for any local file the server does not
+    list, does not upload it but asks the player whether to put it back,
+    since it may have been deleted elsewhere. A file put back gets a new id and is uploaded as
     a new file, so an old id is still never reused.
 - **First sign-in on a device that already has guest data:** ask once,
   "Keep this device's saves, progress and settings in your account?" Yes
