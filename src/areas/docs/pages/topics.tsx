@@ -287,8 +287,8 @@ function TradesPage(): JSX.Element {
       <section>
         <h2>Carriers</h2>
         <p>
-          A seat starts with {START_SETTLERS} carriers. The{' '}
-          <BuildingLink lower id={B.headquarters} /> and each{' '}
+          A seat starts with {START_SETTLERS} carriers, or as many as its
+          mission gives. The <BuildingLink lower id={B.headquarters} /> and each{' '}
           <BuildingLink lower id={B.castle} /> turn {RECRUIT_RICE} rice into a
           new one every {fmtTicks(RECRUIT_TICKS)}, up to the population limit,
           which starts at {BASE_POPULATION_CAP}. Taking up a trade never leaves
@@ -519,7 +519,7 @@ function MarketPage(): JSX.Element {
       <PageHead
         kicker="How it works"
         title="Trade"
-        lead={`A market sells and buys goods for coin, one trade every ${fmtTicks(SALE_TICKS)}. A seat may trade a good while the tier it holds would let it make the good, whether or not it does.`}
+        lead={`A market sells and buys goods for coin, one trade every ${fmtTicks(SALE_TICKS)}. A seat may trade a good while the tier it holds would let it make the good, whether or not it does. In a mission, only goods made by a building the mission allows can be traded.`}
       />
       <section>
         <h2>Prices</h2>

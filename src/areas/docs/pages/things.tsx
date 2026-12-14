@@ -322,7 +322,10 @@ export function BuildingPage(props: {id: BuildingTypeId}): JSX.Element {
             value: def.buildable ? (
               <Pile amounts={def.cost} />
             ) : (
-              <span class="faint">never built: each seat starts with one</span>
+              <span class="faint">
+                never built: each seat starts with one, unless its mission
+                starts it in a camp
+              </span>
             ),
           },
           {
@@ -611,7 +614,12 @@ function SourceLine(props: {source: Source}): JSX.Element {
         </li>
       );
     case 'start':
-      return <li>Each seat starts with {s.n} at its headquarters.</li>;
+      return (
+        <li>
+          Each seat starts with {s.n} at its headquarters, or what its mission
+          gives.
+        </li>
+      );
     case 'rule':
       return (
         <li>
