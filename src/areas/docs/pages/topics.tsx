@@ -658,11 +658,12 @@ function WarPage(): JSX.Element {
           Soldiers inside a building heal {GARRISON_HEAL_PER_SECOND} hit points
           a second. When an enemy soldier comes within {TOWER_ALARM_RADIUS}{' '}
           tiles of a <BuildingLink lower id={B.watchtower} />, the nearest
-          workers drop their work and run in to fill its empty places (not
-          builders, carriers, nor anyone carrying a load), and everyone inside
-          but a <UnitLink lower id={U.musketeer} />, who fires his own gun,
-          shoots the kept bows at enemy soldiers within {TOWER_BOW_RANGE} tiles:{' '}
-          {TOWER_ARROW_DAMAGE} damage every {fmtTicks(TOWER_ARROW_TICKS)}.
+          workers within as many tiles drop their work and run in to fill its
+          empty places (not builders, carriers, nor anyone carrying a load), and
+          everyone inside but a <UnitLink lower id={U.musketeer} />, who fires
+          his own gun, shoots the kept bows at enemy soldiers within{' '}
+          {TOWER_BOW_RANGE} tiles: {TOWER_ARROW_DAMAGE} damage every{' '}
+          {fmtTicks(TOWER_ARROW_TICKS)}.
         </p>
         <p>
           An enemy soldier within {SIEGE_RADIUS} tiles besieges a castle. A
