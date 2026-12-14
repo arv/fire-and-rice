@@ -192,6 +192,8 @@ export class People {
   readonly prints: Footprints;
   #art: PeopleLayer;
   #motion = new Map<EntityId, Motion>();
+  /** The sim tick, as drawn, each of the dead was first seen dead. */
+  #died = new Map<EntityId, number>();
   /** Where between the two newest publishes everybody is drawn. */
   #steady = new SteadyClock();
   /** Those drawn walking last frame, by the tile they were on. */
@@ -457,6 +459,9 @@ export class People {
     for (const id of this.#climbs.keys()) {
       if (!latest.index.has(id)) this.#climbs.delete(id);
     }
+    for (const id of this.#died.keys()) {
+      if (!latest.index.has(id)) this.#died.delete(id);
+    }
     // The sim's tick as drawn, for the bows' beat.
     const simTick = prev.tick + (latest.tick - prev.tick) * t;
 
@@ -513,6 +518,8 @@ export class People {
       const simSpeed = walking ? raw * inGame : 0;
       let m = this.#motion.get(id);
       const dead = action === UnitAction.dead;
+      let died = dead ? this.#died.get(id) : undefined;
+      if (dead && died === undefined) this.#died.set(id, (died = simTick));
       const simX = x;
       const simZ = z;
       // Drawn along the sim's path with its corners rounded, and how far
@@ -935,6 +942,7 @@ export class People {
           cargo: this.#cargo.get(id),
           leads: this.#leads.get(id),
           led,
+          deadTicks: died === undefined ? undefined : simTick - died,
         },
         dt,
         goods,
