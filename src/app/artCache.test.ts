@@ -191,6 +191,25 @@ describe('the kept art', () => {
       expect(left()).toEqual([FILE]);
     });
 
+    it('claims for a page that keeps only the interface’s file, as the guide’s', async () => {
+      const UI = '/art/ui.0001.bin';
+      vi.stubGlobal('__ART__', {pack: '0002.pack.bin'});
+      vi.stubGlobal('__UI_ART__', 'ui.0001.bin');
+      vi.stubGlobal('__BUILD_TIME__', 2000);
+      vi.resetModules();
+      const fresh = await import('./artCache.ts');
+      const build = fresh.claimBuildArt()!;
+      expect(fresh.claimBuildArt()).toBe(build);
+      expect(build.own).toEqual(['/art/0002.pack.bin', UI]);
+      await build.claimed;
+      await (
+        await fresh.fetchKeptArt(UI)
+      ).kept;
+      // An older build's tab opens later, and loads and prunes its own.
+      await load(tab([OLDER], 1000));
+      expect(left().sort()).toEqual([OLDER, UI].sort());
+    });
+
     it('drops nothing when two builds with other art were made at once', async () => {
       const one = tab([OLDER], 2000);
       const other = tab([FILE], 2000);

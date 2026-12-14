@@ -147,6 +147,48 @@ export function claimKeptArt(
   });
 }
 
+declare const __ART__: Record<string, string> | undefined;
+declare const __UI_ART__: string | undefined;
+declare const __BUILD_TIME__: number | undefined;
+
+/** A build's claim on the kept art, for its page. */
+export interface BuildClaim {
+  /** Its files, by path: the 3D art's and the interface's. */
+  own: string[];
+  built: number;
+  /** When it was made: copies kept since are not this build's to let go. */
+  since: number;
+  /** Settles once it is made (or will not be). */
+  claimed: Promise<void>;
+}
+
+let buildClaim: BuildClaim | null = null;
+
+/** This build's claim on the kept art, made once for the page, by whichever
+ * keeps art first: the 3D art (shippedArt.ts) or the interface's file
+ * (uiArt.ts, alone on a page such as the guide's). Each waits for it
+ * before keeping anything, so no build keeps art it has not claimed. Null
+ * where there is no build's art (the dev server). */
+export function claimBuildArt(): BuildClaim | null {
+  if (buildClaim) return buildClaim;
+  if (
+    typeof __ART__ !== 'object' ||
+    typeof __UI_ART__ !== 'string' ||
+    typeof __BUILD_TIME__ !== 'number'
+  ) {
+    return null;
+  }
+  const own = [...Object.values(__ART__), __UI_ART__].map(n => `/art/${n}`);
+  const since = Date.now();
+  buildClaim = {
+    own,
+    built: __BUILD_TIME__,
+    since,
+    claimed: claimKeptArt(own, __BUILD_TIME__).catch(() => undefined),
+  };
+  return buildClaim;
+}
+
 /** Let go of every kept file but these (a build's own, by path) that was
  * kept before `since` (when this build claimed the art), only if this build
  * claimed it last and no other was made at the same time. */

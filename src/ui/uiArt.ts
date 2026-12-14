@@ -8,7 +8,7 @@
  * and for a page that never has them.
  */
 
-import {readKeptArt} from '../app/artCache.ts';
+import {claimBuildArt, readKeptArt} from '../app/artCache.ts';
 
 declare const __UI_ART__: string;
 
@@ -72,8 +72,10 @@ export async function loadUiArt(): Promise<void> {
   };
   try {
     // A build's file is named by its bytes, and kept for play offline
-    // (artCache.ts), a kept copy that will not read let go; the dev
-    // server's is not, and would go stale.
+    // (artCache.ts), a kept copy that will not read let go, once the build
+    // has claimed the kept art; the dev server's is not, and would go stale.
+    const build = typeof __UI_ART__ === 'string' ? claimBuildArt() : null;
+    await build?.claimed;
     const pictures =
       typeof __UI_ART__ === 'string'
         ? await readKeptArt(FILE, art => read(art.response))

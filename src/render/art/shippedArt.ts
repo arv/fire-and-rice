@@ -6,14 +6,12 @@
  * This is in the page's first script, so that the download starts with the
  * page and not after the match's code; it must stay small.
  */
-import {claimKeptArt, pruneKeptArt} from '../../app/artCache.ts';
+import {claimBuildArt, pruneKeptArt} from '../../app/artCache.ts';
 import type {ArtMessage} from './artWorker.ts';
 
 type Part = 'pack' | 'low' | 'rest' | 'atlas';
 
 declare const __ART__: Record<Part, string>;
-declare const __UI_ART__: string;
-declare const __BUILD_TIME__: number;
 
 /** Each file's name: the hash of its bytes, so one that has not changed is
  * the browser's to keep from build to build. */
@@ -87,14 +85,13 @@ export function fetchShippedArt(whole = false): ArrivingArt {
     const {fetched, tell} = told();
     return [after.then(() => unpacked(names[part], tell)), fetched];
   };
-  // This build's art, and its claim on the kept copies. A copy kept after
-  // `since`, by any build, is not this build's to let go (artCache.ts).
-  const own = [...Object.values(names), __UI_ART__].map(name => `/art/${name}`);
-  const since = Date.now();
-  const claimed = claimKeptArt(own, __BUILD_TIME__).catch(() => undefined);
+  // This build's claim on the kept copies, made before any is kept
+  // (artCache.ts): a moment's wait, a cache lookup, before the downloads.
+  const build = claimBuildArt();
+  const claimed = build?.claimed ?? Promise.resolve();
   const first = told();
-  const pack = unpacked(names.pack, first.tell);
-  const small = unpacked(names.low);
+  const pack = claimed.then(() => unpacked(names.pack, first.tell));
+  const small = claimed.then(() => unpacked(names.low));
   const [rest, restFetched] = next(
     'rest',
     whole ? Promise.resolve() : first.fetched,
@@ -107,9 +104,11 @@ export function fetchShippedArt(whole = false): ArrivingArt {
   for (const file of [pack, small, rest, atlas]) file.catch(() => undefined);
   // Once this build's art is all kept, an earlier build's is let go (never
   // a later one's). The interface's file (uiArt.ts) is this build's too.
-  void Promise.all([pack, small, rest, atlas, claimed])
-    .then(() => pruneKeptArt(own, __BUILD_TIME__, since))
-    .catch(() => undefined);
+  if (build) {
+    void Promise.all([pack, small, rest, atlas, claimed])
+      .then(() => pruneKeptArt(build.own, build.built, build.since))
+      .catch(() => undefined);
+  }
   arriving = {pack, small, rest, whole: atlas};
   return arriving;
 }
