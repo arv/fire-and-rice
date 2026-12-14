@@ -147,6 +147,14 @@ name form after a first sign-in is an ordinary page of the app (the callback
 redirects to `/?signup`), and `/api/*` calls are plain fetches that also
 pass through uncached.
 
+**The Worker runs first for them.** Static assets are served before the
+Worker unless a path is listed in `runWorkerFirst` in
+`server/cloudflare.config.ts`, which today lists only `/relay`, `/relay/*`
+and `/health`. Login adds `/auth/*` and `/api/*` there, and
+`server/worker/index.ts` dispatches them to the auth and API handlers
+before its fall-through to `ASSETS`; an unknown `/api/*` path answers 404
+JSON, never the app shell.
+
 Server-side OAuth 2.0 authorization-code flow with PKCE, all in the Worker:
 
 1. **`GET /auth/google?return=/path`** makes a random `state` and PKCE
