@@ -8,6 +8,8 @@
  * and for a page that never has them.
  */
 
+import {fetchKeptArt} from '../app/artCache.ts';
+
 declare const __UI_ART__: string;
 
 /** A build's file under /art/ (build/shipArtPlugin.ts), or the dev server's
@@ -60,7 +62,12 @@ async function pictureUrl(picture: UiPicture): Promise<string> {
  * so a failure is only logged. */
 export async function loadUiArt(): Promise<void> {
   try {
-    const response = await fetch(FILE);
+    // A build's file is named by its bytes, and kept for play offline
+    // (artCache.ts); the dev server's is not, and would go stale.
+    const response =
+      typeof __UI_ART__ === 'string'
+        ? (await fetchKeptArt(FILE)).response
+        : await fetch(FILE);
     if (!response.ok || !response.body) {
       throw new Error(`${response.status}`);
     }

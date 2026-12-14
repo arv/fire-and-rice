@@ -154,10 +154,11 @@ self.addEventListener('fetch', event => {
   // disk: range requests, and anything not ours.
   if (MOVED || url.origin !== self.location.origin) return;
   if (request.headers.has('range')) return;
-  // The finished art: hundreds of MB, never kept here, named by what it is
-  // made from. Left to the browser: answered through here, its download is
-  // an event in flight on this worker, and a new version told to take over
-  // waits for that to finish, with the loading screen saying so.
+  // The finished art: tens of MB, named by what it is made from, kept by the
+  // page itself (src/app/artCache.ts), never here. Answered through here,
+  // its download would be an event in flight on this worker, and a new
+  // version told to take over would wait for it to finish, with the loading
+  // screen saying so.
   if (url.pathname.startsWith('/art/')) return;
   // The server's own routes: signing in (a navigation, which would
   // otherwise get the app's document and never reach the server) and the

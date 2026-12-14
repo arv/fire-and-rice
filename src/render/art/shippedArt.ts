@@ -6,11 +6,13 @@
  * This is in the page's first script, so that the download starts with the
  * page and not after the match's code; it must stay small.
  */
+import {pruneKeptArt} from '../../app/artCache.ts';
 import type {ArtMessage} from './artWorker.ts';
 
 type Part = 'pack' | 'low' | 'rest' | 'atlas';
 
 declare const __ART__: Record<Part, string>;
+declare const __UI_ART__: string;
 
 /** Each file's name: the hash of its bytes, so one that has not changed is
  * the browser's to keep from build to build. */
@@ -97,6 +99,15 @@ export function fetchShippedArt(whole = false): ArrivingArt {
   );
   // Each may fail before anyone asks for it; who does is told then.
   for (const file of [pack, small, rest, atlas]) file.catch(() => undefined);
+  // Once this build's art is all kept, an earlier build's is let go. The
+  // interface's file (uiArt.ts) is this build's too.
+  void Promise.all([pack, small, rest, atlas])
+    .then(() =>
+      pruneKeptArt(
+        [...Object.values(names), __UI_ART__].map(name => `/art/${name}`),
+      ),
+    )
+    .catch(() => undefined);
   arriving = {pack, small, rest, whole: atlas};
   return arriving;
 }

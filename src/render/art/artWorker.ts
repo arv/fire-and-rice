@@ -7,6 +7,7 @@
  * gives back the decoder's memory.
  */
 import {ZSTDDecoder} from 'three/examples/jsm/libs/zstddec.module.js';
+import {fetchKeptArt} from '../../app/artCache.ts';
 import {restore, unframe} from './shipCodec.ts';
 
 export type ArtMessage =
@@ -17,7 +18,8 @@ const post = (message: ArtMessage, transfer: Transferable[] = []): void =>
   (self as unknown as Worker).postMessage(message, transfer);
 
 async function unpack(url: string): Promise<void> {
-  const response = await fetch(url);
+  // Kept on the device, for play offline (artCache.ts).
+  const {response, kept} = await fetchKeptArt(url);
   if (!response.ok) throw new Error(`no art at ${url}: ${response.status}`);
   const decoder = new ZSTDDecoder();
   const ready = decoder.init();
@@ -27,6 +29,8 @@ async function unpack(url: string): Promise<void> {
   await ready;
   const data = decoder.decode(compressed, header.size);
   restore(data, header.rewrites);
+  // Answering ends this worker (shippedArt.ts), and the copy with it.
+  await kept;
   post({buffer: data.buffer as ArrayBuffer}, [data.buffer as ArrayBuffer]);
 }
 
