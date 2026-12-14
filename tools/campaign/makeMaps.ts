@@ -13,6 +13,14 @@
  * buildings were placed on the old one.
  * Spots are tiles counted from the top-left of the first headquarters, which
  * is how a mission counts its buildings too (sim/defs/missions.ts).
+ *
+ * The files were changed after they were made (2026-12-14, replay 146): the
+ * fords the generator laid then, strips of land five tiles wide, were
+ * narrowed in place to causeways one tile wide, as the generator lays them
+ * now. Each strip's row or column nearest its middle that a bridge spans
+ * stayed land, the rest went back to river on the bed beside it, and no
+ * node was left on the causeway or at its ends. Their recipes still make
+ * the maps as they were before that.
  */
 import {writeFileSync} from 'node:fs';
 import {analyse} from '../../src/editor/analysis.ts';

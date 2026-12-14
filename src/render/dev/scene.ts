@@ -25,7 +25,7 @@
  *   noclouds=1             no cloud shadows (cloudShade.ts), for comparing pictures
  *   shore=east|west|north|south  dig water along that side of each fishery and harbour (shore.ts)
  *   bank=0                 stand a fisher at the map's own shore beside a school, away from any jetty, and look at it: the first such place, or the one this many on
- *   ford=0                 look at the nth ford of the map: the river over it, its bridge and people crossing along it and beside it (lanes=0,1.5,-1.5 says how far along the river each crosses)
+ *   ford=0                 look at the nth ford of the map: the river over it, its bridge and people crossing on it (lanes=0,1.5,-1.5 says how far along the river from the bridge's line each crosses)
  *   turn=1                 turn the camera this many steps
  *   explored=14            only the ground this far round the town is explored: the fog of war shows round it
  *   look=print             draw it as a woodblock print (printLook.ts)
@@ -68,9 +68,7 @@ const ford = params.has('ford')
   ? fordOf(town, Number(params.get('ford')))
   : null;
 if (ford) {
-  const lanes = (params.get('lanes') ?? '0,0.3,-0.3,1.3,-1.3,2,-2')
-    .split(',')
-    .map(Number);
+  const lanes = (params.get('lanes') ?? '0,0,0,0').split(',').map(Number);
   crossTheFord(town, ford, lanes);
 }
 const whole = params.has('whole');
