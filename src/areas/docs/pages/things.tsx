@@ -9,6 +9,7 @@ import {
 import {RANK_BONUS, SPEAR_VS_MOUNTED} from '../../../sim/defs/combat';
 import {FOOD_GOODS} from '../../../sim/defs/economy';
 import {GOOD_DEFS, goodDef, goodEntries} from '../../../sim/defs/goods';
+import {LED_SPEED} from '../../../sim/defs/logistics';
 import {BUY_PRICE_FACTOR} from '../../../sim/defs/market';
 import {GUILD_CRAFTED_BONUS} from '../../../sim/defs/policies';
 import {professionDef} from '../../../sim/defs/professions';
@@ -490,7 +491,12 @@ export function UnitPage(props: {id: UnitTypeId}): JSX.Element {
           },
           {
             label: 'Speed',
-            value: `${Number((def.speed * WALK_SPEED).toFixed(2))} tiles a second${def.mounted ? ', mounted' : ''}`,
+            // A led horse goes at the rope's end, at its leader's pace
+            // (movement.ts), not at a pace of its own.
+            value:
+              props.id === U.packHorse
+                ? `its leader’s: ${Number((LED_SPEED * WALK_SPEED).toFixed(2))} tiles a second, ${percent(LED_SPEED)} of a person’s pace`
+                : `${Number((def.speed * WALK_SPEED).toFixed(2))} tiles a second${def.mounted ? ', mounted' : ''}`,
           },
           def.carry > 0 && {label: 'Carries', value: `${def.carry} goods`},
           {label: 'Sight', value: `${def.sight} tiles`},
