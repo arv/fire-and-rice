@@ -560,6 +560,20 @@ function clipsOf(bake: BoneBake): {
 const maybeClip = (bake: BoneBake, name: string): BakedClip | undefined =>
   clipsOf(bake).clips.get(name);
 
+/** What is playing, carried into another design's bake when one changes
+ * design (a settler armed, a carrier given a trade): each clip as that bake
+ * has it, and no fade from one it has not. */
+function rehome(playing: Playing, bake: BoneBake): void {
+  const own = (clip: BakedClip | null): BakedClip | null =>
+    clip && (maybeClip(bake, clip.name) ?? null);
+  playing.shown = own(playing.shown);
+  playing.leaving = own(playing.leaving);
+  if (!playing.leaving) {
+    playing.leavingFade = 0;
+    playing.fade = 0;
+  }
+}
+
 function clipOf(bake: BoneBake, name: string): BakedClip {
   const clip = maybeClip(bake, name);
   if (!clip) throw new Error(`no baked clip "${name}"`);
@@ -821,7 +835,10 @@ export class PeopleLayer {
     const name = m.rider.clip as GaitName;
     const model = m.model;
     if (!GAITS[name] || !model) return null;
-    const share = Math.max(0, m.rider.long);
+    // As the draw has it: no share of a long stride this bake has not got.
+    const share = clipsOf(model.bake).long.has(name)
+      ? Math.max(0, m.rider.long)
+      : 0;
     out.phase = m.rider.phase;
     out.cycle = cycleTiles(name, share)!;
     const {shown, leaving, leavingFade, leavingInStep, fadeRow} = m.rider;
@@ -1003,6 +1020,7 @@ export class PeopleLayer {
       unit.aloft,
     );
     const model = this.kit.people.get(key)!;
+    if (m.model && m.model.bake !== model.bake) rehome(m.rider, model.bake);
     m.model = model;
     const sets = this.#people.get(key)!;
     const crowd = sets[clothesOf(unit.id, sets.length)]!;

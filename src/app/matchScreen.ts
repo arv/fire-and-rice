@@ -739,25 +739,37 @@ export async function runMatch(
 
     const meter = new FrameMeter();
     let frame = 0;
+    /** What has gone wrong in a frame, each said once. */
+    const failed = new Set<string>();
     const loop = (): void => {
-      const now = performance.now();
-      hidden.frame(now);
-      controls.frame(now);
-      audio.frame(now);
-      view.setPace(speed());
-      if (view.frame(now)) {
-        const reading = meter.drawn(now);
-        if (reading) setFrameReading(reading);
-      }
-      setSimTick(init.reader.tick);
-      if (!opened) {
-        const at = homeSpot();
-        if (at) {
-          lookAbove(at);
-          opened = true;
+      // The next frame first: one that throws is a frame lost, not the
+      // picture frozen for the rest of the match.
+      frame = requestAnimationFrame(loop);
+      try {
+        const now = performance.now();
+        hidden.frame(now);
+        controls.frame(now);
+        audio.frame(now);
+        view.setPace(speed());
+        if (view.frame(now)) {
+          const reading = meter.drawn(now);
+          if (reading) setFrameReading(reading);
+        }
+        setSimTick(init.reader.tick);
+        if (!opened) {
+          const at = homeSpot();
+          if (at) {
+            lookAbove(at);
+            opened = true;
+          }
+        }
+      } catch (error) {
+        const said = String(error);
+        if (!failed.has(said)) {
+          failed.add(said);
+          console.error('A frame failed:', error);
         }
       }
-      frame = requestAnimationFrame(loop);
     };
     frame = requestAnimationFrame(loop);
     teardown.push(() => cancelAnimationFrame(frame));
