@@ -480,8 +480,10 @@ export function statusWords(b: BuildingSnap): string {
   return STATUS_ADVICE[status];
 }
 
-const every = (kind: UnitTypeId): string =>
-  `1 rice every ${seconds(unitDef(kind).stipendTicks) / 60} minutes`;
+const every = (kind: UnitTypeId): string => {
+  const minutes = seconds(unitDef(kind).stipendTicks) / 60;
+  return `1 rice every ${minutes === 1 ? 'minute' : `${minutes} minutes`}`;
+};
 
 /** The two policies, option by option, as the sheet and the building panel
  * put them. */

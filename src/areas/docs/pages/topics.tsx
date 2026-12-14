@@ -91,7 +91,6 @@ import {
   RAID_WORDS,
   RAIN_WORDS,
   STIPEND_WORDS,
-  UNPAID_WORDS,
   VASSAL_WORDS,
   seasonWords,
   upgradeWords,
@@ -651,7 +650,6 @@ function WarPage(): JSX.Element {
       <section>
         <h2>Pay</h2>
         <p>{STIPEND_WORDS}</p>
-        <p class="sub">{UNPAID_WORDS}</p>
       </section>
       <section>
         <h2>Raids</h2>
