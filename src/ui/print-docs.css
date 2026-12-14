@@ -1,0 +1,124 @@
+/* The woodblock print (print.css) on the guide (areas/docs). mountDocs gives
+ * `#docs` the class `.docs` and the saved look; the inks and materials are
+ * print-tokens.css. The guide's own sheet (docs/docs.css) names `#docs`, so
+ * these do too, and win by naming the look as well.
+ *
+ * The page is the indigo block. Its bar is a band of it over a vermilion
+ * rule, and the side list is inked on it in paper. What is read is a sheet
+ * of aged washi in the print's card line, inked in indigo, its titles in
+ * the print's serif printed twice, a hair out of register. A card is a key
+ * of paper with an ink edge. Vermilion is the one red: the links, the
+ * opening letter, what is open and what is pointed at.
+ *
+ * Nothing moves. What is read keeps the face the floating look gives it;
+ * only the titles take the print's. */
+
+#docs[data-look='print'] {
+  --display: var(--serif);
+  /* The block, inked deep: its grain shows faintly through. */
+  background:
+    linear-gradient(rgb(13 23 49 / 0.78) 0 0),
+    var(--grain-wood) 0 0 / 1280px 720px,
+    #0d1731;
+  scrollbar-color: rgb(240 226 184 / 0.3) transparent;
+
+  & :focus-visible {
+    outline-color: var(--vermilion);
+  }
+
+  /* What lies on the indigo is inked in paper. */
+  & :is(.docs-head, .side) {
+    --ink: #f3e8c8;
+    --faint: #b4bdd4;
+    --title: #f8edcb;
+    --gold: #ecdcaa;
+    --line: rgb(240 226 184 / 0.25);
+  }
+
+  & .docs-head {
+    background: linear-gradient(#142245, #1d3262);
+    border-bottom-color: var(--vermilion);
+    box-shadow:
+      inset 0 -1px 0 var(--vermilion),
+      0 4px 14px rgb(0 0 0 / 0.5);
+
+    & .kicker {
+      font-weight: 800;
+      text-shadow: var(--emboss);
+    }
+  }
+
+  /* The look-up box: a key of paper, pressed in. */
+  & .search input {
+    color: #1b2650;
+    background: var(--key);
+    border-color: #1b2650;
+    box-shadow: var(--key-down);
+
+    &::placeholder {
+      color: #4f587a;
+    }
+  }
+
+  & .side {
+    & .head {
+      font-weight: 800;
+    }
+    & a[aria-current='page'] {
+      color: var(--title);
+    }
+    @media (min-width: 860px) {
+      & a:not(.head)[aria-current='page'] {
+        border-left-color: var(--vermilion);
+      }
+    }
+  }
+
+  /* The sheet. Its border keeps its width; the card's lines are drawn over
+     it. */
+  & main {
+    background: var(--sheet);
+    border: 1px solid transparent;
+    border-image: var(--card);
+    border-radius: 0;
+    box-shadow:
+      2px 3px 0 rgb(8 14 34 / 0.55),
+      0 10px 30px rgb(0 0 0 / 0.45);
+
+    & :is(h1, h2, h3) {
+      font-weight: 800;
+      text-shadow: var(--emboss);
+    }
+    & a:not(.card) {
+      color: var(--vermilion);
+    }
+  }
+
+  & :is(.card, .choice) {
+    background: var(--key);
+    border-color: var(--edge);
+    border-radius: 2px;
+    box-shadow: var(--key-edge);
+  }
+  & .card:hover {
+    background: var(--key-hover);
+    border-color: var(--vermilion);
+  }
+  & .card strong {
+    font-weight: 800;
+  }
+
+  & table tr:target {
+    background: rgb(196 67 43 / 0.14);
+  }
+
+  & :is(.diorama, .good-hero > .icon) {
+    background: rgb(27 38 80 / 0.08);
+    border-color: var(--edge);
+  }
+
+  & .history h2 + p::first-letter {
+    font-weight: 800;
+    color: var(--vermilion);
+  }
+}

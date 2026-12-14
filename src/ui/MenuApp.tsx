@@ -487,6 +487,12 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
                   Replays
                 </TipButton>
                 <TipButton
+                  tip="Every building, unit and good, and how the game works."
+                  onClick={() => open('/docs')}
+                >
+                  Guide
+                </TipButton>
+                <TipButton
                   tip="The frame counter, the interface's look, the mouse and the sound."
                   attr:commandfor={SETTINGS_DIALOG}
                   attr:command="show-modal"

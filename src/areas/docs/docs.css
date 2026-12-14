@@ -1,0 +1,545 @@
+/*
+ * The guide (docsScreen.tsx). A lacquer bar and side list around a sheet of
+ * paper to read on, in the materials every screen shares (ui/theme.css).
+ * Everything is under #docs, so nothing here reaches the game. The page
+ * undoes two of the game's globals: index.html locks the document's
+ * overflow and selection because a game owns its gestures, and this is a
+ * page to scroll and copy from.
+ */
+#docs {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: #140f0c;
+  color: var(--ink);
+  font-family: var(--text);
+  font-size: 15px;
+  line-height: 1.55;
+  user-select: text;
+  -webkit-user-select: text;
+  scrollbar-color: var(--line) transparent;
+  --gutter: max(16px, env(safe-area-inset-left));
+
+  & * {
+    box-sizing: border-box;
+  }
+
+  & a {
+    color: inherit;
+    text-decoration: none;
+  }
+  & :focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+    border-radius: var(--radius);
+  }
+
+  & kbd {
+    font: 700 12px/1 var(--text);
+    padding: 2px 6px;
+    margin-right: 4px;
+    border: 1px solid currentColor;
+    border-radius: var(--radius);
+    opacity: 0.8;
+  }
+
+  & .icon {
+    width: 1.25em;
+    height: 1.25em;
+    flex: none;
+    vertical-align: -0.25em;
+  }
+
+  /* ---------------------------------------------------------------- bar */
+  & .docs-head {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    padding: calc(10px + env(safe-area-inset-top)) var(--gutter) 10px;
+    background: var(--gloss), var(--speck), var(--lacquer-solid);
+    border-bottom: 1px solid var(--edge);
+    box-shadow:
+      inset 0 -2px 0 -1px var(--brass),
+      0 4px 14px rgb(0 0 0 / 0.5);
+
+    & .kicker {
+      font-family: var(--display);
+      font-size: 20px;
+      letter-spacing: 0.02em;
+      color: var(--title);
+      white-space: nowrap;
+      text-shadow: 0 1px 2px rgb(0 0 0 / 0.7);
+    }
+    & .back {
+      margin-left: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--gold);
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+    @media (max-width: 560px) {
+      & .wide {
+        display: none;
+      }
+    }
+  }
+
+  & .search {
+    flex: 1 1 180px;
+    max-width: 320px;
+    & input {
+      width: 100%;
+      font: 600 14px var(--text);
+      color: var(--ink);
+      background: var(--well);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 5px 10px;
+      &::placeholder {
+        color: var(--faint);
+      }
+    }
+  }
+
+  /* --------------------------------------------------------------- body */
+  & .docs-body {
+    display: grid;
+    grid-template-columns: 1fr;
+    max-width: 1200px;
+    margin: 0 auto;
+    @media (min-width: 860px) {
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 24px;
+      padding: 0 var(--gutter);
+    }
+  }
+
+  & .side {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+    padding: 12px var(--gutter);
+    font-size: 14px;
+    font-weight: 700;
+    border-bottom: 1px solid var(--line);
+
+    & .group {
+      display: contents;
+    }
+    & a {
+      color: var(--faint);
+      &:hover {
+        color: var(--ink);
+      }
+      &[aria-current='page'] {
+        color: var(--gold);
+      }
+    }
+    & .head {
+      color: var(--title);
+    }
+    /* On a phone the list is a strip of section names; the entries of a
+       section are a click away on its own page. */
+    & .group > a:not(.head) {
+      display: none;
+    }
+
+    @media (min-width: 860px) {
+      position: sticky;
+      top: 60px;
+      align-self: start;
+      max-height: calc(100dvh - 60px);
+      overflow-y: auto;
+      flex-direction: column;
+      flex-wrap: nowrap;
+      gap: 1px;
+      padding: 20px 0 40px;
+      border-bottom: none;
+      scrollbar-width: thin;
+
+      & .group {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        margin-bottom: 14px;
+      }
+      & .group > a:not(.head) {
+        display: block;
+      }
+      /* On a desk the topics are listed under it, and the front page is
+         the guide's name in the bar. */
+      & .head.topics {
+        pointer-events: none;
+        &[aria-current='page'] {
+          color: var(--title);
+        }
+      }
+      & a:not(.head) {
+        padding: 2px 0 2px 12px;
+        border-left: 2px solid transparent;
+        font-weight: 600;
+        &[aria-current='page'] {
+          border-left-color: var(--gold);
+        }
+      }
+      & .head {
+        font-family: var(--display);
+        font-weight: 400;
+        font-size: 16px;
+        letter-spacing: 0.02em;
+        margin-bottom: 4px;
+      }
+    }
+  }
+
+  /* -------------------------------------------------------------- sheet */
+  & main {
+    min-width: 0;
+    margin: 0 0 60px;
+    padding: 24px var(--gutter) 40px;
+    color: var(--paper-ink);
+    background: var(--fibre), var(--paper);
+    box-shadow:
+      0 0 0 1px var(--edge),
+      0 8px 30px rgb(0 0 0 / 0.55);
+    @media (min-width: 860px) {
+      margin-top: 20px;
+      padding: 32px 40px 48px;
+      border-radius: var(--radius);
+    }
+
+    --faint: var(--paper-faint);
+    --line: var(--paper-line);
+
+    & h1,
+    & h2,
+    & h3 {
+      font-family: var(--display);
+      font-weight: 400;
+      letter-spacing: 0.01em;
+      line-height: 1.15;
+      text-wrap: balance;
+    }
+    & h1 {
+      font-size: 34px;
+      margin: 0;
+    }
+    & h2 {
+      font-size: 22px;
+      margin: 28px 0 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--paper-line);
+    }
+    & h3 {
+      font-size: 17px;
+      margin: 18px 0 8px;
+    }
+    & p,
+    & ul {
+      max-width: 72ch;
+      text-wrap: pretty;
+    }
+    & ul {
+      padding-left: 1.2em;
+      & li {
+        margin: 4px 0;
+      }
+      &.plain {
+        list-style: none;
+        padding: 0;
+        & li {
+          margin: 12px 0;
+        }
+        & p {
+          margin: 4px 0 0;
+        }
+      }
+    }
+    & a:not(.card) {
+      color: var(--paper-danger);
+      font-weight: 700;
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    & .faint,
+    & .sub {
+      color: var(--paper-faint);
+    }
+    & .sub {
+      font-size: 13px;
+    }
+    & td .sub,
+    & .card .sub {
+      display: block;
+    }
+  }
+
+  & .page-head {
+    margin-bottom: 20px;
+    & .kicker {
+      margin: 0 0 4px;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--paper-faint);
+    }
+    & .term {
+      font-family: var(--text);
+      font-size: 18px;
+      font-weight: 600;
+      color: var(--paper-faint);
+    }
+    & .lead {
+      font-size: 17px;
+      margin: 10px 0 0;
+    }
+  }
+  & .term {
+    font-weight: 600;
+    color: var(--paper-faint);
+  }
+
+  /* Goods as an icon and a name. */
+  /* Inline, not inline-flex: a flex box takes its baseline from the icon's
+   * bottom edge and rides up off the line of text around it. */
+  & .good {
+    white-space: nowrap;
+    & > .icon {
+      margin-right: 0.2em;
+      vertical-align: -0.3em;
+    }
+    & .n {
+      font-variant-numeric: tabular-nums;
+    }
+  }
+  & .pile,
+  & .list {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+  & .list > * + *::before {
+    content: '·';
+    margin-right: 10px;
+    color: var(--paper-faint);
+    font-weight: 400;
+  }
+  & .rate {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    white-space: nowrap;
+  }
+
+  /* A stats card: label beside value on a desk, above it on a phone. */
+  & .facts {
+    display: grid;
+    gap: 0;
+    margin: 0;
+    max-width: 72ch;
+    border-top: 1px solid var(--paper-line);
+    & > div {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0 16px;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--paper-line);
+      @media (min-width: 560px) {
+        grid-template-columns: 130px minmax(0, 1fr);
+      }
+    }
+    & dt {
+      font-weight: 800;
+      color: var(--paper-faint);
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      padding-top: 2px;
+    }
+    & dd {
+      margin: 0;
+    }
+  }
+
+  /* The live picture: its room is kept while it loads, and it fades in. */
+  & .diorama {
+    margin: 4px 0 22px;
+    aspect-ratio: 16 / 7;
+    border: 1px solid var(--paper-line);
+    border-radius: var(--radius);
+    background: rgb(90 60 20 / 0.08);
+    overflow: hidden;
+    &[data-state='bare'] {
+      display: none;
+    }
+    & canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      transition: opacity 0.4s;
+    }
+    &[data-state='lit'] canvas {
+      opacity: 1;
+    }
+  }
+
+  & .good-hero {
+    display: flex;
+    gap: 20px;
+    align-items: flex-start;
+    & > .icon {
+      width: 72px;
+      height: 72px;
+      padding: 10px;
+      border: 1px solid var(--paper-line);
+      border-radius: var(--radius);
+      background: rgb(90 60 20 / 0.08);
+    }
+    & .facts {
+      flex: 1;
+    }
+  }
+
+  & table {
+    width: 100%;
+    max-width: 860px;
+    border-collapse: collapse;
+    font-size: 14px;
+    display: block;
+    overflow-x: auto;
+    & th {
+      text-align: left;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--paper-faint);
+      padding: 6px 12px 6px 0;
+      border-bottom: 2px solid var(--paper-line);
+    }
+    & td {
+      padding: 8px 12px 8px 0;
+      border-bottom: 1px solid var(--paper-line);
+      vertical-align: top;
+    }
+    & .num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    & tr:target {
+      background: rgb(239 184 80 / 0.25);
+    }
+  }
+
+  /* Entries as cards. */
+  & .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 10px;
+    &.big {
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      & strong {
+        font-size: 22px;
+      }
+    }
+  }
+  & .card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px 12px;
+    color: var(--paper-ink);
+    background: rgb(255 250 235 / 0.45);
+    border: 1px solid var(--paper-line);
+    border-radius: var(--radius);
+    transition:
+      border-color 0.12s,
+      background 0.12s;
+    & strong {
+      font-family: var(--display);
+      font-weight: 400;
+      font-size: 17px;
+      letter-spacing: 0.01em;
+    }
+    & .pile {
+      font-size: 13px;
+    }
+    &:hover {
+      border-color: var(--paper-danger);
+      background: rgb(255 250 235 / 0.75);
+    }
+  }
+  & .good-card {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 10px;
+    & .icon {
+      grid-row: span 2;
+      width: 30px;
+      height: 30px;
+    }
+  }
+
+  & .choices {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  & .choice {
+    padding: 4px 16px 8px;
+    border: 1px solid var(--paper-line);
+    border-radius: var(--radius);
+    background: rgb(255 250 235 / 0.45);
+    & h3 {
+      margin-top: 12px;
+    }
+  }
+
+  & .tier {
+    white-space: nowrap;
+  }
+
+  & .history {
+    margin-top: 32px;
+    & p {
+      font-size: 16px;
+      line-height: 1.65;
+      margin: 0 0 14px;
+    }
+    /* The opening letter set large, as an encyclopedia's entry begins. */
+    & h2 + p::first-letter {
+      font-family: var(--display);
+      float: left;
+      font-size: 3.1em;
+      line-height: 0.9;
+      padding: 4px 8px 0 0;
+      color: var(--paper-danger);
+    }
+  }
+
+  & section[id]:target,
+  & section:target > h2 {
+    scroll-margin-top: 72px;
+  }
+  & [id] {
+    scroll-margin-top: 72px;
+  }
+}
