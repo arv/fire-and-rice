@@ -436,10 +436,11 @@ export function UnitsPage(): JSX.Element {
   const people = UNIT_DEFS.filter(d => !d.soldier);
   return (
     <>
+      {/* A mission's script musters soldiers ready-made (sim/muster.ts). */}
       <PageHead
         kicker="The guide"
         title="Units"
-        lead="Every one of your people begins as a carrier. Hand a carrier a tool and you have a worker; hand one weapons and you have a soldier."
+        lead="Everyone your town raises begins as a carrier. Hand a carrier a tool and you have a worker; hand one weapons and you have a soldier. A mission may bring soldiers ready-made."
       />
       <section>
         <h2>Soldiers</h2>

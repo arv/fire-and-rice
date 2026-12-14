@@ -593,7 +593,8 @@ function WarPage(): JSX.Element {
   const names = (defs: readonly {name: string}[]): string =>
     AND.format(defs.map(d => d.name.toLowerCase()));
   const lead =
-    'Soldiers are carriers armed at the headquarters or a castle. ' +
+    // A mission's script musters soldiers ready-made (sim/muster.ts).
+    'Your town’s soldiers are carriers armed at the headquarters or a castle; a mission may bring some ready-made. ' +
     `Each ${names(always)} is paid in rice under either army policy` +
     (classOnly.length
       ? `, each ${names(classOnly)} only under the ${POLICY_NAMES[Policy.warriorClass].toLowerCase()}.`
