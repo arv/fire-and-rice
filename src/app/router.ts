@@ -99,6 +99,15 @@ async function run(): Promise<void> {
 }
 
 /**
+ * Paths the server answers itself, never a screen of the game: sign-in
+ * goes on to Google from `/auth/google`, so the browser must really load
+ * it. The same paths the service worker leaves to the network (sw.js).
+ */
+export function serverPath(pathname: string): boolean {
+  return pathname.startsWith('/auth/') || pathname.startsWith('/api/');
+}
+
+/**
  * Wire the router up, once, at boot. `onRoute` is called for every screen
  * change from here on — ours and the browser's back/forward alike — and is
  * expected to read `location` and put the right thing on the page.
@@ -121,7 +130,8 @@ export function startRouter(onRoute: RouteHandler): void {
       )
         return;
       if (e.navigationType === 'reload') return;
-      if (new URL(e.destination.url).origin !== location.origin) return;
+      const to = new URL(e.destination.url);
+      if (to.origin !== location.origin || serverPath(to.pathname)) return;
       e.intercept({handler: run});
     });
     return;

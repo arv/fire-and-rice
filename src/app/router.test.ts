@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {keepSession} from './router';
+import {keepSession, serverPath} from './router';
 
 /**
  * The router itself is DOM plumbing (a Navigation API listener, or
@@ -173,5 +173,20 @@ describe('what a screen change keeps of the address', () => {
 
   it('leaves a fragment alone, which keeps the address it is on', () => {
     expect(keepSession('#multiplayer', '?look=print')).toBe('#multiplayer');
+  });
+});
+
+describe('which navigations the server answers', () => {
+  it('leaves sign-in and the account API to the browser', () => {
+    expect(serverPath('/auth/google')).toBe(true);
+    expect(serverPath('/auth/google/callback')).toBe(true);
+    expect(serverPath('/api/me')).toBe(true);
+  });
+
+  it('keeps the game’s own screens', () => {
+    expect(serverPath('/')).toBe(false);
+    expect(serverPath('/all-replays')).toBe(false);
+    expect(serverPath('/authors')).toBe(false);
+    expect(serverPath('/api')).toBe(false);
   });
 });
