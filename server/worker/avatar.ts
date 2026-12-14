@@ -58,7 +58,12 @@ export async function fetchAvatar(
 ): Promise<Avatar | null> {
   const signal = AbortSignal.timeout(AVATAR_TIMEOUT_MS);
   try {
-    const res = await fetchFn(source, {signal, headers: {accept: 'image/*'}});
+    // A redirect is not followed: it could lead off Google's picture host.
+    const res = await fetchFn(source, {
+      signal,
+      redirect: 'manual',
+      headers: {accept: 'image/*'},
+    });
     const type = res.headers.get('content-type')?.split(';')[0]!.trim();
     const declared = Number(res.headers.get('content-length') ?? 0);
     if (
@@ -98,8 +103,10 @@ async function hashOf(bytes: Uint8Array): Promise<string> {
 
 /**
  * Bring a user's picture up to date with what Google says at sign-in: no
- * picture, and theirs is deleted; a new one replaces it. One Google would
- * not hand over this time leaves the old one, which is still theirs.
+ * picture, and theirs is deleted; a new one replaces it. One that cannot
+ * be had this time (an address not on Google's picture host, a fetch that
+ * fails) leaves the old one, which is still theirs. Never fails: the
+ * picture is not worth a sign-in.
  */
 export async function refreshAvatar(
   db: D1Database,
@@ -108,34 +115,38 @@ export async function refreshAvatar(
   now: number,
   fetchFn: typeof fetch = fetch,
 ): Promise<void> {
-  const source = avatarSource(picture);
-  if (source === null) {
+  try {
+    if (picture === undefined) {
+      await db
+        .prepare('DELETE FROM avatars WHERE user_id = ?')
+        .bind(userId)
+        .run();
+      return;
+    }
+    const source = avatarSource(picture);
+    const avatar = source === null ? null : await fetchAvatar(source, fetchFn);
+    if (!avatar) {
+      console.log('[auth] picture not fetched; the old one, if any, stays');
+      return;
+    }
     await db
-      .prepare('DELETE FROM avatars WHERE user_id = ?')
-      .bind(userId)
+      .prepare(
+        `INSERT INTO avatars (user_id, type, data, hash, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5)
+         ON CONFLICT (user_id) DO UPDATE SET
+           type = ?2, data = ?3, hash = ?4, updated_at = ?5`,
+      )
+      .bind(
+        userId,
+        avatar.type,
+        btoa(String.fromCharCode(...avatar.bytes)),
+        await hashOf(avatar.bytes),
+        now,
+      )
       .run();
-    return;
+  } catch (err) {
+    console.log(`[auth] picture not stored: ${String(err)}`);
   }
-  const avatar = await fetchAvatar(source, fetchFn);
-  if (!avatar) {
-    console.log('[auth] picture not fetched; the old one, if any, stays');
-    return;
-  }
-  await db
-    .prepare(
-      `INSERT INTO avatars (user_id, type, data, hash, updated_at)
-       VALUES (?1, ?2, ?3, ?4, ?5)
-       ON CONFLICT (user_id) DO UPDATE SET
-         type = ?2, data = ?3, hash = ?4, updated_at = ?5`,
-    )
-    .bind(
-      userId,
-      avatar.type,
-      btoa(String.fromCharCode(...avatar.bytes)),
-      await hashOf(avatar.bytes),
-      now,
-    )
-    .run();
 }
 
 /** Where the page finds a user's picture: versioned by its bytes, so the

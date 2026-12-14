@@ -224,8 +224,11 @@ it (`server/worker/avatar.ts`):
 - **When.** At every sign-in of an existing account, and once a first
   sign-in has chosen its name (until then the address waits on the
   `signups` row, which goes when the account is made or expires). No
-  picture in the token deletes the stored one; a fetch that fails keeps it.
-- **What.** Only an https address on Google's picture host is fetched,
+  picture in the token deletes the stored one; an address that is refused
+  or a fetch that fails keeps it. A picture that cannot be stored never
+  stops the sign-in.
+- **What.** Only an https address on Google's picture host is fetched, no
+  redirect followed,
   asked for at 96 px (`=s96-c`), within 3 seconds, and kept only if it is
   JPEG, PNG or WebP of at most 32 KB, counted as it streams.
 - **Served** at **`GET /api/me/avatar?v=<hash>`**, the signed-in player's

@@ -142,6 +142,20 @@ describe('fetchAvatar', () => {
     ).toBe(null);
   });
 
+  it('follows no redirect, which could lead off Google’s picture host', async () => {
+    const fetchFn = serving(
+      () =>
+        new Response(null, {
+          status: 302,
+          headers: {location: 'https://evil.example/x.png'},
+        }),
+    );
+    expect(await fetchAvatar(SOURCE, fetchFn)).toBe(null);
+    expect(vi.mocked(fetchFn).mock.calls[0]![1]).toMatchObject({
+      redirect: 'manual',
+    });
+  });
+
   it('gives up when Google is too slow', async () => {
     vi.useFakeTimers();
     try {

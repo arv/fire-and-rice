@@ -999,6 +999,42 @@ describe('the picture', () => {
     const session = await signIn(env, 'g1', 'Kenji');
     expect(pictures.asked).toEqual([]);
     expect(await me(env, session)).not.toHaveProperty('avatar');
+
+    // One that was had stays when the address is refused later.
+    pictures.picture = PICTURE;
+    await viaGoogle(env, 'g1');
+    pictures.picture = 'https://evil.example/me.png';
+    const again = (await viaGoogle(env, 'g1')).session;
+    expect(pictures.asked).toHaveLength(1);
+    expect(
+      new Uint8Array(await (await avatar(env, again)).arrayBuffer()),
+    ).toEqual(png(3));
+  });
+
+  it('never stops a sign-in when it cannot be stored', async () => {
+    const {db, env, pictures} = setUp();
+    pictures.picture = PICTURE;
+    pictures.serve = () => image(png(3));
+    // The database refuses every write of a picture.
+    const d1 = db.d1;
+    env.DB = new Proxy(d1, {
+      get(target, key) {
+        if (key !== 'prepare')
+          return Reflect.get(target, key, target) as unknown;
+        return (sql: string) => {
+          if (sql.includes('INTO avatars')) throw new Error('D1 is down');
+          return target.prepare(sql);
+        };
+      },
+    });
+    const {signup} = await viaGoogle(env, 'g1');
+    const made = await signUp(env, signup!, 'Kenji');
+    expect(made.status).toBe(200);
+    expect(made.session).toBeDefined();
+    const back = await viaGoogle(env, 'g1');
+    expect(back.session).toBeDefined();
+    expect(await me(env, back.session)).toMatchObject({name: 'Kenji'});
+    expect(await me(env, back.session)).not.toHaveProperty('avatar');
   });
 
   it('is each player’s own, and only theirs to load', async () => {
