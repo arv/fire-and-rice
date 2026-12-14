@@ -1,10 +1,12 @@
 /**
  * Fire and Rice on Cloudflare: one Worker that serves the built game as
- * static files and runs the relay in two kinds of Durable Object (see
- * worker/index.ts). The game is built to ../dist (wrangler.config.ts); cf
- * still bundles the Worker with Wrangler.
+ * static files, runs the relay in two kinds of Durable Object and keeps the
+ * accounts in D1 (see worker/index.ts). The game is built to ../dist
+ * (wrangler.config.ts); cf still bundles the Worker with Wrangler.
  */
 import {bindings, defineConfig, exports} from 'cf/config';
+// The accounts database: its id is read here and by migrate.mjs.
+import database from './database.json' with {type: 'json'};
 // Imported, not named by path, so that `exports` and `env` are typed from it.
 import * as entrypoint from './worker/index.ts' with {type: 'cf-worker'};
 
@@ -23,11 +25,31 @@ export default defineConfig({
     workersDev: true,
     assets: {
       notFoundHandling: 'single-page-application',
-      // Everything else is a file of the game, served without the Worker.
-      runWorkerFirst: ['/relay', '/relay/*', '/health'],
+      // Every request, files of the game included, so that workers.dev can
+      // send each one on to fireandrice.app (worker/index.ts): the session
+      // cookie belongs to one host. The game's files go on to ASSETS, which
+      // still applies _headers and the single-page fallback.
+      runWorkerFirst: true,
     },
-    // For the paths runWorkerFirst sends here that are not the relay's.
-    env: {ASSETS: bindings.assets()},
+    env: {
+      ASSETS: bindings.assets(),
+      // Accounts, names and sessions (migrations/). The deploy
+      // (tools/deploy/cloudflare.mjs) applies the migrations first, with
+      // migrate.mjs; `pnpm db:local` does the same for cf dev.
+      DB: bindings.d1(database),
+      // The Google Cloud OAuth client ("Web application") that signs players
+      // in. The ID is public; the secret is set with
+      // `cf workers secrets put GOOGLE_CLIENT_SECRET` (or .dev.vars for cf dev).
+      GOOGLE_CLIENT_ID: bindings.text(
+        '47730814036-lmuth9vcrctvqs5sk3f5cqqvtr5gr4vr.apps.googleusercontent.com',
+      ),
+      GOOGLE_CLIENT_SECRET: bindings.secret(),
+      // GET /api/names/:name and name changes, per account.
+      NAME_LIMIT: bindings.rateLimit({
+        namespace: '1001',
+        simple: {limit: 20, period: 10},
+      }),
+    },
     // Reached through `exports` from cloudflare:workers, not env bindings.
     exports: {
       LobbyObject: exports.durableObject({storage: 'sqlite'}),

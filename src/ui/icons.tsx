@@ -190,6 +190,8 @@ const GLYPHS = {
   build: GOODS[G.hammer],
   // A band drawn round somebody.
   band: ['M4 9V5h4M16 5h4v4M20 15v4h-4M8 19H4v-4', 'f:M10 10h4v4h-4z'],
+  // Somebody: a head over shoulders. The account on the start screen.
+  person: ['M12 4a3.5 3.5 0 1 0 .1 0', 'M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5'],
   // Four corners pointing out: fill the screen. Pointing in: come back.
   expand: ['M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5'],
   shrink: ['M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5'],

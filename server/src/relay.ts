@@ -16,6 +16,7 @@ import {
   defaultLobbyConfig,
   sanitizeLobbyConfig,
   type ClientLobbyMsg,
+  type LobbySeat,
   type SeatKind,
   type ServerLobbyMsg,
 } from '../../src/protocol/lobby.ts';
@@ -33,6 +34,7 @@ import {
   type Room,
   type RoomTable,
   type Seat,
+  type SeatHolder,
   type SeatSocket,
 } from './rooms.ts';
 import {sendInit} from './sync.ts';
@@ -40,6 +42,31 @@ import {sendInit} from './sync.ts';
 /** A client's socket, as the relay drives it. */
 export interface RelaySocket extends SeatSocket {
   close(): void;
+}
+
+/** The account behind a socket, as the host read it from the session
+ * cookie when the socket opened (the Worker's; never on the Node server). */
+export interface ConnAccount {
+  userId: string;
+  /** The SHA-256 of the session's token, as `sessions` keys it. */
+  session: string;
+  /** The display name, for the seat. */
+  name: string;
+  /** When the session runs out: its sockets are closed then (see
+   * `Relay.retireSockets`). */
+  expiresMs: number;
+}
+
+/** How long a signed-in socket stays open before it is closed (see
+ * `Relay.retireSockets`); the page opens a new one at once. */
+export const ACCOUNT_SOCKET_MAX_MS = 24 * 60 * 60 * 1000;
+
+/** Which sockets to close: an account's, or only one session's of it. */
+export interface SocketsOf {
+  userId: string;
+  /** Only this session's sockets (signing out); every session's if absent
+   * (the account's deletion). */
+  session?: string;
 }
 
 /** One client connection and what it holds. */
@@ -52,6 +79,8 @@ export interface Conn {
   readonly id: number;
   /** Where the socket came from, as logged with every action it takes. */
   readonly client: ClientFields;
+  /** Absent for a guest, and always on the Node server. */
+  readonly account?: ConnAccount;
   readonly openedMs: number;
   /** Last time this socket asked for the room list (rate limiting). */
   lastListMs?: number;
@@ -99,6 +128,19 @@ const LIST_MIN_GAP_MS = 1000;
  * toast on three other screens. Silently dropped rather than an error —
  * an error costs the seat its socket, which is too much for talking. */
 const CHAT_MIN_GAP_MS = 250;
+
+/** A signed-in socket kept past its session, or past ACCOUNT_SOCKET_MAX_MS. */
+function overdue({account, openedMs}: Conn, nowMs: number): boolean {
+  return (
+    account !== undefined &&
+    (nowMs >= account.expiresMs || nowMs - openedMs >= ACCOUNT_SOCKET_MAX_MS)
+  );
+}
+
+/** The account a socket would seat, if it is signed in. */
+function holder({account}: Conn): SeatHolder {
+  return account ? {name: account.name, userId: account.userId} : {};
+}
 
 export function sendJson(ws: SeatSocket, msg: ServerLobbyMsg): void {
   // Simultaneous disconnects race the close callbacks: a seat can still
@@ -154,15 +196,29 @@ export class Relay {
   /** The connection behind each socket, so the host can read what each
    * client at a starting table said about itself. */
   readonly #conns = new WeakMap<SeatSocket, Conn>();
+  /** The connections not yet closed. */
+  readonly #open = new Set<Conn>();
 
   constructor(table: RoomTable, host: RelayHost) {
     this.table = table;
     this.#host = host;
   }
 
-  open(ws: RelaySocket, client: ClientFields, nowMs = Date.now()): Conn {
-    const conn: Conn = {ws, id: this.#nextConnId++, client, openedMs: nowMs};
+  open(
+    ws: RelaySocket,
+    client: ClientFields,
+    account?: ConnAccount,
+    nowMs = Date.now(),
+  ): Conn {
+    const conn: Conn = {
+      ws,
+      id: this.#nextConnId++,
+      client,
+      openedMs: nowMs,
+      ...(account ? {account} : {}),
+    };
     this.#conns.set(ws, conn);
+    this.#open.add(conn);
     logEvent('connect', `ws #${conn.id} connected from ${client.ip}`, {
       conn: conn.id,
       ...client,
@@ -172,7 +228,14 @@ export class Relay {
 
   /** One frame off the wire. A frame the protocol refuses costs the socket
    * an error message and the connection. */
-  message(conn: Conn, data: string | Uint8Array): void {
+  message(conn: Conn, data: string | Uint8Array, nowMs = Date.now()): void {
+    // A socket kept past its session acts no more as the account: it is
+    // closed, and the page comes back on a fresh one.
+    if (overdue(conn, nowMs)) {
+      conn.ws.close();
+      this.close(conn);
+      return;
+    }
     try {
       if (data.length > MAX_CLIENT_FRAME) {
         throw new Error('frame too large');
@@ -187,7 +250,10 @@ export class Relay {
     }
   }
 
+  /** A socket gone, once: a close the relay made itself is not undone
+   * again when the socket's own close event follows. */
   close(conn: Conn): void {
+    if (!this.#open.delete(conn)) return;
     const {room, seat, ws} = conn;
     logEvent('disconnect', `ws #${conn.id} closed`, {
       conn: conn.id,
@@ -223,6 +289,43 @@ export class Relay {
     this.#host.seatsChanged?.(room);
   }
 
+  /**
+   * Close the sockets of an account, or of one of its sessions, as though
+   * each had gone: a gathering table loses the chair, a match keeps the
+   * seat for whoever comes back with its token. Answers how many closed.
+   * (A socket of it still on its way is the host's to refuse: see
+   * worker/signedOut.ts.)
+   */
+  closeSockets(of: SocketsOf): number {
+    let closed = 0;
+    for (const conn of this.#open) {
+      const account = conn.account;
+      if (account?.userId !== of.userId) continue;
+      if (of.session !== undefined && account.session !== of.session) continue;
+      conn.ws.close();
+      this.close(conn);
+      closed++;
+    }
+    return closed;
+  }
+
+  /** Close the signed-in sockets whose session has run out, or that have
+   * been open for ACCOUNT_SOCKET_MAX_MS: the lobby remembers where an
+   * account plays only so long after its socket opened
+   * (worker/accountRooms.ts), and a sign-out must still find every socket.
+   * The page's new socket is read and remembered afresh. Their seats wait,
+   * as for any socket gone. Answers how many closed. */
+  retireSockets(nowMs = Date.now()): number {
+    let closed = 0;
+    for (const conn of this.#open) {
+      if (!overdue(conn, nowMs)) continue;
+      conn.ws.close();
+      this.close(conn);
+      closed++;
+    }
+    return closed;
+  }
+
   #refuse(conn: Conn, err: unknown): void {
     sendJson(conn.ws, {
       t: 'error',
@@ -232,7 +335,11 @@ export class Relay {
   }
 
   #broadcastRoomState(room: Room): void {
-    const seats = room.seats.map(s => ({kind: s.kind, connected: s.connected}));
+    const seats = room.seats.map((s): LobbySeat => ({
+      kind: s.kind,
+      connected: s.connected,
+      ...(s.name !== undefined ? {name: s.name} : {}),
+    }));
     for (const s of room.seats) {
       if (s.connected && s.ws) {
         sendJson(s.ws, {
@@ -318,7 +425,7 @@ export class Relay {
           msg.open === false ? 'closed' : 'open',
           sanitizeLobbyConfig(defaultLobbyConfig(), msg.config),
         );
-        const seat = this.table.addSeat(room, 'human', ws);
+        const seat = this.table.addSeat(room, 'human', ws, holder(conn));
         conn.room = room;
         conn.seat = seat;
         logEvent(
@@ -353,7 +460,7 @@ export class Relay {
         if (room.seats.length >= MAX_SEATS)
           throw new Error('That room is full.');
         this.#releaseRoom(conn);
-        const seat = this.table.addSeat(room, 'human', ws);
+        const seat = this.table.addSeat(room, 'human', ws, holder(conn));
         conn.room = room;
         conn.seat = seat;
         logEvent(
@@ -427,7 +534,15 @@ export class Relay {
         );
         // A lobby seat's token is the server's own business until 'begin'
         // hands it out, and it names no match yet.
-        if (!found || found.room.state !== 'running')
+        // A seat an account took is that account's alone: another account,
+        // or a guest (signed out, or never signed in), is told the same as
+        // for a token nobody holds.
+        if (
+          !found ||
+          found.room.state !== 'running' ||
+          (found.seat.userId !== undefined &&
+            found.seat.userId !== conn.account?.userId)
+        )
           throw new Error('unknown token');
         const {room, seat} = found;
         // Same leak as create/join: a socket that already held a seat must

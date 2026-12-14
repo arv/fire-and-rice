@@ -3,13 +3,24 @@
  * the Worker tells its objects about the client behind one.
  */
 import type {ClientFields} from '../src/event.ts';
-import type {Conn, Relay, RelaySocket} from '../src/relay.ts';
+import type {Conn, ConnAccount, Relay, RelaySocket} from '../src/relay.ts';
 import type {Place} from './region.ts';
 
 /** The client as the Worker saw it, handed to an object in this header. The
  * Worker overwrites whatever a caller sent under the name: objects are only
  * reached through the Worker, so the header is always its word. */
 export const CLIENT_HEADER = 'x-serf-client';
+
+/** The account behind a socket (ConnAccount), as URI-encoded JSON, handed
+ * to an object in this header: the seat's name, and what signing out finds
+ * the socket by. Absent for a guest. Like CLIENT_HEADER, the Worker sets or
+ * deletes it on every socket. Kept out of the client fields, which are
+ * logged. */
+export const ACCOUNT_HEADER = 'x-serf-account';
+
+export function accountHeader(account: ConnAccount): string {
+  return encodeURIComponent(JSON.stringify(account));
+}
 
 /** What the Worker knows about a client: Cloudflare's reading of the
  * request, never anything the client claimed about itself. */
@@ -70,6 +81,27 @@ export function clientFromHeader(request: Request): WorkerClient {
   return {ip: 'unknown', ua: request.headers.get('user-agent') ?? ''};
 }
 
+/** The account an object was handed, if any. */
+export function accountFromHeader(request: Request): ConnAccount | undefined {
+  const raw = request.headers.get(ACCOUNT_HEADER);
+  if (raw === null) return undefined;
+  try {
+    const {userId, session, name, expiresMs} = JSON.parse(
+      decodeURIComponent(raw),
+    ) as Partial<ConnAccount>;
+    if (
+      typeof userId === 'string' &&
+      typeof session === 'string' &&
+      typeof name === 'string' &&
+      typeof expiresMs === 'number'
+    )
+      return {userId, session, name, expiresMs};
+  } catch {
+    // A guest, then.
+  }
+  return undefined;
+}
+
 export function placeOf(client: WorkerClient): Place | undefined {
   return client.lat !== undefined && client.lon !== undefined
     ? {lat: client.lat, lon: client.lon}
@@ -123,12 +155,15 @@ class WorkerSocket implements RelaySocket {
 }
 
 /**
- * Upgrade a request to a socket the relay owns: messages in, the close
- * handed over once. Returns the 101 response for the Worker to send back.
+ * Upgrade a request to a socket the relay owns, as `account` (the one its
+ * header named, unless the object found it signed out): messages in, the
+ * close handed over once. Returns the 101 response for the Worker to send
+ * back.
  */
 export function acceptRelaySocket(
   request: Request,
   relay: Relay,
+  account: ConnAccount | undefined,
   onClose?: (conn: Conn) => void,
 ): Response {
   const pair = new WebSocketPair();
@@ -139,7 +174,7 @@ export function acceptRelaySocket(
   server.binaryType = 'arraybuffer';
   server.accept();
   const socket = new WorkerSocket(server);
-  const conn = relay.open(socket, clientFromHeader(request));
+  const conn = relay.open(socket, clientFromHeader(request), account);
   server.addEventListener('message', event => {
     const data = event.data;
     relay.message(

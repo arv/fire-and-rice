@@ -22,7 +22,7 @@
 import {DurableObject} from 'cloudflare:workers';
 import type {LobbyConfig, SeatKind} from '../../src/protocol/lobby.ts';
 import * as MatchState from '../../src/sim/ids/matchStateEnum.ts';
-import {logMatchStart, Relay} from '../src/relay.ts';
+import {logMatchStart, Relay, type SocketsOf} from '../src/relay.ts';
 import {
   roomFromRecord,
   roomToRecord,
@@ -34,7 +34,8 @@ import {
   pumpRoom,
   type Room,
 } from '../src/rooms.ts';
-import {acceptRelaySocket} from './socket.ts';
+import {SignedOut} from './signedOut.ts';
+import {acceptRelaySocket, accountFromHeader} from './socket.ts';
 
 /** What the lobby hands over at the word go. */
 export interface RoomInit {
@@ -43,8 +44,8 @@ export interface RoomInit {
   createdMs: number;
   config: LobbyConfig;
   /** The people at the table, in seat order, each with the token the lobby
-   * is about to give them. */
-  tokens: string[];
+   * is about to give them and the account (if any) that holds the seat. */
+  seats: {token: string; userId?: string}[];
   /** The region asked for, for the log. */
   region?: string;
 }
@@ -52,6 +53,10 @@ export interface RoomInit {
 /** How often a running match is written down. The most play a reset can
  * cost. */
 const SAVE_EVERY_MS = 10_000;
+
+/** How often signed-in sockets are checked for having been open too long
+ * (Relay.retireSockets). */
+const RETIRE_EVERY_MS = 60_000;
 
 /** A SQLite-backed object takes up to 8 MB per key and value; a snapshot is
  * stored in parts well under that, so no one match can outgrow it. */
@@ -79,9 +84,11 @@ export class RoomObject extends DurableObject<Env> {
     },
     seatsChanged: room => this.#seatsChanged(room),
   });
+  readonly #signedOut = new SignedOut(this.ctx.storage);
   #room: Room | undefined;
   #clock: ReturnType<typeof setInterval> | undefined;
   #lastSaveMs = 0;
+  #lastRetireMs = 0;
   /** The world tick the last save wrote down. */
   #lastSaveTick = -1;
   /** Whether the snapshot taken since the match was decided is written, so
@@ -108,8 +115,8 @@ export class RoomObject extends DurableObject<Env> {
       init.code,
     );
     room.createdMs = init.createdMs;
-    for (const token of init.tokens) {
-      this.#table.addSeat(room, 'human', null, token);
+    for (const holder of init.seats) {
+      this.#table.addSeat(room, 'human', null, holder);
     }
     this.#table.startMatch(room);
     // Nobody is connected yet: the clients come over from the lobby next.
@@ -130,7 +137,18 @@ export class RoomObject extends DurableObject<Env> {
     // A socket to a room that is not (or no longer) playing is still
     // answered, with the relay's own refusal: the client's rejoin finds
     // no seat and is told the match is over.
-    return acceptRelaySocket(request, this.#relay);
+    return acceptRelaySocket(
+      request,
+      this.#relay,
+      await this.#signedOut.vet(accountFromHeader(request), Date.now()),
+    );
+  }
+
+  /** Close the sockets of an account, or of one session of it, at sign-out
+   * (the lobby asks). Their seats wait, as for any socket gone. */
+  async closeSockets(of: SocketsOf): Promise<void> {
+    await this.#signedOut.mark(of, Date.now());
+    this.#relay.closeSockets(of);
   }
 
   /** The countdown on an empty table. */
@@ -225,6 +243,10 @@ export class RoomObject extends DurableObject<Env> {
           room.world?.tick !== this.#lastSaveTick)
       ) {
         void this.#save();
+      }
+      if (now - this.#lastRetireMs >= RETIRE_EVERY_MS) {
+        this.#lastRetireMs = now;
+        this.#relay.retireSockets(now);
       }
     }, 10);
   }

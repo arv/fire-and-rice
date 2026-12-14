@@ -27,6 +27,7 @@ import {
   type ServerLobbyMsg,
 } from '../protocol/lobby';
 import type {NetInfo} from '../protocol/messages';
+import {accountKey} from './activeAccount';
 
 export interface LobbyResult {
   net: NetInfo;
@@ -50,6 +51,12 @@ export interface ChatLine {
   id: number;
   /** The seat that said it, which is also its colour. */
   seat: number;
+  /** Who said it, as the table stood when it was said: seats are numbered
+   * again when someone leaves, so the seat alone would put an old line
+   * under whoever moved up into it. */
+  mine: boolean;
+  /** The speaker's display name; absent for a guest. */
+  name?: string;
   text: string;
 }
 
@@ -190,7 +197,9 @@ const CHAT_LOG_MAX = 60;
  * both sessionStorage and localStorage: the session copy keeps each tab's own
  * seat through a reload, and the local copy lets a closed tab come back
  * while the room lives. Two tabs on one seat resolve at the server, which
- * gives it to the newest socket.
+ * gives it to the newest socket. A signed-in player's seat is account data,
+ * under the account's prefix (`accountKey`): the server lets no one else
+ * rejoin it anyway, and so no other account is even offered it.
  */
 const SEAT_STASH = 'sengoku-seat';
 
@@ -208,7 +217,9 @@ export interface SeatStash {
 function stashRead(kind: 'session' | 'local'): SeatStash | null {
   try {
     const store = kind === 'session' ? sessionStorage : localStorage;
-    const stash = JSON.parse(store.getItem(SEAT_STASH) ?? 'null') as SeatStash;
+    const stash = JSON.parse(
+      store.getItem(accountKey(SEAT_STASH)) ?? 'null',
+    ) as SeatStash;
     return typeof stash?.token === 'string' && typeof stash.code === 'string'
       ? stash
       : null;
@@ -220,8 +231,8 @@ function stashRead(kind: 'session' | 'local'): SeatStash | null {
 function stashWrite(kind: 'session' | 'local', value: SeatStash | null): void {
   try {
     const store = kind === 'session' ? sessionStorage : localStorage;
-    if (value === null) store.removeItem(SEAT_STASH);
-    else store.setItem(SEAT_STASH, JSON.stringify(value));
+    if (value === null) store.removeItem(accountKey(SEAT_STASH));
+    else store.setItem(accountKey(SEAT_STASH), JSON.stringify(value));
   } catch {
     // Denied or full: this copy of the seat just doesn't happen.
   }
@@ -370,8 +381,19 @@ export function runLobby(
           return;
         case 'chat': {
           if (typeof msg.text !== 'string') return;
-          const line = {id: ++chatId, seat: msg.playerId, text: msg.text};
-          setView(v => ({...v, chat: [...v.chat, line].slice(-CHAT_LOG_MAX)}));
+          const text = msg.text;
+          const seat = msg.playerId;
+          setView(v => {
+            const name = v.seats[seat]?.name;
+            const line: ChatLine = {
+              id: ++chatId,
+              seat,
+              mine: seat === v.yourSeat,
+              ...(name !== undefined ? {name} : {}),
+              text,
+            };
+            return {...v, chat: [...v.chat, line].slice(-CHAT_LOG_MAX)};
+          });
           return;
         }
         case 'begin': {

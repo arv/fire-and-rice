@@ -21,6 +21,9 @@ import {SeatView, recomputeVision} from './sync.ts';
 export interface PersistedSeat {
   kind: 'human' | 'ai';
   token: string;
+  /** The account the seat belongs to; absent for a guest's (and in records
+   * from before accounts). */
+  userId?: string;
   /** This seat's explored bits, packed and base64ed. Fog lives outside the
    * world (SeatVision accumulates it per seat), so without this a deploy
    * would hand every player back a freshly darkened map. */
@@ -107,6 +110,7 @@ export function roomToRecord(room: Room): PersistedRoom | undefined {
     seats: room.seats.map(s => ({
       kind: s.kind,
       token: s.token,
+      ...(s.userId !== undefined ? {userId: s.userId} : {}),
       explored: packBits(s.view?.vision.explored ?? new Uint8Array(0)),
       ...(s.view ? {memory: packMemory(s.view.known)} : {}),
       lastSeen: s.view ? [...s.view.lastSeen] : [],
@@ -146,6 +150,7 @@ export function roomFromRecord(record: PersistedRoom, nowMs: number): Room {
       playerId: i,
       kind: s.kind,
       token: s.token,
+      ...(s.userId !== undefined ? {userId: s.userId} : {}),
       ws: null,
       // A fresh -1, not the old high-water mark: every socket died with the
       // old process, and a page reloaded during the deploy restarts its seq

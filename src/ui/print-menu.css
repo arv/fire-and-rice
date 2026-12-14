@@ -646,6 +646,39 @@
       outline-offset: -7px;
     }
 
+    /* The account's menu and its name form lie over the sheet, printed on
+       the same paper in its inks (they are the page's), ruled in ink as the
+       cards on it are. */
+    > .page :is(.account-menu, dialog.name-dialog) {
+      background: var(--sheet);
+      border: var(--ruled);
+      border-image: none;
+      border-radius: 9px;
+      corner-shape: scoop;
+      box-shadow: 0 10px 24px rgb(8 14 34 / 0.42);
+    }
+
+    > .page dialog.name-dialog {
+      &::backdrop {
+        background: rgb(11 18 42 / 0.5);
+      }
+
+      /* A dialog's title, not the page's name: smaller, and no rule run
+         out under it. */
+      h1 {
+        margin: 0 0 6px;
+        padding: 0;
+        font-size: 28px;
+        line-height: 1.2;
+        font-weight: 800;
+        text-shadow: none;
+
+        &::after {
+          content: none;
+        }
+      }
+    }
+
     .primary {
       font-weight: 800;
     }

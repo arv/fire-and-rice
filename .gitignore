@@ -9,6 +9,9 @@ dist/
 # local room persistence (the deploy uses a Railway volume instead)
 server/.data/
 
+# cf dev's local secrets (the Google client secret, for one)
+.dev.vars*
+
 # cf dev's local Durable Object storage and build output (its generated
 # types, server/.cloudflare/types, are kept)
 .wrangler/

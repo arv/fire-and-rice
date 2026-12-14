@@ -1,3 +1,4 @@
+import {accountKey} from '../net/activeAccount.ts';
 import type {EditorMapState} from './editorMap.ts';
 import {parseEditorMap, serializeEditorMap} from './format.ts';
 
@@ -6,7 +7,8 @@ import {parseEditorMap, serializeEditorMap} from './format.ts';
  * reloads) plus named slots. Everything is stored as the map file format,
  * so a slot and an exported file are the same bytes. localStorage failures
  * (quota, private mode) surface as a false/null return, never a throw —
- * losing autosave must not break painting.
+ * losing autosave must not break painting. A signed-in player's maps are
+ * account data, under the account's prefix (`accountKey`).
  */
 
 const DRAFT_KEY = 'serf-editor-draft';
@@ -21,7 +23,7 @@ const BOUND_KEY = 'serf-editor-draft-slot';
 
 export function saveDraft(state: EditorMapState): boolean {
   try {
-    localStorage.setItem(DRAFT_KEY, serializeEditorMap(state));
+    localStorage.setItem(accountKey(DRAFT_KEY), serializeEditorMap(state));
     return true;
   } catch {
     return false;
@@ -30,7 +32,7 @@ export function saveDraft(state: EditorMapState): boolean {
 
 export function loadDraft(): EditorMapState | null {
   try {
-    const raw = localStorage.getItem(DRAFT_KEY);
+    const raw = localStorage.getItem(accountKey(DRAFT_KEY));
     return raw === null ? null : parseEditorMap(raw);
   } catch {
     return null; // corrupt draft: start fresh rather than refuse to open
@@ -40,8 +42,8 @@ export function loadDraft(): EditorMapState | null {
 /** Remember (or forget, with null) the slot the draft is saving into. */
 export function saveBoundName(name: string | null): void {
   try {
-    if (name === null) localStorage.removeItem(BOUND_KEY);
-    else localStorage.setItem(BOUND_KEY, name);
+    if (name === null) localStorage.removeItem(accountKey(BOUND_KEY));
+    else localStorage.setItem(accountKey(BOUND_KEY), name);
   } catch {
     // Losing the binding costs one "Save as" prompt, nothing more.
   }
@@ -54,7 +56,7 @@ export function saveBoundName(name: string | null): void {
  */
 export function loadBoundName(): string | null {
   try {
-    const name = localStorage.getItem(BOUND_KEY);
+    const name = localStorage.getItem(accountKey(BOUND_KEY));
     return name !== null && hasMap(name) ? name : null;
   } catch {
     return null;
@@ -71,7 +73,7 @@ function readSlots(): Record<string, string> {
     string
   >;
   try {
-    const raw = localStorage.getItem(SLOTS_KEY);
+    const raw = localStorage.getItem(accountKey(SLOTS_KEY));
     const parsed: unknown = raw === null ? {} : JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed))
       return slots;
@@ -101,7 +103,7 @@ export function saveMapAs(name: string, state: EditorMapState): boolean {
   const slots = readSlots();
   slots[name] = serializeEditorMap({...state, name});
   try {
-    localStorage.setItem(SLOTS_KEY, JSON.stringify(slots));
+    localStorage.setItem(accountKey(SLOTS_KEY), JSON.stringify(slots));
     return true;
   } catch {
     return false; // quota — the caller toasts
@@ -123,7 +125,7 @@ export function deleteMap(name: string): void {
   if (!(name in slots)) return;
   delete slots[name];
   try {
-    localStorage.setItem(SLOTS_KEY, JSON.stringify(slots));
+    localStorage.setItem(accountKey(SLOTS_KEY), JSON.stringify(slots));
   } catch {
     // deleting can only shrink; if even that fails there is nothing to do
   }

@@ -1,4 +1,4 @@
-import {beforeEach, describe, expect, it} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {MIN_MAP_SIZE} from '../shared/grid.ts';
 import {createBlankMap} from './editorMap.ts';
 import {
@@ -92,5 +92,36 @@ describe('the slot Save writes back into', () => {
     saveBoundName('Crossroads');
     saveBoundName(null);
     expect(loadBoundName()).toBeNull();
+  });
+});
+
+describe("a signed-in player's maps", () => {
+  /** This module as a page signed in as `id` (none: a guest) loads it. */
+  async function pageAs(
+    id: string | null,
+  ): Promise<typeof import('./storage.ts')> {
+    if (id === null) localStorage.removeItem('active-account');
+    else localStorage.setItem('active-account', id);
+    vi.resetModules();
+    return import('./storage.ts');
+  }
+
+  it("are the account's own: no other account, nor a guest, sees them", async () => {
+    stubStorage();
+    const map = sample('Kenji’s');
+    const kenji = await pageAs('k1');
+    expect(kenji.saveMapAs('Kenji’s', map)).toBe(true);
+    expect(kenji.saveDraft(map)).toBe(true);
+    kenji.saveBoundName('Kenji’s');
+
+    for (const other of [await pageAs('h1'), await pageAs(null)]) {
+      expect(other.listMaps()).toEqual([]);
+      expect(other.loadDraft()).toBeNull();
+      expect(other.loadBoundName()).toBeNull();
+    }
+    const back = await pageAs('k1');
+    expect(back.listMaps()).toEqual(['Kenji’s']);
+    expect(back.loadDraft()).not.toBeNull();
+    expect(back.loadBoundName()).toBe('Kenji’s');
   });
 });

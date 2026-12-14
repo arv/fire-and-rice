@@ -8,6 +8,7 @@ import {hideLoading, showLoading} from '../app/loadingScreen';
 import {goto} from '../app/router';
 import type {Screen} from '../app/screen';
 import {stashSet} from '../app/stash';
+import {LOAD_PENDING} from '../net/activeAccount';
 import type {BuildingSnap} from '../protocol/messages';
 import {SAB_BYTES, SabReader} from '../protocol/sabLayout';
 import {previewBuilding} from '../protocol/snapshot';
@@ -503,7 +504,7 @@ export async function mountEditor(canvas: HTMLCanvasElement): Promise<Screen> {
         })),
       });
       // The match screen picks the world up from here, as it would a save.
-      stashSet('session', 'serf-load-pending', serializeWorld(world));
+      stashSet('session', LOAD_PENDING, serializeWorld(world));
       goto('/', {force: true});
       return '';
     },

@@ -36,6 +36,9 @@ export type SeatKind = 'human' | 'ai';
 export interface LobbySeat {
   kind: SeatKind;
   connected: boolean;
+  /** The display name of a signed-in player (docs/login.md). Absent for a
+   * guest, whom the lobby calls "Guest", and for a computer. */
+  name?: string;
 }
 
 /** One row of the room browser. */

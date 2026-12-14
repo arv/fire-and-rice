@@ -65,9 +65,23 @@ export interface SeatSocket {
 
 export const SOCKET_OPEN = 1;
 
+/** Who a seat belongs to: the account (none for a guest), and the token
+ * when one was already given out. */
+export interface SeatHolder {
+  name?: string;
+  userId?: string;
+  token?: string;
+}
+
 export interface Seat {
   playerId: number;
   kind: SeatKind;
+  /** The display name of the account sitting here; absent for a guest
+   * and a computer. */
+  name?: string;
+  /** The account that took this seat; absent for a guest and a computer.
+   * Only that account may rejoin it (docs/login.md). */
+  userId?: string;
   token: string;
   ws: SeatSocket | null;
   lastSeq: number;
@@ -470,19 +484,21 @@ export class RoomTable {
     return this.#seatsByToken.get(token);
   }
 
-  /** A new chair at the end of the table. `token` is for a seat that was
-   * already promised one elsewhere: the lobby object's, handed on with the
-   * room to the object that plays the match. */
+  /** A new chair at the end of the table, for `who` sits in it. A `token`
+   * is for a seat that was already promised one elsewhere: the lobby
+   * object's, handed on with the room to the object that plays the match. */
   addSeat(
     room: Room,
     kind: SeatKind,
     ws: SeatSocket | null,
-    token: string = crypto.randomUUID(),
+    who: SeatHolder = {},
   ): Seat {
     const seat: Seat = {
       playerId: room.seats.length,
       kind,
-      token,
+      ...(who.name !== undefined ? {name: who.name} : {}),
+      ...(who.userId !== undefined ? {userId: who.userId} : {}),
+      token: who.token ?? crypto.randomUUID(),
       ws,
       lastSeq: -1,
       connected: ws !== null,

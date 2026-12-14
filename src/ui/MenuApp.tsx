@@ -47,6 +47,7 @@ import {
   type CampaignDef,
 } from '../sim/defs/missions';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
+import {Account} from './Account';
 import {campaignRows, completedMissions} from './campaign';
 import {FullscreenButton} from './FullscreenButton';
 import {Glyph} from './icons';
@@ -491,6 +492,7 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
                 >
                   Settings
                 </TipButton>
+                <Account />
               </div>
             </>
           }

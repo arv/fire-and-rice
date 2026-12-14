@@ -12,6 +12,7 @@
  * when the shelf will not take the file.
  */
 
+import {REPLAY_SCRATCH} from '../net/activeAccount';
 import {
   createFileStore,
   stampName,
@@ -142,7 +143,7 @@ export async function keepFinishedMatch(
  * lists whatever it finds there and this file is not a saved replay —
  * nothing the player filed, nothing they have to tidy away.
  */
-const scratch = createFileStore('replay-scratch');
+const scratch = createFileStore(REPLAY_SCRATCH);
 
 /** The one name the slot ever uses. */
 const SCRATCH_NAME = 'last match';
