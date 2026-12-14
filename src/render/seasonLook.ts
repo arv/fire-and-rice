@@ -481,10 +481,15 @@ export function crownSnow(phase: number): number {
  * to thaw late in it, and lingers in patches into the first days of spring
  * (Erik liked the snow that lingers in spring).
  */
+/** When the last of the snow that lingers into spring is gone from the
+ * ground, and so when the flowers start to open and the butterflies come out:
+ * not through it (Erik: the flowers came before the snow was gone). */
+const THAWED = 0.08;
+
 const GROUND_SNOW: Keys = [
   [0, 0.42],
   [0.035, 0.2],
-  [0.08, 0],
+  [THAWED, 0],
   [0.748, 0],
   [0.785, 1],
   [0.95, 1],
@@ -576,30 +581,30 @@ export function reedTint(phase: number): Tint {
   return tintOf(REED, phase);
 }
 
-/** The share of the meadow's flowers that are open: a few in summer and the
- * first of them opening by the first days of spring. */
+/** The share of the meadow's flowers that are open: all of them by the time
+ * the cherries are out, a few in summer. */
 const BLOOM: Keys = [
-  [0, 0.6],
-  [0.07, 1],
+  [0, 0],
+  [THAWED, 0],
+  [0.125, 1],
   [0.2, 0.9],
   [0.3, 0.5],
   [0.42, 0.35],
   [0.52, 0.2],
   [0.62, 0.04],
   [0.7, 0],
-  [0.93, 0],
-  [1, 0.6],
+  [1, 0],
 ];
 
 /** And the share of the spring flowers, which come on top of those and are
  * gone by summer. */
 const SPRING_BLOOM: Keys = [
-  [0, 0.5],
-  [0.06, 1],
+  [0, 0],
+  [THAWED, 0],
+  [0.12, 1],
   [0.18, 1],
   [0.27, 0],
-  [0.93, 0],
-  [1, 0.5],
+  [1, 0],
 ];
 
 export function meadowBloom(phase: number): number {
@@ -612,14 +617,14 @@ export function springBloom(phase: number): number {
 
 /** The share of the butterflies on the wing: none in the snow. */
 const WINGS: Keys = [
-  [0, 0.35],
-  [0.1, 0.9],
+  [0, 0],
+  [THAWED, 0],
+  [0.13, 0.9],
   [0.2, 1],
   [0.45, 1],
   [0.56, 0.5],
   [0.66, 0],
-  [0.96, 0],
-  [1, 0.35],
+  [1, 0],
 ];
 
 export function butterflyShare(phase: number): number {
