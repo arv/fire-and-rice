@@ -1,7 +1,7 @@
 /**
  * The account on the start screen (docs/login.md): "Sign in" for a guest,
- * the player's name once signed in, with a little menu to change the name
- * or sign out, and the form that asks for a name the first time. A first
+ * the player's picture once signed in, with a little menu to change the
+ * name or sign out, and the form that asks for a name the first time. A first
  * sign-in makes no account until that form is sent: the server keeps it
  * waiting as a sign-up, which /api/me reports with a free name to offer.
  *
@@ -35,7 +35,12 @@ import {
   clearShortLived,
   switchAccount,
 } from '../net/activeAccount';
-import {checkName, NAME_INPUT_MAX, type NameCheck} from '../protocol/account';
+import {
+  checkName,
+  NAME_INPUT_MAX,
+  type NameCheck,
+  type SignedIn,
+} from '../protocol/account';
 import {Glyph} from './icons';
 import {TipButton} from './Tooltip';
 
@@ -197,9 +202,31 @@ function NameDialog(props: {
   );
 }
 
-/** "Sign in", or the signed-in player's name: for the start screen's row
- * of tools. */
-export function Account(): JSX.Element {
+/** How the player shows on the account button: their picture, over the
+ * glyph that shows where there is none or it will not load. */
+function Face(props: {avatar?: string | undefined}): JSX.Element {
+  return (
+    <>
+      <Glyph name="person" />
+      <Show when={props.avatar}>
+        {src => <img class="avatar" src={src()} alt="" />}
+      </Show>
+    </>
+  );
+}
+
+/**
+ * The account, in two parts: the button, which stands beside full screen
+ * in the page's corner, and what it opens (the little menu, the name form),
+ * which lie over the page and take its look. "Sign in" for a guest, the
+ * player's picture once signed in. Nothing at all until /api/me answers,
+ * or where it answers that there are no accounts; the corner is out of the
+ * flow, so its coming moves nothing.
+ */
+export function accountControl(): {
+  Button: () => JSX.Element;
+  Panels: () => JSX.Element;
+} {
   // Signing in or out reloads the page, so that every module starts afresh
   // as the new account (docs/login.md); only a rename changes it in place.
   // Not knowing who is signed in shows no account control at all.
@@ -210,9 +237,13 @@ export function Account(): JSX.Element {
    * not happen: the player is still signed in. */
   const [signOutFailed, setSignOutFailed] = createSignal(false);
 
-  const signedInAs = (): string | false => {
+  const signedIn = (): SignedIn | false => {
     const m = me();
-    return m?.signedIn === true && m.name;
+    return m?.signedIn === true && m;
+  };
+  const signedInName = (): string | false => {
+    const account = signedIn();
+    return account && account.name;
   };
   /** The name offered to a first sign-in that has yet to choose one. */
   const signingUp = (): string | false => {
@@ -221,20 +252,56 @@ export function Account(): JSX.Element {
       m?.signedIn === false && m.signup !== undefined && m.signup.suggestion
     );
   };
+  const canSignIn = (): boolean => {
+    const m = me();
+    return m?.signedIn === false && m.canSignIn;
+  };
 
-  return (
+  const Button = (): JSX.Element => (
     <Switch>
-      <Match when={signedInAs()} keyed>
+      <Match when={signedIn()}>
+        {account => (
+          <TipButton
+            class="account"
+            aria-label={`Your account, ${account().name}`}
+            tip={`Signed in as ${account().name}. Change your name or sign out.`}
+            attr:commandfor={ACCOUNT_MENU}
+            attr:command="toggle-popover"
+          >
+            <Face avatar={account().avatar} />
+          </TipButton>
+        )}
+      </Match>
+      <Match when={signingUp()}>
+        {/* Back to the form, for a player who said "Not now". */}
+        <TipButton
+          class="account"
+          aria-label="Sign in"
+          tip="Choose a name to finish signing in."
+          attr:commandfor={NAME_DIALOG}
+          attr:command="show-modal"
+        >
+          <Face />
+        </TipButton>
+      </Match>
+      <Match when={canSignIn()}>
+        <TipButton
+          class="account"
+          aria-label="Sign in"
+          tip="Sign in with Google to keep a name. Playing needs no account."
+          onClick={() => void clearShortLived().then(signIn)}
+        >
+          <Face />
+        </TipButton>
+      </Match>
+    </Switch>
+  );
+
+  const Panels = (): JSX.Element => (
+    <Switch>
+      <Match when={signedInName()} keyed>
         {name => (
           <>
-            <TipButton
-              class="account"
-              tip="Your account: change your name or sign out."
-              attr:commandfor={ACCOUNT_MENU}
-              attr:command="toggle-popover"
-            >
-              <Glyph name="person" /> <span class="name">{name}</span>
-            </TipButton>
             <div
               id={ACCOUNT_MENU}
               class="account-menu panel"
@@ -280,43 +347,20 @@ export function Account(): JSX.Element {
       </Match>
       <Match when={signingUp()} keyed>
         {suggestion => (
-          <>
-            {/* Back to the form, for a player who said "Not now". */}
-            <TipButton
-              class="account"
-              tip="Choose a name to finish signing in."
-              attr:commandfor={NAME_DIALOG}
-              attr:command="show-modal"
-            >
-              <Glyph name="person" /> Sign in
-            </TipButton>
-            <NameDialog
-              name={suggestion}
-              signup={true}
-              send={signUp}
-              onNamed={named =>
-                void switchAccount(named.me.id).then(() =>
-                  landAt(named.returnTo ?? herePath()),
-                )
-              }
-            />
-          </>
+          <NameDialog
+            name={suggestion}
+            signup={true}
+            send={signUp}
+            onNamed={named =>
+              void switchAccount(named.me.id).then(() =>
+                landAt(named.returnTo ?? herePath()),
+              )
+            }
+          />
         )}
-      </Match>
-      <Match
-        when={(() => {
-          const m = me();
-          return m?.signedIn === false && m.canSignIn;
-        })()}
-      >
-        <TipButton
-          class="account"
-          tip="Sign in with Google to keep a name. Playing needs no account."
-          onClick={() => void clearShortLived().then(signIn)}
-        >
-          <Glyph name="person" /> Sign in
-        </TipButton>
       </Match>
     </Switch>
   );
+
+  return {Button, Panels};
 }

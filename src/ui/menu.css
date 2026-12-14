@@ -225,20 +225,27 @@
     opacity: 0.5;
   }
 
-  /* Full screen: a small square in the page's upper right corner, on every
-     page of the menu, out of the flow so that it moves nothing. A look
-     that frames the page sets it further in (--corner). */
-  .fullscreen {
+  /* The page's upper right corner: the account and full screen, small
+     squares side by side on every page of the menu, out of the flow so
+     that they move nothing, nor does the account's coming once the server
+     answers. A look that frames the page sets them further in (--corner). */
+  .corner {
     position: fixed;
     top: max(var(--corner, 16px), var(--safe-top));
     right: max(var(--corner, 16px), var(--safe-right));
-    inline-size: 40px;
-    block-size: 40px;
-    padding: 0;
+    display: flex;
+    gap: 8px;
 
-    .icon {
-      inline-size: 20px;
-      block-size: 20px;
+    > button {
+      position: relative;
+      inline-size: 40px;
+      block-size: 40px;
+      padding: 0;
+
+      .icon {
+        inline-size: 20px;
+        block-size: 20px;
+      }
     }
   }
 
@@ -613,34 +620,25 @@
     }
   }
 
-  /* The account (Account.tsx): its button in the row of tools, the little
-     menu it opens, and the form that asks for a name. */
-  .tools .account {
+  /* The account (Account.tsx): its button in the corner, the little menu
+     it opens, and the form that asks for a name. The player's picture lies
+     over the glyph, which shows where it does not load. */
+  .account {
     anchor-name: --account;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    white-space: nowrap;
-    gap: 6px;
-    min-width: 0;
 
-    /* Its tooltip would cover the menu. */
-    &:has(~ .account-menu:popover-open) + .tip {
-      visibility: hidden;
+    .avatar {
+      position: absolute;
+      inset: 5px;
+      inline-size: calc(100% - 10px);
+      block-size: calc(100% - 10px);
+      object-fit: cover;
+      border-radius: 50%;
     }
+  }
 
-    .icon {
-      flex: none;
-      width: 18px;
-      height: 18px;
-    }
-
-    /* A long name is cut short on its button; the menu shows it whole. */
-    .name {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+  /* Its tooltip would cover the menu. */
+  &:has(.account-menu:popover-open) .account + .tip {
+    visibility: hidden;
   }
 
   /* Held under its button by anchor positioning, flipped where the window
@@ -878,7 +876,7 @@
     }
 
     /* The upper right corner is the ways in's. */
-    .fullscreen {
+    .corner {
       top: auto;
       bottom: max(var(--corner, 16px), var(--safe-bottom));
     }
