@@ -367,7 +367,7 @@ const UNIT_WORDS: Readonly<Record<UnitTypeId, string>> = {
   [U.packHorse]: `Carries up to ${unitDef(U.packHorse).carry} goods, led by a carrier. Waits when no carrier is free.`,
   [U.boat]: `Carries up to ${unitDef(U.boat).carry} goods between your harbours. Takes no orders; cannot be harmed.`,
   [U.ashigaru]: `Spearmen: ${SPEAR_VS_MOUNTED}× damage to mounted enemies. Can set a spear wall.`,
-  [U.musketeer]: `Gunners, weak hand to hand. Fire by themselves; each shot uses 1 of the ${MUSKET_AMMO} gunpowder they carry, filled at your garrisoned buildings.`,
+  [U.musketeer]: `Gunners, weak hand to hand. Fire by themselves; each shot uses 1 of the ${MUSKET_AMMO} gunpowder they carry, filled beside or inside your headquarters or a garrisoned building that has some.`,
   [U.samurai]: 'Mounted swordsmen: fast and strong. Charge by themselves.',
 };
 

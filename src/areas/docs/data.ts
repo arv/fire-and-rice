@@ -214,7 +214,7 @@ function buildUses(): Map<GoodId, Use[]> {
   push(map, Good.gunpowder, {
     kind: 'rule',
     unit: U.musketeer,
-    words: `carries up to ${MUSKET_AMMO}, filled beside or inside a garrisoned building that has some; each shot uses one. A new musketeer has none until then.`,
+    words: `carries up to ${MUSKET_AMMO}, filled beside or inside your headquarters or a garrisoned building that has some; each shot uses one. A new musketeer has none until then.`,
   });
   push(map, Good.horse, {
     kind: 'rule',
