@@ -34,6 +34,8 @@ class Server {
   asked: string[] = [];
   down = false;
   status: number | null = null;
+  /** Paths the server refuses for good, as it does a value too large. */
+  refuse = new Set<string>();
   /** Called as a PUT arrives, before it is answered. */
   onPut: (path: string) => void = () => {};
 
@@ -48,6 +50,7 @@ class Server {
     const setting = /^\/api\/settings\/(.+)$/.exec(url);
     const mission = /^\/api\/campaign\/(.+)$/.exec(url);
     if (method === 'PUT') this.onPut(url);
+    if (this.refuse.has(url)) return new Response(null, {status: 413});
     if (setting && method === 'PUT') {
       this.settings.set(setting[1]!, init.body as string);
       return new Response(null, {status: 204});
@@ -177,14 +180,55 @@ describe('pushing', () => {
     expect(p.store.dirtySettings()).toEqual([]);
   });
 
-  it('drops what the server will never take, and goes on', async () => {
+  it('queues no mission the campaign does not define', async () => {
     const server = new Server();
     const p = await page(server);
     p.store.queueMission('unknown');
     p.campaign.markMissionComplete('lean');
+    expect(p.store.queuedMissions()).toEqual(['lean']);
     expect(await p.sync.syncNow()).toBe('done');
     expect(p.store.queuedMissions()).toEqual([]);
     expect([...server.missions]).toEqual(['lean']);
+  });
+
+  it('replaces a value the server refuses for good with the account’s', async () => {
+    const server = new Server();
+    server.settings.set(VIEW, JSON.stringify({look: 'print'}));
+    server.refuse.add(`/api/settings/${VIEW}`);
+    const p = await page(server);
+    p.view.changeViewSettings({showFps: true});
+    p.campaign.markMissionComplete('lean');
+    expect(await p.sync.syncNow()).toBe('done');
+    // Not sent again and again: the account's value took its place.
+    expect(p.store.dirtySettings()).toEqual([]);
+    expect(p.view.viewSettings()).toMatchObject({
+      look: 'print',
+      showFps: false,
+    });
+    expect(view(p.local)).toEqual({look: 'print'});
+    // And the rest went on.
+    expect([...server.missions]).toEqual(['lean']);
+  });
+
+  it('keeps each tab’s marks: one mark is one key', async () => {
+    const server = new Server();
+    const local = new MemoryStorage();
+    const a = await page(server, local);
+    a.view.changeViewSettings({look: 'print'});
+    a.campaign.markMissionComplete('valley');
+    const b = await page(server, local);
+    b.audio.changeAudioSettings({muted: true});
+    b.campaign.markMissionComplete('lean');
+    expect(b.store.dirtySettings().sort()).toEqual([AUDIO, VIEW]);
+    expect(b.store.queuedMissions()).toEqual(['valley', 'lean']);
+    expect(
+      [...local.items.keys()].filter(k => k.includes('sync-')).sort(),
+    ).toEqual([
+      `u:k1:sync-dirty:${AUDIO}`,
+      `u:k1:sync-dirty:${VIEW}`,
+      'u:k1:sync-won:lean',
+      'u:k1:sync-won:valley',
+    ]);
   });
 });
 

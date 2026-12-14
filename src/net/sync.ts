@@ -80,10 +80,6 @@ async function pull<T>(account: string, url: string): Promise<T> {
 /** Push everything owed, then pull and apply. */
 async function syncAs(account: string): Promise<void> {
   for (const key of dirtySettings()) {
-    if (!isSettingKey(key)) {
-      settingTaken(key, null);
-      continue;
-    }
     const value = readSetting(key);
     if (value !== null) {
       await ask(account, `/api/settings/${encodeURIComponent(key)}`, {

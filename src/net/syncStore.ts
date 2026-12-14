@@ -9,41 +9,28 @@
  * No network here: the settings modules load it at boot.
  */
 import {stashGet, stashSet} from '../app/stash';
-import type {SettingKey} from '../protocol/sync';
+import {
+  MISSION_KEYS,
+  SETTING_KEYS,
+  isMissionKey,
+  type SettingKey,
+} from '../protocol/sync';
 import {accountKey, activeAccountId} from './activeAccount';
 
-/** The setting keys changed here and not yet taken by the server. */
-const DIRTY = 'sync-dirty';
-/** The missions won here and not yet taken by the server. */
-const QUEUED = 'sync-missions';
+/** A mark is a key of its own, set or removed in one write, never a list
+ * read and written back: two tabs of one account marking at once cannot
+ * erase each other's marks. Both lists are short and fixed. */
+const DIRTY = 'sync-dirty:';
+const QUEUED = 'sync-won:';
 
-function readList(key: string): string[] {
-  try {
-    const raw: unknown = JSON.parse(stashGet('local', accountKey(key)) ?? '[]');
-    return Array.isArray(raw)
-      ? raw.filter((k): k is string => typeof k === 'string')
-      : [];
-  } catch {
-    return [];
-  }
+const SETTINGS = Object.values(SETTING_KEYS);
+
+function marked(mark: string): boolean {
+  return stashGet('local', accountKey(mark)) !== null;
 }
 
-function writeList(key: string, list: readonly string[]): void {
-  stashSet('local', accountKey(key), list.length ? JSON.stringify(list) : null);
-}
-
-function addTo(key: string, item: string): void {
-  const list = readList(key);
-  if (!list.includes(item)) writeList(key, [...list, item]);
-}
-
-function removeFrom(key: string, item: string): void {
-  const list = readList(key);
-  if (list.includes(item))
-    writeList(
-      key,
-      list.filter(k => k !== item),
-    );
+function mark(mark: string, on: boolean): void {
+  stashSet('local', accountKey(mark), on ? '1' : null);
 }
 
 const changeWatchers = new Set<() => void>();
@@ -63,25 +50,27 @@ export function readSetting(key: SettingKey): string | null {
 export function writeSetting(key: SettingKey, value: string): void {
   stashSet('local', accountKey(key), value);
   if (activeAccountId() === null) return;
-  addTo(DIRTY, key);
+  mark(DIRTY + key, true);
   changed();
 }
 
 /** Settings changed here that the server has yet to take. */
-export function dirtySettings(): string[] {
-  return readList(DIRTY);
+export function dirtySettings(): SettingKey[] {
+  return SETTINGS.filter(key => marked(DIRTY + key));
 }
 
-/** The server took `value` for `key`: the mark goes, unless the setting
- * changed again meanwhile, when that newer value is still owed. */
-export function settingTaken(key: string, value: string | null): void {
-  if (stashGet('local', accountKey(key)) === value) removeFrom(DIRTY, key);
+/** The server answered for `value` of `key`, taking it or refusing it for
+ * good: the mark goes, unless the setting changed again meanwhile, when
+ * that newer value is still owed. A refused value is then replaced by the
+ * account's at the pull that follows. */
+export function settingTaken(key: SettingKey, value: string | null): void {
+  if (readSetting(key) === value) mark(DIRTY + key, false);
 }
 
 /** A setting as the server has it, the newest write anywhere. A setting
  * changed here and not yet taken is newer, and stays. */
 export function settingPulled(key: SettingKey, value: string): void {
-  if (readList(DIRTY).includes(key) || readSetting(key) === value) return;
+  if (marked(DIRTY + key) || readSetting(key) === value) return;
   stashSet('local', accountKey(key), value);
   pullWatchers.get(key)?.(value);
 }
@@ -102,20 +91,21 @@ export function onSettingPulled(
   pullWatchers.set(key, apply);
 }
 
-/** A mission won here: for an account, owed to the server. */
+/** A mission won here: for an account, owed to the server. One the
+ * campaign does not define is nobody's to send. */
 export function queueMission(mission: string): void {
-  if (activeAccountId() === null) return;
-  addTo(QUEUED, mission);
+  if (activeAccountId() === null || !isMissionKey(mission)) return;
+  mark(QUEUED + mission, true);
   changed();
 }
 
 /** Missions won here that the server has yet to take. */
 export function queuedMissions(): string[] {
-  return readList(QUEUED);
+  return MISSION_KEYS.filter(mission => marked(QUEUED + mission));
 }
 
 export function missionTaken(mission: string): void {
-  removeFrom(QUEUED, mission);
+  mark(QUEUED + mission, false);
 }
 
 /** Hear of every change owed to the server; returns what stops that. */
