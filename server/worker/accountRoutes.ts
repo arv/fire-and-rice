@@ -169,6 +169,7 @@ export async function accountRoute(
       return json(made.check, made.check.status === 'invalid' ? 400 : 409);
     const answer: SignedUp = {
       signedIn: true,
+      id: made.userId,
       name: made.name,
       returnTo: signup.returnTo,
     };
@@ -202,7 +203,7 @@ export async function accountRoute(
   if (path === '/api/me' && method === 'GET') {
     const session = await readSession(db, request, now);
     if (session) {
-      const me: Me = {signedIn: true, name: session.name};
+      const me: Me = {signedIn: true, id: session.userId, name: session.name};
       return json(me, 200, renewal(session, request));
     }
     const signup = await readSignup(db, request, now);
@@ -253,7 +254,7 @@ export async function accountRoute(
       return json({error: 'no name'}, 400, cookies);
     const result = await renameUser(db, session.userId, body.name, now, random);
     if (result.ok) {
-      const me: Me = {signedIn: true, name: result.name};
+      const me: Me = {signedIn: true, id: session.userId, name: result.name};
       return json(me, 200, cookies);
     }
     const status = result.check.status === 'invalid' ? 400 : 409;

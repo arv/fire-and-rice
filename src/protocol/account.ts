@@ -8,15 +8,20 @@
 /** GET /api/me. `canSignIn` is false where this server has no sign-in set
  * up (no Google client), so the start screen offers none. `signup` is
  * there while a first sign-in waits for its name, with a free one to
- * offer. */
+ * offer. A signed-in player's `id` keys the account's data in this
+ * browser. */
 export type Me =
   | {signedIn: false; canSignIn: boolean; signup?: {suggestion: string}}
-  | {signedIn: true; name: string};
+  | SignedIn;
+
+export interface SignedIn {
+  signedIn: true;
+  id: string;
+  name: string;
+}
 
 /** POST /api/signup, when the account is made: where to land now. */
-export interface SignedUp {
-  signedIn: true;
-  name: string;
+export interface SignedUp extends SignedIn {
   returnTo: string;
 }
 

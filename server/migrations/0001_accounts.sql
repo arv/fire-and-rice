@@ -7,7 +7,9 @@ CREATE TABLE users (
   created_at   INTEGER NOT NULL,
   display_name TEXT NOT NULL,             -- as typed; see "Display names"
   used_bytes   INTEGER NOT NULL DEFAULT 0, -- R2 bytes reserved; see "Quota"
-  deleted_at   INTEGER                    -- set when deletion starts; see "Account deletion"
+  deleted_at   INTEGER,                   -- set when deletion starts; see "Account deletion"
+  sockets_closed_at INTEGER,              -- when the relay confirmed closing them; see there
+  file_seq     INTEGER NOT NULL DEFAULT 0 -- last change number given to a files row
 );
 
 -- Every name that is taken, current or held, in one namespace: the primary

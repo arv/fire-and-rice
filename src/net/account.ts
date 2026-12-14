@@ -4,7 +4,7 @@
  * without accounts (the Node server, Vite's dev server) answers /api/me
  * with something that is not one, and then there is simply no sign-in.
  */
-import type {Me, NameCheck, SignedUp} from '../protocol/account';
+import type {Me, NameCheck, SignedIn, SignedUp} from '../protocol/account';
 
 /** Who is signed in, or null where this server has no accounts. */
 export async function fetchMe(): Promise<Me | null> {
@@ -22,6 +22,19 @@ export async function fetchMe(): Promise<Me | null> {
 /** This page's place on the site: where to come back to. */
 export function herePath(): string {
   return location.pathname + location.search + location.hash;
+}
+
+/** Load `path` afresh, as a page signed in or out must be (see
+ * activeAccount.ts): a navigation that changes only the hash would keep
+ * this page, so that one reloads. */
+export function landAt(path: string): void {
+  const to = new URL(path, location.href);
+  if (to.pathname + to.search !== location.pathname + location.search)
+    location.assign(to);
+  else {
+    location.hash = to.hash;
+    location.reload();
+  }
 }
 
 /** Off to Google, coming back to this page. */
@@ -51,10 +64,10 @@ export async function lookUpName(
   return res.ok ? ((await res.json()) as NameCheck) : null;
 }
 
-/** What naming answered: the name now held (and, for a sign-up, where to
- * land), or why not. */
+/** What naming answered: who is signed in now (and, for a sign-up, where
+ * to land), or why not. */
 export type Named =
-  | {ok: true; name: string; returnTo?: string}
+  | {ok: true; me: SignedIn; returnTo?: string}
   | {ok: false; check: NameCheck | null};
 
 async function sendName(
@@ -74,9 +87,10 @@ async function sendName(
     | {error: string}
     | null;
   if (res.ok && body && 'signedIn' in body && body.signedIn) {
+    const me: SignedIn = {signedIn: true, id: body.id, name: body.name};
     return 'returnTo' in body
-      ? {ok: true, name: body.name, returnTo: body.returnTo}
-      : {ok: true, name: body.name};
+      ? {ok: true, me, returnTo: body.returnTo}
+      : {ok: true, me};
   }
   return {ok: false, check: body && 'status' in body ? body : null};
 }

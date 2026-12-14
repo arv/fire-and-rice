@@ -34,6 +34,7 @@ import {
   type Room,
   type RoomTable,
   type Seat,
+  type SeatHolder,
   type SeatSocket,
 } from './rooms.ts';
 import {sendInit} from './sync.ts';
@@ -125,6 +126,11 @@ const LIST_MIN_GAP_MS = 1000;
  * toast on three other screens. Silently dropped rather than an error —
  * an error costs the seat its socket, which is too much for talking. */
 const CHAT_MIN_GAP_MS = 250;
+
+/** The account a socket would seat, if it is signed in. */
+function holder({account}: Conn): SeatHolder {
+  return account ? {name: account.name, userId: account.userId} : {};
+}
 
 export function sendJson(ws: SeatSocket, msg: ServerLobbyMsg): void {
   // Simultaneous disconnects race the close callbacks: a seat can still
@@ -405,7 +411,7 @@ export class Relay {
           msg.open === false ? 'closed' : 'open',
           sanitizeLobbyConfig(defaultLobbyConfig(), msg.config),
         );
-        const seat = this.table.addSeat(room, 'human', ws, conn.account?.name);
+        const seat = this.table.addSeat(room, 'human', ws, holder(conn));
         conn.room = room;
         conn.seat = seat;
         logEvent(
@@ -440,7 +446,7 @@ export class Relay {
         if (room.seats.length >= MAX_SEATS)
           throw new Error('That room is full.');
         this.#releaseRoom(conn);
-        const seat = this.table.addSeat(room, 'human', ws, conn.account?.name);
+        const seat = this.table.addSeat(room, 'human', ws, holder(conn));
         conn.room = room;
         conn.seat = seat;
         logEvent(
@@ -514,7 +520,15 @@ export class Relay {
         );
         // A lobby seat's token is the server's own business until 'begin'
         // hands it out, and it names no match yet.
-        if (!found || found.room.state !== 'running')
+        // A seat an account took is that account's alone: another account,
+        // or a guest (signed out, or never signed in), is told the same as
+        // for a token nobody holds.
+        if (
+          !found ||
+          found.room.state !== 'running' ||
+          (found.seat.userId !== undefined &&
+            found.seat.userId !== conn.account?.userId)
+        )
           throw new Error('unknown token');
         const {room, seat} = found;
         // Same leak as create/join: a socket that already held a seat must

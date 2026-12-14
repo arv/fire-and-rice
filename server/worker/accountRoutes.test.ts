@@ -249,7 +249,11 @@ describe('the Origin check on state-changing requests', () => {
       expect(res!.status).toBe(403);
     }
     // Nothing happened: still signed in as Kenji, the sign-up still waits.
-    expect(await me(env, session)).toEqual({signedIn: true, name: 'Kenji'});
+    expect(await me(env, session)).toEqual({
+      signedIn: true,
+      id: userId(db, 'Kenji'),
+      name: 'Kenji',
+    });
     expect(count(db, 'users')).toBe(1);
     expect(count(db, 'signups')).toBe(1);
   });
@@ -298,13 +302,16 @@ describe('a first sign-in', () => {
     const {signup} = await viaGoogle(env, 'g1', T0, '/?x=1#campaign');
     const made = await signUp(env, signup!, '  Kenji ');
     expect(made.status).toBe(200);
+    const id = userId(db, 'Kenji');
     expect(made.body).toEqual({
       signedIn: true,
+      id,
       name: 'Kenji',
       returnTo: '/?x=1#campaign',
     });
     expect(await me(env, made.session)).toEqual({
       signedIn: true,
+      id,
       name: 'Kenji',
     });
     expect(count(db, 'signups')).toBe(0);
@@ -417,6 +424,7 @@ describe('a first sign-in', () => {
     expect(again.status).toBe(200);
     expect(await me(env, again.session)).toEqual({
       signedIn: true,
+      id: userId(db, 'Kenji'),
       name: 'Kenji',
     });
     expect(count(db, 'users')).toBe(1);
@@ -565,7 +573,7 @@ describe('signing in again', () => {
 
 describe('display names', () => {
   it('are unique on their folded form', async () => {
-    const {env} = setUp();
+    const {db, env} = setUp();
     const a = await signIn(env, 'g1', 'Kenji');
     const b = await signIn(env, 'g2', 'Hiro');
     for (const taken of ['kenji', 'ＫＥＮＪＩ', ' KENJI ']) {
@@ -576,8 +584,16 @@ describe('display names', () => {
       expect(tried.status).toBe(409);
       expect(tried.body).toMatchObject({status: 'taken'});
     }
-    expect(await me(env, a)).toEqual({signedIn: true, name: 'Kenji'});
-    expect(await me(env, b)).toEqual({signedIn: true, name: 'Hiro'});
+    expect(await me(env, a)).toEqual({
+      signedIn: true,
+      id: userId(db, 'Kenji'),
+      name: 'Kenji',
+    });
+    expect(await me(env, b)).toEqual({
+      signedIn: true,
+      id: userId(db, 'Hiro'),
+      name: 'Hiro',
+    });
   });
 
   it('offer a free variant of a taken name', async () => {
@@ -593,7 +609,7 @@ describe('display names', () => {
   });
 
   it('are checked on the server', async () => {
-    const {env} = setUp();
+    const {db, env} = setUp();
     const a = await signIn(env, 'g1', 'Kenji');
     for (const bad of ['k', 'Ken​ji', 'a'.repeat(21), '!!']) {
       const tried = await rename(env, a, bad);
@@ -603,7 +619,11 @@ describe('display names', () => {
         body: {status: 'invalid'},
       });
     }
-    expect(await me(env, a)).toEqual({signedIn: true, name: 'Kenji'});
+    expect(await me(env, a)).toEqual({
+      signedIn: true,
+      id: userId(db, 'Kenji'),
+      name: 'Kenji',
+    });
   });
 
   it('may change case: the name is still its owner’s, and nothing is held', async () => {
@@ -662,7 +682,11 @@ describe('display names', () => {
        INSERT INTO names (name_key, user_id) VALUES ('kenji', 'x');`,
     );
     expect(await rename(env, a, 'Kenji')).toMatchObject({status: 409});
-    expect(await me(env, a)).toEqual({signedIn: true, name: 'Hiro'});
+    expect(await me(env, a)).toEqual({
+      signedIn: true,
+      id: userId(db, 'Hiro'),
+      name: 'Hiro',
+    });
     expect(names(db)).toEqual([
       {name_key: 'hiro', user_id: userId(db, 'Hiro'), held: false},
       {name_key: 'kenji', user_id: 'x', held: false},

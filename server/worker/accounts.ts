@@ -209,7 +209,8 @@ export async function finishSignup(
   now: number,
   random: Random = cryptoRandom,
 ): Promise<
-  {ok: true; token: string; name: string} | {ok: false; check: NameCheck}
+  | {ok: true; token: string; userId: string; name: string}
+  | {ok: false; check: NameCheck}
 > {
   const checked = checkName(typed);
   if (!checked.ok)
@@ -254,7 +255,7 @@ export async function finishSignup(
         .prepare('DELETE FROM signups WHERE token_hash = ?')
         .bind(signup.tokenHash),
     ]);
-    return {ok: true, token, name};
+    return {ok: true, token, userId, name};
   } catch (err) {
     if (!isUniqueViolation(err)) throw err;
     // The same Google account finished signing up in another tab: this one
@@ -270,7 +271,7 @@ export async function finishSignup(
         .prepare('SELECT display_name AS name FROM users WHERE id = ?')
         .bind(existing)
         .first<{name: string}>();
-      return {ok: true, token: session, name: row!.name};
+      return {ok: true, token: session, userId: existing, name: row!.name};
     }
   }
   const suggestion = await freeVariant(db, name, now, random);

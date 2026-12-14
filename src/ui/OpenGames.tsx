@@ -3,6 +3,7 @@
 import {
   Index,
   Show,
+  createResource,
   createSignal,
   onCleanup,
   onMount,
@@ -27,7 +28,7 @@ export function OpenGames(props: {
   const [code, setCode] = createSignal('');
   /** Undefined until the first answer; null while there is no server. */
   const [rooms, setRooms] = createSignal<RoomListing[] | null>();
-  const mine = stashedSeat();
+  const [mine] = createResource(stashedSeat);
 
   onMount(() => {
     let gone = false;
@@ -79,7 +80,7 @@ export function OpenGames(props: {
           Join
         </TipButton>
       </form>
-      <Show when={mine}>
+      <Show when={mine()}>
         {seat => (
           <TipButton
             tip="Rejoin that room."

@@ -9,7 +9,7 @@ import {
   type ConnAccount,
   type RelaySocket,
 } from './relay.ts';
-import {RoomTable, SOCKET_OPEN} from './rooms.ts';
+import {RoomTable, SOCKET_OPEN, type SeatHolder} from './rooms.ts';
 
 beforeAll(() => setLogSink(() => {}));
 afterAll(() => setLogSink(null));
@@ -257,22 +257,11 @@ describe('signing out', () => {
     ).toBeUndefined();
   });
 
-  it('leaves a seat in a match as a disconnected guest, for its token to take back', () => {
-    const table = new RoomTable();
-    const room = table.createRoom(
-      'closed',
-      {ai: 0, seed: 1, difficulty: 'normal'},
-      'ROOMA',
-    );
-    table.addSeat(room, 'human', null, undefined, 'token-a');
-    table.addSeat(room, 'human', null, undefined, 'token-b');
-    table.startMatch(room);
-    const relay = new Relay(table, {
-      lobby: false,
-      begin() {
-        throw new Error('no');
-      },
-    });
+  it("leaves a seat in a match for the account's own way back", () => {
+    const {table, room, relay} = runningMatch([
+      {token: 'token-a', userId: 'u1'},
+      {token: 'token-b'},
+    ]);
     const aWs = socket();
     const bWs = socket();
     const a = relay.open(aWs, client, account('u1', 's1'));
@@ -287,13 +276,93 @@ describe('signing out', () => {
       playerId: 0,
       connected: false,
     });
-    // Signed out, the same browser comes back to its seat as a guest.
+    // Signed out, the same browser is a guest, and the seat is not its.
+    const guestWs = socket();
+    const guest = relay.open(guestWs, client, account('u1', 's1'));
+    expect(guest.account).toBeUndefined();
+    relay.message(guest, JSON.stringify({t: 'rejoin', token: 'token-a'}));
+    expect(guestWs.said.at(-1)).toEqual({t: 'error', message: 'unknown token'});
+    expect(room.seats[0]).toMatchObject({connected: false, ws: null});
+    // Signed in again, it sits back down.
     const againWs = socket();
-    const again = relay.open(againWs, client);
+    const again = relay.open(againWs, client, account('u1', 's2'));
     relay.message(again, JSON.stringify({t: 'rejoin', token: 'token-a'}));
     expect(againWs.said.find(m => m.t === 'rejoined')).toMatchObject({
       playerId: 0,
     });
-    expect(room.seats[0]).toMatchObject({connected: true});
+    expect(room.seats[0]).toMatchObject({connected: true, ws: againWs});
+    expect(table.findSeatByToken('token-a')?.seat.userId).toBe('u1');
   });
 });
+
+describe('a seat belongs to the account that took it', () => {
+  it('seats a signed-in player as their account, and a guest as no one', () => {
+    const relay = new Relay(new RoomTable(), {
+      lobby: true,
+      begin: () => Promise.reject(new Error('no')),
+    });
+    const host = relay.open(socket(), client, account('u1', 's1', 'Kenji'));
+    relay.message(host, JSON.stringify({t: 'create'}));
+    const code = host.room!.code;
+    const guest = relay.open(socket(), client);
+    relay.message(guest, JSON.stringify({t: 'join', code}));
+    const other = relay.open(socket(), client, account('u2', 's2'));
+    relay.message(other, JSON.stringify({t: 'join', code}));
+    expect(host.room!.seats.map(s => s.userId)).toEqual([
+      'u1',
+      undefined,
+      'u2',
+    ]);
+  });
+
+  it("refuses another account's rejoin, and leaves the seat alone", () => {
+    const {room, relay} = runningMatch([{token: 'token-a', userId: 'u1'}]);
+    const mine = relay.open(socket(), client, account('u1', 's1'));
+    relay.message(mine, JSON.stringify({t: 'rejoin', token: 'token-a'}));
+    const theirsWs = socket();
+    const theirs = relay.open(theirsWs, client, account('u2', 's2'));
+    relay.message(theirs, JSON.stringify({t: 'rejoin', token: 'token-a'}));
+    expect(theirsWs.said.at(-1)).toEqual({
+      t: 'error',
+      message: 'unknown token',
+    });
+    expect(theirs.seat).toBeUndefined();
+    expect(room.seats[0]).toMatchObject({connected: true, ws: mine.ws});
+  });
+
+  it("refuses a guest's rejoin of an account's seat", () => {
+    const {room, relay} = runningMatch([{token: 'token-a', userId: 'u1'}]);
+    const guestWs = socket();
+    const guest = relay.open(guestWs, client);
+    relay.message(guest, JSON.stringify({t: 'rejoin', token: 'token-a'}));
+    expect(guestWs.said.at(-1)).toEqual({t: 'error', message: 'unknown token'});
+    expect(guest.seat).toBeUndefined();
+    expect(room.seats[0]).toMatchObject({connected: false, ws: null});
+  });
+
+  it("lets anyone with a guest seat's token rejoin it", () => {
+    const {room, relay} = runningMatch([{token: 'token-a'}]);
+    const signedIn = relay.open(socket(), client, account('u1', 's1'));
+    relay.message(signedIn, JSON.stringify({t: 'rejoin', token: 'token-a'}));
+    expect(room.seats[0]).toMatchObject({connected: true, ws: signedIn.ws});
+  });
+});
+
+/** A match already playing, its seats held as given, with nobody connected. */
+function runningMatch(holders: SeatHolder[]) {
+  const table = new RoomTable();
+  const room = table.createRoom(
+    'closed',
+    {ai: 0, seed: 1, difficulty: 'normal'},
+    'ROOMA',
+  );
+  for (const h of holders) table.addSeat(room, 'human', null, h);
+  table.startMatch(room);
+  const relay = new Relay(table, {
+    lobby: false,
+    begin() {
+      throw new Error('no');
+    },
+  });
+  return {table, room, relay};
+}

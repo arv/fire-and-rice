@@ -43,8 +43,8 @@ export interface RoomInit {
   createdMs: number;
   config: LobbyConfig;
   /** The people at the table, in seat order, each with the token the lobby
-   * is about to give them. */
-  tokens: string[];
+   * is about to give them and the account (if any) that holds the seat. */
+  seats: {token: string; userId?: string}[];
   /** The region asked for, for the log. */
   region?: string;
 }
@@ -108,8 +108,8 @@ export class RoomObject extends DurableObject<Env> {
       init.code,
     );
     room.createdMs = init.createdMs;
-    for (const token of init.tokens) {
-      this.#table.addSeat(room, 'human', null, undefined, token);
+    for (const holder of init.seats) {
+      this.#table.addSeat(room, 'human', null, holder);
     }
     this.#table.startMatch(room);
     // Nobody is connected yet: the clients come over from the lobby next.

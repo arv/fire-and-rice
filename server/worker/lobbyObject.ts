@@ -87,7 +87,9 @@ export class LobbyObject extends DurableObject<Env> {
       visibility: room.visibility,
       createdMs: room.createdMs,
       config: room.config,
-      tokens: room.seats.map(s => s.token),
+      seats: room.seats.map(({userId, token}) =>
+        userId !== undefined ? {userId, token} : {token},
+      ),
       ...(region !== undefined ? {region} : {}),
     };
     const {seats} = await stub.init(init);

@@ -12,7 +12,8 @@ import {pumpRoom, RoomTable, TICK_MS} from './rooms.ts';
 import {recomputeVision} from './sync.ts';
 
 const table = new RoomTable();
-/** A running two-seat match (one human, one AI), a few hundred ticks in. */
+/** A running two-seat match (one human, signed in as u1, and one AI), a
+ * few hundred ticks in. */
 function runningRoom(seed: number) {
   const room = table.createRoom('closed', {
     ai: 1,
@@ -20,7 +21,7 @@ function runningRoom(seed: number) {
     size: DEFAULT_MAP_SIZE,
     difficulty: 'normal',
   });
-  const seat = table.addSeat(room, 'human', null);
+  const seat = table.addSeat(room, 'human', null, {userId: 'u1'});
   table.startMatch(room);
   for (let i = 0; i < 200; i++) tickWorld(room.world!, []);
   room.closedTick = room.world!.tick;
@@ -41,6 +42,8 @@ describe('room persistence', () => {
     expect(serializeWorld(revived.world!)).toBe(serializeWorld(room.world!));
     expect(revived.seats.map(s => s.kind)).toEqual(['human', 'ai']);
     expect(revived.seats[0]!.token).toBe(seat.token);
+    // Only its account may still rejoin it.
+    expect(revived.seats.map(s => s.userId)).toEqual(['u1', undefined]);
     expect(revived.seats.every(s => !s.connected && s.ws === null)).toBe(true);
     expect(revived.config).toEqual(room.config);
     // Fog survives: the seat still knows everything it had explored, and

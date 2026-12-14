@@ -27,6 +27,7 @@ import {
   type ServerLobbyMsg,
 } from '../protocol/lobby';
 import type {NetInfo} from '../protocol/messages';
+import {accountKey} from './activeAccount';
 
 export interface LobbyResult {
   net: NetInfo;
@@ -196,7 +197,9 @@ const CHAT_LOG_MAX = 60;
  * both sessionStorage and localStorage: the session copy keeps each tab's own
  * seat through a reload, and the local copy lets a closed tab come back
  * while the room lives. Two tabs on one seat resolve at the server, which
- * gives it to the newest socket.
+ * gives it to the newest socket. A signed-in player's seat is account data,
+ * under the account's prefix (`accountKey`): the server lets no one else
+ * rejoin it anyway, and so no other account is even offered it.
  */
 const SEAT_STASH = 'sengoku-seat';
 
@@ -211,10 +214,10 @@ export interface SeatStash {
 
 /** One store, one guard: where site data is blocked, touching storage
  * throws, and one store can fail without the other. */
-function stashRead(kind: 'session' | 'local'): SeatStash | null {
+function stashRead(kind: 'session' | 'local', key: string): SeatStash | null {
   try {
     const store = kind === 'session' ? sessionStorage : localStorage;
-    const stash = JSON.parse(store.getItem(SEAT_STASH) ?? 'null') as SeatStash;
+    const stash = JSON.parse(store.getItem(key) ?? 'null') as SeatStash;
     return typeof stash?.token === 'string' && typeof stash.code === 'string'
       ? stash
       : null;
@@ -223,32 +226,37 @@ function stashRead(kind: 'session' | 'local'): SeatStash | null {
   }
 }
 
-function stashWrite(kind: 'session' | 'local', value: SeatStash | null): void {
+function stashWrite(
+  kind: 'session' | 'local',
+  key: string,
+  value: SeatStash | null,
+): void {
   try {
     const store = kind === 'session' ? sessionStorage : localStorage;
-    if (value === null) store.removeItem(SEAT_STASH);
-    else store.setItem(SEAT_STASH, JSON.stringify(value));
+    if (value === null) store.removeItem(key);
+    else store.setItem(key, JSON.stringify(value));
   } catch {
     // Denied or full: this copy of the seat just doesn't happen.
   }
 }
 
 /** The match this tab, or the last one to start, has a seat in. */
-export function stashedSeat(): SeatStash | null {
-  return stashRead('session') ?? stashRead('local');
+export async function stashedSeat(): Promise<SeatStash | null> {
+  const key = await accountKey(SEAT_STASH);
+  return stashRead('session', key) ?? stashRead('local', key);
 }
 
 /** The stashed seat in one room, if there is one. */
-function seatIn(code: string): SeatStash | null {
+function seatIn(key: string, code: string): SeatStash | null {
   const wanted = code.toUpperCase();
-  const found = [stashRead('session'), stashRead('local')];
+  const found = [stashRead('session', key), stashRead('local', key)];
   return found.find(s => s?.code === wanted) ?? null;
 }
 
 /** Forget a seat the server no longer knows. */
-function forgetSeat(code: string): void {
+function forgetSeat(key: string, code: string): void {
   for (const kind of ['session', 'local'] as const) {
-    if (stashRead(kind)?.code === code) stashWrite(kind, null);
+    if (stashRead(kind, key)?.code === code) stashWrite(kind, key, null);
   }
 }
 
@@ -266,14 +274,16 @@ export interface LobbyUi {
  * 'begin' (or takes a stashed seat back), rejects when the server refuses or
  * cannot be reached, and never settles if the player leaves.
  */
-export function runLobby(
+export async function runLobby(
   url: string,
   req: LobbyRequest,
   ui: LobbyUi,
 ): Promise<LobbyResult> {
+  const key = await accountKey(SEAT_STASH);
+  if (ui.signal.aborted) return new Promise(() => {});
   return new Promise((resolve, reject) => {
     const isHost = req.mp === 'new';
-    const stash = isHost ? null : seatIn(req.mp);
+    const stash = isHost ? null : seatIn(key, req.mp);
     // A stashed seat knocks where its match is played.
     const ws = new WebSocket(stash ? matchRelayUrl(url, stash.room) : url);
     /** Done with this socket: nothing it says matters any more. */
@@ -399,8 +409,8 @@ export function runLobby(
             seats: msg.seats,
             ...(typeof msg.room === 'string' ? {room: msg.room} : {}),
           };
-          stashWrite('session', seat);
-          stashWrite('local', seat);
+          stashWrite('session', key, seat);
+          stashWrite('local', key, seat);
           begin(msg.token, msg.playerId, msg.seats, seat.room);
           return;
         }
@@ -415,7 +425,7 @@ export function runLobby(
           // The room no longer knows the seat: it was swept, or the server
           // lost it. Forget it and knock as anyone would, on a new socket
           // (the server closes this one), and say what happened.
-          forgetSeat(stash.code);
+          forgetSeat(key, stash.code);
           finish();
           runLobby(
             url,

@@ -21,8 +21,8 @@ import {
   type JSX,
 } from 'solid-js';
 import {
-  fetchMe,
   herePath,
+  landAt,
   lookUpName,
   rename,
   signIn,
@@ -30,6 +30,7 @@ import {
   signUp,
   type Named,
 } from '../net/account';
+import {activeAccount} from '../net/activeAccount';
 import {checkName, NAME_INPUT_MAX, type NameCheck} from '../protocol/account';
 import {Glyph} from './icons';
 import {TipButton} from './Tooltip';
@@ -195,7 +196,9 @@ function NameDialog(props: {
 /** "Sign in", or the signed-in player's name: for the start screen's row
  * of tools. */
 export function Account(): JSX.Element {
-  const [me, {mutate}] = createResource(fetchMe);
+  // Signing in or out reloads the page, so that every module starts afresh
+  // as the new account (docs/login.md); only a rename changes it in place.
+  const [me, {mutate}] = createResource(activeAccount);
 
   const signedInAs = (): string | false => {
     const m = me();
@@ -241,7 +244,7 @@ export function Account(): JSX.Element {
                 type="button"
                 onClick={() =>
                   void signOut().then(ok => {
-                    if (ok) mutate({signedIn: false, canSignIn: true});
+                    if (ok) location.reload();
                   })
                 }
               >
@@ -252,7 +255,7 @@ export function Account(): JSX.Element {
               name={name}
               signup={false}
               send={rename}
-              onNamed={named => mutate({signedIn: true, name: named.name})}
+              onNamed={named => mutate(named.me)}
             />
           </>
         )}
@@ -274,12 +277,7 @@ export function Account(): JSX.Element {
               signup={true}
               send={signUp}
               onNamed={named => {
-                mutate({signedIn: true, name: named.name});
-                if (
-                  named.returnTo !== undefined &&
-                  named.returnTo !== herePath()
-                )
-                  location.assign(named.returnTo);
+                landAt(named.returnTo ?? herePath());
               }}
             />
           </>
