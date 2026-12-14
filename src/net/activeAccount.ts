@@ -99,13 +99,19 @@ export function followAccountSwitches(): () => void {
 }
 
 /** A page that comes back from signing in (Google's round trip) runs as an
- * account other than the last one: that is a switch too. */
+ * account other than the last one: that is a switch too. With no record
+ * of the last one (a first visit, or storage cleared or denied), a guest
+ * has nobody's stores to fear, but an account clears them: they may be a
+ * guest's. Nothing is broadcast then, as nothing says the other tabs
+ * changed; where storage is denied, every load would set them reloading
+ * each other. */
 async function noticeSwitch(me: Me | null): Promise<void> {
   const now = idOf(me);
   const last = read(LAST_ACCOUNT);
   if (last === now) return;
-  if (last === null) write(LAST_ACCOUNT, now);
-  else await switchAccount(now);
+  if (last !== null) return switchAccount(now);
+  if (now !== '') await clearShortLived();
+  write(LAST_ACCOUNT, now);
 }
 
 async function clearShortLived(): Promise<void> {

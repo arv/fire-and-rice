@@ -173,6 +173,25 @@ describe('a switch of account', () => {
     close();
   });
 
+  it("clears what may be a guest's when an account finds no record of the last one, telling no tab", async () => {
+    const {heard, close} = listen();
+    const guest = stores();
+    guest.session.setItem('serf-load-pending', 'a guest world');
+    await (await page([GUEST], guest)).store.activeAccount();
+    expect(guest.session.getItem('serf-load-pending')).toBe('a guest world');
+
+    const kenji = stores();
+    kenji.session.setItem('serf-load-pending', 'a guest world');
+    const scratch = opfs();
+    await (await page([KENJI], kenji)).store.activeAccount();
+    expect(scratch.size).toBe(0);
+    expect(kenji.session.getItem('serf-load-pending')).toBeNull();
+    expect(kenji.local.getItem('serf-account')).toBe('k1');
+    await settle();
+    expect(heard).toEqual([]);
+    close();
+  });
+
   it('is not guessed at when the server cannot say who is signed in', async () => {
     const {heard, close} = listen();
     const shared = stores();

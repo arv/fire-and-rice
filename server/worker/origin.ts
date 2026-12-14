@@ -19,11 +19,15 @@ export function sameOrigin(request: Request): boolean {
  * session cookie belongs to and Google sends players back to. Page loads
  * and the game's files are; the relay and /health are not, because a
  * socket cannot follow a redirect and a page loaded before the move still
- * dials its own host. Both hosts reach the same objects.
+ * dials its own host. Both hosts reach the same objects. Nor is the
+ * service worker: a browser refuses one that redirects, so a worker
+ * installed there could never update, and would serve its old game from
+ * its cache forever; the new one steps aside (src/app/sw.js).
  */
 export function movedHome(url: URL): boolean {
   return (
     url.hostname.endsWith('.workers.dev') &&
+    url.pathname !== '/sw.js' &&
     url.pathname !== '/health' &&
     url.pathname !== '/relay' &&
     !url.pathname.startsWith('/relay/')

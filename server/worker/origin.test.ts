@@ -91,8 +91,8 @@ describe('the move from workers.dev', () => {
       expect(movedHome(new URL(WORKERS + path))).toBe(true);
   });
 
-  it('leaves the relay and /health answering where they are', () => {
-    for (const path of ['/relay', '/relay/room/ab', '/health'])
+  it('leaves the relay, /health and the service worker answering where they are', () => {
+    for (const path of ['/relay', '/relay/room/ab', '/health', '/sw.js'])
       expect(movedHome(new URL(WORKERS + path))).toBe(false);
   });
 

@@ -36,12 +36,22 @@ const DOCUMENT = '/index.html';
  * connection busy, few enough to leave room for the page's own loads. */
 const WARM_BATCH = 6;
 
+/**
+ * The game moved from workers.dev to its own host, and the server sends
+ * page loads there (server/worker/origin.ts) but serves this script where
+ * it is asked for, since a browser will not follow a redirect to one. A
+ * worker on the old host steps aside: it keeps nothing, answers nothing
+ * and unregisters, so the next page load goes to the server and home.
+ * It takes over the way any new version does, when the page says so.
+ */
+const MOVED = self.location.hostname.endsWith('.workers.dev');
+
 self.addEventListener('install', event => {
-  event.waitUntil(precache());
+  if (!MOVED) event.waitUntil(precache());
 });
 
 self.addEventListener('activate', event => {
-  event.waitUntil(activate());
+  event.waitUntil(MOVED ? stepAside() : activate());
 });
 
 // The page asks for the handover rather than us seizing it: a new worker
@@ -116,6 +126,14 @@ async function warmAssets() {
   }
 }
 
+async function stepAside() {
+  const names = await caches.keys();
+  await Promise.all(
+    names.filter(n => n.startsWith('serf-')).map(n => caches.delete(n)),
+  );
+  await self.registration.unregister();
+}
+
 async function activate() {
   const keep = new Set([SHELL_CACHE, ASSET_CACHE]);
   const names = await caches.keys();
@@ -134,7 +152,7 @@ self.addEventListener('fetch', event => {
   // The relay lives on this origin too, but it is a WebSocket upgrade and
   // never reaches here. What does reach here and must not be answered from
   // disk: range requests, and anything not ours.
-  if (url.origin !== self.location.origin) return;
+  if (MOVED || url.origin !== self.location.origin) return;
   if (request.headers.has('range')) return;
   // The finished art: hundreds of MB, never kept here, named by what it is
   // made from. Left to the browser: answered through here, its download is
