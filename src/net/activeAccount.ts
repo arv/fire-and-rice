@@ -32,14 +32,19 @@ let active: Promise<Me | null> | undefined;
 
 /**
  * Who this page is signed in as: null where the server has no accounts.
+ * Settles only once a switch it reveals has cleared the short-lived
+ * stores, so a page that waits for it never reads the last account's.
  * Rejects when the server could not say; nothing is kept of that, so the
  * next ask tries again.
  */
 export function activeAccount(): Promise<Me | null> {
   if (!active) {
-    const asked = fetchMe();
+    const asked = fetchMe().then(async me => {
+      await noticeSwitch(me);
+      return me;
+    });
     active = asked;
-    asked.then(noticeSwitch, () => {
+    asked.catch(() => {
       if (active === asked) active = undefined;
     });
   }
@@ -64,9 +69,10 @@ export async function accountKey(key: string): Promise<string | null> {
 const idOf = (me: Me | null): string => (me?.signedIn ? me.id : '');
 
 /** This tab is about to become `next` (an id, '' for none) and reload:
- * clear the short-lived stores and tell the other tabs. */
-export function switchAccount(next: string): void {
-  clearShortLived();
+ * clear the short-lived stores and tell the other tabs. Settles once they
+ * are cleared, which is when the reload may go. */
+export async function switchAccount(next: string): Promise<void> {
+  await clearShortLived();
   write(LAST_ACCOUNT, next);
   try {
     new BroadcastChannel(CHANNEL).postMessage(next);
@@ -76,16 +82,14 @@ export function switchAccount(next: string): void {
 }
 
 /** Another tab switched: clear this tab's short-lived stores and reload
- * as the new account. Call once at startup; it also asks who is signed in,
- * so a page back from signing in notices it switched. Answers how to stop
+ * as the new account. Call once at startup. (A page back from signing in
+ * notices its own switch in activeAccount.) Answers how to stop
  * following. */
 export function followAccountSwitches(): () => void {
-  void activeAccount().catch(() => undefined);
   try {
     const channel = new BroadcastChannel(CHANNEL);
     channel.onmessage = () => {
-      clearShortLived();
-      location.reload();
+      void clearShortLived().then(() => location.reload());
     };
     return () => channel.close();
   } catch {
@@ -96,24 +100,26 @@ export function followAccountSwitches(): () => void {
 
 /** A page that comes back from signing in (Google's round trip) runs as an
  * account other than the last one: that is a switch too. */
-function noticeSwitch(me: Me | null): void {
+async function noticeSwitch(me: Me | null): Promise<void> {
   const now = idOf(me);
   const last = read(LAST_ACCOUNT);
   if (last === now) return;
   if (last === null) write(LAST_ACCOUNT, now);
-  else switchAccount(now);
+  else await switchAccount(now);
 }
 
-function clearShortLived(): void {
+async function clearShortLived(): Promise<void> {
   try {
     sessionStorage.removeItem(LOAD_PENDING);
   } catch {
     // Storage denied: there is nothing in it.
   }
-  void navigator.storage
-    ?.getDirectory()
-    .then(root => root.removeEntry(REPLAY_SCRATCH, {recursive: true}))
-    .catch(() => undefined);
+  try {
+    const root = await navigator.storage?.getDirectory();
+    await root?.removeEntry(REPLAY_SCRATCH, {recursive: true});
+  } catch {
+    // Not there, or no OPFS here: nothing to clear.
+  }
 }
 
 function read(key: string): string | null {

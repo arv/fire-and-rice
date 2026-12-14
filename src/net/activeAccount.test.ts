@@ -59,6 +59,20 @@ function listen(): {heard: unknown[]; close: () => void} {
 
 const settle = () => new Promise(go => setTimeout(go, 20));
 
+/** An origin's private file system holding a staged replay, which takes
+ * its time to delete. Answers the names still in it. */
+function opfs(): Set<string> {
+  const entries = new Set(['replay-scratch']);
+  const root = {
+    async removeEntry(name: string): Promise<void> {
+      await settle();
+      if (!entries.delete(name)) throw new DOMException(name, 'NotFoundError');
+    },
+  };
+  vi.stubGlobal('navigator', {storage: {getDirectory: async () => root}});
+  return entries;
+}
+
 describe('the key account data is kept under', () => {
   it("is the account's own when signed in, and bare for a guest", async () => {
     expect(await (await page([KENJI], stores())).store.accountKey('k')).toBe(
@@ -86,6 +100,7 @@ describe('the key account data is kept under', () => {
 describe('a switch of account', () => {
   it('clears the short-lived stores and tells every other tab, which reloads', async () => {
     const shared = stores();
+    const scratch = opfs();
     const other = await page([], shared);
     const reload = vi.fn();
     vi.stubGlobal('location', {reload});
@@ -94,10 +109,14 @@ describe('a switch of account', () => {
     shared.session.setItem('serf-load-pending', 'a world');
 
     const me = await page([], shared);
-    me.store.switchAccount('');
+    await me.store.switchAccount('');
+    // Cleared by the time the switch settles, which is when the page
+    // reloads: the next account never sees the staged replay.
+    expect(scratch.size).toBe(0);
+    expect(shared.session.getItem('serf-load-pending')).toBeNull();
+    await settle();
     await settle();
     expect(heard).toEqual(['']);
-    expect(shared.session.getItem('serf-load-pending')).toBeNull();
     expect(shared.local.getItem('serf-account')).toBe('');
     expect(reload).toHaveBeenCalledTimes(1);
     stop();
@@ -114,13 +133,16 @@ describe('a switch of account', () => {
     await (await page([GUEST], shared)).store.activeAccount();
     await settle();
     expect(heard).toEqual([]);
-    // Back from Google as Kenji: a switch.
+    // Back from Google as Kenji: a switch, done before the page learns who
+    // it is (it routes only then), so no screen reads the guest's stores.
     shared.session.setItem('serf-load-pending', 'a guest world');
+    const scratch = opfs();
     await (await page([KENJI], shared)).store.activeAccount();
+    expect(scratch.size).toBe(0);
+    expect(shared.session.getItem('serf-load-pending')).toBeNull();
+    expect(shared.local.getItem('serf-account')).toBe('k1');
     await settle();
     expect(heard).toEqual(['k1']);
-    expect(shared.local.getItem('serf-account')).toBe('k1');
-    expect(shared.session.getItem('serf-load-pending')).toBeNull();
     close();
   });
 

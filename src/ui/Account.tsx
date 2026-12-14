@@ -249,11 +249,13 @@ export function Account(): JSX.Element {
               <button
                 type="button"
                 onClick={() =>
-                  void signOut().then(ok => {
-                    if (ok) {
-                      switchAccount('');
-                      location.reload();
-                    } else setSignOutFailed(true);
+                  void signOut().then(async ok => {
+                    if (!ok) {
+                      setSignOutFailed(true);
+                      return;
+                    }
+                    await switchAccount('');
+                    location.reload();
                   })
                 }
               >
@@ -288,10 +290,11 @@ export function Account(): JSX.Element {
               name={suggestion}
               signup={true}
               send={signUp}
-              onNamed={named => {
-                switchAccount(named.me.id);
-                landAt(named.returnTo ?? herePath());
-              }}
+              onNamed={named =>
+                void switchAccount(named.me.id).then(() =>
+                  landAt(named.returnTo ?? herePath()),
+                )
+              }
             />
           </>
         )}

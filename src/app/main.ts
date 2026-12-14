@@ -1,4 +1,8 @@
-import {followAccountSwitches, LOAD_PENDING} from '../net/activeAccount';
+import {
+  activeAccount,
+  followAccountSwitches,
+  LOAD_PENDING,
+} from '../net/activeAccount';
 import type {LobbyResult} from '../net/lobbyClient';
 import {fetchShippedArt, SHIPPED_ART} from '../render/art/shippedArt.ts';
 import {groundBytes} from '../render/groundBytes.ts';
@@ -512,6 +516,10 @@ async function boot(): Promise<void> {
       }
     },
   });
+  // A page back from signing in as someone else clears the last account's
+  // short-lived stores (a pending load, the scratch replay) before any
+  // screen can read them. Not knowing who is signed in is no switch.
+  await activeAccount().catch(() => null);
   startRouter(routeSafely);
   await routeSafely();
 }
