@@ -27,6 +27,7 @@ import {
   renameUser,
   startSignup,
   suggestName,
+  sweepSignups,
   type Random,
 } from './accounts.ts';
 import {avatarPath, avatarResponse, refreshAvatar} from './avatar.ts';
@@ -149,6 +150,7 @@ export async function accountRoute(
       console.log(`[auth] google sign-in refused: ${done.error}`);
       return redirect(done.returnTo, [clearOauthCookie()]);
     }
+    await sweepSignups(db, now);
     const userId = await googleUser(db, done.sub, now);
     if (userId) {
       await refreshAvatar(db, userId, done.picture, now, deps.fetch);

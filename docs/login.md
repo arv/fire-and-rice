@@ -223,7 +223,8 @@ it (`server/worker/avatar.ts`):
 
 - **When.** At every sign-in of an existing account, and once a first
   sign-in has chosen its name (until then the address waits on the
-  `signups` row, which goes when the account is made or expires). No
+  `signups` row, which goes when the account is made, or after it expires
+  at the next Google sign-in of anyone, which sweeps expired sign-ups). No
   picture in the token deletes the stored one; an address that is refused
   or a fetch that fails keeps it. A picture that cannot be stored never
   stops the sign-in.

@@ -445,6 +445,20 @@ describe('a first sign-in', () => {
     ]);
   });
 
+  it('is swept, picture address and all, by any later sign-in', async () => {
+    const {db, env, pictures} = setUp();
+    await signIn(env, 'g0', 'Taro');
+    pictures.picture = 'https://lh3.googleusercontent.com/a/abandoned';
+    await viaGoogle(env, 'g1');
+    expect(count(db, 'signups')).toBe(1);
+    // Not one moment early.
+    await viaGoogle(env, 'g0', T0 + SIGNUP_MS - 1);
+    expect(count(db, 'signups')).toBe(1);
+    // A player who has an account signs in: no new sign-up, the old one goes.
+    await viaGoogle(env, 'g0', T0 + SIGNUP_MS);
+    expect(count(db, 'signups')).toBe(0);
+  });
+
   it('finished twice (two tabs) makes one account', async () => {
     const {db, env} = setUp();
     const one = await viaGoogle(env, 'g1');

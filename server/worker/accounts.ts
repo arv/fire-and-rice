@@ -159,10 +159,15 @@ export interface Signup {
   picture: string | null;
 }
 
+/** Drop the sign-ups left at the form past their time, and with them
+ * what they kept of Google: run at every Google sign-in. */
+export async function sweepSignups(db: D1Database, now: number): Promise<void> {
+  await db.prepare('DELETE FROM signups WHERE expires_at <= ?').bind(now).run();
+}
+
 /**
  * A first Google sign-in: nothing goes into `users` until a name is
  * chosen, so every account has one. Answers the token for SIGNUP_COOKIE.
- * Sign-ups left at the form expire; the old ones are swept here.
  */
 export async function startSignup(
   db: D1Database,
@@ -172,20 +177,18 @@ export async function startSignup(
   picture?: string,
 ): Promise<string> {
   const token = randomToken();
-  await db.batch([
-    db.prepare('DELETE FROM signups WHERE expires_at <= ?').bind(now),
-    db
-      .prepare(
-        "INSERT INTO signups (token_hash, kind, subject, return_to, expires_at, picture) VALUES (?, 'google', ?, ?, ?, ?)",
-      )
-      .bind(
-        await hashToken(token),
-        sub,
-        returnTo,
-        now + SIGNUP_MS,
-        picture ?? null,
-      ),
-  ]);
+  await db
+    .prepare(
+      "INSERT INTO signups (token_hash, kind, subject, return_to, expires_at, picture) VALUES (?, 'google', ?, ?, ?, ?)",
+    )
+    .bind(
+      await hashToken(token),
+      sub,
+      returnTo,
+      now + SIGNUP_MS,
+      picture ?? null,
+    )
+    .run();
   return token;
 }
 
