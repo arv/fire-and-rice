@@ -191,10 +191,19 @@ device".)
 One small module, the active-account store, owns this choice: it knows
 which account is active (or none) and hands every storage user its key
 prefix and OPFS directories. The settings modules, campaign progress, the
-save and replay stores and the seat stash all go through it instead of
-naming fixed keys. Signing in and signing out reload the page, so every
-module starts fresh from the new account's data and no live value from the
-old one survives.
+save and replay stores, the seat stash, and the short-lived stores (the
+`serf-load-pending` sessionStorage handoff and the `replay-scratch` OPFS
+directory) all go through it instead of naming fixed keys. A switch also
+clears the short-lived stores, so a world carried across a reload never
+lands in the next account.
+
+Signing in and signing out reload the page, so every module starts fresh
+from the new account's data and no live value from the old one survives.
+The session cookie is shared by every tab, so the switch is broadcast on a
+`BroadcastChannel` and every other open tab reloads too. As a second guard,
+the sync module asks `GET /api/me` before each sync and stops if the
+account there is not the owner of its local store; so a tab that missed the
+broadcast still never uploads one account's data under another's session.
 
 The relay's rejoin token (`sengoku-seat`, `src/net/lobbyClient.ts`) is
 account data too: it lives under the same prefix, so one account never sees
@@ -217,8 +226,11 @@ an account's seat).
   answers the rows with a larger `seq`, at most 500, in `seq` order, and the
   device stores the last `seq` it saw. Every change to a `files` row
   (insert, state change, tombstone) takes the next number in the same D1
-  batch, with `UPDATE users SET file_seq = file_seq + 1 ... RETURNING
-  file_seq` and that value written to the row's `seq`. Numbers are per
+  batch: first `UPDATE users SET file_seq = file_seq + 1 WHERE id = ?`, then
+  the statement that writes the row sets `seq = (SELECT file_seq FROM users
+  WHERE id = ?)`. A D1 batch runs its statements in order as one
+  transaction, so the subquery reads the number just taken, and a crash
+  leaves neither change. No value is passed between statements. Numbers are per
   account and strictly increasing, so two devices' changes at the same
   moment still get distinct, ordered numbers, and a device never misses one.
   Then it first deletes locally every file whose id is
@@ -264,8 +276,9 @@ bytes, so R2 never holds an object D1 does not know about:
    answers "deleted". If no row was written for lack of room, the upload is
    refused and the game says so.
 2. **Stream** into R2 at the row's key. Exactly the declared number of
-   bytes must arrive: a longer stream is cut off and a shorter one fails, as
-   does one still running after 30 minutes.
+   bytes must arrive. A stream that goes past the declared size, ends short
+   of it, or is still running after 30 minutes fails as a whole: nothing it
+   sent is kept, not even a prefix that happens to match the hash.
 3. **Finish.** If the stored hash and size match, the row becomes `ready`
    with `UPDATE ... WHERE state = 'uploading'`. If not, or if the write
    failed, the object is deleted, then the row is deleted and its size given
@@ -326,7 +339,7 @@ for a guest, whom the lobby shows as "Guest".
   name the primary key lets exactly one in; the other is told it was just
   taken.
 - **The suggestion** prefilled at first sign-in is always a free name.
-- **Freeing names:** deleting an account frees its name at once. Changing a
+- **Freeing names:** deleting an account frees its name once the relay confirms the account's sockets are closed (see "Account deletion"). Changing a
   name keeps the old one in `names` with `held_until` 30 days ahead (its
   owner may take it back), so nobody can take a name the moment
   its owner renames to impersonate them. Abandoned accounts keep their names
