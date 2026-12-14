@@ -326,7 +326,7 @@ for a guest, whom the lobby shows as "Guest".
   name the primary key lets exactly one in; the other is told it was just
   taken.
 - **The suggestion** prefilled at first sign-in is always a free name.
-- **Freeing names:** deleting an account frees its name at once. Changing a
+- **Freeing names:** deleting an account frees its name once the relay confirms the account's sockets are closed (see "Account deletion"). Changing a
   name keeps the old one in `names` with `held_until` 30 days ahead (its
   owner may take it back), so nobody can take a name the moment
   its owner renames to impersonate them. Abandoned accounts keep their names
