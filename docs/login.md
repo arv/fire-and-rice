@@ -185,6 +185,12 @@ sign-in, so nothing of one account is ever shown to, or uploaded into,
 another. (A shared computer can remove it with "Sign out and forget this
 device".)
 
+The relay's rejoin token (`sengoku-seat`, `src/net/lobbyClient.ts`) is
+account data too: it lives under the same prefix, so one account never sees
+another's. The relay also binds each seat to the account that took it, and
+refuses a rejoin whose session is a different account (or a guest rejoining
+an account's seat).
+
 - **Settings:** the newest write wins. `updated_at` is the server's clock
   when the write arrives, never the device's, so a device with a wrong
   clock cannot win or lose unfairly. A device that changed a setting while
@@ -196,7 +202,8 @@ device".)
   merge. Each local file has a random id, given when it is written and kept
   in the account's local sync index beside the files (a downloaded file
   keeps the id it came with). Each sync lists `GET /api/files?kind=save`
-  (live files and tombstones), first deletes locally every file whose id is
+  (live files and tombstones, 500 rows a page, ordered by a change counter
+  so a device asks only for what changed since its last sync), first deletes locally every file whose id is
   tombstoned, then copies whatever one side has and the other lacks,
   matching by id.
   - **Download:** `GET /api/files/:kind/:id` streams the bytes. It looks
@@ -228,7 +235,9 @@ bytes, so R2 never holds an object D1 does not know about:
 
 0. **Check the request.** The declared size must be a whole number from 1
    to 500 MB, and the hash 64 hex digits; anything else is refused before D1
-   is touched.
+   is touched. An account may hold at most 2,000 rows of each kind,
+   tombstones included, and uploads are rate-limited per account, so tiny
+   files cannot fill D1 or bloat every sync.
 1. **Reserve.** One D1 batch inserts the row as `uploading` and adds its
    declared size to `used_bytes`, but only if the new total stays within
    500 MB and the user is not being deleted. If a row with that id already
@@ -259,7 +268,7 @@ complete and dropped (with its refund) if not; a `deleting` row has its
 delete retried. Now and then the pass also lists the user's R2 prefix
 against the rows and deletes any object with no row. It recomputes
 `used_bytes` in a single statement, `UPDATE users SET used_bytes = (SELECT
-SUM(size) FROM files WHERE user_id = ? AND state IN ('uploading', 'ready',
+COALESCE(SUM(size), 0) FROM files WHERE user_id = ? AND state IN ('uploading', 'ready',
 'deleting')) WHERE id = ?`. D1 runs each statement alone, so no reservation
 or refund can land between the sum and the write and be lost.
 
