@@ -70,11 +70,14 @@ export function keptTiles(
 const FORD_ROOM = 3;
 
 /** Whether a tile lies near a ford's causeway: within FORD_ROOM of a tile
- * of land with water on two opposite sides (mapGen.ts layFords). */
+ * of land with a river's water on two opposite sides (mapGen.ts layFords);
+ * the sea's is no river. */
 function byFord(map: MapView, idx: number): boolean {
-  const {size, terrain} = map;
+  const {size, terrain, sea} = map;
   const wet = (x: number, y: number): boolean =>
-    inBounds(x, y, size) && terrain[tileIdx(x, y, size)] === Terrain.water;
+    inBounds(x, y, size) &&
+    terrain[tileIdx(x, y, size)] === Terrain.water &&
+    sea[tileIdx(x, y, size)] === 0;
   const x0 = idx % size;
   const y0 = (idx / size) | 0;
   for (let y = y0 - FORD_ROOM; y <= y0 + FORD_ROOM; y++) {

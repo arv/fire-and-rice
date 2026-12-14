@@ -11,7 +11,7 @@
  * open land at both its ends. Lengths are in tiles.
  */
 import {inBounds, tileIdx} from '../shared/grid.ts';
-import {FORD_LONGEST} from '../sim/defs/mapGen.ts';
+import {FORD_LONGEST, FORD_SHORTEST} from '../sim/defs/mapGen.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
 import type {MapView} from '../sim/map.ts';
 
@@ -85,7 +85,9 @@ export function findFords(map: FordMap): Ford[] {
           bridged ||= n === 2;
           length++;
         }
-        if (!bridged || length > FORD_LONGEST) continue;
+        if (!bridged || length < FORD_SHORTEST || length > FORD_LONGEST) {
+          continue;
+        }
         // Land to step off onto at either end.
         if (
           !open(map, x - across.x, y - across.y) ||

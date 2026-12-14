@@ -325,7 +325,7 @@ function layFords(map: GameMap, plan: Plan, axes: readonly Vec[]): Uint8Array {
         return null;
       }
       const length = to - from + 1;
-      if (length > Gen.FORD_LONGEST) return null;
+      if (length < Gen.FORD_SHORTEST || length > Gen.FORD_LONGEST) return null;
       return {x, y, step, back, on, from, to, length};
     };
     for (const share of Gen.FORDS) {

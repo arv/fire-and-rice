@@ -40,6 +40,28 @@ describe('trees', () => {
     expect(takeLoad(world, i)).toBe(false);
   });
 
+  it('are not planted near a ford, but are by the sea', () => {
+    const world = bareWorld();
+    const {map} = world;
+    const m = playMin(map);
+    const at = (dx: number, dy: number) => tileIdx(m + dx, m + dy, map.size);
+    // A river two tiles wide down column 10..11, with a causeway at row 10.
+    for (let dy = 0; dy < 20; dy++) {
+      for (const dx of [10, 11]) {
+        if (dy !== 10) map.terrain[at(dx, dy)] = Terrain.water;
+      }
+    }
+    expect(canPlantTree(world, at(10, 10))).toBe(false);
+    expect(canPlantTree(world, at(13, 10))).toBe(false);
+    expect(canPlantTree(world, at(16, 10))).toBe(true);
+    // The same, but sea: a neck of land, where trees grow.
+    for (let dy = 0; dy < 20; dy++) {
+      for (const dx of [10, 11]) map.sea[at(dx, dy)] = dy === 10 ? 0 : 1;
+    }
+    expect(canPlantTree(world, at(10, 10))).toBe(true);
+    expect(canPlantTree(world, at(13, 10))).toBe(true);
+  });
+
   it('give nothing as saplings', () => {
     const world = bareWorld();
     const i = spot(world);

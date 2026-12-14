@@ -70,6 +70,9 @@ export const FORDS: readonly number[] = [0.28, 0.72];
  * crosses while the river is still beside it: the longest bridge, stretched
  * as far as the view stretches one, spans no more (render/bridge.ts). */
 export const FORD_LONGEST = 6;
+/** The shortest: a gap of one tile in a river is a neck of land, not a
+ * ford, and is drawn as one. */
+export const FORD_SHORTEST = 2;
 /** How far along the river from its spot a ford may lie, nearest first: it
  * goes where it is shortest. */
 export const FORD_SHIFTS: readonly number[] = [

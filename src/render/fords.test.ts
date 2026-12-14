@@ -74,6 +74,14 @@ describe('findFords', () => {
     ).toEqual([]);
   });
 
+  it('finds none at a gap of one tile in a river', () => {
+    // A river one tile wide with one tile of land across it: a neck of
+    // land, not a ford.
+    expect(findFords(grid(river(12, [11])))).toEqual([]);
+    // Two tiles is the shortest ford.
+    expect(findFords(grid(river(12, [11, 12])))).toHaveLength(1);
+  });
+
   it('finds none where a river runs into the sea', () => {
     expect(findFords(grid(river(), true))).toEqual([]);
     expect(findFords(grid((x, y) => y < 6, true))).toEqual([]);
