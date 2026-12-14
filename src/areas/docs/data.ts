@@ -11,7 +11,7 @@ import {
   type BuildingDef,
   type RecipeDef,
 } from '../../sim/defs/buildings';
-import {MUSKET_AMMO, SAKE_MAX_RANK} from '../../sim/defs/combat';
+import {MUSKET_AMMO, RAID_CARRY, SAKE_MAX_RANK} from '../../sim/defs/combat';
 import {
   FOOD_GOODS,
   HEAVY_CYCLES_PER_FOOD,
@@ -137,6 +137,11 @@ function buildSources(): Map<GoodId, Source[]> {
     building: B.market,
     words: 'selling goods.',
   });
+  // Raided rice goes to the raider's stores (systems/plunder.ts).
+  push(map, Good.rice, {
+    kind: 'rule',
+    words: `Raids: soldiers carry off up to ${RAID_CARRY} each from a rival’s rice paddy or store, and set it down in yours (War).`,
+  });
   push(map, Good.coin, {
     kind: 'rule',
     building: B.castleTown,
@@ -217,7 +222,9 @@ function buildUses(): Map<GoodId, Use[]> {
   push(map, Good.gunpowder, {
     kind: 'rule',
     unit: U.musketeer,
-    words: `carries up to ${MUSKET_AMMO}, filled beside or inside your headquarters or a garrisoned building that has some; each shot uses one. A new musketeer has none until then.`,
+    // A recruit's pouch is empty (soldiers.ts); a mission's mustered
+    // musketeers come with it full (muster.ts).
+    words: `carries up to ${MUSKET_AMMO}, filled beside or inside your headquarters or a garrisoned building that has some; each shot uses one. One trained in your town has none until then; one a mission brings starts full.`,
   });
   push(map, Good.horse, {
     kind: 'rule',

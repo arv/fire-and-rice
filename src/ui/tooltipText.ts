@@ -226,7 +226,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
     `Sells and buys goods for coin, one trade every ${seconds(SALE_TICKS)} s. A sale lowers that good’s price for a while; a purchase raises it.`,
   [B.shrine]: () => aura(B.shrine),
   [B.watchtower]: () =>
-    `${holds(B.watchtower)} Bows are kept inside: when enemy soldiers come within ${TOWER_ALARM_RADIUS} tiles, the nearest free workers (not builders, nor anyone carrying a load) run in to fill its places, and everyone inside but a musketeer shoots at enemy soldiers within ${TOWER_BOW_RANGE} tiles. Sees far. Upgrades to a fort.`,
+    `${holds(B.watchtower)} Bows are kept inside: when enemy soldiers come within ${TOWER_ALARM_RADIUS} tiles, the nearest workers drop their work and run in to fill its places (not builders, carriers, nor anyone carrying a load), and everyone inside but a musketeer shoots at enemy soldiers within ${TOWER_BOW_RANGE} tiles. Sees far. Upgrades to a fort.`,
   [B.fort]: () => `${holds(B.fort)} ${opens(B.fort)}`,
   [B.forester]: () =>
     `Plants 1 tree every ${seconds(FORESTER_PLANT_TICKS)} s within ${named(B.forester).radius} tiles. Ready to fell after ${seconds(TREE_MATURE_TICKS) / 60} minutes.`,
