@@ -597,9 +597,7 @@ function WarPage(): JSX.Element {
     `Each ${names(always)} is paid in rice under either army policy` +
     (classOnly.length
       ? `, each ${names(classOnly)} only under the ${POLICY_NAMES[Policy.warriorClass].toLowerCase()}.`
-      : '.') +
-    // payStipends (sim/systems/policies.ts) skips a camp's soldiers.
-    " A mission's camp, which has no stores, pays no one.";
+      : '.');
   return (
     <>
       <PageHead kicker="How it works" title="War" lead={lead} />

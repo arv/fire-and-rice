@@ -5,7 +5,7 @@ import {compileAsync} from './compileAsync.ts';
 /** A renderer that compiles `materials` and keeps its books in `books`. */
 function rendererOf(
   materials: THREE.Material[],
-  books: Map<THREE.Material, {currentProgram?: {isReady(): boolean}}>,
+  books: Map<THREE.Material, {currentProgram?: {isReady(): boolean | null}}>,
 ): THREE.WebGLRenderer {
   return {
     compile: () => new Set(materials),
@@ -13,7 +13,7 @@ function rendererOf(
   } as unknown as THREE.WebGLRenderer;
 }
 
-const program = (ready: () => boolean) => ({isReady: ready});
+const program = (ready: () => boolean | null) => ({isReady: ready});
 
 describe('compileAsync', () => {
   beforeEach(() => vi.useFakeTimers());
@@ -49,6 +49,25 @@ describe('compileAsync', () => {
     expect(settled).toBe(false);
     // What a dispose does to three's books, and a restored context to all.
     books.delete(material);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(settled).toBe(true);
+  });
+
+  it('settles while the context is lost, when no program can answer', async () => {
+    const material = new THREE.MeshBasicMaterial();
+    let lost = false;
+    const books = new Map([
+      [material, {currentProgram: program(() => (lost ? null : false))}],
+    ]);
+    let settled = false;
+    void compileAsync(
+      rendererOf([material], books),
+      new THREE.Object3D(),
+      new THREE.Camera(),
+    ).then(() => (settled = true));
+    await vi.advanceTimersByTimeAsync(20);
+    expect(settled).toBe(false);
+    lost = true;
     await vi.advanceTimersByTimeAsync(10);
     expect(settled).toBe(true);
   });

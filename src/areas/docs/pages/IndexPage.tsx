@@ -23,7 +23,7 @@ export function IndexPage(): JSX.Element {
     {
       href: '/docs/buildings',
       title: 'Buildings',
-      about: `${BUILDING_DEFS.length} buildings in three tiers.`,
+      about: `${BUILDING_DEFS.length} buildings in ${new Set(BUILDING_DEFS.map(d => d.tier)).size} tiers.`,
     },
     {
       href: '/docs/units',

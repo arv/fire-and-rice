@@ -4,12 +4,13 @@ import type * as THREE from 'three';
 const POLL_MS = 10;
 
 /**
- * `renderer.compileAsync`, but done also when a material it waits on loses
- * its program: disposed by a view handing the renderer on (release in
- * matchView.ts), or every program gone with a lost context, three keeping
- * its books anew once it is back. Three's own poll reads that program
- * regardless, so it throws in a timer, where no caller can catch it, and
- * never settles.
+ * `renderer.compileAsync`, but done also when there is nothing left to wait
+ * for. A material loses its program when a view hands the renderer on
+ * (release in matchView.ts) and when a restored context makes three keep
+ * its books anew: three's own poll reads that program regardless, so it
+ * throws in a timer, where no caller can catch it, and never settles. And
+ * while the context is lost a program cannot say it is ready (isReady
+ * answers null): nothing will compile until it is back, so that is done too.
  */
 export function compileAsync(
   renderer: THREE.WebGLRenderer,
@@ -21,9 +22,10 @@ export function compileAsync(
   const done = (material: THREE.Material): boolean => {
     // Read anew each time: a restored context brings new books.
     const kept = renderer.properties.get(material) as {
-      currentProgram?: {isReady(): boolean};
+      currentProgram?: {isReady(): boolean | null};
     };
-    return kept.currentProgram?.isReady() ?? true;
+    // Only a plain false is a compile still under way.
+    return kept.currentProgram?.isReady() !== false;
   };
   return new Promise(resolve => {
     const check = (): void => {
