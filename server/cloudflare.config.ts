@@ -23,6 +23,11 @@ export default defineConfig({
     domains: ['fireandrice.app'],
     // Naming a domain turns workers.dev off by default; keep the old links up.
     workersDev: true,
+    // Left unset, a deploy turns Preview URLs on with workers.dev, and the next
+    // one then refuses to overwrite them as a dashboard change. Off: previews
+    // would share the live database and objects, and Durable Object Workers
+    // get none anyway.
+    previewUrls: false,
     assets: {
       notFoundHandling: 'single-page-application',
       // Every request, files of the game included, so that workers.dev can
