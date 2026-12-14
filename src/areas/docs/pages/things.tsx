@@ -7,6 +7,7 @@ import {
   type RecipeDef,
 } from '../../../sim/defs/buildings';
 import {RANK_BONUS, SPEAR_VS_MOUNTED} from '../../../sim/defs/combat';
+import {FOOD_GOODS} from '../../../sim/defs/economy';
 import {GOOD_DEFS, goodDef, goodEntries} from '../../../sim/defs/goods';
 import {BUY_PRICE_FACTOR} from '../../../sim/defs/market';
 import {GUILD_CRAFTED_BONUS} from '../../../sim/defs/policies';
@@ -25,7 +26,12 @@ import type {
   UnitTypeId,
 } from '../../../sim/ids/types';
 import * as U from '../../../sim/ids/unitTypeIdEnum.ts';
-import {TIER_NAMES, footprintWords, siteWords} from '../../../ui/buildLock';
+import {
+  POLICY_NAMES,
+  TIER_NAMES,
+  footprintWords,
+  siteWords,
+} from '../../../ui/buildLock';
 import {GoodIcon} from '../../../ui/icons';
 import {
   CHARGE_WORDS,
@@ -49,6 +55,7 @@ import {
   tierNumeral,
 } from '../components';
 import {
+  AND,
   ARMOURIES,
   SOURCES,
   USES,
@@ -336,7 +343,12 @@ export function BuildingPage(props: {id: BuildingTypeId}): JSX.Element {
           {label: 'Worker', value: workerFact(def)},
           def.store !== 'none' && {
             label: 'Stores',
-            value: def.store === 'all' ? 'every good' : 'rice and fish',
+            value:
+              def.store === 'all'
+                ? 'every good'
+                : AND.format(
+                    FOOD_GOODS.map(g => goodDef(g).name.toLowerCase()),
+                  ),
           },
           military && {label: 'Hit points', value: String(def.hp)},
           def.garrison > 0 && {
@@ -368,7 +380,7 @@ export function BuildingPage(props: {id: BuildingTypeId}): JSX.Element {
             label: 'Needs',
             value: (
               <DocLink href={topicHref('policies')}>
-                the warrior-class policy
+                the {POLICY_NAMES[def.requiresPolicy].toLowerCase()} policy
               </DocLink>
             ),
           },

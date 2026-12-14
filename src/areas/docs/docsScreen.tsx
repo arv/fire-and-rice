@@ -307,6 +307,13 @@ export function mountDocs(): {dispose(): void; onRouteChange(): void} {
   };
   showAnchor();
   revealEntry();
+  /** A move within the page is the browser's (app/router.ts leaves it be),
+   * which scrolls to a place but, back to none, restores only the window's
+   * scroll, not the guide's: the page's top is put back here. */
+  const onHash = (): void => {
+    if (!showAnchor()) root.scrollTop = 0;
+  };
+  window.addEventListener('hashchange', onHash);
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   /** The page turn still running, if any: the guide's leaving cuts it. */
   let turning: ViewTransition | null = null;
@@ -322,9 +329,11 @@ export function mountDocs(): {dispose(): void; onRouteChange(): void} {
           setRoute(parseDocsPath(location.pathname));
         }
         retitle();
-        if (!showAnchor() && location.pathname !== lastPath) {
+        if (!showAnchor()) {
           root.scrollTop = 0;
-          focus(root.querySelector('main h1'));
+          if (location.pathname !== lastPath) {
+            focus(root.querySelector('main h1'));
+          }
         }
         lastPath = location.pathname;
         revealEntry();
@@ -347,6 +356,7 @@ export function mountDocs(): {dispose(): void; onRouteChange(): void} {
       }
     },
     dispose(): void {
+      window.removeEventListener('hashchange', onHash);
       turning?.skipTransition();
       disposeApp();
       disposePictures();

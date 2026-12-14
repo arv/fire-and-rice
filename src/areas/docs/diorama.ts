@@ -48,6 +48,8 @@ export class Diorama {
     if (this.#visible) this.#run();
   });
   #sized = new ResizeObserver(() => {
+    // Away, the context is drawn again when it comes back (onContextLoss).
+    if (this.#lost) return;
     this.#showing?.view.resize();
     this.#draw(performance.now(), true);
   });

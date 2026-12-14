@@ -107,6 +107,7 @@ import {
   tierNumeral,
 } from '../components';
 import {
+  AND,
   damagePerMinute,
   fmtTicks,
   percent,
@@ -122,9 +123,6 @@ const TIERS: readonly TierId[] = [Tier.village, Tier.domain, Tier.province];
 const List = (props: {children: JSX.Element}): JSX.Element => (
   <span class="list">{props.children}</span>
 );
-
-/** A list in prose: "a, b and c". */
-const AND = new Intl.ListFormat('en', {type: 'conjunction'});
 
 /* -------------------------------------------------------------------- tiers */
 
