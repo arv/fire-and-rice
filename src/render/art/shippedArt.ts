@@ -6,6 +6,7 @@
  * This is in the page's first script, so that the download starts with the
  * page and not after the match's code; it must stay small.
  */
+import {claimBuildArt, pruneKeptArt} from '../../app/artCache.ts';
 import type {ArtMessage} from './artWorker.ts';
 
 type Part = 'pack' | 'low' | 'rest' | 'atlas';
@@ -84,9 +85,13 @@ export function fetchShippedArt(whole = false): ArrivingArt {
     const {fetched, tell} = told();
     return [after.then(() => unpacked(names[part], tell)), fetched];
   };
+  // This build's claim on the kept copies, made before any is kept
+  // (artCache.ts): a moment's wait, a cache lookup, before the downloads.
+  const build = claimBuildArt();
+  const claimed = build?.claimed ?? Promise.resolve();
   const first = told();
-  const pack = unpacked(names.pack, first.tell);
-  const small = unpacked(names.low);
+  const pack = claimed.then(() => unpacked(names.pack, first.tell));
+  const small = claimed.then(() => unpacked(names.low));
   const [rest, restFetched] = next(
     'rest',
     whole ? Promise.resolve() : first.fetched,
@@ -97,6 +102,13 @@ export function fetchShippedArt(whole = false): ArrivingArt {
   );
   // Each may fail before anyone asks for it; who does is told then.
   for (const file of [pack, small, rest, atlas]) file.catch(() => undefined);
+  // Once this build's art is all kept, an earlier build's is let go (never
+  // a later one's). The interface's file (uiArt.ts) is this build's too.
+  if (build) {
+    void Promise.all([pack, small, rest, atlas, claimed])
+      .then(() => pruneKeptArt(build.own, build.built, build.since))
+      .catch(() => undefined);
+  }
   arriving = {pack, small, rest, whole: atlas};
   return arriving;
 }

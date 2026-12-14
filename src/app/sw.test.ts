@@ -85,6 +85,13 @@ describe('the service worker', () => {
     expect(sw.fetched).not.toHaveBeenCalled();
   });
 
+  it('answers a page of the guide offline, as every page is the one document', async () => {
+    const sw = await serviceWorker(HOME, () => new Response('<!doctype html>'));
+    const served = await sw.answer('/docs/buildings/smithy', 'navigate')!;
+    expect(await served.text()).toBe('<!doctype html>');
+    expect(sw.fetched).not.toHaveBeenCalled();
+  });
+
   it('answers a page load with a document the browser accepts, though the host redirected it', async () => {
     // Cloudflare answers the precache's /index.html with a redirect to /,
     // and a redirected response to a navigation fails it: ERR_FAILED.

@@ -8,6 +8,8 @@
  * and for a page that never has them.
  */
 
+import {claimBuildArt, readKeptArt} from '../app/artCache.ts';
+
 declare const __UI_ART__: string;
 
 /** A build's file under /art/ (build/shipArtPlugin.ts), or the dev server's
@@ -59,15 +61,26 @@ async function pictureUrl(picture: UiPicture): Promise<string> {
  * page. They are ornament: without them the interface wears its stand-ins,
  * so a failure is only logged. */
 export async function loadUiArt(): Promise<void> {
-  try {
-    const response = await fetch(FILE);
+  const read = async (response: Response): Promise<UiPicture[]> => {
     if (!response.ok || !response.body) {
       throw new Error(`${response.status}`);
     }
     const inflated = await new Response(
       response.body.pipeThrough(new DecompressionStream('deflate')),
     ).arrayBuffer();
-    for (const picture of parseUiArt(new Uint8Array(inflated))) {
+    return parseUiArt(new Uint8Array(inflated));
+  };
+  try {
+    // A build's file is named by its bytes, and kept for play offline
+    // (artCache.ts), a kept copy that will not read let go, once the build
+    // has claimed the kept art; the dev server's is not, and would go stale.
+    const build = typeof __UI_ART__ === 'string' ? claimBuildArt() : null;
+    await build?.claimed;
+    const pictures =
+      typeof __UI_ART__ === 'string'
+        ? await readKeptArt(FILE, art => read(art.response))
+        : await read(await fetch(FILE));
+    for (const picture of pictures) {
       document.documentElement.style.setProperty(
         `--art-${picture.name}`,
         `url(${await pictureUrl(picture)})`,

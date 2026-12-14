@@ -21,6 +21,7 @@
  * off none of this runs and no shader differs.
  */
 import * as THREE from 'three';
+import {compileAsync} from './compileAsync.ts';
 import {
   SCREEN_GRADE_APPLY,
   SCREEN_GRADE_HEAD,
@@ -493,8 +494,8 @@ interface Line {
   hull: THREE.Mesh;
   /** Drawn only while the eye is near (a crowd's lines are cut first). */
   crowd: boolean;
-  /** Settles once its program is compiled: three asks after a material until
-   * then, and one disposed before would throw. */
+  /** Settles once its program is compiled, or gone with a lost context
+   * (compileAsync.ts); the line is disposed only then. */
   compiled: Promise<unknown>;
 }
 
@@ -518,7 +519,7 @@ export interface PrintLookInit {
   scene: THREE.Scene;
   renderer: THREE.WebGLRenderer;
   camera: THREE.PerspectiveCamera;
-  /** The menu's backdrop (the dusk, a stream, heavy paper) or a match (a
+  /** The menu's backdrop (the dusk, heavy paper) or a match (a
    * day, and every other mark left readable). */
   mode?: PrintMode;
   /** What is drawn with an ink line round each of its meshes. */
@@ -530,8 +531,6 @@ export interface PrintLookInit {
   distance?: () => number;
   /** The lights, so that the steps fall alike in any season and weather. */
   lights?: {sun: THREE.DirectionalLight; sky: THREE.HemisphereLight};
-  /** The ground's height at a point, in tiles, for the stream laid on it. */
-  height(x: number, z: number): number;
   /** The match's grade across the screen (screenGrade.ts), for the sky,
    * which no lit material draws. The paper is left out: it only multiplies,
    * by nearly 1. */
@@ -641,49 +640,11 @@ void main() {
   gl_FragColor = vec4( paper, 1.0 );
 }`;
 
-/** A stream across the foreground: a view-only ribbon laid on the ground,
- * not part of any map. Deep indigo, paler at the banks, with ripple lines
- * drawn along it and an ink line on each bank. */
-const STREAM_VERTEX = /* glsl */ `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
-}`;
-const STREAM_FRAGMENT = /* glsl */ `
-varying vec2 vUv;
-${NOISE}
-void main() {
-  float side = abs( vUv.x - 0.5 ) * 2.0;
-  float v = vUv.y;
-  vec3 deep = vec3( 0.025, 0.07, 0.2 );
-  vec3 shallow = vec3( 0.1, 0.24, 0.45 );
-  vec3 col = mix( deep, shallow, smoothstep( 0.05, 0.95, side + 0.25 * ( vnoise( vec2( v * 0.8, vUv.x * 3.0 ) ) - 0.5 ) ) );
-  float w = sin( v * 8.0 + 2.6 * sin( vUv.x * 7.0 + v * 1.1 ) + 4.0 * vnoise( vec2( v * 0.5, 1.0 ) ) );
-  float line = smoothstep( 0.78, 0.84, w ) * ( 1.0 - smoothstep( 0.72, 0.92, side ) ) * smoothstep( 0.35, 0.6, vnoise( vec2( v * 1.7, vUv.x * 5.0 ) ) );
-  col = mix( col, vec3( 0.75, 0.72, 0.6 ), line );
-  col = mix( col, vec3( 0.012, 0.012, 0.04 ), smoothstep( 0.84, 0.9, side ) );
-  gl_FragColor = vec4( col, 1.0 - smoothstep( 0.95, 1.0, side ) );
-  #include <colorspace_fragment>
-}`;
-
-/** Where the stream goes: points on the screen, in NDC, from far to near. */
-const STREAM_WAY: readonly [number, number][] = [
-  [-1.25, -0.4],
-  [-0.95, -0.47],
-  [-0.7, -0.58],
-  [-0.62, -0.72],
-  [-0.72, -0.86],
-  [-0.66, -1.05],
-  [-0.55, -1.4],
-];
-
 export function printLook(init: PrintLookInit): PrintLook {
   const {scene, renderer, camera, inked} = init;
   const game = init.mode === 'game';
   const palette = game ? {...INK, ...DAYLIGHT} : INK;
   const crowd = init.crowd ?? [];
-  const height = (x: number, z: number): number => init.height(x, z);
   const u = makeUniforms(game ? 'game' : 'menu');
   if (import.meta.env.DEV) Object.assign(globalThis, {__print: u});
   const taught = new Map<THREE.Material, ReturnType<typeof printed>>();
@@ -772,7 +733,7 @@ export function printLook(init: PrintLookInit): PrintLook {
       hull: mesh,
       crowd: far,
       // Compiled as it appears, side by side, not at its first frame.
-      compiled: renderer.compileAsync(mesh, camera, scene).catch(() => {}),
+      compiled: compileAsync(renderer, mesh, camera, scene),
     });
   };
 
@@ -878,94 +839,12 @@ export function printLook(init: PrintLookInit): PrintLook {
   paper.renderOrder = 1000;
   scene.add(paper);
 
-  // The stream: its shader is compiled with the rest; its ribbon is laid on
-  // the ground under the screen's own points whenever the window's shape
-  // changes.
-  const stream = new THREE.Mesh(
-    new THREE.BufferGeometry(),
-    new THREE.ShaderMaterial({
-      vertexShader: STREAM_VERTEX,
-      fragmentShader: STREAM_FRAGMENT,
-      transparent: true,
-      depthWrite: false,
-      fog: false,
-      toneMapped: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
-    }),
-  );
-  stream.frustumCulled = false;
-  stream.renderOrder = 1;
-  // Only the menu's village has a stream laid across it.
-  if (!game) scene.add(stream);
-  let streamAspect = 0;
-  const layStream = (): void => {
-    camera.updateMatrixWorld();
-    const hit = new THREE.Vector3();
-    const way = new THREE.Vector3();
-    let level: number | null = null;
-    const points = STREAM_WAY.map(([x, y]) => {
-      hit.set(x, y, 0.5).unproject(camera);
-      way.copy(hit).sub(camera.position).normalize();
-      // Over the ground a little under the eye's own level.
-      level ??= height(
-        camera.position.x + way.x * 8,
-        camera.position.z + way.z * 8,
-      );
-      const t = (level - camera.position.y) / way.y;
-      return new THREE.Vector3(
-        camera.position.x + way.x * t,
-        level,
-        camera.position.z + way.z * t,
-      );
-    });
-    const curve = new THREE.CatmullRomCurve3(points, false, 'catmullrom', 0.5);
-    const rows = 90;
-    const position: number[] = [];
-    const uv: number[] = [];
-    const index: number[] = [];
-    let along = 0;
-    let last: THREE.Vector3 | null = null;
-    for (let i = 0; i <= rows; i++) {
-      const at = curve.getPoint(i / rows);
-      const tangent = curve.getTangent(i / rows);
-      if (last) along += at.distanceTo(last);
-      last = at;
-      // Wider as it nears the eye, as the print draws it.
-      const half = 0.2 + 0.28 * (i / rows);
-      for (const side of [-1, 1]) {
-        const x = at.x + -tangent.z * half * side;
-        const z = at.z + tangent.x * half * side;
-        position.push(x, height(x, z) + 0.05, z);
-        uv.push(side < 0 ? 0 : 1, along);
-      }
-      if (i < rows) {
-        const k = i * 2;
-        index.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
-      }
-    }
-    stream.geometry.dispose();
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute(
-      'position',
-      new THREE.Float32BufferAttribute(position, 3),
-    );
-    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    geometry.setIndex(index);
-    stream.geometry = geometry;
-  };
-
   const corner = new THREE.Vector3();
   let frames = 0;
   scan();
   return {
     scan,
     frame(nowMs) {
-      if (!game && Math.abs(camera.aspect - streamAspect) > 0.01) {
-        streamAspect = camera.aspect;
-        layStream();
-      }
       // Materials made since: a view may add a layer's meshes late.
       if (frames++ % (game ? 12 : 2) === 1) scan();
       clock.value = nowMs / 1000;
@@ -1060,9 +939,7 @@ export function printLook(init: PrintLookInit): PrintLook {
       for (const material of taught.keys()) unteach(material, self);
       taught.clear();
       for (const line of lines) free(line);
-      scene.remove(lineGroup, sky, paper, stream);
-      stream.geometry.dispose();
-      (stream.material as THREE.Material).dispose();
+      scene.remove(lineGroup, sky, paper);
       sky.geometry.dispose();
       (sky.material as THREE.Material).dispose();
       paper.geometry.dispose();

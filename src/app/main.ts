@@ -98,6 +98,11 @@ function screenKey(): string {
   if (location.pathname === '/all-replays') {
     return `all-replays:${location.search}`;
   }
+  // The guide is one screen whatever page of it is open: a link inside it
+  // turns the page in place (Screen.onRouteChange).
+  if (location.pathname === '/docs' || location.pathname.startsWith('/docs/')) {
+    return 'docs';
+  }
   const params = new URLSearchParams(location.search);
   if (params.has('editor')) return 'editor';
   return gameChosen(params) ? `match:${location.search}` : 'menu';
@@ -207,7 +212,7 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
   const launchParams = new URLSearchParams(location.search);
   // Neither the editor nor the shelf draws a match: what the menu got ready
   // for one goes, graphics context and all.
-  if (key === 'editor' || key.startsWith('all-replays:')) {
+  if (key === 'editor' || key === 'docs' || key.startsWith('all-replays:')) {
     matchChunk?.coolMatch();
   }
   if (key === 'editor') {
@@ -215,6 +220,16 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
     present(
       await mountEditor(document.getElementById('canvas') as HTMLCanvasElement),
     );
+    return;
+  }
+  if (key === 'docs') {
+    const {mountDocs} = await import('../areas/docs/docsScreen');
+    const guide = mountDocs();
+    present({
+      key,
+      dispose: () => guide.dispose(),
+      onRouteChange: () => guide.onRouteChange(),
+    });
     return;
   }
   if (key.startsWith('all-replays:')) {
@@ -498,7 +513,8 @@ async function boot(): Promise<void> {
   installCursors(document.documentElement);
   // Right-click gives orders, and long-press will be a command gesture.
   document.addEventListener('contextmenu', e => {
-    if (!isTextEntry(e.target)) e.preventDefault();
+    // The guide is a page to read, whose links can be copied or opened apart.
+    if (!isTextEntry(e.target) && current?.key !== 'docs') e.preventDefault();
   });
   // Alt+Enter is for every screen, so no one screen binds it.
   bindFullscreenKeys(window, document);

@@ -18,6 +18,7 @@ import {Fords} from './bridge.ts';
 import {Buildings} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {setCloudTime} from './cloudShade.ts';
+import {compileAsync} from './compileAsync.ts';
 import {OverlayLayer} from './debugOverlay.ts';
 import {floorUnder} from './floor.ts';
 import {Fog} from './fog.ts';
@@ -27,7 +28,7 @@ import {GoodsLayer} from './goodsLayer.ts';
 import {GrassField} from './grassField.ts';
 import {Ground} from './ground.ts';
 import {Heaps} from './heaps.ts';
-import {heightAt, rayGround} from './heights.ts';
+import {rayGround} from './heights.ts';
 import {Markers} from './markers.ts';
 import {
   EVENING,
@@ -438,7 +439,6 @@ export function createMatchView(
         crowd: menuPrint ? [] : [goods.group, people.group, wildArt.group],
         distance: () => camera.distance,
         lights: {sun, sky},
-        height: (x, z) => heightAt(world.map, x, z),
         grade: fog.uniforms,
       })
     : null;
@@ -462,14 +462,14 @@ export function createMatchView(
       group: THREE.Object3D,
       name: string,
     ): Promise<void> => {
-      await renderer.compileAsync(group, camera.three, scene);
+      await compileAsync(renderer, group, camera.three, scene);
       mark(name);
       init.onProgress?.(++done);
     };
     await Promise.all([
       compiled(buildingArt.group, 'compile-buildings'),
       compiled(peopleArt.group, 'compile-people'),
-      renderer.compileAsync(wildArt.group, camera.three, scene),
+      compileAsync(renderer, wildArt.group, camera.three, scene),
       compiled(landscape.group, 'compile-landscape'),
       art.ready,
     ]);
@@ -1128,7 +1128,7 @@ export function createMatchView(
     holds,
     compile: async () => {
       printed?.scan();
-      await renderer.compileAsync(scene, camera.three);
+      await compileAsync(renderer, scene, camera.three);
     },
     release(next) {
       // A dispose is heard by every renderer that uploaded the thing, so what

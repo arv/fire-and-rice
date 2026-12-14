@@ -2,7 +2,8 @@
  * The tea ceremony (hand-off sections 4 and 11): a tea house that has used
  * up one tea earns its seat prestige, and raises a samurai by a rank, from 2
  * to 3 or from 3 to 4, in the nearest military building that holds one who
- * can rise. With nobody to raise, the prestige is earned all the same.
+ * can rise. With nobody to raise, or while the seat owes its soldiers rice
+ * (stipendArrears.ts), the prestige is earned all the same.
  *
  * Winning reads `player.prestige`; what a rank 4 samurai is worth and the
  * countdown are not this file's.
@@ -14,6 +15,7 @@ import * as Event from '../ids/eventKindEnum.ts';
 import {emit, type Building, type Unit, type World} from '../world.ts';
 import {garrisonOf, isMilitary} from './garrisons.ts';
 import {promote} from './ranks.ts';
+import {isUnpaid} from './stipendArrears.ts';
 
 /** The samurai a ceremony at this tea house would raise now, and the
  * building that holds him: of that building's, the lowest rank, and of those
@@ -39,7 +41,9 @@ export function honoree(
 export function holdCeremony(world: World, house: Building): void {
   const player = world.players[house.owner]!;
   player.prestige += PRESTIGE_PER_CEREMONY;
-  const found = honoree(world, house);
+  const found = isUnpaid(world, house.owner)
+    ? undefined
+    : honoree(world, house);
   if (found) promote(found.samurai);
   const at = footprintCentre(footprintOf(found?.at ?? house));
   emit(world, {

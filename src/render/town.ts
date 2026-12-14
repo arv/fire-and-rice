@@ -1113,3 +1113,30 @@ export function townCargo(town: Town): Cargo[] {
   }
   return out;
 }
+
+/** Somebody standing about at a place in tiles, facing the camera: for a
+ * picture that wants a kind of unit to look at (areas/docs/scene.ts). */
+export function standAt(
+  town: Town,
+  kind: UnitTypeId,
+  x: number,
+  y: number,
+): void {
+  town.units.push({
+    id: town.units.reduce((top, u) => Math.max(top, u.id), 0) + 1,
+    kind,
+    owner: 0,
+    role: 'idler',
+    route: null,
+    s: 0,
+    speed: 0,
+    wait: 0,
+    doing: WALKING,
+    aside: 0,
+    x,
+    y,
+    lane: 0,
+    good: NO_GOOD,
+    count: 0,
+  });
+}

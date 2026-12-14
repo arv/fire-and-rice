@@ -33,7 +33,7 @@ const isAsset = (f: string): boolean =>
 
 /** Never worth a place in the cache: licence texts and sourcemaps are
  * developer-facing, and nothing offline reads them. The finished art is far too
- * big to fetch ahead; the browser keeps it as it keeps any file. Cloudflare
+ * big to fetch ahead, and the page keeps it itself (src/app/artCache.ts). Cloudflare
  * reads _headers and _redirects as its own settings and never serves them,
  * so fetching one fails the all-or-nothing shell install. */
 const SKIP = /\.(map|txt)$|^\/art\/|^\/_(headers|redirects)$/;

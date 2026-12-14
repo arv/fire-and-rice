@@ -411,6 +411,12 @@
 
     @media (width < 820px) {
       align-items: center;
+      /* The column runs under the corner's keys (.corner): the name starts
+         below them, not behind them. */
+      padding-top: max(
+        clamp(24px, 7vh, 72px),
+        calc(max(var(--corner, 16px), var(--safe-top)) + 56px)
+      );
     }
 
     > * {
@@ -611,12 +617,16 @@
     }
   }
 
+  /* The places beside the three ways to play, alike in width, each name on
+     one line. On the narrowest phones a name wider than its third takes the
+     room it needs and the others share the rest. */
   .tools {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(max-content, 1fr));
     gap: 10px;
 
     button {
-      flex: 1;
+      white-space: nowrap;
     }
   }
 

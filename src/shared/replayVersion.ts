@@ -180,7 +180,11 @@
  * tree or other node stands on it or at its ends, and no sapling is
  * planted within three tiles of one.
  *
+ * 147: a tea ceremony raises nobody while its seat owes its soldiers rice,
+ * as sake already did not; the prestige is earned all the same (Erik,
+ * 2026-12-14).
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 146;
+export const REPLAY_VERSION = 147;

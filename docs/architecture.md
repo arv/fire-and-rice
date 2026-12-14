@@ -249,8 +249,8 @@ they actually stepped; victory is judged before the dead are removed.
 | `src/render` | three.js scene fed only by SAB rows and structural snaps. Interpolates between publishes on its own rAF clock; dresses KayKit rigs at runtime; owns the look of fog, not the rule. | `renderer.ts` · `sceneSync.ts` · `buildingSync.ts` · `characters.ts` · `assets.ts` · `fogOfWar.ts` · `cameraRig.ts` |
 | `src/ui` | Solid.js HUD, start menu, War Council lobby, tech tree, minimap, admin panel. Main-thread state lives in `store.ts` signals that worker updates write into. | `Hud.tsx` · `MenuApp.tsx` · `signpost/` · `store.ts` · `SelectionPanel.tsx` · `TechTreePanel.tsx` · `icons.tsx` |
 | `src/input` | Pointer, keyboard and touch into commands and selection: band select, control groups, edge scroll, order modes, long-press move on touch. | `controls.ts` · `picking.ts` · `keyboard.ts` · `groups.ts` · `edgeScroll.ts` |
-| `src/app` | Boot, the in-place router (Navigation API), per-screen chunks, the two workers and the `SimHost` seam, saves and replays in OPFS, service worker, GPU-loss recovery. | `main.ts` · `router.ts` · `matchScreen.ts` · `simHost.ts` · `simWorker.ts` · `netWorker.ts` · `saveStore.ts` · `replay.ts` |
-| `src/editor` · `src/areas` | The map editor screen (brushes, symmetry, play-test) and the field guide at `/docs`, a wiki generated over the game's own defs with one shared WebGL preview context. | `editor/editorScreen.ts` · `editor/editorMap.ts` · `areas/docs/docsScreen.tsx` · `areas/docs/preview/hub.ts` |
+| `src/app` | Boot, the in-place router (Navigation API), per-screen chunks, the two workers and the `SimHost` seam, saves and replays in OPFS, service worker, the finished art kept for play offline (`artCache.ts`), GPU-loss recovery. | `main.ts` · `router.ts` · `matchScreen.ts` · `simHost.ts` · `simWorker.ts` · `netWorker.ts` · `saveStore.ts` · `replay.ts` |
+| `src/editor` · `src/areas` | The map editor screen (brushes, symmetry, play-test) and the guide at `/docs`, a civilopedia generated over the game's own defs. | `editor/editorScreen.ts` · `editor/editorMap.ts` · `areas/docs/docsScreen.tsx` · `areas/docs/data.ts` |
 | `src/protocol` | The shapes both owners speak: the SAB layout and its seqlock, World-to-wire snapshots, the worker message union, the binary state and command encoding, lobby config, the chat sanitizer. | `sabLayout.ts` · `snapshot.ts` · `messages.ts` · `state.ts` · `lobby.ts` · `chat.ts` |
 | `src/net` | Client-side movement prediction for the player's own units across the round trip, and the lobby WebSocket client. | `predict.ts` · `lobbyClient.ts` |
 | `src/ai` | What steers a brain: the whitelisted advice contract, the posture rule, and the fog-honest summary a seat is allowed to reason from. The LLM strategist that once sat here was retired after the bake-off; the seam stayed. | `advice.ts` · `posture.ts` · `summary.ts` · `archetype.ts` |
@@ -320,9 +320,16 @@ they actually stepped; victory is judged before the dead are removed.
 - **`src/editor`** — the in-game map editor: brushes, symmetry, naturalize,
   a play-area overlay and a play-test that boots a real World from the
   painted map.
-- **`src/areas/docs`** — the field guide at `/docs`, a wiki rendered from
-  the same defs the sim runs on, with live 3D previews in one shared WebGL
-  context.
+- **`src/areas/docs`** — the guide at `/docs`, a civilopedia rendered from
+  the same defs the sim runs on. Every figure and cross-reference is read
+  from the defs, and where a tooltip already states a rule the guide uses
+  its sentence (`ui/tooltipText.ts`). The rest is written by hand: the
+  How it works pages' prose around those figures (`pages/topics.tsx`),
+  which must be edited with the rule it describes, and each entry's
+  historical context (`history.ts`).
+  Building and unit pages head with a live picture drawn by the match view
+  on a made-up town (`scene.ts`, `render/town.ts`); one canvas serves the
+  whole guide and hands its renderer from page to page (`diorama.ts`).
 
 The other files in this directory are feature plans, each marked with its
 status at the top: AI robustness, the campaign tutorial, the research tree
