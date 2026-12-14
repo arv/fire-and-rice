@@ -521,6 +521,30 @@ describe('another tab of this browser', () => {
     expect(a.view.viewSettings().look).toBe('float');
   });
 
+  it('sends what a tab that closed before its sync left owed', async () => {
+    vi.useFakeTimers();
+    const {server, local, a, b} = await tabs();
+    a.sync.startSync();
+    await vi.advanceTimersByTimeAsync(0);
+    server.asked = [];
+    // B changes a setting and wins a mission, then closes before it syncs.
+    b.view.changeViewSettings({look: 'print'});
+    b.campaign.markMissionComplete('valley');
+    a.storage(`u:k1:sync-dirty:${VIEW}`);
+    a.storage('u:k1:sync-won:valley');
+    await vi.advanceTimersByTimeAsync(a.sync.SYNC_AFTER_MS);
+    expect(JSON.parse(server.settings.get(VIEW)!)).toMatchObject({
+      look: 'print',
+    });
+    expect(server.missions.has('valley')).toBe(true);
+    // A mark taken away (another tab's sync) asks for nothing.
+    server.asked = [];
+    local.removeItem('u:k1:sync-won:valley');
+    a.storage('u:k1:sync-won:valley');
+    await vi.advanceTimersByTimeAsync(a.sync.SYNC_AFTER_MS);
+    expect(server.asked).toEqual([]);
+  });
+
   it('puts back a value still owed where another tab removed the setting', async () => {
     const {local, a, b} = await tabs();
     b.view.changeViewSettings({look: 'print'});

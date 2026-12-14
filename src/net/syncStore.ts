@@ -58,6 +58,16 @@ function heard(e: StorageEvent): void {
   if (e.storageArea !== local) return;
   for (const [key, follow] of otherTabWatchers)
     if (e.key === null || e.key === key) follow();
+  // A mark another tab set is owed by this one too: that tab may close
+  // before it syncs.
+  if (
+    e.key !== null &&
+    (e.key.startsWith(accountKey(DIRTY)) ||
+      e.key.startsWith(accountKey(QUEUED))) &&
+    activeAccountId() !== null &&
+    stashGet('local', e.key) !== null
+  )
+    changed();
 }
 
 /**
