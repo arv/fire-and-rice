@@ -58,6 +58,16 @@ CREATE TABLE names (
   held_until INTEGER                      -- NULL for the current name
 );
 
+-- Relay sockets still to be closed, written in the same batch that ends a
+-- session (sign-out) or an account (deletion), and deleted only once the
+-- relay confirms the close. The cron pass retries whatever is left.
+CREATE TABLE revocations (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL,               -- no foreign key: it outlives the user row
+  session    TEXT,                        -- sessions.id, or NULL for every session of the user
+  created_at INTEGER NOT NULL
+);
+
 -- A first Google sign-in that has not chosen a name yet. The user row is made
 -- only when the name is, so every user has one. Rows expire after 30 min.
 CREATE TABLE signups (
@@ -83,6 +93,7 @@ CREATE TABLE credentials (
 -- The cookie holds a random token; only its SHA-256 is stored.
 CREATE TABLE sessions (
   token_hash   TEXT PRIMARY KEY,
+  id           TEXT NOT NULL UNIQUE,      -- random, not secret: names the session to the relay
   user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created_at   INTEGER NOT NULL,
   expires_at   INTEGER NOT NULL
@@ -128,6 +139,25 @@ Only Google's `sub` (a stable account number) is stored, not the email
 address or the Google name.
 
 ## Signing in with Google
+
+**The service worker steps aside.** Today `src/app/sw.js` answers every
+page navigation with the cached app shell. `/auth/*` navigations must
+reach the Worker, so the worker's fetch handler returns early for
+`/auth/` paths, as it already does for `/art/`, and never caches them. The
+name form after a first sign-in is an ordinary page of the app (the callback
+redirects to `/?signup`), and `/api/*` calls are plain fetches that also
+pass through uncached.
+
+**The Worker runs first for them.** Static assets are served before the
+Worker unless a path is listed in `runWorkerFirst` in
+`server/cloudflare.config.ts`, which today lists only `/relay`, `/relay/*`
+and `/health`. Login adds `/auth/*` and `/api/*` there, and
+`server/worker/index.ts` dispatches them to the auth and API handlers
+before its fall-through to `ASSETS`; an unknown `/api/*` path answers 404
+JSON, never the app shell. `/api/all-replays` stays reserved for the
+anonymous replay shelf (`src/app/replayUpload.ts`, `server/src/replayApi.ts`),
+which ran on Railway and has no Cloudflare route yet; the account routes
+must not take it over.
 
 Server-side OAuth 2.0 authorization-code flow with PKCE, all in the Worker:
 
@@ -191,19 +221,36 @@ device".)
 One small module, the active-account store, owns this choice: it knows
 which account is active (or none) and hands every storage user its key
 prefix and OPFS directories. The settings modules, campaign progress, the
-save and replay stores, the seat stash, and the short-lived stores (the
+save and replay stores, the map editor's drafts and slots
+(`serf-editor-draft`, `serf-editor-maps`, `serf-editor-draft-slot` in
+`src/editor/storage.ts`), the seat stash, and the short-lived stores (the
 `serf-load-pending` sessionStorage handoff and the `replay-scratch` OPFS
 directory) all go through it instead of naming fixed keys. A switch also
 clears the short-lived stores, so a world carried across a reload never
 lands in the next account.
 
+**Boot knows the account before anything reads storage.** The settings
+modules read localStorage as soon as they load, before `/api/me` could
+answer. So the active account is also kept in a plain localStorage key,
+`active-account` (the user id, or absent for a guest), written at sign-in
+and cleared at sign-out. The page's entry module reads it synchronously and
+sets up the active-account store before it imports any module that touches
+storage. `/api/me` then confirms it; if the server's account differs (the
+session expired, or another tab switched), the entry clears or rewrites the
+key and reloads before anything is synced.
+
 Signing in and signing out reload the page, so every module starts fresh
 from the new account's data and no live value from the old one survives.
 The session cookie is shared by every tab, so the switch is broadcast on a
-`BroadcastChannel` and every other open tab reloads too. As a second guard,
-the sync module asks `GET /api/me` before each sync and stops if the
-account there is not the owner of its local store; so a tab that missed the
-broadcast still never uploads one account's data under another's session.
+`BroadcastChannel` and every other open tab reloads too.
+
+The real guard is on the server. Every sync request, reading or writing,
+carries an `X-Account` header naming the account that owns the local store
+it came from. The server compares it with the account of the session cookie
+on that same request and refuses it (409) if they differ; the client then
+stops syncing and reloads. So a tab that missed the broadcast, or raced a
+sign-in in another tab, can never send one account's data under another's
+session, because the check and the write are the same request.
 
 The relay's rejoin token (`sengoku-seat`, `src/net/lobbyClient.ts`) is
 account data too: it lives under the same prefix, so one account never sees
@@ -263,7 +310,9 @@ an account's seat).
 `files` row is the record of every byte in R2, and it is written before the
 bytes, so R2 never holds an object D1 does not know about:
 
-0. **Check the request.** The declared size must be a whole number from 1
+0. **Check the request.** `kind` must be `save` or `replay` and `id` a
+   lowercase UUID, on every file route (list, download, upload, delete);
+   anything else answers 404 before D1 or R2 is touched. The declared size must be a whole number from 1
    to 500 MB, and the hash 64 hex digits; anything else is refused before D1
    is touched. An account may hold at most 2,000 rows of each kind,
    tombstones included, and uploads are rate-limited per account, so tiny
@@ -271,7 +320,7 @@ bytes, so R2 never holds an object D1 does not know about:
 1. **Reserve.** One D1 batch inserts the row as `uploading` and adds its
    declared size to `used_bytes`, but only if the new total stays within
    500 MB and the user is not being deleted. If a row with that id already
-   exists, nothing is reserved: `ready` answers "already have it",
+   exists, nothing is reserved: `ready` answers "already have it" only if its stored hash and size equal the declared ones, and "conflict" (the device gives its file a new id) otherwise;
    `uploading` answers "busy, try later", and `deleting` or `deleted`
    answers "deleted". If no row was written for lack of room, the upload is
    refused and the game says so.
@@ -318,6 +367,20 @@ then reads the cookie once, when the socket opens, and knows which account sits 
 anything new. `LobbySeat` gains a `name`: the player's display name, or none
 for a guest, whom the lobby shows as "Guest".
 
+Each socket is tied to the session that opened it: the Worker passes the
+session's non-secret `sessions.id` and the user id to the lobby with the
+upgrade, and the lobby passes them on when it hands a seat to a room. So the
+relay can close one session's sockets (sign-out on one device) or all of an
+account's (deletion), without touching the account's other devices.
+
+The lobby keeps a durable index, in its own Durable Object storage, from
+session id and user id to the rooms where it seated them, written when it
+seats a player and cleared when the room ends. Closing is a fan-out: the
+lobby closes its own matching sockets, sends a close call to each room in
+the index, and confirms only when every room has confirmed. A room that has
+ended counts as confirmed. A room also refuses a `rejoin` whose session no
+longer exists in D1, so a socket that missed a close cannot come back.
+
 ## Display names
 
 - **Chosen at first sign-in**, in a short form prefilled with a suggestion
@@ -359,18 +422,26 @@ reach R2 and deleting many R2 objects can stop partway.
 1. **`DELETE /api/me`** does the quick part in one D1 batch: it sets
    `deleted_at` and deletes the account's credentials and sessions, so the
    player is signed out everywhere and no new socket can open as them. It
-   keeps the display name for now. It then asks the lobby to close every
+   keeps the display name for now, and in the same batch writes a
+   `revocations` row for the account. It then asks the lobby to close every
    relay socket of that account, in the lobby and in any room it sits in;
    each seat is left as a disconnected guest. When the lobby confirms, it
-   sets `sockets_closed_at` and only then frees the name (deletes its rows
+   deletes the `revocations` row, sets `sockets_closed_at` and only then
+   frees the name (deletes its rows
    in `names`). The player sees the account as gone. If the close fails or
    times out, the request still answers, and the cron pass below retries the
    close until it is confirmed; the name stays taken until then. So no open
-   socket can go on under a name someone else has taken. Signing out closes
-   that session's sockets the same way, retried on its next attempt.
-2. **A cron trigger** finds users with `deleted_at` set. If
-   `sockets_closed_at` is not set, it retries the socket close and frees
-   the name once it succeeds. It also waits for
+   socket can go on under a name someone else has taken.
+
+   **Signing out** works the same way: one batch deletes the session row and
+   writes a `revocations` row for that session; the lobby closes the
+   session's sockets; the row is deleted when the close is confirmed. A
+   failed close is never lost, because the row is durable and the cron pass
+   retries it.
+2. **A cron trigger** retries every `revocations` row left over, deleting
+   each once the relay confirms. It finds users with `deleted_at` set; if
+   `sockets_closed_at` is not set and their revocation is confirmed, it sets
+   it and frees the name. It also waits for
    their uploads to settle: no new upload can start (step 1 of an upload
    refuses a deleted user, and the sessions are gone), and it moves on only
    when no row is `uploading`. An upload cut short after the hour is dropped
