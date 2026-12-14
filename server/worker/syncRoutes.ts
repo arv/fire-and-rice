@@ -62,13 +62,16 @@ function segment(raw: string): string | null {
   }
 }
 
-/** The body as text, or null past `max` bytes: counted as it streams, so a
- * huge body costs no more than `max` to refuse, whatever its
- * Content-Length says. */
+/** The body as text, or null past `max` bytes. A declared Content-Length
+ * past it is refused before a byte is read (a browser declares one for
+ * every body it sends here); an undeclared length is counted as it
+ * streams, so a body is refused at most a chunk past `max`. */
 async function cappedText(
   request: Request,
   max: number,
 ): Promise<string | null> {
+  const declared = request.headers.get('content-length');
+  if (declared !== null && !(Number(declared) <= max)) return null;
   if (!request.body) return '';
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];

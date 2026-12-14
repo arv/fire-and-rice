@@ -186,6 +186,40 @@ describe('bounds', () => {
     expect(rows(db, 'settings')).toEqual([]);
   });
 
+  it('refuses a declared length past 4 KB before reading the body', async () => {
+    const {db, env, kenji} = await setUp();
+    let pulled = 0;
+    const body = new ReadableStream<Uint8Array>(
+      {
+        pull(c) {
+          pulled++;
+          c.enqueue(new TextEncoder().encode('{}'));
+          c.close();
+        },
+      },
+      // Nothing is pulled until the body is read.
+      {highWaterMark: 0},
+    );
+    const res = await accountRoute(
+      new Request(`${ORIGIN}/api/settings/${VIEW}`, {
+        method: 'PUT',
+        headers: {
+          'cookie': kenji.cookie,
+          'x-account': kenji.id,
+          'origin': ORIGIN,
+          'content-length': String(SETTING_MAX_BYTES + 1),
+        },
+        body,
+        duplex: 'half',
+      } as RequestInit),
+      env,
+      {now: T0},
+    );
+    expect(res?.status).toBe(413);
+    expect(pulled).toBe(0);
+    expect(rows(db, 'settings')).toEqual([]);
+  });
+
   it('takes a value of exactly 4 KB', async () => {
     const {env, kenji} = await setUp();
     const exact = JSON.stringify('x'.repeat(SETTING_MAX_BYTES - 2));
