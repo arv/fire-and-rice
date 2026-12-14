@@ -235,7 +235,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.smithy]: smithyWords,
   [B.granary]: () => 'Stores rice and fish. Food does not spoil here.',
   [B.sakeBrewery]: () =>
-    `${recipeOf(B.sakeBrewery)} Sake brought to a garrison raises a soldier’s rank.`,
+    `${recipeOf(B.sakeBrewery)} Sake brought to a garrison raises a soldier’s rank, but not while rice is owed.`,
   [B.stable]: () =>
     `${recipeOf(B.stable)} It keeps ${PACK_HORSES_PER_STABLE} pack horses at work (carry ${unitDef(U.packHorse).carry}), replacing any that die. The rest go to samurai.`,
   [B.scribeHouse]: () =>
