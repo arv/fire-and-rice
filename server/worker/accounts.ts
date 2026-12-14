@@ -315,9 +315,18 @@ export async function renameUser(
       .first<{key: string}>();
     if (!current) throw new Error('no such user');
     if (current.key === key) {
-      // The same name, written another way.
-      await setName.run();
-      return {ok: true, name};
+      // The same name, written another way: only while it is still the
+      // current one, or a rename that got in first would be undone here.
+      const {meta} = await db
+        .prepare(
+          `UPDATE users SET display_name = ?1 WHERE id = ?2 AND EXISTS (
+             SELECT 1 FROM names
+             WHERE name_key = ?3 AND user_id = ?2 AND held_until IS NULL)`,
+        )
+        .bind(name, userId, key)
+        .run();
+      if ((meta.changes ?? 0) === 1) return {ok: true, name};
+      continue;
     }
     try {
       await db.batch([

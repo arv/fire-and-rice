@@ -13,7 +13,13 @@
  * signing out closes them all.
  */
 import {DurableObject, exports} from 'cloudflare:workers';
-import {Relay, type Begun, type Conn, type SocketsOf} from '../src/relay.ts';
+import {
+  Relay,
+  type Begun,
+  type Conn,
+  type ConnAccount,
+  type SocketsOf,
+} from '../src/relay.ts';
 import {RoomTable, type Room} from '../src/rooms.ts';
 import {AccountRooms} from './accountRooms.ts';
 import {pickRegion, type Place} from './region.ts';
@@ -40,9 +46,15 @@ export class LobbyObject extends DurableObject<Env> {
     return this.#table.serverStats();
   }
 
-  /** An account opened a socket to a match room (the Worker says so). */
-  async enter(userId: string, route: string): Promise<void> {
-    await this.#rooms.enter(userId, route, Date.now());
+  /** An account is opening a socket to a match room (the Worker asks,
+   * before handing the socket on). Recorded first, so that a sign-out from
+   * now on reaches the room; refused for a session signed out already,
+   * whose socket then opens as a guest. */
+  async enter(account: ConnAccount, route: string): Promise<boolean> {
+    const now = Date.now();
+    if (this.#relay.signedOut(account, now)) return false;
+    await this.#rooms.enter(account.userId, route, now);
+    return true;
   }
 
   /** Close the sockets of an account, or of one session of it: here, and

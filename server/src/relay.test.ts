@@ -4,6 +4,7 @@ import {setLogSink} from './event.ts';
 import {
   MAX_CLIENT_FRAME,
   Relay,
+  SIGNED_OUT_MEMORY_MS,
   type Begun,
   type ConnAccount,
   type RelaySocket,
@@ -210,6 +211,50 @@ describe('signing out', () => {
     relay.open(sockets[2]!, client, account('u2', 's3'));
     expect(relay.closeSockets({userId: 'u1'})).toBe(2);
     expect(sockets.map(w => w.closed)).toEqual([true, true, false]);
+  });
+
+  it('opens a socket of a session closed meanwhile as a guest, for a while', () => {
+    const relay = lobby();
+    const t = 1_000_000;
+    relay.closeSockets({userId: 'u1', session: 's1'}, t);
+    // Read before the sign-out, arriving after it.
+    const lateWs = socket();
+    const late = relay.open(
+      lateWs,
+      client,
+      account('u1', 's1', 'Kenji'),
+      t + 1,
+    );
+    expect(late.account).toBeUndefined();
+    relay.message(late, JSON.stringify({t: 'create', config: {ai: 1}}));
+    expect(lateWs.said.at(-1)).toMatchObject({t: 'room'});
+    expect(
+      (lateWs.said.at(-1) as {seats: object[]}).seats[0],
+    ).not.toHaveProperty('name');
+    // Another session of the account is not signed out.
+    expect(
+      relay.open(socket(), client, account('u1', 's2'), t + 1).account,
+    ).toBeDefined();
+    // A sign-in long after is a new session anyway; the old one is
+    // forgotten once nothing in flight can carry it.
+    expect(
+      relay.open(
+        socket(),
+        client,
+        account('u1', 's1'),
+        t + SIGNED_OUT_MEMORY_MS,
+      ).account,
+    ).toBeDefined();
+  });
+
+  it('opens every session of an account closed meanwhile as a guest', () => {
+    const relay = lobby();
+    relay.closeSockets({userId: 'u1'}, 0);
+    expect(relay.signedOut(account('u1', 'any'), 1)).toBe(true);
+    expect(relay.signedOut(account('u2', 'any'), 1)).toBe(false);
+    expect(
+      relay.open(socket(), client, account('u1', 's9'), 1).account,
+    ).toBeUndefined();
   });
 
   it('leaves a seat in a match as a disconnected guest, for its token to take back', () => {

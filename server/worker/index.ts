@@ -35,7 +35,7 @@ function lobby(): DurableObjectStub<LobbyObject> {
 }
 
 export default {
-  async fetch(request, env, ctx): Promise<Response> {
+  async fetch(request, env): Promise<Response> {
     const url = new URL(request.url);
     if (movedHome(url)) {
       return Response.redirect(HOME + url.pathname + url.search, 301);
@@ -64,11 +64,13 @@ export default {
     // name, and signing out finds it by its session. As with the client,
     // the Worker's word and never the caller's. A guest has no cookie, so
     // costs no read.
-    const account = await relayAccount(request, env);
-    if (account) headers.set(ACCOUNT_HEADER, accountHeader(account));
-    else headers.delete(ACCOUNT_HEADER);
-    const forwarded = new Request(request, {headers});
-    if (url.pathname === '/relay') return lobby().fetch(forwarded);
+    let account = await relayAccount(request, env);
+    const forward = (to: {fetch(r: Request): Promise<Response>}) => {
+      if (account) headers.set(ACCOUNT_HEADER, accountHeader(account));
+      else headers.delete(ACCOUNT_HEADER);
+      return to.fetch(new Request(request, {headers}));
+    };
+    if (url.pathname === '/relay') return forward(lobby());
     const match = ROOM_PATH.exec(url.pathname);
     if (!match) return new Response('no such room', {status: 404});
     let id: DurableObjectId;
@@ -78,9 +80,12 @@ export default {
       // Not an id this namespace ever made.
       return new Response('no such room', {status: 404});
     }
-    // The lobby keeps where an account plays, for signing out to reach;
-    // the socket does not wait for it.
-    if (account) ctx.waitUntil(lobby().enter(account.userId, id.toString()));
-    return exports.RoomObject.get(id).fetch(forwarded);
+    // The lobby keeps where an account plays, so that signing out reaches
+    // the room: recorded before the socket goes on, or a sign-out between
+    // the two would miss it. A session signed out meanwhile plays as a
+    // guest.
+    if (account && !(await lobby().enter(account, id.toString())))
+      account = undefined;
+    return forward(exports.RoomObject.get(id));
   },
 } satisfies ExportedHandler<Env>;

@@ -718,6 +718,50 @@ describe('display names', () => {
     );
   });
 
+  it('written another way stay the account’s current name when a rename got in first', async () => {
+    const {db, env} = setUp();
+    const a = await signIn(env, 'g1', 'Hiro');
+    // The case-only write waits until the other rename has committed: it
+    // has looked at the current name, and that look is now stale.
+    let renamed: () => void = () => {};
+    const committed = new Promise<void>(go => (renamed = go));
+    const d1 = db.d1;
+    env.DB = new Proxy(d1, {
+      get(target, key) {
+        if (key !== 'prepare')
+          return Reflect.get(target, key, target) as unknown;
+        return (sql: string) => {
+          const statement = target.prepare(sql);
+          if (!sql.startsWith('UPDATE users SET display_name = ?1'))
+            return statement;
+          return {
+            bind: (...args: unknown[]) => {
+              const bound = statement.bind(...args);
+              return {
+                run: async () => {
+                  await committed;
+                  return bound.run();
+                },
+              };
+            },
+          };
+        };
+      },
+    });
+    const caseOnly = rename(env, a, 'HIRO');
+    await Promise.resolve();
+    const other = await rename({...env, DB: d1}, a, 'Kenji');
+    renamed();
+    expect(other.status).toBe(200);
+    expect((await caseOnly).status).toBe(200);
+    // Whatever it shows is the name it holds.
+    const {name} = (await me(env, a)) as {name: string};
+    const current = names(db).filter(n => !n.held);
+    expect(current).toEqual([
+      {name_key: name.toLowerCase(), user_id: userId(db, name), held: false},
+    ]);
+  });
+
   it('held by one account stay its own against a rename and a sign-up racing for it', async () => {
     const {db, env} = setUp();
     const a = await signIn(env, 'g1', 'Kenji');
