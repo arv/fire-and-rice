@@ -120,7 +120,7 @@ describe('the notices', () => {
     )!;
     expect(card.title).toBe('Stipends unpaid');
     expect(card.text).toBe(
-      'Soldiers are owed 3 rice. Until paid they fight weaker, do not heal and gain no ranks.',
+      'Soldiers are owed 3 rice. Until paid they fight weaker, do not heal and gain no ranks from sake.',
     );
     expect(card.at).toEqual(context.home);
     expect(
