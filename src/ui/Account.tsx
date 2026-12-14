@@ -30,7 +30,11 @@ import {
   signUp,
   type Named,
 } from '../net/account';
-import {activeAccount, switchAccount} from '../net/activeAccount';
+import {
+  activeAccount,
+  clearShortLived,
+  switchAccount,
+} from '../net/activeAccount';
 import {checkName, NAME_INPUT_MAX, type NameCheck} from '../protocol/account';
 import {Glyph} from './icons';
 import {TipButton} from './Tooltip';
@@ -254,7 +258,7 @@ export function Account(): JSX.Element {
                       setSignOutFailed(true);
                       return;
                     }
-                    await switchAccount('');
+                    await switchAccount(null);
                     location.reload();
                   })
                 }
@@ -308,7 +312,7 @@ export function Account(): JSX.Element {
         <TipButton
           class="account"
           tip="Sign in with Google to keep a name. Playing needs no account."
-          onClick={signIn}
+          onClick={() => void clearShortLived().then(signIn)}
         >
           <Glyph name="person" /> Sign in
         </TipButton>

@@ -48,12 +48,14 @@ class MemoryStorage {
 }
 
 /** A fresh page signed in as `me`: signing in or out reloads, so each
- * account gets modules of its own. */
+ * account gets modules of its own, which read who it is as they load. */
 async function page(me: Me): Promise<typeof import('./lobbyClient.ts')> {
-  vi.stubGlobal('fetch', (url: string) => {
-    expect(url).toBe('/api/me');
-    return Promise.resolve(Response.json(me));
-  });
+  try {
+    if (me.signedIn) localStorage.setItem('active-account', me.id);
+    else localStorage.removeItem('active-account');
+  } catch {
+    // No storage on this page: it runs as a guest.
+  }
   vi.resetModules();
   return import('./lobbyClient.ts');
 }
@@ -150,12 +152,12 @@ describe('the stashed seat', () => {
     await seated(KENJI);
     expect(seatKeys(local)).toEqual(['u:k1:sengoku-seat']);
     expect(seatKeys(session)).toEqual(['u:k1:sengoku-seat']);
-    expect(await (await page(KENJI)).stashedSeat()).toMatchObject({
+    expect((await page(KENJI)).stashedSeat()).toMatchObject({
       code: 'ABCDE',
       token: 'tok',
     });
     for (const other of [HIRO, GUEST]) {
-      expect(await (await page(other)).stashedSeat()).toBeNull();
+      expect((await page(other)).stashedSeat()).toBeNull();
     }
   });
 
@@ -163,8 +165,8 @@ describe('the stashed seat', () => {
     const {local} = stores();
     await seated(GUEST);
     expect(seatKeys(local)).toEqual(['sengoku-seat']);
-    expect(await (await page(GUEST)).stashedSeat()).not.toBeNull();
-    expect(await (await page(KENJI)).stashedSeat()).toBeNull();
+    expect((await page(GUEST)).stashedSeat()).not.toBeNull();
+    expect((await page(KENJI)).stashedSeat()).toBeNull();
   });
 
   it("is rejoined by its account, and not knocked with by another's", async () => {

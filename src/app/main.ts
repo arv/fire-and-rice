@@ -516,10 +516,9 @@ async function boot(): Promise<void> {
       }
     },
   });
-  // A page back from signing in as someone else clears the last account's
-  // short-lived stores (a pending load, the scratch replay) before any
-  // screen can read them. Not knowing who is signed in is no switch.
-  await activeAccount().catch(() => null);
+  // The server confirms the account this page runs as; where it says
+  // another, the page reloads as that one. Not knowing is no switch.
+  void activeAccount().catch(() => undefined);
   startRouter(routeSafely);
   await routeSafely();
 }

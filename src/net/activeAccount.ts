@@ -1,15 +1,20 @@
 /**
- * The active-account store (docs/login.md): which account this page is
- * signed in as, or none, and so where it keeps that account's data. Every
- * module that stores account data asks here for its key rather than naming
- * a fixed one.
+ * The active-account store (docs/login.md): which account this page runs
+ * as, or none, and so where it keeps that account's data. Every module that
+ * stores account data asks here for its key rather than naming a fixed one.
  *
- * Signing in and signing out reload the page, so the answer is asked of
- * the server once and never changes under a module that read it. The
- * session cookie is shared by every tab, so a switch is broadcast and every
- * other open tab reloads too. A switch also clears the short-lived stores
- * (below), so a world carried across a reload never lands in the next
- * account.
+ * The account is kept in localStorage (`active-account`) and read as this
+ * module loads, so a module that reads its data as it loads already has
+ * the right key: anything that imports this is evaluated after it. The
+ * server's /api/me then confirms it; where it disagrees (a session that
+ * expired, a sign-in through Google), the page takes the server's word and
+ * reloads.
+ *
+ * Signing in and signing out reload the page, so the account never changes
+ * under a module that read it. The session cookie is shared by every tab,
+ * so a switch is broadcast and every other open tab reloads too. A switch
+ * also clears the short-lived stores (below), so a world carried across a
+ * reload never lands in the next account.
  */
 import type {Me} from '../protocol/account';
 import {fetchMe} from './account';
@@ -22,68 +27,74 @@ export const LOAD_PENDING = 'serf-load-pending';
  * switch. */
 export const REPLAY_SCRATCH = 'replay-scratch';
 
-/** Which account this browser last ran as ('' for none): how a page that
- * comes back from signing in knows it is a switch. */
-const LAST_ACCOUNT = 'serf-account';
+/** The account this browser runs as: its user id, absent for a guest. */
+const ACTIVE = 'active-account';
 
-const CHANNEL = 'serf-account';
+const CHANNEL = 'active-account';
 
-let active: Promise<Me | null> | undefined;
-
-/**
- * Who this page is signed in as: null where the server has no accounts.
- * Settles only once a switch it reveals has cleared the short-lived
- * stores, so a page that waits for it never reads the last account's.
- * Rejects when the server could not say; nothing is kept of that, so the
- * next ask tries again.
- */
-export function activeAccount(): Promise<Me | null> {
-  if (!active) {
-    const asked = fetchMe().then(async me => {
-      await noticeSwitch(me);
-      return me;
-    });
-    active = asked;
-    asked.catch(() => {
-      if (active === asked) active = undefined;
-    });
-  }
-  return active;
-}
+/** Whose data this page reads and writes: a user id, null for a guest. */
+const activeId: string | null = read(ACTIVE);
 
 /** Where this page keeps `key`: a signed-in account's data lives under its
  * own `u:<id>:` prefix, so one account never reads another's; a guest's
- * keys are bare. Null while it is not known who is signed in: account data
- * is then neither read nor written, rather than taken for a guest's. */
-export async function accountKey(key: string): Promise<string | null> {
-  let me: Me | null;
-  try {
-    me = await activeAccount();
-  } catch {
-    return null;
-  }
-  return me?.signedIn ? `u:${me.id}:${key}` : key;
+ * keys are bare. */
+export function accountKey(key: string): string {
+  return activeId === null ? key : `u:${activeId}:${key}`;
 }
 
-/** The id this page runs as, '' for none. */
-const idOf = (me: Me | null): string => (me?.signedIn ? me.id : '');
+let confirmed: Promise<Me | null> | undefined;
 
-/** This tab is about to become `next` (an id, '' for none) and reload:
- * clear the short-lived stores and tell the other tabs. Settles once they
- * are cleared, which is when the reload may go. */
-export async function switchAccount(next: string): Promise<void> {
+/**
+ * Who the server says is signed in: null where it has no accounts. Where
+ * that is not the account this page runs as, the page switches to it and
+ * reloads, and this never settles. Rejects when the server could not say;
+ * the page then goes on as it is, and the next ask tries again.
+ */
+export function activeAccount(): Promise<Me | null> {
+  if (!confirmed) {
+    const asked = fetchMe().then(async me => {
+      const id = me?.signedIn ? me.id : null;
+      if (id !== activeId && (await switchAccount(id))) {
+        location.reload();
+        return new Promise<never>(() => {});
+      }
+      return me;
+    });
+    confirmed = asked;
+    asked.catch(() => {
+      if (confirmed === asked) confirmed = undefined;
+    });
+  }
+  return confirmed;
+}
+
+/**
+ * This tab is about to become `next` (a user id, null for a guest) and
+ * reload: clear the short-lived stores, note the account and tell the
+ * other tabs. Answers whether the account was noted, which is when a reload
+ * comes back as it: where storage is denied it cannot be, and a page that
+ * reloaded for it would reload forever.
+ */
+export async function switchAccount(next: string | null): Promise<boolean> {
   await clearShortLived();
-  write(LAST_ACCOUNT, next);
+  try {
+    if (next === null) localStorage.removeItem(ACTIVE);
+    else localStorage.setItem(ACTIVE, next);
+  } catch {
+    // Denied: checked below.
+  }
+  if (read(ACTIVE) !== next) return false;
   try {
     new BroadcastChannel(CHANNEL).postMessage(next);
   } catch {
-    // No channel here: the other tabs find out on their next load.
+    // No channel here: the other tabs find out when they next ask the
+    // server.
   }
+  return true;
 }
 
 /** Another tab switched: clear this tab's short-lived stores and reload
- * as the new account. Call once at startup. (A page back from signing in
- * notices its own switch in activeAccount.) Answers how to stop
+ * as the new account. Call once at startup. Answers how to stop
  * following. */
 export function followAccountSwitches(): () => void {
   try {
@@ -98,23 +109,10 @@ export function followAccountSwitches(): () => void {
   }
 }
 
-/** A page that comes back from signing in (Google's round trip) runs as an
- * account other than the last one: that is a switch too. With no record
- * of the last one (a first visit, or storage cleared or denied), a guest
- * has nobody's stores to fear, but an account clears them: they may be a
- * guest's. Nothing is broadcast then, as nothing says the other tabs
- * changed; where storage is denied, every load would set them reloading
- * each other. */
-async function noticeSwitch(me: Me | null): Promise<void> {
-  const now = idOf(me);
-  const last = read(LAST_ACCOUNT);
-  if (last === now) return;
-  if (last !== null) return switchAccount(now);
-  if (now !== '') await clearShortLived();
-  write(LAST_ACCOUNT, now);
-}
-
-async function clearShortLived(): Promise<void> {
+/** Clear the stores no account may inherit: before a switch, and before
+ * leaving to sign in, since the page that comes back may run as the last
+ * account until the server says otherwise. */
+export async function clearShortLived(): Promise<void> {
   try {
     sessionStorage.removeItem(LOAD_PENDING);
   } catch {
@@ -133,14 +131,5 @@ function read(key: string): string | null {
     return localStorage.getItem(key);
   } catch {
     return null;
-  }
-}
-
-function write(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value);
-  } catch {
-    // Denied: the switch is then noticed by nobody after a reload, which
-    // only costs the other tabs their reload.
   }
 }

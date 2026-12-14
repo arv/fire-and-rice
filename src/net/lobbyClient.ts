@@ -214,14 +214,12 @@ export interface SeatStash {
 
 /** One store, one guard: where site data is blocked, touching storage
  * throws, and one store can fail without the other. */
-function stashRead(
-  kind: 'session' | 'local',
-  key: string | null,
-): SeatStash | null {
-  if (key === null) return null;
+function stashRead(kind: 'session' | 'local'): SeatStash | null {
   try {
     const store = kind === 'session' ? sessionStorage : localStorage;
-    const stash = JSON.parse(store.getItem(key) ?? 'null') as SeatStash;
+    const stash = JSON.parse(
+      store.getItem(accountKey(SEAT_STASH)) ?? 'null',
+    ) as SeatStash;
     return typeof stash?.token === 'string' && typeof stash.code === 'string'
       ? stash
       : null;
@@ -230,38 +228,32 @@ function stashRead(
   }
 }
 
-function stashWrite(
-  kind: 'session' | 'local',
-  key: string | null,
-  value: SeatStash | null,
-): void {
-  if (key === null) return;
+function stashWrite(kind: 'session' | 'local', value: SeatStash | null): void {
   try {
     const store = kind === 'session' ? sessionStorage : localStorage;
-    if (value === null) store.removeItem(key);
-    else store.setItem(key, JSON.stringify(value));
+    if (value === null) store.removeItem(accountKey(SEAT_STASH));
+    else store.setItem(accountKey(SEAT_STASH), JSON.stringify(value));
   } catch {
     // Denied or full: this copy of the seat just doesn't happen.
   }
 }
 
 /** The match this tab, or the last one to start, has a seat in. */
-export async function stashedSeat(): Promise<SeatStash | null> {
-  const key = await accountKey(SEAT_STASH);
-  return stashRead('session', key) ?? stashRead('local', key);
+export function stashedSeat(): SeatStash | null {
+  return stashRead('session') ?? stashRead('local');
 }
 
 /** The stashed seat in one room, if there is one. */
-function seatIn(key: string | null, code: string): SeatStash | null {
+function seatIn(code: string): SeatStash | null {
   const wanted = code.toUpperCase();
-  const found = [stashRead('session', key), stashRead('local', key)];
+  const found = [stashRead('session'), stashRead('local')];
   return found.find(s => s?.code === wanted) ?? null;
 }
 
 /** Forget a seat the server no longer knows. */
-function forgetSeat(key: string | null, code: string): void {
+function forgetSeat(code: string): void {
   for (const kind of ['session', 'local'] as const) {
-    if (stashRead(kind, key)?.code === code) stashWrite(kind, key, null);
+    if (stashRead(kind)?.code === code) stashWrite(kind, null);
   }
 }
 
@@ -279,16 +271,14 @@ export interface LobbyUi {
  * 'begin' (or takes a stashed seat back), rejects when the server refuses or
  * cannot be reached, and never settles if the player leaves.
  */
-export async function runLobby(
+export function runLobby(
   url: string,
   req: LobbyRequest,
   ui: LobbyUi,
 ): Promise<LobbyResult> {
-  const key = await accountKey(SEAT_STASH);
-  if (ui.signal.aborted) return new Promise(() => {});
   return new Promise((resolve, reject) => {
     const isHost = req.mp === 'new';
-    const stash = isHost ? null : seatIn(key, req.mp);
+    const stash = isHost ? null : seatIn(req.mp);
     // A stashed seat knocks where its match is played.
     const ws = new WebSocket(stash ? matchRelayUrl(url, stash.room) : url);
     /** Done with this socket: nothing it says matters any more. */
@@ -414,8 +404,8 @@ export async function runLobby(
             seats: msg.seats,
             ...(typeof msg.room === 'string' ? {room: msg.room} : {}),
           };
-          stashWrite('session', key, seat);
-          stashWrite('local', key, seat);
+          stashWrite('session', seat);
+          stashWrite('local', seat);
           begin(msg.token, msg.playerId, msg.seats, seat.room);
           return;
         }
@@ -430,7 +420,7 @@ export async function runLobby(
           // The room no longer knows the seat: it was swept, or the server
           // lost it. Forget it and knock as anyone would, on a new socket
           // (the server closes this one), and say what happened.
-          forgetSeat(key, stash.code);
+          forgetSeat(stash.code);
           finish();
           runLobby(
             url,
