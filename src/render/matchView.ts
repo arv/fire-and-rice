@@ -525,14 +525,29 @@ export function createMatchView(
   /** Counts the times the canvas was sized, so that what depends on its
    * place can tell without asking the page for it (a layout). */
   let sizeVersion = 0;
-  const resize = (): void => {
-    sizeVersion++;
+  /** Sizing the drawing buffer clears it, and the page shows the cleared
+   * one, black, until a picture is drawn into it. So the buffer is sized
+   * only in a frame that goes on to draw: asked for between pictures, the
+   * old one stays up, stretched, until the next. The camera follows the
+   * page at once, as what is aimed at the canvas reads its place there. */
+  let fitted = false;
+  /** The pixel ratio the next picture is drawn at. */
+  let ratio = renderer.getPixelRatio();
+  const fit = (): void => {
+    fitted = true;
+    // three sizes the buffer on setting the ratio, too.
+    if (renderer.getPixelRatio() !== ratio) renderer.setPixelRatio(ratio);
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     renderer.getDrawingBufferSize(fog.uniforms.uViewPixels.value);
+  };
+  const resize = (): void => {
+    sizeVersion++;
+    fitted = false;
     markers.resize(canvas.clientWidth, canvas.clientHeight);
     camera.resize();
   };
   resize();
+  fit();
 
   // A GPU process kill (a phone short of memory), a driver reset or a sleep
   // takes the context. three.js stops drawing on loss and, on restore,
@@ -551,7 +566,7 @@ export function createMatchView(
     // three's own listener ran first (it was added in its constructor).
     ground.reupload();
     frames.forget();
-    resize();
+    fit();
     fogAt = -Infinity;
     contextLost = false;
     init.onContextLoss?.(false);
@@ -763,6 +778,7 @@ export function createMatchView(
       if (contextLost || !drawable) return false;
       // A capped screen draws oftener while the ground is under a finger.
       if (!frames.ready() || !pacer.due(nowMs, camera.gripped)) return false;
+      if (!fitted) fit();
       const wall = Math.min(0.1, Math.max(0, (nowMs - last) / 1000));
       camera.step(wall);
       last = nowMs;
@@ -863,10 +879,12 @@ export function createMatchView(
       printed?.frame(nowMs);
       renderer.render(scene, camera.three);
       frames.drawn();
-      const ratio = renderScale?.drawn(nowMs);
-      if (ratio != null) {
-        renderer.setPixelRatio(ratio);
-        resize();
+      const next = renderScale?.drawn(nowMs);
+      if (next != null) {
+        // Taken up by the next picture: sized now, the screen would go
+        // black until then, and a step down comes when pictures are late.
+        ratio = next;
+        fitted = false;
       }
       sharpen?.();
       sharpen = null;
