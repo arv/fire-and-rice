@@ -202,7 +202,8 @@ function buildUses(): Map<GoodId, Use[]> {
     kind: 'rule',
     topic: 'war',
     words:
-      'Soldiers’ stipends: samurai always, ashigaru and musketeers under the warrior-class policy.',
+      // payStipends (sim/systems/policies.ts) skips a mission's camp.
+      'Soldiers’ stipends: samurai under either army policy, ashigaru and musketeers only under the warrior-class policy; a mission’s camp pays none.',
   });
   push(map, Good.rice, {
     kind: 'rule',
