@@ -4,6 +4,7 @@
  * without accounts (the Node server, Vite's dev server) answers /api/me
  * with something that is not one, and then there is simply no sign-in.
  */
+import {loadPage} from '../app/router';
 import type {Me, NameCheck, SignedIn, SignedUp} from '../protocol/account';
 
 /** How long the page waits to learn who is signed in: the account control
@@ -37,7 +38,7 @@ export function herePath(): string {
 export function landAt(path: string): void {
   const to = new URL(path, location.href);
   if (to.pathname + to.search !== location.pathname + location.search)
-    location.assign(to);
+    loadPage(to);
   else {
     location.hash = to.hash;
     location.reload();

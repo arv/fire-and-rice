@@ -45,6 +45,7 @@ interface NavigateEventLike extends Event {
   readonly formData: unknown;
   readonly navigationType: 'push' | 'replace' | 'reload' | 'traverse';
   readonly destination: {readonly url: string};
+  readonly info: unknown;
   intercept(opts: {handler: () => Promise<void>}): void;
 }
 interface NavigationLike extends EventTarget {
@@ -52,7 +53,7 @@ interface NavigationLike extends EventTarget {
   entries(): readonly {readonly url: string | null}[];
   navigate(
     url: string,
-    opts?: {history?: 'auto' | 'push' | 'replace'},
+    opts?: {history?: 'auto' | 'push' | 'replace'; info?: unknown},
   ): {committed: Promise<unknown>; finished: Promise<unknown>};
 }
 
@@ -61,6 +62,19 @@ function navigationApi(): NavigationLike | null {
     (window as unknown as {navigation?: NavigationLike}).navigation ?? null
   );
 }
+
+/**
+ * Whether the server, not a screen, answers this URL: sign-in and the API.
+ * A same-origin navigation the router took for itself would only move the
+ * address bar, so these go to the browser. Keep in step with the paths
+ * src/app/sw.js passes through, which cannot import this.
+ */
+function serverOwned(url: URL): boolean {
+  return /^\/(auth|api)\//.test(url.pathname);
+}
+
+/** Marks a navigation that loads a new document (loadPage). */
+const FRESH_LOAD = 'fresh-load';
 
 let handler: RouteHandler | null = null;
 /**
@@ -120,8 +134,9 @@ export function startRouter(onRoute: RouteHandler): void {
         e.formData
       )
         return;
-      if (e.navigationType === 'reload') return;
-      if (new URL(e.destination.url).origin !== location.origin) return;
+      if (e.navigationType === 'reload' || e.info === FRESH_LOAD) return;
+      const to = new URL(e.destination.url);
+      if (to.origin !== location.origin || serverOwned(to)) return;
       e.intercept({handler: run});
     });
     return;
@@ -187,6 +202,22 @@ export function goto(rawUrl: string, opts: {force?: boolean} = {}): void {
   if (mode === 'replace') history.replaceState(null, '', url);
   else history.pushState(null, '', url);
   void run();
+}
+
+/**
+ * Load `url` as a new document, which the router leaves to the browser: for
+ * a page that must start over, such as one just signed in. Without the
+ * Navigation API nothing intercepts a plain assignment.
+ */
+export function loadPage(url: string | URL): void {
+  const nav = navigationApi();
+  if (!nav) {
+    location.assign(url);
+    return;
+  }
+  const {committed, finished} = nav.navigate(String(url), {info: FRESH_LOAD});
+  void committed.catch(() => undefined);
+  void finished.catch(() => undefined);
 }
 
 /**

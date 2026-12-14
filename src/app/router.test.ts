@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {keepSession} from './router';
 
 /**
@@ -173,5 +173,65 @@ describe('what a screen change keeps of the address', () => {
 
   it('leaves a fragment alone, which keeps the address it is on', () => {
     expect(keepSession('#multiplayer', '?look=print')).toBe('#multiplayer');
+  });
+});
+
+describe('the router', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** A Navigation API that hands one push navigation to the listener and
+   * says whether the router took it. */
+  async function takes(destination: string, info?: unknown): Promise<boolean> {
+    vi.resetModules();
+    const navigation = new EventTarget();
+    vi.stubGlobal('window', {navigation});
+    vi.stubGlobal('location', new URL('https://fireandrice.app/'));
+    const {startRouter} = await import('./router');
+    startRouter(async () => {});
+    let taken = false;
+    const event = Object.assign(new Event('navigate'), {
+      canIntercept: true,
+      hashChange: false,
+      downloadRequest: null,
+      formData: null,
+      navigationType: 'push',
+      info,
+      destination: {url: new URL(destination, 'https://fireandrice.app/').href},
+      intercept: () => {
+        taken = true;
+      },
+    });
+    navigation.dispatchEvent(event);
+    return taken;
+  }
+
+  it('leaves sign-in and the API to the server', async () => {
+    // Taken, sign-in only moved the address bar to /auth/google.
+    expect(await takes('/auth/google?return=%2F')).toBe(false);
+    expect(await takes('/api/me')).toBe(false);
+  });
+
+  it('leaves a fresh load of a screen to the browser', async () => {
+    // How a page just signed up lands on its return path as the account.
+    const navigate = vi.fn(() => ({
+      committed: Promise.resolve(),
+      finished: Promise.resolve(),
+    }));
+    vi.stubGlobal('window', {navigation: {navigate}});
+    vi.resetModules();
+    const {loadPage} = await import('./router');
+    loadPage('/?mp=ABCDE');
+    const [[url, opts]] = navigate.mock.calls as unknown as [
+      [string, {info: unknown}],
+    ];
+    expect(url).toBe('/?mp=ABCDE');
+    expect(await takes(url, opts.info)).toBe(false);
+  });
+
+  it('takes a screen of its own', async () => {
+    expect(await takes('/?mp=1')).toBe(true);
+    expect(await takes('/editor')).toBe(true);
   });
 });
