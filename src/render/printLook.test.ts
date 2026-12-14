@@ -131,11 +131,29 @@ describe('printLook', () => {
     });
     look.scan();
     expect(linesIn(scene)).toHaveLength(1);
-    // A site finished, or a pool grown into a bigger mesh: the old one goes.
+    // A pool grown into a bigger mesh: the old one's line goes, and the new
+    // one is inked in the same frame (the first is not one that scans).
+    const bigger = new THREE.Mesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshLambertMaterial(),
+    );
     layer.remove(mesh);
+    layer.add(bigger);
     look.frame(0);
-    expect(linesIn(scene).filter(line => line.visible)).toHaveLength(0);
+    expect(linesIn(scene).map(round)).toEqual([bigger]);
+    // A site finished: its line goes too, and a mesh put back is inked again.
+    layer.remove(bigger);
+    layer.add(mesh);
+    look.frame(1);
+    expect(linesIn(scene).map(round)).toEqual([mesh]);
     look.dispose();
+    /** The mesh a line is drawn round: its hull shares the positions. */
+    function round(line: THREE.Mesh): THREE.Mesh | undefined {
+      const position = line.geometry.getAttribute('position');
+      return [mesh, bigger].find(
+        m => m.geometry.getAttribute('position') === position,
+      );
+    }
   });
 
   it("cuts a site's line where the site is cut, as it rises", () => {

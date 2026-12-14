@@ -493,6 +493,14 @@ interface Line {
   hull: THREE.Mesh;
   /** Drawn only while the eye is near (a crowd's lines are cut first). */
   crowd: boolean;
+  /** Settles once its program is compiled: three asks after a material until
+   * then, and one disposed before would throw. */
+  compiled: Promise<unknown>;
+}
+
+/** Let a line's material go, once three has stopped asking after it. */
+function free({hull, compiled}: Line): void {
+  void compiled.then(() => (hull.material as THREE.Material).dispose());
 }
 
 /** The scene's materials, taught the look, and the lines drawn round the
@@ -759,9 +767,13 @@ export function printLook(init: PrintLookInit): PrintLook {
     mesh.matrixAutoUpdate = false;
     mesh.matrixWorldAutoUpdate = false;
     lineGroup.add(mesh);
-    lines.push({from, hull: mesh, crowd: far});
-    // Compiled as it appears, side by side, not at its first frame.
-    void renderer.compileAsync(mesh, camera, scene).catch(() => undefined);
+    lines.push({
+      from,
+      hull: mesh,
+      crowd: far,
+      // Compiled as it appears, side by side, not at its first frame.
+      compiled: renderer.compileAsync(mesh, camera, scene).catch(() => {}),
+    });
   };
 
   const under = (
@@ -1010,16 +1022,21 @@ export function printLook(init: PrintLookInit): PrintLook {
       const near = !init.distance || init.distance() < CROWD_RANGE;
       // A line goes with its mesh: a finished site's, or a pool's outgrown
       // for a bigger one, would stay drawn where it last stood.
+      let dropped = false;
       for (let i = lines.length - 1; i >= 0; i--) {
-        const {from, hull} = lines[i]!;
-        let o: THREE.Object3D | null = from;
+        const line = lines[i]!;
+        let o: THREE.Object3D | null = line.from;
         while (o && o !== scene) o = o.parent;
         if (o) continue;
-        lineGroup.remove(hull);
-        (hull.material as THREE.Material).dispose();
-        lined.delete(from);
+        lineGroup.remove(line.hull);
+        free(line);
+        lined.delete(line.from);
         lines.splice(i, 1);
+        dropped = true;
       }
+      // What took its place, a pool's bigger mesh, is inked now, not a dozen
+      // frames on.
+      if (dropped) scan();
       for (const {from, hull, crowd: far} of lines) {
         let seen = from.visible && (near || !far);
         for (let o = from.parent; seen && o; o = o.parent) seen = o.visible;
@@ -1042,7 +1059,7 @@ export function printLook(init: PrintLookInit): PrintLook {
     dispose() {
       for (const material of taught.keys()) unteach(material, self);
       taught.clear();
-      for (const {hull} of lines) (hull.material as THREE.Material).dispose();
+      for (const line of lines) free(line);
       scene.remove(lineGroup, sky, paper, stream);
       stream.geometry.dispose();
       (stream.material as THREE.Material).dispose();
