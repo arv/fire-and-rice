@@ -1,6 +1,8 @@
 import {readdirSync, readFileSync} from 'node:fs';
-import {describe, expect, it, vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {keys, onMac} from './keys';
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('keys', () => {
   it('spells a chord as a PC keyboard is marked', () => {
@@ -41,11 +43,7 @@ describe('keys', () => {
     // Node has a navigator of its own, with the host's platform, so take it
     // away: the default is the page's navigator, and here there is none.
     vi.stubGlobal('navigator', undefined);
-    try {
-      expect(onMac()).toBe(false);
-    } finally {
-      vi.unstubAllGlobals();
-    }
+    expect(onMac()).toBe(false);
   });
 });
 
