@@ -17,7 +17,20 @@ export const CAMPAIGN_KEY = 'sengoku-campaign';
 /** Bumped when missions arrive from elsewhere (a sync, a guest's progress
  * kept, another tab), so that a menu already showing them shows them won. */
 const [arrived, setArrived] = createSignal(0);
-onOtherTab(CAMPAIGN_KEY, () => setArrived(n => n + 1));
+
+/** Every mission this page has written to the progress. The progress is
+ * one list, read and written back, so two tabs writing at once can each
+ * drop the other's newest mission; the tab whose mission was dropped hears
+ * the other's write, and writes it back. Progress only grows, so this
+ * settles at once. A list removed altogether (the store cleared) is left
+ * so. */
+const writtenHere = new Set<string>();
+
+onOtherTab(CAMPAIGN_KEY, () => {
+  const stored = missionsAt(accountKey(CAMPAIGN_KEY));
+  if (stored.size > 0) add([...writtenHere].filter(k => !stored.has(k)));
+  setArrived(n => n + 1);
+});
 
 /** The missions won kept under `key`. Storage that is missing, denied or
  * edited by hand reads as a campaign not begun. */
@@ -44,12 +57,14 @@ export function completedMissions(): ReadonlySet<string> {
 function add(keys: Iterable<string>): string[] {
   const done = completedMissions();
   const added = [...new Set(keys)].filter(k => !done.has(k));
-  if (added.length)
+  if (added.length) {
     stashSet(
       'local',
       accountKey(CAMPAIGN_KEY),
       JSON.stringify([...done, ...added]),
     );
+    for (const k of added) writtenHere.add(k);
+  }
   return added;
 }
 

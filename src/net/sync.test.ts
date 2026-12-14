@@ -402,6 +402,30 @@ describe('another tab of this browser', () => {
     });
   }
 
+  for (const active of ['k1', null]) {
+    it(`puts back a mission another tab’s write dropped (${active ? 'signed in' : 'a guest'})`, async () => {
+      const {local, a, b} = await tabs(active);
+      const key = `${prefix(active)}sengoku-campaign`;
+      // Both tabs read no progress; A writes its win, then B writes its
+      // own over it, from what it read before A's write landed.
+      a.campaign.markMissionComplete('valley');
+      local.setItem(key, '["lean"]');
+      a.storage(key);
+      expect(JSON.parse(local.getItem(key)!)).toEqual(['lean', 'valley']);
+      // B hears that write, and has nothing to put back.
+      b.storage(key);
+      expect(JSON.parse(local.getItem(key)!)).toEqual(['lean', 'valley']);
+    });
+  }
+
+  it('leaves progress another tab removed altogether', async () => {
+    const {local, a} = await tabs();
+    a.campaign.markMissionComplete('valley');
+    local.removeItem('u:k1:sengoku-campaign');
+    a.storage('u:k1:sengoku-campaign');
+    expect(local.getItem('u:k1:sengoku-campaign')).toBeNull();
+  });
+
   it('shows the defaults where another tab removed a setting, or cleared the store', async () => {
     const {local, a, b} = await tabs();
     b.view.changeViewSettings({look: 'print'});
