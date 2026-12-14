@@ -34,7 +34,36 @@ function mark(mark: string, on: boolean): void {
 }
 
 const changeWatchers = new Set<() => void>();
-const pullWatchers = new Map<string, (value: string) => void>();
+const pullWatchers = new Map<string, (value: string | null) => void>();
+/** By the key as localStorage has it: what follows another tab's write. */
+const otherTabWatchers = new Map<string, () => void>();
+
+/** Another tab of this browser wrote localStorage (a tab never hears its
+ * own writes). `key` null is the whole store cleared. */
+function heard(e: StorageEvent): void {
+  let local: Storage | null = null;
+  try {
+    local = localStorage;
+  } catch {
+    // Storage denied: no tab can write it either.
+  }
+  if (e.storageArea !== local) return;
+  for (const [key, follow] of otherTabWatchers)
+    if (e.key === null || e.key === key) follow();
+}
+
+/**
+ * Follow `key` in this page's store as other tabs write it. Each tab
+ * holds what it read in memory, and the player can change a setting in
+ * any of them: without this, a tab left open would write its old copy
+ * back over a newer one, or over the account's, the next time anything
+ * changed there.
+ */
+export function onOtherTab(key: string, follow: () => void): void {
+  if (otherTabWatchers.size === 0 && typeof addEventListener === 'function')
+    addEventListener('storage', heard);
+  otherTabWatchers.set(accountKey(key), follow);
+}
 
 function changed(): void {
   for (const watch of changeWatchers) watch();
@@ -82,13 +111,15 @@ export function adoptSetting(key: SettingKey, value: string): void {
   pullWatchers.get(key)?.(value);
 }
 
-/** A setting from elsewhere (a pull, or the guest's copy kept): the module
- * that owns `key` shows it, as `apply` does. One per key. */
+/** A setting from elsewhere (a pull, the guest's copy kept, or another
+ * tab's write): the module that owns `key` shows it, as `apply` does. Null
+ * is a setting removed. One per key. */
 export function onSettingPulled(
   key: SettingKey,
-  apply: (value: string) => void,
+  apply: (value: string | null) => void,
 ): void {
   pullWatchers.set(key, apply);
+  onOtherTab(key, () => apply(readSetting(key)));
 }
 
 /** A mission won here: for an account, owed to the server. One the

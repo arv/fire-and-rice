@@ -89,13 +89,14 @@ async function page(
 ) {
   if (active !== null) local.setItem('active-account', active);
   const reload = vi.fn();
-  const listeners = new Map<string, () => void>();
+  const listeners = new Map<string, (event?: unknown) => void>();
   vi.stubGlobal('fetch', vi.fn(server.fetch));
   vi.stubGlobal('localStorage', local);
   vi.stubGlobal('sessionStorage', new MemoryStorage());
   vi.stubGlobal('location', {reload, search: ''});
-  vi.stubGlobal('addEventListener', (type: string, fn: () => void) =>
-    listeners.set(type, fn),
+  vi.stubGlobal(
+    'addEventListener',
+    (type: string, fn: (event?: unknown) => void) => listeners.set(type, fn),
   );
   vi.stubGlobal('removeEventListener', (type: string) =>
     listeners.delete(type),
@@ -105,6 +106,9 @@ async function page(
     local,
     reload,
     online: () => listeners.get('online')?.(),
+    /** Another tab wrote `key` (null: cleared the store) in `area`. */
+    storage: (key: string | null, area: unknown = local) =>
+      listeners.get('storage')?.({key, storageArea: area}),
     sync: await import('./sync.ts'),
     store: await import('./syncStore.ts'),
     view: await import('../ui/viewSettings.ts'),
@@ -344,6 +348,88 @@ describe('another account', () => {
     expect(await p.sync.syncNow()).toBe('stopped');
     expect(server.asked).toEqual(['GET /api/settings']);
     expect(p.reload).toHaveBeenCalledOnce();
+  });
+});
+
+describe('another tab of this browser', () => {
+  /** Two tabs over one browser's storage, as `active`. */
+  async function tabs(active: string | null = 'k1') {
+    const server = new Server();
+    const local = new MemoryStorage();
+    const a = await page(server, local, active);
+    const b = await page(server, local, active);
+    return {server, local, a, b};
+  }
+  const prefix = (active: string | null) => (active ? `u:${active}:` : '');
+
+  for (const active of ['k1', null]) {
+    describe(active ? 'signed in' : 'a guest', () => {
+      it('shows what another tab changed, and never writes back its old copy', async () => {
+        const {local, a, b} = await tabs(active);
+        b.view.changeViewSettings({look: 'print'});
+        a.storage(`${prefix(active)}${VIEW}`);
+        expect(a.view.viewSettings().look).toBe('print');
+        a.view.changeViewSettings({showFps: true});
+        expect(view(local, prefix(active))).toMatchObject({
+          look: 'print',
+          showFps: true,
+        });
+      });
+
+      it('tells the sound’s watchers', async () => {
+        const {a, b} = await tabs(active);
+        const heard = vi.fn();
+        a.audio.onAudioSettings(heard);
+        b.audio.changeAudioSettings({muted: true});
+        a.storage(`${prefix(active)}${AUDIO}`);
+        expect(a.audio.audioSettings().muted).toBe(true);
+        expect(heard).toHaveBeenCalledWith(
+          expect.objectContaining({muted: true}),
+        );
+      });
+
+      it('shows a mission another tab won to a menu already open', async () => {
+        const {createMemo, createRoot} = await import('solid-js');
+        const {a, b} = await tabs(active);
+        const won = createRoot(() =>
+          createMemo(() => [...a.campaign.completedMissions()]),
+        );
+        expect(won()).toEqual([]);
+        b.campaign.markMissionComplete('valley');
+        a.storage(`${prefix(active)}sengoku-campaign`);
+        expect(won()).toEqual(['valley']);
+      });
+    });
+  }
+
+  it('shows the defaults where another tab removed a setting, or cleared the store', async () => {
+    const {local, a, b} = await tabs();
+    b.view.changeViewSettings({look: 'print'});
+    a.storage(`u:k1:${VIEW}`);
+    expect(a.view.viewSettings().look).toBe('print');
+    local.removeItem(`u:k1:${VIEW}`);
+    a.storage(null);
+    expect(a.view.viewSettings().look).toBe('float');
+  });
+
+  it('passes a pull in one tab on to the others', async () => {
+    const {server, a, b} = await tabs();
+    server.settings.set(VIEW, JSON.stringify({look: 'print'}));
+    await a.sync.syncNow();
+    b.storage(`u:k1:${VIEW}`);
+    expect(b.view.viewSettings().look).toBe('print');
+  });
+
+  it('heeds no other key, no other account’s and no sessionStorage', async () => {
+    const {local, a} = await tabs();
+    local.setItem(`u:k1:${VIEW}`, JSON.stringify({look: 'print'}));
+    a.storage(VIEW);
+    a.storage(`u:a1:${VIEW}`);
+    a.storage('active-account');
+    a.storage(`u:k1:${VIEW}`, new MemoryStorage());
+    expect(a.view.viewSettings().look).toBe('float');
+    a.storage(`u:k1:${VIEW}`);
+    expect(a.view.viewSettings().look).toBe('print');
   });
 });
 

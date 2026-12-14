@@ -8,15 +8,16 @@
 import {createSignal} from 'solid-js';
 import {stashGet, stashSet} from '../app/stash';
 import {accountKey} from '../net/activeAccount';
-import {queueMission} from '../net/syncStore';
+import {onOtherTab, queueMission} from '../net/syncStore';
 import type {MissionDef} from '../sim/defs/missions';
 
 /** Where a guest's progress is kept; an account's is under its prefix. */
 export const CAMPAIGN_KEY = 'sengoku-campaign';
 
 /** Bumped when missions arrive from elsewhere (a sync, a guest's progress
- * kept), so that a menu already showing them shows them won. */
+ * kept, another tab), so that a menu already showing them shows them won. */
 const [arrived, setArrived] = createSignal(0);
+onOtherTab(CAMPAIGN_KEY, () => setArrived(n => n + 1));
 
 /** The missions won kept under `key`. Storage that is missing, denied or
  * edited by hand reads as a campaign not begun. */
