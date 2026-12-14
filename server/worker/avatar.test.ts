@@ -58,14 +58,14 @@ describe('avatarSource', () => {
 });
 
 describe('fetchAvatar', () => {
-  it('keeps a small image as it came', async () => {
+  it('keeps a small image as it came, its type in lower case', async () => {
     const bytes = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
     const got = await fetchAvatar(
       SOURCE,
       serving(
         () =>
           new Response(bytes, {
-            headers: {'content-type': 'image/jpeg; charset=binary'},
+            headers: {'content-type': 'Image/JPEG; charset=binary'},
           }),
       ),
     );

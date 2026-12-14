@@ -67,7 +67,12 @@ export async function fetchAvatar(
       redirect: 'manual',
       headers: {accept: 'image/*'},
     });
-    const type = res.headers.get('content-type')?.split(';')[0]!.trim();
+    // Media types are case-insensitive: kept and served in lower case.
+    const type = res.headers
+      .get('content-type')
+      ?.split(';')[0]!
+      .trim()
+      .toLowerCase();
     const declared = Number(res.headers.get('content-length') ?? 0);
     if (
       !res.ok ||
