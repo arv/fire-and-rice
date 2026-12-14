@@ -18,6 +18,7 @@ import {Fords} from './bridge.ts';
 import {Buildings} from './buildings.ts';
 import {Camera} from './camera.ts';
 import {setCloudTime} from './cloudShade.ts';
+import {compileAsync} from './compileAsync.ts';
 import {OverlayLayer} from './debugOverlay.ts';
 import {floorUnder} from './floor.ts';
 import {Fog} from './fog.ts';
@@ -461,14 +462,14 @@ export function createMatchView(
       group: THREE.Object3D,
       name: string,
     ): Promise<void> => {
-      await renderer.compileAsync(group, camera.three, scene);
+      await compileAsync(renderer, group, camera.three, scene);
       mark(name);
       init.onProgress?.(++done);
     };
     await Promise.all([
       compiled(buildingArt.group, 'compile-buildings'),
       compiled(peopleArt.group, 'compile-people'),
-      renderer.compileAsync(wildArt.group, camera.three, scene),
+      compileAsync(renderer, wildArt.group, camera.three, scene),
       compiled(landscape.group, 'compile-landscape'),
       art.ready,
     ]);
@@ -1109,7 +1110,7 @@ export function createMatchView(
     holds,
     compile: async () => {
       printed?.scan();
-      await renderer.compileAsync(scene, camera.three);
+      await compileAsync(renderer, scene, camera.three);
     },
     release(next) {
       // A dispose is heard by every renderer that uploaded the thing, so what

@@ -348,9 +348,13 @@ export function mountDocs(): {dispose(): void; onRouteChange(): void} {
       ) {
         const transition = document.startViewTransition(turn);
         turning = transition;
-        void transition.finished.then(() => {
+        const over = (): void => {
           if (turning === transition) turning = null;
-        });
+        };
+        // A turn cut short by the next (skipTransition) rejects these; the
+        // page has turned all the same.
+        transition.ready.catch(() => {});
+        void transition.finished.then(over, over);
       } else {
         turn();
       }
