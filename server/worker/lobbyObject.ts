@@ -48,13 +48,13 @@ export class LobbyObject extends DurableObject<Env> {
 
   /** An account is opening a socket to a match room (the Worker asks,
    * before handing the socket on). Recorded first, so that a sign-out from
-   * now on reaches the room; refused for a session signed out already,
-   * whose socket then opens as a guest. */
+   * now on reaches the room; refused for a session signed out already, and
+   * for an account in too many rooms, whose socket then opens as a
+   * guest. */
   async enter(account: ConnAccount, route: string): Promise<boolean> {
     const now = Date.now();
     if (this.#relay.signedOut(account, now)) return false;
-    await this.#rooms.enter(account.userId, route, now);
-    return true;
+    return this.#rooms.enter(account.userId, route, now);
   }
 
   /** Close the sockets of an account, or of one session of it: here, and

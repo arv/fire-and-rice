@@ -53,6 +53,10 @@ export interface RoomInit {
  * cost. */
 const SAVE_EVERY_MS = 10_000;
 
+/** How often signed-in sockets are checked for having been open too long
+ * (Relay.retireSockets). */
+const RETIRE_EVERY_MS = 60_000;
+
 /** A SQLite-backed object takes up to 8 MB per key and value; a snapshot is
  * stored in parts well under that, so no one match can outgrow it. */
 const PART_BYTES = 1 << 20;
@@ -82,6 +86,7 @@ export class RoomObject extends DurableObject<Env> {
   #room: Room | undefined;
   #clock: ReturnType<typeof setInterval> | undefined;
   #lastSaveMs = 0;
+  #lastRetireMs = 0;
   /** The world tick the last save wrote down. */
   #lastSaveTick = -1;
   /** Whether the snapshot taken since the match was decided is written, so
@@ -231,6 +236,10 @@ export class RoomObject extends DurableObject<Env> {
           room.world?.tick !== this.#lastSaveTick)
       ) {
         void this.#save();
+      }
+      if (now - this.#lastRetireMs >= RETIRE_EVERY_MS) {
+        this.#lastRetireMs = now;
+        this.#relay.retireSockets(now);
       }
     }, 10);
   }

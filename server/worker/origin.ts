@@ -30,22 +30,27 @@ export function movedHome(url: URL): boolean {
   );
 }
 
-/** A local dev page: Vite or `cf dev`, any port. */
+/** A local dev page or server: Vite or `cf dev`, any port. */
 const LOCAL = /^http:\/\/(localhost|127\.0\.0\.1|\[::1\]):\d+$/;
 
 /**
- * Whether a relay socket's handshake Origin is a page of the game: the
- * home host, the workers.dev host the request came in on (pages loaded there
- * before the move still dial it), or a local dev page. Anything else,
- * a missing Origin included, is another site that would be opening a socket
- * as the signed-in player.
+ * Who a relay socket's handshake Origin may speak as. The game's own pages
+ * (the home host, or the workers.dev host the request came in on, which
+ * pages loaded there before the move still dial) speak as the signed-in
+ * player. A local dev page speaks as the player only to a local server:
+ * to any other it is a guest, or every page anyone serves on localhost
+ * could act as the player. Anything else, a missing Origin included, is
+ * another site, and refused.
  */
-export function relayOriginAllowed(request: Request): boolean {
+export function relayOrigin(request: Request): 'player' | 'guest' | null {
   const origin = request.headers.get('origin');
-  if (origin === null) return false;
-  if (origin === HOME || LOCAL.test(origin)) return true;
+  if (origin === null) return null;
   const own = new URL(request.url);
-  return (
-    own.hostname.endsWith('.workers.dev') && origin === `https://${own.host}`
-  );
+  if (
+    origin === HOME ||
+    (own.hostname.endsWith('.workers.dev') && origin === `https://${own.host}`)
+  )
+    return 'player';
+  if (LOCAL.test(origin)) return LOCAL.test(own.origin) ? 'player' : 'guest';
+  return null;
 }

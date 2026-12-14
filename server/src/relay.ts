@@ -54,6 +54,10 @@ export interface ConnAccount {
   name: string;
 }
 
+/** How long a signed-in socket stays open before its room closes it (see
+ * `Relay.retireSockets`); the page opens a new one at once. */
+export const ACCOUNT_SOCKET_MAX_MS = 24 * 60 * 60 * 1000;
+
 /** Which sockets to close: an account's, or only one session's of it. */
 export interface SocketsOf {
   userId: string;
@@ -297,6 +301,23 @@ export class Relay {
       const account = conn.account;
       if (account?.userId !== of.userId) continue;
       if (of.session !== undefined && account.session !== of.session) continue;
+      conn.ws.close();
+      this.close(conn);
+      closed++;
+    }
+    return closed;
+  }
+
+  /** Close the signed-in sockets open for ACCOUNT_SOCKET_MAX_MS or more.
+   * The lobby remembers where an account plays only so long after its
+   * socket opened (worker/accountRooms.ts), and a sign-out must still find
+   * every socket; the page's new socket is remembered afresh. Their seats
+   * wait, as for any socket gone. Answers how many closed. */
+  retireSockets(nowMs = Date.now()): number {
+    let closed = 0;
+    for (const conn of this.#open) {
+      if (!conn.account || nowMs - conn.openedMs < ACCOUNT_SOCKET_MAX_MS)
+        continue;
       conn.ws.close();
       this.close(conn);
       closed++;

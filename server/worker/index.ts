@@ -17,7 +17,7 @@
 import {exports} from 'cloudflare:workers';
 import {accountRoute, relayAccount} from './accountRoutes.ts';
 import {LobbyObject} from './lobbyObject.ts';
-import {HOME, movedHome, relayOriginAllowed} from './origin.ts';
+import {HOME, movedHome, relayOrigin} from './origin.ts';
 import {RoomObject} from './roomObject.ts';
 import {
   ACCOUNT_HEADER,
@@ -55,7 +55,8 @@ export default {
     }
     // A socket handshake carries the session cookie whatever page opened
     // it: only the game's own pages may, before the cookie is looked at.
-    if (!relayOriginAllowed(request)) {
+    const from = relayOrigin(request);
+    if (!from) {
       return new Response('not from a page of the game', {status: 403});
     }
     const headers = new Headers(request.headers);
@@ -63,8 +64,9 @@ export default {
     // The account behind the socket, read once now: the lobby seats it by
     // name, and signing out finds it by its session. As with the client,
     // the Worker's word and never the caller's. A guest has no cookie, so
-    // costs no read.
-    let account = await relayAccount(request, env);
+    // costs no read, and nor does a page that may not speak as the player.
+    let account =
+      from === 'player' ? await relayAccount(request, env) : undefined;
     const forward = (to: {fetch(r: Request): Promise<Response>}) => {
       if (account) headers.set(ACCOUNT_HEADER, accountHeader(account));
       else headers.delete(ACCOUNT_HEADER);

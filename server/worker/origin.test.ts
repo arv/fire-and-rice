@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {movedHome, relayOriginAllowed, sameOrigin} from './origin.ts';
+import {movedHome, relayOrigin, sameOrigin} from './origin.ts';
 
 const ORIGIN = 'https://fireandrice.app';
 
@@ -32,16 +32,27 @@ describe('the Origin check on relay sockets', () => {
   const WORKERS = 'https://fire-and-rice.someone.workers.dev';
 
   it('lets the game’s own pages open one', () => {
-    expect(relayOriginAllowed(socket(`${ORIGIN}/relay`, ORIGIN))).toBe(true);
-    expect(relayOriginAllowed(socket(`${WORKERS}/relay`, WORKERS))).toBe(true);
+    expect(relayOrigin(socket(`${ORIGIN}/relay`, ORIGIN))).toBe('player');
+    expect(relayOrigin(socket(`${WORKERS}/relay`, WORKERS))).toBe('player');
     // A page on the old host dialling the new one, as after the move.
-    expect(relayOriginAllowed(socket(`${WORKERS}/relay`, ORIGIN))).toBe(true);
+    expect(relayOrigin(socket(`${WORKERS}/relay`, ORIGIN))).toBe('player');
+  });
+
+  it('lets a local dev page play as the player only on a local server', () => {
     for (const dev of [
       'http://localhost:5173',
       'http://localhost:8787',
       'http://127.0.0.1:4173',
-    ])
-      expect(relayOriginAllowed(socket(`${ORIGIN}/relay`, dev))).toBe(true);
+      'http://[::1]:5173',
+    ]) {
+      expect(relayOrigin(socket('http://localhost:8787/relay', dev))).toBe(
+        'player',
+      );
+      // Any page served on localhost could be one: to the real game it
+      // is a guest, whose cookie is never read.
+      expect(relayOrigin(socket(`${ORIGIN}/relay`, dev))).toBe('guest');
+      expect(relayOrigin(socket(`${WORKERS}/relay`, dev))).toBe('guest');
+    }
   });
 
   it('refuses any other site, and a socket with no Origin', () => {
@@ -55,13 +66,13 @@ describe('the Origin check on relay sockets', () => {
       'https://localhost:5173',
       'null',
     ])
-      expect(relayOriginAllowed(socket(`${ORIGIN}/relay`, origin))).toBe(false);
+      expect(relayOrigin(socket(`${ORIGIN}/relay`, origin))).toBeNull();
     expect(
-      relayOriginAllowed(
+      relayOrigin(
         socket(`${WORKERS}/relay`, 'https://other.someone.workers.dev'),
       ),
-    ).toBe(false);
-    expect(relayOriginAllowed(socket(`${ORIGIN}/relay`))).toBe(false);
+    ).toBeNull();
+    expect(relayOrigin(socket(`${ORIGIN}/relay`))).toBeNull();
   });
 });
 

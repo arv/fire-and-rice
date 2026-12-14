@@ -9,12 +9,19 @@
  * evicted, for as long as the matches it began are played.
  */
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+import {ACCOUNT_SOCKET_MAX_MS} from '../src/relay.ts';
 
 /** How long a room is remembered after the account last opened a socket to
- * it. A match goes quiet long before this, and a room deleted meanwhile is
- * only asked to close sockets it no longer has. */
-export const ROOM_MEMORY_MS = 7 * DAY_MS;
+ * it: twice as long as a room keeps such a socket open (the relay closes it
+ * then, and the page's new one is entered afresh), so no open socket is
+ * ever forgotten. A room deleted meanwhile is only asked to close sockets
+ * it no longer has. */
+export const ROOM_MEMORY_MS = 2 * ACCOUNT_SOCKET_MAX_MS;
+
+/** The most rooms an account is remembered in at once: the calls a
+ * sign-out makes. A player sits in one; a socket to a room past this plays
+ * as a guest. */
+export const ROOMS_MAX = 32;
 
 /** The part of a Durable Object's storage this uses. */
 export interface RoomsStorage {
@@ -32,13 +39,18 @@ export class AccountRooms {
     this.#storage = storage;
   }
 
-  /** The account opened a socket to the room `route` (its object's id).
-   * The write is made before anything is awaited: the object's storage
-   * shows it to the very next read, so a sign-out the object takes in
-   * while this waits finds the room. */
-  async enter(userId: string, route: string, now: number): Promise<void> {
-    await this.#storage.put(prefix(userId) + route, now);
-    await this.rooms(userId, now);
+  /** The account is opening a socket to the room `route` (its object's
+   * id). Answers whether it is remembered there; past ROOMS_MAX it is not,
+   * and the socket must go on as a guest's. The write is made before
+   * anything is awaited: the object's storage shows it to the very next
+   * read, so a sign-out the object takes in while this waits finds the
+   * room. */
+  async enter(userId: string, route: string, now: number): Promise<boolean> {
+    const key = prefix(userId) + route;
+    await this.#storage.put(key, now);
+    if ((await this.rooms(userId, now)).length <= ROOMS_MAX) return true;
+    await this.#storage.delete([key]);
+    return false;
   }
 
   /** The rooms the account has had a socket in lately. Those it has not

@@ -1,7 +1,9 @@
 import {describe, expect, it} from 'vitest';
+import {ACCOUNT_SOCKET_MAX_MS} from '../src/relay.ts';
 import {
   AccountRooms,
   ROOM_MEMORY_MS,
+  ROOMS_MAX,
   type RoomsStorage,
 } from './accountRooms.ts';
 
@@ -76,5 +78,30 @@ describe('the rooms an account plays in', () => {
     // Entering a room sweeps the account's old ones too.
     await rooms.enter('u1', 'new', T0 + 2 * ROOM_MEMORY_MS);
     expect(kept.keys()).toEqual(['rooms/u1/new']);
+  });
+
+  it('outlast every socket a room keeps open, with an hour to spare', async () => {
+    const rooms = new AccountRooms(storage());
+    await rooms.enter('u1', 'r1', T0);
+    // The room closes the socket ACCOUNT_SOCKET_MAX_MS after it opened, on
+    // its next check a minute or so later; till then a sign-out must find it.
+    const closedBy = T0 + ACCOUNT_SOCKET_MAX_MS + 60 * 60_000;
+    expect(await rooms.rooms('u1', closedBy)).toEqual(['r1']);
+  });
+
+  it(`are at most ${ROOMS_MAX}: one more plays as a guest`, async () => {
+    const kept = storage();
+    const rooms = new AccountRooms(kept);
+    for (let i = 0; i < ROOMS_MAX; i++)
+      expect(await rooms.enter('u1', `r${i}`, T0)).toBe(true);
+    expect(await rooms.enter('u1', 'one-more', T0)).toBe(false);
+    expect(await rooms.rooms('u1', T0)).toHaveLength(ROOMS_MAX);
+    expect(kept.keys()).not.toContain('rooms/u1/one-more');
+    // A room it is in already is entered again; another account is not
+    // counted against it.
+    expect(await rooms.enter('u1', 'r0', T0 + 1)).toBe(true);
+    expect(await rooms.enter('u2', 'r0', T0)).toBe(true);
+    // Once old ones are forgotten, there is room again.
+    expect(await rooms.enter('u1', 'later', T0 + ROOM_MEMORY_MS)).toBe(true);
   });
 });

@@ -2,6 +2,7 @@ import {afterAll, beforeAll, describe, expect, it} from 'vitest';
 import type {ServerLobbyMsg} from '../../src/protocol/lobby.ts';
 import {setLogSink} from './event.ts';
 import {
+  ACCOUNT_SOCKET_MAX_MS,
   MAX_CLIENT_FRAME,
   Relay,
   SIGNED_OUT_MEMORY_MS,
@@ -366,3 +367,37 @@ function runningMatch(holders: SeatHolder[]) {
   });
   return {table, room, relay};
 }
+
+describe('a signed-in socket', () => {
+  it(`is closed by its room after ${ACCOUNT_SOCKET_MAX_MS / 3_600_000} hours, its seat kept`, () => {
+    const {room, relay} = runningMatch([
+      {token: 'token-a', userId: 'u1'},
+      {token: 'token-b'},
+    ]);
+    const aWs = socket();
+    const a = relay.open(aWs, client, account('u1', 's1'), 0);
+    relay.message(a, JSON.stringify({t: 'rejoin', token: 'token-a'}));
+    const guestWs = socket();
+    const guest = relay.open(guestWs, client, undefined, 0);
+    relay.message(guest, JSON.stringify({t: 'rejoin', token: 'token-b'}));
+    const laterWs = socket();
+    relay.open(laterWs, client, account('u2', 's2'), 1);
+
+    expect(relay.retireSockets(ACCOUNT_SOCKET_MAX_MS - 1)).toBe(0);
+    expect(relay.retireSockets(ACCOUNT_SOCKET_MAX_MS)).toBe(1);
+    expect(aWs.closed).toBe(true);
+    expect(room.seats[0]).toMatchObject({connected: false, ws: null});
+    // A guest's socket keeps no account to sign out; a younger one waits.
+    expect(guestWs.closed).toBe(false);
+    expect(laterWs.closed).toBe(false);
+    // Its page comes back on a new socket, still signed in.
+    const again = relay.open(
+      socket(),
+      client,
+      account('u1', 's1'),
+      ACCOUNT_SOCKET_MAX_MS,
+    );
+    relay.message(again, JSON.stringify({t: 'rejoin', token: 'token-a'}));
+    expect(room.seats[0]).toMatchObject({connected: true, ws: again.ws});
+  });
+});
