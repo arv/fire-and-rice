@@ -8,6 +8,7 @@
  *   GET  /api/me                 signed in or not, and as whom
  *   GET  /api/names/:name        free, taken or not a name
  *   PUT  /api/me/name            change the display name
+ *   GET  /api/me/avatar          the player's picture, copied from Google
  *
  * Every state-changing request must come from a page of this site: its
  * Origin is checked, which with the SameSite=Lax cookie leaves a forged
@@ -26,8 +27,10 @@ import {
   renameUser,
   startSignup,
   suggestName,
+  sweepSignups,
   type Random,
 } from './accounts.ts';
+import {avatarPath, avatarResponse, refreshAvatar} from './avatar.ts';
 import {
   clearOauthCookie,
   finishGoogle,
@@ -57,7 +60,8 @@ export interface AccountEnv {
 }
 
 /** What the Worker hands in, and tests swap: the clock, the dice, the way
- * out to Google, and the way to the relay's sockets. */
+ * out to Google (its token endpoint and its pictures), and the way to the
+ * relay's sockets. */
 export interface AccountDeps {
   now?: number;
   random?: Random;
@@ -68,6 +72,13 @@ export interface AccountDeps {
 }
 
 const NO_STORE = {'cache-control': 'no-store'};
+
+/** What /api/me says of a signed-in player. */
+function signedIn(id: string, name: string, avatar: string | null): Me {
+  return avatar === null
+    ? {signedIn: true, id, name}
+    : {signedIn: true, id, name, avatar: avatarPath(avatar)};
+}
 
 function json(body: unknown, status = 200, cookies: string[] = []): Response {
   const headers = new Headers(NO_STORE);
@@ -139,8 +150,10 @@ export async function accountRoute(
       console.log(`[auth] google sign-in refused: ${done.error}`);
       return redirect(done.returnTo, [clearOauthCookie()]);
     }
+    await sweepSignups(db, now);
     const userId = await googleUser(db, done.sub, now);
     if (userId) {
+      await refreshAvatar(db, userId, done.picture, now, deps.fetch);
       const token = await createSession(db, userId, now);
       return redirect(done.returnTo, [
         clearOauthCookie(),
@@ -149,7 +162,13 @@ export async function accountRoute(
     }
     // A first sign-in: no account until it has a name. The page it lands
     // on finds the sign-up through /api/me and shows the name form.
-    const token = await startSignup(db, done.sub, done.returnTo, now);
+    const token = await startSignup(
+      db,
+      done.sub,
+      done.returnTo,
+      now,
+      done.picture,
+    );
     return redirect(done.returnTo, [
       clearOauthCookie(),
       hostCookie(SIGNUP_COOKIE, token, SIGNUP_MS / 1000),
@@ -166,6 +185,13 @@ export async function accountRoute(
     const made = await finishSignup(db, signup, body.name, now, random);
     if (!made.ok)
       return json(made.check, made.check.status === 'invalid' ? 400 : 409);
+    await refreshAvatar(
+      db,
+      made.userId,
+      signup.picture ?? undefined,
+      now,
+      deps.fetch,
+    );
     const answer: SignedUp = {
       signedIn: true,
       id: made.userId,
@@ -204,7 +230,7 @@ export async function accountRoute(
   if (path === '/api/me' && method === 'GET') {
     const session = await readSession(db, request, now);
     if (session) {
-      const me: Me = {signedIn: true, id: session.userId, name: session.name};
+      const me = signedIn(session.userId, session.name, session.avatar);
       return json(me, 200, renewal(session, request));
     }
     const signup = await readSignup(db, request, now);
@@ -255,11 +281,21 @@ export async function accountRoute(
       return json({error: 'no name'}, 400, cookies);
     const result = await renameUser(db, session.userId, body.name, now, random);
     if (result.ok) {
-      const me: Me = {signedIn: true, id: session.userId, name: result.name};
+      const me = signedIn(session.userId, result.name, session.avatar);
       return json(me, 200, cookies);
     }
     const status = result.check.status === 'invalid' ? 400 : 409;
     return json(result.check, status, cookies);
+  }
+
+  if (path === '/api/me/avatar' && method === 'GET') {
+    const session = await readSession(db, request, now, false);
+    if (!session) return json({error: 'not signed in'}, 401);
+    return avatarResponse(
+      db,
+      session.userId,
+      request.headers.get('if-none-match'),
+    );
   }
 
   return json({error: 'no such route'}, 404);

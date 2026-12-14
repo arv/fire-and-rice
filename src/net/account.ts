@@ -95,7 +95,11 @@ async function sendName(
     | {error: string}
     | null;
   if (res.ok && body && 'signedIn' in body && body.signedIn) {
-    const me: SignedIn = {signedIn: true, id: body.id, name: body.name};
+    const {id, name, avatar} = body;
+    const me: SignedIn =
+      avatar === undefined
+        ? {signedIn: true, id, name}
+        : {signedIn: true, id, name, avatar};
     return 'returnTo' in body
       ? {ok: true, me, returnTo: body.returnTo}
       : {ok: true, me};

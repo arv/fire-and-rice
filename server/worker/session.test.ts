@@ -102,6 +102,7 @@ describe('sessions in D1', () => {
     expect(await readSession(db.d1, withCookie(cookie), T0 + 1)).toEqual({
       userId: 'u1',
       name: 'Kenji',
+      avatar: null,
       tokenHash: await hashToken(token),
       expiresMs: T0 + SESSION_MS,
       renewed: false,

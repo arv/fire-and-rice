@@ -47,7 +47,7 @@ import {
   type CampaignDef,
 } from '../sim/defs/missions';
 import * as DifficultyId from '../sim/ids/difficultyEnum.ts';
-import {Account} from './Account';
+import {accountControl} from './Account';
 import {campaignRows, completedMissions} from './campaign';
 import {FullscreenButton} from './FullscreenButton';
 import {Glyph} from './icons';
@@ -385,6 +385,7 @@ function NewGame(props: {open(url: string): void}): JSX.Element {
 }
 
 function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
+  const account = accountControl();
   const [place, setPlace] = createSignal(placeFromUrl());
   onCleanup(onAddressChange(() => setPlace(placeFromUrl())));
   const [saves, savesActions] = createResource(settle(saveRows));
@@ -492,7 +493,6 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
                 >
                   Settings
                 </TipButton>
-                <Account />
               </div>
             </>
           }
@@ -555,8 +555,15 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
             </span>
           </Show>
         </small>
+        {/* What the account button opens: over the page, in its look. */}
+        <account.Panels />
       </div>
-      <FullscreenButton />
+      {/* The page's corner: the account and full screen, out of the flow,
+          on every page of the menu. */}
+      <div class="corner">
+        <account.Button />
+        <FullscreenButton />
+      </div>
       {/* The match's own settings (SettingsDialog.tsx): a choice made here
           holds there, and the look takes the menu at once. */}
       <SettingsDialog />

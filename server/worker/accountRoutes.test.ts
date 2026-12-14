@@ -11,7 +11,7 @@ const CLIENT_ID = 'client-123';
 const T0 = Date.UTC(2026, 11, 13, 12);
 const DAY = 24 * 60 * 60 * 1000;
 
-function idToken(sub: string, now: number): string {
+function idToken(sub: string, now: number, picture?: string): string {
   const part = (o: unknown): string =>
     base64url(new TextEncoder().encode(JSON.stringify(o)));
   return `${part({alg: 'RS256'})}.${part({
@@ -19,12 +19,42 @@ function idToken(sub: string, now: number): string {
     aud: CLIENT_ID,
     sub,
     exp: now / 1000 + 3600,
+    name: 'Never Stored',
+    email: 'never@stored.example',
+    ...(picture === undefined ? {} : {picture}),
   })}.c2ln`;
 }
 
+/** What Google says of a player's picture, as a test sets it: the
+ * address in the ID token, and what that address serves. */
+interface Pictures {
+  picture?: string;
+  serve(url: string): Response;
+  asked: string[];
+}
+
+const pictures = new WeakMap<AccountEnv, Pictures>();
+
+/** Google, as the Worker reaches it: its token endpoint and its pictures. */
+function google(env: AccountEnv, sub: string, now: number): typeof fetch {
+  const p = pictures.get(env)!;
+  return (async (input: string) => {
+    const url = input;
+    if (url === 'https://oauth2.googleapis.com/token')
+      return Response.json({id_token: idToken(sub, now, p.picture)});
+    p.asked.push(url);
+    return p.serve(url);
+  }) as typeof fetch;
+}
+
 /** A Worker's worth of accounts over a fresh database, with a rate limit
- * that can be told to refuse. */
-function setUp(): {db: TestD1; env: AccountEnv; limited: {on: boolean}} {
+ * that can be told to refuse, and Google's pictures to set. */
+function setUp(): {
+  db: TestD1;
+  env: AccountEnv;
+  limited: {on: boolean};
+  pictures: Pictures;
+} {
   const db = new TestD1();
   const limited = {on: false};
   const env: AccountEnv = {
@@ -33,7 +63,12 @@ function setUp(): {db: TestD1; env: AccountEnv; limited: {on: boolean}} {
     GOOGLE_CLIENT_SECRET: 'shh',
     NAME_LIMIT: {limit: async () => ({success: !limited.on})},
   };
-  return {db, env, limited};
+  const p: Pictures = {
+    serve: () => new Response(null, {status: 404}),
+    asked: [],
+  };
+  pictures.set(env, p);
+  return {db, env, limited, pictures: p};
 }
 
 /** Dice that roll the same numbers every time. */
@@ -127,12 +162,7 @@ async function viaGoogle(
       headers: {cookie: oauth},
     }),
     env,
-    {
-      now,
-      random: dice(),
-      fetch: (async () =>
-        Response.json({id_token: idToken(sub, now)})) as typeof fetch,
-    },
+    {now, random: dice(), fetch: google(env, sub, now)},
   ))!;
   expect(res.status).toBe(303);
   const session = setCookie(res, SESSION_COOKIE);
@@ -158,7 +188,7 @@ async function signUp(
       body: JSON.stringify({name}),
     }),
     env,
-    {now, random: dice()},
+    {now, random: dice(), fetch: google(env, '', now)},
   ))!;
   const session = setCookie(res, SESSION_COOKIE);
   return {
@@ -413,6 +443,20 @@ describe('a first sign-in', () => {
     expect(db.sqlite.prepare('SELECT subject FROM signups').all()).toEqual([
       {subject: 'g2'},
     ]);
+  });
+
+  it('is swept, picture address and all, by any later sign-in', async () => {
+    const {db, env, pictures} = setUp();
+    await signIn(env, 'g0', 'Taro');
+    pictures.picture = 'https://lh3.googleusercontent.com/a/abandoned';
+    await viaGoogle(env, 'g1');
+    expect(count(db, 'signups')).toBe(1);
+    // Not one moment early.
+    await viaGoogle(env, 'g0', T0 + SIGNUP_MS - 1);
+    expect(count(db, 'signups')).toBe(1);
+    // A player who has an account signs in: no new sign-up, the old one goes.
+    await viaGoogle(env, 'g0', T0 + SIGNUP_MS);
+    expect(count(db, 'signups')).toBe(0);
   });
 
   it('finished twice (two tabs) makes one account', async () => {
@@ -856,6 +900,207 @@ describe('display names', () => {
     expect((await lookUp(env, signup!, 'Kenji')).status).toBe(429);
     expect((await rename(env, a, 'Kenji')).status).toBe(429);
     expect((await signUp(env, signup!, 'Kenji')).status).toBe(429);
+  });
+});
+
+describe('the picture', () => {
+  const PICTURE = 'https://lh3.googleusercontent.com/a/ACg8ocK=s96-c';
+  const png = (n: number): Uint8Array =>
+    Uint8Array.from({length: 40}, (_, i) => (i * n) & 0xff);
+  const image = (bytes: Uint8Array, type = 'image/png'): Response =>
+    new Response(bytes, {headers: {'content-type': type}});
+
+  async function avatar(
+    env: AccountEnv,
+    cookie: string | undefined,
+    path = '/api/me/avatar',
+    etag?: string,
+  ): Promise<Response> {
+    const headers: Record<string, string> = {};
+    if (cookie) headers.cookie = cookie;
+    if (etag) headers['if-none-match'] = etag;
+    return (await accountRoute(
+      new Request(`${ORIGIN}${path}`, {headers}),
+      env,
+      {now: T0},
+    ))!;
+  }
+
+  /** Everything the database holds, as text. */
+  function dump(db: TestD1): string {
+    const tables = db.sqlite
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+      .all() as {name: string}[];
+    return JSON.stringify(
+      tables.map(t => db.sqlite.prepare(`SELECT * FROM "${t.name}"`).all()),
+    );
+  }
+
+  it('is copied once the first sign-in has its name, and served from here', async () => {
+    const {db, env, pictures} = setUp();
+    pictures.picture = PICTURE;
+    pictures.serve = () => image(png(3));
+    const {signup} = await viaGoogle(env, 'g1');
+    // Nothing is fetched for a sign-up that may never be finished.
+    expect(pictures.asked).toEqual([]);
+    const made = await signUp(env, signup!, 'Kenji');
+    expect(pictures.asked).toEqual([
+      'https://lh3.googleusercontent.com/a/ACg8ocK=s96-c',
+    ]);
+    const asked = await me(env, made.session);
+    expect(asked).toMatchObject({signedIn: true, name: 'Kenji'});
+    const path = (asked as {avatar: string}).avatar;
+    expect(path).toMatch(/^\/api\/me\/avatar\?v=[\w-]{16}$/);
+
+    const res = await avatar(env, made.session, path);
+    expect(res.status).toBe(200);
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(png(3));
+    expect(res.headers.get('content-type')).toBe('image/png');
+    expect(res.headers.get('cross-origin-resource-policy')).toBe('same-origin');
+    expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    // Kept by the browser, but asked about before each use.
+    expect(res.headers.get('cache-control')).toBe('private, no-cache');
+    const etag = res.headers.get('etag')!;
+    expect(etag).toMatch(/^"[\w-]{16}"$/);
+    expect(path).toBe(`/api/me/avatar?v=${etag.slice(1, -1)}`);
+
+    // A copy that is still current: 304, no bytes again.
+    for (const held of [etag, `W/${etag}`, `"other", ${etag}`]) {
+      const again = await avatar(env, made.session, path, held);
+      expect(again.status).toBe(304);
+      expect(again.body).toBe(null);
+      expect(again.headers.get('etag')).toBe(etag);
+      expect(again.headers.get('cache-control')).toBe('private, no-cache');
+    }
+    // An old copy gets the picture whole.
+    const stale = await avatar(env, made.session, path, '"old"');
+    expect(stale.status).toBe(200);
+    expect(new Uint8Array(await stale.arrayBuffer())).toEqual(png(3));
+    // Signed out, a copy left in the browser is never confirmed.
+    expect((await avatar(env, undefined, path, etag)).status).toBe(401);
+
+    // Of the Google profile, only the picture: never the name or address,
+    // and the picture's own address only while the sign-up waited.
+    const all = dump(db);
+    expect(all).not.toContain('Never Stored');
+    expect(all).not.toContain('never@stored.example');
+    expect(all).not.toContain('googleusercontent');
+  });
+
+  it('is fetched again at each sign-in: replaced, kept, or gone', async () => {
+    const {env, pictures} = setUp();
+    pictures.picture = PICTURE;
+    pictures.serve = () => image(png(3));
+    await signIn(env, 'g1', 'Kenji');
+    const again = async (): Promise<{me: Me; bytes: Uint8Array | null}> => {
+      const {session} = await viaGoogle(env, 'g1');
+      const res = await avatar(env, session);
+      return {
+        me: await me(env, session),
+        bytes: res.ok ? new Uint8Array(await res.arrayBuffer()) : null,
+      };
+    };
+    const first = await again();
+    expect(first.bytes).toEqual(png(3));
+
+    // A new picture: new bytes, and a new version for the browser.
+    pictures.serve = () => image(png(5), 'image/jpeg');
+    const changed = await again();
+    expect(changed.bytes).toEqual(png(5));
+    expect((changed.me as {avatar: string}).avatar).not.toBe(
+      (first.me as {avatar: string}).avatar,
+    );
+
+    // Google would not hand it over this time: the old one stays.
+    pictures.serve = () => new Response(null, {status: 500});
+    expect(await again()).toEqual(changed);
+
+    // No picture any more: none here either.
+    delete pictures.picture;
+    const gone = await again();
+    expect(gone.bytes).toBe(null);
+    expect(gone.me).not.toHaveProperty('avatar');
+  });
+
+  it('is never fetched from anywhere but Google’s picture host', async () => {
+    const {env, pictures} = setUp();
+    pictures.picture = 'https://evil.example/me.png';
+    pictures.serve = () => image(png(3));
+    const session = await signIn(env, 'g1', 'Kenji');
+    expect(pictures.asked).toEqual([]);
+    expect(await me(env, session)).not.toHaveProperty('avatar');
+
+    // One that was had stays when the address is refused later.
+    pictures.picture = PICTURE;
+    await viaGoogle(env, 'g1');
+    pictures.picture = 'https://evil.example/me.png';
+    const again = (await viaGoogle(env, 'g1')).session;
+    expect(pictures.asked).toHaveLength(1);
+    expect(
+      new Uint8Array(await (await avatar(env, again)).arrayBuffer()),
+    ).toEqual(png(3));
+  });
+
+  it('never stops a sign-in when it cannot be stored', async () => {
+    const {db, env, pictures} = setUp();
+    pictures.picture = PICTURE;
+    pictures.serve = () => image(png(3));
+    // The database refuses every write of a picture.
+    const d1 = db.d1;
+    env.DB = new Proxy(d1, {
+      get(target, key) {
+        if (key !== 'prepare')
+          return Reflect.get(target, key, target) as unknown;
+        return (sql: string) => {
+          if (sql.includes('INTO avatars')) throw new Error('D1 is down');
+          return target.prepare(sql);
+        };
+      },
+    });
+    const {signup} = await viaGoogle(env, 'g1');
+    const made = await signUp(env, signup!, 'Kenji');
+    expect(made.status).toBe(200);
+    expect(made.session).toBeDefined();
+    const back = await viaGoogle(env, 'g1');
+    expect(back.session).toBeDefined();
+    expect(await me(env, back.session)).toMatchObject({name: 'Kenji'});
+    expect(await me(env, back.session)).not.toHaveProperty('avatar');
+  });
+
+  it('is each player’s own, and only theirs to load', async () => {
+    const {env, pictures} = setUp();
+    pictures.picture = PICTURE;
+    pictures.serve = () => image(png(3));
+    const a = await signIn(env, 'g1', 'Kenji');
+    pictures.serve = () => image(png(7));
+    const b = await signIn(env, 'g2', 'Taro');
+    pictures.serve = () => image(png(9));
+    delete pictures.picture;
+    const c = await signIn(env, 'g3', 'Hiro');
+    expect(new Uint8Array(await (await avatar(env, a)).arrayBuffer())).toEqual(
+      png(3),
+    );
+    expect(new Uint8Array(await (await avatar(env, b)).arrayBuffer())).toEqual(
+      png(7),
+    );
+    const none = await avatar(env, c);
+    expect(none.status).toBe(404);
+    expect(none.headers.get('cache-control')).toBe('no-store');
+    expect((await avatar(env, undefined)).status).toBe(401);
+  });
+
+  it('stays with the account through a rename, and goes with it', async () => {
+    const {db, env, pictures} = setUp();
+    pictures.picture = PICTURE;
+    pictures.serve = () => image(png(3));
+    const session = await signIn(env, 'g1', 'Kenji');
+    const before = (await me(env, session)) as {avatar: string};
+    expect((await rename(env, session, 'Hiro')).body).toMatchObject({
+      name: 'Hiro',
+      avatar: before.avatar,
+    });
+    db.sqlite.prepare('DELETE FROM users').run();
+    expect(count(db, 'avatars')).toBe(0);
   });
 });
 

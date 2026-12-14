@@ -1,8 +1,9 @@
 /**
  * Signing in with Google (docs/login.md): the OAuth 2.0 authorization-code
- * flow with PKCE, asking only for `openid`. What is kept of the Google
- * account is its `sub`, a stable number, and nothing else: not the address,
- * not the name.
+ * flow with PKCE, asking for `openid profile`. What is kept of the Google
+ * account is its `sub`, a stable number, and its picture (avatar.ts), and
+ * nothing else: not the address, not the name, though `profile` sends the
+ * name too.
  *
  * The state and the PKCE verifier wait in a short-lived cookie of their own
  * between the two legs, so the Worker keeps nothing for a sign-in that is
@@ -92,7 +93,8 @@ export async function startGoogle(
     client_id: client.clientId,
     redirect_uri: url.origin + CALLBACK_PATH,
     response_type: 'code',
-    scope: 'openid',
+    // `profile` for the picture; the name it also brings is never read.
+    scope: 'openid profile',
     state: pending.state,
     code_challenge: await challengeOf(pending.verifier),
     code_challenge_method: 'S256',
@@ -129,18 +131,25 @@ function claimsOf(jwt: string): Record<string, unknown> | null {
   }
 }
 
+/** Who an ID token names: Google's `sub`, and the address of their
+ * picture when Google sent one. */
+export interface Identity {
+  sub: string;
+  picture?: string;
+}
+
 /**
- * The Google `sub` an ID token names, once it is shown to be Google's,
- * for us and current. Its signature is not checked: the token came
- * straight from Google's token endpoint over TLS, which OpenID Connect
- * accepts in its place. A token that ever arrives any other way needs the
- * signature checked too.
+ * Who an ID token names, once it is shown to be Google's, for us and
+ * current. Its signature is not checked: the token came straight from
+ * Google's token endpoint over TLS, which OpenID Connect accepts in its
+ * place. A token that ever arrives any other way needs the signature
+ * checked too. Of the rest of the token only `picture` is read.
  */
-export function subjectOf(
+export function identityOf(
   idToken: string,
   clientId: string,
   now: number,
-): string | {error: string} {
+): Identity | {error: string} {
   const claims = claimsOf(idToken);
   if (!claims) return {error: 'unreadable id token'};
   if (!GOOGLE_ISSUERS.includes(claims.iss as string))
@@ -150,11 +159,13 @@ export function subjectOf(
     return {error: 'id token expired'};
   if (typeof claims.sub !== 'string' || claims.sub === '')
     return {error: 'id token names nobody'};
-  return claims.sub;
+  return typeof claims.picture === 'string' && claims.picture !== ''
+    ? {sub: claims.sub, picture: claims.picture}
+    : {sub: claims.sub};
 }
 
 export type Finished =
-  | {ok: true; sub: string; returnTo: string}
+  | ({ok: true; returnTo: string} & Identity)
   | {ok: false; error: string; returnTo: string};
 
 /**
@@ -207,8 +218,8 @@ export async function finishGoogle(
       ? body.id_token
       : undefined;
   if (typeof idToken !== 'string') return fail('no id token');
-  const sub = subjectOf(idToken, client.clientId, now);
-  return typeof sub === 'string' ? {ok: true, sub, returnTo} : fail(sub.error);
+  const who = identityOf(idToken, client.clientId, now);
+  return 'error' in who ? fail(who.error) : {ok: true, ...who, returnTo};
 }
 
 /** Forget the pending sign-in. */

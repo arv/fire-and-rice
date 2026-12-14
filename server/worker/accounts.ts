@@ -155,28 +155,40 @@ export interface Signup {
   kind: string;
   subject: string;
   returnTo: string;
+  /** The address of the Google picture, fetched once the account is made. */
+  picture: string | null;
+}
+
+/** Drop the sign-ups left at the form past their time, and with them
+ * what they kept of Google: run at every Google sign-in. */
+export async function sweepSignups(db: D1Database, now: number): Promise<void> {
+  await db.prepare('DELETE FROM signups WHERE expires_at <= ?').bind(now).run();
 }
 
 /**
  * A first Google sign-in: nothing goes into `users` until a name is
  * chosen, so every account has one. Answers the token for SIGNUP_COOKIE.
- * Sign-ups left at the form expire; the old ones are swept here.
  */
 export async function startSignup(
   db: D1Database,
   sub: string,
   returnTo: string,
   now: number,
+  picture?: string,
 ): Promise<string> {
   const token = randomToken();
-  await db.batch([
-    db.prepare('DELETE FROM signups WHERE expires_at <= ?').bind(now),
-    db
-      .prepare(
-        "INSERT INTO signups (token_hash, kind, subject, return_to, expires_at) VALUES (?, 'google', ?, ?, ?)",
-      )
-      .bind(await hashToken(token), sub, returnTo, now + SIGNUP_MS),
-  ]);
+  await db
+    .prepare(
+      "INSERT INTO signups (token_hash, kind, subject, return_to, expires_at, picture) VALUES (?, 'google', ?, ?, ?, ?)",
+    )
+    .bind(
+      await hashToken(token),
+      sub,
+      returnTo,
+      now + SIGNUP_MS,
+      picture ?? null,
+    )
+    .run();
   return token;
 }
 
@@ -190,7 +202,7 @@ export async function readSignup(
   if (!token) return null;
   return db
     .prepare(
-      `SELECT token_hash AS tokenHash, kind, subject, return_to AS returnTo
+      `SELECT token_hash AS tokenHash, kind, subject, return_to AS returnTo, picture
        FROM signups WHERE token_hash = ? AND expires_at > ?`,
     )
     .bind(await hashToken(token), now)

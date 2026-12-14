@@ -119,19 +119,22 @@
     box-shadow: none;
   }
 
-  /* Full screen stands inside the page's frame, clear of its lines and of
-     the mark at its corner. A plain key of washi edged with the block's
-     line: the card's vermilion rule, at this size, framed the glyph's own
-     corners a second time. */
-  .fullscreen {
+  /* The corner's keys stand inside the page's frame, clear of its lines
+     and of the mark at its corner. Plain keys of washi edged with the
+     block's line: the card's vermilion rule, at this size, framed the
+     glyph's own corners a second time. */
+  .corner {
     --corner: calc(var(--rim) + 17px);
-    border: 1px solid #1b2650;
-    border-image: none;
 
-    /* A button's hover and its pressed state each draw their own edge. */
-    &:is(:hover, [aria-pressed='true']) {
-      border-color: #1b2650;
+    > button {
+      border: 1px solid #1b2650;
       border-image: none;
+
+      /* A button's hover and its pressed state each draw their own edge. */
+      &:is(:hover, [aria-pressed='true']) {
+        border-color: #1b2650;
+        border-image: none;
+      }
     }
   }
 
@@ -594,14 +597,14 @@
         overflow-wrap: anywhere;
       }
 
-      /* Clear of full screen, which is beside it there. */
+      /* Clear of the corner's two keys, which are beside it there. */
       @media (width < 820px) {
-        padding-right: 48px;
+        padding-right: 96px;
       }
     }
 
-    /* Full screen stands over the village: the glyph alone, in paper. */
-    .fullscreen {
+    /* The corner stands over the village: the glyphs alone, in paper. */
+    .corner > button {
       color: #f6ecd2;
       background: none;
       border-color: transparent;
@@ -612,22 +615,27 @@
         background: rgb(8 14 34 / 0.35);
         border-color: transparent;
       }
+    }
 
-      /* Where the sheet is the whole page, the glyph is on the paper, in its
-         lower right corner inside the frame. */
-      @media (width < 820px), (height <= 540px) {
+    /* Where the sheet is the whole page, the glyphs are on the paper, in
+       its lower right corner inside the frame. */
+    @media (width < 820px), (height <= 540px) {
+      .corner {
         --corner: calc(var(--rim) + var(--frame) - 4px);
         top: auto;
         bottom: max(var(--corner), var(--safe-bottom));
-        color: var(--ink-on-paper);
-        filter: none;
 
-        &:is(:hover, [aria-pressed='true']) {
-          background: rgb(27 38 80 / 0.1);
-        }
+        > button {
+          color: var(--ink-on-paper);
+          filter: none;
 
-        &:focus-visible {
-          outline-color: var(--ink-on-paper);
+          &:is(:hover, [aria-pressed='true']) {
+            background: rgb(27 38 80 / 0.1);
+          }
+
+          &:focus-visible {
+            outline-color: var(--ink-on-paper);
+          }
         }
       }
     }
