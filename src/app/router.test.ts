@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {keepSession} from './router';
 
 /**
@@ -173,5 +173,44 @@ describe('what a screen change keeps of the address', () => {
 
   it('leaves a fragment alone, which keeps the address it is on', () => {
     expect(keepSession('#multiplayer', '?look=print')).toBe('#multiplayer');
+  });
+});
+
+describe('the router', () => {
+  /** A Navigation API that hands one push navigation to the listener and
+   * says whether the router took it. */
+  async function takes(destination: string): Promise<boolean> {
+    vi.resetModules();
+    const navigation = new EventTarget();
+    vi.stubGlobal('window', {navigation});
+    vi.stubGlobal('location', new URL('https://fireandrice.app/'));
+    const {startRouter} = await import('./router');
+    startRouter(async () => {});
+    let taken = false;
+    const event = Object.assign(new Event('navigate'), {
+      canIntercept: true,
+      hashChange: false,
+      downloadRequest: null,
+      formData: null,
+      navigationType: 'push',
+      destination: {url: new URL(destination, 'https://fireandrice.app/').href},
+      intercept: () => {
+        taken = true;
+      },
+    });
+    navigation.dispatchEvent(event);
+    vi.unstubAllGlobals();
+    return taken;
+  }
+
+  it('leaves sign-in and the API to the server', async () => {
+    // Taken, sign-in only moved the address bar to /auth/google.
+    expect(await takes('/auth/google?return=%2F')).toBe(false);
+    expect(await takes('/api/me')).toBe(false);
+  });
+
+  it('takes a screen of its own', async () => {
+    expect(await takes('/?mp=1')).toBe(true);
+    expect(await takes('/editor')).toBe(true);
   });
 });

@@ -62,6 +62,16 @@ function navigationApi(): NavigationLike | null {
   );
 }
 
+/**
+ * Whether the server, not a screen, answers this URL: sign-in and the API.
+ * A same-origin navigation the router took for itself would only move the
+ * address bar, so these go to the browser (the service worker passes the
+ * same paths through, in sw.js).
+ */
+function serverOwned(url: URL): boolean {
+  return /^\/(auth|api)\//.test(url.pathname);
+}
+
 let handler: RouteHandler | null = null;
 /**
  * Set by goto({force}) and read by the very next run. A field rather than
@@ -121,7 +131,8 @@ export function startRouter(onRoute: RouteHandler): void {
       )
         return;
       if (e.navigationType === 'reload') return;
-      if (new URL(e.destination.url).origin !== location.origin) return;
+      const to = new URL(e.destination.url);
+      if (to.origin !== location.origin || serverOwned(to)) return;
       e.intercept({handler: run});
     });
     return;
