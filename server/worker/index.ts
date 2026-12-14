@@ -9,6 +9,7 @@
  *   /relay                  the lobby object's socket: room list, tables
  *   /relay/room/<id>        a match's socket, in its own room object
  *   /health                 the lobby's numbers
+ *   /api/all-replays[/*]    the replay shelf, not ported yet (replayShelf.ts)
  *   /auth/*, /api/*         accounts (accountRoutes.ts)
  *
  * Objects are reached only through here, so what the Worker tells them
@@ -18,6 +19,7 @@ import {exports} from 'cloudflare:workers';
 import {accountRoute, relayAccount} from './accountRoutes.ts';
 import {LobbyObject} from './lobbyObject.ts';
 import {HOME, movedHome, relayOrigin} from './origin.ts';
+import {replayShelfRoute} from './replayShelf.ts';
 import {RoomObject} from './roomObject.ts';
 import {
   ACCOUNT_HEADER,
@@ -45,9 +47,11 @@ export default {
     }
     if (url.pathname !== '/relay' && !url.pathname.startsWith('/relay/')) {
       return (
+        replayShelfRoute(url) ??
         (await accountRoute(request, env, {
           closeSockets: of => lobby().closeSockets(of),
-        })) ?? env.ASSETS.fetch(request)
+        })) ??
+        env.ASSETS.fetch(request)
       );
     }
     if (request.headers.get('upgrade') !== 'websocket') {
