@@ -602,9 +602,11 @@
         overflow-wrap: anywhere;
       }
 
-      /* Clear of the corner's two keys, which are beside it there. */
+      /* Clear of the corner's keys, which are beside it there: settings,
+         the account and full screen, 44px each with their edges and 8px
+         between, from 4px inside the line's end, and 8px to spare. */
       @media (width < 820px) {
-        padding-right: 96px;
+        padding-right: 160px;
       }
     }
 
