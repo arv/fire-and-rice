@@ -1,5 +1,6 @@
 import {
   activeAccount,
+  activeAccountId,
   followAccountSwitches,
   LOAD_PENDING,
 } from '../net/activeAccount';
@@ -22,6 +23,7 @@ import {resetMatchState} from '../ui/store';
 import {loadUiArt} from '../ui/uiArt';
 import {clearFatal, fatal, showFatal} from './fatalScreen';
 import {configFromUrl, type GameConfig} from './gameConfig';
+import {heldReload} from './heldReload';
 import {hideLoading, showLoading, showLoadingNewVersion} from './loadingScreen';
 import type {MatchOptions} from './matchScreen';
 import {onPrintTurn} from './printSwitch';
@@ -104,6 +106,10 @@ function screenKey(): string {
 /** What is on the page right now; see app/screen.ts. */
 let current: Screen | null = null;
 
+/** The reload that makes a signed-out player's page the guest's: never in
+ * a match or the editor. */
+const signedOutReload = heldReload();
+
 /** The match's chunk, once the menu has fetched it. */
 let matchChunk: typeof import('./matchScreen') | undefined;
 
@@ -168,6 +174,7 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
   // Whatever went wrong belongs to the screen being left behind.
   clearFatal();
   const key = screenKey();
+  if (signedOutReload.moving(key)) return;
   // The same screen asking for itself is the menu moving its own address
   // bar, and tearing it down and rebuilding it would be visible. `force`
   // is how the two genuine exceptions say so: Play again and Watch again
@@ -517,8 +524,18 @@ async function boot(): Promise<void> {
     },
   });
   // The server confirms the account this page runs as; where it says
-  // another, the page reloads as that one. Not knowing is no switch.
+  // another, the page reloads as that one. Not knowing is no switch. A
+  // signed-in player's settings and progress then sync with their account;
+  // a guest's page loads nothing for it.
   void activeAccount().catch(() => undefined);
+  if (activeAccountId() !== null)
+    void import('../net/sync').then(
+      sync =>
+        sync.startSync({
+          signedOut: () => signedOutReload.request(current?.key ?? null),
+        }),
+      () => undefined,
+    );
   startRouter(routeSafely);
   await routeSafely();
 }

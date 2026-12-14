@@ -35,6 +35,7 @@ import {
   clearShortLived,
   switchAccount,
 } from '../net/activeAccount';
+import {answerGuestData, guestDataOffered} from '../net/guestData';
 import {
   checkName,
   NAME_INPUT_MAX,
@@ -46,6 +47,10 @@ import {TipButton} from './Tooltip';
 
 const ACCOUNT_MENU = 'account-menu';
 const NAME_DIALOG = 'name-dialog';
+
+/** What a guest keeps on a device that an account can take in. Saves and
+ * replays join it as they come to sync (docs/login.md, steps 3 and 4). */
+const GUEST_DATA = 'progress and settings';
 
 /** How long typing must pause before the server is asked about a name. */
 const CHECK_AFTER_MS = 300;
@@ -137,7 +142,7 @@ function NameDialog(props: {
     <dialog
       id={NAME_DIALOG}
       ref={dialog}
-      class="name-dialog panel"
+      class="account-dialog panel"
       aria-labelledby="name-title"
       attr:closedby="any"
       // Opened again later, it starts from the name held then.
@@ -202,6 +207,43 @@ function NameDialog(props: {
   );
 }
 
+/** Asked once, at the first sign-in on a device a guest has played on:
+ * whether the guest's data goes into the account (net/guestData.ts).
+ * Dismissed without an answer, it asks again on the next visit. */
+function GuestDataDialog(props: {onClose(): void}): JSX.Element {
+  let dialog!: HTMLDialogElement;
+  const answer = (keep: boolean): void => {
+    answerGuestData(keep);
+    dialog.close();
+  };
+  onMount(() => dialog.showModal());
+  return (
+    <dialog
+      ref={dialog}
+      onClose={() => props.onClose()}
+      class="account-dialog panel"
+      aria-labelledby="guest-data-title"
+      aria-describedby="guest-data-about"
+      attr:closedby="closerequest"
+    >
+      <h1 id="guest-data-title">Keep this device’s play?</h1>
+      <p id="guest-data-about">
+        This device has {GUEST_DATA} from playing without an account. Kept in
+        your account, they follow you to every device you sign in on. Either
+        way, they stay here for playing signed out.
+      </p>
+      <div class="actions">
+        <button type="button" class="primary" onClick={() => answer(true)}>
+          Keep in my account
+        </button>
+        <button type="button" onClick={() => answer(false)}>
+          Leave on this device
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
 /** How the player shows on the account button: their picture, over the
  * glyph that shows where there is none or it will not load. */
 function Face(props: {avatar?: string | undefined}): JSX.Element {
@@ -236,6 +278,9 @@ export function accountControl(): {
   /** The last sign-out could not close this account's sockets, and so did
    * not happen: the player is still signed in. */
   const [signOutFailed, setSignOutFailed] = createSignal(false);
+  /** Whether to ask about the guest's data: once a visit, outside the
+   * panels a rename redraws. */
+  const [offerGuestData, setOfferGuestData] = createSignal(guestDataOffered());
 
   const signedIn = (): SignedIn | false => {
     const m = me();
@@ -342,6 +387,9 @@ export function accountControl(): {
               send={rename}
               onNamed={named => mutate(named.me)}
             />
+            <Show when={offerGuestData()}>
+              <GuestDataDialog onClose={() => setOfferGuestData(false)} />
+            </Show>
           </>
         )}
       </Match>

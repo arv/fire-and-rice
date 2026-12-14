@@ -1,6 +1,8 @@
-/** The player's sound settings, remembered in this browser. */
+/** The player's sound settings, remembered in this browser, and for a
+ * signed-in player in their account (net/sync.ts). */
 import {createSignal} from 'solid-js';
-import {stashGet, stashSet} from '../app/stash.ts';
+import {onSettingPulled, readSetting, writeSetting} from '../net/syncStore.ts';
+import {SETTING_KEYS} from '../protocol/sync.ts';
 
 export interface AudioSettings {
   /** The slider's place, 0 to 1. */
@@ -10,7 +12,7 @@ export interface AudioSettings {
   ambience: boolean;
 }
 
-export const SETTINGS_KEY = 'serf-audio';
+export const SETTINGS_KEY = SETTING_KEYS.audio;
 
 export const DEFAULT_SETTINGS: AudioSettings = {
   volume: 0.7,
@@ -46,17 +48,23 @@ export function gainOf(settings: AudioSettings): number {
 }
 
 const [settings, setSignal] = createSignal<AudioSettings>(
-  parseSettings(stashGet('local', SETTINGS_KEY)),
+  parseSettings(readSetting(SETTINGS_KEY)),
 );
 const watchers = new Set<(next: AudioSettings) => void>();
 
 export const audioSettings = settings;
 
+function show(next: AudioSettings): void {
+  setSignal(next);
+  for (const watcher of watchers) watcher(next);
+}
+
+onSettingPulled(SETTINGS_KEY, value => show(parseSettings(value)));
+
 export function changeAudioSettings(change: Partial<AudioSettings>): void {
   const next = {...settings(), ...change};
-  setSignal(next);
-  stashSet('local', SETTINGS_KEY, JSON.stringify(next));
-  for (const watcher of watchers) watcher(next);
+  writeSetting(SETTINGS_KEY, JSON.stringify(next));
+  show(next);
 }
 
 /** Hear of every change; returns what stops that. */
