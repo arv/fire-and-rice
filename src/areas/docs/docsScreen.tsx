@@ -200,7 +200,14 @@ function DocsApp(props: {route: () => DocsRoute}): JSX.Element {
     <>
       <header class="docs-head">
         <DocLink href="/docs" class="kicker">
-          <span class="wide">Fire and Rice · </span>The Guide
+          {/* The name in Japanese, as the start menu's cartouche has it:
+              ornament only, and shown only in the print (print-docs.css). */}
+          <span class="nobori" lang="ja" aria-hidden="true">
+            火米
+          </span>
+          <span>
+            <span class="wide">Fire and Rice · </span>The Guide
+          </span>
         </DocLink>
         <Search />
         <a href="/" class="back" onClick={backClick}>

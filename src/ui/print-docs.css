@@ -3,118 +3,269 @@
  * print-tokens.css. The guide's own sheet (docs/docs.css) names `#docs`, so
  * these do too, and win by naming the look as well.
  *
- * The page is the indigo block. Its bar is a band of it over a vermilion
- * rule, and the side list is inked on it in paper. What is read is a sheet
- * of aged washi in the print's card line, inked in indigo, its titles in
- * the print's serif printed twice, a hair out of register. A card is a key
- * of paper with an ink edge. Vermilion is the one red: the links, the
- * opening letter, what is open and what is pointed at.
- *
- * Nothing moves. What is read keeps the face the floating look gives it;
- * only the titles take the print's. */
+ * The guide is the start menu's sheet (print-menu.css) made the whole page:
+ * a margin of paper round it, the sheet's indigo frame with a key fret
+ * turned in at each corner, and inside it pale washi that stays put while
+ * the words move over it. Everything is printed in indigo in the print's
+ * serif, as the menu is. Its name is the menu's: the cartouche beside it, a
+ * vermilion rule under it. What is pressed is ruled in ink with its corners
+ * scooped out, and what is open, or under the pointer, is a block of
+ * vermilion. Vermilion is the one red. Nothing moves. */
 
 #docs[data-look='print'] {
+  --rim: 11px;
+  --frame: 40px;
+  --ink-on-paper: #1b2650;
+  --on-block: #fbf0d8;
+  --ruled: 2px solid var(--ink-on-paper);
+  --rule: 2px solid var(--vermilion);
+  /* What is chosen is vermilion, as on the menu, not the match's indigo. */
+  --leaf-fill: linear-gradient(#cb4a31, #b93c26);
+  /* The menu's sheet: the washi of the cards, its blotches faded, fixed to
+     the window so that the bar's paper and the page's are one. */
+  --washi:
+    linear-gradient(rgb(243 233 207 / 0.72)) fixed,
+    var(--fibre-washi) 0 0 / 720px 480px fixed,
+    linear-gradient(#f1e5c8, #e8d8b2) fixed;
   --display: var(--serif);
-  /* The block, inked deep: its grain shows faintly through. */
-  background:
-    linear-gradient(rgb(13 23 49 / 0.78) 0 0),
-    var(--grain-wood) 0 0 / 1280px 720px,
-    #0d1731;
-  scrollbar-color: rgb(240 226 184 / 0.3) transparent;
+  --text: var(--serif);
+
+  @media (width < 480px) {
+    --frame: 32px;
+  }
+
+  /* The frame is the page's border, so that what scrolls is clipped inside
+     it and the scroll bar lies inside it too. */
+  inset: var(--rim);
+  border: var(--frame) solid transparent;
+  border-image: url('./art/print/sheet.svg') 32 / var(--frame) / 0 stretch;
+  background: var(--washi);
+  font-size: 16px;
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  scrollbar-color: rgb(27 38 80 / 0.35) transparent;
+
+  /* The margin of paper round the frame. Fixed to the window, it lies
+     outside the page and is not clipped by it. */
+  &::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    box-shadow:
+      inset 0 0 0 var(--rim) #e6d8b2,
+      inset 0 0 0 calc(var(--rim) + 1.5px) var(--ink-on-paper);
+  }
 
   & :focus-visible {
-    outline-color: var(--vermilion);
+    outline-color: var(--ink-on-paper);
   }
 
-  /* What lies on the indigo is inked in paper. */
-  & :is(.docs-head, .side) {
-    --ink: #f3e8c8;
-    --faint: #b4bdd4;
-    --title: #f8edcb;
-    --gold: #ecdcaa;
-    --line: rgb(240 226 184 / 0.25);
-  }
-
+  /* ——— The bar: the menu's name, on the same paper ——— */
   & .docs-head {
-    background: linear-gradient(#142245, #1d3262);
-    border-bottom-color: var(--vermilion);
-    box-shadow:
-      inset 0 -1px 0 var(--vermilion),
-      0 4px 14px rgb(0 0 0 / 0.5);
+    padding-block: 14px 12px;
+    background: var(--washi);
+    border-bottom: var(--rule);
+    box-shadow: 0 6px 10px -8px rgb(27 38 80 / 0.45);
 
     & .kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 24px;
       font-weight: 800;
-      text-shadow: var(--emboss);
+      color: var(--ink);
+      text-shadow: none;
+    }
+
+    /* The menu's cartouche, small: a block of indigo, a paper line inside
+       it, the name written down it. */
+    & .nobori {
+      display: block;
+      padding: 6px 6px;
+      writing-mode: vertical-rl;
+      font-size: 17px;
+      line-height: 1;
+      color: #f6ecd2;
+      background:
+        var(--grain-wood) 0 0 / 640px 360px,
+        linear-gradient(#18264c, #1f3262);
+      box-shadow:
+        0 0 0 1.5px #0d1633,
+        inset 0 0 0 3px #1b2a55,
+        inset 0 0 0 4px rgb(246 236 210 / 0.75);
+    }
+
+    & .back {
+      color: var(--ink);
+      font-size: 15px;
     }
   }
 
-  /* The look-up box: a key of paper, pressed in. */
+  /* The look-up box: a well in the paper, as the menu's fields are. */
   & .search input {
-    color: #1b2650;
-    background: var(--key);
-    border-color: #1b2650;
-    box-shadow: var(--key-down);
+    font-family: var(--text);
+    font-size: 15px;
+    color: var(--ink);
+    background: rgb(27 38 80 / 0.07);
+    border: 1px solid var(--edge);
+    border-radius: 0;
+    box-shadow: inset 0 1px 2px rgb(27 38 80 / 0.25);
 
     &::placeholder {
-      color: #4f587a;
+      color: var(--faint);
     }
   }
 
+  /* ——— The side list: inked on the sheet ——— */
   & .side {
+    font-size: 15px;
+    border-bottom-color: var(--line);
+
+    & a {
+      color: var(--soft);
+      border-radius: 5px;
+      corner-shape: scoop;
+
+      &:hover {
+        color: var(--ink);
+        background: var(--raised);
+      }
+    }
     & .head {
       font-weight: 800;
+      color: var(--ink);
     }
+    /* What is open: a block of vermilion, as on the menu. */
     & a[aria-current='page'] {
-      color: var(--title);
+      color: var(--on-block);
+      background: var(--leaf-fill);
     }
+
+    @media (width < 860px) {
+      & a {
+        padding: 3px 8px;
+      }
+    }
+
     @media (min-width: 860px) {
-      & a:not(.head)[aria-current='page'] {
-        border-left-color: var(--vermilion);
+      top: 82px;
+      max-height: calc(100dvh - 2 * (var(--rim) + var(--frame)) - 82px);
+
+      /* A section's name, marked off by a stroke of vermilion as the
+         menu's ways in are. */
+      & .head {
+        position: relative;
+        padding: 2px 0 2px 14px;
+        font-size: 19px;
+
+        &::before {
+          content: '';
+          position: absolute;
+          left: 2px;
+          top: 7px;
+          bottom: 7px;
+          width: 3px;
+          background: var(--vermilion);
+        }
+        &[aria-current='page']::before {
+          background: currentcolor;
+        }
+      }
+      & .head.topics[aria-current='page'] {
+        color: var(--ink);
+        background: none;
+
+        &::before {
+          background: var(--vermilion);
+        }
+      }
+      & a:not(.head) {
+        margin-right: 8px;
+        padding: 2px 10px 2px 14px;
+        border-left: 0;
+        font-weight: 600;
       }
     }
   }
 
-  /* The sheet. Its border keeps its width; the card's lines are drawn over
-     it. */
+  /* ——— What is read: on the sheet itself, no card of its own ——— */
   & main {
-    background: var(--sheet);
-    border: 1px solid transparent;
-    border-image: var(--card);
+    background: none;
+    box-shadow: none;
     border-radius: 0;
-    box-shadow:
-      2px 3px 0 rgb(8 14 34 / 0.55),
-      0 10px 30px rgb(0 0 0 / 0.45);
 
     & :is(h1, h2, h3) {
       font-weight: 800;
-      text-shadow: var(--emboss);
+      text-shadow: none;
+    }
+    & h2 {
+      border-bottom-color: var(--line);
     }
     & a:not(.card) {
       color: var(--vermilion);
     }
   }
 
+  /* The page's name, with the menu's vermilion rule under it. */
+  & .page-head {
+    & h1 {
+      position: relative;
+      width: fit-content;
+      margin-bottom: 22px;
+      font-size: 40px;
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: auto 0 -12px;
+        border-top: 3px solid var(--vermilion);
+      }
+    }
+    & .kicker {
+      color: var(--vermilion);
+      font-weight: 800;
+    }
+  }
+
+  /* A card is the menu's way in: ruled in ink, its corners scooped out,
+     a block of vermilion under the pointer. */
   & :is(.card, .choice) {
-    background: var(--key);
-    border-color: var(--edge);
-    border-radius: 2px;
-    box-shadow: var(--key-edge);
+    background: none;
+    border: var(--ruled);
+    border-radius: 9px;
+    corner-shape: scoop;
+    box-shadow: none;
   }
-  & .card:hover {
-    background: var(--key-hover);
-    border-color: var(--vermilion);
-  }
-  & .card strong {
-    font-weight: 800;
+  & .card {
+    transition: none;
+
+    & strong {
+      font-weight: 800;
+    }
+
+    &:hover,
+    &:focus-visible {
+      --ink: var(--on-block);
+      --paper-ink: var(--on-block);
+      --faint: var(--on-block);
+      --paper-faint: var(--on-block);
+      color: var(--on-block);
+      background: var(--leaf-fill);
+      border-color: var(--ink-on-paper);
+    }
   }
 
   & table tr:target {
     background: rgb(196 67 43 / 0.14);
   }
 
+  /* A picture is set in the sheet in an ink line. */
   & :is(.diorama, .good-hero > .icon) {
-    background: rgb(27 38 80 / 0.08);
-    border-color: var(--edge);
+    background: rgb(27 38 80 / 0.06);
+    border: var(--ruled);
+    border-radius: 0;
   }
 
   & .history h2 + p::first-letter {
