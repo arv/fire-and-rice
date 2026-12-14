@@ -1,11 +1,13 @@
 import {describe, expect, it} from 'vitest';
-import {MAX_MAP_SIZE, MIN_MAP_SIZE} from '../shared/grid.ts';
+import {MAX_MAP_SIZE, MIN_MAP_SIZE, tileIdx} from '../shared/grid.ts';
 import {Rng} from '../shared/rng.ts';
 import {FORDS, MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen.ts';
 import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
+import type {GameMap} from '../sim/map.ts';
 import {generateMap} from '../sim/mapGen.ts';
 import {findPath} from '../sim/path.ts';
+import {treeGround} from '../sim/systems/nature.ts';
 import {
   archAt,
   bridgeOver,
@@ -188,18 +190,22 @@ describe('Fords', () => {
 describe('on generated maps', () => {
   // Seed 39 lays the longest causeways: a straight river, square to none.
   const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 39];
-  const maps = [1, 2, 3, 4].flatMap(seats =>
-    [MAP_SIZE_BY_SEATS[seats]!, 112].flatMap(play =>
-      SEEDS.map(seed => ({
-        seats,
-        seed: `${seed} at ${play}`,
-        map: generateMap(new Rng(seed), play, seats).map,
-      })),
-    ),
-  );
+  // Made when first asked for, not while the file is collected.
+  let made: {seats: number; seed: string; map: GameMap}[] | undefined;
+  const maps = () => (made ??= make());
+  const make = () =>
+    [1, 2, 3, 4].flatMap(seats =>
+      [MAP_SIZE_BY_SEATS[seats]!, 112].flatMap(play =>
+        SEEDS.map(seed => ({
+          seats,
+          seed: `${seed} at ${play}`,
+          map: generateMap(new Rng(seed), play, seats).map,
+        })),
+      ),
+    );
 
   it('walks whoever crosses a ford on the middle of its bridge', () => {
-    for (const {seats, seed, map} of maps) {
+    for (const {seats, seed, map} of maps()) {
       const fords = new Fords(map);
       for (let i = 0; i < map.terrain.length; i++) {
         if (!fordWater(map, i) || map.blocked[i]) continue;
@@ -233,7 +239,7 @@ describe('on generated maps', () => {
   });
 
   it('bridges every ford of every river, and they can be walked', () => {
-    for (const {seats, seed, map} of maps) {
+    for (const {seats, seed, map} of maps()) {
       const fords = new Fords(map);
       const rivers = Math.max(2, seats);
       expect(fords.bridges.length, `${seats} seats, seed ${seed}`).toBe(
@@ -247,6 +253,15 @@ describe('on generated maps', () => {
         const [sx, sy] = end(-1);
         const [tx, ty] = end(1);
         expect(findPath(map, sx!, sy!, tx!, ty!)).not.toBeNull();
+        // Nobody plants a tree on the way, nor at its ends.
+        for (let k = -Math.ceil(b.half) - 1; k <= Math.ceil(b.half) + 1; k++) {
+          const i = tileIdx(
+            Math.floor(b.x + b.along.x * k),
+            Math.floor(b.z + b.along.y * k),
+            map.size,
+          );
+          expect(treeGround(map, i)).toBe(false);
+        }
       }
       setFordWater(map, null);
     }
