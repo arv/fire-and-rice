@@ -16,6 +16,7 @@ import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
 import {hash2} from '../../shared/math.ts';
 import {goodEntries, NO_GOOD, type GoodAmounts} from '../../sim/defs/goods.ts';
 import {professionDef} from '../../sim/defs/professions.ts';
+import {TICKS_PER_SECOND} from '../../sim/defs/time.ts';
 import * as Good from '../../sim/ids/goodIdEnum.ts';
 import * as Job from '../../sim/ids/professionIdEnum.ts';
 import type {
@@ -979,7 +980,13 @@ export class PeopleLayer {
     }
     m.seen = this.#tick;
     const dead = unit.action === UnitAction.dead;
-    m.dead = dead ? m.dead + dt : 0;
+    // On the sim's clock when the view says when it died, so that one seen
+    // again lies where it fell rather than falling again.
+    m.dead = !dead
+      ? 0
+      : unit.deadTicks === undefined
+        ? m.dead + dt
+        : unit.deadTicks / TICKS_PER_SECOND;
     // The body goes into the ground before the sim lets it go, rider and
     // horse alike (corpseSink.ts). What it carried is not drawn: the sim
     // writes off the goods of the dead the tick after (staffing.ts).

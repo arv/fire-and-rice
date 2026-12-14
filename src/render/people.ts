@@ -477,6 +477,12 @@ export class People {
       const id = latest.ids[i]!;
       const owner = latest.aux[row + ownerAt]!;
       const action = latest.aux[row + actionAt]!;
+      // When it died is kept whether or not it is in sight: a body found in
+      // the fog has been sinking all along.
+      let died = this.#died.get(id);
+      if (action === UnitAction.dead && died === undefined) {
+        this.#died.set(id, (died = simTick));
+      }
       let x = latest.xs[i]!;
       let z = latest.ys[i]!;
       const before = prev.index.get(id);
@@ -518,8 +524,6 @@ export class People {
       const simSpeed = walking ? raw * inGame : 0;
       let m = this.#motion.get(id);
       const dead = action === UnitAction.dead;
-      let died = dead ? this.#died.get(id) : undefined;
-      if (dead && died === undefined) this.#died.set(id, (died = simTick));
       const simX = x;
       const simZ = z;
       // Drawn along the sim's path with its corners rounded, and how far
