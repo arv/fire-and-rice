@@ -59,8 +59,9 @@ class Stop extends Error {}
 class SignedOut extends Stop {}
 class Retry extends Error {}
 
-/** Send one request as `account`'s store. Throws Stop where the session is
- * not that account, Retry where the request did not get through. */
+/** Send one request as `account`'s store. Throws SignedOut where there is
+ * no session, Stop where it is another account's, Retry where the request
+ * did not get through. */
 async function ask(
   account: string,
   url: string,
