@@ -37,6 +37,7 @@ import {EndScreen, SurrenderDialog} from './EndScreen';
 import {countdownLine, stillPlaying} from './endView';
 import type {HudHooks} from './hooks';
 import {Glyph, type GlyphName} from './icons';
+import {keys} from './keys';
 import {Minimap} from './Minimap';
 import {MissionBriefing, MissionPanel} from './MissionPanel';
 import {coarsePointer, compactScreen} from './screen';
@@ -443,8 +444,8 @@ function CommandCard(props: {
               when={coarsePointer()}
               fallback={
                 <>
-                  Right-click to send. <kbd>Shift</kbd> queues. <kbd>Ctrl</kbd>+
-                  <kbd>1</kbd>…<kbd>9</kbd> makes a group.
+                  Right-click to send. <kbd>Shift</kbd> queues.{' '}
+                  <kbd>{keys('Ctrl+1')}</kbd>…<kbd>9</kbd> makes a group.
                 </>
               }
             >
@@ -695,7 +696,7 @@ function Groups(props: {hooks: HudHooks}): JSX.Element {
             tip={{
               title: `Group ${chip().digit}`,
               shortcut: String(chip().digit),
-              text: 'Select it; click again to go there. Ctrl+number sets a group, Shift+number adds the selected people.',
+              text: `Select it; click again to go there. ${keys(`Ctrl+${chip().digit}`)} sets the group, ${keys(`Shift+${chip().digit}`)} adds the selected people.`,
             }}
             onClick={() => props.hooks.onGroup(chip().digit)}
           >

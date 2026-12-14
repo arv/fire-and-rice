@@ -267,7 +267,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
         </label>
         <div class="editor-row">
           <TipButton
-            tip={{text: 'Take back the last change.', shortcut: 'Ctrl/⌘+Z'}}
+            tip={{text: 'Take back the last change.', shortcut: 'Mod+Z'}}
             inactive={!facts().canUndo}
             onClick={() => hooks.undo()}
           >
@@ -276,7 +276,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
           <TipButton
             tip={{
               text: 'Bring back what was undone.',
-              shortcut: 'Ctrl/⌘+Shift+Z',
+              shortcut: 'Mod+Shift+Z',
             }}
             inactive={!facts().canRedo}
             onClick={() => hooks.redo()}
@@ -313,7 +313,7 @@ function Panel(props: {hooks: EditorHooks; ui: EditorUi}): JSX.Element {
               id="editor-save"
               tip={{
                 text: 'Keep the map under its name, in this browser.',
-                shortcut: 'Ctrl/⌘+S',
+                shortcut: 'Mod+S',
               }}
               onClick={save}
             >

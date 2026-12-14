@@ -8,7 +8,8 @@
  *     <TipButton tip="Select every soldier." onClick={all}>Army</TipButton>
  *     <TipButton tip={{title: 'Stop', shortcut: 'S', text: STOP_WORDS}}>
  *
- * `shortcut` is the key as the keycap reads, and `note` a last line in the
+ * `shortcut` is the key, written as on a PC ('Mod+Z' for Ctrl or ⌘); keys.ts
+ * spells it as the player's keyboard is marked. `note` is a last line in the
  * warning colour that says why something cannot be used. '\n' in the text
  * starts a new line. Words about things in the game belong in
  * tooltipText.ts. Never use the native `title` attribute:
@@ -26,6 +27,7 @@
  *   shows no tooltips.
  */
 import {createMemo, createUniqueId, Show, splitProps, type JSX} from 'solid-js';
+import {keys} from './keys';
 import './theme.css';
 import './tooltip.css';
 
@@ -49,7 +51,7 @@ export interface TipContent {
   text: string;
   /** A heading above the words. */
   title?: string;
-  /** The keyboard shortcut, as the keycap reads: 'A', 'Space', '1'. */
+  /** The keyboard shortcut as on a PC: 'A', 'Space', 'Alt+Enter', 'Mod+S'. */
   shortcut?: string;
   /** Why it cannot be used, or another warning. */
   note?: string | null;
@@ -63,7 +65,7 @@ function Popover(props: {id: string; tip: TipValue}): JSX.Element {
     typeof props.tip === 'string' ? {text: props.tip} : props.tip,
   );
   const keycap = (): JSX.Element => (
-    <Show when={content().shortcut}>{key => <kbd>{key()}</kbd>}</Show>
+    <Show when={content().shortcut}>{key => <kbd>{keys(key())}</kbd>}</Show>
   );
   // Spans, so that it is valid wherever its button is, in a heading too.
   return (
