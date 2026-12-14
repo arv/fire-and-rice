@@ -780,8 +780,9 @@
 
 /* ---------------------------------------------------------- page turns */
 /* Turning to another page of the guide (docsScreen.tsx starts it): the bar
- * and the side list stay where they are, the open page's mark in the side
- * list slides to the new entry, and the page itself fades over, the new one
+ * and the side list stay where they are (the list changing at once), the
+ * open page's mark in it slides to the new entry, clipped to the list, and
+ * the page itself fades over, the new one
  * rising a little into place. Only while the guide is open: the names are
  * under #docs. */
 #docs .docs-head {
@@ -792,11 +793,24 @@
 }
 #docs .side a[aria-current='page'] {
   view-transition-name: docs-here;
+  /* It slides inside the side list, clipped to it, not over the page. */
+  view-transition-group: nearest;
 }
 #docs main {
   view-transition-name: docs-page;
 }
 
+::view-transition-group-children(docs-side) {
+  overflow: clip;
+}
+/* The side list changes at once: faded through each other, an old list and
+ * a new one scrolled to the new entry read as two lists at once. */
+::view-transition-old(docs-side) {
+  display: none;
+}
+::view-transition-new(docs-side) {
+  animation: none;
+}
 ::view-transition-group(docs-here) {
   animation-duration: 0.22s;
   animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);

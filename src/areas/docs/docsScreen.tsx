@@ -308,11 +308,19 @@ export function mountDocs(): {dispose(): void; onRouteChange(): void} {
   showAnchor();
   revealEntry();
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  /** The page turn still running, if any: the guide's leaving cuts it. */
+  let turning: ViewTransition | null = null;
 
   return {
     onRouteChange(): void {
       const turn = (): void => {
-        setRoute(parseDocsPath(location.pathname));
+        // Left while the turn waited for its frame: the next screen's now.
+        if (!root.isConnected) return;
+        // A place on the same page keeps the page: a new route object would
+        // build it again, picture and all.
+        if (location.pathname !== lastPath) {
+          setRoute(parseDocsPath(location.pathname));
+        }
         retitle();
         if (!showAnchor() && location.pathname !== lastPath) {
           root.scrollTop = 0;
@@ -329,12 +337,17 @@ export function mountDocs(): {dispose(): void; onRouteChange(): void} {
         !calm.matches &&
         typeof document.startViewTransition === 'function'
       ) {
-        document.startViewTransition(turn);
+        const transition = document.startViewTransition(turn);
+        turning = transition;
+        void transition.finished.then(() => {
+          if (turning === transition) turning = null;
+        });
       } else {
         turn();
       }
     },
     dispose(): void {
+      turning?.skipTransition();
       disposeApp();
       disposePictures();
       root.remove();
