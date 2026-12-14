@@ -102,8 +102,41 @@ describe('the kept art', () => {
     await (
       await fetchKeptArt(FILE)
     ).kept;
-    await pruneKeptArt([FILE]);
-    expect([...stores.get(ART_CACHE)!.keys()]).toEqual([FILE]);
+    await pruneKeptArt([FILE], 2000);
+    const left = [...stores.get(ART_CACHE)!.keys()];
+    expect(left).toContain(FILE);
+    expect(left).not.toContain(old);
+  });
+
+  it('lets an older build, still open in a tab, drop nothing of a newer one', async () => {
+    serve(() => new Response(new Uint8Array([1])));
+    const older = '/art/0000.pack.bin';
+    // The newer build keeps its art and lets the older's go...
+    await (
+      await fetchKeptArt(FILE)
+    ).kept;
+    await pruneKeptArt([FILE], 2000);
+    // ...then a tab still on the older build fetches its own again.
+    await (
+      await fetchKeptArt(older)
+    ).kept;
+    await pruneKeptArt([older], 1000);
+    const left = [...stores.get(ART_CACHE)!.keys()];
+    expect(left).toContain(FILE);
+    expect(left).toContain(older);
+    // Until the newer build looks again.
+    await pruneKeptArt([FILE], 2000);
+    expect([...stores.get(ART_CACHE)!.keys()]).not.toContain(older);
+  });
+
+  it('drops nothing for a build that does not know when it was made', async () => {
+    serve(() => new Response(new Uint8Array([1])));
+    const other = '/art/0000.pack.bin';
+    await (
+      await fetchKeptArt(other)
+    ).kept;
+    await pruneKeptArt([FILE], 0);
+    expect([...stores.get(ART_CACHE)!.keys()]).toContain(other);
   });
 
   it('lets go of a kept copy that will not read, and asks the server once', async () => {

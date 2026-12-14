@@ -18,6 +18,21 @@ const {version} = JSON.parse(
 // here. A build outside a git checkout (or from a source tarball) still has
 // to succeed, so a missing commit degrades to 'unknown' rather than throwing;
 // CI hosts that export the sha are believed before we shell out to git.
+/** When this build's code was made, in ms: its commit's time, so that a
+ * build made twice is the same bytes; 0 where there is no history to ask
+ * (src/app/artCache.ts then keeps every build's art). */
+function builtAt(): number {
+  try {
+    const seconds = execFileSync('git', ['log', '-1', '--format=%ct'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+    return Number(seconds) * 1000 || 0;
+  } catch {
+    return 0;
+  }
+}
+
 function gitCommit(): string {
   const fromEnv = process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.GITHUB_SHA;
   if (fromEnv) return fromEnv.slice(0, 7);
@@ -126,6 +141,8 @@ export default defineConfig({
     __GIT_COMMIT__: JSON.stringify(gitCommit()),
     __GIT_BRANCH__: JSON.stringify(branch),
     __BUILD_CHANNEL__: JSON.stringify(identity.channel),
+    // Which of two builds is the newer (src/app/artCache.ts).
+    __BUILD_TIME__: JSON.stringify(builtAt()),
   },
   build: {
     rollupOptions: {

@@ -13,6 +13,7 @@ type Part = 'pack' | 'low' | 'rest' | 'atlas';
 
 declare const __ART__: Record<Part, string>;
 declare const __UI_ART__: string;
+declare const __BUILD_TIME__: number;
 
 /** Each file's name: the hash of its bytes, so one that has not changed is
  * the browser's to keep from build to build. */
@@ -99,12 +100,13 @@ export function fetchShippedArt(whole = false): ArrivingArt {
   );
   // Each may fail before anyone asks for it; who does is told then.
   for (const file of [pack, small, rest, atlas]) file.catch(() => undefined);
-  // Once this build's art is all kept, an earlier build's is let go. The
-  // interface's file (uiArt.ts) is this build's too.
+  // Once this build's art is all kept, an earlier build's is let go (never
+  // a later one's). The interface's file (uiArt.ts) is this build's too.
   void Promise.all([pack, small, rest, atlas])
     .then(() =>
       pruneKeptArt(
         [...Object.values(names), __UI_ART__].map(name => `/art/${name}`),
+        __BUILD_TIME__,
       ),
     )
     .catch(() => undefined);

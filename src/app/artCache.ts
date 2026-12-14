@@ -79,11 +79,26 @@ export async function readKeptArt<T>(
   }
 }
 
-/** Let go of every kept file but these (a build's own, by path). */
-export async function pruneKeptArt(wanted: readonly string[]): Promise<void> {
+/** When the newest build to look here was made. A tab can stay on an older
+ * build after a newer one has kept its art (one reloaded past the service
+ * worker, say), and that one must not let the newer art go. */
+const NEWEST = '/art/.newest-build';
+
+/** Let go of every kept file but these (a build's own, by path), unless a
+ * newer build than this one (`built`, ms; 0 if not known) has looked. */
+export async function pruneKeptArt(
+  wanted: readonly string[],
+  built: number,
+): Promise<void> {
   const kept = await store();
-  if (!kept) return;
-  const keep = new Set(wanted.map(u => new URL(u, location.href).pathname));
+  if (!kept || !(built > 0)) return;
+  const stamp = await kept.match(NEWEST).catch(() => undefined);
+  const newest = Number((await stamp?.text().catch(() => '')) ?? 0) || 0;
+  if (newest > built) return;
+  if (newest < built) await kept.put(NEWEST, new Response(String(built)));
+  const keep = new Set(
+    [...wanted, NEWEST].map(u => new URL(u, location.href).pathname),
+  );
   for (const request of await kept.keys()) {
     if (!keep.has(new URL(request.url).pathname)) await kept.delete(request);
   }
