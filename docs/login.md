@@ -271,7 +271,7 @@ bytes, so R2 never holds an object D1 does not know about:
 1. **Reserve.** One D1 batch inserts the row as `uploading` and adds its
    declared size to `used_bytes`, but only if the new total stays within
    500 MB and the user is not being deleted. If a row with that id already
-   exists, nothing is reserved: `ready` answers "already have it",
+   exists, nothing is reserved: `ready` answers "already have it" only if its stored hash and size equal the declared ones, and "conflict" (the device gives its file a new id) otherwise;
    `uploading` answers "busy, try later", and `deleting` or `deleted`
    answers "deleted". If no row was written for lack of room, the upload is
    refused and the game says so.
