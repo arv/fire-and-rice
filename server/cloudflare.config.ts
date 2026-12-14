@@ -40,7 +40,9 @@ export default defineConfig({
       // The Google Cloud OAuth client ("Web application") that signs players
       // in. The ID is public; the secret is set with
       // `cf workers secrets put GOOGLE_CLIENT_SECRET` (or .dev.vars for cf dev).
-      GOOGLE_CLIENT_ID: bindings.text(''),
+      GOOGLE_CLIENT_ID: bindings.text(
+        '47730814036-lmuth9vcrctvqs5sk3f5cqqvtr5gr4vr.apps.googleusercontent.com',
+      ),
       GOOGLE_CLIENT_SECRET: bindings.secret(),
       // GET /api/names/:name and name changes, per account.
       NAME_LIMIT: bindings.rateLimit({
