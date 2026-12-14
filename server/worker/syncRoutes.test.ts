@@ -92,6 +92,9 @@ describe('who may sync', () => {
     ['PUT', `/api/settings/${VIEW}`, '{}'],
     ['GET', '/api/campaign'],
     ['PUT', '/api/campaign/valley'],
+    // Off the lists: who asks is settled before what is asked for.
+    ['PUT', '/api/settings/serf-secret', '{}'],
+    ['PUT', '/api/campaign/unknown'],
   ];
 
   it.each(routes)(

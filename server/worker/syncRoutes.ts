@@ -10,10 +10,11 @@
  * local store the request came from: a request from another account's
  * store is refused (409), so a tab that missed an account switch can never
  * write one account's data under another's session. The check and the
- * write are the same request. Keys and missions come from the lists in
- * src/protocol/sync.ts and a value is at most SETTING_MAX_BYTES of JSON;
- * anything else is refused before D1 is written. The time a row keeps is
- * the server's, never the device's.
+ * write are the same request. Only then is what was asked for checked:
+ * keys and missions come from the lists in src/protocol/sync.ts and a
+ * value is at most SETTING_MAX_BYTES of JSON; anything else is refused
+ * before D1 is written. The time a row keeps is the server's, never the
+ * device's.
  */
 import {
   ACCOUNT_HEADER,
@@ -113,20 +114,20 @@ export async function syncRoute(
     !((setting || mission) && method === 'PUT')
   )
     return null;
-  // What is asked for is checked before anything is read: a key or a
-  // mission off the lists is no route.
-  const name = segment((setting ?? mission)?.[1] ?? '');
-  if (setting && !(name !== null && isSettingKey(name)))
-    return reply(request, null, 404, {error: 'no such setting'});
-  if (mission && !(name !== null && isMissionKey(name)))
-    return reply(request, null, 404, {error: 'no such mission'});
-
+  // Who asks comes first: without a session, or from another account's
+  // store, nothing is said about what was asked for.
   const session = await readSession(db, request, now);
   if (!session) return reply(request, null, 401, {error: 'not signed in'});
   const json = (status: number, body?: unknown): Response =>
     reply(request, session, status, body);
   if (request.headers.get(ACCOUNT_HEADER) !== session.userId)
     return json(409, {error: 'not the signed-in account'});
+  // Then what is asked for: a key or a mission off the lists is no route.
+  const name = segment((setting ?? mission)?.[1] ?? '');
+  if (setting && !(name !== null && isSettingKey(name)))
+    return json(404, {error: 'no such setting'});
+  if (mission && !(name !== null && isMissionKey(name)))
+    return json(404, {error: 'no such mission'});
   const user = session.userId;
 
   if (path === '/api/settings') {
