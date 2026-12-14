@@ -87,9 +87,10 @@ export function fetchShippedArt(whole = false): ArrivingArt {
     const {fetched, tell} = told();
     return [after.then(() => unpacked(names[part], tell)), fetched];
   };
-  // This build's art, and its claim on the kept copies, made before any is
-  // kept (artCache.ts).
+  // This build's art, and its claim on the kept copies. A copy kept after
+  // `since`, by any build, is not this build's to let go (artCache.ts).
   const own = [...Object.values(names), __UI_ART__].map(name => `/art/${name}`);
+  const since = Date.now();
   const claimed = claimKeptArt(own, __BUILD_TIME__).catch(() => undefined);
   const first = told();
   const pack = unpacked(names.pack, first.tell);
@@ -107,7 +108,7 @@ export function fetchShippedArt(whole = false): ArrivingArt {
   // Once this build's art is all kept, an earlier build's is let go (never
   // a later one's). The interface's file (uiArt.ts) is this build's too.
   void Promise.all([pack, small, rest, atlas, claimed])
-    .then(() => pruneKeptArt(own, __BUILD_TIME__))
+    .then(() => pruneKeptArt(own, __BUILD_TIME__, since))
     .catch(() => undefined);
   arriving = {pack, small, rest, whole: atlas};
   return arriving;

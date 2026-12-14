@@ -32,6 +32,11 @@ function keepable(response: Response): boolean {
   return response.status === 200 && !type.includes('text/html');
 }
 
+/** When a copy was kept, in ms: a build lets go only of copies kept before
+ * it claimed the art (pruneKeptArt), never of one a newer build has kept
+ * since, claimed or not yet. */
+const KEPT_AT = 'x-kept-at';
+
 /** One file of the art, and where it came from. */
 export interface KeptArt {
   response: Response;
@@ -54,7 +59,12 @@ export async function fetchKeptArt(url: string): Promise<KeptArt> {
     return {response, kept: Promise.resolve(), fromKept: false};
   }
   // A full disk or a lost quota costs only the copy, never the file.
-  const putting = kept.put(url, response.clone()).catch(() => undefined);
+  const copy = response.clone();
+  const headers = new Headers(copy.headers);
+  headers.set(KEPT_AT, String(Date.now()));
+  const putting = kept
+    .put(url, new Response(copy.body, {status: copy.status, headers}))
+    .catch(() => undefined);
   return {response, kept: putting, fromKept: false};
 }
 
@@ -137,11 +147,13 @@ export function claimKeptArt(
   });
 }
 
-/** Let go of every kept file but these (a build's own, by path), only if
- * this build claimed the art last and no other was made at the same time. */
+/** Let go of every kept file but these (a build's own, by path) that was
+ * kept before `since` (when this build claimed the art), only if this build
+ * claimed it last and no other was made at the same time. */
 export function pruneKeptArt(
   wanted: readonly string[],
   built: number,
+  since: number,
 ): Promise<void> {
   if (!(built > 0)) return Promise.resolve();
   const art = artOf(wanted);
@@ -150,7 +162,10 @@ export function pruneKeptArt(
     if (stamp?.built !== built || stamp.art !== art) return;
     const keep = new Set([...art.split(' '), NEWEST]);
     for (const request of await kept.keys()) {
-      if (!keep.has(new URL(request.url).pathname)) await kept.delete(request);
+      if (keep.has(new URL(request.url).pathname)) continue;
+      const copy = await kept.match(request).catch(() => undefined);
+      const at = Number(copy?.headers.get(KEPT_AT)) || 0;
+      if (at < since) await kept.delete(request);
     }
   });
 }

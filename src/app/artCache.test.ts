@@ -49,7 +49,10 @@ describe('the kept art', () => {
     stores = fakeCaches();
     vi.stubGlobal('location', new URL('https://game.test/'));
   });
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
 
   it('is fetched once, then read from the device', async () => {
     serve(() => new Response(new Uint8Array([1, 2, 3])));
@@ -98,13 +101,19 @@ describe('the kept art', () => {
     const OLDER = '/art/0000.pack.bin';
     /** A build's tab: it claims, keeps its files, and prunes, each step on
      * its own so that two tabs can be interleaved. */
-    const tab = (files: string[], built: number) => ({
-      claim: () => claimKeptArt(files, built),
-      keep: async () => {
-        for (const f of files) await (await fetchKeptArt(f)).kept;
-      },
-      prune: () => pruneKeptArt(files, built),
-    });
+    const tab = (files: string[], built: number) => {
+      let since = 0;
+      return {
+        claim: () => {
+          since = Date.now();
+          return claimKeptArt(files, built);
+        },
+        keep: async () => {
+          for (const f of files) await (await fetchKeptArt(f)).kept;
+        },
+        prune: () => pruneKeptArt(files, built, since),
+      };
+    };
     const load = async (t: ReturnType<typeof tab>): Promise<void> => {
       await t.claim();
       await t.keep();
@@ -115,6 +124,10 @@ describe('the kept art', () => {
 
     beforeEach(() => {
       serve(() => new Response(new Uint8Array([1])));
+      // A clock that moves on each time it is read, as a real one does
+      // between the steps of a load.
+      let clock = 0;
+      vi.spyOn(Date, 'now').mockImplementation(() => ++clock);
       // The browser's locks, one holder at a time.
       let queue: Promise<unknown> = Promise.resolve();
       vi.stubGlobal('navigator', {
@@ -151,6 +164,29 @@ describe('the kept art', () => {
       await Promise.all([older.keep(), newer.keep()]);
       await older.prune();
       expect(left().sort()).toEqual([OLDER, FILE].sort());
+      await newer.prune();
+      // The older kept its copy after the newer claimed: not the newer's to
+      // let go this time, only on its next load.
+      expect(left().sort()).toEqual([OLDER, FILE].sort());
+      await load(tab([FILE], 2000));
+      expect(left()).toEqual([FILE]);
+    });
+
+    it('lets an older build drop nothing a newer one kept before its claim', async () => {
+      const now = vi.mocked(Date.now);
+      const older = tab([OLDER], 1000);
+      const newer = tab([FILE], 2000);
+      now.mockReturnValue(100);
+      await older.claim();
+      await older.keep();
+      // The newer build's worker keeps its file before its claim is made...
+      now.mockReturnValue(200);
+      await newer.keep();
+      // ...and the older build prunes in between.
+      await older.prune();
+      expect(left().sort()).toEqual([OLDER, FILE].sort());
+      now.mockReturnValue(300);
+      await newer.claim();
       await newer.prune();
       expect(left()).toEqual([FILE]);
     });
