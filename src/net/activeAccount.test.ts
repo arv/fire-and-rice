@@ -88,12 +88,39 @@ describe('the key account data is kept under', () => {
   });
 
   it('is none while nobody can say who is signed in, and asked again', async () => {
-    const {store, asked} = await page(['offline', 503, KENJI], stores());
-    expect(await store.accountKey('k')).toBeNull();
-    expect(await store.accountKey('k')).toBeNull();
+    const {store, asked} = await page(
+      ['offline', 503, 429, 401, KENJI],
+      stores(),
+    );
+    for (let i = 0; i < 4; i++) expect(await store.accountKey('k')).toBeNull();
     expect(await store.accountKey('k')).toBe('u:k1:k');
     expect(await store.accountKey('k')).toBe('u:k1:k');
-    expect(asked).toHaveBeenCalledTimes(3);
+    expect(asked).toHaveBeenCalledTimes(5);
+  });
+
+  it('is none when the server does not answer in time', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_, fail) =>
+            init.signal?.addEventListener('abort', () =>
+              fail(init.signal?.reason),
+            ),
+          ),
+      ),
+    );
+    vi.stubGlobal('localStorage', new MemoryStorage());
+    vi.useFakeTimers();
+    try {
+      vi.resetModules();
+      const store = await import('./activeAccount.ts');
+      const key = store.accountKey('k');
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(await key).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

@@ -42,9 +42,10 @@ export class AccountRooms {
   /** The account is opening a socket to the room `route` (its object's
    * id). Answers whether it is remembered there; past ROOMS_MAX it is not,
    * and the socket must go on as a guest's. The write is made before
-   * anything is awaited: the object's storage shows it to the very next
-   * read, so a sign-out the object takes in while this waits finds the
-   * room. */
+   * anything else here is awaited, and the object's input gate takes in no
+   * other event while a storage call is under way (the lobby's check of
+   * the session before this is one), so a sign-out finds the room. Await
+   * nothing but storage before it. */
   async enter(userId: string, route: string, now: number): Promise<boolean> {
     const key = prefix(userId) + route;
     await this.#storage.put(key, now);

@@ -6,14 +6,22 @@
  */
 import type {Me, NameCheck, SignedIn, SignedUp} from '../protocol/account';
 
-/** Who is signed in, or null where this server has no accounts (it
- * answers with something that is not one). Rejects when it could not be
- * asked or failed, which says nothing about who is signed in. */
+/** How long the page waits to learn who is signed in: its first screen
+ * waits for it (activeAccount.ts). */
+const ME_TIMEOUT_MS = 5000;
+
+/** Who is signed in, or null where this server has no accounts: it has no
+ * such route (404), or answers it with something that is not one (a dev
+ * server's page). Rejects when it could not be asked in time or answered
+ * with any other failure, which says nothing about who is signed in. */
 export async function fetchMe(): Promise<Me | null> {
-  const res = await fetch('/api/me', {headers: {accept: 'application/json'}});
-  if (res.status >= 500) throw new Error(`/api/me answered ${res.status}`);
-  if (!res.ok || !res.headers.get('content-type')?.includes('json'))
-    return null;
+  const res = await fetch('/api/me', {
+    headers: {accept: 'application/json'},
+    signal: AbortSignal.timeout(ME_TIMEOUT_MS),
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`/api/me answered ${res.status}`);
+  if (!res.headers.get('content-type')?.includes('json')) return null;
   const me = (await res.json()) as Partial<Me>;
   return typeof me.signedIn === 'boolean' ? (me as Me) : null;
 }
