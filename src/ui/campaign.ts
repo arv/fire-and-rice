@@ -23,12 +23,13 @@ const [arrived, setArrived] = createSignal(0);
  * drop the other's newest mission; the tab whose mission was dropped hears
  * the other's write, and writes it back. Progress only grows, so this
  * settles at once. A list removed altogether (the store cleared) is left
- * so. */
+ * so, and what was written before it is forgotten. */
 const writtenHere = new Set<string>();
 
 onOtherTab(CAMPAIGN_KEY, () => {
   const stored = missionsAt(accountKey(CAMPAIGN_KEY));
-  if (stored.size > 0) add([...writtenHere].filter(k => !stored.has(k)));
+  if (stored.size === 0) writtenHere.clear();
+  else add([...writtenHere].filter(k => !stored.has(k)));
   setArrived(n => n + 1);
 });
 

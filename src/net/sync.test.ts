@@ -426,6 +426,26 @@ describe('another tab of this browser', () => {
     expect(local.getItem('u:k1:sengoku-campaign')).toBeNull();
   });
 
+  it('forgets what it wrote once another tab removed the progress', async () => {
+    const {local, a} = await tabs();
+    const key = 'u:k1:sengoku-campaign';
+    // Removed, then the whole store cleared (an event with no key).
+    for (const [remove, heard] of [
+      [() => local.removeItem(key), key],
+      [() => local.items.clear(), null],
+    ] as const) {
+      a.campaign.markMissionComplete('valley');
+      remove();
+      a.storage(heard);
+      // Another tab then wins a mission: valley does not come back.
+      local.setItem(key, '["lean"]');
+      a.storage(key);
+      expect(JSON.parse(local.getItem(key)!)).toEqual(['lean']);
+      local.removeItem(key);
+      a.storage(key);
+    }
+  });
+
   it('shows the defaults where another tab removed a setting, or cleared the store', async () => {
     const {local, a, b} = await tabs();
     b.view.changeViewSettings({look: 'print'});
