@@ -196,9 +196,30 @@ describe('the rest of the land', () => {
     expect(reedTint(at(3, 0.5)).amount).toBeGreaterThan(0.9);
   });
 
+  test('no flower opens and no butterfly flies while any snow lies', () => {
+    for (let p = 0; p < 1; p += 1 / 960) {
+      if (groundSnow(p) === 0) continue;
+      expect(meadowBloom(p), `meadow at ${p}`).toBe(0);
+      expect(springBloom(p), `spring at ${p}`).toBe(0);
+      expect(butterflyShare(p), `butterflies at ${p}`).toBe(0);
+    }
+  });
+
+  test('flowers and butterflies come and go without a jump', () => {
+    for (const f of [meadowBloom, springBloom, butterflyShare]) {
+      expect(f(1 - 1e-9)).toBeCloseTo(f(0), 4);
+      for (let p = 0; p < 1; p += 1 / 480) {
+        expect(Math.abs(f(p + 1 / 480) - f(p))).toBeLessThan(0.12);
+      }
+    }
+  });
+
   test('flowers: many in spring, a few in summer, none in the snow', () => {
-    expect(meadowBloom(at(0, 0.3))).toBeGreaterThan(0.95);
-    expect(springBloom(at(0, 0.3))).toBe(1);
+    // Out with the cherries, in time for a match's first spring.
+    expect(meadowBloom(FIRST_SPRING)).toBeGreaterThan(0.95);
+    expect(springBloom(FIRST_SPRING)).toBe(1);
+    expect(meadowBloom(at(0, 0.6))).toBeGreaterThan(0.9);
+    expect(springBloom(at(0, 0.6))).toBe(1);
     expect(springBloom(at(1, 0.5))).toBe(0);
     expect(meadowBloom(at(1, 0.5))).toBeGreaterThan(0.2);
     expect(meadowBloom(at(1, 0.5))).toBeLessThan(0.7);
