@@ -1,5 +1,5 @@
 import {readdirSync, readFileSync} from 'node:fs';
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi} from 'vitest';
 import {keys, onMac} from './keys';
 
 describe('keys', () => {
@@ -35,7 +35,17 @@ describe('keys', () => {
     for (const platform of ['Win32', 'Linux x86_64', '']) {
       expect(onMac({platform})).toBe(false);
     }
-    expect(onMac(undefined)).toBe(false);
+  });
+
+  it('is no Mac where there is no navigator', () => {
+    // Node has a navigator of its own, with the host's platform, so take it
+    // away: the default is the page's navigator, and here there is none.
+    vi.stubGlobal('navigator', undefined);
+    try {
+      expect(onMac()).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
