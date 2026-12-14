@@ -546,3 +546,50 @@
     scroll-margin-top: 72px;
   }
 }
+
+/* ---------------------------------------------------------- page turns */
+/* Turning to another page of the guide (docsScreen.tsx starts it): the bar
+ * and the side list stay where they are, the open page's mark in the side
+ * list slides to the new entry, and the page itself fades over, the new one
+ * rising a little into place. Only while the guide is open: the names are
+ * under #docs. */
+#docs .docs-head {
+  view-transition-name: docs-head;
+}
+#docs .side {
+  view-transition-name: docs-side;
+}
+#docs .side a[aria-current='page'] {
+  view-transition-name: docs-here;
+}
+#docs main {
+  view-transition-name: docs-page;
+}
+
+::view-transition-group(docs-here) {
+  animation-duration: 0.22s;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+}
+/* The page does not travel from where the old one was scrolled to: the old
+ * fades where the new one stands. */
+::view-transition-group(docs-page) {
+  animation: none;
+}
+::view-transition-old(docs-page) {
+  animation: 0.12s ease-in both docs-fade-out;
+}
+::view-transition-new(docs-page) {
+  animation: 0.24s cubic-bezier(0.2, 0, 0.2, 1) 0.06s both docs-rise;
+}
+
+@keyframes docs-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes docs-rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}

@@ -307,17 +307,28 @@ export function mountDocs(): {dispose(): void; onRouteChange(): void} {
   };
   showAnchor();
   revealEntry();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
 
   return {
     onRouteChange(): void {
-      setRoute(parseDocsPath(location.pathname));
-      retitle();
-      if (!showAnchor() && location.pathname !== lastPath) {
-        root.scrollTop = 0;
-        focus(root.querySelector('main h1'));
+      const turn = (): void => {
+        setRoute(parseDocsPath(location.pathname));
+        retitle();
+        if (!showAnchor() && location.pathname !== lastPath) {
+          root.scrollTop = 0;
+          focus(root.querySelector('main h1'));
+        }
+        lastPath = location.pathname;
+        revealEntry();
+      };
+      // A new page is turned to (docs.css says how); a place on the same
+      // page is gone to at once, and so is everything for a player who
+      // asks for less motion.
+      if (location.pathname !== lastPath && !calm.matches) {
+        document.startViewTransition(turn);
+      } else {
+        turn();
       }
-      lastPath = location.pathname;
-      revealEntry();
     },
     dispose(): void {
       disposeApp();
