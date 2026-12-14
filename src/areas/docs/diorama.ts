@@ -35,6 +35,11 @@ export class Diorama {
   #turn = 0;
   #frame = 0;
   #visible = false;
+  /** The context is away (the view stops drawing and rebuilds on return). */
+  #lost = false;
+  /** The art's pictures did not come: only loading the page again mends
+   * that, so no later picture is tried. */
+  #broken = false;
   #mouse = {x: 0, y: 0};
   #lean = {x: 0, y: 0};
   #calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -59,7 +64,6 @@ export class Diorama {
       this.#mouse = {x: 0, y: 0};
       this.#run();
     });
-    this.canvas.addEventListener('webglcontextlost', () => this.dispose());
     this.#observer.observe(this.canvas);
     this.#sized.observe(this.canvas);
   }
@@ -69,7 +73,7 @@ export class Diorama {
   async show(slot: HTMLElement, subject: Subject): Promise<void> {
     const turn = ++this.#turn;
     const scene = sceneOf(subject);
-    if (!scene) {
+    if (!scene || this.#broken) {
       slot.dataset['state'] = 'bare';
       return;
     }
@@ -96,6 +100,13 @@ export class Diorama {
         viewer: 0,
         backdrop: scene.eye,
         unhurried: UNHURRIED,
+        // Away, it stops drawing; back, it has rebuilt, and is drawn again.
+        onContextLoss: lost => {
+          this.#lost = lost;
+          if (lost) return;
+          this.#draw(performance.now(), true);
+          this.#run();
+        },
         // In the page's look, which is the game's (docsScreen.tsx).
         ...(slot.closest<HTMLElement>('[data-look]')?.dataset['look'] ===
           'print' && {look: 'print' as const}),
@@ -108,7 +119,19 @@ export class Diorama {
     view.setYear(VILLAGE_TICK);
     view.resize();
     this.#lean = {...this.#mouse};
-    await view.ready;
+    try {
+      await view.ready;
+    } catch (error) {
+      console.warn('The guide’s pictures cannot be drawn:', error);
+      this.#broken = true;
+      if (this.#showing?.view === view) {
+        view.dispose();
+        this.#showing = null;
+      }
+      this.canvas.remove();
+      slot.dataset['state'] = 'bare';
+      return;
+    }
     if (turn !== this.#turn) return;
     this.#draw(performance.now(), true);
     slot.dataset['state'] = 'lit';
@@ -138,12 +161,19 @@ export class Diorama {
 
   /** Keep drawing while there is somebody to see it move. */
   #run(): void {
-    if (this.#frame || !this.#showing) return;
+    if (this.#frame || !this.#showing || this.#lost) return;
     this.#last = performance.now();
     this.#walked = this.#last;
     const loop = (now: number): void => {
       this.#frame = 0;
-      if (!this.#showing || !this.canvas.isConnected || !this.#visible) return;
+      if (
+        !this.#showing ||
+        !this.canvas.isConnected ||
+        !this.#visible ||
+        this.#lost
+      ) {
+        return;
+      }
       const leaning = this.#draw(now, false);
       if (this.#calm.matches && !leaning) return;
       this.#frame = requestAnimationFrame(loop);

@@ -10,7 +10,15 @@ const theDiorama = (): Promise<Diorama> =>
 /** The page's subject, drawn live as the game draws it. */
 export function Picture(props: {subject: Subject; label: string}): JSX.Element {
   let slot!: HTMLElement;
-  onMount(() => void theDiorama().then(d => d.show(slot, props.subject)));
+  onMount(() => {
+    theDiorama()
+      .then(d => d.show(slot, props.subject))
+      .catch((error: unknown) => {
+        // No context to be had, say: the page reads as well without it.
+        console.warn('The guide’s picture cannot be drawn:', error);
+        slot.dataset['state'] = 'bare';
+      });
+  });
   onCleanup(() => void diorama?.then(d => d.hide(slot)));
   return (
     <figure
