@@ -231,4 +231,19 @@ describe('a switch of account', () => {
     stop();
     close();
   });
+
+  it('is not followed by the tab that made it, which goes where it means to on its own', async () => {
+    const me = await page([], stores('k1'));
+    const stop = me.store.followAccountSwitches();
+    const {heard, close} = listen();
+    expect(await me.store.switchAccount(null)).toBe(true);
+    await settle();
+    await settle();
+    // The other tabs were told; this one did not reload over its own
+    // navigation (a sign-up's landing on its return path).
+    expect(heard).toEqual([null]);
+    expect(me.reload).not.toHaveBeenCalled();
+    stop();
+    close();
+  });
 });
