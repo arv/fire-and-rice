@@ -1,5 +1,5 @@
-import {describe, expect, it} from 'vitest';
-import {keepSession, serverPath} from './router';
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {keepSession, serverPath, startRouter} from './router';
 
 /**
  * The router itself is DOM plumbing (a Navigation API listener, or
@@ -188,5 +188,44 @@ describe('which navigations the server answers', () => {
     expect(serverPath('/all-replays')).toBe(false);
     expect(serverPath('/authors')).toBe(false);
     expect(serverPath('/api')).toBe(false);
+  });
+});
+
+describe('the navigate listener', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** A push to `path` through a stand-in Navigation API: whether the router
+   * took it over as a screen change. */
+  function intercepts(path: string): boolean {
+    const navigation = new EventTarget();
+    vi.stubGlobal('window', {navigation});
+    vi.stubGlobal('location', {origin: 'https://fireandrice.app'});
+    startRouter(async () => {});
+    let taken = false;
+    const event = Object.assign(new Event('navigate'), {
+      canIntercept: true,
+      hashChange: false,
+      downloadRequest: null,
+      formData: null,
+      navigationType: 'push',
+      destination: {url: `https://fireandrice.app${path}`},
+      intercept: () => {
+        taken = true;
+      },
+    });
+    navigation.dispatchEvent(event);
+    return taken;
+  }
+
+  it('lets Sign in load the server page that sends it to Google', () => {
+    expect(intercepts('/auth/google?return=%2F')).toBe(false);
+    expect(intercepts('/api/me')).toBe(false);
+  });
+
+  it('still takes over a move between screens', () => {
+    expect(intercepts('/?mission=1')).toBe(true);
+    expect(intercepts('/all-replays')).toBe(true);
   });
 });
