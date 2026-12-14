@@ -188,8 +188,17 @@ self.addEventListener('fetch', event => {
 async function serveDocument(request) {
   const shell = await caches.open(SHELL_CACHE);
   const cached = await shell.match(DOCUMENT);
-  if (cached) return cached;
-  return fetch(request);
+  if (!cached) return fetch(request);
+  // The host answers /index.html with a redirect to / (Cloudflare drops the
+  // .html), so what the precache kept is marked as redirected, and a
+  // browser refuses a redirected response to a navigation: the page fails
+  // to load at all. The same bytes and headers, unmarked.
+  if (!cached.redirected) return cached;
+  return new Response(cached.body, {
+    status: cached.status,
+    statusText: cached.statusText,
+    headers: cached.headers,
+  });
 }
 
 /** The families that belong in the asset cache — build/swPlugin.ts's
