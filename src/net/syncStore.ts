@@ -19,7 +19,10 @@ import {accountKey, activeAccountId} from './activeAccount';
 
 /** A mark is a key of its own, set or removed in one write, never a list
  * read and written back: two tabs of one account marking at once cannot
- * erase each other's marks. Both lists are short and fixed. */
+ * erase each other's marks. Both lists are short and fixed. A setting's
+ * mark holds the value owed, which only the player's own writes set: tabs
+ * see each other's writes late, and one tab's pull can land over another's
+ * change, but never over its mark. */
 const DIRTY = 'sync-dirty:';
 const QUEUED = 'sync-won:';
 
@@ -31,6 +34,11 @@ function marked(mark: string): boolean {
 
 function mark(mark: string, on: boolean): void {
   stashSet('local', accountKey(mark), on ? '1' : null);
+}
+
+/** The value of `key` the server has yet to take, or null for none. */
+function owed(key: SettingKey): string | null {
+  return stashGet('local', accountKey(DIRTY + key));
 }
 
 const changeWatchers = new Set<() => void>();
@@ -75,31 +83,35 @@ export function readSetting(key: SettingKey): string | null {
 }
 
 /** The player changed a setting: keep it, and for an account mark it for
- * the server. */
+ * the server. The mark first, so that no tab sees the value without it. */
 export function writeSetting(key: SettingKey, value: string): void {
+  const account = activeAccountId() !== null;
+  if (account) stashSet('local', accountKey(DIRTY + key), value);
   stashSet('local', accountKey(key), value);
-  if (activeAccountId() === null) return;
-  mark(DIRTY + key, true);
-  changed();
+  if (account) changed();
 }
 
-/** Settings changed here that the server has yet to take. */
-export function dirtySettings(): SettingKey[] {
-  return SETTINGS.filter(key => marked(DIRTY + key));
+/** Settings changed in this browser that the server has yet to take, each
+ * with the value owed. */
+export function dirtySettings(): {key: SettingKey; value: string}[] {
+  return SETTINGS.flatMap(key => {
+    const value = owed(key);
+    return value === null ? [] : [{key, value}];
+  });
 }
 
 /** The server answered for `value` of `key`, taking it or refusing it for
  * good: the mark goes, unless the setting changed again meanwhile, when
  * that newer value is still owed. A refused value is then replaced by the
  * account's at the pull that follows. */
-export function settingTaken(key: SettingKey, value: string | null): void {
-  if (readSetting(key) === value) mark(DIRTY + key, false);
+export function settingTaken(key: SettingKey, value: string): void {
+  if (owed(key) === value) mark(DIRTY + key, false);
 }
 
 /** A setting as the server has it, the newest write anywhere. A setting
  * changed here and not yet taken is newer, and stays. */
 export function settingPulled(key: SettingKey, value: string): void {
-  if (marked(DIRTY + key) || readSetting(key) === value) return;
+  if (owed(key) !== null || readSetting(key) === value) return;
   stashSet('local', accountKey(key), value);
   pullWatchers.get(key)?.(value);
 }
@@ -119,7 +131,17 @@ export function onSettingPulled(
   apply: (value: string | null) => void,
 ): void {
   pullWatchers.set(key, apply);
-  onOtherTab(key, () => apply(readSetting(key)));
+  // While a value is owed it is the setting's: another tab's write that
+  // landed over it (a pull that crossed the change) is put back. The mark
+  // is followed too, since it can arrive after the setting.
+  const follow = (): void => {
+    const value = owed(key);
+    if (value !== null && readSetting(key) !== value)
+      stashSet('local', accountKey(key), value);
+    apply(value ?? readSetting(key));
+  };
+  onOtherTab(key, follow);
+  onOtherTab(DIRTY + key, follow);
 }
 
 /** A mission won here: for an account, owed to the server. One the

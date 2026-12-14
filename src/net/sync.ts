@@ -31,7 +31,6 @@ import {
   missionTaken,
   onLocalChange,
   queuedMissions,
-  readSetting,
   settingPulled,
   settingTaken,
 } from './syncStore';
@@ -91,15 +90,12 @@ async function pull<T>(account: string, url: string): Promise<T> {
 
 /** Push everything owed, then pull and apply. */
 async function syncAs(account: string): Promise<void> {
-  for (const key of dirtySettings()) {
-    const value = readSetting(key);
-    if (value !== null) {
-      await ask(account, `/api/settings/${encodeURIComponent(key)}`, {
-        method: 'PUT',
-        headers: {'content-type': 'application/json'},
-        body: value,
-      });
-    }
+  for (const {key, value} of dirtySettings()) {
+    await ask(account, `/api/settings/${encodeURIComponent(key)}`, {
+      method: 'PUT',
+      headers: {'content-type': 'application/json'},
+      body: value,
+    });
     settingTaken(key, value);
   }
   for (const mission of queuedMissions()) {

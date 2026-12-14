@@ -120,6 +120,10 @@ async function page(
   };
 }
 
+/** The settings a page's store owes the server. */
+const dirtyKeys = (p: {store: {dirtySettings(): {key: string}[]}}): string[] =>
+  p.store.dirtySettings().map(d => d.key);
+
 const view = (local: MemoryStorage, prefix = 'u:k1:'): unknown =>
   JSON.parse(local.getItem(`${prefix}${VIEW}`) ?? 'null');
 
@@ -128,22 +132,22 @@ describe('pushing', () => {
     const server = new Server();
     const p = await page(server);
     p.view.changeViewSettings({look: 'print'});
-    expect(p.store.dirtySettings()).toEqual([VIEW]);
+    expect(dirtyKeys(p)).toEqual([VIEW]);
 
     server.down = true;
     expect(await p.sync.syncNow()).toBe('failed');
-    expect(p.store.dirtySettings()).toEqual([VIEW]);
+    expect(dirtyKeys(p)).toEqual([VIEW]);
     server.down = false;
     server.status = 503;
     expect(await p.sync.syncNow()).toBe('failed');
-    expect(p.store.dirtySettings()).toEqual([VIEW]);
+    expect(dirtyKeys(p)).toEqual([VIEW]);
     server.status = null;
 
     // A reload in between: the mark is in storage, not in the page.
     const again = await page(server, p.local);
-    expect(again.store.dirtySettings()).toEqual([VIEW]);
+    expect(dirtyKeys(again)).toEqual([VIEW]);
     expect(await again.sync.syncNow()).toBe('done');
-    expect(again.store.dirtySettings()).toEqual([]);
+    expect(dirtyKeys(again)).toEqual([]);
     expect(JSON.parse(server.settings.get(VIEW)!)).toMatchObject({
       look: 'print',
     });
@@ -176,14 +180,14 @@ describe('pushing', () => {
       look: 'print',
       showFps: false,
     });
-    expect(p.store.dirtySettings()).toEqual([VIEW]);
+    expect(dirtyKeys(p)).toEqual([VIEW]);
     expect(p.view.viewSettings()).toMatchObject({look: 'print', showFps: true});
     await p.sync.syncNow();
     expect(JSON.parse(server.settings.get(VIEW)!)).toMatchObject({
       look: 'print',
       showFps: true,
     });
-    expect(p.store.dirtySettings()).toEqual([]);
+    expect(dirtyKeys(p)).toEqual([]);
   });
 
   it('queues no mission the campaign does not define', async () => {
@@ -206,7 +210,7 @@ describe('pushing', () => {
     p.campaign.markMissionComplete('lean');
     expect(await p.sync.syncNow()).toBe('done');
     // Not sent again and again: the account's value took its place.
-    expect(p.store.dirtySettings()).toEqual([]);
+    expect(dirtyKeys(p)).toEqual([]);
     expect(p.view.viewSettings()).toMatchObject({
       look: 'print',
       showFps: false,
@@ -225,7 +229,7 @@ describe('pushing', () => {
     const b = await page(server, local);
     b.audio.changeAudioSettings({muted: true});
     b.campaign.markMissionComplete('lean');
-    expect(b.store.dirtySettings().sort()).toEqual([AUDIO, VIEW]);
+    expect(dirtyKeys(b).sort()).toEqual([AUDIO, VIEW]);
     expect(b.store.queuedMissions()).toEqual(['valley', 'lean']);
     expect(
       [...local.items.keys()].filter(k => k.includes('sync-')).sort(),
@@ -303,7 +307,7 @@ describe('push, then pull', () => {
     );
     expect(view(p.local)).toEqual({look: 'print'});
     // Taken from the server, so not owed back to it.
-    expect(p.store.dirtySettings()).toEqual([]);
+    expect(dirtyKeys(p)).toEqual([]);
   });
 
   it('makes the campaign the union of both sides', async () => {
@@ -340,7 +344,7 @@ describe('another account', () => {
     expect(await p.sync.syncNow()).toBe('stopped');
     expect(server.asked.length).toBe(sent);
     // And nothing was pulled into this store.
-    expect(p.store.dirtySettings()).toEqual([VIEW]);
+    expect(dirtyKeys(p)).toEqual([VIEW]);
   });
 
   it('stops on a 409 from a pull too', async () => {
@@ -373,7 +377,7 @@ describe('signed out', () => {
     await vi.advanceTimersByTimeAsync(p.sync.RETRY_MAX_MS);
     expect(server.asked.length).toBe(sent);
     expect(signedOut).toHaveBeenCalledOnce();
-    expect(p.store.dirtySettings()).toEqual([VIEW]);
+    expect(dirtyKeys(p)).toEqual([VIEW]);
   });
 });
 
@@ -428,6 +432,32 @@ describe('another tab of this browser', () => {
     });
   }
 
+  it('keeps a setting changed here when another tab’s pull lands over it', async () => {
+    const {server, local, a, b} = await tabs();
+    server.settings.set(VIEW, JSON.stringify({look: 'float'}));
+    // B changes the view. A pulls before B's change reaches it, and its
+    // write of the account's older value lands over B's.
+    b.view.changeViewSettings({look: 'print'});
+    local.setItem(`u:k1:${VIEW}`, JSON.stringify({look: 'float'}));
+    b.storage(`u:k1:${VIEW}`);
+    expect(b.view.viewSettings().look).toBe('print');
+    expect(await a.sync.syncNow()).toBe('done');
+    expect(JSON.parse(server.settings.get(VIEW)!)).toMatchObject({
+      look: 'print',
+    });
+    expect(view(local)).toMatchObject({look: 'print'});
+    expect(dirtyKeys(a)).toEqual([]);
+  });
+
+  it('shows a setting owed by another tab as soon as its mark arrives', async () => {
+    const {local, a} = await tabs();
+    // B's mark (the value it owes) reaches A before or after the setting.
+    local.setItem(`u:k1:sync-dirty:${VIEW}`, JSON.stringify({look: 'print'}));
+    a.storage(`u:k1:sync-dirty:${VIEW}`);
+    expect(a.view.viewSettings().look).toBe('print');
+    expect(view(local)).toMatchObject({look: 'print'});
+  });
+
   for (const active of ['k1', null]) {
     it(`puts back a mission another tab’s write dropped (${active ? 'signed in' : 'a guest'})`, async () => {
       const {local, a, b} = await tabs(active);
@@ -477,9 +507,27 @@ describe('another tab of this browser', () => {
     b.view.changeViewSettings({look: 'print'});
     a.storage(`u:k1:${VIEW}`);
     expect(a.view.viewSettings().look).toBe('print');
+    // Taken by the server, then removed: nothing is owed, so it is gone.
+    expect(await b.sync.syncNow()).toBe('done');
     local.removeItem(`u:k1:${VIEW}`);
+    a.storage(`u:k1:${VIEW}`);
+    expect(a.view.viewSettings().look).toBe('float');
+    // Changed again, then the whole store cleared, the mark with it.
+    b.view.changeViewSettings({look: 'print'});
+    a.storage(`u:k1:${VIEW}`);
+    expect(a.view.viewSettings().look).toBe('print');
+    local.items.clear();
     a.storage(null);
     expect(a.view.viewSettings().look).toBe('float');
+  });
+
+  it('puts back a value still owed where another tab removed the setting', async () => {
+    const {local, a, b} = await tabs();
+    b.view.changeViewSettings({look: 'print'});
+    local.removeItem(`u:k1:${VIEW}`);
+    a.storage(`u:k1:${VIEW}`);
+    expect(a.view.viewSettings().look).toBe('print');
+    expect(view(local)).toMatchObject({look: 'print'});
   });
 
   it('passes a pull in one tab on to the others', async () => {
