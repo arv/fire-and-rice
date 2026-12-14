@@ -22,6 +22,7 @@ import {GOOD_IDS, goodEntries, type GoodAmounts} from '../../sim/defs/goods';
 import {PACK_HORSES_PER_STABLE} from '../../sim/defs/logistics';
 import {
   CASTLE_TOWN_COIN_PER_MINUTE,
+  SALTPETRE_PER_POWDER_MILL,
   SALTPETRE_PRICE,
 } from '../../sim/defs/market';
 import {PROFESSION_DEFS, type ProfessionDef} from '../../sim/defs/professions';
@@ -150,7 +151,8 @@ function buildSources(): Map<GoodId, Source[]> {
   push(map, Good.saltpetre, {
     kind: 'rule',
     building: B.harbour,
-    words: `shipped in, ${SALTPETRE_PRICE} coin each (less under free markets), while powder mills want it.`,
+    // saltpetreShort (sim/systems/harbour.ts) counts every pile, load and boat.
+    words: `shipped in, ${SALTPETRE_PRICE} coin each (less under free markets), paid with coin carriers bring, until you hold ${SALTPETRE_PER_POWDER_MILL} for each powder mill at work.`,
   });
   for (const good of TRADE_GOODS) {
     push(map, good, {

@@ -47,6 +47,7 @@ import {
   CASTLE_TOWN_COIN_PER_MINUTE,
   CASTLE_TOWN_SALE_BONUS,
   SALE_TICKS,
+  SALTPETRE_PER_POWDER_MILL,
   SALTPETRE_PRICE,
 } from '../sim/defs/market';
 import {
@@ -247,7 +248,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.powderMill]: () =>
     `${recipeOf(B.powderMill)} A harbour buys the saltpetre; a quarry digs sulfur at a vent.`,
   [B.harbour]: () =>
-    `Buys saltpetre for ${SALTPETRE_PRICE} coin each (less under free markets) when powder mills need it. Boats also carry goods between your harbours.`,
+    `Buys saltpetre for ${SALTPETRE_PRICE} coin each (less under free markets), with coin carriers bring, until you hold ${SALTPETRE_PER_POWDER_MILL} for each powder mill at work. Boats also carry goods between your harbours.`,
   [B.teaPlantation]: () =>
     `${TEA_PER_YEAR} tea a year, picked in spring and summer.`,
   [B.teaHouse]: () =>
