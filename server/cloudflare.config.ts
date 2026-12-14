@@ -38,9 +38,10 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
-      // Accounts, names and sessions (migrations/). The deploy
-      // (tools/deploy/cloudflare.mjs) applies the migrations first, with
-      // migrate.mjs; `pnpm db:local` does the same for cf dev.
+      // Accounts, names, sessions, settings and campaign progress
+      // (migrations/). The deploy (tools/deploy/cloudflare.mjs) applies the
+      // migrations first, with migrate.mjs; `pnpm db:local` does the same
+      // for cf dev.
       DB: bindings.d1(database),
       // The Google Cloud OAuth client ("Web application") that signs players
       // in. The ID is public; the secret is set with

@@ -9,6 +9,7 @@
  *   GET  /api/names/:name        free, taken or not a name
  *   PUT  /api/me/name            change the display name
  *   GET  /api/me/avatar          the player's picture, copied from Google
+ *   /api/settings, /api/campaign settings and progress (syncRoutes.ts)
  *
  * Every state-changing request must come from a page of this site: its
  * Origin is checked, which with the SameSite=Lax cookie leaves a forged
@@ -49,6 +50,7 @@ import {
   sessionCookie,
   type Session,
 } from './session.ts';
+import {syncRoute} from './syncRoutes.ts';
 
 /** What the routes need of the Worker's env (cloudflare.config.ts). */
 export interface AccountEnv {
@@ -298,7 +300,9 @@ export async function accountRoute(
     );
   }
 
-  return json({error: 'no such route'}, 404);
+  return (
+    (await syncRoute(request, db, now)) ?? json({error: 'no such route'}, 404)
+  );
 }
 
 /** The account behind a relay socket's request, read once as the socket
