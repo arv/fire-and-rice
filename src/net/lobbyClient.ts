@@ -214,7 +214,11 @@ export interface SeatStash {
 
 /** One store, one guard: where site data is blocked, touching storage
  * throws, and one store can fail without the other. */
-function stashRead(kind: 'session' | 'local', key: string): SeatStash | null {
+function stashRead(
+  kind: 'session' | 'local',
+  key: string | null,
+): SeatStash | null {
+  if (key === null) return null;
   try {
     const store = kind === 'session' ? sessionStorage : localStorage;
     const stash = JSON.parse(store.getItem(key) ?? 'null') as SeatStash;
@@ -228,9 +232,10 @@ function stashRead(kind: 'session' | 'local', key: string): SeatStash | null {
 
 function stashWrite(
   kind: 'session' | 'local',
-  key: string,
+  key: string | null,
   value: SeatStash | null,
 ): void {
+  if (key === null) return;
   try {
     const store = kind === 'session' ? sessionStorage : localStorage;
     if (value === null) store.removeItem(key);
@@ -247,14 +252,14 @@ export async function stashedSeat(): Promise<SeatStash | null> {
 }
 
 /** The stashed seat in one room, if there is one. */
-function seatIn(key: string, code: string): SeatStash | null {
+function seatIn(key: string | null, code: string): SeatStash | null {
   const wanted = code.toUpperCase();
   const found = [stashRead('session', key), stashRead('local', key)];
   return found.find(s => s?.code === wanted) ?? null;
 }
 
 /** Forget a seat the server no longer knows. */
-function forgetSeat(key: string, code: string): void {
+function forgetSeat(key: string | null, code: string): void {
   for (const kind of ['session', 'local'] as const) {
     if (stashRead(kind, key)?.code === code) stashWrite(kind, key, null);
   }

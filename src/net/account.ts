@@ -6,17 +6,16 @@
  */
 import type {Me, NameCheck, SignedIn, SignedUp} from '../protocol/account';
 
-/** Who is signed in, or null where this server has no accounts. */
+/** Who is signed in, or null where this server has no accounts (it
+ * answers with something that is not one). Rejects when it could not be
+ * asked or failed, which says nothing about who is signed in. */
 export async function fetchMe(): Promise<Me | null> {
-  try {
-    const res = await fetch('/api/me', {headers: {accept: 'application/json'}});
-    if (!res.ok || !res.headers.get('content-type')?.includes('json'))
-      return null;
-    const me = (await res.json()) as Partial<Me>;
-    return typeof me.signedIn === 'boolean' ? (me as Me) : null;
-  } catch {
+  const res = await fetch('/api/me', {headers: {accept: 'application/json'}});
+  if (res.status >= 500) throw new Error(`/api/me answered ${res.status}`);
+  if (!res.ok || !res.headers.get('content-type')?.includes('json'))
     return null;
-  }
+  const me = (await res.json()) as Partial<Me>;
+  return typeof me.signedIn === 'boolean' ? (me as Me) : null;
 }
 
 /** This page's place on the site: where to come back to. */

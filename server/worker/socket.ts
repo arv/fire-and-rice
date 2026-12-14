@@ -86,15 +86,16 @@ export function accountFromHeader(request: Request): ConnAccount | undefined {
   const raw = request.headers.get(ACCOUNT_HEADER);
   if (raw === null) return undefined;
   try {
-    const {userId, session, name} = JSON.parse(
+    const {userId, session, name, expiresMs} = JSON.parse(
       decodeURIComponent(raw),
     ) as Partial<ConnAccount>;
     if (
       typeof userId === 'string' &&
       typeof session === 'string' &&
-      typeof name === 'string'
+      typeof name === 'string' &&
+      typeof expiresMs === 'number'
     )
-      return {userId, session, name};
+      return {userId, session, name, expiresMs};
   } catch {
     // A guest, then.
   }

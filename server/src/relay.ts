@@ -52,9 +52,12 @@ export interface ConnAccount {
   session: string;
   /** The display name, for the seat. */
   name: string;
+  /** When the session runs out: its sockets are closed then (see
+   * `Relay.retireSockets`). */
+  expiresMs: number;
 }
 
-/** How long a signed-in socket stays open before its room closes it (see
+/** How long a signed-in socket stays open before it is closed (see
  * `Relay.retireSockets`); the page opens a new one at once. */
 export const ACCOUNT_SOCKET_MAX_MS = 24 * 60 * 60 * 1000;
 
@@ -125,6 +128,14 @@ const LIST_MIN_GAP_MS = 1000;
  * toast on three other screens. Silently dropped rather than an error —
  * an error costs the seat its socket, which is too much for talking. */
 const CHAT_MIN_GAP_MS = 250;
+
+/** A signed-in socket kept past its session, or past ACCOUNT_SOCKET_MAX_MS. */
+function overdue({account, openedMs}: Conn, nowMs: number): boolean {
+  return (
+    account !== undefined &&
+    (nowMs >= account.expiresMs || nowMs - openedMs >= ACCOUNT_SOCKET_MAX_MS)
+  );
+}
 
 /** The account a socket would seat, if it is signed in. */
 function holder({account}: Conn): SeatHolder {
@@ -217,7 +228,14 @@ export class Relay {
 
   /** One frame off the wire. A frame the protocol refuses costs the socket
    * an error message and the connection. */
-  message(conn: Conn, data: string | Uint8Array): void {
+  message(conn: Conn, data: string | Uint8Array, nowMs = Date.now()): void {
+    // A socket kept past its session acts no more as the account: it is
+    // closed, and the page comes back on a fresh one.
+    if (overdue(conn, nowMs)) {
+      conn.ws.close();
+      this.close(conn);
+      return;
+    }
     try {
       if (data.length > MAX_CLIENT_FRAME) {
         throw new Error('frame too large');
@@ -291,16 +309,16 @@ export class Relay {
     return closed;
   }
 
-  /** Close the signed-in sockets open for ACCOUNT_SOCKET_MAX_MS or more.
-   * The lobby remembers where an account plays only so long after its
-   * socket opened (worker/accountRooms.ts), and a sign-out must still find
-   * every socket; the page's new socket is remembered afresh. Their seats
-   * wait, as for any socket gone. Answers how many closed. */
+  /** Close the signed-in sockets whose session has run out, or that have
+   * been open for ACCOUNT_SOCKET_MAX_MS: the lobby remembers where an
+   * account plays only so long after its socket opened
+   * (worker/accountRooms.ts), and a sign-out must still find every socket.
+   * The page's new socket is read and remembered afresh. Their seats wait,
+   * as for any socket gone. Answers how many closed. */
   retireSockets(nowMs = Date.now()): number {
     let closed = 0;
     for (const conn of this.#open) {
-      if (!conn.account || nowMs - conn.openedMs < ACCOUNT_SOCKET_MAX_MS)
-        continue;
+      if (!overdue(conn, nowMs)) continue;
       conn.ws.close();
       this.close(conn);
       closed++;

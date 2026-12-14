@@ -10,7 +10,12 @@ function withHeader(value?: string): Request {
 
 describe('the account header', () => {
   it('carries the account to the object, any name included', () => {
-    const account = {userId: 'u1', session: 'ab12', name: '健二 Ōta'};
+    const account = {
+      userId: 'u1',
+      session: 'ab12',
+      name: '健二 Ōta',
+      expiresMs: 1_800_000_000_000,
+    };
     expect(accountFromHeader(withHeader(accountHeader(account)))).toEqual(
       account,
     );
@@ -23,7 +28,9 @@ describe('the account header', () => {
     expect(
       accountFromHeader(
         withHeader(
-          encodeURIComponent(JSON.stringify({userId: 'u1', name: 'K'})),
+          encodeURIComponent(
+            JSON.stringify({userId: 'u1', session: 's', name: 'K'}),
+          ),
         ),
       ),
     ).toBeUndefined();

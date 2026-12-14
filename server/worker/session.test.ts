@@ -103,6 +103,7 @@ describe('sessions in D1', () => {
       userId: 'u1',
       name: 'Kenji',
       tokenHash: await hashToken(token),
+      expiresMs: T0 + SESSION_MS,
       renewed: false,
     });
     expect(
@@ -126,13 +127,14 @@ describe('sessions in D1', () => {
     const later = T0 + 30 * DAY;
     expect(await readSession(db.d1, req, later)).toMatchObject({
       renewed: true,
+      expiresMs: later + SESSION_MS,
     });
     expect(
       db.sqlite.prepare('SELECT expires_at AS e FROM sessions').get(),
     ).toEqual({e: later + SESSION_MS});
     // Not renewed when asked not to (the relay's read).
     expect(await readSession(db.d1, req, later + 2 * DAY, false)).toMatchObject(
-      {renewed: false},
+      {renewed: false, expiresMs: later + SESSION_MS},
     );
   });
 

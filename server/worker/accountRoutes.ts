@@ -274,7 +274,12 @@ export async function relayAccount(
   try {
     const session = await readSession(env.DB, request, Date.now(), false);
     return session
-      ? {userId: session.userId, session: session.tokenHash, name: session.name}
+      ? {
+          userId: session.userId,
+          session: session.tokenHash,
+          name: session.name,
+          expiresMs: session.expiresMs,
+        }
       : undefined;
   } catch (err) {
     console.log(`[auth] session unreadable at the relay: ${String(err)}`);

@@ -91,6 +91,8 @@ export interface Session {
   name: string;
   /** The SHA-256 of the cookie's token: the session's key. */
   tokenHash: string;
+  /** When it runs out, unless renewed. */
+  expiresMs: number;
   /** The session was pushed back out: send the cookie again, so the
    * browser's copy lasts as long. */
   renewed: boolean;
@@ -129,7 +131,13 @@ export async function readSession(
       .bind(now + SESSION_MS, hash)
       .run();
   }
-  return {userId: row.userId, name: row.name, tokenHash: hash, renewed};
+  return {
+    userId: row.userId,
+    name: row.name,
+    tokenHash: hash,
+    expiresMs: renewed ? now + SESSION_MS : row.expiresAt,
+    renewed,
+  };
 }
 
 /** End a session. */

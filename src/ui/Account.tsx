@@ -30,7 +30,7 @@ import {
   signUp,
   type Named,
 } from '../net/account';
-import {activeAccount} from '../net/activeAccount';
+import {activeAccount, switchAccount} from '../net/activeAccount';
 import {checkName, NAME_INPUT_MAX, type NameCheck} from '../protocol/account';
 import {Glyph} from './icons';
 import {TipButton} from './Tooltip';
@@ -198,7 +198,10 @@ function NameDialog(props: {
 export function Account(): JSX.Element {
   // Signing in or out reloads the page, so that every module starts afresh
   // as the new account (docs/login.md); only a rename changes it in place.
-  const [me, {mutate}] = createResource(activeAccount);
+  // Not knowing who is signed in shows no account control at all.
+  const [me, {mutate}] = createResource(() =>
+    activeAccount().catch(() => null),
+  );
   /** The last sign-out could not close this account's sockets, and so did
    * not happen: the player is still signed in. */
   const [signOutFailed, setSignOutFailed] = createSignal(false);
@@ -247,8 +250,10 @@ export function Account(): JSX.Element {
                 type="button"
                 onClick={() =>
                   void signOut().then(ok => {
-                    if (ok) location.reload();
-                    else setSignOutFailed(true);
+                    if (ok) {
+                      switchAccount('');
+                      location.reload();
+                    } else setSignOutFailed(true);
                   })
                 }
               >
@@ -284,6 +289,7 @@ export function Account(): JSX.Element {
               signup={true}
               send={signUp}
               onNamed={named => {
+                switchAccount(named.me.id);
                 landAt(named.returnTo ?? herePath());
               }}
             />

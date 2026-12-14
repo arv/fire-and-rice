@@ -58,6 +58,10 @@ async function page(me: Me): Promise<typeof import('./lobbyClient.ts')> {
   return import('./lobbyClient.ts');
 }
 
+/** The keys a seat is stashed under. */
+const seatKeys = (store: MemoryStorage): string[] =>
+  [...store.items.keys()].filter(k => k.endsWith('sengoku-seat'));
+
 /** Open the lobby as `me`, hosting or knocking at `mp`; answers once its
  * socket is open. */
 async function lobby(
@@ -144,8 +148,8 @@ describe('the stashed seat', () => {
   it("is kept under the signed-in account's prefix, for that account alone", async () => {
     const {local, session} = stores();
     await seated(KENJI);
-    expect([...local.items.keys()]).toEqual(['u:k1:sengoku-seat']);
-    expect([...session.items.keys()]).toEqual(['u:k1:sengoku-seat']);
+    expect(seatKeys(local)).toEqual(['u:k1:sengoku-seat']);
+    expect(seatKeys(session)).toEqual(['u:k1:sengoku-seat']);
     expect(await (await page(KENJI)).stashedSeat()).toMatchObject({
       code: 'ABCDE',
       token: 'tok',
@@ -158,7 +162,7 @@ describe('the stashed seat', () => {
   it("is a guest's under the bare key, and no account's", async () => {
     const {local} = stores();
     await seated(GUEST);
-    expect([...local.items.keys()]).toEqual(['sengoku-seat']);
+    expect(seatKeys(local)).toEqual(['sengoku-seat']);
     expect(await (await page(GUEST)).stashedSeat()).not.toBeNull();
     expect(await (await page(KENJI)).stashedSeat()).toBeNull();
   });

@@ -1,3 +1,4 @@
+import {followAccountSwitches, LOAD_PENDING} from '../net/activeAccount';
 import type {LobbyResult} from '../net/lobbyClient';
 import {fetchShippedArt, SHIPPED_ART} from '../render/art/shippedArt.ts';
 import {groundBytes} from '../render/groundBytes.ts';
@@ -75,7 +76,7 @@ const LAUNCH_PARAMS = [
 function gameChosen(params: URLSearchParams): boolean {
   return (
     LAUNCH_PARAMS.some(k => params.has(k)) ||
-    stashGet('session', 'serf-load-pending') !== null
+    stashGet('session', LOAD_PENDING) !== null
   );
 }
 
@@ -337,8 +338,8 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
   // or duplicate the handoff), and that file is the world the player was
   // actually standing in — ?load=<name>, which the menu's shelf and every
   // ordinary reload of this URL carry, is the older intent.
-  const pending = stashGet('session', 'serf-load-pending');
-  stashSet('session', 'serf-load-pending', null);
+  const pending = stashGet('session', LOAD_PENDING);
+  stashSet('session', LOAD_PENDING, null);
   carriedLoad = pending;
   let raw: string | null = null;
   /** What to call the village in a message about it. */
@@ -498,13 +499,16 @@ async function boot(): Promise<void> {
     document,
     () => coarsePointer() && current?.key.startsWith('match:') === true,
   );
+  // Signing in or out in another tab switches this one too (the session
+  // cookie is the browser's, not the tab's): it reloads as the new account.
+  followAccountSwitches();
   // A new version takes over on the menu or the loading screen, never in a
   // match; route() says which the page is on as it moves.
   registerServiceWorker({
     onNewVersion: showLoadingNewVersion,
     beforeReload: () => {
       if (carriedLoad !== null) {
-        stashSet('session', 'serf-load-pending', carriedLoad);
+        stashSet('session', LOAD_PENDING, carriedLoad);
       }
     },
   });

@@ -45,6 +45,9 @@ export class LobbyObject extends DurableObject<Env> {
     if (request.headers.get('upgrade') !== 'websocket') {
       return new Response('expected a websocket', {status: 426});
     }
+    // The lobby has no clock of its own: each new socket is its moment to
+    // close the signed-in ones kept too long (a room does it on its tick).
+    this.#relay.retireSockets();
     return acceptRelaySocket(
       request,
       this.#relay,

@@ -40,8 +40,16 @@ function socket(): Fake {
 
 const client = {ip: '127.0.0.1', ua: 'test'};
 
-function account(userId: string, session: string, name = userId): ConnAccount {
-  return {userId, session, name};
+/** A session that outlasts any test. */
+const NEVER = Number.MAX_SAFE_INTEGER;
+
+function account(
+  userId: string,
+  session: string,
+  name = userId,
+  expiresMs = NEVER,
+): ConnAccount {
+  return {userId, session, name, expiresMs};
 }
 
 /** A lobby whose 'start' hands the table to somewhere else, and answers
@@ -331,10 +339,10 @@ describe('a signed-in socket', () => {
     ]);
     const aWs = socket();
     const a = relay.open(aWs, client, account('u1', 's1'), 0);
-    relay.message(a, JSON.stringify({t: 'rejoin', token: 'token-a'}));
+    relay.message(a, JSON.stringify({t: 'rejoin', token: 'token-a'}), 0);
     const guestWs = socket();
     const guest = relay.open(guestWs, client, undefined, 0);
-    relay.message(guest, JSON.stringify({t: 'rejoin', token: 'token-b'}));
+    relay.message(guest, JSON.stringify({t: 'rejoin', token: 'token-b'}), 0);
     const laterWs = socket();
     relay.open(laterWs, client, account('u2', 's2'), 1);
 
@@ -352,7 +360,35 @@ describe('a signed-in socket', () => {
       account('u1', 's1'),
       ACCOUNT_SOCKET_MAX_MS,
     );
-    relay.message(again, JSON.stringify({t: 'rejoin', token: 'token-a'}));
+    relay.message(
+      again,
+      JSON.stringify({t: 'rejoin', token: 'token-a'}),
+      ACCOUNT_SOCKET_MAX_MS,
+    );
     expect(room.seats[0]).toMatchObject({connected: true, ws: again.ws});
+  });
+
+  it('is closed when its session runs out, sooner than that', () => {
+    const {room, relay} = runningMatch([{token: 'token-a', userId: 'u1'}]);
+    const ws = socket();
+    const a = relay.open(ws, client, account('u1', 's1', 'u1', 1000), 0);
+    relay.message(a, JSON.stringify({t: 'rejoin', token: 'token-a'}), 0);
+    expect(relay.retireSockets(999)).toBe(0);
+    expect(relay.retireSockets(1000)).toBe(1);
+    expect(ws.closed).toBe(true);
+    expect(room.seats[0]).toMatchObject({connected: false, ws: null});
+  });
+
+  it('kept past its session does nothing more as the account', () => {
+    const relay = new Relay(new RoomTable(), {
+      lobby: true,
+      begin: () => Promise.reject(new Error('no')),
+    });
+    const ws = socket();
+    const conn = relay.open(ws, client, account('u1', 's1', 'Kenji', 1000), 0);
+    relay.message(conn, JSON.stringify({t: 'create'}), 1000);
+    expect(ws.closed).toBe(true);
+    expect(conn.room).toBeUndefined();
+    expect(relay.table.size).toBe(0);
   });
 });
