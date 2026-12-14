@@ -152,8 +152,7 @@ describe('ending a session', () => {
     newUser(db);
     const token = await createSession(db.d1, 'u1', T0);
     const hash = await hashToken(token);
-    expect(await deleteSession(db.d1, hash)).toBe('u1');
-    expect(await deleteSession(db.d1, hash)).toBe(null);
+    await deleteSession(db.d1, hash);
     expect(
       await readSession(db.d1, withCookie(`${SESSION_COOKIE}=${token}`), T0),
     ).toBe(null);

@@ -40,7 +40,6 @@ import {
   clearSessionCookie,
   createSession,
   deleteSession,
-  hashToken,
   hostCookie,
   readCookie,
   readSession,
@@ -180,19 +179,21 @@ export async function accountRoute(
   }
 
   if (path === '/auth/logout' && method === 'POST') {
-    const token = readCookie(request, SESSION_COOKIE);
-    if (token) {
-      const session = await hashToken(token);
-      // The row goes first, so no socket opened from now on is the
-      // session's; then those already open are closed.
-      const userId = await deleteSession(db, session);
-      if (userId !== null && deps.closeSockets) {
-        try {
-          await deps.closeSockets({userId, session});
-        } catch (err) {
-          console.log(`[auth] sockets not closed at sign-out: ${String(err)}`);
-        }
+    const session = await readSession(db, request, now, false);
+    if (session) {
+      // The sockets go first: the objects remember the session as signed
+      // out from then on, so none opens as it meanwhile. Only once every
+      // one is closed does the row go; a sign-out that could not close
+      // them all leaves the player signed in, to try again
+      // (docs/login.md).
+      const of = {userId: session.userId, session: session.tokenHash};
+      try {
+        await deps.closeSockets?.(of);
+      } catch (err) {
+        console.log(`[auth] sockets not closed at sign-out: ${String(err)}`);
+        return json({error: 'could not sign out; try again'}, 503);
       }
+      await deleteSession(db, session.tokenHash);
     }
     return new Response(null, {
       status: 204,

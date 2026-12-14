@@ -507,7 +507,7 @@ describe('signing in again', () => {
     expect(await me(env, cookie)).toEqual({signedIn: false, canSignIn: true});
   });
 
-  it('signs out: that session’s sockets are closed, once its row is gone', async () => {
+  it('signs out: that session’s sockets are closed, and then its row goes', async () => {
     const {db, env} = setUp();
     const cookie = await signIn(env, 'g1');
     await signIn(env, 'g1'); // another device, another session
@@ -529,7 +529,10 @@ describe('signing in again', () => {
     const userId = (
       db.sqlite.prepare('SELECT id FROM users').get() as {id: string}
     ).id;
-    expect(asked).toEqual([{of: {userId, session}, sessions: 1}]);
+    // Asked while the row is still there (two: this device's and the
+    // other's), which goes only after.
+    expect(asked).toEqual([{of: {userId, session}, sessions: 2}]);
+    expect(count(db, 'sessions')).toBe(1);
     // An ended session has no sockets left to close.
     expect(
       (await logout(async of => void asked.push({of, sessions: -1})))!.status,
@@ -537,21 +540,27 @@ describe('signing in again', () => {
     expect(asked).toHaveLength(1);
   });
 
-  it('signs out even when the sockets cannot be reached', async () => {
+  it('stays signed in, to try again, when the sockets cannot be closed', async () => {
     const {db, env} = setUp();
     const cookie = await signIn(env, 'g1');
-    const res = await accountRoute(
-      new Request(`${ORIGIN}/auth/logout`, {
-        method: 'POST',
-        headers: {cookie, origin: ORIGIN},
-      }),
-      env,
-      {
-        closeSockets: () => Promise.reject(new Error('lobby away')),
-      },
-    );
-    expect(res!.status).toBe(204);
-    expect(res!.headers.get('set-cookie')).toMatch(/^__Host-session=;/);
+    const logout = (closeSockets: () => Promise<void>) =>
+      accountRoute(
+        new Request(`${ORIGIN}/auth/logout`, {
+          method: 'POST',
+          headers: {cookie, origin: ORIGIN},
+        }),
+        env,
+        {closeSockets},
+      );
+    const failed = await logout(() => Promise.reject(new Error('lobby away')));
+    expect(failed!.status).toBe(503);
+    expect(failed!.headers.get('set-cookie')).toBeNull();
+    expect(count(db, 'sessions')).toBe(1);
+    expect(await me(env, cookie)).toMatchObject({signedIn: true});
+    // The next try closes them, and only then is the player signed out.
+    const again = await logout(async () => {});
+    expect(again!.status).toBe(204);
+    expect(again!.headers.get('set-cookie')).toMatch(/^__Host-session=;/);
     expect(count(db, 'sessions')).toBe(0);
   });
 

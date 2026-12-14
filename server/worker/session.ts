@@ -132,14 +132,13 @@ export async function readSession(
   return {userId: row.userId, name: row.name, tokenHash: hash, renewed};
 }
 
-/** End a session. Answers the account it was of, if it was one. */
+/** End a session. */
 export async function deleteSession(
   db: D1Database,
   tokenHash: string,
-): Promise<string | null> {
-  const row = await db
-    .prepare('DELETE FROM sessions WHERE token_hash = ? RETURNING user_id')
+): Promise<void> {
+  await db
+    .prepare('DELETE FROM sessions WHERE token_hash = ?')
     .bind(tokenHash)
-    .first<{user_id: string}>();
-  return row?.user_id ?? null;
+    .run();
 }

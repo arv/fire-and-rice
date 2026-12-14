@@ -199,6 +199,9 @@ export function Account(): JSX.Element {
   // Signing in or out reloads the page, so that every module starts afresh
   // as the new account (docs/login.md); only a rename changes it in place.
   const [me, {mutate}] = createResource(activeAccount);
+  /** The last sign-out could not close this account's sockets, and so did
+   * not happen: the player is still signed in. */
+  const [signOutFailed, setSignOutFailed] = createSignal(false);
 
   const signedInAs = (): string | false => {
     const m = me();
@@ -245,11 +248,15 @@ export function Account(): JSX.Element {
                 onClick={() =>
                   void signOut().then(ok => {
                     if (ok) location.reload();
+                    else setSignOutFailed(true);
                   })
                 }
               >
                 Sign out
               </button>
+              <output aria-live="polite">
+                {signOutFailed() && 'Could not sign out. Try again.'}
+              </output>
             </div>
             <NameDialog
               name={name}
