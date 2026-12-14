@@ -78,6 +78,7 @@ import {UPGRADE_DEFS, UPGRADING_SPEED} from '../../../sim/defs/upgrades';
 import * as B from '../../../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../../../sim/ids/goodIdEnum.ts';
 import * as Policy from '../../../sim/ids/policyIdEnum.ts';
+import * as Job from '../../../sim/ids/professionIdEnum.ts';
 import * as Season from '../../../sim/ids/seasonIdEnum.ts';
 import * as Tier from '../../../sim/ids/tierIdEnum.ts';
 import type {SeasonId, TierId} from '../../../sim/ids/types';
@@ -252,9 +253,11 @@ function TradesPage(): JSX.Element {
                     when={workplacesOf(trade).length > 0}
                     fallback={
                       <span class="faint">
-                        {trade.id === 0
+                        {trade.id === Job.none
                           ? 'everywhere: hauls goods, and takes up trades'
-                          : 'every building site'}
+                          : trade.id === Job.builder
+                            ? 'every building site and upgrade'
+                            : 'none'}
                       </span>
                     }
                   >

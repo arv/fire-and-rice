@@ -20,7 +20,10 @@
   user-select: text;
   -webkit-user-select: text;
   scrollbar-color: var(--line) transparent;
-  --gutter: max(16px, env(safe-area-inset-left));
+  /* The page's side margins: wider where a notch or rounded corner cuts into
+     that side, which a phone held sideways has on one side only. */
+  --gutter-left: max(16px, env(safe-area-inset-left));
+  --gutter-right: max(16px, env(safe-area-inset-right));
 
   & * {
     box-sizing: border-box;
@@ -61,7 +64,8 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 16px;
-    padding: calc(10px + env(safe-area-inset-top)) var(--gutter) 10px;
+    padding: calc(10px + env(safe-area-inset-top)) var(--gutter-right) 10px
+      var(--gutter-left);
     background: var(--gloss), var(--speck), var(--lacquer-solid);
     border-bottom: 1px solid var(--edge);
     box-shadow:
@@ -125,7 +129,7 @@
     @media (min-width: 860px) {
       grid-template-columns: 220px minmax(0, 1fr);
       gap: 24px;
-      padding: 0 var(--gutter);
+      padding: 0 var(--gutter-right) 0 var(--gutter-left);
     }
   }
 
@@ -133,7 +137,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 4px 14px;
-    padding: 12px var(--gutter);
+    padding: 12px var(--gutter-right) 12px var(--gutter-left);
     font-size: 14px;
     font-weight: 700;
     border-bottom: 1px solid var(--line);
@@ -211,7 +215,7 @@
   & main {
     min-width: 0;
     margin: 0 0 60px;
-    padding: 24px var(--gutter) 40px;
+    padding: 24px var(--gutter-right) 40px var(--gutter-left);
     color: var(--paper-ink);
     background: var(--fibre), var(--paper);
     box-shadow:
