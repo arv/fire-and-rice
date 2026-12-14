@@ -21,11 +21,17 @@ export function compileAsync(
   const waiting = renderer.compile(object, camera, scene);
   const done = (material: THREE.Material): boolean => {
     // Read anew each time: a restored context brings new books.
-    const kept = renderer.properties.get(material) as {
-      currentProgram?: {isReady(): boolean | null};
-    };
+    // Three's own books, not its typed API (WebGLRenderer.compileAsync
+    // reads the same): should a later three keep them otherwise, the
+    // compile counts as done and the program is made at its first draw.
+    const program = (
+      renderer.properties.get(material) as
+        | {currentProgram?: {isReady?: () => boolean | null}}
+        | undefined
+    )?.currentProgram;
+    if (typeof program?.isReady !== 'function') return true;
     // Only a plain false is a compile still under way.
-    return kept.currentProgram?.isReady() !== false;
+    return program.isReady() !== false;
   };
   return new Promise(resolve => {
     const check = (): void => {

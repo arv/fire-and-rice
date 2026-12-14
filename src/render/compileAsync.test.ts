@@ -53,6 +53,18 @@ describe('compileAsync', () => {
     expect(settled).toBe(true);
   });
 
+  it('settles, and throws nothing, where three keeps its books otherwise', async () => {
+    const material = new THREE.MeshBasicMaterial();
+    const books = new Map([[material, {currentProgram: {}}]]);
+    await expect(
+      compileAsync(
+        rendererOf([material], books as never),
+        new THREE.Object3D(),
+        new THREE.Camera(),
+      ),
+    ).resolves.toBeUndefined();
+  });
+
   it('settles while the context is lost, when no program can answer', async () => {
     const material = new THREE.MeshBasicMaterial();
     let lost = false;
