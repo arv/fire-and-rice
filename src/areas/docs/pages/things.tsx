@@ -16,6 +16,7 @@ import {professionDef} from '../../../sim/defs/professions';
 import {UNIT_DEFS, unitDef, WALK_SPEED} from '../../../sim/defs/units';
 import {upgradeDef} from '../../../sim/defs/upgrades';
 import * as Ability from '../../../sim/ids/abilityIdEnum.ts';
+import * as B from '../../../sim/ids/buildingTypeIdEnum.ts';
 import * as Good from '../../../sim/ids/goodIdEnum.ts';
 import * as Node from '../../../sim/ids/nodeIdEnum.ts';
 import * as Tier from '../../../sim/ids/tierIdEnum.ts';
@@ -200,6 +201,12 @@ function RecipeRow(props: {def: BuildingDef; recipe: RecipeDef}): JSX.Element {
   );
 }
 
+/** Only a paddy's crop is raised by bonuses and struck by typhoons (the
+ * Seasons page); the guide's figure is the crop without either. */
+function paddyCrop(id: BuildingTypeId): string {
+  return id === B.ricePaddy ? ', before any bonus or typhoon' : '';
+}
+
 function Production(props: {def: BuildingDef}): JSX.Element {
   const crop = yearlyCrop(props.def.id);
   return (
@@ -231,9 +238,11 @@ function Production(props: {def: BuildingDef}): JSX.Element {
         </Show>
         <Show when={goodEntries(crop).length > 0}>
           <p>
-            A year’s crop: <Pile amounts={crop} />. See{' '}
+            A year’s crop: <Pile amounts={crop} />
+            {paddyCrop(props.def.id)}. See{' '}
             <DocLink href={topicHref('seasons')}>Seasons</DocLink> for when it
-            is planted and brought in.
+            is planted and brought in
+            {props.def.id === B.ricePaddy && ', and what raises or ruins it'}.
           </p>
         </Show>
       </section>
@@ -635,7 +644,8 @@ function SourceLine(props: {source: Source}): JSX.Element {
     case 'crop':
       return (
         <li>
-          <BuildingLink id={s.building} />: {s.n} a year, from its crop (
+          <BuildingLink id={s.building} />: {s.n} a year, from its crop
+          {paddyCrop(s.building)} (
           <DocLink href={topicHref('seasons')}>Seasons</DocLink>).
         </li>
       );
