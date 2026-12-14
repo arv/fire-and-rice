@@ -192,6 +192,8 @@ export class People {
   readonly prints: Footprints;
   #art: PeopleLayer;
   #motion = new Map<EntityId, Motion>();
+  /** The sim tick, as drawn, each of the dead was first seen dead. */
+  #died = new Map<EntityId, number>();
   /** Where between the two newest publishes everybody is drawn. */
   #steady = new SteadyClock();
   /** Those drawn walking last frame, by the tile they were on. */
@@ -457,8 +459,16 @@ export class People {
     for (const id of this.#climbs.keys()) {
       if (!latest.index.has(id)) this.#climbs.delete(id);
     }
-    // The sim's tick as drawn, for the bows' beat.
-    const simTick = prev.tick + (latest.tick - prev.tick) * t;
+    for (const id of this.#died.keys()) {
+      if (!latest.index.has(id)) this.#died.delete(id);
+    }
+    // The sim's tick as drawn, for the bows' beat and the dead's time. With
+    // only one publish seen (a match just started or loaded), there is
+    // nothing before it to be between.
+    const simTick =
+      prev.publishSeq < 0
+        ? latest.tick
+        : prev.tick + (latest.tick - prev.tick) * t;
 
     // The pack horses first, and then everybody else: whoever leads a horse
     // or stands by one goes by where it is drawn, in this frame as in any.
@@ -472,6 +482,12 @@ export class People {
       const id = latest.ids[i]!;
       const owner = latest.aux[row + ownerAt]!;
       const action = latest.aux[row + actionAt]!;
+      // When it died is kept whether or not it is in sight: a body found in
+      // the fog has been sinking all along.
+      let died = this.#died.get(id);
+      if (action === UnitAction.dead && died === undefined) {
+        this.#died.set(id, (died = simTick));
+      }
       let x = latest.xs[i]!;
       let z = latest.ys[i]!;
       const before = prev.index.get(id);
@@ -935,6 +951,7 @@ export class People {
           cargo: this.#cargo.get(id),
           leads: this.#leads.get(id),
           led,
+          deadTicks: died === undefined ? undefined : simTick - died,
         },
         dt,
         goods,
