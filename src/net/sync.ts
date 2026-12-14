@@ -69,6 +69,14 @@ async function ask(
   return res;
 }
 
+/** A listing of `account`'s. A refusal is no listing: unlike a push the
+ * server will never take, it is tried again on the next sync. */
+async function pull<T>(account: string, url: string): Promise<T> {
+  const res = await ask(account, url);
+  if (!res.ok) throw new Retry();
+  return (await res.json()) as T;
+}
+
 /** Push everything owed, then pull and apply. */
 async function syncAs(account: string): Promise<void> {
   for (const key of dirtySettings()) {
@@ -92,12 +100,8 @@ async function syncAs(account: string): Promise<void> {
     });
     missionTaken(mission);
   }
-  const settings = (await (
-    await ask(account, '/api/settings')
-  ).json()) as SettingsBody;
-  const campaign = (await (
-    await ask(account, '/api/campaign')
-  ).json()) as CampaignBody;
+  const settings = await pull<SettingsBody>(account, '/api/settings');
+  const campaign = await pull<CampaignBody>(account, '/api/campaign');
   for (const {key, value} of settings.settings)
     if (isSettingKey(key)) settingPulled(key, value);
   mergeMissions(campaign.missions.map(m => m.mission));

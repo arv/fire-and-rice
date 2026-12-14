@@ -523,7 +523,10 @@ async function boot(): Promise<void> {
   // a guest's page loads nothing for it.
   void activeAccount().catch(() => undefined);
   if (activeAccountId() !== null)
-    void import('../net/sync').then(sync => sync.startSync());
+    void import('../net/sync').then(
+      sync => sync.startSync(),
+      () => undefined,
+    );
   startRouter(routeSafely);
   await routeSafely();
 }

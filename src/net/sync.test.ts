@@ -211,6 +211,17 @@ describe('push, then pull', () => {
     expect(server.asked).toEqual([`PUT /api/settings/${VIEW}`]);
   });
 
+  it('takes a refused listing as no listing, and tries again', async () => {
+    const server = new Server();
+    server.status = 404;
+    const p = await page(server);
+    expect(await p.sync.syncNow()).toBe('failed');
+    server.status = null;
+    server.missions.add('valley');
+    expect(await p.sync.syncNow()).toBe('done');
+    expect(p.campaign.completedMissions().has('valley')).toBe(true);
+  });
+
   it('never lets the pull undo a change made offline', async () => {
     const server = new Server();
     server.settings.set(VIEW, JSON.stringify({look: 'float', showFps: true}));
