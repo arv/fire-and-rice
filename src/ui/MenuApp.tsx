@@ -492,13 +492,6 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
                 >
                   Guide
                 </TipButton>
-                <TipButton
-                  tip="The frame counter, the interface's look, the mouse and the sound."
-                  attr:commandfor={SETTINGS_DIALOG}
-                  attr:command="show-modal"
-                >
-                  Settings
-                </TipButton>
               </div>
             </>
           }
@@ -564,9 +557,20 @@ function Menu(props: {onRoom(request: LobbyRequest): void}): JSX.Element {
         {/* What the account button opens: over the page, in its look. */}
         <account.Panels />
       </div>
-      {/* The page's corner: the account and full screen, out of the flow,
-          on every page of the menu. */}
+      {/* The page's corner: the settings, the account and full screen, out
+          of the flow, on every page of the menu. The settings are a choice
+          about the game, not a place in it, so they sit here as the match's
+          do in its bar (TopBar.tsx). */}
       <div class="corner">
+        <TipButton
+          class="settings"
+          aria-label="Settings"
+          tip="Settings: the frame counter, the interface's look, the mouse and the sound."
+          attr:commandfor={SETTINGS_DIALOG}
+          attr:command="show-modal"
+        >
+          <Glyph name="settings" />
+        </TipButton>
         <account.Button />
         <FullscreenButton />
       </div>

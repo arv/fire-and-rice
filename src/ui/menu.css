@@ -611,12 +611,15 @@
     }
   }
 
+  /* The places beside the three ways to play, alike in width, each name on
+     one line. */
   .tools {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
     gap: 10px;
 
     button {
-      flex: 1;
+      white-space: nowrap;
     }
   }
 
