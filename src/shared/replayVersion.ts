@@ -175,7 +175,11 @@
  * and spare whoever cannot fight. A new system (scenario.ts) runs a mission's
  * script. Matches that are no such mission tick as before.
  *
+ * 146: a tea ceremony raises nobody while its seat owes its soldiers rice,
+ * as sake already did not; the prestige is earned all the same (Erik,
+ * 2026-12-14).
+ *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 145;
+export const REPLAY_VERSION = 146;

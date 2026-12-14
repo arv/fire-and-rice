@@ -533,7 +533,7 @@ export const POLICIES_WORDS =
 export const POLICIES_LOCKED_WORDS = 'Opens at tier II: build a fort.';
 export const POLICY_FOR_GOOD = 'Permanent for the whole match.';
 export const CHOOSE_POLICY_WORDS = `You confirm next. ${POLICY_FOR_GOOD}`;
-export const UNPAID_WORDS = `While rice is owed, your soldiers deal ${percent(UNPAID_DAMAGE_PENALTY)}% less damage, do not heal and gain no ranks from sake.`;
+export const UNPAID_WORDS = `While rice is owed, your soldiers deal ${percent(UNPAID_DAMAGE_PENALTY)}% less damage, do not heal and gain no ranks.`;
 export const STIPEND_WORDS = `Each samurai always costs ${every(U.samurai)}. Unpaid rice stays owed. ${UNPAID_WORDS}`;
 
 /** The top bar's rice figure. */

@@ -9,6 +9,7 @@ import {
   SALTPETRE_PER_POWDER_MILL,
   SALTPETRE_PRICE,
 } from '../defs/market.ts';
+import {STIPEND_SHARES} from '../defs/policies.ts';
 import {
   PRESTIGE_PER_CEREMONY,
   PRESTIGE_PER_RANK4_SAMURAI,
@@ -40,6 +41,8 @@ import {enterGarrison} from './garrisons.ts';
 import {saltpetreShort, saltpetreTenths} from './harbour.ts';
 import {checkLedger, countGoods, markLedger} from './logisticsLedger.ts';
 import {promote} from './ranks.ts';
+import {stipendSlice} from './stipendArrears.ts';
+import {getSlice} from './system.ts';
 
 const MINUTE = 20 * 60;
 
@@ -164,6 +167,17 @@ describe('a tea ceremony', () => {
     expect(v.world.players[0]!.prestige).toBe(
       3 * PRESTIGE_PER_CEREMONY + PRESTIGE_PER_RANK4_SAMURAI,
     );
+  });
+
+  it('raises nobody while rice is owed, but earns its prestige', () => {
+    const v = village();
+    const rider = samurai(v, put(v, B.fort, -6, -8), 2);
+    teaHouse(v, 1);
+    // Owed more than any store holds, so it stays owed throughout.
+    getSlice(v.world, stipendSlice).set(0, 1000 * STIPEND_SHARES);
+    expect(ceremony(v)).toBe(0);
+    expect(rider.rank).toBe(2);
+    expect(v.world.players[0]!.prestige).toBe(PRESTIGE_PER_CEREMONY);
   });
 
   it('goes to the nearest garrison with a samurai who can rise', () => {

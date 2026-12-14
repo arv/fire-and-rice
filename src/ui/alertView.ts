@@ -149,7 +149,7 @@ export function alertFor(
         tone: 'warn',
         glyph: 'soldier',
         title: 'Stipends unpaid',
-        text: `Soldiers are owed ${event.owed} rice. Until paid they fight weaker, do not heal and gain no ranks from sake.`,
+        text: `Soldiers are owed ${event.owed} rice. Until paid they fight weaker, do not heal and gain no ranks.`,
         at: home,
       };
     case Event.harvestTally:
