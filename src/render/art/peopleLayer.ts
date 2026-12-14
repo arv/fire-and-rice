@@ -16,6 +16,7 @@ import {METRES_PER_TILE} from '../../../tools/art/recipes/types.ts';
 import {hash2} from '../../shared/math.ts';
 import {goodEntries, NO_GOOD, type GoodAmounts} from '../../sim/defs/goods.ts';
 import {professionDef} from '../../sim/defs/professions.ts';
+import {TICKS_PER_SECOND} from '../../sim/defs/time.ts';
 import * as Good from '../../sim/ids/goodIdEnum.ts';
 import * as Job from '../../sim/ids/professionIdEnum.ts';
 import type {
@@ -27,6 +28,7 @@ import type {
 import * as UnitAction from '../../sim/ids/unitActionEnum.ts';
 import * as U from '../../sim/ids/unitTypeIdEnum.ts';
 import {arrowAt, type Point} from '../arrows.ts';
+import {corpseSink} from '../corpseSink.ts';
 import {fogged, type Fog} from '../fog.ts';
 import type {Footfall, Footing} from '../footprints.ts';
 import type {GoodsLayer} from '../goodsLayer.ts';
@@ -235,6 +237,9 @@ export interface UnitSeen {
   /** On a watchtower's ladder, `moment` of the way through a cycle of the
    * climb (climbs.ts). */
   climbing?: boolean;
+  /** Sim ticks since it was seen to die, which sinks the body into the
+   * ground (corpseSink.ts); none if left out. */
+  deadTicks?: number;
 }
 
 /** One playing clip, with the one it is leaving. */
@@ -975,7 +980,17 @@ export class PeopleLayer {
     }
     m.seen = this.#tick;
     const dead = unit.action === UnitAction.dead;
-    m.dead = dead ? m.dead + dt : 0;
+    // On the sim's clock when the view says when it died, so that one seen
+    // again lies where it fell rather than falling again.
+    m.dead = !dead
+      ? 0
+      : unit.deadTicks === undefined
+        ? m.dead + dt
+        : unit.deadTicks / TICKS_PER_SECOND;
+    // The body goes into the ground before the sim lets it go, rider and
+    // horse alike (corpseSink.ts). What it carried is not drawn: the sim
+    // writes off the goods of the dead the tick after (staffing.ts).
+    if (dead) world.elements[13]! -= corpseSink(unit.deadTicks ?? 0);
     m.loading =
       unit.kind === U.musketeer && unit.cooling
         ? Math.max(0, m.loading) + (m.loading < 0 ? 0 : dt)

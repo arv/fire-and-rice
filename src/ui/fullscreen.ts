@@ -9,7 +9,8 @@
  */
 import {typingInto} from '../input/typing';
 
-/** The shortcut as a button spells it. Change it with the test below. */
+/** The shortcut, written as on a PC; keys.ts spells it for the player's
+ * keyboard. Change it with the test below. */
 export const FULLSCREEN_SHORTCUT = 'Alt+Enter';
 
 /** Alt+Enter, which is Option+Return on a Mac. No other modifier: AltGr

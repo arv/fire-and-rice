@@ -607,9 +607,9 @@ export function scatterAt(
   return spring.length > 0 ? [...spring, ...base] : base;
 }
 
-/** Spring's own flowers: more drifts of them on the flat, open from the first
- * days of spring and gone by its end, so that the meadow is bright for the
- * match's opening (seasonLook.ts, `springBloom`). */
+/** Spring's own flowers: more drifts of them on the flat, open once the snow
+ * that lingers into spring is gone and gone by its end, so that the meadow is
+ * bright for the match's opening (seasonLook.ts, `springBloom`). */
 const SPRING_FLOWERS = [
   'flowersWhite',
   'flowersPink',
