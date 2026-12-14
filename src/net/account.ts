@@ -29,8 +29,14 @@ export function signIn(): void {
   location.assign(`/auth/google?return=${encodeURIComponent(herePath())}`);
 }
 
-export async function signOut(): Promise<void> {
-  await fetch('/auth/logout', {method: 'POST'});
+/** End the session. Answers whether the server did: only then is the
+ * player signed out. */
+export async function signOut(): Promise<boolean> {
+  try {
+    return (await fetch('/auth/logout', {method: 'POST'})).ok;
+  } catch {
+    return false;
+  }
 }
 
 /** Whether a name is free, as the server says. */

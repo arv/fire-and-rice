@@ -111,6 +111,9 @@ function NameDialog(props: {
           result.check ?? {status: 'invalid', reason: 'That did not work.'},
         );
       }
+    } catch {
+      // The server could not be reached, or answered nothing readable.
+      setVerdict({status: 'invalid', reason: 'That did not work.'});
     } finally {
       setBusy(false);
     }
@@ -237,9 +240,9 @@ export function Account(): JSX.Element {
               <button
                 type="button"
                 onClick={() =>
-                  void signOut().then(() =>
-                    mutate({signedIn: false, canSignIn: true}),
-                  )
+                  void signOut().then(ok => {
+                    if (ok) mutate({signedIn: false, canSignIn: true});
+                  })
                 }
               >
                 Sign out

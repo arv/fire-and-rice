@@ -83,9 +83,17 @@ export default {
     // The lobby keeps where an account plays, so that signing out reaches
     // the room: recorded before the socket goes on, or a sign-out between
     // the two would miss it. A session signed out meanwhile plays as a
-    // guest.
-    if (account && !(await lobby().enter(account, id.toString())))
-      account = undefined;
+    // guest. So does one whose room the lobby could not record (the lobby
+    // reset by a deploy, say): a sign-out would not reach it, and the
+    // socket itself must not fail for it, as a guest's never does.
+    if (account) {
+      try {
+        if (!(await lobby().enter(account, id.toString()))) account = undefined;
+      } catch (err) {
+        console.log(`[auth] room not recorded for the account: ${String(err)}`);
+        account = undefined;
+      }
+    }
     return forward(exports.RoomObject.get(id));
   },
 } satisfies ExportedHandler<Env>;
