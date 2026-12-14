@@ -52,6 +52,12 @@ function switchChannel(): BroadcastChannel | null {
 /** Whose data this page reads and writes: a user id, null for a guest. */
 const activeId: string | null = read(ACTIVE);
 
+/** The account this page runs as, as it loaded: a user id, null for a
+ * guest. */
+export function activeAccountId(): string | null {
+  return activeId;
+}
+
 /** Where this page keeps `key`: a signed-in account's data lives under its
  * own `u:<id>:` prefix, so one account never reads another's; a guest's
  * keys are bare. */

@@ -1,9 +1,9 @@
 /**
- * The bridges over the fords (fords.ts). A river's ford is land in the sim;
- * the view draws shallow water over it and a bridge across, from bank to
- * bank, with its ends on the ground. Walkers whose way runs along the
- * bridge are drawn up on its deck, those who cross beside it wade. The sim
- * hears none of it.
+ * The bridges over the fords (fords.ts). A river's ford is a causeway of
+ * land in the sim, one tile wide; the view draws shallow water over it and
+ * a bridge along it, from bank to bank, with its ends on the ground. Whoever
+ * crosses walks the causeway, down the middle of the deck, and is drawn up
+ * on it. The sim hears none of it.
  *
  * Lengths are in tiles, heights too.
  */
@@ -42,14 +42,13 @@ export interface Bridge {
  * the rails. Past it, up to the taper, they are stepped off. */
 export const DECK_HALF = 0.42;
 const TAPER = 0.18;
-/** A bridge is no longer or shorter than this next to the pack's piece. */
-const MOST_STRETCH = 1.25;
-const LEAST_STRETCH = 0.8;
+/** A bridge is no longer or shorter than this next to the pack's piece.
+ * The longest causeway (sim/defs/mapGen.ts FORD_LONGEST) is laid so that
+ * the long piece, stretched this far, spans it. */
+const MOST_STRETCH = 1.75;
+const LEAST_STRETCH = 0.7;
 /** The room the ends take on the banks, beyond the water's edge. */
 const BANK = 0.45;
-/** How far along the river a bridge may be moved to clear what stands
- * there, in steps. */
-const SHIFTS = [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2];
 /** The ends sink this far into the ground, so that no gap shows. */
 const SINK = 0.02;
 
@@ -129,54 +128,46 @@ function clear(b: Bridge, x: number, z: number): boolean {
   );
 }
 
-/** The bridge over a ford: where it crosses, as near the middle as nothing
- * stands in its way; or null for none, or no design to fit. */
+/** The bridge over a ford, along its causeway: or null where no design fits
+ * its length, or something stands where it would lie. */
 export function bridgeOver(map: BridgeMap, ford: Ford): Bridge | null {
   const fit = fitting(ford.length + 2 * BANK);
   if (!fit) return null;
   const {design, stretch} = fit;
   const half = (design.length / METRES_PER_TILE / 2) * stretch;
-  const turn = Math.atan2(-ford.across.y, ford.across.x);
-  for (const shift of SHIFTS) {
-    if (Math.abs(shift) > ford.width / 2 - DECK_HALF) continue;
-    const x = ford.x + ford.along.x * shift;
-    const z = ford.y + ford.along.y * shift;
-    const at: Bridge = {
-      key: design.key,
-      x,
-      z,
-      turn,
-      along: ford.across,
-      half,
-      stretch,
-      level: 0,
-      design,
-    };
-    // Nothing built or growing where the deck lies.
-    let free = true;
-    const reach = Math.ceil(half + DECK_HALF + 1);
-    for (let ty = Math.floor(z - reach); ty <= Math.ceil(z + reach); ty++) {
-      for (let tx = Math.floor(x - reach); tx <= Math.ceil(x + reach); tx++) {
-        if (!inBounds(tx, ty, map.size) || clear(at, tx + 0.5, ty + 0.5)) {
-          continue;
-        }
-        const i = tileIdx(tx, ty, map.size);
-        if (map.buildingAt[i] !== -1 || map.node[i] !== Node.none) free = false;
+  const {x, y: z, across} = ford;
+  const bridge: Bridge = {
+    key: design.key,
+    x,
+    z,
+    turn: Math.atan2(-across.y, across.x),
+    along: across,
+    half,
+    stretch,
+    level: 0,
+    design,
+  };
+  // Nothing built or growing where the deck lies.
+  const reach = Math.ceil(half + DECK_HALF + 1);
+  for (let ty = Math.floor(z - reach); ty <= Math.ceil(z + reach); ty++) {
+    for (let tx = Math.floor(x - reach); tx <= Math.ceil(x + reach); tx++) {
+      if (!inBounds(tx, ty, map.size) || clear(bridge, tx + 0.5, ty + 0.5)) {
+        continue;
       }
+      const i = tileIdx(tx, ty, map.size);
+      if (map.buildingAt[i] !== -1 || map.node[i] !== Node.none) return null;
     }
-    if (!free) continue;
-    // The ends on the banks: the lower of the two sets the height.
-    const feet = [-1, 1].map(side =>
-      heightAt(
-        map,
-        x + ford.across.x * half * side * 0.98,
-        z + ford.across.y * half * side * 0.98,
-      ),
-    );
-    at.level = Math.max(feet[0]!, feet[1]!) - SINK;
-    return at;
   }
-  return null;
+  // The ends on the banks: the higher of the two sets the height.
+  const feet = [-1, 1].map(side =>
+    heightAt(
+      map,
+      x + across.x * half * side * 0.98,
+      z + across.y * half * side * 0.98,
+    ),
+  );
+  bridge.level = Math.max(feet[0]!, feet[1]!) - SINK;
+  return bridge;
 }
 
 /**
@@ -247,7 +238,7 @@ export class Fords {
     this.#near.fill(0);
     const drawn: Ford[] = [];
     for (const ford of this.#fords) {
-      const room = Math.ceil(Math.max(ford.width, ford.length) / 2 + 3);
+      const room = Math.ceil(ford.length / 2 + 3);
       const zone: number[] = [];
       for (
         let ty = Math.floor(ford.y - room);
@@ -263,8 +254,7 @@ export class Fords {
           const dx = tx + 0.5 - ford.x;
           const dy = ty + 0.5 - ford.y;
           if (
-            Math.abs(dx * ford.along.x + dy * ford.along.y) <=
-              ford.width / 2 + 1 &&
+            Math.abs(dx * ford.along.x + dy * ford.along.y) <= 1.5 &&
             Math.abs(dx * ford.across.x + dy * ford.across.y) <=
               ford.length / 2 + BANK + 1.5
           ) {
@@ -272,9 +262,9 @@ export class Fords {
           }
         }
       }
+      // A building near is watched for: one where the bridge would lie
+      // gives the ford up (bridgeOver).
       for (const i of zone) this.#near[i] = 1;
-      // No building stands on a river: it is given up where one does.
-      if (zone.some(i => map.buildingAt[i] !== -1)) continue;
       for (const i of ford.tiles) this.#mask[i] = 1;
       drawn.push(ford);
     }

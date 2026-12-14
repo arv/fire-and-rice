@@ -175,11 +175,16 @@
  * and spare whoever cannot fight. A new system (scenario.ts) runs a mission's
  * script. Matches that are no such mission tick as before.
  *
- * 146: a tea ceremony raises nobody while its seat owes its soldiers rice,
+ * 146: a generated map's ford is a causeway one tile wide straight across
+ * the river, drawn as a bridge, not a strip of land five tiles wide; no
+ * tree or other node stands on it or at its ends, and no sapling is
+ * planted within three tiles of one.
+ *
+ * 147: a tea ceremony raises nobody while its seat owes its soldiers rice,
  * as sake already did not; the prestige is earned all the same (Erik,
  * 2026-12-14).
  *
  * Lives in shared/ because both recorders read it: the client bundles it and
  * the server imports it.
  */
-export const REPLAY_VERSION = 146;
+export const REPLAY_VERSION = 147;

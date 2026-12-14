@@ -19,6 +19,7 @@ import {
 import {forEachKeptTile, type Facing} from '../footprint.ts';
 import * as Node from '../ids/nodeIdEnum.ts';
 import * as PathLevel from '../ids/pathLevelEnum.ts';
+import * as Terrain from '../ids/terrainIdEnum.ts';
 import type {BuildingTypeId} from '../ids/types.ts';
 import {inPlayArea, type MapView} from '../map.ts';
 import {isDead, tileChanged, type World} from '../world.ts';
@@ -64,15 +65,46 @@ export function keptTiles(
   return out;
 }
 
-/** Whether the ground of a tile takes a tree: open, with no trail, and of a
- * kind trees grow on. Asked of the world, and of the client's mirror of it. */
+/** How near a ford's causeway no tree is planted: its ends and the bank
+ * they step off onto, so that the crossing and its bridge stay open. */
+const FORD_ROOM = 3;
+
+/** Whether a tile lies near a ford's causeway: within FORD_ROOM of a tile
+ * of land with a river's water on two opposite sides (mapGen.ts layFords);
+ * the sea's is no river. */
+function byFord(map: MapView, idx: number): boolean {
+  const {size, terrain, sea} = map;
+  const wet = (x: number, y: number): boolean =>
+    inBounds(x, y, size) &&
+    terrain[tileIdx(x, y, size)] === Terrain.water &&
+    sea[tileIdx(x, y, size)] === 0;
+  const x0 = idx % size;
+  const y0 = (idx / size) | 0;
+  for (let y = y0 - FORD_ROOM; y <= y0 + FORD_ROOM; y++) {
+    for (let x = x0 - FORD_ROOM; x <= x0 + FORD_ROOM; x++) {
+      if (!inBounds(x, y, size) || wet(x, y)) continue;
+      if (
+        (wet(x - 1, y) && wet(x + 1, y)) ||
+        (wet(x, y - 1) && wet(x, y + 1))
+      ) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Whether the ground of a tile takes a tree: open, with no trail, of a
+ * kind trees grow on, and clear of a ford. Asked of the world, and of the
+ * client's mirror of it. */
 export function treeGround(map: MapView, idx: number): boolean {
   return (
     inPlayArea(map, idx % map.size, (idx / map.size) | 0) &&
     !map.blocked[idx] &&
     map.node[idx] === Node.none &&
     map.pathLevel[idx]! < PathLevel.trail &&
-    nodeFits(Node.sapling, map.terrain[idx]!)
+    nodeFits(Node.sapling, map.terrain[idx]!) &&
+    !byFord(map, idx)
   );
 }
 

@@ -1,9 +1,9 @@
 /**
  * A ford for the dev town: the nth ford of its map (fords.ts), with people
- * walking across it, some along the bridge's line and some beside it, so that
- * the bridge, the water and the wading can be looked at. `ford=0` in the
- * scene's address; `lanes=` is how far from the bridge's line each walker
- * crosses, in tiles along the river.
+ * walking across it along the bridge's line, as the sim has them cross, so
+ * that the bridge and the water can be looked at. `ford=0` in the scene's
+ * address; `lanes=` is how far from the bridge's line each walker crosses,
+ * in tiles along the river.
  */
 import {NO_GOOD} from '../../sim/defs/goods.ts';
 import * as Pile from '../../sim/ids/pileIdEnum.ts';
@@ -13,8 +13,8 @@ import type {FakeUnit, Town} from '../town.ts';
 
 type End = NonNullable<FakeUnit['route']>['ends'][0];
 
-/** How far from the middle of the ford a way starts and ends, across it. */
-const REACH = 3.4;
+/** How far past the causeway's ends a way starts and ends, on the banks. */
+const BEYOND = 1.5;
 const POINT = 0.5;
 
 export function fordOf(town: Town, nth: number): Ford | null {
@@ -44,9 +44,10 @@ export function crossTheFord(
     const rightXs: number[] = [];
     const rightYs: number[] = [];
     const at: number[] = [];
-    const points = Math.round((REACH * 2) / POINT);
+    const reach = ford.length / 2 + BEYOND;
+    const points = Math.round((reach * 2) / POINT);
     for (let i = 0; i <= points; i++) {
-      const s = -REACH + i * POINT;
+      const s = -reach + i * POINT;
       xs.push(ford.x + ford.along.x * lane + ford.across.x * s);
       ys.push(ford.y + ford.along.y * lane + ford.across.y * s);
       rightXs.push(-ford.across.y);

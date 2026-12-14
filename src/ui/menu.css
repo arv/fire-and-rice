@@ -677,9 +677,10 @@
     }
   }
 
-  /* Lacquer in the mount of what lies over everything, as the match's
-     dialogs are; solid, since it is read. */
-  dialog.name-dialog {
+  /* The account's dialogs (the name form, keeping a guest's play): lacquer
+     in the mount of what lies over everything, as the match's dialogs are;
+     solid, since it is read. */
+  dialog.account-dialog {
     /* As wide as its longest words, whatever is typed: nothing moves. */
     width: min(420px, calc(100vw - 32px));
     box-sizing: border-box;

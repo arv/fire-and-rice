@@ -15,6 +15,7 @@ import {
   Show,
   Switch,
   createEffect,
+  createMemo,
   createResource,
   createSignal,
   onCleanup,
@@ -223,21 +224,21 @@ function Campaign(props: {
   campaign: CampaignDef;
   open(url: string): void;
 }): JSX.Element {
-  const rows = campaignRows(
-    campaignMissions(props.campaign.key),
-    completedMissions(),
+  // Again when progress arrives from the account.
+  const rows = createMemo(() =>
+    campaignRows(campaignMissions(props.campaign.key), completedMissions()),
   );
   const titleId = `campaign-${props.campaign.key}`;
   return (
-    <Show when={rows.length > 0}>
+    <Show when={rows().length > 0}>
       <section class="campaign" aria-labelledby={titleId}>
         <h2 id={titleId}>{props.campaign.name}</h2>
         <p>{props.campaign.about}</p>
         <Show when={props.campaign.key === 'crow'}>
-          <ProvinceMap stops={rows} />
+          <ProvinceMap stops={rows()} />
         </Show>
         <ol>
-          <For each={rows}>
+          <For each={rows()}>
             {row => (
               <li>
                 <TipButton
