@@ -1,6 +1,7 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {
   ART_CACHE,
+  claimKeptArt,
   fetchKeptArt,
   pruneKeptArt,
   readKeptArt,
@@ -93,50 +94,97 @@ describe('the kept art', () => {
     expect([...new Uint8Array(await response.arrayBuffer())]).toEqual([7]);
   });
 
-  it('lets go of the files an earlier build named', async () => {
-    serve(() => new Response(new Uint8Array([1])));
-    const old = '/art/0000.pack.bin';
-    await (
-      await fetchKeptArt(old)
-    ).kept;
-    await (
-      await fetchKeptArt(FILE)
-    ).kept;
-    await pruneKeptArt([FILE], 2000);
-    const left = [...stores.get(ART_CACHE)!.keys()];
-    expect(left).toContain(FILE);
-    expect(left).not.toContain(old);
-  });
+  describe('pruned by build', () => {
+    const OLDER = '/art/0000.pack.bin';
+    /** A build's tab: it claims, keeps its files, and prunes, each step on
+     * its own so that two tabs can be interleaved. */
+    const tab = (files: string[], built: number) => ({
+      claim: () => claimKeptArt(files, built),
+      keep: async () => {
+        for (const f of files) await (await fetchKeptArt(f)).kept;
+      },
+      prune: () => pruneKeptArt(files, built),
+    });
+    const load = async (t: ReturnType<typeof tab>): Promise<void> => {
+      await t.claim();
+      await t.keep();
+      await t.prune();
+    };
+    const left = (): string[] =>
+      [...stores.get(ART_CACHE)!.keys()].filter(p => p.endsWith('.bin'));
 
-  it('lets an older build, still open in a tab, drop nothing of a newer one', async () => {
-    serve(() => new Response(new Uint8Array([1])));
-    const older = '/art/0000.pack.bin';
-    // The newer build keeps its art and lets the older's go...
-    await (
-      await fetchKeptArt(FILE)
-    ).kept;
-    await pruneKeptArt([FILE], 2000);
-    // ...then a tab still on the older build fetches its own again.
-    await (
-      await fetchKeptArt(older)
-    ).kept;
-    await pruneKeptArt([older], 1000);
-    const left = [...stores.get(ART_CACHE)!.keys()];
-    expect(left).toContain(FILE);
-    expect(left).toContain(older);
-    // Until the newer build looks again.
-    await pruneKeptArt([FILE], 2000);
-    expect([...stores.get(ART_CACHE)!.keys()]).not.toContain(older);
-  });
+    beforeEach(() => {
+      serve(() => new Response(new Uint8Array([1])));
+      // The browser's locks, one holder at a time.
+      let queue: Promise<unknown> = Promise.resolve();
+      vi.stubGlobal('navigator', {
+        locks: {
+          request: (_: string, run: () => Promise<unknown>) => {
+            const turn = queue.then(run);
+            queue = turn.catch(() => undefined);
+            return turn;
+          },
+        },
+      });
+    });
 
-  it('drops nothing for a build that does not know when it was made', async () => {
-    serve(() => new Response(new Uint8Array([1])));
-    const other = '/art/0000.pack.bin';
-    await (
-      await fetchKeptArt(other)
-    ).kept;
-    await pruneKeptArt([FILE], 0);
-    expect([...stores.get(ART_CACHE)!.keys()]).toContain(other);
+    it('lets go of the files an earlier build named', async () => {
+      await load(tab([OLDER], 1000));
+      await load(tab([FILE], 2000));
+      expect(left()).toEqual([FILE]);
+    });
+
+    it('lets an older build, still open in a tab, drop nothing of a newer one', async () => {
+      await load(tab([FILE], 2000));
+      await load(tab([OLDER], 1000));
+      expect(left().sort()).toEqual([OLDER, FILE].sort());
+      // Until the newer build looks again.
+      await load(tab([FILE], 2000));
+      expect(left()).toEqual([FILE]);
+    });
+
+    it('lets an older build that started first, and prunes last, drop nothing', async () => {
+      const older = tab([OLDER], 1000);
+      const newer = tab([FILE], 2000);
+      await older.claim();
+      await newer.claim();
+      await Promise.all([older.keep(), newer.keep()]);
+      await older.prune();
+      expect(left().sort()).toEqual([OLDER, FILE].sort());
+      await newer.prune();
+      expect(left()).toEqual([FILE]);
+    });
+
+    it('drops nothing when two builds with other art were made at once', async () => {
+      const one = tab([OLDER], 2000);
+      const other = tab([FILE], 2000);
+      await one.claim();
+      await other.claim();
+      await Promise.all([one.keep(), other.keep()]);
+      await one.prune();
+      await other.prune();
+      expect(left().sort()).toEqual([OLDER, FILE].sort());
+    });
+
+    it('prunes for the same build loaded twice', async () => {
+      await load(tab([OLDER], 1000));
+      await load(tab([FILE], 2000));
+      await load(tab([FILE], 2000));
+      expect(left()).toEqual([FILE]);
+    });
+
+    it('drops nothing for a build that does not know when it was made', async () => {
+      await load(tab([OLDER], 1000));
+      await load(tab([FILE], 0));
+      expect(left().sort()).toEqual([OLDER, FILE].sort());
+    });
+
+    it('drops nothing where the browser has no locks', async () => {
+      vi.stubGlobal('navigator', {});
+      await load(tab([OLDER], 1000));
+      await load(tab([FILE], 2000));
+      expect(left().sort()).toEqual([OLDER, FILE].sort());
+    });
   });
 
   it('lets go of a kept copy that will not read, and asks the server once', async () => {

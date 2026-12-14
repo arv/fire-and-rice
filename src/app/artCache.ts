@@ -79,27 +79,78 @@ export async function readKeptArt<T>(
   }
 }
 
-/** When the newest build to look here was made. A tab can stay on an older
- * build after a newer one has kept its art (one reloaded past the service
- * worker, say), and that one must not let the newer art go. */
+/** The newest build to have looked here: when it was made, and its art. A
+ * tab can stay on an older build after a newer one has started (one
+ * reloaded past the service worker, say), and that one must not let the
+ * newer art go. */
 const NEWEST = '/art/.newest-build';
 
-/** Let go of every kept file but these (a build's own, by path), unless a
- * newer build than this one (`built`, ms; 0 if not known) has looked. */
-export async function pruneKeptArt(
+interface Stamp {
+  built: number;
+  /** Its files, sorted; '' when two builds made at once with different art
+   * have both looked, and which is newer cannot be told. */
+  art: string;
+}
+
+const artOf = (wanted: readonly string[]): string =>
+  wanted
+    .map(u => new URL(u, location.href).pathname)
+    .sort()
+    .join(' ');
+
+async function stampOf(kept: Cache): Promise<Stamp | null> {
+  const stamp = await kept.match(NEWEST).catch(() => undefined);
+  const read = (await stamp?.json().catch(() => null)) as Stamp | null;
+  return typeof read?.built === 'number' && typeof read.art === 'string'
+    ? read
+    : null;
+}
+
+/** `run` with the kept art to itself: no other tab reads or changes the
+ * stamp, or lets files go, until it is done. Nothing runs where the
+ * browser has no locks, and nothing is let go there. */
+async function alone(run: (kept: Cache) => Promise<void>): Promise<void> {
+  const locks = (globalThis.navigator as Navigator | undefined)?.locks;
+  if (!locks) return;
+  await locks.request(ART_CACHE, async () => {
+    const kept = await store();
+    if (kept) await run(kept);
+  });
+}
+
+/** Say that this build (`built`, ms; 0 if not known) is here, before its
+ * art is kept: a build that started earlier and prunes later then sees it
+ * is not the newest. */
+export function claimKeptArt(
   wanted: readonly string[],
   built: number,
 ): Promise<void> {
-  const kept = await store();
-  if (!kept || !(built > 0)) return;
-  const stamp = await kept.match(NEWEST).catch(() => undefined);
-  const newest = Number((await stamp?.text().catch(() => '')) ?? 0) || 0;
-  if (newest > built) return;
-  if (newest < built) await kept.put(NEWEST, new Response(String(built)));
-  const keep = new Set(
-    [...wanted, NEWEST].map(u => new URL(u, location.href).pathname),
-  );
-  for (const request of await kept.keys()) {
-    if (!keep.has(new URL(request.url).pathname)) await kept.delete(request);
-  }
+  if (!(built > 0)) return Promise.resolve();
+  const art = artOf(wanted);
+  return alone(async kept => {
+    const stamp = await stampOf(kept);
+    let next: Stamp | null = null;
+    if (!stamp || built > stamp.built) next = {built, art};
+    else if (built === stamp.built && stamp.art !== art)
+      next = {built, art: ''};
+    if (next) await kept.put(NEWEST, Response.json(next));
+  });
+}
+
+/** Let go of every kept file but these (a build's own, by path), only if
+ * this build claimed the art last and no other was made at the same time. */
+export function pruneKeptArt(
+  wanted: readonly string[],
+  built: number,
+): Promise<void> {
+  if (!(built > 0)) return Promise.resolve();
+  const art = artOf(wanted);
+  return alone(async kept => {
+    const stamp = await stampOf(kept);
+    if (stamp?.built !== built || stamp.art !== art) return;
+    const keep = new Set([...art.split(' '), NEWEST]);
+    for (const request of await kept.keys()) {
+      if (!keep.has(new URL(request.url).pathname)) await kept.delete(request);
+    }
+  });
 }
