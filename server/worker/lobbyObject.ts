@@ -24,7 +24,13 @@ import {RoomTable, type Room} from '../src/rooms.ts';
 import {AccountRooms} from './accountRooms.ts';
 import {pickRegion, type Place} from './region.ts';
 import type {RoomInit} from './roomObject.ts';
-import {acceptRelaySocket, placeOf, type WorkerClient} from './socket.ts';
+import {SignedOut} from './signedOut.ts';
+import {
+  acceptRelaySocket,
+  accountFromHeader,
+  placeOf,
+  type WorkerClient,
+} from './socket.ts';
 
 export class LobbyObject extends DurableObject<Env> {
   readonly #table = new RoomTable();
@@ -33,12 +39,17 @@ export class LobbyObject extends DurableObject<Env> {
     begin: (room, conns) => this.#handOver(room, conns),
   });
   readonly #rooms = new AccountRooms(this.ctx.storage);
+  readonly #signedOut = new SignedOut(this.ctx.storage);
 
   async fetch(request: Request): Promise<Response> {
     if (request.headers.get('upgrade') !== 'websocket') {
       return new Response('expected a websocket', {status: 426});
     }
-    return acceptRelaySocket(request, this.#relay);
+    return acceptRelaySocket(
+      request,
+      this.#relay,
+      await this.#signedOut.vet(accountFromHeader(request), Date.now()),
+    );
   }
 
   /** For /health. */
@@ -53,15 +64,17 @@ export class LobbyObject extends DurableObject<Env> {
    * guest. */
   async enter(account: ConnAccount, route: string): Promise<boolean> {
     const now = Date.now();
-    if (this.#relay.signedOut(account, now)) return false;
+    if (!(await this.#signedOut.vet(account, now))) return false;
     return this.#rooms.enter(account.userId, route, now);
   }
 
   /** Close the sockets of an account, or of one session of it: here, and
    * in every room it has been in lately. */
   async closeSockets(of: SocketsOf): Promise<void> {
+    const now = Date.now();
+    await this.#signedOut.mark(of, now);
     this.#relay.closeSockets(of);
-    const routes = await this.#rooms.rooms(of.userId, Date.now());
+    const routes = await this.#rooms.rooms(of.userId, now);
     await Promise.all(
       routes.map(route =>
         exports.RoomObject.get(

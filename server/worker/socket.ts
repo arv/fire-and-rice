@@ -154,12 +154,15 @@ class WorkerSocket implements RelaySocket {
 }
 
 /**
- * Upgrade a request to a socket the relay owns: messages in, the close
- * handed over once. Returns the 101 response for the Worker to send back.
+ * Upgrade a request to a socket the relay owns, as `account` (the one its
+ * header named, unless the object found it signed out): messages in, the
+ * close handed over once. Returns the 101 response for the Worker to send
+ * back.
  */
 export function acceptRelaySocket(
   request: Request,
   relay: Relay,
+  account: ConnAccount | undefined,
   onClose?: (conn: Conn) => void,
 ): Response {
   const pair = new WebSocketPair();
@@ -170,11 +173,7 @@ export function acceptRelaySocket(
   server.binaryType = 'arraybuffer';
   server.accept();
   const socket = new WorkerSocket(server);
-  const conn = relay.open(
-    socket,
-    clientFromHeader(request),
-    accountFromHeader(request),
-  );
+  const conn = relay.open(socket, clientFromHeader(request), account);
   server.addEventListener('message', event => {
     const data = event.data;
     relay.message(

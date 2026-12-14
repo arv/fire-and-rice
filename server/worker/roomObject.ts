@@ -34,7 +34,8 @@ import {
   pumpRoom,
   type Room,
 } from '../src/rooms.ts';
-import {acceptRelaySocket} from './socket.ts';
+import {SignedOut} from './signedOut.ts';
+import {acceptRelaySocket, accountFromHeader} from './socket.ts';
 
 /** What the lobby hands over at the word go. */
 export interface RoomInit {
@@ -83,6 +84,7 @@ export class RoomObject extends DurableObject<Env> {
     },
     seatsChanged: room => this.#seatsChanged(room),
   });
+  readonly #signedOut = new SignedOut(this.ctx.storage);
   #room: Room | undefined;
   #clock: ReturnType<typeof setInterval> | undefined;
   #lastSaveMs = 0;
@@ -135,12 +137,17 @@ export class RoomObject extends DurableObject<Env> {
     // A socket to a room that is not (or no longer) playing is still
     // answered, with the relay's own refusal: the client's rejoin finds
     // no seat and is told the match is over.
-    return acceptRelaySocket(request, this.#relay);
+    return acceptRelaySocket(
+      request,
+      this.#relay,
+      await this.#signedOut.vet(accountFromHeader(request), Date.now()),
+    );
   }
 
   /** Close the sockets of an account, or of one session of it, at sign-out
    * (the lobby asks). Their seats wait, as for any socket gone. */
-  closeSockets(of: SocketsOf): void {
+  async closeSockets(of: SocketsOf): Promise<void> {
+    await this.#signedOut.mark(of, Date.now());
     this.#relay.closeSockets(of);
   }
 

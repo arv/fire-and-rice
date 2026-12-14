@@ -66,11 +66,6 @@ export interface SocketsOf {
   session?: string;
 }
 
-/** How long a relay remembers a session or account it closed the sockets
- * of: longer than any handshake takes to reach it, so that one read before
- * the sign-out and arriving after cannot open as the account. */
-export const SIGNED_OUT_MEMORY_MS = 10 * 60 * 1000;
-
 /** One client connection and what it holds. */
 export interface Conn {
   readonly ws: RelaySocket;
@@ -192,9 +187,6 @@ export class Relay {
   readonly #conns = new WeakMap<SeatSocket, Conn>();
   /** The connections not yet closed. */
   readonly #open = new Set<Conn>();
-  /** Sessions (`s:`) and accounts (`u:`) whose sockets were closed, until
-   * when they are remembered. */
-  readonly #signedOut = new Map<string, number>();
 
   constructor(table: RoomTable, host: RelayHost) {
     this.table = table;
@@ -207,15 +199,12 @@ export class Relay {
     account?: ConnAccount,
     nowMs = Date.now(),
   ): Conn {
-    // A handshake read before its session ended, and arriving after: a
-    // guest, not the account.
-    const signedIn = account !== undefined && !this.signedOut(account, nowMs);
     const conn: Conn = {
       ws,
       id: this.#nextConnId++,
       client,
       openedMs: nowMs,
-      ...(signedIn ? {account} : {}),
+      ...(account ? {account} : {}),
     };
     this.#conns.set(ws, conn);
     this.#open.add(conn);
@@ -286,16 +275,10 @@ export class Relay {
    * Close the sockets of an account, or of one of its sessions, as though
    * each had gone: a gathering table loses the chair, a match keeps the
    * seat for whoever comes back with its token. Answers how many closed.
-   * The session (or account) is remembered for SIGNED_OUT_MEMORY_MS, so a
-   * socket of it arriving later opens as a guest.
+   * (A socket of it still on its way is the host's to refuse: see
+   * worker/signedOut.ts.)
    */
-  closeSockets(of: SocketsOf, nowMs = Date.now()): number {
-    for (const [key, until] of this.#signedOut)
-      if (until <= nowMs) this.#signedOut.delete(key);
-    this.#signedOut.set(
-      of.session !== undefined ? `s:${of.session}` : `u:${of.userId}`,
-      nowMs + SIGNED_OUT_MEMORY_MS,
-    );
+  closeSockets(of: SocketsOf): number {
     let closed = 0;
     for (const conn of this.#open) {
       const account = conn.account;
@@ -323,14 +306,6 @@ export class Relay {
       closed++;
     }
     return closed;
-  }
-
-  /** Whether this relay closed the account's sockets, or the session's,
-   * lately. */
-  signedOut(account: ConnAccount, nowMs = Date.now()): boolean {
-    return [`s:${account.session}`, `u:${account.userId}`].some(
-      key => (this.#signedOut.get(key) ?? 0) > nowMs,
-    );
   }
 
   #refuse(conn: Conn, err: unknown): void {
