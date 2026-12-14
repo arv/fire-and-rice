@@ -323,8 +323,12 @@ export function mountDocs(): {dispose(): void; onRouteChange(): void} {
       };
       // A new page is turned to (docs.css says how); a place on the same
       // page is gone to at once, and so is everything for a player who
-      // asks for less motion.
-      if (location.pathname !== lastPath && !calm.matches) {
+      // asks for less motion, or in a browser that cannot turn one.
+      if (
+        location.pathname !== lastPath &&
+        !calm.matches &&
+        typeof document.startViewTransition === 'function'
+      ) {
         document.startViewTransition(turn);
       } else {
         turn();
