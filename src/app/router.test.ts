@@ -1,4 +1,4 @@
-import {describe, expect, it, vi} from 'vitest';
+import {afterEach, describe, expect, it, vi} from 'vitest';
 import {keepSession} from './router';
 
 /**
@@ -177,9 +177,13 @@ describe('what a screen change keeps of the address', () => {
 });
 
 describe('the router', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   /** A Navigation API that hands one push navigation to the listener and
    * says whether the router took it. */
-  async function takes(destination: string): Promise<boolean> {
+  async function takes(destination: string, info?: unknown): Promise<boolean> {
     vi.resetModules();
     const navigation = new EventTarget();
     vi.stubGlobal('window', {navigation});
@@ -193,13 +197,13 @@ describe('the router', () => {
       downloadRequest: null,
       formData: null,
       navigationType: 'push',
+      info,
       destination: {url: new URL(destination, 'https://fireandrice.app/').href},
       intercept: () => {
         taken = true;
       },
     });
     navigation.dispatchEvent(event);
-    vi.unstubAllGlobals();
     return taken;
   }
 
@@ -207,6 +211,23 @@ describe('the router', () => {
     // Taken, sign-in only moved the address bar to /auth/google.
     expect(await takes('/auth/google?return=%2F')).toBe(false);
     expect(await takes('/api/me')).toBe(false);
+  });
+
+  it('leaves a fresh load of a screen to the browser', async () => {
+    // How a page just signed up lands on its return path as the account.
+    const navigate = vi.fn(() => ({
+      committed: Promise.resolve(),
+      finished: Promise.resolve(),
+    }));
+    vi.stubGlobal('window', {navigation: {navigate}});
+    vi.resetModules();
+    const {loadPage} = await import('./router');
+    loadPage('/?mp=ABCDE');
+    const [[url, opts]] = navigate.mock.calls as unknown as [
+      [string, {info: unknown}],
+    ];
+    expect(url).toBe('/?mp=ABCDE');
+    expect(await takes(url, opts.info)).toBe(false);
   });
 
   it('takes a screen of its own', async () => {
