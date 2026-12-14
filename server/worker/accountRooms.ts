@@ -32,7 +32,10 @@ export class AccountRooms {
     this.#storage = storage;
   }
 
-  /** The account opened a socket to the room `route` (its object's id). */
+  /** The account opened a socket to the room `route` (its object's id).
+   * The write is made before anything is awaited: the object's storage
+   * shows it to the very next read, so a sign-out the object takes in
+   * while this waits finds the room. */
   async enter(userId: string, route: string, now: number): Promise<void> {
     await this.#storage.put(prefix(userId) + route, now);
     await this.rooms(userId, now);

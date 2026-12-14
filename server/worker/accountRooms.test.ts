@@ -40,6 +40,27 @@ describe('the rooms an account plays in', () => {
     expect(await rooms.rooms('u3', T0 + 2)).toEqual([]);
   });
 
+  it('are listed from the moment one is entered, before the write settles', async () => {
+    // A Durable Object's storage applies a put when it is called and reads
+    // its own pending writes: so does this one, with the write's promise
+    // held open. The lobby's sign-out sweep, coming in while enter waits,
+    // must find the room.
+    const kept = storage();
+    let settle: () => void = () => {};
+    const slow: RoomsStorage = {
+      ...kept,
+      put: async (key, value) => {
+        await kept.put(key, value);
+        await new Promise<void>(go => (settle = go));
+      },
+    };
+    const rooms = new AccountRooms(slow);
+    const entering = rooms.enter('u1', 'r1', T0);
+    expect(await rooms.rooms('u1', T0)).toEqual(['r1']);
+    settle();
+    await entering;
+  });
+
   it('are forgotten a while after the last socket to them', async () => {
     const kept = storage();
     const rooms = new AccountRooms(kept);
