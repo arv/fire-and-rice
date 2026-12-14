@@ -42,7 +42,9 @@ CREATE TABLE users (
   created_at   INTEGER NOT NULL,
   display_name TEXT NOT NULL,             -- as typed; see "Display names"
   used_bytes   INTEGER NOT NULL DEFAULT 0, -- R2 bytes reserved; see "Quota"
-  deleted_at   INTEGER                    -- set when deletion starts; see "Account deletion"
+  deleted_at   INTEGER,                   -- set when deletion starts; see "Account deletion"
+  sockets_closed_at INTEGER,              -- when the relay confirmed closing them; see there
+  file_seq     INTEGER NOT NULL DEFAULT 0 -- last change number given to a files row
 );
 
 -- Every name that is taken, current or held, in one namespace: the primary
@@ -115,6 +117,7 @@ CREATE TABLE files (
   size       INTEGER NOT NULL,
   meta       TEXT,                        -- the head a list row shows
   state      TEXT NOT NULL,               -- 'uploading' | 'ready' | 'deleting' | 'deleted'
+  seq        INTEGER NOT NULL,            -- the account's change number of this row's last change
   created_at INTEGER NOT NULL,
   deleted_at INTEGER,                     -- tombstone time, so other devices delete too
   PRIMARY KEY (user_id, kind, id)
@@ -185,6 +188,14 @@ sign-in, so nothing of one account is ever shown to, or uploaded into,
 another. (A shared computer can remove it with "Sign out and forget this
 device".)
 
+One small module, the active-account store, owns this choice: it knows
+which account is active (or none) and hands every storage user its key
+prefix and OPFS directories. The settings modules, campaign progress, the
+save and replay stores and the seat stash all go through it instead of
+naming fixed keys. Signing in and signing out reload the page, so every
+module starts fresh from the new account's data and no live value from the
+old one survives.
+
 The relay's rejoin token (`sengoku-seat`, `src/net/lobbyClient.ts`) is
 account data too: it lives under the same prefix, so one account never sees
 another's. The relay also binds each seat to the account that took it, and
@@ -202,8 +213,15 @@ an account's seat).
   merge. Each local file has a random id, given when it is written and kept
   in the account's local sync index beside the files (a downloaded file
   keeps the id it came with). Each sync lists `GET /api/files?kind=save`
-  (live files and tombstones, 500 rows a page, ordered by a change counter
-  so a device asks only for what changed since its last sync), first deletes locally every file whose id is
+  (live files and tombstones), paged by change number: `?since=<seq>`
+  answers the rows with a larger `seq`, at most 500, in `seq` order, and the
+  device stores the last `seq` it saw. Every change to a `files` row
+  (insert, state change, tombstone) takes the next number in the same D1
+  batch, with `UPDATE users SET file_seq = file_seq + 1 ... RETURNING
+  file_seq` and that value written to the row's `seq`. Numbers are per
+  account and strictly increasing, so two devices' changes at the same
+  moment still get distinct, ordered numbers, and a device never misses one.
+  Then it first deletes locally every file whose id is
   tombstoned, then copies whatever one side has and the other lacks,
   matching by id.
   - **Download:** `GET /api/files/:kind/:id` streams the bytes. It looks
@@ -326,15 +344,20 @@ Deleting an account is a job, not one request, because D1's cascade cannot
 reach R2 and deleting many R2 objects can stop partway.
 
 1. **`DELETE /api/me`** does the quick part in one D1 batch: it sets
-   `deleted_at`, deletes the account's credentials and sessions (so the
-   player is signed out everywhere), and frees the display name (its rows in
-   `names` are deleted). It then tells the lobby, which closes every relay
-   socket of that account, in the lobby and in any room it sits in, before
-   the request answers. The seat is left as a disconnected guest. So no open
-   socket can go on playing or chatting under a name that is now free. The
-   player sees the account as gone. Signing out closes that session's
-   sockets the same way.
-2. **A cron trigger** finds users with `deleted_at` set. It first waits for
+   `deleted_at` and deletes the account's credentials and sessions, so the
+   player is signed out everywhere and no new socket can open as them. It
+   keeps the display name for now. It then asks the lobby to close every
+   relay socket of that account, in the lobby and in any room it sits in;
+   each seat is left as a disconnected guest. When the lobby confirms, it
+   sets `sockets_closed_at` and only then frees the name (deletes its rows
+   in `names`). The player sees the account as gone. If the close fails or
+   times out, the request still answers, and the cron pass below retries the
+   close until it is confirmed; the name stays taken until then. So no open
+   socket can go on under a name someone else has taken. Signing out closes
+   that session's sockets the same way, retried on its next attempt.
+2. **A cron trigger** finds users with `deleted_at` set. If
+   `sockets_closed_at` is not set, it retries the socket close and frees
+   the name once it succeeds. It also waits for
    their uploads to settle: no new upload can start (step 1 of an upload
    refuses a deleted user, and the sessions are gone), and it moves on only
    when no row is `uploading`. An upload cut short after the hour is dropped
