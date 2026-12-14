@@ -1,5 +1,6 @@
 import {
   activeAccount,
+  activeAccountId,
   followAccountSwitches,
   LOAD_PENDING,
 } from '../net/activeAccount';
@@ -517,8 +518,12 @@ async function boot(): Promise<void> {
     },
   });
   // The server confirms the account this page runs as; where it says
-  // another, the page reloads as that one. Not knowing is no switch.
+  // another, the page reloads as that one. Not knowing is no switch. A
+  // signed-in player's settings and progress then sync with their account;
+  // a guest's page loads nothing for it.
   void activeAccount().catch(() => undefined);
+  if (activeAccountId() !== null)
+    void import('../net/sync').then(sync => sync.startSync());
   startRouter(routeSafely);
   await routeSafely();
 }

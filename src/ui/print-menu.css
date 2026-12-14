@@ -654,10 +654,10 @@
       outline-offset: -7px;
     }
 
-    /* The account's menu and its name form lie over the sheet, printed on
+    /* The account's menu and its dialogs lie over the sheet, printed on
        the same paper in its inks (they are the page's), ruled in ink as the
        cards on it are. */
-    > .page :is(.account-menu, dialog.name-dialog) {
+    > .page :is(.account-menu, dialog.account-dialog) {
       background: var(--sheet);
       border: var(--ruled);
       border-image: none;
@@ -666,7 +666,7 @@
       box-shadow: 0 10px 24px rgb(8 14 34 / 0.42);
     }
 
-    > .page dialog.name-dialog {
+    > .page dialog.account-dialog {
       &::backdrop {
         background: rgb(11 18 42 / 0.5);
       }

@@ -1,6 +1,8 @@
-/** The player's picture settings, remembered in this browser. */
+/** The player's picture settings, remembered in this browser, and for a
+ * signed-in player in their account (net/sync.ts). */
 import {createSignal} from 'solid-js';
-import {stashGet, stashSet} from '../app/stash.ts';
+import {onSettingPulled, readSetting, writeSetting} from '../net/syncStore.ts';
+import {SETTING_KEYS} from '../protocol/sync.ts';
 
 /** What the match is drawn as: words floating on the lit 3D map
  * (float.css), or an Edo woodblock print, the map in flat shaders
@@ -20,7 +22,7 @@ export interface ViewSettings {
   captureMouse: boolean;
 }
 
-export const SETTINGS_KEY = 'serf-view';
+export const SETTINGS_KEY = SETTING_KEYS.view;
 
 export const DEFAULT_SETTINGS: ViewSettings = {
   showFps: false,
@@ -49,15 +51,16 @@ export function parseSettings(stored: string | null): ViewSettings {
 }
 
 const [settings, setSignal] = createSignal<ViewSettings>(
-  parseSettings(stashGet('local', SETTINGS_KEY)),
+  parseSettings(readSetting(SETTINGS_KEY)),
 );
+onSettingPulled(SETTINGS_KEY, value => setSignal(parseSettings(value)));
 
 export const viewSettings = settings;
 
 export function changeViewSettings(change: Partial<ViewSettings>): void {
   const next = {...settings(), ...change};
   setSignal(next);
-  stashSet('local', SETTINGS_KEY, JSON.stringify(next));
+  writeSetting(SETTINGS_KEY, JSON.stringify(next));
 }
 
 /** The frame counter always shows with ?admin in the address. */

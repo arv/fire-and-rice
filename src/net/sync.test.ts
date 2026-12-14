@@ -1,0 +1,440 @@
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import type {Me} from '../protocol/account.ts';
+import type {CampaignBody, SettingsBody} from '../protocol/sync.ts';
+
+const KENJI: Me = {signedIn: true, id: 'k1', name: 'Kenji'};
+const VIEW = 'serf-view';
+const AUDIO = 'serf-audio';
+
+class MemoryStorage {
+  readonly items = new Map<string, string>();
+  getItem(key: string): string | null {
+    return this.items.get(key) ?? null;
+  }
+  setItem(key: string, value: string): void {
+    this.items.set(key, value);
+  }
+  removeItem(key: string): void {
+    this.items.delete(key);
+  }
+}
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/** The account's server, as the sync routes behave: rows by key and
+ * mission, and every request it was sent, in order. `down` makes every
+ * request fail as a network failure does; `status` answers every request
+ * with it instead. */
+class Server {
+  settings = new Map<string, string>();
+  missions = new Set<string>();
+  asked: string[] = [];
+  down = false;
+  status: number | null = null;
+  /** Called as a PUT arrives, before it is answered. */
+  onPut: (path: string) => void = () => {};
+
+  fetch = async (url: string, init: RequestInit = {}): Promise<Response> => {
+    const method = init.method ?? 'GET';
+    if (url === '/api/me') return Response.json(KENJI);
+    this.asked.push(`${method} ${url}`);
+    if (this.down) throw new TypeError('offline');
+    if (this.status !== null) return new Response(null, {status: this.status});
+    const headers = new Headers(init.headers);
+    expect(headers.get('x-account')).toBe('k1');
+    const setting = /^\/api\/settings\/(.+)$/.exec(url);
+    const mission = /^\/api\/campaign\/(.+)$/.exec(url);
+    if (method === 'PUT') this.onPut(url);
+    if (setting && method === 'PUT') {
+      this.settings.set(setting[1]!, init.body as string);
+      return new Response(null, {status: 204});
+    }
+    if (mission && method === 'PUT') {
+      if (mission[1] === 'unknown') return new Response(null, {status: 404});
+      this.missions.add(mission[1]!);
+      return new Response(null, {status: 204});
+    }
+    if (url === '/api/settings') {
+      const body: SettingsBody = {
+        settings: [...this.settings].map(([key, value]) => ({
+          key,
+          value,
+          updatedAt: 1,
+        })),
+      };
+      return Response.json(body);
+    }
+    if (url === '/api/campaign') {
+      const body: CampaignBody = {
+        missions: [...this.missions].map(mission => ({mission, doneAt: 1})),
+      };
+      return Response.json(body);
+    }
+    return new Response(null, {status: 404});
+  };
+}
+
+/** A fresh page signed in as `active` (null for a guest), over this
+ * storage and server. */
+async function page(
+  server: Server,
+  local = new MemoryStorage(),
+  active: string | null = 'k1',
+) {
+  if (active !== null) local.setItem('active-account', active);
+  const reload = vi.fn();
+  const listeners = new Map<string, () => void>();
+  vi.stubGlobal('fetch', vi.fn(server.fetch));
+  vi.stubGlobal('localStorage', local);
+  vi.stubGlobal('sessionStorage', new MemoryStorage());
+  vi.stubGlobal('location', {reload, search: ''});
+  vi.stubGlobal('addEventListener', (type: string, fn: () => void) =>
+    listeners.set(type, fn),
+  );
+  vi.stubGlobal('removeEventListener', (type: string) =>
+    listeners.delete(type),
+  );
+  vi.resetModules();
+  return {
+    local,
+    reload,
+    online: () => listeners.get('online')?.(),
+    sync: await import('./sync.ts'),
+    store: await import('./syncStore.ts'),
+    view: await import('../ui/viewSettings.ts'),
+    audio: await import('../audio/settings.ts'),
+    campaign: await import('../ui/campaign.ts'),
+    guest: await import('./guestData.ts'),
+  };
+}
+
+const view = (local: MemoryStorage, prefix = 'u:k1:'): unknown =>
+  JSON.parse(local.getItem(`${prefix}${VIEW}`) ?? 'null');
+
+describe('pushing', () => {
+  it('keeps a setting’s mark through a failed push, and clears it once taken', async () => {
+    const server = new Server();
+    const p = await page(server);
+    p.view.changeViewSettings({look: 'print'});
+    expect(p.store.dirtySettings()).toEqual([VIEW]);
+
+    server.down = true;
+    expect(await p.sync.syncNow()).toBe('failed');
+    expect(p.store.dirtySettings()).toEqual([VIEW]);
+    server.down = false;
+    server.status = 503;
+    expect(await p.sync.syncNow()).toBe('failed');
+    expect(p.store.dirtySettings()).toEqual([VIEW]);
+    server.status = null;
+
+    // A reload in between: the mark is in storage, not in the page.
+    const again = await page(server, p.local);
+    expect(again.store.dirtySettings()).toEqual([VIEW]);
+    expect(await again.sync.syncNow()).toBe('done');
+    expect(again.store.dirtySettings()).toEqual([]);
+    expect(JSON.parse(server.settings.get(VIEW)!)).toMatchObject({
+      look: 'print',
+    });
+  });
+
+  it('keeps a won mission queued through a failed push', async () => {
+    const server = new Server();
+    const p = await page(server);
+    p.campaign.markMissionComplete('valley');
+    server.down = true;
+    expect(await p.sync.syncNow()).toBe('failed');
+    expect(p.store.queuedMissions()).toEqual(['valley']);
+    server.down = false;
+    expect(await p.sync.syncNow()).toBe('done');
+    expect(p.store.queuedMissions()).toEqual([]);
+    expect([...server.missions]).toEqual(['valley']);
+  });
+
+  it('keeps a mark where the setting changed again while it was sent', async () => {
+    const server = new Server();
+    const p = await page(server);
+    p.view.changeViewSettings({look: 'print'});
+    server.onPut = () => {
+      server.onPut = () => {};
+      p.view.changeViewSettings({showFps: true});
+    };
+    await p.sync.syncNow();
+    // The newer value is still owed, and the pull did not undo it.
+    expect(JSON.parse(server.settings.get(VIEW)!)).toMatchObject({
+      look: 'print',
+      showFps: false,
+    });
+    expect(p.store.dirtySettings()).toEqual([VIEW]);
+    expect(p.view.viewSettings()).toMatchObject({look: 'print', showFps: true});
+    await p.sync.syncNow();
+    expect(JSON.parse(server.settings.get(VIEW)!)).toMatchObject({
+      look: 'print',
+      showFps: true,
+    });
+    expect(p.store.dirtySettings()).toEqual([]);
+  });
+
+  it('drops what the server will never take, and goes on', async () => {
+    const server = new Server();
+    const p = await page(server);
+    p.store.queueMission('unknown');
+    p.campaign.markMissionComplete('lean');
+    expect(await p.sync.syncNow()).toBe('done');
+    expect(p.store.queuedMissions()).toEqual([]);
+    expect([...server.missions]).toEqual(['lean']);
+  });
+});
+
+describe('push, then pull', () => {
+  it('sends everything owed before asking for anything', async () => {
+    const server = new Server();
+    const p = await page(server);
+    p.view.changeViewSettings({look: 'print'});
+    p.audio.changeAudioSettings({volume: 0.1});
+    p.campaign.markMissionComplete('valley');
+    await p.sync.syncNow();
+    const firstGet = server.asked.findIndex(a => a.startsWith('GET'));
+    const lastPut = server.asked.findLastIndex(a => a.startsWith('PUT'));
+    expect(lastPut).toBe(2);
+    expect(firstGet).toBe(3);
+  });
+
+  it('pulls nothing when a push did not get through', async () => {
+    const server = new Server();
+    const p = await page(server);
+    p.view.changeViewSettings({look: 'print'});
+    server.down = true;
+    await p.sync.syncNow();
+    expect(server.asked).toEqual([`PUT /api/settings/${VIEW}`]);
+  });
+
+  it('never lets the pull undo a change made offline', async () => {
+    const server = new Server();
+    server.settings.set(VIEW, JSON.stringify({look: 'float', showFps: true}));
+    const p = await page(server);
+    // Offline: the change stays here, marked.
+    p.view.changeViewSettings({look: 'print'});
+    server.down = true;
+    await p.sync.syncNow();
+    server.down = false;
+    await p.sync.syncNow();
+    expect(p.view.viewSettings().look).toBe('print');
+    expect(JSON.parse(server.settings.get(VIEW)!)).toMatchObject({
+      look: 'print',
+    });
+  });
+
+  it('shows the account’s newest settings in the live modules', async () => {
+    const server = new Server();
+    server.settings.set(VIEW, JSON.stringify({look: 'print'}));
+    server.settings.set(AUDIO, JSON.stringify({volume: 0.25, muted: true}));
+    const p = await page(server);
+    const heard = vi.fn();
+    p.audio.onAudioSettings(heard);
+    expect(await p.sync.syncNow()).toBe('done');
+    expect(p.view.viewSettings().look).toBe('print');
+    expect(p.audio.audioSettings()).toMatchObject({volume: 0.25, muted: true});
+    expect(heard).toHaveBeenCalledWith(
+      expect.objectContaining({volume: 0.25, muted: true}),
+    );
+    expect(view(p.local)).toEqual({look: 'print'});
+    // Taken from the server, so not owed back to it.
+    expect(p.store.dirtySettings()).toEqual([]);
+  });
+
+  it('makes the campaign the union of both sides', async () => {
+    const server = new Server();
+    server.missions = new Set(['lean', 'crow-raid']);
+    const p = await page(server);
+    p.campaign.markMissionComplete('valley');
+    await p.sync.syncNow();
+    expect([...p.campaign.completedMissions()].sort()).toEqual([
+      'crow-raid',
+      'lean',
+      'valley',
+    ]);
+    expect([...server.missions].sort()).toEqual([
+      'crow-raid',
+      'lean',
+      'valley',
+    ]);
+  });
+});
+
+describe('another account', () => {
+  it('stops syncing and reloads on a 409', async () => {
+    const server = new Server();
+    const p = await page(server);
+    p.view.changeViewSettings({look: 'print'});
+    server.status = 409;
+    expect(await p.sync.syncNow()).toBe('stopped');
+    expect(p.reload).toHaveBeenCalledOnce();
+    // Nothing more is sent, whatever changes.
+    const sent = server.asked.length;
+    server.status = null;
+    p.view.changeViewSettings({showFps: true});
+    expect(await p.sync.syncNow()).toBe('stopped');
+    expect(server.asked.length).toBe(sent);
+    // And nothing was pulled into this store.
+    expect(p.store.dirtySettings()).toEqual([VIEW]);
+  });
+
+  it('stops on a 409 from a pull too', async () => {
+    const server = new Server();
+    const p = await page(server);
+    server.status = 409;
+    expect(await p.sync.syncNow()).toBe('stopped');
+    expect(server.asked).toEqual(['GET /api/settings']);
+    expect(p.reload).toHaveBeenCalledOnce();
+  });
+});
+
+describe('a guest', () => {
+  it('keeps today’s keys, owes nothing and sends nothing', async () => {
+    const server = new Server();
+    const p = await page(server, new MemoryStorage(), null);
+    p.view.changeViewSettings({look: 'print'});
+    p.audio.changeAudioSettings({muted: true});
+    p.campaign.markMissionComplete('valley');
+    expect([...p.local.items.keys()].sort()).toEqual([
+      'sengoku-campaign',
+      AUDIO,
+      VIEW,
+    ]);
+    expect(await p.sync.syncNow()).toBe('stopped');
+    p.sync.startSync();
+    expect(server.asked).toEqual([]);
+    expect(p.guest.guestDataOffered()).toBe(false);
+  });
+
+  it('is not the account: an account’s page reads its own keys only', async () => {
+    const local = new MemoryStorage();
+    local.setItem(VIEW, JSON.stringify({look: 'print'}));
+    const p = await page(new Server(), local);
+    expect(p.view.viewSettings().look).toBe('float');
+  });
+});
+
+describe('when it syncs', () => {
+  it('at start once /api/me confirms, after changes pause, and back online', async () => {
+    vi.useFakeTimers();
+    const server = new Server();
+    const p = await page(server);
+    p.sync.startSync();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(server.asked).toEqual(['GET /api/settings', 'GET /api/campaign']);
+
+    server.asked = [];
+    p.view.changeViewSettings({look: 'print'});
+    p.view.changeViewSettings({showFps: true});
+    await vi.advanceTimersByTimeAsync(p.sync.SYNC_AFTER_MS - 1);
+    expect(server.asked).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(server.asked).toEqual([
+      `PUT /api/settings/${VIEW}`,
+      'GET /api/settings',
+      'GET /api/campaign',
+    ]);
+
+    server.asked = [];
+    server.down = true;
+    p.campaign.markMissionComplete('valley');
+    await vi.advanceTimersByTimeAsync(p.sync.SYNC_AFTER_MS);
+    expect(p.store.queuedMissions()).toEqual(['valley']);
+    server.down = false;
+    p.online();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(p.store.queuedMissions()).toEqual([]);
+    expect(server.missions.has('valley')).toBe(true);
+  });
+
+  it('asks /api/me again when back online, where it could not at start', async () => {
+    const server = new Server();
+    const p = await page(server);
+    const fetch = vi.fn(async (url: string, init?: RequestInit) =>
+      url === '/api/me'
+        ? Promise.reject(new TypeError('offline'))
+        : server.fetch(url, init),
+    );
+    vi.stubGlobal('fetch', fetch);
+    p.sync.startSync();
+    await vi.waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith('/api/me', expect.anything()),
+    );
+    await new Promise(r => setTimeout(r, 0));
+    expect(server.asked).toEqual([]);
+    vi.stubGlobal('fetch', vi.fn(server.fetch));
+    p.online();
+    await vi.waitFor(() =>
+      expect(server.asked).toEqual(['GET /api/settings', 'GET /api/campaign']),
+    );
+  });
+});
+
+describe('a guest’s data at the first sign-in', () => {
+  async function withGuestData() {
+    const local = new MemoryStorage();
+    local.setItem(VIEW, JSON.stringify({look: 'print', showFps: true}));
+    local.setItem('sengoku-campaign', JSON.stringify(['valley', 'lean']));
+    const server = new Server();
+    server.missions = new Set(['iron']);
+    server.settings.set(VIEW, JSON.stringify({look: 'float'}));
+    return {server, p: await page(server, local)};
+  }
+
+  it('is offered once, and kept: copied into the account, then uploaded', async () => {
+    const {server, p} = await withGuestData();
+    expect(p.guest.guestDataOffered()).toBe(true);
+    expect(p.guest.answerGuestData(true)).toBe(true);
+    expect(p.guest.guestDataOffered()).toBe(false);
+    expect(p.view.viewSettings()).toMatchObject({look: 'print', showFps: true});
+    expect([...p.campaign.completedMissions()].sort()).toEqual([
+      'lean',
+      'valley',
+    ]);
+    await p.sync.syncNow();
+    // The guest's settings are the newest write; progress is a union.
+    expect(JSON.parse(server.settings.get(VIEW)!)).toEqual({
+      look: 'print',
+      showFps: true,
+    });
+    expect([...server.missions].sort()).toEqual(['iron', 'lean', 'valley']);
+    expect([...p.campaign.completedMissions()].sort()).toEqual([
+      'iron',
+      'lean',
+      'valley',
+    ]);
+    // The guest's own copy is left as it was.
+    expect(view(p.local, '')).toEqual({look: 'print', showFps: true});
+    const reloaded = await page(server, p.local);
+    expect(reloaded.guest.guestDataOffered()).toBe(false);
+  });
+
+  it('declined, leaves the guest’s data and the account apart', async () => {
+    const {server, p} = await withGuestData();
+    expect(p.guest.answerGuestData(false)).toBe(true);
+    expect(p.guest.guestDataOffered()).toBe(false);
+    await p.sync.syncNow();
+    expect(JSON.parse(server.settings.get(VIEW)!)).toEqual({look: 'float'});
+    expect([...server.missions]).toEqual(['iron']);
+    expect(p.view.viewSettings().look).toBe('float');
+    expect([...p.campaign.completedMissions()]).toEqual(['iron']);
+    expect(p.local.getItem('sengoku-campaign')).toBe('["valley","lean"]');
+  });
+
+  it('is not offered where the guest has played nothing', async () => {
+    const p = await page(new Server());
+    expect(p.guest.guestDataOffered()).toBe(false);
+  });
+
+  it('never offers another account’s data', async () => {
+    const local = new MemoryStorage();
+    local.setItem(`u:a1:${VIEW}`, JSON.stringify({look: 'print'}));
+    local.setItem('u:a1:sengoku-campaign', '["valley"]');
+    const p = await page(new Server(), local);
+    expect(p.guest.guestDataOffered()).toBe(false);
+  });
+});
