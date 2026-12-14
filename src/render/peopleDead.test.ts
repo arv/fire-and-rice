@@ -53,9 +53,10 @@ interface Drawn {
  * A soldier of another seat, drawn until the sim drops its body, while the
  * game runs at `pace` (a publish every 50 ms of wall time carries that many
  * ticks) and the screen draws a frame every `frameMs`. It is hidden by the
- * fog until wall time `hiddenMs`.
+ * fog until wall time `hiddenMs`. The view starts at tick `from`, as one
+ * does on a loaded save, whose first publish is the first it sees.
  */
-function watch(pace: number, frameMs: number, hiddenMs = 0): Drawn {
+function watch(pace: number, frameMs: number, hiddenMs = 0, from = 0): Drawn {
   const drawn: Drawn = {dead: []};
   const map = blankMap(64);
   const fog = new Fog(64, 0);
@@ -77,7 +78,7 @@ function watch(pace: number, frameMs: number, hiddenMs = 0): Drawn {
     new THREE.Matrix4().makeOrthographic(-100, 100, 100, -100, -100, 100),
   );
   const goods = {} as GoodsLayer;
-  let tick = 0;
+  let tick = from;
   let publishedAt = 0;
   writer.publish([soldier(tick)], tick);
   for (let now = 0; now < 20_000; now += frameMs) {
@@ -116,6 +117,17 @@ describe('the dead, by the sim’s clock', () => {
     // where the view keeps its own clock, so that one would fall behind.
     const {dead} = watch(1, 200);
     expect(corpseSink(dead.at(-1)!)).toBe(SINK_DEPTH);
+  });
+
+  it('lie their time out on a save loaded after they fell', () => {
+    // Loaded a second after the death, at the save's own tick: the body
+    // has the four seconds it has left to lie and go under, not none.
+    const {dead} = watch(1, 1000 / 60, 0, DIES + 20);
+    expect(dead[0]).toBe(0);
+    expect(Math.max(...dead)).toBeLessThan(CORPSE_TICKS - 20 + 1);
+    const lying = dead.filter(d => corpseSink(d) === 0).length;
+    // Lying until the sink starts: about three seconds' frames at 60 a second.
+    expect(lying).toBeGreaterThan(100);
   });
 
   it('have been sinking all along when found in the fog', () => {

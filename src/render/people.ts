@@ -462,8 +462,13 @@ export class People {
     for (const id of this.#died.keys()) {
       if (!latest.index.has(id)) this.#died.delete(id);
     }
-    // The sim's tick as drawn, for the bows' beat.
-    const simTick = prev.tick + (latest.tick - prev.tick) * t;
+    // The sim's tick as drawn, for the bows' beat and the dead's time. With
+    // only one publish seen (a match just started or loaded), there is
+    // nothing before it to be between.
+    const simTick =
+      prev.publishSeq < 0
+        ? latest.tick
+        : prev.tick + (latest.tick - prev.tick) * t;
 
     // The pack horses first, and then everybody else: whoever leads a horse
     // or stands by one goes by where it is drawn, in this frame as in any.
