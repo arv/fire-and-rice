@@ -225,28 +225,135 @@ interface River {
   off: number;
 }
 
+/** How far a river's middle lies off its sector edge, `along` it. */
+function meander(plan: Plan, along: number): number {
+  // Straight where it leaves the massif, then winding.
+  const winding = clamp((along - plan.massif) / 8, 0, 1);
+  return (
+    (noise(along, 0, 11, plan.salt + 5) - 0.5) * 2 * Gen.RIVER_MEANDER * winding
+  );
+}
+
 function riverAt(plan: Plan, at: Local): River {
   const edge = SECTOR_EDGE[plan.folds]!;
   const along = at.a * edge.x + Math.abs(at.b) * edge.y;
   // Signed the same way round from either side of the edge, so the two
   // halves of a river meet.
   const past = (Math.abs(at.b) * edge.x - at.a * edge.y) * (at.b < 0 ? -1 : 1);
-  // Straight where it leaves the massif, then winding.
-  const winding = clamp((along - plan.massif) / 8, 0, 1);
-  const meander =
-    (noise(along, 0, 11, plan.salt + 5) - 0.5) *
-    2 *
-    Gen.RIVER_MEANDER *
-    winding;
-  return {along, off: Math.abs(past - meander)};
+  return {along, off: Math.abs(past - meander(plan, along))};
 }
 
-function isFord(plan: Plan, along: number): boolean {
-  const from = plan.massif;
-  const to = plan.play / 2;
-  return Gen.FORDS.some(
-    f => Math.abs(along - lerp(from, to, f)) <= Gen.FORD_HALF_LENGTH,
-  );
+/**
+ * The fords: a causeway of land straight across each river, one tile wide,
+ * which the view draws as a bridge (render/bridge.ts). It runs along the
+ * grid's axis nearer square to the river there, so that whoever crosses
+ * walks one straight line of tiles, down the middle of the bridge. Returns
+ * the tiles to keep clear of trees and the like: the causeway and the
+ * ground at its ends.
+ */
+function layFords(map: GameMap, plan: Plan, axes: readonly Vec[]): Uint8Array {
+  const {size, terrain, sea} = map;
+  const keep = new Uint8Array(size * size);
+  const mid = size / 2;
+  const edge = SECTOR_EDGE[plan.folds]!;
+  const inside = (x: number, y: number): boolean =>
+    x >= 0 && y >= 0 && x < size && y < size;
+  const river = (x: number, y: number): boolean =>
+    inside(x, y) &&
+    terrain[tileIdx(x, y, size)] === Terrain.water &&
+    sea[tileIdx(x, y, size)] === 0;
+  // Ground to step off onto, as the view finds a ford (render/fords.ts).
+  const open = (x: number, y: number): boolean =>
+    inside(x, y) &&
+    (terrain[tileIdx(x, y, size)] === Terrain.flat ||
+      terrain[tileIdx(x, y, size)] === Terrain.wetFlat);
+  // A river a seat: the one on its sector's edge on the b > 0 side.
+  for (const axis of axes) {
+    const middleAt = (along: number): Vec => {
+      const off = meander(plan, along);
+      const a = along * edge.x - off * edge.y;
+      const b = along * edge.y + off * edge.x;
+      return {x: a * axis.x - b * axis.y, y: a * axis.y + b * axis.x};
+    };
+    /** The causeway across the river at a spot along it: its middle tile,
+     * the way it runs and how far it goes each way; or null where it would
+     * not reach land at both ends. */
+    const crossing = (along: number) => {
+      const at = middleAt(along);
+      const ahead = middleAt(along + 0.5);
+      const behind = middleAt(along - 0.5);
+      const step =
+        Math.abs(ahead.x - behind.x) >= Math.abs(ahead.y - behind.y)
+          ? {x: 0, y: 1}
+          : {x: 1, y: 0};
+      const x = Math.floor(mid + at.x);
+      const y = Math.floor(mid + at.y);
+      if (!river(x, y)) return null;
+      let back = 0;
+      let on = 0;
+      while (river(x - step.x * (back + 1), y - step.y * (back + 1))) back++;
+      while (river(x + step.x * (on + 1), y + step.y * (on + 1))) on++;
+      // How many of a tile's two sides along the way are the river's.
+      const beside = (k: number): number =>
+        Number(river(x + step.x * k + step.y, y + step.y * k + step.x)) +
+        Number(river(x + step.x * k - step.y, y + step.y * k - step.x));
+      // The river beside every tile of the way, and on both sides of one
+      // at least: not along the sea's shore, as the view finds a ford.
+      let flanked = false;
+      for (let k = -back; k <= on; k++) {
+        const n = beside(k);
+        if (n === 0) return null;
+        flanked ||= n === 2;
+      }
+      if (!flanked) return null;
+      // How far the bridge goes: on over the bank while the river is
+      // beside the way still, then open ground to step off onto.
+      let from = -back;
+      let to = on;
+      while (open(x + step.x * (from - 1), y + step.y * (from - 1))) {
+        if (beside(from - 1) === 0) break;
+        from--;
+      }
+      while (open(x + step.x * (to + 1), y + step.y * (to + 1))) {
+        if (beside(to + 1) === 0) break;
+        to++;
+      }
+      if (
+        !open(x + step.x * (from - 1), y + step.y * (from - 1)) ||
+        !open(x + step.x * (to + 1), y + step.y * (to + 1))
+      ) {
+        return null;
+      }
+      const length = to - from + 1;
+      if (length > Gen.FORD_LONGEST) return null;
+      return {x, y, step, back, on, from, to, length};
+    };
+    for (const share of Gen.FORDS) {
+      const along = lerp(plan.massif, plan.play / 2, share);
+      // The shortest crossing near the spot, the nearest of equals.
+      let best: ReturnType<typeof crossing> = null;
+      for (const shift of Gen.FORD_SHIFTS) {
+        const c = crossing(along + shift);
+        if (c && (!best || c.length < best.length)) best = c;
+      }
+      if (!best) continue;
+      const {x, y, step, back, on, from, to} = best;
+      for (let k = -back; k <= on; k++) {
+        terrain[tileIdx(x + step.x * k, y + step.y * k, size)] = Terrain.flat;
+      }
+      // The way, as far as the bridge goes; on from either end, two
+      // tiles, and beside those.
+      for (let k = from - 2; k <= to + 2; k++) {
+        const sides = k < from || k > to ? [-1, 0, 1] : [0];
+        for (const side of sides) {
+          const tx = x + step.x * k + step.y * side;
+          const ty = y + step.y * k + step.x * side;
+          if (inside(tx, ty)) keep[tileIdx(tx, ty, size)] = 1;
+        }
+      }
+    }
+  }
+  return keep;
 }
 
 interface Ground {
@@ -270,10 +377,10 @@ function groundAt(plan: Plan, at: Local, dx: number, dy: number): Ground {
   const river = riverAt(plan, at);
   if (river.along > plan.massif && massif > plan.massif) {
     if (river.off <= Gen.RIVER_HALF_WIDTH) {
-      return land(isFord(plan, river.along) ? Terrain.flat : Terrain.water);
+      return land(Terrain.water);
     }
     if (river.off <= Gen.RIVER_HALF_WIDTH + Gen.RIVER_BANK) {
-      return land(isFord(plan, river.along) ? Terrain.flat : Terrain.wetFlat);
+      return land(Terrain.wetFlat);
     }
   }
   if (massif <= plan.massif) return land(Terrain.mountain);
@@ -393,12 +500,14 @@ function handOut(
   count: number,
   allowed: (spot: Spot) => boolean,
   score: (spot: Spot) => number,
+  keep: Uint8Array,
 ): void {
   const picks = sectors.map(spots =>
     spots
       .filter(
         s =>
           map.node[s.idx] === Node.none &&
+          keep[s.idx] === 0 &&
           nodeFits(node, map.terrain[s.idx]!) &&
           allowed(s),
       )
@@ -415,7 +524,13 @@ function handOut(
   }
 }
 
-function placeNodes(map: GameMap, plan: Plan, axes: readonly Vec[]): void {
+/** Trees, rocks, fish and the rest, none on `keep`'s tiles. */
+function placeNodes(
+  map: GameMap,
+  plan: Plan,
+  axes: readonly Vec[],
+  keep: Uint8Array,
+): void {
   const sectors = sectorSpots(map, axes);
   const {terrain, sea, size} = map;
   const nearTo = (spot: Local, blob: {a: number; b: number}): number =>
@@ -435,7 +550,7 @@ function placeNodes(map: GameMap, plan: Plan, axes: readonly Vec[]): void {
     count: number,
     allowed: (s: Spot) => boolean,
     score: (s: Spot) => number,
-  ): void => handOut(map, sectors, node, count, allowed, score);
+  ): void => handOut(map, sectors, node, count, allowed, score, keep);
   // Fish keep to open water under low banks: one of four water tiles in a
   // square, some one of them with water on all four sides, and no hill or
   // mountain beside the ground or cornerwise to it. Narrower or steeper, the
@@ -541,7 +656,7 @@ function placeNodes(map: GameMap, plan: Plan, axes: readonly Vec[]): void {
   // Thin out what is left of the woods.
   for (const spots of sectors) {
     for (const s of spots) {
-      if (terrain[s.idx] !== Terrain.forest) continue;
+      if (terrain[s.idx] !== Terrain.forest || keep[s.idx]) continue;
       if (map.node[s.idx] !== Node.none || !clear(s)) continue;
       if (plan.woods.some(w => nearTo(s, w) <= w.r + 2)) continue;
       if (scatter(s, 10) >= Gen.WILD_WOOD_DENSITY) continue;
@@ -554,7 +669,11 @@ function placeNodes(map: GameMap, plan: Plan, axes: readonly Vec[]): void {
   // give way to a building (footprint.ts givesWayToBuilding).
   for (const spots of sectors) {
     for (const s of spots) {
-      if (terrain[s.idx] !== Terrain.flat || map.node[s.idx] !== Node.none) {
+      if (
+        terrain[s.idx] !== Terrain.flat ||
+        map.node[s.idx] !== Node.none ||
+        keep[s.idx]
+      ) {
         continue;
       }
       if (fromHome(s) <= Gen.MEADOW_HOME_ROOM) continue;
@@ -591,8 +710,9 @@ export function generateMap(
       map.sea[i] = ground.sea ? 1 : 0;
     }
   }
+  const fords = layFords(map, plan, axes);
   shapeHeights(map);
-  placeNodes(map, plan, axes);
+  placeNodes(map, plan, axes, fords);
   recomputeBlocked(map);
   return {map, starts};
 }

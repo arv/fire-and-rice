@@ -1,12 +1,18 @@
 import {describe, expect, it} from 'vitest';
+import {MAX_MAP_SIZE, MIN_MAP_SIZE} from '../shared/grid.ts';
+import {Rng} from '../shared/rng.ts';
+import {FORDS, MAP_SIZE_BY_SEATS} from '../sim/defs/mapGen.ts';
 import * as Node from '../sim/ids/nodeIdEnum.ts';
 import * as Terrain from '../sim/ids/terrainIdEnum.ts';
+import {generateMap} from '../sim/mapGen.ts';
+import {findPath} from '../sim/path.ts';
 import {
   archAt,
   bridgeOver,
   DECK_HALF,
   floorOn,
   Fords,
+  onBridge,
   type BridgeMap,
 } from './bridge.ts';
 import {findFords} from './fords.ts';
@@ -14,14 +20,14 @@ import {fordWater, heightAt, setFordWater, WATER_SURFACE} from './heights.ts';
 
 const SIZE = 24;
 
-/** A river down x = 10..12 with a ford at y = 10..14, land at 0.1 and the
- * river's bed at -0.5. */
+/** A river down x = 10..12 with a causeway across it at y = 12, land at 0.1
+ * and the river's bed at -0.5. */
 function valley(river: readonly number[] = [10, 11, 12]): BridgeMap {
   const terrain = new Uint8Array(SIZE * SIZE).fill(Terrain.flat);
   const height = new Float32Array(SIZE * SIZE).fill(0.1);
   for (let y = 0; y < SIZE; y++) {
     for (const x of river) {
-      if (y >= 10 && y < 15) continue;
+      if (y === 12) continue;
       terrain[y * SIZE + x] = Terrain.water;
       height[y * SIZE + x] = -0.5;
     }
@@ -51,22 +57,32 @@ describe('bridgeOver', () => {
     expect(bridge.level + archAt(bridge, bridge.half)).toBeLessThan(0.15);
   });
 
-  it('moves along the river, or goes, when something stands where it lies', () => {
+  it('lies along the causeway, down the middle of its tiles', () => {
+    const map = valley();
+    const [ford] = findFords(map);
+    expect(ford!.tiles).toEqual([
+      12 * SIZE + 10,
+      12 * SIZE + 11,
+      12 * SIZE + 12,
+    ]);
+    const bridge = bridgeOver(map, ford!)!;
+    expect(bridge.x).toBe(11.5);
+    expect(bridge.z).toBe(12.5);
+    expect(bridge.along).toEqual({x: 1, y: 0});
+  });
+
+  it('goes when something stands where it lies', () => {
     const map = valley();
     const ford = findFords(map)[0]!;
-    const plain = bridgeOver(map, ford)!;
-    const tree = (x: number, y: number) => {
-      map.node[Math.floor(y) * SIZE + Math.floor(x)] = Node.tree;
-    };
-    tree(plain.x, plain.z);
-    const moved = bridgeOver(map, ford);
-    expect(moved).not.toBeNull();
-    expect(Math.hypot(moved!.x - plain.x, moved!.z - plain.z)).toBeGreaterThan(
-      0.4,
-    );
-    // Trees all along the ford: no bridge.
-    for (let y = 9; y < 16; y++) for (let x = 8; x < 16; x++) tree(x, y);
+    map.node[12 * SIZE + 11] = Node.tree;
     expect(bridgeOver(map, ford)).toBeNull();
+  });
+
+  it('finds no ford in a bank, nor a causeway into the water', () => {
+    const map = valley();
+    // Water past the causeway's end: nowhere to step off.
+    map.terrain[12 * SIZE + 13] = Terrain.water;
+    expect(findFords(map)).toEqual([]);
   });
 });
 
@@ -146,22 +162,15 @@ describe('Fords', () => {
     setFordWater(map, null);
   });
 
-  it('draws no river where no bridge fits, so nobody walks on water', () => {
-    // Too short a ford for the short bridge, too long for the long one.
-    const narrow = valley([10, 11]);
-    const [short] = findFords(narrow);
-    expect(short).toBeDefined();
-    expect(bridgeOver(narrow, short!)).toBeNull();
-    const fords = new Fords(narrow);
-    expect(fords.bridges).toHaveLength(0);
-    expect(short!.tiles.some(i => fordWater(narrow, i))).toBe(false);
-    // A ford a bridge fits, with trees wherever it would stand.
+  it('draws no river where no bridge stands, so nobody walks on water', () => {
+    // A causeway longer than the longest bridge reaches is no ford.
+    expect(findFords(valley([6, 7, 8, 9, 10, 11, 12]))).toEqual([]);
+    // A ford with a tree where its bridge would stand.
     const wooded = valley();
-    for (let y = 9; y < 16; y++) {
-      for (let x = 8; x < 16; x++) wooded.node[y * SIZE + x] = Node.tree;
-    }
+    wooded.node[12 * SIZE + 11] = Node.tree;
     const [ford] = findFords(wooded);
-    new Fords(wooded);
+    const fords = new Fords(wooded);
+    expect(fords.bridges).toHaveLength(0);
     expect(ford!.tiles.some(i => fordWater(wooded, i))).toBe(false);
   });
 
@@ -173,5 +182,73 @@ describe('Fords', () => {
     expect(fords.refresh(tiles)).toBe(tiles);
     expect(fords.version).toBe(version);
     setFordWater(map, null);
+  });
+});
+
+describe('on generated maps', () => {
+  // Seed 39 lays the longest causeways: a straight river, square to none.
+  const SEEDS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 39];
+  const maps = [1, 2, 3, 4].flatMap(seats =>
+    [MAP_SIZE_BY_SEATS[seats]!, 112].flatMap(play =>
+      SEEDS.map(seed => ({
+        seats,
+        seed: `${seed} at ${play}`,
+        map: generateMap(new Rng(seed), play, seats).map,
+      })),
+    ),
+  );
+
+  it('walks whoever crosses a ford on the middle of its bridge', () => {
+    for (const {seats, seed, map} of maps) {
+      const fords = new Fords(map);
+      for (let i = 0; i < map.terrain.length; i++) {
+        if (!fordWater(map, i) || map.blocked[i]) continue;
+        const x = (i % map.size) + 0.5;
+        const z = Math.floor(i / map.size) + 0.5;
+        const on = fords.bridges.some(b => {
+          const {along, across} = onBridge(b, x, z);
+          return Math.abs(across) < 1e-6 && Math.abs(along) < b.half;
+        });
+        expect(on, `${seats} seats, seed ${seed}, tile ${x},${z}`).toBe(true);
+      }
+      setFordWater(map, null);
+    }
+  });
+
+  it('lays and bridges every ford at every size of map', () => {
+    for (let play = MIN_MAP_SIZE; play <= MAX_MAP_SIZE; play += 8) {
+      for (const seats of [1, 2, 3, 4]) {
+        // Seeds 3 and 5 once put a ford by a river's mouth, and found banks.
+        for (const seed of [3, 5]) {
+          const {map} = generateMap(new Rng(seed), play, seats);
+          const fords = new Fords(map);
+          expect(
+            fords.bridges.length,
+            `${seats} seats, seed ${seed} at ${play}`,
+          ).toBe(Math.max(2, seats) * FORDS.length);
+          setFordWater(map, null);
+        }
+      }
+    }
+  });
+
+  it('bridges every ford of every river, and they can be walked', () => {
+    for (const {seats, seed, map} of maps) {
+      const fords = new Fords(map);
+      const rivers = Math.max(2, seats);
+      expect(fords.bridges.length, `${seats} seats, seed ${seed}`).toBe(
+        rivers * FORDS.length,
+      );
+      for (const b of fords.bridges) {
+        const end = (side: number) => [
+          Math.floor(b.x + b.along.x * side * (b.half + 1)),
+          Math.floor(b.z + b.along.y * side * (b.half + 1)),
+        ];
+        const [sx, sy] = end(-1);
+        const [tx, ty] = end(1);
+        expect(findPath(map, sx!, sy!, tx!, ty!)).not.toBeNull();
+      }
+      setFordWater(map, null);
+    }
   });
 });

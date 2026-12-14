@@ -63,10 +63,18 @@ export const RIVER_HALF_WIDTH = 1.4;
 /** Wet flat land along a river's banks. */
 export const RIVER_BANK = 3.5;
 export const RIVER_MEANDER = 4;
-/** Fords, as shares of the way from the massif to the coast, and half their
- * length along the river. */
+/** Fords, as shares of the way from the massif to the coast: a causeway one
+ * tile wide straight across the river, drawn as a bridge. */
 export const FORDS: readonly number[] = [0.28, 0.72];
-export const FORD_HALF_LENGTH = 2.5;
+/** The longest a ford's causeway may be, in tiles, counting the bank it
+ * crosses while the river is still beside it: the longest bridge, stretched
+ * as far as the view stretches one, spans no more (render/bridge.ts). */
+export const FORD_LONGEST = 6;
+/** How far along the river from its spot a ford may lie, nearest first: it
+ * goes where it is shortest. */
+export const FORD_SHIFTS: readonly number[] = [
+  0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5,
+];
 /** Per seat, along the banks and in the water of its rivers. */
 export const RIVER_IRON = 6;
 export const RIVER_FISH = 6;

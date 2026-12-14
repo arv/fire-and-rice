@@ -27,37 +27,36 @@ function grid(
   return {size: SIZE, terrain, sea};
 }
 
-/** A river down the map two tiles wide, its ford a gap of `gap` tiles. */
+/** A river down the map two tiles wide, with a causeway across it at row
+ * `at`, or none. */
 const river =
-  (gap: number, from = 10) =>
+  (at = 12, wide: readonly number[] = [11, 12]) =>
   (x: number, y: number) =>
-    (x === 11 || x === 12) && (y < from || y >= from + gap);
+    wide.includes(x) && y !== at;
 
 describe('findFords', () => {
-  it('finds the ford of a river with a gap in it', () => {
-    const [ford, ...rest] = findFords(grid(river(5)));
+  it('finds the causeway across a river', () => {
+    const [ford, ...rest] = findFords(grid(river()));
     expect(rest).toEqual([]);
-    expect(ford!.x).toBeCloseTo(12, 0);
-    expect(ford!.y).toBeCloseTo(12.5, 0);
-    expect(ford!.length).toBeGreaterThan(1.5);
-    expect(ford!.length).toBeLessThan(3.5);
-    expect(ford!.width).toBeGreaterThan(3.5);
+    expect(ford!.x).toBe(12);
+    expect(ford!.y).toBe(12.5);
+    expect(ford!.length).toBe(2);
     // It crosses the river: across is the way from bank to bank.
-    expect(Math.abs(ford!.across.x)).toBeGreaterThan(0.9);
-    expect(ford!.tiles.length).toBeGreaterThan(5);
+    expect(ford!.across).toEqual({x: 1, y: 0});
+    expect(ford!.tiles).toEqual([12 * SIZE + 11, 12 * SIZE + 12]);
   });
 
   it('finds a ford in a river that runs across the map the other way', () => {
-    const turned = (x: number, y: number) => river(5)(y, x);
+    const turned = (x: number, y: number) => river()(y, x);
     const [ford, ...rest] = findFords(grid(turned));
     expect(rest).toEqual([]);
-    expect(Math.abs(ford!.across.y)).toBeGreaterThan(0.9);
+    expect(ford!.across).toEqual({x: 0, y: 1});
+    expect(ford!.x).toBe(12.5);
+    expect(ford!.y).toBe(12);
   });
 
   it('finds none in an unbroken river', () => {
-    expect(findFords(grid((x, y) => (x === 11 || x === 12) && y >= 0))).toEqual(
-      [],
-    );
+    expect(findFords(grid(river(-1)))).toEqual([]);
   });
 
   it('finds none at a pond, a lake or a notch in a bank', () => {
@@ -67,29 +66,35 @@ describe('findFords', () => {
     expect(
       findFords(grid((x, y) => x >= 4 && x <= 18 && y >= 4 && y <= 18)),
     ).toEqual([]);
-    // A river with a dent in its side, which is no gap.
+    // A river with a dent in its side, which goes nowhere.
     expect(
-      findFords(grid((x, y) => (x === 11 || x === 12) && y !== 12)),
+      findFords(
+        grid((x, y) => (x === 11 || x === 12) && !(x === 11 && y === 12)),
+      ),
     ).toEqual([]);
   });
 
   it('finds none where a river runs into the sea', () => {
-    expect(findFords(grid(river(5), true))).toEqual([]);
+    expect(findFords(grid(river(), true))).toEqual([]);
     expect(findFords(grid((x, y) => y < 6, true))).toEqual([]);
   });
 
-  it('finds none where the gap is rock or a hill, not open ground', () => {
-    const rock = (x: number, y: number) =>
-      (x === 11 || x === 12) && y >= 10 && y < 15;
-    expect(findFords(grid(river(5), false, rock))).toEqual([]);
+  it('finds none where the causeway is rock or a hill, not open ground', () => {
+    const rock = (x: number, y: number) => (x === 11 || x === 12) && y === 12;
+    expect(findFords(grid(river(), false, rock))).toEqual([]);
   });
 
-  it('finds none in a gap too short or too long to be a ford', () => {
-    expect(findFords(grid(river(1)))).toEqual([]);
-    expect(findFords(grid(river(12, 5)))).toEqual([]);
+  it('finds none in a strip two tiles wide, nor across a lake', () => {
+    expect(
+      findFords(grid((x, y) => (x === 11 || x === 12) && y !== 12 && y !== 13)),
+    ).toEqual([]);
+    expect(findFords(grid(river(12, [5, 6, 7, 8, 9, 10, 11, 12, 13])))).toEqual(
+      [],
+    );
   });
 
   it.each([
+    [1, 4],
     [2, 4],
     [3, 6],
     [4, 8],
@@ -99,12 +104,9 @@ describe('findFords', () => {
       const fords = findFords(map);
       expect(fords.length).toBe(count);
       for (const f of fords) {
-        const at = (Math.floor(f.y) * map.size + Math.floor(f.x)) | 0;
-        expect([Terrain.flat, Terrain.wetFlat]).toContain(map.terrain[at]);
-        expect(f.length).toBeGreaterThan(1.5);
-        expect(f.length).toBeLessThan(4.5);
-        expect(f.width).toBeGreaterThan(3.5);
-        expect(f.width).toBeLessThan(8);
+        expect(f.length).toBeGreaterThanOrEqual(2);
+        expect(f.length).toBeLessThanOrEqual(5);
+        expect(Math.abs(f.across.x) + Math.abs(f.across.y)).toBe(1);
         for (const t of f.tiles) {
           expect([Terrain.flat, Terrain.wetFlat]).toContain(map.terrain[t]);
         }
