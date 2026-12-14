@@ -32,7 +32,7 @@ export const BUILDING_HISTORY: Readonly<Record<BuildingTypeId, History>> = {
   [B.woodcutter]: {
     text: [
       'Japan is a land of mountains, and its mountains were a land of trees. Villages held customary rights to the wooded slopes above their fields, from which they drew timber, firewood, charcoal wood and the leaf litter that fed their paddies. These rights were jealously guarded and frequently fought over, sometimes more fiercely than the fields themselves.',
-      'The Sengoku period was hard on the forests. Every castle, bridge, temple and siege tower began with an axe, and so did every charcoal kiln and smelting furnace. Lords who understood the value of timber began to close whole mountains to cutting, reserving the best cedar and cypress for their own projects, an early and not entirely voluntary experiment in forestry.',
+      'The Sengoku period was hard on the forests. Every castle, bridge, temple and siege tower began with an axe, and so did every charcoal kiln and smelting furnace. Lords who understood the value of timber began to claim the best forests for themselves, and their successors went on to close whole mountains to cutting, reserving the best cedar and cypress for their own projects, an early and not entirely voluntary experiment in forestry.',
     ],
   },
   [B.charcoalKiln]: {
@@ -44,14 +44,14 @@ export const BUILDING_HISTORY: Readonly<Record<BuildingTypeId, History>> = {
   },
   [B.quarry]: {
     text: [
-      'The great castles of the late sixteenth century stood on bases of stone: sloping walls of unmortared rock, curving upward like the flank of a hill. The masters of the craft were the Anōshū, stonemasons from Anō in Ōmi province, whose walls of rough, unshaped stones have outlasted nearly every timber keep that ever stood above them. Their methods were secret, their fees were high, and their work was worth it.',
+      'The great castles of the late sixteenth century stood on bases of stone: sloping walls of unmortared rock, curving upward like the flank of a hill. The masters of the craft were the Anōshū, stonemasons from Anō in Ōmi province, whose walls of rough, unshaped stones have outlasted nearly every timber keep that ever stood above them. Their craft passed down within families by word of mouth, and once Nobunaga had set them to work at Azuchi, every lord who could hire them did.',
       'Quarries in the volcanic regions yielded a second treasure. Sulfur, gathered around fumaroles and hot springs, was so plentiful that Japan exported it to Ming China in great quantities, where it went into Chinese gunpowder. In time, of course, the Japanese found a use for it themselves.',
     ],
   },
   [B.ricePaddy]: {
     term: 'ta',
     text: [
-      'Rice was not merely the staple food of medieval Japan; it was the measure of all things. Wealth, taxes and military obligations were reckoned in koku of rice, a koku being roughly what one person eats in a year. A lord’s rank was his domain’s yield, and a samurai’s salary was a stipend of so many koku. When Toyotomi Hideyoshi ordered his great land survey in the 1580s and 1590s, it was the rice yield of every field in the realm that his officials measured and recorded.',
+      'Rice was not merely the staple food of medieval Japan; it became the measure of all things. Many Sengoku lords still assessed their land in kan, strings of copper coin, but when Toyotomi Hideyoshi ordered his great land survey in the 1580s and 1590s, it was the rice yield of every field in the realm that his officials measured and recorded. From then on wealth, taxes and military obligations were reckoned in koku of rice, a koku being roughly what one person eats in a year, and a lord’s rank was his domain’s yield.',
       'Wet-rice farming demanded enormous labour and close cooperation: terraces had to be levelled, dikes maintained and water shared between neighbours according to ancient and much-argued custom. The plant repaid the effort twice over. Its grain fed the people, and its straw became rope, sandals, rain capes, floor mats, thatch and fodder. A farmer who threw away straw was a farmer nobody had met.',
     ],
   },
@@ -72,13 +72,13 @@ export const BUILDING_HISTORY: Readonly<Record<BuildingTypeId, History>> = {
     term: 'jinja',
     text: [
       'Every village in Japan had its shrine, dedicated to the local kami: the spirits of a mountain, a spring, an ancestor or the rice itself. The shrine was the heart of village life. Its festivals marked the planting and the harvest, and the association of households that tended it, the miyaza, was often the same body that shared out irrigation water and settled disputes.',
-      'In the lawless decades of the Sengoku period, these village associations grew into self-governing communities that could negotiate with lords, refuse unjust taxes and, when pressed, take up arms. A village that prayed together, it turned out, could also argue together.',
+      'Over the fourteenth and fifteenth centuries these village associations grew into self-governing communities, the sō, and by the lawless decades of the Sengoku period many could negotiate with lords, refuse unjust taxes and, when pressed, take up arms. A village that prayed together, it turned out, could also argue together.',
     ],
   },
   [B.watchtower]: {
     term: 'yagura',
     text: [
-      'The word yagura originally meant “arrow store”, and the earliest towers were exactly that: raised wooden platforms where archers kept their arrows and their watch. They stood at gates, fords, mountain passes and bends in the road, wherever an approaching enemy could be seen before he arrived.',
+      'The word yagura is generally taken to mean “arrow store”, and the earliest towers were exactly that: raised wooden platforms where archers kept their arrows and their watch. They stood at gates, fords, mountain passes and bends in the road, wherever an approaching enemy could be seen before he arrived.',
       'Signals of smoke, fire and drums passed warning from tower to tower faster than any messenger could ride. And a handful of archers behind a timber parapet could hold off a far larger force long enough for help to come, which, in the Sengoku period, it frequently did not.',
     ],
   },
@@ -92,20 +92,20 @@ export const BUILDING_HISTORY: Readonly<Record<BuildingTypeId, History>> = {
   [B.forester]: {
     text: [
       'A century of war and building stripped the hills around the capital and the great castle towns bare. Landslides and floods followed the axe, and timber had to be floated in from ever more distant provinces at ever greater expense.',
-      'Some domains responded by planting. Cedar and cypress were set out in rows on cleared slopes, guarded by wardens and reserved for the lord’s use. It was slow work, measured in generations rather than seasons, and the men who planted the trees rarely lived to see them felled. Japan’s great tradition of managed forestry, which would flourish under the Tokugawa, has its roots here.',
+      'Planting came more slowly. In Yoshino, in the mountains south of Nara, cedar was already being set out on cleared slopes in this age, and in the century that followed many domains planted cedar and cypress of their own, guarded by wardens and reserved for the lord’s use. It was slow work, measured in generations rather than seasons, and the men who planted the trees rarely lived to see them felled. Japan’s great tradition of managed forestry, which would flourish under the Tokugawa, has its roots here.',
     ],
   },
   [B.ironSandPit]: {
     term: 'satetsu',
     text: [
       'Japan is poor in iron ore but rich in iron sand, the heavy black grains of magnetite that weather out of granite. The richest deposits lay in the mountains of the Chūgoku region, where Izumo and its neighbours became the centre of Japanese iron making.',
-      'The miners’ method was simple and destructive. They cut into weathered hillsides and let streams carry the earth down through channels and settling pools, where the light grit washed away and the heavy black sand remained. Whole hills were carried off this way, and the silt they left behind built new plains at the river mouths, a geological side effect nobody had planned.',
+      'The method that spread from the sixteenth century, kanna-nagashi, was simple and destructive. They cut into weathered hillsides and let streams carry the earth down through channels and settling pools, where the light grit washed away and the heavy black sand remained. Whole hills were carried off this way, and the silt they left behind built new plains at the river mouths, a geological side effect nobody had planned.',
     ],
   },
   [B.tatara]: {
     term: 'tatara',
     text: [
-      'The tatara was a low, rectangular clay furnace, built anew for every firing. For three days and nights a crew fed it with iron sand and charcoal while workers pumped great foot-operated bellows, and a master smelter, the murage, watched the colour of the flames and judged the work by eye. He did not sleep for the length of the firing; it was said he could tell the temperature of the furnace from the sound alone.',
+      'The tatara was a low, rectangular clay furnace, built anew for every firing. For three days and nights a crew fed it with iron sand and charcoal while workers pumped great foot-operated bellows, and a master smelter, the murage, judged the work by the colour of the flames and the sound of the fire. He was the furnace’s only clock and its only thermometer.',
       'When the smelt was done the furnace was broken apart to free the kera, a massive bloom of iron and slag. The finest part of it was tamahagane, the steel prized by swordsmiths. The rest was cruder pig iron, destined for tools, nails and the everyday ironmongery of a nation at war.',
     ],
   },
@@ -162,19 +162,19 @@ export const BUILDING_HISTORY: Readonly<Record<BuildingTypeId, History>> = {
     term: 'katanakaji',
     text: [
       'The forging of a Japanese sword was as much ritual as craft. The smith purified himself and his forge, then heated, hammered and folded tamahagane again and again, driving out impurities and building up layers of steel. The blade was coated in clay before quenching, thin at the edge and thick at the spine, which gave the sword its hard edge, its resilient back and its characteristic curve.',
-      'Yet the Sengoku period was also an age of mass production. The schools of Bizen and Mino turned out blades by the tens of thousands, many of them for export to China. A master’s sword might be worth a fortune and be handed down for centuries; a common blade was a tool of war, made quickly and expected to break.',
+      'Yet the Sengoku period was also an age of mass production. The schools of Bizen and Mino turned out blades by the tens of thousands, many of them for export to China. A master’s sword might be worth a fortune and be handed down for centuries; a common blade was a tool of war, made quickly and not expected to be handed down at all.',
     ],
   },
   [B.powderMill]: {
     text: [
       'Gunpowder is a mixture of charcoal, sulfur and saltpetre, ground together while damp and then dried and grained. Japan had abundant charcoal and sulfur, but saltpetre was another matter, and for years most of it arrived by ship through the ports of Kyūshū and Sakai.',
-      'Necessity, as so often, proved inventive. In the remote mountain villages of Gokayama, farmers learned to make saltpetre from soil, grass and silkworm droppings fermented under the floors of their houses, and they supplied powder makers through the period. It was not pleasant work, but it was strategically invaluable, and it smelled accordingly.',
+      'Necessity, as so often, proved inventive. In the remote mountain villages of Gokayama, farmers learned to make saltpetre from soil, grass and silkworm droppings fermented in pits under the floors of their houses. The trade grew after the gun arrived, and under the Maeda lords of Kaga it became a closely guarded secret. It was not pleasant work, but it was strategically invaluable, and it smelled accordingly.',
     ],
   },
   [B.harbour]: {
     term: 'minato',
     text: [
-      'Sakai, Hirado and, from 1571, Nagasaki were the gateways of Sengoku Japan. Chinese junks brought silk, porcelain and copper coin, and from 1543 the Portuguese carracks known as the “black ships” brought European goods, Christian missionaries and, most consequentially of all, the matchlock musket.',
+      'Sakai, Hirado and, from 1571, Nagasaki were the gateways of Sengoku Japan. Chinese junks brought silk, porcelain and copper coin. The Portuguese, who first reached Japan in 1543, brought the matchlock musket, the most consequential import of all, and soon their great carracks, the “black ships”, were arriving with Chinese silk, European goods and Christian missionaries.',
       'The merchants who controlled this trade grew enormously rich. Sakai was governed by a council of its own merchants, defended by its own moat and its own hired soldiers, and was compared by visiting Jesuits to Venice. Warlords who needed guns and gunpowder had to deal with such men, and the merchants knew it.',
     ],
   },
@@ -189,14 +189,14 @@ export const BUILDING_HISTORY: Readonly<Record<BuildingTypeId, History>> = {
     term: 'chashitsu',
     text: [
       'The tea master Sen no Rikyū refined the tea ceremony into an art of rustic simplicity, wabi, performed in a small, plain hut entered on one’s knees through a low door, so that lord and commoner alike had to bow to enter. Inside, every gesture, utensil and flower was considered, and nothing was there for show.',
-      'The irony is that the warlords who patronised Rikyū used tea for very public purposes. Oda Nobunaga controlled who was permitted to hold a ceremony and rewarded loyal generals with famous tea bowls instead of land, and Toyotomi Hideyoshi held a tea gathering at Kitano in 1587 to which the whole country was invited. Rikyū himself was ordered by Hideyoshi to take his own life in 1591. The reasons remain obscure; the lesson about the politics of taste does not.',
+      'The irony is that the warlords who patronised Rikyū used tea for very public purposes. Oda Nobunaga controlled who was permitted to hold a ceremony and rewarded loyal generals with famous tea utensils instead of land, and Toyotomi Hideyoshi held a tea gathering at Kitano in 1587 to which the whole country was invited. Rikyū himself was ordered by Hideyoshi to take his own life in 1591. The reasons remain obscure; the lesson about the politics of taste does not.',
     ],
   },
   [B.castleTown]: {
     term: 'jōkamachi',
     text: [
       'As lords built great castles on the plains, they ordered their retainers to leave their country estates and live beneath the castle walls, where they could be watched and called upon. Artisans and merchants followed the samurai, and the castle town became the commercial and administrative centre of the province.',
-      'To draw trade to his towns, Oda Nobunaga proclaimed rakuichi rakuza, “free markets, free guilds”, abolishing the old guild monopolies and the tolls that went with them. Many of Japan’s great cities, among them Edo, Osaka and Nagoya, grew from castle towns, and some of their streets still follow the plans laid out by Sengoku lords.',
+      'To draw trade to his towns, Oda Nobunaga proclaimed rakuichi rakuza, “free markets, open guilds”, freeing their markets from the old guild monopolies and dues, and he tore down the toll barriers on his roads. He was not the first to try it, for the Rokkaku had declared a free market at their own castle town a generation earlier, but he made it famous. Many of Japan’s great cities, among them Edo, Osaka and Nagoya, grew from castle towns, and some of their streets still follow the plans laid out by their founders.',
     ],
   },
 };
@@ -213,7 +213,7 @@ export const UNIT_HISTORY: Readonly<Record<UnitTypeId, History>> = {
     term: 'shokunin',
     text: [
       'A craftsman who has taken up a trade: a smith, a brewer, a miner, a monk. Skilled hands were scarce in a country forever at war, and lords competed to attract artisans to their domains with grants of land, tax exemptions and protection.',
-      'The Japanese ideal of the shokunin, a craftsman who devotes a lifetime to perfecting a single skill, took shape in this period and has never quite gone away.',
+      'The word itself is old: medieval picture scrolls already set smiths, carpenters and fishermen against one another in poetry contests. The ideal it carries today, of a craftsman who devotes a lifetime to perfecting a single skill, is harder to date, but it has never quite gone away.',
     ],
   },
   [U.packHorse]: {
@@ -240,15 +240,15 @@ export const UNIT_HISTORY: Readonly<Record<UnitTypeId, History>> = {
   [U.musketeer]: {
     term: 'teppō ashigaru',
     text: [
-      'In 1543 a Chinese junk carrying Portuguese traders was blown ashore on the island of Tanegashima. The local lord bought two of their matchlock guns, and ordered his smiths to copy them. Within a few decades Japanese gunsmiths were making them by the tens of thousands, and the gun was changing the face of Japanese war.',
-      'At the battle of Nagashino in 1575, Oda Nobunaga and Tokugawa Ieyasu placed their gunners behind a wooden palisade and broke the charges of the famous Takeda cavalry. How exactly the guns were fired that day is still argued over by historians, but nobody disputes the result. A peasant with a gun could now kill the finest warrior in the land, and the warriors did not enjoy the news.',
+      'In 1543 a Chinese junk carrying Portuguese traders was blown ashore on the island of Tanegashima. The local lord bought two of their matchlock guns, and ordered his smiths to copy them. Within a few decades guns were being made in quantity at Sakai, Kunitomo and Negoro; by the 1590s Japanese armies carried them in the tens of thousands, and the gun had changed the face of Japanese war.',
+      'At the battle of Nagashino in 1575, Oda Nobunaga and Tokugawa Ieyasu placed their gunners behind a wooden palisade and broke the repeated assaults of Takeda Katsuyori’s army. How many guns there were, how they were fired and how many of the Takeda charged on horseback are all still argued over by historians, but nobody disputes the result. A peasant with a gun could now kill the finest warrior in the land, and the warriors did not enjoy the news.',
     ],
   },
   [U.samurai]: {
     term: 'bushi',
     text: [
-      'The samurai were the warrior class of Japan: mounted, armoured, trained from childhood in the arts of war and bound to their lord by ties of loyalty and service. In return for that service they received a stipend, reckoned in rice, which had to be paid in peace as in war.',
-      'This made the samurai a lord’s most prized asset and his most expensive one. A household had to feed, house, horse and equip its warriors for life, whether there was a war that year or not. In the Sengoku period there usually was.',
+      'The samurai were the warrior class of Japan: mounted, armoured, trained from childhood in the arts of war and bound to their lord by ties of loyalty and service. In return for that service they received land, or the income of it, and the size of a warrior’s holding set how many men, horses and weapons he had to bring to his lord’s wars.',
+      'This made the samurai a lord’s most prized asset and his most expensive one. Every field granted to a retainer was a field whose harvest no longer came to the lord, and the grant had to be kept up whether there was a war that year or not. In the Sengoku period there usually was.',
     ],
   },
 };
@@ -263,7 +263,7 @@ export const GOOD_HISTORY: Readonly<Record<GoodId, History>> = {
   [G.stone]: {
     term: 'ishi',
     text: [
-      'Stone came late to Japanese building. For most of the medieval period it was used for foundations, garden lanterns and little else, until the castle builders of the late sixteenth century discovered what massive stone bases could do for a fortress. Thereafter the demand for stone, and for the men who could stack it, was insatiable.',
+      'Stone came late to Japanese building. For most of the medieval period it served for foundations, lanterns, gravestones and the retaining walls of temples, until the castle builders of the late sixteenth century discovered what massive stone bases could do for a fortress. Thereafter the demand for stone, and for the men who could stack it, was insatiable.',
     ],
   },
   [G.charcoal]: {
@@ -281,7 +281,7 @@ export const GOOD_HISTORY: Readonly<Record<GoodId, History>> = {
   [G.rice]: {
     term: 'kome',
     text: [
-      'Rice was food, wages and tax at once. Samurai were paid in it, lords were ranked by it, and taxes were assessed in it. A good harvest meant a domain could feed its people, pay its warriors and make war on its neighbours; a bad one could undo a lord without a single battle being fought.',
+      'Rice was food, wages and tax at once. By the end of the period lords were ranked by it, warriors’ fiefs and stipends were measured in it, and taxes were assessed in it. A good harvest meant a domain could feed its people, pay its warriors and make war on its neighbours; a bad one could undo a lord without a single battle being fought.',
     ],
   },
   [G.straw]: {
@@ -311,7 +311,7 @@ export const GOOD_HISTORY: Readonly<Record<GoodId, History>> = {
   [G.pigIron]: {
     term: 'zuku',
     text: [
-      'Pig iron, high in carbon, hard and brittle, was the humbler product of the tatara. It could not make a sword, but it could be cast into pots and worked into the tools, nails and fittings that the country used in vast quantities.',
+      'Pig iron, high in carbon, hard and brittle, was the humbler product of the tatara. It could not make a sword, but it could be cast into pots and kettles, or refined at the forge into the softer iron of the tools, nails and fittings that the country used in vast quantities.',
     ],
   },
   [G.steel]: {
@@ -341,7 +341,7 @@ export const GOOD_HISTORY: Readonly<Record<GoodId, History>> = {
   [G.sickle]: {
     term: 'kama',
     text: [
-      'The sickle cut the rice at harvest and the tea in spring. It also armed many a peasant uprising, for when farmers took up weapons they generally took up the ones they already had.',
+      'The sickle cut the rice at harvest and the grass and brush that farmers gathered on the hills for fodder and fertiliser. It also armed many a peasant uprising, for when farmers took up weapons they generally took up the ones they already had.',
     ],
   },
   [G.net]: {
@@ -359,7 +359,7 @@ export const GOOD_HISTORY: Readonly<Record<GoodId, History>> = {
   [G.spear]: {
     term: 'yari',
     text: [
-      'Cheap to make, easy to train with and deadly in disciplined ranks, the spear displaced the bow and the sword as the principal weapon of the Sengoku battlefield. A samurai’s reputation might rest on his sword, but most of the period’s battles were decided by spears.',
+      'Cheap to make, easy to train with and deadly in disciplined ranks, the spear became the principal weapon of the foot soldier. A samurai’s reputation might rest on his sword, but the wound records of the period tell another story: guns and arrows did most of the damage, spears came next, and swords did less than any of them.',
     ],
   },
   [G.armour]: {
@@ -395,7 +395,7 @@ export const GOOD_HISTORY: Readonly<Record<GoodId, History>> = {
   [G.saltpetre]: {
     term: 'enshō',
     text: [
-      'The one ingredient of gunpowder that Japan could not easily produce at home. For years it came by sea from the south, at a price the merchants set, until the villages of Gokayama learned to make it themselves from fermented soil, a process best described from a distance.',
+      'The one ingredient of gunpowder that Japan could not easily produce at home. For years most of it came by sea from the south, at a price the merchants set. The villages of Gokayama learned to make it at home from fermented soil, a process best described from a distance.',
     ],
   },
   [G.gunpowder]: {
@@ -413,7 +413,7 @@ export const GOOD_HISTORY: Readonly<Record<GoodId, History>> = {
   [G.coin]: {
     term: 'zeni',
     text: [
-      'Japan minted almost no coins of its own in this period, and relied instead on copper coins imported from China, strung on cords through their square holes. Worn, broken and counterfeit coins circulated alongside good ones, and merchants grew so particular about which they would accept that lords had to issue laws ordering them to take the bad with the good.',
+      'Japan minted almost no coins of its own in this period, and relied instead on copper coins imported from China, strung on cords through their square holes. Worn, broken and counterfeit coins circulated alongside good ones, and merchants grew so particular about which they would accept that lords had to issue laws, the erizeni-rei, setting which coins might be refused and in what proportion the bad had to be taken with the good.',
     ],
   },
 };
