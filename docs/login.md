@@ -58,6 +58,16 @@ CREATE TABLE names (
   held_until INTEGER                      -- NULL for the current name
 );
 
+-- Relay sockets still to be closed, written in the same batch that ends a
+-- session (sign-out) or an account (deletion), and deleted only once the
+-- relay confirms the close. The cron pass retries whatever is left.
+CREATE TABLE revocations (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL,               -- no foreign key: it outlives the user row
+  session    TEXT,                        -- the session's token_hash, or NULL for all
+  created_at INTEGER NOT NULL
+);
+
 -- A first Google sign-in that has not chosen a name yet. The user row is made
 -- only when the name is, so every user has one. Rows expire after 30 min.
 CREATE TABLE signups (
@@ -129,6 +139,14 @@ address or the Google name.
 
 ## Signing in with Google
 
+**The service worker steps aside.** Today `src/app/sw.js` answers every
+page navigation with the cached app shell. `/auth/*` navigations must
+reach the Worker, so the worker's fetch handler returns early for
+`/auth/` paths, as it already does for `/art/`, and never caches them. The
+name form after a first sign-in is an ordinary page of the app (the callback
+redirects to `/?signup`), and `/api/*` calls are plain fetches that also
+pass through uncached.
+
 Server-side OAuth 2.0 authorization-code flow with PKCE, all in the Worker:
 
 1. **`GET /auth/google?return=/path`** makes a random `state` and PKCE
@@ -191,7 +209,9 @@ device".)
 One small module, the active-account store, owns this choice: it knows
 which account is active (or none) and hands every storage user its key
 prefix and OPFS directories. The settings modules, campaign progress, the
-save and replay stores, the seat stash, and the short-lived stores (the
+save and replay stores, the map editor's drafts and slots
+(`serf-editor-draft`, `serf-editor-maps`, `serf-editor-draft-slot` in
+`src/editor/storage.ts`), the seat stash, and the short-lived stores (the
 `serf-load-pending` sessionStorage handoff and the `replay-scratch` OPFS
 directory) all go through it instead of naming fixed keys. A switch also
 clears the short-lived stores, so a world carried across a reload never
@@ -200,10 +220,15 @@ lands in the next account.
 Signing in and signing out reload the page, so every module starts fresh
 from the new account's data and no live value from the old one survives.
 The session cookie is shared by every tab, so the switch is broadcast on a
-`BroadcastChannel` and every other open tab reloads too. As a second guard,
-the sync module asks `GET /api/me` before each sync and stops if the
-account there is not the owner of its local store; so a tab that missed the
-broadcast still never uploads one account's data under another's session.
+`BroadcastChannel` and every other open tab reloads too.
+
+The real guard is on the server. Every sync request, reading or writing,
+carries an `X-Account` header naming the account that owns the local store
+it came from. The server compares it with the account of the session cookie
+on that same request and refuses it (409) if they differ; the client then
+stops syncing and reloads. So a tab that missed the broadcast, or raced a
+sign-in in another tab, can never send one account's data under another's
+session, because the check and the write are the same request.
 
 The relay's rejoin token (`sengoku-seat`, `src/net/lobbyClient.ts`) is
 account data too: it lives under the same prefix, so one account never sees
@@ -359,18 +384,26 @@ reach R2 and deleting many R2 objects can stop partway.
 1. **`DELETE /api/me`** does the quick part in one D1 batch: it sets
    `deleted_at` and deletes the account's credentials and sessions, so the
    player is signed out everywhere and no new socket can open as them. It
-   keeps the display name for now. It then asks the lobby to close every
+   keeps the display name for now, and in the same batch writes a
+   `revocations` row for the account. It then asks the lobby to close every
    relay socket of that account, in the lobby and in any room it sits in;
    each seat is left as a disconnected guest. When the lobby confirms, it
-   sets `sockets_closed_at` and only then frees the name (deletes its rows
+   deletes the `revocations` row, sets `sockets_closed_at` and only then
+   frees the name (deletes its rows
    in `names`). The player sees the account as gone. If the close fails or
    times out, the request still answers, and the cron pass below retries the
    close until it is confirmed; the name stays taken until then. So no open
-   socket can go on under a name someone else has taken. Signing out closes
-   that session's sockets the same way, retried on its next attempt.
-2. **A cron trigger** finds users with `deleted_at` set. If
-   `sockets_closed_at` is not set, it retries the socket close and frees
-   the name once it succeeds. It also waits for
+   socket can go on under a name someone else has taken.
+
+   **Signing out** works the same way: one batch deletes the session row and
+   writes a `revocations` row for that session; the lobby closes the
+   session's sockets; the row is deleted when the close is confirmed. A
+   failed close is never lost, because the row is durable and the cron pass
+   retries it.
+2. **A cron trigger** retries every `revocations` row left over, deleting
+   each once the relay confirms. It finds users with `deleted_at` set; if
+   `sockets_closed_at` is not set and their revocation is confirmed, it sets
+   it and frees the name. It also waits for
    their uploads to settle: no new upload can start (step 1 of an upload
    refuses a deleted user, and the sessions are gone), and it moves on only
    when no row is `uploading`. An upload cut short after the hour is dropped
