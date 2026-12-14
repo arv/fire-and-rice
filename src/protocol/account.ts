@@ -18,6 +18,8 @@ export interface SignedIn {
   signedIn: true;
   id: string;
   name: string;
+  /** Where on this site the player's picture is, when they have one. */
+  avatar?: string;
 }
 
 /** POST /api/signup, when the account is made: where to land now. */

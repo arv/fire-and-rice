@@ -6,7 +6,7 @@ import {
   finishGoogle,
   safeReturn,
   startGoogle,
-  subjectOf,
+  identityOf,
 } from './google.ts';
 import {base64url} from './session.ts';
 
@@ -29,6 +29,7 @@ const GOOD = {
   exp: NOW / 1000 + 3600,
   email: 'never@stored.example',
   name: 'Never Stored',
+  picture: 'https://lh3.googleusercontent.com/a/ACg8ocK=s96-c',
 };
 
 /** The first leg, as a browser would go through it: Google's address and
@@ -62,14 +63,14 @@ function google(body: unknown, status = 200): typeof fetch {
 }
 
 describe('GET /auth/google', () => {
-  it('sends the player to Google for openid only, with S256 PKCE', async () => {
+  it('sends the player to Google for openid and profile, with S256 PKCE', async () => {
     const {to, cookie} = await start();
     expect(`${to.origin}${to.pathname}`).toBe(GOOGLE_AUTH_URL);
     const q = to.searchParams;
     expect(q.get('client_id')).toBe(CLIENT.clientId);
     expect(q.get('redirect_uri')).toBe(`${ORIGIN}/auth/google/callback`);
     expect(q.get('response_type')).toBe('code');
-    expect(q.get('scope')).toBe('openid');
+    expect(q.get('scope')).toBe('openid profile');
     expect(q.get('code_challenge_method')).toBe('S256');
     expect(q.get('state')).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(cookie.startsWith(`${OAUTH_COOKIE}=`)).toBe(true);
@@ -159,9 +160,11 @@ describe('GET /auth/google/callback', () => {
       NOW,
       fetchFn,
     );
+    // Of the profile, only the picture: the name and address are not read.
     expect(done).toEqual({
       ok: true,
       sub: GOOD.sub,
+      picture: GOOD.picture,
       returnTo: '/?mp=ABCD#multiplayer',
     });
     const [url, init] = vi.mocked(fetchFn).mock.calls[0]!;
@@ -283,30 +286,39 @@ describe('GET /auth/google/callback', () => {
   });
 });
 
-describe('subjectOf', () => {
+describe('identityOf', () => {
+  const ID = {sub: GOOD.sub, picture: GOOD.picture};
+
   it('takes both spellings of Google’s issuer', () => {
-    expect(subjectOf(idToken(GOOD), CLIENT.clientId, NOW)).toBe(GOOD.sub);
+    expect(identityOf(idToken(GOOD), CLIENT.clientId, NOW)).toEqual(ID);
     expect(
-      subjectOf(
+      identityOf(
         idToken({...GOOD, iss: 'accounts.google.com'}),
         CLIENT.clientId,
         NOW,
       ),
-    ).toBe(GOOD.sub);
+    ).toEqual(ID);
+  });
+
+  it('reads no picture where there is none to read', () => {
+    for (const picture of [undefined, '', 42, null])
+      expect(
+        identityOf(idToken({...GOOD, picture}), CLIENT.clientId, NOW),
+      ).toEqual({sub: GOOD.sub});
   });
 
   it('refuses an audience list, a missing expiry and garbage', () => {
     expect(
-      subjectOf(
+      identityOf(
         idToken({...GOOD, aud: [CLIENT.clientId]}),
         CLIENT.clientId,
         NOW,
       ),
     ).toEqual({error: 'id token for another client'});
     expect(
-      subjectOf(idToken({...GOOD, exp: undefined}), CLIENT.clientId, NOW),
+      identityOf(idToken({...GOOD, exp: undefined}), CLIENT.clientId, NOW),
     ).toEqual({error: 'id token expired'});
-    expect(subjectOf('not-a-jwt', CLIENT.clientId, NOW)).toEqual({
+    expect(identityOf('not-a-jwt', CLIENT.clientId, NOW)).toEqual({
       error: 'unreadable id token',
     });
   });

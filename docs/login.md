@@ -76,7 +76,17 @@ CREATE TABLE signups (
   kind       TEXT NOT NULL,               -- 'google'
   subject    TEXT NOT NULL,               -- Google `sub`
   return_to  TEXT NOT NULL,               -- the validated path to land on afterwards
-  expires_at INTEGER NOT NULL
+  expires_at INTEGER NOT NULL,
+  picture    TEXT                         -- Google's picture URL, until the name is chosen (0002)
+);
+
+-- The player's picture, copied from Google at sign-in (0002); see "The picture".
+CREATE TABLE avatars (
+  user_id    TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  type       TEXT NOT NULL,               -- image/jpeg | image/png | image/webp
+  data       TEXT NOT NULL,               -- the bytes, base64; at most 32 KB of them
+  hash       TEXT NOT NULL,               -- of the bytes: the version in its URL
+  updated_at INTEGER NOT NULL
 );
 
 -- One row per way to sign in: a Google identity now, passkeys later.
@@ -136,8 +146,8 @@ CREATE TABLE files (
 );
 ```
 
-Only Google's `sub` (a stable account number) is stored, not the email
-address or the Google name.
+Of the Google account only its `sub` (a stable account number) and its
+picture are stored, never the email address or the Google name.
 
 ## Signing in with Google
 
@@ -168,7 +178,8 @@ Server-side OAuth 2.0 authorization-code flow with PKCE, all in the Worker:
 
 1. **`GET /auth/google?return=/path`** makes a random `state` and PKCE
    verifier and keeps them, with the return path, in a 10-minute
-   `__Host-oauth` cookie, then redirects to Google asking only for `openid`. The
+   `__Host-oauth` cookie, then redirects to Google asking for `openid profile`
+   (`profile` only for the picture; the name it also brings is never read). The
    return path is checked here: it must start with a single `/` (not `//` or
    `/\`), and anything else becomes `/`. The callback never reads a return
    address from its own query or from `Referer`, so it cannot be turned into
@@ -190,7 +201,8 @@ Server-side OAuth 2.0 authorization-code flow with PKCE, all in the Worker:
    credential and a session in one D1 batch, deletes the `signups` row and
    lands on the return path. If the name was just taken, nothing is written
    and the form says so. A sign-up abandoned at the form simply expires.
-5. **`GET /api/me`** answers `{signedIn: false}` or the account summary.
+5. **`GET /api/me`** answers `{signedIn: false}` or the account summary,
+   with `avatar`, the picture's address, when there is one.
    **`POST /auth/logout`** deletes the session row and clears the cookie.
 
 All three cookies (`__Host-session`, `__Host-oauth`, `__Host-signup`) are
@@ -201,11 +213,35 @@ deleted when used. The session lasts 90 days, renewed when used. Every state-cha
 must carry an `Origin` header that matches the site, which with
 `SameSite=Lax` blocks cross-site forgery.
 
+### The picture
+
+The ID token carries `picture`, an address on `*.googleusercontent.com`,
+once the `profile` scope is asked for. The page never loads it from Google:
+it is cross-origin isolated (COEP `require-corp`), which a hot-linked image
+may fail, and every view of the menu would tell Google. So the Worker copies
+it (`server/worker/avatar.ts`):
+
+- **When.** At every sign-in of an existing account, and once a first
+  sign-in has chosen its name (until then the address waits on the
+  `signups` row, which goes when the account is made or expires). No
+  picture in the token deletes the stored one; a fetch that fails keeps it.
+- **What.** Only an https address on Google's picture host is fetched,
+  asked for at 96 px (`=s96-c`), within 3 seconds, and kept only if it is
+  JPEG, PNG or WebP of at most 32 KB, counted as it streams.
+- **Served** at **`GET /api/me/avatar?v=<hash>`**, the signed-in player's
+  own picture only (401 signed out, 404 none), with
+  `Cross-Origin-Resource-Policy: same-origin` and `nosniff`. The version is
+  a hash of the bytes, so the address with the current version is
+  `private, max-age=31536000, immutable`; any other is `no-cache`.
+- **No picture**, or one that will not load: the start screen's account
+  button shows its person glyph, which lies under the picture.
+
 Google setup (done once, by Erik): a Google Cloud OAuth client of type
 "Web application" with redirect URIs
 `https://fireandrice.app/auth/google/callback` and
 `http://localhost:8787/auth/google/callback`. The client ID goes in the
-Worker config; the client secret is a Worker secret.
+Worker config; the client secret is a Worker secret. The OAuth consent
+screen lists the `openid` and `profile` scopes (both non-sensitive).
 
 ## Syncing
 
@@ -437,7 +473,8 @@ Deleting an account is a job, not one request, because D1's cascade cannot
 reach R2 and deleting many R2 objects can stop partway.
 
 1. **`DELETE /api/me`** does the quick part in one D1 batch: it sets
-   `deleted_at` and deletes the account's credentials and sessions, so the
+   `deleted_at` and deletes the account's credentials, sessions and picture
+   (`avatars`), so the
    player is signed out everywhere and no new socket can open as them. It
    keeps the display name for now, and in the same batch writes a
    `revocations` row for the account. It then asks the lobby to close every
@@ -492,7 +529,8 @@ Each step ships on its own and leaves signed-out play untouched.
 ## Settled details
 
 - **No email address is stored.** Only Google's `sub` identifies the
-  Google credential; "Signed in as …" shows the display name. Email can be
+  Google credential; "Signed in as …" shows the display name. The picture
+  is the one other thing kept of the Google profile. Email can be
   added later if support ever needs it.
 - **One host.** Once login ships, page loads on
   `fire-and-rice.erik-arvidsson.workers.dev` redirect (301, path and query

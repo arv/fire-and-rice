@@ -89,6 +89,8 @@ export async function createSession(
 export interface Session {
   userId: string;
   name: string;
+  /** The version of the user's picture (avatar.ts), or null for none. */
+  avatar: string | null;
   /** The SHA-256 of the cookie's token: the session's key. */
   tokenHash: string;
   /** When it runs out, unless renewed. */
@@ -114,11 +116,19 @@ export async function readSession(
   const hash = await hashToken(token);
   const row = await db
     .prepare(
-      `SELECT s.user_id AS userId, s.expires_at AS expiresAt, u.display_name AS name
-       FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`,
+      `SELECT s.user_id AS userId, s.expires_at AS expiresAt, u.display_name AS name,
+              a.hash AS avatar
+       FROM sessions s JOIN users u ON u.id = s.user_id
+       LEFT JOIN avatars a ON a.user_id = s.user_id
+       WHERE s.token_hash = ?`,
     )
     .bind(hash)
-    .first<{userId: string; expiresAt: number; name: string}>();
+    .first<{
+      userId: string;
+      expiresAt: number;
+      name: string;
+      avatar: string | null;
+    }>();
   if (!row) return null;
   if (row.expiresAt <= now) {
     await deleteSession(db, hash);
@@ -134,6 +144,7 @@ export async function readSession(
   return {
     userId: row.userId,
     name: row.name,
+    avatar: row.avatar,
     tokenHash: hash,
     expiresMs: renewed ? now + SESSION_MS : row.expiresAt,
     renewed,
