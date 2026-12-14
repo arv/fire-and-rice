@@ -39,20 +39,35 @@ describe('keys', () => {
   });
 });
 
+const SRC = new URL('../', import.meta.url);
+
 /** The .ts and .tsx files under src, but tests, as paths from src. */
 function sources(): string[] {
   return readdirSync(SRC, {recursive: true, encoding: 'utf8'}).filter(
     f => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f),
   );
 }
-const SRC = new URL('../', import.meta.url);
 
-it('is the only place a shortcut is spelled for one keyboard', () => {
-  // A shortcut is written as on a PC, with Mod for Ctrl or ⌘, so that a Mac
-  // and a PC each see only their own keys.
-  const spelled = /shortcut:\s*['`"][^'`"]*(?:[⌃⌥⇧⌘↩]|Ctrl\/)/;
-  const offenders = sources().filter(f =>
-    spelled.test(readFileSync(new URL(f, SRC), 'utf8')),
-  );
-  expect(offenders).toEqual([]);
+describe('a shortcut in the UI', () => {
+  // A shortcut is written as on a PC, with Mod for Ctrl or ⌘, and keys()
+  // spells it, so that a Mac and a PC each see only their own keys.
+  it.each([
+    [
+      'keycap spelled for one keyboard',
+      /shortcut:\s*['`"][^'`"]*(?:[⌃⌥⇧⌘↩]|Ctrl\/)/,
+    ],
+    [
+      '<kbd> that names a modifier itself',
+      /<kbd>\s*(?:Ctrl|Alt|Cmd|Option|[⌃⌥⇧⌘])/,
+    ],
+    [
+      'words that name Ctrl or Alt without keys()',
+      /text:\s*['`"][^'`"]*\b(?:Ctrl|Alt)\+/,
+    ],
+  ])('has no %s', (_, spelled) => {
+    const offenders = sources().filter(f =>
+      spelled.test(readFileSync(new URL(f, SRC), 'utf8')),
+    );
+    expect(offenders).toEqual([]);
+  });
 });
