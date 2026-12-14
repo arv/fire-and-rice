@@ -353,6 +353,30 @@ describe('another account', () => {
   });
 });
 
+describe('signed out', () => {
+  it('stops syncing on a 401 and leaves the reload to the page', async () => {
+    vi.useFakeTimers();
+    const server = new Server();
+    const p = await page(server);
+    const signedOut = vi.fn();
+    p.sync.startSync({signedOut});
+    await vi.advanceTimersByTimeAsync(0);
+    server.status = 401;
+    p.view.changeViewSettings({look: 'print'});
+    await vi.advanceTimersByTimeAsync(p.sync.SYNC_AFTER_MS);
+    expect(signedOut).toHaveBeenCalledOnce();
+    expect(p.reload).not.toHaveBeenCalled();
+    // Nothing more is sent, and what changed stays owed to the account.
+    const sent = server.asked.length;
+    server.status = null;
+    p.view.changeViewSettings({showFps: true});
+    await vi.advanceTimersByTimeAsync(p.sync.RETRY_MAX_MS);
+    expect(server.asked.length).toBe(sent);
+    expect(signedOut).toHaveBeenCalledOnce();
+    expect(p.store.dirtySettings()).toEqual([VIEW]);
+  });
+});
+
 describe('another tab of this browser', () => {
   /** Two tabs over one browser's storage, as `active`. */
   async function tabs(active: string | null = 'k1') {

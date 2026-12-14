@@ -12,9 +12,11 @@
  * made offline is never undone by the pull that follows it.
  *
  * Every request names the account whose local store it came from. Where the
- * server's session is another account (another tab signed in or out), it
- * refuses, and this page stops syncing and reloads as whoever is signed in
- * now. A guest never syncs.
+ * server's session is another account (another tab signed in), it refuses
+ * (409), and this page stops syncing and reloads as whoever is signed in
+ * now. Where there is no session any more (401), it stops too, and the page
+ * reloads as the guest once that loses nothing (startSync). A guest never
+ * syncs.
  */
 import {
   ACCOUNT_HEADER,
@@ -53,6 +55,8 @@ export type SyncResult = 'done' | 'failed' | 'stopped';
 const REFUSED = new Set([400, 404, 413]);
 
 class Stop extends Error {}
+/** The session is gone (401), not another account's. */
+class SignedOut extends Stop {}
 class Retry extends Error {}
 
 /** Send one request as `account`'s store. Throws Stop where the session is
@@ -70,7 +74,8 @@ async function ask(
   } catch {
     throw new Retry();
   }
-  if (res.status === 409 || res.status === 401) throw new Stop();
+  if (res.status === 401) throw new SignedOut();
+  if (res.status === 409) throw new Stop();
   if (!res.ok && !REFUSED.has(res.status)) throw new Retry();
   return res;
 }
@@ -110,6 +115,8 @@ async function syncAs(account: string): Promise<void> {
 }
 
 let stopped = false;
+/** What a signed-out sync does: by default reload, as the guest. */
+let onSignedOut = (): void => location.reload();
 let running: Promise<SyncResult> | null = null;
 let again = false;
 
@@ -132,7 +139,8 @@ export function syncNow(): Promise<SyncResult> {
     } catch (err) {
       if (!(err instanceof Stop)) return 'failed';
       stopped = true;
-      location.reload();
+      if (err instanceof SignedOut) onSignedOut();
+      else location.reload();
       return 'stopped';
     } finally {
       running = null;
@@ -148,9 +156,15 @@ export function syncNow(): Promise<SyncResult> {
  * whenever the device comes back online. Where a sync fails, it is tried
  * again later, waiting longer after each failure in a row. Answers how to
  * stop.
+ *
+ * Where the server says no one is signed in any more, syncing stops and
+ * `signedOut` runs in place of the reload: the page may hold what a reload
+ * would lose (a match), and so reload when it no longer does. What changed
+ * meanwhile stays owed to the account, for when it signs in again.
  */
-export function startSync(): () => void {
+export function startSync(opts: {signedOut?: () => void} = {}): () => void {
   if (activeAccountId() === null) return () => {};
+  if (opts.signedOut) onSignedOut = opts.signedOut;
   let started = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;

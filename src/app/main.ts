@@ -105,6 +105,21 @@ function screenKey(): string {
 /** What is on the page right now; see app/screen.ts. */
 let current: Screen | null = null;
 
+/** Whether the screen `key` names holds what a reload would lose: a match
+ * in play, or the editor's work. */
+function holdsWork(key: string): boolean {
+  return key === 'editor' || key.startsWith('match:');
+}
+
+/** The sync found the player signed out while the page held work: the
+ * reload that makes the page the guest's waits until it holds none. */
+let reloadOwed = false;
+
+function reloadWhenFree(): void {
+  if (current && holdsWork(current.key)) reloadOwed = true;
+  else location.reload();
+}
+
 /** The match's chunk, once the menu has fetched it. */
 let matchChunk: typeof import('./matchScreen') | undefined;
 
@@ -169,6 +184,10 @@ async function route(opts: {force?: boolean} = {}): Promise<void> {
   // Whatever went wrong belongs to the screen being left behind.
   clearFatal();
   const key = screenKey();
+  if (reloadOwed && !holdsWork(key)) {
+    location.reload();
+    return;
+  }
   // The same screen asking for itself is the menu moving its own address
   // bar, and tearing it down and rebuilding it would be visible. `force`
   // is how the two genuine exceptions say so: Play again and Watch again
@@ -524,7 +543,7 @@ async function boot(): Promise<void> {
   void activeAccount().catch(() => undefined);
   if (activeAccountId() !== null)
     void import('../net/sync').then(
-      sync => sync.startSync(),
+      sync => sync.startSync({signedOut: reloadWhenFree}),
       () => undefined,
     );
   startRouter(routeSafely);
