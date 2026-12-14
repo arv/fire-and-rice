@@ -459,7 +459,14 @@ export function UnitPage(props: {id: UnitTypeId}): JSX.Element {
       </Show>
       <Facts
         facts={[
-          {label: 'Hit points', value: String(def.hp)},
+          {
+            label: 'Hit points',
+            // Nobody may strike a boat (mayStrike), whatever its def says.
+            value:
+              props.id === U.boat
+                ? 'none: it cannot be harmed'
+                : String(def.hp),
+          },
           def.damage > 0 && {
             label: 'Damage',
             value: `${def.damage} every ${fmtTicks(def.attackTicks)} (${Number((damagePerMinute(props.id) / 60).toFixed(1))} a second)`,

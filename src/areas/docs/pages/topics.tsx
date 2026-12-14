@@ -645,7 +645,8 @@ function WarPage(): JSX.Element {
           {SAKE_MAX_RANK_WITH_CASTLE} for ashigaru and musketeers while a castle
           is held. A ceremony at a <BuildingLink lower id={B.teaHouse} /> raises
           a samurai of rank {CEREMONY_MIN_RANK} to {CEREMONY_MAX_RANK - 1} in
-          the nearest garrison that has one, one more. With{' '}
+          the nearest garrison that has one, one more. Neither raises anyone
+          while rice is owed. With{' '}
           <DocLink href={topicHref('upgrades', 'foldedSteel')}>
             folded steel
           </DocLink>

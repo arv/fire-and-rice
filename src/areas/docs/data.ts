@@ -209,7 +209,7 @@ function buildUses(): Map<GoodId, Use[]> {
   push(map, Good.sake, {
     kind: 'rule',
     topic: 'war',
-    words: `Brought to a garrison, it raises a soldier one rank, up to rank ${SAKE_MAX_RANK} (higher for ashigaru and musketeers with a castle).`,
+    words: `Brought to a garrison, it raises a soldier one rank, up to rank ${SAKE_MAX_RANK} (higher for ashigaru and musketeers with a castle), but not while rice is owed.`,
   });
   push(map, Good.gunpowder, {
     kind: 'rule',
