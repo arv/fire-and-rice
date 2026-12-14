@@ -122,6 +122,11 @@ export class Diorama {
     try {
       await view.ready;
     } catch (error) {
+      // The page was left while this view was coming: the canvas, and the
+      // view if it was handed on, are the newer page's now, and that page
+      // finds out for itself whether the art will draw. The view is not
+      // disposed here: that would lose the context of the canvas they share.
+      if (turn !== this.#turn) return;
       console.warn('The guide’s pictures cannot be drawn:', error);
       this.#broken = true;
       if (this.#showing?.view === view) {
