@@ -64,7 +64,7 @@ CREATE TABLE names (
 CREATE TABLE revocations (
   id         TEXT PRIMARY KEY,
   user_id    TEXT NOT NULL,               -- no foreign key: it outlives the user row
-  session    TEXT,                        -- the session's token_hash, or NULL for all
+  session    TEXT,                        -- sessions.id, or NULL for every session of the user
   created_at INTEGER NOT NULL
 );
 
@@ -93,6 +93,7 @@ CREATE TABLE credentials (
 -- The cookie holds a random token; only its SHA-256 is stored.
 CREATE TABLE sessions (
   token_hash   TEXT PRIMARY KEY,
+  id           TEXT NOT NULL UNIQUE,      -- random, not secret: names the session to the relay
   user_id      TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   created_at   INTEGER NOT NULL,
   expires_at   INTEGER NOT NULL
@@ -225,6 +226,16 @@ directory) all go through it instead of naming fixed keys. A switch also
 clears the short-lived stores, so a world carried across a reload never
 lands in the next account.
 
+**Boot knows the account before anything reads storage.** The settings
+modules read localStorage as soon as they load, before `/api/me` could
+answer. So the active account is also kept in a plain localStorage key,
+`active-account` (the user id, or absent for a guest), written at sign-in
+and cleared at sign-out. The page's entry module reads it synchronously and
+sets up the active-account store before it imports any module that touches
+storage. `/api/me` then confirms it; if the server's account differs (the
+session expired, or another tab switched), the entry clears or rewrites the
+key and reloads before anything is synced.
+
 Signing in and signing out reload the page, so every module starts fresh
 from the new account's data and no live value from the old one survives.
 The session cookie is shared by every tab, so the switch is broadcast on a
@@ -296,7 +307,9 @@ an account's seat).
 `files` row is the record of every byte in R2, and it is written before the
 bytes, so R2 never holds an object D1 does not know about:
 
-0. **Check the request.** The declared size must be a whole number from 1
+0. **Check the request.** `kind` must be `save` or `replay` and `id` a
+   lowercase UUID, on every file route (list, download, upload, delete);
+   anything else answers 404 before D1 or R2 is touched. The declared size must be a whole number from 1
    to 500 MB, and the hash 64 hex digits; anything else is refused before D1
    is touched. An account may hold at most 2,000 rows of each kind,
    tombstones included, and uploads are rate-limited per account, so tiny
@@ -350,6 +363,20 @@ another site cannot open a relay socket as a signed-in player. The lobby
 then reads the cookie once, when the socket opens, and knows which account sits in each seat without the client sending
 anything new. `LobbySeat` gains a `name`: the player's display name, or none
 for a guest, whom the lobby shows as "Guest".
+
+Each socket is tied to the session that opened it: the Worker passes the
+session's non-secret `sessions.id` and the user id to the lobby with the
+upgrade, and the lobby passes them on when it hands a seat to a room. So the
+relay can close one session's sockets (sign-out on one device) or all of an
+account's (deletion), without touching the account's other devices.
+
+The lobby keeps a durable index, in its own Durable Object storage, from
+session id and user id to the rooms where it seated them, written when it
+seats a player and cleared when the room ends. Closing is a fan-out: the
+lobby closes its own matching sockets, sends a close call to each room in
+the index, and confirms only when every room has confirmed. A room that has
+ended counts as confirmed. A room also refuses a `rejoin` whose session no
+longer exists in D1, so a socket that missed a close cannot come back.
 
 ## Display names
 
