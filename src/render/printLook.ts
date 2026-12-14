@@ -21,6 +21,7 @@
  * off none of this runs and no shader differs.
  */
 import * as THREE from 'three';
+import {compileAsync} from './compileAsync.ts';
 import {
   SCREEN_GRADE_APPLY,
   SCREEN_GRADE_HEAD,
@@ -493,8 +494,8 @@ interface Line {
   hull: THREE.Mesh;
   /** Drawn only while the eye is near (a crowd's lines are cut first). */
   crowd: boolean;
-  /** Settles once its program is compiled: three asks after a material until
-   * then, and one disposed before would throw. */
+  /** Settles once its program is compiled, or gone with a lost context
+   * (compileAsync.ts); the line is disposed only then. */
   compiled: Promise<unknown>;
 }
 
@@ -732,7 +733,7 @@ export function printLook(init: PrintLookInit): PrintLook {
       hull: mesh,
       crowd: far,
       // Compiled as it appears, side by side, not at its first frame.
-      compiled: renderer.compileAsync(mesh, camera, scene).catch(() => {}),
+      compiled: compileAsync(renderer, mesh, camera, scene),
     });
   };
 

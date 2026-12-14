@@ -4,6 +4,22 @@ import {ForgeFire} from './art/forgeFire.ts';
 import type {Fog} from './fog.ts';
 import {printLook} from './printLook.ts';
 
+/** What a renderer offers compileAsync.ts: the materials it compiles, and
+ * their programs, ready at once or once `ready` says so. */
+function compiling(ready: () => boolean = () => true) {
+  return {
+    compile: (object: THREE.Object3D) => {
+      const materials = new Set<THREE.Material>();
+      object.traverse(o => {
+        if (o instanceof THREE.Mesh)
+          materials.add(o.material as THREE.Material);
+      });
+      return materials;
+    },
+    properties: {get: () => ({currentProgram: {isReady: ready}})},
+  };
+}
+
 /** A scene with one plain material, as the art kit's are. */
 function stage() {
   const scene = new THREE.Scene();
@@ -14,7 +30,7 @@ function stage() {
     printLook({
       scene,
       renderer: {
-        compileAsync: () => Promise.resolve(),
+        ...compiling(),
       } as unknown as THREE.WebGLRenderer,
       camera: new THREE.PerspectiveCamera(),
       mode,
@@ -82,7 +98,7 @@ describe('printLook', () => {
     const look = printLook({
       scene,
       renderer: {
-        compileAsync: () => Promise.resolve(),
+        ...compiling(),
       } as unknown as THREE.WebGLRenderer,
       camera: new THREE.PerspectiveCamera(),
       mode: 'menu',
@@ -119,7 +135,7 @@ describe('printLook', () => {
     const look = printLook({
       scene,
       renderer: {
-        compileAsync: () => Promise.resolve(),
+        ...compiling(),
         getDrawingBufferSize: (v: THREE.Vector2) => v.set(800, 600),
       } as unknown as THREE.WebGLRenderer,
       camera: new THREE.PerspectiveCamera(),
@@ -162,14 +178,14 @@ describe('printLook', () => {
       new THREE.MeshLambertMaterial(),
     );
     layer.add(mesh);
-    let compiled = (): void => {};
+    let ready = false;
+    const compiled = (): void => {
+      ready = true;
+    };
     const look = printLook({
       scene,
       renderer: {
-        compileAsync: () =>
-          new Promise<void>(resolve => {
-            compiled = resolve;
-          }),
+        ...compiling(() => ready),
         getDrawingBufferSize: (v: THREE.Vector2) => v.set(800, 600),
       } as unknown as THREE.WebGLRenderer,
       camera: new THREE.PerspectiveCamera(),
@@ -190,7 +206,8 @@ describe('printLook', () => {
     await Promise.resolve();
     expect(disposed).toBe(false);
     compiled();
-    await new Promise(resolve => setTimeout(resolve, 0));
+    // compileAsync.ts asks again every 10 ms.
+    await new Promise(resolve => setTimeout(resolve, 20));
     expect(disposed).toBe(true);
     look.dispose();
   });
@@ -209,7 +226,7 @@ describe('printLook', () => {
     const look = printLook({
       scene,
       renderer: {
-        compileAsync: () => Promise.resolve(),
+        ...compiling(),
       } as unknown as THREE.WebGLRenderer,
       camera: new THREE.PerspectiveCamera(),
       mode: 'game',
