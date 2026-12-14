@@ -516,6 +516,44 @@ describe('when it syncs', () => {
     expect(server.missions.has('valley')).toBe(true);
   });
 
+  it('tries a failed sync again, waiting longer after each failure in a row', async () => {
+    vi.useFakeTimers();
+    const server = new Server();
+    const p = await page(server);
+    server.status = 503;
+    p.sync.startSync();
+    await vi.advanceTimersByTimeAsync(0);
+    const tries = (): number =>
+      server.asked.filter(a => a === 'GET /api/settings').length;
+    expect(tries()).toBe(1);
+
+    // 5 s, then 10 s, then 20 s: each wait twice the last.
+    await vi.advanceTimersByTimeAsync(p.sync.RETRY_FIRST_MS - 1);
+    expect(tries()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(tries()).toBe(2);
+    await vi.advanceTimersByTimeAsync(2 * p.sync.RETRY_FIRST_MS - 1);
+    expect(tries()).toBe(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(tries()).toBe(3);
+
+    // Never longer than the cap.
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    const hour = tries();
+    await vi.advanceTimersByTimeAsync(p.sync.RETRY_MAX_MS);
+    expect(tries()).toBe(hour + 1);
+
+    // Once the server is back, a mission won offline goes up, and the
+    // retries stop.
+    p.campaign.markMissionComplete('valley');
+    server.status = null;
+    await vi.advanceTimersByTimeAsync(p.sync.RETRY_MAX_MS);
+    expect(server.missions.has('valley')).toBe(true);
+    const settled = server.asked.length;
+    await vi.advanceTimersByTimeAsync(60 * 60_000);
+    expect(server.asked.length).toBe(settled);
+  });
+
   it('asks /api/me again when back online, where it could not at start', async () => {
     const server = new Server();
     const p = await page(server);

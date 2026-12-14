@@ -38,6 +38,12 @@ import {
  * one write, not fifty. */
 export const SYNC_AFTER_MS = 2000;
 
+/** How long after a failed sync the next is tried, doubling with each
+ * failure in a row up to RETRY_MAX_MS: a server down for a minute is not
+ * asked fifty times, and one back up is not waited on for long. */
+export const RETRY_FIRST_MS = 5000;
+export const RETRY_MAX_MS = 5 * 60_000;
+
 /** How a sync went. `stopped`: the server named another account, or none,
  * and this page syncs no more. */
 export type SyncResult = 'done' | 'failed' | 'stopped';
@@ -139,24 +145,38 @@ export function syncNow(): Promise<SyncResult> {
 /**
  * Keep this page's account in sync, once the server confirms it is the one
  * signed in: now, after every local change (once changes pause), and
- * whenever the device comes back online. Where the server could not be
- * asked, it asks again when the device is next online. Answers how to stop.
+ * whenever the device comes back online. Where a sync fails, it is tried
+ * again later, waiting longer after each failure in a row. Answers how to
+ * stop.
  */
 export function startSync(): () => void {
   if (activeAccountId() === null) return () => {};
   let started = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let retryTimer: ReturnType<typeof setTimeout> | undefined;
+  let retryIn = RETRY_FIRST_MS;
+  const sync = (): void => {
+    void syncNow().then(result => {
+      clearTimeout(retryTimer);
+      if (result !== 'failed') {
+        retryIn = RETRY_FIRST_MS;
+        return;
+      }
+      retryTimer = setTimeout(sync, retryIn);
+      retryIn = Math.min(retryIn * 2, RETRY_MAX_MS);
+    });
+  };
   const later = (): void => {
     if (!started) return;
     clearTimeout(timer);
-    timer = setTimeout(() => void syncNow(), SYNC_AFTER_MS);
+    timer = setTimeout(sync, SYNC_AFTER_MS);
   };
   const confirm = (): void => {
     activeAccount().then(
       me => {
         if (!me?.signedIn) return;
         started = true;
-        void syncNow();
+        sync();
       },
       () => {
         // Not known yet: the next time online asks again.
@@ -164,7 +184,7 @@ export function startSync(): () => void {
     );
   };
   const online = (): void => {
-    if (started) void syncNow();
+    if (started) sync();
     else confirm();
   };
   const unwatch = onLocalChange(later);
@@ -174,5 +194,6 @@ export function startSync(): () => void {
     unwatch();
     removeEventListener('online', online);
     clearTimeout(timer);
+    clearTimeout(retryTimer);
   };
 }
