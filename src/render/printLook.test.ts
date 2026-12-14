@@ -19,7 +19,6 @@ function stage() {
       camera: new THREE.PerspectiveCamera(),
       mode,
       inked: [mesh],
-      height: () => 0,
     });
   return {material, look};
 }
@@ -88,7 +87,6 @@ describe('printLook', () => {
       camera: new THREE.PerspectiveCamera(),
       mode: 'menu',
       inked: [],
-      height: () => 0,
     });
     for (const material of passes) {
       const source = own(material);
@@ -127,7 +125,6 @@ describe('printLook', () => {
       camera: new THREE.PerspectiveCamera(),
       mode: 'game',
       inked: [layer],
-      height: () => 0,
     });
     look.scan();
     expect(linesIn(scene)).toHaveLength(1);
@@ -178,7 +175,6 @@ describe('printLook', () => {
       camera: new THREE.PerspectiveCamera(),
       mode: 'game',
       inked: [layer],
-      height: () => 0,
     });
     look.scan();
     const [line] = linesIn(scene);
@@ -218,7 +214,6 @@ describe('printLook', () => {
       camera: new THREE.PerspectiveCamera(),
       mode: 'game',
       inked: [mesh],
-      height: () => 0,
     });
     look.scan();
     const [line] = linesIn(scene);

@@ -27,7 +27,7 @@ import {GoodsLayer} from './goodsLayer.ts';
 import {GrassField} from './grassField.ts';
 import {Ground} from './ground.ts';
 import {Heaps} from './heaps.ts';
-import {heightAt, rayGround} from './heights.ts';
+import {rayGround} from './heights.ts';
 import {Markers} from './markers.ts';
 import {
   EVENING,
@@ -438,7 +438,6 @@ export function createMatchView(
         crowd: menuPrint ? [] : [goods.group, people.group, wildArt.group],
         distance: () => camera.distance,
         lights: {sun, sky},
-        height: (x, z) => heightAt(world.map, x, z),
         grade: fog.uniforms,
       })
     : null;
