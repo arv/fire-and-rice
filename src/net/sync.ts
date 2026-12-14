@@ -206,7 +206,7 @@ export function startSync(opts: {signedOut?: () => void} = {}): () => void {
         // Only as the account this page runs as: where the server names
         // another and the page could not switch to it, a sync would be
         // refused, reload, and be refused again, forever.
-        if (!me?.signedIn || me.id !== activeAccountId()) return;
+        if (ended || !me?.signedIn || me.id !== activeAccountId()) return;
         started = true;
         sync();
       },

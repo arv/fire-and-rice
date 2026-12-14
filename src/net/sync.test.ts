@@ -40,10 +40,15 @@ class Server {
   onPut: (path: string) => void = () => {};
   /** Who /api/me says is signed in. */
   me: Me = KENJI;
+  /** What /api/me waits on before it answers. */
+  meAnswers: Promise<void> = Promise.resolve();
 
   fetch = async (url: string, init: RequestInit = {}): Promise<Response> => {
     const method = init.method ?? 'GET';
-    if (url === '/api/me') return Response.json(this.me);
+    if (url === '/api/me') {
+      await this.meAnswers;
+      return Response.json(this.me);
+    }
     this.asked.push(`${method} ${url}`);
     if (this.down) throw new TypeError('offline');
     if (this.status !== null) return new Response(null, {status: this.status});
@@ -631,6 +636,19 @@ describe('a guest', () => {
 });
 
 describe('when it syncs', () => {
+  it('never once stopped before /api/me answers', async () => {
+    const server = new Server();
+    let answer!: () => void;
+    server.meAnswers = new Promise(resolve => (answer = resolve));
+    const p = await page(server);
+    p.view.changeViewSettings({look: 'print'});
+    const stop = p.sync.startSync();
+    stop();
+    answer();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(server.asked).toEqual([]);
+  });
+
   it('at start once /api/me confirms, after changes pause, and back online', async () => {
     vi.useFakeTimers();
     const server = new Server();
