@@ -108,4 +108,83 @@ describe('printLook', () => {
     }
     fire.dispose();
   });
+
+  it('takes a line away with the mesh it was drawn round', () => {
+    const scene = new THREE.Scene();
+    const layer = new THREE.Group();
+    scene.add(layer);
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshLambertMaterial(),
+    );
+    layer.add(mesh);
+    const look = printLook({
+      scene,
+      renderer: {
+        compileAsync: () => Promise.resolve(),
+        getDrawingBufferSize: (v: THREE.Vector2) => v.set(800, 600),
+      } as unknown as THREE.WebGLRenderer,
+      camera: new THREE.PerspectiveCamera(),
+      mode: 'game',
+      inked: [layer],
+      height: () => 0,
+    });
+    look.scan();
+    expect(linesIn(scene)).toHaveLength(1);
+    // A site finished, or a pool grown into a bigger mesh: the old one goes.
+    layer.remove(mesh);
+    look.frame(0);
+    expect(linesIn(scene).filter(line => line.visible)).toHaveLength(0);
+    look.dispose();
+  });
+
+  it("cuts a site's line where the site is cut, as it rises", () => {
+    const scene = new THREE.Scene();
+    const top = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0.5);
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(),
+      new THREE.MeshLambertMaterial({
+        clippingPlanes: [top],
+        side: THREE.DoubleSide,
+      }),
+    );
+    scene.add(mesh);
+    const look = printLook({
+      scene,
+      renderer: {
+        compileAsync: () => Promise.resolve(),
+      } as unknown as THREE.WebGLRenderer,
+      camera: new THREE.PerspectiveCamera(),
+      mode: 'game',
+      inked: [mesh],
+      height: () => 0,
+    });
+    look.scan();
+    const [line] = linesIn(scene);
+    const material = line!.material as THREE.MeshLambertMaterial;
+    top.constant = 1.5;
+    expect(material.clippingPlanes?.map(p => p.constant)).toEqual([1.5]);
+    // Seen through the cut, the hollow inside is the mesh's, not the ink's.
+    expect(material.polygonOffset).toBe(true);
+    expect(material.polygonOffsetFactor).toBeGreaterThan(0);
+    look.dispose();
+  });
 });
+
+/** The ink lines a print look has drawn in a scene. */
+function linesIn(scene: THREE.Scene): THREE.Mesh[] {
+  const lines: THREE.Mesh[] = [];
+  scene.traverse(object => {
+    const mesh = object as THREE.Mesh;
+    if (
+      mesh.isMesh &&
+      (mesh.material as THREE.Material).side === THREE.BackSide &&
+      (mesh.material as THREE.Material)
+        .customProgramCacheKey()
+        .endsWith('|print-line')
+    ) {
+      lines.push(mesh);
+    }
+  });
+  return lines;
+}

@@ -702,6 +702,16 @@ export function printLook(init: PrintLookInit): PrintLook {
     }
     const hull = material.clone() as THREE.MeshLambertMaterial;
     hull.side = THREE.BackSide;
+    if (material.clippingPlanes?.length) {
+      // A site, cut where the work has reached: its line is cut by the very
+      // planes, which a clone would only copy and leave where they were.
+      hull.clippingPlanes = material.clippingPlanes;
+      // The cut opens the mesh, and through it shows its hollow inside, at
+      // about the depth of the line's own inside: the mesh's is to win.
+      hull.polygonOffset = true;
+      hull.polygonOffsetFactor = 2;
+      hull.polygonOffsetUnits = 2;
+    }
     hull.onBeforeCompile = (shader, r) => {
       chain(shader, r);
       Object.assign(shader.uniforms, {
@@ -998,6 +1008,18 @@ export function printLook(init: PrintLookInit): PrintLook {
           .normalize().y;
       }
       const near = !init.distance || init.distance() < CROWD_RANGE;
+      // A line goes with its mesh: a finished site's, or a pool's outgrown
+      // for a bigger one, would stay drawn where it last stood.
+      for (let i = lines.length - 1; i >= 0; i--) {
+        const {from, hull} = lines[i]!;
+        let o: THREE.Object3D | null = from;
+        while (o && o !== scene) o = o.parent;
+        if (o) continue;
+        lineGroup.remove(hull);
+        (hull.material as THREE.Material).dispose();
+        lined.delete(from);
+        lines.splice(i, 1);
+      }
       for (const {from, hull, crowd: far} of lines) {
         let seen = from.visible && (near || !far);
         for (let o = from.parent; seen && o; o = o.parent) seen = o.visible;
