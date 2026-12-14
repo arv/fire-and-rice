@@ -78,6 +78,13 @@ describe('the service worker', () => {
     );
   });
 
+  it('answers a page load with the document it keeps', async () => {
+    const sw = await serviceWorker(HOME, () => new Response('<!doctype html>'));
+    const served = await sw.answer('/?seed=7', 'navigate')!;
+    expect(await served.text()).toBe('<!doctype html>');
+    expect(sw.fetched).not.toHaveBeenCalled();
+  });
+
   it('answers a page load with a document the browser accepts, though the host redirected it', async () => {
     // Cloudflare answers the precache's /index.html with a redirect to /,
     // and a redirected response to a navigation fails it: ERR_FAILED.
