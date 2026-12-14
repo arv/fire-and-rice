@@ -60,6 +60,7 @@ import {
   recipeTier,
   upgradeInto,
   upgradesOn,
+  BUILDER_WORKPLACE,
   workplacesOf,
   yearlyCrop,
   type Source,
@@ -675,11 +676,16 @@ function UseLine(props: {use: Use}): JSX.Element {
             {u.trade.name.toLowerCase()}
           </DocLink>
           ’s tool, at{' '}
-          <span class="list">
-            <For each={workplacesOf(u.trade)}>
-              {b => <BuildingLink id={b.id} />}
-            </For>
-          </span>
+          <Show
+            when={workplacesOf(u.trade).length > 0}
+            fallback={BUILDER_WORKPLACE}
+          >
+            <span class="list">
+              <For each={workplacesOf(u.trade)}>
+                {b => <BuildingLink id={b.id} />}
+              </For>
+            </span>
+          </Show>
         </li>
       );
     case 'arms':

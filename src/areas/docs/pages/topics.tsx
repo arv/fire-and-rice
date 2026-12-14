@@ -111,6 +111,7 @@ import {
   fmtTicks,
   percent,
   recipeTier,
+  BUILDER_WORKPLACE,
   workplacesOf,
   YEAR_WORDS,
 } from '../data';
@@ -256,7 +257,7 @@ function TradesPage(): JSX.Element {
                         {trade.id === Job.none
                           ? 'everywhere: hauls goods, and takes up trades'
                           : trade.id === Job.builder
-                            ? 'every building site and upgrade'
+                            ? BUILDER_WORKPLACE
                             : 'none'}
                       </span>
                     }

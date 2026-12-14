@@ -245,6 +245,9 @@ export const SOURCES: ReadonlyMap<GoodId, readonly Source[]> = buildSources();
 export const USES: ReadonlyMap<GoodId, readonly Use[]> = buildUses();
 
 /** The buildings a trade works in. */
+/** Where a builder works, who has no building of his own. */
+export const BUILDER_WORKPLACE = 'every building site and upgrade';
+
 export function workplacesOf(trade: ProfessionDef): BuildingDef[] {
   return BUILDING_DEFS.filter(d => d.worker === trade.id && d.workers > 0);
 }
