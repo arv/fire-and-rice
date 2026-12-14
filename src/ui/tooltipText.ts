@@ -55,6 +55,7 @@ import {
   FARMER_PADDY_REACH,
   FARMER_SAMURAI_CAP,
   FREE_MARKET_AURA_FACTOR,
+  FREE_MARKET_SALTPETRE_DISCOUNT,
   FREE_MARKET_PRICE_BONUS,
   GUILD_CRAFTED_BONUS,
   UNPAID_DAMAGE_PENALTY,
@@ -216,7 +217,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.charcoalKiln]: () =>
     `${recipeOf(B.charcoalKiln)} Ash fertilises rice paddies.`,
   [B.quarry]: () =>
-    `Digs stone from rock within ${gatherRadius(B.quarry)} tiles. With no rock, digs sulfur from a vent.`,
+    `Digs stone from rock and sulfur from vents within ${gatherRadius(B.quarry)} tiles, sharing its trips as you set: one each to start.`,
   [B.ricePaddy]: () =>
     `${PADDY_LOADS} rice and ${PADDY_LOADS} straw a year. Planted in spring, reaped in autumn.`,
   [B.fishery]: () =>
@@ -225,7 +226,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
     `Sells and buys goods for coin, one trade every ${seconds(SALE_TICKS)} s. A sale lowers that good’s price for a while; a purchase raises it.`,
   [B.shrine]: () => aura(B.shrine),
   [B.watchtower]: () =>
-    `${holds(B.watchtower)} Bows are kept inside: when enemies come within ${TOWER_ALARM_RADIUS} tiles, the nearest workers run in, and everyone inside shoots at enemies within ${TOWER_BOW_RANGE} tiles. Sees far. Upgrades to a fort.`,
+    `${holds(B.watchtower)} Bows are kept inside: when enemy soldiers come within ${TOWER_ALARM_RADIUS} tiles, the nearest workers run in to fill its places, and everyone inside but a musketeer shoots at enemy soldiers within ${TOWER_BOW_RANGE} tiles. Sees far. Upgrades to a fort.`,
   [B.fort]: () => `${holds(B.fort)} ${opens(B.fort)}`,
   [B.forester]: () =>
     `Plants 1 tree every ${seconds(FORESTER_PLANT_TICKS)} s within ${named(B.forester).radius} tiles. Ready to fell after ${seconds(TREE_MATURE_TICKS) / 60} minutes.`,
@@ -236,7 +237,7 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.sakeBrewery]: () =>
     `${recipeOf(B.sakeBrewery)} Sake brought to a garrison raises a soldier’s rank.`,
   [B.stable]: () =>
-    `${recipeOf(B.stable)} The first ${PACK_HORSES_PER_STABLE} become pack horses (carry ${unitDef(U.packHorse).carry}). The rest go to samurai.`,
+    `${recipeOf(B.stable)} It keeps ${PACK_HORSES_PER_STABLE} pack horses at work (carry ${unitDef(U.packHorse).carry}), replacing any that die. The rest go to samurai.`,
   [B.scribeHouse]: () =>
     `Surveys each paddy within ${named(B.scribeHouse).radius} tiles once: +${percent(SURVEY_YIELD - 1)}% crop.`,
   [B.temple]: () => aura(B.temple),
@@ -246,11 +247,11 @@ const BUILDING_WORDS: Readonly<Record<BuildingTypeId, () => string>> = {
   [B.powderMill]: () =>
     `${recipeOf(B.powderMill)} A harbour buys the saltpetre; a quarry digs sulfur at a vent.`,
   [B.harbour]: () =>
-    `Buys saltpetre for ${SALTPETRE_PRICE} coin each when powder mills need it. Boats also carry goods between your harbours.`,
+    `Buys saltpetre for ${SALTPETRE_PRICE} coin each (less under free markets) when powder mills need it. Boats also carry goods between your harbours.`,
   [B.teaPlantation]: () =>
     `${TEA_PER_YEAR} tea a year, picked in spring and summer.`,
   [B.teaHouse]: () =>
-    `Ceremony: ${takes(named(B.teaHouse).recipes[0]!)}. +${PRESTIGE_PER_CEREMONY} prestige, and +1 rank for a samurai of rank ${CEREMONY_MIN_RANK}–${CEREMONY_MAX_RANK - 1} in the nearest garrison.`,
+    `Ceremony: ${takes(named(B.teaHouse).recipes[0]!)}. +${PRESTIGE_PER_CEREMONY} prestige, and +1 rank for a samurai of rank ${CEREMONY_MIN_RANK}–${CEREMONY_MAX_RANK - 1} in the nearest garrison that has one.`,
   [B.castleTown]: () =>
     `+${CASTLE_TOWN_COIN_PER_MINUTE} coin a minute while a merchant works. Your markets within ${named(B.castleTown).radius} tiles sell for +${percent(CASTLE_TOWN_SALE_BONUS)}%. Towns do not stack. +${named(B.castleTown).popCap} population limit.`,
 };
@@ -366,7 +367,7 @@ const UNIT_WORDS: Readonly<Record<UnitTypeId, string>> = {
   [U.packHorse]: `Carries up to ${unitDef(U.packHorse).carry} goods, led by a carrier. Waits when no carrier is free.`,
   [U.boat]: `Carries up to ${unitDef(U.boat).carry} goods between your harbours. Takes no orders; cannot be harmed.`,
   [U.ashigaru]: `Spearmen: ${SPEAR_VS_MOUNTED}× damage to mounted enemies. Can set a spear wall.`,
-  [U.musketeer]: `Gunners, weak hand to hand. Fire by themselves; each shot uses 1 of the ${MUSKET_AMMO} gunpowder they carry.`,
+  [U.musketeer]: `Gunners, weak hand to hand. Fire by themselves; each shot uses 1 of the ${MUSKET_AMMO} gunpowder they carry, filled at your garrisoned buildings.`,
   [U.samurai]: 'Mounted swordsmen: fast and strong. Charge by themselves.',
 };
 
@@ -400,7 +401,7 @@ export const ATTACK_MOVE_WORDS =
 export const MOVE_WORDS = 'Then click a spot to walk there without fighting.';
 export const PATROL_WORDS =
   'Then click the far end to walk back and forth, fighting on the way.';
-export const RAID_WORDS = `Then click a rival's rice paddy or store in sight: soldiers take ${RAID_CARRY} bags of rice each and carry them home, walking slowly while laden.`;
+export const RAID_WORDS = `Then click a rival's rice paddy or store in sight: soldiers take up to ${RAID_CARRY} bags each of the rice reaped or stored there and carry them home, walking slowly and not fighting while laden.`;
 export const HOLD_WORDS = 'Stay put and fight only what comes within reach.';
 export const STOP_WORDS = 'Stop walking and forget queued orders.';
 export const SEND_OUT_WORDS =
@@ -495,11 +496,12 @@ export const POLICY_EFFECTS: Readonly<Record<PolicyId, readonly string[]>> = {
   [Policy.freeMarkets]: [
     `Markets pay +${percent(FREE_MARKET_PRICE_BONUS)}%. Selling still lowers prices.`,
     `Shrines and temples give ${percent(FREE_MARKET_AURA_FACTOR)}% of their speed bonus.`,
+    `Harbours pay ${percent(FREE_MARKET_SALTPETRE_DISCOUNT)}% less for saltpetre.`,
   ],
   [Policy.warriorFarmers]: [
     'Ashigaru and musketeers cost no rice.',
-    `Each ashigaru in a watchtower, fort or castle: +${percent(FARMER_PADDY_BONUS)}% crop for paddies within ${reachWords()} tiles, up to +${percent(FARMER_PADDY_BONUS_CAP)}%.`,
-    'In autumn, half of each garrison’s ashigaru leave for the harvest until winter.',
+    `Each ashigaru in a watchtower, fort or castle: +${percent(FARMER_PADDY_BONUS)}% crop for paddies planted within ${reachWords()} tiles, up to +${percent(FARMER_PADDY_BONUS_CAP)}%.`,
+    'In autumn, half of each garrison’s ashigaru (rounded down) leave for the harvest until winter.',
     `At most ${FARMER_SAMURAI_CAP} samurai.`,
     'No castle towns.',
   ],
@@ -532,7 +534,7 @@ export const POLICIES_LOCKED_WORDS = 'Opens at tier II: build a fort.';
 export const POLICY_FOR_GOOD = 'Permanent for the whole match.';
 export const CHOOSE_POLICY_WORDS = `You confirm next. ${POLICY_FOR_GOOD}`;
 export const UNPAID_WORDS = `While rice is owed, your soldiers deal ${percent(UNPAID_DAMAGE_PENALTY)}% less damage, do not heal and gain no ranks.`;
-export const STIPEND_WORDS = `Each samurai costs ${every(U.samurai)}, under either army policy. Unpaid rice stays owed. ${UNPAID_WORDS}`;
+export const STIPEND_WORDS = `Each samurai always costs ${every(U.samurai)}. Unpaid rice stays owed. ${UNPAID_WORDS}`;
 
 /** The top bar's rice figure. */
 export function riceWords(owed: number): string {

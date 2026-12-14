@@ -215,8 +215,8 @@ function Production(props: {def: BuildingDef}): JSX.Element {
           </table>
           <Show when={props.def.recipes.some(r => r.gather)}>
             <p class="sub">
-              A gatherer’s cycle covers the walk out and back, so the pace holds
-              wherever its work area is.
+              A gatherer’s cycle covers the walk within its building’s own
+              reach; a work area moved farther out adds the extra walk.
             </p>
           </Show>
         </Show>

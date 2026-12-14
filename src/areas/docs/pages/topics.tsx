@@ -219,7 +219,7 @@ function TradesPage(): JSX.Element {
       <PageHead
         kicker="How it works"
         title="Trades"
-        lead="A carrier who takes a tool from store becomes a worker in that trade. The tool goes back to store if the post is ever given up."
+        lead="A carrier who takes up a post becomes a worker in that trade, taking its tool from store if it needs one. The tool goes back to store if the post is ever given up."
       />
       <table class="recipes">
         <thead>
@@ -304,7 +304,7 @@ function UpgradesPage(): JSX.Element {
       <PageHead
         kicker="How it works"
         title="Upgrades"
-        lead={`Bought at a finished building and built there like a site. While it is being upgraded, a building works at ${percent(UPGRADING_SPEED)} of its speed.`}
+        lead={`Bought at a finished building and built there like a site. While a builder installs an upgrade, once its materials are in, the building works at ${percent(UPGRADING_SPEED)} of its speed.`}
       />
       <For each={UPGRADE_DEFS}>
         {u => (
@@ -338,7 +338,7 @@ function PoliciesPage(): JSX.Element {
       <PageHead
         kicker="How it works"
         title="Policies"
-        lead="Two permanent choices, open from tier II. Each picks one of two ways to run the domain, for the rest of the match."
+        lead="Two permanent choices, open from tier II. Each picks one of two ways to run the domain, for the rest of the match. A mission allows them only if it teaches them."
       />
       <For each={POLICY_CHOICES}>
         {choice => (
@@ -392,7 +392,7 @@ function SeasonsPage(): JSX.Element {
       <PageHead
         kicker="How it works"
         title="Seasons"
-        lead={`A year is ${YEAR_WORDS}, ${fmtTicks(SEASON_TICKS)} a season. Every match opens at the start of spring.`}
+        lead={`A year is ${YEAR_WORDS}, ${fmtTicks(SEASON_TICKS)} a season. A match opens at the start of spring; a mission may begin in another season.`}
       />
       <dl class="facts">
         <For each={SEASONS}>
@@ -423,7 +423,10 @@ function SeasonsPage(): JSX.Element {
           <DocLink href={topicHref('upgrades', 'fertilising')}>
             fertilising
           </DocLink>{' '}
-          upgrades raise a paddy’s crop; their bonuses multiply.
+          upgrades raise a paddy’s crop, as do ashigaru garrisoned nearby under
+          the warrior-farmers policy; their bonuses multiply. The survey, the
+          weir and the garrisons count when a field is planted, fertilising when
+          it ripens.
         </p>
       </section>
       <section>
@@ -431,7 +434,7 @@ function SeasonsPage(): JSX.Element {
         <p>
           Each summer brings {TYPHOONS_PER_SUMMER.min} or{' '}
           {TYPHOONS_PER_SUMMER.max} typhoons, announced{' '}
-          {fmtTicks(TYPHOON_WARNING_TICKS)} ahead. One strikes every field
+          {fmtTicks(TYPHOON_WARNING_TICKS)} ahead. One strikes every rice paddy
           within {TYPHOON_RADIUS} tiles of its eye and takes{' '}
           {percent(TYPHOON_LOSS)} of each growing crop it hits (
           {percent(TYPHOON_LOSS_IRRIGATED)} with an irrigation weir).
@@ -468,19 +471,19 @@ function LogisticsPage(): JSX.Element {
           A finished good nobody asks for waits at its building’s door until{' '}
           {CLEAR_STACK_AT} are piled there or {fmtTicks(CLEAR_AFTER_TICKS)} have
           passed, then goes to a store. Food goes at once: left outdoors for{' '}
-          {fmtTicks(SPOIL_TICKS)} it spoils, and in a{' '}
-          <BuildingLink lower id={B.granary} /> it keeps.
+          {fmtTicks(SPOIL_TICKS)} it spoils, and in any store, such as a{' '}
+          <BuildingLink lower id={B.granary} />, it keeps.
         </p>
       </section>
       <section>
         <h2>Pack horses</h2>
         <p>
-          The first {PACK_HORSES_PER_STABLE} horses of each{' '}
-          <BuildingLink lower id={B.stable} /> become pack horses. A{' '}
-          <UnitLink lower id={U.packHorse} /> carries {horse.carry} goods, led
-          on foot by a carrier at {percent(LED_SPEED)} of a person’s pace,
-          calling at up to {PACK_STOPS} doors a trip. It is fetched only for a
-          trip of at least {PACK_WORTH_LEADING} goods.
+          Each <BuildingLink lower id={B.stable} /> keeps{' '}
+          {PACK_HORSES_PER_STABLE} of its horses at work as pack horses,
+          replacing any that die. A <UnitLink lower id={U.packHorse} /> carries{' '}
+          {horse.carry} goods, led on foot by a carrier at {percent(LED_SPEED)}{' '}
+          of a person’s pace, calling at up to {PACK_STOPS} doors a trip. It is
+          fetched only for a trip of at least {PACK_WORTH_LEADING} goods.
         </p>
       </section>
       <section>
@@ -494,8 +497,8 @@ function LogisticsPage(): JSX.Element {
       <section>
         <h2>Building</h2>
         <p>
-          A site is levelled, then its materials are carried in, and a builder
-          with a <GoodLink id={Good.hammer} /> works{' '}
+          A site is levelled where it needs it, its materials are carried in,
+          and a builder with a <GoodLink id={Good.hammer} /> works{' '}
           {fmtTicks(BUILD_TICKS_PER_MATERIAL)} for each material after the last
           delivery. In winter, carriers and building work more slowly.
         </p>
@@ -513,7 +516,7 @@ function MarketPage(): JSX.Element {
       <PageHead
         kicker="How it works"
         title="Trade"
-        lead={`A market sells and buys goods for coin, one trade every ${fmtTicks(SALE_TICKS)}. A seat may trade a good once its tier would let it make the good, whether or not it does.`}
+        lead={`A market sells and buys goods for coin, one trade every ${fmtTicks(SALE_TICKS)}. A seat may trade a good while the tier it holds would let it make the good, whether or not it does.`}
       />
       <section>
         <h2>Prices</h2>
@@ -522,15 +525,16 @@ function MarketPage(): JSX.Element {
           and each purchase raises it by {percent(PRICE_RISE_PER_PURCHASE)};
           prices come back by {percent(PRICE_RECOVERY)} every{' '}
           {fmtTicks(PRICE_RECOVERY_TICKS)}. Buying costs {BUY_PRICE_FACTOR}× the
-          good’s value, and a market keeps at most {MAX_BUY_TARGET} of a good it
-          is told to buy.
+          good’s value, and a market buys a good until your stores hold the
+          number you set, at most {MAX_BUY_TARGET}.
         </p>
         <p>
           Free markets pay +{percent(FREE_MARKET_PRICE_BONUS)} on every sale;
           guilds pay +{percent(GUILD_CRAFTED_BONUS)} on crafted goods and keep
           prices from falling. A <BuildingLink lower id={B.castleTown} /> adds +
           {percent(CASTLE_TOWN_SALE_BONUS)} to the sales of its owner’s markets
-          within {buildingDef(B.castleTown).radius} tiles of it. See{' '}
+          within {buildingDef(B.castleTown).radius} tiles of it, while a
+          merchant works there. See{' '}
           <DocLink href={topicHref('policies')}>Policies</DocLink>.
         </p>
         <table class="recipes">
@@ -588,7 +592,7 @@ function WarPage(): JSX.Element {
     AND.format(defs.map(d => d.name.toLowerCase()));
   const lead =
     'Soldiers are carriers armed at the headquarters or a castle. ' +
-    `Each ${names(always)} is paid in rice under either army policy` +
+    `Each ${names(always)} is always paid in rice` +
     (classOnly.length
       ? `, each ${names(classOnly)} only under the ${POLICY_NAMES[Policy.warriorClass].toLowerCase()}.`
       : '.');
@@ -638,7 +642,7 @@ function WarPage(): JSX.Element {
           {SAKE_MAX_RANK_WITH_CASTLE} for ashigaru and musketeers while a castle
           is held. A ceremony at a <BuildingLink lower id={B.teaHouse} /> raises
           a samurai of rank {CEREMONY_MIN_RANK} to {CEREMONY_MAX_RANK - 1} in
-          the nearest garrison one more. With{' '}
+          the nearest garrison that has one, one more. With{' '}
           <DocLink href={topicHref('upgrades', 'foldedSteel')}>
             folded steel
           </DocLink>
@@ -649,12 +653,13 @@ function WarPage(): JSX.Element {
         <h2>Garrisons and towers</h2>
         <p>
           Soldiers inside a building heal {GARRISON_HEAL_PER_SECOND} hit points
-          a second. When an enemy comes within {TOWER_ALARM_RADIUS} tiles of a{' '}
-          <BuildingLink lower id={B.watchtower} />, the nearest workers run in,
-          and everyone inside but a <UnitLink lower id={U.musketeer} />, who
-          fires his own gun, shoots the kept bows at enemies within{' '}
-          {TOWER_BOW_RANGE} tiles: {TOWER_ARROW_DAMAGE} damage every{' '}
-          {fmtTicks(TOWER_ARROW_TICKS)}.
+          a second. When an enemy soldier comes within {TOWER_ALARM_RADIUS}{' '}
+          tiles of a <BuildingLink lower id={B.watchtower} />, the nearest
+          workers (not builders, nor anyone carrying a load) run in to fill its
+          empty places, and everyone inside but a{' '}
+          <UnitLink lower id={U.musketeer} />, who fires his own gun, shoots the
+          kept bows at enemy soldiers within {TOWER_BOW_RANGE} tiles:{' '}
+          {TOWER_ARROW_DAMAGE} damage every {fmtTicks(TOWER_ARROW_TICKS)}.
         </p>
         <p>
           An enemy soldier within {SIEGE_RADIUS} tiles besieges a castle. A
@@ -685,7 +690,7 @@ function WinningPage(): JSX.Element {
       <PageHead
         kicker="How it works"
         title="Winning"
-        lead="A seat left with neither a headquarters nor a castle is out of the match. The last seat standing wins, unless one wins on prestige first."
+        lead="A seat left with neither a headquarters nor a castle is out of the match. The last seat standing wins, unless one wins on prestige first. A mission with goals is won by meeting them."
       />
       <section>
         <h2>Prestige</h2>
@@ -731,7 +736,7 @@ function DifficultyPage(): JSX.Element {
       <PageHead
         kicker="How it works"
         title="Opponents"
-        lead="Computer players play by the same rules and the same orders as a person, and see only what their own people see."
+        lead="Computer players play by the same rules and the same orders as a person, and see only what their own people see, except a mission’s war bands, which know where they were sent."
       />
       <dl class="facts">
         <For each={DIFFICULTY_DEFS}>

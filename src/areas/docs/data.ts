@@ -142,7 +142,7 @@ function buildSources(): Map<GoodId, Source[]> {
   push(map, Good.saltpetre, {
     kind: 'rule',
     building: B.harbour,
-    words: `shipped in, ${SALTPETRE_PRICE} coin each, while powder mills want it.`,
+    words: `shipped in, ${SALTPETRE_PRICE} coin each (less under free markets), while powder mills want it.`,
   });
   for (const good of TRADE_GOODS) {
     push(map, good, {
@@ -199,7 +199,7 @@ function buildUses(): Map<GoodId, Use[]> {
   push(map, Good.rice, {
     kind: 'rule',
     building: B.castle,
-    words: 'eaten while it heals and repairs.',
+    words: 'eaten while it heals and repairs, or is besieged.',
   });
   push(map, Good.ash, {
     kind: 'rule',
@@ -209,17 +209,17 @@ function buildUses(): Map<GoodId, Use[]> {
   push(map, Good.sake, {
     kind: 'rule',
     topic: 'war',
-    words: `Brought to a garrison, it raises a soldier one rank, up to rank ${SAKE_MAX_RANK} (higher with a castle).`,
+    words: `Brought to a garrison, it raises a soldier one rank, up to rank ${SAKE_MAX_RANK} (higher for ashigaru and musketeers with a castle).`,
   });
   push(map, Good.gunpowder, {
     kind: 'rule',
     unit: U.musketeer,
-    words: `carries ${MUSKET_AMMO}; each shot uses one.`,
+    words: `carries up to ${MUSKET_AMMO}, filled beside or inside a garrisoned building that has some; each shot uses one. A new musketeer has none until then.`,
   });
   push(map, Good.horse, {
     kind: 'rule',
     building: B.stable,
-    words: `its first ${PACK_HORSES_PER_STABLE} go to work as pack horses.`,
+    words: `it keeps ${PACK_HORSES_PER_STABLE} at work as pack horses, replacing any that die.`,
   });
   push(map, Good.coin, {
     kind: 'rule',
