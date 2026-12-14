@@ -1,5 +1,10 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
-import {ART_CACHE, fetchKeptArt, pruneKeptArt} from './artCache.ts';
+import {
+  ART_CACHE,
+  fetchKeptArt,
+  pruneKeptArt,
+  readKeptArt,
+} from './artCache.ts';
 
 /** The browser's caches, in memory: one store per name. */
 function fakeCaches(): Map<string, Map<string, Response>> {
@@ -99,6 +104,37 @@ describe('the kept art', () => {
     ).kept;
     await pruneKeptArt([FILE]);
     expect([...stores.get(ART_CACHE)!.keys()]).toEqual([FILE]);
+  });
+
+  it('lets go of a kept copy that will not read, and asks the server once', async () => {
+    serve(() => new Response(new Uint8Array([1, 2, 3])));
+    await (
+      await fetchKeptArt(FILE)
+    ).kept;
+    // Spoilt on the device.
+    stores.get(ART_CACHE)!.set(FILE, new Response(new Uint8Array([9])));
+    const read = async ({
+      response,
+    }: {
+      response: Response;
+    }): Promise<number[]> => {
+      const bytes = [...new Uint8Array(await response.arrayBuffer())];
+      if (bytes.length !== 3) throw new Error('spoilt');
+      return bytes;
+    };
+    expect(await readKeptArt(FILE, read)).toEqual([1, 2, 3]);
+    expect(served).toHaveBeenCalledTimes(2);
+    // And the server's copy is kept in its place.
+    const again = await (await fetchKeptArt(FILE)).response.arrayBuffer();
+    expect(again.byteLength).toBe(3);
+  });
+
+  it('does not ask again when the server’s own copy will not read', async () => {
+    serve(() => new Response(new Uint8Array([9])));
+    await expect(
+      readKeptArt(FILE, () => Promise.reject(new Error('bad'))),
+    ).rejects.toThrow('bad');
+    expect(served).toHaveBeenCalledTimes(1);
   });
 
   it('is kept apart from the service worker, which clears its own serf- caches', () => {

@@ -32,24 +32,51 @@ function keepable(response: Response): boolean {
   return response.status === 200 && !type.includes('text/html');
 }
 
-/**
- * One file of the art: the kept copy if there is one, else the server's,
- * kept as it is read. `kept` settles once it is stored (or will not be): a
- * worker must not be ended before then, or the copy is lost with it.
- */
-export async function fetchKeptArt(
-  url: string,
-): Promise<{response: Response; kept: Promise<void>}> {
+/** One file of the art, and where it came from. */
+export interface KeptArt {
+  response: Response;
+  /** Settles once the copy is stored (or will not be): a worker must not be
+   * ended before then, or the copy is lost with it. */
+  kept: Promise<void>;
+  /** Read from the device: a copy that will not unpack is to be let go
+   * (forgetKeptArt) and the server asked, or it would be read every time. */
+  fromKept: boolean;
+}
+
+/** One file of the art: the kept copy if there is one, else the server's,
+ * kept as it is read. */
+export async function fetchKeptArt(url: string): Promise<KeptArt> {
   const kept = await store();
   const hit = await kept?.match(url).catch(() => undefined);
-  if (hit) return {response: hit, kept: Promise.resolve()};
+  if (hit) return {response: hit, kept: Promise.resolve(), fromKept: true};
   const response = await fetch(url);
   if (!kept || !keepable(response)) {
-    return {response, kept: Promise.resolve()};
+    return {response, kept: Promise.resolve(), fromKept: false};
   }
   // A full disk or a lost quota costs only the copy, never the file.
   const putting = kept.put(url, response.clone()).catch(() => undefined);
-  return {response, kept: putting};
+  return {response, kept: putting, fromKept: false};
+}
+
+/** Let go of one kept file, that the next fetch asks the server. */
+export async function forgetKeptArt(url: string): Promise<void> {
+  await (await store())?.delete(url).catch(() => false);
+}
+
+/** `read` over one file of the art; if a kept copy will not be read, it is
+ * let go and the server asked, once. */
+export async function readKeptArt<T>(
+  url: string,
+  read: (art: KeptArt) => Promise<T>,
+): Promise<T> {
+  const art = await fetchKeptArt(url);
+  try {
+    return await read(art);
+  } catch (error) {
+    if (!art.fromKept) throw error;
+    await forgetKeptArt(url);
+    return read(await fetchKeptArt(url));
+  }
 }
 
 /** Let go of every kept file but these (a build's own, by path). */
