@@ -8,6 +8,7 @@
  * Drawn as a string, not as components: every piece moves every frame while
  * the fan opens, and one assignment is the cheapest way to say so.
  */
+import {splitAtKey} from '../splitAtKey';
 import {outline} from './outline';
 import {
   BLADE_IN,
@@ -251,11 +252,9 @@ function keyed(
   onVermilion: boolean,
   cap: boolean,
 ): string {
-  const found =
-    b.key === '' ? -1 : b.name.toLowerCase().indexOf(b.key.toLowerCase());
-  if (found < 0) return words(x, 0, esc(b.name), size, weight, MINCHO, ink);
-  const before = b.name.slice(0, found);
-  const letter = b.name[found]!;
+  const parts = splitAtKey(b.name, b.key);
+  if (!parts) return words(x, 0, esc(b.name), size, weight, MINCHO, ink);
+  const [before, letter, after] = parts;
   const x0 = x + measure(before, size, weight, MINCHO);
   const w = measure(letter, size, weight, MINCHO);
   const gold = cap ? INK : onVermilion ? GOLD_LIT : GOLD;
@@ -266,7 +265,7 @@ function keyed(
     words(
       x,
       0,
-      `${esc(before)}<tspan fill="${gold}">${esc(letter)}</tspan>${esc(b.name.slice(found + 1))}`,
+      `${esc(before)}<tspan fill="${gold}">${esc(letter)}</tspan>${esc(after)}`,
       size,
       weight,
       MINCHO,

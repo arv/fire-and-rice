@@ -107,6 +107,12 @@ const FLASH_MS = 110;
 
 const TAP_AGAIN = 'Tap again to place';
 
+/** Whether a press and its release are on the same thing. */
+function sameHit(a: Hit | null, b: Hit): boolean {
+  if (a?.kind !== b.kind) return false;
+  return a.kind === 'seal' || b.kind === 'seal' || a.index === b.index;
+}
+
 export function BuildFan(): JSX.Element {
   const standing = useStanding();
   // Apart, so that the objectives' progress does not redo the lists.
@@ -154,6 +160,8 @@ export function BuildFan(): JSX.Element {
   let picked: {id: BuildingTypeId; until: number} | null = null;
   /** What the Tab key is on, of the seal (-1) and the categories. */
   let focus: number | null = null;
+  /** The fan has been taken away: nothing more is drawn or picked. */
+  let gone = false;
   let overSince = 0;
   let warmUntil = 0;
 
@@ -243,6 +251,7 @@ export function BuildFan(): JSX.Element {
   let last = 0;
   let running = false;
   function frame(now: number): void {
+    if (gone) return;
     const dt = clamp(now - last, 0, 50);
     last = now;
     let moving = false;
@@ -435,15 +444,17 @@ export function BuildFan(): JSX.Element {
     // A press that began on the map is not the fan's.
     if (!was) return;
     const h = at(e);
-    if (h?.kind === 'seal') toggle();
-    else if (h?.kind === 'cat') pickCat(h.index);
-    else if (h?.kind === 'blade') {
-      if (!touch || was.pinned === h.index) pick(defs()[shown]?.[h.index]);
-      else pinned = over = h.index;
-    } else {
+    if (!h) {
       setBuildChord(null);
       if (touch) pinned = over = -1;
-    }
+    } else if (!sameHit(was.hit, h)) {
+      // Pressed on one thing and let go on another: a click on neither,
+      // which ends a half-typed chord all the same.
+      setBuildChord(null);
+    } else if (h.kind === 'seal') toggle();
+    else if (h.kind === 'cat') pickCat(h.index);
+    else if (!touch || was.pinned === h.index) pick(defs()[shown]?.[h.index]);
+    else pinned = over = h.index;
     kick();
   };
   const onLeave = (): void => {
@@ -483,6 +494,8 @@ export function BuildFan(): JSX.Element {
     };
     document.fonts.addEventListener('loadingdone', faces);
     onCleanup(() => {
+      gone = true;
+      picked = null;
       sized.disconnect();
       document.fonts.removeEventListener('loadingdone', faces);
     });
