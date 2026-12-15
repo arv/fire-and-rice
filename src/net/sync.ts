@@ -122,13 +122,12 @@ async function syncAs(account: string): Promise<void> {
 
 /** Run `sync` while no other tab of this browser syncs `account`: two
  * tabs pushing one setting at once could reach the server out of order,
- * and the older value win. Where there is no lock manager, at once. */
+ * and the older value win. */
 function oneTabAtATime(
   account: string,
   sync: () => Promise<void>,
 ): Promise<void> {
-  const locks = globalThis.navigator?.locks;
-  return locks ? locks.request(`sync:${account}`, sync) : sync();
+  return navigator.locks.request(`sync:${account}`, sync);
 }
 
 let stopped = false;

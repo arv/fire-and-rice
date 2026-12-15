@@ -141,9 +141,7 @@ export function createFileStore(dir: string | readonly string[]): FileStore {
     failed: T,
   ): Promise<T> => {
     try {
-      return await (navigator.locks
-        ? navigator.locks.request(lock, attempt)
-        : attempt());
+      return await navigator.locks.request(lock, attempt);
     } catch {
       return failed;
     }
@@ -182,9 +180,6 @@ export function createFileStore(dir: string | readonly string[]): FileStore {
         }
         return null; // nine writes in one second is not a hand on a button
       };
-      // Without Web Locks (older browsers), the check-then-write above is
-      // still the best available: unserialized, it is exactly the behavior
-      // this lock exists to improve on, not a reason to refuse the write.
       return locked(attempt, null);
     },
 
