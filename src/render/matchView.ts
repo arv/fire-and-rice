@@ -57,13 +57,6 @@ import {
 import type {Yard} from './pathPaint.ts';
 import {People} from './people.ts';
 import {buildingOn, nearestPerson} from './picking.ts';
-import {
-  PRINT_DAY_HAZE,
-  PRINT_DAY_SKY,
-  PRINT_HAZE,
-  PRINT_SKY,
-  printLook,
-} from './printLook.ts';
 import {RainFall} from './rainFall.ts';
 import {ReachLayer} from './reachLayer.ts';
 import {RenderScale} from './renderScale.ts';
@@ -249,16 +242,7 @@ export function createMatchView(
   renderer.setPixelRatio(fullRatio);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   // The light of an ordinary day, or the menu's evening.
-  const print = init.look === 'print';
-  const menuPrint = print && !!init.backdrop;
-  const day = !print
-    ? init.backdrop
-      ? EVENING
-      : DAY
-    : menuPrint
-      ? {...EVENING, sky: PRINT_SKY, haze: PRINT_HAZE}
-      : {...DAY, sky: PRINT_DAY_SKY, haze: PRINT_DAY_HAZE};
-  if (print) renderer.toneMapping = THREE.NoToneMapping;
+  const day = init.backdrop ? EVENING : DAY;
   renderer.toneMappingExposure = day.exposure;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -266,9 +250,7 @@ export function createMatchView(
   renderer.localClippingEnabled = true;
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(day.sky);
-  scene.fog = menuPrint
-    ? new THREE.Fog(day.haze, 24, 70)
-    : new THREE.Fog(day.haze, 50, 150);
+  scene.fog = new THREE.Fog(day.haze, 50, 150);
   const sun = new THREE.DirectionalLight(day.sun, day.sunStrength);
   sun.castShadow = true;
   sun.shadow.mapSize.set(SHADOW_MAP, SHADOW_MAP);
@@ -338,8 +320,8 @@ export function createMatchView(
   const fog = new Fog(world.map.size, viewer, init.explored);
   fog.uniforms.uScreenGrade.value = init.backdrop ? 0 : 1;
   // The plain sky is a cleared colour, which no shader grades; draw it
-  // instead (the print look draws a sky of its own).
-  if (!print && !init.backdrop) {
+  // instead.
+  if (!init.backdrop) {
     scene.add(gradedSky(scene.background as THREE.Color, fog.uniforms));
   }
   /** The sim's tick as last heard. */
@@ -424,24 +406,6 @@ export function createMatchView(
     marks.group,
     markers.mesh,
   );
-
-  // The print look (printLook.ts) teaches the layers' materials
-  // before anything is compiled, and draws a sky and paper round them.
-  const printed = print
-    ? printLook({
-        scene,
-        renderer,
-        camera: camera.three,
-        mode: menuPrint ? 'menu' : 'game',
-        inked: menuPrint
-          ? [buildings.group, goods.group, people.group]
-          : [buildings.group],
-        crowd: menuPrint ? [] : [goods.group, people.group, wildArt.group],
-        distance: () => camera.distance,
-        lights: {sun, sky},
-        grade: fog.uniforms,
-      })
-    : null;
 
   const mark = (name: string): void => {
     if (!init.backdrop) startMark(name);
@@ -645,8 +609,8 @@ export function createMatchView(
     const reach = Math.min(world.map.size * 0.6, camera.distance * 0.75 + 4);
     // Haze from a little past the middle of the view outward.
     const haze = scene.fog as THREE.Fog;
-    haze.near = camera.distance * (menuPrint ? 0.95 : 1.0);
-    haze.far = camera.distance * (menuPrint ? 3 : 3.4);
+    haze.near = camera.distance;
+    haze.far = camera.distance * 3.4;
     // Over the middle of the ground in view, which a low camera sees far
     // beyond its target; and over the near end of more than it can cover.
     const {from, to} = camera.groundInView(haze.far);
@@ -876,7 +840,6 @@ export function createMatchView(
       weather.setStormInView(rain.stormInView);
       goods.end();
       markers.end();
-      printed?.frame(nowMs);
       renderer.render(scene, camera.three);
       frames.drawn();
       const next = renderScale?.drawn(nowMs);
@@ -1069,7 +1032,6 @@ export function createMatchView(
       wildArt.dispose();
       // The art's materials are given back untaught, for whoever has them
       // next.
-      printed?.dispose();
       goods.dispose();
       landscape.dispose();
       grass?.dispose();
@@ -1127,7 +1089,6 @@ export function createMatchView(
     renderer,
     holds,
     compile: async () => {
-      printed?.scan();
       await compileAsync(renderer, scene, camera.three);
     },
     release(next) {

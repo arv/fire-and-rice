@@ -6,7 +6,7 @@
  *
  * Every rule hangs from the dialog's id: the screens around it style
  * buttons, inputs and titles in general (theme.css, float.css,
- * print-menu.css, print.css), and none of that is meant to reach in. */
+ * menu-slate.css, print.css), and none of that is meant to reach in. */
 #settings-dialog {
   --ink: #1d1f2b;
   --soft: #4a3f35;
@@ -118,7 +118,7 @@
       inset 0 0 0 1.5px var(--vermilion),
       inset 0 0 0 2.5px rgb(251 236 212 / 0.85);
     filter: none;
-    /* The screens' buttons sink when pressed (theme.css, print-menu.css);
+    /* The screens' buttons sink when pressed (theme.css, menu-slate.css);
        these brighten and darken instead. */
     transform: none;
     translate: none;

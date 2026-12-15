@@ -4,11 +4,10 @@ import {createSignal} from 'solid-js';
 import {onSettingPulled, readSetting, writeSetting} from '../net/syncStore.ts';
 import {SETTING_KEYS} from '../protocol/sync.ts';
 
-/** What the match is drawn as: words floating on the lit 3D map
- * (float.css), or an Edo woodblock print, the map in flat shaders
- * (render/printLook.ts) under a HUD of indigo blocks, washi cards and one
- * vermilion (print.css). A look saved before these two were the only ones
- * reads as the default. */
+/** What the match's HUD is drawn as, over the same lit 3D map: words
+ * floating on it (float.css), or an Edo woodblock print of indigo blocks,
+ * washi cards and one vermilion (print.css). A look saved before these two
+ * were the only ones reads as the default. */
 export type Look = 'float' | 'print';
 
 export const LOOKS: readonly Look[] = ['float', 'print'];

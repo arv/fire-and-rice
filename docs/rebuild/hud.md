@@ -173,14 +173,18 @@ dialog. **Gold** (`--gold`, the default `--warn`) is a warning on lacquer;
 
 ## Two looks
 
-The match is offered in two looks, chosen under Interface in the settings
-(`viewSettings.ts`, `look`), and no more (Erik, 2026-12-11: "There should
-only be 2 different options for the UI"):
+The match's HUD is offered in two looks, chosen under Interface in the
+settings (`viewSettings.ts`, `look`), and no more (Erik, 2026-12-11: "There
+should only be 2 different options for the UI"):
 
-- **Floating** (`float`, the default): the 3D view with its own lights and
-  filters, and the HUD's words floating on the map (`float.css`).
-- **Woodblock print** (`print`): the view in flat shaders
-  (`render/printLook.ts`) and the HUD in the woodblock art (below).
+- **Floating** (`float`, the default): the HUD's words floating on the map
+  (`float.css`).
+- **Woodblock print** (`print`): the HUD in the woodblock art (below).
+
+The 3D view is the same under both: lit, with its own lights and filters.
+The print once drew it in flat shaders too, which was taken out (Erik,
+2026-12-15: "The 3D graphics engine with the shader trick that we did for
+print can go away"). The start menu has one look, whatever is chosen (below).
 
 `Hud.tsx` writes the choice on its root as `data-look`. A look saved before
 these two were the only ones (the painted scroll, black lacquer, both taken
@@ -203,17 +207,26 @@ a thin vermilion rule inside that; keys are a lighter block of the indigo;
 building cards, notices and tooltips are aged washi framed by an ink line and
 a vermilion rule printed a hair out of register; vermilion is what is
 chosen. The textures are small SVGs in `src/ui/art/print`, drawn by a
-throwaway script. The start menu (`print-menu.css`) wears it when the saved
-look is print or when the root has `data-look='print'`, which the village
-behind it sets for `?look=print`; the menu and lobby carry `data-look` from
-the saved look. The map editor (`print-editor.css`) and the replay shelf
-(`print-replays.css`) wear it too, from the same `data-look`. Every screen
-takes the look's materials from `print-tokens.css`, loaded once from each
-screen's script, never with `@import`, so that a copy loaded later cannot
-undo what a screen says of its own (the menu's vermilion chosen, its indigo
-plates); the match, the editor and the shelf take its paper inks too. Their boxes measure what
+throwaway script. The map editor (`print-editor.css`), the replay shelf
+(`print-replays.css`) and the guide (`print-docs.css`) wear it too, from the
+same `data-look`. Every screen takes the look's materials and paper inks
+from `print-tokens.css`, loaded once from each screen's script, never with
+`@import`, so that a copy loaded later cannot undo what a screen says of its
+own. Their boxes measure what
 they do in the floating look: what is read there keeps its face, since it
 sizes their keys, and only titles and section labels take the print's.
+
+## The start menu
+
+The start menu, its pages and the lobby have one look (`menu-slate.css`
+over `menu.css`), which is the print's start screen in the slate's inks
+(Erik, 2026-12-15: "Take the existing print look start screen and make it
+fit with the slate theme. I want that to be the only start screen"): a sheet
+of washi down the left in a slate frame, its words in slate ink, what is
+pressed ruled in ink with scooped corners, vermilion for what is chosen and
+for the rules, and the lit village clear beside it. Round the page is an ink
+edge with a pale line inside it, as round a panel of the HUD. Its frames are
+in `src/ui/art/slate`.
 
 ## The build fan
 

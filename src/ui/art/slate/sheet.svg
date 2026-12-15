@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <!-- The frame of the start menu's sheet of paper: a broad band of the slate at the edge, a hairline of it inside, and a key fret turned in at each corner. A border image sliced at 32, its middle left to the paper. -->
+  <defs>
+    <path id="k" d="M15.5 29.5 V15.5 H29.5 M19.5 29.5 V19.5 H27.5 V27.5 H23.5 V23.5" fill="none" stroke="#1d2433" stroke-width="1.6" stroke-linecap="square"/>
+  </defs>
+  <rect x="3.5" y="3.5" width="89" height="89" fill="none" stroke="#1d2433" stroke-width="7"/>
+  <rect x="11.75" y="11.75" width="72.5" height="72.5" fill="none" stroke="#1d2433" stroke-width="1.5"/>
+  <use href="#k"/>
+  <use href="#k" transform="matrix(-1 0 0 1 96 0)"/>
+  <use href="#k" transform="matrix(1 0 0 -1 0 96)"/>
+  <use href="#k" transform="matrix(-1 0 0 -1 96 96)"/>
+</svg>

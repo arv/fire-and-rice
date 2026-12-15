@@ -28,7 +28,6 @@
  *   ford=0                 look at the nth ford of the map: the river over it, its bridge and people crossing on it (lanes=0,1.5,-1.5 says how far along the river from the bridge's line each crosses)
  *   turn=1                 turn the camera this many steps
  *   explored=14            only the ground this far round the town is explored: the fog of war shows round it
- *   look=print             draw it as a woodblock print (printLook.ts)
  *   follow=horse           keep the first pack horse in the middle of the view
  *
  * Click for what is under the pointer. Keys 1, 2, 3 jump between views.
@@ -215,7 +214,6 @@ const view = createMatchView({
   ...(params.has('explored')
     ? {explored: exploredAround(Number(params.get('explored')))}
     : {}),
-  ...(params.get('look') === 'print' ? {look: 'print' as const} : {}),
 });
 
 if (params.has('explored')) view.watch(0, true);
