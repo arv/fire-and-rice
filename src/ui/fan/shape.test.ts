@@ -260,4 +260,32 @@ describe('the drawing', () => {
     expect(svg).not.toContain('B M S');
     expect(svg).not.toContain('<tspan');
   });
+
+  it('that has slid aside is followed along its thread, and no lower', () => {
+    // A narrow screen: the last blade's head is far up the tips from it.
+    const blades = bladeSlots(8, 45);
+    const h = head(blades[7]!, 230, 110, {w: 382, h: 836});
+    expect(h.a1).toBeLessThan(blades[7]!.a0);
+    const l: Layout = {
+      open: true,
+      cats: [true, true, true, true, true],
+      blades,
+      locked: blades.map(() => false),
+      lit: {index: 7, head: h},
+    };
+    expect(hit(...spot(NECK + 7, 58), l)).toEqual({kind: 'blade', index: 7});
+    // Under the thread the neighbours keep their blades, and past it the
+    // map its ground.
+    expect(hit(...spot(NECK - 1, 58), l)).toEqual({kind: 'blade', index: 5});
+    expect(hit(...spot(NECK + 20, 58), l)).toBeNull();
+    expect(hit(...spot(NECK + 7, 58), {...l, lit: undefined})).toBeNull();
+    expect(reach(l).split('M').at(-1)).toContain(`A${NECK} `);
+    // A head on its own blade has no thread.
+    const on = head(blades[3]!, 230, 110, {w: 1600, h: 1000});
+    expect(
+      reach({...l, lit: {index: 3, head: on}})
+        .split('M')
+        .at(-1),
+    ).toContain(`A${LOCKED_TIP} `);
+  });
 });

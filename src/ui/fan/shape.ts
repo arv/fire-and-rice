@@ -251,6 +251,18 @@ export type Hit =
 const SEAL_REACH = 64;
 const CAT_REACH = 178;
 
+/** The thread that joins a head wholly to one side of its blade to it
+ * (`bladeWithHead`): the angles it runs between along the tips, or null
+ * where the head stands on its blade. */
+function bridge(l: Layout): [a0: number, a1: number] | null {
+  const s = l.lit && l.blades[l.lit.index];
+  if (!s) return null;
+  const {a0, a1} = l.lit!.head;
+  if (a1 < s.a0 + 1) return [a1, s.a1];
+  if (a0 > s.a1 - 1) return [s.a0, a0];
+  return null;
+}
+
 /**
  * What is at `x`, `y` from the hub (y up). The layout at rest decides, not
  * what is drawn: a blade that has grown under the pointer takes nothing
@@ -275,17 +287,19 @@ export function hit(x: number, y: number, l: Layout): Hit | null {
     }
   }
   const lit = l.lit;
-  if (
-    lit &&
-    r >= LOCKED_TIP &&
-    r <= lit.head.end &&
-    a >= lit.head.a0 &&
-    a <= lit.head.a1
-  ) {
-    return {kind: 'blade', index: lit.index};
-  }
-  return null;
+  if (!lit) return null;
+  const {head} = lit;
+  const span = bridge(l);
+  const on =
+    (r >= LOCKED_TIP && r <= head.end && a >= head.a0 && a <= head.a1) ||
+    (span !== null && r <= NECK + THREAD && a >= span[0] && a <= span[1]);
+  return on ? {kind: 'blade', index: lit.index} : null;
 }
+
+/** A ring's piece from `r0` to `r1`, whole to both rays. */
+const band = (r0: number, r1: number, a0: number, a1: number): string =>
+  `M${at(r0, a0)}L${at(r1, a0)}A${r1} ${r1} 0 0 1 ${at(r1, a1)}` +
+  `L${at(r0, a1)}A${r0} ${r0} 0 0 0 ${at(r0, a0)}Z`;
 
 /** A slice from the hub out to `r`. */
 const slice = (r: number, a0: number, a1: number): string =>
@@ -305,10 +319,10 @@ export function reach(l: Layout): string {
   // blade the ground under it is the map's.
   if (l.lit) {
     const {end, a0, a1} = l.lit.head;
-    const r0 = LOCKED_TIP;
-    d +=
-      `M${at(r0, a0)}L${at(end, a0)}A${end} ${end} 0 0 1 ${at(end, a1)}` +
-      `L${at(r0, a1)}A${r0} ${r0} 0 0 0 ${at(r0, a0)}Z`;
+    d += band(LOCKED_TIP, end, a0, a1);
+    // And the thread to a head that has slid aside, past the tips alone.
+    const span = bridge(l);
+    if (span) d += band(NECK, NECK + THREAD, span[0], span[1]);
   }
   return d;
 }
